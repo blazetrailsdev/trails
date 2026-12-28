@@ -179,7 +179,8 @@ export async function assertNoTurboCableStreamSource(
 /** @internal */
 export class SignedStreamNameConditions {
   declare signedStreamName: (streamables: unknown) => string;
-  declare streamNameFrom: (streamables: unknown) => string;
+  /** @internal */
+  declare protected streamNameFrom: (streamables: unknown) => string;
   private _value: unknown;
 
   constructor(value: unknown) {

@@ -310,8 +310,8 @@ export abstract class Base extends (Group as unknown as (abstract new (
   trailsCommand = Actions.trailsCommand;
   route = Actions.route;
   readme = Actions.readme;
-  log = Actions.log;
-  executeCommand = Actions.executeCommand;
+  protected log = Actions.log;
+  protected executeCommand = Actions.executeCommand;
 
   static hookFor(...names: Array<string | HookForOptions | HookBlock>): void {
     const block = typeof names.at(-1) === "function" ? (names.pop() as HookBlock) : undefined;
@@ -499,7 +499,6 @@ export abstract class Base extends (Group as unknown as (abstract new (
     if (await File.isExistAsync(path)) return path;
   }
 
-  /** @internal */
   static hooks(): Record<string, [string | undefined, string | undefined]> {
     if (!Object.hasOwn(this, "_hooks") || this._hooks == null) {
       this._hooks = this.fromSuperclass("hooks", {}) as Record<
@@ -510,7 +509,6 @@ export abstract class Base extends (Group as unknown as (abstract new (
     return this._hooks;
   }
 
-  /** @internal */
   static async prepareForInvocation(name: string | null, value: unknown): Promise<unknown> {
     const thorPrepareForInvocation = super.prepareForInvocation.bind(this);
     if (typeof value !== "string") return thorPrepareForInvocation(name, value);

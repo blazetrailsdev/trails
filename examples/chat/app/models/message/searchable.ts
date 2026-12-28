@@ -89,6 +89,7 @@ export const Searchable = defineModule(
   },
   undefined,
   {
+    /** @internal */
     async createInIndex(this: Message): Promise<void> {
       await this.executeSqlWithBinds(
         "insert into message_search_index(rowid, body) values (?, ?)",
@@ -97,6 +98,7 @@ export const Searchable = defineModule(
       );
     },
 
+    /** @internal */
     isIndexedTextChanged(this: Message & { _attachmentReplaced?: boolean }): boolean {
       const target = this.association("richTextBody").target as {
         isSavedChangeToBody(): boolean;
@@ -104,6 +106,7 @@ export const Searchable = defineModule(
       return (target?.isSavedChangeToBody() ?? false) || this._attachmentReplaced === true;
     },
 
+    /** @internal */
     async updateInIndex(this: Message): Promise<void> {
       await this.executeSqlWithBinds(
         "update message_search_index set body = ? where rowid = ?",
@@ -112,10 +115,12 @@ export const Searchable = defineModule(
       );
     },
 
+    /** @internal */
     async removeFromIndex(this: Message): Promise<void> {
       await this.executeSqlWithBinds("delete from message_search_index where rowid = ?", this.id);
     },
 
+    /** @internal */
     async executeSqlWithBinds(this: Message, ...statement: unknown[]): Promise<void> {
       const klass = this.constructor as unknown as MessageClass;
       await (await klass.leaseConnection()).execute(klass.sanitizeSql(statement));

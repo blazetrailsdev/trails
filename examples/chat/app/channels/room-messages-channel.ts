@@ -48,7 +48,7 @@ export class RoomMessagesChannel extends Channel {
     }
   }
 
-  protected override async subscribed(): Promise<void> {
+  override async subscribed(): Promise<void> {
     const streamName = await this.authorizedStreamName();
     if (streamName) {
       this.streamFrom(streamName);

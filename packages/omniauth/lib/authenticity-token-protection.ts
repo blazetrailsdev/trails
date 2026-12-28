@@ -32,6 +32,7 @@ export class AuthenticityTokenProtection extends AuthenticityToken {
     throw new AuthenticityError(fetch<string>(this.options, "message"));
   }
 
+  /** @internal */
   declare defaultReaction: AuthenticityTokenProtection["deny"];
 }
 

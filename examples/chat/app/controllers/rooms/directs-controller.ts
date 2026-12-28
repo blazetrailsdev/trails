@@ -42,6 +42,7 @@ export class DirectsController extends RoomsController {
     }
   }
 
+  /** @internal */
   override async ensureCanAdminister(): Promise<void> {
     return;
   }

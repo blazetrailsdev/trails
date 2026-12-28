@@ -1936,7 +1936,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
     return activeRecordError;
   }
 
-  async log<T>(
+  protected async log<T>(
     sql: string,
     name: string | null = "SQL",
     binds: unknown[] = [],

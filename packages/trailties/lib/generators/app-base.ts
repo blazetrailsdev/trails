@@ -402,7 +402,7 @@ export abstract class AppBase extends Base {
     }
   }
 
-  async createRoot(): Promise<void> {
+  protected async createRoot(): Promise<void> {
     this.isValidConst();
 
     await this.emptyDirectory(".");
@@ -428,7 +428,7 @@ export abstract class AppBase extends Base {
     });
   }
 
-  includeAllRailties(): boolean {
+  protected includeAllRailties(): boolean {
     return Object.values(this.requiredRailties()).every((required) => required);
   }
 
@@ -456,10 +456,10 @@ ${requireStatements.join("\n")}`;
     return comment != null && comment !== false ? "// " : "";
   }
 
-  keeps(): boolean {
+  protected keeps(): boolean {
     return !this.options.skipKeeps;
   }
-  sqlite3(): boolean {
+  protected sqlite3(): boolean {
     return !this.skipActiveRecord() && (this.options.database ?? "sqlite3") === "sqlite3";
   }
   /** @internal */
@@ -470,7 +470,7 @@ ${requireStatements.join("\n")}`;
   protected skipActiveStorage(): boolean | undefined {
     return this.options.skipActiveStorage;
   }
-  skipStorage(): boolean {
+  protected skipStorage(): boolean {
     return !!this.skipActiveStorage() && !this.sqlite3();
   }
   /** @internal */
@@ -534,7 +534,7 @@ ${requireStatements.join("\n")}`;
     return !!(this.options.dev || this.options.edge || this.options.main);
   }
 
-  packageEntries(): PackageEntry[] {
+  protected packageEntries(): PackageEntry[] {
     return [
       this.trailsPackageEntry(),
       this.assetPipelinePackageEntry(),
@@ -873,7 +873,7 @@ ${requireStatements.join("\n")}`;
     return out;
   }
 
-  async applyTrailsTemplate(): Promise<void> {
+  protected async applyTrailsTemplate(): Promise<void> {
     try {
       if (this.trailsTemplate != null) await this.apply(this.trailsTemplate);
     } catch (e) {
@@ -886,7 +886,7 @@ ${requireStatements.join("\n")}`;
     }
   }
 
-  setDefaultAccessorsBang(): void {
+  protected setDefaultAccessorsBang(): void {
     this.destinationRoot = File.expandPath(this.appPath, this.destinationRoot);
 
     if (typeof this.options.template === "string" && !/^https?:\/\//.test(this.options.template)) {

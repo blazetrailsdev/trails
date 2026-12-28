@@ -37,8 +37,7 @@ export class FixtureResolver extends FileSystemResolver {
 }
 
 export class NullResolver extends Resolver {
-  /** @internal */
-  protected override findTemplates(
+  override findTemplates(
     name: string,
     prefix: string,
     partial: boolean,

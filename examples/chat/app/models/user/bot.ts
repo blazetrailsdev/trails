@@ -93,6 +93,7 @@ export const Bot = defineModule(
   },
   undefined,
   {
+    /** @internal */
     async updateWebhookUrlBang(this: User, url: string | null | undefined): Promise<void> {
       const webhook = await this.webhook;
       if (isPresent(url)) {

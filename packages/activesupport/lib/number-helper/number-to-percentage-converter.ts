@@ -7,7 +7,7 @@ export class NumberToPercentageConverter extends NumberConverter<NumberToPercent
     this.namespace = "percentage";
   }
 
-  protected convert(): string {
+  convert(): string {
     const options = this.options;
     const roundedNumber = NumberToRoundedConverter.convert(this.number, options);
     return (options.format as string).replaceAll("%n", roundedNumber);

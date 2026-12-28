@@ -576,14 +576,10 @@ class ApiExtractor
 
     # `# :doc:` is Rails' RDoc directive that documents an otherwise-private
     # method as public API (e.g. controller hooks like `cookies`,
-    # `verify_authenticity_token`). Collect the names so process_def can
-    # override Ruby visibility — without this, RDoc-public-but-Ruby-private
-    # methods land in the privates manifest and falsely hide real public
-    # surface from website docs / parity:api.
-    @current_doc_methods = Set.new
-    source.each_line do |line|
-      next unless line =~ /^\s*def\s+(?:self\.)?([\w_!?=]+).*#\s*:doc:/
-      @current_doc_methods << $1
+    # `verify_authenticity_token`).
+    @current_doc_lines = Set.new
+    source.each_line.with_index(1) do |line, number|
+      @current_doc_lines << number if line =~ /^\s*def\s+(?:self\.)?[\w_!?=]+.*#\s*:doc:/
     end
 
     @current_file = rel_path
@@ -1134,7 +1130,6 @@ class ApiExtractor
 
     params = extract_params(find_params(node), method(:string_opener_at))
     vis = current_visibility
-    vis = :public if @current_doc_methods&.include?(name)
 
     fqn = current_fqn
     target = @classes[fqn] || @modules[fqn]
@@ -1147,6 +1142,7 @@ class ApiExtractor
       file: @current_file,
       line: @current_line,
     }
+    method_info[:docVisibility] = "public" if vis != :public && @current_doc_lines&.include?(@current_line)
     record_body_facts(method_info, node[3], find_params(node), fqn)
     collect_assigned_ivars(
       node[3],
@@ -1197,8 +1193,6 @@ class ApiExtractor
     end
 
     params = extract_params(find_params_defs(node), method(:string_opener_at))
-    vis = current_visibility
-    vis = :public if @current_doc_methods&.include?(name)
 
     fqn = current_fqn
     target = @classes[fqn] || @modules[fqn]
@@ -1206,7 +1200,7 @@ class ApiExtractor
 
     method_info = {
       name: name,
-      visibility: vis.to_s,
+      visibility: "public",
       params: params,
       file: @current_file,
       line: @current_line,
@@ -1732,7 +1726,11 @@ class ApiExtractor
 
     bucket = @in_sclass ? :classMethods : :instanceMethods
     target[bucket].each do |m|
-      m[:visibility] = vis.to_s if names.include?(m[:name])
+      next unless names.include?(m[:name])
+
+      m[:visibility] = vis.to_s
+      m.delete(:docVisibility)
+      m.delete(:alias_inherits_visibility)
     end
   end
 
@@ -2067,7 +2065,7 @@ class ApiExtractor
     }
     # Record the aliased target so resolve_aliases! can copy its real param
     # list — the alias has the target's arity, not zero. (See resolve_aliases!.)
-    entry[:alias_target] = names[1] if names[1]
+    record_alias_target(entry, names[1], sent_to_singleton) if names[1]
     # Bucket on @in_sclass like process_alias: `alias_method` inside
     # `class << self` aliases a CLASS method (e.g. ActiveSupport::JSON's
     # singleton `alias_method :dump, :encode`), so both the alias and its
@@ -2100,9 +2098,19 @@ class ApiExtractor
     # Record the aliased target so resolve_aliases! can copy its real param
     # list — the alias has the target's arity, not zero. (See resolve_aliases!.)
     old_name = symbol_name(node[2])
-    entry[:alias_target] = old_name if old_name
+    record_alias_target(entry, old_name) if old_name
     target[bucket] << entry
     maybe_update_module_file(fqn, target)
+  end
+
+  def record_alias_target(entry, name, sent_to_singleton = false)
+    entry[:alias_target] = name
+    target = @classes[current_fqn] || @modules[current_fqn]
+    bucket = @in_sclass || sent_to_singleton ? :classMethods : :instanceMethods
+    found = target[bucket].reverse_each.find { |m| m[:name] == name }
+    return entry[:alias_inherits_visibility] = true if found.nil? || found[:alias_inherits_visibility]
+
+    entry.merge!(found.slice(:visibility, :docVisibility))
   end
 
   DEFINE_METHOD_NOTES = %w[define_method define_method_macro].freeze
@@ -2192,7 +2200,13 @@ class ApiExtractor
             next unless m[:notes] == "alias" && m[:alias_target]
             next if m[:aliasResolved]
             tgt = by_name[m[:alias_target]]
-            next unless tgt && tgt[:params]
+            next unless tgt
+            inherited = tgt.slice(:visibility, :docVisibility)
+            if m[:alias_inherits_visibility] && m.slice(:visibility, :docVisibility) != inherited
+              m.merge!(inherited)
+              changed = true
+            end
+            next unless tgt[:params]
             # A target that is ITSELF an as-yet-unresolved alias carries a
             # placeholder, not its real arity — wait for a later pass to fill it.
             next if tgt[:notes] == "alias" && !tgt[:aliasResolved]
@@ -2220,7 +2234,10 @@ class ApiExtractor
 
     all.each_value do |info|
       [:instanceMethods, :classMethods].each do |bucket|
-        info[bucket].each { |m| m.delete(:alias_target) }
+        info[bucket].each do |m|
+          m.delete(:alias_target)
+          m.delete(:alias_inherits_visibility)
+        end
       end
     end
   end
@@ -6490,7 +6507,7 @@ end
 
 def tag_internal(methods)
   methods.map do |m|
-    if m[:visibility] == "public"
+    if (m[:docVisibility] || m[:visibility]) == "public"
       m
     else
       m.merge(internal: true)

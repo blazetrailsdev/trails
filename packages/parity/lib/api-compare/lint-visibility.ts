@@ -9,10 +9,14 @@
  * a class member to the same-named class's instance or class half, a
  * `ClassMethods` member to that half of the file's concerns, a top-level function
  * to every entity of the file. A name counts only where every Ruby method it can
- * spell there is private, an entity's own `def` outranking a mixed-in one's. An
- * alias is left out: Ruby gives it its target's visibility
- * (vendor/ruby/v3.3.11/vm_method.c:2316) and the manifest its section's. So is a
- * `_name` under a Ruby `name`, which mirrors the ivar.
+ * spell there is private, an entity's own `def` outranking a mixed-in one's. A
+ * `# :doc:` method is private, as Ruby has it, but counts only for a class member:
+ * the docs need it, so it takes no `@internal`, and a function, an object literal's
+ * member or a field typed as a mixed-in function takes no keyword. An alias the
+ * extractor did not resolve is left out, since Ruby gives it its target's visibility
+ * (vendor/ruby/v3.3.11/vm_method.c:2316). So are a `_name` under a Ruby `name`, which
+ * mirrors the ivar, a `set` accessor under a public `name=`, and a name whose
+ * `_name` twin ports the method by its `@missingRailsName`.
  *
  * Fails when a package's count rises above, or its mark is left above, its
  * `visibility-mark.json`; no mark is zero. `--tighten` writes DOWN and there is
@@ -82,6 +86,16 @@ class Bucket {
     }
   }
 
+  /** Whether Ruby has a public `name=` that a `set` accessor of `tsName` ports. */
+  hasPublicWriter(tsName: string): boolean {
+    return [...this.methods].some(
+      ([name, held]) =>
+        /\w=$/.test(name) &&
+        held.some(({ method }) => method.visibility === "public") &&
+        rubyMethodToTs(name)?.includes(tsName),
+    );
+  }
+
   /** TS spelling to the Ruby method it ports, where every one it can spell is `hidden` or none is. */
   spellings(hidden: boolean): Map<string, { method: MethodInfo; rubyFile: string }> {
     const status = new Map<string, Visibility>();
@@ -140,7 +154,7 @@ export function visibilityRows(
       return buckets.get(key) ?? buckets.set(key, new Bucket()).get(key)!;
     };
     const compared = (m: MethodInfo, file: string): boolean =>
-      m.notes !== "alias" &&
+      (m.notes !== "alias" || m.aliasResolved === true) &&
       rubyMethodToTs(m.name) !== null &&
       !isScopedSkip(m.name, m.file ?? file, pkg);
     const chainOf = (entities: readonly RubyEntity[], host: RubyEntity, seat: Seat) =>
@@ -183,8 +197,9 @@ export function visibilityRows(
         }
       }
     }
+    const classes = new Set(Object.values(tsPkg.classes));
     const spelled = new Map<Bucket, ReturnType<Bucket["spellings"]>>();
-    const visit = (file: string, { owner, seat, method }: TsMember): void => {
+    const visit = (file: string, { owner, seat, method }: TsMember, info?: ClassInfo): void => {
       if (method.name === "constructor") return;
       const isPublic = method.visibility === "public" && method.internal !== true;
       if (hidden ? !isPublic : method.visibility === "public") return;
@@ -195,6 +210,13 @@ export function visibilityRows(
       const port = names.get(method.name);
       const ivar = method.name.startsWith("_") && !port?.method.name.startsWith("_");
       if (port === undefined || ivar) return;
+      if (hidden && method.writer && held.hasPublicWriter(method.name)) return;
+      const twin = [...(info?.instanceMethods ?? []), ...(info?.classMethods ?? [])].find(
+        (m) => m.name === `_${method.name}`,
+      );
+      if (twin?.missingRailsNames?.includes(port.method.name)) return;
+      const keyword = info !== undefined && classes.has(info) && method.aliasParams === undefined;
+      if (hidden && !keyword && port.method.docVisibility !== undefined) return;
       out.push({
         package: pkg,
         tsFile: file,
@@ -208,15 +230,24 @@ export function visibilityRows(
       });
     };
     const functionsOf = tsPkg.fileFunctions ?? {};
-    const infos = [...Object.values(tsPkg.classes), ...Object.values(tsPkg.modules)];
+    const infos = [...classes, ...Object.values(tsPkg.modules)];
     for (const info of infos) {
       const names = new Set((functionsOf[info.file ?? ""] ?? []).map((fn) => fn.name));
-      for (const member of ownMembers(info, names)) visit(info.file ?? "", member);
+      for (const member of ownMembers(info, names)) visit(info.file ?? "", member, info);
     }
+    const seated = new Set(
+      infos.flatMap((info) =>
+        [...info.instanceMethods, ...info.classMethods]
+          .filter((m) => m.visibility === "public" && m.declaredIn === undefined)
+          .map((m) => `${info.file ?? ""}\0${m.name}`),
+      ),
+    );
     for (const [file, functions] of Object.entries(functionsOf))
-      for (const method of functions)
-        if (method.reExportedFrom === undefined && method.aliasOf === undefined)
-          visit(file, { owner: null, seat: null, method });
+      for (const method of functions) {
+        if (method.reExportedFrom !== undefined || method.aliasOf !== undefined) continue;
+        if (!hidden && (method.publicSeat || seated.has(`${file}\0${method.name}`))) continue;
+        visit(file, { owner: null, seat: null, method });
+      }
   }
   const keyOf = (r: VisibilityRow) => `${r.package}/${r.tsFile} ${r.tsOwner ?? ""} ${r.tsName}`;
   const unique = new Map(out.map((row) => [keyOf(row), row]));

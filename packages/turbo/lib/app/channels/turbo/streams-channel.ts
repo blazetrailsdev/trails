@@ -10,6 +10,7 @@ type Bc<K extends keyof typeof Broadcasts> = OmitThisParameter<(typeof Broadcast
 export class StreamsChannel extends Base {
   declare static verifiedStreamName: typeof StreamName.verifiedStreamName;
   declare static signedStreamName: typeof StreamName.signedStreamName;
+  /** @internal */
   declare static streamNameFrom: typeof StreamName.streamNameFrom;
   declare static broadcastActionTo: Bc<"broadcastActionTo">;
   declare static broadcastRenderTo: Bc<"broadcastRenderTo">;
@@ -38,7 +39,7 @@ export class StreamsChannel extends Base {
     include(this, StreamName.ClassMethods);
   }
 
-  protected override subscribed(): unknown {
+  override subscribed(): unknown {
     const streamName = this.verifiedStreamNameFromParams();
     if (streamName != null && streamName !== false) {
       return this.streamFrom(streamName);

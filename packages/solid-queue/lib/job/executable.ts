@@ -87,10 +87,13 @@ export class Executable {
   declare claimedExecution: Promise<Base | null>;
   declare failedExecution: Promise<Base | null>;
   declare acquireConcurrencyLock: () => Promise<boolean>;
-  declare handleConcurrencyConflict: () => Promise<unknown>;
+  /** @internal */
+  declare protected handleConcurrencyConflict: () => Promise<unknown>;
   declare isDue: () => boolean;
-  declare schedule: () => Promise<Base>;
-  declare execution: () => Promise<Execution | null>;
+  /** @internal */
+  declare protected schedule: () => Promise<Base>;
+  /** @internal */
+  declare protected execution: () => Promise<Execution | null>;
   declare updateBang: (attributes: { [key: string]: unknown }) => Promise<boolean>;
   declare destroyBang: () => Promise<unknown>;
 

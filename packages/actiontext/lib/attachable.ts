@@ -142,6 +142,7 @@ Object.defineProperty(Attachable, "fromAttachableSgid", {
   },
 });
 
+/** @internal */
 Object.defineProperty(Attachable, "attachableFromSgid", {
   enumerable: false,
   value: async function (sgid: unknown): Promise<unknown> {

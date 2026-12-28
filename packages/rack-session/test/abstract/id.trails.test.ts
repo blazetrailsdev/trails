@@ -74,7 +74,7 @@ describe("Rack::Session::Abstract::Persisted", () => {
   });
 
   it("find_session is not implemented", async () => {
-    expect(() => new Persisted().findSession(stubRequest(), null)).toThrow(
+    expect(() => new Persisted()["findSession"](stubRequest(), null)).toThrow(
       "#find_session not implemented.",
     );
   });
@@ -82,14 +82,14 @@ describe("Rack::Session::Abstract::Persisted", () => {
 
 describe("Rack::Session::Abstract::PersistedSecure", () => {
   it("generate_sid wraps the hex sid in a SessionId", async () => {
-    const sid = new PersistedSecure().generateSid();
+    const sid = new PersistedSecure()["generateSid"]();
     expect(sid).toBeInstanceOf(SessionId);
     expect(sid.publicId).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("generate_sid takes the rand arm when :secure_random is false", async () => {
     const store = new PersistedSecure(undefined, { secureRandom: false });
-    expect(store.generateSid().publicId).toMatch(/^[0-9a-f]{32}$/);
+    expect(store["generateSid"]().publicId).toMatch(/^[0-9a-f]{32}$/);
   });
 
   it("extract_session_id answers the falsy public id itself", async () => {
@@ -237,7 +237,7 @@ describe("Rack::Session::Abstract::Persisted#call", () => {
       const env: Record<string, unknown> = { "rack.errors": errors };
       const req = new Request(env) as unknown as PersistedRequest;
       const store = new Persisted(undefined, { defer: true });
-      store.writeSession = async () => "data";
+      (store as unknown as { writeSession: unknown }).writeSession = async () => "data";
       const backing = {
         loadSession: () => ["sid", {}],
         sessionExists: () => true,

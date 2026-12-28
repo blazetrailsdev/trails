@@ -40,6 +40,7 @@ export const InlineScriptHashes = defineModule(
   },
   undefined,
   {
+    /** @internal */
     async scriptLocations(this: Host, ...entryPoints: string[]): Promise<string[]> {
       const { baseUrl } = this.request;
       const vite = ViteAssets.instance();

@@ -16,10 +16,12 @@ export const Editor = defineModule(
   {},
   {},
   {
+    /** @internal */
     editor(): string | undefined {
       return (env.VISUAL ?? "") === "" ? env.EDITOR : env.VISUAL;
     },
 
+    /** @internal */
     displayHintIfSystemEditorNotSpecified(this: EditorHost): boolean | undefined {
       if ((this.editor() ?? "") === "") {
         this.say("No $VISUAL or $EDITOR to open file in. Assign one like this:");
@@ -34,6 +36,7 @@ export const Editor = defineModule(
     },
 
     /**
+     * @internal
      * @inventedArm if — PERMANENT
      * @inventedArm try — PERMANENT
      * @inventedArm onSignal — PERMANENT
@@ -54,6 +57,7 @@ export const Editor = defineModule(
       }
     },
 
+    /** @internal */
     async usingSystemEditor(this: EditorHost, block: () => Promise<void>): Promise<void> {
       try {
         if (!this.displayHintIfSystemEditorNotSpecified()) await block();

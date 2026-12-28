@@ -289,6 +289,10 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     return 0;
   }
 
+  for (const { classes, modules } of Object.values<RubyPackage>(railsApi.packages))
+    for (const ent of [...Object.values(classes ?? {}), ...Object.values(modules ?? {})])
+      for (const m of [...(ent.instanceMethods ?? []), ...(ent.classMethods ?? [])])
+        m.visibility = m.docVisibility ?? m.visibility;
   const entityByFqn = indexEntities(railsApi.packages);
 
   interface Manifest {
@@ -395,6 +399,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
         for (const ent of instance) {
           for (const m of ent.instanceMethods ?? []) {
             note(host.file, m.name, m.visibility);
+            if (ent === host && m.file && m.file !== host.file) note(m.file, m.name, m.visibility);
             if (!isClassMethodsHalf) {
               noteInstance(host.file, m.name, m.visibility);
               noteEntityInstance(host.file, hostName, m.name, m.visibility);

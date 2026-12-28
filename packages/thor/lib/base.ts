@@ -712,7 +712,9 @@ ClassMethods.removeTask = ClassMethods.removeCommand;
 ClassMethods.noTasks = ClassMethods.noCommands;
 ClassMethods.publicTask = ClassMethods.publicCommand;
 ClassMethods.handleNoTaskError = ClassMethods.handleNoCommandError;
+/** @internal */
 ClassMethods.findAndRefreshTask = ClassMethods.findAndRefreshCommand;
+/** @internal */
 ClassMethods.createTask = ClassMethods.createCommand;
 
 /** @internal */

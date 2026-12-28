@@ -12,7 +12,8 @@ interface MessagesScope {
 }
 
 export class ByBotsController extends MessagesController {
-  declare rawRequestBody: (typeof RawRequestBody)["rawRequestBody"];
+  /** @internal */
+  declare protected rawRequestBody: (typeof RawRequestBody)["rawRequestBody"];
 
   static {
     include(this, RawRequestBody);
@@ -40,6 +41,7 @@ export class ByBotsController extends MessagesController {
     await this.head(":no_content");
   }
 
+  /** @internal */
   override async setRoom(): Promise<void> {
     this.room = (await Current.user!.rooms.findBy({ id: this.params.get("room_id") })) as Room;
 

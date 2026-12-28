@@ -398,7 +398,7 @@ describe("ActionsTest", () => {
 
   function action(quiet: boolean, ...args: unknown[]): Promise<string> {
     const gen = generator({ quiet });
-    return capture("stdout", () => gen.log(...args));
+    return capture("stdout", () => gen["log"](...args));
   }
 
   it("readme", async () => {

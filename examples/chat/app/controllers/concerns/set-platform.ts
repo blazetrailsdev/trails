@@ -12,6 +12,7 @@ export const SetPlatform = defineModule(
   },
   undefined,
   {
+    /** @internal */
     platform(this: Host): ApplicationPlatform {
       return (this._platform ??= new ApplicationPlatform(this.request.userAgent));
     },

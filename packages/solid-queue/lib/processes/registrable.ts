@@ -34,7 +34,9 @@ export class Registrable {
 
     base.afterShutdown(":stopHeartbeat", ":deregister");
 
+    /** @internal */
     rbModAttrReader(base, "process");
+    /** @internal */
     rbModAttrWriter(base, "process");
   }
 

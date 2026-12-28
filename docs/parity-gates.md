@@ -211,8 +211,13 @@ the declarations ESLint shows it, so it misses a member of an object literal, a
 static beside a public instance method and a member another entity of the file
 publishes. TS visibility is erased at run time, so no runtime check, and no
 assertion inside `publicInstanceMethods`, can stand in for this compare-time one.
-An alias is not counted: the manifest does not record the visibility it takes from
-its target. Only-shrink: the fix is the modifier or tag, never the mark. Converged
+A `private` method Rails documents with `# :doc:` is private here, but counts only for
+a class member: it takes no `@internal`, which would drop it from the docs, and a
+function, an object literal's member or a field typed as a mixed-in function takes no
+keyword. An alias takes its target's visibility, and one the extractor does not resolve
+is not counted. Nor is a `set` accessor under a public Ruby `name=`, or a name whose
+`_name` twin ports the method by its `@missingRailsName`.
+Only-shrink: the fix is the modifier or tag, never the mark. Converged
 one? `pnpm parity:api:visibility:tighten`; there is no reseed. `--report` lists
 every row, and as advisory each Rails-public method whose port is `private` or
 `protected`.

@@ -488,7 +488,7 @@ export class ShowExceptions {
     return this.template()({ h: (obj) => this.h(obj), env, exception, req, path, frames });
   }
 
-  protected template(): (binding: TemplateBinding) => string {
+  template(): (binding: TemplateBinding) => string {
     return ShowExceptions.TEMPLATE;
   }
 

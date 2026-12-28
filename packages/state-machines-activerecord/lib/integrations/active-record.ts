@@ -736,7 +736,7 @@ export class ActiveRecord {
   }
 
   /** @internal */
-  localePath(): string {
+  protected localePath(): string {
     return `${File.dirname(decodeURIComponent(new URL(import.meta.url).pathname))}/active-record/locale.js`;
   }
 

@@ -688,7 +688,7 @@ export class Base extends Metal {
   /** @internal */
   declare _isIncludeLayout: typeof _isIncludeLayout;
   declare viewCacheDependencies: typeof viewCacheDependencies;
-  declare cache: typeof cache;
+  declare protected cache: typeof cache;
   declare combinedFragmentCacheKey: typeof combinedFragmentCacheKey;
   declare writeFragment: typeof writeFragment;
   declare readFragment: typeof readFragment;

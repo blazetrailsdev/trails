@@ -246,6 +246,7 @@ export namespace DupCoder {
 
   const MARSHAL_SIGNATURE = "\x04\x08";
 
+  /** @internal */
   export function dumpValue(value: unknown): string {
     if (typeof value === "string" && !value.startsWith(MARSHAL_SIGNATURE)) {
       return value;
@@ -254,7 +255,10 @@ export namespace DupCoder {
     }
   }
 
-  /** @missingRailsArgs load — PERMANENT */
+  /**
+   * @internal
+   * @missingRailsArgs load — PERMANENT
+   */
   export function loadValue(string: string): unknown {
     if (string.startsWith(MARSHAL_SIGNATURE)) {
       return coder.load(string.slice(MARSHAL_SIGNATURE.length));

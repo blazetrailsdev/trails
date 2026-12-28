@@ -38,7 +38,7 @@ export class NumberToHumanConverter extends NumberConverter<NumberToHumanOptions
     this.validateFloat = true;
   }
 
-  protected convert(): string {
+  convert(): string {
     this.number = new RoundingHelper(this.options).round(this.number);
     this.number = kernelFloat(this.number);
 

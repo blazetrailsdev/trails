@@ -142,7 +142,7 @@ it("handles exceptions without a backtrace", async () => {
 it("allows subclasses to override template", async () => {
   const TEMPLATE = () => "foo";
   const c = class extends ShowExceptions {
-    protected override template() {
+    override template() {
       return TEMPLATE;
     }
   };

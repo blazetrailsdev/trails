@@ -8,7 +8,7 @@ import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import type { PersistedRequest } from "@blazetrails/rack-session";
 import { Persisted, PersistedSecure, SessionId } from "@blazetrails/rack-session";
 import { Request } from "../../http/request.js";
-import { Session as RequestSession } from "../../request/session.js";
+import { Session as RequestSession, type SessionStore } from "../../request/session.js";
 import { Session } from "../../../namespaces.js";
 
 export class SessionRestoreError extends Error {
@@ -110,7 +110,7 @@ export const SessionObject = {
     return await rbCallSuper(this, SessionObject.commitSession, req, res);
   },
 
-  prepareSession(this: Persisted, req: Request): Promise<RequestSession> {
+  prepareSession(this: Persisted & SessionStore, req: Request): Promise<RequestSession> {
     return RequestSession.create(this, req, this.defaultOptions);
   },
 

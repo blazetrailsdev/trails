@@ -21,6 +21,7 @@ export const Joinable = defineModule(
   },
   undefined,
   {
+    /** @internal */
     generateJoinCode(this: Host): string {
       return SecureRandom.alphanumeric(12).match(/.{4}/g)!.join("-");
     },

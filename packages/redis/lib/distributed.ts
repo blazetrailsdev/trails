@@ -688,11 +688,7 @@ export class Distributed {
     return this.ensureSameNode("rpoplpush", [args[0], args[1]], (node) => node.rpoplpush(...args));
   }
 
-  /** @internal */
-  protected async _bpop(
-    cmd: "blpop" | "brpop" | "bzpopmax" | "bzpopmin",
-    args: unknown[],
-  ): Promise<unknown> {
+  async _bpop(cmd: "blpop" | "brpop" | "bzpopmax" | "bzpopmin", args: unknown[]): Promise<unknown> {
     let timeout: unknown = null;
     const last = args.at(-1);
     if (rbObjIsKindOf(last, Hash)) {
@@ -1726,11 +1722,7 @@ export class Distributed {
     );
   }
 
-  /** @internal */
-  protected async _eval(
-    cmd: "eval" | "evalsha" | "fcall" | "fcall_ro",
-    args: unknown[],
-  ): Promise<unknown> {
+  async _eval(cmd: "eval" | "evalsha" | "fcall" | "fcall_ro", args: unknown[]): Promise<unknown> {
     const script = args.shift();
     const last = args.at(-1);
     let options: { keys?: unknown[]; argv?: unknown[] } | undefined;

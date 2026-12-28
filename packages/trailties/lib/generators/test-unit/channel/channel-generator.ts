@@ -26,7 +26,7 @@ export class ChannelGenerator extends Base {
   /** @internal */
   private __fileName?: string;
 
-  override get fileName(): string {
+  protected override get fileName(): string {
     return (this.__fileName ??= super.fileName.replace(/_channel$/i, ""));
   }
 }

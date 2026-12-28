@@ -71,10 +71,12 @@ export const Authentication = defineModule(
   {
     ...SessionLookup,
 
+    /** @internal */
     isSignedIn(this: Host): boolean {
       return isPresent(Current.user);
     },
 
+    /** @internal */
     async requireAuthentication(this: Host): Promise<unknown> {
       return (
         (await this.restoreAuthentication()) ||
@@ -83,6 +85,7 @@ export const Authentication = defineModule(
       );
     },
 
+    /** @internal */
     async restoreAuthentication(this: Host): Promise<unknown> {
       const session = await this.findSessionByCookie();
       if (session) {
@@ -91,6 +94,7 @@ export const Authentication = defineModule(
       }
     },
 
+    /** @internal */
     async botAuthentication(this: Host): Promise<unknown> {
       const botKey = this.params.get("bot_key") as string | null;
       if (isPresent(botKey)) {
@@ -102,15 +106,18 @@ export const Authentication = defineModule(
       }
     },
 
+    /** @internal */
     async requestAuthentication(this: Host): Promise<void> {
       await this.session.set("return_to_after_authenticating", this.request.url);
       await this.redirectTo(this.newSessionUrl());
     },
 
+    /** @internal */
     async redirectSignedInUserToRoot(this: Host): Promise<void> {
       if (this.isSignedIn()) await this.redirectTo(this.rootUrl());
     },
 
+    /** @internal */
     async startNewSessionFor(this: Host, user: User): Promise<Session> {
       const session = await user.sessions.createBang({
         user_agent: this.request.userAgent,
@@ -120,11 +127,13 @@ export const Authentication = defineModule(
       return session;
     },
 
+    /** @internal */
     async resumeSession(this: Host, session: Session): Promise<void> {
       await session.resume({ userAgent: this.request.userAgent, ipAddress: this.request.remoteIp });
       await this.authenticatedAs(session);
     },
 
+    /** @internal */
     async terminateCurrentSession(this: Host): Promise<void> {
       await Current.session?.destroyBang();
       await this.resetSession();
@@ -132,6 +141,7 @@ export const Authentication = defineModule(
       await this.disconnectRemoteConnections();
     },
 
+    /** @internal */
     async disconnectRemoteConnections(this: Host): Promise<void> {
       try {
         await Current.user?.resetRemoteConnections();
@@ -142,12 +152,14 @@ export const Authentication = defineModule(
       }
     },
 
+    /** @internal */
     async authenticatedAs(this: Host, session: Session): Promise<void> {
       await Current.setSession(session);
       this.setAuthenticatedBy("session");
       this.setAuthenticationCookie(session);
     },
 
+    /** @internal */
     async postAuthenticatingUrl(this: Host): Promise<string> {
       return (
         ((await this.session.delete("return_to_after_authenticating")) as string | null) ??
@@ -155,6 +167,7 @@ export const Authentication = defineModule(
       );
     },
 
+    /** @internal */
     setAuthenticationCookie(this: Host, session: Session): void {
       this.cookies().signed.permanent.set("session_token", {
         value: session.token,
@@ -163,18 +176,22 @@ export const Authentication = defineModule(
       });
     },
 
+    /** @internal */
     removeAuthenticationCookie(this: Host): void {
       this.cookies().delete("session_token");
     },
 
+    /** @internal */
     async denyBots(this: Host): Promise<void> {
       if (this.authenticatedBy().isBotKey()) await this.head(":forbidden");
     },
 
+    /** @internal */
     setAuthenticatedBy(this: Host, method: string): ReturnType<typeof inquiry> {
       return (this._authenticatedBy = inquiry.call(String(method)));
     },
 
+    /** @internal */
     authenticatedBy(this: Host): ReturnType<typeof inquiry> {
       return (this._authenticatedBy ??= inquiry.call(""));
     },
