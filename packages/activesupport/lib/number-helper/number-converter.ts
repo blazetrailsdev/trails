@@ -4,6 +4,7 @@ import { Rational } from "@blazetrails/ruby-compat/rational";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { I18n } from "../i18n.js";
 import { camelize } from "../inflector.js";
+import { inflections } from "../inflector/inflections.js";
 import { BigDecimal } from "../core-ext/big-decimal/conversions.js";
 import { SafeBuffer } from "../core-ext/string/output-safety.js";
 import { classAttribute } from "../class-attribute.js";
@@ -80,6 +81,30 @@ const DEFAULTS = new Hash<string, unknown>()
       ),
   );
 
+/** @perf 4us — PERMANENT */
+let _optionKeys = new Map<unknown, string>();
+/** @perf 4us — PERMANENT */
+let _optionKeysRegex: RegExp | undefined;
+
+/**
+ * @internal
+ * @perf 4us — PERMANENT
+ * @noRailsEquivalent PERMANENT
+ */
+function _optionKey(k: unknown): string {
+  const regex = inflections().acronymsCamelizeRegex;
+  if (regex !== _optionKeysRegex) {
+    _optionKeysRegex = regex;
+    _optionKeys = new Map();
+  }
+  let key = _optionKeys.get(k);
+  if (key === undefined) {
+    key = camelize(isSymbol(k) ? symbolToS(k) : String(k), "lower");
+    if (_optionKeys.size < 256) _optionKeys.set(k, key);
+  }
+  return key;
+}
+
 export abstract class NumberConverter<TOptions extends NumberFormatOptions = NumberFormatOptions> {
   protected number: unknown;
   protected opts: TOptions;
@@ -155,13 +180,17 @@ export abstract class NumberConverter<TOptions extends NumberFormatOptions = Num
     return options;
   }
 
+  /**
+   * @missingRailsCall dup — PERMANENT
+   * @perf 4us — PERMANENT
+   */
   protected i18nFormatOptions(): Record<string, unknown> {
     const locale = (this.opts as Record<string, unknown>).locale as string | undefined;
-    const raw = rbObjDup(I18n.translate("number.format", { locale, default: {} }));
+    const raw = I18n.translate("number.format", { locale, default: {} });
     const options: Record<string, unknown> = {};
     if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
       for (const [k, v] of raw instanceof Map ? raw : Object.entries(raw)) {
-        options[camelize(isSymbol(k) ? symbolToS(k) : String(k), "lower")] = v;
+        options[_optionKey(k)] = v;
       }
     }
 
@@ -170,7 +199,7 @@ export abstract class NumberConverter<TOptions extends NumberFormatOptions = Num
       const nsRaw = I18n.translate(`number.${ns}.format`, { locale, default: {} });
       if (typeof nsRaw === "object" && nsRaw !== null && !Array.isArray(nsRaw)) {
         for (const [k, v] of nsRaw instanceof Map ? nsRaw : Object.entries(nsRaw)) {
-          options[camelize(isSymbol(k) ? symbolToS(k) : String(k), "lower")] = v;
+          options[_optionKey(k)] = v;
         }
       }
     }

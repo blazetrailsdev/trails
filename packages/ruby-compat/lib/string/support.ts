@@ -35,6 +35,9 @@ export function blockArg(args: unknown[]): [unknown[], ((...args: unknown[]) => 
   return [args, null];
 }
 
+/** @perf 30x — PERMANENT */
+const SURROGATE = /[\uD800-\uDFFF]/;
+
 /**
  * `rb_str_length` (`vendor/ruby/v3.3.11/string.c:2211`): the character count.
  *
@@ -42,6 +45,7 @@ export function blockArg(args: unknown[]): [unknown[], ((...args: unknown[]) => 
  * @noRailsEquivalent PERMANENT
  */
 export function strlen(str: string): number {
+  if (!SURROGATE.test(str)) return str.length;
   return [...str].length;
 }
 
