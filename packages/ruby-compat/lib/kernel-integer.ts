@@ -164,11 +164,7 @@ export function rbToInt(val: unknown): number | bigint {
   const klass = rbBuiltinClassName(val);
   const tmp = tryToInt(val);
   if (tmp === undefined) {
-    throw new RbTypeError(
-      val == null
-        ? "no implicit conversion from nil to integer"
-        : `no implicit conversion of ${klass} into Integer`,
-    );
+    throw new RbTypeError(`no implicit conversion of ${klass} into Integer`);
   }
   if (rbIntegerTypeP(tmp)) return tmp;
   throw new RbTypeError(

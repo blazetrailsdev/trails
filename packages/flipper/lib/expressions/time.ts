@@ -9,6 +9,13 @@ import { checkArity, stringValue } from "@blazetrails/ruby-compat/string/support
 export class Time {
   static readonly UNIX_EPOCH_AJD = new Rational(4_881_175, 2);
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm RangeError — CONVERGEABLE time-holds-an-epoch-past-temporals-range
+   */
   static call(value: unknown): RubyTime | null {
     checkArity(arguments.length, 1, 1);
     try {

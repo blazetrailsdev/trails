@@ -6,9 +6,11 @@ import {
   rbFloatTypeP,
   rbIntegerTypeP,
   rbPlus,
+  toI,
 } from "./numeric.js";
 import { rbCNumeric } from "./numeric-class.js";
 import { rbInspect, rbObjClassname, toS } from "./object.js";
+import { RangeError } from "./range-error.js";
 import { Rational } from "./rational.js";
 import { rbEqual } from "./rb-equal.js";
 import { TypeError } from "./type-error.js";
@@ -137,6 +139,15 @@ export class Complex extends rbCNumeric {
     }
     if (kRealP(other)) return rbEqual(this.real, other) && fZeroP(this.imaginary);
     return rbEqual(other, this);
+  }
+
+  /** `nucomp_to_i` (`vendor/ruby/v3.3.11/complex.c:1799`, `Complex#to_i`).
+   * @noRailsEquivalent PERMANENT — Ruby core, part of the Complex above. */
+  toI(): number | bigint {
+    if (!fixnumZeroP(this.imaginary)) {
+      throw new RangeError(`can't convert ${this.toS()} into Integer`);
+    }
+    return toI(this.real);
   }
 
   /** `nucomp_to_s` (`vendor/ruby/v3.3.11/complex.c:1628`, `Complex#to_s`).

@@ -1,6 +1,9 @@
 import { Time } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Complex } from "@blazetrails/ruby-compat/complex";
 import { rbFSend, rbModName } from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { Rational } from "@blazetrails/ruby-compat/rational";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
 
@@ -69,7 +72,7 @@ describe("arity", () => {
     }
     expect(() => Reflect.apply(Now.call, Now, [1])).toThrow(ArgumentError);
     expect(() => Reflect.apply(Random.call, Random, [1, 2])).toThrow(ArgumentError);
-    for (const args of [["a"], ["a", { context: {} }], ["a", 1, 2, { context: {} }]]) {
+    for (const args of [["a"], ["a", { context: {} }], ["a", 1, 2], ["a", 1, 2, { context: {} }]]) {
       expect(() => Reflect.apply(PercentageOfActors.call, PercentageOfActors, args)).toThrow(
         ArgumentError,
       );
@@ -94,10 +97,6 @@ describe("Time", () => {
       Time.utc(2026, 11, 1),
     );
   });
-
-  it("returns nil for an epoch past the range of a Temporal value", () => {
-    expect(Expressions.Time.call(1e20)).toBeNull();
-  });
 });
 
 describe("PercentageOfActors", () => {
@@ -109,11 +108,29 @@ describe("PercentageOfActors", () => {
     expect([enabled(48.222), enabled(48.223)]).toEqual([false, true]);
   });
 
-  it("reads a false feature name as no name", () => {
-    const enabled = (percentage: number) =>
-      Expressions.PercentageOfActors.call("a", percentage, { context: { featureName: false } });
-    expect(enabled(50)).toBe(Expressions.PercentageOfActors.call("a", 50));
-    expect(enabled(50)).toBe(false);
+  it("buckets a binary actor and feature name by their bytes, and a name by Ruby truthiness", () => {
+    const bytes = (string: string) => Uint8Array.from(string, (c) => c.charCodeAt(0));
+    for (const [text, featureName, bucket] of [
+      [bytes("a\xff"), undefined, 76052],
+      ["x", bytes("a"), 35319],
+      ["x", "a", 35319],
+      ["x", 0, 41890],
+      ["x", false, 33923],
+      ["x", null, 33923],
+    ] as const) {
+      const enabled = (percentage: number) =>
+        Expressions.PercentageOfActors.call(text, percentage, { context: { featureName } });
+      expect([enabled(bucket / 1000), enabled((bucket + 1) / 1000)]).toEqual([false, true]);
+    }
+  });
+});
+
+describe("Random", () => {
+  it("takes any Numeric and a Range, as Kernel#rand does", () => {
+    expect([0, 1]).toContain(Expressions.Random.call(new Rational(5, 2)));
+    expect(Expressions.Random.call(new Range(5, 5))).toBe(5);
+    expect(Expressions.Random.call(new Range("a", "b"))).toBeNull();
+    expect(Expressions.Random.call(new Complex(1, 1))).toBeNull();
   });
 });
 

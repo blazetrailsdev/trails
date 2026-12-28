@@ -4,7 +4,7 @@ import { checkArity } from "@blazetrails/ruby-compat/string/support";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 
 export class Random {
-  static call(max: unknown = 0): number | bigint | null {
+  static call(max: unknown = 0): unknown {
     checkArity(arguments.length, 0, 1);
     try {
       return kernelRand(max);

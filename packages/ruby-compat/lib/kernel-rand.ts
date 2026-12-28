@@ -1,4 +1,19 @@
-import { rbToInt } from "./kernel-integer.js";
+import { ArithmeticSequence } from "./enumerator.js";
+import { Errno } from "./errno.js";
+import { rbCheckToInt, rbToInt } from "./kernel-integer.js";
+import { rbCNumeric } from "./numeric-class.js";
+import {
+  numericMinus,
+  numericPlus,
+  rbBigNorm,
+  rbDbl2num,
+  rbFloatTypeP,
+  rbIntegerTypeP,
+  rbNum2dbl,
+} from "./numeric.js";
+import { rbBuiltinClassName, rbCheckFuncall, rtest } from "./object.js";
+import { Range } from "./range.js";
+import { TypeError } from "./type-error.js";
 
 const N = 624;
 const M = 397;
@@ -93,6 +108,13 @@ function intPairToRealExclusive(a: number, b: number): number {
   a >>>= 5;
   b >>>= 6;
   return (a * 67108864 + b) * (1 / 9007199254740992);
+}
+
+/** `vendor/ruby/v3.3.11/random.c:214` `int_pair_to_real_inclusive`. */
+function intPairToRealInclusive(a: number, b: number): number {
+  const m = (1n << 53n) | 1n;
+  const x = (BigInt(a) << 32n) | BigInt(b);
+  return Number((x * m) >> 64n) * (1 / 9007199254740992);
 }
 
 /** `vendor/ruby/v3.3.11/random.c:1035`-style 32-bit words, least significant first. */
@@ -219,24 +241,116 @@ function randInt(mt: MT, vmax: bigint): bigint | null {
   return limitedBigRand(mt, vmax);
 }
 
+/** `vendor/ruby/v3.3.11/random.c:1128` `random_real`. */
+function randomReal(mt: MT, excl: boolean): number {
+  const a = genrandInt32(mt);
+  const b = genrandInt32(mt);
+  return excl ? intPairToRealExclusive(a, b) : intPairToRealInclusive(a, b);
+}
+
+/** `vendor/ruby/v3.3.11/random.c:1411` `domain_error`. */
+function domainError(): never {
+  throw new Errno.EDOM();
+}
+
+/** `vendor/ruby/v3.3.11/random.c:1438` `float_value`. */
+function floatValue(x: number): number {
+  if (!Number.isFinite(x)) domainError();
+  return x;
+}
+
+function numericP(x: unknown): boolean {
+  return rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof rbCNumeric;
+}
+
+/** `rb_to_float` (`vendor/ruby/v3.3.11/object.c:3665`). */
+function rbToFloat(x: unknown): number {
+  if (!numericP(x)) throw new TypeError(`can't convert ${rbBuiltinClassName(x)} into Float`);
+  return rbNum2dbl(x);
+}
+
+/** `rb_range_values` (`vendor/ruby/v3.3.11/range.c:1656`). */
+function rbRangeValues(range: unknown): { beg: unknown; end: unknown; excl: boolean } | false {
+  if (range instanceof Range) {
+    return { beg: range.begin, end: range.end, excl: range.excludeEnd };
+  }
+  if (range instanceof ArithmeticSequence) return false;
+  const beg = rbCheckFuncall(range, "begin");
+  if (beg === undefined) return false;
+  const end = rbCheckFuncall(range, "end");
+  if (end === undefined) return false;
+  const x = rbCheckFuncall(range, "excludeEnd");
+  if (x === undefined) return false;
+  return { beg, end, excl: rtest(x) };
+}
+
+/** `vendor/ruby/v3.3.11/random.c:1448` `rand_range`: false where `range` is no range of numbers. */
+function randRange(mt: MT, range: unknown): unknown {
+  const values = rbRangeValues(range);
+  if (values === false) return false;
+  const { beg, end, excl } = values;
+  if (beg == null || end == null) domainError();
+  const vmax = numericP(end) ? numericMinus(end, beg) : rbCheckFuncall(end, "minus", beg);
+  if (vmax === undefined) return false;
+
+  let v: unknown = null;
+  const int = rbFloatTypeP(vmax) ? null : rbCheckToInt(vmax);
+  if (int != null) {
+    const max = BigInt(int) - (excl ? 1n : 0n);
+    if (max >= 0n) {
+      v = rbBigNorm(max <= FIXNUM_MAX ? limitedRand(mt, max) : limitedBigRand(mt, max));
+    }
+  } else if (numericP(vmax)) {
+    let max = rbNum2dbl(vmax);
+    let mid = 0.5;
+    let scale = 1;
+    if (Math.abs(max) === Infinity) {
+      const min = floatValue(rbToFloat(beg)) / 2;
+      max = floatValue(rbToFloat(end)) / 2;
+      scale = 2;
+      mid = max + min;
+      max -= min;
+    } else if (Number.isNaN(max)) {
+      domainError();
+    }
+    if (max > 0) {
+      const r = randomReal(mt, excl);
+      if (scale > 1) return rbDbl2num((r - 0.5) * max * scale + mid);
+      v = rbDbl2num(r * max);
+    } else if (max === 0 && !excl) {
+      v = rbDbl2num(0);
+    }
+  }
+
+  if (v === null) return v;
+  return numericP(beg) ? numericPlus(beg, v) : rbCheckFuncall(beg, "plus", v);
+}
+
 /**
  * `vendor/ruby/v3.3.11/random.c:1684` `rb_f_rand` over the default MT19937
- * generator: a non-nil `max` is converted by `rb_to_int`, a non-zero one draws an
- * Integer through `rand_int`, and every other argument falls through to `random_real`, a Float in `[0, 1)`.
+ * generator: a Range draws through `rand_range`, any other non-nil `max` is
+ * converted by `rb_to_int`, a non-zero one draws an Integer through `rand_int`, and
+ * every other argument falls through to `random_real`, a Float in `[0, 1)`.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function kernelRand(max?: unknown): number | bigint {
+export function kernelRand(max?: number | bigint | null): number | bigint;
+/** @noRailsEquivalent PERMANENT — `rb_f_rand` (`vendor/ruby/v3.3.11/random.c:1684`). */
+export function kernelRand(max: unknown): unknown;
+/** @noRailsEquivalent PERMANENT — `rb_f_rand` (`vendor/ruby/v3.3.11/random.c:1684`). */
+export function kernelRand(max?: unknown): unknown {
   const mt = randMtStart(defaultRand);
   if (max != null) {
+    const range = randRange(mt, max);
+    if (range !== false) return range;
     const vmax = rbToInt(max);
     if (vmax != 0) {
       const v = randInt(mt, BigInt(vmax));
       if (v != null) return typeof vmax === "bigint" ? v : Number(v);
     }
   }
-  return intPairToRealExclusive(genrandInt32(mt), genrandInt32(mt));
+  return randomReal(mt, true);
 }
 
 /**
