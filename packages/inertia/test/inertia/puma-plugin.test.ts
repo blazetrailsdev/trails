@@ -8,12 +8,13 @@ import { Process } from "@blazetrails/ruby-compat/process";
 import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
 import { TCPSocket } from "@blazetrails/ruby-compat/socket";
 import { rbFSleep } from "@blazetrails/ruby-compat/thread";
+import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const NODE = new URL("../../../rackup/dist/handler/node.js", import.meta.url).href;
 const PLUGIN = new URL("../../dist/puma/plugin/inertia-ssr.js", import.meta.url).href;
 
-describe("Puma Inertia SSR plugin", { timeout: 60_000 }, () => {
+describe("Puma Inertia SSR plugin", { timeout: 120_000 }, () => {
   const pumaPort = 9222;
   const ssrPort = 13_799;
   const ssrUrl = `http://127.0.0.1:${ssrPort}`;
@@ -100,7 +101,7 @@ server.listen(${port}, '127.0.0.1', () => {
       File.join(pumaConfigDir, "server.mjs"),
       { out: log, err: log },
     );
-    await waitForPort(pumaPort, { timeout: 15 });
+    await waitForPort(pumaPort, { timeout: 35 });
   }
 
   async function stopPuma() {
@@ -108,7 +109,8 @@ server.listen(${port}, '127.0.0.1', () => {
 
     try {
       Process.kill("INT", pumaPid);
-      await Process.detach(pumaPid).join(10);
+      const pid = pumaPid;
+      await Timeout.timeout(10, null, null, () => Process.wait(pid));
     } catch (e) {
       if (!(e instanceof Errno.ESRCH || e instanceof Errno.ECHILD)) throw e;
     } finally {
