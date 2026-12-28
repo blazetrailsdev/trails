@@ -124,16 +124,14 @@ describe("a repository that is one gem", () => {
     expect((await git(root, "status", "--porcelain")).stdout).toBe("");
   }, 180_000);
 
-  it("compares a changed package once, and stops a push that has no passing run", async () => {
+  it("compares a changed package once, and pushes it without a passing run", async () => {
     await fs.appendFile(path.join(root, "lib/greeter.ts"), "export type Name = string;\n");
     await git(root, "commit", "--quiet", "--all", "--message", "change");
     const head = (await git(root, "rev-parse", "HEAD")).stdout.trim();
     const push = `refs/heads/x ${head} refs/heads/x ${"0".repeat(40)}\n`;
-    const { code, output } = await parity("pre-push", root, push);
-    expect([code, output]).toEqual([1, expect.stringContaining("not passed on this fixture-gem")]);
+    expect((await parity("pre-push", root, push)).code).toBe(0);
     const changed = await parity("changed");
     expect(changed).toEqual({ code: 0, output: expect.stringContaining("fixture-gem") });
-    expect((await parity("pre-push", root, push)).code).toBe(0);
     expect((await parity("changed")).output).not.toContain("ts-api: exit");
   }, 180_000);
 
@@ -174,8 +172,6 @@ describe("a repository that is one gem", () => {
     const remote = path.join(root, ".cache/remote.git");
     await git(root, "init", "--quiet", "--bare", remote);
     const push = () => settled(git(root, "push", remote, "HEAD:refs/heads/x"));
-    expect(await push()).toEqual(says(1, "run `pnpm exec parity changed`"));
-    await parity("changed");
     expect((await push()).code).toBe(0);
     await write("lib/farewell.ts", "export class Farewell {}\nexport const n: number = '';\n");
     await git(root, "commit", "--quiet", "--all", "--message", "type error");

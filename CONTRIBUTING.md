@@ -167,11 +167,11 @@ TypeDoc build runs with `excludeInternal: true`, and the
 Active across all Rails-mirroring packages (`arel`, `activesupport`,
 `activemodel`, `activerecord`, `actionpack`, `actionview`).
 
-The rule sees one declaration at a time, so before pushing also run
-`pnpm parity:api:visibility`, beside `parity:api:calls` and
-`parity:api:calls:args`: it holds every package's Rails-private methods, object
-literal members and statics included, to a non-public port
-([contract](docs/parity-gates.md#a-signature)).
+The rule sees one declaration at a time. CI also runs `parity:api:visibility`,
+which holds every package's Rails-private methods, object literal members and
+statics included, to a non-public port
+([contract](docs/parity-gates.md#a-signature)). Run `pnpm parity:api:visibility`
+to reproduce a failure it reports.
 
 ## After a rebase: lint the auto-merged files
 
@@ -268,7 +268,7 @@ read a two-document one, and Dependabot raises no alert without the graph.
 Primary signals: `pnpm run parity:api` (use `--package <name>` for one
 package) and `pnpm run parity:test`.
 
-**Before pushing, also run `pnpm parity:api:calls`** — the call-mismatch
+**To reproduce a call-mismatch failure CI reports, run `pnpm parity:api:calls`** — the
 ratchet is a separate CI step (`.github/workflows/ci.yml`, jobs "API comparison
 (calls)" + "Call-mismatches ratchet") that `pnpm parity:api` does
 **not** run. Because that
@@ -312,8 +312,8 @@ the "delete the row by hand, never reseed" rule and the gate's own advice agree.
 A mark is a measurement that only shrinks, so tightening one file is always safe
 on its own; `parity:api:calls:reseed` stays for a genuine reseed.
 
-Any PR that converges a visitor or method body toward Rails can trip this, so
-run the ratchet locally whenever you change a ported method body.
+Any PR that converges a visitor or method body toward Rails can trip this. CI
+reports it; run the ratchet locally to reproduce the failure.
 
 The same gate carries a **second only-shrink counter** (RFC 0083): the number
 of baseline entries whose `reason` is still the verbatim seed string, held
