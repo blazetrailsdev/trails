@@ -170,7 +170,7 @@ describe("changesBetween", () => {
     const ran = changesBetween(base, tree({ [FILE]: "g();\n" }), repo);
     const entry = { inputs: objects(ran.tree, inputs), passed: true };
     const p = plan(ran.files, enrolled, ran.inert);
-    const result = { failed: [], units: { thor: entry } };
+    const result = { units: { thor: entry } };
 
     const inertEdit = changesBetween(base, tree({ [AS]: "// b\nf();\n" }), repo);
     expect([...passedUnits(p, result, inertEdit.tree, false, objects)]).toEqual(["thor"]);
@@ -185,7 +185,7 @@ describe("changesBetween", () => {
     expect(ran.inert.size).toBe(0);
     const entry = { inputs: objects(ran.tree, inputs), passed: true };
     const p = plan(ran.files, enrolled, ran.inert);
-    const result = { failed: [], units: { thor: entry } };
+    const result = { units: { thor: entry } };
 
     const commentEdit = changesBetween(
       base,
