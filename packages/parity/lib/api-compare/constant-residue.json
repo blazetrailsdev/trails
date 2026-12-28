@@ -1742,6 +1742,7 @@
       "json-jwt/jwk.ts::UnknownAlgorithm",
       "json-jwt/jwt.ts::Exception",
       "json-jwt/jwt.ts::InvalidFormat",
+      "json-jwt/jwt.ts::JsonJWT",
       "json-jwt/jwt.ts::UnexpectedAlgorithm",
       "json-jwt/jwt.ts::VerificationFailed",
       "openid-connect/access-token.ts::AccessToken",

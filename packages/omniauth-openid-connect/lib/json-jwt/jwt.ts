@@ -50,7 +50,7 @@ function parseSegment(segment: string): Claims {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export class JWT {
+export class JsonJWT {
   readonly header: Claims;
   readonly claims: Claims;
   readonly #token: EncodedToken;
@@ -68,11 +68,11 @@ export class JWT {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  static decode(jwtString: unknown, key: unknown): JWT {
+  static decode(jwtString: unknown, key: unknown): JsonJWT {
     if (typeof jwtString !== "string" || jwtString.split(".").length !== 3) {
       throw new InvalidFormat("Invalid JWS Format. JWS should include 3 segments.");
     }
-    const jwt = new JWT(jwtString);
+    const jwt = new JsonJWT(jwtString);
     if (key !== "skip_verification") jwt.verifyBang(key);
     return jwt;
   }

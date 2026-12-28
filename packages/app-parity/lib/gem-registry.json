@@ -103,13 +103,13 @@
   },
   "omniauth-oauth2": { "package": "@blazetrails/omniauth-oauth2", "version": "1.10.2" },
   "omniauth-openid": { "package": "@blazetrails/omniauth-openid", "version": "2.0.2" },
-  "omniauth_openid_connect": {
-    "package": "@blazetrails/omniauth-openid-connect",
-    "version": "0.8.2"
-  },
   "omniauth-rails_csrf_protection": {
     "package": "@blazetrails/omniauth-rails-csrf-protection",
     "version": "2.0.1"
+  },
+  "omniauth_openid_connect": {
+    "package": "@blazetrails/omniauth-openid-connect",
+    "version": "0.8.2"
   },
   "orm_adapter": { "package": "@blazetrails/orm-adapter", "version": "0.5.0" },
   "pagy": { "package": "@blazetrails/pagy", "version": "43.8.9" },

@@ -45,7 +45,7 @@ import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import { DEFAULT_PARSER, URI } from "@blazetrails/ruby-compat/uri";
 import { JWK, Set as JWKSet, KidNotFound, UnknownAlgorithm } from "../../json-jwt/jwk.js";
-import { JWT, UnexpectedAlgorithm, VerificationFailed } from "../../json-jwt/jwt.js";
+import { JsonJWT, UnexpectedAlgorithm, VerificationFailed } from "../../json-jwt/jwt.js";
 import type { AccessToken } from "../../openid-connect/access-token.js";
 import { Client } from "../../openid-connect/client.js";
 import { Config, type ConfigResponse } from "../../openid-connect/config.js";
@@ -397,10 +397,10 @@ export class OpenIDConnect {
 
   /** @internal */
   protected async decodeIdToken(idToken: unknown): Promise<IdToken> {
-    let decoded: JWT | null = null;
+    let decoded: JsonJWT | null = null;
     let keyset: unknown = null;
     try {
-      decoded = JWT.decode(idToken, "skip_verification");
+      decoded = JsonJWT.decode(idToken, "skip_verification");
       const algorithm = rbObjAsString(decoded.algorithm);
 
       if (algorithm === "none")

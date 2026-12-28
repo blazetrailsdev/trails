@@ -1,7 +1,7 @@
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { attrMissingBang } from "../attr-required.js";
-import { JWT, toI } from "../json-jwt/jwt.js";
+import { JsonJWT, toI } from "../json-jwt/jwt.js";
 import { Exception } from "./exception.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -34,15 +34,15 @@ export class IdToken {
   readonly rawAttributes: Record<string, unknown>;
 
   /** @noRailsEquivalent PERMANENT */
-  constructor(attributes: JWT | Record<string, unknown>) {
-    this.rawAttributes = attributes instanceof JWT ? attributes.claims : attributes;
+  constructor(attributes: JsonJWT | Record<string, unknown>) {
+    this.rawAttributes = attributes instanceof JsonJWT ? attributes.claims : attributes;
     const { iss, sub, aud, exp, iat } = this.rawAttributes;
     attrMissingBang({ iss, sub, aud, exp, iat });
   }
 
   /** @noRailsEquivalent PERMANENT */
   static decode(jwtString: unknown, key: unknown): IdToken {
-    return new IdToken(JWT.decode(jwtString, key));
+    return new IdToken(JsonJWT.decode(jwtString, key));
   }
 
   get sub(): string {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { JWK, KidNotFound, Set as JWKSet, UnknownAlgorithm } from "../../lib/json-jwt/jwk.js";
 import {
   InvalidFormat,
-  JWT,
+  JsonJWT,
   UnexpectedAlgorithm,
   VerificationFailed,
 } from "../../lib/json-jwt/jwt.js";
@@ -36,11 +36,11 @@ const caught = (block: () => unknown): Error => {
 
 describe("JSON::JWT", () => {
   it.each(["HS256", "HS384", "HS512"])("accepts %s", (alg) => {
-    expect(JWT.decode(sign(claims, secret, alg), secret).claims).toEqual(claims);
+    expect(JsonJWT.decode(sign(claims, secret, alg), secret).claims).toEqual(claims);
   });
 
   it.each(["RS256", "RS384", "RS512", "PS256", "PS384", "PS512"])("accepts %s", (alg) => {
-    expect(JWT.decode(sign(claims, rsa, alg), publicOf(rsa)).claims).toEqual(claims);
+    expect(JsonJWT.decode(sign(claims, rsa, alg), publicOf(rsa)).claims).toEqual(claims);
   });
 
   it.each([
@@ -50,8 +50,8 @@ describe("JSON::JWT", () => {
     ["ES256K", "secp256k1"],
   ])("accepts %s", (alg, curve) => {
     const key = ec(curve);
-    expect(JWT.decode(sign(claims, key, alg), key).claims).toEqual(claims);
-    expect(JWT.decode(sign(claims, key, alg), new JWK(key)).claims).toEqual(claims);
+    expect(JsonJWT.decode(sign(claims, key, alg), key).claims).toEqual(claims);
+    expect(JsonJWT.decode(sign(claims, key, alg), new JWK(key)).claims).toEqual(claims);
   });
 
   it.each([
@@ -67,13 +67,13 @@ describe("JSON::JWT", () => {
     const signature = sign(claims, rsa, "RS256").split(".")[2];
     for (const jwt of [token(header), token(header, claims, signature)]) {
       for (const key of [rsa, secret, "", new JWK(rsa), new JWKSet([rsa]), null]) {
-        expect(caught(() => JWT.decode(jwt, key))).toBeInstanceOf(UnexpectedAlgorithm);
+        expect(caught(() => JsonJWT.decode(jwt, key))).toBeInstanceOf(UnexpectedAlgorithm);
       }
     }
   });
 
   it("rejects an algorithm that is not one of those expected", () => {
-    const jwt = JWT.decode(sign(claims, rsa, "RS256"), "skip_verification");
+    const jwt = JsonJWT.decode(sign(claims, rsa, "RS256"), "skip_verification");
     expect(() => jwt.verifyBang(rsa, ["RS512"])).toThrow(UnexpectedAlgorithm);
     expect(jwt.verifyBang(rsa, ["RS256"])).toBe(true);
   });
@@ -83,11 +83,11 @@ describe("JSON::JWT", () => {
     for (const forged of [publicKey.toPem(), publicKey.toDer()]) {
       const jwt = sign(claims, forged, "HS256");
       for (const key of [publicKey, new JWK(publicKey), rsa]) {
-        expect(caught(() => JWT.decode(jwt, key))).toBeInstanceOf(VerificationFailed);
+        expect(caught(() => JsonJWT.decode(jwt, key))).toBeInstanceOf(VerificationFailed);
       }
       const { kid } = new JWK(publicKey);
       const withKid = sign(claims, forged, "HS256", { kid });
-      expect(caught(() => JWT.decode(withKid, new JWKSet([publicKey])))).toBeInstanceOf(
+      expect(caught(() => JsonJWT.decode(withKid, new JWKSet([publicKey])))).toBeInstanceOf(
         VerificationFailed,
       );
     }
@@ -98,7 +98,7 @@ describe("JSON::JWT", () => {
     const input = `${segment({ alg: "HS256" })}.${segment(claims)}`;
     const forged = `${input}.${createHmac("sha256", "").update(input).digest("base64url")}`;
     for (const key of ["", new Uint8Array(), null, undefined]) {
-      expect(caught(() => JWT.decode(forged, key))).toBeInstanceOf(VerificationFailed);
+      expect(caught(() => JsonJWT.decode(forged, key))).toBeInstanceOf(VerificationFailed);
     }
   });
 
@@ -111,10 +111,10 @@ describe("JSON::JWT", () => {
       jwt.split(".").slice(0, 2).join(".") + ".",
     ];
     for (const token of forged) {
-      expect(caught(() => JWT.decode(token, rsa))).toBeInstanceOf(VerificationFailed);
+      expect(caught(() => JsonJWT.decode(token, rsa))).toBeInstanceOf(VerificationFailed);
     }
     const hmac = sign(claims, secret, "HS256");
-    expect(caught(() => JWT.decode(edit(hmac, 1, { sub: "2" }), secret))).toBeInstanceOf(
+    expect(caught(() => JsonJWT.decode(edit(hmac, 1, { sub: "2" }), secret))).toBeInstanceOf(
       VerificationFailed,
     );
   });
@@ -132,8 +132,8 @@ describe("JSON::JWT", () => {
     `${segment([])}.${segment([])}.YQ`,
     `${segment({ alg: "RS256" })}.${segment("null")}.YQ`,
   ])("raises InvalidFormat for %j", (jwt) => {
-    expect(caught(() => JWT.decode(jwt, rsa))).toBeInstanceOf(InvalidFormat);
-    expect(caught(() => JWT.decode(jwt, "skip_verification"))).toBeInstanceOf(InvalidFormat);
+    expect(caught(() => JsonJWT.decode(jwt, rsa))).toBeInstanceOf(InvalidFormat);
+    expect(caught(() => JsonJWT.decode(jwt, "skip_verification"))).toBeInstanceOf(InvalidFormat);
   });
 });
 
@@ -146,10 +146,10 @@ describe("JSON::JWK::Set", () => {
       { ...new JWK(rsaKey(1)).params, kid: "other" },
       { ...new JWK(rsa).params, kid: "current" },
     ]);
-    expect(JWT.decode(signed(rsa, { kid: "current" }), set).claims).toEqual(claims);
-    expect(() => JWT.decode(signed(rsa, { kid: "other" }), set)).toThrow(VerificationFailed);
-    expect(() => JWT.decode(signed(rsa, { kid: "gone" }), set)).toThrow(KidNotFound);
-    expect(() => JWT.decode(signed(rsa), set)).toThrow(KidNotFound);
+    expect(JsonJWT.decode(signed(rsa, { kid: "current" }), set).claims).toEqual(claims);
+    expect(() => JsonJWT.decode(signed(rsa, { kid: "other" }), set)).toThrow(VerificationFailed);
+    expect(() => JsonJWT.decode(signed(rsa, { kid: "gone" }), set)).toThrow(KidNotFound);
+    expect(() => JsonJWT.decode(signed(rsa), set)).toThrow(KidNotFound);
   });
 
   it("finds a key without a kid by its RFC 7638 thumbprint", () => {
@@ -161,7 +161,7 @@ describe("JSON::JWK::Set", () => {
     expect(jwk.kid).toBe("NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs");
 
     const { kid, ...withoutKid } = new JWK(rsa).params;
-    expect(JWT.decode(signed(rsa, { kid }), new JWKSet([withoutKid])).claims).toEqual(claims);
+    expect(JsonJWT.decode(signed(rsa, { kid }), new JWKSet([withoutKid])).claims).toEqual(claims);
   });
 
   it("works when it mixes key types and holds one it cannot read", () => {
@@ -172,16 +172,18 @@ describe("JSON::JWK::Set", () => {
       { ...new JWK(ecKey).params, kid: "ec" },
       { ...new JWK(rsa).params, kid: "rsa" },
     ]);
-    expect(JWT.decode(signed(rsa, { kid: "rsa" }), set).claims).toEqual(claims);
-    expect(JWT.decode(signed(ecKey, { kid: "ec" }, "ES256"), set).claims).toEqual(claims);
-    expect(() => JWT.decode(signed(rsa, { kid: "ed" }), set)).toThrow(UnknownAlgorithm);
-    expect(() => JWT.decode(signed(rsa, { kid: "broken" }), set)).toThrow(UnknownAlgorithm);
-    expect(() => JWT.decode(signed(rsa, { kid: "ec" }), set)).toThrow(UnexpectedAlgorithm);
+    expect(JsonJWT.decode(signed(rsa, { kid: "rsa" }), set).claims).toEqual(claims);
+    expect(JsonJWT.decode(signed(ecKey, { kid: "ec" }, "ES256"), set).claims).toEqual(claims);
+    expect(() => JsonJWT.decode(signed(rsa, { kid: "ed" }), set)).toThrow(UnknownAlgorithm);
+    expect(() => JsonJWT.decode(signed(rsa, { kid: "broken" }), set)).toThrow(UnknownAlgorithm);
+    expect(() => JsonJWT.decode(signed(rsa, { kid: "ec" }), set)).toThrow(UnexpectedAlgorithm);
   });
 
   it("is empty for a document without keys", () => {
     for (const keys of [null, undefined, "x", {}]) {
-      expect(() => JWT.decode(signed(rsa, { kid: "a" }), new JWKSet(keys))).toThrow(KidNotFound);
+      expect(() => JsonJWT.decode(signed(rsa, { kid: "a" }), new JWKSet(keys))).toThrow(
+        KidNotFound,
+      );
     }
   });
 });

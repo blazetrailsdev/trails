@@ -6,7 +6,7 @@ import {
 } from "oauth4webapi";
 import { isPlainHash, rtest } from "@blazetrails/ruby-compat/object";
 import { attrMissingBang } from "../attr-required.js";
-import { JWT } from "../json-jwt/jwt.js";
+import { JsonJWT } from "../json-jwt/jwt.js";
 import type { Client } from "./client.js";
 import { BadRequest, Exception, Forbidden, HttpError, Unauthorized } from "./exception.js";
 import { request } from "./http-client.js";
@@ -62,7 +62,7 @@ export class AccessToken {
     if (!isPlainHash(body)) throw new Exception("The user info response is not a JSON object");
 
     const expectedSubject = rtest(this.idToken)
-      ? new IdToken(JWT.decode(this.idToken, "skip_verification")).sub
+      ? new IdToken(JsonJWT.decode(this.idToken, "skip_verification")).sub
       : skipSubjectCheck;
     try {
       return new UserInfo(
