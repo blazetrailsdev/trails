@@ -31,10 +31,20 @@ reads as a plain object while every key is a String and becomes a `Hash` at the
 first other key. Ruled by the operator on 2026-11-16, amending RFC 0184's
 "no porting `ext/msgpack/*.c`" non-goal for the unpacker.
 
-## A `:`-prefixed String packs as a Symbol (`Packer#write`'s `T_SYMBOL` arm)
+## A `:`-prefixed String packs as a str (`Packer#write`'s `T_SYMBOL` arm)
 
-A Ruby Symbol is a JS string with a leading colon (root CLAUDE.md), so
-`Packer#write` takes the `T_SYMBOL` arm for every string `isSymbol` answers.
-A call site that packs arbitrary text where Rails packs a String (`IPAddr#to_s`
-in ActiveSupport's `write_ipaddr`) calls `writeString`, so `"::1"` keeps
-Rails' str bytes. Ruled by the operator on 2026-11-16.
+A packed value is data, so the type decides and never the content (root
+[CLAUDE.md](../../CLAUDE.md), "A Ruby Symbol is a JS string, never a JS
+`Symbol`"). A JS symbol, `Symbol.for("name")`, takes the `T_SYMBOL` arm
+(`vendor/msgpack/v1.8.0/ext/msgpack/packer.c:171`), and every string packs as a
+str, `":)"` and `"::1"` included. A Symbol that is unpacked is a JS symbol.
+
+Ruled by the operator on 2026-12-27 (RFC 0466). This replaces the ruling of
+2026-11-16 (trails#10226), under which `write` took the `T_SYMBOL` arm for every
+string `isSymbol` answers.
+
+Until story `msgpack-tells-a-symbol-from-colon-text` lands, `lib/` still follows
+the old ruling in both directions. A call site that packs arbitrary text calls
+`writeString`, as ActiveSupport's `write_ipaddr` does, and a Symbol unpacks as
+`":name"` (`fromMsgpackExt`, and a map key under `symbolizeKeys`). Do not add an
+`isSymbol` test to this package.
