@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { CGI } from "@blazetrails/ruby-compat/cgi";
 import {
   Hash,
   dup,
@@ -455,11 +456,11 @@ export function toParam(value: unknown): string | boolean | null {
 }
 
 function encodeQueryValue(val: unknown): string {
-  return encodeURIComponent(String(val ?? "")).replace(/%20/g, "+");
+  return CGI.escape(String(val ?? ""));
 }
 
 function encodeQueryKey(key: string): string {
-  return encodeURIComponent(key).replace(/%20/g, "+");
+  return CGI.escape(key);
 }
 
 function buildQueryParts(value: unknown, key: string): string {
