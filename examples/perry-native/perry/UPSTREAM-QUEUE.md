@@ -22,7 +22,7 @@ Submitted, from the fork `deanmarano/perry`, one logical change per PR:
 | #15489 | `25bf95dbf`, `f6b235383` | merged 2026-12-03 |
 | #16947 | `8188c3aee`              | merged 2026-12-17 |
 | #18486 | `8bfb521d4`              | open, draft       |
-| #18672 | `fbedce6ae`              | open, draft       |
+| #18672 | `fbedce6ae`              | merged 2026-12-28 |
 
 `c336c1aeb` (PR 1) and `4a70c0d4e` (PR 2) were superseded before submission.
 
