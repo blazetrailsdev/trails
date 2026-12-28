@@ -1,0 +1,3 @@
+<%= await renderEmberApp("my-app", async () => { %>
+  <%= await csrfMetaTags() %>
+<% }) %>

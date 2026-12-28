@@ -288,9 +288,10 @@ the operator on 2026-10-15 (trails#8947). There is no story to add an HTML4 pars
 groups its paths by class: a String is a path (`post ":action"` draws
 `/:action(.:format)` with a dynamic segment), a Symbol is an action
 (`post :action` draws `/action(.:format)`, `path_for_action`, `:2056-2064`).
-A Ruby Symbol is a colon-leading JS string (root CLAUDE.md, § "Ruby idioms that
-do not translate literally"), so the two are one JS value at the Mapper's
-signature, and `mapMatch` reads `/^:\w+[?!=]?$/` as the Symbol arm.
+A route is code-only, and in a code-only position a Ruby Symbol is a
+colon-leading JS string (root CLAUDE.md, § "Ruby idioms that do not translate
+literally"), so the two are one JS value at the Mapper's signature, and
+`mapMatch` reads `/^:\w+[?!=]?$/` as the Symbol arm.
 
 So a String path that starts with `:` is written with its leading slash:
 Rails' `post ":action", to: ...`

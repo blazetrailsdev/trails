@@ -800,6 +800,7 @@ export function basicObjRespondTo(obj: unknown, mid: string): boolean {
 
 /** @perf 3.7x — PERMANENT */
 function _methodBound(obj: unknown, mid: string): boolean | null {
+  if (typeof obj === "string") return _stringBound(obj, mid);
   if (typeof obj !== "object" || obj === null) return methodBoundp(obj, mid);
   const proto = Object.getPrototypeOf(obj) as object | null;
   const attr = mid.endsWith("=") ? mid.slice(0, -1) : undefined;
@@ -823,6 +824,13 @@ function _methodBound(obj: unknown, mid: string): boolean | null {
   let bound = entries.bound.get(mid);
   if (bound === undefined) entries.bound.set(mid, (bound = methodBoundp(obj, mid)));
   return bound ?? (Object.hasOwn(OBJECT_METHOD_TABLE, mid) || null);
+}
+
+/** @perf 5x — PERMANENT */
+function _stringBound(obj: string, mid: string): boolean | null {
+  const seat = (isSymbol(obj) ? rbCSymbol : rbCString).prototype as object;
+  if (mid.endsWith("=") || mid in String.prototype || mid in seat) return methodBoundp(obj, mid);
+  return Object.hasOwn(STRING_METHOD_TABLE, mid) || Object.hasOwn(OBJECT_METHOD_TABLE, mid) || null;
 }
 
 /** @perf 2x — PERMANENT */
@@ -1163,6 +1171,7 @@ const _dataReaders = new WeakSet<AnyFunction>();
 
 /** @perf 3.7x — PERMANENT */
 function _chainEntry(obj: unknown, name: string): unknown {
+  if (typeof obj === "string" && !(name in String.prototype)) return undefined;
   const proto =
     typeof obj === "object" && obj !== null && !Object.hasOwn(obj, name)
       ? (Object.getPrototypeOf(obj) as object | null)

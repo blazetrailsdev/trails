@@ -151,8 +151,8 @@ export class Trails {
   static get env(): EnvironmentInquirer {
     return (_env ??= new EnvironmentInquirer(resolveEnv()));
   }
-  static set env(value: string | EnvironmentInquirer) {
-    _env = typeof value === "string" ? new EnvironmentInquirer(value) : value;
+  static set env(environment: string | EnvironmentInquirer) {
+    _env = new EnvironmentInquirer(environment);
   }
 
   static async initializeBang(group: InitializerGroup = "default"): Promise<Application> {

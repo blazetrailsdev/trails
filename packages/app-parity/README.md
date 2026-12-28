@@ -46,6 +46,7 @@ pnpm trails-parity --readiness     # also, the Rails APIs the app calls that tra
 pnpm trails-parity plan            # the order to port the models in
 pnpm trails-parity plan gems       # which unported gem to port next
 pnpm trails-parity gem init rotp   # start a port of a gem in packages/rotp
+pnpm trails-parity gem packages/rotp   # how much of the gem that package ports
 pnpm trails parity --json          # the same tool, as a trails command
 ```
 
@@ -208,6 +209,44 @@ It never changes a file that exists, so you can run it again to fill in the ones
 After the app moves to another version of the gem, it fetches that one, and prints what the
 `mirrors` entry of `package.json` and the package's `parity.config.ts` need. Add `packages/*` to the app's workspaces, and list
 the package in `levels.gems.localPackages` for the `gems` level to count it as ported.
+
+### Scoring a gem port
+
+`gem <dir>` scores the package in `<dir>` against the gem source its `parity.config.ts` names. It
+needs no app config, so it also works in a repository that holds only the port. `gem init` runs only in
+an app, so copy or commit the gem's source there, at the `rubyRoot` the config names:
+
+```sh
+pnpm trails-parity gem packages/geared-pagination
+pnpm trails-parity gem packages/geared-pagination --missing   # each incomplete file and what it lacks
+```
+
+`api` counts the methods of the gem's `lib/` and `app/`, matched as an app's are: the same file path
+and method name, in their trails spelling. The templates of a generator, `generators/**/templates/`, are not read.
+`tests` counts its test titles under `test/` and `spec/`, matched to the package's `test/`, and a skipped one is not
+ported. A stub counts as a ported method, since only names are compared.
+
+`floors: { api: 80, tests: 60 }` in the package's `parity.config.ts` makes a run exit 1 when a share
+is lower. `--write-floors` raises them to the current shares, and never lowers one, as for
+[an app](#floors).
+
+The report names the gates it does not run: those that compare the calls, arguments and signatures
+of each method, visibility, extra public names, test assertions and committed marks. trails runs
+them on its own packages.
+
+### Proposing a port to trails
+
+A port that does not need your app's code can become a `@blazetrails` package:
+
+1. Port what `gem <dir> --missing` lists, or say in the proposal what is left out and why.
+2. Save the report: `pnpm --silent trails-parity gem <dir> --json > parity.json`. It holds the `gem`, its
+   `version` (the revision of a git gem) and `sha`, the `scores`, the `gatesNotRun`, and each file
+   with what it is missing.
+3. [Open an issue](https://github.com/blazetrailsdev/trails/issues/new) titled `Adopt <gem>` with
+   that file, a link to the package's source, the git URL of the gem, and the gem's license.
+
+A maintainer pins the gem at that version, moves the package into `packages/`, deletes `floors` from its
+`parity.config.ts`, which trails' own gates do not accept, and runs the remaining gates, so expect changes to method bodies that already count as ported here.
 
 ## Controllers
 
@@ -469,7 +508,9 @@ An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
 - `ported`: a trails package ports it. A gem ported only inside a trails example
   app is listed as not on npm.
 - `ported (local)`: `levels.gems.localPackages` maps it to a package directory, relative to
-  the port: `{ billing: "packages/billing" }`.
+  the port: `{ rotp: "packages/rotp" }`. The `mirrors` of its `package.json` has to name the gem,
+  unless it is a path gem. Its line shows the package's [scores](#scoring-a-gem-port), or why it has none; they
+  do not change what the `gems` level counts.
 - `partial`: a trails package ports it, but lacks some of its methods. Files the package
   leaves out on purpose do not make it partial; `--missing` lists them as `excluded by design`.
 - `framework`: it is part of Rails. It counts as ported even where its package lacks some

@@ -462,8 +462,8 @@ export class Request {
     return this.getHeader(NONCE_DIRECTIVES) as readonly string[] | null | undefined;
   }
 
-  set contentSecurityPolicyNonceDirectives(directives: readonly string[] | null) {
-    this.setHeader(NONCE_DIRECTIVES, directives);
+  set contentSecurityPolicyNonceDirectives(generator: readonly string[] | null) {
+    this.setHeader(NONCE_DIRECTIVES, generator);
   }
 
   get contentSecurityPolicyNonce(): string | undefined {

@@ -15,6 +15,9 @@
     { "path": "../actionmailbox" },
     { "path": "../actiontext" },
     { "path": "../rack-protection" },
-    { "path": "../actioncable/tsconfig.test.json" }
+    { "path": "../actioncable/tsconfig.test.json" },
+    { "path": "../rack-cors" },
+    { "path": "../vite-plugin-trails" },
+    { "path": "../warden" }
   ]
 }

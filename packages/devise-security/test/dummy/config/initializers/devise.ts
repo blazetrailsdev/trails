@@ -1,6 +1,6 @@
 import { Devise } from "@blazetrails/devise";
 import "@blazetrails/devise/orm/active-record";
-import "@blazetrails/rails-email-validator";
+import "@blazetrails/email-validator";
 import { Range } from "@blazetrails/ruby-compat/range";
 
 Devise.setup((config) => {

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectionPool } from "@blazetrails/connection-pool";
 import { Time as RubyTime } from "@blazetrails/date";
@@ -57,6 +58,17 @@ function servers(cache: MemCacheStore): string[] {
   return (client(cache) as unknown as { _normalizedServers: string[] })._normalizedServers;
 }
 
+const testsWithOneSecondEntries = [
+  "coder is used during handle expired entry when expired",
+  "ttl isnt updated",
+];
+
+async function memcachedClockTick(cache: MemCacheStore): Promise<void> {
+  const time = async () => Object.values(await client(cache).stats())[0]?.time;
+  const start = await time();
+  while (start !== undefined && (await time()) === start) await sleep(5);
+}
+
 describe("MemCacheStoreTest", () => {
   let namespace: string;
   let cache: MemCacheStore;
@@ -80,9 +92,10 @@ describe("MemCacheStoreTest", () => {
     (cache as unknown as Private).normalizeKey(key, options);
   const host = { lookupStore: (options?: StoreOptions) => lookupStore(options ?? {}) };
 
-  beforeEach(() => {
+  beforeEach(async ({ task }) => {
     namespace = `test-${SecureRandom.hex()}`;
     cache = lookupStore({ expiresIn: 60 });
+    if (testsWithOneSecondEntries.includes(task.name)) await memcachedClockTick(cache);
   });
 
   afterEach(async () => {

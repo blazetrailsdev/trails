@@ -9,6 +9,7 @@ export class ExpiredLocksController extends ApplicationController {
     if (user == null) {
       await this.redirectTo(this.userRootPath(), {
         alert: "You have not locked an account in this browser.",
+        flash: { lang: "en" },
       });
       return;
     }
@@ -16,6 +17,7 @@ export class ExpiredLocksController extends ApplicationController {
     await user.updateColumns({ locked_at: User.unlockIn.ago() });
     await this.redirectTo(this.userRootPath(), {
       notice: `The lock on ${user.email} has run out. Sign in with the right password.`,
+      flash: { lang: "en" },
     });
   }
 }

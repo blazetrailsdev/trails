@@ -1,22 +1,8 @@
-import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:https";
+import { loadFailures } from "./registry-load.mjs";
 
-const failures = [];
-
-for (const dir of readdirSync("node_modules/@blazetrails")) {
-  const manifest = JSON.parse(readFileSync(`node_modules/@blazetrails/${dir}/package.json`));
-  if (!(manifest.exports?.["."] ?? manifest.main)) continue;
-  const script = `import(${JSON.stringify(manifest.name)}).then(() => process.exit(0))`;
-  try {
-    execFileSync(process.execPath, ["-e", script], { stdio: "pipe", timeout: 60_000 });
-  } catch (error) {
-    const output = String(error.stderr).trim() || error.message;
-    const missing = /Cannot find package '([^']+)'/.exec(output)?.[1];
-    if (missing && manifest.peerDependenciesMeta?.[missing]?.optional) continue;
-    failures.push(`${manifest.name} does not load: ${output}`);
-  }
-}
+const failures = loadFailures("node_modules/@blazetrails");
 
 const pushes = [];
 const server = createServer(

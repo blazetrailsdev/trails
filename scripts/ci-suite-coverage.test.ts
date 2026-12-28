@@ -1598,7 +1598,7 @@ describe("CI runs every tooling test suite", () => {
       "packages/activerecord/test/support/stubbed-ddl-methods.ts",
       // packages/parity/eslint/expected-fixtures.mjs reads the Rails-declared fixture sets.
       "vendor/rails/v8.1.4.1/activerecord/test/cases/base_test.rb",
-      "scripts/ci/lint-shard-paths.sh",
+      "scripts/ci/lint-shard-paths.mjs",
     ]) {
       expect(lintAll.test(input), `${input} must force a full lint`).toBe(true);
     }
@@ -2150,7 +2150,7 @@ describe("CI runs every tooling test suite", () => {
       const runGate = await gateRunner();
       const trailties =
         "examples/chat/packages/kredis packages/actionmailer packages/app-parity packages/controller-testing packages/devise-i18n " +
-        "packages/dotenv " +
+        "packages/dotenv packages/ember-cli-trails " +
         "packages/flipper packages/inertia " +
         "packages/jbuilder packages/letter-opener packages/lograge packages/omniauth packages/omniauth-auth0 packages/omniauth-entra-id packages/omniauth-facebook packages/omniauth-github packages/omniauth-gitlab packages/omniauth-google-oauth2 packages/omniauth-oauth2 " +
         "packages/omniauth-openid packages/omniauth-rails-csrf-protection packages/pundit " +
@@ -2420,7 +2420,7 @@ describe("CI runs every tooling test suite", () => {
     const all = shards("__ALL__");
     expect(all).toContain("rest");
     for (const shard of all) {
-      await execFileAsync("bash", [path.join(REPO_ROOT, "scripts/ci/lint-shard-paths.sh"), shard]);
+      await execFileAsync("node", [path.join(REPO_ROOT, "scripts/ci/lint-shard-paths.mjs"), shard]);
     }
 
     const promise = wf.jobs["promise-counts"];

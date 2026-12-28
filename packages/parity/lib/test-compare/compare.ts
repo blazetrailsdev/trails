@@ -353,7 +353,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "pg" ||
     pkg === "mysql2" ||
     pkg === "useragent" ||
-    pkg === "rails-email-validator" ||
+    pkg === "email-validator" ||
     pkg === "chunky-png" ||
     pkg === "pundit" ||
     pkg === "inertia"
@@ -381,6 +381,16 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     const base = path.basename(rest, ".rb").replace(/_spec$/, "");
     const tsFile = base.replace(/_/g, "-") + ".test.ts";
     return dir === "." ? tsFile : path.join(dir, tsFile);
+  }
+
+  if (pkg === "ember-cli-trails" || pkg === "ember-cli-trails-assets" || pkg === "html-page") {
+    const rest = rubyFile
+      .replace(/^lib\/(ember_cli\/(assets\/)?)?|^html_page\//, "")
+      .replace(/_spec\.rb$/, "")
+      .replace(/_/g, "-")
+      .replace(/-cli-rails\b/, "-cli-trails");
+    const needsEmber = /^(features|requests\/(assets|dev-server))\//.test(rest);
+    return rest + (needsEmber ? ".system.test.ts" : ".test.ts");
   }
 
   if (pkg === "devise-i18n" || pkg === "trails-i18n") {

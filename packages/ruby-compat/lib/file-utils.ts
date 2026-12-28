@@ -1122,6 +1122,13 @@ export class FileUtils {
   /** @noRailsEquivalent PERMANENT */
   static mkpathAsync = FileUtils.mkdirPAsync;
 
+  /**
+   * `FileUtils.mkpath` (`vendor/ruby/v3.3.11/lib/fileutils.rb:391`)
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static mkpath = FileUtils.mkdirP;
+
   /** @noRailsEquivalent PERMANENT */
   static makedirsAsync = FileUtils.mkdirPAsync;
 
@@ -2139,7 +2146,7 @@ export class FileUtils {
    * @noRailsEquivalent PERMANENT — Ruby stdlib `FileUtils` module function.
    */
   static touch(
-    list: string | string[],
+    list: string | PathLike | (string | PathLike)[],
     {
       noop,
       mtime,
@@ -2159,7 +2166,7 @@ export class FileUtils {
       fuOutputMessage(`touch ${nocreate === true ? "-c " : ""}${at}${list.join(" ")}`);
     }
     if (noop === true) return;
-    for (const path of list) {
+    for (const path of list as string[]) {
       let created = nocreate;
       for (;;) {
         try {

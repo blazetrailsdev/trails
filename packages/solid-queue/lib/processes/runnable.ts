@@ -3,7 +3,7 @@ import { Errno } from "@blazetrails/ruby-compat/errno";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { IO, type PipeIO } from "@blazetrails/ruby-compat/io";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
-import { rbObjId } from "@blazetrails/ruby-compat/object";
+import { rbObjId, toS } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { SolidQueue } from "../solid-queue.js";
 import { Timer } from "../timer.js";
@@ -14,7 +14,7 @@ const DEFAULT_MODE = "async";
 type Mode = StringInquirer & Record<string, () => boolean>;
 
 interface RunnableHost {
-  _mode?: string | null;
+  _mode?: Mode;
   _thread?: Thread;
   _bootGuard: NullGuard | ForkGuard;
   name: string;
@@ -40,8 +40,8 @@ interface RunnableHost {
 export class Runnable {
   static readonly [classModule] = true;
 
-  set mode(mode: string) {
-    (this as unknown as RunnableHost)._mode = mode;
+  set mode(value: string | null) {
+    (this as unknown as RunnableHost)._mode = inquiry.call(toS(value ?? DEFAULT_MODE));
   }
 
   async start(this: RunnableHost): Promise<unknown> {
@@ -65,7 +65,7 @@ export class Runnable {
 
   /** @internal */
   get mode(): Mode {
-    return inquiry.call(String((this as unknown as RunnableHost)._mode ?? DEFAULT_MODE));
+    return ((this as unknown as RunnableHost)._mode ??= inquiry.call(DEFAULT_MODE));
   }
 
   /** @internal */

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Dummy</title>
+  <%= csrfMetaTags() %>
+</head>
+<body>
+
+<%= yield %>
+
+</body>
+</html>

@@ -1,0 +1,4 @@
+<%= await includeEmberScriptTags("my-app") %>
+<% if (!EmberCli.get("my-app").paths.isVite()) { %>
+  <%= await includeEmberStylesheetTags("my-app") %>
+<% } %>

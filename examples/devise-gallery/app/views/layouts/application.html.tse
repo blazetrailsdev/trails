@@ -30,8 +30,8 @@
 
     <main>
       <% const f = await flash; %>
-      <% if (f.get("notice") != null) { %><p class="flash" lang="<%= I18n!.locale() %>" role="status"><%= f.get("notice") %></p><% } %>
-      <% if (f.get("alert") != null) { %><p class="flash alert" lang="<%= I18n!.locale() %>" role="alert"><%= f.get("alert") %></p><% } %>
+      <% if (f.get("notice") != null) { %><p class="flash" lang="<%= f.get("lang") ?? I18n!.locale() %>" role="status"><%= f.get("notice") %></p><% } %>
+      <% if (f.get("alert") != null) { %><p class="flash alert" lang="<%= f.get("lang") ?? I18n!.locale() %>" role="alert"><%= f.get("alert") %></p><% } %>
 
       <div lang="<%= isDeviseController() ? I18n!.locale() : "en" %>">
         <%= (await isContentFor("content")) ? yield("content") : yield %>

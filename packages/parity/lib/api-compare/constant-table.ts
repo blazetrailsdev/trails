@@ -100,6 +100,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   lograge: { root: "Lograge", siblings: true },
   lines: { root: "Lines", siblings: true },
   "logstash-event": { root: "LogStash", siblings: true },
+  "ember-cli-trails": { root: "EmberCli", siblings: true },
   "letter-opener": { root: "LetterOpener", siblings: true },
   "letter-opener-web": {
     root: "LetterOpenerWeb",

@@ -38,6 +38,19 @@ export interface WaitStatus {
   error?: Error;
 }
 
+/**
+ * The redirects and attributes `Kernel#spawn` takes
+ * (`rb_execarg_addopt`, `vendor/ruby/v3.3.11/process.c:2041`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export interface SpawnOptions {
+  out?: string | [path: string, mode: string];
+  err?: string | [path: string, mode: string];
+  pgroup?: boolean;
+  chdir?: string;
+}
+
 export interface ChildProcessAdapter {
   fork?(
     entry: string,
@@ -60,14 +73,17 @@ export interface ChildProcessAdapter {
    * (`rb_syserr_fail_str`), which Node reports only asynchronously; `exit` is called once it
    * is waited for. `command` and `args` are as {@link system} takes
    * them. `options.out` / `options.err` is a filename opened truncated
-   * (`process.c:1985`), once where both name it (`run_exec_open`), and `options.pgroup` `true` puts the child in a new
-   * process group of its own (`process.c:2069-2078`).
+   * (`process.c:1985`), once where both name it (`run_exec_open`), or a filename and its open mode
+   * (`process.c:2051-2064`); `options.err` `[":child", ":out"]` is the child's own stdout
+   * (`process.c:2053-2057`). `options.pgroup` `true` puts the child in a new
+   * process group of its own (`process.c:2069-2078`), and `options.chdir` is the
+   * directory it starts in (`process.c:2202-2210`).
    */
   spawn?(
     command: string,
     env: Record<string, string | undefined>,
     args: string[] | null,
-    options: { out?: string; err?: string; pgroup?: boolean },
+    options: SpawnOptions,
     exit: (status: WaitStatus) => void,
   ): Promise<number>;
   /**
@@ -313,7 +329,10 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
       return pid;
     },
     spawn(command, env, args, options, exit) {
-      const out = options.out != null ? File.open(options.out, "w") : null;
+      const open = (redirect: string | [path: string, mode: string]): File =>
+        typeof redirect === "string" ? File.open(redirect, "w") : File.open(...redirect);
+      const out = options.out != null ? open(options.out) : null;
+      const errIsChildOut = Array.isArray(options.err) && options.err[0] === ":child";
       let err: File | null = null;
       let child: NodeChild;
       const [file, argv] = args == null ? ["/bin/sh", ["-c", command]] : [command, args];
@@ -326,14 +345,19 @@ function wrap(cp: NodeChildProcess, cluster?: NodeCluster): ChildProcessAdapter 
         err =
           options.err == null
             ? null
-            : options.err === options.out
+            : options.err === options.out || errIsChildOut
               ? out
-              : File.open(options.err, "w");
+              : open(options.err);
         try {
           child = cp.spawn(file, argv, {
             env,
-            stdio: ["inherit", out?.fileno() ?? "inherit", err?.fileno() ?? "inherit"],
+            stdio: [
+              "inherit",
+              out?.fileno() ?? "inherit",
+              err?.fileno() ?? (errIsChildOut ? 1 : "inherit"),
+            ],
             detached: options.pgroup === true,
+            cwd: options.chdir,
           });
         } catch (error) {
           throw sysFail(error as Error);

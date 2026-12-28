@@ -28,7 +28,7 @@ export class NodeSet implements Iterable<Node> {
   private _list: Node[] = [];
 
   /** @perf 1200x — PERMANENT */
-  private _pointers = new Set<number>();
+  private _pointers: Set<number> | number[] = [];
 
   constructor(
     public document: unknown,
@@ -270,17 +270,25 @@ export class NodeSet implements Iterable<Node> {
     }
 
     const cNode = node.pointerId;
-    if (!this._pointers.has(cNode)) {
-      this._pointers.add(cNode);
+    const pointers = this._pointerSet();
+    if (!pointers.has(cNode)) {
+      pointers.add(cNode);
       this._list.push(node);
     }
     return this;
   }
 
+  /** @perf 1.2x — PERMANENT */
+  private _pointerSet(): Set<number> {
+    if (Array.isArray(this._pointers)) this._pointers = new Set(this._pointers);
+    return this._pointers;
+  }
+
   delete(node: Node): Node | null {
     checkNodeSetNodeType(node);
 
-    if (!(node instanceof Namespace) && !this._pointers.has(node.pointerId)) return null;
+    const pointers = this._pointerSet();
+    if (!(node instanceof Namespace) && !pointers.has(node.pointerId)) return null;
     const i = this._list.findIndex((n1) =>
       n1 instanceof Namespace && node instanceof Namespace
         ? n1._node.owner === node._node.owner && n1.prefix === node.prefix
@@ -288,7 +296,7 @@ export class NodeSet implements Iterable<Node> {
     );
     if (i === -1) return null;
     this._list.splice(i, 1);
-    if (!(node instanceof Namespace)) this._pointers.delete(node.pointerId);
+    if (!(node instanceof Namespace)) pointers.delete(node.pointerId);
     return node;
   }
 
@@ -333,8 +341,8 @@ function checkNodeSetNodeType(node: unknown): void {
 export function nokoXmlNodeSetWrap(cNodeSet: Node[], document: unknown): NodeSet {
   const rbNodeSet = Object.create(NodeSet.prototype) as NodeSet;
   rbNodeSet["_list"] = cNodeSet;
-  const pointers = (rbNodeSet["_pointers"] = new Set<number>());
-  for (const node of cNodeSet) if (!(node instanceof Namespace)) pointers.add(node.pointerId);
+  const pointers: number[] = (rbNodeSet["_pointers"] = []);
+  for (const node of cNodeSet) if (!(node instanceof Namespace)) pointers.push(node.pointerId);
   rbNodeSet.document = document;
   if (document != null) (document as Document).decorate(rbNodeSet);
 

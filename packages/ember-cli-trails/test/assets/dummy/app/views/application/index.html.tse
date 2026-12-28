@@ -1,0 +1,2 @@
+<%= await includeEmberScriptTags("my-app") %>
+<%= await includeEmberStylesheetTags("my-app") %>

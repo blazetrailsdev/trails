@@ -1,0 +1,9 @@
+<%= await renderEmberApp("my-app", async (head, body) => { %>
+  <% await head.append(async () => { %>
+    <%= await csrfMetaTags() %>
+  <% }) %>
+
+  <% await body.append(() => { %>
+    <p>Hello from Trails</p>
+  <% }) %>
+<% }) %>

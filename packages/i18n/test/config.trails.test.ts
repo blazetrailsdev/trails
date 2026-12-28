@@ -71,6 +71,15 @@ describe("Config", () => {
     }
   });
 
+  it("the locale writers store a Symbol by its name", () => {
+    config.availableLocales = [":en", ":de"];
+    config.locale = ":de";
+    config.defaultLocale = ":de";
+    expect(config.availableLocales).toEqual(["en", "de"]);
+    expect(config.locale).toBe("de");
+    expect(config.defaultLocale).toBe("de");
+  });
+
   it("backend defaults to Backend::Simple and is settable", () => {
     expect(config.backend).toBeInstanceOf(Simple);
     const backend = new FakeBackend(["fr"]);

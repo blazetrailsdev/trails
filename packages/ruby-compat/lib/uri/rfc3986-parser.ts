@@ -183,6 +183,16 @@ export class RFC3986Parser {
   }
 
   /**
+   * `vendor/ruby/v3.3.11/lib/uri/rfc3986_parser.rb:139`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  join(...uris: [Generic | string, ...(Generic | string)[]]): Generic {
+    const [first, ...rest] = uris;
+    return rest.reduce<Generic>((uri, oth) => uri.merge(oth), this.convertToUri(first));
+  }
+
+  /**
    * `convert_to_uri` (`vendor/ruby/v3.3.11/lib/uri/rfc3986_parser.rb:166`), which
    * `URI::Generic#merge` reaches through `__send__` (`generic.rb:1125`).
    *

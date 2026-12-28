@@ -1,0 +1,8 @@
+Description:
+  Generates `ember.ts` initializer.
+
+Example:
+    trails generate ember:init
+
+    This will create:
+        config/initializers/ember.ts

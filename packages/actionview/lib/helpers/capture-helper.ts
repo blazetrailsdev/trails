@@ -1,3 +1,4 @@
+import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { defineModule } from "@blazetrails/ruby-compat/include";
 import { SafeBuffer, htmlEscape, isPresent, presence } from "@blazetrails/activesupport";
 
@@ -84,20 +85,23 @@ export function isContentFor(this: CaptureHelperHost, name: string): boolean | P
 }
 
 /** @internal */
-export function withOutputBuffer(
+export function withOutputBuffer<T>(
   this: CaptureHelperHost,
   buf: OutputBuffer | null,
-  block: () => void,
-): OutputBuffer {
+  block: () => T,
+): T extends Promise<unknown> ? Promise<OutputBuffer> : OutputBuffer {
   const next = buf ?? new OutputBuffer();
   const old = this.outputBuffer;
   this.outputBuffer = next;
-  try {
-    block();
-    return next;
-  } finally {
-    this.outputBuffer = old;
-  }
+  return rbEnsure(
+    () => {
+      const result = block();
+      return result instanceof Promise ? result.then(() => next) : next;
+    },
+    () => {
+      this.outputBuffer = old;
+    },
+  ) as T extends Promise<unknown> ? Promise<OutputBuffer> : OutputBuffer;
 }
 
 export const CaptureHelper = defineModule({

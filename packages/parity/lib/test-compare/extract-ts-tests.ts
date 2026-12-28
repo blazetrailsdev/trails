@@ -118,7 +118,9 @@ function extractPackageTests(
         requiredTests,
         (relPath) => {
           const abs = path.join(ROOT_DIR, relPath);
-          return fs.existsSync(abs) ? fs.readFileSync(abs, "utf-8") : null;
+          return fs.statSync(abs, { throwIfNoEntry: false })?.isFile()
+            ? fs.readFileSync(abs, "utf-8")
+            : null;
         },
       ),
     );

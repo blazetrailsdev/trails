@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rubyTestFileToTs } from "../lib/app-compare.js";
+import { gem } from "../lib/gem-compare.js";
 import { gemInit } from "../lib/gem-init.js";
 import { findConfigFile, resolveApp, type App } from "../lib/load-config.js";
 
@@ -32,7 +33,7 @@ const FAR = {
   "far/lib/far/car.rb":
     "class Far::Car < Far::Base\n  class NotImplementedError < ::NotImplementedError; end\n  class TimeoutError < ::Timeout::Error; end\n  def self.new = 1\n  def initialize = 1\nend",
   "far/lib/far/van.rb": "class Far::Van::Car < Far::Car; end",
-  "far/lib/far/templates/a.rb": "class Post; end",
+  "far/lib/generators/far/templates/a.rb": "class Post; end",
   "far/test/car_test.rb":
     'class CarTest < Test\n  test "a \\"b\\"\\r" do; end\nend\nclass VanTest < Test\n  def test_goes_far; end\nend',
   "far/test/test_van.rb": "class TestVan < Test; def test_x = 1; end",
@@ -187,6 +188,15 @@ describe.runIf(hasRuby)("gem init", () => {
     await write({ [`vendor/far/${sha}/far/lib/far.rb`]: "module Near; end" });
     await expect(gemInit(app, ["far"])).rejects.toThrow("is not far 1.0.0 as released");
     expect(existsSync(at("vendor/sources.lock.json"))).toBe(false);
+  });
+
+  it("writes a package that gem scores, with every test skipped", async () => {
+    const sha = await commitFar();
+    await gemInit(app, ["far"]);
+    lines.length = 0;
+    expect(await gem([at("packages/far")])).toBe(0);
+    expect(lines[0]).toBe(`far ${sha} api: 4/4 (100.0%), 2/2 files ported, 0 excluded`);
+    expect(lines[1]).toContain("tests: 0/3 (0.0%), 2/2 files ported, 3 of the rest skipped");
   });
 
   it("finds the app's config from inside the package", async () => {

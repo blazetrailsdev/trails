@@ -1,3 +1,5 @@
+import { zip } from "@blazetrails/ruby-compat/array";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { PrimaryKey, type PrimaryKeyInstance, type PrimaryKeyRecord } from "./primary-key.js";
 import { AttributeMethods } from "../namespaces.js";
 import type { Base } from "../base.js";
@@ -13,12 +15,6 @@ function columnForDatabase(record: PrimaryKeyRecord, key: string): unknown {
     if (attr != null && "valueForDatabase" in attr) return attr.valueForDatabase;
   }
   return record._readAttribute(key);
-}
-
-function inspectValue(value: unknown): string {
-  if (value === null || value === undefined) return "nil";
-  if (typeof value === "string") return JSON.stringify(value);
-  return String(value);
 }
 
 export class CompositePrimaryKey extends PrimaryKey {
@@ -37,22 +33,20 @@ export class CompositePrimaryKey extends PrimaryKey {
   }
 
   override set id(value: unknown) {
-    const record = this as unknown as PrimaryKeyInstance;
-    if (!(record.constructor as typeof Base).isCompositePrimaryKey()) {
-      super.id = value;
-      return;
-    }
-    const primaryKey = primaryKeyOf(record);
-    if (!Array.isArray(value) && !(value instanceof Set)) {
-      // eslint-disable-next-line blazetrails/rails-error-parity -- composite_primary_key.rb:27 raises the native TypeError
-      throw new TypeError(
-        `Expected value matching [${primaryKey.map((col) => JSON.stringify(col)).join(", ")}], got ${inspectValue(value)}.`,
+    const record = this as unknown as PrimaryKeyInstance & { _primaryKey: string[] };
+    if ((record.constructor as typeof Base).isCompositePrimaryKey()) {
+      if (!Array.isArray(value) && !(value instanceof Set)) {
+        // eslint-disable-next-line blazetrails/rails-error-parity -- composite_primary_key.rb:27 raises the native TypeError
+        throw new TypeError(
+          `Expected value matching ${rbInspect((record.constructor as typeof Base).primaryKey)}, got ${rbInspect(value)}.`,
+        );
+      }
+      zip(record._primaryKey, value).forEach(([attr, value]) =>
+        record._writeAttribute(attr, value),
       );
+    } else {
+      super.id = value;
     }
-    const values = Array.isArray(value) ? value : [...value];
-    primaryKey.forEach((attr, i) =>
-      record._writeAttribute(attr, i < values.length ? values[i] : null),
-    );
   }
 
   override get isId(): boolean {

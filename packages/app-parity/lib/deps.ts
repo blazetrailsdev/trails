@@ -2,7 +2,7 @@ import type { FileResult } from "./app-compare.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
 import type { PackageScore, RailsManifest } from "./readiness.js";
-import { formatPct, type LevelReport } from "./report.js";
+import { formatPct, type LevelReport, type Totals } from "./report.js";
 import { File } from "./sibling.js";
 
 const STATUSES = [
@@ -23,6 +23,12 @@ export interface LockedGem {
 export interface Lockfile {
   gems: Map<string, LockedGem>;
   direct: Set<string>;
+}
+
+export interface Mirror {
+  source: string;
+  ref: string;
+  sha: string;
 }
 
 export interface PortedGem {
@@ -55,6 +61,8 @@ export interface GemResult {
   unpublished?: string;
   reason?: string;
   score?: PackageScore;
+  local?: Record<"api" | "tests", Totals>;
+  unscored?: string;
   excluded?: boolean;
 }
 
@@ -172,13 +180,28 @@ export async function loadGemRegistry(): Promise<GemRegistry> {
   };
 }
 
-async function localPackage(gem: string, dir: string, tsRoot: string): Promise<PortedGem> {
+async function localPackage(
+  gem: string,
+  dir: string,
+  tsRoot: string,
+  locked?: LockedGem,
+): Promise<PortedGem> {
   const file = File.join(File.expandPath(dir, tsRoot), "package.json");
   if (!(await File.isFileAsync(file))) {
     throw new ParityError(`levels.gems.localPackages maps ${gem} to ${dir}, which has no package`);
   }
-  const { name = dir } = JSON.parse(await File.readAsync(file)) as { name?: string };
-  return { package: name, version: null, local: true };
+  const manifest = JSON.parse(await File.readAsync(file)) as { name?: string; mirrors?: Mirror[] };
+  const { name = dir, mirrors = [] } = manifest;
+  const mirror = mirrors.find(({ source }) => source === gem);
+  if (mirror === undefined) {
+    if (locked?.type === "PATH") return { package: name, version: null, local: true };
+    throw new ParityError(
+      `levels.gems.localPackages maps ${gem} to ${dir}, whose package.json does not mirror it`,
+    );
+  }
+  const isLocked = locked?.revision !== undefined && locked.revision === mirror.ref;
+  const version = isLocked ? locked.version : mirror.ref.replace(/^v(?=\d)/, "");
+  return { package: name, version, local: true };
 }
 
 export async function compareGems(
@@ -191,17 +214,18 @@ export async function compareGems(
     throw new ParityError(`the deps surface needs ${file}, which does not exist`);
   }
   const registry = await loadGemRegistry();
+  const lockfile = parseLockfile(await File.readAsync(file));
   const { localPackages = {}, exclude = [] } = app?.levels.gems ?? {};
   for (const [gem, dir] of Object.entries(localPackages)) {
     delete registry.notNeeded[gem];
-    registry.ported[gem] = await localPackage(gem, dir, app!.tsRoot);
+    registry.ported[gem] = await localPackage(gem, dir, app!.tsRoot, lockfile.gems.get(gem));
   }
   for (const { gem, reason } of exclude) {
     if (gem === undefined) continue;
     delete registry.ported[gem];
     registry.notNeeded[gem] = { reason, excluded: true };
   }
-  return classifyGems(parseLockfile(await File.readAsync(file)), registry, packages);
+  return classifyGems(lockfile, registry, packages);
 }
 
 export function gemItems(gems: readonly GemResult[]): FileResult {
@@ -236,11 +260,16 @@ export function reportGems(
     `${name} gems: ${matched}/${total} direct gems (${formatPct(score)})${counts.map((c) => `, ${c}`).join("")}, ${drifted} drifted, ${excluded} excluded`,
   );
   for (const g of gems) {
-    if (!isDetailed && !(counted.includes(g) && (g.status === "no port" || g.drift))) continue;
+    const isListed = ["no port", "ported (local)"].includes(g.status) || g.drift;
+    if (!isDetailed && !(counted.includes(g) && isListed)) continue;
     const label = g.version === null ? g.gem : `${g.gem} ${g.version}`;
     const notes = [
       ...(g.package === null ? [] : [g.package]),
       ...(g.score?.missing ? [`${g.score.missing} of ${g.score.total} methods missing`] : []),
+      ...Object.entries(g.local ?? {}).map(
+        ([surface, t]) => `${surface} ${t.matched}/${t.total} (${formatPct(t.score)})`,
+      ),
+      ...(g.unscored === undefined ? [] : [`not scored: ${g.unscored}`]),
       ...(g.drift ? [`drift: ported from ${g.portedVersion}`] : []),
       ...(g.unpublished === undefined ? [] : [`not on npm: ported in ${g.unpublished}`]),
       ...(g.reason === undefined ? [] : [g.reason]),

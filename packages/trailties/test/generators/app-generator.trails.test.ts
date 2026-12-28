@@ -406,15 +406,34 @@ describe("AppGenerator (trails-only)", () => {
     expect(File.isExist(File.join(tmpDir, "my-app", "db", "schema.ts"))).toBe(false);
   });
 
-  it("writes a release or prerelease Trails version as an npm tilde range", () => {
+  it("writes a release Trails version as an npm tilde range and a prerelease exactly", () => {
     const generator = new AppGenerator(["my-app"], {}, { destinationRoot: tmpDir });
     const specifier = (v: string) =>
       (
         generator as unknown as { trailsVersionSpecifier(v: unknown): unknown }
       ).trailsVersionSpecifier(new Gem.Version(v));
     expect(specifier("1.2.3")).toBe("~1.2.3");
-    expect(specifier("1.2.3.pre4")).toBe("~1.2.3-pre4");
+    expect(specifier("1.2.3.pre4")).toBe("1.2.3-pre4");
     expect(specifier("1.2.3.4")).toEqual(["~1.2.3", ">=1.2.3.4"]);
+  });
+
+  it("pins every @blazetrails package to the generating version", async () => {
+    await new AppGenerator(
+      ["my-app"],
+      { skipInstall: true, database: "sqlite" },
+      { destinationRoot: tmpDir },
+    ).invokeAll();
+
+    const pkg = JSON.parse(File.read(File.join(tmpDir, "my-app", "package.json")));
+    const entries = Object.entries({ ...pkg.dependencies, ...pkg.devDependencies }).filter(
+      ([name]) => name.startsWith("@blazetrails/"),
+    );
+    const names = entries.map(([name]) => name.replace("@blazetrails/", ""));
+    expect(names).toEqual(
+      expect.arrayContaining(["trails", "vite-trails", "turbo", "stimulus", "vite-plugin-trails"]),
+    );
+    const version = VERSION.STRING.replace(`.${VERSION.PRE}`, `-${VERSION.PRE}`);
+    expect(new Set(entries.map(([, specifier]) => specifier))).toEqual(new Set([version]));
   });
 
   it("--main without pnpm writes the bare branch specifier", () => {
@@ -458,12 +477,12 @@ describe("AppGenerator (trails-only)", () => {
 
     const pkg = JSON.parse(File.read(File.join(tmpDir, "my-app", "package.json")));
     expect(pkg.dependencies["@blazetrails/trails"]).toBe(
-      `~${VERSION.MAJOR}.${VERSION.MINOR}.${VERSION.TINY}-${VERSION.PRE}`,
+      `${VERSION.MAJOR}.${VERSION.MINOR}.${VERSION.TINY}-${VERSION.PRE}`,
     );
     expect(pkg.dependencies["@blazetrails/trailties"]).toBeUndefined();
     expect(pkg.dependencies["@blazetrails/activerecord"]).toBeUndefined();
     expect(pkg.dependencies["@blazetrails/rackup"]).toBe(
-      `~${VERSION.MAJOR}.${VERSION.MINOR}.${VERSION.TINY}-${VERSION.PRE}`,
+      `${VERSION.MAJOR}.${VERSION.MINOR}.${VERSION.TINY}-${VERSION.PRE}`,
     );
     expect(File.isExist(File.join(tmpDir, "my-app", "pnpm-workspace.yaml"))).toBe(false);
   });

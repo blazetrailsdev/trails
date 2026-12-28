@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Utilities } from "./utilities.js";
 
@@ -42,7 +43,7 @@ export class SmtpEnvelope {
       throw new ArgumentError(`SMTP To address may not be blank: ${rbInspect(addr)}`);
     }
 
-    this._to = (Array.isArray(addr) ? addr : [addr]).map((addr) => this.validateAddr("To", addr));
+    this._to = rbFArray(addr).map((addr) => this.validateAddr("To", addr as string));
   }
 
   get message(): string | Uint8Array {

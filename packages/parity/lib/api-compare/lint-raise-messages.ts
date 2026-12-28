@@ -17,6 +17,7 @@ import { isCounts, readPackageMarks, writePackageMarks } from "./baseline-json.j
 import { loadLedgerScope, renderSkipped, skipLedgered } from "./bump-ledger.js";
 import { OUTPUT_DIR, PACKAGES } from "./config.js";
 import { unreadableArtifactMessage } from "./gate-regen.js";
+import { bodyNameOf } from "./include-graph.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
 import { spliceHelperSkeletons, type SkeletonArtifact, type SkeletonRow } from "./report-arms.js";
 import { staleMarkFailure } from "./param-name-mark.js";
@@ -89,7 +90,7 @@ const flat = (marks: Record<string, Record<string, number>>): Record<string, num
   );
 
 const render = (f: Finding): string =>
-  `      ${f.tsFile} ${f.tsName} (${f.rubyFile} ${f.rubyName}): ` +
+  `      ${f.tsFile} ${bodyNameOf(f)} (${f.rubyFile} ${f.rubyName}): ` +
   `${f.errorClass} ${JSON.stringify(f.message.join(" … "))}`;
 
 export async function main(argv: string[]): Promise<number> {

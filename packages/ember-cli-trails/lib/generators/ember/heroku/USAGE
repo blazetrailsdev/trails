@@ -1,0 +1,25 @@
+Description:
+    Configures a project for deploying to Heroku.
+
+    Once the generator is complete, set the buildpack the deploy needs:
+
+        $ heroku buildpacks:clear
+        $ heroku buildpacks:add heroku/nodejs
+
+    `SKIP_EMBER` skips the build wherever it is set. Unset it on the Heroku
+    application, so that `assets:precompile` compiles the EmberCLI
+    applications at deploy time:
+
+        $ heroku config:unset SKIP_EMBER
+
+Example:
+    trails generate ember:heroku
+
+    This will create:
+        package.json
+
+    An application configured with `yarn` also creates:
+        yarn.lock
+
+    Run the generator again whenever you add an EmberCLI application: the
+    generated `cacheDirectories` names each application's `node_modules`.

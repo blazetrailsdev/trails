@@ -42,7 +42,7 @@ export class KeyGenerator {
       salt,
       this.iterations,
       keySize,
-      this.hashDigestClass.algorithm,
+      this.hashDigestClass.new().algorithm,
     );
   }
 

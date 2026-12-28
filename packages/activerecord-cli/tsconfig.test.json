@@ -12,6 +12,7 @@
     },
     {
       "path": "../state-machines"
-    }
+    },
+    { "path": "../trails-tsc" }
   ]
 }

@@ -430,7 +430,7 @@ export class SMTP extends Protocol {
   }
 
   set readTimeout(sec: number) {
-    this._socket?._socket?.setTimeout(sec * 1000);
+    if (this._socket != null) this._socket._socket?.setTimeout(sec * 1000);
     this._readTimeout = sec;
   }
 
