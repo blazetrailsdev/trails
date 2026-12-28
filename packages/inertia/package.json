@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/inertia",
-  "version": "0.1.0-alpha0.19",
+  "version": "0.1.0-alpha0.20",
   "description": "Server-driven React, Vue and Svelte pages for Trails, mirroring the inertia_rails gem",
   "license": "MIT",
   "repository": {
