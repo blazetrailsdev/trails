@@ -304,6 +304,8 @@ export function numericMul(x: unknown, y: unknown): unknown {
     if (y instanceof Rational) return y.mul(x);
   } else if (typeof x === "object" && x instanceof rbCNumeric && "mult" in x) {
     return (x as { mult(y: unknown): unknown }).mult(y);
+  } else if (x instanceof Complex) {
+    return x.multiply(y);
   } else {
     throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
   }
@@ -706,8 +708,10 @@ function coerceFailed(x: unknown, y: unknown): never {
  * `do_coerce` with `err` set (`vendor/ruby/v3.3.11/numeric.c:455`): sends
  * `y.coerce(x)` and answers the pair, raising when `y` has no `coerce` or it
  * answers anything but a two-element Array.
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
  */
-function doCoerce(x: unknown, y: unknown): [unknown, unknown] {
+export function doCoerce(x: unknown, y: unknown): [unknown, unknown] {
   const coerce = (y as { coerce?: unknown } | null)?.coerce;
   if (typeof coerce !== "function") {
     coerceFailed(x, y);

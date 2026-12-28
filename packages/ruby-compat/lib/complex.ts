@@ -1,5 +1,8 @@
 import { classpaths, TopLevel } from "./classpath.js";
 import {
+  doCoerce,
+  numericMinus,
+  numericMul,
   numericPlus,
   rbBigNorm,
   rbDbl2num,
@@ -124,11 +127,39 @@ export class Complex extends rbCNumeric {
     return numericPlus(this, other);
   }
 
-  /** `rb_complex_mul` (`vendor/ruby/v3.3.11/complex.c:928`, `Complex#*`), for the real
-   * multiplier this port needs.
-   * @noRailsEquivalent PERMANENT — Ruby core, part of the Complex above. */
-  multiply(other: unknown): Complex {
-    return fComplexNew2(fMul(this.real, other), fMul(this.imaginary, other));
+  /** `rb_complex_minus` (`vendor/ruby/v3.3.11/complex.c:867`, `Complex#-`).
+   * @noRailsEquivalent PERMANENT */
+  minus(other: unknown): unknown {
+    if (other instanceof Complex) {
+      const real = numericMinus(this.real, other.real);
+      const imag = numericMinus(this.imaginary, other.imaginary);
+      return fComplexNew2(real, imag);
+    }
+    if (kRealP(other)) return fComplexNew2(numericMinus(this.real, other), this.imaginary);
+    const [a, b] = doCoerce(this, other);
+    return numericMinus(a, b);
+  }
+
+  /** `rb_complex_mul` (`vendor/ruby/v3.3.11/complex.c:928`, `Complex#*`), over `comp_mul`
+   * (`:902`) and `safe_mul` (`:889`).
+   * @noRailsEquivalent PERMANENT */
+  multiply(other: unknown): unknown {
+    if (other instanceof Complex) {
+      const safeMul = (a: unknown, b: unknown): unknown => {
+        const [az, bz] = [fZeroP(a), fZeroP(b)];
+        const unit = (v: number): number => rbDbl2num(fSignbit(v) ? -1 : 1);
+        if (!az && bz && rbFloatTypeP(a) && !Number.isNaN(a.valueOf())) a = unit(a);
+        if (!bz && az && rbFloatTypeP(b) && !Number.isNaN(b.valueOf())) b = unit(b);
+        return fMul(a, b);
+      };
+      const [areal, aimag, breal, bimag] = [this.real, this.imaginary, other.real, other.imaginary];
+      const real = numericMinus(safeMul(areal, breal), safeMul(aimag, bimag));
+      const imag = fAdd(safeMul(areal, bimag), safeMul(aimag, breal));
+      return fComplexNew2(real, imag);
+    }
+    if (kRealP(other)) return fComplexNew2(fMul(this.real, other), fMul(this.imaginary, other));
+    const [a, b] = doCoerce(this, other);
+    return numericMul(a, b);
   }
 
   /** `nucomp_eqeq_p` (`vendor/ruby/v3.3.11/complex.c:1225`, `Complex#==`).
@@ -144,10 +175,20 @@ export class Complex extends rbCNumeric {
   /** `nucomp_to_i` (`vendor/ruby/v3.3.11/complex.c:1799`, `Complex#to_i`).
    * @noRailsEquivalent PERMANENT */
   toI(): number | bigint {
-    if (!fixnumZeroP(this.imaginary)) {
+    if (rbFloatTypeP(this.imaginary) || !fZeroP(this.imaginary)) {
       throw new RangeError(`can't convert ${this.toS()} into Integer`);
     }
     return toI(this.real);
+  }
+
+  /** `nucomp_to_r` (`vendor/ruby/v3.3.11/complex.c:1849`, `Complex#to_r`).
+   * @noRailsEquivalent PERMANENT */
+  toR(): Rational {
+    if (rbFloatTypeP(this.imaginary) || !fZeroP(this.imaginary)) {
+      throw new RangeError(`can't convert ${this.toS()} into Rational`);
+    }
+    if (this.real instanceof Rational) return this.real;
+    return new Rational((this.real as number).valueOf(), 1);
   }
 
   /** `nucomp_to_s` (`vendor/ruby/v3.3.11/complex.c:1628`, `Complex#to_s`).

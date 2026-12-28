@@ -58,6 +58,7 @@ describe("Kernel.rand", () => {
     expect(kernelRand(new Complex(1, 0))).toBe(0);
     expect(() => kernelRand(new Complex(1, 1))).toThrow("can't convert 1+1i into Integer");
     expect(() => rbToInt(null)).toThrow("no implicit conversion of nil into Integer");
+    expect(() => rbToInt({ toInt: () => null })).toThrow("#to_int gives NilClass)");
   });
 
   it("draws from a Range what ruby 3.3.11 does", () => {

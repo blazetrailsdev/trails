@@ -25,6 +25,7 @@ import {
   numericMul,
   numericPow,
   numericUminus,
+  rbDbl2num,
   rbFloatTypeP,
   round,
   toF,
@@ -456,5 +457,40 @@ describe("round (trails)", () => {
 describe("round with digits (trails)", () => {
   it("keeps a negative Float zero when rounding to digits", () => {
     expect(Object.is(Number(round(-0.004, 2)), -0)).toBe(true);
+  });
+});
+
+describe("Complex and BigDecimal operands", () => {
+  it("multiplies and subtracts a Complex as Ruby does", () => {
+    for (const [actual, expected] of [
+      [numericMul(2, new Complex(1, 2)), "2+4i"],
+      [numericMul(new Complex(1, 2), new Complex(3, 4)), "-5+10i"],
+      [numericMul(new Complex(1, 2), new Complex(rbDbl2num(3), 4)), "-5.0+10.0i"],
+      [numericMul(new Complex(1, 2), 2.5), "2.5+5.0i"],
+      [numericMinus(3, new Complex(1, 0)), "2+0i"],
+      [numericMinus(new Complex(1, 2), new Complex(3, 4)), "-2-2i"],
+      [numericMinus(new Complex(1, 2), 1), "0+2i"],
+    ] as const) {
+      expect((actual as Complex).toS()).toBe(expected);
+    }
+    expect(() => numericMul(new Complex(1, 2), "a")).toThrow(
+      "String can't be coerced into Complex",
+    );
+    expect(() => numericMinus(new Complex(1, 2), "a")).toThrow(TypeError);
+  });
+
+  it("answers to_r", () => {
+    const decimal = (value: string) => new BigDecimal(value).toR().toString();
+    expect(["1.25", "-1.5e3", "0", "1e-30"].map(decimal)).toEqual([
+      "5/4",
+      "-1500/1",
+      "0/1",
+      `1/${10n ** 30n}`,
+    ]);
+    expect(() => new BigDecimal("NaN").toR()).toThrow(
+      "Computation results in 'NaN' (Not a Number)",
+    );
+    expect(new Complex(5.5, new Rational(0, 1)).toR().toString()).toBe("11/2");
+    expect(() => new Complex(1, rbDbl2num(0)).toR()).toThrow("can't convert 1+0.0i into Rational");
   });
 });

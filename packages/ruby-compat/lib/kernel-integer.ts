@@ -1,7 +1,7 @@
 import { ArgumentError } from "./argument-error.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { rbIntegerTypeP } from "./numeric.js";
-import { rbBuiltinClassName, rbInspect } from "./object.js";
+import { conversionMismatch, rbBuiltinClassName, rbInspect } from "./object.js";
 import { rbCheckStringType } from "./string/support.js";
 import { TypeError as RbTypeError } from "./type-error.js";
 
@@ -152,9 +152,7 @@ export function rbToInt(val: unknown): number | bigint {
     throw new RbTypeError(`no implicit conversion of ${klass} into Integer`);
   }
   if (rbIntegerTypeP(tmp)) return tmp;
-  throw new RbTypeError(
-    `can't convert ${klass} to Integer (${klass}#to_int gives ${rbBuiltinClassName(tmp)})`,
-  );
+  conversionMismatch(val, "Integer", "to_int", tmp);
 }
 
 /** `flo_to_i` (`vendor/ruby/v3.3.11/numeric.c:2445`), `Float#to_int`. */

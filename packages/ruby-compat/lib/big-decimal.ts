@@ -254,6 +254,23 @@ export class BigDecimal extends rbCNumeric {
     return this._sign === "-" && !this.isZero();
   }
 
+  /**
+   * `BigDecimal#to_r` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1344` `BigDecimal_to_r`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  toR(): Rational {
+    if (this.nonFinite !== null) {
+      const num = this.isNan() ? "'NaN' (Not a Number)" : `'${this._sign}Infinity'`;
+      throw new FloatDomainError(`Computation results in ${num}`);
+    }
+    const denomiPower = this.exponent() - this.digits.length;
+    let numerator = BigInt(this.digits || "0");
+    if (this._sign === "-") numerator *= -1n;
+    if (denomiPower < 0) return new Rational(numerator, 10n ** BigInt(-denomiPower));
+    return new Rational(numerator * 10n ** BigInt(denomiPower), 1);
+  }
+
   /** @noRailsEquivalent PERMANENT */
   abs(): BigDecimal {
     const mx = this.prec() * (BASE_FIG + 1);

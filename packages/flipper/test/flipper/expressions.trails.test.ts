@@ -94,6 +94,7 @@ describe("Time", () => {
       expect(result).toEqualRuby(Time.utc(2026, 11, 1, 14, 30));
       expect(result.isUtc()).toBe(true);
     }
+    expect(Expressions.Time.call(new BigDecimal("1.25"))!.toF()).toBe(1.25);
     expect(Expressions.Time.call(new Temporal.PlainDate(2026, 11, 1))).toEqualRuby(
       Time.utc(2026, 11, 1),
     );
