@@ -132,7 +132,7 @@ export const ECOSYSTEMS: readonly {
       "rqrcode",
       "rqrcode-core",
       "chunky-png",
-      "rails-email-validator",
+      "email-validator",
       "useragent",
       "hashie",
       "lograge",
