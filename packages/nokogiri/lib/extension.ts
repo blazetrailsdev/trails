@@ -25,10 +25,12 @@ forNodeType(13)(class extends libxml2.XmlNode {});
 
 const { addFunction, allocCStringArray, free, getValue, setValue } = cFunctions;
 
+/** @perf 1.3x — PERMANENT */
 function withCStrings(
   process: (...args: number[]) => number,
   ...strings: (string | null)[]
 ): number {
+  if (strings.every((string) => string === null)) return process(...strings.map(() => 0));
   const buf = allocCStringArray(strings.filter((string) => string !== null));
   let index = 0;
   try {

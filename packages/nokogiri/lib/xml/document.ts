@@ -22,7 +22,6 @@ import { NodeSet } from "./node-set.js";
 import * as Searchable from "./searchable.js";
 import {
   Node,
-  nodeCaches,
   nokoXmlDocumentPinNamespace,
   nokoXmlDocumentPinNode,
   nokoXmlNamespaceWrap,
@@ -71,6 +70,8 @@ export class Document extends Node {
   private _decorators: Map<unknown, object[]> | null = null;
   namespaceInheritance = false;
   private _doc: LibXmlDocument | null;
+  /** @internal */
+  nodeCache = new Map<number, Node | Namespace>();
 
   get encoding(): string | null {
     nokoXmlDocumentUnwrap(this);
@@ -434,8 +435,9 @@ export class Document extends Node {
     if (!cSelf) return null!;
 
     Nokogiri.LibXml2!.setValue(cSelf + 4, rbOther.type, "i32");
-    Object.assign(this, { _node: Nokogiri.LibXml2!.createNode(cSelf) });
+    (this as { _node: Node["_node"] })._node = Nokogiri.LibXml2!.createNode(cSelf);
     this._doc = Nokogiri.LibXml2!.XmlDocument.getInstance(cSelf);
+    this.nodeCache = new Map();
     this.document = this;
 
     return this;
@@ -581,7 +583,7 @@ export class Document extends Node {
   dispose(): void {
     this._doc?.dispose();
     this._doc = null;
-    nodeCaches.delete(this);
+    this.nodeCache = new Map();
   }
 
   /** @noRailsEquivalent PERMANENT */
