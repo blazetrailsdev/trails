@@ -149,7 +149,9 @@ describe("AuthenticationGenerator", () => {
 
   it("includes Authentication in a static block of the default ApplicationController", async () => {
     await makeGen().run();
-    expect(read(APP_CTRL_PATH)).toMatch(/static \{\n {4}include\(this, Authentication\);/);
+    expect(read(APP_CTRL_PATH)).toMatch(
+      /class ApplicationController .*\n {2}static \{\n {4}include\(this, Authentication\);/,
+    );
   });
 
   it("injects inside the class even when ApplicationController has a body", async () => {
@@ -160,10 +162,12 @@ describe("AuthenticationGenerator", () => {
     expect(ac.indexOf("include(this, Authentication)")).toBeLessThan(ac.indexOf("preexisting"));
   });
 
-  it("no-op for missing application-controller / routes; throws clearly in JS projects", async () => {
+  it("throws clearly for a missing application-controller / routes and in JS projects", async () => {
+    const applicationController = read(APP_CTRL_PATH);
     fs.unlinkSync(path.join(tmpDir, APP_CTRL_PATH));
-    await expect(makeGen().run()).resolves.toBeDefined();
+    await expect(makeGen().run()).rejects.toThrow(/application-controller\.ts/);
     expect(exists("app/models/user.ts")).toBe(true);
+    write(APP_CTRL_PATH, applicationController);
     fs.unlinkSync(path.join(tmpDir, "config/routes.ts"));
     await expect(makeGen().run()).rejects.toThrow(/routes\.ts/);
     fs.unlinkSync(path.join(tmpDir, "tsconfig.json"));
@@ -177,7 +181,7 @@ describe("AuthenticationGenerator", () => {
     );
     writeAC(
       "\n\nexport",
-      `\nimport { Authentication } from "./concerns/authentication";\n\nexport`,
+      `\nimport { include } from "@blazetrails/activesupport";\nimport { Authentication } from "./concerns/authentication";\n\nexport`,
     );
     await makeGen().run();
     const routes = read("config/routes.ts");
@@ -185,6 +189,7 @@ describe("AuthenticationGenerator", () => {
     expect(routes.match(/this\.resource\("session"\)/g)).toHaveLength(1);
     const ac = read(APP_CTRL_PATH);
     expect(ac.match(/import\s+\{\s*Authentication\b/g)).toHaveLength(1);
+    expect(ac.match(/import\s+\{\s*include\b/g)).toHaveLength(1);
     expect(ac).toContain("include(this, Authentication);");
     expect(parseTs(ac).diagnostics).toEqual([]);
   });
@@ -235,6 +240,20 @@ describe("AuthenticationGenerator", () => {
     );
     expect(read("app/controllers/passwords-controller.ts")).toContain(
       'this.editPasswordPath(this.params.get("token"))',
+    );
+  });
+
+  it("stores the return-to URL in the session and falls back to the root URL", async () => {
+    await makeGen().run();
+    const concern = read("app/controllers/concerns/authentication.ts");
+    expect(concern).toContain(
+      'await this.session.set("return_to_after_authenticating", this.request.url);',
+    );
+    expect(concern).toContain(
+      'return (await this.session.delete("return_to_after_authenticating")) ?? this.rootUrl();',
+    );
+    expect(read("app/controllers/sessions-controller.ts")).toContain(
+      "this.redirectTo(await this.afterAuthenticationUrl())",
     );
   });
 

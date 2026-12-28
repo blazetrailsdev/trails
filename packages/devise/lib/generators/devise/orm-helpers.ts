@@ -50,7 +50,7 @@ export const OrmHelpers = {
     return (this._modelPath ??= File.join(
       "app",
       "models",
-      `${this.filePath().replace(/[^/]+$/, (fileName) => dasherize(fileName))}${this.ext()}`,
+      `${dasherize(this.filePath())}${this.ext()}`,
     ));
   },
 };

@@ -17,7 +17,7 @@ export class IntegrationGenerator extends Base {
       "integration_test.ts",
       File.join(
         "test/integration",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(this.fileName)}.test${this.ext()}`,
       ),
     );

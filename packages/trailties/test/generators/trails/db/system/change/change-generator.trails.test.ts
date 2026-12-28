@@ -40,6 +40,26 @@ describe("ChangeGenerator", () => {
     expect(pkg.dependencies.pg).toBeUndefined();
   });
 
+  it("swaps the trails client package with the driver", async () => {
+    const dependencies = { "@blazetrails/sqlite3": "~0.1.0", "better-sqlite3": "^13.0.3" };
+    write("package.json", JSON.stringify({ dependencies }) + "\n");
+    await t.runGenerator(["--to", "postgresql"]);
+    const read = () =>
+      JSON.parse(File.read(File.join(t.destinationRoot, "package.json"))).dependencies;
+    expect(read()).toEqual({ "@blazetrails/pg": "~0.1.0", pg: "^8.19.0" });
+    await t.runGenerator(["--to", "mysql", "--force"]);
+    expect(read()).toEqual({ "@blazetrails/mysql2": "~0.1.0", mysql2: "^3.26.0" });
+    await t.runGenerator(["--to", "sqlite3", "--force"]);
+    expect(read()).toEqual(dependencies);
+  });
+
+  it("replaces a config/database.yml, which a new config/database.ts would shadow", async () => {
+    write("config/database.yml", "development:\n  adapter: sqlite3\n");
+    await t.runGenerator(["--to", "postgresql"]);
+    await t.assertFile("config/database.ts", /adapter: "postgresql"/);
+    t.assertNoFile("config/database.yml");
+  });
+
   it("no Dockerfile is a no-op", async () => {
     await t.runGenerator(["--to", "mysql"]);
     t.assertNoFile("Dockerfile");

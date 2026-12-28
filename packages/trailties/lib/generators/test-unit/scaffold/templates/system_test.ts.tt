@@ -7,7 +7,7 @@
 <% const showUrl = ActiveSupport.Inflector.camelize(`${this.singularTableName()}_url`, "lower"); -%>
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ApplicationSystemTestCase } from "<%= root %>application-system-test-case<%= this.ext() %>";
-import { <%= modelClassName %> } from "../<%= root %>app/models/<%= [...namespaceDirs, ...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %>.js";
+import { <%= modelClassName %> } from "../<%= root %>app/models/<%= [...namespaceDirs, ...this.classPath(), this.fileName].map((dir) => ActiveSupport.Inflector.dasherize(dir)).join("/") %>.js";
 
 <% this.moduleNamespacing(() => { -%>
 export class <%= testClassName %> extends ApplicationSystemTestCase {

@@ -289,6 +289,8 @@ export abstract class Base extends (Group as unknown as (abstract new (
   declare gsubFile: OmitThisParameter<typeof ThorActions.Actions.gsubFile>;
   declare createFile: OmitThisParameter<typeof ThorActions.Actions.createFile>;
   declare appendToFile: OmitThisParameter<typeof ThorActions.Actions.appendToFile>;
+  /** @internal */
+  declare injectIntoClass: OmitThisParameter<typeof ThorActions.Actions.injectIntoClass>;
   declare copyFile: OmitThisParameter<typeof ThorActions.Actions.copyFile>;
   declare run: OmitThisParameter<typeof ThorActions.run>;
   /** @internal */
@@ -428,7 +430,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     const segments = (rbModName(this) ?? "").split("::");
     while (segments.at(-1) === "") segments.pop();
     const base = segments[0];
-    return base != null ? _underscore(base) : undefined;
+    return base != null ? dasherize(base) : undefined;
   }
 
   /** @internal */
@@ -436,7 +438,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     const segments = (rbModName(this) ?? "").split("::");
     while (segments.at(-1) === "") segments.pop();
     const generator = segments.at(-1);
-    return generator != null ? _underscore(generator.replace(/Generator$/, "")) : undefined;
+    return generator != null ? dasherize(generator.replace(/Generator$/, "")) : undefined;
   }
 
   /** @internal */
@@ -493,8 +495,8 @@ export abstract class Base extends (Group as unknown as (abstract new (
 
   /** @internal */
   protected static async defaultGeneratorRoot(): Promise<string | undefined> {
-    const baseName = dasherize(this.baseName()!);
-    const generatorName = dasherize(this.generatorName()!);
+    const baseName = this.baseName()!;
+    const generatorName = this.generatorName()!;
     const path = File.expandPath(File.join(baseName, generatorName), this.baseRoot());
     if (await File.isExistAsync(path)) return path;
   }
@@ -579,7 +581,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
 
   /** @internal */
   protected namespacedPath(): string {
-    return (this._namespacedPath ??= this.namespaceDirs().join("/"));
+    return (this._namespacedPath ??= dasherize(this.namespaceDirs().join("/")));
   }
 
   protected isTypeScript(): boolean {

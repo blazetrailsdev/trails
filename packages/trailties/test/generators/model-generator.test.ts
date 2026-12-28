@@ -85,7 +85,7 @@ describe("ModelGeneratorTest", () => {
       Trails.root()!,
       "lib",
       "templates",
-      "active_record",
+      "active-record",
       "migration",
       "create_table_migration.ts.tt",
     );

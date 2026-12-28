@@ -87,13 +87,13 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
       const lines = content.split("\n");
       const classIndex = lines.findIndex((line) => line.startsWith("export class "));
       const classLine = lines[classIndex];
-      const includesLine = lines[lines.indexOf("  static {", classIndex) + 1];
+      const includesLine = lines.slice(classIndex + 1, classIndex + 4).join("\n");
 
       expect(classLine, "does not affect class definition").toBe(
         "export class ApplicationController extends ActionController.Base {",
       );
       expect(includesLine, "includes module on first line of class definition").toBe(
-        "    include(this, Authentication);",
+        "  static {\n    include(this, Authentication);\n  }",
       );
     });
 
@@ -152,13 +152,13 @@ describe("AuthenticationGeneratorTest", { timeout: 120_000 }, () => {
       const lines = content.split("\n");
       const classIndex = lines.findIndex((line) => line.startsWith("export class "));
       const classLine = lines[classIndex];
-      const includesLine = lines[lines.indexOf("  static {", classIndex) + 1];
+      const includesLine = lines.slice(classIndex + 1, classIndex + 4).join("\n");
 
       expect(classLine, "does not affect class definition").toBe(
         "export class ApplicationController extends ActionController.Base {",
       );
       expect(includesLine, "includes module on first line of class definition").toBe(
-        "    include(this, Authentication);",
+        "  static {\n    include(this, Authentication);\n  }",
       );
     });
 

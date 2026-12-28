@@ -1,17 +1,19 @@
 import { defineModule, extend, included } from "@blazetrails/activesupport";
 import { Current } from "../../models/current.ts";
 import { Session } from "../../models/session.ts";
+import type { User } from "../../models/user.ts";
+import type { ApplicationController } from "../application-controller.ts";
 
 /** Rails' `class_methods do ... end` block. */
 export const ClassMethods = {
-  allowUnauthenticatedAccess(this: any, options: Record<string, unknown> = {}): void {
+  allowUnauthenticatedAccess(this: typeof ApplicationController, options: Record<string, unknown> = {}): void {
     this.skipBeforeAction(":requireAuthentication", options);
   },
 };
 
 export const Authentication = defineModule(
   {
-    [included](base: any): void {
+    [included](base: typeof ApplicationController): void {
       extend(base, ClassMethods);
       base.beforeAction(":requireAuthentication");
       base.helperMethod("authenticated");
@@ -19,35 +21,34 @@ export const Authentication = defineModule(
   },
   undefined,
   {
-    async authenticated(this: any): Promise<unknown> {
+    async authenticated(this: ApplicationController): Promise<Session | null> {
       return await this.resumeSession();
     },
 
-    async requireAuthentication(this: any): Promise<unknown> {
+    async requireAuthentication(this: ApplicationController): Promise<unknown> {
       return (await this.resumeSession()) || this.requestAuthentication();
     },
 
-    async resumeSession(this: any): Promise<unknown> {
+    async resumeSession(this: ApplicationController): Promise<Session | null> {
       return (Current.session ??= await this.findSessionByCookie());
     },
 
-    async findSessionByCookie(this: any): Promise<unknown> {
+    async findSessionByCookie(this: ApplicationController): Promise<Session | null> {
       const sessionId = this.cookies().signed.get("session_id");
       return sessionId ? await Session.findBy({ id: sessionId }) : null;
     },
 
-    async requestAuthentication(this: any): Promise<void> {
-      this.session["return_to_after_authenticating"] = this.request.url;
+    async requestAuthentication(this: ApplicationController): Promise<void> {
+      await this.session.set("return_to_after_authenticating", this.request.url);
       await this.redirectTo(this.newSessionPath());
     },
 
-    afterAuthenticationUrl(this: any): string {
-      const url = this.session["return_to_after_authenticating"];
-      delete this.session["return_to_after_authenticating"];
-      return url || "/";
+    async afterAuthenticationUrl(this: ApplicationController): Promise<string> {
+      const url = await this.session.delete("return_to_after_authenticating");
+      return (url as string | null) ?? this.rootUrl();
     },
 
-    async startNewSessionFor(this: any, user: any): Promise<unknown> {
+    async startNewSessionFor(this: ApplicationController, user: User): Promise<Session> {
       const session = await user.sessions.createBang({
         user_agent: this.request.getHeader("HTTP_USER_AGENT"),
         ip_address: this.request.remoteIp,
@@ -61,8 +62,8 @@ export const Authentication = defineModule(
       return session;
     },
 
-    async terminateSession(this: any): Promise<void> {
-      await (Current.session as any).destroy();
+    async terminateSession(this: ApplicationController): Promise<void> {
+      await Current.session!.destroy();
       this.cookies().delete("session_id");
     },
   },

@@ -166,7 +166,7 @@ export class Trailtie extends BaseTrailtie {
 
     this.config.appGenerators((g) =>
       (g as unknown as Record<string, (namespace: string, configuration: object) => void>).orm(
-        "active_record",
+        "active-record",
         { migration: true, timestamps: true },
       ),
     );

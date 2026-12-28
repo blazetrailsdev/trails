@@ -116,6 +116,18 @@ describe("virtual:trails/autoload", () => {
     );
   });
 
+  it("tables the files of the engine whose dummy application boots", async () => {
+    const plugin = autoloadPlugin(() => "/bukkits");
+    await (plugin.configResolved as (config: object) => Promise<void>)({
+      root: "/bukkits",
+      command: "build",
+    });
+    const code = plugin.load("/bukkits/test/dummy/.trails/autoload.virtual.js");
+    expect(code).toContain('"../../../**/*.{ts,js}"');
+    expect(code).toContain('"!../../../tmp/**"');
+    expect(code).toContain('"!../tmp/**"');
+  });
+
   it("leaves a module other than the boot files untouched", () => {
     const plugin = trailsPlugin() as unknown as { transform(code: string, id: string): unknown };
     expect(plugin.transform("x", "/app/config/routes.ts")).toBeNull();

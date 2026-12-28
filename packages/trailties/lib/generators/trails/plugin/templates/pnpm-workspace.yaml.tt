@@ -1,3 +1,15 @@
 packages:
   # Specify your package's dependencies in package.json.
   - .
+publicHoistPattern:
+  - "@blazetrails/*"
+<% if (this.options.dev) { -%>
+overrides:
+<% for (const [name, path] of Object.entries({ ...this.trailsDevPackages(), ...this.trailsDevTools() })) { -%>
+  <%= JSON.stringify(name) %>: <%= JSON.stringify(`link:${path}`) %>
+<% } -%>
+<% } -%>
+allowBuilds:
+  "@parcel/watcher": false
+  better-sqlite3: true
+  esbuild: true

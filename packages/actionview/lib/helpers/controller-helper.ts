@@ -73,6 +73,9 @@ export function isRespondTo(
 /** @noRailsEquivalent PERMANENT */
 export type ControllerDelegate = (typeof CONTROLLER_DELEGATES)[number];
 
+/** @noRailsEquivalent PERMANENT */
+export interface ViewAssigns {} // eslint-disable-line @typescript-eslint/no-empty-object-type
+
 export class ControllerHelper {}
 
 attrInternal.call(ControllerHelper.prototype, "controller", "request");

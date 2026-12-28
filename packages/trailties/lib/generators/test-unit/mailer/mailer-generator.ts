@@ -25,7 +25,7 @@ export class MailerGenerator extends Base {
       "functional_test.ts",
       File.join(
         "test/mailers",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(this.fileName)}-mailer.test${this.ext()}`,
       ),
     );
@@ -36,7 +36,7 @@ export class MailerGenerator extends Base {
       "preview.ts",
       File.join(
         "test/mailers/previews",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(this.fileName)}-mailer-preview${this.ext()}`,
       ),
     );

@@ -1,5 +1,5 @@
 import "../../../constants.trails-generator-generator-generator.generated.js";
-import type { GeneratorOptions } from "../../base.js";
+import { dasherize, type GeneratorOptions } from "../../base.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { NamedBase } from "../../named-base.js";
 
@@ -27,12 +27,29 @@ export class GeneratorGenerator extends NamedBase {
     await this.directory(".", this.generatorDir());
   }
 
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  protected dasherizedFileName(): string {
+    return dasherize(this.fileName);
+  }
+
   /** @internal */
   private generatorDir(): string {
     if (this.options.namespace) {
-      return File.join("lib", "generators", ...this.regularClassPath(), this.fileName);
+      return File.join(
+        "lib",
+        "generators",
+        ...this.regularClassPath().map((dir) => dasherize(dir)),
+        this.dasherizedFileName(),
+      );
     } else {
-      return File.join("lib", "generators", ...this.regularClassPath());
+      return File.join(
+        "lib",
+        "generators",
+        ...this.regularClassPath().map((dir) => dasherize(dir)),
+      );
     }
   }
 }

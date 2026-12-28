@@ -33,17 +33,17 @@ describe("RakeTasksTest", () => {
     const output = Rake.application!.tasks.map((t) => t.name);
 
     expect(output).toContain("vite:build");
-    expect(output).toContain("vite:build_ssr");
+    expect(output).toContain("vite:build-ssr");
     expect(output).toContain("vite:clobber");
-    expect(output).toContain("vite:install_dependencies");
-    expect(output).toContain("vite:verify_install");
+    expect(output).toContain("vite:install-dependencies");
+    expect(output).toContain("vite:verify-install");
   });
 
   it("rake task vite check binstubs", async () => {
     await ViteAssets.installTasks();
     const write = vi.spyOn(stderr, "write");
     try {
-      await invoke("vite:verify_install");
+      await invoke("vite:verify-install");
       const output = write.mock.calls.map(([s]) => String(s)).join("");
 
       expect(output).not.toContain("vite binstub not found.");
@@ -57,7 +57,7 @@ describe("RakeTasksTest", () => {
     expect(Object.keys(await testAppDevDependencies())).toContain("right-pad");
 
     await (ViteAssets.commands() as unknown as WithNodeEnv).withNodeEnv("test", () =>
-      invoke("vite:install_dependencies"),
+      invoke("vite:install-dependencies"),
     );
 
     expect(await installedNodeModuleNames(), "Expected dev dependencies to be installed").toContain(
@@ -68,7 +68,7 @@ describe("RakeTasksTest", () => {
   it("rake vite install dependencies in production environment", async () => {
     await ViteAssets.installTasks();
     await (ViteAssets.commands() as unknown as WithNodeEnv).withNodeEnv("production", () =>
-      invoke("vite:install_dependencies"),
+      invoke("vite:install-dependencies"),
     );
 
     expect(

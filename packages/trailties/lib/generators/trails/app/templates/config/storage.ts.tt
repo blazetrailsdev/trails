@@ -1,12 +1,14 @@
+import { Trails } from "@blazetrails/trailties";
+
 export default {
   test: {
     service: "Disk",
-    root: "tmp/storage",
+    root: Trails.root()!.join("tmp/storage").toString(),
   },
 
   local: {
     service: "Disk",
-    root: "storage",
+    root: Trails.root()!.join("storage").toString(),
   },
 
   // Use trails credentials:edit to set the AWS secrets (as aws:access_key_id|secret_access_key)
@@ -22,7 +24,7 @@ export default {
   // google: {
   //   service: "GCS",
   //   project: "your_project",
-  //   credentials: Trails.root.join("path/to/gcs.keyfile"),
+  //   credentials: Trails.root()!.join("path/to/gcs.keyfile").toString(),
   //   bucket: `your_own_bucket-${Trails.env}`,
   // },
 

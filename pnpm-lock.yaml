@@ -2128,6 +2128,9 @@ importers:
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../actionpack
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
@@ -2162,6 +2165,9 @@ importers:
       '@blazetrails/nokogiri':
         specifier: workspace:*
         version: link:../nokogiri
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
@@ -2591,6 +2597,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      wasm-vips:
+        specifier: 0.0.20
+        version: 0.0.20
     devDependencies:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
@@ -2598,9 +2607,6 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
-      wasm-vips:
-        specifier: 0.0.20
-        version: 0.0.20
 
   packages/inertia:
     dependencies:

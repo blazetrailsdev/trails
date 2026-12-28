@@ -153,14 +153,15 @@ export class GeneratedAttribute {
   attachments = (): boolean => this.type === "attachments";
   virtual = (): boolean => this.richText() || this.attachment() || this.attachments();
 
-  injectOptions(): string {
-    return Object.entries(this.optionsForMigration())
+  injectOptions(foreignKeyType = ""): string {
+    const options = Object.entries(this.optionsForMigration())
       .map(([k, v]) => `, ${k}: ${inspectOption(v)}`)
       .join("");
+    return options === "" ? "" : `, { ${`${options}${foreignKeyType}`.slice(2)} }`;
   }
 
   injectIndexOptions(): string {
-    return this.hasUniqIndex() ? ", unique: true" : "";
+    return this.hasUniqIndex() ? ", { unique: true }" : "";
   }
 
   optionsForMigration(): AttrOptions {

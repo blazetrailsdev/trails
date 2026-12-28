@@ -29,7 +29,7 @@ resolved back into records when the content is rendered.
 ## Installation
 
 ```sh
-pnpm trails action_text:install
+pnpm trails action-text:install
 pnpm trails db:migrate
 ```
 

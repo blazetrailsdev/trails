@@ -14,6 +14,8 @@ export abstract class Database {
   abstract readonly name: string;
   abstract readonly template: string;
   abstract gem(): [string, string];
+  /** @noRailsEquivalent PERMANENT */
+  abstract readonly trailsPackage: string;
   readonly basePackage?: string;
   readonly buildPackage?: string;
   readonly featureName?: string;
@@ -68,6 +70,8 @@ const mariaDBService: DockerService = {
 export class MySQL2 extends Database {
   readonly name: string = "mysql";
   readonly template: string = "config/databases/mysql.yml";
+  /** @noRailsEquivalent PERMANENT */
+  readonly trailsPackage = "@blazetrails/mysql2";
   gem(): [string, string] {
     return ["mysql2", "^3.26.0"];
   }
@@ -83,6 +87,8 @@ export class MySQL2 extends Database {
 export class PostgreSQL extends Database {
   readonly name = "postgres";
   readonly template = "config/databases/postgresql.yml";
+  /** @noRailsEquivalent PERMANENT */
+  readonly trailsPackage = "@blazetrails/pg";
   gem(): [string, string] {
     return ["pg", "^8.19.0"];
   }
@@ -102,6 +108,8 @@ export class PostgreSQL extends Database {
 export class SQLite3 extends Database {
   readonly name = "sqlite3";
   readonly template = "config/databases/sqlite3.yml";
+  /** @noRailsEquivalent PERMANENT */
+  readonly trailsPackage = "@blazetrails/sqlite3";
   gem(): [string, string] {
     return ["better-sqlite3", "^13.0.3"];
   }

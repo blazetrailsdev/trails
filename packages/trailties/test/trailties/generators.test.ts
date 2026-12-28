@@ -74,7 +74,7 @@ describe("RailtiesTests::GeneratorTest", { timeout: 120_000 }, () => {
     await Dir.chdir(t.enginePath(), async () => {
       await t.bundledTrails("g controller topics");
       await t.assertFile(
-        "app/controllers/foo_bar/topics-controller.ts",
+        "app/controllers/foo-bar/topics-controller.ts",
         /export class TopicsController/,
       );
       t.assertNoFile("app/controllers/topics-controller.ts");
@@ -86,7 +86,7 @@ describe("RailtiesTests::GeneratorTest", { timeout: 120_000 }, () => {
     await t.buildMountableEngine();
     await Dir.chdir(t.enginePath(), async () => {
       await t.bundledTrails("g model topic");
-      await t.assertFile("app/models/foo_bar/topic.ts", /export class Topic/);
+      await t.assertFile("app/models/foo-bar/topic.ts", /export class Topic/);
       t.assertNoFile("app/models/topic.ts");
     });
   });
@@ -97,7 +97,7 @@ describe("RailtiesTests::GeneratorTest", { timeout: 120_000 }, () => {
     await Dir.chdir(t.enginePath(), async () => {
       await t.bundledTrails("g model namespaced/topic");
       await t.assertFile(
-        "app/models/foo_bar/namespaced.ts",
+        "app/models/foo-bar/namespaced.ts",
         /export const Namespaced/,
         async (content) => {
           await assertInstanceMethod("get tableNamePrefix", content, (methodContent) => {
@@ -113,7 +113,7 @@ describe("RailtiesTests::GeneratorTest", { timeout: 120_000 }, () => {
     await t.buildMountableEngine();
     await Dir.chdir(t.enginePath(), async () => {
       await t.bundledTrails("g helper topics");
-      await t.assertFile("app/helpers/foo_bar/topics-helper.ts", /export const TopicsHelper/);
+      await t.assertFile("app/helpers/foo-bar/topics-helper.ts", /export const TopicsHelper/);
       t.assertNoFile("app/helpers/topics-helper.ts");
     });
   });
@@ -124,7 +124,7 @@ describe("RailtiesTests::GeneratorTest", { timeout: 120_000 }, () => {
     await Dir.chdir(t.enginePath(), async () => {
       await t.bundledTrails("g controller topics");
       await t.assertFile("app/controllers/topics-controller.ts", /export class TopicsController/);
-      t.assertNoFile("app/controllers/foo_bar/topics-controller.ts");
+      t.assertNoFile("app/controllers/foo-bar/topics-controller.ts");
     });
   });
 
@@ -134,7 +134,7 @@ describe("RailtiesTests::GeneratorTest", { timeout: 120_000 }, () => {
     await Dir.chdir(t.enginePath(), async () => {
       await t.bundledTrails("g model topic");
       await t.assertFile("app/models/topic.ts", /export class Topic/);
-      t.assertNoFile("app/models/foo_bar/topic.ts");
+      t.assertNoFile("app/models/foo-bar/topic.ts");
     });
   });
 
@@ -144,7 +144,7 @@ describe("RailtiesTests::GeneratorTest", { timeout: 120_000 }, () => {
     await Dir.chdir(t.enginePath(), async () => {
       await t.bundledTrails("g helper topics");
       await t.assertFile("app/helpers/topics-helper.ts", /export const TopicsHelper/);
-      t.assertNoFile("app/helpers/foo_bar/topics-helper.ts");
+      t.assertNoFile("app/helpers/foo-bar/topics-helper.ts");
     });
   });
 });

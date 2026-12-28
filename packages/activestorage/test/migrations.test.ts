@@ -47,7 +47,7 @@ describe("ActiveStorage::MigrationsTest", () => {
 
   it("migration creates tables with configured primary and foreign key types", async () => {
     configuration.generators((g) => {
-      (g as unknown as { orm(...args: unknown[]): void }).orm("active_record", {
+      (g as unknown as { orm(...args: unknown[]): void }).orm("active-record", {
         primaryKeyType: "string",
       });
     });

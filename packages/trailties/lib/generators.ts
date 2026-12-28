@@ -70,7 +70,7 @@ export class Generators {
       testFramework: "-t",
     },
 
-    test_unit: {
+    "test-unit": {
       fixtureReplacement: "-r",
     },
   };

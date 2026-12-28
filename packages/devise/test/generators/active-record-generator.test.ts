@@ -138,8 +138,8 @@ describe("ActiveRecordEngineGeneratorTest", () => {
     await simulateInsideEngine(RailsEngine, async () => {
       await t.runGenerator(["monster"]);
 
-      await t.assertFile("app/models/rails_engine/monster.ts", /devise/);
-      await t.assertFile("app/models/rails_engine/monster.ts", (content) => {
+      await t.assertFile("app/models/rails-engine/monster.ts", /devise/);
+      await t.assertFile("app/models/rails-engine/monster.ts", (content) => {
         expect(content).not.toMatch(/attr_accessible :email/);
       });
     });

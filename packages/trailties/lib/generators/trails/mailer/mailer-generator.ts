@@ -21,7 +21,7 @@ export class MailerGenerator extends NamedBase {
       "mailer.ts",
       File.join(
         "app/mailers",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(this.fileName)}-mailer${this.ext()}`,
       ),
     );

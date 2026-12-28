@@ -30,6 +30,7 @@ import type { Session } from "./session.ts";
 
 export class Current extends CurrentAttributes {
   declare static session: Session | null | undefined;
+  declare static user: Session["user"] | undefined;
 
   static {
     this.attribute("session");
@@ -59,7 +60,7 @@ export class SessionsController extends ApplicationController {
     const user = await User.authenticateBy(this.params.permit("email_address", "password"));
     if (user) {
       await this.startNewSessionFor(user);
-      await this.redirectTo(this.afterAuthenticationUrl());
+      await this.redirectTo(await this.afterAuthenticationUrl());
     } else {
       await this.redirectTo(this.newSessionPath(), { alert: "Try another email address or password." });
     }
@@ -111,14 +112,12 @@ export const Authentication = defineModule(
     },
 
     async requestAuthentication(this: any): Promise<void> {
-      this.session["return_to_after_authenticating"] = this.request.url;
+      await this.session.set("return_to_after_authenticating", this.request.url);
       await this.redirectTo(this.newSessionPath());
     },
 
-    afterAuthenticationUrl(this: any): string {
-      const url = this.session["return_to_after_authenticating"];
-      delete this.session["return_to_after_authenticating"];
-      return url || "/";
+    async afterAuthenticationUrl(this: any): Promise<string> {
+      return (await this.session.delete("return_to_after_authenticating")) ?? this.rootUrl();
     },
 
     async startNewSessionFor(this: any, user: any): Promise<unknown> {
@@ -136,7 +135,7 @@ export const Authentication = defineModule(
     },
 
     async terminateSession(this: any): Promise<void> {
-      await (Current.session as any).destroy();
+      await Current.session!.destroy();
       this.cookies().delete("session_id");
     },
   },
@@ -145,7 +144,6 @@ export const Authentication = defineModule(
 === app/controllers/passwords-controller.ts ===
 import { minutes } from "@blazetrails/activesupport";
 import { InvalidSignature } from "@blazetrails/activesupport/message-verifier";
-import type { MessageDelivery } from "@blazetrails/actionmailer";
 import { ApplicationController } from "./application-controller.ts";
 import { User } from "../models/user.ts";
 import { PasswordsMailer } from "../mailers/passwords-mailer.ts";
@@ -169,9 +167,7 @@ export class PasswordsController extends ApplicationController {
   async create(): Promise<void> {
     const user = await User.findBy({ email_address: this.params.get("email_address") });
     if (user) {
-      await (PasswordsMailer as unknown as Record<string, (user: User) => MessageDelivery>)
-        .reset(user)
-        .deliverLater();
+      await PasswordsMailer.reset(user).deliverLater();
     }
 
     await this.redirectTo(this.newSessionPath(), {
@@ -244,7 +240,7 @@ import { User } from "../../../app/models/user.ts";
 export class PasswordsMailerPreview extends ActionMailer.Preview {
   // Preview this email at http://localhost:3000/trails/mailers/passwords_mailer/reset
   async reset(): Promise<unknown> {
-    return (PasswordsMailer as unknown as Record<string, (user: unknown) => unknown>).reset(await User.take());
+    return PasswordsMailer.reset(await User.take());
   }
 }
 "

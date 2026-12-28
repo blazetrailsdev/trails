@@ -19,6 +19,49 @@ describe("PG.connect", () => {
   });
 });
 
+describe("PG::Connection.conndefaults", () => {
+  async function withPgport<T>(
+    pgport: string | null,
+    block: (PG: typeof import("../lib/index.js").PG) => T,
+  ): Promise<Awaited<T>> {
+    const { PG } = await import("../lib/index.js");
+    const { env, setEnv } = await import("@blazetrails/ruby-compat/process-adapter");
+    const before = env.PGPORT;
+    setEnv("PGPORT", pgport);
+    try {
+      return await block(PG);
+    } finally {
+      setEnv("PGPORT", before);
+    }
+  }
+
+  it("answers an option's environment variable when it is set, else the compiled default", async () => {
+    const port = (PG: typeof import("../lib/index.js").PG) =>
+      PG.Connection.conndefaults().find((option) => option.keyword === "port");
+    expect(await withPgport(null, port)).toMatchObject({ compiled: "5432", val: "5432" });
+    expect(await withPgport("25507", port)).toMatchObject({ compiled: "5432", val: "25507" });
+  });
+
+  it("connects to PGPORT unless a port is given", async () => {
+    const ports: unknown[] = [];
+    await withPgport("25507", async (PG) => {
+      const connectStart = vi
+        .spyOn(PG.Connection, "connectStart")
+        .mockImplementation(async (iopts: unknown) => {
+          ports.push((iopts as { port: unknown }).port);
+          return null as never;
+        });
+      try {
+        await expect(PG.connect({ host: "127.0.0.1" })).rejects.toThrow();
+        await expect(PG.connect({ host: "127.0.0.1", port: 25508 })).rejects.toThrow();
+      } finally {
+        connectStart.mockRestore();
+      }
+    });
+    expect(ports).toEqual(["25507", "25508"]);
+  });
+});
+
 describe("PG::Connection escaping", () => {
   async function pg() {
     const { PG } = await import("../lib/index.js");

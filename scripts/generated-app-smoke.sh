@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${1:-$(mktemp -d)}"
 VENDOR="$WORK/vendor"
 APP="$WORK/smoke"
-rm -rf "$VENDOR" "$APP" "$WORK/in-process"
+rm -rf "$VENDOR" "$APP" "$WORK/in-process" "$WORK/ci"
 mkdir -p "$VENDOR"
 
 mapfile -t PKGS < <(cd "$ROOT" && node -e '
@@ -42,10 +42,13 @@ echo "packed ${#PKGS[@]} packages into $VENDOR"
 node "$ROOT/packages/trailties/bin/trails.js" new "$APP" \
   --skip-install --skip-git --skip-docker --skip-system-test --skip-ci >/dev/null
 
+install_app() {
+  printf 'packages: []\npublicHoistPattern:\n  - "@blazetrails/*"\noverrides:\n%sallowBuilds:\n  "@parcel/watcher": false\n  better-sqlite3: true\n  esbuild: true\n' "$OVERRIDES" \
+    > pnpm-workspace.yaml
+  pnpm install --no-frozen-lockfile
+}
 cd "$APP"
-printf 'packages: []\npublicHoistPattern:\n  - "@blazetrails/*"\noverrides:\n%sallowBuilds:\n  "@parcel/watcher": false\n  better-sqlite3: true\n  esbuild: true\n' "$OVERRIDES" \
-  > pnpm-workspace.yaml
-pnpm install --no-frozen-lockfile
+install_app
 
 pnpm trails generate model Author name:string
 pnpm trails generate model Book title:string author:references
@@ -80,14 +83,12 @@ EOF
 pnpm test
 
 check_development() {
-  local html="" asset=""
+  local html="" asset="" href=""
   DEV_LOG="$WORK/$1.log"
   shift
-  set -m
   "$@" >"$DEV_LOG" 2>&1 &
   DEV_SERVER=$!
-  set +m
-  trap 'cat "$DEV_LOG"; kill -- -$DEV_SERVER 2>/dev/null || true' EXIT
+  trap 'cat "$DEV_LOG"; kill "$DEV_SERVER" 2>/dev/null || true' EXIT
   for _ in $(seq 240); do
     html="$(curl -fs "http://localhost:$DEV_PORT/pages/home" || true)"
     [[ "$html" == *"/vite-dev/entrypoints/application.js"* ]] && break
@@ -99,11 +100,23 @@ check_development() {
   [[ "$asset" == *"Vite"* ]]
   asset="$(curl -fsS "http://localhost:$DEV_PORT/icon.svg")"
   [[ "$asset" == *"<svg"* ]]
+  check_stylesheet "$DEV_PORT" "$html"
   [ -z "${BROWSER_CHECK:-}" ] || node "$BROWSER_CHECK" "http://localhost:$DEV_PORT" ${BROWSER_FLAGS:-}
-  kill -INT -- "-$DEV_SERVER"
+  # Only the command itself gets the signal, as from a process manager: the
+  # programs it started must stop with it.
+  kill -TERM "$DEV_SERVER"
   DEV_STATUS=0
   wait "$DEV_SERVER" || DEV_STATUS=$?
+  if curl -fs "http://localhost:$DEV_PORT/up" >/dev/null; then
+    echo "the server outlived the command that started it" >&2; exit 1
+  fi
   trap - EXIT
+  if grep -E "Unrecognized command|RoutingError" "$DEV_LOG"; then exit 1; fi
+}
+check_stylesheet() {
+  href="$(grep -o '<link[^>]*rel="stylesheet"[^>]*>' <<<"$2" | grep -o 'href="[^"]*"' | head -1 | cut -d'"' -f2)"
+  [ -n "$href" ] || { echo "the layout links no stylesheet" >&2; exit 1; }
+  curl -fsS -o /dev/null "http://localhost:$1$href"
 }
 DEV_PORT=3916
 pnpm trails vite:install
@@ -111,18 +124,55 @@ pnpm trails generate controller Pages home
 PORT="$DEV_PORT" check_development bin-dev bin/dev
 grep -q "Booting Node" "$WORK/bin-dev.log"
 
-cp -r vite.config.ts Procfile.dev bin/dev "$WORK/"
-(cd "$WORK" && node "$ROOT/packages/trailties/bin/trails.js" new in-process --dev-server=in-process \
-  --skip-install --skip-git --skip-docker --skip-system-test --skip-ci >/dev/null)
-[ ! -e "$WORK/in-process/bin/dev" ] && [ ! -e "$WORK/in-process/Procfile.dev" ]
-cp "$WORK/in-process/vite.config.ts" .
-pnpm trails vite:install
-rm Procfile.dev bin/dev
-check_development in-process bin/trails server -p "$DEV_PORT"
-grep -q "Booting DevServer" "$WORK/in-process.log"
-[ "$DEV_STATUS" = 0 ]
-mv "$WORK/vite.config.ts" "$WORK/Procfile.dev" .
-mv "$WORK/dev" bin/dev
+(
+  cd "$WORK"
+  node "$ROOT/packages/trailties/bin/trails.js" new in-process --dev-server=in-process \
+    --skip-install --skip-git --skip-docker --skip-system-test --skip-ci >/dev/null
+  cd in-process
+  [ ! -e bin/dev ] && [ ! -e Procfile.dev ]
+  install_app
+  pnpm trails vite:install
+  pnpm trails turbo:install stimulus:install
+  pnpm trails generate controller Pages home
+  pnpm trails db:prepare
+  check_development in-process bin/trails server -p "$DEV_PORT"
+  grep -q "Booting DevServer" "$WORK/in-process.log"
+  [ "$DEV_STATUS" = 0 ]
+)
+
+# The commands .github/workflows/ci.yml runs, in an app with system tests.
+ci_app() {
+  local database="$1"
+  cd "$WORK"
+  rm -rf ci
+  node "$ROOT/packages/trailties/bin/trails.js" new ci --database="$database" --skip-install --skip-git >/dev/null
+  cd ci
+  install_app
+  pnpm trails vite:install
+  pnpm trails active-storage:install
+  pnpm trails generate scaffold Post title:string photo:attachment --system-tests=true
+  pnpm trails generate integration-test Flow
+  pnpm trails generate mailer Notice welcome
+  pnpm trails generate controller Pages home
+  grep -q "bin/trails db:test:prepare test$" .github/workflows/ci.yml
+  grep -q "bin/trails db:test:prepare test:system$" .github/workflows/ci.yml
+  export TRAILS_ENV=test
+  pnpm trails db:create db:migrate
+  bin/trails db:test:prepare test
+  if [ "$database" = sqlite3 ]; then
+    bin/trails db:test:prepare test:system
+    unset TRAILS_ENV
+    pnpm trails generate authentication
+    pnpm trails db:migrate
+    sed -i 's|^  // this.root(.*|  this.root("pages#home");|' config/routes.ts
+    pnpm trails build
+    bin/eslint .
+    bin/trails test test/controllers/{passwords,sessions}-controller.test.ts
+  fi
+}
+(ci_app sqlite3)
+[ -z "${SMOKE_POSTGRESQL_URL:-}" ] || (export DATABASE_URL="$SMOKE_POSTGRESQL_URL"; ci_app postgresql)
+[ -z "${SMOKE_MYSQL_URL:-}" ] || (export DATABASE_URL="$SMOKE_MYSQL_URL"; ci_app mysql)
 
 pnpm add "@blazetrails/inertia@${TGZ[@blazetrails/inertia]}"
 sed -i 's|^import "@blazetrails/trailties/all";$|&\nimport "@blazetrails/inertia";|' config/application.ts

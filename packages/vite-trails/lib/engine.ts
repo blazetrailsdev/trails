@@ -2,9 +2,11 @@ import { ActionController } from "@blazetrails/actionpack";
 import { onLoad, TopLevel } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined, include, type Included } from "@blazetrails/ruby-compat/include";
+import { Runtime } from "@blazetrails/rack";
 import type { Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { ViteAssets } from "@blazetrails/vite-assets";
+import { AssetHelper, Assets } from "./assets.js";
 import { TagHelpers } from "./tag-helpers.js";
 import { ViteTrails } from "./vite-trails.js";
 
@@ -28,11 +30,19 @@ export class Engine extends TrailsEngine {
     this.initializer("vite_trails.helper", () => {
       onLoad("action_controller", () => {
         ActionController.Base.helper(TagHelpers);
+        ActionController.Base.helper(AssetHelper);
       });
 
       onLoad("action_view", function (this: abstract new (...args: never[]) => unknown) {
         include(this, TagHelpers);
+        include(this, AssetHelper);
       });
+    });
+
+    /** @noRailsEquivalent PERMANENT */
+    this.initializer("vite_trails.assets", async (app: Application) => {
+      if (ViteAssets.config().autoBuild) app.middleware.insertBefore(Runtime, Assets);
+      else await Assets.loadDigestedPaths();
     });
 
     this.initializer("vite_trails.logger", () => {

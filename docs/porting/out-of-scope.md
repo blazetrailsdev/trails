@@ -134,6 +134,11 @@ dependencies, not ports.
   ([packages/trailties/CLAUDE.md](../../packages/trailties/CLAUDE.md#the-development-host-may-be-vites-module-runner-servercommandperforms-require-app_path)).
   Both topologies are supported and tested (`scripts/generated-app-smoke.sh`).
   A built application never loads Vite.
+- `@blazetrails/vite-trails` also does propshaft's part for a file under
+  `app/assets` that no entrypoint names (`lib/assets.ts`): `stylesheetLinkTag`,
+  `imageTag` and the other asset helpers resolve it through Vite's manifest or
+  the dev server, and `config/trails-vite.json` lists the directories. An app
+  made with `--skip-javascript` has no Vite and so none of this.
 - dry-cli is not ported. `bin/vite` (`ViteRuby::CLI`) is built on
   `@blazetrails/thor`, with the gem's command class names and `call`
   bodies unchanged and one receipt on the base class and option DSL.

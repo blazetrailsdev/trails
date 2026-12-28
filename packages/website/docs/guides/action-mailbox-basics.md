@@ -34,7 +34,7 @@ provider's webhook time out.
 ## Setup
 
 ```sh
-pnpm trails action_mailbox:install
+pnpm trails action-mailbox:install
 pnpm trails db:migrate
 ```
 
@@ -66,10 +66,10 @@ provider ingresses check their own signing secrets.
 These MTAs pipe each message to a command that posts it to the relay ingress:
 
 ```sh
-pnpm trails action_mailbox:ingress:postfix URL=https://example.com/trails/action_mailbox/relay/inbound_emails INGRESS_PASSWORD=...
+pnpm trails action-mailbox:ingress:postfix URL=https://example.com/trails/action_mailbox/relay/inbound_emails INGRESS_PASSWORD=...
 ```
 
-`action_mailbox:ingress:exim` and `action_mailbox:ingress:qmail` are the
+`action-mailbox:ingress:exim` and `action-mailbox:ingress:qmail` are the
 same command for the other two, differing only in the exit codes each MTA
 understands.
 

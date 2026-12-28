@@ -2,6 +2,7 @@ import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import "./constants.engine.generated.js";
 import {
   Callbacks as ASCallbacks,
+  dasherize,
   include,
   Notifications,
   onLoad,
@@ -233,7 +234,11 @@ export class Engine extends Trailtie {
     const klass = this.constructor as typeof Engine;
     const calledFrom = klass.calledFrom();
     const newCfg = new EngineConfiguration(klass.findRoot(calledFrom));
-    if (calledFrom !== undefined && !File.isExist(File.join(newCfg.root!, "lib"))) {
+    if (
+      calledFrom !== undefined &&
+      (!File.isExist(File.join(newCfg.root!, "lib")) ||
+        File.realpath(calledFrom) === File.join(newCfg.root!, "dist"))
+    ) {
       newCfg.paths().add("lib", { with: calledFrom, loadPath: true });
       newCfg.paths().add("lib/tasks", {
         with: File.join(calledFrom, "tasks"),
@@ -579,7 +584,7 @@ Engine.rakeTasks(async function (this: Trailtie) {
   if (this instanceof TopLevel.Trails!.Application) return;
   if (!(await (this as Engine)["isHasMigrations"]())) return;
 
-  DSL.namespace(this.railtieName, () => {
+  DSL.namespace(dasherize(this.railtieName), () => {
     DSL.namespace("install", () => {
       DSL.desc(`Copy migrations from ${this.railtieName} to application`);
       DSL.task(

@@ -95,7 +95,7 @@ export abstract class AppBase extends Base {
     this.noCommands(() => this.methodAdded("setDefaultAccessorsBang"));
     this.noCommands(() => this.methodAdded("reportImpliedOptions"));
     this.noCommands(() => this.methodAdded("createRoot"));
-    this.methodAdded("targetTrailsPrerelease");
+    this.noCommands(() => this.methodAdded("targetTrailsPrerelease"));
   }
 
   static strictArgsPosition(): boolean {
@@ -585,7 +585,9 @@ ${requireStatements.join("\n")}`;
 
   /** @internal */
   protected trailsPackages(): string[] {
-    return TRAILS_PACKAGES.filter(([, skip]) => !skip?.(this)).map(([name]) => name);
+    const names = TRAILS_PACKAGES.filter(([, skip]) => !skip?.(this)).map(([name]) => name);
+    if (!this.skipActiveRecord()) names.push(this.database.trailsPackage);
+    return this.options.dev ? this.trailsDevDependencies(names) : names;
   }
 
   /**
@@ -753,12 +755,12 @@ ${requireStatements.join("\n")}`;
       .map((file) => File.read(file).split(/(?<=\n)/)[0] ?? "")
       .join("");
     const rubies = [
-      ...new Set([...shebangs.matchAll(/#!\/usr\/bin\/env (ruby.*)/g)].map((match) => match[1])),
+      ...new Set([...shebangs.matchAll(/#!\/usr\/bin\/env (node.*)/g)].map((match) => match[1])),
     ];
 
     const binfixups = rubies
-      .filter((ruby) => ruby !== "ruby")
-      .map((ruby) => `sed -i 's/${regexpEscape(ruby)}$/ruby/' bin/*`);
+      .filter((ruby) => ruby !== "node")
+      .map((ruby) => `sed -i 's/${regexpEscape(ruby)}$/node/' bin/*`);
 
     const hasCr = Dir.glob("bin/*").some((file) => File.read(file).includes("\r"));
     if (hasCr || (Gem.isWinPlatform() && binfixups.length > 0)) {
@@ -855,9 +857,35 @@ ${requireStatements.join("\n")}`;
     return !(this.options.skipSystemTest || this.options.skipTest || this.options.api);
   }
 
-  /** @internal */
-  protected dependOnBootsnap(): boolean {
-    return !this.options.skipBootsnap && !this.options.dev;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  protected trailsDevTools(): Record<string, string> {
+    return Object.fromEntries(
+      ["vite", "vitest"].map((name) => [
+        name,
+        File.join(Generators.TRAILS_DEV_PATH, "node_modules", name),
+      ]),
+    );
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  protected trailsDevDependencies(names: string[]): string[] {
+    const packages = this.trailsDevPackages();
+    const closure = new Set(names);
+    for (const name of closure) {
+      const manifest = File.join(packages[name], "package.json");
+      const { dependencies = {} } = JSON.parse(File.read(manifest)) as {
+        dependencies?: Record<string, string>;
+      };
+      for (const dependency of Object.keys(dependencies))
+        if (Object.hasOwn(packages, dependency)) closure.add(dependency);
+    }
+    return [...closure];
   }
 
   /** @noRailsEquivalent PERMANENT */
@@ -921,6 +949,7 @@ ${requireStatements.join("\n")}`;
           2,
         )}\n`,
       );
+      if (this.packageManager === "pnpm") await this.template("pnpm-workspace.yaml");
 
       await this.runInstall();
 
@@ -931,6 +960,7 @@ ${requireStatements.join("\n")}`;
     } else {
       await this.removeFile("package.json");
       await this.removeFile("pnpm-lock.yaml");
+      if (this.packageManager === "pnpm") await this.removeFile("pnpm-workspace.yaml");
     }
   }
 
@@ -1066,7 +1096,6 @@ const TRAILS_PACKAGES: TrailsPackage[] = [
   ["@blazetrails/solid-queue", (g) => g.options.skipSolid],
   ["@blazetrails/solid-cable", (g) => g.options.skipSolid || g.options.skipActionCable],
   ["@blazetrails/activerecord-cli"],
-  ["@blazetrails/sqlite3", (g) => g.options.skipActiveRecord || g.database.name !== "sqlite3"],
   ["@blazetrails/trails-tsc"],
   ["@blazetrails/image-processing", (g) => g.options.skipActiveStorage],
 ];

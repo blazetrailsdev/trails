@@ -1,4 +1,5 @@
 import { Dir } from "@blazetrails/ruby-compat/dir";
+import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DevcontainerGenerator } from "../../lib/generators/trails/devcontainer/devcontainer-generator.js";
@@ -18,7 +19,13 @@ beforeEach((context) => {
 
 describe("DevcontainerGeneratorTrailsTest", () => {
   it("dockerfile content", async () => {
-    await t.generator([], { nodeVersion: "20.0.0" }).invokeAll();
+    const nodeVersion = env.NODE_VERSION;
+    setEnv("NODE_VERSION", "20.0.0");
+    try {
+      await t.generator([]).invokeAll();
+    } finally {
+      setEnv("NODE_VERSION", nodeVersion);
+    }
 
     await t.assertFile(".devcontainer/Dockerfile", (dockerfile) => {
       expect(dockerfile).toContain("ARG NODE_VERSION=20.0.0");

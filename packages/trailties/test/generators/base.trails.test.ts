@@ -47,7 +47,7 @@ describe("Base.classOption defaults from Generators.options / Generators.aliases
 
   it("prefers the generator's own namespace over :trails, and an explicit default when unset", () => {
     const options = Generators.options();
-    options["gadget"] = { orm: "active_record" };
+    options["gadget"] = { orm: "active-record" };
     try {
       class GadgetGenerator extends Base {
         static {
@@ -55,7 +55,7 @@ describe("Base.classOption defaults from Generators.options / Generators.aliases
           this.classOption("widgets", { type: "boolean", default: true });
         }
       }
-      expect(GadgetGenerator.classOptions()["orm"].default).toBe("active_record");
+      expect(GadgetGenerator.classOptions()["orm"].default).toBe("active-record");
       expect(GadgetGenerator.classOptions()["widgets"].default).toBe(true);
     } finally {
       delete options["gadget"];
@@ -182,16 +182,16 @@ describe("Base.hookFor", () => {
     let output: string;
     try {
       output = await capture("stdout", () =>
-        InvokingGenerator.start(["Account", "--test-framework=test_unit"], {
+        InvokingGenerator.start(["Account", "--test-framework=test-unit"], {
           destinationRoot: "/tmp",
         }),
       );
-      expect(find).toHaveBeenCalledWith("test_unit", "trails", "invoking");
+      expect(find).toHaveBeenCalledWith("test-unit", "trails", "invoking");
     } finally {
       find.mockRestore();
     }
     expect(ran).toEqual(["own:Account", "hooked:Account"]);
-    expect(output).toMatch(/^ +invoke {2}test_unit$/m);
+    expect(output).toMatch(/^ +invoke {2}test-unit$/m);
   });
 
   it("skips the hook when the option is unset, and reports a hook that does not resolve", async () => {
@@ -245,7 +245,7 @@ describe("Base.hookFor", () => {
     }
     const find = vi.spyOn(Generators, "findByNamespace").mockResolvedValue(HookedGenerator);
     try {
-      await BlockGenerator.start(["Account", "-t", "test_unit"], { destinationRoot: "/tmp" });
+      await BlockGenerator.start(["Account", "-t", "test-unit"], { destinationRoot: "/tmp" });
     } finally {
       find.mockRestore();
     }
@@ -264,12 +264,45 @@ describe("Base.hookFor", () => {
     }
     const find = vi.spyOn(Generators, "findByNamespace").mockResolvedValue(HookedGenerator);
     try {
-      await ExecGenerator.start(["Account", "-t", "test_unit"], { destinationRoot: "/tmp" });
+      await ExecGenerator.start(["Account", "-t", "test-unit"], { destinationRoot: "/tmp" });
     } finally {
       find.mockRestore();
     }
     expect(yielded[0]).toBeInstanceOf(ExecGenerator);
     expect(yielded[1]).toBe(HookedGenerator);
+  });
+
+  it("raises out of invoke when a step of a hooked generator raises", async () => {
+    class RaisingGenerator extends Base {
+      static {
+        Object.defineProperty(this, "name", { value: "RaisingGenerator" });
+        this.methodAdded("explode");
+      }
+      async explode(): Promise<void> {
+        await Promise.resolve();
+        throw new TypeError("template could not be imported");
+      }
+    }
+    class HookingGenerator extends Base {
+      static {
+        Object.defineProperty(this, "name", { value: "HookingGenerator" });
+        this.hookFor("testFramework");
+      }
+    }
+    const find = vi
+      .spyOn(Generators, "findByNamespace")
+      .mockImplementation((name) =>
+        Promise.resolve(name === "hooking" ? HookingGenerator : RaisingGenerator),
+      );
+    try {
+      await expect(
+        capture("stdout", () =>
+          Generators.invoke("hooking", ["-t", "test-unit"], { destinationRoot: "/tmp" }),
+        ),
+      ).rejects.toThrow(new TypeError("template could not be imported"));
+    } finally {
+      find.mockRestore();
+    }
   });
 
   it("raises when the invocation's option was never declared", () => {
@@ -356,7 +389,7 @@ describe("Base.hookFor", () => {
     }
     const find = vi.spyOn(Generators, "findByNamespace").mockResolvedValue(FixtureGenerator);
     try {
-      await ModelLikeGenerator.start(["Account", "-t", "test_unit", "--fixture-replacement=fab"], {
+      await ModelLikeGenerator.start(["Account", "-t", "test-unit", "--fixture-replacement=fab"], {
         destinationRoot: "/tmp",
       });
     } finally {
@@ -577,8 +610,8 @@ describe("Base names read the Ruby class path (base.rb:334-347)", () => {
       ): unknown;
     };
     expect(
-      klass.defaultForOption({ model: { x: 1 }, test_unit: { x: 2 }, trails: {} }, "x", {}, 0),
+      klass.defaultForOption({ model: { x: 1 }, "test-unit": { x: 2 }, trails: {} }, "x", {}, 0),
     ).toBe(1);
-    expect(klass.defaultForOption({ test_unit: { x: 2 }, trails: {} }, "x", {}, 0)).toBe(2);
+    expect(klass.defaultForOption({ "test-unit": { x: 2 }, trails: {} }, "x", {}, 0)).toBe(2);
   });
 });

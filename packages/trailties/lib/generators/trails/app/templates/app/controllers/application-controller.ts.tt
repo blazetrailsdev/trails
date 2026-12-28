@@ -1,3 +1,4 @@
 import { ActionController } from "@blazetrails/actionpack";
 
-export class ApplicationController extends ActionController.<%= this.options.api ? "API" : "Base" %> {}
+export class ApplicationController extends ActionController.<%= this.options.api ? "API" : "Base" %> {
+}

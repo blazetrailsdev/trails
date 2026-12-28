@@ -150,7 +150,7 @@ describe("GeneratorsTest", () => {
   });
 
   it("find by namespace with context", async () => {
-    const klass = await Generators.findByNamespace("test_unit", null, "model");
+    const klass = await Generators.findByNamespace("test-unit", null, "model");
     expect(klass).toBeTruthy();
     expect(klass!.namespace()).toEqual("test-unit:model");
   });
@@ -162,7 +162,7 @@ describe("GeneratorsTest", () => {
   });
 
   it("find by namespace in subfolder", async () => {
-    const klass = await Generators.findByNamespace("fixjour", "active_record");
+    const klass = await Generators.findByNamespace("fixjour", "active-record");
     expect(klass).toBeTruthy();
     expect(klass!.namespace()).toEqual("active-record:fixjour");
   });
@@ -191,7 +191,7 @@ describe("GeneratorsTest", () => {
   });
 
   it("fallbacks for generators on find by namespace", async () => {
-    Generators.fallbacks()["remarkable"] = "test_unit";
+    Generators.fallbacks()["remarkable"] = "test-unit";
     try {
       const klass = await Generators.findByNamespace("integration", "remarkable");
       expect(klass).toBeTruthy();
@@ -202,7 +202,7 @@ describe("GeneratorsTest", () => {
   });
 
   it("fallbacks for generators on find by namespace with context", async () => {
-    Generators.fallbacks()["remarkable"] = "test_unit";
+    Generators.fallbacks()["remarkable"] = "test-unit";
     try {
       const klass = await Generators.findByNamespace("remarkable", "trails", "integration");
       expect(klass).toBeTruthy();
@@ -260,7 +260,7 @@ describe("GeneratorsTest", () => {
   });
 
   it("fallbacks for generators on invoke", async () => {
-    Generators.fallbacks()["shoulda"] = "test_unit";
+    Generators.fallbacks()["shoulda"] = "test-unit";
     try {
       await assertCalledWith(TestUnitModelGenerator, "start", [["Account"], {}], {}, () =>
         Generators.invoke("shoulda:model", ["Account"]),
@@ -271,7 +271,7 @@ describe("GeneratorsTest", () => {
   });
 
   it("nested fallbacks for generators", async () => {
-    Generators.fallbacks()["shoulda"] = "test_unit";
+    Generators.fallbacks()["shoulda"] = "test-unit";
     Generators.fallbacks()["super_shoulda"] = "shoulda";
     try {
       await assertCalledWith(TestUnitModelGenerator, "start", [["Account"], {}], {}, () =>
@@ -284,7 +284,7 @@ describe("GeneratorsTest", () => {
   });
 
   it("developer options are overwritten by user options", () => {
-    Generators.options()["with_options"] = { generate: false };
+    Generators.options()["with-options"] = { generate: false };
 
     class WithOptionsGenerator extends Base {
       static {
@@ -307,7 +307,7 @@ describe("GeneratorsTest", () => {
       Trails.root()!,
       "lib",
       "templates",
-      "active_record",
+      "active-record",
       "model",
       "model.ts",
     );

@@ -91,7 +91,9 @@ export class PluginBuilder {
     await this.template("README.md");
   }
 
+  /** @inventedArm if — PERMANENT */
   async gemfile(this: PluginBuilderHost): Promise<void> {
+    if (this.options.skipGemspec) await this.template("package.json");
     await this.template("pnpm-workspace.yaml");
     await this.template("tsconfig.json");
   }
@@ -138,7 +140,7 @@ export class PluginBuilder {
   /** @missingRailsArgs template — PERMANENT */
   async lib(this: PluginBuilderHost): Promise<void> {
     await this.template("lib/%namespaced_name%.ts");
-    await this.template("lib/tasks/%namespaced_name%_tasks.rake.ts");
+    await this.template("lib/tasks/%namespaced_name%-tasks.rake.ts");
     await this.template("lib/%namespaced_name%/version.ts");
 
     if (this.isEngine()) {
@@ -284,6 +286,9 @@ this.config.actionController.includeAllHelpers = false;
 }
 
 export class PluginGenerator extends AppBase {
+  /** @noRailsEquivalent PERMANENT */
+  override readonly packageManager = "pnpm";
+
   static {
     this.addSharedOptionsFor("plugin");
     this.classOption("dummyPath", {
@@ -458,7 +463,7 @@ export class PluginGenerator extends AppBase {
   }
 
   namespacedName(): string {
-    return (this._namespacedName ??= this.name().replaceAll("-", "/"));
+    return (this._namespacedName ??= this.name().replaceAll("-", "/").replaceAll("_", "-"));
   }
 
   /**
@@ -476,7 +481,7 @@ export class PluginGenerator extends AppBase {
 
   /** @internal */
   protected override trailsPackages(): string[] {
-    return [
+    const names = [
       "@blazetrails/activerecord",
       "@blazetrails/activesupport",
       "@blazetrails/actionmailer",
@@ -487,11 +492,15 @@ export class PluginGenerator extends AppBase {
       "@blazetrails/trailties",
       "@blazetrails/zeitwerk",
     ];
+    if (!this.skipActiveRecord()) names.push(this.database.trailsPackage);
+    return this.options.dev ? this.trailsDevDependencies(names) : names;
   }
 
   /** @internal */
   override trailsPackageEntry(names = this.trailsPackages()): PackageEntry[] {
-    if (this.trailsPrerelease()) {
+    if (this.options.skipGemspec) {
+      return super.trailsPackageEntry(names);
+    } else if (this.trailsPrerelease()) {
       return super.trailsPackageEntry(names).map((entry) => {
         const dup = rbObjDup(entry);
         dup.comment =
@@ -574,7 +583,7 @@ export class PluginGenerator extends AppBase {
 
   /** @internal */
   protected modules(): string[] {
-    return (this._modules ??= camelize(this.namespacedName()).split("::"));
+    return (this._modules ??= camelize(underscore(this.namespacedName())).split("::"));
   }
 
   /** @internal */
@@ -585,7 +594,7 @@ export class PluginGenerator extends AppBase {
 
   /** @internal */
   protected camelizedModules(): string {
-    return (this._camelizedModules ??= camelize(this.namespacedName()));
+    return (this._camelizedModules ??= camelize(underscore(this.namespacedName())));
   }
 
   /** @internal */

@@ -209,7 +209,9 @@ export class Group {
 
       value = toS(value);
       const humanName = (
-        rbObjRespondTo(value, "classify") ? rbStrSend(value as string, "classify")[0] : value
+        rbObjRespondTo(value, "classify")
+          ? rbStrSend((value as string).replaceAll("-", "_"), "classify")[0]
+          : value
       ) as string;
 
       if (!rtest(groupOptions.get(humanName))) groupOptions.set(humanName, []);

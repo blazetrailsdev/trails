@@ -1,9 +1,18 @@
 import { fileURLToPath } from "node:url";
+<% if (!this.skipAssetPipeline()) { -%>
+import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
+<% } -%>
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+<% if (!this.skipAssetPipeline()) { -%>
+  plugins: [trailsPlugin()],
+<% } -%>
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),
+<% if (this.options.dev) { -%>
+    server: { deps: { external: [/\/packages\/[^/]+\/dist\//] } },
+<% } -%>
     fileParallelism: false,
     globalSetup: ["test/global-setup.ts"],
     include: ["test/**/*.test.ts"],

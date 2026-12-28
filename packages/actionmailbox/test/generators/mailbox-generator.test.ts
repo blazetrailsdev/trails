@@ -38,7 +38,7 @@ describe("MailboxGeneratorTest", () => {
   });
 
   it("mailbox skeleton is created with namespace", async () => {
-    await t.runGenerator(["inceptions/inbox", "-t=test_unit"]);
+    await t.runGenerator(["inceptions/inbox", "-t=test-unit"]);
 
     await t.assertFile("app/mailboxes/inceptions/inbox-mailbox.ts", (mailbox) => {
       expect(mailbox).toMatch(/class InboxMailbox extends ApplicationMailbox/);
@@ -72,7 +72,7 @@ describe("MailboxGeneratorTest", () => {
   });
 
   it("invokes default test framework", async () => {
-    await t.runGenerator(["inbox", "-t=test_unit"]);
+    await t.runGenerator(["inbox", "-t=test-unit"]);
 
     await t.assertFile("test/mailboxes/inbox-mailbox.test.ts", (test) => {
       expect(test).toMatch(/class InboxMailboxTest extends ActionMailbox\.TestCase/);
@@ -89,7 +89,7 @@ describe("MailboxGeneratorTest", () => {
   });
 
   it("mailbox suffix is not duplicated", async () => {
-    await t.runGenerator(["inbox_mailbox", "-t=test_unit"]);
+    await t.runGenerator(["inbox_mailbox", "-t=test-unit"]);
 
     t.assertNoFile("app/mailboxes/inbox-mailbox-mailbox.ts");
     await t.assertFile("app/mailboxes/inbox-mailbox.ts");

@@ -17,7 +17,7 @@ export class JobGenerator extends Base {
       "unit_test.ts",
       File.join(
         "test/jobs",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(this.fileName)}-job.test${this.ext()}`,
       ),
     );

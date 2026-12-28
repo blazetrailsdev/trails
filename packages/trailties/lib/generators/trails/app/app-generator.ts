@@ -778,7 +778,7 @@ export class AppGenerator extends AppBase {
 
   async updateActiveStorage(): Promise<void> {
     if (!this.skipActiveStorage()) {
-      await this.trailsCommand("active_storage:update", { inline: true });
+      await this.trailsCommand("active-storage:update", { inline: true });
     }
   }
 

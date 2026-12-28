@@ -2781,7 +2781,7 @@
   },
   "vite-trails": {
     "rows": 3,
-    "excluded": [],
+    "excluded": ["assets.ts::AssetHelper", "assets.ts::Assets"],
     "unwalked": [],
     "residue": {
       "config.ts::Config": "ViteTrails::Config",

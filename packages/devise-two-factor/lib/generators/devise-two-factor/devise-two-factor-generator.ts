@@ -65,11 +65,7 @@ export class DeviseTwoFactorGenerator extends NamedBase {
 
   /** @internal */
   private async injectDeviseDirectivesIntoModel(): Promise<void> {
-    const modelPath = File.join(
-      "app",
-      "models",
-      `${this.filePath().replace(/[^/]+$/, (fileName) => dasherize(fileName))}${this.ext()}`,
-    );
+    const modelPath = File.join("app", "models", `${dasherize(this.filePath())}${this.ext()}`);
 
     const classPath = this.isNamespaced() ? this.className().split("::") : [this.className()];
 

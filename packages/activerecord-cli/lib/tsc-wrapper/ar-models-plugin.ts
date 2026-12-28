@@ -23,6 +23,7 @@ const ACTIVESUPPORT_INCLUDE_IMPORT_PATTERN =
 
 export interface ArModelsPluginOptions {
   modelKeys: ReadonlySet<string>;
+  mailerKeys?: ReadonlySet<string>;
   modelRegistry: ReadonlyMap<string, string>;
   defaultModels?: ReadonlySet<string>;
   modelFiles?: ReadonlySet<string>;
@@ -58,6 +59,7 @@ export function constantTableAssociationTargets(
 export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
   const {
     modelKeys,
+    mailerKeys = new Set<string>(),
     modelRegistry,
     defaultModels,
     modelFiles,
@@ -72,6 +74,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
   } = opts;
   const files = new Set(modelFiles);
   if (modelFiles === undefined) for (const key of modelKeys) files.add(classKeyFile(key));
+  const mailerFiles = new Set([...mailerKeys].map(classKeyFile));
   const hasSchemaColumns =
     (schemaColumnsByTable && Object.keys(schemaColumnsByTable).length > 0) ||
     (schemaScopes?.size ?? 0) > 0;
@@ -80,6 +83,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     if (INCLUDE_CALL_PATTERN.test(text) && ACTIVESUPPORT_INCLUDE_IMPORT_PATTERN.test(text)) {
       return true;
     }
+    if (mailerFiles.has(filePath)) return true;
     if (!files.has(filePath)) return false;
     return hasSchemaColumns || STATIC_BLOCK_PATTERN.test(text);
   }
@@ -91,6 +95,8 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
       if (!shouldVirtualize(filePath, source)) return null;
       const isModelClass: WalkOptions["isModelClass"] = (cls) =>
         cls.name !== undefined && modelKeys.has(classKey(filePath, cls.name.text));
+      const isMailerClass: WalkOptions["isModelClass"] = (cls) =>
+        cls.name !== undefined && mailerKeys.has(classKey(filePath, cls.name.text));
       const associationTargets = constantTableAssociationTargets(
         constantTable,
         filePath,
@@ -108,6 +114,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
       );
       const result = virtualize(source, filePath, {
         isModelClass,
+        isMailerClass: mailerFiles.has(filePath) ? isMailerClass : undefined,
         prependImports,
         schemaColumnsByTable,
         schemaScopes,
@@ -118,6 +125,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         tableNamePrefixes,
         associationTargets,
       });
+      if (result.text === source && mailerFiles.has(filePath)) return null;
       return { ts: result.text, deltas: result.deltas };
     },
   };

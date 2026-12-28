@@ -13,6 +13,7 @@ import type * as ts from "typescript/ast";
 import { tsApi } from "../type-virtualization/ts-api.js";
 import {
   classKey,
+  classKeyFile,
   collectBaseDescendants,
 } from "../type-virtualization/transitive-extends-walker.js";
 import {
@@ -324,12 +325,19 @@ function handlePrintVirtualized(args: string[]): void {
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
   const configPath = findConfigFile(path.dirname(resolved), fs.existsSync);
-  const { modelFiles, superKeys, constantTable, inheritedStateMachines } =
+  const { modelFiles, superKeys, mailerKeys, constantTable, inheritedStateMachines } =
     configPath === undefined
-      ? { modelFiles: new Set<string>(), superKeys: new Map<string, string>() }
+      ? {
+          modelFiles: new Set<string>(),
+          superKeys: new Map<string, string>(),
+          mailerKeys: new Set<string>(),
+        }
       : collectBaseDescendants(configPath);
   const real = fs.realpathSync(resolved);
-  const fileName = [...modelFiles].find((file) => fs.realpathSync(file) === real) ?? resolved;
+  const fileName =
+    [...modelFiles, ...[...mailerKeys].map(classKeyFile)].find(
+      (file) => fs.realpathSync(file) === real,
+    ) ?? resolved;
   const isModelClass = (cls: ts.ClassDeclaration): boolean =>
     cls.name !== undefined && superKeys.has(classKey(fileName, cls.name.text));
   const associationTargets = constantTableAssociationTargets(
@@ -341,6 +349,8 @@ function handlePrintVirtualized(args: string[]): void {
   );
   const { text: virtualized } = virtualize(text, fileName, {
     isModelClass,
+    isMailerClass: (cls) =>
+      cls.name !== undefined && mailerKeys.has(classKey(fileName, cls.name.text)),
     associationTargets,
     modelSuperKeys: superKeys,
     inheritedStateMachines,

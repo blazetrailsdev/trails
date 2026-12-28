@@ -24,19 +24,19 @@ describe("active_storage:install", () => {
   afterEach(() => t.teardownApp());
 
   it("copies the create-tables migration once", { timeout: 240_000 }, async () => {
-    const output = await t.trails("active_storage:install");
+    const output = await t.trails("active-storage:install");
     expect(output).toMatch(
       /Copied migration \d+_create_active_storage_tables\.active_storage\.(?:ts|js) from active_storage/,
     );
     const migrate = `${await t.appPath()}/db/migrate/*.{ts,js}`;
     expect(await Dir.globAsync(migrate)).toHaveLength(1);
 
-    expect(await t.trails("active_storage:install")).not.toMatch(/Copied migration/);
+    expect(await t.trails("active-storage:install")).not.toMatch(/Copied migration/);
     expect(await Dir.globAsync(migrate)).toHaveLength(1);
   });
 
   it("active_storage:update copies the update migrations", { timeout: 240_000 }, async () => {
-    const output = await t.trails("active_storage:update");
+    const output = await t.trails("active-storage:update");
     expect(output).toMatch(
       /Copied migration \d+_add_service_name_to_active_storage_blobs\.active_storage\.(?:ts|js)/,
     );

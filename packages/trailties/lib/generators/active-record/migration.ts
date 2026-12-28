@@ -48,7 +48,7 @@ export function configuredMigratePath(this: MigrationHost): string | undefined {
 /** @internal */
 export function primaryKeyType(this: { options: { primaryKeyType?: string } }): string | undefined {
   const keyType = this.options.primaryKeyType;
-  if (keyType) return `, id: "${keyType}"`;
+  if (keyType) return `, { id: "${keyType}" }`;
 }
 
 /** @internal */

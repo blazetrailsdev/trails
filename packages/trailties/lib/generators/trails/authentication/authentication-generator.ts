@@ -10,8 +10,7 @@ export interface AuthenticationGeneratorOptions extends GeneratorOptions {
   api?: boolean;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface AuthenticationGenerator extends Included<typeof BundleHelper> {}
+export interface AuthenticationGenerator extends Included<typeof BundleHelper> {} // eslint-disable-line @typescript-eslint/no-empty-object-type
 
 export class AuthenticationGenerator extends Base {
   declare options: AuthenticationGeneratorOptions;
@@ -69,22 +68,19 @@ export class AuthenticationGenerator extends Base {
     }
   }
 
-  configureApplicationController(): void {
+  async configureApplicationController(): Promise<void> {
     const file = "app/controllers/application-controller.ts";
-    if (!File.isExist(File.join(this.destinationRoot, file))) return;
-    const full = File.join(this.destinationRoot, file);
-    let src = File.read(full);
-    const mixin = src.includes("include(this, Authentication)") ? "" : STATIC_INIT;
-    const hasAuth = /import\s*\{[^}]*\bAuthentication\b[^}]*\}\s*from\s*["'][^"']+["']/.test(src);
-    const hasInclude = /import\s*\{[^}]*\binclude\b[^}]*\}\s*from\s*["'][^"']+["']/.test(src);
-    const imp = (hasInclude ? "" : INCLUDE_IMPORT) + (hasAuth ? "" : AUTH_IMPORT);
-    if (!mixin && !imp) return;
-    const m = src.match(/export\s+class\s+ApplicationController\b[^{]*\{/);
-    if (!m || m.index === undefined) return;
-    const at = m.index + m[0].length;
-    const surface = mixin ? INCLUDED_SURFACE : "";
-    src = imp + src.slice(0, m.index) + surface + src.slice(m.index, at) + mixin + src.slice(at);
-    File.write(full, src);
+    await this.injectIntoClass(file, "ApplicationController", ALLOW_UNAUTHENTICATED_ACCESS);
+    await this.injectIntoClass(file, "ApplicationController", INCLUDE_AUTHENTICATION);
+    await this.injectIntoFile(file, INCLUDED_SURFACE, {
+      before: /export class ApplicationController\b/,
+    });
+
+    const src = await File.readAsync(File.join(this.destinationRoot, file));
+    const isImported = (name: string) =>
+      new RegExp(`import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\b`).test(src);
+    if (!isImported("Authentication")) await this.prependFile(file, AUTHENTICATION_IMPORT);
+    if (!isImported("include")) await this.prependFile(file, INCLUDE_IMPORT);
   }
 
   /** @missingRailsArgs route — PERMANENT */
@@ -120,8 +116,7 @@ export class AuthenticationGenerator extends Base {
 }
 
 const INCLUDE_IMPORT = `import { include, type Extended, type Included } from "@blazetrails/activesupport";\n`;
-const AUTH_IMPORT = `import { Authentication, type ClassMethods } from "./concerns/authentication.ts";\n`;
+const AUTHENTICATION_IMPORT = `import { Authentication, type ClassMethods } from "./concerns/authentication.ts";\n`;
 const INCLUDED_SURFACE = `export interface ApplicationController extends Included<typeof Authentication> {}\n\n`;
-const STATIC_INIT =
-  `\n  declare static allowUnauthenticatedAccess: Extended<typeof ClassMethods>["allowUnauthenticatedAccess"];\n` +
-  `\n  static {\n    include(this, Authentication);\n  }`;
+const INCLUDE_AUTHENTICATION = `  static {\n    include(this, Authentication);\n  }\n`;
+const ALLOW_UNAUTHENTICATED_ACCESS = `\n  declare static allowUnauthenticatedAccess: Extended<typeof ClassMethods>["allowUnauthenticatedAccess"];\n`;

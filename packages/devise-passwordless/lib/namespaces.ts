@@ -32,6 +32,19 @@ declare module "@blazetrails/devise/namespaces.js" {
   }
 }
 
+declare module "@blazetrails/devise/mailers/helpers.js" {
+  interface MailerAssigns {
+    rememberMe: unknown;
+  }
+}
+
+declare module "@blazetrails/actionview" {
+  interface Base {
+    magicLinkPath(resourceOrScope: unknown, ...args: unknown[]): string;
+    magicLinkUrl(resourceOrScope: unknown, ...args: unknown[]): string;
+  }
+}
+
 Devise.Passwordless = constSet(Devise, "Passwordless", {
   name: "Devise::Passwordless",
 }) as PasswordlessNamespace;

@@ -1,20 +1,18 @@
 import { Migration } from "@blazetrails/activerecord";
-<% const kwargs = (...options) => { const pairs = options.join(""); return pairs === "" ? "" : `, { ${pairs.slice(2)} }`; }; -%>
-<% const indexName = (attribute) => { const name = attribute.indexName(); return Array.isArray(name) ? `[${name.map((n) => `"${n}"`).join(", ")}]` : `"${name}"`; }; -%>
 
 export class <%= this.migrationClassName %> extends Migration.get(<%= new Number(ActiveRecord.Migration.currentVersion()) %>) {
 <% if (this.migrationAction === "add") { -%>
   async change()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
 <% for (const attribute of this.attributes) { -%>
 <% if (attribute.reference()) { -%>
-    await this.addReference("<%= this.tableName() %>", "<%= attribute.name %>"<%= kwargs(attribute.injectOptions(), this.foreignKeyType()) %>);
+    await this.addReference("<%= this.tableName() %>", "<%= attribute.name %>"<%= attribute.injectOptions(this.foreignKeyType()) %>);
 <% } else if (attribute.token()) { -%>
-    await this.addColumn("<%= this.tableName() %>", "<%= attribute.name %>", "string"<%= kwargs(attribute.injectOptions()) %>);
-    await this.addIndex("<%= this.tableName() %>", <%= indexName(attribute) %><%= kwargs(attribute.injectIndexOptions() || ", unique: true") %>);
+    await this.addColumn("<%= this.tableName() %>", "<%= attribute.name %>", "string"<%= attribute.injectOptions() %>);
+    await this.addIndex("<%= this.tableName() %>", "<%= attribute.indexName() %>"<%= attribute.injectIndexOptions() || ", { unique: true }" %>);
 <% } else if (!attribute.virtual()) { -%>
-    await this.addColumn("<%= this.tableName() %>", "<%= attribute.name %>", "<%= attribute.type %>"<%= kwargs(attribute.injectOptions()) %>);
+    await this.addColumn("<%= this.tableName() %>", "<%= attribute.name %>", "<%= attribute.type %>"<%= attribute.injectOptions() %>);
 <% if (attribute.hasIndex()) { -%>
-    await this.addIndex("<%= this.tableName() %>", <%= indexName(attribute) %><%= kwargs(attribute.injectIndexOptions()) %>);
+    await this.addIndex("<%= this.tableName() %>", "<%= attribute.indexName() %>"<%= attribute.injectIndexOptions() %>);
 <% } -%>
 <% } -%>
 <% } -%>
@@ -24,9 +22,9 @@ export class <%= this.migrationClassName %> extends Migration.get(<%= new Number
     await this.createJoinTable("<%= this.joinTables[0] %>", "<%= this.joinTables[1] %>", (t) => {
 <% for (const attribute of this.attributes) { -%>
 <% if (attribute.reference()) { -%>
-      t.references("<%= attribute.name %>"<%= kwargs(attribute.injectOptions(), this.foreignKeyType()) %>);
+      t.references("<%= attribute.name %>"<%= attribute.injectOptions(this.foreignKeyType()) %>);
 <% } else if (!attribute.virtual()) { -%>
-      <%= attribute.hasIndex() ? "" : "// " %>t.index(<%= indexName(attribute) %><%= kwargs(attribute.injectIndexOptions()) %>);
+      <%= attribute.hasIndex() ? "" : "// " %>t.index(<%= attribute.indexName() %><%= attribute.injectIndexOptions() %>);
 <% } -%>
 <% } -%>
     });
@@ -36,13 +34,13 @@ export class <%= this.migrationClassName %> extends Migration.get(<%= new Number
 <% for (const attribute of this.attributes) { -%>
 <% if (this.migrationAction) { -%>
 <% if (attribute.reference()) { -%>
-    await this.removeReference("<%= this.tableName() %>", "<%= attribute.name %>"<%= kwargs(attribute.injectOptions(), this.foreignKeyType()) %>);
+    await this.removeReference("<%= this.tableName() %>", "<%= attribute.name %>"<%= attribute.injectOptions(this.foreignKeyType()) %>);
 <% } else { -%>
 <% if (attribute.hasIndex()) { -%>
-    await this.removeIndex("<%= this.tableName() %>", <%= indexName(attribute) %><%= kwargs(attribute.injectIndexOptions()) %>);
+    await this.removeIndex("<%= this.tableName() %>", "<%= attribute.indexName() %>"<%= attribute.injectIndexOptions() %>);
 <% } -%>
 <% if (!attribute.virtual()) { -%>
-    await this.removeColumn("<%= this.tableName() %>", "<%= attribute.name %>", "<%= attribute.type %>"<%= kwargs(attribute.injectOptions()) %>);
+    await this.removeColumn("<%= this.tableName() %>", "<%= attribute.name %>", "<%= attribute.type %>"<%= attribute.injectOptions() %>);
 <% } -%>
 <% } -%>
 <% } -%>

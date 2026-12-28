@@ -47,6 +47,7 @@ function scratch(): string {
       "export declare class Base { render(...args: unknown[]): string; }",
       "export declare class OutputBuffer {}",
       "export interface ConstantTable {}",
+      "export interface ViewAssigns {}",
       "export type ControllerDelegate = never;",
     ].join("\n"),
   );

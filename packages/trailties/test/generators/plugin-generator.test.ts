@@ -97,14 +97,14 @@ describe("PluginGeneratorTest", () => {
   it("correct file in lib folder of hyphenated plugin name", async () => {
     await t.runGenerator([File.join(t.destinationRoot, "hyphenated-name")]);
     t.assertNoFile("hyphenated-name/lib/hyphenated-name.ts");
-    t.assertNoFile("hyphenated-name/lib/hyphenated_name.ts");
+    t.assertNoFile("hyphenated-name/lib/hyphenated-name.ts");
     await t.assertFile("hyphenated-name/lib/hyphenated/name.ts", /\/\/ Your code goes here\.\.\./);
   });
 
   it("correct file in lib folder of camelcase plugin name", async () => {
     await t.runGenerator([File.join(t.destinationRoot, "CamelCasedName")]);
     t.assertNoFile("CamelCasedName/lib/CamelCasedName.ts");
-    await t.assertFile("CamelCasedName/lib/camel_cased_name.ts", /\/\/ Your code goes here\.\.\./);
+    await t.assertFile("CamelCasedName/lib/camel-cased-name.ts", /\/\/ Your code goes here\.\.\./);
   });
 
   it("generating without options", async () => {
@@ -336,19 +336,19 @@ describe("PluginGeneratorTest", () => {
 
   it("skipping gemspec", async () => {
     await t.runGenerator([t.destinationRoot, "--skip-gemspec"]);
-    t.assertNoFile("package.json");
-    await t.assertFile("pnpm-workspace.yaml", (contents: string) => {
-      assertNoMatch(/package\.json/, contents.replace(/^\s*#.*$/gm, ""));
-      expect(contents).toMatch(/- \./);
+    await t.assertFile("package.json", (contents: string) => {
+      const manifest = JSON.parse(contents);
+      expect(Object.keys(manifest)).not.toContain("name");
+      expect(Object.keys(manifest.dependencies)).toContain("@blazetrails/trailties");
     });
   });
 
   it("skipping gemspec in full mode", async () => {
     await t.runGenerator([t.destinationRoot, "--skip-gemspec", "--full"]);
-    t.assertNoFile("package.json");
-    await t.assertFile("pnpm-workspace.yaml", (contents: string) => {
-      assertNoMatch(/package\.json/, contents.replace(/^\s*#.*$/gm, ""));
-      expect(contents).toMatch(/- \./);
+    await t.assertFile("package.json", (contents: string) => {
+      const manifest = JSON.parse(contents);
+      expect(Object.keys(manifest)).not.toContain("name");
+      expect(Object.keys(manifest.dependencies)).toContain("@blazetrails/trailties");
     });
   });
 
@@ -439,9 +439,9 @@ describe("PluginGeneratorTest", () => {
 
   it("creating engine with hyphenated and underscored name in full mode", async () => {
     await t.runGenerator([File.join(t.destinationRoot, "my_hyphenated-name"), "--full"]);
-    t.assertNoFile("my_hyphenated-name/app/assets/javascripts/my_hyphenated/name");
-    await t.assertFile("my_hyphenated-name/app/assets/stylesheets/my_hyphenated/name");
-    await t.assertFile("my_hyphenated-name/app/assets/images/my_hyphenated/name");
+    t.assertNoFile("my_hyphenated-name/app/assets/javascripts/my-hyphenated/name");
+    await t.assertFile("my_hyphenated-name/app/assets/stylesheets/my-hyphenated/name");
+    await t.assertFile("my_hyphenated-name/app/assets/images/my-hyphenated/name");
     await t.assertFile("my_hyphenated-name/app/models");
     await t.assertFile("my_hyphenated-name/app/controllers");
     await t.assertFile("my_hyphenated-name/app/views");
@@ -454,14 +454,14 @@ describe("PluginGeneratorTest", () => {
       /Trails\.application\.routes\(\)\.draw\(/,
     );
     await t.assertFile(
-      "my_hyphenated-name/lib/my_hyphenated/name/engine.ts",
+      "my_hyphenated-name/lib/my-hyphenated/name/engine.ts",
       /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "my_hyphenated-name/lib/my_hyphenated/name.ts",
+      "my_hyphenated-name/lib/my-hyphenated/name.ts",
       /await Kernel\.require\(File\.expandPath\("\.\/name\/engine", import\.meta\.dirname\)\)/,
     );
-    await t.assertFile("my_hyphenated-name/bin/trails", /\.\.\/lib\/my_hyphenated\/name\/engine/);
+    await t.assertFile("my_hyphenated-name/bin/trails", /\.\.\/lib\/my-hyphenated\/name\/engine/);
   });
 
   it("being quiet while creating dummy application", async () => {
@@ -581,23 +581,23 @@ describe("PluginGeneratorTest", () => {
 
   it("create mountable application with mountable option and hyphenated and underscored name", async () => {
     await t.runGenerator([File.join(t.destinationRoot, "my_hyphenated-name"), "--mountable"]);
-    t.assertNoFile("my_hyphenated-name/app/assets/javascripts/my_hyphenated/name");
-    await t.assertFile("my_hyphenated-name/app/assets/stylesheets/my_hyphenated/name");
-    await t.assertFile("my_hyphenated-name/app/assets/images/my_hyphenated/name");
+    t.assertNoFile("my_hyphenated-name/app/assets/javascripts/my-hyphenated/name");
+    await t.assertFile("my_hyphenated-name/app/assets/stylesheets/my-hyphenated/name");
+    await t.assertFile("my_hyphenated-name/app/assets/images/my-hyphenated/name");
     await t.assertFile(
       "my_hyphenated-name/config/routes.ts",
       /\(constGet\(TopLevel, "MyHyphenated::Name::Engine"\) as typeof Engine\)\.instance\(\)\.routes\(\)\.draw\(/,
     );
     await t.assertFile(
-      "my_hyphenated-name/lib/my_hyphenated/name/version.ts",
+      "my_hyphenated-name/lib/my-hyphenated/name/version.ts",
       /export const VERSION = "0\.1\.0";/,
     );
     await t.assertFile(
-      "my_hyphenated-name/lib/my_hyphenated/name/engine.ts",
+      "my_hyphenated-name/lib/my-hyphenated/name/engine.ts",
       /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "MyHyphenated::Name"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\);\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "my_hyphenated-name/lib/my_hyphenated/name.ts",
+      "my_hyphenated-name/lib/my-hyphenated/name.ts",
       /await Kernel\.require\(File\.expandPath\("\.\/name\/engine", import\.meta\.dirname\)\)/,
     );
     await t.assertFile(
@@ -605,32 +605,32 @@ describe("PluginGeneratorTest", () => {
       /this\.mount\(constGet\(TopLevel, "MyHyphenated::Name::Engine"\) as typeof Engine, undefined, \{ at: "\/my_hyphenated-name" \}\)/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/controllers/my_hyphenated/name/application-controller.ts",
+      "my_hyphenated-name/app/controllers/my-hyphenated/name/application-controller.ts",
       /export class ApplicationController extends ActionController\.Base \{\}\n/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/models/my_hyphenated/name/application-record.ts",
+      "my_hyphenated-name/app/models/my-hyphenated/name/application-record.ts",
       /export class ApplicationRecord extends ActiveRecord\.Base \{\n {2}static \{\n {4}this\.abstractClass = true;\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/jobs/my_hyphenated/name/application-job.ts",
+      "my_hyphenated-name/app/jobs/my-hyphenated/name/application-job.ts",
       /export class ApplicationJob extends ActiveJob\.Base/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/mailers/my_hyphenated/name/application-mailer.ts",
+      "my_hyphenated-name/app/mailers/my-hyphenated/name/application-mailer.ts",
       /export class ApplicationMailer extends ActionMailer\.Base \{\n {2}static \{\n {4}this\.default\(\{ from: "from@example\.com" \}\);\n {4}this\.layout\("mailer"\);\n {2}\}\n\}/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/helpers/my_hyphenated/name/application-helper.ts",
+      "my_hyphenated-name/app/helpers/my-hyphenated/name/application-helper.ts",
       /export const ApplicationHelper = \{\};/,
     );
     await t.assertFile(
-      "my_hyphenated-name/app/views/layouts/my_hyphenated/name/application.html.tse",
+      "my_hyphenated-name/app/views/layouts/my-hyphenated/name/application.html.tse",
       (contents: string) => {
         expect(contents).toMatch("<title>My hyphenated name</title>");
-        expect(contents).toMatch(/stylesheetLinkTag\(\s*['"]my_hyphenated\/name\/application['"]/);
+        expect(contents).toMatch(/stylesheetLinkTag\(\s*['"]my-hyphenated\/name\/application['"]/);
         assertNoMatch(
-          /javascriptIncludeTag\(\s*['"]my_hyphenated\/name\/application['"]/,
+          /javascriptIncludeTag\(\s*['"]my-hyphenated\/name\/application['"]/,
           contents,
         );
       },

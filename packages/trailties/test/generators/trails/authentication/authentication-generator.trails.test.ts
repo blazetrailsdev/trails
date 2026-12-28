@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { API } from "typescript/sync";
+import { createArTrailsProgram, getPreEmitDiagnostics } from "@blazetrails/activerecord-cli/tsc";
 import {
   registerChildProcessAdapter,
   childProcessAdapterConfig,
@@ -35,7 +35,7 @@ const compilerOptions = {
 const APP_FILES: Record<string, string> = {
   "package.json": `{ "type": "module" }`,
   "tsconfig.json": JSON.stringify({ compilerOptions, include: ["app/**/*.ts"] }),
-  "app/controllers/application-controller.ts": `import { ActionController } from "@blazetrails/actionpack";\nexport class ApplicationController extends ActionController.Base {}\n`,
+  "app/controllers/application-controller.ts": `import { ActionController } from "@blazetrails/actionpack";\nexport class ApplicationController extends ActionController.Base {\n}\n`,
   "app/models/application-record.ts": `import { Base } from "@blazetrails/activerecord";\nexport class ApplicationRecord extends Base {}\n`,
   "app/mailers/application-mailer.ts": `import { ActionMailer } from "@blazetrails/actionmailer";\nexport class ApplicationMailer extends ActionMailer.Base {}\n`,
   "config/routes.ts": "Trails.application!.routes().draw(function () {\n});\n",
@@ -44,7 +44,7 @@ const APP_FILES: Record<string, string> = {
     'declare module "@blazetrails/actionpack" {',
     "  namespace ActionController {",
     "    interface Base {",
-    ...["newSessionPath", "newSessionUrl", "newPasswordPath", "editPasswordPath"].map(
+    ...["newSessionPath", "newSessionUrl", "newPasswordPath", "editPasswordPath", "rootUrl"].map(
       (name) => `      ${name}(...args: unknown[]): string;`,
     ),
     "    }",
@@ -62,7 +62,6 @@ describe("AuthenticationGenerator", () => {
     });
     childProcessAdapterConfig.adapter = "trailties-auth-strict-test";
     const appDir = fs.mkdtempSync(path.join(PACKAGE_DIR, "tmp-auth-strict-"));
-    const api = new API();
     try {
       for (const [rel, content] of Object.entries(APP_FILES)) {
         fs.mkdirSync(path.dirname(path.join(appDir, rel)), { recursive: true });
@@ -71,17 +70,13 @@ describe("AuthenticationGenerator", () => {
       await new AuthenticationGenerator([], {}, { destinationRoot: appDir }).invokeAll();
 
       const configPath = path.join(appDir, "tsconfig.json");
-      const program = api
-        .createSnapshot({ openProjects: [configPath] })
-        .getConfiguredProject(configPath)!.program;
-      const diagnostics = [
-        ...program.getSyntacticDiagnostics(),
-        ...program.getSemanticDiagnostics(),
-      ].map((d) => `${path.relative(appDir, d.fileName ?? "")}: TS${d.code}`);
+      const { program } = createArTrailsProgram(configPath);
+      const diagnostics = getPreEmitDiagnostics(program).map(
+        (d) => `${path.relative(appDir, d.fileName ?? "")}: TS${d.code} ${d.text}`,
+      );
 
       expect(diagnostics).toEqual([]);
     } finally {
-      api.close();
       fs.rmSync(appDir, { recursive: true, force: true });
     }
   });

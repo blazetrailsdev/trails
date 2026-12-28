@@ -15,6 +15,9 @@ export default defineConfig({
   ],
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),
+<% if (this.options.dev) { -%>
+    server: { deps: { external: [/\/packages\/[^/]+\/dist\//] } },
+<% } -%>
     fileParallelism: false,
 <% if (this.dependsOnSystemTest()) { -%>
     projects: [

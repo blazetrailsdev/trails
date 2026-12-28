@@ -479,7 +479,7 @@ function scopeTypes(scope: TseScope, localsKnown: boolean): string[] {
     "  : K extends keyof View",
     "    ? Bare<View[K]>",
     "    : K extends keyof typeof TopLevel",
-    "      ? (typeof TopLevel)[K]",
+    "      ? NonNullable<(typeof TopLevel)[K]>",
     "    : K extends keyof ConstantTable",
     "      ? ConstantTable[K]",
     "    : K extends keyof typeof globalThis",
