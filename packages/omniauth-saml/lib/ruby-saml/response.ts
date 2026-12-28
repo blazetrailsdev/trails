@@ -78,9 +78,10 @@ export class Response extends ReceivedMessage {
       ],
       collectErrors,
     );
-    if (!received || !(await this.validateSignature())) return false;
+    if (!received && !collectErrors) return false;
+    if (!(await this.validateSignature())) return false;
 
-    this.validated = await this.runValidations(
+    const valid = await this.runValidations(
       [
         this.validateSupported,
         this.validateStructure,
@@ -98,6 +99,7 @@ export class Response extends ReceivedMessage {
       ],
       collectErrors,
     );
+    this.validated = received && valid;
     if (this.validated) this.fillAttributes();
     return this.validated;
   }

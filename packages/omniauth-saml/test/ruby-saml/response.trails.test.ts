@@ -615,6 +615,30 @@ describe("a verified response", () => {
     expect(received.errors).toHaveLength(3);
   });
 
+  it("collects past a check of the message, and stays invalid", async () => {
+    const status =
+      '<samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Requester"/></samlp:Status>';
+    const settings = { idpEntityId: "https://other" };
+    const received = receive(signed({}, { status }), settings);
+    expect(await received.isValid(true)).toBe(false);
+    expect(received.errors).toEqual([
+      expect.stringMatching(/^The status code of the Response was not Success/),
+      expect.stringMatching(/^Doesn't match the issuer/),
+    ]);
+    expect(() => received.nameId).toThrow(ValidationError);
+    expect(received.attributes.all()).toEqual({});
+
+    const unsigned = receive(encode(response({ status })), settings);
+    expect(await unsigned.isValid(true)).toBe(false);
+    expect(unsigned.errors).toEqual([
+      expect.stringMatching(/^The status code of the Response was not Success/),
+      "Found an unexpected number of Signature Element. SAML Response rejected",
+      expect.stringMatching(INVALID_SIGNATURE),
+    ]);
+    expect(() => unsigned.nameId).toThrow(ValidationError);
+    expect(await receive(signed({}, { status }), settings).isValid()).toBe(false);
+  });
+
   it("raises when it is not soft", async () => {
     const received = receive(encode(response()));
     received.soft = false;

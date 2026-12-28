@@ -101,6 +101,8 @@ they ask for:
   - an encrypted assertion that does not declare its own namespace prefix, and relies on
     the Response for it. It is reported as an invalid signature
   - an assertion encrypted with AES-192, an `EncryptedID` or an `EncryptedAttribute`
+- `isValid(true)` collects every error, but skips the checks that read the assertion when
+  its signature is invalid.
 - `skipSubjectConfirmation` and `skipConditions` skip the checks the gem makes, and not
   those in the list above.
 - A `LogoutResponse` has no `StatusMessage`. The gem sends "Successfully Signed Out".
