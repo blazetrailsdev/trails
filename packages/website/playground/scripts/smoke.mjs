@@ -276,6 +276,19 @@ const guard = async (ctx) => {
   });
 };
 await guard(context);
+/**
+ * Holds the messages of `smokeHeld.type` back from the editor. An init script, since Chromium calls
+ * a window's `message` listeners in the order they were added, capturing or not.
+ */
+await context.addInitScript(() => {
+  const held = { type: null, events: [], releasing: false };
+  globalThis.smokeHeld = held;
+  globalThis.addEventListener("message", (event) => {
+    if (held.releasing || held.type === null || event.data?.type !== held.type) return;
+    event.stopImmediatePropagation();
+    held.events.push(event);
+  });
+});
 const frame = page.frameLocator("#preview");
 const shot = async (name) => {
   if (!shots) return;
@@ -313,7 +326,7 @@ const answerPath = async (path) => {
   await page.locator("#path-dialog input[name=path]").fill(path);
   await page.locator("#path-dialog-ok").click();
 };
-const rebooted = async (before) => {
+const rebootedFrom = async (before) => {
   await page.waitForFunction(
     (b) =>
       new URL(document.querySelector("#runtime-holder iframe").src).searchParams.get("session") !==
@@ -326,7 +339,7 @@ const rebooted = async (before) => {
 const confirmAndReboot = async () => {
   const before = await session();
   await page.locator("#confirm-dialog-ok").click();
-  await rebooted(before);
+  await rebootedFrom(before);
 };
 /** Restarts by hand and waits for that boot, which carries every edit made so far. */
 const restartWithEdits = async (whileWaiting) => {
@@ -337,32 +350,21 @@ const restartWithEdits = async (whileWaiting) => {
     );
   });
   await whileWaiting?.();
-  await rebooted(before);
+  await rebootedFrom(before);
 };
-/** Keeps the runtime's messages of one type from the editor until they are released. */
 const holdMessages = (type) =>
   page.evaluate((held) => {
-    const events = [];
-    const hold = (event) => {
-      if (!event.isTrusted || event.data?.type !== held) return;
-      event.stopImmediatePropagation();
-      events.push(event);
-    };
-    globalThis.addEventListener("message", hold, true);
-    globalThis.smokeHeld = {
-      events,
-      release: (count) => {
-        for (const { data, origin, source } of events.splice(0, count))
-          globalThis.dispatchEvent(
-            new globalThis.MessageEvent("message", { data, origin, source }),
-          );
-      },
-      stop: () => {
-        globalThis.removeEventListener("message", hold, true);
-        globalThis.smokeHeld.release(events.length);
-      },
-    };
+    globalThis.smokeHeld.type = held;
   }, type);
+const releaseMessages = (count) =>
+  page.evaluate((n) => {
+    const { smokeHeld } = globalThis;
+    if (n === undefined) smokeHeld.type = null;
+    smokeHeld.releasing = true;
+    for (const { data, origin, source } of smokeHeld.events.splice(0, n ?? Infinity))
+      globalThis.dispatchEvent(new globalThis.MessageEvent("message", { data, origin, source }));
+    smokeHeld.releasing = false;
+  }, count);
 const heldMessages = (count) =>
   page.waitForFunction((n) => globalThis.smokeHeld.events.length >= n, count, { timeout: 60_000 });
 const debug = failures && engine === "chromium" ? await context.newCDPSession(page) : null;
@@ -895,9 +897,9 @@ try {
     );
     await restartWithEdits(async () => {
       await heldMessages(5);
-      await page.evaluate(() => globalThis.smokeHeld.release(1));
+      await releaseMessages(1);
       await page.waitForTimeout(500);
-      await page.evaluate(() => globalThis.smokeHeld.stop());
+      await releaseMessages();
     });
     await see(".greeting", "first greeting");
     console.log("a file created, renamed and edited during a restart boots on its newest text");
@@ -929,7 +931,7 @@ try {
     await page
       .locator("#tree .file", { hasText: "smoke-helper.ts" })
       .waitFor({ state: "detached" });
-    await rebooted(beforeDelete);
+    await rebootedFrom(beforeDelete);
     await see("h1", "Edited posts");
     console.log("an extensionless app import reloads after its file is edited");
 
@@ -939,7 +941,7 @@ try {
     if (!/second greeting/.test(await source()))
       throw new Error(`undoing a delete restored: ${await source()}`);
     await page.locator("#undo button").waitFor({ state: "detached" });
-    await rebooted(beforeUndo);
+    await rebootedFrom(beforeUndo);
     console.log("undoing a delete restores the file and restarts the app");
 
     await page.locator("#autorun").uncheck();
@@ -947,10 +949,9 @@ try {
     await holdMessages("runtime:waiting");
     await page.locator("#run").click();
     await heldMessages(1);
-    const staleRun = await session();
     await type('export const SmokeHelper = { greeting: "third greeting" };\n');
-    await page.evaluate(() => globalThis.smokeHeld.stop());
-    await rebooted(staleRun);
+    await releaseMessages();
+    await running(page);
     await page.locator("#autorun").check();
     console.log("an app that failed to boot on a file's old text boots again on the queued text");
 
