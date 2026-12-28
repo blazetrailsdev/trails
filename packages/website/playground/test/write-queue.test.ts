@@ -65,6 +65,28 @@ describe("WriteQueue", () => {
     expect(settled).toBe(true);
   });
 
+  it("settles when a later write is answered before an earlier one", async () => {
+    const { sent, write, writes } = queue();
+    write({ "/a.ts": "a" });
+    write({ "/b.ts": "b" });
+    sent[1].fail();
+    setTimeout(sent[0].answer);
+    await writes.settled();
+    writes.flush();
+    expect(sent[2].batch).toEqual({ "/b.ts": "b" });
+  });
+
+  it("drops a failed write when a newer one to the file was already answered", async () => {
+    const { sent, write, writes } = queue();
+    write({ "/a.ts": "older", "/b.ts": "b" });
+    write({ "/a.ts": "newer" });
+    sent[1].answer();
+    setTimeout(sent[0].fail);
+    await writes.settled();
+    writes.flush();
+    expect(sent[2].batch).toEqual({ "/b.ts": "b" });
+  });
+
   it("shows unanswered and pending edits over the image's files", () => {
     const { write, writes } = queue();
     write({ "/a.ts": "sent", "/b.ts": null });

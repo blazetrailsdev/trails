@@ -940,13 +940,15 @@ try {
     console.log("undoing a delete restores the file and restarts the app");
 
     await page.locator("#autorun").uncheck();
-    await type("export const SmokeHelper = {;\n");
-    await holdMessages("runtime:waiting");
-    await page.locator("#run").click();
-    await heldMessages(1);
-    await type('export const SmokeHelper = { greeting: "third greeting" };\n');
-    await releaseMessages();
-    await running(page);
+    for (const held of ["runtime:waiting", "boot-failed"]) {
+      await type("export const SmokeHelper = {;\n");
+      await holdMessages(held);
+      await page.locator("#run").click();
+      await heldMessages(1);
+      await type('export const SmokeHelper = { greeting: "third greeting" };\n');
+      await releaseMessages();
+      await running(page);
+    }
     await page.locator("#autorun").check();
     console.log("an app that failed to boot on a file's old text boots again on the queued text");
 

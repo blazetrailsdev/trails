@@ -525,6 +525,8 @@ addEventListener("hashchange", () => {
   if (path && path !== previewLocation()) navigate(path);
 });
 
+const restartsApp = (path: string) => !path.startsWith("/db/migrate/");
+
 /** Sends edits, creates, renames and deletes to the runtime, which writes them into the image. */
 function write(changes: Changes): void {
   for (const [path, text] of Object.entries(changes)) {
@@ -532,6 +534,10 @@ function write(changes: Changes): void {
     else files[path] = text;
   }
   writes.add(changes);
+  if (Object.keys(changes).some(restartsApp)) {
+    editedSinceBoot = true;
+    bootAttempt = 1;
+  }
   flushWrites();
   if (typeChecking) checkTypes();
 }
@@ -570,7 +576,7 @@ function edited(value: string): void {
 }
 function restartAfterEdit(): void {
   clearTimeout(restartTimer);
-  if (current.startsWith("/db/migrate/")) {
+  if (!restartsApp(current)) {
     if (hinted.has(current)) return;
     hinted.add(current);
     log(
@@ -769,7 +775,10 @@ const undoToast = $("undo");
 let undoTimer: ReturnType<typeof setTimeout> | undefined;
 function hideUndoLater(): void {
   clearTimeout(undoTimer);
-  undoTimer = setTimeout(() => undoToast.replaceChildren(), UNDO_MS);
+  undoTimer = setTimeout(() => {
+    if (undoToast.matches(":hover, :focus-within")) hideUndoLater();
+    else undoToast.replaceChildren();
+  }, UNDO_MS);
 }
 function offerUndo(path: string, text: string): void {
   const message = document.createElement("span");
@@ -1281,7 +1290,6 @@ addEventListener("message", (event: MessageEvent) => {
         if (line && current === linked.get("file")) openAt(current, line);
         if (code || !wide.matches) linked.delete("line");
       }
-      bootedBeforeWrites = writes.hasPending;
       flushWrites();
       for (const run of waitingForRuntime.splice(0)) run();
       if (!apps.length) loadApps();
@@ -1326,7 +1334,7 @@ addEventListener("message", (event: MessageEvent) => {
         retryTimer = setTimeout(restart, 1000, true);
         break;
       }
-      if (bootedBeforeWrites && bootAttempt < BOOT_ATTEMPTS) {
+      if (editedSinceBoot && bootAttempt < BOOT_ATTEMPTS) {
         bootAttempt++;
         log("system", "— starting again with the edits made while the app was starting —");
         restart(true);
@@ -1363,7 +1371,7 @@ addEventListener("message", (event: MessageEvent) => {
 let bootQueued = false;
 let bootAttempt = 1;
 let bootReset = false;
-let bootedBeforeWrites = false;
+let editedSinceBoot = false;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let settleBoot = (): void => {};
 let booting = Promise.resolve();
@@ -1393,7 +1401,7 @@ function boot(): void {
   booting = new Promise((resolve) => (settleBoot = resolve));
   session += 1;
   bootReset = false;
-  bootedBeforeWrites = false;
+  editedSinceBoot = writes.pendingPaths.some(restartsApp);
   log("system", `— starting trails (run ${session}) —`);
   setStatus("Starting…");
   for (const [, fail] of answers) fail({ error: "the app restarted" });
