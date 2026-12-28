@@ -220,8 +220,9 @@ Symbol is a JS string, never a JS `Symbol`" (RFC 0466):
 ### The empty Symbol has no colon form
 
 In a code-only position a Ruby Symbol is its name with a leading colon, so
-`:""` would be `":"`. That string is the String `":"`: a colon is real text (a translation's
-`":"`), and an empty Symbol names nothing. `isSymbol(":")` is false.
+`:""` would be `":"`. That string is the String `":"`: a colon is real text (a
+translation's `":"`), and an empty Symbol names nothing. `isSymbol(":")` is
+false.
 
 ### Core classes are class objects; `Symbol` is seated, and a colon does not classify data
 
