@@ -1,5 +1,6 @@
+import { Session } from "node:inspector";
 import { runInThisContext } from "node:vm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ArgumentError } from "../lib/argument-error.js";
 import {
   excBacktraceLocations,
@@ -202,6 +203,32 @@ describe("Method#source_location", () => {
       ["/app/closures.js", 2],
     ]);
   });
+
+  it.each(["Runtime.evaluate", "Runtime.getProperties"])(
+    "answers nil when the inspector has no %s command",
+    (missing) => {
+      const post = Session.prototype.post as (...args: unknown[]) => void;
+      const raised: unknown[] = [];
+      const spy = vi.spyOn(Session.prototype, "post").mockImplementation(function (
+        this: Session,
+        ...args: unknown[]
+      ) {
+        if (args[0] !== missing) return post.apply(this, args);
+        try {
+          (args.at(-1) as (error: Error) => void)(new Error(`'${missing}' wasn't found`));
+        } catch (e) {
+          raised.push(e);
+        }
+      });
+      try {
+        expect(rbProcLocation(() => 1)).toBeNull();
+        expect(spy).toHaveBeenCalledWith(missing, expect.anything(), expect.any(Function));
+        expect(raised).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
 
   it("answers a Proc's path and first line", () => {
     expect(rbProcLocation(() => 1)![0]).toMatch(/method\.trails\.test\.ts$/);

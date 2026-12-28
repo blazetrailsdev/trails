@@ -114,14 +114,14 @@ interface InspectorSession {
   post(
     method: "Runtime.evaluate",
     params: { expression: string },
-    callback: (error: unknown, result: { result: { objectId: string } }) => void,
+    callback: (error: unknown, result?: { result: { objectId: string } }) => void,
   ): void;
   post(
     method: "Runtime.getProperties",
     params: { objectId: string },
     callback: (
       error: unknown,
-      result: { internalProperties?: { name: string; value?: { value?: unknown } }[] },
+      result?: { internalProperties?: { name: string; value?: { value?: unknown } }[] },
     ) => void,
   ): void;
 }
@@ -179,13 +179,15 @@ export function iseqLocation(iseq: object): [string, number] | null {
     session.post(
       "Runtime.evaluate",
       { expression: "globalThis.__rubyCompatIseq" },
-      (_error, { result }) => {
+      (_error, evaluated) => {
+        if (!evaluated) return;
         session.post(
           "Runtime.getProperties",
-          { objectId: result.objectId },
-          (_error, { internalProperties }) => {
-            position = internalProperties?.find(({ name }) => name === "[[FunctionLocation]]")
-              ?.value?.value as typeof position;
+          { objectId: evaluated.result.objectId },
+          (_error, properties) => {
+            position = properties?.internalProperties?.find(
+              ({ name }) => name === "[[FunctionLocation]]",
+            )?.value?.value as typeof position;
           },
         );
       },
