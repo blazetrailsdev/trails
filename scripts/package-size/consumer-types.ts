@@ -34,6 +34,7 @@ export interface Manifest {
 }
 
 const JS_EXTENSION = /\.([cm]?)js$/;
+const DECLARATION = /\.d\.[cm]?ts$/;
 
 /** The file TypeScript reads for an `exports` value, or null when the value names no module. */
 function typesTarget(value: unknown): string | null {
@@ -94,7 +95,7 @@ export function entryDeclarations(dir: string, manifest: Manifest): string[] {
       continue;
     }
     for (const file of fs.globSync(`${prefix}**/*${suffix}`, { cwd: dir })) {
-      if (!ts.isDeclarationFileName(file)) continue;
+      if (!DECLARATION.test(file)) continue;
       const star = file.slice(prefix.length, file.length - suffix.length);
       const subpath = key.replace("*", star.replace(/\.d\.([cm]?)ts$/, ".$1js"));
       if (matchingKey(subpath, keys) === key) files.add(path.join(dir, file));
@@ -153,7 +154,7 @@ export function undeclaredImports(
     for (const { fileName: specifier } of importedFiles) {
       if (/^[.#]/.test(specifier)) {
         const reached = resolve(specifier, file)?.resolvedFileName;
-        if (reached !== undefined && ts.isDeclarationFileName(reached)) files.add(reached);
+        if (reached !== undefined && DECLARATION.test(reached)) files.add(reached);
         continue;
       }
       if (seen.has(specifier)) continue;
