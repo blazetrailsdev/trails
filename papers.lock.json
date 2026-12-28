@@ -995,6 +995,20 @@
         "omniauth-rails_csrf_protection@v2.0.1"
       ]
     },
+    "@blazetrails/omniauth-saml": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/nokogiri",
+        "@blazetrails/omniauth",
+        "@blazetrails/rack",
+        "@blazetrails/ruby-compat",
+        "@node-saml/node-saml@5.2.0"
+      ],
+      "upstreams": [
+        "omniauth-saml@v2.2.5",
+        "ruby-saml@v1.18.1"
+      ]
+    },
     "@blazetrails/orm-adapter": {
       "license": "MIT",
       "dependencies": [
@@ -1851,6 +1865,21 @@
       "license": "ISC",
       "dependencies": []
     },
+    "@node-saml/node-saml@5.2.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@types/qs@6.15.1",
+        "@types/xml-encryption@1.2.4",
+        "@types/xml2js@0.4.14",
+        "@xmldom/is-dom-node@1.0.1",
+        "@xmldom/xmldom@0.8.15",
+        "xml-crypto@6.4.0",
+        "xml-encryption@3.1.0",
+        "xml2js@0.6.2",
+        "xmlbuilder@15.1.1",
+        "xpath@0.0.35"
+      ]
+    },
     "@oxc-project/types@0.163.0": {
       "license": "MIT",
       "dependencies": []
@@ -1902,7 +1931,37 @@
       "license": "MIT",
       "dependencies": []
     },
+    "@types/node@26.6.12": {
+      "license": "MIT",
+      "dependencies": [
+        "undici-types@8.9.0"
+      ]
+    },
+    "@types/qs@6.15.1": {
+      "license": "MIT",
+      "dependencies": []
+    },
     "@types/trusted-types@2.0.7": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "@types/xml-encryption@1.2.4": {
+      "license": "MIT",
+      "dependencies": [
+        "@types/node@26.6.12"
+      ]
+    },
+    "@types/xml2js@0.4.14": {
+      "license": "MIT",
+      "dependencies": [
+        "@types/node@26.6.12"
+      ]
+    },
+    "@xmldom/is-dom-node@1.0.1": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "@xmldom/xmldom@0.8.15": {
       "license": "MIT",
       "dependencies": []
     },
@@ -2083,6 +2142,10 @@
       ]
     },
     "esbuild@0.28.2": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "escape-html@1.0.3": {
       "license": "MIT",
       "dependencies": []
     },
@@ -2442,6 +2505,10 @@
       "license": "MIT",
       "dependencies": []
     },
+    "sax@1.6.0": {
+      "license": "BlueOak-1.0.0",
+      "dependencies": []
+    },
     "side-channel-list@1.0.1": {
       "license": "MIT",
       "dependencies": [
@@ -2541,6 +2608,10 @@
       "license": "Apache-2.0",
       "dependencies": []
     },
+    "undici-types@8.9.0": {
+      "license": "MIT",
+      "dependencies": []
+    },
     "vite@8.4.5": {
       "license": "MIT",
       "dependencies": [
@@ -2573,6 +2644,49 @@
         "is-wsl@3.1.1",
         "powershell-utils@0.2.1"
       ]
+    },
+    "xml-crypto@6.4.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@xmldom/is-dom-node@1.0.1",
+        "@xmldom/xmldom@0.8.15",
+        "xpath@0.0.33"
+      ]
+    },
+    "xml-encryption@3.1.0": {
+      "license": "MIT",
+      "dependencies": [
+        "@xmldom/xmldom@0.8.15",
+        "escape-html@1.0.3",
+        "xpath@0.0.32"
+      ]
+    },
+    "xml2js@0.6.2": {
+      "license": "MIT",
+      "dependencies": [
+        "sax@1.6.0",
+        "xmlbuilder@11.0.1"
+      ]
+    },
+    "xmlbuilder@11.0.1": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "xmlbuilder@15.1.1": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "xpath@0.0.32": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "xpath@0.0.33": {
+      "license": "MIT",
+      "dependencies": []
+    },
+    "xpath@0.0.35": {
+      "license": "MIT",
+      "dependencies": []
     }
   }
 }

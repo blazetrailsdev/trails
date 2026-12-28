@@ -7,7 +7,8 @@ import { hasKey, hashAref, hashAset, hashClear, hashDelete, fetch } from "./hash
 import { rbEncIsprint, stringInspect } from "./string/inspect.js";
 import { checkArity, num2int, rbCheckStringType, rbErrorArity } from "./string/support.js";
 import { NilClass } from "./nil-class.js";
-import { rbPlus, toF, toI } from "./numeric.js";
+import { rbFloatTypeP, rbPlus, toF, toI } from "./numeric.js";
+import { Rational } from "./rational.js";
 import { BINARY_METHOD_TABLE, STRING_METHOD_TABLE, rbStrSend } from "./string/method-table.js";
 import { isSymbol, stringToSym, symbolToS } from "./symbol.js";
 import { cmp, rbCmpint } from "./comparable.js";
@@ -1873,6 +1874,15 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
       return relop(recv < other ? -1 : recv > other ? 1 : recv == other ? 0 : NaN);
     }
     if (relop !== undefined && (isNumeric(recv) || isComparable(recv))) {
+      const real = (x: unknown) =>
+        isNumeric(x) || rbFloatTypeP(x) || (x instanceof rbCNumeric && "isNan" in x);
+      const nan = (x: unknown) =>
+        rbFloatTypeP(x)
+          ? Number.isNaN(x.valueOf())
+          : (x as { isNan?(): boolean } | null)?.isNan?.() === true;
+      if (real(recv) && (real(other) || other instanceof Rational) && (nan(recv) || nan(other))) {
+        return false;
+      }
       return relop(rbCmpint(cmp(recv, other), recv, other));
     }
   }

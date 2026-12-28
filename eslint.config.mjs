@@ -1672,6 +1672,7 @@ export default defineConfig(
       "packages/strong-migrations/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-openid/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-openid-connect/**/*.{ts,tsx,mts,cts}",
+      "packages/omniauth-saml/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-auth0/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-gitlab/**/*.{ts,tsx,mts,cts}",
       "packages/omniauth-entra-id/**/*.{ts,tsx,mts,cts}",

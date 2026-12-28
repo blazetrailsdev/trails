@@ -74,6 +74,7 @@ import { BigDecimal } from "../lib/big-decimal.js";
 import { Hash } from "../lib/hash.js";
 import { Set as RbSet } from "../lib/set.js";
 import { Complex } from "../lib/complex.js";
+import { rbDbl2num } from "../lib/numeric.js";
 import { Rational } from "../lib/rational.js";
 import { TypeError } from "../lib/type-error.js";
 import { cmp } from "../lib/comparable.js";
@@ -766,6 +767,21 @@ describe("rbFSend", () => {
     }
     expect(rbObjRespondTo([1], "+")).toBe(true);
     expect(rbObjRespondTo(null, "+")).toBe(false);
+  });
+
+  it("answers false for an ordering operator with a BigDecimal NaN on either side", () => {
+    const nan = new BigDecimal("NaN");
+    for (const real of [1, 2n ** 70n, 1.5, rbDbl2num(1), NaN, new BigDecimal("1")]) {
+      for (const op of ["<", "<=", ">", ">="]) {
+        expect([rbFSend(real, op, nan), rbFSend(nan, op, real)]).toEqual([false, false]);
+      }
+    }
+    expect(rbFSend(nan, "<", new Rational(1, 2))).toBe(false);
+    expect(rbFSend(new BigDecimal("1"), "<", NaN)).toBe(false);
+    expect(rbFSend(NaN, "<", new BigDecimal("1"))).toBe(false);
+    expect(rbFSend(rbDbl2num(1), "<", NaN)).toBe(false);
+    expect(rbFSend(rbDbl2num(1), "<", new BigDecimal("2"))).toBe(true);
+    expect(() => rbFSend(nan, "<", "a")).toThrow(ArgumentError);
   });
 
   it("raises ArgumentError for an ordering operator <=> cannot place", () => {

@@ -206,3 +206,15 @@ export declare const xmlGetLineNo: (node: XmlNodePtr) => number;
 export declare const xmlIsID: (doc: XmlDocPtr, elem: XmlNodePtr, attr: XmlAttrPtr) => number;
 export declare const lengthBytesUTF8: (str: string) => number;
 export declare const stringToUTF8: (str: string, outPtr: Pointer, maxBytesToWrite: number) => number;
+export declare const xmlGetExternalEntityLoader: () => Pointer;
+export declare const xmlNoNetExternalEntityLoader: (
+  URL: Pointer,
+  ID: Pointer,
+  ctxt: XmlParserCtxtPtr,
+) => Pointer;
+export declare const xmlSchemaValidateFile: (
+  ctxt: Pointer,
+  filename: Pointer,
+  options: number,
+) => number;
+export declare const xmlSetExternalEntityLoader: (f: Pointer) => void;

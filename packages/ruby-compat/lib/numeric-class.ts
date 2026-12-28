@@ -32,6 +32,14 @@ Object.defineProperty(rbCNumeric.prototype, "isInteger", {
   writable: true,
   configurable: true,
 });
+/** `Numeric#to_int` (`vendor/ruby/v3.3.11/numeric.c:896` `num_to_int`). */
+Object.defineProperty(rbCNumeric.prototype, "toInt", {
+  value: function toInt(this: { toI(): number | bigint }): number | bigint {
+    return this.toI();
+  },
+  writable: true,
+  configurable: true,
+});
 
 /**
  * `rb_cInteger` (`vendor/ruby/v3.3.11/numeric.c:6190`).

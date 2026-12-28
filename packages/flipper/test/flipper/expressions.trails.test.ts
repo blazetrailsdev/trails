@@ -1,6 +1,10 @@
 import { Time } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
+import { Complex } from "@blazetrails/ruby-compat/complex";
 import { rbFSend, rbModName } from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { Rational } from "@blazetrails/ruby-compat/rational";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
 
@@ -55,7 +59,8 @@ describe("Comparable", () => {
 describe("arity", () => {
   it("raises ArgumentError for a wrong number of arguments", async () => {
     const { Boolean, FeatureEnabled, Number, Property, SemVer, String } = Expressions;
-    for (const klass of [Boolean, Number, SemVer, String]) {
+    const { Now, Percentage, PercentageOfActors, Random, Time } = Expressions;
+    for (const klass of [Boolean, Number, Percentage, SemVer, String, Time]) {
       for (const args of [[], ["1", "2"]]) {
         expect(() => Reflect.apply(klass.call, klass, args)).toThrow(ArgumentError);
       }
@@ -66,6 +71,78 @@ describe("arity", () => {
         ArgumentError,
       );
     }
+    expect(() => Reflect.apply(Now.call, Now, [1])).toThrow(ArgumentError);
+    expect(() => Reflect.apply(Random.call, Random, [1, 2])).toThrow(ArgumentError);
+    for (const args of [["a"], ["a", { context: {} }], ["a", 1, 2], ["a", 1, 2, { context: {} }]]) {
+      expect(() => Reflect.apply(PercentageOfActors.call, PercentageOfActors, args)).toThrow(
+        ArgumentError,
+      );
+    }
+  });
+});
+
+describe("Time", () => {
+  it("reads the Temporal values and JS Date that stand for a Ruby Time, Date or DateTime", () => {
+    const instant = Temporal.Instant.from("2026-11-01T14:30:00Z");
+    for (const value of [
+      instant,
+      instant.toZonedDateTimeISO("Asia/Tokyo"),
+      new Date("2026-11-01T14:30:00Z"),
+      new Temporal.PlainDateTime(2026, 11, 1, 14, 30),
+    ]) {
+      const result = Expressions.Time.call(value)!;
+      expect(result).toEqualRuby(Time.utc(2026, 11, 1, 14, 30));
+      expect(result.isUtc()).toBe(true);
+    }
+    expect(Expressions.Time.call(new BigDecimal("1.25"))!.toF()).toBe(1.25);
+    expect(Expressions.Time.call(new Temporal.PlainDate(2026, 11, 1))).toEqualRuby(
+      Time.utc(2026, 11, 1),
+    );
+  });
+});
+
+describe("PercentageOfActors", () => {
+  it("buckets by the UTF-8 bytes, as the Ruby gem does", () => {
+    const enabled = (percentage: number) =>
+      Expressions.PercentageOfActors.call("Usér;日本", percentage, {
+        context: { featureName: "search" },
+      });
+    expect([enabled(48.222), enabled(48.223)]).toEqual([false, true]);
+  });
+
+  it("buckets a binary actor and feature name by their bytes, and a name by Ruby truthiness", () => {
+    const bytes = (string: string) => Uint8Array.from(string, (c) => c.charCodeAt(0));
+    for (const [text, featureName, bucket] of [
+      [bytes("a\xff"), undefined, 76052],
+      ["x", bytes("a"), 35319],
+      ["x", "a", 35319],
+      ["x", 0, 41890],
+      ["x", false, 33923],
+      ["x", null, 33923],
+    ] as const) {
+      const enabled = (percentage: number) =>
+        Expressions.PercentageOfActors.call(text, percentage, { context: { featureName } });
+      expect([enabled(bucket / 1000), enabled((bucket + 1) / 1000)]).toEqual([false, true]);
+    }
+  });
+});
+
+describe("PercentageOfActors with a BigDecimal", () => {
+  it("compares it as the Numeric it is", () => {
+    const { PercentageOfActors } = Expressions;
+    expect(PercentageOfActors.call("x", new BigDecimal("100"))).toBe(true);
+    expect(PercentageOfActors.call("User;1", new BigDecimal("50.5"))).toBe(true);
+    expect(PercentageOfActors.call("User;1", new BigDecimal("41.6"))).toBe(false);
+    expect(PercentageOfActors.call("User;1", new BigDecimal("NaN"))).toBe(false);
+  });
+});
+
+describe("Random", () => {
+  it("takes any Numeric and a Range, as Kernel#rand does", () => {
+    expect([0, 1]).toContain(Expressions.Random.call(new Rational(5, 2)));
+    expect(Expressions.Random.call(new Range(5, 5))).toBe(5);
+    expect(Expressions.Random.call(new Range("a", "b"))).toBeNull();
+    expect(Expressions.Random.call(new Complex(1, 1))).toBeNull();
   });
 });
 

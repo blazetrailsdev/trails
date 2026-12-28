@@ -364,10 +364,24 @@ const directories = new Set<string>();
 const directoryFds = new Set<number>();
 
 let missedInputFiles: Set<string> | null = null;
+let readInputFiles: Set<string> | null = null;
+
+function readInputFile(filename: string): boolean {
+  if (filename.includes("://") && !FILE_URL.test(filename)) return false;
+  const path = filename.replace(FILE_URL, "");
+  const found = [path, RFC2396_PARSER.unescape(path)].find((name) => File.isFile(name));
+  if (found === undefined) return false;
+  inputProvider.addBuffer(filename, File.binread(found));
+  return true;
+}
 
 const inputProvider = new (class extends libxml2.XmlBufferInputProvider {
   override match(filename: string): boolean {
-    const matched = super.match(filename);
+    let matched = super.match(filename);
+    if (!matched && readInputFiles !== null && readInputFile(filename)) {
+      readInputFiles.add(filename);
+      matched = true;
+    }
     if (!matched) missedInputFiles?.add(filename);
     return matched;
   }
@@ -390,6 +404,34 @@ const inputProvider = new (class extends libxml2.XmlBufferInputProvider {
 libxml2.xmlRegisterInputProvider(inputProvider);
 
 const FILE_URL = /^file:(?:\/\/(?:localhost)?)?(?=\/)/i;
+
+function readLocalInputFiles<T>(parse: () => T): T {
+  const previous = readInputFiles;
+  const filenames = new Set<string>();
+  readInputFiles = filenames;
+  try {
+    return parse();
+  } finally {
+    readInputFiles = previous;
+    filenames.forEach((filename) => inputProvider.removeBuffer(filename));
+  }
+}
+
+let noNetExternalEntityLoader: number | null = null;
+
+function xmlNoNetExternalEntityLoader(): number {
+  return (noNetExternalEntityLoader ??= addFunction(
+    cFunctions.xmlNoNetExternalEntityLoader,
+    "iiii",
+  ));
+}
+
+function xmlSchemaValidateFile(ctxt: number, filename: string, options: number): number {
+  return withCStrings(
+    (cFilename) => cFunctions.xmlSchemaValidateFile(ctxt, cFilename, options),
+    filename,
+  );
+}
 
 async function preloadInputFile<T>(parse: () => T, ...filenames: string[]): Promise<T> {
   const buffers: [string, Uint8Array][] = [];
@@ -587,6 +629,7 @@ Nokogiri.LibXml2 = {
   createNode,
   localInputFiles,
   preloadInputFile,
+  readLocalInputFiles,
   HtmlElemDescStruct,
   XmlAttrStruct,
   XmlAttributeStruct,
@@ -627,11 +670,13 @@ Nokogiri.LibXml2 = {
   xmlNewDoc,
   xmlNewDocPI,
   xmlNewDtd,
+  xmlNoNetExternalEntityLoader,
   xmlNodeSetName,
   xmlParseCharEncoding,
   xmlParseChunk,
   xmlParseInNodeContext,
   xmlReadIO,
+  xmlSchemaValidateFile,
   xmlSplitQName2,
   xmlSplitQName3,
   xmlStrdup,

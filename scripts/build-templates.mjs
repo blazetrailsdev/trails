@@ -38,6 +38,7 @@ export const STEPS = [
   ["activestorage", "build:templates"],
   ["mail", "build:values"],
   ["mini-mime", "build:db"],
+  ["omniauth-saml", "build:schemas"],
 ];
 
 const COMPILER = "<trails-tsc runtime>";
@@ -204,6 +205,10 @@ export const IO = {
     outputs: ["dist/values/unicode_tables.dat"],
   },
   "mini-mime build:db": { inputs: ["lib/db"], outputs: ["dist/db"] },
+  "omniauth-saml build:schemas": {
+    inputs: ["lib/ruby-saml/schemas"],
+    outputs: ["dist/ruby-saml/schemas"],
+  },
 };
 
 const STEP_OUTPUTS = new Set(

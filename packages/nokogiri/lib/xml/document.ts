@@ -157,7 +157,7 @@ export class Document extends Node {
     if (typeof stringOrIo === "object" && stringOrIo !== null && "read" in stringOrIo) {
       if (stringOrIo instanceof Pathname) {
         const file = stringOrIo.expandPath().open();
-        stringOrIo = file as unknown as Readable;
+        stringOrIo = file;
         url ??= file.path();
       }
 
@@ -728,4 +728,13 @@ export function nokoXmlDocumentWrap<T extends Document>(
   } finally {
     wrappedCDocument.current = null;
   }
+}
+
+/** @internal */
+export function nokoXmlDocumentHasWrappedBlankNodes(document: Document): boolean {
+  for (const element of document.nodeCache.values()) {
+    if (Nokogiri.LibXml2!.xmlIsBlankNode((element as Node).pointerId)) return true;
+  }
+
+  return false;
 }

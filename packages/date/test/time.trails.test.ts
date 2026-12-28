@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ArgumentError, Date as RbDate, DateTime } from "../lib/date.js";
 import { Time, Timezone, resetLocalTimeZoneId } from "../lib/time.js";
+import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
+import { Complex } from "@blazetrails/ruby-compat/complex";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import {
   Rational,
@@ -31,6 +33,16 @@ describe("Time#utc?, #getutc and #getlocal on an Instant and a JS Date", () => {
     expect(String(rbFSend(date, "getutc"))).toBe("2020-01-02T03:04:05+00:00[UTC]");
     expect(String(rbFSend(date, "getlocal"))).toBe("2020-01-01T22:04:05-05:00[America/New_York]");
     expect(rbObjRespondTo(Temporal.PlainDate.from("2020-01-02"), "getutc")).toBe(false);
+  });
+});
+
+describe("Time with a BigDecimal or a Complex", () => {
+  it("keeps the fraction", () => {
+    const at = (value: unknown) => Time.at(value).utc().toF();
+    expect(at(new BigDecimal("1698849000.75"))).toBe(1698849000.75);
+    expect(at(new Complex(5.5, 0))).toBe(5.5);
+    const sum = Time.at(0).plus(new BigDecimal("1.5") as unknown as Rational);
+    expect(sum.toF()).toBe(1.5);
   });
 });
 

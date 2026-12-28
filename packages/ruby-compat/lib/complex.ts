@@ -1,14 +1,18 @@
 import { classpaths, TopLevel } from "./classpath.js";
 import {
+  doCoerce,
+  numericMinus,
+  numericMul,
   numericPlus,
-  rbBigNorm,
   rbDbl2num,
   rbFloatTypeP,
   rbIntegerTypeP,
   rbPlus,
+  toI,
 } from "./numeric.js";
 import { rbCNumeric } from "./numeric-class.js";
 import { rbInspect, rbObjClassname, toS } from "./object.js";
+import { RangeError } from "./range-error.js";
 import { Rational } from "./rational.js";
 import { rbEqual } from "./rb-equal.js";
 import { TypeError } from "./type-error.js";
@@ -41,24 +45,9 @@ function fMul(x: unknown, y: unknown): unknown {
     if (fixnumZeroP(y)) return 0;
     if (fixnumZeroP(x) && rbIntegerTypeP(y)) return 0;
     if (fixnumOneP(x)) return y;
-    if (fixnumOneP(y)) return x;
-    if (rbFloatTypeP(y)) return rbDbl2num(Number(x) * y.valueOf());
-    if (y instanceof Rational) return y.mul(x);
-    if (typeof x === "number" && typeof y === "number" && Number.isSafeInteger(x * y)) {
-      return x * y;
-    }
-    return rbBigNorm(BigInt(x) * BigInt(y as number | bigint));
-  } else if (rbFloatTypeP(x)) {
-    if (fixnumOneP(y)) return x;
-    if (y instanceof Rational) return rbDbl2num(x.valueOf() * y.toF());
-    return rbDbl2num(x.valueOf() * Number((y as number | bigint).valueOf()));
-  } else if (x instanceof Rational) {
-    if (fixnumOneP(y)) return x;
-    if (rbFloatTypeP(y)) return rbDbl2num(x.toF() * y.valueOf());
-    return x.mul(y as number | bigint);
   }
   if (fixnumOneP(y)) return x;
-  return (x as { multiply(other: unknown): unknown }).multiply(y);
+  return numericMul(x, y);
 }
 
 function fZeroP(x: unknown): boolean {
@@ -69,7 +58,9 @@ function fZeroP(x: unknown): boolean {
 }
 
 function kRealP(x: unknown): boolean {
-  return rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof Rational;
+  return (
+    rbIntegerTypeP(x) || rbFloatTypeP(x) || (x instanceof rbCNumeric && !(x instanceof Complex))
+  );
 }
 
 function fComplexNew2(x: unknown, y: unknown): Complex {
@@ -122,11 +113,39 @@ export class Complex extends rbCNumeric {
     return numericPlus(this, other);
   }
 
-  /** `rb_complex_mul` (`vendor/ruby/v3.3.11/complex.c:928`, `Complex#*`), for the real
-   * multiplier this port needs.
-   * @noRailsEquivalent PERMANENT — Ruby core, part of the Complex above. */
-  multiply(other: unknown): Complex {
-    return fComplexNew2(fMul(this.real, other), fMul(this.imaginary, other));
+  /** `rb_complex_minus` (`vendor/ruby/v3.3.11/complex.c:867`, `Complex#-`).
+   * @noRailsEquivalent PERMANENT */
+  minus(other: unknown): unknown {
+    if (other instanceof Complex) {
+      const real = numericMinus(this.real, other.real);
+      const imag = numericMinus(this.imaginary, other.imaginary);
+      return fComplexNew2(real, imag);
+    }
+    if (kRealP(other)) return fComplexNew2(numericMinus(this.real, other), this.imaginary);
+    const [a, b] = doCoerce(this, other);
+    return numericMinus(a, b);
+  }
+
+  /** `rb_complex_mul` (`vendor/ruby/v3.3.11/complex.c:928`, `Complex#*`), over `comp_mul`
+   * (`:902`) and `safe_mul` (`:889`).
+   * @noRailsEquivalent PERMANENT */
+  multiply(other: unknown): unknown {
+    if (other instanceof Complex) {
+      const safeMul = (a: unknown, b: unknown): unknown => {
+        const [az, bz] = [fZeroP(a), fZeroP(b)];
+        const unit = (v: number): number => rbDbl2num(fSignbit(v) ? -1 : 1);
+        if (!az && bz && rbFloatTypeP(a) && !Number.isNaN(a.valueOf())) a = unit(a);
+        if (!bz && az && rbFloatTypeP(b) && !Number.isNaN(b.valueOf())) b = unit(b);
+        return fMul(a, b);
+      };
+      const [areal, aimag, breal, bimag] = [this.real, this.imaginary, other.real, other.imaginary];
+      const real = numericMinus(safeMul(areal, breal), safeMul(aimag, bimag));
+      const imag = fAdd(safeMul(areal, bimag), safeMul(aimag, breal));
+      return fComplexNew2(real, imag);
+    }
+    if (kRealP(other)) return fComplexNew2(fMul(this.real, other), fMul(this.imaginary, other));
+    const [a, b] = doCoerce(this, other);
+    return numericMul(a, b);
   }
 
   /** `nucomp_eqeq_p` (`vendor/ruby/v3.3.11/complex.c:1225`, `Complex#==`).
@@ -137,6 +156,28 @@ export class Complex extends rbCNumeric {
     }
     if (kRealP(other)) return rbEqual(this.real, other) && fZeroP(this.imaginary);
     return rbEqual(other, this);
+  }
+
+  /** `nucomp_to_i` (`vendor/ruby/v3.3.11/complex.c:1799`, `Complex#to_i`).
+   * @noRailsEquivalent PERMANENT */
+  toI(): number | bigint {
+    if (rbFloatTypeP(this.imaginary) || !fZeroP(this.imaginary)) {
+      throw new RangeError(`can't convert ${this.toS()} into Integer`);
+    }
+    return toI(this.real);
+  }
+
+  /** `nucomp_to_r` (`vendor/ruby/v3.3.11/complex.c:1849`, `Complex#to_r`).
+   * @noRailsEquivalent PERMANENT */
+  toR(): Rational {
+    if (rbFloatTypeP(this.imaginary) || !fZeroP(this.imaginary)) {
+      throw new RangeError(`can't convert ${this.toS()} into Rational`);
+    }
+    if (this.real instanceof Rational) return this.real;
+    if (this.real instanceof rbCNumeric && "toR" in this.real) {
+      return (this.real as { toR(): Rational }).toR();
+    }
+    return new Rational((this.real as number).valueOf(), 1);
   }
 
   /** `nucomp_to_s` (`vendor/ruby/v3.3.11/complex.c:1628`, `Complex#to_s`).
@@ -188,6 +229,7 @@ function fAbs(x: unknown): unknown {
   if (rbFloatTypeP(x)) return rbDbl2num(Math.abs(x.valueOf()));
   if (x instanceof Rational) return x.cmp(0) < 0 ? x.mul(-1) : x;
   if (typeof x === "bigint") return x < 0n ? -x : x;
+  if (x instanceof rbCNumeric && "abs" in x) return (x as { abs(): unknown }).abs();
   return Math.abs(x as number);
 }
 

@@ -87,6 +87,7 @@ export const packageEntries: Array<[string, string]> = [
     "@blazetrails/omniauth-openid-connect",
     "../omniauth-openid-connect/lib/omniauth-openid-connect.ts",
   ],
+  ["@blazetrails/omniauth-saml", "../omniauth-saml/lib/omniauth-saml.ts"],
   ["@blazetrails/omniauth-auth0", "../omniauth-auth0/lib/omniauth-auth0.ts"],
   ["@blazetrails/omniauth-gitlab", "../omniauth-gitlab/lib/omniauth-gitlab.ts"],
   ["@blazetrails/omniauth-entra-id", "../omniauth-entra-id/lib/omniauth-entra-id.ts"],

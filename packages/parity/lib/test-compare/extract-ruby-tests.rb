@@ -261,6 +261,9 @@ class TestExtractor
     @source_lines = source.lines
     @quote_styles = build_quote_styles(source)
     @spec_file = source.scrub.match?(/^\s*describe\b/)
+    # RSpec's own expectation syntax, which Minitest::Spec does not have. RSpec
+    # never runs a `def test_*`: in such a file it is a helper of the examples.
+    @rspec_file = @spec_file && source.scrub.match?(/\bexpect\b.*\)\.(?:to|not_to|to_not)\b/)
     @probatio = source.scrub.match?(/^group\s.+\sdo$/)
     @gate_stack = []
     @file_adapter_gate = dir_adapter_gate(rel_path)
@@ -1148,6 +1151,7 @@ class TestExtractor
     return if @in_non_test_class
     return if @in_private
     return if @spec_file && @class_stack.empty? && @block_depth.zero?
+    return if @rspec_file
     # Minitest invokes test methods with no arguments, so a `def test_*` that
     # declares a *required* parameter (e.g. the private helper
     # `test_lock_free(lock_name)`) can never be run as a test — skip it so it

@@ -35,6 +35,7 @@ call and upstream does not export:
 - `xmlFreeNs`
 - `xmlFreeProp`
 - `xmlFreePropList`
+- `xmlGetExternalEntityLoader`
 - `xmlGetLineNo`
 - `xmlGetNoNsProp`
 - `xmlGetNsProp`
@@ -45,6 +46,7 @@ call and upstream does not export:
 - `xmlNewDocFragment`
 - `xmlNewDocPI`
 - `xmlNewDtd`
+- `xmlNoNetExternalEntityLoader`
 - `xmlNodeAddContent`
 - `xmlNodeDumpOutput`
 - `xmlNodeGetBase`
@@ -68,6 +70,8 @@ call and upstream does not export:
 - `xmlSAX2ResolveEntity`
 - `xmlSAX2StartDocument`
 - `xmlSAX2UnparsedEntityDecl`
+- `xmlSchemaValidateFile`
+- `xmlSetExternalEntityLoader`
 - `xmlSetStructuredErrorFunc`
 - `xmlSplitQName2`
 - `xmlSplitQName3`

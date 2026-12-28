@@ -63,6 +63,7 @@ export const ECOSYSTEMS: readonly {
       "omniauth-oauth2",
       "omniauth-openid",
       "omniauth-openid-connect",
+      "omniauth-saml",
       "omniauth-google-oauth2",
       "omniauth-github",
       "omniauth-gitlab",

@@ -107,6 +107,7 @@
     "package": "@blazetrails/omniauth-rails-csrf-protection",
     "version": "2.0.1"
   },
+  "omniauth-saml": { "package": "@blazetrails/omniauth-saml", "version": "2.2.5" },
   "omniauth_openid_connect": {
     "package": "@blazetrails/omniauth-openid-connect",
     "version": "0.8.2"
