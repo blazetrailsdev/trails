@@ -129,8 +129,25 @@ export const ClassMethods = {
   },
 };
 
+/** @noRailsEquivalent PERMANENT */
+export function isClassAccessor(model: object, name: string): boolean {
+  if (name.startsWith("_")) return false;
+  for (
+    let owner: object | null = model;
+    owner !== null && owner !== Function.prototype;
+    owner = Object.getPrototypeOf(owner) as object | null
+  ) {
+    const descriptor = Object.getOwnPropertyDescriptor(owner, name);
+    if (descriptor) return descriptor.get !== undefined || typeof descriptor.value !== "function";
+  }
+  return false;
+}
+
 export function methodMissing(this: Relation<Base>, method: string, ...args: unknown[]): unknown {
   const model: typeof Base = this.model;
+  if (args.length === 0 && isClassAccessor(model, method)) {
+    return this.scoping(() => Reflect.get(model, method));
+  }
   if (rbObjRespondTo(model, method)) {
     if (!DelegateCache.delegateBaseMethods && rbObjRespondTo(ActiveRecord.Base, method)) {
       // @nie disposition=TODO

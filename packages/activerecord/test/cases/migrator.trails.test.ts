@@ -77,6 +77,20 @@ describe("Migrator trails extensions", () => {
     adapter = await Base.leaseConnection();
   });
 
+  it("Migrator.currentVersion reads the migration connection's versions", async () => {
+    expect(await Migrator.currentVersion()).toBe(0);
+
+    await schemaMigration.createTable();
+    await internalMetadata.createTable();
+    await new Migrator(
+      "up",
+      [makeMigration(7, "Seven")],
+      schemaMigration,
+      internalMetadata,
+    ).migrate();
+    expect(await Migrator.currentVersion()).toBe(7);
+  });
+
   it("stores environment after up migration", async () => {
     const migrator = new Migrator(
       "up",

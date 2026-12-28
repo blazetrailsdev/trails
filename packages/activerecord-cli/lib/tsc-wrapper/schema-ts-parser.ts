@@ -1,3 +1,4 @@
+import { NodeFlags } from "typescript/ast";
 import * as ts from "../type-virtualization/ts-ast.js";
 import { ATTRIBUTE_TYPE_MAP } from "../type-virtualization/type-registry.js";
 
@@ -277,6 +278,9 @@ function parseStatement(stmt: ts.Statement, sourceFile: ts.SourceFile): SchemaSt
 export function parseSchemaDefinition(source: string, filePath: string): SchemaDefinition | null {
   using retained = ts.tsParser().createSourceFile(filePath, source);
   const { sourceFile } = retained;
+  if (sourceFile.flags & NodeFlags.ThisNodeOrAnySubNodesHasError) {
+    throw new SyntaxError(`${filePath} is not valid TypeScript`);
+  }
   const find = (node: ts.Node): SchemaDefinition | undefined => {
     if (
       ts.isCallExpression(node) &&

@@ -25,15 +25,15 @@ export function assignAttributes(this: AttributeAssignment, newAttributes: unkno
   }
   if (isEmpty(newAttributes)) return;
 
+  const assign = (): unknown =>
+    this._assignAttributes(this.sanitizeForMassAssignment(newAttributes));
+  if (capture == null) return assignSynchronously(this, "assignAttributes", assign);
+
   const outer = this[assigningSynchronously];
-  this[assigningSynchronously] = capture == null;
+  this[assigningSynchronously] = false;
   try {
-    const assigned = this._assignAttributes(this.sanitizeForMassAssignment(newAttributes));
-    if (capture == null) {
-      assertAssignedSynchronously(assigned, "assignAttributes");
-    } else if (assigned instanceof Promise) {
-      capture.assigned = assigned;
-    }
+    const assigned = assign();
+    if (assigned instanceof Promise) capture.assigned = assigned;
   } finally {
     this[assigningSynchronously] = outer;
   }
@@ -154,13 +154,21 @@ export function synchronousAssignmentError(methodName: string): RuntimeError {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-export function assertAssignedSynchronously(pending: unknown, methodName: string): void {
-  if (!(pending instanceof Promise)) return;
-  const error = synchronousAssignmentError(methodName);
-  pending.catch((reason: unknown) => {
-    error.cause = reason;
-  });
-  throw error;
+export function assignSynchronously(self: object, methodName: string, assign: () => unknown): void {
+  const record = self as Pick<AttributeAssignment, typeof assigningSynchronously>;
+  const outer = record[assigningSynchronously];
+  record[assigningSynchronously] = true;
+  try {
+    const pending = assign();
+    if (!(pending instanceof Promise)) return;
+    const error = synchronousAssignmentError(methodName);
+    pending.catch((reason: unknown) => {
+      error.cause = reason;
+    });
+    throw error;
+  } finally {
+    record[assigningSynchronously] = outer;
+  }
 }
 
 /**

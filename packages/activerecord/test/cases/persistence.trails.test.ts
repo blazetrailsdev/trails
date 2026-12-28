@@ -35,6 +35,23 @@ describe("PersistenceTest (trails)", () => {
     expect((await Topic.find(t2.id)).title).toBe("y");
   });
 
+  it("updateAttribute awaits a class's own async writer", async () => {
+    class AsyncWriterTopic extends Topic {
+      async setTitle(title: string): Promise<void> {
+        await Promise.resolve();
+        this.title = `written ${title}`;
+      }
+      "title="(title: string): Promise<void> {
+        return this.setTitle(title);
+      }
+    }
+    const topic = (await Topic.find(1)).becomes(AsyncWriterTopic);
+    await topic.updateAttribute("title", "once");
+    expect((await Topic.find(1)).title).toBe("written once");
+    await topic.updateAttributeBang("title", "twice");
+    expect((await Topic.find(1)).title).toBe("written twice");
+  });
+
   it("an unknown key in a touch option raises ArgumentError", async () => {
     const topic = await Topic.find(1);
     const options = { tiem: RubyTime.utc(2024, 3, 31) } as TouchAllOptions;

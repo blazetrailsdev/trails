@@ -32,7 +32,10 @@ import {
   sanitizeForMassAssignment as sanitizeForbiddenAttributes,
 } from "@blazetrails/activemodel";
 import { PredicateBuilder } from "./predicate-builder.js";
-import { DeferredIdsNotIn } from "./predicate-builder/deferred-distinct-pk-in.js";
+import {
+  deferUntilSchemaLoads,
+  DeferredIdsNotIn,
+} from "./predicate-builder/deferred-distinct-pk-in.js";
 import { ActiveRecord } from "../namespaces.js";
 import { defaultValue } from "../type.js";
 import {
@@ -1203,13 +1206,31 @@ function excludingBang<R extends QueryMethodsHost>(this: R, records: unknown[]):
     ? new Nodes.Grouping(pk.map((col) => arelTable.get(col)))
     : arelTable.get(pk);
   const literalIds = literalRecords.map((r) => (r instanceof ActiveRecord.Base ? r.id : r));
-  let relation = this.model.unscoped().merge(deferredRelations[0]);
-  if (Array.isArray(pk) || relation.selectValues.length > 0) {
-    relation = relation.reselect(...[pk].flat().map((col) => relation.table.get(col)));
+  const inlineSubqueryOf = (records: any): ArelNode => {
+    let relation = this.model.unscoped().merge(records);
+    if (Array.isArray(pk) || relation.selectValues.length > 0) {
+      relation = relation.reselect(...[pk].flat().map((col) => relation.table.get(col)));
+    }
+    return (this.predicateBuilder.build(attribute as Arel.Attribute, relation) as Nodes.In)
+      .right as ArelNode;
+  };
+  let inlineSubquery = inlineSubqueryOf(deferredRelations[0]);
+  if (deferredRelations.length > 1 || literalIds.length > 0) {
+    const { table } = this.model.unscoped();
+    const key = Array.isArray(pk)
+      ? new Nodes.Grouping(pk.map((col) => table.get(col)))
+      : table.get(pk);
+    const excluded: Nodes.Node[] = deferredRelations.map(
+      (records) => new Nodes.In(key, inlineSubqueryOf(records)),
+    );
+    if (literalIds.length > 0) {
+      const ids = this.model.unscoped().where(new Map([[pk, literalIds]]));
+      excluded.push(ids.whereClause.ast as Nodes.Node);
+    }
+    inlineSubquery = inlineSubqueryOf(
+      this.model.unscoped().where(new Nodes.Grouping(new Nodes.Or(excluded))),
+    );
   }
-  const inlineSubquery = (
-    this.predicateBuilder.build(attribute as Arel.Attribute, relation) as Nodes.In
-  ).right as ArelNode;
   this.whereClause = this.whereClause.plus(
     new WhereClause([
       new DeferredIdsNotIn(attribute, inlineSubquery, [
@@ -1848,24 +1869,26 @@ export function arelColumn(
   const fromClause = this.fromClause;
   const from = fromClause?.name || fromClause?.value;
 
-  if (
-    Object.hasOwn(modelClass.columnsHash(), name) &&
-    (!from || isTableNameMatches.call(this, from))
-  ) {
-    const table: any = this.table;
-    return table.get(name);
-  }
   const dotMatch = name.match(/^(?<table>(?:\w+\.)?\w+)\.(?<column>\w+)$/);
-  if (dotMatch) {
-    return arelColumnWithTable.call(this, dotMatch.groups!.table, dotMatch.groups!.column);
-  }
-  if (fallback) return fallback(name);
-  if (Arel.arelNode(field)) return field;
-  if (isSymbol)
-    return Arel.sql(modelClass.adapterClass().quoteTableName(field as string), {
-      retryable: true,
-    });
-  return Arel.sql(field as string);
+  return deferUntilSchemaLoads(this.predicateBuilder.table, name, field, (field) => {
+    if (
+      Object.hasOwn(modelClass.columnsHash(), name) &&
+      (!from || isTableNameMatches.call(this, from))
+    ) {
+      const table: any = this.table;
+      return table.get(name);
+    }
+    if (dotMatch) {
+      return arelColumnWithTable.call(this, dotMatch.groups!.table, dotMatch.groups!.column);
+    }
+    if (fallback) return fallback(name);
+    if (Arel.arelNode(field)) return field;
+    if (isSymbol)
+      return Arel.sql(modelClass.adapterClass().quoteTableName(field as string), {
+        retryable: true,
+      });
+    return Arel.sql(field as string);
+  });
 }
 
 /** @internal */
@@ -2014,9 +2037,10 @@ export function buildSelect(this: QueryMethodsHost, arel: any): void {
   if (any(this.selectValues)) {
     arel.project(...arelColumns.call(this, this.selectValues));
   } else if (
-    any(this.model.ignoredColumns) ||
-    this.model.enumerateColumnsInSelectStatements ||
-    any(this.model.onlyColumns)
+    (any(this.model.ignoredColumns) ||
+      this.model.enumerateColumnsInSelectStatements ||
+      any(this.model.onlyColumns)) &&
+    any(this.model.columnNames())
   ) {
     arel.project(...this.model.columnNames().map((field: string) => this.table.get(field)));
   } else {

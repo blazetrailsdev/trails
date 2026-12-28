@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { EncryptedAttributeType } from "../../../lib/encryption/encrypted-attribute-type.js";
+import { Scheme, type SchemeOptions } from "../../../lib/encryption/scheme.js";
 import { Decryption } from "../../../lib/encryption/errors.js";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import type { EncryptorLike } from "../../../lib/encryption/encryptor.js";
@@ -9,6 +10,31 @@ import { Encryption } from "./helper.js";
 import { fixtures } from "../../support/use-fixtures.js";
 
 fixtures([]);
+
+describe("ActiveRecord::Encryption::EncryptableRecord#encrypts previous", () => {
+  it("builds a Scheme from a scheme-options object or from an array of them", () => {
+    const schemesFor = (previous: SchemeOptions | SchemeOptions[]) => {
+      class PreviousBook extends Base {
+        static override tableName = "books";
+        static {
+          this.encrypts("name", { deterministic: true, previous });
+        }
+      }
+      return (PreviousBook.typeForAttribute("name") as EncryptedAttributeType).scheme
+        .previousSchemes;
+    };
+
+    const [scheme, ...rest] = schemesFor({ deterministic: false });
+    expect(scheme).toBeInstanceOf(Scheme);
+    expect(scheme.isDeterministic()).toBe(false);
+    expect(rest).toEqual([]);
+    expect(
+      schemesFor([{ deterministic: true }, { deterministic: false }]).map((s) =>
+        s.isDeterministic(),
+      ),
+    ).toEqual([true, false]);
+  });
+});
 
 class TestEncryptor implements EncryptorLike {
   private ciphertextsByClearValue: Record<string, string>;

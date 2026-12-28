@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ValueType } from "@blazetrails/activemodel";
+import { Base } from "../../../lib/index.js";
+import { Comment } from "../../models/comment.js";
 import type { Relation } from "@blazetrails/activerecord";
 import { Collectors, type Nodes } from "@blazetrails/arel";
 import type { QueryAttribute } from "../../../lib/relation/query-attribute.js";
@@ -7,7 +10,7 @@ import { fixtures } from "../../support/use-fixtures.js";
 import { Post } from "../../models/post.js";
 
 describe("a relation built before its model's schema loads", () => {
-  fixtures(["posts"]);
+  fixtures(["posts", "comments"]);
 
   beforeEach(async () => {
     await Post.connectionPool().schemaCache.clearDataSourceCacheBang("posts");
@@ -79,6 +82,66 @@ describe("a relation built before its model's schema loads", () => {
   it("finds no row for a value out of the column's range", async () => {
     const cold = Post.where({ author_id: 2n ** 70n });
     expect(await cold).toEqual([]);
+  });
+
+  it("qualifies the order and select columns as a loaded one does", async () => {
+    const build = () =>
+      Post.where({ author_id: "1" }).order({ id: "asc" }).order(":title").select("body", "id");
+    const cold = build();
+    const colds = await cold;
+    const warm = build();
+    expect(warm.toSql()).toMatch(/ORDER BY ["`]posts["`]\.["`]id["`] ASC/);
+    expect(cold.toSql()).toBe(warm.toSql());
+    expect(colds.map((post) => post.id)).toEqual((await warm).map((post) => post.id));
+  });
+
+  it("loads the schema of another cold model in a subquery and an association condition", async () => {
+    const cool = async () => {
+      for (const klass of [Post, Comment]) {
+        await klass.connectionPool().schemaCache.clearDataSourceCacheBang(klass.tableName!);
+        klass.reloadSchemaFromCache();
+      }
+    };
+    const builds = [
+      () => Post.where({ id: Comment.where({ post_id: "1" }).select("post_id") }),
+      () =>
+        Post.joins(":comments")
+          .where({ comments: { post_id: "1" } })
+          .order("id"),
+    ];
+    for (const build of builds) {
+      await cool();
+      const cold = build();
+      await cold;
+      expect((await binds(cold))[0]).toBe(1);
+      expect(Object.keys(Comment.columnsHash())).not.toEqual([]);
+      expect(cold.toSql()).toBe(build().toSql());
+    }
+  });
+
+  it("asks a loaded type whether it forces equality", async () => {
+    class ForcedType extends ValueType {
+      override isForceEquality(value: unknown): boolean {
+        return Array.isArray(value);
+      }
+      override serialize(value: unknown): unknown {
+        return JSON.stringify(value);
+      }
+    }
+    class ForcedPost extends Base {
+      static {
+        this.tableName = "posts";
+        this.attribute("body", new ForcedType());
+      }
+    }
+    ForcedPost.reloadSchemaFromCache();
+    const type = vi.spyOn(ForcedPost.predicateBuilder.table, "type");
+    type.mockReturnValue(new ValueType());
+    const cold = ForcedPost.where({ body: ["a", "b"] });
+    type.mockRestore();
+    await ForcedPost.loadSchema();
+    expect(cold.toSql()).toBe(ForcedPost.where({ body: ["a", "b"] }).toSql());
+    expect(cold.toSql()).toMatch(/= '\[/);
   });
 
   it.each([

@@ -355,7 +355,7 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
       'attribute("score", "integer", { default: 0 })',
       'aliasAttribute("head_line", "title")',
       'attrReadonly("slug", "kind")',
-      'acceptsNestedAttributesFor("comments", { rejectIf: "all_blank" })',
+      'acceptsNestedAttributesFor("comments", { rejectIf: "allBlank" })',
       'validates("slug", "title", { format: { with: /^[0-9a-fA-F\\-]+$/iu }, length: { in: new Range(1, 30) } })',
       'validatesNumericalityOf("score", { in: new Range(0, 10, true) })',
     ]) {

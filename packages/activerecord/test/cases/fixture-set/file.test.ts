@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { File as RubyFile } from "@blazetrails/ruby-compat/file";
+import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 
 import { File } from "../../../lib/fixture-set/file.js";
@@ -52,7 +53,7 @@ describe("FixtureSet", () => {
 
     it("values", () => {
       File.open(RubyFile.join(YAML_FIXTURES_ROOT, "accounts.yml"), (fh) => {
-        expect([...fh].map(([, row]) => (row as Record<string, unknown>)["id"]).sort()).toEqual([
+        expect([...fh].map(([, row]) => (row as Hash<string, unknown>).get("id")).sort()).toEqual([
           1, 2, 3, 4, 5, 6,
         ]);
       });
@@ -108,8 +109,8 @@ describe("FixtureSet", () => {
         };
       const yaml = "one:\n  name: <%= fixtureHelper() %>\n";
       tmpYaml(["curious", "yml"], yaml, (t) => {
-        const golden = [["one", { name: "Fixture helper" }]];
-        expect(File.open(t.path()!, (fh) => [...fh])).toEqual(golden);
+        const golden = [["one", new Map<string, unknown>([["name", "Fixture helper"]])]];
+        expect(File.open(t.path()!, (fh) => [...fh])).toEqualRuby(golden);
       });
       delete (FixtureSet.contextClass.prototype as Record<string, unknown>)["fixtureHelper"];
     });
@@ -138,18 +139,18 @@ describe("FixtureSet", () => {
       const golden = [
         [
           "one",
-          {
-            ActiveRecord: "constant",
-            ActiveRecord_FixtureSet: "constant",
-            FixtureSet: null,
-            ActiveRecord_FixtureSet_File: "constant",
-            File: "File",
-          },
+          new Map<string, unknown>([
+            ["ActiveRecord", "constant"],
+            ["ActiveRecord_FixtureSet", "constant"],
+            ["FixtureSet", null],
+            ["ActiveRecord_FixtureSet_File", "constant"],
+            ["File", "File"],
+          ]),
         ],
       ];
 
       tmpYaml(["curious", "yml"], yaml, (t) => {
-        expect(File.open(t.path()!, (fh) => [...fh])).toEqual(golden);
+        expect(File.open(t.path()!, (fh) => [...fh])).toEqualRuby(golden);
       });
     });
 

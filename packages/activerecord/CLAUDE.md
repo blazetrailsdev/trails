@@ -44,8 +44,10 @@ counterpart for:
   `RangeHandler#call` (`relation/predicate_builder/range_handler.rb:12-16`) read
   the column's type, which Ruby reflects in line. On a cold model trails answers
   a Proxy over what the Rails body builds, and builds it again once the schema
-  loads. `_materializeDeferredDistinctPkPredicates` loads
-  the relation's own model on the way to SQL. Ruled by the operator on
+  loads. The same answer covers an order column (`arelColumn`) and a type asked
+  whether it forces equality (`PredicateBuilder#build`).
+  `_materializeDeferredDistinctPkPredicates` loads the relation's own model,
+  and any other cold model a predicate names, on the way to SQL. Ruled by the operator on
   2026-12-27, over raising on a cold build.
 - **The synchronous eager builders behind `toSql`** — `Relation#toSql`,
   `_buildEagerOperandManager`, `_applyEagerJoinDependency`,
@@ -92,10 +94,13 @@ return type.
   close; `with_exclusively_acquired_all_connections`, because
   `checkout_for_exclusive_access` (`:802-820`) awaits `checkout` inside the
   monitor as Rails' `attempt_to_checkout_all_existing_connections` (`:753-800`)
-  calls it.
-- **Not wrapped**: `connections` (`:443`) and the queue's `synchronize`
-  (`connection_pool/queue.rb:95-96`, a bare `block()` in `queue.ts`): no
-  `await`, and `connections` is a synchronous reader in Rails. Nor are
+  calls it. So is `Queue#poll` with a timeout: `wait_poll`
+  (`connection_pool/queue.rb:119-147`) awaits the condition variable, which
+  gives the monitor up for the wait and takes it back before
+  `remove if any?` (`:134`) reads the queue.
+- **Not wrapped**: `connections` (`:443`) and the queue's other
+  `synchronize` calls (`connection_pool/queue.rb:95-96`, a bare `block()` in
+  `queue.ts`): no `await`, and `connections` is a synchronous reader in Rails. Nor are
   `checkout_for_maintenance`, `return_from_maintenance` and
   `try_to_queue_for_background_connection`, whose bodies have no `await`.
   Likewise

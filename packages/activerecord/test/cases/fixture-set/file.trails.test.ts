@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { File as RubyFile } from "@blazetrails/ruby-compat/file";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { ConfigurationFile } from "@blazetrails/activesupport/configuration-file";
@@ -24,10 +25,30 @@ describe("FixtureSet::File ordered maps (trails)", () => {
   it("accepts a !!omap document and keeps its entry order", () => {
     const yaml = "--- !!omap\n- two:\n    name: b\n- one:\n    name: a\n";
     tmpYaml(["omap", "yml"], yaml, (t) => {
-      expect(File.open(t.path()!, (fh) => [...fh])).toEqual([
-        ["two", { name: "b" }],
-        ["one", { name: "a" }],
+      expect(File.open(t.path()!, (fh) => [...fh])).toEqualRuby([
+        ["two", new Map<string, unknown>([["name", "b"]])],
+        ["one", new Map<string, unknown>([["name", "a"]])],
       ]);
+    });
+  });
+
+  it("answers a YAML row as the Hash the parser built, and a config row from one", () => {
+    const yaml = "_fixture:\n  model_class: Account\n  ignore: [a]\none:\n  name: a\n";
+    tmpYaml(["rows", "yml"], yaml, (t) => {
+      File.open(t.path()!, (fh) => {
+        expect([...fh]).toEqualRuby([["one", new Map<string, unknown>([["name", "a"]])]]);
+        expect(([...fh][0] as [string, unknown])[1]).toBeInstanceOf(Hash);
+        expect(fh.modelClass).toBe("Account");
+        expect(fh.ignoredFixtures).toEqual(["a"]);
+      });
+    });
+  });
+
+  it("rejects an unknown key in a YAML config row", () => {
+    tmpYaml(["config", "yml"], "_fixture:\n  bogus: 1\none:\n  name: a\n", (t) => {
+      expect(() => File.open(t.path()!, (fh) => fh.modelClass)).toThrow(
+        /Invalid `_fixture` section: Unknown key/,
+      );
     });
   });
 

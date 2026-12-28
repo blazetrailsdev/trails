@@ -255,8 +255,8 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   async supportsExpressionIndex(): Promise<boolean> {
     return true;
   }
-  isRequiresReloading(): boolean {
-    return false;
+  override requiresReloading(): boolean {
+    return true;
   }
   /** @internal */
   _connectionParameters: SQLite3ConnectionParameters;
@@ -490,6 +490,10 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     newName: string,
     options: Record<string, unknown> = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     if (options._usesLegacyTableName == null || options._usesLegacyTableName === false) {
       this.validateTableLengthBang(newName);
     }
@@ -505,8 +509,12 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     tableName: string,
     columnName: string,
     type: string,
-    options?: Record<string, unknown>,
+    options: Record<string, unknown> = {},
   ): Promise<unknown> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     if (isInvalidAlterTableType(type, options ?? {})) {
       return this.alterTable(tableName, undefined, undefined, undefined, (definition) => {
         definition.column(columnName, type, options ?? {});
@@ -516,11 +524,17 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   }
 
   /** @inventedArm clearDataSourceCacheBang — PERMANENT */
-  async removeColumn(tableName: string, columnName: string, _type?: string): Promise<void> {
-    await this.schemaCache.clearDataSourceCacheBang(tableName);
-    if (columnName === undefined) {
-      throw new ArgumentError("wrong number of arguments (given 1, expected 2..3)");
+  async removeColumn(
+    tableName: string,
+    columnName: string,
+    _type?: string,
+    _options: { ifExists?: boolean } = {},
+  ): Promise<void> {
+    if (arguments.length < 2 || arguments.length > 4 || !isPlainObject(_options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 3);
     }
+    await this.schemaCache.clearDataSourceCacheBang(tableName);
     await this.alterTable(tableName, undefined, undefined, undefined, (definition) => {
       definition.removeColumn(columnName);
       deleteForeignKeysForColumns(definition, [columnName]);
@@ -578,8 +592,12 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     tableName: string,
     columnName: string,
     type: string,
-    options?: Record<string, unknown>,
+    options: Record<string, unknown> = {},
   ): Promise<void> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     await this.schemaCache.clearDataSourceCacheBang(tableName);
     await this.alterTable(tableName, undefined, undefined, undefined, (definition) => {
       definition.changeColumn(columnName, type, options ?? {});
@@ -596,7 +614,11 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     await this.renameColumnIndexes(tableName, column.name, newColumnName);
   }
 
-  async addTimestamps(tableName: string, options?: Record<string, unknown>): Promise<void> {
+  async addTimestamps(tableName: string, options: Record<string, unknown> = {}): Promise<void> {
+    if (arguments.length > 2 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 1);
+    }
     options = { ...options };
     if (options["null"] == null) options["null"] = false;
 
@@ -615,6 +637,10 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
     refName: string,
     options: AddReferenceOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     return super.addReference(tableName, refName, { type: "integer", ...options });
   }
 

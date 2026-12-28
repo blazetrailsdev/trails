@@ -24,6 +24,24 @@ describe("excluding deferred arm (trails)", () => {
     expect((attribute.relation as Nodes.TableAlias).name).toBe("p");
   });
 
+  it("nested as a subquery, excludes the ids of every argument", async () => {
+    const [first, second, third] = await Post.order("id").limit(3);
+    const q1 = Post.where({ id: first.id });
+    const q2 = Post.where({ id: second.id });
+    const all = (await Post.order("id")).map((post) => post.id);
+    const nested = async (excluded: unknown) =>
+      (await Post.where({ id: excluded }).order("id")).map((post) => post.id);
+
+    expect(await nested(Post.excluding(q1, q2))).toEqual(
+      all.filter((id) => id !== first.id && id !== second.id),
+    );
+    expect(await nested(Post.excluding(q1, third))).toEqual(
+      all.filter((id) => id !== first.id && id !== third.id),
+    );
+    expect(await nested(Post.excluding(q1, q2, third))).toEqual(all.slice(3));
+    expect(await Post.excluding(q1, q2, third).order("id").ids()).toEqual(all.slice(3));
+  });
+
   it("materializes a loaded relation argument to literal ids", async () => {
     const loaded = await Post.where({ title: "Welcome to the weblog" }).load();
     const sql = Post.excluding(loaded).toSql();
@@ -66,6 +84,20 @@ describe("excluding a model with a composite primary key (trails)", () => {
     const ids = (await relation).map((record) => record.id);
     expect(ids).toHaveLength((await CpkBook.count()) - 1);
     expect(ids).not.toContainEqual(book.id);
+  });
+
+  it("nested as a subquery, excludes the ids of every argument", async () => {
+    const { CpkBook } = await import("../models/cpk.js");
+    const [first, second, third, ...rest] = await CpkBook.order("id");
+    const by = (book: typeof first) =>
+      CpkBook.where(new Map([[["author_id", "id"], [book.id as unknown[]]]]));
+    const nested = async (excluded: ReturnType<typeof CpkBook.excluding>) =>
+      (await CpkBook.where({ id: excluded.select("id") }).order("id")).map((book) => book.id);
+    const without = (...books: (typeof first)[]) =>
+      [first, second, third, ...rest].filter((b) => !books.includes(b)).map((b) => b.id);
+
+    expect(await nested(CpkBook.excluding(by(first), by(second)))).toEqual(without(first, second));
+    expect(await nested(CpkBook.excluding(by(first), third))).toEqual(without(first, third));
   });
 
   it("selects only the key columns of a relation that has its own select", async () => {

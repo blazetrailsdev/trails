@@ -147,6 +147,21 @@ ActiveRecord.Encryption.configure({
 });
 ```
 
+To cover one attribute only, pass `previous` to `encrypts`. It takes one set of
+options or an array of them:
+
+```ts
+import { Base } from "@blazetrails/activerecord";
+
+class Article extends Base {
+  declare title: string;
+
+  static {
+    this.encrypts("title", { deterministic: true, previous: { deterministic: false } });
+  }
+}
+```
+
 Deterministic queries also match ciphertext produced by previous
 deterministic schemes, so lookups keep finding older rows.
 

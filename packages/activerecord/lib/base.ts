@@ -100,7 +100,7 @@ import {
 } from "./callbacks.js";
 import {
   type PermittedAttributes,
-  assertAssignedSynchronously,
+  assignSynchronously,
   type DirtyOptions,
 } from "@blazetrails/activemodel";
 import * as Inheritance from "./inheritance.js";
@@ -2301,7 +2301,7 @@ for (const [name, fn] of [
       return _attributes.call(this);
     },
     set(this: Base, attrs: Record<string, unknown>) {
-      assertAssignedSynchronously(this.setAttributes(attrs), "attributes=");
+      assignSynchronously(this, "attributes=", () => this.setAttributes(attrs));
     },
     configurable: true,
     enumerable: false,

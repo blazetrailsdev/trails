@@ -1,5 +1,9 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File as RubyFile } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import {
+  DuplicateMigrationVersionError,
   MigrationContext,
   Migrator,
   InvalidMigrationTimestampError,
@@ -35,6 +39,25 @@ describe("MigrationContext", () => {
       [2, "WeNeedReminders"],
       [3, "InnocentJointable"],
     ]);
+  });
+
+  it("migrations leaves out the declaration file tsc emits beside a compiled migration", async () => {
+    const dir = Dir.mktmpdir();
+    try {
+      RubyFile.write(`${dir}/1_a.js`, "");
+      RubyFile.write(`${dir}/1_a.d.ts`, "");
+      const context = new MigrationContext(
+        [dir],
+        new NullSchemaMigration(),
+        new NullInternalMetadata(),
+      );
+      expect(context.migrations.map((m) => [m.version, m.name])).toEqual([[1, "A"]]);
+      expect(
+        () => new Migrator("up", context.migrations, null as never, null as never),
+      ).not.toThrow(DuplicateMigrationVersionError);
+    } finally {
+      FileUtils.rmRf(dir);
+    }
   });
 
   it("migrations merges every path it was given, sorted by version", () => {
@@ -159,6 +182,11 @@ describe("MigrationContext connected surface", () => {
     if (await adapter.columnExists("people", "last_name")) {
       await adapter.removeColumn("people", "last_name");
     }
+  });
+
+  it("connection answers the migration connection", async () => {
+    const { connection } = context as unknown as { connection: Promise<unknown> };
+    expect(await connection).toBe(await Base.leaseConnection());
   });
 
   it("getAllVersions reads the versions recorded for this context", async () => {

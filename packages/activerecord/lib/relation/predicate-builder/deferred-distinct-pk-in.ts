@@ -1,10 +1,14 @@
 import type * as Arel from "@blazetrails/arel";
-import { Nodes, type ArelNode } from "@blazetrails/arel";
+import { arelNode, Nodes, TreeManager, type ArelNode } from "@blazetrails/arel";
 import type { Relation } from "../../relation.js";
 import type { Base } from "../../base.js";
-import { deepDup } from "@blazetrails/activesupport";
+import { deepDup, isPlainObject } from "@blazetrails/activesupport";
 import { Substitute } from "../../statement-cache.js";
 import type { TableMetadata } from "../../table-metadata.js";
+import { ActiveRecord } from "../../namespaces.js";
+import { FromClause } from "../from-clause.js";
+import { QueryAttribute } from "../query-attribute.js";
+import { WhereClause } from "../where-clause.js";
 
 type DeferredIds = { ids(): unknown[] | Promise<unknown[]> };
 
@@ -80,6 +84,40 @@ export class DeferredIdsNotIn extends Nodes.NotIn {
   }
 }
 
+const awaitingSchema = new WeakMap<object, typeof Base>();
+const coldModels = new Set<typeof Base>();
+
+const isColdModel = (klass: typeof Base): boolean => Object.keys(klass.columnsHash()).length === 0;
+
+/** @noRailsEquivalent PERMANENT */
+export function modelsAwaitingSchema(relation: { _values: unknown }): (typeof Base)[] {
+  for (const klass of coldModels) if (!isColdModel(klass)) coldModels.delete(klass);
+  if (coldModels.size === 0) return [];
+
+  const found = new Set<typeof Base>();
+  const seen = new Set<unknown>();
+  const visit = (value: unknown): void => {
+    if (typeof value !== "object" || value === null || seen.has(value)) return;
+    seen.add(value);
+    const klass = awaitingSchema.get(value);
+    if (klass) found.add(klass);
+    if (value instanceof ActiveRecord.Relation) visit((value as Relation<Base>)._values);
+    else if (Array.isArray(value) || value instanceof Map) for (const v of value.values()) visit(v);
+    else if (
+      arelNode(value) ||
+      value instanceof TreeManager ||
+      value instanceof WhereClause ||
+      value instanceof FromClause ||
+      value instanceof QueryAttribute ||
+      isPlainObject(value)
+    ) {
+      for (const v of Object.values(value)) visit(v);
+    }
+  };
+  visit(relation._values);
+  return [...found].filter(isColdModel);
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function deferUntilSchemaLoads<V, T extends object>(
   table: TableMetadata,
@@ -87,11 +125,14 @@ export function deferUntilSchemaLoads<V, T extends object>(
   value: V,
   build: (value: V) => T,
 ): T {
-  const isCold = (): boolean =>
-    table.hasColumn(columnName) === false && Object.keys(table.klass!.columnsHash()).length === 0;
+  const isCold = (): boolean => table.hasColumn(columnName) === false && isColdModel(table.klass!);
   if (!isCold()) return build(value);
 
-  if (!(value instanceof Substitute) && !Object.isFrozen(value)) value = deepDup(value);
+  if (Array.isArray(value)) {
+    value = value.map((v) => (v instanceof ActiveRecord.Base! ? v : deepDup(v))) as V;
+  } else if (!(value instanceof Substitute) && !Object.isFrozen(value)) {
+    value = deepDup(value);
+  }
   let node = build(value);
   let cold = true;
   const built = (): T => {
@@ -102,7 +143,7 @@ export function deferUntilSchemaLoads<V, T extends object>(
     return node;
   };
 
-  return new Proxy({} as T, {
+  const deferred = new Proxy({} as T, {
     get: (_, name) => Reflect.get(built(), name),
     set: (_, name, assigned) => Reflect.set(built(), name, assigned),
     has: (_, name) => Reflect.has(built(), name),
@@ -114,4 +155,7 @@ export function deferUntilSchemaLoads<V, T extends object>(
     },
     getPrototypeOf: () => Reflect.getPrototypeOf(built()),
   });
+  coldModels.add(table.klass!);
+  awaitingSchema.set(deferred, table.klass!);
+  return deferred;
 }

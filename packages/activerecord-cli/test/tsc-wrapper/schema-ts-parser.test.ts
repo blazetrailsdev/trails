@@ -308,4 +308,25 @@ describe("parseSchemaDefinition", () => {
   it("is null for a file with no define block", () => {
     expect(parseSchemaDefinition("export const x = 1;", FILE)).toBeNull();
   });
+
+  it("raises on a schema that does not parse instead of answering part of it", () => {
+    const dump = (body: string) => `import { Schema } from "@blazetrails/activerecord";
+await Schema.get(8).define({}, async (ctx) => {
+  await ctx.createTable("users", {}, (t) => {
+    t.integer("role");
+  });
+
+${body}
+});
+`;
+    expect(() => parseSchemaDefinition(dump("  # Could not dump table"), FILE)).toThrow(
+      new SyntaxError("db/schema.ts is not valid TypeScript"),
+    );
+    expect(() => parseSchemaDefinition(dump("  await ctx.createTable("), FILE)).toThrow(
+      SyntaxError,
+    );
+    expect(parseSchemaDefinition(dump("// Could not dump table"), FILE)?.statements).toHaveLength(
+      1,
+    );
+  });
 });

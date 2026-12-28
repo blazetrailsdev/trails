@@ -34,8 +34,6 @@ type PasswordExpirableClass = typeof Base & {
   withoutPasswordChangeRequested(): ReturnType<typeof Base.where>;
 };
 
-type PasswordExpirableRelation = PasswordExpirableClass & { model: PasswordExpirableClass };
-
 declare module "@blazetrails/devise/namespaces" {
   interface DeviseModels {
     PasswordExpirable?: typeof PasswordExpirable;
@@ -156,26 +154,26 @@ Concern.included.call(PasswordExpirable, null, function (this: PasswordExpirable
   this.scope("withoutPasswordChangeRequested", function (this: PasswordExpirableClass) {
     return this.where().not({ password_changed_at: null });
   });
-  this.scope("withExpiredPassword", function (this: PasswordExpirableRelation) {
-    if (!((this.model.expirePasswordAfter as unknown) instanceof rbCNumeric)) {
+  this.scope("withExpiredPassword", function (this: PasswordExpirableClass) {
+    if (!((this.expirePasswordAfter as unknown) instanceof rbCNumeric)) {
       throw new NoMethodError(
-        `undefined method 'seconds' for ${rbInspect(this.model.expirePasswordAfter)}`,
+        `undefined method 'seconds' for ${rbInspect(this.expirePasswordAfter)}`,
       );
     }
     return this.where(
       "password_changed_at is NULL OR password_changed_at < ?",
-      seconds(Number(this.model.expirePasswordAfter)).ago(),
+      seconds(Number(this.expirePasswordAfter)).ago(),
     );
   });
-  this.scope("withoutExpiredPassword", function (this: PasswordExpirableRelation) {
-    if (!((this.model.expirePasswordAfter as unknown) instanceof rbCNumeric)) {
+  this.scope("withoutExpiredPassword", function (this: PasswordExpirableClass) {
+    if (!((this.expirePasswordAfter as unknown) instanceof rbCNumeric)) {
       throw new NoMethodError(
-        `undefined method 'seconds' for ${rbInspect(this.model.expirePasswordAfter)}`,
+        `undefined method 'seconds' for ${rbInspect(this.expirePasswordAfter)}`,
       );
     }
     return this.withoutPasswordChangeRequested().where(
       "password_changed_at >= ?",
-      seconds(Number(this.model.expirePasswordAfter)).ago(),
+      seconds(Number(this.expirePasswordAfter)).ago(),
     );
   });
   this.beforeSave(":updatePasswordChanged");

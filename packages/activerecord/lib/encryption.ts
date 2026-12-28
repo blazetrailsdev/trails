@@ -6,7 +6,9 @@ import { Configurable } from "./encryption/configurable.js";
 import { Contexts } from "./encryption/contexts.js";
 export { Cipher };
 
-export type EncryptsOptions = SchemeOptions;
+export type EncryptsOptions = Omit<SchemeOptions, "previousSchemes"> & {
+  previous?: SchemeOptions | SchemeOptions[] | null;
+};
 
 extend(Encryption, Configurable);
 include(Encryption, Configurable);

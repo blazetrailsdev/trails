@@ -613,6 +613,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     newName: string,
     options: Record<string, unknown> = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     if (options._usesLegacyTableName == null || options._usesLegacyTableName === false) {
       this.validateTableLengthBang(newName);
     }
@@ -650,6 +654,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
       ifNotExists?: boolean;
     } = {},
   ): Promise<unknown> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     await this.clearCacheBang();
     await super.addColumn(tableName, columnName, type, options);
     if ("comment" in options) {
@@ -664,6 +672,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     type: ColumnType,
     options: ColumnOptions & { using?: string; castAs?: string } = {},
   ): Promise<void> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     await this.schemaCache.clearDataSourceCacheBang(tableName);
     await this.clearCacheBang();
     const parts = await this.changeColumnForAlter(tableName, columnName, type, options);

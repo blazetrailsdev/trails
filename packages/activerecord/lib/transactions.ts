@@ -1,3 +1,4 @@
+import { loadSerializedAttributes } from "./type/serialized.js";
 import type { Base } from "./base.js";
 import type { Transaction } from "./transaction.js";
 
@@ -349,6 +350,7 @@ export function destroy<T>(this: Base, superFn: () => Promise<T>): Promise<T> {
 
 /**
  * @inventedArm ensureSchemaLoaded — PERMANENT
+ * @inventedArm loadSerializedAttributes — PERMANENT
  * @inventedArm if — PERMANENT
  * @inventedArm reverseMergeBang — PERMANENT
  */
@@ -359,11 +361,13 @@ export async function save<T>(this: Base, superFn: () => Promise<T>): Promise<T>
     this._builtBeforeSchemaLoad = false;
     this._attributes.reverseMergeBang(klass._defaultAttributes().deepDup());
   }
+  await loadSerializedAttributes(this);
   return withTransactionReturningStatus.call(this, superFn) as Promise<T>;
 }
 
 /**
  * @inventedArm ensureSchemaLoaded — PERMANENT
+ * @inventedArm loadSerializedAttributes — PERMANENT
  * @inventedArm if — PERMANENT
  * @inventedArm reverseMergeBang — PERMANENT
  */
@@ -374,6 +378,7 @@ export async function saveBang<T>(this: Base, superFn: () => Promise<T>): Promis
     this._builtBeforeSchemaLoad = false;
     this._attributes.reverseMergeBang(klass._defaultAttributes().deepDup());
   }
+  await loadSerializedAttributes(this);
   return withTransactionReturningStatus.call(this, superFn) as Promise<T>;
 }
 

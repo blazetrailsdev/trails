@@ -35,6 +35,8 @@ export class Content {
   declare static actionControllerRenderer: RenderingClassMethods["actionControllerRenderer"];
   declare static withRenderer: RenderingClassMethods["withRenderer"];
   declare static render: RenderingClassMethods["render"];
+  /** @noRailsEquivalent PERMANENT */
+  static readonly loadsAsync = true;
   declare static load: (content: unknown) => unknown;
   declare static dump: (content: unknown) => string | null | Promise<string | null>;
   declare static _load: (content: unknown) => unknown;

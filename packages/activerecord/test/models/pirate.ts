@@ -139,7 +139,7 @@ export class Pirate extends Base {
       "birdsWithProcCallbacks",
       { allowDestroy: true },
     );
-    this.acceptsNestedAttributesFor("birdsWithRejectAllBlank", { rejectIf: "all_blank" });
+    this.acceptsNestedAttributesFor("birdsWithRejectAllBlank", { rejectIf: "allBlank" });
 
     this.validates("catchphrase", { presence: true });
 

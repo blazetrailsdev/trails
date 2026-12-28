@@ -3,6 +3,7 @@ import {
   TopLevel as ClasspathTopLevel,
   classPathMismatches,
   defineConstants,
+  isClassPathPending,
 } from "../lib/classpath.js";
 import { ArgumentError } from "../lib/argument-error.js";
 import { RuntimeError } from "../lib/runtime-error.js";
@@ -284,5 +285,22 @@ describe("constSet over a class with nested classes", () => {
       }
     }
     expect(() => constSet(TopLevel, "NestGetterPolicy", NestGetterPolicy)).not.toThrow();
+  });
+});
+
+describe("isClassPathPending", () => {
+  it("is false for a named class that shares its short name with a pending path", () => {
+    const pending: { PendingNamesake?: unknown } = {};
+    defineConstants([[() => pending, "PendingNamesake", "PendingOwner::PendingNamesake"]]);
+    const Named = class PendingNamesake {};
+    const Unnamed = class PendingNamesake {};
+    constSet(TopLevel, "PendingNamesake", Named);
+
+    expect(isClassPathPending(Named)).toBe(false);
+    expect(isClassPathPending(Unnamed)).toBe(true);
+
+    pending.PendingNamesake = Unnamed;
+    expect(isClassPathPending(Unnamed)).toBe(false);
+    expect(rbModName(Unnamed)).toBe("PendingOwner::PendingNamesake");
   });
 });

@@ -63,6 +63,7 @@ import {
   Delegation,
   type ToSentenceOptions,
   type ToXmlOptions,
+  isClassAccessor,
 } from "./relation/delegation.js";
 import { ActiveRecord, Associations } from "./namespaces.js";
 import { Preloader } from "./associations/preloader.js";
@@ -99,6 +100,7 @@ import type { PreloadedBy } from "./associations/singular-association.js";
 import {
   DeferredIdsIn,
   DeferredIdsNotIn,
+  modelsAwaitingSchema,
 } from "./relation/predicate-builder/deferred-distinct-pk-in.js";
 import { AliasTracker } from "./associations/alias-tracker.js";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
@@ -297,6 +299,7 @@ const CLASS_SPECIFIC_RELATION_HANDLER: ProxyHandler<object> = {
           : enumerable([...records], args);
       };
     }
+    if (isClassAccessor(receiver.model, prop)) return receiver.methodMissing(prop);
     if (receiver.respondToMissing(prop, false)) {
       return (...args: unknown[]) => receiver.methodMissing(prop, ...args);
     }
@@ -1197,8 +1200,10 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     const from: unknown = this.fromClause.value;
     const deferredFrom = from instanceof Relation && from._isDeferredDistinctPkSubquery();
     const cold = !isSchemaLoaded.call(this._model);
+    const awaiting = modelsAwaitingSchema(this);
     if (
       !cold &&
+      awaiting.length === 0 &&
       !deferredFrom &&
       !predicates.some((node) => node instanceof DeferredIdsNotIn || node instanceof DeferredIdsIn)
     ) {
@@ -1206,6 +1211,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     }
     return (async () => {
       if (cold) await this._model.ensureSchemaLoaded();
+      for (const klass of awaiting) if (klass !== this._model) await klass.ensureSchemaLoaded();
       if (deferredFrom) {
         this._arel = null;
         this._fromLimitedIds = [from, await from._materializeDistinctPkIds()];

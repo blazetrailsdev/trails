@@ -137,6 +137,10 @@ export async function removeForeignKey(
   toTable: string | null = null,
   options: RemoveForeignKeyOptions = {},
 ): Promise<void> {
+  if (arguments.length > 3 || !isPlainObject(options)) {
+    // eslint-disable-next-line prefer-rest-params
+    checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+  }
   options = { ...options };
   if (
     rtest(hashDelete<unknown>(options as Record<string, unknown>, "ifExists")) &&
@@ -210,6 +214,11 @@ export async function removeCheckConstraint(
     ...options
   }: { name?: string; expression?: string; validate?: boolean; ifExists?: boolean } = {},
 ): Promise<void> {
+  // eslint-disable-next-line prefer-rest-params
+  if (arguments.length > 3 || !isPlainObject(arguments[2] ?? {})) {
+    // eslint-disable-next-line prefer-rest-params
+    checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+  }
   if (
     ifExists &&
     !(await this.checkConstraintExists(tableName, { expression: expression as string, ...options }))

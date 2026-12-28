@@ -6,6 +6,7 @@ import { Rational, ZeroDivisionError } from "./rational.js";
 import { rbBuiltinClassName, rbObjClassname } from "./object.js";
 import { FLOAT_DIG, rbFloatTypeP, rbIntegerTypeP } from "./numeric.js";
 import { RangeError as RbRangeError } from "./range-error.js";
+import { strNew } from "./string/bytes.js";
 import { num2long, stringValue } from "./string/support.js";
 
 const BASE_FIG = 9;
@@ -1048,6 +1049,7 @@ const INTERPRET_LOOSELY_REGEX =
  */
 export function toD(x: unknown, precision?: number): BigDecimal {
   if (typeof x === "string") return BigDecimal.interpretLoosely(x);
+  if (x instanceof Uint8Array) return BigDecimal.interpretLoosely(strNew(x));
   if (x == null) return new BigDecimal(0);
   if (x instanceof BigDecimal) return x;
   if (x instanceof Rational && precision === undefined) {

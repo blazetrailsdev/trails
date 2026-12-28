@@ -384,14 +384,7 @@ describe("SQLite adapter driver binding", () => {
   it("pool clearReloadableConnections drains an in-flight async-only close", async () => {
     const { driver, release, isClosed } = gatedCloseDriver();
     const poolConfig = await makePoolConfig(
-      () =>
-        new Proxy(new SQLite3Adapter({ database: ":memory:", engine: driver }), {
-          get(target, prop) {
-            if (prop === "requiresReloading") return () => true;
-            const value = Reflect.get(target, prop, target);
-            return typeof value === "function" ? value.bind(target) : value;
-          },
-        }),
+      () => new SQLite3Adapter({ database: ":memory:", engine: driver }),
     );
     const pool = new ConnectionPool(poolConfig);
     const conn = (await pool.checkout()) as unknown as SQLite3Adapter;

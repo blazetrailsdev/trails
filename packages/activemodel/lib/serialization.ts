@@ -124,6 +124,22 @@ export interface SerializeOptions {
 }
 
 export function readAttributeForSerialization(this: SerializationRecord, key: string): unknown {
+  const { _attributes } = this as { _attributes?: { isKey?(name: string): boolean } };
+  if (
+    _attributes?.isKey?.(key) &&
+    key in this &&
+    !Object.hasOwn(this, key) &&
+    !(key in Object.prototype)
+  ) {
+    let link = Object.getPrototypeOf(this) as object;
+    while (!Object.hasOwn(link, key)) link = Object.getPrototypeOf(link) as object;
+    if (typeof Object.getOwnPropertyDescriptor(link, key)!.value === "function") {
+      const { owner } = rbModInstanceMethod(this.constructor as never, key);
+      if (!(typeof owner === "function" && this instanceof owner)) {
+        return (this as unknown as { attribute(name: string): unknown }).attribute(key);
+      }
+    }
+  }
   return rbFSend(this, key);
 }
 
@@ -137,15 +153,7 @@ export function serializableAttributes(
   this: SerializationRecord,
   attributeNames: readonly string[],
 ): Record<string, unknown> {
-  const readable = attributeNames.filter((n) => {
-    if (Object.hasOwn(this, n) || !(n in this) || n in Object.prototype) return true;
-    let link = Object.getPrototypeOf(this) as object;
-    while (!Object.hasOwn(link, n)) link = Object.getPrototypeOf(link) as object;
-    if (typeof Object.getOwnPropertyDescriptor(link, n)!.value !== "function") return true;
-    const { owner } = rbModInstanceMethod(this.constructor as never, n);
-    return typeof owner === "function" && this instanceof owner;
-  });
-  return indexWith(readable, (n) => this.readAttributeForSerialization(n));
+  return indexWith(attributeNames, (n) => this.readAttributeForSerialization(n));
 }
 
 /** @internal */

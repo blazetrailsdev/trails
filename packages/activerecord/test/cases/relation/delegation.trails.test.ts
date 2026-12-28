@@ -513,3 +513,36 @@ describe("Relation#each with an async block", () => {
     expect(log).toEqual(ids.flatMap((id) => [`start ${id}`, `end ${id}`]));
   });
 });
+
+describe("a class accessor read through a relation", () => {
+  const answer = () => "answered";
+  class AccessorPost extends Post {
+    static limitSetting = 5;
+    static absent: unknown = null;
+    static get scopedCount(): string {
+      return this.all().toSql();
+    }
+    static get callback() {
+      return answer;
+    }
+    static asMethod(): string {
+      return this.all().toSql();
+    }
+  }
+  const relation = () =>
+    AccessorPost.where({ title: "scoped" }) as unknown as Record<string, unknown> & {
+      asMethod(): string;
+      toSql(): string;
+    };
+
+  it("answers the value of a data property and of a getter, read inside the scope", () => {
+    expect(relation().limitSetting).toBe(5);
+    expect(relation().absent).toBeNull();
+    expect(relation().scopedCount).toBe(relation().toSql());
+  });
+
+  it("answers a getter's function as its value, and a method as a function in the scope", () => {
+    expect(relation().callback).toBe(answer);
+    expect(relation().asMethod()).toBe(relation().toSql());
+  });
+});

@@ -324,9 +324,9 @@ export abstract class SchemaDumper {
       stream.print(tbl.string());
     } catch (e) {
       stream.puts(
-        `# Could not dump table ${JSON.stringify(table)} because of following ${rbObjClassname(e)}`,
+        `// Could not dump table ${JSON.stringify(table)} because of following ${rbObjClassname(e)}`,
       );
-      stream.puts(`#   ${(e as Error).message}`);
+      stream.puts(`//   ${(e as Error).message}`);
       stream.puts();
     } finally {
       this.tableName = undefined;

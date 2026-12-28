@@ -1,5 +1,5 @@
 import { IsolatedExecutionState } from "@blazetrails/activesupport";
-import { assertAssignedSynchronously } from "@blazetrails/activemodel";
+import { assignSynchronously } from "@blazetrails/activemodel";
 import { constSet, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { ActiveRecord, Scoping } from "./namespaces.js";
 import { isSchemaLoaded } from "./model-schema.js";
@@ -119,9 +119,8 @@ export function populateWithCurrentScopeAttributes(this: ScopingHost): void {
     );
   }
   if (Object.keys(attributes).length !== 0) {
-    assertAssignedSynchronously(
+    assignSynchronously(this, "populateWithCurrentScopeAttributes", () =>
       this._assignAttributes(attributes),
-      "populateWithCurrentScopeAttributes",
     );
   }
 }

@@ -446,20 +446,15 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   async removeColumn(
-    tableName: string,
-    columnName: string,
-    typeOrOptions?: ColumnType | ColumnOptions,
-    options?: ColumnOptions,
+    ...args: [
+      tableName: string,
+      columnName: string,
+      typeOrOptions?: ColumnType | ColumnOptions,
+      options?: ColumnOptions,
+    ]
   ): Promise<void> {
-    const type = typeof typeOrOptions === "string" ? typeOrOptions : undefined;
-    const opts = typeof typeOrOptions === "object" ? typeOrOptions : options;
-    if (opts !== undefined) {
-      await this.methodMissing("removeColumn", tableName, columnName, type, opts);
-    } else if (type !== undefined) {
-      await this.methodMissing("removeColumn", tableName, columnName, type);
-    } else {
-      await this.methodMissing("removeColumn", tableName, columnName);
-    }
+    if (args.length === 3 && isPlainObject(args[2])) args.splice(2, 0, undefined);
+    await this.methodMissing("removeColumn", ...args);
   }
 
   async renameColumn(tableName: string, oldName: string, newName: string): Promise<void> {
@@ -489,15 +484,9 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   async renameTable(
-    oldName: string,
-    newName: string,
-    options?: Record<string, unknown>,
+    ...args: [oldName: string, newName: string, options?: Record<string, unknown>]
   ): Promise<void> {
-    if (options !== undefined) {
-      await this.methodMissing("renameTable", oldName, newName, options);
-    } else {
-      await this.methodMissing("renameTable", oldName, newName);
-    }
+    await this.methodMissing("renameTable", ...args);
   }
 
   async tableExists(tableName: string): Promise<boolean | null> {
@@ -576,17 +565,13 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   async removeForeignKey(
-    fromTable: string,
-    toTable?: string | null,
-    options?: { column?: string; name?: string; toTable?: string; ifExists?: boolean },
+    ...args: [
+      fromTable: string,
+      toTable?: string | null,
+      options?: { column?: string; name?: string; toTable?: string; ifExists?: boolean },
+    ]
   ): Promise<void> {
-    if (options !== undefined) {
-      await this.methodMissing("removeForeignKey", fromTable, toTable, options);
-    } else if (toTable !== undefined) {
-      await this.methodMissing("removeForeignKey", fromTable, toTable);
-    } else {
-      await this.methodMissing("removeForeignKey", fromTable);
-    }
+    await this.methodMissing("removeForeignKey", ...args);
   }
 
   async addCheckConstraint(
@@ -605,17 +590,13 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
   }
 
   async removeCheckConstraint(
-    tableName: string,
-    expression?: string | null,
-    options?: { name?: string; ifExists?: boolean },
+    ...args: [
+      tableName: string,
+      expression?: string | null,
+      options?: { name?: string; ifExists?: boolean },
+    ]
   ): Promise<void> {
-    if (options !== undefined) {
-      await this.methodMissing("removeCheckConstraint", tableName, expression, options);
-    } else if (expression !== undefined) {
-      await this.methodMissing("removeCheckConstraint", tableName, expression);
-    } else {
-      await this.methodMissing("removeCheckConstraint", tableName);
-    }
+    await this.methodMissing("removeCheckConstraint", ...args);
   }
 
   async validateCheckConstraint(
@@ -1543,6 +1524,11 @@ export class MigrationContext<
     this.internalMetadata = internalMetadata ?? (new InternalMetadata(this.connectionPool()) as I);
   }
 
+  /** @internal */
+  private get connection(): Promise<DatabaseAdapter> {
+    return ActiveRecord.Tasks.DatabaseTasks.migrationConnection();
+  }
+
   private connectionPool(): ConnectionPool {
     return ActiveRecord.Tasks.DatabaseTasks.migrationConnectionPool();
   }
@@ -1708,10 +1694,15 @@ export class MigrationContext<
     return sortBy(migrations, (migration) => migration.version);
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm filter — PERMANENT
+   */
   protected migrationFiles(): string[] {
     const paths = wrap(this.migrationsPaths);
-    return paths.flatMap((path) => Dir.glob(`${path}/**/[0-9]*_*.{ts,js}`));
+    return paths
+      .flatMap((path) => Dir.glob(`${path}/**/[0-9]*_*.{ts,js}`))
+      .filter((file) => !file.endsWith(".d.ts"));
   }
 
   /** @internal */
@@ -1768,6 +1759,18 @@ export class MigrationContext<
 
 export class Migrator {
   static migrationsPaths: string[] = ["db/migrate"];
+
+  static async currentVersion(): Promise<number | undefined> {
+    const connectionPool = ActiveRecord.Tasks.DatabaseTasks.migrationConnectionPool();
+    const schemaMigration = new SchemaMigration(connectionPool);
+    const internalMetadata = new InternalMetadata(connectionPool);
+
+    return new MigrationContext(
+      this.migrationsPaths,
+      schemaMigration,
+      internalMetadata,
+    ).currentVersion();
+  }
 
   private _migrations: MigrationProxy[];
   private _schemaMigration: SchemaMigration;
