@@ -441,7 +441,11 @@ export abstract class CollectionAssociation extends Association {
     return isInclude(this.target, record);
   }
 
-  /** @inventedArm if — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   override loadTarget(): Promise<Base[]> | Base[] {
     const loaded = (): Base[] => {
       this.loadedBang();

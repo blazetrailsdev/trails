@@ -100,9 +100,9 @@ This is a genuine language shortcoming — JS has no synchronous await — and i
 ratified repo-wide here. Those names carry `@noRailsEquivalent PERMANENT`
 receipts against this section. `toSql`'s omitted `apply_join_dependency` /
 `with_connection` calls and `execMainQuery`'s omitted `with_connection` carry
-`@missingRailsCall … — PERMANENT`, and the arms of `loadAsync`, `loadTarget` and
-`reader` carry `@inventedArm … — PERMANENT`. Do not re-derive the decision per
-call site, and do not file a story to remove them or to make `toSql` or
+`@missingRailsCall … — PERMANENT`, and the arms these bullets describe in
+`loadAsync`, `load`, `execQueries`, `reset`, `loadTarget` and `reader` carry
+`@inventedArm … — PERMANENT`. Do not re-derive the decision per call site, and do not file a story to remove them or to make `toSql` or
 `loadAsync` async.
 
 ## The pool monitor guards only sections that span an `await` (`ConnectionPool`'s `MonitorMixin`)

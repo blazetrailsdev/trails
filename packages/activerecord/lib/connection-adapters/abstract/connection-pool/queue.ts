@@ -236,6 +236,7 @@ export class Queue {
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ConnectionLeasingQueue extends Included<typeof BiasableQueue> {}
 export class ConnectionLeasingQueue extends Queue {
+  /** @inventedArm if — PERMANENT */
   protected override internalPoll(
     timeout?: number,
   ): Promise<DatabaseAdapter> | DatabaseAdapter | undefined {

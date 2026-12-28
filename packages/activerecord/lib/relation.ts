@@ -476,6 +476,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return this._loaded;
   }
 
+  /** @inventedArm if — PERMANENT */
   reset(): this {
     this._arel = null;
     this._fromLimitedIds = null;
@@ -515,6 +516,10 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
 
   /**
    * @inventedArm synchronize — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
    * @inventedArm if — PERMANENT
    * @inventedArm loadSerializedAttributes — PERMANENT
    * @inventedArm ensureSchemaLoaded — CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
@@ -750,6 +755,12 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return !(await this.isInclude(object));
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm try — PERMANENT
+   */
   async load(block?: (record: T) => void): Promise<LoadedRelation<this>> {
     if (this._loadResult) await this._loadResult;
     if (!this.isLoaded || this.isScheduled) {
@@ -777,6 +788,12 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
 
   /**
    * @internal
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
    * @inventedArm loadSerializedAttributes — PERMANENT
    */
   async execQueries(block?: (record: T) => void): Promise<T[]> {
