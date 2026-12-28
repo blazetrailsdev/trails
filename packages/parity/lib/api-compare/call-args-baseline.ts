@@ -45,6 +45,7 @@ export interface CallArgArtifact {
   mismatches: (CallArgKey & {
     rubyFile: string;
     tsName: string;
+    tsWriter?: true;
     class: string;
     tsArgs: string[];
     /** A `naming` row's `@missingRailsName` receipts (RFC 0153). */
@@ -52,7 +53,13 @@ export interface CallArgArtifact {
   })[];
   /** `@missingRailsArgs` tags (RFC 0099) on a COMPARED pair that suppressed no
    *  mismatch. Absent on an artifact predating the field. */
-  staleTags?: { package: string; tsFile: string; tsName: string; call: string }[];
+  staleTags?: {
+    package: string;
+    tsFile: string;
+    tsName: string;
+    tsWriter?: true;
+    call: string;
+  }[];
   /** The mismatches `@missingRailsArgs` tags DID suppress, each with its reason
    *  (RFC 0099) — grouped by permanence claim in the report. Absent on an
    *  artifact predating the field. */

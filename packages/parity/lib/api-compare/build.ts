@@ -65,6 +65,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import * as ts from "typescript-5";
 import { fileURLToPath } from "url";
+import { bodyNameOf, tsBodyName } from "./include-graph.js";
 import { OUTPUT_DIR, ROOT_DIR, packageSrcDir } from "./config.js";
 import {
   type ExcludeEntry,
@@ -136,6 +137,9 @@ export interface ArtifactMismatch {
    *  members live in `cache/store.ts` while the row stays keyed `cache.ts`.
    *  The tag is written THERE; the baseline row keeps its `tsFile` key. */
   tsDeclFile?: string;
+  /** The pair is a `set` accessor's body, which shares `tsName` with its
+   *  getter: the tag goes on the setter alone. */
+  tsWriter?: true;
   missing: string[];
 }
 
@@ -148,6 +152,8 @@ export interface SuppressedCall {
   tsClass?: string;
   /** See `ArtifactMismatch.tsDeclFile`. */
   tsDeclFile?: string;
+  /** See `ArtifactMismatch.tsWriter`. */
+  tsWriter?: true;
   call: string;
 }
 
@@ -165,6 +171,8 @@ export interface StaleTag {
   /** See `ArtifactMismatch.tsDeclFile`. */
   tsDeclFile?: string;
   tsName: string;
+  /** See `ArtifactMismatch.tsWriter`. */
+  tsWriter?: true;
   call: string;
 }
 
@@ -401,7 +409,7 @@ export function fileModuleName(fileName: string): string {
     .join("");
 }
 
-/** One declaration a `@missingRailsCall` tag can be minted onto: its TS name,
+/** One declaration a `@missingRailsCall` tag can be minted onto: its body name,
  *  the owner it is written under (`""` at the top level), and the node whose
  *  leading JSDoc the tag joins. */
 interface TaggableDecl {
@@ -452,7 +460,7 @@ export function collectDeclarations(sf: ts.SourceFile): TaggableDecl[] {
       node.name &&
       ts.isIdentifier(node.name)
     ) {
-      name = node.name.text;
+      name = tsBodyName(node.name.text, ts.isSetAccessor(node));
     } else if (ts.isConstructorDeclaration(node) && node.body) {
       // Ruby `initialize` matches the TS constructor (artifact tsName
       // "constructor"), which carries no identifier.
@@ -679,13 +687,13 @@ export function buildExpectations(
   for (const m of artifact.mismatches) {
     if (m.package !== pkg) continue;
     if (onlyFile && m.tsFile !== onlyFile) continue;
-    const exp = expectationFor(m.tsFile, m.tsName, m.tsClass, m.rubyName, m.tsDeclFile);
+    const exp = expectationFor(m.tsFile, bodyNameOf(m), m.tsClass, m.rubyName, m.tsDeclFile);
     for (const missing of m.missing) exp.calls.add(callOf(missing));
   }
   for (const c of artifact.suppressed ?? []) {
     if (c.package !== pkg) continue;
     if (onlyFile && c.tsFile !== onlyFile) continue;
-    expectationFor(c.tsFile, c.tsName, c.tsClass, c.rubyName, c.tsDeclFile).calls.add(c.call);
+    expectationFor(c.tsFile, bodyNameOf(c), c.tsClass, c.rubyName, c.tsDeclFile).calls.add(c.call);
   }
   return byFile;
 }
@@ -722,12 +730,12 @@ export function buildArgExpectations(
   for (const m of artifact.mismatches) {
     if (m.package !== pkg || m.class !== "shape") continue;
     if (onlyFile && m.tsFile !== onlyFile) continue;
-    expectationFor(m.tsFile, m.tsName, m.rubyName).calls.add(m.call);
+    expectationFor(m.tsFile, bodyNameOf(m), m.rubyName).calls.add(m.call);
   }
   for (const t of artifact.suppressed ?? []) {
     if (t.package !== pkg) continue;
     if (onlyFile && t.tsFile !== onlyFile) continue;
-    expectationFor(t.tsFile, t.tsName, "").calls.add(t.call);
+    expectationFor(t.tsFile, bodyNameOf(t), "").calls.add(t.call);
   }
   return byFile;
 }
@@ -951,7 +959,7 @@ export async function main(argv: string[]): Promise<number> {
     const declFile = t.tsDeclFile ?? t.tsFile;
     const set =
       staleByDeclFile.get(declFile) ?? staleByDeclFile.set(declFile, new Set()).get(declFile)!;
-    set.add(staleTagKey(t.tsClass ?? (kind === "args" ? ANY_CLASS : ""), t.tsName, t.call));
+    set.add(staleTagKey(t.tsClass ?? (kind === "args" ? ANY_CLASS : ""), bodyNameOf(t), t.call));
     // A file whose only business this run is a stale tag has no expectation to
     // put it in `byFile` (nor its declaring file in `groupByDeclFile`), and
     // would otherwise never be opened.

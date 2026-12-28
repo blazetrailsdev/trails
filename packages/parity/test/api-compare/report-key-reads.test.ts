@@ -49,6 +49,14 @@ const extract = async (source: string[]) => {
 const RUBY_SUBPROCESS_TIMEOUT_MS = 30_000;
 
 describe("report-key-reads", { timeout: RUBY_SUBPROCESS_TIMEOUT_MS }, () => {
+  it("joins each half of a get/set pair to its own body", () => {
+    const ts = tsKeyReads("class C { get o() { return this.h.a; } set o(v) { this.x = v.b; } }");
+    expect([...ts.get("o")![0].reads.keys()]).toEqual(["h"]);
+    expect(tsBodyOf({ ...ROW, tsOwner: "C" }, ts.get("o=")!)!.reads.get("v")).toEqual(
+      new Set(["b"]),
+    );
+  });
+
   it("extract-key-reads.rb records a named-receiver [] per def, and no []= write", async () => {
     const { defs } = await extract([
       "def url_for(options, x = 1, **kw)",

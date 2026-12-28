@@ -41,6 +41,7 @@ import { promisify } from "util";
 import ts from "typescript-5";
 import { snakeToCamel } from "@blazetrails/parity/conventions";
 import { MANIFEST_ROOT, OUTPUT_DIR, ROOT_DIR, SCRIPT_DIR, packageSrcDir } from "./config.js";
+import { bodyNameOf, tsBodyName } from "./include-graph.js";
 import { normalizeRubyKey } from "./options-keys.js";
 import type { SkeletonArtifact, SkeletonRow } from "./report-arms.js";
 
@@ -76,7 +77,7 @@ export interface TsBody {
   reads: Map<string, Set<string>>;
 }
 
-/** Function name → its bodies. */
+/** Body name (see `tsBodyName`) → its bodies. */
 export type TsKeyReads = Map<string, TsBody[]>;
 
 export type Bucket = "matched" | "key-unread" | "receiver-unread";
@@ -87,6 +88,7 @@ export interface KeyReadRow {
   rubyName: string;
   tsFile: string;
   tsName: string;
+  tsWriter?: true;
   receiver: string;
   key: string;
   bucket: Bucket;
@@ -182,7 +184,9 @@ function functionName(node: ts.Node): string | undefined {
     ts.isGetAccessorDeclaration(node) ||
     ts.isSetAccessorDeclaration(node)
   ) {
-    return node.name && !ts.isComputedPropertyName(node.name) ? node.name.text : undefined;
+    return node.name && !ts.isComputedPropertyName(node.name)
+      ? tsBodyName(node.name.text, ts.isSetAccessorDeclaration(node))
+      : undefined;
   }
   if (
     (ts.isVariableDeclaration(node) ||
@@ -230,7 +234,7 @@ function paramsOf(node: ts.Node): (string[] | null)[] {
     .map((p) => (ts.isObjectBindingPattern(p.name) ? bindingNames(p.name) : null));
 }
 
-/** The identity a body is paired by: its owner and name. */
+/** The identity a body is paired by: its owner and body name. */
 export const bodyKey = (owner: string, name: string) => `${owner}\u0000${name}`;
 
 /**
@@ -362,13 +366,14 @@ export function keyReadRows(
         : keys.has(ANY_KEY) || keys.has(key) || predicate
           ? "matched"
           : "key-unread";
-    const { package: pkg, rubyFile, rubyName, tsFile, tsName } = row;
+    const { package: pkg, rubyFile, rubyName, tsFile, tsName, tsWriter } = row;
     rows.push({
       package: pkg,
       rubyFile,
       rubyName,
       tsFile,
       tsName,
+      ...(tsWriter ? { tsWriter } : {}),
       receiver: recv,
       key: sym,
       bucket,
@@ -507,7 +512,7 @@ export function renderReport(
     `\nRows (${listed.length})`,
     ...listed.map(
       (r) =>
-        `  ${r.bucket.padEnd(15)} ${r.package}/${r.tsFile}#${r.tsName}  <-  ` +
+        `  ${r.bucket.padEnd(15)} ${r.package}/${r.tsFile}#${bodyNameOf(r)}  <-  ` +
         `${r.rubyFile}#${r.rubyName}  ${r.receiver}[:${r.key}]`,
     ),
   ].join("\n");
@@ -545,7 +550,7 @@ export async function main(_argv: string[] = []): Promise<number> {
   for (const row of artifact.skeletons) {
     const tsPath = path.join(packageSrcDir(row.package), row.tsFile);
     if (!pairedByFile.has(tsPath)) pairedByFile.set(tsPath, new Set());
-    pairedByFile.get(tsPath)!.add(bodyKey(row.tsOwner ?? "", row.tsName));
+    pairedByFile.get(tsPath)!.add(bodyKey(row.tsOwner ?? "", bodyNameOf(row)));
   }
   const tsFiles = new Map<string, TsKeyReads>();
   const rows: KeyReadRow[] = [];
@@ -582,7 +587,7 @@ export async function main(_argv: string[] = []): Promise<number> {
         body === undefined ? new Map() : tsKeyReads(body, tsPath, pairedByFile.get(tsPath)),
       );
     }
-    const tsBodies = tsFiles.get(tsPath)!.get(row.tsName) ?? [];
+    const tsBodies = tsFiles.get(tsPath)!.get(bodyNameOf(row)) ?? [];
     const tsBody =
       tsBodies.length === 0 ? { params: [], reads: new Map() } : tsBodyOf(row, tsBodies);
     const t = tallyOf(row.package);

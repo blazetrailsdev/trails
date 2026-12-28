@@ -1,6 +1,7 @@
 import { ActionDispatch } from "../../namespaces.js";
 import { MockRequest, type RackEnv } from "@blazetrails/rack";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { TopLevel, toS } from "@blazetrails/ruby-compat/object";
 import { Request } from "../http/request.js";
 
 /** @internal */
@@ -94,12 +95,7 @@ export class TestRequest extends Request {
 
   set accept(mimeTypes: unknown) {
     this.deleteHeader("action_dispatch.request.accepts");
-    this.setHeader(
-      "HTTP_ACCEPT",
-      (Array.isArray(mimeTypes) ? mimeTypes : mimeTypes == null ? [] : [mimeTypes])
-        .map(String)
-        .join(","),
-    );
+    this.setHeader("HTTP_ACCEPT", rbFArray(mimeTypes).map(toS).join(","));
   }
 }
 ActionDispatch.TestRequest = TestRequest;

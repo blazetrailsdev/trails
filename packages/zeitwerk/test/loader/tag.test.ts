@@ -18,7 +18,7 @@ describe("TestTag", () => {
 
   it("tags are converted to strings", () => {
     const loader = new Loader();
-    (loader as { tag: unknown }).tag = { toString: () => "foo" };
+    loader.tag = ":foo";
     expect(loader.tag).toEqual("foo");
   });
 });
