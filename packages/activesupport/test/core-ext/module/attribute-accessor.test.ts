@@ -3,6 +3,8 @@ import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { rbSingletonClass } from "@blazetrails/ruby-compat/object";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 
 import {
   cattrAccessor,
@@ -158,5 +160,16 @@ describe("ModuleAttributeAccessorTest", () => {
 
     expect(module.defn1).toEqual(1);
     expect(module.defn2).toEqual(2);
+  });
+
+  it("declaring attributes on singleton errors", async () => {
+    const klass = class {};
+
+    const ex = await assertRaises([TypeError], {}, () => {
+      mattrAccessor.call(rbSingletonClass(klass), "myAttr");
+    });
+    expect(ex.message).toEqual(
+      "module attributes should be defined directly on class, not singleton",
+    );
   });
 });

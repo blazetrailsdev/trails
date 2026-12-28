@@ -154,7 +154,8 @@ export class Magic {
     return child === parent || (TYPE_PARENTS[child]?.some((p) => this.isChild(p, parent)) ?? null);
   }
 
-  static magicMatch(io: unknown, method: "find" | "select"): unknown {
+  /** @internal */
+  private static magicMatch(io: unknown, method: "find" | "select"): unknown {
     if (!rbObjRespondTo(io, "read")) {
       return this.magicMatch(new StringIO(rbObjAsString(io)), method);
     }
@@ -175,7 +176,12 @@ export class Magic {
     return method === "find" ? MAGIC.find(block) : MAGIC.filter(block);
   }
 
-  static magicMatchIo(io: MagicIO, matches: MagicMatch[], buffer: string | Uint8Array): boolean {
+  /** @internal */
+  private static magicMatchIo(
+    io: MagicIO,
+    matches: MagicMatch[],
+    buffer: string | Uint8Array,
+  ): boolean {
     return matches.some(([offset, value, children]) => {
       let match: boolean | null = null;
       if (value != null) {

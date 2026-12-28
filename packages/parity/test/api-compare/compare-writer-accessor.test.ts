@@ -43,7 +43,7 @@ const VALUE: MethodInfo["params"] = [{ name: "value", kind: "required" }];
 function compare(
   rubyMethods: MethodInfo[],
   tsMethods: MethodInfo[],
-  sibling?: { ruby: MethodInfo[]; ts: MethodInfo[] },
+  sibling?: { ruby: MethodInfo[]; ts?: MethodInfo[] },
 ) {
   const write = (name: string, packages: unknown) =>
     fs.writeFileSync(path.join(output.dir, name), JSON.stringify({ packages }));
@@ -66,7 +66,7 @@ function compare(
           "naming.ts",
           tsMethods.map((m, i) => ({ ...m, file: "naming.ts", line: 3 + i * 5 })),
         ),
-        ...(sibling && {
+        ...(sibling?.ts && {
           Pool: entity(
             "Pool",
             "naming.ts",
@@ -173,6 +173,16 @@ describe("compare.ts --calls over a get/set pair", () => {
     });
   });
 
+  it("pairs a Ruby writer that only assigns, and leaves an attr_writer out", () => {
+    const bare = { params: VALUE, calls: undefined, skeleton: undefined };
+    const invented = setter({ skeleton: ["if"], inventedArms: ["if"] });
+    const { arms } = compare(
+      [method("owner=", { ...bare, bodyDigest: "d" }), method("size=", bare)],
+      [invented, { ...invented, name: "size" }],
+    );
+    expect(arms.skeletons).toMatchObject([{ rubyName: "owner=", ruby: [], inventedArms: ["if"] }]);
+  });
+
   it("reports a stale receipt on the half it is written on", () => {
     const { calls } = compare(RUBY, [
       GETTER,
@@ -200,6 +210,30 @@ describe("compare.ts --calls over a get/set pair", () => {
     ).toEqual([
       ["ActiveModel::Naming", "Naming", ["ref:register"]],
       ["ActiveModel::Pool", "Pool", ["if"]],
+    ]);
+  });
+
+  it("pairs a writer two Ruby classes define with the one the accessor's class names", () => {
+    const { arms } = compare(
+      RUBY,
+      [GETTER, setter({ calls: ["register"], skeleton: ["if", "ref:register"] }), REGISTER],
+      { ruby: [method("owner=", { params: VALUE, skeleton: ["try"] })] },
+    );
+    expect(
+      arms.skeletons
+        .filter((s) => s.rubyName === "owner=")
+        .map((s) => [s.rubyOwner, s.tsOwner, s.ruby, s.ts]),
+    ).toEqual([["ActiveModel::Naming", "Naming", ["ref:register"], ["if", "ref:register"]]]);
+    expect(arms.unpairedWriters).toEqual([]);
+  });
+
+  it("names the class whose two bodies leave a writer unpaired", () => {
+    const { arms } = compare(
+      [REGISTER, method("owner=", { params: VALUE, skeleton: ["try"] })],
+      [setter({ skeleton: ["if"] }), setter({ skeleton: ["loop"] }), REGISTER],
+    );
+    expect(arms.unpairedWriters.map((w) => w.reason)).toEqual([
+      "Naming holds 2 bodies for the accessor",
     ]);
   });
 

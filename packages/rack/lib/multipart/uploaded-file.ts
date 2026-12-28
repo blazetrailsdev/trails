@@ -1,6 +1,7 @@
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
@@ -50,7 +51,7 @@ export class UploadedFile {
       this.originalFilename = opts.filename ?? "";
     } else {
       if (!path || !File.isExist(path)) {
-        throw new Error(`${path ?? ""} file does not exist`);
+        throw new RuntimeError(`${path ?? ""} file does not exist`);
       }
       this.originalFilename = opts.filename ?? File.basename(path);
       const tempfile = Tempfile.new([this.originalFilename, File.extname(path)], undefined, {

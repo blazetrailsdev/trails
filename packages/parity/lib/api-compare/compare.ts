@@ -2769,6 +2769,15 @@ export function ambiguousRubyOwner(
   return true;
 }
 
+/** The Ruby owner `tsClass` ports: `RestoreOnFailure#site=` wraps `URI#site=` in one file. */
+export function soleNamesake(
+  rubyOwners: ReadonlySet<string> | undefined,
+  tsClass: string | undefined,
+): string | undefined {
+  const named = [...(rubyOwners ?? [])].filter((o) => o.split("::").at(-1) === tsClass);
+  return named.length === 1 ? named[0] : undefined;
+}
+
 /** The seat data `ambiguousRubyOwner` resolves a many-to-one pairing with: the
  *  seat of the Ruby method under comparison, the seat the single TS member is
  *  declared on, and how many of the file's Ruby owners of that name sit on it. */
@@ -3050,7 +3059,7 @@ export function staleCallTags(
   const out: StaleCallTag[] = [];
   for (const [tsFile, byName] of tagsByFileName) {
     for (const [bodyName, byClass] of byName) {
-      const { tsName, ...tsWriter } = tsMemberOf(bodyName);
+      const member = tsMemberOf(bodyName);
       for (const [tsClass, calls] of byClass) {
         const anyOwner = tsClass === "" ? usedForAnyOwner(used, tsFile, bodyName) : undefined;
         const hit =
@@ -3058,9 +3067,9 @@ export function staleCallTags(
           used.get(callTagKey(tsFile, tsClass, bodyName)) ??
           used.get(callTagKey(tsFile, "*", bodyName));
         if (hit === undefined) continue;
-        const tsDeclFile = declFileFor(declFileByFileNameOwner, tsFile, tsName, tsClass);
+        const tsDeclFile = declFileFor(declFileByFileNameOwner, tsFile, member.tsName, tsClass);
         for (const call of calls.keys()) {
-          if (!hit.has(call)) out.push({ tsFile, tsClass, tsDeclFile, tsName, ...tsWriter, call });
+          if (!hit.has(call)) out.push({ tsFile, tsClass, tsDeclFile, ...member, call });
         }
       }
     }
@@ -3092,9 +3101,9 @@ export function uncomparedCallTags(
   const candidates = new Map<string, StaleCallTag[]>();
   for (const [tsFile, byName] of tagsByFileName) {
     for (const [bodyName, byClass] of byName) {
-      const { tsName, ...tsWriter } = tsMemberOf(bodyName);
+      const member = tsMemberOf(bodyName);
       for (const [tsClass, calls] of byClass) {
-        const tsDeclFile = declFileFor(declFileByFileNameOwner, tsFile, tsName, tsClass);
+        const tsDeclFile = declFileFor(declFileByFileNameOwner, tsFile, member.tsName, tsClass);
         const anyOwner = tsClass === "" ? usedForAnyOwner(used, tsFile, bodyName) : undefined;
         const hit =
           anyOwner ??
@@ -3110,14 +3119,7 @@ export function uncomparedCallTags(
         if (candidates.has(key)) continue;
         candidates.set(
           key,
-          [...calls.keys()].map((call) => ({
-            tsFile,
-            tsClass,
-            tsDeclFile,
-            tsName,
-            ...tsWriter,
-            call,
-          })),
+          [...calls.keys()].map((call) => ({ tsFile, tsClass, tsDeclFile, ...member, call })),
         );
       }
     }
@@ -5796,6 +5798,7 @@ function compareUnder(
       // (see arity.ts). Recorded in lockstep with rubyParamsByName so the verdict
       // always describes the very params the arity check would compare.
       const rubyForwardingNames = new Set<string>();
+      const rubyClassAttributeNames = new Set<string>();
       const rubyBlockOwners = new Map<string, string[]>();
       const rubyOptionKeys = {
         byName: new Map<string, RubyOptionKeys>(),
@@ -5885,6 +5888,7 @@ function compareUnder(
           if (!rubyParamsByName.has(rm.name)) {
             rubyParamsByName.set(rm.name, rm.params);
             if (isForwardingRubyEntry(rm)) rubyForwardingNames.add(rm.name);
+            if (rm.notes === "class_attribute") rubyClassAttributeNames.add(rm.name);
           }
           rubyParamListsByName.set(rm.name, [
             ...(rubyParamListsByName.get(rm.name) ?? []),
@@ -5939,14 +5943,14 @@ function compareUnder(
           ) {
             rubyCallArgsByOwnerName.set(rubyBodyKey(item.fqn, rmLevel, rm.name), rm.callArgs);
           }
-          if (
-            rm.skeleton &&
-            !rubySkeletonByOwnerName.has(rubyBodyKey(item.fqn, rmLevel, rm.name))
-          ) {
-            rubySkeletonByOwnerName.set(rubyBodyKey(item.fqn, rmLevel, rm.name), rm.skeleton);
+          const skeleton =
+            rm.skeleton ??
+            (rm.bodyDigest !== undefined && RUBY_WRITER_NAME.test(rm.name) ? [] : undefined);
+          if (skeleton && !rubySkeletonByOwnerName.has(rubyBodyKey(item.fqn, rmLevel, rm.name))) {
+            rubySkeletonByOwnerName.set(rubyBodyKey(item.fqn, rmLevel, rm.name), skeleton);
           }
-          if (rm.skeleton && !rubySkeletonByName.has(rm.name)) {
-            rubySkeletonByName.set(rm.name, rm.skeleton);
+          if (skeleton && !rubySkeletonByName.has(rm.name)) {
+            rubySkeletonByName.set(rm.name, skeleton);
           }
           if (rm.callArgs && !rubyCallArgsByName.has(rm.name)) {
             rubyCallArgsByName.set(rm.name, rm.callArgs);
@@ -6105,12 +6109,13 @@ function compareUnder(
         const tsSeat = tsClass === undefined ? undefined : seatOf(tsClass);
         const ambiguous =
           ambiguousTsOwner(onSeat, tsClass) ||
-          ambiguousRubyOwner(rubyOwners, onSeat, {
-            rubySeat,
-            tsSeat,
-            rubyOwnersOnTsSeat: [...(rubyOwners ?? [])].filter((o) => rubySeatOf(o) === tsSeat)
-              .length,
-          });
+          (!(rubyIsWriter && soleNamesake(rubyOwners, tsClass) === rubyModule) &&
+            ambiguousRubyOwner(rubyOwners, onSeat, {
+              rubySeat,
+              tsSeat,
+              rubyOwnersOnTsSeat: [...(rubyOwners ?? [])].filter((o) => rubySeatOf(o) === tsSeat)
+                .length,
+            }));
         return { tsClass, ambiguous };
       };
 
@@ -6281,7 +6286,10 @@ function compareUnder(
         );
         const refuse = (reason: string): void =>
           refuseWriterPair(rubyName, tsName, tsFile, rubyModule, reason);
-        if (ambiguous && segments.length < 2) return refuse("several owners declare the accessor");
+        if (ambiguous && segments.length < 2) {
+          const owners = [...(rubyOwnersByName.get(rubyName) ?? []), ...(tsOwners ?? [])];
+          return refuse(`several owners declare the accessor: ${owners.join(", ")}`);
+        }
         if (
           ownerRecordsNothing(
             tsCallsByFileNameOwner,
@@ -6399,11 +6407,16 @@ function compareUnder(
         const tsSkeletonsByOwner = skeletonsByOwner(
           tsSkeletonBodiesByFileName.get(skeletonFile)?.get(bodyName),
         );
-        const tsSkeletons = skeletonsOfOwner(
+        const ownerSkeletons = skeletonsOfOwner(
           tsSkeletonByFileName.get(skeletonFile)?.get(bodyName),
           tsSkeletonsByOwner,
           tsClass,
         );
+        const tsSkeletons =
+          RUBY_WRITER_NAME.test(rubyName) &&
+          new Set(ownerSkeletons?.map((s) => JSON.stringify(s))).size === 1
+            ? ownerSkeletons?.slice(0, 1)
+            : ownerSkeletons;
         if (
           rubySkeleton !== undefined &&
           tsSkeletons?.length === 1 &&
@@ -6465,7 +6478,7 @@ function compareUnder(
               : {}),
           });
         } else if (rubySkeleton !== undefined) {
-          refuse("the file holds no one body for the accessor");
+          refuse(`${tsClass ?? tsFile} holds ${tsSkeletons?.length ?? 0} bodies for the accessor`);
         }
         const seqSets = tsCallSeqByFileName.get(tsFile)?.get(bodyName);
         const ordered: string[] = [];
@@ -6717,6 +6730,7 @@ function compareUnder(
         guessedFile = false,
         level: OwnerSeat = rubyOwnerSeat(rubyModule, false),
         hostHomonym = false,
+        heldBy?: string,
       ) => {
         checkOptionKeys(rubyName, tsName, tsFile, rubyModule, level);
         checkLiterals(rubyName, tsName, tsFile);
@@ -6729,7 +6743,9 @@ function compareUnder(
             tsName,
             tsFile,
             rubyModule,
-            "another Ruby definition holds the accessor",
+            heldBy === undefined
+              ? "the accessor is the includer's own override"
+              : `another definition holds the accessor: ${heldBy}`,
           );
         }
         checkBody(rubyName, tsName, tsFile);
@@ -6750,10 +6766,12 @@ function compareUnder(
             ? (ownerSigs ?? [])
             : (tsParamsByFileNameInPkg.get(tsFile)?.get(tsName) ?? [])
           ).filter((sig) => !tsWriterSigs.has(sig)),
-          [
-            ...(tsParamsByName.get(tsName) ?? []),
-            ...(tsInheritedDepParams.get(tsFile)?.get(tsName) ?? []),
-          ],
+          rubyClassAttributeNames.has(rubyName)
+            ? []
+            : [
+                ...(tsParamsByName.get(tsName) ?? []),
+                ...(tsInheritedDepParams.get(tsFile)?.get(tsName) ?? []),
+              ],
           /(^|\/)core_ext\//.test(rubyFile),
         );
         if (candidates.length === 0) return;
@@ -7091,6 +7109,7 @@ function compareUnder(
             false,
             level,
             underscoredHostHomonym(directMatch, rubyName, mixinCredit),
+            claimedByAnother ? claimant : mixinCredit?.tsFile,
           );
           if (
             !seam &&

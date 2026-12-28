@@ -272,11 +272,7 @@ async function createScaffold(t: Host): Promise<void> {
 const applicationSystemTestCase = `import "./test-helper.ts";
 import { SystemTestCase } from "@blazetrails/actionpack/system-testing";
 
-await SystemTestCase.startApplication(
-  await import("vitest"),
-  await import("vite"),
-  await import("playwright"),
-);
+await SystemTestCase.startApplication();
 
 export class ApplicationSystemTestCase extends SystemTestCase {
   static {

@@ -3,7 +3,7 @@ import { fetch } from "@blazetrails/ruby-compat/hash";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbPlus } from "@blazetrails/ruby-compat/numeric";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { Duration } from "../../duration.js";
 import { ArgumentError } from "../../hash-utils.js";
@@ -124,11 +124,7 @@ export function change(this: RubyTime, options: ChangeOptions): RubyTime {
   if (newNsec != null) {
     if (options.usec != null) {
       throw new ArgumentError(
-        `Can't change both :nsec and :usec at the same time: {${Object.entries(options)
-          .map(
-            ([key, value]) => `${key}: ${typeof value === "string" ? `"${value}"` : String(value)}`,
-          )
-          .join(", ")}}`,
+        `Can't change both :nsec and :usec at the same time: ${rbInspect(options)}`,
       );
     }
     newUsec = new Rational(newNsec, 1000);

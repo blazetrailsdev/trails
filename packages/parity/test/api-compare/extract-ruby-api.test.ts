@@ -3723,6 +3723,36 @@ describe(
       ]);
     });
 
+    it("makes the singleton methods `private_class_method` names private", () => {
+      const m = metaMethods(`
+      class Builder
+        def self.build; end
+        def self.macro; end
+        def self.valid_options; end
+        def self.scope; end
+        def macro; end
+        private_class_method :macro, :valid_options
+        private_class_method(:scope)
+        private_class_method def self.inline(a)
+          a
+        end
+        def self.last; end
+        private
+        def self.after_private; end
+      end
+    `);
+      expect(m["Builder.self"].map((x) => [x.name, x.visibility])).toEqual([
+        ["build", "public"],
+        ["macro", "private"],
+        ["valid_options", "private"],
+        ["scope", "private"],
+        ["inline", "private"],
+        ["last", "public"],
+        ["after_private", "public"],
+      ]);
+      expect(m["Builder"].map((x) => [x.name, x.visibility])).toEqual([["macro", "public"]]);
+    });
+
     it("records the names `private_constant` is given", () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "private-constant-rb-"));
       try {

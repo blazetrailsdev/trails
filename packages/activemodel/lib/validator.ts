@@ -68,7 +68,7 @@ export class EachValidator<TBase extends object = object> extends Validator<TBas
   ): void | Promise<void> {
     // @nie disposition=keep-as-strategy-hook rails=activemodel/lib/active_model/validator.rb:162 cluster=activemodel-validator
     throw new NotImplementedError(
-      "Subclasses must implement validateEach(record, attribute, value)",
+      "Subclasses must implement a validateEach(record, attribute, value) method",
     );
   }
 

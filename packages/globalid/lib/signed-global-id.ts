@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { currentTimeInstant } from "@blazetrails/activesupport";
 import { InvalidSignature, MessageVerifier } from "@blazetrails/activesupport/message-verifier";
@@ -77,8 +78,8 @@ export class SignedGlobalID extends GlobalID {
   static pickVerifier(options: { verifier?: MessageVerifier }): MessageVerifier {
     const v = options.verifier ?? this.verifier;
     if (!v) {
-      throw new Error(
-        "Pass a `verifier:` option with a MessageVerifier instance, or set a default SignedGlobalID.verifier.",
+      throw new ArgumentError(
+        "Pass a `verifier:` option with an `ActiveSupport::MessageVerifier` instance, or set a default SignedGlobalID.verifier.",
       );
     }
     return v;

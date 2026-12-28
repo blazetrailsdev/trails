@@ -75,7 +75,7 @@ export class Logger extends RubyLogger {
     super.level = severity;
   }
 
-  private static normalizeSources(sources: unknown[]): unknown[] {
+  static normalizeSources(sources: unknown[]): unknown[] {
     return sources.map((source) => {
       if (rbObjRespondTo(source, "path")) source = (source as { path(): unknown }).path();
       if (typeof source === "string" && File.isExist(source)) source = File.realpath(source);

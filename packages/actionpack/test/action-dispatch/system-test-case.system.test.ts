@@ -23,11 +23,7 @@ TopLevel.Trails = {
 afterAll(() => {
   TopLevel.Trails = trails;
 });
-await SystemTestCase.startApplication(
-  await import("vitest"),
-  await import("vite"),
-  await import("playwright"),
-);
+await SystemTestCase.startApplication();
 
 class PostsTest extends SystemTestCase {
   async testVisitingThePosts(): Promise<void> {

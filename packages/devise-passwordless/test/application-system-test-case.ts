@@ -12,11 +12,7 @@ import { fixtures } from "../../activerecord/test/support/use-fixtures.js";
 import "./trails-helper.js";
 
 vite.config.root = File.expandPath("dummy", import.meta.dirname);
-await SystemTestCase.startApplication(
-  await import("vitest"),
-  await import("vite"),
-  await import("playwright"),
-);
+await SystemTestCase.startApplication();
 
 export class ApplicationSystemTestCase extends SystemTestCase {}
 ApplicationSystemTestCase.drivenBy("playwright", { using: "chromium" });

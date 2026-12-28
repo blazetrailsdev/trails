@@ -4,8 +4,10 @@ import * as path from "path";
 import { OUTPUT_DIR } from "./config.js";
 import { jsEnumerableAliases } from "./enumerable-idioms.js";
 import {
+  bodyNameOf,
   buildIncludeGraph,
   includeGraphEntities,
+  tsBodyName,
   type GraphEntity,
   type IncludeGraph,
 } from "./include-graph.js";
@@ -14,7 +16,7 @@ import {
 // keep in step if that threshold ever moves.
 const DELEGATION_MAX_CALLS = 3;
 
-export type Method = { name: string; file?: string; calls?: string[] };
+export type Method = { name: string; writer?: boolean; file?: string; calls?: string[] };
 export type Entity = {
   name: string;
   file: string;
@@ -39,6 +41,7 @@ export type Mismatch = {
   package: string;
   tsFile: string;
   tsName: string;
+  tsWriter?: true;
   rubyFile: string;
   rubyName: string;
   missing: string[];
@@ -50,6 +53,7 @@ export type Row = {
   package: string;
   tsFile: string;
   tsName: string;
+  tsWriter?: true;
   rubyFile: string;
   call: string;
   bucket: Bucket;
@@ -108,7 +112,7 @@ export function buildPackageIndex(
   for (const entity of entities) {
     for (const method of [...entity.instanceMethods, ...entity.classMethods]) {
       record({
-        name: method.name,
+        name: tsBodyName(method.name, method.writer === true),
         owner: `${entity.file}:${entity.name}`,
         file: method.file ?? entity.file,
         calls: new Set(method.calls ?? []),
@@ -225,7 +229,7 @@ export function sameNameGraphRows(
     const owners = new Set(
       reachableEntities(row.tsFile, index, delegation).flatMap(([e]) => ownersOf(e)),
     );
-    return (index.definitionsByName.get(row.tsName) ?? []).some(
+    return (index.definitionsByName.get(bodyNameOf(row)) ?? []).some(
       (d) => owners.has(d.owner) && candidates.some((c) => d.calls.has(c)),
     );
   });
@@ -237,7 +241,7 @@ export function classifyRow(
   index: PackageIndex,
 ): { bucket: Bucket; resolvedIn?: string } {
   const candidates = candidateNames(call);
-  const definitions = index.definitionsByName.get(mismatch.tsName) ?? [];
+  const definitions = index.definitionsByName.get(bodyNameOf(mismatch)) ?? [];
   const makesCall = definitions.filter((d) => candidates.some((c) => d.calls.has(c)));
   if (makesCall.length === 0) {
     const own = definitions.filter((d) => d.file === mismatch.tsFile);
@@ -272,6 +276,7 @@ export function classify(mismatches: Mismatch[], indexes: Map<string, PackageInd
         package: mismatch.package,
         tsFile: mismatch.tsFile,
         tsName: mismatch.tsName,
+        tsWriter: mismatch.tsWriter,
         rubyFile: mismatch.rubyFile,
         call,
         bucket,
@@ -341,7 +346,7 @@ async function main(): Promise<void> {
     ).length,
     resolvableAnywhereByName: resolvable.length,
     resolvableForwardersAboveDelegationCap: resolvable.filter((r) =>
-      (indexes.get(r.package)!.definitionsByName.get(r.tsName) ?? [])
+      (indexes.get(r.package)!.definitionsByName.get(bodyNameOf(r)) ?? [])
         .filter((d) => d.file === r.tsFile)
         .some((d) => d.calls.has(r.tsName) && d.calls.size > DELEGATION_MAX_CALLS),
     ).length,
@@ -349,7 +354,7 @@ async function main(): Promise<void> {
       (r) => includeGraphOwners(r.tsFile, indexes.get(r.package)!).size === 0,
     ).length,
     rowsWithNoDefinition: rows.filter(
-      (r) => (indexes.get(r.package)!.definitionsByName.get(r.tsName) ?? []).length === 0,
+      (r) => (indexes.get(r.package)!.definitionsByName.get(bodyNameOf(r)) ?? []).length === 0,
     ).length,
     byBucket: Object.fromEntries(tally(crossFile, (r) => r.bucket)),
     allRowsByBucket: Object.fromEntries(tally(rows, (r) => r.bucket)),

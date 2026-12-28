@@ -82,13 +82,10 @@ export class SystemTestCase extends TestCase {
    * @inventedArm inject — PERMANENT
    * @inventedArm poll — PERMANENT
    */
-  static async startApplication(
-    vitest: Pick<typeof import("vitest"), "afterAll" | "expect" | "inject">,
-    viteModule: Pick<typeof import("vite"), "createServer">,
-    playwright: Record<string, unknown>,
-  ): Promise<void> {
-    vite.createServer = viteModule.createServer;
-    vite.playwright = playwright;
+  static async startApplication(): Promise<void> {
+    const { afterAll, expect, inject } = await import("vitest");
+    vite.createServer = (await import("vite")).createServer;
+    vite.playwright = await import("playwright");
     vite.app = new Builder(null, {}, (builder) => {
       builder.map("/", (builder) => {
         builder.run(TopLevel.Trails!.application!);
@@ -96,7 +93,6 @@ export class SystemTestCase extends TestCase {
     });
 
     await new Server().run();
-    const { afterAll, expect, inject } = vitest;
     ScreenshotHelper.screenshotDirectory ??= inject("screenshotDirectory");
     expect.element = (locator, options) => ({
       toBeVisible: () => expect.poll(() => locator.isVisible(), options).toBe(true),

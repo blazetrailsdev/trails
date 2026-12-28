@@ -79,10 +79,7 @@ export function isAppFrame(location: CallerLocation): boolean {
 /** @perf 100x — PERMANENT */
 const linesOf = new Map<string, { text: string; lines: KeyLines }>();
 
-/**
- * @internal
- * @missingRailsArgs collect_key_lines — PERMANENT
- */
+/** @internal */
 export async function keyLines(source: Source): Promise<KeyLines> {
   try {
     if (!(await isPrism())) return {};
@@ -96,7 +93,7 @@ export async function keyLines(source: Source): Promise<KeyLines> {
     try {
       const { sourceFile } = await api.createSourceFile(source.file, text);
       const call = outermostCall(sourceFile, source.line);
-      const lines = call ? collectKeyLines(call, sourceFile) : {};
+      const lines = call ? collectKeyLines(call) : {};
       linesOf.set(key, { text, lines });
       return lines;
     } finally {
@@ -126,7 +123,8 @@ export function outermostCall(root: SourceFile, line: number): CallExpression | 
  * @internal
  * @missingRailsArgs start_line — PERMANENT
  */
-export function collectKeyLines(call: CallExpression, root: SourceFile): KeyLines {
+export function collectKeyLines(call: CallExpression): KeyLines {
+  const root = call.getSourceFile();
   const lines: KeyLines = {};
   const queue: [Node, string[]][] = childNodes(call).map((node) => [node, []]);
   for (let entry = queue.shift(); entry; entry = queue.shift()) {

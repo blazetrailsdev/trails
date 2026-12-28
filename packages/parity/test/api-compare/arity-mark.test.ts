@@ -32,6 +32,8 @@ vi.mock("../../lib/api-compare/bump-ledger.js", async (importOriginal) => ({
 
 const { PACKAGES } = await import("../../lib/api-compare/config.js");
 const { main } = await import("../../lib/api-compare/lint-arity.js");
+const { main: predicates } = await import("../../lib/api-compare/lint-predicate-kinds.js");
+const { main: returns } = await import("../../lib/api-compare/report-void-returns.js");
 
 const row = (rubyName: string, rubyFile = "a.rb", pkg = "rack") => ({
   package: pkg,
@@ -136,5 +138,26 @@ describe("the arity gate", () => {
     state.written = null;
     expect((await run([row("call", "c.rb")], ["--tighten"])).code).toBe(1);
     expect(state.written).toBeNull();
+  });
+});
+
+describe.each([
+  ["parity:api:predicates:tighten", () => predicates([])],
+  ["parity:api:returns --gate --tighten", () => returns(["--gate"])],
+] as const)("the count gate narrowed by %s", (command, gate) => {
+  it("fails on a mark above the count, naming the command", async () => {
+    const artifacts = {
+      "api-comparison": { results: [{ package: "rack", predicateKindMismatches: [] }] },
+      "call-skeletons": { packages: ["rack"], skeletons: [] },
+      "ts-api": { packages: {} },
+      "rails-api": { packages: {} },
+    };
+    for (const [name, body] of Object.entries(artifacts))
+      await fs.writeFile(path.join(state.dir, `${name}.json`), JSON.stringify(body));
+    state.marks = { rack: 0 };
+    expect(await gate()).toBe(0);
+    state.marks = { rack: 1 };
+    expect(await gate()).toBe(1);
+    expect(out.join("\n")).toContain(command);
   });
 });

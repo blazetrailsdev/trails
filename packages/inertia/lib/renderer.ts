@@ -102,6 +102,11 @@ export class Renderer {
   private _response: Controller["response"];
   /** @internal */
   private _recorder: Recorder | null = null;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private _callerLocations: CallerLocation[] = [];
   /** @internal */
   private _renderMethod: RenderMethod;
   /** @internal */
@@ -178,7 +183,7 @@ export class Renderer {
   ): Promise<Renderer> {
     const renderer = new this(component, controller, request, response, renderMethod, options);
     const recorder = Devtools.recorder(request);
-    const locations = recorder ? callerLocations(1, 40) : [];
+    if (recorder) renderer._callerLocations = callerLocations(1, 40);
     if (recorder && (await recorder.isAuthorized())) renderer._recorder = recorder;
     renderer._clearHistory = Object.hasOwn(options, "clearHistory")
       ? options.clearHistory
@@ -206,7 +211,7 @@ export class Renderer {
     renderer._props = renderer.mergeProps(shared, passedProps as Props, deepMerge);
 
     renderer._component = renderer.resolveComponent(component);
-    renderer.startRecording(shared, passedProps as Props, deepMerge, locations);
+    renderer.startRecording(shared, passedProps as Props, deepMerge);
 
     controller._inertiaRendering = true;
     if (options.meta) controller.inertiaMeta().add(options.meta);
@@ -259,12 +264,7 @@ export class Renderer {
   }
 
   /** @internal */
-  private startRecording(
-    shared: Props,
-    passedProps: Props,
-    deepMerge: unknown,
-    callerLocations: CallerLocation[],
-  ): void {
+  private startRecording(shared: Props, passedProps: Props, deepMerge: unknown): void {
     if (!this._recorder) return;
 
     let sharedKeys = this._sharedKeys ?? this.extractSharedKeys(shared);
@@ -272,6 +272,7 @@ export class Renderer {
       const passedKeys = this.extractSharedKeys(passedProps);
       sharedKeys = sharedKeys.filter((key) => !passedKeys.includes(key));
     }
+    const callerLocations = this._callerLocations;
     this._recorder.renderStarted({
       component: this._component,
       renderSource: Devtools.SourceLocator.renderSource(callerLocations, this._controller),

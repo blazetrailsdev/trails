@@ -17,7 +17,7 @@ import {
 function entity(
   name: string,
   file: string,
-  methods: { name: string; calls?: string[] }[],
+  methods: { name: string; writer?: boolean; calls?: string[] }[],
   edges: {
     includes?: string[];
     extends?: string[];
@@ -48,6 +48,18 @@ describe("candidateNames", () => {
 
   it("admits the JS-native alias the gate itself accepts", () => {
     expect(candidateNames("any? → isAny|any")).toEqual(["isAny", "any", "some"]);
+  });
+});
+
+describe("classifyRow over a get/set pair", () => {
+  it("does not bucket a setter's row by its getter's calls", () => {
+    const pair = [
+      { name: "x", calls: ["load"] },
+      { name: "x", writer: true },
+    ];
+    const index = buildPackageIndex([entity("A", "a.ts", pair)]);
+    const row = { ...mismatch("a.ts", "x"), tsWriter: true as const };
+    expect(classifyRow(row, "load → load", index).bucket).toBe("unported");
   });
 });
 

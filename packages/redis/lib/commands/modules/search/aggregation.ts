@@ -285,7 +285,8 @@ export class Reducers {
     return new this("COLLECT", ...tokens, { aliasName });
   }
 
-  static collectFieldsTokens(fields: unknown): unknown[] {
+  /** @internal */
+  private static collectFieldsTokens(fields: unknown): unknown[] {
     if (fields === ":all") return ["FIELDS", "*"];
 
     fields = rbFArray(fields);
@@ -296,7 +297,8 @@ export class Reducers {
     return ["FIELDS", String((fields as unknown[]).length), ...(fields as unknown[])];
   }
 
-  static collectSortbyTokens(sortBy: unknown[] | null): unknown[] {
+  /** @internal */
+  private static collectSortbyTokens(sortBy: unknown[] | null): unknown[] {
     if (sortBy == null || sortBy.length === 0) return [];
 
     const sortTokens = sortBy.flatMap((field) =>

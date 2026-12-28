@@ -36,8 +36,7 @@ export class ChangeGenerator extends Base {
     this.methodAdded("editDevcontainerFiles");
   }
 
-  /** @internal */
-  protected static override async defaultGeneratorRoot(): Promise<string | undefined> {
+  static override async defaultGeneratorRoot(): Promise<string | undefined> {
     const path = File.expandPath(File.join(this.baseName()!, "app"), this.baseRoot());
     if (File.isExist(path)) return path;
   }

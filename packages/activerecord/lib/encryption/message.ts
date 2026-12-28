@@ -37,7 +37,7 @@ export class Message {
       typeof payload !== "string" &&
       !(payload instanceof Uint8Array)
     ) {
-      throw new ForbiddenClass(`Payloads must be either nil or strings, not ${typeof payload}`);
+      throw new ForbiddenClass("Only string payloads allowed");
     }
   }
 }

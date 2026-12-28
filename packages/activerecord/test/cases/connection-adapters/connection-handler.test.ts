@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { ConnectionHandler } from "../../../lib/connection-adapters/abstract/connection-handler.js";
 import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
 import { Base } from "../../../lib/base.js";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { AdapterNotFound } from "../../../lib/errors.js";
 import { ambientPoolConfiguration } from "../../support/test-adapter.js";
 import { getEnv } from "@blazetrails/activesupport";
@@ -129,7 +130,7 @@ describe("ConnectionHandlerTest", () => {
       role: "also_writing",
       shard: "one",
     });
-    expect(() => setupSharedConnectionPool(localHandler)).toThrow(/poolConfig.*null/);
+    expect(() => setupSharedConnectionPool(localHandler)).toThrow(ArgumentError);
   });
 
   it("fixtures dont raise if theres no writing pool config", async () => {
