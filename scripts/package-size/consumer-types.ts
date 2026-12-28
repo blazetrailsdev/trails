@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";
-import { builtinModules } from "node:module";
+import { isBuiltin } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,12 @@ export const LIBS: Readonly<Record<string, readonly string[]>> = {
   "generated app": ["ES2022", "ESNext.Temporal", "DOM", "DOM.Iterable"],
 };
 
+/** Tools that run their own TypeScript source in this workspace; an app imports neither. */
+export const SOURCE_PACKAGES: ReadonlySet<string> = new Set([
+  "@blazetrails/app-parity",
+  "@blazetrails/parity",
+]);
+
 export interface Manifest {
   name: string;
   private?: boolean;
@@ -27,25 +33,71 @@ export interface Manifest {
   optionalDependencies?: Record<string, string>;
 }
 
-function typesTargets(exports: unknown): string[] {
-  if (exports === null || typeof exports !== "object") return [];
-  return Object.entries(exports).flatMap(([key, value]) =>
-    key === "types" && typeof value === "string" ? [value] : typesTargets(value),
-  );
+const JS_EXTENSION = /\.([cm]?)js$/;
+
+/** The file TypeScript reads for an `exports` value, or null when the value names no module. */
+function typesTarget(value: unknown): string | null {
+  if (typeof value === "string") {
+    if (JS_EXTENSION.test(value)) return value.replace(JS_EXTENSION, ".d.$1ts");
+    return /\.[cm]?ts$|\/\*$/.test(value) ? value : null;
+  }
+  if (value === null || typeof value !== "object") return null;
+  const conditions = value as Record<string, unknown>;
+  if ("types" in conditions) return typesTarget(conditions.types);
+  for (const condition of Object.values(conditions)) {
+    const target = typesTarget(condition);
+    if (target !== null) return target;
+  }
+  return null;
 }
 
-/** The built declaration files that a package's `types` and `exports` reach. */
+/** The `exports` key Node picks for `subpath`: the exact one, else the pattern with the longest prefix. */
+function matchingKey(subpath: string, keys: readonly string[]): string | undefined {
+  if (keys.includes(subpath)) return subpath;
+  return keys
+    .filter((key) => {
+      const [prefix, suffix] = key.split("*");
+      return suffix !== undefined && subpath.startsWith(prefix) && subpath.endsWith(suffix);
+    })
+    .sort((a, b) => b.indexOf("*") - a.indexOf("*") || b.length - a.length)[0];
+}
+
+/** A package's `exports` as a map of subpaths, whichever form the manifest writes. */
+function exportsMap({ types, exports = { types } }: Manifest): Record<string, unknown> {
+  const subpaths = exports !== null && typeof exports === "object" && "." in exports;
+  return subpaths ? exports : { ".": exports };
+}
+
+/**
+ * The exports a manifest writes as a plain JS path with no declaration beside
+ * it. Importing one is an error in a strict app (TS7016), not a silent `any`.
+ */
+export function untypedExports(dir: string, manifest: Manifest): string[] {
+  return Object.entries(exportsMap(manifest)).flatMap(([key, value]) => {
+    if (typeof value !== "string" || !JS_EXTENSION.test(value) || value.includes("*")) return [];
+    return fs.existsSync(path.join(dir, typesTarget(value)!)) ? [] : [key];
+  });
+}
+
+/** The files TypeScript reads for what a package's `exports` let an app import. */
 export function entryDeclarations(dir: string, manifest: Manifest): string[] {
-  const targets = [...(manifest.types ? [manifest.types] : []), ...typesTargets(manifest.exports)];
+  const map = exportsMap(manifest);
+  const keys = Object.keys(map);
+  const untyped = untypedExports(dir, manifest);
   const files = new Set<string>();
-  for (const target of new Set(targets.map((t) => path.normalize(t)))) {
-    if (!target.includes("*")) {
-      files.add(path.join(dir, target));
+  for (const [key, value] of Object.entries(map)) {
+    const target = typesTarget(value);
+    if (target === null || untyped.includes(key)) continue;
+    const [prefix, suffix] = path.normalize(target).split("*");
+    if (suffix === undefined) {
+      files.add(path.join(dir, prefix));
       continue;
     }
-    const [prefix, suffix] = target.split("*") as [string, string];
     for (const file of fs.globSync(`${prefix}**/*${suffix}`, { cwd: dir })) {
-      files.add(path.join(dir, file));
+      if (!ts.isDeclarationFileName(file)) continue;
+      const star = file.slice(prefix.length, file.length - suffix.length);
+      const subpath = key.replace("*", star.replace(/\.d\.([cm]?)ts$/, ".$1js"));
+      if (matchingKey(subpath, keys) === key) files.add(path.join(dir, file));
     }
   }
   return [...files].sort();
@@ -63,15 +115,27 @@ const RESOLUTION: ts.CompilerOptions = {
   moduleResolution: ts.ModuleResolutionKind.NodeNext,
 };
 
+function resolve(specifier: string, file: string): ts.ResolvedModuleFull | undefined {
+  return ts.resolveModuleName(
+    specifier,
+    file,
+    RESOLUTION,
+    ts.sys,
+    undefined,
+    undefined,
+    ts.ModuleKind.ESNext,
+  ).resolvedModule;
+}
+
 /**
- * Each package that `files` import and `manifest` does not declare, with the
- * first file naming it. The workspace resolves one through devDependencies or
+ * Each package that `entries`, or a file they reach by relative import, names
+ * and `manifest` does not declare, with the first file naming it. The workspace resolves one through devDependencies or
  * the root; an app that lacks it gets `any`, silently. A module typed by
  * `@types/x` needs `@types/x` declared as well.
  */
 export function undeclaredImports(
   manifest: Manifest,
-  files: readonly string[],
+  entries: readonly string[],
 ): Map<string, string> {
   const declared = new Set([
     manifest.name,
@@ -83,27 +147,24 @@ export function undeclaredImports(
   ]);
   const undeclared = new Map<string, string>();
   const seen = new Set<string>();
+  const files = new Set(entries);
   for (const file of files) {
     const { importedFiles } = ts.preProcessFile(fs.readFileSync(file, "utf8"), true, false);
     for (const { fileName: specifier } of importedFiles) {
-      if (/^(\.|#|node:)/.test(specifier) || seen.has(specifier)) continue;
+      if (/^[.#]/.test(specifier)) {
+        const reached = resolve(specifier, file)?.resolvedFileName;
+        if (reached !== undefined && ts.isDeclarationFileName(reached)) files.add(reached);
+        continue;
+      }
+      if (seen.has(specifier)) continue;
       seen.add(specifier);
       const name = packageName(specifier);
-      if (builtinModules.includes(name)) continue;
+      if (isBuiltin(specifier)) continue;
       if (!declared.has(name)) {
         if (!undeclared.has(name)) undeclared.set(name, file);
         continue;
       }
-      const { resolvedModule } = ts.resolveModuleName(
-        specifier,
-        file,
-        RESOLUTION,
-        ts.sys,
-        undefined,
-        undefined,
-        ts.ModuleKind.ESNext,
-      );
-      const types = resolvedModule?.packageId?.name;
+      const types = resolve(specifier, file)?.packageId?.name;
       if (types?.startsWith("@types/") && !declared.has(types) && !undeclared.has(types)) {
         undeclared.set(types, file);
       }
@@ -148,11 +209,20 @@ export async function compile(files: readonly string[], lib: readonly string[]):
   }
 }
 
+async function each<T>(items: readonly T[], limit: number, fn: (item: T) => Promise<void>) {
+  const queue = [...items];
+  const work = async (): Promise<void> => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await fn(item);
+  };
+  await Promise.all(Array.from({ length: limit }, work));
+}
+
 async function main(): Promise<void> {
   const packages = path.join(REPO_ROOT, "packages");
-  const all: string[] = [];
-  let checked = 0;
-  let failed = false;
+  const entries = new Map<string, string[]>();
+  const skipped: string[] = [];
+  const untyped: string[] = [];
+  const errors: string[] = [];
   for (const name of fs.readdirSync(packages).sort()) {
     const dir = path.join(packages, name);
     if (!fs.existsSync(path.join(dir, "package.json"))) continue;
@@ -160,33 +230,46 @@ async function main(): Promise<void> {
       fs.readFileSync(path.join(dir, "package.json"), "utf8"),
     ) as Manifest;
     if (manifest.private) continue;
-    const files = entryDeclarations(dir, manifest);
-    if (files.length === 0) continue;
-    const missing = files.filter((file) => !fs.existsSync(file));
-    if (missing.length > 0) {
-      failed = true;
-      console.error(`${manifest.name}: not built: ${path.relative(REPO_ROOT, missing[0])}`);
+    untyped.push(
+      ...untypedExports(dir, manifest).map((key) => path.posix.join(manifest.name, key)),
+    );
+    const files = SOURCE_PACKAGES.has(manifest.name) ? [] : entryDeclarations(dir, manifest);
+    if (files.length === 0) {
+      skipped.push(manifest.name);
       continue;
     }
-    checked++;
-    all.push(...files);
+    const missing = files.filter((file) => !fs.existsSync(file));
+    if (missing.length > 0) {
+      errors.push(`${manifest.name}: no such file: ${path.relative(REPO_ROOT, missing[0])}`);
+      continue;
+    }
+    entries.set(manifest.name, files);
     for (const [module, file] of undeclaredImports(manifest, files)) {
-      failed = true;
-      console.error(
+      errors.push(
         `${path.relative(REPO_ROOT, file)}: ${manifest.name} ships types that import "${module}", which its package.json does not declare as a dependency or peer`,
       );
     }
   }
-  const outputs = await Promise.all(
-    Object.entries(LIBS).map(async ([name, lib]) => [name, await compile(all, lib)] as const),
-  );
-  for (const [name, output] of outputs) {
-    if (output === "") continue;
-    failed = true;
-    console.error(`\nshipped declarations do not compile (lib: ${name}):\n${output}`);
+  const all = [...entries.values()].flat();
+  const programs = [
+    ...Object.entries(LIBS).map(([lib, libs]) => ({
+      name: `every package, ${lib}`,
+      files: all,
+      libs,
+    })),
+    ...[...entries].map(([name, files]) => ({ name: `${name} alone`, files, libs: LIBS.esnext })),
+  ];
+  await each(programs, Math.min(os.availableParallelism(), 8), async ({ name, files, libs }) => {
+    const output = await compile(files, libs);
+    if (output !== "") errors.push(`shipped declarations do not compile (${name}):\n${output}`);
+  });
+  console.log(`checked ${all.length} files of ${entries.size} packages`);
+  console.log(`packages not checked: ${skipped.join(", ")}`);
+  console.log(`exports with no declarations: ${untyped.join(", ")}`);
+  if (errors.length > 0) {
+    console.error(errors.join("\n"));
+    process.exitCode = 1;
   }
-  console.log(`checked ${all.length} declaration files of ${checked} packages`);
-  if (failed) process.exitCode = 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

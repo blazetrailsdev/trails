@@ -7,6 +7,7 @@ import {
   compile,
   entryDeclarations,
   undeclaredImports,
+  untypedExports,
   type Manifest,
 } from "./consumer-types.js";
 
@@ -28,7 +29,7 @@ afterEach(() => {
 });
 
 describe("entryDeclarations", () => {
-  it("answers the files that exports reaches, and no others", () => {
+  it("answers the files that exports reaches, source included, and no others", () => {
     const main = write("dist/index.d.ts", "export {};");
     const nested = write("dist/a/b.d.ts", "export {};");
     write("lib/internal.d.ts", "export {};");
@@ -41,7 +42,39 @@ describe("entryDeclarations", () => {
         "./config": "./lib/config.ts",
       },
     };
-    expect(entryDeclarations(dir, manifest)).toEqual([nested, main]);
+    expect(entryDeclarations(dir, manifest)).toEqual([
+      nested,
+      main,
+      path.join(dir, "lib/config.ts"),
+    ]);
+  });
+
+  it("reads the declaration beside an export written as a plain JS path", () => {
+    const main = write("dist/index.d.mts", "export {};");
+    const sub = write("dist/sub.d.mts", "export {};");
+    const manifest: Manifest = {
+      name: "p",
+      exports: { ".": "./dist/index.mjs", "./lib/*": "./dist/*", "./untyped": "./dist/raw.js" },
+    };
+    expect(entryDeclarations(dir, manifest)).toEqual([main, sub]);
+    expect(untypedExports(dir, manifest)).toEqual(["./untyped"]);
+  });
+
+  it("leaves out what a null export withholds from an app", () => {
+    const main = write("dist/index.d.ts", "export {};");
+    write("dist/support/a.d.ts", "export {};");
+    write("dist/rspec.d.ts", "export {};");
+    const pattern = { types: "./dist/*.d.ts", default: "./dist/*.js" };
+    const manifest: Manifest = {
+      name: "p",
+      exports: {
+        ".": { types: "./dist/index.d.ts" },
+        "./support/*": null,
+        "./rspec": null,
+        "./*": pattern,
+      },
+    };
+    expect(entryDeclarations(dir, manifest)).toEqual([main]);
   });
 });
 
@@ -63,6 +96,12 @@ declare module "augmented" { interface D { a: A; b: B } }
       "augmented",
       "inline",
     ]);
+  });
+
+  it("follows relative imports from an entry", () => {
+    const entry = write("dist/index.d.ts", 'export * from "./inner.js";');
+    const inner = write("dist/inner.d.ts", 'export type { U } from "undeclared-pkg";');
+    expect([...undeclaredImports({ name: "p" }, [entry])]).toEqual([["undeclared-pkg", inner]]);
   });
 
   it("reports a declared module whose types come from an undeclared @types package", () => {

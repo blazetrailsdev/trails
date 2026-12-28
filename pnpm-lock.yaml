@@ -3757,6 +3757,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@types/pg':
+        specifier: ^8.18.0
+        version: 8.23.1
       pg:
         specifier: ^8.19.0
         version: 8.23.1
