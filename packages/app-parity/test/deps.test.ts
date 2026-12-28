@@ -66,6 +66,31 @@ describe("deps", () => {
     expect(drift("1.2.3", null)).toBe(false);
   });
 
+  it("scores each gem of a shared package by its own methods", async () => {
+    const lock = "DEPENDENCIES\n  rails-dom-testing\n  oauth2\n  snaky_hash\n  auth-sanitizer\n";
+    const scores = {
+      "@blazetrails/oauth2": { total: 9, missing: 1, excluded: [] },
+      oauth2: { total: 7, missing: 1, excluded: [] },
+      snaky_hash: { total: 2, missing: 0, excluded: [] },
+    };
+    const rows = classifyGems(parseLockfile(lock), await loadGemRegistry(), scores);
+    expect(rows.map(({ gem, status, score }) => [gem, status, score?.total])).toEqual([
+      ["auth-sanitizer", "ported", undefined],
+      ["oauth2", "partial", 7],
+      ["rails-dom-testing", "ported", undefined],
+      ["snaky_hash", "ported", 2],
+    ]);
+  });
+
+  it("covers Ruby's own libraries, websockets and native build tools", async () => {
+    const gems = "base64 json rake-compiler-dock rb_sys websocket-driver websocket-extensions";
+    const direct = new Set(gems.split(" "));
+    const rows = classifyGems({ gems: new Map(), direct }, await loadGemRegistry());
+    expect(rows.map(({ gem, status }) => [gem, status])).toEqual(
+      gems.split(" ").map((gem) => [gem, "not-needed"]),
+    );
+  });
+
   it("keeps a direct dependency the lockfile resolved no spec for", () => {
     const lockfile = parseLockfile("DEPENDENCIES\n  toString\n");
     expect(classifyGems(lockfile, { ported: {}, notNeeded: {} })).toMatchObject([
@@ -75,9 +100,9 @@ describe("deps", () => {
 
   it("reads package scores, local packages and excluded gems", async () => {
     const excluded = [{ file: "xml/sax.rb", reason: "no SAX" }];
-    const packages = {
-      "@blazetrails/nokogiri": { total: 10, missing: 2, excluded },
-      "@blazetrails/ruby-compat": { total: 5, missing: 0, excluded },
+    const scores = {
+      nokogiri: { total: 10, missing: 2, excluded },
+      racc: { total: 5, missing: 0, excluded },
     };
     const exclude = ["billing", "racc"].map((gem) => ({ gem, reason: "internal" }));
     const levels = resolveLevels({ gems: { localPackages: { widget: "deps" }, exclude } });
@@ -97,7 +122,7 @@ describe("deps", () => {
     };
     expect(await mirrorAt("v0.1.0")).toEqual(["0.1.0", true]);
     expect(await mirrorAt(gems.get("widget")!.revision!)).toEqual(["0.2.0", false]);
-    const rows = await compareGems(RAILS, app, { packages });
+    const rows = await compareGems(RAILS, app, { gems: scores });
     const billing = resolveLevels({ gems: { localPackages: { billing: "rack" } } });
     const [local] = await compareGems(RAILS, { tsRoot: temp, levels: billing });
     expect(local).toMatchObject({ gem: "billing", status: "ported (local)", drift: false });

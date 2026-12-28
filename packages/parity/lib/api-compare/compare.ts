@@ -4549,6 +4549,9 @@ export function rubyBodyKey(owner: string, level: OwnerSeat, name: string): stri
  * Whether trails lacks `tsNames` on that seat of `owner` though a sibling owner in the same Ruby file has it: the
  * TS file holds a plain class of the owner's short name, no declaration of that class or of an
  * ancestor has the member, and no function or mixin object there has it. The rest reads as ported.
+ * `resolve` gives an ancestor's declarations in the file that holds them; one it cannot follow
+ * reads as ported. A mixin edge does not say whether it was `include()` or `extend()`, so a member
+ * on either seat of a mixin counts, and an `implements` clause (`includes`) gives no body.
  */
 export function ownerLacksPort(
   owner: string,
@@ -4556,25 +4559,32 @@ export function ownerLacksPort(
   tsNames: readonly string[],
   entities: readonly ClassInfo[],
   functions: readonly MethodInfo[] = [],
+  resolve: (name: string, child: ClassInfo, declFile?: string) => readonly ClassInfo[] = () => [],
 ): boolean {
   const isNamed = (list: readonly MethodInfo[]) => list.some((m) => tsNames.includes(m.name));
   const mixins = entities
     .filter((e) => e.synthesizedMixin || e.objectLiteral)
     .flatMap((e) => [...e.instanceMethods, ...e.classMethods]);
   if (tsNames.includes("constructor") || isNamed([...functions, ...mixins])) return false;
-  const lacks = (name: string, seen: readonly string[]): boolean => {
-    if (seen.includes(name)) return true;
-    const own = entities.filter((e) => e.name === name);
-    if (own.every((e) => e.isInterface || e.declaredAsNamespace || e.objectLiteral)) return false;
+  const seen = new Set<ClassInfo>();
+  const lacks = (own: readonly ClassInfo[], isMixin: boolean): boolean => {
+    if (own.length === 0 || own.some((e) => e.declaredAsNamespace)) return false;
     return own.every((e) => {
+      if (seen.has(e)) return true;
+      seen.add(e);
+      if ((isMixin || level === "class") && isNamed(e.classMethods)) return false;
+      if ((isMixin || level === "instance") && isNamed(e.instanceMethods)) return false;
       const isStruct = e.superclass?.startsWith("Struct.new(");
-      const parents = [...(e.superclass && !isStruct ? [e.superclass] : []), ...e.includes];
-      if (isNamed(level === "class" ? e.classMethods : e.instanceMethods) || e.extends.length > 0)
-        return false;
-      return parents.every((parent) => lacks(parent, [...seen, name]));
+      const parent = isStruct ? undefined : e.superclass;
+      return (
+        (!parent || lacks(resolve(shortName(parent)!, e, e.superclassFile), isMixin)) &&
+        e.extends.every((name) => lacks(resolve(name, e, e.extendsFiles?.[name]), true))
+      );
     });
   };
-  return lacks(owner.split("::").at(-1)!, []);
+  const own = entities.filter((e) => e.name === owner.split("::").at(-1));
+  if (own.every((e) => e.isInterface || e.declaredAsNamespace || e.objectLiteral)) return false;
+  return lacks(own, false);
 }
 
 /** One deduped Ruby method expected from a Ruby file (see `dedupeRubyMethodInto`). */
@@ -5481,20 +5491,19 @@ function compareUnder(
     // Propagate inherited methods transitively: follows both class `superclass`
     // and interface/module `extends` chains.
     let ambiguousParentCount = 0;
+    // Key by short name → entity for superclass/extends resolution.
+    // Includes dep-package entities so walks can cross package boundaries
+    // (e.g. AR Base extends AM Model).
+    const foreignEntities = new Set<ClassInfo>();
+    const entityPackages = new Map<ClassInfo, string>();
+    const entitiesByName = buildEntitiesByName(
+      pkg,
+      ts,
+      foreignEntities,
+      entityPackages,
+      depKeysOf(pkg),
+    );
     if (tsPkg) {
-      // Key by short name → entity for superclass/extends resolution.
-      // Includes dep-package entities so walks can cross package boundaries
-      // (e.g. AR Base extends AM Model).
-      const foreignEntities = new Set<ClassInfo>();
-      const entityPackages = new Map<ClassInfo, string>();
-      const entitiesByName = buildEntitiesByName(
-        pkg,
-        ts,
-        foreignEntities,
-        entityPackages,
-        depKeysOf(pkg),
-      );
-
       const entityKey = (e: ClassInfo) => `${e.file}:${e.name}`;
 
       const ambiguousParents = new Map<string, number>();
@@ -5666,6 +5675,24 @@ function compareUnder(
         byFile.set(file, list);
       }
     }
+
+    const declarationsOf = (name: string, child: ClassInfo, declFile?: string): ClassInfo[] => {
+      const candidates = entitiesByName.get(name) ?? [];
+      const isLocal =
+        !foreignEntities.has(child) || /^(external|pkg):/.test(declFile ?? "external:");
+      const found = resolveEntityByDeclaringFile(
+        candidates,
+        child.file ?? "",
+        isLocal ? declFile : `${PKG_DECL_PREFIX}${entityPackages.get(child)}:${declFile}`,
+        undefined,
+        (c) => foreignEntities.has(c),
+        (c) => entityPackages.get(c),
+      );
+      const packageOf = found && entityPackages.get(found);
+      return candidates.filter(
+        (c) => found && c.file === found.file && entityPackages.get(c) === packageOf,
+      );
+    };
 
     const tsEntities = [tsPkg?.classes, tsPkg?.modules].flatMap((e) => Object.values(e ?? {}));
 
@@ -7372,7 +7399,10 @@ function compareUnder(
           const own = rubyMethodToTsForFqn(rubyModule, rubyName, undefined, pkg, conventions);
           const names = tsMirrorNames ?? own ?? [];
           const functions = tsPkg?.fileFunctions?.[expectedTs];
-          if (names.length > 0 && ownerLacksPort(rubyModule, level, names, entities, functions)) {
+          if (
+            names.length > 0 &&
+            ownerLacksPort(rubyModule, level, names, entities, functions, declarationsOf)
+          ) {
             unportedOwners.push({ level, rubyName, rubyModule });
           }
         }

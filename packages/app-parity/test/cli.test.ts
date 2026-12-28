@@ -3,7 +3,8 @@ import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { env, setEnv } from "@blazetrails/ruby-compat";
 import { compareApp, extractRuby, main, type FileResult } from "../lib/app-compare.js";
 import { ExtractCache, cacheFile } from "../lib/extract-cache.js";
 import { resolveLevels } from "../lib/levels.js";
@@ -70,7 +71,9 @@ const entity = (instance: string, more = {}) => ({
 const ENTITIES = {
   "ActiveRecord::Base": entity("", { extends: ["Querying", "Associations::ClassMethods"] }),
   "ActiveRecord::Querying": entity("where first find_by"),
-  "ActiveRecord::Associations::ClassMethods": entity("belongs_to has_many enum delegate"),
+  "ActiveRecord::Associations::ClassMethods": entity(
+    "belongs_to has_many enum delegate has_one_attached has_many_attached has_rich_text",
+  ),
   Enumerable: entity("index_by"),
   "ActiveRecord::QueryMethods": entity("where"),
   "ActiveRecord::Relation": entity("where find_by -load_async"),
@@ -80,6 +83,12 @@ const ENTITIES = {
   "ActionController::Base": entity("params", { includes: ["ActionDispatch::Routing::UrlFor"] }),
   "ActionDispatch::Routing::UrlFor": entity("route_for"),
   Rails: entity("", { class: methods("cache logger env root") }),
+  "ActiveStorage::Attached::One": entity("-attach"),
+  "ActiveStorage::Attached::Many": entity("-attach"),
+  "ActiveStorage::Attachment": entity("-purge", { superclass: "ActiveRecord::Base" }),
+  "ActiveStorage::Blob": entity("-download -filename", { superclass: "ActiveRecord::Base" }),
+  "ActionText::RichText": entity("-to_plain_text", { superclass: "ActiveRecord::Base" }),
+  "ActionText::EncryptedRichText": entity("", { superclass: "RichText" }),
 };
 
 async function withManifest(files: Record<string, string>, body: (app: App) => Promise<unknown>) {
@@ -99,7 +108,9 @@ const model = (name: string, body = "") => `class ${name} < ActiveRecord::Base; 
 const named = (level: LevelUses, kind: "unported" | "unresolved" | "undefined") =>
   level[kind].map(({ name, count }) => `${name}: ${count}`).sort();
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("trails-parity", () => {
   it("finds the nearest config and resolves its roots against it", async () => {
@@ -1668,6 +1679,93 @@ end`,
     expect(named(models, "undefined")).toEqual(["Room.owner_nickname: 1", "owner.name: 1"]);
   });
 
+  it("resolves what an attachment or rich text macro defines", async () => {
+    const { models } = await readinessOf({
+      "rails/app/models/room.rb": `class Room < ActiveRecord::Base
+  has_one_attached :avatar
+  has_many_attached :photos do |attachable| attachable.variant(:thumb); end
+  has_rich_text :body
+  has_rich_text :secret, encrypted: true
+  has_one_attached :badge
+  def a = [avatar.attach(1), photos.attach(1), avatar_attachment.purge, avatar_blob.download, body.to_plain_text, secret.to_plain_text, rich_text_body.to_plain_text]
+  def b = [photos_attachments.load_async, photos_attachments.first.purge, photos_blobs.load_async, photos_blobs.first.download, body?]
+  def c = [Room.with_attached_avatar.load_async, Room.with_attached_photos.load_async, Room.with_rich_text_body.load_async, Room.with_rich_text_body_and_embeds.load_async]
+  def d = [avatar?, with_attached_avatar]
+  def badge = super.attach(1)
+  def e = badge.attach(1)
+  def f = [avatar.purge, avatar.download, avatar.key, avatar.filename, photos.load_async, photos.nope, body.body, body.nope]
+end`,
+      "rails/db/schema.rb": `ActiveRecord::Schema[8.1].define(version: 1) do
+  create_table("active_storage_blobs") { |t| t.string "key"; t.string "filename" }
+  create_table("action_text_rich_texts") { |t| t.text "body" }
+end`,
+    });
+    expect(named(models, "unported")).toEqual([
+      "ActionText::RichText#to_plain_text: 3",
+      "ActiveRecord::Relation#load_async: 7",
+      "ActiveStorage::Attached::Many#attach: 1",
+      "ActiveStorage::Attached::One#attach: 1",
+      "ActiveStorage::Attachment#purge: 3",
+      "ActiveStorage::Blob#download: 3",
+      "ActiveStorage::Blob#filename: 1",
+    ]);
+    expect(named(models, "undefined")).toEqual([
+      "Room.avatar?: 1",
+      "Room.with_attached_avatar: 1",
+      "body.nope: 1",
+      "photos.nope: 1",
+    ]);
+  });
+
+  it("reads Rails' method over a column of a model the app reopens", async () => {
+    const { models } = await readinessOf({
+      "rails/app/models/blob.rb": "class ActiveStorage::Blob\n  def a = [filename, key]\nend",
+      "rails/db/schema.rb": `ActiveRecord::Schema[8.1].define(version: 1) do
+  create_table("active_storage_blobs") { |t| t.string "key"; t.string "filename" }
+end`,
+    });
+    expect(named(models, "unported")).toEqual(["ActiveStorage::Blob#filename: 1"]);
+    expect(named(models, "undefined")).toEqual([]);
+  });
+
+  it("honours enum's scopes and instance_methods options", async () => {
+    const { models } = await readinessOf({
+      "rails/app/models/room.rb": `class Room < ActiveRecord::Base
+  enum :kind, %w[ open ], scopes: false
+  enum :state, { busy: 0 }, instance_methods: false
+  enum :mode, %w[ dim ], scopes: false, instance_methods: false
+  enum :size, %w[ big ], scopes: true, instance_methods: true
+  enum :tone, %w[ warm ], scopes: nil, instance_methods: nil
+  def a = [kind, state, mode, open?, open!, big?, big!, Room.kinds, Room.states, Room.busy, Room.not_busy, Room.big]
+  def b = [Room.open_room, Room.not_open, busy?, busy!, dim?, dim!, Room.dim, Room.not_dim, warm?, Room.warm]
+end`,
+    });
+    const unknown =
+      "Room.busy! Room.busy? Room.dim! Room.dim Room.dim? Room.not_dim Room.not_open Room.open_room Room.warm Room.warm?";
+    expect(named(models, "undefined")).toEqual(unknown.split(" ").map((name) => `${name}: 1`));
+  });
+
+  it.each(["", "--disable-gems"])(
+    "reads it as a block's parameter with RUBYOPT=%j",
+    async (opt) => {
+      const { RUBYOPT } = env;
+      setEnv("RUBYOPT", opt);
+      onTestFinished(() => setEnv("RUBYOPT", RUBYOPT));
+      const { models } = await readinessOf({
+        "rails/app/models/room.rb": `class Room < ActiveRecord::Base
+  def a = [1].map { it.foo }
+  def b = [1].map { x = it; x.foo }
+  def c = [1].map { [2].map { it } }
+  def d = [1].map { it "works" }
+  def e = it
+  def f = [1].map { it() }
+end`,
+      });
+      expect(named(models, "unresolved")).toEqual(["it.foo: 1", "x.foo: 1"]);
+      expect(named(models, "undefined")).toEqual(["Room.it: 3"]);
+    },
+  );
+
   it("gives a variable assigned once the type of its call", async () => {
     const { controllers } = await readinessOf({
       "rails/app/models/room.rb": model("Room", "has_many :messages"),
@@ -1701,6 +1799,52 @@ end`,
       "pair.load_async: 1",
       "room.load_async: 2",
     ]);
+  });
+
+  const helpersOf = async (routes: string, names: string) => {
+    const paths = names.replace(/\w+/g, "$&_path,");
+    const { controllers } = await readinessOf({
+      "rails/config/routes.rb": `Rails.application.routes.draw do\n${routes}\nend`,
+      "rails/app/controllers/rooms_controller.rb": `class RoomsController < ActionController::Base\n  def show = [${paths}]\nend`,
+    });
+    vi.restoreAllMocks();
+    return controllers.undefined.map(({ name }) => /(\w+)_path/.exec(name)![1]).join(" ");
+  };
+
+  it("names a mounted app's helper as Rails does", async () => {
+    const known =
+      "sidekiq_web http_server2_go stats admin_sidekiq_web admin_jobs v1_sidekiq_web room_sidekiq_web queue_room jobs_rooms blank";
+    const unknown = "blazer_engine blazer rack_app ap action_cable sidekiq hidden cable";
+    const routes = `mount Sidekiq::Web => "/sidekiq"
+  mount ::HTTPServer2Go, at: "/server"
+  mount Blazer::Engine, at: "/stats", as: :stats
+  mount Blazer::Engine => "/blazer"
+  mount RACK_APP => "/rack"
+  mount AP => "/ap"
+  mount ActionCable.server => "/cable"
+  mount Hidden => "/hidden", as: nil
+  namespace(:blank) { mount Jobs, at: "/j", as: "" }
+  namespace(:admin) { mount Sidekiq::Web => "/sidekiq"; mount Jobs, at: "/jobs", as: "jobs" }
+  scope("/v1", as: :v1) { mount Sidekiq::Web => "/sidekiq" }
+  resources(:rooms, only: []) { mount Sidekiq::Web => "/s"; mount Jobs, at: "/q", as: :queue, on: :member; mount Jobs, at: "/j", on: :collection }`;
+    expect(await helpersOf(routes, `${known} ${unknown}`)).toBe(unknown);
+  });
+
+  it("reads as: on a route as Rails does", async () => {
+    const routes = `get "x", as: nil; get "y", as: "q-r"; get "z", as: "/s"; root to: "a#b", as: nil
+  namespace(:a) { get "/", to: "a#b", as: nil }
+  namespace(:b) { root to: "a#b", as: "h-i"; get "/", to: "a#b" }`;
+    expect(await helpersOf(routes, "x y root a _s q_r s b_h_i b")).toBe("x y root a _s");
+  });
+
+  it("joins an empty as: or shallow_prefix: as Rails does", async () => {
+    const shallow = "resources(:rs, shallow: true) { resources :ts }";
+    const prefixed = `scope(as: :v1, shallow_prefix: "") { ${shallow} }`;
+    expect(await helpersOf(prefixed, "_r_ts r t v1_rs new_v1_r _r _t r_ts")).toBe("_r _t r_ts");
+    const nested = `scope(as: "") { scope(as: :a) { resources :ks } }; scope(as: :b) { scope(as: "") { resources :js } }`;
+    expect(await helpersOf(nested, "_a_ks new__a_k b__js a_ks b_js")).toBe("a_ks b_js");
+    const nil = `scope(as: :a) { scope(as: nil) { resources :ks } }; namespace(:b) { namespace(:c, as: nil) { resources :js } }; scope(as: :v1, shallow_prefix: nil) { ${shallow} }`;
+    expect(await helpersOf(nil, "a__ks b__js v1_r v1_r_ts a_ks b_js r")).toBe("a_ks b_js r");
   });
 
   it("knows route helpers and what Rails holds", async () => {

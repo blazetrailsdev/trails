@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { buildRailsManifest, packageScores } from "../../lib/api-compare/readiness-manifest.js";
+import { buildRailsManifest, gemScores } from "../../lib/api-compare/readiness-manifest.js";
+import { parityConfig } from "../../lib/root.js";
 import type { ApiManifest } from "../../lib/types.js";
+import { gemOf } from "../../lib/vendored-sources.js";
 
 it("joins each Rails method with its line and whether it is ported", () => {
   const method = (name: string, file: string, line: number) => ({ name, file, line });
@@ -37,10 +39,33 @@ it("joins each Rails method with its line and whether it is ported", () => {
     package: name,
     ...totals,
   }));
-  const names = { actiondispatch: "@b/ap", actioncontroller: "@b/ap" };
+  const gems = { actiondispatch: "actionpack", actioncontroller: "actionpack" };
   const rows = [{ pattern: "y.rb", package: "actionpack", reason: "no y" }];
   const unscoped = { pattern: "z.rb", reason: "in every package" };
-  expect(packageScores({ results: split }, names, [...rows, unscoped])).toEqual({
-    "@b/ap": { total: 10, missing: 4, excluded: [{ file: "y.rb", reason: "no y" }] },
+  expect(gemScores({ results: split }, gems, [...rows, unscoped])).toEqual({
+    actionpack: { total: 10, missing: 4, excluded: [{ file: "y.rb", reason: "no y" }] },
+  });
+});
+
+it("scores two gems of one package apart, each by its own name", () => {
+  const sources = parityConfig.sources.filter(({ name }) =>
+    ["rails-dom-testing", "ruby-jwt", "snaky_hash", "oauth2"].includes(name),
+  );
+  const gems = Object.fromEntries(
+    sources.flatMap((s) => s.packages.map((p) => [p.name, gemOf(s, p)])),
+  );
+  expect(gems).toEqual({
+    ...{ "rails-dom-testing": "rails-dom-testing", "snaky-hash": "snaky_hash" },
+    ...{ jwt: "jwt", oauth2: "oauth2" },
+  });
+  const rails = parityConfig.sources.find(({ name }) => name === "rails")!;
+  const actionview = rails.packages.find(({ name }) => name === "actionview")!;
+  expect(gemOf(rails, actionview)).toBe("actionview");
+  const unit = (name: string, missing: number) => ({
+    ...{ package: name, totalMethods: 5, missing, excludedFiles: [], files: [] },
+  });
+  expect(gemScores({ results: [unit("oauth2", 1), unit("snaky-hash", 0)] }, gems, [])).toEqual({
+    oauth2: { total: 5, missing: 1, excluded: [] },
+    snaky_hash: { total: 5, missing: 0, excluded: [] },
   });
 });

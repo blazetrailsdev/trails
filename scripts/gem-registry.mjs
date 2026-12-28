@@ -3,16 +3,13 @@ import { execFileSync } from "node:child_process";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gemOf } from "../packages/parity/lib/vendored-sources.ts";
 import { SOURCES } from "../vendor/sources.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REGISTRY = "packages/app-parity/lib/gem-registry.json";
 const RAILS = "rails";
 const INTERPRETER = "ruby";
-
-function gemOf(source, pkg) {
-  return pkg.gem ?? /^([\w-]+)\/lib\//.exec(pkg.libPath)?.[1] ?? source.name;
-}
 
 function versionOf(ref, gem) {
   if (/^[0-9a-f]{40}$/.test(ref)) return null;

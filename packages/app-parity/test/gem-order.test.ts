@@ -156,7 +156,7 @@ describe.runIf(hasRuby)("plan gems", () => {
       "rails.json": JSON.stringify({
         version: "v1",
         entities: { "I18n::Railtie": {} },
-        packages: { "@blazetrails/i18n": { total: 2, missing: 1, excluded: [] } },
+        gems: { i18n: { total: 2, missing: 1, excluded: [] } },
       }),
       [`${GEMS}/i18n-1.14.8/lib/i18n.rb`]: "module I18n; end",
       [`${GEMS}/rails-i18n-8.1.0/lib/rails_i18n.rb`]: "module I18n; end",
@@ -167,9 +167,9 @@ describe.runIf(hasRuby)("plan gems", () => {
       "rails/vendor/bundle/ruby/3.3.0/bundler/gems/near-0123456789ab/lib/near.rb":
         "module Near; end",
       [`${GEMS}/csv-98.0.0/exe/csv`]: "",
-      [`${GEMS}/json-99.0.0/lib/json.rb`]: "module JSON; end\nclass Object; end",
+      [`${GEMS}/stringio-99.0.0/lib/stringio.rb`]: "class StringIO; end\nclass Object; end",
       "rails/lib/a.rb":
-        "Far.go\nNear.go\nJSON.parse(Object)\nJSON::ParserError\nCSV.parse\nI18n.t(:a)",
+        "Far.go\nNear.go\nStringIO.open(Object)\nStringIO::MAX_LENGTH\nCSV.parse\nI18n.t(:a)",
     };
     await withApp(
       {},
@@ -180,8 +180,8 @@ describe.runIf(hasRuby)("plan gems", () => {
         await mkdir(path.join(server, "gems"));
         await rename(path.join(server, "far-1.0.0.gem"), path.join(server, "gems/far-1.0.0.gem"));
         const git = `GIT\n  remote: https://github.com/a/near.git\n  revision: 0123456789abcdef\n  specs:\n    near (1.0.0)\n`;
-        const gem = `GEM\n  remote: file://${server}/\n  specs:\n    csv (98.0.0)\n    far (1.0.0)\n    gone (1.0.0)\n    i18n (1.14.8)\n    rails-i18n (8.1.0)\n    json (99.0.0)\n`;
-        const lock = `${git}\n${gem}\nDEPENDENCIES\n  csv\n  far\n  gone\n  i18n\n  rails-i18n\n  json\n  near!\n`;
+        const gem = `GEM\n  remote: file://${server}/\n  specs:\n    csv (98.0.0)\n    far (1.0.0)\n    gone (1.0.0)\n    i18n (1.14.8)\n    rails-i18n (8.1.0)\n    stringio (99.0.0)\n`;
+        const lock = `${git}\n${gem}\nDEPENDENCIES\n  csv\n  far\n  gone\n  i18n\n  rails-i18n\n  stringio\n  near!\n`;
         await writeFile(path.join(app.rubyRoot, "Gemfile.lock"), lock);
         await planGems(app, ["--fetch"]);
       },
@@ -189,7 +189,7 @@ describe.runIf(hasRuby)("plan gems", () => {
     );
     expect(lines).toEqual([
       "app gem order: 5 gems in 5 steps, 1 possibly unused",
-      "   1. json 99.0.0 (no port): 2 call sites, 1 Ruby files, 0 defs",
+      "   1. stringio 99.0.0 (no port): 2 call sites, 1 Ruby files, 0 defs",
       "          other 2: lib/a.rb:3, lib/a.rb:4",
       "   2. csv 98.0.0 (no port): 1 call sites, source not found",
       "          other 1: lib/a.rb:5",
