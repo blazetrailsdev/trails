@@ -65,6 +65,32 @@ describe("Kernel#at_exit", () => {
     expect(await killed("SIGTERM", body)).toEqual(["trapped\nend\n", "SIGTERM"]);
   });
 
+  it.each([
+    ["earlier", (hook: string, once: string) => `${once} ${hook}`],
+    ["later", (hook: string, once: string) => `${hook} ${once}`],
+  ])("runs when a once listener registered %s sends the signal again", async (_, body) => {
+    const script = body(
+      `atExit(() => console.log("end"));`,
+      `process.once("SIGTERM", () => process.kill(process.pid, "SIGTERM"));`,
+    );
+
+    expect(await killed("SIGTERM", script)).toEqual(["end\n", "SIGTERM"]);
+  });
+
+  it("does not keep the process alive beside a listener that counts the others", async () => {
+    const body = `
+      const counting = () => {
+        if (process.listeners("SIGTERM").length > 1) return;
+        process.off("SIGTERM", counting);
+        process.kill(process.pid, "SIGTERM");
+      };
+      process.on("SIGTERM", counting);
+      atExit(() => console.log("end"));
+    `;
+
+    expect((await killed("SIGTERM", body))[1]).toBe("SIGTERM");
+  });
+
   it("runs before the finalizers", async () => {
     const body = `
       ObjectSpace.defineFinalizer(obj, () => console.log("finalizer"));

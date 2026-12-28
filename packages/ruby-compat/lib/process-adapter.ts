@@ -89,7 +89,7 @@ export interface ProcessAdapter {
   setSourceMapsSupport?(enabled: boolean): void;
   onSignal(name: SignalName, handler: () => void, prepend?: boolean): () => void;
   /** @noRailsEquivalent PERMANENT */
-  signalListenerCount?(name: SignalName): number;
+  signalListeners?(name: SignalName): { once: boolean }[];
   /** @noRailsEquivalent PERMANENT */
   onExit?(handler: () => void): void;
   /**
@@ -524,7 +524,9 @@ const teardowns: (() => void)[] = [];
  * `rb_ec_teardown` (`vendor/ruby/v3.3.11/eval.c:149`) on a signal nothing traps:
  * `default_handler` (`vendor/ruby/v3.3.11/signal.c:1101`) raises for it, so `block`
  * runs before the process dies of the signal. The blocks run in ascending `order`. Any
- * other listener traps the signal, a `once` one included, and the hook outlasts it.
+ * other listener traps the signal, a `once` one included, and the hook outlasts it. It
+ * steps aside while an `on` listener runs, since one that sends the signal again only
+ * where it is alone (`signal-exit`) would otherwise leave the process running.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -535,8 +537,11 @@ export function onDefaultSignal(order: 0 | 1, block: () => void): void {
     for (const signo of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
       const install = () => adapter.onSignal(signo, defaultHandler, true);
       const defaultHandler = () => {
+        const listeners = adapter.signalListeners?.(signo) ?? [];
+        const persistent = listeners.filter(({ once }) => !once).length;
+        if (persistent === 1 && listeners.length > 1) return;
         off();
-        if ((adapter.signalListenerCount?.(signo) ?? 0) > 0) {
+        if (persistent > 1) {
           queueMicrotask(() => (off = install()));
           return;
         }
@@ -979,6 +984,7 @@ interface NodeProcessLike {
   on(event: string, handler: () => void): void;
   prependListener(event: string, handler: () => void): void;
   listenerCount(event: string): number;
+  rawListeners(event: string): object[];
   emit(event: string): boolean;
   off(event: string, handler: () => void): void;
   stdout: NodeStream;
@@ -1358,7 +1364,8 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
         },
       });
     },
-    signalListenerCount: (name) => proc.listenerCount(name),
+    signalListeners: (name) =>
+      proc.rawListeners(name).map((listener) => ({ once: "listener" in listener })),
     onExit: (handler) => {
       proc.prependListener("exit", handler);
     },
