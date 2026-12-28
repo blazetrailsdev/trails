@@ -65,7 +65,9 @@ counterpart for:
   follow. All but the second are permanent by the operator's ruling (2026-12-28):
   - Where Rails writes `return load if !c.async_enabled?`, trails starts the
     load inside `c.lock.synchronize`, which queues it ahead of the enclosing
-    transaction's COMMIT or ROLLBACK, and does not await it.
+    transaction's COMMIT or ROLLBACK, and does not await it. The arm that first
+    loads the schema or a deferred id subquery takes the same lock for the same
+    reason, where Rails calls `exec_main_query` in line.
   - `loaded?` can be false when that arm returns. `_loaded` is set inside the
     locked block, so while another flow holds the adapter lock the relation
     reads as not loaded until its turn comes. Rails' in-line `load` leaves
@@ -234,7 +236,7 @@ so three seams are permanent by the operator's ruling (2026-12-28):
     one has no open transaction. Rails never hands out a connection in use, but
     it can wait for one. The block of a borrowed connection must not go async.
     The borrow is not ruled on, and converges in
-    `with-connection-sync-borrows-a-connection-in-use`.
+    `with-connection-sync-borrows-in-use-connection-through-private-queue-any`.
   - When an async checkout is in flight on the same lease (`lease.connection` is
     a promise), the block gets a connection of its own, checked in after it.
 - `#acquireConnectionSync`, the checkout behind it. It cannot wait for `reap` or

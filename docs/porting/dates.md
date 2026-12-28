@@ -24,8 +24,8 @@ trails that value is `Temporal.PlainDate`, the platform's own calendar date.
   it reads `jd`.
 
 A `Temporal.PlainDate` is ISO 8601 only. It has no Julian calendar, and its
-years end at -271821 and 275760. So trails differs from Ruby in two ways
-(`packages/msgpack/parity/boundaries.ts`):
+years end at -271821 and 275760. So trails differs from Ruby in two ways on
+some dates (`packages/msgpack/parity/boundaries.ts`):
 
 - **No value.** A year outside that range, or a day only the Julian calendar has
   (1500-02-29), raises `DateError` ("invalid date"). Ruby builds both.
@@ -33,6 +33,11 @@ years end at -271821 and 275760. So trails differs from Ruby in two ways
   year, month and day Ruby spells, but those name a different absolute day in
   ISO 8601. Its weekday and ISO week differ from Ruby's, and so do its msgpack
   bytes, which hold the Julian day number.
+
+A subclass is lost on every date. Ruby's builders allocate the receiver's class,
+so `DateSubclass.today` is a `DateSubclass`; in trails it is a
+`Temporal.PlainDate`. Rails' assertions on `DateSubclass.today`
+(`activesupport/test/time_travel_test.rb:465`) cannot be ported.
 
 Answering the port's own `Date` was considered and rejected: from some builders
 only, it leaves two `::Date` values side by side, and from all of them it changes
