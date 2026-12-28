@@ -8,7 +8,6 @@ import {
   TimeZone,
   isHtmlSafe,
 } from "@blazetrails/activesupport";
-import { Message } from "@blazetrails/activerecord/encryption";
 import { ExtensionValue } from "@blazetrails/msgpack";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import { Complex, complex } from "@blazetrails/ruby-compat/complex";
@@ -23,11 +22,26 @@ import { Rational, rational } from "@blazetrails/ruby-compat/rational";
 import { rbRegToS } from "@blazetrails/ruby-compat/regexp";
 import { Set as RubySet } from "@blazetrails/ruby-compat/set";
 import { Struct } from "@blazetrails/ruby-compat/struct";
-import { URI } from "@blazetrails/ruby-compat/uri/common";
-import { Generic } from "@blazetrails/ruby-compat/uri/generic";
+import { Generic, URI } from "@blazetrails/ruby-compat/uri";
 import { hex, type ObjectClass, type Pair, type Spec } from "./value-spec.js";
 
 export type Description = [string, ...(string | Description)[]];
+
+export interface EncryptionMessage {
+  payload: unknown;
+  headers: { toH(): Iterable<[string, unknown]> };
+}
+
+export type MessageClass = new (options: {
+  payload: never;
+  headers: Record<string, unknown>;
+}) => EncryptionMessage;
+
+let messageClass: MessageClass | null = null;
+
+export function seatMessage(klass: MessageClass): void {
+  messageClass = klass;
+}
 
 class HasValue extends Struct.new("value") {
   declare value: string;
@@ -189,8 +203,9 @@ export function build(spec: Spec): unknown {
         version: build(spec.version) as string | Uint8Array | null,
       });
     case "message":
-      return new Message({
-        payload: build(spec.p) as string | Uint8Array | null,
+      if (!messageClass) throw new Error("no encryption surface is seated");
+      return new messageClass({
+        payload: build(spec.p) as never,
         headers: Object.fromEntries(spec.h.map(([k, v]) => [k, build(v)])),
       });
     case "packed":
@@ -280,7 +295,7 @@ function describe(value: unknown): Description {
   if (value instanceof Entry) {
     return ["entry", describe(value.value), describe(value.expiresAt), describe(value.version)];
   }
-  if (value instanceof Message) {
+  if (messageClass && value instanceof messageClass) {
     return [
       "message",
       describe(value.payload),

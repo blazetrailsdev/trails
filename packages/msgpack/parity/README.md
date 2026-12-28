@@ -10,7 +10,10 @@ and in TypeScript, packs it with the msgpack gem and with trails, and compares:
 - **error**: both sides raise the same class and message from the same step.
 
 Not published (outside `lib/`), and not run in CI. CI replays `corpus/`, in
-`test/parity-corpus.trails.test.ts`, without Ruby.
+`test/parity-corpus.trails.test.ts`, without Ruby. The encryption cases need
+activerecord, which depends on msgpack, so activerecord seats that surface
+(`test/support/msgpack-parity.ts`) and replays them
+(`test/cases/encryption/message-pack-corpus.trails.test.ts`).
 
 ```sh
 pnpm typecheck                                     # the fuzzer reads each package's dist

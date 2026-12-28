@@ -2,13 +2,11 @@ import { MessagePack, Extensions } from "@blazetrails/activesupport/message-pack
 import { Coder } from "@blazetrails/activesupport/cache/coder";
 import { Entry } from "@blazetrails/activesupport/cache/entry";
 import { SerializerWithFallback } from "@blazetrails/activesupport/cache/serializer-with-fallback";
-import type { Message } from "@blazetrails/activerecord/encryption";
-import { MessagePackMessageSerializer } from "@blazetrails/activerecord/encryption/message-pack-message-serializer";
 import { DefaultFactory, Factory, Time as MessagePackTime, Timestamp } from "@blazetrails/msgpack";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { Time } from "@blazetrails/date";
-import { build, canonicalize } from "./build.js";
+import { build, canonicalize, seatMessage, type MessageClass } from "./build.js";
 import type { Case, Spec, Surface } from "./value-spec.js";
 
 export interface RigError {
@@ -27,7 +25,7 @@ export interface Result {
   error?: RigError;
 }
 
-interface Port {
+export interface Port {
   dump(value: unknown, spec: Spec): Uint8Array;
   load(bytes: Uint8Array): unknown;
 }
@@ -58,9 +56,8 @@ function timestampFactory(): Factory {
 const timestamps = factoryPort(timestampFactory());
 
 const coder = new Coder(SerializerWithFallback.get("message_pack") as never, Zlib);
-const messageSerializer = new MessagePackMessageSerializer();
 
-const PORTS: Record<Surface, Port> = {
+const PORTS: Partial<Record<Surface, Port>> = {
   native: factoryPort(DefaultFactory),
   float32: {
     dump: (value) => DefaultFactory.packer().writeFloat32(value).fullPack() as Uint8Array,
@@ -93,11 +90,12 @@ const PORTS: Record<Surface, Port> = {
       ) as Uint8Array,
     load: (bytes) => coder.load(bytes),
   },
-  encryption: {
-    dump: (value) => messageSerializer.dump(value as Message),
-    load: (bytes) => messageSerializer.load(bytes),
-  },
 };
+
+export function seatEncryption(message: MessageClass, port: Port): void {
+  seatMessage(message);
+  PORTS.encryption = port;
+}
 
 class PhaseError extends Error {
   constructor(readonly error: RigError) {
@@ -130,6 +128,7 @@ const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString("base6
 
 export function evaluate({ surface, spec }: Case, gemBytes?: string): Result {
   const port = PORTS[surface];
+  if (!port) throw new Error(`no ${surface} surface is seated`);
   const result: Result = {};
   capture(result, () => {
     if (spec.t === "packed") {
