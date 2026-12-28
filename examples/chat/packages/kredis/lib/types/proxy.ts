@@ -11,14 +11,79 @@ import type { Redis } from "@blazetrails/redis";
 import type { MultiConnection } from "@blazetrails/redis/pipeline";
 import { flatten } from "@blazetrails/ruby-compat/array";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
-import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
+import { block as rbBlock, Hash } from "@blazetrails/ruby-compat/hash";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbFSend, rbInspect } from "@blazetrails/ruby-compat/object";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { Kredis } from "../namespaces.js";
 import { Failsafe } from "./proxy/failsafe.js";
 
-const HASH_COMMANDS = ["hset", "hsetex", "mappedHmset"];
+const SPLAT_COMMANDS = [
+  "ardel",
+  "ardelrange",
+  "arinsert",
+  "armget",
+  "armset",
+  "arring",
+  "arset",
+  "auth",
+  "bitop",
+  "client",
+  "cluster",
+  "config",
+  "debug",
+  "del",
+  "exists",
+  "ftAggregate",
+  "ftDictadd",
+  "ftDictdel",
+  "ftProfile",
+  "hdel",
+  "hexpiretime",
+  "hgetdel",
+  "himportPrepare",
+  "himportSet",
+  "hmget",
+  "hmset",
+  "hpersist",
+  "hpexpiretime",
+  "hpttl",
+  "hset",
+  "httl",
+  "info",
+  "isExists",
+  "isSadd",
+  "isSrem",
+  "mappedHmget",
+  "mappedMget",
+  "mget",
+  "mset",
+  "msetnx",
+  "object",
+  "pfcount",
+  "pfmerge",
+  "pubsub",
+  "sadd",
+  "script",
+  "sdiff",
+  "sdiffstore",
+  "sexpiretime",
+  "sinter",
+  "sinterstore",
+  "smismember",
+  "spersist",
+  "spexpiretime",
+  "spttl",
+  "srem",
+  "sttl",
+  "sunion",
+  "sunionstore",
+  "unlink",
+  "xack",
+  "xdel",
+  "zmscore",
+];
 
 type Commands = Omit<Redis, "multi" | "watch" | "unwatch" | "inspect" | "methodMissing">;
 
@@ -97,7 +162,21 @@ export class Proxy {
 
   /** @internal */
   logMessage(method: string, ...args: unknown[]): { message: string } {
-    const positional = args.length === 1 && HASH_COMMANDS.includes(method);
+    const last = args.at(-1);
+    const command = (this.redis() as unknown as Record<string, { length: number } | undefined>)[
+      method
+    ];
+    const positional =
+      args.length < (command?.length ?? 0) ||
+      SPLAT_COMMANDS.includes(method) ||
+      (method === "hsetex" && args.length === 1) ||
+      (["jsonArrappend", "jsonArrinsert"].includes(method) &&
+        !(
+          rbObjIsKindOf(last, Hash) &&
+          Object.keys(last as object).length === 1 &&
+          "raw" in (last as object) &&
+          [undefined, null, true, false].includes((last as { raw?: boolean | null }).raw)
+        ));
     const options = Object.entries(positional ? {} : extractOptionsBang(args)).filter(
       ([_k, v]) => !isBlank(v),
     );
