@@ -2,13 +2,15 @@ import { Duration } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat";
 import { Trails } from "@blazetrails/trailties";
 
+const cachingDev = await File.isExistAsync(Trails.root()!.join("tmp/caching-dev.txt").toString());
+
 Trails.application.configure(function () {
   this.config.enableReloading = true;
   this.config.eagerLoad = false;
   this.config.considerAllRequestsLocal = true;
   this.config.serverTiming = true;
 
-  if (File.isExist(Trails.root()!.join("tmp/caching-dev.txt").toString())) {
+  if (cachingDev) {
     this.config.actionController.performCaching = true;
     this.config.actionController.enableFragmentCacheLogging = true;
 

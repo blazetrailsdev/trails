@@ -14,14 +14,14 @@ Trails.application.configure(function () {
   this.config.logger = TaggedLogging.new(logger);
   this.config.logTags = [":requestId"];
   this.config.logLevel = process.env.TRAILS_LOG_LEVEL ?? "info";
-  this.config.activeSupport.reportDeprecations = false;
-  this.config.activeRecord.dumpSchemaAfterMigration = false;
-  this.config.publicFileServer.headers = {
-    "Cache-Control": `public, max-age=${Duration.years(1).toI()}`,
-  };
-  this.config.i18n.fallbacks = true;
   // Writebook always uses Redis; the packaged Electron app has none, so it keeps the default store.
   if (process.env.REDIS_URL != null) {
     this.config.cacheStore = [":redis_cache_store", { url: process.env.REDIS_URL }];
   }
+  this.config.publicFileServer.headers = {
+    "Cache-Control": `public, max-age=${Duration.years(1).toI()}`,
+  };
+  this.config.i18n.fallbacks = true;
+  this.config.activeSupport.reportDeprecations = false;
+  this.config.activeRecord.dumpSchemaAfterMigration = false;
 });

@@ -8,8 +8,9 @@ const SQLite3Configuration = {
 
     const config = this["_config"];
     if (rtest(config.retries)) {
-      const retries = SQLite3Adapter.typeCastConfigToInteger(config.retries) as number;
-      (await this.rawConnection()).busyHandler((count) => {
+      const klass = this.constructor as typeof SQLite3Adapter;
+      const retries = klass.typeCastConfigToInteger(config.retries) as number;
+      (await this.rawConnection())!.busyHandler((count) => {
         const result = count <= retries;
         return result && rbFSleep(count * 0.001);
       });

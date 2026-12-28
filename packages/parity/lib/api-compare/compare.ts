@@ -5676,7 +5676,6 @@ function compareUnder(
       }
     }
 
-    // A foreign child's own `declFile` is relative to its package, which the resolver reads as `pkg:`.
     const declarationsOf = (name: string, child: ClassInfo, declFile?: string): ClassInfo[] => {
       const candidates = entitiesByName.get(name) ?? [];
       const isLocal =
