@@ -7061,12 +7061,14 @@ function extractNamespace(
   };
 }
 
-/** The name of a data-position Symbol, `Symbol.for("name")` (RFC 0466). */
+/** The name of a data-position Symbol, `Symbol.for("name")` (RFC 0466). A trails
+ *  brand and a Node protocol symbol are no Ruby Symbol. */
 function symbolForName(expr: ts.Expression): string | undefined {
   return ts.isCallExpression(expr) &&
     expr.expression.getText() === "Symbol.for" &&
     expr.arguments.length === 1 &&
-    ts.isStringLiteralLike(expr.arguments[0])
+    ts.isStringLiteralLike(expr.arguments[0]) &&
+    !/^(?:@blazetrails\/|nodejs\.)/.test(expr.arguments[0].text)
     ? expr.arguments[0].text
     : undefined;
 }

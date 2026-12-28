@@ -266,8 +266,8 @@ export function _enum(
     : eachWithIndex(values as string[]);
   let label: string, value: EnumValue;
   for ([label, value] of pairs) {
+    label = isSymbol(label) ? symbolToS(label) : toS(label);
     enumValues.set(label, value);
-    label = toS(label);
 
     const valueMethodName = `${prefix ?? ""}${label}${suffix ?? ""}`;
     valueMethodNames.push(valueMethodName);
@@ -368,7 +368,7 @@ export function assertValidEnumDefinitionValues(
     if (keys.length === 0) {
       throw new ArgumentError(`Enum values ${rbInspect(values)} must not be empty.`);
     }
-    if (keys.some((k) => isBlank(toS(k)))) {
+    if (keys.some((k) => isBlank(isSymbol(k) ? symbolToS(k) : toS(k)))) {
       throw new ArgumentError(`Enum values ${rbInspect(values)} must not contain a blank name.`);
     }
 
@@ -409,7 +409,7 @@ export function assertValidEnumDefinitionValues(
         `Enum values ${rbInspect(values)} must only contain symbols or strings.`,
       );
     }
-    if (values.some((v) => isBlank(toS(v)))) {
+    if (values.some((v) => isBlank(isSymbol(v) ? symbolToS(v) : toS(v)))) {
       throw new ArgumentError(`Enum values ${rbInspect(values)} must not contain a blank name.`);
     }
     return values;

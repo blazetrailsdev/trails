@@ -109,7 +109,7 @@ function reifyAttribute(k: string, v: unknown, model: Model, version: VersionRec
 function reifyAttributes(model: Model, version: VersionRecord, attrs: Attrs): void {
   new ObjectAttribute(model.constructor).deserialize(attrs);
   eachPair(attrs, (k, v) => {
-    reifyAttribute(rbObjAsString(k), v, model, version);
+    reifyAttribute(k, v, model, version);
   });
 }
 

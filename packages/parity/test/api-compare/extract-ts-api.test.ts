@@ -3460,6 +3460,12 @@ describe("extractFileConstants of a data-position Symbol", () => {
       extractFileConstants(compile(`export const KIND = Symbol.for("kind");`).sourceFile),
     ).toEqual({ KIND: { kind: "symbol", value: "kind" } });
   });
+
+  it("reads no brand or protocol symbol as one", () => {
+    const src = `export const BRAND = Symbol.for("@blazetrails/activemodel:brand");
+      export const INSPECT = Symbol.for("nodejs.util.inspect.custom");`;
+    expect(extractFileConstants(compile(src).sourceFile)).toEqual({});
+  });
 });
 
 describe("extractInternalFileConstants", () => {

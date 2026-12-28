@@ -175,10 +175,6 @@ function toS(subject: unknown): string {
   return isSymbol(subject) ? symbolToS(subject) : rbObjAsString(subject);
 }
 
-function defaultKey(subject: unknown): unknown {
-  return isSymbol(subject) ? Symbol.for(symbolToS(subject)) : subject;
-}
-
 function respondTo(object: unknown, name: string): boolean {
   return (
     object != null && (typeof object === "object" || typeof object === "function") && name in object
@@ -387,14 +383,16 @@ export abstract class Base {
     options =
       Object.keys(options).length === 1 && "default" in options ? {} : except(options, "default");
 
+    const link = (item: unknown) => (isSymbol(item) ? Symbol.for(symbolToS(item)) : item);
     if (Array.isArray(subject)) {
-      for (const item of subject) {
-        const result = this.resolve(locale, object, defaultKey(item), options);
+      for (const item of subject.map(link)) {
+        const result = this.resolve(locale, object, item, options);
         if (result != null) return result;
       }
       return null;
     }
-    return this.resolve(locale, object, defaultKey(subject), options);
+    subject = link(subject);
+    return this.resolve(locale, object, subject, options);
   }
 
   protected resolve(

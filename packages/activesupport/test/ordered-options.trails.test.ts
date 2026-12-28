@@ -14,7 +14,7 @@ describe("OrderedOptions", () => {
   it("dig hands the remaining identifiers to an object that answers dig", () => {
     const a = new OrderedOptions();
     a.set("testKey", new HashWithIndifferentAccess<unknown>({ a: { b: 1 } }));
-    expect(a.dig("testKey", ":a", "b")).toBe(1);
+    expect(a.dig("testKey", Symbol.for("a"), "b")).toBe(1);
   });
 
   it("dig raises TypeError for a non-diggable intermediate", () => {

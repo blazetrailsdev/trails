@@ -57,7 +57,7 @@ export class PasswordExpiredController extends DeviseController {
 
   async afterPasswordExpiredUpdatePathFor(_resource: unknown): Promise<unknown> {
     const stored = await this.storedLocationFor(this.scope());
-    return rtest(stored) ? stored : ":root";
+    return rtest(stored) ? stored : Symbol.for("root");
   }
 
   /** @internal */

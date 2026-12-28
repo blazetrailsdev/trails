@@ -56,13 +56,13 @@ describe("Devise::PasswordExpiredControllerTest", () => {
   it("redirects on show if user not logged in", async () => {
     await tc.signOut(user);
     await tc.get("show");
-    tc.assertRedirectedTo(":root");
+    tc.assertRedirectedTo(Symbol.for("root"));
   });
 
   it("redirects on show if user does not need password change", async () => {
     await user.update({ password_changed_at: (zone() as TimeZone).now() });
     await tc.get("show");
-    tc.assertRedirectedTo(":root");
+    tc.assertRedirectedTo(Symbol.for("root"));
   });
 
   it("should render show", async () => {
@@ -73,13 +73,13 @@ describe("Devise::PasswordExpiredControllerTest", () => {
   it("redirects on update if user not logged in", async () => {
     await tc.signOut(user);
     await tc.put("update");
-    tc.assertRedirectedTo(":root");
+    tc.assertRedirectedTo(Symbol.for("root"));
   });
 
   it("redirects on update if user does not need password change", async () => {
     await user.update({ password_changed_at: (zone() as TimeZone).now() });
     await tc.put("update");
-    tc.assertRedirectedTo(":root");
+    tc.assertRedirectedTo(Symbol.for("root"));
   });
 
   it("update password with default format", async () => {

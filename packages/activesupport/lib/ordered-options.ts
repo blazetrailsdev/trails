@@ -45,7 +45,7 @@ export class OrderedOptions {
    * Ruby Hash is a plain object or a `Map` in trails, so both take the
    * `rb_hash_aref` arm.
    */
-  dig(key: string, ...identifiers: (string | number)[]): unknown {
+  dig(key: string, ...identifiers: (string | number | symbol)[]): unknown {
     let obj: unknown = this.get(String(key));
     for (let i = 0; i < identifiers.length; i++) {
       const identifier = identifiers[i];
@@ -65,12 +65,15 @@ export class OrderedOptions {
       }
       const proto: unknown = Object.getPrototypeOf(obj);
       if (proto === Object.prototype || proto === null) {
-        obj = (obj as Record<string | number, unknown>)[identifier];
+        obj = (obj as Record<string | number | symbol, unknown>)[identifier];
         continue;
       }
       const dig = (obj as { dig?: unknown }).dig;
       if (typeof dig === "function") {
-        return (dig as (...args: (string | number)[]) => unknown).apply(obj, identifiers.slice(i));
+        return (dig as (...args: (string | number | symbol)[]) => unknown).apply(
+          obj,
+          identifiers.slice(i),
+        );
       }
       throw new TypeError(`${rbObjClassname(obj)} does not have #dig method`);
     }

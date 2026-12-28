@@ -1026,7 +1026,7 @@ class DirectRoutesTest extends TestCase {
       this.resources("collections");
       this.resources("products");
       this.direct("linkable", {}, (...[linkable]: unknown[]) => [
-        `:${(linkable as Linkable).linkableType()}`,
+        Symbol.for((linkable as Linkable).linkableType()),
         { id: (linkable as Linkable).id },
       ]);
     });

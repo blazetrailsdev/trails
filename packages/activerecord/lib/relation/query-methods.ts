@@ -95,7 +95,9 @@ export class WhereChain<R extends QueryMethodsHost = QueryMethodsHost> {
         null,
       );
       if (reflection.options.className) {
-        this.not({ [association]: associationConditions });
+        this.not({
+          [isSymbol(association) ? symbolToS(association) : association]: associationConditions,
+        });
       } else {
         this.not({ [reflection.tableName!]: associationConditions });
       }
@@ -114,7 +116,9 @@ export class WhereChain<R extends QueryMethodsHost = QueryMethodsHost> {
         null,
       );
       if (reflection.options.className) {
-        whereBang.call(scope, { [association]: associationConditions });
+        whereBang.call(scope, {
+          [isSymbol(association) ? symbolToS(association) : association]: associationConditions,
+        });
       } else {
         whereBang.call(scope, { [reflection.tableName!]: associationConditions });
       }
@@ -673,9 +677,12 @@ export function buildWhereClause(
   } else if (isHash(opts)) {
     opts = transformKeys(opts as Record<string, unknown>, (key: string | string[]) => {
       if (Array.isArray(key)) {
-        return key.map((k) => this.model.attributeAliases[toS(k)] || toS(k)) as never;
+        return key.map((k) => {
+          k = isSymbol(k) ? symbolToS(k) : toS(k);
+          return this.model.attributeAliases[k] || k;
+        }) as never;
       } else {
-        key = toS(key);
+        key = isSymbol(key) ? symbolToS(key) : toS(key);
         return this.model.attributeAliases[key] || key;
       }
     });
@@ -1465,7 +1472,7 @@ export function _reverseOrderColumns(this: QueryMethodsHost): string[] {
 
 /** @internal */
 export function extractTableNameFrom(string: string): string | null {
-  const match = toS(string).match(/^\W?(\w+)\W?\./);
+  const match = (isSymbol(string) ? symbolToS(string) : toS(string)).match(/^\W?(\w+)\W?\./);
   return match && match[1];
 }
 
@@ -1490,7 +1497,7 @@ export function columnReferences(orderArgs: unknown[]): Nodes.SqlLiteral[] {
       } else if (isHash(arg)) {
         return (toA(arg) as [unknown, unknown][]).map(([key, value]) => {
           if (isHash(value)) {
-            return toS(key);
+            return isSymbol(key) ? symbolToS(key) : toS(key);
           } else {
             return typeof key === "string" ? extractTableNameFrom(key) : null;
           }
@@ -1548,7 +1555,13 @@ export function preprocessOrderArgs<R extends QueryMethodsHost>(
             if (isHash(value)) {
               return (toA(value) as [unknown, unknown][]).map(([field, dir]) =>
                 rbFSend(
-                  orderColumn.call(this, [toS(key), toS(field)].join(".")),
+                  orderColumn.call(
+                    this,
+                    [
+                      isSymbol(key) ? symbolToS(key) : toS(key),
+                      isSymbol(field) ? symbolToS(field) : toS(field),
+                    ].join("."),
+                  ),
                   (dir as string).toLowerCase(),
                 ),
               );
@@ -1560,7 +1573,10 @@ export function preprocessOrderArgs<R extends QueryMethodsHost>(
               ) {
                 return rbFSend(key, (value as string).toLowerCase());
               } else {
-                return rbFSend(orderColumn.call(this, toS(key)), (value as string).toLowerCase());
+                return rbFSend(
+                  orderColumn.call(this, isSymbol(key) ? symbolToS(key) : toS(key)),
+                  (value as string).toLowerCase(),
+                );
               }
             }
           });
@@ -1978,13 +1994,21 @@ export function arelColumnAliasesFromHash(
       return Object.entries(columnsAliases).map(([column, columnAlias]) =>
         arelColumnWithTable
           .call(this, tableName, column)
-          .as(this.model.adapterClass().quoteColumnName(toS(columnAlias))),
+          .as(
+            this.model
+              .adapterClass()
+              .quoteColumnName(isSymbol(columnAlias) ? symbolToS(columnAlias) : toS(columnAlias)),
+          ),
       );
     } else if (Array.isArray(columnsAliases)) {
       return columnsAliases.map((column) => arelColumnWithTable.call(this, tableName, column));
     } else if (typeof columnsAliases === "string") {
       return (arelColumn.call(this, key) as Arel.Attribute | Nodes.SqlLiteral).as(
-        this.model.adapterClass().quoteColumnName(toS(columnsAliases)),
+        this.model
+          .adapterClass()
+          .quoteColumnName(
+            isSymbol(columnsAliases) ? symbolToS(columnsAliases) : toS(columnsAliases),
+          ),
       );
     } else {
       return null;
@@ -2003,7 +2027,7 @@ export function buildFrom<R extends QueryMethodsHost>(this: R): ArelNode | strin
       });
     }
     name ??= "subquery";
-    return opts.arel().as(toS(name));
+    return opts.arel().as(isSymbol(name) ? symbolToS(name) : toS(name));
   } else {
     return opts;
   }
@@ -2064,7 +2088,10 @@ export function buildWithValueFromHash(
 ): Nodes.TableAlias[] {
   return Object.entries(hash).map(
     ([name, value]) =>
-      new Nodes.TableAlias(buildWithExpressionFromValue.call(this, value) as Nodes.Node, name),
+      new Nodes.TableAlias(
+        buildWithExpressionFromValue.call(this, value) as Nodes.Node,
+        isSymbol(name) ? symbolToS(name) : name,
+      ),
   );
 }
 
