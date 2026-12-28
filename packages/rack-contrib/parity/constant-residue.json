@@ -1,0 +1,16 @@
+{
+  "excluded": [
+    "csshttprequest/csshttprequest.ts::CSSHTTPRequest",
+    "ruby-prof.ts::RubyProf",
+    "ruby-prof/printers.ts::AbstractPrinter",
+    "ruby-prof/printers.ts::CallStackPrinter",
+    "ruby-prof/printers.ts::CallTreePrinter",
+    "ruby-prof/printers.ts::FlatPrinter",
+    "ruby-prof/printers.ts::GraphHtmlPrinter",
+    "ruby-prof/printers.ts::GraphPrinter",
+    "ruby-prof/profile.ts::CallTree",
+    "ruby-prof/profile.ts::MethodInfo",
+    "ruby-prof/profile.ts::Profile",
+    "ruby-prof/profile.ts::Thread"
+  ]
+}

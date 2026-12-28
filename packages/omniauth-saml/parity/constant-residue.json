@@ -1,0 +1,22 @@
+{
+  "excluded": [
+    "ruby-saml/attribute-service.ts::AttributeService",
+    "ruby-saml/attributes.ts::Attributes",
+    "ruby-saml/authrequest.ts::Authrequest",
+    "ruby-saml/logoutrequest.ts::Logoutrequest",
+    "ruby-saml/logoutresponse.ts::Logoutresponse",
+    "ruby-saml/metadata.ts::Metadata",
+    "ruby-saml/received-message.ts::ReceivedMessage",
+    "ruby-saml/response.ts::Response",
+    "ruby-saml/saml-message.ts::SamlMessage",
+    "ruby-saml/setting-error.ts::SettingError",
+    "ruby-saml/settings.ts::Settings",
+    "ruby-saml/slo-logoutrequest.ts::SloLogoutrequest",
+    "ruby-saml/slo-logoutresponse.ts::SloLogoutresponse",
+    "ruby-saml/utils.ts::Utils",
+    "ruby-saml/validation-error.ts::ValidationError",
+    "ruby-saml/xml-security.ts::BaseDocument",
+    "ruby-saml/xml-security.ts::SecurityDocument",
+    "ruby-saml/xml-security.ts::SignedDocument"
+  ]
+}

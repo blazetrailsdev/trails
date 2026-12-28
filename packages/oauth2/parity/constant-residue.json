@@ -1,0 +1,16 @@
+{
+  "excluded": [
+    "connection.ts::Connection",
+    "connection.ts::ConnectionFailed",
+    "connection.ts::ConnectionRequest",
+    "connection.ts::ConnectionResponse",
+    "connection.ts::Env",
+    "connection.ts::FlatParamsEncoder",
+    "connection.ts::Headers",
+    "connection.ts::NestedParamsEncoder",
+    "connection.ts::ResponseLogger",
+    "connection.ts::TimeoutError",
+    "connection.ts::UrlEncoded",
+    "logging-formatter.ts::Formatter"
+  ]
+}

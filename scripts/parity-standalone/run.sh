@@ -36,6 +36,7 @@ cp "$HERE/fixture/standalone.gitignore" "$APP/.gitignore"
 ref="$(jq -er --arg gem "$GEM" '.sources[$gem].ref' "$ROOT/vendor/sources.lock.json")"
 sed -i "s/ref: \"[^\"]*\"/ref: \"$ref\"/" "$APP/parity.config.ts"
 cp -R "$PORT"/{lib,test,parity} "$APP"
+rm "$APP/parity/constant-residue.json"
 sed -i 's#// eslint-disable-next-line vitest/.*##' "$APP"/test/*.ts
 cp "$ROOT/.prettierrc.json" "$APP"
 sed -i 's#"\(\.\./\)*parity/lib/#"@blazetrails/parity/lib/#' "$APP/parity/assertion-receipts.ts"
@@ -70,8 +71,7 @@ section "seed the constant record"
 quiet node_modules/.bin/tsc --build
 quiet parity api
 quiet parity class-paths --record
-diff <(jq -S '{"connection-pool"}' "$ROOT/packages/parity/lib/api-compare/constant-residue.json") \
-  <(jq -S . parity/constant-residue.json)
+diff "$PORT/parity/constant-residue.json" parity/constant-residue.json
 git add parity/constant-residue.json
 git commit --quiet --message "constant record"
 git tag base

@@ -1,0 +1,1 @@
+{ "excluded": ["puma/plugin/inertia-ssr.ts::InertiaSsrPlugin"] }

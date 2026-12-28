@@ -1,0 +1,1 @@
+{ "excluded": ["app/controllers/action-mailbox/base-controller.ts::BaseController"] }

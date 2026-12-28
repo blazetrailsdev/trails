@@ -1,0 +1,19 @@
+{
+  "excluded": [
+    "rack/openid.ts::AXError",
+    "rack/openid.ts::CancelResponse",
+    "rack/openid.ts::CheckIDRequest",
+    "rack/openid.ts::Consumer",
+    "rack/openid.ts::DiffieHellman",
+    "rack/openid.ts::FailureResponse",
+    "rack/openid.ts::FetchResponse",
+    "rack/openid.ts::InvalidOpenIDNamespace",
+    "rack/openid.ts::Memory",
+    "rack/openid.ts::NamespaceError",
+    "rack/openid.ts::OpenIDError",
+    "rack/openid.ts::Response",
+    "rack/openid.ts::SRegResponse",
+    "rack/openid.ts::SetupNeededResponse",
+    "rack/openid.ts::SuccessResponse"
+  ]
+}

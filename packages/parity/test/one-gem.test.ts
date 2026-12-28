@@ -92,6 +92,10 @@ describe("a repository that is one gem", () => {
     });
     const tests = await parity("test");
     expect(tests).toEqual({ code: 0, output: expect.stringContaining("Overall: 1/1 tests") });
+    const leftover = path.join(root, "parity/constant-residue.json");
+    await fs.writeFile(leftover, '{ "excluded": [] }\n');
+    await reds("class-paths --check", "parity/constant-residue.json (nothing left to record)");
+    await fs.rm(leftover);
     const queue = GATES.split(/,\s+/);
     const failed: string[] = [];
     const worker = async () => {
@@ -159,8 +163,12 @@ describe("a repository that is one gem", () => {
     await fs.appendFile(`${root}/lib/index.ts`, 'export { Farewell } from "./farewell.js";\n');
     expect(await commit("class")).toEqual(says(0, "regenerated and staged"));
     const committed = (await git(root, "show", "--name-only", "--format=", "HEAD")).stdout;
-    expect(committed).toContain("parity/constant-residue.json");
+    expect(committed).toContain("lib/constants.generated.ts");
     expect((await git(root, "status", "--porcelain")).stdout).toBe("");
+    const wave = "/** @noRailsEquivalent PERMANENT */\nexport class Wave {}\n";
+    await fs.appendFile(`${root}/lib/farewell.ts`, wave);
+    expect(await commit("receipted class")).toEqual(says(0, "parity/constant-residue.json"));
+    await git(root, "reset", "--quiet", "--hard", "HEAD^");
 
     await install("pre-push");
     const remote = path.join(root, ".cache/remote.git");
