@@ -86,7 +86,7 @@ class RouteVisitor < Prism::Visitor
 
   def merge(parent, child) = parent ? "#{parent}_#{child}" : child
 
-  def name_of(options, default) = options.key?("as") ? text_of(options["as"])&.tr("-/", "__") : default
+  def name_of(options, default) = options.key?("as") ? text_of(options["as"])&.delete_prefix("/")&.tr("-/", "__") : default
 
   def app_name(app)
     return if app.nil? || !app.match?(CONSTANT) || app.match?(/(?:Engine|Railtie|(?:\A|::)[A-Z\d_]+)\z/)
