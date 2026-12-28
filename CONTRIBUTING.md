@@ -312,8 +312,8 @@ the "delete the row by hand, never reseed" rule and the gate's own advice agree.
 A mark is a measurement that only shrinks, so tightening one file is always safe
 on its own; `parity:api:calls:reseed` stays for a genuine reseed.
 
-Any PR that converges a visitor or method body toward Rails can trip this, so
-run the ratchet locally whenever you change a ported method body.
+Any PR that converges a visitor or method body toward Rails can trip this. CI
+reports it; run the ratchet locally to reproduce the failure.
 
 The same gate carries a **second only-shrink counter** (RFC 0083): the number
 of baseline entries whose `reason` is still the verbatim seed string, held

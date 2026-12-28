@@ -4,9 +4,10 @@ The full contract of each step in root `CLAUDE.md` § "Before you open the PR",
 which keeps the checklist and the rules every gate shares. `§ "…"` references
 name sections of the root file.
 
-Run them in the order the checklist gives. All of them are fast next to a
-review round, and each one catches a class of drift a reviewer would otherwise
-spend a cycle on.
+Each section is a contract your diff must meet, with the gate that checks it. CI
+runs the `parity:*` gates on every push, drafts included, so do not run them as a
+matter of course before one. Run a gate to reproduce a failure CI reported, or
+before you baseline, tighten or receipt a row.
 
 ## Size
 
@@ -38,7 +39,7 @@ and `transliteration` patterns are split by first letters: the five
 
 ## A ported method body
 
-**Did you touch a ported method body?** If yes, run the call-parity gate.
+**Did you touch a ported method body?** The call-parity gate checks it.
 It detects the highest-frequency fidelity miss in this repo: a TS body that
 omits a call the Rails body makes — a dropped delegation, an inlined helper,
 an invented shortcut.
@@ -82,7 +83,7 @@ pnpm parity:api:calls:tighten                                # every stale shard
 
 It rewrites only the named mark shards — never the exclude tree.
 
-**Also run the call-ARGUMENT gate**, which the call-set one cannot see past
+**The call-ARGUMENT gate** checks what the call-set one cannot see
 — a body that calls what Rails calls, with a different argument list, is
 green on `parity:api:calls`:
 
