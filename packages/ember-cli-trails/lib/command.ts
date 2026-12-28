@@ -3,7 +3,7 @@ import { rbObjAsString, rtest } from "@blazetrails/ruby-compat/object";
 import { Shellwords } from "@blazetrails/ruby-compat/shellwords";
 import { EmberCli } from "./ember-cli.js";
 import type { PathSet } from "./path-set.js";
-import { CommandLine } from "./terrapin/command-line.js";
+import { Terrapin } from "./terrapin/terrapin.js";
 
 export class Command {
   private readonly options: Record<string, unknown>;
@@ -15,7 +15,10 @@ export class Command {
   }
 
   test(): string {
-    const line = new CommandLine(this.executable(this.paths.ember()), "test --environment test");
+    const line = new Terrapin.CommandLine(
+      this.executable(this.paths.ember()),
+      "test --environment test",
+    );
 
     return line.command();
   }
@@ -29,7 +32,7 @@ export class Command {
   }
 
   devServer({ host, port }: { host: string; port: number }): string {
-    const line = new CommandLine(
+    const line = new Terrapin.CommandLine(
       this.executable(this.paths.vite()),
       ["--host :host", "--port :port", "--strictPort", "--clearScreen false"].join(" "),
     );
@@ -73,7 +76,7 @@ export class Command {
 
   /** @internal */
   private viteBuild(): string {
-    const line = new CommandLine(
+    const line = new Terrapin.CommandLine(
       this.executable(this.paths.vite()),
       [
         "build",
@@ -94,7 +97,7 @@ export class Command {
 
   /** @internal */
   private emberBuild({ watch = false }: { watch?: boolean } = {}): string {
-    const line = new CommandLine(
+    const line = new Terrapin.CommandLine(
       this.executable(this.paths.ember()),
       [
         "build",

@@ -10,5 +10,9 @@
   "html-page": {
     "total": 0,
     "byFile": {}
+  },
+  "terrapin": {
+    "total": 0,
+    "byFile": {}
   }
 }

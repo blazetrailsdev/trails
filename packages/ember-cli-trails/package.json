@@ -81,6 +81,11 @@
       "source": "html_page",
       "ref": "v0.1.0",
       "sha": "5978a8c0acd3d39a22318a2e1962bb76dae6ec0d"
+    },
+    {
+      "source": "terrapin",
+      "ref": "v1.1.1",
+      "sha": "a5ce25296cb90386003273fe7e3badc68b4b0a76"
     }
   ],
   "publishConfig": {
