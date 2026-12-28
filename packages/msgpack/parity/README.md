@@ -29,7 +29,9 @@ is another one, and loads the default gems of that Ruby, which trails mirrors,
 over newer copies installed beside them.
 
 A run takes each family's edge cases first and then random values, chosen near
-the format's boundaries. An iteration depends only on the seed and its number, so
+the format's boundaries. Containers hold every ext type but 127, whose
+objects raise on most surfaces; family 127 puts them in containers itself. An
+iteration depends only on the seed and its number, so
 `--seed` and the printed iteration repeat a finding. The run exits 1 on any
 unexplained divergence, and prints it shrunk.
 
@@ -39,9 +41,10 @@ unexplained divergence, and prints it shrunk.
    diff. A limit of JS itself has no story, but a citation.
 2. Add a boundary to `boundaries.ts`, with the receipt `CONVERGEABLE <story-id>`
    or `PERMANENT <citation>`. `trigger` names the smallest sub-value that causes
-   it. The fuzzer replaces only those sub-values (with nil, or with `replace`)
-   and compares again, so a boundary does not hide another divergence in the
-   same value.
+   it. The fuzzer replaces only those sub-values (with `replace`, or a
+   leaf with nil) and compares again, so a boundary does not hide another
+   divergence in the same value. A boundary on a container needs a `replace` that
+   keeps what the container holds.
 3. Add the value to its family's `edges` in `generate.ts`, and run with
    `--write-edges` to append it to the corpus.
 
@@ -65,13 +68,13 @@ The two sides exchange a recipe for a value and not the value (`value-spec.ts`).
 - A spec names the Ruby type. `{"t":"float","v":"1.0"}` is a Float, so `build.ts`
   makes a boxed `Number`.
 - A map is a list of pairs, because a JS object moves integer-like keys.
-- A header key of an encryption `message` that starts with a colon is a Symbol on
-  the trails side.
+- An encryption `message` is described by the names its accessors read
+  (`headers.iv`), so a header trails cannot read is a divergence. `"keys":"sym"`
+  gives trails the `":iv"` spelling and compares only the header values. Only the
+  boundary writes it, and no corpus case has it.
 
 ## Measured limits
 
-- **An empty URI userinfo** (`http://@host/`) is not generated:
-  `uri-to-s-drops-empty-userinfo` was closed as an unreachable edge.
 - **Nesting**: both sides load 128 levels, and raise `MessagePack::StackError`
   ("stack level too deep") from 129. Both pack at least 2000.
 - **Compressed cache entries** are compared inflated: Ruby's zlib and Node's write

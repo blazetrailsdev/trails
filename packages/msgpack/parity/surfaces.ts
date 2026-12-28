@@ -7,7 +7,7 @@ import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { Time } from "@blazetrails/date";
 import { build, canonicalize, seatMessage, type MessageClass } from "./build.js";
-import type { Case, Spec, Surface } from "./value-spec.js";
+import { some, type Case, type Spec, type Surface } from "./value-spec.js";
 
 export interface RigError {
   phase: string;
@@ -129,6 +129,11 @@ const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString("base6
 export function evaluate({ surface, spec }: Case, gemBytes?: string): Result {
   const port = PORTS[surface];
   if (!port) throw new Error(`no ${surface} surface is seated`);
+  const symbolHeaders = some(spec, (node) => node.t === "message" && node.keys === "sym");
+  const described = (value: unknown): string => {
+    const text = canonicalize(value);
+    return symbolHeaders ? text.replaceAll('"header:3A', '"header:') : text;
+  };
   const result: Result = {};
   capture(result, () => {
     if (spec.t === "packed") {
@@ -136,14 +141,14 @@ export function evaluate({ surface, spec }: Case, gemBytes?: string): Result {
       return;
     }
     const value = attempt("build", () => build(spec));
-    result.built = attempt("describe", () => canonicalize(value));
+    result.built = attempt("describe", () => described(value));
     result.bytes = base64(attempt("dump", () => port.dump(value, spec)));
   });
   const dumped = gemBytes ?? result.bytes;
   if (dumped === undefined || result.error) return result;
   capture(result, () => {
     const loaded = attempt("load", () => port.load(Uint8Array.from(Buffer.from(dumped, "base64"))));
-    result.loaded = attempt("describe", () => canonicalize(loaded));
+    result.loaded = attempt("describe", () => described(loaded));
     const repacked = base64(attempt("reload", () => port.dump(loaded, spec)));
     if (repacked !== dumped) result.repacked = repacked;
   });

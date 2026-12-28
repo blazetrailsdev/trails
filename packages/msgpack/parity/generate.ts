@@ -57,7 +57,7 @@ export class Random {
 export interface Family {
   surfaces: readonly Surface[];
   edges: Case[];
-  random(r: Random): Spec;
+  random(r: Random, depth?: number): Spec;
 }
 
 const NIL: Spec = { t: "nil" };
@@ -343,7 +343,7 @@ function numeric(r: Random): Spec {
 
 function rich(r: Random, depth = 0): Spec {
   if (depth > 2 || r.chance(0.4)) return withoutExt(r, depth);
-  return EXT_FAMILIES[r.pick(COMPOSABLE)].random(r);
+  return EXT_FAMILIES[r.pick(COMPOSABLE)].random(r, depth);
 }
 
 function randomDate(r: Random): number[] {
@@ -539,7 +539,7 @@ export const NATIVE_FAMILIES: Record<string, Family> = {
   },
 };
 
-const COMPOSABLE = ["0", "2", "3", "4", "5", "6", "7", "8", "9", "10", "13", "14", "15", "16"];
+const COMPOSABLE = Array.from({ length: 19 }, (_, type) => String(type));
 
 export const EXT_FAMILIES: Record<string, Family> = {
   "0": {
@@ -800,11 +800,14 @@ export const EXT_FAMILIES: Record<string, Family> = {
       set(array(int(1)), array(int(1))),
       set(rational(1, 2), rational(1, 2)),
       set(text("pathname", "a"), text("pathname", "a")),
+      set(str("a"), { t: "safebuffer", v: "a", safe: "true" }),
+      set({ t: "safebuffer", v: "a", safe: "true" }, { t: "bin", bytes: "61" }),
+      set({ t: "safebuffer", v: "é", safe: "true" }, { t: "bin", bytes: "C3A9" }),
       set(text("uri", "http://example.com"), text("bigdecimal", "1")),
       set(NIL, TRUE, int(2), str("three"), sym("four"), date(2000, 1, 1)),
       set(set(int(1)), set(int(1))),
     ]),
-    random: (r) => ({ t: "set", v: r.list(6, () => rich(r, 1)) }),
+    random: (r, depth = 0) => ({ t: "set", v: r.list(6, () => rich(r, depth + 1)) }),
   },
   "13": {
     surfaces: EXTENSIONS,
@@ -813,6 +816,7 @@ export const EXT_FAMILIES: Record<string, Family> = {
       [
         "https://user:pw@example.com:8443/a/b;c?x=1&y=2#frag",
         "http://example.com",
+        "http://@example.com/",
         "http://example.com:80/",
         "https://example.com:443",
         "http://example.com/?q",
@@ -945,7 +949,7 @@ export const EXT_FAMILIES: Record<string, Family> = {
       { t: "hwia", v: [[str("a"), int(1)]], default: int(5) },
       { t: "hwia", v: [[str("a"), int(1)]], proc: "true" },
     ]),
-    random: (r) => hwia(pairs(r, 1, rich)),
+    random: (r, depth = 0) => hwia(pairs(r, depth, rich)),
   },
   "18": {
     surfaces: EXTENSIONS,
@@ -974,9 +978,18 @@ export const EXT_FAMILIES: Record<string, Family> = {
       ),
       ...on(
         ["extensions", "error", "fallback"],
-        ["C7007F", "D47F02", "D47F00", "D41300", "D47E01", "D4FF00", "D48000", "C70112FF"].map(
-          packed,
-        ),
+        [
+          "C7007F",
+          "C70003",
+          "C70009",
+          "D47F02",
+          "D47F00",
+          "D41300",
+          "D47E01",
+          "D4FF00",
+          "D48000",
+          "C70112FF",
+        ].map(packed),
       ),
       ...on(["native"], ["D47F02", "D4FF00", "D40061"].map(packed)),
       ...on(["error", "fallback"], [{ t: "ext", type: "1", bytes: "00" }]),
@@ -1094,8 +1107,8 @@ export const LAYER_FAMILIES: Record<string, Family> = {
         message(str("payload")),
         message({ t: "bin", bytes: "807F00FF" }),
         ...HEADERS.map((header) => message(str("p"), header)),
-        ...HEADERS.map(([k, v]) => message(str("p"), [`:${k}`, v])),
-        message(str("p"), [":k", message(str("key"), [":k", message(str("deep"))])]),
+        packed("CC8082A170A170A16881D5006976C40C000102030405060708090A0B"),
+        packed("CC8082A170A170A16881D4006B82A170A16BA16881D40065A55554462D38"),
         message({ t: "bin", bytes: "FF80" }, ...HEADERS),
         message(str("p"), ["n", int(1)], ["f", float("1.0")], ["d", text("bigdecimal", "1.5")]),
         message(str("p"), ["k", message(str("key"), ["k", message(str("deep"))])]),

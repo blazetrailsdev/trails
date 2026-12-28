@@ -51,7 +51,7 @@ export type ExtSpec =
 export type EnvelopeSpec =
   | { t: "packed"; bytes: string }
   | { t: "entry"; v: Spec; expiresAt: Spec; version: Spec; threshold: string }
-  | { t: "message"; p: Spec; h: [string, Spec][] };
+  | { t: "message"; p: Spec; h: [string, Spec][]; keys?: "sym" };
 
 export type Spec = NativeSpec | ExtSpec | EnvelopeSpec;
 

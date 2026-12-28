@@ -1,8 +1,8 @@
-import { parseArgs } from "node:util";
 import { boundariesOf, withoutBoundaries } from "./boundaries.js";
 import { compare, type Divergence } from "./compare.js";
 import { append, caseFrom, type CorpusCase } from "./corpus.js";
 import { FAMILIES, generate, type Generated } from "./generate.js";
+import { parseOptions, USAGE } from "./options.js";
 import { Oracle } from "./oracle.js";
 import { report } from "./report.js";
 import { shrink } from "./shrink.js";
@@ -11,28 +11,9 @@ import type { Case, Spec } from "./value-spec.js";
 
 const BATCH = 500;
 
-const USAGE = `pnpm fuzz:msgpack: pack the same values with the msgpack gem and with trails, and compare the bytes
-
-  --seed N         PRNG seed (default 1)
-  --iterations N   cases to run, each family's edge cases first (default 10000)
-  --only F         one family: ${Object.keys(FAMILIES).join(", ")}
-  --shard I/N      run every Nth case from the Ith, so N processes cover one run
-  --max N          stop after N distinct findings (default 20)
-  --write          append each shrunk finding to parity/corpus/
-  --write-edges    append each edge case, matching or not, to parity/corpus/`;
-
-const { values } = parseArgs({
-  options: {
-    seed: { type: "string", default: "1" },
-    iterations: { type: "string", default: "10000" },
-    only: { type: "string" },
-    shard: { type: "string", default: "1/1" },
-    max: { type: "string", default: "20" },
-    write: { type: "boolean", default: false },
-    "write-edges": { type: "boolean", default: false },
-    help: { type: "boolean", short: "h" },
-  },
-});
+const { seed, iterations, only, shard, shards, max, write, writeEdges, help } = parseOptions(
+  process.argv.slice(2),
+);
 
 function take<T>(items: Iterator<T>, count: number): T[] {
   const taken: T[] = [];
@@ -50,10 +31,6 @@ async function check(oracle: Oracle, kase: Case): Promise<Divergence | null> {
 }
 
 async function main(): Promise<number> {
-  const seed = Number(values.seed);
-  const max = Number(values.max);
-  const only = values.only;
-  const [shard, shards] = values.shard.split("/").map(Number);
   const oracle = new Oracle();
   const findings = new Set<string>();
   const known = new Map<string, number>();
@@ -61,14 +38,14 @@ async function main(): Promise<number> {
   let count = 0;
 
   const edgeCount = (only === undefined ? Object.values(FAMILIES) : [FAMILIES[only]]).reduce(
-    (n, family) => n + (family?.edges.length ?? 0),
+    (n, family) => n + family.edges.length,
     0,
   );
 
   const examine = async (kase: Generated): Promise<Generated | null> => {
     const gem = await oracle.run(kase);
     const divergence = compare(gem, evaluate(kase, gem.bytes));
-    const isEdge = values["write-edges"] && kase.iteration < edgeCount;
+    const isEdge = writeEdges && kase.iteration < edgeCount;
     if (!divergence) {
       if (isEdge) pinned.push(caseFrom(kase, gem, { seed, only }));
       return null;
@@ -99,11 +76,11 @@ async function main(): Promise<number> {
     const gem = await oracle.run(shrunk);
     const found = compare(gem, evaluate(shrunk, gem.bytes))!;
     console.log(`\n[seed ${seed} iteration ${kase.iteration}] ${report(shrunk, found)}`);
-    if (values.write) pinned.push(caseFrom(shrunk, gem, { seed, only }));
+    if (write) pinned.push(caseFrom(shrunk, gem, { seed, only }));
   };
 
   try {
-    const cases = generate(seed, Number(values.iterations), only, { shard, shards });
+    const cases = generate(seed, iterations, only, { shard, shards });
     for (let batch = take(cases, BATCH); batch.length > 0; batch = take(cases, BATCH)) {
       count += batch.length;
       for (const finding of await Promise.all(batch.map(examine))) {
@@ -122,5 +99,5 @@ async function main(): Promise<number> {
   return findings.size > 0 ? 1 : 0;
 }
 
-if (values.help) console.log(USAGE);
+if (help) console.log(USAGE);
 else process.exitCode = await main();

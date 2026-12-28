@@ -131,7 +131,7 @@ def build(spec)
     )
   when "message"
     ActiveRecord::Encryption::Message.new(
-      payload: build(spec["p"]), headers: spec["h"].to_h { |k, v| [k.delete_prefix(":"), build(v)] }
+      payload: build(spec["p"]), headers: spec["h"].to_h { |k, v| [k, build(v)] }
     )
   else raise ArgumentError, "unknown spec type #{spec["t"].inspect}"
   end
@@ -187,7 +187,7 @@ def describe(value)
   when ActiveSupport::Cache::Entry
     ["entry", describe(value.value), describe(value.expires_at), describe(value.version)]
   when ActiveRecord::Encryption::Message
-    ["message", describe(value.payload), *value.headers.map { |k, v| [hex(k.to_s), describe(v)] }]
+    ["message", describe(value.payload), *value.headers.map { |k, v| ["header:#{hex(k.to_s)}", describe(v)] }]
   else ["other", value.class.name]
   end
 end

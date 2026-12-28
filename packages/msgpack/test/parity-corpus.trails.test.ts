@@ -39,8 +39,13 @@ describe("msgpack parity corpus", () => {
   });
 
   it("each boundary has a case", () => {
-    const covered = new Set(recorded.flatMap((kase) => boundariesOf(kase)));
-    expect(BOUNDARIES.filter((boundary) => !covered.has(boundary))).toEqual([]);
+    const covered = new Set(
+      recorded.flatMap((kase) =>
+        boundariesOf(kase).filter(({ receipt }) => receipt === kase.boundary),
+      ),
+    );
+    const missing = BOUNDARIES.filter((boundary) => !covered.has(boundary));
+    expect(missing).toEqual(BOUNDARIES.filter(({ nondeterministic }) => nondeterministic));
   });
 
   it("holds a passing case for each native family and each ext type id", () => {

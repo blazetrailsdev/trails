@@ -1,7 +1,9 @@
 import {
   children,
   float,
+  hex,
   some,
+  str,
   type Case,
   type Pair,
   type Spec,
@@ -13,6 +15,7 @@ export interface Boundary {
   note: string;
   trigger(spec: Spec, surface: Surface): boolean;
   replace?(spec: Spec): Spec;
+  nondeterministic?: true;
 }
 
 const NIL: Spec = { t: "nil" };
@@ -23,7 +26,13 @@ const JULIAN_REFORM = 15821015;
 
 const PLAIN_DATE_YEARS = 271800;
 
+const INTEGER_LIKE = /^(?:0|[1-9]\d*)$/;
+
 const INSTANT_SECONDS = 8_640_000_000_000;
+
+const SYMBOL_HEADER = /A1688[1-9A-F](?:C7..|D[4-8])00/;
+
+const RECURSIVE_TYPES = [3, 4, 5, 6, 7, 8, 10, 11, 12, 14, 17, 18];
 
 const UNSUPPORTED: Partial<Record<Surface, readonly string[]>> = {
   fallback: ["ParityUnserializable"],
@@ -69,21 +78,55 @@ function reorders(pairs: Pair[]): boolean {
   return unique.some((key, i) => object[i] !== key);
 }
 
+function ordered(pairs: Pair[]): Pair[] {
+  return pairs.map(([key, v]): Pair => {
+    const name = keyText(key);
+    return [name !== null && INTEGER_LIKE.test(name) ? str(`key ${name}`) : key, v];
+  });
+}
+
 function identity(_key: string, v: unknown): unknown {
   const spec = v as Spec | null;
   if (typeof spec !== "object" || spec === null) return v;
   if (spec.t === "float") return { t: "float", v: String(Number(spec.v) + 0) };
   if (spec.t === "duration") return { t: "duration", value: spec.value };
+  if (spec.t === "safebuffer") return { t: "str", bytes: hex(spec.v) };
+  if (spec.t === "str" || spec.t === "bin") {
+    const bytes = spec.bytes.repeat(Number(spec.times ?? 1));
+    const binary = spec.t === "bin" || spec.enc === "ASCII-8BIT";
+    return {
+      t: binary && Buffer.from(bytes, "hex").some((byte) => byte > 0x7f) ? "bin" : "str",
+      bytes,
+    };
+  }
   return v;
 }
 
-function isRepeated(spec: Spec, matches: (spec: Spec) => boolean): boolean {
+function repeats(spec: Spec, matches: (spec: Spec) => boolean): boolean[] {
   const members =
     spec.t === "set" ? spec.v : spec.t === "map" || spec.t === "hwia" ? spec.v.map(([k]) => k) : [];
-  const keys = members
-    .filter((member) => some(member, matches))
-    .map((member) => JSON.stringify(member, identity));
-  return new Set(keys).size < keys.length;
+  const seen = new Map<string, boolean>();
+  return members.map((member) => {
+    const key = JSON.stringify(member, identity);
+    const matched = seen.get(key);
+    seen.set(key, matched === true || some(member, matches));
+    return matched !== undefined && seen.get(key)!;
+  });
+}
+
+function repeated(
+  matches: (spec: Spec) => boolean,
+): Required<Pick<Boundary, "trigger" | "replace">> {
+  return {
+    trigger: (spec) => repeats(spec, matches).includes(true),
+    replace: (spec) => {
+      const again = repeats(spec, matches);
+      const renamed = (member: Spec, i: number) => (again[i] ? str(`repeat ${i}`) : member);
+      if (spec.t === "set") return { ...spec, v: spec.v.map(renamed) };
+      if (spec.t !== "map" && spec.t !== "hwia") return spec;
+      return { ...spec, v: spec.v.map(([k, v], i): Pair => [renamed(k, i), v]) };
+    },
+  };
 }
 
 const isWholeFloat = (spec: Spec): boolean =>
@@ -139,11 +182,13 @@ export const BOUNDARIES: Boundary[] = [
     receipt: 'PERMANENT packages/msgpack/CLAUDE.md "The unpacker is its own read loop"',
     note: "a map of String keys unpacks as a plain object, which moves integer-like keys first",
     trigger: (spec) => spec.t === "map" && reorders(spec.v),
+    replace: (spec) => (spec.t === "map" ? { ...spec, v: ordered(spec.v) } : spec),
   },
   {
     receipt: "CONVERGEABLE hwia-packs-integer-like-keys-out-of-order",
     note: "HashWithIndifferentAccess#toH is a plain object, which moves integer-like keys first",
     trigger: (spec) => spec.t === "hwia" && reorders(spec.v),
+    replace: (spec) => (spec.t === "hwia" ? { ...spec, v: ordered(spec.v) } : spec),
   },
   {
     receipt: "PERMANENT packages/ruby-compat/lib/regexp.ts rbRegToS",
@@ -183,23 +228,30 @@ export const BOUNDARIES: Boundary[] = [
   {
     receipt: "CONVERGEABLE rational-and-complex-have-no-eql",
     note: "equal Rationals and equal Complexes stay two Set members",
-    trigger: (spec) => isRepeated(spec, ({ t }) => t === "rational" || t === "complex"),
+    ...repeated(({ t }) => t === "rational" || t === "complex"),
   },
   {
     receipt: "CONVERGEABLE boxed-float-hashes-by-identity",
     note: "equal whole Floats stay two Set members or Hash keys",
-    trigger: (spec) => isRepeated(spec, isWholeFloat),
+    ...repeated(isWholeFloat),
   },
   {
     receipt: "CONVERGEABLE pathname-has-no-eql-or-hash",
     note: "equal Pathnames stay two Set members or Hash keys",
-    trigger: (spec) => isRepeated(spec, ({ t }) => t === "pathname"),
+    ...repeated(({ t }) => t === "pathname"),
+  },
+  {
+    receipt: "CONVERGEABLE string-subclass-key-finds-the-equal-string",
+    note: "a SafeBuffer and an equal String stay two Set members or Hash keys",
+    ...repeated(({ t }) => t === "safebuffer"),
   },
   {
     receipt: "PERMANENT vendor/ruby/v3.3.11/hash.c:405",
     note: "a hash hint collision, seeded per process, sends URI::Generic#coerce to a BigDecimal",
     trigger: (spec) =>
       spec.t === "set" && ["uri", "bigdecimal"].every((type) => some(spec, ({ t }) => t === type)),
+    replace: (spec) => (spec.t === "set" ? { t: "array", v: spec.v } : spec),
+    nondeterministic: true,
   },
   {
     receipt: "CONVERGEABLE range-new-raises-bad-value-for-range",
@@ -211,6 +263,7 @@ export const BOUNDARIES: Boundary[] = [
       ([spec.begin, spec.end].some((v) => v.t === "float" && v.v === "NaN") ||
         (spec.begin.t !== spec.end.t &&
           ![spec.begin, spec.end].every(({ t }) => ["int", "float", "rational"].includes(t)))),
+    replace: (spec) => (spec.t === "range" ? { t: "array", v: [spec.begin, spec.end] } : spec),
   },
   {
     receipt: "CONVERGEABLE cache-entry-expires-at-unboxes-a-whole-float",
@@ -246,12 +299,12 @@ export const BOUNDARIES: Boundary[] = [
   },
   {
     receipt: "CONVERGEABLE encryption-message-header-keys-are-symbols",
-    note: "Properties keys are Symbols in Rails and pack as ext 0; trails packs Strings",
-    trigger: (spec) => spec.t === "message" && spec.h.some(([k]) => !k.startsWith(":")),
-    replace: (spec) =>
+    note: "Properties keys are Symbols in Rails and pack as ext 0; trails packs Strings and reads them",
+    trigger: (spec, surface) =>
       spec.t === "message"
-        ? { ...spec, h: spec.h.map(([k, v]) => [k.startsWith(":") ? k : `:${k}`, v]) }
-        : spec,
+        ? spec.h.length > 0 && spec.keys === undefined
+        : surface === "encryption" && spec.t === "packed" && SYMBOL_HEADER.test(spec.bytes),
+    replace: (spec) => (spec.t === "message" ? { ...spec, keys: "sym" } : NIL),
   },
   {
     receipt: "PERMANENT https://tc39.es/ecma262/#sec-escaperegexppattern",
@@ -259,9 +312,19 @@ export const BOUNDARIES: Boundary[] = [
     trigger: (spec) => spec.t === "regexp" && /[\n\r\u2028\u2029]/.test(spec.source),
   },
   {
-    receipt: 'PERMANENT docs/porting/dispatch.md "A dispatch by name is spelled directly"',
+    receipt: "CONVERGEABLE empty-recursive-ext-raises-no-method-error",
     note: "an empty payload reaches a recursive unpacker as a String, and read on it is a JS TypeError",
-    trigger: (spec) => spec.t === "packed" && /^C700(?:[01]|7F)/.test(spec.bytes),
+    trigger: (spec, surface) =>
+      spec.t === "packed" &&
+      (surface === "extensions" || surface === "error" || surface === "fallback") &&
+      (RECURSIVE_TYPES.some((type) => spec.bytes === `C700${hex(Uint8Array.of(type))}`) ||
+        (surface === "fallback" && spec.bytes === "C7007F")),
+  },
+  {
+    receipt: "CONVERGEABLE uri-parse-keeps-an-empty-userinfo",
+    note: "an empty userinfo is nil in Ruby",
+    trigger: (spec) => spec.t === "uri" && /^[^/?#]*\/\/@/.test(spec.v),
+    replace: (spec) => (spec.t === "uri" ? { ...spec, v: spec.v.replace("//@", "//") } : spec),
   },
 ];
 

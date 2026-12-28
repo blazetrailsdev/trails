@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { boundariesOf, withoutBoundaries } from "../../parity/boundaries.js";
 import { compare } from "../../parity/compare.js";
-import { FAMILIES, generate } from "../../parity/generate.js";
+import { FAMILIES, generate, Random } from "../../parity/generate.js";
+import { parseOptions } from "../../parity/options.js";
 import { Oracle } from "../../parity/oracle.js";
 import { byteDiff, firstDifference, opcodeAt } from "../../parity/report.js";
 import { evaluate } from "../../parity/surfaces.js";
-import { int, str, type Case } from "../../parity/value-spec.js";
+import { children, float, int, str, type Case, type Spec } from "../../parity/value-spec.js";
 
 const base64 = (hex: string): string => Buffer.from(hex, "hex").toString("base64");
 
@@ -25,11 +26,58 @@ describe("parity generate", () => {
     expect(JSON.stringify(shards)).toBe(run(7, 1500));
   });
 
+  it("composes every ext type but 127 into the layer families", () => {
+    const seen = new Set<string>();
+    const visit = (spec: Spec): void => {
+      seen.add(
+        spec.t === "int" &&
+          BigInt.asUintN(64, BigInt(spec.v)) !== BigInt(spec.v) &&
+          BigInt.asIntN(64, BigInt(spec.v)) !== BigInt(spec.v)
+          ? "oversized"
+          : spec.t,
+      );
+      children(spec).forEach(visit);
+    };
+    const r = new Random(1, 1);
+    for (let i = 0; i < 20000; i++) children(FAMILIES.coder.random(r)).forEach(visit);
+    expect([...seen]).toEqual(
+      expect.arrayContaining([
+        ...["sym", "oversized", "bigdecimal", "rational", "complex", "datetime", "date", "time"],
+        ...["twz", "timezone", "duration", "range", "set", "uri", "ipaddr", "pathname"],
+        ...["regexp", "hwia", "safebuffer"],
+      ]),
+    );
+  });
+
   it("runs a family's edge cases first, then that family alone", () => {
     const cases = [...generate(1, FAMILIES.int.edges.length + 50, "int")];
     expect(cases.slice(0, FAMILIES.int.edges.length)).toMatchObject(FAMILIES.int.edges);
     expect(new Set(cases.map(({ spec }) => spec.t))).toEqual(new Set(["int"]));
     expect(() => [...generate(1, 1, "nope")]).toThrow("no family nope");
+  });
+});
+
+describe("parity options", () => {
+  it("rejects numbers and shards that would run nothing", () => {
+    for (const args of [
+      ["--iterations", "10k"],
+      ["--iterations", "0"],
+      ["--iterations", ""],
+      ["--seed", "1.5"],
+      ["--max", "0"],
+      ["--shard", "2"],
+      ["--shard", "0/2"],
+      ["--shard", "3/2"],
+      ["--only", "nope"],
+    ]) {
+      expect(() => parseOptions(args), args.join(" ")).toThrow(args[1]);
+    }
+    expect(parseOptions(["--shard", "2/3", "--seed", "0"])).toMatchObject({
+      seed: 0,
+      iterations: 10000,
+      shard: 2,
+      shards: 3,
+    });
   });
 });
 
@@ -78,6 +126,46 @@ describe("parity boundaries", () => {
     expect(boundariesOf(kase)).toHaveLength(1);
     expect(withoutBoundaries(kase).spec).toEqual({ t: "array", v: [{ t: "nil" }, int(1)] });
     expect(boundariesOf(withoutBoundaries(kase))).toEqual([]);
+  });
+
+  it("keeps what a container holds", () => {
+    const uri: Spec = { t: "uri", v: "http://example.com/" };
+    const decimal: Spec = { t: "bigdecimal", v: "1" };
+    const pathname: Spec = { t: "pathname", v: "a" };
+    const containers: [Spec, Spec[]][] = [
+      ...(["map", "hwia"] as const).flatMap((t): [Spec, Spec[]][] => [
+        [
+          {
+            t,
+            v: [
+              [str("2"), uri],
+              [str("1"), decimal],
+            ],
+          },
+          [uri, decimal],
+        ],
+        [
+          {
+            t,
+            v: [
+              [float("1.0"), uri],
+              [float("1.0"), decimal],
+            ],
+          },
+          [uri, decimal],
+        ],
+      ]),
+      [{ t: "set", v: [pathname, pathname, uri] }, [pathname, uri]],
+      [{ t: "set", v: [str("a"), { t: "safebuffer", v: "a", safe: "true" }, uri] }, [uri]],
+      [{ t: "set", v: [uri, decimal] }, [uri, decimal]],
+      [{ t: "range", begin: decimal, end: uri, excl: "false" }, [decimal, uri]],
+    ];
+    for (const [spec, held] of containers) {
+      const kase: Case = { surface: "extensions", spec };
+      expect(boundariesOf(kase)).toHaveLength(1);
+      expect(children(withoutBoundaries(kase).spec)).toEqual(expect.arrayContaining(held));
+      expect(boundariesOf(withoutBoundaries(kase))).toEqual([]);
+    }
   });
 
   it("leaves no boundary in any edge case", () => {

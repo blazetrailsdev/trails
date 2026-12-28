@@ -206,7 +206,7 @@ export function build(spec: Spec): unknown {
       if (!messageClass) throw new Error("no encryption surface is seated");
       return new messageClass({
         payload: build(spec.p) as never,
-        headers: Object.fromEntries(spec.h.map(([k, v]) => [k, build(v)])),
+        headers: Object.fromEntries(spec.h.map(([k, v]) => [spec.keys ? `:${k}` : k, build(v)])),
       });
     case "packed":
       return unhex(spec);
@@ -300,7 +300,7 @@ function describe(value: unknown): Description {
       "message",
       describe(value.payload),
       ...Array.from(value.headers.toH(), ([k, v]): Description => [
-        hex(k.replace(/^:/, "")),
+        `header:${hex(k)}`,
         describe(v),
       ]),
     ];

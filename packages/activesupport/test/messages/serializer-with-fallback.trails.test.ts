@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { ActiveSupport } from "../../lib/namespaces.js";
 import { SerializerWithFallback as CacheSerializerWithFallback } from "../../lib/cache/serializer-with-fallback.js";
@@ -13,6 +13,7 @@ describe("MessagesSerializerWithFallbackTrailsTest", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     ActiveSupport.MessagePack = messagePack;
   });
 
@@ -85,21 +86,12 @@ describe("MessagesSerializerWithFallbackTrailsTest", () => {
   });
 
   it("detectFormat asks for message_pack, then marshal, then json", () => {
-    const asked: string[] = [];
-    const originals = formats.map((format) => {
-      const serializer = SerializerWithFallback.SERIALIZERS.get(format)!;
-      const { dumped } = serializer;
-      serializer.dumped = (payload) => {
-        asked.push(format);
-        return dumped.call(serializer, payload);
-      };
-      return () => (serializer.dumped = dumped);
-    });
-    try {
-      expect(SerializerWithFallback.detectFormat("neither")).toBeUndefined();
-    } finally {
-      for (const restore of originals) restore();
-    }
-    expect(asked).toEqual(["message_pack", "marshal", "json"]);
+    const dumped = formats.map((format) =>
+      vi.spyOn(SerializerWithFallback.SERIALIZERS.get(format)!, "dumped"),
+    );
+    expect(SerializerWithFallback.detectFormat("neither")).toBeUndefined();
+    const order = dumped.map(({ mock }) => mock.invocationCallOrder);
+    expect(order.map((calls) => calls.length)).toEqual([1, 1, 1]);
+    expect(order.flat()).toEqual([...order.flat()].sort((a, b) => a - b));
   });
 });
