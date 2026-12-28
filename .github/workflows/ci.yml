@@ -1298,7 +1298,7 @@ jobs:
           TRAILTIES_EXCLUDE: packages/trailties/test/application/test-runner.test.ts,packages/trailties/test/application/test.test.ts
           VITEST_SHARD_DURATIONS: trailties
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ env.TRAILTIES_SHARD_TOTAL }} packages/trailties packages/thor
+        run: pnpm exec node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ env.TRAILTIES_SHARD_TOTAL }} packages/trailties packages/thor
       - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.full && matrix.files
         run: pnpm vitest run ${{ matrix.files }}
       - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.actioncable && matrix.shard == 1
