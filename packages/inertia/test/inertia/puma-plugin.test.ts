@@ -126,7 +126,7 @@ server.listen(${port}, '127.0.0.1', () => {
       (await TCPSocket.open("127.0.0.1", port)).close();
       return true;
     } catch (e) {
-      if (!(e instanceof Errno.ECONNREFUSED)) throw e;
+      if (!(e instanceof Errno.ECONNREFUSED || e instanceof Errno.ECONNRESET)) throw e;
       return false;
     }
   }
