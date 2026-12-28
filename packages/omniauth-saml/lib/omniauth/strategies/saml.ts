@@ -389,11 +389,13 @@ export class SAML {
       SAML.RUBYSAML_RESPONSE_OPTIONS.includes(String(k)),
     );
 
-    const newHash: Params = {};
-    eachPair(opts as unknown as Hash<string, unknown>, (key, value) => {
-      newHash[key] = value;
-    });
-    return newHash;
+    return [...(opts as unknown as Hash<string, unknown>).entries()].reduce<Params>(
+      (newHash, [key, value]) => {
+        newHash[key] = value;
+        return newHash;
+      },
+      {},
+    );
   }
 
   private async otherPhaseForMetadata(): Promise<unknown> {

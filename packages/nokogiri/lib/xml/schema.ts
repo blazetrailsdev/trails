@@ -104,9 +104,20 @@ class Schema {
     nokoXmlDocumentUnwrap(document);
     const errors: (SyntaxError | string)[] = [];
 
-    const status = withValidCtxt(this._schema, errors as SyntaxError[], (validCtxt) =>
-      libxml.xmlSchemaValidateDoc(validCtxt, document.pointerId),
-    );
+    const validCtxt = libxml.xmlSchemaNewValidCtxt(this._schema);
+
+    if (!validCtxt) throw new RuntimeError("Could not create a validation context");
+
+    const [handler, userData] = nokoErrorList(errors as SyntaxError[], nokoErrorArrayPusher);
+    let status: number;
+    try {
+      libxml.xmlSchemaSetValidStructuredErrors(validCtxt, handler, userData);
+
+      status = libxml.xmlSchemaValidateDoc(validCtxt, document.pointerId);
+    } finally {
+      libxml.xmlSchemaFreeValidCtxt(validCtxt);
+      nokoErrorListFree(userData);
+    }
 
     if (status !== 0) {
       if (errors.length === 0) errors.push("Could not validate document");
@@ -121,9 +132,22 @@ class Schema {
     const filename = stringValueCStr(rbFilename);
     const errors: (SyntaxError | string)[] = [];
 
-    const status = withValidCtxt(this._schema, errors as SyntaxError[], (validCtxt) =>
-      libxml.readLocalInputFiles(() => libxml.xmlSchemaValidateFile(validCtxt, filename, 0)),
-    );
+    const validCtxt = libxml.xmlSchemaNewValidCtxt(this._schema);
+
+    if (!validCtxt) throw new RuntimeError("Could not create a validation context");
+
+    const [handler, userData] = nokoErrorList(errors as SyntaxError[], nokoErrorArrayPusher);
+    let status: number;
+    try {
+      libxml.xmlSchemaSetValidStructuredErrors(validCtxt, handler, userData);
+
+      status = libxml.readLocalInputFiles(() =>
+        libxml.xmlSchemaValidateFile(validCtxt, filename, 0),
+      );
+    } finally {
+      libxml.xmlSchemaFreeValidCtxt(validCtxt);
+      nokoErrorListFree(userData);
+    }
 
     if (status !== 0) {
       if (errors.length === 0) errors.push("Could not validate file.");
@@ -137,27 +161,6 @@ class Schema {
 const schemas = new FinalizationRegistry<number>((schema) =>
   Nokogiri.LibXml2!.xmlSchemaFree(schema),
 );
-
-/** @internal */
-function withValidCtxt(
-  schema: number,
-  errors: SyntaxError[],
-  validate: (validCtxt: number) => number,
-): number {
-  const libxml = Nokogiri.LibXml2!;
-  const validCtxt = libxml.xmlSchemaNewValidCtxt(schema);
-
-  if (!validCtxt) throw new RuntimeError("Could not create a validation context");
-
-  const [handler, userData] = nokoErrorList(errors, nokoErrorArrayPusher);
-  try {
-    libxml.xmlSchemaSetValidStructuredErrors(validCtxt, handler, userData);
-    return validate(validCtxt);
-  } finally {
-    nokoErrorListFree(userData);
-    libxml.xmlSchemaFreeValidCtxt(validCtxt);
-  }
-}
 
 /** @internal */
 function xmlSchemaParseSchema(
