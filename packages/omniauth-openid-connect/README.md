@@ -104,6 +104,8 @@ error code the provider sends, such as `access_denied`, stays as sent.
   if it is a PEM key.
 - **A token error whose body is not JSON leaves the body out.** The error has the status and `Unknown`. The
   gem puts the whole body in the message, which OmniAuth logs, and it could hold a token.
+- **A token response whose `scope` is not a string is rejected**, as RFC 6749 § 5.1 requires. The gem does not
+  check it.
 - **Discovery does not follow redirects**, and an `https` issuer must list only `https` endpoints. An
   `http` issuer works if you configure it as `http`.
 - **Mutual TLS and SAML assertions are not supported**, because `fetch` cannot send a client

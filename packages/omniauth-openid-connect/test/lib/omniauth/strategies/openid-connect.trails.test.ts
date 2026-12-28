@@ -517,89 +517,110 @@ describe("OmniAuth::Strategies::OpenIDConnect", () => {
       });
     }
 
-    it("rejects an HMAC token when there is no secret", async () => {
-      const session = mount({ clientOptions: { secret: null } });
-      await signInWithCode(session, (nonce) => sign(claims(nonce), SECRET, "HS256"));
-      expectRejected(session, "invalid-jwt-key", OpenIDConnect.CallbackError);
-    });
+    it.each(FLOWS)(
+      "rejects an HMAC token when there is no secret (%s)",
+      async (responseType, signIn) => {
+        const session = mount({ responseType, clientOptions: { secret: null } });
+        await signIn(session, (nonce) => sign(claims(nonce), SECRET, "HS256"));
+        expectRejected(session, "invalid-jwt-key", OpenIDConnect.CallbackError);
+      },
+    );
 
-    it("checks the audience option in place of the client id", async () => {
-      const clientOptions = { audience: "api" };
-      await signInWithCode(mount({ clientOptions }));
-      expect(appCalls).toBe(0);
-      const session = mount({ clientOptions });
-      await signInWithCode(session, (nonce) => idToken(nonce, { aud: "api" }));
-      expect(auth(session).uid).toBe("1");
-    });
+    it.each(FLOWS)(
+      "checks the audience option in place of the client id (%s)",
+      async (responseType, signIn) => {
+        const clientOptions = { audience: "api" };
+        const session = mount({ responseType, clientOptions });
+        await signIn(session);
+        expectRejected(session, null, InvalidAudience);
+        await signIn(session, (nonce) => idToken(nonce, { aud: "api" }));
+        expect(auth(session).uid).toBe("1");
+      },
+    );
 
-    it("accepts only the algorithm clientSigningAlg names", async () => {
-      const session = mount({ clientSigningAlg: "RS256" });
-      await signInWithCode(session, (nonce) => sign(claims(nonce), SECRET, "HS256"));
-      expectRejected(session, "invalid-jwt-algorithm", OpenIDConnect.CallbackError);
-      await signInWithCode(session);
-      expect(auth(session).uid).toBe("1");
-    });
+    it.each(FLOWS)(
+      "accepts only the algorithm clientSigningAlg names (%s)",
+      async (responseType, signIn) => {
+        const session = mount({ responseType, clientSigningAlg: "RS256" });
+        await signIn(session, (nonce) => sign(claims(nonce), SECRET, "HS256"));
+        expectRejected(session, "invalid-jwt-algorithm", OpenIDConnect.CallbackError);
+        await signIn(session);
+        expect(auth(session).uid).toBe("1");
+      },
+    );
 
-    it("checks an HMAC token with the secret, or jwtSecretBase64 before it", async () => {
-      const hmac = (secret: string) => (nonce: string) => sign(claims(nonce), secret, "HS256");
-      let session = mount();
-      await signInWithCode(session, hmac(SECRET));
-      expect(auth(session).uid).toBe("1");
+    it.each(FLOWS)(
+      "checks an HMAC token with the secret, or jwtSecretBase64 before it (%s)",
+      async (responseType, signIn) => {
+        const hmac = (secret: string) => (nonce: string) => sign(claims(nonce), secret, "HS256");
+        let session = mount({ responseType });
+        await signIn(session, hmac(SECRET));
+        expect(auth(session).uid).toBe("1");
 
-      appCalls = 0;
-      const other = SECRET.toUpperCase();
-      session = mount({ jwtSecretBase64: Buffer.from(other).toString("base64") });
-      await signInWithCode(session, hmac(SECRET));
-      expectRejected(session, null, VerificationFailed);
-      await signInWithCode(session, hmac(other));
-      expect(auth(session).uid).toBe("1");
-    });
+        appCalls = 0;
+        const other = SECRET.toUpperCase();
+        session = mount({ responseType, jwtSecretBase64: Buffer.from(other).toString("base64") });
+        await signIn(session, hmac(SECRET));
+        expectRejected(session, null, VerificationFailed);
+        await signIn(session, hmac(other));
+        expect(auth(session).uid).toBe("1");
+      },
+    );
   });
 
   describe("keys", () => {
     const signedBy = (index: number, header?: Params) => (nonce: string) =>
       sign(claims(nonce), rsaKey(index), "RS256", header);
 
-    it("come from a configured key or set, before jwksUri", async () => {
-      for (const clientJwkSigningKey of [
-        publicJwk(rsaKey(1)),
-        JSON.stringify(publicJwk(rsaKey(1))),
-        { keys: [publicJwk(rsaKey(2)), publicJwk(rsaKey(1))] },
-      ]) {
-        appCalls = 0;
-        const session = mount(manual({ clientJwkSigningKey }));
-        await signInWithCode(session, signedBy(0));
+    it.each(FLOWS)(
+      "come from a configured key or set, before jwksUri (%s)",
+      async (responseType, signIn) => {
+        for (const clientJwkSigningKey of [
+          publicJwk(rsaKey(1)),
+          JSON.stringify(publicJwk(rsaKey(1))),
+          { keys: [publicJwk(rsaKey(2)), publicJwk(rsaKey(1))] },
+        ]) {
+          appCalls = 0;
+          const session = mount(manual({ responseType, clientJwkSigningKey }));
+          await signIn(session, signedBy(0));
+          expectRejected(session, null);
+          await signIn(session, signedBy(1));
+          expect(auth(session).uid).toBe("1");
+        }
+        expect(provider.requestsTo("/jwks")).toEqual([]);
+      },
+    );
+
+    it.each(FLOWS)(
+      "come from discovery before a configured one (%s)",
+      async (responseType, signIn) => {
+        const session = mount({ responseType, clientJwkSigningKey: publicJwk(rsaKey(1)) });
+        await signIn(session, signedBy(1));
         expectRejected(session, null);
-        await signInWithCode(session, signedBy(1));
+        await signIn(session, signedBy(0));
         expect(auth(session).uid).toBe("1");
-      }
-      expect(provider.requestsTo("/jwks")).toEqual([]);
-    });
+      },
+    );
 
-    it("come from discovery before a configured one", async () => {
-      const session = mount({ clientJwkSigningKey: publicJwk(rsaKey(1)) });
-      await signInWithCode(session, signedBy(1));
-      expectRejected(session, null);
-      await signInWithCode(session, signedBy(0));
-      expect(auth(session).uid).toBe("1");
-    });
-
-    it("come from a certificate", async () => {
+    it.each(FLOWS)("come from a certificate (%s)", async (responseType, signIn) => {
       const clientX509SigningKey = readFileSync(
         new URL("../../../fixtures/test.crt", import.meta.url),
         "utf8",
       );
-      const session = mount(manual({ clientX509SigningKey }));
-      await signInWithCode(session, signedBy(0));
+      const session = mount(manual({ responseType, clientX509SigningKey }));
+      await signIn(session, signedBy(0));
       expectRejected(session, null, VerificationFailed);
       expect(provider.requestsTo("/jwks")).toEqual([]);
     });
 
-    it("fail with invalid-jwt-key when there is none", async () => {
-      const session = mount(manual({ clientOptions: { jwksUri: null } }));
-      await signInWithCode(session);
-      expectRejected(session, "invalid-jwt-key", OpenIDConnect.CallbackError);
-    });
+    it.each(FLOWS)(
+      "fail with invalid-jwt-key when there is none (%s)",
+      async (responseType, signIn) => {
+        const session = mount(manual({ responseType, clientOptions: { jwksUri: null } }));
+        await signIn(session);
+        expectRejected(session, "invalid-jwt-key", OpenIDConnect.CallbackError);
+      },
+    );
 
     it("are tried one by one when the token has no kid", async () => {
       provider.unauthenticated["/jwks"] = {

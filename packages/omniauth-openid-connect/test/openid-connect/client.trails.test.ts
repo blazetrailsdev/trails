@@ -225,20 +225,25 @@ describe("OpenIDConnect::Client#access_token!", () => {
     });
   });
 
-  it("keeps the optional members as the provider sent them", async () => {
+  it("keeps refresh_token and expires_in as the provider sent them", async () => {
     for (const [sent, kept] of [
       [
-        { refresh_token: "", expires_in: "", scope: "" },
-        { refreshToken: "", expiresIn: "", scope: "" },
+        { refresh_token: "", expires_in: "" },
+        { refreshToken: "", expiresIn: "" },
       ],
       [
-        { refresh_token: 1, expires_in: "3600", scope: ["openid"] },
-        { refreshToken: 1, expiresIn: "3600", scope: ["openid"] },
+        { refresh_token: 1, expires_in: "3600" },
+        { refreshToken: 1, expiresIn: "3600" },
       ],
     ]) {
       provider.token = { body: { ...TOKEN, ...sent } };
       expect(await authorized().accessTokenBang()).toMatchObject(kept);
     }
+  });
+
+  it("rejects a scope that is not a string", async () => {
+    provider.token = { body: { ...TOKEN, scope: ["openid"] } };
+    await expect(authorized().accessTokenBang()).rejects.toThrow("Invalid token response");
   });
 
   it("returns a forged ID token unjudged", async () => {
