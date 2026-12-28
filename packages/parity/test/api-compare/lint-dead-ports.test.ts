@@ -132,6 +132,16 @@ describe("parity:api:dead, functions", () => {
     expect(names.get("connectionLease")).toEqual(lease);
     expect(names.get("size")).toEqual({ name: "size", hidden: false, core: false });
   });
+
+  it("does not hide a `# :doc:` private, which an app calls", () => {
+    const reject = { name: "reject", visibility: "private", docVisibility: "public" } as const;
+    const ruby = pkgOf({
+      Base: fixtureClass({ file: "base.rb", instanceMethods: [fixtureMethod(reject)] }),
+    });
+    expect(rubyNamesByTsFile(ruby, "actioncable").get("base.ts")!.get("reject")!.hidden).toBe(
+      false,
+    );
+  });
 });
 
 const pkgOf = (classes: Record<string, ClassInfo>): PackageInfo => ({ classes, modules: {} });

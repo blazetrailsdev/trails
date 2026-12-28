@@ -52,8 +52,7 @@ export class ShowStatus {
     return response;
   }
 
-  /** @internal */
-  private h(obj: unknown): string {
+  h(obj: unknown): string {
     if (typeof obj === "string") {
       return escapeHtml(obj);
     } else {

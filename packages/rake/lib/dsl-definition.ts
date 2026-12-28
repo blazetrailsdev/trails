@@ -23,6 +23,7 @@ export const DSL = {
     return FileTask.defineTask(...args);
   },
 
+  /** @internal */
   fileCreate(...args: unknown[]): Task {
     return FileCreationTask.defineTask(...args);
   },

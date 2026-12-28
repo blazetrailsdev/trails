@@ -353,7 +353,6 @@ export function cleanUpThreadLocals(
 
 let _liveThreadPoolExecutor: CachedThreadPool | undefined;
 
-/** @internal */
 export function liveThreadPoolExecutor(): CachedThreadPool {
   return (_liveThreadPoolExecutor ??= new CachedThreadPool({ name: "action_controller.live" }));
 }

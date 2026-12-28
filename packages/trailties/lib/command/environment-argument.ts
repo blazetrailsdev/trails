@@ -29,24 +29,31 @@ export const EnvironmentArgument = defineModule(
   },
   {},
   {
+    /** @internal */
     async requireApplicationBang(this: EnvironmentArgumentHost): Promise<void> {
       setEnv("TRAILS_ENV", this.environment());
       await requireApplicationBang();
     },
 
+    /** @internal */
     environment(this: EnvironmentArgumentHost): string {
       return (this._environment ||= this.options.environment!);
     },
 
+    /** @internal */
     setEnvironment(this: EnvironmentArgumentHost, environment: string | null | undefined): void {
       this._environment = environment;
     },
 
+    /** @internal */
     isEnvironmentSpecified(this: EnvironmentArgumentHost): boolean {
       return this._environmentSpecified!;
     },
 
-    /** @inventedArm filter — PERMANENT */
+    /**
+     * @internal
+     * @inventedArm filter — PERMANENT
+     */
     availableEnvironments(this: EnvironmentArgumentHost): string[] {
       return (this._availableEnvironments ||= [
         ...new Set(
@@ -57,6 +64,7 @@ export const EnvironmentArgument = defineModule(
       ]);
     },
 
+    /** @internal */
     expandEnvironmentName(this: EnvironmentArgumentHost, name: string): string {
       return (
         ["production", "development", "test"].find((fullName) => fullName.startsWith(name)) || name

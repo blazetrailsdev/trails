@@ -55,11 +55,13 @@ export const Attachment = defineModule(
   },
   undefined,
   {
+    /** @internal */
     async ensureAttachmentAnalyzed(this: Message): Promise<void> {
       await this.attachment.load();
       await this.attachment.analyze();
     },
 
+    /** @internal */
     async processAttachmentThumbnail(this: Message): Promise<void> {
       if (this.isTooManyPixelsToPreview()) return;
 
@@ -86,6 +88,7 @@ export const Attachment = defineModule(
       }
     },
 
+    /** @internal */
     isTooManyPixelsToPreview(this: Message): boolean | null {
       if (this.attachment.isImage() || this.attachment.isVideo()) {
         const [width, height] = (

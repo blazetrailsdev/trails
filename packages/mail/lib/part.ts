@@ -42,14 +42,12 @@ export class Part extends Message {
       : null;
   }
 
-  /** @internal */
-  protected override addRequiredFields(): void {
+  override addRequiredFields(): void {
     super.addRequiredFields();
     if (!this.hasContentId() && this.isInline()) this.addContentId();
   }
 
-  /** @internal */
-  protected override addRequiredMessageFields(): void {}
+  override addRequiredMessageFields(): void {}
 
   isDeliveryStatusReportPart(): number | boolean | null {
     return (

@@ -16,6 +16,7 @@ export const Mentionee = defineModule(
   },
   undefined,
   {
+    /** @internal */
     async mentionedUsers(this: Message): Promise<User[]> {
       await this.richTextBody;
       if (this.body.body) {

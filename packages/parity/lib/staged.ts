@@ -6,15 +6,14 @@ import { isReleaseVersion } from "./release-version.js";
 import { SOURCES, sourceRoot, VENDOR_DIR } from "./vendored.js";
 import type { UpstreamSource } from "./vendored-sources.js";
 import {
+  constantResidueFile,
   isTrails,
   packageDir,
   type HookCommand,
-  type ParityPackage,
+  type RegisteredPackage,
   type StagedGenerator,
 } from "./config.js";
 import { ROOT_DIR, parityConfig } from "./root.js";
-
-const RECORD = path.join(ROOT_DIR, parityConfig.constantResidue ?? "parity/constant-residue.json");
 
 export const description = "regenerate and stage the generated files a commit's changes feed";
 
@@ -22,7 +21,7 @@ const TABLES_RE =
   /^(packages\/parity\/lib\/conventions\.ts|parity\/conventions\.ts|(packages\/[^/]+\/)?parity\.config\.ts|vendor\/sources\.ts)$/;
 
 /** The package of a one-gem repository, whose source tree is at the root. */
-export type RootGem = Pick<ParityPackage, "name" | "tsRoot">;
+export type RootGem = RegisteredPackage;
 
 const ROOT_GEM = parityConfig.packages.find((pkg) => packageDir(pkg) === ".");
 
@@ -137,11 +136,13 @@ export function toStage(
   gem?: RootGem,
 ): string[] {
   const dirs = [...todo.tables, ...todo.records];
+  const packages = [...(gem ? [gem] : []), ...parityConfig.packages];
+  const records = todo.records.map((dir) => constantResidueFile(dir, packages));
   return [...after.keys()].filter((file) => {
     const table = dirs.some((dir) => file.startsWith(sourceTree(dir, gem)));
     const whole =
       todo.generators.some(({ outputs }) => outputs.test(file)) ||
-      (todo.records.length > 0 && file.endsWith("/constant-residue.json")) ||
+      records.includes(file) ||
       (table && file.endsWith(".generated.ts"));
     if (whole) return true;
     if (!table && !todo.generators.some(({ edits }) => edits?.test(file))) return false;
@@ -211,11 +212,8 @@ const gate = (name: string): string =>
 export async function main(): Promise<void> {
   const files = stagedFiles();
   const hooks = parityConfig.hooks ?? {};
-  const compared = new Set(
-    existsSync(RECORD) ? Object.keys(JSON.parse(readFileSync(RECORD, "utf8")) as object) : [],
-  );
-  const dirs = files.map((f) => sourceDir(f.path, ROOT_GEM));
-  if (dirs.some((dir) => dir !== undefined && !compared.has(dir))) {
+  const compared = new Set<string>();
+  if (files.some((f) => sourceDir(f.path, ROOT_GEM) !== undefined)) {
     const { DIR_TO_PACKAGES, PACKAGES } = await import("./api-compare/config.js");
     for (const [dir, units] of Object.entries(DIR_TO_PACKAGES))
       if (units.some((unit) => PACKAGES.includes(unit))) compared.add(dir);

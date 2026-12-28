@@ -94,6 +94,7 @@ export class MessagesController extends ApplicationController {
     );
   }
 
+  /** @internal */
   override async ensureCanAdminister(): Promise<void> {
     if (!Current.user!.isCanAdminister(this.message)) await this.head(":forbidden");
   }

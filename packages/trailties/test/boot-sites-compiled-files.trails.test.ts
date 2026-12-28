@@ -47,7 +47,7 @@ describe("boot sites load through a registered compiled file", () => {
     class InitializerEngine extends Engine {}
     Engine.register(InitializerEngine, tmp);
 
-    await InitializerEngine.instance().loadConfigInitializer(
+    await InitializerEngine.instance()["loadConfigInitializer"](
       `${tmp}/config/initializers/compiled.ts`,
     );
 

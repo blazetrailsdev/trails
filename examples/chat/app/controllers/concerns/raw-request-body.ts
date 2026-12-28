@@ -1,8 +1,10 @@
 import type { ActionController } from "@blazetrails/actionpack";
+import { defineModule } from "@blazetrails/activesupport";
 import { binaryString } from "@blazetrails/ruby-compat/io";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 
-export const RawRequestBody = {
+export const RawRequestBody = defineModule({}, undefined, {
+  /** @internal */
   async rawRequestBody(this: ActionController.Base): Promise<string> {
     const body = this.request.body as {
       rewind(): unknown;
@@ -16,4 +18,4 @@ export const RawRequestBody = {
       await body.rewind();
     }
   },
-};
+});

@@ -62,8 +62,7 @@ export class Body {
 export class StreamingTemplateRenderer extends TemplateRenderer<
   Promise<Body | (string | SafeBuffer | Uint8Array | null)[]>
 > {
-  /** @internal */
-  protected override async renderTemplate(
+  override async renderTemplate(
     view: ViewContext & ConstructorParameters<typeof StreamingFlow>[0],
     template: RenderableTemplate,
     layoutName: RenderOptions["layout"] = null,

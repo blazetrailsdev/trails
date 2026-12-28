@@ -5,7 +5,7 @@ plugin adds and lets you go through the whole flow.
 
 The index lists every plugin the gallery covers. The pages are the classic account, with ten of
 Devise's modules, sign in with Developer, magic links, invitations, two-factor sign-in, the strict
-account, the language switcher, how mail opens, and the setup code for OAuth 2 and OpenID.
+account, the language switcher, how mail opens, and the setup code for nine OmniAuth packages.
 
 It also runs in the [playground](https://blazetrails.dev/playground/#app=devise), with nothing to
 install.
@@ -225,9 +225,33 @@ The buttons at the top of each page switch between the five languages in
 
 ## Plugins that need a provider
 
-`omniauth-oauth2` and `omniauth-openid` sign in through a provider, which would need an account and
-a secret of its own. Their pages show the setup code instead, read from `providers/`. The app never
-imports that code, so neither package is loaded, but `pnpm typecheck` checks it.
+These sign in through a provider, which would need an account and a secret of its own. Their pages
+show the setup code instead, read from `providers/`. The app never imports that code, so none of the
+packages is loaded, but `pnpm typecheck` checks it.
+
+| Package                   | Page                    | Callback method    | What to know                                                                  |
+| ------------------------- | ----------------------- | ------------------ | ----------------------------------------------------------------------------- |
+| `omniauth-oauth2`         | `/oauth2-setup`         | `discord()`        | A base to write a strategy on, for a provider with no package of its own      |
+| `omniauth-openid`         | `/openid-setup`         | `steam()`          | OpenID 2.0, which few providers still offer                                   |
+| `omniauth-openid-connect` | `/openid-connect-setup` | `openid_connect()` | Any OpenID Connect provider. Check `info.emailVerified`                       |
+| `omniauth-auth0`          | `/auth0-setup`          | `auth0()`          | Check `email_verified` in `extra.rawInfo`                                     |
+| `omniauth-entra-id`       | `/entra-id-setup`       | `entra_id()`       | Set `tenantId`, and never match an account by email                           |
+| `omniauth-facebook`       | `/facebook-setup`       | `facebook()`       | The email can be missing, and nothing says that it is verified                |
+| `omniauth-github`         | `/github-setup`         | `github()`         | The email is the verified one only with `user` or `user:email` in the `scope` |
+| `omniauth-gitlab`         | `/gitlab-setup`         | `gitlab()`         | A server's administrator decides which emails it sends                        |
+| `omniauth-google-oauth2`  | `/google-oauth2-setup`  | `google_oauth2()`  | `info.email` is set only when verified, and `hd` limits the domain            |
+
+In each, the callbacks controller finds the account by `auth.uid`, not by the email. Its method has the
+provider's name exactly, underscores included. `test/integration/provider-callbacks.test.ts` checks that by
+running each file in `providers/` with OmniAuth's test mode.
+
+To add a page:
+
+1. Add an entry with a `setup` name to `app/models/plugin.ts`, and the package to `package.json`.
+2. Write `providers/<setup>.ts` and `app/views/provider-setups/_<setup>.html.tse`. The route, the
+   controller and the tests read the entry. `setup` is the package's name without `omniauth-`.
+3. Add the package to `DECLARED_ONLY` in `packages/website/playground/scripts/declared-only.ts`, which
+   gives the playground's editor its types and makes the smoke test open the page.
 
 ## How the plugins are set up
 
@@ -283,7 +307,7 @@ without it. Two-factor also needs [its own keys](#two-factor-sign-in).
 | `app/views/layouts/plugin.html.tse`         | The layout every plugin page shares                                        |
 | `config/initializers/devise.ts`             | The Devise settings the app changes                                        |
 | `app/controllers/demo/`                     | The demo buttons' actions, kept apart from the code worth copying          |
-| `providers/`                                | The setup code that the OAuth 2 and OpenID pages show                      |
+| `providers/`                                | The setup code that the provider setup pages show                          |
 | `config/devise-helpers.ts`                  | The types of the Devise helpers that the member views call                 |
 | `app/helpers/demo/`                         | Finds that locked account for the page, only outside production            |
 | `app/models/seeded-teammate.ts`             | The first teammate's login, which the seeds and a demo button restore      |

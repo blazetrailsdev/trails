@@ -36,7 +36,7 @@ export class MailerGenerator extends NamedBase {
   /** @internal */
   private __fileName?: string;
 
-  override get fileName(): string {
+  protected override get fileName(): string {
     return (this.__fileName ??= super.fileName.replace(/_mailer$/i, ""));
   }
 

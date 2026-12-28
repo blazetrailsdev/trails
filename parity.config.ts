@@ -34,7 +34,6 @@ export default defineParityConfig({
     "test-compare": "packages/parity/lib/test-compare/output",
     comparison: "packages/parity/lib/output",
   },
-  constantResidue: "packages/parity/lib/api-compare/constant-residue.json",
   hooks: HOOKS,
   unportedFiles: [...packageUnportedFiles(packageConfigs), ...UNSCOPED_UNPORTED_FILES],
   packages: packageConfigs.flatMap((c) => c.units),

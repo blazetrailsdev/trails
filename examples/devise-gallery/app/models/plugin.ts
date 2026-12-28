@@ -7,8 +7,12 @@ export interface PluginAttributes {
   page: string;
   /** Where that page is. A plugin with no path is still to come. */
   path?: string;
-  /** Set for a page with setup code only, as a live demo would need an account with a provider. */
-  needsProvider?: boolean;
+  /**
+   * Set for a page with setup code only, as a live demo would need an account with a provider.
+   * `github` is the page at `/github-setup`, which shows `providers/github.ts` and has its words
+   * in `app/views/provider-setups/_github.html.tse`.
+   */
+  setup?: string;
 }
 
 /** The plugins the gallery covers. A plugin's story adds its `path` along with its page. */
@@ -17,14 +21,14 @@ export class Plugin {
   readonly adds: string;
   readonly page: string;
   readonly path: string | null;
-  readonly needsProvider: boolean;
+  readonly setup: string | null;
 
-  constructor({ name, adds, page, path, needsProvider }: PluginAttributes) {
+  constructor({ name, adds, page, path, setup }: PluginAttributes) {
     this.name = name;
     this.adds = adds;
     this.page = page;
-    this.path = path ?? null;
-    this.needsProvider = needsProvider ?? false;
+    this.setup = setup ?? null;
+    this.path = path ?? (setup == null ? null : `/${setup}-setup`);
   }
 
   isReady(): boolean {
@@ -89,15 +93,55 @@ const PLUGINS = [
     name: "omniauth-oauth2",
     adds: "A base for writing a strategy for any OAuth 2 provider.",
     page: "OAuth 2 setup",
-    path: "/oauth2-setup",
-    needsProvider: true,
+    setup: "oauth2",
   },
   {
     name: "omniauth-openid",
-    adds: "Signing in with an OpenID provider.",
-    page: "OpenID setup",
-    path: "/openid-setup",
-    needsProvider: true,
+    adds: "Signing in with an OpenID 2.0 provider, such as Steam.",
+    page: "OpenID 2.0 setup",
+    setup: "openid",
+  },
+  {
+    name: "omniauth-openid-connect",
+    adds: "Signing in with any OpenID Connect provider, such as Okta or Keycloak.",
+    page: "OpenID Connect setup",
+    setup: "openid-connect",
+  },
+  {
+    name: "omniauth-auth0",
+    adds: "Signing in with Auth0.",
+    page: "Auth0 setup",
+    setup: "auth0",
+  },
+  {
+    name: "omniauth-entra-id",
+    adds: "Signing in with a Microsoft Entra ID work or school account.",
+    page: "Microsoft Entra ID setup",
+    setup: "entra-id",
+  },
+  {
+    name: "omniauth-facebook",
+    adds: "Signing in with Facebook.",
+    page: "Facebook setup",
+    setup: "facebook",
+  },
+  {
+    name: "omniauth-github",
+    adds: "Signing in with GitHub.",
+    page: "GitHub setup",
+    setup: "github",
+  },
+  {
+    name: "omniauth-gitlab",
+    adds: "Signing in with GitLab, on gitlab.com or your own server.",
+    page: "GitLab setup",
+    setup: "gitlab",
+  },
+  {
+    name: "omniauth-google-oauth2",
+    adds: "Signing in with Google.",
+    page: "Google setup",
+    setup: "google-oauth2",
   },
   {
     name: "devise-two-factor",

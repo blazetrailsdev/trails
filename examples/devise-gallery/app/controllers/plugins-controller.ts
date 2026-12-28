@@ -7,8 +7,8 @@ export class PluginsController extends ApplicationController {
   declare toCome: Plugin[];
 
   async index(): Promise<void> {
-    this.ready = Plugin.all().filter((plugin) => plugin.isReady() && !plugin.needsProvider);
-    this.needProvider = Plugin.all().filter((plugin) => plugin.needsProvider);
+    this.ready = Plugin.all().filter((plugin) => plugin.isReady() && plugin.setup == null);
+    this.needProvider = Plugin.all().filter((plugin) => plugin.setup != null);
     this.toCome = Plugin.all().filter((plugin) => !plugin.isReady());
   }
 }

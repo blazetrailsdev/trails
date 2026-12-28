@@ -1,0 +1,6 @@
+{
+  "excluded": [
+    "app/helpers/ember-trails-helper.ts::EmberTrailsHelper",
+    "assets/app/helpers/ember-cli-trails-assets-helper.ts::EmberCliTrailsAssetsHelper"
+  ]
+}

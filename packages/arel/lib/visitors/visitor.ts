@@ -32,7 +32,6 @@ export abstract class Visitor {
     return this._dispatch;
   }
 
-  /** @internal */
   static dispatchCache(this: typeof Visitor): Hash<object, string> {
     return (
       (Object.hasOwn(this, "_dispatchCache") && this._dispatchCache) ||

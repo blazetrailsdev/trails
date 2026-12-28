@@ -53,11 +53,11 @@ export function guessInertiaTemplate(
 }
 
 export function inertiaBasePath(this: HelperHost): string {
-  return [...this.classPath(), this.fileName].join("/");
+  return [...this.classPath(), this["fileName"]].join("/");
 }
 
 export function inertiaComponentName(this: HelperHost): string {
-  return camelize(this.singularName());
+  return camelize(this["singularName"]());
 }
 
 export function inertiaModelType(this: HelperHost): string {
@@ -96,19 +96,19 @@ export function omitInputAttributes(this: HelperHost): string[] {
 }
 
 export function jsResourcePath(this: HelperHost): string {
-  return `${this.routeUrl()}/\${${this.singularTableName()}.id}`;
+  return `${this["routeUrl"]()}/\${${this["singularTableName"]()}.id}`;
 }
 
 export function jsEditResourcePath(this: HelperHost): string {
-  return `${this.routeUrl()}/\${${this.singularTableName()}.id}/edit`;
+  return `${this["routeUrl"]()}/\${${this["singularTableName"]()}.id}/edit`;
 }
 
 export function jsNewResourcePath(this: HelperHost): string {
-  return `${this.routeUrl()}/new`;
+  return `${this["routeUrl"]()}/new`;
 }
 
 export function jsResourcesPath(this: HelperHost): string {
-  return this.routeUrl();
+  return this["routeUrl"]();
 }
 
 export function tsType(attribute: GeneratedAttribute): string {

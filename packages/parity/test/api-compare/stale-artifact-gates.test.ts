@@ -5,6 +5,7 @@ import * as os from "os";
 import * as path from "path";
 import type { InlinedFrom } from "@blazetrails/parity/types";
 import { rubyApiInputs } from "../../lib/api-compare/build-freshness.js";
+import { CITATION_FIX } from "../../lib/bump-dry-run/steps.js";
 
 const root = vi.hoisted(() => ({ dir: "" }));
 vi.mock("../../lib/api-compare/config.js", async (importOriginal) => ({
@@ -211,5 +212,14 @@ describe("a gate that regenerates nothing", { timeout: 60_000 }, () => {
     expect(await fs.readFile(source(), "utf8")).toBe(`/** ${cited}:3-9 */\n`);
     expect(await run("lint-inlined-from")).toBe(0);
     expect(errors).toEqual([]);
+
+    await fs.writeFile(source(), `/** ${cited}:1-2 */\n`);
+    await fs.writeFile(output("ts-api.json"), before);
+    await fs.utimes(output("inlined-from-pairs.json"), new Date(0), new Date(0));
+    expect(await run("lint-inlined-from", ["--fix"])).toBe(1);
+    expect(errors.join("\n")).toContain("inlined-from-pairs.json predates");
+    for (const [name, value] of Object.entries(CITATION_FIX.env)) vi.stubEnv(name, value);
+    expect(await run("lint-inlined-from", CITATION_FIX.args.slice(-1))).toBe(0);
+    expect(await fs.readFile(source(), "utf8")).toBe(`/** ${cited}:3-9 */\n`);
   });
 });

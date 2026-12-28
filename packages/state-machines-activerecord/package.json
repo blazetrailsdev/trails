@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/state-machines-activerecord",
-  "version": "0.1.0-alpha0.19",
+  "version": "0.1.0-alpha0.20",
   "description": "State machines for Active Record models, mirroring the state_machines-activerecord gem",
   "license": "MIT",
   "repository": {

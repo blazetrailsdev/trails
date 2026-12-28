@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/omniauth-gitlab",
-  "version": "0.1.0-alpha0.19",
+  "version": "0.1.0-alpha0.20",
   "description": "GitLab sign-in strategy for OmniAuth, mirroring Ruby's omniauth-gitlab",
   "license": "MIT",
   "repository": {

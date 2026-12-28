@@ -1,26 +1,28 @@
+import { ActionController } from "@blazetrails/actionpack";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Trails } from "@blazetrails/trailties";
+import { Plugin } from "../models/plugin.ts";
 import { ApplicationController } from "./application-controller.ts";
 
 /** Pages that show code from `providers/`, which the app reads as text and never imports. */
 export class ProviderSetupsController extends ApplicationController {
+  declare plugin: Plugin;
   declare path: string;
   declare source: string;
+  declare others: Plugin[];
 
   static {
     this.layout("plugin");
   }
 
-  async oauth2(): Promise<void> {
-    await this.read("providers/github.ts");
-  }
+  async show(): Promise<void> {
+    const setups = Plugin.all().filter((plugin) => plugin.setup != null);
+    const plugin = setups.find(({ setup }) => setup === this.params.get("id"));
+    if (plugin == null) throw new ActionController.RoutingError("Not Found");
 
-  async openid(): Promise<void> {
-    await this.read("providers/openid.ts");
-  }
-
-  private async read(path: string): Promise<void> {
-    this.path = path;
-    this.source = await File.readAsync(Trails.root()!.join(path).toString());
+    this.plugin = plugin;
+    this.others = setups.filter((other) => other !== plugin);
+    this.path = `providers/${plugin.setup}.ts`;
+    this.source = await File.readAsync(Trails.root()!.join(this.path).toString());
   }
 }

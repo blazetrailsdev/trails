@@ -1,0 +1,1 @@
+{ "excluded": ["multibyte/encoding-error.ts::EncodingError"] }

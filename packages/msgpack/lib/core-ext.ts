@@ -32,24 +32,28 @@ export const CoreExt = {
 };
 
 include(rbCNilClass, CoreExt);
+/** @internal */
 rbModDefineMethod(rbCNilClass, "toMsgpackWithPacker", function (this: null, packer: Packer) {
   packer.writeNil();
   return packer;
 });
 
 include(rbCTrueClass, CoreExt);
+/** @internal */
 rbModDefineMethod(rbCTrueClass, "toMsgpackWithPacker", function (this: true, packer: Packer) {
   packer.writeTrue();
   return packer;
 });
 
 include(rbCFalseClass, CoreExt);
+/** @internal */
 rbModDefineMethod(rbCFalseClass, "toMsgpackWithPacker", function (this: false, packer: Packer) {
   packer.writeFalse();
   return packer;
 });
 
 include(rbCFloat, CoreExt);
+/** @internal */
 rbModDefineMethod(
   rbCFloat,
   "toMsgpackWithPacker",
@@ -60,6 +64,7 @@ rbModDefineMethod(
 );
 
 include(rbCString, CoreExt);
+/** @internal */
 rbModDefineMethod(
   rbCString,
   "toMsgpackWithPacker",
@@ -70,24 +75,28 @@ rbModDefineMethod(
 );
 
 include(rbCArray, CoreExt);
+/** @internal */
 rbModDefineMethod(rbCArray, "toMsgpackWithPacker", function (this: unknown[], packer: Packer) {
   packer.writeArray(this);
   return packer;
 });
 
 include(RubyHash, CoreExt);
+/** @internal */
 rbModDefineMethod(RubyHash, "toMsgpackWithPacker", function (this: object, packer: Packer) {
   packer.writeHash(this);
   return packer;
 });
 
 include(rbCSymbol, CoreExt);
+/** @internal */
 rbModDefineMethod(rbCSymbol, "toMsgpackWithPacker", function (this: string, packer: Packer) {
   packer.writeSymbol(this);
   return packer;
 });
 
 include(rbCInteger, CoreExt);
+/** @internal */
 rbModDefineMethod(
   rbCInteger,
   "toMsgpackWithPacker",

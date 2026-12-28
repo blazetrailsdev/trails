@@ -123,7 +123,7 @@ describe("AppGenerator (trails-only)", () => {
     for (const option of ["dev", "edge", "main"]) {
       const generator = new AppGenerator([option], { [option]: true }, { destinationRoot: tmpDir });
       const [plugin, trails] = ["vite-plugin-trails", "trails"].map((name) =>
-        generator.packageEntries().find((e) => e.name === `@blazetrails/${name}`)!,
+        generator["packageEntries"]().find((e) => e.name === `@blazetrails/${name}`)!,
       );
       expect(Object.keys(plugin.options)).not.toEqual([]);
       expect(Object.keys(plugin.options)).toEqual(Object.keys(trails.options));

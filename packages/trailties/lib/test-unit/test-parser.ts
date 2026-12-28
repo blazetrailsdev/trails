@@ -81,7 +81,6 @@ export class TestParser {
     return [filepath, new Range(startLine, endLine)];
   }
 
-  /** @internal */
   static ranges(filepath: string): Record<number, number> {
     const { API } = rbRequireLoaded("typescript/sync") as unknown as typeof Sync;
     api ??= new API();

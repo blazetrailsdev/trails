@@ -15,6 +15,17 @@ export interface Step {
 
 export const TSX = ["exec", "tsx"];
 
+/**
+ * The command that re-cites every `@inlinedFrom` tag at the candidate's spans.
+ * It reads the active pass's `inlined-from-pairs.json`, which predates the
+ * merged `rails-api.json` by design: `compare.ts` cannot write a new one until
+ * the tags are re-cited. So the staleness refusal is off for this command only.
+ */
+export const CITATION_FIX = {
+  args: [...TSX, "packages/parity/lib/api-compare/lint-inlined-from.ts", "--fix"],
+  env: { API_COMPARE_ALLOW_STALE_BUILD: "1" },
+};
+
 /** `--source <name> --ref <tag>`; a missing flag or a flag-shaped value reads as absent. */
 export function parseArgs(argv: readonly string[]): { source?: string; ref?: string } {
   const value = (flag: string) => {
@@ -120,12 +131,6 @@ export const NOT_EXERCISED: {
     name: "Bump-ledger gate",
     covers: ["packages/parity/lib/api-compare/lint-bump-ledger.ts"],
     reason: "checks the ledger the dry run seeds, against the PR's git history",
-  },
-  {
-    name: "Rails-private runtime artifact",
-    covers: [],
-    reason: "a committed file the flip regenerates from the manifest the dry run builds",
-    predictor: "lib",
   },
   {
     name: "Rails file-structure method-order lint",

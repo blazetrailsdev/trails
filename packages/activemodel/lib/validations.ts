@@ -188,7 +188,7 @@ export class Validations {
     return this.errors.isEmpty();
   }
 
-  raiseValidationError(): never {
+  protected raiseValidationError(): never {
     throw new ValidationError(this);
   }
 }

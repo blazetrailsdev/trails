@@ -853,6 +853,7 @@ export interface DateTimeSelector extends Omit<Included<typeof import("./tag-hel
 
 include(DateTimeSelector, TagHelper);
 
+/** @internal */
 for (const method of ["sec", "min", "hour", "day", "month", "year"]) {
   Object.defineProperty(DateTimeSelector.prototype, method, {
     value: function (this: { _datetime: unknown }): unknown {

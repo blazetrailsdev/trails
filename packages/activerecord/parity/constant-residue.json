@@ -1,0 +1,9 @@
+{
+  "excluded": [
+    "associations/errors.ts::CollectionIdsAssignmentError",
+    "associations/errors.ts::CollectionPersistedAssignmentError",
+    "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredIdsIn",
+    "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredIdsNotIn",
+    "relation/predicate-builder/deferred-distinct-pk-in.ts::DeferredPluck"
+  ]
+}

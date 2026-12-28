@@ -14,6 +14,7 @@ export const RoomScoped = defineModule(
   },
   undefined,
   {
+    /** @internal */
     async setRoom(this: Host): Promise<void> {
       this.membership = await Current.user!.memberships.findByBang({
         room_id: this.params.get("room_id"),

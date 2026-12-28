@@ -67,6 +67,7 @@ import {
 } from "./report.js";
 import {
   ATTRIBUTED_ARTIFACTS,
+  CITATION_FIX,
   LEDGERED_STEPS,
   NOT_EXERCISED,
   STEPS,
@@ -173,7 +174,7 @@ async function sh(cmd: string, args: string[], env: Env, cwd = ROOT) {
 /** `sh`, throwing on a non-zero exit, or on an exit outside `ok`. */
 async function must(cmd: string, args: string[], env: Env, cwd = ROOT, ok = [0]) {
   const result = await sh(cmd, args, env, cwd);
-  if (!ok.includes(result.code) || /^\s+at /m.test(result.out)) {
+  if (!ok.includes(result.code) || /^\s+at |REFUSING to gate/m.test(result.out)) {
     throw new Error(`[bump] ${cmd} ${args.join(" ")} failed (${result.code}):\n${result.out}`);
   }
   return result;
@@ -411,8 +412,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
       path.join(TEST_OUT, "rails-tests.json"),
       JSON.stringify(mergeManifest(activeTests, candidateTests, Object.keys(candidateTestPaths))),
     );
-    const fix = [...TSX, "packages/parity/lib/api-compare/lint-inlined-from.ts", "--fix"];
-    await must("pnpm", fix, childEnv, ROOT, [0, 1]);
+    await must("pnpm", CITATION_FIX.args, { ...childEnv, ...CITATION_FIX.env }, ROOT, [0, 1]);
     citationRewrites = await trackedDiff(env);
     await must("pnpm", ["build"], env);
     const extractTs = [...TSX, "packages/parity/lib/api-compare/extract-ts-api.ts"];
@@ -580,7 +580,6 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
 
   const changedUnder = async (rel: string) =>
     (await numstat(activeRoot, candidateRoot, rel, env)).files.length;
-  const libFiles = pairTable.reduce((n, r) => n + Number(r[1]), 0);
   const tagRe = `@inlinedFrom [^ ]+ ${source.name}/v[0-9.]+/[^:]+`;
   const { out: tags } = await sh("git", ["grep", "-h", "-o", "-E", tagRe, "--", "packages"], env);
   const changedLib = new Set<string>();
@@ -602,7 +601,6 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
       : null;
   const predicted: Record<string, string> = {
     calls: `${attribution["call-mismatches.json"]?.length ?? 0} new call-mismatch rows`,
-    lib: `${libFiles} lib files change`,
     methodOrder: `${pairTable.filter((r) => ["arel", "activemodel"].includes(String(r[0]))).reduce((n, r) => n + Number(r[1]), 0)} arel/activemodel lib files change`,
     testNames: `${await changedUnder("actionview/test")} actionview + ${await changedUnder("activerecord/test/cases/arel")} arel test files change`,
     arTests: `${await changedUnder("activerecord/test/cases")} activerecord test files change`,

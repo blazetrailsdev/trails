@@ -170,6 +170,7 @@ export const Methods = defineModule(
     get _rackTestCurrentSession(): Session | undefined {
       return (this as unknown as MethodsHost).__rackTestCurrentSession;
     },
+    /** @internal */
     set _rackTestCurrentSession(value: Session | undefined) {
       (this as unknown as MethodsHost).__rackTestCurrentSession = value;
     },

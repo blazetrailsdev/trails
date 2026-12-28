@@ -47,7 +47,8 @@ export class MimeType {
     );
   }
 
-  static forData(pathnameOrIo: unknown) {
+  /** @internal */
+  private static forData(pathnameOrIo: unknown) {
     if (pathnameOrIo != null && pathnameOrIo !== false) {
       return this.withIo(pathnameOrIo, (io) => {
         let magic;
@@ -60,7 +61,8 @@ export class MimeType {
     return null;
   }
 
-  static forName(name: string | null) {
+  /** @internal */
+  private static forName(name: string | null) {
     let magic;
     if (name != null) {
       if ((magic = Magic.byPath(name))) {
@@ -71,7 +73,8 @@ export class MimeType {
     return null;
   }
 
-  static forExtension(extension: string | null) {
+  /** @internal */
+  private static forExtension(extension: string | null) {
     let magic;
     if (extension != null) {
       if ((magic = Magic.byExtension(extension))) {
@@ -82,7 +85,8 @@ export class MimeType {
     return null;
   }
 
-  static forDeclaredType(declaredType: string | null) {
+  /** @internal */
+  private static forDeclaredType(declaredType: string | null) {
     const type = this.parseMediaType(declaredType);
     if (type !== MimeType.BINARY) {
       return type;
@@ -90,7 +94,8 @@ export class MimeType {
     return null;
   }
 
-  static withIo<R>(pathnameOrIo: unknown, block: (io: unknown) => R): R {
+  /** @internal */
+  private static withIo<R>(pathnameOrIo: unknown, block: (io: unknown) => R): R {
     if (pathnameOrIo instanceof Pathname) {
       return pathnameOrIo.open(rbBlock(block)) as R;
     } else {
@@ -98,7 +103,8 @@ export class MimeType {
     }
   }
 
-  static parseMediaType(contentType: string | null) {
+  /** @internal */
+  private static parseMediaType(contentType: string | null) {
     let result;
     if (contentType != null) {
       result = contentType.toLowerCase().split(/[;,\s]/, 2)[0];
@@ -110,7 +116,8 @@ export class MimeType {
     return null;
   }
 
-  static mostSpecificType(...candidates: (string | null)[]) {
+  /** @internal */
+  private static mostSpecificType(...candidates: (string | null)[]) {
     const x = [...new Set(candidates.filter((x) => x != null))];
     return x.length === 0
       ? null

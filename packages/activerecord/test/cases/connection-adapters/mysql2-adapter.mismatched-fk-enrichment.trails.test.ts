@@ -72,11 +72,9 @@ describe("Mysql2Adapter mismatched foreign key translation", () => {
   it("log's rescue resolves the column lookup through set_query", async () => {
     const adapter = makeAdapter();
     const sqlLess = await adapter.translateExceptionClass(fkDriverError(), null, null);
-    const raised = await adapter
-      .log(FK_SQL, "SQL", [], [], false, false, async () => {
-        throw sqlLess;
-      })
-      .catch((e: unknown) => e);
+    const raised = await adapter["log"](FK_SQL, "SQL", [], [], false, false, async () => {
+      throw sqlLess;
+    }).catch((e: unknown) => e);
 
     expect(raised).toBeInstanceOf(MismatchedForeignKey);
     expect((raised as MismatchedForeignKey).message).toContain("which has type `bigint`.");

@@ -12,7 +12,7 @@ export class NumberToRoundedConverter extends NumberConverter<NumberToRoundedOpt
     this.validateFloat = true;
   }
 
-  protected convert(): string {
+  convert(): string {
     const options = this.options;
     const helper = new RoundingHelper(options);
     const roundedNumber = helper.round(this.number);

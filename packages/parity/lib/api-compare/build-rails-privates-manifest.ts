@@ -85,15 +85,11 @@
  * private methods are not in it, so `unbacked-internal-needs-receipt` reports
  * nothing outside it.
  *
- * `--check-runtime` writes nothing: it fails when the committed
- * `rails-private-methods.generated.ts` differs from what this builds.
- *
  * Run after `pnpm parity:api` (or `ruby packages/parity/lib/api-compare/extract-ruby-api.rb`):
  *   pnpm rails-privates:manifest
  */
 import * as fs from "fs";
 import * as path from "path";
-import { execFileSync } from "child_process";
 import { fileURLToPath } from "url";
 import { rubyMethodToTs, rubyFileToTs, snakeToCamel } from "@blazetrails/parity/conventions";
 import {
@@ -125,80 +121,10 @@ import {
 import { keyOf, loadManifestSync } from "./body-pins.js";
 import { SOURCES } from "../vendored.js";
 import { isTrails } from "../config.js";
-import { ROOT_DIR as ROOT } from "../root.js";
 
-export const description =
-  "build the Rails-private manifests (--check-runtime verifies the committed runtime copy)";
+export const description = "build the Rails-private manifests";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-// The `files` half of `rails-private-methods.json`, re-emitted as a committed TS module so a runtime
-// package can read the Ruby-side private set. `packages/parity/eslint/rails-private-methods.json`
-// is gitignored and only exists in the one CI job that has Ruby, and a runtime
-// package may not reach it: `node:*` imports and `process.*` are banned under
-// `packages/`, and fs there must be async. Emitted ONLY when rails-api.json is
-// present — a `--allow-missing` prelint run must not clobber the committed
-// bytes with an empty map. `packages/parity/lib/write-json-manifest.ts` stages its
-// temp with a `.json` extension so prettier picks the JSON parser, which is
-// wrong for a `.ts` target; hence the direct spawn below.
-const RUNTIME_MODULE_FILE =
-  "packages/activesupport/test/support/rails-private-methods.generated.ts";
-
-const RUNTIME_MODULE_PATH = path.join(ROOT, RUNTIME_MODULE_FILE);
-
-export function renderRuntimePrivateMethods(files: Record<string, string[]>): string {
-  const source =
-    `const DATA =\n  ${JSON.stringify(JSON.stringify(files))};\n\n` +
-    `let parsed: Record<string, readonly string[]> | undefined;\n\n` +
-    `export function railsPrivateMethods(): Readonly<Record<string, readonly string[]>> {\n` +
-    `  parsed ??= JSON.parse(DATA) as Record<string, readonly string[]>;\n` +
-    `  return parsed;\n` +
-    `}\n`;
-  return execFileSync(
-    path.join(ROOT, "node_modules/.bin/prettier"),
-    ["--stdin-filepath", RUNTIME_MODULE_PATH],
-    { input: source, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-  );
-}
-
-/** The source files whose private names in `files` the runtime module `current` does not hold. */
-export function unheldFiles(files: Record<string, string[]>, current: string): string[] {
-  return Object.entries(files)
-    .filter(
-      ([file, names]) => !current.includes(`${JSON.stringify(file)}:${JSON.stringify(names)}`),
-    )
-    .map(([file]) => file);
-}
-
-function checkRuntimePrivateMethods(files: Record<string, string[]>): number {
-  const current = fs.existsSync(RUNTIME_MODULE_PATH)
-    ? fs.readFileSync(RUNTIME_MODULE_PATH, "utf8")
-    : "";
-  if (current === renderRuntimePrivateMethods(files)) {
-    console.log(`${RUNTIME_MODULE_FILE} is up to date.`);
-    return 0;
-  }
-  console.error(`${RUNTIME_MODULE_FILE} is out of date.`);
-  for (const file of unheldFiles(files, current)) console.error(`  ~ ${file}`);
-  console.error("Regenerate with `pnpm rails-privates:manifest` and commit the result.");
-  return 1;
-}
-
-function emitRuntimePrivateMethods(files: Record<string, string[]>): void {
-  const formatted = renderRuntimePrivateMethods(files);
-  // Unchanged bytes must not be rewritten, and no temp may be staged beside the
-  // target: the file lives under packages/*/src, where `manifestIsStale`
-  // (api-compare/build-freshness.ts) compares output/ts-api.json's mtime
-  // against the newest source AND directory mtime. A `pnpm parity:api` run
-  // regenerates this manifest AFTER writing ts-api.json, so either write would
-  // leave every subsequent `parity:api:extra` measuring a "stale" checkout.
-  const current = fs.existsSync(RUNTIME_MODULE_PATH)
-    ? fs.readFileSync(RUNTIME_MODULE_PATH, "utf8")
-    : null;
-  if (formatted === current) return;
-  fs.mkdirSync(path.dirname(RUNTIME_MODULE_PATH), { recursive: true });
-  fs.writeFileSync(RUNTIME_MODULE_PATH, formatted);
-}
 
 /** Every committed bump-ledger row under `root`; none where no ledger file exists. */
 function ledgerRows(root: string): LedgerRow[] {
@@ -248,7 +174,6 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
   }
 
   const scope = scopeOf(argv);
-  const checkRuntime = argv.includes("--check-runtime");
 
   // Resolved before any manifest is written: without `--allow-missing` this
   // throws, and we would rather abort than half-write the batch below.
@@ -268,13 +193,12 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
   // The deprecation-parity manifest scans the vendored Ruby source directly and
   // does NOT depend on rails-api.json, so emit it up front — before the early
   // exit below that fires when rails-api.json is missing.
-  if (scope === null && !checkRuntime) emitDeprecatedManifest(loaded);
+  if (scope === null) emitDeprecatedManifest(loaded);
 
   // The callback-invocation manifest likewise scans the vendored Ruby source
   // directly (the run_callbacks event symbol is not carried in MethodInfo.calls),
   // so emit it here too — before the rails-api.json early exit.
-  if (scope === null && !checkRuntime && isTrails(loaded.root))
-    emitCallbackInvocationsManifest(loaded);
+  if (scope === null && isTrails(loaded.root)) emitCallbackInvocationsManifest(loaded);
 
   if (railsApi === null) {
     writeJsonManifest(OUT, {
@@ -289,6 +213,10 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     return 0;
   }
 
+  for (const { classes, modules } of Object.values<RubyPackage>(railsApi.packages))
+    for (const ent of [...Object.values(classes ?? {}), ...Object.values(modules ?? {})])
+      for (const m of [...(ent.instanceMethods ?? []), ...(ent.classMethods ?? [])])
+        m.visibility = m.docVisibility ?? m.visibility;
   const entityByFqn = indexEntities(railsApi.packages);
 
   interface Manifest {
@@ -395,6 +323,7 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
         for (const ent of instance) {
           for (const m of ent.instanceMethods ?? []) {
             note(host.file, m.name, m.visibility);
+            if (ent === host && m.file && m.file !== host.file) note(m.file, m.name, m.visibility);
             if (!isClassMethodsHalf) {
               noteInstance(host.file, m.name, m.visibility);
               noteEntityInstance(host.file, hostName, m.name, m.visibility);
@@ -504,13 +433,11 @@ export function main(argv: string[], loaded: ManifestRoot = MANIFEST_ROOT): numb
     ),
   };
 
-  if (checkRuntime) return checkRuntimePrivateMethods(final.files);
   if (manifestUnits(loaded).some((pkg) => !Object.hasOwn(railsApi.packages, pkg)))
     final.scope = loaded.packageDirs[scope!] ?? "";
 
   writeJsonManifest(OUT, final);
   flushManifestBatch();
-  if (scope === null && isTrails(loaded.root)) emitRuntimePrivateMethods(final.files);
   const fileCount = Object.keys(final.files).length;
   const fileNames = Object.values(final.files).reduce((n, a) => n + a.length, 0);
   console.log(`Wrote ${OUT} — ${fileCount} files (${fileNames} names)`);

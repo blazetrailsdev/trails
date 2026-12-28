@@ -162,8 +162,8 @@ export class Engine extends Trailtie {
   }
 
   /**
-   * @internal
    * @inventedArm resolveTsThenJs — PERMANENT
+   * @internal
    */
   static findRootWithFlag(
     flag: string,
@@ -356,7 +356,7 @@ export class Engine extends Trailtie {
     return (this._envConfig ??= {});
   }
 
-  async loadConfigInitializer(initializer: string): Promise<void> {
+  protected async loadConfigInitializer(initializer: string): Promise<void> {
     await Notifications.instrument(
       "load_config_initializer.railties",
       { initializer },

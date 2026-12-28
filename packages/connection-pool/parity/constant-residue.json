@@ -1,0 +1,1 @@
+{ "excluded": ["connection-pool.ts::ConnectionPool"] }

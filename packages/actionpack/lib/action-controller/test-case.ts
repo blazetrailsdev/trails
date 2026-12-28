@@ -69,6 +69,7 @@ declare module "./metal.js" {
   interface Metal extends Included<(typeof Testing)["Functional"]> {}
 }
 
+/** @internal */
 export const originalNewControllerThread = Live.newControllerThread;
 Object.assign(Live, { originalNewControllerThread });
 
@@ -79,6 +80,7 @@ export async function newControllerThread(
   await block();
 }
 
+/** @internal */
 export const originalCleanUpThreadLocals = Live.cleanUpThreadLocals;
 Object.assign(Live, { originalCleanUpThreadLocals });
 

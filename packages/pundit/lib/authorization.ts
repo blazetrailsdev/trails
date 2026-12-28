@@ -63,6 +63,7 @@ interface AuthorizationClass {
 export const Authorization = defineModule(
   {},
   {
+    /** @internal */
     pundit(this: AuthorizationHost): Context {
       return (this._pundit ??= new Context({
         user: this.punditUser(),
@@ -70,10 +71,12 @@ export const Authorization = defineModule(
       }));
     },
 
+    /** @internal */
     punditUser(): unknown {
       return (this as unknown as AuthorizationHost).currentUser();
     },
 
+    /** @internal */
     punditResetBang(this: AuthorizationHost): void {
       this._pundit = null;
       this._punditPolicies = null;
@@ -82,6 +85,7 @@ export const Authorization = defineModule(
       this._punditPolicyScoped = null;
     },
 
+    /** @internal */
     async authorize<const T>(
       record: T,
       query: string | { policyClass?: PolicyClass | null } | null = null,
@@ -99,28 +103,34 @@ export const Authorization = defineModule(
       return self.pundit().authorize(record, { query, policyClass });
     },
 
+    /** @internal */
     skipAuthorization(this: AuthorizationHost): string {
       return (this._punditPolicyAuthorized = ":skipped");
     },
 
+    /** @internal */
     isPunditPolicyAuthorized(this: AuthorizationHost): boolean {
       return !!this._punditPolicyAuthorized;
     },
 
+    /** @internal */
     verifyAuthorized(this: AuthorizationHost): void {
       if (!this.isPunditPolicyAuthorized()) {
         throw new AuthorizationNotPerformedError(rbModToS(rbObjClass(this)));
       }
     },
 
+    /** @internal */
     policies(this: AuthorizationHost): Hash<unknown, unknown> {
       return (this._punditPolicies ??= new Hash());
     },
 
+    /** @internal */
     policy<P = Policy>(record: unknown): P {
       return (this as unknown as AuthorizationHost).pundit().policyBang(record) as P;
     },
 
+    /** @internal */
     policyScope<T>(
       scope: T,
       { policyScopeClass = null }: { policyScopeClass?: ScopeClass | null } = {},
@@ -134,24 +144,29 @@ export const Authorization = defineModule(
       ) as never;
     },
 
+    /** @internal */
     skipPolicyScope(this: AuthorizationHost): string {
       return (this._punditPolicyScoped = ":skipped");
     },
 
+    /** @internal */
     isPunditPolicyScoped(this: AuthorizationHost): boolean {
       return !!this._punditPolicyScoped;
     },
 
+    /** @internal */
     verifyPolicyScoped(this: AuthorizationHost): void {
       if (!this.isPunditPolicyScoped()) {
         throw new PolicyScopingNotPerformedError(rbModToS(rbObjClass(this)));
       }
     },
 
+    /** @internal */
     policyScopes(this: AuthorizationHost): Hash<unknown, unknown> {
       return (this._punditPolicyScopes ??= new Hash());
     },
 
+    /** @internal */
     async permittedAttributes(
       this: AuthorizationHost,
       record: unknown,
@@ -164,6 +179,7 @@ export const Authorization = defineModule(
       return this.punditParamsFor(record).permit(...rbFArray(await rbFSend(policy, methodName)));
     },
 
+    /** @internal */
     punditParamsFor(this: AuthorizationHost, record: unknown): PermitParams {
       return this.params.require(new PolicyFinder(record).paramKey());
     },

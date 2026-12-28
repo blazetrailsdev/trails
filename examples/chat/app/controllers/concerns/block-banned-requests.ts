@@ -10,10 +10,12 @@ export const BlockBannedRequests = defineModule(
   },
   undefined,
   {
+    /** @internal */
     async rejectBannedIp(this: ActionController.Base): Promise<void> {
       if (await Ban.isBanned(this.request.remoteIp)) await this.head(":too_many_requests");
     },
 
+    /** @internal */
     isSafeRequest(this: ActionController.Base): boolean {
       return this.request.isGet() || this.request.isHead();
     },

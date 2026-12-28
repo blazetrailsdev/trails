@@ -1,0 +1,6 @@
+{
+  "excluded": [
+    "action-dispatch/journey/scanner.ts::Scanner",
+    "action-dispatch/testing/test-helpers/page-dump-helper.ts::Launchy"
+  ]
+}

@@ -23,7 +23,7 @@ describe("Rack::Session::Abstract::ID", () => {
       }
     };
     const id = new ID(undefined, { secureRandom: new secureRandom() });
-    expect(id.generateSid()).toBe("fake_hex");
+    expect(id["generateSid"]()).toBe("fake_hex");
   });
 
   // PERMANENT-SKIP: docs/porting/class-model.md, "`inherited` is deferred to own-property memo guards (`ModelSchema.inherited`)" — `ID.inherited` warns when `Class.new(@id)` is evaluated, and JS runs nothing when a class is defined.
@@ -33,10 +33,10 @@ describe("Rack::Session::Abstract::ID", () => {
     const id = new ID(undefined);
     (id as unknown as { getSession: unknown }).getSession = (env: RackEnv) => [
       env["rack.session"],
-      id.generateSid(),
+      id["generateSid"](),
     ];
     const req = request({ "rack.session": {} });
-    const [session, sid] = await id.findSession(req, null);
+    const [session, sid] = await id["findSession"](req, null);
     expect(session).toEqual({});
     expect(sid).toMatch(/^[0-9a-fA-F]+$/);
   });
@@ -51,7 +51,7 @@ describe("Rack::Session::Abstract::ID", () => {
     ) => [env, sid, session, options];
     const req = new Request({});
     expect(
-      await id.writeSession(req as unknown as PersistedRequest, 1, 2 as never, 3 as never),
+      await id["writeSession"](req as unknown as PersistedRequest, 1, 2 as never, 3 as never),
     ).toEqual([{}, 1, 2, 3]);
   });
 
@@ -63,7 +63,7 @@ describe("Rack::Session::Abstract::ID", () => {
       options: unknown,
     ) => [env, sid, options];
     const req = new Request({});
-    expect(await id.deleteSession(req as unknown as PersistedRequest, 1, 2 as never)).toEqual([
+    expect(await id["deleteSession"](req as unknown as PersistedRequest, 1, 2 as never)).toEqual([
       {},
       1,
       2,

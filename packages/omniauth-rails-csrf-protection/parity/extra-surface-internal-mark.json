@@ -1,3 +1,3 @@
 {
-  "omniauth-rails-csrf-protection": 1
+  "omniauth-rails-csrf-protection": 0
 }

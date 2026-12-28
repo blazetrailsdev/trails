@@ -6,7 +6,8 @@ import { Current } from "../../../models/current.ts";
 import type { Message } from "../../../models/message.ts";
 
 export class ByBotsController extends BoostsController {
-  declare rawRequestBody: (typeof RawRequestBody)["rawRequestBody"];
+  /** @internal */
+  declare protected rawRequestBody: (typeof RawRequestBody)["rawRequestBody"];
 
   static {
     include(this, RawRequestBody);

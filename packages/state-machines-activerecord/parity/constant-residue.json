@@ -1,0 +1,6 @@
+{
+  "excluded": [
+    "integrations/active-record.ts::SchemaDefaults",
+    "integrations/active-record.ts::StateInitializer"
+  ]
+}

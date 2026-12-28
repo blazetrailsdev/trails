@@ -52,7 +52,7 @@ export class TaggedLoggerProxy {
     }
   }
 
-  log(type: Severity, message: unknown, block?: () => unknown): unknown {
+  protected log(type: Severity, message: unknown, block?: () => unknown): unknown {
     return this.tag(this.logger, () => this.logger[type](message, block));
   }
 }

@@ -87,12 +87,12 @@ export class NamedBase extends GeneratorBase {
     return this._insideTemplate;
   }
 
-  singularName = (): string => this.fileName;
-  pluralName = (): string => pluralize(this.fileName);
-  humanName = (): string => humanize(this.singularName());
-  uncountable = (): boolean => this.singularName() === this.pluralName();
+  protected singularName = (): string => this.fileName;
+  protected pluralName = (): string => pluralize(this.fileName);
+  protected humanName = (): string => humanize(this.singularName());
+  protected uncountable = (): boolean => this.singularName() === this.pluralName();
 
-  indexHelper(
+  protected indexHelper(
     this: NamedBase & { controllerClassPath(): string[] },
     { type = null }: { type?: string | null } = {},
   ): string {
@@ -104,7 +104,7 @@ export class NamedBase extends GeneratorBase {
     );
   }
 
-  showHelper(
+  protected showHelper(
     this: NamedBase & { controllerClassPath(): string[] },
     arg: string = `this.${camelize(this.singularTableName(), "lower")}`,
     { type = "url" }: { type?: string } = {},
@@ -112,52 +112,54 @@ export class NamedBase extends GeneratorBase {
     return `${camelize(`${this.singularRouteName()}_${type}`, "lower")}(${arg})`;
   }
 
-  editHelper(
+  protected editHelper(
     this: NamedBase & { controllerClassPath(): string[] },
     ...args: Parameters<NamedBase["showHelper"]>
   ): string {
     return `edit${upcaseFirst(this.showHelper(...args))}`;
   }
 
-  newHelper(
+  protected newHelper(
     this: NamedBase & { controllerClassPath(): string[] },
     { type = "url" }: { type?: string } = {},
   ): string {
     return camelize(`new_${this.singularRouteName()}_${type}`, "lower");
   }
-  filePath = (): string => (this._filePath ??= [...this.classPath(), this.fileName].join("/"));
+  protected filePath = (): string =>
+    (this._filePath ??= [...this.classPath(), this.fileName].join("/"));
   /** @internal */
   protected classPath = (): string[] =>
     this.isInsideTemplate() || !this.isNamespaced()
       ? this.regularClassPath()
       : this.namespacedClassPath();
-  regularClassPath = (): string[] => this.classPathParts;
+  protected regularClassPath = (): string[] => this.classPathParts;
   /** @internal */
   protected namespacedClassPath = (): string[] =>
     (this._namespacedClassPath ??= [...this.namespaceDirs(), ...this.classPathParts]);
-  className = (): string => [...this.classPath(), this.fileName].map((s) => camelize(s)).join("::");
-  i18nScope = (): string => this.filePath().replace(/\//g, ".");
-  tableName = (): string =>
+  protected className = (): string =>
+    [...this.classPath(), this.fileName].map((s) => camelize(s)).join("::");
+  protected i18nScope = (): string => this.filePath().replace(/\//g, ".");
+  protected tableName = (): string =>
     (this._tableName ??= (() => {
       const base = this.isPluralizeTableNames() ? this.pluralName() : this.singularName();
       return [...this.classPath(), base].join("_");
     })());
-  singularTableName = (): string =>
+  protected singularTableName = (): string =>
     (this._singularTableName ??= this.isPluralizeTableNames()
       ? singularize(this.tableName())
       : this.tableName());
-  pluralTableName = (): string =>
+  protected pluralTableName = (): string =>
     (this._pluralTableName ??= this.isPluralizeTableNames()
       ? this.tableName()
       : pluralize(this.tableName()));
-  pluralFileName = (): string => pluralize(this.fileName);
-  fixtureFileName = (): string =>
+  protected pluralFileName = (): string => pluralize(this.fileName);
+  protected fixtureFileName = (): string =>
     (this._fixtureFileName ??= this.isPluralizeTableNames()
       ? this.pluralFileName()
       : this.fileName);
 
   /** @missingRailsArgs join — PERMANENT */
-  routeUrl(this: NamedBase & { controllerClassPath(): string[] }): string {
+  protected routeUrl(this: NamedBase & { controllerClassPath(): string[] }): string {
     return (
       this.controllerClassPath()
         .map((dname) => "/" + dname)
@@ -167,7 +169,7 @@ export class NamedBase extends GeneratorBase {
     );
   }
 
-  urlHelperPrefix(): string {
+  protected urlHelperPrefix(): string {
     return (this._urlHelperPrefix ??= [...this.classPath(), this.fileName].join("_"));
   }
 
@@ -181,11 +183,11 @@ export class NamedBase extends GeneratorBase {
   }
 
   /** @missingRailsArgs model_resource_name — PERMANENT */
-  redirectResourceName(this: NamedBase & { controllerClassPath(): string[] }): string {
+  protected redirectResourceName(this: NamedBase & { controllerClassPath(): string[] }): string {
     return this.modelResourceName(camelize(this.singularTableName(), "lower"), { prefix: "this." });
   }
 
-  modelResourceName(
+  protected modelResourceName(
     this: NamedBase & { controllerClassPath(): string[] },
     baseName: string = this.singularTableName(),
     { prefix = "" }: { prefix?: string } = {},
@@ -200,7 +202,7 @@ export class NamedBase extends GeneratorBase {
     }
   }
 
-  singularRouteName(this: NamedBase & { controllerClassPath(): string[] }): string {
+  protected singularRouteName(this: NamedBase & { controllerClassPath(): string[] }): string {
     if ((this.options as { modelName?: string }).modelName != null) {
       return `${this.controllerClassPath().join("_")}_${this.singularTableName()}`;
     } else {
@@ -208,7 +210,7 @@ export class NamedBase extends GeneratorBase {
     }
   }
 
-  pluralRouteName(this: NamedBase & { controllerClassPath(): string[] }): string {
+  protected pluralRouteName(this: NamedBase & { controllerClassPath(): string[] }): string {
     if ((this.options as { modelName?: string }).modelName != null) {
       return `${this.controllerClassPath().join("_")}_${this.pluralTableName()}`;
     } else {
@@ -224,11 +226,11 @@ export class NamedBase extends GeneratorBase {
   }
 
   /** @internal */
-  get fileName(): string {
+  protected get fileName(): string {
     return this._fileName;
   }
 
-  attributesNames(): string[] {
+  protected attributesNames(): string[] {
     const names: string[] = [];
     for (const a of this.attributes) {
       names.push(a.columnName());

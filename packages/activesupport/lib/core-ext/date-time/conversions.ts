@@ -113,10 +113,12 @@ export function nsec(datetime: DateTime): number {
   return datetime.secFraction.mul(1_000_000_000).toI();
 }
 
+/** @internal */
 export function offsetInSeconds(datetime: DateTime): number {
   return datetime.offset.mul(86400).toI();
 }
 
+/** @internal */
 export function secondsSinceUnixEpoch(datetime: DateTime): number {
   const jd = cCivilToJd(Number(datetime.year), datetime.month, datetime.day);
   return (jd - 2440588) * 86400 - offsetInSeconds(datetime) + secondsSinceMidnight(datetime);

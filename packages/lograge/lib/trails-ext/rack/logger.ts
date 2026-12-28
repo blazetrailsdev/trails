@@ -4,7 +4,6 @@ import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 import * as Rack from "@blazetrails/trailties/rack/logger";
 
-/** @internal */
 rbModDefineMethod(
   Rack.Logger,
   "callApp",

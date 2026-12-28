@@ -8,6 +8,7 @@ interface ReportedReflection {
   activeRecord: unknown;
 }
 
+/** @internal */
 export async function assertDeprecatedAssociation(
   association: string,
   { model, context }: { model: object; context: string },
@@ -33,6 +34,7 @@ export async function assertDeprecatedAssociation(
   ).toBe(true);
 }
 
+/** @internal */
 export async function assertNotDeprecatedAssociation(
   association: string,
   { model }: { model: object },
@@ -53,26 +55,32 @@ export async function assertNotDeprecatedAssociation(
   ).toBe(false);
 }
 
+/** @internal */
 export function contextForMethod(methodName: string): string {
   return `the method ${methodName} was invoked`;
 }
 
+/** @internal */
 export function contextForDependent(): string {
   return ":dependent has a side effect here";
 }
 
+/** @internal */
 export function contextForTouch(): string {
   return ":touch has a side effect here";
 }
 
+/** @internal */
 export function contextForThrough(association: string, { model }: { model: object }): string {
   return `referenced as nested association of the through ${rbModName(model)}#${association}`;
 }
 
+/** @internal */
 export function contextForPreload(): string {
   return "referenced in query to preload records";
 }
 
+/** @internal */
 export function contextForJoin(): string {
   return "referenced in query to join its table";
 }

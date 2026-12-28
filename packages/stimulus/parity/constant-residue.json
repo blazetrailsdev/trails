@@ -1,0 +1,1 @@
+{ "excluded": ["generators/stimulus/stimulus-generator.ts::StimulusGenerator"] }

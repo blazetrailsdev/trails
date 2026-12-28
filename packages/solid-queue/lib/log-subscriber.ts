@@ -373,6 +373,7 @@ export class LogSubscriber extends BaseLogSubscriber {
     return [rbModName(rbObjClass(error)), error.message].filter((part) => part != null).join(" ");
   }
 
+  /** @internal */
   override get logger(): Logger | null {
     return SolidQueue.logger;
   }

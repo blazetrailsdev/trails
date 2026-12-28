@@ -148,6 +148,10 @@ export interface MethodInfo {
    *  the privates lane prints it as a sub-count. */
   perf?: boolean;
   visibility: "public" | "protected" | "private";
+  /** Ruby side only: a `private` or `protected` method whose `def` line carries
+   *  `# :doc:`. RDoc documents it as public; Ruby still hides it, and
+   *  `visibility` says so. */
+  docVisibility?: "public";
   params: ParamInfo[];
   line?: number;
   file?: string;
@@ -171,6 +175,9 @@ export interface MethodInfo {
    *  function type (`declare transaction: (block: () => void) => void`),
    *  carries no `params` of its own; these are the target's. */
   aliasParams?: ParamInfo[];
+  /** TS side only: an unexported function that a module's public section seats
+   *  (`defineModule({ stopAllStreams }, …)`), so it is public there. */
+  publicSeat?: boolean;
   /**
    * TS-side only (RFC 0084): the same call names in SOURCE ORDER, deduplicated
    * at first occurrence exactly as the Ruby extractor's `calls.uniq` is. `calls`

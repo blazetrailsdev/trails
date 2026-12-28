@@ -27,25 +27,25 @@ const build = ({ appPath = "blog", ...o }: Partial<AppBaseOptions> = {}) =>
 describe("AppBase", () => {
   it("defaults: sqlite3, keeps, system tests, destinationRoot joins cwd+appPath", () => {
     const g = build();
-    expect(g.sqlite3()).toBe(true);
+    expect(g["sqlite3"]()).toBe(true);
     expect(g.database.name).toBe("sqlite3");
-    expect(g.keeps()).toBe(true);
+    expect(g["keeps"]()).toBe(true);
     expect(g.dependsOnSystemTest()).toBe(true);
-    g.setDefaultAccessorsBang();
+    g["setDefaultAccessorsBang"]();
     expect(g.destinationRoot).toBe("/work/blog");
     const abs = build({ appPath: "/abs/blog" });
-    abs.setDefaultAccessorsBang();
+    abs["setDefaultAccessorsBang"]();
     expect(abs.destinationRoot).toBe("/abs/blog");
   });
 
   it("skip(what), devcontainer, postgres delegate", () => {
     const g = build({ skipActionCable: true, skipKeeps: true, devcontainer: true });
     expect(g["skipActionCable"]()).toBe(true);
-    expect(g.keeps()).toBe(false);
+    expect(g["keeps"]()).toBe(false);
     expect(g.isDevcontainer()).toBe(true);
     expect(g.skipDevcontainer()).toBe(false);
     expect(build({ database: "postgresql" }).database.name).toBe("postgres");
-    expect(build({ database: "postgresql" }).sqlite3()).toBe(false);
+    expect(build({ database: "postgresql" })["sqlite3"]()).toBe(false);
   });
 
   it("option implications: skipActiveRecord ⇒ skipActiveStorage ⇒ skipActionMailbox/Text", () => {

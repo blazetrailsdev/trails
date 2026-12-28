@@ -1488,8 +1488,12 @@ export class Base extends Model {
   /** @internal */
   declare _readAttribute: (attrName: string, block?: (name: string) => unknown) => unknown;
   declare _writeAttribute: (attrName: string, value: unknown) => void;
-  declare readStoreAttribute: (storeAttribute: string, key: string) => unknown;
-  declare writeStoreAttribute: (storeAttribute: string, key: string, value: unknown) => void;
+  declare protected readStoreAttribute: (storeAttribute: string, key: string) => unknown;
+  declare protected writeStoreAttribute: (
+    storeAttribute: string,
+    key: string,
+    value: unknown,
+  ) => void;
   /** @internal */
   declare storeAccessorFor: (storeAttribute: string) => typeof import("./store.js").HashAccessor;
 

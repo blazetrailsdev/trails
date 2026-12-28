@@ -1378,7 +1378,8 @@ export class URI {
     return start === 0 ? normalizedPath : normalizedPath.slice(start);
   }
 
-  validate(): null | undefined {
+  /** @internal */
+  protected validate(): null | undefined {
     if (this._validationDeferred) return;
     if (
       this.scheme != null &&
@@ -1449,13 +1450,15 @@ export class URI {
     return null;
   }
 
-  isIpLiteral(host: string): boolean {
+  /** @internal */
+  protected isIpLiteral(host: string): boolean {
     const inner = host.match(/^\[([^[\]]*)\]$/)?.[1] ?? null;
     if (inner == null) return false;
     return IPV_FUTURE.test(inner) ? true : this.isIpv6Address(inner);
   }
 
-  isIpv6Address(address: string): boolean {
+  /** @internal */
+  protected isIpv6Address(address: string): boolean {
     let halves: (string | string[])[] = address.split("::");
     if (halves.length === 0 || halves.length > 2) return false;
     halves = halves.map((half) => ((half as string) === "" ? [] : (half as string).split(":")));
@@ -1487,7 +1490,8 @@ export class URI {
     return this;
   }
 
-  removeCompositeValues(): void {
+  /** @internal */
+  protected removeCompositeValues(): void {
     this._uriString = null;
     this._hash = null;
     this._site = null;

@@ -1,3 +1,4 @@
+import { DECLARED_ONLY } from "./declared-only.ts";
 import { smokeDevisePlugins } from "./smoke-devise-plugins.mjs";
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00];
@@ -224,17 +225,19 @@ export async function smokeDevise({
   if (engines.length) throw new Error(`the gallery is missing ${engines.join(", ")}`);
   console.log("each Devise engine's locales translate, and its controllers and mailers autoload");
 
-  for (const name of ["oauth2", "openid"]) {
-    await visit(`/${name}-setup`);
-    await app.locator("pre", { hasText: `@blazetrails/omniauth-${name}` }).waitFor();
+  for (const name of DECLARED_ONLY.devise) {
+    await visit(`/${name.replace("@blazetrails/omniauth-", "")}-setup`);
+    await app.locator("pre", { hasText: `"${name}"` }).waitFor();
   }
+  const shownOnly = DECLARED_ONLY.devise.map((name) => name.replace("@blazetrails/", ""));
+  const shownUrl = new RegExp(`(${shownOnly.join("|")})(?![\\w-])`);
   for (const requested of requestedUrls) {
     const chunk = dist && /\/assets\/[^?]+\.js$/.test(requested);
     const code = chunk ? await (await fetch(requested)).text() : "";
-    if (/omniauth-(oauth2|openid)/.test(requested) || /Strategies::(OAuth2|OpenID)/.test(code))
+    if (shownUrl.test(requested) || /OmniAuth::Strategies::(?!Developer\b)\w/.test(code))
       throw new Error(`the gallery fetched a package it only shows: ${requested}`);
   }
-  console.log("the provider setup pages open, and fetch neither package");
+  console.log("the provider setup pages open, and fetch none of the packages");
 
   const entry =
     dist && (await page.locator("script[type=module][src]").first().getAttribute("src"));

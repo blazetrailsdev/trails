@@ -21,6 +21,7 @@ function eq<T extends number | Date>(b: T | null, e: T | null): boolean {
   return toNum(b) === toNum(e);
 }
 
+/** @internal */
 function _isEmptyRange<T extends number | Date>(b: T | null, e: T | null, excl: boolean): boolean {
   if (b === null || e === null) return false;
 

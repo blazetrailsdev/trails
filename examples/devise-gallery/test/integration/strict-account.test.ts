@@ -7,6 +7,7 @@ import { allMessages, clearMessages, lastMessage } from "../test-helpers/letter-
 import { pageOf } from "../test-helpers/page-helper.ts";
 
 const { Admin } = await import("../../app/models/admin.ts");
+const { Plugin } = await import("../../app/models/plugin.ts");
 const { SeededAdmin } = await import("../../app/models/seeded-admin.ts");
 const { SeededTeammate } = await import("../../app/models/seeded-teammate.ts");
 
@@ -195,8 +196,7 @@ describe("StrictAccountTest", () => {
       "/magic-link",
       "/invitations",
       "/letter-opener",
-      "/oauth2-setup",
-      "/openid-setup",
+      ...Plugin.all().flatMap(({ setup, path }) => (setup == null ? [] : [path!])),
     ]) {
       await t.get(path);
       expect(t.response.status, path).toBe(200);
