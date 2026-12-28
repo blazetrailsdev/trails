@@ -1,0 +1,30 @@
+<% contentFor("adds", async () => { %>
+  <p><code>omniauth-github</code> signs in with GitHub.</p>
+  <%= await render({ partial: "provider-setups/no-demo" }) %>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <ol>
+    <li>
+      Register an OAuth app at
+      <%= linkTo("github.com/settings/developers", "https://github.com/settings/developers") %>. Its
+      callback URL is <code>/users/auth/github/callback</code> on your site.
+    </li>
+    <li>
+      GitHub shows the client ID and makes the secret there. Set them as
+      <code>GITHUB_CLIENT_ID</code> and <code>GITHUB_CLIENT_SECRET</code>, outside the code.
+    </li>
+    <li>
+      Put the file in <code>config/initializers/</code>. Keep <code>user:email</code> or
+      <code>user</code> in its <code>scope</code>, a list with commas and no spaces. Only then is
+      <code>auth.info.email</code> the account's primary address, once GitHub has verified it.
+      Without either, it is the address on the public profile.
+    </li>
+    <li>
+      Add a <code>github()</code> method to the callbacks controller, as
+      <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
+      Find the account by <code>auth.uid</code>, a number that never changes, and not by the email,
+      which can. <code>auth.info.email</code> may be null, so refuse a new account without one.
+    </li>
+  </ol>
+<% }); %>

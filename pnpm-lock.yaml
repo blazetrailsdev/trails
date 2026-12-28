@@ -655,12 +655,33 @@ importers:
       '@blazetrails/omniauth':
         specifier: workspace:*
         version: link:../../packages/omniauth
+      '@blazetrails/omniauth-auth0':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-auth0
+      '@blazetrails/omniauth-entra-id':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-entra-id
+      '@blazetrails/omniauth-facebook':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-facebook
+      '@blazetrails/omniauth-github':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-github
+      '@blazetrails/omniauth-gitlab':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-gitlab
+      '@blazetrails/omniauth-google-oauth2':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-google-oauth2
       '@blazetrails/omniauth-oauth2':
         specifier: workspace:*
         version: link:../../packages/omniauth-oauth2
       '@blazetrails/omniauth-openid':
         specifier: workspace:*
         version: link:../../packages/omniauth-openid
+      '@blazetrails/omniauth-openid-connect':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-openid-connect
       '@blazetrails/omniauth-rails-csrf-protection':
         specifier: workspace:*
         version: link:../../packages/omniauth-rails-csrf-protection

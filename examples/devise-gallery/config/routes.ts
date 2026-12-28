@@ -40,8 +40,7 @@ Trails.application.routes().draw(function () {
   this.resource("locale", { path: "language", only: ["show", "update"] });
 
   this.get("letter-opener", { to: "letter_opener#show", as: "letter_opener" });
-  this.get("oauth2-setup", { to: "provider_setups#oauth2", as: "oauth2_setup" });
-  this.get("openid-setup", { to: "provider_setups#openid", as: "openid_setup" });
+  this.get(":id-setup", { to: "provider_setups#show", as: "provider_setup" });
 
   if (!Trails.env.isProduction()) {
     this.namespace("demo", function () {

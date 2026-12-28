@@ -1,0 +1,33 @@
+<% contentFor("adds", async () => { %>
+  <p><code>omniauth-google-oauth2</code> signs in with Google.</p>
+  <%= await render({ partial: "provider-setups/no-demo" }) %>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <ol>
+    <li>
+      Create an OAuth client, of the type "Web application", in the Google Cloud console at
+      <%= linkTo("console.cloud.google.com/auth/clients", "https://console.cloud.google.com/auth/clients") %>.
+      Its authorized redirect URI is <code>/users/auth/google_oauth2/callback</code> on your site.
+    </li>
+    <li>
+      Google then shows the client ID and the secret. Set them as <code>GOOGLE_CLIENT_ID</code> and
+      <code>GOOGLE_CLIENT_SECRET</code>, outside the code.
+    </li>
+    <li>Put the file in <code>config/initializers/</code>.</li>
+    <li>
+      Add a <code>google_oauth2()</code> method, with the underscore, to the callbacks controller, as
+      <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
+      Find the account by <code>auth.uid</code>, which never changes, and save it with a new one.
+    </li>
+    <li>
+      <code>auth.info.email</code> is set only when Google has verified the address, so refuse a new
+      account without it. <code>auth.info.unverifiedEmail</code> always has the address: do not trust it.
+    </li>
+  </ol>
+  <p>
+    To let in one Google Workspace domain only, add <code>hd: "example.com"</code> to the options. The
+    callback then refuses every other account. <code>hd: "*"</code> does not limit the sign-in: Google
+    offers only Workspace accounts, but the callback accepts any.
+  </p>
+<% }); %>
