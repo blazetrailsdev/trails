@@ -105,7 +105,9 @@ describe("sweepExitedWorkerDbFiles", () => {
     const fs = getFs();
     const run = `exited${Math.random().toString(36).slice(2)}`;
     const prefix = `${(await getOsAsync()).tmpdir()}/ar-test-worker-${run}`;
-    const exited = SIDECARS.map((suffix) => `${prefix}-${2 ** 30}-1.sqlite${suffix}`);
+    const exited = ["1", "1_2"].flatMap((name) =>
+      SIDECARS.map((suffix) => `${prefix}-${2 ** 30}-${name}.sqlite${suffix}`),
+    );
     const live = `${prefix}-${Process.ppid}-1.sqlite`;
     for (const target of [...exited, live]) fs.writeFileSync(target, "");
     try {
@@ -114,6 +116,20 @@ describe("sweepExitedWorkerDbFiles", () => {
       expect(await fs.exists(live)).toBe(true);
     } finally {
       unlinkDbFiles(live);
+    }
+  });
+
+  it("unlinks the files an exited worker left under this process's reused pid", async () => {
+    const fs = getFs();
+    const run = `reused${Math.random().toString(36).slice(2)}`;
+    const base = `${(await getOsAsync()).tmpdir()}/ar-test-worker-${run}-${Process.pid}-1`;
+    const orphans = [`${base}.sqlite-wal`, `${base}_2.sqlite`];
+    for (const target of orphans) fs.writeFileSync(target, "");
+    try {
+      await sweepExitedWorkerDbFiles(run);
+      for (const target of orphans) expect(await fs.exists(target), target).toBe(false);
+    } finally {
+      for (const db of [`${base}.sqlite`, `${base}_2.sqlite`]) unlinkDbFiles(db);
     }
   });
 });
