@@ -44,6 +44,27 @@ describe("Kernel#at_exit", () => {
     expect(await killed("SIGTERM", body)).toEqual(["end\n", 0]);
   });
 
+  it("leaves the signal to a once listener registered earlier", async () => {
+    const body = `
+      process.once("SIGTERM", () => setTimeout(() => (console.log("graceful"), process.exit(3)), 50));
+      atExit(() => console.log("end"));
+    `;
+
+    expect(await killed("SIGTERM", body)).toEqual(["graceful\nend\n", 3]);
+  });
+
+  it("runs for an untrapped signal after one that was trapped", async () => {
+    const body = `
+      atExit(() => console.log("end"));
+      process.once("SIGTERM", () => {
+        console.log("trapped");
+        setTimeout(() => process.kill(process.pid, "SIGTERM"), 50);
+      });
+    `;
+
+    expect(await killed("SIGTERM", body)).toEqual(["trapped\nend\n", "SIGTERM"]);
+  });
+
   it("runs before the finalizers", async () => {
     const body = `
       ObjectSpace.defineFinalizer(obj, () => console.log("finalizer"));

@@ -87,7 +87,7 @@ export interface ProcessAdapter {
   exec?(argv: readonly string[], env?: Record<string, string | undefined>): never;
   setExitCode(code: number): void;
   setSourceMapsSupport?(enabled: boolean): void;
-  onSignal(name: SignalName, handler: () => void): () => void;
+  onSignal(name: SignalName, handler: () => void, prepend?: boolean): () => void;
   /** @noRailsEquivalent PERMANENT */
   signalListenerCount?(name: SignalName): number;
   /** @noRailsEquivalent PERMANENT */
@@ -523,7 +523,8 @@ const teardowns: (() => void)[] = [];
 /**
  * `rb_ec_teardown` (`vendor/ruby/v3.3.11/eval.c:149`) on a signal nothing traps:
  * `default_handler` (`vendor/ruby/v3.3.11/signal.c:1101`) raises for it, so `block`
- * runs before the process dies of the signal. The blocks run in ascending `order`.
+ * runs before the process dies of the signal. The blocks run in ascending `order`. Any
+ * other listener traps the signal, a `once` one included, and the hook outlasts it.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -532,13 +533,18 @@ export function onDefaultSignal(order: 0 | 1, block: () => void): void {
   if (teardowns.length === 0) {
     const adapter = requireAdapter();
     for (const signo of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
-      const off = adapter.onSignal(signo, () => {
+      const install = () => adapter.onSignal(signo, defaultHandler, true);
+      const defaultHandler = () => {
         off();
-        if ((adapter.signalListenerCount?.(signo) ?? 0) > 0) return;
+        if ((adapter.signalListenerCount?.(signo) ?? 0) > 0) {
+          queueMicrotask(() => (off = install()));
+          return;
+        }
         for (const teardown of teardowns.splice(0)) teardown?.();
         if (adapter.kill) adapter.kill(adapter.pid(), signo);
         else adapter.exit(128 + (adapter.signo?.(signo) ?? 0));
-      });
+      };
+      let off = install();
     }
   }
   teardowns[order] = block;
@@ -1356,8 +1362,9 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
     onExit: (handler) => {
       proc.prependListener("exit", handler);
     },
-    onSignal: (name, handler) => {
-      proc.on(name, handler);
+    onSignal: (name, handler, prepend = false) => {
+      if (prepend) proc.prependListener(name, handler);
+      else proc.on(name, handler);
       return () => {
         proc.off(name, handler);
       };

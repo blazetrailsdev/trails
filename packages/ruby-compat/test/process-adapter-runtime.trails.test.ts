@@ -183,7 +183,8 @@ describe("atExit", () => {
     const listeners = [() => order.push("listener")] as (() => void)[];
     const methods: Record<PropertyKey, unknown> = {
       on: (event: string, handler: () => void) => event === "exit" && listeners.push(handler),
-      prependListener: (_event: string, handler: () => void) => listeners.unshift(handler),
+      prependListener: (event: string, handler: () => void) =>
+        event === "exit" && listeners.unshift(handler),
     };
     vi.stubGlobal(
       "process",
