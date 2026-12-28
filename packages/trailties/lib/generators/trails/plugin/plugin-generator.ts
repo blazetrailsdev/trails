@@ -7,6 +7,7 @@ import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import {
   TopLevel,
   camelize,
+  dasherize,
   humanize,
   indent,
   isBlank,
@@ -40,6 +41,7 @@ interface PluginBuilderHost {
   author(): Promise<string>;
   email(): Promise<string>;
   namespacedName(): string;
+  dasherizedNamespacedName(): string;
   dummyPath(): string;
   name(): string;
   trailsAppPath(): string | null;
@@ -64,7 +66,9 @@ export class PluginBuilder {
         await this.directory("app", { excludePattern: /app\/(views|helpers)/ });
       } else {
         await this.directory("app");
-        await this.emptyDirectoryWithKeepFile(`app/assets/images/${this.namespacedName()}`);
+        await this.emptyDirectoryWithKeepFile(
+          `app/assets/images/${this.dasherizedNamespacedName()}`,
+        );
       }
 
       await this.emptyDirectoryWithKeepFile("app/models/concerns");
@@ -80,7 +84,9 @@ export class PluginBuilder {
       if (!this.options.skipActiveJob) await this.emptyDirectoryWithKeepFile("app/jobs");
 
       if (!this.isApi()) {
-        await this.emptyDirectoryWithKeepFile(`app/assets/images/${this.namespacedName()}`);
+        await this.emptyDirectoryWithKeepFile(
+          `app/assets/images/${this.dasherizedNamespacedName()}`,
+        );
         await this.emptyDirectoryWithKeepFile("app/helpers");
         await this.emptyDirectoryWithKeepFile("app/views");
       }
@@ -139,14 +145,14 @@ export class PluginBuilder {
 
   /** @missingRailsArgs template — PERMANENT */
   async lib(this: PluginBuilderHost): Promise<void> {
-    await this.template("lib/%namespaced_name%.ts");
-    await this.template("lib/tasks/%namespaced_name%-tasks.rake.ts");
-    await this.template("lib/%namespaced_name%/version.ts");
+    await this.template("lib/%dasherized_namespaced_name%.ts");
+    await this.template("lib/tasks/%dasherized_namespaced_name%-tasks.rake.ts");
+    await this.template("lib/%dasherized_namespaced_name%/version.ts");
 
     if (this.isEngine()) {
-      await this.template("lib/%namespaced_name%/engine.ts");
+      await this.template("lib/%dasherized_namespaced_name%/engine.ts");
     } else {
-      await this.template("lib/%namespaced_name%/railtie.ts");
+      await this.template("lib/%dasherized_namespaced_name%/railtie.ts");
     }
   }
 
@@ -159,7 +165,7 @@ export class PluginBuilder {
     await this.template("vitest.config.ts");
     await this.template("test/test-helper.ts");
     await this.template("test/global-setup.ts");
-    await this.template("test/%namespaced_name%.test.ts");
+    await this.template("test/%dasherized_namespaced_name%.test.ts");
 
     if (this.isEngine()) {
       await this.emptyDirectoryWithKeepFile("test/fixtures/files");
@@ -253,10 +259,12 @@ this.config.actionController.includeAllHelpers = false;
     if (this.isMountable()) {
       await this.copyFile(
         "trails/stylesheets.css",
-        `app/assets/stylesheets/${this.namespacedName()}/application.css`,
+        `app/assets/stylesheets/${this.dasherizedNamespacedName()}/application.css`,
       );
     } else if (this.isFull()) {
-      await this.emptyDirectoryWithKeepFile(`app/assets/stylesheets/${this.namespacedName()}`);
+      await this.emptyDirectoryWithKeepFile(
+        `app/assets/stylesheets/${this.dasherizedNamespacedName()}`,
+      );
     }
   }
 
@@ -463,7 +471,15 @@ export class PluginGenerator extends AppBase {
   }
 
   namespacedName(): string {
-    return (this._namespacedName ??= this.name().replaceAll("-", "/").replaceAll("_", "-"));
+    return (this._namespacedName ??= this.name().replaceAll("-", "/"));
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  protected dasherizedNamespacedName(): string {
+    return dasherize(this.namespacedName());
   }
 
   /**
@@ -580,12 +596,9 @@ export class PluginGenerator extends AppBase {
     return (this._originalName ??= File.basename(this.destinationRoot));
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs camelize — PERMANENT
-   */
+  /** @internal */
   protected modules(): string[] {
-    return (this._modules ??= camelize(underscore(this.namespacedName())).split("::"));
+    return (this._modules ??= camelize(this.namespacedName()).split("::"));
   }
 
   /** @internal */
@@ -594,12 +607,9 @@ export class PluginGenerator extends AppBase {
     return unwrappedCode;
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs camelize — PERMANENT
-   */
+  /** @internal */
   protected camelizedModules(): string {
-    return (this._camelizedModules ??= camelize(underscore(this.namespacedName())));
+    return (this._camelizedModules ??= camelize(this.namespacedName()));
   }
 
   /** @internal */

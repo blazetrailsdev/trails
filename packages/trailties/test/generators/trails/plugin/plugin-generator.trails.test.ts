@@ -18,6 +18,7 @@ class Host extends AppBase {
     this.methodAdded("getBuilderClass");
     this.methodAdded("name");
     this.methodAdded("namespacedName");
+    this.methodAdded("dasherizedNamespacedName");
     this.methodAdded("underscoredName");
     this.methodAdded("camelizedModules");
     this.methodAdded("humanized");
@@ -46,6 +47,9 @@ class Host extends AppBase {
     return "blog-admin";
   }
   namespacedName() {
+    return "blog/admin";
+  }
+  dasherizedNamespacedName() {
     return "blog/admin";
   }
   underscoredName() {

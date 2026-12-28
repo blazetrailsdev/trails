@@ -1,11 +1,15 @@
-import { type assigningSynchronously, resumingAssignment } from "@blazetrails/activemodel";
+import { assigningSynchronously, resumingAssignment } from "@blazetrails/activemodel";
+import type { Base } from "./base.js";
 import { AttributeAssignmentError, MultiparameterAssignmentErrors } from "./errors.js";
-import { eachPair, eachValue } from "@blazetrails/ruby-compat/hash";
-import { rbCNilClass, rbInspect } from "@blazetrails/ruby-compat/object";
+import { eachPair, eachValue, keys } from "@blazetrails/ruby-compat/hash";
+import { rbCNilClass, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbStrToF, rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 
 interface AttributeAssignmentHost {
   [assigningSynchronously]?: boolean;
+  constructor: typeof Base;
+  _builtBeforeSchemaLoad?: boolean;
+  _attributes: Base["_attributes"];
   writeAttribute(key: string, value: unknown): void;
   attributeWriterMissing(name: string, value: unknown): void;
   /** @internal */
@@ -26,11 +30,27 @@ function isNestedParameterHash(value: unknown): boolean {
 /**
  * @internal
  * @inventedArm if — CONVERGEABLE assign-attributes-pending-promise-chain-arms
+ * @inventedArm ensureSchemaLoaded — PERMANENT
+ * @inventedArm reverseMergeBang — PERMANENT
  */
 export function _assignAttributes(
   this: AttributeAssignmentHost,
   attributes: Record<string, unknown> | Map<string, unknown>,
 ): Promise<void> | void {
+  if (
+    this._builtBeforeSchemaLoad === true &&
+    this[assigningSynchronously] !== true &&
+    keys(attributes).some((k) => !rbObjRespondTo(this, `${String(k).split("(")[0]}=`))
+  ) {
+    const klass = this.constructor;
+    return klass.ensureSchemaLoaded().then(() => {
+      this._builtBeforeSchemaLoad = false;
+      this._attributes.reverseMergeBang(klass._defaultAttributes().deepDup());
+      klass.defineAttributeMethods();
+      return _assignAttributes.call(this, attributes);
+    });
+  }
+
   let multiParameterAttributes: Record<string, unknown> | null = null;
   let nestedParameterAttributes: Record<string, unknown> | null = null;
   let pending: Promise<void> | undefined;

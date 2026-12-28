@@ -274,7 +274,7 @@ export function virtualize(
     if (info.openBracePos < 0 || actions.length === 0) continue;
     const lines = actions.map(
       (name) =>
-        `  declare static ${name}: (...args: Parameters<${info.name}["${name}"]>) => import("@blazetrails/actionmailer").MessageDelivery;`,
+        `  declare static ${name}: { ${name}(...args: Parameters<${info.name}["${name}"]>): import("@blazetrails/actionmailer").MessageDelivery }["${name}"];`,
     );
     edits.push({
       pos: info.openBracePos,

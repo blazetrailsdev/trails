@@ -239,6 +239,7 @@ for _ in $(seq 60); do curl -fs "http://127.0.0.1:$PORT/up" >/dev/null && break;
 curl -fsS "http://127.0.0.1:$PORT/up" >/dev/null
 POSTS="$(curl -fsS "http://127.0.0.1:$PORT/posts")"
 [[ "$POSTS" == *"<h1>Posts</h1>"* ]]
+check_stylesheet "$PORT" "$POSTS"
 $TRAILS runner 'await PingJob.performLater()'
 rm -f tmp/ping-performed
 node --no-experimental-strip-types bin/jobs &

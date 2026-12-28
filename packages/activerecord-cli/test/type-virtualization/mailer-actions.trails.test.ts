@@ -89,6 +89,37 @@ PostMailer.guarded();
     ]);
   });
 
+  test("a subclass may override an action with a narrower argument, as a method may", () => {
+    write(
+      "admin-mailer.ts",
+      `import { ApplicationMailer } from "./application-mailer.ts";
+export class User { declare name: string; }
+export class Admin extends User { declare level: number; }
+class UserMailer extends ApplicationMailer {
+  welcome(user: User): void { void user; }
+}
+export class AdminMailer extends UserMailer {
+  override welcome(admin: Admin): void { void admin; }
+}
+`,
+    );
+    write(
+      "caller.ts",
+      `import { Admin, AdminMailer, User } from "./admin-mailer.ts";
+await AdminMailer.welcome(new Admin()).deliverLater();
+AdminMailer.welcome(new User());
+`,
+    );
+    const { program } = createArTrailsProgram(path.join(dir, "tsconfig.json"));
+    expect(
+      getPreEmitDiagnostics(program).map((d) => [
+        path.basename(d.fileName!),
+        d.startPosition!.line + 1,
+        d.code,
+      ]),
+    ).toEqual([["caller.ts", 3, 2741]]);
+  });
+
   test("the editor plugin adds the same statics", () => {
     const files = new Map(
       ["application-mailer.ts", "post-mailer.ts"].map((file) => [
@@ -100,7 +131,7 @@ PostMailer.guarded();
     const mailer = path.join(dir, "post-mailer.ts");
     const { ts } = plugin.virtualize(mailer, files.get(mailer)!)!;
     expect(ts.match(/^ *declare static .*$/gm)).toEqual([
-      `  declare static published: (...args: Parameters<PostMailer["published"]>) => import("@blazetrails/actionmailer").MessageDelivery;`,
+      `  declare static published: { published(...args: Parameters<PostMailer["published"]>): import("@blazetrails/actionmailer").MessageDelivery }["published"];`,
       `  declare static note: (subject: string) => number;`,
     ]);
   });

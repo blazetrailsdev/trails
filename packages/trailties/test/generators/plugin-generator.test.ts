@@ -97,7 +97,7 @@ describe("PluginGeneratorTest", () => {
   it("correct file in lib folder of hyphenated plugin name", async () => {
     await t.runGenerator([File.join(t.destinationRoot, "hyphenated-name")]);
     t.assertNoFile("hyphenated-name/lib/hyphenated-name.ts");
-    t.assertNoFile("hyphenated-name/lib/hyphenated-name.ts");
+    t.assertNoFile("hyphenated-name/lib/hyphenated_name.ts");
     await t.assertFile("hyphenated-name/lib/hyphenated/name.ts", /\/\/ Your code goes here\.\.\./);
   });
 

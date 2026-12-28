@@ -190,6 +190,10 @@ describe("AuthenticationGenerator", () => {
     const ac = read(APP_CTRL_PATH);
     expect(ac.match(/import\s+\{\s*Authentication\b/g)).toHaveLength(1);
     expect(ac.match(/import\s+\{\s*include\b/g)).toHaveLength(1);
+    expect(ac).toContain(
+      'import { type Extended, type Included } from "@blazetrails/activesupport";',
+    );
+    expect(ac).toContain('import { type ClassMethods } from "./concerns/authentication.ts";');
     expect(ac).toContain("include(this, Authentication);");
     expect(parseTs(ac).diagnostics).toEqual([]);
   });

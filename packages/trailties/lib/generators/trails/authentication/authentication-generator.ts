@@ -81,8 +81,11 @@ export class AuthenticationGenerator extends Base {
     const src = await File.readAsync(File.join(this.destinationRoot, file));
     const isImported = (name: string) =>
       new RegExp(`import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\b`).test(src);
-    if (!isImported("Authentication")) await this.prependFile(file, AUTHENTICATION_IMPORT);
-    if (!isImported("include")) await this.prependFile(file, INCLUDE_IMPORT);
+    for (const [names, path] of IMPORTS) {
+      const missing = names.filter((name) => !isImported(name.replace("type ", "")));
+      if (missing.length > 0)
+        await this.prependFile(file, `import { ${missing.join(", ")} } from "${path}";\n`);
+    }
   }
 
   /** @missingRailsArgs route — PERMANENT */
@@ -117,8 +120,10 @@ export class AuthenticationGenerator extends Base {
   }
 }
 
-const INCLUDE_IMPORT = `import { include, type Extended, type Included } from "@blazetrails/activesupport";\n`;
-const AUTHENTICATION_IMPORT = `import { Authentication, type ClassMethods } from "./concerns/authentication.ts";\n`;
+const IMPORTS: [names: string[], path: string][] = [
+  [["Authentication", "type ClassMethods"], "./concerns/authentication.ts"],
+  [["include", "type Extended", "type Included"], "@blazetrails/activesupport"],
+];
 const INCLUDED_SURFACE = `export interface ApplicationController extends Included<typeof Authentication> {}\n\n`;
 const INCLUDE_AUTHENTICATION = `  static {\n    include(this, Authentication);\n  }\n`;
 const ALLOW_UNAUTHENTICATED_ACCESS = `\n  declare static allowUnauthenticatedAccess: Extended<typeof ClassMethods>["allowUnauthenticatedAccess"];\n`;

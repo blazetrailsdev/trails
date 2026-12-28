@@ -41,7 +41,8 @@ export class Engine extends TrailsEngine {
 
     /** @noRailsEquivalent PERMANENT */
     this.initializer("vite_trails.assets", async (app: Application) => {
-      if (ViteAssets.config().autoBuild) app.middleware.insertBefore(Runtime, Assets);
+      if (ViteAssets.config().autoBuild || TopLevel.Trails!.env.isLocal())
+        app.middleware.insertBefore(Runtime, Assets);
       else await Assets.loadDigestedPaths();
     });
 

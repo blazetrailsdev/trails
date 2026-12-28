@@ -1,6 +1,7 @@
 import "../constants.base.generated.js";
 import {
   camelize,
+  classify,
   underscore as _underscore,
   dasherize as _dasherize,
   extractOptionsBang,
@@ -80,6 +81,7 @@ type GroupStatics = {
   sourcePaths: typeof ThorActions.ClassMethods.sourcePaths;
   sourcePathsForSearch: typeof ThorActions.ClassMethods.sourcePathsForSearch;
   prepareForInvocation(name: unknown, value: unknown): unknown;
+  getOptionsFromInvocations: OmitThisParameter<GroupClass["getOptionsFromInvocations"]>;
   fromSuperclass(method: string, defaultValue?: unknown): unknown;
 };
 
@@ -508,6 +510,18 @@ export abstract class Base extends (Group as unknown as (abstract new (
       >;
     }
     return this._hooks;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static async getOptionsFromInvocations(
+    ...[groupOptions, ...rest]: Parameters<GroupClass["getOptionsFromInvocations"]>
+  ): Promise<void> {
+    await super.getOptionsFromInvocations(groupOptions, ...rest);
+    for (const [name, options] of Array.from(groupOptions)) {
+      const humanName = name?.includes("-") ? classify(_underscore(name)) : name;
+      groupOptions.delete(name);
+      groupOptions.set(humanName, [...(groupOptions.get(humanName) ?? []), ...options]);
+    }
   }
 
   static async prepareForInvocation(name: string | null, value: unknown): Promise<unknown> {

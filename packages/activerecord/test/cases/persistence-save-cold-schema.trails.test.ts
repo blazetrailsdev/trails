@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Base, RecordInvalid } from "../../lib/index.js";
+import { UnknownAttributeError } from "@blazetrails/activemodel";
 import { fixtures } from "../support/use-fixtures.js";
 
 describe("Persistence#save on a record built against a cold schema cache (trails)", () => {
@@ -38,6 +39,22 @@ describe("Persistence#save on a record built against a cold schema cache (trails
     const bird = new Bird();
     expect(await bird.save()).toBe(true);
     expect(bird.id).not.toBeNull();
+  });
+
+  it("setAttributes loads the schema of a record built before it, and still raises for an unknown name", async () => {
+    class Topic extends Base {}
+    Base.connectionPool().schemaCache.clearBang();
+    const topic = new Topic();
+    await topic.setAttributes({ title: "cold" });
+    expect(topic.readAttribute("title")).toBe("cold");
+    expect(await topic.save()).toBe(true);
+    expect((await Topic.find(topic.id)).readAttribute("title")).toBe("cold");
+
+    await Topic.resetColumnInformation();
+    Base.connectionPool().schemaCache.clearBang();
+    await expect(new Topic().setAttributes({ nope: 1 })).rejects.toBeInstanceOf(
+      UnknownAttributeError,
+    );
   });
 
   it("save! completes a timestamped record built before the schema loaded", async () => {

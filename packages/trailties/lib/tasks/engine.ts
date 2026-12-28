@@ -16,7 +16,7 @@ declare module "@blazetrails/ruby-compat/object" {
 }
 
 DSL.task(
-  "load_app",
+  "load-app",
   block(async () => {
     await DSL.namespace("app", async () => {
       await rbFLoad(TopLevel.APP_RAKEFILE!);
@@ -40,7 +40,7 @@ DSL.task(
 );
 
 function appTask(name: string): void {
-  DSL.task({ [name]: ["load_app", `app:db:${name}`] });
+  DSL.task({ [name]: ["load-app", `app:db:${name}`] });
 }
 
 DSL.namespace("db", () => {
@@ -104,4 +104,4 @@ async function findEnginePath(path: Pathname): Promise<string> {
   }
 }
 
-await Rake.application!.invokeTask("load_app");
+await Rake.application!.invokeTask("load-app");

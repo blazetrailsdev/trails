@@ -38,7 +38,7 @@ DSL.namespace("db", () => DSL.task("migrate"));
       expect(rake.lookup("app:environment")).toBeTruthy();
       expect(rake.lookup("app:update:bin")).toBeTruthy();
       expect(rake.lookup("environment")!.prerequisites).toEqual(["app:environment"]);
-      expect(rake.lookup("db:migrate")!.prerequisites).toEqual(["load_app", "app:db:migrate"]);
+      expect(rake.lookup("db:migrate")!.prerequisites).toEqual(["load-app", "app:db:migrate"]);
       expect(rake.currentScope.isEmpty()).toBe(true);
     });
     expect(TopLevel.ENGINE_ROOT).toBe("/engine");
