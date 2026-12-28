@@ -1,12 +1,13 @@
 import net from "node:net";
 import type { AddressInfo } from "node:net";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type {} from "@blazetrails/vitest-matchers";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
+import { rbWarningSAref, rbWarningSAset } from "@blazetrails/ruby-compat/kernel-warn";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { Warning } from "@blazetrails/ruby-compat/kernel-warn";
 import { XML } from "../../lib/index.js";
 import type { Document, Readable, SyntaxError } from "../../lib/index.js";
 import type { ParseOptions } from "../../lib/xml/parse-options.js";
@@ -48,6 +49,10 @@ const schemaLocationPath = (scheme: string) =>
   /^jar:/i.test(scheme) ? "/schema.jar!/import.xsd" : "/import.xsd";
 
 describe("TestNokogiriXMLSchema", () => {
+  const deprecated = rbWarningSAref(":deprecated");
+  beforeAll(() => void rbWarningSAset(":deprecated", true));
+  afterAll(() => void rbWarningSAset(":deprecated", deprecated));
+
   describe("Nokogiri::XML::Schema", () => {
     let xsd: InstanceType<typeof XML.Schema>;
 
@@ -110,20 +115,17 @@ describe("TestNokogiriXMLSchema", () => {
         expect(xsd).toBeInstanceOf(XML.Schema);
       });
 
-      it(".from_document accepts a node, but warns about it", () => {
+      it(".from_document accepts a node, but warns about it", async () => {
         const doc = XML(io(File.open(PO_SCHEMA_FILE)));
         expect(doc).toBeTruthy();
 
-        const stderr = vi.spyOn(Warning, "warn").mockReturnValue(undefined);
         let xsd: unknown;
-        try {
+        await expect(() => {
           xsd = XML.Schema.fromDocument(doc.root!);
-          expect(stderr.mock.calls.join("")).toMatch(
-            /Passing a Node as the first parameter to Schema.from_document is deprecated/,
-          );
-        } finally {
-          stderr.mockRestore();
-        }
+        }).toOutput(
+          /Passing a Node as the first parameter to Schema.from_document is deprecated/,
+          "stderr",
+        );
         expect(xsd).toBeInstanceOf(XML.Schema);
       });
 

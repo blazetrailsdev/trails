@@ -49,7 +49,7 @@ import { Settings } from "../../ruby-saml/settings.js";
 import { SloLogoutrequest } from "../../ruby-saml/slo-logoutrequest.js";
 import { SloLogoutresponse } from "../../ruby-saml/slo-logoutresponse.js";
 import { ValidationError as RubySamlValidationError } from "../../ruby-saml/validation-error.js";
-import { BaseDocument } from "../../ruby-saml/xml-security.js";
+import { SignedDocument } from "../../ruby-saml/xml-security.js";
 import { ValidationError } from "./saml/validation-error.js";
 
 type SAMLClass = ClassMethodsHost & typeof ClassMethods;
@@ -65,6 +65,7 @@ export interface SAML extends StrategyHost {}
 export class SAML {
   static readonly ValidationError: typeof ValidationError = ValidationError;
 
+  /** @noRailsEquivalent PERMANENT */
   static [inherited](subclass: ClassMethodsHost): void {
     Strategy[included](subclass);
   }
@@ -174,6 +175,7 @@ export class SAML {
     });
   }
 
+  /** @missingRailsName ! — PERMANENT */
   async callbackPhase(): Promise<unknown> {
     try {
       if (!rtest(this.request().params["SAMLResponse"]))
@@ -201,7 +203,7 @@ export class SAML {
     response = /^</m.test(response)
       ? response
       : new TextDecoder().decode(Base64.decode64(response));
-    const document = BaseDocument.safeLoadXml(response);
+    const { document } = new SignedDocument(response);
     const certElement = document.atXpath("//ds:X509Certificate", { ds: SamlMessage.DSIG });
     const base64Cert = certElement!.text();
     const certText = Base64.decode64(base64Cert);
@@ -338,8 +340,8 @@ export class SAML {
 
   private async handleLogoutRequest(rawRequest: string, settings: Settings): Promise<unknown> {
     const logoutRequest = new SloLogoutrequest(rawRequest, {
-      settings,
-      getParams: this.request().params,
+      ...{ settings },
+      ...{ getParams: this.request().params },
     });
 
     if (
@@ -445,9 +447,8 @@ export class SAML {
   }
 
   private addRequestAttributesTo(settings: Settings): void {
-    settings.attributeConsumingService.serviceName(
-      this.options.get("attributeServiceName") as string | null,
-    );
+    const attributeServiceName = this.options.get("attributeServiceName") as string | null;
+    settings.attributeConsumingService.serviceName(attributeServiceName);
     settings.spEntityId = this.options.get("spEntityId") as string | null;
 
     for (const attribute of this.options.get("requestAttributes") as RequestedAttribute[]) {

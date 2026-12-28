@@ -1753,7 +1753,8 @@
       "ruby-saml/utils.ts::Utils",
       "ruby-saml/validation-error.ts::ValidationError",
       "ruby-saml/xml-security.ts::BaseDocument",
-      "ruby-saml/xml-security.ts::SecurityDocument"
+      "ruby-saml/xml-security.ts::SecurityDocument",
+      "ruby-saml/xml-security.ts::SignedDocument"
     ],
     "unwalked": [],
     "residue": {

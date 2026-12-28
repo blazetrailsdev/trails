@@ -3,6 +3,7 @@ import { OmniAuth } from "@blazetrails/omniauth";
 import type { ClassMethodsHost } from "@blazetrails/omniauth/strategy/class-methods.js";
 import { Utils, type MockResponse } from "@blazetrails/rack";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
+import { fetch } from "@blazetrails/ruby-compat/hash";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { URI } from "@blazetrails/ruby-compat/uri";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,7 @@ import { Response } from "../../../lib/ruby-saml/response.js";
 import { SloLogoutrequest } from "../../../lib/ruby-saml/slo-logoutrequest.js";
 import { SecurityDocument } from "../../../lib/ruby-saml/xml-security.js";
 import { loadXml, SamlTestCase, type SamlOptions } from "../../helper.js";
+import "../../support/matchers.js";
 
 const NAME_FORMAT = "urn:oasis:names:tc:SAML:2.0:attrname-format:basic";
 
@@ -20,10 +22,6 @@ let samlOptions: SamlOptions;
 const post = (uri: string, params: object = {}, env: Record<string, unknown> = {}) =>
   test.post(uri, params, env);
 const authHash = () => test.lastRequest.env["omniauth.auth"];
-
-function failWith(actual: MockResponse, message: string): boolean {
-  return actual.isRedirect && new RegExp(`\\?.*message=${message}`).test(actual.location!);
-}
 
 beforeEach(() => {
   samlOptions = {
@@ -61,8 +59,10 @@ describe("OmniAuth::Strategies::SAML", () => {
           it(`is expected to be_redirect.and have_attributes(location: a_string_including("RelayState=#{expected_relay_state}"))`, async () => {
             samlOptions.sloDefaultRelayState = sloDefaultRelayState;
             const response = await subject({ RelayState: relayStateParam });
-            expect(response.isRedirect).toBeTruthy();
-            expect(response.location).toContain(`RelayState=${expectedRelayState}`);
+            expect(
+              response.isRedirect &&
+                response.location?.includes(`RelayState=${expectedRelayState}`),
+            ).toBeTruthy();
           });
         });
       }
@@ -100,8 +100,10 @@ describe("OmniAuth::Strategies::SAML", () => {
           it(`is expected to be_redirect.and have_attributes(location: a_string_including("RelayState=#{expected_relay_state}"))`, async () => {
             Object.assign(samlOptions, { sloDefaultRelayState, sloRelayStateValidator });
             const response = await subject({ RelayState: relayStateParam });
-            expect(response.isRedirect).toBeTruthy();
-            expect(response.location).toContain(`RelayState=${expectedRelayState}`);
+            expect(
+              response.isRedirect &&
+                response.location?.includes(`RelayState=${expectedRelayState}`),
+            ).toBeTruthy();
           });
         });
       }
@@ -184,7 +186,7 @@ describe("OmniAuth::Strategies::SAML", () => {
 
           const location = URI.parse(test.lastResponse.location!);
           const query = Utils.parseQuery(location.query!);
-          expect(query).toHaveProperty("SAMLRequest");
+          expect(query).toHaveKey("SAMLRequest");
 
           const request = Nokogiri.XML(
             new TextDecoder().decode(Base64.decode64(query["SAMLRequest"] as string)),
@@ -217,9 +219,9 @@ describe("OmniAuth::Strategies::SAML", () => {
 
         const location = URI.parse(test.lastResponse.location!);
         const query = Utils.parseQuery(location.query!);
-        expect(query).toHaveProperty("SAMLRequest");
-        expect(query).toHaveProperty("Signature");
-        expect(query).toHaveProperty("SigAlg");
+        expect(query).toHaveKey("SAMLRequest");
+        expect(query).toHaveKey("Signature");
+        expect(query).toHaveKey("SigAlg");
 
         expect(query["SigAlg"]).toEqual(SecurityDocument.RSA_SHA256);
       });
@@ -281,13 +283,13 @@ describe("OmniAuth::Strategies::SAML", () => {
       });
 
       it("is expected not to fail_with(:invalid_ticket)", async () => {
-        expect(failWith(await postCallbackResponse(), "invalid-ticket")).toBe(false);
+        expect(await postCallbackResponse()).not.toFailWith("invalid-ticket");
       });
     });
 
     describe("when there is no SAMLResponse parameter", () => {
       it("is expected to fail_with(:invalid_ticket)", async () => {
-        expect(failWith(await postCallbackResponse({}), "invalid-ticket")).toBe(true);
+        expect(await postCallbackResponse({})).toFailWith("invalid-ticket");
       });
     });
 
@@ -298,7 +300,7 @@ describe("OmniAuth::Strategies::SAML", () => {
       });
 
       it("is expected to fail_with(:invalid_ticket)", async () => {
-        expect(failWith(await postCallbackResponse(), "invalid-ticket")).toBe(true);
+        expect(await postCallbackResponse()).toFailWith("invalid-ticket");
       });
     });
 
@@ -309,7 +311,7 @@ describe("OmniAuth::Strategies::SAML", () => {
       });
 
       it("is expected to fail_with(:invalid_ticket)", async () => {
-        expect(failWith(await postCallbackResponse(), "invalid-ticket")).toBe(true);
+        expect(await postCallbackResponse()).toFailWith("invalid-ticket");
       });
     });
 
@@ -319,7 +321,7 @@ describe("OmniAuth::Strategies::SAML", () => {
       });
 
       it("is expected to fail_with(:invalid_ticket)", async () => {
-        expect(failWith(await postCallbackResponse(), "invalid-ticket")).toBe(true);
+        expect(await postCallbackResponse()).toFailWith("invalid-ticket");
       });
     });
 
@@ -329,7 +331,7 @@ describe("OmniAuth::Strategies::SAML", () => {
       });
 
       it("is expected to fail_with(:invalid_ticket)", async () => {
-        expect(failWith(await postCallbackResponse(), "invalid-ticket")).toBe(true);
+        expect(await postCallbackResponse()).toFailWith("invalid-ticket");
       });
     });
 
@@ -341,7 +343,7 @@ describe("OmniAuth::Strategies::SAML", () => {
 
       describe("without :allowed_clock_drift option", () => {
         it("is expected to fail_with(:invalid_ticket)", async () => {
-          expect(failWith(await postCallbackResponse(), "invalid-ticket")).toBe(true);
+          expect(await postCallbackResponse()).toFailWith("invalid-ticket");
         });
       });
 
@@ -351,7 +353,7 @@ describe("OmniAuth::Strategies::SAML", () => {
         });
 
         it("is expected not to fail_with(:invalid_ticket)", async () => {
-          expect(failWith(await postCallbackResponse(), "invalid-ticket")).toBe(false);
+          expect(await postCallbackResponse()).not.toFailWith("invalid-ticket");
         });
       });
     });
@@ -398,8 +400,8 @@ describe("OmniAuth::Strategies::SAML", () => {
       });
 
       it("should fail to authenticate", async () => {
-        expect(failWith(await postCallbackResponse(), "invalid-ticket")).toBe(true);
-        expect(test.lastRequest.env["omniauth.error"].constructor).toBe(ValidationError);
+        expect(await postCallbackResponse()).toFailWith("invalid-ticket");
+        expect(test.lastRequest.env["omniauth.error"]).toBeExactInstanceOf(ValidationError);
         expect(test.lastRequest.env["omniauth.error"].message).toEqual(
           "SAML response missing 'missing_attribute' attribute",
         );
@@ -436,7 +438,7 @@ describe("OmniAuth::Strategies::SAML", () => {
           await postSloResponse("https://example.com/");
 
           expect(test.lastResponse.isRedirect).toBeTruthy();
-          expect(test.lastResponse.headers).toHaveProperty("location", null);
+          expect(fetch(test.lastResponse.headers, "location")).toBeNull();
         });
       });
 
@@ -448,16 +450,14 @@ describe("OmniAuth::Strategies::SAML", () => {
         describe("when response relay state is valid", () => {
           it("is expected to be_redirect.and have_attributes(location: '/safe/logout')", async () => {
             const response = await postSloResponse("/safe/logout");
-            expect(response.isRedirect).toBeTruthy();
-            expect(response.location).toBe("/safe/logout");
+            expect(response.isRedirect && response.location === "/safe/logout").toBeTruthy();
           });
         });
 
         describe("when response relay state is invalid", () => {
           it("is expected to be_redirect.and have_attributes(location: '/signed-out')", async () => {
             const response = await postSloResponse("javascript:alert(1)");
-            expect(response.isRedirect).toBeTruthy();
-            expect(response.location).toBe("/signed-out");
+            expect(response.isRedirect && response.location === "/signed-out").toBeTruthy();
           });
         });
       });
@@ -470,16 +470,14 @@ describe("OmniAuth::Strategies::SAML", () => {
         describe("when response relay state is valid", () => {
           it("is expected to be_redirect.and have_attributes(location: '/safe/logout')", async () => {
             const response = await postSloResponse("/safe/logout");
-            expect(response.isRedirect).toBeTruthy();
-            expect(response.location).toBe("/safe/logout");
+            expect(response.isRedirect && response.location === "/safe/logout").toBeTruthy();
           });
         });
 
         describe("when response relay state is invalid", () => {
           it("is expected to be_redirect.and have_attributes(location: nil)", async () => {
             const response = await postSloResponse("javascript:alert(1)");
-            expect(response.isRedirect).toBeTruthy();
-            expect(response.location).toBeNull();
+            expect(response.isRedirect && response.location === null).toBeTruthy();
           });
         });
       });
@@ -540,8 +538,9 @@ describe("OmniAuth::Strategies::SAML", () => {
 
         it("is expected to be_redirect.and have_attributes(location: a_string_matching(/RelayState=custom-state/))", async () => {
           const response = await subject({ ...defaultParams(), RelayState: "custom-state" });
-          expect(response.isRedirect).toBeTruthy();
-          expect(response.location).toMatch(/RelayState=custom-state/);
+          expect(
+            response.isRedirect && /RelayState=custom-state/.test(response.location!),
+          ).toBeTruthy();
         });
       });
 
@@ -707,8 +706,7 @@ describe("OmniAuth::Strategies::SAML", () => {
     it("registers subclasses in OmniAuth.strategies", () => {
       const subclass = class extends SAML {};
       (subclass as unknown as ClassMethodsHost).defaultOptions();
-      expect(OmniAuth.strategies()).toContain(SAML);
-      expect(OmniAuth.strategies()).toContain(subclass);
+      expect(OmniAuth.strategies()).toInclude(SAML, subclass);
     });
   });
 });

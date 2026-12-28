@@ -265,6 +265,40 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
     malformedHtmlFragment(113, 119),
   "nokogiri:xml/test_node.rb › TestNode › Nokogiri::XML::Node › node context parsing of malformed html fragment with recover is corrected":
     malformedHtmlFragment(135, 141),
+  "nokogiri:xml/test_schema.rb › TestNokogiriXMLSchema › Nokogiri::XML::Schema › construction › invalid_schema_do_not_raise_exceptions":
+    [
+      {
+        kind: "refute_empty",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_schema.rb:68 `refute_empty(xsd.errors)` is in the `if Nokogiri.jruby?` arm; trails runs on libxml2",
+      },
+      {
+        kind: "assert_equal",
+        value: "n:1",
+        as: null,
+        reason:
+          "xml/test_schema.rb:69 `assert_equal(1, ...)` is in the `if Nokogiri.jruby?` arm; trails runs on libxml2",
+      },
+      {
+        kind: "assert_equal",
+        value: "n:1",
+        as: null,
+        reason:
+          "xml/test_schema.rb:70 `assert_equal(1, ...)` is in the `if Nokogiri.jruby?` arm; trails runs on libxml2",
+      },
+    ],
+  "nokogiri:xml/test_schema.rb › TestNokogiriXMLSchema › Nokogiri::XML::Schema › validation › validate_invalid_document":
+    [
+      {
+        kind: "assert_equal",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_schema.rb:182 `assert_equal([nil, nil], ...)` is the `else` of `Nokogiri.uses_libxml?`, the JRuby arm; trails runs on libxml2",
+      },
+    ],
   "nokogiri:xml/test_xinclude.rb › xinclude processing › a wrapped <xi:include> element › in the  namespace › survives processing":
     [
       {

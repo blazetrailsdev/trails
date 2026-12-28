@@ -52,3 +52,13 @@ export class SecurityDocument extends BaseDocument {
   static readonly SHA384 = "http://www.w3.org/2001/04/xmldsig-more#sha384";
   static readonly SHA512 = "http://www.w3.org/2001/04/xmlenc#sha512";
 }
+
+/** @noRailsEquivalent PERMANENT */
+export class SignedDocument extends SecurityDocument {
+  readonly document: Document;
+
+  constructor(response: string) {
+    super();
+    this.document = BaseDocument.safeLoadXml(response);
+  }
+}

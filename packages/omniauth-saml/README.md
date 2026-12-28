@@ -91,8 +91,7 @@ they ask for:
 - The callbacks `sloRelayStateValidator`, `sloDefaultRelayState` and
   `idpSloSessionDestroy` may be async.
 - These are rejected, and the gem accepts them: a `SubjectConfirmationData`, or a
-  `Conditions` with a `NotBefore`, that has no `NotOnOrAfter`; a signature with an
-  empty reference URI; an AES-192 encrypted assertion; an `EncryptedID` or
+  `Conditions` with a `NotBefore`, that has no `NotOnOrAfter`; a signature with an empty reference URI or more than two transforms; more than one `Issuer`; an AES-192 encrypted assertion; an `EncryptedID` or
   `EncryptedAttribute`; an RSA-SHA384 signature.
 - An `AuthnRequest` always has a `ProtocolBinding` and a `NameIDPolicy`.
 - An empty `RelayState` is left out of a signed URL.
