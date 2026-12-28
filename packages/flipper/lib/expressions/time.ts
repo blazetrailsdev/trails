@@ -15,7 +15,8 @@ export class Time {
       if (rbObjIsKindOf(value, rbCNumeric)) {
         return RubyTime.at(value).utc();
       } else if (typeof value === "string" || value instanceof Uint8Array) {
-        return RubyTime.parse(stringValue(value)).utc();
+        value = stringValue(value);
+        return RubyTime.parse(value as string).utc();
       } else if (rbObjIsKindOf(value, RubyTime)) {
         const time = value as
           RubyTime | Temporal.Instant | Temporal.ZonedDateTime | globalThis.Date;
