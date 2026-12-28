@@ -8,6 +8,7 @@ export class SeededAdminsController extends ApplicationController {
     await SeededAdmin.restore();
     await this.redirectTo(this.adminRootPath(), {
       notice: `${SeededAdmin.EMAIL} is as it was at first. Sign in with its first password.`,
+      flash: { lang: "en" },
     });
   }
 }

@@ -112,6 +112,7 @@
     <li><%= linkToSource("app/controllers/users/unlocks-controller.ts") %></li>
     <li><%= linkToSource("app/helpers/two-factor-helper.ts") %></li>
     <li><%= linkToSource("config/initializers/devise.ts") %></li>
+    <li><%= linkToSource("config/routes.ts") %></li>
     <li><%= linkToSource("config/example-encryption-keys.ts") %></li>
   </ul>
 <% }); %>

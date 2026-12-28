@@ -70,7 +70,7 @@ export async function smokeDevise({
       throw new Error(`a sign-up took ${ms}ms, not under ${SIGN_UP_MS}`);
   };
   const confirmAndSignIn = async (message, account) => {
-    await message.waitForURL(LETTER);
+    await message.waitForURL(LETTER, { waitUntil: "commit" });
     await message.frameLocator("iframe").locator("a", { hasText: "Confirm my account" }).click();
     await message
       .locator(".flash", { hasText: "Your email address has been successfully confirmed" })
@@ -108,7 +108,7 @@ export async function smokeDevise({
   const account = { email: "ada@example.com", password: "analytical" };
   const [confirmation] = await Promise.all([context.waitForEvent("page"), signUp(account, true)]);
   if (await notices.count()) throw new Error("a sign-up whose message opened shows a notice");
-  await confirmation.waitForURL(LETTER);
+  await confirmation.waitForURL(LETTER, { waitUntil: "commit" });
   await confirmation.frameLocator("iframe").locator("a").waitFor();
   if (shots) {
     await confirmation.setViewportSize({ width: 800, height: 280 });
@@ -226,7 +226,7 @@ export async function smokeDevise({
 
   for (const name of ["oauth2", "openid"]) {
     await visit(`/${name}-setup`);
-    await app.locator("pre", { hasText: "@blazetrails/omniauth-" }).waitFor();
+    await app.locator("pre", { hasText: `@blazetrails/omniauth-${name}` }).waitFor();
   }
   for (const requested of requestedUrls) {
     const chunk = dist && /\/assets\/[^?]+\.js$/.test(requested);
@@ -300,7 +300,8 @@ export async function smokeDevise({
   };
   await visit("/letter-opener");
   const [letter] = await Promise.all([context.waitForEvent("page"), sendDemo()]);
-  await letter.waitForURL(LETTER);
+  await letter.waitForURL(LETTER, { waitUntil: "commit" });
+  await letter.locator("a", { hasText: "View plain text version" }).waitFor();
   const status = (target, path) =>
     target.evaluate(async (path) => {
       const response = await fetch(new URL(path, globalThis.location.href));
@@ -319,7 +320,7 @@ export async function smokeDevise({
     if (code !== 404) throw new Error(`the preview answered ${code} for ${path}`);
   }
   await letter.locator("a", { hasText: "View plain text version" }).click();
-  await letter.waitForURL(/\/plain\.html$/);
+  await letter.waitForURL(/\/plain\.html$/, { waitUntil: "commit" });
   await letter.locator("#message_body a").click();
   await letter.locator(".account", { hasText: account.email }).waitFor();
   console.log("a message links to its text version, and its link opens signed in, in the same tab");

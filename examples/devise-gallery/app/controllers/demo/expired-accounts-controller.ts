@@ -14,6 +14,7 @@ export class ExpiredAccountsController extends ApplicationController {
     await this.signOut("admin");
     await this.redirectTo(this.adminRootPath(), {
       notice: `${admin.email} has expired, and is signed out. Its next sign-in is refused.`,
+      flash: { lang: "en" },
     });
   }
 }

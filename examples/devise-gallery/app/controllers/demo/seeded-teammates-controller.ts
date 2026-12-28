@@ -7,6 +7,7 @@ export class SeededTeammatesController extends ApplicationController {
     await SeededTeammate.restore();
     await this.redirectTo(this.teammateRootPath(), {
       notice: `${SeededTeammate.EMAIL} has its first password and all its invitations again.`,
+      flash: { lang: "en" },
     });
   }
 }

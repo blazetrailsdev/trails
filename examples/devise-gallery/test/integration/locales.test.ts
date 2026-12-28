@@ -196,6 +196,39 @@ describe("LocalesTest", () => {
     expect(I18n.locale()).toBe("en");
   });
 
+  it("marks the gallery's own notices as English, and the translated ones with the language", async () => {
+    await SeededTeammate.restore();
+    const t = new ApplicationIntegrationTest("locales");
+    const flashAfter = async (path: string, params = {}) => {
+      await t.post(path, { params });
+      while (t.response.location != null) await t.followRedirectBang();
+      return pageOf(t)
+        .nodes(".flash")
+        .map((node) => [node.get("lang"), node.text().trim()]);
+    };
+    await t.put("/language", { params: { locale: "fr" } });
+
+    const { EMAIL: email, PASSWORD: password } = SeededTeammate;
+    expect(await flashAfter("/demo/seeded-teammate")).toEqual([
+      ["en", `${email} has its first password and all its invitations again.`],
+    ]);
+    expect(await flashAfter("/demo/expired-lock")).toEqual([
+      ["en", "You have not locked an account in this browser."],
+    ]);
+    expect(await flashAfter("/teammates/sign-in", { teammate: { email, password } })).toEqual([
+      ["fr", I18n.t("devise.sessions.signed_in", { locale: "fr" })],
+    ]);
+    await flashAfter("/teammates/invitation", { teammate: { email: EMAIL } });
+    const teammate = (await Teammate.findBy({ email }))!;
+    const { id } = (await teammate.sentInvitations.pending().first())!;
+    expect(await flashAfter(`/invitations/${id}/resend`)).toEqual([
+      ["fr", I18n.t("devise.invitations.send_instructions", { locale: "fr", email: EMAIL })],
+    ]);
+    expect(await flashAfter("/users/auth/developer/callback", { email: "" })).toEqual([
+      ["fr", expect.stringContaining("Developer")],
+    ]);
+  });
+
   it("writes a message in the language chosen when it was sent", async () => {
     await clearMessages();
     await Member.deleteAll();
