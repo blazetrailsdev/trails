@@ -51,7 +51,7 @@ describe("BooleanTest", () => {
       expect(
         (await Boolean.findBy({
           id: b_false.id,
-          value: typeof value === "symbol" ? value.description : String(value),
+          value: Symbol.for(typeof value === "symbol" ? value.description! : String(value)),
         }))!.id,
       ).toEqual(b_false.id);
     }
