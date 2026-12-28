@@ -23,6 +23,7 @@ import {
   numericFloor,
   numericModulo,
   numericMul,
+  numericPlus,
   numericPow,
   numericUminus,
   rbDbl2num,
@@ -477,6 +478,29 @@ describe("Complex and BigDecimal operands", () => {
       "String can't be coerced into Complex",
     );
     expect(() => numericMinus(new Complex(1, 2), "a")).toThrow(TypeError);
+  });
+
+  it("mixes a Complex and a BigDecimal as Ruby does", () => {
+    const [c, o] = [new Complex(1, 2), new BigDecimal("1.5")];
+    for (const [actual, expected] of [
+      [numericMul(c, o), "0.15e1+0.3e1i"],
+      [numericMul(o, c), "0.15e1+0.3e1i"],
+      [numericMinus(c, o), "-0.5e0+2i"],
+      [numericMinus(o, c), "0.5e0-2i"],
+      [numericPlus(c, o), "0.25e1+2i"],
+      [numericPlus(o, c), "0.25e1+2i"],
+      [numericMul(new Complex(o, 1), 2), "0.3e1+2i"],
+      [numericMul(new Complex(o, 1), new Complex(2, 3)), "0.0+0.65e1i"],
+      [numericMinus(new Complex(o, 1), new Complex(2, 3)), "-0.5e0-2i"],
+      [numericMul(c, new Complex(o, 3)), "-0.45e1+0.6e1i"],
+      [numericMinus(c, new Complex(o, 3)), "-0.5e0-1i"],
+      [numericMul(new Complex(1.5, new Rational(1, 2)), o), "0.225e1+0.75e0i"],
+    ] as const) {
+      expect((actual as Complex).toS()).toBe(expected);
+    }
+    expect(new Complex(1, new BigDecimal("-3")).toS()).toBe("1-0.3e1i");
+    expect(new Complex(o, 0).toR().toString()).toBe("3/2");
+    expect(new Complex(1, new BigDecimal("0")).toR().toString()).toBe("1/1");
   });
 
   it("answers to_r", () => {

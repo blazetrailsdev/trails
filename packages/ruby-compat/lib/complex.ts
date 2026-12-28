@@ -4,7 +4,6 @@ import {
   numericMinus,
   numericMul,
   numericPlus,
-  rbBigNorm,
   rbDbl2num,
   rbFloatTypeP,
   rbIntegerTypeP,
@@ -46,24 +45,9 @@ function fMul(x: unknown, y: unknown): unknown {
     if (fixnumZeroP(y)) return 0;
     if (fixnumZeroP(x) && rbIntegerTypeP(y)) return 0;
     if (fixnumOneP(x)) return y;
-    if (fixnumOneP(y)) return x;
-    if (rbFloatTypeP(y)) return rbDbl2num(Number(x) * y.valueOf());
-    if (y instanceof Rational) return y.mul(x);
-    if (typeof x === "number" && typeof y === "number" && Number.isSafeInteger(x * y)) {
-      return x * y;
-    }
-    return rbBigNorm(BigInt(x) * BigInt(y as number | bigint));
-  } else if (rbFloatTypeP(x)) {
-    if (fixnumOneP(y)) return x;
-    if (y instanceof Rational) return rbDbl2num(x.valueOf() * y.toF());
-    return rbDbl2num(x.valueOf() * Number((y as number | bigint).valueOf()));
-  } else if (x instanceof Rational) {
-    if (fixnumOneP(y)) return x;
-    if (rbFloatTypeP(y)) return rbDbl2num(x.toF() * y.valueOf());
-    return x.mul(y as number | bigint);
   }
   if (fixnumOneP(y)) return x;
-  return (x as { multiply(other: unknown): unknown }).multiply(y);
+  return numericMul(x, y);
 }
 
 function fZeroP(x: unknown): boolean {
@@ -74,7 +58,9 @@ function fZeroP(x: unknown): boolean {
 }
 
 function kRealP(x: unknown): boolean {
-  return rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof Rational;
+  return (
+    rbIntegerTypeP(x) || rbFloatTypeP(x) || (x instanceof rbCNumeric && !(x instanceof Complex))
+  );
 }
 
 function fComplexNew2(x: unknown, y: unknown): Complex {
@@ -188,6 +174,9 @@ export class Complex extends rbCNumeric {
       throw new RangeError(`can't convert ${this.toS()} into Rational`);
     }
     if (this.real instanceof Rational) return this.real;
+    if (this.real instanceof rbCNumeric && "toR" in this.real) {
+      return (this.real as { toR(): Rational }).toR();
+    }
     return new Rational((this.real as number).valueOf(), 1);
   }
 
@@ -240,6 +229,7 @@ function fAbs(x: unknown): unknown {
   if (rbFloatTypeP(x)) return rbDbl2num(Math.abs(x.valueOf()));
   if (x instanceof Rational) return x.cmp(0) < 0 ? x.mul(-1) : x;
   if (typeof x === "bigint") return x < 0n ? -x : x;
+  if (x instanceof rbCNumeric && "abs" in x) return (x as { abs(): unknown }).abs();
   return Math.abs(x as number);
 }
 

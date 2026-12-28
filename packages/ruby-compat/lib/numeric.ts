@@ -303,7 +303,7 @@ export function numericMul(x: unknown, y: unknown): unknown {
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) * y.valueOf());
     if (y instanceof Rational) return y.mul(x);
   } else if (typeof x === "object" && x instanceof rbCNumeric && "mult" in x) {
-    return (x as { mult(y: unknown): unknown }).mult(y);
+    if (!(y instanceof Complex)) return (x as { mult(y: unknown): unknown }).mult(y);
   } else if (x instanceof Complex) {
     return x.multiply(y);
   } else {
@@ -338,7 +338,9 @@ export function numericMinus(x: unknown, y: unknown): unknown {
     if (y instanceof Rational)
       return new Rational(x, 1).add(new Rational(-y.numerator, y.denominator));
   } else if (typeof x === "object" && x instanceof rbCNumeric && "minus" in x) {
-    return (x as { minus(y: unknown): unknown }).minus(y);
+    if (x instanceof Complex || !(y instanceof Complex)) {
+      return (x as { minus(y: unknown): unknown }).minus(y);
+    }
   } else {
     throw new NoMethodError(`undefined method '-' for an instance of ${rbObjClassname(x)}`);
   }
@@ -674,7 +676,9 @@ export function numericPlus(x: unknown, y: unknown): unknown {
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) + y.valueOf());
     if (y instanceof Complex) return y.plus(x);
   } else if (typeof x === "object" && x instanceof rbCNumeric && "plus" in x) {
-    return (x as { plus(y: unknown): unknown }).plus(y);
+    if (x instanceof Complex || !(y instanceof Complex)) {
+      return (x as { plus(y: unknown): unknown }).plus(y);
+    }
   }
   const coerce = (y as { coerce?: unknown } | null)?.coerce;
   if (typeof coerce !== "function") {
