@@ -34,21 +34,21 @@ export class CommandLine {
   }
 
   /** @internal */
-  private shellQuote(value: unknown): string {
-    if (value == null) return "";
-    const string = rbObjAsString(value);
+  private shellQuote(string: unknown): string {
+    if (string == null) return "";
+    const str = rbObjAsString(string);
 
     if (getProcessAdapter().platform() !== "win32") {
-      if (string === "") {
+      if (str === "") {
         return "''";
       } else {
-        return string
+        return str
           .split("'")
           .map((m) => `'${m}'`)
           .join("\\'");
       }
     } else {
-      return `"${string}"`;
+      return `"${str}"`;
     }
   }
 }
