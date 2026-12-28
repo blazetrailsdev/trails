@@ -358,7 +358,7 @@ const GLOBAL_INPUTS = [
 ];
 
 /** The folder that holds `unit`'s source root. */
-export function unitFolder(unit: string): string | undefined {
+function unitFolder(unit: string): string | undefined {
   const tsRoot = parityConfig.packages.find((u) => u.name === unit)?.tsRoot;
   return tsRoot === undefined ? undefined : FOLDER_RE.exec(tsRoot)?.[0];
 }
@@ -461,7 +461,7 @@ export function objectsAt(tree: string, files: string[]): Record<string, string>
   return out;
 }
 
-export function readResult(): Result {
+function readResult(): Result {
   const file = resultFile();
   if (!existsSync(file)) return { units: {} };
   const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<Result>;

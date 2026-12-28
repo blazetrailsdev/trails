@@ -226,7 +226,7 @@ output prints them, and a listed row that no longer disagrees fails:
 { "<unit>/<gate>": [{ "side": "scoped", "row": "…", "receipt": "CONVERGEABLE <story-id>" }] }
 ```
 
-`parity changed` and `parity pre-push` run through `parity comparison`, so they work in any
+`parity changed` runs through `parity comparison`, so it works in any
 repository with a root `parity.config.ts`.
 
 ## Git hooks
