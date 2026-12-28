@@ -46,7 +46,7 @@ function makeAmbientDbConfig(overrides: Record<string, unknown> = {}): HashConfi
 
 function makeAmbientPool(overrides: Record<string, unknown> = {}): ConnectionPool {
   const dbConfig = makeAmbientDbConfig(overrides);
-  const pc = new PoolConfig(new ConnectionDescriptor("primary"), dbConfig, "writing", "default");
+  const pc = new PoolConfig(Base, dbConfig, "writing", "default");
   return new ConnectionPool(pc);
 }
 

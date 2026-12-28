@@ -82,12 +82,7 @@ function makeAmbientPool(
   overrides: Record<string, unknown> = {},
   { role = "writing", shard = "default" }: AmbientPoolOptions = {},
 ): ConnectionPool {
-  const pc = new PoolConfig(
-    new ConnectionDescriptor("primary"),
-    makeAmbientDbConfig(overrides),
-    role,
-    shard,
-  );
+  const pc = new PoolConfig(Base, makeAmbientDbConfig(overrides), role, shard);
   const pool = new ConnectionPool(pc);
   pools.push(pool);
   return pool;

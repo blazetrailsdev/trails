@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { AbstractAdapter } from "../../../lib/connection-adapters/abstract-adapter.js";
 import { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
-import { ConnectionDescriptor } from "../../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../../lib/connection-adapters/pool-config.js";
 import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
 import { Base } from "../../../lib/base.js";
@@ -13,9 +12,7 @@ function makePool(): ConnectionPool {
     pool: 1,
     reapingFrequency: null,
   });
-  return new ConnectionPool(
-    new PoolConfig(new ConnectionDescriptor("primary"), dbConfig, "writing", "default"),
-  );
+  return new ConnectionPool(new PoolConfig(Base, dbConfig, "writing", "default"));
 }
 
 describe("console_sandbox (trails)", () => {

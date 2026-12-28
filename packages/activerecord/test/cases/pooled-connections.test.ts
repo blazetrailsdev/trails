@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { ConnectionPool } from "../../lib/connection-adapters/abstract/connection-pool.js";
-import { ConnectionDescriptor } from "../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
 import { Base } from "../../lib/base.js";
@@ -14,7 +13,7 @@ function establishConnection(poolSize: number, checkoutTimeout: number): Connect
     checkoutTimeout,
     reapingFrequency: null,
   });
-  const pc = new PoolConfig(new ConnectionDescriptor("primary"), dbConfig, "writing", "default");
+  const pc = new PoolConfig(Base, dbConfig, "writing", "default");
   return new ConnectionPool(pc);
 }
 
