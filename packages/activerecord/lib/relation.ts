@@ -514,8 +514,8 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   }
 
   /**
-   * @inventedArm synchronize — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
-   * @inventedArm if — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
+   * @inventedArm synchronize — PERMANENT
+   * @inventedArm if — PERMANENT
    * @inventedArm loadSerializedAttributes — PERMANENT
    * @inventedArm ensureSchemaLoaded — CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
    * @inventedArm _materializeDeferredDistinctPkPredicates — PERMANENT
@@ -832,7 +832,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     });
   }
 
-  /** @missingRailsCall with_connection — CONVERGEABLE relation-layer-with-connection-receipts-are-not-the-tosql-sites */
+  /** @missingRailsCall with_connection — PERMANENT */
   private execMainQuery(async = false): Result | Promise<Result> | FutureResult | Complete {
     if (this._none) {
       if (async) {

@@ -1170,20 +1170,21 @@ export default defineConfig(
   //    the repo's own JSDoc receipts and tool directives, and nothing else —
   //    Rails' own comments and `.rb:LINE` citations included.
   //
-  //    The rule is `error` everywhere. What follows is an EXCLUSION list of the
-  //    trees whose backlog is not swept yet, measured by running the rule in
+  //    The rule is `error` everywhere. What follows is an EXCLUSION list of
+  //    trees. It began as the backlog, measured by running the rule in
   //    report mode
   //    (`--rule '{"blazetrails/no-freeform-comments":["warn",{"report":true}]}'`)
   //    over the repo on 2026-08-28: 3790 files scanned, 2421 with violations,
-  //    24185 violations. Each row names the story that burns it down.
+  //    24185 violations. That backlog is swept, and the rows left are
+  //    PERMANENT.
   //
   //    The list is ONLY-SHRINK, on the same discipline as every other ratchet
   //    here: a row is deleted when its tree is swept, never added, never
   //    widened, and never extended to cover new work. Landing a new file under
   //    an excluded tree does not earn it a pass — write it without prose.
-  //    Rows are trees rather than files because the backlog is 2421 files
-  //    deep; a tree stops being excluded the moment its story lands. Nothing
-  //    that lints clean today rides on a row: every individually-clean file
+  //    Rows are trees rather than files because the backlog was 2421 files
+  //    deep. Nothing that lints clean today rides on a row: every
+  //    individually-clean file
   //    inside an excluded tree is re-enrolled by the block below
   //    (`sweptFilesInsideUnsweptTrees`).
   {
@@ -1195,10 +1196,9 @@ export default defineConfig(
       // This row never shrinks; there is nothing to sweep.
       "packages/parity/lib/test-compare/output/**",
 
-      // story sweep-the-tooling-trees-in-no-freeform-comments — the tooling
-      // and site trees with no sweep of their own yet. Every `packages/*`
-      // row left this list with the package sweep in story
-      // enroll-remaining-packages-in-no-freeform-comments.
+      // PERMANENT. The tooling and site trees stay out for good (operator
+      // ruling, 2026-12-28). CLAUDE.md gives them their own rule: comment
+      // only context the code cannot show.
       "packages/website/**",
       "examples/**",
       "eslint/**",

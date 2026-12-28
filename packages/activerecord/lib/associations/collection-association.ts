@@ -441,7 +441,7 @@ export abstract class CollectionAssociation extends Association {
     return isInclude(this.target, record);
   }
 
-  /** @inventedArm if — CONVERGEABLE collection-association-load-target-in-flight-memo-and-reader-catch */
+  /** @inventedArm if — PERMANENT */
   override loadTarget(): Promise<Base[]> | Base[] {
     const loaded = (): Base[] => {
       this.loadedBang();
@@ -512,8 +512,8 @@ export abstract class CollectionAssociation extends Association {
   }
 
   /**
-   * @inventedArm if — CONVERGEABLE collection-association-load-target-in-flight-memo-and-reader-catch
-   * @inventedArm try — CONVERGEABLE collection-association-load-target-in-flight-memo-and-reader-catch
+   * @inventedArm if — PERMANENT
+   * @inventedArm try — PERMANENT
    */
   get reader(): AssociationProxy {
     this.ensureKlassExistsBang();

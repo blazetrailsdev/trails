@@ -216,7 +216,7 @@ export const BOUNDARIES: Boundary[] = [
         : spec.t === "ext" && surface !== "native" && surface !== "extensions",
   },
   {
-    receipt: "CONVERGEABLE ruby-date-value-is-the-owned-date-class-not-plain-date",
+    receipt: "PERMANENT docs/porting/dates.md",
     note: "a Date is a Temporal.PlainDate, with no Julian days before the 1582 reform and a smaller range",
     trigger: (spec) =>
       spec.t === "date" &&
