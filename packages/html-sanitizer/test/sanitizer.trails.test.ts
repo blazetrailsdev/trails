@@ -54,3 +54,21 @@ describe("HTML5::Sanitizer", () => {
     expect(rbModName(HTML5.Sanitizer as object)).toBe("Trails::HTML5::Sanitizer");
   });
 });
+
+describe("U+00A0 serialization", () => {
+  const input = '<p title="a\u00A0b">a&nbsp;b\u00A0c</p>';
+
+  test("HTML4 writes the character", () => {
+    const expected = '<p title="a\u00A0b">a\u00A0b\u00A0c</p>';
+    expect(new HTML4.SafeListSanitizer().sanitize(input)).toBe(expected);
+    expect(new HTML4.LinkSanitizer().sanitize(input)).toBe(expected);
+    expect(new HTML4.FullSanitizer().sanitize(input)).toBe("a\u00A0b\u00A0c");
+  });
+
+  test("HTML5 writes the entity", () => {
+    const expected = '<p title="a&nbsp;b">a&nbsp;b&nbsp;c</p>';
+    expect(new HTML5.SafeListSanitizer().sanitize(input)).toBe(expected);
+    expect(new HTML5.LinkSanitizer().sanitize(input)).toBe(expected);
+    expect(new HTML5.FullSanitizer().sanitize(input)).toBe("a&nbsp;b&nbsp;c");
+  });
+});
