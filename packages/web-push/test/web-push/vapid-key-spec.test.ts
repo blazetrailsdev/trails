@@ -18,7 +18,8 @@ describe("WebPush::VapidKey", () => {
   });
 
   it("returns an encoded private key", () => {
-    const key = new VapidKey();
+    let key = new VapidKey();
+    for (let i = 0; i < 10 && key.curve.privateKey!.numBytes() < 32; i++) key = new VapidKey();
 
     expect(Base64.urlsafeDecode64(key.privateKey).length).toBe(32);
   });

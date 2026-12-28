@@ -487,9 +487,26 @@ describe("reconcileFileText", () => {
 
   it("reconciles set accessors (extract-ts-api extracts them into the artifact)", () => {
     const src = ["export class Foo {", "  set name(v: string) {}", "}"].join("\n");
-    const expectations = new Map([anyClass("name", ["name="], new Set(["write_attribute"]))]);
+    const expectations = new Map([anyClass("name=", ["name="], new Set(["write_attribute"]))]);
     const { text } = reconcileFileText("foo.ts", src, expectations, () => "why");
     expect(text!).toContain("@missingRailsCall write_attribute — why");
+  });
+
+  it("tags the set half of a get/set pair and leaves the get half alone", () => {
+    const src = [
+      "class Foo {",
+      "  get name() { return 1; }",
+      "  set name(v) { this.x = v; }",
+      "}",
+    ].join("\n");
+    const row = { package: "p", tsFile: "foo.ts", rubyName: "name=", tsName: "name" };
+    const expectations = buildExpectations(
+      { mismatches: [{ ...row, tsClass: "Foo", tsWriter: true, missing: ["save → save"] }] },
+      "p",
+    ).get("foo.ts")!;
+    const { text } = reconcileFileText("foo.ts", src, expectations, () => "PERMANENT: x");
+    expect(text!.match(/@missingRailsCall/g)).toHaveLength(1);
+    expect(text!.indexOf("@missingRailsCall")).toBeGreaterThan(text!.indexOf("get name"));
   });
 
   it("round-trips a reason containing a Ruby ivar (@primary_key) across wraps", () => {

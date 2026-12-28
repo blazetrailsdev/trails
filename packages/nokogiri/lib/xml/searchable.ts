@@ -131,26 +131,32 @@ export function cssRulesToXpath(
   return rules.map((rule) => this.xpathQueryFromCssRule(rule, ns));
 }
 
+/** @perf 12x — PERMANENT */
+const joinedPaths = new WeakMap<string[], { paths: string[][]; joined: string }>();
+
 /** @internal */
 export function xpathQueryFromCssRule(
   this: SearchableHost,
   rule: string,
   ns: Record<string, string>,
 ) {
-  return aryJoin(
-    (
-      this.constructor as unknown as { IMPLIED_XPATH_CONTEXTS: readonly string[] }
-    ).IMPLIED_XPATH_CONTEXTS.map((impliedXpathContext) => {
-      const visitor = new XPathVisitor({
-        builtins: BuiltinsConfig.OPTIMAL,
-        doctype: (this.document as { xpathDoctype(): XPathVisitor["doctype"] }).xpathDoctype(),
-        prefix: impliedXpathContext,
-        namespaces: ns,
-      });
-      return xpathFor(String(rule), { visitor });
-    }),
-    " | ",
-  );
+  const paths = (
+    this.constructor as unknown as { IMPLIED_XPATH_CONTEXTS: readonly string[] }
+  ).IMPLIED_XPATH_CONTEXTS.map((impliedXpathContext) => {
+    const visitor = new XPathVisitor({
+      builtins: BuiltinsConfig.OPTIMAL,
+      doctype: (this.document as { xpathDoctype(): XPathVisitor["doctype"] }).xpathDoctype(),
+      prefix: impliedXpathContext,
+      namespaces: ns,
+    });
+    return xpathFor(String(rule), { visitor });
+  });
+  const last = paths.at(-1)!;
+  let cached = joinedPaths.get(last);
+  if (cached?.paths.length !== paths.length || cached.paths.some((path, i) => path !== paths[i])) {
+    joinedPaths.set(last, (cached = { paths, joined: aryJoin(paths, " | ") }));
+  }
+  return cached.joined;
 }
 
 /** @internal */

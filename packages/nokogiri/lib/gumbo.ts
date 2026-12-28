@@ -583,6 +583,8 @@ const FRAMESET_INSERTION_MODES: number[] = [
   InsertionMode.AFTER_AFTER_FRAMESET,
 ];
 
+const CONSUMED_BEFORE_CRLF = /(?:#[xX]?)?\r(?=\n)/y;
+
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
@@ -642,6 +644,7 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
     this.watchPositions();
     this.watchCdataSections();
     this.watchTableScope();
+    this.watchCharacterReferences();
     if (maxErrors === 0) return this;
     this.watchOpenElements();
     this.watchCharacterTokens();
@@ -715,6 +718,27 @@ class GumboParser extends Parser<DefaultTreeAdapterMap> {
         this.isInCdata = isInCdata;
       };
     }
+  }
+
+  private watchCharacterReferences(): void {
+    const tokenizer = this.tokenizer as unknown as {
+      _flushCodePointConsumedAsCharacterReference(cp: number): void;
+      _isCharacterReferenceInAttribute(): boolean;
+      _extendRunWith(text: string, cpOffset: number): void;
+      preprocessor: { html: string; pos: number; skipNextNewLine: boolean };
+    };
+    const { preprocessor } = tokenizer;
+    const flush = tokenizer._flushCodePointConsumedAsCharacterReference;
+    tokenizer._flushCodePointConsumedAsCharacterReference = (cp) => {
+      flush.call(tokenizer, cp);
+      if (cp !== 0x26 || !tokenizer._isCharacterReferenceInAttribute()) return;
+      CONSUMED_BEFORE_CRLF.lastIndex = preprocessor.pos + 1;
+      const consumed = CONSUMED_BEFORE_CRLF.exec(preprocessor.html);
+      if (consumed === null) return;
+      preprocessor.pos += consumed[0].length;
+      preprocessor.skipNextNewLine = false;
+      tokenizer._extendRunWith(consumed[0], 0);
+    };
   }
 
   private watchTableScope(): void {

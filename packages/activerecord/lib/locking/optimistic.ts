@@ -1,6 +1,6 @@
 import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { rtest } from "@blazetrails/ruby-compat/object";
+import { rtest, toS } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { classAttribute, included } from "@blazetrails/activesupport";
 import type { Base } from "../base.js";
@@ -96,9 +96,9 @@ export class ClassMethods {
     return Object.hasOwn(this, "_lockingColumn") ? this._lockingColumn : DEFAULT_LOCKING_COLUMN;
   }
 
-  static set lockingColumn(column: string) {
+  static set lockingColumn(value: string) {
     (this as any).reloadSchemaFromCache();
-    this._lockingColumn = column == null ? "" : String(column);
+    this._lockingColumn = toS(value);
   }
 
   static get lockingEnabled(): boolean {

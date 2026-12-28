@@ -1,0 +1,233 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MethodInfo } from "@blazetrails/parity/types";
+
+const output = vi.hoisted(() => ({ dir: "" }));
+vi.mock("../../lib/api-compare/config.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/api-compare/config.js")>()),
+  get OUTPUT_DIR() {
+    return output.dir;
+  },
+}));
+
+import {
+  main,
+  unpairedWriters,
+  type CallSkeleton,
+  type UnpairedWriter,
+} from "../../lib/api-compare/compare.js";
+
+const PKG = "activemodel";
+
+function method(name: string, extra: Partial<MethodInfo> = {}): MethodInfo {
+  return { name, visibility: "public", params: [], calls: [], skeleton: [], ...extra };
+}
+
+function entity(fqn: string, file: string, instanceMethods: MethodInfo[]) {
+  return {
+    name: fqn.split("::").pop(),
+    fqn,
+    file,
+    superclass: null,
+    includes: [],
+    extends: [],
+    instanceMethods,
+    classMethods: [],
+  };
+}
+
+const VALUE: MethodInfo["params"] = [{ name: "value", kind: "required" }];
+
+function compare(
+  rubyMethods: MethodInfo[],
+  tsMethods: MethodInfo[],
+  sibling?: { ruby: MethodInfo[]; ts: MethodInfo[] },
+) {
+  const write = (name: string, packages: unknown) =>
+    fs.writeFileSync(path.join(output.dir, name), JSON.stringify({ packages }));
+  write("rails-api.json", {
+    [PKG]: {
+      classes: {
+        "ActiveModel::Naming": entity("ActiveModel::Naming", "naming.rb", rubyMethods),
+        ...(sibling && {
+          "ActiveModel::Pool": entity("ActiveModel::Pool", "naming.rb", sibling.ruby),
+        }),
+      },
+      modules: {},
+    },
+  });
+  write("ts-api.json", {
+    [PKG]: {
+      classes: {
+        Naming: entity(
+          "Naming",
+          "naming.ts",
+          tsMethods.map((m, i) => ({ ...m, file: "naming.ts", line: 3 + i * 5 })),
+        ),
+        ...(sibling && {
+          Pool: entity(
+            "Pool",
+            "naming.ts",
+            sibling.ts.map((m, i) => ({ ...m, file: "naming.ts", line: 103 + i * 5 })),
+          ),
+        }),
+      },
+      modules: {},
+    },
+  });
+  main();
+  const read = (name: string) =>
+    JSON.parse(fs.readFileSync(path.join(output.dir, name), "utf-8")) as {
+      mismatches: unknown[];
+      suppressed: unknown[];
+      staleTags: unknown[];
+      skeletons: CallSkeleton[];
+      unpairedWriters: UnpairedWriter[];
+      uncomparedArmTags: unknown[];
+    };
+  return { calls: read("call-mismatches.json"), arms: read("call-skeletons.json") };
+}
+
+const REGISTER = method("register", { params: VALUE });
+const RUBY = [
+  method("owner", { calls: ["register"], skeleton: ["ref:register"] }),
+  method("owner=", { params: VALUE, calls: ["register"], skeleton: ["ref:register"] }),
+  REGISTER,
+];
+const GETTER = method("owner", { calls: ["register"], skeleton: ["ref:register"] });
+const setter = (extra: Partial<MethodInfo>) =>
+  method("owner", { params: VALUE, writer: true, ...extra });
+
+describe("compare.ts --calls over a get/set pair", () => {
+  const argv = process.argv;
+
+  beforeEach(() => {
+    output.dir = fs.mkdtempSync(path.join(os.tmpdir(), "compare-writer-accessor-"));
+    process.argv = ["node", "compare-under-test", "--calls", "--package", PKG];
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    process.argv = argv;
+    vi.restoreAllMocks();
+    fs.rmSync(output.dir, { recursive: true, force: true });
+  });
+
+  it("pairs each half with its own Ruby method", () => {
+    const { arms } = compare(RUBY, [
+      GETTER,
+      setter({ calls: ["register"], skeleton: ["if", "ref:register"] }),
+      REGISTER,
+    ]);
+    const pairs = arms.skeletons.filter((s) => s.tsName === "owner");
+    expect(pairs.map((s) => [s.rubyName, s.ts])).toEqual([
+      ["owner", ["ref:register"]],
+      ["owner=", ["if", "ref:register"]],
+    ]);
+    expect(arms.unpairedWriters).toEqual([]);
+  });
+
+  it("does not let the getter's calls stand in for the setter's", () => {
+    const { calls } = compare(RUBY, [GETTER, setter({}), REGISTER]);
+    expect(calls.mismatches).toMatchObject([
+      {
+        rubyName: "owner=",
+        tsName: "owner",
+        tsWriter: true,
+        missing: ["register → register|_register"],
+      },
+    ]);
+  });
+
+  it("reads a set accessor's own receipts", () => {
+    const { calls, arms } = compare(RUBY, [
+      GETTER,
+      setter({
+        skeleton: ["if"],
+        missingRailsCalls: ["register"],
+        missingRailsCallReasons: { register: "PERMANENT" },
+        inventedArms: ["if"],
+      }),
+      REGISTER,
+    ]);
+    expect(calls.mismatches).toEqual([]);
+    expect(calls.suppressed).toMatchObject([{ tsName: "owner", tsWriter: true, call: "register" }]);
+    expect(calls.staleTags).toEqual([]);
+    expect(arms.uncomparedArmTags).toEqual([]);
+    expect(arms.skeletons.find((s) => s.rubyName === "owner=")?.inventedArms).toEqual(["if"]);
+  });
+
+  it("splices the getter a setter reads into both sides", () => {
+    const reader = method("owner", { skeleton: ["if"] });
+    const { arms } = compare(
+      [reader, method("owner=", { params: VALUE, skeleton: ["ref:owner"] })],
+      [reader, setter({ calls: ["owner"], skeleton: ["ref:owner"] })],
+    );
+    expect(arms.skeletons.find((s) => s.rubyName === "owner=")).toMatchObject({
+      tsName: "owner",
+      tsWriter: true,
+      rubyHelpers: { owner: ["if"] },
+      tsHelpers: { owner: ["if"] },
+    });
+  });
+
+  it("reports a stale receipt on the half it is written on", () => {
+    const { calls } = compare(RUBY, [
+      GETTER,
+      setter({
+        calls: ["register"],
+        skeleton: ["ref:register"],
+        missingRailsCalls: ["register"],
+      }),
+      REGISTER,
+    ]);
+    expect(calls.staleTags).toMatchObject([{ tsName: "owner", tsWriter: true, call: "register" }]);
+  });
+
+  it("resolves a Ruby reader to its own class's getter, not to a sibling class's", () => {
+    const { arms } = compare(
+      RUBY,
+      [GETTER, setter({ calls: ["register"], skeleton: ["ref:register"] }), REGISTER],
+      { ruby: [method("owner")], ts: [method("owner", { skeleton: ["if"] })] },
+    );
+    expect(
+      arms.skeletons
+        .filter((s) => s.rubyName === "owner")
+        .map((s) => [s.rubyOwner, s.tsOwner, s.ts])
+        .sort(),
+    ).toEqual([
+      ["ActiveModel::Naming", "Naming", ["ref:register"]],
+      ["ActiveModel::Pool", "Pool", ["if"]],
+    ]);
+  });
+
+  it("names the writer whose accessor has no body to compare", () => {
+    const { arms } = compare(RUBY, [
+      GETTER,
+      { ...setter({}), calls: undefined, skeleton: undefined },
+      REGISTER,
+    ]);
+    expect(arms.unpairedWriters).toMatchObject([
+      { package: PKG, rubyName: "owner=", tsName: "owner", reason: "the accessor has no body" },
+    ]);
+  });
+});
+
+describe("unpairedWriters", () => {
+  const refusal: UnpairedWriter = {
+    rubyFile: "a.rb",
+    rubyName: "x=",
+    rubyModule: "A",
+    tsFile: "a.ts",
+    tsName: "x",
+    reason: "the accessor has no body",
+  };
+
+  it("drops a refusal another owner's pair answers, and repeats", () => {
+    const pair = { ...refusal, ruby: [], ts: [] } as CallSkeleton;
+    expect(unpairedWriters([refusal], [pair])).toEqual([]);
+    expect(unpairedWriters([refusal, { ...refusal, rubyModule: "B" }], [])).toEqual([refusal]);
+  });
+});

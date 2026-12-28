@@ -941,9 +941,9 @@ jobs:
         run: |
           suites=$(jq -r '.tree[]' scripts/ci/repo-checks-suites.json)
           pnpm vitest run $suites
-      - name: API reference lists every published package, and Pages runs for every file it compiles
+      - name: API reference and /loves-rails list every published package, and Pages runs for every file it compiles
         if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.build
-        run: pnpm --filter @blazetrails/website exec vitest run scripts/api-frameworks.test.ts scripts/package-projects.test.ts
+        run: pnpm --filter @blazetrails/website exec vitest run scripts/api-frameworks.test.ts scripts/ecosystems.test.ts scripts/package-projects.test.ts
       - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.narrow
         run: >
           pnpm vitest run

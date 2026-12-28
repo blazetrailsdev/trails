@@ -34,6 +34,7 @@ import { readFile } from "fs/promises";
 import { fileURLToPath } from "url";
 import ts from "typescript-5";
 import { OUTPUT_DIR, ROOT_DIR, packageSrcDir } from "./config.js";
+import { bodyNameOf, tsBodyName } from "./include-graph.js";
 import { section, tally } from "./lint-call-mismatches.js";
 import { spliceHelperSkeletons, type SkeletonArtifact, type SkeletonRow } from "./report-arms.js";
 
@@ -69,7 +70,9 @@ function declarationName(node: ts.Node): string | undefined {
     ts.isGetAccessorDeclaration(node) ||
     ts.isSetAccessorDeclaration(node)
   ) {
-    return node.name && !ts.isComputedPropertyName(node.name) ? node.name.getText() : undefined;
+    return node.name && !ts.isComputedPropertyName(node.name)
+      ? tsBodyName(node.name.getText(), ts.isSetAccessorDeclaration(node))
+      : undefined;
   }
   if (
     ts.isPropertyDeclaration(node) ||
@@ -202,12 +205,12 @@ export async function duckTypeRows(artifact: SkeletonArtifact): Promise<Skeleton
     const source = await read(path.join(packageSrcDir(row.package), row.tsFile));
     if (
       source === undefined ||
-      !declaresInstanceofGuard(source, row.tsName, Object.keys(row.tsHelpers ?? {}))
+      !declaresInstanceofGuard(source, bodyNameOf(row), Object.keys(row.tsHelpers ?? {}))
     )
       continue;
     if (
       unported.every((ask) => ask === "ref:acts_like?") &&
-      declaresActsLikeCall(source, row.tsName)
+      declaresActsLikeCall(source, bodyNameOf(row))
     )
       continue;
     rows.push(row);
@@ -227,7 +230,7 @@ export function renderReport(rows: readonly SkeletonRow[], compared: number): st
     section(
       "Pairs",
       rows.map((r): [string, number] => [
-        `${r.package}/${r.tsFile}#${r.tsName}  <-  ${r.rubyFile}#${r.rubyName}`,
+        `${r.package}/${r.tsFile}#${bodyNameOf(r)}  <-  ${r.rubyFile}#${r.rubyName}`,
         r.ruby.filter((t) => DUCK_TESTS.has(t)).length,
       ]),
     ),

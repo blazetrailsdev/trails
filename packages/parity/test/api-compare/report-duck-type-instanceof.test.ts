@@ -103,6 +103,13 @@ describe("report-duck-type-instanceof", () => {
     expect(declaresInstanceofGuard(source, "castValue")).toBe(true);
   });
 
+  it("keeps a getter's guard off its setter", () => {
+    const source =
+      "class C { get v() { return this.x instanceof Date; } set v(x) { this.x = x; } }";
+    expect(declaresInstanceofGuard(source, "v")).toBe(true);
+    expect(declaresInstanceofGuard(source, "v=")).toBe(false);
+  });
+
   it("renders the pair against its Rails method", () => {
     const out = renderReport([row(["ref:respond_to?"], [])], 1);
     expect(out).toContain("1 pair(s) of 1");

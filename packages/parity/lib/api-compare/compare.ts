@@ -166,6 +166,9 @@ import { isSourceUnported } from "@blazetrails/parity/unported-files";
 import {
   buildIncludeGraph,
   includeGraphCallSets,
+  bodyNameOf,
+  tsBodyName,
+  tsMemberOf,
   includeGraphEntities,
   includeGraphHosts,
   type GraphEntity,
@@ -1977,6 +1980,35 @@ interface CallResult {
   skeletons: CallSkeleton[];
   /** `@inventedArm` tags on a declaration no skeleton row was written for. */
   uncomparedArmTags: StaleCallTag[];
+  unpairedWriters: UnpairedWriter[];
+}
+
+/** A Ruby `x=` with a body, matched to a `set x` accessor it could not be
+ *  compared with, and why. */
+export interface UnpairedWriter {
+  rubyFile: string;
+  rubyName: string;
+  rubyModule: string;
+  tsFile: string;
+  tsName: string;
+  reason: string;
+}
+
+/** The refusals no skeleton answers: one Ruby writer is tried once per owner
+ *  declaring it, and a pair made for any of them compares the accessor. */
+export function unpairedWriters(
+  refused: readonly UnpairedWriter[],
+  skeletons: readonly CallSkeleton[],
+): UnpairedWriter[] {
+  const key = (r: { rubyFile: string; rubyName: string; tsFile: string; tsName: string }) =>
+    [r.rubyFile, r.rubyName, r.tsFile, r.tsName].join("\0");
+  const paired = new Set(skeletons.map(key));
+  const seen = new Set<string>();
+  return refused.filter((r) => {
+    if (paired.has(key(r)) || seen.has(key(r))) return false;
+    seen.add(key(r));
+    return true;
+  });
 }
 
 /**
@@ -2005,6 +2037,8 @@ export interface CallSkeleton {
   rubySeat?: OwnerSeat;
   tsFile: string;
   tsName: string;
+  /** See `CallMismatch.tsWriter`. */
+  tsWriter?: true;
   /** The TS class the pair resolved to; `""` is a top-level function. */
   tsOwner?: string;
   ruby: string[];
@@ -2075,6 +2109,8 @@ export interface SuppressedCall {
   tsClass?: string;
   /** See `CallMismatch.tsDeclFile`. */
   tsDeclFile?: string;
+  /** See `CallMismatch.tsWriter`. */
+  tsWriter?: true;
   call: string;
   /** The tag's reason, carried so the report can group the receipts by the
    *  permanence claim it opens with (RFC 0099). `""` when the artifact the
@@ -2134,8 +2170,9 @@ export function callTagKey(tsFile: string, tsClass: string, tsName: string): str
  *     `variant` reader's argument-less `ArrayInquirer.new` (`:100`) held to the
  *     error `variant=` raises (`:96`). Keep only the owners whose writer-ness
  *     matches the Ruby method's, so a writer pairs with the `set` accessor and
- *     a reader never does (RFC 0108). Runs first: the Ruby class's own short
- *     name (step 1) names the class the accessor sits on either way.
+ *     a reader never does (RFC 0108). An owner of both halves answers for
+ *     both. Runs first: the Ruby class's own short name (step 1) names the
+ *     class the accessor sits on either way.
  *
  *  4. one BODY declared twice. The trails mixin convention (docs/porting/modules.md "Module
  *     mixins") exports a top-level function and re-exports the very same
@@ -2756,14 +2793,18 @@ const RUBY_WRITER_NAME = /^[A-Za-z_]\w*=$/;
  * body and every call the writer makes reads as missing (`current_scope=` →
  * `currentScope`, losing `set_current_scope`). A reader body is not the
  * writer's counterpart at all, so record nothing.
+ *
+ * `tsNameIsWriter` says the file also declares the bare name as a `set`
+ * accessor, whose body is the writer's counterpart (see {@link tsBodyName}).
  */
 export function writerPairedWithReader(
   rubyName: string,
   tsName: string,
   siblingRubyNames: ReadonlySet<string>,
+  tsNameIsWriter: boolean,
   conventions: Conventions = TRAILS_CONVENTIONS,
 ): boolean {
-  if (!rubyName.endsWith("=")) return false;
+  if (!rubyName.endsWith("=") || tsNameIsWriter) return false;
   const base = rubyName.slice(0, -1);
   if (!siblingRubyNames.has(base)) return false;
   return (rubyMethodToTs(base, undefined, undefined, conventions) ?? []).includes(tsName);
@@ -3008,17 +3049,18 @@ export function staleCallTags(
 ): StaleCallTag[] {
   const out: StaleCallTag[] = [];
   for (const [tsFile, byName] of tagsByFileName) {
-    for (const [tsName, byClass] of byName) {
+    for (const [bodyName, byClass] of byName) {
+      const { tsName, ...tsWriter } = tsMemberOf(bodyName);
       for (const [tsClass, calls] of byClass) {
-        const anyOwner = tsClass === "" ? usedForAnyOwner(used, tsFile, tsName) : undefined;
+        const anyOwner = tsClass === "" ? usedForAnyOwner(used, tsFile, bodyName) : undefined;
         const hit =
           anyOwner ??
-          used.get(callTagKey(tsFile, tsClass, tsName)) ??
-          used.get(callTagKey(tsFile, "*", tsName));
+          used.get(callTagKey(tsFile, tsClass, bodyName)) ??
+          used.get(callTagKey(tsFile, "*", bodyName));
         if (hit === undefined) continue;
         const tsDeclFile = declFileFor(declFileByFileNameOwner, tsFile, tsName, tsClass);
         for (const call of calls.keys()) {
-          if (!hit.has(call)) out.push({ tsFile, tsClass, tsDeclFile, tsName, call });
+          if (!hit.has(call)) out.push({ tsFile, tsClass, tsDeclFile, tsName, ...tsWriter, call });
         }
       }
     }
@@ -3049,31 +3091,41 @@ export function uncomparedCallTags(
   const compared = new Set<string>();
   const candidates = new Map<string, StaleCallTag[]>();
   for (const [tsFile, byName] of tagsByFileName) {
-    for (const [tsName, byClass] of byName) {
+    for (const [bodyName, byClass] of byName) {
+      const { tsName, ...tsWriter } = tsMemberOf(bodyName);
       for (const [tsClass, calls] of byClass) {
         const tsDeclFile = declFileFor(declFileByFileNameOwner, tsFile, tsName, tsClass);
-        const anyOwner = tsClass === "" ? usedForAnyOwner(used, tsFile, tsName) : undefined;
+        const anyOwner = tsClass === "" ? usedForAnyOwner(used, tsFile, bodyName) : undefined;
         const hit =
           anyOwner ??
-          used.get(callTagKey(tsFile, tsClass, tsName)) ??
-          used.get(callTagKey(tsFile, "*", tsName));
-        const view = tsDeclFile === undefined ? undefined : callTagKey(tsDeclFile, "", tsName);
+          used.get(callTagKey(tsFile, tsClass, bodyName)) ??
+          used.get(callTagKey(tsFile, "*", bodyName));
+        const view = tsDeclFile === undefined ? undefined : callTagKey(tsDeclFile, "", bodyName);
         if (hit !== undefined) {
-          compared.add(view ?? callTagKey(tsFile, tsClass, tsName));
+          compared.add(view ?? callTagKey(tsFile, tsClass, bodyName));
           continue;
         }
-        if (tsDeclFile !== undefined && tagsByFileName.get(tsDeclFile)?.has(tsName)) continue;
-        const key = view ?? callTagKey(tsFile, tsClass, tsName);
+        if (tsDeclFile !== undefined && tagsByFileName.get(tsDeclFile)?.has(bodyName)) continue;
+        const key = view ?? callTagKey(tsFile, tsClass, bodyName);
         if (candidates.has(key)) continue;
         candidates.set(
           key,
-          [...calls.keys()].map((call) => ({ tsFile, tsClass, tsDeclFile, tsName, call })),
+          [...calls.keys()].map((call) => ({
+            tsFile,
+            tsClass,
+            tsDeclFile,
+            tsName,
+            ...tsWriter,
+            call,
+          })),
         );
       }
     }
   }
   const out = [...candidates]
-    .filter(([key, [t]]) => !compared.has(key) && !compared.has(callTagKey(t.tsFile, "", t.tsName)))
+    .filter(
+      ([key, [t]]) => !compared.has(key) && !compared.has(callTagKey(t.tsFile, "", bodyNameOf(t))),
+    )
     .flatMap(([, tags]) => tags);
   return out.sort((a, b) =>
     `${a.tsFile} ${a.tsClass} ${a.tsName} ${a.call}` <
@@ -3101,6 +3153,8 @@ export interface StaleCallTag {
    *  `CallMismatch.tsDeclFile`. */
   tsDeclFile?: string;
   tsName: string;
+  /** See `CallMismatch.tsWriter`. */
+  tsWriter?: true;
   call: string;
 }
 
@@ -3202,6 +3256,9 @@ interface CallMismatch {
    *  `cache/store.ts` while the row stays keyed `cache.ts`. Absent when the
    *  declaration is in `tsFile` itself. See `declFileFor`. */
   tsDeclFile?: string;
+  /** Set when the pair is a `set` accessor's body, which shares `tsName` with
+   *  its getter (see `tsBodyName`). `parity:api:build` mints on that half alone. */
+  tsWriter?: true;
   missing: string[];
   /** The Ruby body's `callReceivers` (RFC 0129) for the flagged calls alone —
    *  what the ruby-compat report (report-ruby-compat.ts) reads to tell which
@@ -3223,6 +3280,8 @@ interface CallArgMismatch {
   tsFile: string;
   rubyName: string;
   tsName: string;
+  /** See `CallMismatch.tsWriter`. */
+  tsWriter?: true;
   call: string;
   class: CallArgClass;
   rubyArgs: string[];
@@ -5078,6 +5137,7 @@ function compareUnder(
     // owners) — the port's spelling of Ruby's `name=` writer, so
     // `resolveTsOwner` can keep a Ruby reader off it (RFC 0108).
     const tsWriterOwnersByFileName = new Map<string, Map<string, Set<string>>>();
+    const tsReaderOwnersByFileName = new Map<string, Map<string, Set<string>>>();
     // (file → name → owners) split by declaration shape — see `MethodInfo.bodyless`
     // and `ownersWithBodies`.
     const tsBodylessOwnersByFileName = new Map<string, Map<string, Set<string>>>();
@@ -5112,6 +5172,10 @@ function compareUnder(
         [...entity.instanceMethods, ...entity.classMethods].map((method) => method.name),
       ),
     );
+    const isTsWriter = (tsFile: string, tsName: string): boolean =>
+      tsWriterOwnersByFileName.get(tsFile)?.has(tsName) === true;
+    const pairedBodyName = (rubyName: string, tsName: string, tsFile: string): string =>
+      tsBodyName(tsName, RUBY_WRITER_NAME.test(rubyName) && isTsWriter(tsFile, tsName));
     const portedWithArgsSigs = (tsFile: string, name: string): ParamInfo[][] =>
       resolvePortedWithArgsSigs(
         tsParamsByFileNameInPkg,
@@ -5202,6 +5266,10 @@ function compareUnder(
           const writerOwners = tsWriterOwnersByFileName.get(file) ?? new Map<string, Set<string>>();
           writerOwners.set(m.name, (writerOwners.get(m.name) ?? new Set<string>()).add(owner));
           tsWriterOwnersByFileName.set(file, writerOwners);
+        } else {
+          const readerOwners = tsReaderOwnersByFileName.get(file) ?? new Map<string, Set<string>>();
+          readerOwners.set(m.name, (readerOwners.get(m.name) ?? new Set<string>()).add(owner));
+          tsReaderOwnersByFileName.set(file, readerOwners);
         }
       }
       if (scope === "package") {
@@ -5235,11 +5303,12 @@ function compareUnder(
         ]);
         tsBlockSigsByFileOwnerName.set(file, byOwner);
       }
+      const bodyName = tsBodyName(m.name, m.writer === true);
       if (m.missingRailsCalls !== undefined) {
         recordTaggedCalls(
           tsMissingCallTagsByFileName,
           file,
-          m.name,
+          bodyName,
           owner,
           m.missingRailsCalls,
           m.missingRailsCallReasons,
@@ -5250,7 +5319,7 @@ function compareUnder(
         recordTaggedCalls(
           tsMissingArgTagsByFileName,
           file,
-          m.name,
+          bodyName,
           owner,
           m.missingRailsArgs,
           m.missingRailsArgsReasons,
@@ -5261,7 +5330,7 @@ function compareUnder(
         recordTaggedCalls(
           tsMissingNameTagsByFileName,
           file,
-          m.name,
+          bodyName,
           owner,
           m.missingRailsNames,
           undefined,
@@ -5272,7 +5341,7 @@ function compareUnder(
         recordTaggedCalls(
           tsInventedArmTagsByFileName,
           file,
-          m.name,
+          bodyName,
           owner,
           [...new Set(m.inventedArms)],
           Object.fromEntries(
@@ -5303,58 +5372,58 @@ function compareUnder(
       // The by-NAME pools stay dep-wide (RFC 0126).
       if (m.callSeq !== undefined && scope === "package") {
         const byName = tsCallSeqByFileName.get(file) ?? new Map<string, string[][]>();
-        byName.set(m.name, [...(byName.get(m.name) ?? []), m.callSeq]);
+        byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.callSeq]);
         tsCallSeqByFileName.set(file, byName);
       }
       if (m.callArgs !== undefined && scope === "package") {
         const byName = tsCallArgsByFileName.get(file) ?? new Map<string, CallSite[][]>();
-        byName.set(m.name, [...(byName.get(m.name) ?? []), m.callArgs]);
+        byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.callArgs]);
         tsCallArgsByFileName.set(file, byName);
         const byOwner =
           tsCallArgsByFileNameOwner.get(file) ?? new Map<string, Map<string, CallSite[][]>>();
-        const sets = byOwner.get(m.name) ?? new Map<string, CallSite[][]>();
+        const sets = byOwner.get(bodyName) ?? new Map<string, CallSite[][]>();
         sets.set(owner, [...(sets.get(owner) ?? []), m.callArgs]);
-        byOwner.set(m.name, sets);
+        byOwner.set(bodyName, sets);
         tsCallArgsByFileNameOwner.set(file, byOwner);
       }
       if (m.skeleton !== undefined && scope === "package") {
         const byName = tsSkeletonByFileName.get(file) ?? new Map<string, string[][]>();
-        byName.set(m.name, [...(byName.get(m.name) ?? []), m.skeleton]);
+        byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.skeleton]);
         tsSkeletonByFileName.set(file, byName);
         const owners = tsSkeletonOwnersByFileName.get(file) ?? new Map<string, Set<string>>();
-        owners.set(m.name, (owners.get(m.name) ?? new Set<string>()).add(owner));
+        owners.set(bodyName, (owners.get(bodyName) ?? new Set<string>()).add(owner));
         tsSkeletonOwnersByFileName.set(file, owners);
         const bodiesByName =
           tsSkeletonBodiesByFileName.get(file) ?? new Map<string, SkeletonBodies>();
-        const bodies = bodiesByName.get(m.name) ?? new Map();
+        const bodies = bodiesByName.get(bodyName) ?? new Map();
         recordSkeletonBody(bodies, `${m.file ?? file}:${m.line}`, owner, m.skeleton);
-        bodiesByName.set(m.name, bodies);
+        bodiesByName.set(bodyName, bodies);
         tsSkeletonBodiesByFileName.set(file, bodiesByName);
       }
       if (m.localSkeleton !== undefined && scope === "package") {
         const byName = tsLocalSkeletonByFileName.get(file) ?? new Map<string, string[][]>();
-        byName.set(m.name, [...(byName.get(m.name) ?? []), m.localSkeleton]);
+        byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.localSkeleton]);
         tsLocalSkeletonByFileName.set(file, byName);
       }
       if (m.calls !== undefined) {
         if (scope === "package") {
           const byName = tsCallsByFileName.get(file) ?? new Map<string, string[][]>();
-          byName.set(m.name, [...(byName.get(m.name) ?? []), m.calls]);
+          byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.calls]);
           tsCallsByFileName.set(file, byName);
           const byOwner =
             tsCallsByFileNameOwner.get(file) ?? new Map<string, Map<string, string[][]>>();
-          const sets = byOwner.get(m.name) ?? new Map<string, string[][]>();
+          const sets = byOwner.get(bodyName) ?? new Map<string, string[][]>();
           sets.set(owner, [...(sets.get(owner) ?? []), m.calls]);
-          byOwner.set(m.name, sets);
+          byOwner.set(bodyName, sets);
           tsCallsByFileNameOwner.set(file, byOwner);
         }
         const { calls, negated } = partitionNegatedCalls(m.calls);
-        const union = tsCallsByName.get(m.name) ?? new Set<string>();
+        const union = tsCallsByName.get(bodyName) ?? new Set<string>();
         for (const c of calls) union.add(c);
-        tsCallsByName.set(m.name, union);
-        const negatedUnion = tsNegatedCallsByName.get(m.name) ?? new Set<string>();
+        tsCallsByName.set(bodyName, union);
+        const negatedUnion = tsNegatedCallsByName.get(bodyName) ?? new Set<string>();
         for (const c of negated) negatedUnion.add(c);
-        tsNegatedCallsByName.set(m.name, negatedUnion);
+        tsNegatedCallsByName.set(bodyName, negatedUnion);
       }
     };
 
@@ -5654,6 +5723,7 @@ function compareUnder(
     // its receipts carry a permanence claim and are a population of their own.
     const suppressedArgCalls: SuppressedCall[] = [];
     const callSkeletons: CallSkeleton[] = [];
+    const refusedWriters: UnpairedWriter[] = [];
     let callArgsCompared = 0;
     const callArgsSkipped = emptySkipTally();
     const callArgMismatches: CallArgMismatch[] = [];
@@ -5995,6 +6065,7 @@ function compareUnder(
             tsStaticOwnersByFileName.get(tsFile)?.get(tsName),
             tsInstanceOwnersByFileName.get(tsFile)?.get(tsName),
           );
+        const rubyIsWriter = RUBY_WRITER_NAME.test(rubyName);
         const rubyOwners = rubyOwnersByName.get(rubyName);
         const rubySeats = new Set([...(rubyOwners ?? [])].map(rubySeatOf));
         const bothLevels =
@@ -6020,10 +6091,16 @@ function compareUnder(
           seatOf,
           rubySeat,
           rubySeats,
-          callSetOf: (tsOwner) => tsCallsByFileNameOwner.get(tsFile)?.get(tsName)?.get(tsOwner),
+          callSetOf: (tsOwner) =>
+            tsCallsByFileNameOwner
+              .get(tsFile)
+              ?.get(pairedBodyName(rubyName, tsName, tsFile))
+              ?.get(tsOwner),
           writerOf: (tsOwner) =>
-            tsWriterOwnersByFileName.get(tsFile)?.get(tsName)?.has(tsOwner) ?? false,
-          rubyIsWriter: RUBY_WRITER_NAME.test(rubyName),
+            tsWriterOwnersByFileName.get(tsFile)?.get(tsName)?.has(tsOwner) === true &&
+            (rubyIsWriter ||
+              tsReaderOwnersByFileName.get(tsFile)?.get(tsName)?.has(tsOwner) !== true),
+          rubyIsWriter,
         });
         const tsSeat = tsClass === undefined ? undefined : seatOf(tsClass);
         const ambiguous =
@@ -6153,6 +6230,18 @@ function compareUnder(
           : null) ??
         rubyCallToTsForReceivers(rc, pkg, receivers, rubyFileDefinesInstanceNew, conventions);
 
+      const refuseWriterPair = (
+        rubyName: string,
+        tsName: string,
+        tsFile: string,
+        rubyModule: string,
+        reason: string,
+      ): void => {
+        if (!RUBY_WRITER_NAME.test(rubyName) || !isTsWriter(tsFile, tsName)) return;
+        if (rubySkeletonByName.get(rubyName) === undefined) return;
+        refusedWriters.push({ rubyFile, rubyName, rubyModule, tsFile, tsName, reason });
+      };
+
       const checkCalls = (
         rubyName: string,
         tsName: string,
@@ -6182,6 +6271,7 @@ function compareUnder(
         // Returning early here keyed the denominator on the RUBY side alone, so
         // converging a false-positive class read as LOST coverage (RFC 0108).
         const rubyCalls = dropWeakCalls(rubyOwned?.calls, rubyOwned?.weak);
+        const bodyName = pairedBodyName(rubyName, tsName, tsFile);
         const { tsClass, ambiguous, tsOwners } = resolveOwner(
           rubyName,
           tsName,
@@ -6189,21 +6279,24 @@ function compareUnder(
           rubyModule,
           level,
         );
-        if (ambiguous && segments.length < 2) return;
+        const refuse = (reason: string): void =>
+          refuseWriterPair(rubyName, tsName, tsFile, rubyModule, reason);
+        if (ambiguous && segments.length < 2) return refuse("several owners declare the accessor");
         if (
           ownerRecordsNothing(
             tsCallsByFileNameOwner,
             tsFile,
-            tsName,
+            bodyName,
             tsClass,
             tsOwners,
             tsBodylessOwnersByFileName.get(tsFile)?.get(tsName),
           )
         ) {
-          return;
+          return refuse("the owner the pair resolves to declares no such accessor");
         }
-        const tsCandidateSets = tsCallsByFileName.get(tsFile)?.get(tsName);
-        if (!tsCandidateSets || tsCandidateSets.length === 0) return;
+        const tsCandidateSets = tsCallsByFileName.get(tsFile)?.get(bodyName);
+        if (!tsCandidateSets || tsCandidateSets.length === 0)
+          return refuse("the accessor has no body");
         // Helper extraction / delegation transparency: the body is compared
         // against the calls of the same-file helpers it reaches, and a one-line
         // forwarder against the method it forwards to (see effectiveTsCalls).
@@ -6211,20 +6304,20 @@ function compareUnder(
         const sameFile = sameFilePartition(tsFile);
         const sameFileCalls = (n: string) => sameFile.get(n)?.calls;
         const reached = reachedSameFileMethods(
-          tsName,
+          bodyName,
           own.calls,
           sameFileCalls,
           SAME_FILE_CLOSURE_DEPTH,
-          (n) => (n === tsName ? own.foreignReads : sameFile.get(n)?.foreignReads),
+          (n) => (n === bodyName ? own.foreignReads : sameFile.get(n)?.foreignReads),
         );
         const effective = effectiveTsCalls(
-          tsName,
+          bodyName,
           own.calls,
           (n) => tsCallsByName.get(n),
           sameFileCalls,
           reached,
         );
-        const graphCalls = includeGraphCalls(tsFile, tsName);
+        const graphCalls = includeGraphCalls(tsFile, bodyName);
         const tsCalls =
           graphCalls.calls.size === 0 ? effective : new Set([...effective, ...graphCalls.calls]);
         // A body compared against a helper's calls inherits its negated ones
@@ -6236,8 +6329,8 @@ function compareUnder(
           for (const c of sameFile.get(n)?.negated ?? []) negatedTsCalls.add(c);
           for (const c of sameFile.get(n)?.nativeForms ?? []) tsNativeForms.add(c);
         }
-        if (isDelegatingWrapper(tsName, own.calls)) {
-          for (const c of tsNegatedCallsByName.get(tsName) ?? []) negatedTsCalls.add(c);
+        if (isDelegatingWrapper(bodyName, own.calls)) {
+          for (const c of tsNegatedCallsByName.get(bodyName) ?? []) negatedTsCalls.add(c);
         }
         for (const c of graphCalls.negated) negatedTsCalls.add(c);
         for (const c of graphCalls.nativeForms) tsNativeForms.add(c);
@@ -6297,17 +6390,17 @@ function compareUnder(
                 ...new Set(
                   [
                     ...(skeletonsByOwner(
-                      tsSkeletonBodiesByFileName.get(mirrorFile)?.get(tsName),
+                      tsSkeletonBodiesByFileName.get(mirrorFile)?.get(bodyName),
                     )?.values() ?? []),
                   ].flat(),
                 ),
               ];
         const skeletonFile = mirrored.length === 1 ? mirrorFile : tsFile;
         const tsSkeletonsByOwner = skeletonsByOwner(
-          tsSkeletonBodiesByFileName.get(skeletonFile)?.get(tsName),
+          tsSkeletonBodiesByFileName.get(skeletonFile)?.get(bodyName),
         );
         const tsSkeletons = skeletonsOfOwner(
-          tsSkeletonByFileName.get(skeletonFile)?.get(tsName),
+          tsSkeletonByFileName.get(skeletonFile)?.get(bodyName),
           tsSkeletonsByOwner,
           tsClass,
         );
@@ -6316,9 +6409,9 @@ function compareUnder(
           tsSkeletons?.length === 1 &&
           !skeletonIsAnotherOwners(
             tsClass !== undefined &&
-              tsCallsByFileNameOwner.get(skeletonFile)?.get(tsName)?.get(tsClass) !== undefined,
+              tsCallsByFileNameOwner.get(skeletonFile)?.get(bodyName)?.get(tsClass) !== undefined,
             tsClass,
-            tsSkeletonOwnersByFileName.get(skeletonFile)?.get(tsName),
+            tsSkeletonOwnersByFileName.get(skeletonFile)?.get(bodyName),
           )
         ) {
           const tsSkeletonOf = (name: string) => {
@@ -6327,18 +6420,18 @@ function compareUnder(
             const local = tsLocalSkeletonByFileName.get(skeletonFile)?.get(name);
             return local?.length === 1 ? local[0] : undefined;
           };
-          const localSets = tsLocalSkeletonByFileName.get(skeletonFile)?.get(tsName);
+          const localSets = tsLocalSkeletonByFileName.get(skeletonFile)?.get(bodyName);
           const tsOwnNameDelegate = localSets?.length === 1 ? localSets[0] : undefined;
           const tsFolded = foldSkeletonTokens(tsSkeletons[0], "ts", rubySkeleton);
           const armTags = tagsForOwner(
-            tsInventedArmTagsByFileName.get(skeletonFile)?.get(tsName),
+            tsInventedArmTagsByFileName.get(skeletonFile)?.get(bodyName),
             tsClass,
             tsBodylessOwnersByFileName.get(skeletonFile)?.get(tsName),
           );
           seedComparedTagKey(
             armTagsUsed,
             armTags,
-            callTagKey(skeletonFile, tsClass ?? "*", tsName),
+            callTagKey(skeletonFile, tsClass ?? "*", bodyName),
           );
           callSkeletons.push({
             rubyFile,
@@ -6346,7 +6439,7 @@ function compareUnder(
             rubyOwner: rubyModule,
             rubySeat: level,
             tsFile: skeletonFile,
-            tsName,
+            ...tsMemberOf(bodyName),
             ...(tsClass !== undefined ? { tsOwner: tsClass } : {}),
             ruby: foldSkeletonTokens(rubySkeleton, "ruby", tsFolded),
             ts: tsFolded,
@@ -6357,7 +6450,7 @@ function compareUnder(
               "ruby",
             ),
             tsHelpers: sameFileHelperSkeletons(
-              tsName,
+              bodyName,
               tsSkeletons[0],
               tsSkeletonOf,
               "ts",
@@ -6371,10 +6464,12 @@ function compareUnder(
                 }
               : {}),
           });
+        } else if (rubySkeleton !== undefined) {
+          refuse("the file holds no one body for the accessor");
         }
-        const seqSets = tsCallSeqByFileName.get(tsFile)?.get(tsName);
+        const seqSets = tsCallSeqByFileName.get(tsFile)?.get(bodyName);
         const ordered: string[] = [];
-        if (seqSets?.length === 1 && !isDelegatingWrapper(tsName, own.calls)) {
+        if (seqSets?.length === 1 && !isDelegatingWrapper(bodyName, own.calls)) {
           ordered.push(
             ...reorderedCalls(
               rubyName,
@@ -6393,19 +6488,26 @@ function compareUnder(
           );
         }
         const tags = tagsForOwner(
-          tsMissingCallTagsByFileName.get(tsFile)?.get(tsName),
+          tsMissingCallTagsByFileName.get(tsFile)?.get(bodyName),
           tsClass,
           tsBodylessOwnersByFileName.get(tsFile)?.get(tsName),
         );
         const tsDeclFile = declFileFor(tsDeclFileByFileNameOwner, tsFile, tsName, tsClass);
         let flagged = [...missing, ...ordered];
         if (tags !== undefined && tags.size > 0) {
-          const tagKey = callTagKey(tsFile, tsClass ?? "*", tsName);
+          const tagKey = callTagKey(tsFile, tsClass ?? "*", bodyName);
           const used = callTagsUsed.get(tagKey) ?? callTagsUsed.set(tagKey, new Set()).get(tagKey)!;
           const applied = applyCallTags(flagged, tags, used);
           flagged = applied.kept;
           for (const s of applied.suppressed) {
-            suppressedCalls.push({ tsFile, rubyName, tsName, tsClass, tsDeclFile, ...s });
+            suppressedCalls.push({
+              tsFile,
+              rubyName,
+              tsClass,
+              tsDeclFile,
+              ...tsMemberOf(bodyName),
+              ...s,
+            });
           }
         }
         if (flagged.length === 0) return;
@@ -6419,7 +6521,7 @@ function compareUnder(
           rubyFile,
           tsFile,
           rubyName,
-          tsName,
+          ...tsMemberOf(bodyName),
           tsClass,
           tsDeclFile,
           missing: flagged,
@@ -6471,6 +6573,7 @@ function compareUnder(
         // Two overloads/overrides under one (file, name) give no ground for
         // choosing whose call sites the Ruby ones pair against — as for a
         // skeleton record, only an unambiguous TS body compares.
+        const bodyName = pairedBodyName(rubyName, tsName, tsFile);
         const { tsClass, ambiguous, tsOwners } = resolveOwner(
           rubyName,
           tsName,
@@ -6483,7 +6586,7 @@ function compareUnder(
           ownerRecordsNothing(
             tsCallArgsByFileNameOwner,
             tsFile,
-            tsName,
+            bodyName,
             tsClass,
             tsOwners,
             tsBodylessOwnersByFileName.get(tsFile)?.get(tsName),
@@ -6495,7 +6598,7 @@ function compareUnder(
           tsCallArgsByFileNameOwner,
           tsCallArgsByFileName,
           tsFile,
-          tsName,
+          bodyName,
           tsClass,
         );
         if (tsSites === undefined) return;
@@ -6510,16 +6613,16 @@ function compareUnder(
         if (rubySites.length === 0) return;
         const bodylessOwners = tsBodylessOwnersByFileName.get(tsFile)?.get(tsName);
         const argTags = tagsForOwner(
-          tsMissingArgTagsByFileName.get(tsFile)?.get(tsName),
+          tsMissingArgTagsByFileName.get(tsFile)?.get(bodyName),
           tsClass,
           bodylessOwners,
         );
         const nameTags = tagsForOwner(
-          tsMissingNameTagsByFileName.get(tsFile)?.get(tsName),
+          tsMissingNameTagsByFileName.get(tsFile)?.get(bodyName),
           tsClass,
           bodylessOwners,
         );
-        const tagKey = callTagKey(tsFile, tsClass ?? "*", tsName);
+        const tagKey = callTagKey(tsFile, tsClass ?? "*", bodyName);
         for (const { ruby, ts } of pairCallSites(rubySites, tsSites, conventions)) {
           const result = compareCallArgs(
             ruby,
@@ -6553,7 +6656,7 @@ function compareUnder(
             suppressedArgCalls.push({
               tsFile,
               rubyName,
-              tsName,
+              ...tsMemberOf(bodyName),
               tsClass,
               call: ruby.name,
               reason: argTags.get(ruby.name) ?? "",
@@ -6572,7 +6675,7 @@ function compareUnder(
             rubyModule,
             tsFile,
             rubyName,
-            tsName,
+            ...tsMemberOf(bodyName),
             call: ruby.name,
             class: result.class,
             rubyArgs: result.rubyArgs,
@@ -6620,6 +6723,14 @@ function compareUnder(
         if (!skipCalls) {
           checkCalls(rubyName, tsName, tsFile, rubyModule, level);
           checkCallArgs(rubyName, tsName, tsFile, rubyModule, level);
+        } else {
+          refuseWriterPair(
+            rubyName,
+            tsName,
+            tsFile,
+            rubyModule,
+            "another Ruby definition holds the accessor",
+          );
         }
         checkBody(rubyName, tsName, tsFile);
         if (isArityOverridden(rubyName, rubyFile, conventions)) return;
@@ -6970,7 +7081,13 @@ function compareUnder(
             rubyModule,
             seam ||
               claimedByAnother ||
-              writerPairedWithReader(rubyName, directMatch, siblingRubyNames, conventions),
+              writerPairedWithReader(
+                rubyName,
+                directMatch,
+                siblingRubyNames,
+                isTsWriter(expectedTs, directMatch),
+                conventions,
+              ),
             false,
             level,
             underscoredHostHomonym(directMatch, rubyName, mixinCredit),
@@ -6978,7 +7095,13 @@ function compareUnder(
           if (
             !seam &&
             !claimedByAnother &&
-            !writerPairedWithReader(rubyName, directMatch, siblingRubyNames, conventions)
+            !writerPairedWithReader(
+              rubyName,
+              directMatch,
+              siblingRubyNames,
+              isTsWriter(expectedTs, directMatch),
+              conventions,
+            )
           ) {
             const tsOwners = tsOwnersByFileName.get(expectedTs)?.get(directMatch);
             for (const other of rubyOwnersByName.get(rubyName) ?? []) {
@@ -7098,6 +7221,7 @@ function compareUnder(
                     rubyName,
                     credit.compared.tsName,
                     siblingRubyNames,
+                    isTsWriter(credit.compared.tsFile, credit.compared.tsName),
                     conventions,
                   )),
               false,
@@ -7509,6 +7633,7 @@ function compareUnder(
         ),
         suppressed: suppressedCalls,
         skeletons: callSkeletons,
+        unpairedWriters: unpairedWriters(refusedWriters, callSkeletons),
         uncomparedArmTags: uncomparedCallTags(
           tsInventedArmTagsByFileName,
           armTagsUsed,
@@ -7789,6 +7914,9 @@ function compareUnder(
           skeletons: skeletonsFlat,
           uncomparedArmTags: results.flatMap((r) =>
             r.calls.uncomparedArmTags.map((t) => ({ package: r.package, ...t })),
+          ),
+          unpairedWriters: results.flatMap((r) =>
+            r.calls.unpairedWriters.map((w) => ({ package: r.package, ...w })),
           ),
         },
         null,

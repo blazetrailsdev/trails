@@ -454,7 +454,7 @@ export class Request {
   }
   /** @internal */
   set routes(routes: unknown) {
-    this.env["action_dispatch.routes"] = routes;
+    this.setHeader("action_dispatch.routes", routes);
   }
 
   /** @internal */
@@ -475,7 +475,7 @@ export class Request {
     return this.getHeader(ACTION_DISPATCH_REQUEST_ID) as string | undefined;
   }
   set requestId(id: string | undefined) {
-    this.env[ACTION_DISPATCH_REQUEST_ID] = id;
+    this.setHeader(ACTION_DISPATCH_REQUEST_ID, id);
   }
 
   get uuid(): string | undefined {

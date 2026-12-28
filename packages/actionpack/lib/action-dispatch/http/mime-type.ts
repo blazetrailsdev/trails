@@ -5,7 +5,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { objRespondToMissing, rbInspect } from "@blazetrails/ruby-compat/object";
+import { objRespondToMissing, rbInspect, toS } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
@@ -346,9 +346,8 @@ export class MimeType {
     return LOOKUP.get(string) ?? new MimeType(string);
   }
 
-  static lookupByExtension(extension: string | null): MimeType | undefined {
-    const ext = extension == null ? "" : isSymbol(extension) ? symbolToS(extension) : extension;
-    return EXTENSION_LOOKUP.get(ext);
+  static lookupByExtension(extension: unknown): MimeType | undefined {
+    return EXTENSION_LOOKUP.get(toS(extension));
   }
 
   static registerCallback(callback: (type: MimeType) => void): void {

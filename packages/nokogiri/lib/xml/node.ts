@@ -134,9 +134,7 @@ export class Node {
     this._node = name;
     this.document = document;
     if (document === null) return;
-    let rbNodeCache = nodeCaches.get(document as object);
-    if (rbNodeCache === undefined) nodeCaches.set(document as object, (rbNodeCache = new Map()));
-    rbNodeCache.set(this.pointerId, this);
+    (document as Document).nodeCache.set(this.pointerId, this);
   }
 
   get pointerId(): number {
@@ -733,15 +731,11 @@ export class Node {
     );
     if (!cSelf) return null!;
 
-    Object.assign(this, {
-      _node: Nokogiri.LibXml2!.createNode(cSelf),
-      document: rbNewParentDoc,
-    });
+    (this as { _node: Node["_node"] })._node = Nokogiri.LibXml2!.createNode(cSelf);
+    this.document = rbNewParentDoc;
     nokoXmlDocumentPinNode(cSelf);
 
-    let rbNodeCache = nodeCaches.get(rbNewParentDoc);
-    if (rbNodeCache === undefined) nodeCaches.set(rbNewParentDoc, (rbNodeCache = new Map()));
-    rbNodeCache.set(this.pointerId, this);
+    rbNewParentDoc.nodeCache.set(this.pointerId, this);
     rbNewParentDoc.decorate(this);
 
     return this;
@@ -760,12 +754,12 @@ export class Node {
   }
 
   set children(nodeOrTags: Node | NodeSet | DocumentFragment | string) {
-    const coerced = this.coerce(nodeOrTags);
+    nodeOrTags = this.coerce(nodeOrTags);
     this.children.unlink();
-    if (coerced instanceof NodeSet) {
-      coerced.each((n) => this.addChildNodeAndReparentAttrs(n));
+    if (nodeOrTags instanceof NodeSet) {
+      nodeOrTags.each((n) => this.addChildNodeAndReparentAttrs(n));
     } else {
-      this.addChildNodeAndReparentAttrs(coerced);
+      this.addChildNodeAndReparentAttrs(nodeOrTags);
     }
   }
 
@@ -1319,7 +1313,7 @@ function unlinkWrappedAttrChildren(self: Node, attr: number): void {
   let cur = libxml.XmlTreeCommonStruct.children(attr);
   while (cur) {
     const next = libxml.XmlTreeCommonStruct.next(cur);
-    if (nodeCaches.get(self.document as object)?.has(cur)) {
+    if ((self.document as Document).nodeCache.has(cur)) {
       nokoXmlDocumentPinNode(cur);
       libxml.xmlUnlinkNode(cur);
     }
@@ -1380,8 +1374,17 @@ const HTML_ESCAPES: Record<string, string> = {
   ">": "&gt;",
 };
 
+/** @perf 1.5x — PERMANENT */
+const ATTR_ESCAPES_RE = /[&\u00A0"<>]/;
+/** @perf 1.5x — PERMANENT */
+const TEXT_ESCAPES_RE = /[&\u00A0<>]/;
+
 /** @internal */
 function outputEscapedString(out: string[], start: string, attr: boolean): void {
+  if (!(attr ? ATTR_ESCAPES_RE : TEXT_ESCAPES_RE).test(start)) {
+    out.push(start);
+    return;
+  }
   out.push(start.replace(attr ? /[&\u00A0"<>]/g : /[&\u00A0<>]/g, (ch) => HTML_ESCAPES[ch]));
 }
 
@@ -1728,7 +1731,7 @@ function reparentNodeWith(
 
   if (doc(reparentee) !== doc(pivot) || type(reparentee) === Node.TEXT_NODE) {
     if (type(reparentee) === Node.TEXT_NODE) {
-      nodeCaches.get(reparenteeObj.document as object)?.delete(reparentee);
+      (reparenteeObj.document as Document).nodeCache.delete(reparentee);
     }
 
     const originalNs = XmlNodeStruct.namespace(reparentee);
@@ -1769,10 +1772,8 @@ function reparentNodeWith(
   const reparented = prf(pivot, reparentee);
   if (!reparented) throw new RuntimeError("Could not reparent node");
 
-  Object.assign(reparenteeObj, {
-    _node: libxml.createNode(reparented),
-    document: pivotObj.document,
-  });
+  (reparenteeObj as { _node: Node["_node"] })._node = libxml.createNode(reparented);
+  reparenteeObj.document = pivotObj.document;
   const reparentedObj = nokoXmlNodeWrap(null, reparented, pivotObj.document);
 
   reparentedObj.decorateBang();
@@ -1819,9 +1820,6 @@ export function nokoXmlDocumentUnwrap(rbDocument: Document): object {
 }
 
 /** @internal */
-export const nodeCaches = new WeakMap<object, Map<number, Node | Namespace>>();
-
-/** @internal */
 export function nokoXmlNodeWrap(
   rbClass: { prototype: object } | null,
   cNode: number,
@@ -1834,7 +1832,7 @@ export function nokoXmlNodeWrap(
 
   const nodeHasADocument = rbDocument !== null;
 
-  const rbNode = nodeHasADocument ? nodeCaches.get(rbDocument as object)?.get(cNode) : undefined;
+  const rbNode = nodeHasADocument ? (rbDocument as Document).nodeCache.get(cNode) : undefined;
   if (rbNode !== undefined) return rbNode as Node;
 
   if (rbClass == null) {
@@ -1888,9 +1886,7 @@ export function nokoXmlNodeWrap(
   rbNewNode.document = rbDocument;
 
   if (nodeHasADocument) {
-    let rbNodeCache = nodeCaches.get(rbDocument as object);
-    if (rbNodeCache === undefined) nodeCaches.set(rbDocument as object, (rbNodeCache = new Map()));
-    rbNodeCache.set(cNode, rbNewNode);
+    (rbDocument as Document).nodeCache.set(cNode, rbNewNode);
     (rbDocument as Document).decorate(rbNewNode);
   }
 
@@ -1902,7 +1898,7 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
   const nodeHasADocument = cDocument != null;
 
   let rbNamespace = nodeHasADocument
-    ? (nodeCaches.get(cDocument as object)?.get(cNamespace) as Namespace | undefined)
+    ? ((cDocument as Document).nodeCache.get(cNamespace) as Namespace | undefined)
     : undefined;
   if (rbNamespace !== undefined) return rbNamespace;
 
@@ -1916,9 +1912,7 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
     cDocument,
   );
   if (nodeHasADocument) {
-    let rbNodeCache = nodeCaches.get(cDocument as object);
-    if (rbNodeCache === undefined) nodeCaches.set(cDocument as object, (rbNodeCache = new Map()));
-    rbNodeCache.set(cNamespace, rbNamespace);
+    (cDocument as Document).nodeCache.set(cNamespace, rbNamespace);
   }
 
   return rbNamespace;

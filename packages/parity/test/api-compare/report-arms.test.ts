@@ -252,6 +252,29 @@ describe("renderReport", () => {
     expect(report).toContain("Short-circuit mismatches");
     expect(report).toContain("-or");
   });
+
+  it("names each writer no set accessor was compared for, with the reason", () => {
+    const report = renderReport(
+      {
+        packages: ["activerecord"],
+        skeletons: [],
+        unpairedWriters: [
+          {
+            package: "activerecord",
+            rubyFile: "core.rb",
+            rubyName: "x=",
+            rubyModule: "Core",
+            tsFile: "core.ts",
+            tsName: "x",
+            reason: "the accessor has no body",
+          },
+        ],
+      },
+      20,
+    );
+
+    expect(report).toContain("activerecord/core.rb Core#x= -> core.ts: the accessor has no body");
+  });
 });
 
 function named(tsName: string, ruby: string[], ts: string[]): SkeletonRow {

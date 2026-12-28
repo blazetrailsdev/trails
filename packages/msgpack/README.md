@@ -3,7 +3,8 @@
 A port of Ruby's [`msgpack`](https://github.com/msgpack/msgpack-ruby) gem
 (`vendor/msgpack/v1.8.0`), the gem `ActiveSupport::MessagePack` requires. The
 gem's API is ported by name; [`@msgpack/msgpack`](https://github.com/msgpack/msgpack-javascript)
-is the engine underneath, as `bcryptjs` is for `@blazetrails/bcrypt`.
+is the engine `Packer` encodes with, and `Unpacker` is its own read loop
+([CLAUDE.md](CLAUDE.md)).
 
 The gem is a C extension, so each file mirrors both halves: `packer.ts` is
 `lib/msgpack/packer.rb` plus `ext/msgpack/packer.c`, `packer_class.c` and
@@ -49,44 +50,22 @@ them up on ruby-compat's `rbCArray` and `Hash` seats: `[].to_msgpack` is
 - **Strings.** A JS string packs as `str`; a `Uint8Array` is a binary String
   and packs as `bin`, and `Packer#toS` / `#fullPack` answer one.
 - **Maps.** A plain object or a ruby-compat `Hash` packs as a map. A map
-  unpacks as a plain object, so its keys are Strings or numbers.
+  unpacks as a plain object while every key is a String, and becomes a `Hash` at
+  the first other key.
 
 ## Where the port differs from the gem
 
-Each is tracked by a story in RFC 0184.
-
-- **A recursive ext type unpacks through a child unpacker.** The gem hands the
-  proc the unpacker itself, still positioned in the stream
-  (`ext/msgpack/unpacker.c:364-391`). The engine hands out the ext payload, so
-  the proc gets an `Unpacker` over that payload carrying the same registry and
-  frozen state.
-- **`Unpacker#read` reads the engine's private `Decoder#pos`** to learn how
-  many bytes one object consumed. Story:
-  `msgpack-unpacker-read-loop-the-engine-hides`.
-- **A Symbol packs as the String it is carried by.** `rbObjClass` reads a
-  `":name"` string as a String, so an ext type registered on `rbCSymbol` is
-  never looked up when packing, and `Factory#register_type` has no Symbol arm
-  (`ext/msgpack/factory_class.c:232-239`). `symbol.ts`'s
-  `Symbol.from_msgpack_ext` unpacks one. Story:
-  `msgpack-symbol-ext-packer-arm-and-extended-object-lookup`.
+- **A `":name"` string packs as a Symbol, and a Symbol unpacks as one.** The gem
+  tests the type (`ext/msgpack/packer.c:171`). [CLAUDE.md](CLAUDE.md) has the
+  rule that replaces this. Story: `msgpack-tells-a-symbol-from-colon-text`
+  (RFC 0466).
 - **A `Time` past ±10^8 days from the epoch cannot be built**: `Temporal.Instant`
   holds no such value, so `timestamp_spec.rb`'s `Time.at(-2**63)` and
   `Time.at(2**63 - 1)` examples are skipped, as the gem skips them on JRuby.
   `Timestamp` itself carries the full int64 range.
 - **`write_array_header` / `write_map_header` take an integer.** `NUM2UINT`'s
   `FloatDomainError` for `NaN` is not ported.
-- **`StackError` is never raised, `Unpacker#skip` is absent, and a map never
-  unpacks as a `Hash`.** Each needs a read loop the engine does not expose.
-  A plain object's key is a Symbol's bare name already, so `symbolize_keys`
-  has no key to convert until maps are `Hash`es. Story:
-  `msgpack-unpacker-read-loop-the-engine-hides`.
-- **`Buffer#read` and `#read_all` are absent**, and a `Buffer` writes to its IO
-  on `flush` only, where the gem also flushes when its tail chunk is full
-  (`ext/msgpack/buffer.c:404-417`). Story:
-  `msgpack-buffer-read-and-cruby-buffer-specs`.
 - **`Factory#dup` does not carry `oversized_integer_extension`**, because
   `Factory_dup` (`ext/msgpack/factory_class.c:111-123`) does not copy
   `has_bigint_ext_type`. `Factory#pool` dups an unfrozen factory, so freeze the
   factory first, as the gem needs too.
-- The `factory_spec.rb` tests still unported are
-  `msgpack-factory-spec-remaining-tests`.

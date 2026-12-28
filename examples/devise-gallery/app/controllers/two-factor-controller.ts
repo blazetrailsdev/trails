@@ -29,12 +29,16 @@ export class TwoFactorController extends ApplicationController {
   async update(): Promise<void> {
     const user = (await this.currentTwoFactorUser())!;
     if (user.otp_required_for_login) {
-      await this.redirectTo(this.twoFactorUserRootPath(), { alert: "Two-factor is already on." });
+      await this.redirectTo(this.twoFactorUserRootPath(), {
+        alert: "Two-factor is already on.",
+        flash: { lang: "en" },
+      });
       return;
     }
     if (!(await user.validateAndConsumeOtpBang(this.otpAttempt()))) {
       await this.redirectTo(this.twoFactorUserRootPath(), {
         alert: "That code is wrong, so two-factor is still off. Try the one your app shows now.",
+        flash: { lang: "en" },
       });
       return;
     }
@@ -49,7 +53,10 @@ export class TwoFactorController extends ApplicationController {
   async destroy(): Promise<void> {
     const user = (await this.currentTwoFactorUser())!;
     if (!user.otp_required_for_login) {
-      await this.redirectTo(this.twoFactorUserRootPath(), { alert: "Two-factor is already off." });
+      await this.redirectTo(this.twoFactorUserRootPath(), {
+        alert: "Two-factor is already off.",
+        flash: { lang: "en" },
+      });
       return;
     }
 
@@ -60,6 +67,7 @@ export class TwoFactorController extends ApplicationController {
     if (!isValid) {
       await this.redirectTo(this.twoFactorUserRootPath(), {
         alert: "That code is wrong or used, so two-factor is still on.",
+        flash: { lang: "en" },
       });
       return;
     }
@@ -70,7 +78,10 @@ export class TwoFactorController extends ApplicationController {
       otp_backup_codes: null,
       failed_attempts: 0,
     });
-    await this.redirectTo(this.twoFactorUserRootPath(), { notice: "Two-factor is off." });
+    await this.redirectTo(this.twoFactorUserRootPath(), {
+      notice: "Two-factor is off.",
+      flash: { lang: "en" },
+    });
   }
 
   /** The log hides this parameter, since its name contains `otp`. */

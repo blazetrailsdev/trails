@@ -16,7 +16,8 @@ import * as path from "path";
 import { readFile } from "fs/promises";
 import { fileURLToPath } from "url";
 import { OUTPUT_DIR, ROOT_DIR } from "./config.js";
-import type { CallSkeleton } from "./compare.js";
+import type { CallSkeleton, UnpairedWriter } from "./compare.js";
+import { bodyNameOf } from "./include-graph.js";
 
 import { parseTop, section, tally } from "./lint-call-mismatches.js";
 
@@ -36,7 +37,15 @@ export interface SkeletonArtifact {
   packages: string[];
   skeletons: SkeletonRow[];
   /** `@inventedArm` tags on a declaration no skeleton row was written for. */
-  uncomparedArmTags?: { package: string; tsFile: string; tsName: string; call: string }[];
+  uncomparedArmTags?: {
+    package: string;
+    tsFile: string;
+    tsName: string;
+    tsWriter?: true;
+    call: string;
+  }[];
+  /** Ruby writers with a body whose `set` accessor no skeleton row was written for. */
+  unpairedWriters?: ({ package: string } & UnpairedWriter)[];
 }
 
 /**
@@ -428,7 +437,7 @@ function pairLine(row: ArmMismatch): string {
     ...(row.kind === "order" ? [`${row.rubyArms.join(" ")} -> ${row.tsArms.join(" ")}`] : []),
     ...(row.raiseClasses ?? []),
   ].join(" ");
-  return `${row.package}/${row.tsFile}#${row.tsName}  ${row.kind}  ${delta}`;
+  return `${row.package}/${row.tsFile}#${bodyNameOf(row)}  ${row.kind}  ${delta}`;
 }
 
 export function renderReport(
@@ -445,6 +454,9 @@ export function renderReport(
     filter,
   );
   const shortCircuits = skeletons.flatMap((s) => compareShortCircuits(s) ?? []);
+  const unpaired = (artifact.unpairedWriters ?? []).filter(
+    (w) => filter.package === undefined || w.package === filter.package,
+  );
   const files = new Set(rows.map((r) => `${r.package} ${r.tsFile}`)).size;
   return [
     `call-skeleton arms report: ${rows.length} mismatched pair(s) across ${files} file(s), ` +
@@ -495,7 +507,7 @@ export function renderReport(
     section(
       "Short-circuit mismatches",
       shortCircuits.map((r): [string, number] => [
-        `${r.package}/${r.tsFile}#${r.tsName}  ` +
+        `${r.package}/${r.tsFile}#${bodyNameOf(r)}  ` +
           [...r.missing.map((t) => `-${t}`), ...r.invented.map((t) => `+${t}`)].join(" "),
         r.missing.length + r.invented.length,
       ]),
@@ -505,6 +517,14 @@ export function renderReport(
     section(
       "Mismatched pairs",
       rows.map((r): [string, number] => [pairLine(r), r.missing.length + r.invented.length]),
+      top,
+    ),
+    section(
+      "Writers no `set` accessor was compared for",
+      unpaired.map((w): [string, number] => [
+        `${w.package}/${w.rubyFile} ${w.rubyModule}#${w.rubyName} -> ${w.tsFile}: ${w.reason}`,
+        1,
+      ]),
       top,
     ),
   ].join("\n");
@@ -537,7 +557,9 @@ export function sampleRows(
   seed: number,
 ): ArmMismatch[] {
   const pool = [...rows].sort((a, b) =>
-    `${a.package}/${a.tsFile}#${a.tsName}`.localeCompare(`${b.package}/${b.tsFile}#${b.tsName}`),
+    `${a.package}/${a.tsFile}#${bodyNameOf(a)}`.localeCompare(
+      `${b.package}/${b.tsFile}#${bodyNameOf(b)}`,
+    ),
   );
   const random = mulberry32(seed);
   for (let i = pool.length - 1; i > 0; i--) {

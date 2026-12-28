@@ -1,6 +1,7 @@
 import { enforceAvailableLocalesBang, type Locale, type TranslationKey } from "./i18n.js";
-import { ExceptionHandler, MissingInterpolationArgument, NoMethodError } from "./exceptions.js";
-import { TopLevel, rbInspect, toS, toSym } from "@blazetrails/ruby-compat/object";
+import { ExceptionHandler, MissingInterpolationArgument } from "./exceptions.js";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
+import { TopLevel, toS, toSym } from "@blazetrails/ruby-compat/object";
 import { DEFAULT_INTERPOLATION_PATTERNS } from "./interpolate/ruby.js";
 import type { Base } from "./backend/base.js";
 
@@ -35,10 +36,7 @@ export class Config {
 
   set locale(locale: Locale | false | null) {
     enforceAvailableLocalesBang(locale);
-    if (locale != null && locale !== false && typeof locale !== "string") {
-      throw new NoMethodError(`undefined method 'to_sym' for ${rbInspect(locale)}`);
-    }
-    this.localeValue = locale;
+    this.localeValue = locale && toSym(locale).slice(1);
   }
 
   get backend(): Base {
@@ -57,10 +55,7 @@ export class Config {
 
   set defaultLocale(locale: Locale | null) {
     enforceAvailableLocalesBang(locale);
-    if (locale != null && (locale as unknown) !== false && typeof locale !== "string") {
-      throw new NoMethodError(`undefined method 'to_sym' for ${rbInspect(locale)}`);
-    }
-    defaultLocale = locale;
+    defaultLocale = locale && toSym(locale).slice(1);
   }
 
   get availableLocales(): Locale[] {
@@ -76,8 +71,8 @@ export class Config {
   }
 
   set availableLocales(locales: Locale | Locale[] | null | undefined) {
-    const list = locales === null || locales === undefined ? [] : [locales].flat();
-    availableLocales = list.length === 0 ? undefined : list;
+    availableLocales = rbFArray(locales).map((locale) => toSym(locale).slice(1));
+    if (availableLocales.length === 0) availableLocales = undefined;
     availableLocalesSet = undefined;
   }
 
