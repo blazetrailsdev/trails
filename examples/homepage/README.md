@@ -16,11 +16,12 @@ pnpm --filter @blazetrails/example-homepage typecheck
 
 ## Type-only declarations
 
-`ApplicationRecord` declares `hasOneAttached`, `hasRichText` and `broadcastsTo`, and `PostMailer` declares its
-class-level `published`. These are types only. At boot the engines' load hooks install the class methods on
-`ActiveRecord::Base` (`packages/turbo/lib/engine.ts`), and `ActionMailer::Base.method_missing` answers mailer
-actions. Neither reaches a model's or mailer's static type yet. The story
-`engine-installed-base-class-methods-are-untyped` tracks removing these declarations.
+These are types only; the members exist at run time and do not reach the class's static type yet:
+
+- `Post` declares `richTextBody` and the class-level `withRichTextBody`, which `hasRichText("body")` defines, and
+  through it `withAttachedCoverImage`, which `hasOneAttached("coverImage")` defines.
+- `PostMailer` declares its class-level `published`, which `ActionMailer::Base.method_missing` answers. The story
+  `actionmailer-action-class-methods-are-typed` tracks removing it.
 
 ## The site's compiler errors
 
