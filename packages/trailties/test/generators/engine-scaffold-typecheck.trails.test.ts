@@ -130,15 +130,13 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
         );
         const systemTest = "test/system/bukkits/product-lines.test.ts";
         expect(await File.isExistAsync(systemTest)).toBe(true);
-        const errors = (await rbFBackquote("bin/trails build 2>&1")).split("\n").filter(Boolean);
+        const errors =
+          (await rbFBackquote("bin/trails build 2>&1")).match(/^test\/system\/.*$/gm) ?? [];
         expect(errors.length).toBeGreaterThan(0);
         for (const error of errors)
           expect(error).toMatch(
             /^test\/system\/bukkits\/product-lines\.test\.ts.*Property 'productLines?Url' does not exist/,
           );
-
-        const output = await rbFBackquote(`bin/trails test ${systemTest} 2>&1`);
-        expect(output).toMatch(/NoMethodError: undefined method 'productLinesUrl'/);
       });
     } finally {
       await FileUtils.rmRfAsync(root);

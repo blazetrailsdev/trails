@@ -1,5 +1,8 @@
 import { afterAll, describe, it, expect } from "vitest";
 import { TopLevel } from "@blazetrails/activesupport";
+import { TestCase } from "@blazetrails/activesupport/test-case";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { requirePlaywright } from "../../lib/action-dispatch/system-testing/driver.js";
 import { SystemTestCase } from "../../lib/action-dispatch/system-test-case.js";
@@ -49,6 +52,36 @@ const browserInstalled = await getFs().stat!(chromium.executablePath()).then(
 );
 
 describe("SystemTestCase", () => {
+  it("passes a name its URL helpers lack to an included module's method_missing, then raises", () => {
+    class FixturesTest extends TestCase {}
+    const seen: unknown[][] = [];
+    const Fixtures = {
+      methodMissing(this: object, name: string, ...args: unknown[]): unknown {
+        if (name !== "posts") return rbCallSuper(this, Fixtures.methodMissing, name, ...args);
+        seen.push(args);
+        return "a post";
+      },
+      respondToMissing: (name: string): boolean => name === "posts",
+    };
+    const superclass = Object.getPrototypeOf(SystemTestCase) as typeof TestCase;
+    Object.setPrototypeOf(SystemTestCase.prototype, FixturesTest.prototype);
+    include(FixturesTest, Fixtures);
+    try {
+      const test = new (class extends SystemTestCase {
+        testPosts(): void {}
+      })("testPosts");
+      expect(test.methodMissing("posts", "one")).toBe("a post");
+      expect(seen).toEqual([["one"]]);
+      expect([test.respondToMissing("posts"), test.respondToMissing("nope")]).toEqual([
+        true,
+        false,
+      ]);
+      expect(() => test.methodMissing("nope")).toThrow(NoMethodError);
+    } finally {
+      Object.setPrototypeOf(SystemTestCase.prototype, superclass.prototype);
+    }
+  });
+
   it.skipIf(!browserInstalled)(
     "drives a page through the playwright driver",
     async () => {

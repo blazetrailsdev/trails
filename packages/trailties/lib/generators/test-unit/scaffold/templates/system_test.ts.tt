@@ -1,11 +1,24 @@
 <% const className = ActiveSupport.Inflector.pluralize(this.className()); -%>
 <% const testClassName = `${className.split("::").pop()}Test`; -%>
+<% const owner = [...(this.isNamespaced() ? [this.namespace().name] : []), ...className.split("::").slice(0, -1)].join("::"); -%>
 <% const modelClassName = this.className().split("::").pop(); -%>
 <% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
 <% const root = "../".repeat(namespaceDirs.length + this.classPath().length + 1); -%>
+<% const fillValue = (attr, value) => {
+  if (value.startsWith('"')) return value;
+  const type = this.attributes.find((attribute) => attribute.name === attr)?.type;
+  return ["string", "text"].includes(type) ? `${value} ?? ""` : `String(${value} ?? "")`;
+}; -%>
 <% const indexUrl = ActiveSupport.Inflector.camelize(`${this.pluralTableName()}_url`, "lower"); -%>
 <% const showUrl = ActiveSupport.Inflector.camelize(`${this.singularTableName()}_url`, "lower"); -%>
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+<% if (owner !== "") { -%>
+import { constGet } from "@blazetrails/ruby-compat/variable";
+<% } -%>
+import { constSet } from "@blazetrails/ruby-compat/include";
+<% if (owner === "") { -%>
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+<% } -%>
 import { ApplicationSystemTestCase } from "<%= root %>application-system-test-case<%= this.ext() %>";
 import { <%= modelClassName %> } from "../<%= root %>app/models/<%= [...namespaceDirs, ...this.classPath(), this.fileName].map((dir) => ActiveSupport.Inflector.dasherize(dir)).join("/") %>.js";
 
@@ -14,30 +27,21 @@ export class <%= testClassName %> extends ApplicationSystemTestCase {
   declare "@<%= this.singularTableName() %>": <%= modelClassName %>;
 
   static {
+    constSet(<%= owner === "" ? "TopLevel" : `constGet(Object, "${owner}") as object` %>, "<%= testClassName %>", this);
     this.setup(async function (this: <%= testClassName %>) {
       this["@<%= this.singularTableName() %>"] = await this.<%= this.fixtureName() %>("one");
     });
   }
 }
 
-describe("<%= this.isNamespaced() ? `${this.namespace().name}::` : "" %><%= className %>Test", () => {
-  let t: <%= testClassName %>;
-
-  beforeEach(() => {
-    t = new <%= testClassName %>(expect.getState().currentTestName!);
-  });
-
-  afterEach(async () => {
-    await t._context?.close();
-  });
-
-  it("visiting the index", async () => {
+describe("<%= owner === "" ? "" : `${owner}::` %><%= testClassName %>", () => {
+  it<{ testCase: <%= testClassName %> }>("visiting the index", async ({ testCase: t }) => {
     const page = await t.page();
     await page.goto(t.<%= indexUrl %>());
     await expect.element(page.locator("h1", { hasText: "<%= ActiveSupport.Inflector.pluralize(this.humanName()) %>" })).toBeInTheDocument();
   });
 
-  it("should create <%= this.humanName().toLowerCase() %>", async () => {
+  it<{ testCase: <%= testClassName %> }>("should create <%= this.humanName().toLowerCase() %>", async ({ testCase: t }) => {
     const page = await t.page();
     await page.goto(t.<%= indexUrl %>());
     await page.getByText("New <%= this.humanName().toLowerCase() %>").click();
@@ -46,7 +50,7 @@ describe("<%= this.isNamespaced() ? `${this.namespace().name}::` : "" %><%= clas
     <%- if (this.isBoolean(attr)) { -%>
     if (<%= value %>) await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").check();
     <%- } else { -%>
-    await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").fill(<%= value %> ?? "");
+    await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").fill(<%= fillValue(attr, value) %>);
     <%- } -%>
     <%- } -%>
     await page.getByText("Create <%= this.humanName() %>").click();
@@ -55,7 +59,7 @@ describe("<%= this.isNamespaced() ? `${this.namespace().name}::` : "" %><%= clas
     await page.getByText("Back").click();
   });
 
-  it("should update <%= this.humanName() %>", async () => {
+  it<{ testCase: <%= testClassName %> }>("should update <%= this.humanName() %>", async ({ testCase: t }) => {
     const page = await t.page();
     await page.goto(t.<%= showUrl %>(t["@<%= this.singularTableName() %>"]));
     await page.getByText("Edit this <%= this.humanName().toLowerCase() %>").first().click();
@@ -63,10 +67,8 @@ describe("<%= this.isNamespaced() ? `${this.namespace().name}::` : "" %><%= clas
     <%- for (const [attr, value] of Object.entries(this.attributesHash())) { -%>
     <%- if (this.isBoolean(attr)) { -%>
     if (<%= value %>) await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").check();
-    <%- } else if (this.isDatetime(attr) || this.isTime(attr)) { -%>
-    await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").fill(String(<%= value %> ?? ""));
     <%- } else { -%>
-    await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").fill(<%= value %> ?? "");
+    await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").fill(<%= fillValue(attr, value) %>);
     <%- } -%>
     <%- } -%>
     await page.getByText("Update <%= this.humanName() %>").click();
@@ -75,7 +77,7 @@ describe("<%= this.isNamespaced() ? `${this.namespace().name}::` : "" %><%= clas
     await page.getByText("Back").click();
   });
 
-  it("should destroy <%= this.humanName() %>", async () => {
+  it<{ testCase: <%= testClassName %> }>("should destroy <%= this.humanName() %>", async ({ testCase: t }) => {
     const page = await t.page();
     await page.goto(t.<%= showUrl %>(t["@<%= this.singularTableName() %>"]));
     await page.getByText("Destroy this <%= this.humanName().toLowerCase() %>").first().click();

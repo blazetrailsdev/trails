@@ -1,5 +1,5 @@
 import { Gem } from "@blazetrails/ruby-compat/gem";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -30,6 +30,38 @@ describe("AppGenerator (trails-only)", () => {
   afterEach(() => {
     process.chdir(startDir);
     FileUtils.rmRf(tmpDir);
+  });
+
+  it("bootstraps a --dev app in the app's own directory, on the checkout's packages", async () => {
+    const generator = new AppGenerator(
+      ["my-app"],
+      { dev: true, skipHotwire: true, skipSolid: true },
+      { destinationRoot: tmpDir },
+    );
+    const app = File.join(tmpDir, "my-app");
+    const commands: string[] = [];
+    generator.installCommand = async (command: string) => {
+      commands.push(command);
+      const { dependencies } = JSON.parse(File.read(File.join(app, "package.json"))) as {
+        dependencies: Record<string, string>;
+      };
+      expect(Object.keys(dependencies)).toEqual(
+        expect.arrayContaining(["@blazetrails/trailties", "@blazetrails/thor"]),
+      );
+      const workspace = File.read(File.join(app, "pnpm-workspace.yaml"));
+      const checkout = Generators.TRAILS_DEV_PATH;
+      expect(workspace).toContain(`"@blazetrails/thor": "link:${checkout}/packages/thor"`);
+      expect(workspace).toContain(`"vitest": "link:${checkout}/node_modules/vitest"`);
+    };
+    const exit = vi.spyOn(getProcessAdapter(), "exit").mockImplementation(() => {
+      throw new RangeError("exit");
+    });
+    try {
+      await expect(generator.invokeAll()).rejects.toThrow("exit");
+    } finally {
+      exit.mockRestore();
+    }
+    expect(commands).toEqual(["install", `exec trails new ${File.realpath(app)}`]);
   });
 
   it("sourceRoot names the existing templates directory", async () => {

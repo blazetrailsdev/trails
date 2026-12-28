@@ -18,6 +18,11 @@ describe("the generated magic link view", () => {
     const app = Dir.mktmpdir("magic-link", FileUtils.mkdirP(File.join(PACKAGE, "tmp"))[0]);
     try {
       InstallGeneratorTest.destination(app);
+      FileUtils.mkdirP(File.join(app, "config/initializers"));
+      File.write(
+        File.join(app, "config/initializers/devise.ts"),
+        "Devise.setup((config) => {\n});\n",
+      );
       const t = new InstallGeneratorTest("generates");
       await t.runGenerator();
       expect(File.isExist(File.join(app, VIEW))).toBe(true);
@@ -38,7 +43,7 @@ describe("the generated magic link view", () => {
             rewriteRelativeImportExtensions: true,
             types: ["node"],
           },
-          include: ["lib", ".trails"],
+          include: ["lib", ".trails/**/*"],
         }),
       );
       FileUtils.mkdirP(File.join(app, "node_modules/@blazetrails"));

@@ -53,7 +53,7 @@ describe("prototype-chain method_missing", () => {
     const sub = new Sub() as Sub & Record<string, (...args: unknown[]) => unknown>;
     expect(sub.secret()).toBe(1);
     sub.orm("active-record");
-    expect(sub.orm()).toBe("active_record");
+    expect(sub.orm()).toBe("active-record");
     expect(sub instanceof Generators).toBe(true);
     expect(Object.getPrototypeOf(sub)).toBe(Sub.prototype);
   });

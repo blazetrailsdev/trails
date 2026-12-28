@@ -857,6 +857,11 @@ ${requireStatements.join("\n")}`;
     return !(this.options.skipSystemTest || this.options.skipTest || this.options.api);
   }
 
+  /** @internal */
+  protected dependOnBootsnap(): boolean {
+    return !this.options.skipBootsnap && !this.options.dev;
+  }
+
   /**
    * @internal
    * @noRailsEquivalent PERMANENT

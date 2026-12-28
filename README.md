@@ -308,7 +308,8 @@ export class PostsController extends ApplicationController {
 
   // POST /posts
   async create(): Promise<void> {
-    this.post = new Post(this._postParams());
+    this.post = new Post();
+    await this.post.setAttributes(this._postParams());
 
     if (await this.post.save()) {
       await this.redirectTo(this.post, { notice: "Post was successfully created." });

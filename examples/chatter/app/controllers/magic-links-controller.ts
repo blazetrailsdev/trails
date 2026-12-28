@@ -12,7 +12,7 @@ export class MagicLinksController extends ApplicationController {
     if (user) {
       await user.touch();
       await this.startNewSessionFor(user);
-      await this.redirectTo(this.afterAuthenticationUrl(), {
+      await this.redirectTo(await this.afterAuthenticationUrl(), {
         notice: `Welcome, ${user.displayName()}!`,
       });
     } else {

@@ -55,14 +55,13 @@ export const Authentication = defineModule(
     },
 
     async requestAuthentication(this: Host): Promise<void> {
-      this.session["return_to_after_authenticating"] = this.request.url;
+      await this.session.set("return_to_after_authenticating", this.request.url);
       await this.redirectTo(this.newSessionPath());
     },
 
-    afterAuthenticationUrl(this: Host): string {
-      const url = this.session["return_to_after_authenticating"];
-      delete this.session["return_to_after_authenticating"];
-      return url || "/";
+    async afterAuthenticationUrl(this: Host): Promise<string> {
+      const url = await this.session.delete("return_to_after_authenticating");
+      return (url as string | null) ?? this.rootUrl();
     },
 
     async startNewSessionFor(this: Host, user: User): Promise<Session> {

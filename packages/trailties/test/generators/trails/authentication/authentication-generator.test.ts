@@ -40,7 +40,7 @@ const VIEWS = ["app/views/passwords-mailer/reset.html.tse","app/views/passwords-
 // prettier-ignore
 const TEMPLATE_ENGINE_VIEWS = ["app/views/passwords/new.html.tse","app/views/passwords/edit.html.tse","app/views/sessions/new.html.tse"];
 const APP_CTRL_PATH = "app/controllers/application-controller.ts";
-const APP_CTRL_EMPTY = `import { ActionController } from "@blazetrails/actionpack";\n\nexport class ApplicationController extends ActionController.Base {\n}\n`;
+const APP_CTRL_EMPTY = `import { ActionController } from "@blazetrails/actionpack";\n\nexport class ApplicationController extends ActionController.Base {}\n`;
 
 let tmpDir: string;
 const read = (rel: string) => fs.readFileSync(path.join(tmpDir, rel), "utf-8");
@@ -155,7 +155,7 @@ describe("AuthenticationGenerator", () => {
   });
 
   it("injects inside the class even when ApplicationController has a body", async () => {
-    writeAC("{\n}", "{\n  async preexisting(): Promise<void> { return; }\n}");
+    writeAC("{}", "{\n  async preexisting(): Promise<void> { return; }\n}");
     await makeGen().run();
     const ac = read(APP_CTRL_PATH);
     expect(parseTs(ac).diagnostics).toEqual([]);
@@ -195,7 +195,7 @@ describe("AuthenticationGenerator", () => {
   });
 
   it("repairs partial config: mixin present but import missing (and vice versa)", async () => {
-    writeAC("{\n}", "{\n  static {\n    include(this, Authentication);\n  }\n}");
+    writeAC("{}", "{\n  static {\n    include(this, Authentication);\n  }\n}");
     await makeGen().run();
     const ac = read(APP_CTRL_PATH);
     expect(ac).toContain(
@@ -250,7 +250,7 @@ describe("AuthenticationGenerator", () => {
       'await this.session.set("return_to_after_authenticating", this.request.url);',
     );
     expect(concern).toContain(
-      'return (await this.session.delete("return_to_after_authenticating")) ?? this.rootUrl();',
+      'const url = await this.session.delete("return_to_after_authenticating");\n      return (url as string | null) ?? this.rootUrl();',
     );
     expect(read("app/controllers/sessions-controller.ts")).toContain(
       "this.redirectTo(await this.afterAuthenticationUrl())",

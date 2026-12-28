@@ -336,19 +336,19 @@ describe("PluginGeneratorTest", () => {
 
   it("skipping gemspec", async () => {
     await t.runGenerator([t.destinationRoot, "--skip-gemspec"]);
+    t.assertNoFile("bukkits.gemspec");
     await t.assertFile("package.json", (contents: string) => {
-      const manifest = JSON.parse(contents);
-      expect(Object.keys(manifest)).not.toContain("name");
-      expect(Object.keys(manifest.dependencies)).toContain("@blazetrails/trailties");
+      assertNoMatch(/"name":/, contents);
+      expect(contents).toMatch(/"@blazetrails\/trailties":/);
     });
   });
 
   it("skipping gemspec in full mode", async () => {
     await t.runGenerator([t.destinationRoot, "--skip-gemspec", "--full"]);
+    t.assertNoFile("bukkits.gemspec");
     await t.assertFile("package.json", (contents: string) => {
-      const manifest = JSON.parse(contents);
-      expect(Object.keys(manifest)).not.toContain("name");
-      expect(Object.keys(manifest.dependencies)).toContain("@blazetrails/trailties");
+      assertNoMatch(/"name":/, contents);
+      expect(contents).toMatch(/"@blazetrails\/trailties":/);
     });
   });
 

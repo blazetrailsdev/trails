@@ -581,7 +581,10 @@ export class PluginGenerator extends AppBase {
     return (this._originalName ??= File.basename(this.destinationRoot));
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs camelize — PERMANENT
+   */
   protected modules(): string[] {
     return (this._modules ??= camelize(underscore(this.namespacedName())).split("::"));
   }
@@ -592,7 +595,10 @@ export class PluginGenerator extends AppBase {
     return unwrappedCode;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs camelize — PERMANENT
+   */
   protected camelizedModules(): string {
     return (this._camelizedModules ??= camelize(underscore(this.namespacedName())));
   }

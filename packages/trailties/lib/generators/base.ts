@@ -289,7 +289,6 @@ export abstract class Base extends (Group as unknown as (abstract new (
   declare gsubFile: OmitThisParameter<typeof ThorActions.Actions.gsubFile>;
   declare createFile: OmitThisParameter<typeof ThorActions.Actions.createFile>;
   declare appendToFile: OmitThisParameter<typeof ThorActions.Actions.appendToFile>;
-  /** @internal */
   declare injectIntoClass: OmitThisParameter<typeof ThorActions.Actions.injectIntoClass>;
   declare copyFile: OmitThisParameter<typeof ThorActions.Actions.copyFile>;
   declare run: OmitThisParameter<typeof ThorActions.run>;

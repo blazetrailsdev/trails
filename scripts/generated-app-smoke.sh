@@ -104,7 +104,7 @@ check_development() {
   [ -z "${BROWSER_CHECK:-}" ] || node "$BROWSER_CHECK" "http://localhost:$DEV_PORT" ${BROWSER_FLAGS:-}
   # Only the command itself gets the signal, as from a process manager: the
   # programs it started must stop with it.
-  kill -TERM "$DEV_SERVER"
+  kill "-${DEV_SIGNAL:-TERM}" "$DEV_SERVER"
   DEV_STATUS=0
   wait "$DEV_SERVER" || DEV_STATUS=$?
   if curl -fs "http://localhost:$DEV_PORT/up" >/dev/null; then
@@ -135,7 +135,7 @@ grep -q "Booting Node" "$WORK/bin-dev.log"
   pnpm trails turbo:install stimulus:install
   pnpm trails generate controller Pages home
   pnpm trails db:prepare
-  check_development in-process bin/trails server -p "$DEV_PORT"
+  DEV_SIGNAL=INT check_development in-process bin/trails server -p "$DEV_PORT"
   grep -q "Booting DevServer" "$WORK/in-process.log"
   [ "$DEV_STATUS" = 0 ]
 )
@@ -160,13 +160,14 @@ ci_app() {
   pnpm trails db:create db:migrate
   bin/trails db:test:prepare test
   if [ "$database" = sqlite3 ]; then
+    PLAYWRIGHT_SKIP_BROWSER_GC=1 pnpm exec playwright install chromium
     bin/trails db:test:prepare test:system
     unset TRAILS_ENV
     pnpm trails generate authentication
     pnpm trails db:migrate
     sed -i 's|^  // this.root(.*|  this.root("pages#home");|' config/routes.ts
     pnpm trails build
-    bin/eslint .
+    pnpm exec eslint .
     bin/trails test test/controllers/{passwords,sessions}-controller.test.ts
   fi
 }

@@ -35,7 +35,7 @@ const compilerOptions = {
 const APP_FILES: Record<string, string> = {
   "package.json": `{ "type": "module" }`,
   "tsconfig.json": JSON.stringify({ compilerOptions, include: ["app/**/*.ts"] }),
-  "app/controllers/application-controller.ts": `import { ActionController } from "@blazetrails/actionpack";\nexport class ApplicationController extends ActionController.Base {\n}\n`,
+  "app/controllers/application-controller.ts": `import { ActionController } from "@blazetrails/actionpack";\nexport class ApplicationController extends ActionController.Base {}\n`,
   "app/models/application-record.ts": `import { Base } from "@blazetrails/activerecord";\nexport class ApplicationRecord extends Base {}\n`,
   "app/mailers/application-mailer.ts": `import { ActionMailer } from "@blazetrails/actionmailer";\nexport class ApplicationMailer extends ActionMailer.Base {}\n`,
   "config/routes.ts": "Trails.application!.routes().draw(function () {\n});\n",
@@ -70,7 +70,9 @@ describe("AuthenticationGenerator", () => {
       await new AuthenticationGenerator([], {}, { destinationRoot: appDir }).invokeAll();
 
       const configPath = path.join(appDir, "tsconfig.json");
-      const { program } = createArTrailsProgram(configPath);
+      const { program } = createArTrailsProgram(configPath, {
+        schemaColumnsByTable: { users: { email_address: "string", password_digest: "string" } },
+      });
       const diagnostics = getPreEmitDiagnostics(program).map(
         (d) => `${path.relative(appDir, d.fileName ?? "")}: TS${d.code} ${d.text}`,
       );

@@ -2317,7 +2317,6 @@ Table.engine = {
   },
 };
 
-/** @noRailsEquivalent PERMANENT */
 type DeviseConstant = {
   Devise?: { Models?: { Confirmable?: object; DatabaseAuthenticatable?: object } };
 };

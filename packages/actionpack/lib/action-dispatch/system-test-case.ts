@@ -2,8 +2,7 @@ import type { Browser, BrowserContext, Locator, Page } from "playwright";
 import { classAttribute, reverseMerge, runLoadHooks, TopLevel } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Builder } from "@blazetrails/rack";
-import { include } from "@blazetrails/ruby-compat/include";
-import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { ActionDispatch } from "../namespaces.js";
 import type { RouteSet } from "./routing/route-set.js";
@@ -180,15 +179,16 @@ export class SystemTestCase extends TestCase {
     if (rbObjRespondTo(this.urlHelpers(), name)) {
       return rbFSend(this.urlHelpers(), name, ...args);
     } else {
-      throw new NoMethodError(
-        `undefined method '${name}' for an instance of ${this.constructor.name}`,
-      );
+      return rbCallSuper(this, SystemTestCase.prototype.methodMissing, name, ...args);
     }
   }
 
   /** @internal */
-  respondToMissing(name: string, _includePrivate = false): boolean {
-    return rbObjRespondTo(this.urlHelpers(), name);
+  respondToMissing(name: string, includePrivate = false): boolean {
+    return (
+      rbObjRespondTo(this.urlHelpers(), name) ||
+      rbCallSuper(this, SystemTestCase.prototype.respondToMissing, name, includePrivate) === true
+    );
   }
 }
 

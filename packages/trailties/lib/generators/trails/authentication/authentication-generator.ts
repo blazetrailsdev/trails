@@ -68,8 +68,10 @@ export class AuthenticationGenerator extends Base {
     }
   }
 
+  /** @missingRailsArgs inject_into_class — PERMANENT */
   async configureApplicationController(): Promise<void> {
     const file = "app/controllers/application-controller.ts";
+    await this.gsubFile(file, /(class ApplicationController\b[^{\n]*\{)\}/, "\\1\n}");
     await this.injectIntoClass(file, "ApplicationController", ALLOW_UNAUTHENTICATED_ACCESS);
     await this.injectIntoClass(file, "ApplicationController", INCLUDE_AUTHENTICATION);
     await this.injectIntoFile(file, INCLUDED_SURFACE, {

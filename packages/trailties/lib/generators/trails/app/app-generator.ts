@@ -776,6 +776,7 @@ export class AppGenerator extends AppBase {
     await this.build("binWhenUpdating");
   }
 
+  /** @missingRailsArgs rails_command — PERMANENT */
   async updateActiveStorage(): Promise<void> {
     if (!this.skipActiveStorage()) {
       await this.trailsCommand("active-storage:update", { inline: true });
