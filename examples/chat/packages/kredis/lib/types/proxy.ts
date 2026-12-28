@@ -29,6 +29,7 @@ const SPLAT_COMMANDS = [
   "arset",
   "auth",
   "bitop",
+  "call",
   "client",
   "cluster",
   "config",
@@ -68,6 +69,7 @@ const SPLAT_COMMANDS = [
   "script",
   "sdiff",
   "sdiffstore",
+  "sentinel",
   "sexpiretime",
   "sinter",
   "sinterstore",
@@ -170,6 +172,7 @@ export class Proxy {
       args.length < (command?.length ?? 0) ||
       SPLAT_COMMANDS.includes(method) ||
       (method === "hsetex" && args.length === 1) ||
+      (method === "jsonMset" && args.length % 3 !== 0) ||
       (["jsonArrappend", "jsonArrinsert"].includes(method) &&
         !(
           rbObjIsKindOf(last, Hash) &&

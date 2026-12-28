@@ -73,7 +73,7 @@ export type Problem = { path: string; line: number; column: number; message: str
 
 export function syntaxErrors(source: string, fileName: string): Problem[] {
   const { diagnostics = [] } = ts.transpileModule(source, {
-    fileName: fileName.replace(/\.d(?=(?:\.[^./]+)?\.ts$)/, ""),
+    fileName: fileName.replace(/\.d(?=\.[^/]*$)/g, ""),
     reportDiagnostics: true,
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   });

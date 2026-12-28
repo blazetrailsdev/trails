@@ -13,6 +13,7 @@ describe("a declaration file in an app", () => {
   it("has no syntax errors to stop the boot", () => {
     expect(syntaxErrors("declare const greeting: string;\n", DECLARATION)).toEqual([]);
     expect(syntaxErrors("export {};\n", "/app/logo.d.svg.ts")).toEqual([]);
+    expect(syntaxErrors("export {};\n", "/app/logo.d.dark.svg.ts")).toEqual([]);
   });
 
   it("reports a syntax error at its own path", () => {

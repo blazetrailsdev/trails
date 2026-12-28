@@ -383,7 +383,7 @@ function setStatus(text: string): void {
 function renderConsoleHint(): void {
   const model = Object.keys(files)
     .sort()
-    .map((path) => /^\/app\/models\/([^/]+)\.ts$/.exec(path)?.[1])
+    .map((path) => /^\/app\/models\/([^/.]+)\.ts$/.exec(path)?.[1])
     .find((base) => base && base !== "application-record");
   const example = model
     ? `await ${model.replace(/(^|-)(\w)/g, (_, _dash: string, c: string) => c.toUpperCase())}.count()`

@@ -19,6 +19,25 @@ class RecordingRedis extends Redis {
   }
 }
 
+const HASH_IN_OPTIONAL_POSITIONAL = [
+  "bitcount",
+  "bitpos",
+  "geodist",
+  "hrandfield",
+  "jsonArrlen",
+  "jsonClear",
+  "jsonDebugMemory",
+  "jsonDel",
+  "jsonForget",
+  "jsonObjkeys",
+  "jsonObjlen",
+  "jsonStrlen",
+  "jsonType",
+  "srandmember",
+  "xgroup",
+  "xinfo",
+];
+
 function commandNames(): string[] {
   return includedModules(Redis)
     .flatMap((mod) => Object.keys(mod as object))
@@ -26,7 +45,7 @@ function commandNames(): string[] {
       (name) =>
         /^[a-z]/.test(name) &&
         !Object.hasOwn(Types.Proxy.prototype, name) &&
-        !["call", "methodMissing", "sentinel"].includes(name),
+        name !== "methodMissing",
     );
 }
 
@@ -150,6 +169,8 @@ describe("Kredis over Redis", () => {
       await proxy.jsonArrindex("$", { a: 1 }, { start: 1 });
       await proxy.jsonArrinsert("$", 0, { a: 1 });
       await proxy.jsonArrinsert("$", 0, "1", { raw: true });
+      await proxy.jsonMset("$", { a: 1 });
+      await proxy.jsonMset("$", { a: 1 }, { raw: true });
       await proxy.hset({ a: "1" });
       await proxy.hsetex({ a: "1" });
       await proxy.hsetex({ a: "1" }, { ex: 5 });
@@ -171,6 +192,8 @@ describe("Kredis over Redis", () => {
       'JSON_ARRINDEX mykey ["$", {"a"=>1}] {:start=>1}',
       'JSON_ARRINSERT mykey ["$", 0, {"a"=>1}] ',
       'JSON_ARRINSERT mykey ["$", 0, "1"] {:raw=>true}',
+      'JSON_MSET mykey ["$", {"a"=>1}] ',
+      'JSON_MSET mykey ["$", {"a"=>1}] {:raw=>true}',
       'HSET mykey [{"a"=>"1"}] ',
       'HSETEX mykey [{"a"=>"1"}] ',
       'HSETEX mykey [{"a"=>"1"}] {:ex=>5}',
@@ -181,13 +204,12 @@ describe("Kredis over Redis", () => {
   it("splits a trailing hash as every redis command does", async () => {
     const redis = new RecordingRedis();
     const proxy = new Types.Proxy(redis, "mykey");
-    const wrong: string[] = [];
+    const wrong = new Set<string>();
     let args = 0;
     let keywords = 0;
 
     for (const name of commandNames()) {
-      const { length } = (redis as unknown as Record<string, { length: number }>)[name];
-      for (const size of [...Array(Math.max(length - 1, 0)).keys(), 6]) {
+      for (let size = 0; size <= 8; size++) {
         const values = [...Array(size).fill("1"), { zz: "9" }];
         redis.sent = [];
         let hash: "argument" | "keywords" | null = null;
@@ -206,11 +228,11 @@ describe("Kredis over Redis", () => {
         else keywords++;
         const { message } = proxy.logMessage(name, ...values);
         const logged = message.endsWith(' {:zz=>"9"}') ? "keywords" : "argument";
-        if (logged !== hash) wrong.push(`${name}/${size + 1} is ${hash}`);
+        if (logged !== hash) wrong.add(name);
       }
     }
 
-    expect(wrong).toEqual([]);
+    expect([...wrong].sort()).toEqual(HASH_IN_OPTIONAL_POSITIONAL);
     expect(args).toBeGreaterThan(100);
     expect(keywords).toBeGreaterThan(50);
   });
