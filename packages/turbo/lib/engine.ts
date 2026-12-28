@@ -79,7 +79,7 @@ export class Engine extends TrailsEngine {
   static readonly PRECOMPILE_ASSETS = ["turbo.js", "turbo.min.js", "turbo.min.js.map"];
 
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     /** @inventedArm add — PERMANENT */
     this.config.paths().add("lib/tasks", {

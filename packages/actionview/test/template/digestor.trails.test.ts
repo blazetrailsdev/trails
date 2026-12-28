@@ -20,4 +20,20 @@ describe("Digestor.digest nested dependencies", () => {
   it("still distinguishes a nested dependency from an unrelated one", () => {
     expect(digest([["a", "b"]])).not.toBe(digest([["a", "c"]]));
   });
+
+  it("changes with a partial rendered by a snake_case directory", () => {
+    const digest = (body: string) => {
+      DetailsKey.clear();
+      const finder = new LookupContext();
+      finder.appendViewPaths([
+        new FixtureResolver({
+          "a/show.html.tse": '<%= render "my_things/thing" %>',
+          "my-things/_thing.html.tse": body,
+        }),
+      ]);
+      return Digestor.digest({ name: "a/show", format: "html", finder });
+    };
+
+    expect(digest("one")).not.toBe(digest("two"));
+  });
 });

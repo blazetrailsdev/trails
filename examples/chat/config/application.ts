@@ -14,10 +14,8 @@ import "@blazetrails/actiontext/engine";
 import "@blazetrails/solid-cable/engine";
 import "@blazetrails/solid-cache/engine";
 import "@blazetrails/solid-queue/engine";
-import "@blazetrails/geared-pagination/engine";
 import "@blazetrails/lexxy/lexxy/engine";
 import "@blazetrails/autolink";
-import "@blazetrails/jbuilder/railtie";
 import "@blazetrails/vite-trails";
 
 await Bundler.require(...Trails.groups());

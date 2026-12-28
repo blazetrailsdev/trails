@@ -41,16 +41,16 @@ export const LeavesHelper = {
     );
   },
 
-  leafableEditForm(
+  async leafableEditForm(
     this: ViewHost,
     leafable: Leafable,
     options: Record<string, unknown> = {},
     block?: (form: FormBuilder) => unknown,
   ) {
-    return this.formWith(
+    return await this.formWith(
       {
         model: leafable,
-        url: (this.leafablePath as (l: Leaf) => string)(
+        url: await (this.leafablePath as (l: Leaf) => Promise<string>)(
           leafable.association("leaf").target as Leaf,
         ),
         method: "put",

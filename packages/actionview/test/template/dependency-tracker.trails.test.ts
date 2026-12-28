@@ -154,3 +154,19 @@ describe("PrismRenderParser partial directories", () => {
     expect(parser.renderCalls()).toEqual(["admin-posts/_shared-files/_partial"]);
   });
 });
+
+describe("TSETracker static dependencies", () => {
+  it("names a view directory as the partial lookup does", () => {
+    const template = {
+      source:
+        '<%= render "my_things/thing" %><%= render "_shared/two_words/my_thing" %><%= render "my_thing" %>',
+      handler: null,
+    } as unknown as Template;
+
+    expect(new TSETracker("a/show", template, null).dependencies()).toEqual([
+      "my-things/thing",
+      "_shared/two-words/my_thing",
+      "a/my_thing",
+    ]);
+  });
+});

@@ -1,12 +1,7 @@
 import { Trails } from "@blazetrails/trailties";
-import type { Base } from "@blazetrails/activerecord";
+import type { Leaf } from "../app/models/leaf.ts";
 
 type RouteFor = (name: string, ...args: unknown[]) => string;
-
-/** @noRailsEquivalent CONVERGEABLE direct-route-blocks-read-async-associations */
-function loadedBook(leaf: Base): Base & { slug: string } {
-  return leaf.association("book").target as Base & { slug: string };
-}
 
 Trails.application.routes().draw(function () {
   this.root("books#index");
@@ -60,17 +55,15 @@ Trails.application.routes().draw(function () {
     return this.routeFor("slugged_book", book, (book as { slug: string }).slug, options);
   });
 
-  this.direct("leafable_slug", undefined, function (this: { routeFor: RouteFor }, leaf, options) {
-    const book = loadedBook(leaf as Base);
-    return this.routeFor(
-      "slugged_leafable",
-      book,
-      book.slug,
-      leaf,
-      (leaf as { slug(): string }).slug(),
-      options,
-    );
-  });
+  this.direct(
+    "leafable_slug",
+    undefined,
+    async function (this: { routeFor: RouteFor }, record, options) {
+      const leaf = record as Leaf;
+      const book = await leaf.book;
+      return this.routeFor("slugged_leafable", book, book.slug, leaf, leaf.slug(), options);
+    },
+  );
 
   this.resources("pages", { only: [] }, function () {
     this.scope({ module: "pages" }, function () {
@@ -85,23 +78,27 @@ Trails.application.routes().draw(function () {
     });
   });
 
-  this.direct("leafable", undefined, function (this: { routeFor: RouteFor }, leaf, options) {
+  this.direct("leafable", undefined, async function (this: { routeFor: RouteFor }, leaf, options) {
     return this.routeFor(
       `book_${(leaf as { leafableName: string }).leafableName}`,
-      loadedBook(leaf as Base),
+      await (leaf as Leaf).book,
       leaf,
       options,
     );
   });
 
-  this.direct("edit_leafable", undefined, function (this: { routeFor: RouteFor }, leaf, options) {
-    return this.routeFor(
-      `edit_book_${(leaf as { leafableName: string }).leafableName}`,
-      loadedBook(leaf as Base),
-      leaf,
-      options,
-    );
-  });
+  this.direct(
+    "edit_leafable",
+    undefined,
+    async function (this: { routeFor: RouteFor }, leaf, options) {
+      return this.routeFor(
+        `edit_book_${(leaf as { leafableName: string }).leafableName}`,
+        await (leaf as Leaf).book,
+        leaf,
+        options,
+      );
+    },
+  );
 
   this.namespace("action_text", undefined, { path: null }, function () {
     this.get("/u/*slug", { to: "markdown/uploads#show", as: "markdown_upload" });

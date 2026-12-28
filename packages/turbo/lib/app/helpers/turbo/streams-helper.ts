@@ -12,7 +12,7 @@ import { TagBuilder } from "../../models/turbo/streams/tag-builder.js";
 type Options = Record<string, unknown>;
 
 interface StreamsHelperHost {
-  tag(): { turbo_cable_stream_source(options: Options): SafeBuffer };
+  tag(): { turboCableStreamSource(options: Options): SafeBuffer };
 }
 
 export const StreamsHelper = {
@@ -30,7 +30,7 @@ export const StreamsHelper = {
         : rbObjAsString(attributes["channel"]);
     attributes["signed-stream-name"] = StreamsChannel.signedStreamName(streamables);
 
-    return this.tag().turbo_cable_stream_source(attributes);
+    return this.tag().turboCableStreamSource(attributes);
   },
 };
 Turbo.StreamsHelper = StreamsHelper;

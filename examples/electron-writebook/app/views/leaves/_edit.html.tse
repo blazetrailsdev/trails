@@ -1,7 +1,7 @@
 <% const page = await leaf.page; const section = await leaf.section; const picture = await leaf.picture; %>
 <% if (picture) { await picture.image.load(); if (picture.image.isAttached()) await (await picture.image.attachment)!.blob; } %>
 <% const bodyMarkdown = page ? await page.body() : null; %>
-<% const deleteButton = await buttonTo(leafablePath(leaf), { method: "delete", class: "btn btn--negative txt-small" }, null, async () => { %>
+<% const deleteButton = await buttonTo(await leafablePath(leaf), { method: "delete", class: "btn btn--negative txt-small" }, null, async () => { %>
   <%= await viteImageTag("images/trash.svg", { aria: { hidden: true }, size: 24 }) %>
   <span class="for-screen-reader">Delete this page</span>
 <% }); %>
@@ -11,14 +11,14 @@
     <span class="for-screen-reader">Move <%= leaf.title %></span>
   </span>
 
-  <%= linkTo(leafablePath(leaf), { class: "toc__thumbnail", data: { turboFrame: "_top" } }, null, () => { %>
+  <%= linkTo(await leafablePath(leaf), { class: "toc__thumbnail", data: { turboFrame: "_top" } }, null, () => { %>
     <%= section ? section.body : "" %>
     <%= bodyMarkdown ? sanitizeContent(bodyMarkdown.toHtml()) : "" %>
     <%= picture?.image.isAttached() ? imageTag(picture.largeImage()) : "" %>
   <% }) %>
 
   <div class="toc__title flex align-center min-width">
-    <%= await formWith({ model: [await leaf.book, leaf], url: leafablePath(leaf), class: "flex align-center max-width min-width", id: domId(leaf, "form") }, (form) => { %>
+    <%= await formWith({ model: [await leaf.book, leaf], url: await leafablePath(leaf), class: "flex align-center max-width min-width", id: domId(leaf, "form") }, (form) => { %>
       <%= form.textField("title", { class: "input full-width", autofocus: true, autocomplete: "off", data: { controller: "autoselect" } }) %>
     <% }) %>
 

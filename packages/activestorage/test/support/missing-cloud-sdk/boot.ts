@@ -1,11 +1,12 @@
 import { Configurator } from "@blazetrails/activestorage/service/configurator";
 
-await Configurator.load();
-
-for (const [name, config] of Object.entries({
+const configurations = {
   s3: { service: "S3", bucket: "bucket", region: "us-east-1" },
   gcs: { service: "GCS", bucket: "bucket", project: "project" },
-})) {
+};
+await Configurator.load(configurations);
+
+for (const [name, config] of Object.entries(configurations)) {
   let message: string | undefined;
   try {
     Configurator.build(name, { [name]: config });

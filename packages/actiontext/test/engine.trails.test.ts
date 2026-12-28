@@ -45,6 +45,7 @@ describe("ActionText::Engine", () => {
     ).toEqual([
       "action_text.deprecator",
       "action_text.attribute",
+      "action_text.rich_text",
       "action_text.asset",
       "action_text.attachable",
       "action_text.helper",

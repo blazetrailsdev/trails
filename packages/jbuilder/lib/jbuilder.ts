@@ -8,7 +8,7 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { File } from "@blazetrails/ruby-compat/file";
-import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
+import { LOAD_PATH, registerRailtie } from "@blazetrails/ruby-compat/load";
 import { isStruct } from "@blazetrails/ruby-compat/struct";
 import { Blank } from "./blank.js";
 import { ArrayError, MergeError, NullError } from "./errors.js";
@@ -366,3 +366,5 @@ constSet(TopLevel, "Jbuilder", Jbuilder);
 
 const LIB = File.expandPath(decodeURIComponent(new URL(".", import.meta.url).pathname));
 if (!LOAD_PATH.includes(LIB)) LOAD_PATH.push(LIB);
+
+registerRailtie(() => import("./railtie.js"));

@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { IO, STEPS, runCached, runScript, runSteps, startWorker } from "./build-templates.mjs";
 import { buildTzinfoData } from "./tzinfo-data.mjs";
@@ -91,11 +92,9 @@ describe("root build", () => {
       "mini-mime/lib/db/ext_mime.db": "x",
       "mini-mime/dist/db/ext_mime.db": "x",
       "turbo/package.json": JSON.stringify({
-        scripts: { "build:templates": "cp -R app/views dist/app/" },
+        scripts: { "build:templates": "trails-tsc-views build --views app/views" },
       }),
       "turbo/app/views/a.html.tse": "a",
-      "turbo/dist/app/views/a.html.tse": "a",
-      "turbo/dist/.trails/views.js": "v",
       "turbo/.trails/views.js": "v",
       "turbo/tsconfig.tsbuildinfo": "1",
       "trails-tsc/package.json": JSON.stringify({
@@ -144,10 +143,6 @@ describe("root build", () => {
       expect(await build()).toEqual(["turbo"]);
       await write("turbo/.trails/views.js", "v");
       expect(await build()).toEqual(["turbo"]);
-      await rm(path.join(packages, "turbo/dist/app/views/a.html.tse"));
-      expect(await build()).toEqual(["turbo"]);
-      await write("turbo/dist/app/views/a.html.tse", "a");
-      expect(await build()).toEqual(["turbo"]);
       expect(await build()).toEqual([]);
       await write("mini-mime/lib/db/ext_mime.db", "y");
       expect(await build()).toEqual(["mini-mime"]);
@@ -162,6 +157,57 @@ describe("root build", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("lets one of two builds started together run a step, and outlives a killed one", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "build-templates-"));
+    const packages = path.join(dir, "packages");
+    const cwd = path.join(packages, "mini-mime");
+    const io = { inputs: ["lib/db"], outputs: ["dist/db"] };
+    await mkdir(path.join(cwd, "lib/db"), { recursive: true });
+    await writeFile(path.join(cwd, "lib/db/ext_mime.db"), "x");
+    await writeFile(
+      path.join(cwd, "package.json"),
+      JSON.stringify({ scripts: { "build:db": "rm -rf dist && cp -R lib/db dist/" } }),
+    );
+    const build = (hang = false) =>
+      spawn(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
+           import { runCached } from ${JSON.stringify(pathToFileURL(path.join(REPO_ROOT, "scripts/build-templates.mjs")).href)};
+           const run = async () => {
+             await appendFile("runs", "r");
+             console.log("running");
+             await rm("dist", { recursive: true, force: true });
+             if (${hang}) setInterval(() => {}, 1000), await new Promise(() => {});
+             await new Promise((resolve) => setTimeout(resolve, 300));
+             await mkdir("dist");
+             await mkdir("dist/db");
+             await writeFile("dist/db/ext_mime.db", "x");
+             return 0;
+           };
+           const options = ${JSON.stringify({ packages, stamps: path.join(dir, "stamps"), io })};
+           process.exitCode = await runCached(["mini-mime", "build:db"], run, { ...options, log: () => {} });`,
+        ],
+        { cwd, stdio: ["ignore", "pipe", "inherit"] },
+      );
+    try {
+      const exits = await Promise.all([build(), build()].map((child) => once(child, "exit")));
+      expect(exits.map(([code]) => code)).toEqual([0, 0]);
+      expect(await readFile(path.join(cwd, "runs"), "utf8")).toBe("r");
+
+      await writeFile(path.join(cwd, "lib/db/ext_mime.db"), "y");
+      const killed = build(true);
+      await once(killed.stdout, "data");
+      killed.kill("SIGKILL");
+      expect((await once(build(), "exit"))[0]).toBe(0);
+      expect(await readFile(path.join(cwd, "runs"), "utf8")).toBe("rrr");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 
   it("generates the tzinfo data only when it is missing or its inputs changed", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "tzinfo-data-"));

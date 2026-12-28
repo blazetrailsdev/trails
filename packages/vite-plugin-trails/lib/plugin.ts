@@ -272,6 +272,14 @@ async function rewritePackageModule(
     const value = type === "VariableDeclarator" ? literal(init) : undefined;
     if (value !== undefined) constants.set((id as Node).name, value);
   }
+  const registered = new Set(
+    nodes.flatMap(({ type, callee, arguments: args }) =>
+      type === "CallExpression" &&
+      ((callee as Node).property as Node | undefined)?.name === "register"
+        ? (args as Node[]).map(({ start }) => start)
+        : [],
+    ),
+  );
   let prelude = "";
   for (const node of nodes) {
     const { type, start, end, object, property, source } = node;
@@ -307,13 +315,15 @@ async function rewritePackageModule(
       owner !== undefined &&
       type === "MemberExpression" &&
       (object as Node).type === "MetaProperty" &&
-      ["dirname", "filename"].includes((property as Node).name as string)
+      (["dirname", "filename"].includes((property as Node).name as string) ||
+        ((property as Node).name === "url" && registered.has(start)))
     ) {
       prelude = `import { packageDirname } from "${RUNTIME}";`;
       const dirname = await packageDirnameCall(root, owner.dir, getPath().dirname(file));
       const basename = JSON.stringify(`/${getPath().basename(file)}`);
-      const isFilename = (property as Node).name === "filename";
-      edits.push([start, end, isFilename ? `(${dirname} + ${basename})` : dirname]);
+      const { name } = property as Node;
+      const filename = `(${name === "url" ? '"file://" + ' : ""}${dirname} + ${basename})`;
+      edits.push([start, end, name === "dirname" ? dirname : filename]);
     }
   }
   if (edits.length === 0) return null;
@@ -670,7 +680,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         }
         if (
           !isOneBundle ||
-          !/\bimport(?:\.meta\.(?:dir|file)name|\s*\()|\bcreateRequire\b/.test(code)
+          !/\bimport(?:\.meta\.(?:(?:dir|file)name|url)|\s*\()|\bcreateRequire\b/.test(code)
         )
           return null;
         return rewritePackageModule(this, root, code, file, isWorker);

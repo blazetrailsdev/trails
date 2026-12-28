@@ -1,19 +1,8 @@
-import { htmlSafe, isPresent, type SafeBuffer } from "@blazetrails/activesupport";
-import { block as markBlock } from "@blazetrails/ruby-compat";
+import { htmlSafe, type SafeBuffer } from "@blazetrails/activesupport";
 import { Current } from "../models/current.ts";
 import type { ViewHost } from "../../lib/trails-ext/view-host.ts";
 
 export const ApplicationHelper = {
-  /** @noRailsEquivalent CONVERGEABLE tse-views-reach-core-ext-predicates */
-  isPresent(value: unknown): boolean {
-    return isPresent(value);
-  },
-
-  /** @noRailsEquivalent CONVERGEABLE tse-compiler-marks-template-blocks */
-  block<F extends (...args: never[]) => unknown>(fn: F): F {
-    return markBlock(fn);
-  },
-
   hideFromUserStyleTag(this: ViewHost): SafeBuffer {
     return this.tag().style(
       htmlSafe(`[data-hide-from-user-id="${Current.user!.id}"] {

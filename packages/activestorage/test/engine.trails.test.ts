@@ -152,12 +152,19 @@ describe("ActiveStorage::Engine", () => {
     activeStorage.service = "local";
     try {
       const initializer = Engine.initializers.find((i) => i.name === "active_storage.services")!;
-      await initializer.bind(Engine.instance()).run(app);
+      let setup!: () => Promise<unknown>;
+      const booting = Object.create(app, {
+        autoloaders: {
+          value: { main: { onSetup: (block: typeof setup) => void (setup = block) } },
+        },
+      });
+      await initializer.bind(Engine.instance()).run(booting);
       activeStorage.serviceConfigurations = {
         s3: { service: "S3", bucket: "bucket", region: "us-east-1" },
         gcs: { service: "GCS", bucket: "bucket", project: "project" },
       };
       activeStorage.service = "s3";
+      await setup();
       runLoadHooks("active_storage_blob", Blob);
       expect(Blob.service!.constructor).toBe(constantize("ActiveStorage::Service::S3Service"));
       expect(Blob.services.fetch("gcs").constructor).toBe(
@@ -266,7 +273,7 @@ async function warningFor(error: Error): Promise<unknown[][]> {
   try {
     const initializer = Engine.initializers.find((i) => i.name === "active_storage.configs")!;
     await initializer.bind(Engine.instance()).run(app);
-    await callbacks[0]!({
+    await callbacks[0]({
       config: { activeStorage: { variantProcessor: "mini_magick", logger: { warn } } },
     });
     return warn.mock.calls;

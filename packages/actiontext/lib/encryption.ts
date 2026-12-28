@@ -2,6 +2,7 @@ import type { Base } from "@blazetrails/activerecord";
 import { isPresent } from "@blazetrails/activesupport";
 import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbFRequire } from "@blazetrails/ruby-compat/load";
 import { ActionText } from "./action-text.js";
 import type { EncryptedRichText } from "./encrypted-rich-text.js";
 
@@ -55,6 +56,7 @@ async function encryptableRichTexts(this: EncryptionHost): Promise<EncryptedRich
   for (const attributeName of klass.richTextAssociationNames()) {
     records.push(await (this as unknown as Record<string, unknown>)[attributeName]);
   }
+  await rbFRequire(ActionText.loadPath, "action_text/encrypted_rich_text");
   return (this._encryptableRichTexts = filterMap(records, (record) => record).filter(
     (record) => record instanceof ActionText.EncryptedRichText!,
   ));

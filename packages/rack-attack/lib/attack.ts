@@ -1,4 +1,5 @@
 import { Rack, type RackApp, type RackEnv, type RackResponse } from "@blazetrails/rack";
+import { registerRailtie } from "@blazetrails/ruby-compat/load";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { rbProcCall, TopLevel, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -259,3 +260,5 @@ declare module "@blazetrails/rack" {
     Attack?: typeof Attack;
   }
 }
+
+registerRailtie(() => import("./attack/trailtie.js"));

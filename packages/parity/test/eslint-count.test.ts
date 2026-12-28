@@ -12,7 +12,7 @@ const STRIPPED = "packages/activerecord/lib/associations.ts";
 const MOVED = "packages/activerecord/lib/aggregations.ts";
 const MOVED_TO = "packages/activerecord/lib/aggregations-moved.ts";
 const CAST = "blazetrails/no-double-cast";
-const GROWN = "packages/actionview/lib/layouts.ts";
+const GROWN = "packages/actionview/lib/routing-url-for.ts";
 const SHRUNK = "packages/actionview/lib/lookup-context.ts";
 const ADDED = "packages/actionview/lib/helpers/form-helper.ts";
 

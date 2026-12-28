@@ -11,6 +11,7 @@ import {
   isPlainObject,
   presence,
   stringifyKeys,
+  underscore,
   Concern,
   extend,
 } from "@blazetrails/activesupport";
@@ -196,7 +197,7 @@ export function labelTag(
     "label",
     contentOrOptions != null && contentOrOptions !== false
       ? contentOrOptions
-      : humanize(rbObjAsString(name)),
+      : humanize(rbObjAsString(name).replace(/\b[^\W_]+\b/g, (word) => underscore(word))),
     options,
     undefined,
     block,

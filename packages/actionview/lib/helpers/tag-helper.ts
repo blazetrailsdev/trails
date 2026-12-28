@@ -101,6 +101,16 @@ function ensureValidHtml5TagName(name: string): void {
   }
 }
 
+// prettier-ignore
+const SVG_CAMELCASE_ELEMENTS: ReadonlySet<string> = new Set([
+  "altGlyph", "altGlyphDef", "altGlyphItem", "animateColor", "animateMotion", "animateTransform",
+  "clipPath", "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix",
+  "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA",
+  "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode",
+  "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile",
+  "feTurbulence", "foreignObject", "glyphRef", "linearGradient", "radialGradient", "textPath",
+]);
+
 function dasherize(str: string): string {
   return str.replaceAll("_", "-");
 }
@@ -254,8 +264,8 @@ type TagElementName =
   | "track"
   | "wbr"
   | "animate"
-  | "animate_motion"
-  | "animate_transform"
+  | "animateMotion"
+  | "animateTransform"
   | "circle"
   | "ellipse"
   | "line"
@@ -467,11 +477,11 @@ export class TagBuilder {
       this.defineSelfClosingElement("animate", { codeGenerator });
       this.defineSelfClosingElement("animateMotion", {
         codeGenerator,
-        methodName: "animate_motion",
+        methodName: "animateMotion",
       });
       this.defineSelfClosingElement("animateTransform", {
         codeGenerator,
-        methodName: "animate_transform",
+        methodName: "animateTransform",
       });
       this.defineSelfClosingElement("circle", { codeGenerator });
       this.defineSelfClosingElement("ellipse", { codeGenerator });
@@ -763,7 +773,9 @@ export class TagBuilder {
     if (last === undefined) args.pop();
     const block = (typeof last === "function" ? args.pop() : undefined) as TagBlock | undefined;
     const { escape = true, ...options } = extractOptionsBang(args);
-    const name = dasherize(called);
+    const name = SVG_CAMELCASE_ELEMENTS.has(called)
+      ? called
+      : dasherize(called.replace(/(?<=[a-z0-9][A-Z]*)[A-Z]/g, (hump) => `_${hump.toLowerCase()}`));
 
     ensureValidHtml5TagName(name);
 

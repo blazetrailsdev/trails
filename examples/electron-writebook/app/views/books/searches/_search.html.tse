@@ -27,7 +27,7 @@
       </label>
     </div>
 
-    <%= turboFrameTag("search", block(() => { %>
+    <%= turboFrameTag("search", () => { %>
       <%= searchForm %>
     <% }) %>
   </dialog>

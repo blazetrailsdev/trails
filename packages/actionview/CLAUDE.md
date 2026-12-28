@@ -113,3 +113,43 @@ annotation modes and its source map names the template's own line. By
 operator ruling (2026-12-18), **an annotated template's error keeps its
 source-mapped line**: line 1 stays line 1. Reproducing Rails' line would need
 a compiled module per annotation mode and a loader that picks one.
+
+## A template's bare names (`method_missing`, constant lookup)
+
+A bare name in a template is read, in order, from the locals, the view (its
+helpers, an app helper included), `TopLevel` (where the loader seats the
+application's constants, and the frameworks theirs) and `globalThis`. So:
+
+- `Date` is JavaScript's `Date`, as in every other TypeScript file: the lookup
+  skips `TopLevel` for that one name. Ruby's is `TopLevel.Date`. In ERB `Date`
+  is Ruby's.
+- `Post.count()` and any other application constant need no import.
+- `isPresent`, `isBlank` and `presence`, core extensions in Ruby, are methods
+  of a module `helpers.ts` includes, so an app helper of the same name
+  wins.
+
+Ruled by the operator on 2026-12-28.
+
+## A camelCase tag name is written in kebab-case (`TagBuilder#method_missing`)
+
+Rails writes `tag.foo_bar` for `<foo-bar>`
+(`vendor/rails/v8.1.4.1/actionview/lib/action_view/helpers/tag_helper.rb`). In
+trails the method is camelCase, so `tag.fooBar` is `<foo-bar>`. The SVG
+elements whose own name is camelCase, such as `linearGradient`, keep it. Ruled
+by the operator on 2026-12-28.
+
+## A block outlives a synchronous helper (`<% times(2, () => { %>`)
+
+A Ruby block has finished when the helper that yielded to it returns. In trails
+a block that awaits something returns a promise, so:
+
+- A helper that returns a promise owns its block's: it awaits the block, and may
+  rescue its error.
+- After a helper that returns at once, the template awaits every block still
+  running, so no output is lost and an error reaches the render. The output is
+  out of order: each block writes up to its first `await` before the next one
+  starts, so `<% times(2, () => { %>a<%= later("L") %>b<% }) %>` writes
+  `aaLbLb`. A helper that takes such a block has to be `async` and await it.
+- When a helper throws after it has yielded, its error is the one raised, and an
+  error from its block is dropped.
+- A block that awaits nothing runs to its end inside the helper, in order.

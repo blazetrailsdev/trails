@@ -21,9 +21,7 @@ export class EditsController extends ApplicationController {
   async show(): Promise<void> {}
 
   private async ensureEditable(): Promise<void> {
-    const book = await this.leaf.book;
-    this.leaf.association("book").target = book;
-    if (!(await book.isEditable())) await this.head(":forbidden");
+    if (!(await (await this.leaf.book).isEditable())) await this.head(":forbidden");
   }
 
   private async setEdit(): Promise<void> {

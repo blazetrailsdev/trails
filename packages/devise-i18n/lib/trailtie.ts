@@ -16,7 +16,7 @@ const __FILE__ = import.meta.filename;
 
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     this.isolateNamespace(DeviseI18n);
 

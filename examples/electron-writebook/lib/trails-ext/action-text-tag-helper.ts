@@ -38,7 +38,7 @@ export const TagHelper = {
       ...data,
     };
 
-    return this.tag().house_md(value ?? "", { name: fieldName, data: merged, ...options });
+    return this.tag().houseMd(value ?? "", { name: fieldName, data: merged, ...options });
   },
 
   uploadsSignedIdFor(this: ViewHost, record: MarkdownRecord): string {

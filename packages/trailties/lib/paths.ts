@@ -12,7 +12,7 @@ export interface PathOptions {
   eagerLoad?: boolean;
   autoload?: boolean;
   autoloadOnce?: boolean;
-  exclude?: string[];
+  exclude?: string[] | (() => string[]);
 }
 
 export class Root {
@@ -102,7 +102,7 @@ export class Path {
   private _eagerLoad = false;
   private _autoload = false;
   private _loadPath = false;
-  private _exclude: string[] | undefined;
+  private _exclude: PathOptions["exclude"];
 
   constructor(root: Root, current: string, paths: string[], options: PathOptions = {}) {
     this._root = root;
@@ -260,7 +260,8 @@ export class Path {
    */
   private filesIn(path: string): string[] {
     let files = Dir.glob(this.glob!, { base: path }).filter((file) => !file.endsWith(".d.ts"));
-    if (this._exclude) files = files.filter((f) => !this._exclude!.includes(f));
+    const exclude = typeof this._exclude === "function" ? this._exclude() : this._exclude;
+    if (exclude) files = files.filter((f) => !exclude.includes(f));
     return files.map((file) => File.join(path, file)).sort();
   }
 }

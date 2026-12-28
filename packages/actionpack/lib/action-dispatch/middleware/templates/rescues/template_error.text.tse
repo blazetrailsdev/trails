@@ -1,4 +1,4 @@
-<%= this.exception.cause.constructor.name %> in <%= this.request.parameters["controller"] ? ActiveSupport.Inflector.camelize(this.request.parameters["controller"]) : null %>#<%= this.request.parameters["action"] %>
+<%= RubyCompat.rbModName(this.exception.cause.constructor) %> in <%= this.request.parameters["controller"] ? ActiveSupport.Inflector.camelize(this.request.parameters["controller"]) : null %>#<%= this.request.parameters["action"] %>
 
 Showing <%= this.exception.fileName() %> where line #<%= this.exception.lineNumber() %> raised:
 <%= this.exception.message %>

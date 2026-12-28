@@ -182,7 +182,7 @@ async function compileViews(
       continue;
     }
     const src = template.handler.stripTrailingNewlines ? chomp(source) : source;
-    const ast = parse(src);
+    const ast = locatingErrors(rel, () => parse(src));
     views.push({
       rel,
       src,
@@ -193,9 +193,6 @@ async function compileViews(
         get type() {
           return template.type;
         },
-        get shortIdentifier() {
-          return template.shortIdentifier;
-        },
       }),
       strictLocals: ast.localsSignature !== null,
       typesAnnotation: ast.typesAnnotation,
@@ -205,7 +202,9 @@ async function compileViews(
     await writeShim(views[views.length - 1], viewsDir);
     const registryKey = partialRegistryKey(rel);
     if (registryKey !== null && ast.localsSignature !== null) {
-      const locals = parseLocalsSignature(ast.localsSignature);
+      const locals = locatingErrors(rel, () =>
+        parseLocalsSignature(ast.localsSignature!, ast.localsLine),
+      );
       const existing = registryMap.get(registryKey) ?? [];
       registryMap.set(registryKey, [...existing, localsParamType(ast, locals)]);
     }
@@ -305,12 +304,15 @@ async function publishViews(
       .split(path.sep)
       .join("/");
   const emitted = new Set(await emittedFiles(stage));
+  let published: string | null = null;
   for (const file of emitted) {
     const target = path.join(outViews, file);
     if (changed.has(templateOf(file)) && (await exists(target))) continue;
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.rename(path.join(stage, file), target);
+    published = target;
   }
+  if (published !== null) await fs.utimes(published, new Date(), new Date());
   for (const file of await emittedFiles(outViews)) {
     const template = templateOf(file);
     if (emitted.has(file) || changed.has(template)) continue;
@@ -581,6 +583,18 @@ interface ViewShim extends HandlerShim {
   layout?: string;
 }
 
+function locatingErrors<T>(rel: string, compile: () => T): T {
+  try {
+    return compile();
+  } catch (error) {
+    const { srcLine, srcCol = 0 } = error as { srcLine?: number; srcCol?: number };
+    if (error instanceof Error && srcLine !== undefined) {
+      error.message = `${rel}:${srcLine + 1}:${srcCol + 1}: ${error.message}`;
+    }
+    throw error;
+  }
+}
+
 async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
   const shimDir = path.dirname(shim.outBase);
   const locals = [...shim.locals].map(([name, types]) => `${name}: ${[...types].join(" | ")}`);
@@ -602,10 +616,11 @@ async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
     resolved: shim.resolved,
     ...shim.handlerScope,
   };
-  const { ts: code, mappings } =
+  const { ts: code, mappings } = locatingErrors(shim.rel, () =>
     shim.code === undefined
       ? virtualizeTseWithDeltas(shim.src, scope)
-      : virtualizeHandler(shim.code, shim.src, scope, ["@blazetrails/jbuilder/jbuilder-template"]);
+      : virtualizeHandler(shim.code, shim.src, scope, ["@blazetrails/jbuilder/jbuilder-template"]),
+  );
   const base = path.basename(shim.rel);
   await fs.writeFile(shim.outBase + ".ts", code + `//# sourceMappingURL=${base}.ts.map\n`);
   const sourceFileName = path

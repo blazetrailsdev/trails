@@ -34,7 +34,6 @@ export const SetBookLeaf = defineModule(
 
     async setLeaf(this: SetBookLeafHost): Promise<void> {
       this.leaf = await this.book.leaves.active().find(this.params.get("id"));
-      this.leaf.association("book").target = this.book;
     },
 
     async setLeafable(this: SetBookLeafHost): Promise<void> {

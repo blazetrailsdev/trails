@@ -18,6 +18,13 @@ describe("importMetaPaths", () => {
     );
   });
 
+  it("rewrites the import.meta.url an engine registers with, and no other", () => {
+    const code = "Engine.register(this, import.meta.url);\nnew URL('x', import.meta.url);\n";
+    expect(transform(code)).toBe(
+      `Engine.register(this, "file://" + ${DIRNAME} + "/engine.js");\nnew URL('x', import.meta.url);\n`,
+    );
+  });
+
   it("leaves import.meta text inside string and template literals alone", () => {
     const code =
       'const a = `it\'s import.meta.dirname ${y}`;\nconst b = "import.meta.filename";\nconst c = import.meta.filename;\n';

@@ -934,6 +934,7 @@ jobs:
           scripts/ruby-compat-entry-modules.test.ts
           scripts/actionview-test-case-dist.test.ts
           scripts/root-build-templates.test.ts
+          scripts/engine-packages.test.ts
           scripts/claude-md-citations.test.ts
           scripts/lint-staged-eslint.test.ts
           scripts/rack-activesupport-free.test.ts

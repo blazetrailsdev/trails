@@ -78,6 +78,10 @@
       "module": "numeric.js",
       "scc": 0
     },
+    "appended": {
+      "module": "include.js",
+      "scc": 2
+    },
     "ArgumentError": {
       "module": "argument-error.js",
       "scc": null
@@ -416,6 +420,10 @@
     },
     "eachWithObject": {
       "module": "enumerable.js",
+      "scc": 0
+    },
+    "enableCompileCache": {
+      "module": "process-adapter.js",
       "scc": 0
     },
     "encode": {
@@ -2038,6 +2046,10 @@
       "module": "process-adapter.js",
       "scc": 0
     },
+    "registerRailtie": {
+      "module": "load.js",
+      "scc": null
+    },
     "registerReplAdapter": {
       "module": "repl-adapter.js",
       "scc": null
@@ -2056,6 +2068,10 @@
     },
     "replAdapterConfig": {
       "module": "repl-adapter.js",
+      "scc": null
+    },
+    "requireRailties": {
+      "module": "load.js",
       "scc": null
     },
     "resetConstants": {

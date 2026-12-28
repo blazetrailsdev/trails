@@ -1,9 +1,14 @@
+import { block, rbBlockGivenP } from "@blazetrails/ruby-compat";
 import { describe, expect, it } from "vitest";
-import { compileJs } from "../lib/emit-js.js";
+import { BLOCK_MARK, compileJs } from "../lib/emit-js.js";
+import { TseSyntaxError } from "../lib/lexer.js";
+import { LocalsSignatureError, parseLocalsSignature } from "../lib/parse-locals.js";
+import { parse } from "../lib/parser.js";
 
 const code = (src: string) => compileJs(src, { async: true }).code;
 
-async function run(src: string, scope: Record<string, unknown>): Promise<string> {
+async function run(src: string, locals: Record<string, unknown>): Promise<string> {
+  const scope: Record<string, unknown> = { [BLOCK_MARK]: block, ...locals };
   const body = code(src).replace(/^export default /m, "return ");
   const names = Object.keys(scope);
   const render = new Function(...names, body)(...names.map((n) => scope[n])) as (
@@ -23,19 +28,19 @@ async function run(src: string, scope: Record<string, unknown>): Promise<string>
 describe("awaited <% %> block helpers", () => {
   it("awaits a capture helper that opens a block, and makes its block async", () => {
     expect(code('<% contentFor("s", () => { %>x<% }) %>')).toContain(
-      'await contentFor("s", async () => {',
+      'await contentFor("s", _tseBlock(async () => {',
     );
     expect(code("<% await cache(k, {}, () => { %>x<% }) %>")).toContain(
-      "await cache(k, {}, async () => {",
+      "await cache(k, {}, _tseBlock(async () => {",
     );
   });
 
   it("awaits a context. or this. receiver's capture helper", () => {
     expect(code('<% context.contentFor("s", () => { %>x<% }) %>')).toContain(
-      'await context.contentFor("s", async () => {',
+      'await context.contentFor("s", _tseBlock(async () => {',
     );
     expect(code('<% this.provide("s", () => { %>x<% }) %>')).toContain(
-      'await this.provide("s", async () => {',
+      'await this.provide("s", _tseBlock(async () => {',
     );
   });
 
@@ -63,7 +68,7 @@ describe("awaited <% %> block helpers", () => {
 
   it("skips parentheses inside a string when finding the block's call", () => {
     expect(code('<% contentFor("a)", () => { %>x<% }) %>')).toContain(
-      'await contentFor("a)", async () => {',
+      'await contentFor("a)", _tseBlock(async () => {',
     );
   });
 
@@ -85,5 +90,350 @@ describe("awaited <% %> block helpers", () => {
       await Promise.resolve();
     };
     expect(await run("<% provide() %>A<%= 1 %>", { provide })).toBe("A1");
+  });
+
+  it("renders a synchronous helper's block in order", async () => {
+    const times = (n: number, block: (i: number) => unknown) => {
+      for (let i = 0; i < n; i++) block(i);
+    };
+    const note = () => undefined;
+    expect(await run("<% times(2, (i) => { %><li><%= i %></li><% }) %>END", { times })).toBe(
+      "<li>0</li><li>1</li>END",
+    );
+    expect(
+      await run(
+        "<% times(2, (i) => { %><p><% note(); [1, 2].forEach((x) => { %><b><%= i * x %></b><% }) %></p><% }) %>END",
+        { times, note },
+      ),
+    ).toBe("<p><b>0</b><b>0</b></p><p><b>1</b><b>2</b></p>END");
+  });
+
+  it("finishes a yielded block before the helper writes after it", async () => {
+    const parts: unknown[] = [];
+    const wrap = (block: () => unknown) => {
+      parts.push("open");
+      block();
+      parts.push("close");
+    };
+    const mark = (value: unknown) => void parts.push(value);
+    await run("<% wrap(() => { %><%= mark(1) %><%= mark(2) %><% }) %>", { wrap, mark });
+    expect(parts).toEqual(["open", 1, 2, "close"]);
+  });
+
+  it("awaits what a block's body answers for a helper that awaits its block", async () => {
+    const wrap = async (block: () => unknown) => void (await block());
+    const later = async (value: string) => value;
+    expect(
+      await run(
+        '<% wrap(() => { %><%= later("a") %><% ["b", "c"].forEach((x) => { %><%= later(x) %><% }) %>d<% }) %>END',
+        { wrap, later },
+      ),
+    ).toBe("abcdEND");
+  });
+
+  it("runs what follows a closing brace in the same tag, in order", async () => {
+    const log: string[] = [];
+    const later = async (name: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      log.push(name);
+    };
+    const contentFor = async (name: string, block: () => unknown) => {
+      await block();
+      await later(name);
+    };
+    expect(
+      await run(
+        '<% const sep = ","; xs.forEach((x) => { %><%= x + sep %><% }); done("each") %>END',
+        { xs: [1, 2], done: later },
+      ),
+    ).toBe("1,2,END");
+    expect(
+      await run('<% contentFor("s", () => { %>q<% }); provide("a") %>END', {
+        contentFor,
+        provide: later,
+      }),
+    ).toBe("qEND");
+    expect(
+      await run('<% if (yes) { %>a<% } provide("b") %>END', { yes: true, provide: later }),
+    ).toBe("aEND");
+    expect(log).toEqual(["each", "s", "a", "b"]);
+  });
+
+  it("keeps to a synchronous function that a tag opened around another", async () => {
+    const src =
+      "<% [1, 2].map((x) => { [3].map((y) => { %><%= x + y %><% }); note(x) %>|<% }) %>END";
+    expect(await run(src, { note: () => {} })).toBe("4|5|END");
+  });
+
+  it("renders a <%= %> block inside a synchronous helper's block in order", async () => {
+    const li = (block: () => unknown) => {
+      block();
+      return "";
+    };
+    const src = "<% times(2, (i) => { %>(<%= li(() => { %><%= i %><% }) %>)<% }) %>END";
+    const times = (n: number, block: (i: number) => unknown) => {
+      for (let i = 0; i < n; i++) block(i);
+    };
+    expect(await run(src, { times, li })).toBe("(0)(1)END");
+  });
+
+  it("marks a <% %> tag's block as a Ruby block", async () => {
+    const given: boolean[] = [];
+    const frame = (...args: unknown[]) => {
+      given.push(rbBlockGivenP(args.at(-1)));
+      return (args.at(-1) as () => unknown)();
+    };
+    expect(await run('<% frame("a", () => { %>z<% }) %>END', { frame })).toBe("zEND");
+    expect(given).toEqual([true]);
+  });
+
+  it("raises a forEach body's error from the render", async () => {
+    const wrap = async (block: () => unknown) => void (await block());
+    const fail = () => {
+      throw new Error("boom");
+    };
+    await expect(
+      run("<% wrap(() => { %><% [1, 2].forEach((x) => { %><%= fail() %><% }) %><% }) %>", {
+        wrap,
+        fail,
+      }),
+    ).rejects.toThrow("boom");
+  });
+
+  it("awaits each statement of a tag that separates them by line breaks", async () => {
+    expect(code('<%\n provide("a", 1)\n provide("b", 2)\n %>')).toContain(
+      'await provide("a", 1)\n await provide("b", 2)',
+    );
+    expect(code('<%\n // note\n provide("a",\n 1) // two\n provide("b", 2)\n %>')).toContain(
+      'await provide("a",\n 1) // two\n await provide("b", 2)',
+    );
+    expect(code("<% const x = a ||\n b()\n .c() %>")).not.toContain("await");
+    expect(code("<% if (a)\n b()\n else\n c() %>")).toContain("await b()\n else\n await c()");
+    const calls: string[] = [];
+    const provide = async (name: string) => {
+      await Promise.resolve();
+      calls.push(name);
+    };
+    const seen = () => calls.join();
+    expect(await run('<%\n provide("a")\n provide("b")\n %><%= seen() %>', { provide, seen })).toBe(
+      "a,b",
+    );
+  });
+
+  it("awaits the statements ahead of a block opener, and the block call", async () => {
+    expect(code('<% provide("a", 1); contentFor("s", () => { %>x<% }) %>')).toContain(
+      'await provide("a", 1); await contentFor("s", _tseBlock(async () => {',
+    );
+    const store: string[] = [];
+    const provide = async (name: string) => {
+      await Promise.resolve();
+      store.push(name);
+    };
+    const contentFor = async (name: string, block: () => unknown) => {
+      await block();
+      store.push(name);
+    };
+    const seen = () => store.join();
+    expect(
+      await run('<% provide("a"); contentFor("s", () => { %>x<% }) %><%= seen() %>', {
+        provide,
+        contentFor,
+        seen,
+      }),
+    ).toBe("xa,s");
+  });
+});
+
+describe("a block passed to a synchronous helper", () => {
+  const times = (n: number, block: (i: number) => unknown) => {
+    for (let i = 0; i < n; i++) block(i);
+    return "";
+  };
+  const fail = async () => {
+    throw new Error("boom");
+  };
+  const later = (value: unknown) => new Promise((done) => setTimeout(() => done(value), 5));
+
+  it("raises the block's error from the render", async () => {
+    const locals = { times, fail };
+    await expect(run("<% times(1, () => { %><%= fail() %><% }) %>END", locals)).rejects.toThrow(
+      "boom",
+    );
+    await expect(run("<%= times(1, () => { %><%= fail() %><% }) %>END", locals)).rejects.toThrow(
+      "boom",
+    );
+  });
+
+  it("loses no output that arrives after the helper returns", async () => {
+    const locals = { times, later };
+    const body = '() => { %>a<%= later("L") %>b<% }';
+    expect(await run(`<% times(2, ${body}) %>END`, locals)).toBe("aaLbLbEND");
+    expect(await run(`<%= times(2, ${body}) %>END`, locals)).toBe("aaLbLbEND");
+  });
+
+  it("raises the helper's own error, and owns its block's", async () => {
+    const throwsAfter = (block: () => unknown) => {
+      block();
+      throw new Error("helper");
+    };
+    const unhandled: unknown[] = [];
+    const listen = (error: unknown) => void unhandled.push(error);
+    type Listen = (event: "unhandledRejection", listener: typeof listen) => void;
+    const { process } = globalThis as unknown as { process: { on: Listen; off: Listen } };
+    process.on("unhandledRejection", listen);
+    try {
+      for (const tag of ["<%", "<%="]) {
+        const src = `${tag} throwsAfter(() => { %><%= fail() %><% }) %>`;
+        await expect(run(src, { throwsAfter, fail })).rejects.toThrow("helper");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", listen);
+    }
+  });
+
+  it("keeps synchronous blocks in order", async () => {
+    expect(await run("<%= times(2, (i) => { %>a<%= i %>b<% }) %>END", { times })).toBe("a0ba1bEND");
+    expect(
+      await run("<% times(2, () => { %>(<% times(2, (j) => { %><%= j %><% }) %>)<% }) %>", {
+        times,
+      }),
+    ).toBe("(01)(01)");
+  });
+
+  it("leaves an error to the async helper that rescues it", async () => {
+    const rescue = async (block: () => unknown) => {
+      try {
+        await block();
+      } catch {
+        return;
+      }
+    };
+    expect(await run("<% rescue(() => { %><%= fail() %><% }) %>END", { rescue, fail })).toBe("END");
+    expect(
+      await run("<% rescue(() => {}); await rescue(() => { %><%= fail() %><% }) %>END", {
+        rescue,
+        fail,
+      }),
+    ).toBe("END");
+    const answers = async (block: () => unknown) => (await rescue(block), "R");
+    for (const call of ["answers", "await answers", "await o.answers"]) {
+      expect(
+        await run(`<%= ${call}(() => { %>x<%= fail() %><% }) %>END`, {
+          answers,
+          o: { answers },
+          fail,
+        }),
+      ).toBe("xREND");
+    }
+    for (const [open, close] of [
+      ["no || await answers(", ")"],
+      ["raw(await o.answers(", "))"],
+    ]) {
+      expect(
+        await run(`<%= ${open}() => { %>x<%= fail() %><% }${close} %>END`, {
+          answers,
+          o: { answers },
+          raw: (value: unknown) => value,
+          no: false,
+          fail,
+        }),
+      ).toBe("xREND");
+    }
+  });
+});
+
+describe("statements after a block opener in its tag", () => {
+  it("runs them at the start of the block", async () => {
+    const later = async (value: unknown) => value;
+    const times = async (n: number, block: (i: number) => unknown) => {
+      for (let i = 0; i < n; i++) await block(i);
+    };
+    const xs = [1, 2, 3];
+    expect(
+      await run("<% xs.forEach((x) => { if (x == 1) return; %><%= later(x) %><% }) %>END", {
+        xs,
+        later,
+      }),
+    ).toBe("23END");
+    expect(
+      await run("<% times(2, (i) => {\n const y = i + 1;\n %><%= later(y) %><% }) %>END", {
+        times,
+        later,
+      }),
+    ).toBe("12END");
+  });
+});
+
+describe("blocks opened or closed together in one tag", () => {
+  const locals = {
+    xs: [1, 2],
+    yes: true,
+    done: () => {},
+    li: async (block: () => unknown) => (await block(), "L"),
+    later: async (value: unknown) => value,
+    times: (n: number, block: (i: number) => unknown) => {
+      for (let i = 0; i < n; i++) block(i);
+    },
+    atimes: async (n: number, block: (i: number) => unknown) => {
+      for (let i = 0; i < n; i++) await block(i);
+    },
+  };
+
+  it.each([
+    ["<% xs.forEach((x) => { xs.forEach((y) => { %><%= later(y) %><% }) }) %>", "1212"],
+    ["<% xs.forEach((x) => { times(2, (i) => { %><%= x %><% }) }) %>", "1122"],
+    ["<% times(1, () => { times(2, (j) => { %><%= j %><% })\n}) %>", "01"],
+    ["<% atimes(2, () => { atimes(2, (j) => { %><%= later(j) %><% }); }); done() %>", "0101"],
+    ["<% times(3, (x) => { %><% if (x > 1) { %><%= x %><% } }) %>", "2"],
+    ["<% xs.forEach((x) => { %><% if (x > 1) { %><%= later(x) %><% } }) %>", "2"],
+    ["<% if (yes) { times(2, (i) => { %><%= later(i) %><% }) } %>", "01"],
+    ["<% if (!yes) { %>n<% } else { xs.forEach((x) => { %><%= later(x) %><% }) } %>", "12"],
+    ["<% if (yes) { done() } xs.forEach((x) => { %><%= later(x) %><% }) %>", "12"],
+    ["<% try { %>a<% } finally { } atimes(2, (i) => { %><%= later(i) %><% }) %>", "a01"],
+    ["<% switch (1) { case 1: { atimes(2, (i) => { %><%= later(i) %><% }) } } %>", "01"],
+    ["<% { atimes(2, (i) => { %><%= later(i) %><% }) } %>", "01"],
+    ["<% atimes(1, () => { %>a<% })\n{ %>b<% } %>", "ab"],
+    ["<%= li(() => { times(2, (i) => { %>q<% }) }) %>", "qqL"],
+    ["<%= li(() => { atimes(2, (i) => { %><%= later(i) %><% }) }) %>", "01L"],
+    ["<%= li(() => { const z = 3; atimes(1, () => { %><%= z %><% }); }) %>", "3L"],
+    ["<%= li(() => { const z = 1; %><%= z %><% }) %>", "1L"],
+    ["<%= li(() => { done(); %><%= later(2) %><% }) %>", "2L"],
+    ["<%= li(() => { if (yes) { done() } %>a<% }) %>", "aL"],
+    ["<% ((o) => o.a())({ a: () => { %>y<% }, b: 1 }) %>", "y"],
+  ])("%s", async (src, html) => {
+    expect(await run(`${src}END`, locals)).toBe(`${html}END`);
+  });
+});
+
+describe("compile errors", () => {
+  const raised = (compile: () => unknown): unknown => {
+    try {
+      compile();
+    } catch (error) {
+      return error;
+    }
+    return null;
+  };
+
+  it("names the outermost tag left open", () => {
+    const error = raised(() => code("<p>\n  <%= f(() => { %>\n<%= g(() => { %>x\n"));
+    expect(error).toBeInstanceOf(TseSyntaxError);
+    expect(error).toMatchObject({ srcLine: 1, srcCol: 5 });
+    expect((error as Error).message).toMatch(/2 block-expr tag\(s\) were never closed/);
+  });
+
+  it("names an unknown directive's line", () => {
+    const error = raised(() => code("a\n\n<%! nope: 1 !%>"));
+    expect(error).toBeInstanceOf(TseSyntaxError);
+    expect(error).toMatchObject({ srcLine: 2 });
+  });
+
+  it("names a locals signature's line", () => {
+    const ast = parse("a\n<%# locals: (title, 1) %>\n");
+    const error = raised(() => parseLocalsSignature(ast.localsSignature!, ast.localsLine));
+    expect(error).toBeInstanceOf(LocalsSignatureError);
+    expect(error).toMatchObject({ srcLine: 1 });
   });
 });

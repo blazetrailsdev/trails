@@ -428,7 +428,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name/engine.ts",
-      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.url\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name.ts",
@@ -455,7 +455,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my-hyphenated/name/engine.ts",
-      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.url\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my-hyphenated/name.ts",
@@ -539,7 +539,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name/engine.ts",
-      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "Hyphenated::Name"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\);\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.url\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "Hyphenated::Name"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "hyphenated-name/lib/hyphenated/name.ts",
@@ -594,7 +594,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my-hyphenated/name/engine.ts",
-      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "MyHyphenated::Name"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\);\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.url\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "MyHyphenated::Name"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "my_hyphenated-name/lib/my-hyphenated/name.ts",
@@ -652,7 +652,7 @@ describe("PluginGeneratorTest", () => {
     );
     await t.assertFile(
       "deep-hyphenated-name/lib/deep/hyphenated/name/engine.ts",
-      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.dirname\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "Deep::Hyphenated::Name"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\);\n {2}\}\n\}/,
+      /export class Engine extends Trails\.Engine \{\n {2}static \{\n {4}Trails\.Engine\.register\(this, import\.meta\.url\);\n {4}this\.isolateNamespace\(constGet\(TopLevel, "Deep::Hyphenated::Name"\) as Parameters<typeof Trails\.Engine\.isolateNamespace>\[0\]\);\n {2}\}\n\}/,
     );
     await t.assertFile(
       "deep-hyphenated-name/lib/deep/hyphenated/name.ts",

@@ -16,7 +16,13 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { inherited } from "@blazetrails/ruby-compat/include";
-import { rbFLoad, loadIseqEval, rbFRequireFile, LOAD_PATH } from "@blazetrails/ruby-compat/load";
+import {
+  rbFLoad,
+  loadIseqEval,
+  rbFRequireFile,
+  requireRailties,
+  LOAD_PATH,
+} from "@blazetrails/ruby-compat/load";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { setSourceMapsSupport } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -299,6 +305,7 @@ export class Application extends Engine {
     setSourceMapsSupport(true);
     setTrailsRoot(() => this.config.root?.toString() ?? null);
     this._resetAutoloadState();
+    await requireRailties();
     await this.runInitializers(group, this);
     this._initialized = true;
     return this;

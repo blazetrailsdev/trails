@@ -3,6 +3,7 @@ import { camelize } from "@blazetrails/activesupport";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { Concern, TopLevel } from "@blazetrails/activesupport";
 import {
+  appended,
   classModule,
   extend,
   include,
@@ -176,11 +177,13 @@ export class LazyRouteSet extends RouteSet {
       spliced.add(object);
     };
     splice(mod);
-    const { included } = mod;
-    mod.included = function (this: typeof mod, base: unknown): void {
-      included.call(this, base);
-      if (typeof base === "function") splice((base as { prototype: object }).prototype);
-    };
+    const append = (mod as unknown as Record<symbol, (base: unknown) => void>)[appended];
+    Object.defineProperty(mod, appended, {
+      value: (base: { prototype: object }) => {
+        append(base);
+        splice(base.prototype);
+      },
+    });
     return mod;
   }
 

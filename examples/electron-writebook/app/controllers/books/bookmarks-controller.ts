@@ -20,7 +20,6 @@ export class BookmarksController extends ApplicationController {
   async show(): Promise<void> {
     if (isPresent(this.lastReadLeafId())) {
       this.leaf = await this.book.leaves.active().findBy({ id: this.lastReadLeafId() });
-      if (this.leaf) this.leaf.association("book").target = this.book;
     }
   }
 

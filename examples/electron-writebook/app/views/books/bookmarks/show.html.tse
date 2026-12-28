@@ -1,5 +1,5 @@
 <% const progress = leaf ? await leaf.positionAsPercentage() : null; %>
-<%= turboFrameTag(domId(book, "bookmark"), block(() => { %>
+<%= turboFrameTag(domId(book, "bookmark"), () => { %>
   <% if (leaf) { %>
     <%= linkTo(bookSlugPath(book, { anchor: domId(leaf) }), { class: "bookmark__link" }, null, () => { %>
       <span class="for-screen-reader">Bookmark: Resume reading <%= book.title %></span>

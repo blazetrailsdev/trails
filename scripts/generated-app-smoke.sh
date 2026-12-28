@@ -184,7 +184,6 @@ boot_inertia() {
   pnpm trails generate inertia:install --framework "$framework" --typescript --no-interactive --force "$@"
   pnpm trails generate inertia:scaffold Note body:string
   pnpm trails db:migrate
-  pnpm trails build --no-check
   PORT="$DEV_PORT" BROWSER_FLAGS="$*" BROWSER_CHECK="$ROOT/scripts/generated-app-inertia.mjs" \
     check_development "inertia-$framework" bin/dev
 }

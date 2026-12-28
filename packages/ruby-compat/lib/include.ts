@@ -325,6 +325,9 @@ export { isWriteThroughCopy, methodCacheSerial, rbCModule, rbClearMethodCache, r
  */
 export const included = Symbol.for("@blazetrails/ruby-compat:included");
 
+/** @noRailsEquivalent PERMANENT */
+export const appended = Symbol.for("@blazetrails/ruby-compat:appended");
+
 /**
  * Symbol key for Ruby's Module#extended callback, which `rb_obj_extend` fires
  * on the module after `extend_object` has copied its methods onto the object
@@ -1383,6 +1386,7 @@ export function rbModAppendFeatures(klass: AnyClass | object, mod: ModuleObject 
     if (!mods) names.set(key, [mod]);
     else if (!mods.includes(mod)) mods.push(mod);
   }
+  (mod as { [appended]?: (klass: AnyClass) => void })[appended]?.(klass);
 }
 
 const filledHalves = new WeakMap<object, Map<string, Set<string>>>();

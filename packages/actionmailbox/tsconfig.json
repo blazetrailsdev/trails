@@ -13,6 +13,9 @@
       "path": "../actionpack"
     },
     {
+      "path": "../actionview"
+    },
+    {
       "path": "../activejob"
     },
     {

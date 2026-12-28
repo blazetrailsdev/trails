@@ -68,7 +68,7 @@ describe("PagesFlowTest", () => {
     expect(picture.image.isAttached()).toBe(true);
   });
 
-  it.skip("shows a picture page with its large variant", async () => {
+  it("shows a picture page with its large variant", async () => {
     const t = new ApplicationIntegrationTest("picture");
     await t.firstRun();
     await t.post("/books", { params: { book: { title: "Album" } } });

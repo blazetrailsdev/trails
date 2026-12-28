@@ -7,6 +7,7 @@ import { MimeType } from "../../../lib/action-dispatch/http/mime-type.js";
 import { Logger, TaggedLogging } from "@blazetrails/activesupport";
 import { Hash as RubyHash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { rbModDefineMethod, rbModUndefMethod } from "@blazetrails/ruby-compat/object";
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 
 const errorApp = async (_env: RackEnv): Promise<RackResponse> => {
@@ -144,5 +145,25 @@ describe("DebugExceptions#log_array", () => {
     });
     output.rewind();
     expect(output.read()).toContain("\n[BCX] Error (Something went wrong):\n[BCX]   ");
+  });
+});
+
+describe("DebugExceptions names an exception by its Ruby class path", () => {
+  it("in the invalid statement page's heading", async () => {
+    class StatementInvalid extends Error {}
+    defineConstants([[() => StatementInvalid, null, "ActiveRecord::StatementInvalid"]]);
+    const app = async (): Promise<RackResponse> => {
+      throw new StatementInvalid("no such table");
+    };
+    const [status, , body] = await new DebugExceptions(app).call({
+      REQUEST_METHOD: "GET",
+      PATH_INFO: "/test",
+      "action_dispatch.show_detailed_exceptions": true,
+      HTTP_ACCEPT: "text/html",
+    });
+    expect(status).toBe(500);
+    expect([...(body as Iterable<string>)].join("")).toMatch(
+      /<h1>\s*ActiveRecord::StatementInvalid/,
+    );
   });
 });

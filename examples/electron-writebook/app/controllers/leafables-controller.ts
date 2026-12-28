@@ -32,7 +32,6 @@ export class LeafablesController extends ApplicationController {
 
   async create(): Promise<void> {
     this.leaf = await this.book.press(await this.newLeafable(), await this.leafParams());
-    this.leaf.association("book").target = this.book;
     await this.positionNewLeaf(this.leaf);
   }
 
