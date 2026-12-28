@@ -8,6 +8,7 @@ import ts from "typescript-5";
  * every kind the virtualizer compares comes from here too.
  */
 export const {
+  NodeFlags,
   SyntaxKind,
   getLeadingCommentRanges,
   isArrayLiteralExpression,
