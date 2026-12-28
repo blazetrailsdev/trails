@@ -44,7 +44,6 @@ import {
 } from "../../lib/connection-adapters/abstract/transaction.js";
 import { Visitors } from "@blazetrails/arel";
 import { ConnectionPool } from "../../lib/connection-adapters/abstract/connection-pool.js";
-import { ConnectionDescriptor } from "../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
 import { SchemaReflection } from "../../lib/connection-adapters/schema-cache.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
@@ -596,8 +595,7 @@ it("connection notification is called", async () => {
     expect(payloads[0].role).toBe("writing");
   } finally {
     Notifications.unsubscribe(sub);
-    await Base.connectionHandler.removeConnectionPool(ConnectionTestModel.name);
-    await Base.connectionHandler.clearAllConnectionsBang();
+    await ConnectionTestModel.removeConnection();
   }
 });
 
@@ -616,8 +614,7 @@ it("connection notification is called for shard", async () => {
     expect(payloads[0].role).toBe("writing");
   } finally {
     Notifications.unsubscribe(sub);
-    await Base.connectionHandler.removeConnectionPool(ConnectionTestModel.name);
-    await Base.connectionHandler.clearAllConnectionsBang();
+    await ConnectionTestModel.removeConnection();
   }
 });
 
@@ -888,36 +885,33 @@ it("public connections access threadsafe", async () => {
 });
 
 it("role and shard is returned", async () => {
-  const poolConfig = new PoolConfig(
-    new ConnectionDescriptor("primary"),
-    makeAmbientDbConfig(),
-    "writing",
-    "default",
-  );
+  const poolConfig = new PoolConfig(Base, makeAmbientDbConfig(), "writing", "default");
   const pool = new ConnectionPool(poolConfig);
-  expect(poolConfig.role).toBe("writing");
-  expect(pool.role).toBe("writing");
-  expect((await pool.leaseConnection()).role).toBe("writing");
+  pools.push(pool);
+  let readingPool: ConnectionPool | undefined;
+  try {
+    expect(poolConfig.role).toBe("writing");
+    expect(pool.role).toBe("writing");
+    expect((await pool.leaseConnection()).role).toBe("writing");
 
-  expect(poolConfig.shard).toBe("default");
-  expect(pool.shard).toBe("default");
-  expect((await pool.leaseConnection()).shard).toBe("default");
+    expect(poolConfig.shard).toBe("default");
+    expect(pool.shard).toBe("default");
+    expect((await pool.leaseConnection()).shard).toBe("default");
 
-  const readingPoolConfig = new PoolConfig(
-    new ConnectionDescriptor("primary"),
-    makeAmbientDbConfig(),
-    "reading",
-    "shard_one",
-  );
-  const readingPool = new ConnectionPool(readingPoolConfig);
+    const dbConfig = Base.connectionPool().dbConfig;
+    const readingPoolConfig = new PoolConfig(Base, dbConfig, "reading", "shard_one");
+    readingPool = new ConnectionPool(readingPoolConfig);
 
-  expect(readingPoolConfig.role).toBe("reading");
-  expect(readingPool.role).toBe("reading");
-  expect((await readingPool.leaseConnection()).role).toBe("reading");
+    expect(readingPoolConfig.role).toBe("reading");
+    expect(readingPool.role).toBe("reading");
+    expect((await readingPool.leaseConnection()).role).toBe("reading");
 
-  expect(readingPoolConfig.shard).toBe("shard_one");
-  expect(readingPool.shard).toBe("shard_one");
-  expect((await readingPool.leaseConnection()).shard).toBe("shard_one");
+    expect(readingPoolConfig.shard).toBe("shard_one");
+    expect(readingPool.shard).toBe("shard_one");
+    expect((await readingPool.leaseConnection()).shard).toBe("shard_one");
+  } finally {
+    await readingPool?.disconnectBang();
+  }
 });
 
 it("pin connection always returns the same connection", async () => {

@@ -865,7 +865,7 @@ describe("SchemaCache DDL invalidation", () => {
     const config = Base.connectionPool().dbConfig;
     const dbConfig = new HashConfig(config.envName, config.name, {
       ...config.configurationHash,
-      pool: 1,
+      maxConnections: 1,
     });
     pool = new ConnectionPool(new PoolConfig(Base, dbConfig, "writing", "default"));
     adapter = await pool.leaseConnection();

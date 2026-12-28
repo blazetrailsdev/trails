@@ -5,13 +5,12 @@ import { HashConfig } from "../../lib/database-configurations/hash-config.js";
 import { Base } from "../../lib/base.js";
 import { ConnectionTimeoutError } from "../../lib/errors.js";
 
-function establishConnection(poolSize: number, checkoutTimeout: number): ConnectionPool {
+function establishConnection(maxConnections: number, checkoutTimeout: number): ConnectionPool {
   const config = Base.connectionPool().dbConfig;
   const dbConfig = new HashConfig(config.envName, config.name, {
     ...config.configurationHash,
-    pool: poolSize,
+    maxConnections,
     checkoutTimeout,
-    reapingFrequency: null,
   });
   const pc = new PoolConfig(Base, dbConfig, "writing", "default");
   return new ConnectionPool(pc);
@@ -19,10 +18,10 @@ function establishConnection(poolSize: number, checkoutTimeout: number): Connect
 
 describe("PooledConnectionsTest", () => {
   async function checkoutCheckinConnections(
-    poolSize: number,
+    maxConnections: number,
     iterations: number,
   ): Promise<{ pool: ConnectionPool; connectionCount: number; timedOut: number }> {
-    const pool = establishConnection(poolSize, 0.5);
+    const pool = establishConnection(maxConnections, 0.5);
     let connectionCount = 0;
     let timedOut = 0;
     for (let i = 0; i < iterations; i++) {
@@ -39,10 +38,10 @@ describe("PooledConnectionsTest", () => {
   }
 
   async function checkoutCheckinConnectionsLoop(
-    poolSize: number,
+    maxConnections: number,
     loops: number,
   ): Promise<{ pool: ConnectionPool; connectionCount: number; timedOut: number }> {
-    const pool = establishConnection(poolSize, 0.5);
+    const pool = establishConnection(maxConnections, 0.5);
     let connectionCount = 0;
     let timedOut = 0;
     for (let i = 0; i < loops; i++) {

@@ -136,7 +136,7 @@ describe("MigrationTest", () => {
     const config = basePool.dbConfig;
     const dbConfig = new HashConfig(config.envName, config.name, {
       ...config.configurationHash,
-      pool: 1,
+      maxConnections: 1,
     });
     const overridePool = new ConnectionPool(new PoolConfig(Base, dbConfig, "writing", "default"));
     const override = await overridePool.leaseConnection();

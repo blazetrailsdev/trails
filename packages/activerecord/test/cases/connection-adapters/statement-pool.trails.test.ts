@@ -120,7 +120,7 @@ describe("SQLite3 StatementPool integration", () => {
     const config = Base.connectionPool().dbConfig;
     const dbConfig = new HashConfig(config.envName, config.name, {
       ...config.configurationHash,
-      pool: 1,
+      maxConnections: 1,
     });
     const adapterPool = new ConnectionPool(new PoolConfig(Base, dbConfig, "writing", "default"));
     const adapter = await adapterPool.leaseConnection();

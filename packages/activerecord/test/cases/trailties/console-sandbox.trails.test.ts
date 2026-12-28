@@ -9,7 +9,7 @@ function makePool(): ConnectionPool {
   const config = Base.connectionPool().dbConfig;
   const dbConfig = new HashConfig(config.envName, config.name, {
     ...config.configurationHash,
-    pool: 1,
+    maxConnections: 1,
     reapingFrequency: null,
   });
   return new ConnectionPool(new PoolConfig(Base, dbConfig, "writing", "default"));

@@ -18,7 +18,6 @@ import {
 } from "../../lib/connection-adapters/abstract/connection-pool.js";
 import { ConnectionNotEstablished, ConnectionTimeoutError } from "../../lib/errors.js";
 import { Store } from "../../lib/connection-adapters/abstract/query-cache.js";
-import { ConnectionDescriptor } from "../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
 import {
   SchemaReflection,
@@ -969,7 +968,7 @@ describe("ConnectionPool schema cache", () => {
 
   it("PoolConfig primes SchemaReflection with the config's schemaCachePath", async () => {
     const dbConfig = makeAmbientDbConfig({ schemaCachePath: "db/custom_cache.json" });
-    const pc = new PoolConfig(new ConnectionDescriptor("primary"), dbConfig, "writing", "default");
+    const pc = new PoolConfig(Base, dbConfig, "writing", "default");
     const reflection = pc.schemaReflection;
     expect(reflection).toBeInstanceOf(SchemaReflection);
     expect((reflection as unknown as { _cachePath: string | null })._cachePath).toBe(
@@ -1183,12 +1182,7 @@ describe("ConnectionPoolConfiguration query cache", () => {
   describe("queryCacheMaxSize wiring", () => {
     it("threads dbConfig.queryCache through to the Store's max size", async () => {
       const dbConfig = makeAmbientDbConfig({ pool: 1, queryCache: 7 });
-      const pc = new PoolConfig(
-        new ConnectionDescriptor("primary"),
-        dbConfig,
-        "writing",
-        "default",
-      );
+      const pc = new PoolConfig(Base, dbConfig, "writing", "default");
       const pool = new ConnectionPool(pc);
       const max = (pool.queryCache as unknown as { _maxSize: number })._maxSize;
       expect(max).toBe(7);
