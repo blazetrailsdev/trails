@@ -6,7 +6,7 @@
     },
     "unpacked": {
       "value": 5313338,
-      "reason": "Positional-argument checks in the schema statements and cold-schema handling of inOrderOf, arelColumn and serialized writes (trails#11988); includes drift already on main, not measured separately"
+      "reason": "Positional-argument checks in the schema statements and cold-schema handling of inOrderOf, arelColumn and serialized writes add 36,562 (trails#11988); the other 20,018 was on main already (5,276,776 at 5ea87e5c0d)"
     },
     "entries": {
       "value": 1165,
