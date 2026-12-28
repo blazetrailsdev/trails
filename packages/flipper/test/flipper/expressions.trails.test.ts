@@ -132,6 +132,7 @@ describe("PercentageOfActors with a BigDecimal", () => {
     expect(PercentageOfActors.call("x", new BigDecimal("100"))).toBe(true);
     expect(PercentageOfActors.call("User;1", new BigDecimal("50.5"))).toBe(true);
     expect(PercentageOfActors.call("User;1", new BigDecimal("41.6"))).toBe(false);
+    expect(PercentageOfActors.call("User;1", new BigDecimal("NaN"))).toBe(false);
   });
 });
 

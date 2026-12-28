@@ -768,6 +768,16 @@ describe("rbFSend", () => {
     expect(rbObjRespondTo(null, "+")).toBe(false);
   });
 
+  it("answers false for an ordering operator with a BigDecimal NaN on either side", () => {
+    const nan = new BigDecimal("NaN");
+    for (const real of [1, 2n ** 70n, 1.5, new BigDecimal("1")]) {
+      for (const op of ["<", "<=", ">", ">="]) {
+        expect([rbFSend(real, op, nan), rbFSend(nan, op, real)]).toEqual([false, false]);
+      }
+    }
+    expect(() => rbFSend(nan, "<", "a")).toThrow(ArgumentError);
+  });
+
   it("raises ArgumentError for an ordering operator <=> cannot place", () => {
     expect(() => rbFSend(1, ">", "a")).toThrow(ArgumentError);
     expect(() => rbFSend(1, ">", "a")).toThrow("comparison of Integer with String failed");

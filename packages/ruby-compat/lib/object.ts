@@ -1873,6 +1873,10 @@ function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown
       return relop(recv < other ? -1 : recv > other ? 1 : recv == other ? 0 : NaN);
     }
     if (relop !== undefined && (isNumeric(recv) || isComparable(recv))) {
+      const real = [recv, other].every(
+        (x) => isNumeric(x) || (x instanceof rbCNumeric && "isNan" in x),
+      );
+      if (real && [recv, other].some((x) => (x as { isNan?(): boolean }).isNan?.())) return false;
       return relop(rbCmpint(cmp(recv, other), recv, other));
     }
   }
