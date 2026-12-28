@@ -47,7 +47,6 @@ function stop(code) {
   process.exitCode = code;
 }
 
-// Each command runs in its own process group, so stopping it stops what its shell started.
 function killChildren(signal) {
   for (const child of children) {
     try {

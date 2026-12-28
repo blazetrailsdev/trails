@@ -184,11 +184,8 @@ export class SystemTestCase extends TestCase {
   }
 
   /** @internal */
-  respondToMissing(name: string, includePrivate = false): boolean {
-    return (
-      rbObjRespondTo(this.urlHelpers(), name) ||
-      rbCallSuper(this, SystemTestCase.prototype.respondToMissing, name, includePrivate) === true
-    );
+  respondToMissing(name: string, _includePrivate = false): boolean {
+    return rbObjRespondTo(this.urlHelpers(), name);
   }
 }
 

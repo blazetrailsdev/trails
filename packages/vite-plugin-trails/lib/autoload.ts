@@ -1,4 +1,3 @@
-import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import type { Plugin, UserConfig } from "vite";
 
 const AUTOLOAD = "virtual:trails/autoload";
@@ -75,7 +74,7 @@ export function autoloadPlugin(
       if (!id.endsWith(AUTOLOAD_FILE)) return null;
       const appRoot = id.slice(0, -AUTOLOAD_FILE.length);
       const graph = root !== undefined && appRoot.startsWith(`${root}/`) ? root : appRoot;
-      const top = getPath().relative!(`${appRoot}/.trails`, graph);
+      const top = appRoot.slice(graph.length).split("/").fill("..").join("/");
       const patterns = [
         `${top}/**/*.{ts,js}`,
         `!${top}/**/*.d.ts`,

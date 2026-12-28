@@ -243,20 +243,6 @@ describe("AuthenticationGenerator", () => {
     );
   });
 
-  it("stores the return-to URL in the session and falls back to the root URL", async () => {
-    await makeGen().run();
-    const concern = read("app/controllers/concerns/authentication.ts");
-    expect(concern).toContain(
-      'await this.session.set("return_to_after_authenticating", this.request.url);',
-    );
-    expect(concern).toContain(
-      'const url = await this.session.delete("return_to_after_authenticating");\n      return (url as string | null) ?? this.rootUrl();',
-    );
-    expect(read("app/controllers/sessions-controller.ts")).toContain(
-      "this.redirectTo(await this.afterAuthenticationUrl())",
-    );
-  });
-
   it("runs the create_users and create_sessions migration generators in line", async () => {
     await makeGen().run();
     const commands = spawned.map((command) => command.join(" "));

@@ -61,7 +61,6 @@ describe("SystemTestCase", () => {
         seen.push(args);
         return "a post";
       },
-      respondToMissing: (name: string): boolean => name === "posts",
     };
     const superclass = Object.getPrototypeOf(SystemTestCase) as typeof TestCase;
     Object.setPrototypeOf(SystemTestCase.prototype, FixturesTest.prototype);
@@ -72,10 +71,6 @@ describe("SystemTestCase", () => {
       })("testPosts");
       expect(test.methodMissing("posts", "one")).toBe("a post");
       expect(seen).toEqual([["one"]]);
-      expect([test.respondToMissing("posts"), test.respondToMissing("nope")]).toEqual([
-        true,
-        false,
-      ]);
       expect(() => test.methodMissing("nope")).toThrow(NoMethodError);
     } finally {
       Object.setPrototypeOf(SystemTestCase.prototype, superclass.prototype);

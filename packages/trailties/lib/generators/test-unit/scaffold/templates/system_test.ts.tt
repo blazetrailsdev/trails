@@ -6,7 +6,6 @@
 <% const root = "../".repeat(namespaceDirs.length + this.classPath().length + 1); -%>
 <% const fillValue = (attr, value) => {
   if (value.startsWith('"')) return value;
-  if (this.isDatetime(attr) || this.isTime(attr)) return `String(${value} ?? "")`;
   const type = this.attributes.find((attribute) => attribute.name === attr)?.type;
   return ["string", "text"].includes(type) ? `${value} ?? ""` : `String(${value} ?? "")`;
 }; -%>
@@ -68,6 +67,8 @@ describe("<%= owner === "" ? "" : `${owner}::` %><%= testClassName %>", () => {
     <%- for (const [attr, value] of Object.entries(this.attributesHash())) { -%>
     <%- if (this.isBoolean(attr)) { -%>
     if (<%= value %>) await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").check();
+    <%- } else if (this.isDatetime(attr) || this.isTime(attr)) { -%>
+    await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").fill(String(<%= value %> ?? ""));
     <%- } else { -%>
     await page.getByLabel("<%= ActiveSupport.Inflector.humanize(attr) %>").fill(<%= fillValue(attr, value) %>);
     <%- } -%>
