@@ -47,10 +47,11 @@ import * as m44 from "./xml/sax/document.js";
 import * as m45 from "./xml/sax/parser-context.js";
 import * as m46 from "./xml/sax/parser.js";
 import * as m47 from "./xml/sax/push-parser.js";
-import * as m48 from "./xml/syntax-error.js";
-import * as m49 from "./xml/text.js";
-import * as m50 from "./xml/xpath-context.js";
-import * as m51 from "./xml/xpath/syntax-error.js";
+import * as m48 from "./xml/schema.js";
+import * as m49 from "./xml/syntax-error.js";
+import * as m50 from "./xml/text.js";
+import * as m51 from "./xml/xpath-context.js";
+import * as m52 from "./xml/xpath/syntax-error.js";
 
 defineConstants([
   [() => m0, "ClassResolver", "Nokogiri::ClassResolver"],
@@ -109,8 +110,9 @@ defineConstants([
   [() => m46, "Parser.Attribute", "Nokogiri::XML::SAX::Parser::Attribute"],
   [() => m45, "ParserContext", "Nokogiri::XML::SAX::ParserContext"],
   [() => m47, "PushParser", "Nokogiri::XML::SAX::PushParser"],
-  [() => m48, "SyntaxError", "Nokogiri::XML::SyntaxError"],
-  [() => m49, "Text", "Nokogiri::XML::Text"],
-  [() => m51, "SyntaxError", "Nokogiri::XML::XPath::SyntaxError"],
-  [() => m50, "XPathContext", "Nokogiri::XML::XPathContext"],
+  [() => m48, "Schema", "Nokogiri::XML::Schema"],
+  [() => m49, "SyntaxError", "Nokogiri::XML::SyntaxError"],
+  [() => m50, "Text", "Nokogiri::XML::Text"],
+  [() => m52, "SyntaxError", "Nokogiri::XML::XPath::SyntaxError"],
+  [() => m51, "XPathContext", "Nokogiri::XML::XPathContext"],
 ]);

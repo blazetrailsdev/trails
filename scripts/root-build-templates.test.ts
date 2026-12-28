@@ -24,7 +24,7 @@ describe("root build", () => {
       } catch {
         continue;
       }
-      for (const name of ["build:templates", "build:values", "build:db"]) {
+      for (const name of ["build:templates", "build:values", "build:db", "build:schemas"]) {
         const script = manifest.scripts?.[name];
         if (script != null) scripts[`${dir} ${name}`] = script;
       }

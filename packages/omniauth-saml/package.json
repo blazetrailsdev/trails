@@ -1,0 +1,66 @@
+{
+  "name": "@blazetrails/omniauth-saml",
+  "version": "0.1.0-alpha0.19",
+  "description": "SAML strategy for OmniAuth, mirroring Ruby's omniauth-saml over the npm @node-saml/node-saml package",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/omniauth-saml"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/omniauth-saml#readme",
+  "type": "module",
+  "main": "dist/omniauth-saml.js",
+  "types": "dist/omniauth-saml.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/omniauth-saml.d.ts",
+      "default": "./dist/omniauth-saml.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:schemas",
+    "build:schemas": "mkdir -p dist/ruby-saml && cp -R lib/ruby-saml/schemas dist/ruby-saml/"
+  },
+  "dependencies": {
+    "@blazetrails/nokogiri": "workspace:*",
+    "@blazetrails/omniauth": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@node-saml/node-saml": "5.2.0"
+  },
+  "devDependencies": {
+    "@blazetrails/rack-session": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12",
+    "@types/xml-encryption": "1.2.4",
+    "xml-crypto": "6.4.0",
+    "xml-encryption": "3.1.0"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "omniauth-saml",
+      "ref": "v2.2.5",
+      "sha": "898288679f9688d2b491361786a2235ec1f706be"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

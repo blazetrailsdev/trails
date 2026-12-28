@@ -306,6 +306,8 @@ export const AWAITED_MEMO_PEEKS: ReadonlyMap<string, ReadonlySet<string>> = new 
  * keyed by the RUBY name and valued by every TS spelling that counts as it.
  */
 export const NO_JS_EQUIVALENT: Record<string, string[]> = {
+  /** `$!` is the binding of the `catch` it is read in: `fail!(:invalid_ticket, $!)` (omniauth/strategies/saml.rb:71). */
+  "!": ["e"],
   class: ["constructor"],
   /** `Module.new` is a plain object (docs/porting/modules.md, "A Ruby module is a JS object or a JS class"): core.rb:340, encryptable_record.rb:110. */
   "Module.constructor": ["defineProperty"],

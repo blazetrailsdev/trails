@@ -429,6 +429,7 @@ const alias = {
   "@blazetrails/omniauth-openid/": path.resolve(__dirname, "packages/omniauth-openid/lib") + "/",
   "@blazetrails/omniauth-openid-connect/":
     path.resolve(__dirname, "packages/omniauth-openid-connect/lib") + "/",
+  "@blazetrails/omniauth-saml/": path.resolve(__dirname, "packages/omniauth-saml/lib") + "/",
   "@blazetrails/omniauth-rails-csrf-protection/":
     path.resolve(__dirname, "packages/omniauth-rails-csrf-protection/lib") + "/",
   "@blazetrails/omniauth/": path.resolve(__dirname, "packages/omniauth/lib") + "/",
@@ -857,6 +858,10 @@ const aliasEntries = [
     ),
   },
   {
+    find: /^@blazetrails\/omniauth-saml$/,
+    replacement: path.resolve(__dirname, "packages/omniauth-saml/lib/omniauth-saml.ts"),
+  },
+  {
     find: /^@blazetrails\/omniauth-rails-csrf-protection$/,
     replacement: path.resolve(
       __dirname,
@@ -1149,6 +1154,7 @@ const RUNTIME_PACKAGES = [
   "omniauth-openid",
   "omniauth-openid-connect",
   "omniauth-rails-csrf-protection",
+  "omniauth-saml",
   "parity",
   "pg",
   "pundit",

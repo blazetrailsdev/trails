@@ -101,6 +101,8 @@
     { "path": "packages/omniauth-openid/tsconfig.test.json" },
     { "path": "packages/omniauth-openid-connect" },
     { "path": "packages/omniauth-openid-connect/tsconfig.test.json" },
+    { "path": "packages/omniauth-saml" },
+    { "path": "packages/omniauth-saml/tsconfig.test.json" },
     { "path": "packages/omniauth-auth0" },
     { "path": "packages/omniauth-auth0/tsconfig.test.json" },
     { "path": "packages/omniauth-gitlab" },
