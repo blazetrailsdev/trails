@@ -58,6 +58,7 @@ export interface ActiveSupportConfig {
   parallelizeTestDatabases?: boolean;
   testParallelizationThreshold?: number;
   cacheFormatVersion?: number;
+  toTimePreservesTimezone?: boolean | string | null;
 }
 
 declare module "../trailtie/configuration.js" {

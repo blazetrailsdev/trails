@@ -3,6 +3,7 @@ import { Trails } from "@blazetrails/trailties";
 
 import "@blazetrails/trailties/trailties/active-record";
 import "@blazetrails/trailties/trailties/action-controller";
+import "@blazetrails/trailties/trailties/active-job";
 import "@blazetrails/trailties/trailties/action-mailer";
 import "@blazetrails/trailties/trailties/action-view";
 import "@blazetrails/trailties/test-unit/trailtie";
@@ -26,6 +27,8 @@ export class Application extends Trails.Application {
     this.config.loadDefaults("8.0");
 
     this.config.autoloadLib({ ignore: ["trails-ext", "assets", "tasks"] });
+
+    this.config.activeSupport.toTimePreservesTimezone = ":zone";
 
     this.config.timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   }
