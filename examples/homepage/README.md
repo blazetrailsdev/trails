@@ -20,6 +20,7 @@ These are types only; the members exist at run time and do not reach the class's
 
 - `Post` declares `richTextBody` and the class-level `withRichTextBody`, which `hasRichText("body")` defines, and
   through it `withAttachedCoverImage`, which `hasOneAttached("coverImage")` defines.
+- `Post` declares `author` and `Comment` declares `post`, the readers their `belongsTo` calls define.
 - `PostMailer` declares its class-level `published`, which `ActionMailer::Base.method_missing` answers. The story
   `actionmailer-action-class-methods-are-typed` tracks removing it.
 

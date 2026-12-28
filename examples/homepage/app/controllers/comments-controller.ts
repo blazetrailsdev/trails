@@ -12,6 +12,6 @@ export class CommentsController extends ApplicationController {
   async destroy(): Promise<void> {
     const comment = await Comment.find(this.params.expect("id"));
     await comment.destroy();
-    await this.redirectTo("/posts", { status: 303 });
+    await this.redirectTo(await comment.post, { status: 303 });
   }
 }

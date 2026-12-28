@@ -1,6 +1,8 @@
 <%= turboStreamFrom(await post.author) %>
 <article>
   <h1><%= post.title %></h1>
-  <%= imageTag(post.coverImage.variant({ resizeToLimit: [800, 400] })) %>
+  <% if (post.coverImage.isAttached()) { %>
+    <%= imageTag(post.coverImage.variant({ resizeToLimit: [800, 400] })) %>
+  <% } %>
   <%= await post.body.toString() %>
 </article>
