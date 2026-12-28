@@ -82,6 +82,23 @@ describe("buildTemplates", () => {
     expect(binding.title).toBe("member");
   });
 
+  it("emits the assignment helpers only for a template that assigns a free name", async () => {
+    const helpers = async (source: string): Promise<string[]> => {
+      const template = File.join(root, `h${Math.random().toString(36).slice(2)}.tt`);
+      File.write(template, source);
+      await buildTemplates([template]);
+      const js = File.read(`${template}.js`);
+      return ["__assign =", "__sink ="].filter((part) => js.includes(part));
+    };
+    expect(await helpers("<%= title %>")).toEqual([]);
+    expect(await helpers("<% title = 1 %>")).toEqual(["__assign ="]);
+    expect(await helpers("<% [title] = [1] %>")).toEqual(["__assign =", "__sink ="]);
+    expect(await render("<% [title] = ['a'] %><%= title %>", {})).toBe("a");
+    expect(
+      await render("<% var context = 1, count = 3 %><%= title %><%= count %>", { title: "a" }),
+    ).toBe("a3");
+  });
+
   it("resolves a top-level constant after the binding's self", async () => {
     const constants = TopLevel as Record<string, unknown>;
     constants.TemplateShared = "constant";

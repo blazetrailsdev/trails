@@ -827,40 +827,43 @@ export const tseLookupTransformer: ts.TransformerFactory<ts.SourceFile> = (conte
 };
 
 function trimHeader(statements: ts.Statement[]): ts.Statement[] {
-  for (const name of ["__sink", "__assign", "context"]) {
-    if (!statements.some((stmt) => !isHeaderOf(stmt, name) && mentions(stmt, name))) {
-      statements = statements.filter((stmt) => !isUnusedHeaderOf(stmt, name));
+  const kept = [...statements];
+  const trim = (at: number, length: number, name: string): void => {
+    if (!kept.slice(at + length).some((stmt) => mentions(stmt, name))) kept.splice(at, length);
+  };
+  const own = kept.findIndex((stmt) => declares(stmt, "__own"));
+  if (own !== -1 && declares(kept[own + 1], "__lookup") && declares(kept[own + 2], "__assign")) {
+    const assign = own + 2;
+    const length = isVoid(kept[assign + 1], "__assign") ? 2 : 1;
+    const sink = assign + length;
+    if (declares(kept[sink], "__sink")) {
+      trim(sink, isVoid(kept[sink + 1], "__sink") ? 2 : 1, "__sink");
+      trim(assign, length, "__assign");
     }
   }
-  return statements;
+  const view = kept.findIndex((stmt) => declares(stmt, "__view"));
+  if (view !== -1 && declares(kept[view + 2], "_ob")) {
+    const [context] = kept.splice(view + 1, 1);
+    if (kept.slice(view + 2).some((stmt) => mentions(stmt, "context"))) {
+      kept.splice(view + 1, 0, context);
+    }
+  }
+  return kept;
 }
 
-function isHeaderOf(stmt: ts.Statement, name: string): boolean {
-  if (isUnusedHeaderOf(stmt, name)) return true;
-  if (name !== "context" || !ts.isVariableStatement(stmt)) return false;
+function declares(stmt: ts.Statement | undefined, name: string): boolean {
+  if (stmt === undefined || !ts.isVariableStatement(stmt)) return false;
   const [decl] = stmt.declarationList.declarations;
-  return ts.isIdentifier(decl.name) && (decl.name.text === "__view" || decl.name.text === "_ob");
+  return ts.isIdentifier(decl.name) && decl.name.text === name;
 }
 
-function isUnusedHeaderOf(stmt: ts.Statement, name: string): boolean {
-  if (ts.isVariableStatement(stmt)) {
-    const [decl] = stmt.declarationList.declarations;
-    return ts.isIdentifier(decl.name) && decl.name.text === name;
-  }
-  if (!ts.isExpressionStatement(stmt)) return false;
-  const { expression } = stmt;
-  if (ts.isVoidExpression(expression)) {
-    return ts.isIdentifier(expression.expression) && expression.expression.text === name;
-  }
+function isVoid(stmt: ts.Statement | undefined, name: string): boolean {
   return (
-    name === "context" &&
-    ts.isBinaryExpression(expression) &&
-    ts.isIdentifier(expression.left) &&
-    expression.left.text === name &&
-    ts.isCallExpression(expression.right) &&
-    expression.right.arguments[0] !== undefined &&
-    ts.isIdentifier(expression.right.arguments[0]) &&
-    expression.right.arguments[0].text === "__view"
+    stmt !== undefined &&
+    ts.isExpressionStatement(stmt) &&
+    ts.isVoidExpression(stmt.expression) &&
+    ts.isIdentifier(stmt.expression.expression) &&
+    stmt.expression.expression.text === name
   );
 }
 
