@@ -112,7 +112,7 @@ also puts rule 1 under a gate.
 | `Chain`                                                                 | `enumerator.c:3176` `enum_chain_initialize`                              | `rake/lib/file-list.ts` (`lazy` / `chain`, `file_list.rb:44`)                                                                                                                                                                                                                                                                                                                                                 |
 | `enumerableLazy`                                                        | `enumerator.c:1937` `enumerable_lazy`                                    | `rake/lib/file-list.ts` (`lazy` / `chain`, `file_list.rb:44`)                                                                                                                                                                                                                                                                                                                                                 |
 | `enumChain`                                                             | `enumerator.c:3371` `enum_chain`                                         | `rake/lib/file-list.ts` (`lazy` / `chain`, `file_list.rb:44`)                                                                                                                                                                                                                                                                                                                                                 |
-| `isSymbol`                                                              | `symbol.c:954` `rb_sym2str`                                              | `i18n/lib/backend/{base,fallbacks,simple,key-value}.ts`, `activemodel/lib/validations/numericality.ts`                                                                                                                                                                                                                                                                                                        |
+| `isSymbol`                                                              | `symbol.c:954` `rb_sym2str`                                              | `i18n/lib/backend/{base,fallbacks}.ts` (`format`, `default:`), `activemodel/lib/validations/numericality.ts`; on stored translations only until `i18n-translation-values-tell-a-link-from-text`                                                                                                                                                                                                               |
 | `symbolToS`                                                             | `symbol.c:954` `rb_sym2str`                                              | `i18n/lib/backend/base.ts:242,444`                                                                                                                                                                                                                                                                                                                                                                            |
 | `toSym`                                                                 | `symbol.c:862` `rb_str_intern`                                           | `activerecord/lib/associations/preloader/branch.ts` (`Branch#initialize`'s `association.to_sym`, `rescue NoMethodError`)                                                                                                                                                                                                                                                                                      |
 | `Location`                                                              | `vm_backtrace.c:1345` `rb_cBacktraceLocation`                            | `actionpack/lib/action-dispatch/middleware/exception-wrapper.ts` (`build_backtrace`'s `loc.label`, `SourceMapLocation#spot`)                                                                                                                                                                                                                                                                                  |
@@ -242,14 +242,18 @@ permitted (`:92-98`).
 A classifier keyed on the colon calls `"::1"` and `"::Float::NAN"` Symbols, so
 in a data position the type classifies: a JS symbol is a Symbol, and every
 string is a String. `rbObjClass` answers `String` for every string, and a
-code-only call site that discriminates uses `isSymbol`. Two shared readings do
-not follow the rule yet, and neither is a precedent:
+code-only call site that discriminates uses `isSymbol`. Shared readings that do
+not follow the rule yet are debt, not a precedent. Among them:
 
-- `rbObjClass` and `rbObjIsKindOf` do not answer `rbCSymbol` for a JS symbol,
-  until story `ruby-compat-core-answers-a-js-symbol`.
-- `rbObjIsKindOf(obj, rbCSymbol)` is the `isSymbol` reading, and
-  `rbObjIsKindOf(":x", rbCString)` is false, until story
-  `shared-dispatchers-stop-reading-the-colon`.
+- **A JS symbol is not read as a Symbol**, until story
+  `ruby-compat-core-answers-a-js-symbol`: `rbObjClass` and `rbObjIsKindOf` do
+  not answer `rbCSymbol` for one, `toSym` has no arm for one, and
+  `rbObjAsString(Symbol.for("a"))` answers `"Symbol(a)"`.
+- **A colon is still read on a String**, until story
+  `shared-dispatchers-stop-reading-the-colon`: `rbObjIsKindOf(":x", rbCSymbol)`
+  is true and `rbObjIsKindOf(":x", rbCString)` is false, `toS(":x")` answers
+  `"x"`, and `toI(":5")` and `toF(":5")` raise `NoMethodError`. `to_s` on data
+  is `rbObjAsString`.
 
 | Seat        | MRI                           | Called by                                                                                   |
 | ----------- | ----------------------------- | ------------------------------------------------------------------------------------------- |
@@ -401,8 +405,9 @@ families are kept on purpose, with no substitution story:
 - **Exceptions and Kernel**: the error classes, `excSetupMessage`, `rbFLoad`,
   `block()` / `rbBlockGivenP`, and `toEnum`.
 - **`rbInspect`**, for a message Ruby renders with `inspect`.
-- **`rtest`, `isSymbol` and `symbolToS`**, which cost the same as native and
-  are the sanctioned spellings.
+- **`rtest`**, and **`isSymbol` and `symbolToS`** in a code-only position, which
+  cost the same as native and are the sanctioned spellings. In a data position
+  the spelling is `typeof x === "symbol"` and `x.description`.
 
 Any other helper survives only at a site where it dispatches (a `Map` / `Hash`
 receiver, a receiver answering the call itself, a computed name) or where its

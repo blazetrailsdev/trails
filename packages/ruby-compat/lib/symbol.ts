@@ -21,13 +21,16 @@
 
 /**
  * Ruby `Symbol === x` — the type test a `case`/`when Symbol` makes
- * (`vendor/ruby/v3.3.11/symbol.c:954` `rb_sym2str` is what answers for one), spelled
- * against the colon form above, so for a code-only position. A lone `":"` is the String: the empty
- * Symbol (`:""`) has no spelling.
+ * (`vendor/ruby/v3.3.11/symbol.c:954` `rb_sym2str` is what answers for one),
+ * spelled against the colon form above, so for a code-only position. A lone
+ * `":"` is the String: the empty Symbol (`:""`) has no colon form.
  *
- * Call sites: `i18n/lib/backend/base.ts`, `backend/fallbacks.ts`,
- * `backend/simple.ts`, `backend/key-value.ts`,
- * `activemodel/lib/validations/numericality.ts`.
+ * Call sites: `i18n/lib/backend/base.ts` (`localize`'s `format`),
+ * `backend/fallbacks.ts` (`default:`),
+ * `activemodel/lib/validations/numericality.ts`. The tests of a stored
+ * translation in `backend/{base,fallbacks,flatten,key-value,simple}.ts` read
+ * data, and stay only until story
+ * `i18n-translation-values-tell-a-link-from-text`.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Symbol`, which Rails inherits

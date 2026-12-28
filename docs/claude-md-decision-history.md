@@ -409,7 +409,10 @@ answers `":name"` keys for the cases that RFC lists.
 The alternatives were rejected in RFC 0466 (tasks repo,
 `rfcs/0466-ruby-symbols-in-data-positions/README.md`). `Symbol.for` for every
 Ruby Symbol changes almost every line of an app, and a misspelled option value
-would type-check. An interned `Sym` object needs a registry of ours, and
+would type-check. The closest alternative was a JS symbol wherever Ruby tells the
+types apart, which needs no line between code and data. It touches about 12,650
+literals in 1,535 files and makes common calls such as `beforeAction` and
+`includes` longer, so code-only positions keep the colon. An interned `Sym` object needs a registry of ours, and
 `structuredClone` turns it into a plain object without an error. Dropping the
 Symbol arm would leave a job argument or a YAML value unable to be a Symbol.
 
