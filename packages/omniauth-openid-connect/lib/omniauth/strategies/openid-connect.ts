@@ -174,19 +174,18 @@ export class OpenIDConnect {
 
   async callbackPhase(): Promise<unknown> {
     try {
-      const params = this.params();
-      const error = params["error_reason"] ?? params["error"];
-      const errorDescription = params["error_description"] ?? params["error_reason"];
+      const error = this.params()["error_reason"] ?? this.params()["error"];
+      const errorDescription = this.params()["error_description"] ?? this.params()["error_reason"];
       const invalidState = rtest(this.options.sendState)
-        ? (rtest(this.options.requireState) && rbObjAsString(params["state"]) === "") ||
-          (params["state"] ?? null) !== (await this.storedState())
+        ? (rtest(this.options.requireState) && rbObjAsString(this.params()["state"]) === "") ||
+          (this.params()["state"] ?? null) !== (await this.storedState())
         : false;
 
       if (error != null)
         throw new CallbackError({
-          error: params["error"],
+          error: this.params()["error"],
           reason: errorDescription,
-          uri: params["error_uri"],
+          uri: this.params()["error_uri"],
         });
       if (invalidState)
         throw new CallbackError({ error: "csrf-detected", reason: "Invalid 'state' parameter" });
@@ -198,7 +197,7 @@ export class OpenIDConnect {
         this.options.issuer = await this.issuer();
 
       if (this.configuredResponseType() === "id_token")
-        await this.verifyIdTokenBang(params["id_token"]);
+        await this.verifyIdTokenBang(this.params()["id_token"]);
       await this.discoverBang();
       this.client().redirectUri = this.redirectUri();
 
