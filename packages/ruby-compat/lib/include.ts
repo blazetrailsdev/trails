@@ -1705,7 +1705,18 @@ type ExtendedAll<M> = (M extends object ? (host: Extended<M>) => void : never) e
  */
 export function rbObjClone<T>(obj: T): T {
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) return obj;
-  if (temporalTag(obj) !== null || obj instanceof Number) return obj;
+  const klass = Object.getPrototypeOf(obj) as object | null;
+  let immediate =
+    klass === null || Object.hasOwn(obj, Symbol.toStringTag)
+      ? undefined
+      : _immediatePrototypes.get(klass);
+  if (immediate === undefined) {
+    immediate = temporalTag(obj) !== null || obj instanceof Number;
+    if (klass !== null && !Object.hasOwn(obj, Symbol.toStringTag)) {
+      _immediatePrototypes.set(klass, immediate);
+    }
+  }
+  if (immediate) return obj;
   const frozen = Object.isFrozen(obj);
   if (!frozen && !isClassConstructor(obj)) {
     const clone = _plainDataClone(obj);
@@ -1753,7 +1764,18 @@ excSeatObjClone(rbObjClone);
  */
 export function rbObjDup<T>(obj: T): T {
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) return obj;
-  if (temporalTag(obj) !== null || obj instanceof Number) return obj;
+  const klass = Object.getPrototypeOf(obj) as object | null;
+  let immediate =
+    klass === null || Object.hasOwn(obj, Symbol.toStringTag)
+      ? undefined
+      : _immediatePrototypes.get(klass);
+  if (immediate === undefined) {
+    immediate = temporalTag(obj) !== null || obj instanceof Number;
+    if (klass !== null && !Object.hasOwn(obj, Symbol.toStringTag)) {
+      _immediatePrototypes.set(klass, immediate);
+    }
+  }
+  if (immediate) return obj;
   if (!isClassConstructor(obj)) {
     const proto = Object.getPrototypeOf(obj) as object | null;
     if (
@@ -1823,6 +1845,8 @@ export function rbMakeException(exc: Error, message: string | null = null): Erro
 }
 
 const allocFuncs = new WeakMap<object, (klass: never) => object>();
+/** @perf 7% — PERMANENT */
+const _immediatePrototypes = new WeakMap<object, boolean>();
 /** @perf 2x — PERMANENT */
 let _ordinaryPrototypes = new WeakMap<object, boolean>();
 
