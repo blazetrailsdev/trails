@@ -477,8 +477,9 @@ export function isModuleIncluded(
   klass: { prototype: object } | ModuleObject,
   mod: ModuleObject | AnyClass | undefined,
 ): boolean {
+  if (mod === undefined) return false;
   if (isPlainHash(klass) && !Object.hasOwn(klass, "prototype")) {
-    return klass !== mod && mod !== undefined && rbModAncestors(klass).includes(mod);
+    return klass !== mod && rbModAncestors(klass).includes(mod);
   }
   return isModuleMethodTablePresent(klass as { prototype: object }, mod);
 }
@@ -1822,6 +1823,8 @@ export function rbMakeException(exc: Error, message: string | null = null): Erro
 }
 
 const allocFuncs = new WeakMap<object, (klass: never) => object>();
+/** @perf 2x — PERMANENT */
+let _ordinaryPrototypes = new WeakMap<object, boolean>();
 
 /**
  * `rb_define_alloc_func` (`vendor/ruby/v3.3.11/vm_method.c:1270`): the allocator
@@ -1836,6 +1839,7 @@ export function rbDefineAllocFunc<K extends abstract new (...args: never) => obj
   func: (klass: K) => InstanceType<K>,
 ): void {
   allocFuncs.set(klass, func);
+  _ordinaryPrototypes = new WeakMap();
 }
 
 /**
@@ -2023,24 +2027,27 @@ function _plainArrayClone(obj: unknown[]): unknown[] | null {
 function _plainDataClone(obj: object): object | null {
   if (Array.isArray(obj)) return _plainArrayClone(obj);
   const keys = Object.getOwnPropertyNames(obj);
+  const n = keys.length;
   if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
-  if (Object.keys(obj).length !== keys.length) return null;
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
-    if (_lookupGetter.call(obj, key) !== undefined) return null;
+  if (Object.keys(obj).length !== n) return null;
+  for (let i = 0; i < n; i++) {
+    if (_lookupGetter.call(obj, keys[i]) !== undefined) return null;
   }
-  const proto = Object.getPrototypeOf(obj) as object | null;
-  let ordinary =
-    rbGetAllocFunc((proto as { constructor?: unknown } | null)?.constructor) === undefined &&
-    !ArrayBuffer.isView(obj);
-  for (let o = proto; ordinary && o !== null; o = Object.getPrototypeOf(o) as object | null) {
-    ordinary = o !== Date.prototype && o !== Map.prototype && o !== Set.prototype;
+  const proto = Object.getPrototypeOf(obj) as { constructor?: unknown } | null;
+  let ordinary = proto === null ? true : _ordinaryPrototypes.get(proto);
+  if (ordinary === undefined) {
+    ordinary = rbGetAllocFunc(proto!.constructor) === undefined;
+    for (let o: object | null = proto; ordinary && o !== null; o = Object.getPrototypeOf(o)) {
+      ordinary = o !== Date.prototype && o !== Map.prototype && o !== Set.prototype;
+    }
+    _ordinaryPrototypes.set(proto!, ordinary);
   }
-  if (ordinary) {
-    const copy: object = { __proto__: proto, ...obj };
-    const values = Object.values(copy);
-    for (let i = 0; i < values.length; i++) {
-      if (values[i] === undefined && _lookupSetter.call(obj, keys[i]) !== undefined) return null;
+  if (ordinary && !ArrayBuffer.isView(obj)) {
+    const copy = { __proto__: proto, ...obj } as Record<string, unknown>;
+    for (let i = 0; i < n; i++) {
+      if (copy[keys[i]] === undefined && _lookupSetter.call(obj, keys[i]) !== undefined) {
+        return null;
+      }
     }
     return copy;
   }

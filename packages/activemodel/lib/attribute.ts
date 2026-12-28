@@ -251,8 +251,11 @@ export abstract class Attribute {
     );
   }
 
+  /** @perf 5x — PERMANENT */
   dup(): Attribute {
-    return rbObjDup(this);
+    const copy = Object.assign(Object.create(Object.getPrototypeOf(this)), this) as Attribute;
+    copy.initializeDup(this);
+    return copy;
   }
 }
 

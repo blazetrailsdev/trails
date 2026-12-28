@@ -641,9 +641,7 @@ export async function updateColumns<T extends UpdateColumnsRecord>(
 
   const updateConstraints = this._queryConstraintsHash();
   attributes = eachWithObject(
-    attributes instanceof Map
-      ? (attributes as Map<string, unknown>)
-      : Object.entries(attributes as Record<string, unknown>),
+    attributes instanceof Map ? attributes : Object.entries(attributes),
     {} as Record<string, unknown>,
     ([k, v], h) => {
       h[k] = this._attributes.writeCastValue(k, v);
@@ -1082,14 +1080,35 @@ function _virtualAttributeNames(record: object, names: string[]): string[] {
   const proto = Object.getPrototypeOf(record) as object;
   let byKey = _virtualAttributeNamesCache.get(proto);
   if (!byKey) _virtualAttributeNamesCache.set(proto, (byKey = new Map()));
+  const last = _virtualAttributeNamesLast.get(proto);
+  if (last && last.serial === methodCacheSerial && last.names.length === names.length) {
+    let same = true;
+    for (let i = 0; i < names.length; i++) {
+      if (last.names[i] !== names[i]) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return last.virtual;
+  }
   const key = names.join("\0");
   const hit = byKey.get(key);
-  if (hit && hit.serial === methodCacheSerial) return hit.virtual;
+  if (hit && hit.serial === methodCacheSerial) {
+    _virtualAttributeNamesLast.set(proto, { serial: hit.serial, names, virtual: hit.virtual });
+    return hit.virtual;
+  }
   const serial = methodCacheSerial;
   const virtual = names.filter((name) => !basicObjRespondTo(record, name));
   if (hit || byKey.size < 64) byKey.set(key, { serial, virtual });
+  _virtualAttributeNamesLast.set(proto, { serial, names, virtual });
   return virtual;
 }
+
+/** @perf 8% — PERMANENT */
+const _virtualAttributeNamesLast = new WeakMap<
+  object,
+  { serial: number; names: string[]; virtual: string[] }
+>();
 
 /** @perf 90x — PERMANENT */
 export const _virtualAttributePrototypeCache = new WeakMap<

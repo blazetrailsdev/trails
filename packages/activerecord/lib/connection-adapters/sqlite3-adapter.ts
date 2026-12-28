@@ -1111,7 +1111,14 @@ WHERE type = 'table' AND name = ${this.quote(tableName)}
 
   static readonly VIRTUAL_TABLE_REGEX = /USING\s+(\w+)\s*\((.*)\)/i;
 
+  /** @perf 5% — PERMANENT */
+  private static _columnNameMatcher: RegExp | null = null;
+
   static columnNameMatcher(): RegExp {
+    return (SQLite3Adapter._columnNameMatcher ??= SQLite3Adapter._columnNameMatcherBuild());
+  }
+
+  private static _columnNameMatcherBuild(): RegExp {
     const id = String.raw`(?:\w+|"(?:[^"]|"")*")`;
     const col = String.raw`(?:${id}\.)?${id}`;
     const fn2 = String.raw`\w+\(\s*(?:\*|${col})?\s*\)`;
@@ -1121,7 +1128,15 @@ WHERE type = 'table' AND name = ${this.quote(tableName)}
     return new RegExp(`^${aliased}(?:\\s*,\\s*${aliased})*$`, "i");
   }
 
+  /** @perf 5% — PERMANENT */
+  private static _columnNameWithOrderMatcher: RegExp | null = null;
+
   static columnNameWithOrderMatcher(): RegExp {
+    return (SQLite3Adapter._columnNameWithOrderMatcher ??=
+      SQLite3Adapter._columnNameWithOrderMatcherBuild());
+  }
+
+  private static _columnNameWithOrderMatcherBuild(): RegExp {
     const id = String.raw`(?:\w+|"(?:[^"]|"")*")`;
     const col = String.raw`(?:${id}\.)?${id}`;
     const fn2 = String.raw`\w+\(\s*(?:\*|${col})?\s*\)`;

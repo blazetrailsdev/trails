@@ -91,25 +91,50 @@ export class LazyAttributeSet extends AttributeSet {
       return attr.value(block);
     }
 
-    if (hasKey(this.castedValues, name)) {
-      return hashAref(this.castedValues, name);
+    const casted = this.castedValues as Record<string, unknown>;
+    const hit = casted[name];
+    if (hit !== undefined && Object.hasOwn(casted, name)) {
+      return hit;
     }
 
     let valuePresent: boolean = true;
     let value: unknown = null;
-    if (hasKey(this.values, name)) {
+    const values = this.values as Record<string, unknown>;
+    if (Object.getPrototypeOf(values) === Object.prototype) {
+      value = values[name];
+      if (value === undefined || !Object.hasOwn(values, name)) {
+        value = null;
+        valuePresent = false;
+      }
+    } else if (hasKey(this.values, name)) {
       value = fetch<unknown>(this.values, name);
     } else {
       valuePresent = false;
     }
 
     if (valuePresent) {
-      const type = fetch<ValueType>(
+      const additional = this.additionalTypes as Record<string, ValueType>;
+      const types = this.types as Record<string, ValueType>;
+      let type: ValueType | undefined;
+      if (Object.getPrototypeOf(additional) === Object.prototype) {
+        type = Object.hasOwn(additional, name) ? additional[name] : undefined;
+        if (
+          type === undefined &&
+          !Object.hasOwn(additional, name) &&
+          Object.getPrototypeOf(types) === Object.prototype &&
+          Object.hasOwn(types, name)
+        ) {
+          type = types[name];
+        }
+      }
+      type ??= fetch<ValueType>(
         this.additionalTypes,
         name,
         hashAref(this.types, name) as ValueType,
       );
-      return hashAset(this.castedValues, name, type.deserialize(value));
+      const deserialized = type.deserialize(value);
+      if (name !== "__proto__") return (casted[name] = deserialized);
+      return hashAset(this.castedValues, name, deserialized);
     } else {
       const attr = this.defaultAttribute(name, valuePresent, value);
       return attr.value(block);
