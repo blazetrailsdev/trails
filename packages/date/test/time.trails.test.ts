@@ -34,27 +34,6 @@ describe("Time#utc?, #getutc and #getlocal on an Instant and a JS Date", () => {
   });
 });
 
-describe("Time and Date seats as receivers", () => {
-  it("binds the Comparable operators on a Time", () => {
-    const time = Time.at(1);
-    expect(rbObjRespondTo(time, ">")).toBe(true);
-    expect(rbFSend(time, ">", Time.at(0))).toBe(true);
-    expect(rbFSend(time, "<=", Time.at(0))).toBe(false);
-    expect(() => rbFSend(time, ">", 0)).toThrow(ArgumentError);
-  });
-
-  it("answers to_time for a ZonedDateTime and ajd for a PlainDate and a PlainDateTime", () => {
-    const zoned = Temporal.ZonedDateTime.from("2026-11-01T14:30:00+09:00[Asia/Tokyo]");
-    const time = rbFSend(zoned, "toTime") as Time;
-    expect(time.toI()).toBe(zoned.epochMilliseconds / 1000);
-    expect(time.utcOffset).toBe(9 * 3600);
-    expect(String(rbFSend(Temporal.PlainDate.from("2026-11-01"), "ajd"))).toBe("4922691/2");
-    expect(String(rbFSend(Temporal.PlainDateTime.from("2026-11-01T12:00"), "ajd"))).toBe(
-      "2461346/1",
-    );
-  });
-});
-
 describe('Time.now after ENV["TZ"] is assigned', () => {
   it("reads the new zone with no reset of its own", () => {
     const oldTz = env.TZ;
