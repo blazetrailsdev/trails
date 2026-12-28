@@ -804,7 +804,7 @@ export const tseLookupTransformer: ts.TransformerFactory<ts.SourceFile> = (conte
       );
       return f.updateBlock(
         fn.body,
-        statements.map((stmt) => visit(stmt, fn.body, top) as ts.Statement),
+        trimHeader(statements.map((stmt) => visit(stmt, fn.body, top) as ts.Statement)),
       );
     };
     const visitTop = (node: ts.Node): ts.Node => {
@@ -825,6 +825,49 @@ export const tseLookupTransformer: ts.TransformerFactory<ts.SourceFile> = (conte
     return ts.visitEachChild(sf, visitTop, context);
   };
 };
+
+function trimHeader(statements: ts.Statement[]): ts.Statement[] {
+  for (const name of ["__sink", "__assign", "context"]) {
+    if (!statements.some((stmt) => !isHeaderOf(stmt, name) && mentions(stmt, name))) {
+      statements = statements.filter((stmt) => !isUnusedHeaderOf(stmt, name));
+    }
+  }
+  return statements;
+}
+
+function isHeaderOf(stmt: ts.Statement, name: string): boolean {
+  if (isUnusedHeaderOf(stmt, name)) return true;
+  if (name !== "context" || !ts.isVariableStatement(stmt)) return false;
+  const [decl] = stmt.declarationList.declarations;
+  return ts.isIdentifier(decl.name) && (decl.name.text === "__view" || decl.name.text === "_ob");
+}
+
+function isUnusedHeaderOf(stmt: ts.Statement, name: string): boolean {
+  if (ts.isVariableStatement(stmt)) {
+    const [decl] = stmt.declarationList.declarations;
+    return ts.isIdentifier(decl.name) && decl.name.text === name;
+  }
+  if (!ts.isExpressionStatement(stmt)) return false;
+  const { expression } = stmt;
+  if (ts.isVoidExpression(expression)) {
+    return ts.isIdentifier(expression.expression) && expression.expression.text === name;
+  }
+  return (
+    name === "context" &&
+    ts.isBinaryExpression(expression) &&
+    ts.isIdentifier(expression.left) &&
+    expression.left.text === name &&
+    ts.isCallExpression(expression.right) &&
+    expression.right.arguments[0] !== undefined &&
+    ts.isIdentifier(expression.right.arguments[0]) &&
+    expression.right.arguments[0].text === "__view"
+  );
+}
+
+function mentions(node: ts.Node, name: string): boolean {
+  if (ts.isIdentifier(node)) return node.text === name || node.text === "eval";
+  return ts.forEachChild(node, (child) => mentions(child, name)) ?? false;
+}
 
 function unparenthesized(node: ts.Expression): ts.Expression {
   while (ts.isParenthesizedExpression(node)) node = node.expression;

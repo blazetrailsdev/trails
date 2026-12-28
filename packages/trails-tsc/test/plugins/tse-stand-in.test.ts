@@ -492,6 +492,21 @@ describe("TSE stand-in scope", () => {
     expect(await render("<% (() => { count = 5; })() %><%= count %>")).toBe("5");
   });
 
+  it("keeps only the header a template uses", async () => {
+    const header = (source: string): string[] =>
+      ["Object.create(__view", "__assign =", "__sink ="].filter((part) =>
+        standIn(source).toString().includes(part),
+      );
+    expect(header('<p><%= "a" %></p><%= virtualPath %>')).toEqual([]);
+    expect(header("<% count = 1 %>")).toEqual(["__assign ="]);
+    expect(header("<% count += 1 %>")).toEqual(["__assign ="]);
+    expect(header("<% for (item of [1]) { %><% } %>")).toEqual(["__assign =", "__sink ="]);
+    expect(header("<%= yield %>")).toEqual(["Object.create(__view"]);
+    expect(header("<%= [1].map(() => yield) %>")).toEqual(["Object.create(__view"]);
+    expect(header("<%= context.capture(() => {}) %>")).toEqual(["Object.create(__view"]);
+    expect(header('<%= eval("context") %><%= virtualPath %>')).toHaveLength(3);
+  });
+
   it("does not overwrite a global the template assigns", async () => {
     const fetch = globalThis.fetch;
     expect(await render("<% fetch = 1 %><%= fetch %>")).toBe("1");
