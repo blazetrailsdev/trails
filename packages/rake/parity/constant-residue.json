@@ -1,0 +1,5 @@
+{
+  "excluded": [],
+  "unwalked": ["dsl-definition.ts::DSL", "file-utils-ext.ts::FileUtilsExt", "version.ts::Version"],
+  "residue": { "private-reader.ts::ClassMethods": "Rake::PrivateReader::ClassMethods" }
+}

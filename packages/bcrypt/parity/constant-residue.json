@@ -1,0 +1,10 @@
+{
+  "excluded": [],
+  "unwalked": ["error.ts::Errors"],
+  "residue": {
+    "error.ts::InvalidCost": "BCrypt::Errors::InvalidCost",
+    "error.ts::InvalidHash": "BCrypt::Errors::InvalidHash",
+    "error.ts::InvalidSalt": "BCrypt::Errors::InvalidSalt",
+    "error.ts::InvalidSecret": "BCrypt::Errors::InvalidSecret"
+  }
+}

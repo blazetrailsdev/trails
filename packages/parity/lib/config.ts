@@ -263,8 +263,6 @@ export interface ParityConfig {
   rubyCompatSubpathMap?: string;
   /** Repo-relative directory each tool writes to; omitted, `parity/output/<tool>`. */
   outputDirs?: Partial<Record<OutputTool, string>>;
-  /** Repo-relative record `parity:class-paths` keeps; omitted, `parity/constant-residue.json`. */
-  constantResidue?: string;
   hooks?: HooksConfig;
   /** The Ruby files and tests nothing ports, every package config's included. */
   unportedFiles?: readonly UnportedFile[];
@@ -760,7 +758,7 @@ export function packageRubyNamespaces(pkg: ParityPackage): readonly string[] {
  * `tsRoot` sits under: where its `package.json` and `tsconfig.json` are. A
  * `tsRoot` under neither is a one-gem repository's, whose directory is `.`.
  */
-export function packageDir(pkg: ParityPackage): string {
+export function packageDir(pkg: Pick<ParityPackage, "name" | "tsRoot">): string {
   const [top, dir, sub, subDir] = pkg.tsRoot.split("/");
   if (top !== "packages" && top !== "examples") return ".";
   if (dir === undefined || dir === "")
@@ -774,8 +772,24 @@ export function packageDir(pkg: ParityPackage): string {
  * The config-relative directory holding `pkg`'s registers: its `registerDir`,
  * else `parity/` in its {@link packageDir}.
  */
-export function packageRegisterDir(pkg: ParityPackage): string {
+export function packageRegisterDir(pkg: RegisteredPackage): string {
   return pkg.registerDir ?? path.posix.join(packageDir(pkg), "parity");
+}
+
+/** What places a package's registers. */
+export type RegisteredPackage = Pick<ParityPackage, "name" | "tsRoot" | "registerDir">;
+
+/**
+ * The config-relative record `parity:class-paths` keeps for the package
+ * directory `dir`, which is the package's name in a one-gem repository.
+ */
+export function constantResidueFile(dir: string, packages: readonly RegisteredPackage[]): string {
+  const pkg = packages.find((p) => {
+    const home = packageDir(p);
+    return (home === "." ? p.name : path.posix.basename(home)) === dir;
+  });
+  if (pkg === undefined) throw new Error(`no parity package sits in ${dir}`);
+  return path.posix.join(packageRegisterDir(pkg), "constant-residue.json");
 }
 
 /**

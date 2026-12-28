@@ -2921,11 +2921,11 @@ jobs:
           exit 1
       - name: Class-path table gate
         # RFC 0213. Each package's src/constants.generated.ts is written from
-        # the walk and constant-residue.json by `pnpm parity:class-paths`; this
+        # the walk and its parity/constant-residue.json by `pnpm parity:class-paths`; this
         # cross-checks both against the rails-api.json pairing. A stale table or
         # record, a paired class no table can import, or a generated path that
         # disagrees with a const_set-bound one is red. `excluded` only shrinks
-        # against the record at the merge-base with origin/main, fetched by
+        # against that package's record at the merge-base with origin/main, fetched by
         # "Fetch origin/main and the merge base".
         run: node scripts/ci/bg-gates.mjs wait class-paths
       - name: Legacy compare-script name gate

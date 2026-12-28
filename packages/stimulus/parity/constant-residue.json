@@ -1,0 +1,5 @@
+{
+  "excluded": ["generators/stimulus/stimulus-generator.ts::StimulusGenerator"],
+  "unwalked": [],
+  "residue": { "engine.ts::Engine": "Stimulus::Engine" }
+}

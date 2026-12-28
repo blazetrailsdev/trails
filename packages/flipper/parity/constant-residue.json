@@ -1,0 +1,10 @@
+{
+  "excluded": [],
+  "unwalked": [],
+  "residue": {
+    "instrumenters/memory.ts::Event": "Flipper::Instrumenters::Memory::Event",
+    "registry.ts::DuplicateKey": "Flipper::Registry::DuplicateKey",
+    "registry.ts::Error": "Flipper::Registry::Error",
+    "registry.ts::KeyNotFound": "Flipper::Registry::KeyNotFound"
+  }
+}

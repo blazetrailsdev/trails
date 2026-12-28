@@ -1,0 +1,10 @@
+{
+  "excluded": [],
+  "unwalked": [],
+  "residue": {
+    "adapters/active-record.ts::ActiveRecord": "OrmAdapter::ActiveRecord",
+    "base.ts::Base": "OrmAdapter::Base",
+    "base.ts::NotSupportedError": "OrmAdapter::NotSupportedError",
+    "to-adapter.ts::ToAdapter": "OrmAdapter::ToAdapter"
+  }
+}

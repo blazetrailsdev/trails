@@ -1,0 +1,11 @@
+{
+  "excluded": ["launchy.ts::Launchy"],
+  "unwalked": [],
+  "residue": {
+    "delivery-method.ts::InvalidOption": "LetterOpener::DeliveryMethod::InvalidOption",
+    "letter-opener-web/app/models/letter-opener-web/letter.ts::Letter": "LetterOpenerWeb::Letter",
+    "letter-opener-web/delivery-method.ts::DeliveryMethod": "LetterOpenerWeb::DeliveryMethod",
+    "letter-opener-web/engine.ts::Engine": "LetterOpenerWeb::Engine",
+    "letter-opener-web/letter-opener-web.ts::Config": "LetterOpenerWeb::Config"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "excluded": ["redis-client.ts::RedisClient"],
+  "unwalked": ["pid-cache.ts::PIDCache"],
+  "residue": {
+    "circuit-breaker.ts::Middleware": "RedisClient::CircuitBreaker::Middleware",
+    "circuit-breaker.ts::OpenCircuitError": "RedisClient::CircuitBreaker::OpenCircuitError",
+    "config.ts::Common": "RedisClient::Config::Common",
+    "decorator.ts::Client": "RedisClient::Decorator::Client",
+    "decorator.ts::CommandsMixin": "RedisClient::Decorator::CommandsMixin",
+    "decorator.ts::Pipeline": "RedisClient::Decorator::Pipeline",
+    "ruby-connection/resp3.ts::Error": "RedisClient::RESP3::Error",
+    "ruby-connection/resp3.ts::RESP3": "RedisClient::RESP3",
+    "ruby-connection/resp3.ts::SyntaxError": "RedisClient::RESP3::SyntaxError",
+    "ruby-connection/resp3.ts::UnknownType": "RedisClient::RESP3::UnknownType"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "excluded": [],
+  "unwalked": [],
+  "residue": { "repeaters/repeater-time.ts::Tick": "Chronic::RepeaterTime::Tick" }
+}

@@ -616,9 +616,9 @@ CI's Build & Type Check job runs these on the build, so run `pnpm build` first.
 ## What the pre-commit hook regenerates
 
 The pre-commit hook regenerates and stages what a commit's inputs feed: the
-constant tables and `constant-residue.json`, `docs/ruby-ts-conventions.md`, and
-`papers.lock.json` / `LICENSES.md`. A generator that fails stops the commit and
-names its command.
+changed package's constant tables and `parity/constant-residue.json`,
+`docs/ruby-ts-conventions.md`, and `papers.lock.json` / `LICENSES.md`. A
+generator that fails stops the commit and names its command.
 
 ## Hand-kept lists (`pnpm guards`)
 

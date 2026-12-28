@@ -1,0 +1,5 @@
+{
+  "excluded": [],
+  "unwalked": ["mini-mime.ts::Db.Cache", "mini-mime.ts::Db.RandomAccessDb"],
+  "residue": {}
+}

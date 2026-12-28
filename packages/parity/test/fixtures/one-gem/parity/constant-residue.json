@@ -1,8 +1,5 @@
 {
-  "fixture-gem": {
-    "rows": 1,
-    "excluded": [],
-    "unwalked": [],
-    "residue": { "greeter.ts::Greeter": "FixtureGem::Greeter" }
-  }
+  "excluded": [],
+  "unwalked": [],
+  "residue": { "greeter.ts::Greeter": "FixtureGem::Greeter" }
 }

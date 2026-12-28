@@ -1,0 +1,12 @@
+{
+  "excluded": [
+    "date.ts::Date",
+    "date.ts::DateTime",
+    "date.ts::ERANGE",
+    "date.ts::SubMinuteOffsetZonedDateTime",
+    "time.ts::Time",
+    "time.ts::Timezone"
+  ],
+  "unwalked": [],
+  "residue": { "date.ts::DateInfinity": "Date::Infinity" }
+}

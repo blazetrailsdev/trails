@@ -1,0 +1,10 @@
+{
+  "excluded": [],
+  "unwalked": [],
+  "residue": {
+    "audit-trail/backend/active-record.ts::RecordNotAudited": "StateMachines::AuditTrail::RecordNotAudited",
+    "audit-trail/journal.ts::CopyGuard": "StateMachines::AuditTrail::Journal::CopyGuard",
+    "audit-trail/journal.ts::Entry": "StateMachines::AuditTrail::Journal::Entry",
+    "audit-trail/owner.ts::Record": "StateMachines::AuditTrail::Owner::Record"
+  }
+}

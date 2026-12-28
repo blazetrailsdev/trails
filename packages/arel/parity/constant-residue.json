@@ -1,0 +1,9 @@
+{
+  "excluded": [],
+  "unwalked": [],
+  "residue": {
+    "tree-manager.ts::StatementMethods": "Arel::TreeManager::StatementMethods",
+    "visitors/dot.ts::Edge": "Arel::Visitors::Dot::Edge",
+    "visitors/dot.ts::Node": "Arel::Visitors::Dot::Node"
+  }
+}

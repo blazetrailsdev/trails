@@ -67,7 +67,7 @@ describe("eslint-cache", () => {
     });
     const files = stdout.split("\n");
     expect(files).toContain("packages/parity/lib/eslint-cache.ts");
-    expect(files).not.toContain("packages/parity/lib/api-compare/constant-residue.json");
+    expect(files).not.toContain("packages/parity/lib/guards.json");
   });
 
   it("names a different cache when a vendored Ruby version is fetched", async () => {

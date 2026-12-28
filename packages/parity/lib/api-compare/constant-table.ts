@@ -5,7 +5,7 @@
  * come from `cname_for` over an `Inflector`. A package's root namespace is its
  * `PACKAGE_LAYOUTS` row, and the loader is `Registry.loaderForPackage`'s.
  * Rails' framework gems are not Zeitwerk managed, so what a layout cannot say
- * is a row in `constant-residue.json`. That residue is too large for a
+ * is a row in its `parity/constant-residue.json`. That residue is too large for a
  * hand-kept override list (open question 3), so it keeps its `rails-api.json`
  * source.
  */

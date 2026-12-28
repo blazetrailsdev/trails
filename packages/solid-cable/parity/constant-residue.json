@@ -1,0 +1,8 @@
+{
+  "excluded": ["action-cable/subscription-adapter/solid-cable.ts::Listener"],
+  "unwalked": [],
+  "residue": {
+    "generators/solid-cable/install/install-generator.ts::InstallGenerator": "SolidCable::InstallGenerator",
+    "generators/solid-cable/update/update-generator.ts::UpdateGenerator": "SolidCable::UpdateGenerator"
+  }
+}

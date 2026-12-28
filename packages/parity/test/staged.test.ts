@@ -150,6 +150,7 @@ describe("toStage", () => {
     ["packages/rake/lib/constants.generated.ts", "2"],
     ["packages/rake/lib/task.ts", "3"],
     ["packages/thor/lib/thor.ts", "4"],
+    ["packages/thor/parity/constant-residue.json", "5"],
   ]);
 
   it("stages only what the generators that ran write", () => {
@@ -159,6 +160,17 @@ describe("toStage", () => {
       "packages/rake/lib/constants.generated.ts",
       "packages/rake/lib/task.ts",
     ]);
+  });
+
+  it("stages the record of each package whose record is rewritten, one it adds or deletes included", () => {
+    const before = new Map([["packages/thor/parity/constant-residue.json", "5"]]);
+    expect(toStage({ ...none, records: ["thor"] }, before, after)).toEqual([
+      "packages/thor/lib/thor.ts",
+      "packages/thor/parity/constant-residue.json",
+    ]);
+    expect(toStage({ ...none, records: ["rake"] }, new Map(), after)).not.toContain(
+      "packages/thor/parity/constant-residue.json",
+    );
   });
 
   it("leaves a module's unstaged edits alone, and throws when its block was rewritten", () => {

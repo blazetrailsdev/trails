@@ -1,0 +1,7 @@
+{
+  "excluded": [],
+  "unwalked": [],
+  "residue": {
+    "omniauth/strategies/google-oauth2.ts::JwksUnavailable": "OmniAuth::Strategies::GoogleOauth2::JwksUnavailable"
+  }
+}

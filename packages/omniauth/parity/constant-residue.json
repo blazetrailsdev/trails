@@ -1,0 +1,5 @@
+{
+  "excluded": [],
+  "unwalked": ["auth-hash.ts::AuthHash.InfoHash"],
+  "residue": { "strategy.ts::Options": "OmniAuth::Strategy::Options" }
+}

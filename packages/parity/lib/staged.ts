@@ -6,6 +6,7 @@ import { isReleaseVersion } from "./release-version.js";
 import { SOURCES, sourceRoot, VENDOR_DIR } from "./vendored.js";
 import type { UpstreamSource } from "./vendored-sources.js";
 import {
+  constantResidueFile,
   isTrails,
   packageDir,
   type HookCommand,
@@ -13,8 +14,6 @@ import {
   type StagedGenerator,
 } from "./config.js";
 import { ROOT_DIR, parityConfig } from "./root.js";
-
-const RECORD = path.join(ROOT_DIR, parityConfig.constantResidue ?? "parity/constant-residue.json");
 
 export const description = "regenerate and stage the generated files a commit's changes feed";
 
@@ -137,11 +136,14 @@ export function toStage(
   gem?: RootGem,
 ): string[] {
   const dirs = [...todo.tables, ...todo.records];
+  const records = todo.records.map((dir) =>
+    constantResidueFile(dir, gem ? [gem] : parityConfig.packages),
+  );
   return [...after.keys()].filter((file) => {
     const table = dirs.some((dir) => file.startsWith(sourceTree(dir, gem)));
     const whole =
       todo.generators.some(({ outputs }) => outputs.test(file)) ||
-      (todo.records.length > 0 && file.endsWith("/constant-residue.json")) ||
+      records.includes(file) ||
       (table && file.endsWith(".generated.ts"));
     if (whole) return true;
     if (!table && !todo.generators.some(({ edits }) => edits?.test(file))) return false;
@@ -201,7 +203,7 @@ const gate = (name: string): string =>
  * Regenerates and stages each generated file whose input the commit changes: the
  * outputs of the config's `hooks.generators`, and the
  * constant tables. An added or removed class, constant or namespace also changes
- * `constant-residue.json`, whose pairing needs a current build. A generator that
+ * its package's `constant-residue.json`, whose pairing needs a current build. A generator that
  * fails fails the commit and names its command. A vendored clone this
  * worktree lacks is linked before a generator that reads `vendor/`, or fails the commit
  * where the config names no `hooks.linkVendor`. Tables a convention or config change may stale in
@@ -211,11 +213,8 @@ const gate = (name: string): string =>
 export async function main(): Promise<void> {
   const files = stagedFiles();
   const hooks = parityConfig.hooks ?? {};
-  const compared = new Set(
-    existsSync(RECORD) ? Object.keys(JSON.parse(readFileSync(RECORD, "utf8")) as object) : [],
-  );
-  const dirs = files.map((f) => sourceDir(f.path, ROOT_GEM));
-  if (dirs.some((dir) => dir !== undefined && !compared.has(dir))) {
+  const compared = new Set<string>();
+  if (files.some((f) => sourceDir(f.path, ROOT_GEM) !== undefined)) {
     const { DIR_TO_PACKAGES, PACKAGES } = await import("./api-compare/config.js");
     for (const [dir, units] of Object.entries(DIR_TO_PACKAGES))
       if (units.some((unit) => PACKAGES.includes(unit))) compared.add(dir);

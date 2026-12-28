@@ -1,0 +1,22 @@
+{
+  "excluded": [],
+  "unwalked": [
+    "active-storage.ts::Transformers",
+    "attached/changes.ts::Changes",
+    "attached/model.ts::Model",
+    "gem-version.ts::VERSION"
+  ],
+  "residue": {
+    "attached/model.ts::ClassMethods": "ActiveStorage::Attached::Model::ClassMethods",
+    "reflection.ts::ActiveRecordExtensions": "ActiveStorage::Reflection::ActiveRecordExtensions",
+    "reflection.ts::ClassMethods": "ActiveStorage::Reflection::ActiveRecordExtensions::ClassMethods",
+    "reflection.ts::HasAttachedReflection": "ActiveStorage::Reflection::HasAttachedReflection",
+    "reflection.ts::HasManyAttachedReflection": "ActiveStorage::Reflection::HasManyAttachedReflection",
+    "reflection.ts::HasOneAttachedReflection": "ActiveStorage::Reflection::HasOneAttachedReflection",
+    "reflection.ts::ReflectionExtension": "ActiveStorage::Reflection::ReflectionExtension",
+    "service/gcs-service.ts::MetadataServerError": "ActiveStorage::Service::GCSService::MetadataServerError",
+    "service/gcs-service.ts::MetadataServerNotFoundError": "ActiveStorage::Service::GCSService::MetadataServerNotFoundError",
+    "transformers/image-processing-transformer.ts::UnsupportedImageProcessingArgument": "ActiveStorage::Transformers::ImageProcessingTransformer::UnsupportedImageProcessingArgument",
+    "transformers/image-processing-transformer.ts::UnsupportedImageProcessingMethod": "ActiveStorage::Transformers::ImageProcessingTransformer::UnsupportedImageProcessingMethod"
+  }
+}

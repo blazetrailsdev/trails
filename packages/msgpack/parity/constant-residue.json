@@ -1,0 +1,13 @@
+{
+  "excluded": [],
+  "unwalked": [],
+  "residue": {
+    "factory.ts::MemberPool": "MessagePack::Factory::Pool::MemberPool",
+    "unpacker.ts::MalformedFormatError": "MessagePack::MalformedFormatError",
+    "unpacker.ts::StackError": "MessagePack::StackError",
+    "unpacker.ts::TypeError": "MessagePack::TypeError",
+    "unpacker.ts::UnexpectedTypeError": "MessagePack::UnexpectedTypeError",
+    "unpacker.ts::UnknownExtTypeError": "MessagePack::UnknownExtTypeError",
+    "unpacker.ts::UnpackError": "MessagePack::UnpackError"
+  }
+}

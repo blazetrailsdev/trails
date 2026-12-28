@@ -1,0 +1,9 @@
+{
+  "excluded": [],
+  "unwalked": [],
+  "residue": {
+    "arguments.ts::Options": "ROTP::Arguments::Options",
+    "base32.ts::Base32Error": "ROTP::Base32::Base32Error",
+    "otp/uri.ts::URI": "ROTP::OTP::URI"
+  }
+}

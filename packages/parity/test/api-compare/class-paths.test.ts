@@ -1,9 +1,11 @@
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sourceDigest, sourceDigestPath } from "../../lib/api-compare/build-freshness.js";
 import {
+  baseRecords,
   ledgeredClassEntries,
   constantResidue,
   isReceipted,
@@ -22,7 +24,7 @@ import {
   writeSeatBlocks,
 } from "../../lib/api-compare/class-paths.js";
 
-const empty = { rows: 0, excluded: [], unwalked: [], residue: {} };
+const empty = { excluded: [], unwalked: [], residue: {} };
 const keyed = (entries: { file: string; tsName: string; fqn: string }[]) =>
   new Map(entries.map((e) => [`${e.file}::${e.tsName}`, e.fqn]));
 
@@ -216,21 +218,21 @@ describe("unreceiptedExclusions", () => {
   const record = { ...empty, excluded: ["locator.ts::BaseLocator", "locator.ts::Locator"] };
 
   it("reds a key new to excluded with no receipt", async () => {
-    const base = { globalid: { ...empty, excluded: ["locator.ts::Locator"] } };
+    const base = { ...empty, excluded: ["locator.ts::Locator"] };
     expect(await unreceiptedExclusions("globalid", record, base)).toEqual([
       "locator.ts::BaseLocator",
     ]);
   });
 
-  it("starts a package new to the record from an empty list", async () => {
-    const base = { other: { ...empty, excluded: [] } };
-    expect(await unreceiptedExclusions("globalid", record, base)).toEqual(record.excluded);
+  it("starts a package with no base record from an empty list", async () => {
+    expect(await unreceiptedExclusions("globalid", record, undefined)).toEqual(record.excluded);
   });
 
   it("keeps a base key moved by a token rename", async () => {
     const key = "generators/trails/app/app-generator.ts::AppGenerator";
     const base = {
-      trailties: { ...empty, excluded: ["generators/rails/app/app-generator.ts::AppGenerator"] },
+      ...empty,
+      excluded: ["generators/rails/app/app-generator.ts::AppGenerator"],
     };
     expect(await unreceiptedExclusions("trailties", { ...empty, excluded: [key] }, base)).toEqual(
       [],
@@ -239,15 +241,75 @@ describe("unreceiptedExclusions", () => {
 
   it("credits a package's MRI core class without a receipt", async () => {
     expect(
-      await unreceiptedExclusions("date", { ...empty, excluded: ["time.ts::Time"] }, {}),
+      await unreceiptedExclusions("date", { ...empty, excluded: ["time.ts::Time"] }, undefined),
     ).toEqual([]);
   });
 
   it("exempts no key when the base record has none", async () => {
-    expect(await unreceiptedExclusions("globalid", record, {})).toEqual([
+    expect(await unreceiptedExclusions("globalid", record, empty)).toEqual([
       "locator.ts::BaseLocator",
       "locator.ts::Locator",
     ]);
+  });
+});
+
+describe("baseRecords", () => {
+  const CENTRAL = "packages/parity/lib/api-compare/constant-residue.json";
+  const forkOf = async (files: Record<string, unknown>) => {
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "base-records-"));
+    dirs.push(cwd);
+    for (const [file, json] of Object.entries(files)) {
+      await fs.mkdir(path.dirname(path.join(cwd, file)), { recursive: true });
+      await fs.writeFile(path.join(cwd, file), JSON.stringify(json));
+    }
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "user.name=x", "-c", "user.email=x@example.invalid", ...args], {
+        cwd,
+        encoding: "utf8",
+      }).trim();
+    git("init", "--quiet");
+    git("add", "--all");
+    git("commit", "--quiet", "--no-gpg-sign", "--allow-empty", "--message", "fork");
+    return { cwd, fork: git("rev-parse", "HEAD") };
+  };
+  const dirs: string[] = [];
+  afterEach(async () => {
+    for (const dir of dirs.splice(0)) await fs.rm(dir, { recursive: true });
+  });
+  const holding = (key: string) => ({ ...empty, excluded: [key] });
+
+  it("reads the record in each package's own directory", async () => {
+    const { cwd, fork } = await forkOf({
+      "packages/globalid/parity/constant-residue.json": holding("a.ts::A"),
+      "examples/chat/packages/kredis/parity/constant-residue.json": holding("b.ts::B"),
+    });
+    expect(await baseRecords(fork, ["globalid", "kredis"], cwd)).toEqual(
+      new Map([
+        ["globalid", holding("a.ts::A")],
+        ["kredis", holding("b.ts::B")],
+      ]),
+    );
+  });
+
+  it("falls back to the package's key in the central record of an older fork point", async () => {
+    const { cwd, fork } = await forkOf({ [CENTRAL]: { globalid: holding("locator.ts::Locator") } });
+    const base = (await baseRecords(fork, ["globalid"], cwd)).get("globalid");
+    const record = { ...empty, excluded: ["locator.ts::BaseLocator", "locator.ts::Locator"] };
+    expect(await unreceiptedExclusions("globalid", record, base)).toEqual([
+      "locator.ts::BaseLocator",
+    ]);
+  });
+
+  it("holds none for a package new since the fork point, with or without the central record", async () => {
+    for (const files of [{ [CENTRAL]: { mail: empty } }, { "packages/mail/package.json": {} }]) {
+      const { cwd, fork } = await forkOf(files);
+      expect((await baseRecords(fork, ["globalid"], cwd)).has("globalid")).toBe(false);
+    }
+  });
+
+  it("raises on a fork point git cannot read", async () => {
+    const { cwd } = await forkOf({});
+    await expect(baseRecords("0".repeat(40), ["globalid"], cwd)).rejects.toThrow("ls-tree");
   });
 });
 

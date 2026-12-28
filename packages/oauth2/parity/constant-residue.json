@@ -1,0 +1,38 @@
+{
+  "excluded": [
+    "connection.ts::Connection",
+    "connection.ts::ConnectionFailed",
+    "connection.ts::ConnectionRequest",
+    "connection.ts::ConnectionResponse",
+    "connection.ts::Env",
+    "connection.ts::FlatParamsEncoder",
+    "connection.ts::Headers",
+    "connection.ts::NestedParamsEncoder",
+    "connection.ts::ResponseLogger",
+    "connection.ts::TimeoutError",
+    "connection.ts::UrlEncoded",
+    "logging-formatter.ts::Formatter"
+  ],
+  "unwalked": [],
+  "residue": {
+    "auth-sanitizer/core.ts::Error": "OAuth2::AUTH_SANITIZER::Error",
+    "auth-sanitizer/core.ts::Sanitizer": "OAuth2::AUTH_SANITIZER",
+    "auth-sanitizer/filtered-attributes.ts::ClassMethods": "OAuth2::AUTH_SANITIZER::FilteredAttributes::ClassMethods",
+    "auth-sanitizer/filtered-attributes.ts::FilteredAttributes": "OAuth2::AUTH_SANITIZER::FilteredAttributes",
+    "auth-sanitizer/sanitized-logger.ts::SanitizedLogger": "OAuth2::AUTH_SANITIZER::SanitizedLogger",
+    "auth-sanitizer/thing-filter.ts::ThingFilter": "OAuth2::AUTH_SANITIZER::ThingFilter",
+    "auth-sanitizer/value-sanitizer.ts::ValueSanitizer": "OAuth2::AUTH_SANITIZER::ValueSanitizer",
+    "auth-sanitizer/version.ts::Version": "OAuth2::AUTH_SANITIZER::Version",
+    "snaky-hash/extensions.ts::Extensions": "SnakyHash::Extensions",
+    "snaky-hash/serializer.ts::BackportedInstanceMethods": "SnakyHash::Serializer::BackportedInstanceMethods",
+    "snaky-hash/serializer.ts::ConvenienceInstanceMethods": "SnakyHash::Serializer::ConvenienceInstanceMethods",
+    "snaky-hash/serializer.ts::Modulizer": "SnakyHash::Serializer::Modulizer",
+    "snaky-hash/serializer.ts::Serializer": "SnakyHash::Serializer",
+    "snaky-hash/snake.ts::Snake": "SnakyHash::Snake",
+    "snaky-hash/snake.ts::SnakyModulizer": "SnakyHash::Snake::SnakyModulizer",
+    "snaky-hash/snaky-hash.ts::Error": "SnakyHash::Error",
+    "snaky-hash/string-keyed.ts::StringKeyed": "SnakyHash::StringKeyed",
+    "snaky-hash/symbol-keyed.ts::SymbolKeyed": "SnakyHash::SymbolKeyed",
+    "snaky-hash/version.ts::Version": "SnakyHash::Version"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "excluded": [],
+  "unwalked": [],
+  "residue": {
+    "errors.ts::Errors": "Warden::Proxy::Errors",
+    "mixins/common.ts::Mixins": "Warden::Mixins",
+    "test/mock.ts::Session": "Warden::Test::Mock::Session"
+  }
+}
