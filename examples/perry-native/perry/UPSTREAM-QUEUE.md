@@ -9,6 +9,49 @@ all 24 onto current upstream `main` and recording what happened. Re-run that
 rebase before acting on this document if upstream has moved much: two commits
 are already superseded, and more will be the longer this waits.
 
+## Status, 2026-12-27
+
+Re-checked against upstream `main` at `33e4ef27f`: every remaining commit's own
+regression test was compiled with unpatched `main` and graded against Node 26. A test that now passes on `main` was written to fail before its fix, so
+upstream fixed it independently and the commit is dropped.
+
+Submitted, from the fork `deanmarano/perry`, one logical change per PR:
+
+| PR     | Commits                  | State             |
+| ------ | ------------------------ | ----------------- |
+| #15489 | `25bf95dbf`, `f6b235383` | merged 2026-12-03 |
+| #16947 | `8188c3aee`              | merged 2026-12-17 |
+| #18486 | `8bfb521d4`              | open, draft       |
+| #18672 | `fbedce6ae`              | open, draft       |
+
+`c336c1aeb` (PR 1) and `4a70c0d4e` (PR 2) were superseded before submission.
+
+Still needed (fails on `main`, passes with the commit):
+
+- `fbedce6ae` builtin parent vs an importer's same-named class. Its two files
+  were restructured upstream (`codegen/imported_class_stubs.rs`,
+  `run_pipeline/imported_classes.rs`); the port is a re-application, not a
+  conflict resolution. On `main` the symptom is now a stack overflow.
+- `aa69722b2` + `039392344` Proxy receiver for a static read, and its
+  follow-up. Verified only on top of `cef27a740`; check they stand without it.
+
+Fixed upstream since the triage, dropped:
+
+- `e701a76a1`, `b45837a6b` cyclic-barrel early-minted prototype (methods, parent)
+- `cef27a740` Proxy receiver for a fused prototype-chain method call
+- `3c1820598` explicit `.toString()` returning an object
+- `f3b624000` `OrdinaryHasInstance` and `@@hasInstance`
+- `ca3ce0fec` en-US era after the date
+- `27ad40594` `createCipheriv` on a crypto namespace value
+- `ea206949d` better-sqlite3 BigInt binds
+
+Tier 3 and Tier 4 below are unchanged: they have no tests, so this re-check
+says nothing about them.
+
+The rest of this document is the original triage, kept as the record. Its
+groupings are superseded by the table above: the PR 2 group was four
+independent fixes, not one PR.
+
 ## Where the work lives
 
 | Branch                    | Where                            | Holds                                             |
@@ -17,8 +60,8 @@ are already superseded, and more will be the longer this waits.
 | `ladder/perry-native`     | `/home/dean/github/perrysrc`     | The first 8 only. Behind; do not build from it.   |
 
 `wall29-const-alias-rest` is the branch of record. Upstream is `origin`
-(`PerryTS/perry`) — there is no fork remote, so pushing means branches and PRs
-against that repo.
+(`PerryTS/perry`); PRs are pushed from the fork remote `fork`
+(`deanmarano/perry`) and opened against `origin`.
 
 ## One blocker applies to every fixture-bearing commit
 
