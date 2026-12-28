@@ -1111,8 +1111,7 @@ export class ConnectionPool implements ReapablePool {
   private acquireConnection = acquireConnection;
   /** @internal */
   removeConnectionFromThreadCache = removeConnectionFromThreadCache;
-  /** @internal */
-  release = this.removeConnectionFromThreadCache;
+  private release = this.removeConnectionFromThreadCache;
   private tryToCheckoutNewConnection = tryToCheckoutNewConnection;
   private adoptConnection = adoptConnection;
   private checkoutNewConnection = checkoutNewConnection;

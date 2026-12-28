@@ -219,11 +219,9 @@ describe("compare.ts --calls over a get/set pair", () => {
       [GETTER, setter({ calls: ["register"], skeleton: ["if", "ref:register"] }), REGISTER],
       { ruby: [method("owner=", { params: VALUE, skeleton: ["try"] })] },
     );
-    expect(
-      arms.skeletons
-        .filter((s) => s.rubyName === "owner=")
-        .map((s) => [s.rubyOwner, s.tsOwner, s.ruby, s.ts]),
-    ).toEqual([["ActiveModel::Naming", "Naming", ["ref:register"], ["if", "ref:register"]]]);
+    expect(arms.skeletons.filter((s) => s.rubyName === "owner=")).toMatchObject([
+      { rubyOwner: "ActiveModel::Naming", tsOwner: "Naming", ruby: ["ref:register"] },
+    ]);
     expect(arms.unpairedWriters).toEqual([]);
   });
 

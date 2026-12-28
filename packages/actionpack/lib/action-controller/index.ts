@@ -39,7 +39,6 @@ export {
 } from "./metal/exceptions.js";
 
 export {
-  ClassMethods as RedirectingClassMethods,
   OpenRedirectError,
   PathRelativeRedirectError,
   Redirecting,

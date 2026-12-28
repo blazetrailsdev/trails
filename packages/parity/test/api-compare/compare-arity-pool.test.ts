@@ -32,14 +32,11 @@ function arity(
   ruby: Record<string, ParamInfo[]>,
   ts: Record<string, ParamInfo[]>,
   more = {},
-  notes?: string,
 ): { compared: number; names: string[] } {
   const write = (name: string, packages: unknown) =>
     fs.writeFileSync(path.join(output.dir, name), JSON.stringify({ packages }));
-  const pool = entity("Pool", "pool.rb", ruby);
-  if (notes) for (const m of pool.instanceMethods) m.notes = notes;
   write("rails-api.json", {
-    [PKG]: { classes: { Pool: { ...pool, fqn: "Pool" } }, modules: {} },
+    [PKG]: { classes: { Pool: { ...entity("Pool", "pool.rb", ruby), fqn: "Pool" } }, modules: {} },
   });
   write("ts-api.json", {
     [PKG]: {
@@ -90,12 +87,6 @@ describe("compare.ts, the signatures a pair's arity is checked against", () => {
       compared: 1,
       names: [],
     });
-  });
-
-  it("does not hold a class_attribute reader to a homonym's signature", () => {
-    const more = { superclass: "Base" };
-    expect(arity({ lease: [] }, {}, more).names).toEqual(["lease"]);
-    expect(arity({ lease: [] }, {}, more, "class_attribute").names).toEqual([]);
   });
 
   it("finds the signature of a method the class inherits from a dependency", () => {

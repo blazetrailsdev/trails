@@ -146,14 +146,10 @@ describe.each([
   ["parity:api:returns --gate --tighten", () => returns(["--gate"])],
 ] as const)("the count gate narrowed by %s", (command, gate) => {
   it("fails on a mark above the count, naming the command", async () => {
-    const artifacts = {
-      "api-comparison": { results: [{ package: "rack", predicateKindMismatches: [] }] },
-      "call-skeletons": { packages: ["rack"], skeletons: [] },
-      "ts-api": { packages: {} },
-      "rails-api": { packages: {} },
-    };
-    for (const [name, body] of Object.entries(artifacts))
-      await fs.writeFile(path.join(state.dir, `${name}.json`), JSON.stringify(body));
+    const results = [{ package: "rack", predicateKindMismatches: [] }];
+    const body = JSON.stringify({ packages: ["rack"], results, skeletons: [] });
+    for (const name of ["api-comparison", "call-skeletons", "ts-api", "rails-api"])
+      await fs.writeFile(path.join(state.dir, `${name}.json`), body);
     state.marks = { rack: 0 };
     expect(await gate()).toBe(0);
     state.marks = { rack: 1 };

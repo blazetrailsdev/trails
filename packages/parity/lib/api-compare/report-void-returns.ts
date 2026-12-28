@@ -33,7 +33,7 @@
  * (`locking/pessimistic.rb:92-99`) is the shape; no Rails file reads its
  * value, so the report above never finds it. Each package's count is held to
  * returns-block-mark.json, only-shrink: `--tighten` writes it DOWN, and a
- * package with no mark is held to zero.
+ * package with no mark is held to zero. A mark above the count fails too.
  *
  *   pnpm parity:api:returns --gate               # gate (CI)
  *   pnpm parity:api:returns --gate --tighten     # narrow marks

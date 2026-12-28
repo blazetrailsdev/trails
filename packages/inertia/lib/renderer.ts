@@ -183,8 +183,11 @@ export class Renderer {
   ): Promise<Renderer> {
     const renderer = new this(component, controller, request, response, renderMethod, options);
     const recorder = Devtools.recorder(request);
-    if (recorder) renderer._callerLocations = callerLocations(1, 40);
-    if (recorder && (await recorder.isAuthorized())) renderer._recorder = recorder;
+    const locations = recorder ? callerLocations(1, 40) : [];
+    if (recorder && (await recorder.isAuthorized())) {
+      renderer._recorder = recorder;
+      renderer._callerLocations = locations;
+    }
     renderer._clearHistory = Object.hasOwn(options, "clearHistory")
       ? options.clearHistory
       : ((await controller.session.get("inertia_clear_history")) ?? false);

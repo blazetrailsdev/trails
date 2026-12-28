@@ -191,6 +191,7 @@ pnpm parity:api:predicates   # the predicate-kind ratchet (RFC 0156)
 
 counts, per package, each `foo?` credited only through a `foo` whose type
 cannot hold a boolean, against `packages/<pkg>/parity/predicate-kind-mark.json`.
+A mark above the count fails too, so narrow it in the PR that converges the row.
 Only-shrink: the fix is the predicate, never the mark. Converged one?
 `pnpm parity:api:predicates:tighten`; there is no reseed.
 
@@ -239,7 +240,8 @@ a call whose block ends in `yield`, or in a call forwarding `&block`
 `with_lock` (`locking/pessimistic.rb:92-99`) is the shape. Only the literal last
 statement is read, so a `yield` inside a final `if`, `case` or
 `begin … ensure` is not counted: each mark is a floor, not an exact count. Only-shrink: the
-fix is returning the block's value, never the mark. Converged one?
+fix is returning the block's value, never the mark. A mark above the count
+fails too, so narrow it in the PR that converges the row. Converged one?
 `pnpm parity:api:returns --gate --tighten`; there is no reseed. Without
 `--gate` the command is the report-only caller-read audit.
 

@@ -164,12 +164,15 @@ describe("ModuleAttributeAccessorTest", () => {
 
   it("declaring attributes on singleton errors", async () => {
     const klass = class {};
+    const singletonClass = rbSingletonClass(klass);
 
     const ex = await assertRaises([TypeError], {}, () => {
-      mattrAccessor.call(rbSingletonClass(klass), "myAttr");
+      mattrAccessor.call(singletonClass, "myAttr");
     });
     expect(ex.message).toEqual(
       "module attributes should be defined directly on class, not singleton",
     );
+
+    expect(Object.getOwnPropertyNames(singletonClass)).not.toContain("__mattr_myAttr__");
   });
 });
