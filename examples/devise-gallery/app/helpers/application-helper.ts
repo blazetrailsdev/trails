@@ -1,6 +1,7 @@
 import { Devise } from "@blazetrails/devise";
 
-const SOURCE = "https://github.com/blazetrailsdev/trails/blob/main/examples/devise-gallery";
+const REPOSITORY = "https://github.com/blazetrailsdev/trails/blob/main";
+const SOURCE = `${REPOSITORY}/examples/devise-gallery`;
 
 export interface SignedInAccount {
   /** The account type, as `deviseFor` names it. */
@@ -19,6 +20,16 @@ export const ApplicationHelper = {
   /** Links a file of this app, given from its root, to its source. */
   linkToSource(this: { linkTo(name: string, url: string): unknown }, path: string): unknown {
     return this.linkTo(path, `${SOURCE}/${path}`);
+  },
+
+  /** Links a package's README, or the heading in it that `anchor` names. */
+  linkToReadme(
+    this: { linkTo(name: string, url: string): unknown },
+    text: string,
+    name: string,
+    anchor = "",
+  ): unknown {
+    return this.linkTo(text, `${REPOSITORY}/packages/${name}/README.md${anchor}`);
   },
 
   /** Who is signed in, for each account type that has someone. */

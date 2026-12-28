@@ -5,6 +5,7 @@ import { importSpecifiers, packageShim, transpile } from "@blazetrails/browser-r
 import { PACKAGE_NAMES } from "@blazetrails/browser-runtime/package-names.ts";
 import { leftOut } from "@blazetrails/browser-runtime/vite";
 import { starterDeclarations } from "../scripts/declarations.ts";
+import { DECLARED_ONLY } from "../scripts/declared-only.ts";
 import { STARTERS } from "../scripts/images.ts";
 
 describe("PACKAGE_NAMES", () => {
@@ -94,6 +95,19 @@ describe("packageShim", () => {
   });
 });
 
+describe("DECLARED_ONLY", () => {
+  it("lists each package that only the gallery's setup code imports", async () => {
+    const providers = `${STARTERS.devise[0]}providers/`;
+    const imported = new Set<string>();
+    for await (const file of glob("*.ts", { cwd: providers })) {
+      const text = await readFile(providers + file, "utf8");
+      for (const [, name] of text.matchAll(/^import .*"(@blazetrails\/[^"]+)"/gm))
+        if (!PACKAGE_NAMES.devise.includes(name)) imported.add(name);
+    }
+    expect([...imported].sort()).toEqual([...DECLARED_ONLY.devise].sort());
+  });
+});
+
 describe("starterDeclarations", () => {
   it("keeps a package only chat lists out of the shared declarations", async () => {
     const { shared, own } = await starterDeclarations();
@@ -103,7 +117,7 @@ describe("starterDeclarations", () => {
     expect(own.chat).toHaveProperty([engine]);
     expect(own.blog).not.toHaveProperty([engine]);
 
-    for (const name of ["@blazetrails/omniauth-oauth2", "@blazetrails/omniauth-openid"]) {
+    for (const name of DECLARED_ONLY.devise) {
       expect(own.devise).toHaveProperty([`/node_modules/${name}/package.json`]);
       expect(PACKAGE_NAMES.devise).not.toContain(name);
     }

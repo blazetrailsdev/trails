@@ -1,0 +1,35 @@
+<% contentFor("adds", async () => { %>
+  <p><code>omniauth-facebook</code> signs in with Facebook.</p>
+  <%= await render({ partial: "provider-setups/no-demo" }) %>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <ol>
+    <li>
+      Create an app at
+      <%= linkTo("developers.facebook.com/apps", "https://developers.facebook.com/apps/") %>, and add
+      Facebook Login to it. In the settings of Facebook Login, under "Valid OAuth redirect URIs",
+      enter <code>/users/auth/facebook/callback</code> on your site.
+    </li>
+    <li>
+      The app's basic settings show the app ID and secret. Set them as <code>FACEBOOK_APP_ID</code>
+      and <code>FACEBOOK_APP_SECRET</code>, outside the code.
+    </li>
+    <li>
+      Put the file in <code>config/initializers/</code>. <code>scope</code> is what the person is asked
+      to allow, and <code>infoFields</code> decides which profile fields come back. For
+      <code>auth.info.firstName</code>, for example, add <code>first_name</code> to it.
+    </li>
+    <li>
+      Add a <code>facebook()</code> method to the callbacks controller, as
+      <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
+      Find the account by <code>auth.uid</code>, and save it with a new one.
+    </li>
+    <li>
+      Facebook sends no email if the person refuses that permission or has no address there. Then
+      <code>auth.info.email</code> is missing: refuse a new account, and say that it needs an email.
+      To have Facebook ask again, make the sign-in button post to
+      <code>/users/auth/facebook?auth_type=rerequest</code>.
+    </li>
+  </ol>
+<% }); %>

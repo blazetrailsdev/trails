@@ -1,0 +1,52 @@
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>omniauth-openid-connect</code> signs in with any OpenID Connect provider, such as Okta or
+    Keycloak. One strategy covers them all, as they share a protocol.
+  </p>
+  <p>
+    If a provider has a package of its own, such as
+    <%= linkTo("Google", providerSetupPath("google-oauth2")) %> or
+    <%= linkTo("Microsoft", providerSetupPath("entra-id")) %>, use that: it knows the provider's own
+    options and what its answers mean.
+  </p>
+  <p>
+    This is the page most people want. <%= linkTo("OpenID 2.0", providerSetupPath("openid")) %> is an
+    older, different protocol that few providers still offer.
+  </p>
+  <%= await render({ partial: "provider-setups/no-demo" }) %>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <ol>
+    <li>
+      Register a web application in the provider's admin pages. Its redirect URI is
+      <code>/users/auth/openid_connect/callback</code> on your site.
+    </li>
+    <li>
+      The provider then shows the client ID and the secret. Set them as <code>OIDC_CLIENT_ID</code> and
+      <code>OIDC_CLIENT_SECRET</code>, outside the code.
+    </li>
+    <li>
+      Put the file in <code>config/initializers/</code>, and change three things. <code>issuer</code> is
+      the provider's address, exactly as it reports it, and discovery reads the rest from there.
+      <code>clientSigningAlg</code> is the algorithm it signs with: without it, any but
+      <code>none</code> is accepted. <code>redirectUri</code> is the full URL you registered.
+    </li>
+    <li>
+      Add an <code>openid_connect()</code> method, with the underscore, to the callbacks controller, as
+      <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
+      Find the account by <code>auth.uid</code>, and save it with a new one.
+    </li>
+    <li>
+      Check that <code>auth.info.emailVerified</code> is true before you trust
+      <code>auth.info.email</code>. Some providers never send it. This app's
+      <code>User.fromOmniauth</code> confirms a new account without an email, so refuse the sign-in or
+      send a confirmation if it is not true.
+    </li>
+  </ol>
+  <p>
+    For two providers, call <code>config.omniauth("openid_connect", …)</code> twice, each with its own
+    <code>name</code>. With <code>name: "okta"</code>, the redirect URI ends in
+    <code>/users/auth/okta/callback</code>, and the method is <code>okta()</code>.
+  </p>
+<% }); %>

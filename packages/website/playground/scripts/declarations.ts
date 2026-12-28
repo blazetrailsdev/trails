@@ -2,17 +2,13 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import ts from "typescript-5";
 import { PACKAGE_NAMES } from "@blazetrails/browser-runtime/package-names.ts";
+import { DECLARED_ONLY } from "./declared-only.ts";
 
 const PACKAGES_DIR = fileURLToPath(new URL("../../../../packages/", import.meta.url));
 const TS_LIB_DIR = fileURLToPath(new URL("../../node_modules/typescript-5/lib/", import.meta.url));
 
 /** The adapter type `db/schema.ts` names, as SQLite's `SchemaDumper` writes it after a migration. */
 const SCHEMA_ADAPTER = "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
-
-/** Packages a starter shows code for but never runs, so `PACKAGE_NAMES` does not list them. */
-const DECLARED_ONLY: Readonly<Record<string, readonly string[]>> = {
-  devise: ["@blazetrails/omniauth-oauth2", "@blazetrails/omniauth-openid"],
-};
 
 type Manifest = { name: string; dependencies?: Record<string, string> };
 

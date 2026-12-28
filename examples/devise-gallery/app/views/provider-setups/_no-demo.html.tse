@@ -1,0 +1,4 @@
+<p>
+  There is no live demo. A provider only answers an app registered with it, which has a secret that
+  a public example cannot hold.
+</p>

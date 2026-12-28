@@ -1,0 +1,39 @@
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>omniauth-auth0</code> signs in with Auth0, which keeps the accounts for you and can pass a
+    sign-in on to other providers.
+  </p>
+  <%= await render({ partial: "provider-setups/no-demo" }) %>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <ol>
+    <li>
+      Create a regular web application at
+      <%= linkTo("manage.auth0.com", "https://manage.auth0.com/") %>. Its allowed callback URL is
+      <code>/users/auth/auth0/callback</code> on your site.
+    </li>
+    <li>
+      The application's settings show its domain, client ID and secret. Set them as
+      <code>AUTH0_DOMAIN</code>, <code>AUTH0_CLIENT_ID</code> and <code>AUTH0_CLIENT_SECRET</code>,
+      outside the code. The package can also
+      <%= linkToReadme("sign with a private key", "omniauth-auth0", "#a-private-key-in-place-of-the-secret") %>
+      in place of the secret.
+    </li>
+    <li>
+      Put the file in <code>config/initializers/</code>. Keep <code>openid</code> in its
+      <code>scope</code>: the ID token's claims are checked only when the sign-in asked for it.
+    </li>
+    <li>
+      Add an <code>auth0()</code> method to the callbacks controller, as
+      <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
+      Find the account by <code>auth.uid</code>, and save it with a new one.
+    </li>
+    <li>
+      Check that <code>auth.extra.rawInfo.email_verified</code> is true before you trust
+      <code>auth.info.email</code>, which Auth0 also sends for an address nobody has proven. This
+      app's <code>User.fromOmniauth</code> confirms a new account without an email, so refuse the
+      sign-in if it is not.
+    </li>
+  </ol>
+<% }); %>

@@ -1,0 +1,36 @@
+<% contentFor("adds", async () => { %>
+  <p><code>omniauth-gitlab</code> signs in with GitLab, on gitlab.com or a server of your own.</p>
+  <%= await render({ partial: "provider-setups/no-demo" }) %>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <ol>
+    <li>
+      Create an application at
+      <%= linkTo("gitlab.com/-/user_settings/applications", "https://gitlab.com/-/user_settings/applications") %>,
+      with the <code>read_user</code> scope. Its redirect URI is
+      <code>/users/auth/gitlab/callback</code> on your site.
+    </li>
+    <li>
+      GitLab then shows the application ID and the secret. Set them as
+      <code>GITLAB_APPLICATION_ID</code> and <code>GITLAB_SECRET</code>, outside the code.
+    </li>
+    <li>
+      Put the file in <code>config/initializers/</code>. Its <code>scope</code> must be one that the
+      application has, and reading the profile needs <code>read_user</code>.
+    </li>
+    <li>
+      Add a <code>gitlab()</code> method to the callbacks controller, as
+      <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
+      Find the account by <code>auth.uid</code>, a number that never changes. Use
+      <code>auth.info.email</code> only as the address of a new account, never to find an existing one.
+    </li>
+  </ol>
+  <p>For a server of your own, create the application there, and add its address to the options:</p>
+  <pre tabindex="0"><code>clientOptions: { site: "https://gitlab.example.com" },</code></pre>
+  <p>
+    The server's administrator then decides which addresses <code>auth.info.email</code> can hold. This
+    app's <code>User.fromOmniauth</code> confirms a new account without an email, so do that only if you
+    trust them.
+  </p>
+<% }); %>
