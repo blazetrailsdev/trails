@@ -64,8 +64,6 @@ import { SOURCES, VENDOR_DIR } from "./vendored.js";
 export const description =
   "run the comparison gate stack scoped to each changed package (--full, --force, --jobs=<n>)";
 
-export { ROOT_DIR };
-
 export const SHARED_PACKAGES = ["ruby-compat", "activesupport"];
 
 export interface Plan {
@@ -488,7 +486,7 @@ function workingTree(): string {
   }
 }
 
-export function enrolledPackages(): Set<string> {
+function enrolledPackages(): Set<string> {
   return new Set(Object.keys(libPathsFromConfig(parityConfig, ROOT_DIR)));
 }
 
