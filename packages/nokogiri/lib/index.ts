@@ -14,6 +14,7 @@ export { Comment } from "./xml/comment.js";
 export { CDATA } from "./xml/cdata.js";
 import "./xml/builder.js";
 import "./xml/document-fragment.js";
+import "./xml/schema.js";
 import { SyntaxError } from "./xml/syntax-error.js";
 import { Document as SaxDocument } from "./xml/sax/document.js";
 import { Parser as SaxParser } from "./xml/sax/parser.js";

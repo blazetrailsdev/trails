@@ -96,6 +96,8 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlParseCharEncoding"
     | "xmlParseChunk"
     | "xmlParseInNodeContext"
+    | "xmlSchemaValidateFile"
+    | "xmlNoNetExternalEntityLoader"
     | "xmlSwitchEncodingName"
   > & {
     htmlCreateFileParserCtxt(filename: string, encoding: string | null): number;
@@ -195,6 +197,9 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     ): number;
     localInputFiles(prepare: () => Promise<() => unknown>): Promise<string[]>;
     preloadInputFile<T>(parse: () => T, ...filenames: string[]): Promise<T>;
+    readLocalInputFiles<T>(parse: () => T): T;
+    xmlNoNetExternalEntityLoader(): number;
+    xmlSchemaValidateFile(ctxt: number, filename: string, options: number): number;
     xmlHashScan<T>(
       hash: number,
       scan: (payload: number, data: T, name: string) => void,

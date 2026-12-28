@@ -2134,6 +2134,42 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "omniauth-saml",
+    origin: {
+      type: "git",
+      url: "https://github.com/omniauth/omniauth-saml.git",
+      ref: "v2.2.5",
+    },
+    packages: [
+      {
+        name: "omniauth-saml",
+        libPath: "lib/omniauth",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "ruby-saml",
+    origin: {
+      type: "git",
+      url: "https://github.com/SAML-Toolkits/ruby-saml.git",
+      ref: "v1.18.1",
+    },
+    packages: [
+      {
+        name: "ruby-saml",
+        libPath: "lib",
+        testPath: "test",
+        compareApi: false,
+        apiExcludedReason:
+          "not ported: npm @node-saml/node-saml and the adapter in packages/omniauth-saml/lib/ruby-saml stand in for it (RFC 0453-omniauth-saml-via-npm § 3), so no TS tree maps onto it.",
+        compareTests: false,
+        testsExcludedReason:
+          "not ported: the adapter's own .trails.test.ts files cover it (RFC 0453-omniauth-saml-via-npm § 3).",
+      },
+    ],
+  },
+  {
     name: "omniauth-auth0",
     origin: {
       type: "git",

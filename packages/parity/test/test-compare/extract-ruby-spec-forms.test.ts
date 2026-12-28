@@ -436,6 +436,27 @@ describe("RSpec.shared_examples", () => {
   });
 });
 
+describe("a def test_* in a describe block", () => {
+  const paths = (body: string) =>
+    rubyTestPaths(`
+      describe "Foo" do
+        def test_default(value = nil)
+          check(value)
+        end
+
+        ${body}
+      end
+    `);
+
+  it("is a helper in an RSpec file", () => {
+    expect(paths('it("runs") { expect(1).to eq(1) }')).toEqual(["Foo > runs"]);
+  });
+
+  it("is a test in a Minitest::Spec file", () => {
+    expect(paths('it("runs") { _(1).must_equal 1 }')).toHaveLength(2);
+  });
+});
+
 describe("shared examples shipped outside the test directory", () => {
   it("reads the definitions before the specs that use them", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shared-examples-rb-"));

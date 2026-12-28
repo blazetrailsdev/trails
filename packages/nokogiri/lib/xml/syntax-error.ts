@@ -106,9 +106,31 @@ export function nokoStructuredErrorFuncSaveAndSet(
     libxml.xmlSetStructuredErrorFunc(0, 0);
     return;
   }
-  if (!cHandlers.has(handler)) cHandlers.set(handler, libxml.addFunction(handler, "vii"));
+  const [cHandler, cUserData] = nokoErrorList(userData, handler);
+  libxml.xmlSetStructuredErrorFunc(cUserData, cHandler);
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function nokoErrorList(
+  userData: SyntaxError[],
+  handler: typeof nokoErrorArrayPusher,
+): [cHandler: number, cUserData: number] {
+  if (!cHandlers.has(handler)) {
+    cHandlers.set(handler, Nokogiri.LibXml2!.addFunction(handler, "vii"));
+  }
   errorLists.set(++errorListIndex, userData);
-  libxml.xmlSetStructuredErrorFunc(errorListIndex, cHandlers.get(handler)!);
+  return [cHandlers.get(handler)!, errorListIndex];
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function nokoErrorListFree(cUserData: number): void {
+  errorLists.delete(cUserData);
 }
 
 /** @internal */
@@ -116,7 +138,7 @@ export function nokoStructuredErrorFuncRestore(
   handlerState: LibxmlStructuredErrorHandlerState,
 ): void {
   const libxml = Nokogiri.LibXml2!;
-  errorLists.delete(libxml.getValue(libxml.__xmlStructuredErrorContext(), "*"));
+  nokoErrorListFree(libxml.getValue(libxml.__xmlStructuredErrorContext(), "*"));
   libxml.xmlSetStructuredErrorFunc(handlerState.userData, handlerState.handler);
 }
 

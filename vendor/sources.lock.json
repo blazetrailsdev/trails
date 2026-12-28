@@ -304,6 +304,10 @@
       "ref": "v2.0.1",
       "sha": "c4f53d72e6a278c02f1a6d294c4f8004354ee0b7"
     },
+    "omniauth-saml": {
+      "ref": "v2.2.5",
+      "sha": "898288679f9688d2b491361786a2235ec1f706be"
+    },
     "orm_adapter": {
       "ref": "v0.5.0",
       "sha": "93a6383012c81df718f424af50feca5478aa10c2"
@@ -455,6 +459,10 @@
     "ruby-prof": {
       "ref": "2.0.5",
       "sha": "769d3a452cb54312fa043224bd6b62b8a27a5acd"
+    },
+    "ruby-saml": {
+      "ref": "v1.18.1",
+      "sha": "8c395b5d75a2c4cd5516a705171b16a80cf19c35"
     },
     "sanitize": {
       "ref": "v7.0.4",

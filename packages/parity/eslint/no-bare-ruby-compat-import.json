@@ -50,6 +50,7 @@
   "omniauth-oauth2",
   "omniauth-openid",
   "omniauth-rails-csrf-protection",
+  "omniauth-saml",
   "paper-trail",
   "pundit",
   "raabro",

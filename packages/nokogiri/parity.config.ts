@@ -22,7 +22,6 @@ export default {
     { pattern: "/xml/notation.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/xml/reader.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/xml/relax_ng.rb", package: "nokogiri", reason: NOT_CALLED },
-    { pattern: "/xml/schema.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/xslt.rb", package: "nokogiri", reason: NOT_CALLED },
     { pattern: "/xslt/stylesheet.rb", package: "nokogiri", reason: NOT_CALLED },
     {
@@ -149,7 +148,6 @@ export default {
     { testFile: "/xml/test_reader.rb", package: "nokogiri", reason: NOT_CALLED },
     { testFile: "/xml/test_reader_encoding.rb", package: "nokogiri", reason: NOT_CALLED },
     { testFile: "/xml/test_relax_ng.rb", package: "nokogiri", reason: NOT_CALLED },
-    { testFile: "/xml/test_schema.rb", package: "nokogiri", reason: NOT_CALLED },
     { testFile: "/xml/test_syntax_error.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_text.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_unparented_node.rb", package: "nokogiri", reason: NOT_YET_PORTED },

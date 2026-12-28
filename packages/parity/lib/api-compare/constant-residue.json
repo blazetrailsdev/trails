@@ -1565,7 +1565,7 @@
     }
   },
   "nokogiri": {
-    "rows": 60,
+    "rows": 61,
     "excluded": ["xml/comment.ts::Comment", "xml/element.ts::Element"],
     "unwalked": [],
     "residue": {
@@ -1625,6 +1625,7 @@
       "xml/sax/parser.ts::Parser": "Nokogiri::XML::SAX::Parser",
       "xml/sax/parser.ts::Parser.Attribute": "Nokogiri::XML::SAX::Parser::Attribute",
       "xml/sax/push-parser.ts::PushParser": "Nokogiri::XML::SAX::PushParser",
+      "xml/schema.ts::Schema": "Nokogiri::XML::Schema",
       "xml/syntax-error.ts::SyntaxError": "Nokogiri::XML::SyntaxError",
       "xml/text.ts::Text": "Nokogiri::XML::Text",
       "xml/xpath-context.ts::XPathContext": "Nokogiri::XML::XPathContext",
@@ -1733,6 +1734,32 @@
     }
   },
   "omniauth-rails-csrf-protection": { "rows": 2, "excluded": [], "unwalked": [], "residue": {} },
+  "omniauth-saml": {
+    "rows": 2,
+    "excluded": [
+      "ruby-saml/attribute-service.ts::AttributeService",
+      "ruby-saml/attributes.ts::Attributes",
+      "ruby-saml/authrequest.ts::Authrequest",
+      "ruby-saml/logoutrequest.ts::Logoutrequest",
+      "ruby-saml/logoutresponse.ts::Logoutresponse",
+      "ruby-saml/metadata.ts::Metadata",
+      "ruby-saml/received-message.ts::ReceivedMessage",
+      "ruby-saml/response.ts::Response",
+      "ruby-saml/saml-message.ts::SamlMessage",
+      "ruby-saml/setting-error.ts::SettingError",
+      "ruby-saml/settings.ts::Settings",
+      "ruby-saml/slo-logoutrequest.ts::SloLogoutrequest",
+      "ruby-saml/slo-logoutresponse.ts::SloLogoutresponse",
+      "ruby-saml/utils.ts::Utils",
+      "ruby-saml/validation-error.ts::ValidationError",
+      "ruby-saml/xml-security.ts::BaseDocument",
+      "ruby-saml/xml-security.ts::SecurityDocument"
+    ],
+    "unwalked": [],
+    "residue": {
+      "omniauth/strategies/saml/validation-error.ts::ValidationError": "OmniAuth::Strategies::SAML::ValidationError"
+    }
+  },
   "orm-adapter": {
     "rows": 4,
     "excluded": [],

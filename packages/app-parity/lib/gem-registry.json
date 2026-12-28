@@ -107,6 +107,7 @@
     "package": "@blazetrails/omniauth-rails-csrf-protection",
     "version": "2.0.1"
   },
+  "omniauth-saml": { "package": "@blazetrails/omniauth-saml", "version": "2.2.5" },
   "orm_adapter": { "package": "@blazetrails/orm-adapter", "version": "0.5.0" },
   "pagy": { "package": "@blazetrails/pagy", "version": "43.8.9" },
   "paper_trail": { "package": "@blazetrails/paper-trail", "version": "17.0.1" },
