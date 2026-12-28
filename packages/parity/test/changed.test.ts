@@ -367,7 +367,6 @@ describe("per-unit results", () => {
   it("skips only a unit whose recorded pass still holds, and none under --force", () => {
     const tree = { "packages/thor/lib": "1", "packages/rake/lib": "2" };
     const result = {
-      failed: [],
       units: {
         thor: { dirs: [], inputs: { "packages/thor/lib": "1" }, passed: true },
         rake: { dirs: [], inputs: { "packages/rake/lib": "2" }, passed: false },

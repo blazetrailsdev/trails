@@ -540,7 +540,7 @@ a row, and never re-pin a body you did not re-read
 
 ## The local check (`pnpm parity:changed`)
 
-**`pnpm parity:changed`** is the one-command local check: it runs the
+**`pnpm parity:changed`** is the optional one-command local check: it runs the
 comparison gate stack (`pnpm parity:comparison --package <unit>`) scoped to each changed package (~20–30s each, a
 quarter of the cores' worth at once; `--jobs=<n>` sets it). When
 `ruby-compat` or `activesupport` changed, `--full` adds the unscoped
@@ -554,10 +554,9 @@ also when only a file outside the packages changed. `parity:api:sends` (literal-
 `parity:types:casts` and `parity:marks` compare the whole tree with the merge base, and
 `parity:import-cycles` holds it to `parity/import-cycles-mark.json`. The other Preflight checks are
 not run: `pnpm guards` covers the hand-kept lists, and the pre-push hook the typecheck. The pre-push hook
-stops a push that changes a compared package's `lib` or `test` until this has
-passed every unit of that package on that content, and a push whose tree
-fails `pnpm typecheck`. A rerun skips a unit whose recorded pass still holds;
-`--force` reruns every unit.
+stops a push whose tree fails `pnpm typecheck`; it does not need a `parity:changed` pass.
+CI's comparison job, which a draft PR runs too, decides. A rerun skips a unit whose
+recorded pass still holds; `--force` reruns every unit.
 
 A failed run ends with each gate that failed, its first five failing rows and the
 command that reruns that gate with only the gates it reads
