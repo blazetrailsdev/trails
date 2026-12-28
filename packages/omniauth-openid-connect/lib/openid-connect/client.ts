@@ -39,7 +39,7 @@ export class Client extends OAuth2Client<AccessToken> {
     const tokenType = rbObjAsString(body.token_type).toLowerCase();
     if (tokenType !== "bearer") throw new Exception(`Unexpected Token Type: ${tokenType}`);
 
-    const { id_token, ...rest } = body;
+    const { id_token, refresh_token, expires_in, scope, ...rest } = body;
     const response = Response.json(
       Object.fromEntries(Object.entries(rest).filter(([, value]) => value != null)),
     );
@@ -50,7 +50,14 @@ export class Client extends OAuth2Client<AccessToken> {
         client,
         response,
       );
-      return new AccessToken({ ...token, id_token, client: this });
+      return new AccessToken({
+        access_token: token.access_token,
+        id_token,
+        refresh_token,
+        expires_in,
+        scope,
+        client: this,
+      });
     } catch (e) {
       if (!(e instanceof globalThis.Error)) throw e;
       throw new Exception(`Invalid token response: ${e.message}`);

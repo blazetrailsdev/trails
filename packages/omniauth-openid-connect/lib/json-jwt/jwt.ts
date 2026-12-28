@@ -8,7 +8,6 @@ import {
 } from "@blazetrails/jwt";
 import { isPlainHash } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 import { JWK, KidNotFound, Set } from "./jwk.js";
 
 type Claims = Record<string, unknown>;
@@ -31,12 +30,6 @@ const ALGORITHMS: ReadonlySet<unknown> = new globalThis.Set([
   ...["PS256", "PS384", "PS512"],
   ...["ES256", "ES384", "ES512", "ES256K"],
 ]);
-
-/** @noRailsEquivalent PERMANENT */
-export function toI(value: unknown): number {
-  if (typeof value === "string") return Number(rbStrToI(value));
-  return typeof value === "number" ? Math.trunc(value) : 0;
-}
 
 function decodeSegment(segment: string): Uint8Array {
   try {
@@ -69,10 +62,6 @@ export class JsonJWT {
     const [header, claims] = token.split(".").map(decodeSegment);
     this.header = parseSegment(header);
     this.claims = parseSegment(claims);
-    for (const key of ["exp", "nbf", "iat"]) {
-      const value = this.claims[key];
-      if (value != null && value !== false) this.claims[key] = toI(value);
-    }
     this.#token = new EncodedToken(token);
   }
 

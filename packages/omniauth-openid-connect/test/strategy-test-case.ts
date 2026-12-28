@@ -30,6 +30,14 @@ export const rsaKey = (index: number): InstanceType<typeof OpenSSL.PKey.RSA> =>
 export const sign = (payload: Params, key: unknown, algorithm: string, header: Params = {}) =>
   JWT.encode(payload, key, algorithm, header);
 
+export const signUnchecked = (payload: Params, key: string) => {
+  const input = [{ alg: "HS256" }, payload]
+    .map((part) => Buffer.from(globalThis.JSON.stringify(part)).toString("base64url"))
+    .join(".");
+  const { createHmac } = process.getBuiltinModule("node:crypto");
+  return `${input}.${createHmac("sha256", key).update(input).digest("base64url")}`;
+};
+
 export const unsigned = (payload: Params) => JWT.encode(payload, null, "none");
 
 export class StrategyTestCase {

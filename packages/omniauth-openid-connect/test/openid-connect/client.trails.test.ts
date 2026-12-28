@@ -225,6 +225,22 @@ describe("OpenIDConnect::Client#access_token!", () => {
     });
   });
 
+  it("keeps the optional members as the provider sent them", async () => {
+    for (const [sent, kept] of [
+      [
+        { refresh_token: "", expires_in: "", scope: "" },
+        { refreshToken: "", expiresIn: "", scope: "" },
+      ],
+      [
+        { refresh_token: 1, expires_in: "3600", scope: ["openid"] },
+        { refreshToken: 1, expiresIn: "3600", scope: ["openid"] },
+      ],
+    ]) {
+      provider.token = { body: { ...TOKEN, ...sent } };
+      expect(await authorized().accessTokenBang()).toMatchObject(kept);
+    }
+  });
+
   it("returns a forged ID token unjudged", async () => {
     for (const id_token of ["forged", sign({ iss: "x" }, rsaKey(1), "RS256")]) {
       provider.token = { body: { ...TOKEN, id_token } };
@@ -323,7 +339,7 @@ describe("OpenIDConnect::Client#access_token!", () => {
       { status: 400, body: { error: "invalid_grant" } },
       { status: 500, contentType: "text/plain", body: "echo: the-code s/e+c r*~ the-token" },
       { body: { access_token: "the-token", token_type: "mac" } },
-      { body: { access_token: "the-token", token_type: "bearer", expires_in: "the-token" } },
+      { body: { access_token: ["the-token"], token_type: "bearer" } },
       { body: "echo the-token" },
     ];
     for (const reply of replies) {

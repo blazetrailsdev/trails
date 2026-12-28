@@ -7,6 +7,7 @@ import {
   InvalidIssuer,
   InvalidNonce,
 } from "../../lib/openid-connect/id-token.js";
+import { signUnchecked } from "../strategy-test-case.js";
 
 type Params = Record<string, unknown>;
 
@@ -33,6 +34,14 @@ describe("OpenIDConnect::ResponseObject::IdToken", () => {
   });
   const verify = (overrides: Params = {}, expectations: Params = {}) =>
     new IdToken(claims(overrides)).verifyBang({ ...expected, ...expectations });
+
+  it("requires a claim that is blank in a signed token", () => {
+    const secret = "s".repeat(32);
+    for (const name of ["exp", "iat"]) {
+      const jwt = signUnchecked(claims({ [name]: "" }), secret);
+      expect(() => IdToken.decode(jwt, secret)).toThrow(new AttrMissing(`'${name}' required.`));
+    }
+  });
 
   it("requires iss, sub, aud, exp and iat", () => {
     for (const name of ["iss", "sub", "aud", "exp", "iat"]) {

@@ -1,7 +1,8 @@
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 import { attrMissingBang } from "../attr-required.js";
-import { JsonJWT, toI } from "../json-jwt/jwt.js";
+import { JsonJWT } from "../json-jwt/jwt.js";
 import { Exception } from "./exception.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -25,6 +26,11 @@ export interface Expected {
   clientId?: unknown;
   nonce?: unknown;
   audience?: unknown;
+}
+
+function toI(value: unknown): number {
+  if (typeof value === "string") return Number(rbStrToI(value));
+  return typeof value === "number" ? Math.trunc(value) : 0;
 }
 
 const tryToS = (value: unknown): string | null => (value == null ? null : rbObjAsString(value));

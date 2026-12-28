@@ -7,7 +7,7 @@ import {
   UnexpectedAlgorithm,
   VerificationFailed,
 } from "../../lib/json-jwt/jwt.js";
-import { rsaKey, sign } from "../strategy-test-case.js";
+import { rsaKey, sign, signUnchecked } from "../strategy-test-case.js";
 
 type Params = Record<string, unknown>;
 
@@ -91,6 +91,11 @@ describe("JSON::JWT", () => {
         VerificationFailed,
       );
     }
+  });
+
+  it("keeps exp, nbf and iat as they were sent", () => {
+    const sent = { ...claims, exp: 4102444800.9, iat: "", nbf: "12x" };
+    expect(JsonJWT.decode(signUnchecked(sent, secret), secret).claims).toEqual(sent);
   });
 
   it("rejects an empty HMAC secret and a missing key", () => {
