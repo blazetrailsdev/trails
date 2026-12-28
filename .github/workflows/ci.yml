@@ -95,6 +95,7 @@ jobs:
       rack_affected: ${{ steps.filter.outputs.rack_affected }}
       actioncable_affected: ${{ steps.filter.outputs.actioncable_affected }}
       trailties_affected: ${{ steps.filter.outputs.trailties_affected }}
+      ember_affected: ${{ steps.filter.outputs.ember_affected }}
       trails_tsc_affected: ${{ steps.filter.outputs.trails_tsc_affected }}
       tse_compiler_affected: ${{ steps.filter.outputs.tse_compiler_affected }}
       unit_tests_affected: ${{ steps.filter.outputs.unit_tests_affected }}
@@ -992,7 +993,7 @@ jobs:
         env:
           AJ_ADAPTER: inline
         run: >
-          pnpm vitest run --shard=${{matrix.shard}}/${{strategy.job-total}}
+          pnpm vitest run --project=!ember --shard=${{matrix.shard}}/${{strategy.job-total}}
           packages/arel
           packages/activejob
           packages/activemodel
@@ -1038,6 +1039,7 @@ jobs:
           packages/trails-i18n
           packages/dotenv
           packages/lograge
+          packages/ember-cli-trails
           packages/letter-opener
           packages/email-validator
           packages/jbuilder
@@ -1078,7 +1080,7 @@ jobs:
         env:
           AJ_ADAPTER: inline
           UNIT_PACKAGES: ${{ needs.changes.outputs.unit_packages }}
-        run: pnpm vitest run --passWithNoTests --shard=${{matrix.shard}}/${{strategy.job-total}} $UNIT_PACKAGES
+        run: pnpm vitest run --project=!ember --passWithNoTests --shard=${{matrix.shard}}/${{strategy.job-total}} $UNIT_PACKAGES
 
   # Consolidated leaf-test job. The cheapest sub-minute leaf suites — rack
   # (~27 s), actionview (~26 s), tse-compiler (~22 s), and the DX type tests
@@ -1188,6 +1190,37 @@ jobs:
       - uses: ./.github/actions/activestorage-media-binaries
         timeout-minutes: 10
       - run: pnpm vitest run --project system
+
+  ember-tests:
+    name: Ember CLI Tests (chromium)
+    needs: [changes, plan]
+    if: fromJSON(needs.plan.outputs.lanes)['ember-tests'].run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        timeout-minutes: 5
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      - uses: ./.github/actions/cache-tzinfo-data
+      - run: pnpm -C packages/tzinfo build:data
+      - name: Resolve the playwright-core version
+        id: playwright-version
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
+      - name: Cache the chromium download
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-v1-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - name: Install chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright-core install chromium
+      - name: Create the Ember applications
+        run: packages/ember-cli-trails/bin/setup-ember
+      - run: pnpm vitest run --project ember
 
   playground-smoke:
     name: Playground Smoke (chromium, regex modifiers ${{ matrix.regexp-modifiers }})
@@ -1398,7 +1431,7 @@ jobs:
         timeout-minutes: 10
       - name: Run vitest with coverage (non-AR packages)
         run: >
-          pnpm vitest run
+          pnpm vitest run --project=!ember
           packages/arel
           packages/actioncable
           packages/activejob
@@ -1443,6 +1476,7 @@ jobs:
           packages/trails-i18n
           packages/dotenv
           packages/lograge
+          packages/ember-cli-trails
           packages/letter-opener
           packages/email-validator
           packages/jbuilder
@@ -3435,6 +3469,7 @@ jobs:
       - preflight
       - chat-tests
       - chat-system-tests
+      - ember-tests
       - leaf-tests
       - virtualized-dx-type-tests
       - trails-tsc-tests

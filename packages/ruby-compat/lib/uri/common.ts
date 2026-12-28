@@ -387,6 +387,15 @@ export class URI {
   static parse(uri: string | Uint8Array): Generic {
     return RFC3986_PARSER.parse(uri);
   }
+
+  /**
+   * `vendor/ruby/v3.3.11/lib/uri/common.rb:213`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static join(...str: [Generic | string, ...(Generic | string)[]]): Generic {
+    return RFC3986_PARSER.join(...str);
+  }
 }
 
 constSet(TopLevel, "URI", URI);

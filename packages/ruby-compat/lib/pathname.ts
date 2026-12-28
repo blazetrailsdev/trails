@@ -5,6 +5,7 @@ import { File } from "./file.js";
 import { FileUtils } from "./file-utils.js";
 import { getFs } from "./fs-adapter.js";
 import { rbBlockGivenP } from "./hash.js";
+import { IO } from "./io.js";
 import { rbInspect, rbObjClassname } from "./object.js";
 import { stringValue } from "./string/support.js";
 
@@ -181,9 +182,64 @@ export class Pathname {
     return result;
   }
 
+  /**
+   * `vendor/ruby/v3.3.11/ext/pathname/pathname.c:855` `path_executable_p`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  isExecutable(): boolean {
+    return File.isExecutable(this._path);
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/pathname/pathname.c:1080` `path_s_glob`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static glob(pattern: string | Pathname, flags = 0): Pathname[] {
+    return Dir.glob(pattern.toString(), flags).map((elt) => new this(elt));
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/pathname/pathname.c:1120` `path_glob`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  glob(pattern: string, flags = 0): Pathname[] {
+    return Dir.glob(pattern, flags, { base: this._path }).map((elt) => this.join(elt));
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/pathname/lib/pathname.rb:598` `rmtree`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  async rmtree(): Promise<this> {
+    await FileUtils.rmRfAsync(this._path);
+    return this;
+  }
+
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:981` `path_size` */
   size(): number {
     return File.size(this._path);
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/pathname/pathname.c:990` `path_size_p`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  isSize(): number | null {
+    return File.isSize(this._path);
+  }
+
+  /**
+   * `vendor/ruby/v3.3.11/ext/pathname/pathname.c:440` `path_readlines`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  async readlines(): Promise<string[]> {
+    return IO.readlinesAsync(this._path);
   }
 
   private chopBasename(path: string): [string, string] | null {

@@ -66,7 +66,7 @@ export interface HttpServer {
   listen(port: number, host: string, listener?: () => void): unknown;
   close(callback?: (error?: Error) => void): unknown;
   closeAllConnections(): void;
-  address(): string | { port: number } | null;
+  address(): string | { port: number; address?: string } | null;
   keepAliveTimeout: number;
   headersTimeout: number;
   on(event: "upgrade", listener: HttpUpgradeListener): unknown;

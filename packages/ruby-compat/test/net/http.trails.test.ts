@@ -542,6 +542,9 @@ describe("Net::HTTP surface rack-proxy reaches", () => {
         null,
         async (res: InstanceType<typeof Net.HTTPResponse>) => {
           expect(res.toHash()["x-a"]).toEqual(["1"]);
+          const headers: [string, string][] = [];
+          res.eachHeader((key, value) => headers.push([key, value]));
+          expect(headers).toContainEqual(["x-a", "1"]);
           await expect(res.readBody({ append: () => {} }, () => {})).rejects.toThrow(
             "both arg and block given for HTTP method",
           );

@@ -461,6 +461,20 @@ export class Process {
   }
 
   /**
+   * `proc_getpgid` (`vendor/ruby/v3.3.11/process.c:5153`): the process group of
+   * `pid`, raising `Errno::ESRCH` where there is no such process.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static getpgid(pid: number): number {
+    const adapter = getProcessAdapter();
+    if (adapter.getpgid === undefined) {
+      throw new NotImplementedError("getpgid() function is unimplemented on this machine");
+    }
+    return adapter.getpgid(pid);
+  }
+
+  /**
    * `vendor/ruby/v3.3.11/process.c:8283` `rb_clock_gettime`, which reads the tick for
    * `clockId` and then hands it to `make_clock_result` for `unit`.
    *

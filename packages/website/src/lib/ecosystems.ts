@@ -140,8 +140,8 @@ export const ECOSYSTEMS: readonly {
   },
   {
     title: "Frontend",
-    body: "Vite for your assets, and Inertia for React, Vue and Svelte pages.",
-    packages: ["vite-assets", "vite-trails", "inertia"],
+    body: "Vite for your assets, Inertia for React, Vue and Svelte pages, and your Ember apps.",
+    packages: ["vite-assets", "vite-trails", "inertia", "ember-cli-trails"],
   },
   {
     title: "HTML, XML and templates",

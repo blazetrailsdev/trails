@@ -17,6 +17,7 @@
   ],
   "sourcePackages": {
     "launchy": ["letter-opener"],
+    "terrapin": ["ember-cli-trails"],
     "ruby-prof": ["rack-contrib"],
     "i18n-spec": ["vitest-matchers"],
     "iso": ["vitest-matchers"],

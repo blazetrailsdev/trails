@@ -314,3 +314,10 @@ describe("URI::Generic#password=", () => {
     expect(assign("mailto:a@b", "x")).toThrow("can not set password with opaque");
   });
 });
+
+describe("URI.join", () => {
+  it("merges each string onto the one before it", () => {
+    expect(String(URI.join("http://a.example:81", "/x?y=1"))).toBe("http://a.example:81/x?y=1");
+    expect(String(URI.join("http://a.example/b/c", "d", "../e"))).toBe("http://a.example/e");
+  });
+});

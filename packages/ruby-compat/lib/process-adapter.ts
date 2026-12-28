@@ -70,6 +70,7 @@ export interface ProcessAdapter {
   ppid?(): number;
   uid?(): number;
   kill?(pid: number, signal: number | string): void;
+  getpgid?(pid: number): number;
   signo?(name: string): number;
   hostname?(): string;
   setEnv(key: string, value: string | undefined): void;
@@ -86,9 +87,9 @@ export interface ProcessAdapter {
   exec?(argv: readonly string[], env?: Record<string, string | undefined>): never;
   setExitCode(code: number): void;
   setSourceMapsSupport?(enabled: boolean): void;
-  onSignal(name: SignalName, handler: () => void): () => void;
+  onSignal(name: SignalName, handler: () => void, prepend?: boolean): () => void;
   /** @noRailsEquivalent PERMANENT */
-  signalListenerCount?(name: SignalName): number;
+  signalListeners?(name: SignalName): { once: boolean }[];
   /** @noRailsEquivalent PERMANENT */
   onExit?(handler: () => void): void;
   /**
@@ -517,21 +518,60 @@ export function setSourceMapsSupport(enabled: boolean): void {
   requireAdapter().setSourceMapsSupport?.(enabled);
 }
 
+const teardowns: (() => void)[] = [];
+
+/**
+ * `rb_ec_teardown` (`vendor/ruby/v3.3.11/eval.c:149`) on a signal nothing traps:
+ * `default_handler` (`vendor/ruby/v3.3.11/signal.c:1101`) raises for it, so `block`
+ * runs before the process dies of the signal. The blocks run in ascending `order`. Any
+ * other listener traps the signal, a `once` one included, and the hook outlasts it. It
+ * steps aside while an `on` listener runs, since one that sends the signal again only
+ * where it is alone (`signal-exit`) would otherwise leave the process running.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function onDefaultSignal(order: 0 | 1, block: () => void): void {
+  if (teardowns.length === 0) {
+    const adapter = requireAdapter();
+    for (const signo of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
+      const install = () => adapter.onSignal(signo, defaultHandler, true);
+      const defaultHandler = () => {
+        const listeners = adapter.signalListeners?.(signo) ?? [];
+        const persistent = listeners.filter(({ once }) => !once).length;
+        if (persistent === 1 && listeners.length > 1) return;
+        off();
+        if (persistent > 1) {
+          queueMicrotask(() => (off = install()));
+          return;
+        }
+        for (const teardown of teardowns.splice(0)) teardown?.();
+        if (adapter.kill) adapter.kill(adapter.pid(), signo);
+        else adapter.exit(128 + (adapter.signo?.(signo) ?? 0));
+      };
+      let off = install();
+    }
+  }
+  teardowns[order] = block;
+}
+
 const endProcs: (() => void)[] = [];
 
 /**
  * `rb_f_at_exit` (`vendor/ruby/v3.3.11/eval_jump.c:38`), `Kernel#at_exit`,
  * through `rb_set_end_proc` (`:59`): the blocks run once, newest first, when
- * the process exits.
+ * the process exits or dies of a signal nothing traps.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function atExit(block: () => void): () => void {
   if (endProcs.length === 0) {
-    requireAdapter().onExit?.(() => {
+    const execEndProcs = () => {
       for (const proc of endProcs.splice(0).reverse()) proc();
-    });
+    };
+    requireAdapter().onExit?.(execEndProcs);
+    onDefaultSignal(0, execEndProcs);
   }
   endProcs.push(block);
   return block;
@@ -944,6 +984,7 @@ interface NodeProcessLike {
   on(event: string, handler: () => void): void;
   prependListener(event: string, handler: () => void): void;
   listenerCount(event: string): number;
+  rawListeners(event: string): object[];
   emit(event: string): boolean;
   off(event: string, handler: () => void): void;
   stdout: NodeStream;
@@ -1194,6 +1235,25 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
     kill: (pid, signal) => {
       proc.kill(pid, signal);
     },
+    getpgid: (pid) => {
+      if (pid === 0) pid = proc.pid;
+      try {
+        proc.kill(pid, 0);
+      } catch (error) {
+        if ((error as { code?: unknown }).code !== "EPERM") throw error;
+      }
+      if (proc.platform === "linux") {
+        const { readFileSync } = proc.getBuiltinModule?.("node:fs") as {
+          readFileSync(path: string, encoding: "utf8"): string;
+        };
+        const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+        return Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[2]);
+      }
+      const { execFileSync } = proc.getBuiltinModule?.("node:child_process") as {
+        execFileSync(file: string, args: string[], opts: { encoding: "utf8" }): string;
+      };
+      return Number(execFileSync("ps", ["-o", "pgid=", "-p", String(pid)], { encoding: "utf8" }));
+    },
     signo: (name) =>
       (proc.getBuiltinModule?.("node:os") as { constants: { signals: Record<string, number> } })
         .constants.signals[name],
@@ -1304,12 +1364,14 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
         },
       });
     },
-    signalListenerCount: (name) => proc.listenerCount(name),
+    signalListeners: (name) =>
+      proc.rawListeners(name).map((listener) => ({ once: "listener" in listener })),
     onExit: (handler) => {
       proc.prependListener("exit", handler);
     },
-    onSignal: (name, handler) => {
-      proc.on(name, handler);
+    onSignal: (name, handler, prepend = false) => {
+      if (prepend) proc.prependListener(name, handler);
+      else proc.on(name, handler);
       return () => {
         proc.off(name, handler);
       };

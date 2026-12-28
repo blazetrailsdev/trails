@@ -1,7 +1,7 @@
 import { toEnum } from "./enumerator.js";
 import { IO, ioObjects } from "./io.js";
 import { NotImplementedError } from "./not-implemented-error.js";
-import { getProcessAdapter, onSignal } from "./process-adapter.js";
+import { onDefaultSignal, onSignal } from "./process-adapter.js";
 
 type FinalizerEntry = { obj: WeakRef<object>; aProc: () => void };
 
@@ -115,16 +115,7 @@ export const ObjectSpace = {
         }
       };
       onSignal("exit", callFinalizers);
-      for (const signo of ["SIGINT", "SIGTERM"] as const) {
-        const off = onSignal(signo, () => {
-          off();
-          const adapter = getProcessAdapter();
-          if ((adapter.signalListenerCount?.(signo) ?? 0) > 0) return;
-          callFinalizers();
-          if (adapter.kill) adapter.kill(adapter.pid(), signo);
-          else adapter.exit(128 + (adapter.signo?.(signo) ?? 0));
-        });
-      }
+      onDefaultSignal(1, callFinalizers);
     }
     const entry = { obj: new WeakRef(obj), aProc };
     finalizerTable.add(entry);

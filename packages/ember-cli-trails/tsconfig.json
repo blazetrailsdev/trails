@@ -1,0 +1,37 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "dist",
+    "rootDir": "lib",
+    "types": ["node"]
+  },
+  "include": ["lib"],
+  "exclude": ["lib/generators/**/templates/**"],
+  "references": [
+    {
+      "path": "../actionpack"
+    },
+    {
+      "path": "../actionview"
+    },
+    {
+      "path": "../activesupport"
+    },
+    {
+      "path": "../nokogiri"
+    },
+    {
+      "path": "../rack"
+    },
+    {
+      "path": "../rake"
+    },
+    {
+      "path": "../ruby-compat"
+    },
+    {
+      "path": "../trailties"
+    }
+  ]
+}

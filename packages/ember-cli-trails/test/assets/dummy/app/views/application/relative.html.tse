@@ -1,0 +1,2 @@
+<%= await includeEmberScriptTags("my-app", { prepend: rootUrl() }) %>
+<%= await includeEmberStylesheetTags("my-app", { prepend: rootUrl() }) %>

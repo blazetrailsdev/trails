@@ -261,6 +261,7 @@ const ALL_ON = {
   rack_affected: "true",
   actioncable_affected: "true",
   trailties_affected: "true",
+  ember_affected: "true",
   trails_tsc_affected: "true",
   tse_compiler_affected: "true",
   unit_tests_affected: "true",
@@ -328,6 +329,8 @@ describe("plan: ci-plan-actionpack-actionview-lanes", () => {
       expect(matrixFor(job, ALL_ON), job).toEqual(SUITE_DEFERRED);
       expect(runs(job, ALL_OFF), job).toBe(false);
     }
+    expect(matrixFor("ember-tests", ALL_ON)).toEqual(SUITE_DEFERRED);
+    expect(runs("ember-tests", { ...ALL_OFF, ember_affected: "true" })).toBe(true);
     const ap = { ...ALL_OFF, actionpack_affected: "true" };
     expect(runs("actionpack-tests", ap)).toBe(true);
     expect(runs("system-tests", { ...ALL_OFF, trailties_affected: "true" })).toBe(true);
@@ -814,6 +817,7 @@ describe("graph-derived package gates", () => {
     actionpack_affected: ["bcrypt"],
     actionview_affected: [],
     trailties_affected: [],
+    ember_affected: [],
     rack_affected: [],
     actioncable_affected: ["bcrypt"],
   };
@@ -823,6 +827,8 @@ describe("graph-derived package gates", () => {
     actionview_affected: "actionview autolink activesupport date vitest-matchers",
     trailties_affected:
       "trailties actioncable actionmailer actionpack actionview activerecord arel activejob activemodel bcrypt activesupport globalid rack rack-cache date did-you-mean thor trails-tsc tsc-core vitest-matchers",
+    ember_affected:
+      "ember-cli-trails actionpack actionview activesupport nokogiri rack rackup rake ruby-compat trailties vitest-matchers",
     rack_affected:
       "rack rack-attack rack-cors rack-protection rack-proxy rack-session rack-cache rack-test rack-timeout rackup redis warden activesupport dalli date vitest-matchers",
     actioncable_affected:

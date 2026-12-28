@@ -1,0 +1,94 @@
+#!/bin/sh
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+EMBER_VERSION="${EMBER_VERSION:-7.0.0}"
+
+CLASSIC_EMBER_VERSION="6.7.2"
+
+PACKAGE_MANAGER="${PACKAGE_MANAGER:-npm}"
+
+case "$PACKAGE_MANAGER" in
+  npm|yarn|pnpm)
+    ;;
+  *)
+    echo "Unsupported PACKAGE_MANAGER '${PACKAGE_MANAGER}'; use npm, yarn, or pnpm" >&2
+    exit 1
+    ;;
+esac
+
+add_dev_dependency() {
+  case "$PACKAGE_MANAGER" in
+    yarn)
+      yarn add --dev "$@"
+      ;;
+    pnpm)
+      pnpm add --ignore-workspace --save-dev "$@"
+      ;;
+    *)
+      npm install --save-dev "$@"
+      ;;
+  esac
+}
+
+install_dependencies() {
+  case "$PACKAGE_MANAGER" in
+    pnpm)
+      pnpm install --ignore-workspace
+      ;;
+    *)
+      "$PACKAGE_MANAGER" install
+      ;;
+  esac
+}
+
+setup_ember() {
+  target="$1"
+  version="$2"
+  template="$3"
+
+  if ! [ -d "$target" ]; then
+    git clone --depth 1 -b "v${version}" https://github.com/ember-cli/ember-new-output.git "$target"
+
+    echo '-- Use hash location to serve the app from any mount point'
+    sed -i -e "s/locationType: '\(auto\|history\)'/locationType: 'hash'/" "$target/config/environment.js"
+
+    echo '-- Add an image to a template'
+    if [ -n "$template" ]; then
+      rm -f "$target/app/templates/application.gjs"
+      cp "$template" "$target/app/templates/application.hbs"
+    else
+      echo '<img src="assets/logo.png">' >> "$target/app/templates/application.hbs"
+    fi
+
+    mkdir -p "$target/public/assets"
+    cp test/fixtures/logo.png "$target/public/assets"
+
+    if [ -f "$target/vite.config.mjs" ]; then
+      echo "-- Install NodeJS dependencies with ${PACKAGE_MANAGER}"
+      (cd "$target" && install_dependencies)
+    else
+      echo "-- Install ember-cli-rails-addon with ${PACKAGE_MANAGER}"
+      (cd "$target" &&
+        add_dev_dependency ember-cli-rails-addon@rondale-sc/ember-cli-rails-addon)
+    fi
+
+    echo '-- Successfully setup Ember'
+  fi
+}
+
+copy_for_dev_server() {
+  source="test/dummy/my-app"
+  target="test/dummy/my-app-dev-server"
+
+  if [ -f "$source/vite.config.mjs" ] && ! [ -d "$target" ]; then
+    echo '-- Copy the app for the development server'
+    cp -a "$source" "$target"
+  fi
+}
+
+setup_ember test/dummy/my-app "$EMBER_VERSION" test/fixtures/application.hbs
+copy_for_dev_server
+setup_ember test/assets/dummy/my-app "$CLASSIC_EMBER_VERSION"

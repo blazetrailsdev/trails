@@ -3,6 +3,7 @@ import {
   type HttpClientSocket,
   type HttpSocket,
   type HttpSslOptions,
+  type HttpServer,
 } from "./http-adapter.js";
 import { ArgumentError } from "./argument-error.js";
 import { StandardError } from "./standard-error.js";
@@ -615,6 +616,51 @@ export class TCPSocket extends IPSocket {
       }
     }
     throw lastError!;
+  }
+}
+
+/**
+ * Ruby's `TCPServer` (`vendor/ruby/v3.3.11/ext/socket/tcpserver.c:133`): the
+ * listening socket and its address. `accept` is not ported.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class TCPServer {
+  private constructor(private readonly _server: HttpServer) {}
+
+  /**
+   * `TCPServer.new` (`vendor/ruby/v3.3.11/ext/socket/tcpserver.c:34`), whose
+   * `bind(2)` a Node server reports later.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  static async new(hostname: string, port: number): Promise<TCPServer> {
+    const server = (await getHttpAsync()).createServer();
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, hostname, () => {
+        server.off("error", reject);
+        resolve();
+      });
+    });
+    return new TCPServer(server);
+  }
+
+  /**
+   * `ip_addr` (`vendor/ruby/v3.3.11/ext/socket/ipsocket.c:275`) without a
+   * reverse lookup.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  addr(): [addressFamily: string, port: number, hostname: string, numericAddress: string] {
+    const { port, address } = this._server.address() as { port: number; address: string };
+    return [address.includes(":") ? "AF_INET6" : "AF_INET", port, address, address];
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  close(): null {
+    this._server.close();
+    return null;
   }
 }
 

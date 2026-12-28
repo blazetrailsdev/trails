@@ -641,6 +641,7 @@ const alias = {
   "@blazetrails/rqrcode/": path.resolve(__dirname, "packages/rqrcode/lib") + "/",
   "@blazetrails/dotenv/": path.resolve(__dirname, "packages/dotenv/lib") + "/",
   "@blazetrails/lograge/": path.resolve(__dirname, "packages/lograge/lib") + "/",
+  "@blazetrails/ember-cli-trails/": path.resolve(__dirname, "packages/ember-cli-trails/lib") + "/",
   "@blazetrails/letter-opener/letter-opener-web": path.resolve(
     __dirname,
     "packages/letter-opener/lib/letter-opener-web/index.ts",
@@ -944,6 +945,14 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/rqrcode$/,
     replacement: path.resolve(__dirname, "packages/rqrcode/lib/rqrcode.ts"),
+  },
+  {
+    find: /^@blazetrails\/ember-cli-trails\/assets$/,
+    replacement: path.resolve(__dirname, "packages/ember-cli-trails/lib/assets/index.ts"),
+  },
+  {
+    find: /^@blazetrails\/ember-cli-trails$/,
+    replacement: path.resolve(__dirname, "packages/ember-cli-trails/lib/index.ts"),
   },
   {
     find: /^@blazetrails\/letter-opener$/,
@@ -1404,6 +1413,7 @@ export default defineConfig({
             "packages/devise-security/**",
             "packages/devise-two-factor/**",
             "packages/discard/**",
+            "packages/ember-cli-trails/test/generators/**",
             "packages/paper-trail/**",
             "packages/state-machines-activerecord/**",
             "packages/state-machines-audit-trail/**",
@@ -1466,7 +1476,10 @@ export default defineConfig({
           name: "system",
           globals: true,
           include: ["packages/*/test/**/*.system.test.ts"],
-          exclude: SHARED_EXCLUDE.filter((glob) => glob !== "**/*.system.test.ts"),
+          exclude: [
+            ...SHARED_EXCLUDE.filter((glob) => glob !== "**/*.system.test.ts"),
+            "packages/ember-cli-trails/**",
+          ],
           setupFiles: otherSetupFiles,
           globalSetup: [
             "./packages/activerecord/test/support/template-global-setup.ts",
@@ -1481,6 +1494,24 @@ export default defineConfig({
           expect: { poll: { timeout: 10_000 } },
           browser: { enabled: false, screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },
           provide: { screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },
+        },
+      },
+      {
+        resolve: otherResolve,
+        plugins: [autoloadPlugin()],
+        test: {
+          name: "ember",
+          globals: true,
+          env: { EMBER_APPS: "1" },
+          include: [
+            "packages/ember-cli-trails/test/app.test.ts",
+            "packages/ember-cli-trails/test/**/*.system.test.ts",
+          ],
+          setupFiles: otherSetupFiles,
+          fileParallelism: false,
+          testTimeout: 300_000,
+          hookTimeout: 120_000,
+          pool: "forks",
         },
       },
       {
@@ -1521,6 +1552,7 @@ export default defineConfig({
             "packages/state-machines-audit-trail/test/audit-trail-generator.test.ts",
             "packages/strong-migrations/test/generators/**/*.test.ts",
             "packages/kaminari/test/generators/**/*.test.ts",
+            "packages/ember-cli-trails/test/generators/**/*.test.ts",
             "packages/inertia/test/generators/**/*.test.ts",
             "packages/devise-two-factor/test/generators/**/*.test.ts",
             "packages/responders/test/generators/**/*.test.ts",
@@ -1534,6 +1566,7 @@ export default defineConfig({
             ? [...SHARED_EXCLUDE, ...process.env.TRAILTIES_EXCLUDE.split(",")]
             : SHARED_EXCLUDE,
           globalSetup: [
+            "./packages/ember-cli-trails/test/support/build-templates.ts",
             ...(ISOLATION_DIST && !process.env.CI
               ? ["./packages/trailties/test/support/isolation/build-dist.ts"]
               : []),

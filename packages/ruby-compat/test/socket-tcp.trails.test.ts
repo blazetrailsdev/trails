@@ -8,7 +8,14 @@ import { ArgumentError } from "../lib/argument-error.js";
 import { Errno } from "../lib/errno.js";
 import { IOError } from "../lib/io-error.js";
 import { NotImplementedError } from "../lib/not-implemented-error.js";
-import { Addrinfo, type BasicSocket, Socket, SocketError, UNIXSocket } from "../lib/socket.js";
+import {
+  Addrinfo,
+  type BasicSocket,
+  Socket,
+  SocketError,
+  TCPServer,
+  UNIXSocket,
+} from "../lib/socket.js";
 import { TypeError } from "../lib/type-error.js";
 
 const servers: Server[] = [];
@@ -91,6 +98,19 @@ describe("Socket.tcp", () => {
     } finally {
       Addrinfo.getaddrinfo = connect;
     }
+  });
+});
+
+describe("TCPServer", () => {
+  it("new binds a free port for port 0, and close releases it", async () => {
+    const server = await TCPServer.new("127.0.0.1", 0);
+    const [family, port, , address] = server.addr();
+    expect([family, address]).toEqual(["AF_INET", "127.0.0.1"]);
+    sockets.push(await Socket.tcp("127.0.0.1", port));
+    await expect(TCPServer.new("127.0.0.1", port)).rejects.toMatchObject({
+      code: "EADDRINUSE",
+    });
+    server.close();
   });
 });
 

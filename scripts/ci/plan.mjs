@@ -116,6 +116,7 @@ export const PACKAGE_GATES = {
   actionpack_affected: ["actionpack"],
   actionview_affected: ["actionview", "autolink"],
   trailties_affected: ["trailties", "thor"],
+  ember_affected: ["ember-cli-trails"],
   rack_affected: [
     "rack",
     "rack-attack",
@@ -182,6 +183,7 @@ const GATE_NAMES = [
   "rack_affected",
   "actioncable_affected",
   "trailties_affected",
+  "ember_affected",
   "trails_tsc_affected",
   "tse_compiler_affected",
   "unit_tests_affected",
@@ -463,6 +465,10 @@ export const LANES = {
       suitesOptIn(c) &&
       !c.docs &&
       (c.is("actionpack_affected") || c.is("trailties_affected") || c.ar),
+  },
+  "ember-tests": {
+    gate: "ember_affected",
+    run: (c) => suitesOptIn(c) && !c.docs && c.is("ember_affected"),
   },
   "playground-smoke": {
     gate: "actionpack_affected",
