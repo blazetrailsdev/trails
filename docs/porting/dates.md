@@ -3,7 +3,7 @@
 ## A Ruby `::Date` value is a `Temporal.PlainDate` (`Date.parse`, `Date.today`, `to_date`)
 
 Ruby has one `::Date` value. Every builder of the class answers it
-(`vendor/date/v3.4.1/ext/date/date_core.c`), and so does every `to_date`. In
+(`vendor/date/v3.5.1/ext/date/date_core.c`), and so does every `to_date`. In
 trails that value is `Temporal.PlainDate`, the platform's own calendar date.
 
 - `Date.parse`, `Date.today`, `Date.civil`, `Date.jd`, `Date.strptime` and the
