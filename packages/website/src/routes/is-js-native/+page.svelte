@@ -20,7 +20,7 @@
   ];
   const navRight = [
     { label: "Guides", href: resolve("docs/guides/") },
-    { label: "Loves Rails", href: resolve("/loves-rails") },
+    { label: "❤️ Rails", href: resolve("/loves-rails") },
     { label: "JS-native", href: resolve("/is-js-native"), current: true },
   ];
 

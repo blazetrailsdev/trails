@@ -37,7 +37,7 @@
   ];
   const navRight = [
     { label: "Guides", href: guides },
-    { label: "Loves Rails", href: resolve("/loves-rails") },
+    { label: "❤️ Rails", href: resolve("/loves-rails") },
     { label: "JS-native", href: resolve("/is-js-native") },
   ];
 
@@ -57,7 +57,7 @@
 
 <svelte:head>
   {#if lovesRails}
-    <title>trails loves Rails</title>
+    <title>trails ❤️ Rails</title>
     <meta name="description" content="trails is Rails in TypeScript: the same names and conventions, and the gems around them, from Devise and OmniAuth to Rack, Solid Queue and Nokogiri." />
   {:else}
     <title>BlazeTrails</title>
@@ -91,11 +91,11 @@
       <span class="wm" aria-hidden="true"><span class="blaze">blaze</span><span class="trails">trails</span></span>
       <span class="sr-only">blazetrails</span>
     </a>
-    <ul class="right">{#each navRight as l}<li><a href={l.href} aria-current={lovesRails && l.label === "Loves Rails" ? "page" : undefined}>{l.label}</a></li>{/each}</ul>
+    <ul class="right">{#each navRight as l}<li><a href={l.href} aria-current={lovesRails && l.label === "❤️ Rails" ? "page" : undefined}>{l.label}</a></li>{/each}</ul>
   </nav>
 
   <header class="hero">
-    <h1>Convention over configuration.<br />Now with types.</h1>
+    <h1>{#if lovesRails}trails ❤️ Rails{:else}Convention over configuration.<br />Now with types.{/if}</h1>
     <p class="lede">trails is Rails in TypeScript: the same names and conventions, plus a compiler that catches what your agents get wrong.</p>
     <p class="js-native"><a href={resolve("/is-js-native")}>Coming from JavaScript? See how trails is JS-native<span class="arrow" aria-hidden="true">&rarr;</span></a></p>
     <span class="pill">trails {data.version} &middot; measured at {data.measuredAt}</span>
