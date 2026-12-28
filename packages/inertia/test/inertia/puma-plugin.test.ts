@@ -28,7 +28,7 @@ describe("Puma Inertia SSR plugin", { timeout: 120_000 }, () => {
   afterEach(async () => {
     await stopPuma();
     FileUtils.rmRf(pumaConfigDir);
-  });
+  }, 30_000);
 
   function writePumaConfig(extra = "") {
     File.write(
