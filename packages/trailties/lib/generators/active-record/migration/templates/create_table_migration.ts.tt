@@ -9,7 +9,7 @@ export class <%= this.migrationClassName %> extends Migration.get(<%= new Number
 <% } else if (attribute.token()) { -%>
       t.string("<%= attribute.name %>"<%= attribute.injectOptions() %>);
 <% } else if (attribute.reference()) { -%>
-      t.<%= ActiveSupport.Inflector.camelize(attribute.type, false) %>("<%= attribute.name %>"<%= attribute.injectOptions().replace(/ \}$/, `${this.foreignKeyType()} }`) %>);
+      t.<%= ActiveSupport.Inflector.camelize(attribute.type, false) %>("<%= attribute.name %>"<%= `${attribute.injectOptions()}${this.foreignKeyType() ?? ""}`.replace(" }, {", ",") %>);
 <% } else if (!attribute.virtual()) { -%>
       t.<%= attribute.type %>("<%= attribute.name %>"<%= attribute.injectOptions() %>);
 <% } -%>

@@ -5,7 +5,7 @@ export class <%= this.migrationClassName %> extends Migration.get(<%= new Number
   async change()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
 <% for (const attribute of this.attributes) { -%>
 <% if (attribute.reference()) { -%>
-    await this.addReference("<%= this.tableName() %>", "<%= attribute.name %>"<%= attribute.injectOptions().replace(/ \}$/, `${this.foreignKeyType()} }`) %>);
+    await this.addReference("<%= this.tableName() %>", "<%= attribute.name %>"<%= `${attribute.injectOptions()}${this.foreignKeyType() ?? ""}`.replace(" }, {", ",") %>);
 <% } else if (attribute.token()) { -%>
     await this.addColumn("<%= this.tableName() %>", "<%= attribute.name %>", "string"<%= attribute.injectOptions() %>);
     await this.addIndex("<%= this.tableName() %>", "<%= attribute.indexName() %>"<%= attribute.injectIndexOptions() || ", { unique: true }" %>);
@@ -22,7 +22,7 @@ export class <%= this.migrationClassName %> extends Migration.get(<%= new Number
     await this.createJoinTable("<%= this.joinTables[0] %>", "<%= this.joinTables[1] %>", (t) => {
 <% for (const attribute of this.attributes) { -%>
 <% if (attribute.reference()) { -%>
-      t.references("<%= attribute.name %>"<%= attribute.injectOptions().replace(/ \}$/, `${this.foreignKeyType()} }`) %>);
+      t.references("<%= attribute.name %>"<%= `${attribute.injectOptions()}${this.foreignKeyType() ?? ""}`.replace(" }, {", ",") %>);
 <% } else if (!attribute.virtual()) { -%>
       <%= attribute.hasIndex() ? "" : "// " %>t.index(<%= attribute.indexName() %><%= attribute.injectIndexOptions() %>);
 <% } -%>
@@ -34,7 +34,7 @@ export class <%= this.migrationClassName %> extends Migration.get(<%= new Number
 <% for (const attribute of this.attributes) { -%>
 <% if (this.migrationAction) { -%>
 <% if (attribute.reference()) { -%>
-    await this.removeReference("<%= this.tableName() %>", "<%= attribute.name %>"<%= attribute.injectOptions().replace(/ \}$/, `${this.foreignKeyType()} }`) %>);
+    await this.removeReference("<%= this.tableName() %>", "<%= attribute.name %>"<%= `${attribute.injectOptions()}${this.foreignKeyType() ?? ""}`.replace(" }, {", ",") %>);
 <% } else { -%>
 <% if (attribute.hasIndex()) { -%>
     await this.removeIndex("<%= this.tableName() %>", "<%= attribute.indexName() %>"<%= attribute.injectIndexOptions() %>);

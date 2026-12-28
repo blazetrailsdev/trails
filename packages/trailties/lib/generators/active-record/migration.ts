@@ -54,7 +54,7 @@ export function primaryKeyType(this: { options: { primaryKeyType?: string } }): 
 /** @internal */
 export function foreignKeyType(this: { options: { primaryKeyType?: string } }): string | undefined {
   const keyType = this.options.primaryKeyType;
-  if (keyType) return `, type: "${keyType}"`;
+  if (keyType) return `, { type: "${keyType}" }`;
 }
 
 export const ClassMethods = { nextMigrationNumber };

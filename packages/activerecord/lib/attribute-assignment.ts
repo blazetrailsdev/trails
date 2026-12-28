@@ -1,6 +1,7 @@
 import { assigningSynchronously, resumingAssignment } from "@blazetrails/activemodel";
 import type { Base } from "./base.js";
 import { AttributeAssignmentError, MultiparameterAssignmentErrors } from "./errors.js";
+import { isSchemaLoaded, loadSchema } from "./model-schema.js";
 import { eachPair, eachValue, keys } from "@blazetrails/ruby-compat/hash";
 import { rbCNilClass, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbStrToF, rbStrToI } from "@blazetrails/ruby-compat/string/convert";
@@ -37,24 +38,31 @@ export function _assignAttributes(
   this: AttributeAssignmentHost,
   attributes: Record<string, unknown> | Map<string, unknown>,
 ): Promise<void> | void {
-  if (
-    this._builtBeforeSchemaLoad === true &&
-    this[assigningSynchronously] !== true &&
-    keys(attributes).some((k) => !rbObjRespondTo(this, `${String(k).split("(")[0]}=`))
-  ) {
+  const resume = resumingAssignment(this);
+  if (this._builtBeforeSchemaLoad === true) {
     const klass = this.constructor;
-    return klass.ensureSchemaLoaded().then(() => {
+    const completeAttributes = (): void => {
       this._builtBeforeSchemaLoad = false;
       this._attributes.reverseMergeBang(klass._defaultAttributes().deepDup());
       klass.defineAttributeMethods();
-      return _assignAttributes.call(this, attributes);
-    });
+    };
+    loadSchema.call(klass);
+    if (isSchemaLoaded.call(klass)) {
+      completeAttributes();
+    } else if (
+      this[assigningSynchronously] !== true &&
+      keys(attributes).some((k) => !rbObjRespondTo(this, `${String(k).split("(")[0]}=`))
+    ) {
+      return klass.ensureSchemaLoaded().then(() => {
+        completeAttributes();
+        return resume(() => _assignAttributes.call(this, attributes)) as Promise<void> | void;
+      });
+    }
   }
 
   let multiParameterAttributes: Record<string, unknown> | null = null;
   let nestedParameterAttributes: Record<string, unknown> | null = null;
   let pending: Promise<void> | undefined;
-  const resume = resumingAssignment(this);
 
   eachPair(attributes, (k, v) => {
     const key = String(k);

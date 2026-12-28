@@ -193,8 +193,25 @@ describe("AuthenticationGenerator", () => {
     expect(ac).toContain(
       'import { type Extended, type Included } from "@blazetrails/activesupport";',
     );
-    expect(ac).toContain('import { type ClassMethods } from "./concerns/authentication.ts";');
+    expect(ac).toContain(
+      'import { type ClassMethods as AuthenticationMethods } from "./concerns/authentication.ts";',
+    );
     expect(ac).toContain("include(this, Authentication);");
+    expect(parseTs(ac).diagnostics).toEqual([]);
+  });
+
+  it("counts a type-only import, and only one from the same module", async () => {
+    writeAC(
+      "\n\nexport",
+      `\nimport type { Included } from "@blazetrails/activesupport";\nimport { type ClassMethods } from "./concerns/audited.ts";\n\nexport`,
+    );
+    await makeGen().run();
+    const ac = read(APP_CTRL_PATH);
+    expect(ac).toContain('import { include, type Extended } from "@blazetrails/activesupport";');
+    expect(ac).toContain(
+      'import { Authentication, type ClassMethods as AuthenticationMethods } from "./concerns/authentication.ts";',
+    );
+    expect(ac).toContain("Extended<typeof AuthenticationMethods>");
     expect(parseTs(ac).diagnostics).toEqual([]);
   });
 
@@ -203,7 +220,7 @@ describe("AuthenticationGenerator", () => {
     await makeGen().run();
     const ac = read(APP_CTRL_PATH);
     expect(ac).toContain(
-      'import { Authentication, type ClassMethods } from "./concerns/authentication.ts";',
+      'import { Authentication, type ClassMethods as AuthenticationMethods } from "./concerns/authentication.ts";',
     );
     expect(ac.match(/include\(this, Authentication\)/g)).toHaveLength(1);
     expect(parseTs(ac).diagnostics).toEqual([]);
