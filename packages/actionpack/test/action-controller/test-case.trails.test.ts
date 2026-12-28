@@ -8,6 +8,7 @@ import {
 } from "@blazetrails/activesupport";
 import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/test-case";
 import { constSet, constDefined } from "@blazetrails/ruby-compat/include";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { stderr } from "@blazetrails/ruby-compat/process-adapter";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { b } from "@blazetrails/ruby-compat/string/b";
@@ -751,5 +752,18 @@ describe("ActionController::TestCase#setup", () => {
     LifecycleTest.controllerClass = class LifecycleController extends Base {};
     expect((await new LifecycleTest("test_body").run()).failures).toEqual([]);
     expect(order).toEqual(["beforeSetup", null, "setup", "body"]);
+  });
+});
+
+describe("TestCase assertions extracted to rails-controller-testing", () => {
+  const extracted = (name: string) =>
+    `${name} has been extracted to a gem. To continue using it,\n        add \`gem "rails-controller-testing"\` to your Gemfile.`;
+
+  it("raise NoMethodError with Rails' message", ({ task }) => {
+    const testCase = new TestCase(task.name);
+    expect(() => testCase.assigns("post")).toThrow(new NoMethodError(extracted("assigns")));
+    expect(() => testCase.assertTemplate("show")).toThrow(
+      new NoMethodError(extracted("assert_template")),
+    );
   });
 });

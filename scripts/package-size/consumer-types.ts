@@ -1,15 +1,3 @@
-/**
- * Checks the declarations every published package ships, as an app that
- * installs them reads them. Run after `pnpm build`.
- *
- * 1. Every `.d.ts` an `exports` map reaches compiles with `skipLibCheck: false`.
- *    The repo and generated apps set `skipLibCheck: true`, which hides an error
- *    inside a declaration file and types what it names as `any`.
- * 2. Every module those files import is one the package declares. A workspace
- *    resolves an undeclared one through devDependencies or the root; an app
- *    that lacks it gets `any`, silently. A module typed by `@types/x` needs
- *    `@types/x` declared as well.
- */
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import { builtinModules } from "node:module";
@@ -20,7 +8,10 @@ import ts from "typescript-5";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** The newest standard library, and the one `trails new` writes into an app. */
+/**
+ * The newest standard library, and the one `trails new` writes into an app.
+ * Both add the DOM, which the packages for the browser name.
+ */
 export const LIBS: Readonly<Record<string, readonly string[]>> = {
   esnext: ["ESNext", "ESNext.Temporal", "DOM", "DOM.Iterable"],
   "generated app": ["ES2022", "ESNext.Temporal", "DOM", "DOM.Iterable"],
@@ -72,7 +63,12 @@ const RESOLUTION: ts.CompilerOptions = {
   moduleResolution: ts.ModuleResolutionKind.NodeNext,
 };
 
-/** Each package that `files` import and `manifest` does not declare, with the first file naming it. */
+/**
+ * Each package that `files` import and `manifest` does not declare, with the
+ * first file naming it. The workspace resolves one through devDependencies or
+ * the root; an app that lacks it gets `any`, silently. A module typed by
+ * `@types/x` needs `@types/x` declared as well.
+ */
 export function undeclaredImports(
   manifest: Manifest,
   files: readonly string[],
@@ -116,7 +112,11 @@ export function undeclaredImports(
   return undeclared;
 }
 
-/** Compiles `files` as an app without `skipLibCheck` does; answers `tsc`'s output, empty when clean. */
+/**
+ * Compiles `files` with `skipLibCheck: false`; answers `tsc`'s output, empty
+ * when clean. The repo and generated apps set it `true`, which hides an error
+ * inside a declaration file and types what it names as `any`.
+ */
 export async function compile(files: readonly string[], lib: readonly string[]): Promise<string> {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "package-types-"));
   try {

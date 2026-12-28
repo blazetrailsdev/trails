@@ -249,7 +249,6 @@ jobs:
         run: pnpm tsx scripts/package-size/measure.ts
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
         run: pnpm tsx scripts/package-size/bundle-smoke.ts
-      # The shipped declarations, compiled as an app without skipLibCheck reads them.
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
         run: pnpm tsx scripts/package-size/consumer-types.ts
       # RFC 0192: boot-graph per-package loaded/shipped table on the
