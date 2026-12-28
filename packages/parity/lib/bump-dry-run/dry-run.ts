@@ -580,7 +580,6 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
 
   const changedUnder = async (rel: string) =>
     (await numstat(activeRoot, candidateRoot, rel, env)).files.length;
-  const libFiles = pairTable.reduce((n, r) => n + Number(r[1]), 0);
   const tagRe = `@inlinedFrom [^ ]+ ${source.name}/v[0-9.]+/[^:]+`;
   const { out: tags } = await sh("git", ["grep", "-h", "-o", "-E", tagRe, "--", "packages"], env);
   const changedLib = new Set<string>();
@@ -602,7 +601,6 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
       : null;
   const predicted: Record<string, string> = {
     calls: `${attribution["call-mismatches.json"]?.length ?? 0} new call-mismatch rows`,
-    lib: `${libFiles} lib files change`,
     methodOrder: `${pairTable.filter((r) => ["arel", "activemodel"].includes(String(r[0]))).reduce((n, r) => n + Number(r[1]), 0)} arel/activemodel lib files change`,
     testNames: `${await changedUnder("actionview/test")} actionview + ${await changedUnder("activerecord/test/cases/arel")} arel test files change`,
     arTests: `${await changedUnder("activerecord/test/cases")} activerecord test files change`,

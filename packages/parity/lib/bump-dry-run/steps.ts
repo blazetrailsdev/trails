@@ -133,12 +133,6 @@ export const NOT_EXERCISED: {
     reason: "checks the ledger the dry run seeds, against the PR's git history",
   },
   {
-    name: "Rails-private runtime artifact",
-    covers: [],
-    reason: "a committed file the flip regenerates from the manifest the dry run builds",
-    predictor: "lib",
-  },
-  {
     name: "Rails file-structure method-order lint",
     covers: ["packages/parity/lib/api-compare/build-rails-file-structure-manifest.ts"],
     reason: "reads the active version directory's arel and activemodel lib files",
