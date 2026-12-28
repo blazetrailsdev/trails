@@ -69,6 +69,7 @@ describe("OneLogin::RubySaml::Settings", () => {
         disableRequestAcsUrl: false,
       });
       expect(authn().disableRequestAcsUrl).toBe(true);
+      expect(authn({ assertionConsumerServiceUrl: "" }).disableRequestAcsUrl).toBe(true);
     });
 
     it("idpCert and idpCertMulti.signing", () => {

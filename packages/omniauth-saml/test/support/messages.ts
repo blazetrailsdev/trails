@@ -17,8 +17,10 @@ export interface KeyPair {
   cert: Certificate;
 }
 
-export function keyPair(notAfter = Date.now() + 3_600_000): KeyPair {
-  const key = OpenSSL.PKey.RSA.generate(2048);
+export function keyPair(
+  notAfter = Date.now() + 3_600_000,
+  key = OpenSSL.PKey.RSA.generate(2048),
+): KeyPair {
   const cert = new OpenSSL.X509.Certificate();
   const name = OpenSSL.X509.Name.parse("/CN=omniauth-saml");
   cert.version = 2;

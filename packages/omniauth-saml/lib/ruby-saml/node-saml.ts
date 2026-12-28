@@ -54,7 +54,7 @@ export function authnRequestOptions(settings: Settings, uuid: string): SamlConfi
   return {
     ...outgoingOptions(settings, uuid, settings.security.authnRequestsSigned),
     entryPoint: settings.idpSsoServiceUrl,
-    disableRequestAcsUrl: settings.assertionConsumerServiceUrl == null,
+    disableRequestAcsUrl: !settings.assertionConsumerServiceUrl,
     identifierFormat: settings.nameIdentifierFormat,
     passive: rtest(settings.passive),
     forceAuthn: rtest(settings.forceAuthn),

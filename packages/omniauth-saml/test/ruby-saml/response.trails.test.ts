@@ -23,6 +23,7 @@ import {
   encode,
   encryptAssertion,
   fingerprint,
+  keyPair,
   response,
   rubySaml,
   sign,
@@ -87,10 +88,13 @@ describe("the signature of a response", () => {
   });
 
   it("rejects one made with another key, embedded certificate or not", async () => {
+    const forged = { key: OTHER.key, cert: IDP.cert };
     for (const embedCert of [true, false]) {
-      const xml = response({ body: sign(assertion(), "Assertion", OTHER, { embedCert }) });
+      const xml = response({ body: sign(assertion(), "Assertion", forged, { embedCert }) });
       expect(await errorsOf(encode(xml))).toEqual([expect.stringMatching(INVALID_SIGNATURE)]);
     }
+    const xml = response({ body: sign(assertion(), "Assertion", OTHER) });
+    expect(await errorsOf(encode(xml))).toEqual(["Fingerprint mismatch"]);
   });
 
   it("rejects a broken Response signature around a good Assertion signature", async () => {
@@ -121,7 +125,8 @@ describe("the signature of a response", () => {
     const skipped = Object.fromEntries(
       Response.AVAILABLE_OPTIONS.filter((name) => name.startsWith("skip")).map((n) => [n, true]),
     );
-    const xml = response({ body: sign(assertion(), "Assertion", OTHER) });
+    const forged = { key: OTHER.key, cert: IDP.cert };
+    const xml = response({ body: sign(assertion(), "Assertion", forged) });
     expect(await errorsOf(encode(xml), {}, skipped)).toEqual([
       expect.stringMatching(INVALID_SIGNATURE),
     ]);
@@ -231,7 +236,7 @@ describe("the certificate of the identity provider", () => {
     const signing = [OTHER.cert.toPem(), IDP.cert.toPem()];
     await accept(signed(), { idpCert: null, idpCertMulti: { signing } });
     expect(await errorsOf(signed(), { idpCertMulti: { signing: [OTHER.cert.toPem()] } })).toEqual([
-      expect.stringMatching(INVALID_SIGNATURE),
+      "Certificate of the Signature element does not match provided certificate",
     ]);
   });
 
@@ -312,6 +317,50 @@ describe("the certificate of the identity provider", () => {
     ]);
   });
 
+  it("must be the embedded one when there is one", async () => {
+    const other = { key: IDP.key, cert: OTHER.cert };
+    const idpCertMulti = { signing: [IDP.cert.toPem()] };
+    for (const message of [
+      encode(response({ body: sign(assertion(), "Assertion", other) })),
+      encode(sign(response(), "Response", other)),
+    ]) {
+      expect(await errorsOf(message)).toEqual(["Fingerprint mismatch"]);
+      expect(await errorsOf(message, { idpCertMulti })).toEqual([
+        "Certificate of the Signature element does not match provided certificate",
+      ]);
+      const both = { signing: [IDP.cert.toPem(), OTHER.cert.toPem()] };
+      expect(await errorsOf(message, { idpCertMulti: both })).toEqual([
+        expect.stringMatching(INVALID_SIGNATURE),
+      ]);
+    }
+    const bare = sign(assertion(), "Assertion", IDP, { embedCert: false });
+    await accept(encode(response({ body: bare })), { idpCertMulti });
+    const malformed = sign(response(), "Response").replace(
+      /<ds:X509Certificate>[^<]*</,
+      "<ds:X509Certificate>AAAA<",
+    );
+    expect(await errorsOf(encode(malformed))).toEqual(["Document Certificate Error"]);
+  });
+
+  it("may not be an expired one that a renewed one shares its key with", async () => {
+    const renewed = keyPair();
+    const old = keyPair(Date.now() - 86_400_000, renewed.key);
+    const settings = {
+      idpCertMulti: { signing: [old.cert.toPem(), renewed.cert.toPem()] },
+      security: { checkIdpCertExpiration: true },
+    };
+    const from = (pair: typeof old) =>
+      encode(response({ body: sign(assertion(), "Assertion", pair) }));
+    await accept(from(renewed), settings);
+    expect(await errorsOf(from(old), settings)).toEqual(["IdP x509 certificate expired"]);
+  });
+
+  it("cannot be compared inside an EncryptedAssertion", async () => {
+    const other = { key: IDP.key, cert: OTHER.cert };
+    const body = await encryptAssertion(sign(assertion(), "Assertion", other));
+    await accept(encode(response({ body })), { privateKey: SP.key.toPem() });
+  });
+
   it("may be expired unless checkIdpCertExpiration is on", async () => {
     const message = encode(response({ body: sign(assertion(), "Assertion", EXPIRED) }));
     const idpCert = EXPIRED.cert.toPem();
@@ -325,7 +374,8 @@ describe("the certificate of the identity provider", () => {
       "IdP x509 certificate expired",
     ]);
     await accept(signed(), { idpCertMulti, security });
-    const forged = encode(response({ body: sign(assertion(), "Assertion", OTHER) }));
+    const forger = { key: OTHER.key, cert: IDP.cert };
+    const forged = encode(response({ body: sign(assertion(), "Assertion", forger) }));
     expect(await errorsOf(forged, { idpCertMulti, security })).toEqual([
       expect.stringMatching(INVALID_SIGNATURE),
     ]);
