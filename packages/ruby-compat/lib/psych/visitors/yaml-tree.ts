@@ -259,9 +259,7 @@ export class YAMLTree {
   }
 
   private visitStruct(o: StructInstance & object): Node {
-    const tag = ["!ruby/struct", rbModName(o.constructor as new () => unknown)]
-      .filter((part) => part != null)
-      .join(":");
+    const tag = ["!ruby/struct", rbModName(o.constructor)].filter((part) => part != null).join(":");
 
     this.register(o, this.emitter.startMapping(null, tag, false, Mapping.BLOCK));
     for (const member of o.members()) {
@@ -721,7 +719,7 @@ export class RestrictedYAMLTree extends YAMLTree {
   ]);
 
   private readonly permittedClasses: Set<unknown>;
-  private readonly permittedSymbols: Set<symbol>;
+  readonly #permittedSymbols: Set<symbol>;
   private readonly aliases: boolean;
 
   /** @noRailsEquivalent PERMANENT */
@@ -731,9 +729,9 @@ export class RestrictedYAMLTree extends YAMLTree {
     for (const klass of options.permittedClasses ?? []) {
       this.permittedClasses.add(klass === Symbol ? rbCSymbol : klass);
     }
-    this.permittedSymbols = new Set();
+    this.#permittedSymbols = new Set();
     for (const symbol of options.permittedSymbols ?? []) {
-      this.permittedSymbols.add(symbol);
+      this.#permittedSymbols.add(symbol);
     }
     this.aliases = options.aliases ?? false;
   }
@@ -752,9 +750,9 @@ export class RestrictedYAMLTree extends YAMLTree {
     return super.accept(target);
   }
 
-  /** @internal */
-  protected override visitSymbol(sym: symbol): Node {
-    if (!this.permittedClasses.has(rbCSymbol) && !this.permittedSymbols.has(sym)) {
+  /** @noRailsEquivalent PERMANENT */
+  override visitSymbol(sym: symbol): Node {
+    if (!this.permittedClasses.has(rbCSymbol) && !this.#permittedSymbols.has(sym)) {
       throw new DisallowedClass("dump", `Symbol(${rbInspect(sym)})`);
     }
 

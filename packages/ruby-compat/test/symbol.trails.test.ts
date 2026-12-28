@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { JSON } from "../lib/json.js";
 import { Marshal } from "../lib/marshal.js";
-import { sort } from "../lib/array.js";
+import { sort, toH } from "../lib/array.js";
 import { cmp } from "../lib/comparable.js";
 import { Hash } from "../lib/hash.js";
 import { rbObjIsKindOf } from "../lib/include.js";
@@ -38,7 +38,7 @@ describe("the empty Symbol", () => {
     expect([...(YAML.load('"": 1', { symbolizeNames: true }) as Map<string, number>)]).toEqual([
       [":", 1],
     ]);
-    expect(YAML.unsafeLoad('--- :""')).toBe(":");
+    expect(YAML.unsafeLoad('--- :""')).toBe(Symbol.for(""));
     expect(Marshal.load("\x04\b[\x07:\x00;\x00")).toEqual([Symbol.for(""), Symbol.for("")]);
   });
 });
@@ -155,7 +155,7 @@ describe("a string that starts with a colon, at a dispatcher that takes any valu
   });
 
   it("keeps its colon as a key of generated JSON", () => {
-    const hash = new Hash<unknown, unknown>([
+    const hash = toH<unknown, unknown>([
       [":a", 1],
       [Symbol.for("b"), 2],
     ]);

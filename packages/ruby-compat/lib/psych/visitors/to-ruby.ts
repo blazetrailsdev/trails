@@ -8,7 +8,7 @@ import { eachSlice } from "../../enumerable.js";
 import { Range } from "../../range.js";
 import { rational } from "../../rational.js";
 import { rbGetAllocFunc } from "../../include.js";
-import { rbObjIvarSet, rbObjRespondTo } from "../../object.js";
+import { rbObjAsString, rbObjIvarSet, rbObjRespondTo } from "../../object.js";
 import type { Struct, StructInstance } from "../../struct.js";
 import { Psych } from "../../psych.js";
 
@@ -35,8 +35,6 @@ function allocate(klass: RubyClass): object {
     (Object.create(klass.prototype) as object)
   );
 }
-
-const keyToS = (key: unknown): string => (typeof key === "symbol" ? key.description! : String(key));
 
 /**
  * `Psych::Visitors::ToRuby` (`vendor/ruby/v3.3.11/ext/psych/lib/psych/visitors/to_ruby.rb:14`).
@@ -271,7 +269,7 @@ export class ToRuby extends Visitor {
         eachSlice(
           o.children.map((c) => this.accept(c)),
           2,
-          ([k, v]) => (h[keyToS(k)] = v),
+          ([k, v]) => (h[rbObjAsString(k)] = v),
         );
         return this.register(o, complex(h["real"], h["image"]));
       } else if (name === "Rational") {
@@ -280,7 +278,7 @@ export class ToRuby extends Visitor {
         eachSlice(
           o.children.map((c) => this.accept(c)),
           2,
-          ([k, v]) => (h[keyToS(k)] = v),
+          ([k, v]) => (h[rbObjAsString(k)] = v),
         );
         return this.register(o, rational(h["numerator"] as number, h["denominator"] as number));
       } else if (name === "Hash")
@@ -297,7 +295,7 @@ export class ToRuby extends Visitor {
       eachSlice(
         o.children.map((c) => this.accept(c)),
         2,
-        ([k, v]) => (h[keyToS(k)] = v),
+        ([k, v]) => (h[rbObjAsString(k)] = v),
       );
 
       const e = this.buildException(
@@ -324,7 +322,7 @@ export class ToRuby extends Visitor {
             break;
           case "ivars":
             eachSlice<Node, Node[]>((value as Mapping).children, 2, ([k, v]) => {
-              rbObjIvarSet(hash, keyToS(this.accept(k)), this.accept(v));
+              rbObjIvarSet(hash, rbObjAsString(this.accept(k)), this.accept(v));
             });
             break;
         }
@@ -379,7 +377,7 @@ export class ToRuby extends Visitor {
   ): H {
     const aset = (key: unknown, val: unknown) => {
       if (hash instanceof Map) hash.set(key, val);
-      else hash[keyToS(key)] = val;
+      else hash[typeof key === "symbol" ? key.description! : String(key)] = val;
     };
     for (let i = 0; i < o.children.length; i += 2) {
       const [k, v] = [o.children[i], o.children[i + 1]];
@@ -406,7 +404,7 @@ export class ToRuby extends Visitor {
       } else {
         aset(
           !tagged && this.symbolizeNames && (typeof key === "string" || typeof key === "symbol")
-            ? `:${keyToS(key)}`
+            ? `:${rbObjAsString(key)}`
             : key,
           val,
         );

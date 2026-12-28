@@ -890,26 +890,10 @@ const SET_ENTRIES: Record<string, AnyFunction> = {
   },
 };
 
-const symName = (self: unknown): string => (self as symbol).description!;
-
-const symSend =
-  (mid: string): AnyFunction =>
-  (self, ...args) =>
-    rbStrSend(
-      symName(self),
-      mid,
-      ...args.map((arg) => (typeof arg === "symbol" ? symName(arg) : arg)),
-    )[0];
-
-const symMap =
-  (mid: string): AnyFunction =>
-  (self, ...args) =>
-    Symbol.for(rbStrSend(symName(self), mid, ...args)[0] as string);
-
 const SYMBOL_ENTRIES: Record<string, AnyFunction> = {
-  toS: symName,
-  name: symName,
-  id2name: symName,
+  toS: (self) => (self as symbol).description!,
+  name: (self) => (self as symbol).description!,
+  id2name: (self) => (self as symbol).description!,
   toSym: (self) => self,
   toProc:
     (self) =>
@@ -918,21 +902,28 @@ const SYMBOL_ENTRIES: Record<string, AnyFunction> = {
   inspect: (self) => rbInspect(self),
   compareTo: (self, other) => cmp(self, other),
   ...Object.fromEntries(
-    ["casecmp", "isCasecmp"].map((mid): [string, AnyFunction] => [
-      mid,
-      (self, other) => (typeof other === "symbol" ? symSend(mid)(self, other) : null),
-    ]),
+    ["casecmp", "isCasecmp", "matchOperator", "match", "isMatch", "get", "slice", "length"]
+      .concat(["size", "isEmpty", "encoding", "isStartWith", "isEndWith"])
+      .map((mid): [string, AnyFunction] => [
+        mid,
+        (self, ...args) =>
+          /casecmp$/i.test(mid) && typeof args[0] !== "symbol"
+            ? null
+            : rbStrSend(
+                (self as symbol).description!,
+                mid,
+                ...args.map((arg) => (typeof arg === "symbol" ? arg.description! : arg)),
+              )[0],
+      ]),
   ),
   ...Object.fromEntries(
-    ["matchOperator", "match", "isMatch", "get", "slice", "length", "size", "isEmpty"]
-      .concat(["encoding", "isStartWith", "isEndWith"])
-      .map((mid) => [mid, symSend(mid)]),
-  ),
-  ...Object.fromEntries(
-    ["succ", "next", "upcase", "downcase", "capitalize", "swapcase"].map((mid) => [
-      mid,
-      symMap(mid),
-    ]),
+    ["succ", "next", "upcase", "downcase", "capitalize", "swapcase"].map(
+      (mid): [string, AnyFunction] => [
+        mid,
+        (self, ...args) =>
+          Symbol.for(rbStrSend((self as symbol).description!, mid, ...args)[0] as string),
+      ],
+    ),
   ),
 };
 
