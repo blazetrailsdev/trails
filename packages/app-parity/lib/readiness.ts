@@ -264,7 +264,7 @@ export class Resolver {
     if (fqn === "ActionCable::Channel::Base" && this.#identifiers.has(name)) return {};
     const method = own(side === "mixin" ? rails?.included : rails?.[side], name);
     if (method) return { api: `${fqn}${side === "instance" ? "#" : "."}${name}`, method };
-    if (!app && side === "instance" && this.#isColumn(fqn, name)) return {};
+    if (side === "instance" && this.#isColumn(fqn, name)) return {};
     const includes = [...(app?.includes ?? []), ...(rails?.includes ?? [])].reverse();
     const extended = [...(app?.extends ?? []), ...(rails?.extends ?? [])].reverse();
     if (side === "instance") extended.length = 0;
@@ -293,7 +293,7 @@ export class Resolver {
     const isAttribute = attributesOf(name).some(
       (a) => app.attributes.includes(a) || Object.hasOwn(app.associations, a),
     );
-    return (isAttribute || this.#isColumn(fqn, name)) && !app.instance.includes(name) ? {} : null;
+    return isAttribute && !app.instance.includes(name) ? {} : null;
   }
 
   #isColumn(fqn: string, name: string): boolean {

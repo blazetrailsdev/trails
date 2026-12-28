@@ -26,7 +26,7 @@ class RouteVisitor < Prism::Visitor
 
   ACTIONS = %w[index create new edit show update destroy].freeze
   CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/
-  attr_reader :names
+  def names = @names.reject(&:empty?)
 
   def initialize(sources)
     super()
@@ -63,7 +63,7 @@ class RouteVisitor < Prism::Visitor
     when :root then route(as || "root", "root")
     when :mount
       app = args.grep_v(Prism::KeywordHashNode).first&.then { |arg| text_of(arg) || "" } || options.keys.grep(CONSTANT).first
-      route(options.key?("as") ? as.to_s.tr("-/", "__") : app_name(app), text_of(options["on"]))
+      route(options.key?("as") ? as&.tr("-/", "__") : app_name(app), text_of(options["on"]))
     when :get, :post, :put, :patch, :delete, :match
       paths = named.empty? ? options.keys.compact.grep_v(/\A(?:to|as|on|via|controller|action|constraints|defaults|format|path)\z/) : named
       paths.each { |path| route(as || path.delete_prefix("/").tr("-/", "__"), text_of(options["on"]), as.nil?) }
@@ -87,7 +87,7 @@ class RouteVisitor < Prism::Visitor
   def merge(parent, child) = parent ? "#{parent}_#{child}" : child
 
   def app_name(app)
-    return "" if app.nil? || !app.match?(CONSTANT) || app.match?(/(?:Engine|Railtie|(?:\A|::)[A-Z\d_]+)\z/)
+    return if app.nil? || !app.match?(CONSTANT) || app.match?(/(?:Engine|Railtie|(?:\A|::)[A-Z\d_]+)\z/)
 
     app.delete_prefix("::").gsub("::", "/").gsub(/(?<=[A-Z])(?=[A-Z][a-z])|(?<=[a-z\d])(?=[A-Z])/, "_").tr("/", "_").downcase
   end
@@ -105,7 +105,7 @@ class RouteVisitor < Prism::Visitor
   end
 
   def route(name, level, is_action = false)
-    return unless name.match?(/\A_?[a-z_]\w*\z/i)
+    return unless name&.match?(/\A(?:_?[a-z_]\w*)?\z/i)
     singular, plural = @scope[:resource]
     level = "member" if singular && singular == plural && [nil, "root"].include?(level)
     return on(level) { route(name, nil, is_action) } if singular && level && !@scope[:on]

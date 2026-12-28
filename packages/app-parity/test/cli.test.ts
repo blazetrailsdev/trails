@@ -1717,6 +1717,17 @@ end`,
     ]);
   });
 
+  it("reads Rails' method over a column of a model the app reopens", async () => {
+    const { models } = await readinessOf({
+      "rails/app/models/blob.rb": "class ActiveStorage::Blob\n  def a = [filename, key]\nend",
+      "rails/db/schema.rb": `ActiveRecord::Schema[8.1].define(version: 1) do
+  create_table("active_storage_blobs") { |t| t.string "key"; t.string "filename" }
+end`,
+    });
+    expect(named(models, "unported")).toEqual(["ActiveStorage::Blob#filename: 1"]);
+    expect(named(models, "undefined")).toEqual([]);
+  });
+
   it("honours enum's scopes and instance_methods options", async () => {
     const { models } = await readinessOf({
       "rails/app/models/room.rb": `class Room < ActiveRecord::Base
@@ -1802,7 +1813,7 @@ end`,
 
   it("names a mounted app's helper as Rails does", async () => {
     const known =
-      "sidekiq_web http_server2_go stats admin_sidekiq_web admin_jobs v1_sidekiq_web room_sidekiq_web queue_room jobs_rooms";
+      "sidekiq_web http_server2_go stats admin_sidekiq_web admin_jobs v1_sidekiq_web room_sidekiq_web queue_room jobs_rooms blank";
     const unknown = "blazer_engine blazer rack_app ap action_cable sidekiq hidden cable";
     const routes = `mount Sidekiq::Web => "/sidekiq"
   mount ::HTTPServer2Go, at: "/server"
@@ -1812,6 +1823,7 @@ end`,
   mount AP => "/ap"
   mount ActionCable.server => "/cable"
   mount Hidden => "/hidden", as: nil
+  namespace(:blank) { mount Jobs, at: "/j", as: "" }
   namespace(:admin) { mount Sidekiq::Web => "/sidekiq"; mount Jobs, at: "/jobs", as: "jobs" }
   scope("/v1", as: :v1) { mount Sidekiq::Web => "/sidekiq" }
   resources(:rooms, only: []) { mount Sidekiq::Web => "/s"; mount Jobs, at: "/q", as: :queue, on: :member; mount Jobs, at: "/j", on: :collection }`;
