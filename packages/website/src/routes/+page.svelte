@@ -74,8 +74,10 @@
   <section class="ground play">
     <div class="w">
       <a class="shot" href={playground} aria-label="Open this blog app in the playground">
-        <img class="wide" src={playgroundShot} width="1440" height="900" alt="The trails playground: a file tree, the posts controller open in an editor, the blog it renders, and the SQL log" />
-        <img class="narrow" src={blog} width="840" height="693" alt="The blog app running in the playground’s preview" />
+        <picture>
+          <source media="(max-width: 640px)" srcset={blog} width="840" height="693" />
+          <img src={playgroundShot} width="1440" height="900" alt="The trails playground running a blog app, with its list of posts" />
+        </picture>
       </a>
       <div class="cap">
         <h2>A whole app, running in a browser tab.</h2>
@@ -113,7 +115,7 @@
     <div class="w split mid">
       <div class="stack">
         <h2>Wrong turns get caught at the trailhead.</h2>
-        <p class="lead">Take a wrong step in that publish action and the build stops you, with the fix in the message. Templates are checked the same way, including the ones that become email.</p>
+        <p class="lead">Misspell a method in the action that publishes a post and the build stops you, with the fix in the message. Templates are checked the same way, including the ones that become email.</p>
       </div>
       <div class="code"><span>app/controllers/posts-controller.ts</span>{@html data.caught}</div>
     </div>
@@ -139,7 +141,7 @@
         <a href="{playground}#app=chat"><img src={chat} width="840" height="693" loading="lazy" alt="The chat app: a room full of messages" /><h3>Chat</h3><p>A port of 37signals&rsquo; Campfire, live over Action Cable.</p></a>
         <a href="{playground}#app=devise"><img src={devise} width="840" height="693" loading="lazy" alt="The Devise gallery’s list of sign-in flows" /><h3>Devise gallery</h3><p>Magic links, invitations, lockout and two-factor codes.</p></a>
       </div>
-      <p class="lead">Off the browser: <a href="{repo}/{data.example}/electron-writebook">37signals&rsquo; Writebook as a desktop app</a>, <a href="{repo}/{data.example}/cloudflare-worker">Cloudflare Workers</a>, <a href="{repo}/{data.example}/serverless-lambda">AWS Lambda</a>, and Trailmap, the tracker that runs this project.</p>
+      <p class="lead">Off the browser: <a href="{repo}/{data.example}/electron-writebook">Bookshelf</a>, a port of 37signals&rsquo; Writebook, as a desktop app, <a href="{repo}/{data.example}/cloudflare-worker">Cloudflare Workers</a>, <a href="{repo}/{data.example}/serverless-lambda">AWS Lambda</a>, and Trailmap, the tracker that runs this project.</p>
     </div>
   </section>
 
@@ -158,7 +160,7 @@
 </div>
 
 <style>
-  .page { background: var(--bt-bg); color: var(--bt-text); font: 18px/1.5 var(--bt-font-sans); overflow-x: clip; }
+  .page { --ring: var(--bt-text); background: var(--bt-bg); color: var(--bt-text); font: 18px/1.5 var(--bt-font-sans); overflow-x: clip; }
   a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
   h1, h2, h3 { font-family: var(--bt-font-display); font-weight: 800; letter-spacing: -0.03em; line-height: 1.02; margin: 0; text-wrap: balance; }
   h1 { font-size: clamp(42px, 7vw, 88px); max-width: 13em; }
@@ -166,7 +168,8 @@
   h3 { font-size: clamp(24px, 2.6vw, 34px); }
   p { margin: 0; text-wrap: pretty; }
   img { display: block; width: 100%; height: auto; }
-  :focus-visible { outline: 3px solid var(--bt-mango); outline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+  .signs button:focus-visible, .lens button:focus-visible, .code > a:focus-visible { outline-color: currentColor; outline-offset: -6px; }
   .w { width: min(1240px, 100% - clamp(32px, 8vw, 112px)); margin-inline: auto; }
   .band { padding-block: clamp(56px, 8vw, 112px); }
   .lead { font-size: clamp(19px, 1.8vw, 24px); line-height: 1.4; max-width: 34em; }
@@ -193,10 +196,9 @@
   .signs button[aria-pressed="true"] { background: #2b1d14; color: #fff; }
   .signs button:hover, .signs button:focus-visible { background: var(--bt-mango); color: #2b1d14; }
 
-  .ground { background: #3d2416; color: #fbf1e4; }
+  .ground { --ring: #fbf1e4; background: #3d2416; color: #fbf1e4; }
   .play { padding-bottom: clamp(24px, 4vw, 56px); }
   .shot { display: block; border-radius: 12px; overflow: hidden; box-shadow: 0 30px 70px rgb(0 0 0 / 0.45); }
-  .narrow { display: none; }
   .cap { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 14px clamp(28px, 5vw, 72px); margin-top: 32px; }
 
   .lens { display: flex; justify-self: start; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 2px var(--bt-mango); }
@@ -217,8 +219,8 @@
   .code :global(.squiggle) { text-decoration: underline wavy #ff5d5d; text-underline-offset: 4px; }
   .code :global(.tip) { display: block; margin: 6px 0 4px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; background: #4a1a12; border-radius: 6px; color: #ffc2b8; }
 
-  .mango { background: var(--bt-mango); color: #2b1d14; }
-  .camp { background: #c2470a; color: #fff; }
+  .mango { --ring: #2b1d14; background: var(--bt-mango); color: #2b1d14; }
+  .camp { --ring: #fff; background: #c2470a; color: #fff; }
   .camp .lead { margin-top: 16px; }
   .apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-block: 44px 40px; }
   .apps a { display: grid; gap: 12px; align-content: start; text-decoration: none; }
@@ -239,8 +241,6 @@
     .split > .code { grid-column: 1; }
   }
   @media (max-width: 640px) {
-    .wide { display: none; }
-    .narrow { display: block; }
     .signs { width: calc(100% - 24px); }
     .signs button { flex: 1; padding-inline: 16px; }
     .signs button:first-child { padding-left: 28px; }

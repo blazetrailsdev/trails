@@ -14,7 +14,7 @@ const stops = [
   {
     file: "app/controllers/posts-controller.ts",
     lang: "ts",
-    from: "async publish()",
+    from: "async create()",
     to: "}",
     title: "A controller answers",
     rails: "Before-actions, strong parameters and redirects, under their Rails names.",
@@ -23,8 +23,8 @@ const stops = [
   {
     file: "app/models/post.ts",
     lang: "ts",
-    from: 'this.belongsTo("author"',
-    to: "this.validates(",
+    from: "static {",
+    to: "}",
     title: "The model saves",
     rails:
       "Active Record: associations, validations, callbacks, scopes and encryption. You await the query.",

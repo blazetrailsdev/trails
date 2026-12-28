@@ -12,9 +12,12 @@
 </footer>
 
 <style>
-  a { color: inherit; display: inline-block; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+  a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
   .foot { clip-path: polygon(0 4.5vw, 38% 0, 100% 1.5vw, 100% 100%, 0 100%); padding-top: calc(60px + 4.5vw) !important; }
   .foot { background: var(--bt-tint); padding: 60px 24px; font-size: 14px; text-align: center; }
   .foot ul { display: flex; justify-content: center; gap: 28px; list-style: none; margin: 0 0 12px; padding: 0; }
   .foot p { margin: 0; color: var(--bt-muted); }
+  @media (max-width: 900px) {
+    a { display: inline-block; padding: 4px 0; }
+  }
 </style>

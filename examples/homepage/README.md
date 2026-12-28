@@ -1,6 +1,8 @@
 # Home page example
 
-The slice of a trails blog that the [blazetrails.dev](https://blazetrails.dev) home page shows. Each file uses
+The slice of a trails blog that [blazetrails.dev](https://blazetrails.dev) shows. The home page follows one new
+post through excerpts of six files, and `/loves-rails` shows whole files, `FeedsController` and the mailer view
+among them. Each file uses
 several frameworks: the `Post` model uses Active Record, Active Storage, Action Text, Active Record encryption,
 Turbo broadcasts and an Active Job callback. The job delivers an Action Mailer email, and the controller and
 view are Action Pack and Action View.
