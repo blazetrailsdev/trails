@@ -56,6 +56,14 @@ describe("parity:api:exports", () => {
     expect(reachedThroughHost("freshWhen", "export function freshWhen() {}", true)).toBe(false);
   });
 
+  it("reaches a ClassMethods only through a concern that carries it", () => {
+    const alone = "export const ClassMethods = { x() {} };\nexport const Redirecting = {};";
+    expect(reachedThroughHost("ClassMethods", alone, true)).toBe(false);
+    const carried = alone.replace("= {};", "= { ClassMethods };");
+    expect(reachedThroughHost("ClassMethods", carried, true)).toBe(true);
+    expect(reachedThroughHost("ClassMethods", carried, false)).toBe(false);
+  });
+
   it("maps a wildcard exports target onto every file it matches", () => {
     const files = ["index.ts", "cache/file-store.ts", "cache/store.ts", "other.ts"];
     const entries = entryFiles(

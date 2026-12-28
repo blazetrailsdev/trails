@@ -6751,7 +6751,7 @@ function compareUnder(
             tsFile,
             rubyModule,
             heldBy === undefined
-              ? "the accessor is the includer's own override"
+              ? "the pair is the reader's body"
               : `another definition holds the accessor: ${heldBy}`,
           );
         }
@@ -7252,6 +7252,8 @@ function compareUnder(
                   )),
               false,
               level,
+              false,
+              credit.compared.tsFile,
             );
           }
           moves.push({
@@ -7290,6 +7292,8 @@ function compareUnder(
               rubyNamesByMirrorTs.get(misplacedActualFile!)?.has(rubyName) === true,
               true,
               level,
+              false,
+              misplacedActualFile!,
             );
             moves.push({
               tsName: misplacedMatch,

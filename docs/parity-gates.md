@@ -258,8 +258,8 @@ against `packages/<pkg>/parity/unexported-mark.json`. A name is reached when
 an entry exports it, through `export *` / `export { … } from` /
 `export * as` or a re-exported import, or when a loaded file seats it on a
 namespace (`Nodes.Not = Not`, `constSet(Nodes, "Not", Not)`). A helper
-function is reached through its host: its file's class or module is
-reached and the file names the function again. `javascriptIncludeTag`
+function, or a concern's `ClassMethods`, is reached through its host: its file's class or module is
+reached and the file names it again. `javascriptIncludeTag`
 before trails#10792 is the shape. Only-shrink: the fix is the export,
 never the mark. Converged one? `pnpm parity:api:exports --tighten`; there
 is no reseed.
