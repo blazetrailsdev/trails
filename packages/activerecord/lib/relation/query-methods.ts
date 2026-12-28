@@ -1206,7 +1206,7 @@ function excludingBang<R extends QueryMethodsHost>(this: R, records: unknown[]):
     ? new Nodes.Grouping(pk.map((col) => arelTable.get(col)))
     : arelTable.get(pk);
   const literalIds = literalRecords.map((r) => (r instanceof ActiveRecord.Base ? r.id : r));
-  const inlineSubqueryOf = (records: any): ArelNode => {
+  const inlineSubqueryOf = (records: InstanceType<typeof ActiveRecord.Relation>): ArelNode => {
     let relation = this.model.unscoped().merge(records);
     if (Array.isArray(pk) || relation.selectValues.length > 0) {
       relation = relation.reselect(...[pk].flat().map((col) => relation.table.get(col)));

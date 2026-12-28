@@ -124,9 +124,12 @@ export interface SerializeOptions {
 }
 
 export function readAttributeForSerialization(this: SerializationRecord, key: string): unknown {
-  const { _attributes } = this as { _attributes?: { isKey?(name: string): boolean } };
+  const record = this as {
+    _attributes?: { isKey?(name: string): boolean };
+    attribute?(name: string): unknown;
+  };
   if (
-    _attributes?.isKey?.(key) &&
+    record._attributes?.isKey?.(key) &&
     key in this &&
     !Object.hasOwn(this, key) &&
     !(key in Object.prototype)
@@ -136,7 +139,7 @@ export function readAttributeForSerialization(this: SerializationRecord, key: st
     if (typeof Object.getOwnPropertyDescriptor(link, key)!.value === "function") {
       const { owner } = rbModInstanceMethod(this.constructor as never, key);
       if (!(typeof owner === "function" && this instanceof owner)) {
-        return (this as unknown as { attribute(name: string): unknown }).attribute(key);
+        return record.attribute!(key);
       }
     }
   }
