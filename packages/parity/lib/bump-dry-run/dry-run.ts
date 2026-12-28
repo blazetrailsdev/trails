@@ -171,7 +171,7 @@ async function sh(cmd: string, args: string[], env: Env, cwd = ROOT) {
   }
 }
 
-/** `sh`, throwing on an exit outside `ok`, a stack trace, or a gate's refusal to read its input. */
+/** `sh`, throwing on a non-zero exit, or on an exit outside `ok`. */
 async function must(cmd: string, args: string[], env: Env, cwd = ROOT, ok = [0]) {
   const result = await sh(cmd, args, env, cwd);
   if (!ok.includes(result.code) || /^\s+at |REFUSING to gate/m.test(result.out)) {
