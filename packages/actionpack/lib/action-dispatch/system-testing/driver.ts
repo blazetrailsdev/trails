@@ -20,7 +20,7 @@ export interface DriverOptions {
 export async function requirePlaywright(): Promise<Record<string, unknown>> {
   if (vite.playwright) return vite.playwright;
   throw new Error(
-    "Playwright is required for system tests. SystemTestCase.startApplication loads it.",
+    "Playwright is required for system tests. Pass it to SystemTestCase.startApplication.",
   );
 }
 

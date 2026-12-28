@@ -292,7 +292,7 @@ export function _handlePathRelativeRedirect(this: PrivateHost, url: string): voi
   }
 }
 
-const ClassMethods: {
+export const ClassMethods: {
   allowedRedirectHosts: string[] | null;
 } & ThisType<RedirectingClassHost> = {
   get allowedRedirectHosts(): string[] | null {

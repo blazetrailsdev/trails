@@ -3059,7 +3059,7 @@ export function staleCallTags(
   const out: StaleCallTag[] = [];
   for (const [tsFile, byName] of tagsByFileName) {
     for (const [bodyName, byClass] of byName) {
-      const member = tsMemberOf(bodyName);
+      const { tsName, ...tsWriter } = tsMemberOf(bodyName);
       for (const [tsClass, calls] of byClass) {
         const anyOwner = tsClass === "" ? usedForAnyOwner(used, tsFile, bodyName) : undefined;
         const hit =
@@ -3067,9 +3067,9 @@ export function staleCallTags(
           used.get(callTagKey(tsFile, tsClass, bodyName)) ??
           used.get(callTagKey(tsFile, "*", bodyName));
         if (hit === undefined) continue;
-        const tsDeclFile = declFileFor(declFileByFileNameOwner, tsFile, member.tsName, tsClass);
+        const tsDeclFile = declFileFor(declFileByFileNameOwner, tsFile, tsName, tsClass);
         for (const call of calls.keys()) {
-          if (!hit.has(call)) out.push({ tsFile, tsClass, tsDeclFile, ...member, call });
+          if (!hit.has(call)) out.push({ tsFile, tsClass, tsDeclFile, tsName, ...tsWriter, call });
         }
       }
     }
@@ -3101,9 +3101,9 @@ export function uncomparedCallTags(
   const candidates = new Map<string, StaleCallTag[]>();
   for (const [tsFile, byName] of tagsByFileName) {
     for (const [bodyName, byClass] of byName) {
-      const member = tsMemberOf(bodyName);
+      const { tsName, ...tsWriter } = tsMemberOf(bodyName);
       for (const [tsClass, calls] of byClass) {
-        const tsDeclFile = declFileFor(declFileByFileNameOwner, tsFile, member.tsName, tsClass);
+        const tsDeclFile = declFileFor(declFileByFileNameOwner, tsFile, tsName, tsClass);
         const anyOwner = tsClass === "" ? usedForAnyOwner(used, tsFile, bodyName) : undefined;
         const hit =
           anyOwner ??
@@ -3119,7 +3119,14 @@ export function uncomparedCallTags(
         if (candidates.has(key)) continue;
         candidates.set(
           key,
-          [...calls.keys()].map((call) => ({ tsFile, tsClass, tsDeclFile, ...member, call })),
+          [...calls.keys()].map((call) => ({
+            tsFile,
+            tsClass,
+            tsDeclFile,
+            tsName,
+            ...tsWriter,
+            call,
+          })),
         );
       }
     }
