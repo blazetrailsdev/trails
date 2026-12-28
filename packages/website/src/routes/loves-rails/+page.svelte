@@ -158,7 +158,6 @@
 
   .hero { padding: 40px 24px 80px; }
   .lede { font-size: 30px; line-height: 1.3; max-width: 700px; margin: 0 auto 1.5rem; }
-  .lede strong { display: block; }
   .js-native { margin: 0 auto 1.75rem; }
   .js-native a { position: relative; display: inline-flex; align-items: center; gap: 12px; padding: 10px 22px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 18px; font-weight: 700; text-decoration: none; border: 2px solid var(--mango); box-shadow: 0 8px 28px rgb(232 89 12 / 0.35); transition: transform 0.2s ease, box-shadow 0.2s ease; }
   .js-native a::after { content: ""; position: absolute; inset: -6px; border-radius: inherit; border: 2px solid var(--orange); opacity: 0; animation: js-native-ping 2.4s ease-out infinite; pointer-events: none; }
@@ -171,7 +170,6 @@
   .stage { max-width: 1170px; margin: 0 auto; background: #211710; border-radius: 10px; overflow: hidden; text-align: left; box-shadow: 0 30px 60px rgb(0 0 0 / 0.2); }
   .note { margin: 0; padding: 0 22px 22px; font-size: 15px; color: #d9c6b0; }
   .note code { color: #fbf1e4; background: #2b1d14 !important; border-color: #4a3628 !important; }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .rails-compat { font-size: 40px; line-height: 1.1; color: var(--orange); font-weight: 800; letter-spacing: -0.02em; margin: 3rem auto 0; }
   .fine { font-size: 15px; line-height: 1.45; max-width: 760px; margin: 1.5rem auto 0; color: var(--bt-muted); }
   .pane { background: #3a2a1f; min-height: 380px; }

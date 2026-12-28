@@ -538,12 +538,20 @@ export function tsPathOf(key: string, tsFile: string): string {
   );
 }
 
+function testCounts(f: TestComparison["results"][number]["files"][number]): Ratio {
+  return {
+    matched: f.matched - (f.matchedSkipped ?? 0),
+    total: f.rubyTestCount - (f.matchedPermanent ?? 0),
+  };
+}
+
 function testRatio(tests: TestComparison | null, keys: (k: string) => boolean): Ratio | null {
   const files = tests?.results.filter((r) => keys(r.package)).flatMap((r) => r.files) ?? [];
   if (files.length === 0) return null;
+  const counts = files.map(testCounts);
   return {
-    matched: files.reduce((n, f) => n + f.matched - (f.matchedSkipped ?? 0), 0),
-    total: files.reduce((n, f) => n + f.rubyTestCount - (f.matchedPermanent ?? 0), 0),
+    matched: counts.reduce((n, c) => n + c.matched, 0),
+    total: counts.reduce((n, c) => n + c.total, 0),
   };
 }
 
@@ -558,9 +566,10 @@ export function fileRows(api: ApiComparison | null, tests: TestComparison | null
     for (const f of r.files) {
       const key = `${packageDirOf(f.conventionTsPackage ?? r.package)} ${f.conventionTsFile}`;
       const t = byTsTest.get(key) ?? { matched: 0, permanent: 0, total: 0 };
-      t.matched += f.matched - (f.matchedSkipped ?? 0);
+      const { matched, total } = testCounts(f);
+      t.matched += matched;
       t.permanent += (f.matchedPermanent ?? 0) + (f.unportedTests ?? 0);
-      t.total += f.rubyTestCount - (f.matchedPermanent ?? 0);
+      t.total += total;
       byTsTest.set(key, t);
     }
   }

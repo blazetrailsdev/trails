@@ -22,7 +22,8 @@ actions. Neither reaches a model's or mailer's static type yet. The story
 
 ## The site's compiler errors
 
-The home page shows the first of these two errors, and `/loves-rails` shows both. They come from scratch edits of this app: a typo in `PostsController#publish`, and
+The home page shows the first of these two errors, and `/loves-rails` shows both. They come from scratch edits of
+this app: a typo in `PostsController#publish`, and
 a `render` in the `PostMailer#published` email that passes `posts/byline` the wrong local. `hero/` holds the edited
 controller, the edited view and the error each reports (`hero/errors.json`), and the pages read all three from there.
 `pnpm check:hero` copies `app` twice, applies one edit to each copy, compiles it (the views build, then the

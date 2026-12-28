@@ -57,12 +57,17 @@ function withError(
   });
 }
 
-/** `lines` lines of an example file, from the first that starts with `from`, dedented. */
-export async function excerpt(file: string, lang: string, from: string, lines: number) {
+/**
+ * An example file from the line starting with `from` through the next line at
+ * its indentation starting with `to`, dedented. Throws when either is gone.
+ */
+export async function excerpt(file: string, lang: string, from: string, to: string) {
   const all = (await fs.readFile(path.join(EXAMPLE_ROOT, file), "utf8")).trimEnd().split("\n");
   const start = all.findIndex((l) => l.trimStart().startsWith(from));
   if (start === -1) throw new Error(`${EXAMPLE}/${file} has no line starting ${from}`);
   const indent = all[start].length - all[start].trimStart().length;
-  const code = all.slice(start, start + lines).map((l) => l.slice(indent));
+  const end = all.findIndex((l, i) => i > start && l.startsWith(" ".repeat(indent) + to));
+  if (end === -1) throw new Error(`${EXAMPLE}/${file} has no line starting ${to} after ${from}`);
+  const code = all.slice(start, end + 1).map((l) => l.slice(indent));
   return codeToHtml(code.join("\n"), { lang, theme: "github-dark" });
 }
