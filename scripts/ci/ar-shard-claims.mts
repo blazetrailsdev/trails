@@ -79,7 +79,7 @@ export function shardClaims({ index, count, queue, api, token }: Leg): Claims {
 
   async function refused(what: string, response: Response): Promise<void> {
     console.log(
-      `::warning title=AR shard queue::${what} refused with ${response.status} (${await response.text()}); static split from here`,
+      `::warning title=Shard queue::${what} refused with ${response.status} (${await response.text()}); static split from here`,
     );
     shared = false;
   }
@@ -108,7 +108,7 @@ export function shardClaims({ index, count, queue, api, token }: Leg): Claims {
     if (response.status === 422) {
       if (ambiguous)
         console.log(
-          `::warning title=AR shard queue::${ref} existed on retry after an unanswered POST; running it here`,
+          `::warning title=Shard queue::${ref} existed on retry after an unanswered POST; running it here`,
         );
       return ambiguous;
     }

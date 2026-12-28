@@ -1263,6 +1263,8 @@ jobs:
     needs: [changes, plan]
     if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].run
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     timeout-minutes: 30
     env:
       TRAILTIES_SHARD_TOTAL: 6
@@ -1295,7 +1297,8 @@ jobs:
         env:
           TRAILTIES_EXCLUDE: packages/trailties/test/application/test-runner.test.ts,packages/trailties/test/application/test.test.ts
           VITEST_SHARD_DURATIONS: trailties
-        run: pnpm vitest run packages/trailties packages/thor --shard=${{ matrix.shard }}/${{ env.TRAILTIES_SHARD_TOTAL }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/ar-shard-queue.mts ${{ matrix.shard }}/${{ env.TRAILTIES_SHARD_TOTAL }} packages/trailties packages/thor
       - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.full && matrix.files
         run: pnpm vitest run ${{ matrix.files }}
       - if: fromJSON(needs.plan.outputs.lanes)['trailties-tests'].steps.actioncable && matrix.shard == 1
