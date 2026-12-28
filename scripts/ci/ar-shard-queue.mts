@@ -1,7 +1,7 @@
 /**
- * Runs one leg of a sharded lane (an AR adapter lane or Trailties Tests) from
- * a work queue every leg of the lane shares, so a fast runner takes more files
- * than a slow one (hosted runners vary about ±25% between jobs, trails#10272).
+ * Runs one leg of a sharded AR adapter lane from a work queue every leg of
+ * the lane shares, so a fast runner takes more files than a slow one
+ * (hosted runners vary about ±25% between jobs, trails#10272).
  *
  *   node scripts/ci/ar-shard-queue.mts <shard>/<total> <vitest run args>...
  *
@@ -34,7 +34,6 @@ if (!(index >= 1 && count >= index)) throw new Error("usage: ar-shard-queue.mts 
 
 const { GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_JOB } =
   process.env;
-delete process.env.GITHUB_TOKEN;
 const claims = shardClaims({
   index,
   count,
@@ -96,13 +95,15 @@ try {
     if (unhandledErrors.length || testModules.some((module) => !module.ok())) failed = true;
     if (testModules.length < queued[i].length) {
       console.log(
-        `::error title=Batch ran short::batch ${i + 1} ran ${testModules.length} of ${queued[i].length} files`,
+        `::error title=AR batch ran short::batch ${i + 1} ran ${testModules.length} of ${queued[i].length} files`,
       );
       failed = true;
     }
   }
 } catch (error) {
-  console.log(`::error title=Shard queue::${error instanceof Error ? error.stack : String(error)}`);
+  console.log(
+    `::error title=AR shard queue::${error instanceof Error ? error.stack : String(error)}`,
+  );
   process.exit(1);
 }
 console.log(`leg ${index}/${count} ran ${ran} of ${specs.length} files`);

@@ -103,8 +103,7 @@ async function collectTestFiles(dir: string, acc: string[]): Promise<string[]> {
 }
 
 /**
- * Every path filter passed to a `pnpm vitest run` in ci.yml, or to the shard
- * queue (scripts/ci/ar-shard-queue.mts) that runs vitest. Vitest treats a
+ * Every path filter passed to a `pnpm vitest run` in ci.yml. Vitest treats a
  * positional argument as a substring match against the test file path, so a
  * filter covers a file when the file path starts with it.
  */
@@ -114,14 +113,14 @@ function ciVitestFilters(yml: string): string[] {
   const indentOf = (line: string): number => line.length - line.trimStart().length;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const command = /vitest run|ar-shard-queue\.mts/.exec(line);
-    if (!command) continue;
+    const marker = line.indexOf("vitest run");
+    if (marker === -1) continue;
     // `pnpm --filter <pkg> exec vitest run <path>` runs with the package as
     // cwd, so its filters aren't repo-relative — it can't cover anything here.
     if (line.includes("--filter")) continue;
     const tokens = [
       ...line
-        .slice(command.index + command[0].length)
+        .slice(marker + "vitest run".length)
         .trim()
         .split(/\s+/),
     ];
@@ -2035,7 +2034,7 @@ describe("CI runs every tooling test suite", () => {
     const { SUITES } = await import("./ci/sql-lanes.mjs");
     const queues = (await readFile(CI_YML, "utf8"))
       .split("\n")
-      .filter((l) => /node scripts\/ci\/ar-shard-queue\.mts .* packages\/activerecord\//.test(l));
+      .filter((l) => l.includes("node scripts/ci/ar-shard-queue.mts"));
     expect(queues.length).toBeGreaterThanOrEqual(3);
     for (const line of queues) {
       const suites = [...line.matchAll(/\bpackages\/([a-z0-9-]+)\//g)].map((m) => m[1]);
