@@ -2503,6 +2503,20 @@ describe("Ruby extractor alias arity resolution", { timeout: RUBY_SUBPROCESS_TIM
     });
     expect(Object.keys(r)).toEqual(["Pkg::Strategy#params"]);
   });
+
+  it("records only the alias of a three-argument `def_delegator`", () => {
+    const r = aliasParams({
+      "e.rb": `
+        module Pkg
+          class Synchronizer
+            extend Forwardable
+            def_delegator :@local, :boolean, :local_boolean
+          end
+        end
+      `,
+    });
+    expect(Object.keys(r)).toEqual(["Pkg::Synchronizer#local_boolean"]);
+  });
 });
 
 describe(

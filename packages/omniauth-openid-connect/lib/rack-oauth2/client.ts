@@ -134,7 +134,7 @@ export abstract class Client<Token> {
     uri.host ??= rtest(this.host) ? rbObjAsString(this.host) : null;
     uri.port ??= rtest(this.port) ? (this.port as number | string) : null;
     if (uri.host == null) throw new RuntimeError("No Host Info");
-    return URI.parse(uri.toString()).toString();
+    return uri.toString();
   }
 
   private clientAuth(clientAuthMethod: string): ClientAuth {

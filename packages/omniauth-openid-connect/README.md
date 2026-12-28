@@ -86,7 +86,9 @@ error code the provider sends, such as `access_denied`, stays as sent.
 - `responseType` is `"code"` or `"id_token"`. Any other fails.
 - `clientAuthMethod` is `"basic"` (the default), `"basic_without_www_form_urlencode"` or
   `"jwt_bearer"`. Any other value puts the client id and secret in the body. `jwt_bearer` signs with
-  `clientOptions.privateKey` if it is set, and with the secret if not.
+  `clientOptions.privateKey` if it is set, and with the secret if not. `privateKey` is an
+  `OpenSSL::PKey::RSA`, an `OpenSSL::PKey::EC` or a `JWT::JWK`; read a PEM file with
+  `new OpenSSL.PKey.RSA(pem)`.
 - **`display`, `maxAge`, `uiLocales` and `idTokenHint` have no effect**, as in the gem. `login_hint`,
   `ui_locales` and `claims_locales` are read from the request's parameters.
 
@@ -96,6 +98,12 @@ error code the provider sends, such as `access_denied`, stays as sent.
   gem does not check it. The sign-in fails if they differ.
 - **A callback with no `code` or `id_token` returns the failure response.** The gem runs the failure
   handler, drops its response and calls the app.
+- **A `responseType` other than `"code"` and `"id_token"` always raises `KeyError`** in the callback. The
+  gem lets one through, without checking an ID token, if the callback has a parameter of that name.
+- **A `clientOptions.privateKey` that is a string raises.** The gem signs with it as an HMAC secret, even
+  if it is a PEM key.
+- **A token error whose body is not JSON leaves the body out.** The error has the status and `Unknown`. The
+  gem puts the whole body in the message, which OmniAuth logs, and it could hold a token.
 - **Discovery does not follow redirects**, and an `https` issuer must list only `https` endpoints. An
   `http` issuer works if you configure it as `http`.
 - **Mutual TLS and SAML assertions are not supported**, because `fetch` cannot send a client

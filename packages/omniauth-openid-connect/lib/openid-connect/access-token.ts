@@ -1,4 +1,5 @@
 import {
+  customFetch,
   processUserInfoResponse,
   skipSubjectCheck,
   userInfoRequest,
@@ -53,7 +54,11 @@ export class AccessToken {
     };
     const client = { client_id: String(this.client.identifier) };
     const { status, body } = await request((options) =>
-      userInfoRequest(as, client, this.accessToken, options),
+      userInfoRequest(as, client, this.accessToken, {
+        ...options,
+        [customFetch]: (url, init) =>
+          fetch(url, { ...init, headers: { ...init.headers, accept: "application/json" } }),
+      }),
     );
     if (status === 400) throw new BadRequest(status, "API Access Failed");
     if (status === 401) throw new Unauthorized(status, "Access Token Invalid or Expired");

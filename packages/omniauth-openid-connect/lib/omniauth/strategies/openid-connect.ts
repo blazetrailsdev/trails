@@ -146,10 +146,8 @@ export class OpenIDConnect {
   }
 
   async uid(): Promise<unknown> {
-    return (
-      (await this.userInfo()).rawAttributes[rbObjAsString(this.options.uidField)] ??
-      (await this.userInfo()).sub
-    );
+    const uid = (await this.userInfo()).rawAttributes[rbObjAsString(this.options.uidField)];
+    return rtest(uid) ? uid : (await this.userInfo()).sub;
   }
 
   client(): Client {

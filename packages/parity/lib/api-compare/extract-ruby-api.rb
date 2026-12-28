@@ -1430,8 +1430,10 @@ class ApiExtractor
       process_delegate(args)
     when "delegate_missing_to"
       process_delegate_missing_to
-    when "def_delegators", "def_delegator"
+    when "def_delegators"
       process_def_delegators(args)
+    when "def_delegator"
+      process_def_delegators(args, aliasing: true)
     when "define_column_methods"
       process_define_column_methods(args)
     when "module_function"
@@ -1679,8 +1681,10 @@ class ApiExtractor
         process_delegate(node[2])
       when "delegate_missing_to"
         process_delegate_missing_to
-      when "def_delegators", "def_delegator"
+      when "def_delegators"
         process_def_delegators(node[2])
+      when "def_delegator"
+        process_def_delegators(node[2], aliasing: true)
       when "module_function"
         process_module_function(node[2])
       when "register_detail"
@@ -2712,9 +2716,9 @@ class ApiExtractor
   # forwarding to the target. The accessor is the first positional argument,
   # an ivar (`:@errors`), a reader name (`:request`,
   # omniauth_openid_connect's `def_delegator :request, :params`) or a string,
-  # and is dropped. Every other symbol is recorded, so the aliasing form
-  # `def_delegator :@a, :b, :c`, which defines only `c`, records `b` too.
-  def process_def_delegators(args)
+  # and is dropped. `aliasing` is the singular `def_delegator :@a, :b, :c`, which
+  # defines only its last argument.
+  def process_def_delegators(args, aliasing: false)
     list = positional_arg_list(args)
     names = []
 
@@ -2728,6 +2732,7 @@ class ApiExtractor
     end
 
     list.drop(1).each { |el| visit.call(el) } if list.is_a?(Array) && list[0] != :args_add_star
+    names = names.last(1) if aliasing
     return if names.empty?
 
     fqn = current_fqn

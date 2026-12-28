@@ -198,6 +198,13 @@ describe("OpenIDConnect::Client#access_token!", () => {
     await expect(sent("jwt_bearer", { privateKey: "a string" })).rejects.toThrow("privateKey");
   });
 
+  it("keeps the configured port in the jwt_bearer audience, as the gem does", async () => {
+    const c = client({ scheme: "https", host: "op.test", port: 443 }) as unknown as {
+      authorizationServer(): Params;
+    };
+    expect(c.authorizationServer().token_endpoint).toBe("https://op.test:443/token");
+  });
+
   it("raises for what fetch cannot do, naming it", async () => {
     for (const method of ["mtls", "mtls_basic", "saml2_bearer"]) {
       await expect(sent(method)).rejects.toThrow(`"${method}" is not supported`);
@@ -339,6 +346,10 @@ describe("OpenIDConnect::Client#access_token!", () => {
 
     it("returns the claims, with or without an ID token", async () => {
       expect((await userinfo()).name).toBe("Ada");
+      expect(provider.requestsTo("/userinfo")[0].headers).toMatchObject({
+        accept: "application/json",
+        authorization: "Bearer tok",
+      });
       expect((await userinfo(idToken("1"))).rawAttributes).toEqual({ sub: "1", name: "Ada" });
     });
 

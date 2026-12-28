@@ -622,6 +622,16 @@ describe("OmniAuth::Strategies::OpenIDConnect", () => {
   });
 
   describe("user info", () => {
+    it("gives the sub as the uid when the uidField claim is false or missing, as the gem does", async () => {
+      for (const claims of [{ staff_id: false }, {}]) {
+        provider.userInfo["/userinfo"] = { body: { sub: "1", ...claims } };
+        appCalls = 0;
+        const session = mount({ uidField: "staff_id" });
+        await signInWithCode(session);
+        expect(auth(session).uid).toBe("1");
+      }
+    });
+
     it("fails when its sub is not the ID token's", async () => {
       provider.userInfo["/userinfo"] = { body: { sub: "2", email: "mallory@example.com" } };
       const session = mount();
