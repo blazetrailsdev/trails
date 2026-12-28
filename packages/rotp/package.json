@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/rotp",
-  "version": "0.1.0-alpha0.19",
+  "version": "0.1.0-alpha0.20",
   "description": "HOTP and TOTP one-time passwords for Trails, mirroring Ruby's rotp",
   "license": "MIT",
   "repository": {

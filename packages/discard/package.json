@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/discard",
-  "version": "0.1.0-alpha0.19",
+  "version": "0.1.0-alpha0.20",
   "description": "Soft deletes for Active Record models, mirroring the discard gem",
   "license": "MIT",
   "repository": {
