@@ -56,7 +56,7 @@ const NOT_IN_COMMAND: Record<string, string> = {
   ...because(
     "diffs committed files that another gate rewrote in CI's checkout",
     ...["api-compare/lint-call-mismatches.ts --write", "Ratchet baseline reseed drift"],
-    ...["ESLint exclude baselines up to date", "Rails-private runtime artifact up to date"],
+    "ESLint exclude baselines up to date",
   ),
 };
 

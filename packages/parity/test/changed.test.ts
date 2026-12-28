@@ -31,7 +31,7 @@ import {
 } from "../lib/changed-summary.js";
 
 const flat = (s: Schedule): Step[] => [...s.first, ...s.units.flat(), ...s.last];
-const LAST = ["whole Ruby manifest", "naming-shape", "rails-private runtime artifact"];
+const LAST = ["whole Ruby manifest", "naming-shape"];
 const COUNTS = ["parity:api:sends", "parity:types:casts", "parity:marks", "parity:import-cycles"];
 const labels = (s: Schedule): string[] => flat(s).map((step) => step.label);
 
@@ -189,10 +189,10 @@ describe("steps", () => {
     expect([gate, rerun]).toEqual(["parity:api:sends", "pnpm exec parity api:sends"]);
   });
 
-  it("checks the committed Rails-private names against the whole Ruby manifest", () => {
-    const step = steps(p, false).last.find((s) => s.label === "rails-private runtime artifact")!;
+  it("runs the naming-shape gate after the whole Ruby manifest", () => {
+    const step = steps(p, false).last.find((s) => s.label === "naming-shape")!;
     expect(step.after).toBe("whole Ruby manifest");
-    expect(rerunCommand(step)).toBe("pnpm exec parity api:privates:runtime");
+    expect(rerunCommand(step)).toBe("pnpm exec parity api:naming-shape");
   });
 
   it("runs the count gates when only a file outside every unit changed", () => {

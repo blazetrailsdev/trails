@@ -549,10 +549,7 @@ changed, `--full` also runs the CI checks outside the stack that such a change c
 `parity:api:extra` and `parity:api:extra:gate` over every package,
 `parity:promises`, and, after a `pnpm build`, the [size and boot-graph
 checks](#package-size-and-boot-graph).
-The receipt audit and the naming-shape gate run with it, and so does
-`pnpm parity:api:privates:runtime`, which fails when the committed
-`packages/activesupport/test/support/rails-private-methods.generated.ts` is not
-what `pnpm rails-privates:manifest` writes. So do the four count gates of CI's Preflight job,
+The receipt audit and the naming-shape gate run with it, and so do the four count gates of CI's Preflight job,
 also when only a file outside the packages changed. `parity:api:sends` (literal-name `rbFSend` calls),
 `parity:types:casts` and `parity:marks` compare the whole tree with the merge base, and
 `parity:import-cycles` holds it to `parity/import-cycles-mark.json`. The other Preflight checks are

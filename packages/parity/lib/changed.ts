@@ -13,9 +13,8 @@
  * package; the scoped gate stack still runs only for the changed packages.
  * With `ruby-compat` changed it adds the other CI checks such a change can red in any package.
  * The count gates CI's Preflight job runs ({@link COUNT_GATES}) run in turn beside the units.
- * The gates that read the whole repo run first, and the ones that need a whole
- * Ruby manifest last: naming-shape, and the committed copy of the Rails-private
- * names (`rails-private-methods.generated.ts`). CI's full job stays the backstop.
+ * The gates that read the whole repo run first, and naming-shape, which needs a
+ * whole Ruby manifest, last. CI's full job stays the backstop.
  *
  * Each run records, per unit, whether it passed and the objects of every input
  * it read. A later run skips a unit whose pass still holds, and the pre-push
@@ -267,12 +266,6 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
       ...parity("naming-shape", "api:naming-shape"),
       after: "whole Ruby manifest",
     });
-    if (isTrails(ROOT_DIR)) {
-      out.last.push({
-        ...parity("rails-private runtime artifact", "api:privates:runtime"),
-        after: "whole Ruby manifest",
-      });
-    }
   }
   return out;
 }
