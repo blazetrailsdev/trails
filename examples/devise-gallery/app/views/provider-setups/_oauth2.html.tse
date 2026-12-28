@@ -31,9 +31,9 @@
     <li>
       Add a <code>discord()</code> method to the callbacks controller, as
       <%= linkTo("Sign in with Developer", developerSignInPath()) %> has <code>developer()</code>.
-      Keep <code>auth.uid</code>, which never changes, as the <code>uid</code>. Take only the email from
-      <code>auth.info.email</code>, and refuse the sign-in if it is null: the strategy leaves out an
-      address that Discord has not verified.
+      Find the account by <code>auth.uid</code>, which never changes, and save it with a new one.
+      Refuse a new account if <code>auth.info.email</code> is null: the strategy leaves out an address
+      that Discord has not verified.
     </li>
   </ol>
 <% }); %>
