@@ -7,6 +7,7 @@
   "scripts": {
     "build": "node scripts/tzinfo-data.mjs && pnpm -C packages/libxml2-wasm build && tsc --build && node scripts/build-templates.mjs && pnpm -C packages/app-parity build",
     "compat:fuzz": "tsx packages/ruby-compat/fuzz/cli.ts",
+    "fuzz:msgpack": "tsx --import ./packages/activerecord/test/support/msgpack-parity.ts packages/msgpack/parity/run.ts",
     "mail:parsers": "pnpm tsx scripts/mail-parsers/generate.ts",
     "tasks": "scripts/tasks/tasks.sh",
     "release:bootstrap": "scripts/release/bootstrap-packages.sh",

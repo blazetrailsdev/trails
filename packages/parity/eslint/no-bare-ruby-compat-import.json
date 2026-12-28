@@ -49,6 +49,7 @@
   "omniauth-google-oauth2",
   "omniauth-oauth2",
   "omniauth-openid",
+  "omniauth-openid-connect",
   "omniauth-rails-csrf-protection",
   "omniauth-saml",
   "paper-trail",

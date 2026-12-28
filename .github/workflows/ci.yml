@@ -1010,6 +1010,7 @@ jobs:
           packages/omniauth
           packages/omniauth-rails-csrf-protection
           packages/omniauth-openid
+          packages/omniauth-openid-connect
           packages/omniauth-saml
           packages/omniauth-auth0
           packages/omniauth-gitlab
@@ -1450,6 +1451,7 @@ jobs:
           packages/omniauth
           packages/omniauth-rails-csrf-protection
           packages/omniauth-openid
+          packages/omniauth-openid-connect
           packages/omniauth-saml
           packages/omniauth-auth0
           packages/omniauth-gitlab

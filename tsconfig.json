@@ -99,6 +99,8 @@
     { "path": "packages/omniauth-rails-csrf-protection/tsconfig.test.json" },
     { "path": "packages/omniauth-openid" },
     { "path": "packages/omniauth-openid/tsconfig.test.json" },
+    { "path": "packages/omniauth-openid-connect" },
+    { "path": "packages/omniauth-openid-connect/tsconfig.test.json" },
     { "path": "packages/omniauth-saml" },
     { "path": "packages/omniauth-saml/tsconfig.test.json" },
     { "path": "packages/omniauth-auth0" },
