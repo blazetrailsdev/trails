@@ -743,7 +743,9 @@ const consoleScope: Record<string, unknown> = {};
 async function evaluate(code: string): Promise<unknown> {
   if (!app) throw new Error("the application is not running");
   const scope: Record<string, unknown> = { Trails, Base, DatabaseTasks };
-  for (const path of Object.keys(vfs.files()).filter((p) => /^\/app\/models\/.*\.ts$/.test(p))) {
+  for (const path of Object.keys(vfs.files()).filter((p) =>
+    /^\/app\/models\/(?!.*\.d\.ts$).*\.ts$/.test(p),
+  )) {
     Object.assign(scope, await import(`${moduleBase}${path.slice(1)}`));
   }
   scope.__scope = consoleScope;

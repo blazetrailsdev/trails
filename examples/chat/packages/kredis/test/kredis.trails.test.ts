@@ -1,9 +1,53 @@
 import { describe, expect, it } from "vitest";
 import { include, Notifications, type Extended } from "@blazetrails/activesupport";
-import { BaseError, type Redis } from "@blazetrails/redis";
+import { BaseError, Redis } from "@blazetrails/redis";
+import { includedModules } from "@blazetrails/ruby-compat/include";
 import { Attributes, Kredis, Types } from "../lib/kredis.js";
 import type { Scalar } from "../lib/types/scalar.js";
 import "./test-helper.js";
+
+class RecordingRedis extends Redis {
+  sent: unknown[] = [];
+
+  override sendCommand<T>(command: unknown[]): Promise<T> {
+    this.sent.push(command);
+    return Promise.resolve(null as T);
+  }
+
+  override sendBlockingCommand<T>(command: unknown[]): Promise<T> {
+    return this.sendCommand(command);
+  }
+}
+
+const HASH_IN_OPTIONAL_POSITIONAL = [
+  "bitcount",
+  "bitpos",
+  "geodist",
+  "hrandfield",
+  "jsonArrlen",
+  "jsonClear",
+  "jsonDebugMemory",
+  "jsonDel",
+  "jsonForget",
+  "jsonObjkeys",
+  "jsonObjlen",
+  "jsonStrlen",
+  "jsonType",
+  "srandmember",
+  "xgroup",
+  "xinfo",
+];
+
+function commandNames(): string[] {
+  return includedModules(Redis)
+    .flatMap((mod) => Object.keys(mod as object))
+    .filter(
+      (name) =>
+        /^[a-z]/.test(name) &&
+        !Object.hasOwn(Types.Proxy.prototype, name) &&
+        name !== "methodMissing",
+    );
+}
 
 describe("Kredis over Redis", () => {
   it("keeps each concurrent multi on its own pipeline", async () => {
@@ -104,6 +148,93 @@ describe("Kredis over Redis", () => {
       "DEL kredis-test:mykey  ",
       'SET kredis-test:mykey ["one"] {:nx=>true}',
     ]);
+  });
+
+  it("logs a hash as an argument or as keywords where the redis command does", async () => {
+    const messages: unknown[] = [];
+    const subscriber = Notifications.subscribe("proxy.kredis", (event: { payload: unknown }) => {
+      messages.push((event.payload as { message: string }).message);
+    });
+    try {
+      const proxy = new Types.Proxy(new RecordingRedis(), "mykey");
+      await proxy.xadd({ a: "1" });
+      await proxy.xadd({ a: "1" }, { maxlen: 5 });
+      await proxy.jsonSet("$", { a: 1 });
+      await proxy.jsonSet("$", { a: 1 }, { nx: true });
+      await proxy.jsonMerge("$", { a: 1 });
+      await proxy.vsetattr("el", { a: 1, b: "" });
+      await proxy.jsonArrappend("$", { a: 1 });
+      await proxy.jsonArrappend("$", { a: 1 }, { raw: true });
+      await proxy.jsonArrappend("$", { raw: "text" });
+      await proxy.jsonArrindex("$", { a: 1 }, { start: 1 });
+      await proxy.jsonArrinsert("$", 0, { a: 1 });
+      await proxy.jsonArrinsert("$", 0, "1", { raw: true });
+      await proxy.jsonMset("$", { a: 1 });
+      await proxy.jsonMset("$", { a: 1 }, { raw: true });
+      await proxy.hset({ a: "1" });
+      await proxy.hsetex({ a: "1" });
+      await proxy.hsetex({ a: "1" }, { ex: 5 });
+      await proxy.mappedHmset({ a: "1" });
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
+
+    expect(messages).toEqual([
+      'XADD mykey [{"a"=>"1"}] ',
+      'XADD mykey [{"a"=>"1"}] {:maxlen=>5}',
+      'JSON_SET mykey ["$", {"a"=>1}] ',
+      'JSON_SET mykey ["$", {"a"=>1}] {:nx=>true}',
+      'JSON_MERGE mykey ["$", {"a"=>1}] ',
+      'VSETATTR mykey ["el", {"a"=>1, "b"=>""}] ',
+      'JSON_ARRAPPEND mykey ["$", {"a"=>1}] ',
+      'JSON_ARRAPPEND mykey ["$", {"a"=>1}] {:raw=>true}',
+      'JSON_ARRAPPEND mykey ["$", {"raw"=>"text"}] ',
+      'JSON_ARRINDEX mykey ["$", {"a"=>1}] {:start=>1}',
+      'JSON_ARRINSERT mykey ["$", 0, {"a"=>1}] ',
+      'JSON_ARRINSERT mykey ["$", 0, "1"] {:raw=>true}',
+      'JSON_MSET mykey ["$", {"a"=>1}] ',
+      'JSON_MSET mykey ["$", {"a"=>1}] {:raw=>true}',
+      'HSET mykey [{"a"=>"1"}] ',
+      'HSETEX mykey [{"a"=>"1"}] ',
+      'HSETEX mykey [{"a"=>"1"}] {:ex=>5}',
+      'MAPPED_HMSET mykey [{"a"=>"1"}] ',
+    ]);
+  });
+
+  it("splits a trailing hash as every redis command does", async () => {
+    const redis = new RecordingRedis();
+    const proxy = new Types.Proxy(redis, "mykey");
+    const wrong = new Set<string>();
+    let args = 0;
+    let keywords = 0;
+
+    for (const name of commandNames()) {
+      for (let size = 0; size <= 8; size++) {
+        const values = [...Array(size).fill("1"), { zz: "9" }];
+        redis.sent = [];
+        let hash: "argument" | "keywords" | null = null;
+        try {
+          await (redis as unknown as Record<string, (...args: unknown[]) => unknown>)[name](
+            "mykey",
+            ...values,
+          );
+        } catch (error) {
+          if (/unknown keyword/.test((error as Error).message)) hash = "keywords";
+        }
+        if (hash === null && /zz/.test(JSON.stringify(redis.sent))) hash = "argument";
+        if (hash === null) continue;
+
+        if (hash === "argument") args++;
+        else keywords++;
+        const { message } = proxy.logMessage(name, ...values);
+        const logged = message.endsWith(' {:zz=>"9"}') ? "keywords" : "argument";
+        if (logged !== hash) wrong.add(name);
+      }
+    }
+
+    expect([...wrong].sort()).toEqual(HASH_IN_OPTIONAL_POSITIONAL);
+    expect(args).toBeGreaterThan(100);
+    expect(keywords).toBeGreaterThan(50);
   });
 
   it("shares one connection between concurrent first uses", async () => {
