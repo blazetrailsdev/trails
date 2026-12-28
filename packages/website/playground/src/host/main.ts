@@ -11,6 +11,7 @@ import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
 import type { CheckResult } from "./type-check.worker.ts";
 import { shareApp } from "./share.ts";
+import { type Changes, WriteQueue } from "./write-queue.ts";
 
 const EXAMPLE_KEY = "trails-browser:example";
 const linked = new URLSearchParams(location.hash.slice(1));
@@ -143,12 +144,18 @@ document.documentElement.dataset.started = "";
 const tabId = crypto.randomUUID().slice(0, 8);
 /** A read-only mirror of the app's files: the runtime is the image's only writer. */
 let files: Record<string, string> = {};
-let pending: Record<string, string | null> = {};
-let inflight: Record<string, string | null> = {};
 let mirrored = false;
 const waitingForRuntime: (() => void)[] = [];
 let listening = false;
-let writes: Promise<unknown> = Promise.resolve();
+const writes = new WriteQueue((batch) =>
+  ask<{ files: Record<string, string> }>("host:write", { files: batch }).then(
+    ({ files: list }) => mirror(list),
+    (e: unknown) => {
+      log("warn", `The edit was not saved yet: ${String(e)}`);
+      throw e;
+    },
+  ),
+);
 let legacy: {
   db?: Uint8Array;
   files?: Record<string, string>;
@@ -519,42 +526,23 @@ addEventListener("hashchange", () => {
 });
 
 /** Sends edits, creates, renames and deletes to the runtime, which writes them into the image. */
-function write(changes: Record<string, string | null>): void {
+function write(changes: Changes): void {
   for (const [path, text] of Object.entries(changes)) {
     if (text === null) delete files[path];
     else files[path] = text;
   }
-  pending = { ...pending, ...changes };
+  writes.add(changes);
   flushWrites();
   if (typeChecking) checkTypes();
 }
 
 function flushWrites(): void {
-  if (!listening || !Object.keys(pending).length) return;
-  const batch = pending;
-  pending = {};
-  inflight = { ...inflight, ...batch };
-  writes = ask<{ files: Record<string, string> }>("host:write", { files: batch }).then(
-    ({ files: list }) => {
-      for (const path of Object.keys(batch))
-        if (inflight[path] === batch[path]) delete inflight[path];
-      mirror(list);
-    },
-    (e: unknown) => {
-      for (const path of Object.keys(batch))
-        if (inflight[path] === batch[path]) delete inflight[path];
-      pending = { ...batch, ...pending };
-      log("warn", `The edit was not saved yet: ${String(e)}`);
-    },
-  );
+  if (listening) writes.flush();
 }
 
 function mirror(list: Record<string, string>): void {
   files = { ...list };
-  for (const [path, text] of Object.entries({ ...inflight, ...pending })) {
-    if (text === null) delete files[path];
-    else files[path] = text;
-  }
+  writes.applyTo(files);
   keepFiles();
   renderTree();
 }
@@ -571,13 +559,16 @@ function afterWrites(fn: () => void): void {
     return;
   }
   flushWrites();
-  writes.then(fn, fn);
+  writes.settled().then(fn, fn);
 }
 
 const hinted = new Set<string>();
 let restartTimer: ReturnType<typeof setTimeout> | undefined;
 function edited(value: string): void {
   write({ [current]: value });
+  restartAfterEdit();
+}
+function restartAfterEdit(): void {
   clearTimeout(restartTimer);
   if (current.startsWith("/db/migrate/")) {
     if (hinted.has(current)) return;
@@ -765,11 +756,41 @@ $("rename-file").onclick = () => {
 $("delete-file").onclick = () => {
   const path = current;
   askToConfirm(`Delete ${path}?`, "The file is removed from this app.", "Delete file", () => {
+    const text = files[path];
     write({ [path]: null });
     open(Object.keys(files).sort()[0]);
     restart();
+    offerUndo(path, text);
   });
 };
+
+const UNDO_MS = 10_000;
+const undoToast = $("undo");
+let undoTimer: ReturnType<typeof setTimeout> | undefined;
+function hideUndoLater(): void {
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => undoToast.replaceChildren(), UNDO_MS);
+}
+function offerUndo(path: string, text: string): void {
+  const message = document.createElement("span");
+  message.textContent = `Deleted ${path}`;
+  const undo = document.createElement("button");
+  undo.textContent = "Undo";
+  undo.onclick = () => {
+    clearTimeout(undoTimer);
+    undoToast.replaceChildren();
+    if (path in files) return log("warn", `${path} exists again, so the delete was not undone.`);
+    write({ [path]: text });
+    open(path);
+    code?.focus();
+    restartAfterEdit();
+  };
+  undoToast.replaceChildren(message, undo);
+  hideUndoLater();
+}
+for (const event of ["pointerenter", "focusin"])
+  undoToast.addEventListener(event, () => clearTimeout(undoTimer));
+for (const event of ["pointerleave", "focusout"]) undoToast.addEventListener(event, hideUndoLater);
 
 const previewPath = `${import.meta.env.BASE_URL}preview/${tabId}`;
 
@@ -1260,6 +1281,7 @@ addEventListener("message", (event: MessageEvent) => {
         if (line && current === linked.get("file")) openAt(current, line);
         if (code || !wide.matches) linked.delete("line");
       }
+      bootedBeforeWrites = writes.hasPending;
       flushWrites();
       for (const run of waitingForRuntime.splice(0)) run();
       if (!apps.length) loadApps();
@@ -1304,6 +1326,12 @@ addEventListener("message", (event: MessageEvent) => {
         retryTimer = setTimeout(restart, 1000, true);
         break;
       }
+      if (bootedBeforeWrites && bootAttempt < BOOT_ATTEMPTS) {
+        bootAttempt++;
+        log("system", "— starting again with the edits made while the app was starting —");
+        restart(true);
+        break;
+      }
       bootAttempt = 1;
       setStatus("Boot failed");
       if (waitingForRuntime.length && !listening) {
@@ -1335,6 +1363,8 @@ addEventListener("message", (event: MessageEvent) => {
 let bootQueued = false;
 let bootAttempt = 1;
 let bootReset = false;
+/** True when this boot read the image before the edits queued for it were written. */
+let bootedBeforeWrites = false;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let settleBoot = (): void => {};
 let booting = Promise.resolve();
@@ -1357,13 +1387,14 @@ function restart(retrying = false): void {
   const settled = Promise.race([booting, timeout]);
   if (session > 0 && !retrying && statusEl.dataset.state === "busy")
     log("system", "— waiting for the current start to finish before restarting —");
-  settled.then(() => writes).then(start, start);
+  settled.then(() => writes.settled()).then(start, start);
 }
 
 function boot(): void {
   booting = new Promise((resolve) => (settleBoot = resolve));
   session += 1;
   bootReset = false;
+  bootedBeforeWrites = false;
   log("system", `— starting trails (run ${session}) —`);
   setStatus("Starting…");
   for (const [, fail] of answers) fail({ error: "the app restarted" });
