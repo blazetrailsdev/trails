@@ -276,10 +276,6 @@ const guard = async (ctx) => {
   });
 };
 await guard(context);
-/**
- * Holds the messages of `smokeHeld.type` back from the editor. An init script, since Chromium calls
- * a window's `message` listeners in the order they were added, capturing or not.
- */
 await context.addInitScript(() => {
   const held = { type: null, events: [], releasing: false };
   globalThis.smokeHeld = held;
@@ -341,7 +337,6 @@ const confirmAndReboot = async () => {
   await page.locator("#confirm-dialog-ok").click();
   await rebootedFrom(before);
 };
-/** Restarts by hand and waits for that boot, which carries every edit made so far. */
 const restartWithEdits = async (whileWaiting) => {
   const before = await page.evaluate(() => {
     document.getElementById("run").click();

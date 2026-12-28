@@ -1363,7 +1363,6 @@ addEventListener("message", (event: MessageEvent) => {
 let bootQueued = false;
 let bootAttempt = 1;
 let bootReset = false;
-/** True when this boot read the image before the edits queued for it were written. */
 let bootedBeforeWrites = false;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let settleBoot = (): void => {};
