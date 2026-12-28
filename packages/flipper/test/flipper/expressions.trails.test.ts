@@ -108,6 +108,13 @@ describe("PercentageOfActors", () => {
       });
     expect([enabled(48.222), enabled(48.223)]).toEqual([false, true]);
   });
+
+  it("reads a false feature name as no name", () => {
+    const enabled = (percentage: number) =>
+      Expressions.PercentageOfActors.call("a", percentage, { context: { featureName: false } });
+    expect(enabled(50)).toBe(Expressions.PercentageOfActors.call("a", 50));
+    expect(enabled(50)).toBe(false);
+  });
 });
 
 describe("FeatureEnabled", () => {

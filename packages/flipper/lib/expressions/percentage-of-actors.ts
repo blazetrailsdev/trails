@@ -17,7 +17,7 @@ export class PercentageOfActors {
     checkArity(arguments.length - kwargs, 2, 2);
     if (!rbObjIsKindOf(percentage, rbCNumeric)) return false;
 
-    const prefix = context.featureName ?? "";
+    const prefix = context.featureName || "";
     return rbFSend(
       Zlib.crc32(`${rbObjAsString(prefix)}${stringValue(rbObjAsString(text))}`) %
         (100 * this.SCALING_FACTOR),
