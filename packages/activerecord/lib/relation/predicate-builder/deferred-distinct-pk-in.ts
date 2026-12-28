@@ -87,11 +87,11 @@ export class DeferredIdsNotIn extends Nodes.NotIn {
 const awaitingSchema = new WeakMap<object, typeof Base>();
 const coldModels = new Set<typeof Base>();
 
-const isColdModel = (klass: typeof Base): boolean => Object.keys(klass.columnsHash()).length === 0;
-
 /** @noRailsEquivalent PERMANENT */
 export function modelsAwaitingSchema(relation: { _values: unknown }): (typeof Base)[] {
-  for (const klass of coldModels) if (!isColdModel(klass)) coldModels.delete(klass);
+  for (const klass of coldModels) {
+    if (Object.keys(klass.columnsHash()).length > 0) coldModels.delete(klass);
+  }
   if (coldModels.size === 0) return [];
 
   const found = new Set<typeof Base>();
@@ -115,7 +115,7 @@ export function modelsAwaitingSchema(relation: { _values: unknown }): (typeof Ba
     }
   };
   visit(relation._values);
-  return [...found].filter(isColdModel);
+  return [...found].filter((klass) => coldModels.has(klass));
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -125,7 +125,8 @@ export function deferUntilSchemaLoads<V, T extends object>(
   value: V,
   build: (value: V) => T,
 ): T {
-  const isCold = (): boolean => table.hasColumn(columnName) === false && isColdModel(table.klass!);
+  const isCold = (): boolean =>
+    table.hasColumn(columnName) === false && Object.keys(table.klass!.columnsHash()).length === 0;
   if (!isCold()) return build(value);
 
   if (Array.isArray(value)) {
