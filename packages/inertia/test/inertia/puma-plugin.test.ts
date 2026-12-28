@@ -151,6 +151,16 @@ server.listen(${port}, '127.0.0.1', () => {
     }
   }
 
+  async function waitForPumaLog(text: string, { timeout = 10 } = {}): Promise<void> {
+    const deadline = Date.now() + timeout * 1000;
+    while (!pumaLog().includes(text)) {
+      if (Date.now() > deadline) {
+        throw new Error(`"${text}" not logged after ${timeout}s\nPuma log:\n${pumaLog()}`);
+      }
+      await rbFSleep(0.2);
+    }
+  }
+
   async function health(): Promise<{ code: string; body: Record<string, unknown> }> {
     const response = await HTTP.start("127.0.0.1", ssrPort, {}, (http) => http.get("/health"));
     const body = new TextDecoder().decode(response.body as Uint8Array);
@@ -230,6 +240,7 @@ server.listen(${port}, '127.0.0.1', () => {
       });
 
       await waitForPort(ssrPort, { timeout: 35 });
+      await waitForPumaLog("Inertia SSR: server ready");
 
       await shutdown();
 
@@ -247,6 +258,7 @@ server.listen(${port}, '127.0.0.1', () => {
         env: { INERTIA_SSR_URL: ssrUrl, INERTIA_SSR_BUNDLE: writeSsrBundle() },
       });
       await waitForPort(ssrPort, { timeout: 35 });
+      await waitForPumaLog("Inertia SSR: server ready");
 
       await shutdown();
 
