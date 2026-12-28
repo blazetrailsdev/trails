@@ -26,13 +26,17 @@ These are types only; the members exist at run time and do not reach the class's
 
 ## The site's compiler errors
 
-The home page shows the first of these two errors, and `/loves-rails` shows both. They come from scratch edits of
-this app: a typo in `PostsController#publish`, and
-a `render` in the `PostMailer#published` email that passes `posts/byline` the wrong local. `hero/` holds the edited
-controller, the edited view and the error each reports (`hero/errors.json`), and the pages read all three from there.
-`pnpm check:hero` copies `app` twice, applies one edit to each copy, compiles it (the views build, then the
-model-aware type check, as `bin/trails build` runs them), maps the view's error back to its `.tse` line and column through the generated source map, and fails unless
-each copy reports exactly the error in `errors.json`. The CI Website job runs it after the build.
+The site shows three errors, each from a scratch edit of this app:
+
+- a typo in `PostsController#publish`, on the home page and `/loves-rails`;
+- a `render` in the `PostMailer#published` email that passes `posts/byline` the wrong local, on `/loves-rails`;
+- a typo in `app/javascript/feed.ts`, the frontend that calls the generated client, on `/is-js-native`.
+
+`hero/` holds the edited files and the error each reports (`hero/errors.json`), and the pages read both from there.
+`pnpm check:hero` copies `app`, applies the edits, compiles it (the views build, then the model-aware type check, as
+`bin/trails build` runs them), maps the view's error back to its `.tse` line and column through the generated source
+map, and fails unless each edited file reports exactly the error in `errors.json`. The CI Website job runs it after
+the build.
 
 ## The generated OpenAPI document and client
 

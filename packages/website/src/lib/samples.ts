@@ -58,16 +58,32 @@ function withError(
 }
 
 /**
- * An example file from the line starting with `from` through the next line at
- * its indentation starting with `to`, dedented. Throws when either is gone.
+ * An example file from the line starting with `from` through the first line, from
+ * there on, at its indentation starting with `to`, dedented, with each `mark`
+ * highlighted. Throws when any of them is gone.
  */
-export async function excerpt(file: string, lang: string, from: string, to: string) {
+export async function excerpt(file: string, lang: string, from: string, to: string, mark = "") {
   const all = (await fs.readFile(path.join(EXAMPLE_ROOT, file), "utf8")).trimEnd().split("\n");
   const start = all.findIndex((l) => l.trimStart().startsWith(from));
   if (start === -1) throw new Error(`${EXAMPLE}/${file} has no line starting ${from}`);
   const indent = all[start].length - all[start].trimStart().length;
-  const end = all.findIndex((l, i) => i > start && l.startsWith(" ".repeat(indent) + to));
+  const end = all.findIndex((l, i) => i >= start && l.startsWith(" ".repeat(indent) + to));
   if (end === -1) throw new Error(`${EXAMPLE}/${file} has no line starting ${to} after ${from}`);
-  const code = all.slice(start, end + 1).map((l) => l.slice(indent));
-  return codeToHtml(code.join("\n"), { lang, theme: "github-dark" });
+  const code = all
+    .slice(start, end + 1)
+    .map((l) => l.slice(indent))
+    .join("\n");
+  const marks = mark === "" ? [] : [...code.matchAll(new RegExp(RegExp.escape(mark), "g"))];
+  if (mark !== "" && marks.length === 0) {
+    throw new Error(`${EXAMPLE}/${file} has no ${mark} between ${from} and ${to}`);
+  }
+  return codeToHtml(code, {
+    lang,
+    theme: "github-dark",
+    decorations: marks.map((m) => ({
+      start: m.index,
+      end: m.index + mark.length,
+      properties: { class: "mark" },
+    })),
+  });
 }
