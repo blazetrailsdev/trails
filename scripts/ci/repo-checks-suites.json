@@ -1,6 +1,7 @@
 {
   "tree": [
     "eslint/canonical-catalogue-sources.test.mjs",
+    "eslint/no-colon-test-in-data-positions.test.mjs",
     "eslint/no-internal-canonical-loaders.test.mjs",
     "eslint/no-load-schema-with-stubbed-ddl.test.mjs",
     "eslint/ruby-compat-native-form-tag.test.mjs",
