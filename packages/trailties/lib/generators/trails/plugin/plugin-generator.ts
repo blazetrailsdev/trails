@@ -568,7 +568,6 @@ export class PluginGenerator extends AppBase {
     return this.options.api;
   }
 
-  /** @internal */
   static banner(): string {
     return `trails plugin new ${(this as unknown as ThorClass)
       .arguments()

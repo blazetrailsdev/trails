@@ -161,10 +161,7 @@ export class Engine extends Trailtie {
     return undefined;
   }
 
-  /**
-   * @inventedArm resolveTsThenJs — PERMANENT
-   * @internal
-   */
+  /** @inventedArm resolveTsThenJs — PERMANENT */
   static findRootWithFlag(
     flag: string,
     rootPath: string | undefined,
