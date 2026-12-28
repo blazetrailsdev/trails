@@ -18,9 +18,5 @@
     "ruby-saml/xml-security.ts::BaseDocument",
     "ruby-saml/xml-security.ts::SecurityDocument",
     "ruby-saml/xml-security.ts::SignedDocument"
-  ],
-  "unwalked": [],
-  "residue": {
-    "omniauth/strategies/saml/validation-error.ts::ValidationError": "OmniAuth::Strategies::SAML::ValidationError"
-  }
+  ]
 }

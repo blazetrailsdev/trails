@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { derivedConstantPath } from "../../lib/api-compare/constant-table.js";
 import { sourceDigest, sourceDigestPath } from "../../lib/api-compare/build-freshness.js";
 import {
   baseRecords,
@@ -11,62 +12,73 @@ import {
   isReceipted,
   keptResidue,
   neededUnits,
+  renderClassPaths,
   renderSeatBlock,
   packageArgs,
   requireTsManifest,
   runNode,
   seatedRows,
   tabledPaths,
+  tableRows,
   splitKey,
   unreceiptedExclusions,
+  walkDifferences,
   walkedClassPaths,
   withSeatBlock,
   writeSeatBlocks,
+  type ConstantResidue,
 } from "../../lib/api-compare/class-paths.js";
 
-const empty = { excluded: [], unwalked: [], residue: {} };
+const empty: ConstantResidue = { excluded: [] };
 const keyed = (entries: { file: string; tsName: string; fqn: string }[]) =>
   new Map(entries.map((e) => [`${e.file}::${e.tsName}`, e.fqn]));
 
 describe("walkedClassPaths", () => {
-  it("writes each walked export not excluded, with the residue path over the derived one", async () => {
-    const byKey = keyed(
-      await walkedClassPaths("globalid", {
-        ...empty,
-        excluded: ["locator.ts::BaseLocator"],
-        residue: { "locator.ts::UnscopedLocator": "GlobalID::Locator::Renamed" },
-      }),
+  const walk = async (record: Partial<ConstantResidue>, tabled: Record<string, string>) =>
+    keyed(
+      await walkedClassPaths("globalid", { ...empty, ...record }, new Map(Object.entries(tabled))),
+    );
+
+  it("takes a tabled class's path from its row, and derives one for a class no table holds", async () => {
+    const byKey = await walk(
+      { excluded: ["locator.ts::BaseLocator"] },
+      { "locator.ts::UnscopedLocator": "GlobalID::Locator::Renamed" },
     );
     expect(byKey.has("locator.ts::BaseLocator")).toBe(false);
     expect(byKey.get("locator.ts::UnscopedLocator")).toBe("GlobalID::Locator::Renamed");
+    expect((await walk({}, {})).get("locator.ts::UnscopedLocator")).toBe(
+      "GlobalID::Locator::UnscopedLocator",
+    );
   });
 
-  it("writes an unwalked member at its derived path", async () => {
-    const byKey = keyed(
-      await walkedClassPaths("globalid", { ...empty, unwalked: ["locator.ts::Locator.Inner"] }),
-    );
+  it("keeps a tabled member the walk does not reach", async () => {
+    const byKey = await walk({}, { "locator.ts::Locator.Inner": "GlobalID::Locator::Inner" });
     expect(byKey.get("locator.ts::Locator.Inner")).toBe("GlobalID::Locator::Inner");
   });
 
-  it("raises on an unwalked member with no derived path", async () => {
-    await expect(
-      walkedClassPaths("mail", { ...empty, unwalked: ["encodings/7bit.ts::SevenBit"] }),
-    ).rejects.toThrow("has no derived path");
+  it("drops the row of a class deleted, renamed, or moved to another file", async () => {
+    const moved = { "old-locator.ts::UnscopedLocator": "GlobalID::Locator::UnscopedLocator" };
+    const gone = {
+      "locator.ts::Gone": "GlobalID::Gone",
+      "locator.ts::Gone.In": "GlobalID::Gone::In",
+    };
+    const byKey = await walk({}, { ...moved, ...gone });
+    expect([...byKey.keys()].filter((key) => /Gone|old-locator/.test(key))).toEqual([]);
+    expect(byKey.get("locator.ts::UnscopedLocator")).toBe("GlobalID::Locator::UnscopedLocator");
   });
 
-  it("drops a row in a file outside every entry graph", async () => {
-    const byKey = keyed(
-      await walkedClassPaths("globalid", { ...empty, residue: { "nowhere.ts::Nope": "Nope" } }),
-    );
-    expect(byKey.has("nowhere.ts::Nope")).toBe(false);
+  it("seats a kept class though it is excluded", async () => {
+    const key = "locator.ts::BaseLocator";
+    const byKey = await walk({ excluded: [key], kept: { [key]: "GlobalID::Kept" } }, {});
+    expect(byKey.get(key)).toBe("GlobalID::Kept");
   });
 
-  it("round-trips the record constantResidue writes", async () => {
-    const entries = await walkedClassPaths("globalid", empty);
-    const kept = entries.filter((e) => e.tsName !== "BaseLocator");
-    const record = await constantResidue("globalid", kept);
-    expect(record.excluded).toContain("locator.ts::BaseLocator");
-    expect(keyed(await walkedClassPaths("globalid", record))).toEqual(keyed(kept));
+  it("writes the rows constantResidue recorded against", async () => {
+    const entries = await walkedClassPaths("globalid", empty, new Map());
+    const paired = entries.filter((e) => e.tsName !== "BaseLocator");
+    const record = await constantResidue("globalid", paired);
+    expect(record).toEqual({ excluded: ["locator.ts::BaseLocator"] });
+    expect(keyed(await walkedClassPaths("globalid", record, keyed(paired)))).toEqual(keyed(paired));
   });
 
   it("leaves a walked export no table can seat out of excluded", async () => {
@@ -79,15 +91,14 @@ describe("walkedClassPaths", () => {
 });
 
 describe("walkedClassPaths placement", () => {
+  const place = async (dir: string, key: string, fqn: string) =>
+    (await walkedClassPaths(dir, empty, new Map([[key, fqn]]))).find(
+      (e) => `${e.file}::${e.tsName}` === key,
+    );
+
   it("writes a self-namespace module as a namespace row with no table", async () => {
     const key = "core-ext/date-and-time/calculations.ts::Calculations";
-    const row = (
-      await walkedClassPaths("activesupport", {
-        ...empty,
-        residue: { [key]: "DateAndTime::Calculations" },
-      })
-    ).find((e) => `${e.file}::${e.tsName}` === key);
-    expect(row).toEqual({
+    expect(await place("activesupport", key, "DateAndTime::Calculations")).toEqual({
       file: "core-ext/date-and-time/calculations.ts",
       tsName: "Calculations",
       fqn: "DateAndTime::Calculations",
@@ -97,16 +108,11 @@ describe("walkedClassPaths placement", () => {
 
   it("writes a lazy-dir self-namespace module into its own table", async () => {
     const key = "connection-adapters/sqlite3/quoting.ts::Quoting";
-    const row = (
-      await walkedClassPaths("activerecord", {
-        ...empty,
-        residue: { [key]: "ActiveRecord::ConnectionAdapters::SQLite3::Quoting" },
-      })
-    ).find((e) => `${e.file}::${e.tsName}` === key);
-    expect(row).toEqual({
+    const fqn = "ActiveRecord::ConnectionAdapters::SQLite3::Quoting";
+    expect(await place("activerecord", key, fqn)).toEqual({
       file: "connection-adapters/sqlite3/quoting.ts",
       tsName: "Quoting",
-      fqn: "ActiveRecord::ConnectionAdapters::SQLite3::Quoting",
+      fqn,
       namespace: true,
       excluded: true,
       table: "constants.sqlite3-quoting.generated.ts",
@@ -114,10 +120,44 @@ describe("walkedClassPaths placement", () => {
   });
 
   it("drops a row in a tsconfig-excluded directory", async () => {
-    const byKey = keyed(
-      await walkedClassPaths("actionview", { ...empty, residue: { "test-helpers/x.ts::X": "X" } }),
+    expect(await place("actionview", "test-helpers/x.ts::X", "X")).toBeUndefined();
+  });
+});
+
+describe("tableRows", () => {
+  const entries = [
+    { file: "a/b-c.ts", tsName: "Foo", fqn: "A::Foo" },
+    { file: "a/b-c.ts", tsName: "Foo.Bar", fqn: "A::Foo::Bar" },
+    { file: "a/b-c.ts", tsName: "BC", fqn: "A::BC", namespace: true },
+  ];
+
+  it("reads back the rows a table renders", () => {
+    const text = renderClassPaths(entries);
+    expect(tableRows([{ file: "constants.generated.ts", text }])).toEqual(keyed(entries));
+  });
+
+  it("reads back the rows a seat block renders, and a zero-import module's under its own file", () => {
+    const source =
+      'import * as Self from "./b-c.js";\nimport * as Autoload from "../dependencies/autoload.js";\n';
+    const moved = { file: "a/b-c.ts", tsName: "Autoload.Zero", fqn: "A::Zero" };
+    const text = source + renderSeatBlock([...entries, moved], source, "a/b-c.ts");
+    expect(tableRows([{ file: "a/b-c.ts", text }])).toEqual(
+      new Map([...keyed(entries), ["dependencies/autoload.ts::Zero", "A::Zero"]]),
     );
-    expect(byKey.has("test-helpers/x.ts::X")).toBe(false);
+  });
+});
+
+describe("walkDifferences", () => {
+  it("reds a path hand-edited in a table, which the pairing does not give", async () => {
+    const paired = await walkedClassPaths("globalid", empty, new Map());
+    const edited = new Map([...keyed(paired), ["locator.ts::UnscopedLocator", "GlobalID::Edited"]]);
+    const walk = async (tabled: Map<string, string>) =>
+      walkDifferences("globalid", paired, await walkedClassPaths("globalid", empty, tabled));
+    expect(await walk(keyed(paired))).toEqual([]);
+    const lines = await walk(edited);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^globalid: walk misses .*GlobalID::Locator::UnscopedLocator/);
+    expect(lines[1]).toMatch(/^globalid: walk invents .*GlobalID::Edited/);
   });
 });
 
@@ -156,6 +196,12 @@ describe("collectClassPaths on an excluded Ruby file", () => {
   it("pairs a class trails ports at its mirrored path", async () => {
     const byKey = await collect("Dalli::Protocol::ConnectionManager");
     expect(byKey.get(key)).toBe("Dalli::Protocol::ConnectionManager");
+  });
+
+  it("gives a new class its Ruby path where the layout derives another", async () => {
+    const fqn = "Dalli::ConnectionManager";
+    expect(await derivedConstantPath("dalli", ...splitKey(key))).not.toBe(fqn);
+    expect((await collect(fqn)).get(key)).toBe(fqn);
   });
 
   it("skips a class trails does not port there", async () => {
@@ -224,16 +270,13 @@ describe("unreceiptedExclusions", () => {
     ]);
   });
 
-  it("starts a package with no base record from an empty list", async () => {
+  it("starts a package new to the record from an empty list", async () => {
     expect(await unreceiptedExclusions("globalid", record, undefined)).toEqual(record.excluded);
   });
 
   it("keeps a base key moved by a token rename", async () => {
     const key = "generators/trails/app/app-generator.ts::AppGenerator";
-    const base = {
-      ...empty,
-      excluded: ["generators/rails/app/app-generator.ts::AppGenerator"],
-    };
+    const base = { excluded: ["generators/rails/app/app-generator.ts::AppGenerator"] };
     expect(await unreceiptedExclusions("trailties", { ...empty, excluded: [key] }, base)).toEqual(
       [],
     );

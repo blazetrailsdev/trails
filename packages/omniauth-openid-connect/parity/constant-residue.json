@@ -30,12 +30,5 @@
     "openid-connect/user-info.ts::UserInfo",
     "rack-oauth2/client.ts::Client",
     "rack-oauth2/client.ts::ClientError"
-  ],
-  "unwalked": [],
-  "residue": {
-    "omniauth/openid-connect/errors.ts::Error": "OmniAuth::OpenIDConnect::Error",
-    "omniauth/openid-connect/errors.ts::MissingCodeError": "OmniAuth::OpenIDConnect::MissingCodeError",
-    "omniauth/openid-connect/errors.ts::MissingIdTokenError": "OmniAuth::OpenIDConnect::MissingIdTokenError",
-    "omniauth/strategies/openid-connect.ts::CallbackError": "OmniAuth::Strategies::OpenIDConnect::CallbackError"
-  }
+  ]
 }

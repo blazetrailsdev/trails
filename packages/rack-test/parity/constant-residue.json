@@ -1,5 +1,0 @@
-{
-  "excluded": [],
-  "unwalked": ["methods.ts::Methods", "utils.ts::Utils"],
-  "residue": { "test.ts::Test": "Rack::Test" }
-}

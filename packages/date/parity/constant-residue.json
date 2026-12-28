@@ -6,7 +6,5 @@
     "date.ts::SubMinuteOffsetZonedDateTime",
     "time.ts::Time",
     "time.ts::Timezone"
-  ],
-  "unwalked": [],
-  "residue": { "date.ts::DateInfinity": "Date::Infinity" }
+  ]
 }

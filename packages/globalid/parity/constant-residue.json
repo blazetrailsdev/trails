@@ -1,10 +1,1 @@
-{
-  "excluded": ["global-id.ts::GlobalID", "signed-global-id.ts::SignedGlobalID"],
-  "unwalked": [],
-  "residue": {
-    "signed-global-id.ts::ExpiredMessage": "SignedGlobalID::ExpiredMessage",
-    "uri/gid.ts::GID": "URI::GID",
-    "uri/gid.ts::InvalidModelIdError": "URI::GID::InvalidModelIdError",
-    "uri/gid.ts::MissingModelIdError": "URI::GID::MissingModelIdError"
-  }
-}
+{ "excluded": ["global-id.ts::GlobalID", "signed-global-id.ts::SignedGlobalID"] }

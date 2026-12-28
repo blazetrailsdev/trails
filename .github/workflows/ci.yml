@@ -2920,9 +2920,9 @@ jobs:
           git --no-pager diff -- "$baseline" "$mark"
           exit 1
       - name: Class-path table gate
-        # RFC 0213. Each package's src/constants.generated.ts is written from
-        # the walk and its parity/constant-residue.json by `pnpm parity:class-paths`; this
-        # cross-checks both against the rails-api.json pairing. A stale table or
+        # RFC 0213. `pnpm parity:class-paths` writes each package's
+        # src/constants.generated.ts and parity/constant-residue.json from the
+        # rails-api.json pairing; this checks both against it. A stale table or
         # record, a paired class no table can import, or a generated path that
         # disagrees with a const_set-bound one is red. `excluded` only shrinks
         # against that package's record at the merge-base with origin/main, fetched by

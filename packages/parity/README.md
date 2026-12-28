@@ -15,7 +15,8 @@ stays in the repository's root `eslint/`.
 working directory, never on the one this package sits in. The config names
 where output goes (`outputDirs`) and which Ruby files nothing ports
 (`unportedFiles`); omitted, output is `parity/output/<tool>`. `parity:class-paths`
-keeps each package's record in `constant-residue.json` in its `parity/` directory.
+records the exports of a package that no Ruby constant answers in
+`constant-residue.json` in its `parity/` directory, and writes no file where there are none.
 `rubyCompatSubpathMap` names the JSON
 `no-node-builtins` reads for its fix; without it the fix imports the ruby-compat
 barrel. The rules read `eslintManifestDir`, and a process holding two configs reads
@@ -52,8 +53,8 @@ gem into `vendor/` and writes `vendor/sources.lock.json`; commit the lockfile an
 ignore the clone, `parity/output/` and `parity/eslint/rails-*.json`. Seed the
 registers under `parity/` once: each gate that lacks its mark names the file,
 `import-cycles` starts from `{ "edges": [] }`, and once `origin/main` holds a first
-commit, `tsc --build`, `parity api` and `parity class-paths --record` write
-`constant-residue.json`. After that they only shrink.
+commit, `tsc --build`, `parity api` and `parity class-paths --record` write the
+constant tables, and `constant-residue.json` if it has a row. After that they only shrink.
 
 **Hooks.** Copy the four files in [Git hooks](#git-hooks), and give lint-staged
 `"*": "parity control-bytes"`.

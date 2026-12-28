@@ -1,8 +1,1 @@
-{
-  "excluded": ["graphviz/graph-viz.ts::GraphViz"],
-  "unwalked": [],
-  "residue": {
-    "graphviz/graph.ts::Graph": "StateMachines::Graph",
-    "tasks/trailtie.ts::Trailtie": "StateMachines::Trailtie"
-  }
-}
+{ "excluded": ["graphviz/graph-viz.ts::GraphViz"] }

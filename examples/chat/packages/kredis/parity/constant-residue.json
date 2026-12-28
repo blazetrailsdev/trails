@@ -1,5 +1,1 @@
-{
-  "excluded": ["default-values.ts::DefaultValuesMethods"],
-  "unwalked": ["default-values.ts::DefaultValues"],
-  "residue": { "type/datetime.ts::DateTime": "Kredis::Type::DateTime" }
-}
+{ "excluded": ["default-values.ts::DefaultValuesMethods"] }

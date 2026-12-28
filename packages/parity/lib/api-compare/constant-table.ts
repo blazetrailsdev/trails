@@ -4,10 +4,9 @@
  * Ruby path is read off the tree by `Loader#cpath_expected_at`, whose segments
  * come from `cname_for` over an `Inflector`. A package's root namespace is its
  * `PACKAGE_LAYOUTS` row, and the loader is `Registry.loaderForPackage`'s.
- * Rails' framework gems are not Zeitwerk managed, so what a layout cannot say
- * is a row in its `parity/constant-residue.json`. That residue is too large for a
- * hand-kept override list (open question 3), so it keeps its `rails-api.json`
- * source.
+ * Rails' framework gems are not Zeitwerk managed, so a layout cannot give every
+ * path: `class-paths.ts` pairs each class through `rails-api.json`, and derives
+ * one here only for a class no table holds yet.
  */
 import * as path from "node:path";
 import ts from "typescript-5";

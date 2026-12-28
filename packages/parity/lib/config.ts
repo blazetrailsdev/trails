@@ -784,10 +784,8 @@ export type RegisteredPackage = Pick<ParityPackage, "name" | "tsRoot" | "registe
  * directory `dir`, which is the package's name in a one-gem repository.
  */
 export function constantResidueFile(dir: string, packages: readonly RegisteredPackage[]): string {
-  const pkg = packages.find((p) => {
-    const home = packageDir(p);
-    return (home === "." ? p.name : path.posix.basename(home)) === dir;
-  });
+  const dirOf = (home: string, name: string) => (home === "." ? name : path.posix.basename(home));
+  const pkg = packages.find((p) => dirOf(packageDir(p), p.name) === dir);
   if (pkg === undefined) throw new Error(`no parity package sits in ${dir}`);
   return path.posix.join(packageRegisterDir(pkg), "constant-residue.json");
 }

@@ -2,16 +2,5 @@
   "excluded": [
     "app/helpers/ember-trails-helper.ts::EmberTrailsHelper",
     "assets/app/helpers/ember-cli-trails-assets-helper.ts::EmberCliTrailsAssetsHelper"
-  ],
-  "unwalked": [],
-  "residue": {
-    "generators/ember/heroku/heroku-generator.ts::HerokuGenerator": "EmberCli::HerokuGenerator",
-    "generators/ember/init/init-generator.ts::InitGenerator": "EmberCli::InitGenerator",
-    "html-page/capture.ts::Block": "HtmlPage::Capture::Block",
-    "html-page/capture.ts::BlockWithoutArguments": "HtmlPage::Capture::BlockWithoutArguments",
-    "html-page/capture.ts::Capture": "HtmlPage::Capture",
-    "html-page/capture.ts::NullBlock": "HtmlPage::Capture::NullBlock",
-    "html-page/renderer.ts::Renderer": "HtmlPage::Renderer",
-    "terrapin/command-line.ts::CommandLine": "Terrapin::CommandLine"
-  }
+  ]
 }

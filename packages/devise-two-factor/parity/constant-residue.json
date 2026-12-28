@@ -1,9 +1,0 @@
-{
-  "excluded": [],
-  "unwalked": [],
-  "residue": {
-    "generators/devise-two-factor/devise-two-factor-generator.ts::DeviseTwoFactorGenerator": "DeviseTwoFactor::Generators::DeviseTwoFactorGenerator",
-    "models/two-factor-authenticatable.ts::ClassMethods": "Devise::Models::TwoFactorAuthenticatable::ClassMethods",
-    "models/two-factor-backupable.ts::ClassMethods": "Devise::Models::TwoFactorBackupable::ClassMethods"
-  }
-}

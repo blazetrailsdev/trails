@@ -1,7 +1,0 @@
-{
-  "excluded": [],
-  "unwalked": [],
-  "residue": {
-    "cors/resources/cors-misconfiguration-error.ts::CorsMisconfigurationError": "Rack::Cors::Resource::CorsMisconfigurationError"
-  }
-}

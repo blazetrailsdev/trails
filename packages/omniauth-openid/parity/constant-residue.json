@@ -15,11 +15,5 @@
     "rack/openid.ts::SRegResponse",
     "rack/openid.ts::SetupNeededResponse",
     "rack/openid.ts::SuccessResponse"
-  ],
-  "unwalked": [],
-  "residue": {
-    "omniauth/openid/version.ts::OpenID": "OmniAuth::OpenID",
-    "omniauth/openid/version.ts::Version": "OmniAuth::OpenID::Version",
-    "rack/openid.ts::OpenID": "Rack::OpenID"
-  }
+  ]
 }

@@ -1,9 +1,0 @@
-{
-  "excluded": [],
-  "unwalked": [],
-  "residue": {
-    "omniauth/facebook/signed-request.ts::Facebook": "OmniAuth::Facebook",
-    "omniauth/facebook/signed-request.ts::UnknownSignatureAlgorithmError": "OmniAuth::Facebook::SignedRequest::UnknownSignatureAlgorithmError",
-    "omniauth/strategies/facebook.ts::NoAuthorizationCodeError": "OmniAuth::Strategies::Facebook::NoAuthorizationCodeError"
-  }
-}

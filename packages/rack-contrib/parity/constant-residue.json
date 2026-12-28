@@ -12,11 +12,5 @@
     "ruby-prof/profile.ts::MethodInfo",
     "ruby-prof/profile.ts::Profile",
     "ruby-prof/profile.ts::Thread"
-  ],
-  "unwalked": [],
-  "residue": {
-    "contrib/cookies.ts::CookieJar": "Rack::Cookies::CookieJar",
-    "contrib/json-body-parser.ts::ParserError": "Rack::JSONBodyParser::ParserError",
-    "contrib/signals.ts::BodyWithCallback": "Rack::Signals::BodyWithCallback"
-  }
+  ]
 }

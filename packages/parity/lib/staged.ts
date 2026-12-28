@@ -203,7 +203,7 @@ const gate = (name: string): string =>
  * Regenerates and stages each generated file whose input the commit changes: the
  * outputs of the config's `hooks.generators`, and the
  * constant tables. An added or removed class, constant or namespace also changes
- * its package's `constant-residue.json`, whose pairing needs a current build. A generator that
+ * `constant-residue.json`, whose pairing needs a current build. A generator that
  * fails fails the commit and names its command. A vendored clone this
  * worktree lacks is linked before a generator that reads `vendor/`, or fails the commit
  * where the config names no `hooks.linkVendor`. Tables a convention or config change may stale in

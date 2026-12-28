@@ -1,7 +1,0 @@
-{
-  "excluded": [],
-  "unwalked": [],
-  "residue": {
-    "omniauth/strategies/oauth2.ts::CallbackError": "OmniAuth::Strategies::OAuth2::CallbackError"
-  }
-}

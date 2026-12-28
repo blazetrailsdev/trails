@@ -9,18 +9,19 @@
  * the `classpaths` a `const_set` or a module-eval seat wrote, and before
  * `klass.name`.
  *
- *   pnpm parity:class-paths           # rewrite each package's parity/constant-residue.json
- *                                     # from the pairing, then the tables from the walk
- *   pnpm parity:class-paths --walk    # rewrite the tables alone, for the commit hook: only
+ *   pnpm parity:class-paths           # rewrite the tables and each package's
+ *                                     # parity/constant-residue.json from the pairing
+ *   pnpm parity:class-paths --walk    # place the tables' rows again, for the commit hook: only
  *                                     # for a change that pairs no class differently
  *   pnpm parity:class-paths --check   # red on a stale table or record, or on a
  *                                     # generated path that disagrees with a seated one
  *   ... --package <pkg>               # one package directory, or that of one api-compare unit;
  *                                     # repeat it for several
  *
- * The rows are written from `walkConstants`, the package's `constant-residue.json` and
- * `rails-api.json`. Every run but `--walk` also pairs, which writes or checks the
- * record, so a write and the `--check` after it read one table. The pairing reads
+ * Every run but `--walk` writes or checks the rows the pairing gives, whatever the
+ * tables on disk say, then holds a `--walk` over the tables to the same rows. A
+ * `--walk` reads each path from those tables, and derives one with `walkConstants`
+ * for a class no table holds and no `constant-residue.json` excludes. The pairing reads
  * `rails-api.json` and `ts-api.json`, both required whole and
  * current: a class missing from either pairs with nothing, and the record would
  * exclude it. It is
@@ -28,6 +29,7 @@
  * `resolveTsClassForRuby` for the class, so a class gets a path exactly where
  * the inheritance check finds its counterpart.
  */
+import { globSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -42,7 +44,7 @@ import { isSourceUnported } from "@blazetrails/parity/unported-files";
 import { railsManifestIsStale } from "./build-freshness.js";
 import { loadLedgers, resolveRevisions } from "./bump-ledger.js";
 import { resolveTsClassForRuby } from "./compare.js";
-import { BRAND_RENAMES, derivedConstantPath, walkConstants } from "./constant-table.js";
+import { BRAND_RENAMES, walkConstants } from "./constant-table.js";
 import {
   APP_PACKAGE_ROOTS,
   DIR_TO_PACKAGES,
@@ -710,9 +712,9 @@ async function placement(dir: string) {
 
 /**
  * The tables' rows as the walk writes them (RFC 0213 § "Framework
- * constants"): every exported class `walkConstants` derives, less the
- * `excluded` ones no Ruby constant answers, with the record's `residue` paths
- * over the derived ones and its `unwalked` members at their derived path.
+ * constants"): each class `tabled` holds, at its path there, and each other
+ * exported class `walkConstants` derives, less the `excluded` ones no Ruby
+ * constant answers.
  */
 export function splitKey(key: string): [string, string] {
   const at = key.lastIndexOf("::");
@@ -723,19 +725,22 @@ export function splitKey(key: string): [string, string] {
 export async function walkedClassPaths(
   dir: string,
   record: ConstantResidue,
+  tabled: ReadonlyMap<string, string>,
 ): Promise<ClassPathEntry[]> {
   const rows = await walkConstants(dir);
   const answered = await rubyAnswered(dir);
   for (const [key, fqn] of rows) if (answered(key, fqn)) rows.delete(key);
-  for (const key of record.excluded) if (!Object.hasOwn(record.kept ?? {}, key)) rows.delete(key);
+  for (const [key, fqn] of tabled) rows.set(key, fqn);
+  for (const key of record.excluded) rows.delete(key);
   for (const [key, fqn] of Object.entries(record.kept ?? {})) rows.set(key, fqn);
-  for (const key of record.unwalked) {
-    const [file, tsName] = splitKey(key);
-    const fqn = await derivedConstantPath(dir, file, tsName);
-    if (fqn === null) throw new globalThis.Error(`${dir}: ${key} has no derived path`);
-    rows.set(key, fqn);
-  }
-  for (const [key, fqn] of Object.entries(record.residue)) rows.set(key, fqn);
+  return placeRows(dir, rows);
+}
+
+/** Each of `rows` whose class its file still exports, with the table that holds it. */
+async function placeRows(
+  dir: string,
+  rows: ReadonlyMap<string, string>,
+): Promise<ClassPathEntry[]> {
   const place = await placement(dir);
   const entries: ClassPathEntry[] = [];
   for (const [key, fqn] of rows) {
@@ -743,15 +748,51 @@ export async function walkedClassPaths(
     const placed = place.at(file);
     if (placed === null) continue;
     const source = await place.read(file);
-    const namespace =
-      !tsName.includes(".") && !isExported(source, tsName) && isSelfNamespace(source, file, tsName);
-    entries.push(
-      namespace
-        ? { file, tsName, fqn, namespace, ...(placed.table ? placed : {}) }
-        : { file, tsName, fqn, ...placed },
-    );
+    if (isExported(source, tsName.split(".")[0])) entries.push({ file, tsName, fqn, ...placed });
+    else if (isSelfNamespace(source, file, tsName)) {
+      entries.push({ file, tsName, fqn, namespace: true, ...(placed.table ? placed : {}) });
+    }
   }
   return entries;
+}
+
+/**
+ * The rows `sources` seat, a package's tables and seat blocks: the Ruby path of
+ * each `<file>::<name>` key. A row that names no member of a namespace import is
+ * that file's own namespace object, under the constant the file names.
+ */
+export function tableRows(sources: readonly { file: string; text: string }[]): Map<string, string> {
+  const rows = new Map<string, string>();
+  for (const { file: self, text } of sources) {
+    const modules = new Map<string, string>();
+    for (const m of text.matchAll(/^import \* as (\w+) from "(\.{1,2}\/[^"]+)\.js";/gm)) {
+      modules.set(m[1], path.join(path.dirname(self), `${m[2]}.ts`));
+    }
+    for (const [, binding, member, fqn] of text.matchAll(
+      /\[\s*\(\) => (\w+),\s*(?:"([\w.]+)"|null),\s*"([^"]+)",?\s*\]/g,
+    )) {
+      const module = modules.get(binding);
+      const tsName =
+        module === undefined
+          ? [binding, member].filter(Boolean).join(".")
+          : (member ?? fileConstant(path.basename(module, ".ts")));
+      rows.set(`${module ?? self}::${tsName}`, fqn);
+    }
+  }
+  return rows;
+}
+
+/** The rows the tables and seat blocks of `dir` hold on disk. */
+async function tabledRows(dir: string): Promise<Map<string, string>> {
+  const lib = path.join(packageDirPath(dir), "lib");
+  const seated = SEATED_PACKAGES.has(dir);
+  const sources: { file: string; text: string }[] = [];
+  for (const file of await fs.readdir(lib, { recursive: seated }).catch(() => [] as string[])) {
+    if (!CONSTANT_TABLE.test(file) && !(seated && file.endsWith(".ts"))) continue;
+    const text = await fs.readFile(path.join(lib, file), "utf8");
+    if (text.includes(SEAT_MARKER)) sources.push({ file, text });
+  }
+  return tableRows(sources);
 }
 
 /**
@@ -1510,14 +1551,10 @@ async function lazyFilesMissingTable(dir: string, entries: ClassPathEntry[]): Pr
 /**
  * One package's record, `constant-residue.json` in its register directory:
  * the walked exports a table could seat but no Ruby constant answers, so no
- * table names them and `rbModName` gives them no path; the rows the walk does
- * not reach (a static member, a module object) but whose path it derives; and
- * the rows whose path the derivation misses.
+ * table names them and `rbModName` gives them no path. A package with none has no file.
  */
 export interface ConstantResidue {
   excluded: string[];
-  unwalked: string[];
-  residue: Record<string, string>;
   /** Receipted `excluded` keys whose Ruby counterpart a bump removed: still seated at their derived path. */
   kept?: Record<string, string>;
 }
@@ -1527,29 +1564,16 @@ export async function constantResidue(
   entries: readonly ClassPathEntry[],
 ): Promise<ConstantResidue> {
   const walked = await walkConstants(dir);
-  const residue: Record<string, string> = {};
-  const unwalked: string[] = [];
-  const keys = entries.map((e) => `${e.file}::${e.tsName}`).sort();
-  const fqns = new Map(entries.map((e) => [`${e.file}::${e.tsName}`, e.fqn]));
-  for (const key of keys) {
-    const fqn = fqns.get(key)!;
-    if (walked.get(key) === fqn) continue;
-    const [file, tsName] = splitKey(key);
-    if (!walked.has(key) && (await derivedConstantPath(dir, file, tsName)) === fqn) {
-      unwalked.push(key);
-    } else residue[key] = fqn;
-  }
+  const paired = new Set(entries.map((e) => `${e.file}::${e.tsName}`));
   const place = await placement(dir);
   const answered = await rubyAnswered(dir);
   const excluded = [...walked.entries()]
-    .filter(([key, fqn]) => !fqns.has(key) && !answered(key, fqn))
+    .filter(([key, fqn]) => !paired.has(key) && !answered(key, fqn))
     .filter(([key]) => place.at(splitKey(key)[0]) !== null)
     .map(([key]) => key)
     .sort();
-  return { excluded, unwalked, residue };
+  return { excluded };
 }
-
-const RECORD_DIRS: readonly string[] = Object.keys(DIR_TO_PACKAGES).sort();
 
 const recordFile = (dir: string): string => constantResidueFile(dir, parityConfig.packages);
 
@@ -1560,22 +1584,15 @@ async function readRecordText(file: string): Promise<string | null> {
   });
 }
 
-async function readRecord(dir: string): Promise<ConstantResidue | undefined> {
+async function readRecord(dir: string): Promise<ConstantResidue> {
   const text = await readRecordText(recordFile(dir));
-  return text === null ? undefined : (JSON.parse(text) as ConstantResidue);
+  return text === null ? { excluded: [] } : (JSON.parse(text) as ConstantResidue);
 }
 
 /** Every record on disk, that of a directory no config package sits in included. */
-async function recordsOnDisk(): Promise<string[]> {
-  const homes = ["", "packages/*/", "examples/*/", "examples/*/packages/*/"];
-  const found = new Set<string>();
-  const patterns = homes.map((home) => `${home}parity/constant-residue.json`);
-  for await (const file of fs.glob([...patterns, ...RECORD_DIRS.map(recordFile)], {
-    cwd: ROOT_DIR,
-  })) {
-    found.add(file);
-  }
-  return [...found].sort();
+function recordsOnDisk(): string[] {
+  const homes = "{,packages/*/,examples/*/,examples/*/packages/*/}";
+  return globSync(`${homes}parity/constant-residue.json`, { cwd: ROOT_DIR });
 }
 
 async function git(args: string[]): Promise<string | null> {
@@ -1586,9 +1603,9 @@ async function git(args: string[]): Promise<string | null> {
 }
 
 /**
- * The fork point `resolveRevisions` names (the merge base with
+ * The record at the fork point `resolveRevisions` names (the merge base with
  * `origin/main`, or `HEAD^1`/`HEAD^2`'s on a GitHub merge checkout, which
- * carries no `origin/main` ref), against whose records `excluded` only shrinks.
+ * carries no `origin/main` ref), against which `excluded` only shrinks.
  */
 let originRevs: ReturnType<typeof resolveRevisions> | undefined;
 
@@ -1604,7 +1621,7 @@ const CENTRAL_RECORD = "packages/parity/lib/api-compare/constant-residue.json";
 
 /**
  * The record of each of `dirs` at `fork`: its own file, else its key in
- * {@link CENTRAL_RECORD}. A package with neither is new and has none.
+ * {@link CENTRAL_RECORD}. A package with neither excluded nothing there.
  */
 export async function baseRecords(
   fork: string,
@@ -1616,12 +1633,10 @@ export async function baseRecords(
     ["ls-tree", "-z", fork, "--", CENTRAL_RECORD, ...dirs.map(recordFile)],
     { cwd, maxBuffer: 1 << 26 },
   );
-  const rows = stdout.split("\0").filter(Boolean);
-  const texts = await readBlobs(
-    rows.map((row) => row.split("\t")[0].split(" ")[2]),
-    cwd,
-  );
-  const byFile = new Map(rows.map((row, i) => [row.split("\t")[1], JSON.parse(texts[i])]));
+  const rows = [...stdout.matchAll(/([0-9a-f]+)\t([^\0]+)\0/g)];
+  const objects = rows.map(([, object]) => object);
+  const texts = await readBlobs(objects, cwd);
+  const byFile = new Map(rows.map(([, , file], i) => [file, JSON.parse(texts[i])]));
   const central = (byFile.get(CENTRAL_RECORD) ?? {}) as Record<string, ConstantResidue>;
   const records = new Map<string, ConstantResidue>();
   for (const dir of dirs) {
@@ -1701,18 +1716,7 @@ function baseTableSources(): Promise<Map<string, { file: string; text: string }[
  * receipt says trails keeps the class: `rbModName` still answers its Ruby name.
  */
 async function baseTablePaths(dir: string): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  for (const { file: self, text } of (await baseTableSources()).get(dir) ?? []) {
-    const modules = new Map<string, string>();
-    for (const m of text.matchAll(/import \* as (\w+) from "\.\/([^"]+)\.js";/g)) {
-      modules.set(m[1], path.join(path.dirname(self), `${m[2]}.ts`));
-    }
-    for (const m of text.matchAll(/\[\s*\(\) => (\w+),\s*(?:"(\w+)"|null),\s*"([^"]+)",?\s*\]/g)) {
-      const file = modules.get(m[1]) ?? self;
-      out.set(`${file}::${m[2] ?? m[1]}`, m[3]);
-    }
-  }
-  return out;
+  return tableRows((await baseTableSources()).get(dir) ?? []);
 }
 
 async function isReceiptedKey(dir: string, key: string): Promise<boolean> {
@@ -1828,8 +1832,8 @@ async function rubyAnswered(dir: string): Promise<(key: string, fqn: string) => 
 }
 
 /**
- * The keys `record` adds to `excluded` over `base` with no receipt. A new
- * package has no base record, and starts from an empty list.
+ * The keys `record` adds to `excluded` over `base` with no receipt. A
+ * package new to the record starts from an empty list.
  */
 export async function unreceiptedExclusions(
   dir: string,
@@ -1855,14 +1859,17 @@ export async function unreceiptedExclusions(
   return out;
 }
 
-/** The tables the walk writes, from each `constant-residue.json`. */
+/** The tables the walk writes, of each package that has one on disk. */
 async function walkedTables(only?: string): Promise<Map<string, ClassPathEntry[]>> {
   const dir = only === undefined ? undefined : (PACKAGE_DIR_OVERRIDES[only] ?? only);
   const tables = new Map<string, ClassPathEntry[]>();
-  for (const name of RECORD_DIRS) {
+  for (const [name, units] of Object.entries(DIR_TO_PACKAGES)) {
     if (dir !== undefined && name !== dir) continue;
-    const record = await readRecord(name);
-    if (record !== undefined) tables.set(name, await walkedClassPaths(name, record));
+    if (!units.some((unit) => PACKAGES.includes(unit) && !SKIPPED.has(unit))) continue;
+    const tabled = await tabledRows(name);
+    if (tabled.size > 0) {
+      tables.set(name, await walkedClassPaths(name, await readRecord(name), tabled));
+    }
   }
   return tables;
 }
@@ -1873,8 +1880,8 @@ const entryKey = (e: ClassPathEntry) =>
 /**
  * Adds the committed rows of the classes a bump-ledger `constant` row names.
  * The bump removed the Ruby class, so the manifest pairs its port with
- * nothing; the row holds the path the walk and the record on disk give it
- * (RFC 0191 § 3, rule 3) until the burn-down drops or receipts the class.
+ * nothing; the row holds the path the table at the fork point gives it, else the
+ * one on disk (RFC 0191 § 3, rule 3), until the burn-down drops or receipts the class.
  */
 async function holdLedgeredClasses(tables: Map<string, ClassPathEntry[]>): Promise<void> {
   const rows = [...(await loadLedgers()).values()].flat().filter((r) => r.kind === "constant");
@@ -1890,9 +1897,9 @@ async function holdLedgeredClasses(tables: Map<string, ClassPathEntry[]>): Promi
         }),
     );
     if (held.size === 0) continue;
-    const record = await readRecord(dir);
-    if (record === undefined) continue;
-    entries.push(...ledgeredClassEntries(held, entries, await walkedClassPaths(dir, record)));
+    const tabled = new Map([...(await tabledRows(dir)), ...(await baseTablePaths(dir))]);
+    const walked = await walkedClassPaths(dir, await readRecord(dir), tabled);
+    entries.push(...ledgeredClassEntries(held, entries, walked));
   }
 }
 
@@ -1938,95 +1945,94 @@ export async function keptResidue(
 }
 
 /**
- * The cross-check: the `rails-api.json` pairing's records against the ones on
- * disk (rewritten unless `--check`), and their rows against the walk's. A
- * package with no entry loses its record, and on an unscoped run so does one gone
- * from `tables`.
+ * Writes (or, under `check`, verifies) the record of each package in `tables`,
+ * the pairing's rows, and adds each `kept` class to those rows. A package with
+ * nothing to record loses its file, and on an unscoped run so does one gone from `tables`.
  */
-async function checkConstantResidue(
+async function writeRecords(
   tables: Map<string, ClassPathEntry[]>,
-  write: boolean,
+  check: boolean,
   stale: string[],
   only?: string,
-): Promise<void> {
+): Promise<Map<string, ConstantResidue>> {
   const work = [...tables].filter(([, entries]) => entries.length > 0);
   const { fork } = await originRevisions();
-  const bases = await baseRecords(
-    fork,
-    work.map(([dir]) => dir),
-  );
+  const bases = await baseRecords(fork, [...tables.keys()]);
   const records = new Map<string, ConstantResidue>();
-  const residueOf = async (dir: string, entries: ClassPathEntry[]) => {
-    const errors: string[] = [];
-    const warnings: string[] = [];
-    let failed = false;
-    const base = bases.get(dir);
-    const prior = (await readRecord(dir))?.kept ?? {};
-    const record = await constantResidue(dir, entries);
-    records.set(dir, record);
-    const baseExcluded = new Set(base?.excluded ?? []);
-    const basePaths = await baseTablePaths(dir);
-    const kept = await keptResidue(
-      record.excluded,
-      prior,
-      basePaths,
-      baseExcluded,
-      base?.kept ?? {},
-      (key) => isReceiptedKey(dir, key),
-    );
-    if (Object.keys(kept).length > 0) record.kept = kept;
-    for (const key of await unreceiptedExclusions(dir, record, base, (line) =>
-      warnings.push(line),
-    )) {
-      errors.push(
-        `${dir}: ${key} is a new walked export with no Ruby counterpart: receipt it with @noRailsEquivalent, or remove it`,
-      );
-      failed = true;
-    }
-    const walked = new Set((await walkedClassPaths(dir, record)).map(entryKey));
-    const paired = new Set(entries.map(entryKey));
-    const misses = [...paired].filter((row) => !walked.has(row));
-    const keptKeys = new Set(Object.keys(record.kept ?? {}));
-    const invents = [...walked].filter(
-      (row) => !paired.has(row) && !keptKeys.has(`${JSON.parse(row)[0]}::${JSON.parse(row)[1]}`),
-    );
-    for (const row of misses) errors.push(`${dir}: walk misses ${row}`);
-    for (const row of invents) errors.push(`${dir}: walk invents ${row}`);
-    if (misses.length + invents.length > 0) failed = true;
-    return { errors, warnings, failed };
-  };
-  const residues = await inPool(work, ([dir, entries]) =>
-    residueOf(dir, entries).catch((error: unknown) => ({
-      errors: [`${dir}: ${error instanceof globalThis.Error ? error.message : String(error)}`],
-      warnings: [] as string[],
-      failed: true,
-    })),
-  );
-  for (const { errors, warnings, failed } of residues) {
-    for (const line of warnings) console.warn(line);
-    for (const line of errors) console.error(line);
-    if (failed) process.exitCode = 1;
-  }
-  for (const [dir, record] of records) {
+  const held = new Set<string>();
+  await inPool(work, async ([dir, entries]) => {
     const file = recordFile(dir);
-    const target = path.join(ROOT_DIR, file);
-    const next = await prettier.format(JSON.stringify(record), {
-      ...(await prettier.resolveConfig(target)),
-      filepath: target,
-    });
-    if ((await readRecordText(file)) === next) continue;
-    if (write) {
-      await fs.mkdir(path.dirname(target), { recursive: true });
-      await fs.writeFile(target, next);
-    } else stale.push(file);
+    try {
+      const base = bases.get(dir);
+      const prior = (await readRecord(dir)).kept ?? {};
+      const record = await constantResidue(dir, entries);
+      const kept = await keptResidue(
+        record.excluded,
+        prior,
+        await baseTablePaths(dir),
+        new Set(base?.excluded ?? []),
+        base?.kept ?? {},
+        (key) => isReceiptedKey(dir, key),
+      );
+      if (Object.keys(kept).length > 0) record.kept = kept;
+      entries.push(...(await placeRows(dir, new Map(Object.entries(kept)))));
+      records.set(dir, record);
+      if (record.excluded.length > 0) {
+        held.add(file);
+        await writeRecord(file, record, check, stale);
+      }
+      for (const key of await unreceiptedExclusions(dir, record, base)) {
+        console.error(
+          `${dir}: ${key} is a new walked export with no Ruby counterpart: receipt it with @noRailsEquivalent, or remove it`,
+        );
+        process.exitCode = 1;
+      }
+    } catch (error) {
+      held.add(file);
+      console.error(`${dir}: ${error instanceof globalThis.Error ? error.message : error}`);
+      process.exitCode = 1;
+    }
+  });
+  const scope = new Set([...tables.keys()].map(recordFile));
+  for (const file of recordsOnDisk()) {
+    if (held.has(file) || (only !== undefined && !scope.has(file))) continue;
+    if (check) stale.push(`${file} (nothing left to record)`);
+    else await fs.rm(path.join(ROOT_DIR, file));
   }
-  const live = new Set(work.map(([dir]) => recordFile(dir)));
-  const emptied = new Set([...tables.keys()].map(recordFile));
-  for (const file of await recordsOnDisk()) {
-    if (live.has(file) || (only !== undefined && !emptied.has(file))) continue;
-    if (write) await fs.rm(path.join(ROOT_DIR, file));
-    else stale.push(`${file} (no paired classes left)`);
-  }
+  return records;
+}
+
+async function writeRecord(
+  file: string,
+  record: ConstantResidue,
+  check: boolean,
+  stale: string[],
+): Promise<void> {
+  const target = path.join(ROOT_DIR, file);
+  const next = await prettier.format(JSON.stringify(record), {
+    ...(await prettier.resolveConfig(target)),
+    filepath: target,
+  });
+  if ((await readRecordText(file)) === next) return;
+  if (check) return void stale.push(file);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, next);
+}
+
+/**
+ * The rows a `--walk` over the tables on disk would write differently from
+ * `paired`: a stale table's, or one the walk places elsewhere or invents.
+ */
+export function walkDifferences(
+  dir: string,
+  paired: readonly ClassPathEntry[],
+  walked: readonly ClassPathEntry[],
+): string[] {
+  const [want, got] = [paired, walked].map((entries) => new Set(entries.map(entryKey)));
+  return [
+    ...[...want].filter((row) => !got.has(row)).map((row) => `${dir}: walk misses ${row}`),
+    ...[...got].filter((row) => !want.has(row)).map((row) => `${dir}: walk invents ${row}`),
+  ];
 }
 
 async function requireRailsManifest(): Promise<void> {
@@ -2139,21 +2145,18 @@ async function regenerate(only: string | undefined, check: boolean, pairs: boole
   let wrote = false;
   let wroteSeats = false;
   await requireHeld("rails-api.json", only);
+  let records = new Map<string, ConstantResidue>();
   const pair = async () => {
     await requireHeld("ts-api.json", only);
     const paired = await collectClassPaths(only);
     await holdLedgeredClasses(paired);
-    await checkConstantResidue(paired, !check, stale, only);
+    records = await writeRecords(paired, check, stale, only);
+    return paired;
   };
-  const walk = async () => {
-    const tables = await walkedTables(only);
-    return { tables, seats: check ? await checkSeats(tables, only) : [] };
-  };
-  if (pairs && !check) await pair();
-  const [{ tables, seats }, coreSeats] = await Promise.all([
-    walk(),
+  const tables = await (pairs ? pair() : walkedTables(only));
+  const [seats, coreSeats] = await Promise.all([
+    check ? checkSeats(tables, only) : [],
     check && portsCore(only) ? checkCoreSeatsAlone() : [],
-    check ? pair() : undefined,
   ]);
   const targets = (
     await Promise.all(
@@ -2253,6 +2256,17 @@ async function regenerate(only: string | undefined, check: boolean, pairs: boole
       await fs.writeFile(target, next);
       wrote = true;
     }
+  }
+  const differences = await inPool([...records], async ([dir, record]) =>
+    walkDifferences(
+      dir,
+      tables.get(dir)!,
+      await walkedClassPaths(dir, record, await tabledRows(dir)),
+    ),
+  );
+  for (const line of differences.flat()) {
+    console.error(line);
+    process.exitCode = 1;
   }
   if (!check) {
     if (wroteSeats) {

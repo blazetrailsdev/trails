@@ -1,16 +1,1 @@
-{
-  "excluded": ["thor.ts::Thor"],
-  "unwalked": [
-    "base.ts::Base",
-    "line-editor.ts::LineEditor",
-    "shell.ts::Shell",
-    "shell/terminal.ts::Terminal",
-    "util.ts::Util"
-  ],
-  "residue": {
-    "actions.ts::ClassMethods": "Thor::Actions::ClassMethods",
-    "base.ts::ClassMethods": "Thor::Base::ClassMethods",
-    "core-ext/hash-with-indifferent-access.ts::CoreExt": "Thor::CoreExt",
-    "invocation.ts::ClassMethods": "Thor::Invocation::ClassMethods"
-  }
-}
+{ "excluded": ["thor.ts::Thor"] }

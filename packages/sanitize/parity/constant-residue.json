@@ -1,9 +1,1 @@
-{
-  "excluded": ["sanitize.ts::Sanitize"],
-  "unwalked": ["transformers/clean-element.ts::CleanElement.Removal"],
-  "residue": {
-    "sanitize.ts::Sanitize.Error": "Sanitize::Error",
-    "transformers/clean-css.ts::CleanAttribute": "Sanitize::Transformers::CSS::CleanAttribute",
-    "transformers/clean-css.ts::CleanElement": "Sanitize::Transformers::CSS::CleanElement"
-  }
-}
+{ "excluded": ["sanitize.ts::Sanitize"] }

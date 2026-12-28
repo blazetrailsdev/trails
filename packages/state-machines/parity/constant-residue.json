@@ -1,5 +1,0 @@
-{
-  "excluded": [],
-  "unwalked": ["stdio-renderer.ts::STDIORenderer"],
-  "residue": { "transition-claim.ts::Owner": "StateMachines::TransitionClaim::Owner" }
-}

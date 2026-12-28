@@ -159,7 +159,7 @@ describe("a repository that is one gem", () => {
     await fs.appendFile(`${root}/lib/index.ts`, 'export { Farewell } from "./farewell.js";\n');
     expect(await commit("class")).toEqual(says(0, "regenerated and staged"));
     const committed = (await git(root, "show", "--name-only", "--format=", "HEAD")).stdout;
-    expect(committed).toContain("parity/constant-residue.json");
+    expect(committed).toContain("lib/constants.generated.ts");
     expect((await git(root, "status", "--porcelain")).stdout).toBe("");
 
     await install("pre-push");
