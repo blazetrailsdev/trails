@@ -63,7 +63,7 @@ function text(spec: Spec): string | null {
 }
 
 function keyText(key: Spec, bareSymbols: boolean): string | null {
-  if (key.t === "sym") return `${bareSymbols ? "" : ":"}${decoded(key.bytes)}`;
+  if (key.t === "sym") return bareSymbols ? decoded(key.bytes) : null;
   if (key.t === "str" && key.enc !== "ASCII-8BIT") {
     return decoded(key.times === undefined ? key.bytes : key.bytes.repeat(Number(key.times)));
   }
@@ -150,12 +150,6 @@ const PROPERTY_TYPES = [
 ];
 
 export const BOUNDARIES: Boundary[] = [
-  {
-    receipt: "CONVERGEABLE msgpack-tells-a-symbol-from-colon-text",
-    note: "a String that starts with a colon packs as a Symbol, and the empty Symbol has no spelling",
-    trigger: (spec) =>
-      spec.t === "sym" ? spec.bytes === "" : (text(spec) ?? "").startsWith(":") && spec.t !== "nil",
-  },
   {
     receipt: 'PERMANENT docs/porting/strings.md "A String has no encoding tag either"',
     note: "a JS string holds no invalid UTF-8",
@@ -277,12 +271,6 @@ export const BOUNDARIES: Boundary[] = [
       spec.expiresAt.t === "float" &&
       Number.isInteger(Number(spec.expiresAt.v)),
     replace: (spec) => (spec.t === "entry" ? { ...spec, expiresAt: float("0.5") } : spec),
-  },
-  {
-    receipt: "CONVERGEABLE msgpack-tells-a-symbol-from-colon-text",
-    note: "the cache coder writes a Symbol through its String arm",
-    trigger: (spec, surface) => surface === "coder" && spec.t === "entry" && spec.v.t === "sym",
-    replace: (spec) => (spec.t === "entry" ? { ...spec, v: NIL } : spec),
   },
   {
     receipt: "CONVERGEABLE encryption-forbidden-class-messages-match-rails",

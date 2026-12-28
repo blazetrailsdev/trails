@@ -2,8 +2,7 @@ import { ArgumentError } from "@blazetrails/activemodel";
 import type { ModelName } from "@blazetrails/activemodel";
 import { camelize } from "@blazetrails/activesupport";
 import { block as rbBlock, fetch, hashDelete } from "@blazetrails/ruby-compat/hash";
-import { rbFSend, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { rbFSend, rbModName, rbObjAsString, rbObjClass } from "@blazetrails/ruby-compat/object";
 
 import { Routing } from "../../namespaces.js";
 import * as PolymorphicRoutes from "./polymorphic-routes.js";
@@ -247,7 +246,7 @@ export class HelperMethodBuilder {
         target = (recordOrHashOrArray as unknown[]).shift() as PolymorphicHost;
       }
       [method, args] = builder.handleList(recordOrHashOrArray as unknown[]);
-    } else if (typeof recordOrHashOrArray === "string") {
+    } else if (typeof recordOrHashOrArray === "string" || typeof recordOrHashOrArray === "symbol") {
       [method, args] = builder.handleString(recordOrHashOrArray);
     } else if (isModelClass(recordOrHashOrArray)) {
       [method, args] = builder.handleClass(recordOrHashOrArray);
@@ -274,11 +273,11 @@ export class HelperMethodBuilder {
     this.suffix = suffix;
   }
 
-  handleString(record: string): [string, unknown[]] {
+  handleString(record: string | symbol): [string, unknown[]] {
     return [this.getMethodForString(record), []];
   }
 
-  handleStringCall(target: PolymorphicHost, str: string): string {
+  handleStringCall(target: PolymorphicHost, str: string | symbol): string {
     return rbFSend(target, this.getMethodForString(str)) as string;
   }
 
@@ -312,7 +311,7 @@ export class HelperMethodBuilder {
     const args: unknown[] = [];
 
     const route: string[] = recordList.map((parent) => {
-      if (isSymbol(parent)) return symbolToS(parent);
+      if (typeof parent === "symbol") return parent.description!;
       if (typeof parent === "string") {
         throw new ArgumentError("Please use symbols for polymorphic route arguments.");
       }
@@ -326,8 +325,8 @@ export class HelperMethodBuilder {
     });
 
     let tail: string;
-    if (isSymbol(record)) {
-      tail = symbolToS(record);
+    if (typeof record === "symbol") {
+      tail = record.description!;
     } else if (typeof record === "string") {
       throw new ArgumentError("Please use symbols for polymorphic route arguments.");
     } else if (isModelClass(record)) {
@@ -353,11 +352,8 @@ export class HelperMethodBuilder {
     return this.getMethodForString(name);
   }
 
-  private getMethodForString(str: string): string {
-    return camelize(
-      `${this.prefix}${isSymbol(str) ? symbolToS(str) : str}_${this.suffix}`,
-      "lower",
-    );
+  private getMethodForString(str: string | symbol): string {
+    return camelize(`${this.prefix}${rbObjAsString(str)}_${this.suffix}`, "lower");
   }
 }
 

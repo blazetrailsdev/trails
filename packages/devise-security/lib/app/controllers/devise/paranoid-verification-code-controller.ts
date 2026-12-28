@@ -56,7 +56,7 @@ export class ParanoidVerificationCodeController extends DeviseController {
     const resource = this.resource() as Resource | null;
     if (resource != null && resource.isNeedParanoidVerification()) return;
 
-    await this.redirectTo(":root");
+    await this.redirectTo(Symbol.for("root"));
   }
 
   /** @internal */

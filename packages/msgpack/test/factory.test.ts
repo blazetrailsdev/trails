@@ -1,3 +1,4 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Time } from "@blazetrails/date";
 import {
@@ -13,10 +14,8 @@ import {
   rbCInteger,
   rbCSymbol,
   rbEqual,
-  stringToSym,
   Struct,
   fetch,
-  symbolToS,
 } from "@blazetrails/ruby-compat";
 import {
   ExtensionValue,
@@ -27,7 +26,7 @@ import {
   Unpacker,
 } from "../lib/index.js";
 
-const toSym = (data: Uint8Array) => stringToSym(new TextDecoder().decode(data));
+const toSym = (data: Uint8Array) => Symbol.for(new TextDecoder().decode(data));
 const bin = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
 
 class MyType {
@@ -152,7 +151,7 @@ describe("MessagePack::Factory", () => {
     it("creates unpacker with symbolize_keys option", () => {
       const unpacker = subject.unpacker({ symbolizeKeys: true });
       unpacker.feed(MessagePack.pack({ k: "v" }));
-      expect(unpacker.read()).toEqual({ ":k": "v" });
+      expect(unpacker.read()).toEqual(toH([[Symbol.for("k"), "v"]]));
     });
 
     it("creates unpacker with allow_unknown_ext option", () => {
@@ -195,17 +194,17 @@ describe("MessagePack::Factory", () => {
   describe("#dump and #load", () => {
     it("can be used like a standard coder", () => {
       subject.registerType(0x00, rbCSymbol);
-      expect(subject.load(subject.dump(":symbol"))).toBe(":symbol");
+      expect(subject.load(subject.dump(Symbol.for("symbol")))).toBe(Symbol.for("symbol"));
     });
 
     it("is alias as pack and unpack", () => {
       subject.registerType(0x00, rbCSymbol);
-      expect(subject.unpack(subject.pack(":symbol"))).toBe(":symbol");
+      expect(subject.unpack(subject.pack(Symbol.for("symbol")))).toBe(Symbol.for("symbol"));
     });
 
     it("accept options", () => {
       const hash = subject.unpack(MessagePack.pack({ k: "v" }), { symbolizeKeys: true });
-      expect(hash).toEqual({ ":k": "v" });
+      expect(hash).toEqual(toH([[Symbol.for("k"), "v"]]));
     });
   });
 
@@ -387,14 +386,14 @@ describe("MessagePack::Factory", () => {
     it("handles Symbol type with `packer: nil`", () => {
       const factory = new Factory();
       factory.registerType(0x00, rbCSymbol, { packer: null });
-      expect(factory.load(factory.dump(":foo"))).toBe("foo");
+      expect(factory.load(factory.dump(Symbol.for("foo")))).toBe("foo");
     });
 
     describe("registering multiple ext type for the same class", () => {
       const payload = () => {
         const factory = new Factory();
         factory.registerType(0x01, rbCSymbol, { packer: "toS", unpacker: toSym });
-        return factory.dump(":foobar");
+        return factory.dump(Symbol.for("foobar"));
       };
       const raise = () => {
         throw new NotImplementedError();
@@ -406,7 +405,7 @@ describe("MessagePack::Factory", () => {
         factory.registerType(0x01, rbCSymbol, { packer: "toS", unpacker: toSym });
         factory.registerType(0x02, rbCSymbol, { packer: raise, unpacker: raise });
 
-        expect(factory.load(payload())).toBe(":foobar");
+        expect(factory.load(payload())).toBe(Symbol.for("foobar"));
       });
 
       it("uses the last registered packer for serialization", () => {
@@ -415,7 +414,7 @@ describe("MessagePack::Factory", () => {
         factory.registerType(0x02, rbCSymbol, { packer: raise, unpacker: raise });
         factory.registerType(0x01, rbCSymbol, { packer: "toS", unpacker: toSym });
 
-        expect(factory.dump(":foobar")).toEqual(payload());
+        expect(factory.dump(Symbol.for("foobar"))).toEqual(payload());
       });
     });
 
@@ -658,7 +657,7 @@ describe("MessagePack::Factory", () => {
       });
 
       it("lets symbols survive a roundtrip", () => {
-        expect(roundtrip(":symbol")).toBe(":symbol");
+        expect(roundtrip(Symbol.for("symbol"))).toBe(Symbol.for("symbol"));
       });
 
       it("works with empty symbol", () => {
@@ -666,17 +665,17 @@ describe("MessagePack::Factory", () => {
       });
 
       it("preserves encoding for ASCII symbols", () => {
-        expect(roundtrip(":symbol")).toBe(":symbol");
+        expect(roundtrip(Symbol.for("symbol"))).toBe(Symbol.for("symbol"));
       });
 
       it("preserves encoding for UTF-8 symbols", () => {
-        expect(roundtrip(":fée")).toBe(":fée");
+        expect(roundtrip(Symbol.for("fée"))).toBe(Symbol.for("fée"));
       });
     });
 
     describe("if no ext type is registered for symbols", () => {
       it("converts symbols to string", () => {
-        expect(roundtrip(":symbol")).toEqual("symbol");
+        expect(roundtrip(Symbol.for("symbol"))).toEqual("symbol");
       });
     });
 
@@ -687,23 +686,25 @@ describe("MessagePack::Factory", () => {
         });
 
         it("lets symbols survive a roundtrip", () => {
-          expect(roundtrip(":symbol")).toBe(":symbol");
+          expect(roundtrip(Symbol.for("symbol"))).toBe(Symbol.for("symbol"));
         });
 
         it("works with hash keys", () => {
-          expect(roundtrip({ ":symbol": 1 })).toEqual({ ":symbol": 1 });
+          expect(roundtrip(toH([[Symbol.for("symbol"), 1]]))).toEqual(
+            toH([[Symbol.for("symbol"), 1]]),
+          );
         });
 
         it("works with frozen: true option", () => {
-          expect(roundtrip(":symbol", { freeze: true })).toBe(":symbol");
+          expect(roundtrip(Symbol.for("symbol"), { freeze: true })).toBe(Symbol.for("symbol"));
         });
 
         it("preserves encoding for ASCII symbols", () => {
-          expect(roundtrip(":symbol")).toBe(":symbol");
+          expect(roundtrip(Symbol.for("symbol"))).toBe(Symbol.for("symbol"));
         });
 
         it("preserves encoding for UTF-8 symbols", () => {
-          expect(roundtrip(":fée")).toBe(":fée");
+          expect(roundtrip(Symbol.for("fée"))).toBe(Symbol.for("fée"));
         });
 
         // PERMANENT-SKIP: a Symbol is a JS string and carries no ISO-8859-1 encoding to lose (docs/porting/strings.md, "A String has no encoding tag either").
@@ -711,15 +712,15 @@ describe("MessagePack::Factory", () => {
       });
 
       describe("if using a custom serializer", () => {
-        const proto = rbCSymbol.prototype as { toMsgpackExt(this: string): unknown };
-        const klass = rbCSymbol as unknown as { fromMsgpackExt(data: Uint8Array): string };
+        const proto = rbCSymbol.prototype as { toMsgpackExt(this: symbol): unknown };
+        const klass = rbCSymbol as unknown as { fromMsgpackExt(data: Uint8Array): symbol };
         let toMsgpackExtOrig: typeof proto.toMsgpackExt;
         let fromMsgpackExtOrig: typeof klass.fromMsgpackExt;
 
         beforeEach(() => {
           toMsgpackExtOrig = proto.toMsgpackExt;
-          proto.toMsgpackExt = function (this: string) {
-            const codepoints = Array.from(symbolToS(this), (c) => c.codePointAt(0)!);
+          proto.toMsgpackExt = function (this: symbol) {
+            const codepoints = Array.from(this.description!, (c) => c.codePointAt(0)!);
             return Uint8Array.from(codepoints.flatMap((c) => [c >> 8, c & 0xff]));
           };
 
@@ -729,7 +730,7 @@ describe("MessagePack::Factory", () => {
             for (let i = 0; i < data.length; i += 2) {
               chars.push(String.fromCharCode((data[i] << 8) | data[i + 1]));
             }
-            return stringToSym(chars.join(""));
+            return Symbol.for(chars.join(""));
           };
         });
 
@@ -738,7 +739,7 @@ describe("MessagePack::Factory", () => {
         });
 
         it("lets symbols survive a roundtrip", () => {
-          expect(roundtrip(":symbol")).toBe(":symbol");
+          expect(roundtrip(Symbol.for("symbol"))).toBe(Symbol.for("symbol"));
         });
 
         afterEach(() => {
@@ -852,7 +853,7 @@ describe("MessagePack::Factory", () => {
     it("types can be registered before the pool is created", () => {
       factory.registerType(0x00, rbCSymbol);
       const pool = factory.pool(1);
-      expect(pool.load(pool.dump(":foo"))).toBe(":foo");
+      expect(pool.load(pool.dump(Symbol.for("foo")))).toBe(Symbol.for("foo"));
     });
 
     it("types cannot be registered after the pool is created", () => {
@@ -871,7 +872,7 @@ describe("MessagePack::Factory", () => {
 
     it("support symbolize_keys: true", () => {
       const pool = factory.pool(1, { symbolizeKeys: true });
-      expect(pool.load(pool.dump({ foo: 1 }))).toEqual({ ":foo": 1 });
+      expect(pool.load(pool.dump({ foo: 1 }))).toEqual(toH([[Symbol.for("foo"), 1]]));
     });
 
     it("support freeze: true", () => {

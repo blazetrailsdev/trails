@@ -1,3 +1,5 @@
+import { ActiveSupportJSON } from "@blazetrails/activesupport";
+import { Psych } from "@blazetrails/ruby-compat/psych";
 /* eslint-disable @typescript-eslint/no-empty-object-type --
    Each model below spells `include ActiveModel::Attributes` in its class body, the way the Rails
    test model it mirrors does (attributes_test.rb:6-8); the empty class/interface merge beside it is
@@ -175,8 +177,8 @@ describe("Errors — trails-only coverage", () => {
     errors.add("name", ":invalid");
     errors.add("age", ":invalid");
     const grouped = errors.groupByAttribute();
-    expect(grouped.get(":name")!.length).toBe(2);
-    expect(grouped.get(":age")!.length).toBe(1);
+    expect(grouped.get(Symbol.for("name"))!.length).toBe(2);
+    expect(grouped.get(Symbol.for("age"))!.length).toBe(1);
   });
 
   it("messages_for returns messages for an attribute", () => {
@@ -464,7 +466,7 @@ describe("Errors — trails-only coverage", () => {
 
   it("messages.get missing key returns frozen empty array", () => {
     const e = new Errors(null);
-    const result = e.messages.get("missing");
+    const result = e.messages.get(Symbol.for("missing"));
     expect(result).toEqual([]);
     expect(Object.isFrozen(result)).toBe(true);
     expect(() => (result as string[]).push("x")).toThrow();
@@ -472,15 +474,15 @@ describe("Errors — trails-only coverage", () => {
 
   it("messages.get missing keys return the same singleton frozen instance", () => {
     const e = new Errors(null);
-    const a = e.messages.get("missing");
-    const b = e.messages.get("alsoMissing");
+    const a = e.messages.get(Symbol.for("missing"));
+    const b = e.messages.get(Symbol.for("alsoMissing"));
     expect(a).toBe(b);
   });
 
   it("details shape strips reserved option keys", () => {
     const e = new Errors(null);
     e.add("name", ":blank", { custom: "x", message: "override" });
-    const detail = e.details.get(":name")![0];
+    const detail = e.details.get(Symbol.for("name"))![0];
     expect(detail.error).toBe(":blank");
     expect(detail.custom).toBe("x");
     expect(detail.message).toBeUndefined();
@@ -488,7 +490,7 @@ describe("Errors — trails-only coverage", () => {
 
   it("details missing-key returns frozen empty array", () => {
     const e = new Errors(null);
-    const result = e.details.get("missing");
+    const result = e.details.get(Symbol.for("missing"));
     expect(result).toEqual([]);
     expect(Object.isFrozen(result)).toBe(true);
   });
@@ -497,15 +499,15 @@ describe("Errors — trails-only coverage", () => {
     const e = new Errors(new Person());
     e.add("name", ":blank");
     const full = e.toHash(true);
-    expect(full.get(":name")![0]).toContain("Name");
-    expect(full.get(":name")![0]).toContain("can't be blank");
+    expect(full.get(Symbol.for("name"))![0]).toContain("Name");
+    expect(full.get(Symbol.for("name"))![0]).toContain("can't be blank");
   });
 
   it("toHash() with no arg returns short messages", () => {
     const e = new Errors(new Person());
     e.add("name", ":blank");
     const short = e.toHash();
-    expect(short.get(":name")![0]).toBe("can't be blank");
+    expect(short.get(Symbol.for("name"))![0]).toBe("can't be blank");
   });
 
   it("added returns true for exact type match", () => {
@@ -691,13 +693,13 @@ describe("Errors#messages", () => {
     const errors = new Errors({});
     errors.add("name", "cannot be blank");
 
-    const messages = errors.messages as Hash<string, readonly string[]>;
+    const messages = errors.messages as Hash<symbol, readonly string[]>;
     expect(messages.isFrozen()).toBe(true);
-    expect(() => messages.set("name", [])).toThrow(FrozenError);
+    expect(() => messages.set(Symbol.for("name"), [])).toThrow(FrozenError);
 
-    const details = errors.details as Hash<string, unknown>;
+    const details = errors.details as Hash<symbol, unknown>;
     expect(details.isFrozen()).toBe(true);
-    expect(() => details.set("name", [])).toThrow(FrozenError);
+    expect(() => details.set(Symbol.for("name"), [])).toThrow(FrozenError);
   });
 });
 
@@ -742,7 +744,32 @@ describe("Errors holding a Symbol-attribute Error", () => {
     expect(errors.attributeNames).toEqual([":name"]);
     expect(errors.where("name")).toHaveLength(2);
     expect(errors.messagesFor("name")).toEqual(["can't be blank", "is invalid"]);
-    expect([...errors.messages.keys()]).toEqual([":name"]);
-    expect([...errors.details.keys()]).toEqual([":name"]);
+    expect([...errors.messages.keys()]).toEqual([Symbol.for("name")]);
+    expect([...errors.details.keys()]).toEqual([Symbol.for("name")]);
+  });
+});
+
+describe("Errors read as data", () => {
+  it("keys messages, details and to_hash by Symbol", () => {
+    const errors = new Errors(new Person());
+    errors.add("name", ":blank");
+    const name = Symbol.for("name");
+    expect([...errors.toHash().keys()]).toEqual([name]);
+    expect([...errors.messages.keys()]).toEqual([name]);
+    expect([...errors.details.keys()]).toEqual([name]);
+    expect(JSON.parse(ActiveSupportJSON.encode(errors))).toEqual({ name: ["can't be blank"] });
+    expect(JSON.parse(ActiveSupportJSON.encode({ errors: errors.messages }))).toEqual({
+      errors: { name: ["can't be blank"] },
+    });
+  });
+
+  it("round-trips an Error's Symbols through YAML as Rails writes them", () => {
+    const errors = new Errors({});
+    const yaml = Psych.dump(errors.add("name", ":blank"));
+    expect(yaml).toContain("attribute: :name");
+    expect(yaml).toContain("raw_type: :blank");
+    const loaded = Psych.unsafeLoad(yaml) as ActiveModelError;
+    expect(loaded.attribute).toBe(":name");
+    expect(loaded.rawType).toBe(":blank");
   });
 });

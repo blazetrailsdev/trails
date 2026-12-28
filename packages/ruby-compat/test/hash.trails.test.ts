@@ -558,8 +558,8 @@ describe("Hash and JSON.stringify", () => {
   });
 
   it("writes a Symbol key under its name, as Symbol#to_s does", () => {
-    const hash = new Hash<unknown, number>().set(":name", 1).set(2, 3);
-    expect(JSON.stringify(hash)).toBe('{"2":3,"name":1}');
+    const hash = new Hash<unknown, number>().set(Symbol.for("name"), 1).set(2, 3).set(":)", 4);
+    expect(JSON.stringify(hash)).toBe('{"2":3,"name":1,":)":4}');
   });
 });
 

@@ -15,7 +15,7 @@ import { SyntaxError as PsychSyntaxError } from "./psych/syntax-error.js";
 import { ScalarScanner as PsychScalarScanner } from "./psych/scalar-scanner.js";
 import { NoAliasRuby, ToRuby } from "./psych/visitors/to-ruby.js";
 import { Omap as PsychOmap } from "./psych/omap.js";
-import { isPlainHash, rbModToS, TopLevel } from "./object.js";
+import { isPlainHash, rbCSymbol, rbModToS, toS, TopLevel } from "./object.js";
 import { File } from "./file.js";
 import { IO } from "./io.js";
 
@@ -366,7 +366,7 @@ export namespace Psych {
     yamlString: string | Uint8Array | IO,
     {
       permittedClasses = [] as unknown[],
-      permittedSymbols = [] as string[],
+      permittedSymbols = [] as symbol[],
       aliases = false,
       filename = null as string | null,
       fallback = null,
@@ -375,7 +375,7 @@ export namespace Psych {
       strictInteger = false,
     }: {
       permittedClasses?: unknown[];
-      permittedSymbols?: string[];
+      permittedSymbols?: symbol[];
       aliases?: boolean;
       filename?: string | null;
       fallback?: unknown;
@@ -391,7 +391,7 @@ export namespace Psych {
       permittedClasses.map((klass) =>
         typeof klass === "string" ? klass : rbModToS(klass as new () => unknown),
       ),
-      permittedSymbols.map(String),
+      permittedSymbols.map(toS),
     );
     const scanner = new PsychScalarScanner(classLoader, { strictInteger });
     const visitor = aliases
@@ -401,17 +401,15 @@ export namespace Psych {
   }
 
   /**
-   * `Psych.load` (`vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:368-377`). trails has no
-   * `Symbol` class, so `permitted_classes: [Symbol]` names it, which
-   * `permitted_classes.map(&:to_s)` (`:326`) reads the same.
+   * `Psych.load` (`vendor/ruby/v3.3.11/ext/psych/lib/psych.rb:368-377`).
    *
    * @noRailsEquivalent PERMANENT
    */
   export function load(
     yamlString: string | Uint8Array | IO,
     {
-      permittedClasses = ["Symbol"] as unknown[],
-      permittedSymbols = [] as string[],
+      permittedClasses = [rbCSymbol] as unknown[],
+      permittedSymbols = [] as symbol[],
       aliases = false,
       filename = null as string | null,
       fallback = null,
@@ -420,7 +418,7 @@ export namespace Psych {
       strictInteger = false,
     }: {
       permittedClasses?: unknown[];
-      permittedSymbols?: string[];
+      permittedSymbols?: symbol[];
       aliases?: boolean;
       filename?: string | null;
       fallback?: unknown;

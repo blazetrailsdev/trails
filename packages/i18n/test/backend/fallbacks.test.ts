@@ -279,11 +279,11 @@ describe("I18nBackendFallbacksSymbolResolveRestartsLookupAtOriginalLocale", () =
         gregorian: {
           months: {
             format: {
-              abbreviated: ":calendars.gregorian.months.format.wide",
+              abbreviated: Symbol.for("calendars.gregorian.months.format.wide"),
               wide: new Hash().set(1, "M01"),
             },
             "stand-alone": {
-              abbreviated: ":calendars.gregorian.months.format.abbreviated",
+              abbreviated: Symbol.for("calendars.gregorian.months.format.abbreviated"),
             },
           },
         },

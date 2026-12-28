@@ -27,7 +27,7 @@ describe("Lograge::Formatters::Json", () => {
   });
 
   it("serializes keys that collide once stringified instead of raising", () => {
-    const data = hashOf([":status", 200], ["status", "ok"]);
+    const data = hashOf([Symbol.for("status"), 200], ["status", "ok"]);
     expect(JSON.parse(subject.call(data))).toEqual({ status: "ok" });
   });
 });

@@ -120,8 +120,8 @@ describe("I18nBackendPluralizationTest", () => {
 
   it("linked lookup works with pluralization backend", () => {
     backend.storeTranslations("xx", {
-      automobiles: ":autos",
-      autos: ":cars",
+      automobiles: Symbol.for("autos"),
+      autos: Symbol.for("cars"),
       cars: {
         porsche: { one: "I have %{count} Porsche 🚗", other: "I have %{count} Porsches 🚗" },
       },

@@ -8,6 +8,7 @@ import {
   constSet,
   rbHashSRuby2KeywordsHashP,
 } from "@blazetrails/ruby-compat";
+import { toH } from "@blazetrails/ruby-compat/array";
 import { GlobalID, MissingModelIdError } from "@blazetrails/globalid";
 import { ActiveJob } from "../../lib/index.js";
 import { Person } from "../models/person.js";
@@ -29,18 +30,43 @@ describe("ActiveJob::Arguments", () => {
   });
 
   it("round-trips Symbol keys through _aj_symbol_keys", async () => {
-    const serialized = serialize([{ ":a": 1, b: [{ ":c": 2 }] }]);
+    const serialized = serialize([
+      toH<unknown>([
+        [Symbol.for("a"), 1],
+        ["b", [toH([[Symbol.for("c"), 2]])]],
+      ]),
+    ]);
     expect(serialized).toEqual([
       { a: 1, b: [{ c: 2, _aj_symbol_keys: ["c"] }], _aj_symbol_keys: ["a"] },
     ]);
-    expect(await deserialize(serialized)).toEqual([{ ":a": 1, b: [{ ":c": 2 }] }]);
+    expect(await deserialize(serialized)).toEqual([
+      toH<unknown>([
+        [Symbol.for("a"), 1],
+        ["b", [toH([[Symbol.for("c"), 2]])]],
+      ]),
+    ]);
   });
 
   it("round-trips a ruby2_keywords hash", async () => {
-    const [serialized] = serialize([rbHashSRuby2KeywordsHash({ ":a": 1 })]);
+    const [serialized] = serialize([rbHashSRuby2KeywordsHash(toH([[Symbol.for("a"), 1]]))]);
     expect(serialized).toEqual({ a: 1, _aj_ruby2_keywords: ["a"] });
     const [hash] = await deserialize([serialized]);
     expect(rbHashSRuby2KeywordsHashP(hash as object)).toBe(true);
+  });
+
+  it("keeps a String that starts with a colon a String, as an argument, a key and a nested value", async () => {
+    const args = [":)", { ":key": ":value" }, [":nested"]];
+    const serialized = serialize(args);
+    expect(serialized).toEqual([":)", { ":key": ":value", _aj_symbol_keys: [] }, [":nested"]]);
+    expect(await deserialize(serialized)).toEqual(args);
+  });
+
+  it("loads a Symbol an earlier release wrote as a JS symbol", async () => {
+    expect(
+      await deserialize([
+        { _aj_serialized: "ActiveJob::Serializers::SymbolSerializer", value: "a" },
+      ]),
+    ).toEqual([Symbol.for("a")]);
   });
 
   it("round-trips a HashWithIndifferentAccess", async () => {
@@ -66,7 +92,7 @@ describe("ActiveJob::Arguments", () => {
   it("deserializes a Map hash, including a custom-serialized one", async () => {
     const plain = new Hash<string, unknown>().set("a", 1).set("_aj_symbol_keys", ["a"]);
     const [restored] = await deserialize([plain]);
-    expect([...(restored as Map<string, unknown>)]).toEqual([[":a", 1]]);
+    expect([...(restored as Map<string, unknown>)]).toEqual([[Symbol.for("a"), 1]]);
     const custom = new Hash<string, unknown>().set("_aj_serialized", "Nope::Missing");
     await expect(deserialize([custom])).rejects.toThrow("Serializer Nope::Missing is not known");
   });
@@ -87,7 +113,7 @@ describe("ActiveJob::Arguments", () => {
     expect(() => serialize([{ _aj_globalid: 1 }])).toThrow(
       new SerializationError('Can\'t serialize a Hash with reserved key "_aj_globalid"'),
     );
-    expect(() => serialize([{ ":_aj_symbol_keys": 1 }])).toThrow(
+    expect(() => serialize([toH([[Symbol.for("_aj_symbol_keys"), 1]])])).toThrow(
       "Can't serialize a Hash with reserved key :_aj_symbol_keys",
     );
     expect(() => serialize([new Hash<number, number>().set(1, 1)])).toThrow(
@@ -150,12 +176,14 @@ describe("ActiveJob::Arguments", () => {
 });
 
 describe("Arguments.deserialize of a HashWithIndifferentAccess", () => {
-  it("answers a plain object for symbol keys, as argument_serialization_test.rb:189-192 expects", async () => {
+  it("answers a Hash for symbol keys, as argument_serialization_test.rb:189-192 expects", async () => {
     const indifferentAccessSymbolKey = new HashWithIndifferentAccess({
       a: 1,
       _aj_symbol_keys: ["a"],
     });
-    expect((await deserialize([indifferentAccessSymbolKey]))[0]).toStrictEqual({ ":a": 1 });
+    expect((await deserialize([indifferentAccessSymbolKey]))[0]).toStrictEqual(
+      toH([[Symbol.for("a"), 1]]),
+    );
   });
 });
 

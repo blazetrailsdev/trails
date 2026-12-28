@@ -384,10 +384,10 @@ describe("OAuth2::Response", () => {
       expect(parsed).toEqualRuby(expected);
       const [[key, value], [arrKey, arr]] = Object.entries(expected);
       expect(parsed.get(key)).toEqualRuby(value);
-      expect(parsed.get(`:${key}`)).toEqualRuby(value);
+      expect(parsed.get(Symbol.for(key))).toEqualRuby(value);
       expect(parsed[key]).toEqualRuby(value);
       expect(parsed.get(arrKey)).toEqualRuby(arr);
-      expect(parsed.get(`:${arrKey}`)).toEqualRuby(arr);
+      expect(parsed.get(Symbol.for(arrKey))).toEqualRuby(arr);
       expect(parsed[arrKey]).toEqualRuby(arr);
     });
 
@@ -431,10 +431,10 @@ describe("OAuth2::Response", () => {
       expect(hydrated).toEqualRuby(expected);
       const [[key, value], [arrKey, arr]] = Object.entries(expected);
       expect(hydrated.get(key)).toEqualRuby(value);
-      expect(hydrated.get(`:${key}`)).toEqualRuby(value);
+      expect(hydrated.get(Symbol.for(key))).toEqualRuby(value);
       expect(hydrated[key]).toEqualRuby(value);
       expect(hydrated.get(arrKey)).toEqualRuby(arr);
-      expect(hydrated.get(`:${arrKey}`)).toEqualRuby(arr);
+      expect(hydrated.get(Symbol.for(arrKey))).toEqualRuby(arr);
       expect(hydrated[arrKey]).toEqualRuby(arr);
     });
 

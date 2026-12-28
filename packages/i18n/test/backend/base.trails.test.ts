@@ -54,7 +54,7 @@ describe("I18n::Backend::Base", () => {
   });
 
   it("resolves a Symbol entry through the configured backend", () => {
-    backend.storeTranslations("en", { target: "Target", alias: ":target" });
+    backend.storeTranslations("en", { target: "Target", alias: Symbol.for("target") });
     expect(translate("alias")).toBe("Target");
   });
 

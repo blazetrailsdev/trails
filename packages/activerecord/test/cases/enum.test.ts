@@ -53,15 +53,15 @@ describe("EnumTest", () => {
     expect(type.serialize(1)).toBe(1);
     expect(type.serialize(2)).toBe(2);
 
-    expect(type.serialize(":proposed")).toBe(0);
-    expect(type.serialize(":written")).toBe(1);
-    expect(type.serialize(":published")).toBe(2);
+    expect(type.serialize(Symbol.for("proposed"))).toBe(0);
+    expect(type.serialize(Symbol.for("written"))).toBe(1);
+    expect(type.serialize(Symbol.for("published"))).toBe(2);
 
     expect(type.serialize("proposed")).toBe(0);
     expect(type.serialize("written")).toBe(1);
     expect(type.serialize("published")).toBe(2);
 
-    expect(type.serialize(":unknown")).toBeNull();
+    expect(type.serialize(Symbol.for("unknown"))).toBeNull();
     expect(type.serialize("unknown")).toBeNull();
   });
 
@@ -70,13 +70,13 @@ describe("EnumTest", () => {
     expect(type.cast(0)).toBe("proposed");
     expect(type.cast(1)).toBe("written");
     expect(type.cast(2)).toBe("published");
-    expect(type.cast(":proposed")).toBe("proposed");
-    expect(type.cast(":written")).toBe("written");
-    expect(type.cast(":published")).toBe("published");
+    expect(type.cast(Symbol.for("proposed"))).toBe("proposed");
+    expect(type.cast(Symbol.for("written"))).toBe("written");
+    expect(type.cast(Symbol.for("published"))).toBe("published");
     expect(type.cast("proposed")).toBe("proposed");
     expect(type.cast("written")).toBe("written");
     expect(type.cast("published")).toBe("published");
-    expect(type.cast(":unknown")).toBe(":unknown");
+    expect(type.cast(Symbol.for("unknown"))).toBe(Symbol.for("unknown"));
     expect(type.cast("unknown")).toBe("unknown");
   });
 
@@ -211,8 +211,8 @@ describe("EnumTest", () => {
     expect(
       (Book.where({ status: (Book as any).statuses.get("written") }).build() as any).isProposed(),
     ).toBeFalsy();
-    expect((Book.where({ status: ":written" }).build() as any).isWritten()).toBeTruthy();
-    expect((Book.where({ status: ":written" }).build() as any).isProposed()).toBeFalsy();
+    expect((Book.where({ status: Symbol.for("written") }).build() as any).isWritten()).toBeTruthy();
+    expect((Book.where({ status: Symbol.for("written") }).build() as any).isProposed()).toBeFalsy();
     expect((Book.where({ status: "written" }).build() as any).isWritten()).toBeTruthy();
     expect((Book.where({ status: "written" }).build() as any).isProposed()).toBeFalsy();
   });
@@ -781,7 +781,7 @@ describe("EnumTest", () => {
   });
 
   it("enum with a hash with symbol values", async () => {
-    const book = await Book.createBang({ symbol_status: ":proposed" });
+    const book = await Book.createBang({ symbol_status: Symbol.for("proposed") });
     expect(book.symbol_status).toBe("proposed");
     expect(book.isSymbolStatusProposed()).toBeTruthy();
   });

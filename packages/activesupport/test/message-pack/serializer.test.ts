@@ -72,7 +72,7 @@ describe("MessagePackSerializerTest", () => {
   });
 
   it("roundtrips Symbol", () => {
-    assertRoundtrip(":some_symbol");
+    assertRoundtrip(Symbol.for("some_symbol"));
   });
 
   it.todo("dumps Symbol bytes identical to real Rails MessagePack");

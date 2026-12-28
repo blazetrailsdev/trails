@@ -3056,8 +3056,8 @@ class TestExtractor
 
   # Normalize a literal argument node to a tagged token shared with the TS twin
   # (extract-ts-core.ts literalToken): `n:<num>` int/float (incl. negative),
-  # `s:<text>` string, `s:<name>` symbol (folded to the string token —
-  # symbol-vs-string is not a fidelity divergence), `b:true`/`b:false`, `x:nil`.
+  # `s:<text>` string, `y:<name>` symbol (compare folds it to the string token,
+  # except against a data-position `Symbol.for("name")`), `b:true`/`b:false`, `x:nil`.
   # Anything else (variable, method call, array/hash/regex) → nil (non-literal).
   def literal_token(node)
     return nil unless node.is_a?(Array)
@@ -3080,7 +3080,7 @@ class TestExtractor
       # Without this arm `assert_equal :+, op.operator` yielded the EMPTY token
       # `s:`, which read as a value divergence against a port asserting `"+"`.
       name = sym[1][0] == :@op ? sym[1][1] : ident_name(sym[1])
-      name ? "s:#{name}" : nil
+      name ? "y:#{name}" : nil
     when :var_ref
       kw = node[1]
       if kw.is_a?(Array) && kw[0] == :@kw

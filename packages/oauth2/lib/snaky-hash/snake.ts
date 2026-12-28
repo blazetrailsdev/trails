@@ -11,7 +11,6 @@ import {
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
-import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Serializer } from "./serializer.js";
 
 type Conversions = {
@@ -35,7 +34,7 @@ export class SnakyModulizer {
         break;
       case "symbol":
         convertKey = function (this: Conversions, key) {
-          return rbObjRespondTo(key, "toSym") ? stringToSym(this.underscoreString(key)) : key;
+          return rbObjRespondTo(key, "toSym") ? Symbol.for(this.underscoreString(key)) : key;
         };
         break;
       default:
@@ -59,7 +58,7 @@ export class SnakyModulizer {
       },
 
       underscoreString(str) {
-        return strip(isSymbol(str) ? symbolToS(str) : rbObjAsString(str))
+        return strip(rbObjAsString(str))
           .replaceAll(" ", "_")
           .replaceAll("::", "/")
           .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")

@@ -5,6 +5,7 @@ import {
   update,
 } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { toSym } from "@blazetrails/ruby-compat/object";
 import * as Utils from "./utils.js";
 
 export type TranslationData = Hash<unknown, unknown>;
@@ -56,7 +57,7 @@ export function deepSymbolizeKeys(hash: object): TranslationData {
   const result: TranslationData = new Hash();
   for (const [key, value] of hash instanceof Map ? hash : Object.entries(hash)) {
     result.set(
-      typeof key === "string" && !key.startsWith(":") ? `:${key}` : key,
+      typeof key === "string" || typeof key === "symbol" ? toSym(key) : key,
       deepSymbolizeKeysInObject(value),
     );
   }

@@ -79,7 +79,7 @@ describe("I18nBackendMemoizeTest", () => {
   it("resets available locales on store translations", () => {
     availableLocales();
     spy().spyCalls = 0;
-    backend().storeTranslations("copa", { ca: ":bana" });
+    backend().storeTranslations("copa", { ca: Symbol.for("bana") });
     expect(availableLocales()).toEqual(availableLocales());
     expect(availableLocales().includes("copa")).toBeTruthy();
     expect(spy().spyCalls).toBe(1);

@@ -27,11 +27,11 @@ export class InertiaEncryptHistoryController extends ApplicationController {
   }
 
   async clearHistoryAfterRedirect(): Promise<void> {
-    await this.redirectTo(":empty_test", { inertia: { clearHistory: true } });
+    await this.redirectTo(Symbol.for("empty_test"), { inertia: { clearHistory: true } });
   }
 
   async clearHistoryAfterSeeOtherRedirect(): Promise<void> {
-    await this.redirectTo(":empty_test", {
+    await this.redirectTo(Symbol.for("empty_test"), {
       status: ":see_other",
       inertia: { clearHistory: true },
     });
@@ -42,6 +42,6 @@ export class InertiaEncryptHistoryController extends ApplicationController {
   }
 
   async preserveFragmentAfterRedirect(): Promise<void> {
-    await this.redirectTo(":empty_test", { inertia: { preserveFragment: true } });
+    await this.redirectTo(Symbol.for("empty_test"), { inertia: { preserveFragment: true } });
   }
 }

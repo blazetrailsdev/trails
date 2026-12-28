@@ -27,10 +27,7 @@
  *
  * Call sites: `i18n/lib/backend/base.ts` (`localize`'s `format`),
  * `backend/fallbacks.ts` (`default:`),
- * `activemodel/lib/validations/numericality.ts`. The tests of a stored
- * translation in `backend/{base,fallbacks,flatten,key-value,simple}.ts` read
- * data, and stay only until story
- * `i18n-translation-values-tell-a-link-from-text`.
+ * `activemodel/lib/validations/numericality.ts`.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Symbol`, which Rails inherits

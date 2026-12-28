@@ -104,3 +104,13 @@ describe("BigIntegerType cast and serialize coverage", () => {
     expect(type.cast("   ")).toBeNull();
   });
 });
+
+describe("BigIntegerType and text that starts with a colon", () => {
+  it("casts it as String#to_i does and serializes it as nil", () => {
+    for (const text of [":abc", ":5"]) {
+      expect(Number(new Types.BigIntegerType().cast(text))).toBe(0);
+      expect(new Types.BigIntegerType().cast(text)).not.toBeNull();
+      expect(new Types.BigIntegerType().serialize(text)).toBeNull();
+    }
+  });
+});

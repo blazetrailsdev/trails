@@ -122,7 +122,7 @@ export class Basic {
   sayStatus(status: unknown, message: unknown, logStatus: unknown = true): void {
     if (rtest(this.isQuiet()) || logStatus === false) return;
     const spaces = "  ".repeat(this.padding + 1);
-    status = toS(status).padStart(12);
+    status = (isSymbol(status) ? symbolToS(status) : toS(status)).padStart(12);
     const margin = " ".repeat((status as string).length) + spaces;
 
     const color = isSymbol(logStatus) ? logStatus : ":green";

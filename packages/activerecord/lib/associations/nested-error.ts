@@ -4,7 +4,7 @@ import {
   NestedError as ActiveModelNestedError,
 } from "@blazetrails/activemodel";
 import { rtest, toS } from "@blazetrails/ruby-compat/object";
-import { stringToSym } from "@blazetrails/ruby-compat/symbol";
+import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { indexNestedAttributeErrors } from "../active-record.js";
 
 interface AssociationLike {
@@ -44,9 +44,13 @@ function computeAttribute(this: NestedError, innerError: ActiveModelError): stri
     rtest(indexErrorsSetting.call(this)) &&
     index.call(this) != null
   ) {
-    return stringToSym(`${associationName}[${index.call(this)}].${toS(innerError.attribute)}`);
+    return stringToSym(
+      `${associationName}[${index.call(this)}].${isSymbol(innerError.attribute) ? symbolToS(innerError.attribute) : toS(innerError.attribute)}`,
+    );
   } else {
-    return stringToSym(`${associationName}.${toS(innerError.attribute)}`);
+    return stringToSym(
+      `${associationName}.${isSymbol(innerError.attribute) ? symbolToS(innerError.attribute) : toS(innerError.attribute)}`,
+    );
   }
 }
 

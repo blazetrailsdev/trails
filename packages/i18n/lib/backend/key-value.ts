@@ -103,7 +103,7 @@ export class KeyValue {
         throw new Error("Key-value stores cannot handle procs");
       }
 
-      if (!isSymbol(value)) this.store!.set(key, JSON.encode(value));
+      if (typeof value !== "symbol") this.store!.set(key, JSON.encode(value));
     }
     return flattened;
   }

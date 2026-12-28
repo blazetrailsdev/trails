@@ -7,6 +7,7 @@ import {
   rbCInteger,
   rbCNilClass,
   rbCString,
+  rbCSymbol,
   rbCTime,
   rbCTrueClass,
   rbInspect,
@@ -66,6 +67,7 @@ type Instant = { toZonedDateTimeISO(timeZone: string): ZonedDateTime };
 /** The `options` Hash `YAMLTree.create` takes (`vendor/ruby/v3.3.11/ext/psych/lib/psych/visitors/yaml_tree.rb:48`). */
 export interface YAMLTreeOptions {
   permittedClasses?: unknown[];
+  permittedSymbols?: symbol[];
   aliases?: boolean;
   indentation?: number;
   canonical?: boolean;
@@ -172,8 +174,9 @@ export class YAMLTree {
       return this.visitObject(target as object);
     }
     if (typeof target === "string") {
-      return /^:./s.test(target) ? this.visitSymbol(target) : this.visitString(target);
+      return this.visitString(target);
     }
+    if (typeof target === "symbol") return this.visitSymbol(target);
     if (typeof target === "function") return this.visitClass(target);
     const tag = target == null ? null : temporalTag(target);
     if (target instanceof rbCDate) {
@@ -364,8 +367,13 @@ export class YAMLTree {
     return this.emitter.scalar(o, null, tag, plain, quote, style);
   }
 
-  private visitSymbol(o: string): Node {
-    return this.emitter.scalar(o, null, null, true, false, Scalar.ANY);
+  /** @internal */
+  protected visitSymbol(o: symbol): Node {
+    if (o.description === "") {
+      return this.emitter.scalar("", null, "!ruby/symbol", false, false, Scalar.ANY);
+    } else {
+      return this.emitter.scalar(`:${o.description}`, null, null, true, false, Scalar.ANY);
+    }
   }
 
   private visitRegexp(o: RegExp): Node {
@@ -509,7 +517,7 @@ export class YAMLTree {
       this.accept("ivars");
       this.emitter.startMapping(null, null, true, Mapping.BLOCK);
       for (const ivar of rbObjInstanceVariables(o)) {
-        this.accept(`:${ivar}`);
+        this.accept(Symbol.for(ivar));
         this.accept(rbObjIvarGet(o, ivar));
       }
       this.emitter.endMapping();
@@ -692,8 +700,6 @@ export class YAMLTree {
 
 /**
  * `Psych::Visitors::RestrictedYAMLTree` (`vendor/ruby/v3.3.11/ext/psych/lib/psych/visitors/yaml_tree.rb:540`).
- * A Symbol is a string here, so `Symbol === target` and `visit_Symbol`'s
- * `permitted_symbols` check have no value to turn on.
  *
  * @noRailsEquivalent PERMANENT
  */
@@ -715,6 +721,7 @@ export class RestrictedYAMLTree extends YAMLTree {
   ]);
 
   private readonly permittedClasses: Set<unknown>;
+  private readonly permittedSymbols: Set<symbol>;
   private readonly aliases: boolean;
 
   /** @noRailsEquivalent PERMANENT */
@@ -722,7 +729,11 @@ export class RestrictedYAMLTree extends YAMLTree {
     super(emitter, ss, options);
     this.permittedClasses = new Set(RestrictedYAMLTree.DEFAULT_PERMITTED_CLASSES);
     for (const klass of options.permittedClasses ?? []) {
-      this.permittedClasses.add(klass);
+      this.permittedClasses.add(klass === Symbol ? rbCSymbol : klass);
+    }
+    this.permittedSymbols = new Set();
+    for (const symbol of options.permittedSymbols ?? []) {
+      this.permittedSymbols.add(symbol);
     }
     this.aliases = options.aliases ?? false;
   }
@@ -734,10 +745,19 @@ export class RestrictedYAMLTree extends YAMLTree {
     }
 
     const klass = rbObjClass(target);
-    if (!this.permittedClasses.has(klass)) {
+    if (typeof target !== "symbol" && !this.permittedClasses.has(klass)) {
       throw new DisallowedClass("dump", rbModName(klass) ?? rbInspect(klass));
     }
 
     return super.accept(target);
+  }
+
+  /** @internal */
+  protected override visitSymbol(sym: symbol): Node {
+    if (!this.permittedClasses.has(rbCSymbol) && !this.permittedSymbols.has(sym)) {
+      throw new DisallowedClass("dump", `Symbol(${rbInspect(sym)})`);
+    }
+
+    return super.visitSymbol(sym);
   }
 }

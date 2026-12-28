@@ -103,7 +103,7 @@ describe("generate-trails-i18n-locales", () => {
     }
   }, 60_000);
 
-  it("keeps every key and value of the YAML files but a date.order Symbol", async () => {
+  it("keeps every key and value of the YAML files", async () => {
     const sources = (
       await Promise.all(["locale", "ordinals", "transliteration"].map((dir) => files(dir, ".yml")))
     ).flat();
@@ -111,17 +111,6 @@ describe("generate-trails-i18n-locales", () => {
     for (const file of sources) {
       const yaml = YAML.load(await readFile(path.join(SRC, file), "utf8")) as Map<string, unknown>;
       const module = { ...(await load(file.replace(/\.yml$/, ".ts"))) };
-      const [translations] = yaml.values() as Iterable<Map<string, unknown>>;
-      const date = translations.get("date") as Map<string, unknown> | undefined;
-      const order = date?.get("order") as string[] | undefined;
-      if (order != null) {
-        const written = ["year", "month", "day"];
-        for (const [i, part] of order.entries()) {
-          const name = written.find((unit) => part === `:${unit}` || part === unit);
-          expect(name, `${file} date.order`).toBeDefined();
-          order[i] = name!;
-        }
-      }
       expect(differences(module, yaml, file)).toEqual([]);
     }
   }, 60_000);

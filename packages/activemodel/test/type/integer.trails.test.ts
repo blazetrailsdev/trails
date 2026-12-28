@@ -139,3 +139,13 @@ describe("IntegerType", () => {
     },
   );
 });
+
+describe("IntegerType and text that starts with a colon", () => {
+  it("casts it as String#to_i does and serializes it as nil", () => {
+    for (const text of [":abc", ":5"]) {
+      expect(Number(new Types.IntegerType().cast(text))).toBe(0);
+      expect(new Types.IntegerType().cast(text)).not.toBeNull();
+      expect(new Types.IntegerType().serialize(text)).toBeNull();
+    }
+  });
+});

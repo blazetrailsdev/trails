@@ -20,7 +20,6 @@ import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
-import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { TZInfo, type Timezone } from "@blazetrails/tzinfo";
 import { Duration } from "./duration.js";
 import { DAY_S, YEAR_S } from "./misc.js";
@@ -100,7 +99,7 @@ export class Cron {
   static parse(s: unknown): Cron | null {
     if (s instanceof this) return s;
 
-    if (typeof s !== "string" || isSymbol(s)) return null;
+    if (typeof s !== "string") return null;
 
     const s0 = s;
     s = strip(s);

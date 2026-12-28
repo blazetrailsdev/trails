@@ -10,6 +10,7 @@ import { type Hash, transformValues } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rbDeclareIvar, rbModName, toSym } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Error as ActiveModelError } from "./error.js";
 import { NestedError } from "./nested-error.js";
 import { ActiveModel } from "./namespaces.js";
@@ -142,19 +143,19 @@ export class Errors<TBase extends object = object> {
     return Object.freeze([...new Set(this._errors.map((e) => e.attribute))]);
   }
 
-  asJson(options: Record<string, unknown> | null = null): Hash<string, (string | null)[]> {
+  asJson(options: Record<string, unknown> | null = null): Hash<symbol, (string | null)[]> {
     return this.toHash((options && options["fullMessages"]) as boolean);
   }
 
-  get messages(): Map<string, readonly (string | null)[]> {
-    const hash: Hash<string, readonly (string | null)[]> = this.toHash();
+  get messages(): Map<symbol, readonly (string | null)[]> {
+    const hash: Hash<symbol, readonly (string | null)[]> = this.toHash();
     hash.setDefault(EMPTY_ARRAY);
     hash.freeze();
     return hash;
   }
 
-  get details(): Map<string, ReadonlyArray<ErrorDetailHash>> {
-    const hash: Hash<string, ReadonlyArray<ErrorDetailHash>> = transformValues(
+  get details(): Map<symbol, ReadonlyArray<ErrorDetailHash>> {
+    const hash: Hash<symbol, ReadonlyArray<ErrorDetailHash>> = transformValues(
       this.groupByAttribute(),
       (errors) => errors.map((error) => error.details as ErrorDetailHash),
     );
@@ -163,8 +164,8 @@ export class Errors<TBase extends object = object> {
     return hash;
   }
 
-  groupByAttribute(): Hash<string, ActiveModelError[]> {
-    return groupBy(this._errors, (error) => error.attribute);
+  groupByAttribute(): Hash<symbol, ActiveModelError[]> {
+    return groupBy(this._errors, (error) => Symbol.for(symbolToS(error.attribute)));
   }
 
   add(
@@ -277,7 +278,7 @@ export class Errors<TBase extends object = object> {
     return this._errors.length;
   }
 
-  toHash(fullMessages = false): Hash<string, (string | null)[]> {
+  toHash(fullMessages = false): Hash<symbol, (string | null)[]> {
     const messageMethod = fullMessages ? "fullMessage" : "message";
     return transformValues(this.groupByAttribute(), (errors) =>
       errors.map((error) => error[messageMethod]),

@@ -5,7 +5,7 @@ import * as prettier from "prettier";
 
 export const REPO_ROOT = resolve(fileURLToPath(import.meta.url), "../..");
 
-export type Leaf = string | number | boolean | null;
+export type Leaf = string | symbol | number | boolean | null;
 export type Tree = { [key: string]: Tree | Tree[] | Leaf | Leaf[] };
 
 /** A parsed YAML document with each mapping as a plain object. */

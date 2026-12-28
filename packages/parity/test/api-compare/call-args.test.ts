@@ -203,6 +203,19 @@ describe("compareCallArgs colon-kept Symbol spelling", () => {
     );
   });
 
+  it("reads Symbol.for as the Ruby Symbol of the same name, and never as a String", () => {
+    const form = site("add", ["sym:base"]);
+    expect(compareCallArgs(site("add", ["sym:base"]), form).verdict).toBe("match");
+    expect(compareCallArgs(site("add", ["sym:other"]), form).verdict).toBe("mismatch");
+    expect(compareCallArgs(site("add", ["str:base"]), form).verdict).toBe("mismatch");
+  });
+
+  it("reads Symbol.for in a keyword argument the same way", () => {
+    const form = site("add", ["kwargs{type=sym:base}"]);
+    expect(compareCallArgs(site("add", ["kwargs{type=sym:base}"]), form).verdict).toBe("match");
+    expect(compareCallArgs(site("add", ["kwargs{type=str:base}"]), form).verdict).toBe("mismatch");
+  });
+
   it("strips the colon in one direction only", () => {
     expect(compareCallArgs(site("add", ["str::a.b"]), site("add", ["str:a.b"])).verdict).toBe(
       "mismatch",
@@ -1340,6 +1353,18 @@ describe("compareCallArgs Symbol-discriminated arguments", () => {
       compareCallArgs(
         site("localize", ["id:object", "sym:short"]),
         site("localize", ["id:object", "str::short"]),
+        undefined,
+        undefined,
+        localizeParams,
+      ).verdict,
+    ).toBe("match");
+  });
+
+  it("matches Symbol.for at a Symbol-discriminated position", () => {
+    expect(
+      compareCallArgs(
+        site("localize", ["id:object", "sym:short"]),
+        site("localize", ["id:object", "sym:short"]),
         undefined,
         undefined,
         localizeParams,

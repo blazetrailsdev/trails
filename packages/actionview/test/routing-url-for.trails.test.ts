@@ -23,7 +23,7 @@ class Parameters {
 }
 
 const builder = {
-  handleStringCall: (_target: unknown, name: string) => `string:${name}`,
+  handleStringCall: (_target: unknown, name: symbol) => `string:${name.description}`,
   handleClassCall: (_target: unknown, klass: unknown) =>
     `class:${(klass as { name: string }).name}`,
   handleModelCall: (_target: unknown, record: unknown) => `model:${(record as { id: number }).id}`,
@@ -135,7 +135,7 @@ describe("ActionView::RoutingUrlFor#url_for", () => {
   });
 
   it("routes a Symbol through handle_string_call", () => {
-    expect(host.urlFor(":root")).toBe("string:root");
+    expect(host.urlFor(Symbol.for("root"))).toBe("string:root");
   });
 
   it("routes a Class through handle_class_call", () => {
@@ -147,7 +147,7 @@ describe("ActionView::RoutingUrlFor#url_for", () => {
   });
 
   it("returns _back_url for :back", () => {
-    expect(host.urlFor(":back")).toBe("http://www.example.com");
+    expect(host.urlFor(Symbol.for("back"))).toBe("http://www.example.com");
   });
 
   it("routes an Array through polymorphic_path when only_path", () => {

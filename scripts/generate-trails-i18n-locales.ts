@@ -31,17 +31,24 @@ function assertLocale(file: string, locale: string): void {
   }
 }
 
-/** Translates one YAML file. A `date.order` Symbol becomes its bare name; nothing else changes. */
+/** The TS spelling of a parsed YAML value: JSON, with each Symbol as `Symbol.for("name")`. */
+function literal(value: unknown): string {
+  if (typeof value === "symbol") return `Symbol.for(${JSON.stringify(value.description)})`;
+  if (Array.isArray(value)) return `[${value.map(literal).join(",")}]`;
+  if (typeof value !== "object" || value === null) return JSON.stringify(value);
+  return `{${Object.entries(value)
+    .map(([key, child]) => `${JSON.stringify(key)}:${literal(child)}`)
+    .join(",")}}`;
+}
+
+/** Translates one YAML file, keeping every key and value. */
 export async function translateYaml(file: string, source: string): Promise<string> {
   const tree = toTree(YAML.load(source)) as Tree;
   const [locale, ...rest] = Object.keys(tree);
   if (rest.length > 0) throw new Error(`${file} holds several locales`);
   assertLocale(file, locale);
   const translations = tree[locale] as Tree;
-  const date = translations.date as Tree | undefined;
-  if (date?.order != null)
-    date.order = (date.order as string[]).map((part) => part.replace(/^:/, ""));
-  return localeModule(join(OUT, file.replace(/\.yml$/, ".ts")), JSON.stringify(translations));
+  return localeModule(join(OUT, file.replace(/\.yml$/, ".ts")), literal(translations));
 }
 
 /** Translates one pluralization file, which names a shared module or spells out its hash. */
@@ -58,13 +65,13 @@ export async function translatePluralization(file: string, source: string): Prom
       `import { ${name} } from "${LIB}/common-pluralizations/${path.replaceAll("_", "-")}.js";\n\n`,
     );
   }
-  const literal = LITERAL.exec(source);
-  if (literal !== null) {
-    const [, quoted, bare, keys, name] = literal;
+  const match = LITERAL.exec(source);
+  if (match !== null) {
+    const [, quoted, bare, keys, name] = match;
     assertLocale(file, quoted ?? bare);
     return localeModule(
       filepath,
-      `{ i18n: { plural: { keys: ${JSON.stringify(keys.split(", "))}, rule: ${name}.rule() } } }`,
+      `{ i18n: { plural: { keys: ${literal(keys.split(", ").map((key) => Symbol.for(key.slice(1))))}, rule: ${name}.rule() } } }`,
       `import { ${name} } from "${LIB}/pluralization.js";\n\n`,
     );
   }

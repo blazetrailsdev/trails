@@ -24,7 +24,7 @@ import { JSON } from "@blazetrails/ruby-compat/json";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { kernelCatchSync, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
-import { rbInspect, toSym } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString, toSym } from "@blazetrails/ruby-compat/object";
 import { trTrans } from "@blazetrails/ruby-compat/string/tr";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -172,7 +172,11 @@ function isPlainHash(value: unknown): value is Record<string, unknown> {
 
 function toS(subject: unknown): string {
   if (subject == null) return "";
-  return isSymbol(subject) ? symbolToS(subject) : String(subject);
+  return isSymbol(subject) ? symbolToS(subject) : rbObjAsString(subject);
+}
+
+function defaultKey(subject: unknown): unknown {
+  return isSymbol(subject) ? Symbol.for(symbolToS(subject)) : subject;
 }
 
 function respondTo(object: unknown, name: string): boolean {
@@ -385,12 +389,12 @@ export abstract class Base {
 
     if (Array.isArray(subject)) {
       for (const item of subject) {
-        const result = this.resolve(locale, object, item, options);
+        const result = this.resolve(locale, object, defaultKey(item), options);
         if (result != null) return result;
       }
       return null;
     }
-    return this.resolve(locale, object, subject, options);
+    return this.resolve(locale, object, defaultKey(subject), options);
   }
 
   protected resolve(
@@ -401,8 +405,8 @@ export abstract class Base {
   ): unknown {
     if (options.resolve === false) return subject;
     const result = kernelCatchSync(":exception", () => {
-      if (isSymbol(subject)) {
-        return translate(subject, {
+      if (typeof subject === "symbol") {
+        return translate(toSym(subject), {
           ...options,
           locale,
           throw: true,

@@ -290,7 +290,7 @@ export function iseqLocationSetup(
  * @noRailsEquivalent PERMANENT
  */
 export function rbObjMethod(obj: unknown, vid: unknown): Method {
-  const name = rbCheckStringType(vid);
+  const name = typeof vid === "symbol" ? `:${vid.description}` : rbCheckStringType(vid);
   if (name === null) throw new TypeError(`${rbInspect(vid)} is not a symbol nor a string`);
   const id = isSymbol(name) ? symbolToS(name) : name;
   for (let o: object | null = Object(obj); o; o = Object.getPrototypeOf(o) as object | null) {

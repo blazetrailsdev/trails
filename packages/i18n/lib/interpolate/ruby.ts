@@ -1,5 +1,5 @@
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
-import { toS, toSym } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, toSym } from "@blazetrails/ruby-compat/object";
 import { ArgumentError, ReservedInterpolationKey } from "../exceptions.js";
 import { config, reservedKeysPattern } from "../i18n.js";
 
@@ -62,7 +62,7 @@ export function interpolateHash(string: string, values: Record<string, unknown>)
         ? values[key.slice(1)]
         : config().missingInterpolationArgumentHandler(key, values, string);
     if (typeof value === "function") value = (value as (v: unknown) => unknown)(values);
-    return format ? sprintf(`%${format}`, value) : toS(value);
+    return format ? sprintf(`%${format}`, value) : rbObjAsString(value);
   });
 
   return interpolated ? interpolatedString : string;

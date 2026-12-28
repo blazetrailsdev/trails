@@ -15,7 +15,7 @@ import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect, rtest, toS } from "@blazetrails/ruby-compat/object";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
-import { isSymbol } from "@blazetrails/ruby-compat/symbol";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
 type Payload = Record<string, unknown>;
@@ -142,7 +142,7 @@ export const TemplateAssertions = {
 
     let msg;
     if (options == null || options instanceof RegExp || typeof options === "string") {
-      if (isSymbol(options)) options = toS(options);
+      if (isSymbol(options)) options = symbolToS(options);
       const rendered = this._templates;
       msg =
         message ??
@@ -172,10 +172,14 @@ export const TemplateAssertions = {
         const expectedLayout = options.layout;
         msg =
           message ??
-          `expecting layout <${toS(expectedLayout)}> but action rendered <${rbInspect([...this._layouts.keys()])}>`;
+          `expecting layout <${isSymbol(expectedLayout) ? symbolToS(expectedLayout) : toS(expectedLayout)}> but action rendered <${rbInspect([...this._layouts.keys()])}>`;
 
         if (typeof expectedLayout === "string") {
-          assertIncludes([...this._layouts.keys()], toS(expectedLayout), msg);
+          assertIncludes(
+            [...this._layouts.keys()],
+            isSymbol(expectedLayout) ? symbolToS(expectedLayout) : toS(expectedLayout),
+            msg,
+          );
         } else if (expectedLayout instanceof RegExp) {
           assert(
             [...this._layouts.keys()].some((l) => l.match(expectedLayout) != null),

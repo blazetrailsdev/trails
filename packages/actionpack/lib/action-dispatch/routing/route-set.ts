@@ -106,12 +106,12 @@ type CustomUrlHelperHost = PolymorphicHost & {
 export class CustomUrlHelper implements PolymorphicMappingEntry {
   readonly name: string;
   readonly defaults: Record<string, unknown>;
-  readonly block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string;
+  readonly block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string | symbol;
 
   constructor(
     name: string,
     defaults: Record<string, unknown>,
-    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string,
+    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string | symbol,
   ) {
     this.name = name;
     this.defaults = defaults;
@@ -134,7 +134,7 @@ export class CustomUrlHelper implements PolymorphicMappingEntry {
     t: PolymorphicHost,
     args: unknown[],
     options: Record<string, unknown>,
-  ): object | string {
+  ): object | string | symbol {
     return this.block.apply(t as CustomUrlHelperHost, [...args, this.mergeDefaults(options)]);
   }
 
@@ -653,7 +653,7 @@ export class NamedRouteCollection {
   addUrlHelper(
     name: string,
     defaults: Record<string, unknown>,
-    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string,
+    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string | symbol,
   ): this {
     const helper = new CustomUrlHelper(name, defaults, block);
     const pathName = camelize(`${name}_path`, "lower");
@@ -1266,7 +1266,7 @@ export class RouteSet {
   addPolymorphicMapping(
     klass: string,
     options: Record<string, unknown>,
-    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string,
+    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string | symbol,
   ): void {
     this._polymorphicMappings.set(klass, new CustomUrlHelper(klass, options, block));
   }
@@ -1274,7 +1274,7 @@ export class RouteSet {
   addUrlHelper(
     name: string,
     options: Record<string, unknown>,
-    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string,
+    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string | symbol,
   ): NamedRouteCollection {
     return this.namedRoutes.addUrlHelper(name, options, block);
   }

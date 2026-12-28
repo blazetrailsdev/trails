@@ -10,6 +10,8 @@ import {
   toTag,
   XmlStringBuilder,
 } from "../lib/xml-mini.js";
+import { fromTrustedXml } from "../lib/core-ext/hash/conversions.js";
+import { toXml } from "../lib/hash-utils.js";
 import * as XmlMini_REXML from "../lib/xml-mini/rexml.js";
 import * as XmlMini_Nokogiri from "../lib/xml-mini/nokogiri.js";
 
@@ -70,5 +72,18 @@ describe("XmlMini", () => {
     await expect(castBackendNameToModule("NoSuchEngine")).rejects.toThrow(
       "cannot load such file -- active_support/xml_mini/nosuchengine",
     );
+  });
+});
+
+describe("Hash#to_xml and a String that starts with a colon", () => {
+  it("writes the text with no type", () => {
+    const xml = toXml({ note: ":hi" }, { skipInstruct: true, indent: 0 });
+    expect(xml).toBe("<hash><note>:hi</note></hash>");
+  });
+
+  it("types a Symbol, and reads it back as one", async () => {
+    const xml = toXml({ note: Symbol.for("hi") }, { skipInstruct: true, indent: 0 });
+    expect(xml).toBe('<hash><note type="symbol">hi</note></hash>');
+    expect(await fromTrustedXml(xml)).toEqual({ hash: { note: Symbol.for("hi") } });
   });
 });

@@ -112,7 +112,7 @@ describe("Backend::Simple", () => {
     const backend = new Simple();
     backend.storeTranslations("en", { foo: { bar: "baz" } });
 
-    expect(JSON.stringify(backend.translations())).toBe('{"en":{"foo":{"bar":"baz"}}}');
+    expect(JSON.stringify(backend.translations())).toBe('{":en":{":foo":{":bar":"baz"}}}');
     expect(hashAref(backend.translations(), ":fr")).toEqual(new Hash());
     expect([...backend.translations().keys()]).toEqual([":en", ":fr"]);
   });

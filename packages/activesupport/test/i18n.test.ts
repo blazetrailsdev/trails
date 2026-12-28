@@ -121,7 +121,11 @@ describe("I18nTest", () => {
   });
 
   it("date order", () => {
-    expect(I18n.translate("date.order")).toEqual(["year", "month", "day"]);
+    expect(I18n.translate("date.order")).toEqual([
+      Symbol.for("year"),
+      Symbol.for("month"),
+      Symbol.for("day"),
+    ]);
   });
 
   it("time am", () => {

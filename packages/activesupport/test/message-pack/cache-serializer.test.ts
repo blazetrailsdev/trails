@@ -92,7 +92,7 @@ describe("MessagePackCacheSerializerTest", () => {
   });
 
   it("roundtrips Symbol", () => {
-    assertRoundtrip(":some_symbol");
+    assertRoundtrip(Symbol.for("some_symbol"));
   });
 
   it("enshrines type IDs", () => {

@@ -99,14 +99,16 @@ export class DatabaseConfigurations {
     }
 
     if (name != null) {
-      return configs.find((dbConfig) => dbConfig.name === toS(name));
+      return configs.find(
+        (dbConfig) => dbConfig.name === (isSymbol(name) ? symbolToS(name) : toS(name)),
+      );
     } else {
       return configs;
     }
   }
 
   findDbConfig(env: string): HashConfig | undefined {
-    env = toS(env);
+    env = isSymbol(env) ? symbolToS(env) : toS(env);
     return (
       this.configurations.find(
         (dbConfig) => dbConfig.forCurrentEnv && (dbConfig.envName === env || dbConfig.name === env),

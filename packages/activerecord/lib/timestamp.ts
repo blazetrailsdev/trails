@@ -5,6 +5,7 @@ import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbGetKwargs, rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
 import { toS } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import {
   classAttribute,
   currentTimeInstant,
@@ -70,7 +71,7 @@ export async function touchAttributesWithTime(
   const [rest, options] = rbScanArgs<TouchAllOptions>(args);
   rbGetKwargs(options, ["time"]);
   const { time = null } = options;
-  let names = rest.map((name) => toS(name));
+  let names = rest.map((name) => (isSymbol(name) ? symbolToS(name) : toS(name)));
   names = names.map((name) => this.attributeAliases?.[name] ?? name);
   let attributeNames = this.timestampAttributesForUpdateInModel();
   attributeNames = [...new Set([...attributeNames, ...names])];

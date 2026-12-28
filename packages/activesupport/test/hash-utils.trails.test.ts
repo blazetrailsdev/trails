@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { reverseMerge, reverseMergeBang, transformKeys } from "../lib/hash-utils.js";
+import {
+  deepStringifyKeys,
+  deepStringifyKeysBang,
+  reverseMerge,
+  reverseMergeBang,
+  stringifyKeys,
+  stringifyKeysBang,
+  transformKeys,
+} from "../lib/hash-utils.js";
 
 describe("transformKeys on a plain object", () => {
   it("answers a Hash keyed by the objects the block yields", () => {
@@ -48,5 +56,30 @@ describe("reverseMerge on a Hash receiver", () => {
     reverseMergeBang(hash, { onlyPath: false, controller: "d" });
     expect(hash.get("onlyPath")).toBe(true);
     expect(hash.get("controller")).toBe("d");
+  });
+});
+
+describe("stringify_keys and a String that starts with a colon", () => {
+  const mixed = () =>
+    new Hash<unknown, unknown>()
+      .set(":a", 1)
+      .set(Symbol.for("b"), new Hash<unknown, unknown>().set(":c", 2).set(Symbol.for("d"), 3));
+
+  it("changes only a Symbol key", () => {
+    expect([
+      ...(stringifyKeys(mixed() as never) as unknown as Map<string, unknown>).keys(),
+    ]).toEqual([":a", "b"]);
+    expect([
+      ...(stringifyKeysBang(mixed() as never) as unknown as Map<string, unknown>).keys(),
+    ]).toEqual([":a", "b"]);
+    expect(stringifyKeys({ ":a": 1 })).toEqual({ ":a": 1 });
+  });
+
+  it("changes only a Symbol key at every depth", () => {
+    for (const convert of [deepStringifyKeys, deepStringifyKeysBang]) {
+      const hash = convert(mixed() as never) as unknown as Map<string, Map<string, unknown>>;
+      expect([...hash.keys()]).toEqual([":a", "b"]);
+      expect([...hash.get("b")!.keys()]).toEqual([":c", "d"]);
+    }
   });
 });

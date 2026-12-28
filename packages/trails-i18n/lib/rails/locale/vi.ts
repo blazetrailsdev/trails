@@ -44,7 +44,7 @@ export const vi: Record<string, unknown> = {
       "Tháng mười một",
       "Tháng mười hai",
     ],
-    order: ["day", "month", "year"],
+    order: [Symbol.for("day"), Symbol.for("month"), Symbol.for("year")],
   },
   datetime: {
     distance_in_words: {

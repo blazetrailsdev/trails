@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { camelize } from "@blazetrails/activesupport";
 import { toS } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -17,7 +18,7 @@ const ADAPTER = "Adapter";
 export { QueueAdapters };
 
 export function lookup(name: string): unknown {
-  return constGet(QueueAdapters, camelize(toS(name)) + ADAPTER);
+  return constGet(QueueAdapters, camelize(isSymbol(name) ? symbolToS(name) : toS(name)) + ADAPTER);
 }
 Object.assign(QueueAdapters, { lookup });
 

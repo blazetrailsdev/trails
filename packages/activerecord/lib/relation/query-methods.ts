@@ -128,7 +128,7 @@ export class WhereChain<R extends QueryMethodsHost = QueryMethodsHost> {
     const reflection = model._reflectOnAssociation(association);
     if (!reflection) {
       throw new ArgumentError(
-        `An association named \`:${toS(association)}\` does not exist on the model \`${model.name}\`.`,
+        `An association named \`:${isSymbol(association) ? symbolToS(association) : toS(association)}\` does not exist on the model \`${model.name}\`.`,
       );
     }
     return reflection;

@@ -172,10 +172,7 @@ export class Mash extends Hash<unknown, Value> {
   }
 
   customWriter(key: unknown, value: unknown, convert = true): Value {
-    if (
-      rbObjRespondTo(key, "toSym") &&
-      this.isLogCollision(isSymbol(key) ? symbolToS(key) : (key as string))
-    ) {
+    if (rbObjRespondTo(key, "toSym") && this.isLogCollision(rbObjAsString(key))) {
       this.logBuiltInMessage(key as string);
     }
     return this.regularWriter(this.convertKey(key), convert ? this.convertValue(value) : value);
@@ -436,8 +433,6 @@ export class Mash extends Hash<unknown, Value> {
 
   /** @internal */
   protected convertKey(key: unknown): unknown {
-    if (isSymbol(key)) return symbolToS(key);
-
     return rbObjRespondTo(key, "toSym") ? rbObjAsString(key) : key;
   }
 
@@ -462,7 +457,7 @@ export class Mash extends Hash<unknown, Value> {
 
   /** @internal */
   private logBuiltInMessage(methodKey: string): void {
-    methodKey = isSymbol(methodKey) ? symbolToS(methodKey) : methodKey;
+    methodKey = rbObjAsString(methodKey);
     if ((this.constructor as typeof Mash).isDisableWarnings(methodKey)) return;
 
     const methodInformation = Utils.methodInformation(rbObjMethod(this, methodKey));

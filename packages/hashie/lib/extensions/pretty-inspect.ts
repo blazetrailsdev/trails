@@ -8,7 +8,6 @@ import {
   rbObjAsString,
   rbObjClass,
 } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 export type PrettyInspected = { inspect(): string; hashInspect(): string; hashieInspect(): string };
 
@@ -27,10 +26,8 @@ export const PrettyInspect = {
   hashieInspect(this: unknown): string {
     const self = this as Hash<unknown, unknown>;
     let ret = `#<${rbModToS(rbObjClass(self))}`;
-    sortBy(self.keys() as Iterable<unknown>, (key) =>
-      isSymbol(key) ? symbolToS(key) : rbObjAsString(key),
-    ).forEach((key) => {
-      ret += ` ${isSymbol(key) ? symbolToS(key) : rbObjAsString(key)}=${rbInspect(self.get(key))}`;
+    sortBy(self.keys() as Iterable<unknown>, (key) => rbObjAsString(key)).forEach((key) => {
+      ret += ` ${rbObjAsString(key)}=${rbInspect(self.get(key))}`;
     });
     ret += ">";
     return ret;

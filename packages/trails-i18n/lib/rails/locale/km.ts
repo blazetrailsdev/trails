@@ -44,7 +44,7 @@ export const km: Record<string, unknown> = {
       "វិច្ឆិកា",
       "ធ្នូ",
     ],
-    order: ["day", "month", "year"],
+    order: [Symbol.for("day"), Symbol.for("month"), Symbol.for("year")],
   },
   datetime: {
     distance_in_words: {

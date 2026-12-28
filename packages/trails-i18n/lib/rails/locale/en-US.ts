@@ -44,7 +44,7 @@ const locale: Record<string, unknown> = {
       "November",
       "December",
     ],
-    order: ["month", "day", "year"],
+    order: [Symbol.for("month"), Symbol.for("day"), Symbol.for("year")],
   },
   datetime: {
     distance_in_words: {

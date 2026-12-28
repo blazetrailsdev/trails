@@ -411,7 +411,7 @@ describe("SeparateInvitationsTest", () => {
 
     const invited = await User.inviteBang({ email: "not-an-email" });
 
-    expect(invited.errors.details.get(":email")).toContainEqual({ error: ":invalid" });
+    expect(invited.errors.details.get(Symbol.for("email"))).toContainEqual({ error: ":invalid" });
     expect(await Invitation.count()).toEqual(0);
   });
 

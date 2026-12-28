@@ -10,8 +10,13 @@ import {
   valuesAt,
 } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbModDefineMethod, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import {
+  rbFSend,
+  rbModDefineMethod,
+  rbObjAsString,
+  rbObjRespondTo,
+  toSym,
+} from "@blazetrails/ruby-compat/object";
 import { isBlank } from "./core-ext/object/blank.js";
 import { isDuplicable } from "./core-ext/object/duplicable.js";
 
@@ -124,7 +129,7 @@ export function deepUnderscoreKeys(obj: unknown): unknown {
 }
 
 export function stringifyKeys<T extends AnyObject>(obj: T): Record<string, unknown> {
-  return transformKeys(obj, (k) => (isSymbol(k) ? symbolToS(k) : String(k)));
+  return transformKeys(obj, rbObjAsString);
 }
 
 export function stringifyKeysBang<T extends Map<string, unknown>>(hash: T): T;
@@ -132,19 +137,18 @@ export function stringifyKeysBang<T extends AnyObject>(hash: T): T;
 export function stringifyKeysBang(
   hash: AnyObject | Map<string, unknown>,
 ): AnyObject | Map<string, unknown> {
-  return transformKeysBang(hash as Map<string, unknown>, (k) =>
-    isSymbol(k) ? symbolToS(k) : String(k),
-  );
+  return transformKeysBang(hash as Map<string, unknown>, rbObjAsString);
 }
 
 export function deepStringifyKeys(obj: unknown): unknown {
-  return deepTransformKeys(obj, (key) => (isSymbol(key) ? symbolToS(key) : String(key)));
+  return deepTransformKeys(obj, rbObjAsString);
 }
 
+const symbolizeKey = (key: string): string =>
+  typeof key === "string" || typeof key === "symbol" ? toSym(key) : key;
+
 export function symbolizeKeys<T extends AnyObject>(obj: T): Record<string, unknown> {
-  return transformKeys(obj, (key) =>
-    typeof key !== "string" ? key : isSymbol(key) ? key : `:${key}`,
-  );
+  return transformKeys(obj, symbolizeKey);
 }
 
 export function symbolizeKeysBang<T extends Map<string, unknown>>(hash: T): T;
@@ -152,9 +156,7 @@ export function symbolizeKeysBang<T extends AnyObject>(hash: T): T;
 export function symbolizeKeysBang(
   hash: AnyObject | Map<string, unknown>,
 ): AnyObject | Map<string, unknown> {
-  return transformKeysBang(hash as Map<string, unknown>, (key) =>
-    typeof key !== "string" ? key : isSymbol(key) ? key : `:${key}`,
-  );
+  return transformKeysBang(hash as Map<string, unknown>, symbolizeKey);
 }
 
 export const toOptions = symbolizeKeys;
@@ -163,9 +165,7 @@ export const toOptionsBang = symbolizeKeysBang;
 
 /** @missingRailsArgs deep_transform_keys — PERMANENT */
 export function deepSymbolizeKeys(obj: unknown): unknown {
-  return deepTransformKeys(obj, (key) =>
-    typeof key !== "string" ? key : isSymbol(key) ? key : `:${key}`,
-  );
+  return deepTransformKeys(obj, symbolizeKey);
 }
 
 export function deepTransformKeysBang<T extends Map<string, unknown>>(
@@ -188,9 +188,7 @@ export function deepStringifyKeysBang<T extends AnyObject>(hash: T): T;
 export function deepStringifyKeysBang(
   hash: AnyObject | Map<string, unknown>,
 ): AnyObject | Map<string, unknown> {
-  return deepTransformKeysBang(hash as Map<string, unknown>, (k) =>
-    isSymbol(k) ? symbolToS(k) : String(k),
-  );
+  return deepTransformKeysBang(hash as Map<string, unknown>, rbObjAsString);
 }
 
 export function deepSymbolizeKeysBang<T extends Map<string, unknown>>(hash: T): T;
@@ -198,9 +196,7 @@ export function deepSymbolizeKeysBang<T extends AnyObject>(hash: T): T;
 export function deepSymbolizeKeysBang(
   hash: AnyObject | Map<string, unknown>,
 ): AnyObject | Map<string, unknown> {
-  return deepTransformKeysBang(hash as Map<string, unknown>, (key) =>
-    typeof key !== "string" ? key : isSymbol(key) ? key : `:${key}`,
-  );
+  return deepTransformKeysBang(hash as Map<string, unknown>, symbolizeKey);
 }
 
 /** @internal */
@@ -210,7 +206,8 @@ export function _deepTransformKeysInObject(
   block: (key: string) => string,
 ): unknown {
   if (object instanceof Map) {
-    const result = new (this.constructor as new () => Map<string, unknown>)();
+    const klass = this instanceof Map ? this.constructor : Hash;
+    const result = new (klass as new () => Map<string, unknown>)();
     for (const [key, value] of object) {
       result.set(block(key), _deepTransformKeysInObject.call(this, value, block));
     }
@@ -262,11 +259,11 @@ export function transformKeys<T extends AnyObject>(
   hash: T,
   block: (key: string) => string,
 ): Record<string, unknown>;
-export function transformKeys<T extends AnyObject, U extends object>(
+export function transformKeys<T extends AnyObject, U extends object | symbol>(
   hash: T,
   block: (key: string) => U,
 ): Hash<U, unknown>;
-export function transformKeys<U extends object>(
+export function transformKeys<U extends object | symbol>(
   hash: AnyObject | Map<string, unknown>,
   block: (key: string) => U,
 ): Map<U, unknown>;
@@ -288,7 +285,10 @@ export function transformKeys(
   let result: Record<string, unknown> | Hash<unknown, unknown> = {};
   for (const key of Object.keys(hash)) {
     const newKey = (block as (key: string) => unknown)(key);
-    if (!(result instanceof Hash) && typeof newKey === "object" && newKey !== null) {
+    if (
+      !(result instanceof Hash) &&
+      (typeof newKey === "symbol" || (typeof newKey === "object" && newKey !== null))
+    ) {
       const objectKeyed = new Hash<unknown, unknown>();
       for (const [k, v] of Object.entries(result)) objectKeyed.set(k, v);
       result = objectKeyed;
@@ -388,7 +388,13 @@ export function _deepTransformValuesInObject(
   object: unknown,
   block: (value: unknown) => unknown,
 ): unknown {
-  if (isPlainObject(object)) {
+  if (object instanceof Map) {
+    const result = new Hash<unknown, unknown>();
+    for (const [key, value] of object) {
+      result.set(key, _deepTransformValuesInObject(value, block));
+    }
+    return result;
+  } else if (isPlainObject(object)) {
     const result: AnyObject = {};
     for (const key of Object.keys(object)) {
       result[key] = _deepTransformValuesInObject(object[key], block);
@@ -406,7 +412,12 @@ export function _deepTransformValuesInObjectBang(
   object: unknown,
   block: (value: unknown) => unknown,
 ): unknown {
-  if (isPlainObject(object)) {
+  if (object instanceof Map) {
+    for (const [key, value] of object) {
+      object.set(key, _deepTransformValuesInObjectBang(value, block));
+    }
+    return object;
+  } else if (isPlainObject(object)) {
     for (const key of Object.keys(object)) {
       object[key] = _deepTransformValuesInObjectBang(object[key], block);
     }
@@ -451,7 +462,7 @@ export function toParam(value: unknown): string | boolean | null {
     }
     if (value instanceof Map) return toQuery(value);
   }
-  if (isSymbol(value)) return symbolToS(value);
+  if (typeof value === "symbol") return rbObjAsString(value);
   return String(value);
 }
 

@@ -65,7 +65,7 @@ export class PasswordExpiredController extends DeviseController {
     const resource = this.resource() as Resource | null;
     if (resource != null && resource.isNeedChangePassword()) return;
 
-    await this.redirectTo(":root");
+    await this.redirectTo(Symbol.for("root"));
   }
 
   /** @internal */

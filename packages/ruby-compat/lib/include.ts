@@ -78,7 +78,6 @@ import {
   rbObjSingletonClass,
   rbInspect,
   rbCString,
-  rbCSymbol,
   rbCTime,
   rbIvarDeclarationsCopy,
   rbModName,
@@ -94,7 +93,6 @@ import {
   _superSlot,
   type TopLevelConstants,
 } from "./object.js";
-import { isSymbol } from "./symbol.js";
 import { hiddenIvarsCopy, initCopyHook } from "./ivar-table.js";
 import { kernelRand, kernelSrand } from "./kernel-rand.js";
 import "./exc-detailed-message.js";
@@ -590,9 +588,9 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
  * and `Module#===`: whether `c` is in the ancestry of `obj`'s class. A plain
  * object is a module once seated or built by `defineModule`, as `include()`
  * takes one, and JS's own `Set` is
- * the seat of the `Set` that reopens it (`class Set extends JsSet`). A Symbol
- * is a colon-spelled string, whose class `rbObjClass` answers as `String`, so
- * `Symbol === obj` and `String === obj` are answered by the spelling. Where
+ * the seat of the `Set` that reopens it (`class Set extends JsSet`). Every
+ * string is a String, a code-only Symbol's `":name"` included, so a caller in
+ * that position asks `isSymbol`. Where
  * `obj` is not in `c`'s ancestry, a class's own `Symbol.hasInstance` hook
  * answers, the JS mechanism docs/porting/dispatch.md § "Ruby protocol methods with a
  * different JS mechanism" names for a receiver's `is_a?` override
@@ -602,8 +600,6 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
  * @noRailsEquivalent PERMANENT
  */
 export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
-  if (c === rbCSymbol) return isSymbol(obj);
-  if (c === rbCString && isSymbol(obj)) return false;
   const cl = rbObjClass(obj) as { prototype: object };
 
   if (cl === c) return true;

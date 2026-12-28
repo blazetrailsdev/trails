@@ -34,11 +34,11 @@ describe("MimeTypeTest", () => {
       const mime = MimeType.register("text/x-mobile", ":mobile");
       expect(Mime.get(":mobile")).toBe(mime);
       expect(MimeType.lookup("text/x-mobile")).toBe(mime);
-      expect(MimeType.lookupByExtension(":mobile")).toBe(mime);
+      expect(MimeType.lookupByExtension(Symbol.for("mobile"))).toBe(mime);
 
       MimeType.unregister(":mobile");
       expect(Mime.get(":mobile")).toBeUndefined();
-      expect(MimeType.lookupByExtension(":mobile")).toBeUndefined();
+      expect(MimeType.lookupByExtension(Symbol.for("mobile"))).toBeUndefined();
     } finally {
       MimeType.unregister(":mobile");
     }

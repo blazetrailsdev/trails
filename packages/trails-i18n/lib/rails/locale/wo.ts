@@ -44,7 +44,7 @@ export const wo: Record<string, unknown> = {
       "Digui Tabaski",
       "Tabaski",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
   datetime: {
     distance_in_words: {

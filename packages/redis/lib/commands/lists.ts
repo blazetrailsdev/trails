@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -251,7 +252,7 @@ export const Lists = {
     }
 
     if (count != null || exactly != null) {
-      order = toS(order).toUpperCase();
+      order = (isSymbol(order) ? symbolToS(order) : toS(order)).toUpperCase();
       if (order !== "OBO" && order !== "BULK") {
         throw new ArgumentError("order must be 'OBO' or 'BULK'");
       }
@@ -266,8 +267,10 @@ export const Lists = {
 
   /** @internal */
   _normalizeMoveWheres(whereSource: unknown, whereDestination: unknown): [Where, Where] {
-    whereSource = toS(whereSource).toUpperCase();
-    whereDestination = toS(whereDestination).toUpperCase();
+    whereSource = (isSymbol(whereSource) ? symbolToS(whereSource) : toS(whereSource)).toUpperCase();
+    whereDestination = (
+      isSymbol(whereDestination) ? symbolToS(whereDestination) : toS(whereDestination)
+    ).toUpperCase();
 
     if (whereSource !== "LEFT" && whereSource !== "RIGHT") {
       throw new ArgumentError("where_source must be 'LEFT' or 'RIGHT'");

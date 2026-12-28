@@ -19,7 +19,6 @@ import {
 import { rbEql, rbEqual, rbHashEqual } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
 import { RuntimeError } from "./runtime-error.js";
-import { isSymbol, symbolToS } from "./symbol.js";
 import { TypeError } from "./type-error.js";
 
 const BLOCK = Symbol.for("@blazetrails/ruby-compat:block");
@@ -263,9 +262,12 @@ export function hasKey(hash: object, key: PropertyKey): boolean {
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#keys` (`vendor/ruby/v3.3.11/hash.c:3584`).
  */
 export function keys<K = string>(
-  hash: Record<string, unknown> | Map<K, unknown> | { readonly keys: K[] | (() => K[]) },
+  hash:
+    | Record<string, unknown>
+    | { readonly size: number; keys(): IterableIterator<K> }
+    | { readonly keys: K[] | (() => K[]) },
 ): K[] {
-  if (hash instanceof Map) return [...hash.keys()];
+  if (hash instanceof Map) return [...hash.keys()] as K[];
   const own = ownMethod(hash, "keys");
   if (own) return own.call(hash) as K[];
   const proto: unknown = Object.getPrototypeOf(hash);
@@ -1503,7 +1505,7 @@ export class Hash<K, V> extends Map<K, V> {
     if ((state as { [generatorState]?: true } | null)?.[generatorState]) return this as never;
     const result = Object.create(null) as Record<string, V>;
     for (const [key, value] of this) {
-      result[isSymbol(key) ? symbolToS(key) : String(key)] = value;
+      result[typeof key === "symbol" ? key.description! : String(key)] = value;
     }
     return result;
   }

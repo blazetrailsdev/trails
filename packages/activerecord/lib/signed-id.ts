@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import type { Duration } from "@blazetrails/activesupport";
 import type { Base } from "./base.js";
 import type { Relation } from "./relation.js";
@@ -168,5 +169,8 @@ export async function findSignedBang<T extends typeof Base>(
 }
 
 export function combineSignedIdPurposes(modelClass: typeof Base, purpose?: string): string {
-  return compactBlank([underscore(modelClass.baseClass.name), toS(purpose)]).join("/");
+  return compactBlank([
+    underscore(modelClass.baseClass.name),
+    isSymbol(purpose) ? symbolToS(purpose) : toS(purpose),
+  ]).join("/");
 }

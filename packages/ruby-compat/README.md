@@ -112,7 +112,7 @@ also puts rule 1 under a gate.
 | `Chain`                                                                 | `enumerator.c:3176` `enum_chain_initialize`                              | `rake/lib/file-list.ts` (`lazy` / `chain`, `file_list.rb:44`)                                                                                                                                                                                                                                                                                                                                                 |
 | `enumerableLazy`                                                        | `enumerator.c:1937` `enumerable_lazy`                                    | `rake/lib/file-list.ts` (`lazy` / `chain`, `file_list.rb:44`)                                                                                                                                                                                                                                                                                                                                                 |
 | `enumChain`                                                             | `enumerator.c:3371` `enum_chain`                                         | `rake/lib/file-list.ts` (`lazy` / `chain`, `file_list.rb:44`)                                                                                                                                                                                                                                                                                                                                                 |
-| `isSymbol`                                                              | `symbol.c:954` `rb_sym2str`                                              | `i18n/lib/backend/{base,fallbacks}.ts` (`format`, `default:`), `activemodel/lib/validations/numericality.ts`; on stored translations only until `i18n-translation-values-tell-a-link-from-text`                                                                                                                                                                                                               |
+| `isSymbol`                                                              | `symbol.c:954` `rb_sym2str`                                              | `i18n/lib/backend/{base,fallbacks}.ts` (`format`, `default:`), `activemodel/lib/validations/numericality.ts`                                                                                                                                                                                                                                                                                                  |
 | `symbolToS`                                                             | `symbol.c:954` `rb_sym2str`                                              | `i18n/lib/backend/base.ts:242,444`                                                                                                                                                                                                                                                                                                                                                                            |
 | `toSym`                                                                 | `symbol.c:862` `rb_str_intern`                                           | `activerecord/lib/associations/preloader/branch.ts` (`Branch#initialize`'s `association.to_sym`, `rescue NoMethodError`)                                                                                                                                                                                                                                                                                      |
 | `Location`                                                              | `vm_backtrace.c:1345` `rb_cBacktraceLocation`                            | `actionpack/lib/action-dispatch/middleware/exception-wrapper.ts` (`build_backtrace`'s `loc.label`, `SourceMapLocation#spot`)                                                                                                                                                                                                                                                                                  |
@@ -241,19 +241,16 @@ permitted (`:92-98`).
 
 A classifier keyed on the colon calls `"::1"` and `"::Float::NAN"` Symbols, so
 in a data position the type classifies: a JS symbol is a Symbol, and every
-string is a String. `rbObjClass` answers `String` for every string, and a
-code-only call site that discriminates uses `isSymbol`. Shared readings that do
-not follow the rule yet are debt, not a precedent. Among them:
+string is a String. `rbObjClass` answers `String` for every string,
+`rbObjIsKindOf(":x", rbCSymbol)` is false, `toS(":x")` answers `":x"` and
+`toI(":5")` answers `0`. A JS symbol answers `rbCSymbol`, its name from `toS`
+and `rbObjAsString`, `":name"` from `toSym`, and `NoMethodError` from `toI` and
+`toF`. A code-only call site that discriminates uses `isSymbol`, and
+`symbolToS` for the name.
 
-- **A JS symbol is not read as a Symbol**, until story
-  `ruby-compat-core-answers-a-js-symbol`: `rbObjClass` and `rbObjIsKindOf` do
-  not answer `rbCSymbol` for one, `toSym` has no arm for one, and
-  `rbObjAsString(Symbol.for("a"))` answers `"Symbol(a)"`.
-- **A colon is still read on a String**, until story
-  `shared-dispatchers-stop-reading-the-colon`: `rbObjIsKindOf(":x", rbCSymbol)`
-  is true and `rbObjIsKindOf(":x", rbCString)` is false, `toS(":x")` answers
-  `"x"`, and `toI(":5")` and `toF(":5")` raise `NoMethodError`. `to_s` on data
-  is `rbObjAsString`.
+`blazetrails/no-colon-test-in-data-positions` reports a colon test in the files
+that hold only data positions. Their list,
+`eslint/no-colon-test-in-data-positions.json`, only grows.
 
 | Seat        | MRI                           | Called by                                                                                   |
 | ----------- | ----------------------------- | ------------------------------------------------------------------------------------------- |

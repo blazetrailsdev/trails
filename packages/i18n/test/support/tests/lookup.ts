@@ -81,7 +81,7 @@ export function testsLookup(): void {
   });
 
   it("lookup: only interpolates once when resolving symbols", () => {
-    config().backend.storeTranslations("en", { foo: ":bar", bar: "%{value}" });
+    config().backend.storeTranslations("en", { foo: Symbol.for("bar"), bar: "%{value}" });
     expect(t("foo", { value: "%{dont_interpolate_me}" })).toBe("%{dont_interpolate_me}");
   });
 }

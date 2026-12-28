@@ -17,7 +17,6 @@ import { InvalidURIError, RFC2396_PARSER, URI } from "@blazetrails/ruby-compat/u
 import { include } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
-import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 
 import { ActionView } from "../namespaces.js";
@@ -75,9 +74,9 @@ export function setButtonToGeneratesButtonTag(value: boolean): void {
 }
 
 export function urlFor(this: UrlHelperHost, options: unknown = null): string {
-  if (typeof options === "string" && !isSymbol(options)) {
+  if (typeof options === "string") {
     return options;
-  } else if (options === ":back") {
+  } else if (options === Symbol.for("back")) {
     return this._backUrl();
   } else {
     throw new ArgumentError(

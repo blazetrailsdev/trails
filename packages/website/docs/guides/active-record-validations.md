@@ -422,7 +422,8 @@ A type is spelled with a leading colon (`":blank"`, `":too_short"`) because
 Ruby passes a Symbol there and a string means a literal message; the
 [root CLAUDE.md](https://github.com/blazetrailsdev/trails/blob/main/CLAUDE.md#ruby-idioms-that-do-not-translate-literally)
 rules how a Ruby Symbol is spelled. `errors.details` maps each attribute to
-the types and options it collected.
+the types and options it collected. It, `errors.messages` and `errors.toHash()`
+are data, keyed by a JS symbol: `errors.messages.get(Symbol.for("name"))`.
 
 ## Displaying Validation Errors in Views
 

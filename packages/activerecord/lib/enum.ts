@@ -18,6 +18,7 @@ import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { include, rbCModule, reopenable } from "@blazetrails/ruby-compat/include";
 import {
   rbInspect,
+  rbObjAsString,
   rbObjClassname,
   rbModDefineMethod,
   toS,
@@ -100,7 +101,7 @@ export class EnumType extends ValueType<string> {
       this._mapping.hasKey(value as string) ||
       this._mapping.hasValue(value)
     )) {
-      throw new ArgumentError(`'${value}' is not a valid ${this.name}`);
+      throw new ArgumentError(`'${rbObjAsString(value)}' is not a valid ${this.name}`);
     }
   }
 

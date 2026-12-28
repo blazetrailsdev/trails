@@ -116,12 +116,19 @@ describe("Hashie::Mash", () => {
 
   it("converts the key in each keyed reader", () => {
     const mash = new Mash({ a: { b: 1 } }, 9);
-    expect([mash.fetch(":a"), mash.fetch(":z", 5), mash.dig(":a", ":b")]).toEqual([mash.a, 5, 1]);
-    expect(mash.valuesAt(":a", "z")).toEqual([mash.a, 9]);
+    expect([
+      mash.fetch(Symbol.for("a")),
+      mash.fetch(Symbol.for("z"), 5),
+      mash.dig(Symbol.for("a"), Symbol.for("b")),
+    ]).toEqual([mash.a, 5, 1]);
+    expect(mash.valuesAt(Symbol.for("a"), "z")).toEqual([mash.a, 9]);
     for (const reader of ["hasKey", "isMember", "isInclude", "isKey", "has"]) {
-      expect(mash[reader](":a")).toBe(true);
+      expect(mash[reader](Symbol.for("a"))).toBe(true);
     }
-    expect([mash.isRegularKey(":a"), mash.delete(":z")]).toEqual([false, null]);
+    expect([mash.isRegularKey(Symbol.for("a")), mash.delete(Symbol.for("z"))]).toEqual([
+      false,
+      null,
+    ]);
   });
 
   it("responds to its keys and to a suffixed name", () => {
@@ -230,5 +237,14 @@ describe("Hashie::Mash", () => {
     new (Mash.quiet())({ values: 1 });
     expect(log.string()).toBe("");
     expect(quiet.isDisableWarnings("values")).toBe(false);
+  });
+
+  it("keeps the colon of a String key, and names a Symbol key", () => {
+    const mash = new Mash({ ":a": 1 });
+    mash.set(Symbol.for("b"), 2);
+    expect(mash.get(":a")).toBe(1);
+    expect(mash.get("a")).toBeNull();
+    expect(mash.get("b")).toBe(2);
+    expect([...mash.keys()]).toEqual([":a", "b"]);
   });
 });

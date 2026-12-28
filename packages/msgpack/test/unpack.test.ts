@@ -1,3 +1,4 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import { describe, expect, it } from "vitest";
 import { MessagePack } from "../lib/index.js";
 
@@ -8,7 +9,10 @@ const bytes = (string: string) => Uint8Array.from(string, (c) => c.charCodeAt(0)
 
 describe("MessagePack", () => {
   it("MessagePack.unpack symbolize_keys", () => {
-    const symbolizedHash = { ":a": "b", ":c": "d" };
+    const symbolizedHash = toH([
+      [Symbol.for("a"), "b"],
+      [Symbol.for("c"), "d"],
+    ]);
     expect(MessagePack.load(MessagePack.pack({ a: "b", c: "d" }), { symbolizeKeys: true })).toEqual(
       symbolizedHash,
     );
@@ -19,7 +23,10 @@ describe("MessagePack", () => {
 
   it("Unpacker#read symbolize_keys", () => {
     const unpacker = new MessagePack.Unpacker({ symbolizeKeys: true });
-    const symbolizedHash = { ":a": "b", ":c": "d" };
+    const symbolizedHash = toH([
+      [Symbol.for("a"), "b"],
+      [Symbol.for("c"), "d"],
+    ]);
     expect(unpacker.feed(MessagePack.pack({ a: "b", c: "d" })).read()).toEqual(symbolizedHash);
   });
 

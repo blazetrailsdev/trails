@@ -119,7 +119,7 @@ export function build(spec: Spec): unknown {
     case "bin":
       return unhex(spec);
     case "sym":
-      return `:${utf8.decode(unhex(spec))}`;
+      return Symbol.for(utf8.decode(unhex(spec)));
     case "array": {
       const v = spec.v.map(build);
       return spec.times === undefined
@@ -229,14 +229,13 @@ function describe(value: unknown): Description {
   if (rbFloatTypeP(value)) return ["float", floatHex(Number(value))];
   if (typeof value === "number" || typeof value === "bigint") return ["int", String(BigInt(value))];
   if (typeof value === "string") {
-    return value.length > 1 && value.startsWith(":")
-      ? ["sym", hex(value.slice(1))]
-      : ["str", hex(value)];
+    return ["str", hex(value)];
   }
   if (value instanceof SafeBuffer) {
     return ["safebuffer", hex(value.toString()), String(isHtmlSafe(value))];
   }
   if (value instanceof Uint8Array) return ["bin", hex(value)];
+  if (typeof value === "symbol") return ["sym", hex(value.description!)];
   if (Array.isArray(value)) return ["array", ...value.map(describe)];
   if (value instanceof HashWithIndifferentAccess) return ["hwia", ...pairs(value)];
   if (value instanceof Hash) return ["map", ...pairs(value)];

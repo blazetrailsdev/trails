@@ -43,7 +43,7 @@ describe("AccessTest", () => {
 
     expected.forEach((value, key) => {
       expect(actual.get(key)).toEqual(value);
-      expect(actual.get(`:${key}`)).toEqual(value);
+      expect(actual.get(Symbol.for(key))).toEqual(value);
     });
   });
 

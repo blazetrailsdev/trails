@@ -96,7 +96,7 @@ describe("YAML.load", () => {
   });
 
   it("accepts symbols", () => {
-    expect(send("--- :locked")).toBe(":locked");
+    expect(send("--- :locked")).toBe(Symbol.for("locked"));
   });
 
   it("accepts numbers", () => {
@@ -124,7 +124,7 @@ describe("YAML.load", () => {
 
   it("loads a symbol key that contains spaces", () => {
     const string = ":user name: This is the user name.";
-    const expected = { ":user name": "This is the user name." };
+    const expected = { [Symbol.for("user name")]: "This is the user name." };
     expect(Object.fromEntries(send(string) as Map<string, unknown>)).toEqual(expected);
   });
 

@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import "./constants.test-helper.generated.js";
 import {
   Concern,
@@ -450,7 +451,10 @@ export function jobsWith(
     }
 
     if (queue != null && queue !== false) {
-      if (toS(queue) !== (Object.hasOwn(job, "queue") ? job["queue"] : jobClass.queueName))
+      if (
+        (isSymbol(queue) ? symbolToS(queue) : toS(queue)) !==
+        (Object.hasOwn(job, "queue") ? job["queue"] : jobClass.queueName)
+      )
         return false;
     }
 
