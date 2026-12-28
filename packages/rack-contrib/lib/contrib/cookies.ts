@@ -39,7 +39,7 @@ export class CookieJar extends Hash<string, unknown> {
     return super.set(String(key), opts.value);
   }
 
-  // @ts-expect-error -- `CookieJar#delete` takes the cookie's options where `Hash#delete` takes a block
+  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   override delete(key: string, options: Record<string, unknown> = {}): unknown {
     options.path ??= "/";
     this._deleteCookies.set(key, options);

@@ -71,6 +71,7 @@
     "@blazetrails/msgpack": "workspace:*",
     "@blazetrails/mysql2": "workspace:*",
     "@blazetrails/pg": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
     "@blazetrails/sqlite3": "workspace:*",
     "better-sqlite3": "^13.0.3",
     "expo-sqlite": "^58.0.0",
@@ -87,6 +88,9 @@
       "optional": true
     },
     "@blazetrails/pg": {
+      "optional": true
+    },
+    "@blazetrails/rack": {
       "optional": true
     },
     "@blazetrails/sqlite3": {

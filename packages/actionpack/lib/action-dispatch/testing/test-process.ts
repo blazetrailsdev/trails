@@ -48,7 +48,7 @@ export function fileFixtureUpload(
 
 export const fixtureFileUpload = fileFixtureUpload;
 
-export function assigns(this: TestProcessHost, _key?: string | symbol): never {
+export function assigns(this: TestProcessHost, _key: string | null = null): unknown {
   throw new NoMethodError(
     'assigns has been extracted to a gem. To continue using it, add `gem "rails-controller-testing"` to your Gemfile.',
   );

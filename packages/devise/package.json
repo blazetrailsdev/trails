@@ -78,9 +78,13 @@
     "access": "public"
   },
   "peerDependencies": {
+    "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/omniauth": "workspace:*"
   },
   "peerDependenciesMeta": {
+    "@blazetrails/actionmailer": {
+      "optional": true
+    },
     "@blazetrails/omniauth": {
       "optional": true
     }

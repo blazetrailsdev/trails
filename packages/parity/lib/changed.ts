@@ -226,6 +226,7 @@ function rubyCompatChecks(): Step[][] {
     [
       script("package size", "scripts/package-size/measure.ts"),
       script("bundle smoke", "scripts/package-size/bundle-smoke.ts"),
+      script("consumer types", "scripts/package-size/consumer-types.ts"),
     ],
     [script("boot graph", "scripts/boot-graph/measure.mts")],
   ];

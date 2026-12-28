@@ -604,6 +604,11 @@ CI's Build & Type Check job runs these on the build, so run `pnpm build` first.
   whatever its size.
 - `pnpm tsx scripts/package-size/bundle-smoke.ts` fails when an app bundled with
   `--minify` no longer runs, as when a `sideEffects` array drops a module it needs.
+- `pnpm tsx scripts/package-size/consumer-types.ts` fails when a declaration file that a
+  package's `exports` reach does not compile with `skipLibCheck: false`, or imports a
+  module its `package.json` does not declare. Fix the declaration, or declare the module:
+  a dependency where the package needs it, an optional peer where only its types or one
+  entry point do.
 - `pnpm tsx scripts/boot-graph/measure.mts` fails when the example app loads more
   `ruby-compat` modules at boot than `scripts/boot-graph/baseline.json` allows, when a
   mark in it rises, or when `scc-map.json` is stale. `--write` updates the map and the

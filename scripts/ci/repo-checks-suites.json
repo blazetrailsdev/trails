@@ -307,6 +307,7 @@
     "scripts/lint-staged-eslint.test.ts",
     "scripts/package-files-field.test.ts",
     "scripts/package-publish-shape.test.ts",
+    "scripts/package-size/consumer-types.test.ts",
     "scripts/papers/papers.test.ts",
     "scripts/release-bootstrap.test.ts",
     "scripts/release-lockstep.test.ts",
