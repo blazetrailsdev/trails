@@ -32,6 +32,9 @@
     "documents every listed package",
     "lists beneath a package only what that package depends on"
   ],
+  "packages/website/scripts/ecosystems.test.ts": [
+    "lists every published package once, or names it as not a port"
+  ],
   "packages/website/scripts/package-projects.test.ts": [
     "are all in the Pages workflow's paths",
     "include what the build runs or reads outside those projects",
