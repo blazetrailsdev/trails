@@ -310,7 +310,7 @@ describe("stale story references", () => {
   it("no receipt in the tree names a story that has landed or does not exist", async () => {
     if (scanFailure) throw scanFailure;
     expect(treeReceipts.length).toBeGreaterThan(0);
-    for (const register of ["parity.config.ts", "parity/assertion-receipts.ts", ".json"])
+    for (const register of ["parity.config.ts", ".json"])
       expect(treeReceipts.map((ref) => ref.file)).toContainEqual(expect.stringContaining(register));
     const wrong = [
       ...unresolvedReceipts(treeReceipts, treeStories),

@@ -389,6 +389,12 @@ describe("TestRailsAutolink", () => {
       `浅草.rbの公式サイトはこちら${link11Result}`,
     );
 
+    const link12Raw = "http://tools.ietf.org/html/rfc3986";
+    const link12Result = generateResult(link12Raw);
+    expect(String(autoLink(`<p>${link12Raw}\u00A0text-after-nonbreaking-space</p>`))).toEqual(
+      `<p>${link12Result}\u00A0text-after-nonbreaking-space</p>`,
+    );
+
     const link13Raw = "HTtP://www.rubyonrails.com";
     expect(String(autoLink(link13Raw))).toEqual(generateResult(link13Raw));
   });
