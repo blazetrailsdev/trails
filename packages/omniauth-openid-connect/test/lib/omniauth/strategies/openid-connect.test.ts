@@ -50,11 +50,17 @@ describe("OpenIDConnectTest", () => {
   const stubDiscovery = (attributes: Parameters<StrategyTestCase["stubConfig"]>[0] = {}) => {
     vi.spyOn(Provider, "discoverBang").mockResolvedValue({ issuer: "https://example.com/" });
     return vi.spyOn(Config, "discoverBang").mockImplementation(async (identifier) => {
-      expect(identifier).toBe("https://example.com/");
+      if (identifier !== "https://example.com/") throw new Error(`unexpected ${identifier}`);
       return t.stubConfig(attributes);
     });
   };
+  const expectsDecodeIdToken = (accessToken: { idToken: unknown }, idToken: IdToken) =>
+    vi.spyOn(t.privates, "decodeIdToken").mockImplementation(async (token) => {
+      if (token !== accessToken.idToken) throw new Error("unexpected ID token");
+      return idToken;
+    });
   const authorizeUri = () => t.strategy.authorizeUri();
+  const publicKey = async () => (await t.strategy.publicKey()) as object;
 
   it("client options defaults", () => {
     expect(t.clientOptions.scheme).toBe("https");
@@ -199,7 +205,10 @@ describe("OpenIDConnectTest", () => {
     t.clientOptions.host = "foobar.com";
     t.options.extraAuthorizeParams = { resource: "xyz" };
 
-    expect(await authorizeUri(), "URI must contain custom params").toMatch(/resource=xyz/);
+    expect(
+      /resource=xyz/.test(await authorizeUri()),
+      "URI must contain custom params",
+    ).toBeTruthy();
   });
 
   it("request phase with allowed params", async () => {
@@ -214,14 +223,22 @@ describe("OpenIDConnectTest", () => {
       not_allowed: "filter_me",
     });
 
-    expect(await authorizeUri(), "URI must contain fixed param resource").toMatch(/resource=xyz/);
-    expect(await authorizeUri(), "URI must contain dynamic param name").toMatch(/name=example/);
-    expect(await authorizeUri(), "URI must contain dynamic param logo").toMatch(
-      /logo=example_logo/,
-    );
-    expect(await authorizeUri(), "URI must filter not allowed param").not.toMatch(
-      /not_allowed=filter_me/,
-    );
+    expect(
+      /resource=xyz/.test(await authorizeUri()),
+      "URI must contain fixed param resource",
+    ).toBeTruthy();
+    expect(
+      /name=example/.test(await authorizeUri()),
+      "URI must contain dynamic param name",
+    ).toBeTruthy();
+    expect(
+      /logo=example_logo/.test(await authorizeUri()),
+      "URI must contain dynamic param logo",
+    ).toBeTruthy();
+    expect(
+      /not_allowed=filter_me/.test(await authorizeUri()),
+      "URI must filter not allowed param",
+    ).toBeFalsy();
   });
 
   it("uid", async () => {
@@ -254,17 +271,18 @@ describe("OpenIDConnectTest", () => {
       nonce: t.nonce,
     });
 
-    const decodeIdToken = vi.spyOn(t.privates, "decodeIdToken").mockResolvedValue(idToken);
+    const decodeIdToken = expectsDecodeIdToken(accessToken, idToken);
     await callWith({ "omniauth.state": state, "omniauth.nonce": t.nonce });
     await t.strategy.callbackPhase();
     expect(t.client.accessTokenBang).toHaveBeenCalled();
     expect(accessToken.userinfoBang).toHaveBeenCalledOnce();
     expect(idToken.verifyBang).toHaveBeenCalledOnce();
     expect(decodeIdToken).toHaveBeenCalledTimes(2);
-    expect(decodeIdToken).toHaveBeenCalledWith(accessToken.idToken);
   };
 
-  it("callback phase", testCallbackPhase);
+  it("callback phase", async () => {
+    await testCallbackPhase();
+  });
 
   it("callback phase with id token", async () => {
     const state = SecureRandom.hex(16);
@@ -334,14 +352,13 @@ describe("OpenIDConnectTest", () => {
 
     const idToken = t.stubIdToken({ issuer: "example.com", clientId: t.identifier, nonce });
 
-    const decodeIdToken = vi.spyOn(t.privates, "decodeIdToken").mockResolvedValue(idToken);
+    const decodeIdToken = expectsDecodeIdToken(accessToken, idToken);
     await callWith({ "omniauth.state": state });
     await t.strategy.callbackPhase();
     expect(t.client.accessTokenBang).toHaveBeenCalled();
     expect(accessToken.userinfoBang).toHaveBeenCalledOnce();
     expect(idToken.verifyBang).toHaveBeenCalledOnce();
     expect(decodeIdToken).toHaveBeenCalledTimes(2);
-    expect(decodeIdToken).toHaveBeenCalledWith(accessToken.idToken);
   });
 
   it("callback phase with id token rejects param nonce when session has nonce", async () => {
@@ -817,10 +834,16 @@ describe("OpenIDConnectTest", () => {
 
     vi.spyOn(IdToken, "decode").mockReturnValue({ verifyBang: () => true } as never);
 
+    const refreshToken = vi.fn(() => "the-refresh-token");
+    const expiresIn = vi.fn(() => 3600);
     const accessToken = {
       accessToken: SecureRandom.hex(16),
-      refreshToken: SecureRandom.hex(16),
-      expiresIn: 3600,
+      get refreshToken() {
+        return refreshToken();
+      },
+      get expiresIn() {
+        return expiresIn();
+      },
       scope: "openidconnect",
       idToken: t.jwt,
     };
@@ -830,11 +853,13 @@ describe("OpenIDConnectTest", () => {
     expect(await t.strategy.credentials()).toEqual({
       idToken: accessToken.idToken,
       token: accessToken.accessToken,
-      refreshToken: accessToken.refreshToken,
-      expiresIn: accessToken.expiresIn,
+      refreshToken: "the-refresh-token",
+      expiresIn: 3600,
       scope: accessToken.scope,
     });
     expect(t.client.accessTokenBang).toHaveBeenCalledOnce();
+    expect(refreshToken).toHaveBeenCalledOnce();
+    expect(expiresIn).toHaveBeenCalledOnce();
   });
 
   it("option send nonce", async () => {
@@ -854,9 +879,9 @@ describe("OpenIDConnectTest", () => {
 
       const result = (await t.strategy.callbackPhase()) as [number, Record<string, string>];
 
-      expect(Array.isArray(result)).toBe(true);
-      expect(result[0], "Redirect").toBe(302);
-      expect(new Headers(result[1]).get("location")).toMatch(/\/auth\/failure/);
+      expect(Array.isArray(result)).toBeTruthy();
+      expect(result[0] === 302, "Redirect").toBeTruthy();
+      expect(/\/auth\/failure/.test(new Headers(result[1]).get("location")!)).toBeTruthy();
     } finally {
       OmniAuth.config().failureRaiseOutEnvironments = environments;
     }
@@ -951,7 +976,7 @@ describe("OpenIDConnectTest", () => {
     t.options.clientSigningAlg = "RS256";
     t.options.clientJwkSigningKey = JSON.stringify(t.jwks);
 
-    expect(await t.strategy.publicKey()).toBeInstanceOf(JWKSet);
+    expect((await publicKey()).constructor).toBe(JWKSet);
   });
 
   it("public key with jwk", async () => {
@@ -959,7 +984,7 @@ describe("OpenIDConnectTest", () => {
     const jwk = t.jwks.keys[0];
     t.options.clientJwkSigningKey = JSON.stringify(jwk);
 
-    expect(await t.strategy.publicKey()).toBeInstanceOf(JWK);
+    expect((await publicKey()).constructor).toBe(JWK);
   });
 
   it("public key with x509", async () => {
@@ -968,7 +993,7 @@ describe("OpenIDConnectTest", () => {
       new URL("../../../fixtures/test.crt", import.meta.url),
       "utf8",
     );
-    expect(await t.strategy.publicKey()).toBeInstanceOf(OpenSSL.PKey.RSA);
+    expect((await publicKey()).constructor).toBe(OpenSSL.PKey.RSA);
   });
 
   it("public key with hmac", () => {
@@ -994,11 +1019,11 @@ describe("OpenIDConnectTest", () => {
     await t.strategy.callbackPhase();
 
     const authHash = t.strategy.env["omniauth.auth"] as Map<string, Map<string, unknown>>;
-    expect(authHash.has("provider")).toBe(true);
-    expect(authHash.has("uid")).toBe(true);
-    expect(authHash.has("info")).toBe(true);
-    expect(authHash.has("extra")).toBe(true);
-    expect(authHash.get("extra")!.has("rawInfo")).toBe(true);
+    expect(authHash.has("provider")).toBeTruthy();
+    expect(authHash.has("uid")).toBeTruthy();
+    expect(authHash.has("info")).toBeTruthy();
+    expect(authHash.has("extra")).toBeTruthy();
+    expect(authHash.get("extra")!.has("rawInfo")).toBeTruthy();
   });
 
   it("option pkce", async () => {
@@ -1006,38 +1031,44 @@ describe("OpenIDConnectTest", () => {
 
     t.options.pkce = false;
 
-    expect(await authorizeUri(), "URI must not contain code challenge param").not.toMatch(
-      /code_challenge=/,
-    );
-    expect(await authorizeUri(), "URI must not contain code challenge method param").not.toMatch(
-      /code_challenge_method=/,
-    );
+    expect(
+      !/code_challenge=/.test(await authorizeUri()),
+      "URI must not contain code challenge param",
+    ).toBeTruthy();
+    expect(
+      !/code_challenge_method=/.test(await authorizeUri()),
+      "URI must not contain code challenge method param",
+    ).toBeTruthy();
 
     t.options.pkce = true;
 
-    expect(await authorizeUri(), "URI must contain code challenge param").toMatch(
-      /code_challenge=/,
-    );
-    expect(await authorizeUri(), "URI must contain code challenge method param").toMatch(
-      /code_challenge_method=/,
-    );
+    expect(
+      /code_challenge=/.test(await authorizeUri()),
+      "URI must contain code challenge param",
+    ).toBeTruthy();
+    expect(
+      /code_challenge_method=/.test(await authorizeUri()),
+      "URI must contain code challenge method param",
+    ).toBeTruthy();
 
     t.options.pkceVerifier = () => "dummy_verifier";
     const codeChallengeValue = Base64.urlsafeEncode64(Digest.SHA2.digest("dummy_verifier"), {
       padding: false,
     });
 
-    expect(await authorizeUri(), "URI must contain code challenge value").toContain(
-      codeChallengeValue,
-    );
+    expect(
+      (await authorizeUri()).includes(codeChallengeValue),
+      "URI must contain code challenge value",
+    ).toBeTruthy();
 
     t.options.pkceOptions = {
       codeChallenge: (verifier: string) => verifier,
       codeChallengeMethod: "plain",
     };
 
-    expect(await authorizeUri(), "URI must contain code challenge value").toContain(
-      "dummy_verifier",
-    );
+    expect(
+      (await authorizeUri()).includes("dummy_verifier"),
+      "URI must contain code challenge value",
+    ).toBeTruthy();
   });
 });

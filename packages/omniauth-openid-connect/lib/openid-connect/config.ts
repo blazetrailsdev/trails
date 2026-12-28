@@ -49,7 +49,7 @@ export class ConfigResponse {
     this.tokenEndpoint = hash.token_endpoint ?? null;
     this.userinfoEndpoint = hash.userinfo_endpoint ?? null;
     this.jwksUri = hash.jwks_uri!;
-    this.endSessionEndpoint = (hash.end_session_endpoint as string | undefined) ?? null;
+    this.endSessionEndpoint = hash.end_session_endpoint ?? null;
   }
 
   /** @noRailsEquivalent PERMANENT */

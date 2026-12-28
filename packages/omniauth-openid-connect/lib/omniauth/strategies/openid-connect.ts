@@ -19,6 +19,7 @@ import {
   hashAref,
   hashAset,
   hashDelete,
+  reject,
   update,
 } from "@blazetrails/ruby-compat/hash";
 import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
@@ -156,7 +157,7 @@ export class OpenIDConnect {
   }
 
   async config(): Promise<ConfigResponse> {
-    this._config ??= Config.discoverBang(rbObjAsString(this.options.issuer));
+    this._config ??= Config.discoverBang(this.options.issuer as string);
     try {
       return await this._config;
     } catch (e) {
@@ -273,9 +274,7 @@ export class OpenIDConnect {
       await hashAset(this.session(), "omniauth.pkce.verifier", verifier);
     }
 
-    return this.client().authorizationUri(
-      Object.fromEntries(Object.entries(opts).filter(([_k, v]) => v != null)),
-    );
+    return this.client().authorizationUri(reject(opts, (_k, v) => v == null));
   }
 
   async publicKey(): Promise<unknown> {
@@ -312,7 +311,7 @@ export class OpenIDConnect {
   /** @internal */
   protected async fetchKey(): Promise<JWK | JWKSet> {
     this._fetchKey ??= (async () =>
-      this.parseJwkKey((await httpClient.get(rbObjAsString(this.clientOptions().jwksUri))).body))();
+      this.parseJwkKey((await httpClient.get(this.clientOptions().jwksUri as string)).body))();
     try {
       return await this._fetchKey;
     } catch (e) {
@@ -613,7 +612,7 @@ export class OpenIDConnect {
       OpenIDConnect.RESPONSE_TYPE_EXCEPTIONS,
       this.configuredResponseType(),
     );
-    if (hasKey(this.params(), this.configuredResponseType())) return true;
+    if (Object.hasOwn(this.params(), this.configuredResponseType())) return true;
 
     return await this.failBang(
       errorAttrs.key,

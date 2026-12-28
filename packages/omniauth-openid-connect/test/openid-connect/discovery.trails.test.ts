@@ -11,7 +11,7 @@ let fetched: Mock<typeof fetch>;
 const urls = () => fetched.mock.calls.map(([url]) => String(url));
 
 beforeEach(() => {
-  fetched = vi.spyOn(globalThis, "fetch") as never;
+  fetched = vi.spyOn(globalThis, "fetch");
 });
 
 afterEach(() => {
