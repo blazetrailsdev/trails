@@ -327,8 +327,6 @@ function git(...args: string[]): string {
 }
 
 export interface UnitResult {
-  /** The `packages/<dir>` (or `examples/<app>`) folders the unit compares. */
-  dirs: string[];
   /** The object id of each input the run read, "" where the tree had none. */
   inputs: Record<string, string>;
   passed: boolean;
@@ -679,9 +677,7 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   for (const [unit, objects] of inputs) {
-    const folder = unitFolder(unit);
     result.units[unit] = {
-      dirs: folder === undefined ? [] : [folder],
       inputs: objects,
       passed: !unitFailed.has(unit),
     };

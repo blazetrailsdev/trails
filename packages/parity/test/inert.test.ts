@@ -168,7 +168,7 @@ describe("changesBetween", () => {
     const base = tree({ [FILE]: "f();\n", [AS]: "// a\nf();\n" });
     const inputs = ["packages/thor/lib", "packages/activesupport"];
     const ran = changesBetween(base, tree({ [FILE]: "g();\n" }), repo);
-    const entry = { dirs: [], inputs: objects(ran.tree, inputs), passed: true };
+    const entry = { inputs: objects(ran.tree, inputs), passed: true };
     const p = plan(ran.files, enrolled, ran.inert);
     const result = { failed: [], units: { thor: entry } };
 
@@ -183,7 +183,7 @@ describe("changesBetween", () => {
     const inputs = ["packages/thor/lib", "packages/activesupport"];
     const ran = changesBetween(base, tree({ [FILE]: "// a\ng();\n", [AS]: "// a\ng();\n" }), repo);
     expect(ran.inert.size).toBe(0);
-    const entry = { dirs: [], inputs: objects(ran.tree, inputs), passed: true };
+    const entry = { inputs: objects(ran.tree, inputs), passed: true };
     const p = plan(ran.files, enrolled, ran.inert);
     const result = { failed: [], units: { thor: entry } };
 
@@ -204,7 +204,7 @@ describe("changesBetween", () => {
     const base = tree({ [FILE]: "f();\n" });
     const inputs = ["packages/thor/lib"];
     const ran = changesBetween(base, tree({ [ADDED]: "// a\ng();\n" }), repo);
-    const entry = { dirs: [], inputs: objects(ran.tree, inputs), passed: true };
+    const entry = { inputs: objects(ran.tree, inputs), passed: true };
     const commentEdit = changesBetween(base, tree({ [ADDED]: "// b\ng();\n" }), repo);
     expect(isCurrent(entry, commentEdit.tree, objects)).toBe(true);
     const codeEdit = changesBetween(base, tree({ [ADDED]: "// b\nh();\n" }), repo);

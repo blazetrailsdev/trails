@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "child_process";
 import { readFileSync } from "fs";
 import { ROOT_DIR, parityConfig } from "./root.js";
-import { changesBetween } from "./inert.js";
+import { changedFiles } from "./inert.js";
 import { RELEASE_VERSION_RE } from "./release-version.js";
 
 export const description = "the pre-push hook: type errors";
@@ -30,6 +30,8 @@ function git(...args: string[]): string {
  * The comparison gates are left to CI.
  */
 export function main(): number {
+  const typecheck = parityConfig.hooks?.typecheck;
+  if (typecheck === undefined) return 0;
   const head = git("rev-parse", "HEAD");
   let status = 0;
   for (const sha of pushedCommits(readFileSync(0, "utf8"))) {
@@ -38,13 +40,8 @@ export function main(): number {
       continue;
     }
     const base = git("merge-base", "origin/main", sha);
-    const { files, inert } = changesBetween(base, sha, ROOT_DIR);
-
-    const typecheck = parityConfig.hooks?.typecheck;
-    if (
-      typecheck !== undefined &&
-      files.some((f) => CODE_RE.test(f) && !(inert.has(f) && RELEASE_VERSION_RE.test(f)))
-    ) {
+    const { files, inert } = changedFiles(base, sha, ROOT_DIR);
+    if (files.some((f) => CODE_RE.test(f) && !(inert.has(f) && RELEASE_VERSION_RE.test(f)))) {
       const dirty = git("status", "--porcelain", "-uall")
         .split("\n")
         .map((line) => line.slice(2).trim());
