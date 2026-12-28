@@ -79,14 +79,34 @@ export class AuthenticationGenerator extends Base {
     });
 
     const src = await File.readAsync(File.join(this.destinationRoot, file));
-    const isImported = (name: string, path: string) =>
-      [...src.matchAll(/import\s+(?:type\s*)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)].some(
-        ([, imported, from]) =>
-          from.replace(/\.[jt]s$/, "") === path.replace(/\.ts$/, "") &&
-          imported.split(",").some((entry) => entry.trim().replace(/^type\s+/, "") === name),
-      );
+    const imports = [
+      ...src.matchAll(/import\s+(type\s*)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g),
+    ].map(([statement, type, imported, from]) => ({
+      statement,
+      from: from.replace(/\.[jt]s$/, ""),
+      entries: imported
+        .split(",")
+        .map((entry) => entry.trim().replace(/^type\s+/, "type "))
+        .filter((entry) => entry !== "")
+        .map((entry) => (type != null && !entry.startsWith("type ") ? `type ${entry}` : entry)),
+    }));
     for (const [names, path] of IMPORTS) {
-      const missing = names.filter((name) => !isImported(name.replace("type ", ""), path));
+      const existing = imports.filter(({ from }) => from === path.replace(/\.ts$/, ""));
+      for (const { statement, entries } of existing) {
+        const values = entries.map((entry) =>
+          entry.startsWith("type ") && names.includes(entry.slice(5)) ? entry.slice(5) : entry,
+        );
+        if (values.some((entry, index) => entry !== entries[index]))
+          await this.gsubFile(
+            file,
+            statement,
+            statement.replace(/^[^}]*\}/, `import { ${values.join(", ")} }`),
+          );
+      }
+      const present = existing.flatMap(({ entries }) =>
+        entries.map((entry) => entry.replace("type ", "")),
+      );
+      const missing = names.filter((name) => !present.includes(name.replace("type ", "")));
       if (missing.length > 0)
         await this.prependFile(file, `import { ${missing.join(", ")} } from "${path}";\n`);
     }

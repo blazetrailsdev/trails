@@ -215,6 +215,20 @@ describe("AuthenticationGenerator", () => {
     expect(parseTs(ac).diagnostics).toEqual([]);
   });
 
+  it("turns a type-only import of a value it calls into a value import", async () => {
+    writeAC(
+      "\n\nexport",
+      `\nimport type { Authentication } from "./concerns/authentication.ts";\nimport { type include, type Included } from "@blazetrails/activesupport";\n\nexport`,
+    );
+    await makeGen().run();
+    const ac = read(APP_CTRL_PATH);
+    expect(ac).toContain('import { Authentication } from "./concerns/authentication.ts";');
+    expect(ac).toContain('import { include, type Included } from "@blazetrails/activesupport";');
+    expect(ac).not.toMatch(/type (Authentication|include)\b/);
+    expect(ac.match(/import[^;]*\bIncluded\b/g)).toHaveLength(1);
+    expect(parseTs(ac).diagnostics).toEqual([]);
+  });
+
   it("repairs partial config: mixin present but import missing (and vice versa)", async () => {
     writeAC("{}", "{\n  static {\n    include(this, Authentication);\n  }\n}");
     await makeGen().run();
