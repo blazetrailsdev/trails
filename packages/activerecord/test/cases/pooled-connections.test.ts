@@ -3,12 +3,13 @@ import { ConnectionPool } from "../../lib/connection-adapters/abstract/connectio
 import { ConnectionDescriptor } from "../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
-import { rawTestAdapterConfiguration } from "../support/test-adapter.js";
+import { Base } from "../../lib/base.js";
 import { ConnectionTimeoutError } from "../../lib/errors.js";
 
 function establishConnection(poolSize: number, checkoutTimeout: number): ConnectionPool {
-  const dbConfig = new HashConfig("test", "primary", {
-    ...rawTestAdapterConfiguration(),
+  const config = Base.connectionPool().dbConfig;
+  const dbConfig = new HashConfig(config.envName, config.name, {
+    ...config.configurationHash,
     pool: poolSize,
     checkoutTimeout,
     reapingFrequency: null,

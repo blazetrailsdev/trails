@@ -48,7 +48,6 @@ import { ConnectionDescriptor } from "../../lib/connection-adapters/abstract/con
 import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
 import { SchemaReflection } from "../../lib/connection-adapters/schema-cache.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
-import { ambientPoolConfiguration, rawTestAdapterConfiguration } from "../support/test-adapter.js";
 import { activePredicate, inMemoryDb, remoteDisconnect } from "../support/adapter-helper.js";
 import {
   AbstractAdapter,
@@ -64,8 +63,9 @@ interface AmbientPoolOptions {
 }
 
 function makeAmbientDbConfig(overrides: Record<string, unknown> = {}): HashConfig {
-  return new HashConfig("test", "primary", {
-    ...rawTestAdapterConfiguration(),
+  const config = Base.connectionPool().dbConfig;
+  return new HashConfig(config.envName, config.name, {
+    ...config.configurationHash,
     checkoutTimeout: 0.2,
     reapingFrequency: null,
     ...overrides,
@@ -594,8 +594,7 @@ it("connection notification is called", async () => {
     payloads.push(event.payload);
   });
   try {
-    const dbConfig = new HashConfig("test", "primary", ambientPoolConfiguration());
-    await Base.connectionHandler.establishConnection(dbConfig, { ownerName: ConnectionTestModel });
+    await ConnectionTestModel.establishConnection(":arunit");
     expect(Object.keys(payloads[0]).sort()).toEqual(["config", "connection_name", "role", "shard"]);
     expect(payloads[0].connection_name).toBe(ConnectionTestModel.name);
     expect(payloads[0].shard).toBe("default");
@@ -614,7 +613,7 @@ it("connection notification is called for shard", async () => {
   });
   try {
     await ConnectionTestModel.connectsTo({
-      shards: { default: { writing: ambientPoolConfiguration() } },
+      shards: { default: { writing: ":arunit" } },
     });
     expect(Object.keys(payloads[0]).sort()).toEqual(["config", "connection_name", "role", "shard"]);
     expect(payloads[0].connection_name).toBe(ConnectionTestModel.name);

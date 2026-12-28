@@ -4,11 +4,12 @@ import { ConnectionPool } from "../../../lib/connection-adapters/abstract/connec
 import { ConnectionDescriptor } from "../../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../../lib/connection-adapters/pool-config.js";
 import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
-import { rawTestAdapterConfiguration } from "../../support/test-adapter.js";
+import { Base } from "../../../lib/base.js";
 
 function makePool(): ConnectionPool {
-  const dbConfig = new HashConfig("test", "primary", {
-    ...rawTestAdapterConfiguration(),
+  const config = Base.connectionPool().dbConfig;
+  const dbConfig = new HashConfig(config.envName, config.name, {
+    ...config.configurationHash,
     pool: 1,
     reapingFrequency: null,
   });

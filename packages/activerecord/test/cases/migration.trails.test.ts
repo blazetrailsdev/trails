@@ -15,7 +15,10 @@ import { Base } from "../../lib/base.js";
 import { RecordNotUnique } from "../../lib/errors.js";
 import { SchemaMigration } from "../../lib/schema-migration.js";
 import { InternalMetadata } from "../../lib/internal-metadata.js";
-import { adapterType, checkoutRawTestAdapter } from "../support/test-adapter.js";
+import { adapterType } from "../support/test-adapter.js";
+import { HashConfig } from "../../lib/database-configurations/hash-config.js";
+import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
+import { ConnectionPool } from "../../lib/connection-adapters/abstract/connection-pool.js";
 import { assertQueriesCount } from "../../lib/testing/query-assertions.js";
 import { AbstractAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
 import type { AbstractAdapter as DatabaseAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
@@ -130,8 +133,17 @@ describe("MigrationTest", () => {
     };
     const baseAdapter = await Base.leaseConnection();
     const basePool = Base.connectionPool();
-    const { adapter: override, pool: overridePool } = await checkoutRawTestAdapter();
-    const { adapter: poolOverride, pool: poolOverridePool } = await checkoutRawTestAdapter();
+    const config = basePool.dbConfig;
+    const dbConfig = new HashConfig(config.envName, config.name, {
+      ...config.configurationHash,
+      pool: 1,
+    });
+    const overridePool = new ConnectionPool(new PoolConfig(Base, dbConfig, "writing", "default"));
+    const override = await overridePool.leaseConnection();
+    const poolOverridePool = new ConnectionPool(
+      new PoolConfig(Base, dbConfig, "writing", "default"),
+    );
+    const poolOverride = await poolOverridePool.leaseConnection();
     try {
       expect(await m.connection).toBe(baseAdapter);
       internals._connectionOverride = override;

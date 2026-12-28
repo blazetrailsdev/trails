@@ -5,9 +5,11 @@ import { StrictValidationFailed } from "@blazetrails/activemodel";
 import { fixtures } from "../../support/use-fixtures.js";
 import { Subscriber } from "../../models/subscriber.js";
 import { Topic } from "../../models/topic.js";
-import { checkoutRawTestAdapter } from "../../support/test-adapter.js";
+import { Base } from "../../../lib/base.js";
+import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
+import { PoolConfig } from "../../../lib/connection-adapters/pool-config.js";
+import { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
 import type { TestDatabaseAdapter } from "../../support/test-adapter.js";
-import type { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
 import { assertQueriesCount, assertNoQueries } from "../../../lib/testing/query-assertions.js";
 import { establishConnectionTo } from "../../support/adapter-double.js";
 
@@ -73,7 +75,13 @@ describe("UniquenessCoveredByUniqueIndexAdapterResolutionTest", () => {
   }
 
   beforeAll(async () => {
-    ({ adapter, pool } = await checkoutRawTestAdapter());
+    const config = Base.connectionPool().dbConfig;
+    const dbConfig = new HashConfig(config.envName, config.name, {
+      ...config.configurationHash,
+      pool: 1,
+    });
+    pool = new ConnectionPool(new PoolConfig(Base, dbConfig, "writing", "default"));
+    adapter = await pool.leaseConnection();
     await adapter.dropTable("direct_subscribers", { ifExists: true });
     await adapter.createTable("direct_subscribers", { id: false }, (t) => {
       t.string("nick", { null: false });

@@ -2,7 +2,6 @@ import { describe, it, expect, afterEach } from "vitest";
 import { Base } from "../../lib/base.js";
 import { ShardSelector } from "../../lib/middleware/shard-selector.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
-import { ambientPoolConfiguration } from "../support/test-adapter.js";
 import { TopLevel } from "@blazetrails/activesupport";
 
 class TestRequest {
@@ -29,7 +28,7 @@ describe("ShardSelectorTest", () => {
       { lock: null },
     );
     await Base.connectionHandler.establishConnection(
-      new HashConfig("test", "Base", ambientPoolConfiguration()),
+      new HashConfig("test", "Base", Base.connectionPool().dbConfig.configurationHash),
       { ownerName: "ActiveRecord::Base", role: "writing", shard: "shard_one" },
     );
     expect(await middleware.call({ REQUEST_METHOD: "GET" })).toEqual([200, {}, ["body"]]);

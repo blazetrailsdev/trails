@@ -25,7 +25,7 @@ import {
   BoundSchemaReflection,
 } from "../../lib/connection-adapters/schema-cache.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
-import { rawTestAdapterConfiguration } from "../support/test-adapter.js";
+import { Base } from "../../lib/base.js";
 import { inMemoryDb } from "../support/adapter-helper.js";
 import type { LeasedTestAdapter } from "../support/test-adapter.js";
 import { fixtures } from "../support/use-fixtures.js";
@@ -35,8 +35,9 @@ import { lazilyLoadSchemaCache, setLazilyLoadSchemaCache } from "../../lib/activ
 import type { SchemaCache } from "../../lib/connection-adapters/schema-cache.js";
 
 function makeAmbientDbConfig(overrides: Record<string, unknown> = {}): HashConfig {
-  return new HashConfig("test", "primary", {
-    ...rawTestAdapterConfiguration(),
+  const config = Base.connectionPool().dbConfig;
+  return new HashConfig(config.envName, config.name, {
+    ...config.configurationHash,
     checkoutTimeout: 0.2,
     reapingFrequency: null,
     ...overrides,
