@@ -38,10 +38,19 @@ export function toI(value: unknown): number {
   return typeof value === "number" ? Math.trunc(value) : 0;
 }
 
-function parseSegment(segment: string): Claims {
+function decodeSegment(segment: string): Uint8Array {
+  try {
+    return Base64.urlDecode(segment);
+  } catch (e) {
+    if (e instanceof DecodeError) throw new InvalidFormat("Invalid JSON Format");
+    throw e;
+  }
+}
+
+function parseSegment(segment: Uint8Array): Claims {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(Base64.urlDecode(segment));
+    parsed = JSON.parse(segment);
   } catch (e) {
     if (!(e instanceof SyntaxError || e instanceof DecodeError)) throw e;
   }
@@ -57,7 +66,7 @@ export class JsonJWT {
 
   /** @noRailsEquivalent PERMANENT */
   constructor(token: string) {
-    const [header, claims] = token.split(".");
+    const [header, claims] = token.split(".").map(decodeSegment);
     this.header = parseSegment(header);
     this.claims = parseSegment(claims);
     for (const key of ["exp", "nbf", "iat"]) {

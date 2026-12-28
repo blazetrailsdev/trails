@@ -131,6 +131,7 @@ describe("JSON::JWT", () => {
     "YQ.YQ.YQ",
     `${segment([])}.${segment([])}.YQ`,
     `${segment({ alg: "RS256" })}.${segment("null")}.YQ`,
+    `${segment({ alg: "RS256" })}.${segment(claims)}.!!!`,
   ])("raises InvalidFormat for %j", (jwt) => {
     expect(caught(() => JsonJWT.decode(jwt, rsa))).toBeInstanceOf(InvalidFormat);
     expect(caught(() => JsonJWT.decode(jwt, "skip_verification"))).toBeInstanceOf(InvalidFormat);
