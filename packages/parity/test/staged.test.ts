@@ -164,10 +164,11 @@ describe("toStage", () => {
 
   it("stages the record of each package whose record is rewritten, one it adds or deletes included", () => {
     const before = new Map([["packages/thor/parity/constant-residue.json", "5"]]);
-    expect(toStage({ ...none, records: ["thor"] }, before, after)).toEqual([
-      "packages/thor/lib/thor.ts",
-      "packages/thor/parity/constant-residue.json",
-    ]);
+    for (const gem of [undefined, GEM])
+      expect(toStage({ ...none, records: ["thor"] }, before, after, gem)).toEqual([
+        "packages/thor/lib/thor.ts",
+        "packages/thor/parity/constant-residue.json",
+      ]);
     expect(toStage({ ...none, records: ["rake"] }, new Map(), after)).not.toContain(
       "packages/thor/parity/constant-residue.json",
     );

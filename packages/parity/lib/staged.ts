@@ -10,7 +10,7 @@ import {
   isTrails,
   packageDir,
   type HookCommand,
-  type ParityPackage,
+  type RegisteredPackage,
   type StagedGenerator,
 } from "./config.js";
 import { ROOT_DIR, parityConfig } from "./root.js";
@@ -21,7 +21,7 @@ const TABLES_RE =
   /^(packages\/parity\/lib\/conventions\.ts|parity\/conventions\.ts|(packages\/[^/]+\/)?parity\.config\.ts|vendor\/sources\.ts)$/;
 
 /** The package of a one-gem repository, whose source tree is at the root. */
-export type RootGem = Pick<ParityPackage, "name" | "tsRoot">;
+export type RootGem = RegisteredPackage;
 
 const ROOT_GEM = parityConfig.packages.find((pkg) => packageDir(pkg) === ".");
 
@@ -136,9 +136,8 @@ export function toStage(
   gem?: RootGem,
 ): string[] {
   const dirs = [...todo.tables, ...todo.records];
-  const records = todo.records.map((dir) =>
-    constantResidueFile(dir, gem ? [gem] : parityConfig.packages),
-  );
+  const packages = [...(gem ? [gem] : []), ...parityConfig.packages];
+  const records = todo.records.map((dir) => constantResidueFile(dir, packages));
   return [...after.keys()].filter((file) => {
     const table = dirs.some((dir) => file.startsWith(sourceTree(dir, gem)));
     const whole =

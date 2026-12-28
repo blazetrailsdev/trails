@@ -29,7 +29,7 @@
  * `resolveTsClassForRuby` for the class, so a class gets a path exactly where
  * the inheritance check finds its counterpart.
  */
-import { globSync } from "node:fs";
+import { existsSync, globSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -745,7 +745,7 @@ async function placeRows(
   for (const [key, fqn] of rows) {
     const [file, tsName] = splitKey(key);
     const placed = place.at(file);
-    if (placed === null) continue;
+    if (placed === null || !existsSync(path.join(packageDirPath(dir), "lib", file))) continue;
     const source = await place.read(file);
     if (isExported(source, tsName.split(".")[0])) entries.push({ file, tsName, fqn, ...placed });
     else if (isSelfNamespace(source, file, tsName)) {
@@ -785,7 +785,7 @@ async function tabledRows(dir: string): Promise<Map<string, string>> {
   const lib = path.join(packageDirPath(dir), "lib");
   const seated = SEATED_PACKAGES.has(dir);
   const sources: { file: string; text: string }[] = [];
-  for (const file of await fs.readdir(lib, { recursive: seated }).catch(() => [] as string[])) {
+  for (const file of await fs.readdir(lib, { recursive: seated })) {
     if (!CONSTANT_TABLE.test(file) && !(seated && file.endsWith(".ts"))) continue;
     const text = await fs.readFile(path.join(lib, file), "utf8");
     if (text.includes(SEAT_MARKER)) sources.push({ file, text });
@@ -1588,8 +1588,9 @@ async function readRecord(dir: string): Promise<ConstantResidue> {
 }
 
 function recordsOnDisk(): string[] {
-  const homes = "{,packages/*/,examples/*/,examples/*/packages/*/}";
-  return globSync(`${homes}parity/constant-residue.json`, { cwd: ROOT_DIR });
+  const homes = "{,packages/*/,examples/*/,examples/*/packages/*/}parity/constant-residue.json";
+  const configured = Object.keys(DIR_TO_PACKAGES).map(recordFile);
+  return [...new Set(globSync([homes, ...configured], { cwd: ROOT_DIR }))];
 }
 
 async function git(args: string[]): Promise<string | null> {

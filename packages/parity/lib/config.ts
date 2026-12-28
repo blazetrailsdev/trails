@@ -776,7 +776,6 @@ export function packageRegisterDir(pkg: RegisteredPackage): string {
   return pkg.registerDir ?? path.posix.join(packageDir(pkg), "parity");
 }
 
-/** What places a package's registers. */
 export type RegisteredPackage = Pick<ParityPackage, "name" | "tsRoot" | "registerDir">;
 
 /**

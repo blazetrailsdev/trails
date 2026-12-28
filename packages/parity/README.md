@@ -16,7 +16,7 @@ working directory, never on the one this package sits in. The config names
 where output goes (`outputDirs`) and which Ruby files nothing ports
 (`unportedFiles`); omitted, output is `parity/output/<tool>`. `parity:class-paths`
 records the exports of a package that no Ruby constant answers in
-`constant-residue.json` in its `parity/` directory, and writes no file where there are none.
+`constant-residue.json` in its `registerDir` (`parity/`), and writes no file where there are none.
 `rubyCompatSubpathMap` names the JSON
 `no-node-builtins` reads for its fix; without it the fix imports the ruby-compat
 barrel. The rules read `eslintManifestDir`, and a process holding two configs reads
@@ -258,8 +258,8 @@ node_modules/.bin/parity lint:rewritten merge
 node_modules/.bin/parity lint:rewritten "$1"
 ```
 
-- `parity staged` rewrites and stages a package's constant tables and its
-  `parity/constant-residue.json` when a commit adds or removes a class, constant or module.
+- `parity staged` rewrites and stages the constant tables and
+  `constant-residue.json` when a commit adds or removes a class, constant or module.
 - `parity pre-push` type-checks the tree, then refuses a push that changes a
   compared `lib/` or `test/` no `parity changed` run has passed.
 - `parity lint:rewritten` lints the files a rebase or merge changed, which no

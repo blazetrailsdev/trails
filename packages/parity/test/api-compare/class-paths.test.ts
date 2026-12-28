@@ -122,6 +122,10 @@ describe("walkedClassPaths placement", () => {
   it("drops a row in a tsconfig-excluded directory", async () => {
     expect(await place("actionview", "test-helpers/x.ts::X", "X")).toBeUndefined();
   });
+
+  it("drops a row in a deleted file of a lazy directory", async () => {
+    expect(await place("activerecord", "connection-adapters/gone.ts::Gone", "X")).toBeUndefined();
+  });
 });
 
 describe("tableRows", () => {
