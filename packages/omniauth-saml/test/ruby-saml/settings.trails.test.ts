@@ -108,11 +108,10 @@ describe("OneLogin::RubySaml::Settings", () => {
       );
     });
 
-    it("nameIdentifierFormat and spNameQualifier", () => {
-      expect(authn({ nameIdentifierFormat: "f", spNameQualifier: "q" })).toMatchObject({
-        identifierFormat: "f",
-        spNameQualifier: "q",
-      });
+    it("nameIdentifierFormat, and not spNameQualifier", () => {
+      const options = authn({ nameIdentifierFormat: "f", spNameQualifier: "q" });
+      expect(options.identifierFormat).toBe("f");
+      expect(options).not.toHaveProperty("spNameQualifier");
       expect(authn().identifierFormat).toBeNull();
     });
 

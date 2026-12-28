@@ -96,6 +96,8 @@ they ask for:
   - a signature with an empty reference URI or more than two transforms, or one that
     uses RSA-SHA384
   - more than one `Issuer` in an element
+  - with `security.wantAssertionsSigned`, an Assertion signature that does not verify
+    inside a Response whose signature does. The gem only checks that there is one
   - a `SubjectConfirmation` with no `SubjectConfirmationData`, or with one that has no
     attributes
   - an encrypted assertion that does not declare its own namespace prefix, and relies on

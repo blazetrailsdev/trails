@@ -107,6 +107,10 @@ describe("the signature of a response", () => {
     expect(await errorsOf(encode(sign(response(), "Response")), { security })).toEqual([
       "The Assertion of the Response is not signed and the SP requires it",
     ]);
+    const forged = sign(assertion(), "Assertion", OTHER);
+    const both = encode(sign(response({ body: forged }), "Response"));
+    await accept(both);
+    expect(await errorsOf(both, { security })).toEqual([expect.stringMatching(INVALID_SIGNATURE)]);
   });
 
   it.each([1, 256, 512])("accepts RSA with SHA-%i", async (bits) => {
