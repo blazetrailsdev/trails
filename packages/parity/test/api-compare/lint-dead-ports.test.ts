@@ -5,6 +5,7 @@ import {
   dualSpellings,
   factsOf,
   memberReach,
+  RUNTIME_CALLED,
   rubyNamesByTsFile,
   unreadPrivates,
   unreferenced,
@@ -311,5 +312,24 @@ describe("parity:api:dead, private methods", () => {
   it("passes one reached only from a subclass", () => {
     const sub = "class NullPool extends Pool { checkout() { return this.leaseConnection(); } }";
     expect(unread(POOL, "", { "null-pool.ts": sub })).toEqual([]);
+  });
+
+  it("passes only the spelling the Ruby runtime calls of a hook", () => {
+    const at = { visibility: "private", file: "pool.rb" } as const;
+    const hooks = ["method_missing", "respond_to_missing?", "initialize_copy", "included"];
+    const methods = hooks.map((name) => fixtureMethod({ name, ...at }));
+    const ruby = pkgOf({ Pool: fixtureClass({ file: "pool.rb", instanceMethods: methods }) });
+    const names = rubyNamesByTsFile(ruby, "activerecord").get("pool.ts")!;
+    const found = (members: string[]) => {
+      const instanceMethods = members.map((name) => fixtureMethod({ name, line: 1 }));
+      const pool = fixtureClass({ name: "Pool", file: FILE, instanceMethods });
+      const info = pkgOf({ "pool.ts:Pool": pool });
+      const none = () => undefined;
+      return unreadPrivates(info, "activerecord", () => names, none, memberReach([]));
+    };
+    const called = ["methodMissing", "respondToMissing", "initializeCopy"];
+    expect(called.every((name) => RUNTIME_CALLED.has(name) && names.get(name)!.hidden)).toBe(true);
+    expect(found(called)).toEqual([]);
+    expect(found(["isRespondToMissing", "included"])).toHaveLength(2);
   });
 });

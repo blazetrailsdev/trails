@@ -10,7 +10,8 @@
  *   - `unreadPrivate`: a class or module member under the name of a method Ruby makes
  *     private that no package's source reads as a property off any receiver, spells
  *     in a string, builds in a template or a `+`, or assigns where it is a setter, and
- *     that no `.tt` or `.tse` names, nor its own file bare where it is a module's.
+ *     that no `.tt` or `.tse` names, nor its own file bare where it is a module's. A
+ *     method the Ruby runtime calls itself is reached ({@link RUNTIME_CALLED}).
  *   - `dualSpelling`: a class spells a Ruby method unlike itself or an ancestor
  *     (`indexNameExists` under `isIndexNameExists`, trails#5752).
  *
@@ -68,6 +69,19 @@ const CORE_CLASSES: ReadonlySet<string> = new Set([
   ...["Comparable", "Enumerable", "Array", "Hash", "Range", "String", "Symbol", "Regexp"],
   ...["Numeric", "Integer", "Float", "Rational", "Complex", "NilClass", "TrueClass", "FalseClass"],
   ...["Time", "Date", "DateTime", "IO", "File", "Pathname", "Exception", "Thread"],
+]);
+
+/**
+ * The spelling of each method Ruby calls itself that `@blazetrails/ruby-compat` calls in
+ * its place, so no source need read it. A repository that installs ruby-compat does not
+ * scan it. Not `HOOK_DEFINITION_NAMES`, which has no `initialize_copy` family and holds
+ * `included`, `extended` and `inherited`: those port as symbol-keyed members, and
+ * nothing calls one of the plain name.
+ */
+export const RUNTIME_CALLED: ReadonlySet<string> = new Set([
+  ...["methodMissing", "respondToMissing", "isRespondTo"],
+  ...["initializeCopy", "initializeDup", "initializeClone"],
+  ...["marshalDump", "marshalLoad", "appendFeatures", "prependFeatures"],
 ]);
 
 function rubyMethods(ruby: PackageInfo, pkg: string) {
@@ -193,7 +207,8 @@ export function memberReach(facts: Iterable<FileFacts>, templates: readonly stri
 
 /**
  * The members of `info` in `pkg` under a name Ruby makes private that nothing reaches,
- * one its own file declares as a function aside, or a module's that its file names bare.
+ * one its own file declares as a function aside, a module's that its file names bare,
+ * or one of {@link RUNTIME_CALLED}.
  */
 export function unreadPrivates(
   info: PackageInfo,
@@ -219,6 +234,7 @@ export function unreadPrivates(
         members.flatMap((m): Finding[] => {
           const ruby = names?.get(m.name);
           if (!ruby?.hidden || m.name === "constructor" || bare.has(m.name)) return [];
+          if (RUNTIME_CALLED.has(m.name)) return [];
           if (m.bodyless || m.declaredIn !== undefined) return [];
           if (reached(m.name, ruby.name, own?.setters.has(m.name) ?? false)) return [];
           const at = site(seat)({ key: `${pkg}:${key}`, name: m.name, line: m.line });

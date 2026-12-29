@@ -88,7 +88,7 @@ describe("a repository that is one gem", () => {
     const api = await parity("api --calls", path.join(root, "lib"));
     expect(api).toEqual({
       code: 0,
-      output: expect.stringContaining("Overall: 3/3 methods (100%)"),
+      output: expect.stringContaining("Overall: 6/6 methods (100%)"),
     });
     const tests = await parity("test");
     expect(tests).toEqual({ code: 0, output: expect.stringContaining("Overall: 1/1 tests") });
@@ -117,7 +117,7 @@ describe("a repository that is one gem", () => {
     const validate = new Ajv().compile(JSON.parse(await fs.readFile(schema, "utf-8")) as object);
     expect(validate(summary), JSON.stringify(validate.errors)).toBe(true);
     expect(summary.packages).toEqual([expect.objectContaining({ name: "fixture-gem" })]);
-    const greeter = { tsPath: "lib/greeter.ts", methodsMatched: 3, testsMatched: 1 };
+    const greeter = { tsPath: "lib/greeter.ts", methodsMatched: 6, testsMatched: 1 };
     expect(summary.files).toEqual([expect.objectContaining(greeter)]);
     const scoped = await parity("comparison --package fixture-gem");
     expect(scoped).toEqual({ code: 0, output: expect.stringContaining("assertions: exit 0") });
@@ -208,6 +208,18 @@ describe("a repository that is one gem", () => {
   it("names the register it wrote by its path at the root", async () => {
     const pin = await parity("parity:api:pins:pin --prune");
     expect(pin).toEqual({ code: 0, output: expect.stringContaining("Wrote parity/body-pins.") });
+  }, 60_000);
+
+  it("reds a private method nothing reads, and not a hook the Ruby runtime calls", async () => {
+    const file = path.join(root, "lib/greeter.ts");
+    const text = await fs.readFile(file, "utf-8");
+    await fs.writeFile(file, text.replace("this.tidy(greeting)", "greeting.trim()"));
+    await parity("api --calls");
+    const { code, output } = await parity("parity:api:dead");
+    await fs.writeFile(file, text);
+    expect(code).toBe(1);
+    expect(output).toContain("fixture-gem unreadPrivate GREW: mark 0 → current 1");
+    expect(output).toContain("Greeter#tidy (tidy)");
   }, 60_000);
 
   it("reds a gate on a new finding", async () => {
