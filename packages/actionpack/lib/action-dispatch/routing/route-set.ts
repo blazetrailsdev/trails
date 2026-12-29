@@ -19,6 +19,7 @@ import {
   update,
 } from "@blazetrails/ruby-compat/hash";
 import {
+  appended,
   extend,
   include,
   type Included,
@@ -37,6 +38,7 @@ import {
   rbModMethodDefined,
   rbModDefineMethod,
   rbModUndefMethod,
+  rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { InvalidURIError, kernelURI, RFC2396_PARSER } from "@blazetrails/ruby-compat/uri/common";
@@ -75,7 +77,7 @@ import { RoutingError, UrlGenerationError } from "../../action-controller/metal/
 import { RoutesProxy, type ScriptNamer } from "./routes-proxy.js";
 import { Parameters } from "../../action-controller/metal/strong-parameters.js";
 import { Request as AdRequest } from "../http/request.js";
-import { camelize, NameError, squish } from "@blazetrails/activesupport";
+import { ActiveSupport, camelize, NameError, squish } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/activemodel";
 import { Utils } from "../journey/router/utils.js";
 import { URL, type UrlOptions } from "../http/url.js";
@@ -88,7 +90,7 @@ import {
 
 /** @internal */
 function toS(v: unknown): string {
-  return v == null ? "" : String(v);
+  return rbObjAsString(v);
 }
 
 function shallowEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
@@ -103,30 +105,34 @@ type CustomUrlHelperHost = PolymorphicHost & {
 } & Record<string, unknown>;
 
 /** @internal */
-export class CustomUrlHelper implements PolymorphicMappingEntry {
+export class CustomUrlHelper {
   readonly name: string;
   readonly defaults: Record<string, unknown>;
-  readonly block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string;
+  readonly block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string | symbol;
 
   constructor(
     name: string,
     defaults: Record<string, unknown>,
-    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string,
+    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string | symbol,
   ) {
     this.name = name;
     this.defaults = defaults;
     this.block = block;
   }
 
-  call(t: PolymorphicHost, args: unknown[], onlyPath = false): string {
+  call(t: PolymorphicHost, args: unknown[], onlyPath = false): string | Promise<string> {
     const options = extractOptionsBang(args);
-    const url = t.fullUrlFor!(this.evalBlock(t, args, options));
+    const urlFor = (target: object | string | symbol): string => {
+      const url = t.fullUrlFor!(target);
 
-    if (onlyPath) {
-      return "/" + (url.match(/(?<!\/)\/(?!\/)(.*)$/s)?.[1] ?? "");
-    } else {
-      return url;
-    }
+      if (onlyPath) {
+        return "/" + (url.match(/(?<!\/)\/(?!\/)(.*)$/s)?.[1] ?? "");
+      } else {
+        return url;
+      }
+    };
+    const target = this.evalBlock(t, args, options);
+    return target instanceof Promise ? target.then(urlFor) : urlFor(target);
   }
 
   /** @internal */
@@ -134,7 +140,7 @@ export class CustomUrlHelper implements PolymorphicMappingEntry {
     t: PolymorphicHost,
     args: unknown[],
     options: Record<string, unknown>,
-  ): object | string {
+  ): object | string | symbol {
     return this.block.apply(t as CustomUrlHelperHost, [...args, this.mergeDefaults(options)]);
   }
 
@@ -555,7 +561,10 @@ export interface UrlHelperContext {
   optimizeRoutesGeneration(): boolean;
 }
 
-export type NamedRouteHelper = (this: UrlHelperContext, ...args: unknown[]) => string;
+export type NamedRouteHelper = (
+  this: UrlHelperContext,
+  ...args: unknown[]
+) => string | Promise<string>;
 
 type NamedRouteHelpersModule = { prototype: Record<string, NamedRouteHelper> };
 
@@ -653,7 +662,7 @@ export class NamedRouteCollection {
   addUrlHelper(
     name: string,
     defaults: Record<string, unknown>,
-    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string,
+    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string | symbol,
   ): this {
     const helper = new CustomUrlHelper(name, defaults, block);
     const pathName = camelize(`${name}_path`, "lower");
@@ -967,9 +976,7 @@ export class RouteSet {
   }
 
   fromRequirements(requirements: Record<string, unknown>): Route | undefined {
-    return this.routes().routes.find((r) =>
-      shallowEqual(r.requirements, requirements as Record<string, string | RegExp>),
-    );
+    return this.routes().routes.find((r) => shallowEqual(r.requirements, requirements));
   }
 
   inspect(): string {
@@ -1095,15 +1102,15 @@ export class RouteSet {
         Object.defineProperty(this, "_routes", { get: () => routes, configurable: true });
       });
 
+      Object.defineProperty(self, appended, {
+        value: (base: { prototype: object }) =>
+          routes.namedRoutes._appendIncluder(base.prototype, supportsPath),
+        configurable: true,
+      });
+
       const concernIncluded = self.included;
       self.included = function (this: UrlHelpersModule, base: unknown): void {
         concernIncluded.call(this, base);
-        if (typeof base === "function") {
-          routes.namedRoutes._appendIncluder(
-            (base as { prototype: object }).prototype,
-            supportsPath,
-          );
-        }
         if (
           rbObjRespondTo(base, "_routes") &&
           (base as { _routes: unknown })._routes !== this._proxy._routes
@@ -1263,18 +1270,30 @@ export class RouteSet {
     return route;
   }
 
+  /** @inventedArm throw — PERMANENT */
   addPolymorphicMapping(
     klass: string,
     options: Record<string, unknown>,
-    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string,
+    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string | symbol,
   ): void {
-    this._polymorphicMappings.set(klass, new CustomUrlHelper(klass, options, block));
+    const helper = new CustomUrlHelper(klass, options, function (...args) {
+      const target = block.apply(this, args);
+      if (!(target instanceof Promise)) return target;
+      target.catch((error: Error) => {
+        ActiveSupport.errorReporter.report(error, { handled: true });
+      });
+      throw new ArgumentError(
+        "A `resolve` block must answer its URL at once, and this one is async. " +
+          "Read the association before the call, or draw a `direct` route and await its helper.",
+      );
+    });
+    this._polymorphicMappings.set(klass, helper as PolymorphicMappingEntry);
   }
 
   addUrlHelper(
     name: string,
     options: Record<string, unknown>,
-    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string,
+    block: (this: CustomUrlHelperHost, ...args: unknown[]) => object | string | symbol,
   ): NamedRouteCollection {
     return this.namedRoutes.addUrlHelper(name, options, block);
   }

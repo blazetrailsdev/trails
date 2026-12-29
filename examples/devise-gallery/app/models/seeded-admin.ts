@@ -16,10 +16,10 @@ export class SeededAdmin {
   static async restore(): Promise<void> {
     await Admin.transaction(async () => {
       await Admin.destroyBy({ email: this.EMAIL });
-      const question = (await SecurityQuestion.findOrCreateByBang({
+      const question = await SecurityQuestion.findOrCreateByBang({
         locale: "en",
         name: this.QUESTION,
-      }))!;
+      });
       await Admin.createBang({
         email: this.EMAIL,
         password: this.PASSWORD,

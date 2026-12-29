@@ -6,6 +6,7 @@ import { rbCInteger, rbCNumeric } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { TimedStack } from "@blazetrails/connection-pool";
 import { Duration, Scalar, days, hours, months, seconds } from "../lib/duration.js";
+import { Set as RubySet } from "@blazetrails/ruby-compat/set";
 
 describe("Scalar", () => {
   it("<=> orders against a Scalar, a Duration and a Numeric", () => {
@@ -227,5 +228,12 @@ describe("Duration as an instance of a Numeric class", () => {
     expect(text instanceof rbCNumeric).toBe(false);
     expect(nil instanceof Rational).toBe(false);
     expect(seconds(1) instanceof rbCInteger).toBe(true);
+  });
+});
+
+describe("Duration#hash (trails)", () => {
+  it("keeps one Set member for equal Durations with a whole Float value", () => {
+    const seconds = () => Duration.seconds(new Number(1) as number);
+    expect(new RubySet([seconds(), seconds()]).size).toBe(1);
   });
 });

@@ -101,3 +101,10 @@ describe("SQLCommenter", () => {
     expect(SQLCommenter.join(["a='1'", "b='2'"])).toBe("a='1',b='2'");
   });
 });
+
+describe("SQLCommenter and LegacyFormatter with a Symbol value", () => {
+  it("writes its name", () => {
+    expect(SQLCommenter.format("app", Symbol.for("shop") as never)).toBe("app='shop'");
+    expect(LegacyFormatter.format("app", Symbol.for("shop") as never)).toBe("app:shop");
+  });
+});

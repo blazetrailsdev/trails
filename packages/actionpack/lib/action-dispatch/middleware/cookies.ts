@@ -14,7 +14,12 @@ import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { fetch, type Block, hashAref, update } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import {
+  rbFSend,
+  rbObjRespondTo,
+  rbProcCall,
+  rbObjAsString,
+} from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import {
@@ -201,15 +206,15 @@ export class CookieJar implements Iterable<[string, string | null]> {
   }
 
   get(key: string): string | null | undefined {
-    return this._cookies.get(key);
+    return this._cookies.get(rbObjAsString(key));
   }
 
   fetch(name: string, ...args: [] | [unknown] | [Block<unknown>]): unknown {
-    return fetch(this._cookies, String(name), ...(args as [unknown]));
+    return fetch(this._cookies, rbObjAsString(name), ...(args as [unknown]));
   }
 
   isKey(name: string): boolean {
-    return this._cookies.has(String(name));
+    return this._cookies.has(rbObjAsString(name));
   }
 
   declare hasKey: CookieJar["isKey"];
@@ -249,12 +254,12 @@ export class CookieJar implements Iterable<[string, string | null]> {
       options = { value };
     }
     this.handleOptions(options as SetCookieOptions);
-    this._upgradedCookies.delete(String(name));
+    this._upgradedCookies.delete(rbObjAsString(name));
 
-    if (this._cookies.get(name) !== value || (options as SetCookieOptions).expires) {
-      this._cookies.set(name, value);
-      this._setCookies.set(name, options as SetCookieOptions);
-      this._deletedCookies.delete(name);
+    if (this._cookies.get(rbObjAsString(name)) !== value || (options as SetCookieOptions).expires) {
+      this._cookies.set(rbObjAsString(name), value);
+      this._setCookies.set(rbObjAsString(name), options as SetCookieOptions);
+      this._deletedCookies.delete(rbObjAsString(name));
     }
 
     return value;
@@ -307,19 +312,19 @@ export class CookieJar implements Iterable<[string, string | null]> {
   }
 
   delete(name: string, options: Partial<SetCookieOptions> = {}): string | null | undefined {
-    if (!this._cookies.has(name)) return undefined;
+    if (!this._cookies.has(rbObjAsString(name))) return undefined;
 
     this.handleOptions(options);
 
-    const value = this._cookies.get(name);
-    this._cookies.delete(name);
-    this._deletedCookies.set(name, options);
+    const value = this._cookies.get(rbObjAsString(name));
+    this._cookies.delete(rbObjAsString(name));
+    this._deletedCookies.set(rbObjAsString(name), options);
     return value;
   }
 
   isDeleted(name: string, options: Partial<SetCookieOptions> = {}): boolean {
     this.handleOptions(options);
-    return hashEqual(this._deletedCookies.get(name), options);
+    return hashEqual(this._deletedCookies.get(rbObjAsString(name)), options);
   }
 
   clear(options: Partial<SetCookieOptions> = {}): void {
@@ -339,7 +344,7 @@ export class CookieJar implements Iterable<[string, string | null]> {
   }
 
   upgraded(name: string): void {
-    this._upgradedCookies.add(String(name));
+    this._upgradedCookies.add(rbObjAsString(name));
   }
 
   write(response: CookieResponse): void {
@@ -411,7 +416,7 @@ export class AbstractCookieJar {
   get(name: string): unknown {
     const data = this.parentJar.get(name);
     if (data != null) {
-      const result = this.parse(name, data, `cookie.${name}`);
+      const result = this.parse(name, data, `cookie.${rbObjAsString(name)}`);
 
       if (result == null) {
         return this.parse(name, data);
@@ -453,7 +458,8 @@ export class AbstractCookieJar {
   /** @internal */
   protected cookieMetadata(name: string, options: SerializedSetOptions): MetadataOptions {
     const metadata = this.expiryOptions(options);
-    if (useCookiesWithMetadata.call(this.request)) metadata.purpose = `cookie.${name}`;
+    if (useCookiesWithMetadata.call(this.request))
+      metadata.purpose = `cookie.${rbObjAsString(name)}`;
     return metadata;
   }
 
@@ -853,10 +859,12 @@ export function commit(
 
 /** @internal */
 export function checkForOverflowBang(name: string, options: { value: string }): void {
-  const totalSize = rbStrBytesize(name) + rbStrBytesize(options.value);
+  const totalSize = rbStrBytesize(rbObjAsString(name)) + rbStrBytesize(options.value);
 
   if (totalSize > MAX_COOKIE_SIZE) {
-    throw new CookieOverflow(`${name} cookie overflowed with size ${totalSize} bytes`);
+    throw new CookieOverflow(
+      `${rbObjAsString(name)} cookie overflowed with size ${totalSize} bytes`,
+    );
   }
 }
 

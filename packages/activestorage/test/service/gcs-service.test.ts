@@ -8,7 +8,7 @@ import "../support/database/setup.js";
 import { FileNotFoundError } from "../../lib/errors.js";
 import { Filename } from "../../lib/app/models/active-storage/filename.js";
 import { Service } from "../../lib/service.js";
-import "../../lib/service/configurator.js";
+import { Configurator } from "../../lib/service/configurator.js";
 import { GCSService } from "../../lib/service/gcs-service.js";
 import { SERVICE_CONFIGURATIONS } from "../support/test-helper.js";
 import { SharedServiceTests } from "./shared-service-tests.js";
@@ -512,8 +512,9 @@ describe("ActiveStorage::Service::GCSServiceDirectUploadSignatureTest", () => {
   let service: Service;
   let checksum: string;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     signingKey = new OpenSSL.PKey.RSA(2048);
+    await Configurator.load({ gcs: { service: "GCS" } });
     service = Service.configure("gcs", {
       gcs: {
         service: "GCS",

@@ -4,8 +4,11 @@ import {
   Concern,
   extend,
   type Extended,
+  isBlank,
+  isPresent,
+  presence,
 } from "@blazetrails/activesupport";
-import { include } from "@blazetrails/ruby-compat/include";
+import { defineModule, include } from "@blazetrails/ruby-compat/include";
 import { ActionView, Tags } from "./namespaces.js";
 import { ActiveModelHelper } from "./helpers/active-model-helper.js";
 import { AtomFeedHelper } from "./helpers/atom-feed-helper.js";
@@ -75,6 +78,14 @@ include(Helpers, CacheHelper);
 include(Helpers, CaptureHelper);
 include(Helpers, ContentExfiltrationPreventionHelper);
 include(Helpers, ControllerHelper);
+include(
+  Helpers,
+  defineModule({
+    isBlank: (...value: unknown[]) => value.length > 0 && isBlank(value[0]),
+    isPresent,
+    presence,
+  }),
+);
 include(Helpers, CspHelper);
 include(Helpers, CsrfHelper);
 include(Helpers, DateHelper);

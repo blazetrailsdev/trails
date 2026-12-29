@@ -1,5 +1,4 @@
-import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { TopLevel, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import type { Locale } from "../i18n.js";
 import type { Base } from "./base.js";
 
@@ -269,7 +268,7 @@ export class HashTransliterator {
 
   private add(hash: Record<string, unknown> | Map<unknown, unknown>): void {
     for (const [key, value] of hash instanceof Map ? hash : Object.entries(hash)) {
-      this.approximations()[isSymbol(key) ? symbolToS(key) : String(key)] = String(value);
+      this.approximations()[rbObjAsString(key)] = String(value);
     }
   }
 }

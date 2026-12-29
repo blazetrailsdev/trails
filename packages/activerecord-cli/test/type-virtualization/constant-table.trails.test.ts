@@ -45,6 +45,9 @@ describe("association targets through the constant table", () => {
     expect(text).toMatch(/get author\(\): import\("\.\.\/user\.js"\)\.User \| null/);
     expect(text).toMatch(/get settings\(\): import\("\.\.\/settings\.js"\)\.Settings \| null/);
     expect(text).not.toMatch(/notes: .*note\.js/);
+    expect(text).toMatch(/get avatar\(\): .*import\("\.\.\/user\.js"\)\.User\["upload"\]/);
+    expect(text).toMatch(/get reviewer\(\): import\("\.\.\/user\.js"\)\.User \| null/);
+    expect(text).toMatch(/get banner\(\): .*User\["upload"\].*\["image"\]/);
     expect(virtualize(dir, "app/models/admin/user.ts")).toMatch(
       /get user\(\): import\("\.\.\/user\.js"\)\.User \| null/,
     );
@@ -94,6 +97,27 @@ describe("association targets through the constant table", () => {
     expect(editor).toMatch(comments);
     expect(virtualize(dir)).toMatch(comments);
     expect(editor).toMatch(/get author\(\): import\("\.\.\/user\.js"\)\.User \| null/);
+  });
+
+  test("merges an engine's url helpers into a class its file does not export", () => {
+    const dir = writeApp(false);
+    dirs.push(dir);
+    const files = new Map<string, string>();
+    const write = (relative: string, text: string) => {
+      const file = path.join(dir, relative);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, text);
+      files.set(file, text);
+      return file;
+    };
+    const members = "{ plansPath(...args: unknown[]): string; }";
+    const row = (key: string) =>
+      `export interface UrlHelpersIncluded {\n  "${key}": ${members};\n}\n`;
+    const file = write("test/links.test.ts", "class LinksTest {}\nexport {};\n");
+    write(".trails/routes-augmentation.d.ts", row("../test/links.test.js#LinksTest"));
+    write("test/dummy/.trails/routes-augmentation.d.ts", row("../test/other.test.js#OtherTest"));
+    const expected = `interface LinksTest ${members}\nclass LinksTest {}\nexport {};\n`;
+    expect(appModelsPlugin(ts5, files).virtualize(file, files.get(file)!)!.ts).toBe(expected);
   });
 
   test("the editor retypes a model when the table is rewritten", () => {

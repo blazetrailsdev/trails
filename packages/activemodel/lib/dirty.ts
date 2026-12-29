@@ -1,6 +1,7 @@
 import { Concern, HashWithIndifferentAccess, kernelArray } from "@blazetrails/activesupport";
 import { classModule, extend, include, rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { rbDeclareIvar, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbDeclareIvar, rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 import { AttributeMethods } from "./attribute-methods.js";
 import { AttributeSet } from "./attribute-set.js";
@@ -54,7 +55,10 @@ export class Dirty {
   }
 
   attributeChanged(attrName: string | string[], options?: DirtyOptions): boolean | undefined {
-    return this.mutationsFromDatabase.isChanged(rbObjAsString(attrName), options);
+    return this.mutationsFromDatabase.isChanged(
+      isSymbol(attrName) ? symbolToS(attrName) : rbObjAsString(attrName),
+      options,
+    );
   }
 
   attributeWas(attrName: string): unknown {
@@ -65,7 +69,10 @@ export class Dirty {
     attrName: string | string[],
     options?: DirtyOptions,
   ): boolean | undefined {
-    return this.mutationsBeforeLastSave.isChanged(rbObjAsString(attrName), options);
+    return this.mutationsBeforeLastSave.isChanged(
+      isSymbol(attrName) ? symbolToS(attrName) : rbObjAsString(attrName),
+      options,
+    );
   }
 
   attributePreviouslyWas(attrName: string): unknown {
@@ -105,7 +112,9 @@ export class Dirty {
 
   /** @internal */
   clearAttributeChange(attrName: string): void {
-    this.mutationsFromDatabase.forgetChange(attrName);
+    this.mutationsFromDatabase.forgetChange(
+      isSymbol(attrName) ? symbolToS(attrName) : toS(attrName),
+    );
   }
 
   /** @internal */
@@ -145,6 +154,7 @@ export class Dirty {
 
   /** @internal */
   restoreAttributeBang(attrName: string): void {
+    attrName = isSymbol(attrName) ? symbolToS(attrName) : toS(attrName);
     if (this.attributeChanged(attrName)) {
       Reflect.set(this, attrName, this.attributeWas(attrName));
       this.clearAttributeChange(attrName);

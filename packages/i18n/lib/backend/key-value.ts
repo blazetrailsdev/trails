@@ -4,7 +4,7 @@ import { include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { isModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
-import { rbInspect, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjClass, rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 import { EMPTY_HASH, type Locale, type TranslationKey } from "../i18n.js";
 import { deepMergeBang, deepSymbolizeKeys, type TranslationData } from "../utils.js";
@@ -28,7 +28,9 @@ function isHash(value: unknown): value is TranslationData {
 
 const JSON = {
   encode(value: unknown): string {
-    return globalThis.JSON.stringify(value);
+    return globalThis.JSON.stringify(value, (_key, v: unknown) =>
+      typeof v === "symbol" ? rbObjAsString(v) : v,
+    );
   },
   decode(value: string): unknown {
     return globalThis.JSON.parse(value, (_key, decoded: unknown) => {
@@ -103,7 +105,7 @@ export class KeyValue {
         throw new Error("Key-value stores cannot handle procs");
       }
 
-      if (!isSymbol(value)) this.store!.set(key, JSON.encode(value));
+      if (typeof value !== "symbol") this.store!.set(key, JSON.encode(value));
     }
     return flattened;
   }
@@ -126,7 +128,7 @@ export class KeyValue {
           return stringSplit(String(mainKey), ".")
             .reverse()
             .reduce<unknown>(
-              (value, key) => new Hash<unknown, unknown>().set(`:${key}`, value),
+              (value, key) => new Hash<unknown, unknown>().set(Symbol.for(key), value),
               mainValue,
             ) as TranslationData;
         })
@@ -192,14 +194,14 @@ export class SubtreeProxy {
     this.#subtree = null;
   }
 
-  hasKey(key: string): boolean {
+  hasKey(key: unknown): boolean {
     return (this.#subtree != null && this.#subtree.has(key)) || this.get(key) != null;
   }
 
-  get(key: string): unknown {
+  get(key: unknown): unknown {
     let value: unknown;
     if (this.#subtree == null || (value = this.#subtree.get(key)) == null) {
-      value = this.#store.get(`${this.#masterKey}.${isSymbol(key) ? symbolToS(key) : key}`);
+      value = this.#store.get(`${this.#masterKey}.${rbObjAsString(key)}`);
       if (value != null) {
         value = JSON.decode(value as string);
         (this.#subtree ??= new Hash()).set(key, value);

@@ -15,6 +15,11 @@ import {
   collectImportedBaseDescendants,
   type ModuleCache,
 } from "./type-virtualization/import-extends-walker.js";
+import {
+  readUrlHelpersIncluded,
+  ROUTES_AUGMENTATION,
+  type UrlHelpersIncluded,
+} from "./type-virtualization/url-helpers-included.js";
 import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
 import {
   inheritedStateMachines,
@@ -51,6 +56,7 @@ type AppModelsPlugin = TscPlugin & {
   models: ReadonlySet<string>;
   stateMachines: ReadonlyMap<string, InheritedStateMachines>;
   fixtureCallers: ReadonlySet<string>;
+  urlHelpersCallers: ReadonlySet<string>;
 };
 
 interface BuildInputs {
@@ -68,11 +74,16 @@ function isSource(p: string): boolean {
 }
 
 function isInput(p: string): boolean {
-  return isSource(p) || CONSTANT_TABLE.test(p);
+  return isSource(p) || CONSTANT_TABLE.test(p) || ROUTES_AUGMENTATION.test(p);
 }
 
 function isVirtualized(plugin: AppModelsPlugin, p: string): boolean {
-  return plugin.models.has(p) || plugin.mailers.has(p) || plugin.fixtureCallers.has(p);
+  return (
+    plugin.models.has(p) ||
+    plugin.mailers.has(p) ||
+    plugin.fixtureCallers.has(p) ||
+    plugin.urlHelpersCallers.has(p)
+  );
 }
 
 interface Virtualized {
@@ -127,6 +138,7 @@ interface Caches {
   schema?: { path: string; text: string; columns: Columns };
   stateMachines?: Map<string, { text: string; classes: StateMachineClasses }>;
   constantTables?: Map<string, { text: string; rows: ConstantTableRows }>;
+  urlHelpers?: { text: string; included: UrlHelpersIncluded };
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -170,6 +182,20 @@ export function appModelsPlugin(
     constantTable ??= new Map();
     for (const [cpath, row] of cached.rows) constantTable.set(cpath, row);
   }
+  const routes = [...files].filter(([p]) => ROUTES_AUGMENTATION.test(p));
+  const routesText = JSON.stringify(routes);
+  if (caches.urlHelpers?.text !== routesText) {
+    const included: UrlHelpersIncluded = new Map();
+    withTypeScript(typescript, () => {
+      for (const [p, text] of routes) {
+        using retained = tsParser().createSourceFile(p, text);
+        readUrlHelpersIncluded(retained.sourceFile, included);
+      }
+    });
+    caches.urlHelpers = { text: routesText, included };
+  }
+  const urlHelpersIncluded = caches.urlHelpers.included;
+  const urlHelpersCallers = new Set([...urlHelpersIncluded.keys()].map(classKeyFile));
   const parsed = (caches.stateMachines ??= new Map());
   for (const p of parsed.keys()) if (!files.has(p)) parsed.delete(p);
   const usesStateMachines = [...models].some((p) => files.get(p)!.includes("stateMachine"));
@@ -199,12 +225,13 @@ export function appModelsPlugin(
     tableNamePrefixes,
     timeZoneAwareAttributes,
     constantTable,
+    urlHelpersIncluded,
   });
   const plugin = withFixtureSets(
     {
       ...arModels,
       virtualize: (filePath, source) =>
-        models.has(filePath) || mailers.has(filePath)
+        models.has(filePath) || mailers.has(filePath) || urlHelpersCallers.has(filePath)
           ? arModels.virtualize(filePath, source)
           : null,
     },
@@ -223,9 +250,13 @@ export function appModelsPlugin(
     mailers,
     stateMachines,
     fixtureCallers,
+    urlHelpersCallers,
     virtualize(filePath, source) {
-      if (!models.has(filePath) && !mailers.has(filePath) && !fixtureCallers.has(filePath))
+      if (
+        ![models, mailers, fixtureCallers, urlHelpersCallers].some((files) => files.has(filePath))
+      ) {
         return null;
+      }
       return withTypeScript(typescript, () => plugin.virtualize(filePath, source));
     },
   };
@@ -353,7 +384,7 @@ export function init(modules: { typescript: typeof ts }): {
         }
         const versioned = (paths: readonly string[]): string =>
           paths.map((f) => `${f}@${origGetVersion(f)}`).join(",");
-        const tables = host.getScriptFileNames().filter((f) => CONSTANT_TABLE.test(f));
+        const tables = host.getScriptFileNames().filter((f) => isInput(f) && !isSource(f));
         const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${JSON.stringify([...(plugin?.stateMachines ?? [])])}`;
         current = { key, plugin, version };
         return current;

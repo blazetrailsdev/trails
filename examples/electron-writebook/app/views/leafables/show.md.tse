@@ -1,6 +1,6 @@
 ---
 title: "<%= leaf.title %>"
-url: "<%= leafableSlugUrl(leaf) %>"
+url: "<%= await leafableSlugUrl(leaf) %>"
 ---
 
 <%= raw(await (await leaf.leafable).markable()) %>

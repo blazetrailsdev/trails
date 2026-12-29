@@ -4,6 +4,7 @@ import { deleteAt, flatten, rbFArray } from "@blazetrails/ruby-compat/array";
 import { except, slice } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo, rtest, toS } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
 import { Struct } from "@blazetrails/ruby-compat/struct";
 
@@ -38,11 +39,11 @@ export class Options extends Struct.new("name", "format", "include", "exclude", 
     const format = rbFArray(hash.format) as string[];
     const include =
       hash.include != null && hash.include !== false
-        ? rbFArray(hash.include).map((attr) => toS(attr))
+        ? rbFArray(hash.include).map((attr) => (isSymbol(attr) ? symbolToS(attr) : toS(attr)))
         : null;
     const exclude =
       hash.exclude != null && hash.exclude !== false
-        ? rbFArray(hash.exclude).map((attr) => toS(attr))
+        ? rbFArray(hash.exclude).map((attr) => (isSymbol(attr) ? symbolToS(attr) : toS(attr)))
         : null;
     return new Options(name, format, include, exclude, null, null);
   }

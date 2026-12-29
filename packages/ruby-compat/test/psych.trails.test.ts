@@ -162,11 +162,14 @@ describe("Psych.unsafe_load on a quoted scalar", () => {
 describe("Psych.load and Psych.safe_load", () => {
   it("permits Symbol under load but not under safe_load", async () => {
     const { Psych } = await import("../lib/psych.js");
-    expect(Psych.load("--- :foo\n")).toBe(":foo");
+    expect(Psych.load("--- :foo\n")).toBe(Symbol.for("foo"));
     expect(() => Psych.safeLoad("--- :foo\n")).toThrow(Psych.DisallowedClass);
     expect(
-      Psych.safeLoad("--- :foo\n", { permittedSymbols: ["foo"], permittedClasses: ["Symbol"] }),
-    ).toBe(":foo");
+      Psych.safeLoad("--- :foo\n", {
+        permittedSymbols: [Symbol.for("foo")],
+        permittedClasses: ["Symbol"],
+      }),
+    ).toBe(Symbol.for("foo"));
   });
 
   it("raises on the first alias unless aliases is true", async () => {
@@ -189,7 +192,7 @@ describe("Psych.load and Psych.safe_load", () => {
     const { Psych } = await import("../lib/psych.js");
     expect([
       ...(Psych.load("foo: bar\n", { symbolizeNames: true }) as Map<unknown, unknown>),
-    ]).toEqual([[":foo", "bar"]]);
+    ]).toEqual([[Symbol.for("foo"), "bar"]]);
     const frozen = Psych.load("a: [1]\n", { freeze: true }) as Hash<string, unknown[]>;
     expect(frozen.isFrozen()).toBe(true);
     expect(Object.isFrozen(frozen.get("a"))).toBe(true);
@@ -323,7 +326,7 @@ describe("ToRuby sequences and keys", () => {
     const hash = Psych.load("1: a\nb: c\n", { symbolizeNames: true }) as Map<unknown, unknown>;
     expect([...hash]).toEqual([
       [1, "a"],
-      [":b", "c"],
+      [Symbol.for("b"), "c"],
     ]);
   });
 
@@ -446,7 +449,7 @@ describe("Psych.load_file and Psych.unsafe_load_file", () => {
       expect([...(Psych.loadFile(yamlPath) as Map<unknown, unknown>)]).toEqual([["a", 1]]);
       expect([
         ...(Psych.unsafeLoadFile(yamlPath, { symbolizeNames: true }) as Map<unknown, unknown>),
-      ]).toEqual([[":a", 1]]);
+      ]).toEqual([[Symbol.for("a"), 1]]);
       expect(Psych.unsafeLoadFile(emptyPath)).toBe(false);
       expect(Psych.loadFile(emptyPath)).toBeNull();
     });
@@ -758,5 +761,64 @@ describe("Psych over a Float", () => {
     const loaded = Psych.safeLoad(Psych.dump(new Number(1)));
     expect(rbFloatTypeP(loaded)).toBe(true);
     expect(Number(loaded)).toBe(1);
+  });
+});
+
+describe("Psych and a String that starts with a colon", () => {
+  const yamlByValue = (h: typeof Hash): [unknown, string][] => [
+    [":)", '--- ":)"\n'],
+    ["::Alpha", '--- "::Alpha"\n'],
+    [":", '--- ":"\n'],
+    [':"a"', "--- ':\"a\"'\n"],
+    [Symbol.for("a"), "--- :a\n"],
+    [Symbol.for("a b"), "--- :a b\n"],
+    [Symbol.for(""), "--- !ruby/symbol\n"],
+    [[":a: b", ":5", ":a\nb"], '---\n- ":a: b"\n- ":5"\n- |-\n  :a\n  b\n'],
+    [
+      new h<unknown, unknown>()
+        .set(":x", ":)")
+        .set(Symbol.for("y"), Symbol.for("z"))
+        .set("k", "::A"),
+      '---\n":x": ":)"\n:y: :z\nk: "::A"\n',
+    ],
+  ];
+
+  it("dumps as MRI does", async () => {
+    const { Psych } = await import("../lib/psych.js");
+    const { Hash } = await import("../lib/hash.js");
+    for (const [value, yaml] of yamlByValue(Hash)) expect(Psych.dump(value)).toBe(yaml);
+  });
+
+  it("round-trips through safe_load, which permits no Symbol", async () => {
+    const { Psych } = await import("../lib/psych.js");
+    for (const value of [":)", "::Alpha", ":memory:"]) {
+      expect(Psych.safeLoad(Psych.dump(value))).toBe(value);
+      const hash = Psych.safeLoad(Psych.dump({ a: value })) as Hash<string, unknown>;
+      expect(hash.get("a")).toBe(value);
+    }
+    expect(() => Psych.safeLoad(Psych.dump(Symbol.for("a")))).toThrow(
+      "Tried to load unspecified class: Symbol",
+    );
+    expect(Psych.load('--- ":a"')).toBe(":a");
+  });
+
+  it("safe_dump raises for a Symbol outside permitted_classes and permitted_symbols", async () => {
+    const { Psych } = await import("../lib/psych.js");
+    const { rbCSymbol } = await import("../lib/object.js");
+    const a = Symbol.for("a");
+    expect(() => Psych.safeDump(a)).toThrow("Tried to dump unspecified class: Symbol(:a)");
+    expect(Psych.safeDump(a, { permittedSymbols: [a] })).toBe("--- :a\n");
+    expect(Psych.safeDump(a, { permittedClasses: [rbCSymbol] })).toBe("--- :a\n");
+    expect(Psych.safeDump(":a")).toBe('--- ":a"\n');
+  });
+
+  it("symbolize_names spells every key one way", async () => {
+    const { Psych } = await import("../lib/psych.js");
+    const hash = Psych.load(":a: 1\nb: :c\n':d': ':e'\n", { symbolizeNames: true });
+    expect([...(hash as Hash<unknown, unknown>)]).toEqual([
+      [Symbol.for("a"), 1],
+      [Symbol.for("b"), Symbol.for("c")],
+      [Symbol.for(":d"), ":e"],
+    ]);
   });
 });

@@ -87,8 +87,10 @@ export class EncryptedConfiguration extends EncryptedFile {
   /** @internal */
   private deepSymbolizeKeys(hash: object): Record<string, unknown> {
     return deepTransformKeys(hash, (key: unknown) => {
-      if (typeof key !== "string") throw new InvalidKeyError(this.contentPath, key);
-      return key;
+      if (typeof key !== "string" && typeof key !== "symbol") {
+        throw new InvalidKeyError(this.contentPath, key);
+      }
+      return rbObjAsString(key);
     }) as Record<string, unknown>;
   }
 

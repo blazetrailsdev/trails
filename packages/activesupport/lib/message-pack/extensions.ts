@@ -59,10 +59,6 @@ export const Extensions = {
    * Mirrors `ActiveSupport::MessagePack::Extensions#install`
    * (`vendor/rails/v8.1.4.1/activesupport/lib/active_support/message_pack/extensions.rb:21-116`).
    *
-   * Type 0 reads Rails' bytes; a `":name"` Symbol is not packed through it until
-   * the packer has its `T_SYMBOL` arm
-   * (`msgpack-symbol-ext-packer-arm-and-extended-object-lookup`).
-   *
    * Type 16 passes functions where Rails passes `:to_s` / `:new`. The payload
    * is MRI's `Regexp#to_s`, with MRI's option letters (`option_to_str`,
    * `vendor/ruby/v3.3.11/re.c:322`). A JS `RegExp`'s `toString` and constructor
@@ -319,9 +315,9 @@ export const Extensions = {
 
   writeIpaddr(ipaddr: IPAddr, packer: Packer): void {
     if (ipaddr.prefix < 32 || (ipaddr.isIpv6() && ipaddr.prefix < 128)) {
-      packer.writeString(`${ipaddr}/${ipaddr.prefix}`);
+      packer.write(`${ipaddr}/${ipaddr.prefix}`);
     } else {
-      packer.writeString(ipaddr.toString());
+      packer.write(ipaddr.toString());
     }
   },
 

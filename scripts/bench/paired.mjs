@@ -16,6 +16,9 @@ const METRICS = {
   cpu_us_per_delivery: { fail: env("MAX_CABLE_CPU_PCT", 5.5) },
   memory_bytes_per_socket: { warn: env("WARN_SOCKET_MEMORY_PCT", 10) },
   heap_bytes_per_socket: { fail: env("MAX_SOCKET_HEAP_PCT", 3) },
+  redis_cpu_us_per_req: {},
+  redis_cpu_us_per_delivery: {},
+  redis_peak_memory_bytes: {},
   delivery_p95_ms: { warn: env("WARN_DELIVERY_P95_PCT", 15) },
 };
 
@@ -38,6 +41,15 @@ const crossed = result.rounds.filter((r) =>
   Object.values(rounds.get(r)).some((record) => record.thresholds_ok === false),
 );
 if (chat && crossed.length > 0) result.failed.push(`k6 thresholds crossed: ${crossed.join(",")}`);
+const backends = (record) =>
+  record?.cable_backend && record.cache_backend
+    ? `${record.cable_backend} and ${record.cache_backend}`
+    : null;
+const swapped = [...rounds.values()]
+  .map((r) => ({ old: backends(r.old), new: backends(r.new) }))
+  .find((b) => b.old !== null && b.new !== null && b.old !== b.new);
+const reportOnly = chat && swapped !== undefined;
+if (reportOnly) result.backends = swapped;
 for (const [metric, limit] of Object.entries(METRICS)) {
   const diffs = [];
   for (const { old, new: cur } of rounds.values()) {
@@ -58,6 +70,13 @@ for (const [metric, limit] of Object.entries(METRICS)) {
     n: diffs.length,
   };
   if (gate && !gate.includes(metric)) continue;
+  if (reportOnly) {
+    if (mean > (limit.fail ?? limit.warn ?? Infinity))
+      result.warned.push(
+        `${metric}: +${r(mean)}% is over its +${limit.fail ?? limit.warn}% limit, not gated: old runs ${swapped.old}, new runs ${swapped.new}`,
+      );
+    continue;
+  }
   if (limit.fail !== undefined && mean > limit.fail) result.failed.push(metric);
   else if (limit.warn !== undefined && mean > limit.warn) result.warned.push(metric);
 }

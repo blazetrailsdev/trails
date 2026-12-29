@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ActionController } from "../../namespaces.js";
 import {
   Concern,
@@ -102,7 +103,9 @@ export function expiresIn(
   });
   delete options.private;
 
-  this.response.cacheControl.extras = Object.entries(options).map(([k, v]) => `${k}=${v}`);
+  this.response.cacheControl.extras = Object.entries(options).map(
+    ([k, v]) => `${k}=${rbObjAsString(v)}`,
+  );
   if (!this.response.isDate) this.response.date = Time.now();
 }
 

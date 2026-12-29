@@ -1,3 +1,6 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { HashWithIndifferentAccess } from "../hash-with-indifferent-access.js";
+
 const PREFIX = "~#";
 const UNDEF = "~#u";
 const BIGINT = "~#b";
@@ -6,6 +9,9 @@ const INSTANT = "~#i";
 const NUMBER = "~#n";
 const ARRAY_ESCAPE = "~#a";
 const BYTES = "~#B";
+const SYMBOL = "~#s";
+const HASH = "~#h";
+const INDIFFERENT_HASH = "~#w";
 
 function looksTagged(head: unknown): head is string {
   return typeof head === "string" && head.startsWith(PREFIX);
@@ -24,6 +30,7 @@ function encode(value: unknown): unknown {
     if (n === -Infinity) return [NUMBER, "-Infinity"];
     return n;
   }
+  if (type === "symbol") return [SYMBOL, (value as symbol).description];
   if (type !== "object") return value;
 
   // boundary: cache values are arbitrary JS objects; a real JS Date must be
@@ -37,6 +44,12 @@ function encode(value: unknown): unknown {
   if (Array.isArray(value)) {
     const encoded = value.map(encode);
     return looksTagged(encoded[0]) ? [ARRAY_ESCAPE, ...encoded] : encoded;
+  }
+
+  if (value instanceof Hash) {
+    const pairs = Array.from(value, ([k, v]) => [encode(k), encode(v)]);
+    const tag = value instanceof HashWithIndifferentAccess ? INDIFFERENT_HASH : HASH;
+    return value.default() === undefined ? [tag, pairs] : [tag, pairs, encode(value.default())];
   }
 
   const encoded: Record<string, unknown> = {};
@@ -70,6 +83,17 @@ function decode(node: unknown): unknown {
           return node.slice(1).map(decode);
         case BYTES:
           return Uint8Array.from(node[1] as number[]);
+        case SYMBOL:
+          return Symbol.for(node[1] as string);
+        case HASH:
+        case INDIFFERENT_HASH: {
+          const hash = head === HASH ? new Hash() : new HashWithIndifferentAccess();
+          for (const [k, v] of node[1] as [unknown, unknown][]) {
+            (hash as Hash<unknown, unknown>).set(decode(k), decode(v));
+          }
+          if (node.length > 2) (hash as Hash<unknown, unknown>).setDefault(decode(node[2]));
+          return hash;
+        }
       }
     }
     return node.map(decode);

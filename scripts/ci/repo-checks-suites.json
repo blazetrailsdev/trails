@@ -1,6 +1,7 @@
 {
   "tree": [
     "eslint/canonical-catalogue-sources.test.mjs",
+    "eslint/no-colon-test-in-data-positions.test.mjs",
     "eslint/no-internal-canonical-loaders.test.mjs",
     "eslint/no-load-schema-with-stubbed-ddl.test.mjs",
     "eslint/ruby-compat-native-form-tag.test.mjs",
@@ -72,6 +73,7 @@
     "scripts/deps/finish.test.ts",
     "scripts/deps/lock-variants.test.ts",
     "scripts/deps/ranges.test.ts",
+    "scripts/engine-packages.test.ts",
     "scripts/fixtures-compare/compare.test.ts",
     "scripts/generate-tzdata-abbreviations.test.ts",
     "scripts/generate-tzdata-isdst.test.ts",
@@ -296,6 +298,7 @@
     "packages/parity/test/vendor-fetch.test.ts",
     "packages/parity/test/vendor-recite.test.ts",
     "packages/parity/test/write-json-manifest.test.ts",
+    "scripts/bench-paired.test.ts",
     "scripts/boot-graph-marks.test.ts",
     "scripts/ci/ar-shard-claims.test.mjs",
     "scripts/ci/bg-gates.test.mjs",

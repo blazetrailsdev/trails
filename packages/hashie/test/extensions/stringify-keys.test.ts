@@ -1,3 +1,4 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Hashie } from "../../lib/hashie.js";
@@ -26,7 +27,7 @@ function invokeStringify(method: "stringifyKeys" | "stringifyKeysBang"): object 
 
 function itBehavesLikeStringifyKeysBang() {
   it("converts keys to strings", () => {
-    hashAset(object, ":abc", "abc");
+    hashAset(object, Symbol.for("abc"), "abc");
     hashAset(object, 123, "123");
     invokeStringify("stringifyKeysBang");
     expect(
@@ -37,24 +38,28 @@ function itBehavesLikeStringifyKeysBang() {
   it("converts nested instances of the same class", () => {
     const ab = new DummyClass();
     const cd = new DummyClass();
-    hashAset(object, ":ab", ab);
-    ab.set(":cd", cd);
-    cd.set(":ef", "abcdef");
+    hashAset(object, Symbol.for("ab"), ab);
+    ab.set(Symbol.for("cd"), cd);
+    cd.set(Symbol.for("ef"), "abcdef");
     invokeStringify("stringifyKeysBang");
     expect(object).toEqualRuby({ ab: { cd: { ef: "abcdef" } } });
   });
 
   it("converts nested hashes", () => {
-    hashAset(object, ":ab", { ":cd": { ":ef": "abcdef" } });
+    hashAset(
+      object,
+      Symbol.for("ab"),
+      toH([[Symbol.for("cd"), toH([[Symbol.for("ef"), "abcdef"]])]]),
+    );
     invokeStringify("stringifyKeysBang");
     expect(object).toEqualRuby({ ab: { cd: { ef: "abcdef" } } });
   });
 
   it("converts nested arrays", () => {
     const ab = [new DummyClass(), new DummyClass()];
-    hashAset(object, ":ab", ab);
-    ab[0].set(":cd", "abcd");
-    ab[1].set(":ef", "abef");
+    hashAset(object, Symbol.for("ab"), ab);
+    ab[0].set(Symbol.for("cd"), "abcd");
+    ab[1].set(Symbol.for("ef"), "abef");
     invokeStringify("stringifyKeysBang");
     expect(object).toEqualRuby({ ab: [{ cd: "abcd" }, { ef: "abef" }] });
   });
@@ -62,15 +67,15 @@ function itBehavesLikeStringifyKeysBang() {
 
 function itBehavesLikeStringifyKeys() {
   it("converts keys to strings", () => {
-    hashAset(object, ":abc", "def");
+    hashAset(object, Symbol.for("abc"), "def");
     const copy = invokeStringify("stringifyKeys");
     expect(hashAref(copy, "abc")).toBe("def");
   });
 
   it("does not alter the original", () => {
-    hashAset(object, ":abc", "def");
+    hashAset(object, Symbol.for("abc"), "def");
     const copy = invokeStringify("stringifyKeys");
-    expect(keys(object as Hash<string, unknown>)).toEqual([":abc"]);
+    expect(keys(object as Hash<string, unknown>)).toEqual([Symbol.for("abc")]);
     expect(keys(copy as Hash<string, unknown>)).toEqual(["abc"]);
   });
 }
@@ -92,7 +97,7 @@ describe("Hashie::Extensions::StringifyKeys", () => {
   describe("class methods", () => {
     beforeEach(() => {
       subject = StringifyKeys;
-      object = {};
+      object = new Hash();
     });
 
     describe(".stringify_keys", () => {
@@ -110,7 +115,12 @@ describe("Hashie::Extensions::StringifyKeys", () => {
 
     beforeEach(() => {
       extended = extend(
-        new Hash<unknown, unknown>().merge({ ":a": 1, ":b": { ":c": 2 } }),
+        new Hash<unknown, unknown>().merge(
+          toH([
+            [Symbol.for("a"), 1],
+            [Symbol.for("b"), toH([[Symbol.for("c"), 2]])],
+          ]),
+        ),
         StringifyKeys,
       ) as unknown as DummyClass;
     });
@@ -140,7 +150,7 @@ describe("Hashie::Extensions::StringifyKeys", () => {
 describe("Hashie", () => {
   beforeEach(() => {
     subject = Hashie;
-    object = {};
+    object = new Hash();
   });
 
   describe(".stringify_keys", () => {

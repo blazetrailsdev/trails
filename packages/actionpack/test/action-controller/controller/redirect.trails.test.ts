@@ -1,3 +1,7 @@
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { Base } from "../../../lib/action-controller/base.js";
+import { Request } from "../../../lib/action-dispatch/http/request.js";
+import { Response } from "../../../lib/action-dispatch/http/response.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   _computeRedirectToLocation,
@@ -16,8 +20,8 @@ describe("_computeRedirectToLocation", () => {
   }
 
   it("passes a Symbol to url_for instead of joining it to the host", () => {
-    const { location, urlFor } = compute(":root");
-    expect(urlFor).toHaveBeenCalledWith(":root");
+    const { location, urlFor } = compute(Symbol.for("root"));
+    expect(urlFor).toHaveBeenCalledWith(Symbol.for("root"));
     expect(location).toBe("http://test.host/");
   });
 
@@ -25,5 +29,59 @@ describe("_computeRedirectToLocation", () => {
     const { location, urlFor } = compute("/things");
     expect(urlFor).not.toHaveBeenCalled();
     expect(location).toBe("http://test.host/things");
+  });
+
+  it("takes the String arm for text that starts with a colon", () => {
+    const host = {
+      _computeRedirectToLocation,
+      _handlePathRelativeRedirect: vi.fn(),
+      urlFor: vi.fn(),
+    };
+    const location = _computeRedirectToLocation.call(
+      host as unknown as Host,
+      request as never,
+      ":admin",
+    );
+    expect(host._handlePathRelativeRedirect).toHaveBeenCalledWith(":admin");
+    expect(host.urlFor).not.toHaveBeenCalled();
+    expect(location).toBe("http://test.host:admin");
+  });
+});
+
+class ColonRedirectController extends Base {
+  async create(): Promise<void> {
+    await this.redirectTo(this.params.get("return_to") as string);
+  }
+
+  async named(): Promise<void> {
+    await this.redirectTo(Symbol.for("admin"));
+  }
+
+  adminUrl(): string {
+    return "http://test.host/admin";
+  }
+}
+
+describe("redirect_to a request parameter that starts with a colon", () => {
+  async function location(action: string, returnTo: string): Promise<string> {
+    const controller = new ColonRedirectController();
+    const request = new Request({
+      REQUEST_METHOD: "GET",
+      PATH_INFO: "/",
+      HTTP_HOST: "test.host",
+      QUERY_STRING: `return_to=${encodeURIComponent(returnTo)}`,
+      "rack.url_scheme": "http",
+      "rack.input": new StringIO(""),
+    });
+    await controller.dispatch(action, request, await Response.new());
+    return String(controller.response.location);
+  }
+
+  it("never calls the named route the text spells", async () => {
+    expect(await location("create", ":admin")).toBe("http://test.host:admin");
+  });
+
+  it("calls the named route for Symbol.for", async () => {
+    expect(await location("named", "")).toBe("http://test.host/admin");
   });
 });

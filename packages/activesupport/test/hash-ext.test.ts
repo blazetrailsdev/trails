@@ -632,7 +632,7 @@ describe("HashToXmlTest", () => {
         age: 26,
         age_in_millis: 820497600000,
         moved_on: RubyDate.civil(2005, 11, 15),
-        resident: ":yes",
+        resident: Symbol.for("yes"),
       },
       xmlOptions,
     );
@@ -734,7 +734,7 @@ describe("HashToXmlTest", () => {
 
   it("from trusted xml allows symbol and yaml types", async () => {
     expect(await fromTrustedXml('<product><name type="symbol">value</name></product>')).toEqual({
-      product: { name: ":value" },
+      product: { name: Symbol.for("value") },
     });
   });
 

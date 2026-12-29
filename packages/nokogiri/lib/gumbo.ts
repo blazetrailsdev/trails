@@ -1704,4 +1704,4 @@ export const Gumbo = {
   fragment,
 };
 
-(Nokogiri as { Gumbo?: typeof Gumbo }).Gumbo = Gumbo;
+Nokogiri.Gumbo = Gumbo;

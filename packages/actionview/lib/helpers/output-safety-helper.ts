@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import {
   I18n,
   assertValidKeys,
@@ -9,13 +10,12 @@ import {
   unwrappedHtmlEscape,
 } from "@blazetrails/activesupport";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { defineModule } from "@blazetrails/ruby-compat/include";
 import { OutputBuffer } from "../buffers.js";
 
 export function raw(stringish: unknown): SafeBuffer {
   if (stringish instanceof OutputBuffer) return htmlSafe(stringish.toStr());
-  return htmlSafe(String(stringish ?? ""));
+  return htmlSafe(rbObjAsString(stringish));
 }
 
 export function safeJoin(
@@ -72,7 +72,7 @@ export function toSentence(array: unknown[], options: ToSentenceOptions = {}): S
   for (const [k, v] of i18nConnectors instanceof Map
     ? i18nConnectors
     : Object.entries(i18nConnectors)) {
-    defaultConnectors[camelize(isSymbol(k) ? symbolToS(k) : String(k), "lower")] = v;
+    defaultConnectors[camelize(rbObjAsString(k), "lower")] = v;
   }
   options = Object.assign(defaultConnectors, options);
 

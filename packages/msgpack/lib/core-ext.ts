@@ -90,8 +90,8 @@ rbModDefineMethod(RubyHash, "toMsgpackWithPacker", function (this: object, packe
 
 include(rbCSymbol, CoreExt);
 /** @internal */
-rbModDefineMethod(rbCSymbol, "toMsgpackWithPacker", function (this: string, packer: Packer) {
-  packer.writeSymbol(this);
+rbModDefineMethod(rbCSymbol, "toMsgpackWithPacker", function (this: symbol, packer: Packer) {
+  packer.writeSymbol(this.valueOf());
   return packer;
 });
 

@@ -8,8 +8,15 @@ import { Enumerable, groupBy } from "@blazetrails/ruby-compat/enumerable";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { type Hash, transformValues } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { rbInspect, rbDeclareIvar, rbModName, toSym } from "@blazetrails/ruby-compat/object";
+import {
+  rbInspect,
+  rbDeclareIvar,
+  rbModName,
+  rbObjAsString,
+  toSym,
+} from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Error as ActiveModelError } from "./error.js";
 import { NestedError } from "./nested-error.js";
 import { ActiveModel } from "./namespaces.js";
@@ -121,11 +128,7 @@ export class Errors<TBase extends object = object> {
     return this.isInclude(attribute);
   }
 
-  delete(
-    attribute: string,
-    type?: string,
-    options?: Record<string, unknown>,
-  ): (string | null)[] | null {
+  delete(attribute: string, type?: string, options?: Record<string, unknown>): string[] | null {
     [attribute, type, options] = this.normalizeArguments(attribute, type, options);
     const matches = this.where(attribute, type, options);
     for (const error of matches) {
@@ -134,7 +137,7 @@ export class Errors<TBase extends object = object> {
     return presence(matches.map((error) => error.message)) ?? null;
   }
 
-  get(attribute: string): (string | null)[] {
+  get(attribute: string): string[] {
     return this.messagesFor(attribute);
   }
 
@@ -142,19 +145,19 @@ export class Errors<TBase extends object = object> {
     return Object.freeze([...new Set(this._errors.map((e) => e.attribute))]);
   }
 
-  asJson(options: Record<string, unknown> | null = null): Hash<string, (string | null)[]> {
+  asJson(options: Record<string, unknown> | null = null): Hash<symbol, string[]> {
     return this.toHash((options && options["fullMessages"]) as boolean);
   }
 
-  get messages(): Map<string, readonly (string | null)[]> {
-    const hash: Hash<string, readonly (string | null)[]> = this.toHash();
+  get messages(): Map<symbol, readonly string[]> {
+    const hash: Hash<symbol, readonly string[]> = this.toHash();
     hash.setDefault(EMPTY_ARRAY);
     hash.freeze();
     return hash;
   }
 
-  get details(): Map<string, ReadonlyArray<ErrorDetailHash>> {
-    const hash: Hash<string, ReadonlyArray<ErrorDetailHash>> = transformValues(
+  get details(): Map<symbol, ReadonlyArray<ErrorDetailHash>> {
+    const hash: Hash<symbol, ReadonlyArray<ErrorDetailHash>> = transformValues(
       this.groupByAttribute(),
       (errors) => errors.map((error) => error.details as ErrorDetailHash),
     );
@@ -163,8 +166,8 @@ export class Errors<TBase extends object = object> {
     return hash;
   }
 
-  groupByAttribute(): Hash<string, ActiveModelError[]> {
-    return groupBy(this._errors, (error) => error.attribute);
+  groupByAttribute(): Hash<symbol, ActiveModelError[]> {
+    return groupBy(this._errors, (error) => Symbol.for(symbolToS(error.attribute)));
   }
 
   add(
@@ -184,7 +187,7 @@ export class Errors<TBase extends object = object> {
       (new (message?: string) => globalThis.Error) | true | undefined;
     if (exception) {
       if (exception === true) exception = StrictValidationFailed;
-      throw new exception(error.fullMessage ?? undefined);
+      throw new exception(error.fullMessage ?? rbModName(exception));
     }
     this._errors.push(error);
     return error;
@@ -216,19 +219,19 @@ export class Errors<TBase extends object = object> {
     return this.messagesFor(attribute).includes(type);
   }
 
-  get fullMessages(): (string | null)[] {
+  get fullMessages(): string[] {
     return this._errors.map((e) => e.fullMessage);
   }
 
-  fullMessagesFor(attribute: string): readonly (string | null)[] {
+  fullMessagesFor(attribute: string): readonly string[] {
     return Object.freeze(this.where(attribute).map((e) => e.fullMessage));
   }
 
-  messagesFor(attribute: string): (string | null)[] {
+  messagesFor(attribute: string): string[] {
     return this.where(attribute).map((e) => e.message);
   }
 
-  fullMessage(attribute: string, message: string | null): string | null {
+  fullMessage(attribute: string, message: string): string {
     return ActiveModelError.fullMessage(attribute, message, this._base);
   }
 
@@ -277,14 +280,14 @@ export class Errors<TBase extends object = object> {
     return this._errors.length;
   }
 
-  toHash(fullMessages = false): Hash<string, (string | null)[]> {
+  toHash(fullMessages = false): Hash<symbol, string[]> {
     const messageMethod = fullMessages ? "fullMessage" : "message";
     return transformValues(this.groupByAttribute(), (errors) =>
       errors.map((error) => error[messageMethod]),
     );
   }
 
-  toArray(): (string | null)[] {
+  toArray(): string[] {
     return this.fullMessages;
   }
 
@@ -326,7 +329,7 @@ export class UnknownAttributeError<TRecord extends object = object> extends glob
 
   constructor(record: TRecord, attribute: string) {
     const model = record.constructor?.name ?? "Record";
-    super(`unknown attribute '${attribute}' for ${model}.`);
+    super(`unknown attribute '${rbObjAsString(attribute)}' for ${model}.`);
     this.name = "UnknownAttributeError";
     this.record = record;
     this.attribute = attribute;

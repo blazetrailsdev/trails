@@ -16,27 +16,27 @@ class BareCustomMash extends Hashie.Mash {
 
 describe("Hash", () => {
   it("is convertible to a Hashie::Mash", () => {
-    const mash = hashieHash([":some", "hash"]).toMash();
+    const mash = hashieHash([Symbol.for("some"), "hash"]).toMash();
     expect(mash).toBeInstanceOf(Hashie.Mash);
     expect(mash.some).toBe("hash");
   });
 
   it("#stringify_keys! turns all keys into strings", () => {
-    const hash = hashieHash([":a", "hey"], [123, "bob"]);
+    const hash = hashieHash([Symbol.for("a"), "hey"], [123, "bob"]);
     hash.stringifyKeysBang();
     expect(hash).toEqualRuby(hashieHash(["a", "hey"], ["123", "bob"]));
   });
 
   it("#stringify_keys! turns all keys into strings recursively", () => {
-    const hash = hashieHash([":a", "hey"], [123, rubyHash([345, "hey"])]);
+    const hash = hashieHash([Symbol.for("a"), "hey"], [123, rubyHash([345, "hey"])]);
     hash.stringifyKeysBang();
     expect(hash).toEqualRuby(hashieHash(["a", "hey"], ["123", rubyHash(["345", "hey"])]));
   });
 
   it("#stringify_keys returns a hash with stringified keys", () => {
-    const hash = hashieHash([":a", "hey"], [123, "bob"]);
+    const hash = hashieHash([Symbol.for("a"), "hey"], [123, "bob"]);
     const stringifiedHash = hash.stringifyKeys();
-    expect(hash).toEqualRuby(hashieHash([":a", "hey"], [123, "bob"]));
+    expect(hash).toEqualRuby(hashieHash([Symbol.for("a"), "hey"], [123, "bob"]));
     expect(stringifiedHash).toEqualRuby(hashieHash(["a", "hey"], ["123", "bob"]));
   });
 
@@ -58,22 +58,25 @@ describe("Hash", () => {
     const hash = hashieHash(["a", "hey"], [123, "bob"], ["array", [1, 2, 3]]);
     const symbolizedHash = hash.toHash({ symbolizeKeys: true });
     expect(symbolizedHash).toEqualRuby(
-      rubyHash([":a", "hey"], [123, "bob"], [":array", [1, 2, 3]]),
+      rubyHash([Symbol.for("a"), "hey"], [123, "bob"], [Symbol.for("array"), [1, 2, 3]]),
     );
   });
 
   it("#to_hash should not blow up when #to_hash doesn't accept arguments", () => {
     const h = new Hashie.Hash();
-    h.set(":key", new BareCustomMash());
+    h.set(Symbol.for("key"), new BareCustomMash());
     expect(() => h.toHash()).not.toThrow();
   });
 
   describe("when the value is an object that respond_to to_hash", () => {
     class ClassRespondsToHash {
       toHash(options: ToHashOptions = {}) {
-        return hashieHash(["a", "hey"], [":b", "bar"], [123, "bob"], ["array", [1, 2, 3]]).toHash(
-          options,
-        );
+        return hashieHash(
+          ["a", "hey"],
+          [Symbol.for("b"), "bar"],
+          [123, "bob"],
+          ["array", [1, 2, 3]],
+        ).toHash(options);
       }
     }
 
@@ -82,7 +85,7 @@ describe("Hash", () => {
         ["a", "hey"],
         [123, "bob"],
         ["array", [1, 2, 3]],
-        [":subhash", new ClassRespondsToHash()],
+        [Symbol.for("subhash"), new ClassRespondsToHash()],
       );
       const stringifiedHash = hash.toHash();
 
@@ -90,7 +93,10 @@ describe("Hash", () => {
         ["a", "hey"],
         [123, "bob"],
         ["array", [1, 2, 3]],
-        [":subhash", rubyHash(["a", "hey"], [":b", "bar"], [123, "bob"], ["array", [1, 2, 3]])],
+        [
+          Symbol.for("subhash"),
+          rubyHash(["a", "hey"], [Symbol.for("b"), "bar"], [123, "bob"], ["array", [1, 2, 3]]),
+        ],
       );
 
       expect(stringifiedHash).toEqualRuby(expected);
@@ -101,7 +107,7 @@ describe("Hash", () => {
         ["a", "hey"],
         [123, "bob"],
         ["array", [1, 2, 3]],
-        [":subhash", new ClassRespondsToHash()],
+        [Symbol.for("subhash"), new ClassRespondsToHash()],
       );
       const symbolizedHash = hash.toHash({ stringifyKeys: true });
 
@@ -120,15 +126,23 @@ describe("Hash", () => {
         ["a", "hey"],
         [123, "bob"],
         ["array", [1, 2, 3]],
-        [":subhash", new ClassRespondsToHash()],
+        [Symbol.for("subhash"), new ClassRespondsToHash()],
       );
       const symbolizedHash = hash.toHash({ symbolizeKeys: true });
 
       const expected = rubyHash(
-        [":a", "hey"],
+        [Symbol.for("a"), "hey"],
         [123, "bob"],
-        [":array", [1, 2, 3]],
-        [":subhash", rubyHash([":a", "hey"], [":b", "bar"], [123, "bob"], [":array", [1, 2, 3]])],
+        [Symbol.for("array"), [1, 2, 3]],
+        [
+          Symbol.for("subhash"),
+          rubyHash(
+            [Symbol.for("a"), "hey"],
+            [Symbol.for("b"), "bar"],
+            [123, "bob"],
+            [Symbol.for("array"), [1, 2, 3]],
+          ),
+        ],
       );
 
       expect(symbolizedHash).toEqualRuby(expected);
@@ -141,11 +155,11 @@ describe("Hash", () => {
     let source: Row;
 
     beforeEach(() => {
-      child = rubyHash([":name", "child"]);
+      child = rubyHash([Symbol.for("name"), "child"]);
       source = rubyHash(
-        [":name", "parent"],
-        [":child", child],
-        [":entries", [null, false, true, 42, 1.5, child]],
+        [Symbol.for("name"), "parent"],
+        [Symbol.for("child"), child],
+        [Symbol.for("entries"), [null, false, true, 42, 1.5, child]],
       );
     });
 
@@ -164,22 +178,22 @@ describe("Hash", () => {
         it("preserves classes and values at every level", () => {
           expect(recovered).toBeExactInstanceOf(Hash);
           expect(recovered).toEqualRuby(source);
-          expect(recovered.get(":child")).toBeExactInstanceOf(Hash);
-          expect((recovered.get(":child") as Row).get(":name")).toBe("child");
-          const last = (recovered.get(":entries") as unknown[]).at(-1);
+          expect(recovered.get(Symbol.for("child"))).toBeExactInstanceOf(Hash);
+          expect((recovered.get(Symbol.for("child")) as Row).get(Symbol.for("name"))).toBe("child");
+          const last = (recovered.get(Symbol.for("entries")) as unknown[]).at(-1);
           expect(last).toBeExactInstanceOf(Hash);
-          expect((last as Row).get(":name")).toBe("child");
+          expect((last as Row).get(Symbol.for("name"))).toBe("child");
         });
 
         it("creates independent objects and nested containers", () => {
           expect(recovered).not.toBe(source);
-          expect(recovered.get(":child")).not.toBe(source.get(":child"));
-          expect(recovered.get(":entries")).not.toBe(source.get(":entries"));
-          (recovered.get(":child") as Row).set(":name", "changed");
-          (recovered.get(":entries") as unknown[]).push("added");
+          expect(recovered.get(Symbol.for("child"))).not.toBe(source.get(Symbol.for("child")));
+          expect(recovered.get(Symbol.for("entries"))).not.toBe(source.get(Symbol.for("entries")));
+          (recovered.get(Symbol.for("child")) as Row).set(Symbol.for("name"), "changed");
+          (recovered.get(Symbol.for("entries")) as unknown[]).push("added");
 
-          expect((source.get(":child") as Row).get(":name")).toBe("child");
-          expect((source.get(":entries") as unknown[]).length).toBe(6);
+          expect((source.get(Symbol.for("child")) as Row).get(Symbol.for("name"))).toBe("child");
+          expect((source.get(Symbol.for("entries")) as unknown[]).length).toBe(6);
         });
       });
     }

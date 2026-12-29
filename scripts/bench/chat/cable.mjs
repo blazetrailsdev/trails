@@ -17,9 +17,9 @@ if (SOCKETS > cookies.length || SOCKETS > streams.userRooms.length) {
   throw new Error(`SOCKETS=${SOCKETS} exceeds the ${cookies.length} seeded users`);
 }
 
-const cgroupRead = async (file) => {
-  if (!env.CGROUP_DIR) return null;
-  return readFile(`${env.CGROUP_DIR}/${file}`, "utf8").catch(() => null);
+const cgroupRead = async (file, dir = env.CGROUP_DIR) => {
+  if (!dir) return null;
+  return readFile(`${dir}/${file}`, "utf8").catch(() => null);
 };
 const memoryBytes = async () => {
   const v = await cgroupRead("memory.current");
@@ -48,8 +48,8 @@ const liveHeap = async () => {
   }
   return heap;
 };
-const cpuUsec = async () => {
-  const v = await cgroupRead("cpu.stat");
+const cpuUsec = async (dir) => {
+  const v = await cgroupRead("cpu.stat", dir);
   const m = v?.match(/^usage_usec (\d+)$/m);
   return m ? Number(m[1]) : null;
 };
@@ -126,6 +126,8 @@ let memoryAfter = null;
 let heapPerSocket = null;
 let cpuBefore = null;
 let cpuAfter = null;
+let redisCpuBefore = null;
+let redisCpuAfter = null;
 let postFailures = 0;
 if (failures.length === 0) {
   await new Promise((r) => setTimeout(r, 2000));
@@ -139,6 +141,7 @@ if (failures.length === 0) {
   for (const c of res.headers.getSetCookie()) poster.Cookie += `; ${c.split(";")[0]}`;
   const token = page.match(/<meta name="csrf-token" content="([^"]*)"/)[1];
   cpuBefore = await cpuUsec();
+  redisCpuBefore = await cpuUsec(env.REDIS_CGROUP_DIR ?? "");
   const start = performance.now();
   const posts = [];
   for (let n = 0; n < MESSAGES; n++) {
@@ -169,6 +172,7 @@ if (failures.length === 0) {
   await Promise.all(posts);
   await until(() => received === MESSAGES * SOCKETS, DELIVERY_TIMEOUT_MS);
   cpuAfter = await cpuUsec();
+  redisCpuAfter = await cpuUsec(env.REDIS_CGROUP_DIR ?? "");
 }
 for (const ws of sockets) ws.close();
 
@@ -186,11 +190,15 @@ const pct = (p) =>
         Math.min(latencies.length - 1, Math.ceil((p / 100) * latencies.length) - 1)
       ].toFixed(2);
 const pollMs = Number.isFinite(POLL_INTERVAL_S) ? POLL_INTERVAL_S * 1000 : null;
-if (pollMs === null) failures.push("Solid Cable's polling interval was not found");
+const solidCable = env.BENCH_CABLE_BACKEND === "solid_cable";
+const redisPeak = await cgroupRead("memory.peak", env.REDIS_CGROUP_DIR ?? "");
+if (solidCable && pollMs === null) failures.push("Solid Cable's polling interval was not found");
 const record = {
   date: new Date().toISOString(),
   bench: "chat",
   baseline: env.BENCH_BASELINE || null,
+  cable_backend: env.BENCH_CABLE_BACKEND || null,
+  cache_backend: env.BENCH_CACHE_BACKEND || null,
   app: env.BENCH_APP ?? "trails",
   pass: "cable",
   trails_sha: env.TRAILS_SHA ?? null,
@@ -221,6 +229,11 @@ const record = {
   heap_bytes_per_socket: heapPerSocket,
   memory_before_bytes: memoryBefore,
   memory_after_bytes: memoryAfter,
+  redis_cpu_us_per_delivery:
+    redisCpuBefore !== null && redisCpuAfter !== null && received > 0
+      ? +((redisCpuAfter - redisCpuBefore) / received).toFixed(2)
+      : null,
+  redis_peak_memory_bytes: redisPeak === null ? null : Number(redisPeak.trim()),
   cable_polling_interval_ms: pollMs,
 };
 await writeFile(`${out}/record.json`, `${JSON.stringify(record)}\n`);
@@ -232,7 +245,8 @@ await writeFile(
     `## chat cable pass: ${record.app}${record.baseline ? ` (${record.baseline})` : ""}`,
     "",
     `${SOCKETS} sockets, ${confirmed}/${expectedSubscriptions} subscriptions confirmed; ` +
-      `${MESSAGES} posts to room 1 at ${RATE}/s.`,
+      `${MESSAGES} posts to room 1 at ${RATE}/s. ` +
+      `Cable: \`${record.cable_backend}\`, cache: \`${record.cache_backend}\`.`,
     "",
     "| metric | value |",
     "| --- | --- |",
@@ -243,12 +257,16 @@ await writeFile(
     `| web CPU per delivery | ${f(record.cpu_us_per_delivery, " µs")} |`,
     `| web memory per open socket | ${f(record.memory_bytes_per_socket, " B")} |`,
     `| web live heap per open socket | ${f(record.heap_bytes_per_socket, " B")} |`,
+    `| Redis CPU per delivery | ${f(record.redis_cpu_us_per_delivery, " µs")} |`,
+    `| Redis peak memory | ${f(record.redis_peak_memory_bytes, " B")} |`,
     "",
-    pollMs === null
-      ? "Solid Cable's polling interval was not found."
-      : `Solid Cable polls every ${pollMs} ms: a broadcast waits 0–${pollMs} ms ` +
-        `(${pollMs / 2} ms on average) for the subscribers' next poll, and that wait ` +
-        "is inside every latency above.",
+    !solidCable
+      ? `\`${record.cable_backend}\` has no polling interval: a broadcast is pushed to the subscribers.`
+      : pollMs === null
+        ? "Solid Cable's polling interval was not found."
+        : `Solid Cable polls every ${pollMs} ms: a broadcast waits 0–${pollMs} ms ` +
+          `(${pollMs / 2} ms on average) for the subscribers' next poll, and that wait ` +
+          "is inside every latency above.",
     ...(failures.length ? ["", `**FAILED:** ${failures.join("; ")}`] : []),
     "",
   ].join("\n"),

@@ -7,7 +7,7 @@ import {
   virtualizeHandler,
   virtualizeTseWithDeltas,
 } from "@blazetrails/trails-tsc";
-import { chomp, htmlSafe, isPresent, presence, TopLevel } from "@blazetrails/activesupport";
+import { chomp, htmlSafe, TopLevel } from "@blazetrails/activesupport";
 import * as RubyCompat from "@blazetrails/ruby-compat";
 import { Encoding } from "@blazetrails/ruby-compat";
 import { OutputBuffer } from "../../lib/buffers.js";
@@ -20,6 +20,7 @@ type StandIn = (
   context: unknown,
   locals: Record<string, unknown>,
   block?: (...name: Parameters<Base["_layoutFor"]>) => unknown,
+  shortIdentifier?: string,
 ) => unknown;
 
 export async function compileTemplate(
@@ -71,6 +72,6 @@ let compiled = 0;
 
 const MODULES: Record<string, unknown> = {
   "@blazetrails/actionview": { OutputBuffer, TopLevel },
-  "@blazetrails/activesupport": { htmlSafe, isPresent, presence },
+  "@blazetrails/activesupport": { htmlSafe },
   "@blazetrails/ruby-compat": RubyCompat,
 };

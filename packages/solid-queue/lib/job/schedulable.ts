@@ -48,7 +48,7 @@ export class Schedulable {
 
   /** @internal */
   async schedule(): Promise<Base> {
-    return (await ScheduledExecution.createOrFindByBang({ job: this }))!;
+    return await ScheduledExecution.createOrFindByBang({ job: this });
   }
 }
 extend(Schedulable, Concern);

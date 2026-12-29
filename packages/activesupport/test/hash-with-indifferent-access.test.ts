@@ -1,10 +1,10 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import { describe, it, expect } from "vitest";
 import { HashWithIndifferentAccess } from "../lib/hash-with-indifferent-access.js";
 import { Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { rbInspect as inspect } from "@blazetrails/ruby-compat/object";
-import { symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { rbInspect as inspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import {
   assertIncludes,
@@ -42,10 +42,19 @@ describe("HashWithIndifferentAccessTest", () => {
   const wia = (h: unknown) => new HashWithIndifferentAccess<unknown>(h);
   const strings = () => ({ a: 1, b: 2 });
   const nestedStrings = () => ({ a: { b: { c: 3 } } });
-  const symbols = () => ({ ":a": 1, ":b": 2 });
-  const nestedSymbols = () => ({ ":a": { ":b": { ":c": 3 } } });
-  const mixed = () => ({ ":a": 1, b: 2 });
-  const nestedMixed = () => ({ a: { ":b": { c: 3 } } });
+  const symbols = (): Record<string, unknown> =>
+    toH([
+      [Symbol.for("a"), 1],
+      [Symbol.for("b"), 2],
+    ]) as never;
+  const nestedSymbols = () =>
+    toH([[Symbol.for("a"), toH([[Symbol.for("b"), toH([[Symbol.for("c"), 3]])]])]]);
+  const mixed = (): Record<string, unknown> =>
+    toH([
+      [Symbol.for("a"), 1],
+      ["b", 2],
+    ]) as never;
+  const nestedMixed = () => ({ a: toH([[Symbol.for("b"), { c: 3 }]]) });
   const integers = () =>
     hashOf([
       [0, 1],
@@ -196,7 +205,7 @@ describe("HashWithIndifferentAccessTest", () => {
 
   it("nested dig indifferent access", () => {
     const data = new HashWithIndifferentAccess<unknown>({ this: { views: 1234 } });
-    expect(data.dig(":this", ":views")).toBe(1234);
+    expect(data.dig(Symbol.for("this"), Symbol.for("views"))).toBe(1234);
   });
 
   it("dig returns undefined for missing keys", () => {
@@ -364,9 +373,9 @@ describe("HashWithIndifferentAccessTest", () => {
 
   it("symbolize keys for hash with indifferent access", () => {
     assertInstanceOf(Hash, wia(symbols()).symbolizeKeys());
-    expect(wia(symbols()).symbolizeKeys()).toEqual(symbols());
-    expect(wia(strings()).symbolizeKeys()).toEqual(symbols());
-    expect(wia(mixed()).symbolizeKeys()).toEqual(symbols());
+    expect(wia(symbols()).symbolizeKeys()).toEqualRuby(symbolized());
+    expect(wia(strings()).symbolizeKeys()).toEqualRuby(symbolized());
+    expect(wia(mixed()).symbolizeKeys()).toEqualRuby(symbolized());
   });
 
   it("lookup returns the same object that is stored in hash indifferent access", () => {
@@ -375,23 +384,23 @@ describe("HashWithIndifferentAccessTest", () => {
       h.set(k, value);
       return value;
     });
-    hash.get(":a")!.push(1);
+    hash.get(Symbol.for("a"))!.push(1);
 
-    expect(hash.get(":a")).toEqual([1]);
+    expect(hash.get(Symbol.for("a"))).toEqual([1]);
   });
 
   it("to options for hash with indifferent access", () => {
     assertInstanceOf(Hash, wia(symbols()).toOptions());
-    expect(wia(symbols()).toOptions()).toEqual(symbols());
-    expect(wia(strings()).toOptions()).toEqual(symbols());
-    expect(wia(mixed()).toOptions()).toEqual(symbols());
+    expect(wia(symbols()).toOptions()).toEqualRuby(symbolized());
+    expect(wia(strings()).toOptions()).toEqualRuby(symbolized());
+    expect(wia(mixed()).toOptions()).toEqualRuby(symbolized());
   });
 
   it("deep symbolize keys for hash with indifferent access", () => {
     assertInstanceOf(Hash, wia(nestedSymbols()).deepSymbolizeKeys());
-    expect(wia(nestedSymbols()).deepSymbolizeKeys()).toEqual(nestedSymbols());
-    expect(wia(nestedStrings()).deepSymbolizeKeys()).toEqual(nestedSymbols());
-    expect(wia(nestedMixed()).deepSymbolizeKeys()).toEqual(nestedSymbols());
+    expect(wia(nestedSymbols()).deepSymbolizeKeys()).toEqualRuby(nestedSymbolized());
+    expect(wia(nestedStrings()).deepSymbolizeKeys()).toEqualRuby(nestedSymbolized());
+    expect(wia(nestedMixed()).deepSymbolizeKeys()).toEqualRuby(nestedSymbolized());
   });
 
   it("symbolize keys bang for hash with indifferent access", async () => {
@@ -445,7 +454,7 @@ describe("HashWithIndifferentAccessTest", () => {
 
   it("stringify keys stringifies integer keys for hash with indifferent access", () => {
     expect(plainly(wia(integers()).stringifyKeys())).toEqual({ "0": 1, "1": 2 });
-    expect(plainly(wia({ ":ints": integers() }).deepStringifyKeys())).toEqual({
+    expect(plainly(wia(toH([[Symbol.for("ints"), integers()]])).deepStringifyKeys())).toEqual({
       ints: { "0": 1, "1": 2 },
     });
   });
@@ -530,18 +539,20 @@ describe("HashWithIndifferentAccessTest", () => {
     const indifferentMixed = wia(mixed());
 
     expect(
-      (indifferentStrings as unknown as { convertKey(k: string): string }).convertKey(":a"),
+      (indifferentStrings as unknown as { convertKey(k: unknown): string }).convertKey(
+        Symbol.for("a"),
+      ),
     ).toEqual("a");
 
     expect(indifferentStrings.fetch("a")).toEqual(1);
-    expect(indifferentStrings.fetch(symbolToS(":a"))).toEqual(1);
-    expect(indifferentStrings.fetch(":a")).toEqual(1);
+    expect(indifferentStrings.fetch(rbObjAsString(Symbol.for("a")))).toEqual(1);
+    expect(indifferentStrings.fetch(Symbol.for("a"))).toEqual(1);
 
-    const hashes = {
-      ":@strings": indifferentStrings,
-      ":@symbols": indifferentSymbols,
-      ":@mixed": indifferentMixed,
-    };
+    const hashes = toH([
+      [Symbol.for("@strings"), indifferentStrings],
+      [Symbol.for("@symbols"), indifferentSymbols],
+      [Symbol.for("@mixed"), indifferentMixed],
+    ]);
     const methodMap: Record<string, [string, unknown]> = {
       "[]": ["get", 1],
       fetch: ["fetch", 1],
@@ -554,29 +565,32 @@ describe("HashWithIndifferentAccessTest", () => {
 
     for (const [name, hash] of Object.entries(hashes)) {
       for (const [meth, [method, expected]] of Object.entries(methodMap).sort()) {
-        const send = (key: string) =>
-          (hash as unknown as Record<string, (k: string) => unknown>)[method](key);
+        const send = (key: string | symbol) =>
+          (hash as unknown as Record<string, (k: string | symbol) => unknown>)[method](key);
         expect(send("a"), `Calling ${name}.${meth} 'a'`).toEqual(expected);
-        expect(send(":a"), `Calling ${name}.${meth} :a`).toEqual(expected);
+        expect(send(Symbol.for("a")), `Calling ${name}.${meth} :a`).toEqual(expected);
       }
     }
 
     expect(indifferentStrings.valuesAt("a", "b")).toEqual([1, 2]);
-    expect(indifferentStrings.valuesAt(":a", ":b")).toEqual([1, 2]);
+    expect(indifferentStrings.valuesAt(Symbol.for("a"), Symbol.for("b"))).toEqual([1, 2]);
     expect(indifferentSymbols.valuesAt("a", "b")).toEqual([1, 2]);
-    expect(indifferentSymbols.valuesAt(":a", ":b")).toEqual([1, 2]);
+    expect(indifferentSymbols.valuesAt(Symbol.for("a"), Symbol.for("b"))).toEqual([1, 2]);
     expect(indifferentMixed.valuesAt("a", "b")).toEqual([1, 2]);
-    expect(indifferentMixed.valuesAt(":a", ":b")).toEqual([1, 2]);
+    expect(indifferentMixed.valuesAt(Symbol.for("a"), Symbol.for("b"))).toEqual([1, 2]);
   });
 
   it("indifferent fetch values", () => {
     const mixed = new HashWithIndifferentAccess<unknown>({ a: 1, b: 2 });
 
     expect(mixed.fetchValues("a", "b")).toEqual([1, 2]);
-    expect(mixed.fetchValues(":a", ":b")).toEqual([1, 2]);
-    expect(mixed.fetchValues(":a", "b")).toEqual([1, 2]);
-    expect(mixed.fetchValues(":a", ":c", (key: string) => key)).toEqual([1, "c"]);
-    expect(() => mixed.fetchValues(":a", ":c")).toThrow(KeyError);
+    expect(mixed.fetchValues(Symbol.for("a"), Symbol.for("b"))).toEqual([1, 2]);
+    expect(mixed.fetchValues(Symbol.for("a"), "b")).toEqual([1, 2]);
+    expect(mixed.fetchValues(Symbol.for("a"), Symbol.for("c"), (key: string) => key)).toEqual([
+      1,
+      "c",
+    ]);
+    expect(() => mixed.fetchValues(Symbol.for("a"), Symbol.for("c"))).toThrow(KeyError);
   });
 
   it("indifferent reading", () => {
@@ -586,11 +600,11 @@ describe("HashWithIndifferentAccessTest", () => {
     hash.set("c", false);
     hash.set("d", null);
 
-    expect(hash.get(":a")).toEqual(1);
-    expect(hash.get(":b")).toEqual(true);
-    expect(hash.get(":c")).toEqual(false);
-    assertNil(hash.get(":d"));
-    expect(hash.get(":e")).toBeUndefined();
+    expect(hash.get(Symbol.for("a"))).toEqual(1);
+    expect(hash.get(Symbol.for("b"))).toEqual(true);
+    expect(hash.get(Symbol.for("c"))).toEqual(false);
+    assertNil(hash.get(Symbol.for("d")));
+    expect(hash.get(Symbol.for("e"))).toBeUndefined();
   });
 
   it("indifferent reading with nonnil default", () => {
@@ -600,11 +614,11 @@ describe("HashWithIndifferentAccessTest", () => {
     hash.set("c", false);
     hash.set("d", null);
 
-    expect(hash.get(":a")).toEqual(1);
-    expect(hash.get(":b")).toEqual(true);
-    expect(hash.get(":c")).toEqual(false);
-    assertNil(hash.get(":d"));
-    expect(hash.get(":e")).toEqual(1);
+    expect(hash.get(Symbol.for("a"))).toEqual(1);
+    expect(hash.get(Symbol.for("b"))).toEqual(true);
+    expect(hash.get(Symbol.for("c"))).toEqual(false);
+    assertNil(hash.get(Symbol.for("d")));
+    expect(hash.get(Symbol.for("e"))).toEqual(1);
   });
 
   it("indifferent preserves falsy default from source hash", () => {
@@ -613,26 +627,26 @@ describe("HashWithIndifferentAccessTest", () => {
     const hash = wia(source);
 
     expect(hash.default()).toEqual(false);
-    expect(hash.get(":missing")).toEqual(false);
-    expect(hash.get(":a")).toEqual(1);
+    expect(hash.get(Symbol.for("missing"))).toEqual(false);
+    expect(hash.get(Symbol.for("a"))).toEqual(1);
   });
 
   it("indifferent writing", () => {
     const hash = new HashWithIndifferentAccess<unknown>();
-    hash.set(":a", 1);
+    hash.set(Symbol.for("a"), 1);
     hash.set("b", 2);
     hash.set(3 as unknown as string, 3);
 
     expect(hash.get("a")).toEqual(1);
     expect(hash.get("b")).toEqual(2);
-    expect(hash.get(":a")).toEqual(1);
-    expect(hash.get(":b")).toEqual(2);
+    expect(hash.get(Symbol.for("a"))).toEqual(1);
+    expect(hash.get(Symbol.for("b"))).toEqual(2);
     expect(hash.get(3 as unknown as string)).toEqual(3);
   });
 
   it("indifferent update", () => {
     const hash = new HashWithIndifferentAccess<unknown>();
-    hash.set(":a", "a");
+    hash.set(Symbol.for("a"), "a");
     hash.set("b", "b");
 
     expect(hash.update(strings())).toBe(hash);
@@ -643,45 +657,51 @@ describe("HashWithIndifferentAccessTest", () => {
 
     expect([...hash.keys()]).toEqual(["a", "b"]);
 
-    expect(hash.get(":a")).toEqual(1);
+    expect(hash.get(Symbol.for("a"))).toEqual(1);
     expect(hash.get("a")).toEqual(1);
-    expect(hash.get(":b")).toEqual(2);
+    expect(hash.get(Symbol.for("b"))).toEqual(2);
     expect(hash.get("b")).toEqual(2);
   });
 
   it("update with block", () => {
     const h1 = wia({ a: 1, b: "x" });
-    const h2 = { ":a": 2, ":b": "y" };
+    const h2: Record<string, unknown> = toH([
+      [Symbol.for("a"), 2],
+      [Symbol.for("b"), "y"],
+    ]) as never;
 
     const mergedHash = h1.update(h2, (k, v1, v2) => [k, v1, v2].join(""));
 
     expect([...mergedHash.keys()]).toEqual(["a", "b"]);
-    expect(mergedHash.get(":a")).toEqual("a12");
-    expect(mergedHash.get(":b")).toEqual("bxy");
+    expect(mergedHash.get(Symbol.for("a"))).toEqual("a12");
+    expect(mergedHash.get(Symbol.for("b"))).toEqual("bxy");
   });
 
   it("update with to hash conversion", () => {
     const hash = new HashWithIndifferentAccess<unknown>();
-    hash.update(new HashByConversion({ ":a": 1 }) as never);
+    hash.update(new HashByConversion(toH([[Symbol.for("a"), 1]])) as never);
     expect(hash.get("a")).toEqual(1);
   });
 
   it("indifferent merging", () => {
     const hash = new HashWithIndifferentAccess<unknown>();
-    hash.set(":a", "failure");
+    hash.set(Symbol.for("a"), "failure");
     hash.set("b", "failure");
 
-    const other = { a: 1, ":b": 2 };
+    const other: Record<string, unknown> = toH([
+      ["a", 1],
+      [Symbol.for("b"), 2],
+    ]) as never;
 
     const merged = hash.merge(other);
 
     expect(merged.constructor).toEqual(HashWithIndifferentAccess);
-    expect(merged.get(":a")).toEqual(1);
+    expect(merged.get(Symbol.for("a"))).toEqual(1);
     expect(merged.get("b")).toEqual(2);
 
     hash.update(other);
 
-    expect(hash.get(":a")).toEqual(1);
+    expect(hash.get(Symbol.for("a"))).toEqual(1);
     expect(hash.get("b")).toEqual(2);
   });
 
@@ -695,76 +715,85 @@ describe("HashWithIndifferentAccessTest", () => {
 
   it("merge with to hash conversion", () => {
     const hash = new HashWithIndifferentAccess<unknown>();
-    const merged = hash.merge(new HashByConversion({ ":a": 1 }) as never);
+    const merged = hash.merge(new HashByConversion(toH([[Symbol.for("a"), 1]])) as never);
     expect(merged.get("a")).toEqual(1);
   });
 
   it("indifferent replace", () => {
     const hash = new HashWithIndifferentAccess<unknown>();
-    hash.set(":a", 42);
+    hash.set(Symbol.for("a"), 42);
 
-    const replaced = hash.replace({ ":b": 12 });
+    const replaced = hash.replace(toH([[Symbol.for("b"), 12]]) as never);
 
     expect(hash.isKey("b")).toBeTruthy();
-    expect(hash.isKey(":a")).toBeFalsy();
-    expect(hash.get(":b")).toEqual(12);
+    expect(hash.isKey(Symbol.for("a"))).toBeFalsy();
+    expect(hash.get(Symbol.for("b"))).toEqual(12);
     expect(replaced).toBe(hash);
   });
 
   it("replace with to hash conversion", () => {
     const hash = new HashWithIndifferentAccess<unknown>();
-    hash.set(":a", 42);
+    hash.set(Symbol.for("a"), 42);
 
-    const replaced = hash.replace(new HashByConversion({ ":b": 12 }) as never);
+    const replaced = hash.replace(new HashByConversion(toH([[Symbol.for("b"), 12]])) as never);
 
     expect(hash.isKey("b")).toBeTruthy();
-    expect(hash.isKey(":a")).toBeFalsy();
-    expect(hash.get(":b")).toEqual(12);
+    expect(hash.isKey(Symbol.for("a"))).toBeFalsy();
+    expect(hash.get(Symbol.for("b"))).toEqual(12);
     expect(replaced).toBe(hash);
   });
 
   it("indifferent merging with block", () => {
     const hash = new HashWithIndifferentAccess<number>();
-    hash.set(":a", 1);
+    hash.set(Symbol.for("a"), 1);
     hash.set("b", 3);
 
-    const other = { a: 4, ":b": 2, c: 10 };
+    const other: Record<string, unknown> = toH([
+      ["a", 4],
+      [Symbol.for("b"), 2],
+      ["c", 10],
+    ]) as never;
 
     let merged = hash.merge(other, (_key, old, n) => (old > n ? old : n));
 
     expect(merged.constructor).toEqual(HashWithIndifferentAccess);
-    expect(merged.get(":a")).toEqual(4);
+    expect(merged.get(Symbol.for("a"))).toEqual(4);
     expect(merged.get("b")).toEqual(3);
-    expect(merged.get(":c")).toEqual(10);
+    expect(merged.get(Symbol.for("c"))).toEqual(10);
 
-    const otherIndifferent = new HashWithIndifferentAccess<number>({ a: 9, ":b": 2 });
+    const otherIndifferent = new HashWithIndifferentAccess<number>(
+      toH([
+        ["a", 9],
+        [Symbol.for("b"), 2],
+      ]),
+    );
 
     merged = hash.merge(otherIndifferent, (_key, old, n) => old + n);
 
     expect(merged.constructor).toEqual(HashWithIndifferentAccess);
-    expect(merged.get(":a")).toEqual(10);
-    expect(merged.get(":b")).toEqual(5);
+    expect(merged.get(Symbol.for("a"))).toEqual(10);
+    expect(merged.get(Symbol.for("b"))).toEqual(5);
   });
 
   it("indifferent reverse merging", () => {
-    let hash = new HashWithIndifferentAccess<unknown>({ key: ":old_value" });
-    hash.reverseMergeBang({ key: ":new_value" });
-    expect(hash.get(":key")).toBe(":old_value");
+    let hash = new HashWithIndifferentAccess<unknown>({ key: Symbol.for("old_value") });
+    hash.reverseMergeBang({ key: Symbol.for("new_value") });
+    expect(hash.get(Symbol.for("key"))).toBe(Symbol.for("old_value"));
 
     hash = new HashWithIndifferentAccess<unknown>({ some: "value", other: "value" });
     hash.reverseMergeBang({ some: "noclobber", another: "clobber" });
-    expect(hash.get(":some")).toBe("value");
-    expect(hash.get(":another")).toBe("clobber");
+    expect(hash.get(Symbol.for("some"))).toBe("value");
+    expect(hash.get(Symbol.for("another"))).toBe("clobber");
   });
 
   it("indifferent with defaults aliases reverse merge", () => {
-    let hash = new HashWithIndifferentAccess<unknown>({ key: ":old_value" });
-    const actual = hash.withDefaults({ key: ":new_value" });
-    expect(actual.get(":key")).toBe(":old_value");
+    let hash = new HashWithIndifferentAccess<unknown>({ key: Symbol.for("old_value") });
+    const actual = hash.withDefaults({ key: Symbol.for("new_value") });
+    expect(actual.get(Symbol.for("key"))).toBe(Symbol.for("old_value"));
 
-    hash = new HashWithIndifferentAccess<unknown>({ key: ":old_value" });
-    hash.withDefaultsBang({ key: ":new_value" });
-    expect(hash.get(":key")).toBe(":old_value");
+    hash = new HashWithIndifferentAccess<unknown>({ key: Symbol.for("old_value") });
+    hash.withDefaultsBang({ key: Symbol.for("new_value") });
+    expect(hash.get(Symbol.for("key"))).toBe(Symbol.for("old_value"));
   });
 
   it("indifferent deleting", () => {
@@ -836,9 +865,9 @@ describe("HashWithIndifferentAccessTest", () => {
     expect(plainly(hash)).toEqual({ aa: 1, bb: 2 });
     expect(hash).toBeInstanceOf(HashWithIndifferentAccess);
 
-    hash = new HashWithIndifferentAccess(strings()).transformKeys((k) => `:${k}`);
+    hash = new HashWithIndifferentAccess(strings()).transformKeys((k) => Symbol.for(k));
 
-    expect(hash.get(":a")).toEqual(1);
+    expect(hash.get(Symbol.for("a"))).toEqual(1);
     expect(hash.get("a")).toEqual(1);
     expect(hash).toBeInstanceOf(HashWithIndifferentAccess);
 
@@ -878,14 +907,14 @@ describe("HashWithIndifferentAccessTest", () => {
 
     await assertRaises([TypeError], {}, () => hash.transformKeys(null));
 
-    const hashWithDefault = new Hash<string, unknown>(":a");
+    const hashWithDefault = new Hash<string, unknown>(Symbol.for("a"));
     hash = new HashWithIndifferentAccess(hashWithDefault).transformKeys((k) => String(k));
     assertNil(hash.default());
     hash = new HashWithIndifferentAccess(hashWithDefault).transformKeys((k) => String(k));
     assertNil(hash.default());
 
     const hashWithDefaultProc = new Hash<string, unknown>((h: Hash<string, unknown>, k: string) =>
-      h.set(k, ":b"),
+      h.set(k, Symbol.for("b")),
     );
     hash = new HashWithIndifferentAccess(hashWithDefaultProc).transformKeys((k) => String(k));
     assertNil(hash.defaultProc());
@@ -899,9 +928,9 @@ describe("HashWithIndifferentAccessTest", () => {
     expect(plainly(hash)).toEqual({ aa: { bb: { cc: 3 } } });
     expect(hash).toBeInstanceOf(HashWithIndifferentAccess);
 
-    hash = new HashWithIndifferentAccess(nestedStrings()).deepTransformKeys((k) => `:${k}`);
+    hash = new HashWithIndifferentAccess(nestedStrings()).deepTransformKeys((k) => Symbol.for(k));
 
-    expect(hash.dig(":a", ":b", ":c")).toEqual(3);
+    expect(hash.dig(Symbol.for("a"), Symbol.for("b"), Symbol.for("c"))).toEqual(3);
     expect(hash.dig("a", "b", "c")).toEqual(3);
     expect(hash).toBeInstanceOf(HashWithIndifferentAccess);
   });
@@ -914,9 +943,9 @@ describe("HashWithIndifferentAccessTest", () => {
     expect(indifferentStrings).toBeInstanceOf(HashWithIndifferentAccess);
 
     indifferentStrings = new HashWithIndifferentAccess(strings());
-    indifferentStrings.transformKeysBang((k) => `:${k}`);
+    indifferentStrings.transformKeysBang((k) => Symbol.for(k));
 
-    expect(indifferentStrings.get(":a")).toEqual(1);
+    expect(indifferentStrings.get(Symbol.for("a"))).toEqual(1);
     expect(indifferentStrings.get("a")).toEqual(1);
     expect(indifferentStrings).toBeInstanceOf(HashWithIndifferentAccess);
 
@@ -944,17 +973,17 @@ describe("HashWithIndifferentAccessTest", () => {
 
     await assertRaises([TypeError], {}, () => hash.transformKeys(null));
 
-    const hashWithDefault = new Hash<string, unknown>(":a");
+    const hashWithDefault = new Hash<string, unknown>(Symbol.for("a"));
     hash = new HashWithIndifferentAccess(hashWithDefault).transformKeysBang((k) => String(k));
-    expect(hash.default()).toBe(":a");
-    expect(hashWithDefault.default()).toBe(":a");
+    expect(hash.default()).toBe(Symbol.for("a"));
+    expect(hashWithDefault.default()).toBe(Symbol.for("a"));
 
     hash = new HashWithIndifferentAccess(hashWithDefault).transformKeysBang((k) => String(k));
-    expect(hash.default()).toBe(":a");
-    expect(hashWithDefault.default()).toBe(":a");
+    expect(hash.default()).toBe(Symbol.for("a"));
+    expect(hashWithDefault.default()).toBe(Symbol.for("a"));
 
     const hashWithDefaultProc = new Hash<string, unknown>((h: Hash<string, unknown>, k: string) =>
-      h.set(k, ":b"),
+      h.set(k, Symbol.for("b")),
     );
     const defaultProc = hashWithDefaultProc.defaultProc();
 
@@ -972,9 +1001,9 @@ describe("HashWithIndifferentAccessTest", () => {
     expect(hash).toBeInstanceOf(HashWithIndifferentAccess);
 
     hash = new HashWithIndifferentAccess(nestedStrings());
-    hash.deepTransformKeysBang((k) => `:${k}`);
+    hash.deepTransformKeysBang((k) => Symbol.for(k));
 
-    expect(hash.dig(":a", ":b", ":c")).toEqual(3);
+    expect(hash.dig(Symbol.for("a"), Symbol.for("b"), Symbol.for("c"))).toEqual(3);
     expect(hash.dig("a", "b", "c")).toEqual(3);
     expect(hash).toBeInstanceOf(HashWithIndifferentAccess);
   });
@@ -996,7 +1025,7 @@ describe("HashWithIndifferentAccessTest", () => {
 
   it("indifferent assoc", () => {
     const indifferentStrings = new HashWithIndifferentAccess(strings());
-    const [key, value] = indifferentStrings.assoc(":a")!;
+    const [key, value] = indifferentStrings.assoc(Symbol.for("a"))!;
 
     expect(key).toEqual("a");
     expect(value).toEqual(1);
@@ -1016,7 +1045,9 @@ describe("HashWithIndifferentAccessTest", () => {
 
     expect(compactedHash).toEqual(emptyHash);
 
-    const nonEmptyHash = new HashWithIndifferentAccess<unknown>({ ":foo": ":bar" });
+    const nonEmptyHash = new HashWithIndifferentAccess<unknown>(
+      toH([[Symbol.for("foo"), Symbol.for("bar")]]),
+    );
     compactedHash = nonEmptyHash.compact();
 
     expect(compactedHash).toEqual(nonEmptyHash);
@@ -1025,13 +1056,13 @@ describe("HashWithIndifferentAccessTest", () => {
   it("indifferent to hash", () => {
     expect(wia(mixed()).toHash()).toEqual(strings());
 
-    const mixedWithDefault = hashOf(Object.entries(mixed()));
+    const mixedWithDefault = mixed() as unknown as Hash<string, unknown>;
     mixedWithDefault.setDefault("1234");
     const roundtrip = wia(mixedWithDefault).toHash() as Hash<string, unknown>;
     expect(plainly(roundtrip)).toEqual(strings());
     expect(roundtrip.default()).toEqual("1234");
 
-    const mixedWithDefaultProc = hashOf(Object.entries(mixed()));
+    const mixedWithDefaultProc = mixed() as unknown as Hash<string, unknown>;
     const proc = () => 1;
     mixedWithDefaultProc.setDefaultProc(proc);
     expect((wia(mixedWithDefaultProc).toHash() as Hash<string, unknown>).defaultProc()).toBe(proc);
@@ -1050,13 +1081,16 @@ describe("HashWithIndifferentAccessTest", () => {
   });
 
   it("indifferent hash with array of hashes", () => {
-    const hash: Hash<string, unknown> = wia({
+    const hash = wia({
       urls: { url: [{ address: "1" }, { address: "2" }] },
     });
     expect(
-      ((hash.get(":urls") as Hash<string, unknown>).get(":url") as Hash<string, unknown>[])[0].get(
-        ":address",
-      ),
+      (
+        (hash.get(Symbol.for("urls")) as HashWithIndifferentAccess).get(Symbol.for("url")) as Hash<
+          unknown,
+          unknown
+        >[]
+      )[0].get(Symbol.for("address")),
     ).toEqual("1");
 
     const toHash = (hash as HashWithIndifferentAccess<unknown>).toHash() as Record<
@@ -1081,23 +1115,20 @@ describe("HashWithIndifferentAccessTest", () => {
   });
 
   it("stringify and symbolize keys on indifferent preserves hash", () => {
-    let h: Hash<string, unknown> = new HashWithIndifferentAccess<unknown>();
-    h.set(":first", 1);
-    h = (h as HashWithIndifferentAccess<unknown>).stringifyKeys();
+    let h = new HashWithIndifferentAccess<unknown>();
+    h.set(Symbol.for("first"), 1);
+    h = h.stringifyKeys();
     expect(h.get("first")).toEqual(1);
     h = new HashWithIndifferentAccess<unknown>();
     h.set("first", 1);
-    const symbolizeKeys = (h as HashWithIndifferentAccess<unknown>).symbolizeKeys() as Record<
-      string,
-      unknown
-    >;
+    const symbolizeKeys = h.symbolizeKeys() as Record<string, unknown>;
     expect(symbolizeKeys[":first"]).toEqual(1);
   });
 
   it("deep stringify and deep symbolize keys on indifferent preserves hash", () => {
-    let h: Hash<string, unknown> = new HashWithIndifferentAccess<unknown>();
-    h.set(":first", 1);
-    h = (h as HashWithIndifferentAccess<unknown>).deepStringifyKeys();
+    let h = new HashWithIndifferentAccess<unknown>();
+    h.set(Symbol.for("first"), 1);
+    h = h.deepStringifyKeys();
     expect(h.get("first")).toEqual(1);
     h = new HashWithIndifferentAccess<unknown>();
     h.set("first", 1);
@@ -1108,30 +1139,34 @@ describe("HashWithIndifferentAccessTest", () => {
   });
 
   it("to options on indifferent preserves works as hash with dup", () => {
-    const h = new HashWithIndifferentAccess<unknown>({ ":a": { ":b": "b" } });
+    const h = new HashWithIndifferentAccess<unknown>(
+      toH([[Symbol.for("a"), toH([[Symbol.for("b"), "b"]])]]),
+    );
     const dup = h.dup();
 
-    (dup.get(":a") as HashWithIndifferentAccess<unknown>).set(":c", "c");
-    expect((h.get(":a") as HashWithIndifferentAccess<unknown>).get(":c")).toEqual("c");
+    (dup.get(Symbol.for("a")) as HashWithIndifferentAccess<unknown>).set(Symbol.for("c"), "c");
+    expect(
+      (h.get(Symbol.for("a")) as HashWithIndifferentAccess<unknown>).get(Symbol.for("c")),
+    ).toEqual("c");
   });
 
   it("indifferent sub hashes", () => {
     let h = wia({ user: { id: 5 } });
-    for (const user of ["user", ":user"]) {
-      for (const id of [":id", "id"]) {
+    for (const user of ["user", Symbol.for("user")]) {
+      for (const id of [Symbol.for("id"), "id"]) {
         expect(
           (h.get(user) as HashWithIndifferentAccess<unknown>).get(id),
-          `h[${user}][${id}] should be 5`,
+          `h[${String(user)}][${String(id)}] should be 5`,
         ).toEqual(5);
       }
     }
 
-    h = wia({ ":user": { ":id": 5 } });
-    for (const user of ["user", ":user"]) {
-      for (const id of [":id", "id"]) {
+    h = wia(toH([[Symbol.for("user"), toH([[Symbol.for("id"), 5]])]]));
+    for (const user of ["user", Symbol.for("user")]) {
+      for (const id of [Symbol.for("id"), "id"]) {
         expect(
           (h.get(user) as HashWithIndifferentAccess<unknown>).get(id),
-          `h[${user}][${id}] should be 5`,
+          `h[${String(user)}][${String(id)}] should be 5`,
         ).toEqual(5);
       }
     }
@@ -1147,9 +1182,11 @@ describe("HashWithIndifferentAccessTest", () => {
   });
 
   it("argless default with existing nil key", () => {
-    const h = new HashWithIndifferentAccess<unknown>(":default").merge({ null: "defined" });
+    const h = new HashWithIndifferentAccess<unknown>(Symbol.for("default")).merge({
+      null: "defined",
+    });
 
-    expect(h.default()).toBe(":default");
+    expect(h.default()).toBe(Symbol.for("default"));
   });
 
   it("default with argument", () => {
@@ -1163,7 +1200,7 @@ describe("HashWithIndifferentAccessTest", () => {
 
     expect(h.default()).toBeUndefined();
     expect(h.default("foo")).toBe("foo");
-    expect(h.default(":foo")).toBe("foo");
+    expect(h.default(Symbol.for("foo"))).toBe("foo");
   });
 
   it("double conversion with nil key", () => {
@@ -1185,16 +1222,42 @@ describe("HashWithIndifferentAccessTest", () => {
   });
 
   it("deep merge on indifferent access", () => {
-    const hash1 = new HashWithIndifferentAccess<unknown>({
-      ":a": "a",
-      ":b": "b",
-      ":c": { ":c1": "c1", ":c2": "c2", ":c3": { ":d1": "d1" } },
-    });
-    const hash2 = new HashWithIndifferentAccess<unknown>({
-      ":a": 1,
-      ":c": { ":c1": 2, ":c3": { ":d2": "d2" } },
-    });
-    const hash3 = { ":a": 1, ":c": { ":c1": 2, ":c3": { ":d2": "d2" } } };
+    const hash1 = new HashWithIndifferentAccess<unknown>(
+      toH([
+        [Symbol.for("a"), "a"],
+        [Symbol.for("b"), "b"],
+        [
+          Symbol.for("c"),
+          toH([
+            [Symbol.for("c1"), "c1"],
+            [Symbol.for("c2"), "c2"],
+            [Symbol.for("c3"), toH([[Symbol.for("d1"), "d1"]])],
+          ]),
+        ],
+      ]),
+    );
+    const hash2 = new HashWithIndifferentAccess<unknown>(
+      toH([
+        [Symbol.for("a"), 1],
+        [
+          Symbol.for("c"),
+          toH([
+            [Symbol.for("c1"), 2],
+            [Symbol.for("c3"), toH([[Symbol.for("d2"), "d2"]])],
+          ]),
+        ],
+      ]),
+    );
+    const hash3: Record<string, unknown> = toH([
+      [Symbol.for("a"), 1],
+      [
+        Symbol.for("c"),
+        toH([
+          [Symbol.for("c1"), 2],
+          [Symbol.for("c3"), toH([[Symbol.for("d2"), "d2"]])],
+        ]),
+      ],
+    ]) as never;
     const expected = { a: 1, b: "b", c: { c1: 2, c2: "c2", c3: { d1: "d1", d2: "d2" } } };
     expect(plainly(hash1.deepMerge(hash2))).toEqual(expected);
     expect(plainly(hash1.deepMerge(hash3))).toEqual(expected);
@@ -1210,11 +1273,11 @@ describe("HashWithIndifferentAccessTest", () => {
   });
 
   it("constructor on indifferent access", () => {
-    const hash = HashWithIndifferentAccess.get(":foo", 1);
-    expect(hash.get(":foo")).toEqual(1);
+    const hash = HashWithIndifferentAccess.get(Symbol.for("foo"), 1);
+    expect(hash.get(Symbol.for("foo"))).toEqual(1);
     expect(hash.get("foo")).toEqual(1);
-    hash.set(":foo", 3);
-    expect(hash.get(":foo")).toEqual(3);
+    hash.set(Symbol.for("foo"), 3);
+    expect(hash.get(Symbol.for("foo"))).toEqual(3);
     expect(hash.get("foo")).toEqual(3);
   });
 
@@ -1224,7 +1287,7 @@ describe("HashWithIndifferentAccessTest", () => {
 
     for (const keys of [
       ["a", "b"],
-      [":a", ":b"],
+      [Symbol.for("a"), Symbol.for("b")],
     ]) {
       expect(original.slice(...keys).toHash()).toEqual(expected.toHash());
       expect(original.toHash()).not.toEqual(expected.toHash());
@@ -1238,19 +1301,25 @@ describe("HashWithIndifferentAccessTest", () => {
       stuff: "foo",
     });
 
-    const slice = original.slice(":login", ":password");
+    const slice = original.slice(Symbol.for("login"), Symbol.for("password"));
 
-    expect(slice.get(":login")).toBe("bender");
+    expect(slice.get(Symbol.for("login"))).toBe("bender");
     expect(slice.get("login")).toBe("bender");
   });
 
   it("indifferent without", () => {
-    const original = wia({ ":a": "x", ":b": "y", ":c": 10 });
-    const expected = wia({ ":c": 10 });
+    const original = wia(
+      toH([
+        [Symbol.for("a"), "x"],
+        [Symbol.for("b"), "y"],
+        [Symbol.for("c"), 10],
+      ]),
+    );
+    const expected = wia(toH([[Symbol.for("c"), 10]]));
 
     for (const keys of [
       ["a", "b"],
-      [":a", ":b"],
+      [Symbol.for("a"), Symbol.for("b")],
     ]) {
       expect(original.without(...keys), inspect(keys)).toEqual(expected);
       expect(original).not.toEqual(expected);
@@ -1258,13 +1327,30 @@ describe("HashWithIndifferentAccessTest", () => {
   });
 
   it("indifferent extract", () => {
-    const original = wia({ ":a": 1, b: 2, ":c": 3, d: 4 });
-    const expected = wia({ ":a": 1, ":b": 2 });
-    const remaining = wia({ ":c": 3, ":d": 4 });
+    const original = wia(
+      toH([
+        [Symbol.for("a"), 1],
+        ["b", 2],
+        [Symbol.for("c"), 3],
+        ["d", 4],
+      ]),
+    );
+    const expected = wia(
+      toH([
+        [Symbol.for("a"), 1],
+        [Symbol.for("b"), 2],
+      ]),
+    );
+    const remaining = wia(
+      toH([
+        [Symbol.for("c"), 3],
+        [Symbol.for("d"), 4],
+      ]),
+    );
 
     for (const keys of [
       ["a", "b"],
-      [":a", ":b"],
+      [Symbol.for("a"), Symbol.for("b")],
     ]) {
       const copy = original.dup();
       expect(copy.extractBang(...keys)).toEqual(expected);
@@ -1273,9 +1359,11 @@ describe("HashWithIndifferentAccessTest", () => {
   });
 
   it("new with to hash conversion", () => {
-    const hash = new HashWithIndifferentAccess<unknown>(new HashByConversion({ ":a": 1 }));
+    const hash = new HashWithIndifferentAccess<unknown>(
+      new HashByConversion(toH([[Symbol.for("a"), 1]])),
+    );
     expect(hash.isKey("a")).toBeTruthy();
-    expect(hash.get(":a")).toEqual(1);
+    expect(hash.get(Symbol.for("a"))).toEqual(1);
   });
 
   it("dup with default proc", () => {
@@ -1294,7 +1382,7 @@ describe("HashWithIndifferentAccessTest", () => {
     expect(newHash.get("2")).toBe(3);
 
     newHash.setDefault(2);
-    expect(newHash.get(":non_existent")).toBe(2);
+    expect(newHash.get(Symbol.for("non_existent"))).toBe(2);
   });
 
   it("to hash with raising default proc", () => {
@@ -1308,20 +1396,20 @@ describe("HashWithIndifferentAccessTest", () => {
 
   it("new with to hash conversion copies default", () => {
     const normalHash = new Hash<unknown, unknown>(3);
-    normalHash.set(":a", 1);
+    normalHash.set(Symbol.for("a"), 1);
 
     const hash = new HashWithIndifferentAccess<unknown>(new HashByConversion(normalHash));
-    expect(hash.get(":a")).toEqual(1);
-    expect(hash.get(":b")).toEqual(3);
+    expect(hash.get(Symbol.for("a"))).toEqual(1);
+    expect(hash.get(Symbol.for("b"))).toEqual(3);
   });
 
   it("new with to hash conversion copies default proc", () => {
     const normalHash = new Hash<unknown, unknown>(() => 1 + 2);
-    normalHash.set(":a", 1);
+    normalHash.set(Symbol.for("a"), 1);
 
     const hash = new HashWithIndifferentAccess<unknown>(new HashByConversion(normalHash));
-    expect(hash.get(":a")).toEqual(1);
-    expect(hash.get(":b")).toEqual(3);
+    expect(hash.get(Symbol.for("a"))).toEqual(1);
+    expect(hash.get(Symbol.for("b"))).toEqual(3);
   });
 
   it("inheriting from top level hash with indifferent access preserves ancestors chain", () => {
@@ -1342,7 +1430,7 @@ describe("HashWithIndifferentAccessTest", () => {
 
   it("should use default proc for unknown key", () => {
     const hashWia = new HashWithIndifferentAccess<unknown>(() => 1 + 2);
-    expect(hashWia.get(":new_key")).toEqual(3);
+    expect(hashWia.get(Symbol.for("new_key"))).toEqual(3);
   });
 
   it("should return nil if no key is supplied", () => {
@@ -1352,7 +1440,7 @@ describe("HashWithIndifferentAccessTest", () => {
 
   it("should use default value for unknown key", () => {
     const hashWia = new HashWithIndifferentAccess<unknown>(3);
-    expect(hashWia.get(":new_key")).toEqual(3);
+    expect(hashWia.get(Symbol.for("new_key"))).toEqual(3);
   });
 
   it("should use default value if no key is supplied", () => {
@@ -1386,45 +1474,45 @@ describe("HashWithIndifferentAccessTest", () => {
   });
 
   it("should copy the default proc when converting to hash with indifferent access", () => {
-    const hash = new Hash<string, unknown>(() => 2 + 1);
-    expect(hash.get(":foo")).toEqual(3);
+    const hash = new Hash<string | symbol, unknown>(() => 2 + 1);
+    expect(hash.get(Symbol.for("foo"))).toEqual(3);
 
     const hashWia = wia(hash);
-    expect(hashWia.get(":foo")).toEqual(3);
-    expect(hashWia.get(":bar")).toEqual(3);
+    expect(hashWia.get(Symbol.for("foo"))).toEqual(3);
+    expect(hashWia.get(Symbol.for("bar"))).toEqual(3);
   });
 
   it("should copy the default when converting non hash to hash with indifferent access", () => {
     const nonHash = new (class {
       toHash() {
-        const h = new Hash<string, unknown>();
-        h.set(":foo", ":bar");
-        h.setDefault(":baz");
+        const h = new Hash<string | symbol, unknown>();
+        h.set(Symbol.for("foo"), Symbol.for("bar"));
+        h.setDefault(Symbol.for("baz"));
         return h;
       }
     })();
 
     const hashWia = new HashWithIndifferentAccess<unknown>(nonHash);
-    expect(hashWia.get(":foo")).toEqual(":bar");
-    expect(hashWia.get(":missing")).toEqual(":baz");
+    expect(hashWia.get(Symbol.for("foo"))).toEqual(Symbol.for("bar"));
+    expect(hashWia.get(Symbol.for("missing"))).toEqual(Symbol.for("baz"));
   });
 
   it("should copy the default proc when converting non hash to hash with indifferent access", () => {
     const nonHash = new (class {
       toHash() {
-        const h = new Hash<string, unknown>();
-        h.set(":foo", ":bar");
+        const h = new Hash<string | symbol, unknown>();
+        h.set(Symbol.for("foo"), Symbol.for("bar"));
         h.setDefaultProc((hash, key) => {
-          hash.set(key, ":baz");
-          return ":baz";
+          hash.set(key, Symbol.for("baz"));
+          return Symbol.for("baz");
         });
         return h;
       }
     })();
 
     const hashWia = new HashWithIndifferentAccess<unknown>(nonHash);
-    expect(hashWia.get(":foo")).toEqual(":bar");
-    expect(hashWia.get(":missing")).toEqual(":baz");
+    expect(hashWia.get(Symbol.for("foo"))).toEqual(Symbol.for("bar"));
+    expect(hashWia.get(Symbol.for("missing"))).toEqual(Symbol.for("baz"));
   });
 
   it("indifferent to proc", () => {
@@ -1432,8 +1520,8 @@ describe("HashWithIndifferentAccessTest", () => {
     const proc = strings.toProc();
 
     expect(proc("a")).toBe(1);
-    expect(proc(":a")).toBe(1);
-    expect(proc(":no_such")).toBeUndefined();
+    expect(proc(Symbol.for("a"))).toBe(1);
+    expect(proc(Symbol.for("no_such"))).toBeUndefined();
   });
 
   it("indifferent transform_keys bang", () => {
@@ -1445,8 +1533,8 @@ describe("HashWithIndifferentAccessTest", () => {
     expect(indifferentStrings).toBeInstanceOf(HashWithIndifferentAccess);
 
     indifferentStrings = new HashWithIndifferentAccess<number>(strings);
-    indifferentStrings.transformKeysBang((k) => `:${k}`);
-    expect(indifferentStrings.get(":a")).toBe(1);
+    indifferentStrings.transformKeysBang((k) => Symbol.for(k));
+    expect(indifferentStrings.get(Symbol.for("a"))).toBe(1);
     expect(indifferentStrings.get("a")).toBe(1);
 
     let hash = new HashWithIndifferentAccess<number>(strings);
@@ -1467,12 +1555,18 @@ describe("HashWithIndifferentAccessTest", () => {
   });
 
   it("indifferent slice inplace", () => {
-    const original = wia({ ":a": "x", ":b": "y", ":c": 10 });
-    const expected = wia({ ":c": 10 });
+    const original = wia(
+      toH([
+        [Symbol.for("a"), "x"],
+        [Symbol.for("b"), "y"],
+        [Symbol.for("c"), 10],
+      ]),
+    );
+    const expected = wia(toH([[Symbol.for("c"), 10]]));
 
     for (const keys of [
       ["a", "b"],
-      [":a", ":b"],
+      [Symbol.for("a"), Symbol.for("b")],
     ]) {
       const copy = original.dup();
       expect(copy.sliceBang(...keys)).toEqual(expected);
@@ -1485,4 +1579,6 @@ describe("HashWithIndifferentAccessTest", () => {
     h.toOptionsBang();
     expect(h.get("first")).toBe(1);
   });
+  const symbolized = () => ({ ":a": 1, ":b": 2 });
+  const nestedSymbolized = () => ({ ":a": { ":b": { ":c": 3 } } });
 });

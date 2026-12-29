@@ -217,3 +217,18 @@ describe("Parameters#permit types", () => {
     expect(post.get("tags")).toEqual(["a"]);
   });
 });
+
+describe("Parameters#permit with a Symbol value", () => {
+  it("takes a Hash with Symbol keys", () => {
+    const params = new Parameters(new Hash().set(Symbol.for("name"), "Ann") as never);
+    expect(params.get("name")).toBe("Ann");
+  });
+
+  it("keeps it, as Rails' PERMITTED_SCALAR_TYPES does", () => {
+    const params = new Parameters({ format: Symbol.for("json"), text: ":json" });
+    expect(params.permit("format", "text").toH().toHash()).toEqual({
+      format: Symbol.for("json"),
+      text: ":json",
+    });
+  });
+});

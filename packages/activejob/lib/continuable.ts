@@ -5,7 +5,7 @@ import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { rtest, toS } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import type { Continuation, ContinuableJob, StepBlock } from "./continuation.js";
 import "./continuation.js";
 import { ActiveJob } from "./namespaces.js";
@@ -117,7 +117,7 @@ export class Continuable {
   async interruptBang({ reason }: { reason: string }): Promise<never> {
     await this.instrument("interrupt", { reason, ...this.continuation.instrumentation() });
     throw new ActiveJob.Continuation.Interrupt(
-      `Interrupted ${this.continuation.description()} (${toS(reason)})`,
+      `Interrupted ${this.continuation.description()} (${isSymbol(reason) ? symbolToS(reason) : toS(reason)})`,
     );
   }
 

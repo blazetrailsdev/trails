@@ -1,5 +1,5 @@
 export { Base } from "./base.js";
-export type { PrimaryKeyScalar, PrimaryKeyValue } from "./base.js";
+export type { AbstractModel, PrimaryKeyScalar, PrimaryKeyValue } from "./base.js";
 export { Result, IndexedRow } from "./result.js";
 export { FutureResult } from "./future-result.js";
 export { AsynchronousQueriesTracker } from "./asynchronous-queries-tracker.js";

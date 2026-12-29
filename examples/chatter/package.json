@@ -18,9 +18,10 @@
     "db:seed": "trails db:seed",
     "db:setup": "trails db:setup",
     "db:reset": "trails db:reset",
-    "build:views": "trails build --no-check",
+    "build:views": "trails build",
     "build:assets": "vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "trails build"
   },
   "dependencies": {
     "@blazetrails/activerecord": "workspace:*",

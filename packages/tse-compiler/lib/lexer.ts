@@ -8,7 +8,18 @@ export interface Token {
   srcLine: number;
   srcCol?: number;
 }
-export class TseSyntaxError extends Error {}
+export class TseSyntaxError extends SyntaxError {
+  /** @noRailsEquivalent PERMANENT */
+  readonly srcLine: number;
+  /** @noRailsEquivalent PERMANENT */
+  readonly srcCol: number;
+
+  constructor(message: string, at: { srcLine: number; srcCol?: number }) {
+    super(message);
+    this.srcLine = at.srcLine;
+    this.srcCol = at.srcCol ?? 0;
+  }
+}
 
 const TAG_RE = /<%!([\s\S]*?)!%>|<%(==|=|-|#|%)?([\s\S]*?)([-=])?%>([ \t]*\r?\n)?/g;
 const ERB_TAG_RE = /<%!([\s\S]*?)!%>|<%%|<%(==|=|-|#)?((?:%%>|[\s\S])*?)([-=])?%>([ \t]*\r?\n)?/g;

@@ -17,6 +17,7 @@ import {
   rbInspect,
   rbObjClass,
   rbObjClassname,
+  rbCSymbol,
 } from "@blazetrails/ruby-compat/object";
 import { EncryptedContentIntegrity, ForbiddenClass } from "./errors.js";
 
@@ -31,6 +32,7 @@ export class Properties {
       BigDecimal,
       rbCTrueClass,
       rbCFalseClass,
+      rbCSymbol,
       rbCNilClass,
     ];
   }

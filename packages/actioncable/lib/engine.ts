@@ -31,7 +31,7 @@ declare module "@blazetrails/trailties/trailtie/configuration" {
 
 export class Engine extends BaseEngine {
   static {
-    BaseEngine.register(this, import.meta.dirname);
+    BaseEngine.register(this, import.meta.url);
 
     this.config.set("actionCable", new OrderedOptions());
     (this.config.get("actionCable") as Options).mountPath = ActionCable.INTERNAL.defaultMountPath;

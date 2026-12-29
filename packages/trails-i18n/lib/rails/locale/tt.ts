@@ -44,7 +44,7 @@ export const tt: Record<string, unknown> = {
       "ноябрь",
       "декабрь",
     ],
-    order: ["day", "month", "year"],
+    order: [Symbol.for("day"), Symbol.for("month"), Symbol.for("year")],
   },
   datetime: {
     distance_in_words: {

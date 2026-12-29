@@ -118,3 +118,25 @@ describe(":initialize_cache lookup_store arms", () => {
     ]);
   });
 });
+
+describe(":initialize_error_reporter", () => {
+  afterEach(() => {
+    Trails.error.debugMode = false;
+    Trails.error.logger = null;
+  });
+
+  it("raises unexpected errors where requests are local, and logs them elsewhere", async () => {
+    Trails.error.debugMode = false;
+    const local = new TestApp();
+    local.config = { ...baseConfig(), considerAllRequestsLocal: true };
+    await local.runInitializers("all");
+    expect(Trails.error.debugMode).toBe(true);
+
+    Trails.error.debugMode = false;
+    const remote = new TestApp();
+    remote.config = { ...baseConfig(), considerAllRequestsLocal: false };
+    await remote.runInitializers("all");
+    expect(Trails.error.debugMode).toBe(false);
+    expect(Trails.error.logger).toBe(Trails.logger);
+  });
+});

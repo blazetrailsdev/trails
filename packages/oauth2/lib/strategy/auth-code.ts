@@ -1,6 +1,5 @@
 import { hasKey, merge } from "@blazetrails/ruby-compat/hash";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import type { AccessToken } from "../access-token.js";
 import type { AccessTokenOptions, Params } from "../client.js";
 import { Base } from "./base.js";
@@ -29,11 +28,11 @@ export class AuthCode extends Base {
     );
     /* eslint-enable blazetrails/ruby-compat-native-required */
     const paramsDup = { ...params };
-    for (const key of Object.keys(params)) {
-      if (isSymbol(key)) {
-        const value = paramsDup[key];
-        delete paramsDup[key];
-        paramsDup[symbolToS(key)] = value;
+    for (const key of Reflect.ownKeys(params)) {
+      if (typeof key === "symbol") {
+        const value = paramsDup[key as never];
+        delete paramsDup[key as never];
+        paramsDup[key.description!] = value;
       }
     }
 

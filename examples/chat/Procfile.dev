@@ -1,2 +1,3 @@
 web: bin/trails server
+redis: redis-server config/redis.conf
 workers: bin/jobs

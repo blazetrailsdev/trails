@@ -18,7 +18,7 @@ import {
   rbObjRespondTo,
   rtest,
 } from "@blazetrails/ruby-compat/object";
-import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Array } from "./array.js";
 import { KeyConflictWarning } from "./extensions/key-conflict-warning.js";
 import { Hash } from "./hash.js";
@@ -172,10 +172,7 @@ export class Mash extends Hash<unknown, Value> {
   }
 
   customWriter(key: unknown, value: unknown, convert = true): Value {
-    if (
-      rbObjRespondTo(key, "toSym") &&
-      this.isLogCollision(isSymbol(key) ? symbolToS(key) : (key as string))
-    ) {
+    if (rbObjRespondTo(key, "toSym") && this.isLogCollision(rbObjAsString(key))) {
       this.logBuiltInMessage(key as string);
     }
     return this.regularWriter(this.convertKey(key), convert ? this.convertValue(value) : value);
@@ -436,7 +433,7 @@ export class Mash extends Hash<unknown, Value> {
 
   /** @internal */
   protected convertKey(key: unknown): unknown {
-    if (isSymbol(key)) return symbolToS(key);
+    if (typeof key === "symbol") return key.description;
 
     return rbObjRespondTo(key, "toSym") ? rbObjAsString(key) : key;
   }
@@ -462,7 +459,7 @@ export class Mash extends Hash<unknown, Value> {
 
   /** @internal */
   private logBuiltInMessage(methodKey: string): void {
-    methodKey = isSymbol(methodKey) ? symbolToS(methodKey) : methodKey;
+    methodKey = rbObjAsString(methodKey);
     if ((this.constructor as typeof Mash).isDisableWarnings(methodKey)) return;
 
     const methodInformation = Utils.methodInformation(rbObjMethod(this, methodKey));
@@ -485,7 +482,7 @@ export class Mash extends Hash<unknown, Value> {
     return (
       (!suffix || suffix === "=") &&
       !(this.constructor as typeof Mash).isDisableWarnings(methodKey) &&
-      !(this.isRegularKey(stringToSym(methodKey)) || this.isRegularKey(methodKey))
+      !(this.isRegularKey(Symbol.for(methodKey)) || this.isRegularKey(methodKey))
     );
   }
 }

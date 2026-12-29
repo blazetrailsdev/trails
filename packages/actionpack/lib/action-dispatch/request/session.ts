@@ -1,6 +1,6 @@
 import { block, deleteIf, fetch, hashReplace } from "@blazetrails/ruby-compat/hash";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { rbModName, rbObjId, rbObjInspect } from "@blazetrails/ruby-compat/object";
+import { rbModName, rbObjId, rbObjInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { stringifyKeys } from "@blazetrails/activesupport";
 
 import type { Request as Req } from "../http/request.js";
@@ -159,7 +159,7 @@ export class Session {
 
   async get(key: unknown): Promise<unknown> {
     await this.loadForReadBang();
-    key = String(key);
+    key = rbObjAsString(key);
 
     if (key === "session_id") {
       const id = this.id() as { publicId?: unknown } | null | undefined;
@@ -171,7 +171,7 @@ export class Session {
 
   async dig(...keys: unknown[]): Promise<unknown> {
     await this.loadForReadBang();
-    keys = keys.map((key, i) => (i === 0 ? String(key) : key));
+    keys = keys.map((key, i) => (i === 0 ? rbObjAsString(key) : key));
     let value: unknown = this.delegate;
     for (const key of keys) {
       if (value == null) return undefined;
@@ -182,7 +182,7 @@ export class Session {
 
   async hasKey(key: unknown): Promise<boolean> {
     await this.loadForReadBang();
-    return Object.hasOwn(this.delegate, String(key));
+    return Object.hasOwn(this.delegate, rbObjAsString(key));
   }
 
   isKey(key: unknown): Promise<boolean> {
@@ -205,7 +205,7 @@ export class Session {
 
   async set(key: unknown, value: unknown): Promise<void> {
     await this.loadForWriteBang();
-    this.delegate[String(key)] = value;
+    this.delegate[rbObjAsString(key)] = value;
   }
 
   store(key: unknown, value: unknown): Promise<void> {
@@ -249,7 +249,7 @@ export class Session {
 
   async delete(key: unknown): Promise<unknown> {
     await this.loadForDeleteBang();
-    const k = String(key);
+    const k = rbObjAsString(key);
     const value = this.delegate[k] ?? null;
     delete this.delegate[k];
     return value;
@@ -261,7 +261,7 @@ export class Session {
     block?: (key: string) => unknown,
   ): Promise<unknown> {
     await this.loadForReadBang();
-    const k = String(key);
+    const k = rbObjAsString(key);
     if (defaultValue === Unspecified) {
       if (Object.hasOwn(this.delegate, k)) return this.delegate[k];
       if (block) return block(k);

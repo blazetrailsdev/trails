@@ -1157,7 +1157,7 @@ function onSameHash(ruby: CallSite, ts: CallSite, conventions: Conventions): boo
 function hashFormKeys(ruby: CallSite, ts: CallSite): [string, string] | CallArgSkipReason {
   const [, kind, rubyKey] = ruby.args[0]?.match(/^(sym|str):(.*)$/s) ?? [];
   if (rubyKey === undefined) return "opaqueRubyArg";
-  const tsKey = ts.args[0]?.match(/^str:(.*)$/s)?.[1];
+  const tsKey = ts.args[0]?.match(/^(?:str|sym):(.*)$/s)?.[1];
   if (tsKey === undefined) return "opaqueTsArg";
   if (kind === "str") return [`str:${rubyKey}`, `str:${tsKey}`];
   return [`str:${normalizeRubyKey(rubyKey)}`, `str:${normalizeRubyKey(tsKey.replace(/^:/, ""))}`];
@@ -1619,14 +1619,34 @@ function symbolDiscriminatedKwarg(params: ParamInfo[] | undefined, key: string):
 }
 
 /** A Ruby Symbol descriptor is `sym:<name>`; the port keeps the colon, so the
- *  only faithful TS spelling is the string `":<name>"` — `str::<name>` raw. */
+ *  faithful TS spelling is the string `":<name>"` — `str::<name>` raw — or, in
+ *  a data position, `Symbol.for("<name>")`, which is `sym:<name>` raw. The
+ *  names have already compared equal. */
 function colonKeptSymbolMatches(rubyRaw: string, tsRaw: string, conventions: Conventions): boolean {
+  if (tsRaw.startsWith("sym:")) return true;
   const name = unescapeDescriptorText(rubyRaw.slice("sym:".length));
   if (!tsRaw.startsWith("str:")) return false;
   const text = unescapeDescriptorText(tsRaw.slice("str:".length));
   if (!text.startsWith(":")) return false;
   const bare = text.slice(1);
   return bare === name || bare === snakeToCamel(name, conventions);
+}
+
+/** Whether no JS symbol of the port stands where Ruby passes a String. */
+function jsSymbolsAreSymbols(rubyRaw: string[], tsRaw: string[]): boolean {
+  return tsRaw.every((tsArg, i) => {
+    const rubyArg = rubyRaw[i] ?? "";
+    if (tsArg.startsWith("sym:")) return !/^r?str:/.test(rubyArg);
+    if (!tsArg.startsWith("kwargs{") || !rubyArg.startsWith("kwargs{")) return true;
+    return splitPairs(rubyArg.slice("kwargs{".length, -1)).every((pair) => {
+      const eq = pair.indexOf("=");
+      return (
+        eq === -1 ||
+        !/^r?str:/.test(pair.slice(eq + 1)) ||
+        !kwargValue(tsArg, pair.slice(0, eq))?.startsWith("sym:")
+      );
+    });
+  });
 }
 
 /**
@@ -1854,7 +1874,8 @@ function compareKindedCallArgs(
     const alignedRuby = aligned.rubyArgs === ruby.args ? aligned.rubyArgs : undefined;
     if (
       alignedRuby === undefined ||
-      symbolSpellingsHold(alignedRuby, aligned.tsArgs, calleeRubyParams, conventions)
+      (jsSymbolsAreSymbols(alignedRuby, aligned.tsArgs) &&
+        symbolSpellingsHold(alignedRuby, aligned.tsArgs, calleeRubyParams, conventions))
     ) {
       return { verdict: "match", rubyArgs, tsArgs };
     }

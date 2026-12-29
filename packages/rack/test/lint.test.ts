@@ -53,7 +53,7 @@ it("notice environment errors", async () => {
 
   p = new Lint(validApp).call({ [Symbol("a")]: 1 } as any);
   await expect(p).rejects.toThrow(LintError);
-  expect((await p.catch((e) => e)).message).toBe("env contains non-string keys: [Symbol(a)]");
+  expect((await p.catch((e) => e)).message).toBe("env contains non-string keys: [:a]");
 
   e = env();
   delete e["REQUEST_METHOD"];

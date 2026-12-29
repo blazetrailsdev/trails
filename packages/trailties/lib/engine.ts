@@ -14,6 +14,7 @@ import {
 } from "@blazetrails/activesupport";
 import { uniqBang } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
+import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { inherited } from "@blazetrails/ruby-compat/include";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { LOAD_PATH, rbFLoad, rbFRequireFile, resolveTsThenJs } from "@blazetrails/ruby-compat/load";
@@ -93,6 +94,9 @@ export class Engine extends Trailtie {
 
   static override register(base: typeof Trailtie, calledFrom?: string): void {
     if (calledFrom !== undefined) {
+      if (calledFrom.startsWith("file:")) {
+        calledFrom = File.dirname(getPath().fileURLToPath!(calledFrom));
+      }
       for (let klass = base as typeof Engine; !klass.isAbstractRailtie();) {
         if (klass === base || klass.calledFrom() === undefined) klass.calledFrom(calledFrom);
         klass = Object.getPrototypeOf(klass) as typeof Engine;

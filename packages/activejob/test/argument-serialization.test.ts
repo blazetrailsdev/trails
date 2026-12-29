@@ -26,6 +26,7 @@ import {
   rbObjIsKindOf,
   TopLevel,
 } from "@blazetrails/ruby-compat";
+import { toH } from "@blazetrails/ruby-compat/array";
 import { DeserializationError, SerializationError } from "../lib/arguments.js";
 import { ActiveJob } from "../lib/namespaces.js";
 import { Serializers } from "../lib/serializers.js";
@@ -110,7 +111,7 @@ describe("ArgumentSerializationTest", () => {
       true,
       false,
       new BigDecimal(5),
-      ":a",
+      Symbol.for("a"),
       days(1),
       new Date(2001, 2, 3),
       Time.new(2002, 10, 31, 2, 2, new Rational(2123456789, 1000000000), "+02:00"),
@@ -173,13 +174,18 @@ describe("ArgumentSerializationTest", () => {
   });
 
   it("should maintain string and symbol keys", async () => {
-    await assertArgumentsRoundtrip([{ ":a": 1, b: 2 }]);
+    await assertArgumentsRoundtrip([
+      toH<unknown>([
+        [Symbol.for("a"), 1],
+        ["b", 2],
+      ]),
+    ]);
   });
 
   it("serialize a ActionController::Parameters", () => {
     Serializers.addSerializers(Serializers.ActionControllerParametersSerializer);
 
-    const parameters = new Parameters({ ":a": 1 });
+    const parameters = new Parameters({ a: 1 });
 
     expect(ActiveJob.Arguments.serialize([parameters])[0]).toEqual({
       a: 1,
@@ -218,9 +224,9 @@ describe("ArgumentSerializationTest", () => {
   });
 
   it("serialize a hash", () => {
-    const symbolKey = { ":a": 1 };
+    const symbolKey = toH([[Symbol.for("a"), 1]]);
     const stringKey = { a: 1 };
-    const indifferentAccess = withIndifferentAccess({ ":a": 1 });
+    const indifferentAccess = withIndifferentAccess(toH([[Symbol.for("a"), 1]]));
 
     expect(ActiveJob.Arguments.serialize([symbolKey])[0]).toEqual({
       a: 1,
@@ -240,21 +246,23 @@ describe("ArgumentSerializationTest", () => {
     const indifferentAccess = { a: 1, _aj_hash_with_indifferent_access: true };
     const indifferentAccessSymbolKey = withIndifferentAccess(symbolKey);
 
-    expect((await ActiveJob.Arguments.deserialize([symbolKey]))[0]).toEqual({ ":a": 1 });
+    expect((await ActiveJob.Arguments.deserialize([symbolKey]))[0]).toEqualRuby(
+      toH([[Symbol.for("a"), 1]]),
+    );
     expect((await ActiveJob.Arguments.deserialize([stringKey]))[0]).toEqual({ a: 1 });
     expect((await ActiveJob.Arguments.deserialize([anotherStringKey]))[0]).toEqual({ a: 1 });
     expect(rbEqual({ a: 1 }, (await ActiveJob.Arguments.deserialize([indifferentAccess]))[0])).toBe(
       true,
     );
-    expect((await ActiveJob.Arguments.deserialize([indifferentAccessSymbolKey]))[0]).toEqual({
-      ":a": 1,
-    });
+    expect((await ActiveJob.Arguments.deserialize([indifferentAccessSymbolKey]))[0]).toEqualRuby(
+      toH([[Symbol.for("a"), 1]]),
+    );
   });
 
   it("should maintain hash with indifferent access", async () => {
-    const symbolKey = { ":a": 1 };
+    const symbolKey = toH([[Symbol.for("a"), 1]]);
     const stringKey = { a: 1 };
-    const indifferentAccess = withIndifferentAccess({ ":a": 1 });
+    const indifferentAccess = withIndifferentAccess(toH([[Symbol.for("a"), 1]]));
 
     expect((await performRoundTrip([symbolKey]))[0]).not.toBeExactInstanceOf(
       HashWithIndifferentAccess,
@@ -287,22 +295,24 @@ describe("ArgumentSerializationTest", () => {
     );
 
     expect(() =>
-      ActiveJob.Arguments.serialize([{ ":a": [new Hash<number, number>().set(2, 3)] }]),
+      ActiveJob.Arguments.serialize([
+        toH([[Symbol.for("a"), [new Hash<number, number>().set(2, 3)]]]),
+      ]),
     ).toThrow(SerializationError);
   });
 
   it("should not allow reserved hash keys", () => {
     for (const key of [
       "_aj_globalid",
-      ":_aj_globalid",
+      Symbol.for("_aj_globalid"),
       "_aj_symbol_keys",
-      ":_aj_symbol_keys",
+      Symbol.for("_aj_symbol_keys"),
       "_aj_hash_with_indifferent_access",
-      ":_aj_hash_with_indifferent_access",
+      Symbol.for("_aj_hash_with_indifferent_access"),
       "_aj_serialized",
-      ":_aj_serialized",
+      Symbol.for("_aj_serialized"),
     ]) {
-      expect(() => ActiveJob.Arguments.serialize([{ [key]: 1 }])).toThrow(SerializationError);
+      expect(() => ActiveJob.Arguments.serialize([toH([[key, 1]])])).toThrow(SerializationError);
     }
   });
 

@@ -13,6 +13,12 @@ It uses the profilers and `harness.sh` in [`scripts/bench`](..), as
 - `baseline`: for `APP=rails`, `Campfire on the Solid stack (Ruby …, Rails 8.1.4.1)`.
 - `worker_cpu_us_per_req`: the Solid Queue worker's CPU from the start of the
   measured run until its queue is empty, divided by the run's requests.
+- `cable_backend` and `cache_backend`: the Action Cable adapter and cache store the app
+  under test runs in `performance`, read from its `config/` (`solid_cable` and
+  `solid_cache_store`, or `redis` and `redis_cache_store`).
+- `redis_cpu_us_per_req`: Redis's CPU over the same window as the worker's, divided by the
+  run's requests.
+- `redis_peak_memory_bytes`: the Redis unit's `memory.peak`.
 
 After the smoke check, the warm-up and the measured run, `run.sh` waits for the queue
 to drain (no ready, claimed or due scheduled jobs). It fails if a job failed, the worker
@@ -23,12 +29,23 @@ still writes the record, with `worker_cpu_us_per_req` null, then exits 1.
 **Rig shape.** The web process runs alone on `SERVER_CPU` (0), with its
 hyperthread siblings idle. The Solid Queue worker runs in its own unit on
 `WORKER_CPU` (the first CPU off the web process's core), and k6 on every CPU
-off both cores. `cpu_us_per_req` is the web unit's alone. As in conduit, the
+off both cores. Redis runs in its own unit on `REDIS_CPU`, the worker CPU's hyperthread
+sibling, or the worker's own CPU where it has none. `cpu_us_per_req` is the web unit's
+alone: Redis's CPU and memory are never added to it. As in conduit, the
 units need `sudo` for `systemd-run`; without it they are pinned with `taskset`
 and CPU and memory are not reported.
 
+**Redis.** Every start of the app, in either pass, first starts a new, empty
+`redis-server` on `127.0.0.1:$REDIS_PORT` (`PORT` + 10000), and gives web and worker its
+`REDIS_URL`. It never uses a server that is already running. It runs with chat's
+`config/redis.conf` when the app has one, and always with upstream's settings: no
+append-only file and no snapshots. It stops with the app, whether the run passes, fails or is
+interrupted. An app on Solid Cable and Solid Cache gets one too, and leaves it idle, so both
+sides of a pair run the same processes.
+
 Set up once on Ubuntu. The `install.sh` scripts run as root: `examples/chat/install.sh`
-installs Node, k6, jq and sqlite3, and `rails/install.sh` installs jemalloc and builds
+installs Node, k6, Redis (the version `install-redis.sh` pins, built from source), jq and
+sqlite3, and `rails/install.sh` installs jemalloc and builds
 Ruby 3.4.13 with YJIT into `/opt/ruby`. `examples/chat/build.sh` writes the seed and
 `cookies.txt` both apps use.
 
@@ -86,9 +103,12 @@ The run fails if a subscription is rejected or unconfirmed within
 `cpu_us_per_delivery` (the web unit's CPU over the post phase),
 `memory_bytes_per_socket` (the web unit's `memory.current` growth from before the
 sockets open to after they are confirmed, divided by `SOCKETS`), `heap_bytes_per_socket`
-(the live JS heap's growth over the same window; null for Rails) and
+(the live JS heap's growth over the same window; null for Rails),
+`redis_cpu_us_per_delivery` (the Redis unit's CPU over the post phase),
+`redis_peak_memory_bytes`, `cable_backend`, `cache_backend` and
 `cable_polling_interval_ms`, read from `config/cable.ts` (or Campfire's
-`config/cable.yml`). Solid Cable delivers on its next poll, so every latency
+`config/cable.yml`). On Redis the interval is null, since the adapter does not poll. On Solid
+Cable a run with no interval fails. Solid Cable delivers on its next poll, so every latency
 includes a 0 to `cable_polling_interval_ms` wait, half of it on average;
 `report.md` states it.
 
@@ -162,9 +182,9 @@ signed by trails with `SECRET_KEY_BASE=dummy`, sign Rails in unchanged.
   `examples/chat/config/database.ts` gives trails 10.
 - **Assets**: `rails/build.sh` runs `assets:precompile`, as `examples/chat/build.sh`
   builds trails' assets.
-- **Solid settings** match `examples/chat`'s: `config/queue.yml` is the same
-  file, Solid Cable polls every 0.1 s and keeps messages a day, Solid Cache
-  holds 256 MB.
+- **Solid settings**: `config/queue.yml` is `examples/chat`'s file. Solid Cable polls
+  every 0.1 s and keeps messages a day, and Solid Cache holds 256 MB, the settings
+  `examples/chat` had before its cable and cache moved to Redis.
 - **Gems**: `rails` is pinned to 8.1.4.1, the Solid gems to the versions trails
   ports (solid_queue 1.7.2, solid_cache 1.0.10, solid_cable 3.0.12), and
   propshaft, importmap-rails, turbo-rails and surfguard to the revisions
@@ -227,6 +247,12 @@ worker CPU per request warns above 5%, delivery p95 above 15%, memory per socket
 and RSS as conduit. The allocation and live-heap limits come from the hosted runner's A/A below,
 the others from the rig's.
 
+**When the backends differ.** The limits compare an app with itself, so when the two sides'
+`cable_backend` or `cache_backend` differ, `paired.mjs` reports and does not gate: its output
+has `backends`, naming each side's, and a metric over its limit is a warning that names both. A
+failed run, a crossed k6 threshold, a missing round or a gated metric that was not measured still
+fails. The limits apply again as soon as both sides run the same backends.
+
 **Releases.** `release-perf.yml`'s `chat-alloc` job runs on a GitHub runner for each
 `v*` tag, pairing it with the tag before: four alternating `PASS=alloc` runs,
 then four alternating `PASS=cable` runs at 100 sockets. The `record` job appends the new
@@ -287,7 +313,7 @@ is 2.3% per round, so `MESSAGES=300 MAX_CABLE_CPU_PCT=3` reads a smaller change.
 
 A 4-vCPU runner has no core left for k6 after the web and worker cores, so the job
 gives k6 the core the web process does not use (`K6_CPUS=2-3`), which it shares with the
-worker.
+worker and Redis.
 
 **Trails against Rails**, 2026-12-22, one rig boot, trails `fd602ef16f`, two rounds
 of each pass (one at `VUS=2`):

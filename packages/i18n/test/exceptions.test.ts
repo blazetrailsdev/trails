@@ -62,9 +62,9 @@ describe("I18nExceptionsTest", () => {
 
   it("InvalidPluralizationData stores entry, count and key", () => {
     forceInvalidPluralizationData((exception) => {
-      expect(exception.entry).toEqual(new Hash().set(":other", "bar"));
+      expect(exception.entry).toEqual(new Hash().set(Symbol.for("other"), "bar"));
       expect(exception.count).toBe(1);
-      expect(exception.key).toBe(":one");
+      expect(exception.key).toBe(Symbol.for("one"));
     });
   });
 

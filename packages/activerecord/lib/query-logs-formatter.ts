@@ -1,3 +1,5 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+
 export type TagValue = string | number | boolean | null | undefined;
 
 export interface QueryLogsFormatter {
@@ -7,7 +9,7 @@ export interface QueryLogsFormatter {
 
 export class LegacyFormatter {
   static format(key: string, value: TagValue): string {
-    return `${key}:${value}`;
+    return `${key}:${rbObjAsString(value)}`;
   }
   static join(pairs: string[]): string {
     return pairs.join(",");
@@ -16,7 +18,7 @@ export class LegacyFormatter {
 
 export class SQLCommenter {
   static format(key: string, value: TagValue): string {
-    return `${sqlCommenterEncode(key)}='${sqlCommenterEncode(String(value))}'`;
+    return `${sqlCommenterEncode(key)}='${sqlCommenterEncode(rbObjAsString(value))}'`;
   }
   static join(pairs: string[]): string {
     return pairs.join(",");

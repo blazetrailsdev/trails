@@ -72,7 +72,7 @@
     <% } %>
 
     <% if (editable) { %>
-      <%= turboFrameTag(book, "publication", block(() => { %>
+      <%= turboFrameTag(book, "publication", () => { %>
         <%= publication %>
       <% }) %>
     <% } %>
@@ -119,7 +119,7 @@
     <% } %>
 
     <menu class="toc margin-none" tabindex="0" data-arrangement-target="container" data-action="<%= arrangementActions() %>">
-      <%= turboFrameTag("leaves", { data: { arrangementTarget: "list" } }, block(() => { -%>
+      <%= turboFrameTag("leaves", { data: { arrangementTarget: "list" } }, () => { -%>
         <%= leafItems -%>
       <% }) -%>
     </menu>

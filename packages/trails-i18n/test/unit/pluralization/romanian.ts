@@ -6,7 +6,7 @@ import type { Language } from "../../support/pluralization-rule-for.js";
 export function romanianLanguage({ rule, pluralKeys }: Language): void {
   it('has "one", "few", and "other" plural keys', async () => {
     expect((await pluralKeys()).length).toBe(3);
-    expect(await pluralKeys()).toInclude(":one", ":few", ":other");
+    expect(await pluralKeys()).toInclude(Symbol.for("one"), Symbol.for("few"), Symbol.for("other"));
   });
 
   it("detects that 1 in category 'one'", async () => {

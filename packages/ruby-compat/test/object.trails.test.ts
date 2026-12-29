@@ -1494,7 +1494,8 @@ describe("isNil", () => {
 
 describe("toS", () => {
   it("answers a Symbol's name and any other receiver's to_s", () => {
-    expect(toSSend(":name")).toBe("name");
+    expect(toSSend(Symbol.for("name"))).toBe("name");
+    expect(toSSend(":name")).toBe(":name");
     expect(toSSend("name")).toBe("name");
     expect(toSSend(1)).toBe("1");
     expect(toSSend(null)).toBe("");
@@ -1502,9 +1503,9 @@ describe("toS", () => {
 });
 
 describe("String#to_s (trails)", () => {
-  it("rbObjAsString answers a String that starts with a colon unchanged, where toS reads a Symbol", () => {
+  it("rbObjAsString answers a String that starts with a colon unchanged, as toS does", () => {
     expect(toS(":memory:")).toBe(":memory:");
-    expect(toSSend(":memory:")).toBe("memory:");
+    expect(toSSend(":memory:")).toBe(":memory:");
   });
 });
 
@@ -1619,7 +1620,7 @@ describe("Kernel#send to a method on a core class seat", () => {
     [rbCInteger, 128],
     [rbCFloat, 1.5],
     [rbCString, "s"],
-    [rbCSymbol, ":s"],
+    [rbCSymbol, Symbol.for("s")],
   ])("finds a method defined on %o for %o", (klass, recv) => {
     seated(klass, function (this: unknown) {
       return this;
@@ -1638,7 +1639,7 @@ describe("Kernel#send to a method on a core class seat", () => {
   it("reaches a Symbol's seat, not String's, and no seat for a plain record or an array", () => {
     seated(rbCString, () => "String");
     expect(rbFSend("s", "seatedSelf")).toBe("String");
-    for (const recv of [":s", {}, []]) {
+    for (const recv of [Symbol.for("s"), {}, []]) {
       expect(basicObjRespondTo(recv, "seatedSelf")).toBe(false);
       expect(() => rbFSend(recv, "seatedSelf")).toThrow(NoMethodError);
     }
@@ -2151,13 +2152,13 @@ describe("rbObjRespondTo method cache", () => {
     rbModDefineMethod(rbCSymbol, "spin", () => "spun");
     try {
       expect(rbObjRespondTo("posts", "spin")).toBe(false);
-      expect(rbObjRespondTo(":posts", "spin")).toBe(true);
+      expect(rbObjRespondTo(Symbol.for("posts"), "spin")).toBe(true);
       expect(rbObjRespondTo("posts", "spin")).toBe(false);
     } finally {
       delete (rbCSymbol.prototype as Record<string, unknown>).spin;
       rbClearMethodCache();
     }
-    expect(rbObjRespondTo(":posts", "spin")).toBe(false);
+    expect(rbObjRespondTo(Symbol.for("posts"), "spin")).toBe(false);
   });
 
   it("answers a method String gains after a negative answer", () => {

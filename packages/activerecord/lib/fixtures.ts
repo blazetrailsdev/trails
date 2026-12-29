@@ -19,7 +19,7 @@ import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
 import { File as RubyFile } from "@blazetrails/ruby-compat/file";
 import { type Hash, slice } from "@blazetrails/ruby-compat/hash";
 import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
@@ -131,20 +131,17 @@ export class FixtureSet {
     }
   }
 
-  static identify(label: string): number;
-  static identify(label: string, columnType: string): number | string;
-  static identify(label: string, columnType: string = ":integer"): number | string {
-    const string = String(label);
-    /** @inventedArm startsWith — PERMANENT */
-    const name = string.startsWith(":") ? string.slice(1) : string;
+  static identify(label: unknown): number;
+  static identify(label: unknown, columnType: string): number | string;
+  static identify(label: unknown, columnType: string = ":integer"): number | string {
     if (columnType === ":uuid") {
-      return uuidV5(OID_NAMESPACE, name);
+      return uuidV5(OID_NAMESPACE, rbObjAsString(label));
     } else {
-      return Zlib.crc32(name) % FixtureSet.MAX_ID;
+      return Zlib.crc32(rbObjAsString(label)) % FixtureSet.MAX_ID;
     }
   }
 
-  static compositeIdentify(label: string, key: readonly string[]): Record<string, number> {
+  static compositeIdentify(label: unknown, key: readonly string[]): Record<string, number> {
     const out: Record<string, number> = {};
     key.forEach((subKey, index) => {
       out[subKey] = Number(

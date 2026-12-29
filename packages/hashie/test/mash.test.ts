@@ -1,3 +1,4 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import "@blazetrails/date";
 import type {} from "@blazetrails/vitest-matchers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -104,9 +105,9 @@ describe("Hashie::Mash", () => {
   });
 
   it("maintains indifferent access when nested", () => {
-    subject.set(":a", { ":b": "c" });
-    expect(subject.get(":a").get(":b")).toBe("c");
-    expect(subject.get(":a").get("b")).toBe("c");
+    subject.set(Symbol.for("a"), toH([[Symbol.for("b"), "c"]]));
+    expect(subject.get(Symbol.for("a")).get(Symbol.for("b"))).toBe("c");
+    expect(subject.get(Symbol.for("a")).get("b")).toBe("c");
   });
 
   it("returns a Hashie::Mash when passed a bang method to a nonexistent key", () => {
@@ -128,7 +129,7 @@ describe("Hashie::Mash", () => {
   });
 
   it("#initializing_reader returns a Hashie::Mash when passed a non-existent key", () => {
-    expect(subject.initializingReader(":abc")).toBeInstanceOf(Hashie.Mash);
+    expect(subject.initializingReader(Symbol.for("abc"))).toBeInstanceOf(Hashie.Mash);
   });
 
   it("allows for multi-level assignment through bang methods", () => {
@@ -171,9 +172,9 @@ describe("Hashie::Mash", () => {
 
   it("can set keys more than once and does not warn when doing so", () => {
     const mash = new Hashie.Mash();
-    mash.set(":test_key", "Test value");
+    mash.set(Symbol.for("test_key"), "Test value");
 
-    expect(() => mash.set(":test_key", "A new value")).not.toThrow();
+    expect(() => mash.set(Symbol.for("test_key"), "A new value")).not.toThrow();
     expect(loggerOutput()).toBeEmpty();
   });
 
@@ -463,7 +464,7 @@ describe("Hashie::Mash", () => {
       });
 
       it("deletes with Symbol key", () => {
-        subject.delete(":details");
+        subject.delete(Symbol.for("details"));
         expect(subject.details).toBeNull();
         expect(subject).not.toRespondTo("details");
       });
@@ -742,9 +743,13 @@ describe("Hashie::Mash", () => {
       const h = new Hashie.Mash(null, null, (mash, key) =>
         mash.set(key, new (mash.constructor as typeof Hashie.Mash)(null, null, mash.defaultProc())),
       );
-      expect(() => h.get(":x").get(":y").set(":z", ":xyz")).not.toThrow();
-      expect(h.x.y.z).toBe(":xyz");
-      expect(h.get(":x").get(":y").get(":z")).toBe(":xyz");
+      expect(() =>
+        h.get(Symbol.for("x")).get(Symbol.for("y")).set(Symbol.for("z"), Symbol.for("xyz")),
+      ).not.toThrow();
+      expect(h.x.y.z).toBe(Symbol.for("xyz"));
+      expect(h.get(Symbol.for("x")).get(Symbol.for("y")).get(Symbol.for("z"))).toBe(
+        Symbol.for("xyz"),
+      );
     });
 
     it("allows assignment of an empty array in a default block", () => {
@@ -765,18 +770,18 @@ describe("Hashie::Mash", () => {
 
     it("allows assignment of an empty hash in a default block", () => {
       const initial = new Hashie.Mash(null, null, (h, k) => h.set(k, {}));
-      initial.hello.set(":a", 100);
+      initial.hello.set(Symbol.for("a"), 100);
       expect(initial.hello).toEqualRuby(new Hashie.Mash({ a: 100 }));
-      initial.get(":hi").set(":a", 100);
-      expect(initial.get(":hi")).toEqualRuby(new Hashie.Mash({ a: 100 }));
+      initial.get(Symbol.for("hi")).set(Symbol.for("a"), 100);
+      expect(initial.get(Symbol.for("hi"))).toEqualRuby(new Hashie.Mash({ a: 100 }));
     });
 
     it("allows assignment of a non-empty hash in a default block", () => {
       const initial = new Hashie.Mash(null, null, (h, k) => h.set(k, { a: 100 }));
-      initial.hello.set(":b", 200);
+      initial.hello.set(Symbol.for("b"), 200);
       expect(initial.hello).toEqualRuby(new Hashie.Mash({ a: 100, b: 200 }));
-      initial.get(":hi").set(":b", 200);
-      expect(initial.get(":hi")).toEqualRuby(new Hashie.Mash({ a: 100, b: 200 }));
+      initial.get(Symbol.for("hi")).set(Symbol.for("b"), 200);
+      expect(initial.get(Symbol.for("hi"))).toEqualRuby(new Hashie.Mash({ a: 100, b: 200 }));
     });
 
     it("converts Hashie::Mashes within Arrays back to Hashes", () => {
@@ -793,7 +798,7 @@ describe("Hashie::Mash", () => {
         [1, "a"],
         [["b"], 2],
         ["c", 3],
-        [":d", 4],
+        [Symbol.for("d"), 4],
       ]);
       const converted = new Hashie.Mash(initialHash);
       expect(converted).toEqualRuby(
@@ -810,7 +815,7 @@ describe("Hashie::Mash", () => {
       const initialHash = hashOf(new Hash<unknown, unknown>(), [
         [1, "a"],
         ["1", "b"],
-        [":1", "c"],
+        [Symbol.for("1"), "c"],
       ]);
       const converted = new Hashie.Mash(initialHash);
       expect(converted).toEqualRuby(
@@ -830,13 +835,13 @@ describe("Hashie::Mash", () => {
   describe("symbol keys", () => {
     it("address the same entries as their string names", () => {
       const mash = new Hashie.Mash();
-      mash.set(":abc", 1);
+      mash.set(Symbol.for("abc"), 1);
       expect(mash.keys()).toEqual(["abc"]);
       expect(mash.get("abc")).toBe(1);
-      expect(mash.isKey(":abc")).toBe(true);
-      expect(mash.fetch(":abc")).toBe(1);
-      expect(mash.valuesAt(":abc")).toEqual([1]);
-      expect(mash.delete(":abc")).toBe(1);
+      expect(mash.isKey(Symbol.for("abc"))).toBe(true);
+      expect(mash.fetch(Symbol.for("abc"))).toBe(1);
+      expect(mash.valuesAt(Symbol.for("abc"))).toEqual([1]);
+      expect(mash.delete(Symbol.for("abc"))).toBe(1);
       expect(mash).toBeEmpty();
     });
 
@@ -852,11 +857,11 @@ describe("Hashie::Mash", () => {
 
     describe("when key exists", () => {
       it("returns the value", () => {
-        expect(mash.fetch(":one")).toBe(1);
+        expect(mash.fetch(Symbol.for("one"))).toBe(1);
       });
 
       it("returns the value even if the value is falsy", () => {
-        expect(mash.fetch(":other")).toBe(false);
+        expect(mash.fetch(Symbol.for("other"))).toBe(false);
       });
 
       describe("when key has other than original but acceptable type", () => {
@@ -868,22 +873,22 @@ describe("Hashie::Mash", () => {
 
     describe("when key does not exist", () => {
       it("raises KeyError", () => {
-        expect(() => mash.fetch(":two")).toThrow(KeyError);
+        expect(() => mash.fetch(Symbol.for("two"))).toThrow(KeyError);
       });
 
       describe("with default value given", () => {
         it("returns default value", () => {
-          expect(mash.fetch(":two", 8)).toBe(8);
+          expect(mash.fetch(Symbol.for("two"), 8)).toBe(8);
         });
 
         it("returns default value even if it is falsy", () => {
-          expect(mash.fetch(":two", false)).toBe(false);
+          expect(mash.fetch(Symbol.for("two"), false)).toBe(false);
         });
       });
 
       describe("with block given", () => {
         it("returns default value", () => {
-          expect(mash.fetch(":two", "block default value")).toBe("block default value");
+          expect(mash.fetch(Symbol.for("two"), "block default value")).toBe("block default value");
         });
       });
     });
@@ -904,18 +909,21 @@ describe("Hashie::Mash", () => {
     });
 
     it("converts keys to symbols when symbolize_keys option is true", () => {
-      expect(mash.toHash({ symbolizeKeys: true }).keys()).toContain(":outer");
+      expect(mash.toHash({ symbolizeKeys: true }).keys()).toContain(Symbol.for("outer"));
       expect(mash.toHash({ symbolizeKeys: true }).keys()).not.toContain("outer");
     });
 
     it("leaves keys as strings when symbolize_keys option is false", () => {
       expect(mash.toHash({ symbolizeKeys: false }).keys()).toContain("outer");
-      expect(mash.toHash({ symbolizeKeys: false }).keys()).not.toContain(":outer");
+      expect(mash.toHash({ symbolizeKeys: false }).keys()).not.toContain(Symbol.for("outer"));
     });
 
     it("symbolizes keys recursively", () => {
-      const outer = mash.toHash({ symbolizeKeys: true }).get(":outer") as Hash<unknown, unknown>;
-      expect(outer.keys()).toContain(":inner");
+      const outer = mash.toHash({ symbolizeKeys: true }).get(Symbol.for("outer")) as Hash<
+        unknown,
+        unknown
+      >;
+      expect(outer.keys()).toContain(Symbol.for("inner"));
       expect(outer.keys()).not.toContain("inner");
     });
   });
@@ -924,7 +932,7 @@ describe("Hashie::Mash", () => {
     it("turns all keys into strings recursively", () => {
       const hash = Hashie.Mash.get(
         hashOf(new Hash<unknown, unknown>(), [
-          [":a", "hey"],
+          [Symbol.for("a"), "hey"],
           [123, hashOf(new Hash<unknown, unknown>(), [[345, "hey"]])],
         ]),
       );
@@ -944,26 +952,26 @@ describe("Hashie::Mash", () => {
       mash = new Hashie.Mash(
         hashOf(new Hash<unknown, unknown>(), [
           ["key_one", 1],
-          [":key_two", 2],
+          [Symbol.for("key_two"), 2],
         ]),
       );
     });
 
     describe("when the original type is given", () => {
       it("returns the values", () => {
-        expect(mash.valuesAt("key_one", ":key_two")).toEqual([1, 2]);
+        expect(mash.valuesAt("key_one", Symbol.for("key_two"))).toEqual([1, 2]);
       });
     });
 
     describe("when a different, but acceptable type is given", () => {
       it("returns the values", () => {
-        expect(mash.valuesAt(":key_one", "key_two")).toEqual([1, 2]);
+        expect(mash.valuesAt(Symbol.for("key_one"), "key_two")).toEqual([1, 2]);
       });
     });
 
     describe("when a key is given that is not in the Mash", () => {
       it("returns nil for that value", () => {
-        expect(mash.valuesAt("key_one", ":key_three")).toEqual([1, null]);
+        expect(mash.valuesAt("key_one", Symbol.for("key_three"))).toEqual([1, null]);
       });
     });
   });
@@ -1001,7 +1009,7 @@ describe("Hashie::Mash", () => {
     });
 
     it("unifies strings and symbols", () => {
-      expect(subject.reverseMerge(hashOf(new Hash(), [[":a", 2]])).length()).toBe(2);
+      expect(subject.reverseMerge(hashOf(new Hash(), [[Symbol.for("a"), 2]])).length()).toBe(2);
       expect(subject.reverseMerge({ a: 2 }).length()).toBe(2);
     });
 
@@ -1124,7 +1132,7 @@ describe("Hashie::Mash", () => {
     });
 
     it("accepts both string and symbol as key", () => {
-      expect(subject.dig(":a", ":b")).toBe(1);
+      expect(subject.dig(Symbol.for("a"), Symbol.for("b"))).toBe(1);
       expect(subject.dig("a", "b")).toBe(1);
     });
 
@@ -1134,7 +1142,7 @@ describe("Hashie::Mash", () => {
           alphabet: { first_three: new Hashie.Array(["a", "b", "c"]) },
         });
 
-        expect(mash.dig(":alphabet", ":first_three", 0)).toBe("a");
+        expect(mash.dig(Symbol.for("alphabet"), Symbol.for("first_three"), 0)).toBe("a");
       });
     });
   });
@@ -1191,17 +1199,17 @@ describe("Hashie::Mash", () => {
     });
 
     it("returns a Hashie::Mash", () => {
-      expect(mash.slice(":a")).toBeInstanceOf(Hashie.Mash);
+      expect(mash.slice(Symbol.for("a"))).toBeInstanceOf(Hashie.Mash);
     });
 
     it("returns a Mash with only the keys passed", () => {
-      expect(mash.slice(":a").toHash()).toEqualRuby(hashOf(new Hash(), [["a", 1]]));
+      expect(mash.slice(Symbol.for("a")).toHash()).toEqualRuby(hashOf(new Hash(), [["a", 1]]));
     });
 
     describe("when using with subclass", () => {
       it("creates an instance of subclass", () => {
         const subclass = class extends Hashie.Mash {};
-        expect(new subclass({ a: 1, b: 2 }).slice(":a")).toBeInstanceOf(subclass);
+        expect(new subclass({ a: 1, b: 2 }).slice(Symbol.for("a"))).toBeInstanceOf(subclass);
       });
     });
   });
@@ -1252,11 +1260,11 @@ describe("Hashie::Mash", () => {
     });
 
     it("return a Hashie::Mash", () => {
-      expect(mash.except(":b")).toBeInstanceOf(Hashie.Mash);
+      expect(mash.except(Symbol.for("b"))).toBeInstanceOf(Hashie.Mash);
     });
 
     it("excludes keys", () => {
-      expect(mash.except(":b")).toEqualRuby(hashOf(new Hash(), [["a", "A"]]));
+      expect(mash.except(Symbol.for("b"))).toEqualRuby(hashOf(new Hash(), [["a", "A"]]));
     });
   });
 
@@ -1283,22 +1291,22 @@ describe("Hashie::Mash", () => {
           const r = recovered();
           expect(r).toBeExactInstanceOf(Hashie.Mash);
           expect(r).toEqualRuby(source);
-          expect(r.get(":child")).toBeExactInstanceOf(Hashie.Mash);
-          expect(r.get(":child").get(":name")).toBe("child");
-          expect(r.get(":entries").at(-1)).toBeExactInstanceOf(Hashie.Mash);
-          expect(r.get(":entries").at(-1).get(":name")).toBe("child");
+          expect(r.get(Symbol.for("child"))).toBeExactInstanceOf(Hashie.Mash);
+          expect(r.get(Symbol.for("child")).get(Symbol.for("name"))).toBe("child");
+          expect(r.get(Symbol.for("entries")).at(-1)).toBeExactInstanceOf(Hashie.Mash);
+          expect(r.get(Symbol.for("entries")).at(-1).get(Symbol.for("name"))).toBe("child");
         });
 
         it("creates independent objects and nested containers", () => {
           const r = recovered();
           expect(r).not.toBe(source);
-          expect(r.get(":child")).not.toBe(source.get(":child"));
-          expect(r.get(":entries")).not.toBe(source.get(":entries"));
-          r.get(":child").set(":name", "changed");
-          r.get(":entries").push("added");
+          expect(r.get(Symbol.for("child"))).not.toBe(source.get(Symbol.for("child")));
+          expect(r.get(Symbol.for("entries"))).not.toBe(source.get(Symbol.for("entries")));
+          r.get(Symbol.for("child")).set(Symbol.for("name"), "changed");
+          r.get(Symbol.for("entries")).push("added");
 
-          expect(source.get(":child").get(":name")).toBe("child");
-          expect(source.get(":entries").length).toBe(6);
+          expect(source.get(Symbol.for("child")).get(Symbol.for("name"))).toBe("child");
+          expect(source.get(Symbol.for("entries")).length).toBe(6);
         });
 
         it("preserves method access", () => {

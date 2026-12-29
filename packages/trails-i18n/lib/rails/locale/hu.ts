@@ -34,7 +34,7 @@ export const hu: Record<string, unknown> = {
       "november",
       "december",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
   datetime: {
     distance_in_words: {

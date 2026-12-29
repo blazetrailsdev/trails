@@ -6,7 +6,7 @@ const mod = <%= nested.reduce((under, name) => `rbDefineModuleUnder(${under}, "$
 
 <%= this.wrapInModules(`export class Engine extends Trails.Engine {
   static {
-    Trails.Engine.register(this, import.meta.dirname);
+    Trails.Engine.register(this, import.meta.url);
 ${this.isMountable() ? "    this.isolateNamespace(constGet(TopLevel, \"" + this.camelizedModules() + "\") as Parameters<typeof Trails.Engine.isolateNamespace>[0]);\n" : ""}${this.isApi() ? "    this.config.generators().apiOnly = true;\n" : ""}  }
 }`) %>
 

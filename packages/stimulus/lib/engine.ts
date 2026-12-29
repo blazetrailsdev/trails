@@ -13,7 +13,7 @@ export class Engine extends TrailsEngine {
   static {
     Stimulus.Engine = this;
 
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     /** @inventedArm add — PERMANENT */
     this.config.paths().add("lib/tasks", {

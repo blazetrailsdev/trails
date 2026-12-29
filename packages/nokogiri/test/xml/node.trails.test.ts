@@ -1,4 +1,5 @@
-import { extend } from "@blazetrails/ruby-compat/include";
+import { RuntimeError } from "@blazetrails/ruby-compat";
+import { extend, rbClassAllocM } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rbObjId, rbObjSingletonClass } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
@@ -444,4 +445,76 @@ it("a namespace pointer has one wrapper", () => {
   expect(root.namespace).toBe(namespace);
   const { nsPtr } = namespace!._node as { nsPtr: number };
   expect(nokoXmlNamespaceWrap(nsPtr, null).href).toBe("u");
+});
+
+describe("Nokogiri::XML::Node#node_name", () => {
+  it("reads and writes the name of an element and of an attribute", () => {
+    const root = XML.Document.parse("<root foo='bar'/>").root!;
+    const attr = root.attributeNodes[0];
+    expect([root.nodeName, attr.nodeName]).toEqual(["root", "foo"]);
+
+    root.nodeName = "a";
+    attr.nodeName = "b";
+
+    expect([root.name, attr.name]).toEqual(["a", "b"]);
+    expect(root.toXml()).toBe('<a b="bar"/>');
+  });
+});
+
+describe("an uninitialized Nokogiri::XML::Element", () => {
+  const uninitialized = new RuntimeError(
+    "Uninitialized Nokogiri::XML::Element struct (null data pointer)",
+  );
+
+  it("raises from blank?", () => {
+    expect(() => rbClassAllocM(XML.Element).isBlank()).toThrow(uninitialized);
+  });
+
+  it("raises from attribute_nodes", () => {
+    expect(() => rbClassAllocM(XML.Element).attributeNodes).toThrow(uninitialized);
+  });
+});
+
+describe("Nokogiri::XML::Node#blank?", () => {
+  it("is true only for a text or CDATA node with no content but whitespace", () => {
+    const doc = Document.parse("<a> \t\n<b/><![CDATA[ ]]><![CDATA[x]]><!-- --></a>");
+    try {
+      expect(doc.root!.children.map((child) => child.isBlank())).toEqual([
+        true,
+        false,
+        true,
+        false,
+        false,
+      ]);
+      expect(new Text("", doc).isBlank()).toBe(true);
+      expect(doc.isBlank()).toBe(false);
+    } finally {
+      doc.dispose();
+    }
+  });
+});
+
+describe("Nokogiri::XML::Node#attribute_nodes", () => {
+  it("is empty for a document that has an internal subset", () => {
+    const doc = Document.parse("<!DOCTYPE a [<!ELEMENT a EMPTY>]><a/>");
+    try {
+      expect(doc.internalSubset).not.toBeNull();
+      expect(doc.attributeNodes).toEqual([]);
+    } finally {
+      doc.dispose();
+    }
+  });
+
+  it("lists the attribute declarations of an element declaration", () => {
+    const doc = Document.parse(
+      "<!DOCTYPE a [<!ELEMENT a EMPTY><!ATTLIST a x CDATA #IMPLIED>]><a/>",
+    );
+    try {
+      const [x] = doc.internalSubset!.elements!["a"].attributeNodes;
+      expect(x).toBeInstanceOf(XML.AttributeDecl);
+      expect(x.name).toBe("x");
+    } finally {
+      doc.dispose();
+    }
+  });
 });

@@ -24,6 +24,27 @@ describe("Rational", () => {
   });
 });
 
+describe("Rational#* and Rational#/", () => {
+  it("answer lowest terms with the sign on the numerator, as f_muldiv does", () => {
+    expect(new Rational(3, 4).mul(-2)).toEqual(new Rational(-3, 2));
+    expect(new Rational(3, 4).mul(new Rational(-2, 9))).toEqual(new Rational(-1, 6));
+    expect(new Rational(3, 4).mul(0)).toEqual(new Rational(0, 1));
+    expect(new Rational(3, 4).quo(-6)).toEqual(new Rational(-1, 8));
+    expect(new Rational(-3, 4).quo(new Rational(-9, 2))).toEqual(new Rational(1, 6));
+    expect(new Rational(1, 1).quo(new Rational(-2, 3))).toEqual(new Rational(-3, 2));
+    expect(new Rational(0, 1).quo(-6)).toEqual(new Rational(0, 1));
+    expect(new Rational(1n, 10n ** 30n).mul(10n ** 31n)).toEqual(new Rational(10, 1));
+  });
+
+  it("raise ZeroDivisionError on a zero divisor, as rb_rational_div does", () => {
+    const error = new ZeroDivisionError("divided by 0");
+    expect(() => new Rational(1, 2).quo(0)).toThrow(error);
+    expect(() => new Rational(0, 1).quo(0)).toThrow(error);
+    expect(() => new Rational(0, 1).quo(new Rational(0, 1))).toThrow(error);
+    expect(new Rational(1, 2).quo(2)).toEqual(new Rational(1, 4));
+  });
+});
+
 describe("Kernel#Rational()", () => {
   it('defaults the denominator to one, as rb_scan_args\'s "11" does', () => {
     expect(rational(6).inspect()).toBe("(6/1)");
@@ -75,6 +96,10 @@ describe("Kernel#Rational String arm", () => {
 
   it("raises FloatDomainError where f_expt10 overflows to a Float", () => {
     expect(() => rational("1e99999999999")).toThrow("Infinity");
+    expect(() => rational("1e20000000")).toThrow("Infinity");
+    expect(rational("1e-20000000")).toEqual(new Rational(0, 1));
+    expect(rational("1e-2")).toEqual(new Rational(1, 100));
+    expect(rational("1.5e30").numerator).toBe(15n * 10n ** 29n);
   });
 
   it("raises ZeroDivisionError for a zero String denominator", () => {

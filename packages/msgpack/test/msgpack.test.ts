@@ -1,3 +1,4 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import { describe, expect, it } from "vitest";
 import { Hash, NoMethodError, StringIO, Tempfile } from "@blazetrails/ruby-compat";
 import { MessagePack } from "../lib/index.js";
@@ -107,7 +108,7 @@ describe("MessagePack", () => {
 
   describe("with symbols", () => {
     it("encodes symbols as strings", () => {
-      expect(MessagePack.pack(":symbol")).toEqual(bytes("\xA6symbol"));
+      expect(MessagePack.pack(Symbol.for("symbol"))).toEqual(bytes("\xA6symbol"));
     });
   });
 
@@ -134,10 +135,12 @@ describe("MessagePack", () => {
     it("can unpack hashes with symbolized keys", () => {
       const packed = MessagePack.pack({ hello: "world", nested: ["object", { structure: true }] });
       const unpacked = MessagePack.unpack(packed, { symbolizeKeys: true });
-      expect(unpacked).toEqual({
-        ":hello": "world",
-        ":nested": ["object", { ":structure": true }],
-      });
+      expect(unpacked).toEqual(
+        toH([
+          [Symbol.for("hello"), "world"],
+          [Symbol.for("nested"), ["object", toH([[Symbol.for("structure"), true]])]],
+        ]),
+      );
     });
 
     it("does not symbolize keys even if other options are present", () => {

@@ -50,10 +50,7 @@ const DEFAULT_ENCODINGS: Record<string, string> = {
 };
 
 const FORMATTING: Record<string, { call(value: unknown): string }["call"]> = {
-  symbol: (value) => {
-    const s = String(value);
-    return s.startsWith(":") ? s.slice(1) : s;
-  },
+  symbol: (symbol) => toS(symbol),
   date: (value) => (value instanceof Temporal.PlainDate ? value.toString() : String(value)),
   time: (value) => (value instanceof Temporal.PlainTime ? value.toString() : String(value)),
   dateTime: formatDateTime,
@@ -84,10 +81,7 @@ export const PARSING: Record<
   string,
   (value: unknown, entity?: Record<string, string | undefined>) => unknown
 > = {
-  symbol: (symbol) => {
-    const s = String(symbol);
-    return s.startsWith(":") ? s : `:${s}`;
-  },
+  symbol: (symbol) => Symbol.for(toS(symbol)),
   date: (date) => RubyDate.strptime(strip(toS(date)), "%Y-%m-%d"),
   datetime: (time) => {
     try {
@@ -214,8 +208,10 @@ function inferTypeName(value: unknown): string | undefined {
       return "integer";
     case "number":
       return Number.isInteger(value) ? "integer" : "float";
+    case "symbol":
+      return "symbol";
     case "string":
-      return value.startsWith(":") ? "symbol" : undefined;
+      return undefined;
   }
   if (value instanceof BigDecimal) return "decimal";
   // boundary: a JS Date maps to the XML `dateTime` type.
@@ -235,7 +231,7 @@ function inferTypeName(value: unknown): string | undefined {
 }
 
 function tagKey(key: unknown, options: ToTagOptions): string {
-  const name = String(key);
+  const name = toS(key);
   return options.underscoreKeys ? underscore(name) : name;
 }
 
@@ -260,7 +256,7 @@ export function toTag(key: unknown, value: unknown, options: ToTagOptions): void
 
   if (typeof value === "function") {
     if (value.length === 1) value(merged);
-    else value(merged, singularize(String(key)));
+    else value(merged, singularize(toS(key)));
     return;
   }
   if (
@@ -291,7 +287,7 @@ export function toTag(key: unknown, value: unknown, options: ToTagOptions): void
   if (encoding) attributes.encoding = encoding;
 
   const formatter = typeName ? FORMATTING[typeName] : undefined;
-  const formattedValue = value == null ? undefined : formatter ? formatter(value) : String(value);
+  const formattedValue = value == null ? undefined : formatter ? formatter(value) : toS(value);
   builder.tagBang(key as string, formattedValue, attributes);
 }
 

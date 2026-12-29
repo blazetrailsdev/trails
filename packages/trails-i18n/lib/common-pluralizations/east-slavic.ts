@@ -43,7 +43,7 @@ export class EastSlavic {
       [locale]: {
         i18n: {
           plural: {
-            keys: [":one", ":few", ":many", ":other"],
+            keys: [Symbol.for("one"), Symbol.for("few"), Symbol.for("many"), Symbol.for("other")],
             rule: this.rule(),
           },
         },

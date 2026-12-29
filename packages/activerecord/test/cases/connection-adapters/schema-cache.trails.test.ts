@@ -13,8 +13,10 @@ import { SchemaStatements } from "../../../lib/connection-adapters/abstract/sche
 import type { SchemaQuoter } from "../../../lib/connection-adapters/abstract/assert-schema-adapter.js";
 import { SQLite3Adapter } from "../../../lib/connection-adapters/sqlite3-adapter.js";
 import type { AbstractAdapter } from "../../../lib/connection-adapters/abstract-adapter.js";
-import type { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
-import { checkoutRawTestAdapter } from "../../support/test-adapter.js";
+import { Base } from "../../../lib/base.js";
+import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
+import { PoolConfig } from "../../../lib/connection-adapters/pool-config.js";
+import { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
 import { include } from "@blazetrails/activesupport";
 import { Column } from "../../../lib/connection-adapters/column.js";
 import { SqlTypeMetadata } from "../../../lib/connection-adapters/sql-type-metadata.js";
@@ -860,7 +862,13 @@ describe("SchemaCache DDL invalidation", () => {
   }
 
   beforeEach(async () => {
-    ({ adapter, pool } = await checkoutRawTestAdapter());
+    const config = Base.connectionPool().dbConfig;
+    const dbConfig = new HashConfig(config.envName, config.name, {
+      ...config.configurationHash,
+      maxConnections: 1,
+    });
+    pool = new ConnectionPool(new PoolConfig(Base, dbConfig, "writing", "default"));
+    adapter = await pool.leaseConnection();
     await pool.schemaReflection.loadBang(pool);
     await adapter.dropTable("things", "stuff", { ifExists: true });
     await adapter.createTable("things", (t) => {

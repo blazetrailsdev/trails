@@ -16,15 +16,15 @@
 
   <div class="toc__thumbnail <%= section?.theme === "dark" ? "toc__thumbnail--dark" : "" %>">
     <% if (editable) { %>
-      <%= linkTo(editLeafablePath(leaf), { class: "toc__link hide_from_reading_mode", data: { turboFrame: "_top" } }, null, () => { %>
+      <%= linkTo(await editLeafablePath(leaf), { class: "toc__link hide_from_reading_mode", data: { turboFrame: "_top" } }, null, () => { %>
         <span class="for-screen-reader">Edit <%= leaf.title %></span>
       <% }) %>
 
-      <%= linkTo(leafableSlugPath(leaf), { class: "toc__link hide_from_edit_mode", data: { turboFrame: "_top" } }, null, () => { %>
+      <%= linkTo(await leafableSlugPath(leaf), { class: "toc__link hide_from_edit_mode", data: { turboFrame: "_top" } }, null, () => { %>
         <span class="for-screen-reader">Open <%= leaf.title %></span>
       <% }) %>
     <% } else { %>
-      <%= linkTo(leafableSlugPath(leaf), { class: "toc__link", data: { turboFrame: "_top" } }, null, () => { %>
+      <%= linkTo(await leafableSlugPath(leaf), { class: "toc__link", data: { turboFrame: "_top" } }, null, () => { %>
         <span class="for-screen-reader">Open <%= leaf.title %></span>
       <% }) %>
     <% } %>
@@ -39,15 +39,15 @@
   </div>
 
   <% if (editable) { %>
-    <%= linkTo(editLeafablePath(leaf), { class: "toc__title min-width hide_from_reading_mode", data: { turboFrame: "_top" } }, null, () => { %>
+    <%= linkTo(await editLeafablePath(leaf), { class: "toc__title min-width hide_from_reading_mode", data: { turboFrame: "_top" } }, null, () => { %>
       <span class="overflow-ellipsis"><%= leaf.title %></span>
     <% }) %>
 
-    <%= linkTo(leafableSlugPath(leaf), { class: "toc__title min-width hide_from_edit_mode", data: { turboFrame: "_top" } }, null, () => { %>
+    <%= linkTo(await leafableSlugPath(leaf), { class: "toc__title min-width hide_from_edit_mode", data: { turboFrame: "_top" } }, null, () => { %>
       <span class="overflow-ellipsis"><%= leaf.title %></span>
     <% }) %>
   <% } else { %>
-    <%= linkTo(leafableSlugPath(leaf), { class: "toc__title min-width", data: { turboFrame: "_top" } }, null, () => { %>
+    <%= linkTo(await leafableSlugPath(leaf), { class: "toc__title min-width", data: { turboFrame: "_top" } }, null, () => { %>
       <span class="overflow-ellipsis"><%= leaf.title %></span>
     <% }) %>
   <% } %>

@@ -44,6 +44,7 @@
     "@blazetrails/omniauth-openid": "workspace:*",
     "@blazetrails/omniauth-openid-connect": "workspace:*",
     "@blazetrails/omniauth-rails-csrf-protection": "workspace:*",
+    "@blazetrails/omniauth-saml": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/rackup": "workspace:*",
     "@blazetrails/rqrcode": "workspace:*",

@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { include, inquiry, type StringInquirer } from "@blazetrails/activesupport";
 import { Errno } from "@blazetrails/ruby-compat/errno";
 import { classModule } from "@blazetrails/ruby-compat/include";
@@ -41,7 +42,10 @@ export class Runnable {
   static readonly [classModule] = true;
 
   set mode(value: string | null) {
-    (this as unknown as RunnableHost)._mode = inquiry.call(toS(value ?? DEFAULT_MODE));
+    const mode = value ?? DEFAULT_MODE;
+    (this as unknown as RunnableHost)._mode = inquiry.call(
+      isSymbol(mode) ? symbolToS(mode) : toS(mode),
+    );
   }
 
   async start(this: RunnableHost): Promise<unknown> {

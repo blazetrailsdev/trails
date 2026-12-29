@@ -2,7 +2,6 @@ import { describe, it, expect, afterEach } from "vitest";
 import { Base } from "../../lib/base.js";
 import { ShardSelector } from "../../lib/middleware/shard-selector.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
-import { ambientPoolConfiguration } from "../support/test-adapter.js";
 import { TopLevel } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
@@ -22,7 +21,11 @@ describe("ShardSelectorTest", () => {
   });
 
   async function setupShards() {
-    const dbConfig = new HashConfig("test", "Base", ambientPoolConfiguration());
+    const dbConfig = new HashConfig(
+      "test",
+      "Base",
+      Base.connectionPool().dbConfig.configurationHash,
+    );
     await Base.connectionHandler.establishConnection(dbConfig, {
       ownerName: "ActiveRecord::Base",
       role: "writing",

@@ -7,7 +7,7 @@ import { GearedPagination } from "./geared-pagination.js";
 
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     this.initializer("geared_pagination", () => {
       onLoad("action_controller", () => {

@@ -14,10 +14,22 @@ export class Engine extends TrailsEngine {
   static {
     ViteTrails.Engine = this;
 
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
+
+    /** @missingRailsArgs initializer — PERMANENT */
+    this.initializer(
+      "vite_trails.set_source",
+      { before: "set_load_path" },
+      async (app: Application) => {
+        const config = await ViteAssets.prewarmConfig();
+        const sourceDir = config.root.join(config.sourceCodeDir);
+        app.config.javascriptPath = sourceDir
+          .relativePathFrom(TopLevel.Trails!.root()!.join("app"))
+          .toString();
+      },
+    );
 
     this.initializer("vite_trails.proxy", async (app: Application) => {
-      await ViteAssets.prewarmConfig();
       if (await ViteAssets.isRunProxy())
         app.middleware.insertBefore(0, ViteAssets.DevServerProxy, { sslVerifyNone: true });
     });
@@ -61,14 +73,6 @@ export class Engine extends TrailsEngine {
       if (constDefined(TopLevel, "Trails::Server") || constDefined(TopLevel, "Trails::Console")) {
         await ViteAssets.bootstrap();
       }
-    });
-
-    this.initializer("vite_trails.set_source", async (app: Application) => {
-      const config = ViteAssets.config();
-      const sourceDir = config.root.join(config.sourceCodeDir);
-      app.config.javascriptPath = sourceDir
-        .relativePathFrom(TopLevel.Trails!.root()!.join("app"))
-        .toString();
     });
   }
 }

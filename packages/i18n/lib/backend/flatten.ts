@@ -1,6 +1,5 @@
-import { toSym } from "@blazetrails/ruby-compat/object";
+import { toSym, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { trTrans } from "@blazetrails/ruby-compat/string/tr";
-import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { defaultSeparator, newDoubleNestedCache } from "../i18n.js";
 import type { TranslationData } from "../utils.js";
 
@@ -31,6 +30,7 @@ function isHash(value: unknown): value is TranslationData | Record<string, unkno
 
 function toS(value: unknown): string {
   if (value == null) return "";
+  if (typeof value === "symbol") return value.description!;
   const string = String(value);
   return string.startsWith(":") ? string.slice(1) : string;
 }
@@ -87,9 +87,9 @@ export function flattenKeys(
   block?: (currKey: string, value: unknown) => void,
 ): void {
   for (const [initialKey, value] of hash instanceof Map ? hash : Object.entries(hash)) {
-    let key = toS(initialKey);
+    let key = rbObjAsString(initialKey);
     if (escape) key = this.escapeDefaultSeparator(key);
-    const currKey = toSym([prevKey, key].filter((k) => k != null).join(FLATTEN_SEPARATOR)).slice(1);
+    const currKey = [prevKey, key].filter((k) => k != null).join(FLATTEN_SEPARATOR);
     block!(currKey, value);
     if (isHash(value)) this.flattenKeys(value, escape, currKey, block);
   }
@@ -107,7 +107,7 @@ export function flattenTranslations(
     if (isHash(value)) {
       if (subtree) hash[key] = value;
     } else {
-      if (isSymbol(value)) this.storeLink(locale, key, value);
+      if (typeof value === "symbol") this.storeLink(locale, key, value);
       hash[key] = value;
     }
   });

@@ -13,6 +13,14 @@ optional peer. A file that imports an optional peer is reached by its own
 subpath (`@blazetrails/flipper/adapters/active-record`), never from
 `lib/flipper.ts`. `test/optional-peers.trails.test.ts` checks this.
 
+## An expression needs the root entry (`TopLevel.Flipper`)
+
+`expression.rb` requires `expressions/*.rb` itself. In trails the `Expressions`
+namespace is a static of `Flipper`, and `Expression` and `Builder` read it through
+`TopLevel.Flipper` when called, because an import would close a cycle through
+`include(Constant, Builder)`. So `@blazetrails/flipper/expression.js` is not usable
+alone: import `@blazetrails/flipper` before you build an expression.
+
 ## Checking a flag is async (`Instrumenters`)
 
 Every method that reads or writes an adapter returns a promise, and an

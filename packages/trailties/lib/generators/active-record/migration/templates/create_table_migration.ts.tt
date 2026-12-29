@@ -1,6 +1,10 @@
 import { Migration } from "@blazetrails/activerecord";
+<% const adapterType = this.adapterType(); -%>
+<% if (adapterType) { -%>
+import type { <%= adapterType[0] %> } from "@blazetrails/activerecord/connection-adapters/<%= adapterType[1] %>.js";
+<% } -%>
 
-export class <%= this.migrationClassName %> extends Migration.get(<%= new Number(ActiveRecord.Migration.currentVersion()) %>) {
+export class <%= this.migrationClassName %> extends Migration.get<%= adapterType ? `<${adapterType[0]}>` : "" %>(<%= new Number(ActiveRecord.Migration.currentVersion()) %>) {
   async change()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
     await this.createTable("<%= this.tableName() %>"<%= this.primaryKeyType() %>, (t) => {
 <% for (const attribute of this.attributes) { -%>

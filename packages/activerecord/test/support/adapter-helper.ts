@@ -1,5 +1,5 @@
 import type { AbstractAdapter as DatabaseAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
-import { adapterType, ambientPoolConfiguration } from "./test-adapter.js";
+import { adapterType } from "./test-adapter.js";
 import { constDefined, rbClassInheritedP } from "@blazetrails/ruby-compat/include";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Base } from "../../lib/base.js";
@@ -19,18 +19,14 @@ export function currentAdapter(...types: AdapterClassName[]): boolean {
   );
 }
 
-function poolConfigurationHash(): Record<string, unknown> {
-  return Base.isConnected()
-    ? Base.connectionPool().dbConfig.configurationHash
-    : ambientPoolConfiguration();
-}
-
 export function inMemoryDb(): boolean {
-  return currentAdapter("SQLite3Adapter") && poolConfigurationHash().database === ":memory:";
+  return currentAdapter("SQLite3Adapter") && Base.connectionPool().dbConfig.database === ":memory:";
 }
 
 export function sqlite3AdapterStrictStringsDisabled(): boolean {
-  return currentAdapter("SQLite3Adapter") && !poolConfigurationHash().strict;
+  return (
+    currentAdapter("SQLite3Adapter") && !Base.connectionPool().dbConfig.configurationHash.strict
+  );
 }
 
 export async function mysqlEnforcingGtidConsistency(): Promise<boolean> {

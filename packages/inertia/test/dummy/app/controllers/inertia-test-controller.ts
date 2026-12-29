@@ -34,7 +34,7 @@ export class InertiaTestController extends ApplicationController {
   }
 
   async redirectTest(): Promise<void> {
-    await this.redirectTo(":empty_test");
+    await this.redirectTo(Symbol.for("empty_test"));
   }
 
   async externalRedirectTest(): Promise<void> {

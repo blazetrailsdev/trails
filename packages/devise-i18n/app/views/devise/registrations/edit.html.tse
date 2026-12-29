@@ -39,4 +39,4 @@
 
 <div><%= t(".unhappy") %> <%= buttonTo(t(".cancel_my_account"), registrationPath(resourceName()), { data: { confirm: t(".are_you_sure"), turboConfirm: t(".are_you_sure") }, method: "delete" }) %></div>
 
-<%= linkTo(t("devise.shared.links.back"), ":back") %>
+<%= linkTo(t("devise.shared.links.back"), Symbol.for("back")) %>

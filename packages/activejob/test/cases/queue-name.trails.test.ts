@@ -57,16 +57,16 @@ describe("ActiveJob scalar serializers", () => {
   it("round-trips a Symbol, a Module, a Range and a BigDecimal", async () => {
     const range = new Range(1, null, true);
     const [sym, mod, rng, dec] = (await performRoundTrip([
-      ":foo",
+      Symbol.for("foo"),
       Base,
       range,
       new BigDecimal("5"),
-    ])) as [string, unknown, Range, BigDecimal];
-    expect(sym).toBe(":foo");
+    ])) as [symbol, unknown, Range, BigDecimal];
+    expect(sym).toBe(Symbol.for("foo"));
     expect(mod).toBe(Base);
     expect([rng.begin, rng.end, rng.excludeEnd]).toEqual([1, null, true]);
     expect(dec.toString()).toBe(new BigDecimal("5").toString());
-    expect((serialize([":foo"])[0] as Record<string, unknown>)["value"]).toBe("foo");
+    expect((serialize([Symbol.for("foo")])[0] as Record<string, unknown>)["value"]).toBe("foo");
   });
 
   it("raises ArgumentError for an invalid BigDecimal string", async () => {

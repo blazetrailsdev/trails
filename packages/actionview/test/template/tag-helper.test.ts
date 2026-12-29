@@ -109,7 +109,7 @@ describe("TagHelperTest", () => {
     expect((await t.svg(() => t.circle({ cx: "5", cy: "5", r: "5" }))).toString()).toBe(
       '<svg><circle cx="5" cy="5" r="5" /></svg>',
     );
-    expect(t.animate_motion({ dur: "10s", repeatCount: "indefinite" }).toString()).toBe(
+    expect(t.animateMotion({ dur: "10s", repeatCount: "indefinite" }).toString()).toBe(
       '<animateMotion dur="10s" repeatCount="indefinite" />',
     );
   });
@@ -842,7 +842,7 @@ describe("TagHelperTest", () => {
 
   it("tag builder dasherize names", () => {
     const t = tag() as any;
-    expect(t.img_slider().toString()).toBe("<img-slider></img-slider>");
+    expect(t.imgSlider().toString()).toBe("<img-slider></img-slider>");
   });
 
   it("content tag with invalid html tag", () => {

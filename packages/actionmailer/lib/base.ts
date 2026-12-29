@@ -104,7 +104,9 @@ export class Base extends AbstractController.Base {
   declare static fileSettings: DeliveryMethodsClass[`${string}Settings`];
   declare static sendmailSettings: DeliveryMethodsClass[`${string}Settings`];
   declare static testSettings: DeliveryMethodsClass[`${string}Settings`];
-  declare static addDeliveryMethod: typeof DeliveryMethodsClassMethods.addDeliveryMethod;
+  declare static addDeliveryMethod: OmitThisParameter<
+    typeof DeliveryMethodsClassMethods.addDeliveryMethod
+  >;
   /** @internal */
   declare static wrapDeliveryBehavior: typeof DeliveryMethodsClassMethods.wrapDeliveryBehavior;
   declare static defaultParams: Readonly<Record<string, unknown>>;

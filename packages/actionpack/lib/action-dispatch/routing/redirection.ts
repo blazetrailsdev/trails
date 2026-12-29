@@ -7,7 +7,12 @@ import { Endpoint } from "./endpoint.js";
 import { Utils as RackUtils, type RackEnv, type RackHeaders } from "@blazetrails/rack";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
-import { rbObjIsProc, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import {
+  rbObjIsProc,
+  rbObjRespondTo,
+  rbProcCall,
+  rbObjAsString,
+} from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { URI } from "@blazetrails/ruby-compat/uri/common";
 import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
@@ -22,7 +27,7 @@ function transformValues(
   fn: (v: string) => string,
 ): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(params)) out[k] = fn(String(v));
+  for (const [k, v] of Object.entries(params)) out[k] = fn(rbObjAsString(v));
   return out;
 }
 

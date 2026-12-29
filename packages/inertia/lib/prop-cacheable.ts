@@ -1,7 +1,7 @@
 import { isPlainObject } from "@blazetrails/activesupport";
 import { expandCacheKey } from "@blazetrails/activesupport/cache";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { rbObjIsProc } from "@blazetrails/ruby-compat/object";
+import { rbObjIsProc, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { BaseProp, type Controller, type PropOptions } from "./base-prop.js";
 import { InertiaRails } from "./namespaces.js";
@@ -65,7 +65,7 @@ export async function resolveForCache(
   } else if (value instanceof Map || isPlainObject(value)) {
     const resolved: Record<string, unknown> = {};
     for (const [key, inner] of value instanceof Map ? value : Object.entries(value)) {
-      resolved[String(key)] = await this.resolveForCache(inner, controller);
+      resolved[rbObjAsString(key)] = await this.resolveForCache(inner, controller);
     }
     return resolved;
   } else if (Array.isArray(value)) {

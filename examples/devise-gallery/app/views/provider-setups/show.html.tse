@@ -3,7 +3,9 @@
 <%= await render({ partial: `provider-setups/${plugin.setup}` }) %>
 
 <% contentFor("files", async () => { %>
-  <h3><%= linkToSource(path) %></h3>
-  <pre tabindex="0"><code><%= source %></code></pre>
+  <% for (const { path, source } of files) { %>
+    <h3><%= linkToSource(path) %></h3>
+    <pre tabindex="0"><code><%= source %></code></pre>
+  <% } %>
   <p>There is more in <%= linkToReadme("the package's README", plugin.name) %>.</p>
 <% }); %>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Hash, rbFSend, stringToSym } from "@blazetrails/ruby-compat";
+import { Hash, rbFSend } from "@blazetrails/ruby-compat";
 import { MessagePack } from "../lib/index.js";
 
 const bytes = (string: string) => Uint8Array.from(string, (c) => c.charCodeAt(0));
@@ -125,13 +125,13 @@ describe("MessagePack", () => {
   it.skip("str transcode EUC-JP 7bit unsafe", () => {});
 
   it("symbol to str", () => {
-    const v = packUnpack(":a");
+    const v = packUnpack(Symbol.for("a"));
     expect(v).toBe("a");
   });
 
   it("symbol to str with encoding", () => {
     const a = "\u3042";
-    const v = packUnpack(stringToSym(a));
+    const v = packUnpack(Symbol.for(a));
     expect(typeof v).toBe("string");
     expect(v).toBe(a);
   });

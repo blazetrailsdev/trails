@@ -85,7 +85,9 @@ describe("I18nBackendLazyLoadableTest", () => {
       expect(translations()).toBeUndefined();
 
       withLocale("en", () => t("foo.bar"));
-      expect(translations()).toEqual(h([":en", h([":foo", h([":bar", "baz"])])]));
+      expect(translations()).toEqual(
+        h([Symbol.for("en"), h([Symbol.for("foo"), h([Symbol.for("bar"), "baz"])])]),
+      );
     });
   });
 
@@ -94,11 +96,16 @@ describe("I18nBackendLazyLoadableTest", () => {
       await backend.reloadBang();
 
       withLocale("en", () => t("foo.bar"));
-      expect(translations()).toEqual(h([":en", h([":foo", h([":bar", "baz"])])]));
+      expect(translations()).toEqual(
+        h([Symbol.for("en"), h([Symbol.for("foo"), h([Symbol.for("bar"), "baz"])])]),
+      );
 
       withLocale("fr", () => t("animal.dog"));
       expect(translations()).toEqual(
-        h([":en", h([":foo", h([":bar", "baz"])])], [":fr", h([":animal", h([":dog", "chien"])])]),
+        h(
+          [Symbol.for("en"), h([Symbol.for("foo"), h([Symbol.for("bar"), "baz"])])],
+          [Symbol.for("fr"), h([Symbol.for("animal"), h([Symbol.for("dog"), "chien"])])],
+        ),
       );
     });
   });
@@ -159,7 +166,9 @@ describe("I18nBackendLazyLoadableTest", () => {
       for (const file of invalidFiles) {
         await withTranslationFileInLoadPath(file.filename, file.dir, fileContents, () => {
           withLocale("en", () => t("foo.bar"));
-          expect(translations()).toEqual(h([":en", h([":foo", h([":bar", "baz"])])]));
+          expect(translations()).toEqual(
+            h([Symbol.for("en"), h([Symbol.for("foo"), h([Symbol.for("bar"), "baz"])])]),
+          );
         });
       }
 
@@ -172,7 +181,10 @@ describe("I18nBackendLazyLoadableTest", () => {
         await withTranslationFileInLoadPath(file.filename, file.dir, fileContents, () => {
           withLocale("en", () => t("foo.bar"));
           expect(translations()).toEqual(
-            h([":en", h([":foo", h([":bar", "baz"])], [":alice", "bob"])]),
+            h([
+              Symbol.for("en"),
+              h([Symbol.for("foo"), h([Symbol.for("bar"), "baz"])], [Symbol.for("alice"), "bob"]),
+            ]),
           );
         });
       }
@@ -259,7 +271,9 @@ describe("I18nBackendLazyLoadableTest", () => {
         ).toBe("chien");
       });
 
-      expect(translations()).toEqual(h([":fr", h([":animal", h([":dog", "chien"])])]));
+      expect(translations()).toEqual(
+        h([Symbol.for("fr"), h([Symbol.for("animal"), h([Symbol.for("dog"), "chien"])])]),
+      );
     });
   });
 
@@ -271,7 +285,10 @@ describe("I18nBackendLazyLoadableTest", () => {
 
       withLocale("en", () => t("foo.bar"));
       expect(translations()).toEqual(
-        h([":en", h([":foo", h([":bar", "baz"])])], [":fr", h([":animal", h([":dog", "chien"])])]),
+        h(
+          [Symbol.for("en"), h([Symbol.for("foo"), h([Symbol.for("bar"), "baz"])])],
+          [Symbol.for("fr"), h([Symbol.for("animal"), h([Symbol.for("dog"), "chien"])])],
+        ),
       );
     });
   });

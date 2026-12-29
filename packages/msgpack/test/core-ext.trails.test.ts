@@ -8,8 +8,8 @@ describe("MessagePack::CoreExt", () => {
   });
 
   it("packs a Symbol as its name, and an Integer past 2**53", () => {
-    expect(rbFSend(":foo", "toMsgpack", new Packer())).toBeInstanceOf(Packer);
-    expect((rbFSend(":foo", "toMsgpack", new Packer()) as Packer).toStr()).toEqual(
+    expect(rbFSend(Symbol.for("foo"), "toMsgpack", new Packer())).toBeInstanceOf(Packer);
+    expect((rbFSend(Symbol.for("foo"), "toMsgpack", new Packer()) as Packer).toStr()).toEqual(
       Uint8Array.of(0xa3, 0x66, 0x6f, 0x6f),
     );
     expect((rbFSend(2n ** 63n, "toMsgpack", new Packer()) as Packer).toStr()).toEqual(
@@ -28,7 +28,7 @@ describe("MessagePack::CoreExt", () => {
     expect(packed(new ExtensionValue(1, "a"))).toEqual(Uint8Array.of(0xd4, 0x01, 0x61));
     expect(new ExtensionValue(1, "a").toMsgpack()).toEqual(Uint8Array.of(0xd4, 0x01, 0x61));
     expect(rbObjRespondTo(128, "toMsgpack")).toBe(true);
-    expect(rbFSend(":foo", "toMsgpackExt")).toBe("foo");
+    expect(rbFSend(Symbol.for("foo"), "toMsgpackExt")).toBe("foo");
   });
 
   it("reaches to_msgpack on a JS array and a plain record through the Array and Hash seats", () => {

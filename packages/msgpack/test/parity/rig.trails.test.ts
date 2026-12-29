@@ -6,7 +6,7 @@ import { parseOptions } from "../../parity/options.js";
 import { Oracle } from "../../parity/oracle.js";
 import { byteDiff, firstDifference, opcodeAt } from "../../parity/report.js";
 import { evaluate } from "../../parity/surfaces.js";
-import { children, float, int, str, sym, type Case, type Spec } from "../../parity/value-spec.js";
+import { children, int, str, sym, type Case, type Spec } from "../../parity/value-spec.js";
 
 const base64 = (hex: string): string => Buffer.from(hex, "hex").toString("base64");
 
@@ -136,7 +136,10 @@ describe("parity compare", () => {
 
 describe("parity boundaries", () => {
   it("replaces only the sub-spec that triggers one", () => {
-    const kase: Case = { surface: "native", spec: { t: "array", v: [str(":a"), int(1)] } };
+    const kase: Case = {
+      surface: "native",
+      spec: { t: "array", v: [{ t: "str", enc: "UTF-8", bytes: "FF" }, int(1)] },
+    };
     expect(boundariesOf(kase)).toHaveLength(1);
     expect(withoutBoundaries(kase).spec).toEqual({ t: "array", v: [{ t: "nil" }, int(1)] });
     expect(boundariesOf(withoutBoundaries(kase))).toEqual([]);
@@ -162,8 +165,8 @@ describe("parity boundaries", () => {
           {
             t,
             v: [
-              [float("1.0"), uri],
-              [float("1.0"), decimal],
+              [pathname, uri],
+              [pathname, decimal],
             ],
           },
           [uri, decimal],

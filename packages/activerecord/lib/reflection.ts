@@ -32,6 +32,7 @@ import { rtest, toS } from "@blazetrails/ruby-compat/object";
 import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Table, Nodes } from "@blazetrails/arel";
 import { deriveJoinTableName } from "./model-schema.js";
 
@@ -135,7 +136,7 @@ export abstract class AbstractReflection {
         this._concrete().options.className ??
         (this as unknown as { deriveClassName(): string }).deriveClassName();
       this._className =
-        typeof className === "string" && className.startsWith("::") ? className : toS(className);
+        isSymbol(className) && !className.startsWith("::") ? symbolToS(className) : toS(className);
     }
     return this._className;
   }
@@ -1722,7 +1723,9 @@ export function _reflectOnAssociation(
   this: typeof Base,
   association: string,
 ): AssociationReflection | ThroughReflection | null {
-  return this._reflections[toS(association)] ?? null;
+  return (
+    this._reflections[isSymbol(association) ? symbolToS(association) : toS(association)] ?? null
+  );
 }
 
 export function reflectOnAssociation(

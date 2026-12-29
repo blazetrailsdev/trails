@@ -133,7 +133,7 @@ describe("ActionController::Base#respond_to?", () => {
   class BackController extends ApplicationController {
     back = "";
     async show(): Promise<void> {
-      this.back = this.viewContext().urlFor(":back");
+      this.back = this.viewContext().urlFor(Symbol.for("back"));
       await this.head(":ok");
     }
   }

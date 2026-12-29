@@ -169,8 +169,10 @@ DSL.task(
       "db/migrate/1_create_sessions.ts",
       migrationSource("CreateSessions", "\n  async up() {}\n"),
     );
+    await restrictFrameworks();
+    await t.bootTrails();
 
-    const output = await t.trails("bukkits:install:migrations");
+    const output = await rake("bukkits:install:migrations");
 
     for (const migrationName of ["CreateUsers", "AddLastNameToUsers", "CreateSessions"]) {
       expect((await migrations()).find((m) => m.name === migrationName)).toBeTruthy();
@@ -183,7 +185,7 @@ DSL.task(
 
     expect(migrationsCount).toBe((await migrations()).length);
 
-    const lines = (await t.trails("railties:install:migrations")).split("\n");
+    const lines = (await rake("railties:install:migrations")).split("\n");
 
     expect((await Dir.globAsync(`${await t.appPath()}/db/migrate/*.ts`)).length).toBe(
       migrationsCount,
@@ -205,8 +207,10 @@ DSL.task(
       "db/animals_migrate/1_create_sessions.ts",
       migrationSource("CreateSessions", "\n  async up() {}\n"),
     );
+    await restrictFrameworks();
+    await t.bootTrails();
 
-    const output = await t.trails("bukkits:install:migrations", "DATABASE=animals");
+    const output = await rake("bukkits:install:migrations DATABASE=animals");
 
     for (const migrationName of ["CreateUsers", "AddLastNameToUsers", "CreateSessions"]) {
       expect((await migrations("animals")).find((m) => m.name === migrationName)).toBeTruthy();
@@ -220,7 +224,7 @@ DSL.task(
 
     expect(migrationsCount).toBe((await migrations("animals")).length);
 
-    const lines = (await t.trails("railties:install:migrations", "DATABASE=animals")).split("\n");
+    const lines = (await rake("railties:install:migrations DATABASE=animals")).split("\n");
 
     expect((await Dir.globAsync(`${await t.appPath()}/db/animals_migrate/*.ts`)).length).toBe(
       migrationsCount,
@@ -2286,6 +2290,12 @@ await import("@blazetrails/trailties/tasks/engine");
       ).toBeTruthy();
     });
   });
+
+  async function rake(task: string): Promise<string> {
+    return Dir.chdir(await t.appPath(), () =>
+      rbFBackquote(`${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake ${task}`),
+    );
+  }
 
   async function restrictFrameworks(): Promise<void> {
     await t.removeFromConfig('import "@blazetrails/trailties/all";');

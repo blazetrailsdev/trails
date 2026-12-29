@@ -39,7 +39,7 @@ declare module "@blazetrails/ruby-compat/object" {
 
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     this.isolateNamespace(ActionMailbox);
     this.config.eagerLoadNamespaces.push(ActionMailbox);
@@ -48,9 +48,7 @@ export class Engine extends TrailsEngine {
       with: File.join(import.meta.dirname, "config", `routes${File.extname(import.meta.filename)}`),
     });
 
-    this.config.paths().add("db/migrate", {
-      with: File.join(import.meta.dirname, "db", "migrate"),
-    });
+    this.config.paths().add("db/migrate", { with: "lib/db/migrate" });
 
     this.config.paths().add("lib/tasks", {
       with: File.join(import.meta.dirname, "tasks"),

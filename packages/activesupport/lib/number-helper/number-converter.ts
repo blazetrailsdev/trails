@@ -1,7 +1,7 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { Rational } from "@blazetrails/ruby-compat/rational";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { I18n } from "../i18n.js";
 import { camelize } from "../inflector.js";
 import { BigDecimal } from "../core-ext/big-decimal/conversions.js";
@@ -14,8 +14,8 @@ export const BIGDECIMAL_STRING = /^\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*
 
 export type NumberFormatOptions = object;
 
-const DEFAULTS = new Hash<string, unknown>()
-  .set(":format", {
+const DEFAULTS = new Hash<unknown, unknown>()
+  .set(Symbol.for("format"), {
     separator: ".",
     delimiter: ",",
     precision: 3,
@@ -23,8 +23,8 @@ const DEFAULTS = new Hash<string, unknown>()
     stripInsignificantZeros: false,
   })
   .set(
-    ":currency",
-    new Hash<string, unknown>().set(":format", {
+    Symbol.for("currency"),
+    new Hash<unknown, unknown>().set(Symbol.for("format"), {
       format: "%u%n",
       negativeFormat: "-%u%n",
       unit: "$",
@@ -35,47 +35,53 @@ const DEFAULTS = new Hash<string, unknown>()
       stripInsignificantZeros: false,
     }),
   )
-  .set(":percentage", new Hash<string, unknown>().set(":format", { delimiter: "", format: "%n%" }))
-  .set(":precision", new Hash<string, unknown>().set(":format", { delimiter: "" }))
   .set(
-    ":human",
-    new Hash<string, unknown>()
-      .set(":format", {
+    Symbol.for("percentage"),
+    new Hash<unknown, unknown>().set(Symbol.for("format"), { delimiter: "", format: "%n%" }),
+  )
+  .set(
+    Symbol.for("precision"),
+    new Hash<unknown, unknown>().set(Symbol.for("format"), { delimiter: "" }),
+  )
+  .set(
+    Symbol.for("human"),
+    new Hash<unknown, unknown>()
+      .set(Symbol.for("format"), {
         delimiter: "",
         precision: 3,
         significant: true,
         stripInsignificantZeros: true,
       })
       .set(
-        ":storage_units",
-        new Hash<string, unknown>()
-          .set(":format", "%n %u")
+        Symbol.for("storage_units"),
+        new Hash<unknown, unknown>()
+          .set(Symbol.for("format"), "%n %u")
           .set(
-            ":units",
-            new Hash<string, unknown>()
-              .set(":byte", "Bytes")
-              .set(":kb", "KB")
-              .set(":mb", "MB")
-              .set(":gb", "GB")
-              .set(":tb", "TB")
-              .set(":pb", "PB")
-              .set(":eb", "EB")
-              .set(":zb", "ZB"),
+            Symbol.for("units"),
+            new Hash<unknown, unknown>()
+              .set(Symbol.for("byte"), "Bytes")
+              .set(Symbol.for("kb"), "KB")
+              .set(Symbol.for("mb"), "MB")
+              .set(Symbol.for("gb"), "GB")
+              .set(Symbol.for("tb"), "TB")
+              .set(Symbol.for("pb"), "PB")
+              .set(Symbol.for("eb"), "EB")
+              .set(Symbol.for("zb"), "ZB"),
           ),
       )
       .set(
-        ":decimal_units",
-        new Hash<string, unknown>()
-          .set(":format", "%n %u")
+        Symbol.for("decimal_units"),
+        new Hash<unknown, unknown>()
+          .set(Symbol.for("format"), "%n %u")
           .set(
-            ":units",
-            new Hash<string, unknown>()
-              .set(":unit", "")
-              .set(":thousand", "Thousand")
-              .set(":million", "Million")
-              .set(":billion", "Billion")
-              .set(":trillion", "Trillion")
-              .set(":quadrillion", "Quadrillion"),
+            Symbol.for("units"),
+            new Hash<unknown, unknown>()
+              .set(Symbol.for("unit"), "")
+              .set(Symbol.for("thousand"), "Thousand")
+              .set(Symbol.for("million"), "Million")
+              .set(Symbol.for("billion"), "Billion")
+              .set(Symbol.for("trillion"), "Trillion")
+              .set(Symbol.for("quadrillion"), "Quadrillion"),
           ),
       ),
   );
@@ -148,10 +154,13 @@ export abstract class NumberConverter<TOptions extends NumberFormatOptions = Num
   }
 
   protected defaultFormatOptions(): Record<string, unknown> {
-    const options = rbObjDup(DEFAULTS.get(":format") as Record<string, unknown>);
+    const options = rbObjDup(DEFAULTS.get(Symbol.for("format")) as Record<string, unknown>);
     const ns = (this.constructor as typeof NumberConverter).namespace;
     if (ns)
-      Object.assign(options, (DEFAULTS.get(`:${ns}`) as Hash<string, unknown>).get(":format"));
+      Object.assign(
+        options,
+        (DEFAULTS.get(Symbol.for(ns)) as Hash<unknown, unknown>).get(Symbol.for("format")),
+      );
     return options;
   }
 
@@ -161,7 +170,7 @@ export abstract class NumberConverter<TOptions extends NumberFormatOptions = Num
     const options: Record<string, unknown> = {};
     if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
       for (const [k, v] of raw instanceof Map ? raw : Object.entries(raw)) {
-        options[camelize(isSymbol(k) ? symbolToS(k) : String(k), "lower")] = v;
+        options[camelize(rbObjAsString(k), "lower")] = v;
       }
     }
 
@@ -170,7 +179,7 @@ export abstract class NumberConverter<TOptions extends NumberFormatOptions = Num
       const nsRaw = I18n.translate(`number.${ns}.format`, { locale, default: {} });
       if (typeof nsRaw === "object" && nsRaw !== null && !Array.isArray(nsRaw)) {
         for (const [k, v] of nsRaw instanceof Map ? nsRaw : Object.entries(nsRaw)) {
-          options[camelize(isSymbol(k) ? symbolToS(k) : String(k), "lower")] = v;
+          options[camelize(rbObjAsString(k), "lower")] = v;
         }
       }
     }
@@ -198,7 +207,10 @@ export abstract class NumberConverter<TOptions extends NumberFormatOptions = Num
   private defaultValue(key: string): unknown {
     return key
       .split(".")
-      .reduce<unknown>((defaults, k) => (defaults as Hash<string, unknown>).get(`:${k}`), DEFAULTS);
+      .reduce<unknown>(
+        (defaults, k) => (defaults as Hash<unknown, unknown>).get(Symbol.for(k)),
+        DEFAULTS,
+      );
   }
 }
 

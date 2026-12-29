@@ -35,6 +35,12 @@ describe("ActionController::Parameters", () => {
     expectTypeOf(params.isPermitted()).toEqualTypeOf<boolean>();
   });
 
+  it("toHash answers a record indexed by any key", () => {
+    const hash = params.permit("title").toHash();
+    expectTypeOf(hash).toEqualTypeOf<Record<string, unknown>>();
+    expectTypeOf(hash["title"]).toBeUnknown();
+  });
+
   it("toH answers a plain hash", () => {
     expectTypeOf(params.permit("title").toH()).not.toBeAny();
   });

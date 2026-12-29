@@ -985,11 +985,14 @@ try {
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     console.log("a click on a file opens it when the tree re-renders before the mouse is up");
     await page.locator("#code .squiggly-error").first().waitFor();
-    await see("body", "/app/views/posts/index.html.tse:3:24 does not compile: Type expected.");
+    await see("h1", "ActionView::SyntaxErrorInTemplate");
+    await see("body", "located at: /app/views/posts/index.html.tse");
     await type(view);
     await page.locator("#problems").waitFor({ state: "hidden", timeout: 30_000 });
     await see("h1", "Edited posts");
-    console.log("a syntax error in a view names its line in the editor and on the error page");
+    console.log(
+      "a syntax error in a view names its line in the editor and its view on the error page",
+    );
 
     await page.locator("#tree .file", { hasText: "_form.html.tse" }).first().click();
     await page.locator("#editor-path", { hasText: "_form.html.tse" }).waitFor();

@@ -309,7 +309,7 @@ try {
 }
 export class Guest extends Engine {
   static {
-    Engine.register(this, import.meta.dirname);
+    Engine.register(this, import.meta.url);
   }
 }
 export class GuestTrailtie extends Trailtie {

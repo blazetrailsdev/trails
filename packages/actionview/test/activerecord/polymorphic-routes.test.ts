@@ -319,7 +319,7 @@ for (const [name, klass] of [
 
     it("symbol", () => {
       testCase.withTestRoutes(undefined, () => {
-        testCase.assertUrl("http://example.com/projects", ":projects");
+        testCase.assertUrl("http://example.com/projects", Symbol.for("projects"));
       });
     });
 
@@ -327,7 +327,7 @@ for (const [name, klass] of [
       testCase.withTestRoutes(undefined, () => {
         assertEqual(
           "http://example.com/projects?id=10",
-          testCase.polymorphicUrl(":projects", { id: 10 }),
+          testCase.polymorphicUrl(Symbol.for("projects"), { id: 10 }),
         );
       });
     });
@@ -475,11 +475,11 @@ for (const [name, klass] of [
       testCase.withTestRoutes(undefined, () => {
         assertEqual(
           "http://example.com/projects?foo=bar",
-          testCase.polymorphicUrl(testCase.project.constructor, { foo: ":bar" }),
+          testCase.polymorphicUrl(testCase.project.constructor, { foo: Symbol.for("bar") }),
         );
         assertEqual(
           "/projects?foo=bar",
-          testCase.polymorphicPath(testCase.project.constructor, { foo: ":bar" }),
+          testCase.polymorphicPath(testCase.project.constructor, { foo: Symbol.for("bar") }),
         );
       });
     });
@@ -585,7 +585,7 @@ for (const [name, klass] of [
         await testCase.project.save();
         assertEqual(
           `http://example.com/projects/${testCase.project.id}.pdf`,
-          testCase.polymorphicUrl(testCase.project, { format: ":pdf" }),
+          testCase.polymorphicUrl(testCase.project, { format: Symbol.for("pdf") }),
         );
       });
     });
@@ -595,7 +595,7 @@ for (const [name, klass] of [
         await testCase.project.save();
         assertEqual(
           `http://example.com/projects/${testCase.project.id}.pdf?param1=10`,
-          testCase.polymorphicUrl(testCase.project, { format: ":pdf", param1: "10" }),
+          testCase.polymorphicUrl(testCase.project, { format: Symbol.for("pdf"), param1: "10" }),
         );
       });
     });
@@ -605,7 +605,7 @@ for (const [name, klass] of [
         await testCase.project.save();
         assertEqual(
           `http://example.com/projects/${testCase.project.id}.pdf`,
-          testCase.polymorphicUrl({ id: testCase.project, format: ":pdf" }),
+          testCase.polymorphicUrl({ id: testCase.project, format: Symbol.for("pdf") }),
         );
       });
     });
@@ -655,7 +655,7 @@ for (const [name, klass] of [
     it("class with array and namespace", async () => {
       await testCase.withAdminTestRoutes(undefined, async () => {
         testCase.assertUrl(`http://example.com/admin/projects`, [
-          ":admin",
+          Symbol.for("admin"),
           testCase.project.constructor,
         ]);
       });
@@ -665,14 +665,17 @@ for (const [name, klass] of [
       await testCase.withAdminTestRoutes(undefined, async () => {
         assertEqual(
           `http://example.com/admin/projects/new`,
-          testCase.polymorphicUrl([":admin", testCase.project], { action: "new" }),
+          testCase.polymorphicUrl([Symbol.for("admin"), testCase.project], { action: "new" }),
         );
       });
     });
 
     it("unsaved with array and namespace", async () => {
       await testCase.withAdminTestRoutes(undefined, async () => {
-        testCase.assertUrl(`http://example.com/admin/projects`, [":admin", testCase.project]);
+        testCase.assertUrl(`http://example.com/admin/projects`, [
+          Symbol.for("admin"),
+          testCase.project,
+        ]);
       });
     });
 
@@ -680,7 +683,7 @@ for (const [name, klass] of [
       await testCase.withAdminTestRoutes(undefined, async () => {
         await testCase.project.save();
         testCase.assertUrl(`http://example.com/admin/projects/${testCase.project.id}/tasks`, [
-          ":admin",
+          Symbol.for("admin"),
           testCase.project,
           testCase.task,
         ]);
@@ -693,7 +696,7 @@ for (const [name, klass] of [
         await testCase.task.save();
         testCase.assertUrl(
           `http://example.com/admin/projects/${testCase.project.id}/tasks/${testCase.task.id}`,
-          [":admin", testCase.project, testCase.task],
+          [Symbol.for("admin"), testCase.project, testCase.task],
         );
       });
     });
@@ -705,7 +708,7 @@ for (const [name, klass] of [
         await testCase.step.save();
         testCase.assertUrl(
           `http://example.com/admin/projects/${testCase.project.id}/site/tasks/${testCase.task.id}/steps/${testCase.step.id}`,
-          [":admin", testCase.project, ":site", testCase.task, testCase.step],
+          [Symbol.for("admin"), testCase.project, Symbol.for("site"), testCase.task, testCase.step],
         );
       });
     });
@@ -715,7 +718,7 @@ for (const [name, klass] of [
         await testCase.project.save();
         testCase.assertUrl(`http://example.com/projects/${testCase.project.id}/bid`, [
           testCase.project,
-          ":bid",
+          Symbol.for("bid"),
         ]);
       });
     });
@@ -726,7 +729,7 @@ for (const [name, klass] of [
         await testCase.task.save();
         testCase.assertUrl(
           `http://example.com/projects/${testCase.project.id}/bid/tasks/${testCase.task.id}`,
-          [testCase.project, ":bid", testCase.task],
+          [testCase.project, Symbol.for("bid"), testCase.task],
         );
       });
     });
@@ -737,7 +740,9 @@ for (const [name, klass] of [
         await testCase.task.save();
         assertEqual(
           `http://example.com/projects/${testCase.project.id}/bid/tasks/${testCase.task.id}.pdf`,
-          testCase.polymorphicUrl([testCase.project, ":bid", testCase.task], { format: ":pdf" }),
+          testCase.polymorphicUrl([testCase.project, Symbol.for("bid"), testCase.task], {
+            format: Symbol.for("pdf"),
+          }),
         );
       });
     });
@@ -748,7 +753,7 @@ for (const [name, klass] of [
         await testCase.task.save();
         testCase.assertUrl(
           `http://example.com/admin/projects/${testCase.project.id}/bid/tasks/${testCase.task.id}`,
-          [":admin", testCase.project, ":bid", testCase.task],
+          [Symbol.for("admin"), testCase.project, Symbol.for("bid"), testCase.task],
         );
       });
     });
@@ -758,7 +763,7 @@ for (const [name, klass] of [
         await testCase.project.save();
         testCase.assertUrl(`http://example.com/projects/${testCase.project.id}/bid`, [
           testCase.project,
-          ":bid",
+          Symbol.for("bid"),
         ]);
       });
     });
@@ -775,13 +780,16 @@ for (const [name, klass] of [
     it("with array containing single name", async () => {
       await testCase.withTestRoutes(undefined, async () => {
         await testCase.project.save();
-        testCase.assertUrl(`http://example.com/projects`, [":projects"]);
+        testCase.assertUrl(`http://example.com/projects`, [Symbol.for("projects")]);
       });
     });
 
     it("with array containing symbols", async () => {
       await testCase.withTestRoutes(undefined, async () => {
-        testCase.assertUrl(`http://example.com/series/new`, [":new", ":series"]);
+        testCase.assertUrl(`http://example.com/series/new`, [
+          Symbol.for("new"),
+          Symbol.for("series"),
+        ]);
       });
     });
 
@@ -807,7 +815,7 @@ for (const [name, klass] of [
         await testCase.task.save();
 
         const options = {};
-        const objectArray = [":admin", testCase.project, testCase.task];
+        const objectArray = [Symbol.for("admin"), testCase.project, testCase.task];
         const originalArgs = [[...objectArray], { ...options }];
 
         await assertNoDifference(
@@ -897,20 +905,23 @@ for (const [name, klass] of [
       await testCase.withAdminTestRoutes(undefined, async () => {
         assertEqual(
           `http://example.com/admin/taxes/new`,
-          testCase.polymorphicUrl([":admin", testCase.tax], { action: "new" }),
+          testCase.polymorphicUrl([Symbol.for("admin"), testCase.tax], { action: "new" }),
         );
       });
     });
 
     it("class with irregular plural array and namespace", async () => {
       await testCase.withAdminTestRoutes(undefined, async () => {
-        testCase.assertUrl(`http://example.com/admin/taxes`, [":admin", testCase.tax.constructor]);
+        testCase.assertUrl(`http://example.com/admin/taxes`, [
+          Symbol.for("admin"),
+          testCase.tax.constructor,
+        ]);
       });
     });
 
     it("unsaved with irregular plural array and namespace", async () => {
       await testCase.withAdminTestRoutes(undefined, async () => {
-        testCase.assertUrl(`http://example.com/admin/taxes`, [":admin", testCase.tax]);
+        testCase.assertUrl(`http://example.com/admin/taxes`, [Symbol.for("admin"), testCase.tax]);
       });
     });
 
@@ -919,7 +930,7 @@ for (const [name, klass] of [
         await testCase.tax.save();
         testCase.assertUrl(`http://example.com/taxes/${testCase.tax.id}/bid`, [
           testCase.tax,
-          ":bid",
+          Symbol.for("bid"),
         ]);
       });
     });
@@ -934,7 +945,7 @@ for (const [name, klass] of [
     it("with array containing single name irregular plural", async () => {
       await testCase.withTestRoutes(undefined, async () => {
         await testCase.tax.save();
-        testCase.assertUrl(`http://example.com/taxes`, [":taxes"]);
+        testCase.assertUrl(`http://example.com/taxes`, [Symbol.for("taxes")]);
       });
     });
 
@@ -955,7 +966,7 @@ for (const [name, klass] of [
     it("nested routing to a model delegate", async () => {
       await testCase.withTestRoutes(undefined, async () => {
         testCase.assertUrl(`http://example.com/foo/model_delegates/overridden`, [
-          ":foo",
+          Symbol.for("foo"),
           testCase.delegator,
         ]);
       });
@@ -1015,7 +1026,7 @@ class DirectRoutesTest extends TestCase {
       this.resources("collections");
       this.resources("products");
       this.direct("linkable", {}, (...[linkable]: unknown[]) => [
-        `:${(linkable as Linkable).linkableType()}`,
+        Symbol.for((linkable as Linkable).linkableType()),
         { id: (linkable as Linkable).id },
       ]);
     });

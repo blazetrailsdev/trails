@@ -1,6 +1,7 @@
 import { loadSerializedAttributes } from "../type/serialized.js";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import {
   classAttribute,
@@ -26,7 +27,10 @@ export function isSavedChangeToAttribute(
   attrName: string | string[],
   options?: DirtyOptions,
 ): boolean | undefined {
-  return this.mutationsBeforeLastSave.isChanged(rbObjAsString(attrName), options);
+  return this.mutationsBeforeLastSave.isChanged(
+    isSymbol(attrName) ? symbolToS(attrName) : rbObjAsString(attrName),
+    options,
+  );
 }
 
 export function savedChangeToAttribute(
@@ -49,7 +53,10 @@ export function isWillSaveChangeToAttribute(
   attrName: string | string[],
   options?: DirtyOptions,
 ): boolean | undefined {
-  return this.mutationsFromDatabase.isChanged(String(attrName), options);
+  return this.mutationsFromDatabase.isChanged(
+    isSymbol(attrName) ? symbolToS(attrName) : rbObjAsString(attrName),
+    options,
+  );
 }
 
 export function attributeChangeToBeSaved(

@@ -13,13 +13,14 @@ export function columnText(value: unknown): string | null {
   return /^-?\d+$/.test(text) ? `${text}.0` : text;
 }
 
+const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+
 /** @internal */
 export function columnIntegers(row: unknown[]): unknown[] {
-  return row.map((value) =>
-    typeof value === "bigint" &&
-    value >= BigInt(Number.MIN_SAFE_INTEGER) &&
-    value <= BigInt(Number.MAX_SAFE_INTEGER)
-      ? Number(value)
-      : value,
-  );
+  for (let i = 0; i < row.length; i++) {
+    const value = row[i];
+    if (typeof value === "bigint" && value >= MIN_SAFE && value <= MAX_SAFE) row[i] = Number(value);
+  }
+  return row;
 }

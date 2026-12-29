@@ -1,3 +1,4 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import type {} from "@blazetrails/vitest-matchers";
 import { beforeEach, expect, it } from "vitest";
 import { Mash } from "@blazetrails/hashie/mash.js";
@@ -6,12 +7,25 @@ const baseHash = () =>
   new Map<unknown, unknown>([
     ["varOne", 1],
     ["two", 2],
-    [":three", 3],
-    [":varFour", 4],
+    [Symbol.for("three"), 3],
+    [Symbol.for("varFour"), 4],
     ["fiveHumpHumps", 5],
-    [":nested", { NestedOne: "One", ":two": "two", nested_three: "three" }],
-    ["nestedTwo", { nested_two: 22, ":nestedThree": 23 }],
-    [":nestedThree", [{ ":nestedFour": 4 }, { nestedFour: 4 }]],
+    [
+      Symbol.for("nested"),
+      toH([
+        ["NestedOne", "One"],
+        [Symbol.for("two"), "two"],
+        ["nested_three", "three"],
+      ]),
+    ],
+    [
+      "nestedTwo",
+      toH([
+        ["nested_two", 22],
+        [Symbol.for("nestedThree"), 23],
+      ]),
+    ],
+    [Symbol.for("nestedThree"), [toH([[Symbol.for("nestedFour"), 4]]), { nestedFour: 4 }]],
     ["spaced Key", "When would this happen?"],
     ["trailing spaces ", "better safe than sorry"],
     ["extra   spaces", "hopefully this never happens"],
@@ -75,7 +89,7 @@ export function itBehavesLikeASnakyHashInstance(describedClass: typeof Mash): vo
     expect(merged.nested3).toBeInstanceOf(Klass);
     expect(merged.nested3.hello_world).toBe("hi");
     expect(merged.nested3.helloWorld).toBe("hi");
-    expect(merged.get(":nested3").get(":helloWorld")).toBe("hi");
+    expect(merged.get(Symbol.for("nested3")).get(Symbol.for("helloWorld"))).toBe("hi");
   });
 
   it("updates well with a Mash", () => {
@@ -86,7 +100,7 @@ export function itBehavesLikeASnakyHashInstance(describedClass: typeof Mash): vo
     expect(subject.nested3).toBeInstanceOf(Klass);
     expect(subject.nested3.hello_world).toBe("hi");
     expect(subject.nested3.helloWorld).toBe("hi");
-    expect(subject.get(":nested3").get(":helloWorld")).toBe("hi");
+    expect(subject.get(Symbol.for("nested3")).get(Symbol.for("helloWorld"))).toBe("hi");
   });
 
   it("merges well with a Hash", () => {
@@ -100,7 +114,7 @@ export function itBehavesLikeASnakyHashInstance(describedClass: typeof Mash): vo
     expect(merged.nested3).toBeInstanceOf(Klass);
     expect(merged.nested3.hello_world).toBe("hi");
     expect(merged.nested3.helloWorld).toBe("hi");
-    expect(merged.get(":nested3").get(":helloWorld")).toBe("hi");
+    expect(merged.get(Symbol.for("nested3")).get(Symbol.for("helloWorld"))).toBe("hi");
   });
 
   it("handles assigning a new Hash and convert it to a rash", () => {
@@ -109,7 +123,7 @@ export function itBehavesLikeASnakyHashInstance(describedClass: typeof Mash): vo
     expect(subject.nested3).toBeInstanceOf(Klass);
     expect(subject.nested3.hello_world).toBe("hi");
     expect(subject.nested3.helloWorld).toBe("hi");
-    expect(subject.get(":nested3").get(":helloWorld")).toBe("hi");
+    expect(subject.get(Symbol.for("nested3")).get(Symbol.for("helloWorld"))).toBe("hi");
   });
 
   it("converts an array of Hashes", () => {
@@ -127,10 +141,10 @@ export function itBehavesLikeASnakyHashInstance(describedClass: typeof Mash): vo
 
   it("does not transform non-Symbolizable keys", () => {
     expect(subject.get(4)).toBe("not symbolizable");
-    expect(subject.get(":4")).toBeNull();
+    expect(subject.get(Symbol.for("4"))).toBeNull();
     expect(subject.get("4")).toBeNull();
     expect(subject.isKey("4")).toBe(false);
-    expect(subject.isKey(":4")).toBe(false);
+    expect(subject.isKey(Symbol.for("4"))).toBe(false);
     expect(subject.isKey(4)).toBe(true);
   });
 }

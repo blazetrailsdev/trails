@@ -22,3 +22,5 @@ function _selectImpl() {
 const _impl = _selectImpl();
 
 export const quoteColumnName: (name: string) => string = _impl.quoteColumnName;
+
+export const quoteTableName: (name: string) => string = _impl.quoteTableName;

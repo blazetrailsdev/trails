@@ -4,7 +4,7 @@ import type { HashConfig } from "../../database-configurations/hash-config.js";
 import { ActiveRecord, ConnectionAdapters } from "../../namespaces.js";
 import { Concurrent } from "@blazetrails/ruby-compat/concurrent/map";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
-import { isSymbol } from "@blazetrails/ruby-compat/symbol";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { toEnum, type Enumerator } from "@blazetrails/ruby-compat/enumerator";
 import { toS } from "@blazetrails/ruby-compat/object";
 import { PoolConfig } from "../pool-config.js";
@@ -284,7 +284,7 @@ export class ConnectionHandler {
     if (typeof ownerName === "string") {
       return new ConnectionDescriptor(toS(ownerName));
     } else if (isSymbol(config)) {
-      return new ConnectionDescriptor(toS(config));
+      return new ConnectionDescriptor(symbolToS(config));
     } else {
       return ownerName;
     }

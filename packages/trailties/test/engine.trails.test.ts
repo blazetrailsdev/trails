@@ -174,6 +174,19 @@ describe("Engine#config paths", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it("leaves lib alone for an engine declared outside it", async () => {
+    const root = realpathSync(await mkdtemp(join(tmpdir(), "engine-lib-")));
+    try {
+      for (const dir of ["lib", "config"]) await mkdir(join(root, dir));
+      await writeFile(join(root, "package.json"), "{}");
+      class ConfigEngine extends Engine {}
+      Engine.register(ConfigEngine, join(root, "config"));
+      expect(ConfigEngine.instance().paths().get("lib")!.expanded()).toEqual([join(root, "lib")]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("Engine.register eager_load_namespaces", () => {

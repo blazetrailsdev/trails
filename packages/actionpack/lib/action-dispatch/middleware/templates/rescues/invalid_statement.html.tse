@@ -1,7 +1,7 @@
 <header role="banner">
   <%= render("rescues/copy_button") %>
   <h1>
-    <%= this.exception.constructor.name %>
+    <%= RubyCompat.rbModName(this.exception.constructor) %>
     <% if (this.request.parameters["controller"]) { %>
       in <%= ActiveSupport.Inflector.camelize(this.request.parameters["controller"]) %>Controller<% if (this.request.parameters["action"]) { %>#<%= this.request.parameters["action"] %><% } %>
     <% } %>

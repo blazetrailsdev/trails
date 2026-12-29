@@ -1,3 +1,4 @@
+import { aryJoin } from "@blazetrails/ruby-compat/array";
 import {
   SafeBuffer,
   deepMergeBang,
@@ -10,13 +11,14 @@ import {
   isPlainObject,
   presence,
   stringifyKeys,
+  underscore,
   Concern,
   extend,
 } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash, fetch, hashDelete, update } from "@blazetrails/ruby-compat/hash";
 import type { Range } from "@blazetrails/ruby-compat/range";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { include, defineModule } from "@blazetrails/ruby-compat/include";
 
 import { ActionView } from "../namespaces.js";
@@ -81,22 +83,22 @@ export function fieldId(
     objectName = (objectName as { modelName: { singular: string } }).modelName.singular;
   }
 
-  let sanitizedObjectName = String(objectName ?? "").replace(/\]\[|[^-a-zA-Z0-9:.]/g, "_");
+  let sanitizedObjectName = rbObjAsString(objectName).replace(/\]\[|[^-a-zA-Z0-9:.]/g, "_");
   if (sanitizedObjectName.endsWith("_")) sanitizedObjectName = sanitizedObjectName.slice(0, -1);
 
-  let sanitizedMethodName = String(methodName ?? "");
+  let sanitizedMethodName = rbObjAsString(methodName);
   if (sanitizedMethodName.endsWith("?")) sanitizedMethodName = sanitizedMethodName.slice(0, -1);
 
-  return [
-    namespace,
-    presence(sanitizedObjectName),
-    sanitizedObjectName === "" ? null : index,
-    sanitizedMethodName,
-    ...suffixes,
-  ]
-    .filter((part) => part != null)
-    .flat(Infinity)
-    .join("_");
+  return aryJoin(
+    [
+      namespace,
+      presence(sanitizedObjectName),
+      sanitizedObjectName === "" ? null : index,
+      sanitizedMethodName,
+      ...suffixes,
+    ].filter((part) => part != null),
+    "_",
+  );
 }
 
 /** @missingRailsArgs join — PERMANENT */
@@ -107,14 +109,14 @@ export function fieldName(
   ...methodNames: unknown[]
 ): string {
   const { multiple = false, index = null } = extractOptionsBang(methodNames);
-  const names = methodNames.map((name) => `[${name}]`).join("");
+  const names = methodNames.map((name) => `[${rbObjAsString(name)}]`).join("");
 
   if (isBlank(objectName)) {
-    return `${methodName}${names}${multiple != null && multiple !== false ? "[]" : ""}`;
+    return `${rbObjAsString(methodName)}${names}${multiple != null && multiple !== false ? "[]" : ""}`;
   } else if (index != null && index !== false) {
-    return `${objectName}[${index}][${methodName}]${names}${multiple != null && multiple !== false ? "[]" : ""}`;
+    return `${rbObjAsString(objectName)}[${rbObjAsString(index)}][${rbObjAsString(methodName)}]${names}${multiple != null && multiple !== false ? "[]" : ""}`;
   } else {
-    return `${objectName}[${methodName}]${names}${multiple != null && multiple !== false ? "[]" : ""}`;
+    return `${rbObjAsString(objectName)}[${rbObjAsString(methodName)}]${names}${multiple != null && multiple !== false ? "[]" : ""}`;
   }
 }
 
@@ -125,7 +127,10 @@ export function selectTag(
   options: Record<string, unknown> = {},
 ): SafeBuffer {
   if (optionTags == null || optionTags === false) optionTags = "";
-  const htmlName = options["multiple"] === true && !name.endsWith("[]") ? `${name}[]` : name;
+  const htmlName =
+    options["multiple"] === true && !rbObjAsString(name).endsWith("[]")
+      ? `${rbObjAsString(name)}[]`
+      : name;
 
   if ("includeBlank" in options) {
     let includeBlank = options["includeBlank"];
@@ -192,7 +197,7 @@ export function labelTag(
     "label",
     contentOrOptions != null && contentOrOptions !== false
       ? contentOrOptions
-      : humanize(String(name ?? "")),
+      : humanize(rbObjAsString(name).replace(/\b[^\W_]+\b/g, (word) => underscore(word))),
     options,
     undefined,
     block,
@@ -437,7 +442,7 @@ export function textareaTag(
   return contentTag.call(
     this,
     "textarea",
-    htmlSafe(String(content ?? "")),
+    htmlSafe(rbObjAsString(content)),
     Object.assign({ name: name, id: sanitizeToId(name) }, options),
   );
 }
@@ -535,7 +540,7 @@ export async function extraTagsForForm(
   htmlOptions: Record<string, unknown>,
 ): Promise<SafeBuffer | string> {
   const authenticityToken = hashDelete(htmlOptions, "authenticityToken");
-  const method = String(hashDelete(htmlOptions, "method") ?? "").toLowerCase();
+  const method = rbObjAsString(hashDelete(htmlOptions, "method")).toLowerCase();
 
   let methodTagValue: SafeBuffer | string;
   switch (method) {
@@ -595,7 +600,7 @@ export async function formTagWithBody(
 
 /** @internal */
 export function sanitizeToId(name: unknown): string {
-  return String(name ?? "")
+  return rbObjAsString(name)
     .replaceAll("]", "")
     .replace(/[^-a-zA-Z0-9:.]/g, "_");
 }
@@ -615,7 +620,7 @@ export function setDefaultDisableWith(value: unknown, tagOptions: Record<string,
     if (disableWithText == null || disableWithText === false)
       disableWithText = data instanceof Hash ? data.get("disable_with") : data["disable_with"];
     if (disableWithText == null || disableWithText === false) {
-      disableWithText = value == null ? "" : String(value);
+      disableWithText = rbObjAsString(value);
     }
     deepMergeBang(tagOptions, { data: { disable_with: disableWithText } });
   }

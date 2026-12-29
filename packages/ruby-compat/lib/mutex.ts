@@ -8,8 +8,11 @@ import { Fiber } from "./fiber.js";
 import { sleepHrtime, Thread } from "./thread.js";
 import { ThreadError } from "./thread-error.js";
 
+type MutexFrame = <R>(fn: () => R) => R;
+
 interface MutexData {
   fiber: symbol | null;
+  running: symbol | null;
   chain: Promise<void> | null;
   storage: AsyncContext<symbol> | null;
   adapter: AsyncContextAdapter | null;
@@ -22,7 +25,15 @@ const MUTEX_DATA = new WeakMap<object, MutexData>();
 function mutexData(self: object): MutexData {
   let data = MUTEX_DATA.get(self);
   if (!data) {
-    data = { fiber: null, chain: null, storage: null, adapter: null, release: null, owner: null };
+    data = {
+      fiber: null,
+      running: null,
+      chain: null,
+      storage: null,
+      adapter: null,
+      release: null,
+      owner: null,
+    };
     MUTEX_DATA.set(self, data);
   }
   const adapter = getAsyncContext();
@@ -181,16 +192,22 @@ export class Mutex {
    * so two synchronous sections in one tick never queue. A block that answers a
    * promise or other thenable holds the mutex until it settles.
    *
+   * A recursive lock is found after an `await` by an `AsyncContext#run`, which
+   * copies every live store. An `isLazy` block starts without one, and passes
+   * `frame` whatever could lock again once the block has awaited. A recursive
+   * lock before its first `await` is found either way.
+   *
    * @noRailsEquivalent PERMANENT — Ruby core `Mutex#synchronize`
    * (`vendor/ruby/v3.3.11/thread_sync.c:697`).
+   * @perf 1.2x — PERMANENT
    */
-  synchronize<T>(block: () => Promise<T>): Promise<T>;
-  synchronize<T>(block: () => T): T | Promise<T>;
-  synchronize<T>(block: () => T | Promise<T>): T | Promise<T> {
+  synchronize<T>(block: (frame: MutexFrame) => Promise<T>, isLazy?: boolean): Promise<T>;
+  synchronize<T>(block: (frame: MutexFrame) => T, isLazy?: boolean): T | Promise<T>;
+  synchronize<T>(block: (frame: MutexFrame) => T | Promise<T>, isLazy = false): T | Promise<T> {
     const data = mutexData(this);
     const storage = data.storage!;
 
-    if (data.fiber !== null && storage.getStore() === data.fiber) {
+    if (data.fiber !== null && (data.running === data.fiber || storage.getStore() === data.fiber)) {
       throw new ThreadError("deadlock; recursive locking");
     }
 
@@ -218,9 +235,20 @@ export class Mutex {
         else if (data.fiber === fiber) data.release!();
       };
 
+      const frame: MutexFrame = (fn) => storage.run(fiber, fn);
       let thenable = false;
       try {
-        const value = storage.run(fiber, () => block());
+        let value: T | Promise<T>;
+        if (isLazy) {
+          data.running = fiber;
+          try {
+            value = block(frame);
+          } finally {
+            data.running = null;
+          }
+        } else {
+          value = frame(() => block(frame));
+        }
         thenable = typeof (value as PromiseLike<T> | null)?.then === "function";
         if (thenable) return Promise.resolve(value).finally(ensure);
         return value;

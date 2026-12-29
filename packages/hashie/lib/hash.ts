@@ -2,7 +2,6 @@ import { Hash as RbHash } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
-import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Array } from "./array.js";
 import { PrettyInspect, type PrettyInspected } from "./extensions/pretty-inspect.js";
 import { StringifyKeys } from "./extensions/stringify-keys.js";
@@ -27,9 +26,9 @@ export class Hash<K = unknown, V = unknown> extends RbHash<K, V> {
     for (const k of this.keys() as Iterable<K>) {
       let assignmentKey: unknown;
       if (rtest(options.stringifyKeys)) {
-        assignmentKey = isSymbol(k) ? symbolToS(k) : rbObjAsString(k);
+        assignmentKey = rbObjAsString(k);
       } else if (rtest(options.symbolizeKeys) && typeof k === "string") {
-        assignmentKey = stringToSym(k);
+        assignmentKey = Symbol.for(k);
       } else {
         assignmentKey = k;
       }

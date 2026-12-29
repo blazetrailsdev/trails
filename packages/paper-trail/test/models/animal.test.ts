@@ -1,3 +1,4 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useTransactionalFixtures } from "../spec-helper.js";
 import { Logger } from "@blazetrails/activesupport";
@@ -107,13 +108,19 @@ describe("Animal", { meta: { versioning: true } }, () => {
     });
 
     it("skips ignored columns stored with symbol keys", async () => {
-      attributes[":name"] = attributes.name;
-      delete attributes.name;
-      const version = newVersion();
+      const stored = toH<unknown, unknown>([
+        ["species", "NamelessAnimal"],
+        [Symbol.for("name"), "Historical name"],
+      ]);
+      const version = new PaperTrail.Version({
+        item_type: "Animal",
+        event: "update",
+        object: PaperTrail.serializer.dump(stored),
+      });
       expect(await version.reify({ dup: true })).not.toSatisfy((record: Animal) =>
         record.hasAttribute("name"),
       );
-      expect(version.objectDeserialized()).toEqualRuby(new Map(Object.entries(attributes)));
+      expect(version.objectDeserialized()).toEqualRuby(stored);
     });
 
     it("restores an ignored column onto a record loaded through the STI base class", async () => {

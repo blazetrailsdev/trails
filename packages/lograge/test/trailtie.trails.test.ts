@@ -121,17 +121,16 @@ describe("Lograge::Trailtie", () => {
         await this.render({ plain: "ok" });
       }
     }
-    class UsersController extends BaseController {}
+    class OverridingController extends BaseController {
+      override appendInfoToPayload(payload: Record<string, unknown>): void {
+        super.appendInfoToPayload(payload);
+      }
+    }
+    class UsersController extends OverridingController {}
     Lograge.logrageConfig().customPayload((controller: UsersController) => ({
       actionSeen: controller.actionName,
     }));
     Lograge.extendBaseClass(BaseController);
-    const overrideSynchronously = (klass: typeof BaseController) => {
-      klass.prototype.appendInfoToPayload = function (payload) {
-        void BaseController.prototype.appendInfoToPayload.call(this, payload);
-      };
-    };
-    overrideSynchronously(UsersController);
     const env = () => ({
       REQUEST_METHOD: "GET",
       PATH_INFO: "/users",
@@ -141,12 +140,11 @@ describe("Lograge::Trailtie", () => {
     await (UsersController.action("index") as RackApp)(env());
     expect(logOutput.string()).toMatch(/actionSeen=index/);
 
-    class RaisingController extends BaseController {}
+    class RaisingController extends OverridingController {}
     Lograge.logrageConfig().customPayload(() => {
       throw new Error("boom");
     });
     Lograge.extendBaseClass(BaseController);
-    overrideSynchronously(RaisingController);
     await expect((RaisingController.action("index") as RackApp)(env())).rejects.toThrow("boom");
   });
 

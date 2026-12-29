@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { aryDelete, arySlice, each, rbFArray, sort } from "@blazetrails/ruby-compat/array";
 import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
@@ -119,7 +120,8 @@ export class Thor {
 
   static defaultCommand(this: ThorClass, meth: string | null = null): string {
     if (rtest(meth)) {
-      return (this._defaultCommand = meth === ":none" ? "help" : toS(meth));
+      return (this._defaultCommand =
+        meth === ":none" ? "help" : isSymbol(meth) ? symbolToS(meth) : toS(meth));
     } else {
       if (!Object.hasOwn(this, "_defaultCommand") || !rtest(this._defaultCommand)) {
         this._defaultCommand = this.fromSuperclass("defaultCommand", "help") as string;
@@ -645,7 +647,7 @@ export class Thor {
       meth = possibilities[0] ?? null;
     }
 
-    return kebabCase(toS(meth));
+    return kebabCase(isSymbol(meth) ? symbolToS(meth) : toS(meth));
   }
   /** @internal */
   declare static normalizeTaskName: typeof Thor.normalizeCommandName;
@@ -655,8 +657,8 @@ export class Thor {
    * @inventedArm replaceAll — PERMANENT
    */
   static findCommandPossibilities(this: ThorClass, meth: string): string[] {
-    const len = toS(meth).length;
-    const folded = toS(meth).replaceAll("_", "-");
+    const len = (isSymbol(meth) ? symbolToS(meth) : toS(meth)).length;
+    const folded = (isSymbol(meth) ? symbolToS(meth) : toS(meth)).replaceAll("_", "-");
     const possibilities = sort(
       Object.keys({
         ...Object.fromEntries(
@@ -725,7 +727,7 @@ export class Thor {
   ) {
     if (isModuleIncluded(new.target, Actions)) {
       (this as unknown as Host).behavior = (() => {
-        switch (toS(config.behavior)) {
+        switch (isSymbol(config.behavior) ? symbolToS(config.behavior) : toS(config.behavior)) {
           case "force":
           case "skip":
             (this as unknown as Host)._cleanupOptionsAndSet(

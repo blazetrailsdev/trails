@@ -18,22 +18,24 @@ function isRailsSupportsSafeLoad(): boolean {
 
 describe("YAML", { meta: { versioning: true } }, () => {
   let array: string[];
-  let hash: Map<string, unknown>;
+  let hash: Map<symbol, unknown>;
   let hashWithIndifferentAccess: HashWithIndifferentAccess<unknown>;
 
-  const stringifyKeys = (hash: Map<string, unknown>) =>
-    new Map([...hash].map(([k, v]) => [k.slice(1), v]));
+  const stringifyKeys = (hash: Map<symbol, unknown>) =>
+    new Map([...hash].map(([k, v]) => [k.description!, v]));
 
   beforeEach(() => {
     array = Array.from({ length: 10 }, () => FFaker.Lorem.word());
-    hash = new Map<string, unknown>([
-      [":alice", "bob"],
-      [":binary", 0xdeadbeef],
-      [":octal_james_bond", 0o7],
-      [":int", 42],
-      [":float", 4.2],
+    hash = new Map<symbol, unknown>([
+      [Symbol.for("alice"), "bob"],
+      [Symbol.for("binary"), 0xdeadbeef],
+      [Symbol.for("octal_james_bond"), 0o7],
+      [Symbol.for("int"), 42],
+      [Symbol.for("float"), 4.2],
     ]);
-    hashWithIndifferentAccess = new HashWithIndifferentAccess(Object.fromEntries(hash));
+    hashWithIndifferentAccess = new HashWithIndifferentAccess(
+      Object.fromEntries(stringifyKeys(hash)),
+    );
   });
 
   afterEach(() => {

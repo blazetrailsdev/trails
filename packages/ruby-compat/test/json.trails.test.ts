@@ -30,10 +30,10 @@ describe("JSON.parse options", () => {
   it("parses an object into a Hash with Symbol names, frozen", () => {
     const parsed = JSON.parse('{"en":{"foo":["bar"]}}', { symbolizeNames: true, freeze: true });
     expect(parsed).toBeInstanceOf(Hash);
-    const en = (parsed as Hash<unknown, Hash<unknown, unknown>>).get(":en")!;
-    expect(en.get(":foo")).toEqual(["bar"]);
+    const en = (parsed as Hash<unknown, Hash<unknown, unknown>>).get(Symbol.for("en"))!;
+    expect(en.get(Symbol.for("foo"))).toEqual(["bar"]);
     expect(en.isFrozen()).toBe(true);
-    expect(Object.isFrozen(en.get(":foo"))).toBe(true);
+    expect(Object.isFrozen(en.get(Symbol.for("foo")))).toBe(true);
   });
 
   it("parses every object into a new objectClass instance through its []=", () => {
@@ -53,10 +53,10 @@ describe("JSON.parse options", () => {
 
   it("names an objectClass instance's keys as Symbols under symbolizeNames", () => {
     const parsed = JSON.parse('{"a":1}', { objectClass: Hash, symbolizeNames: true }) as Hash<
-      string,
+      symbol,
       unknown
     >;
-    expect(parsed.get(":a")).toBe(1);
+    expect(parsed.get(Symbol.for("a"))).toBe(1);
   });
 });
 

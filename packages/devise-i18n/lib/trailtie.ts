@@ -1,6 +1,7 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { isBlank, onLoad } from "@blazetrails/activesupport";
 import * as I18n from "@blazetrails/i18n";
-import { aryJoin, rbFArray } from "@blazetrails/ruby-compat/array";
+import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -15,7 +16,7 @@ const __FILE__ = import.meta.filename;
 
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     this.isolateNamespace(DeviseI18n);
 
@@ -46,7 +47,9 @@ export class Trailtie extends TrailsTrailtie {
 
   static patternFrom(args: string | string[] | null | undefined): string {
     const array = rbFArray(args ?? []);
-    return isBlank(array) ? "*" : `{${aryJoin(array, ",")}}`;
+    return isBlank(array)
+      ? "*"
+      : `{${array.map((locale) => (isSymbol(locale) ? symbolToS(locale) : locale)).join(",")}}`;
   }
 }
 

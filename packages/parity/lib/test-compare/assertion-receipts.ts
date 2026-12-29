@@ -85,7 +85,7 @@ export function assertionReceiptKey(pkg: string, file: string, tc: ReceiptableTe
 /**
  * Apply the receipts filed for `tc` to its Rails-side assertion data, returning
  * a new test case. Each receipt consumes the first remaining assertion matching
- * its `kind` and `value`; a receipt that matches nothing is left unconsumed and
+ * its `kind` and `value`, where a Ruby Symbol's `y:` token is spelled `s:`; a receipt that matches nothing is left unconsumed and
  * reported by `unconsumedAssertionReceipts`, so a stale row cannot linger.
  */
 export function applyAssertionReceipts<T extends ReceiptableTestCase>(
@@ -102,7 +102,9 @@ export function applyAssertionReceipts<T extends ReceiptableTestCase>(
   const values = [...(tc.assertionValues ?? kinds.map(() => null))];
   let count = tc.assertionCount ?? kinds.length;
   rows.forEach((row, i) => {
-    const at = kinds.findIndex((k, j) => k === row.kind && (values[j] ?? null) === row.value);
+    const at = kinds.findIndex(
+      (k, j) => k === row.kind && (values[j]?.replace(/^y:/, "s:") ?? null) === row.value,
+    );
     if (at < 0) return;
     consumed?.add(`${key}#${i}`);
     if (row.as === null) {

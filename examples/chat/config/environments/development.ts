@@ -1,6 +1,7 @@
 import { DebugLocks, Executor } from "@blazetrails/actionpack";
 import { File } from "@blazetrails/ruby-compat";
 import { Trails } from "@blazetrails/trailties";
+import "@blazetrails/activesupport/cache/redis-cache-store";
 
 Trails.application.configure(function () {
   this.config.enableReloading = true;
@@ -11,7 +12,7 @@ Trails.application.configure(function () {
   if (File.isExist(Trails.root()!.join("tmp/caching-dev.txt").toString())) {
     this.config.actionController.performCaching = true;
     this.config.actionController.enableFragmentCacheLogging = true;
-    this.config.cacheStore = ":solid_cache_store";
+    this.config.cacheStore = ":redis_cache_store";
     this.config.publicFileServer.headers = {
       "cache-control": `public, max-age=${2 * 24 * 60 * 60}`,
     };

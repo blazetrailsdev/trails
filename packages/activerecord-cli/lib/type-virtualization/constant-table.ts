@@ -92,6 +92,7 @@ export function constantTableTargets(
   isModel: (fileName: string, exportName: string) => boolean,
 ): Map<string, string> {
   const targets = new Map<string, string>();
+  const throughs: { name: string; through: string; source: string }[] = [];
   for (const info of classes) {
     let owner: string | undefined;
     for (const [cpath, row] of rows) {
@@ -107,7 +108,18 @@ export function constantTableTargets(
       ) {
         continue;
       }
-      if (call.options["polymorphic"] === "true" || call.options["through"]) continue;
+      if (call.options["polymorphic"] === "true") continue;
+      const through = call.options["through"];
+      if (through && !call.options["className"]) {
+        const source = call.options["source"];
+        if (source === undefined || call.options["sourceType"]) continue;
+        throughs.push({
+          name: `${info.name}#${call.name}`,
+          through: `${info.name}#${stripQuotes(through)}`,
+          source: JSON.stringify(stripQuotes(source)),
+        });
+        continue;
+      }
       const explicit = call.options["className"];
       const className = explicit
         ? stripQuotes(explicit)
@@ -122,6 +134,15 @@ export function constantTableTargets(
         `${info.name}#${call.name}`,
         `import(${JSON.stringify(relativeImport(fileName, row.fileName))}).${row.exportName}`,
       );
+    }
+  }
+  for (let size = -1; size !== targets.size;) {
+    size = targets.size;
+    for (const { name, through, source } of throughs) {
+      const model = targets.get(through);
+      if (model === undefined || targets.has(name)) continue;
+      const target = `NonNullable<Awaited<${model}[${source}]>>`;
+      targets.set(name, `(${target} extends (infer R)[] ? R : ${target})`);
     }
   }
   return targets;

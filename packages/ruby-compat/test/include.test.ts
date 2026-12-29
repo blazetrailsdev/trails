@@ -1927,9 +1927,11 @@ describe("include into a class module", () => {
 });
 
 describe("rbObjIsKindOf with a Symbol", () => {
-  it("answers Symbol === for a colon-spelled string and String === for a plain one", () => {
-    expect(rbObjIsKindOf(":name", rbCSymbol)).toBe(true);
-    expect(rbObjIsKindOf(":name", rbCString)).toBe(false);
+  it("answers Symbol === for a JS symbol and String === for every string", () => {
+    expect(rbObjIsKindOf(Symbol.for("name"), rbCSymbol)).toBe(true);
+    expect(rbObjIsKindOf(Symbol.for("name"), rbCString)).toBe(false);
+    expect(rbObjIsKindOf(":name", rbCSymbol)).toBe(false);
+    expect(rbObjIsKindOf(":name", rbCString)).toBe(true);
     expect(rbObjIsKindOf("name", rbCSymbol)).toBe(false);
     expect(rbObjIsKindOf("name", rbCString)).toBe(true);
   });

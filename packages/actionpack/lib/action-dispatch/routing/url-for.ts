@@ -10,8 +10,7 @@ import { toH } from "@blazetrails/ruby-compat/array";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { Hash, dup, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { extend, include } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbModMethodDefined } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { rbFSend, rbModMethodDefined, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Parameters } from "../../action-controller/metal/strong-parameters.js";
 import type { UrlOptions } from "../http/url.js";
 import {
@@ -63,7 +62,10 @@ export function urlFor(this: UrlForHost, options?: UrlForOptions): string {
   return fullUrlFor.call(this, options);
 }
 
-export type UrlForHashOptions = UrlOptions & { useRoute?: string } & Record<string, unknown>;
+export type UrlForHashOptions = UrlOptions & { useRoute?: string | symbol } & Record<
+    string,
+    unknown
+  >;
 
 export type UrlForOptions =
   | null
@@ -72,7 +74,7 @@ export type UrlForOptions =
   | Hash<string, unknown>
   | Parameters
   | string
-  | `:${string}`
+  | symbol
   | unknown[]
   | ModelClass
   | ToModel;
@@ -101,13 +103,13 @@ export function fullUrlFor(this: UrlForHost, options?: UrlForOptions): string {
     );
     return this._routes!.urlFor(
       mergedUrlOptions,
-      routeName == null ? null : isSymbol(routeName) ? symbolToS(routeName) : String(routeName),
+      routeName == null ? null : rbObjAsString(routeName),
     );
   }
-  if (typeof options === "string" && !isSymbol(options)) {
+  if (typeof options === "string") {
     return options;
   }
-  if (isSymbol(options)) {
+  if (typeof options === "symbol") {
     return HelperMethodBuilder.url().handleStringCall(this, options);
   }
   if (Array.isArray(options)) {

@@ -25,9 +25,9 @@ describe("ParsingTest", () => {
 
   it("symbol", () => {
     const parser = parsing["symbol"];
-    expect(parser("symbol")).toBe(":symbol");
-    expect(parser(":symbol")).toBe(":symbol");
-    expect(parser(123)).toBe(":123");
+    expect(parser("symbol")).toBe(Symbol.for("symbol"));
+    expect(parser(Symbol.for("symbol"))).toBe(Symbol.for("symbol"));
+    expect(parser(123)).toBe(Symbol.for("123"));
     // @ts-expect-error Ruby Date.new takes at most four arguments
     expect(() => parser(RubyDate.civil(2013, 11, 12, 2, 11))).toThrow(ArgumentError);
   });
@@ -260,7 +260,7 @@ describe("ToTagTest", () => {
   });
 
   it("#to_tag accepts symbol types", () => {
-    toTag("b", ":name", options);
+    toTag("b", Symbol.for("name"), options);
     assertXml('<b type="symbol">name</b>');
   });
 

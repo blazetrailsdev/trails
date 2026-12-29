@@ -43,9 +43,9 @@ describe("templateProblems", () => {
     ]);
   });
 
-  it("reports an error the TSE parser raises on the first line", () => {
+  it("reports an error the TSE parser raises on the tag it names", () => {
     const [problem] = templateProblems("<p>ok</p>\n<%= formWith({}, (form) => { %>\n", PATH);
-    expect(problem).toMatchObject({ path: PATH, line: 1, column: 1 });
+    expect(problem).toMatchObject({ path: PATH, line: 2, column: 4 });
     expect(problem.message).toMatch(/never closed/);
   });
 

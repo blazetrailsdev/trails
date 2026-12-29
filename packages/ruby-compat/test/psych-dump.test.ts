@@ -30,7 +30,7 @@ describe("YAML.dump", () => {
   });
 
   it("returns a string containing dumped YAML when no io provided", () => {
-    expect(cleanYaml(YAML.dump(":locked"))).toBe(cleanYaml("--- :locked\n"));
+    expect(cleanYaml(YAML.dump(Symbol.for("locked")))).toBe(cleanYaml("--- :locked\n"));
   });
 
   it("returns the same string that #to_yaml on objects", () => {

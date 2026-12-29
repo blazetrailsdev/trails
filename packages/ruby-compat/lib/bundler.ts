@@ -1,6 +1,8 @@
 import { Dir } from "./dir.js";
 import { File } from "./file.js";
+import { requireRailties } from "./load.js";
 import { LoadError } from "./load-error.js";
+import { TopLevel } from "./object.js";
 import { env } from "./process-adapter.js";
 import { StandardError } from "./standard-error.js";
 
@@ -18,15 +20,25 @@ export class BundlerError extends StandardError {}
  */
 export class GemfileNotFound extends BundlerError {}
 
+const TOOLCHAIN = [
+  "@blazetrails/activerecord-cli",
+  "@blazetrails/app-parity",
+  "@blazetrails/parity",
+  "@blazetrails/trails-tsc",
+  "@blazetrails/vite-plugin-trails",
+  "@blazetrails/vitest-matchers",
+];
+
 /**
  * `Bundler.require` (`vendor/ruby/v3.3.11/lib/bundler.rb:211`), whose
  * `Bundler::Runtime#require` (`vendor/ruby/v3.3.11/lib/bundler/runtime.rb:40`) is the
  * call a generated `config/application.ts` makes where `application.rb.tt` calls
  * `Bundler.require(*Rails.groups)`. The app's `package.json` is its Gemfile and
- * its `dependencies` are the `:default` group. `devDependencies` are build
- * tools, not gems a group requires at boot, so no other group names any. Each
- * `@blazetrails/*` gem port in `dependencies` is imported from the app's
- * `node_modules`, as Bundler requires each gem by its name. A port is found
+ * its `dependencies` are the `:default` group. Its one `devDependencies` map
+ * is both the `:development` and the `:test` group, less the build and test
+ * tools in `TOOLCHAIN`, which no boot loads. Each `@blazetrails/*` gem port in
+ * a requested group is imported from the app's `node_modules`, as Bundler
+ * requires each gem by its name. A port is found
  * in the nearest `node_modules` at or above the app, as Node resolves a bare
  * specifier.
  *
@@ -41,10 +53,16 @@ export const Bundler = {
     if (groups.length === 0) groups = ["default"];
     const gemfile = await Bundler.defaultGemfile();
     const gemRoot = File.dirname(gemfile);
-    const { dependencies } = JSON.parse(await File.readAsync(gemfile)) as {
+    const { dependencies, devDependencies } = JSON.parse(await File.readAsync(gemfile)) as {
       dependencies?: object;
+      devDependencies?: object;
     };
-    const names = groups.includes("default") ? Object.keys(dependencies ?? {}) : [];
+    const names = new Set(groups.includes("default") ? Object.keys(dependencies ?? {}) : []);
+    if (groups.includes("development") || groups.includes("test")) {
+      for (const name of Object.keys(devDependencies ?? {})) {
+        if (!TOOLCHAIN.includes(name)) names.add(name);
+      }
+    }
     gems: for (const name of names) {
       if (!name.startsWith("@blazetrails/")) continue;
       let root = gemRoot;
@@ -79,6 +97,7 @@ export const Bundler = {
       if (!(await File.isFileAsync(requiredFile))) continue;
       await import(new URL(`file://${requiredFile}`).href);
     }
+    if ((TopLevel as Record<string, unknown>).Trails !== undefined) await requireRailties();
   },
 
   /**

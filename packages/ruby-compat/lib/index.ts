@@ -300,6 +300,7 @@ export {
   prepend,
   rbCallSuper,
   rbModAppendFeatures,
+  appended,
   included,
   inherited,
   prepended,
@@ -366,7 +367,9 @@ export {
   setLoadImporter,
   rbProvide,
   registerFeatureLoad,
+  registerRailtie,
   rbRequireLoaded,
+  requireRailties,
 } from "./load.js";
 export { OptionParser } from "./optparse.js";
 export { IPAddr } from "./ipaddr.js";
@@ -384,6 +387,7 @@ export {
   MathDomainError,
   isFinite,
   isNan,
+  isReal,
   numStep,
   round,
   toF,
@@ -435,6 +439,7 @@ export {
   setEnv,
   signo2signm,
   setExitCode,
+  enableCompileCache,
   setSourceMapsSupport,
   stderr,
   stdin,

@@ -3,7 +3,6 @@ import { IsolatedExecutionState } from "@blazetrails/activesupport";
 import { ConnectionHandler } from "../../../lib/connection-adapters/abstract/connection-handler.js";
 import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
 import { Base } from "../../../lib/base.js";
-import { ambientPoolConfiguration } from "../../support/test-adapter.js";
 import { restoreWorkerConnection } from "../../support/connection.js";
 
 describe("ConnectionHandler selector defaults (trails)", () => {
@@ -14,7 +13,11 @@ describe("ConnectionHandler selector defaults (trails)", () => {
   });
 
   it("establish_connection defaults role to Base.current_role", async () => {
-    const config = new HashConfig("development", "primary", ambientPoolConfiguration());
+    const config = new HashConfig(
+      "development",
+      "primary",
+      Base.connectionPool().dbConfig.configurationHash,
+    );
     await Base.connectedTo({ role: "reading" }, async () => {
       await handler.establishConnection(config, { ownerName: "primary" });
     });
@@ -24,7 +27,11 @@ describe("ConnectionHandler selector defaults (trails)", () => {
   });
 
   it("establish_connection defaults shard to Base.current_shard", async () => {
-    const config = new HashConfig("development", "primary", ambientPoolConfiguration());
+    const config = new HashConfig(
+      "development",
+      "primary",
+      Base.connectionPool().dbConfig.configurationHash,
+    );
     await Base.connectedTo({ shard: "shard_one" }, async () => {
       await handler.establishConnection(config, { ownerName: "primary" });
     });
@@ -34,7 +41,11 @@ describe("ConnectionHandler selector defaults (trails)", () => {
   });
 
   it("connected? and retrieve_connection read the current role", async () => {
-    const config = new HashConfig("development", "primary", ambientPoolConfiguration());
+    const config = new HashConfig(
+      "development",
+      "primary",
+      Base.connectionPool().dbConfig.configurationHash,
+    );
     await handler.establishConnection(config, { ownerName: "primary", role: "reading" });
 
     expect(handler.isConnected("primary")).toBe(false);
@@ -179,7 +190,11 @@ describe("ConnectionHandler (trails)", () => {
   });
 
   it("clear active connections bang", async () => {
-    const config = new HashConfig("development", "primary", ambientPoolConfiguration());
+    const config = new HashConfig(
+      "development",
+      "primary",
+      Base.connectionPool().dbConfig.configurationHash,
+    );
     await handler.establishConnection(config, { ownerName: "primary" });
     const pool = handler.retrieveConnectionPool("primary")!;
     await pool.leaseConnection();
@@ -189,7 +204,11 @@ describe("ConnectionHandler (trails)", () => {
   });
 
   it("clear all connections bang", async () => {
-    const config = new HashConfig("development", "primary", ambientPoolConfiguration());
+    const config = new HashConfig(
+      "development",
+      "primary",
+      Base.connectionPool().dbConfig.configurationHash,
+    );
     await handler.establishConnection(config, { ownerName: "primary" });
     const pool = handler.retrieveConnectionPool("primary")!;
     await pool.leaseConnection();
@@ -205,7 +224,11 @@ describe("ConnectionHandler (trails)", () => {
   });
 
   it("retrieve connection returns a connection", async () => {
-    const config = new HashConfig("development", "primary", ambientPoolConfiguration());
+    const config = new HashConfig(
+      "development",
+      "primary",
+      Base.connectionPool().dbConfig.configurationHash,
+    );
     await handler.establishConnection(config, { ownerName: "primary" });
     const conn = await handler.retrieveConnection("primary");
     expect(conn).toBeTruthy();
@@ -219,7 +242,11 @@ describe("ConnectionHandler (trails)", () => {
 
   it("is connected", async () => {
     expect(handler.isConnected("primary")).toBe(false);
-    const config = new HashConfig("development", "primary", ambientPoolConfiguration());
+    const config = new HashConfig(
+      "development",
+      "primary",
+      Base.connectionPool().dbConfig.configurationHash,
+    );
     await handler.establishConnection(config, { ownerName: "primary" });
     const pool = handler.retrieveConnectionPool("primary")!;
     await (await pool.leaseConnection()).verifyBang();
@@ -239,7 +266,11 @@ describe("ConnectionHandler (trails)", () => {
   });
 
   it("flush idle connections bang", async () => {
-    const config = new HashConfig("development", "primary", ambientPoolConfiguration());
+    const config = new HashConfig(
+      "development",
+      "primary",
+      Base.connectionPool().dbConfig.configurationHash,
+    );
     await handler.establishConnection(config, { ownerName: "primary" });
     const pool = handler.retrieveConnectionPool("primary")!;
     await pool.leaseConnection();
@@ -273,7 +304,11 @@ describe("ConnectionHandler (trails)", () => {
   });
 
   it("active connections filtered by role", async () => {
-    const config = new HashConfig("development", "primary", ambientPoolConfiguration());
+    const config = new HashConfig(
+      "development",
+      "primary",
+      Base.connectionPool().dbConfig.configurationHash,
+    );
     await handler.establishConnection(config, {
       ownerName: "primary",
       role: "writing",

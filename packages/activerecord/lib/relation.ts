@@ -106,6 +106,7 @@ import {
 } from "./relation/predicate-builder/deferred-distinct-pk-in.js";
 import { AliasTracker } from "./associations/alias-tracker.js";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 export type LoadedRelation<R> = Omit<R, "then">;
 
@@ -904,7 +905,9 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     joinedTables = joinedTables.map((name) => name.toLowerCase());
 
     return !isEmpty(
-      this.referencesValues.map((ref) => toS(ref)).filter((ref) => !joinedTables.includes(ref)),
+      this.referencesValues
+        .map((ref) => (isSymbol(ref) ? symbolToS(ref) : toS(ref)))
+        .filter((ref) => !joinedTables.includes(ref)),
     );
   }
 
@@ -1020,24 +1023,24 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   async findOrCreateBy(
     attributes: Record<string, unknown>,
     block?: (r: M) => void | Promise<void>,
-  ): Promise<T | M | undefined> {
+  ): Promise<T | M> {
     return (await this.findBy(attributes)) || this.createOrFindBy(attributes, block);
   }
 
   async findOrCreateByBang(
     attributes: Record<string, unknown>,
     block?: (r: M) => void | Promise<void>,
-  ): Promise<T | M | undefined> {
+  ): Promise<T | M> {
     return (await this.findBy(attributes)) || this.createOrFindByBang(attributes, block);
   }
 
   async createOrFindBy(
     attributes: Record<string, unknown>,
     block?: (r: M) => void | Promise<void>,
-  ): Promise<T | M | undefined> {
+  ): Promise<T | M> {
     return this.withConnection(async (connection) => {
       try {
-        let record: M | undefined = undefined;
+        let record!: M;
         await this.transaction(
           async () => {
             record = await this.create(attributes, block);
@@ -1061,10 +1064,10 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   async createOrFindByBang(
     attributes: Record<string, unknown>,
     block?: (r: M) => void | Promise<void>,
-  ): Promise<T | M | undefined> {
+  ): Promise<T | M> {
     return this.withConnection(async (connection) => {
       try {
-        let record: M | undefined = undefined;
+        let record!: M;
         await this.transaction(
           async () => {
             record = await this.createBang(attributes, block);
@@ -2257,9 +2260,14 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   spawn(): Relation<T, G, M>;
   merge<U extends Base, H extends boolean>(
     other: Relation<U, H>,
-  ): Relation<T, [G] extends [true] ? true : [H] extends [true] ? true : G | H, M>;
-  merge(other: Partial<Record<ValueMethod, unknown>>): Relation<T, G, M>;
-  mergeBang(other: any): Relation<T, G, M>;
+  ): Relation<M, [G] extends [true] ? true : [H] extends [true] ? true : G | H, M>;
+  merge<V extends Partial<Record<ValueMethod, unknown>>>(
+    other: V,
+  ): Relation<"unscope" extends keyof V ? M : T, G, M>;
+  mergeBang<U extends Base, H extends boolean>(
+    other: Relation<U, H> | ((this: Relation<T, G, M>) => unknown),
+  ): Relation<M, [G] extends [true] ? true : [H] extends [true] ? true : G | H, M>;
+  mergeBang<V>(other: V): Relation<"unscope" extends keyof V ? M : T, G, M>;
   except<A extends ExceptSkip[]>(
     ...skips: A
   ): Relation<

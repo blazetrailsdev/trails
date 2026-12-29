@@ -7,7 +7,6 @@ import {
   rbStrByteslice,
   rbStrBytesize,
 } from "@blazetrails/ruby-compat/string/byte-methods";
-import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { ValueType } from "./value.js";
 import { RangeError } from "../errors.js";
 import { Immutable } from "./helpers/immutable.js";
@@ -43,7 +42,7 @@ export class IntegerType extends ValueType<number | bigint> {
   serialize(value: unknown): unknown {
     if (rbIntegerTypeP(value)) {
       value = this.narrowBigInt(toI(value));
-    } else if ((typeof value === "string" && !isSymbol(value)) || value instanceof Uint8Array) {
+    } else if (typeof value === "string" || value instanceof Uint8Array) {
       const int = this.narrowBigInt(toI(value));
       if (int === 0 && (value as unknown) !== "0") {
         if (this.isNonNumericString(value)) return null;

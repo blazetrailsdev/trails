@@ -4,7 +4,7 @@ import "./ember-cli-trails-assets.js";
 
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     this.config.setRoot(import.meta.dirname);
   }

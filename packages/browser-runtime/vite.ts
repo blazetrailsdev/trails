@@ -48,7 +48,8 @@ function nodeBuiltinStubs(): Plugin {
   };
 }
 
-const SERVER_ONLY = /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(?:websocket-driver|pg)\//;
+const SERVER_ONLY =
+  /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(?:websocket-driver|pg)\/|\/packages\/redis(?:-client)?\//;
 const NO_SERVER_ADAPTER = "\0tab-action-cable-server-adapter";
 
 function tabActionCable(): Plugin {
@@ -134,7 +135,7 @@ export async function engineFiles(root: string): Promise<{ modules: string[]; vi
   for await (const file of glob(ENGINE_FILES, { cwd: root })) files.add(file);
   const sorted = [...files].map((file) => file.split("\\").join("/")).sort();
   return {
-    modules: sorted.filter((file) => file.endsWith(".js") && !file.startsWith("dist/app/views/")),
+    modules: sorted.filter((file) => file.endsWith(".js")),
     views: sorted.filter((file) => file.endsWith(".tse")),
   };
 }
@@ -282,6 +283,13 @@ function trailsStarters(
 
 type AstNode = { type: string; start: number; end: number; [key: string]: unknown };
 
+const isRegisteredUrl = (node: AstNode, callee: AstNode | undefined) =>
+  node.type === "MemberExpression" &&
+  (node.object as AstNode).type === "MetaProperty" &&
+  (node.property as { name?: string }).name === "url" &&
+  callee?.type === "MemberExpression" &&
+  (callee.property as { name?: string }).name === "register";
+
 function importMetaUses(node: unknown, uses: AstNode[]): AstNode[] {
   if (Array.isArray(node)) {
     for (const child of node) importMetaUses(child, uses);
@@ -298,6 +306,10 @@ function importMetaUses(node: unknown, uses: AstNode[]): AstNode[] {
     ) {
       uses.push(n);
     } else {
+      if (n.type === "CallExpression") {
+        const callee = n.callee as AstNode;
+        uses.push(...(n.arguments as AstNode[]).filter((arg) => isRegisteredUrl(arg, callee)));
+      }
       for (const key in n) if (key !== "type") importMetaUses(n[key], uses);
     }
   }
@@ -309,15 +321,19 @@ export function importMetaPaths(): Plugin {
     name: "import-meta-paths",
     transform(code, id) {
       const match = /\/packages\/([^/]+)\/(dist\/[^?]*)/.exec(id);
-      if (!match || !/\bimport\.meta\.(dirname|filename)\b/.test(code)) return null;
+      if (!match || !/\bimport\.meta\.(dirname|filename|url)\b/.test(code)) return null;
       const filename = `${FRAMEWORK_ROOT}/${match[1]}/${match[2]}`;
       const dirname = filename.slice(0, filename.lastIndexOf("/"));
       let out = code;
       for (const use of importMetaUses(parseAst(code), []).sort((a, b) => b.start - a.start)) {
+        const seated = `${SEAT_FRAMEWORK_DIR}(${JSON.stringify(dirname)})`;
+        const { name } = use.property as { name: string };
         const replacement =
-          (use.property as { name: string }).name === "dirname"
-            ? `${SEAT_FRAMEWORK_DIR}(${JSON.stringify(dirname)})`
-            : JSON.stringify(filename);
+          name === "dirname"
+            ? seated
+            : name === "url"
+              ? `"file://" + ${seated} + ${JSON.stringify(filename.slice(dirname.length))}`
+              : JSON.stringify(filename);
         out = out.slice(0, use.start) + replacement + out.slice(use.end);
       }
       return out;

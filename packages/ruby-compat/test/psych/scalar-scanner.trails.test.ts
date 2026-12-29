@@ -37,7 +37,7 @@ describe("Psych::TestScalarScanner", () => {
   });
 
   it("scan symbol", () => {
-    expect(ss.tokenize(":foo")).toBe(":foo");
+    expect(ss.tokenize(":foo")).toBe(Symbol.for("foo"));
   });
 
   it("scan not sexagesimal", () => {
@@ -161,16 +161,16 @@ describe("Psych::ScalarScanner#tokenize arms", () => {
     for (const s of ["12\r", "1.5\u2028", "1.5\u2029", "0x1F\r", "+.inf\r"]) {
       expect(ss.tokenize(s)).toBe(s);
     }
-    expect(ss.tokenize(":a\rb")).toBe(":a\rb");
-    expect(ss.tokenize(":\r")).toBe(":\r");
+    expect(ss.tokenize(":a\rb")).toBe(Symbol.for("a\rb"));
+    expect(ss.tokenize(":\r")).toBe(Symbol.for("\r"));
     expect(ss.tokenize("12\n")).toBe("12\n");
   });
 
   it("strips the quotes of a quoted symbol and caches it", () => {
-    expect(ss.tokenize(':"foo bar"')).toBe(":foo bar");
-    expect(ss.tokenize(":'foo'")).toBe(":foo");
-    expect(ss.tokenize(":'foo'")).toBe(":foo");
-    expect(ss.tokenize(':":x"')).toBe(":x");
+    expect(ss.tokenize(':"foo bar"')).toBe(Symbol.for("foo bar"));
+    expect(ss.tokenize(":'foo'")).toBe(Symbol.for("foo"));
+    expect(ss.tokenize(":'foo'")).toBe(Symbol.for("foo"));
+    expect(ss.tokenize(':":x"')).toBe(Symbol.for("x"));
     expect(ss.tokenize(":")).toBe(":");
   });
 });
@@ -192,7 +192,7 @@ describe("Psych.unsafeLoad through ScalarScanner", () => {
       e: 1000,
       f: null,
       g: null,
-      h: ":sym",
+      h: Symbol.for("sym"),
     });
   });
 

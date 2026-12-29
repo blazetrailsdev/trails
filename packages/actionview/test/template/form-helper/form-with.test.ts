@@ -1040,7 +1040,7 @@ describe("FormWithActsLikeFormForTest", () => {
 
   it("form with with existing object and namespace in list", async () => {
     comment.save();
-    await formWith({ model: [":admin", post(), comment] }, () => {});
+    await formWith({ model: [Symbol.for("admin"), post(), comment] }, () => {});
 
     const expected = wholeForm(helpers().adminPostCommentPath(post(), comment), null, null, {
       method: "patch",
@@ -1049,7 +1049,7 @@ describe("FormWithActsLikeFormForTest", () => {
   });
 
   it("form with with new object and namespace in list", async () => {
-    await formWith({ model: [":admin", post(), comment] }, () => {});
+    await formWith({ model: [Symbol.for("admin"), post(), comment] }, () => {});
 
     const expected = wholeForm(helpers().adminPostCommentsPath(post()));
     assertDomEqual(expected, rendered);

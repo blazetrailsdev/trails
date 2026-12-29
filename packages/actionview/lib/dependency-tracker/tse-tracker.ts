@@ -144,8 +144,12 @@ export class TSETracker {
 
       dependencies.push(wildcardDependency);
     } else if (dependency != null) {
-      if (dependency.includes("/")) {
-        dependencies.push(dependency);
+      const directoryEnd = dependency.lastIndexOf("/");
+      if (directoryEnd >= 0) {
+        dependencies.push(
+          dasherize(dependency.slice(0, directoryEnd)).replace(/(^|\/)-/g, "$1_") +
+            dependency.slice(directoryEnd),
+        );
       } else {
         dependencies.push(`${this.directory}/${dependency}`);
       }

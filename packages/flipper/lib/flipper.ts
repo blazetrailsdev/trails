@@ -10,6 +10,7 @@ import {
   NamedInstanceNotFound,
   ReservedKeyError,
 } from "./errors.js";
+import { Expression } from "./expression.js";
 import { All } from "./expressions/all.js";
 import { Any } from "./expressions/any.js";
 import { Boolean } from "./expressions/boolean.js";
@@ -86,6 +87,7 @@ export class Flipper {
   static readonly InvalidConfigurationValue: typeof InvalidConfigurationValue =
     InvalidConfigurationValue;
 
+  static readonly Expression: typeof Expression = Expression;
   /** @noRailsEquivalent PERMANENT */
   static readonly Expressions = {
     All,

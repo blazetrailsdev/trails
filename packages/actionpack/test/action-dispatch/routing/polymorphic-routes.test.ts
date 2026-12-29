@@ -89,7 +89,7 @@ describe("polymorphicUrl/Path", () => {
 
   test("symbol namespace prefix", () => {
     const host = makeHost();
-    expect(polymorphicPath.call(host, [":admin", new Post(1)])).toBe("/admin/posts/1");
+    expect(polymorphicPath.call(host, [Symbol.for("admin"), new Post(1)])).toBe("/admin/posts/1");
   });
 
   test("edit/new prefix helpers", () => {

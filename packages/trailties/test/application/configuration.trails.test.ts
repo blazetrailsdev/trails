@@ -1,3 +1,5 @@
+import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { describe, expect, it } from "vitest";
@@ -32,6 +34,21 @@ describe("Configuration#loadDefaults 7.1", () => {
     c.loadDefaults("7.0");
 
     expect(c.get("actionView")).not.toHaveProperty("sanitizerVendor");
+  });
+});
+
+describe("Configuration#databaseConfiguration", () => {
+  it("names a Symbol key of database.yml", async () => {
+    const fs = getFs();
+    const root = await fs.mkdtemp!(`${(await getOsAsync()).tmpdir()}/database-yml-`);
+    try {
+      await fs.mkdir!(`${root}/config`);
+      await fs.writeFile!(`${root}/config/database.yml`, "development:\n  :adapter: sqlite3\n");
+      const config = await new Configuration(new Pathname(root)).databaseConfiguration();
+      expect(config).toEqual({ development: { adapter: "sqlite3" } });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

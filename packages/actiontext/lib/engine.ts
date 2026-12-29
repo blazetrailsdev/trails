@@ -47,14 +47,12 @@ type AroundActionHost = {
 
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     this.isolateNamespace(ActionText);
     this.config.eagerLoadNamespaces.push(ActionText);
 
-    this.config.paths().add("db/migrate", {
-      with: File.join(import.meta.dirname, "db", "migrate"),
-    });
+    this.config.paths().add("db/migrate", { with: "lib/db/migrate" });
 
     this.config.paths().add("lib/tasks", {
       with: File.join(import.meta.dirname, "tasks"),
@@ -82,6 +80,22 @@ export class Engine extends TrailsEngine {
       onLoad("active_record", function (this: typeof Base) {
         include(this, Attribute);
         prepend(this, Encryption);
+      });
+    });
+
+    /** @noRailsEquivalent PERMANENT */
+    this.initializer("action_text.rich_text", async (app) => {
+      await app.autoloaders.main.onSetup(async () => {
+        await rbFRequire(ActionText.loadPath, "action_text/rich_text");
+      });
+      app.config.toPrepare(async () => {
+        const isEncrypted = (model: typeof Base): boolean =>
+          model
+            .reflectOnAllAssociations("hasOne")
+            .some(({ options }) => options.className === "ActionText::EncryptedRichText");
+        if ((TopLevel.ActiveRecord!.Base as typeof Base).descendants.some(isEncrypted)) {
+          await rbFRequire(ActionText.loadPath, "action_text/encrypted_rich_text");
+        }
       });
     });
 

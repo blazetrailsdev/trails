@@ -34,13 +34,13 @@
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/actionview": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
     "@blazetrails/rake": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/vite-assets": "workspace:*"
   },
   "devDependencies": {
-    "@blazetrails/rack": "workspace:*",
     "@blazetrails/stimulus": "workspace:*",
     "@blazetrails/turbo": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",

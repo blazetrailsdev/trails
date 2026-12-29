@@ -42,6 +42,7 @@
       "license": "MIT",
       "dependencies": [
         "@blazetrails/actionpack",
+        "@blazetrails/actionview",
         "@blazetrails/activejob",
         "@blazetrails/activerecord",
         "@blazetrails/activestorage",
@@ -1662,6 +1663,7 @@
         "@blazetrails/actionpack",
         "@blazetrails/actionview",
         "@blazetrails/activesupport",
+        "@blazetrails/rack",
         "@blazetrails/rake",
         "@blazetrails/ruby-compat",
         "@blazetrails/trailties",

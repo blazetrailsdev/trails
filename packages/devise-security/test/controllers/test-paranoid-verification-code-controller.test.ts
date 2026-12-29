@@ -56,13 +56,13 @@ describe("Devise::ParanoidVerificationCodeControllerTest", () => {
   it("redirects to root on show if user not logged in", async () => {
     await tc.signOut(user);
     await tc.get("show");
-    tc.assertRedirectedTo(":root");
+    tc.assertRedirectedTo(Symbol.for("root"));
   });
 
   it("redirects to root on show if user doesn't need paranoid verification", async () => {
     await user.update({ paranoid_verification_code: null });
     await tc.get("show");
-    tc.assertRedirectedTo(":root");
+    tc.assertRedirectedTo(Symbol.for("root"));
   });
 
   it("renders show on show if user needs paranoid verification", async () => {
@@ -74,13 +74,13 @@ describe("Devise::ParanoidVerificationCodeControllerTest", () => {
   it("redirects on update if user not logged in", async () => {
     await tc.signOut(user);
     await tc.patch("update");
-    tc.assertRedirectedTo(":root");
+    tc.assertRedirectedTo(Symbol.for("root"));
   });
 
   it("redirects on update if user does not need paranoid verification", async () => {
     await user.update({ paranoid_verification_code: null });
     await tc.patch("update");
-    tc.assertRedirectedTo(":root");
+    tc.assertRedirectedTo(Symbol.for("root"));
   });
 
   it("update paranoid_verification_code with default format", async () => {

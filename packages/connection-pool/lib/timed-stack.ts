@@ -39,16 +39,16 @@ export class TimedStack<C = unknown> {
   }
 
   async push(obj: C, kwargs: Kwargs = {}): Promise<this> {
-    await this._mutex.synchronize(async () => {
+    await this._mutex.synchronize(async (frame) => {
       if (this._shutdownBlock) {
         if (this._created !== 0) this._created -= 1;
-        await rbProcCall(this._shutdownBlock, obj);
+        await frame(() => rbProcCall(this._shutdownBlock, obj));
       } else {
         this.storeConnection(obj, kwargs);
       }
 
       this._resource.broadcast();
-    });
+    }, true);
     return this;
   }
 
@@ -62,15 +62,17 @@ export class TimedStack<C = unknown> {
     [key: string]: unknown;
   } = {}): Promise<C | null> {
     const deadline = this.currentTime() + timeout;
-    return await this._mutex.synchronize(async () => {
+    return await this._mutex.synchronize(async (frame) => {
+      let enter: typeof frame = (fn) => fn();
       for (;;) {
         if (this._shutdownBlock) throw new ConnectionPool.PoolShuttingDownError();
-        const conn = this.tryFetchConnection(kwargs);
+        const conn = enter(() => this.tryFetchConnection(kwargs));
         if (conn != null && conn !== false) {
           return conn;
         }
 
-        const connection = await this.tryCreate(kwargs);
+        enter = frame;
+        const connection = await enter(() => this.tryCreate(kwargs));
         if (connection != null && connection !== false) return connection;
 
         const toWait = deadline - this.currentTime();
@@ -83,7 +85,7 @@ export class TimedStack<C = unknown> {
         }
         await this._resource.wait(this._mutex, toWait);
       }
-    });
+    }, true);
   }
 
   async shutdown(

@@ -109,6 +109,14 @@ Bootstrap.initializer<BootstrapHost>("initialize_logger", { group: "all" }, asyn
   }
 });
 
+Bootstrap.initializer<BootstrapHost>("initialize_error_reporter", { group: "all" }, function () {
+  if (this.config.considerAllRequestsLocal) {
+    TopLevel.Trails!.error.debugMode = true;
+  } else {
+    TopLevel.Trails!.error.logger = TopLevel.Trails!.logger;
+  }
+});
+
 Bootstrap.initializer<BootstrapHost>("initialize_event_reporter", { group: "all" }, function () {
   TopLevel.Trails!.event.raiseOnError = this.config.considerAllRequestsLocal;
   TopLevel.Trails!.event.debugMode = TopLevel.Trails!.env.isDevelopment();

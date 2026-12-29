@@ -15,7 +15,6 @@ import { StandardError } from "./standard-error.js";
 import { TypeError } from "./type-error.js";
 import { strNew } from "./string/bytes.js";
 import { rbStrToF, rbStrToI } from "./string/convert.js";
-import { isSymbol } from "./symbol.js";
 
 /**
  * Ruby `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505` `flo_round`): rounds to
@@ -160,7 +159,7 @@ export function anybits(x: number | bigint, mask: number | bigint): boolean {
  * range; `dbl2ival`'s Bignum arm, `vendor/ruby/v3.3.11/numeric.c:1436-1442`,
  * past the safe-integer range), `String#to_i` (`rb_str_to_i`, {@link rbStrToI}), else the
  * receiver's own `toI`. A Symbol has no `to_i` (`vendor/ruby/v3.3.11/string.c`
- * defines none on `rb_cSymbol`), so a colon-prefixed string raises.
+ * defines none on `rb_cSymbol`), so a JS symbol raises.
  *
  * @nativeForm `Math.trunc(x)` kinds=number enforced
  * @noRailsEquivalent PERMANENT — a Ruby method send, which JS has no receiver
@@ -174,7 +173,6 @@ export function toI(obj: unknown): number | bigint {
     const f = Math.trunc(obj.valueOf()) + 0;
     return Number.isSafeInteger(f) ? f : BigInt(f);
   }
-  if (isSymbol(obj)) throw new NoMethodError("undefined method 'to_i' for an instance of Symbol");
   if (typeof obj === "string") return rbStrToI(obj);
   if (obj instanceof Uint8Array) return rbStrToI(strNew(obj));
   if (typeof (obj as { toI?: unknown }).toI === "function") {
@@ -199,7 +197,6 @@ export function toF(obj: unknown): number {
   if (obj == null) return rbDbl2num(NilClass.toF() as number);
   if (obj instanceof Number) return obj as number;
   if (typeof obj === "number" || typeof obj === "bigint") return rbDbl2num(Number(obj));
-  if (isSymbol(obj)) throw new NoMethodError("undefined method 'to_f' for an instance of Symbol");
   if (typeof obj === "string") return rbDbl2num(rbStrToF(obj));
   if (obj instanceof Uint8Array) return rbDbl2num(rbStrToF(strNew(obj)));
   if (typeof (obj as { toF?: unknown }).toF === "function") {
@@ -240,6 +237,23 @@ export function isFinite(obj: unknown): boolean {
     return (obj as { isFinite(): boolean }).isFinite();
   }
   throw new NoMethodError(`undefined method 'finite?' for an instance of ${rbObjClassname(obj)}`);
+}
+
+/**
+ * Ruby's `obj.real?` send: `Numeric#real?` (`vendor/ruby/v3.3.11/numeric.rb:8`)
+ * for every Numeric, else the receiver's own `isReal` (`Complex#real?`,
+ * `vendor/ruby/v3.3.11/complex.c:2584`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function isReal(obj: unknown): boolean {
+  if (typeof (obj as { isReal?: unknown } | null)?.isReal === "function") {
+    return (obj as { isReal(): boolean }).isReal();
+  }
+  if (typeof obj === "number" || typeof obj === "bigint" || obj instanceof Number) return true;
+  if (obj instanceof rbCNumeric) return true;
+  throw new NoMethodError(`undefined method 'real?' for an instance of ${rbObjClassname(obj)}`);
 }
 
 /**
@@ -307,7 +321,7 @@ export function numericMul(x: unknown, y: unknown): unknown {
   } else if (x instanceof Complex) {
     return x.multiply(y);
   } else {
-    throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
+    coerceFailed(x, y);
   }
   const [a, b] = doCoerce(x, y);
   return numericMul(a, b);
@@ -642,7 +656,7 @@ function rbBigPow(x: bigint, y: bigint): unknown {
     if (rbIntegerTypeP(r)) return new Rational(1n, BigInt(r));
     return rbDbl2num(1.0 / (r as number).valueOf());
   } else {
-    const xbits = BigInt(Math.ceil((x < 0n ? -x : x).toString(16).length / 2));
+    const xbits = BigInt((x < 0n ? -x : x).toString(2).length);
     if (xbits > BIGLEN_LIMIT || xbits * y > BIGLEN_LIMIT) {
       warn("warning: in a**b, b may be too big");
       d = Number(y);
@@ -682,7 +696,7 @@ export function numericPlus(x: unknown, y: unknown): unknown {
   }
   const coerce = (y as { coerce?: unknown } | null)?.coerce;
   if (typeof coerce !== "function") {
-    throw new TypeError(`${rbBuiltinClassName(y)} can't be coerced into ${rbObjClassname(x)}`);
+    coerceFailed(x, y);
   }
   const [a, b] = coerce.call(y, x) as [unknown, unknown];
   return rbPlus(a, b);
@@ -698,7 +712,7 @@ function coerceFailed(x: unknown, y: unknown): never {
     y == null ||
     typeof y === "boolean" ||
     typeof y === "number" ||
-    isSymbol(y) ||
+    typeof y === "symbol" ||
     rbFloatTypeP(y)
   ) {
     desc = rbInspect(y);

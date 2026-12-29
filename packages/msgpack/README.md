@@ -55,10 +55,8 @@ them up on ruby-compat's `rbCArray` and `Hash` seats: `[].to_msgpack` is
 
 ## Where the port differs from the gem
 
-- **A `":name"` string packs as a Symbol, and a Symbol unpacks as one.** The gem
-  tests the type (`ext/msgpack/packer.c:171`). [CLAUDE.md](CLAUDE.md) has the
-  rule that replaces this. Story: `msgpack-tells-a-symbol-from-colon-text`
-  (RFC 0466).
+- **A Ruby Symbol is a JS symbol**, `Symbol.for("name")`, packed and unpacked. A
+  string packs as a str whatever its first character is.
 - **A `Time` past ±10^8 days from the epoch cannot be built**: `Temporal.Instant`
   holds no such value, so `timestamp_spec.rb`'s `Time.at(-2**63)` and
   `Time.at(2**63 - 1)` examples are skipped, as the gem skips them on JRuby.

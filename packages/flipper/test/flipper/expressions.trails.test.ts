@@ -65,7 +65,7 @@ describe("arity", () => {
         expect(() => Reflect.apply(klass.call, klass, args)).toThrow(ArgumentError);
       }
     }
-    for (const args of [[{ context: {} }], ["a", null, { context: {} }]]) {
+    for (const args of [[{ context: {} }], ["a", "b", { context: {} }]]) {
       expect(() => Reflect.apply(Property.call, Property, args)).toThrow(ArgumentError);
       await expect(Reflect.apply(FeatureEnabled.call, FeatureEnabled, args)).rejects.toThrow(
         ArgumentError,

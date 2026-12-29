@@ -467,7 +467,9 @@ function sqlCacheKey(sql: string, binds: unknown[]): string {
       ? binds.map((b) => (b instanceof ModelAttribute ? b.valueForDatabase : b))
       : binds;
   return binds && binds.length > 0
-    ? JSON.stringify([sql, values], (_k, v) => (typeof v === "bigint" ? `${v}n` : v))
+    ? JSON.stringify([sql, values], (_k, v) =>
+        typeof v === "bigint" ? `${v}n` : typeof v === "symbol" ? { symbol: v.description } : v,
+      )
     : sql;
 }
 

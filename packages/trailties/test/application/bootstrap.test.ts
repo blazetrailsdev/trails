@@ -155,6 +155,7 @@ describe("Bootstrap", () => {
       "load_environment_hook",
       "load_compiled_entry",
       "initialize_logger",
+      "initialize_error_reporter",
       "initialize_event_reporter",
       "initialize_cache",
       "setup_once_autoloader",

@@ -9,7 +9,7 @@ import { hashEntries } from "./rb-equal.js";
  * `[self.class, @left, @right].hash`, and JS has no `hash` on Object, Array,
  * String or Class at all, so one copy serves every ported `hash`.
  *
- * Like Ruby, it is consistent with `rbEqual`: two objects that are `==` hash
+ * Like Ruby, it is consistent with `rbEql`: two objects that are `eql?` hash
  * alike, and an object whose class defines no `hash` falls back to identity.
  *
  * @nativeForm none
@@ -48,6 +48,10 @@ export function rbHash(value: unknown): number {
       h = Math.imul(h, 0x01000193);
     }
     return h >>> 0;
+  }
+  if (value instanceof Number) {
+    const float = value.valueOf();
+    return Number.isInteger(float) ? stringHash(`\0${float}.0`) : rbHash(float);
   }
   const object = value as { hash?: unknown };
   if (typeof object.hash === "function") {

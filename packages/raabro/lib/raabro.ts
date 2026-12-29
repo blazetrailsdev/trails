@@ -16,7 +16,7 @@ import {
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
-import { isSymbol } from "@blazetrails/ruby-compat/symbol";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 export type Parser = string;
 
@@ -253,10 +253,10 @@ export class Tree {
   }
 
   lookup(name: string | null = null): Tree | null {
-    name = name != null ? toS(name) : null;
+    name = name != null ? (isSymbol(name) ? symbolToS(name) : toS(name)) : null;
 
     if (this.name != null && name == null) return this;
-    if (toS(this.name) === name) return this;
+    if ((isSymbol(this.name) ? symbolToS(this.name) : toS(this.name)) === name) return this;
     return this.sublookup(name);
   }
 
@@ -270,9 +270,12 @@ export class Tree {
   }
 
   gather(name: string | null = null, acc: Tree[] = []): Tree[] {
-    name = name != null ? toS(name) : null;
+    name = name != null ? (isSymbol(name) ? symbolToS(name) : toS(name)) : null;
 
-    if ((this.name != null && name == null) || toS(this.name) === name) {
+    if (
+      (this.name != null && name == null) ||
+      (isSymbol(this.name) ? symbolToS(this.name) : toS(this.name)) === name
+    ) {
       acc.push(this);
     } else {
       this.subgather(name, acc);
@@ -290,7 +293,7 @@ export class Tree {
   toA(opts: unknown = {}): unknown[] {
     if (!(typeof opts === "object" && opts !== null && !Array.isArray(opts))) {
       opts = rbFArray(opts).reduce((h: Record<string, boolean>, e) => {
-        h[toS(e)] = true;
+        h[isSymbol(e) ? symbolToS(e) : toS(e)] = true;
         return h;
       }, {});
     }
@@ -427,7 +430,7 @@ export class ModuleMethods {
   }
 
   _quantify(parser: unknown): [number, number] | string | null {
-    if (isSymbol(parser) && rbObjRespondTo(this, toS(parser))) return null;
+    if (isSymbol(parser) && rbObjRespondTo(this, symbolToS(parser))) return null;
 
     switch (parser) {
       case "?":
@@ -451,7 +454,9 @@ export class ModuleMethods {
 
   _narrow(parser: Parser): Method {
     if (this._quantify(parser) != null) {
-      throw new ArgumentError(`lone quantifier ${toS(parser)}`);
+      throw new ArgumentError(
+        `lone quantifier ${isSymbol(parser) ? symbolToS(parser) : toS(parser)}`,
+      );
     }
 
     return rbObjMethod(this, toSym(parser));
@@ -769,7 +774,10 @@ export class ModuleMethods {
 
     return rbFSend(
       this,
-      `rewrite_${toS(tree.name)}`.replace(/_([A-Za-z\d])/g, (_, ch: string) => ch.toUpperCase()),
+      `rewrite_${isSymbol(tree.name) ? symbolToS(tree.name) : toS(tree.name)}`.replace(
+        /_([A-Za-z\d])/g,
+        (_, ch: string) => ch.toUpperCase(),
+      ),
       tree,
     );
   }

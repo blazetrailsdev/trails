@@ -5,6 +5,7 @@ import type { Leaf } from "../models/leaf.ts";
 import type { ViewHost } from "../../lib/trails-ext/view-host.ts";
 
 type PathFor = (record: unknown, options?: Record<string, unknown>) => string;
+type AsyncPathFor = (record: unknown, options?: Record<string, unknown>) => Promise<string>;
 
 export const BooksHelper = {
   bookTocTag(this: ViewHost, book: Book, block?: () => unknown): SafeBuffer {
@@ -56,7 +57,7 @@ export const BooksHelper = {
     const firstLeaf = leaves[0];
     if (firstLeaf) {
       return await this.linkTo(
-        (this.leafableSlugPath as PathFor)(firstLeaf),
+        await (this.leafableSlugPath as AsyncPathFor)(firstLeaf),
         { data: hotkeyDataAttributes("right"), class: "disable-when-arranging", hidden: true },
         null,
         async () =>
@@ -82,12 +83,11 @@ export const BooksHelper = {
     { hotkey = true, forEdit = false }: { hotkey?: boolean; forEdit?: boolean } = {},
   ): Promise<SafeBuffer> {
     const previousLeaf = (await leaf.previous()) as Leaf | null;
-    const book = leaf.association("book").target as Book;
+    const book = await leaf.book;
     if (previousLeaf) {
-      previousLeaf.association("book").target = book;
       const path = forEdit
-        ? (this.editLeafablePath as PathFor)(previousLeaf)
-        : (this.leafableSlugPath as PathFor)(previousLeaf);
+        ? await (this.editLeafablePath as AsyncPathFor)(previousLeaf)
+        : await (this.leafableSlugPath as AsyncPathFor)(previousLeaf);
       return await this.linkTo(
         path,
         { data: hotkeyDataAttributes("left", { enabled: hotkey }), class: "btn" },
@@ -118,12 +118,11 @@ export const BooksHelper = {
     { hotkey = true, forEdit = false }: { hotkey?: boolean; forEdit?: boolean } = {},
   ): Promise<SafeBuffer> {
     const nextLeaf = (await leaf.next()) as Leaf | null;
-    const book = leaf.association("book").target as Book;
+    const book = await leaf.book;
     if (nextLeaf) {
-      nextLeaf.association("book").target = book;
       const path = forEdit
-        ? (this.editLeafablePath as PathFor)(nextLeaf)
-        : (this.leafableSlugPath as PathFor)(nextLeaf);
+        ? await (this.editLeafablePath as AsyncPathFor)(nextLeaf)
+        : await (this.leafableSlugPath as AsyncPathFor)(nextLeaf);
       return await this.linkTo(
         path,
         {

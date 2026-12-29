@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Tags } from "../../namespaces.js";
 import {
   SafeBuffer,
@@ -5,6 +6,7 @@ import {
   isPlainObject,
   isPresent,
   stringifyKeys,
+  underscore,
 } from "@blazetrails/activesupport";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 
@@ -41,13 +43,14 @@ export class LabelBuilder {
     content ??= new Translator(this.object, this._objectName, methodAndValue, {
       scope: "helpers.label",
     }).translate();
-    content ??= humanize(this._methodName);
+    const methodName = this._methodName.replace(/\b[^\W_]+\b/g, (word) => underscore(word));
+    content ??= humanize(methodName);
 
     return content;
   }
 
   toString(): string {
-    return String(this.translation());
+    return rbObjAsString(this.translation());
   }
 }
 
@@ -103,7 +106,7 @@ export class Label extends Base {
     if (block !== undefined) {
       content = this._templateObject.capture(block, builder);
     } else if (isPresent(this._content)) {
-      content = this._content instanceof SafeBuffer ? this._content : String(this._content);
+      content = this._content instanceof SafeBuffer ? this._content : rbObjAsString(this._content);
     } else {
       content = this.renderComponent(builder);
     }

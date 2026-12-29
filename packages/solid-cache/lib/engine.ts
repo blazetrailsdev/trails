@@ -30,7 +30,7 @@ export class Engine extends TrailsEngine {
   static {
     constSet(SolidCache, "Engine", this);
 
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     this.isolateNamespace(SolidCache);
 

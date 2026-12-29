@@ -139,6 +139,28 @@ type SQLite3ConnectionParameters = SQLite3Config & {
 
 let sqlite3TypeMap: TypeMap | undefined;
 
+/** @perf 5% — CONVERGEABLE sqlite3-column-name-matchers-are-the-rails-regexes */
+const _columnNameMatcher = ((): RegExp => {
+  const id = String.raw`(?:\w+|"(?:[^"]|"")*")`;
+  const col = String.raw`(?:${id}\.)?${id}`;
+  const fn2 = String.raw`\w+\(\s*(?:\*|${col})?\s*\)`;
+  const fn1 = String.raw`\w+\(\s*(?:\*|${col}|${fn2})?\s*\)`;
+  const expr = String.raw`(?:${col}|${fn1})`;
+  const aliased = String.raw`${expr}(?:(?:\s+AS)?\s+${id})?`;
+  return new RegExp(`^${aliased}(?:\\s*,\\s*${aliased})*$`, "i");
+})();
+
+/** @perf 5% — CONVERGEABLE sqlite3-column-name-matchers-are-the-rails-regexes */
+const _columnNameWithOrderMatcher = ((): RegExp => {
+  const id = String.raw`(?:\w+|"(?:[^"]|"")*")`;
+  const col = String.raw`(?:${id}\.)?${id}`;
+  const fn2 = String.raw`\w+\(\s*(?:\*|${col})?\s*\)`;
+  const fn1 = String.raw`\w+\(\s*(?:\*|${col}|${fn2})?\s*\)`;
+  const expr = String.raw`(?:${col}|${fn1})`;
+  const ordered = String.raw`${expr}(?:\s+COLLATE\s+(?:\w+|"\w+"))?(?:\s+ASC|\s+DESC)?(?:\s+NULLS\s+(?:FIRST|LAST))?`;
+  return new RegExp(`^${ordered}(?:\\s*,\\s*${ordered})*$`, "i");
+})();
+
 export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
   static override readonly ADAPTER_NAME = "SQLite";
 
@@ -1138,23 +1160,11 @@ WHERE type = 'table' AND name = ${this.quote(tableName)}
   static readonly VIRTUAL_TABLE_REGEX = /USING\s+(\w+)\s*\((.*)\)/i;
 
   static columnNameMatcher(): RegExp {
-    const id = String.raw`(?:\w+|"(?:[^"]|"")*")`;
-    const col = String.raw`(?:${id}\.)?${id}`;
-    const fn2 = String.raw`\w+\(\s*(?:\*|${col})?\s*\)`;
-    const fn1 = String.raw`\w+\(\s*(?:\*|${col}|${fn2})?\s*\)`;
-    const expr = String.raw`(?:${col}|${fn1})`;
-    const aliased = String.raw`${expr}(?:(?:\s+AS)?\s+${id})?`;
-    return new RegExp(`^${aliased}(?:\\s*,\\s*${aliased})*$`, "i");
+    return _columnNameMatcher;
   }
 
   static columnNameWithOrderMatcher(): RegExp {
-    const id = String.raw`(?:\w+|"(?:[^"]|"")*")`;
-    const col = String.raw`(?:${id}\.)?${id}`;
-    const fn2 = String.raw`\w+\(\s*(?:\*|${col})?\s*\)`;
-    const fn1 = String.raw`\w+\(\s*(?:\*|${col}|${fn2})?\s*\)`;
-    const expr = String.raw`(?:${col}|${fn1})`;
-    const ordered = String.raw`${expr}(?:\s+COLLATE\s+(?:\w+|"\w+"))?(?:\s+ASC|\s+DESC)?(?:\s+NULLS\s+(?:FIRST|LAST))?`;
-    return new RegExp(`^${ordered}(?:\\s*,\\s*${ordered})*$`, "i");
+    return _columnNameWithOrderMatcher;
   }
 
   static override quoteColumnName = quoteColumnName;

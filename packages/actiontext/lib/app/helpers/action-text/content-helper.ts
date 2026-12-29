@@ -14,7 +14,7 @@ type RenderOptions = Record<string, unknown>;
 
 type ViewHost = ContentHelper & {
   prefixPartialPathWithControllerNamespace: boolean;
-  render(options: RenderOptions, locals?: Record<string, unknown>, block?: () => unknown): unknown;
+  render(options: RenderOptions, block?: () => unknown): unknown;
 };
 
 export class ContentHelper {
@@ -77,22 +77,18 @@ export class ContentHelper {
     ).renderAttachmentGalleries(async (attachmentGallery: AttachmentGallery) => {
       return chomp(
         String(
-          await this.render(
-            { layout: attachmentGallery, object: attachmentGallery },
-            undefined,
-            async () => {
-              const html: string[] = [];
-              for (const attachment of await attachmentGallery.attachments()) {
-                attachment!.node.setInnerHtml(
-                  await this.renderActionTextAttachment(attachment!, {
-                    locals: { inGallery: true },
-                  }),
-                );
-                html.push(attachment!.toHtml());
-              }
-              return htmlSafe(html.join(""));
-            },
-          ),
+          await this.render({ layout: attachmentGallery, object: attachmentGallery }, async () => {
+            const html: string[] = [];
+            for (const attachment of await attachmentGallery.attachments()) {
+              attachment!.node.setInnerHtml(
+                await this.renderActionTextAttachment(attachment!, {
+                  locals: { inGallery: true },
+                }),
+              );
+              html.push(attachment!.toHtml());
+            }
+            return htmlSafe(html.join(""));
+          }),
         ),
       );
     });

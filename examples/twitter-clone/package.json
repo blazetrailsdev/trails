@@ -8,6 +8,7 @@
     "build": "trails build --no-check",
     "pretest": "trails build --no-check",
     "test": "vitest run",
+    "typecheck": "trails build --no-check && trails-tsc --schema db/schema.ts --noEmit",
     "trails": "trails",
     "dev": "trails server",
     "start": "trails server",

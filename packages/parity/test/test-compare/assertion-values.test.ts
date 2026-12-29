@@ -566,4 +566,20 @@ describe("assertionValueMismatch", () => {
       ),
     ).not.toBeNull();
   });
+
+  it("reads Symbol.for as the Ruby Symbol and never as the String", () => {
+    const compare = (rails: string, trails: string) =>
+      assertionValueMismatch(["assert_equal"], [rails], ["toBe"], [trails], false);
+    expect(compare("y:foo", "y:foo")).toBeNull();
+    expect(compare("y:author_name", "y:author_name")).toBeNull();
+    expect(compare("s:foo", "y:foo")).not.toBeNull();
+    expect(compare("y:foo", "y:bar")).not.toBeNull();
+  });
+
+  it("keeps matching a bare or colon-kept string against a Ruby Symbol", () => {
+    const compare = (rails: string, trails: string) =>
+      assertionValueMismatch(["assert_equal"], [rails], ["toBe"], [trails], false);
+    expect(compare("y:foo", "s:foo")).toBeNull();
+    expect(compare("y:foo", "s::foo")).toBeNull();
+  });
 });

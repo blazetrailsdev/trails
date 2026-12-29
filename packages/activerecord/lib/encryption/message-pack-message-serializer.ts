@@ -2,7 +2,7 @@ import "../constants.message-pack-message-serializer.generated.js";
 import { MessagePack } from "@blazetrails/activesupport/message-pack";
 import { isPlainObject } from "@blazetrails/activesupport";
 import type { Bytes } from "@blazetrails/ruby-compat/fs-adapter";
-import { transformValues, type Hash } from "@blazetrails/ruby-compat/hash";
+import { Hash, transformValues } from "@blazetrails/ruby-compat/hash";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Message } from "./message.js";
 import { Properties } from "./properties.js";
@@ -51,7 +51,10 @@ export class MessagePackMessageSerializer implements MessageSerializerLike {
     this.validateMessageDataFormat(data, level);
     return new Message({
       payload: data["p"] as string,
-      headers: this.parseProperties(data["h"] as Record<string, unknown> | null, level),
+      headers: this.parseProperties(
+        data["h"] as Hash<string, unknown> | Record<string, unknown> | null,
+        level,
+      ),
     });
   }
 
@@ -71,11 +74,11 @@ export class MessagePackMessageSerializer implements MessageSerializerLike {
 
   /** @internal */
   private parseProperties(
-    headers: Record<string, unknown> | null | undefined,
+    headers: Hash<string, unknown> | Record<string, unknown> | null | undefined,
     level: number,
   ): Properties {
     const properties = new Properties();
-    for (const [key, value] of Object.entries(headers ?? {})) {
+    for (const [key, value] of headers instanceof Hash ? headers : Object.entries(headers ?? {})) {
       properties.set(key, isPlainObject(value) ? this.hashToMessage(value, level + 1) : value);
     }
     return properties;

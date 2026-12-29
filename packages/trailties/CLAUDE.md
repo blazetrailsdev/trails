@@ -366,7 +366,7 @@ application's `config.ts` is not an engine's root: that is a framework engine
 bundled into the application, whose `called_from` is the bundle's own
 directory, and `findRoot` answers `called_from` itself, so the engine does not
 claim the application's `config/routes.ts`. An engine registers with
-`Engine.register(this, import.meta.dirname)`, the `called_from` Rails reads off
+`Engine.register(this, import.meta.url)`, the `called_from` Rails reads off
 `caller_locations` (`engine.rb:353-365`). A per-engine `findRoot` override was
 rejected because every package-shipped engine would carry the same one.
 
@@ -503,10 +503,9 @@ mechanism"; its cross-table rules and
   defined is read off the receiver, and any other name it answers is handed to
   `methodMissing`, which re-sends after a reload (`lazy_route_set.rb:136-162`).
   A class that includes the generated module gets the same trap above its own
-  prototype, spliced in once by the module's `included` hook, so a view rendered
-  before the routes load still answers `userPath`. A class that gets the
-  helpers through another module gets no trap, filed as
-  `lazy-url-helpers-trap-through-an-including-module`. Both arms act only on a
+  prototype, spliced in once by the module's `appended` hook, which also fires
+  for a class that gets the helpers through another module, so a view rendered
+  before the routes load still answers `userPath`. Both arms act only on a
   name ending in `Path` or `Url`, Rails' `end_with?("_path", "_url")` guard.
 - `RoutesReloader#execute_unless_loaded` runs synchronously because ESM has
   no synchronous `load`. `set_routes_reloader_hook`, `reload_routes!` and the

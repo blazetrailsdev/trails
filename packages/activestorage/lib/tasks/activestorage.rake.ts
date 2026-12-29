@@ -25,7 +25,7 @@ await DSL.namespace("active-storage", async () => {
     block(async () => {
       setEnv(
         "MIGRATIONS_PATH",
-        new Pathname(File.join(import.meta.dirname, "..", "db", "update-migrate"))
+        new Pathname(File.join(Engine.instance().root()!, "lib", "db", "update-migrate"))
           .relativePathFrom(Engine.instance().root()!)
           .toString(),
       );

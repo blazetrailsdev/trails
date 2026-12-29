@@ -18,8 +18,17 @@ const see = (text) => page.getByText(text, { exact: true }).waitFor();
 const heading = (name) => page.getByRole("heading", { name, exact: true }).waitFor();
 
 try {
-  await page.goto(`${base}/inertia-example`);
-  await page.getByAltText("Inertia logo").waitFor();
+  // `bin/trails build --watch` may still be rebuilding the layout that
+  // `inertia:install` edited: the first request after it has to show it.
+  for (let tries = 1; ; tries++) {
+    await page.goto(`${base}/inertia-example`);
+    try {
+      await page.getByAltText("Inertia logo").waitFor({ timeout: 10_000 });
+      break;
+    } catch (error) {
+      if (tries === 6) throw error;
+    }
+  }
   await page.getByText("Trails version:").waitFor();
 
   await page.goto(`${base}/notes`);

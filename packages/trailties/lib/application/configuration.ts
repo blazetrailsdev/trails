@@ -56,6 +56,7 @@ export type SslOptions = {
 };
 type WeekDay =
   ":sunday" | ":monday" | ":tuesday" | ":wednesday" | ":thursday" | ":friday" | ":saturday";
+type Host = string | RegExp | IPAddr | ((host: string) => boolean);
 type LogLevel = "debug" | "info" | "warn" | "error" | "fatal" | "unknown";
 
 /**
@@ -65,7 +66,7 @@ type LogLevel = "debug" | "info" | "warn" | "error" | "fatal" | "unknown";
 function _toPlainObject(object: unknown): unknown {
   if (Array.isArray(object)) return object.map(_toPlainObject);
   if (!(object instanceof Map)) return object;
-  return Object.fromEntries([...object].map(([k, v]) => [String(k), _toPlainObject(v)]));
+  return Object.fromEntries([...object].map(([k, v]) => [rbObjAsString(k), _toPlainObject(v)]));
 }
 
 export class Configuration extends EngineConfiguration {
@@ -86,7 +87,7 @@ export class Configuration extends EngineConfiguration {
   filterRedirect: Array<string | RegExp> = [];
   precompileFilterParameters: boolean | null = null;
   helpersPaths: string[] = [];
-  hosts: Array<string | RegExp | IPAddr | ((host: string) => boolean)> = Trails.env.isDevelopment()
+  private _hosts: Host[] | Host | null = Trails.env.isDevelopment()
     ? [
         ...HostAuthorization.ALLOWED_HOSTS_IN_DEVELOPMENT,
         ...stringSplit(String(ENV["TRAILS_DEVELOPMENT_HOSTS"] ?? ""), ",").map((host) =>
@@ -94,6 +95,14 @@ export class Configuration extends EngineConfiguration {
         ),
       ]
     : [];
+  get hosts(): Host[] {
+    return this._hosts as Host[];
+  }
+
+  set hosts(value: Host[] | Host | null) {
+    this._hosts = value;
+  }
+
   hostAuthorization: Record<string, unknown> = {};
   publicFileServer: PublicFileServer;
   assumeSsl = false;

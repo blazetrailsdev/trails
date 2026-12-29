@@ -77,8 +77,12 @@ const redGates = (report: BumpReport) => report.gates.filter((g) => g.candidate 
 
 /**
  * The lines a one-PR bump would change: the port of upstream's own diff, each
- * seed row's re-pin and each red gate's fix. It gives 964 for zeitwerk v2.7.3
- * (trails#10621 changed 1,028) and 2,550 for v2.8.1 (trails#11429, 2,194).
+ * seed row's re-pin and each red gate's fix. Against the lines each PR changed
+ * outside `*.lock.json` and the generated locales, it gives 964 for zeitwerk
+ * v2.7.3 (trails#10621, 1,028), 2,550 for zeitwerk v2.8.1 (trails#11429, 2,194)
+ * and 213 for devise-i18n v1.16.1 (trails#11819, 773). The last is 3.6 times
+ * too low: the bump's views and tests are outside the lib path a report
+ * measures. `labelOf` calls that one empty, so it does not test the weights.
  */
 export function estimatedLines(report: BumpReport): number {
   return report.packages.reduce(

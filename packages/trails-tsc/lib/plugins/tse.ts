@@ -3,12 +3,15 @@ import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import {
   decodeLineMappings,
   awaitFlowReads,
+  awaitedValue,
+  INSERTIONS,
   emitSteps,
   BLOCK_MARK,
   parse,
   parseLocalsSignature,
   LocalsSignatureError,
   YIELD_EXPR_RE,
+  type Awaits,
   type TseAst,
   type LocalEntry,
   type LineMapping,
@@ -51,15 +54,16 @@ type EmittedLine = [code: string, node: TseAst["nodes"][number], source?: TseAst
 
 function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] {
   const lines: EmittedLine[] = [];
-  for (const { node, source, bufRef, awaits, suffix } of emitSteps(
+  for (const { node, source, bufRef, awaits, prefix, suffix, result } of emitSteps(
     nodes,
     "context.outputBuffer",
     true,
   )) {
     if (node.kind === "blockExpr") {
-      lines.push([`  ${bufRef}.append(${awaits ? "await (" : ""}${node.value.trim()}`, node]);
+      lines.push([`  ${prefix ?? `${bufRef}.append(`}${node.value.trim()}`, node, source]);
     } else if (suffix !== undefined) {
-      lines.push([`  ${node.value.trim().replace(/;\s*$/, "")}${suffix}`, node]);
+      const append = result === undefined ? "" : ` ${bufRef}.append(${result}); }`;
+      lines.push([`  ${node.value.trim().replace(/;\s*$/, "")}${suffix}${append}`, node, source]);
     } else {
       lines.push([emitNode(node, bufRef, awaits, escapeIgnore), node, source]);
     }
@@ -68,16 +72,29 @@ function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] 
 }
 
 function insertionRuns(source: string, emitted: string): [srcCol: number, genCol: number][] {
+  const verbatim = source.trim() === "" ? -1 : emitted.indexOf(source.trim());
+  if (verbatim > 0) {
+    const start = source.length - source.trimStart().length;
+    return [
+      [start, verbatim],
+      [source.trimEnd().length, emitted.length],
+    ];
+  }
   const runs: [number, number][] = [];
   let i = 0;
   let inRun = false;
   for (let j = 0; j < emitted.length;) {
-    const inserted = ["await ", "async "].find(
+    const inserted = INSERTIONS.find(
       (word) => emitted.startsWith(word, j) && !source.startsWith(word, i),
     );
     if (inserted !== undefined) {
       inRun = false;
       j += inserted.length;
+      continue;
+    }
+    if (source.startsWith("await ", i) && !emitted.startsWith("await ", j)) {
+      inRun = false;
+      i += "await ".length;
       continue;
     }
     if (!inRun) runs.push([i, j]);
@@ -141,7 +158,8 @@ function lineMappings(
   const arg = (yielded?.[1] ?? yielded?.[2] ?? "").trim();
   const anchor = yielded === null ? value.split("\n")[0] : arg || "context.yield";
   const emitted =
-    /^\s*(?:(?:_ob|context\.outputBuffer)\.\w+\((?:await \()?)?/u.exec(pieces[0])?.[0].length ?? 0;
+    /^\s*(?:(?:_ob|context\.outputBuffer)\.\w+\((?:await \(|\(_tseV = \()?)?/u.exec(pieces[0])?.[0]
+      .length ?? 0;
   const at = node.kind === "text" ? 0 : pieces[0].indexOf(anchor, emitted);
   const srcCol = valueCol + (yielded !== null && arg !== "" ? value.indexOf(arg) : 0);
   const valueLines = value.split("\n");
@@ -192,17 +210,17 @@ function embeddedYields(value: string): string {
 function emitNode(
   node: TseAst["nodes"][number],
   bufRef: string,
-  awaits: boolean,
+  awaits: Awaits,
   escapeIgnore: boolean,
 ): string {
   if (node.kind !== "text") node = { ...node, value: node.value.trim() };
-  const value = (expr: string): string => (awaits ? `await (${awaitFlowReads(expr)})` : expr);
+  const value = (expr: string): string => awaitedValue(expr, awaits);
   switch (node.kind) {
     case "text":
       return `  ${bufRef}.safeAppend(${JSON.stringify(node.value)});`;
     case "code": {
       const t = node.value.trimEnd();
-      const needsSemi = !(t.endsWith(";") || t.endsWith("{") || t.endsWith("}"));
+      const needsSemi = !(node.continues || t.endsWith(";") || t.endsWith("{") || t.endsWith("}"));
       return `  ${awaits ? awaitFlowReads(node.value) : node.value}${needsSemi ? ";" : ""}`;
     }
     case "expr":
@@ -252,7 +270,7 @@ function buildPreamble(
     "  raw(value: unknown): SafeString;",
     "  yield(section?: string): SafeString;",
     "  contentFor(name: string, callback: () => unknown): Promise<SafeString | null>;",
-    "  render<O extends object = {}>(options?: O extends { partial: unknown } ? never : O, locals?: Record<string, unknown>, block?: () => unknown): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
+    "  render<O extends object = {}>(options?: O extends { partial: unknown } ? never : O, locals?: Record<string, unknown> | (() => unknown), block?: () => unknown): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
     "  render<P extends string, C = undefined>(options: { partial: P; collection?: C; as?: string; spacerTemplate?: string; cached?: unknown } & (",
     "    [C] extends [undefined] ? P extends keyof TemplateRegistry",
     "      ? {} extends TemplateLocals<TemplateRegistry[P]>",
@@ -289,7 +307,6 @@ export interface HandlerTemplate {
   handler: object;
   type?: unknown;
   format?: string | null;
-  shortIdentifier?: string | null;
 }
 
 export function tseHandlerScope(
@@ -304,10 +321,11 @@ export function tseHandlerScope(
       template.format != null && ctor.escapeIgnoreList.some((type) => rbEqual(type, template.type)),
     trim: ctor.tseTrimMode === "-",
   };
-  if (template.format === ":html" && template.shortIdentifier) {
-    const id = template.shortIdentifier;
-    options.preamble = `if (__view.annotateRenderedViewWithFilenames) _ob.safeAppend(${JSON.stringify(`<!-- BEGIN ${id}\n-->`)});`;
-    options.postamble = `if (__view.annotateRenderedViewWithFilenames) _ob.safeAppend(${JSON.stringify(`<!-- END ${id} -->`)});`;
+  if (template.format === ":html") {
+    options.preamble =
+      'if (__view.annotateRenderedViewWithFilenames) _ob.safeAppend("<!-- BEGIN " + __shortIdentifier + "\\n-->");';
+    options.postamble =
+      'if (__view.annotateRenderedViewWithFilenames) _ob.safeAppend("<!-- END " + __shortIdentifier + " -->");';
   }
   return options;
 }
@@ -319,7 +337,8 @@ export function virtualizeTse(source: string, scope?: TseScope): string {
 export function virtualizeTseWithDeltas(source: string, scope?: TseScope): VirtualizeTseResult {
   const ast = parse(source, scope?.trim !== false);
   ast.localsSignature ??= scope?.localsSignature ?? null;
-  const locals = ast.localsSignature === null ? [] : parseLocalsSignature(ast.localsSignature);
+  const locals =
+    ast.localsSignature === null ? [] : parseLocalsSignature(ast.localsSignature, ast.localsLine);
   const localsType = localsParamType(ast, locals);
   const needsNoExtraKeys = localsType.includes("NoExtraKeys");
   const emitted = emitNodes(ast.nodes, scope?.escapeIgnore === true);
@@ -329,7 +348,7 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
     buildPreamble(
       needsNoExtraKeys,
       scope !== undefined,
-      ast.nodes.some((node) => node.kind === "blockExpr"),
+      body.some((code) => code.includes(`${BLOCK_MARK}(`)),
     ),
   ];
   if (scope !== undefined) {
@@ -341,6 +360,7 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
     "  context: RenderContext,",
     `  localAssigns: ${localsType},`,
     "  __block?: (...name: [] | [string]) => unknown,",
+    "  __shortIdentifier?: string,",
     "): Promise<SafeString> {",
     "  void context; void localAssigns;",
     "  const __view = context;",
@@ -398,7 +418,7 @@ function scopeLines(
   );
   return [
     "  const __own: Record<string, unknown> = Object.create(null);",
-    `  const __lookup = (name: string, guarded = false): any => { for (const scope of [...${scopes}, __own, globalThis] as object[]) if (scope === localAssigns ? __keys(localAssigns).includes(name) : name in scope) { const value: unknown = scope === localAssigns ? __hashAref(localAssigns, name) : Reflect.get(scope, name); return scope === this && typeof value === "function" ? value.bind(this) : value; } if (guarded) return undefined; const error = new ReferenceError(name + " is not defined"); (Error as { captureStackTrace?: (target: object, frame: unknown) => void }).captureStackTrace?.(error, __lookup); throw error; };`,
+    `  const __lookup = (() => { const __scopes = [...${scopes}, __own, globalThis] as object[]; const __plain = Object.getPrototypeOf(localAssigns) === Object.prototype; const __bound = new Map<string, [unknown, unknown]>(); const __lookup = (name: string, guarded = false): any => { for (let i = 0; i < __scopes.length; i++) { const scope = __scopes[i]; if (name === "Date" && scope === TopLevel) continue; if (scope === localAssigns ? (__plain ? Object.hasOwn(localAssigns, name) : __keys(localAssigns).includes(name)) : name in scope) { const value: unknown = scope === localAssigns ? (__plain ? (localAssigns as Record<string, unknown>)[name] : __hashAref(localAssigns, name)) : Reflect.get(scope, name); if (scope !== this || typeof value !== "function") return value; const hit = __bound.get(name); if (hit !== undefined && hit[0] === value) return hit[1]; const bound: unknown = value.bind(this); __bound.set(name, [value, bound]); return bound; } } if (guarded) return undefined; const error = new ReferenceError(name + " is not defined"); (Error as { captureStackTrace?: (target: object, frame: unknown) => void }).captureStackTrace?.(error, __lookup); throw error; }; return __lookup; })();`,
     `  const __assign = (name: string, value: unknown): any => { for (const scope of ${scopes} as object[]) if (name in scope) { Reflect.set(scope, name, value); return value; } __own[name] = value; return value; }; void __assign;`,
     "  const __sink: any = new Proxy({}, { set: (_target, name, value) => (__assign(name as string, value), true) }); void __sink;",
     ...free.map((name) => {
@@ -478,6 +498,8 @@ function scopeTypes(scope: TseScope, localsKnown: boolean): string[] {
     '    ? RenderContext["render"]',
     "  : K extends keyof View",
     "    ? Bare<View[K]>",
+    '    : K extends "Date"',
+    '      ? (typeof globalThis)["Date"]',
     "    : K extends keyof typeof TopLevel",
     "      ? NonNullable<(typeof TopLevel)[K]>",
     "    : K extends keyof ConstantTable",
@@ -500,8 +522,6 @@ export function shimScope(shim: string): TseScope | undefined {
 
 const INJECTED: Record<string, string> = {
   htmlSafe: 'import { htmlSafe } from "@blazetrails/activesupport";',
-  isPresent: 'import { isPresent } from "@blazetrails/activesupport";',
-  presence: 'import { presence } from "@blazetrails/activesupport";',
   Tryable: 'import { Tryable } from "@blazetrails/activesupport";',
   RubyCompat: 'import * as RubyCompat from "@blazetrails/ruby-compat";',
   ArgumentError: 'import { ArgumentError } from "@blazetrails/ruby-compat";',
@@ -523,6 +543,7 @@ const UNDECLARABLE = new Set([
   "__block",
   "localAssigns",
   "__view",
+  "__shortIdentifier",
   "__lookup",
   "__assign",
   "__own",

@@ -12,7 +12,7 @@
     <span class="flex-item-no-shrink">▸</span>
     <%= linkTo(book.title, bookSlugPath(book)) %>
     <span class="flex-item-no-shrink">▸</span>
-    <%= await formWith({ model: [book, leaf], url: leafablePath(leaf), class: "flex align-center gap-half", format: "html" }, (form) => { %>
+    <%= await formWith({ model: [book, leaf], url: await leafablePath(leaf), class: "flex align-center gap-half", format: "html" }, (form) => { %>
       <strong class="min-width"><%= form.textField("title", { form: "leafable-editor", class: "input full-width", autocomplete: "off" }) %></strong>
     <% }) %>
   </div>

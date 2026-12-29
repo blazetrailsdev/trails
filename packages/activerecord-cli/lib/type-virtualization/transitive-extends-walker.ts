@@ -7,6 +7,11 @@ import {
   stateMachineClasses,
   type InheritedStateMachines,
 } from "./state-machines.js";
+import {
+  readUrlHelpersIncluded,
+  ROUTES_AUGMENTATION,
+  type UrlHelpersIncluded,
+} from "./url-helpers-included.js";
 import { readConstantTable, type ConstantTableRows } from "./constant-table.js";
 
 export interface WalkerResult {
@@ -17,6 +22,7 @@ export interface WalkerResult {
   superKeys: Map<string, string>;
   mailerKeys: Set<string>;
   constantTable?: ConstantTableRows;
+  urlHelpersIncluded?: UrlHelpersIncluded;
 }
 
 export function classKey(fileName: string, className: string): string {
@@ -53,10 +59,13 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const mailerSuperKeys = new Map<string, string>();
     const mailerMemo = new Map<Symbol, boolean>();
     let constantTable: ConstantTableRows | undefined;
+    let urlHelpersIncluded: UrlHelpersIncluded | undefined;
 
     for (const fileName of program.getSourceFileNames()) {
       const sf = program.getSourceFile(fileName);
       if (sf && sf.isDeclarationFile) constantTable = readConstantTable(sf, constantTable);
+      if (sf && ROUTES_AUGMENTATION.test(fileName))
+        urlHelpersIncluded = readUrlHelpersIncluded(sf, urlHelpersIncluded);
       if (!sf || sf.isDeclarationFile) continue;
       const defaults = new Set<string>();
       sf.forEachChild((node) => {
@@ -113,6 +122,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       superKeys,
       mailerKeys: new Set(mailerSuperKeys.keys()),
       constantTable,
+      urlHelpersIncluded,
       inheritedStateMachines: inheritedStateMachines(
         usesStateMachines ? superKeys : new Map(),
         (fileName) => {

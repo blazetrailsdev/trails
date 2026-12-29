@@ -2,13 +2,14 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { assertNot } from "@blazetrails/activesupport/testing/assertions";
 import { ConnectionHandler } from "../../../lib/connection-adapters/abstract/connection-handler.js";
 import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
-import { ambientPoolConfiguration } from "../../support/test-adapter.js";
+import { Base } from "../../../lib/base.js";
 import { inMemoryDb } from "../../support/adapter-helper.js";
 
 describe.skipIf(inMemoryDb())("ConnectionHandlersMultiPoolConfigTest", () => {
   let handler: ConnectionHandler;
 
-  const primaryConfig = () => new HashConfig("default_env", "primary", ambientPoolConfiguration());
+  const primaryConfig = () =>
+    new HashConfig("default_env", "primary", Base.connectionPool().dbConfig.configurationHash);
 
   beforeEach(() => {
     handler = new ConnectionHandler();

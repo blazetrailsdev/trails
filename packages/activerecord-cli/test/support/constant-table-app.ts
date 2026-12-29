@@ -9,11 +9,15 @@ export const MODELS: Record<string, [string, string]> = {
   "Admin::Comment": ["app/models/admin/comment.ts", "Comment"],
   "Admin::Post": ["app/models/admin/post.ts", "Post"],
   Settings: ["app/models/settings.ts", "Settings"],
+  Upload: ["app/models/upload.ts", "Upload"],
   "Admin::Note": ["app/models/admin/note.ts", "Note"],
 };
 
 const BODIES: Record<string, string> = {
   "Admin::Post":
+    '    this.hasOne("banner", { through: "avatar", source: "image" });\n' +
+    '    this.hasOne("avatar", { through: "author", source: "upload" });\n' +
+    '    this.hasOne("reviewer", { through: "author", source: "upload", className: "::User" });\n' +
     '    this.hasMany("comments");\n' +
     '    this.belongsTo("user");\n' +
     '    this.belongsTo("author", { className: "::User" });\n' +

@@ -55,9 +55,9 @@ export class ClassLoader {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  symbolize(sym: string): string {
+  symbolize(sym: string): symbol {
     this.symbol();
-    return `:${sym}`;
+    return Symbol.for(sym);
   }
 
   /** @internal */
@@ -161,7 +161,7 @@ export class Restricted extends ClassLoader {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  override symbolize(sym: string): string {
+  override symbolize(sym: string): symbol {
     if (this.symbols.length === 0) return super.symbolize(sym);
 
     if (this.symbols.includes(sym)) {

@@ -1,7 +1,6 @@
 import { hashAref, hashAset, hashDelete, keys } from "@blazetrails/ruby-compat/hash";
 import { classModule, extend, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { isPlainHash, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 export const ClassMethods = {
   stringifyKeysRecursivelyBang(object: unknown): void {
@@ -19,7 +18,7 @@ export const ClassMethods = {
       extend(hash, StringifyKeys);
     keys<unknown>(hash as Map<unknown, unknown>).forEach((k) => {
       this.stringifyKeysRecursivelyBang(hashAref(hash, k));
-      hashAset(hash, isSymbol(k) ? symbolToS(k) : rbObjAsString(k), hashDelete(hash, k));
+      hashAset(hash, rbObjAsString(k), hashDelete(hash, k));
     });
     return hash;
   },

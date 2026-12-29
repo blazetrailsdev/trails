@@ -22,6 +22,17 @@ import {
   VerificationError,
 } from "../lib/jwt.js";
 
+describe("JWT.encode with a Symbol in the payload", () => {
+  it("writes it by its name", () => {
+    const admin = Symbol.for("admin");
+    const token = JWT.encode({ role: admin, scopes: [admin] }, "secret", "HS256");
+    expect(JWT.decode(token, "secret", true, { algorithm: "HS256" })[0]).toEqual({
+      role: "admin",
+      scopes: ["admin"],
+    });
+  });
+});
+
 describe("JWT.encode ES256", () => {
   it("produces a token whose signature verifies against the key", () => {
     const key = OpenSSL.PKey.read(

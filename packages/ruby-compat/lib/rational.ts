@@ -8,8 +8,7 @@ import { ArgumentError } from "./argument-error.js";
 import { classpaths, TopLevel } from "./classpath.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { FrozenError } from "./frozen-error.js";
-import { warn } from "./kernel-warn.js";
-import { rbIntegerTypeP } from "./numeric.js";
+import { numericPow, rbIntegerTypeP } from "./numeric.js";
 import { rbModDefineMethod } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric } from "./numeric-class.js";
 import {
@@ -74,6 +73,44 @@ function floatToR(x: number | bigint): { numerator: bigint; denominator: bigint 
 }
 
 /**
+ * @noRailsEquivalent PERMANENT
+ * @perf 2.2x — PERMANENT
+ */
+let noReduce = false;
+
+/** @internal `vendor/ruby/v3.3.11/rational.c:506` `f_rational_new_no_reduce2`, for
+ * a pair already in lowest terms. */
+function fRationalNewNoReduce2(klass: typeof Rational, x: bigint, y: bigint): Rational {
+  noReduce = true;
+  return new klass(x, y);
+}
+
+/** @internal `vendor/ruby/v3.3.11/rational.c:794` `f_muldiv`. */
+function fMuldiv(
+  self: Rational,
+  anum: bigint,
+  aden: bigint,
+  bnum: bigint,
+  bden: bigint,
+  k: "*" | "/",
+): Rational {
+  if (k === "/") {
+    if (bnum < 0n) {
+      anum = -anum;
+      bnum = -bnum;
+    }
+    const t = bnum;
+    bnum = bden;
+    bden = t;
+  }
+  const g1 = iGcd(anum, bden);
+  const g2 = iGcd(aden, bnum);
+  const num = (anum / g1) * (bnum / g2);
+  const den = (aden / g2) * (bden / g1);
+  return fRationalNewNoReduce2(self.constructor as typeof Rational, num, den);
+}
+
+/**
  * Ruby's `Rational` (`vendor/ruby/v3.3.11/rational.c`), as much of it as its callers
  * need: the constructor canonicalizes to lowest terms
  * (`vendor/ruby/v3.3.11/rational.c:481` `nurat_s_canonicalize_internal`), `+` adds an
@@ -128,6 +165,11 @@ export class Rational extends rbCNumeric {
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
   constructor(num: number | bigint, den: number | bigint) {
     super();
+    if (noReduce) {
+      noReduce = false;
+      [this.numerator, this.denominator] = nuratCanonicalize(num as bigint, den as bigint);
+      return;
+    }
     const a = floatToR(num);
     const b = floatToR(den);
     let n = a.numerator * b.denominator;
@@ -172,7 +214,11 @@ export class Rational extends rbCNumeric {
         this.denominator * other.denominator,
       );
     }
-    return new Rational(this.numerator + BigInt(other) * this.denominator, this.denominator);
+    return fRationalNewNoReduce2(
+      this.constructor as typeof Rational,
+      this.numerator + BigInt(other) * this.denominator,
+      this.denominator,
+    );
   }
 
   /** `vendor/ruby/v3.3.11/rational.c:765` `rb_rational_minus` (`Rational#-`), for the
@@ -185,7 +231,11 @@ export class Rational extends rbCNumeric {
         this.denominator * other.denominator,
       );
     }
-    return new Rational(this.numerator - BigInt(other) * this.denominator, this.denominator);
+    return fRationalNewNoReduce2(
+      this.constructor as typeof Rational,
+      this.numerator - BigInt(other) * this.denominator,
+      this.denominator,
+    );
   }
 
   /** `vendor/ruby/v3.3.11/rational.c:1128` `nurat_eqeq_p` (`Rational#==`). A Float
@@ -222,16 +272,16 @@ export class Rational extends rbCNumeric {
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
   mul(other: number | bigint | Rational): Rational {
     if (other instanceof Rational) {
-      const g1 = iGcd(this.numerator, other.denominator);
-      const g2 = iGcd(other.numerator, this.denominator);
-      return new Rational(
-        (this.numerator / g1) * (other.numerator / g2),
-        (this.denominator / g2) * (other.denominator / g1),
+      return fMuldiv(
+        this,
+        this.numerator,
+        this.denominator,
+        other.numerator,
+        other.denominator,
+        "*",
       );
     }
-    const o = BigInt(other);
-    const g = iGcd(o, this.denominator);
-    return new Rational(this.numerator * (o / g), this.denominator / g);
+    return fMuldiv(this, this.numerator, this.denominator, BigInt(other), 1n, "*");
   }
 
   /** `vendor/ruby/v3.3.11/rational.c:903` `rb_rational_div` (`Rational#/`), for an
@@ -239,11 +289,26 @@ export class Rational extends rbCNumeric {
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
   quo(other: number | bigint | Rational): Rational {
     if (other instanceof Rational) {
-      return new Rational(this.numerator * other.denominator, this.denominator * other.numerator);
+      if (other.numerator === 0n) throw new ZeroDivisionError("divided by 0");
+      if (this.numerator === 1n && this.denominator === 1n) {
+        return fRationalNewNoReduce2(
+          this.constructor as typeof Rational,
+          other.denominator,
+          other.numerator,
+        );
+      }
+      return fMuldiv(
+        this,
+        this.numerator,
+        this.denominator,
+        other.numerator,
+        other.denominator,
+        "/",
+      );
     }
     const o = BigInt(other);
-    const g = iGcd(this.numerator, o);
-    return new Rational(this.numerator / g, this.denominator * (o / g));
+    if (o === 0n) throw new ZeroDivisionError("divided by 0");
+    return fMuldiv(this, this.numerator, this.denominator, o, 1n, "/");
   }
 
   /** `vendor/ruby/v3.3.11/numeric.c:828` `num_zero_p` (`Rational#zero?`, inherited from
@@ -528,45 +593,6 @@ function skipWs(str: string, s: number, e: number): number {
 }
 
 const FIXNUM_MAX = 2n ** 62n - 1n;
-const SQRT_LONG_MAX = 3037000499n;
-
-/**
- * @internal `f_expt10` (`vendor/ruby/v3.3.11/rational.c:169`), `rb_int_pow(10, x)`:
- * `int_pow` (`numeric.c:4454-4491`) squares while `FIT_SQRT_LONG`, and hands the
- * rest to `rb_big_pow` (`bignum.c:6297-6309`), which answers a Float once
- * `xbits * yy` passes `BIGLEN_LIMIT`.
- */
-function fExpt10(n: bigint): bigint | number {
-  let x = 10n;
-  let y = n;
-  let z = 1n;
-  if (y === 0n) return 1n;
-  if (y === 1n) return x;
-  if (y % 2n === 1n) z = x;
-  y -= y % 2n;
-  do {
-    while (y % 2n === 0n) {
-      if (x >= SQRT_LONG_MAX) return bigPow(x, y, z);
-      x = x * x;
-      y >>= 1n;
-    }
-    if (x * z > FIXNUM_MAX) return bigPow(x, y, z);
-    z = x * z;
-  } while (--y);
-  return z;
-}
-
-/** @internal `vendor/ruby/v3.3.11/numeric.c:4485-4490`, `int_pow`'s `bignum:` arm
- * over `rb_big_pow`'s `BIGLEN_LIMIT` check (`bignum.c:6297-6309`). */
-function bigPow(x: bigint, yy: bigint, z: bigint): bigint | number {
-  const xbits = BigInt(x.toString(2).length);
-  if (xbits * yy > 32n * 1024n * 1024n) {
-    warn("in a**b, b may be too big", { uplevel: 0 });
-    return Infinity;
-  }
-  const v = x ** yy;
-  return z !== 1n ? z * v : v;
-}
 
 /** @internal `vendor/ruby/v3.3.11/rational.c:2406` `parse_rat`, strict and raising. */
 function parseRat(str: string): Rational | number | null {
@@ -597,16 +623,17 @@ function parseRat(str: string): Rational | number | null {
 
   if (nexp !== 0n) {
     if (nexp < 0n) {
-      const mul = nexp >= -FIXNUM_MAX - 1n && nexp <= FIXNUM_MAX ? fExpt10(-nexp) : Infinity;
-      if (typeof mul !== "number") {
-        num = num * mul;
+      const mul =
+        nexp >= -FIXNUM_MAX - 1n && nexp <= FIXNUM_MAX ? numericPow(10n, -nexp) : Infinity;
+      if (rbIntegerTypeP(mul)) {
+        num = num * BigInt(mul);
       } else {
         return sign === "-" ? -Infinity : Infinity;
       }
     } else {
-      const div = nexp >= -FIXNUM_MAX - 1n && nexp <= FIXNUM_MAX ? fExpt10(nexp) : Infinity;
-      if (typeof div !== "number") {
-        den = den * div;
+      const div = nexp >= -FIXNUM_MAX - 1n && nexp <= FIXNUM_MAX ? numericPow(10n, nexp) : Infinity;
+      if (rbIntegerTypeP(div)) {
+        den = den * BigInt(div);
       } else {
         return sign === "-" ? -0.0 : +0.0;
       }

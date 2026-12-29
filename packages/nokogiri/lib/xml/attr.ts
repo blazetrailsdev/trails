@@ -1,9 +1,17 @@
 import type { XmlAttribute as LibXmlAttribute } from "libxml2-wasm";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { Nokogiri, XML } from "../namespaces.js";
 import type { Document } from "./document.js";
-import { Node, nokoXmlDocumentPinNode } from "./node.js";
+import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
+
+export interface Attr {
+  get name(): string;
+  set name(newName: string);
+  get nodeName(): string;
+  set nodeName(newName: string);
+}
 
 export class Attr extends Node {
   /**
@@ -12,20 +20,26 @@ export class Attr extends Node {
    */
   declare readonly _node: LibXmlAttribute;
 
-  get name(): string {
-    return this._node.name;
-  }
+  constructor(document: Document, name: string, block?: (node: Attr) => void) {
+    if (!((document as unknown) instanceof XML.Document)) {
+      throw new ArgumentError("parameter must be a Nokogiri::XML::Document");
+    }
 
-  set name(newName: string) {
-    super.name = newName;
-  }
+    nokoXmlDocumentUnwrap(document);
 
-  get nodeName(): string {
-    return this._node.name;
+    const libxml = Nokogiri.LibXml2!;
+    const node = libxml.xmlNewDocProp(document.pointerId, stringValueCStr(name), null);
+
+    nokoXmlDocumentPinNode(node);
+
+    super(libxml.createNode(node), document);
+    document.decorate(this);
+
+    if (block) block(this);
   }
 
   get content(): string {
-    return this._node.value;
+    return super.content;
   }
 
   set content(value: string | null) {
@@ -61,7 +75,10 @@ export class Attr extends Node {
       if (value.length === 0) {
         libxml.xmlNodeSetContent(attr, null);
 
-        libxml.xmlAddChild(attr, libxml.xmlNewDocText(libxml.XmlTreeCommonStruct.doc(attr), value));
+        const children = libxml.xmlNewDocText(libxml.XmlTreeCommonStruct.doc(attr), value);
+        libxml.XmlTreeCommonStruct.setChildren(attr, children);
+        libxml.XmlTreeCommonStruct.setLast(attr, children);
+        libxml.XmlTreeCommonStruct.setParent(children, attr);
       } else {
         libxml.xmlNodeSetContent(attr, value);
       }

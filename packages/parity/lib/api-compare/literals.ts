@@ -147,7 +147,11 @@ export type LiteralVerdict = "match" | "mismatch" | "skip";
  *  body branches on `Symbol === x` (`I18n::Backend::Base#localize`,
  *  i18n/lib/i18n/backend/base.rb:83) only `":x"` matches, and a bare `"x"` — a
  *  port that bypassed the branch — is a mismatch. Elsewhere a Symbol is just a
- *  name (`timestamp_column = :updated_at`) and the bare spelling is correct. */
+ *  name (`timestamp_column = :updated_at`) and the bare spelling is correct.
+ *
+ *  A data-position Symbol is `Symbol.for("x")` (RFC 0466), the kind `symbol` on
+ *  the TS side. It is `:x` at either kind of parameter, and never the String
+ *  `"x"`. */
 export function compareLiteral(
   ruby: LiteralValue,
   ts: LiteralValue,
@@ -163,6 +167,7 @@ export function compareLiteral(
   const t = normalizeLiteral(ts, conventions);
   if (r === null || t === null) return "skip";
   if ((r === "nil") !== (t === "nil")) return "skip";
+  if (ts.kind === "symbol") return ruby.kind === "symbol" && r === t ? "match" : "mismatch";
   if (ruby.kind === "symbol") {
     const colon = `str::${canonString(String(ruby.value ?? ""))}`;
     if (symbolDiscriminated) return t === colon ? "match" : "mismatch";

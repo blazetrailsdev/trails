@@ -480,7 +480,7 @@ describe("MessagePack::Packer", () => {
       });
 
       it("packs symbols in an ext type", () => {
-        expect(packer.pack(":symbol").toS()).toEqual(bin("\xc7\x06\x00symbol"));
+        expect(packer.pack(Symbol.for("symbol")).toS()).toEqual(bin("\xc7\x06\x00symbol"));
       });
     });
   });

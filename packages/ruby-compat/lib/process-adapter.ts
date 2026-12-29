@@ -87,6 +87,8 @@ export interface ProcessAdapter {
   exec?(argv: readonly string[], env?: Record<string, string | undefined>): never;
   setExitCode(code: number): void;
   setSourceMapsSupport?(enabled: boolean): void;
+  /** @noRailsEquivalent PERMANENT */
+  enableCompileCache?(cacheDir: string): void;
   onSignal(name: SignalName, handler: () => void, prepend?: boolean): () => void;
   /** @noRailsEquivalent PERMANENT */
   signalListeners?(name: SignalName): { once: boolean }[];
@@ -516,6 +518,14 @@ export function setExitCode(code: number): void {
  */
 export function setSourceMapsSupport(enabled: boolean): void {
   requireAdapter().setSourceMapsSupport?.(enabled);
+}
+
+/**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function enableCompileCache(cacheDir: string): void {
+  requireAdapter().enableCompileCache?.(cacheDir);
 }
 
 const teardowns: (() => void)[] = [];
@@ -1340,6 +1350,11 @@ function buildNodeAdapter(proc: NodeProcessLike): ProcessAdapter {
       } catch (e) {
         if ((e as { code?: unknown }).code !== "ERR_METHOD_NOT_IMPLEMENTED") throw e;
       }
+    },
+    enableCompileCache: (cacheDir) => {
+      const nodeModule = proc.getBuiltinModule?.("node:module") as
+        { enableCompileCache?(cacheDir: string): unknown } | undefined;
+      nodeModule?.enableCompileCache?.(cacheDir);
     },
     registerGenerationalLoader: (generationOf) => {
       const nodeModule = proc.getBuiltinModule?.("node:module") as

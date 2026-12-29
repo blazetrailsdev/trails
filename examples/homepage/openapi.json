@@ -94,10 +94,7 @@
                   "properties": {
                     "errors": {
                       "items": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
+                        "type": "string"
                       },
                       "type": "array"
                     }

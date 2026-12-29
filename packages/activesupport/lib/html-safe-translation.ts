@@ -1,4 +1,5 @@
 /** @internal */
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { I18n } from "./i18n.js";
 import { SafeBuffer, isHtmlSafe } from "./core-ext/string/output-safety.js";
 import { htmlEscape } from "./core-ext/tse/util.js";
@@ -61,9 +62,9 @@ function htmlEscapeTranslationOptions(options: Record<string, unknown>): Record<
     if (I18N_OPTION_NAMES.has(name)) continue;
     if (name === "count" && typeof options[name] === "number") continue;
     const value = options[name];
-    if (typeof value === "string") {
+    if (typeof value === "string" || typeof value === "symbol") {
       if (isHtmlSafe(value)) continue;
-      options[name] = htmlEscape(value).toString();
+      options[name] = htmlEscape(rbObjAsString(value)).toString();
     } else if (value != null && typeof value === "object" && "toString" in value) {
       if (isHtmlSafe(value)) continue;
       options[name] = htmlEscape(String(value)).toString();

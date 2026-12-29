@@ -1,20 +1,18 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { AbstractAdapter } from "../../../lib/connection-adapters/abstract-adapter.js";
 import { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
-import { ConnectionDescriptor } from "../../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../../lib/connection-adapters/pool-config.js";
 import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
-import { rawTestAdapterConfiguration } from "../../support/test-adapter.js";
+import { Base } from "../../../lib/base.js";
 
 function makePool(): ConnectionPool {
-  const dbConfig = new HashConfig("test", "primary", {
-    ...rawTestAdapterConfiguration(),
-    pool: 1,
+  const config = Base.connectionPool().dbConfig;
+  const dbConfig = new HashConfig(config.envName, config.name, {
+    ...config.configurationHash,
+    maxConnections: 1,
     reapingFrequency: null,
   });
-  return new ConnectionPool(
-    new PoolConfig(new ConnectionDescriptor("primary"), dbConfig, "writing", "default"),
-  );
+  return new ConnectionPool(new PoolConfig(Base, dbConfig, "writing", "default"));
 }
 
 describe("console_sandbox (trails)", () => {

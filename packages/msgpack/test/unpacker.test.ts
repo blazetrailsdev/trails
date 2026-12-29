@@ -1,3 +1,4 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   defineModule,
@@ -326,7 +327,10 @@ describe("MessagePack::Unpacker", () => {
   });
 
   it("MessagePack.unpack symbolize_keys", () => {
-    const symbolizedHash = { ":a": "b", ":c": "d" };
+    const symbolizedHash = toH([
+      [Symbol.for("a"), "b"],
+      [Symbol.for("c"), "d"],
+    ]);
     expect(MessagePack.load(MessagePack.pack({ a: "b", c: "d" }), { symbolizeKeys: true })).toEqual(
       symbolizedHash,
     );
@@ -336,7 +340,10 @@ describe("MessagePack::Unpacker", () => {
   });
 
   it("MessagePack.unpack symbolize_keys preserve encoding", () => {
-    const hash = { ":ascii": 1, ":utf8_é": 2 };
+    const hash = toH([
+      [Symbol.for("ascii"), 1],
+      [Symbol.for("utf8_é"), 2],
+    ]);
     const loadedHash = MessagePack.load(MessagePack.pack({ ascii: 1, utf8_é: 2 }), {
       symbolizeKeys: true,
     }) as Record<string, unknown>;
@@ -351,7 +358,10 @@ describe("MessagePack::Unpacker", () => {
 
   it("Unpacker#unpack symbolize_keys", () => {
     const unpacker = new Unpacker({ symbolizeKeys: true });
-    const symbolizedHash = { ":a": "b", ":c": "d" };
+    const symbolizedHash = toH([
+      [Symbol.for("a"), "b"],
+      [Symbol.for("c"), "d"],
+    ]);
     expect(unpacker.feed(MessagePack.pack({ a: "b", c: "d" })).read()).toEqual(symbolizedHash);
   });
 
@@ -622,9 +632,9 @@ describe("MessagePack::Unpacker", () => {
         io.rewind();
         new Unpacker(io, { symbolizeKeys: true }).each((obj) => objects.push(obj));
         expect(objects).toEqual([
-          { ":foo": "bar" },
-          { ":hello": { ":world": [1, 2, 3] } },
-          { ":x": "y" },
+          toH([[Symbol.for("foo"), "bar"]]),
+          toH([[Symbol.for("hello"), toH([[Symbol.for("world"), [1, 2, 3]]])]]),
+          toH([[Symbol.for("x"), "y"]]),
         ]);
       });
     });
@@ -686,7 +696,10 @@ describe("MessagePack::Unpacker", () => {
         unpacker.feed(buffer);
         unpacker.each((obj) => objs.push(obj));
         expect(objs).toEqual([
-          { ":hello": "world", ":nested": ["object", { ":structure": true }] },
+          toH([
+            [Symbol.for("hello"), "world"],
+            [Symbol.for("nested"), ["object", toH([[Symbol.for("structure"), true]])]],
+          ]),
         ]);
       });
 
@@ -694,7 +707,10 @@ describe("MessagePack::Unpacker", () => {
         const objs: unknown[] = [];
         unpacker.feedEach(buffer, (obj) => objs.push(obj));
         expect(objs).toEqual([
-          { ":hello": "world", ":nested": ["object", { ":structure": true }] },
+          toH([
+            [Symbol.for("hello"), "world"],
+            [Symbol.for("nested"), ["object", toH([[Symbol.for("structure"), true]])]],
+          ]),
         ]);
       });
     });

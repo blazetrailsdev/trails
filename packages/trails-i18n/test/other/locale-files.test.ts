@@ -5,6 +5,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { CheckLocales } from "../support/check-locales.js";
 
 const LOCALE = File.expandPath("../../lib/rails/locale", import.meta.dirname);
@@ -35,7 +36,13 @@ describe("Locale files", () => {
   it("date.order should only contain year, month and day", async () => {
     const invalid = await select((translations) => {
       const order = translations.date?.order;
-      return order != null && [...order].sort().join() !== "day,month,year";
+      return (
+        order != null &&
+        [...order]
+          .map((element) => rbObjAsString(element))
+          .sort()
+          .join() !== "day,month,year"
+      );
     });
     expect(invalid).toBeEmpty();
   });

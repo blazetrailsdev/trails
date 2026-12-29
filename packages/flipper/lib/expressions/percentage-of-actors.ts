@@ -16,12 +16,13 @@ export class PercentageOfActors {
   static call(
     text: unknown,
     percentage: unknown,
-    options: { context: { featureName?: unknown } } = { context: {} },
+    { context = {} }: { context?: { featureName?: unknown } } = {},
   ): boolean {
-    const last = arguments.length > 2 ? options : (percentage as typeof options | null);
+    // eslint-disable-next-line prefer-rest-params
+    const last = arguments[arguments.length > 2 ? 2 : 1] as
+      { context?: unknown } | null | undefined;
     const kwargs = arguments.length > 3 || last?.context != null ? 1 : 0;
     checkArity(arguments.length - kwargs, 2, 2);
-    const { context } = options;
     if (!rbObjIsKindOf(percentage, rbCNumeric)) return false;
 
     const prefix = rtest(context.featureName) ? context.featureName : "";

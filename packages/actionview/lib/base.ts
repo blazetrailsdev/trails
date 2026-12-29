@@ -11,7 +11,10 @@ import {
   TseUtil,
   xmlNameEscape,
   type SafeBuffer,
+  IsolatedExecutionState,
 } from "@blazetrails/activesupport";
+
+import type * as ActiveSupport from "@blazetrails/activesupport";
 
 import "./log-subscriber.js";
 import "./structured-event-subscriber.js";
@@ -50,6 +53,16 @@ export interface CompiledMethodContainer {
    */
   _compiledMethods: Map<string, CompiledMethod>;
 }
+
+interface RenderState {
+  lookupContext: LookupContext | null;
+  viewRenderer: Renderer;
+  outputBuffer: OutputBuffer | null;
+  virtualPath: string | null;
+  currentTemplate: Template | null;
+}
+
+const threadRenderState = Symbol("threadRenderState");
 
 export type ViewContextClass = typeof Base & {
   compiledMethodContainer(): CompiledMethodContainer;
@@ -183,8 +196,8 @@ export class Base {
     return new this(context, assigns, controller) as InstanceType<T>;
   }
 
-  viewRenderer: Renderer;
-  lookupContext: LookupContext | null;
+  declare viewRenderer: Renderer;
+  declare lookupContext: LookupContext | null;
 
   get formats(): LookupContext["formats"] | undefined {
     return this.lookupContext?.formats;
@@ -209,10 +222,10 @@ export class Base {
   /** @internal */
   _assigns: Record<string, unknown> = {};
 
-  virtualPath: string | null = null;
+  declare virtualPath: string | null;
 
   /** @noRailsEquivalent PERMANENT */
-  currentTemplate: Template | null = null;
+  declare currentTemplate: Template | null;
 
   /** @internal */
   _controller: Parameters<typeof assignController>[0] = null;
@@ -250,6 +263,12 @@ export class Base {
     assigns: Record<string, unknown> = {},
     controller: unknown = null,
   ) {
+    Object.defineProperties(this, {
+      ...RENDER_STATE_IVARS,
+      [threadRenderState]: {
+        value: { outputBuffer: null, virtualPath: null, currentTemplate: null },
+      },
+    });
     if (isModuleIncluded(new.target, TopLevel.ActionDispatch?.Routing.UrlFor)) {
       this._routes = null;
     }
@@ -278,7 +297,10 @@ export class Base {
     );
   }
 
-  /** @missingRailsArgs _run — PERMANENT */
+  /**
+   * @inventedArm fork — PERMANENT
+   * @missingRailsArgs _run — PERMANENT
+   */
   _run(
     method: string,
     template: Template | null,
@@ -291,50 +313,58 @@ export class Base {
     if (!compiled) throw new Error(`undefined method '${method}'`);
     const addToStack = options.addToStack ?? true;
     const hasStrictLocals = options.hasStrictLocals ?? false;
-    const oldOutputBuffer = this.outputBuffer;
-    const oldVirtualPath = this.virtualPath;
-    const oldTemplate = this.currentTemplate;
-    if (addToStack) this.currentTemplate = template;
-    this.outputBuffer = buffer;
-    const rescueArgumentError = (argumentError: unknown): never => {
-      if (!(argumentError instanceof ArgumentError)) throw argumentError;
-      const frame = excBacktraceLocations(argumentError)?.[1];
-      if (frame?.label === "_run") {
-        throw new StrictLocalsError(argumentError, this.currentTemplate!);
-      }
-      throw argumentError;
-    };
-    const ensure = (): void => {
-      this.outputBuffer = oldOutputBuffer;
-      this.virtualPath = oldVirtualPath;
-      this.currentTemplate = oldTemplate;
-    };
-    let result: unknown;
-    try {
-      if (hasStrictLocals) {
-        try {
-          result = compiled.call(this, locals, buffer, locals, block);
-        } catch (argumentError) {
-          rescueArgumentError(argumentError);
+    const threadState = Reflect.get(this, threadRenderState) as RenderState;
+    const isNested = IsolatedExecutionState.isKey(threadState);
+    const _run = (): unknown => {
+      if (!isNested) IsolatedExecutionState.set(threadState, { ...threadState });
+      const oldOutputBuffer = this.outputBuffer;
+      const oldVirtualPath = this.virtualPath;
+      const oldTemplate = this.currentTemplate;
+      if (addToStack) this.currentTemplate = template;
+      this.outputBuffer = buffer;
+      const rescueArgumentError = (argumentError: unknown): never => {
+        if (!(argumentError instanceof ArgumentError)) throw argumentError;
+        const frame = excBacktraceLocations(argumentError)?.[1];
+        if (frame?.label === "_run") {
+          throw new StrictLocalsError(argumentError, this.currentTemplate!);
         }
-        if (result instanceof Promise) result = result.catch(rescueArgumentError);
-      } else {
-        result = compiled.call(this, locals, buffer, undefined, block);
+        throw argumentError;
+      };
+      const ensure = (): void => {
+        this.outputBuffer = oldOutputBuffer;
+        this.virtualPath = oldVirtualPath;
+        this.currentTemplate = oldTemplate;
+        if (!isNested) IsolatedExecutionState.delete(threadState);
+      };
+      let result: unknown;
+      try {
+        if (hasStrictLocals) {
+          try {
+            result = compiled.call(this, locals, buffer, locals, block);
+          } catch (argumentError) {
+            rescueArgumentError(argumentError);
+          }
+          if (result instanceof Promise) result = result.catch(rescueArgumentError);
+        } else {
+          result = compiled.call(this, locals, buffer, undefined, block);
+        }
+      } catch (error) {
+        ensure();
+        throw error;
       }
-    } catch (error) {
+      if (result instanceof Promise) return result.finally(ensure);
       ensure();
-      throw error;
-    }
-    if (result instanceof Promise) return result.finally(ensure);
-    ensure();
-    return result;
+      return result;
+    };
+    return IsolatedExecutionState.fork(threadState, _run);
   }
 
   render(
     options: RenderOptions | string | object = {},
-    locals: Record<string, unknown> = {},
+    locals: Record<string, unknown> | (() => unknown) = {},
     block?: () => unknown,
   ): string | SafeBuffer | Uint8Array | null | Promise<string | SafeBuffer | Uint8Array | null> {
+    if (typeof locals === "function") [locals, block] = [{}, locals];
     if ((options as object | null)?.constructor === Object) {
       return this.inRenderingContext(options as RenderOptions, () => {
         if (block) {
@@ -362,35 +392,62 @@ export class Base {
     }
   }
 
+  /** @inventedArm fork — PERMANENT */
   inRenderingContext<T>(options: RenderOptions, block: (renderer: Renderer) => T): T {
-    const oldViewRenderer = this.viewRenderer;
-    const oldLookupContext = this.lookupContext;
+    const threadState = Reflect.get(this, threadRenderState) as RenderState;
+    const isNested = IsolatedExecutionState.isKey(threadState);
+    return IsolatedExecutionState.fork(threadState, () => {
+      if (!isNested) IsolatedExecutionState.set(threadState, { ...threadState });
+      const oldViewRenderer = this.viewRenderer;
+      const oldLookupContext = this.lookupContext;
 
-    if (!this.lookupContext?.htmlFallbackForJs && options.formats) {
-      const formats = Array.isArray(options.formats) ? [...options.formats] : [options.formats];
-      if (formats.length === 1 && formats[0] === ":js") {
-        formats.push(":html");
+      if (!this.lookupContext?.htmlFallbackForJs && options.formats) {
+        const formats = Array.isArray(options.formats) ? [...options.formats] : [options.formats];
+        if (formats.length === 1 && formats[0] === ":js") {
+          formats.push(":html");
+        }
+        this.lookupContext = this.lookupContext!.withPrependedFormats(formats);
+        this.viewRenderer = new Renderer(this.lookupContext);
       }
-      this.lookupContext = this.lookupContext!.withPrependedFormats(formats);
-      this.viewRenderer = new Renderer(this.lookupContext);
-    }
 
-    const restore = (): void => {
-      this.viewRenderer = oldViewRenderer;
-      this.lookupContext = oldLookupContext;
-    };
-    let result: T;
-    try {
-      result = block(this.viewRenderer);
-    } catch (error) {
+      const restore = (): void => {
+        this.viewRenderer = oldViewRenderer;
+        this.lookupContext = oldLookupContext;
+        if (!isNested) IsolatedExecutionState.delete(threadState);
+      };
+      let result: T;
+      try {
+        result = block(this.viewRenderer);
+      } catch (error) {
+        restore();
+        throw error;
+      }
+      if (result instanceof Promise) return result.finally(restore) as T;
       restore();
-      throw error;
-    }
-    if (result instanceof Promise) return result.finally(restore) as T;
-    restore();
-    return result;
+      return result;
+    });
   }
 }
+
+const RENDER_STATE_IVARS = Object.fromEntries(
+  (
+    ["lookupContext", "viewRenderer", "outputBuffer", "virtualPath", "currentTemplate"] as const
+  ).map((name) => [
+    name,
+    {
+      get(this: object): RenderState[typeof name] {
+        const threadState = Reflect.get(this, threadRenderState) as RenderState;
+        return (IsolatedExecutionState.get<RenderState>(threadState) ?? threadState)[name];
+      },
+      set(this: object, value: never): void {
+        const threadState = Reflect.get(this, threadRenderState) as RenderState;
+        (IsolatedExecutionState.get<RenderState>(threadState) ?? threadState)[name] = value;
+      },
+      enumerable: true,
+      configurable: true,
+    },
+  ]),
+);
 
 Object.defineProperty(Base.prototype, "yield", {
   get(this: Base): SafeBuffer | Promise<SafeBuffer | null> | null {
@@ -401,7 +458,11 @@ Object.defineProperty(Base.prototype, "yield", {
 });
 
 export interface Base
-  extends Omit<Context, "_layoutFor">, Omit<HelperMethods, "logger">, TseUtilMethods {
+  extends
+    Omit<Context, "_layoutFor">,
+    Omit<HelperMethods, "logger">,
+    TseUtilMethods,
+    Pick<typeof ActiveSupport, "isBlank" | "isPresent" | "presence"> {
   _layoutFor: (typeof HelperExports)["_layoutFor"];
   controller: Parameters<typeof assignController>[0];
   request: unknown;

@@ -97,6 +97,14 @@ describe("ActionView::Template (smoke)", () => {
     );
   });
 
+  it.each(["<% if (a) { %>", "<%= capture(() => { %>x", "<%# locals: (a: (1, 2) %>"])(
+    "compile raises SyntaxErrorInTemplate for a template TSE itself rejects: %s",
+    async (source) => {
+      const t = new Template(source, "posts/show", new TSE(), { locals: [], format: ":html" });
+      await expect(t.render(view())).rejects.toBeInstanceOf(SyntaxErrorInTemplate);
+    },
+  );
+
   it("annotated_source_code numbers the offending code string", async () => {
     const t = new Template(
       "one\ntwo",

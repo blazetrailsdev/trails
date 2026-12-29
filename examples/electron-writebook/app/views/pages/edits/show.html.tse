@@ -10,7 +10,7 @@
 
 <% contentFor("header", async () => { %>
   <nav>
-    <%= linkTo(editLeafablePath(leaf), { class: "btn" }, null, async () => { %>
+    <%= linkTo(await editLeafablePath(leaf), { class: "btn" }, null, async () => { %>
       <%= viteImageTag("images/arrow-left.svg", { aria: { hidden: true }, size: 24 }) %>
       <span class="for-screen-reader">Go back</span>
     <% }) %>
@@ -27,7 +27,7 @@
 
 <div class="library">
   <section class="txt-align-start">
-    <%= turboFrameTag("previous_version", block(async () => { %>
+    <%= turboFrameTag("previous_version", async () => { %>
       <header class="flex align-center justify-center gap">
         <% if (previous) { %>
           <%= linkTo(pageEditPath(leaf, previous), { data: { turboAction: "advance" }, class: "btn btn--reversed txt-small" }, null, async () => { %>
@@ -64,7 +64,7 @@
 
   <section class="page-edit__current txt-align-start">
     <header class="flex align-center gap justify-center">
-      <%= linkTo(editLeafablePath(leaf), { class: "btn btn--positive txt-medium center margin-none" }, null, () => { %>
+      <%= linkTo(await editLeafablePath(leaf), { class: "btn btn--positive txt-medium center margin-none" }, null, () => { %>
         Current
       <% }) %>
     </header>

@@ -40,4 +40,4 @@
 
 <div>Unhappy? <%= buttonTo("Cancel my account", registrationPath(resourceName()), { data: { confirm: "Are you sure?", turboConfirm: "Are you sure?" }, method: "delete" }) %></div>
 
-<%= linkTo("Back", ":back") %>
+<%= linkTo("Back", Symbol.for("back")) %>

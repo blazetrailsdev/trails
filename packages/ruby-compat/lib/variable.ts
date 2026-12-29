@@ -350,7 +350,9 @@ const _constPaths = new Map<string, readonly string[]>();
  * of a name that may be a `::` path, walking the namespaces by segment. A
  * leading `::` starts at `Object`, and a name that is not a constant path
  * raises `NameError`. The first segment is {@link rbConstGet}; each later one
- * is `rb_const_get_from`, which skips the top level. A value that is not a
+ * is `rb_const_get_from`, which skips the top level. With `recur` false every
+ * segment is `rb_const_get_at`, which reads the namespace's own table alone,
+ * `TopLevel` for `Object`. A value that is not a
  * namespace raises `TypeError`. A class only a generated table holds is read
  * where the walk reaches it.
  *
@@ -367,9 +369,9 @@ export function constGet<K extends keyof ConstantTable & string>(
   name: `::${K}`,
 ): ConstantTable[K];
 /** @noRailsEquivalent PERMANENT */
-export function constGet(mod: object, name: string): unknown;
+export function constGet(mod: object, name: string, recur?: boolean): unknown;
 /** @noRailsEquivalent PERMANENT — `rb_mod_const_get` (`vendor/ruby/v3.3.11/object.c:2423`). */
-export function constGet(mod: object, name: string): unknown {
+export function constGet(mod: object, name: string, recur = true): unknown {
   const qualified = name.startsWith("::");
   const cpath = qualified ? name.slice(2) : name;
   let parts = _constPaths.get(cpath);
@@ -393,7 +395,7 @@ export function constGet(mod: object, name: string): unknown {
       c = generated;
       continue;
     }
-    c = rbConstGet(c, part, i > 0);
+    c = recur ? rbConstGet(c, part, i > 0) : rbConstGet(c, part, c !== Object, false);
   }
   return c;
 }

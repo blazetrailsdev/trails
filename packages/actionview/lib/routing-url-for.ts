@@ -7,7 +7,6 @@ import {
 import { classModule, rbCallSuper, reopenable } from "@blazetrails/ruby-compat/include";
 import { hasKey, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
 import { rtest } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 import type { UrlHelperHost } from "./helpers/url-helper.js";
 
@@ -48,7 +47,7 @@ export class RoutingUrlFor {
 }
 
 export function urlFor(this: Host, options: UrlForOptions = null): string {
-  if ((typeof options === "string" && !isSymbol(options)) || options instanceof SafeBuffer) {
+  if (typeof options === "string" || options instanceof SafeBuffer) {
     return options as unknown as string;
   } else if (options == null) {
     return rbCallSuper(this, urlFor, {
@@ -63,7 +62,7 @@ export function urlFor(this: Host, options: UrlForOptions = null): string {
     this.ensureOnlyPathOption(options);
 
     return rbCallSuper(this, urlFor, options) as string;
-  } else if (options === ":back") {
+  } else if ((options as unknown) === Symbol.for("back")) {
     return this._backUrl();
   } else if (Array.isArray(options)) {
     const components = [...options];
@@ -83,8 +82,8 @@ export function urlFor(this: Host, options: UrlForOptions = null): string {
     const builder =
       TopLevel.ActionDispatch!.Routing.PolymorphicRoutes.HelperMethodBuilder[method]();
 
-    if (isSymbol(options)) {
-      return builder.handleStringCall(this, symbolToS(options));
+    if (typeof options === "symbol") {
+      return builder.handleStringCall(this, options);
     } else if (typeof options === "function") {
       return builder.handleClassCall(this, options);
     } else {
