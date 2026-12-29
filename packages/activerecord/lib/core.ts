@@ -634,7 +634,7 @@ export function currentShard(this: AbstractModel): string | number {
   return (this as CoreHost & { defaultShard: string | number }).defaultShard;
 }
 
-export function currentPreventingWrites(this: typeof Base): boolean {
+export function currentPreventingWrites(this: AbstractModel): boolean {
   const stack = connectedToStack();
   for (let i = stack.length - 1; i >= 0; i--) {
     const hash = stack[i];
@@ -741,7 +741,7 @@ function _inherited(this: typeof Base, subclass: typeof Base): void {
   }
 }
 
-export function initializeGeneratedModules(this: typeof Base): void {
+export function initializeGeneratedModules(this: AbstractModel): void {
   generatedAssociationMethods.call(this);
 }
 
@@ -768,7 +768,7 @@ export function generatedAssociationMethods(this: CoreHost): object {
   );
 }
 
-export function typeCaster(this: typeof Base): TypeCasterMap {
+export function typeCaster(this: AbstractModel): TypeCasterMap {
   return new TypeCasterMap(this);
 }
 
@@ -790,14 +790,14 @@ export function inspectionFilter(this: { constructor: CoreHost }): ParameterFilt
   return this.constructor.inspectionFilter();
 }
 
-export function connectionHandler(this: typeof Base): ConnectionHandler {
+export function connectionHandler(this: AbstractModel): ConnectionHandler {
   return (
     IsolatedExecutionState.get<ConnectionHandler>(ACTIVE_RECORD_CONNECTION_HANDLER_KEY) ??
     (this as CoreHost & { defaultConnectionHandler: ConnectionHandler }).defaultConnectionHandler
   );
 }
 
-export function setConnectionHandler(this: typeof Base, handler: ConnectionHandler): void {
+export function setConnectionHandler(this: AbstractModel, handler: ConnectionHandler): void {
   IsolatedExecutionState.set(ACTIVE_RECORD_CONNECTION_HANDLER_KEY, handler);
 }
 

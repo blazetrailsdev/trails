@@ -2,6 +2,7 @@ import { ExceptionWrapper } from "@blazetrails/actionpack";
 import {
   LogSubscriber,
   presence,
+  type BroadcastLogger,
   type Logger,
   type NotificationEvent as Event,
 } from "@blazetrails/activesupport";
@@ -16,8 +17,8 @@ type Payload = Record<string, unknown>;
 type Data = Record<string, unknown>;
 
 export class Base extends LogSubscriber {
-  override get logger(): Logger | null {
-    return (presence(Lograge.logger) as Logger | null) ?? super.logger;
+  override get logger(): Logger | BroadcastLogger | null {
+    return (presence(Lograge.logger) as Logger | BroadcastLogger | null) ?? super.logger;
   }
 
   /** @internal */

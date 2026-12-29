@@ -61,7 +61,7 @@ describe("Bootstrap", () => {
       app.config = { ...baseConfig(), logger: custom };
       await app.runInitializers("all");
       expect(Trails.logger).toBeInstanceOf(BroadcastLogger);
-      expect((Trails.logger as unknown as BroadcastLogger).broadcasts).toEqual([custom]);
+      expect((Trails.logger as BroadcastLogger).broadcasts).toEqual([custom]);
     });
 
     it("logs to config.defaultLogFile when config.logger is unset", async () => {
@@ -86,7 +86,7 @@ describe("Bootstrap", () => {
     it("preserves a pre-existing logger", async () => {
       const app = new TestApp();
       const preset = new BroadcastLogger(new Logger(null));
-      Trails.logger = preset as unknown as Logger;
+      Trails.logger = preset;
       await app.runInitializers("all");
       expect(Trails.logger).toBe(preset);
     });
@@ -94,7 +94,7 @@ describe("Bootstrap", () => {
     it("applies config.broadcastLogLevel to a preset BroadcastLogger", async () => {
       const app = new TestApp();
       const preset = new BroadcastLogger(new Logger(null));
-      Trails.logger = preset as unknown as Logger;
+      Trails.logger = preset;
       app.config = { ...baseConfig(), broadcastLogLevel: "error" };
       await app.runInitializers("all");
       expect(Trails.logger).toBe(preset);

@@ -281,7 +281,7 @@ export function compositeQueryConstraintsList(this: PersistenceHost): string[] {
 }
 
 export async function _insertRecord(
-  this: typeof Base,
+  this: AbstractModel,
   connection: {
     insert(arel: unknown, ...args: unknown[]): Promise<unknown>;
     emptyInsertStatementValue(pk?: string | null): string;
@@ -323,7 +323,7 @@ export async function _insertRecord(
 }
 
 export async function _updateRecord(
-  this: typeof Base,
+  this: AbstractModel,
   values: Record<string, unknown>,
   constraints: Record<string, unknown>,
 ): Promise<number> {
@@ -348,7 +348,7 @@ export async function _updateRecord(
 }
 
 export async function _deleteRecord(
-  this: typeof Base,
+  this: AbstractModel,
   constraints: Record<string, unknown>,
 ): Promise<number> {
   const wheres = Object.entries(constraints).map(([name, value]) =>
@@ -1175,7 +1175,7 @@ export function discriminateClassForRecord(
 }
 
 /** @internal */
-export function buildDefaultConstraint(this: typeof Base): unknown {
+export function buildDefaultConstraint(this: AbstractModel): unknown {
   if (!this.defaultScopes?.some((s) => s.allQueries)) return undefined;
   const defaultWhereClause = this.defaultScoped({ allQueries: true }).whereClause;
   return defaultWhereClause.isEmpty() ? undefined : defaultWhereClause.ast;

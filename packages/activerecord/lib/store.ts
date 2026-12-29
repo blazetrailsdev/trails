@@ -1,5 +1,5 @@
 import { ConfigurationError } from "./errors.js";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import {
   HashWithIndifferentAccess,
   isPlainObject,
@@ -45,11 +45,11 @@ export class IndifferentCoder {
   }
 }
 
-const _storedAttributes = new WeakMap<typeof Base, Record<string, string[]>>();
+const _storedAttributes = new WeakMap<AbstractModel, Record<string, string[]>>();
 
-const _storeAccessorsModules = new WeakMap<typeof Base, object>();
+const _storeAccessorsModules = new WeakMap<AbstractModel, object>();
 
-function _storeAccessorsModule(this: typeof Base): object {
+function _storeAccessorsModule(this: AbstractModel): object {
   let mod = _storeAccessorsModules.get(this);
   if (!mod) {
     mod = Object.defineProperty({}, reopenable, { value: true });
@@ -59,11 +59,11 @@ function _storeAccessorsModule(this: typeof Base): object {
   return mod;
 }
 
-export function localStoredAttributes(this: typeof Base): Record<string, string[]> | undefined {
+export function localStoredAttributes(this: AbstractModel): Record<string, string[]> | undefined {
   return _storedAttributes.get(this);
 }
 
-export function storedAttributes(this: typeof Base): Record<string, string[]> {
+export function storedAttributes(this: AbstractModel): Record<string, string[]> {
   const superclass = rbClassSuperclass(this);
   const parent: Record<string, string[]> = rbObjRespondTo(superclass, "storedAttributes")
     ? superclass!.storedAttributes()
@@ -152,7 +152,7 @@ export interface StoreOptions {
 }
 
 function storeAccessor(
-  this: typeof Base,
+  this: AbstractModel,
   storeAttribute: string,
   ...args: StoreAccessorArgs
 ): void {
@@ -242,7 +242,7 @@ interface StoreDirtyHost {
   savedChanges: Hash<string, [unknown, unknown]>;
 }
 
-function store(this: typeof Base, storeAttribute: string, options: StoreOptions = {}): void {
+function store(this: AbstractModel, storeAttribute: string, options: StoreOptions = {}): void {
   const coder = buildColumnSerializer(storeAttribute, options.coder, Object, options.yaml);
   this.serialize(storeAttribute, {
     coder: new IndifferentCoder(storeAttribute, coder as CoderLike | null),

@@ -6,6 +6,7 @@ import {
   type Deprecation,
   type Duration,
   type Extended,
+  type BroadcastLogger,
   type Logger,
 } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -48,7 +49,7 @@ export const ActionMailbox = { name: "ActionMailbox", loadPath } as AutoloadModu
   TestCase: typeof TestCase;
   deprecator(): Deprecation;
   ingress: string | null;
-  logger: Logger | null;
+  logger: Logger | BroadcastLogger | null;
   incinerate: boolean;
   incinerateAfter: Duration;
   queues: { incineration?: unknown; routing?: unknown };

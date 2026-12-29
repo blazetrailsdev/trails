@@ -3,6 +3,7 @@ import { SystemCallError } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { getHttpAsync } from "@blazetrails/ruby-compat/http-adapter";
 import { rbFLoad } from "@blazetrails/ruby-compat/load";
+import type { BroadcastLogger } from "@blazetrails/activesupport";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { env as ENV, stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
@@ -141,7 +142,7 @@ export class ViteAssets {
   /** @internal */
   private readonly _configOptions: ConfigAttrs;
   /** @internal */
-  private _logger: Logger | undefined;
+  private _logger: Logger | BroadcastLogger | undefined;
   /** @internal */
   private _env: Record<string, string> | undefined;
   /** @internal */
@@ -167,11 +168,11 @@ export class ViteAssets {
     this._configOptions = configOptions;
   }
 
-  get logger(): Logger {
+  get logger(): Logger | BroadcastLogger {
     return (this._logger ??= new Logger($stdout));
   }
 
-  set logger(logger: Logger) {
+  set logger(logger: Logger | BroadcastLogger) {
     this._logger = logger;
   }
 

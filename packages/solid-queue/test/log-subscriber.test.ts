@@ -18,7 +18,7 @@ import { loadAppSchema } from "./support/queue-schema.js";
 import "./test-helper.js";
 
 describe("LogSubscriberTest", () => {
-  let oldLogger: Logger;
+  let oldLogger: typeof SolidQueue.logger;
   const t = {
     setLogger(logger: MockLogger | null): void {
       SolidQueue.logger = logger as unknown as Logger;

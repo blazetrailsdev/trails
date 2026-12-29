@@ -44,7 +44,7 @@ interface TestContinuation extends Omit<TestHelper, "beforeSetup" | "afterTeardo
 
 class TestContinuation extends TestCase {
   declare logger: TaggedTestLogger;
-  oldLogger: Logger | null = null;
+  oldLogger: typeof Base.logger = null;
   performEnqueuedJobsWas: unknown;
   performEnqueuedAtJobsWas: unknown;
 
@@ -70,7 +70,7 @@ class TestContinuation extends TestCase {
     this.setLogger(this.oldLogger);
   }
 
-  setLogger(logger: Logger | null): void {
+  setLogger(logger: typeof Base.logger): void {
     Base.logger = logger;
   }
 }

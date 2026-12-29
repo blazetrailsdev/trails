@@ -1,4 +1,4 @@
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import { ActiveRecordError } from "./errors.js";
 import { classAttribute, include, included } from "@blazetrails/activesupport";
 
@@ -15,18 +15,18 @@ export const ReadonlyAttributes = {
   },
 };
 
-export function attrReadonly(this: typeof Base, ...attributes: string[]): void {
+export function attrReadonly(this: AbstractModel, ...attributes: string[]): void {
   this._attrReadonly = [...new Set([...this._attrReadonly, ...attributes.map(String)])];
   if (raiseOnAssignToAttrReadonly()) {
     include(this, HasReadonlyAttributes);
   }
 }
 
-export function readonlyAttributes(this: typeof Base): string[] {
+export function readonlyAttributes(this: AbstractModel): string[] {
   return this._attrReadonly;
 }
 
-export function isReadonlyAttribute(this: typeof Base, name: string): boolean {
+export function isReadonlyAttribute(this: AbstractModel, name: string): boolean {
   return this._attrReadonly.includes(name);
 }
 

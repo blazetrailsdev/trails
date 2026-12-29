@@ -1,5 +1,5 @@
 import { deprecatedAssociationsApiGuard } from "./associations.js";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { CollectionAssociation } from "./associations/collection-association.js";
 import { ActiveRecordError, RecordNotFound } from "./errors.js";
 import {
@@ -40,7 +40,7 @@ export interface NestedAttributeOptions {
 }
 
 export function acceptsNestedAttributesFor(
-  this: typeof Base,
+  this: AbstractModel,
   ...attrNames: (string | NestedAttributeOptions)[]
 ): void {
   const options: NestedAttributeOptions = { allowDestroy: false, updateOnly: false };
@@ -197,7 +197,7 @@ export function checkRecordLimitBang(
  * @inventedArm loop — PERMANENT
  */
 export function generateAssociationWriter(
-  this: typeof Base,
+  this: AbstractModel,
   associationName: string,
   type: "collection" | "one_to_one",
 ): void {

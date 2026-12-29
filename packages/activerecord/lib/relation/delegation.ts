@@ -58,20 +58,20 @@ export function uncacheableMethods(): Set<string> {
   ));
 }
 
-const _relationDelegateCache = new WeakMap<typeof Base, Map<FamilyCtor, FamilyCtor>>();
+const _relationDelegateCache = new WeakMap<AbstractModel, Map<FamilyCtor, FamilyCtor>>();
 
 export class DelegateCache {
   static delegateBaseMethods = true;
 
   /** @inventedArm if — PERMANENT */
-  static relationDelegateClass(this: typeof Base, klass: FamilyCtor): FamilyCtor {
+  static relationDelegateClass(this: AbstractModel, klass: FamilyCtor): FamilyCtor {
     if (!_relationDelegateCache.get(this)?.has(klass)) {
       DelegateCache.initializeRelationDelegateCache.call(this);
     }
     return _relationDelegateCache.get(this)!.get(klass)!;
   }
 
-  static initializeRelationDelegateCache(this: typeof Base): void {
+  static initializeRelationDelegateCache(this: AbstractModel): void {
     const cache = new Map<FamilyCtor, FamilyCtor>();
     _relationDelegateCache.set(this, cache);
     for (const klass of delegatedClasses()) {
@@ -90,7 +90,7 @@ export class DelegateCache {
   }
 
   /** @internal */
-  static includeRelationMethods(this: typeof Base, delegate: FamilyCtor): void {
+  static includeRelationMethods(this: AbstractModel, delegate: FamilyCtor): void {
     if (!this.isBaseClass()) {
       DelegateCache.includeRelationMethods.call(
         Object.getPrototypeOf(this) as typeof Base,

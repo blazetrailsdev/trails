@@ -1,7 +1,7 @@
 import { base58, camelize } from "@blazetrails/activesupport";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import { generateSecureTokenOn } from "./active-record.js";
 import { ActiveRecord } from "./namespaces.js";
 import * as SecureToken from "./secure-token.js";
@@ -13,7 +13,7 @@ MinimumLengthError.prototype.name = "ActiveRecord::SecureToken::MinimumLengthErr
 const MINIMUM_TOKEN_LENGTH = 24;
 
 export function hasSecureToken(
-  this: typeof Base,
+  this: AbstractModel,
   attribute: string = "token",
   {
     length = MINIMUM_TOKEN_LENGTH,

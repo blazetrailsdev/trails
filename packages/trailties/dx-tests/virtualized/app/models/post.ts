@@ -3,6 +3,7 @@ import { Base } from "@blazetrails/activerecord";
 export class Post extends Base {
   static {
     this.belongsTo("author");
+    this.hasMany("editors", { className: "Author" });
     this.enum("status", { draft: 0, published: 1 });
   }
 

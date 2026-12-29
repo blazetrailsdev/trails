@@ -1,6 +1,7 @@
 import { currentErrorReporter } from "./error-reporter.js";
 import { Subscriber } from "./subscriber.js";
 import type { Event } from "./notifications/instrumenter.js";
+import type { BroadcastLogger } from "./broadcast-logger.js";
 import type { Logger } from "./logger.js";
 import type { Notifications } from "./notifications.js";
 import { TopLevel } from "./namespaces.js";
@@ -27,7 +28,7 @@ export class LogSubscriber extends Subscriber {
 
   static colorizeLogging = true;
 
-  static get logLevels(): Map<string, (logger: Logger) => boolean> {
+  static get logLevels(): Map<string, (logger: Logger | BroadcastLogger) => boolean> {
     if (!Object.hasOwn(this, "_logLevels")) {
       const parent = Object.getPrototypeOf(this) as typeof LogSubscriber | undefined;
       this._logLevels =
@@ -38,28 +39,28 @@ export class LogSubscriber extends Subscriber {
     return this._logLevels!;
   }
 
-  static set logLevels(value: Map<string, (logger: Logger) => boolean>) {
+  static set logLevels(value: Map<string, (logger: Logger | BroadcastLogger) => boolean>) {
     this._logLevels = value;
   }
 
-  declare private static _logLevels?: Map<string, (logger: Logger) => boolean>;
+  declare private static _logLevels?: Map<string, (logger: Logger | BroadcastLogger) => boolean>;
 
-  static readonly LEVEL_CHECKS: Record<string, (logger: Logger) => boolean> = {
+  static readonly LEVEL_CHECKS: Record<string, (logger: Logger | BroadcastLogger) => boolean> = {
     debug: (logger) => !logger.isDebug(),
     info: (logger) => !logger.isInfo(),
     error: (logger) => !logger.isError(),
   };
 
-  private static _logger: Logger | null = null;
+  private static _logger: Logger | BroadcastLogger | null = null;
 
-  static get logger(): Logger | null {
+  static get logger(): Logger | BroadcastLogger | null {
     return (this._logger ??=
       TopLevel.Trails !== undefined && rbObjRespondTo(TopLevel.Trails, "logger")
         ? TopLevel.Trails.logger
         : null);
   }
 
-  static set logger(value: Logger | null) {
+  static set logger(value: Logger | BroadcastLogger | null) {
     this._logger = value;
   }
 
@@ -137,14 +138,14 @@ export class LogSubscriber extends Subscriber {
     sub.eventLevels = transformKeys(this.logLevels, (k) => `${k}.${this.namespace}`);
   }
 
-  eventLevels: Map<string, (logger: Logger) => boolean>;
+  eventLevels: Map<string, (logger: Logger | BroadcastLogger) => boolean>;
 
   constructor() {
     super();
     this.eventLevels = new Map();
   }
 
-  get logger(): Logger | null {
+  get logger(): Logger | BroadcastLogger | null {
     return LogSubscriber.logger;
   }
 

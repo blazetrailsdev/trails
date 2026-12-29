@@ -5,6 +5,7 @@ import * as path from "node:path";
 import ts from "typescript-5";
 import { TopLevel, rbFLoad } from "@blazetrails/ruby-compat";
 import { buildViews } from "../lib/build-views.js";
+import { buildOpenapi } from "../lib/plugins/openapi.js";
 
 type Seats = Record<string, unknown>;
 const seats = TopLevel as unknown as Seats;
@@ -44,6 +45,7 @@ function application(cwd: string, initialized: boolean, helperNames: string[] = 
     },
     reloadRoutesUnlessLoaded: async () => true,
     routes: () => ({
+      routes: () => [],
       namedRoutes: { helperNames: () => helperNames },
       mountedHelpers: () => class {},
     }),
@@ -57,6 +59,20 @@ describe("buildViews initializers", () => {
     delete seats.Trails;
     delete global.TrailsTscBase;
     delete global.TrailsTscAudit;
+  });
+
+  it.each([
+    ["buildViews", buildViews],
+    ["buildOpenapi", buildOpenapi],
+  ])("%s boots without warming the schema cache", async (_name, build) => {
+    const cwd = scratchApp();
+    global.TrailsTscBase = class {};
+    const { app } = application(cwd, false);
+    const activeRecord = { warmSchemaCache: true };
+    Object.assign(app.config, { activeRecord });
+    seats.Trails = { application: app };
+    await build({ cwd });
+    expect(activeRecord.warmSchemaCache).toBe(false);
   });
 
   it("loads config/initializers after the engine initializers by initializing the application", async () => {

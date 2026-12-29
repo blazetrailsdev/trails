@@ -151,7 +151,7 @@ declare module "@blazetrails/ruby-compat/object" {
     Trails?: {
       env: EnvironmentInquirer;
       root(): Pathname | null | undefined;
-      logger: Logger | null;
+      logger: Logger | BroadcastLogger | null;
       cache: CacheStore | null;
       error: ErrorReporter;
       event: EventReporter;

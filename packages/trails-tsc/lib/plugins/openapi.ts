@@ -1,5 +1,6 @@
 import ts from "typescript-5";
 import { createVirtualizedProgram, type TscPlugin } from "@blazetrails/tsc-core";
+import { initializeForBuild } from "../build-views.js";
 import { modelsPlugins } from "../models-plugins.js";
 import {
   SchemaGenerator,
@@ -2617,7 +2618,7 @@ export async function buildOpenapi(
     }
   }
   const application = TopLevel.Trails?.application;
-  if (application && !application.isInitialized()) await application.initializeBang();
+  if (application && !application.isInitialized()) await initializeForBuild(application);
   if (application?.isInitialized()) {
     await application.reloadRoutesUnlessLoaded();
   } else if (application) {

@@ -2,7 +2,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { rbInspect, rbObjIvarGet, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
-import { Editor, isPresent, type Logger } from "@blazetrails/activesupport";
+import { Editor, isPresent, type BroadcastLogger, type Logger } from "@blazetrails/activesupport";
 import { Base, LookupContext } from "@blazetrails/actionview";
 import { BadRequest } from "../../action-controller/metal/exceptions.js";
 import { ActionDispatch } from "../../namespaces.js";
@@ -69,7 +69,7 @@ export class DebugView extends Base {
   }
 
   override render(...args: Parameters<Base["render"]>): ReturnType<Base["render"]> {
-    const logger = Base.logger as Logger | null;
+    const logger = Base.logger as Logger | BroadcastLogger | null;
 
     if (rtest(logger) && rbObjRespondTo(logger, "silence")) {
       return logger.silence(undefined, () => super.render(...args))!;

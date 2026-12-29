@@ -1,4 +1,4 @@
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { CallbackConditions, CallbackObject } from "@blazetrails/activemodel";
 import { RecordNotDestroyed } from "./errors.js";
 import { include, included } from "@blazetrails/activesupport";
@@ -29,7 +29,7 @@ export const Callbacks = {
 };
 
 export interface ClassMethods {
-  afterInitialize: <T extends typeof Base>(
+  afterInitialize: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
@@ -38,7 +38,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  afterFind: <T extends typeof Base>(
+  afterFind: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
@@ -47,7 +47,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  afterTouch: <T extends typeof Base>(
+  afterTouch: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
@@ -56,7 +56,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  beforeSave: <T extends typeof Base>(
+  beforeSave: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
@@ -65,7 +65,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  aroundSave: <T extends typeof Base>(
+  aroundSave: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>, proceed: () => void | Promise<void>) => void | Promise<void>)
@@ -74,7 +74,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  afterSave: <T extends typeof Base>(
+  afterSave: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
@@ -83,7 +83,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  beforeCreate: <T extends typeof Base>(
+  beforeCreate: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
@@ -92,7 +92,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  aroundCreate: <T extends typeof Base>(
+  aroundCreate: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>, proceed: () => void | Promise<void>) => void | Promise<void>)
@@ -101,7 +101,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  afterCreate: <T extends typeof Base>(
+  afterCreate: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
@@ -110,7 +110,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  beforeUpdate: <T extends typeof Base>(
+  beforeUpdate: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
@@ -119,7 +119,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  aroundUpdate: <T extends typeof Base>(
+  aroundUpdate: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>, proceed: () => void | Promise<void>) => void | Promise<void>)
@@ -128,7 +128,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  afterUpdate: <T extends typeof Base>(
+  afterUpdate: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
@@ -137,7 +137,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  beforeDestroy: <T extends typeof Base>(
+  beforeDestroy: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)
@@ -146,7 +146,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  aroundDestroy: <T extends typeof Base>(
+  aroundDestroy: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>, proceed: () => void | Promise<void>) => void | Promise<void>)
@@ -155,7 +155,7 @@ export interface ClassMethods {
     conditions?: CallbackConditions<InstanceType<T>>,
   ) => void;
 
-  afterDestroy: <T extends typeof Base>(
+  afterDestroy: <T extends AbstractModel>(
     this: T,
     fn:
       | ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>)

@@ -66,6 +66,8 @@ export interface ActiveRecordConfig {
   encryption: ActiveRecordEncryptionConfig;
   useSchemaCacheDump: boolean;
   checkSchemaCacheDumpVersion: boolean;
+  /** @noRailsEquivalent PERMANENT */
+  warmSchemaCache: boolean;
   maintainTestSchema: boolean;
   hasManyInversing: boolean;
   automaticScopeInversing?: boolean;
@@ -149,6 +151,7 @@ export class Trailtie extends BaseTrailtie {
       encryption: {},
       useSchemaCacheDump: true,
       checkSchemaCacheDumpVersion: true,
+      warmSchemaCache: true,
       maintainTestSchema: true,
       hasManyInversing: false,
       queryLogTagsEnabled: false,
@@ -203,7 +206,7 @@ export class Trailtie extends BaseTrailtie {
       if (!Logger.isLoggerOutputsTo(Trails.logger!, STDERR, STDOUT)) {
         const console = new Logger(STDERR);
         console.level = Trails.logger!.level;
-        (Trails.logger as unknown as BroadcastLogger).broadcastTo(console);
+        (Trails.logger as BroadcastLogger).broadcastTo(console);
       }
       ActiveRecord.setVerboseQueryLogs(false);
       ActiveRecord.Base.attributesForInspect = ":all";
@@ -360,6 +363,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
           "useSchemaCacheDump",
           "postgresqlAdapterDecodeDates",
           "useLegacySignedIdVerifier",
+          "warmSchemaCache",
         );
 
         for (const [k, v] of Object.entries(configsUsedInOtherInitializers)) {
@@ -417,6 +421,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
       pools: Iterable<ConnectionPool>,
       reload: boolean,
     ): Promise<void> => {
+      if (!this.config.activeRecord.warmSchemaCache) return;
       const loads = [...pools].map((pool) => {
         let load = reload ? undefined : warming.get(pool);
         if (load === undefined) {
@@ -431,8 +436,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
     };
     /** @noRailsEquivalent PERMANENT */
     this.config.toPrepare(async () => {
-      if (Trails.env.isTest()) return;
-      if (activeRecord === undefined) return;
+      if (Trails.env.isTest() || activeRecord === undefined) return;
       await warmSchemaCache(activeRecord.connectionHandler.connectionPoolList("all"), true);
     });
 

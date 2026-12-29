@@ -13,7 +13,7 @@ export async function check(dir: string): Promise<string> {
   const tsconfig = path.join(dir, TSCONFIG);
   const config = {
     extends: path.relative(dir, path.join(REPO_ROOT, "tsconfig.dx-tests.json")),
-    include: ["**/*.ts"],
+    include: ["**/*.ts", ".trails/autoload/*/constants.generated.d.ts"],
     exclude: [],
   };
   fs.writeFileSync(tsconfig, JSON.stringify(config));

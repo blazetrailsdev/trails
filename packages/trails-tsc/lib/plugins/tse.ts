@@ -505,7 +505,7 @@ function scopeTypes(scope: TseScope, localsKnown: boolean): string[] {
     "    : K extends keyof ConstantTable",
     "      ? ConstantTable[K]",
     "    : K extends keyof typeof globalThis",
-    "      ? (typeof globalThis)[K]",
+    `      ? ${localsKnown ? "" : "K extends Uncapitalize<K> ? any : "}(typeof globalThis)[K]`,
     `      : ${localsKnown ? "never" : "any"};`,
   ];
 }

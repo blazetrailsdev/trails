@@ -1,4 +1,4 @@
-import type { Base } from "./base.js";
+import type { AbstractModel } from "./base.js";
 import {
   HashWithIndifferentAccess,
   camelize,
@@ -129,16 +129,16 @@ function enumMethodNamesFor(valueMethodName: string): {
 }
 
 export class EnumMethods {
-  declare private _klass: typeof import("./base.js").Base;
+  declare private _klass: AbstractModel;
 
-  constructor(klass: typeof import("./base.js").Base) {
+  constructor(klass: AbstractModel) {
     Object.defineProperty(this, "_klass", { value: klass, writable: true });
     Object.defineProperty(this, reopenable, { value: true });
     markModuleObject(this);
   }
 
   /** @internal */
-  get klass(): typeof import("./base.js").Base {
+  get klass(): AbstractModel {
     return this._klass;
   }
 
@@ -189,7 +189,7 @@ export interface EnumMacroOptions {
 }
 
 function enumMethod(
-  this: typeof Base,
+  this: AbstractModel,
   name: string,
   values: string[] | Record<string, EnumValue>,
   options?: EnumMacroOptions,
@@ -207,7 +207,7 @@ export { enumMethod as enum };
  * @inventedArm if — PERMANENT
  */
 export function _enum(
-  this: typeof import("./base.js").Base,
+  this: AbstractModel,
   name: string,
   values: string[] | Record<string, EnumValue>,
   {
@@ -304,10 +304,10 @@ export function _enum(
 }
 
 /** @internal */
-const _enumMethodsModuleRegistry = new WeakMap<typeof import("./base.js").Base, EnumMethods>();
+const _enumMethodsModuleRegistry = new WeakMap<AbstractModel, EnumMethods>();
 
 /** @internal */
-export function _enumMethodsModule(this: typeof import("./base.js").Base): EnumMethods {
+export function _enumMethodsModule(this: AbstractModel): EnumMethods {
   let enumMethodsModule = _enumMethodsModuleRegistry.get(this);
   enumMethodsModule ??= (() => {
     const mod = new EnumMethods(this);
@@ -320,7 +320,7 @@ export function _enumMethodsModule(this: typeof import("./base.js").Base): EnumM
 
 /** @internal */
 export function detectEnumConflictBang(
-  this: typeof import("./base.js").Base,
+  this: AbstractModel,
   enumName: string,
   methodName: string,
   klassMethod = false,
@@ -347,7 +347,7 @@ export function detectEnumConflictBang(
 
 /** @internal */
 export function raiseConflictError(
-  this: typeof import("./base.js").Base,
+  this: AbstractModel,
   enumName: string,
   methodName: string,
   type: string,
@@ -439,10 +439,7 @@ export function assertValidEnumOptions(options: object): void {
 }
 
 /** @internal */
-export function detectNegativeEnumConditionsBang(
-  this: typeof import("./base.js").Base,
-  methodNames: string[],
-): void {
+export function detectNegativeEnumConditionsBang(this: AbstractModel, methodNames: string[]): void {
   if (this.logger == null) return;
 
   for (const potentialNot of methodNames.filter((m) => m.startsWith("not_"))) {
