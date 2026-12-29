@@ -670,7 +670,7 @@ export class Node {
   }
 
   get content(): string {
-    return (this._node as XmlTreeNode).content ?? "";
+    return Nokogiri.LibXml2!.xmlNodeGetContent(this.pointerId);
   }
 
   set content(string: unknown) {

@@ -1,5 +1,7 @@
 import "../support/setup-extension.js";
 import { describe, expect, it } from "vitest";
+import { RuntimeError } from "@blazetrails/ruby-compat";
+import { rbClassAllocM } from "@blazetrails/ruby-compat/include";
 
 import { HTML4, HTML5, XML } from "../../lib/index.js";
 
@@ -39,6 +41,16 @@ describe("Nokogiri::XML::Attr.new", () => {
     expect(attr.document).toBe(document);
     expect(attr.parent).toBeNull();
     expect(attr.toXml().trim()).toBe('foo="bar"');
+  });
+});
+
+describe("an uninitialized Nokogiri::XML::Attr", () => {
+  it.each(["name", "nodeName", "content", "value"] as const)("raises from %s", (reader) => {
+    const attr = rbClassAllocM(XML.Attr);
+
+    expect(() => attr[reader]).toThrow(
+      new RuntimeError("Uninitialized Nokogiri::XML::Attr struct (null data pointer)"),
+    );
   });
 });
 

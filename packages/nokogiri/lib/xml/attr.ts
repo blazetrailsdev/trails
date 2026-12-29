@@ -32,7 +32,7 @@ export class Attr extends Node {
   }
 
   get name(): string {
-    return this._node.name;
+    return super.name!;
   }
 
   set name(newName: string) {
@@ -40,11 +40,11 @@ export class Attr extends Node {
   }
 
   get nodeName(): string {
-    return this._node.name;
+    return this.name;
   }
 
   get content(): string {
-    return this._node.value;
+    return super.content;
   }
 
   set content(value: string | null) {
