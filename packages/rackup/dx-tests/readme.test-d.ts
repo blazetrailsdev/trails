@@ -1,4 +1,4 @@
-import { Handler, Server, type ServerOptions } from "@blazetrails/rackup";
+import { Handler, Server, type HandlerLike, type ServerOptions } from "@blazetrails/rackup";
 import { describe, expectTypeOf, it } from "vitest";
 
 describe("Server", () => {
@@ -12,6 +12,7 @@ describe("Server", () => {
 
 describe("Handler", () => {
   it("answers a handler by name", () => {
-    expectTypeOf(Handler.get("puma")).toEqualTypeOf<Promise<unknown>>();
+    expectTypeOf(Handler.get("puma")).toEqualTypeOf<Promise<HandlerLike | null>>();
+    expectTypeOf(Handler.pick(["puma", "node"])).toEqualTypeOf<Promise<HandlerLike>>();
   });
 });

@@ -24,7 +24,7 @@ describe("Cron", () => {
     expectTypeOf(cron.previousTime()).toEqualTypeOf<EoTime>();
     expectTypeOf(cron.isMatch("2017-08-27")).toEqualTypeOf<boolean>();
     expectTypeOf(cron.toCronS()).toEqualTypeOf<string>();
-    // @ts-expect-error Fugit.parse_cron answers nil for a string it cannot read
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'next_time' for nil
     Fugit.parseCron("nada").nextTime();
   });
 });

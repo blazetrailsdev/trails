@@ -15,8 +15,8 @@ describe("autoLink", () => {
     });
   });
 
-  it("rejects a kind of link it does not know", () => {
-    // @ts-expect-error Ruby answers nil for a link kind that is not one of three
-    view.autoLink("http://example.com", { link: "phones" });
+  it("rejects a kind of link that is not a name", () => {
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'to_sym' for an Integer
+    view.autoLink("http://example.com", { link: 1 });
   });
 });

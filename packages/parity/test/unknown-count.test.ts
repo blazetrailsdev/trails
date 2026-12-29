@@ -1,8 +1,10 @@
+import { execFile } from "child_process";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
+import { promisify } from "util";
 import { describe, expect, it } from "vitest";
-import { countUnknown, uninstalled, unknownExceedances } from "../lib/unknown-count.js";
+import { countUnknown, lockfileLost, unknownExceedances } from "../lib/unknown-count.js";
 
 const unknown = (text: string): string[] => countUnknown(text).unknown;
 
@@ -135,21 +137,27 @@ describe("unknownExceedances", () => {
   });
 });
 
-describe("uninstalled", () => {
-  it("names a dependency of the base that the branch dropped, a removed package's included", async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "uninstalled-"));
-    const [tree, cwd] = [path.join(root, "base"), path.join(root, "branch")];
-    const manifest = async (dir: string, dependencies: Record<string, string>): Promise<void> => {
-      await fs.mkdir(path.join(tree, dir), { recursive: true });
-      await fs.writeFile(path.join(tree, dir, "package.json"), JSON.stringify({ dependencies }));
-    };
+describe("lockfileLost", () => {
+  it("is true for a dependency the branch dropped or bumped, and not for one it added", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "lockfile-lost-"));
+    const git = (...args: string[]) =>
+      promisify(execFile)("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+        cwd: root,
+      });
+    const lock = (...lines: string[]) =>
+      fs.writeFile(path.join(root, "pnpm-lock.yaml"), lines.map((line) => `${line}\n`).join(""));
     try {
-      await manifest("packages/a", { kept: "1", dropped: "1" });
-      await manifest("packages/gone", { kept: "1" });
-      await manifest(".", { kept: "1" });
-      await fs.mkdir(path.join(cwd, "node_modules/kept"), { recursive: true });
-      await fs.mkdir(path.join(cwd, "packages/a/node_modules/kept"), { recursive: true });
-      expect(await uninstalled(tree, cwd)).toEqual(["packages/a: dropped", "packages/gone: kept"]);
+      await git("init", "-q");
+      await lock("a@1.0.0", "b@1.0.0");
+      await git("add", ".");
+      await git("commit", "-q", "--no-gpg-sign", "-m", "base");
+      expect(await lockfileLost("HEAD", root)).toBe(false);
+      await lock("a@1.0.0", "b@1.0.0", "c@1.0.0");
+      expect(await lockfileLost("HEAD", root)).toBe(false);
+      await lock("a@1.0.0", "b@1.1.0");
+      expect(await lockfileLost("HEAD", root)).toBe(true);
+      await lock("a@1.0.0");
+      expect(await lockfileLost("HEAD", root)).toBe(true);
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }

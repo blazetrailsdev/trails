@@ -295,31 +295,20 @@ async function ageUnchanged(tree: string, ref: string, cwd: string): Promise<voi
 }
 
 /**
- * The dependencies a manifest in `tree` declares that are not installed in
- * `cwd`: those of a package or an import the branch removed.
+ * Whether `ref`'s lockfile has a line `cwd`'s has not: a dependency the branch
+ * dropped, or resolves to another version. One it only added leaves every
+ * dependency of the base installed.
  */
-export async function uninstalled(tree: string, cwd: string): Promise<string[]> {
-  const dirs = (await fs.readdir(path.join(tree, "packages"))).map((name) => `packages/${name}`);
-  const missing: string[] = [];
-  for (const dir of ["", ...dirs.sort()]) {
-    const manifest = path.join(tree, dir, "package.json");
-    if (!(await exists(manifest))) continue;
-    const { dependencies, devDependencies } = JSON.parse(await fs.readFile(manifest, "utf8")) as {
-      dependencies?: Record<string, string>;
-      devDependencies?: Record<string, string>;
-    };
-    for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
-      if (await exists(path.join(cwd, dir, "node_modules", name))) continue;
-      missing.push(`${dir || "."}: ${name}`);
-    }
-  }
-  return missing;
+export async function lockfileLost(ref: string, cwd: string): Promise<boolean> {
+  const stat = await git(["diff", "--text", "--numstat", ref, "--", "pnpm-lock.yaml"], cwd);
+  return stat !== "" && stat.split("\t")[1] !== "0";
 }
 
 /**
  * Builds the declarations of `ref`, checked out in `tree`, from a copy of the
  * build in `cwd`. The base is installed from its own lockfile when it needs a
- * dependency `cwd` no longer has; otherwise the links of `cwd` do.
+ * dependency, or a version of one, that `cwd` no longer has; otherwise the
+ * links of `cwd` do.
  */
 async function buildAt(
   tree: string,
@@ -328,7 +317,7 @@ async function buildAt(
   cwd: string,
 ): Promise<void> {
   await ageUnchanged(tree, ref, cwd);
-  const install = (await uninstalled(tree, cwd)).length > 0;
+  const install = await lockfileLost(ref, cwd);
   if (install) {
     await promisify(execFile)(
       "pnpm",

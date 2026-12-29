@@ -8,7 +8,7 @@ describe("MiniMime", () => {
     expectTypeOf(info?.isBinary()).toEqualTypeOf<boolean | undefined>();
     expectTypeOf(MiniMime.lookupByExtension("txt")).toEqualTypeOf(info);
     expectTypeOf(MiniMime.lookupByContentType("text/plain")).toEqualTypeOf(info);
-    // @ts-expect-error the lookup answers nil for an extension it does not know
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'content_type' for nil
     void MiniMime.lookupByExtension("nope").contentType;
   });
 

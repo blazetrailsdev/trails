@@ -23,6 +23,7 @@ export { VERSION } from "./version.js";
 export { Cluster, DSL, Handler, Lobster, Server, Stream };
 export type { ClusterOptions } from "./cluster.js";
 export type { DSLOptions } from "./dsl.js";
+export type { HandlerLike } from "./handler.js";
 export type { ServerOptions } from "./server.js";
 
 const Rackup = { name: "Rackup", VERSION, Handler, Lobster, Server, Stream };
