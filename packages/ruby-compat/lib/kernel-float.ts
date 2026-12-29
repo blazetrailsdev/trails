@@ -28,20 +28,23 @@ const DIGIT_SEPARATOR_REGEX = /_/g;
  * is no Ruby file in any gem for the port to mirror.
  */
 export function kernelFloat(val: unknown): number;
-/** @noRailsEquivalent PERMANENT — Ruby core `Kernel#Float` (`vendor/ruby/v3.3.11/object.c:3648`). */
-export function kernelFloat(val: unknown, options: { exception: boolean }): number | null;
-/** @noRailsEquivalent PERMANENT — Ruby core `Kernel#Float` (`vendor/ruby/v3.3.11/object.c:3648`). */
-export function kernelFloat(val: unknown, { exception = true } = {}): number | null {
-  if (exception) return rbConvertToFloat(val);
-  try {
-    return rbConvertToFloat(val);
-  } catch (error) {
-    if (error instanceof ArgumentError || error instanceof TypeError) return null;
-    throw error;
+/** `Kernel#Float` with `exception: false` (`vendor/ruby/v3.3.11/object.c:3648`).
+ * @noRailsEquivalent PERMANENT */
+export function kernelFloat(val: unknown, options: { exception: false }): number | null;
+/** `Kernel#Float` (`vendor/ruby/v3.3.11/object.c:3648`).
+ * @noRailsEquivalent PERMANENT */
+export function kernelFloat(
+  val: unknown,
+  { exception = true }: { exception?: boolean } = {},
+): number | null {
+  if (!exception) {
+    try {
+      return kernelFloat(val);
+    } catch (e) {
+      if (e instanceof ArgumentError || e instanceof TypeError) return null;
+      throw e;
+    }
   }
-}
-
-function rbConvertToFloat(val: unknown): number {
   if (typeof val === "number") return val;
   if (val instanceof Number) return val.valueOf();
   if (typeof val === "bigint") return Number(val);
