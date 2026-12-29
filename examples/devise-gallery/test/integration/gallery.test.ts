@@ -36,12 +36,12 @@ describe("GalleryTest", () => {
       setups.map((plugin) => plugin.name),
     );
 
-    for (const { name, page, path, setup } of setups) {
+    for (const { name, page, path, files } of setups) {
       await t.get(path!);
       expect(t.response.status, name).toBe(200);
       expect(texts("h1")).toEqual([page]);
-      expect(texts("section > h3")).toEqual([`providers/${setup}.ts`]);
-      const code = texts("pre code").at(-1)!;
+      expect(texts("section:last-of-type > h3")).toEqual(files);
+      const code = texts("pre code").join("\n");
       expect(code).toContain(`"@blazetrails/${name}"`);
       const [, provider] = /config\.omniauth\(\s*"(\w+)"/.exec(code)!;
       expect(texts("li code")).toContain(`${provider}()`);

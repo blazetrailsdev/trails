@@ -688,6 +688,9 @@ importers:
       '@blazetrails/omniauth-rails-csrf-protection':
         specifier: workspace:*
         version: link:../../packages/omniauth-rails-csrf-protection
+      '@blazetrails/omniauth-saml':
+        specifier: workspace:*
+        version: link:../../packages/omniauth-saml
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../../packages/rack

@@ -13,6 +13,8 @@ export interface PluginAttributes {
    * in `app/views/provider-setups/_github.html.tse`.
    */
   setup?: string;
+  /** The names in `providers/` of any more files the page shows. */
+  more?: string[];
 }
 
 /** The plugins the gallery covers. A plugin's story adds its `path` along with its page. */
@@ -22,13 +24,16 @@ export class Plugin {
   readonly page: string;
   readonly path: string | null;
   readonly setup: string | null;
+  /** The files a setup page shows, from the app's root. */
+  readonly files: string[];
 
-  constructor({ name, adds, page, path, setup }: PluginAttributes) {
+  constructor({ name, adds, page, path, setup, more = [] }: PluginAttributes) {
     this.name = name;
     this.adds = adds;
     this.page = page;
     this.setup = setup ?? null;
     this.path = path ?? (setup == null ? null : `/${setup}-setup`);
+    this.files = setup == null ? [] : [setup, ...more].map((file) => `providers/${file}.ts`);
   }
 
   isReady(): boolean {
@@ -142,6 +147,13 @@ const PLUGINS = [
     adds: "Signing in with Google.",
     page: "Google setup",
     setup: "google-oauth2",
+  },
+  {
+    name: "omniauth-saml",
+    adds: "Signing in with a company's SAML 2.0 identity provider.",
+    page: "SAML setup",
+    setup: "saml",
+    more: ["saml-callbacks-controller", "saml-sessions-controller"],
   },
   {
     name: "devise-two-factor",
