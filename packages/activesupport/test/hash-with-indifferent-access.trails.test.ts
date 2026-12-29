@@ -15,7 +15,7 @@ describe("HashWithIndifferentAccess", () => {
     const h = new HashWithIndifferentAccess<unknown>({ a: [1, { b: 2 }] });
     expect(h.dig("a", 0)).toBe(1);
     expect(h.dig("a", 1, "b")).toBe(2);
-    expect(h.dig("a", -1, ":b")).toBe(2);
+    expect(h.dig("a", -1, Symbol.for("b"))).toBe(2);
     expect(h.dig("a", 5)).toBeUndefined();
   });
 
@@ -35,14 +35,14 @@ describe("HashWithIndifferentAccess", () => {
       expect(h).toBe(hash);
       return k;
     });
-    expect(hash.get(":missing")).toBe("missing");
+    expect(hash.get(Symbol.for("missing"))).toBe("missing");
   });
 
   it("has converts the key like key?", () => {
     const h = new HashWithIndifferentAccess({ a: 1 });
-    expect(h.has(":a")).toBe(true);
+    expect(h.has(Symbol.for("a"))).toBe(true);
     expect(h.has("a")).toBe(true);
-    expect(h.has(":b")).toBe(false);
+    expect(h.has(Symbol.for("b"))).toBe(false);
   });
 
   it("symbolize keys keeps the seat to_hash gave the copy", () => {
@@ -68,5 +68,17 @@ describe("HashWithIndifferentAccess", () => {
     const hash = new HashWithIndifferentAccess({ a: 1 });
     expect(hash.transformKeysBang()).toBeInstanceOf(Enumerator);
     expect([...hash.keys()]).toEqual(["a"]);
+  });
+
+  it("keeps the colon of a String key", () => {
+    const h = new HashWithIndifferentAccess<unknown>({ ":admin": 1 });
+    expect(h.get("admin")).toBeUndefined();
+    expect(h.get(":admin")).toBe(1);
+    h.set(Symbol.for("admin"), 2);
+    expect([...h]).toEqual([
+      [":admin", 1],
+      ["admin", 2],
+    ]);
+    expect([...h.stringifyKeys().keys()]).toEqual([":admin", "admin"]);
   });
 });

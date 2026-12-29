@@ -27,7 +27,7 @@ import {
   toS,
 } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { verboseEnqueueLogs } from "./active-job.js";
 import { Base } from "./base.js";
 import { ActiveJob } from "./namespaces.js";
@@ -203,7 +203,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   interrupt(event: Event): void {
     const job = event.payload.job as LoggedJob;
     this.info(null, () => {
-      return `Interrupted ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) ${rbObjAsString(event.payload.description)} (${toS(event.payload.reason)})`;
+      return `Interrupted ${rbObjAsString(rbObjClass(job))} (Job ID: ${job.jobId}) ${rbObjAsString(event.payload.description)} (${isSymbol(event.payload.reason) ? symbolToS(event.payload.reason) : toS(event.payload.reason)})`;
     });
   }
 

@@ -2,7 +2,7 @@ import { InvalidSignature, MessageVerifier } from "@blazetrails/activesupport/me
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { asJson, classAttribute, type Duration, included } from "@blazetrails/activesupport";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { Relation } from "./relation.js";
 import { UnknownPrimaryKey } from "./errors.js";
 
@@ -23,13 +23,13 @@ export const TokenFor = {
 };
 
 export class TokenDefinition {
-  readonly definingClass: typeof Base;
+  readonly definingClass: AbstractModel;
   readonly purpose: string;
   readonly expiresIn: number | Duration | undefined;
   readonly block: ((record: any) => unknown) | undefined;
 
   constructor(
-    definingClass: typeof Base,
+    definingClass: AbstractModel,
     purpose: string,
     expiresIn: number | Duration | undefined,
     block: ((record: any) => unknown) | undefined,
@@ -95,7 +95,7 @@ export class RelationMethods<T extends Base = Base> {
 export type TokenDefinitionsHash = Readonly<Record<string, TokenDefinition>>;
 
 export function generatesTokenFor(
-  this: typeof Base,
+  this: AbstractModel,
   purpose: string,
   { expiresIn }: { expiresIn?: number | Duration } = {},
   block?: (record: any) => unknown,
@@ -111,7 +111,7 @@ export function generateTokenFor(this: Base, purpose: string): string {
 }
 
 export async function findByTokenFor(
-  this: typeof Base,
+  this: AbstractModel,
   purpose: string,
   token: string,
 ): Promise<Base | null> {
@@ -119,7 +119,7 @@ export async function findByTokenFor(
 }
 
 export async function findByTokenForBang(
-  this: typeof Base,
+  this: AbstractModel,
   purpose: string,
   token: string,
 ): Promise<Base> {

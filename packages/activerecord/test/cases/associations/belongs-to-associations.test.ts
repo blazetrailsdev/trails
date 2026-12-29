@@ -387,7 +387,9 @@ describe("BelongsToAssociationsTest", () => {
       }
       const account = new TempModel({});
       assertNot(await account.isValid());
-      expect((account as any).errors.details.get(":company")).toEqual([{ error: ":blank" }]);
+      expect((account as any).errors.details.get(Symbol.for("company"))).toEqual([
+        { error: ":blank" },
+      ]);
     } finally {
       (Base as any).belongsToRequiredByDefault = prev;
     }
@@ -409,7 +411,9 @@ describe("BelongsToAssociationsTest", () => {
       }
       const account = new TempModel({});
       assertNot(await account.isValid());
-      expect((account as any).errors.details.get(":company")).toEqual([{ error: ":blank" }]);
+      expect((account as any).errors.details.get(Symbol.for("company"))).toEqual([
+        { error: ":blank" },
+      ]);
     } finally {
       (Base as any).belongsToRequiredByDefault = prev;
     }
@@ -1957,7 +1961,7 @@ describe("BelongsToAssociationsTest", () => {
 
     expect(await (author as any).authorAddress).toBeNull();
     assertNot(await author.isValid());
-    expect(author.errors.details.get(":authorAddress")).toEqual([{ error: ":blank" }]);
+    expect(author.errors.details.get(Symbol.for("authorAddress"))).toEqual([{ error: ":blank" }]);
   });
 
   it("polymorphic with custom primary key", async () => {

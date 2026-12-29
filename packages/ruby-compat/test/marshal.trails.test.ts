@@ -34,12 +34,12 @@ class Hsh extends Hash<unknown, unknown> {}
 class Column {
   constructor(
     public name: string,
-    public type: string,
+    public type: unknown,
   ) {}
 }
 
 class Shape {
-  constructor(public kind: string) {}
+  constructor(public kind: unknown) {}
 }
 const Geo = { name: "Geo", Shape } as { name: string; Shape: typeof Shape; Mark?: object };
 rbSetClassPathString(Shape, Geo, "Shape");
@@ -119,7 +119,7 @@ function hex(str: Uint8Array): string {
   return Array.from(str, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-const shared = new Column("a", ":string");
+const shared = new Column("a", Symbol.for("string"));
 const cycle: unknown[] = [];
 cycle.push(cycle);
 const cache = new Cache(1, new Map([["posts", [shared]]]));
@@ -143,14 +143,23 @@ const VALUES: Record<string, unknown> = {
   ],
   "float inf, -inf, nan": [Infinity, -Infinity, NaN],
   "string utf-8": "héllo ☃",
-  "symbols and strings": [":a", "a", ":a", "a", ":é", ":é", true, false],
+  "symbols and strings": [
+    Symbol.for("a"),
+    "a",
+    Symbol.for("a"),
+    "a",
+    Symbol.for("é"),
+    Symbol.for("é"),
+    true,
+    false,
+  ],
   array: [1, "a", undefined, [], {}],
   "array cycle": cycle,
   "array subclass": Ary.of(1),
   hash: hash(
     [
       ["a", 1],
-      [":b", [2]],
+      [Symbol.for("b"), [2]],
       [3, new Map()],
     ],
     new Hash(),
@@ -163,7 +172,7 @@ const VALUES: Record<string, unknown> = {
   set: new RbSet([1, "a"]),
   "set compare_by_identity": new RbSet().compareByIdentity().add(shared),
   "class and module": [Column, Shape, Kind],
-  "object nested path": new Shape(":circle"),
+  "object nested path": new Shape(Symbol.for("circle")),
   "object link": [shared, shared],
   "user marshal": [cache, cache],
   rational: [half, half, new Rational(-3, 4), new Rational(2n ** 70n, 3)],
@@ -171,7 +180,7 @@ const VALUES: Record<string, unknown> = {
   "no method error": new NoMethodError("undefined method x", "sizee"),
   "schema cache": [
     20240101000000,
-    new Map([["posts", [new Column("id", ":integer")]]]),
+    new Map([["posts", [new Column("id", Symbol.for("integer"))]]]),
     new Map(),
     new Map([["posts", "id"]]),
     new Map([["posts", true]]),
@@ -188,7 +197,7 @@ const LOADED: Record<string, unknown> = {
   hash: hash(
     [
       ["a", 1],
-      [":b", [2]],
+      [Symbol.for("b"), [2]],
       [3, new Hash()],
     ],
     new Hash(),
@@ -203,7 +212,7 @@ const LOADED: Record<string, unknown> = {
   "user marshal": Array(2).fill(new Cache(1, hash([["posts", [shared]]], new Hash()))),
   "schema cache": [
     20240101000000,
-    hash([["posts", [new Column("id", ":integer")]]], new Hash()),
+    hash([["posts", [new Column("id", Symbol.for("integer"))]]], new Hash()),
     new Hash(),
     hash([["posts", "id"]], new Hash()),
     hash([["posts", true]], new Hash()),
@@ -236,9 +245,9 @@ describe("Marshal.dump", () => {
   });
 
   it("raises TypeError for an object with singleton methods or singleton ivars", () => {
-    const methods = new Shape(":circle");
+    const methods = new Shape(Symbol.for("circle"));
     Object.assign(rbObjSingletonClass(methods).prototype, { area: () => 1 });
-    const ivars = new Shape(":circle");
+    const ivars = new Shape(Symbol.for("circle"));
     Object.assign(rbObjSingletonClass(ivars), { sides: 0 });
     const array = Ary.of(1);
     Object.assign(rbObjSingletonClass(array).prototype, { area: () => 1 });
@@ -248,31 +257,31 @@ describe("Marshal.dump", () => {
   });
 
   it("dumps an object with an empty singleton class as its class, and an extended one under TYPE_EXTENDED", () => {
-    const shape = new Shape(":circle");
+    const shape = new Shape(Symbol.for("circle"));
     rbObjSingletonClass(shape);
     expect(hex(Marshal.dump(shape))).toBe(fixtures["object nested path"]);
 
-    const extended = new Shape(":circle");
+    const extended = new Shape(Symbol.for("circle"));
     extend(extended, Kind);
     expect(hex(Marshal.dump(extended))).toBe(
       "0408653a0e47656f3a3a4b696e646f3a0f47656f3a3a5368617065063a0a406b696e643a0b636972636c65",
     );
 
-    const twice = new Shape(":circle");
+    const twice = new Shape(Symbol.for("circle"));
     extend(twice, Kind);
     extend(twice, Geo.Mark!);
     expect(hex(Marshal.dump(twice))).toBe(
       "0408653a0e47656f3a3a4d61726b653a0e47656f3a3a4b696e646f3a0f47656f3a3a5368617065063a0a406b696e643a0b636972636c65",
     );
 
-    const anonymous = new Shape(":circle");
+    const anonymous = new Shape(Symbol.for("circle"));
     extend(anonymous, defineModule({}));
     expect(() => Marshal.dump(anonymous)).toThrow(TypeError);
     expect(() => Marshal.dump(anonymous)).toThrow(/^can't dump anonymous class #<Module:0x/);
   });
 
   it("dumps a Struct under TYPE_STRUCT, member by member", () => {
-    expect(hex(Marshal.dump(new Pair(1, [":x"])))).toBe(STRUCT);
+    expect(hex(Marshal.dump(new Pair(1, [Symbol.for("x")])))).toBe(STRUCT);
     expect(hex(Marshal.dump(new Shadow(1)))).toBe("0408533a1047656f3a3a536861646f77063a06616906");
   });
 
@@ -341,7 +350,9 @@ describe("Marshal.dump", () => {
   it("raises RuntimeError for an Array modified during the dump", () => {
     const ary: unknown[] = [];
     ary.push(
-      Object.defineProperty(new Column("id", ":integer"), "name", { get: () => ary.push(1) }),
+      Object.defineProperty(new Column("id", Symbol.for("integer")), "name", {
+        get: () => ary.push(1),
+      }),
     );
     expect(() => Marshal.dump(ary)).toThrow(new RuntimeError("array modified during dump"));
   });
@@ -395,7 +406,7 @@ describe("Marshal.load", () => {
     const [column] = [...ident];
     expect(column).toEqual(shared);
     expect(ident.has(column)).toBe(true);
-    expect(ident.has(new Column("a", ":string"))).toBe(false);
+    expect(ident.has(new Column("a", Symbol.for("string")))).toBe(false);
     expect(hex(Marshal.dump(ident))).toBe(fixtures["set compare_by_identity"]);
   });
 
@@ -511,7 +522,7 @@ describe("Marshal.load", () => {
   it("loads TYPE_EXTENDED as the object extended with the module", () => {
     const shape = Marshal.load(unhex(EXTENDED)) as Shape;
     expect(shape).toBeInstanceOf(Shape);
-    expect(shape.kind).toBe(":circle");
+    expect(shape.kind).toBe(Symbol.for("circle"));
     expect(hex(Marshal.dump(shape))).toBe(EXTENDED);
     expect(Marshal.load("\x04\be:\x0bColumno:\x0bColumn\x00")).toBeInstanceOf(Column);
     expect(() => Marshal.load("\x04\be:\x0bColumno:\x0fGeo::Shape\x00")).toThrow(
@@ -522,7 +533,7 @@ describe("Marshal.load", () => {
   it("loads TYPE_STRUCT through rb_struct_initialize, and checks its members", () => {
     const pair = Marshal.load(unhex(STRUCT)) as Pair;
     expect(pair).toBeInstanceOf(Pair);
-    expect([pair.a, pair.b]).toEqual([1, [":x"]]);
+    expect([pair.a, pair.b]).toEqual([1, [Symbol.for("x")]]);
     expect(() => Marshal.load("\x04\bS:\x0eGeo::Pair\x06:\x06ai\x06")).toThrow(
       new TypeError("struct Geo::Pair not compatible (struct size differs)"),
     );

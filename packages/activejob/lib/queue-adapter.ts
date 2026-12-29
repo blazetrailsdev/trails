@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import {
   Concern,
   DescendantsTracker,
@@ -58,7 +59,10 @@ export class ClassMethods {
     if (typeof nameOrAdapter === "string") {
       const queueAdapter = new (QueueAdapters.lookup(nameOrAdapter) as new () => object)();
       Tryable.try(queueAdapter, "checkAdapter");
-      self.assignAdapter(toS(nameOrAdapter), queueAdapter);
+      self.assignAdapter(
+        isSymbol(nameOrAdapter) ? symbolToS(nameOrAdapter) : toS(nameOrAdapter),
+        queueAdapter,
+      );
     } else {
       if (self.isQueueAdapter(nameOrAdapter)) {
         const adapterName = underscore(ActiveJob.adapterName(nameOrAdapter));

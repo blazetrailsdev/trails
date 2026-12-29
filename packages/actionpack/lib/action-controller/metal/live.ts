@@ -22,6 +22,7 @@ import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
 import { CachedThreadPool } from "@blazetrails/ruby-compat/thread-pool-executor";
 import {
+  ActiveSupportJSON,
   Concern,
   IsolatedExecutionState,
   Notifications,
@@ -187,7 +188,7 @@ export class SSE {
     if (typeof object === "string") {
       return this.performWrite(object, options);
     } else {
-      return this.performWrite(JSON.stringify(object) ?? "null", options);
+      return this.performWrite(ActiveSupportJSON.encode(object), options);
     }
   }
 
@@ -205,7 +206,7 @@ export class SSE {
     for (const optionName of SSE.PERMITTED_OPTIONS) {
       const optionValue = currentOptions[optionName];
       if (optionValue != null && optionValue !== false) {
-        event += `${optionName}: ${optionValue}\n`;
+        event += `${optionName}: ${rbObjAsString(optionValue)}\n`;
       }
     }
 

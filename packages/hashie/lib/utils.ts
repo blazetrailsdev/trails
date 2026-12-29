@@ -4,7 +4,6 @@ import { Method } from "@blazetrails/ruby-compat/method";
 import { rbCInteger } from "@blazetrails/ruby-compat/numeric-class";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
-import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 
 export class Utils {
   /** @noRailsEquivalent PERMANENT */
@@ -28,7 +27,7 @@ export class Utils {
       value == null ||
       value instanceof Rational ||
       value instanceof Method ||
-      isSymbol(value) ||
+      typeof value === "symbol" ||
       value === true ||
       this.integerClasses().some((klass) => rbObjIsKindOf(value, klass))
     ) {

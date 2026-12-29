@@ -3,7 +3,6 @@ import { slice } from "@blazetrails/ruby-compat/hash";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { Current } from "./current.js";
 import { DoublePrecognitionError } from "./errors.js";
 import type { InertiaRequest } from "./extensions/request.js";
@@ -51,7 +50,11 @@ export function filterErrors(errors: Errors, request: InertiaRequest): Errors {
   const onlyKeys = request.inertiaPrecognitiveValidateOnly();
   if (!(onlyKeys != null && onlyKeys.length > 0)) return errors;
 
-  return slice(errors as Record<string, unknown>, ...onlyKeys, ...onlyKeys.map(stringToSym));
+  return slice(
+    errors as Record<string, unknown>,
+    ...onlyKeys,
+    ...(onlyKeys.map((key) => Symbol.for(key)) as never[]),
+  );
 }
 
 /** @internal */

@@ -247,7 +247,9 @@ describe("#to_f", () => {
 
   it("raises where Ruby raises", () => {
     expect(() => toF({})).toThrow(NoMethodError);
-    expect(() => toF(":false")).toThrow("undefined method 'to_f' for an instance of Symbol");
+    expect(() => toF(Symbol.for("false"))).toThrow(
+      "undefined method 'to_f' for an instance of Symbol",
+    );
   });
 });
 
@@ -297,7 +299,9 @@ describe("#to_i", () => {
   it("raises where Ruby raises", () => {
     expect(() => toI(NaN)).toThrow(FloatDomainError);
     expect(() => toI({})).toThrow(NoMethodError);
-    expect(() => toI(":false")).toThrow("undefined method 'to_i' for an instance of Symbol");
+    expect(() => toI(Symbol.for("false"))).toThrow(
+      "undefined method 'to_i' for an instance of Symbol",
+    );
   });
 });
 

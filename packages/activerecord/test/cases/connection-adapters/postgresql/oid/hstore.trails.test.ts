@@ -1,3 +1,4 @@
+import { Enum } from "../../../../../lib/connection-adapters/postgresql/oid/enum.js";
 import { describe, expect, it } from "vitest";
 import { ArgumentError } from "@blazetrails/activemodel";
 
@@ -22,5 +23,13 @@ describe("PostgreSQL::OID::Hstore", () => {
       e: null,
     });
     expect(new Hstore().deserialize("")).toEqual({});
+  });
+});
+
+describe("PostgreSQL::OID::Enum and Hstore with a Symbol", () => {
+  it("write its name", () => {
+    const value = Symbol.for("happy");
+    expect(new Enum().cast(value)).toBe("happy");
+    expect(new Hstore().serialize({ mood: value })).toBe('"mood"=>"happy"');
   });
 });

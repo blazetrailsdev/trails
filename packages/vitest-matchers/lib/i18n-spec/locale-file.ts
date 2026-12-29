@@ -1,5 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { Tag } from "../iso/tag.js";
 
@@ -21,7 +22,7 @@ function isTree(value: unknown): value is Translations {
 
 function toTree(value: unknown): unknown {
   if (!(value instanceof Map)) return value;
-  return Object.fromEntries([...value].map(([key, child]) => [String(key), toTree(child)]));
+  return Object.fromEntries([...value].map(([key, child]) => [rbObjAsString(key), toTree(child)]));
 }
 
 export class LocaleFile {

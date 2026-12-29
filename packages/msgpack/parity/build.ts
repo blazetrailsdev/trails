@@ -15,7 +15,7 @@ import { Hash } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { rbDbl2num, rbFloatTypeP } from "@blazetrails/ruby-compat/numeric";
-import { TopLevel, rbCDate, rbModName } from "@blazetrails/ruby-compat/object";
+import { TopLevel, rbCDate, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Rational, rational } from "@blazetrails/ruby-compat/rational";
@@ -29,13 +29,10 @@ export type Description = [string, ...(string | Description)[]];
 
 export interface EncryptionMessage {
   payload: unknown;
-  headers: { toH(): Iterable<[string, unknown]> };
+  headers: { toH(): Iterable<[string | symbol, unknown]> };
 }
 
-export type MessageClass = new (options: {
-  payload: never;
-  headers: Record<string, unknown>;
-}) => EncryptionMessage;
+export type MessageClass = new (options: { payload: never; headers: never }) => EncryptionMessage;
 
 let messageClass: MessageClass | null = null;
 
@@ -119,7 +116,7 @@ export function build(spec: Spec): unknown {
     case "bin":
       return unhex(spec);
     case "sym":
-      return `:${utf8.decode(unhex(spec))}`;
+      return Symbol.for(utf8.decode(unhex(spec)));
     case "array": {
       const v = spec.v.map(build);
       return spec.times === undefined
@@ -206,7 +203,10 @@ export function build(spec: Spec): unknown {
       if (!messageClass) throw new Error("no encryption surface is seated");
       return new messageClass({
         payload: build(spec.p) as never,
-        headers: Object.fromEntries(spec.h.map(([k, v]) => [spec.keys ? `:${k}` : k, build(v)])),
+        headers: spec.h.reduce(
+          (headers, [k, v]) => headers.set(spec.keys ? Symbol.for(k) : k, build(v)),
+          new Hash<string | symbol, unknown>(),
+        ) as never,
       });
     case "packed":
       return unhex(spec);
@@ -229,14 +229,13 @@ function describe(value: unknown): Description {
   if (rbFloatTypeP(value)) return ["float", floatHex(Number(value))];
   if (typeof value === "number" || typeof value === "bigint") return ["int", String(BigInt(value))];
   if (typeof value === "string") {
-    return value.length > 1 && value.startsWith(":")
-      ? ["sym", hex(value.slice(1))]
-      : ["str", hex(value)];
+    return ["str", hex(value)];
   }
   if (value instanceof SafeBuffer) {
     return ["safebuffer", hex(value.toString()), String(isHtmlSafe(value))];
   }
   if (value instanceof Uint8Array) return ["bin", hex(value)];
+  if (typeof value === "symbol") return ["sym", hex(value.description!)];
   if (Array.isArray(value)) return ["array", ...value.map(describe)];
   if (value instanceof HashWithIndifferentAccess) return ["hwia", ...pairs(value)];
   if (value instanceof Hash) return ["map", ...pairs(value)];
@@ -300,7 +299,7 @@ function describe(value: unknown): Description {
       "message",
       describe(value.payload),
       ...Array.from(value.headers.toH(), ([k, v]): Description => [
-        `header:${hex(k)}`,
+        `header:${hex(rbObjAsString(k))}`,
         describe(v),
       ]),
     ];

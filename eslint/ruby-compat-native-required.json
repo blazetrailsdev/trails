@@ -17,8 +17,7 @@
     "native": "xs.join(sep)",
     "maxArgs": 2,
     "kinds": ["array"],
-    "elements": ["string", "number"],
-    "symbolAliases": ["ExplainOption"]
+    "elements": ["string", "number"]
   },
   "compact": {
     "member": "compact",

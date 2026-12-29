@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { flatten } from "@blazetrails/ruby-compat/array";
 import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
 import { Hash } from "@blazetrails/ruby-compat/hash";
@@ -136,7 +137,7 @@ async function _retrieveClassAndCommand(
   if (name == null) {
     return [self, null];
   } else if (rtest(self.allCommands()[typeof name === "string" ? kebabCase(name) : toS(name)])) {
-    return [self, toS(name)];
+    return [self, isSymbol(name) ? symbolToS(name) : toS(name)];
   } else {
     const prepared = await self.prepareForInvocation(null, name);
     const [klass, command] = Array.isArray(prepared) ? prepared : [prepared];

@@ -10,6 +10,7 @@ import {
 import { isModuleIncluded, shadowsIncluded } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbDeclareIvar, rbModName, toS, TopLevel } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { NotImplementedError } from "./errors.js";
 import "./i18n.js";
 import "./structured-event-subscriber.js";
@@ -158,6 +159,10 @@ import {
   generateAliasAttributeMethods as _generateAliasAttributeMethods,
   aliasAttributeMethodDefinition as _aliasAttributeMethodDefinition,
 } from "./attribute-methods.js";
+import type * as _AttributeMethodsModule from "./attribute-methods.js";
+import type * as _PrimaryKeyModule from "./attribute-methods/primary-key.js";
+import type * as _BeforeTypeCastModule from "./attribute-methods/before-type-cast.js";
+import type * as _AssociationsModule from "./associations.js";
 import type { NormalizesArgs } from "@blazetrails/activemodel";
 import * as Marshalling from "./marshalling.js";
 import {
@@ -421,7 +426,7 @@ export class Base extends Model {
 
   static typeForAttribute(name: unknown, block?: () => ValueType): ValueType {
     ModelSchema.loadSchema.call(this);
-    const attributeName = toS(name);
+    const attributeName = isSymbol(name) ? symbolToS(name) : toS(name);
     const resolved = this.attributeAliases?.[attributeName] ?? attributeName;
     if (block) {
       return fetch(this.attributeTypes(), resolved, rbBlock(block));
@@ -435,8 +440,7 @@ export class Base extends Model {
 
   declare static readonly predicateBuilder: import("./relation/predicate-builder.js").PredicateBuilder;
 
-  static loadSchema(this: AbstractModel): Promise<void>;
-  static async loadSchema(this: typeof Base): Promise<void> {
+  static async loadSchema(this: AbstractModel): Promise<void> {
     const state = this as unknown as { _schemaLoadPromise?: Promise<void> };
     if (Object.hasOwn(this, "_schemaLoadPromise") && state._schemaLoadPromise) {
       const held = state._schemaLoadPromise;
@@ -461,7 +465,7 @@ export class Base extends Model {
    * @internal
    * @noRailsEquivalent CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
    */
-  static ensureSchemaLoaded(this: typeof Base): Promise<void> {
+  static ensureSchemaLoaded(this: AbstractModel): Promise<void> {
     return this.loadSchema();
   }
 
@@ -676,8 +680,6 @@ export class Base extends Model {
     return _noTouchingBlock(this, fn);
   }
 
-  declare isNoTouching: () => boolean;
-
   /** @internal */
   static _sequenceName: string | null | Promise<string | null> = null;
 
@@ -868,19 +870,19 @@ export class Base extends Model {
   static scopeAttributes = scopeAttributes;
 
   declare static find: {
-    <T extends typeof Base>(
+    <T extends AbstractModel>(
       this: T,
       ids: [unknown, ...unknown[]],
     ): Promise<InstanceType<T> | InstanceType<T>[]>;
-    <T extends typeof Base>(this: T, id: unknown): Promise<InstanceType<T>>;
-    <T extends typeof Base>(
+    <T extends AbstractModel>(this: T, id: unknown): Promise<InstanceType<T>>;
+    <T extends AbstractModel>(
       this: T,
       id: unknown,
       ...ids: [unknown, ...unknown[]]
     ): Promise<InstanceType<T>[]>;
   };
 
-  declare static findBy: <T extends typeof Base>(
+  declare static findBy: <T extends AbstractModel>(
     this: T,
     arg: Record<string, unknown> | Map<unknown, unknown> | string,
     ...args: unknown[]
@@ -893,13 +895,13 @@ export class Base extends Model {
 
   declare static configurations: typeof _Core.configurations;
 
-  declare static findByBang: <T extends typeof Base>(
+  declare static findByBang: <T extends AbstractModel>(
     this: T,
     arg: Record<string, unknown> | Map<unknown, unknown> | string,
     ...args: unknown[]
   ) => Promise<InstanceType<T>>;
 
-  static async findSoleBy<T extends typeof Base>(
+  static async findSoleBy<T extends AbstractModel>(
     this: T,
     ...conditions: unknown[]
   ): Promise<InstanceType<T>> {
@@ -910,7 +912,7 @@ export class Base extends Model {
     this: T,
     options?: { allQueries?: boolean | null },
   ): Relation<InstanceType<T>>;
-  static all<T extends typeof Base>(
+  static all<T extends AbstractModel>(
     this: T,
     options?: { allQueries?: boolean | null },
   ): Relation<InstanceType<T>> {
@@ -940,7 +942,7 @@ export class Base extends Model {
   ): Relation<InstanceType<T>>;
   static where<T extends AbstractModel>(this: T, conditions: unknown[]): Relation<InstanceType<T>>;
   static where<T extends AbstractModel>(this: T, node: Nodes.Node): Relation<InstanceType<T>>;
-  static where<T extends typeof Base>(
+  static where<T extends AbstractModel>(
     this: T,
     conditionsOrSql?:
       | Record<string, unknown>
@@ -967,7 +969,7 @@ export class Base extends Model {
     this: T,
     conditions: Record<string, unknown>,
     block?: (r: InstanceType<T>) => void,
-  ): Promise<InstanceType<T> | undefined> {
+  ): Promise<InstanceType<T>> {
     return this.all().createOrFindBy(conditions, block);
   }
 
@@ -975,7 +977,7 @@ export class Base extends Model {
     this: T,
     conditions: Record<string, unknown>,
     block?: (r: InstanceType<T>) => void,
-  ): Promise<InstanceType<T> | undefined> {
+  ): Promise<InstanceType<T>> {
     return this.all().createOrFindByBang(conditions, block);
   }
 
@@ -1028,7 +1030,7 @@ export class Base extends Model {
     return (_Persistence.createBang<T>).call(this, attrs, block);
   }
 
-  static instantiate<T extends typeof Base>(
+  static instantiate<T extends AbstractModel>(
     this: T,
     attributes: Record<string, unknown> | IndexedRow,
     columnTypes?: Record<string, unknown>,
@@ -1166,6 +1168,7 @@ export class Base extends Model {
   declare static isCounterCachedAssociationNames: boolean;
 
   /** @noRailsEquivalent PERMANENT */
+  static allocate<T extends AbstractModel>(this: T): InstanceType<T>;
   static allocate<T extends typeof Base>(this: T): InstanceType<T> {
     const previous = _Core._allocation.klass;
     _Core._allocation.klass = this;
@@ -1380,26 +1383,6 @@ export class Base extends Model {
   /** @internal */
   declare _runRollbackCallbacks: (block?: () => unknown) => unknown;
 
-  declare isNewRecord: typeof _Persistence.isNewRecord;
-  declare isPersisted: typeof _Persistence.isPersisted;
-  declare isDestroyed: typeof _Persistence.isDestroyed;
-  declare isPreviouslyNewRecord: typeof _Persistence.isPreviouslyNewRecord;
-  declare isPreviouslyPersisted: typeof _Persistence.isPreviouslyPersisted;
-
-  declare isReadonly: typeof _Core.isReadonly;
-  declare readonlyBang: typeof _Core.readonlyBang;
-  declare isStrictLoading: typeof _Core.isStrictLoading;
-  declare strictLoadingBang: typeof _Core.strictLoadingBang;
-  declare strictLoadingMode: typeof _Core.strictLoadingMode;
-  declare isStrictLoadingAll: typeof _Core.isStrictLoadingAll;
-  declare isStrictLoadingNPlusOneOnly: typeof _Core.isStrictLoadingNPlusOneOnly;
-  declare isFrozen: typeof _Core.isFrozen;
-  declare freeze: () => this;
-
-  declare cacheKey: () => string;
-  declare cacheKeyWithVersion: () => string;
-  declare cacheVersion: () => string | null;
-
   static toParam(): string;
   static toParam(methodName: string): void;
   static toParam(methodName?: string): string | void {
@@ -1407,8 +1390,6 @@ export class Base extends Model {
   }
 
   declare static collectionCacheKey: typeof _collectionCacheKey;
-
-  declare writeAttribute: typeof _writeAttributeMethod;
 
   declare id: PrimaryKeyValue;
 
@@ -1447,47 +1428,12 @@ export class Base extends Model {
       .deleteAll();
   }
 
-  declare lockBang: typeof LockingPessimistic.lockBang;
-  declare withLock: typeof LockingPessimistic.withLock;
-
-  declare toParam: () => string | null;
-
-  declare inspect: () => string;
-  declare prettyPrint: typeof _Core.prettyPrint;
-  declare attributeForInspect: (attrName: string) => string | _Core.InspectionMask;
-
-  declare toGlobalId: typeof Identification.toGlobalId;
-  declare toGid: typeof Identification.toGid;
-  declare toGidParam: typeof Identification.toGidParam;
-  declare toSignedGlobalId: typeof Identification.toSignedGlobalId;
-  declare toSgid: typeof Identification.toSgid;
-  declare toSgidParam: typeof Identification.toSgidParam;
-
-  declare touch: typeof _Persistence.touch;
-  declare touchLater: typeof _TouchLater.touchLater;
-  declare beforeCommittedBang: typeof _TouchLater.beforeCommittedBang;
   /** @internal */
   declare hasDeferTouchAttrs: typeof _TouchLater.hasDeferTouchAttrs;
 
-  declare hasAttribute: (attrName: string) => boolean;
-  declare attributePresent: (attrName: string) => boolean;
-  declare readAttributeBeforeTypeCast: (attrName: string) => unknown;
-  declare readAttributeForDatabase: (attrName: string) => unknown;
   declare attributes: Record<string, unknown>;
-  declare attributesBeforeTypeCast: () => Record<string, unknown> | Hash<string, unknown>;
-  declare attributesForDatabase: () => Record<string, unknown> | Hash<string, unknown>;
-  declare typeForAttribute: (name: string, block?: () => ValueType) => ValueType;
-  declare columnForAttribute: (name: string) => any;
-  declare toKey: () => unknown[] | null;
-  declare accessedFields: () => string[];
-  declare queryAttribute: (attrName: string) => boolean;
-  declare _queryAttribute: (attrName: string) => boolean;
-  declare readAttribute: (attrName: string, block?: (name: string) => unknown) => unknown;
-  declare get: (attrName: string) => unknown;
-  declare set: (attrName: string, value: unknown) => void;
   /** @internal */
   declare _readAttribute: (attrName: string, block?: (name: string) => unknown) => unknown;
-  declare _writeAttribute: (attrName: string, value: unknown) => void;
   declare protected readStoreAttribute: (storeAttribute: string, key: string) => unknown;
   declare protected writeStoreAttribute: (
     storeAttribute: string,
@@ -1614,7 +1560,7 @@ export class Base extends Model {
     return _signedId(this, options);
   }
 
-  static async findSigned<T extends typeof Base>(
+  static async findSigned<T extends AbstractModel>(
     this: T,
     signedId: string,
     options?: { purpose?: string; onRotation?: (() => void) | null },
@@ -1626,7 +1572,7 @@ export class Base extends Model {
     >(this, signedId, options);
   }
 
-  static async findSignedBang<T extends typeof Base>(
+  static async findSignedBang<T extends AbstractModel>(
     this: T,
     signedId: string,
     options?: { purpose?: string; onRotation?: (() => void) | null },
@@ -1642,16 +1588,6 @@ export class Base extends Model {
     return SignedId.combineSignedIdPurposes(this, purpose);
   }
 
-  declare equals: (other: unknown) => boolean;
-  declare encodeWith: (coder: Record<string, unknown>) => void;
-  declare isAssociationCached: (name: string) => boolean;
-
-  declare eql: (comparisonObject: unknown) => boolean;
-
-  declare compare: (other: unknown) => number | undefined;
-
-  declare hash: () => unknown;
-
   async transaction<R>(
     fn: (tx: any) => Promise<R>,
     options?: { isolation?: string; requiresNew?: boolean; joinable?: boolean },
@@ -1665,7 +1601,7 @@ export class Base extends Model {
 
   static poolTransactionIsolationLevel = _poolTransactionIsolationLevel;
 
-  static currentTransaction(this: typeof Base): _UserTransaction {
+  static currentTransaction(this: AbstractModel): _UserTransaction {
     return (
       this.connectionPool().activeConnection?.currentTransaction()?.userTransaction ??
       _UserTransaction.NULL_TRANSACTION
@@ -1724,9 +1660,6 @@ export class Base extends Model {
     const output = await validationsIsValid.call(this, effectiveContext);
     return this.errors.isEmpty() && output;
   }
-
-  declare isPresent: () => boolean;
-  declare isBlank: () => boolean;
 
   static async tableExists(): Promise<boolean> {
     return ModelSchema.tableExists.call(this);
@@ -1838,7 +1771,7 @@ export interface Base
   >;
   /** @internal */
   _hasAttribute: OmitThisParameter<typeof import("./attribute-methods.js")._hasAttribute>;
-  isPrimaryKeyValuesPresent: _PrimaryKey["isPrimaryKeyValuesPresent"];
+  isPrimaryKeyValuesPresent(): ReturnType<_PrimaryKey["isPrimaryKeyValuesPresent"]>;
   /** @internal */
   timestampAttributesForUpdateInModel: OmitThisParameter<
     typeof Timestamp.timestampAttributesForUpdateInModel
@@ -1875,6 +1808,116 @@ export interface Base
   readonly changedAttributeNamesToSave: string[];
   readonly attributesInDatabase: HashWithIndifferentAccess<unknown>;
   readonly idInDatabase: unknown;
+  isNewRecord(): ReturnType<typeof _Persistence.isNewRecord>;
+  isPersisted(): ReturnType<typeof _Persistence.isPersisted>;
+  isDestroyed(): ReturnType<typeof _Persistence.isDestroyed>;
+  isPreviouslyNewRecord(): ReturnType<typeof _Persistence.isPreviouslyNewRecord>;
+  isPreviouslyPersisted(): ReturnType<typeof _Persistence.isPreviouslyPersisted>;
+  isReadonly(): ReturnType<typeof _Core.isReadonly>;
+  readonlyBang(): this;
+  isStrictLoading(): ReturnType<typeof _Core.isStrictLoading>;
+  strictLoadingBang(
+    ...args: Parameters<typeof _Core.strictLoadingBang>
+  ): ReturnType<typeof _Core.strictLoadingBang>;
+  strictLoadingMode(): ReturnType<typeof _Core.strictLoadingMode>;
+  isStrictLoadingAll(): ReturnType<typeof _Core.isStrictLoadingAll>;
+  isStrictLoadingNPlusOneOnly(): ReturnType<typeof _Core.isStrictLoadingNPlusOneOnly>;
+  isFrozen(): ReturnType<typeof _Core.isFrozen>;
+  freeze(): this;
+  cacheKey(): ReturnType<typeof _Integration.cacheKey>;
+  cacheKeyWithVersion(): ReturnType<typeof _Integration.cacheKeyWithVersion>;
+  cacheVersion(): ReturnType<typeof _Integration.cacheVersion>;
+  writeAttribute(
+    ...args: Parameters<typeof _writeAttributeMethod>
+  ): ReturnType<typeof _writeAttributeMethod>;
+  lockBang(lock?: boolean | string): Promise<this>;
+  withLock<R>(fn: () => Promise<R> | R): Promise<R | undefined>;
+  withLock<R>(lockClause: boolean | string, fn: () => Promise<R> | R): Promise<R | undefined>;
+  withLock<R>(
+    options: LockingPessimistic.TxOptions,
+    fn: () => Promise<R> | R,
+  ): Promise<R | undefined>;
+  withLock<R>(
+    lockClause: boolean | string,
+    options: LockingPessimistic.TxOptions,
+    fn: () => Promise<R> | R,
+  ): Promise<R | undefined>;
+  toParam(): ReturnType<typeof _Integration.toParam>;
+  inspect(): ReturnType<typeof _Core.inspect>;
+  prettyPrint(...args: Parameters<typeof _Core.prettyPrint>): ReturnType<typeof _Core.prettyPrint>;
+  attributeForInspect(
+    ...args: Parameters<typeof _AttributeMethodsModule.attributeForInspect>
+  ): ReturnType<typeof _AttributeMethodsModule.attributeForInspect>;
+  toGlobalId(
+    ...args: Parameters<typeof Identification.toGlobalId>
+  ): ReturnType<typeof Identification.toGlobalId>;
+  toGid(...args: Parameters<typeof Identification.toGid>): ReturnType<typeof Identification.toGid>;
+  toGidParam(
+    ...args: Parameters<typeof Identification.toGidParam>
+  ): ReturnType<typeof Identification.toGidParam>;
+  toSignedGlobalId(
+    ...args: Parameters<typeof Identification.toSignedGlobalId>
+  ): ReturnType<typeof Identification.toSignedGlobalId>;
+  toSgid(
+    ...args: Parameters<typeof Identification.toSgid>
+  ): ReturnType<typeof Identification.toSgid>;
+  toSgidParam(
+    ...args: Parameters<typeof Identification.toSgidParam>
+  ): ReturnType<typeof Identification.toSgidParam>;
+  touch(...args: Parameters<typeof _Persistence.touch>): ReturnType<typeof _Persistence.touch>;
+  touchLater(
+    ...args: Parameters<typeof _TouchLater.touchLater>
+  ): ReturnType<typeof _TouchLater.touchLater>;
+  beforeCommittedBang(): ReturnType<typeof _TouchLater.beforeCommittedBang>;
+  hasAttribute(
+    ...args: Parameters<typeof _AttributeMethodsModule.hasAttribute>
+  ): ReturnType<typeof _AttributeMethodsModule.hasAttribute>;
+  attributePresent(
+    ...args: Parameters<typeof _AttributeMethodsModule.attributePresent>
+  ): ReturnType<typeof _AttributeMethodsModule.attributePresent>;
+  readAttributeBeforeTypeCast(
+    ...args: Parameters<typeof _BeforeTypeCastModule.readAttributeBeforeTypeCast>
+  ): ReturnType<typeof _BeforeTypeCastModule.readAttributeBeforeTypeCast>;
+  readAttributeForDatabase(
+    ...args: Parameters<typeof _BeforeTypeCastModule.readAttributeForDatabase>
+  ): ReturnType<typeof _BeforeTypeCastModule.readAttributeForDatabase>;
+  attributesBeforeTypeCast(): ReturnType<typeof _BeforeTypeCastModule.attributesBeforeTypeCast>;
+  attributesForDatabase(): ReturnType<typeof _BeforeTypeCastModule.attributesForDatabase>;
+  typeForAttribute(name: string, block?: () => ValueType): ValueType;
+  columnForAttribute(
+    ...args: Parameters<typeof ModelSchema.columnForAttribute>
+  ): ReturnType<typeof ModelSchema.columnForAttribute>;
+  toKey(): ReturnType<typeof _PrimaryKeyModule.toKey>;
+  accessedFields(): ReturnType<typeof _AttributeMethodsModule.accessedFields>;
+  queryAttribute(
+    ...args: Parameters<typeof _Query.queryAttribute>
+  ): ReturnType<typeof _Query.queryAttribute>;
+  _queryAttribute(
+    ...args: Parameters<typeof _Query._queryAttribute>
+  ): ReturnType<typeof _Query._queryAttribute>;
+  readAttribute(
+    ...args: Parameters<typeof _Read.readAttribute>
+  ): ReturnType<typeof _Read.readAttribute>;
+  get(
+    ...args: Parameters<typeof _AttributeMethodsModule.get>
+  ): ReturnType<typeof _AttributeMethodsModule.get>;
+  set(
+    ...args: Parameters<typeof _AttributeMethodsModule.set>
+  ): ReturnType<typeof _AttributeMethodsModule.set>;
+  _writeAttribute(
+    ...args: Parameters<typeof _Write._writeAttribute>
+  ): ReturnType<typeof _Write._writeAttribute>;
+  equals(...args: Parameters<typeof _Core.equals>): ReturnType<typeof _Core.equals>;
+  encodeWith(...args: Parameters<typeof _Core.encodeWith>): ReturnType<typeof _Core.encodeWith>;
+  isAssociationCached(
+    ...args: Parameters<typeof _AssociationsModule.isAssociationCached>
+  ): ReturnType<typeof _AssociationsModule.isAssociationCached>;
+  eql(...args: Parameters<typeof _Core.eql>): ReturnType<typeof _Core.eql>;
+  compare(...args: Parameters<typeof _Core.compare>): ReturnType<typeof _Core.compare>;
+  hash(): ReturnType<typeof _Core.hash>;
+  isPresent(): ReturnType<typeof _Core.isPresent>;
+  isBlank(): ReturnType<typeof _Core.isBlank>;
+  isNoTouching(): ReturnType<typeof _NoTouching.isNoTouching>;
   isSavedChanges(): boolean;
   isSavedChangeToAttribute(attr: string | string[], options?: DirtyOptions): boolean;
   attributeBeforeLastSave(attr: string): unknown;

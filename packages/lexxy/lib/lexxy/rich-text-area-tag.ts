@@ -25,7 +25,6 @@ export class TagHelper {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
-  /** @missingRailsArgs rails_service_blob_url — PERMANENT */
   async lexxyRichTextareaTag(
     this: TagHelperHost & TagHelper,
     name: unknown,
@@ -47,7 +46,7 @@ export class TagHelper {
       data["direct_upload_url"] = this.mainApp.trailsDirectUploadsUrl();
     }
     if (data["blob_url_template"] == null || data["blob_url_template"] === false) {
-      data["blob_url_template"] = this.mainApp.trailsServiceBlobUrl("::signed_id", "::filename");
+      data["blob_url_template"] = this.mainApp.trailsServiceBlobUrl(":signed_id", ":filename");
     }
 
     const editorTag = this.contentTag("lexxy-editor", "", options, undefined, block);

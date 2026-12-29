@@ -122,7 +122,7 @@ describe("ActionMailerUrlTest", () => {
 
     await assertUrlFor("http://foo/", "http://foo/");
 
-    await assertUrlFor("/welcome", ":welcome");
+    await assertUrlFor("/welcome", Symbol.for("welcome"));
 
     await assertUrlFor("/a/b/c", { controller: "a", action: "b", id: "c" });
     await assertUrlFor("/a/b/c", { controller: "a", action: "b", id: "c", onlyPath: true }, true);

@@ -1,4 +1,6 @@
-import { HashWithIndifferentAccess } from "./hash-with-indifferent-access.js";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { regexpEscapeUnicode, regexpEscape } from "@blazetrails/ruby-compat/regexp";
 
 export type FilterProc = (
@@ -35,7 +37,7 @@ export class ParameterFilter {
         });
       } else {
         patterns.push({
-          source: `(?i:${regexpEscapeUnicode(regexpEscape(String(filter)))})`,
+          source: `(?i:${regexpEscapeUnicode(regexpEscape(rbObjAsString(filter)))})`,
           unicode: false,
           unicodeSets: false,
         });
@@ -73,9 +75,7 @@ export class ParameterFilter {
 
   filter(params: Record<string, unknown>): Record<string, unknown> {
     if (!this.noFilters) return this.call(params);
-    if (params instanceof HashWithIndifferentAccess) {
-      return params.dup() as unknown as Record<string, unknown>;
-    }
+    if (params instanceof Hash) return rbObjDup(params) as unknown as Record<string, unknown>;
     return { ...params };
   }
 
@@ -103,7 +103,7 @@ export class ParameterFilter {
           this.regexps.push(item);
         }
       } else {
-        const s = regexpEscape(String(item));
+        const s = regexpEscape(rbObjAsString(item));
         if (s.includes("\\.")) {
           (deepStrings ??= []).push(s);
         } else {
@@ -121,9 +121,9 @@ export class ParameterFilter {
     fullParentKey: string | null = null,
     originalParams: Record<string, unknown> | null = params,
   ): Record<string, unknown> {
-    if (params instanceof HashWithIndifferentAccess) {
-      const filteredParams = new HashWithIndifferentAccess<unknown>();
-      (params as HashWithIndifferentAccess<unknown>).forEach((value, key) => {
+    if (params instanceof Hash) {
+      const filteredParams = new (params.constructor as typeof Hash<string, unknown>)();
+      (params as Hash<string, unknown>).forEach((value, key) => {
         filteredParams.set(key, this.valueForKey(key, value, fullParentKey, originalParams));
       });
       return filteredParams as unknown as Record<string, unknown>;
@@ -149,10 +149,11 @@ export class ParameterFilter {
   ): unknown {
     let fullKey: string | undefined;
     if (this.deepRegexps) {
-      fullKey = fullParentKey != null ? `${fullParentKey}.${key}` : String(key);
+      fullKey =
+        fullParentKey != null ? `${fullParentKey}.${rbObjAsString(key)}` : rbObjAsString(key);
     }
 
-    if (this.regexps.some((r) => r.test(String(key)))) {
+    if (this.regexps.some((r) => r.test(rbObjAsString(key)))) {
       value = this.mask;
     } else if (this.deepRegexps?.some((r) => r.test(fullKey!))) {
       value = this.mask;
@@ -177,7 +178,7 @@ function unicodeFlag(group: Array<{ unicode: boolean; unicodeSets: boolean }>): 
 }
 
 function isHash(value: unknown): value is Record<string, unknown> {
-  if (value instanceof HashWithIndifferentAccess) return true;
+  if (value instanceof Hash) return true;
   if (value === null || typeof value !== "object") return false;
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;

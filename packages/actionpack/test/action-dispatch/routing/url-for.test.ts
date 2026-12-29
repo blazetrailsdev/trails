@@ -86,7 +86,7 @@ describe("ActionDispatch::Routing::UrlFor", () => {
   it("use_route accepts Symbol (Rails parity) → uses description", () => {
     const host = makeHost();
     const routes = host._routes as ReturnType<typeof makeRoutes>;
-    fullUrlFor.call(host, { useRoute: ":post" });
+    fullUrlFor.call(host, { useRoute: Symbol.for("post") });
     expect(routes.calls[0][1]).toBe("post");
   });
 
@@ -101,7 +101,7 @@ describe("ActionDispatch::Routing::UrlFor", () => {
     const userUrl = vi.fn(() => "/users");
     const host = makeHost();
     (host as unknown as Record<string, unknown>)["userUrl"] = userUrl;
-    const result = fullUrlFor.call(host, ":user");
+    const result = fullUrlFor.call(host, Symbol.for("user"));
     expect(result).toBe("/users");
     expect(userUrl).toHaveBeenCalledOnce();
   });

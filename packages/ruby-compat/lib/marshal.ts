@@ -37,7 +37,6 @@ import { Set } from "./set.js";
 import { forceEncoding, isValidEncoding } from "./string/force-encoding.js";
 import { rbCheckStringType, stringValue } from "./string/support.js";
 import { type StructInstance, isStruct, rbStructInitialize, rstructGet } from "./struct.js";
-import { isSymbol, symbolToS } from "./symbol.js";
 import { temporalTag } from "./temporal-tag.js";
 import { TypeError } from "./type-error.js";
 import { constGet, rbPathToClass } from "./variable.js";
@@ -320,12 +319,10 @@ function wSymbol(sym: string, arg: DumpArg): void {
     wByte(TYPE_SYMLINK, arg);
     wLong(num, arg);
   } else {
-    const origSym = sym;
-    sym = symbolToS(sym);
     const encname = wEncivar(sym, arg);
     wByte(TYPE_SYMBOL, arg);
     wCstr(sym, arg);
-    arg.symbols.set(origSym, arg.symbols.size);
+    arg.symbols.set(sym, arg.symbols.size);
     wEncname(encname, arg);
   }
 }
@@ -333,7 +330,7 @@ function wSymbol(sym: string, arg: DumpArg): void {
 /** `w_unique` (`vendor/ruby/v3.3.11/marshal.c:528`). */
 function wUnique(s: string, arg: DumpArg): void {
   mustNotBeAnonymous("class", s);
-  wSymbol(`:${s}`, arg);
+  wSymbol(s, arg);
 }
 
 /** `hash_each` (`vendor/ruby/v3.3.11/marshal.c:537`). */
@@ -452,13 +449,13 @@ function wEncoding(encname: Encname, arg: DumpArg, limit: number): number {
   switch (encname) {
     case false:
     case true:
-      wSymbol(":E", arg);
+      wSymbol("E", arg);
       wObject(encname, arg, limit);
       return 1;
     case null:
       return 0;
   }
-  wSymbol(":encoding", arg);
+  wSymbol("encoding", arg);
   wObject(encname, arg, limit);
   return 1;
 }
@@ -488,18 +485,18 @@ function wIvarEach(obj: object, num: number, arg: DumpArg, limit: number): void 
   if (!num) return;
   if (obj instanceof String) {
     for (const id of Object.keys(obj).slice(obj.length)) {
-      wSymbol(`:${id}`, arg);
+      wSymbol(id, arg);
       wObject((obj as unknown as Record<string, unknown>)[id], arg, limit);
     }
     return;
   }
   if (arg.markPlainObjects && !(obj instanceof Map) && rbObjIsKindOf(obj, Hash)) {
-    wSymbol(`:${PLAIN_OBJECT_IVAR}`, arg);
+    wSymbol(PLAIN_OBJECT_IVAR, arg);
     wObject(true, arg, limit);
     return;
   }
   rbIvarForeach(obj, (id, value) => {
-    wSymbol(`:${id}`, arg);
+    wSymbol(id, arg);
     wObject(value, arg, limit);
   });
 }
@@ -585,8 +582,8 @@ function wObject(obj: unknown, arg: DumpArg, limit: number): void {
     } else {
       wBigfixnum(BigInt(obj), arg);
     }
-  } else if (isSymbol(obj)) {
-    wSymbol(obj, arg);
+  } else if (typeof obj === "symbol") {
+    wSymbol(obj.description!, arg);
   } else {
     if (rbFloatTypeP(obj)) obj = obj.valueOf();
     else if (rbIntegerTypeP(obj)) obj = BigInt(obj);
@@ -726,7 +723,7 @@ function wObject(obj: unknown, arg: DumpArg, limit: number): void {
       wUclass(obj as object, obj instanceof Hash ? Hash : obj instanceof Map ? Map : Object, arg);
       if (obj instanceof Hash && obj.isCompareByIdentity()) {
         wByte(TYPE_UCLASS, arg);
-        wSymbol(":Hash", arg);
+        wSymbol("Hash", arg);
       }
       const ifnone = obj instanceof Hash ? (obj.defaultProc() ?? obj.default()) : undefined;
       if (ifnone == null) {
@@ -750,7 +747,7 @@ function wObject(obj: unknown, arg: DumpArg, limit: number): void {
 
         wLong(len, arg);
         for (let i = 0; i < len; i++) {
-          wSymbol(`:${mem[i]}`, arg);
+          wSymbol(mem[i], arg);
           wObject(rstructGet(obj, i), arg, limit);
         }
       }
@@ -1526,12 +1523,12 @@ function rObjectFor(
         } else {
           v = rSymreal(arg, false);
         }
-        v = `:${v as string}`;
+        v = Symbol.for(v as string);
         v = rLeave(v, arg);
         break;
 
       case TYPE_SYMLINK:
-        v = `:${rSymlink(arg)}`;
+        v = Symbol.for(rSymlink(arg));
         v = rLeave(v, arg);
         break;
 

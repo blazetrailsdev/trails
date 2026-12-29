@@ -6,7 +6,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { block, keys, type Hash } from "@blazetrails/ruby-compat/hash";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
-import { TopLevel, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { TopLevel, rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { abort, env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
@@ -618,7 +618,7 @@ DSL.namespace("db", (dbNamespace) => {
               const keyId = FixtureSet.identify(key);
 
               if (key === label || keyId === rbStrToI(id ?? "")) {
-                STDOUT.puts(`${file}: ${key} (${keyId})`);
+                STDOUT.puts(`${file}: ${rbObjAsString(key)} (${keyId})`);
               }
             }
           }

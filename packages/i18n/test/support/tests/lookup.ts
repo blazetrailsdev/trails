@@ -20,7 +20,7 @@ export function testsLookup(): void {
   });
 
   it("lookup: it returns hash", () => {
-    expect(t("hash")).toEqual(new Hash().set(":a", "b"));
+    expect(t("hash")).toEqual(new Hash().set(Symbol.for("a"), "b"));
   });
 
   it("lookup: it returns an array", () => {
@@ -81,7 +81,7 @@ export function testsLookup(): void {
   });
 
   it("lookup: only interpolates once when resolving symbols", () => {
-    config().backend.storeTranslations("en", { foo: ":bar", bar: "%{value}" });
+    config().backend.storeTranslations("en", { foo: Symbol.for("bar"), bar: "%{value}" });
     expect(t("foo", { value: "%{dont_interpolate_me}" })).toBe("%{dont_interpolate_me}");
   });
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { toXml } from "../../../lib/core-ext/array/conversions.js";
+import { toSentence, toXml } from "../../../lib/core-ext/array/conversions.js";
 import { HashWithIndifferentAccess } from "../../../lib/hash-with-indifferent-access.js";
 
 const root = (array: unknown[]) =>
@@ -20,5 +20,14 @@ describe("Array#to_xml root", () => {
   it("treats an HWIA first element as not Hash", () => {
     const hwia = new HashWithIndifferentAccess({ a: 1 });
     expect(root([hwia, new HashWithIndifferentAccess({ b: 2 })])).not.toBe("objects");
+  });
+});
+
+describe("toSentence with a Symbol", () => {
+  it("writes its name", () => {
+    const [a, b, c] = [Symbol.for("a"), Symbol.for("b"), Symbol.for("c")];
+    expect(toSentence([a])).toBe("a");
+    expect(toSentence([a, b])).toBe("a and b");
+    expect(toSentence([a, b, c, null])).toBe("a, b, c, and ");
   });
 });

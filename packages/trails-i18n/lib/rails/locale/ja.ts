@@ -44,7 +44,7 @@ export const ja: Record<string, unknown> = {
       "11月",
       "12月",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
   datetime: {
     distance_in_words: {

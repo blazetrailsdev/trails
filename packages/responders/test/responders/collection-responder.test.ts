@@ -20,7 +20,7 @@ class CollectionController extends ApplicationController {
   }
 
   async namespaced() {
-    await this.respondWith(":admin", new Address());
+    await this.respondWith(Symbol.for("admin"), new Address());
   }
 
   async nested() {
@@ -28,7 +28,7 @@ class CollectionController extends ApplicationController {
   }
 
   async onlySymbols() {
-    await this.respondWith(":admin", ":addresses");
+    await this.respondWith(Symbol.for("admin"), Symbol.for("addresses"));
   }
 
   async withLocation() {

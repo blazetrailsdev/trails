@@ -78,7 +78,6 @@ import {
   rbObjSingletonClass,
   rbInspect,
   rbCString,
-  rbCSymbol,
   rbCTime,
   rbIvarDeclarationsCopy,
   rbModName,
@@ -94,7 +93,6 @@ import {
   _superSlot,
   type TopLevelConstants,
 } from "./object.js";
-import { isSymbol } from "./symbol.js";
 import { hiddenIvarsCopy, initCopyHook } from "./ivar-table.js";
 import { kernelRand, kernelSrand } from "./kernel-rand.js";
 import "./exc-detailed-message.js";
@@ -477,8 +475,9 @@ export function isModuleIncluded(
   klass: { prototype: object } | ModuleObject,
   mod: ModuleObject | AnyClass | undefined,
 ): boolean {
+  if (mod === undefined) return false;
   if (isPlainHash(klass) && !Object.hasOwn(klass, "prototype")) {
-    return klass !== mod && mod !== undefined && rbModAncestors(klass).includes(mod);
+    return klass !== mod && rbModAncestors(klass).includes(mod);
   }
   return isModuleMethodTablePresent(klass as { prototype: object }, mod);
 }
@@ -590,9 +589,9 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
  * and `Module#===`: whether `c` is in the ancestry of `obj`'s class. A plain
  * object is a module once seated or built by `defineModule`, as `include()`
  * takes one, and JS's own `Set` is
- * the seat of the `Set` that reopens it (`class Set extends JsSet`). A Symbol
- * is a colon-spelled string, whose class `rbObjClass` answers as `String`, so
- * `Symbol === obj` and `String === obj` are answered by the spelling. Where
+ * the seat of the `Set` that reopens it (`class Set extends JsSet`). Every
+ * string is a String, a code-only Symbol's `":name"` included, so a caller in
+ * that position asks `isSymbol`. Where
  * `obj` is not in `c`'s ancestry, a class's own `Symbol.hasInstance` hook
  * answers, the JS mechanism docs/porting/dispatch.md § "Ruby protocol methods with a
  * different JS mechanism" names for a receiver's `is_a?` override
@@ -602,8 +601,6 @@ export function rbModAncestors(mod: { prototype: object } | ModuleObject): objec
  * @noRailsEquivalent PERMANENT
  */
 export function rbObjIsKindOf(obj: unknown, c: unknown): boolean {
-  if (c === rbCSymbol) return isSymbol(obj);
-  if (c === rbCString && isSymbol(obj)) return false;
   const cl = rbObjClass(obj) as { prototype: object };
 
   if (cl === c) return true;
@@ -1704,7 +1701,7 @@ type ExtendedAll<M> = (M extends object ? (host: Extended<M>) => void : never) e
  */
 export function rbObjClone<T>(obj: T): T {
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) return obj;
-  if (temporalTag(obj) !== null || obj instanceof Number) return obj;
+  if (_isImmediate(obj)) return obj;
   const frozen = Object.isFrozen(obj);
   if (!frozen && !isClassConstructor(obj)) {
     const clone = _plainDataClone(obj);
@@ -1752,7 +1749,7 @@ excSeatObjClone(rbObjClone);
  */
 export function rbObjDup<T>(obj: T): T {
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) return obj;
-  if (temporalTag(obj) !== null || obj instanceof Number) return obj;
+  if (_isImmediate(obj)) return obj;
   if (!isClassConstructor(obj)) {
     const proto = Object.getPrototypeOf(obj) as object | null;
     if (
@@ -1822,6 +1819,25 @@ export function rbMakeException(exc: Error, message: string | null = null): Erro
 }
 
 const allocFuncs = new WeakMap<object, (klass: never) => object>();
+/** @perf 7% — PERMANENT */
+const _immediatePrototypes = new WeakMap<object, boolean>();
+
+/** @perf 7% — PERMANENT */
+function _isImmediate(obj: object): boolean {
+  const klass = Object.getPrototypeOf(obj) as object | null;
+  if (klass === null || Object.hasOwn(obj, Symbol.toStringTag)) {
+    return temporalTag(obj) !== null || obj instanceof Number;
+  }
+  let immediate = _immediatePrototypes.get(klass);
+  if (immediate === undefined) {
+    immediate = temporalTag(obj) !== null || obj instanceof Number;
+    _immediatePrototypes.set(klass, immediate);
+  }
+  return immediate;
+}
+
+/** @perf 2x — PERMANENT */
+let _ordinaryPrototypes = new WeakMap<object, boolean>();
 
 /**
  * `rb_define_alloc_func` (`vendor/ruby/v3.3.11/vm_method.c:1270`): the allocator
@@ -1836,6 +1852,7 @@ export function rbDefineAllocFunc<K extends abstract new (...args: never) => obj
   func: (klass: K) => InstanceType<K>,
 ): void {
   allocFuncs.set(klass, func);
+  _ordinaryPrototypes = new WeakMap();
 }
 
 /**
@@ -2023,24 +2040,27 @@ function _plainArrayClone(obj: unknown[]): unknown[] | null {
 function _plainDataClone(obj: object): object | null {
   if (Array.isArray(obj)) return _plainArrayClone(obj);
   const keys = Object.getOwnPropertyNames(obj);
+  const n = keys.length;
   if (Object.getOwnPropertySymbols(obj).length !== 0) return null;
-  if (Object.keys(obj).length !== keys.length) return null;
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
-    if (_lookupGetter.call(obj, key) !== undefined) return null;
+  if (Object.keys(obj).length !== n) return null;
+  for (let i = 0; i < n; i++) {
+    if (_lookupGetter.call(obj, keys[i]) !== undefined) return null;
   }
-  const proto = Object.getPrototypeOf(obj) as object | null;
-  let ordinary =
-    rbGetAllocFunc((proto as { constructor?: unknown } | null)?.constructor) === undefined &&
-    !ArrayBuffer.isView(obj);
-  for (let o = proto; ordinary && o !== null; o = Object.getPrototypeOf(o) as object | null) {
-    ordinary = o !== Date.prototype && o !== Map.prototype && o !== Set.prototype;
+  const proto = Object.getPrototypeOf(obj) as { constructor?: unknown } | null;
+  let ordinary = proto === null ? true : _ordinaryPrototypes.get(proto);
+  if (ordinary === undefined) {
+    ordinary = rbGetAllocFunc(proto!.constructor) === undefined;
+    for (let o: object | null = proto; ordinary && o !== null; o = Object.getPrototypeOf(o)) {
+      ordinary = o !== Date.prototype && o !== Map.prototype && o !== Set.prototype;
+    }
+    _ordinaryPrototypes.set(proto!, ordinary);
   }
-  if (ordinary) {
-    const copy: object = { __proto__: proto, ...obj };
-    const values = Object.values(copy);
-    for (let i = 0; i < values.length; i++) {
-      if (values[i] === undefined && _lookupSetter.call(obj, keys[i]) !== undefined) return null;
+  if (ordinary && !ArrayBuffer.isView(obj)) {
+    const copy = { __proto__: proto, ...obj } as Record<string, unknown>;
+    for (let i = 0; i < n; i++) {
+      if (copy[keys[i]] === undefined && _lookupSetter.call(obj, keys[i]) !== undefined) {
+        return null;
+      }
     }
     return copy;
   }

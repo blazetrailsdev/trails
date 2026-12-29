@@ -1,6 +1,6 @@
 import { isPlainObject } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbObjIsProc, TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbObjIsProc, TopLevel, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { BaseProp } from "./base-prop.js";
 import { Current } from "./current.js";
@@ -90,7 +90,7 @@ export async function resolve(value: unknown): Promise<unknown> {
   if (value instanceof Map || isPlainObject(value)) {
     const resolved: Record<string, unknown> = {};
     for (const [key, inner] of value instanceof Map ? value : Object.entries(value)) {
-      resolved[String(key)] = await resolve(inner);
+      resolved[rbObjAsString(key)] = await resolve(inner);
     }
     return resolved;
   } else if (Array.isArray(value)) {

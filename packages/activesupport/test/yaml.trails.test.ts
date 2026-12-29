@@ -71,8 +71,8 @@ describe("Psych object protocol", () => {
     expect([loaded.source, loaded.flags]).toEqual(["a.b", "i"]);
   });
 
-  it("loads a !ruby/symbol scalar as a colon-prefixed string", () => {
-    expect(Psych.unsafeLoad("--- !ruby/symbol short")).toBe(":short");
+  it("loads a !ruby/symbol scalar as a Symbol", () => {
+    expect(Psych.unsafeLoad("--- !ruby/symbol short")).toBe(Symbol.for("short"));
   });
 
   it("dumps a Time with format_time and loads it back as a Time", () => {

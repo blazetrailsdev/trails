@@ -23,7 +23,6 @@ import {
 import { RangeError } from "@blazetrails/ruby-compat/range-error";
 import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { isStruct, type StructInstance } from "@blazetrails/ruby-compat/struct";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Buffer } from "./buffer.js";
 import { MessagePack } from "./namespaces.js";
@@ -128,7 +127,7 @@ export class Packer<Io = unknown> {
   write(v: unknown): this {
     if (v == null || typeof v === "boolean" || Number.isSafeInteger(v)) {
       this.buffer.write(encoder.encodeSharedRef(v));
-    } else if (isSymbol(v)) {
+    } else if (typeof v === "symbol") {
       this.writeSymbolValue(v);
     } else if (typeof v === "string") {
       this.writeStringValue(v);
@@ -227,7 +226,7 @@ export class Packer<Io = unknown> {
   }
 
   writeSymbol(obj: unknown): this {
-    if (!isSymbol(obj)) {
+    if (typeof obj !== "symbol") {
       throw new TypeError(`wrong argument type ${rbBuiltinClassName(obj)} (expected Symbol)`);
     }
     this.writeSymbolValue(obj);
@@ -468,11 +467,11 @@ export class Packer<Io = unknown> {
     }
   }
 
-  private writeSymbolStringValue(v: string): void {
-    this.writeStringValue(symbolToS(v));
+  private writeSymbolStringValue(v: symbol): void {
+    this.writeStringValue(v.description!);
   }
 
-  private writeSymbolValue(v: string): void {
+  private writeSymbolValue(v: symbol): void {
     if (this.hasSymbolExtType) {
       this.writeOtherValue(v);
     } else {
@@ -539,13 +538,13 @@ export class Packer<Io = unknown> {
   }
 
   private extRegistryLookup(instance: unknown): PackerExtType {
-    const lookupClass = isSymbol(instance) ? rbCSymbol : rbClassOf(instance);
+    const lookupClass = rbClassOf(instance);
     let type = this.extRegistryFetch(lookupClass);
     if (type?.[1] != null) {
       return type;
     }
 
-    const realClass = isSymbol(instance) ? rbCSymbol : rbObjClass(instance);
+    const realClass = rbObjClass(instance);
     if (lookupClass !== realClass) {
       type = this.extRegistryFetch(realClass);
       if (type?.[1] != null) {

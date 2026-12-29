@@ -15,7 +15,6 @@ import { Process } from "./process.js";
 import { rbEqual } from "./rb-equal.js";
 import { RUBY_PLATFORM } from "./ruby-platform.js";
 import { StandardError } from "./standard-error.js";
-import { isSymbol, symbolToS } from "./symbol.js";
 import { ThreadError } from "./thread-error.js";
 
 type Table = Hash<unknown, unknown>;
@@ -112,7 +111,7 @@ export class PStore {
     this.inTransaction();
     if (!this.#table.isKey(key)) {
       if (defaultValue === PStoreError) {
-        throw new PStoreError(format("undefined key '%s'", isSymbol(key) ? symbolToS(key) : key));
+        throw new PStoreError(format("undefined key '%s'", key));
       } else {
         return defaultValue;
       }

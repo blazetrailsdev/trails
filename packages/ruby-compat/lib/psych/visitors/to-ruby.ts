@@ -8,7 +8,7 @@ import { eachSlice } from "../../enumerable.js";
 import { Range } from "../../range.js";
 import { rational } from "../../rational.js";
 import { rbGetAllocFunc } from "../../include.js";
-import { rbObjIvarSet, rbObjRespondTo } from "../../object.js";
+import { rbObjAsString, rbObjIvarSet, rbObjRespondTo } from "../../object.js";
 import type { Struct, StructInstance } from "../../struct.js";
 import { Psych } from "../../psych.js";
 
@@ -255,7 +255,7 @@ export class ToRuby extends Visitor {
         const klass = this.classLoader.struct() as typeof Struct;
         const h = this.reviveHash(Object.create(null) as Record<string, unknown>, o);
         const s = new (klass.new(
-          ...Object.keys(h).map((k) => this.classLoader.symbolize(k).slice(1)),
+          ...Object.keys(h).map((k) => this.classLoader.symbolize(k).description!),
         ))(...Object.values(h));
         this.register(o, s);
         return s;
@@ -269,7 +269,7 @@ export class ToRuby extends Visitor {
         eachSlice(
           o.children.map((c) => this.accept(c)),
           2,
-          ([k, v]) => (h[String(k)] = v),
+          ([k, v]) => (h[rbObjAsString(k)] = v),
         );
         return this.register(o, complex(h["real"], h["image"]));
       } else if (name === "Rational") {
@@ -278,7 +278,7 @@ export class ToRuby extends Visitor {
         eachSlice(
           o.children.map((c) => this.accept(c)),
           2,
-          ([k, v]) => (h[String(k)] = v),
+          ([k, v]) => (h[rbObjAsString(k)] = v),
         );
         return this.register(o, rational(h["numerator"] as number, h["denominator"] as number));
       } else if (name === "Hash")
@@ -295,7 +295,7 @@ export class ToRuby extends Visitor {
       eachSlice(
         o.children.map((c) => this.accept(c)),
         2,
-        ([k, v]) => (h[String(k)] = v),
+        ([k, v]) => (h[rbObjAsString(k)] = v),
       );
 
       const e = this.buildException(
@@ -322,7 +322,7 @@ export class ToRuby extends Visitor {
             break;
           case "ivars":
             eachSlice<Node, Node[]>((value as Mapping).children, 2, ([k, v]) => {
-              rbObjIvarSet(hash, this.accept(k) as string, this.accept(v));
+              rbObjIvarSet(hash, rbObjAsString(this.accept(k)), this.accept(v));
             });
             break;
         }
@@ -377,7 +377,7 @@ export class ToRuby extends Visitor {
   ): H {
     const aset = (key: unknown, val: unknown) => {
       if (hash instanceof Map) hash.set(key, val);
-      else hash[String(key)] = val;
+      else hash[typeof key === "symbol" ? key.description! : String(key)] = val;
     };
     for (let i = 0; i < o.children.length; i += 2) {
       const [k, v] = [o.children[i], o.children[i + 1]];
@@ -402,7 +402,10 @@ export class ToRuby extends Visitor {
           aset(key, val);
         }
       } else {
-        aset(!tagged && this.symbolizeNames && typeof key === "string" ? `:${key}` : key, val);
+        aset(
+          !tagged && this.symbolizeNames && typeof key === "string" ? Symbol.for(key) : key,
+          val,
+        );
       }
     }
     return hash;

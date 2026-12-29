@@ -23,7 +23,7 @@ import { Date as RubyDate } from "@blazetrails/date";
 import { assertNil } from "../../lib/testing/assertions.js";
 import { withEnvTz } from "../../lib/time-zone-test-helpers.js";
 
-class HashWithAsJson extends RubyHash<string, unknown> {
+class HashWithAsJson extends RubyHash<unknown, unknown> {
   asJsonCalled: boolean | null = null;
 
   asJson(options: EncodeOptions | null = {}): unknown {
@@ -508,8 +508,8 @@ function testJSONEncoding(): void {
 
   it("json gem dump by passing active support encoder", () => {
     const h = new HashWithAsJson();
-    h.set(":foo", "hello");
-    h.set(":bar", "world");
+    h.set(Symbol.for("foo"), "hello");
+    h.set(Symbol.for("bar"), "world");
 
     expect(RubyJSON.dump(h)).toBe(`{"foo":"hello","bar":"world"}`);
     assertNil(h.asJsonCalled);
@@ -517,8 +517,8 @@ function testJSONEncoding(): void {
 
   it("json gem generate by passing active support encoder", () => {
     const h = new HashWithAsJson();
-    h.set(":foo", "hello");
-    h.set(":bar", "world");
+    h.set(Symbol.for("foo"), "hello");
+    h.set(Symbol.for("bar"), "world");
 
     expect(RubyJSON.generate(h)).toBe(`{"foo":"hello","bar":"world"}`);
     assertNil(h.asJsonCalled);
@@ -526,8 +526,8 @@ function testJSONEncoding(): void {
 
   it("json gem pretty generate by passing active support encoder", () => {
     const h = new HashWithAsJson();
-    h.set(":foo", "hello");
-    h.set(":bar", "world");
+    h.set(Symbol.for("foo"), "hello");
+    h.set(Symbol.for("bar"), "world");
 
     expect(RubyJSON.prettyGenerate(h)).toBe(`{
   "foo": "hello",

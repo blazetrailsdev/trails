@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Tags } from "../../namespaces.js";
 import {
   SafeBuffer,
@@ -47,7 +48,7 @@ export class LabelBuilder {
   }
 
   toString(): string {
-    return String(this.translation());
+    return rbObjAsString(this.translation());
   }
 }
 
@@ -103,7 +104,7 @@ export class Label extends Base {
     if (block !== undefined) {
       content = this._templateObject.capture(block, builder);
     } else if (isPresent(this._content)) {
-      content = this._content instanceof SafeBuffer ? this._content : String(this._content);
+      content = this._content instanceof SafeBuffer ? this._content : rbObjAsString(this._content);
     } else {
       content = this.renderComponent(builder);
     }

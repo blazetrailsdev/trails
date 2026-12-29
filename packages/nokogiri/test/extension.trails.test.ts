@@ -15,6 +15,7 @@ it("seats the vendored libxml2-wasm exports on Nokogiri.LibXml2", async () => {
     lib.xmlDocCopyNode,
     lib.xmlNewDocFragment,
     lib.xmlNewDocPI,
+    lib.xmlNewDocProp,
     lib.xmlParseInNodeContext,
     lib.xmlReadIO,
     lib.xmlXIncludeProcessTreeFlags,

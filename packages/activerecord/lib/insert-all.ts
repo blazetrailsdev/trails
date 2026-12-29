@@ -22,7 +22,7 @@ import {
   stringifyKeys,
   transformKeys,
 } from "@blazetrails/activesupport";
-import { except } from "@blazetrails/ruby-compat/hash";
+import { except, update } from "@blazetrails/ruby-compat/hash";
 import { aryJoin } from "@blazetrails/ruby-compat/array";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { withConnection } from "./connection-handling.js";
@@ -132,7 +132,8 @@ export class InsertAll {
     this._facts = facts;
     this.model = relation.model;
     this.connection = connection;
-    this.inserts = inserts.map((r) => ({ ...r }));
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- stringifyKeys answers a Hash for a Hash, which update dispatches on
+    this.inserts = inserts.map((r) => update({}, stringifyKeys(r)));
     this.updateOnly = options.updateOnly;
     this.uniqueBy = options.uniqueBy;
     this._recordTimestamps = options.recordTimestamps ?? this.model.recordTimestamps;
@@ -259,7 +260,9 @@ export class InsertAll {
     }
 
     if (isPresent(this.updateOnly)) {
-      this._updatableColumns = rbFArray(this.updateOnly) as string[];
+      this._updatableColumns = (rbFArray(this.updateOnly) as string[]).map((attribute) =>
+        isSymbol(attribute) ? symbolToS(attribute) : attribute,
+      );
       this.onDuplicate = ":update";
     } else if (this.isCustomUpdateSqlProvided()) {
       this.updateSql = onDuplicate as Nodes.SqlLiteral;

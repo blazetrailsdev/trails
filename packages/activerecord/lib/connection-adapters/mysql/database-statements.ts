@@ -1,6 +1,6 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { sql as arelSql } from "@blazetrails/arel";
 import { ArgumentError } from "@blazetrails/activemodel";
-import { aryJoin } from "@blazetrails/ruby-compat/array";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { cmp, rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
@@ -76,7 +76,10 @@ export async function buildExplainClause(
 ): Promise<string> {
   if (options.length === 0) return "EXPLAIN";
 
-  const explainClause = `EXPLAIN ${aryJoin(options, " ").toUpperCase()}`;
+  const explainClause = `EXPLAIN ${options
+    .map((option) => (isSymbol(option) ? symbolToS(option) : option))
+    .join(" ")
+    .toUpperCase()}`;
 
   if ((await isAnalyzeWithoutExplain.call(this)) && explainClause.includes("ANALYZE")) {
     return explainClause.replace("EXPLAIN ", "");

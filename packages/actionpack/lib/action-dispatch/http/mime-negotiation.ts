@@ -65,7 +65,7 @@ export class MimeNegotiation {
       let extType: MimeType | undefined;
       if (this.isParamsReadable()) {
         const f = this.parameters["format"];
-        const found = f != null ? MimeType.lookupByExtension(String(f)) : undefined;
+        const found = f != null ? MimeType.lookupByExtension(toS(f)) : undefined;
         v = found ? [found] : [];
       } else if (this.useAcceptHeader() && this.validAcceptHeader()) {
         v = [...this.accepts];

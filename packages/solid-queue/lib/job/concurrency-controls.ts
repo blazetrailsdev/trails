@@ -156,7 +156,7 @@ export class ConcurrencyControls {
 
   /** @internal */
   async block(): Promise<Base> {
-    return (await BlockedExecution.createOrFindByBang({ job: this }))!;
+    return await BlockedExecution.createOrFindByBang({ job: this });
   }
 }
 extend(ConcurrencyControls, Concern);

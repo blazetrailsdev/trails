@@ -17,6 +17,10 @@ describe("ImmutableStringType (trails)", () => {
     expect(type.serialize(array)).toBe(array);
   });
 
+  it("serialize sends a Symbol to to_s", () => {
+    expect(new ImmutableStringType().serialize(Symbol.for("bob"))).toBe("bob");
+  });
+
   it("serialize leaves a String alone, leading colon and all", () => {
     const type = new ImmutableStringType();
     expect(type.serialize("::Alpha")).toBe("::Alpha");

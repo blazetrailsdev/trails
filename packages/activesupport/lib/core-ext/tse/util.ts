@@ -45,7 +45,7 @@ export const h = htmlEscape;
  * @noRailsEquivalent PERMANENT
  */
 export function urlEncode(s: unknown): string {
-  return String(s ?? "").replace(/[^a-zA-Z0-9_.\-~]+/g, (m) =>
+  return rbObjAsString(s).replace(/[^a-zA-Z0-9_.\-~]+/g, (m) =>
     Array.from(
       new TextEncoder().encode(m),
       (b) => `%${b.toString(16).toUpperCase().padStart(2, "0")}`,
@@ -76,7 +76,7 @@ export function htmlEscapeOnce(s: unknown): SafeBuffer {
 }
 
 export function jsonEscape(s: unknown): string | SafeBuffer {
-  let result = String(s ?? "");
+  let result = rbObjAsString(s);
   result = result.replace(/>/g, "\\u003e");
   result = result.replace(/</g, "\\u003c");
   result = result.replace(/&/g, "\\u0026");
@@ -86,7 +86,7 @@ export function jsonEscape(s: unknown): string | SafeBuffer {
 }
 
 export function xmlNameEscape(name: unknown): string {
-  const s = String(name ?? "");
+  const s = rbObjAsString(name);
   if (s.trim() === "") return "";
   if (SAFE_XML_TAG_NAME_REGEXP.test(s)) return s;
 

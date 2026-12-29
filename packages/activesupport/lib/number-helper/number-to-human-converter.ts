@@ -1,7 +1,7 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { sortBy } from "@blazetrails/ruby-compat/enumerable";
 import { keys } from "@blazetrails/ruby-compat/hash";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { NumberConverter } from "./number-converter.js";
 import { NumberToRoundedConverter } from "./number-to-rounded-converter.js";
 import { RoundingHelper } from "./rounding-helper.js";
@@ -104,7 +104,7 @@ export class NumberToHumanConverter extends NumberConverter<NumberToHumanOptions
     }
     return sortBy(
       keys(hash as Record<string, unknown> | Map<string, unknown>)
-        .map((eName) => INVERTED_DECIMAL_UNITS[isSymbol(eName) ? symbolToS(eName) : eName])
+        .map((eName) => INVERTED_DECIMAL_UNITS[rbObjAsString(eName)])
         .filter((e) => e !== undefined),
       (e) => -e,
     );

@@ -1,7 +1,11 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { JWT as JWTSeat } from "./namespaces.js";
+
 export class JSON {
   static generate(data: unknown): string {
-    return globalThis.JSON.stringify(data);
+    return globalThis.JSON.stringify(data, (_key, v: unknown) =>
+      typeof v === "symbol" ? rbObjAsString(v) : v,
+    );
   }
 
   static parse(data: string | Uint8Array): unknown {

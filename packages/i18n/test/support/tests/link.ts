@@ -4,7 +4,7 @@ import { config, t } from "../../../lib/i18n.js";
 export function testsLink(): void {
   it("linked lookup: if a key resolves to a symbol it looks up the symbol", () => {
     config().backend.storeTranslations("en", {
-      link: ":linked",
+      link: Symbol.for("linked"),
       linked: "linked",
     });
     expect(config().backend.translate("en", ":link")).toBe("linked");
@@ -12,7 +12,7 @@ export function testsLink(): void {
 
   it("linked lookup: if a key resolves to a dot-separated symbol it looks up the symbol", () => {
     config().backend.storeTranslations("en", {
-      link: ":foo.linked",
+      link: Symbol.for("foo.linked"),
       foo: { linked: "linked" },
     });
     expect(config().backend.translate("en", ":link")).toBe("linked");
@@ -20,7 +20,7 @@ export function testsLink(): void {
 
   it("linked lookup: if a dot-separated key resolves to a symbol it looks up the symbol", () => {
     config().backend.storeTranslations("en", {
-      foo: { link: ":linked" },
+      foo: { link: Symbol.for("linked") },
       linked: "linked",
     });
     expect(config().backend.translate("en", ":foo.link")).toBe("linked");
@@ -28,7 +28,7 @@ export function testsLink(): void {
 
   it("linked lookup: if a dot-separated key resolves to a dot-separated symbol it looks up the symbol", () => {
     config().backend.storeTranslations("en", {
-      foo: { link: ":bar.linked" },
+      foo: { link: Symbol.for("bar.linked") },
       bar: { linked: "linked" },
     });
     expect(config().backend.translate("en", ":foo.link")).toBe("linked");
@@ -36,7 +36,7 @@ export function testsLink(): void {
 
   it("linked lookup: links always refer to the absolute key", () => {
     config().backend.storeTranslations("en", {
-      foo: { link: ":linked", linked: "linked in foo" },
+      foo: { link: Symbol.for("linked"), linked: "linked in foo" },
       linked: "linked absolutely",
     });
     expect(config().backend.translate("en", ":link", { scope: ":foo" })).toBe("linked absolutely");
@@ -45,7 +45,7 @@ export function testsLink(): void {
   it("linked lookup: a link can resolve to a namespace in the middle of a dot-separated key", () => {
     config().backend.storeTranslations("en", {
       activemodel: { errors: { messages: { blank: "can't be blank" } } },
-      activerecord: { errors: { messages: ":activemodel.errors.messages" } },
+      activerecord: { errors: { messages: Symbol.for("activemodel.errors.messages") } },
     });
     expect(t(":activerecord.errors.messages.blank")).toBe("can't be blank");
     expect(t(":activerecord.errors.messages.blank")).toBe("can't be blank");
@@ -53,7 +53,7 @@ export function testsLink(): void {
 
   it("linked lookup: a link can resolve with option :count", () => {
     config().backend.storeTranslations("en", {
-      counter: ":counted",
+      counter: Symbol.for("counted"),
       counted: { foo: { one: "one", other: "other" }, bar: "bar" },
     });
     expect(t(":counter.foo", { count: 1 })).toBe("one");

@@ -40,6 +40,9 @@ describe("ActiveStorage::Transformers::ImageProcessingTransformer", { timeout: 3
 
   it.each([
     ["string", { resize: "-write /tmp/x" }],
+    ["Symbol", { resize: Symbol.for("-write") }],
+    ["Symbol in an array", { resize: [100, Symbol.for("-set")] }],
+    ["Symbol in a hash", { resize: { a: Symbol.for("-debug") } }],
     ["array", { resize: [100, "-set"] }],
     ["nested array", { resize: [[1, ["-debug"]]] }],
     ["hash", { resize: { "-write": 1 } }],

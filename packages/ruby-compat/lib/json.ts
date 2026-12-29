@@ -6,7 +6,6 @@ import { Hash, generatorState } from "./hash.js";
 import { rbCString, rbObjClass, rbObjClassname, toS } from "./object.js";
 import { rbCheckStringType } from "./string/support.js";
 import { StandardError } from "./standard-error.js";
-import { isSymbol, symbolToS } from "./symbol.js";
 import { TypeError } from "./type-error.js";
 
 const globalJSON = globalThis.JSON;
@@ -108,7 +107,7 @@ export namespace JSON {
             if (typeof value !== "object" || value === null) return value;
             const hash = opts.objectClass ? new opts.objectClass() : new Hash<string, unknown>();
             for (const [name, v] of Object.entries(value)) {
-              hash.set(opts.symbolizeNames ? `:${name}` : name, v);
+              hash.set((opts.symbolizeNames ? Symbol.for(name) : name) as string, v);
             }
             return opts.freeze ? hash.freeze() : hash;
           };
@@ -325,7 +324,7 @@ export namespace JSON {
   /** `json_object_i` (`vendor/ruby/v3.3.11/ext/json/generator/generator.c:837`) names each key. */
   function hashPairs(hash: Hash<unknown, unknown> | Map<unknown, unknown>): [string, unknown][] {
     return Array.from(hash, ([key, value]) => [
-      isSymbol(key) ? symbolToS(key) : String(key),
+      typeof key === "symbol" ? key.description! : String(key),
       value,
     ]);
   }
@@ -502,7 +501,7 @@ export namespace JSON {
         const pairs = obj instanceof Map ? [...obj] : Object.entries(obj);
         const members = pairs.map(([key, val]: [unknown, unknown]) => {
           let keyAsJsonCalled = false;
-          if (obj instanceof Hash && isSymbol(key)) key = symbolToS(key);
+          if (typeof key === "symbol") key = key.description!;
           while (typeof key !== "string") {
             if (asJson !== null && !keyAsJsonCalled) {
               key = asJson(key, true);

@@ -140,10 +140,10 @@ describe("TestJSONDecoding", () => {
     const json = '{"foo":"bar"}';
     expect(ActiveSupportJSON.decode(json)).toEqual({ foo: "bar" });
     expect(ActiveSupportJSON.decode(json, { symbolizeNames: true })).toEqual(
-      new Hash<string, unknown>().set(":foo", "bar"),
+      new Hash<symbol, unknown>().set(Symbol.for("foo"), "bar"),
     );
     expect(ActiveSupportJSON.decode(json, { symbolizeNames: true })).toEqual(
-      new Hash<string, unknown>().set(":foo", "bar"),
+      new Hash<symbol, unknown>().set(Symbol.for("foo"), "bar"),
     );
   });
 });

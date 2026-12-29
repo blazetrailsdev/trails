@@ -28,7 +28,7 @@ export class Romanian {
       [locale]: {
         i18n: {
           plural: {
-            keys: [":one", ":few", ":other"],
+            keys: [Symbol.for("one"), Symbol.for("few"), Symbol.for("other")],
             rule: this.rule(),
           },
         },

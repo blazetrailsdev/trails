@@ -1,4 +1,5 @@
 import { constSet } from "@blazetrails/ruby-compat/include";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { types } from "node:util";
 import { describe, expect, it, vi } from "vitest";
@@ -22,12 +23,14 @@ describe("Relation#clone on a class-specific relation", () => {
       seen.push(orig);
       return this.initializeCopy(orig);
     };
+    rbClearMethodCache();
     try {
       const copy = relation.limit(1);
       expect(seen).toHaveLength(1);
       expect(copy).not.toBe(relation);
     } finally {
       delete proto.initializeClone;
+      rbClearMethodCache();
     }
   });
 });

@@ -59,6 +59,8 @@ export interface Node {
   atXpath(...args: unknown[]): Node | null;
   greaterThan(selector: string): NodeSet;
   relatedClass(className: string): unknown;
+  get nodeName(): string | null;
+  set nodeName(newName: string);
 }
 
 export class Node {
@@ -138,6 +140,11 @@ export class Node {
   }
 
   get pointerId(): number {
+    if (this._node === undefined) {
+      throw new RuntimeError(
+        `Uninitialized ${rbModName(rbObjClass(this))} struct (null data pointer)`,
+      );
+    }
     return (this._node as unknown as { _nodePtr: number })._nodePtr;
   }
 
@@ -665,7 +672,7 @@ export class Node {
   }
 
   get content(): string {
-    return (this._node as XmlTreeNode).content ?? "";
+    return Nokogiri.LibXml2!.xmlNodeGetContent(this.pointerId);
   }
 
   set content(string: unknown) {
@@ -1918,6 +1925,11 @@ export function nokoXmlNamespaceWrap(cNamespace: number, cDocument: unknown): Na
   return rbNamespace;
 }
 
+Object.defineProperty(
+  Node.prototype,
+  "nodeName",
+  Object.getOwnPropertyDescriptor(Node.prototype, "name")!,
+);
 Node.prototype.addNamespace = Node.prototype.addNamespaceDefinition;
 Node.prototype.hasAttribute = Node.prototype.isKey;
 

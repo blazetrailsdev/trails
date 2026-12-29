@@ -44,7 +44,7 @@ export const ko: Record<string, unknown> = {
       "11월",
       "12월",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
   datetime: {
     distance_in_words: {

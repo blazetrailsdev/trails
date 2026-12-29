@@ -7061,10 +7061,24 @@ function extractNamespace(
   };
 }
 
+/** The name of a data-position Symbol, `Symbol.for("name")` (RFC 0466). A trails
+ *  brand and a Node protocol symbol are no Ruby Symbol. */
+function symbolForName(expr: ts.Expression): string | undefined {
+  return ts.isCallExpression(expr) &&
+    expr.expression.getText() === "Symbol.for" &&
+    expr.arguments.length === 1 &&
+    ts.isStringLiteralLike(expr.arguments[0]) &&
+    !/^(?:@blazetrails\/|nodejs\.)/.test(expr.arguments[0].text)
+    ? expr.arguments[0].text
+    : undefined;
+}
+
 /** Classify a TS initializer/RHS as a literal (mirrors Ruby `literal_value`);
  *  undefined for non-literals, `[]`/`{}` only when empty. */
 export function tsLiteralValue(init: ts.Expression): LiteralValue | undefined {
   if (ts.isStringLiteralLike(init)) return { kind: "string", value: init.text };
+  const symbol = symbolForName(init);
+  if (symbol !== undefined) return { kind: "symbol", value: symbol };
   if (ts.isNumericLiteral(init)) {
     const t = init.getText();
     return { kind: t.includes(".") ? "float" : "int", value: t };
@@ -9073,6 +9087,8 @@ function describeArg(node: ts.Expression, flags: string[]): string {
   if (ts.isNumericLiteral(expr) || ts.isBigIntLiteral(expr)) return `num:${expr.text}`;
   if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr))
     return `str:${escapeDescriptorText(expr.text)}`;
+  const symbol = symbolForName(expr);
+  if (symbol !== undefined) return `sym:${escapeDescriptorText(symbol)}`;
   if (ts.isTemplateExpression(expr)) return "str-interp";
   if (expr.kind === ts.SyntaxKind.TrueKeyword) return "bool:true";
   if (expr.kind === ts.SyntaxKind.FalseKeyword) return "bool:false";

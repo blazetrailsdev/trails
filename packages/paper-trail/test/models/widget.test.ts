@@ -207,10 +207,9 @@ describe("Widget", { meta: { versioning: true } }, () => {
       it("return changes with indifferent access", async () => {
         const widget = await Widget.create({ name: "Henry" });
         await widget.update({ name: "Harry" });
-        expect((await (await widget.versions.last())!.changeset())!.get(":name")).toEqual([
-          "Henry",
-          "Harry",
-        ]);
+        expect(
+          (await (await widget.versions.last())!.changeset())!.get(Symbol.for("name")),
+        ).toEqual(["Henry", "Harry"]);
         expect((await (await widget.versions.last())!.changeset())!.get("name")).toEqual([
           "Henry",
           "Harry",

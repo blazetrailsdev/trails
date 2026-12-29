@@ -27,6 +27,7 @@ import { rbObjRespondTo, rbObjSingletonClass, toS } from "@blazetrails/ruby-comp
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { URI } from "@blazetrails/ruby-compat/uri";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ActionCable, Connection } from "../namespaces.js";
 import { Authorization } from "./authorization.js";
 import { Base } from "./base.js";
@@ -140,7 +141,9 @@ export const ClassMethods: Omit<
   ThisType<BehaviorClass> = {
   tests(connection: unknown): ConnectionClass {
     if (typeof connection === "string") {
-      return (this._connectionClass = constantize(camelize(toS(connection))) as ConnectionClass);
+      return (this._connectionClass = constantize(
+        camelize(isSymbol(connection) ? symbolToS(connection) : toS(connection)),
+      ) as ConnectionClass);
     } else if (typeof connection === "function") {
       return (this._connectionClass = connection as ConnectionClass);
     } else {

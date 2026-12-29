@@ -44,7 +44,7 @@ export const pa: Record<string, unknown> = {
       "ਨਵੰਬਰ",
       "ਦਸੰਬਰ",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
   datetime: {
     distance_in_words: {

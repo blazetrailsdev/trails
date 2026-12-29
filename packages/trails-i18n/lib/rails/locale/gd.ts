@@ -54,7 +54,7 @@ export const gd: Record<string, unknown> = {
       "An t-Samhain",
       "An Dùbhlachd",
     ],
-    order: ["day", "month", "year"],
+    order: [Symbol.for("day"), Symbol.for("month"), Symbol.for("year")],
   },
   datetime: {
     distance_in_words: {

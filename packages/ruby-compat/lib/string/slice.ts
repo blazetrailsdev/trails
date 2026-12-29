@@ -1,5 +1,5 @@
 import { Range } from "../range.js";
-import { num2long, rbRegBackrefNumber } from "./support.js";
+import { num2long, rbRegBackrefNumber, strlen } from "./support.js";
 
 /**
  * Ruby core `String#slice!` (`vendor/ruby/v3.3.11/string.c:5588` `rb_str_slice_bang`): the
@@ -27,7 +27,10 @@ export function sliceBang(
     | [string]
     | [number | Range<number | null> | RegExp | string]
 ): [string | null, string];
-/** @noRailsEquivalent PERMANENT — Ruby core `String#slice!` (`vendor/ruby/v3.3.11/string.c:5588`). */
+/**
+ * @noRailsEquivalent PERMANENT — Ruby core `String#slice!` (`vendor/ruby/v3.3.11/string.c:5588`).
+ * @perf 19x — PERMANENT
+ */
 export function sliceBang(
   string: string | Uint8Array,
   ...args:
@@ -39,8 +42,8 @@ export function sliceBang(
     | [number | Range<number | null> | RegExp | string]
 ): [string | Uint8Array | null, string | Uint8Array] {
   const [indx, arg2] = args;
-  const chars = typeof string === "string" ? [...string] : [];
-  const n = typeof string === "string" ? chars.length : string.length;
+  const chars = typeof string === "string" && strlen(string) !== string.length ? [...string] : null;
+  const n = chars !== null ? chars.length : string.length;
   let start: number;
   let len = 1;
   if (indx instanceof RegExp && typeof string === "string") {
@@ -85,6 +88,9 @@ export function sliceBang(
     rest.set(string.subarray(0, start));
     rest.set(string.subarray(end), start);
     return [string.slice(start, end), rest];
+  }
+  if (chars === null) {
+    return [string.slice(start, start + len), string.slice(0, start) + string.slice(start + len)];
   }
   const sliced = chars.splice(start, len).join("");
   return [sliced, chars.join("")];

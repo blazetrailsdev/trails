@@ -1,4 +1,4 @@
-import { toH } from "@blazetrails/ruby-compat/array";
+import { toH, aryJoin } from "@blazetrails/ruby-compat/array";
 import {
   SafeBuffer,
   htmlSafe,
@@ -17,7 +17,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { include } from "@blazetrails/ruby-compat/include";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import { eachPair, Hash } from "@blazetrails/ruby-compat/hash";
-import { isNil, rbInspect } from "@blazetrails/ruby-compat/object";
+import { isNil, rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { CaptureHelper, capture, type CaptureHelperHost } from "./capture-helper.js";
 import { OutputSafetyHelper, safeJoin } from "./output-safety-helper.js";
 
@@ -112,13 +112,13 @@ export function buildTagValues(...args: unknown[]): Array<string | SafeBuffer> {
   for (const tagValue of args) {
     if (isPlainObject(tagValue) || tagValue instanceof Hash) {
       eachPair(tagValue, (key: string, val: unknown) => {
-        if (val != null && val !== false && isPresent(key)) tagValues.push(String(key));
+        if (val != null && val !== false && isPresent(key)) tagValues.push(rbObjAsString(key));
       });
     } else if (Array.isArray(tagValue)) {
       tagValues.push(...buildTagValues(...tagValue));
     } else {
       if (isPresent(tagValue)) {
-        tagValues.push(tagValue instanceof SafeBuffer ? tagValue : String(tagValue));
+        tagValues.push(tagValue instanceof SafeBuffer ? tagValue : rbObjAsString(tagValue));
       }
     }
   }
@@ -211,7 +211,7 @@ export function tokenList(...args: unknown[]): SafeBuffer {
     ...new Set(
       buildTagValues(...args)
         .flatMap((value) => {
-          const unescaped = String(value)
+          const unescaped = rbObjAsString(value)
             .replace(/&amp;/g, "&")
             .replace(/&lt;/g, "<")
             .replace(/&gt;/g, ">")
@@ -229,7 +229,7 @@ export function tokenList(...args: unknown[]): SafeBuffer {
 export const classNames = tokenList;
 
 export function cdataSection(content: unknown): SafeBuffer {
-  const str = String(content ?? "");
+  const str = rbObjAsString(content);
   const splitted = str.replace(/\]\]>/g, "]]]]><![CDATA[>");
   return htmlSafe(`<![CDATA[${splitted}]]>`);
 }
@@ -617,7 +617,7 @@ export class TagBuilder {
       content = unwrappedHtmlEscape(content);
     }
     return htmlSafe(
-      `<${name}${tagOptions ?? ""}>${PRE_CONTENT_STRINGS[name] ?? ""}${content ?? ""}</${name}>`,
+      `<${name}${tagOptions ?? ""}>${PRE_CONTENT_STRINGS[name] ?? ""}${rbObjAsString(content)}</${name}>`,
     );
   }
 
@@ -633,15 +633,15 @@ export class TagBuilder {
       (key: string, value: unknown) => {
         if (isBlank(key)) return;
 
-        const name = String(key);
+        const name = rbObjAsString(key);
         if (isBlank(name)) return;
 
-        const type = TAG_TYPES[key];
+        const type = TAG_TYPES[name];
         if (type === "data" && (isPlainObject(value) || value instanceof Hash)) {
           eachPair(value, (k: string, v: unknown) => {
             if (isBlank(k) || isNil(v)) return;
 
-            const nestedName = String(k);
+            const nestedName = rbObjAsString(k);
             if (isBlank(nestedName)) return;
 
             output += sep;
@@ -651,7 +651,7 @@ export class TagBuilder {
           eachPair(value, (k: string, v: unknown) => {
             if (isBlank(k) || isNil(v)) return;
 
-            const nestedName = String(k);
+            const nestedName = rbObjAsString(k);
             if (isBlank(nestedName)) return;
 
             if (Array.isArray(v) || isPlainObject(v) || v instanceof Hash) {
@@ -663,7 +663,7 @@ export class TagBuilder {
                 " ",
               );
             } else {
-              v = String(v);
+              v = rbObjAsString(v);
             }
 
             output += sep;
@@ -727,24 +727,25 @@ export class TagBuilder {
             value as unknown[],
             " ",
           )
-        : (value as unknown[]).join(" ");
+        : aryJoin(value as unknown[], " ");
     } else if (value instanceof RegExp) {
       value = escape ? unwrappedHtmlEscape(value.source) : value.source;
     } else {
-      value = escape ? unwrappedHtmlEscape(value) : String(value);
+      value = escape ? unwrappedHtmlEscape(value) : rbObjAsString(value);
     }
-    if (String(value).includes('"')) value = String(value).replaceAll('"', "&quot;");
+    if (rbObjAsString(value).includes('"')) value = rbObjAsString(value).replaceAll('"', "&quot;");
 
-    return `${key}="${String(value)}"`;
+    return `${key}="${rbObjAsString(value)}"`;
   }
 
   /** @internal */
   private prefixTagOption(prefix: string, key: string, value: unknown, escape: boolean): string {
-    key = String(key);
+    key = rbObjAsString(key);
     if (_HUMPED_KEY.test(key)) key = key.replace(/[A-Z]/g, (hump) => `_${hump.toLowerCase()}`);
     key = `${prefix}-${dasherize(key)}`;
     if (!(
       typeof value === "string" ||
+      typeof value === "symbol" ||
       value instanceof SafeBuffer ||
       value instanceof BigDecimal
     )) {

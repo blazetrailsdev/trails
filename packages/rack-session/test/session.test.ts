@@ -1,5 +1,6 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { rbInspect } from "@blazetrails/ruby-compat";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { describe, expect, it } from "vitest";
 
 import { Encryptor } from "../lib/index.js";
@@ -9,7 +10,7 @@ describe("Rack::Session", () => {
     const secret = ".".repeat(64);
     const encryptor = new Encryptor(secret);
 
-    const testSessionCookie = (value: Record<string, unknown>, cookie: string) => {
+    const testSessionCookie = (value: object, cookie: string) => {
       it(`decrypts the cookie to produce ${rbInspect(value)}`, () => {
         expect(encryptor.decrypt(cookie)).toEqualRuby(value);
       });
@@ -33,7 +34,7 @@ describe("Rack::Session", () => {
       "ATfvdnPvcdW4ohIm7MnIdBLKwvqK4j58Rt9hQZhkifZq9IW15sDUViOMM0ClaLONci1fChW0pTuLmFxK3tQ0ch7GxiTVNqfNI1GFlC2epQr-bkuWNF0AbpC4FzBhn94RVQ1MLdd1pPaFQF6E40VvUjw=",
     );
     testSessionCookie(
-      { ":a": 10, ":b": 20 },
+      new Hash().set(Symbol.for("a"), 10).set(Symbol.for("b"), 20),
       "AV6-1fg2bphnDYJvj4B34LiDed0QLzBsxboLVerKCk2Nv9_HBaOeTOCJMrkW946IHS3HxXJ10hFrXTlHTJLn9m96SRlGODJjGTu1ltTcFpiQo-dikKvCDmuIP-4t0cxEVl2pYfgO3wexd9MrJzOKuzQ=",
     );
   });

@@ -2856,7 +2856,7 @@ describe("FormHelperTest", () => {
 
   it("form for with existing object and namespace in list", async () => {
     comment.save();
-    await formFor([":admin", post, comment], {}, () => {});
+    await formFor([Symbol.for("admin"), post, comment], {}, () => {});
 
     const expected = wholeForm(
       view.adminPostCommentPath(post, comment) as string,
@@ -2868,7 +2868,7 @@ describe("FormHelperTest", () => {
   });
 
   it("form for with new object and namespace in list", async () => {
-    await formFor([":admin", post, comment], {}, () => {});
+    await formFor([Symbol.for("admin"), post, comment], {}, () => {});
 
     const expected = wholeForm(
       view.adminPostCommentsPath(post) as string,

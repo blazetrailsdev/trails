@@ -3,7 +3,7 @@ import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { IndexError } from "@blazetrails/ruby-compat/index-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { camelized, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { camelized, rbObjClassname, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import {
   rbStrRespondTo,
@@ -311,7 +311,7 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank") {
       const escapedArgs = args as Record<string, unknown>;
       result = this._value.replace(/%\{(\w+)\}/g, (_, key) => {
         if (!globalThis.Object.hasOwn(escapedArgs, key)) throw new Error(`key{${key}} not found`);
-        return String(this.explicitHtmlEscapeInterpolatedArgument(escapedArgs[key]));
+        return rbObjAsString(this.explicitHtmlEscapeInterpolatedArgument(escapedArgs[key]));
       });
     } else {
       const escapedArgs = (Array.isArray(args) ? args : [args]).map((arg) =>
@@ -320,7 +320,7 @@ export class SafeBuffer extends stringSuperclass("eql", "hash", "isBlank") {
       let i = 0;
       result = this._value.replace(/%s/g, () => {
         if (i >= escapedArgs.length) throw new Error("too few arguments");
-        return String(escapedArgs[i++]);
+        return rbObjAsString(escapedArgs[i++]);
       });
     }
     const newSafeBuffer = new SafeBuffer(result);

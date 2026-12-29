@@ -11,6 +11,28 @@ export function withBusyHandler<T>(
   handler: () => BusyHandler | null,
   attempt: () => T | Promise<T>,
 ): T | Promise<T> {
+  let first: T | Promise<T>;
+  try {
+    first = attempt();
+  } catch (e) {
+    return busyRetry(errors, handler, attempt, { error: e }, null);
+  }
+  if (!(first instanceof Promise)) return first;
+  return busyRetry(errors, handler, attempt, null, first);
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ * @perf 5x — PERMANENT
+ */
+function busyRetry<T>(
+  errors: EngineErrors,
+  handler: () => BusyHandler | null,
+  attempt: () => T | Promise<T>,
+  thrown: { error: unknown } | null,
+  started: Promise<T> | null,
+): T | Promise<T> {
   let count = 0;
   const isBusy = (e: unknown) =>
     handler() != null &&
@@ -24,7 +46,13 @@ export function withBusyHandler<T>(
     for (;;) {
       let result: T | Promise<T>;
       try {
-        result = attempt();
+        if (thrown !== null) {
+          const { error } = thrown;
+          thrown = null;
+          throw error;
+        }
+        result = started ?? attempt();
+        started = null;
       } catch (e) {
         if (!isBusy(e)) throw e;
         const wait = handler()!(count++);

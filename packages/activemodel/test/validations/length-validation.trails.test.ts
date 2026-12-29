@@ -104,7 +104,9 @@ describe("LengthValidator (trails)", () => {
       "title",
       value,
     );
-    expect(person.errors.details.get(":title")).toEqual([{ error: ":wrong_length", count: 2 }]);
+    expect(person.errors.details.get(Symbol.for("title"))).toEqual([
+      { error: ":wrong_length", count: 2 },
+    ]);
 
     person.errors.clear();
     await new LengthValidator({ attributes: ["title"], is: String(value).length }).validateEach(

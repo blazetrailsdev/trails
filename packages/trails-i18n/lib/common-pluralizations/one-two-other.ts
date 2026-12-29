@@ -19,7 +19,7 @@ export class OneTwoOther {
       [locale]: {
         i18n: {
           plural: {
-            keys: [":one", ":two", ":other"],
+            keys: [Symbol.for("one"), Symbol.for("two"), Symbol.for("other")],
             rule: this.rule(),
           },
         },

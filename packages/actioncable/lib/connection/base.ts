@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Request } from "@blazetrails/actionpack";
 import {
   ActiveSupportJSON,
@@ -302,7 +303,9 @@ export class Base {
   private newTaggedLogger(): TaggedLoggerProxy {
     return new TaggedLoggerProxy(this.server.logger, {
       tags: this.server.config.logTags.map((tag) =>
-        rbObjRespondTo(tag, "call") ? rbProcCall(tag, this.request) : camelize(toS(tag)),
+        rbObjRespondTo(tag, "call")
+          ? rbProcCall(tag, this.request)
+          : camelize(isSymbol(tag) ? symbolToS(tag) : toS(tag)),
       ),
     });
   }

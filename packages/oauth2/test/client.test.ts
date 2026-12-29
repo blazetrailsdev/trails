@@ -1,5 +1,6 @@
 import type {} from "@blazetrails/vitest-matchers";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { toH } from "@blazetrails/ruby-compat/array";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { JSON } from "@blazetrails/ruby-compat/json";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -369,7 +370,9 @@ describe("OAuth2::Client", () => {
 
       describe("with symbol key headers", () => {
         it("adds the custom headers to request", async () => {
-          const headerParams = { ":headers": { CustomHeader: "CustomHeader" } };
+          const headerParams = toH([
+            [Symbol.for("headers"), { CustomHeader: "CustomHeader" }],
+          ]) as never;
           expect(await addsTheCustomHeaders({ authScheme: "requestBody" }, headerParams)).toInclude(
             { CustomHeader: "CustomHeader" },
           );
@@ -387,7 +390,9 @@ describe("OAuth2::Client", () => {
 
       describe("with symbol key custom headers and basic auth", () => {
         it("adds the custom headers to request", async () => {
-          const headerParams = { ":headers": { CustomHeader: "CustomHeader" } };
+          const headerParams = toH([
+            [Symbol.for("headers"), { CustomHeader: "CustomHeader" }],
+          ]) as never;
           expect(await addsTheCustomHeaders({}, headerParams)).toInclude({
             CustomHeader: "CustomHeader",
           });

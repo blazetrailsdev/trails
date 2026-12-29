@@ -136,7 +136,11 @@ describe("I18nBackendFallbacksTranslateTest", () => {
     expect(
       t("missing_foo", {
         locale: "de-DE",
-        default: [":missing_bar", new Hash().set(":other", "Default %{count} Bars"), "Default Bar"],
+        default: [
+          ":missing_bar",
+          new Hash().set(Symbol.for("other"), "Default %{count} Bars"),
+          "Default Bar",
+        ],
         count: 6,
       }),
     ).toBe("Default 6 Bars");
@@ -279,11 +283,11 @@ describe("I18nBackendFallbacksSymbolResolveRestartsLookupAtOriginalLocale", () =
         gregorian: {
           months: {
             format: {
-              abbreviated: ":calendars.gregorian.months.format.wide",
+              abbreviated: Symbol.for("calendars.gregorian.months.format.wide"),
               wide: new Hash().set(1, "M01"),
             },
             "stand-alone": {
-              abbreviated: ":calendars.gregorian.months.format.abbreviated",
+              abbreviated: Symbol.for("calendars.gregorian.months.format.abbreviated"),
             },
           },
         },

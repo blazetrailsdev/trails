@@ -2,7 +2,6 @@ import { classpaths, TopLevel } from "./classpath.js";
 import { hiddenIvarGet, hiddenIvarSet } from "./ivar-table.js";
 import { ArgumentError } from "./argument-error.js";
 import { StandardError } from "./standard-error.js";
-import { symbolToS } from "./symbol.js";
 
 /**
  * Ruby's core `NameError` (`vendor/ruby/v3.3.11/error.c:3348`), its constructor
@@ -36,8 +35,7 @@ export class NameError extends StandardError {
    * name, so Ruby core's `NameError#name` reader is spelled `constantName`.
    */
   get constantName(): string | undefined {
-    const name = hiddenIvarGet(this, "name") as string | null;
-    return name == null ? undefined : symbolToS(name);
+    return (hiddenIvarGet(this, "name") as symbol | null)?.description;
   }
 
   #receiver: unknown;
@@ -45,7 +43,7 @@ export class NameError extends StandardError {
 
   constructor(message?: string, constantName?: string, options: { receiver?: unknown } = {}) {
     super(message);
-    hiddenIvarSet(this, "name", constantName == null ? null : `:${constantName}`);
+    hiddenIvarSet(this, "name", constantName == null ? null : Symbol.for(constantName));
     this.#hasReceiver = "receiver" in options;
     this.#receiver = options.receiver;
   }

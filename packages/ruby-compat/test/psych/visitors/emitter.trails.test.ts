@@ -28,7 +28,7 @@ describe("YAMLTree#tree emitted by Visitors::Emitter", () => {
     expect(Psych.dump([])).toBe("--- []\n");
     expect(Psych.dump(null)).toBe("---\n");
     expect(Psych.dump("<<")).toBe("--- !!str '<<'\n");
-    expect(Psych.dump(":a: b")).toBe("--- ! ':a: b'\n");
+    expect(Psych.dump(Symbol.for("a: b"))).toBe("--- ! ':a: b'\n");
     expect(Psych.dump("a\nb")).toBe("--- |-\n  a\n  b\n");
   });
 

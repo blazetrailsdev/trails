@@ -425,16 +425,16 @@ describe("TranslationHelperTest", () => {
   });
 
   it("translate with hash default", () => {
-    const hash = new Hash<string, string>()
-      .set(":one", "%{count} thing")
-      .set(":other", "%{count} things");
+    const hash = new Hash<symbol, string>()
+      .set(Symbol.for("one"), "%{count} thing")
+      .set(Symbol.for("other"), "%{count} things");
     expect(translate(":translations.missing", { default: hash })).toEqual(hash);
   });
 
   it("translate with hash default and count", () => {
-    const hash = new Hash<string, string>()
-      .set(":one", "%{count} thing")
-      .set(":other", "%{count} things");
+    const hash = new Hash<symbol, string>()
+      .set(Symbol.for("one"), "%{count} thing")
+      .set(Symbol.for("other"), "%{count} things");
     expect(translate(":translations.missing", { default: hash, count: 1 })).toBe("1 thing");
     expect(translate(":translations.missing", { default: hash, count: 2 })).toBe("2 things");
   });

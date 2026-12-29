@@ -1,6 +1,7 @@
 import { DelegateClass } from "@blazetrails/ruby-compat/delegate";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rtest, toS } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { classAttribute, included } from "@blazetrails/activesupport";
 import type { Base } from "../base.js";
@@ -98,7 +99,7 @@ export class ClassMethods {
 
   static set lockingColumn(value: string) {
     (this as any).reloadSchemaFromCache();
-    this._lockingColumn = toS(value);
+    this._lockingColumn = isSymbol(value) ? symbolToS(value) : toS(value);
   }
 
   static get lockingEnabled(): boolean {

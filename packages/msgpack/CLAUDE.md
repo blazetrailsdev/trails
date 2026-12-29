@@ -42,9 +42,3 @@ str, `":)"` and `"::1"` included. A Symbol that is unpacked is a JS symbol.
 Ruled by the operator on 2026-12-27 (RFC 0466). This replaces the ruling of
 2026-11-16 (trails#10226), under which `write` took the `T_SYMBOL` arm for every
 string `isSymbol` answers.
-
-Until story `msgpack-tells-a-symbol-from-colon-text` lands, `lib/` still follows
-the old ruling in both directions. A call site that packs arbitrary text calls
-`writeString`, as ActiveSupport's `write_ipaddr` does, and a Symbol unpacks as
-`":name"` (`fromMsgpackExt`, and a map key under `symbolizeKeys`). Do not add an
-`isSymbol` test to this package.

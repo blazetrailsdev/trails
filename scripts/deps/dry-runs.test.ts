@@ -87,6 +87,7 @@ describe("planDryRuns", () => {
 describe("labelOf", () => {
   it.each([
     ["solid_cache/bump-ledger/reports/solid_cache-v1.0.9-v1.0.10.2026-12-12", "empty"],
+    ["devise-i18n/bump-ledger/reports/devise-i18n-v1.12.1-v1.16.1.2026-12-24", "empty"],
     ["pg/bump-ledger/reports/pg-v1.5.9-v1.6.2.2026-11-22", "ledger"],
     ["thor/bump-ledger/reports/thor-v1.4.0-v1.5.0.2026-12-12", "one PR"],
     ["zeitwerk/bump-ledger/reports/zeitwerk-v2.7.2-v2.7.3.2026-11-22", "one PR"],

@@ -26,7 +26,7 @@ import { TestCase as ActiveSupportTestCase } from "@blazetrails/activesupport/te
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { rbModAttrReader, rbObjIvarSet } from "@blazetrails/ruby-compat/object";
+import { rbModAttrReader, rbObjIvarSet, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -798,7 +798,7 @@ export class TestSession extends SecureSessionHash {
   }
 
   override dig(key: unknown, ...keys: unknown[]): unknown {
-    let value: unknown = this.data[String(key)];
+    let value: unknown = this.data[rbObjAsString(key)];
     for (const k of keys) {
       if (value == null) return undefined;
       if (typeof value !== "object") {
@@ -810,7 +810,7 @@ export class TestSession extends SecureSessionHash {
   }
 
   override fetch(key: unknown, args?: unknown, block?: (key: string) => unknown): unknown {
-    const k = String(key);
+    const k = rbObjAsString(key);
     if (Object.hasOwn(this.data, k)) return this.data[k];
     if (block) return block(k);
     if (arguments.length < 2) {

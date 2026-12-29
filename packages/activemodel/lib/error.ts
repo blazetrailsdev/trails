@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import {
   classAttribute,
   humanize,
@@ -7,9 +8,22 @@ import {
   underscore,
 } from "@blazetrails/activesupport";
 import { except } from "@blazetrails/ruby-compat/hash";
-import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbDefineAllocFunc, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
-import { rbInspect, rbModName, rbObjRespondTo, toS } from "@blazetrails/ruby-compat/object";
+import { rbMarshalDefineCompat } from "@blazetrails/ruby-compat/marshal";
+import {
+  RObject,
+  rbInspect,
+  rbModName,
+  rbObjInstanceVariables,
+  rbObjAsString,
+  rbObjIvarGet,
+  rbObjIvarSet,
+  rbObjRespondTo,
+  toS,
+  toSym,
+} from "@blazetrails/ruby-compat/object";
+import type { Psych } from "@blazetrails/ruby-compat/psych";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { MissingTranslation, type TranslateKey } from "@blazetrails/i18n";
 import { I18n } from "./i18n.js";
@@ -93,7 +107,7 @@ export class Error {
     if (attribute === ":base") return message;
 
     const baseClass = base.constructor;
-    attribute = toS(attribute);
+    attribute = isSymbol(attribute) ? symbolToS(attribute) : toS(attribute);
 
     let defaults: unknown[];
     if (this.i18nCustomizeFullMessage && rbObjRespondTo(baseClass, "i18nScope")) {
@@ -166,7 +180,10 @@ export class Error {
 
     options = {
       model: base.modelName.human(),
-      attribute: base.constructor.humanAttributeName(attribute, { base }),
+      attribute: base.constructor.humanAttributeName(
+        isSymbol(attribute) ? symbolToS(attribute) : attribute,
+        { base },
+      ),
       value,
       object: base,
       ...options,
@@ -175,7 +192,10 @@ export class Error {
     let defaults: unknown[];
     if (rbObjRespondTo(base.constructor, "i18nScope")) {
       const i18nScope = base.constructor.i18nScope;
-      attribute = toS(attribute).replace(/\[\d+\]/g, "");
+      attribute = (isSymbol(attribute) ? symbolToS(attribute) : toS(attribute)).replace(
+        /\[\d+\]/g,
+        "",
+      );
 
       defaults = base.constructor
         .lookupAncestors()
@@ -201,7 +221,9 @@ export class Error {
       defaults = [];
     }
 
-    defaults.push(`:errors.attributes.${toS(attribute)}.${typeName}`);
+    defaults.push(
+      `:errors.attributes.${isSymbol(attribute) ? symbolToS(attribute) : toS(attribute)}.${typeName}`,
+    );
     defaults.push(`:errors.messages.${typeName}`);
 
     const key = defaults.shift();
@@ -306,12 +328,59 @@ export class Error {
     return [this.base, this.attribute, this.rawType, except(this.options, ...CALLBACKS_OPTIONS)];
   }
 
+  /** @noRailsEquivalent PERMANENT */
+  encodeWith(coder: Psych.Coder): void {
+    for (const iv of rbObjInstanceVariables(this)) {
+      let value = rbObjIvarGet(this, iv);
+      if (iv === "@options" && isSymbol(this.options.message)) {
+        value = { ...this.options, message: Symbol.for(symbolToS(this.options.message)) };
+      }
+      coder[iv.slice(1)] = isSymbol(value) ? Symbol.for(symbolToS(value)) : value;
+    }
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  initWith(coder: Psych.Coder): void {
+    for (const [key, value] of Object.entries(coder)) {
+      if (key === "options" && value instanceof Map) {
+        const options: Record<string, unknown> = {};
+        for (const [name, option] of value) {
+          const key = rbObjAsString(name);
+          options[key] = key === "message" && typeof option === "symbol" ? toSym(option) : option;
+        }
+        rbObjIvarSet(this, "@options", options);
+      } else {
+        rbObjIvarSet(this, `@${key}`, typeof value === "symbol" ? toSym(value) : value);
+      }
+    }
+  }
+
   inspect(): string {
-    return `#<${rbModName(this.constructor) ?? ""} attribute=${toS(this.attribute)}, type=${toS(this.type)}, options=${rbInspect(this.options)}>`;
+    return `#<${rbModName(this.constructor) ?? ""} attribute=${isSymbol(this.attribute) ? symbolToS(this.attribute) : toS(this.attribute)}, type=${isSymbol(this.type) ? symbolToS(this.type) : toS(this.type)}, options=${rbInspect(this.options)}>`;
   }
 }
 
 Error.prototype.eql = Error.prototype.equals;
+
+rbDefineAllocFunc(Error, (klass) => Object.create(klass.prototype) as Error);
+rbMarshalDefineCompat(
+  Error,
+  RObject,
+  (error) => {
+    const object = new RObject();
+    const coder = {} as Psych.Coder;
+    error.encodeWith(coder);
+    for (const [key, value] of Object.entries(coder)) rbObjIvarSet(object, `@${key}`, value);
+    return object;
+  },
+  (error, object) => {
+    const coder = {} as Psych.Coder;
+    for (const iv of rbObjInstanceVariables(object)) {
+      coder[iv.slice(1)] = rbObjIvarGet(object, iv);
+    }
+    error.initWith(coder);
+  },
+);
 
 ActiveModel.Error = Error;
 

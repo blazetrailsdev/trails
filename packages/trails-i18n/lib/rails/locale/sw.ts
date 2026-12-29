@@ -36,7 +36,7 @@ export const sw: Record<string, unknown> = {
       "Mwezi wa kumi na moja",
       "Mwezi wa kumi na mbili",
     ],
-    order: ["day", "month", "year"],
+    order: [Symbol.for("day"), Symbol.for("month"), Symbol.for("year")],
   },
   datetime: {
     distance_in_words: {

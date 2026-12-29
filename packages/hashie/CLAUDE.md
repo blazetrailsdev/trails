@@ -58,8 +58,8 @@ Ruled by the operator on 2026-12-27 (RFC 0466). This replaces this section's
 rule of 2026-12-17 (trails#11522), "A Symbol key keeps its colon", under which a
 Symbol key was `":name"`.
 
-Until story `gem-ports-tell-a-symbol-from-colon-text` lands, `lib/` still follows
-the old rule. Do not add an `isSymbol` test to this package.
+A `Mash` method name (`isPrefixMethod(":isAdfs")`) is code-only and keeps the
+colon form; a key is never tested for one.
 
 ## A plain object is not extended with `StringifyKeys`
 

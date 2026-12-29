@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { enforceAvailableLocalesBang, type Locale, type TranslationKey } from "./i18n.js";
 import { ExceptionHandler, MissingInterpolationArgument } from "./exceptions.js";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
@@ -64,7 +65,8 @@ export class Config {
 
   get availableLocalesSet(): Set<Locale> {
     availableLocalesSet ??= this.availableLocales.reduce(
-      (set, locale) => set.add(toS(locale)).add(toSym(locale)),
+      (set, locale) =>
+        set.add(isSymbol(locale) ? symbolToS(locale) : toS(locale)).add(toSym(locale)),
       new Set<Locale>(),
     );
     return availableLocalesSet;

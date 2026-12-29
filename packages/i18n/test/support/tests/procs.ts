@@ -47,7 +47,10 @@ export function testsProcs(): void {
 
   it("pluralization: given a key resolves to a Proc that returns valid data then pluralization still works", () => {
     const proc = (..._args: unknown[]) =>
-      new Hash().set(":zero", "zero").set(":one", "one").set(":other", "other");
+      new Hash()
+        .set(Symbol.for("zero"), "zero")
+        .set(Symbol.for("one"), "one")
+        .set(Symbol.for("other"), "other");
     expect(t(null, { default: proc, count: 0 })).toBe("zero");
     expect(t(null, { default: proc, count: 1 })).toBe("one");
     expect(t(null, { default: proc, count: 2 })).toBe("other");

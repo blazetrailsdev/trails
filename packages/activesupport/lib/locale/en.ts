@@ -41,7 +41,7 @@ export const en: Record<string, unknown> = {
       "Nov",
       "Dec",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
 
   time: {

@@ -1,7 +1,9 @@
+import { methodCacheSerial } from "./method-cache.js";
+
 /**
  * The hidden ivars of an object (`rb_ivar_set` on an ID with no `@`,
  * `vendor/ruby/v3.3.11/variable.c:1923`), which `instance_variables` never lists
- * and `Marshal` dumps. It has no imports, so `Exception`'s constructor can seat
+ * and `Marshal` dumps. It imports only `method-cache.ts`, which imports nothing, so `Exception`'s constructor can seat
  * `mesg` / `bt` (`exc_init`, `vendor/ruby/v3.3.11/error.c:1402-1408`) without
  * importing `object.ts`, whose classes extend `Exception`.
  *
@@ -66,14 +68,40 @@ export function initCopyHook(
   hook: "initializeClone" | "initializeDup",
   orig: unknown,
 ): void {
+  const proto = Object.getPrototypeOf(copy) as object | null;
+  const memoized =
+    proto !== null && !Object.hasOwn(copy, hook) && !Object.hasOwn(copy, "initializeCopy");
+  let memo = memoized ? _initCopyMemo.get(proto) : undefined;
+  if (memo !== undefined && memo.serial === methodCacheSerial) {
+    const hit = memo[hook];
+    if (hit !== undefined) {
+      if (hit !== null) hit.call(copy, orig);
+      return;
+    }
+  } else if (memoized) {
+    _initCopyMemo.set(proto, (memo = { serial: methodCacheSerial }));
+  }
+  let resolved = null as ((this: object, orig: unknown) => unknown) | null;
   for (const mid of [hook, "initializeCopy"]) {
     if (!(mid in copy)) continue;
     for (let o: object | null = copy; o; o = Object.getPrototypeOf(o) as object | null) {
       if (!Object.hasOwn(o, mid)) continue;
       const me = Object.getOwnPropertyDescriptor(o, mid)!;
-      if (typeof me.value !== "function") break;
-      (me.value as (orig: unknown) => unknown).call(copy, orig);
-      return;
+      if (typeof me.value === "function") resolved = me.value as typeof resolved;
+      break;
     }
+    if (resolved !== null) break;
   }
+  if (memo !== undefined) memo[hook] = resolved;
+  if (resolved !== null) resolved.call(copy, orig);
 }
+
+/** @perf 22% — PERMANENT */
+const _initCopyMemo = new WeakMap<
+  object,
+  {
+    serial: number;
+    initializeClone?: ((this: object, orig: unknown) => unknown) | null;
+    initializeDup?: ((this: object, orig: unknown) => unknown) | null;
+  }
+>();

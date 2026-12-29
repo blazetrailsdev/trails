@@ -8,7 +8,7 @@ export class Other {
       [locale]: {
         i18n: {
           plural: {
-            keys: [":other"],
+            keys: [Symbol.for("other")],
             rule: this.rule(),
           },
         },

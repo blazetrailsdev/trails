@@ -139,7 +139,10 @@ describe("plural rules", () => {
     expect(EastSlavic.withLocale("ru")).toEqual({
       ru: {
         i18n: {
-          plural: { keys: [":one", ":few", ":many", ":other"], rule: expect.any(Function) },
+          plural: {
+            keys: ["one", "few", "many", "other"].map((key) => Symbol.for(key)),
+            rule: expect.any(Function),
+          },
         },
       },
     });

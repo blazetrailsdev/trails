@@ -21,7 +21,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { puts } from "@blazetrails/ruby-compat/io";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import {
   env,
@@ -58,9 +58,7 @@ export interface Configuration extends Model {}
 function _deepSymbolizeKeys(object: unknown): unknown {
   if (Array.isArray(object)) return object.map(_deepSymbolizeKeys);
   if (!(object instanceof Map)) return object;
-  return Object.fromEntries(
-    [...object].map(([k, v]) => [String(k).replace(/^:/, ""), _deepSymbolizeKeys(v)]),
-  );
+  return Object.fromEntries([...object].map(([k, v]) => [rbObjAsString(k), _deepSymbolizeKeys(v)]));
 }
 
 export class Configuration {

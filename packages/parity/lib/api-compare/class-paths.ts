@@ -1242,6 +1242,7 @@ export const CORE_CLASSES: readonly [string, string | null, string, string][] = 
  * walk's `file::tsName`.
  */
 export const PACKAGE_CORE_CLASSES: readonly [string, string, string][] = [
+  ["activesupport", "core-ext/object/json.ts::Symbol", "string.c:12290"],
   ["date", "time.ts::Time", "time.c:5832"],
 ];
 

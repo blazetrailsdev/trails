@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import mysqlCore from "mysql2";
 import mysql from "mysql2/promise";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
@@ -758,7 +759,7 @@ export class Client {
   }
 
   parseSslMode(mode: unknown): number | undefined {
-    const m = toS(mode).toUpperCase();
+    const m = (isSymbol(mode) ? symbolToS(mode) : toS(mode)).toUpperCase();
     const modes = Client as unknown as Record<string, number | undefined>;
     if (m.startsWith("SSL_MODE_")) {
       if (constDefined(Client, m)) return modes[m];
@@ -766,7 +767,7 @@ export class Client {
       const x = "SSL_MODE_" + m;
       if (constDefined(Client, x)) return modes[x];
     }
-    warn(`Unknown MySQL ssl_mode flag: ${toS(mode)}`);
+    warn(`Unknown MySQL ssl_mode flag: ${isSymbol(mode) ? symbolToS(mode) : toS(mode)}`);
     return undefined;
   }
 

@@ -155,7 +155,7 @@ export class Executable {
 
   /** @internal */
   async ready(): Promise<Base> {
-    return (await ReadyExecution.createOrFindByBang({ job: this }))!;
+    return await ReadyExecution.createOrFindByBang({ job: this });
   }
 }
 extend(Executable, Concern);

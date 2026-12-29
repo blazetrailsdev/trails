@@ -1,4 +1,4 @@
-import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { describe, it, expect, vi } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -25,6 +25,29 @@ describe("ActionDispatch::Routing::RouteSet generation", () => {
     expect(routes.generate("posts", { page: "2" }).path(null)).toBe("/posts/2");
   });
 
+  it("trims a format that restates a Symbol default", () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/feed", { to: "posts#feed", as: "feed", defaults: { format: Symbol.for("json") } });
+    });
+    for (const format of ["json", Symbol.for("json")]) {
+      expect(routes.generate("feed", { format }).path(null)).toBe("/feed");
+    }
+    expect(routes.generate("feed", { format: "xml" }).path(null)).toBe("/feed.xml");
+  });
+
+  it("tells routes apart by a Symbol, String or nil default", () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/x", { to: "a#b", kind: Symbol.for("x") });
+      this.get("/y", { to: "a#b", kind: Symbol.for("y") });
+      this.get("/text", { to: "a#b", kind: "y" });
+    });
+    const path = (kind: unknown) =>
+      routes.generate(null, { controller: "a", action: "b", kind }).path(null);
+    expect([Symbol.for("x"), Symbol.for("y"), "y"].map(path)).toEqual(["/x", "/y", "/text"]);
+  });
+
   it("never trims a required part that restates the route default", () => {
     const routes = new RouteSet();
     routes.draw(function () {
@@ -43,7 +66,7 @@ describe("ActionDispatch::Routing::RouteSet generation", () => {
     ) as Record<string, unknown>;
     const generate = vi.spyOn(routes, "generate");
     expect(() => routes.urlFor(options)).toThrow(UrlGenerationError);
-    const pathOptions = generate.mock.calls[0]![1] as Record<string, unknown>;
+    const pathOptions = generate.mock.calls[0][1];
     expect(Object.hasOwn(pathOptions, "__proto__")).toBe(true);
     expect(Object.getPrototypeOf(pathOptions)).toBe(Object.prototype);
   });
@@ -461,5 +484,18 @@ describe("ActionDispatch::Routing::RouteSet::NamedRouteCollection#define_url_hel
       onlyPath: true,
     });
     expect(routes.urlFor(options)).toBe("/posts/7?page=2");
+  });
+});
+
+describe("ActionDispatch::Routing::RouteSet#urlFor", () => {
+  it("takes a params Hash with Symbol keys", () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/foo/:id", { to: "foo#show" });
+    });
+    const params = new Hash().set(Symbol.for("q"), "x");
+    expect(
+      routes.urlFor({ controller: "foo", action: "show", id: 1, onlyPath: true, params }),
+    ).toBe("/foo/1?q=x");
   });
 });

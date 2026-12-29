@@ -109,6 +109,7 @@ export declare const xmlHashScan: (hash: Pointer, scan: Pointer, data: Pointer) 
 export declare const xmlIsBlankNode: (node: XmlNodePtr) => number;
 export declare const xmlNewDocFragment: (doc: XmlDocPtr) => XmlNodePtr;
 export declare const xmlNewDocPI: (doc: XmlDocPtr, name: Pointer, content: Pointer) => XmlNodePtr;
+export declare const xmlNewDocProp: (doc: XmlDocPtr, name: Pointer, value: Pointer) => XmlAttrPtr;
 export declare const xmlNewDtd: (
   doc: XmlDocPtr,
   name: Pointer,

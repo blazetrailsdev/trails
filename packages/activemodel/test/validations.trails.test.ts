@@ -1901,8 +1901,8 @@ describe("ValidationsTest (trails)", () => {
       u.errors.add("name", ":too_short");
       u.errors.add("email", ":invalid");
       const hash = u.errors.toHash();
-      expect(hash.get(":name")!.length).toBe(2);
-      expect(hash.get(":email")!.length).toBe(1);
+      expect(hash.get(Symbol.for("name"))!.length).toBe(2);
+      expect(hash.get(Symbol.for("email"))!.length).toBe(1);
     });
 
     it("include?", () => {
@@ -1935,7 +1935,7 @@ describe("ValidationsTest (trails)", () => {
 
       const u = new User({});
       u.errors.add("name", ":blank");
-      expect(u.errors.messages.get(":name")).toEqual(["can't be blank"]);
+      expect(u.errors.messages.get(Symbol.for("name"))).toEqual(["can't be blank"]);
     });
 
     it("full_messages creates a list of error messages with the attribute name included", () => {
@@ -2328,7 +2328,7 @@ describe("ValidationsTest (trails)", () => {
     it("gives the includer the class macros and the runner", async () => {
       const host = new Host();
       expect(await host.isValid()).toBe(false);
-      expect(host.errors.messages.get(":title")).toEqual(["can't be blank"]);
+      expect(host.errors.messages.get(Symbol.for("title"))).toEqual(["can't be blank"]);
 
       host.title = "hello";
       expect(await host.isValid()).toBe(true);

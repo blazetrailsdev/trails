@@ -13,8 +13,7 @@ import {
   transformValuesBang,
 } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { rbObjAsString, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 
 type AnyObject = Record<string, unknown>;
@@ -81,11 +80,11 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return true;
   }
 
-  override get(key: string): V | undefined {
+  override get(key: string | symbol): V | undefined {
     return super.get(this.convertKey(key));
   }
 
-  override default(...key: [] | [string]): V | undefined {
+  override default(...key: [] | [string | symbol]): V | undefined {
     if (key.length === 0) {
       return super.default();
     } else {
@@ -93,14 +92,18 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     }
   }
 
-  override set(key: string, value: V): this {
+  override set(key: string | symbol, value: V): this {
     return this.regularWriter(
       this.convertKey(key),
       this.convertValue(value, { conversion: "assignment" }),
     );
   }
 
-  store(key: string, value: V, { convertValue = true }: { convertValue?: boolean } = {}): this {
+  store(
+    key: string | symbol,
+    value: V,
+    { convertValue = true }: { convertValue?: boolean } = {},
+  ): this {
     if (convertValue) value = this.convertValue(value, { conversion: "assignment" });
     return this.regularWriter(this.convertKey(key), value);
   }
@@ -117,39 +120,42 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return this;
   }
 
-  override delete(key: string, block?: (key: string) => V): ReturnType<Hash<string, V>["delete"]> {
+  override delete(
+    key: string | symbol,
+    block?: (key: string) => V,
+  ): ReturnType<Hash<string, V>["delete"]> {
     return super.delete(this.convertKey(key), block);
   }
 
-  isKey(key: string): boolean {
+  isKey(key: string | symbol): boolean {
     return this.has(key);
   }
 
-  override has(key: string): boolean {
+  override has(key: string | symbol): boolean {
     return super.has(this.convertKey(key));
   }
 
-  override isInclude(key: string): boolean {
+  override isInclude(key: string | symbol): boolean {
     return this.isKey(key);
   }
 
-  hasKey(key: string): boolean {
+  hasKey(key: string | symbol): boolean {
     return this.isKey(key);
   }
 
-  override isMember(key: string): boolean {
+  override isMember(key: string | symbol): boolean {
     return this.isKey(key);
   }
 
-  fetch(key: string, ...extras: [] | [V | Block<V>]): V {
+  fetch(key: string | symbol, ...extras: [] | [V | Block<V>]): V {
     return super.fetch(this.convertKey(key), ...extras) as V;
   }
 
-  valuesAt(...keys: string[]): (V | undefined)[] {
+  valuesAt(...keys: (string | symbol)[]): (V | undefined)[] {
     return keys.map((key) => super.get(this.convertKey(key)));
   }
 
-  fetchValues(...args: (string | DefaultBlock<V>)[]): V[] {
+  fetchValues(...args: (string | symbol | DefaultBlock<V>)[]): V[] {
     const indices = [...args];
     const block =
       typeof indices[indices.length - 1] === "function"
@@ -262,12 +268,12 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return isPlainObject(other) || other instanceof Hash;
   }
 
-  slice(...keys: string[]): HashWithIndifferentAccess<V> {
+  slice(...keys: (string | symbol)[]): HashWithIndifferentAccess<V> {
     keys = keys.map((key) => this.convertKey(key));
-    return new HashWithIndifferentAccess<V>(super.slice(...keys));
+    return new HashWithIndifferentAccess<V>(super.slice(...(keys as string[])));
   }
 
-  sliceBang(...keys: string[]): HashWithIndifferentAccess<V> {
+  sliceBang(...keys: (string | symbol)[]): HashWithIndifferentAccess<V> {
     keys = keys.map((key) => this.convertKey(key));
     const omit = this.slice(...[...this.keys()].filter((key) => !keys.includes(key)));
     const hash = this.slice(...keys);
@@ -277,16 +283,16 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return omit;
   }
 
-  except(...keys: string[]): HashWithIndifferentAccess<V> {
+  except(...keys: (string | symbol)[]): HashWithIndifferentAccess<V> {
     return this.dup().exceptBang(...keys);
   }
 
-  exceptBang(...keys: string[]): HashWithIndifferentAccess<V> {
+  exceptBang(...keys: (string | symbol)[]): HashWithIndifferentAccess<V> {
     keys.forEach((key) => this.delete(key));
     return this;
   }
 
-  without(...keys: string[]): HashWithIndifferentAccess<V> {
+  without(...keys: (string | symbol)[]): HashWithIndifferentAccess<V> {
     return this.except(...keys);
   }
 
@@ -338,14 +344,14 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   }
 
   transformKeys(): Enumerator;
-  transformKeys(block: (key: string) => string): HashWithIndifferentAccess<V>;
+  transformKeys(block: (key: string) => string | symbol): HashWithIndifferentAccess<V>;
   transformKeys(
     hash: AnyObject | null,
-    block?: (key: string) => string,
+    block?: (key: string) => string | symbol,
   ): HashWithIndifferentAccess<V>;
   transformKeys(
-    hash?: AnyObject | null | ((key: string) => string),
-    block?: (key: string) => string,
+    hash?: AnyObject | null | ((key: string) => string | symbol),
+    block?: (key: string) => string | symbol,
   ): HashWithIndifferentAccess<V> | Enumerator {
     if (arguments.length === 0) hash = NOT_GIVEN;
     if (typeof hash === "function") {
@@ -355,21 +361,21 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     const klass = this.constructor as typeof HashWithIndifferentAccess<V>;
     if (NOT_GIVEN === hash) {
       if (block) {
-        return new klass(super.transformKeys(block));
+        return new klass(super.transformKeys(block as (key: string) => string));
       } else {
         return toEnum(this, "transformKeys");
       }
     } else {
-      return new klass(super.transformKeys(hash as AnyObject, block));
+      return new klass(super.transformKeys(hash as AnyObject, block as (key: string) => string));
     }
   }
 
   transformKeysBang(): Enumerator;
-  transformKeysBang(block: (key: string) => string): this;
-  transformKeysBang(hash: AnyObject | null, block?: (key: string) => string): this;
+  transformKeysBang(block: (key: string) => string | symbol): this;
+  transformKeysBang(hash: AnyObject | null, block?: (key: string) => string | symbol): this;
   transformKeysBang(
-    hash?: AnyObject | null | ((key: string) => string),
-    block?: (key: string) => string,
+    hash?: AnyObject | null | ((key: string) => string | symbol),
+    block?: (key: string) => string | symbol,
   ): this | Enumerator {
     if (arguments.length === 0) hash = NOT_GIVEN;
     if (typeof hash === "function") {
@@ -408,26 +414,26 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return this.rejectBang((_k, v) => v == null);
   }
 
-  extractBang(...keys: string[]): HashWithIndifferentAccess<V> {
+  extractBang(...keys: (string | symbol)[]): HashWithIndifferentAccess<V> {
     const result = new (this.constructor as typeof HashWithIndifferentAccess<V>)();
     for (const key of keys) if (this.hasKey(key)) result.set(key, this.delete(key));
     return result;
   }
 
-  deepTransformKeys(block: (key: string) => string): HashWithIndifferentAccess<V> {
+  deepTransformKeys(block: (key: string) => string | symbol): HashWithIndifferentAccess<V> {
     return this._deepTransformKeysInObject(this, block) as HashWithIndifferentAccess<V>;
   }
 
-  deepTransformKeysBang(block: (key: string) => string): this {
+  deepTransformKeysBang(block: (key: string) => string | symbol): this {
     return this._deepTransformKeysInObjectBang(this, block) as this;
   }
 
   deepStringifyKeys(): HashWithIndifferentAccess<V> {
-    return this.deepTransformKeys((k) => (isSymbol(k) ? symbolToS(k) : String(k)));
+    return this.deepTransformKeys(rbObjAsString);
   }
 
   deepStringifyKeysBang(): this {
-    return this.deepTransformKeysBang((k) => (isSymbol(k) ? symbolToS(k) : String(k)));
+    return this.deepTransformKeysBang(rbObjAsString);
   }
 
   any(fn?: (pair: [string, V]) => boolean): boolean {
@@ -482,7 +488,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return result;
   }
 
-  override assoc(key: string): [string, V] | null {
+  override assoc(key: string | symbol): [string, V] | null {
     return super.assoc(this.convertKey(key));
   }
 
@@ -505,7 +511,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
    * there and not an index — an object that answers `dig` is handed the rest, and
    * anything else is `no_dig_method`'s TypeError (`object.c:3897-3900`).
    */
-  dig(key: string, ...identifiers: (string | number)[]): unknown {
+  dig(key: string | symbol, ...identifiers: (string | number | symbol)[]): unknown {
     if (arguments.length === 0) {
       throw new ArgumentError("wrong number of arguments (given 0, expected 1+)");
     }
@@ -524,7 +530,10 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
       }
       const dig = (obj as { dig?: unknown }).dig;
       if (typeof dig === "function") {
-        return (dig as (...args: (string | number)[]) => unknown).apply(obj, identifiers.slice(i));
+        return (dig as (...args: (string | number | symbol)[]) => unknown).apply(
+          obj,
+          identifiers.slice(i),
+        );
       }
 
       throw new TypeError(`${rbObjClassname(obj)} does not have #dig method`);
@@ -545,11 +554,11 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   }
 
   stringifyKeys(): HashWithIndifferentAccess<V> {
-    return this.transformKeys((k) => (isSymbol(k) ? symbolToS(k) : String(k)));
+    return this.transformKeys(rbObjAsString);
   }
 
   stringifyKeysBang(): this {
-    return this.transformKeysBang((k) => (isSymbol(k) ? symbolToS(k) : String(k)));
+    return this.transformKeysBang(rbObjAsString);
   }
 
   symbolizeKeys(): Hash<string, unknown> | AnyObject {
@@ -579,11 +588,14 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     return copy instanceof Hash ? this.copyDefaults(copy) : copy;
   }
 
-  toProc(): (key: string) => V | undefined {
-    return (key: string) => this.get(key);
+  toProc(): (key: string | symbol) => V | undefined {
+    return (key: string | symbol) => this.get(key);
   }
 
-  private _deepTransformKeysInObject(object: unknown, block: (key: string) => string): unknown {
+  private _deepTransformKeysInObject(
+    object: unknown,
+    block: (key: string) => string | symbol,
+  ): unknown {
     if (object instanceof Hash) {
       const result = new (this.constructor as typeof HashWithIndifferentAccess<unknown>)();
       for (const [key, value] of object) {
@@ -597,7 +609,10 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
     }
   }
 
-  private _deepTransformKeysInObjectBang(object: unknown, block: (key: string) => string): unknown {
+  private _deepTransformKeysInObjectBang(
+    object: unknown,
+    block: (key: string) => string | symbol,
+  ): unknown {
     if (object instanceof Hash) {
       for (const key of [...object.keys()]) {
         const value = object.get(key);
@@ -619,7 +634,7 @@ export class HashWithIndifferentAccess<V = unknown> extends Hash<string, V> {
   }
 
   private convertKey(key: unknown): string {
-    return typeof key === "string" && key.startsWith(":") ? key.slice(1) : (key as string);
+    return typeof key === "symbol" ? key.description! : (key as string);
   }
 
   private convertValue(value: V, { conversion = null }: { conversion?: string | null } = {}): V {

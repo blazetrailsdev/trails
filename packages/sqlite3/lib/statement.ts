@@ -1,5 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
+import { Enumerable, toA as enumToA } from "@blazetrails/ruby-compat/enumerable";
 import { Hash, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { include, rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -15,6 +15,7 @@ export interface EngineStatement {
   bindParam(key: string | number, value: SqliteBindValue): void | Promise<void>;
   resetBang(): void | Promise<void>;
   step(): unknown[] | null | Promise<unknown[] | null>;
+  all?(): unknown[][] | null;
   isDone(): boolean;
   columnCount(): number | Promise<number>;
   columnName(index: number): string | null | Promise<string | null>;
@@ -36,7 +37,6 @@ export class Statement {
   #types: (string | null)[] | null;
   remainder!: string;
 
-  declare toA: () => unknown[][] | Promise<unknown[][]>;
   declare first: () => unknown[] | null | Promise<unknown[] | null>;
 
   static new(db: Database, sql: string): Statement | Promise<Statement> {
@@ -166,6 +166,24 @@ export class Statement {
       if (this.isDone()) return this;
       block(val!);
     }
+  }
+
+  /** @perf 3.6x — PERMANENT */
+  toA(): unknown[][] | Promise<unknown[][]> {
+    const engine = this.#connection._engine;
+    if (this.#st.all === undefined || engine.isDiscarded() || this.isClosed()) return enumToA(this);
+    const seat = (list: unknown[][] | null): unknown[][] | Promise<unknown[][]> => {
+      if (list === null) return enumToA(this);
+      for (const row of list) Object.freeze(row);
+      return list;
+    };
+    let r: unknown[][] | null | Promise<unknown[][] | null>;
+    try {
+      r = this.#connection._busyRetry(() => this.#st.all!()) as typeof r;
+    } catch (e) {
+      rbSqlite3Raise(e, engine);
+    }
+    return r instanceof Promise ? r.then(seat, (e: unknown) => rbSqlite3Raise(e, engine)) : seat(r);
   }
 
   types(): (string | null)[] | Promise<(string | null)[]> {

@@ -59,12 +59,18 @@ describe("I18nBackendChainTest", () => {
   afterEach(TestCase.teardown);
 
   it("looks up translations from the first chained backend", () => {
-    expect((send(first, "translations").get(":en") as TranslationData).get(":foo")).toBe("Foo");
+    expect(
+      (send(first, "translations").get(Symbol.for("en")) as TranslationData).get(Symbol.for("foo")),
+    ).toBe("Foo");
     expect(t("foo")).toBe("Foo");
   });
 
   it("looks up translations from the second chained backend", () => {
-    expect((send(second, "translations").get(":en") as TranslationData).get(":bar")).toBe("Bar");
+    expect(
+      (send(second, "translations").get(Symbol.for("en")) as TranslationData).get(
+        Symbol.for("bar"),
+      ),
+    ).toBe("Bar");
     expect(t("bar")).toBe("Bar");
   });
 
@@ -158,11 +164,15 @@ describe("I18nBackendChainTest", () => {
 
   it("falls back to other backends for nil values", () => {
     expect(
-      (send(first, "translations").get(":en") as TranslationData).get(":fallback_bar"),
+      (send(first, "translations").get(Symbol.for("en")) as TranslationData).get(
+        Symbol.for("fallback_bar"),
+      ),
     ).toBeNull();
-    expect((send(second, "translations").get(":en") as TranslationData).get(":fallback_bar")).toBe(
-      "Bar",
-    );
+    expect(
+      (send(second, "translations").get(Symbol.for("en")) as TranslationData).get(
+        Symbol.for("fallback_bar"),
+      ),
+    ).toBe("Bar");
     expect(t("fallback_bar")).toBe("Bar");
   });
 

@@ -1,3 +1,4 @@
+import { toH } from "@blazetrails/ruby-compat/array";
 import type {} from "@blazetrails/vitest-matchers";
 import { describe, expect, it } from "vitest";
 import { Hashie } from "../lib/hashie.js";
@@ -12,7 +13,7 @@ import {
 
 const hash = () =>
   new Hashie.Hash().replace([
-    [":z", 2],
+    [Symbol.for("z"), 2],
     ["a", new Hashie.Array([null, "x"])],
   ]);
 
@@ -31,7 +32,7 @@ describe("Hashie::Hash", () => {
   });
 
   it("to_hash converts the elements of a Hashie::Array and leaves a plain Array alone", () => {
-    const child = new Hashie.Hash().replace([[":b", 1]]);
+    const child = new Hashie.Hash().replace([[Symbol.for("b"), 1]]);
     const plain = [child];
     const out = new Hashie.Hash()
       .replace([
@@ -105,18 +106,33 @@ describe("Hashie", () => {
   });
 
   it("stringifies a key named after a method it extends with", () => {
-    expect(Hashie.stringifyKeysBang({ ":stringifyKeys": 1 })).toEqual({ stringifyKeys: 1 });
+    expect(Hashie.stringifyKeysBang(toH([[Symbol.for("stringifyKeys"), 1]]))).toEqualRuby({
+      stringifyKeys: 1,
+    });
   });
 
   it("raises FrozenError for a frozen nested hash", () => {
-    for (const frozen of [Object.freeze({ ":b": 1 }), Object.freeze(new RbHash([[":b", 1]]))]) {
-      expect(() => Hashie.stringifyKeysBang({ ":a": frozen })).toThrow(FrozenError);
+    for (const frozen of [
+      Object.freeze(toH([[Symbol.for("b"), 1]])),
+      Object.freeze(new RbHash([[Symbol.for("b"), 1]])),
+    ]) {
+      expect(() => Hashie.stringifyKeysBang(toH([[Symbol.for("a"), frozen]]))).toThrow(FrozenError);
     }
   });
 
   it("reads the to_hash options with Ruby truthiness", () => {
     const options = { stringifyKeys: 0 as unknown as boolean };
-    const out = new Hashie.Hash().replace([[":a", 1]]).toHash(options);
+    const out = new Hashie.Hash().replace([[Symbol.for("a"), 1]]).toHash(options);
     expect(out).toEqualRuby({ a: 1 });
+  });
+
+  it("stringifies and symbolizes by the type of a key", () => {
+    const hash = new Hashie.Hash().replace([
+      [":a", 1],
+      [Symbol.for("b"), 2],
+    ]);
+    expect(hash.toHash({ stringifyKeys: true })).toEqualRuby({ ":a": 1, b: 2 });
+    const symbolized = hash.toHash({ symbolizeKeys: true }) as Map<unknown, unknown>;
+    expect([...symbolized.keys()]).toEqual([Symbol.for(":a"), Symbol.for("b")]);
   });
 });

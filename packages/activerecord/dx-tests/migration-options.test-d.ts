@@ -1,5 +1,39 @@
-import { describe, it } from "vitest";
+import { describe, expectTypeOf, it } from "vitest";
 import { Migration } from "@blazetrails/activerecord";
+import type { PostgreSQLAdapter } from "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";
+
+describe("a migration names its adapter through Migration.get", () => {
+  it("a PostgreSQL migration reaches the PostgreSQL column helpers", () => {
+    class CreateUiActions extends Migration.get<PostgreSQLAdapter>(8.1) {
+      async up(): Promise<void> {
+        await this.createTable("ui_actions", (t) => {
+          t.jsonb("params");
+          t.uuid("token");
+        });
+        await this.changeTable("ui_actions", (t) => {
+          t.jsonb("result");
+        });
+      }
+      async down(): Promise<void> {
+        await this.dropTable("ui_actions", (t) => {
+          t.jsonb("params");
+        });
+      }
+    }
+    expectTypeOf(CreateUiActions).toExtend<new () => Migration>();
+  });
+
+  it("a migration that names no adapter still rejects a PostgreSQL helper", () => {
+    void class extends Migration.get(8.1) {
+      async up(): Promise<void> {
+        await this.createTable("ui_actions", (t) => {
+          // @ts-expect-error jsonb is declared on the PostgreSQL TableDefinition only
+          t.jsonb("params");
+        });
+      }
+    };
+  });
+});
 
 describe("the options a migration passes to a schema method", () => {
   it("removeIndex takes an algorithm in both forms", () => {

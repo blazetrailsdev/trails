@@ -42,7 +42,7 @@ describe("Lograge::Formatters::Helpers::SafeJson", () => {
     });
 
     it("keeps the last value for keys that serialize to the same name", () => {
-      const data = hashOf([":status", 200], ["status", "ok"]);
+      const data = hashOf([Symbol.for("status"), 200], ["status", "ok"]);
       expect(JSON.parse(SafeJson.dump(data))).toEqual({ status: "ok" });
     });
 
@@ -100,7 +100,7 @@ describe("Lograge::Formatters::Helpers::SafeJson", () => {
 
   describe(".normalize", () => {
     it("stringifies keys and keeps the last value for colliding keys", () => {
-      const data = hashOf([":status", 200], ["status", "ok"], [1, "one"]);
+      const data = hashOf([Symbol.for("status"), 200], ["status", "ok"], [1, "one"]);
       expect(SafeJson.normalize(data)).toEqual({ status: "ok", "1": "one" });
     });
 

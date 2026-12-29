@@ -30,6 +30,7 @@ export class ImmutableStringType extends ValueType<string> {
     if (
       typeof value === "number" ||
       typeof value === "bigint" ||
+      typeof value === "symbol" ||
       value instanceof Number ||
       value instanceof BigDecimal ||
       value instanceof Rational ||

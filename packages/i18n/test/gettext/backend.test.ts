@@ -37,7 +37,9 @@ describe("I18nGettextBackendTest", () => {
   it("backend loads po file", () => {
     (backend() as unknown as { initTranslations(): void }).initTranslations();
     const translations = (backend() as Simple).translations();
-    expect((translations.get(":de") as Map<string, unknown>).get(":Axis")).toBeTruthy();
+    expect(
+      (translations.get(Symbol.for("de")) as Map<symbol, unknown>).get(Symbol.for("Axis")),
+    ).toBeTruthy();
   });
 
   it("looks up a translation", () => {

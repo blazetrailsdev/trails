@@ -155,7 +155,9 @@ describe("InvitableTest", () => {
 
     const invitedUser = await User.acceptInvitationBang({ invitationToken: token });
 
-    expect(invitedUser.errors.details.get(":invitationToken")).toEqual([{ error: ":invalid" }]);
+    expect(invitedUser.errors.details.get(Symbol.for("invitationToken"))).toEqual([
+      { error: ":invalid" },
+    ]);
     expect((await (await user.reload()).currentInvitation)!.isPending()).toBeTruthy();
   });
 
@@ -612,10 +614,10 @@ describe("InvitableTest", () => {
     await existingUser.save({ validate: false });
     const user = await User.inviteBang({ email: "valid@email.com" });
     expect(existingUser).toEqualRuby(user);
-    expect(user.errors.details.get(":email")).toEqual([{ error: ":taken" }]);
+    expect(user.errors.details.get(Symbol.for("email"))).toEqual([{ error: ":taken" }]);
     const sameUser = await User.inviteBang({ email: "valid@email.com" });
     expect(existingUser).toEqualRuby(sameUser);
-    expect(sameUser.errors.details.get(":email")).toEqual([{ error: ":taken" }]);
+    expect(sameUser.errors.details.get(Symbol.for("email"))).toEqual([{ error: ":taken" }]);
   });
 
   it("should not modify associations when an existing user cannot be invited", async () => {
@@ -628,7 +630,7 @@ describe("InvitableTest", () => {
 
     const invitedUser = await User.inviteBang({ email: existingUser.email, sentInvitationIds: [] });
 
-    expect(invitedUser.errors.details.get(":email")).toEqual([{ error: ":taken" }]);
+    expect(invitedUser.errors.details.get(Symbol.for("email"))).toEqual([{ error: ":taken" }]);
     expect(await (await sentInvitation.reload()).invitedBy).toEqualRuby(existingUser);
   });
 
@@ -653,7 +655,7 @@ describe("InvitableTest", () => {
 
       user = await User.inviteBang({ email: "valid@email.com" });
       expect(existingUser).toEqualRuby(user);
-      expect(user.errors.details.get(":email")).toEqual([{ error: ":taken" }]);
+      expect(user.errors.details.get(Symbol.for("email"))).toEqual([{ error: ":taken" }]);
     } finally {
       User.resendInvitation = resendInvitation;
     }
@@ -667,7 +669,7 @@ describe("InvitableTest", () => {
       await existingUser.save({ validate: false });
       const user = await User.inviteBang({ email: "valid@email.com", username: "a".repeat(50) });
       expect(existingUser).toEqualRuby(user);
-      expect(user.errors.details.get(":email")).toEqual([{ error: ":taken" }]);
+      expect(user.errors.details.get(Symbol.for("email"))).toEqual([{ error: ":taken" }]);
       expect(user.errors.get("username")).toHaveLength(0);
       expect(user.username).toBeNull();
     } finally {
@@ -678,13 +680,13 @@ describe("InvitableTest", () => {
   it("should return a new record with errors if e-mail is blank", async () => {
     const invitedUser = await User.inviteBang({ email: "" });
     expect(invitedUser.isNewRecord()).toBeTruthy();
-    expect(invitedUser.errors.details.get(":email")).toEqual([{ error: ":blank" }]);
+    expect(invitedUser.errors.details.get(Symbol.for("email"))).toEqual([{ error: ":blank" }]);
   });
 
   it("should return a new record with errors if e-mail is invalid", async () => {
     const invitedUser = await User.inviteBang({ email: "invalid_email" });
     expect(invitedUser.isNewRecord()).toBeTruthy();
-    expect(invitedUser.errors.details.get(":email")).toEqual([{ error: ":invalid" }]);
+    expect(invitedUser.errors.details.get(Symbol.for("email"))).toEqual([{ error: ":invalid" }]);
   });
 
   it("should set all attributes with errors if e-mail is invalid", async () => {
@@ -707,13 +709,17 @@ describe("InvitableTest", () => {
   it("should return a new record with errors if no invitation_token is found", async () => {
     const invitedUser = await User.acceptInvitationBang({ invitationToken: "invalid_token" });
     expect(invitedUser.isNewRecord()).toBeTruthy();
-    expect(invitedUser.errors.details.get(":invitationToken")).toEqual([{ error: ":invalid" }]);
+    expect(invitedUser.errors.details.get(Symbol.for("invitationToken"))).toEqual([
+      { error: ":invalid" },
+    ]);
   });
 
   it("should return a new record with errors if invitation_token is blank", async () => {
     const invitedUser = await User.acceptInvitationBang({ invitationToken: "" });
     expect(invitedUser.isNewRecord()).toBeTruthy();
-    expect(invitedUser.errors.details.get(":invitationToken")).toEqual([{ error: ":blank" }]);
+    expect(invitedUser.errors.details.get(Symbol.for("invitationToken"))).toEqual([
+      { error: ":blank" },
+    ]);
   });
 
   it("should return record with errors if invitation_token has expired", async () => {
@@ -723,7 +729,7 @@ describe("InvitableTest", () => {
     await invitedUser.save({ validate: false });
     const user = await User.acceptInvitationBang({ invitationToken: Current.token });
     expect(invitedUser).toEqualRuby(user);
-    expect(user.errors.details.get(":invitationToken")).toEqual([{ error: ":invalid" }]);
+    expect(user.errors.details.get(Symbol.for("invitationToken"))).toEqual([{ error: ":invalid" }]);
   });
 
   it("should allow record modification using block", async () => {

@@ -11,6 +11,7 @@ import {
   rbObjClassname,
   rbProcCall,
   TopLevel,
+  rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
@@ -125,7 +126,7 @@ export class SessionHash implements PersistedSession {
 
   get(key: unknown): unknown {
     this.loadForReadBang();
-    return this.data[String(key)];
+    return this.data[rbObjAsString(key)];
   }
 
   dig(key: unknown, ...keys: unknown[]): unknown {
@@ -133,7 +134,7 @@ export class SessionHash implements PersistedSession {
       throw new ArgumentError("wrong number of arguments (given 0, expected 1+)");
     }
     this.loadForReadBang();
-    let value: unknown = this.data[String(key)];
+    let value: unknown = this.data[rbObjAsString(key)];
     for (const k of keys) {
       if (value == null) return undefined;
       if (typeof value !== "object") {
@@ -147,7 +148,7 @@ export class SessionHash implements PersistedSession {
   fetch(key: unknown, defaultValue?: unknown, block?: (key: string) => unknown): unknown {
     if (arguments.length < 2) defaultValue = SessionHash.Unspecified;
     this.loadForReadBang();
-    const k = String(key);
+    const k = rbObjAsString(key);
     if (defaultValue === SessionHash.Unspecified) {
       if (Object.hasOwn(this.data, k)) return this.data[k];
       if (block) return block(k);
@@ -161,7 +162,7 @@ export class SessionHash implements PersistedSession {
 
   hasKey(key: unknown): boolean {
     this.loadForReadBang();
-    return Object.hasOwn(this.data, String(key));
+    return Object.hasOwn(this.data, rbObjAsString(key));
   }
 
   isKey(key: unknown): boolean {
@@ -174,7 +175,7 @@ export class SessionHash implements PersistedSession {
 
   set(key: unknown, value: unknown): void {
     this.loadForWriteBang();
-    this.data[String(key)] = value;
+    this.data[rbObjAsString(key)] = value;
   }
 
   store(key: unknown, value: unknown): void {
@@ -219,7 +220,7 @@ export class SessionHash implements PersistedSession {
 
   delete(key: unknown): unknown {
     this.loadForWriteBang();
-    const k = String(key);
+    const k = rbObjAsString(key);
     const value = this.data[k] ?? null;
     delete this.data[k];
     return value;
@@ -288,7 +289,7 @@ export class SessionHash implements PersistedSession {
         : (other as Record<string, unknown>);
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- source may be a Hash from to_hash, which eachPair dispatches on
     eachPair(source, (key, value) => {
-      hash[String(key)] = value;
+      hash[rbObjAsString(key)] = value;
     });
     return hash;
   }

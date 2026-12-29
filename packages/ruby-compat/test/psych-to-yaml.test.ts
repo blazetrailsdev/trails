@@ -99,7 +99,7 @@ describe("Object#to_yaml", () => {
   });
 
   it("returns the YAML representation of a Symbol object", () => {
-    expect(cleanYaml(toYaml(":symbol"))).toBe(cleanYaml("--- :symbol\n"));
+    expect(cleanYaml(toYaml(Symbol.for("symbol")))).toBe(cleanYaml("--- :symbol\n"));
   });
 
   // PERMANENT-SKIP: Time lives in @blazetrails/date, which depends on ruby-compat, so this package cannot build one.

@@ -46,15 +46,12 @@ export const CALL_ARG_DESCRIPTOR_VOCABULARY = [
 ] as const;
 
 /**
- * Descriptors only the RUBY side can produce. A Ruby Symbol is a JS string
- * (CLAUDE.md "Symbols vs strings"), so the port spells `:dump` as `"dump"` and
- * the TS extractor emits `str:` where Ruby emits `sym:`; normalization pairs
- * them (RFC 0095 §Normalization). `zsuper` is Ruby's argument-less `super`,
+ * Descriptors only the RUBY side can produce. `zsuper` is Ruby's argument-less `super`,
  * which has no TS spelling — `super(...)` there is always explicit. `blockpass`
  * is Ruby's `&blk` / `&:foo`, which TS cannot distinguish from an ordinary
  * function-valued argument; a callback the port passes is flagged `block`.
  */
-export const RUBY_ONLY_CALL_ARG_DESCRIPTORS = ["sym:", "zsuper", "blockpass"] as const;
+export const RUBY_ONLY_CALL_ARG_DESCRIPTORS = ["zsuper", "blockpass"] as const;
 
 export interface ExtractorSkew {
   /** True when base and target were built by different extractor versions. */

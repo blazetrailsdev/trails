@@ -8,6 +8,7 @@ import {
 import { aryJoin } from "@blazetrails/ruby-compat/array";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { rbObjClass, rbObjIsProc } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ActiveJob } from "./namespaces.js";
 
 interface QueueNameClass {
@@ -43,7 +44,9 @@ export class ClassMethods {
     const queueName = partName != null && partName !== false ? partName : this.defaultQueueName;
     const nameParts = [presence(this.queueNamePrefix), queueName];
     return aryJoin(
-      nameParts.filter((x) => x != null),
+      nameParts
+        .filter((x) => x != null)
+        .map((namePart) => (isSymbol(namePart) ? symbolToS(namePart) : namePart)),
       this.queueNameDelimiter,
     );
   }

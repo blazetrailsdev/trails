@@ -27,4 +27,9 @@ describe("UrlHelperTest", () => {
       '<form class="button_to" method="post" action="http://www.example.com"><button type="submit"><span>Hello</span></button></form>',
     );
   });
+
+  it("renders a data Symbol as its name", async () => {
+    expect(await renderTse(`<%= Symbol.for("a") %>`)).toBe("a");
+    expect(await renderTse(`<%= ":a" %>`)).toBe(":a");
+  });
 });

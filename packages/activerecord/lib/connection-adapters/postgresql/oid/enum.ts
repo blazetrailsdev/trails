@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import "../../../constants.postgresql-oid-enum.generated.js";
 
 import { ConnectionAdapters } from "../../../namespaces.js";
@@ -10,7 +11,7 @@ export class Enum extends ValueType<string> {
 
   /** @internal */
   protected override castValue(value: unknown): string {
-    return String(value);
+    return rbObjAsString(value);
   }
 }
 

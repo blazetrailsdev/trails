@@ -1,4 +1,5 @@
 import { isSymbol } from "@blazetrails/ruby-compat/symbol";
+import { toSym } from "@blazetrails/ruby-compat/object";
 import { kernelCatchSync, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -108,8 +109,8 @@ export function resolveEntry(
   const result = kernelCatchSync(":exception", () => {
     if ("fallbackInProgress" in options) delete options.fallbackInProgress;
 
-    if (isSymbol(subject)) {
-      return I18n.translate(subject, {
+    if (typeof subject === "symbol") {
+      return I18n.translate(toSym(subject), {
         ...options,
         locale: options.fallbackOriginalLocale as Locale,
         throw: true,
@@ -135,7 +136,9 @@ export function extractNonSymbolDefaultBang(
   options: TranslateOptions,
 ): unknown {
   const defaults = [options.default].flat(Infinity as 1);
-  const firstNonSymbolDefault = defaults.find((default_) => !isSymbol(default_));
+  const firstNonSymbolDefault = defaults.find(
+    (default_) => typeof default_ !== "symbol" && !isSymbol(default_),
+  );
   if (truthy(firstNonSymbolDefault)) {
     options.default = defaults.slice(0, defaults.indexOf(firstNonSymbolDefault));
   }

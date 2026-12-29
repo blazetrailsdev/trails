@@ -26,6 +26,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ActionCable, Channel } from "../namespaces.js";
 import { Subscriptions } from "../connection/subscriptions.js";
 import { TestHelper } from "../test-helper.js";
@@ -160,7 +161,9 @@ export const ClassMethods: Omit<
   ThisType<BehaviorClass> = {
   tests(channel: unknown): ChannelClass {
     if (typeof channel === "string") {
-      return (this._channelClass = constantize(camelize(toS(channel))) as ChannelClass);
+      return (this._channelClass = constantize(
+        camelize(isSymbol(channel) ? symbolToS(channel) : toS(channel)),
+      ) as ChannelClass);
     } else if (typeof channel === "function") {
       return (this._channelClass = channel as ChannelClass);
     } else {
@@ -222,7 +225,10 @@ async function unsubscribe(this: Host): Promise<unknown> {
 
 async function perform(this: Host, action: string, data: Data = {}): Promise<unknown> {
   checkSubscribedBang.call(this);
-  return await this.subscription!.performAction({ ...stringifyKeys(data), action: toS(action) });
+  return await this.subscription!.performAction({
+    ...stringifyKeys(data),
+    action: isSymbol(action) ? symbolToS(action) : toS(action),
+  });
 }
 
 function transmissions(this: Host): unknown[] {

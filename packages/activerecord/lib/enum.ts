@@ -18,6 +18,7 @@ import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { include, rbCModule, reopenable } from "@blazetrails/ruby-compat/include";
 import {
   rbInspect,
+  rbObjAsString,
   rbObjClassname,
   rbModDefineMethod,
   toS,
@@ -100,7 +101,7 @@ export class EnumType extends ValueType<string> {
       this._mapping.hasKey(value as string) ||
       this._mapping.hasValue(value)
     )) {
-      throw new ArgumentError(`'${value}' is not a valid ${this.name}`);
+      throw new ArgumentError(`'${rbObjAsString(value)}' is not a valid ${this.name}`);
     }
   }
 
@@ -222,7 +223,7 @@ export function _enum(
   assertValidEnumOptions(options);
 
   const enumValues = new HashWithIndifferentAccess<EnumValue>();
-  name = toS(name);
+  name = isSymbol(name) ? symbolToS(name) : toS(name);
 
   this.detectEnumConflictBang(name, pluralize(name), true);
   rbModDefineMethod({ prototype: this }, pluralize(name), {
@@ -265,8 +266,8 @@ export function _enum(
     : eachWithIndex(values as string[]);
   let label: string, value: EnumValue;
   for ([label, value] of pairs) {
-    enumValues.set(label, value);
-    label = toS(label);
+    enumValues.set(isSymbol(label) ? symbolToS(label) : label, value);
+    label = isSymbol(label) ? symbolToS(label) : toS(label);
 
     const valueMethodName = `${prefix ?? ""}${label}${suffix ?? ""}`;
     valueMethodNames.push(valueMethodName);
@@ -367,7 +368,7 @@ export function assertValidEnumDefinitionValues(
     if (keys.length === 0) {
       throw new ArgumentError(`Enum values ${rbInspect(values)} must not be empty.`);
     }
-    if (keys.some((k) => isBlank(toS(k)))) {
+    if (keys.some((k) => isBlank(isSymbol(k) ? symbolToS(k) : toS(k)))) {
       throw new ArgumentError(`Enum values ${rbInspect(values)} must not contain a blank name.`);
     }
 
@@ -408,7 +409,7 @@ export function assertValidEnumDefinitionValues(
         `Enum values ${rbInspect(values)} must only contain symbols or strings.`,
       );
     }
-    if (values.some((v) => isBlank(toS(v)))) {
+    if (values.some((v) => isBlank(isSymbol(v) ? symbolToS(v) : toS(v)))) {
       throw new ArgumentError(`Enum values ${rbInspect(values)} must not contain a blank name.`);
     }
     return values;

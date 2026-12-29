@@ -68,6 +68,9 @@ a copy of the seeded databases in `storage/bench-seed/`. Neither is committed.
 ./start.sh jobs &     # the Solid Queue worker, as a separate process
 ```
 
+`scripts/bench/chat/run.sh` starts these itself, with a Redis server beside them, and
+passes both its `REDIS_URL`.
+
 `SECRET_KEY_BASE` is `dummy` throughout: it is a benchmark-only secret, and the
 session cookies in `cookies.txt` (from `create-dummy-cookies.ts`) and the signed
 stream names in `chatter.js` are signed with it.

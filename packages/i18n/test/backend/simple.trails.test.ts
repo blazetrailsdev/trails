@@ -53,7 +53,7 @@ describe("Backend::Simple", () => {
       backend.storeTranslations(":fr", { foo: "bar" });
       backend.storeTranslations(":de", { foo: "baz" });
       expect(backend.translate("fr", "foo")).toBe("bar");
-      expect([...backend.translations().keys()]).toEqual([":fr"]);
+      expect([...backend.translations().keys()]).toEqual([Symbol.for("fr")]);
     } finally {
       I18n.config().availableLocales = null;
     }
@@ -61,15 +61,21 @@ describe("Backend::Simple", () => {
 
   it("keeps an Integer key of a symbolized Hash apart from its Symbol twin", () => {
     const backend = new Simple();
-    const counts = new Hash<unknown, unknown>().set(1, "one").set(":1", "uno");
-    backend.storeTranslations("en", new Hash<unknown, unknown>().set(":counts", counts), {
-      skipSymbolizeKeys: true,
-    });
+    const counts = new Hash<unknown, unknown>().set(1, "one").set(Symbol.for("1"), "uno");
+    backend.storeTranslations(
+      "en",
+      new Hash<unknown, unknown>().set(Symbol.for("counts"), counts),
+      {
+        skipSymbolizeKeys: true,
+      },
+    );
 
-    const stored = (backend.translations().get(":en") as Hash<unknown, unknown>).get(":counts");
+    const stored = (backend.translations().get(Symbol.for("en")) as Hash<unknown, unknown>).get(
+      Symbol.for("counts"),
+    );
     expect([...(stored as Hash<unknown, unknown>)]).toEqual([
       [1, "one"],
-      [":1", "uno"],
+      [Symbol.for("1"), "uno"],
     ]);
     expect(backend.translate("en", "counts.1")).toBe("one");
   });
@@ -103,9 +109,11 @@ describe("Backend::Simple", () => {
     const data = deepSymbolizeKeys({ foo: { bar: "barfr", baz: "bazfr" } });
     backend.storeTranslations("fr", data, { skipSymbolizeKeys: true });
 
-    expect((backend.translations().get(":fr") as Hash<unknown, unknown>).get(":foo")).toBe(
-      data.get(":foo"),
-    );
+    expect(
+      (backend.translations().get(Symbol.for("fr")) as Hash<unknown, unknown>).get(
+        Symbol.for("foo"),
+      ),
+    ).toBe(data.get(Symbol.for("foo")));
   });
 
   it("does not vivify a locale for the property reads JSON.stringify makes", () => {
@@ -113,7 +121,7 @@ describe("Backend::Simple", () => {
     backend.storeTranslations("en", { foo: { bar: "baz" } });
 
     expect(JSON.stringify(backend.translations())).toBe('{"en":{"foo":{"bar":"baz"}}}');
-    expect(hashAref(backend.translations(), ":fr")).toEqual(new Hash());
-    expect([...backend.translations().keys()]).toEqual([":en", ":fr"]);
+    expect(hashAref(backend.translations(), Symbol.for("fr"))).toEqual(new Hash());
+    expect([...backend.translations().keys()]).toEqual([Symbol.for("en"), Symbol.for("fr")]);
   });
 });

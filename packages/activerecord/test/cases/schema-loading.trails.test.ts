@@ -88,7 +88,7 @@ describe("SchemaLoadingTest (trails)", () => {
 
       let leased: unknown;
       const resetPrimaryKey = klass.resetPrimaryKey;
-      klass.resetPrimaryKey = function (this: typeof klass) {
+      klass.resetPrimaryKey = function (this: ThisParameterType<typeof resetPrimaryKey>) {
         leased = pool.activeConnection;
         return resetPrimaryKey.call(this);
       };
