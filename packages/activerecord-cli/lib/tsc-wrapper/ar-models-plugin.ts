@@ -28,7 +28,7 @@ const ACTIVESUPPORT_INCLUDE_IMPORT_PATTERN =
 export interface ArModelsPluginOptions {
   modelKeys: ReadonlySet<string>;
   mailerKeys?: ReadonlySet<string>;
-  modelRegistry: ReadonlyMap<string, string>;
+  modelRegistry: ReadonlySet<string>;
   defaultModels?: ReadonlySet<string>;
   modelFiles?: ReadonlySet<string>;
   schemaColumnsByTable?: Readonly<Record<string, Readonly<Record<string, SchemaColumnValue>>>>;

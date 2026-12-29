@@ -3,7 +3,7 @@ import { syntaxErrors } from "@blazetrails/browser-runtime/modules.ts";
 
 vi.mock("virtual:trails-virtualizer-url", () => ({
   default: `data:text/javascript,${encodeURIComponent(
-    "export const collectImportedBaseDescendants = () => ({ superKeys: new Map(), modelRegistry: new Map() });",
+    "export const collectImportedBaseDescendants = () => ({ superKeys: new Map(), modelRegistry: new Set() });",
   )}`,
 }));
 

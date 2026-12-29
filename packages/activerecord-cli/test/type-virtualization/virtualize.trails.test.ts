@@ -550,6 +550,74 @@ describe("virtualize — deltas", () => {
     expect(text).toMatch(/get published_at\(\): import\("@blazetrails\/date"\)\.Time;/);
   });
 
+  const TWZ = 'import("@blazetrails/activesupport").TimeWithZone';
+  const TIME = 'import("@blazetrails/date").Time';
+  const datetimes = {
+    schemaColumnsByTable: {
+      posts: {
+        created_at: { type: "datetime", null: false },
+        published_at: { type: "datetime", null: false },
+        updated_at: { type: "datetime", null: false },
+      },
+    },
+    timeZoneAwareAttributes: true,
+    baseNames: ["Base", "ApplicationRecord", "Content"],
+  };
+  const columnTypes = (text: string): (string | undefined)[] =>
+    Object.keys(datetimes.schemaColumnsByTable.posts).map(
+      (col) => new RegExp(`get ${col}\\(\\): (.*);`).exec(text)?.[1],
+    );
+
+  test.each([
+    ["a field spread", 'static x = [...ApplicationRecord.x, "updated_at"];'],
+    ["a static block spread", 'static { this.x = [...this.x, "updated_at"]; }'],
+    ["a super spread", 'static { this.x = [...super.x, "updated_at"]; }'],
+    ["a concat", 'static x = ApplicationRecord.x.concat("updated_at");'],
+    ["a cast", 'static x = [...ApplicationRecord.x, "updated_at"] as string[];'],
+    [
+      "successive assignments",
+      'static x = [...super.x];\n  static { this.x = [...this.x, "updated_at"]; }',
+    ],
+  ])("skipTimeZoneConversionForAttributes resolves %s against the ancestors", (_, member) => {
+    const src =
+      'export class ApplicationRecord extends Base {\n  static abstractClass = true;\n  static x = ["published_at"];\n}\n' +
+      `export class Post extends ApplicationRecord {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual([TWZ, TIME, TIME]);
+  });
+
+  test("skipTimeZoneConversionForAttributes spreads a named grandparent past its parent", () => {
+    const src =
+      'export class ApplicationRecord extends Base {\n  static x = [...Base.x, "published_at"];\n}\n' +
+      'export class Content extends ApplicationRecord {\n  static abstractClass = true;\n  static x = ["created_at"];\n}\n' +
+      'export class Post extends Content {\n  static x = [...ApplicationRecord.x, "updated_at"];\n}\n';
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text).slice(-3)).toEqual([TWZ, TIME, TIME]);
+  });
+
+  test.each([
+    ["a const reference", "static x = SKIPPED;"],
+    ["a computed element", 'static x = ["published_at", column];'],
+    ["a class outside the ancestors", "static x = [...Comment.x];"],
+    ["an in-place change", 'static { this.x.push("published_at"); }'],
+  ])("skipTimeZoneConversionForAttributes types %s as either time", (_, member) => {
+    const src = `export class Post extends Base {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual(Array(3).fill(`${TWZ} | ${TIME}`));
+  });
+
   test("schemaColumnsByTable skips user-authored declares", () => {
     const src =
       "export class Post extends Base {\n" +

@@ -2,11 +2,30 @@ import * as ts from "./ts-ast.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
+import { classKeyFile, classKeyName, shortestClassKey } from "./transitive-extends-walker.js";
+
+function computeType(
+  modelRegistry: ReadonlySet<string>,
+  fileName: string,
+  typeName: string,
+): string | undefined {
+  const named = [...modelRegistry].filter((key) => classKeyName(key) === typeName);
+  if (named.length < 2) return named[0];
+  const slashed = (file: string): string => file.replace(/\\/g, "/");
+  const directoryOf = (file: string): string => file.slice(0, file.lastIndexOf("/"));
+  let namespace = slashed(fileName).replace(/\.[cm]?tsx?$/, "");
+  while (namespace.includes("/")) {
+    const found = named.filter((key) => directoryOf(slashed(classKeyFile(key))) === namespace);
+    if (found.length > 0) return shortestClassKey(found);
+    namespace = directoryOf(namespace);
+  }
+  return shortestClassKey(named);
+}
 
 export function resolveAutoImports(
   originalText: string,
   fileName: string,
-  modelRegistry: ReadonlyMap<string, string>,
+  modelRegistry: ReadonlySet<string>,
   options: WalkOptions,
   defaultModels: ReadonlySet<string> = new Set(),
   associationTargets?: ReadonlyMap<string, string>,
@@ -25,10 +44,10 @@ export function resolveAutoImports(
 
   for (const name of neededNames) {
     if (inScope.has(name)) continue;
-    const targetPath = modelRegistry.get(name);
-    if (!targetPath) continue;
-    const relativePath = computeRelativeImport(fileName, targetPath);
-    const binding = defaultModels.has(name) ? name : `{ ${name} }`;
+    const key = computeType(modelRegistry, fileName, name);
+    if (key === undefined) continue;
+    const relativePath = computeRelativeImport(fileName, classKeyFile(key));
+    const binding = defaultModels.has(key) ? name : `{ ${name} }`;
     imports.push(`import type ${binding} from "${relativePath}";`);
   }
 

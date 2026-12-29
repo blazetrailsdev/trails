@@ -17,7 +17,7 @@ import { readConstantTable, type ConstantTableRows } from "./constant-table.js";
 
 export interface WalkerResult {
   inheritedStateMachines: Map<string, InheritedStateMachines>;
-  modelRegistry: Map<string, string>;
+  modelRegistry: Set<string>;
   defaultModels: Set<string>;
   modelFiles: Set<string>;
   superKeys: Map<string, string>;
@@ -38,6 +38,11 @@ export function classKeyName(key: string): string {
   return key.slice(key.lastIndexOf("#") + 1);
 }
 
+/** @noRailsEquivalent PERMANENT */
+export function shortestClassKey(keys: readonly string[]): string | undefined {
+  return [...keys].sort((a, b) => a.length - b.length || (a < b ? -1 : 1))[0];
+}
+
 function symKey(sym: Symbol, project: Project): string {
   for (const handle of sym.declarations) {
     const decl = handle.resolve(project);
@@ -52,7 +57,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
   try {
     const project = snapshot.getConfiguredProject(configPath)!;
     const { program, checker } = project;
-    const modelRegistry = new Map<string, string>();
+    const modelRegistry = new Set<string>();
     const defaultModels = new Set<string>();
     const modelFiles = new Set<string>();
     const superKeys = new Map<string, string>();
@@ -86,19 +91,12 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
           if (sym) walkClass(sym, project, mailerMemo, mailerSuperKeys, isActionMailerBaseFile);
           if (sym && walkClass(sym, project, memo, superKeys)) {
             modelFiles.add(sf.fileName);
-            const existing = modelRegistry.get(node.name.text);
-            if (
-              !existing ||
-              sf.fileName.length < existing.length ||
-              (sf.fileName.length === existing.length && sf.fileName < existing)
-            ) {
-              modelRegistry.set(node.name.text, sf.fileName);
-              const isDefault =
-                defaults.has(node.name.text) ||
-                node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
-              if (isDefault) defaultModels.add(node.name.text);
-              else defaultModels.delete(node.name.text);
-            }
+            const key = classKey(sf.fileName, node.name.text);
+            modelRegistry.add(key);
+            const isDefault =
+              defaults.has(node.name.text) ||
+              node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
+            if (isDefault) defaultModels.add(key);
           }
         }
       });

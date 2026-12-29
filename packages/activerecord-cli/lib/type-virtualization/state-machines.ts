@@ -12,7 +12,11 @@ export interface InheritedStateMachines {
   machines: readonly StateMachineCall[];
   staticMembers: readonly string[];
   reflections?: readonly Reflection[];
+  ancestors?: readonly SkippingAncestor[];
 }
+
+/** @noRailsEquivalent PERMANENT */
+export type SkippingAncestor = Pick<ClassInfo, "name" | "skipTimeZoneConversionForAttributes">;
 
 /** @noRailsEquivalent PERMANENT */
 export interface Reflection {
@@ -59,6 +63,13 @@ export function inheritStateMachines(
   return {
     machines: [...(inherited?.machines ?? []), ...own, ...written.map(writtenStateMachine)],
     staticMembers: [...(inherited?.staticMembers ?? []), ...info.existingStaticMembers],
+    ancestors: [
+      {
+        name: info.name,
+        skipTimeZoneConversionForAttributes: info.skipTimeZoneConversionForAttributes,
+      },
+      ...(inherited?.ancestors ?? []),
+    ],
   };
 }
 
@@ -68,7 +79,7 @@ export function isAssociationCall(call: ClassInfo["calls"][number]): call is Ass
 }
 
 /** @noRailsEquivalent PERMANENT */
-export const INHERITED_DECLARATION = /stateMachine|through/;
+export const INHERITED_DECLARATION = /stateMachine|through|skipTimeZoneConversionForAttributes/;
 
 export type StateMachineClasses = ReadonlyMap<string, InheritedStateMachines>;
 
@@ -116,6 +127,7 @@ export function inheritedStateMachines(
       machines: [...above.machines, ...own.machines],
       staticMembers: [...above.staticMembers, ...own.staticMembers],
       reflections: [...(own.reflections ?? []), ...(above.reflections ?? [])],
+      ancestors: [...(own.ancestors ?? []), ...(above.ancestors ?? [])],
     };
     chains.set(key, chain);
     return chain;
@@ -124,9 +136,13 @@ export function inheritedStateMachines(
   for (const key of superKeys.keys()) {
     const chain = chainOf(key);
     const reflections = [...(ownOf(key)?.reflections ?? []), ...(chain.reflections ?? [])];
+    const { ancestors = [] } = chain;
+    const skips = [...(ownOf(key)?.ancestors ?? []), ...ancestors].some(
+      (klass) => klass.skipTimeZoneConversionForAttributes,
+    );
     if (chain.machines.length > 0) inherited.set(key, { ...chain, reflections });
-    else if (reflections.length > 0)
-      inherited.set(key, { machines: [], staticMembers: [], reflections });
+    else if (reflections.length > 0 || skips)
+      inherited.set(key, { machines: [], staticMembers: [], reflections, ancestors });
   }
   return inherited;
 }

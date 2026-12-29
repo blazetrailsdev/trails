@@ -85,6 +85,16 @@ export interface IncludeCall {
 
 export type RecordLiteral = Record<string, string>;
 
+/** @noRailsEquivalent PERMANENT */
+export const SUPERCLASS = "super";
+
+/** @noRailsEquivalent PERMANENT */
+export interface SkippedAttributes {
+  names: string[];
+  ancestors: string[];
+  dynamic: boolean;
+}
+
 export interface ClassInfo {
   name: string;
   classDecl: ts.ClassDeclaration;
@@ -100,7 +110,7 @@ export interface ClassInfo {
   dynamicTableName: boolean;
   skipSchemaColumns: Set<string>;
   serializedColumns: Set<string>;
-  skipTimeZoneConversionForAttributes?: Set<string>;
+  skipTimeZoneConversionForAttributes?: SkippedAttributes;
   tableName?: string;
   tableNamePrefix?: string;
 }
@@ -365,6 +375,16 @@ function readStaticAssignment(stmt: ts.Statement, info: ClassInfo): void {
     info.abstract = true;
     return;
   }
+  if (
+    ts.isCallExpression(expr) &&
+    ts.isPropertyAccessExpression(expr.expression) &&
+    ts.isPropertyAccessExpression(expr.expression.expression) &&
+    expr.expression.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+    expr.expression.expression.name.text === "skipTimeZoneConversionForAttributes"
+  ) {
+    info.skipTimeZoneConversionForAttributes = { names: [], ancestors: [], dynamic: true };
+    return;
+  }
   if (!ts.isBinaryExpression(expr) || expr.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return;
   const left = expr.left;
   if (!ts.isPropertyAccessExpression(left)) return;
@@ -378,13 +398,71 @@ function readStaticValue(name: string, value: ts.Expression, info: ClassInfo): v
     info.tableName = literal ? value.text : undefined;
     info.dynamicTableName = !literal;
   }
-  if (name === "skipTimeZoneConversionForAttributes" && ts.isArrayLiteralExpression(value)) {
-    info.skipTimeZoneConversionForAttributes = new Set();
-    for (const el of value.elements) {
-      if (ts.isStringLiteralLikeNode(el)) info.skipTimeZoneConversionForAttributes.add(el.text);
-    }
+  if (name === "skipTimeZoneConversionForAttributes") {
+    info.skipTimeZoneConversionForAttributes = readSkippedAttributes(value, info);
   }
   if (name === "abstractClass" && value.kind === ts.SyntaxKind.TrueKeyword) info.abstract = true;
+}
+
+function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAttributes {
+  const out: SkippedAttributes = { names: [], ancestors: [], dynamic: false };
+  const [parent] =
+    info.classDecl.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)
+      ?.types ?? [];
+  const superclass =
+    parent && ts.isExpressionWithTypeArguments(parent) ? parent.expression.getText() : undefined;
+  const readElement = (el: ts.Expression): void => {
+    if (ts.isStringLiteralLikeNode(el)) out.names.push(el.text);
+    else if (el.kind === ts.SyntaxKind.SpreadElement) readList((el as ts.SpreadElement).expression);
+    else out.dynamic = true;
+  };
+  const readList = (list: ts.Expression): void => {
+    while (
+      list.kind === ts.SyntaxKind.ParenthesizedExpression ||
+      list.kind === ts.SyntaxKind.AsExpression
+    ) {
+      list = (list as ts.ParenthesizedExpression | ts.AsExpression).expression;
+    }
+    if (ts.isArrayLiteralExpression(list)) {
+      list.elements.forEach(readElement);
+      return;
+    }
+    if (
+      ts.isCallExpression(list) &&
+      ts.isPropertyAccessExpression(list.expression) &&
+      list.expression.name.text === "concat"
+    ) {
+      readList(list.expression.expression);
+      for (const arg of list.arguments) {
+        if (ts.isStringLiteralLikeNode(arg)) out.names.push(arg.text);
+        else readList(arg);
+      }
+      return;
+    }
+    if (
+      !ts.isPropertyAccessExpression(list) ||
+      list.name.text !== "skipTimeZoneConversionForAttributes"
+    ) {
+      out.dynamic = true;
+      return;
+    }
+    const receiver = list.expression;
+    const own = info.skipTimeZoneConversionForAttributes;
+    const isSelf = receiver.kind === ts.SyntaxKind.ThisKeyword || receiver.getText() === info.name;
+    if (isSelf && own) {
+      out.names.push(...own.names);
+      out.ancestors.push(...own.ancestors);
+      out.dynamic ||= own.dynamic;
+    } else if (
+      isSelf ||
+      receiver.kind === ts.SyntaxKind.SuperKeyword ||
+      receiver.getText() === superclass
+    ) {
+      out.ancestors.push(SUPERCLASS);
+    } else out.ancestors.push(receiver.getText());
+  };
+  readList(value);
+  return out;
 }
 
 function parseSkipColumns(cls: ts.ClassDeclaration, sf: ts.SourceFile): Set<string> {
