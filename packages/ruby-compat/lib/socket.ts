@@ -112,6 +112,8 @@ export class BasicSocket extends IO {
     if (this._hostError === null || this._hostErrorRaised) return;
     if ((this._hostError as { code?: unknown }).code === "EPIPE") return;
     this._hostErrorRaised = true;
+    this._rbuf = [];
+    this._rbufLength = 0;
     throw this._hostError;
   }
 
@@ -173,6 +175,7 @@ export class BasicSocket extends IO {
     ) {
       await new Promise<void>((resolve) => this._waiting.push(resolve));
     }
+    if (this._closed || this._readClosed) throw new IOError("closed stream");
     if (length == null || this._rbufLength < length) this._checkRead();
     return this.read(length ?? null, str);
   }
