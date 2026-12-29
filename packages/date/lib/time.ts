@@ -189,6 +189,22 @@ function obj2ubits(obj: number, bits: number): number {
   return obj;
 }
 
+const TIME_SCALE = 1_000_000_000;
+
+/**
+ * `usec2subsecx` (`vendor/ruby/v3.3.11/time.c:3077-3084`). `mulquov`'s two constants
+ * (`:188`) divide exactly, so it is one product; an Integer takes the `FIXNUM_P` arm of
+ * `mulv` (`:126-134`), and a product over one is its numerator, as `quov` (`:178-186`)
+ * answers it.
+ */
+function usec2subsecx(obj: number | bigint | string | Rational): number | Rational {
+  if (typeof obj === "string") obj = obj2vint(obj);
+
+  if (typeof obj === "number" && Number.isInteger(obj)) return obj * (TIME_SCALE / 1_000_000);
+  const ret = numExact(obj).mul(TIME_SCALE / 1_000_000);
+  return ret.denominator === 1n ? Number(ret.numerator) : ret;
+}
+
 function validateVtmRange(mem: string, value: number, b: number, e: number): void {
   if (value < b || value > e) throw new ArgumentError(`${mem} out of range`);
 }
@@ -394,11 +410,8 @@ function localVtm(epochNs: bigint, utcOffset: number): Vtm {
   return vtmFromDate(d, d.getUTCMilliseconds() * 1_000_000 + Number(localNs - ms * 1_000_000n));
 }
 
-function utcEpochNanoseconds(vtm: Vtm): bigint {
-  const d = new globalThis.Date(0);
-  d.setUTCFullYear(vtm.year, vtm.mon - 1, vtm.mday);
-  d.setUTCHours(vtm.hour, vtm.min, vtm.sec);
-  return BigInt(d.getTime()) * 1_000_000n + BigInt(vtm.nsec);
+function utcEpochNanoseconds(d: globalThis.Date, nsec: number): bigint {
+  return BigInt(d.getTime()) * 1_000_000n + BigInt(nsec);
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -637,7 +650,7 @@ export class Time extends rbCTime {
   static now({
     in: inZone = null,
   }: { in?: string | number | Timezone | object | null } = {}): Time {
-    return Time.#atInstant(Temporal.Instant.fromEpochNanoseconds(systemEpochNs()), inZone);
+    return Time.#atInstant(systemEpochNs(), inZone);
   }
 
   static new(
@@ -670,13 +683,7 @@ export class Time extends rbCTime {
       throw new ArgumentError("timezone argument given as positional and keyword arguments");
     }
     if (year === undefined)
-      return Time.#atInstant(
-        Temporal.Instant.fromEpochNanoseconds(systemEpochNs()),
-        inZone,
-        undefined,
-        undefined,
-        this,
-      );
+      return Time.#atInstant(systemEpochNs(), inZone, undefined, undefined, this);
     if (typeof year === "string" && month === undefined) {
       const [y, mon, mday, hour, min, sec, subsecx, zoneStr] = timeInitParse(
         year,
@@ -828,7 +835,7 @@ export class Time extends rbCTime {
     hour: number | string | null = 0,
     min: number | string | null = 0,
     sec: number | string | Rational | null = 0,
-    usec?: number | bigint | Rational | null,
+    usec?: number | bigint | string | Rational | null,
   ): Time {
     return new this(
       year,
@@ -836,12 +843,9 @@ export class Time extends rbCTime {
       day,
       hour,
       min,
-      usec == null
-        ? sec
-        : new Rational(sec instanceof Rational ? sec.toI() : obj2vint(sec ?? 0), 1).add(
-            numExact(usec).quo(1_000_000),
-          ),
+      usec == null ? sec : sec instanceof Rational ? sec.toI() : obj2vint(sec ?? 0),
       "UTC",
+      usec == null ? {} : ({ [SUBSECX]: usec2subsecx(usec) } as SubsecxOptions),
     );
   }
 
@@ -854,7 +858,7 @@ export class Time extends rbCTime {
           hour?: number | string | null,
           min?: number | string | null,
           sec?: number | string | Rational | null,
-          usec?: number | bigint | Rational | null,
+          usec?: number | bigint | string | Rational | null,
         ]
       | [
           sec: number | string | Rational | null,
@@ -880,11 +884,9 @@ export class Time extends rbCTime {
       day ?? 1,
       hour ?? 0,
       min ?? 0,
-      usec == null
-        ? (sec ?? 0)
-        : new Rational(sec instanceof Rational ? sec.toI() : obj2vint(sec ?? 0), 1).add(
-            numExact(usec).quo(1_000_000),
-          ),
+      usec == null ? (sec ?? 0) : sec instanceof Rational ? sec.toI() : obj2vint(sec ?? 0),
+      null,
+      usec == null ? {} : ({ [SUBSECX]: usec2subsecx(usec) } as SubsecxOptions),
     );
   }
 
@@ -1519,6 +1521,7 @@ export class Time extends rbCTime {
     validateVtmRange("hour", hour, 0, 24);
     validateVtmRange("min", min, 0, hour === 24 ? 0 : 59);
     validateVtmRange("sec", wholeSec, 0, hour === 24 ? 0 : 60);
+    if (nsec < 0 || nsec >= TIME_SCALE) throw new ArgumentError("subsecx out of range");
     const d = new globalThis.Date(0);
     d.setUTCFullYear(year, month - 1, day);
     d.setUTCHours(hour, min, wholeSec);
@@ -1527,7 +1530,7 @@ export class Time extends rbCTime {
     if (
       maybeTzobjP(zoneArgument) &&
       !(zoneArgument instanceof Timezone) &&
-      this.#zoneTimelocal(zoneArgument)
+      this.#zoneTimelocal(zoneArgument, d)
     )
       return;
     const zoneObject =
@@ -1545,28 +1548,31 @@ export class Time extends rbCTime {
       zoneObject == null
         ? ({ disambiguation: "later" } as const)
         : ({ disambiguation: "earlier" } as const);
+    const zoned =
+      typeof utcOffset === "number" || utcOffset === "UTC"
+        ? null
+        : this.#plain.toZonedDateTime(utcOffset, disambiguation);
     this.#utcOffsetMemo =
       typeof utcOffset === "number"
         ? utcOffset
-        : utcOffset === "UTC"
+        : zoned === null
           ? 0
-          : Number(this.#plain.toZonedDateTime(utcOffset, disambiguation).offsetNanoseconds) /
-            1_000_000_000;
+          : Number(zoned.offsetNanoseconds) / 1_000_000_000;
     if (this.#timeZoneId == null) {
       this.#epochNsMemo =
-        utcEpochNanoseconds(this.#vtm) - BigInt(Math.round(this.#utcOffset * 1_000_000_000));
+        utcEpochNanoseconds(d, nsec) - BigInt(Math.round(this.#utcOffset * 1_000_000_000));
       this.#instantMemo = null;
     } else if (this.#timeZoneId === "UTC") {
-      this.#epochNsMemo = utcEpochNanoseconds(this.#vtm);
+      this.#epochNsMemo = utcEpochNanoseconds(d, nsec);
       this.#instantMemo = null;
     } else {
-      this.#instantMemo = this.#plain.toZonedDateTime(this.#timeZoneId, disambiguation).toInstant();
+      this.#instantMemo = zoned!.toInstant();
       if (!this.#localZone) {
         const offset = zoneOffsetAt(this.#timeZoneId, this.#epochNs, false);
         if (offset !== this.#utcOffsetMemo) {
           this.#utcOffsetMemo = offset;
           this.#epochNsMemo =
-            utcEpochNanoseconds(this.#vtm) - BigInt(Math.round(offset * 1_000_000_000));
+            utcEpochNanoseconds(d, nsec) - BigInt(Math.round(offset * 1_000_000_000));
           this.#instantMemo = null;
         }
       }
@@ -1578,10 +1584,10 @@ export class Time extends rbCTime {
    *
    * @internal
    */
-  #zoneTimelocal(zone: object): boolean {
+  #zoneTimelocal(zone: object, d: globalThis.Date): boolean {
     if (!rbObjRespondTo(zone, "localToUtc")) return false;
     const nsec = BigInt(this.#vtm.nsec);
-    const t = utcEpochNanoseconds(this.#vtm) - nsec;
+    const t = utcEpochNanoseconds(d, 0);
     const tm = Time.#atInstant(t, "UTC", false);
     const utc = (zone as { localToUtc(tm: Time): unknown }).localToUtc(tm);
     const s =
@@ -2306,7 +2312,7 @@ function timeSAlloc(klass: typeof Time): Time {
     timeZoneId: null,
     tzmodeUtc: false,
     localZone: false,
-    subnano: new Rational(0, 1),
+    subnano: NO_SUBNANO,
   };
   return new klass(0);
 }

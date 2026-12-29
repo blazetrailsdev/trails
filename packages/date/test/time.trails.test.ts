@@ -345,6 +345,16 @@ describe("Time", () => {
     expect(Time.utc(2008, 3, 1, 6, 0, 0.3).nsec).toBe(299999999);
   });
 
+  it("a usec positional of a second or more, or below zero, is out of range", () => {
+    for (const usec of [1000000, 1000000n, -1, new Rational(-1, 2)]) {
+      const error = new ArgumentError("subsecx out of range");
+      expect(() => Time.utc(2000, 1, 1, 0, 0, 0, usec)).toThrow(error);
+      expect(() => Time.mktime(2000, 1, 1, 0, 0, 0, usec)).toThrow(error);
+    }
+    expect(Time.utc(2000, 1, 1, 0, 0, 0, "3").nsec).toBe(3000);
+    expect(Time.utc(2000, 1, 1, 0, 0, 0, 1.5).subsec).toEqual(new Rational(3, 2000000));
+  });
+
   it("Time.new takes a Rational second, as MRI's does", () => {
     const time = new Time(2008, 3, 1, 6, 0, new Rational(1, 3), "UTC");
     expect(time.sec).toBe(0);
@@ -808,6 +818,92 @@ describe("Time", () => {
   it("Time.xmlschema reads a zoneless timestamp as local", () => {
     vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("America/New_York");
     expect(Time.xmlschema("2011-10-05T22:26:12").toF()).toBe(1317867972);
+  });
+
+  it.each<[string, number, number, number | Rational, number, boolean]>([
+    ["2026-12-28T03:45:33Z", 1798429533, 0, 0, 0, true],
+    ["2026-12-28T03:45:33.1Z", 1798429533, 100000000, new Rational(1n, 10n), 0, true],
+    ["2026-12-28T03:45:33.12+05:30", 1798409733, 120000000, new Rational(3n, 25n), 19800, false],
+    ["2026-12-28T03:45:33.123-00:00", 1798429533, 123000000, new Rational(123n, 1000n), 0, true],
+    ["2026-12-28T03:45:33.1234", 1798447533, 123400000, new Rational(617n, 5000n), -18000, false],
+    [
+      "2026-12-28T03:45:33.12345-08:00",
+      1798458333,
+      123450000,
+      new Rational(2469n, 20000n),
+      -28800,
+      false,
+    ],
+    ["2026-12-28T03:45:33.123456Z", 1798429533, 123456000, new Rational(1929n, 15625n), 0, true],
+    [
+      "2026-12-28T03:45:33.1234567+00:00",
+      1798429533,
+      123456700,
+      new Rational(1234567n, 10000000n),
+      0,
+      false,
+    ],
+    [
+      "2026-12-28T03:45:33.12345678Z",
+      1798429533,
+      123456780,
+      new Rational(6172839n, 50000000n),
+      0,
+      true,
+    ],
+    [
+      "2026-12-28T03:45:33.123456789Z",
+      1798429533,
+      123456789,
+      new Rational(123456789n, 1000000000n),
+      0,
+      true,
+    ],
+    [
+      "2026-12-28T03:45:33.123456789",
+      1798447533,
+      123456789,
+      new Rational(123456789n, 1000000000n),
+      -18000,
+      false,
+    ],
+    [
+      "2026-12-28T03:45:33.1234567891Z",
+      1798429533,
+      123456789,
+      new Rational(1234567891n, 10000000000n),
+      0,
+      true,
+    ],
+    [
+      "2026-12-28T03:45:33.9999999999995+05:30",
+      1798409733,
+      999999999,
+      new Rational(1999999999999n, 2000000000000n),
+      19800,
+      false,
+    ],
+    ["2026-12-28T03:45:33.000000000Z", 1798429533, 0, 0, 0, true],
+    ["1969-12-31T23:59:59.75Z", -1, 750000000, new Rational(3n, 4n), 0, true],
+    [
+      "1901-02-03T04:05:06.123456789-05:00",
+      -2174568894,
+      123456789,
+      new Rational(123456789n, 1000000000n),
+      -18000,
+      false,
+    ],
+    ["1901-02-03T04:05:06.0000000001Z", -2174586894, 0, new Rational(1n, 10000000000n), 0, true],
+    ["1969-12-31T18:59:59.5", -1, 500000000, new Rational(1n, 2n), -18000, false],
+    ["2026-12-28T03:45:33", 1798447533, 0, 0, -18000, false],
+  ])("Time.xmlschema reads %s as ruby does", (date, sec, nsec, subsec, utcOffset, utc) => {
+    vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("America/New_York");
+    const time = Time.xmlschema(date);
+    expect(time.toI()).toBe(sec);
+    expect(time.nsec).toBe(nsec);
+    expect(time.subsec).toEqual(subsec);
+    expect(time.utcOffset).toBe(utcOffset);
+    expect(time.isUtc()).toBe(utc);
   });
 
   it("Time.xmlschema raises ArgumentError on a malformed timestamp", () => {

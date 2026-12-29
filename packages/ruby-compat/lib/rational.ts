@@ -74,6 +74,35 @@ function floatToR(x: number | bigint): { numerator: bigint; denominator: bigint 
 }
 
 /**
+ * @noRailsEquivalent PERMANENT
+ * @perf 2.2x — PERMANENT
+ */
+let noReduce = false;
+
+/** @internal `vendor/ruby/v3.3.11/rational.c:506` `f_rational_new_no_reduce2`, for
+ * a pair already in lowest terms. */
+function fRationalNewNoReduce2(x: bigint, y: bigint): Rational {
+  noReduce = true;
+  return new Rational(x, y);
+}
+
+/** @internal `vendor/ruby/v3.3.11/rational.c:794` `f_muldiv`. */
+function fMuldiv(anum: bigint, aden: bigint, bnum: bigint, bden: bigint, k: "*" | "/"): Rational {
+  if (k === "/") {
+    if (bnum < 0n) {
+      anum = -anum;
+      bnum = -bnum;
+    }
+    const t = bnum;
+    bnum = bden;
+    bden = t;
+  }
+  const g1 = iGcd(anum, bden);
+  const g2 = iGcd(aden, bnum);
+  return fRationalNewNoReduce2((anum / g1) * (bnum / g2), (aden / g2) * (bden / g1));
+}
+
+/**
  * Ruby's `Rational` (`vendor/ruby/v3.3.11/rational.c`), as much of it as its callers
  * need: the constructor canonicalizes to lowest terms
  * (`vendor/ruby/v3.3.11/rational.c:481` `nurat_s_canonicalize_internal`), `+` adds an
@@ -128,6 +157,12 @@ export class Rational extends rbCNumeric {
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
   constructor(num: number | bigint, den: number | bigint) {
     super();
+    if (noReduce) {
+      noReduce = false;
+      this.numerator = num as bigint;
+      this.denominator = den as bigint;
+      return;
+    }
     const a = floatToR(num);
     const b = floatToR(den);
     let n = a.numerator * b.denominator;
@@ -172,7 +207,10 @@ export class Rational extends rbCNumeric {
         this.denominator * other.denominator,
       );
     }
-    return new Rational(this.numerator + BigInt(other) * this.denominator, this.denominator);
+    return fRationalNewNoReduce2(
+      this.numerator + BigInt(other) * this.denominator,
+      this.denominator,
+    );
   }
 
   /** `vendor/ruby/v3.3.11/rational.c:765` `rb_rational_minus` (`Rational#-`), for the
@@ -185,7 +223,10 @@ export class Rational extends rbCNumeric {
         this.denominator * other.denominator,
       );
     }
-    return new Rational(this.numerator - BigInt(other) * this.denominator, this.denominator);
+    return fRationalNewNoReduce2(
+      this.numerator - BigInt(other) * this.denominator,
+      this.denominator,
+    );
   }
 
   /** `vendor/ruby/v3.3.11/rational.c:1128` `nurat_eqeq_p` (`Rational#==`). A Float
@@ -222,16 +263,9 @@ export class Rational extends rbCNumeric {
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
   mul(other: number | bigint | Rational): Rational {
     if (other instanceof Rational) {
-      const g1 = iGcd(this.numerator, other.denominator);
-      const g2 = iGcd(other.numerator, this.denominator);
-      return new Rational(
-        (this.numerator / g1) * (other.numerator / g2),
-        (this.denominator / g2) * (other.denominator / g1),
-      );
+      return fMuldiv(this.numerator, this.denominator, other.numerator, other.denominator, "*");
     }
-    const o = BigInt(other);
-    const g = iGcd(o, this.denominator);
-    return new Rational(this.numerator * (o / g), this.denominator / g);
+    return fMuldiv(this.numerator, this.denominator, BigInt(other), 1n, "*");
   }
 
   /** `vendor/ruby/v3.3.11/rational.c:903` `rb_rational_div` (`Rational#/`), for an
@@ -239,11 +273,12 @@ export class Rational extends rbCNumeric {
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
   quo(other: number | bigint | Rational): Rational {
     if (other instanceof Rational) {
-      return new Rational(this.numerator * other.denominator, this.denominator * other.numerator);
+      if (other.numerator === 0n) throw new ZeroDivisionError("divided by 0");
+      return fMuldiv(this.numerator, this.denominator, other.numerator, other.denominator, "/");
     }
     const o = BigInt(other);
-    const g = iGcd(this.numerator, o);
-    return new Rational(this.numerator / g, this.denominator * (o / g));
+    if (o === 0n) throw new ZeroDivisionError("divided by 0");
+    return fMuldiv(this.numerator, this.denominator, o, 1n, "/");
   }
 
   /** `vendor/ruby/v3.3.11/numeric.c:828` `num_zero_p` (`Rational#zero?`, inherited from
