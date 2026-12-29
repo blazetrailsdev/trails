@@ -1,0 +1,87 @@
+export class Account extends Base {
+  declare passwordSalt: string | null;
+  declare authenticatePassword: (unencryptedPassword: unknown) => false | this;
+  declare authenticate: (unencryptedPassword: unknown) => false | this;
+  declare passwordResetToken: string;
+  declare passwordResetTokenExpiresIn: import("@blazetrails/activesupport").Duration;
+  declare static findByPasswordResetToken: (token: unknown) => Promise<Account | null>;
+  declare static findByPasswordResetTokenBang: (token: unknown) => Promise<Account>;
+  declare recoveryPinSalt: string | null;
+  declare authenticateRecoveryPin: (unencryptedPassword: unknown) => false | this;
+  declare theme_optionsChanged: () => boolean;
+  declare theme_optionsChange: () => [unknown, unknown] | null;
+  declare theme_optionsWas: () => unknown;
+  declare isSavedChangeToTheme_options: () => boolean;
+  declare savedChangeToTheme_options: () => [unknown, unknown] | null;
+  declare theme_optionsBeforeLastSave: () => unknown;
+  declare ui_colorChanged: () => boolean;
+  declare ui_colorChange: () => [unknown, unknown] | null;
+  declare ui_colorWas: () => unknown;
+  declare isSavedChangeToUi_color: () => boolean;
+  declare savedChangeToUi_color: () => [unknown, unknown] | null;
+  declare ui_colorBeforeLastSave: () => unknown;
+  declare static entryableTypes: string[];
+  declare entryableClass: typeof import("@blazetrails/activerecord").Base;
+  declare entryableName: String & { readonly [query: `is${string}`]: () => boolean };
+  declare buildEntryable: (...params: unknown[]) => import("@blazetrails/activerecord").Base;
+  declare static messages: () => import("@blazetrails/activerecord").Relation<Account>;
+  declare isMessage: () => boolean;
+  declare message: import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('entryable') in the controller, typed Preloaded<Account, 'entryable'>">;
+  declare messageUuid: import("@blazetrails/activerecord").PrimaryKeyValue | null;
+  declare static accessNoticeMessages: () => import("@blazetrails/activerecord").Relation<Account>;
+  declare isAccessNoticeMessage: () => boolean;
+  declare accessNoticeMessage: import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('entryable') in the controller, typed Preloaded<Account, 'entryable'>">;
+  declare accessNoticeMessageUuid: import("@blazetrails/activerecord").PrimaryKeyValue | null;
+  declare setPostsAttributes: (attributes: unknown) => Promise<void> | void;
+  declare static targetTypes: string[];
+  declare targetClass: typeof import("@blazetrails/activerecord").Base;
+  declare targetName: String & { readonly [query: `is${string}`]: () => boolean };
+  declare buildTarget: (...params: unknown[]) => import("@blazetrails/activerecord").Base;
+
+  static {
+    this.hasSecurePassword();
+    this.hasSecurePassword("recoveryPin", { validations: false, resetToken: false });
+    this.hasSecureToken("auth_token");
+    this.store("options", { accessors: ["theme"], suffix: true });
+    this.storeAccessor("settings", ["color"], { prefix: "ui" });
+    this.delegatedType("entryable", { types: ["Message", "Access::NoticeMessage"], primaryKey: "uuid" });
+    this.acceptsNestedAttributesFor("posts", { allowDestroy: true });
+    this.hasSecureToken(NAME);
+    this.storeAccessor(STORE, "skipped");
+    this.storeAccessor("settings", KEY, { prefix: PREFIX });
+    this.delegatedType("target", { types: TYPES, primaryKey: KEY });
+  }
+
+  declare auth_token: string | null;
+  declare regenerateAuthToken: () => Promise<true>;
+}
+export interface Account {
+  get password(): string | null;
+  set password(value: unknown);
+  get passwordConfirmation(): string | null;
+  set passwordConfirmation(value: unknown);
+  get passwordChallenge(): string | null;
+  set passwordChallenge(value: unknown);
+  get recoveryPin(): string | null;
+  set recoveryPin(value: unknown);
+  get recoveryPinConfirmation(): string | null;
+  set recoveryPinConfirmation(value: unknown);
+  get recoveryPinChallenge(): string | null;
+  set recoveryPinChallenge(value: unknown);
+  get theme_options(): unknown;
+  set theme_options(value: unknown);
+  get ui_color(): unknown;
+  set ui_color(value: unknown);
+  get entryable(): import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('entryable') in the controller, typed Preloaded<Account, 'entryable'>">;
+  set entryable(value: import("@blazetrails/activerecord").Base | null);
+  get target(): import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('target') in the controller, typed Preloaded<Account, 'target'>">;
+  set target(value: import("@blazetrails/activerecord").Base | null);
+  constructor: typeof Account;
+}
+
+declare module "@blazetrails/activerecord" {
+  interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
+    messages(this: import("@blazetrails/activerecord").Relation<Account, boolean> | import("@blazetrails/activerecord").CollectionProxy<Account>): import("@blazetrails/activerecord").Relation<Account>;
+    accessNoticeMessages(this: import("@blazetrails/activerecord").Relation<Account, boolean> | import("@blazetrails/activerecord").CollectionProxy<Account>): import("@blazetrails/activerecord").Relation<Account>;
+  }
+}

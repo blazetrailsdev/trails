@@ -12,7 +12,6 @@ export class Account extends ApplicationRecord {
   declare join_code: string;
   declare custom_styles: string | null;
   declare settings: Record<string, unknown> | null;
-  declare restrict_room_creation_to_administrators: unknown;
   declare logo: One;
 
   static {
