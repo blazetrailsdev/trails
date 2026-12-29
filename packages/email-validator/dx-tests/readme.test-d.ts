@@ -1,4 +1,4 @@
-import { Base } from "@blazetrails/activerecord";
+import { Model } from "@blazetrails/activemodel";
 import { EmailValidator } from "@blazetrails/email-validator";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -10,7 +10,7 @@ describe("EmailValidator", () => {
   });
 
   it("validates a model's attribute", () => {
-    class User extends Base {
+    class User extends Model {
       static {
         this.validates("email", { email: { mx: true, message: "is not an address" } });
       }

@@ -1765,6 +1765,9 @@ export default defineConfig(
         tsconfigRootDir: import.meta.dirname,
       },
     },
-    rules: { "@typescript-eslint/no-floating-promises": "off" },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "off",
+      "blazetrails/no-floating-maybe-promise": "off",
+    },
   },
 );
