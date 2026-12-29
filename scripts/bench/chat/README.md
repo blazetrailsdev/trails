@@ -112,6 +112,17 @@ Cable a run with no interval fails. Solid Cable delivers on its next poll, so ev
 includes a 0 to `cable_polling_interval_ms` wait, half of it on average;
 `report.md` states it.
 
+On Redis the harness also subscribes to room 1's stream itself, so it sees each `PUBLISH` when
+Action Cable does. That splits every latency the same way for both apps, each as `_p50_ms` and
+`_p95_ms`:
+
+- `publish`: from sending the post to the publish. The request up to its broadcast, with any wait
+  for the web core.
+- `first_delivery`: from the publish to the first socket's frame. The listener and the first write.
+- `fan_out`: from the first socket's frame to the last one's. Decoding, encoding and writing it
+  for each socket.
+- `post`: from sending the post to its response, which is sent after the broadcast.
+
 `cable-hook.mjs` forces a full GC in the web process before each reading of the live heap,
 the first of them before the sockets open. Without it `memory_bytes_per_socket` also
 measured how far V8's heap had grown at boot: a process that started smaller read
@@ -218,7 +229,9 @@ BENCH=chat OLD_REF=main NEW_REF=<branch> PASSES="plain cable" \
 
 `PASSES` and `PAIRS` (old app:new app) are looped on one rig, each into
 `$OUT/<pass>-<old>-<new>`; `BENCH_ENV` (for example `SOCKETS=600`) is exported on
-the rig. A plain round takes about 2 minutes and a cable round about 40 seconds, plus
+the rig. A pass can carry its own variables after an `@`, separated by commas, so one boot can run
+several socket counts: `PASSES="cable cable@SOCKETS=600,ROUNDS=2 cable@CPU_PROF=1,ROUNDS=1"`. Its
+results go to `$OUT/cable@SOCKETS=600,ROUNDS=2-<old>-<new>`. A plain round takes about 2 minutes and a cable round about 40 seconds, plus
 about 10 minutes of setup, so set `RIG_MINUTES` above that total. `rig.sh`
 copies each pass and pair back as it finishes, so a run the rig's self-shutdown or a spot
 interruption cuts short loses only the pair in progress.

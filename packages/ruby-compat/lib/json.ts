@@ -92,35 +92,29 @@ export namespace JSON {
       throw new TypeError(`no implicit conversion of ${rbObjClassname(source)} into String`);
     }
     let reviving = false;
-    /** @perf 6x — PERMANENT */
-    const bignum = /\d{16}/.test(source);
-    const reviver =
-      opts?.symbolizeNames == null && opts?.freeze == null && opts?.objectClass == null
-        ? bignum
-          ? (_key: string, value: unknown, context?: { source?: string }): unknown =>
-              jsonDecodeInum(value, context)
-          : undefined
-        : (_key: string, value: unknown, context?: { source?: string }): unknown => {
-            reviving = true;
-            value = jsonDecodeInum(value, context);
-            if (Array.isArray(value)) return opts.freeze ? Object.freeze(value) : value;
-            if (typeof value !== "object" || value === null) return value;
-            const hash = opts.objectClass ? new opts.objectClass() : new Hash<string, unknown>();
-            for (const [name, v] of Object.entries(value)) {
-              hash.set((opts.symbolizeNames ? Symbol.for(name) : name) as string, v);
-            }
-            return opts.freeze ? hash.freeze() : hash;
-          };
     let currentNesting = 0;
     let out = "";
     let start = 0;
     let index = 0;
+    let digits = 0;
+    /** @perf 6x — PERMANENT */
+    let bignum = false;
     while (index < source.length) {
       const char = source[index];
-      if (char === '"') {
+      if (char >= "0" && char <= "9") {
+        if (++digits === 16) bignum = true;
         index++;
-        while (index < source.length && source[index] !== '"') {
-          index += source[index] === "\\" ? 2 : 1;
+        continue;
+      }
+      digits = 0;
+      if (char === '"') {
+        for (;;) {
+          index = source.indexOf('"', index + 1);
+          if (index === -1) index = source.length;
+          /** @perf 3x — PERMANENT */
+          let escape = index;
+          while (source[escape - 1] === "\\") escape--;
+          if ((index - escape) % 2 === 0 || index === source.length) break;
         }
         index++;
       } else if (char === "/" && source[index + 1] === "*") {
@@ -145,6 +139,23 @@ export namespace JSON {
         index++;
       }
     }
+    const reviver =
+      opts?.symbolizeNames == null && opts?.freeze == null && opts?.objectClass == null
+        ? bignum
+          ? (_key: string, value: unknown, context?: { source?: string }): unknown =>
+              jsonDecodeInum(value, context)
+          : undefined
+        : (_key: string, value: unknown, context?: { source?: string }): unknown => {
+            reviving = true;
+            value = jsonDecodeInum(value, context);
+            if (Array.isArray(value)) return opts.freeze ? Object.freeze(value) : value;
+            if (typeof value !== "object" || value === null) return value;
+            const hash = opts.objectClass ? new opts.objectClass() : new Hash<string, unknown>();
+            for (const [name, v] of Object.entries(value)) {
+              hash.set((opts.symbolizeNames ? Symbol.for(name) : name) as string, v);
+            }
+            return opts.freeze ? hash.freeze() : hash;
+          };
     try {
       return globalJSON.parse(start === 0 ? source : out + source.slice(start), reviver);
     } catch (error) {
