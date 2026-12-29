@@ -1,5 +1,8 @@
 import { included, isBlank } from "@blazetrails/activesupport";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { toI } from "@blazetrails/ruby-compat/numeric";
+import { rbCNumeric } from "@blazetrails/ruby-compat/numeric-class";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { BooleanType, type ValueType } from "@blazetrails/activemodel";
 import { AttributeMethods } from "../namespaces.js";
@@ -61,16 +64,17 @@ export function queryCastAttribute(this: QueryHost, attrName: string, value: unk
   if (value === false || value == null) return false;
   if (!this.typeForAttribute(attrName, () => false as unknown as ValueType)) {
     if (
-      typeof value === "number" ||
-      typeof value === "bigint" ||
+      rbObjIsKindOf(value, rbCNumeric) ||
       !/[^0-9]/.test(value instanceof Uint8Array ? strNew(value) : String(value))
     ) {
       return toI(value) != 0;
     }
     if (BooleanType.FALSE_VALUES.has(value)) return false;
     return !isBlank(value);
-  } else if (typeof value === "number" || typeof value === "bigint") {
-    return value !== 0 && value !== 0n;
+  } else if (typeof value === "number" || typeof value === "bigint" || value instanceof Number) {
+    return value != 0;
+  } else if (rbObjRespondTo(value, "isZero")) {
+    return !(value as { isZero(): boolean }).isZero();
   } else {
     return !isBlank(value);
   }

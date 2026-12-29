@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { BigDecimal, Duration } from "@blazetrails/activesupport";
+import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
+import { Rational } from "@blazetrails/ruby-compat/rational";
 import { Base } from "../../../lib/index.js";
 import { fixtures } from "../../support/use-fixtures.js";
 
@@ -136,5 +139,42 @@ describe("QueryTest", () => {
     const p = new Post({});
     expect(p.queryAttribute("utf8")).toBe(expected);
     expect(p.queryAttribute("binary")).toBe(expected);
+  });
+
+  it.each([
+    ["BigDecimal 0", new BigDecimal("0"), false, false],
+    ["BigDecimal 0.5", new BigDecimal("0.5"), true, false],
+    ["BigDecimal 1.5", new BigDecimal("1.5"), true, true],
+    ["Rational 0", new Rational(0, 1), false, false],
+    ["Rational 1/2", new Rational(1, 2), true, false],
+    ["Float 0.0", rbDbl2num(0), false, false],
+    ["Float 2.0", rbDbl2num(2), true, true],
+    ["Duration 0", Duration.seconds(0), false, false],
+    ["Duration 1", Duration.seconds(1), true, true],
+  ])("query attribute reads %s as a Numeric", (_name, value, typed, untyped) => {
+    class Post extends Base {
+      static {
+        this.attribute("typed", "decimal");
+      }
+      get typed() {
+        return value;
+      }
+      get untyped() {
+        return value;
+      }
+    }
+    const p = new Post({});
+    expect(p.queryAttribute("typed")).toBe(typed);
+    expect(p.queryAttribute("untyped")).toBe(untyped);
+  });
+
+  it("query attribute returns false for a zero decimal", () => {
+    class Post extends Base {
+      static {
+        this.attribute("price", "decimal");
+      }
+    }
+    expect(new Post({ price: "0.0" }).queryAttribute("price")).toBe(false);
+    expect(new Post({ price: "0.5" }).queryAttribute("price")).toBe(true);
   });
 });
