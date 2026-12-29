@@ -313,6 +313,7 @@ function prepareStatement(
       if (closed) return;
       rows?.return?.();
       closed = true;
+      if (entry.verified) columns();
       poolGive(pool, sql, entry);
       finalize();
     },
@@ -360,6 +361,7 @@ function prepareStatement(
               })();
         if (r.done) {
           done = true;
+          columns();
           poolVerify(raw, pool, entry);
           return null;
         }
@@ -370,6 +372,7 @@ function prepareStatement(
       return stepped(() => {
         const list = bound((args) => stmt.all(...args)) as unknown[][];
         done = true;
+        columns();
         poolVerify(raw, pool, entry);
         for (let i = 0; i < list.length; i++) columnIntegers(list[i]);
         return list;

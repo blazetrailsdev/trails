@@ -56,6 +56,24 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     return [columns, ...rows];
   };
 
+  it("reuses a closed statement read through execute, execute2 and getFirstRow", async () => {
+    const raw = new BetterSqlite3(":memory:");
+    for (const read of ["execute", "execute2", "getFirstRow"] as const) {
+      const [db] = open(":memory:");
+      await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+      for (let i = 0; i < 4; i++) await db[read]("SELECT a FROM t");
+      const prepare = vi.spyOn(Object.getPrototypeOf(raw), "prepare");
+      try {
+        await db[read]("SELECT a FROM t");
+        expect(prepare).not.toHaveBeenCalled();
+      } finally {
+        prepare.mockRestore();
+        await db.close();
+      }
+    }
+    raw.close();
+  });
+
   it("reads current column names after another connection changes the schema", async () => {
     const [db, path] = open("schema");
     const other = new SQLite3.Database(path, { engine });
