@@ -46,7 +46,7 @@ describe("StateMachineStore", () => {
     expect(Object.keys(machine.events)).toEqual(["run"]);
     expect(Object.keys(child.events)).toEqual(["run", "clean"]);
     expect(child.config).toBe(machine.config);
-    expect(machine.globalCallbacks).toEqual({ beforeAllEvents: ["log"] });
+    expect(machine.globalCallbacks).toEqual({ beforeAllEvents: ["log", "logChild"] });
     expect(child.globalCallbacks).toEqual({ beforeAllEvents: ["log", "logChild"] });
   });
 

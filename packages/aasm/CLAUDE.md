@@ -33,7 +33,8 @@ callback at once. trails always has `currentTransaction().afterCommit`, so
 ## A subclass's machine is cloned when it is first asked for
 
 JS has no `inherited` hook. `StateMachineStore.fetch(klass, true)` clones the nearest ancestor's
-store. As in the gem, the clone shares its parent's `config`.
+store. As in the gem, the clone shares its parent's `config` and each list of global callbacks the
+parent already has, so a callback a subclass adds to one runs for the parent too.
 
 ## `method_missing` definers in this package
 

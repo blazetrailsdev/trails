@@ -56,7 +56,7 @@ export class StateMachine {
     callbacks: readonly unknown[],
     block: CallbackFunction | null = null,
   ): unknown[] | null {
-    this.globalCallbacks[name] = [...(this.globalCallbacks[name] ?? [])];
+    this.globalCallbacks[name] ??= [];
     for (const callback of callbacks) {
       if (!this.globalCallbacks[name].includes(callback)) this.globalCallbacks[name].push(callback);
     }
