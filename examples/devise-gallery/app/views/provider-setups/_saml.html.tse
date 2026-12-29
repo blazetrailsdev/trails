@@ -92,7 +92,8 @@
     </li>
     <li>
       Use the sessions controller below, with <code>sessions: "users/sessions"</code> in
-      <code>deviseFor</code>. Once someone who came through SAML has signed out, it redirects to
+      <code>deviseFor</code>. Once someone who came through SAML has signed out, and
+      <code>idpSloServiceUrl</code> is set, it redirects to
       <code>/users/auth/saml/spslo</code>, which tells the provider. That needs <code>saml_uid</code> and
       <code>saml_session_index</code> from the session. Devise clears it by default, so the controller
       puts the two back.

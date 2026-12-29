@@ -77,6 +77,16 @@ describe("SamlCallbackTest", () => {
 
   const flash = (key: string) => pageOf(t).flash(key);
 
+  const saml = Devise.omniauthConfigs.saml as { options: { idpSloServiceUrl?: string } };
+
+  class WithSamlSession extends SamlCallbacksController {
+    override async saml(): Promise<void> {
+      await this.session.set("saml_uid", "1234");
+      await this.session.set("saml_session_index", "5678");
+      await super.saml();
+    }
+  }
+
   const answer = async (uid: string | null, email: string | null) => {
     OmniAuth.config().addMock("saml", { uid, info: { email } });
     t = new ApplicationIntegrationTest("saml-callback");
@@ -96,6 +106,7 @@ describe("SamlCallbackTest", () => {
     useController(OmniauthCallbacksController);
     constSet(Devise, "SessionsController", SessionsController);
     Devise.signOutAllScopes = false;
+    delete saml.options.idpSloServiceUrl;
   });
 
   it("signs in from a post without a token, and finds the account by its uid", async () => {
@@ -138,15 +149,8 @@ describe("SamlCallbackTest", () => {
     async (signOutAllScopes) => {
       Devise.signOutAllScopes = signOutAllScopes;
       constSet(Devise, "SessionsController", SamlSessionsController);
-      useController(
-        class extends SamlCallbacksController {
-          override async saml(): Promise<void> {
-            await this.session.set("saml_uid", "1234");
-            await this.session.set("saml_session_index", "5678");
-            await super.saml();
-          }
-        },
-      );
+      saml.options.idpSloServiceUrl = "https://idp.example.com/slo";
+      useController(WithSamlSession);
       await answer("1234", "ada@example.com");
       ActionController.Base.allowForgeryProtection = false;
       await t.delete("/users/sign-out");
@@ -158,8 +162,13 @@ describe("SamlCallbackTest", () => {
     },
   );
 
-  it("leaves the sign-out of an account that did not come through SAML alone", async () => {
+  it.each([
+    ["the provider has no logout URL", WithSamlSession, undefined],
+    ["the account did not use SAML", SamlCallbacksController, "https://idp.example.com/slo"],
+  ])("signs out here alone when %s", async (_reason, controller, idpSloServiceUrl) => {
     constSet(Devise, "SessionsController", SamlSessionsController);
+    saml.options.idpSloServiceUrl = idpSloServiceUrl;
+    useController(controller);
     await answer("1234", "ada@example.com");
     ActionController.Base.allowForgeryProtection = false;
     await t.delete("/users/sign-out");

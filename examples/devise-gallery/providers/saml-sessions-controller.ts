@@ -1,3 +1,4 @@
+import { Devise } from "@blazetrails/devise";
 import { SessionsController as DeviseSessionsController } from "@blazetrails/devise/app/controllers/devise/sessions-controller.js";
 
 export class SessionsController extends DeviseSessionsController {
@@ -14,7 +15,10 @@ export class SessionsController extends DeviseSessionsController {
   }
 
   override afterSignOutPathFor(scope: unknown): string {
-    if (this.samlUid && this.samlSessionIndex) return "/users/auth/saml/spslo";
+    const { options } = Devise.omniauthConfigs.saml as { options: { idpSloServiceUrl?: string } };
+    if (this.samlUid && this.samlSessionIndex && options.idpSloServiceUrl) {
+      return "/users/auth/saml/spslo";
+    }
     return super.afterSignOutPathFor(scope);
   }
 }
