@@ -25,7 +25,6 @@ export class FeatureCheckContext {
   /** @internal */
   private _feature: CheckedFeature | null;
 
-  /** @inventedArm rbGetKwargs — PERMANENT */
   constructor(options: FeatureCheckContextOptions) {
     rbGetKwargs(options, ["featureName", "values", "actors", "feature"], 3);
     const { featureName, values, actors, feature = null } = options;

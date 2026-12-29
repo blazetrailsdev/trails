@@ -24,6 +24,7 @@ export class PercentageOfActors extends Gate {
 
   static readonly SCALING_FACTOR = 1_000;
 
+  /** @missingRailsArgs join — PERMANENT */
   override isOpen(context: FeatureCheckContext): boolean {
     if (!context.isActors()) return false;
 
