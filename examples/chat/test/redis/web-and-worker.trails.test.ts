@@ -8,8 +8,8 @@ const ROOT = File.expandPath("../..", import.meta.dirname);
 const REDIS_URL = env.REDIS_URL ?? "redis://localhost:6379";
 const ROOM_PAGE_SUBSCRIPTIONS = 8;
 
-type Frame = { type?: string; reason?: string; reconnect?: boolean };
-type Cable = { closed: boolean; frames: Frame[] };
+type Frame = { type?: string; identifier?: string; reason?: string; reconnect?: boolean };
+type Cable = { closed: boolean; frames: Frame[]; subscribed: Set<string> };
 
 const cables = new WeakMap<Page, Cable[]>();
 
@@ -76,11 +76,17 @@ describe("WebAndWorkerTest", () => {
     cables.set(page, opened);
     page.on("websocket", (socket) => {
       if (!socket.url().endsWith("/cable")) return;
-      const cable: Cable = { closed: false, frames: [] };
+      const cable: Cable = { closed: false, frames: [], subscribed: new Set() };
       opened.push(cable);
       socket.on("close", () => (cable.closed = true));
       socket.on("framereceived", ({ payload }) => {
-        cable.frames.push(JSON.parse(String(payload)) as Frame);
+        const frame = JSON.parse(String(payload)) as Frame;
+        cable.frames.push(frame);
+        if (frame.type === "confirm_subscription") cable.subscribed.add(frame.identifier!);
+      });
+      socket.on("framesent", ({ payload }) => {
+        const { command, identifier } = JSON.parse(String(payload)) as Record<string, string>;
+        if (command === "unsubscribe") cable.subscribed.delete(identifier);
       });
     });
     return page;
@@ -102,14 +108,7 @@ describe("WebAndWorkerTest", () => {
     const before = cables.get(page)!.length;
     await page.goto(`${url}/rooms/${roomId}`);
     await expect
-      .poll(
-        () =>
-          cables
-            .get(page)!
-            .slice(before)
-            .at(-1)
-            ?.frames.filter(({ type }) => type === "confirm_subscription").length,
-      )
+      .poll(() => cables.get(page)!.slice(before).at(-1)?.subscribed.size)
       .toBe(ROOM_PAGE_SUBSCRIPTIONS);
     return cables.get(page)!.at(-1)!;
   }
