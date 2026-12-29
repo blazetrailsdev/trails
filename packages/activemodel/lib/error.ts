@@ -98,12 +98,8 @@ export class Error {
   rawType: string | null;
   options: Record<string, unknown>;
 
-  static fullMessage(attribute: string, message: string | null, base: ModelBase): string | null;
-  static fullMessage(
-    attribute: string,
-    message: string | null,
-    base: ValidatableBase,
-  ): string | null {
+  static fullMessage(attribute: string, message: string, base: ModelBase): string;
+  static fullMessage(attribute: string, message: string, base: ValidatableBase): string {
     if (attribute === ":base") return message;
 
     const baseClass = base.constructor;
@@ -256,7 +252,7 @@ export class Error {
     this.options = deepDup(this.options);
   }
 
-  get message(): string | null {
+  get message(): string {
     if (this.rawType != null && this.rawType.startsWith(":")) {
       return Error.generateMessage(
         this.attribute,
@@ -265,7 +261,7 @@ export class Error {
         except(this.options, ...CALLBACKS_OPTIONS),
       );
     }
-    return this.rawType;
+    return this.rawType as string;
   }
 
   get details(): Record<string, unknown> {
@@ -279,7 +275,7 @@ export class Error {
     return this.details;
   }
 
-  get fullMessage(): string | null {
+  get fullMessage(): string {
     return (this.constructor as typeof Error).fullMessage(this.attribute, this.message, this.base);
   }
 

@@ -16,10 +16,12 @@ import type { DriveHelper } from "./app/helpers/turbo/drive-helper.js";
 import type { FramesHelper } from "./app/helpers/turbo/frames-helper.js";
 import type { IncludesHelper } from "./app/helpers/turbo/includes-helper.js";
 import type { StreamsHelper } from "./app/helpers/turbo/streams-helper.js";
+import type { TagBuilder } from "./app/models/turbo/streams/tag-builder.js";
 import type { ActionHelper } from "./app/helpers/turbo/streams/action-helper.js";
 import "./app/helpers/turbo/drive-helper.js";
 import "./app/helpers/turbo/frames-helper.js";
 import "./app/helpers/turbo/includes-helper.js";
+import "./app/models/concerns/turbo/broadcastable.js";
 import { Broadcastable } from "./app/models/concerns/turbo/broadcastable.js";
 import "./app/helpers/turbo/streams-helper.js";
 import "./app/helpers/turbo/streams/action-helper.js";
@@ -58,6 +60,13 @@ type EngineHelpers = typeof DriveHelper &
 declare module "@blazetrails/actionpack" {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface BaseHelpers extends EngineHelpers {}
+
+  namespace ActionController {
+    interface Base {
+      /** @internal */
+      readonly turboStream: TagBuilder;
+    }
+  }
 }
 
 declare module "@blazetrails/trailties/trailtie/configuration" {

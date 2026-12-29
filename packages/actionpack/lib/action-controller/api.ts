@@ -64,6 +64,17 @@ export interface API
     Included<typeof Head>,
     Included<typeof DataStreaming> {
   render: OmitThisParameter<typeof render>;
+  viewAssigns(): Record<string, unknown>;
+  /** @internal */
+  isShowDetailedExceptions(): boolean;
+  /** @internal */
+  appendInfoToPayload(payload: Record<string, unknown>): void | Promise<void>;
+  /** @internal */
+  cleanupViewRuntime<T>(block: () => T): T;
+  /** @internal */
+  haltedCallbackHook(filter: unknown, _: unknown): void;
+  get defaultUrlOptions(): Record<string, unknown>;
+  set defaultUrlOptions(value: Record<string, unknown>);
   get params(): Params;
   set params(value: Params | Record<string, unknown>);
 }

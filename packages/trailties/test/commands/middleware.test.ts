@@ -187,7 +187,7 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
   });
 
   it("ActionDispatch::HostAuthorization is not included if hosts is set to nil", async () => {
-    await t.addToConfig("this.config.hosts = null!;");
+    await t.addToConfig("this.config.hosts = null;");
     await t.bootBang();
 
     expect(t.middleware()).not.toContain("ActionDispatch::HostAuthorization");
@@ -195,7 +195,7 @@ describe("Trails::Command::MiddlewareTest", { timeout: 120_000 }, () => {
 
   it("ActionDispatch::HostAuthorization is included if hosts is set to IPAddr", async () => {
     await t.addToConfig(
-      `await import("@blazetrails/ruby-compat").then(({ IPAddr }) => { AppTemplate.Application.config.hosts = new IPAddr("0.0.0.0/0") as never; });`,
+      `await import("@blazetrails/ruby-compat").then(({ IPAddr }) => { AppTemplate.Application.config.hosts = new IPAddr("0.0.0.0/0"); });`,
     );
     await t.bootBang();
 

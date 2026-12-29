@@ -1,5 +1,5 @@
 export const Push = {
-  tableNamePrefix(): string {
+  get tableNamePrefix(): string {
     return "push_";
   },
 };

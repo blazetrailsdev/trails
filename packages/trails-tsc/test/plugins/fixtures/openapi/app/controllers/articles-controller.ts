@@ -25,6 +25,11 @@ export class ArticlesController {
     this.render({ json: updated });
   }
 
+  repeated(cached: boolean): void {
+    if (cached) return this.render({ json: { state: "ok", at: 1 } });
+    return this.render({ json: { at: 2, state: "ok" } });
+  }
+
   generic(): void {
     const respond = <T>(body: T): void => this.render({ json: body });
     respond(updated);

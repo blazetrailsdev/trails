@@ -9,6 +9,7 @@ export const MODELS: Record<string, [string, string]> = {
   "Admin::Comment": ["app/models/admin/comment.ts", "Comment"],
   "Admin::Post": ["app/models/admin/post.ts", "Post"],
   Settings: ["app/models/settings.ts", "Settings"],
+  Upload: ["app/models/upload.ts", "Upload"],
   "Admin::Note": ["app/models/admin/note.ts", "Note"],
 };
 
@@ -18,7 +19,8 @@ const BODIES: Record<string, string> = {
     '    this.belongsTo("user");\n' +
     '    this.belongsTo("author", { className: "::User" });\n' +
     '    this.hasOne("settings");\n' +
-    '    this.hasMany("notes");\n',
+    '    this.hasMany("notes");\n' +
+    '    this.hasOne("avatar", { through: "author", source: "upload" });\n',
   "Admin::User": '    this.belongsTo("user");\n',
 };
 

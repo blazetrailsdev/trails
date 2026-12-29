@@ -560,8 +560,8 @@ export class Parameters<T extends object = Record<string, unknown>> {
     }
   }
 
-  toHash(): Hash<string, unknown> | Record<string, unknown> {
-    return this.toH().toHash();
+  toHash(): Record<string, unknown> {
+    return this.toH().toHash() as Record<string, unknown>;
   }
 
   asJson(options: Record<string, unknown> | null = null): Record<string, unknown> {

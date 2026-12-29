@@ -73,7 +73,7 @@ import {
   type skipAroundAction,
   type appendAroundAction,
 } from "../abstract-controller/callbacks.js";
-import { Rescue, type isShowDetailedExceptions } from "./metal/rescue.js";
+import { Rescue } from "./metal/rescue.js";
 import { ImplicitRender, type defaultRender } from "./metal/implicit-render.js";
 import type {
   ActionCallback,
@@ -95,7 +95,6 @@ import {
   type _processRenderTemplateOptions,
   type renderedFormat,
   type _writeLayoutMethod,
-  type isActionHasLayout,
   type layout,
 } from "@blazetrails/actionview";
 import {
@@ -183,20 +182,14 @@ import {
 } from "./metal/rendering.js";
 import type { Renderer, RendererController } from "./renderer.js";
 import { Renderers, _renderToBodyWithRenderer } from "./metal/renderers.js";
-import { UrlFor, type urlOptions } from "./metal/url-for.js";
+import { UrlFor } from "./metal/url-for.js";
 import { _routesIvar, type UrlForOptions } from "../action-dispatch/routing/url-for.js";
 import type {
   PolymorphicArg,
   PolymorphicOptions,
 } from "../action-dispatch/routing/polymorphic-routes.js";
 import { Cookies } from "./metal/cookies.js";
-import {
-  appendInfoToPayload,
-  cleanupViewRuntime,
-  haltedCallbackHook,
-  sendData,
-  sendFile,
-} from "./metal/instrumentation.js";
+import { sendData, sendFile } from "./metal/instrumentation.js";
 import {
   Parameters as StrongParameters,
   StrongParameters as StrongParametersModule,
@@ -205,7 +198,6 @@ import {
   DEFAULT_PROTECTED_INSTANCE_VARIABLES,
   DoubleRenderError,
   Rendering as AbstractControllerRendering,
-  viewAssigns,
   _normalizeRender,
 } from "../abstract-controller/rendering.js";
 import {
@@ -342,6 +334,19 @@ export interface Base
   set cacheStore(store: LookupStoreArgument);
   get formats(): ReadonlyArray<string | symbol>;
   set formats(values: ReadonlyArray<string | symbol> | null);
+  viewAssigns(): Record<string, unknown>;
+  isActionHasLayout(): boolean;
+  urlOptions(): Record<string, unknown>;
+  /** @internal */
+  isShowDetailedExceptions(): boolean;
+  /** @internal */
+  appendInfoToPayload(payload: Record<string, unknown>): void | Promise<void>;
+  /** @internal */
+  cleanupViewRuntime<T>(block: () => T): T;
+  /** @internal */
+  haltedCallbackHook(filter: unknown, _: unknown): void;
+  get defaultUrlOptions(): Record<string, unknown>;
+  set defaultUrlOptions(value: Record<string, unknown>);
   helpers(): ActionViewBase;
   urlFor(options?: UrlForOptions): string;
   fullUrlFor(options?: UrlForOptions): string;
@@ -477,8 +482,6 @@ export class Base extends Metal {
       this.constructor as unknown as { viewContextClass(): typeof ActionViewBase }
     ).viewContextClass();
   }
-
-  declare viewAssigns: typeof viewAssigns;
 
   viewContext(): ActionViewBase {
     return viewContext.call(this as unknown as ViewContextHost);
@@ -670,7 +673,6 @@ export class Base extends Metal {
   declare _renderToBodyWithRenderer: typeof _renderToBodyWithRenderer;
   /** @internal */
   declare _renderedFormat: unknown;
-  declare isActionHasLayout: typeof isActionHasLayout;
   /** @internal */
   declare _isConditionalLayout: typeof _isConditionalLayout;
   /** @internal */
@@ -697,27 +699,18 @@ export class Base extends Metal {
 
   /** @internal */
   declare cookies: Cookies["cookies"];
-  declare urlOptions: typeof urlOptions;
   /** @internal */
   declare _urlOptions: Readonly<Record<string, unknown>> | null;
   /** @internal */
   declare _routes: unknown;
   /** @internal */
   declare _markedForSameOriginVerification: boolean | null;
-  declare defaultUrlOptions: Record<string, unknown>;
 
   /** @internal */
   declare sendFileHeadersBang: typeof sendFileHeadersBang;
-  /** @internal */
-  declare appendInfoToPayload: typeof appendInfoToPayload;
-  /** @internal */
-  declare cleanupViewRuntime: typeof cleanupViewRuntime;
-  /** @internal */
-  declare haltedCallbackHook: typeof haltedCallbackHook;
 
   declare sendFile: typeof sendFile;
   declare sendData: typeof sendData;
-  declare isShowDetailedExceptions: typeof isShowDetailedExceptions;
 
   declare rescueWithHandler: Rescuable["rescueWithHandler"];
   declare handlerForRescue: Rescuable["handlerForRescue"];

@@ -12,7 +12,7 @@
     <% if (attachments.length > 0) { %>
       <div class="attachments">
         <% for (const attachment of attachments) { %>
-          <% const blob = await attachment.blob; %>
+          <% const blob = (await attachment.blob)!; %>
           <% if (blob.isImage()) { %>
             <a href="<%= trailsBlobPath(blob) %>" target="_blank" data-turbo="false"><img class="attachment-image" loading="lazy" alt="<%= blob.filename %>" src="<%= trailsBlobPath(blob) %>"></a>
           <% } else { %>

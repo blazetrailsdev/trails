@@ -568,18 +568,24 @@ export function openapiDocument(
         warnings.push(`${where}: json body type cannot be named (${unnamed.text})`);
         continue;
       }
-      const [first, ...rest] = aliases.map(({ alias, component, array, type }) => {
+      const branches = aliases.map(({ alias, component, array, type }) => {
         if (component === undefined) return hoist(type, schemas[alias]);
         use(component);
         const ref = { $ref: `#/components/schemas/${component}` };
         return array ? { type: "array", items: ref } : ref;
       });
+      const distinct = [
+        ...new Map(
+          branches.map((branch) => [
+            JSON.stringify(canonical(branch), (key, value: unknown) =>
+              key === "required" && Array.isArray(value) ? [...value].sort() : value,
+            ),
+            branch,
+          ]),
+        ).values(),
+      ];
       target[key] = wrap(
-        compose
-          ? compose([first, ...rest])
-          : rest.length === 0
-            ? first
-            : { oneOf: [first, ...rest] },
+        compose ? compose(branches) : distinct.length === 1 ? distinct[0] : { oneOf: distinct },
       );
     }
     if (Object.keys(used).length > 0) document.components = { schemas: used };

@@ -60,6 +60,7 @@ export function createArTrailsProgram(
     superKeys,
     mailerKeys,
     constantTable,
+    urlHelpersIncluded,
     inheritedStateMachines,
   } = collectBaseDescendants(configPath);
   const plugin = createArModelsPlugin({
@@ -76,6 +77,7 @@ export function createArTrailsProgram(
     timeZoneAwareAttributes: opts.timeZoneAwareAttributes,
     tableNamePrefixes: opts.tableNamePrefixes,
     constantTable,
+    urlHelpersIncluded,
   });
   const plugins = [withFixtureSets(plugin, opts.fixtureFiles ?? [], modelRegistry)];
 
@@ -293,6 +295,7 @@ export function createArSolutionBuilder(
         superKeys,
         mailerKeys,
         constantTable,
+        urlHelpersIncluded,
         inheritedStateMachines,
       } = collectBaseDescendants(configFilePath);
       const configDir = configFilePath.slice(0, configFilePath.lastIndexOf("/"));
@@ -311,6 +314,7 @@ export function createArSolutionBuilder(
             onModel: opts.onModel,
             timeZoneAwareAttributes: opts.timeZoneAwareAttributes,
             constantTable,
+            urlHelpersIncluded,
           }),
           opts.fixtureFilesByAppRoot?.get(configDir) ?? [],
           modelRegistry,

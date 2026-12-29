@@ -283,8 +283,35 @@ export class ${name} extends ActionMailer.Base {
         );
         const hostMailer = "test/dummy/app/mailers/hosts-mailer.ts";
         await File.writeAsync(hostMailer, mailer("HostsMailer", "this.bukkits.productLinesUrl()"));
+        const helperTest = (
+          receiver: string,
+        ) => `import { include } from "@blazetrails/activesupport";
+import { IntegrationTest } from "@blazetrails/actionpack/testing";
+import { constGet } from "@blazetrails/ruby-compat/variable";
+
+class LinksTest extends IntegrationTest {
+  static {
+    ${receiver};
+  }
+}
+
+export const link = (t: LinksTest) => t.productLinesPath();
+`;
+        const linksTest = "test/links.test.ts";
+        const included =
+          'include(this, (constGet(Object, "Bukkits::Engine") as { routes(): { urlHelpers(): object } }).routes().urlHelpers())';
+        await File.writeAsync(linksTest, helperTest(included));
         expect(await rbFBackquote("bin/trails build 2>&1")).toBe("");
 
+        await File.writeAsync(linksTest, helperTest("void include"));
+        await File.writeAsync(
+          "app/controllers/bukkits/own-controller.ts",
+          controller("OwnController", "this.bukkitsPath()"),
+        );
+        await File.writeAsync(
+          "app/mailers/bukkits/own-mailer.ts",
+          mailer("OwnMailer", "this.bukkitsUrl()"),
+        );
         await File.writeAsync(host, controller("HostsController", "this.productLinesPath()"));
         await File.writeAsync(hostMailer, mailer("HostsMailer", "this.productLinesUrl()"));
         const output = await rbFBackquote("bin/trails build 2>&1");
@@ -294,7 +321,9 @@ export class ${name} extends ActionMailer.Base {
         expect(output).toMatch(
           /hosts-mailer\.ts.*Property 'productLinesUrl' does not exist on type 'HostsMailer'/,
         );
-        expect(output).not.toMatch(/own-(controller|mailer)/);
+        expect(output).toMatch(/own-controller\.ts\(5,17\): error TS2349/);
+        expect(output).toMatch(/own-mailer\.ts\(5,17\): error TS2349/);
+        expect(output).toMatch(/links\.test\.ts.*Property 'productLinesPath' does not exist/);
       });
     } finally {
       await FileUtils.rmRfAsync(root);

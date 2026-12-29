@@ -249,6 +249,14 @@ export function rbFloatTypeP(x: unknown): x is number {
   return x instanceof Number || (typeof x === "number" && !Number.isInteger(x));
 }
 
+declare const float: unique symbol;
+
+/** @noRailsEquivalent PERMANENT */
+// eslint-disable-next-line @typescript-eslint/no-wrapper-object-types
+export interface Float extends Number {
+  readonly [float]: true;
+}
+
 /**
  * `DBL2NUM` (`vendor/ruby/v3.3.11/include/ruby/internal/arithmetic/double.h:29`), boxed when whole-valued.
  * @nativeForm none

@@ -110,18 +110,18 @@ export function generateTokenFor(this: Base, purpose: string): string {
   return fetch<TokenDefinition>(this.constructor.tokenDefinitions, purpose).generateToken(this);
 }
 
-export async function findByTokenFor(
-  this: AbstractModel,
+export async function findByTokenFor<T extends typeof Base>(
+  this: T,
   purpose: string,
   token: string,
-): Promise<Base | null> {
-  return this.all().findByTokenFor(purpose, token);
+): Promise<InstanceType<T> | null> {
+  return this.all<T>().findByTokenFor(purpose, token);
 }
 
-export async function findByTokenForBang(
-  this: AbstractModel,
+export async function findByTokenForBang<T extends typeof Base>(
+  this: T,
   purpose: string,
   token: string,
-): Promise<Base> {
-  return this.all().findByTokenForBang(purpose, token);
+): Promise<InstanceType<T>> {
+  return this.all<T>().findByTokenForBang(purpose, token);
 }

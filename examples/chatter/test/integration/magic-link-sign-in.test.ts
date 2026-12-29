@@ -29,7 +29,7 @@ describe("MagicLinkSignInTest", () => {
     expect(await User.findBy({ email_address: "ada@example.com" })).not.toBeNull();
 
     const mail = ActionMailer.Base.deliveries.at(-1)!;
-    expect([...mail.to()]).toEqual(["ada@example.com"]);
+    expect(mail.destinations()).toEqual(["ada@example.com"]);
     expect(mail.subject()).toBe("Your Chatter sign-in link");
 
     const path = magicLinkPath();

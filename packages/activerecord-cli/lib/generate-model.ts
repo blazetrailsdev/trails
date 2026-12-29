@@ -21,7 +21,7 @@ export interface GenerateModelResult {
 const TS_TYPES: Record<string, string> = {
   integer: "number",
   bigint: "number",
-  float: "number",
+  float: 'import("@blazetrails/ruby-compat").Float',
   decimal: "number",
   boolean: "boolean",
   date: "Date",

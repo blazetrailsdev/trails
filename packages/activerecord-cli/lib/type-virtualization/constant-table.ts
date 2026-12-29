@@ -1,7 +1,7 @@
 import * as ts from "./ts-ast.js";
 import { camelize, demodulize, singularize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { stripQuotes } from "./resolve-target.js";
+import { AR_BASE, stripQuotes } from "./resolve-target.js";
 import type { ClassInfo } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -107,7 +107,19 @@ export function constantTableTargets(
       ) {
         continue;
       }
-      if (call.options["polymorphic"] === "true" || call.options["through"]) continue;
+      if (call.options["polymorphic"] === "true") continue;
+      const through = call.options["through"];
+      if (through) {
+        const source = call.options["source"];
+        const model = targets.get(`${info.name}#${stripQuotes(through)}`);
+        if (source === undefined || call.options["sourceType"] || model === undefined) continue;
+        const reader = `${model}[${JSON.stringify(stripQuotes(source))}]`;
+        targets.set(
+          `${info.name}#${call.name}`,
+          `(${reader} extends import("@blazetrails/activerecord").AssociationProxy<infer R> ? R : Extract<Awaited<${reader}>, ${AR_BASE}>)`,
+        );
+        continue;
+      }
       const explicit = call.options["className"];
       const className = explicit
         ? stripQuotes(explicit)

@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Validator } from "@seriousme/openapi-schema-validator";
 import { getFs, getPath, TopLevel } from "@blazetrails/ruby-compat";
 import { buildOpenapi } from "../../lib/plugins/openapi.js";
+import { Logger } from "@blazetrails/activesupport";
+import type { RackResponse } from "@blazetrails/rack";
+import { OpenapiDriftCheck } from "../../../trailties/lib/rack/openapi-drift-check.js";
 import { fixture, generate, routeSet, type Paths } from "./openapi-fixture.js";
 
 describe("openapi", { timeout: 60_000 }, () => {
@@ -34,6 +37,31 @@ describe("openapi", { timeout: 60_000 }, () => {
       content: { "application/json": { schema: { oneOf: unknown[] } } };
     };
     expect(show.content["application/json"].schema.oneOf).toHaveLength(2);
+  });
+
+  it("emits one branch for two renders of one shape, which a body of that shape matches", async () => {
+    const { document } = generate();
+    const paths = document.paths as Paths;
+    const { content } = paths["/articles/repeated"].get.responses["200"] as {
+      content: { "application/json": { schema: Record<string, unknown> } };
+    };
+    expect(content["application/json"].schema).not.toHaveProperty("oneOf");
+    const file = getPath().join(fixture, "repeated.openapi.json");
+    await getFs().writeFile!(file, JSON.stringify(document));
+    const respond = (body: string) => async (): Promise<RackResponse> => [
+      200,
+      { "content-type": "application/json" },
+      [body],
+    ];
+    const env = { REQUEST_METHOD: "GET", PATH_INFO: "/articles/repeated" };
+    const check = (body: string) =>
+      new OpenapiDriftCheck(respond(body), file, new Logger(null), "raise").call(env);
+    try {
+      expect((await check('{"state":"ok","at":3}'))[0]).toBe(200);
+      await expect(check('{"state":"ok","at":"3"}')).rejects.toThrow("OpenAPI drift");
+    } finally {
+      await getFs().rm!(file);
+    }
   });
 
   it("emits a response per arm of a conditional or literal-union status", () => {
