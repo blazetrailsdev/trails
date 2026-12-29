@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { StatementPool } from "../../../lib/connection-adapters/statement-pool.js";
 import { isSqliteRun } from "../../support/sqlite-template.js";
-import { checkoutRawTestAdapter } from "../../support/test-adapter.js";
+import { Base } from "../../../lib/base.js";
+import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
+import { PoolConfig } from "../../../lib/connection-adapters/pool-config.js";
+import { ConnectionPool } from "../../../lib/connection-adapters/abstract/connection-pool.js";
 
 class EvictingPool extends StatementPool<string> {
   protected dealloc(_stmt: string): void {}
@@ -114,7 +117,13 @@ describe("StatementPool (trails)", () => {
 
 describe("SQLite3 StatementPool integration", () => {
   it.skipIf(!isSqliteRun())("caches prepared statements across execute calls", async () => {
-    const { adapter, pool: adapterPool } = await checkoutRawTestAdapter();
+    const config = Base.connectionPool().dbConfig;
+    const dbConfig = new HashConfig(config.envName, config.name, {
+      ...config.configurationHash,
+      maxConnections: 1,
+    });
+    const adapterPool = new ConnectionPool(new PoolConfig(Base, dbConfig, "writing", "default"));
+    const adapter = await adapterPool.leaseConnection();
     await adapter.connectBang();
     const prepareSpy = vi.spyOn(
       (adapter as unknown as { _rawConnection: { prepare(sql: string): unknown } })._rawConnection,
