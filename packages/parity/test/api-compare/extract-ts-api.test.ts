@@ -1782,11 +1782,13 @@ describe("body call capture", () => {
         d() { throw new Boom("no " + x + \` in \${y}.\`); }
         e() { throw new Boom(this, text, "limit", "to be"); }
         f(e: Error) { throw excSetupMessage(new Boom("m"), e); }
+        g(e: Error) { const err = Boom.withConfig("m", this.config); err.cause = e; throw err; }
       }`,
     );
     const skeleton = (name: string) => cls.instanceMethods.find((m) => m.name === name)!.skeleton;
     expect(skeleton("a")).toEqual(["throw:Boom", 'msg:Boom:["m"]', "new:Boom"]);
     expect(skeleton("f")).toContain('msg:Boom:["m"]');
+    expect(skeleton("g")).toContain('msg:Boom:["m"]');
     expect(skeleton("d")).toContain('msg:Boom:["no","in","."]');
     expect(skeleton("e")!.filter((t) => t.startsWith("msg:"))).toEqual([
       'msg:Boom:["limit"]',

@@ -123,7 +123,7 @@ describe("SchemaDumperTest", () => {
 
   it("no dump errors", { timeout: FULL_DUMP_TIMEOUT_MS }, async () => {
     const output = await standardDump();
-    expect(output).not.toMatch(/# Could not dump table/);
+    expect(output).not.toMatch(/\/\/ Could not dump table/);
   });
 
   it("schema dump includes not null columns", { timeout: FULL_DUMP_TIMEOUT_MS }, async () => {

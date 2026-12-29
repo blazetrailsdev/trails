@@ -1,8 +1,9 @@
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { describe, it, expect } from "vitest";
 
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
+import { Base } from "../../lib/index.js";
 import { NumericData } from "../models/numeric-data.js";
 import { Author } from "../models/author.js";
 import { Post } from "../models/post.js";
@@ -76,5 +77,35 @@ describe("JSON serialization of a float attribute", () => {
       only: ["temperature", "temperature_with_limit"],
     });
     expect(json).toBe('{"temperature":70.0,"temperature_with_limit":1.5}');
+  });
+});
+
+describe("serialization of a column a module included in the class body answers", () => {
+  fixtures(["posts"]);
+
+  it("sends the module's method", async () => {
+    class Greets {
+      title(): string {
+        return "module title";
+      }
+    }
+    class GreetingPost extends Post {
+      static {
+        include(this, Greets);
+      }
+    }
+    class DirectPost extends Base {
+      static {
+        this.tableName = "posts";
+        this.inheritanceColumn = null;
+        include(this, Greets);
+      }
+    }
+    for (const klass of [GreetingPost, DirectPost]) {
+      await klass.loadSchema();
+      const post = new klass();
+      post._writeAttribute("title", "stored");
+      expect(post.serializableHash()).toMatchObject({ title: "module title" });
+    }
   });
 });

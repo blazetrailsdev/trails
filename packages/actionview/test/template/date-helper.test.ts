@@ -443,33 +443,29 @@ describe("DateHelperTest", () => {
   });
 
   it("distance in words with times", () => {
-    expect(distanceOfTimeInWords(Duration.seconds(30) as any)).toBe("1 minute");
-    expect(distanceOfTimeInWords(Duration.seconds(59) as any)).toBe("1 minute");
-    expect(distanceOfTimeInWords(Duration.seconds(119) as any)).toBe("2 minutes");
-    expect(distanceOfTimeInWords(Duration.minutes(1).plus(Duration.seconds(59)) as any)).toBe(
-      "2 minutes",
-    );
-    expect(distanceOfTimeInWords(Duration.minutes(2).plus(Duration.seconds(30)) as any)).toBe(
-      "3 minutes",
-    );
-    expect(distanceOfTimeInWords(Duration.minutes(44).plus(Duration.seconds(29)) as any)).toBe(
+    expect(distanceOfTimeInWords(Duration.seconds(30))).toBe("1 minute");
+    expect(distanceOfTimeInWords(Duration.seconds(59))).toBe("1 minute");
+    expect(distanceOfTimeInWords(Duration.seconds(119))).toBe("2 minutes");
+    expect(distanceOfTimeInWords(Duration.minutes(1).plus(Duration.seconds(59)))).toBe("2 minutes");
+    expect(distanceOfTimeInWords(Duration.minutes(2).plus(Duration.seconds(30)))).toBe("3 minutes");
+    expect(distanceOfTimeInWords(Duration.minutes(44).plus(Duration.seconds(29)))).toBe(
       "44 minutes",
     );
-    expect(distanceOfTimeInWords(Duration.minutes(44).plus(Duration.seconds(30)) as any)).toBe(
+    expect(distanceOfTimeInWords(Duration.minutes(44).plus(Duration.seconds(30)))).toBe(
       "about 1 hour",
     );
-    expect(distanceOfTimeInWords(Duration.minutes(60) as any)).toBe("about 1 hour");
+    expect(distanceOfTimeInWords(Duration.minutes(60))).toBe("about 1 hour");
 
-    expect(distanceOfTimeInWords(Duration.seconds(39) as any, 0, { includeSeconds: true })).toBe(
+    expect(distanceOfTimeInWords(Duration.seconds(39), 0, { includeSeconds: true })).toBe(
       "half a minute",
     );
-    expect(distanceOfTimeInWords(Duration.seconds(40) as any, 0, { includeSeconds: true })).toBe(
+    expect(distanceOfTimeInWords(Duration.seconds(40), 0, { includeSeconds: true })).toBe(
       "less than a minute",
     );
-    expect(distanceOfTimeInWords(Duration.seconds(59) as any, 0, { includeSeconds: true })).toBe(
+    expect(distanceOfTimeInWords(Duration.seconds(59), 0, { includeSeconds: true })).toBe(
       "less than a minute",
     );
-    expect(distanceOfTimeInWords(Duration.seconds(60) as any, 0, { includeSeconds: true })).toBe(
+    expect(distanceOfTimeInWords(Duration.seconds(60), 0, { includeSeconds: true })).toBe(
       "1 minute",
     );
   });

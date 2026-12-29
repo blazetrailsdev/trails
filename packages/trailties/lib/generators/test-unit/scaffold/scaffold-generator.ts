@@ -89,7 +89,7 @@ export class ScaffoldGenerator extends Base {
       templateFile,
       File.join(
         "test/controllers",
-        ...this.controllerClassPath(),
+        ...this.controllerClassPath().map((dir) => dasherize(dir)),
         `${dasherize(this.controllerFileName)}-controller.test${this.ext()}`,
       ),
     );
@@ -110,7 +110,7 @@ export class ScaffoldGenerator extends Base {
         "system_test.ts",
         File.join(
           "test/system",
-          ...this.classPath(),
+          ...this.classPath().map((dir) => dasherize(dir)),
           `${dasherize(pluralize(this.fileName))}.test${this.ext()}`,
         ),
       );

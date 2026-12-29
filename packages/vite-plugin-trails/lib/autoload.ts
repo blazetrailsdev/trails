@@ -72,16 +72,19 @@ export function autoloadPlugin(
 
     load(id) {
       if (!id.endsWith(AUTOLOAD_FILE)) return null;
-      const patterns = [
-        "../**/*.{ts,js}",
-        "!../**/*.d.ts",
-        "!../**/*.test.{ts,js}",
-        "!../**/node_modules/**",
-        "!../*.config.{ts,js}",
-        ...SKIPPED.map((dir) => `!../${dir.includes("*") ? dir : `${dir}/**`}`),
-      ];
       const appRoot = id.slice(0, -AUTOLOAD_FILE.length);
       const graph = root !== undefined && appRoot.startsWith(`${root}/`) ? root : appRoot;
+      const top = appRoot.slice(graph.length).split("/").fill("..").join("/");
+      const patterns = [
+        `${top}/**/*.{ts,js}`,
+        `!${top}/**/*.d.ts`,
+        `!${top}/**/*.test.{ts,js}`,
+        `!${top}/**/node_modules/**`,
+        ...[...new Set([top, ".."])].flatMap((dir) => [
+          `!${dir}/*.config.{ts,js}`,
+          ...SKIPPED.map((name) => `!${dir}/${name.includes("*") ? name : `${name}/**`}`),
+        ]),
+      ];
       return [
         'import { registerCompiledFiles } from "@blazetrails/ruby-compat/load";',
         'import { getPath } from "@blazetrails/ruby-compat/fs-adapter";',

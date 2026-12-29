@@ -5,8 +5,8 @@
       "reason": "Drift already on main (984987 at 61557198fe); TestDatabases.beforeFork and afterFork add about 0.5KB (trails#11713)"
     },
     "unpacked": {
-      "value": 5256758,
-      "reason": "Rails 8.1 postgresql convergence: schema-dumper per-schema dump, range typeCastForSchema, virtual columns, close_prepared (PR measures 5,256,758)"
+      "value": 5313338,
+      "reason": "Positional-argument checks in the schema statements and cold-schema handling of inOrderOf, arelColumn and serialized writes add 36,562 (trails#11988); the other 20,018 was on main already (5,276,776 at 5ea87e5c0d)"
     },
     "entries": {
       "value": 1165,

@@ -11,7 +11,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { rbNum2Int } from "@blazetrails/ruby-compat/kernel-integer";
-import { rbProgname } from "@blazetrails/ruby-compat/process-adapter";
+import { env, rbProgname } from "@blazetrails/ruby-compat/process-adapter";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { Coder } from "./coder.js";
@@ -1762,7 +1762,7 @@ function conndefaults(): ConninfoOption[] {
     keyword,
     envvar: CONNINFO_OPTIONS[keyword].envvar,
     compiled: COMPILED_DEFAULTS[keyword] ?? null,
-    val: COMPILED_DEFAULTS[keyword] ?? null,
+    val: env[CONNINFO_OPTIONS[keyword].envvar ?? ""] ?? COMPILED_DEFAULTS[keyword] ?? null,
     label: CONNINFO_OPTIONS[keyword].label,
     dispchar: CONNINFO_OPTIONS[keyword].dispchar,
     dispsize: CONNINFO_OPTIONS[keyword].dispsize,

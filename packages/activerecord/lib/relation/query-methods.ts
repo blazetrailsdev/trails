@@ -32,7 +32,14 @@ import {
   sanitizeForMassAssignment as sanitizeForbiddenAttributes,
 } from "@blazetrails/activemodel";
 import { PredicateBuilder } from "./predicate-builder.js";
-import { DeferredIdsNotIn } from "./predicate-builder/deferred-distinct-pk-in.js";
+import type { TableMetadata } from "../table-metadata.js";
+import {
+  deferUntilSchemaLoads,
+  DeferredIdsNotIn,
+  isSchemaCold,
+  type PendingNone,
+  whereUnlessNone,
+} from "./predicate-builder/deferred-distinct-pk-in.js";
 import { ActiveRecord } from "../namespaces.js";
 import { defaultValue } from "../type.js";
 import {
@@ -230,6 +237,11 @@ export interface QueryMethodsHost {
   skipQueryCacheValue: boolean | null;
   /** @internal */
   _none: boolean;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _pendingNone: readonly PendingNone[];
   /** @internal */
   _async?: boolean;
   readonly isLoaded: boolean;
@@ -450,11 +462,34 @@ function inOrderOf<R extends QueryMethodsHost>(
   const references = columnReferences([column]);
   if (references.length > 0) referencesBang.call(this, ...references);
 
+  const given = values;
+  let columnTable: TableMetadata | null = null;
+  let columnName = String(column);
   let arelColumn: any;
   if (column instanceof Nodes.SqlLiteral) {
     arelColumn = column;
   } else {
-    arelColumn = orderColumn.call(this, String(column));
+    const dotMatch = columnName.match(/^((?:\w+\.)?\w+)\.(\w+)$/);
+    columnTable = this.predicateBuilder.table;
+    if (dotMatch) {
+      columnName = dotMatch[2];
+      columnTable = columnTable.associatedTable(
+        dotMatch[1],
+        (name) => lookupTableKlassFromJoinDependencies.call(this, name) as TableMetadata["klass"],
+      );
+    }
+    if (!isSchemaCold(columnTable, columnName)) columnTable = null;
+    const from = this.fromClause.name || this.fromClause.value;
+    const table = columnTable;
+    const attribute = (this.model.attributeAliases[columnName] as string | undefined) || columnName;
+    arelColumn =
+      table == null || dotMatch || (from && !isTableNameMatches.call(this, from))
+        ? orderColumn.call(this, String(column))
+        : deferUntilSchemaLoads(table, columnName, columnName, (columnName) =>
+            isSchemaCold(table, columnName)
+              ? this.table.get(attribute)
+              : (orderColumn.call(this, columnName) as Arel.Attribute),
+          );
 
     if (!(arelColumn instanceof Nodes.SqlLiteral)) {
       values = castValuesForInOrderOf.call(this, values, arelColumn.typeCaster);
@@ -462,17 +497,41 @@ function inOrderOf<R extends QueryMethodsHost>(
     if (values.length === 0) return (noneBang<R>).call(this.spawn());
   }
 
+  const deferred = <T extends object>(build: (values: unknown[]) => T): T =>
+    columnTable == null
+      ? build(values)
+      : deferUntilSchemaLoads(columnTable, columnName, given, (given) =>
+          build(
+            arelColumn instanceof Nodes.SqlLiteral
+              ? given
+              : castValuesForInOrderOf.call(this, given, arelColumn.typeCaster),
+          ),
+        );
+
   let scope = (orderBang<R>).call(
     this.spawn(),
-    buildCaseForValuePosition.call(this, arelColumn, values, { filter }),
+    deferred((values) =>
+      values.length === 0
+        ? new Nodes.Ascending(new Nodes.Case().when(Arel.sql("1=0")).then(1))
+        : buildCaseForValuePosition.call(this, arelColumn, values, { filter }),
+    ),
   );
 
   if (filter) {
-    const whereClause: Nodes.Node = values.includes(null)
-      ? (arelColumn.in(values.filter((v) => v !== null)) as Nodes.Node).or(arelColumn.eq(null))
-      : arelColumn.in(values);
+    const whereClause: Nodes.Node = deferred((values) =>
+      values.includes(null)
+        ? (arelColumn.in(values.filter((v) => v !== null)) as Nodes.Node).or(arelColumn.eq(null))
+        : arelColumn.in(values),
+    );
 
     scope = (whereBang<R>).call(scope, whereClause);
+  }
+
+  if (columnTable != null) {
+    const isNone = (): boolean =>
+      !(arelColumn instanceof Nodes.SqlLiteral) &&
+      castValuesForInOrderOf.call(this, given, arelColumn.typeCaster).length === 0;
+    scope._pendingNone = [...scope._pendingNone, { table: columnTable, columnName, isNone }];
   }
 
   return scope;
@@ -908,6 +967,7 @@ function andBang<R extends QueryMethodsHost>(this: R, other: R): R {
   assertRelationForCombining(other, "and");
   assertStructurallyCompatible(this, other, "and");
   this.whereClause = this.whereClause.union(other.whereClause);
+  this._pendingNone = [...this._pendingNone, ...other._pendingNone];
   this.havingClause = this.havingClause.union(other.havingClause);
   this.referencesValues = unionReferences(this.referencesValues, other.referencesValues);
   return this;
@@ -922,7 +982,21 @@ function or<R extends QueryMethodsHost>(this: R, other: R): R {
 function orBang<R extends QueryMethodsHost>(this: R, other: R): R {
   assertRelationForCombining(other, "or");
   assertStructurallyCompatible(this, other, "or");
+  const [pending, others] = [this._pendingNone, other._pendingNone];
+  if (pending.length > 0) this.whereClause = whereUnlessNone(pending, this.whereClause);
+  if (others.length > 0) {
+    const { whereClause } = other;
+    other = other.clone();
+    other.whereClause = whereUnlessNone(others, whereClause);
+  }
   this.whereClause = this.whereClause.or(other.whereClause);
+  this._pendingNone =
+    pending.length === 0 || others.length === 0
+      ? []
+      : pending.map((none) => ({
+          ...none,
+          isNone: () => none.isNone() && others.some((other) => other.isNone()),
+        }));
   this.havingClause = this.havingClause.or(other.havingClause);
   this.referencesValues = unionReferences(this.referencesValues, other.referencesValues);
   return this;
@@ -1210,13 +1284,31 @@ function excludingBang<R extends QueryMethodsHost>(this: R, records: unknown[]):
     ? new Nodes.Grouping(pk.map((col) => arelTable.get(col)))
     : arelTable.get(pk);
   const literalIds = literalRecords.map((r) => (r instanceof ActiveRecord.Base ? r.id : r));
-  let relation = this.model.unscoped().merge(deferredRelations[0]);
-  if (Array.isArray(pk) || relation.selectValues.length > 0) {
-    relation = relation.reselect(...[pk].flat().map((col) => relation.table.get(col)));
+  const inlineSubqueryOf = (records: InstanceType<typeof ActiveRecord.Relation>): ArelNode => {
+    let relation = this.model.unscoped().merge(records);
+    if (Array.isArray(pk) || relation.selectValues.length > 0) {
+      relation = relation.reselect(...[pk].flat().map((col) => relation.table.get(col)));
+    }
+    return (this.predicateBuilder.build(attribute as Arel.Attribute, relation) as Nodes.In)
+      .right as ArelNode;
+  };
+  let inlineSubquery = inlineSubqueryOf(deferredRelations[0]);
+  if (deferredRelations.length > 1 || literalIds.length > 0) {
+    const { table } = this.model.unscoped();
+    const key = Array.isArray(pk)
+      ? new Nodes.Grouping(pk.map((col) => table.get(col)))
+      : table.get(pk);
+    const excluded: Nodes.Node[] = deferredRelations.map(
+      (records) => new Nodes.In(key, inlineSubqueryOf(records)),
+    );
+    if (literalIds.length > 0) {
+      const ids = this.model.unscoped().where(new Map([[pk, literalIds]]));
+      excluded.push(ids.whereClause.ast as Nodes.Node);
+    }
+    inlineSubquery = inlineSubqueryOf(
+      this.model.unscoped().where(new Nodes.Grouping(new Nodes.Or(excluded))),
+    );
   }
-  const inlineSubquery = (
-    this.predicateBuilder.build(attribute as Arel.Attribute, relation) as Nodes.In
-  ).right as ArelNode;
   this.whereClause = this.whereClause.plus(
     new WhereClause([
       new DeferredIdsNotIn(attribute, inlineSubquery, [
@@ -1864,24 +1956,31 @@ export function arelColumn(
   const fromClause = this.fromClause;
   const from = fromClause?.name || fromClause?.value;
 
-  if (
-    Object.hasOwn(modelClass.columnsHash(), name) &&
-    (!from || isTableNameMatches.call(this, from))
-  ) {
-    const table: any = this.table;
-    return table.get(name);
-  }
   const dotMatch = name.match(/^(?<table>(?:\w+\.)?\w+)\.(?<column>\w+)$/);
-  if (dotMatch) {
-    return arelColumnWithTable.call(this, dotMatch.groups!.table, dotMatch.groups!.column);
-  }
-  if (fallback) return fallback(name);
-  if (Arel.arelNode(field)) return field;
-  if (isSymbol)
-    return Arel.sql(modelClass.adapterClass().quoteTableName(field as string), {
-      retryable: true,
-    });
-  return Arel.sql(field as string);
+  let columnWithTable: Arel.Attribute | Nodes.SqlLiteral | undefined;
+  return deferUntilSchemaLoads(this.predicateBuilder.table, name, field, (field) => {
+    if (
+      Object.hasOwn(modelClass.columnsHash(), name) &&
+      (!from || isTableNameMatches.call(this, from))
+    ) {
+      const table: any = this.table;
+      return table.get(name);
+    }
+    if (dotMatch) {
+      return (columnWithTable ??= arelColumnWithTable.call(
+        this,
+        dotMatch.groups!.table,
+        dotMatch.groups!.column,
+      ));
+    }
+    if (fallback) return fallback(name);
+    if (Arel.arelNode(field)) return field;
+    if (isSymbol)
+      return Arel.sql(modelClass.adapterClass().quoteTableName(field as string), {
+        retryable: true,
+      });
+    return Arel.sql(field as string);
+  });
 }
 
 /** @internal */
@@ -2038,9 +2137,10 @@ export function buildSelect(this: QueryMethodsHost, arel: any): void {
   if (any(this.selectValues)) {
     arel.project(...arelColumns.call(this, this.selectValues));
   } else if (
-    any(this.model.ignoredColumns) ||
-    this.model.enumerateColumnsInSelectStatements ||
-    any(this.model.onlyColumns)
+    (any(this.model.ignoredColumns) ||
+      this.model.enumerateColumnsInSelectStatements ||
+      any(this.model.onlyColumns)) &&
+    any(this.model.columnNames())
   ) {
     arel.project(...this.model.columnNames().map((field: string) => this.table.get(field)));
   } else {
@@ -2142,7 +2242,8 @@ export function buildArel(this: QueryMethodsHost, aliases?: AliasTracker): any {
 
   buildJoins.call(this, arel.joinSources(), aliases);
 
-  if (!this.whereClause.isEmpty()) arel.where(this.whereClause.ast);
+  const whereClause = whereUnlessNone(this._pendingNone, this.whereClause);
+  if (!whereClause.isEmpty()) arel.where(whereClause.ast);
   if (!this.havingClause.isEmpty()) arel.having(this.havingClause.ast);
 
   if (this.limitValue !== null) arel.take(buildCastValue("LIMIT", this.limitValue));

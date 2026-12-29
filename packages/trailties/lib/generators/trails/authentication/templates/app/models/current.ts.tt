@@ -3,6 +3,7 @@ import type { Session } from "./session.ts";
 
 export class Current extends CurrentAttributes {
   declare static session: Session | null | undefined;
+  declare static user: Session["user"] | undefined;
 
   static {
     this.attribute("session");

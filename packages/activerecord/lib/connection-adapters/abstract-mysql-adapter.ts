@@ -98,10 +98,13 @@ import {
   compactBlank,
   extractOptionsBang,
   include,
+  isPlainObject,
   isPresent,
   parameterize,
   presence,
 } from "@blazetrails/activesupport";
+import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
+import { checkArity } from "@blazetrails/ruby-compat/string/support";
 import type { Column as MysqlColumn } from "./mysql/column.js";
 import { TypeMap } from "../type/type-map.js";
 import {
@@ -528,6 +531,10 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     newName: string,
     options: Record<string, unknown> = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     if (options._usesLegacyTableName == null || options._usesLegacyTableName === false) {
       this.validateTableLengthBang(newName);
     }
@@ -643,6 +650,10 @@ export abstract class AbstractMysqlAdapter extends AbstractAdapter {
     type: ColumnType | null,
     options: ColumnOptions = {},
   ): Promise<void> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     await this.schemaCache.clearDataSourceCacheBang(tableName);
     const sql = `ALTER TABLE ${this.quoteTableName(tableName)} ${await this.changeColumnForAlter(tableName, columnName, type, options)}`;
     await this.execute(sql);

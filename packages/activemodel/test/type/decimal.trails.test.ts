@@ -27,6 +27,17 @@ describe("DecimalTypeTrails", () => {
     expect(type.cast(new Number(1234))).toEqual(bd("1230"));
   });
 
+  it("reads a binary String as Ruby's String arm does", () => {
+    const type = new Types.DecimalType();
+    const binary = (str: string) => new TextEncoder().encode(str);
+    expect(type.cast(binary("1.5"))).toEqual(bd("1.5"));
+    expect(type.deserialize(binary("1.5"))).toEqual(bd("1.5"));
+    expect(type.serialize(binary("1.5"))).toEqual(bd("1.5"));
+    expect(type.cast(binary("abc"))).toEqual(bd("0"));
+    expect(type.deserialize(binary("abc"))).toEqual(bd("0"));
+    expect(type.serialize(binary("abc"))).toEqual(bd("0"));
+  });
+
   it("apply_scale rounds a Float as Float#round does", () => {
     const type = new Types.DecimalType({ precision: 10, scale: 2 });
     expect(type.cast(1.005)).toEqual(bd("1.01"));

@@ -42,7 +42,10 @@ describe("ScaffoldApiControllerGeneratorTest", () => {
       });
 
       await t.assertInstanceMethod("create", content, (m) => {
-        assertMatch(/this\.post = new Post\(this\._postParams\(\)\)/, m);
+        assertMatch(
+          /this\.post = new Post\(\);\n\s*await this\.post\.setAttributes\(this\._postParams\(\)\)/,
+          m,
+        );
         assertMatch(/this\.post\.save\(\)/, m);
         assertMatch(/this\.render\("show", \{ status: ":created", location: this\.post \}\)/, m);
         if (new Gem.Version(RELEASE).compare(new Gem.Version("3.1"))! < 0) {

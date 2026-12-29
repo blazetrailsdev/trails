@@ -48,11 +48,14 @@ As a consequence:
   `PERMANENT-SKIP:` line citing this section.
 - Code whose Rails body branches on visibility (Thor's `public_method?` /
   `private_method?` deciding what is a command) needs an explicit mechanism
-  decided per class, not a general visibility table. Until one is decided the
-  branch reads "defined": `Mapping#build_conditions`' `public_method_defined?`
-  (`action_dispatch/routing/mapper.rb:198-204`) keeps a constraint named after a
-  private `Request` method, filed as
-  `mapper-build-conditions-keeps-request-private-method-constraints`.
+  decided per class, not a general visibility table. Without one the branch reads
+  "defined".
+- A route constraint named after a private `Request` method is kept.
+  `Mapping#build_conditions` (`action_dispatch/routing/mapper.rb:198-204`) drops
+  it, because `public_method_defined?` is false for the method; in trails the
+  method is public. Permanent by the operator's ruling (2026-12-28), and pinned
+  by "keeps a constraint naming a Rails-private Request method" in
+  `mapper.trails.test.ts`.
 - `ActiveRecord::Core#to_ary` (`activerecord/lib/active_record/core.rb:825-835`)
   is not ported. It is private and answers `nil`, there only to keep
   `Array#flatten` off a record's `method_missing`, so a Rails record does not

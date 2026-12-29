@@ -139,6 +139,7 @@ export function rbClassPath(klass: object): string | undefined {
  * @noRailsEquivalent PERMANENT
  */
 export function isClassPathPending(klass: object): boolean {
+  if (rbClassPath(klass) !== undefined && classpaths.get(klass)?.under === undefined) return false;
   const { name } = klass as { name?: unknown };
   return pendingClassPaths.some(([, path]) => name === path.slice(path.lastIndexOf(":") + 1));
 }

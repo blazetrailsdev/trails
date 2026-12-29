@@ -57,6 +57,7 @@ export class Merger {
     }
 
     if (this.other.isNullRelation()) rel.noneBang();
+    rel._pendingNone = [...rel._pendingNone, ...this.other._pendingNone];
 
     this.mergeSelectValues(rel);
     this.mergeMultiValues(rel);

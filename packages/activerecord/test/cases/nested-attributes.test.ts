@@ -1585,7 +1585,7 @@ describe("TestIndexErrorsWithNestedAttributesOnlyMode", () => {
     await guitar.update({ tuningPegs_attributes: [{ id: peg2.id, pitch: null }] });
     expect(await guitar.isValid()).toBeFalsy();
     expect([...(guitar as any).errors.messages.keys()]).toEqual([
-      Symbol.for("tuning_pegs[0].pitch"),
+      Symbol.for("tuningPegs[0].pitch"),
     ]);
   });
 
@@ -1594,7 +1594,7 @@ describe("TestIndexErrorsWithNestedAttributesOnlyMode", () => {
     await guitar.update({ tuningPegs_attributes: [{ pitch: 1 }, { pitch: null }] });
     expect(await guitar.isValid()).toBeFalsy();
     expect([...(guitar as any).errors.messages.keys()]).toEqual([
-      Symbol.for("tuning_pegs[1].pitch"),
+      Symbol.for("tuningPegs[1].pitch"),
     ]);
   });
 });

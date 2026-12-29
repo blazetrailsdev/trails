@@ -130,7 +130,7 @@ export function inBatches<T extends Base>(
 ): BatchEnumerator<LoadedRelation<Relation<T>>>;
 /**
  * @inventedArm loop — PERMANENT
- * @inventedArm indexes — CONVERGEABLE in-batches-unique-index-check-skips-on-a-cold-index-cache
+ * @inventedArm indexes — PERMANENT
  */
 export function inBatches<T extends Base>(
   this: Relation<Base>,
@@ -292,8 +292,8 @@ export const Batches = defineModule(
 
 /**
  * @internal
- * @missingRailsCall indexes — CONVERGEABLE in-batches-unique-index-check-skips-on-a-cold-index-cache
- * @inventedArm if — CONVERGEABLE in-batches-unique-index-check-skips-on-a-cold-index-cache
+ * @missingRailsCall indexes — PERMANENT
+ * @inventedArm if — PERMANENT
  */
 export function ensureValidOptionsForBatchingBang(
   this: Relation<Base>,

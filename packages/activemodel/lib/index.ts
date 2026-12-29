@@ -25,7 +25,7 @@ export {
 export type { PermittedAttributes } from "./forbidden-attributes-protection.js";
 export {
   assignAttributes,
-  assertAssignedSynchronously,
+  assignSynchronously,
   assigningSynchronously,
   synchronousAssignmentError,
   awaitingAssignment,

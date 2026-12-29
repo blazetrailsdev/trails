@@ -1,15 +1,16 @@
 # A per-flow connection lease (design)
 
-Status: proposal, awaiting an operator ruling. Written for the tasks-repo story
-`design-a-per-flow-connection-lease` (RFC 0123), which the owner opened on
-2026-10-08 (blocked-story triage, decision 16).
+Status: accepted by the operator on 2026-12-28. The per-flow lease is not built,
+and the monitor default and the server-version lock order are permanent. Written
+for the tasks-repo story `design-a-per-flow-connection-lease` (RFC 0123), which
+the owner opened on 2026-10-08 (blocked-story triage, decision 16).
 
 The question: can trails lease an adapter to one logical flow, as Rails leases
 it to one thread, so that the unpinned adapter lock can go back to `NullLock`
 and the server-version barrier can take Rails' body?
 
-The answer this design reaches is **no for both**, and it recommends not
-building the lease. The reasoning is below so the ruling can be made on it.
+The answer this design reaches is **no for both**, and the lease is not built.
+The reasoning is below.
 
 ## What Rails has
 
@@ -125,21 +126,21 @@ example two statements started together on a connection that has not connected
 yet. So the cycle survives, and the fix in `main` is the one that removes it:
 take the adapter lock first, so both parties order the two locks the same way.
 
-`server-version-barrier-takes-the-connection-lock-first` is therefore re-cut:
-its converged shape (delete the outer lock) is unreachable for the same
-language reason the monitor default is ratified for, and the story should
-close `PERMANENT:` once the operator rules on this document. Until then it
-stays blocked on that ruling, not on a lease.
+Rails' order is unreachable for the same language reason the monitor default is
+ratified for, so the lock order is permanent. It is recorded in
+packages/activerecord/CLAUDE.md § "The adapter lock defaults to a monitor, not
+`NullLock`".
 
 ## The synchronous lease
 
 This design leaves `withConnectionSync` / `acquireConnectionSync` alone. A flow
 key changes which `Lease` a caller reads; it does not change that `new`,
-`where`, `arel`, the sanitizers and `toSql` cannot await a checkout. Those stay
-CONVERGEABLE under the scope boundary of packages/activerecord/CLAUDE.md
-§ "Schema reflection peeks at a warm cache" and their own stories.
+`where`, `arel`, the sanitizers and `toSql` cannot await a checkout. Both are
+permanent by the operator's ruling of 2026-12-28, with their limits in
+packages/activerecord/CLAUDE.md § "Schema reflection peeks at a warm cache",
+under "Synchronous leases".
 
-## Recommendation
+## Decision
 
 Do not build the per-flow lease for the purpose it was proposed for. It
 delivers neither `NullLock` nor Rails' barrier body, and it adds a `Flow` scope
@@ -149,11 +150,9 @@ Its one real benefit is parallel statements for sibling calls outside a
 transaction. That is a throughput feature with a pool-pressure cost, and if it
 is wanted it should be filed and ruled on as that, separately.
 
-Decisions asked of the operator:
+The operator accepted this on 2026-12-28:
 
-1. Confirm the monitor default stays, with the per-flow lease recorded as
-   tried and rejected.
-2. Rule the outer adapter lock in `PoolConfig#serverVersion` and the
-   `isMonOwned` bypass in `NullPool#serverVersion` permanent, so
-   `server-version-barrier-takes-the-connection-lock-first` can close
-   `PERMANENT:`.
+1. The monitor default stays, with the per-flow lease recorded as tried and
+   rejected.
+2. The adapter lock in `PoolConfig#serverVersion` and the `isMonOwned` bypass in
+   `NullPool#serverVersion` are permanent.

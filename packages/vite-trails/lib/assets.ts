@@ -1,0 +1,62 @@
+import type { RackEnv, RackResponse } from "@blazetrails/rack";
+import { Request, Utils } from "@blazetrails/rack";
+import { File } from "@blazetrails/ruby-compat/file";
+import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbProcCall } from "@blazetrails/ruby-compat/object";
+import { ViteAssets } from "@blazetrails/vite-assets";
+import { ViteTrails } from "./vite-trails.js";
+
+const ASSETS_DIR = "app/assets";
+
+let digestedPaths: ReadonlyMap<string, string> = new Map();
+
+/** @noRailsEquivalent PERMANENT */
+export class Assets {
+  /** @internal */
+  private readonly app: unknown;
+
+  constructor(app: unknown) {
+    this.app = app;
+  }
+
+  async call(env: RackEnv): Promise<RackResponse> {
+    const request = new Request(env);
+    if (request.isGet() || request.isHead()) {
+      const source = Utils.cleanPathInfo(Utils.unescapePath(request.pathInfo));
+      const config = ViteAssets.config();
+      if (File.isFile(config.root.join(`${ASSETS_DIR}${source}`).toString())) {
+        const location = await ViteAssets.instance().manifest().pathFor(`/${ASSETS_DIR}${source}`);
+        return [302, { location, "cache-control": "no-store" }, []];
+      }
+    }
+    return rbProcCall(this.app, env) as Promise<RackResponse>;
+  }
+
+  static async loadDigestedPaths(): Promise<void> {
+    const config = ViteAssets.config();
+    const assetsDir = `${config.root.join(ASSETS_DIR).toString()}/`;
+    const paths = new Map<string, string>();
+    for (const [name, { file }] of Object.entries(
+      await ViteAssets.instance().manifest().refresh(),
+    )) {
+      const path = File.expandPath(name, config.viteRootDir().toString());
+      if (!path.startsWith(assetsDir)) continue;
+      const logicalPath = path.slice(assetsDir.length).replace(/^[^/]+\//, "");
+      paths.set(logicalPath, file);
+    }
+    digestedPaths = paths;
+  }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export const AssetHelper = {
+  computeAssetPath(this: object, source: string, options: Record<string, unknown> = {}): string {
+    return (
+      digestedPaths.get(source) ??
+      (rbCallSuper(this, AssetHelper.computeAssetPath, source, options) as string)
+    );
+  },
+};
+
+ViteTrails.Assets = Assets;
+ViteTrails.AssetHelper = AssetHelper;

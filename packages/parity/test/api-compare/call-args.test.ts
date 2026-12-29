@@ -197,6 +197,13 @@ describe("compareCallArgs colon-kept Symbol spelling", () => {
     );
   });
 
+  it("credits a kebab-case task name at a rails_command String", () => {
+    const ruby = site("rails_command", ["str:active_storage:update"]);
+    const at = (name: string) => compareCallArgs(ruby, site("railsCommand", [`str:${name}`]));
+    expect(at("active-storage:update").verdict).toBe("match");
+    expect(at("active-storage:install").verdict).toBe("mismatch");
+  });
+
   it("compares the separator of an Array join exactly", () => {
     expect(compareCallArgs(site("join", ["str:a_b"]), site("join", ["str:a-b"])).verdict).toBe(
       "mismatch",

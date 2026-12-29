@@ -39,7 +39,7 @@ export class UpdateCommand extends Base {
       hide: true,
     });
     klass.methodAdded("publicDirectory");
-    klass.desc("active_storage", "Run the active_storage:update command", { hide: true });
+    klass.desc("active-storage", "Run the active-storage:update command", { hide: true });
     klass.methodAdded("activeStorage");
   }
 

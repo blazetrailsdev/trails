@@ -48,4 +48,26 @@ describe("MigrationGeneratorForceTest", () => {
       }),
     );
   });
+
+  it.each([
+    [[], '"author", { foreignKey: true }', '"owner", { polymorphic: true }'],
+    [
+      ["--primary-key-type=uuid"],
+      '"author", { foreignKey: true, type: "uuid" }',
+      '"owner", { polymorphic: true, type: "uuid" }',
+    ],
+  ])("writes a reference's options with %j", async (args, author, owner) => {
+    const attributes = ["author:references", "owner:references{polymorphic}"];
+    await t.runGenerator(["CreateBooks", ...attributes, ...args]);
+    await t.runGenerator(["AddOwnersToBooks", ...attributes, ...args]);
+
+    await t.assertMigration("db/migrate/create_books.ts", (content) => {
+      expect(content).toContain(`t.references(${author});`);
+      expect(content).toContain(`t.references(${owner});`);
+    });
+    await t.assertMigration("db/migrate/add_owners_to_books.ts", (content) => {
+      expect(content).toContain(`this.addReference("books", ${author});`);
+      expect(content).toContain(`this.addReference("books", ${owner});`);
+    });
+  });
 });

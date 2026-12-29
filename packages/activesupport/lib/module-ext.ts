@@ -1,6 +1,12 @@
 import { type Block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { defineAccessorHalf, rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
+import {
+  defineAccessorHalf,
+  rbInspect,
+  rbModName,
+  rbModSingletonP,
+} from "@blazetrails/ruby-compat/object";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { DescendantsTracker, type AnyClass } from "./descendants-tracker.js";
 import { constantize } from "./inflector.js";
@@ -64,6 +70,10 @@ export function mattrReader(
   this: object,
   ...syms: (string | MattrOptions | Block<unknown>)[]
 ): void {
+  if (rbModSingletonP(this)) {
+    throw new TypeError("module attributes should be defined directly on class, not singleton");
+  }
+
   const target = this as MattrTarget;
   const blk = rbBlockGivenP(syms[syms.length - 1]) ? (syms.pop() as () => unknown) : null;
   const options = extractOptionsBang(syms) as MattrOptions;
@@ -96,6 +106,10 @@ export function mattrWriter(
   this: object,
   ...syms: (string | MattrOptions | Block<unknown>)[]
 ): void {
+  if (rbModSingletonP(this)) {
+    throw new TypeError("module attributes should be defined directly on class, not singleton");
+  }
+
   const target = this as MattrTarget;
   const blk = rbBlockGivenP(syms[syms.length - 1]) ? (syms.pop() as () => unknown) : null;
   const options = extractOptionsBang(syms) as MattrOptions;

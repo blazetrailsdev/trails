@@ -2,10 +2,24 @@
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import eslintConfigPrettier from "eslint-config-prettier/flat";
+<% if (!this.options.skipJavascript) { -%>
+import globals from "globals";
+<% } -%>
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  { ignores: [".trails/", "dist/", "log/", "node_modules/", "public/assets/", "storage/", "tmp/"] },
+  {
+    ignores: [
+      ".trails/",
+      "dist/",
+      "log/",
+      "node_modules/",
+      "public/assets/",
+      "public/vite*/",
+      "storage/",
+      "tmp/",
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
@@ -23,9 +37,16 @@ export default defineConfig([
       // Report a promise used as a condition: `if (!policy(post).isEdit())` is never true.
       // Trails awaits the async actions and callbacks you pass it, so those are allowed.
       "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: false }],
+      // An included module is typed by an interface that has the class's name.
+      "@typescript-eslint/no-empty-object-type": ["error", { allowInterfaces: "always" }],
+      "@typescript-eslint/no-unsafe-declaration-merging": "off",
     },
   },
 
+<% if (!this.options.skipJavascript) { -%>
+  { files: ["app/javascript/**"], languageOptions: { globals: globals.browser } },
+
+<% } -%>
   // Overwrite or add rules to create your own house style
   //
   // // Allow `let` for bindings that are never reassigned

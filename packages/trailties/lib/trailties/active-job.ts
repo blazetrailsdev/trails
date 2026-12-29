@@ -17,10 +17,16 @@ import {
 import { ActiveJob, Base, deprecator, Serializers } from "@blazetrails/activejob";
 import { EnqueueAfterTransactionCommit } from "@blazetrails/activejob/enqueue-after-transaction-commit";
 import { LogSubscriber } from "@blazetrails/activejob/log-subscriber";
+import type { TestHelper } from "@blazetrails/activejob/test-helper";
 import { Callbacks } from "@blazetrails/activejob/callbacks";
 import { QueryLogs } from "@blazetrails/activerecord";
 import { Trails } from "../trails.js";
 import { Trailtie as BaseTrailtie } from "../trailtie.js";
+
+declare module "@blazetrails/actionpack/testing" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface IntegrationTest<App> extends Omit<TestHelper, "beforeSetup" | "afterTeardown"> {}
+}
 
 export interface ActiveJobConfig extends OrderedOptions {
   customSerializers: unknown[];

@@ -49,7 +49,10 @@ describe("ScaffoldControllerGeneratorTest", () => {
       });
 
       await t.assertInstanceMethod("create", content, (m) => {
-        assertMatch(/this\.post = new Post\(this\._postParams\(\)\)/, m);
+        assertMatch(
+          /this\.post = new Post\(\);\n\s*await this\.post\.setAttributes\(this\._postParams\(\)\)/,
+          m,
+        );
         assertMatch(/this\.post\.save\(\)/, m);
         assertMatch(
           /format\.html\(\(\) => this\.redirectTo\(this\.post, \{ notice: "Post was successfully created\." \}\)\)/,

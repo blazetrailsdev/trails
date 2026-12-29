@@ -8,11 +8,11 @@ describe("Trails::TestUnitRailtie", () => {
     expect(rbModName(TestUnitRailtie)).toBe("Trails::TestUnitRailtie");
     const generators = new Configuration().appGenerators();
     expect(generators.options.get("trails")).toMatchObject({
-      testFramework: "test_unit",
-      integrationTool: "test_unit",
-      systemTests: "test_unit",
+      testFramework: "test-unit",
+      integrationTool: "test-unit",
+      systemTests: "test-unit",
     });
-    expect(generators.options.get("test_unit")).toMatchObject({
+    expect(generators.options.get("test-unit")).toMatchObject({
       fixture: true,
       fixtureReplacement: null,
     });

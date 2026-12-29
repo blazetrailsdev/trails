@@ -43,12 +43,12 @@ describe("ControllerGenerator emit", () => {
     assertNoRubySource(src);
   });
 
-  it("keeps an underscored namespace segment as Rails' class_path has it", async () => {
+  it("writes an underscored namespace segment's directories in kebab-case", async () => {
     await runController("blog_admin/posts", ["index"]);
-    expect(fs.existsSync(path.join(tmpDir, "app/controllers/blog_admin/posts-controller.ts"))).toBe(
+    expect(fs.existsSync(path.join(tmpDir, "app/controllers/blog-admin/posts-controller.ts"))).toBe(
       true,
     );
-    expect(fs.existsSync(path.join(tmpDir, "app/helpers/blog_admin/posts-helper.ts"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, "app/helpers/blog-admin/posts-helper.ts"))).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, "app/views/blog-admin/posts/index.html.tse"))).toBe(
       true,
     );

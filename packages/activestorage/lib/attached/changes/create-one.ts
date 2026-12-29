@@ -34,6 +34,8 @@ export class CreateOne {
 
   /** @noRailsEquivalent PERMANENT */
   async unfurl(): Promise<void> {
+    await ActiveStorage.Blob!.ensureSchemaLoaded();
+    await Attachment.ensureSchemaLoaded();
     this._blob = await this.findOrBuildBlob();
     await this._blob.identifyWithoutSaving();
   }

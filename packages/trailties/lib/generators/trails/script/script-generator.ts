@@ -1,4 +1,5 @@
 import "../../../constants.trails-script-script-generator.generated.js";
+import { dasherize } from "../../base.js";
 import { NamedBase } from "../../named-base.js";
 
 export class ScriptGenerator extends NamedBase {
@@ -7,7 +8,7 @@ export class ScriptGenerator extends NamedBase {
   }
 
   async generateScript(): Promise<void> {
-    await this.template("script.ts", `script/${this.filePath()}${this.ext()}`);
+    await this.template("script.ts", `script/${dasherize(this.filePath())}${this.ext()}`);
   }
 
   private depth(): number {

@@ -17,7 +17,7 @@ export class PolicyGenerator extends NamedBase {
       "policy_test.ts.tt",
       File.join(
         "test/policies",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(underscore(this.fileName))}-policy.test${this.ext()}`,
       ),
     );

@@ -4,8 +4,8 @@ import { Trails } from "@blazetrails/trailties";
 
 DSL.desc("Copy over the migration, stylesheet, and JavaScript files");
 DSL.task(
-  "action_text:install",
+  "action-text:install",
   block(async () => {
-    await Trails.Command!.invoke("generate", ["action_text:install"]);
+    await Trails.Command!.invoke("generate", ["action-text:install"]);
   }),
 );

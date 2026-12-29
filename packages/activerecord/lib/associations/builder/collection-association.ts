@@ -26,7 +26,8 @@ interface SyncAssignmentHost {
 const CALLBACKS = ["beforeAdd", "afterAdd", "beforeRemove", "afterRemove"] as const;
 
 export class CollectionAssociation extends Association {
-  static override validOptions(options: Record<string, unknown>): string[] {
+  /** @internal */
+  protected static override validOptions(options: Record<string, unknown>): string[] {
     return [
       ...super.validOptions(options),
       "className",
@@ -47,7 +48,8 @@ export class CollectionAssociation extends Association {
     }
   }
 
-  static override defineExtensions(
+  /** @internal */
+  protected static override defineExtensions(
     model: any,
     name: string,
     block?: (mod: Record<string, unknown>) => void,
@@ -62,7 +64,8 @@ export class CollectionAssociation extends Association {
     return undefined;
   }
 
-  static defineCallback(
+  /** @internal */
+  protected static defineCallback(
     model: any,
     callbackName: string,
     name: string,
@@ -94,7 +97,8 @@ export class CollectionAssociation extends Association {
     model[fullCallbackName] = callbacks;
   }
 
-  static override defineReaders(mixin: object, name: string): void {
+  /** @internal */
+  protected static override defineReaders(mixin: object, name: string): void {
     super.defineReaders(mixin, name);
 
     rbModDefineMethod(mixin, idsName(name), {
@@ -106,8 +110,11 @@ export class CollectionAssociation extends Association {
     });
   }
 
-  /** @inventedArm if — PERMANENT */
-  static override defineWriters(mixin: object, name: string): void {
+  /**
+   * @internal
+   * @inventedArm if — PERMANENT
+   */
+  protected static override defineWriters(mixin: object, name: string): void {
     super.defineWriters(mixin, name);
 
     rbModDefineMethod(

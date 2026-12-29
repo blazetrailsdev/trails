@@ -12,7 +12,7 @@ export class HelperGenerator extends NamedBase {
       "helper.ts",
       File.join(
         "app/helpers",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(this.fileName)}-helper${this.ext()}`,
       ),
     );

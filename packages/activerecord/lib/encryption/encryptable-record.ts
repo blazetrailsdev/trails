@@ -1,4 +1,4 @@
-import { Scheme, type SchemeOptions } from "./scheme.js";
+import { Scheme } from "./scheme.js";
 import { Configuration } from "./errors.js";
 import { type ValueType } from "@blazetrails/activemodel";
 import {
@@ -6,11 +6,13 @@ import {
   extractOptionsBang,
   included,
   kernelArray as Array,
+  wrap,
 } from "@blazetrails/activesupport";
 import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { EncryptedAttributeType } from "./encrypted-attribute-type.js";
 import { Encryption } from "../encryption.js";
+import type { EncryptsOptions } from "../encryption.js";
 import type { Base } from "../base.js";
 
 /**
@@ -29,10 +31,13 @@ export function globalPreviousSchemesFor(scheme: Scheme): Scheme[] {
 }
 
 /** @internal */
-function schemeFor(options: SchemeOptions): Scheme {
-  const { previousSchemes: previous = [], ...rest } = options;
+function schemeFor(options: EncryptsOptions): Scheme {
+  const { previous = [], ...rest } = options;
   const scheme = new Scheme(rest);
-  scheme.previousSchemes = [...globalPreviousSchemesFor(scheme), ...previous];
+  scheme.previousSchemes = [
+    ...globalPreviousSchemesFor(scheme),
+    ...wrap(previous).map((schemeConfig) => new Scheme(schemeConfig)),
+  ];
   return scheme;
 }
 
@@ -108,7 +113,7 @@ export function validateColumnSize(this: typeof Base, attributeName: string): vo
 }
 
 export function encrypts(this: typeof Base, ...names: unknown[]): void {
-  const options: SchemeOptions = extractOptionsBang(names);
+  const options: EncryptsOptions = extractOptionsBang(names);
   this.encryptedAttributes ||= new Set<string>();
 
   for (const name of names as string[]) {
@@ -238,7 +243,7 @@ export function buildDecryptAttributeAssignments(this: Base): Record<string, unk
 export function encryptAttribute(
   this: typeof Base,
   name: string,
-  options: SchemeOptions = {},
+  options: EncryptsOptions = {},
 ): void {
   const modelClass = this;
   modelClass.encryptedAttributes!.add(name);

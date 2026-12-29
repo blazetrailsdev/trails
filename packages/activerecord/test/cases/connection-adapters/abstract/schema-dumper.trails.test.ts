@@ -1,3 +1,4 @@
+import ts from "typescript-5";
 import { columnFor } from "../../../support/quoting-host.js";
 import { describe, it, expect } from "vitest";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
@@ -155,10 +156,14 @@ describe("SchemaDumper raises on a column whose type is not a valid native type"
     const output = (
       await (await connection(source).createSchemaDumper({})).dump(new StringIO())
     ).string();
-    expect(output).toContain(`# Could not dump table "widgets" because of following StandardError`);
-    expect(output).toContain(`#   Unknown type 'composite_type' for column 'kind'`);
+    expect(output).toContain(
+      `// Could not dump table "widgets" because of following StandardError`,
+    );
+    expect(output).toContain(`//   Unknown type 'composite_type' for column 'kind'`);
     expect(output).not.toContain("createTable");
     expect(output).not.toContain('t.column("kind"');
+    const { diagnostics } = ts.transpileModule(output, { reportDiagnostics: true });
+    expect(diagnostics).toEqual([]);
   });
 
   it("still dumps the table normally when every column type is a valid native type", async () => {
@@ -177,7 +182,7 @@ describe("SchemaDumper raises on a column whose type is not a valid native type"
     const output = (
       await (await connection(validSource).createSchemaDumper({})).dump(new StringIO())
     ).string();
-    expect(output).not.toContain("# Could not dump table");
+    expect(output).not.toContain("// Could not dump table");
     expect(output).toContain(`await ctx.createTable("widgets"`);
     expect(output).toContain(`t.string("name"`);
   });

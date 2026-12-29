@@ -1456,6 +1456,11 @@ async function templateScope(
       `Pick<${instance}, Extract<import("@blazetrails/actionview").ControllerDelegate | "request", keyof ${instance}>>`,
     );
   }
+  if (controller === undefined && layout === undefined) {
+    view.push(
+      `(import("@blazetrails/actionview").ViewAssigns extends { ${JSON.stringify(prefix)}: infer A } ? A : unknown)`,
+    );
+  }
   const locals = new Map<string, Set<string>>();
   let modelClass: ViewShim["model"];
   const partial = /^_([a-z_]\w*)/u.exec(path.posix.basename(rel));

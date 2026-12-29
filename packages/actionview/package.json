@@ -48,6 +48,14 @@
     "@blazetrails/tse-compiler": "workspace:*",
     "@blazetrails/builder": "workspace:*"
   },
+  "peerDependencies": {
+    "@blazetrails/actionpack": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/actionpack": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",

@@ -42,7 +42,8 @@ export class BlogPostsController extends ApplicationController {
 
   // POST /admin/blog_posts
   async create(): Promise<void> {
-    this.adminBlogPost = new BlogPost(this._adminBlogPostParams());
+    this.adminBlogPost = new BlogPost();
+    await this.adminBlogPost.setAttributes(this._adminBlogPostParams());
 
     if (await this.adminBlogPost.save()) {
       await this.redirectTo(this.adminBlogPost, { notice: "Blog post was successfully created." });
@@ -127,7 +128,8 @@ export class BlogPostsController extends ApplicationController {
 
   // POST /admin/blog_posts
   async create(): Promise<void> {
-    this.adminBlogPost = new BlogPost(this._adminBlogPostParams());
+    this.adminBlogPost = new BlogPost();
+    await this.adminBlogPost.setAttributes(this._adminBlogPostParams());
 
     if (await this.adminBlogPost.save()) {
       await this.redirectTo(this.adminBlogPost, { notice: "Blog post was successfully created." });
@@ -214,7 +216,8 @@ export class BlogPostsController extends ApplicationController {
 
   // POST /admin/blog_posts
   async create(): Promise<void> {
-    this.adminBlogPost = new BlogPost(this._adminBlogPostParams());
+    this.adminBlogPost = new BlogPost();
+    await this.adminBlogPost.setAttributes(this._adminBlogPostParams());
 
     if (await this.adminBlogPost.save()) {
       await this.redirectTo(this.adminBlogPost, { notice: "Blog post was successfully created." });

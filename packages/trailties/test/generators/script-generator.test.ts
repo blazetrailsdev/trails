@@ -21,7 +21,7 @@ describe("ScriptGeneratorTest", () => {
   it("generate script", async () => {
     await t.runGenerator(["my_script"]);
 
-    await t.assertFile("script/my_script.ts", (script) => {
+    await t.assertFile("script/my-script.ts", (script) => {
       expect(script).toMatch(/"\.\.\/config\/environment\.ts"/);
     });
   });
@@ -29,7 +29,7 @@ describe("ScriptGeneratorTest", () => {
   it("generate script with folder", async () => {
     await t.runGenerator(["my_folder/my_script"]);
 
-    await t.assertFile("script/my_folder/my_script.ts", (script) => {
+    await t.assertFile("script/my-folder/my-script.ts", (script) => {
       expect(script).toMatch(/"\.\.\/\.\.\/config\/environment\.ts"/);
     });
   });

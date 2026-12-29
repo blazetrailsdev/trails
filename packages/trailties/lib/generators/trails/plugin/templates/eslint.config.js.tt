@@ -1,4 +1,39 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
-export default tseslint.config(js.configs.recommended, ...tseslint.configs.recommended);
+export default tseslint.config(
+  {
+    ignores: [
+      "**/.trails/",
+      "dist/",
+<% if (this.isWithDummyApp()) { -%>
+      "<%= this.dummyPath() %>/log/",
+      "<%= this.dummyPath() %>/public/",
+      "<%= this.dummyPath() %>/storage/",
+      "<%= this.dummyPath() %>/tmp/",
+<% } -%>
+      "node_modules/",
+    ],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    files: ["**/*.ts"],
+    languageOptions: {
+      parserOptions: {
+        projectService: { allowDefaultProject: ["*.config.ts"] },
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      // Report a promise nothing waits for: `this.authorize(post)` without `await`
+      "@typescript-eslint/no-floating-promises": "error",
+      // Report a promise used as a condition: `if (!policy(post).isEdit())` is never true.
+      // Trails awaits the async actions and callbacks you pass it, so those are allowed.
+      "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: false }],
+      // An included module is typed by an interface that has the class's name.
+      "@typescript-eslint/no-empty-object-type": ["error", { allowInterfaces: "always" }],
+      "@typescript-eslint/no-unsafe-declaration-merging": "off",
+    },
+  },
+);

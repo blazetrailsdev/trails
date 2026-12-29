@@ -298,22 +298,26 @@ function normalizeLiteralArg(
  */
 const KEBAB_IDENTIFIER = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
 
+/** A colon-separated task name, which a `rails_command` String names in the
+ *  spelling a user types: `active_storage:update` is `active-storage:update`. */
+const TASK_NAME = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)+$/;
+
 /** The TS arguments, with each kebab-case string standing at a positional
  *  Ruby Symbol of the same name, or at a segment of a path `join` of two or more
  *  (`Rails.root.join('tmp', 'letter_opener')`), respelled as the Ruby name.
  *  `Array#join` takes one argument, so its separator still compares exactly. */
 function kebabSpellings(callName: string, rubyRaw: string[], tsRaw: string[]): string[] {
-  const joinsPath = callName === "join" && rubyRaw.length > 1;
+  const namesTask = callName === "rails_command";
+  const readsString = namesTask || (callName === "join" && rubyRaw.length > 1);
+  const spelling = namesTask ? TASK_NAME : KEBAB_IDENTIFIER;
   return tsRaw.map((tsArg, i) => {
     const rubyArg = rubyRaw[i];
     if (rubyArg === undefined || !tsArg.startsWith("str:")) return tsArg;
-    const prefix = joinsPath && rubyArg.startsWith("str:") ? "str:" : "sym:";
+    const prefix = readsString && rubyArg.startsWith("str:") ? "str:" : "sym:";
     if (!rubyArg.startsWith(prefix)) return tsArg;
     const text = unescapeDescriptorText(tsArg.slice("str:".length));
     const name = unescapeDescriptorText(rubyArg.slice(prefix.length));
-    return KEBAB_IDENTIFIER.test(text) && text.replaceAll("-", "_") === name
-      ? `str:${name}`
-      : tsArg;
+    return spelling.test(text) && text.replaceAll("-", "_") === name ? `str:${name}` : tsArg;
   });
 }
 

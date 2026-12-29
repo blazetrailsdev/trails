@@ -1,6 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { hashAref, hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbInspect, rbProcCall } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { RackApp, RackEnv, RackHeaders, RackResponse } from "@blazetrails/rack";
 import { FEATURE_POLICY } from "../constants.js";
 import { ActionDispatch } from "../../namespaces.js";
@@ -307,12 +308,14 @@ export class PermissionsPolicy {
     if (typeof source === "string") return source;
     if (typeof source === "function") {
       if (context == null) {
-        throw new Error(`Missing context for the dynamic permissions policy source: ${source}`);
+        throw new RuntimeError(
+          `Missing context for the dynamic permissions policy source: ${rbInspect(source)}`,
+        );
       }
       const resolved = source(context);
       return this.applyMappings(wrap(resolved));
     }
-    throw new Error(`Unexpected permissions policy source: ${JSON.stringify(source)}`);
+    throw new RuntimeError(`Unexpected permissions policy source: ${rbInspect(source)}`);
   }
 }
 

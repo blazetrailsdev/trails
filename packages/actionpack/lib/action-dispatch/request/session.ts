@@ -19,9 +19,7 @@ const ENV_SESSION_KEY = "rack.session";
 const ENV_SESSION_OPTIONS_KEY = "rack.session.options";
 
 export class DisabledSessionError extends Error {
-  constructor(
-    message = "Your application has sessions disabled. To write to the session you must first configure a session store",
-  ) {
+  constructor(message?: string) {
     super(message);
     this.name = "DisabledSessionError";
   }
@@ -317,7 +315,9 @@ export class Session {
     if (this.isEnabled()) {
       if (!this.isLoaded()) await this.loadBang();
     } else {
-      throw new DisabledSessionError();
+      throw new DisabledSessionError(
+        "Your application has sessions disabled. To write to the session you must first configure a session store",
+      );
     }
   }
 

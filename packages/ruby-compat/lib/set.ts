@@ -6,7 +6,24 @@ import { rbEqual } from "./rb-equal.js";
 
 import { rbDeclareIvar, rbModName, rbObjClass, rbObjRespondTo, TopLevel } from "./object.js";
 
-const JsSet = globalThis.Set;
+interface JsSet<T> {
+  readonly size: number;
+  readonly [Symbol.toStringTag]: string;
+  add(value: T): this;
+  clear(): void;
+  delete(value: T): boolean;
+  has(value: T): boolean;
+  forEach(
+    callbackfn: (value: T, value2: T, set: globalThis.Set<T>) => void,
+    thisArg?: unknown,
+  ): void;
+  entries(): SetIterator<[T, T]>;
+  keys(): SetIterator<T>;
+  values(): SetIterator<T>;
+  [Symbol.iterator](): SetIterator<T>;
+}
+
+const JsSet: new <T>() => JsSet<T> = globalThis.Set;
 
 interface EachEntry<E> {
   eachEntry(block: (o: E) => void): unknown;

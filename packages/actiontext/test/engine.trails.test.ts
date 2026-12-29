@@ -20,8 +20,8 @@ describe("ActionText::Engine", () => {
       .bind(Engine.instance())
       .run({ config: { addAutoloadPathsToLoadPath: false } });
 
-    expect(await Trails.Generators!.findByNamespace("action_text:install")).toBe(InstallGenerator);
-    expect(await Trails.Generators!.findByNamespace("test_unit:install")).toBe(
+    expect(await Trails.Generators!.findByNamespace("action-text:install")).toBe(InstallGenerator);
+    expect(await Trails.Generators!.findByNamespace("test-unit:install")).toBe(
       TestUnitInstallGenerator,
     );
   });

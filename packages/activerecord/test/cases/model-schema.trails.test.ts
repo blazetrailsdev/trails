@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 import { Base } from "../../lib/index.js";
 
 import { fixtures } from "../support/use-fixtures.js";
@@ -164,5 +165,20 @@ describe("a sequence lookup in flight does not overwrite a later writer", () => 
     await pending;
 
     expect(Object.getOwnPropertyDescriptor(Post, "_sequenceName")!.value).toBeNull();
+  });
+});
+
+describe("table_name of a class whose class path is pending", () => {
+  it("answers nil for an abstract class", () => {
+    defineConstants([[() => ({}), "PendingRecord", "PendingEngine::PendingRecord"]]);
+    class PendingRecord extends Base {
+      static {
+        this.abstractClass = true;
+      }
+    }
+    class PendingBlob extends PendingRecord {}
+
+    expect(PendingRecord.tableName).toBeNull();
+    expect(PendingBlob.tableName).toBe("pending_blobs");
   });
 });

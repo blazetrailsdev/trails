@@ -5,7 +5,7 @@ import { STDIN, print } from "@blazetrails/ruby-compat/io";
 import { env as ENV, exit, stdout as $stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { ActionMailbox } from "../action-mailbox.js";
 
-await DSL.namespace("action_mailbox", async () => {
+await DSL.namespace("action-mailbox", async () => {
   await DSL.namespace("ingress", async () => {
     DSL.task(
       "environment",
@@ -19,7 +19,7 @@ await DSL.namespace("action_mailbox", async () => {
       "Relay an inbound email from Exim to Action Mailbox (URL and INGRESS_PASSWORD required)",
     );
     DSL.task(
-      { exim: "action_mailbox:ingress:environment" },
+      { exim: "action-mailbox:ingress:environment" },
       block(async () => {
         const [url, password] = [ENV["URL"], ENV["INGRESS_PASSWORD"]];
 
@@ -47,7 +47,7 @@ await DSL.namespace("action_mailbox", async () => {
       "Relay an inbound email from Postfix to Action Mailbox (URL and INGRESS_PASSWORD required)",
     );
     DSL.task(
-      { postfix: "action_mailbox:ingress:environment" },
+      { postfix: "action-mailbox:ingress:environment" },
       block(async () => {
         const [url, password] = [ENV["URL"], ENV["INGRESS_PASSWORD"]];
 
@@ -68,7 +68,7 @@ await DSL.namespace("action_mailbox", async () => {
       "Relay an inbound email from Qmail to Action Mailbox (URL and INGRESS_PASSWORD required)",
     );
     DSL.task(
-      { qmail: "action_mailbox:ingress:environment" },
+      { qmail: "action-mailbox:ingress:environment" },
       block(async () => {
         const [url, password] = [ENV["URL"], ENV["INGRESS_PASSWORD"]];
 

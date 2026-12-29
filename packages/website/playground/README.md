@@ -7,7 +7,8 @@ Edit a file and the app restarts with the change.
 
 Around that loop the page has:
 
-- **Files**: create, rename and delete files. A new model, controller or migration starts from a
+- **Files**: create, rename and delete files; a deleted file can be brought back with **Undo** for
+  ten seconds. A new model, controller or migration starts from a
   skeleton, and a migration waits for Restart, so a half-written one never runs
 - **Errors where you look**: a syntax error names its file and line over the preview, in the file
   tree and in the editor's gutter; a view that does not compile is marked the same way on its own

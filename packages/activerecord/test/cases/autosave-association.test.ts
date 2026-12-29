@@ -1998,8 +1998,8 @@ describe("TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAt
     assertNotPredicate(await tuningPegInvalid.isValid(), (v) => v);
     assertPredicate(await tuningPegValid.isValid(), (v) => v);
     assertNotPredicate(await guitar.isValid(), (v) => v);
-    expect(guitar.errors.get("tuning_pegs[1].pitch")).toEqual(["is not a number"]);
-    expect(guitar.errors.get("tuning_pegs.pitch")).not.toEqual(["is not a number"]);
+    expect(guitar.errors.get("tuningPegs[1].pitch")).toEqual(["is not a number"]);
+    expect(guitar.errors.get("tuningPegs.pitch")).not.toEqual(["is not a number"]);
   });
 
   function makeIndexedHasMany(opts: { indexErrors?: boolean } = {}) {
@@ -2062,10 +2062,10 @@ describe("TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAt
     assertNotPredicate(await tuningPegInvalid.isValid(), (v) => v);
     assertPredicate(await tuningPegValid.isValid(), (v) => v);
     assertNotPredicate(await guitar.isValid(), (v) => v);
-    expect(guitar.errors.details.get(Symbol.for("tuning_pegs[1].pitch"))).toEqual([
+    expect(guitar.errors.details.get(Symbol.for("tuningPegs[1].pitch"))).toEqual([
       { error: ":not_a_number", value: null },
     ]);
-    expect(guitar.errors.details.get(Symbol.for("tuning_pegs.pitch")) ?? []).toEqual([]);
+    expect(guitar.errors.details.get(Symbol.for("tuningPegs.pitch")) ?? []).toEqual([]);
   });
   it("errors details with error on base should be indexed when passed as array", async () => {
     const reference = class extends Base {

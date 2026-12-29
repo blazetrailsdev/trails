@@ -1,7 +1,7 @@
 <% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
 import "<%= "../".repeat(namespaceDirs.length + this.classPathParts.length + 1) %>test-helper<%= this.ext() %>";
 import { describe, expect, it } from "vitest";
-import { ActionMailer, type MessageDelivery } from "@blazetrails/actionmailer";
+import { ActionMailer } from "@blazetrails/actionmailer";
 <% const owner = this.className().split("::").slice(0, -1).join("::"); -%>
 <% if (owner !== "") { -%>
 import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -10,7 +10,7 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 <% if (owner === "") { -%>
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 <% } -%>
-import { <%= this.className().split("::").pop() %>Mailer } from "<%= "../".repeat(namespaceDirs.length + this.classPathParts.length + 2) %>app/mailers/<%= [...namespaceDirs, ...this.classPathParts].map((p) => p + "/").join("") %><%= ActiveSupport.Inflector.dasherize(this.fileName) %>-mailer<%= this.ext() %>";
+import { <%= this.className().split("::").pop() %>Mailer } from "<%= "../".repeat(namespaceDirs.length + this.classPathParts.length + 2) %>app/mailers/<%= [...namespaceDirs, ...this.classPathParts].map((p) => ActiveSupport.Inflector.dasherize(p) + "/").join("") %><%= ActiveSupport.Inflector.dasherize(this.fileName) %>-mailer<%= this.ext() %>";
 
 <% this.moduleNamespacing(() => { -%>
 export class <%= this.className().split("::").pop() %>MailerTest extends ActionMailer.TestCase {
@@ -26,7 +26,7 @@ describe("<%= this.className() %>MailerTest", () => {
 
 <% } -%>
   it("<%= action %>", async () => {
-    const mail = await (<%= this.className().split("::").pop() %>Mailer as unknown as Record<string, () => MessageDelivery>).<%= action %>().message();
+    const mail = await <%= this.className().split("::").pop() %>Mailer.<%= action %>().message();
     expect(mail.subject()).toBe(<%= JSON.stringify(ActiveSupport.Inflector.humanize(action)) %>);
     expect(Array.from(mail.to() as string[])).toEqual(["to@example.org"]);
     expect(Array.from(mail.from() as string[])).toEqual(["from@example.com"]);

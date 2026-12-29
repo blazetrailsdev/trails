@@ -16,10 +16,10 @@ export class TestUnitRailtie extends Trailtie {
 
     this.config.appGenerators((g) => {
       const c = g as unknown as GeneratorsDsl;
-      c.testFramework("test_unit", { fixture: true, fixtureReplacement: null });
+      c.testFramework("test-unit", { fixture: true, fixtureReplacement: null });
 
-      c.integrationTool("test_unit");
-      c.systemTests("test_unit");
+      c.integrationTool("test-unit");
+      c.systemTests("test-unit");
     });
 
     this.initializer("test_unit.line_filtering", () => {

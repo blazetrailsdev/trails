@@ -1,5 +1,7 @@
 import "../../../constants.trails-devcontainer-devcontainer-generator.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
+import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { toYaml } from "@blazetrails/ruby-compat/yaml";
 import { Base, type GeneratorOptions, type GeneratorConfig } from "../../base.js";
 import { Database, DATABASES, type DatabaseName } from "../../database.js";
@@ -19,7 +21,6 @@ export interface DevcontainerGeneratorOptions extends GeneratorOptions {
   dev?: boolean;
   kamal?: boolean;
   sqliteDriver?: SqliteDriver;
-  nodeVersion?: string;
 }
 
 type ResolvedOptions = Required<
@@ -109,7 +110,6 @@ export class DevcontainerGenerator extends Base {
       dev,
       kamal,
       sqliteDriver: this.options.sqliteDriver ?? "better-sqlite3",
-      nodeVersion: this.options.nodeVersion ?? "26.13.0",
     };
     this.database = Database.build(database);
   }
@@ -147,6 +147,11 @@ export class DevcontainerGenerator extends Base {
   /** @internal */
   private isDevcontainer(): boolean {
     return true;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  private async nodeVersion(): Promise<string> {
+    return env.NODE_VERSION ?? /\d+\.\d+\.\d+/.exec(await rbFBackquote("node --version"))![0];
   }
 
   /** @internal */

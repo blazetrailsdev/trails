@@ -242,7 +242,11 @@ export function stiClassFor(modelClass: typeof Base, typeName: string): typeof B
     if (!(cause instanceof NameError)) throw cause;
     throw new SubclassNotFound(
       `The single-table inheritance mechanism failed to locate the subclass: '${typeName}'. ` +
-        `This error is raised because the column '${modelClass.inheritanceColumn}' is reserved for storing the class in case of inheritance.`,
+        `This error is raised because the column '${modelClass.inheritanceColumn}' is reserved for storing the class in case of inheritance. ` +
+        "Please rename this column if you didn't intend it to be used for storing the inheritance class " +
+        `or overwrite ${rbModName(modelClass)}.inheritanceColumn to use another column for that information. ` +
+        `If you wish to disable single-table inheritance for ${rbModName(modelClass)} set ` +
+        `${rbModName(modelClass)}.inheritanceColumn to nil`,
       { cause },
     );
   }

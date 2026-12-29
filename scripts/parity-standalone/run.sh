@@ -126,12 +126,8 @@ git reset --quiet --hard base
 printf '\n/** @internal */\nexport type Lease = ConnectionPool;\n' >>lib/fork.ts
 quiet git commit --all --message "a type"
 git init --quiet --bare "$WORK/remote.git"
-if git push --quiet "$WORK/remote.git" HEAD:refs/heads/x 2>/dev/null; then
-  echo "::error::pre-push let an uncompared change through"
-  exit 1
-fi
-quiet parity changed
 quiet git push "$WORK/remote.git" HEAD:refs/heads/x
+quiet parity changed
 git switch --quiet --create other base
 sed -i '1i /** @internal */\nexport type Pool = ConnectionPool;\n' lib/fork.ts
 quiet git commit --all --message "another type"

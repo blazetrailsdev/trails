@@ -575,7 +575,7 @@ export interface Runner {
   head(path: string, options?: IntegrationRequestOptions): Promise<number>;
   delete(path: string, options?: IntegrationRequestOptions): Promise<number>;
   readonly cookies: CookieJar;
-  assigns(key?: string | symbol): never;
+  assigns(key?: string | null): unknown;
   followRedirectBang(options?: IntegrationRequestOptions): Promise<number | null>;
   openSession(block?: (session: this) => void): this;
   /** @internal */

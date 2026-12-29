@@ -16,7 +16,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 26.13.0
+          node-version: <%= await this.nodeVersion() %>
 
       - name: Install packages
         run: npm install -g corepack && corepack enable && pnpm install
@@ -55,7 +55,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 26.13.0
+          node-version: <%= await this.nodeVersion() %>
 
       - name: Install packages
         run: npm install -g corepack && corepack enable && pnpm install

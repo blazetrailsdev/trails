@@ -8463,6 +8463,7 @@ function isOwnIvarRead(conditional: ts.ConditionalExpression): boolean {
 function extractSkeleton(node: ts.Node | undefined): string[] | undefined {
   if (!node) return undefined;
   const tokens: string[] = [];
+  const locals = new Map<string, ts.Expression>();
   const visit = (n: ts.Node): void => {
     switch (n.kind) {
       case ts.SyntaxKind.ConditionalExpression: {
@@ -8589,6 +8590,11 @@ function extractSkeleton(node: ts.Node | undefined): string[] | undefined {
       case ts.SyntaxKind.CatchClause:
         visitCatchClause(n as ts.CatchClause);
         return;
+      case ts.SyntaxKind.VariableDeclaration: {
+        const { name, initializer } = n as ts.VariableDeclaration;
+        if (ts.isIdentifier(name) && initializer) locals.set(name.text, initializer);
+        break;
+      }
       case ts.SyntaxKind.ThrowStatement: {
         // The thrown class, as extract-ruby-api.rb#skeleton_raise_class carries
         // it for `raise Foo, "m"` / `raise Foo.new("m")` — the LAST segment of
@@ -8605,7 +8611,7 @@ function extractSkeleton(node: ts.Node | undefined): string[] | undefined {
               : undefined
           : undefined;
         tokens.push(cls === undefined ? "throw" : `throw:${cls}`);
-        tokens.push(...thrownMessages(thrown));
+        tokens.push(...thrownMessages(thrown, [], locals));
         break;
       }
       case ts.SyntaxKind.NewExpression: {
@@ -8695,14 +8701,28 @@ function extractSkeleton(node: ts.Node | undefined): string[] | undefined {
   return tokens.length === 0 ? undefined : tokens;
 }
 
-function thrownMessages(thrown: ts.Expression, more: readonly ts.Expression[] = []): string[] {
+/** The messages a `throw` names, read through a local and through `Klass.build("m")`. */
+function thrownMessages(
+  thrown: ts.Expression,
+  more: readonly ts.Expression[],
+  locals: ReadonlyMap<string, ts.Expression>,
+): string[] {
+  const local = ts.isIdentifier(thrown) ? locals.get(thrown.text) : undefined;
+  if (local) return thrownMessages(local, more, new Map());
   if (
     ts.isCallExpression(thrown) &&
     /^(excSetupMessage|rbMakeException)$/.test(thrown.expression.getText())
   )
-    return thrownMessages(thrown.arguments[0], thrown.arguments.slice(1));
-  if (!ts.isNewExpression(thrown)) return [];
-  const cls = thrown.expression.getText().split(".").at(-1);
+    return thrownMessages(thrown.arguments[0], thrown.arguments.slice(1), locals);
+  const built =
+    ts.isCallExpression(thrown) &&
+    ts.isPropertyAccessExpression(thrown.expression) &&
+    /^([A-Z]\w*\.)*[A-Z]\w*$/.test(thrown.expression.expression.getText());
+  if (!built && !ts.isNewExpression(thrown)) return [];
+  const callee = built
+    ? (thrown.expression as ts.PropertyAccessExpression).expression
+    : thrown.expression;
+  const cls = callee.getText().split(".").at(-1);
   return [...(thrown.arguments ?? []), ...more].flatMap((arg) => {
     const parts = (messageParts(arg) ?? []).map((part) => part ?? "\0");
     const fragments = parts

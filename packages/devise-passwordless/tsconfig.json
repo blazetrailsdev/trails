@@ -13,6 +13,7 @@
     { "path": "../date" },
     { "path": "../globalid" },
     { "path": "../actionpack" },
+    { "path": "../actionview" },
     { "path": "../thor" },
     { "path": "../trailties" },
     { "path": "../warden" },

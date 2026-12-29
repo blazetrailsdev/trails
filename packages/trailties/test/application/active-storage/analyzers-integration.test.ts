@@ -34,7 +34,7 @@ describe("ApplicationTests::ActiveStorageEngineTest", { timeout: 300_000 }, () =
     await t.beforeSetup();
     await t.buildApp();
 
-    await t.trails("active_storage:install");
+    await t.trails("active-storage:install");
 
     await t.trails("generate", "model", "user", "name:string", "avatar:attachment");
     await t.trails("db:migrate");

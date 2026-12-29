@@ -1,6 +1,6 @@
 import { Gem } from "@blazetrails/ruby-compat/gem";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { spawnSync } from "node:child_process";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,6 +32,38 @@ describe("AppGenerator (trails-only)", () => {
     FileUtils.rmRf(tmpDir);
   });
 
+  it("bootstraps a --dev app in the app's own directory, on the checkout's packages", async () => {
+    const generator = new AppGenerator(
+      ["my-app"],
+      { dev: true, skipHotwire: true, skipSolid: true },
+      { destinationRoot: tmpDir },
+    );
+    const app = File.join(tmpDir, "my-app");
+    const commands: string[] = [];
+    generator.installCommand = async (command: string) => {
+      commands.push(command);
+      const { dependencies } = JSON.parse(File.read(File.join(app, "package.json"))) as {
+        dependencies: Record<string, string>;
+      };
+      expect(Object.keys(dependencies)).toEqual(
+        expect.arrayContaining(["@blazetrails/trailties", "@blazetrails/thor"]),
+      );
+      const workspace = File.read(File.join(app, "pnpm-workspace.yaml"));
+      const checkout = Generators.TRAILS_DEV_PATH;
+      expect(workspace).toContain(`"@blazetrails/thor": "link:${checkout}/packages/thor"`);
+      expect(workspace).toContain(`"vitest": "link:${checkout}/node_modules/vitest"`);
+    };
+    const exit = vi.spyOn(getProcessAdapter(), "exit").mockImplementation(() => {
+      throw new RangeError("exit");
+    });
+    try {
+      await expect(generator.invokeAll()).rejects.toThrow("exit");
+    } finally {
+      exit.mockRestore();
+    }
+    expect(commands).toEqual(["install", `exec trails new ${File.realpath(app)}`]);
+  });
+
   it("sourceRoot names the existing templates directory", async () => {
     const root = (await AppGenerator.sourceRoot()) as string;
     expect(root.endsWith("/generators/trails/app/templates")).toBe(true);
@@ -52,6 +84,12 @@ describe("AppGenerator (trails-only)", () => {
       ).dependencies;
     };
     expect(await dependencies("with-storage", {})).toHaveProperty("@blazetrails/image-processing");
+    const { dependencies: backends } = JSON.parse(
+      await File.readAsync(
+        File.join(import.meta.dirname, "../../../image-processing/package.json"),
+      ),
+    ) as { dependencies: Record<string, string> };
+    expect(backends).toHaveProperty("wasm-vips");
     expect(await dependencies("without-storage", { skipActiveStorage: true })).not.toHaveProperty(
       "@blazetrails/image-processing",
     );
@@ -195,7 +233,7 @@ describe("AppGenerator (trails-only)", () => {
       const dockerfile = await File.readAsync(File.join(root, "my-app/Dockerfile"));
       expect(dockerfile).toContain(`ARG PNPM_VERSION=${version}\n${install}\n`);
       expect(dockerfile).toContain(
-        "COPY package.json pnpm-lock.yaml ./\nRUN pnpm install --frozen-lockfile\n",
+        "COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./\nRUN pnpm install --frozen-lockfile\n",
       );
     }
   });
@@ -240,6 +278,107 @@ describe("AppGenerator (trails-only)", () => {
     const read = (file: string) => File.readAsync(File.join(tmpDir, "my-app", file));
     expect(await read(".node-version")).toBe("1.2.3\n");
     expect(await read("Dockerfile")).toContain("ARG NODE_VERSION=1.2.3\n");
+  });
+
+  it("installs the CI packages in both test jobs, and has no step without one", async () => {
+    const ci = async (name: string, options: object) => {
+      await new AppGenerator(
+        [name],
+        { skipInstall: true, ...options },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+      return File.readAsync(File.join(tmpDir, name, ".github/workflows/ci.yml"));
+    };
+    const step = (packages: string) =>
+      `    steps:\n      - name: Install packages\n        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y ${packages}\n\n      - name: Checkout code\n`;
+    const postgres = await ci("with-packages", { database: "postgresql" });
+    expect(postgres.split(step("libpq-dev libvips node-gyp"))).toHaveLength(3);
+    const bare = await ci("without-packages", { skipActiveRecord: true, javascript: "bun" });
+    expect(bare).not.toContain("Install packages");
+  });
+
+  it("converts Windows line endings in the Dockerfile where a bin file has them", async () => {
+    const generate = () =>
+      new AppGenerator(
+        ["my-app"],
+        { skipInstall: true, force: true },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+    const dockerfile = () => File.readAsync(File.join(tmpDir, "my-app/Dockerfile"));
+    await generate();
+    expect(await dockerfile()).not.toContain("# Adjust binfiles");
+    File.write(File.join(tmpDir, "my-app/bin/extra"), "#!/usr/bin/env node\r\n");
+    process.chdir(startDir);
+    await generate();
+    expect(await dockerfile()).toContain(
+      '# Adjust binfiles to be executable on Linux\nRUN sed -i "s/\\r$//g" bin/*\n',
+    );
+  });
+
+  it("stops the commands bin/dev started, not only their shells", { timeout: 60_000 }, async () => {
+    await new AppGenerator(
+      ["my-app"],
+      { skipInstall: true },
+      { destinationRoot: tmpDir },
+    ).invokeAll();
+    const app = File.join(tmpDir, "my-app");
+    const command = (name: string) =>
+      `node -e "require('fs').writeFileSync('${name}.pid', String(process.pid)); setInterval(() => {}, 1000)" ; true`;
+    const alive = (pid: number) => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    const until = async (done: () => boolean) => {
+      for (let i = 0; i < 400 && !done(); i++) await new Promise((r) => setTimeout(r, 50));
+    };
+    const pidOf = (name: string) => {
+      const file = File.join(app, `${name}.pid`);
+      return File.isExist(file) ? Number(File.read(file)) : 0;
+    };
+
+    for (const stop of ["SIGINT", "SIGTERM", "a command exits"] as const) {
+      File.write(
+        File.join(app, "Procfile.dev"),
+        `one: ${command("one")}\ntwo: ${command("two")}\n`,
+      );
+      FileUtils.rmF([File.join(app, "one.pid"), File.join(app, "two.pid")]);
+      const dev = spawn("node", ["bin/dev"], { cwd: app, stdio: "ignore" });
+      const exited = new Promise((resolve) => dev.on("exit", resolve));
+      await until(() => pidOf("one") > 0 && pidOf("two") > 0);
+      const pids = [pidOf("one"), pidOf("two")];
+      expect(pids.every(alive)).toBe(true);
+      try {
+        if (stop === "a command exits") process.kill(pids[0], "SIGKILL");
+        else dev.kill(stop);
+        await exited;
+        await until(() => !pids.some(alive));
+        expect(pids.map(alive)).toEqual([false, false]);
+      } finally {
+        for (const pid of pids) if (alive(pid)) process.kill(pid, "SIGKILL");
+        dev.kill("SIGKILL");
+      }
+    }
+  });
+
+  it("imports config by a relative specifier from bin/trails and bin/ci", async () => {
+    await new AppGenerator(
+      ["my-app"],
+      { skipInstall: true },
+      { destinationRoot: tmpDir },
+    ).invokeAll();
+    const read = (file: string) => File.readAsync(File.join(tmpDir, "my-app", file));
+    expect(await read("bin/trails")).toContain("await import(`../config/boot${ext}`);");
+    const ci = File.join(tmpDir, "my-app/config/ci.ts");
+    await File.writeAsync(File.join(tmpDir, "my-app/config/boot.ts"), "console.log('boot');\n");
+    await File.writeAsync(ci, "console.log('ci');\n");
+    const run = spawnSync("node", ["bin/ci"], {
+      cwd: File.join(tmpDir, "my-app"),
+      encoding: "utf8",
+    });
+    expect(run.stdout).toBe("boot\nci\n");
   });
 
   it("writes a Dockerfile whose runtime stage runs the compiled server without dev dependencies", async () => {

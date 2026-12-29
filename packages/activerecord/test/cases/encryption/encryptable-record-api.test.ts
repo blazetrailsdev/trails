@@ -17,7 +17,6 @@ import {
   assertCiphertextDecryptsTo,
   Encryption,
 } from "./helper.js";
-import { Scheme } from "../../../lib/encryption/scheme.js";
 import type { EncryptedAttributeType } from "../../../lib/encryption/encrypted-attribute-type.js";
 import { fixtures } from "../../support/use-fixtures.js";
 
@@ -173,10 +172,9 @@ describe("ActiveRecord::Encryption::EncryptableRecordApiTest", () => {
 
   it("encrypt attributes encrypted with a previous encryption scheme", async () => {
     const prevKeyProvider = makeKeyProvider("prev-key-for-encryption-test-32b!!");
-    const prevScheme = new Scheme({ keyProvider: prevKeyProvider });
 
     await freshAdapter();
-    const Author = makeEncryptedAuthorWithPreviousSchemes([prevScheme]);
+    const Author = makeEncryptedAuthorWithPreviousSchemes([{ keyProvider: prevKeyProvider }]);
 
     const author = await Author.create({ name: "david" });
 

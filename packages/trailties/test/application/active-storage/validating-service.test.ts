@@ -23,7 +23,7 @@ describe("ApplicationTests::ValidatingServiceTest", { timeout: 600_000 }, () => 
 
   // PERMANENT-SKIP: packages/trailties/CLAUDE.md, "The application loader is Zeitwerk (`Rails.autoloaders`)".
   it.skip("boot application with model using active storage should not load active storage blob", async () => {
-    await t.trails("active_storage:install");
+    await t.trails("active-storage:install");
 
     await t.trails("generate", "model", "user", "name:string", "avatar:attachment");
     await t.trails("db:migrate");

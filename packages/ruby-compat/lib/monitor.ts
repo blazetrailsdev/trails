@@ -329,6 +329,32 @@ Object.assign(Monitor.prototype, {
 });
 
 /**
+ * `monitor_wait_for_cond` (`vendor/ruby/v3.3.11/ext/monitor/monitor.c:200`):
+ * gives the monitor up, runs the wait, and takes the monitor back with the same
+ * entries before it answers.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export async function monitorWaitForCond(this: object, wait: () => Promise<void>): Promise<void> {
+  const data = monData(this);
+  const owner = currentOwner(data);
+  if (topOwner(data) !== owner) throw new ThreadError("current thread not owner");
+  const thread = Thread.current();
+  let index = data.entries.length;
+  while (index > 0 && data.entries[index - 1].thread === thread) index -= 1;
+  const parent = data.entries[index - 1]?.owner ?? null;
+  const held = data.entries.splice(index);
+  wakeWaiter(data);
+  try {
+    await wait();
+  } finally {
+    await acquire(data, parent, ...held);
+    wakeWaiter(data);
+  }
+}
+
+/**
  * @noRailsEquivalent PERMANENT — Ruby stdlib `MonitorMixin::ConditionVariable`
  * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:98`).
  */
@@ -353,16 +379,7 @@ export class MonitorConditionVariable {
    * (`vendor/ruby/v3.3.11/ext/monitor/lib/monitor.rb:105`, `monitor_wait_for_cond`, `ext/monitor/monitor.c:200`).
    */
   async wait(timeout: number | null = null): Promise<void> {
-    const data = monData(this.#monitor);
-    const owner = currentOwner(data);
-    if (topOwner(data) !== owner) throw new ThreadError("current thread not owner");
-    const thread = Thread.current();
-    let index = data.entries.length;
-    while (index > 0 && data.entries[index - 1].thread === thread) index -= 1;
-    const parent = data.entries[index - 1]?.owner ?? null;
-    const held = data.entries.splice(index);
-    wakeWaiter(data);
-    try {
+    await monitorWaitForCond.call(this.#monitor, async () => {
       const signaled = Thread.blockingRegion<void>((resolve) => {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const wake = () => {
@@ -385,10 +402,7 @@ export class MonitorConditionVariable {
       });
       const adapter = getAsyncContext();
       await (adapter.blocking ? adapter.blocking(signaled) : signaled);
-    } finally {
-      await acquire(data, parent, ...held);
-      wakeWaiter(data);
-    }
+    });
   }
 
   /**

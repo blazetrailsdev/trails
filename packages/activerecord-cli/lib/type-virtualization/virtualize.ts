@@ -3,6 +3,7 @@ import {
   walk,
   findIncludeCalls,
   isActiveRecordBaseFile,
+  mailerActions,
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
@@ -31,6 +32,7 @@ export interface VirtualizeResult {
 }
 
 export interface VirtualizeOptions extends WalkOptions {
+  isMailerClass?: WalkOptions["isModelClass"];
   prependImports?: readonly string[];
   schemaColumnsByTable?: Readonly<
     Record<string, Readonly<Record<string, import("./synthesize.js").SchemaColumnValue>>>
@@ -263,6 +265,23 @@ export function virtualize(
         lineCount: interfaceLines.length + 3,
       });
     }
+  }
+
+  for (const info of options.isMailerClass
+    ? walk(sf, { isModelClass: options.isMailerClass })
+    : []) {
+    const actions = mailerActions(info);
+    if (info.openBracePos < 0 || actions.length === 0) continue;
+    const lines = actions.map(
+      (name) =>
+        `  declare static ${name}: { ${name}(...args: Parameters<${info.name}["${name}"]>): import("@blazetrails/actionmailer").MessageDelivery }["${name}"];`,
+    );
+    edits.push({
+      pos: info.openBracePos,
+      text: "\n" + lines.join("\n") + "\n",
+      originalLine: sf.getLineAndCharacterOfPosition(info.openBracePos).line,
+      lineCount: lines.length + 1,
+    });
   }
 
   if (relationScopeLines.length > 0) {

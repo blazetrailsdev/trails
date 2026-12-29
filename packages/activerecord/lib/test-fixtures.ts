@@ -551,7 +551,7 @@ Concern.included.call(TestFixtures, null, function (this: TestCaseClass) {
         if (value !== undefined || typeof prop === "symbol" || Reflect.has(target, prop)) {
           return value;
         }
-        if (receiver.respondToMissing(prop)) {
+        if (receiver.respondToMissing(prop) || respondToMissing.call(receiver, prop)) {
           return (...args: unknown[]) => receiver.methodMissing(prop, ...args);
         }
         return value;

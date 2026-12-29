@@ -100,7 +100,7 @@ import {
 } from "./callbacks.js";
 import {
   type PermittedAttributes,
-  assertAssignedSynchronously,
+  assignSynchronously,
   type DirtyOptions,
 } from "@blazetrails/activemodel";
 import * as Inheritance from "./inheritance.js";
@@ -1236,17 +1236,15 @@ export class Base extends Model {
     super(null);
 
     const ivars = this as Record<string, unknown>;
-    if (!allocating && isModuleIncluded(new.target, TopLevel.Devise?.Models.Confirmable)) {
+    const { Devise } = TopLevel as DeviseConstant;
+    if (!allocating && isModuleIncluded(new.target, Devise?.Models?.Confirmable)) {
       ivars._bypassConfirmationPostpone = false;
       ivars._skipReconfirmationInCallback = false;
       ivars._reconfirmationRequired = false;
       ivars._skipConfirmationNotification = false;
       ivars._rawConfirmationToken = null;
     }
-    if (
-      !allocating &&
-      isModuleIncluded(new.target, TopLevel.Devise?.Models.DatabaseAuthenticatable)
-    ) {
+    if (!allocating && isModuleIncluded(new.target, Devise?.Models?.DatabaseAuthenticatable)) {
       ivars._skipEmailChangedNotification = false;
       ivars._skipPasswordChangeNotification = false;
     }
@@ -2301,7 +2299,7 @@ for (const [name, fn] of [
       return _attributes.call(this);
     },
     set(this: Base, attrs: Record<string, unknown>) {
-      assertAssignedSynchronously(this.setAttributes(attrs), "attributes=");
+      assignSynchronously(this, "attributes=", () => this.setAttributes(attrs));
     },
     configurable: true,
     enumerable: false,
@@ -2323,11 +2321,9 @@ Table.engine = {
   },
 };
 
-declare module "@blazetrails/ruby-compat/object" {
-  interface TopLevelConstants {
-    Devise?: { Models: { Confirmable?: object; DatabaseAuthenticatable?: object } };
-  }
-}
+type DeviseConstant = {
+  Devise?: { Models?: { Confirmable?: object; DatabaseAuthenticatable?: object } };
+};
 
 declare module "@blazetrails/activemodel/model.js" {
   interface StateMachineIntegrations {

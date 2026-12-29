@@ -6,6 +6,7 @@ import {
   hashAset,
   hashDelete,
   hashReplace,
+  keys,
   merge,
   transformValues,
   transformValuesBang,
@@ -378,13 +379,13 @@ export {
 } from "./core-ext/hash/indifferent-access.js";
 
 export function assertValidKeys(
-  obj: AnyObject,
+  obj: AnyObject | Map<unknown, unknown>,
   ...validKeys: (string | readonly string[])[]
 ): void {
   validKeys = validKeys.flat(Infinity);
   const inspect = (key: string): string =>
     /^[a-zA-Z_][a-zA-Z0-9_]*[?!=]?$/.test(key) ? `:${key}` : `:${JSON.stringify(key)}`;
-  for (const key of Object.keys(obj)) {
+  for (const key of keys(obj as Map<unknown, unknown>) as string[]) {
     if (!validKeys.includes(key)) {
       throw new ArgumentError(
         `Unknown key: ${inspect(key)}. Valid keys are: ${(validKeys as string[]).map(inspect).join(", ")}`,

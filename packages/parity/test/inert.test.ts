@@ -3,9 +3,8 @@ import { execFileSync } from "child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import * as path from "path";
-import { isCurrent, passedUnits, plan, steps } from "../lib/changed.js";
+import { changedPackages, isCurrent, passedUnits, plan, steps } from "../lib/changed.js";
 import { changesBetween, isInert } from "../lib/inert.js";
-import { comparedPackages } from "../lib/pre-push.js";
 
 const FILE = "packages/thor/lib/thor.ts";
 const inert = (before: string, after: string, file = FILE) => isInert(file, before, after);
@@ -162,16 +161,16 @@ describe("changesBetween", () => {
     expect(schedule.first.map((s) => s.label)).toEqual(["reasons", "legacy"]);
     expect([...schedule.units, ...schedule.last]).toEqual([]);
     const seen = files.filter((f) => !inert.has(f));
-    expect(comparedPackages(seen, enrolled)).toEqual([]);
+    expect(changedPackages(seen)).toEqual([]);
   });
 
   it("holds a recorded pass over an inert edit to a shared package, and drops it on a code edit", () => {
     const base = tree({ [FILE]: "f();\n", [AS]: "// a\nf();\n" });
     const inputs = ["packages/thor/lib", "packages/activesupport"];
     const ran = changesBetween(base, tree({ [FILE]: "g();\n" }), repo);
-    const entry = { dirs: [], inputs: objects(ran.tree, inputs), passed: true };
+    const entry = { inputs: objects(ran.tree, inputs), passed: true };
     const p = plan(ran.files, enrolled, ran.inert);
-    const result = { failed: [], units: { thor: entry } };
+    const result = { units: { thor: entry } };
 
     const inertEdit = changesBetween(base, tree({ [AS]: "// b\nf();\n" }), repo);
     expect([...passedUnits(p, result, inertEdit.tree, false, objects)]).toEqual(["thor"]);
@@ -184,9 +183,9 @@ describe("changesBetween", () => {
     const inputs = ["packages/thor/lib", "packages/activesupport"];
     const ran = changesBetween(base, tree({ [FILE]: "// a\ng();\n", [AS]: "// a\ng();\n" }), repo);
     expect(ran.inert.size).toBe(0);
-    const entry = { dirs: [], inputs: objects(ran.tree, inputs), passed: true };
+    const entry = { inputs: objects(ran.tree, inputs), passed: true };
     const p = plan(ran.files, enrolled, ran.inert);
-    const result = { failed: [], units: { thor: entry } };
+    const result = { units: { thor: entry } };
 
     const commentEdit = changesBetween(
       base,
@@ -205,7 +204,7 @@ describe("changesBetween", () => {
     const base = tree({ [FILE]: "f();\n" });
     const inputs = ["packages/thor/lib"];
     const ran = changesBetween(base, tree({ [ADDED]: "// a\ng();\n" }), repo);
-    const entry = { dirs: [], inputs: objects(ran.tree, inputs), passed: true };
+    const entry = { inputs: objects(ran.tree, inputs), passed: true };
     const commentEdit = changesBetween(base, tree({ [ADDED]: "// b\ng();\n" }), repo);
     expect(isCurrent(entry, commentEdit.tree, objects)).toBe(true);
     const codeEdit = changesBetween(base, tree({ [ADDED]: "// b\nh();\n" }), repo);
@@ -224,12 +223,7 @@ describe("changesBetween", () => {
     const now = tree({ [GEM]: gem(1, "null"), [PKG]: '{\n  "version": "0.1.1"\n}\n' });
     const bump = changesBetween(base, now, repo);
     expect([...bump.inert].sort()).toEqual([GEM, PKG]);
-    expect(
-      comparedPackages(
-        bump.files.filter((f) => !bump.inert.has(f)),
-        new Set(["trailties"]),
-      ),
-    ).toEqual([]);
+    expect(changedPackages(bump.files.filter((f) => !bump.inert.has(f)))).toEqual([]);
     const edit = changesBetween(base, tree({ [GEM]: gem(1, "null") + "f();\n" }), repo);
     expect(edit.inert.has(GEM)).toBe(false);
   });

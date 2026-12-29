@@ -215,7 +215,7 @@ export class DatabaseConfigurations {
     if (typeof config === "object" && config !== null && !Array.isArray(config))
       return this.buildDbConfigFromHash(envName, name, { ...config });
     throw new InvalidConfigurationError(
-      `'{ ${envName} => ${String(config)} }' is not a valid configuration. Expected a URL string or a Hash.`,
+      `'{ ${envName} => ${toS(config)} }' is not a valid configuration. Expected '${toS(config)}' to be a URL string or a Hash.`,
     );
   }
 
@@ -223,9 +223,8 @@ export class DatabaseConfigurations {
   private buildDbConfigFromString(envName: string, name: string, config: string): HashConfig {
     const url = config;
     if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) {
-      const safe = config.replace(/^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[^@/]+@/, "$1***@");
       throw new InvalidConfigurationError(
-        `'{ ${envName} => ${safe} }' is not a valid configuration. Expected a URL string or a Hash.`,
+        `'{ ${envName} => ${config} }' is not a valid configuration. Expected '${config}' to be a URL string or a Hash.`,
       );
     }
     return new UrlConfig(envName, name, url);

@@ -211,7 +211,7 @@ export const Extensions = {
     return complex(unpacker.read(), unpacker.read());
   },
 
-  /** @inventedArm if — CONVERGEABLE date-parse-returns-temporal-not-the-owned-date-class */
+  /** @inventedArm if — PERMANENT */
   writeDatetime(
     datetime: DateTime | Temporal.PlainDateTime | Temporal.ZonedDateTime,
     packer: Packer,

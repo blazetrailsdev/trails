@@ -69,6 +69,12 @@ export interface DeviseNamespace extends AutoloadModule {
   };
 }
 
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    Devise?: DeviseNamespace;
+  }
+}
+
 export const Devise = { name: "Devise", loadPath: {} } as DeviseNamespace;
 extend(Devise, Autoload);
 constSet(TopLevel, "Devise", Devise);

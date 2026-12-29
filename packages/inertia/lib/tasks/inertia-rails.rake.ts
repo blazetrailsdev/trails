@@ -2,7 +2,7 @@ import { DSL } from "@blazetrails/rake";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 
-DSL.namespace("inertia_rails", () => {
+DSL.namespace("inertia-trails", () => {
   DSL.namespace("install", () => {
     DSL.desc("Installs inertia_rails packages and configurations for a React based app");
     DSL.task(

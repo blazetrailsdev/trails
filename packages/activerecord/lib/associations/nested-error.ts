@@ -1,4 +1,3 @@
-import { underscore } from "@blazetrails/activesupport";
 import {
   Error as ActiveModelError,
   NestedError as ActiveModelNestedError,
@@ -37,7 +36,7 @@ export class NestedError extends ActiveModelNestedError {
 
 /** @internal */
 function computeAttribute(this: NestedError, innerError: ActiveModelError): string {
-  const associationName = underscore(this.association.reflection.name);
+  const associationName = this.association.reflection.name;
 
   if (
     this.association.isCollection() &&

@@ -1,6 +1,6 @@
 import { Trails } from "@blazetrails/trailties";
 import { constGet, TopLevel } from "@blazetrails/ruby-compat";
-import type { Engine } from "../../../lib/<%= this.namespacedName() %>/engine.ts";
+import type { Engine } from "../../../lib/<%= this.dasherizedNamespacedName() %>/engine.ts";
 
 Trails.application.routes().draw(function () {
   this.mount(constGet(TopLevel, "<%= this.camelizedModules() %>::Engine") as typeof Engine, undefined, { at: "/<%= this.name() %>" });

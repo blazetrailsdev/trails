@@ -172,7 +172,10 @@ export class Blob extends Record {
     return blob;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @inventedArm ensureSchemaLoaded — PERMANENT
+   */
   static async createAfterUnfurlingBang({
     key = null,
     io,
@@ -182,6 +185,7 @@ export class Blob extends Record {
     serviceName = null,
     identify = true,
   }: UnfurlOptions): Promise<Blob> {
+    await this.ensureSchemaLoaded();
     const blob = this.buildAfterUnfurling({
       key: key,
       io: io,

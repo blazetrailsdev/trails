@@ -1,4 +1,4 @@
-ARG NODE_VERSION=<%= this.opts.nodeVersion %>
+ARG NODE_VERSION=<%= await this.nodeVersion() %>
 FROM mcr.microsoft.com/devcontainers/javascript-node:1-${NODE_VERSION}
 
 # Ensure binding is always 0.0.0.0

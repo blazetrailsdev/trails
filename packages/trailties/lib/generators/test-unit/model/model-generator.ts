@@ -38,7 +38,7 @@ export class ModelGenerator extends Base {
       "unit_test.ts",
       File.join(
         "test/models",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(this.fileName)}.test${this.ext()}`,
       ),
     );
