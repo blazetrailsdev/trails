@@ -62,6 +62,18 @@ describe("text that starts with a colon, as a query argument", () => {
     expect(topic.attributePreviouslyChanged(":title")).toBe(true);
     topic.title = "slow";
     expect(topic.attributeChanged(":title")).toBe(true);
+    expect(topic.isWillSaveChangeToAttribute(":title")).toBe(true);
+    topic.restoreAttributes([":title"]);
+    expect(topic.title).toBe("fast");
+    expect(topic.isChanged).toBe(false);
+  });
+
+  it("does not stop a code-only Symbol from naming an updateOnly column", async () => {
+    const book = await Book.create({ name: "old", format: "paper" });
+    const row = { id: book.id, name: "new", format: "ebook" };
+    await Book.upsertAll([row], { updateOnly: ":name" });
+    await book.reload();
+    expect([book.name, book.format]).toEqual(["new", "paper"]);
   });
 
   it("assigns attributes from a Hash with Symbol keys", () => {

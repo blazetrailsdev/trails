@@ -16,7 +16,7 @@ import {
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash, fetch, hashDelete, update } from "@blazetrails/ruby-compat/hash";
 import type { Range } from "@blazetrails/ruby-compat/range";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { include, defineModule } from "@blazetrails/ruby-compat/include";
 
 import { ActionView } from "../namespaces.js";
@@ -615,7 +615,7 @@ export function setDefaultDisableWith(value: unknown, tagOptions: Record<string,
     if (disableWithText == null || disableWithText === false)
       disableWithText = data instanceof Hash ? data.get("disable_with") : data["disable_with"];
     if (disableWithText == null || disableWithText === false) {
-      disableWithText = value == null ? "" : String(value);
+      disableWithText = rbObjAsString(value);
     }
     deepMergeBang(tagOptions, { data: { disable_with: disableWithText } });
   }

@@ -259,7 +259,9 @@ export class InsertAll {
     }
 
     if (isPresent(this.updateOnly)) {
-      this._updatableColumns = rbFArray(this.updateOnly) as string[];
+      this._updatableColumns = (rbFArray(this.updateOnly) as string[]).map((attribute) =>
+        isSymbol(attribute) ? symbolToS(attribute) : attribute,
+      );
       this.onDuplicate = ":update";
     } else if (this.isCustomUpdateSqlProvided()) {
       this.updateSql = onDuplicate as Nodes.SqlLiteral;

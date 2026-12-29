@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { callerLocations, classAttribute, constantize, camelize } from "@blazetrails/activesupport";
 import { Base, type Relation } from "@blazetrails/activerecord";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
@@ -241,7 +242,11 @@ export class ModelConfig {
       .flat(Infinity)
       .filter((attr) => attr != null)
       .map((attr) =>
-        isPlainHash(attr) ? (attr as Record<string, Condition>) : rbObjAsString(attr),
+        isPlainHash(attr)
+          ? (attr as Record<string, Condition>)
+          : isSymbol(attr)
+            ? symbolToS(attr)
+            : rbObjAsString(attr),
       );
   }
 

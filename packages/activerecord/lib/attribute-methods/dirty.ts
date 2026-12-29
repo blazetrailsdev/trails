@@ -53,7 +53,10 @@ export function isWillSaveChangeToAttribute(
   attrName: string | string[],
   options?: DirtyOptions,
 ): boolean | undefined {
-  return this.mutationsFromDatabase.isChanged(String(attrName), options);
+  return this.mutationsFromDatabase.isChanged(
+    isSymbol(attrName) ? symbolToS(attrName) : rbObjAsString(attrName),
+    options,
+  );
 }
 
 export function attributeChangeToBeSaved(

@@ -133,3 +133,14 @@ describe("TagHelperTest", () => {
     });
   });
 });
+
+describe("a Symbol in a tag attribute", () => {
+  it("is written by its name, escaped or not", () => {
+    const kind = Symbol.for("big");
+    const options = { kind, aria: { live: kind }, data: new Hash().set(kind, 1) };
+    const html = '<br kind="big" aria-live="big" data-big="1" />';
+    expect(tag("br", options as never).toString()).toBe(html);
+    expect(tag("br", options as never, false, false).toString()).toBe(html);
+    expect(submitTag(kind as never).toString()).toContain('data-disable-with="big"');
+  });
+});

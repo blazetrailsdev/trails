@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { SafeBuffer, htmlSafe } from "@blazetrails/activesupport";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
 
@@ -96,5 +97,5 @@ function toS(value: unknown): string {
   if (value == null) return "";
   if (value instanceof SafeBuffer) return value.toString();
   if (value instanceof OutputBuffer) return value.toStr();
-  return String(value);
+  return rbObjAsString(value);
 }

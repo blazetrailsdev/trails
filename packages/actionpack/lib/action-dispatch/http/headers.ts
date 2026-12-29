@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Request } from "./request.js";
 import { eachPair } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
@@ -28,7 +29,7 @@ const HTTP_HEADER = /^[A-Za-z0-9-]+$/;
 
 /** @internal */
 function envName(key: string): string {
-  key = String(key);
+  key = rbObjAsString(key);
   if (HTTP_HEADER.test(key)) {
     key = key.toUpperCase();
     key = key.replace(/-/g, "_");
@@ -51,11 +52,11 @@ export class Headers {
   }
 
   get(key: string): unknown {
-    return this._req.getHeader(envName(String(key)));
+    return this._req.getHeader(envName(rbObjAsString(key)));
   }
 
   set(key: string, value: unknown): void {
-    this._req.setHeader(envName(String(key)), value);
+    this._req.setHeader(envName(rbObjAsString(key)), value);
   }
 
   static fromHash(hash: Record<string, unknown>): Headers {
@@ -63,11 +64,11 @@ export class Headers {
   }
 
   add(key: string, value: unknown): void {
-    this._req.addHeader(envName(String(key)), value);
+    this._req.addHeader(envName(rbObjAsString(key)), value);
   }
 
   isKey(key: string): boolean {
-    return this._req.hasHeader(envName(String(key)));
+    return this._req.hasHeader(envName(rbObjAsString(key)));
   }
 
   isInclude(key: string): boolean {
@@ -95,7 +96,7 @@ export class Headers {
   mergeBang(headersOrEnv: Record<string, unknown> | Headers): Record<string, unknown> | Headers {
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- headersOrEnv may be a Headers, which eachPair dispatches on
     eachPair(headersOrEnv as Record<string, unknown>, (key, value) => {
-      this._req.setHeader(envName(String(key)), value);
+      this._req.setHeader(envName(rbObjAsString(key)), value);
     });
     return headersOrEnv;
   }

@@ -14,7 +14,12 @@ import { rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { fetch, type Block, hashAref, update } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import {
+  rbFSend,
+  rbObjRespondTo,
+  rbProcCall,
+  rbObjAsString,
+} from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import {
@@ -205,11 +210,11 @@ export class CookieJar implements Iterable<[string, string | null]> {
   }
 
   fetch(name: string, ...args: [] | [unknown] | [Block<unknown>]): unknown {
-    return fetch(this._cookies, String(name), ...(args as [unknown]));
+    return fetch(this._cookies, rbObjAsString(name), ...(args as [unknown]));
   }
 
   isKey(name: string): boolean {
-    return this._cookies.has(String(name));
+    return this._cookies.has(rbObjAsString(name));
   }
 
   declare hasKey: CookieJar["isKey"];
@@ -249,7 +254,7 @@ export class CookieJar implements Iterable<[string, string | null]> {
       options = { value };
     }
     this.handleOptions(options as SetCookieOptions);
-    this._upgradedCookies.delete(String(name));
+    this._upgradedCookies.delete(rbObjAsString(name));
 
     if (this._cookies.get(name) !== value || (options as SetCookieOptions).expires) {
       this._cookies.set(name, value);
@@ -339,7 +344,7 @@ export class CookieJar implements Iterable<[string, string | null]> {
   }
 
   upgraded(name: string): void {
-    this._upgradedCookies.add(String(name));
+    this._upgradedCookies.add(rbObjAsString(name));
   }
 
   write(response: CookieResponse): void {

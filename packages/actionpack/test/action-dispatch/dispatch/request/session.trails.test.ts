@@ -1,3 +1,4 @@
+import { FlashHash } from "../../../../lib/action-dispatch/middleware/flash.js";
 import { Request } from "../../../../lib/action-dispatch/http/request.js";
 import { describe, it, expect, vi } from "vitest";
 import {
@@ -162,5 +163,34 @@ describe("Session lazy async load", () => {
 
     expect(await s.toHash()).toEqual({ a: 1, b: 2 });
     expect(loadSession).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Session and FlashHash with a Symbol key", () => {
+  it("reads and writes the session by its name", async () => {
+    const session = await Session.create(
+      { loadSession: () => ["1", { user: "ann" }], sessionExists: () => true } as never,
+      makeReq(),
+      {},
+    );
+    const user = Symbol.for("user") as never;
+    expect(await session.get(user)).toBe("ann");
+    await session.set(Symbol.for("cart") as never, 2);
+    expect(await session.get("cart")).toBe(2);
+    expect(await session.hasKey(user)).toBe(true);
+    await session.delete(user);
+    expect(await session.hasKey("user")).toBe(false);
+  });
+
+  it("reads and writes the flash by its name", () => {
+    const flash = new FlashHash();
+    const notice = Symbol.for("notice") as never;
+    flash.set(notice, "Saved");
+    expect(flash.toHash()).toEqual({ notice: "Saved" });
+    expect(flash.get(notice)).toBe("Saved");
+    flash.now.set(Symbol.for("alert") as never, "No");
+    expect(flash.get("alert")).toBe("No");
+    flash.delete(notice);
+    expect(flash.isKey("notice")).toBe(false);
   });
 });

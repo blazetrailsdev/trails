@@ -108,7 +108,7 @@ type OnUnpermitted = "log" | "raise" | false | null;
 /** @internal */
 const PERMITTED_SCALAR_TYPES: ((value: unknown) => boolean)[] = [
   (value) => typeof value === "string",
-  (value) => typeof value === "string",
+  (value) => typeof value === "symbol",
   (value) => value === null || value === undefined,
   (value) =>
     typeof value === "number" ||

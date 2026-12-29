@@ -118,3 +118,17 @@ describe("Events", { meta: { versioning: true } }, () => {
     expect(((await version.reify()) as Post).title).toBe("a");
   });
 });
+
+class SymbolOnlyArticle extends ApplicationRecord {
+  static {
+    constSet(TopLevel, "SymbolOnlyArticle", this);
+    this.tableName = "articles";
+    this.hasPaperTrail({ only: [":title"] });
+  }
+}
+
+describe("only: with a code-only Symbol", () => {
+  it("names the attribute", () => {
+    expect(SymbolOnlyArticle.paperTrailOptions!.only).toEqual(["title"]);
+  });
+});

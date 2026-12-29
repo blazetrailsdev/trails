@@ -4,7 +4,7 @@ import { ArgumentError, Mutable, ValueType } from "@blazetrails/activemodel";
 import { include, isPlainObject } from "@blazetrails/activesupport";
 import { eachPair } from "@blazetrails/ruby-compat/hash";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { stringInspect } from "@blazetrails/ruby-compat/string/inspect";
 import { StringScanner } from "@blazetrails/ruby-compat/string-scanner";
 
@@ -109,7 +109,7 @@ function escapeHstore(value: string | null | undefined): string {
     if (value === "") {
       return '""';
     } else {
-      return `"${String(value).replace(/(["\\])/g, "\\$1")}"`;
+      return `"${rbObjAsString(value).replace(/(["\\])/g, "\\$1")}"`;
     }
   }
 }

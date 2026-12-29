@@ -37,6 +37,7 @@ import {
   rbModMethodDefined,
   rbModDefineMethod,
   rbModUndefMethod,
+  rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { InvalidURIError, kernelURI, RFC2396_PARSER } from "@blazetrails/ruby-compat/uri/common";
@@ -88,7 +89,7 @@ import {
 
 /** @internal */
 function toS(v: unknown): string {
-  return v == null ? "" : String(v);
+  return rbObjAsString(v);
 }
 
 function shallowEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {

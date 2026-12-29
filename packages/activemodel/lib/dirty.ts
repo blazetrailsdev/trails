@@ -1,6 +1,6 @@
 import { Concern, HashWithIndifferentAccess, kernelArray } from "@blazetrails/activesupport";
 import { classModule, extend, include, rbCallSuper } from "@blazetrails/ruby-compat/include";
-import { rbDeclareIvar, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbDeclareIvar, rbObjAsString, toS } from "@blazetrails/ruby-compat/object";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 import { AttributeMethods } from "./attribute-methods.js";
@@ -112,7 +112,9 @@ export class Dirty {
 
   /** @internal */
   clearAttributeChange(attrName: string): void {
-    this.mutationsFromDatabase.forgetChange(attrName);
+    this.mutationsFromDatabase.forgetChange(
+      isSymbol(attrName) ? symbolToS(attrName) : toS(attrName),
+    );
   }
 
   /** @internal */
@@ -152,6 +154,7 @@ export class Dirty {
 
   /** @internal */
   restoreAttributeBang(attrName: string): void {
+    attrName = isSymbol(attrName) ? symbolToS(attrName) : toS(attrName);
     if (this.attributeChanged(attrName)) {
       Reflect.set(this, attrName, this.attributeWas(attrName));
       this.clearAttributeChange(attrName);

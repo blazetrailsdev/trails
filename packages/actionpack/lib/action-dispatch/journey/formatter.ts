@@ -6,7 +6,7 @@ import {
   toParam,
 } from "@blazetrails/activesupport";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
-import { rbInspect, toSym } from "@blazetrails/ruby-compat/object";
+import { rbInspect, toSym, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { UrlGenerationError } from "../../action-controller/metal/exceptions.js";
 import type { Route } from "./route.js";
 
@@ -257,7 +257,7 @@ export class Formatter {
         }
       } else {
         const v = parts[key];
-        if (v == null || !test.test(String(v))) {
+        if (v == null || !test.test(rbObjAsString(v))) {
           (missing ??= []).push(key);
         }
       }
@@ -317,5 +317,5 @@ function pairKey(k: string, v: unknown): string {
 }
 
 function toS(v: unknown): string {
-  return v == null ? "" : String(v);
+  return rbObjAsString(v);
 }

@@ -107,7 +107,7 @@ function normalizeBindValue(value: unknown): unknown {
       return Object.prototype.toString.call(value);
     }
   }
-  return String(value);
+  return rbObjAsString(value);
 }
 
 /** @internal */

@@ -25,6 +25,17 @@ describe("ActionDispatch::Routing::RouteSet generation", () => {
     expect(routes.generate("posts", { page: "2" }).path(null)).toBe("/posts/2");
   });
 
+  it("trims a format that restates a Symbol default", () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/feed", { to: "posts#feed", as: "feed", defaults: { format: Symbol.for("json") } });
+    });
+    for (const format of ["json", Symbol.for("json")]) {
+      expect(routes.generate("feed", { format }).path(null)).toBe("/feed");
+    }
+    expect(routes.generate("feed", { format: "xml" }).path(null)).toBe("/feed.xml");
+  });
+
   it("never trims a required part that restates the route default", () => {
     const routes = new RouteSet();
     routes.draw(function () {

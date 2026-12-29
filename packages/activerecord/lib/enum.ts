@@ -223,7 +223,7 @@ export function _enum(
   assertValidEnumOptions(options);
 
   const enumValues = new HashWithIndifferentAccess<EnumValue>();
-  name = toS(name);
+  name = isSymbol(name) ? symbolToS(name) : toS(name);
 
   this.detectEnumConflictBang(name, pluralize(name), true);
   rbModDefineMethod({ prototype: this }, pluralize(name), {

@@ -25,6 +25,17 @@ import { Lion } from "../models/cat.js";
 describe("Enum name conflict detection", () => {
   fixtures(["books"]);
 
+  it("maps the column a developer named with a Symbol", () => {
+    class CoverBook extends Base {
+      static tableName = "books";
+      static {
+        this.enum(":cover", { hard: "hard", soft: "soft" });
+      }
+    }
+    expect(Object.keys(CoverBook.definedEnums)).toEqual(["cover"]);
+    expect(CoverBook.typeForAttribute("cover")).toBeInstanceOf(EnumType);
+  });
+
   it("names a label a developer wrote as a Symbol without its colon", () => {
     class SymbolBook extends Base {
       static tableName = "books";

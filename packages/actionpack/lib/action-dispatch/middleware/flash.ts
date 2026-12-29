@@ -3,7 +3,7 @@ import { exceptBang, isPlainObject, stringifyKeys } from "@blazetrails/activesup
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
 import { hashAref, except, hashReplace } from "@blazetrails/ruby-compat/hash";
 import { include, rbObjDup } from "@blazetrails/ruby-compat/include";
-import { rbDeclareIvar, rbObjIvarGet } from "@blazetrails/ruby-compat/object";
+import { rbDeclareIvar, rbObjIvarGet, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Set } from "@blazetrails/ruby-compat/set";
 
 /** @internal */
@@ -80,14 +80,14 @@ export class FlashNow {
   }
 
   set(k: string, v: unknown): unknown {
-    k = String(k);
+    k = rbObjAsString(k);
     this.flash.set(k, v);
     this.flash.discard(k);
     return v;
   }
 
   get(k: string): unknown {
-    return this.flash.get(String(k));
+    return this.flash.get(rbObjAsString(k));
   }
 
   set alert(message: unknown) {
@@ -147,13 +147,13 @@ export class FlashHash {
   }
 
   set(k: string, v: unknown): unknown {
-    k = String(k);
+    k = rbObjAsString(k);
     this._discard.delete(k);
     return (this._flashes[k] = v);
   }
 
   get(k: string): unknown {
-    return this._flashes[String(k)];
+    return this._flashes[rbObjAsString(k)];
   }
 
   /** @internal */
@@ -168,11 +168,11 @@ export class FlashHash {
   }
 
   isKey(name: string): boolean {
-    return Object.hasOwn(this._flashes, String(name));
+    return Object.hasOwn(this._flashes, rbObjAsString(name));
   }
 
   delete(key: string): this {
-    key = String(key);
+    key = rbObjAsString(key);
     this._discard.delete(key);
     delete this._flashes[key];
     return this;
@@ -211,13 +211,13 @@ export class FlashHash {
   }
 
   keep(k?: string | null): unknown {
-    if (k != null) k = String(k);
+    if (k != null) k = rbObjAsString(k);
     this._discard.subtract(k != null ? [k] : this.keys);
     return k != null ? this.get(k) : this;
   }
 
   discard(k?: string | null): unknown {
-    if (k != null) k = String(k);
+    if (k != null) k = rbObjAsString(k);
     this._discard.merge(k != null ? [k] : this.keys);
     return k != null ? this.get(k) : this;
   }
