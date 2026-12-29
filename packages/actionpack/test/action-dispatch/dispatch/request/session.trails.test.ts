@@ -194,3 +194,12 @@ describe("Session and FlashHash with a Symbol key", () => {
     expect(flash.isKey("notice")).toBe(false);
   });
 });
+
+describe("Headers with a Symbol key", () => {
+  it("reads and writes by its name", () => {
+    const request = makeReq();
+    request.headers.set(Symbol.for("HTTP_X_KIND") as never, "a");
+    expect(request.headers.get("X-Kind")).toBe("a");
+    expect(request.headers.get(Symbol.for("X-Kind") as never)).toBe("a");
+  });
+});

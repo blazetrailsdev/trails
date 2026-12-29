@@ -52,11 +52,11 @@ export class Headers {
   }
 
   get(key: string): unknown {
-    return this._req.getHeader(envName(rbObjAsString(key)));
+    return this._req.getHeader(envName(key));
   }
 
   set(key: string, value: unknown): void {
-    this._req.setHeader(envName(rbObjAsString(key)), value);
+    this._req.setHeader(envName(key), value);
   }
 
   static fromHash(hash: Record<string, unknown>): Headers {
@@ -64,11 +64,11 @@ export class Headers {
   }
 
   add(key: string, value: unknown): void {
-    this._req.addHeader(envName(rbObjAsString(key)), value);
+    this._req.addHeader(envName(key), value);
   }
 
   isKey(key: string): boolean {
-    return this._req.hasHeader(envName(rbObjAsString(key)));
+    return this._req.hasHeader(envName(key));
   }
 
   isInclude(key: string): boolean {
@@ -96,7 +96,7 @@ export class Headers {
   mergeBang(headersOrEnv: Record<string, unknown> | Headers): Record<string, unknown> | Headers {
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- headersOrEnv may be a Headers, which eachPair dispatches on
     eachPair(headersOrEnv as Record<string, unknown>, (key, value) => {
-      this._req.setHeader(envName(rbObjAsString(key)), value);
+      this._req.setHeader(envName(key), value);
     });
     return headersOrEnv;
   }
