@@ -444,6 +444,9 @@ describe("Net::HTTP", () => {
       expect(sock.isClosed()).toBe(false);
       expect(await sock.waitReadable(1)).toBe(sock);
       expect(() => sock.writeNonblock("x")).toThrow(Errno.ECONNRESET);
+      await expect(
+        sock.startSsl({ sslHostAddress: null, verifyPeer: false, verifyHostname: false }),
+      ).rejects.toBeInstanceOf(Errno.ECONNRESET);
       sock.close();
     });
   });

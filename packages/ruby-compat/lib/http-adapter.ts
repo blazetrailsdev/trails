@@ -434,14 +434,6 @@ function _nodeStartTls(
   return { io, secure };
 }
 
-/**
- * `connect(2)` answers a refusal with `ECONNREFUSED`, so an `ECONNRESET` Node
- * reports for it is a connection reset after it was established
- * (`vendor/ruby/v3.3.11/ext/socket/init.c:577-606` `rsock_connect`): the socket is
- * answered with the reset pending in `errored`, for its first read or write.
- *
- * @noRailsEquivalent PERMANENT
- */
 function _nodeConnectSocket(
   net: Pick<NodeNet, "connect">,
   options: HttpConnectSocketOptions,
