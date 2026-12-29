@@ -82,6 +82,8 @@
     "parity:api:predicates:tighten": "parity api:predicates:tighten",
     "parity:api:params:tighten": "parity api:params:tighten",
     "parity:types:casts": "parity types:casts",
+    "parity:types:unknown": "parity types:unknown",
+    "parity:types:unknown:ci": "parity types:unknown:ci",
     "parity:promises": "parity promises",
     "parity:promises:ci": "parity promises:ci",
     "parity:promises:tighten": "parity promises:tighten",
