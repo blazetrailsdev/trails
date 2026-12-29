@@ -589,9 +589,8 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
           const records = this.instantiateRecords(result);
           this.loadRecords(records);
           const prewarm: Promise<T[]> = (async () => {
-            const seen = new Set<object>();
             for (const record of records) {
-              const loading = loadSerializedAttributes(record, seen);
+              const loading = loadSerializedAttributes(record);
               if (loading) await loading;
             }
             return records;

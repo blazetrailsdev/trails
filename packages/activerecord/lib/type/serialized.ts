@@ -179,7 +179,6 @@ async function _loadSerializedAttributes(
   attributeTypes: Record<string, unknown> | Hash<string, unknown>,
   seen: Set<object> | null,
 ): Promise<void> {
-  if (seen?.has(record)) return;
   seen?.add(record);
   for (const name of _hasAsyncCapableTypes(attributeTypes) ? keys(attributeTypes) : []) {
     if (_asyncCapableType(hashAref(attributeTypes, name)) === null) continue;
