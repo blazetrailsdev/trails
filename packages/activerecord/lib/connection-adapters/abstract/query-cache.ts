@@ -80,7 +80,7 @@ export class Store {
   }
 
   clear(): void {
-    /** @perf 40% — PERMANENT */
+    /** @perf 29% — PERMANENT */
     const map = this._map;
     while (map.size > 0) map.shift();
   }
@@ -88,7 +88,7 @@ export class Store {
   /** @internal */
   private checkVersion(): void {
     if (this._version && this._version.value !== this._currentVersion) {
-      /** @perf 40% — PERMANENT */
+      /** @perf 29% — PERMANENT */
       const map = this._map;
       while (map.size > 0) map.shift();
       this._currentVersion = this._version.value;

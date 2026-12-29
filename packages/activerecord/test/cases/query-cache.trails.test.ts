@@ -18,6 +18,7 @@ import { DatabaseStatements } from "../../lib/connection-adapters/abstract/datab
 import { AbstractAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
 import { FutureResult, type FutureResultPool } from "../../lib/future-result.js";
 import { QueryAttribute } from "../../lib/relation/query-attribute.js";
+import { Array as OidArray } from "../../lib/connection-adapters/postgresql/oid/array.js";
 import { DateTime } from "../../lib/type/date-time.js";
 import { Time as TimeType } from "../../lib/type/time.js";
 import { Time } from "@blazetrails/date";
@@ -297,8 +298,17 @@ describe("the query cache key", () => {
     await expectOneEntryEach([at("10:00:00"), at("11:00:00")]);
   });
 
+  it("hits for a repeated PostgreSQL array", async () => {
+    const type = new OidArray(new Types.StringType());
+    const tags =
+      (...values: string[]) =>
+      () =>
+        new QueryAttribute("tags", values, type);
+    await expectOneEntryEach([tags("a", "b"), tags("a", "c"), tags("a,b")]);
+  });
+
   it("answers the right rows for a binary query attribute", async () => {
-    const { host } = cachingHost();
+    const { host, run } = cachingHost();
     const type = new Types.BinaryType();
     for (const byte of [1, 2, 1]) {
       const bind = new QueryAttribute("data", new Uint8Array([byte]), type);
@@ -307,6 +317,7 @@ describe("the query cache key", () => {
         new Uint8Array([byte]),
       );
     }
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -158,7 +158,7 @@ using `--trace-gc-nvp` for promoted bytes and an `async_hooks` init counter for 
 | Tag  | Where                                                                             | Measures                                                |
 | ---- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | 97%  | `BroadcastLogger#dispatch` once-wrapper (`activesupport/lib/broadcast-logger.ts`) | promoted bytes per `/health` request, 9 → 0.2 KB        |
-| 40%  | `QueryCache::Store#clear` and `#check_version` (delete by key)                    | promoted bytes per feed request, the clears together    |
+| 29%  | `QueryCache::Store#clear` and `#check_version` (shift each entry)                 | promoted bytes per 30-entry clear, microbenchmark       |
 | 12%  | `stripThenable`'s hoisted handler (`activesupport/lib/strip-thenable.ts`)         | promoted bytes per feed request                         |
 | 4%   | `_monRunHeld` (`ruby-compat/lib/monitor.ts`)                                      | promises per feed request, 200 → 192.5                  |
 | 16%  | `_chainEntry`'s miss sentinel (`ruby-compat/lib/object.ts`)                       | time per cached-miss lookup, microbenchmark             |
@@ -169,8 +169,19 @@ filed as `request-promotes-eleven-kb-with-no-slot-holder`.
 
 `ExecutionContext.clear` no longer carries the 40% tag. Its store is a plain object with no prototype,
 as a Ruby `{}` is, and `clear` is `hashClear`, which leaves no obsolete table. `QueryCache::Store`
-keeps its `Map` and its tag: a plain object there made `size` and `@map.shift` O(n). Promoted bytes per
+keeps its tag: a plain object there made `size` and `@map.shift` O(n). It was a native `Map` when the
+figures in this paragraph were taken. Promoted bytes per
 `/feed` request, measured locally on 2026-12-08 with `--trace-gc-nvp` at 600 users (one core, a
 synthetic 30,000-post seed, `ab -k` on `/feed` only, 40,000 requests): 22.01 KB before and 21.96 KB
 after. With both stores on `Map#clear` the same run gives 36.41 KB. The challenge's k6 mix was not
 available for this run, so these compare with each other and not with the 11.7 KB figure.
+
+The query cache's `Store` is now a ruby-compat `Hash`, so that it looks a key up by `eql?`. Its receipt
+was measured again on 2026-12-29, with `--trace-gc-nvp` over 600 stores that are filled and cleared in
+turn (median of three runs, on a loaded machine, not the feed mix):
+
+| Entries | Promoted per clear, `shift` | with `clear()` | Time to clear, `shift` | with `clear()` |
+| ------- | --------------------------- | -------------- | ---------------------- | -------------- |
+| 3       | 0.09 KB                     | 3.2 KB         | 1.3 µs                 | 0.4 µs         |
+| 10      | 9.1 KB                      | 8.9 KB         | 3.7 µs                 | 0.4 µs         |
+| 30      | 19.5 KB                     | 27.0 KB        | 11.8 µs                | 0.5 µs         |
