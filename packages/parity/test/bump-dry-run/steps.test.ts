@@ -8,6 +8,7 @@ import {
   STEPS,
   ATTRIBUTED_ARTIFACTS,
   LEDGERED_STEPS,
+  commandFailed,
   parseArgs,
   railsComparisonScripts,
   unaccounted,
@@ -70,6 +71,28 @@ describe("bump dry-run steps", () => {
     expect(
       unaccounted(["packages/parity/lib/api-compare/lint-body-pins.ts", "scripts/new-gate.ts"]),
     ).toEqual(["scripts/new-gate.ts"]);
+  });
+});
+
+describe("commandFailed", () => {
+  const refusal =
+    "\ninlined-from gate: REFUSING to gate — inlined-from-pairs.json predates rails-api.json";
+  const findings =
+    "\ninlined-from gate: 1 STALE tag(s).\n  - activerecord  base.ts  citation is stale";
+
+  it("fails a gate's refusal although its exit 1 is accepted", () => {
+    expect(commandFailed({ code: 1, out: refusal }, [0, 1])).toBe(true);
+  });
+
+  it("passes ordinary findings with an accepted exit 1", () => {
+    expect(commandFailed({ code: 1, out: findings }, [0, 1])).toBe(false);
+  });
+
+  it("fails an exit outside the accepted ones, and a stack trace with an accepted one", () => {
+    expect(commandFailed({ code: 1, out: findings })).toBe(true);
+    expect(commandFailed({ code: 2, out: "" }, [0, 1])).toBe(true);
+    expect(commandFailed({ code: 1, out: "Error: x\n    at main (a.ts:1:1)" }, [0, 1])).toBe(true);
+    expect(commandFailed({ code: 0, out: "" })).toBe(false);
   });
 });
 

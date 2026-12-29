@@ -143,7 +143,7 @@ describe("a gate that regenerates nothing", { timeout: 60_000 }, () => {
     }
   });
 
-  it("inlined-from gate passes right after --fix has rewritten a source", async () => {
+  async function writeStaleCitation(): Promise<string> {
     const file = "activerecord/lib/active_record/core.rb";
     const body = { name: "initialize", visibility: "public", params: [], calls: [] };
     const entity = { includes: [], extends: [], instanceMethods: [], classMethods: [] };
@@ -192,6 +192,11 @@ describe("a gate that regenerates nothing", { timeout: 60_000 }, () => {
       },
     });
     await fs.writeFile(output("inlined-from-pairs.json"), "[]");
+    return cited;
+  }
+
+  it("inlined-from gate passes right after --fix has rewritten a source", async () => {
+    const cited = await writeStaleCitation();
 
     expect(await run("lint-inlined-from")).toBe(1);
     expect(errors.join("\n")).toContain("citation is stale");
@@ -212,9 +217,10 @@ describe("a gate that regenerates nothing", { timeout: 60_000 }, () => {
     expect(await fs.readFile(source(), "utf8")).toBe(`/** ${cited}:3-9 */\n`);
     expect(await run("lint-inlined-from")).toBe(0);
     expect(errors).toEqual([]);
+  });
 
-    await fs.writeFile(source(), `/** ${cited}:1-2 */\n`);
-    await fs.writeFile(output("ts-api.json"), before);
+  it("inlined-from gate --fix reads pairs older than the manifests only as the dry run's citation fix", async () => {
+    const cited = await writeStaleCitation();
     await fs.utimes(output("inlined-from-pairs.json"), new Date(0), new Date(0));
     expect(await run("lint-inlined-from", ["--fix"])).toBe(1);
     expect(errors.join("\n")).toContain("inlined-from-pairs.json predates");

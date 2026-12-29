@@ -26,6 +26,18 @@ export const CITATION_FIX = {
   env: { API_COMPARE_ALLOW_STALE_BUILD: "1" },
 };
 
+/**
+ * Whether a command failed: its exit is outside `ok`, or it printed a stack
+ * trace or a gate's refusal. A gate that refuses its input exits 1, as one
+ * with findings does, so the exit alone does not tell them apart.
+ */
+export function commandFailed(
+  { code, out }: { code: number; out: string },
+  ok: readonly number[] = [0],
+): boolean {
+  return !ok.includes(code) || /^\s+at |REFUSING to gate/m.test(out);
+}
+
 /** `--source <name> --ref <tag>`; a missing flag or a flag-shaped value reads as absent. */
 export function parseArgs(argv: readonly string[]): { source?: string; ref?: string } {
   const value = (flag: string) => {
