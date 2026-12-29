@@ -7,16 +7,16 @@ const describedClass = Flipper.FeatureCheckContext;
 describe("Flipper::FeatureCheckContext", () => {
   const featureName = "new_profiles";
   let values: InstanceType<typeof Flipper.GateValues>;
-  let actor: InstanceType<typeof Flipper.Types.Actor>;
+  let actor: InstanceType<typeof Flipper.Actor>;
   let options: ConstructorParameters<typeof describedClass>[0];
 
   beforeEach(() => {
     values = new Flipper.GateValues({});
-    actor = new Flipper.Types.Actor(new Flipper.Actor("5"));
+    actor = new Flipper.Actor("5");
     options = {
       featureName,
       values,
-      actors: [actor],
+      actors: [actor] as never,
     };
   });
 

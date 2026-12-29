@@ -17,7 +17,9 @@ describe("Flipper::Gates::PercentageOfTime", () => {
     return new Flipper.FeatureCheckContext({
       featureName: feature,
       values: new Flipper.GateValues({ percentage_of_time: percentageOfTimeValue }),
-      actors: rbFArray(actors) as InstanceType<typeof Flipper.Types.Actor>[],
+      actors: (rbFArray(actors) as InstanceType<typeof Flipper.Types.Actor>[]) || [
+        new Flipper.Types.Actor(new Flipper.Actor("1")),
+      ],
     });
   }
 
