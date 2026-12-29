@@ -35,8 +35,9 @@ export class Wrapper {
 
     for (const method of this.METHODS) {
       rbModDefineMethod(this, method, async function (this: Wrapper, ...args: unknown[]) {
-        return await this.wrap(method, ...args, () =>
-          (this.adapter[method] as (...args: unknown[]) => Promise<unknown>)(...args),
+        const forwarded = typeof args.at(-1) === "function" ? args.slice(0, -1) : args;
+        return await this.wrap(method, ...forwarded, () =>
+          (this.adapter[method] as (...args: unknown[]) => Promise<unknown>)(...forwarded),
         );
       });
     }

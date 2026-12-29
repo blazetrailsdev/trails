@@ -1,5 +1,6 @@
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
@@ -91,6 +92,13 @@ describe("Memory", () => {
     expect(await snapshot.syncVersion()).toBe(newer);
   });
 
+  it("keeps its features and version when it is duplicated", async () => {
+    const memory = new Memory({ search: { boolean: "true" } });
+    const copy = rbObjDup(memory);
+    expect([...(await copy.features())]).toEqual(["search"]);
+    expect(await copy.syncVersion()).toBeNull();
+  });
+
   it("inspects gate keys as Symbols", () => {
     expect(new Memory({ x: { boolean: null } }).inspect()).toMatch(
       /^#<Flipper::Adapters::Memory:\d+ name=:memory, source=\{"x"=>\{:boolean=>nil\}\}>$/,
@@ -129,7 +137,33 @@ describe("Adapter", () => {
   });
 });
 
+describe("Wrapper", () => {
+  it("does not forward a block to the adapter it wraps", async () => {
+    const memory = new Memory();
+    let calls = 0;
+    const wrapper = new Wrapper(memory) as unknown as InstanceType<typeof Memory>;
+    await wrapper.import(new Memory({ search: { boolean: "true" } }), {}, () => calls++);
+    expect(calls).toBe(0);
+    expect([...(await memory.features())]).toEqual(["search"]);
+  });
+});
+
+describe("Exporter", () => {
+  it("looks its version up as an Integer", () => {
+    const build = (version: unknown) => () =>
+      Flipper.Exporter.build({ version: version as number });
+    expect(build(1)()).toBeInstanceOf(Flipper.Exporters.Json.V1);
+    expect(build("1")).toThrow('key not found: "1"');
+    expect(build(2)).toThrow("key not found: 2");
+  });
+});
+
 describe("Json::Export", () => {
+  it("reads false features as none", () => {
+    const contents = JSON.stringify({ features: false });
+    expect(new Flipper.Exporters.Json.Export({ contents }).features()).toEqual({});
+  });
+
   it.each([
     ['{"features":5}', "Flipper::Exporters::Json::InvalidError"],
     ['{"features":{"a":"str"}}', "Flipper::Exporters::Json::InvalidError"],
@@ -141,6 +175,17 @@ describe("Json::Export", () => {
 });
 
 describe("Memoizable", () => {
+  it("answers null for a feature the adapter's getMulti left out", async () => {
+    class Partial extends Memory {
+      override async getMulti() {
+        return {};
+      }
+    }
+    const memoizable = new Memoizable(new Partial());
+    memoizable.memoize = true;
+    expect((await memoizable.getMulti([search]))["search"]).toBeNull();
+  });
+
   it("answers default gates for a feature the memoized getAll did not have", async () => {
     const { memoizable, open } = gated();
     open();

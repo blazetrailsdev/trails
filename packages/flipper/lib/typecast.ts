@@ -124,7 +124,7 @@ export class Typecast {
       | undefined,
   ): Record<string, Record<string, unknown>> {
     const normalizedSource: Record<string, Record<string, unknown>> = {};
-    each(source ?? {}, ([featureKey, gates]) => {
+    each(source != null && (source as unknown) !== false ? source : {}, ([featureKey, gates]) => {
       if (hashAref(normalizedSource, featureKey) == null) {
         hashAset(normalizedSource, featureKey, {});
       }

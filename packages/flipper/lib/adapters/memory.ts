@@ -40,7 +40,8 @@ export class Memory {
   private _source: Record<string, GatesHash>;
   /** @internal */
   private _lock?: Mutex;
-  #syncVersion: SyncVersion | null;
+  /** @internal */
+  private _syncVersion: SyncVersion | null;
   /** @internal */
   private _features: Set<string> | null = null;
 
@@ -50,16 +51,16 @@ export class Memory {
   ) {
     this._source = Typecast.featuresHash(source);
     if (threadsafe) this._lock = new Mutex();
-    this.#syncVersion = null;
+    this._syncVersion = null;
   }
 
   async syncVersion(): Promise<SyncVersion | null> {
-    return await this.synchronize(() => this.#syncVersion);
+    return await this.synchronize(() => this._syncVersion);
   }
 
   async setSyncVersion(version: SyncVersion | null): Promise<void> {
     await this.synchronize(() => {
-      this.#syncVersion = version;
+      this._syncVersion = version;
     });
   }
 
@@ -201,7 +202,7 @@ export class Memory {
 
   async snapshot(): Promise<Memory> {
     const copy = new Memory(null, { threadsafe: false });
-    await this.synchronize(() => copy.restore({ ...this._source }, this.#syncVersion));
+    await this.synchronize(() => copy.restore({ ...this._source }, this._syncVersion));
     return copy;
   }
 
@@ -215,12 +216,12 @@ export class Memory {
     const version = await adapter.syncVersion();
 
     await this.synchronize(async () => {
-      const older = version?.isOlderThan(this.#syncVersion);
+      const older = version?.isOlderThan(this._syncVersion);
       if (!(older && keepNewer)) {
         if (block) await block(getAll, version);
         this._features = null;
         hashReplace(this._source, getAll);
-        if (version && !older) this.#syncVersion = version;
+        if (version && !older) this._syncVersion = version;
       }
     });
 
@@ -230,7 +231,7 @@ export class Memory {
   /** @internal */
   protected restore(source: Record<string, GatesHash>, version: SyncVersion | null): void {
     this._source = source;
-    this.#syncVersion = version;
+    this._syncVersion = version;
   }
 
   /** @internal */

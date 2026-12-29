@@ -131,7 +131,7 @@ export class Memoizable {
 
       const result: Record<string, GatesHash> = {};
       for (const feature of features) {
-        hashAset(result, feature.key, memo[this.keyFor(feature.key)]);
+        hashAset(result, feature.key, memo[this.keyFor(feature.key)] ?? null);
       }
       return result;
     } else {
