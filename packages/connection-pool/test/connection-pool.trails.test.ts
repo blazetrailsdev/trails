@@ -181,6 +181,16 @@ describe("ConnectionPool#with async context (trails)", () => {
     expect(conns[0]).not.toBe(conns[1]);
   });
 
+  it("raises on a shutdown block that uses its own stack after an await", async () => {
+    const stack = new ConnectionPool.TimedStack({ size: 1 }, () => new Object());
+    const conn = await stack.pop();
+    await stack.shutdown(async () => {
+      await tick();
+      await stack.pop();
+    });
+    await expect(stack.push(conn!)).rejects.toThrow(ThreadError);
+  });
+
   it("makes a checkout wait for a create block when a connection is stored", async () => {
     const pool = new ConnectionPool({ size: 2 }, async () => {
       await tick();

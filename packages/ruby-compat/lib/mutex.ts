@@ -196,6 +196,7 @@ export class Mutex {
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Mutex#synchronize`
    * (`vendor/ruby/v3.3.11/thread_sync.c:697`).
+   * @perf 1.3x — PERMANENT
    */
   synchronize<T>(block: () => Promise<T>, isSync?: () => boolean): Promise<T>;
   synchronize<T>(block: () => T, isSync?: () => boolean): T | Promise<T>;

@@ -86,6 +86,7 @@ const _pendingInterruptQueue = new WeakMap<object, PendingInterrupt[]>();
 const _pendingInterruptMaskStack = new WeakMap<object, InterruptMask[]>();
 let _masks: AsyncContext<InterruptMask[]> | null = null;
 let _scopes: AsyncContext<object> | null = null;
+/** @perf 1.3x — PERMANENT */
 const _interruptScopes = new WeakMap<object, object>();
 
 function _currentMaskStack(): InterruptMask[] {
@@ -301,6 +302,7 @@ export function raiseInBody(body: object, error: unknown): boolean {
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
+ * @perf 1.3x — PERMANENT
  */
 export function findInterruptScope<S extends object>(block: (scope: S) => boolean): S | null {
   currentSlot();
@@ -358,6 +360,7 @@ export class Thread<R = unknown> {
    * and what the block awaits, without an `AsyncContext#run` of its own.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Thread.handle_interrupt` (`vendor/ruby/v3.3.11/thread.c:2230`).
+   * @perf 1.3x — PERMANENT
    */
   static handleInterrupt<T>(
     maskArg: Readonly<Record<string, string>>,
