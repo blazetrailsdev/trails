@@ -114,8 +114,8 @@
       "reason": "OpenSSL::PKCS12, BER in OpenSSL::ASN1 and the rest of Net::HTTP.start, get and get_response; the rest was on main already (RFC 0447, RFC 0446)"
     },
     "unpacked": {
-      "value": 6052603,
-      "reason": "OpenSSL::PKCS12 and BER in OpenSSL::ASN1 add about 50KB; the rest was on main already (RFC 0447)"
+      "value": 6120457,
+      "reason": "59,496 over 18 PRs since trails#11938: Random and Complex for flipper (trails#11973, trails#12001) add 22,134, TCPServer and Pathname for ember-cli-trails (trails#11964) 15,720"
     },
     "entries": {
       "value": 699,
