@@ -19,4 +19,11 @@ describe("rbHash", () => {
     expect(rbHash(/[^/.?]+/)).toBe(rbHash(new RegExp("[^/.?]+")));
     expect(rbHash(/a/i)).not.toBe(rbHash(/a/));
   });
+
+  it("hashes a boxed Float by its value, apart from the Integer rbEql tells it from", () => {
+    expect(rbHash(new Number(1))).toBe(rbHash(new Number(1)));
+    expect(rbHash(new Number(1))).not.toBe(rbHash(1));
+    expect(rbHash(new Number(1.5))).toBe(rbHash(1.5));
+    expect(rbHash(new Number(-0))).toBe(rbHash(new Number(0)));
+  });
 });

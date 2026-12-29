@@ -184,6 +184,19 @@ describe("rb_const_get", () => {
       expect(() => constGet(Sub, "::IncludedCheck")).toThrow(NameError);
     });
 
+    it("reads the namespace's own table alone when recur is false", () => {
+      class Base {
+        static Inherited = 1;
+      }
+      class Sub extends Base {
+        static Own = 2;
+      }
+      expect(constGet(Sub, "Own", false)).toBe(2);
+      expect(constGet(Sub, "Inherited")).toBe(1);
+      expect(() => constGet(Sub, "Inherited", false)).toThrow(NameError);
+      expect(() => constGet(Sub, "NameError", false)).toThrow(NameError);
+    });
+
     it("raises for an invalid name on every read", () => {
       expect(() => constGet(Sub, "ConstGetOuter::inner")).toThrow(
         "wrong constant name ConstGetOuter::inner",

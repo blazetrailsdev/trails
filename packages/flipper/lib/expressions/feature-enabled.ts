@@ -21,10 +21,9 @@ export class FeatureEnabled {
   /** @inventedArm forkLocal — PERMANENT */
   static async call(
     featureName: unknown,
-    options: { context: FeatureEnabledContext },
+    { context }: { context: FeatureEnabledContext } = {} as never,
   ): Promise<boolean> {
     checkArity(arguments.length - 1, 1, 1);
-    const { context } = options;
     return await Thread.forkLocal(this.EVALUATING_KEY, async () => {
       const evaluating = rbObjDup(
         (Thread.current().get(this.EVALUATING_KEY) as Set<unknown> | null) ?? new Set<unknown>(),
