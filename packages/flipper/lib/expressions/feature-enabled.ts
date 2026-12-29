@@ -4,7 +4,7 @@ import { Set } from "@blazetrails/ruby-compat/set";
 import { checkArity } from "@blazetrails/ruby-compat/string/support";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 
-interface FeatureResolver {
+export interface FeatureResolver {
   isEnabled(featureName: string, ...actors: unknown[]): Promise<boolean>;
 }
 
