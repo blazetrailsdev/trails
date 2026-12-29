@@ -78,7 +78,10 @@ const redGates = (report: BumpReport) => report.gates.filter((g) => g.candidate 
 /**
  * The lines a one-PR bump would change: the port of upstream's own diff, each
  * seed row's re-pin and each red gate's fix. It gives 964 for zeitwerk v2.7.3
- * (trails#10621 changed 1,028) and 2,550 for v2.8.1 (trails#11429, 2,194).
+ * (trails#10621 changed 1,028), 2,550 for v2.8.1 (trails#11429, 2,194) and 213
+ * for devise-i18n v1.16.1 (trails#11819, 468 without the generated locales; its
+ * views are outside the measured lib path). Only zeitwerk v2.7.3 landed across
+ * `CEILING` from its estimate, by 3%, and it still shipped as one PR.
  */
 export function estimatedLines(report: BumpReport): number {
   return report.packages.reduce(
