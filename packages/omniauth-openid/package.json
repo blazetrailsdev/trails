@@ -38,7 +38,7 @@
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
     "@types/openid": "2.0.5",
-    "openid": "2.0.25"
+    "openid": "2.0.19"
   },
   "devDependencies": {
     "@blazetrails/rack-session": "workspace:*",
