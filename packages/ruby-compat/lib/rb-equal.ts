@@ -52,7 +52,7 @@ export function rbEql(a: unknown, b: unknown): boolean {
  * (`vendor/ruby/v3.3.11/hash.c:3746`) carries both behind its `int eql`.
  */
 function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
-  if (a === b) return true;
+  if (a === b || (eql && Object.is(a, b))) return true;
   if (a == null || b == null) return false;
   const type = typeof a;
   if (type !== "object") {

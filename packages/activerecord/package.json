@@ -379,6 +379,7 @@
     "./dist/relation/delegation.js",
     "./dist/relation/finder-methods.js",
     "./dist/relation/predicate-builder.js",
+    "./dist/relation/query-attribute.js",
     "./dist/relation/query-methods.js",
     "./dist/relation/spawn-methods.js",
     "./dist/relation/where-clause.js",

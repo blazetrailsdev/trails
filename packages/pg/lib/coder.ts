@@ -8,6 +8,7 @@ import {
   rbObjClassname,
 } from "@blazetrails/ruby-compat/object";
 import { rbFCaller } from "@blazetrails/ruby-compat/backtrace-location";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { PG } from "./namespaces.js";
@@ -124,6 +125,13 @@ export class Coder {
       flags: this.flags,
       name: this.name,
     };
+  }
+
+  equals(v: unknown): boolean {
+    return (
+      this.constructor === (v as Coder | null)?.constructor &&
+      rbEqual(this.toH(), (v as Coder).toH())
+    );
   }
 }
 
