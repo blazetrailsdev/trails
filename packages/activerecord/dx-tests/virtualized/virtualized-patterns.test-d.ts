@@ -253,7 +253,7 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     const byName = await Avatar.includes({ profile: "author" }).firstBang();
     expectTypeOf(byName.profile!.bio).toEqualTypeOf<string>();
     expectTypeOf(byName.profile!.author!.name).toEqualTypeOf<string>();
-    expectTypeOf(byName.profile).toMatchTypeOf<Preloaded<Profile, "author">>();
+    expectTypeOf(byName.profile!).toMatchTypeOf<Preloaded<Profile, "author">>();
     const byHash = await Avatar.all()
       .preload({ profile: { author: "profile" } })
       .firstBang();
