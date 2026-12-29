@@ -2,7 +2,6 @@
 import { RecordInvalid, Relation, Rollback } from "@blazetrails/activerecord";
 import { Time } from "@blazetrails/date";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   InvalidTransition,
@@ -98,9 +97,9 @@ describe("instance methods", () => {
   });
 
   it("should respond to aasm persistence methods", () => {
-    expect(rbObjRespondTo(gate, "aasmReadState")).toBe(true);
-    expect(rbObjRespondTo(gate, "aasmWriteState")).toBe(true);
-    expect(rbObjRespondTo(gate, "aasmWriteStateWithoutPersistence")).toBe(true);
+    expect(gate).toRespondTo("aasmReadState");
+    expect(gate).toRespondTo("aasmWriteState");
+    expect(gate).toRespondTo("aasmWriteStateWithoutPersistence");
   });
 
   describe("aasm_column_looks_like_enum", () => {
@@ -194,9 +193,9 @@ describe("instance methods", () => {
     describe("when AASM enum setting is not enabled and aasm column not present", () => {
       it("should raise an error for transitions", async () => {
         const withEnumWithoutColumn = new WithEnumWithoutColumn();
-        const err = await withEnumWithoutColumn.view().catch((e: unknown) => e);
-        expect(err).toBeInstanceOf(NoMethodError);
-        expect(err.message).toMatch(/undefined method .status./);
+        const view = withEnumWithoutColumn.view();
+        await expect(view).rejects.toThrow(NoMethodError);
+        await expect(view).rejects.toThrow(/undefined method .status./);
       });
     });
   });
@@ -364,33 +363,35 @@ describe("subclasses", () => {
 describe("named scopes with the new DSL", () => {
   describe("Does not already respond_to? the scope name", () => {
     it("should add a scope for each state", () => {
-      expect(rbObjRespondTo(SimpleNewDsl, "unknownScope")).toBe(true);
-      expect(rbObjRespondTo(SimpleNewDsl, "anotherUnknownScope")).toBe(true);
+      expect(SimpleNewDsl).toRespondTo("unknownScope");
+      expect(SimpleNewDsl).toRespondTo("anotherUnknownScope");
 
-      expect(statics(SimpleNewDsl).unknownScope()).toBeInstanceOf(Relation);
-      expect(statics(SimpleNewDsl).anotherUnknownScope()).toBeInstanceOf(Relation);
+      expect(statics(SimpleNewDsl).unknownScope() instanceof Relation).toBeTruthy();
+      expect(statics(SimpleNewDsl).anotherUnknownScope() instanceof Relation).toBeTruthy();
     });
   });
 
   describe("Already respond_to? the scope name", () => {
     it("should not add a scope", () => {
-      expect(rbObjRespondTo(SimpleNewDsl, "new")).toBe(false);
+      expect(SimpleNewDsl).not.toRespondTo("new");
       expect(new SimpleNewDsl().constructor).toBe(SimpleNewDsl);
     });
   });
 
   describe("For a descendant of an abstract model", () => {
     it("should add the scope without the table_name", () => {
-      expect(rbObjRespondTo(ImplementedAbstractClassDsl, "unknownScope")).toBe(true);
-      expect(rbObjRespondTo(ImplementedAbstractClassDsl, "anotherUnknownScope")).toBe(true);
+      expect(ImplementedAbstractClassDsl).toRespondTo("unknownScope");
+      expect(ImplementedAbstractClassDsl).toRespondTo("anotherUnknownScope");
 
-      expect(statics(ImplementedAbstractClassDsl).unknownScope()).toBeInstanceOf(Relation);
-      expect(statics(ImplementedAbstractClassDsl).anotherUnknownScope()).toBeInstanceOf(Relation);
+      expect(statics(ImplementedAbstractClassDsl).unknownScope() instanceof Relation).toBeTruthy();
+      expect(
+        statics(ImplementedAbstractClassDsl).anotherUnknownScope() instanceof Relation,
+      ).toBeTruthy();
     });
   });
 
   it("does not create scopes if requested", () => {
-    expect(rbObjRespondTo(NoScope, "pending")).toBe(false);
+    expect(NoScope).not.toRespondTo("pending");
   });
 
   describe("result of scope", () => {
@@ -457,78 +458,78 @@ describe("initial states", () => {
 describe("transitions with persistence", () => {
   it("should work for valid models", async () => {
     const validObject = await Validator.create({ name: "name" });
-    expect(validObject.isSleeping()).toBe(true);
+    expect(validObject.isSleeping()).toBeTruthy();
     validObject.status = "running";
-    expect(validObject.isRunning()).toBe(true);
+    expect(validObject.isRunning()).toBeTruthy();
   });
 
   it("should not store states for invalid models", async () => {
     const validator = await Validator.create({ name: "name" });
-    expect(await validator.isValid()).toBe(true);
-    expect(validator.isSleeping()).toBe(true);
+    expect(await validator.isValid()).toBeTruthy();
+    expect(validator.isSleeping()).toBeTruthy();
 
     validator.name = null;
-    expect(await validator.isValid()).toBe(false);
+    expect(await validator.isValid()).toBeFalsy();
     await expect(validator.runBang()).rejects.toThrow(RecordInvalid);
-    expect(validator.isSleeping()).toBe(true);
+    expect(validator.isSleeping()).toBeTruthy();
 
     await validator.reload();
-    expect(validator.isRunning()).toBe(false);
-    expect(validator.isSleeping()).toBe(true);
+    expect(validator.isRunning()).toBeFalsy();
+    expect(validator.isSleeping()).toBeTruthy();
 
     validator.name = "another name";
-    expect(await validator.isValid()).toBe(true);
+    expect(await validator.isValid()).toBeTruthy();
     expect(await validator.runBang()).toBeTruthy();
-    expect(validator.isRunning()).toBe(true);
+    expect(validator.isRunning()).toBeTruthy();
 
     await validator.reload();
-    expect(validator.isRunning()).toBe(true);
-    expect(validator.isSleeping()).toBe(false);
+    expect(validator.isRunning()).toBeTruthy();
+    expect(validator.isSleeping()).toBeFalsy();
   });
 
   it("should not store states for invalid models silently if configured", async () => {
     const validator = await SilentPersistor.create({ name: "name" });
-    expect(await validator.isValid()).toBe(true);
-    expect(validator.isSleeping()).toBe(true);
+    expect(await validator.isValid()).toBeTruthy();
+    expect(validator.isSleeping()).toBeTruthy();
 
     validator.name = null;
-    expect(await validator.isValid()).toBe(false);
+    expect(await validator.isValid()).toBeFalsy();
     expect(await validator.runBang()).toBeFalsy();
-    expect(validator.isSleeping()).toBe(true);
+    expect(validator.isSleeping()).toBeTruthy();
 
     await validator.reload();
-    expect(validator.isRunning()).toBe(false);
-    expect(validator.isSleeping()).toBe(true);
+    expect(validator.isRunning()).toBeFalsy();
+    expect(validator.isSleeping()).toBeTruthy();
 
     validator.name = "another name";
-    expect(await validator.isValid()).toBe(true);
+    expect(await validator.isValid()).toBeTruthy();
     expect(await validator.runBang()).toBeTruthy();
-    expect(validator.isRunning()).toBe(true);
+    expect(validator.isRunning()).toBeTruthy();
 
     await validator.reload();
-    expect(validator.isRunning()).toBe(true);
-    expect(validator.isSleeping()).toBe(false);
+    expect(validator.isRunning()).toBeTruthy();
+    expect(validator.isSleeping()).toBeFalsy();
   });
 
   it("should store states for invalid models if configured", async () => {
     let persistor = await InvalidPersistor.create({ name: "name" });
-    expect(await persistor.isValid()).toBe(true);
-    expect(persistor.isSleeping()).toBe(true);
+    expect(await persistor.isValid()).toBeTruthy();
+    expect(persistor.isSleeping()).toBeTruthy();
 
     persistor.name = null;
-    expect(await persistor.isValid()).toBe(false);
+    expect(await persistor.isValid()).toBeFalsy();
     expect(await persistor.runBang()).toBeTruthy();
-    expect(persistor.isRunning()).toBe(true);
+    expect(persistor.isRunning()).toBeTruthy();
 
     persistor = await InvalidPersistor.find(persistor.id);
     await persistor.isValid();
-    expect(await persistor.isValid()).toBe(true);
-    expect(persistor.isRunning()).toBe(true);
-    expect(persistor.isSleeping()).toBe(false);
+    expect(await persistor.isValid()).toBeTruthy();
+    expect(persistor.isRunning()).toBeTruthy();
+    expect(persistor.isSleeping()).toBeFalsy();
 
     await persistor.reload();
-    expect(persistor.isRunning()).toBe(true);
-    expect(persistor.isSleeping()).toBe(false);
+    expect(persistor.isRunning()).toBeTruthy();
+    expect(persistor.isSleeping()).toBeFalsy();
   });
 
   let worker: any;
@@ -575,11 +576,11 @@ describe("transitions with persistence", () => {
   describe("without transactions", () => {
     it("should not rollback all changes", async () => {
       const noTransactor = await NoTransactor.createBang({ name: "transactor", worker });
-      expect(noTransactor.isSleeping()).toBe(true);
+      expect(noTransactor.isSleeping()).toBeTruthy();
       expect(worker.status).toBe("sleeping");
 
       await expect(noTransactor.runBang()).rejects.toThrow("failed on purpose");
-      expect(noTransactor.isRunning()).toBe(true);
+      expect(noTransactor.isRunning()).toBeTruthy();
       expect((await worker.reload()).status).toBe("running");
     });
   });
@@ -592,24 +593,24 @@ describe("transitions with persistence", () => {
     });
 
     it("should rollback all changes", async () => {
-      expect(transactor.isSleeping()).toBe(true);
+      expect(transactor.isSleeping()).toBeTruthy();
       expect(worker.status).toBe("sleeping");
 
       await expect(transactor.runBang()).rejects.toThrow("failed on purpose");
-      expect(transactor.isRunning()).toBe(true);
+      expect(transactor.isRunning()).toBeTruthy();
       expect((await worker.reload()).status).toBe("sleeping");
     });
 
     describe("nested transactions", () => {
       it("should rollback all changes in nested transaction", async () => {
-        expect(transactor.isSleeping()).toBe(true);
+        expect(transactor.isSleeping()).toBeTruthy();
         expect(worker.status).toBe("sleeping");
 
         await Worker.transaction(async () => {
           await expect(transactor.runBang()).rejects.toThrow("failed on purpose");
         });
 
-        expect(transactor.isRunning()).toBe(true);
+        expect(transactor.isRunning()).toBeTruthy();
         expect((await worker.reload()).status).toBe("sleeping");
       });
 
@@ -617,14 +618,14 @@ describe("transitions with persistence", () => {
         StateMachineStore.fetch(Transactor)!.machine("default")!.config.requiresNewTransaction =
           false;
 
-        expect(transactor.isSleeping()).toBe(true);
+        expect(transactor.isSleeping()).toBeTruthy();
         expect(worker.status).toBe("sleeping");
 
         await Worker.transaction(async () => {
           await expect(transactor.runBang()).rejects.toThrow("failed on purpose");
         });
 
-        expect(transactor.isRunning()).toBe(true);
+        expect(transactor.isRunning()).toBeTruthy();
         expect((await worker.reload()).status).toBe("running");
       });
     });
@@ -632,14 +633,14 @@ describe("transitions with persistence", () => {
     describe("after_commit callback", () => {
       it("should fire :after_commit if transaction was successful", async () => {
         const validator = await Validator.create({ name: "name" });
-        expect(validator.isSleeping()).toBe(true);
+        expect(validator.isSleeping()).toBeTruthy();
 
         await validator.runBang();
-        expect(validator.isRunning()).toBe(true);
+        expect(validator.isRunning()).toBeTruthy();
         expect(validator.name).toBe("name changed");
 
         await validator.sleepBang("sleeper");
-        expect(validator.isSleeping()).toBe(true);
+        expect(validator.isSleeping()).toBeTruthy();
         expect(validator.name).toBe("sleeper");
       });
 
@@ -652,50 +653,50 @@ describe("transitions with persistence", () => {
       it("should not fire :after_commit if validation failed when saving object", async () => {
         const validator = await Validator.create({ name: "name" });
         validator.invalid = true;
-        const err = await validator.runBang().catch((e: unknown) => e);
-        expect(err).toBeInstanceOf(RecordInvalid);
-        expect(err.message).toBe("Invalid record");
-        expect(validator.isSleeping()).toBe(true);
+        await expect(validator.runBang()).rejects.toThrow(
+          expect.objectContaining({ constructor: RecordInvalid, message: "Invalid record" }),
+        );
+        expect(validator.isSleeping()).toBeTruthy();
         expect(validator.name).toBe("name");
       });
 
       it("should not fire if not saving", async () => {
         const validator = await Validator.create({ name: "name" });
-        expect(validator.isSleeping()).toBe(true);
+        expect(validator.isSleeping()).toBeTruthy();
         await validator.run();
-        expect(validator.isRunning()).toBe(true);
+        expect(validator.isRunning()).toBeTruthy();
         expect(validator.name).toBe("name");
       });
 
       describe("nested transaction", () => {
         it("should fire :after_commit if root transaction was successful", async () => {
           const validator = await Validator.create({ name: "name" });
-          expect(validator.isSleeping()).toBe(true);
+          expect(validator.isSleeping()).toBeTruthy();
 
           await validator.transaction(async () => {
             await validator.runBang();
             expect(validator.name).toBe("name");
-            expect(validator.isRunning()).toBe(true);
+            expect(validator.isRunning()).toBeTruthy();
           });
 
           expect(validator.name).toBe("name changed");
-          expect((await validator.reload()).isRunning()).toBe(true);
+          expect((await validator.reload()).isRunning()).toBeTruthy();
         });
 
         it("should not fire :after_commit if root transaction failed", async () => {
           const validator = await Validator.create({ name: "name" });
-          expect(validator.isSleeping()).toBe(true);
+          expect(validator.isSleeping()).toBeTruthy();
 
           await validator.transaction(async () => {
             await validator.runBang();
             expect(validator.name).toBe("name");
-            expect(validator.isRunning()).toBe(true);
+            expect(validator.isRunning()).toBeTruthy();
 
             throw new Rollback();
           });
 
           expect(validator.name).toBe("name");
-          expect((await validator.reload()).isSleeping()).toBe(true);
+          expect((await validator.reload()).isSleeping()).toBeTruthy();
         });
       });
     });
@@ -733,13 +734,13 @@ describe("transitions with persistence", () => {
         describe(`${eventType}_transaction callback`, () => {
           it(`should fire :${eventType}_transaction if transaction was successful`, async () => {
             const validator = await Validator.create({ name: "name" });
-            expect(validator.isSleeping()).toBe(true);
+            expect(validator.isSleeping()).toBeTruthy();
 
             await expect(() => validator.runBang()).toChange(
               () => validator[`${eventType}TransactionPerformedOnRun`] ?? null,
               { from: null, to: true },
             );
-            expect(validator.isRunning()).toBe(true);
+            expect(validator.isRunning()).toBeTruthy();
           });
 
           it(`should fire :${eventType}_transaction if transaction failed`, async () => {
@@ -748,7 +749,7 @@ describe("transitions with persistence", () => {
               () => validator[`${eventType}TransactionPerformedOnFail`] ?? null,
               { from: null, to: true },
             );
-            expect(validator.isRunning()).toBe(false);
+            expect(validator.isRunning()).toBeFalsy();
           });
 
           it(`should fire :${eventType}_transaction if transaction failed w/ kwarg`, async () => {
@@ -762,17 +763,17 @@ describe("transitions with persistence", () => {
               () => validator[`${eventType}TransactionPerformedOnFailWithReason`] ?? null,
               { from: null, to: "reason" },
             );
-            expect(ignored).not.toBeInstanceOf(TypeError);
-            expect(validator.isRunning()).toBe(false);
+            expect(ignored).not.toBeExactInstanceOf(TypeError);
+            expect(validator.isRunning()).toBeFalsy();
           });
 
           it(`should not fire :${eventType}_transaction if not saving`, async () => {
             const validator = await Validator.create({ name: "name" });
-            expect(validator.isSleeping()).toBe(true);
+            expect(validator.isSleeping()).toBeTruthy();
             await expect(() => validator.run()).not.toChange(
               () => validator[`${eventType}TransactionPerformedOnRun`] ?? null,
             );
-            expect(validator.isRunning()).toBe(true);
+            expect(validator.isRunning()).toBeTruthy();
             expect(validator.name).toBe("name");
           });
         });
@@ -784,13 +785,13 @@ describe("transitions with persistence", () => {
         describe(`${eventType}_all_transactions callback`, () => {
           it(`should fire :${eventType}_all_transactions if transaction was successful`, async () => {
             const validator = await Validator.create({ name: "name" });
-            expect(validator.isSleeping()).toBe(true);
+            expect(validator.isSleeping()).toBeTruthy();
 
             await expect(() => validator.runBang()).toChange(
               () => validator[`${eventType}AllTransactionsPerformed`] ?? null,
               { from: null, to: true },
             );
-            expect(validator.isRunning()).toBe(true);
+            expect(validator.isRunning()).toBeTruthy();
           });
 
           it(`should fire :${eventType}_all_transactions if transaction failed`, async () => {
@@ -799,16 +800,16 @@ describe("transitions with persistence", () => {
               () => validator[`${eventType}AllTransactionsPerformed`] ?? null,
               { from: null, to: true },
             );
-            expect(validator.isRunning()).toBe(false);
+            expect(validator.isRunning()).toBeFalsy();
           });
 
           it(`should not fire :${eventType}_all_transactions if not saving`, async () => {
             const validator = await Validator.create({ name: "name" });
-            expect(validator.isSleeping()).toBe(true);
+            expect(validator.isSleeping()).toBeTruthy();
             await expect(() => validator.run()).not.toChange(
               () => validator[`${eventType}AllTransactionsPerformed`] ?? null,
             );
-            expect(validator.isRunning()).toBe(true);
+            expect(validator.isRunning()).toBeTruthy();
             expect(validator.name).toBe("name");
           });
         });
@@ -817,11 +818,11 @@ describe("transitions with persistence", () => {
 
     describe("when not persisting", () => {
       it("should not rollback all changes", async () => {
-        expect(transactor.isSleeping()).toBe(true);
+        expect(transactor.isSleeping()).toBeTruthy();
         expect(worker.status).toBe("sleeping");
 
         await expect(transactor.run()).rejects.toThrow("failed on purpose");
-        expect(transactor.isRunning()).toBe(true);
+        expect(transactor.isRunning()).toBeTruthy();
         expect((await worker.reload()).status).toBe("running");
       });
 
@@ -841,7 +842,7 @@ describe("invalid states with persistence", () => {
     await expect(validator.saveBang()).rejects.toThrow(RecordInvalid);
 
     await validator.reload();
-    expect(validator.isSleeping()).toBe(true);
+    expect(validator.isSleeping()).toBeTruthy();
   });
 
   it("should store invalid states if configured", async () => {
@@ -910,9 +911,10 @@ describe("testing the timestamps option", () => {
   });
 
   it("should update existing timestamp columns", async () => {
-    expect((await example.reload()).opened_at).toBeNull();
-    await example.openBang();
-    expect((await example.reload()).opened_at).toBeInstanceOf(Time);
+    await expect(() => example.openBang()).toChange(
+      async () => (await example.reload()).opened_at?.constructor ?? null,
+      { from: null, to: Time },
+    );
   });
 
   it("should not fail if there is no corresponding timestamp column", async () => {

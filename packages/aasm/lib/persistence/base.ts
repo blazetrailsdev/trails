@@ -65,10 +65,7 @@ export function stateWithScope(this: AASMBase, ...args: unknown[]): string[] {
 export const stateWithoutScope = AASMBase.prototype.state as (...args: unknown[]) => string[];
 export const state = stateWithScope;
 
-/**
- * @internal
- * @inventedArm && — PERMANENT
- */
+/** @internal */
 export function isCreateScope(this: AASMBase, name: string): boolean {
   return (
     rtest(this.stateMachine.config.createScopes) &&

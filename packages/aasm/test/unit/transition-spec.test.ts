@@ -13,30 +13,32 @@ import "../test-helper.js";
 describe("transitions", () => {
   it("should raise an exception when whiny", async () => {
     const process: any = new ProcessWithNewDsl();
-    const err = await process.stopBang().catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(InvalidTransition);
+    const stop = process.stopBang();
+    await expect(stop).rejects.toThrow();
+    const err = await stop.catch((e: unknown) => e);
+    expect(err.constructor).toBe(InvalidTransition);
     expect(err.message).toBe("Event 'stop' cannot transition from 'sleeping'.");
     expect(err.object).toBe(process);
     expect(err.eventName).toBe("stop");
-    expect(process.isSleeping()).toBe(true);
+    expect(process.isSleeping()).toBeTruthy();
   });
 
   it("should not raise an exception when not whiny", async () => {
     const silencer: any = new Silencer();
     expect(await silencer.smileBang()).toBeFalsy();
-    expect(silencer.isSilent()).toBe(true);
+    expect(silencer.isSilent()).toBeTruthy();
   });
 
   it("should not raise an exception when superclass not whiny", async () => {
     const sub: any = new SubClassing();
     expect(await sub.smileBang()).toBeFalsy();
-    expect(sub.isSilent()).toBe(true);
+    expect(sub.isSilent()).toBeTruthy();
   });
 
   it("should not raise an exception when from is nil even if whiny", async () => {
     const silencer: any = new Silencer();
     expect(await silencer.smileAnyBang()).toBeTruthy();
-    expect(silencer.isSmiling()).toBe(true);
+    expect(silencer.isSmiling()).toBeTruthy();
   });
 
   it("should call the block on success", async () => {
@@ -121,7 +123,7 @@ describe("AASM::Core::Transition", () => {
 
     const obj: any = { from: "blah", to: opts.to };
 
-    expect(st.equals(obj)).toBe(false);
+    expect(obj).not.toEqualRuby(st);
   });
 
   it("should fail equality check if to are not the same", () => {
@@ -130,7 +132,7 @@ describe("AASM::Core::Transition", () => {
 
     const obj: any = { from: opts.from, to: "blah" };
 
-    expect(st.equals(obj)).toBe(false);
+    expect(obj).not.toEqualRuby(st);
   });
 });
 
@@ -140,7 +142,7 @@ describe("- when performing guard checks", () => {
   it("should return true of there is no guard", () => {
     const st = new Transition(event, { from: "foo", to: "bar" });
 
-    expect(st.isAllowed(null as any)).toBe(true);
+    expect(st.isAllowed(null as any)).toBeTruthy();
   });
 
   it("should call the method on the object if guard is a symbol", () => {

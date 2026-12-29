@@ -16,9 +16,8 @@ describe("AASMMethods", () => {
     job.crashPrint();
   });
 
-  it("refuses an unawaited question", () => {
-    // @ts-expect-error a promise is always truthy
-    if (job.mayRunPrint()) return;
+  it("types a question as a promise", () => {
+    expectTypeOf(job.mayRunPrint()).not.toEqualTypeOf<boolean>();
   });
 
   it("types the constants and scopes of the class", () => {

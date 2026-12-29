@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { RecordInvalid, Relation } from "@blazetrails/activerecord";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   InvalidTransition,
@@ -77,9 +76,9 @@ describe("instance methods", () => {
   });
 
   it("should respond to aasm persistence methods", () => {
-    expect(rbObjRespondTo(gate, "aasmReadState")).toBe(true);
-    expect(rbObjRespondTo(gate, "aasmWriteState")).toBe(true);
-    expect(rbObjRespondTo(gate, "aasmWriteStateWithoutPersistence")).toBe(true);
+    expect(gate).toRespondTo("aasmReadState");
+    expect(gate).toRespondTo("aasmWriteState");
+    expect(gate).toRespondTo("aasmWriteStateWithoutPersistence");
   });
 
   describe("aasm_column_looks_like_enum", () => {
@@ -173,9 +172,9 @@ describe("instance methods", () => {
     describe("when AASM enum setting is not enabled and aasm column not present", () => {
       it("should raise an error for transitions", async () => {
         const multipleWithEnumWithoutColumn = new MultipleWithEnumWithoutColumn();
-        const err = await multipleWithEnumWithoutColumn.view("left").catch((e: unknown) => e);
-        expect(err).toBeInstanceOf(NoMethodError);
-        expect(err.message).toMatch(/undefined method .status./);
+        const view = multipleWithEnumWithoutColumn.view("left");
+        await expect(view).rejects.toThrow(NoMethodError);
+        await expect(view).rejects.toThrow(/undefined method .status./);
       });
     });
   });
@@ -331,23 +330,23 @@ describe("subclasses", () => {
 describe("named scopes with the new DSL", () => {
   describe("Does not already respond_to? the scope name", () => {
     it("should add a scope for each state", () => {
-      expect(rbObjRespondTo(MultipleSimpleNewDsl, "unknownScope")).toBe(true);
-      expect(rbObjRespondTo(MultipleSimpleNewDsl, "anotherUnknownScope")).toBe(true);
+      expect(MultipleSimpleNewDsl).toRespondTo("unknownScope");
+      expect(MultipleSimpleNewDsl).toRespondTo("anotherUnknownScope");
 
-      expect(statics(MultipleSimpleNewDsl).unknownScope()).toBeInstanceOf(Relation);
-      expect(statics(MultipleSimpleNewDsl).anotherUnknownScope()).toBeInstanceOf(Relation);
+      expect(statics(MultipleSimpleNewDsl).unknownScope() instanceof Relation).toBeTruthy();
+      expect(statics(MultipleSimpleNewDsl).anotherUnknownScope() instanceof Relation).toBeTruthy();
     });
   });
 
   describe("Already respond_to? the scope name", () => {
     it("should not add a scope", () => {
-      expect(rbObjRespondTo(MultipleSimpleNewDsl, "new")).toBe(false);
+      expect(MultipleSimpleNewDsl).not.toRespondTo("new");
       expect(new MultipleSimpleNewDsl().constructor).toBe(MultipleSimpleNewDsl);
     });
   });
 
   it("does not create scopes if requested", () => {
-    expect(rbObjRespondTo(MultipleNoScope, "pending")).toBe(false);
+    expect(MultipleNoScope).not.toRespondTo("pending");
   });
 
   describe("result of scope", () => {
@@ -371,19 +370,19 @@ describe("named scopes with the new DSL", () => {
 
   describe("when namespeced", () => {
     it("add namespaced scopes", () => {
-      expect(rbObjRespondTo(MultipleNamespaced, "carUnsold")).toBe(true);
-      expect(rbObjRespondTo(MultipleNamespaced, "carSold")).toBe(true);
+      expect(MultipleNamespaced).toRespondTo("carUnsold");
+      expect(MultipleNamespaced).toRespondTo("carSold");
 
-      expect(statics(MultipleNamespaced).carUnsold()).toBeInstanceOf(Relation);
-      expect(statics(MultipleNamespaced).carSold()).toBeInstanceOf(Relation);
+      expect(statics(MultipleNamespaced).carUnsold() instanceof Relation).toBeTruthy();
+      expect(statics(MultipleNamespaced).carSold() instanceof Relation).toBeTruthy();
     });
 
     it("add unnamespaced scopes", () => {
-      expect(rbObjRespondTo(MultipleNamespaced, "unsold")).toBe(true);
-      expect(rbObjRespondTo(MultipleNamespaced, "sold")).toBe(true);
+      expect(MultipleNamespaced).toRespondTo("unsold");
+      expect(MultipleNamespaced).toRespondTo("sold");
 
-      expect(statics(MultipleNamespaced).unsold()).toBeInstanceOf(Relation);
-      expect(statics(MultipleNamespaced).sold()).toBeInstanceOf(Relation);
+      expect(statics(MultipleNamespaced).unsold() instanceof Relation).toBeTruthy();
+      expect(statics(MultipleNamespaced).sold() instanceof Relation).toBeTruthy();
     });
   });
 });
@@ -432,78 +431,78 @@ describe("initial states", () => {
 describe("transitions with persistence", () => {
   it("should work for valid models", async () => {
     const validObject = await MultipleValidator.create({ name: "name" });
-    expect(validObject.isSleeping()).toBe(true);
+    expect(validObject.isSleeping()).toBeTruthy();
     validObject.status = "running";
-    expect(validObject.isRunning()).toBe(true);
+    expect(validObject.isRunning()).toBeTruthy();
   });
 
   it("should not store states for invalid models", async () => {
     const validator = await MultipleValidator.create({ name: "name" });
-    expect(await validator.isValid()).toBe(true);
-    expect(validator.isSleeping()).toBe(true);
+    expect(await validator.isValid()).toBeTruthy();
+    expect(validator.isSleeping()).toBeTruthy();
 
     validator.name = null;
-    expect(await validator.isValid()).toBe(false);
+    expect(await validator.isValid()).toBeFalsy();
     await expect(validator.runBang()).rejects.toThrow(RecordInvalid);
-    expect(validator.isSleeping()).toBe(true);
+    expect(validator.isSleeping()).toBeTruthy();
 
     await validator.reload();
-    expect(validator.isRunning()).toBe(false);
-    expect(validator.isSleeping()).toBe(true);
+    expect(validator.isRunning()).toBeFalsy();
+    expect(validator.isSleeping()).toBeTruthy();
 
     validator.name = "another name";
-    expect(await validator.isValid()).toBe(true);
+    expect(await validator.isValid()).toBeTruthy();
     expect(await validator.runBang()).toBeTruthy();
-    expect(validator.isRunning()).toBe(true);
+    expect(validator.isRunning()).toBeTruthy();
 
     await validator.reload();
-    expect(validator.isRunning()).toBe(true);
-    expect(validator.isSleeping()).toBe(false);
+    expect(validator.isRunning()).toBeTruthy();
+    expect(validator.isSleeping()).toBeFalsy();
   });
 
   it("should not store states for invalid models silently if configured", async () => {
     const validator = await MultipleSilentPersistor.create({ name: "name" });
-    expect(await validator.isValid()).toBe(true);
-    expect(validator.isSleeping()).toBe(true);
+    expect(await validator.isValid()).toBeTruthy();
+    expect(validator.isSleeping()).toBeTruthy();
 
     validator.name = null;
-    expect(await validator.isValid()).toBe(false);
+    expect(await validator.isValid()).toBeFalsy();
     expect(await validator.runBang()).toBeFalsy();
-    expect(validator.isSleeping()).toBe(true);
+    expect(validator.isSleeping()).toBeTruthy();
 
     await validator.reload();
-    expect(validator.isRunning()).toBe(false);
-    expect(validator.isSleeping()).toBe(true);
+    expect(validator.isRunning()).toBeFalsy();
+    expect(validator.isSleeping()).toBeTruthy();
 
     validator.name = "another name";
-    expect(await validator.isValid()).toBe(true);
+    expect(await validator.isValid()).toBeTruthy();
     expect(await validator.runBang()).toBeTruthy();
-    expect(validator.isRunning()).toBe(true);
+    expect(validator.isRunning()).toBeTruthy();
 
     await validator.reload();
-    expect(validator.isRunning()).toBe(true);
-    expect(validator.isSleeping()).toBe(false);
+    expect(validator.isRunning()).toBeTruthy();
+    expect(validator.isSleeping()).toBeFalsy();
   });
 
   it("should store states for invalid models if configured", async () => {
     let persistor = await MultipleInvalidPersistor.create({ name: "name" });
-    expect(await persistor.isValid()).toBe(true);
-    expect(persistor.isSleeping()).toBe(true);
+    expect(await persistor.isValid()).toBeTruthy();
+    expect(persistor.isSleeping()).toBeTruthy();
 
     persistor.name = null;
-    expect(await persistor.isValid()).toBe(false);
+    expect(await persistor.isValid()).toBeFalsy();
     expect(await persistor.runBang()).toBeTruthy();
-    expect(persistor.isRunning()).toBe(true);
+    expect(persistor.isRunning()).toBeTruthy();
 
     persistor = await MultipleInvalidPersistor.find(persistor.id);
     await persistor.isValid();
-    expect(await persistor.isValid()).toBe(true);
-    expect(persistor.isRunning()).toBe(true);
-    expect(persistor.isSleeping()).toBe(false);
+    expect(await persistor.isValid()).toBeTruthy();
+    expect(persistor.isRunning()).toBeTruthy();
+    expect(persistor.isSleeping()).toBeFalsy();
 
     await persistor.reload();
-    expect(persistor.isRunning()).toBe(true);
-    expect(persistor.isSleeping()).toBe(false);
+    expect(persistor.isRunning()).toBeTruthy();
+    expect(persistor.isSleeping()).toBeFalsy();
   });
 
   let worker: any;
@@ -520,24 +519,24 @@ describe("transitions with persistence", () => {
     });
 
     it("should rollback all changes", async () => {
-      expect(transactor.isSleeping()).toBe(true);
+      expect(transactor.isSleeping()).toBeTruthy();
       expect(worker.status).toBe("sleeping");
 
       await expect(transactor.runBang()).rejects.toThrow("failed on purpose");
-      expect(transactor.isRunning()).toBe(true);
+      expect(transactor.isRunning()).toBeTruthy();
       expect((await worker.reload()).status).toBe("sleeping");
     });
 
     describe("nested transactions", () => {
       it("should rollback all changes in nested transaction", async () => {
-        expect(transactor.isSleeping()).toBe(true);
+        expect(transactor.isSleeping()).toBeTruthy();
         expect(worker.status).toBe("sleeping");
 
         await Worker.transaction(async () => {
           await expect(transactor.runBang()).rejects.toThrow("failed on purpose");
         });
 
-        expect(transactor.isRunning()).toBe(true);
+        expect(transactor.isRunning()).toBeTruthy();
         expect((await worker.reload()).status).toBe("sleeping");
       });
 
@@ -546,14 +545,14 @@ describe("transitions with persistence", () => {
           "left",
         )!.config.requiresNewTransaction = false;
 
-        expect(transactor.isSleeping()).toBe(true);
+        expect(transactor.isSleeping()).toBeTruthy();
         expect(worker.status).toBe("sleeping");
 
         await Worker.transaction(async () => {
           await expect(transactor.runBang()).rejects.toThrow("failed on purpose");
         });
 
-        expect(transactor.isRunning()).toBe(true);
+        expect(transactor.isRunning()).toBeTruthy();
         expect((await worker.reload()).status).toBe("running");
       });
     });
@@ -561,14 +560,14 @@ describe("transitions with persistence", () => {
     describe("after_commit callback", () => {
       it("should fire :after_commit if transaction was successful", async () => {
         const validator = await MultipleValidator.create({ name: "name" });
-        expect(validator.isSleeping()).toBe(true);
+        expect(validator.isSleeping()).toBeTruthy();
 
         await validator.runBang();
-        expect(validator.isRunning()).toBe(true);
+        expect(validator.isRunning()).toBeTruthy();
         expect(validator.name).toBe("name changed");
 
         await validator.sleepBang("sleeper");
-        expect(validator.isSleeping()).toBe(true);
+        expect(validator.isSleeping()).toBeTruthy();
         expect(validator.name).toBe("sleeper");
       });
 
@@ -580,20 +579,20 @@ describe("transitions with persistence", () => {
 
       it("should not fire if not saving", async () => {
         const validator = await MultipleValidator.create({ name: "name" });
-        expect(validator.isSleeping()).toBe(true);
+        expect(validator.isSleeping()).toBeTruthy();
         await validator.run();
-        expect(validator.isRunning()).toBe(true);
+        expect(validator.isRunning()).toBeTruthy();
         expect(validator.name).toBe("name");
       });
     });
 
     describe("when not persisting", () => {
       it("should not rollback all changes", async () => {
-        expect(transactor.isSleeping()).toBe(true);
+        expect(transactor.isSleeping()).toBeTruthy();
         expect(worker.status).toBe("sleeping");
 
         await expect(transactor.run()).rejects.toThrow("failed on purpose");
-        expect(transactor.isRunning()).toBe(true);
+        expect(transactor.isRunning()).toBeTruthy();
         expect((await worker.reload()).status).toBe("running");
       });
 
@@ -613,7 +612,7 @@ describe("invalid states with persistence", () => {
     await expect(validator.saveBang()).rejects.toThrow(RecordInvalid);
 
     await validator.reload();
-    expect(validator.isSleeping()).toBe(true);
+    expect(validator.isSleeping()).toBeTruthy();
   });
 
   it("should store invalid states if configured", async () => {
@@ -629,49 +628,87 @@ describe("invalid states with persistence", () => {
 describe("complex example", () => {
   it("works", async () => {
     const record = new ComplexActiveRecordExample();
-    expectAasmStates(record, "one", "alpha");
+    expect(record.aasm("left").currentState).toBe("one");
+    expect(record.left).toBe("one");
+    expect(record.aasm("right").currentState).toBe("alpha");
+    expect(record.right).toBe("alpha");
 
     await record.saveBang();
-    expectAasmStates(record, "one", "alpha");
+    expect(record.aasm("left").currentState).toBe("one");
+    expect(record.left).toBe("one");
+    expect(record.aasm("right").currentState).toBe("alpha");
+    expect(record.right).toBe("alpha");
     await record.reload();
-    expectAasmStates(record, "one", "alpha");
+    expect(record.aasm("left").currentState).toBe("one");
+    expect(record.left).toBe("one");
+    expect(record.aasm("right").currentState).toBe("alpha");
+    expect(record.right).toBe("alpha");
 
     await record.incrementBang();
-    expectAasmStates(record, "two", "alpha");
+    expect(record.aasm("left").currentState).toBe("two");
+    expect(record.left).toBe("two");
+    expect(record.aasm("right").currentState).toBe("alpha");
+    expect(record.right).toBe("alpha");
     await record.reload();
-    expectAasmStates(record, "two", "alpha");
+    expect(record.aasm("left").currentState).toBe("two");
+    expect(record.left).toBe("two");
+    expect(record.aasm("right").currentState).toBe("alpha");
+    expect(record.right).toBe("alpha");
 
     await record.levelUpBang();
-    expectAasmStates(record, "two", "beta");
+    expect(record.aasm("left").currentState).toBe("two");
+    expect(record.left).toBe("two");
+    expect(record.aasm("right").currentState).toBe("beta");
+    expect(record.right).toBe("beta");
     await record.reload();
-    expectAasmStates(record, "two", "beta");
+    expect(record.aasm("left").currentState).toBe("two");
+    expect(record.left).toBe("two");
+    expect(record.aasm("right").currentState).toBe("beta");
+    expect(record.right).toBe("beta");
 
     await record.incrementBang();
     await expect(record.incrementBang()).rejects.toThrow(InvalidTransition);
-    expectAasmStates(record, "three", "beta");
+    expect(record.aasm("left").currentState).toBe("three");
+    expect(record.left).toBe("three");
+    expect(record.aasm("right").currentState).toBe("beta");
+    expect(record.right).toBe("beta");
     await record.reload();
-    expectAasmStates(record, "three", "beta");
+    expect(record.aasm("left").currentState).toBe("three");
+    expect(record.left).toBe("three");
+    expect(record.aasm("right").currentState).toBe("beta");
+    expect(record.right).toBe("beta");
 
     await record.levelUpBang();
-    expectAasmStates(record, "three", "gamma");
+    expect(record.aasm("left").currentState).toBe("three");
+    expect(record.left).toBe("three");
+    expect(record.aasm("right").currentState).toBe("gamma");
+    expect(record.right).toBe("gamma");
     await record.reload();
-    expectAasmStates(record, "three", "gamma");
+    expect(record.aasm("left").currentState).toBe("three");
+    expect(record.left).toBe("three");
+    expect(record.aasm("right").currentState).toBe("gamma");
+    expect(record.right).toBe("gamma");
 
     await record.levelDown();
-    expectAasmStates(record, "three", "beta");
+    expect(record.aasm("left").currentState).toBe("three");
+    expect(record.left).toBe("three");
+    expect(record.aasm("right").currentState).toBe("beta");
+    expect(record.right).toBe("beta");
     await record.reload();
-    expectAasmStates(record, "three", "gamma");
+    expect(record.aasm("left").currentState).toBe("three");
+    expect(record.left).toBe("three");
+    expect(record.aasm("right").currentState).toBe("gamma");
+    expect(record.right).toBe("gamma");
 
     await record.levelDown();
-    expectAasmStates(record, "three", "beta");
+    expect(record.aasm("left").currentState).toBe("three");
+    expect(record.left).toBe("three");
+    expect(record.aasm("right").currentState).toBe("beta");
+    expect(record.right).toBe("beta");
     await record.resetBang();
-    expectAasmStates(record, "one", "beta");
+    expect(record.aasm("left").currentState).toBe("one");
+    expect(record.left).toBe("one");
+    expect(record.aasm("right").currentState).toBe("beta");
+    expect(record.right).toBe("beta");
   });
-
-  function expectAasmStates(record: any, leftState: string, rightState: string): void {
-    expect(record.aasm("left").currentState).toBe(leftState);
-    expect(record.left).toBe(leftState);
-    expect(record.aasm("right").currentState).toBe(rightState);
-    expect(record.right).toBe(rightState);
-  }
 });

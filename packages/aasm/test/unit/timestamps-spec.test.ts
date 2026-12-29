@@ -8,9 +8,10 @@ import "../test-helper.js";
 describe("timestamps option", () => {
   it("calls a timestamp setter based on the state name when entering a new state", async () => {
     const object: any = new TimestampsExample();
-    expect(object.opened_at).toBeNull();
-    await object.open();
-    expect(object.opened_at).toBeInstanceOf(Time);
+    await expect(() => object.open()).toChange(() => object.opened_at?.constructor ?? null, {
+      from: null,
+      to: Time,
+    });
   });
 
   it("overwrites any previous timestamp if a state is entered repeatedly", async () => {
@@ -34,8 +35,9 @@ describe("timestamps option", () => {
 
   it("calls a timestamp setter when using a named state machine", async () => {
     const object: any = new TimestampsWithNamedMachineExample();
-    expect(object.opened_at).toBeNull();
-    await object.open();
-    expect(object.opened_at).toBeInstanceOf(Time);
+    await expect(() => object.open()).toChange(() => object.opened_at?.constructor ?? null, {
+      from: null,
+      to: Time,
+    });
   });
 });

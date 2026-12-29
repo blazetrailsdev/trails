@@ -74,11 +74,16 @@ describe("warns when overrides a method", () => {
             saveBang() {}
             save() {}
           })();
-        for (const method of ["maySave", "saveBang", "save"]) {
-          expect(Logger.prototype).toReceive("warn", {
-            with: [`: overriding method '${method}'!`],
-          });
-        }
+        expect(Logger.prototype).toReceive("warn", {
+          times: 3,
+          calls: (message) => {
+            expect([
+              ": overriding method 'maySave'!",
+              ": overriding method 'saveBang'!",
+              ": overriding method 'save'!",
+            ]).toContain(message);
+          },
+        });
         include(baseKlass, Clumsy);
       });
     });

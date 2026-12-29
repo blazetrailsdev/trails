@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ComplexExampleMultiple } from "../models/complex-example.js";
 import { ConversationMultiple } from "../models/conversation.js";
@@ -11,30 +10,30 @@ import "../test-helper.js";
 
 describe("inspection for common cases", () => {
   it("should support the new DSL", async () => {
-    expect(rbObjRespondTo(FooMultiple.aasm("left"), "states")).toBe(true);
+    expect(FooMultiple.aasm("left")).toRespondTo("states");
     expect(FooMultiple.aasm("left").states.length).toBe(3);
     expect(names(FooMultiple.aasm("left").states)).toContain("open");
     expect(names(FooMultiple.aasm("left").states)).toContain("closed");
     expect(names(FooMultiple.aasm("left").states)).toContain("final");
 
-    expect(rbObjRespondTo(FooMultiple.aasm("left"), "initialState")).toBe(true);
+    expect(FooMultiple.aasm("left")).toRespondTo("initialState");
     expect(FooMultiple.aasm("left").initialState()).toBe("open");
 
-    expect(rbObjRespondTo(FooMultiple.aasm("left"), "events")).toBe(true);
+    expect(FooMultiple.aasm("left")).toRespondTo("events");
     expect(FooMultiple.aasm("left").events.length).toBe(2);
     expect(names(FooMultiple.aasm("left").events)).toContain("close");
     expect(names(FooMultiple.aasm("left").events)).toContain("null");
 
-    expect(rbObjRespondTo(FooMultiple.aasm("right"), "states")).toBe(true);
+    expect(FooMultiple.aasm("right")).toRespondTo("states");
     expect(FooMultiple.aasm("right").states.length).toBe(3);
     expect(names(FooMultiple.aasm("right").states)).toContain("green");
     expect(names(FooMultiple.aasm("right").states)).toContain("yellow");
     expect(names(FooMultiple.aasm("right").states)).toContain("red");
 
-    expect(rbObjRespondTo(FooMultiple.aasm("right"), "initialState")).toBe(true);
+    expect(FooMultiple.aasm("right")).toRespondTo("initialState");
     expect(FooMultiple.aasm("right").initialState()).toBe("green");
 
-    expect(rbObjRespondTo(FooMultiple.aasm("right"), "events")).toBe(true);
+    expect(FooMultiple.aasm("right")).toRespondTo("events");
     expect(FooMultiple.aasm("right").events.length).toBe(3);
     expect(names(FooMultiple.aasm("right").events)).toContain("green");
     expect(names(FooMultiple.aasm("right").events)).toContain("yellow");
@@ -181,7 +180,7 @@ describe("aasm.states_for_select", () => {
     withoutI18n();
 
     it("should return a select friendly array of states", async () => {
-      expect(rbObjRespondTo(FooMultiple.aasm("left"), "statesForSelect")).toBe(true);
+      expect(FooMultiple.aasm("left")).toRespondTo("statesForSelect");
       expect(FooMultiple.aasm("left").statesForSelect).toEqual([
         ["Open", "open"],
         ["Closed", "closed"],
@@ -193,7 +192,7 @@ describe("aasm.states_for_select", () => {
 
 describe("aasm.from_states_for_state", () => {
   it("should return all from states for a state", async () => {
-    expect(rbObjRespondTo(ComplexExampleMultiple.aasm("left"), "fromStatesForState")).toBe(true);
+    expect(ComplexExampleMultiple.aasm("left")).toRespondTo("fromStatesForState");
     const froms: any = ComplexExampleMultiple.aasm("left").fromStatesForState("active");
     for (const from of ["pending", "passive", "suspended"]) expect(froms).toContain(from);
   });

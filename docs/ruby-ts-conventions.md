@@ -356,6 +356,8 @@ a genuine gap:
   - `yarn?` (only in: `path_set.rb`, `app.rb`; ported in TS as `isYarn`)
 - PERMANENT: it requires a persistence file by name. An ES import loads it (docs/porting/constant-resolution.md).
   - `require_persistence` (only in: `persistence.rb`)
+- PERMANENT: it requires the after_commit_everywhere gem, raises LoadError for an old version, and warns that the callback is unsafe without it. Active Record's transaction has `afterCommit` here, so there is no gem to look for.
+  - `aasm_execute_after_commit` (only in: `persistence/active_record_persistence.rb`)
 - `PG.library_version` is `PQlibVersion()` and node-pg links no libpq (packages/pg/CLAUDE.md, "The pg port carries only what trails calls"). PERMANENT.
   - `library_version` (only in: `pg.rb`, `../pg.rb`)
 - PERMANENT: `Process.respond_to?(:fork)` is false in Node (docs/porting/runtime-facts.md), so `PIDCache` ports the arm for a Ruby without fork (pid_cache.rb:5-7), and these belong to the arm that watches `Process._fork` (pid_cache.rb:8-26).

@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { InvalidTransition } from "../../lib/aasm.js";
 import { SimpleExample } from "../models/simple-example.js";
@@ -14,22 +13,22 @@ describe("state machine", () => {
 
   it("starts with an initial state", async () => {
     expect(simple.aasm().currentState).toBe("initialised");
-    expect(rbObjRespondTo(simple, "isInitialised")).toBe(true);
-    expect(simple.isInitialised()).toBe(true);
+    expect(simple).toRespondTo("isInitialised");
+    expect(simple.isInitialised()).toBeTruthy();
   });
 
   it("allows transitions to other states", async () => {
-    expect(rbObjRespondTo(simple, "fillOut")).toBe(true);
-    expect(rbObjRespondTo(simple, "fillOutBang")).toBe(true);
+    expect(simple).toRespondTo("fillOut");
+    expect(simple).toRespondTo("fillOutBang");
     await simple.fillOutBang();
-    expect(rbObjRespondTo(simple, "isFilledOut")).toBe(true);
-    expect(simple.isFilledOut()).toBe(true);
+    expect(simple).toRespondTo("isFilledOut");
+    expect(simple.isFilledOut()).toBeTruthy();
 
-    expect(rbObjRespondTo(simple, "authorise")).toBe(true);
-    expect(rbObjRespondTo(simple, "authoriseBang")).toBe(true);
+    expect(simple).toRespondTo("authorise");
+    expect(simple).toRespondTo("authoriseBang");
     await simple.authorise();
-    expect(rbObjRespondTo(simple, "isAuthorised")).toBe(true);
-    expect(simple.isAuthorised()).toBe(true);
+    expect(simple).toRespondTo("isAuthorised");
+    expect(simple.isAuthorised()).toBeTruthy();
   });
 
   it("shows the permitted transitions", async () => {

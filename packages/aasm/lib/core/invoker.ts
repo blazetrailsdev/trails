@@ -1,5 +1,5 @@
 import { rtest } from "@blazetrails/ruby-compat/object";
-import { inOrder } from "../in-order.js";
+import { _inOrder } from "../in-order.js";
 import { ClassInvoker } from "./invokers/class-invoker.js";
 import { LiteralInvoker } from "./invokers/literal-invoker.js";
 import { ProcInvoker } from "./invokers/proc-invoker.js";
@@ -68,13 +68,13 @@ export class Invoker {
   private invokeArray(): unknown {
     const subject = this.subject as readonly unknown[];
     if (this.options.guard) {
-      return inOrder(subject, (item) => {
+      return _inOrder(subject, (item) => {
         const result = this.subInvoke(item);
         return result instanceof Promise ? result.then(rtest) : rtest(result);
       });
     }
     if (this.options.unless) {
-      return inOrder(subject, (item) => {
+      return _inOrder(subject, (item) => {
         const result = this.subInvoke(item);
         return result instanceof Promise ? result.then((value) => !rtest(value)) : !rtest(result);
       });
@@ -83,7 +83,7 @@ export class Invoker {
     const push = (result: unknown): void => {
       results.push(result);
     };
-    const mapped = inOrder(subject, (item) => {
+    const mapped = _inOrder(subject, (item) => {
       const result = this.subInvoke(item);
       return result instanceof Promise ? result.then(push) : push(result);
     });

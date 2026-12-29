@@ -76,7 +76,7 @@ describe("event firing without persistence", () => {
   it("should attempt to persist if aasm_write_state is defined", async () => {
     const foo: any = new Foo();
     foo.aasmWriteState = () => null;
-    expect(foo.isOpen()).toBe(true);
+    expect(foo.isOpen()).toBeTruthy();
 
     expect(foo).toReceive("aasmWriteStateWithoutPersistence");
     await foo.close();

@@ -1,5 +1,5 @@
 import { constDefined, rbModAncestors } from "@blazetrails/ruby-compat/include";
-import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import type { Event } from "./core/event.js";
@@ -9,6 +9,10 @@ import type { AASMClass } from "./namespaces.js";
 interface I18nModule {
   translate(key: string | undefined, options: object): string;
   MissingTranslationData: abstract new (...args: never) => Error;
+}
+
+interface Inflector {
+  underscore(word: string): string;
 }
 
 type NamedClass = AASMClass & { modelName: { i18nKey?: string }; i18nScope?: string };
@@ -21,7 +25,7 @@ export class Localizer {
     }, []);
     return (
       this.translateQueue(checklist) ??
-      this.i18n().translate(checklist.shift(), { default: this.defaultDisplayName(event) })
+      this._i18n().translate(checklist.shift(), { default: this.defaultDisplayName(event) })
     );
   }
 
@@ -33,7 +37,7 @@ export class Localizer {
     }, []);
     return (
       this.translateQueue(checklist) ??
-      this.i18n().translate(checklist.shift(), { default: this.defaultDisplayName(state) })
+      this._i18n().translate(checklist.shift(), { default: this.defaultDisplayName(state) })
     );
   }
 
@@ -41,7 +45,7 @@ export class Localizer {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private i18n(): I18nModule {
+  private _i18n(): I18nModule {
     return constGet(Object, "I18n") as I18nModule;
   }
 
@@ -63,9 +67,9 @@ export class Localizer {
   private translateQueue(checklist: string[]): string | null {
     for (let i = checklist.length - 1; i > 0; i--) {
       try {
-        return this.i18n().translate(checklist.shift(), { raise: true });
+        return this._i18n().translate(checklist.shift(), { raise: true });
       } catch (e) {
-        if (!(e instanceof this.i18n().MissingTranslationData)) throw e;
+        if (!(e instanceof this._i18n().MissingTranslationData)) throw e;
       }
     }
     return null;
@@ -73,22 +77,17 @@ export class Localizer {
 
   /** @internal */
   private i18nScope(klass: AASMClass): string {
-    return rbObjRespondTo(klass, "i18nScope")
-      ? (rbFSend(klass, "i18nScope") as string)
-      : "activerecord";
+    return rbObjRespondTo(klass, "i18nScope") ? (klass as NamedClass).i18nScope! : "activerecord";
   }
 
   /** @internal */
   private i18nKlass(klass: NamedClass): string {
     return rbObjRespondTo(klass.modelName, "i18nKey")
-      ? (rbFSend(klass.modelName, "i18nKey") as string)
-      : (rbFSend(klass.name, "underscore") as string);
+      ? klass.modelName.i18nKey!
+      : (constGet(Object, "ActiveSupport::Inflector") as Inflector).underscore(klass.name);
   }
 
-  /**
-   * @internal
-   * @inventedArm && — PERMANENT
-   */
+  /** @internal */
   private ancestorsList(klass: AASMClass): NamedClass[] {
     const base = constDefined(Object, "ActiveRecord::Base")
       ? constGet(Object, "ActiveRecord::Base")

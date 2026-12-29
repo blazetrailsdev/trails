@@ -34,7 +34,7 @@ describe("subclassing", () => {
 
   it("should allow the child to modify its state machine", async () => {
     const son: any = new SubClass();
-    expect(son.calledAfter).toBeNull();
+    expect(son.calledAfter).toBe(null);
     await son.foo();
     expect(son.calledAfter).toBe(true);
     const globalCallbacks: any = SubClass.aasm().stateMachine.globalCallbacks;

@@ -52,7 +52,7 @@ describe("State", () => {
   });
 
   it("should be equal to a symbol of the same name", () => {
-    expect(newState().equals("astate")).toBe(true);
+    expect("astate").toEqualRuby(newState());
   });
 
   it("should be equal to a State of the same name", () => {

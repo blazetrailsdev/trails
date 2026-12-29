@@ -61,7 +61,6 @@ export class Transition {
     return this.opts;
   }
 
-  /** @inventedArm if — PERMANENT */
   get failures(): unknown[] {
     const forked = Fiber.get<Map<Transition, unknown[]>>(Transition.FAILURES_KEY);
     if (forked === null) return this._failures;
@@ -80,7 +79,6 @@ export class Transition {
     }
   }
 
-  /** @inventedArm if — PERMANENT */
   isAllowed(obj: object, ...args: unknown[]): boolean | Promise<boolean> {
     const unless = (allowed: unknown): boolean | Promise<boolean> =>
       rtest(allowed) &&
@@ -93,7 +91,6 @@ export class Transition {
     return allowed instanceof Promise ? allowed.then(unless) : unless(allowed);
   }
 
-  /** @inventedArm if — PERMANENT */
   execute(obj: object, ...args: unknown[]): unknown {
     const after = (): unknown => this.invokeCallbacksCompatibleWithGuard(this._after, obj, args);
     const executed = this.invokeCallbacksCompatibleWithGuard(

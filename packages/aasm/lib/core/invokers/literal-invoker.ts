@@ -11,6 +11,7 @@ import { keywordSplat } from "@blazetrails/ruby-compat/keyword-splat";
 import { BaseInvoker } from "./base-invoker.js";
 
 export class LiteralInvoker extends BaseInvoker {
+  /** @noRailsEquivalent PERMANENT */
   declare readonly subject: string;
   private _arity?: number;
 

@@ -49,11 +49,6 @@ class Review extends PlainRecord {
   }
 }
 
-function isAlwaysTrue(note: Note): boolean {
-  // @ts-expect-error a promise is always truthy
-  return note.maySignOff() ? true : false;
-}
-
 describe("AASMMethods", () => {
   class Bare {
     static {
@@ -126,7 +121,7 @@ describe("AASMMethods", () => {
     expect(note.isDone()).toBe(true);
   });
 
-  it("rejects a guard question that is not awaited", () => {
-    expect(isAlwaysTrue(new Note())).toBe(true);
+  it("answers a guard question with a promise", () => {
+    expect(new Note().maySignOff()).toBeInstanceOf(Promise);
   });
 });

@@ -14,6 +14,7 @@ const __dir__ = import.meta.dirname;
 export interface AASMGenerator extends Included<typeof OrmHelpers> {}
 
 export class AASMGenerator extends Base {
+  /** @noRailsEquivalent PERMANENT */
   declare columnName: string;
 
   static {

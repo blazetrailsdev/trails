@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { InvalidTransition } from "../../lib/aasm.js";
 import { NamespacedMultipleExample } from "../models/namespaced-multiple-example.js";
@@ -14,36 +13,36 @@ describe("state machine", () => {
 
   it("starts with an initial state", async () => {
     expect(namespaced.aasm("status").currentState).toBe("unapproved");
-    expect(rbObjRespondTo(namespaced, "isUnapproved")).toBe(true);
-    expect(namespaced.isUnapproved()).toBe(true);
+    expect(namespaced).toRespondTo("isUnapproved");
+    expect(namespaced.isUnapproved()).toBeTruthy();
 
     expect(namespaced.aasm("review_status").currentState).toBe("unapproved");
-    expect(rbObjRespondTo(namespaced, "isReviewUnapproved")).toBe(true);
-    expect(namespaced.isReviewUnapproved()).toBe(true);
+    expect(namespaced).toRespondTo("isReviewUnapproved");
+    expect(namespaced.isReviewUnapproved()).toBeTruthy();
 
     expect(namespaced.aasm("car").currentState).toBe("unsold");
-    expect(rbObjRespondTo(namespaced, "isCarUnsold")).toBe(true);
-    expect(namespaced.isCarUnsold()).toBe(true);
+    expect(namespaced).toRespondTo("isCarUnsold");
+    expect(namespaced.isCarUnsold()).toBeTruthy();
   });
 
   it("allows transitions to other states", async () => {
-    expect(rbObjRespondTo(namespaced, "approve")).toBe(true);
-    expect(rbObjRespondTo(namespaced, "approveBang")).toBe(true);
+    expect(namespaced).toRespondTo("approve");
+    expect(namespaced).toRespondTo("approveBang");
     await namespaced.approveBang();
-    expect(rbObjRespondTo(namespaced, "isApproved")).toBe(true);
-    expect(namespaced.isApproved()).toBe(true);
+    expect(namespaced).toRespondTo("isApproved");
+    expect(namespaced.isApproved()).toBeTruthy();
 
-    expect(rbObjRespondTo(namespaced, "approveReview")).toBe(true);
-    expect(rbObjRespondTo(namespaced, "approveReviewBang")).toBe(true);
+    expect(namespaced).toRespondTo("approveReview");
+    expect(namespaced).toRespondTo("approveReviewBang");
     await namespaced.approveReviewBang();
-    expect(rbObjRespondTo(namespaced, "isReviewApproved")).toBe(true);
-    expect(namespaced.isReviewApproved()).toBe(true);
+    expect(namespaced).toRespondTo("isReviewApproved");
+    expect(namespaced.isReviewApproved()).toBeTruthy();
 
-    expect(rbObjRespondTo(namespaced, "sellCar")).toBe(true);
-    expect(rbObjRespondTo(namespaced, "sellCarBang")).toBe(true);
+    expect(namespaced).toRespondTo("sellCar");
+    expect(namespaced).toRespondTo("sellCarBang");
     await namespaced.sellCarBang();
-    expect(rbObjRespondTo(namespaced, "isCarSold")).toBe(true);
-    expect(namespaced.isCarSold()).toBe(true);
+    expect(namespaced).toRespondTo("isCarSold");
+    expect(namespaced.isCarSold()).toBeTruthy();
   });
 
   it("denies transitions to other states", async () => {
@@ -70,12 +69,12 @@ describe("state machine", () => {
   });
 
   it("does not define plain-named methods for namespaced events", async () => {
-    expect(rbObjRespondTo(namespaced, "sell")).toBe(false);
-    expect(rbObjRespondTo(namespaced, "sellBang")).toBe(false);
-    expect(rbObjRespondTo(namespaced, "maySell")).toBe(false);
-    expect(rbObjRespondTo(namespaced, "return")).toBe(false);
-    expect(rbObjRespondTo(namespaced, "returnBang")).toBe(false);
-    expect(rbObjRespondTo(namespaced, "mayReturn")).toBe(false);
+    expect(namespaced).not.toRespondTo("sell");
+    expect(namespaced).not.toRespondTo("sellBang");
+    expect(namespaced).not.toRespondTo("maySell");
+    expect(namespaced).not.toRespondTo("return");
+    expect(namespaced).not.toRespondTo("returnBang");
+    expect(namespaced).not.toRespondTo("mayReturn");
   });
 
   it("defines constants for each state name", async () => {

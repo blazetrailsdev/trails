@@ -5,7 +5,7 @@ import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { TopLevel } from "@blazetrails/ruby-compat/classpath";
 import { capitalize } from "@blazetrails/ruby-compat/string/case-mapping";
 import { rbStrCmp } from "@blazetrails/ruby-compat/string/support";
-import { inOrder } from "../in-order.js";
+import { _inOrder } from "../in-order.js";
 import { Localizer } from "../localizer.js";
 import type { AASMClass, StateOptions } from "../namespaces.js";
 import type { StateMachine } from "../state-machine.js";
@@ -64,7 +64,7 @@ export class State {
     action = Object.hasOwn(this.options, action as string) ? this.options[action as string] : null;
     return kernelCatch(":halt_aasm_chain", () =>
       Array.isArray(action)
-        ? inOrder(action, (a) => {
+        ? _inOrder(action, (a) => {
             const result = this._fireCallbacks(a, record, args);
             return result instanceof Promise ? result.then(() => null) : null;
           })

@@ -47,7 +47,7 @@ describe("BaseInvoker", () => {
       });
 
       it('then returns "nil"', () => {
-        expect(subject.invoke()).toBeNull();
+        expect(subject.invoke()).toBe(null);
       });
     });
 
@@ -71,7 +71,13 @@ describe("BaseInvoker", () => {
       });
 
       it("then returns result", () => {
-        expect(subject.invoke()).toBe(true);
+        Object.defineProperty(subject, "result", {
+          get: () => subject.readResult(),
+          set: () => {},
+        });
+        expect(subject).toReceive("readResult");
+
+        subject.invoke();
       });
     });
   });

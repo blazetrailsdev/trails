@@ -13,6 +13,7 @@ interface Callable {
 }
 
 export class ClassInvoker extends BaseInvoker {
+  /** @noRailsEquivalent PERMANENT */
   declare readonly subject: new (...args: unknown[]) => Callable;
   private _instance?: Callable;
   private _arity?: number;
@@ -25,7 +26,6 @@ export class ClassInvoker extends BaseInvoker {
     );
   }
 
-  /** @inventedArm && — PERMANENT */
   override logFailure(): unknown {
     if (
       rbModMethodDefined(Method, "sourceLocation") &&

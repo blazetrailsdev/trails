@@ -3,6 +3,7 @@ import { Method, rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ClassInvoker } from "../../../lib/core/invokers/class-invoker.js";
 import { double } from "../../support/double.js";
+import "../../support/receive.js";
 import { withoutSourceLocation } from "../../support/without-source-location.js";
 import "../../test-helper.js";
 
@@ -62,17 +63,17 @@ describe("ClassInvoker", () => {
 
       describe("when a failure occurs", () => {
         it("only instantiates subject class one time", () => {
-          let instantiated = 0;
           class Target {
-            constructor(_r: any, ..._a: any[]) {
-              instantiated += 1;
+            static instantiated(..._args: any[]): void {}
+            constructor(r: any, ...a: any[]) {
+              Target.instantiated(r, ...a);
             }
             call() {}
           }
           subject = new ClassInvoker(Target, record, args);
+          expect(Target).toReceive("instantiated", { with: [record, ...args] });
 
           expect(() => subject.invoke()).not.toThrow();
-          expect(instantiated).toBe(1);
         });
       });
     });
@@ -121,16 +122,16 @@ describe("ClassInvoker", () => {
 
     describe("when passing keyword arguments", () => {
       it("then correctly uses passed keyword arguments", () => {
-        let received: unknown[] = [];
-        target = class {
+        target = class Target {
+          static instantiated(..._args: any[]): void {}
           constructor(record: any, a: any, { key = null }: any = {}) {
-            received = [record, a, key];
+            Target.instantiated(record, a, key);
           }
           call() {}
         };
         subject = new ClassInvoker(target, record, [1, { key: 2 }]);
+        expect(target).toReceive("instantiated", { with: [record, 1, 2] });
         expect(() => subject.invokeSubject()).not.toThrow();
-        expect(received).toEqual([record, 1, 2]);
       });
     });
 

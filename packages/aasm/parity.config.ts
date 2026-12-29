@@ -44,6 +44,12 @@ export default {
         rubyFiles: ["persistence.rb"],
         packages: ["aasm"],
       },
+      {
+        reason: "PERMANENT: it requires the after_commit_everywhere gem, raises LoadError for an old version, and warns that the callback is unsafe without it. Active Record's transaction has `afterCommit` here, so there is no gem to look for.",
+        names: ["aasm_execute_after_commit"],
+        rubyFiles: ["persistence/active_record_persistence.rb"],
+        packages: ["aasm"],
+      },
     ],
   },
 } satisfies PackageParityConfig;

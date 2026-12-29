@@ -11,13 +11,13 @@ import { BaseInvoker } from "./base-invoker.js";
 type AnyFunction = (...args: unknown[]) => unknown;
 
 export class ProcInvoker extends BaseInvoker {
+  /** @noRailsEquivalent PERMANENT */
   declare readonly subject: AnyFunction;
 
   override mayInvoke(): boolean {
     return rbObjIsProc(this.subject);
   }
 
-  /** @inventedArm && — PERMANENT */
   override logFailure(): unknown {
     if (rbModMethodDefined(Method, "sourceLocation") && rbProcLocation(this.subject) !== null) {
       return this.logSourceLocation();
@@ -36,7 +36,7 @@ export class ProcInvoker extends BaseInvoker {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private parameters(): ([string] | [string, string])[] {
+  private _parameters(): ([string] | [string, string])[] {
     const parameters = rbIseqParameters(this.subject);
     const type = parameters[0]?.[0];
     if (type === ":rest") return parameters;
@@ -47,7 +47,7 @@ export class ProcInvoker extends BaseInvoker {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private instanceExec(...args: unknown[]): unknown {
+  private _instanceExec(...args: unknown[]): unknown {
     return this.subject.call(this.record, this.record, ...args);
   }
 
@@ -59,7 +59,7 @@ export class ProcInvoker extends BaseInvoker {
   /** @internal */
   private isKeywordArguments(): boolean {
     if (!this.isSupportParameters()) return false;
-    return this.parameters().some(([type]) => [":key", ":keyreq"].includes(type));
+    return this._parameters().some(([type]) => [":key", ":keyreq"].includes(type));
   }
 
   /** @internal */
@@ -68,15 +68,15 @@ export class ProcInvoker extends BaseInvoker {
 
     if (keywordArgs === null) {
       if (parametersSize < 0) {
-        return this.instanceExec(...positionalArgs);
+        return this._instanceExec(...positionalArgs);
       } else {
-        return this.instanceExec(...positionalArgs.slice(0, parametersSize));
+        return this._instanceExec(...positionalArgs.slice(0, parametersSize));
       }
     } else {
       if (parametersSize < 0) {
-        return this.instanceExec(...positionalArgs, ...keywordSplat(keywordArgs));
+        return this._instanceExec(...positionalArgs, ...keywordSplat(keywordArgs));
       } else {
-        return this.instanceExec(
+        return this._instanceExec(
           ...positionalArgs.slice(0, parametersSize),
           ...keywordSplat(keywordArgs),
         );
@@ -86,14 +86,14 @@ export class ProcInvoker extends BaseInvoker {
 
   /** @internal */
   private execProc(parametersSize: number): unknown {
-    if (parametersSize === 0 && !this.isKeywordArguments()) return this.instanceExec();
+    if (parametersSize === 0 && !this.isKeywordArguments()) return this._instanceExec();
 
     if (this.isKeywordArguments()) {
       return this.execProcWithKeywordArgs(parametersSize);
     } else if (parametersSize < 0) {
-      return this.instanceExec(...this.args);
+      return this._instanceExec(...this.args);
     } else {
-      return this.instanceExec(...this.args.slice(0, parametersSize));
+      return this._instanceExec(...this.args.slice(0, parametersSize));
     }
   }
 
@@ -109,7 +109,7 @@ export class ProcInvoker extends BaseInvoker {
 
   /** @internal */
   private parametersToArity(): number {
-    return this.parameters().reduce((memo, parameter) => {
+    return this._parameters().reduce((memo, parameter) => {
       switch (parameter[0]) {
         case ":key":
         case ":keyreq":

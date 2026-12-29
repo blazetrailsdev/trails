@@ -47,12 +47,12 @@ export class InstanceBase {
   }
 
   enterInitialState(): string {
-    const stateName = this.determineStateName(this.machine().initialState());
+    const stateName = this.determineStateName(this._machine().initialState());
     const stateObject = this.stateObjectForName(stateName);
 
-    this.fireInitialCallbacks(stateObject, "beforeEnter");
+    this._fireInitialCallbacks(stateObject, "beforeEnter");
     this.currentState = stateName;
-    this.fireInitialCallbacks(stateObject, "afterEnter");
+    this._fireInitialCallbacks(stateObject, "afterEnter");
 
     return stateName;
   }
@@ -69,9 +69,9 @@ export class InstanceBase {
     ...args: unknown[]
   ): State[] | Promise<State[] | null> {
     if (Object.hasOwn(options, "permitted")) {
-      return this.permittedStates(options.permitted!, args);
+      return this._permittedStates(options.permitted!, args);
     } else {
-      return this.machine().states;
+      return this._machine().states;
     }
   }
 
@@ -82,13 +82,13 @@ export class InstanceBase {
     ...args: unknown[]
   ): Event[] | Promise<Event[]> {
     const state = options.state ?? this.currentState;
-    let events = this.machine().events.filter((e) => e.isTransitionsFromState(state));
+    let events = this._machine().events.filter((e) => e.isTransitionsFromState(state));
 
     const reject = rbFArray(options.reject ?? null);
     events = events.filter((e) => !reject.includes(e.name));
 
     if (Object.hasOwn(options, "permitted")) {
-      return this.permittedEvents(events, options.permitted!, args);
+      return this._permittedEvents(events, options.permitted!, args);
     }
 
     return events;
@@ -114,7 +114,7 @@ export class InstanceBase {
   }
 
   stateObjectForName(name: string | null): State {
-    const obj = this.machine().states.find((s) => s.name === name);
+    const obj = this._machine().states.find((s) => s.name === name);
     if (obj === undefined) throw new UndefinedState(`State :${name ?? ""} doesn't exist`);
     return obj;
   }
@@ -132,7 +132,7 @@ export class InstanceBase {
   }
 
   async mayFireEvent(name: string, ...args: unknown[]): Promise<boolean> {
-    const event = this.machine().stateMachine.events[name];
+    const event = this._machine().stateMachine.events[name];
     if (event !== undefined) {
       return rtest(await event.mayFire(this._instance, ...args));
     } else {
@@ -140,7 +140,10 @@ export class InstanceBase {
     }
   }
 
-  async fire(eventName: string, ...args: unknown[]): Promise<boolean> {
+  async fire(
+    eventName: string,
+    ...args: unknown[] | [...unknown[], () => unknown]
+  ): Promise<boolean> {
     this.isEventExists(eventName);
     return rbFSend(
       this._instance,
@@ -149,7 +152,10 @@ export class InstanceBase {
     ) as Promise<boolean>;
   }
 
-  async fireBang(eventName: string, ...args: unknown[]): Promise<boolean> {
+  async fireBang(
+    eventName: string,
+    ...args: unknown[] | [...unknown[], () => unknown]
+  ): Promise<boolean> {
     this.isEventExists(eventName, true);
     const bangEventName = `${camelized(this.eventMethodName(eventName))}Bang`;
     return rbFSend(this._instance, bangEventName, ...args) as Promise<boolean>;
@@ -165,7 +171,7 @@ export class InstanceBase {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private machine(): Base {
+  private _machine(): Base {
     return (this._instance.constructor as unknown as AASMClass).aasm(this._name);
   }
 
@@ -173,7 +179,7 @@ export class InstanceBase {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private fireInitialCallbacks(stateObject: State, action: string): void {
+  private _fireInitialCallbacks(stateObject: State, action: string): void {
     const result = stateObject.fireCallbacks(action, this._instance);
     if (result instanceof Promise) {
       throw new ArgumentError(
@@ -187,7 +193,7 @@ export class InstanceBase {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private async permittedStates(
+  private async _permittedStates(
     permitted: boolean,
     args: readonly unknown[],
   ): Promise<State[] | null> {
@@ -206,14 +212,14 @@ export class InstanceBase {
       }
     }
 
-    return this.machine().states.filter((s) => toStateNames.includes(s.name));
+    return this._machine().states.filter((s) => toStateNames.includes(s.name));
   }
 
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  private async permittedEvents(
+  private async _permittedEvents(
     events: readonly Event[],
     permitted: boolean,
     args: readonly unknown[],
@@ -228,7 +234,7 @@ export class InstanceBase {
 
   /** @internal */
   private eventMethodName(eventName: string): string {
-    const { config } = this.machine().stateMachine;
+    const { config } = this._machine().stateMachine;
     if (rtest(config.namespace)) {
       const ns = config.namespace === true ? this._name : config.namespace;
       return `${eventName}_${ns}`;
@@ -239,7 +245,7 @@ export class InstanceBase {
 
   /** @internal */
   private isEventExists(eventName: string, bang = false): true {
-    const event = this.machine().stateMachine.events[eventName];
+    const event = this._machine().stateMachine.events[eventName];
     if (event !== undefined) return true;
 
     const eventError = bang ? `${eventName}!` : eventName;

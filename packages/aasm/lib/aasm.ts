@@ -40,6 +40,11 @@ export interface FireEventOptions {
   persist: boolean;
 }
 
+interface EventHooks {
+  aasmEventFired(event: string, oldState: string, newState: string | null): unknown;
+  aasmEventFailed(event: string, oldState: string): unknown;
+}
+
 type AasmArgs =
   | [name: string, options: AASMOptions, block?: AASMBlock]
   | [name: string, block?: AASMBlock]
@@ -47,6 +52,7 @@ type AasmArgs =
   | [block?: AASMBlock];
 
 export const ClassMethods = {
+  /** @noRailsEquivalent PERMANENT */
   [inherited](this: AASMClass, base: object): void {
     if (StateMachineStore.stores.get(base) === undefined) StateMachineStore.register(base, this);
 
@@ -92,7 +98,7 @@ export const ClassMethods = {
     } else {
       machine = machines.set(
         stateMachineName,
-        new aasmKlass(this, stateMachineName, store.machine(stateMachineName)!, options),
+        new aasmKlass(this, stateMachineName, store.machine(stateMachineName)!, options, block),
       );
     }
     if (block) block(machine);
@@ -158,7 +164,7 @@ export class AASM {
     stateMachineName: string,
     eventName: string,
     options: FireEventOptions,
-    ...args: unknown[]
+    ...args: unknown[] | [...unknown[], () => unknown]
   ): Promise<boolean> {
     let block: ReturnType<typeof blockArg>[1];
     [args, block] = blockArg(args);
@@ -241,7 +247,7 @@ export class AASM {
     oldState: State,
     newStateName: string,
     options: FireEventOptions,
-    ...args: unknown[]
+    ...args: unknown[] | [...unknown[], () => unknown]
   ): Promise<boolean> {
     let block: ReturnType<typeof blockArg>[1];
     [args, block] = blockArg(args);
@@ -288,9 +294,7 @@ export class AASM {
       );
 
       if (rbObjRespondTo(this, "aasmEventFired")) {
-        await rbFSend(
-          this,
-          "aasmEventFired",
+        await (this as unknown as EventHooks).aasmEventFired(
           event.name,
           oldState.name,
           this.aasm(stateMachineName).currentState,
@@ -298,7 +302,7 @@ export class AASM {
       }
     } else {
       if (rbObjRespondTo(this, "aasmEventFailed")) {
-        await rbFSend(this, "aasmEventFailed", event.name, oldState.name);
+        await (this as unknown as EventHooks).aasmEventFailed(event.name, oldState.name);
       }
     }
 
@@ -316,7 +320,7 @@ export class AASM {
     failures: readonly unknown[] = [],
   ): Promise<false> {
     if (rbObjRespondTo(this, "aasmEventFailed")) {
-      await rbFSend(this, "aasmEventFailed", eventName, oldState.name);
+      await (this as unknown as EventHooks).aasmEventFailed(eventName, oldState.name);
     }
 
     if (
@@ -348,6 +352,10 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 constSet(TopLevel, "AASM", AASM);
+
+const Core = {};
+constSet(AASM, "Core", Core);
+constSet(Core, "Invokers", {});
 
 const LIB = File.expandPath(decodeURIComponent(new URL(".", import.meta.url).pathname));
 if (!LOAD_PATH.includes(LIB)) LOAD_PATH.push(LIB);

@@ -5,7 +5,7 @@ interface ReceiveOptions {
   ordered?: boolean;
   with?: readonly unknown[];
   returns?: unknown;
-  calls?: () => unknown;
+  calls?: (...args: unknown[]) => unknown;
   callOriginal?: boolean;
 }
 
@@ -71,7 +71,7 @@ function seat(object: Record<string, unknown>, name: string): Expectation[] {
         failures.push(`received ${name} out of order`);
       }
     }
-    if (expectation.calls) return expectation.calls();
+    if (expectation.calls) return expectation.calls(...args);
     if (expectation.callOriginal) return original!.apply(this, args);
     return "returns" in expectation ? expectation.returns : null;
   };

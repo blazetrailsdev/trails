@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ComplexExample } from "../models/complex-example.js";
 import { Conversation } from "../models/conversation.js";
@@ -12,14 +11,14 @@ import "../test-helper.js";
 
 describe("inspection for common cases", () => {
   it("should support the new DSL", async () => {
-    expect(rbObjRespondTo(Foo.aasm(), "states")).toBe(true);
+    expect(Foo.aasm()).toRespondTo("states");
     expect(names(Foo.aasm().states)).toContain("open");
     expect(names(Foo.aasm().states)).toContain("closed");
 
-    expect(rbObjRespondTo(Foo.aasm(), "initialState")).toBe(true);
+    expect(Foo.aasm()).toRespondTo("initialState");
     expect(Foo.aasm().initialState()).toBe("open");
 
-    expect(rbObjRespondTo(Foo.aasm(), "events")).toBe(true);
+    expect(Foo.aasm()).toRespondTo("events");
     expect(names(Foo.aasm().events)).toContain("close");
     expect(names(Foo.aasm().events)).toContain("null");
   });
@@ -131,7 +130,7 @@ describe("aasm.states_for_select", () => {
     withoutI18n();
 
     it("should return a select friendly array of states", async () => {
-      expect(rbObjRespondTo(Foo.aasm(), "statesForSelect")).toBe(true);
+      expect(Foo.aasm()).toRespondTo("statesForSelect");
       expect(Foo.aasm().statesForSelect).toEqual([
         ["Open", "open"],
         ["Closed", "closed"],
@@ -143,7 +142,7 @@ describe("aasm.states_for_select", () => {
 
 describe("aasm.from_states_for_state", () => {
   it("should return all from states for a state", async () => {
-    expect(rbObjRespondTo(ComplexExample.aasm(), "fromStatesForState")).toBe(true);
+    expect(ComplexExample.aasm()).toRespondTo("fromStatesForState");
     const froms: any = ComplexExample.aasm().fromStatesForState("active");
     for (const from of ["pending", "passive", "suspended"]) expect(froms).toContain(from);
   });

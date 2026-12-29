@@ -29,11 +29,7 @@ export const ClassMethods = {
 };
 
 export const InstanceMethods = {
-  /**
-   * @internal
-   * @missingRailsCall new — PERMANENT
-   * @missingRailsCall warn — PERMANENT
-   */
+  /** @internal */
   async aasmExecuteAfterCommit(this: PersistenceRecord, block: () => Promise<void>): Promise<void> {
     await (rbObjClass(this) as RecordClass).currentTransaction().afterCommit(block);
   },

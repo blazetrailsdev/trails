@@ -5,8 +5,6 @@ import { ActiveRecordPersistence } from "./persistence/active-record-persistence
 import { PlainPersistence } from "./persistence/plain-persistence.js";
 import "./persistence/base.js";
 
-const PERSISTENCES = { ActiveRecordPersistence, PlainPersistence };
-
 export const Persistence = {
   loadPersistence(base: AASMClass): void {
     const hierarchy = rbModAncestors(base).map((klass) =>
@@ -35,7 +33,8 @@ export const Persistence = {
 
   /** @internal */
   constantize(string: string): object {
-    return PERSISTENCES[string as keyof typeof PERSISTENCES];
+    const persistences = { ActiveRecordPersistence, PlainPersistence };
+    return persistences[string as keyof typeof persistences];
   },
 };
 

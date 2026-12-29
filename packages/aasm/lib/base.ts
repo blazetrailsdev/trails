@@ -22,6 +22,7 @@ import type { State } from "./core/state.js";
 import { NoDirectAssignmentError } from "./errors.js";
 import { Localizer } from "./localizer.js";
 import type {
+  AASMBlock,
   AASMClass,
   AASMOptions,
   AASMRecord,
@@ -50,6 +51,7 @@ export class Base {
     name: string,
     stateMachine: StateMachine,
     options: AASMOptions = {},
+    _block: AASMBlock | null = null,
   ) {
     this.klass = klass;
     this._name = name;
@@ -327,10 +329,7 @@ export class Base {
     );
   }
 
-  /**
-   * @internal
-   * @inventedArm || — PERMANENT
-   */
+  /** @internal */
   private setupTimestamps(aasmName: string): void {
     if (!rtest(this.stateMachine.config.timestamps)) return;
 

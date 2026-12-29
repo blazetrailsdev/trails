@@ -7,8 +7,9 @@ import "../test-helper.js";
 describe("AASM::InvalidTransition", () => {
   it("should not be lazy detecting originating state", async () => {
     const process: any = new ProcessWithNewDsl();
-    const err = await process.stopBang().catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(InvalidTransition);
+    const stop = process.stopBang();
+    await expect(stop).rejects.toThrow(InvalidTransition);
+    const err = await stop.catch((e: unknown) => e);
     await process.start();
     expect(err.message).toBe("Event 'stop' cannot transition from 'sleeping'.");
   });

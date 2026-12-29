@@ -136,7 +136,6 @@ export const ORM = {
 
   /**
    * @internal
-   * @inventedArm || — PERMANENT
    * @missingRailsName class — PERMANENT
    */
   aasmSkippingValidations(this: ORMRecord, stateMachineName: string): boolean | null {
@@ -180,7 +179,7 @@ export const ORM = {
     stateMachineName: string,
     name: string,
     options: FireEventOptions,
-    ...args: unknown[]
+    ...args: unknown[] | [...unknown[], () => unknown]
   ): Promise<boolean> {
     let block: ReturnType<typeof blockArg>[1];
     [args, block] = blockArg(args);

@@ -1,6 +1,6 @@
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { rbFSend, rbObjIsProc } from "@blazetrails/ruby-compat/object";
-import type { Callback } from "./namespaces.js";
+import type { Callback, CallbackFunction } from "./namespaces.js";
 
 export class Proxy {
   options: Record<string, unknown>;
@@ -23,7 +23,7 @@ export class Proxy {
     });
   }
 
-  methodMissing(name: string, ...args: unknown[]): unknown {
+  methodMissing(name: string, ...args: unknown[] | [...unknown[], CallbackFunction]): unknown {
     if (this._validKeys.includes(name)) {
       const block = rbObjIsProc(args.at(-1)) ? args.pop() : null;
       this.options[name] = rbFArray(this.options[name] ?? null);

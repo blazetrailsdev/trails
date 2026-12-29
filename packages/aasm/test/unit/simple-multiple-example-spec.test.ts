@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { InvalidTransition } from "../../lib/aasm.js";
 import { SimpleMultipleExample } from "../models/simple-multiple-example.js";
@@ -15,32 +14,32 @@ describe("state machine", () => {
 
   it("starts with an initial state", async () => {
     expect(simple.aasm("move").currentState).toBe("standing");
-    expect(rbObjRespondTo(simple, "isStanding")).toBe(true);
-    expect(simple.isStanding()).toBe(true);
+    expect(simple).toRespondTo("isStanding");
+    expect(simple.isStanding()).toBeTruthy();
 
     expect(simple.aasm("work").currentState).toBe("sleeping");
-    expect(rbObjRespondTo(simple, "isSleeping")).toBe(true);
-    expect(simple.isSleeping()).toBe(true);
+    expect(simple).toRespondTo("isSleeping");
+    expect(simple.isSleeping()).toBeTruthy();
   });
 
   it("allows transitions to other states", async () => {
-    expect(rbObjRespondTo(simple, "walk")).toBe(true);
-    expect(rbObjRespondTo(simple, "walkBang")).toBe(true);
+    expect(simple).toRespondTo("walk");
+    expect(simple).toRespondTo("walkBang");
     await simple.walkBang();
-    expect(rbObjRespondTo(simple, "isWalking")).toBe(true);
-    expect(simple.isWalking()).toBe(true);
+    expect(simple).toRespondTo("isWalking");
+    expect(simple.isWalking()).toBeTruthy();
 
-    expect(rbObjRespondTo(simple, "run")).toBe(true);
-    expect(rbObjRespondTo(simple, "runBang")).toBe(true);
+    expect(simple).toRespondTo("run");
+    expect(simple).toRespondTo("runBang");
     await simple.run();
-    expect(rbObjRespondTo(simple, "isRunning")).toBe(true);
-    expect(simple.isRunning()).toBe(true);
+    expect(simple).toRespondTo("isRunning");
+    expect(simple.isRunning()).toBeTruthy();
 
-    expect(rbObjRespondTo(simple, "start")).toBe(true);
-    expect(rbObjRespondTo(simple, "startBang")).toBe(true);
+    expect(simple).toRespondTo("start");
+    expect(simple).toRespondTo("startBang");
     await simple.start();
-    expect(rbObjRespondTo(simple, "isProcessing")).toBe(true);
-    expect(simple.isProcessing()).toBe(true);
+    expect(simple).toRespondTo("isProcessing");
+    expect(simple.isProcessing()).toBeTruthy();
   });
 
   it("denies transitions to other states", async () => {
@@ -73,29 +72,29 @@ describe("state machine", () => {
 
   describe("triggers binding_events in bindind_state_machine", () => {
     it("does persist", async () => {
-      expect(simple.isSleeping()).toBe(true);
-      expect(simple.isAnswered()).toBe(true);
+      expect(simple.isSleeping()).toBeTruthy();
+      expect(simple.isAnswered()).toBeTruthy();
       expect(simple).toReceive("startBang", { callOriginal: true });
       await simple.askBang();
-      expect(simple.isAsked()).toBe(true);
-      expect(simple.isProcessing()).toBe(true);
+      expect(simple.isAsked()).toBeTruthy();
+      expect(simple.isProcessing()).toBeTruthy();
       expect(simple).toReceive("stopBang", { callOriginal: true });
       await simple.answerBang();
-      expect(simple.isSleeping()).toBe(true);
-      expect(simple.isAnswered()).toBe(true);
+      expect(simple.isSleeping()).toBeTruthy();
+      expect(simple.isAnswered()).toBeTruthy();
     });
 
     it("does not persist", async () => {
-      expect(simple.isSleeping()).toBe(true);
-      expect(simple.isAnswered()).toBe(true);
+      expect(simple.isSleeping()).toBeTruthy();
+      expect(simple.isAnswered()).toBeTruthy();
       expect(simple).toReceive("start", { callOriginal: true });
       await simple.ask();
-      expect(simple.isAsked()).toBe(true);
-      expect(simple.isProcessing()).toBe(true);
+      expect(simple.isAsked()).toBeTruthy();
+      expect(simple.isProcessing()).toBeTruthy();
       expect(simple).toReceive("stop", { callOriginal: true });
       await simple.answer();
-      expect(simple.isSleeping()).toBe(true);
-      expect(simple.isAnswered()).toBe(true);
+      expect(simple.isSleeping()).toBeTruthy();
+      expect(simple.isAnswered()).toBeTruthy();
     });
   });
 });

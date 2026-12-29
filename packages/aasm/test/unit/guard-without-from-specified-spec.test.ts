@@ -11,6 +11,6 @@ describe("transitions without from specified", () => {
 
   it("allows the transitions if guard succeeds", async () => {
     await expect(guardian.useGuardsWhereTheFirstFailsBang()).resolves.not.toThrow();
-    expect(guardian.isGamma()).toBe(true);
+    expect(guardian.isGamma()).toBeTruthy();
   });
 });

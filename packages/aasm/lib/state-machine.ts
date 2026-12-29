@@ -5,6 +5,7 @@ import { Event } from "./core/event.js";
 import { State } from "./core/state.js";
 import type {
   AASMClass,
+  CallbackFunction,
   EventBlock,
   EventOptions,
   InitialState,
@@ -53,7 +54,7 @@ export class StateMachine {
   addGlobalCallbacks(
     name: string,
     callbacks: readonly unknown[],
-    block: unknown = null,
+    block: CallbackFunction | null = null,
   ): unknown[] | null {
     this.globalCallbacks[name] = [...(this.globalCallbacks[name] ?? [])];
     for (const callback of callbacks) {

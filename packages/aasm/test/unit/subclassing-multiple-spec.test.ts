@@ -50,11 +50,11 @@ describe("subclassing with multiple state machines", () => {
 
   it("should allow the child to modify its left state machine", async () => {
     const son: any = new SubClassMultiple();
-    expect(son.leftCalledAfter).toBeNull();
-    expect(son.rightCalledAfter).toBeNull();
+    expect(son.leftCalledAfter).toBe(null);
+    expect(son.rightCalledAfter).toBe(null);
     await son.foo();
     expect(son.leftCalledAfter).toBe(true);
-    expect(son.rightCalledAfter).toBeNull();
+    expect(son.rightCalledAfter).toBe(null);
     const globalCallbacks: any = SubClassMultiple.aasm("left").stateMachine.globalCallbacks;
     expect(Object.keys(globalCallbacks)).not.toHaveLength(0);
     expect(globalCallbacks.afterAllTransitions).toBe("leftAfterAllEvent");
@@ -62,11 +62,11 @@ describe("subclassing with multiple state machines", () => {
 
   it("should allow the child to modify its right state machine", async () => {
     const son: any = new SubClassMultiple();
-    expect(son.rightCalledAfter).toBeNull();
-    expect(son.leftCalledAfter).toBeNull();
+    expect(son.rightCalledAfter).toBe(null);
+    expect(son.leftCalledAfter).toBe(null);
     await son.close();
     expect(son.rightCalledAfter).toBe(true);
-    expect(son.leftCalledAfter).toBeNull();
+    expect(son.leftCalledAfter).toBe(null);
     const globalCallbacks: any = SubClassMultiple.aasm("right").stateMachine.globalCallbacks;
     expect(Object.keys(globalCallbacks)).not.toHaveLength(0);
     expect(globalCallbacks.afterAllTransitions).toBe("rightAfterAllEvent");
