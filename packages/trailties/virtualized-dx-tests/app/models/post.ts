@@ -10,6 +10,10 @@ export class Post extends Base {
     return this.isPublished() ? this.title : `${this.title} (draft)`;
   }
 
+  grade(): void {
+    this.scores = [1.5, 2];
+  }
+
   async byline(): Promise<string | undefined> {
     return (await this.author)?.name;
   }

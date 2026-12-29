@@ -46,6 +46,7 @@ describe("ArGenerateModelTest", () => {
         { name: "post", type: "references" },
         { name: "body", type: "text" },
         { name: "score", type: "integer" },
+        { name: "weight", type: "float" },
       ],
       "20240101120003",
     );
@@ -53,6 +54,7 @@ describe("ArGenerateModelTest", () => {
     expect(src).toContain("declare post_id: number");
     expect(src).toContain("declare body: string");
     expect(src).toContain("declare score: number");
+    expect(src).not.toContain("weight");
     expect(src).toContain('this.belongsTo("post")');
     expect((src.match(/static\s*\{/g) ?? []).length).toBe(1);
   });

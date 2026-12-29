@@ -390,7 +390,11 @@ function renderSchemaColumnDeclares(
     const tsType = keyLike
       ? `${AR_IMPORT}.PrimaryKeyValue`
       : renderSchemaValueType(value, opts.timeZoneAwareAttributes && !skipped.has(col));
-    const writerType = keyLike ? tsType : writerTsTypeFor(trailsType, tsType);
+    let writerType = keyLike ? tsType : writerTsTypeFor(trailsType, tsType);
+    if (typeof value !== "string" && value.arrayElementType) {
+      const element = value.arrayElementType;
+      writerType += ` | (${writerTsTypeFor(element, tsTypeFor(element))})[]`;
+    }
     out.push(attributeLine(renderDeclaredMemberName(col), tsType, col, writerType));
   }
   return out;

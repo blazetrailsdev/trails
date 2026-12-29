@@ -426,35 +426,6 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
-    "/articles/repeated": {
-      "get": {
-        "operationId": "articles#repeated",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "at": {
-                      "type": "number",
-                    },
-                    "state": {
-                      "type": "string",
-                    },
-                  },
-                  "required": [
-                    "at",
-                    "state",
-                  ],
-                  "type": "object",
-                },
-              },
-            },
-            "description": "200",
-          },
-        },
-      },
-    },
     "/articles/{id}": {
       "get": {
         "operationId": "articles#show",

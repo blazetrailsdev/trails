@@ -19,8 +19,17 @@ import { ActionController } from "../namespaces.js";
 import { Caching } from "./caching.js";
 import { ConditionalGet } from "./metal/conditional-get.js";
 import { BasicImplicitRender } from "./metal/basic-implicit-render.js";
-import { DataStreaming } from "./metal/data-streaming.js";
-import { Redirecting, type ActionOnRedirect } from "./metal/redirecting.js";
+import {
+  DataStreaming,
+  type SendDataOptions,
+  type SendFileOptions,
+} from "./metal/data-streaming.js";
+import {
+  Redirecting,
+  type ActionOnRedirect,
+  type RedirectToOptions,
+  type RedirectToResponseOptions,
+} from "./metal/redirecting.js";
 import { Renderers } from "./metal/renderers.js";
 import { DefaultHeaders } from "./metal/default-headers.js";
 import {
@@ -64,6 +73,12 @@ export interface API
     Included<typeof Head>,
     Included<typeof DataStreaming> {
   render: OmitThisParameter<typeof render>;
+  redirectTo(
+    options?: RedirectToOptions,
+    responseOptions?: RedirectToResponseOptions,
+  ): Promise<number>;
+  sendFile(path: string, options?: SendFileOptions): void;
+  sendData(data: string | Uint8Array, options?: SendDataOptions): void | Promise<void>;
   viewAssigns(): Record<string, unknown>;
   isShowDetailedExceptions(): boolean;
   /** @internal */

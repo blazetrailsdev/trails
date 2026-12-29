@@ -755,6 +755,7 @@ describe("virtualize — deltas", () => {
           bio: { type: "string", null: true },
           tags: { type: "array", null: true, arrayElementType: "integer" },
           strict_tags: { type: "array", null: false, arrayElementType: "string" },
+          scores: { type: "array", null: false, arrayElementType: "float" },
         },
       },
     });
@@ -762,6 +763,7 @@ describe("virtualize — deltas", () => {
     expect(text).toMatch(/get bio\(\): string \| null;/);
     expect(text).toMatch(/get tags\(\): number\[\] \| null;/);
     expect(text).toMatch(/get strict_tags\(\): string\[\];/);
+    expect(text).toMatch(/set scores\(value: .*Float \| number \| string \| bigint\)\[\]\);/);
   });
 
   test("schemaColumnsByTable emits Temporal types for timestamp/timestamptz/date/time columns", () => {

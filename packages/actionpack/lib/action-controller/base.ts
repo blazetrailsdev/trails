@@ -2,6 +2,7 @@ import {
   SafeBuffer,
   include,
   type CacheStore,
+  type CacheOptions,
   type Configuration,
   type Included,
   type Rescuable,
@@ -17,12 +18,12 @@ import { constGet } from "@blazetrails/ruby-compat/variable";
 import "./structured-event-subscriber.js";
 import { ActionController } from "../namespaces.js";
 import { Metal } from "./metal.js";
+import type { CookieJar } from "../action-dispatch/middleware/cookies.js";
 import type { FlashHash } from "../action-dispatch/middleware/flash.js";
 import {
   RequestForgeryProtection,
-  commitCsrfToken,
+  type CsrfRequest,
   type protectFromForgery,
-  resetCsrfToken,
   type skipForgeryProtection,
   type RequestForgeryProtectionHost,
 } from "./metal/request-forgery-protection.js";
@@ -99,7 +100,6 @@ import {
 } from "@blazetrails/actionview";
 import {
   Base as ActionViewBase,
-  type _normalizeArgs,
   type _processFormat,
   buildViewContextClass,
   isInheritViewContextClass,
@@ -148,7 +148,6 @@ import { Helpers, type helperAttr, type modulesForHelpers } from "./metal/helper
 import { FormBuilder, type defaultFormBuilder } from "./form-builder.js";
 import { Caching, type instrumentPayload, type instrumentName } from "./caching.js";
 import {
-  type cache,
   type CachingClassMethods,
   type CachingHost,
   type LookupStoreArgument,
@@ -164,7 +163,12 @@ import type {
   writeFragment,
 } from "../abstract-controller/caching/fragments.js";
 import { HttpAuthentication } from "./metal/http-authentication.js";
-import { DataStreaming, type sendFileHeadersBang } from "./metal/data-streaming.js";
+import {
+  DataStreaming,
+  type SendDataOptions,
+  type SendFileOptions,
+  type sendFileHeadersBang,
+} from "./metal/data-streaming.js";
 import {
   Options as ParamsWrapperOptions,
   ParamsWrapper,
@@ -172,12 +176,10 @@ import {
   type wrapParameters,
 } from "./metal/params-wrapper.js";
 import {
-  _processOptions,
   _setHtmlContentType,
   _setRenderedContentType,
   _setVaryHeader,
   _processVariant,
-  _normalizeOptions,
   Rendering,
 } from "./metal/rendering.js";
 import type { Renderer, RendererController } from "./renderer.js";
@@ -189,7 +191,6 @@ import type {
   PolymorphicOptions,
 } from "../action-dispatch/routing/polymorphic-routes.js";
 import { Cookies } from "./metal/cookies.js";
-import { sendData, sendFile } from "./metal/instrumentation.js";
 import {
   Parameters as StrongParameters,
   StrongParameters as StrongParametersModule,
@@ -311,13 +312,19 @@ declare class RequestForgeryProtectionPrivate {
   protected isProtectAgainstForgery(): boolean;
 }
 
+declare class CachingPrivate {
+  protected cache<T>(key: unknown, options: CacheOptions, block: () => T): Promise<T>;
+  protected cache<T>(key: unknown, block: () => T): Promise<T>;
+}
+
 export interface Base
   extends
     Included<typeof HttpAuthentication.Basic.ControllerMethods>,
     Included<typeof HttpAuthentication.Digest.ControllerMethods>,
     Included<typeof HttpAuthentication.Token.ControllerMethods>,
     Pick<CachingHost, "setCacheStore">,
-    RequestForgeryProtectionPrivate {
+    RequestForgeryProtectionPrivate,
+    CachingPrivate {
   render<P extends string = string, J = unknown, const I = unknown>(
     ...args: RenderArgs<P, J, I>
   ): void | Promise<void>;
@@ -362,8 +369,18 @@ export interface Base
   _computeRedirectToLocation: typeof _computeRedirectToLocation;
   allowForgeryProtection: boolean;
   csrfTokenStorageStrategy: RequestForgeryProtectionHost["csrfTokenStorageStrategy"];
-  resetCsrfToken: typeof resetCsrfToken;
-  commitCsrfToken: typeof commitCsrfToken;
+  resetCsrfToken(request: CsrfRequest): Promise<void>;
+  commitCsrfToken(request: CsrfRequest): Promise<void>;
+  /** @internal */
+  _normalizeArgs(action?: unknown, options?: Record<string, unknown>): Record<string, unknown>;
+  /** @internal */
+  _normalizeOptions(options: Record<string, unknown>): Record<string, unknown>;
+  /** @internal */
+  _processOptions(options: Record<string, unknown>): unknown;
+  /** @internal */
+  cookies(): CookieJar;
+  sendFile(path: string, options?: SendFileOptions): void;
+  sendData(data: string | Uint8Array, options?: SendDataOptions): void | Promise<void>;
   /** @internal */
   _prefixes(): string[];
 }
@@ -649,8 +666,6 @@ export class Base extends Metal {
   /** @internal */
   declare _processRenderTemplateOptions: typeof _processRenderTemplateOptions;
   /** @internal */
-  declare _processOptions: typeof _processOptions;
-  /** @internal */
   declare _renderTemplate: typeof _renderTemplate;
   /** @internal */
   declare _processFormat: typeof _processFormat;
@@ -658,10 +673,6 @@ export class Base extends Metal {
   declare _processVariant: typeof _processVariant;
   /** @internal */
   declare _normalizeRender: typeof _normalizeRender;
-  /** @internal */
-  declare _normalizeArgs: typeof _normalizeArgs;
-  /** @internal */
-  declare _normalizeOptions: typeof _normalizeOptions;
   declare renderedFormat: OmitThisParameter<typeof renderedFormat>;
   /** @internal */
   declare _setHtmlContentType: typeof _setHtmlContentType;
@@ -689,15 +700,12 @@ export class Base extends Metal {
   /** @internal */
   declare _isIncludeLayout: typeof _isIncludeLayout;
   declare viewCacheDependencies: typeof viewCacheDependencies;
-  declare protected cache: typeof cache;
   declare combinedFragmentCacheKey: typeof combinedFragmentCacheKey;
   declare writeFragment: typeof writeFragment;
   declare readFragment: typeof readFragment;
   declare fragmentExist: typeof fragmentExist;
   declare expireFragment: typeof expireFragment;
 
-  /** @internal */
-  declare cookies: Cookies["cookies"];
   /** @internal */
   declare _urlOptions: Readonly<Record<string, unknown>> | null;
   /** @internal */
@@ -707,9 +715,6 @@ export class Base extends Metal {
 
   /** @internal */
   declare sendFileHeadersBang: typeof sendFileHeadersBang;
-
-  declare sendFile: typeof sendFile;
-  declare sendData: typeof sendData;
 
   declare rescueWithHandler: Rescuable["rescueWithHandler"];
   declare handlerForRescue: Rescuable["handlerForRescue"];

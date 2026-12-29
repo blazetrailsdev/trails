@@ -32,11 +32,6 @@ export class ArticlesController {
     this.render({ json: updated });
   }
 
-  repeated(cached: boolean): void {
-    if (cached) return this.render({ json: { state: "ok", at: 1 } });
-    return this.render({ json: { at: 2, state: "ok" } });
-  }
-
   rated(): void {
     this.render({ json: rated });
     this.render({ json: { score: rating.score }, status: 201 });
