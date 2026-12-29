@@ -63,7 +63,7 @@
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/rack-session": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@opentelemetry/api": "~1.9.0",
+    "@opentelemetry/api": "~1.10.0",
     "@opentelemetry/sdk-trace-base": "^2.12.0",
     "@types/node": "26.6.12"
   },
