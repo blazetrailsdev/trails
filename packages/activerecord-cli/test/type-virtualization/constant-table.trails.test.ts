@@ -46,6 +46,7 @@ describe("association targets through the constant table", () => {
     expect(text).toMatch(/get settings\(\): import\("\.\.\/settings\.js"\)\.Settings \| null/);
     expect(text).not.toMatch(/notes: .*note\.js/);
     expect(text).toMatch(/get avatar\(\): .*import\("\.\.\/user\.js"\)\.User\["upload"\]/);
+    expect(text).toMatch(/get reviewer\(\): import\("\.\.\/user\.js"\)\.User \| null/);
     expect(text).toMatch(/get banner\(\): .*User\["upload"\].*\["image"\]/);
     expect(virtualize(dir, "app/models/admin/user.ts")).toMatch(
       /get user\(\): import\("\.\.\/user\.js"\)\.User \| null/,

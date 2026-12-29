@@ -17,6 +17,7 @@ const BODIES: Record<string, string> = {
   "Admin::Post":
     '    this.hasOne("banner", { through: "avatar", source: "image" });\n' +
     '    this.hasOne("avatar", { through: "author", source: "upload" });\n' +
+    '    this.hasOne("reviewer", { through: "author", source: "upload", className: "::User" });\n' +
     '    this.hasMany("comments");\n' +
     '    this.belongsTo("user");\n' +
     '    this.belongsTo("author", { className: "::User" });\n' +

@@ -3,7 +3,7 @@
   <div class="meta">
     <%= linkTo(book.author.name, book.author) %> · <%= book.published_year %>
     <% if (book.reviews_count > 0) { %>
-      · <span class="stars"><%= "★".repeat(Math.round(Number(book.average_rating ?? 0))) %></span> <%= pluralize(book.reviews_count, "review") %>
+      · <span class="stars"><%= "★".repeat(Math.round(book.average_rating ?? 0)) %></span> <%= pluralize(book.reviews_count, "review") %>
     <% } %>
   </div>
 </article>
