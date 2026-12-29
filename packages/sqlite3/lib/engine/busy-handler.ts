@@ -24,6 +24,7 @@ export function withBusyHandler<T>(
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
+ * @perf 5x — PERMANENT
  */
 function busyRetry<T>(
   errors: EngineErrors,

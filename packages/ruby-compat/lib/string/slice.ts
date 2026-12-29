@@ -27,7 +27,10 @@ export function sliceBang(
     | [string]
     | [number | Range<number | null> | RegExp | string]
 ): [string | null, string];
-/** @noRailsEquivalent PERMANENT — Ruby core `String#slice!` (`vendor/ruby/v3.3.11/string.c:5588`). */
+/**
+ * @noRailsEquivalent PERMANENT — Ruby core `String#slice!` (`vendor/ruby/v3.3.11/string.c:5588`).
+ * @perf 19x — PERMANENT
+ */
 export function sliceBang(
   string: string | Uint8Array,
   ...args:

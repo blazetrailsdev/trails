@@ -218,6 +218,28 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     await db.close();
   });
 
+  it("reads the current type of an attached view's column joined to a main table", async () => {
+    const [other, path] = open("mixed");
+    await other.executeBatch2(
+      "CREATE TABLE u (a DATETIME); CREATE VIEW v AS SELECT a + 1 AS b FROM u",
+    );
+    const [db] = open(":memory:");
+    await db.executeBatch2(`CREATE TABLE t (a); ATTACH '${path}' AS aux1`);
+    const types = async () => {
+      const stmt = await db.prepare("SELECT t.a, v.b FROM t JOIN aux1.v v");
+      await stmt.toA();
+      const list = await stmt.types();
+      await stmt.close();
+      return list;
+    };
+    for (let i = 0; i < 4; i++) expect((await types())[1]).toBe(null);
+    await other.executeBatch2("DROP VIEW v; CREATE VIEW v AS SELECT a AS b FROM u");
+    await types();
+    for (let i = 0; i < 4; i++) expect((await types())[1]).toBe("datetime");
+    await db.close();
+    await other.close();
+  });
+
   it("reads current column names after a COMMIT that rolls back", async () => {
     const [db] = open(":memory:");
     await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");

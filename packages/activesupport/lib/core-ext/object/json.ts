@@ -233,6 +233,7 @@ ARRAY_METHOD_TABLE.asJson = (self, options: EncodeOptions | null = null) =>
   Array.asJson(self, options);
 
 export class Hash {
+  /** @perf 2x — PERMANENT */
   static asJson(
     value: unknown,
     options: EncodeOptions | null = null,

@@ -199,11 +199,12 @@ function columnSource(
   if (main === columns.length) return "main";
   const star = sql.replace(/\/\*(?:[^*]|\*(?!\/))*\*\//g, "").replace(/\bcount\(\s*\*\s*\)/gi, "");
   if (star.includes("*")) return null;
-  if (main !== 0) return "main";
-  if (!/\bfrom\b/i.test(sql) || LITERAL_SELECT.test(sql)) return "text";
-  const called = ({ name }: { name: string }) =>
-    /^\w+\(/.test(name) && !['"', "`", "["].some((quote) => sql.includes(quote + name));
-  return columns.every(called) ? "text" : null;
+  const source = main !== 0 ? "main" : "text";
+  if (!/\bfrom\b/i.test(sql) || LITERAL_SELECT.test(sql)) return source;
+  const fixed = ({ name, database }: BetterSqlite3.ColumnDefinition) =>
+    database !== null ||
+    (/^\w+\(/.test(name) && !['"', "`", "["].some((quote) => sql.includes(quote + name)));
+  return columns.every(fixed) ? source : null;
 }
 
 /**
