@@ -263,6 +263,34 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     await db.close();
   });
 
+  it("reads a kept statement's column list once it has run, until the schema changes", async () => {
+    const [db, path] = open("kept");
+    await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+    const stmt = await db.prepare("SELECT * FROM t");
+    const run = async () => {
+      await stmt.resetBang();
+      const count = await stmt.columnCount();
+      return [count, ...(await stmt.toA())];
+    };
+    for (let i = 0; i < 4; i++) expect(await run()).toEqual([1, [1]]);
+    const raw = new BetterSqlite3(":memory:");
+    const columns = vi.spyOn(Object.getPrototypeOf(raw.prepare("SELECT 1")), "columns");
+    try {
+      for (let i = 0; i < 4; i++) expect(await run()).toEqual([1, [1]]);
+      expect(columns).not.toHaveBeenCalled();
+    } finally {
+      columns.mockRestore();
+      raw.close();
+    }
+    const other = new BetterSqlite3(path);
+    other.exec("ALTER TABLE t ADD COLUMN b DEFAULT 2");
+    other.close();
+    await run();
+    for (let i = 0; i < 4; i++) expect(await run()).toEqual([2, [1, 2]]);
+    await stmt.close();
+    await db.close();
+  });
+
   it("reuses a read that joins an aliased computed column to a main table", async () => {
     const [db] = open(":memory:");
     await db.executeBatch2("CREATE TABLE t (a); CREATE TABLE u (a); INSERT INTO t VALUES (1)");

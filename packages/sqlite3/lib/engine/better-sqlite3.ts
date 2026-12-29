@@ -173,15 +173,20 @@ function poolVerify(raw: BetterSqlite3.Database, pool: Pool, entry: Prepared): v
     pool.current = false;
   }
   if (version !== null && version === pool.version && entry.generation === pool.generation) {
-    if (!entry.pooled) entry.columns = null;
+    if (!entry.pooled) {
+      entry.columns = null;
+      entry.pooled = true;
+    }
     pool.current = true;
     entry.verified = true;
     return;
   }
   entry.columns = null;
   if (version === pool.version) return;
+  const current = entry.generation === pool.generation;
   poolClear(pool);
   pool.version = version;
+  if (current && version !== null) entry.generation = pool.generation;
 }
 
 /**
