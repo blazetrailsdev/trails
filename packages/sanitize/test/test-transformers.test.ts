@@ -256,7 +256,7 @@ describe("Transformers", () => {
           },
 
           (env: Env) => {
-            /* eslint-disable vitest/no-conditional-expect */
+            /* eslint-disable vitest/no-conditional-expect -- test_transformers.rb:202-204 asserts under `if` / `unless` */
             if (!(env.nodeName === "div")) expect(env.isAllowlisted).toBe(false);
             if (env.nodeName === "div") expect(env.isAllowlisted).toBe(true);
             if (env.nodeName === "div") expect([...env.nodeAllowlist]).toContain(env.node);
