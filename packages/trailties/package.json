@@ -186,7 +186,7 @@
     "@blazetrails/vitest-matchers": "workspace:*",
     "@blazetrails/warden": "workspace:*",
     "@types/node": "26.6.12",
-    "vite": "^8.0.0"
+    "vite": "^8.4.6"
   },
   "peerDependencies": {
     "@blazetrails/actioncable": "workspace:*",

@@ -53,6 +53,10 @@ them.
 process needs a shared store. ruby-openid's filesystem and memcache stores are
 not ported.
 
+A provider chooses its own handles, so two providers can use the same one. Key an
+association by `provider.endpoint` and the handle: all three methods are given
+the provider.
+
 ## Differences from the gems
 
 - The default provider name, and so the callback path and the auth hash's
