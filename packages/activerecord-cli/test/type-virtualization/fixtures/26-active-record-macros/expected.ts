@@ -44,7 +44,10 @@ export class Account extends Base {
     this.hasSecureToken("auth_token");
     this.store("options", { accessors: ["theme"], suffix: true });
     this.storeAccessor("settings", ["color"], { prefix: "ui" });
-    this.delegatedType("entryable", { types: ["Message", "Access::NoticeMessage"], primaryKey: "uuid" });
+    this.delegatedType("entryable", {
+      types: ["Message", "Access::NoticeMessage"],
+      primaryKey: "uuid",
+    });
     this.acceptsNestedAttributesFor("posts", { allowDestroy: true });
     this.hasSecureToken(NAME);
     this.storeAccessor(STORE, "skipped");
