@@ -15,8 +15,8 @@ describe("RakeTasksTest", () => {
   it("defines assets:precompile over install_dependencies and build_all", async () => {
     await ViteAssets.installTasks();
     expect((await Task.get("assets:precompile")).prerequisites).toEqual([
-      "vite:install_dependencies",
-      "vite:build_all",
+      "vite:install-dependencies",
+      "vite:build-all",
     ]);
     expect((await Task.get("assets:clobber")).prerequisites).toEqual(["vite:clobber"]);
   });

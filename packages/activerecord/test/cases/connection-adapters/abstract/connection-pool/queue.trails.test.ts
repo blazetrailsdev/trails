@@ -149,8 +149,8 @@ describe("ConnectionPool::BiasedConditionVariable", () => {
   }
 
   it("signal wakes a waiter on the biased cond", async () => {
-    const other = new BiasedConditionVariable(undefined, newCond(), "other");
-    const cv = new BiasedConditionVariable({}, other, "thread-1");
+    const other = new BiasedConditionVariable(null, newCond(), "other");
+    const cv = new BiasedConditionVariable(null, other, "thread-1");
 
     const p = cv.wait(1);
     cv.signal();
@@ -159,8 +159,8 @@ describe("ConnectionPool::BiasedConditionVariable", () => {
   });
 
   it("signal delegates to otherCond when no waiters are on the biased cond", async () => {
-    const base = new BiasedConditionVariable(undefined, newCond(), "base");
-    const cv = new BiasedConditionVariable(undefined, base, "thread-1");
+    const base = new BiasedConditionVariable(null, newCond(), "base");
+    const cv = new BiasedConditionVariable(null, base, "thread-1");
 
     const p = base.wait(1);
     cv.signal();
@@ -169,8 +169,8 @@ describe("ConnectionPool::BiasedConditionVariable", () => {
   });
 
   it("broadcastOnBiased wakes every waiter on the biased cond", async () => {
-    const other = new BiasedConditionVariable(undefined, newCond(), "other");
-    const cv = new BiasedConditionVariable(undefined, other, "thread-1");
+    const other = new BiasedConditionVariable(null, newCond(), "other");
+    const cv = new BiasedConditionVariable(null, other, "thread-1");
 
     const p1 = cv.wait(1);
     const p2 = cv.wait(1);
@@ -181,8 +181,8 @@ describe("ConnectionPool::BiasedConditionVariable", () => {
   });
 
   it("broadcast propagates to otherCond", async () => {
-    const base = new BiasedConditionVariable(undefined, newCond(), "base");
-    const cv = new BiasedConditionVariable(undefined, base, "thread-1");
+    const base = new BiasedConditionVariable(null, newCond(), "base");
+    const cv = new BiasedConditionVariable(null, base, "thread-1");
 
     const pBiased = cv.wait(1);
     const pOther = base.wait(1);
@@ -193,8 +193,8 @@ describe("ConnectionPool::BiasedConditionVariable", () => {
   });
 
   it("broadcastOnBiased leaves otherCond waiters asleep", async () => {
-    const base = new BiasedConditionVariable(undefined, newCond(), "base");
-    const cv = new BiasedConditionVariable(undefined, base, "thread-1");
+    const base = new BiasedConditionVariable(null, newCond(), "base");
+    const cv = new BiasedConditionVariable(null, base, "thread-1");
 
     const pOther = base.wait(1);
     cv.broadcastOnBiased();

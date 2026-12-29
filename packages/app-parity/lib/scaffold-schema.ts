@@ -1,4 +1,4 @@
-import type { SchemaStatement } from "../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.js";
+import type { SchemaStatement } from "@blazetrails/activerecord-cli/schema-ts-parser";
 import { snakeToCamel } from "./conventions.js";
 import type { Lockfile } from "./deps.js";
 import { CURRENT_VERSION, camelizeKeys, isOptions, type RubySchema } from "./schema.js";

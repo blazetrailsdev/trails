@@ -17,7 +17,7 @@ export class ChannelGenerator extends Base {
       "channel_test.ts",
       File.join(
         "test/channels",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(this.fileName)}-channel.test${this.ext()}`,
       ),
     );

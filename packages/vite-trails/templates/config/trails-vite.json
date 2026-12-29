@@ -1,7 +1,11 @@
 {
   "all": {
     "sourceCodeDir": "app/frontend",
-    "watchAdditionalPaths": []
+    "additionalEntrypoints": [
+      "~/{assets,fonts,icons,images}/**/*",
+      "app/assets/{fonts,icons,images,stylesheets}/**/*"
+    ],
+    "watchAdditionalPaths": ["app/assets/**/*"]
   },
   "development": {
     "autoBuild": true,

@@ -11,9 +11,12 @@ export class Session extends ApplicationRecord {
 }
 
 === app/models/user.ts ===
+import type { Duration } from "@blazetrails/activesupport";
 import { ApplicationRecord } from "./application-record.ts";
 
 export class User extends ApplicationRecord {
+  declare readonly passwordResetToken: string;
+  declare readonly passwordResetTokenExpiresIn: Duration;
   declare static findByPasswordResetTokenBang: (token: unknown) => Promise<User>;
 
   static {
@@ -30,6 +33,7 @@ import type { Session } from "./session.ts";
 
 export class Current extends CurrentAttributes {
   declare static session: Session | null | undefined;
+  declare static user: Session["user"] | undefined;
 
   static {
     this.attribute("session");
@@ -59,7 +63,7 @@ export class SessionsController extends ApplicationController {
     const user = await User.authenticateBy(this.params.permit("email_address", "password"));
     if (user) {
       await this.startNewSessionFor(user);
-      await this.redirectTo(this.afterAuthenticationUrl());
+      await this.redirectTo(await this.afterAuthenticationUrl());
     } else {
       await this.redirectTo(this.newSessionPath(), { alert: "Try another email address or password." });
     }
@@ -75,17 +79,19 @@ export class SessionsController extends ApplicationController {
 import { defineModule, extend, included } from "@blazetrails/activesupport";
 import { Current } from "../../models/current.ts";
 import { Session } from "../../models/session.ts";
+import type { User } from "../../models/user.ts";
+import type { ApplicationController } from "../application-controller.ts";
 
 /** Rails' \`class_methods do ... end\` block. */
 export const ClassMethods = {
-  allowUnauthenticatedAccess(this: any, options: Record<string, unknown> = {}): void {
+  allowUnauthenticatedAccess(this: typeof ApplicationController, options: Record<string, unknown> = {}): void {
     this.skipBeforeAction(":requireAuthentication", options);
   },
 };
 
 export const Authentication = defineModule(
   {
-    [included](base: any): void {
+    [included](base: typeof ApplicationController): void {
       extend(base, ClassMethods);
       base.beforeAction(":requireAuthentication");
       base.helperMethod("authenticated");
@@ -93,35 +99,34 @@ export const Authentication = defineModule(
   },
   undefined,
   {
-    async authenticated(this: any): Promise<unknown> {
+    async authenticated(this: ApplicationController): Promise<Session | null> {
       return await this.resumeSession();
     },
 
-    async requireAuthentication(this: any): Promise<unknown> {
+    async requireAuthentication(this: ApplicationController): Promise<unknown> {
       return (await this.resumeSession()) || this.requestAuthentication();
     },
 
-    async resumeSession(this: any): Promise<unknown> {
+    async resumeSession(this: ApplicationController): Promise<Session | null> {
       return (Current.session ??= await this.findSessionByCookie());
     },
 
-    async findSessionByCookie(this: any): Promise<unknown> {
+    async findSessionByCookie(this: ApplicationController): Promise<Session | null> {
       const sessionId = this.cookies().signed.get("session_id");
       return sessionId ? await Session.findBy({ id: sessionId }) : null;
     },
 
-    async requestAuthentication(this: any): Promise<void> {
-      this.session["return_to_after_authenticating"] = this.request.url;
+    async requestAuthentication(this: ApplicationController): Promise<void> {
+      await this.session.set("return_to_after_authenticating", this.request.url);
       await this.redirectTo(this.newSessionPath());
     },
 
-    afterAuthenticationUrl(this: any): string {
-      const url = this.session["return_to_after_authenticating"];
-      delete this.session["return_to_after_authenticating"];
-      return url || "/";
+    async afterAuthenticationUrl(this: ApplicationController): Promise<string> {
+      const url = await this.session.delete("return_to_after_authenticating");
+      return (url as string | null) ?? this.rootUrl();
     },
 
-    async startNewSessionFor(this: any, user: any): Promise<unknown> {
+    async startNewSessionFor(this: ApplicationController, user: User): Promise<Session> {
       const session = await user.sessions.createBang({
         user_agent: this.request.getHeader("HTTP_USER_AGENT"),
         ip_address: this.request.remoteIp,
@@ -135,8 +140,8 @@ export const Authentication = defineModule(
       return session;
     },
 
-    async terminateSession(this: any): Promise<void> {
-      await (Current.session as any).destroy();
+    async terminateSession(this: ApplicationController): Promise<void> {
+      await Current.session!.destroy();
       this.cookies().delete("session_id");
     },
   },
@@ -145,7 +150,6 @@ export const Authentication = defineModule(
 === app/controllers/passwords-controller.ts ===
 import { minutes } from "@blazetrails/activesupport";
 import { InvalidSignature } from "@blazetrails/activesupport/message-verifier";
-import type { MessageDelivery } from "@blazetrails/actionmailer";
 import { ApplicationController } from "./application-controller.ts";
 import { User } from "../models/user.ts";
 import { PasswordsMailer } from "../mailers/passwords-mailer.ts";
@@ -162,16 +166,14 @@ export class PasswordsController extends ApplicationController {
     });
   }
 
-  declare user: any;
+  declare user: User;
 
   async new(): Promise<void> {}
 
   async create(): Promise<void> {
     const user = await User.findBy({ email_address: this.params.get("email_address") });
     if (user) {
-      await (PasswordsMailer as unknown as Record<string, (user: User) => MessageDelivery>)
-        .reset(user)
-        .deliverLater();
+      await PasswordsMailer.reset(user).deliverLater();
     }
 
     await this.redirectTo(this.newSessionPath(), {
@@ -224,12 +226,13 @@ export class Connection extends ActionCable.Connection.Base {
 }
 
 === app/mailers/passwords-mailer.ts ===
+import type { User } from "../models/user.ts";
 import { ApplicationMailer } from "./application-mailer.ts";
 
 export class PasswordsMailer extends ApplicationMailer {
-  declare user: any;
+  declare user: User;
 
-  reset(user: any): unknown {
+  reset(user: User): unknown {
     this.user = user;
     return this.mail({ subject: "Reset your password", to: user.email_address });
   }
@@ -244,7 +247,7 @@ import { User } from "../../../app/models/user.ts";
 export class PasswordsMailerPreview extends ActionMailer.Preview {
   // Preview this email at http://localhost:3000/trails/mailers/passwords_mailer/reset
   async reset(): Promise<unknown> {
-    return (PasswordsMailer as unknown as Record<string, (user: unknown) => unknown>).reset(await User.take());
+    return PasswordsMailer.reset((await User.take()) as User);
   }
 }
 "

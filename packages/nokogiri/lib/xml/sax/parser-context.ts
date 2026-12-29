@@ -56,7 +56,8 @@ export class ParserContext {
       if (encoding === Parser.ENCODINGS["NONE"]) return null;
 
       encoding = Parser.REVERSE_ENCODINGS[encoding as number] ?? null;
-      if (encoding === null) throw new ArgumentError("Invalid libxml2 encoding id ");
+      if (encoding === null)
+        throw new ArgumentError(`Invalid libxml2 encoding id ${encoding ?? ""}`);
       return Encoding.find(encoding);
     } else if (typeof encoding === "string") {
       return Encoding.find(encoding);

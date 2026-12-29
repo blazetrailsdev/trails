@@ -7,7 +7,9 @@ import { toI } from "@blazetrails/ruby-compat/numeric";
 import { toH } from "@blazetrails/ruby-compat/array";
 import { toS } from "@blazetrails/ruby-compat/object";
 import { StatementInvalid } from "../../errors.js";
-import { isPresent, presence } from "@blazetrails/activesupport";
+import { isPlainObject, isPresent, presence } from "@blazetrails/activesupport";
+import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
+import { checkArity } from "@blazetrails/ruby-compat/string/support";
 import { Version } from "../abstract-adapter.js";
 import { TypeMetadata } from "./type-metadata.js";
 import {
@@ -224,6 +226,10 @@ export class SchemaStatements extends BaseSchemaStatements {
     type?: string,
     options: { ifExists?: boolean } = {},
   ): Promise<void> {
+    if (arguments.length < 2 || arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 3);
+    }
     if (await this.foreignKeyExists(tableName, undefined, { column: columnName })) {
       await this.removeForeignKey(tableName, undefined, { column: columnName });
     }
@@ -235,6 +241,10 @@ export class SchemaStatements extends BaseSchemaStatements {
     toTable: string | null = null,
     options: RemoveForeignKeyOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     options = { ...options };
     if (options.onUpdate === "restrict") delete options.onUpdate;
     if (options.onDelete === "restrict") delete options.onDelete;

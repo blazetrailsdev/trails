@@ -5,7 +5,7 @@
 <% const plural = ActiveSupport.Inflector.camelize(this.pluralTableName(), false); -%>
 <% const params = `this._${ActiveSupport.Inflector.camelize(singular, false)}Params()`; -%>
 <% const ts = this.isTypeScript(); -%>
-import { <%= modelClassName %> } from "<%= "../".repeat(namespaceDirs.length + this.controllerClassPath().length + 1) %>models/<%= [...namespaceDirs, ...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %><%= this.ext() %>";
+import { <%= modelClassName %> } from "<%= "../".repeat(namespaceDirs.length + this.controllerClassPath().length + 1) %>models/<%= [...namespaceDirs, ...this.classPath(), this.fileName].map((dir) => ActiveSupport.Inflector.dasherize(dir)).join("/") %><%= this.ext() %>";
 <%# @inventedArm if — PERMANENT (packages/trailties/CLAUDE.md, "A non-isolated engine's generated class reads its parent through the loader") -%>
 <% if (engineRoot != null && !this.isNamespaced()) { -%>
 import type { ActionController } from "@blazetrails/actionpack";
@@ -46,7 +46,8 @@ export class <%= this.controllerClassName().split("::").pop() %>Controller exten
 
   // POST <%= this.routeUrl() %>
   async create()<%= sig %> {
-    this.<%= singular %> = <%= this.ormClass().build(modelClassName, params) %>;
+    this.<%= singular %> = <%= this.ormClass().build(modelClassName) %>;
+    await this.<%= singular %>.setAttributes(<%= params %>);
 
     if (await this.<%= this.ormInstance(singular).save() %>) {
       await this.redirectTo(<%= this.redirectResourceName() %>, { notice: "<%= this.humanName() %> was successfully created." });

@@ -67,10 +67,10 @@ const SCAFFOLD: ReadonlyArray<readonly [string, string]> = [
 ];
 
 const INIT_DRIVER_DEPS: Record<string, Record<string, string>> = {
-  "better-sqlite3": { "better-sqlite3": "^13.0.3" },
-  "node-sqlite": {},
-  pg: { pg: "^8.19.0" },
-  mysql2: { mysql2: "^3.26.0" },
+  "better-sqlite3": { "@blazetrails/sqlite3": "*", "better-sqlite3": "^13.0.3" },
+  "node-sqlite": { "@blazetrails/sqlite3": "*" },
+  pg: { "@blazetrails/pg": "*", pg: "^8.19.0" },
+  mysql2: { "@blazetrails/mysql2": "*", mysql2: "^3.26.0" },
 };
 
 const AR_DEPS = {

@@ -613,6 +613,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     newName: string,
     options: Record<string, unknown> = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     if (options._usesLegacyTableName == null || options._usesLegacyTableName === false) {
       this.validateTableLengthBang(newName);
     }
@@ -650,6 +654,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
       ifNotExists?: boolean;
     } = {},
   ): Promise<unknown> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     await this.clearCacheBang();
     await super.addColumn(tableName, columnName, type, options);
     if ("comment" in options) {
@@ -664,6 +672,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     type: ColumnType,
     options: ColumnOptions & { using?: string; castAs?: string } = {},
   ): Promise<void> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     await this.schemaCache.clearDataSourceCacheBang(tableName);
     await this.clearCacheBang();
     const parts = await this.changeColumnForAlter(tableName, columnName, type, options);
@@ -1085,6 +1097,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     expression: string,
     options: ExclusionConstraintOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     options = this.exclusionConstraintOptions(tableName, expression, options);
     const at = this.createAlterTable(tableName);
     at.addExclusionConstraint(expression, options);
@@ -1108,6 +1124,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     expression: string | null = null,
     options: Record<string, unknown> = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     const exclNameToDelete = (
       await this.exclusionConstraintForBang(tableName, coreHashMergeKwd({ expression }, options))
     ).name;
@@ -1120,6 +1140,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     columnName?: string | string[] | null,
     options: UniqueConstraintOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     options = this.uniqueConstraintOptions(tableName, columnName, options);
     const at = this.createAlterTable(tableName);
     at.addUniqueConstraint(columnName as string | string[], options);
@@ -1146,6 +1170,10 @@ export class SchemaStatements extends AbstractSchemaStatements {
     columnName: string | string[] | Record<string, unknown> | null = null,
     options: Record<string, unknown> = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     if (typeof columnName === "object" && columnName !== null && !Array.isArray(columnName)) {
       options = columnName;
       columnName = null;

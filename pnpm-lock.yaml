@@ -98,6 +98,9 @@ importers:
       eslint-plugin-unused-imports:
         specifier: ^4.4.1
         version: 4.4.1(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.6.1)(supports-color@8.1.1))
+      globals:
+        specifier: ^17.15.1
+        version: 17.15.1
       husky:
         specifier: ^9.0.0
         version: 9.1.7
@@ -1510,6 +1513,9 @@ importers:
       typescript:
         specifier: 7.1.1-rc
         version: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
+      typescript-5:
+        specifier: npm:typescript@5.9.3
+        version: typescript@5.9.3
     devDependencies:
       '@blazetrails/state-machines':
         specifier: workspace:*
@@ -1523,9 +1529,6 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
-      typescript-5:
-        specifier: npm:typescript@5.9.3
-        version: typescript@5.9.3
 
   packages/activestorage:
     dependencies:
@@ -1620,6 +1623,9 @@ importers:
       tinyglobby:
         specifier: ^0.2.16
         version: 0.2.17
+      vitest:
+        specifier: ^5.0.0
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
     devDependencies:
       '@blazetrails/dalli':
         specifier: workspace:*
@@ -2149,6 +2155,9 @@ importers:
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../actionpack
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
@@ -2183,6 +2192,9 @@ importers:
       '@blazetrails/nokogiri':
         specifier: workspace:*
         version: link:../nokogiri
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
@@ -2612,6 +2624,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      wasm-vips:
+        specifier: 0.0.20
+        version: 0.0.20
     devDependencies:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
@@ -2619,9 +2634,6 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
-      wasm-vips:
-        specifier: 0.0.20
-        version: 0.0.20
 
   packages/inertia:
     dependencies:
@@ -3436,6 +3448,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@types/openid':
+        specifier: 2.0.5
+        version: 2.0.5
       openid:
         specifier: 2.0.19
         version: 2.0.19(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
@@ -3449,9 +3464,6 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
-      '@types/openid':
-        specifier: 2.0.5
-        version: 2.0.5
 
   packages/omniauth-openid-connect:
     dependencies:
@@ -3754,6 +3766,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@types/pg':
+        specifier: ^8.18.0
+        version: 8.23.1
       pg:
         specifier: ^8.19.0
         version: 8.23.1
@@ -5031,9 +5046,15 @@ importers:
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../actionpack
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
       '@blazetrails/rake':
         specifier: workspace:*
         version: link:../rake
@@ -5047,12 +5068,6 @@ importers:
         specifier: workspace:*
         version: link:../vite-assets
     devDependencies:
-      '@blazetrails/actionview':
-        specifier: workspace:*
-        version: link:../actionview
-      '@blazetrails/rack':
-        specifier: workspace:*
-        version: link:../rack
       '@blazetrails/stimulus':
         specifier: workspace:*
         version: link:../stimulus
@@ -9560,6 +9575,10 @@ packages:
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
     deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+
+  globals@17.15.1:
+    resolution: {integrity: sha512-F38EYmQkyFjZRJYF47oJBW7OrGX7bwqDeMJVty5FjcsaP7yxt32w+cx+4unNrLBwfkGTiyDu1S+cHj+/ZL+7gQ==}
+    engines: {node: '>=18'}
 
   google-auth-library@11.3.4:
     resolution: {integrity: sha512-RaYCDoeYIIFTRgH8hesSxqLrmtC2l+DB3cSCS/SN1TPGjI2VpPdJmF3bfRLUn8VvP/4I2Af9fsktw2f9SvVSVg==}
@@ -16321,6 +16340,8 @@ snapshots:
       minimatch: 3.1.5
       once: 1.4.0
       path-is-absolute: 1.0.1
+
+  globals@17.15.1: {}
 
   google-auth-library@11.3.4(supports-color@10.2.2):
     dependencies:

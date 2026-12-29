@@ -180,7 +180,7 @@ describe("EngineRakeTasksTest", () => {
     await RbFileUtils.mkdirPAsync(appFrontendDir().join("ssr").toString());
     await File.writeAsync(appFrontendDir().join("ssr/ssr.js").toString(), SSR_ENTRYPOINT);
 
-    await withinMountedApp("app:vite:build_all");
+    await withinMountedApp("app:vite:build-all");
 
     await assertPathExists(appSsrDir().join("ssr.js"));
     await refutePathExists(appSsrDir().join(".vite/manifest.json"));

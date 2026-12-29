@@ -1,7 +1,7 @@
 import { assertValidKeys, isPlainObject } from "@blazetrails/activesupport";
 import { toA } from "@blazetrails/ruby-compat/array";
 import { Enumerable } from "@blazetrails/ruby-compat/enumerable";
-import { Hash } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { rbInspect, rtest } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -26,7 +26,7 @@ export class File {
 
   private file: string;
   #rows?: [unknown, unknown][];
-  #configRow?: Record<string, unknown>;
+  #configRow?: object;
   #rawRows?: [unknown, unknown][];
 
   static open(file: string): File;
@@ -47,18 +47,18 @@ export class File {
   }
 
   get modelClass(): unknown {
-    return this.configRow()["model_class"];
+    return hashAref(this.configRow(), "model_class");
   }
 
   get ignoredFixtures(): unknown {
-    return this.configRow()["ignore"];
+    return hashAref(this.configRow(), "ignore");
   }
 
   private rows(): [unknown, unknown][] {
     return (this.#rows ??= this.rawRows().filter(([fixtureName]) => fixtureName !== "_fixture"));
   }
 
-  private configRow(): Record<string, unknown> {
+  private configRow(): object {
     return (this.#configRow ??= (() => {
       const row = this.rawRows().find(([fixtureName]) => fixtureName === "_fixture");
       if (row) {
@@ -83,11 +83,6 @@ export class File {
           data = ConfigurationFile.parse(this.file, {
             context: new (RenderContext.createSubclass())().getBinding(),
           });
-          if (data instanceof Hash) {
-            for (const [key, row] of data) {
-              if (row instanceof Hash) data.set(key, Object.fromEntries(row));
-            }
-          }
         }
         return rtest(data) ? (toA(this.validate(data)) as [unknown, unknown][]) : [];
       } catch (error: unknown) {
@@ -97,8 +92,8 @@ export class File {
     })());
   }
 
-  private validateConfigRow(data: unknown): Record<string, unknown> {
-    if (!isPlainObject(data)) {
+  private validateConfigRow(data: unknown): object {
+    if (!(isPlainObject(data) || data instanceof Hash)) {
       throw new ActiveRecord.Fixture.FormatError(
         `Invalid \`_fixture\` section: \`_fixture\` must be a hash: ${this.file}`,
       );
@@ -120,7 +115,9 @@ export class File {
       throw new ActiveRecord.Fixture.FormatError(`fixture is not a hash: ${this.file}`);
     }
 
-    const invalid = (toA(data) as [unknown, unknown][]).filter(([, row]) => !isPlainObject(row));
+    const invalid = (toA(data) as [unknown, unknown][]).filter(
+      ([, row]) => !(isPlainObject(row) || row instanceof Hash),
+    );
     if (invalid.length > 0) {
       throw new ActiveRecord.Fixture.FormatError(
         `fixture key is not a hash: ${this.file}, keys: ` + rbInspect(invalid.map(([key]) => key)),

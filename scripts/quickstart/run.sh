@@ -64,7 +64,7 @@ compare_prefix() {
 
 cd "$WORK"
 echo "== trails new"
-generated=$(node "$TRAILS/packages/trailties/bin/trails.js" new blog --skip-install --skip-git)
+generated=$(node "$TRAILS/packages/trailties/bin/trails.js" new blog --dev --skip-install --skip-git)
 compare_prefix "trails new" "$(block text 1)" "$generated"
 cd blog
 

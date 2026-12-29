@@ -10,6 +10,7 @@
  */
 
 import { Time as RubyTime } from "@blazetrails/date";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import "./core-ext/time/calculations.js";
 import { instantFrom } from "./temporal.js";
@@ -292,11 +293,7 @@ export function change(
   if (newNsec !== undefined) {
     if (options.usec !== undefined) {
       throw new ArgumentError(
-        `Can't change both :nsec and :usec at the same time: {${Object.entries(options)
-          .map(
-            ([key, value]) => `${key}: ${typeof value === "string" ? `"${value}"` : String(value)}`,
-          )
-          .join(", ")}}`,
+        `Can't change both :nsec and :usec at the same time: ${rbInspect(options)}`,
       );
     }
     newUsec = new Rational(newNsec, 1000);

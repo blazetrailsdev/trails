@@ -74,6 +74,10 @@ export class NullPool {
 
   declare readonly withConnection: never;
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm try — PERMANENT
+   */
   serverVersion(connection: DatabaseAdapter): unknown {
     if (this._serverVersion != null) return this._serverVersion;
     if (this._serverVersionFetcher !== null && isMonOwned.call(this._serverVersionFetcher.lock)) {
@@ -670,7 +674,7 @@ export class ConnectionPool implements ReapablePool {
   async remove(conn: DatabaseAdapter): Promise<void> {
     let needsNewConnection = false;
 
-    removeConnectionFromThreadCache(this, conn);
+    this.removeConnectionFromThreadCache(conn);
 
     aryDelete(this._connections!, conn);
     this._available!.delete(conn);
@@ -927,7 +931,7 @@ export class ConnectionPool implements ReapablePool {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE with-connection-sync-is-a-lease-no-claude-md-section-ratifies
+   * @noRailsEquivalent PERMANENT
    */
   withConnectionSync<T>(
     fn: (conn: DatabaseAdapter) => T,
@@ -994,7 +998,7 @@ export class ConnectionPool implements ReapablePool {
           return ensure(false, value);
         }
         const conn = pinned ?? this.acquireConnectionSync(this.checkoutTimeout);
-        /** @inventedArm if — CONVERGEABLE with-connection-sync-is-a-lease-no-claude-md-section-ratifies */
+        /** @inventedArm if — PERMANENT */
         if (lease.connection instanceof Promise) {
           const restore = () => {
             if (preventPermanentCheckout) lease.sticky = stickyWas;
@@ -1022,7 +1026,7 @@ export class ConnectionPool implements ReapablePool {
 
   /**
    * @internal
-   * @noRailsEquivalent CONVERGEABLE sync-reads-of-async-reflection-retire-with-rfc-0073
+   * @noRailsEquivalent PERMANENT
    */
   acquireConnectionSync(checkoutTimeout: number): DatabaseAdapter {
     const pinned = this._pinnedConnection;
@@ -1109,6 +1113,9 @@ export class ConnectionPool implements ReapablePool {
   private attemptToCheckoutAllExistingConnections = attemptToCheckoutAllExistingConnections;
   private withNewConnectionsBlocked = withNewConnectionsBlocked;
   private acquireConnection = acquireConnection;
+  /** @internal */
+  removeConnectionFromThreadCache = removeConnectionFromThreadCache;
+  private release = this.removeConnectionFromThreadCache;
   private tryToCheckoutNewConnection = tryToCheckoutNewConnection;
   private adoptConnection = adoptConnection;
   private checkoutNewConnection = checkoutNewConnection;
@@ -1371,13 +1378,13 @@ function tryToQueueForBackgroundConnection(
 }
 
 /** @internal */
-export function removeConnectionFromThreadCache(
-  pool: Pool,
+function removeConnectionFromThreadCache(
+  this: Pool,
   conn: DatabaseAdapter,
   ownerThread: Thread | Fiber | null = conn.owner,
 ): void {
   if (ownerThread) {
-    pool._leases.get(ownerThread).clear(conn);
+    this._leases.get(ownerThread).clear(conn);
   }
 }
 

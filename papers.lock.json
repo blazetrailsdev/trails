@@ -182,7 +182,8 @@
         "@blazetrails/ruby-compat",
         "@blazetrails/thor",
         "@blazetrails/tsc-core",
-        "typescript@7.1.1-rc"
+        "typescript@7.1.1-rc",
+        "typescript@5.9.3"
       ],
       "upstreams": []
     },
@@ -417,6 +418,7 @@
       "license": "MIT",
       "dependencies": [
         "@blazetrails/actionpack",
+        "@blazetrails/actionview",
         "@blazetrails/activesupport",
         "@blazetrails/date",
         "@blazetrails/devise",
@@ -622,7 +624,8 @@
       "dependencies": [
         "@blazetrails/activesupport",
         "@blazetrails/mini-magick",
-        "@blazetrails/ruby-compat"
+        "@blazetrails/ruby-compat",
+        "wasm-vips@0.0.20"
       ],
       "upstreams": [
         "image_processing@v1.14.0"
@@ -961,6 +964,7 @@
         "@blazetrails/omniauth",
         "@blazetrails/rack",
         "@blazetrails/ruby-compat",
+        "@types/openid@2.0.5",
         "openid@2.0.19"
       ],
       "upstreams": [
@@ -1656,7 +1660,9 @@
       "license": "MIT",
       "dependencies": [
         "@blazetrails/actionpack",
+        "@blazetrails/actionview",
         "@blazetrails/activesupport",
+        "@blazetrails/rack",
         "@blazetrails/rake",
         "@blazetrails/ruby-compat",
         "@blazetrails/trailties",
@@ -1936,6 +1942,10 @@
       "dependencies": [
         "undici-types@8.9.0"
       ]
+    },
+    "@types/openid@2.0.5": {
+      "license": "MIT",
+      "dependencies": []
     },
     "@types/qs@6.15.1": {
       "license": "MIT",
@@ -2621,6 +2631,10 @@
         "rolldown@1.5.1",
         "tinyglobby@0.2.17"
       ]
+    },
+    "wasm-vips@0.0.20": {
+      "license": "MIT",
+      "dependencies": []
     },
     "websocket-driver@0.7.5": {
       "license": "Apache-2.0",

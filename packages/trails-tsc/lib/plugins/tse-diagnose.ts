@@ -6,6 +6,7 @@ const DEFAULT_STUB = [
   "export type NoExtraKeys<T> = T & { [K in Exclude<string, keyof T>]?: never };",
   "export declare const TopLevel: {};",
   "export interface ConstantTable {}",
+  "export interface ViewAssigns {}",
   "export declare function hashAref(hash: object, key: unknown): unknown;",
   "export declare function keys(hash: object): string[];",
   "export declare function block<F extends (...args: any[]) => unknown>(fn: F): F;",

@@ -63,7 +63,10 @@ describe("ScaffoldControllerGeneratorTest", () => {
       await t.assertInstanceMethod("edit", content);
 
       await t.assertInstanceMethod("create", content, (m) => {
-        assertMatch(/this\.user = new User\(this\._userParams\(\)\)/, m);
+        assertMatch(
+          /this\.user = new User\(\);\n\s*await this\.user\.setAttributes\(this\._userParams\(\)\)/,
+          m,
+        );
         assertMatch(/this\.user\.save\(\)/, m);
         assertMatch(/this\.redirectTo\(this\.user/, m);
       });
@@ -380,7 +383,10 @@ describe("ScaffoldControllerGeneratorTest", () => {
       });
 
       await t.assertInstanceMethod("create", content, (m) => {
-        assertMatch(/this\.user = new User\(this\._userParams\(\)\)/, m);
+        assertMatch(
+          /this\.user = new User\(\);\n\s*await this\.user\.setAttributes\(this\._userParams\(\)\)/,
+          m,
+        );
         assertMatch(/this\.user\.save\(\)/, m);
         assertMatch(/this\.user\.errors/, m);
       });

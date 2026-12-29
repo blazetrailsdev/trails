@@ -1,9 +1,18 @@
 <% const namespaceDirs = this.isNamespaced() ? this.namespaceDirs() : []; -%>
+<% const testClassName = `${this.className().split("::").join("")}Test`; -%>
 import "<%= "../".repeat(namespaceDirs.length + this.classPathParts.length + 1) %>test-helper<%= this.ext() %>";
+import { describe, it } from "vitest";
 import { ActionDispatch } from "@blazetrails/actionpack";
+import "@blazetrails/actionpack/testing";
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
 
-export class <%= this.className().split("::").join("") %>Test extends ActionDispatch.IntegrationTest {
-  // test("the truth", () => {
-  //   assert(true);
-  // });
+export class <%= testClassName %> extends ActionDispatch.IntegrationTest {
+  static {
+    constSet(TopLevel, "<%= testClassName %>", this);
+  }
 }
+
+describe("<%= testClassName %>", () => {
+  it.todo("the truth");
+});

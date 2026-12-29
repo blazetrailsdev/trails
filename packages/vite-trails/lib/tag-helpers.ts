@@ -1,5 +1,9 @@
 import { extractOptionsBang, htmlSafe, type SafeBuffer } from "@blazetrails/activesupport";
 import { extractBang } from "@blazetrails/activesupport/core-ext/hash/slice";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { Gem } from "@blazetrails/ruby-compat/gem";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
+import { Trails } from "@blazetrails/trailties";
 import { ViteAssets, type EntryType, type Manifest } from "@blazetrails/vite-assets";
 import { ViteTrails } from "./vite-trails.js";
 
@@ -134,6 +138,10 @@ export const TagHelpers = {
   },
 
   async vitePictureTag(this: TagHelpersHost, ...sources: unknown[]): Promise<SafeBuffer> {
+    if (!(cmp(new Gem.Version(Trails.RAILS_VERSION.STRING), new Gem.Version("7.1.0"))! >= 0)) {
+      throw new NotImplementedError("`vitePictureTag` is only available for Rails 7.1 or above.");
+    }
+
     const block =
       typeof sources[sources.length - 1] === "function"
         ? (sources.pop() as () => unknown)

@@ -9,10 +9,10 @@ import * as SecurePassword from "./secure-password.js";
 
 export { hasSecurePassword };
 
-export async function authenticateBy(
-  this: typeof Base,
+export async function authenticateBy<T extends typeof Base>(
+  this: T,
   attributes: Record<string, unknown> | { toH(): Record<string, unknown> | Map<string, unknown> },
-): Promise<Base | null> {
+): Promise<InstanceType<T> | null> {
   const hash = toH(attributes);
   const [passwords, identifiers] = partition(
     keys(hash),
@@ -30,7 +30,7 @@ export async function authenticateBy(
 
   const record = (await (this as unknown as { findBy(h: object): Promise<Base | null> }).findBy(
     identifiers,
-  )) as (Base & Record<string, (value: unknown) => unknown>) | null;
+  )) as (InstanceType<T> & Record<string, (value: unknown) => unknown>) | null;
   if (record) {
     const count = Object.entries(passwords).filter(([name, value]) =>
       record[`authenticate${camelize(name)}`].call(record, value),

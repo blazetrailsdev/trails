@@ -16,11 +16,10 @@ import {
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { IndifferentHashAccessor } from "../store.js";
 import { EncryptedAttributeType } from "../encryption/encrypted-attribute-type.js";
-import { ColumnSerializer } from "../coders/column-serializer.js";
-import { JSON } from "../coders/json.js";
+import type { ColumnSerializer } from "../coders/column-serializer.js";
 
 type Coder = Pick<ColumnSerializer, "dump" | "load"> &
-  Partial<Pick<ColumnSerializer, "objectClass" | "assertValidValue">>;
+  Partial<Pick<ColumnSerializer, "objectClass" | "assertValidValue">> & { loadsAsync?: boolean };
 
 export class Serialized extends DelegateClass(ValueType) {
   readonly subtype: ValueType | null;
@@ -121,8 +120,11 @@ export interface Serialized extends Mutable {}
 
 include(Serialized, Mutable);
 
-/** @perf 550ns — PERMANENT */
-const _coderLoadsAsync = new WeakMap<Serialized, boolean>();
+interface SerializedRecord {
+  _attributes: AttributeSet;
+  _associationCache?: Map<string, { target: unknown }>;
+  constructor: unknown;
+}
 
 /**
  * @internal
@@ -130,26 +132,32 @@ const _coderLoadsAsync = new WeakMap<Serialized, boolean>();
  */
 export function loadSerializedAttributes(
   record: { _attributes: AttributeSet; constructor: unknown },
-  seen?: Set<object>,
+  seen: Set<object> | null = new Set(),
 ): Promise<void> | void {
   const attributeTypes = (
     record.constructor as { attributeTypes(): Record<string, unknown> | Hash<string, unknown> }
   ).attributeTypes();
-  const associationCache = (record as { _associationCache?: Map<string, { target: unknown }> })
-    ._associationCache;
+  const associationCache =
+    seen === null ? undefined : (record as SerializedRecord)._associationCache;
   if (!_hasAsyncCapableTypes(attributeTypes) && !associationCache?.size) return;
-  return _loadSerializedAttributes(record, attributeTypes, seen ?? new Set());
+  return _loadSerializedAttributes(record, attributeTypes, seen);
 }
 
 /** @perf 20x — PERMANENT */
 export const _asyncCapableTypes = new WeakMap<object, boolean>();
 
+function _coderLoadsAsync(coder: Coder): boolean {
+  return (
+    coder.loadsAsync === true ||
+    Object.prototype.toString.call(coder.load) === "[object AsyncFunction]"
+  );
+}
+
 /** @perf 20x — PERMANENT */
 function _asyncCapableType(type: unknown): Serialized | null {
   const castType = type instanceof EncryptedAttributeType ? type.castType : type;
   if (!(castType instanceof Serialized)) return null;
-  if (castType.coder instanceof ColumnSerializer || castType.coder instanceof JSON) return null;
-  return castType;
+  return _coderLoadsAsync(castType.coder) ? castType : null;
 }
 
 /** @perf 20x — PERMANENT */
@@ -166,46 +174,32 @@ function _hasAsyncCapableTypes(attributeTypes: Record<string, unknown> | Hash<st
 
 /** @perf 20x — PERMANENT */
 async function _loadSerializedAttributes(
-  record: { _attributes: AttributeSet; constructor: unknown },
+  record: SerializedRecord,
   attributeTypes: Record<string, unknown> | Hash<string, unknown>,
-  seen: Set<object>,
+  seen: Set<object> | null,
 ): Promise<void> {
-  if (seen.has(record)) return;
-  seen.add(record);
+  if (seen?.has(record)) return;
+  seen?.add(record);
   for (const name of _hasAsyncCapableTypes(attributeTypes) ? keys(attributeTypes) : []) {
-    const castType = _asyncCapableType(hashAref(attributeTypes, name));
-    if (castType === null) continue;
-    if (_coderLoadsAsync.get(castType) === false) continue;
+    if (_asyncCapableType(hashAref(attributeTypes, name)) === null) continue;
     if (!record._attributes.isKey(name)) continue;
 
     const attribute = record._attributes.getAttribute(name) as Attribute & {
       _value?: unknown;
       typeCast(value: unknown): unknown;
     };
-    let value: unknown;
-    if (Object.hasOwn(attribute, "_value")) {
-      value = attribute._value;
-    } else {
-      try {
-        value = attribute.typeCast(attribute.valueBeforeTypeCast);
-      } catch {
-        _coderLoadsAsync.set(castType, false);
-        continue;
-      }
-      if (attribute.valueBeforeTypeCast != null) {
-        _coderLoadsAsync.set(castType, value instanceof Promise);
-      }
-    }
+    const value = Object.hasOwn(attribute, "_value")
+      ? attribute._value
+      : attribute.typeCast(attribute.valueBeforeTypeCast);
     if (value instanceof Promise) attribute._value = await value;
   }
 
-  const associationCache = (record as { _associationCache?: Map<string, { target: unknown }> })
-    ._associationCache;
-  if (!associationCache) return;
+  const associationCache = record._associationCache;
+  if (seen === null || !associationCache) return;
   for (const association of associationCache.values()) {
     const target = association.target;
     for (const child of Array.isArray(target) ? target : target == null ? [] : [target]) {
-      await loadSerializedAttributes(child as typeof record, seen);
+      await loadSerializedAttributes(child as SerializedRecord, seen);
     }
   }
 }

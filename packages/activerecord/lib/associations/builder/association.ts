@@ -105,7 +105,10 @@ export class Association {
     return Reflection.create(macro, name, scope, options, model);
   }
 
-  static buildScope(scope: AssociationReflection["scope"]): AssociationReflection["scope"] {
+  /** @internal */
+  protected static buildScope(
+    scope: AssociationReflection["scope"],
+  ): AssociationReflection["scope"] {
     if (scope && scope.length === 0) {
       const orig = scope;
       return function (this: unknown) {
@@ -115,20 +118,24 @@ export class Association {
     return scope;
   }
 
-  static macro(): Exclude<MacroType, "composedOf"> {
+  /** @internal */
+  protected static macro(): Exclude<MacroType, "composedOf"> {
     // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/associations/builder/association.rb:62
     throw new NotImplementedError();
   }
 
-  static validOptions(_options: Record<string, unknown>): string[] {
+  /** @internal */
+  protected static validOptions(_options: Record<string, unknown>): string[] {
     return [...this.VALID_OPTIONS, ...Association.extensions.flatMap((ext) => ext.validOptions())];
   }
 
-  static validateOptions(options: Record<string, unknown>): void {
+  /** @internal */
+  protected static validateOptions(options: Record<string, unknown>): void {
     assertValidKeys(options, this.validOptions(options));
   }
 
-  static defineExtensions(
+  /** @internal */
+  protected static defineExtensions(
     _model: typeof Base,
     _name: string,
     _block?: (mod: Record<string, unknown>) => void,
@@ -136,7 +143,8 @@ export class Association {
     return undefined;
   }
 
-  static defineCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+  /** @internal */
+  protected static defineCallbacks(model: typeof Base, reflection: AssociationReflection): void {
     const dependent = reflection.options.dependent as string | undefined;
     if (dependent) {
       this.checkDependentOptions(dependent, model);
@@ -149,14 +157,16 @@ export class Association {
     }
   }
 
-  static defineAccessors(model: typeof Base, reflection: AssociationReflection): void {
+  /** @internal */
+  protected static defineAccessors(model: typeof Base, reflection: AssociationReflection): void {
     const mixin: object = model.generatedAssociationMethods();
     const name = reflection.name;
     this.defineReaders(mixin, name);
     this.defineWriters(mixin, name);
   }
 
-  static defineReaders(mixin: object, name: string): void {
+  /** @internal */
+  protected static defineReaders(mixin: object, name: string): void {
     rbModDefineMethod(mixin, name, {
       get(this: AssociationInstanceHost) {
         const association = this.association(name);
@@ -167,8 +177,11 @@ export class Association {
     });
   }
 
-  /** @inventedArm if — PERMANENT */
-  static defineWriters(mixin: object, name: string): void {
+  /**
+   * @internal
+   * @inventedArm if — PERMANENT
+   */
+  protected static defineWriters(mixin: object, name: string): void {
     const cap = name.charAt(0).toUpperCase() + name.slice(1);
     for (const methodName of [`${name}=`, `set${cap}`]) {
       rbModDefineMethod(
@@ -192,19 +205,26 @@ export class Association {
     });
   }
 
-  static defineValidations(_model: typeof Base, _reflection: AssociationReflection): void {}
-
-  static defineChangeTrackingMethods(
+  /** @internal */
+  protected static defineValidations(
     _model: typeof Base,
     _reflection: AssociationReflection,
   ): void {}
 
-  static validDependentOptions(): string[] {
+  /** @internal */
+  protected static defineChangeTrackingMethods(
+    _model: typeof Base,
+    _reflection: AssociationReflection,
+  ): void {}
+
+  /** @internal */
+  protected static validDependentOptions(): string[] {
     // @nie disposition=keep-as-strategy-hook rails=activerecord/lib/active_record/associations/builder/association.rb:127
     throw new NotImplementedError();
   }
 
-  static checkDependentOptions(dependent: string, model: typeof Base): void {
+  /** @internal */
+  protected static checkDependentOptions(dependent: string, model: typeof Base): void {
     if (dependent === "destroyAsync" && !model.destroyAssociationAsyncJob) {
       const errMessage =
         "A valid destroy_association_async_job is required to use `dependent: :destroyAsync` on associations";
@@ -218,7 +238,11 @@ export class Association {
     }
   }
 
-  static addDestroyCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+  /** @internal */
+  protected static addDestroyCallbacks(
+    model: typeof Base,
+    reflection: AssociationReflection,
+  ): void {
     if (reflection.isDeprecated()) {
       model.beforeDestroy((o: AssociationInstanceHost) =>
         o.reportDeprecatedAssociation(reflection, {
@@ -230,7 +254,8 @@ export class Association {
     model.beforeDestroy((o: any) => o.association(reflection.name).handleDependency());
   }
 
-  static addAfterCommitJobsCallback(model: typeof Base, dependent: string): void {
+  /** @internal */
+  protected static addAfterCommitJobsCallback(model: typeof Base, dependent: string): void {
     if (dependent === "destroyAsync") {
       const mixin: object = model.generatedAssociationMethods();
 

@@ -162,13 +162,17 @@ function blobs(shas: readonly string[], cwd: string): Map<string, string> {
   return out;
 }
 
-/** The changes `tree` makes to `base`. */
-export function changesBetween(base: string, tree: string, cwd: string): Changes {
-  const git = (args: string[], opts: { input?: string; env?: NodeJS.ProcessEnv } = {}): string =>
+type GitOptions = { input?: string; env?: NodeJS.ProcessEnv };
+
+const gitIn =
+  (cwd: string) =>
+  (args: string[], opts: GitOptions = {}): string =>
     execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 30, ...opts });
-  const fields = git(["diff", "--raw", "--no-abbrev", "--no-renames", "-z", base, tree]).split(
-    "\0",
-  );
+
+/** The files `tree` changes from `base` and which are inert, with the rows and blobs read for them. */
+export function changedFiles(base: string, tree: string, cwd: string) {
+  const args = ["diff", "--raw", "--no-abbrev", "--no-renames", "-z", base, tree];
+  const fields = gitIn(cwd)(args).split("\0");
   const rows = fields.flatMap((field, i) => {
     if (i % 2 === 1 || fields[i + 1] === undefined) return [];
     const [oldMode, newMode, was, now] = field.slice(1).split(" ");
@@ -181,19 +185,26 @@ export function changesBetween(base: string, tree: string, cwd: string): Changes
     [...new Set(rows.flatMap((r) => (r.readable ? [r.was, r.now] : r.added ? [r.now] : [])))],
     cwd,
   );
-  const inert = rows.filter((r) =>
-    isInert(r.file, text.get(r.was) ?? null, text.get(r.now) ?? null),
-  );
-  const out = { files: rows.map((r) => r.file), inert: new Set(inert.map((r) => r.file)), tree };
+  const inert = rows
+    .filter((r) => isInert(r.file, text.get(r.was) ?? null, text.get(r.now) ?? null))
+    .map((r) => r.file);
+  return { files: rows.map((r) => r.file), inert: new Set(inert), rows, text };
+}
+
+/** The changes `tree` makes to `base`. */
+export function changesBetween(base: string, tree: string, cwd: string): Changes {
+  const git = gitIn(cwd);
+  const { files, inert, rows, text } = changedFiles(base, tree, cwd);
+  const out = { files, inert, tree };
   const held = rows.flatMap((r) => {
-    if (out.inert.has(r.file) || !(r.readable || r.added) || !SOURCE_RE.test(r.file)) return [];
+    if (inert.has(r.file) || !(r.readable || r.added) || !SOURCE_RE.test(r.file)) return [];
     const now = text.get(r.now);
     const print = now === undefined ? null : fingerprint(r.file, now);
     if (print === null) return [];
     const sha = git(["hash-object", "-w", "--stdin"], { input: print }).trim();
     return [{ ...r, oldMode: r.newMode, was: sha }];
   });
-  const index = [...inert, ...held];
+  const index = [...rows.filter((r) => inert.has(r.file)), ...held];
   if (index.length === 0) return out;
   const dir = mkdtempSync(path.join(tmpdir(), "parity-inert-"));
   try {

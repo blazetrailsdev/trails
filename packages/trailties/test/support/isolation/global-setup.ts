@@ -34,7 +34,7 @@ import "@blazetrails/trailties/all";\n`,
 
   await File.writeAsync(
     File.join(appTemplatePath, "config/storage.ts"),
-    `export default {\n  local: {\n    service: "Disk",\n    root: "storage",\n  },\n  test: {\n    service: "Disk",\n    root: "tmp/storage",\n  },\n};\n`,
+    `import { Trails } from "@blazetrails/trailties";\n\nexport default {\n  local: {\n    service: "Disk",\n    root: Trails.root()!.join("storage").toString(),\n  },\n  test: {\n    service: "Disk",\n    root: Trails.root()!.join("tmp/storage").toString(),\n  },\n};\n`,
   );
 
   await FileUtils.mkdirPAsync(File.join(appTemplatePath, "app/javascript"));

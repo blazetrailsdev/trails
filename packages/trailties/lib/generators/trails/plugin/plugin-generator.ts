@@ -7,6 +7,7 @@ import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import {
   TopLevel,
   camelize,
+  dasherize,
   humanize,
   indent,
   isBlank,
@@ -40,6 +41,7 @@ interface PluginBuilderHost {
   author(): Promise<string>;
   email(): Promise<string>;
   namespacedName(): string;
+  dasherizedNamespacedName(): string;
   dummyPath(): string;
   name(): string;
   trailsAppPath(): string | null;
@@ -64,7 +66,9 @@ export class PluginBuilder {
         await this.directory("app", { excludePattern: /app\/(views|helpers)/ });
       } else {
         await this.directory("app");
-        await this.emptyDirectoryWithKeepFile(`app/assets/images/${this.namespacedName()}`);
+        await this.emptyDirectoryWithKeepFile(
+          `app/assets/images/${this.dasherizedNamespacedName()}`,
+        );
       }
 
       await this.emptyDirectoryWithKeepFile("app/models/concerns");
@@ -80,7 +84,9 @@ export class PluginBuilder {
       if (!this.options.skipActiveJob) await this.emptyDirectoryWithKeepFile("app/jobs");
 
       if (!this.isApi()) {
-        await this.emptyDirectoryWithKeepFile(`app/assets/images/${this.namespacedName()}`);
+        await this.emptyDirectoryWithKeepFile(
+          `app/assets/images/${this.dasherizedNamespacedName()}`,
+        );
         await this.emptyDirectoryWithKeepFile("app/helpers");
         await this.emptyDirectoryWithKeepFile("app/views");
       }
@@ -91,7 +97,9 @@ export class PluginBuilder {
     await this.template("README.md");
   }
 
+  /** @inventedArm if — PERMANENT */
   async gemfile(this: PluginBuilderHost): Promise<void> {
+    if (this.options.skipGemspec) await this.template("package.json");
     await this.template("pnpm-workspace.yaml");
     await this.template("tsconfig.json");
   }
@@ -137,14 +145,14 @@ export class PluginBuilder {
 
   /** @missingRailsArgs template — PERMANENT */
   async lib(this: PluginBuilderHost): Promise<void> {
-    await this.template("lib/%namespaced_name%.ts");
-    await this.template("lib/tasks/%namespaced_name%_tasks.rake.ts");
-    await this.template("lib/%namespaced_name%/version.ts");
+    await this.template("lib/%dasherized_namespaced_name%.ts");
+    await this.template("lib/tasks/%dasherized_namespaced_name%-tasks.rake.ts");
+    await this.template("lib/%dasherized_namespaced_name%/version.ts");
 
     if (this.isEngine()) {
-      await this.template("lib/%namespaced_name%/engine.ts");
+      await this.template("lib/%dasherized_namespaced_name%/engine.ts");
     } else {
-      await this.template("lib/%namespaced_name%/railtie.ts");
+      await this.template("lib/%dasherized_namespaced_name%/railtie.ts");
     }
   }
 
@@ -157,7 +165,7 @@ export class PluginBuilder {
     await this.template("vitest.config.ts");
     await this.template("test/test-helper.ts");
     await this.template("test/global-setup.ts");
-    await this.template("test/%namespaced_name%.test.ts");
+    await this.template("test/%dasherized_namespaced_name%.test.ts");
 
     if (this.isEngine()) {
       await this.emptyDirectoryWithKeepFile("test/fixtures/files");
@@ -251,10 +259,12 @@ this.config.actionController.includeAllHelpers = false;
     if (this.isMountable()) {
       await this.copyFile(
         "trails/stylesheets.css",
-        `app/assets/stylesheets/${this.namespacedName()}/application.css`,
+        `app/assets/stylesheets/${this.dasherizedNamespacedName()}/application.css`,
       );
     } else if (this.isFull()) {
-      await this.emptyDirectoryWithKeepFile(`app/assets/stylesheets/${this.namespacedName()}`);
+      await this.emptyDirectoryWithKeepFile(
+        `app/assets/stylesheets/${this.dasherizedNamespacedName()}`,
+      );
     }
   }
 
@@ -284,6 +294,9 @@ this.config.actionController.includeAllHelpers = false;
 }
 
 export class PluginGenerator extends AppBase {
+  /** @noRailsEquivalent PERMANENT */
+  override readonly packageManager = "pnpm";
+
   static {
     this.addSharedOptionsFor("plugin");
     this.classOption("dummyPath", {
@@ -463,6 +476,14 @@ export class PluginGenerator extends AppBase {
 
   /**
    * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  protected dasherizedNamespacedName(): string {
+    return dasherize(this.namespacedName());
+  }
+
+  /**
+   * @internal
    * @missingRailsArgs simplify_gemfile_entries — PERMANENT
    */
   override packageEntries(): PackageEntry[] {
@@ -476,7 +497,7 @@ export class PluginGenerator extends AppBase {
 
   /** @internal */
   protected override trailsPackages(): string[] {
-    return [
+    const names = [
       "@blazetrails/activerecord",
       "@blazetrails/activesupport",
       "@blazetrails/actionmailer",
@@ -487,11 +508,15 @@ export class PluginGenerator extends AppBase {
       "@blazetrails/trailties",
       "@blazetrails/zeitwerk",
     ];
+    if (!this.skipActiveRecord()) names.push(this.database.trailsPackage);
+    return this.options.dev ? this.trailsDevDependencies(names) : names;
   }
 
   /** @internal */
   override trailsPackageEntry(names = this.trailsPackages()): PackageEntry[] {
-    if (this.trailsPrerelease()) {
+    if (this.options.skipGemspec) {
+      return super.trailsPackageEntry(names);
+    } else if (this.trailsPrerelease()) {
       return super.trailsPackageEntry(names).map((entry) => {
         const dup = rbObjDup(entry);
         dup.comment =

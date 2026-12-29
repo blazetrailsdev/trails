@@ -558,6 +558,7 @@ export async function destroyBang<T extends Base>(this: T): Promise<T> {
   return (await this.destroy()) || this._raiseRecordNotDestroyed();
 }
 
+/** @inventedArm if — PERMANENT */
 export async function updateAttribute(
   this: Base,
   name: string,
@@ -565,10 +566,12 @@ export async function updateAttribute(
 ): Promise<boolean | undefined> {
   name = String(name);
   verifyReadonlyAttribute.call(this, name);
-  (this as unknown as Record<string, unknown>)[name] = value;
+  if (Object.getOwnPropertyDescriptor(this, name)?.writable) Reflect.set(this, name, value);
+  else await rbFSend(this, `${name}=`, value);
   return this.save({ validate: false });
 }
 
+/** @inventedArm if — PERMANENT */
 export async function updateAttributeBang(
   this: Base,
   name: string,
@@ -576,7 +579,8 @@ export async function updateAttributeBang(
 ): Promise<true | undefined> {
   name = String(name);
   verifyReadonlyAttribute.call(this, name);
-  (this as unknown as Record<string, unknown>)[name] = value;
+  if (Object.getOwnPropertyDescriptor(this, name)?.writable) Reflect.set(this, name, value);
+  else await rbFSend(this, `${name}=`, value);
   return this.saveBang({ validate: false });
 }
 

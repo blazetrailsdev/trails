@@ -1,12 +1,14 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
+import { Process } from "@blazetrails/ruby-compat/process";
 import {
   TEMPLATE_PATH_ENV,
   RUN_TOKEN_ENV,
   WORKER_DB_ENV,
   isSqliteRun,
   registerDbFileCleanupOnExit,
+  sweepExitedWorkerDbFiles,
   sweepRunDbFiles,
   sweepStaleDbFiles,
   unlinkDbFiles,
@@ -98,6 +100,40 @@ describe("sweepRunDbFiles", () => {
   });
 });
 
+describe("sweepExitedWorkerDbFiles", () => {
+  it("unlinks an exited worker's files and leaves a live worker's alone", async () => {
+    const fs = getFs();
+    const run = `exited${Math.random().toString(36).slice(2)}`;
+    const prefix = `${(await getOsAsync()).tmpdir()}/ar-test-worker-${run}`;
+    const exited = ["1", "1_2"].flatMap((name) =>
+      SIDECARS.map((suffix) => `${prefix}-${2 ** 30}-${name}.sqlite${suffix}`),
+    );
+    const live = `${prefix}-${Process.ppid}-1.sqlite`;
+    for (const target of [...exited, live]) fs.writeFileSync(target, "");
+    try {
+      await sweepExitedWorkerDbFiles(run);
+      for (const target of exited) expect(await fs.exists(target), target).toBe(false);
+      expect(await fs.exists(live)).toBe(true);
+    } finally {
+      unlinkDbFiles(live);
+    }
+  });
+
+  it("unlinks the files an exited worker left under this process's reused pid", async () => {
+    const fs = getFs();
+    const run = `reused${Math.random().toString(36).slice(2)}`;
+    const base = `${(await getOsAsync()).tmpdir()}/ar-test-worker-${run}-${Process.pid}-1`;
+    const orphans = [`${base}.sqlite-wal`, `${base}_2.sqlite`];
+    for (const target of orphans) fs.writeFileSync(target, "");
+    try {
+      await sweepExitedWorkerDbFiles(run);
+      for (const target of orphans) expect(await fs.exists(target), target).toBe(false);
+    } finally {
+      for (const db of [`${base}.sqlite`, `${base}_2.sqlite`]) unlinkDbFiles(db);
+    }
+  });
+});
+
 describe("sweepStaleDbFiles", () => {
   it("keeps a temp DB that a running suite could still be using", async () => {
     const fs = getFs();
@@ -136,6 +172,10 @@ describe.skipIf(!isSqliteRun())("sqlite template-clone (Phase 0 probe)", () => {
     expect(workerDb).toContain(`-${slot}.sqlite`);
 
     expect(workerDb).not.toBe(process.env[TEMPLATE_PATH_ENV]);
+  });
+
+  it("the clone belongs to this process, so an outgoing worker of the slot cannot unlink it", () => {
+    expect(process.env[WORKER_DB_ENV]).toContain(`-${Process.pid}-`);
   });
 
   it("per-run token appears in both template and worker clone paths", () => {

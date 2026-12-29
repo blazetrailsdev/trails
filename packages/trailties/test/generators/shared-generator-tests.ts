@@ -70,7 +70,7 @@ export async function runGeneratorUsingPrerelease(
   };
 
   const exit = vi.spyOn(getProcessAdapter(), "exit").mockImplementation((() => {
-    for (const file of ["package.json", "pnpm-lock.yaml"]) {
+    for (const file of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"]) {
       if (File.isExist(File.join(projectPath, file))) File.delete(File.join(projectPath, file));
     }
   }) as never);

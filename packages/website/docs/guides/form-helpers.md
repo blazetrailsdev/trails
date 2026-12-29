@@ -352,7 +352,7 @@ child on save.
 ### Preventing Empty Records
 
 `rejectIf` skips a child whose attributes are blank, so an untouched empty
-row in the form does not create a record. `rejectIf: "all_blank"` rejects one
+row in the form does not create a record. `rejectIf: "allBlank"` rejects one
 whose every value is blank.
 
 ## Forms to External Resources

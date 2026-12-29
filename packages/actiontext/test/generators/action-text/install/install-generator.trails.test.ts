@@ -45,7 +45,7 @@ describe("ActionText::Generators::InstallGenerator", () => {
   const read = (file: string) => File.readAsync(File.join(app, file));
 
   it("installs and imports the JavaScript dependencies, copies files and migrations", async () => {
-    await Generator.start(["-t=test_unit", "--quiet"], { destinationRoot: app });
+    await Generator.start(["-t=test-unit", "--quiet"], { destinationRoot: app });
 
     expect(commands).toEqual([
       "pnpm add @rails/actiontext trix",
@@ -67,21 +67,21 @@ describe("ActionText::Generators::InstallGenerator", () => {
 
   it("uses bun when bun.config.js exists", async () => {
     await File.writeAsync(File.join(app, "bun.config.js"), "");
-    await Generator.start(["-t=test_unit", "--quiet"], { destinationRoot: app });
+    await Generator.start(["-t=test-unit", "--quiet"], { destinationRoot: app });
     expect(commands[0]).toBe("bun add @rails/actiontext trix");
   });
 
   it("defines the action_text:install rake task", async () => {
     await import("../../../../lib/tasks/actiontext.rake.js");
     const invoke = vi.spyOn(Trails.Command!, "invoke").mockResolvedValue(undefined);
-    await (await Task.get("action_text:install")).execute();
-    expect(invoke).toHaveBeenCalledWith("generate", ["action_text:install"]);
+    await (await Task.get("action-text:install")).execute();
+    expect(invoke).toHaveBeenCalledWith("generate", ["action-text:install"]);
   });
 
   it("tells the user to import the modules when application.js is missing", async () => {
     await FileUtils.rmAsync(File.join(app, "app/javascript/application.js"));
     const say = vi.spyOn(Generator.prototype, "say");
-    await Generator.start(["-t=test_unit", "--quiet"], { destinationRoot: app });
+    await Generator.start(["-t=test-unit", "--quiet"], { destinationRoot: app });
     expect(say).toHaveBeenCalledWith(
       "You must import the @rails/actiontext and trix JavaScript modules in your application entrypoint.\n",
       "green",
@@ -90,7 +90,7 @@ describe("ActionText::Generators::InstallGenerator", () => {
 
   it("skips the JavaScript install without a package.json", async () => {
     await FileUtils.rmAsync(File.join(app, "package.json"));
-    await Generator.start(["-t=test_unit", "--quiet"], { destinationRoot: app });
+    await Generator.start(["-t=test-unit", "--quiet"], { destinationRoot: app });
     expect(commands).toEqual([
       'trails railties:install:migrations FROM=active_storage,action_text {"inline":true}',
     ]);

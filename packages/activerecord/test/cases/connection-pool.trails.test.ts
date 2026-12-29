@@ -6,7 +6,7 @@ import { Thread } from "@blazetrails/ruby-compat/thread";
 import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { tmpdir } from "os";
 import { join } from "path";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { Monitor } from "@blazetrails/activesupport";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { Result } from "../../lib/result.js";
@@ -18,14 +18,13 @@ import {
 } from "../../lib/connection-adapters/abstract/connection-pool.js";
 import { ConnectionNotEstablished, ConnectionTimeoutError } from "../../lib/errors.js";
 import { Store } from "../../lib/connection-adapters/abstract/query-cache.js";
-import { ConnectionDescriptor } from "../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
 import {
   SchemaReflection,
   BoundSchemaReflection,
 } from "../../lib/connection-adapters/schema-cache.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
-import { rawTestAdapterConfiguration } from "../support/test-adapter.js";
+import { Base } from "../../lib/base.js";
 import { inMemoryDb } from "../support/adapter-helper.js";
 import type { LeasedTestAdapter } from "../support/test-adapter.js";
 import { fixtures } from "../support/use-fixtures.js";
@@ -35,18 +34,26 @@ import { lazilyLoadSchemaCache, setLazilyLoadSchemaCache } from "../../lib/activ
 import type { SchemaCache } from "../../lib/connection-adapters/schema-cache.js";
 
 function makeAmbientDbConfig(overrides: Record<string, unknown> = {}): HashConfig {
-  return new HashConfig("test", "primary", {
-    ...rawTestAdapterConfiguration(),
+  const config = Base.connectionPool().dbConfig;
+  return new HashConfig(config.envName, config.name, {
+    ...config.configurationHash,
     checkoutTimeout: 0.2,
-    reapingFrequency: null,
     ...overrides,
   });
 }
 
+const pools: ConnectionPool[] = [];
+
+afterEach(async () => {
+  for (const pool of pools.splice(0)) await pool.disconnectBang();
+});
+
 function makeAmbientPool(overrides: Record<string, unknown> = {}): ConnectionPool {
   const dbConfig = makeAmbientDbConfig(overrides);
-  const pc = new PoolConfig(new ConnectionDescriptor("primary"), dbConfig, "writing", "default");
-  return new ConnectionPool(pc);
+  const pc = new PoolConfig(Base, dbConfig, "writing", "default");
+  const pool = new ConnectionPool(pc);
+  pools.push(pool);
+  return pool;
 }
 
 async function withCacheDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
@@ -63,7 +70,7 @@ async function closePoolConnections(pool: ConnectionPool): Promise<void> {
 }
 
 function makePool(size: number = 5): ConnectionPool {
-  return makeAmbientPool({ pool: size });
+  return makeAmbientPool({ maxConnections: size });
 }
 
 it("isConnected probes each pooled connection's connected state", async () => {
@@ -379,7 +386,11 @@ it("withConnection rejects with ConnectionTimeoutError when pool stays saturated
   const { ConnectionTimeoutError } = await import("../../lib/errors.js");
   vi.useFakeTimers();
   try {
-    const pool = makeAmbientPool({ pool: 1, checkoutTimeout: 0.05 });
+    const pool = makeAmbientPool({
+      maxConnections: 1,
+      checkoutTimeout: 0.05,
+      reapingFrequency: null,
+    });
     await pool.checkout();
 
     const waiter = pool.withConnection(() => {});
@@ -545,6 +556,7 @@ it("tryToCheckoutNewConnection counts an in-flight connect in _nowConnecting and
 
   pool._nowConnecting = 2;
   expect(await pool.tryToCheckoutNewConnection()).toBeNull();
+  pool._nowConnecting = 0;
 });
 
 it("the exclusive sweep keeps waiting while a connect is in flight", async () => {
@@ -584,7 +596,7 @@ it("clearReloadableConnections only disconnects reloadable adapters", async () =
 });
 
 it("pin connection reuses leased connection and checks in on unpin", async () => {
-  const pool = makeAmbientPool({ pool: 5 });
+  const pool = makeAmbientPool({ maxConnections: 5 });
   try {
     const leased = (await pool.leaseConnection()) as LeasedTestAdapter;
 
@@ -605,7 +617,7 @@ it("pin connection reuses leased connection and checks in on unpin", async () =>
 });
 
 it("unpin connection leaves the checked-in connection under a monitor", async () => {
-  const pool = makeAmbientPool({ pool: 5 });
+  const pool = makeAmbientPool({ maxConnections: 5 });
   try {
     const leased = (await pool.leaseConnection()) as LeasedTestAdapter;
     await pool.pinConnectionBang(true);
@@ -618,7 +630,7 @@ it("unpin connection leaves the checked-in connection under a monitor", async ()
 });
 
 it("scheduleQuery runs each task on its own lease", async () => {
-  const pool = makeAmbientPool({ pool: 5 });
+  const pool = makeAmbientPool({ maxConnections: 5 });
   (pool as unknown as { asyncExecutor: ThreadPoolExecutor }).asyncExecutor = new ThreadPoolExecutor(
     {
       minThreads: 0,
@@ -642,7 +654,7 @@ it("scheduleQuery runs each task on its own lease", async () => {
 });
 
 it("a nested execution context shares the pool's single pinned connection", async () => {
-  const pool = makeAmbientPool({ pool: 5 });
+  const pool = makeAmbientPool({ maxConnections: 5 });
   let ctx1Conn: DatabaseAdapter | null = null;
 
   try {
@@ -667,7 +679,7 @@ it("a nested execution context shares the pool's single pinned connection", asyn
 });
 
 it("the pinned connection survives across execution contexts (vitest beforeEach/afterEach)", async () => {
-  const pool = makeAmbientPool({ pool: 5 });
+  const pool = makeAmbientPool({ maxConnections: 5 });
   let pinned: DatabaseAdapter | null = null;
   try {
     await new Thread(async () => {
@@ -685,7 +697,7 @@ it("the pinned connection survives across execution contexts (vitest beforeEach/
 });
 
 it("the pinned connection holds a leased connection", async () => {
-  const pool = makeAmbientPool({ pool: 5 });
+  const pool = makeAmbientPool({ maxConnections: 5 });
   try {
     const established = await pool.checkout();
     pool.checkin(established);
@@ -702,7 +714,7 @@ it("the pinned connection holds a leased connection", async () => {
 });
 
 it("nested pinConnectionBang bumps the depth; the connection is released at depth zero", async () => {
-  const pool = makeAmbientPool({ pool: 5 });
+  const pool = makeAmbientPool({ maxConnections: 5 });
   try {
     await pool.pinConnectionBang();
     await new Thread(async () => {
@@ -719,7 +731,7 @@ it("nested pinConnectionBang bumps the depth; the connection is released at dept
 });
 
 it("concurrent unpinConnectionBang calls do not interleave inside the pin tear-down", async () => {
-  const pool = makeAmbientPool({ pool: 5 });
+  const pool = makeAmbientPool({ maxConnections: 5 });
   try {
     await pool.pinConnectionBang();
     const pinned = (await pool.checkout()) as LeasedTestAdapter;
@@ -763,7 +775,7 @@ it("concurrent unpinConnectionBang calls do not interleave inside the pin tear-d
 });
 
 it("unpinConnectionBang leaves the connection checked out when the rollback raises", async () => {
-  const pool = makeAmbientPool({ pool: 5 });
+  const pool = makeAmbientPool({ maxConnections: 5 });
   try {
     await pool.pinConnectionBang();
     const pinned = (await pool.checkout()) as LeasedTestAdapter;
@@ -892,7 +904,11 @@ describe("ConnectionPool schema cache", () => {
     await withCacheDir(async (dir) => {
       const cacheFile = join(dir, "schema_cache.json");
       await writeCacheFixture(cacheFile, "more_testings", 0);
-      const pool = makeAmbientPool({ schemaCachePath: cacheFile, pool: 1, checkoutTimeout: 0.05 });
+      const pool = makeAmbientPool({
+        schemaCachePath: cacheFile,
+        maxConnections: 1,
+        checkoutTimeout: 0.05,
+      });
       try {
         await pool.leaseConnection();
         pool.releaseConnection();
@@ -968,7 +984,7 @@ describe("ConnectionPool schema cache", () => {
 
   it("PoolConfig primes SchemaReflection with the config's schemaCachePath", async () => {
     const dbConfig = makeAmbientDbConfig({ schemaCachePath: "db/custom_cache.json" });
-    const pc = new PoolConfig(new ConnectionDescriptor("primary"), dbConfig, "writing", "default");
+    const pc = new PoolConfig(Base, dbConfig, "writing", "default");
     const reflection = pc.schemaReflection;
     expect(reflection).toBeInstanceOf(SchemaReflection);
     expect((reflection as unknown as { _cachePath: string | null })._cachePath).toBe(
@@ -1032,7 +1048,7 @@ describe("ConnectionPoolConfiguration query cache", () => {
 
   describe("pin wiring", () => {
     it("pinConnectionBang pins a connection; unpinConnectionBang unpins it", async () => {
-      const pool = makeAmbientPool({ pool: 1 });
+      const pool = makeAmbientPool({ maxConnections: 1 });
 
       const pinnedCount = (): number =>
         (pool as unknown as { _pinnedConnection: unknown })._pinnedConnection ? 1 : 0;
@@ -1052,7 +1068,7 @@ describe("ConnectionPoolConfiguration query cache", () => {
     });
 
     it("two concurrent contexts share the pool's single pinned connection", async () => {
-      const pool = makeAmbientPool({ pool: 2 });
+      const pool = makeAmbientPool({ maxConnections: 2 });
       const pinnedCount = (): number =>
         (pool as unknown as { _pinnedConnection: unknown })._pinnedConnection ? 1 : 0;
 
@@ -1077,7 +1093,7 @@ describe("ConnectionPoolConfiguration query cache", () => {
     });
 
     it("leaves the connection pinned when beginTransaction throws", async () => {
-      const pool = makeAmbientPool({ pool: 1 });
+      const pool = makeAmbientPool({ maxConnections: 1 });
       try {
         const seed = await pool.checkout();
         pool.checkin(seed);
@@ -1105,7 +1121,7 @@ describe("ConnectionPoolConfiguration query cache", () => {
     });
 
     it("propagates a verify failure from pinConnectionBang instead of pinning a dead connection", async () => {
-      const pool = makeAmbientPool({ pool: 1 });
+      const pool = makeAmbientPool({ maxConnections: 1 });
       try {
         const seed = await pool.checkout();
         pool.checkin(seed);
@@ -1181,13 +1197,8 @@ describe("ConnectionPoolConfiguration query cache", () => {
 
   describe("queryCacheMaxSize wiring", () => {
     it("threads dbConfig.queryCache through to the Store's max size", async () => {
-      const dbConfig = makeAmbientDbConfig({ pool: 1, queryCache: 7 });
-      const pc = new PoolConfig(
-        new ConnectionDescriptor("primary"),
-        dbConfig,
-        "writing",
-        "default",
-      );
+      const dbConfig = makeAmbientDbConfig({ maxConnections: 1, queryCache: 7 });
+      const pc = new PoolConfig(Base, dbConfig, "writing", "default");
       const pool = new ConnectionPool(pc);
       const max = (pool.queryCache as unknown as { _maxSize: number })._maxSize;
       expect(max).toBe(7);
@@ -1218,7 +1229,7 @@ describe("ConnectionPoolConfiguration query cache", () => {
 
 describe("checkout/checkin callbacks", () => {
   it("pinned checkout verifies on every handout (reconnect-on-drop) and skips query-cache wiring", async () => {
-    const pool = makeAmbientPool({ pool: 5 });
+    const pool = makeAmbientPool({ maxConnections: 5 });
     await pool.pinConnectionBang();
     const pinned = (await pool.checkout()) as LeasedTestAdapter;
     const spy = vi.spyOn(pinned, "verifyBang");
@@ -1239,7 +1250,7 @@ describe("checkout/checkin callbacks", () => {
   });
 
   it("checkin runs the registered :checkin :after callbacks (unset_query_cache!, enable_lazy_transactions!)", async () => {
-    const pool = makeAmbientPool({ pool: 1 });
+    const pool = makeAmbientPool({ maxConnections: 1 });
     try {
       const conn = await pool.checkout();
       expect((conn as unknown as { _queryCache: Store | null })._queryCache).toBeInstanceOf(Store);
@@ -1260,7 +1271,7 @@ describe("checkout/checkin callbacks", () => {
       calls.push(this.adapterName);
     };
     AbstractAdapter.setCallback("checkout", "after", callback);
-    const pool = makeAmbientPool({ pool: 1 });
+    const pool = makeAmbientPool({ maxConnections: 1 });
     try {
       const conn = await pool.checkout();
       expect(calls).toEqual([conn.adapterName]);
@@ -1277,7 +1288,7 @@ describe("checkout/checkin callbacks", () => {
       calls.push("after");
     };
     AbstractAdapter.setCallback("checkout", "after", callback);
-    const pool = makeAmbientPool({ pool: 1 });
+    const pool = makeAmbientPool({ maxConnections: 1 });
     try {
       await pool.checkout();
       expect(calls).toEqual(["after"]);
@@ -1290,7 +1301,7 @@ describe("checkout/checkin callbacks", () => {
   it("a synchronous lease refuses an async :checkout callback and removes the connection", async () => {
     const callback = async function () {};
     AbstractAdapter.setCallback("checkout", "after", callback);
-    const pool = makeAmbientPool({ pool: 1 });
+    const pool = makeAmbientPool({ maxConnections: 1 });
     try {
       expect(() => pool.withConnectionSync(() => null)).toThrow(RuntimeError);
       await new Promise((resolve) => setTimeout(resolve, 0));

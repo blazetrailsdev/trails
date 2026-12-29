@@ -155,7 +155,7 @@ describe("ActiveRecord::Encryption::EncryptionSchemesTest", () => {
         this.attribute("name", "string");
         this.encrypts("name", {
           encryptor: new TestEncryptor({ "2": "3" }),
-          previousSchemes: [new Scheme({ encryptor: new TestEncryptor({ "1": "2" }) })],
+          previous: { encryptor: new TestEncryptor({ "1": "2" }) },
         });
       }
     } as any;

@@ -12,8 +12,8 @@ describe("Generators.hiddenNamespaces (trails-only)", () => {
 
   it("spells the configured orm, test framework and template engine in kebab-case", () => {
     Object.assign(Generators.options().trails, {
-      orm: "active_record",
-      testFramework: "test_unit",
+      orm: "active-record",
+      testFramework: "test-unit",
       templateEngine: "tse",
     });
 

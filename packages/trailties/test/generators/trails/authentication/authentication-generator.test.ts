@@ -40,7 +40,7 @@ const VIEWS = ["app/views/passwords-mailer/reset.html.tse","app/views/passwords-
 // prettier-ignore
 const TEMPLATE_ENGINE_VIEWS = ["app/views/passwords/new.html.tse","app/views/passwords/edit.html.tse","app/views/sessions/new.html.tse"];
 const APP_CTRL_PATH = "app/controllers/application-controller.ts";
-const APP_CTRL_EMPTY = `import { ActionController } from "@blazetrails/actionpack";\n\nexport class ApplicationController extends ActionController.Base {\n}\n`;
+const APP_CTRL_EMPTY = `import { ActionController } from "@blazetrails/actionpack";\n\nexport class ApplicationController extends ActionController.Base {}\n`;
 
 let tmpDir: string;
 const read = (rel: string) => fs.readFileSync(path.join(tmpDir, rel), "utf-8");
@@ -149,21 +149,25 @@ describe("AuthenticationGenerator", () => {
 
   it("includes Authentication in a static block of the default ApplicationController", async () => {
     await makeGen().run();
-    expect(read(APP_CTRL_PATH)).toMatch(/static \{\n {4}include\(this, Authentication\);/);
+    expect(read(APP_CTRL_PATH)).toMatch(
+      /class ApplicationController .*\n {2}static \{\n {4}include\(this, Authentication\);/,
+    );
   });
 
   it("injects inside the class even when ApplicationController has a body", async () => {
-    writeAC("{\n}", "{\n  async preexisting(): Promise<void> { return; }\n}");
+    writeAC("{}", "{\n  async preexisting(): Promise<void> { return; }\n}");
     await makeGen().run();
     const ac = read(APP_CTRL_PATH);
     expect(parseTs(ac).diagnostics).toEqual([]);
     expect(ac.indexOf("include(this, Authentication)")).toBeLessThan(ac.indexOf("preexisting"));
   });
 
-  it("no-op for missing application-controller / routes; throws clearly in JS projects", async () => {
+  it("throws clearly for a missing application-controller / routes and in JS projects", async () => {
+    const applicationController = read(APP_CTRL_PATH);
     fs.unlinkSync(path.join(tmpDir, APP_CTRL_PATH));
-    await expect(makeGen().run()).resolves.toBeDefined();
+    await expect(makeGen().run()).rejects.toThrow(/application-controller\.ts/);
     expect(exists("app/models/user.ts")).toBe(true);
+    write(APP_CTRL_PATH, applicationController);
     fs.unlinkSync(path.join(tmpDir, "config/routes.ts"));
     await expect(makeGen().run()).rejects.toThrow(/routes\.ts/);
     fs.unlinkSync(path.join(tmpDir, "tsconfig.json"));
@@ -177,7 +181,7 @@ describe("AuthenticationGenerator", () => {
     );
     writeAC(
       "\n\nexport",
-      `\nimport { Authentication } from "./concerns/authentication";\n\nexport`,
+      `\nimport { include } from "@blazetrails/activesupport";\nimport { Authentication } from "./concerns/authentication";\n\nexport`,
     );
     await makeGen().run();
     const routes = read("config/routes.ts");
@@ -185,16 +189,52 @@ describe("AuthenticationGenerator", () => {
     expect(routes.match(/this\.resource\("session"\)/g)).toHaveLength(1);
     const ac = read(APP_CTRL_PATH);
     expect(ac.match(/import\s+\{\s*Authentication\b/g)).toHaveLength(1);
+    expect(ac.match(/import\s+\{\s*include\b/g)).toHaveLength(1);
+    expect(ac).toContain(
+      'import { type Extended, type Included } from "@blazetrails/activesupport";',
+    );
+    expect(ac).toContain(
+      'import { type ClassMethods as AuthenticationMethods } from "./concerns/authentication.ts";',
+    );
     expect(ac).toContain("include(this, Authentication);");
     expect(parseTs(ac).diagnostics).toEqual([]);
   });
 
+  it("counts a type-only import, and only one from the same module", async () => {
+    writeAC(
+      "\n\nexport",
+      `\nimport type { Included } from "@blazetrails/activesupport";\nimport { type ClassMethods } from "./concerns/audited.ts";\n\nexport`,
+    );
+    await makeGen().run();
+    const ac = read(APP_CTRL_PATH);
+    expect(ac).toContain('import { include, type Extended } from "@blazetrails/activesupport";');
+    expect(ac).toContain(
+      'import { Authentication, type ClassMethods as AuthenticationMethods } from "./concerns/authentication.ts";',
+    );
+    expect(ac).toContain("Extended<typeof AuthenticationMethods>");
+    expect(parseTs(ac).diagnostics).toEqual([]);
+  });
+
+  it("turns a type-only import of a value it calls into a value import", async () => {
+    writeAC(
+      "\n\nexport",
+      `\nimport type { Authentication } from "./concerns/authentication.ts";\nimport { type include, type Included } from "@blazetrails/activesupport";\n\nexport`,
+    );
+    await makeGen().run();
+    const ac = read(APP_CTRL_PATH);
+    expect(ac).toContain('import { Authentication } from "./concerns/authentication.ts";');
+    expect(ac).toContain('import { include, type Included } from "@blazetrails/activesupport";');
+    expect(ac).not.toMatch(/type (Authentication|include)\b/);
+    expect(ac.match(/import[^;]*\bIncluded\b/g)).toHaveLength(1);
+    expect(parseTs(ac).diagnostics).toEqual([]);
+  });
+
   it("repairs partial config: mixin present but import missing (and vice versa)", async () => {
-    writeAC("{\n}", "{\n  static {\n    include(this, Authentication);\n  }\n}");
+    writeAC("{}", "{\n  static {\n    include(this, Authentication);\n  }\n}");
     await makeGen().run();
     const ac = read(APP_CTRL_PATH);
     expect(ac).toContain(
-      'import { Authentication, type ClassMethods } from "./concerns/authentication.ts";',
+      'import { Authentication, type ClassMethods as AuthenticationMethods } from "./concerns/authentication.ts";',
     );
     expect(ac.match(/include\(this, Authentication\)/g)).toHaveLength(1);
     expect(parseTs(ac).diagnostics).toEqual([]);

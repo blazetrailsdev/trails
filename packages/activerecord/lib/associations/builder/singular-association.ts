@@ -5,11 +5,13 @@ import type { Base } from "../../base.js";
 import type { AssociationReflection } from "../../reflection.js";
 
 export class SingularAssociation extends Association {
-  static override validOptions(options: Record<string, unknown>): string[] {
+  /** @internal */
+  protected static override validOptions(options: Record<string, unknown>): string[] {
     return [...super.validOptions(options), "required", "touch"];
   }
 
-  static override defineAccessors(model: any, reflection: any): void {
+  /** @internal */
+  protected static override defineAccessors(model: any, reflection: any): void {
     super.defineAccessors(model, reflection);
     const mixin: object = model.generatedAssociationMethods();
     const name = reflection.name;
@@ -31,7 +33,8 @@ export class SingularAssociation extends Association {
     });
   }
 
-  static defineConstructors(mixin: object, name: string): void {
+  /** @internal */
+  protected static defineConstructors(mixin: object, name: string): void {
     const cap = name.charAt(0).toUpperCase() + name.slice(1);
     rbModDefineMethod(
       mixin,

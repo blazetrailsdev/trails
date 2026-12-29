@@ -73,7 +73,7 @@ export TRAILS=$PWD
 
 ```sh
 cd ..
-node $TRAILS/packages/trailties/bin/trails.js new blog --skip-install --skip-git
+node $TRAILS/packages/trailties/bin/trails.js new blog --dev --skip-install --skip-git
 cd blog
 ```
 
@@ -89,26 +89,11 @@ cd blog
       ...
 ```
 
-The generated `package.json` asks for `@blazetrails/*` packages from the npm
-registry (the `alpha` builds above). To run against your checkout instead, point
-them at it with pnpm overrides, then install:
+`--dev` points every `@blazetrails/*` package at your checkout, as Rails' own
+`--dev` does. Without it, the generated `package.json` asks for the packages from
+the npm registry (the `alpha` builds above). Install them:
 
 ```sh
-{
-  echo "overrides:"
-  for p in $TRAILS/packages/*; do
-    echo "  \"$(node -p "require('$p/package.json').name")\": \"link:$p\""
-  done
-  echo "  vitest: \"$(node -p "require('$TRAILS/node_modules/vitest/package.json').version")\""
-  printf 'allowBuilds:\n  "@parcel/watcher": false\n  better-sqlite3: true\n  esbuild: true\n'
-} > pnpm-workspace.yaml
-node -e '
-const fs = require("fs"), app = JSON.parse(fs.readFileSync("package.json"));
-const meta = require(process.env.TRAILS + "/packages/trails/package.json");
-for (const name of Object.keys(meta.dependencies))
-  app.dependencies[name] = `link:${process.env.TRAILS}/packages/${name.slice(13)}`;
-fs.writeFileSync("package.json", JSON.stringify(app, null, 2) + "\n");
-'
 pnpm install
 ```
 
@@ -123,10 +108,10 @@ bin/trails generate scaffold Post title:string body:text
 ```
 
 ```text
-      invoke  active_record
+      invoke  active-record
       create    db/migrate/20261023194933_create_posts.ts
       create    app/models/post.ts
-      invoke    test_unit
+      invoke    test-unit
       create      test/models/post.test.ts
       create      test/fixtures/posts.yml
       invoke  resource-route
@@ -142,11 +127,11 @@ bin/trails generate scaffold Post title:string body:text
       create      app/views/posts/_form.html.tse
       create      app/views/posts/_post.html.tse
       invoke    resource-route
-      invoke    test_unit
+      invoke    test-unit
       create      test/controllers/posts-controller.test.ts
       invoke    helper
       create      app/helpers/posts-helper.ts
-      invoke      test_unit
+      invoke      test-unit
 ```
 
 ```sh
@@ -323,7 +308,8 @@ export class PostsController extends ApplicationController {
 
   // POST /posts
   async create(): Promise<void> {
-    this.post = new Post(this._postParams());
+    this.post = new Post();
+    await this.post.setAttributes(this._postParams());
 
     if (await this.post.save()) {
       await this.redirectTo(this.post, { notice: "Post was successfully created." });

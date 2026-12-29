@@ -10,7 +10,7 @@ import { type Compressor } from "../../../lib/encryption/config.js";
 import { DerivedSecretKeyProvider } from "../../../lib/encryption/derived-secret-key-provider.js";
 import { Encryptor as EncryptorImpl } from "../../../lib/encryption/encryptor.js";
 import type { KeyProviderLike } from "../../../lib/encryption/encryptor.js";
-import { type Scheme } from "../../../lib/encryption/scheme.js";
+import { type SchemeOptions } from "../../../lib/encryption/scheme.js";
 import * as Errors from "../../../lib/encryption/errors.js";
 import { assertEqual, assertNotEqual } from "@blazetrails/activesupport/testing/assertions";
 import { Encryption } from "../../../lib/encryption.js";
@@ -183,13 +183,13 @@ export function makePlainPost() {
   } as unknown as typeof PlainPostRecord;
 }
 
-export function makeEncryptedAuthorWithPreviousSchemes(previousSchemes: Scheme[]) {
+export function makeEncryptedAuthorWithPreviousSchemes(previous: SchemeOptions[]) {
   return class EncryptedAuthor extends Base {
     static {
       this._tableName = "authors";
       this.attribute("id", "integer");
       this.attribute("name", "string");
-      this.encrypts("name", { previousSchemes });
+      this.encrypts("name", { previous });
     }
   } as unknown as typeof EncryptedAuthorRecord;
 }

@@ -19,7 +19,7 @@ export class SessionsController extends ApplicationController {
     const user = await User.authenticateBy(this.params.permit("email_address", "password"));
     if (user) {
       await this.startNewSessionFor(user);
-      await this.redirectTo(this.afterAuthenticationUrl());
+      await this.redirectTo(await this.afterAuthenticationUrl());
     } else {
       await this.redirectTo(this.newSessionPath(), { alert: "Try another email address or password." });
     }

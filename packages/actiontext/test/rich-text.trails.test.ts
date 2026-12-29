@@ -9,6 +9,12 @@ import { MessageWithoutBlanks } from "./dummy/app/models/message-without-blanks.
 
 const { ActiveStorage } = await import("@blazetrails/activestorage");
 
+class NestedMessage extends Message {
+  static {
+    this.acceptsNestedAttributesFor("richTextContent");
+  }
+}
+
 type RichTextMessage = Message & {
   content: import("../lib/rich-text.js").RichText;
   isContent(): Promise<boolean>;
@@ -138,6 +144,28 @@ describe("ActionText::Attribute (trails)", () => {
     expect(message.content.body!.toHtml()).toBe("<h1>Hello world</h1>");
     await message.content.updateBang({ embeds: [], body: "<h1>Goodbye</h1>" });
     expect(message.content.body!.toHtml()).toBe("<h1>Goodbye</h1>");
+  });
+
+  it("loads a body that updateAttribute, setAttributes or a nested update assigns", async () => {
+    const message = (await NestedMessage.create({
+      subject: "Greetings",
+      content: "Hello",
+    })) as unknown as RichTextMessage;
+    const richText = message.content;
+
+    await richText.updateAttribute("body", "<h1>One</h1>");
+    expect((await RichText.find(richText.id)).body!.toHtml()).toBe("<h1>One</h1>");
+    await richText.updateAttributeBang("body", "<h1>Two</h1>");
+    expect((await RichText.find(richText.id)).body!.toHtml()).toBe("<h1>Two</h1>");
+
+    await richText.setAttributes({ body: "<h1>Three</h1>" });
+    expect(await richText.save()).toBe(true);
+    expect((await RichText.find(richText.id)).body!.toHtml()).toBe("<h1>Three</h1>");
+
+    await message.updateBang({
+      richTextContent_attributes: { id: richText.id, body: "<h1>Four</h1>" },
+    });
+    expect((await RichText.find(richText.id)).body!.toHtml()).toBe("<h1>Four</h1>");
   });
 
   it("lists rich text association names", () => {

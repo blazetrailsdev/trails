@@ -41,7 +41,7 @@ describe("ChannelGeneratorTrailsTest", () => {
   it("namespaced channel is created under the namespace directory", async () => {
     await t.runGenerator(["chat", "--skip-javascript"]);
 
-    await t.assertFile("app/channels/test_app/chat-channel.ts", (content: string) => {
+    await t.assertFile("app/channels/test-app/chat-channel.ts", (content: string) => {
       expect(content).toMatch(
         /import \* as ApplicationCable from "\.\.\/application-cable\/channel\.ts";/,
       );

@@ -26,6 +26,7 @@ class Loaded {
 }
 
 const AsyncCoder = {
+  loadsAsync: true,
   rejectNext: false,
   load(value: unknown): Promise<Loaded> | null {
     if (value == null) return null;
@@ -63,6 +64,7 @@ async function createTopicWithReply(): Promise<AsyncCoderTopic> {
 }
 
 const AsyncDumpCoder = {
+  loadsAsync: true,
   load(value: unknown): Promise<Loaded> | null {
     return value == null ? null : Promise.resolve(new Loaded(String(value)));
   },
@@ -174,15 +176,71 @@ describe("SerializedAttributeTest with an async coder", () => {
     expect(parent.content).toEqual(new Loaded("parent"));
   });
 
-  it("probes a sync user coder once per type and leaves later reads lazy", async () => {
-    const topic = await CountingCoderTopic.createBang({ content: "once" });
-    await CountingCoderTopic.find(topic.id);
+  it("runs a sync user coder's load only on the first read", async () => {
+    const id = await (await Base.leaseConnection()).selectValue("SELECT MAX(id) FROM topics");
+    await CountingCoderTopic.where({ id }).updateAll("content = 'once'");
     CountingCoder.loads = 0;
 
-    const found = await CountingCoderTopic.find(topic.id);
+    const found = await CountingCoderTopic.find(id);
     expect(CountingCoder.loads).toBe(0);
     expect(found.content).toBe("once");
     expect(CountingCoder.loads).toBe(1);
+  });
+
+  it("tells an async function load apart without a declaration", async () => {
+    class AsyncFunctionTopic extends Base {
+      declare content: Loaded | null;
+      static {
+        this.tableName = "topics";
+        this.serialize("content", {
+          coder: {
+            load: async (value: unknown) => (value == null ? null : new Loaded(String(value))),
+            dump: (value: unknown) => (value == null ? null : (value as Loaded).text),
+          },
+        });
+      }
+    }
+    const topic = await AsyncFunctionTopic.create({ content: new Loaded("x") });
+    expect(topic.content).toEqual(new Loaded("x"));
+    expect((await AsyncFunctionTopic.find(topic.id)).content).toEqual(new Loaded("x"));
+  });
+
+  it("writes the assigned value on create and save", async () => {
+    const connection = await Base.leaseConnection();
+    const stored = (id: unknown) =>
+      connection.selectValue(`SELECT content FROM topics WHERE id = ${Number(id)}`);
+
+    const created = await AsyncCoderTopic.create({ content: new Loaded("x") });
+    expect(created.content).toEqual(new Loaded("x"));
+    expect(await stored(created.id)).toBe("x");
+
+    created.content = new Loaded("y");
+    await created.save();
+    expect(await stored(created.id)).toBe("y");
+
+    await created.updateBang({ content: new Loaded("z") });
+    expect(await stored(created.id)).toBe("z");
+    expect((await AsyncCoderTopic.find(created.id)).content).toEqual(new Loaded("z"));
+  });
+
+  it("writes the value a callback assigns, and validates the loaded value", async () => {
+    const seen: unknown[] = [];
+    class CallbackTopic extends Base {
+      declare content: Loaded | null;
+      static {
+        this.tableName = "topics";
+        this.serialize("content", { coder: AsyncCoder });
+        this.validate((record: CallbackTopic) => {
+          seen.push(record.content);
+        });
+        this.beforeSave((record: CallbackTopic) => {
+          record.content = new Loaded("callback");
+        });
+      }
+    }
+    const topic = await CallbackTopic.create({ content: new Loaded("x") });
+    expect(seen).toEqual([new Loaded("x")]);
+    expect((await AsyncCoderTopic.find(topic.id)).content).toEqual(new Loaded("callback"));
   });
 
   it("loads an async coder's value on a model whose attribute types changed after a load", async () => {

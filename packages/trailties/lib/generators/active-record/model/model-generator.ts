@@ -52,7 +52,11 @@ export class ModelGenerator extends Base {
     if (this.database() != null && !this.isCustomParent()) await this.generateAbstractClass();
     await this.template(
       "model.ts",
-      File.join("app/models", ...this.classPath(), `${dasherize(this.fileName)}${this.ext()}`),
+      File.join(
+        "app/models",
+        ...this.classPath().map((dir) => dasherize(dir)),
+        `${dasherize(this.fileName)}${this.ext()}`,
+      ),
     );
   }
 
@@ -61,7 +65,7 @@ export class ModelGenerator extends Base {
     if (this.behavior === "invoke") {
       await this.template(
         "module.ts",
-        File.join("app/models", `${this.classPath().join("/")}${this.ext()}`),
+        File.join("app/models", `${dasherize(this.classPath().join("/"))}${this.ext()}`),
       );
     }
   }

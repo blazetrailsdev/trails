@@ -12,7 +12,7 @@ import {
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Set } from "@blazetrails/ruby-compat/set";
 import type * as Arel from "@blazetrails/arel";
-import { Nodes, sql } from "@blazetrails/arel";
+import { arelNode, Nodes, sql } from "@blazetrails/arel";
 import { kernelArray, stringifyKeys, Tryable, wrap } from "@blazetrails/activesupport";
 
 import { QueryAttribute } from "./query-attribute.js";
@@ -174,17 +174,24 @@ export class PredicateBuilder {
   /** @missingRailsName name — PERMANENT */
   build(attribute: Arel.Attribute, value: unknown, operator: string | null = null): Nodes.Node {
     if (respondsToId(value)) value = value.id;
-    if (
-      rtest(
-        (operator ||= (rtest(this.table.type(toS(attribute.name)).isForceEquality(value)) &&
-          "eq") as string | null),
-      )
-    ) {
-      const bind = this.buildBindAttribute(toS(attribute.name), value);
-      return rbFSend(attribute, operator, bind) as Nodes.Node;
-    } else {
-      return this.handlerFor(value).call(attribute, value);
-    }
+    const given = operator;
+    const node = (value: unknown): Nodes.Node => {
+      let operator = given;
+      if (
+        rtest(
+          (operator ||= (rtest(this.table.type(toS(attribute.name)).isForceEquality(value)) &&
+            "eq") as string | null),
+        )
+      ) {
+        const bind = this.buildBindAttribute(toS(attribute.name), value);
+        return rbFSend(attribute, operator, bind) as Nodes.Node;
+      } else {
+        return this.handlerFor(value).call(attribute, value);
+      }
+    };
+    if (operator || value === null || typeof value !== "object") return node(value);
+    if (value instanceof ActiveRecord.Relation || arelNode(value)) return node(value);
+    return deferUntilSchemaLoads(this.table, toS(attribute.name), value, node);
   }
 
   registerHandler(

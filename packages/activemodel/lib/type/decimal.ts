@@ -39,7 +39,7 @@ export class DecimalType extends ValueType<BigDecimal | number> {
       value instanceof Rational
     ) {
       castedValue = new BigDecimal(value, this.precision ?? BIGDECIMAL_PRECISION);
-    } else if (typeof value === "string") {
+    } else if (typeof value === "string" || value instanceof Uint8Array) {
       try {
         castedValue = toD(value);
       } catch {

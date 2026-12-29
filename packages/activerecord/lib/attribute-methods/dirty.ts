@@ -201,6 +201,7 @@ export async function _updateRecord(
   attributeNames: string[] | undefined,
   superFn: (attributeNames: string[]) => Promise<unknown>,
 ): Promise<unknown> {
+  await loadSerializedAttributes(this as never, null);
   attributeNames ??= attributeNamesForPartialUpdates.call(this);
   const affectedRows = await superFn(attributeNames);
   this.changesApplied();
@@ -217,6 +218,7 @@ export async function _createRecord(
   attributeNames: string[] | undefined,
   superFn: (attributeNames: string[]) => Promise<unknown>,
 ): Promise<unknown> {
+  await loadSerializedAttributes(this as never, null);
   attributeNames ??= attributeNamesForPartialInserts.call(this);
   const id = await superFn(attributeNames);
   this.changesApplied();

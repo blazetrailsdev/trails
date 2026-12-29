@@ -1,83 +1,88 @@
-import { describe, it, expect } from "vitest";
-import { ConnectionPool } from "../../lib/connection-adapters/abstract/connection-pool.js";
-import { ConnectionDescriptor } from "../../lib/connection-adapters/abstract/connection-handler.js";
-import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
-import { HashConfig } from "../../lib/database-configurations/hash-config.js";
-import { rawTestAdapterConfiguration } from "../support/test-adapter.js";
+import { setTimeout as sleep } from "node:timers/promises";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import { Base } from "../../lib/base.js";
 import { ConnectionTimeoutError } from "../../lib/errors.js";
+import { inMemoryDb } from "../support/adapter-helper.js";
+import { fixtures } from "../support/use-fixtures.js";
 
-function establishConnection(poolSize: number, checkoutTimeout: number): ConnectionPool {
-  const dbConfig = new HashConfig("test", "primary", {
-    ...rawTestAdapterConfiguration(),
-    pool: poolSize,
-    checkoutTimeout,
-    reapingFrequency: null,
+describe.skipIf(inMemoryDb())("PooledConnectionsTest", () => {
+  fixtures({}, { useTransactionalTests: false });
+
+  let connection: Record<string, unknown>;
+  let connectionCount: number;
+  let timedOut: number;
+
+  beforeEach(async () => {
+    connection = (await Base.removeConnection())!.configurationHash;
   });
-  const pc = new PoolConfig(new ConnectionDescriptor("primary"), dbConfig, "writing", "default");
-  return new ConnectionPool(pc);
-}
 
-describe("PooledConnectionsTest", () => {
+  afterEach(async () => {
+    await Base.connectionHandler.clearAllConnectionsBang("all");
+    await Base.establishConnection(connection);
+  });
+
   async function checkoutCheckinConnections(
-    poolSize: number,
-    iterations: number,
-  ): Promise<{ pool: ConnectionPool; connectionCount: number; timedOut: number }> {
-    const pool = establishConnection(poolSize, 0.5);
-    let connectionCount = 0;
-    let timedOut = 0;
-    for (let i = 0; i < iterations; i++) {
-      try {
-        const conn = await pool.checkout();
-        pool.checkin(conn);
-        connectionCount += 1;
-      } catch (err) {
-        if (err instanceof ConnectionTimeoutError) timedOut += 1;
-        else throw err;
-      }
+    maxConnections: number,
+    threads: number,
+  ): Promise<void> {
+    await Base.establishConnection({ ...connection, maxConnections, checkoutTimeout: 0.5 });
+    connectionCount = 0;
+    timedOut = 0;
+    for (let i = 0; i < threads; i++) {
+      await new Thread(async () => {
+        try {
+          const conn = await Base.connectionPool().checkout();
+          await sleep(100);
+          Base.connectionPool().checkin(conn);
+          connectionCount += 1;
+        } catch (err) {
+          if (!(err instanceof ConnectionTimeoutError)) throw err;
+          timedOut += 1;
+        }
+      }).join();
     }
-    return { pool, connectionCount, timedOut };
   }
 
   async function checkoutCheckinConnectionsLoop(
-    poolSize: number,
+    maxConnections: number,
     loops: number,
-  ): Promise<{ pool: ConnectionPool; connectionCount: number; timedOut: number }> {
-    const pool = establishConnection(poolSize, 0.5);
-    let connectionCount = 0;
-    let timedOut = 0;
+  ): Promise<void> {
+    await Base.establishConnection({ ...connection, maxConnections, checkoutTimeout: 0.5 });
+    connectionCount = 0;
+    timedOut = 0;
     for (let i = 0; i < loops; i++) {
       try {
-        const conn = await pool.checkout();
-        pool.checkin(conn);
+        const conn = await Base.connectionPool().checkout();
+        Base.connectionPool().checkin(conn);
         connectionCount += 1;
-        await pool.leaseConnection();
+        await (await Base.leaseConnection()).dataSources();
       } catch (err) {
-        if (err instanceof ConnectionTimeoutError) timedOut += 1;
-        else throw err;
+        if (!(err instanceof ConnectionTimeoutError)) throw err;
+        timedOut += 1;
       }
     }
-    return { pool, connectionCount, timedOut };
   }
 
   it("pooled connection checkin one", async () => {
-    const { pool, connectionCount, timedOut } = await checkoutCheckinConnections(1, 2);
+    await checkoutCheckinConnections(1, 2);
     expect(connectionCount).toBe(2);
     expect(timedOut).toBe(0);
-    expect(pool.connections.length).toBe(1);
+    expect(Base.connectionPool().connections.length).toBe(1);
   });
 
   it("pooled connection checkin two", async () => {
-    const { pool, connectionCount, timedOut } = await checkoutCheckinConnectionsLoop(2, 3);
+    await checkoutCheckinConnectionsLoop(2, 3);
     expect(connectionCount).toBe(3);
     expect(timedOut).toBe(0);
-    expect(pool.connections.length).toBe(2);
+    expect(Base.connectionPool().connections.length).toBe(2);
   });
 
   it("pooled connection remove", async () => {
-    const pool = establishConnection(2, 0.5);
-    const oldConnection = await pool.leaseConnection();
-    const extraConnection = await pool.checkout();
-    await pool.remove(extraConnection);
-    expect(await pool.leaseConnection()).toBe(oldConnection);
+    await Base.establishConnection({ ...connection, maxConnections: 2, checkoutTimeout: 0.5 });
+    const oldConnection = await Base.leaseConnection();
+    const extraConnection = await Base.connectionPool().checkout();
+    await Base.connectionPool().remove(extraConnection);
+    expect(await Base.leaseConnection()).toBe(oldConnection);
   });
 });

@@ -320,8 +320,9 @@ as convergence classes.
   this pane.
 - **Do NOT poll for CI results.** Only failures are reported: silence means CI
   passed.
-- **Push once per review round**, after the local checks below, not per
-  commit: every push starts a full CI run and cancels the last one.
+- **Push once per review round**, not per commit: every push starts a full CI run
+  and cancels the last one. Before it, run lint, `pnpm typecheck`, the tests you
+  touched, and steps 7, 12 and 13 below where they apply.
 - A draft runs light CI only, so a green `CI (draft)` has not run the test suites.
   Mark the PR ready for review to run them. The `run-full-ci` label runs them and
   the adapter lanes on a draft, only for a PR that changes the CI workflow itself
@@ -374,8 +375,10 @@ one authority (`DB_OWNED` in its `src/ingest.ts` wins over this table):
 
 ## Before you open the PR
 
-Run these in order. Read a step's linked contract before you baseline, tighten or
-receipt anything. Write only `parity:*` script names, never the deprecated
+Each step is a contract your diff must meet. CI runs the `parity:*` gates that check
+steps 2-10 on every push, drafts included: do not run them as a matter of course before
+a push. Run one to reproduce a failure CI reported, or before you baseline, tighten or
+receipt a row, after reading the step's linked contract. Write only `parity:*` script names, never the deprecated
 `api:*` / `test:compare` / `test:assertions:*` aliases.
 
 Every ratchet is **only-shrink**: fix the code, never the mark. Delete a converged
@@ -392,8 +395,8 @@ row by hand, narrow its mark with the gate's `:tighten` command, and never resee
 8. **[Deltas](docs/parity-gates.md#parityapi-and-paritytest-deltas)** of `pnpm parity:api` and `pnpm parity:test` are non-negative.
 9. **[Unawaited promise](docs/parity-gates.md#an-unawaited-promise)**: `pnpm parity:promises`.
 10. **[Bump-ledger row](docs/parity-gates.md#bump-ledger-parityapipinsledger)**: re-read and converge the port, then `--pin`; never add a row.
-11. **[`pnpm parity:changed`](docs/parity-gates.md#the-local-check-pnpm-paritychanged)**, with `--full` when `ruby-compat` or `activesupport` changed. The pre-push hook requires it and `pnpm typecheck`.
-12. **[Package size and boot graph](docs/parity-gates.md#package-size-and-boot-graph)**, after `pnpm build`, when a package's shipped code or an import edge changed: `pnpm tsx scripts/package-size/measure.ts`, `pnpm tsx scripts/package-size/bundle-smoke.ts`, `pnpm tsx scripts/boot-graph/measure.mts`. Step 11's `--full` runs all three when `ruby-compat` changed.
+11. **[`pnpm parity:changed`](docs/parity-gates.md#the-local-check-pnpm-paritychanged)** is optional too: it bundles the comparison gates, to reproduce a failure CI reported. Add `--full` when `ruby-compat` or `activesupport` changed. The pre-push hook requires only `pnpm typecheck`.
+12. **[Package size and boot graph](docs/parity-gates.md#package-size-and-boot-graph)**, after `pnpm build`, when a package's shipped code or an import edge changed: `pnpm tsx scripts/package-size/measure.ts`, `pnpm tsx scripts/package-size/bundle-smoke.ts`, `pnpm tsx scripts/package-size/consumer-types.ts`, `pnpm tsx scripts/boot-graph/measure.mts`. Step 11's `--full` runs all four when `ruby-compat` changed.
 13. **[`pnpm guards`](docs/parity-gates.md#hand-kept-lists-pnpm-guards)** after adding a package, test file, script or CI job.
 
 The pre-commit hook
@@ -413,8 +416,10 @@ file. Read the one a task or a citation names.
 - [Call-time constant resolution (Ruby autoload → ES imports)](docs/porting/constant-resolution.md#call-time-constant-resolution-ruby-autoload--es-imports)
 - [Every promise has an owner; async `initialize` is an awaited `static new` (RFC 0234)](docs/porting/promises.md#every-promise-has-an-owner-async-initialize-is-an-awaited-static-new-rfc-0234)
 - [A thread-local block stack forks per async block (`IsolatedExecutionState.fork`)](docs/porting/promises.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork)
+- [A block that may return a promise is checked inline (`instanceof Promise`)](docs/porting/promises.md#a-block-that-may-return-a-promise-is-checked-inline-instanceof-promise)
 - [Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)](docs/porting/visibility.md#method-visibility-is-compile-time-only-moduleprivate-basic_obj_respond_tos-pub)
 - [Ruby Strings are JS string primitives (no mutable String carrier)](docs/porting/strings.md#ruby-strings-are-js-string-primitives-no-mutable-string-carrier)
+- [A Ruby `::Date` value is a `Temporal.PlainDate` (`Date.parse`, `Date.today`, `to_date`)](docs/porting/dates.md#a-ruby-date-value-is-a-temporalplaindate-dateparse-datetoday-to_date)
 - [Runtime facts Node does not expose](docs/porting/runtime-facts.md#runtime-facts-node-does-not-expose)
 - [A class and a method of one name are a callable class (`ChunkyPNG.Dimension`)](docs/porting/class-model.md#a-class-and-a-method-of-one-name-are-a-callable-class-chunkypngdimension)
 - [RubyGems is not ported (`Gem::Deprecate`)](docs/porting/out-of-scope.md#rubygems-is-not-ported-gemdeprecate)

@@ -71,7 +71,7 @@ type AdapterInstrumenter = {
 import { ActiveRecord, ConnectionAdapters } from "../namespaces.js";
 import { Result, type ColumnTypes } from "../result.js";
 import { BoundSchemaReflection } from "./schema-cache.js";
-import { NullPool, removeConnectionFromThreadCache } from "./abstract/connection-pool.js";
+import { NullPool } from "./abstract/connection-pool.js";
 import type { ConnectionPool } from "./abstract/connection-pool.js";
 import type { ConnectionDescriptor } from "./abstract/connection-handler.js";
 import { type Transaction, type NullTransaction } from "./abstract/transaction.js";
@@ -1147,7 +1147,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   stealBang(): void {
     if (this.isInUse()) {
       if (this._owner !== IsolatedExecutionState.context()) {
-        removeConnectionFromThreadCache(this.pool, this, this._owner);
+        (this.pool as ConnectionPool).removeConnectionFromThreadCache(this, this._owner);
 
         this._owner = IsolatedExecutionState.context();
       }

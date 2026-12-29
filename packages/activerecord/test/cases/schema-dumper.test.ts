@@ -5,7 +5,7 @@ import { SchemaDumper } from "../../lib/schema-dumper.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { adapterType, ambientPoolConfiguration } from "../support/test-adapter.js";
+import { adapterType } from "../support/test-adapter.js";
 import { inMemoryDb } from "../support/adapter-helper.js";
 import type { TestDatabaseAdapter } from "../support/test-adapter.js";
 import { itIfSupports, adapterSupports } from "../support/supports.js";
@@ -123,7 +123,7 @@ describe("SchemaDumperTest", () => {
 
   it("no dump errors", { timeout: FULL_DUMP_TIMEOUT_MS }, async () => {
     const output = await standardDump();
-    expect(output).not.toMatch(/# Could not dump table/);
+    expect(output).not.toMatch(/\/\/ Could not dump table/);
   });
 
   it("schema dump includes not null columns", { timeout: FULL_DUMP_TIMEOUT_MS }, async () => {
@@ -703,7 +703,7 @@ describe("SchemaDumperTest", () => {
           /^\s+await ctx\.addForeignKey\("fk_test_has_fk"[^\n]+\n\s+await ctx\.addForeignKey\("lessons_students"/m,
         );
       } finally {
-        await Base.establishConnection(ambientPoolConfiguration());
+        await Base.establishConnection(":arunit");
         await rm(storage, { recursive: true, force: true });
       }
     },

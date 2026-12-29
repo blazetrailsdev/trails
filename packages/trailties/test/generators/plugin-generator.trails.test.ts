@@ -3,7 +3,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
+import { env, getProcessAdapter, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { capture } from "@blazetrails/activesupport/testing/stream";
 import { PluginGenerator } from "../../lib/generators/trails/plugin/plugin-generator.js";
 import { TestCase } from "../../lib/generators/test-case.js";
@@ -38,6 +38,38 @@ afterAll(async () => {
 });
 
 describe("PluginGeneratorTest", () => {
+  it("writes the generator's node version in the ci workflow", async () => {
+    const before = env.NODE_VERSION;
+    setEnv("NODE_VERSION", "1.2.3");
+    try {
+      await t.runGenerator([destinationRoot]);
+    } finally {
+      setEnv("NODE_VERSION", before);
+    }
+    await t.assertFile(".github/workflows/ci.yml", (content: string) => {
+      expect(content.match(/node-version: .*/g)).toEqual([
+        "node-version: 1.2.3",
+        "node-version: 1.2.3",
+      ]);
+    });
+  });
+
+  it("names its directories in kebab-case", async () => {
+    const app = File.join(tmpRoot, "some_engine");
+    await t.runGenerator([app, "--mountable"]);
+    for (const file of [
+      "lib/some-engine.ts",
+      "lib/some-engine/engine.ts",
+      "lib/tasks/some-engine-tasks.rake.ts",
+      "app/controllers/some-engine/application-controller.ts",
+      "app/views/layouts/some-engine/application.html.tse",
+    ])
+      expect(File.isExist(File.join(app, file)), file).toBe(true);
+    expect(await File.readAsync(File.join(app, "lib/some-engine/engine.ts"))).toContain(
+      "SomeEngine",
+    );
+  });
+
   it("writes the dependency ranges the workspace's own manifests declare", async () => {
     await capture("stdout", () => t.runGenerator([destinationRoot], { skipInstall: true }));
     await expectWorkspaceRanges(

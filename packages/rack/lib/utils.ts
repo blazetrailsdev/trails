@@ -18,6 +18,7 @@ import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbo
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { b as rbB } from "@blazetrails/ruby-compat/string/b";
 import { Range } from "@blazetrails/ruby-compat/range";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 
 export { ArgumentError };
@@ -647,7 +648,7 @@ export class Context {
 
   constructor(appF: any, appR: any) {
     if (!appF || typeof appF.context !== "function") {
-      throw new Error("running context does not respond to #context");
+      throw new RuntimeError("running context does not respond to #context");
     }
     this.for = appF;
     this.app = appR;

@@ -20,7 +20,7 @@ import {
   rbObjIvarSet,
 } from "@blazetrails/ruby-compat/object";
 import { AssociationTypeMismatch, RecordNotFound } from "../errors.js";
-import { assertAssignedSynchronously, type PermittedAttributes } from "@blazetrails/activemodel";
+import { assignSynchronously, type PermittedAttributes } from "@blazetrails/activemodel";
 import { strictLoadingViolationBang } from "../core.js";
 import type { StatementCache } from "../statement-cache.js";
 
@@ -283,7 +283,9 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
       ...assignedKeys.filter((key) => !skipAssign.includes(key)),
     );
     if (Object.keys(attributes).length > 0) {
-      assertAssignedSynchronously(record._assignAttributes(attributes), "initializeAttributes");
+      assignSynchronously(record, "initializeAttributes", () =>
+        record._assignAttributes(attributes),
+      );
     }
     this.setInverseInstance(record);
   }

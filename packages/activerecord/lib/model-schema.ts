@@ -593,7 +593,7 @@ function loadSchemaFromCacheSync(host: SchemaKlass): boolean {
 /** @inventedArm if — PERMANENT */
 export function tableName(this: SchemaKlass): string | null {
   if (!Object.hasOwn(this, "_tableName")) {
-    if (isClassPathPending(this)) return computeTableName.call(this);
+    if (isClassPathPending(this) && !this.isAbstractClass()) return computeTableName.call(this);
     resetTableName.call(this);
   }
   return this._tableName;

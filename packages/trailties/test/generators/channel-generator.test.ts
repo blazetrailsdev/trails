@@ -185,7 +185,7 @@ describe("ChannelGeneratorTest", () => {
   });
 
   it("invokes default test framework", async () => {
-    await runGenerator(["chat", "-t=test_unit"]);
+    await runGenerator(["chat", "-t=test-unit"]);
 
     const test = assertFile("test/channels/chat-channel.test.ts");
     expect(test).toMatch(/class ChatChannelTest extends ActionCable\.Channel\.TestCase/);

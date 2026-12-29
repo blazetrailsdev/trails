@@ -28,7 +28,7 @@ in config/application.rb and run zeitwerk:check again.
 DSL.namespace("zeitwerk", () => {
   /** @noRailsEquivalent CONVERGEABLE zeitwerk-check-name-error-reaches-task-abort */
   DSL.task(
-    "defer_boot_eager_load",
+    "defer-boot-eager-load",
     block(() => {
       Trails.application!.config.deferBootEagerLoad = true;
     }),
@@ -36,7 +36,7 @@ DSL.namespace("zeitwerk", () => {
 
   DSL.desc("Check project structure for Zeitwerk compatibility");
   DSL.task(
-    { check: ["defer_boot_eager_load", "environment"] },
+    { check: ["defer-boot-eager-load", "environment"] },
     block(async () => {
       STDOUT.puts("Hold on, I am eager loading the application.");
 

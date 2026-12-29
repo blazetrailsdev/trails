@@ -58,11 +58,13 @@ export function createArTrailsProgram(
     defaultModels,
     modelFiles,
     superKeys,
+    mailerKeys,
     constantTable,
     inheritedStateMachines,
   } = collectBaseDescendants(configPath);
   const plugin = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
+    mailerKeys,
     modelRegistry,
     defaultModels,
     modelFiles,
@@ -289,6 +291,7 @@ export function createArSolutionBuilder(
         defaultModels,
         modelFiles,
         superKeys,
+        mailerKeys,
         constantTable,
         inheritedStateMachines,
       } = collectBaseDescendants(configFilePath);
@@ -297,6 +300,7 @@ export function createArSolutionBuilder(
         withFixtureSets(
           createArModelsPlugin({
             modelKeys: new Set(superKeys.keys()),
+            mailerKeys,
             modelRegistry,
             defaultModels,
             modelFiles,

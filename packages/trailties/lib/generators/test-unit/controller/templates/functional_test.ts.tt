@@ -24,9 +24,7 @@ export class <%= this.className().split("::").pop() %>ControllerTest extends Int
 
 describe("<%= this.className() %>ControllerTest", () => {
 <% if (this.actions.length === 0 || this.options.skipRoutes) { -%>
-  // it("the truth", () => {
-  //   expect(true).toBe(true);
-  // });
+  it.todo("the truth");
 <% } else { -%>
 <% for (const action of this.actions) { -%>
   it<{ testCase: <%= this.className().split("::").pop() %>ControllerTest }>("should get <%= action %>", async ({ testCase: t }) => {

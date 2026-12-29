@@ -4,8 +4,8 @@ import { Trails } from "@blazetrails/trailties";
 
 DSL.desc("Install Action Mailbox and its dependencies");
 DSL.task(
-  "action_mailbox:install",
+  "action-mailbox:install",
   block(async () => {
-    await Trails.Command!.invoke("generate", ["action_mailbox:install"]);
+    await Trails.Command!.invoke("generate", ["action-mailbox:install"]);
   }),
 );

@@ -14,7 +14,6 @@ import { AbstractTasks } from "./abstract-tasks.js";
 import type { HashConfig } from "../database-configurations/hash-config.js";
 import type { Base as BaseClass } from "../base.js";
 import { StatementInvalid } from "../errors.js";
-import { ReadOnlyException } from "@blazetrails/sqlite3";
 import { Tasks } from "../namespaces.js";
 import { NoDatabaseError, DatabaseAlreadyExists } from "../errors.js";
 
@@ -98,7 +97,9 @@ export class SQLiteDatabaseTasks extends AbstractTasks {
     try {
       await super.checkCurrentProtectedEnvironmentBang(dbConfig, migrationClass);
     } catch (e) {
-      if (!(e instanceof StatementInvalid && e.cause instanceof ReadOnlyException)) throw e;
+      if (!(e instanceof StatementInvalid)) throw e;
+      const { ReadOnlyException } = await import("@blazetrails/sqlite3");
+      if (!(e.cause instanceof ReadOnlyException)) throw e;
     }
   }
 

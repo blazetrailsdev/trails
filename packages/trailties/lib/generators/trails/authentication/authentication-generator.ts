@@ -10,8 +10,7 @@ export interface AuthenticationGeneratorOptions extends GeneratorOptions {
   api?: boolean;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface AuthenticationGenerator extends Included<typeof BundleHelper> {}
+export interface AuthenticationGenerator extends Included<typeof BundleHelper> {} // eslint-disable-line @typescript-eslint/no-empty-object-type
 
 export class AuthenticationGenerator extends Base {
   declare options: AuthenticationGeneratorOptions;
@@ -69,22 +68,48 @@ export class AuthenticationGenerator extends Base {
     }
   }
 
-  configureApplicationController(): void {
+  /** @missingRailsArgs inject_into_class — PERMANENT */
+  async configureApplicationController(): Promise<void> {
     const file = "app/controllers/application-controller.ts";
-    if (!File.isExist(File.join(this.destinationRoot, file))) return;
-    const full = File.join(this.destinationRoot, file);
-    let src = File.read(full);
-    const mixin = src.includes("include(this, Authentication)") ? "" : STATIC_INIT;
-    const hasAuth = /import\s*\{[^}]*\bAuthentication\b[^}]*\}\s*from\s*["'][^"']+["']/.test(src);
-    const hasInclude = /import\s*\{[^}]*\binclude\b[^}]*\}\s*from\s*["'][^"']+["']/.test(src);
-    const imp = (hasInclude ? "" : INCLUDE_IMPORT) + (hasAuth ? "" : AUTH_IMPORT);
-    if (!mixin && !imp) return;
-    const m = src.match(/export\s+class\s+ApplicationController\b[^{]*\{/);
-    if (!m || m.index === undefined) return;
-    const at = m.index + m[0].length;
-    const surface = mixin ? INCLUDED_SURFACE : "";
-    src = imp + src.slice(0, m.index) + surface + src.slice(m.index, at) + mixin + src.slice(at);
-    File.write(full, src);
+    await this.gsubFile(file, /(class ApplicationController\b[^{\n]*\{)\}/, "\\1\n}");
+    await this.injectIntoClass(file, "ApplicationController", ALLOW_UNAUTHENTICATED_ACCESS);
+    await this.injectIntoClass(file, "ApplicationController", INCLUDE_AUTHENTICATION);
+    await this.injectIntoFile(file, INCLUDED_SURFACE, {
+      before: /export class ApplicationController\b/,
+    });
+
+    const src = await File.readAsync(File.join(this.destinationRoot, file));
+    const imports = [
+      ...src.matchAll(/import\s+(type\s*)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g),
+    ].map(([statement, type, imported, from]) => ({
+      statement,
+      from: from.replace(/\.[jt]s$/, ""),
+      entries: imported
+        .split(",")
+        .map((entry) => entry.trim().replace(/^type\s+/, "type "))
+        .filter((entry) => entry !== "")
+        .map((entry) => (type != null && !entry.startsWith("type ") ? `type ${entry}` : entry)),
+    }));
+    for (const [names, path] of IMPORTS) {
+      const existing = imports.filter(({ from }) => from === path.replace(/\.ts$/, ""));
+      for (const { statement, entries } of existing) {
+        const values = entries.map((entry) =>
+          entry.startsWith("type ") && names.includes(entry.slice(5)) ? entry.slice(5) : entry,
+        );
+        if (values.some((entry, index) => entry !== entries[index]))
+          await this.gsubFile(
+            file,
+            statement,
+            statement.replace(/^[^}]*\}/, `import { ${values.join(", ")} }`),
+          );
+      }
+      const present = existing.flatMap(({ entries }) =>
+        entries.map((entry) => entry.replace("type ", "")),
+      );
+      const missing = names.filter((name) => !present.includes(name.replace("type ", "")));
+      if (missing.length > 0)
+        await this.prependFile(file, `import { ${missing.join(", ")} } from "${path}";\n`);
+    }
   }
 
   /** @missingRailsArgs route — PERMANENT */
@@ -119,9 +144,13 @@ export class AuthenticationGenerator extends Base {
   }
 }
 
-const INCLUDE_IMPORT = `import { include, type Extended, type Included } from "@blazetrails/activesupport";\n`;
-const AUTH_IMPORT = `import { Authentication, type ClassMethods } from "./concerns/authentication.ts";\n`;
+const IMPORTS: [names: string[], path: string][] = [
+  [
+    ["Authentication", "type ClassMethods as AuthenticationMethods"],
+    "./concerns/authentication.ts",
+  ],
+  [["include", "type Extended", "type Included"], "@blazetrails/activesupport"],
+];
 const INCLUDED_SURFACE = `export interface ApplicationController extends Included<typeof Authentication> {}\n\n`;
-const STATIC_INIT =
-  `\n  declare static allowUnauthenticatedAccess: Extended<typeof ClassMethods>["allowUnauthenticatedAccess"];\n` +
-  `\n  static {\n    include(this, Authentication);\n  }`;
+const INCLUDE_AUTHENTICATION = `  static {\n    include(this, Authentication);\n  }\n`;
+const ALLOW_UNAUTHENTICATED_ACCESS = `\n  declare static allowUnauthenticatedAccess: Extended<typeof AuthenticationMethods>["allowUnauthenticatedAccess"];\n`;

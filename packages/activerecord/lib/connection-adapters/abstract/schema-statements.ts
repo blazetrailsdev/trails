@@ -298,6 +298,10 @@ export class SchemaStatements {
     type: ColumnType,
     options: ColumnOptions & { ifNotExists?: boolean } = {},
   ): Promise<unknown> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     await this.schemaCache.clearDataSourceCacheBang(tableName);
     const addColumnDef = await this.buildAddColumnDefinition(tableName, columnName, type, options);
     if (!addColumnDef) return;
@@ -311,10 +315,11 @@ export class SchemaStatements {
     type?: ColumnType,
     options: { ifExists?: boolean } = {},
   ): Promise<void> {
-    await this.schemaCache.clearDataSourceCacheBang(tableName);
-    if (columnName === undefined) {
-      throw new ArgumentError("wrong number of arguments (given 1, expected 2..3)");
+    if (arguments.length < 2 || arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 3);
     }
+    await this.schemaCache.clearDataSourceCacheBang(tableName);
     if (options.ifExists === true && !(await this.columnExists(tableName, columnName))) return;
     await this.execute(
       `ALTER TABLE ${this.quoteTableName(tableName)} ${this.removeColumnForAlter(tableName, columnName, type, options)}`,
@@ -460,6 +465,10 @@ export class SchemaStatements {
     refName: string,
     options: AddReferenceOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     await new ReferenceDefinition(refName, options).add(tableName, this);
   }
 
@@ -476,6 +485,11 @@ export class SchemaStatements {
     refName: string,
     { foreignKey = false, polymorphic = false, ...options }: RemoveReferenceOptions = {},
   ): Promise<void> {
+    // eslint-disable-next-line prefer-rest-params
+    if (arguments.length > 3 || !isPlainObject(arguments[2] ?? {})) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     const conditionalOptions = slice(options, "ifExists", "ifNotExists");
 
     if (foreignKey) {
@@ -539,6 +553,10 @@ export class SchemaStatements {
     toTable: string | null = null,
     options: RemoveForeignKeyOptions = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     if (!this.useForeignKeys()) return;
     options = { ...options };
     if (
@@ -600,6 +618,11 @@ export class SchemaStatements {
       ...options
     }: { name?: string; expression?: string; validate?: boolean; ifExists?: boolean } = {},
   ): Promise<void> {
+    // eslint-disable-next-line prefer-rest-params
+    if (arguments.length > 3 || !isPlainObject(arguments[2] ?? {})) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 2);
+    }
     if (!(await this.supportsCheckConstraints())) return;
 
     if (ifExists && !(await this.checkConstraintExists(tableName, { expression, ...options }))) {
@@ -617,6 +640,10 @@ export class SchemaStatements {
   }
 
   async addTimestamps(tableName: string, options: ColumnOptions = {}): Promise<void> {
+    if (arguments.length > 2 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 1);
+    }
     const fragments = await this.addTimestampsForAlter(tableName, options);
     await this.execute(`ALTER TABLE ${this.quoteTableName(tableName)} ${fragments.join(", ")}`);
   }

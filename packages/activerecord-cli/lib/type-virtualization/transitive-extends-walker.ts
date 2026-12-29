@@ -1,7 +1,7 @@
 import * as ts from "typescript/ast";
 import type { Project, Symbol } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
-import { isActiveRecordBaseFile } from "./walker.js";
+import { isActionMailerBaseFile, isActiveRecordBaseFile } from "./walker.js";
 import {
   inheritedStateMachines,
   stateMachineClasses,
@@ -15,6 +15,7 @@ export interface WalkerResult {
   defaultModels: Set<string>;
   modelFiles: Set<string>;
   superKeys: Map<string, string>;
+  mailerKeys: Set<string>;
   constantTable?: ConstantTableRows;
 }
 
@@ -49,6 +50,8 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const modelFiles = new Set<string>();
     const superKeys = new Map<string, string>();
     const memo = new Map<Symbol, boolean>();
+    const mailerSuperKeys = new Map<string, string>();
+    const mailerMemo = new Map<Symbol, boolean>();
     let constantTable: ConstantTableRows | undefined;
 
     for (const fileName of program.getSourceFileNames()) {
@@ -70,6 +73,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       sf.forEachChild((node) => {
         if (ts.isClassDeclaration(node) && node.name) {
           const sym = checker.getSymbolAtLocation(node.name);
+          if (sym) walkClass(sym, project, mailerMemo, mailerSuperKeys, isActionMailerBaseFile);
           if (sym && walkClass(sym, project, memo, superKeys)) {
             modelFiles.add(sf.fileName);
             const existing = modelRegistry.get(node.name.text);
@@ -107,6 +111,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       defaultModels,
       modelFiles,
       superKeys,
+      mailerKeys: new Set(mailerSuperKeys.keys()),
       constantTable,
       inheritedStateMachines: inheritedStateMachines(
         usesStateMachines ? superKeys : new Map(),
@@ -126,6 +131,7 @@ function walkClass(
   project: Project,
   memo: Map<Symbol, boolean>,
   superKeys: Map<string, string>,
+  isBaseFile = isActiveRecordBaseFile,
 ): boolean {
   const cached = memo.get(sym);
   if (cached !== undefined) return cached;
@@ -138,7 +144,7 @@ function walkClass(
       return (
         decl !== undefined &&
         ts.isClassDeclaration(decl) &&
-        isActiveRecordBaseFile(decl.getSourceFile().fileName)
+        isBaseFile(decl.getSourceFile().fileName)
       );
     });
     if (root) {
@@ -155,12 +161,15 @@ function walkClass(
       for (const typeNode of heritage.types) {
         if (!ts.isExpressionWithTypeArguments(typeNode)) continue;
         const parentType = project.checker.getTypeAtLocation(typeNode.expression);
-        const parentSym = parentType.getSymbol();
-        if (!parentSym) continue;
-        if (walkClass(parentSym, project, memo, superKeys)) {
-          superKeys.set(symKey(sym, project), symKey(parentSym, project));
-          memo.set(sym, true);
-          return true;
+        const parentTypes = parentType.isIntersectionType() ? parentType.getTypes() : [parentType];
+        for (const type of parentTypes) {
+          const parentSym = type.getSymbol();
+          if (!parentSym) continue;
+          if (walkClass(parentSym, project, memo, superKeys, isBaseFile)) {
+            superKeys.set(symKey(sym, project), symKey(parentSym, project));
+            memo.set(sym, true);
+            return true;
+          }
         }
       }
     }

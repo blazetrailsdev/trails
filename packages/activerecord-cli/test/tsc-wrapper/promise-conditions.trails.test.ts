@@ -37,7 +37,7 @@ describe("a promise as a condition in a view", () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "promise-conditions-"));
     write(
       "stubs/actionview.d.ts",
-      "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare class Base {}\n",
+      "export interface TemplateRegistry {}\nexport interface ViewAssigns {}\nexport type TemplateLocals<T> = T;\nexport declare class Base {}\n",
     );
     write("stubs/actionpack.d.ts", "export declare namespace ActionController { class Base {} }\n");
     write("app/helpers/posts-helper.ts", HELPERS);

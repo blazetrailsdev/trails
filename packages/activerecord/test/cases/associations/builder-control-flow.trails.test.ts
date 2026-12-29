@@ -53,8 +53,8 @@ describe("association builder control flow", () => {
     const first = vi.fn();
     const second = vi.fn();
 
-    CollectionAssociation.defineCallback(Owner, "beforeAdd", "posts", { beforeAdd: first });
-    CollectionAssociation.defineCallback(Owner, "beforeAdd", "posts", { beforeAdd: second });
+    CollectionAssociation["defineCallback"](Owner, "beforeAdd", "posts", { beforeAdd: first });
+    CollectionAssociation["defineCallback"](Owner, "beforeAdd", "posts", { beforeAdd: second });
 
     const callbacks = (Owner as unknown as { beforeAddForPosts: ((...args: unknown[]) => void)[] })
       .beforeAddForPosts;

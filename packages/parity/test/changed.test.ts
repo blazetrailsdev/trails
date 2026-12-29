@@ -156,7 +156,11 @@ describe("steps", () => {
     expect(added.map((list) => list.map(rerunCommand))).toEqual([
       ["pnpm exec parity parity:api:extra", "pnpm exec parity parity:api:extra:gate"],
       ["pnpm exec parity parity:promises"],
-      ["pnpm tsx scripts/package-size/measure.ts", "pnpm tsx scripts/package-size/bundle-smoke.ts"],
+      [
+        "pnpm tsx scripts/package-size/measure.ts",
+        "pnpm tsx scripts/package-size/bundle-smoke.ts",
+        "pnpm tsx scripts/package-size/consumer-types.ts",
+      ],
       ["pnpm tsx scripts/boot-graph/measure.mts"],
     ]);
     const ran = new Set(schedule.first.map((s) => s.label));
@@ -335,7 +339,6 @@ describe("per-unit results", () => {
 
   it("invalidates an entry when a closure package changes", () => {
     const entry = {
-      dirs: [],
       inputs: { "packages/thor/lib": "1", "packages/rake/lib": "2" },
       passed: true,
     };
@@ -348,7 +351,7 @@ describe("per-unit results", () => {
   });
 
   it("invalidates an entry when packages/parity changes", () => {
-    const entry = { dirs: [], inputs: { "packages/parity/lib": "p1" }, passed: true };
+    const entry = { inputs: { "packages/parity/lib": "p1" }, passed: true };
     expect(isCurrent(entry, "t", objects({ "packages/parity/lib": "p2" }))).toBe(false);
   });
 
@@ -359,7 +362,7 @@ describe("per-unit results", () => {
       expect(inputs).not.toContain(`packages/${tree}/test`);
       const src = `packages/${tree}/lib`;
       const recorded = Object.fromEntries(inputs.map((f) => [f, "1"]));
-      const entry = { dirs: [], inputs: recorded, passed: true };
+      const entry = { inputs: recorded, passed: true };
       expect(isCurrent(entry, "t", objects({ ...recorded, [src]: "2" }))).toBe(false);
     }
   });
@@ -367,10 +370,9 @@ describe("per-unit results", () => {
   it("skips only a unit whose recorded pass still holds, and none under --force", () => {
     const tree = { "packages/thor/lib": "1", "packages/rake/lib": "2" };
     const result = {
-      failed: [],
       units: {
-        thor: { dirs: [], inputs: { "packages/thor/lib": "1" }, passed: true },
-        rake: { dirs: [], inputs: { "packages/rake/lib": "2" }, passed: false },
+        thor: { inputs: { "packages/thor/lib": "1" }, passed: true },
+        rake: { inputs: { "packages/rake/lib": "2" }, passed: false },
       },
     };
     expect([...passedUnits(thor, result, "t", false, objects(tree))]).toEqual(["thor"]);

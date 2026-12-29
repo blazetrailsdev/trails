@@ -370,7 +370,11 @@ export interface SchemaStatementsConstraintLike extends SchemaStatementsLike {
     column: string | string[],
     options?: UniqueConstraintOptions,
   ): Promise<void>;
-  removeUniqueConstraint(tableName: string, options?: { name?: string }): Promise<void>;
+  removeUniqueConstraint(
+    tableName: string,
+    column?: string | string[] | Record<string, unknown> | null,
+    options?: Record<string, unknown>,
+  ): Promise<void>;
   validateConstraint(tableName: string, constraintName: string | undefined): Promise<void>;
   validateCheckConstraint(tableName: string, ...args: unknown[]): Promise<void>;
 }
@@ -399,8 +403,13 @@ export class Table extends AbstractTable {
     return this._pgSchema.addUniqueConstraint(this._pgTableName, column, options);
   }
 
-  removeUniqueConstraint(options?: { name?: string }): Promise<void> {
-    return this._pgSchema.removeUniqueConstraint(this._pgTableName, options);
+  removeUniqueConstraint(
+    ...args: [
+      column?: string | string[] | Record<string, unknown> | null,
+      options?: Record<string, unknown>,
+    ]
+  ): Promise<void> {
+    return this._pgSchema.removeUniqueConstraint(this._pgTableName, ...args);
   }
 
   validateConstraint(constraintName: string | undefined): Promise<void> {

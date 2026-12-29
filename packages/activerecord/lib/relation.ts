@@ -63,6 +63,7 @@ import {
   Delegation,
   type ToSentenceOptions,
   type ToXmlOptions,
+  isClassAccessor,
 } from "./relation/delegation.js";
 import { ActiveRecord, Associations } from "./namespaces.js";
 import { Preloader } from "./associations/preloader.js";
@@ -99,6 +100,9 @@ import type { PreloadedBy } from "./associations/singular-association.js";
 import {
   DeferredIdsIn,
   DeferredIdsNotIn,
+  ensureSchemasLoaded,
+  modelsAwaitingSchema,
+  type PendingNone,
 } from "./relation/predicate-builder/deferred-distinct-pk-in.js";
 import { AliasTracker } from "./associations/alias-tracker.js";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
@@ -297,6 +301,7 @@ const CLASS_SPECIFIC_RELATION_HANDLER: ProxyHandler<object> = {
           : enumerable([...records], args);
       };
     }
+    if (isClassAccessor(receiver.model, prop)) return receiver.methodMissing(prop);
     if (receiver.respondToMissing(prop, false)) {
       return (...args: unknown[]) => receiver.methodMissing(prop, ...args);
     }
@@ -376,6 +381,11 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   _withIsRecursive = false;
   /** @internal */
   _none = false;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  _pendingNone: readonly PendingNone[] = [];
   skipPreloadingValue = false;
   private _loaded = false;
   private _delegateToModel = false;
@@ -476,6 +486,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return this._loaded;
   }
 
+  /** @inventedArm if — PERMANENT */
   reset(): this {
     this._arel = null;
     this._fromLimitedIds = null;
@@ -514,8 +525,12 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   }
 
   /**
-   * @inventedArm synchronize — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
-   * @inventedArm if — CONVERGEABLE load-async-null-executor-arm-floats-its-load-under-the-adapter-lock
+   * @inventedArm synchronize — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
    * @inventedArm loadSerializedAttributes — PERMANENT
    * @inventedArm ensureSchemaLoaded — CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
    * @inventedArm _materializeDeferredDistinctPkPredicates — PERMANENT
@@ -750,6 +765,12 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return !(await this.isInclude(object));
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm try — PERMANENT
+   */
   async load(block?: (record: T) => void): Promise<LoadedRelation<this>> {
     if (this._loadResult) await this._loadResult;
     if (!this.isLoaded || this.isScheduled) {
@@ -777,6 +798,12 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
 
   /**
    * @internal
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
    * @inventedArm loadSerializedAttributes — PERMANENT
    */
   async execQueries(block?: (record: T) => void): Promise<T[]> {
@@ -832,7 +859,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     });
   }
 
-  /** @missingRailsCall with_connection — CONVERGEABLE relation-layer-with-connection-receipts-are-not-the-tosql-sites */
+  /** @missingRailsCall with_connection — PERMANENT */
   private execMainQuery(async = false): Result | Promise<Result> | FutureResult | Complete {
     if (this._none) {
       if (async) {
@@ -1197,15 +1224,17 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     const from: unknown = this.fromClause.value;
     const deferredFrom = from instanceof Relation && from._isDeferredDistinctPkSubquery();
     const cold = !isSchemaLoaded.call(this._model);
+    const awaiting = modelsAwaitingSchema(this);
     if (
       !cold &&
+      awaiting.length === 0 &&
       !deferredFrom &&
       !predicates.some((node) => node instanceof DeferredIdsNotIn || node instanceof DeferredIdsIn)
     ) {
       return;
     }
     return (async () => {
-      if (cold) await this._model.ensureSchemaLoaded();
+      await ensureSchemasLoaded(new Set(cold ? [this._model, ...awaiting] : awaiting));
       if (deferredFrom) {
         this._arel = null;
         this._fromLimitedIds = [from, await from._materializeDistinctPkIds()];

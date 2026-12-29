@@ -56,7 +56,7 @@ describe("InstallationIntegrationTest", { timeout: 120_000 }, () => {
 
     expect(t.lastResponse().status).toBe(500);
     expect(t.lastResponse().body).toMatch(
-      "To resolve this issue run: bin/trails action_text:install",
+      "To resolve this issue run: bin/trails action-text:install",
     );
   });
 });

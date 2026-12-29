@@ -3,7 +3,6 @@ import { ConnectionHandler } from "../../../lib/connection-adapters/abstract/con
 import { HashConfig } from "../../../lib/database-configurations/hash-config.js";
 import { Base } from "../../../lib/base.js";
 import { AdapterNotFound } from "../../../lib/errors.js";
-import { ambientPoolConfiguration } from "../../support/test-adapter.js";
 import { getEnv } from "@blazetrails/activesupport";
 import { assertNotDeprecated } from "@blazetrails/activesupport/testing/deprecation";
 import { assertNothingRaised } from "@blazetrails/activesupport/testing/assertions";
@@ -45,9 +44,8 @@ describe("ConnectionHandlerTest", () => {
   });
 
   const setupPool = async () => {
-    pool = await handler.establishConnection(
-      new HashConfig("arunit", "primary", ambientPoolConfiguration()),
-    );
+    const dbConfig = Base.configurations().configsFor({ envName: "arunit", name: "primary" })!;
+    pool = await handler.establishConnection(dbConfig);
   };
 
   it("default env fall back to default env when trails env or rack env is empty string", async () => {
@@ -129,7 +127,7 @@ describe("ConnectionHandlerTest", () => {
       role: "also_writing",
       shard: "one",
     });
-    expect(() => setupSharedConnectionPool(localHandler)).toThrow(/poolConfig.*null/);
+    expect(() => setupSharedConnectionPool(localHandler)).toThrow(/poolConfig.*nil/);
   });
 
   it("fixtures dont raise if theres no writing pool config", async () => {

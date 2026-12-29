@@ -2,6 +2,7 @@ import type { AbstractAdapter as DatabaseAdapter } from "../../abstract-adapter.
 import { ConnectionTimeoutError } from "../../../errors.js";
 import { include, type Included } from "@blazetrails/activesupport";
 import { aryDelete } from "@blazetrails/ruby-compat/array";
+import { monitorWaitForCond, monSynchronize } from "@blazetrails/ruby-compat/monitor";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 
@@ -18,13 +19,20 @@ interface Cond {
 
 class ConditionVariable implements Cond {
   private _waiters: Waiter[] = [];
+  private _lock: object | null;
+
+  constructor(lock: object | null) {
+    this._lock = lock;
+  }
 
   wait(timeout: number): Promise<void> {
-    return new Promise((resolve) => {
-      const waiter: Waiter = { resolve, timer: null };
-      waiter.timer = setTimeout(() => this._wake(waiter), Math.max(timeout, 0) * 1000);
-      this._waiters.push(waiter);
-    });
+    const wait = () =>
+      new Promise<void>((resolve) => {
+        const waiter: Waiter = { resolve, timer: null };
+        waiter.timer = setTimeout(() => this._wake(waiter), Math.max(timeout, 0) * 1000);
+        this._waiters.push(waiter);
+      });
+    return this._lock ? monitorWaitForCond.call(this._lock, wait) : wait();
   }
 
   signal(): void {
@@ -50,12 +58,13 @@ class ConditionVariable implements Cond {
 }
 
 export class BiasedConditionVariable implements Cond {
-  private _realCond = new ConditionVariable();
+  private _realCond: Cond;
   private _otherCond: Cond;
   private _preferredThread: unknown;
   private _numWaitingOnRealCond = 0;
 
-  constructor(_lock: unknown, otherCond: Cond, preferredThread: unknown) {
+  constructor(lock: object | null, otherCond: Cond, preferredThread: unknown) {
+    this._realCond = new ConditionVariable(lock);
     this._otherCond = otherCond;
     this._preferredThread = preferredThread;
   }
@@ -95,7 +104,7 @@ export class BiasedConditionVariable implements Cond {
 
 interface BiasableQueueHost {
   /** @internal */
-  _lock?: unknown;
+  _lock: object | null;
   /** @internal */
   _cond: Cond;
 }
@@ -122,13 +131,13 @@ export const BiasableQueue = {
 
 export class Queue {
   private _queue: DatabaseAdapter[] = [];
-  protected _lock?: unknown;
+  protected _lock: object | null;
   protected _cond: Cond;
   private _numWaiting = 0;
 
-  constructor(lock?: unknown) {
+  constructor(lock: object | null = null) {
     this._lock = lock;
-    this._cond = new ConditionVariable();
+    this._cond = new ConditionVariable(lock);
   }
 
   isAnyWaiting(): boolean {
@@ -178,7 +187,10 @@ export class Queue {
   poll(): DatabaseAdapter | undefined;
   poll(timeout: number): Promise<DatabaseAdapter> | DatabaseAdapter;
   poll(timeout?: number): Promise<DatabaseAdapter> | DatabaseAdapter | undefined {
-    return synchronize(this, () => this.internalPoll(timeout));
+    if (timeout == null || this._lock === null) return this.internalPoll(timeout);
+    return monSynchronize.call(this._lock, () =>
+      this.internalPoll(timeout),
+    ) as Promise<DatabaseAdapter>;
   }
 
   protected internalPoll(timeout?: number): Promise<DatabaseAdapter> | DatabaseAdapter | undefined {
@@ -236,6 +248,7 @@ export class Queue {
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ConnectionLeasingQueue extends Included<typeof BiasableQueue> {}
 export class ConnectionLeasingQueue extends Queue {
+  /** @inventedArm if — PERMANENT */
   protected override internalPoll(
     timeout?: number,
   ): Promise<DatabaseAdapter> | DatabaseAdapter | undefined {

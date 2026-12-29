@@ -20,6 +20,7 @@ describe("Database", () => {
   it("each adapter exposes packages, service, feature, volume", () => {
     const pg = new PostgreSQL();
     expect(pg.gem()).toEqual(["pg", "^8.19.0"]);
+    expect(pg.trailsPackage).toBe("@blazetrails/pg");
     expect(pg.basePackage).toBe("postgresql-client");
     expect(pg.port).toBe(5432);
     expect(pg.service?.image).toBe("postgres:16.1");
@@ -31,11 +32,13 @@ describe("Database", () => {
     expect(sl.buildPackage).toBeUndefined();
     expect(sl.volume).toBeUndefined();
     expect(sl.gem()[0]).toBe("better-sqlite3");
+    expect(sl.trailsPackage).toBe("@blazetrails/sqlite3");
   });
 
   it("mariadb variant overrides name and service", () => {
     expect(new MariaDBMySQL2().name).toBe("mariadb");
     expect(new MariaDBMySQL2().service?.image).toBe("mariadb:10.5");
     expect(new MariaDBMySQL2().gem()[0]).toBe("mysql2");
+    expect(new MariaDBMySQL2().trailsPackage).toBe("@blazetrails/mysql2");
   });
 });

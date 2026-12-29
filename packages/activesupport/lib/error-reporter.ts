@@ -1,6 +1,12 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { excBacktraceLocations } from "@blazetrails/ruby-compat/backtrace-location";
-import { rbInspect, rbObjRespondTo, rbProcCall } from "@blazetrails/ruby-compat/object";
+import {
+  rbInspect,
+  rbModName,
+  rbObjClass,
+  rbObjRespondTo,
+  rbProcCall,
+} from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ExecutionContext } from "./execution-context.js";
 import { IsolatedExecutionState } from "./isolated-execution-state.js";
@@ -128,9 +134,10 @@ export class ErrorReporter {
 
     if (this.debugMode) {
       this.ensureBacktrace(error);
-      const unexpected = new ErrorReporter.UnexpectedError(`${error.name}: ${error.message}`, {
-        cause: error,
-      });
+      const unexpected = new ErrorReporter.UnexpectedError(
+        `${rbModName(rbObjClass(error))}: ${error.message}`,
+        { cause: error },
+      );
       unexpected.stack = error.stack;
       throw unexpected;
     } else {

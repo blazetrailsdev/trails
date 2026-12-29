@@ -1,7 +1,7 @@
 import type {
   SchemaDefinition,
   SchemaStatement,
-} from "../../activerecord-cli/lib/tsc-wrapper/schema-ts-parser.js";
+} from "@blazetrails/activerecord-cli/schema-ts-parser";
 import type { FileResult, ItemResult, RubyFile } from "./app-compare.js";
 import { snakeToCamel } from "./conventions.js";
 import { DATABASE_YML, dumpDatabase, isSchemaFile } from "./databases.js";
@@ -432,6 +432,19 @@ export async function missingMigrations(
   return missing.map(({ rubyFile }) => ({ rubyFile, tsFile: migrationTsFile(app, rubyFile) }));
 }
 
+function parseDefinition(
+  parser: Awaited<ReturnType<typeof loadSchemaTsParser>>,
+  source: string,
+  file: string,
+): SchemaDefinition | null {
+  try {
+    return parser.parseSchemaDefinition(source, file);
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new ParityError(error.message);
+    throw error;
+  }
+}
+
 async function compareDump(
   app: SchemaApp,
   rubyFile: string,
@@ -453,7 +466,7 @@ async function compareDump(
     const parser = await load(loadSchemaTsParser(), "@blazetrails/activerecord-cli");
     const sources = { [tsFile]: await File.readAsync(file) };
     const parsed = await cache.fetch(await schemaTsParserSource(), sources, () => ({
-      [tsFile]: parser.parseSchemaDefinition(sources[tsFile], file),
+      [tsFile]: parseDefinition(parser, sources[tsFile], tsFile),
     }));
     port = parsed[tsFile];
     if (!port) throw new ParityError(`${tsFile} has no Schema.define block`);

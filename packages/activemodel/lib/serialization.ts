@@ -1,7 +1,7 @@
-import { asJson, indexWith, isBlank } from "@blazetrails/activesupport";
+import { asJson, indexWith, isBlank, isPlainObject } from "@blazetrails/activesupport";
 import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
-import { rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
+import { rbModAncestors, rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
 import { camelized, rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import { NoMethodError, RuntimeError } from "./attribute-assignment.js";
@@ -124,6 +124,32 @@ export interface SerializeOptions {
 }
 
 export function readAttributeForSerialization(this: SerializationRecord, key: string): unknown {
+  const record = this as {
+    _attributes?: { isKey?(name: string): boolean };
+    attribute?(name: string): unknown;
+  };
+  if (
+    record._attributes?.isKey?.(key) &&
+    key in this &&
+    !Object.hasOwn(this, key) &&
+    !(key in Object.prototype)
+  ) {
+    let link = Object.getPrototypeOf(this) as object;
+    while (!Object.hasOwn(link, key)) link = Object.getPrototypeOf(link) as object;
+    if (typeof Object.getOwnPropertyDescriptor(link, key)!.value === "function") {
+      const { owner } = rbModInstanceMethod(this.constructor as never, key);
+      const ancestors = rbModAncestors(this.constructor as never);
+      const generated = ancestors
+        .filter((klass) => Object.hasOwn(klass, "_generatedAttributeMethods"))
+        .map(
+          (klass) => (klass as { _generatedAttributeMethods: object })._generatedAttributeMethods,
+        )
+        .find((mod) => isPlainObject(mod) && Object.hasOwn(mod, `${key}=`));
+      if (generated && ancestors.indexOf(generated) < ancestors.indexOf(owner)) {
+        return record.attribute!(key);
+      }
+    }
+  }
   return rbFSend(this, key);
 }
 
@@ -137,15 +163,7 @@ export function serializableAttributes(
   this: SerializationRecord,
   attributeNames: readonly string[],
 ): Record<string, unknown> {
-  const readable = attributeNames.filter((n) => {
-    if (Object.hasOwn(this, n) || !(n in this) || n in Object.prototype) return true;
-    let link = Object.getPrototypeOf(this) as object;
-    while (!Object.hasOwn(link, n)) link = Object.getPrototypeOf(link) as object;
-    if (typeof Object.getOwnPropertyDescriptor(link, n)!.value !== "function") return true;
-    const { owner } = rbModInstanceMethod(this.constructor as never, n);
-    return typeof owner === "function" && this instanceof owner;
-  });
-  return indexWith(readable, (n) => this.readAttributeForSerialization(n));
+  return indexWith(attributeNames, (n) => this.readAttributeForSerialization(n));
 }
 
 /** @internal */
