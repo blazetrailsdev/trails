@@ -38,6 +38,6 @@ declare module "@blazetrails/activerecord" {
   interface RelationClassMethods {
     ofKind(this: { _take?: UiAction | null }, kind: string): ReturnType<typeof UiAction.ofKind>;
     latest(this: { _take?: UiAction | null }): Promise<UiAction | null>;
-    sorted<__Record extends UiAction, T extends typeof UiAction = (typeof UiAction & (new (attributes?: any) => __Record)) extends ((infer T extends typeof UiAction)) ? T : never>(this: { _take?: __Record | null }, direction?: Parameters<typeof UiAction.sorted<T>>[0]): Relation<InstanceType<T>>;
+    sorted<__Record extends UiAction, T extends typeof UiAction = (typeof UiAction & (new (attributes?: any) => __Record) & { prototype: __Record }) extends ((infer T extends typeof UiAction)) ? T : never>(this: { _take?: __Record | null }, direction?: Parameters<typeof UiAction.sorted<T>>[0]): Relation<InstanceType<T>>;
   }
 }

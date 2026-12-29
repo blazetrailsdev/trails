@@ -40,9 +40,8 @@ export function kernelFloat(
   if (!exception) {
     try {
       return kernelFloat(val);
-    } catch (e) {
-      if (e instanceof ArgumentError || e instanceof TypeError) return null;
-      throw e;
+    } catch {
+      return null;
     }
   }
   if (typeof val === "number") return val;

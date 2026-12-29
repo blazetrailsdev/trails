@@ -3,6 +3,10 @@ import type { Float } from "@blazetrails/ruby-compat/numeric";
 import { Author } from "./models/author.js";
 import { Post } from "./models/post.js";
 
+interface OptionalFilter {
+  name?: string;
+}
+
 interface AuthorFilter {
   name: string;
   created_at?: string;
@@ -13,6 +17,7 @@ export function accepted(
   params: Record<string, unknown>,
   filter: AuthorFilter,
   optional: { name: string } | undefined,
+  partial: OptionalFilter,
 ): Relation<Post>[] {
   return [
     Post.order({ created_at: "desc", id: "asc" }),
@@ -24,6 +29,7 @@ export function accepted(
     Post.joins("author").where({ authors: { name: "dean" }, "posts.title": "x" }),
     Post.joins("author").where({ authors: filter }),
     Post.joins("author").where({ authors: optional }),
+    Post.joins("author").where({ authors: partial }),
     Post.joins("author").where({ authors: params }),
     Post.where(params).where("title = ?", "x").where(["title = ?", "x"]),
     Post.where(new Map([[["id", "title"], [[1, "x"]]]])),
@@ -36,8 +42,16 @@ export function rejected(
   at: Temporal.Instant,
   range: Range<number>,
   float: Float,
+  params: { get(key: string): unknown },
 ): unknown[] {
   return [
+    Post.where({ author_id: params.get("author_id") }),
+    // @ts-expect-error the column is author_id
+    Post.where({ authorId: params.get("author_id") }),
+    // @ts-expect-error the column is created_at
+    Post.all().where({ createdAt: params.get("d") }),
+    // @ts-expect-error the column is created_at
+    Post.all().where({ createdAt: params.get("d")! }),
     // @ts-expect-error the column is created_at
     Post.order({ createdAt: "desc" }),
     // @ts-expect-error the column is created_at

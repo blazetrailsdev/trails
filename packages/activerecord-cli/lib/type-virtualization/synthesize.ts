@@ -924,7 +924,7 @@ function renderClassMethod(info: ClassInfo, name: string, m: ts.MethodDeclaratio
   let record = info.name;
   if (inferred !== undefined && inferred.names.size > 0) {
     record = "__Record";
-    const model = `typeof ${info.name} & (new (attributes?: any) => __Record)`;
+    const model = `typeof ${info.name} & (new (attributes?: any) => __Record) & { prototype: __Record }`;
     const constraint = (t: ts.TypeParameterDeclaration): string =>
       t.constraint ? ` extends ${text(t.constraint)}` : "";
     const [bound, free] = [true, false].map((isBound) =>

@@ -217,11 +217,13 @@ type IsTable<V> = 0 extends 1 & V
   ? true
   : [V] extends [never]
     ? false
-    : [V] extends [object]
-      ? [MethodName<V>] extends [never]
-        ? true
-        : false
-      : false;
+    : 1 extends V
+      ? false
+      : [V] extends [object]
+        ? [MethodName<V>] extends [never]
+          ? true
+          : false
+        : false;
 
 type MethodName<V> = {
   [K in keyof V]-?: unknown extends V[K]
