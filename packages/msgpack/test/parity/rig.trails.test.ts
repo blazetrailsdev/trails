@@ -6,7 +6,7 @@ import { parseOptions } from "../../parity/options.js";
 import { Oracle } from "../../parity/oracle.js";
 import { byteDiff, firstDifference, opcodeAt } from "../../parity/report.js";
 import { evaluate } from "../../parity/surfaces.js";
-import { children, float, int, str, sym, type Case, type Spec } from "../../parity/value-spec.js";
+import { children, int, str, sym, type Case, type Spec } from "../../parity/value-spec.js";
 
 const base64 = (hex: string): string => Buffer.from(hex, "hex").toString("base64");
 
@@ -165,8 +165,8 @@ describe("parity boundaries", () => {
           {
             t,
             v: [
-              [float("1.0"), uri],
-              [float("1.0"), decimal],
+              [pathname, uri],
+              [pathname, decimal],
             ],
           },
           [uri, decimal],
