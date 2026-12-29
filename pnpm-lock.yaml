@@ -1513,6 +1513,9 @@ importers:
       typescript:
         specifier: 7.1.1-rc
         version: 7.1.1-rc(patch_hash=b0cc6a53462839f5c736431a258a457856e53bab9673c27767d9ab62eda7da47)
+      typescript-5:
+        specifier: npm:typescript@5.9.3
+        version: typescript@5.9.3
     devDependencies:
       '@blazetrails/state-machines':
         specifier: workspace:*
@@ -1526,9 +1529,6 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
-      typescript-5:
-        specifier: npm:typescript@5.9.3
-        version: typescript@5.9.3
 
   packages/activestorage:
     dependencies:
@@ -1623,6 +1623,9 @@ importers:
       tinyglobby:
         specifier: ^0.2.16
         version: 0.2.17
+      vitest:
+        specifier: ^5.0.0
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@29.1.1(@noble/hashes@2.5.1))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1))
     devDependencies:
       '@blazetrails/dalli':
         specifier: workspace:*
@@ -3445,6 +3448,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@types/openid':
+        specifier: 2.0.5
+        version: 2.0.5
       openid:
         specifier: 2.0.19
         version: 2.0.19(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
@@ -3458,9 +3464,6 @@ importers:
       '@blazetrails/vitest-matchers':
         specifier: workspace:*
         version: link:../vitest-matchers
-      '@types/openid':
-        specifier: 2.0.5
-        version: 2.0.5
 
   packages/omniauth-openid-connect:
     dependencies:
@@ -3763,6 +3766,9 @@ importers:
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../ruby-compat
+      '@types/pg':
+        specifier: ^8.18.0
+        version: 8.23.1
       pg:
         specifier: ^8.19.0
         version: 8.23.1
@@ -5040,6 +5046,9 @@ importers:
       '@blazetrails/actionpack':
         specifier: workspace:*
         version: link:../actionpack
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
@@ -5056,9 +5065,6 @@ importers:
         specifier: workspace:*
         version: link:../vite-assets
     devDependencies:
-      '@blazetrails/actionview':
-        specifier: workspace:*
-        version: link:../actionview
       '@blazetrails/rack':
         specifier: workspace:*
         version: link:../rack

@@ -249,6 +249,8 @@ jobs:
         run: pnpm tsx scripts/package-size/measure.ts
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
         run: pnpm tsx scripts/package-size/bundle-smoke.ts
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
+        run: pnpm tsx scripts/package-size/consumer-types.ts
       # RFC 0192: boot-graph per-package loaded/shipped table on the
       # serverless-lambda example; fails on a ruby-compat rise or a stale scc-map.
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
@@ -924,6 +926,7 @@ jobs:
           scripts/package-size/measure.test.ts
           scripts/package-size/side-effects.test.ts
           scripts/package-size/optional-peers-dts.test.ts
+          scripts/package-size/consumer-types.test.ts
           scripts/require-canonical-rebuild-directives.test.ts
           scripts/boot-graph-marks.test.ts
           scripts/ruby-compat-leaf.test.ts

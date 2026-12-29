@@ -357,7 +357,8 @@
     "@blazetrails/msgpack": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/rack": "workspace:*",
-    "@blazetrails/redis": "workspace:*"
+    "@blazetrails/redis": "workspace:*",
+    "vitest": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "@blazetrails/dalli": {
@@ -379,6 +380,9 @@
       "optional": true
     },
     "@blazetrails/redis": {
+      "optional": true
+    },
+    "vitest": {
       "optional": true
     }
   },

@@ -18,7 +18,11 @@ type EventLoop = ConstructorParameters<typeof Stream>[0];
 type DriverInstance = ReturnType<typeof Driver.http>;
 
 /** @noRailsEquivalent PERMANENT */
-export function driverRequest(env: Env): Parameters<typeof Driver.http>[0] {
+export function driverRequest(env: Env): {
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+} {
   const headers: Record<string, string> = {};
   for (const [key, value] of Object.entries(env)) {
     if (key.startsWith("HTTP_") || key === "CONTENT_TYPE" || key === "CONTENT_LENGTH") {
