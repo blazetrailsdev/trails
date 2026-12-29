@@ -125,6 +125,7 @@
     "@blazetrails/devise-passwordless": "workspace:*",
     "@blazetrails/devise-security": "workspace:*",
     "@blazetrails/devise-two-factor": "workspace:*",
+    "@blazetrails/aasm": "workspace:*",
     "@blazetrails/discard": "workspace:*",
     "@blazetrails/email-validator": "workspace:*",
     "@blazetrails/jwt": "workspace:*",

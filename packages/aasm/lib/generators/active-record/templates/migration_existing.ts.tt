@@ -1,0 +1,11 @@
+import { Migration } from "@blazetrails/activerecord";
+<% const adapterType = this.adapterType(); -%>
+<% if (adapterType) { -%>
+import type { <%= adapterType[0] %> } from "@blazetrails/activerecord/connection-adapters/<%= adapterType[1] %>.js";
+<% } -%>
+
+export class Add<%= ActiveSupport.Inflector.camelize(this.columnName) %>To<%= ActiveSupport.Inflector.camelize(this.tableName()) %> extends Migration.get<%= adapterType ? `<${adapterType[0]}>` : "" %>(<%= new Number(ActiveRecord.Migration.currentVersion()) %>) {
+  async change()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
+    await this.addColumn("<%= this.tableName() %>", "<%= this.columnName %>", "string");
+  }
+}

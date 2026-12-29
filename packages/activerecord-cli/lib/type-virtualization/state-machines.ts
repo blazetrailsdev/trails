@@ -2,6 +2,7 @@ import type * as ts from "./ts-ast.js";
 import {
   ANY_STATE_MACHINE,
   walk,
+  type AasmCall,
   type AssociationCall,
   type ClassInfo,
   type StateMachineCall,
@@ -11,6 +12,7 @@ import {
 export interface InheritedStateMachines {
   machines: readonly StateMachineCall[];
   staticMembers: readonly string[];
+  aasm?: readonly AasmCall[];
   reflections?: readonly Reflection[];
   ancestors?: readonly SkippingAncestor[];
 }
@@ -70,6 +72,10 @@ export function inheritStateMachines(
       },
       ...(inherited?.ancestors ?? []),
     ],
+    aasm: [
+      ...(inherited?.aasm ?? []),
+      ...info.calls.filter((call): call is AasmCall => call.kind === "aasm"),
+    ],
   };
 }
 
@@ -79,7 +85,8 @@ export function isAssociationCall(call: ClassInfo["calls"][number]): call is Ass
 }
 
 /** @noRailsEquivalent PERMANENT */
-export const INHERITED_DECLARATION = /stateMachine|through|skipTimeZoneConversionForAttributes/;
+export const INHERITED_DECLARATION =
+  /stateMachine|aasm|through|skipTimeZoneConversionForAttributes/;
 
 export type StateMachineClasses = ReadonlyMap<string, InheritedStateMachines>;
 
@@ -126,6 +133,7 @@ export function inheritedStateMachines(
     const chain = {
       machines: [...above.machines, ...own.machines],
       staticMembers: [...above.staticMembers, ...own.staticMembers],
+      aasm: [...(above.aasm ?? []), ...(own.aasm ?? [])],
       reflections: [...(own.reflections ?? []), ...(above.reflections ?? [])],
       ancestors: [...(own.ancestors ?? []), ...(above.ancestors ?? [])],
     };
@@ -140,7 +148,8 @@ export function inheritedStateMachines(
     const skips = [...(ownOf(key)?.ancestors ?? []), ...ancestors].some(
       (klass) => klass.skipTimeZoneConversionForAttributes,
     );
-    if (chain.machines.length > 0) inherited.set(key, { ...chain, reflections });
+    if (chain.machines.length + (chain.aasm?.length ?? 0) > 0)
+      inherited.set(key, { ...chain, reflections });
     else if (reflections.length > 0 || skips)
       inherited.set(key, { machines: [], staticMembers: [], reflections, ancestors });
   }

@@ -199,15 +199,15 @@ describe("package sources and marks", () => {
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [
     INLINED_FROM_PACKAGES,
-    "arel csshttprequest diagram discard ember-cli-trails ember-cli-trails-assets flipper html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
+    "aasm arel csshttprequest diagram discard ember-cli-trails ember-cli-trails-assets flipper html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
   ],
   testGates: [
     GATE_ENFORCED_PACKAGES,
-    "activerecord diagram discard ember-cli-trails ember-cli-trails-assets html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
+    "aasm activerecord diagram discard ember-cli-trails ember-cli-trails-assets html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
   ],
   armThrow: [
     ARM_THROW,
-    `abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
+    `aasm abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
      actionview activemodel activerecord activerecord-test-support activesupport arel
      auth-sanitizer bcrypt connection-pool controller-testing crass csshttprequest dalli
      devise devise-i18n devise-invitable devise-passwordless devise-security
@@ -224,7 +224,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
   ],
   paramNames: [
     PARAM_NAMES,
-    `abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
+    `aasm abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
      activerecord activesupport arel bcrypt builder chronic connection-pool csshttprequest
      diagram did-you-mean discard ember-cli-trails ember-cli-trails-assets et-orbi flipper
      fugit globalid html-page inertia kaminari kredis listen marcel mini-magick
@@ -236,7 +236,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
   ],
   extraSurface: [
     GATED_PACKAGES,
-    `abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
+    `aasm abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
      actionview activemodel activerecord arel auth-sanitizer autolink bcrypt builder
      chronic connection-pool controller-testing crass csshttprequest dalli devise
      devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor
@@ -254,7 +254,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
   ],
   inlinedFromTags: [
     MISSING_TAG_PACKAGES,
-    `actioncable actioncontroller actiondispatch actionview activejob activerecord
+    `aasm actioncable actioncontroller actiondispatch actionview activejob activerecord
      activesupport auth-sanitizer connection-pool controller-testing crass csshttprequest
      dalli devise devise-i18n devise-invitable devise-passwordless devise-security
      devise-two-factor diagram discard email-validator ember-cli-trails

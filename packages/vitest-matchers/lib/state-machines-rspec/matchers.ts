@@ -28,8 +28,14 @@ export interface StateMachineMatchers<R = unknown> {
 }
 
 declare module "vitest" {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, unused-imports/no-unused-vars
-  interface Matchers<R, T> extends StateMachineMatchers<R> {}
+  // eslint-disable-next-line unused-imports/no-unused-vars
+  interface Matchers<R, T> extends Omit<
+    StateMachineMatchers<R>,
+    "toHaveState" | "toTransitionFrom"
+  > {
+    toHaveState(...states: StateArgs): R;
+    toTransitionFrom(...values: TransitionArgs): Promise<R>;
+  }
 }
 
 interface MatcherResult {

@@ -19,6 +19,7 @@ import {
   type EnumCall,
   type AliasAttributeCall,
   type StateMachineCall,
+  type AasmCall,
 } from "./walker.js";
 import {
   ownStateMachines,
@@ -33,6 +34,8 @@ const AR_IMPORT = `import("@blazetrails/activerecord")`;
 const AS_IMPORT = `import("@blazetrails/activestorage")`;
 export const STATE_MACHINE_METHODS = "__TrailsStateMachineMethods";
 const SM_IMPORT = `import("@blazetrails/state-machines")`;
+export const AASM_METHODS = "__TrailsAASMMethods";
+const AASM_IMPORT = `import("@blazetrails/aasm")`;
 const RICH_TEXT = `import("@blazetrails/actiontext/rich-text.js").RichText`;
 
 export type SchemaColumnValue =
@@ -164,6 +167,10 @@ export function synthesizeDeclares(
       if (!declaredStaticNames.has(line.declaredName)) emit(line);
     }
   }
+  const aasmMachines = aasmMachinesOf(info, opts.inheritedStateMachines?.aasm);
+  for (const line of aasmMachines.flatMap((machine) => renderAasmClassMethods(info, machine))) {
+    if (!declaredStaticNames.has(line.declaredName)) emit(line);
+  }
   for (const line of renderSchemaColumnDeclares(info, synthesizedInstanceNames, opts)) {
     emit(line);
   }
@@ -210,6 +217,12 @@ export function synthesizeDeclares(
   const heritage = generated.map((m) => stateMachineHeritage(m, declaredNames, opts.superName));
   for (const machine of generated) {
     interfaceLines.push(...stateMachineParameterLines(machine, declaredNames, opts.superName));
+  }
+  if (!info.hasAasmMethods) {
+    for (const machine of aasmMachines) {
+      if (machine.states.length + machine.events.length === 0) continue;
+      heritage.push(omitting(aasmMethodsType(machine), declaredNames, opts.superName));
+    }
   }
   const classMethodLines = [...info.classMethods].flatMap(([name, declarations]) => {
     const overloads = declarations.filter((m) => m.body === undefined);
@@ -280,12 +293,54 @@ function stateMachineHeritage(
   declaredNames: ReadonlySet<string>,
   superName: string | undefined,
 ): string {
+  return omitting(stateMachineMethodsType(machine), declaredNames, superName);
+}
+
+function omitting(
+  methods: string,
+  declaredNames: ReadonlySet<string>,
+  superName: string | undefined,
+): string {
   const omitted = [
     ...(superName === undefined ? [] : [`keyof InstanceType<typeof ${superName}>`]),
     ...[...declaredNames].map((name) => JSON.stringify(name)),
   ];
-  const methods = stateMachineMethodsType(machine);
   return omitted.length > 0 ? `Omit<${methods}, ${omitted.join(" | ")}>` : methods;
+}
+
+function aasmMachinesOf(info: ClassInfo, inherited: readonly AasmCall[] = []): AasmCall[] {
+  const machines = new Map<string, AasmCall>();
+  const settings = new Map<string, Pick<AasmCall, "namespace" | "createScopes" | "unread">>();
+  const configure = (call: AasmCall): void => {
+    const above = settings.get(call.name);
+    settings.set(call.name, {
+      namespace: call.namespace ?? above?.namespace,
+      createScopes: call.createScopes && above?.createScopes !== false,
+      unread: call.unread || above?.unread === true,
+    });
+  };
+  for (const call of inherited) configure(call);
+  for (const call of info.calls) {
+    if (call.kind !== "aasm") continue;
+    configure(call);
+    const own = machines.get(call.name);
+    machines.set(call.name, {
+      ...call,
+      ...settings.get(call.name)!,
+      states: [...new Set([...(own?.states ?? []), ...call.states])],
+      events: [...new Set([...(own?.events ?? []), ...call.events])],
+    });
+  }
+  return [...machines.values()].filter((machine) => !machine.unread);
+}
+
+function aasmMethodsType(machine: AasmCall): string {
+  const shape = [
+    ...(machine.namespace === undefined ? [] : [`namespace: ${JSON.stringify(machine.namespace)}`]),
+    `state: ${literalUnion(machine.states)}`,
+    `event: ${literalUnion(machine.events)}`,
+  ].join("; ");
+  return `${AASM_METHODS}<{ ${shape} }>`;
 }
 
 function stateMachineParameterLines(
@@ -632,7 +687,142 @@ function renderCall(
       return [];
     case "stateMachine":
       return renderStateMachine(info, call);
+    case "aasm":
+      if (info.calls.find((c) => c.kind === "aasm") !== call) return [];
+      return [line(`declare static aasm: ${AASM_IMPORT}.AASMClass["aasm"];`, "aasm", true)];
   }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export const CLASS_METHODS: ReadonlySet<string> = new Set(
+  `
+  abstractClass acceptsNestedAttributesFor adapterClass afterCommit afterCreate
+  afterCreateCommit afterDestroy afterDestroyCommit afterFind afterInitialize afterRollback
+  afterSave afterSaveCommit afterTouch afterUpdate afterUpdateCommit afterValidation
+  aggregateReflections aliasAttribute aliasAttributeMethodDefinition aliasesByAttributeName all
+  allTimestampAttributesInModel allocate and annotate appendToConnectedToStack
+  applyPendingAttributeModifications arelTable aroundCreate aroundDestroy aroundSave
+  aroundUpdate assertValidEnumDefinitionValues assertValidEnumOptions asyncAverage asyncCount
+  asyncCountBySql asyncFindBySql asyncIds asyncMaximum asyncMinimum asyncPick asyncPluck
+  asyncSum asynchronousQueriesSession asynchronousQueriesTracker attrReadonly attribute
+  attributeAlias attributeAliases attributeMethodAffix attributeMethodPatterns
+  attributeMethodPatternsCache attributeMethodPatternsMatching attributeMethodPrefix
+  attributeMethodSuffix attributeNames attributeTypes attributesBuilder attributesForInspect
+  authenticateBy automaticScopeInversing automaticallyInvertPluralAssociations average baseClass
+  beforeCommit beforeCreate beforeDestroy beforeSave beforeUpdate beforeValidation belongsTo
+  belongsToRequiredByDefault benchmark build buildExplainClause buildMangledName cache
+  cacheTimestampFormat cacheVersioning cachedFindByStatement calculate clearCacheBang
+  clearQueryCachesForCurrentThread clearValidatorsBang collectingQueriesForExplain
+  collectionCacheKey collectionCacheVersioning columnDefaults columnForAttribute columnNames
+  columns columnsHash combineSignedIdPurposes composedOf computeType configurations connectedTo
+  connectedToAllShards connectedToMany connectingTo connection connectionClass
+  connectionClassForSelf connectionDbConfig connectionHandler connectionPool
+  connectionSpecificationName connectsTo contentColumns count countBySql
+  counterCachedAssociationNames create createBang createOrFindBy createOrFindByBang createWith
+  currentPreventingWrites currentRole currentScope currentShard currentTimeFromProperTimezone
+  currentTransaction decorateAttributes decrementCounter defaultColumnSerializer
+  defaultConnectionHandler defaultExtensions defaultRole defaultScope defaultScopeOverride
+  defaultScoped defaultScopes defaultShard defineAttribute defineAttributeMethod
+  defineAttributeMethodPattern defineAttributeMethods defineCall defineCallbacks
+  defineDelegatedTypeMethods defineMethodAttribute defineModelCallbacks defineProxyCall
+  definedEnums delegatedType delete deleteAll deleteBy descendants destroy destroyAll
+  destroyAssociationAsyncBatchSize destroyAssociationAsyncJob destroyBy detectEnumConflictBang
+  detectNegativeEnumConditionsBang deterministicEncryptedAttributes disallowRawSqlBang
+  discriminateClassForRecord distinct dup eagerLoad eagerlyGenerateAliasAttributeMethods
+  encryptedAttributes encrypts ensureSchemaLoaded enum enumerateColumnsInSelectStatements
+  establishConnection except excluding execExplain extending extractAssociated fifth fifthBang
+  filterAttributes find findBy findByBang findBySql findByTokenFor findByTokenForBang findEach
+  findInBatches findOrCreateBy findOrCreateByBang findOrInitializeBy findSigned findSignedBang
+  findSoleBy findStiClass first firstBang firstOrCreate firstOrCreateBang firstOrInitialize
+  fortyTwo fortyTwoBang fourth fourthBang from fullTableNamePrefix fullTableNameSuffix
+  generateAliasAttributeMethods generateAliasAttributes generateAssociationWriter
+  generateRelationMethod generateUniqueSecureToken generatedAssociationMethods
+  generatedAttributeMethods generatedRelationMethods generatedTokenVerifier generatesTokenFor
+  getCallbacks getPrimaryKey globalCurrentScope group hasAndBelongsToMany hasAttribute hasMany
+  hasManyInversing hasOne hasSecurePassword hasSecureToken having hookAttributeType
+  humanAttributeName ids ignoredColumns immutableStringsByDefault implicitOrderColumn inBatches
+  inOrderOf includeRootInJson includes incrementCounter inheritanceColumn initializeClone
+  initializeFindByCache initializeGeneratedModules insert insertAll insertAllBang insertBang
+  inspect inspectionFilter instantiate instantiateInstanceOf internalMetadataTableName
+  invertWhere isAbstractClass isAggregateReflections isAny isApplicationRecordClass
+  isAttributeAlias isAttributeAliases isAttributeMethod isAttributeMethodPatterns
+  isAttributeMethodsGenerated isAttributesForInspect isAutomaticScopeInversing
+  isAutomaticallyInvertPluralAssociations isBaseClass isBelongsToRequiredByDefault
+  isCacheTimestampFormat isCacheVersioning isCollectionCacheVersioning isCompositePrimaryKey
+  isConnected isConnectedTo isConnectionClass isCounterCacheColumn
+  isCounterCachedAssociationNames isDangerousAttributeMethod isDefaultColumnSerializer
+  isDefaultConnectionHandler isDefaultRole isDefaultShard isDefinedEnums
+  isDescendsFromActiveRecord isEncryptedAttributes isEnumerateColumnsInSelectStatements isExists
+  isFinderNeedsTypeCondition isHasManyInversing isImmutableStringsByDefault
+  isImplicitOrderColumn isIncludeRootInJson isInstanceMethodAlreadyImplemented
+  isInternalMetadataTableName isLockOptimistically isLogger isMany isNestedAttributesOptions
+  isNone isNormalizedAttributes isOne isParamDelimiter isPartialInserts isPartialUpdates
+  isPluralizeTableNames isPrefetchPrimaryKey isPrimaryClass isPrimaryKeyPrefixType
+  isReadonlyAttribute isRecordTimestamps isRunCommitCallbacksOnFirstSavedInstancesInTransaction
+  isSchemaMigrationsTableName isScopeAttributes isShardSelector isShardSwappingProhibited
+  isSharded isSignedIdVerifierSecret isSkipTimeZoneConversionForAttributes isStoreFullClassName
+  isStoreFullStiClass isStrictLoadingByDefault isStrictLoadingMode isTableNamePrefix
+  isTableNameSuffix isTimeZoneAwareAttributes isTimeZoneAwareTypes joins last lastBang
+  leaseConnection leftJoins leftOuterJoins length limit loadSchema loadSchemaBang
+  loadSchemaFromAdapter localStoredAttributes lock lockOptimistically lockingColumn
+  lockingEnabled logger lookupAncestors maximum merge methodMissing minimum modelName name
+  nestedAttributesOptions new nextSequenceValue noTouching none normalizeValueFor
+  normalizedAttributes normalizedReflections normalizes offset only onlyColumns optimizerHints
+  or order paramDelimiter partialInserts partialUpdates pendingAttributeModifications pick pluck
+  pluralizeTableNames polymorphicClassFor polymorphicName poolTransactionIsolationLevel
+  predicateBuilder predicateForValidationContext preload primaryAbstractClass primaryKey
+  primaryKeyPrefixType prohibitShardSwapping protectedEnvironments prototype queryConstraints
+  queryConstraintsList quotedPrimaryKey quotedTableName raiseConflictError readonly
+  readonlyAttributes recordTimestamps references reflectOnAggregation reflectOnAllAggregations
+  reflectOnAllAssociations reflectOnAllAutosaveAssociations reflectOnAssociation reflections
+  regroup relation releaseConnection reloadSchemaFromCache removeConnection renderBind reorder
+  reselect resetCallbacks resetColumnInformation resetCounters resetDefaultAttributes
+  resetDefaultAttributesBang resetPrimaryKey resetSequenceName resetTableName
+  resolveAttributeName resolveConfigForConnection resolveTypeName respondToMissing
+  retrieveConnection rewhere runCommitCallbacksOnFirstSavedInstancesInTransaction sanitizeSql
+  sanitizeSqlArray sanitizeSqlForAssignment sanitizeSqlForConditions sanitizeSqlForOrder
+  sanitizeSqlHashForAssignment sanitizeSqlLike schemaCache schemaMigrationsTableName scope
+  scopeAttributes scopeForAssociation scopeRegistry second secondBang secondToLast
+  secondToLastBang select sequenceName serialize setCallback setCallbacks setCurrentScope
+  setDefineMethodAttribute setGlobalCurrentScope shardKeys shardSelector signedIdVerifier
+  signedIdVerifierSecret skipCallback skipTimeZoneConversionForAttributes sole
+  sourceAttributeFromPreservedAttribute stiClassFor stiName store storeAccessor
+  storeFullClassName storeFullStiClass storedAttributes strictLoading strictLoadingByDefault
+  strictLoadingMode subclassFromAttributes subclasses sum suppress symbolColumnToString
+  tableExists tableName tableNamePrefix tableNameSuffix take takeBang third thirdBang
+  thirdToLast thirdToLastBang timeZoneAwareAttributes timeZoneAwareTypes
+  timestampAttributesForCreate timestampAttributesForCreateInModel timestampAttributesForUpdate
+  timestampAttributesForUpdateInModel toParam tokenDefinitions touchAll touchAttributesWithTime
+  transaction typeCaster typeForAttribute uncached undefineAttributeMethods unscope unscoped
+  update updateAll updateBang updateCounters upsert upsertAll usingSingleTableInheritance
+  validate validates validatesAbsenceOf validatesAcceptanceOf validatesAssociated validatesBang
+  validatesComparisonOf validatesConfirmationOf validatesEach validatesExclusionOf
+  validatesFormatOf validatesInclusionOf validatesLengthOf validatesNumericalityOf
+  validatesPresenceOf validatesSizeOf validatesUniquenessOf validatesWith validators
+  validatorsOn where whilePreventingWrites with withConnection withPoolTransactionIsolationLevel
+  withRecursive withRoleAndShard without yamlEncoder
+`
+    .trim()
+    .split(/\s+/),
+);
+
+function renderAasmClassMethods(info: ClassInfo, machine: AasmCall): RenderedLine[] {
+  return machine.states.flatMap((state) => {
+    const { namespace } = machine;
+    const names = namespace === undefined ? [state] : [`${namespace}_${state}`, state];
+    const constant = `STATE_${names[0].toUpperCase()}`;
+    const scopes = names
+      .map((name) => camelized(name))
+      .filter((name) => machine.createScopes && !CLASS_METHODS.has(name));
+    return [
+      line(
+        `declare static readonly ${renderDeclaredMemberName(constant)}: ${JSON.stringify(state)};`,
+        constant,
+        true,
+      ),
+      ...scopes.map((name) => scopeLine(info, name, [])),
+    ];
+  });
 }
 
 function renderStateMachine(info: ClassInfo, call: StateMachineCall): RenderedLine[] {

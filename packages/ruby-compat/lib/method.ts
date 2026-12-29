@@ -393,6 +393,23 @@ export function rbIseqMinMaxArity(func: (...args: never[]) => unknown): [number,
 }
 
 /**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _constructorStart(src: string): number {
+  let depth = 0;
+  const token =
+    /\/\/[^\n]*|\/\*[^]*?\*\/|"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|`(?:\\[^]|[^`\\])*`|(?<=[(,=:[!&|?{};\n]\s*)\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/|[()[\]{}]|(?<![\w$.#])constructor(?=\s*\()/g;
+  for (const { 0: text, index } of src.matchAll(token)) {
+    if (text === "constructor") {
+      if (depth === 1) return index;
+    } else if ("([{".includes(text)) depth++;
+    else if (")]}".includes(text)) depth--;
+  }
+  return -1;
+}
+
+/**
  * `rb_iseq_parameters` (`vendor/ruby/v3.3.11/iseq.c:3334`): a `[type, name]`
  * pair per parameter, `:req`, `:opt`, `:rest`, `:key` or `:keyreq`, each a
  * Symbol, read here from the function's source. A trailing destructured object,
@@ -403,15 +420,24 @@ export function rbIseqMinMaxArity(func: (...args: never[]) => unknown): [number,
  * does. Any other destructured parameter has no name and answers its type
  * alone. A native or bound function has no source to read, so its `length`
  * required parameters stand for it, as `rb_unnamed_parameters`
- * (`vendor/ruby/v3.3.11/proc.c:1388`) does for a C function.
+ * (`vendor/ruby/v3.3.11/proc.c:1388`) does for a C function. A class answers
+ * its constructor's parameters, or its superclass's where it declares none.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbIseqParameters(
-  iseq: (...args: never[]) => unknown,
+  iseq: ((...args: never[]) => unknown) | (abstract new (...args: never[]) => unknown),
 ): ([string] | [string, string])[] {
-  const src = Function.prototype.toString.call(iseq);
+  let src = Function.prototype.toString.call(iseq);
+  if (/^class\b/.test(src)) {
+    const start = _constructorStart(src);
+    if (start === -1) {
+      const superclass = Object.getPrototypeOf(iseq) as typeof iseq;
+      return superclass === Function.prototype ? [] : rbIseqParameters(superclass);
+    }
+    src = src.slice(start);
+  }
   if (/\{\s*\[native code\]\s*\}$/.test(src)) {
     return Array.from({ length: iseq.length }, (): [string] => [":req"]);
   }

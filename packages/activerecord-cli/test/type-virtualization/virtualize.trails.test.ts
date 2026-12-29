@@ -3,6 +3,8 @@ import * as ts from "typescript/ast";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Base } from "@blazetrails/activerecord";
+import { CLASS_METHODS } from "../../lib/type-virtualization/synthesize.js";
 import {
   virtualize as virtualizeModels,
   remapLine,
@@ -2030,5 +2032,106 @@ describe("virtualize — a column an in-file ancestor declares", () => {
     });
     expect(text).not.toMatch(/legacy_updated_at\(\)/);
     expect(text.match(/get name\(\): string;/g)?.length).toBe(2);
+  });
+});
+
+describe("virtualize — aasm", () => {
+  const model = (body: string, before = "", name = "Job", parent = "Base"): string =>
+    `${before}export class ${name} extends ${parent} {\n  static {\n    ${body}\n  }\n}\n`;
+  const textOf = (body: string, before = ""): string =>
+    virtualize(model(body, before), "job.ts").text;
+  const shapes = (text: string): string[] =>
+    [...text.matchAll(/(?:Omit<| extends )__TrailsAASMMethods<\{ (.*?) \}>/g)].map((m) => m[1]);
+  const statics = (text: string): string[] =>
+    [...text.matchAll(/declare static (?:readonly )?(\w+):/g)].map((m) => m[1]);
+
+  test.each([
+    [
+      "states and events",
+      `this.aasm((a) => { a.state("on", "off", { initial: true }); a.event("flip", () => {}); });`,
+      [`state: "on" | "off"; event: "flip"`],
+    ],
+    [
+      "names that are not literals",
+      `this.aasm((a) => { a.state(NAME, "on"); a.event(NAME); });`,
+      [`state: "on"; event: never`],
+    ],
+    [
+      "a namespace that is the machine's name",
+      `this.aasm("alarm", { namespace: true }, (a) => { a.state("on"); });`,
+      [`namespace: "alarm"; state: "on"; event: never`],
+    ],
+    [
+      "a machine opened twice",
+      `this.aasm({ namespace: "x" }, (a) => { a.state("on"); }); this.aasm((a) => { a.state("off"); });`,
+      [`namespace: "x"; state: "on" | "off"; event: never`],
+    ],
+    [
+      "a namespace that is not a literal",
+      `this.aasm({ namespace }, (a) => { a.state("on"); });`,
+      [],
+    ],
+    ["a machine name that is not a literal", `this.aasm(NAME, (a) => { a.state("on"); });`, []],
+  ])("reads %s", (_name, body, expected) => {
+    expect(shapes(textOf(body))).toEqual(expected);
+  });
+
+  test.each([
+    ["AASMMethods<Shape>", ""],
+    ["M<Shape>", `import type { AASMMethods as M } from "@blazetrails/aasm";\n`],
+    ["Machine", `type Machine = AASMMethods<{ state: "on"; event: never }>;\n`],
+  ])("leaves out the methods when the model extends %s", (line, before) => {
+    const text = textOf(
+      `this.aasm((a) => { a.state("on"); });`,
+      `${before}export interface Job extends ${line} {}\n`,
+    );
+    expect(text).not.toContain("__TrailsAASMMethods");
+    expect(statics(text)).toEqual(["aasm", "STATE_ON", "on"]);
+  });
+
+  test("declares the constants and scopes the machine defines", () => {
+    expect(
+      statics(
+        textOf(
+          `this.aasm({ namespace: "car" }, (a) => { a.state("for_sale", "new"); });` +
+            `this.aasm("b", { createScopes: false }, (a) => { a.state("on"); });`,
+        ),
+      ),
+    ).toEqual([
+      "aasm",
+      "STATE_CAR_FOR_SALE",
+      "carForSale",
+      "forSale",
+      "STATE_CAR_NEW",
+      "carNew",
+      "STATE_ON",
+    ]);
+  });
+
+  test("declares no scope for a state named like a class method of several words", () => {
+    expect(
+      statics(textOf(`this.aasm((a) => { a.state("find_by", "insert_all", "off"); });`)),
+    ).toEqual(["aasm", "STATE_FIND_BY", "STATE_INSERT_ALL", "STATE_OFF", "off"]);
+  });
+
+  test("knows every class method, for which aasm creates no scope", () => {
+    const names = new Set<string>(["new"]);
+    for (let k: object = Base; k !== Function.prototype; k = Object.getPrototypeOf(k)) {
+      for (const name of Object.getOwnPropertyNames(k))
+        if (/^[a-z][A-Za-z]*$/.test(name)) names.add(name);
+    }
+    expect([...names].filter((name) => !CLASS_METHODS.has(name))).toEqual([]);
+  });
+
+  test("a subclass keeps the namespace of the machine it reopens", () => {
+    const text =
+      model(`this.aasm({ namespace: "x", createScopes: false }, (a) => { a.state("on"); });`) +
+      model(`this.aasm((a) => { a.state("off"); });`, "", "NightJob", "Job");
+    const virtualized = virtualize(text, "job.ts", { baseNames: ["Base", "Job"] }).text;
+    expect(shapes(virtualized)).toEqual([
+      `namespace: "x"; state: "on"; event: never`,
+      `namespace: "x"; state: "off"; event: never`,
+    ]);
+    expect(statics(virtualized)).toEqual(["aasm", "STATE_X_ON", "aasm", "STATE_X_OFF"]);
   });
 });

@@ -22,6 +22,16 @@
         "prismjs@1.30.0"
       ]
     },
+    "@blazetrails/aasm": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/date",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "aasm@v6.0.0"
+      ]
+    },
     "@blazetrails/actioncable": {
       "license": "MIT",
       "dependencies": [

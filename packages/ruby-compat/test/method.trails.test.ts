@@ -420,6 +420,49 @@ describe("Method#parameters", () => {
   });
 });
 
+describe("rbIseqParameters of a class", () => {
+  it("answers its constructor's parameters, past a method that names one", () => {
+    class Guard {
+      pattern = /[/(]constructor(x)/;
+      call(constructor: unknown): unknown {
+        return [constructor, "constructor(", `}`];
+      }
+      constructor(
+        readonly record: unknown,
+        readonly rest: unknown = null,
+      ) {}
+    }
+    expect(rbIseqParameters(Guard as never)).toEqual([
+      [":req", ":record"],
+      [":opt", ":rest"],
+    ]);
+    expect(rbProcArity(Guard)).toBe(-2);
+  });
+
+  it("answers its superclass's where it declares no constructor", () => {
+    class Guard {
+      constructor(readonly record: unknown) {}
+    }
+    class Sub extends Guard {
+      call(a: unknown, b: unknown): unknown {
+        return [a, b];
+      }
+    }
+    expect(rbIseqParameters(Sub as never)).toEqual([[":req", ":record"]]);
+    expect(rbProcArity(Sub)).toBe(1);
+  });
+
+  it("answers none where no class in the chain declares a constructor", () => {
+    class Guard {
+      call(a: unknown): unknown {
+        return a;
+      }
+    }
+    expect(rbIseqParameters(Guard as never)).toEqual([]);
+    expect(rbProcArity(Guard)).toBe(0);
+  });
+});
+
 describe("rbProcArity", () => {
   it("answers the required count for a required-only lambda", () => {
     expect(rbProcArity((a: unknown, b: unknown) => [a, b])).toBe(2);

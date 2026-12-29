@@ -154,7 +154,7 @@ describe("normalizeRailsKind", () => {
       expect(normalizeRailsKind(`expect_not_to_be_${matcher}`)).toBe("notKindOf");
     }
     for (const matcher of ["an_instance_of", "instance_of"]) {
-      expect(normalizeRailsKind(`expect_not_to_be_${matcher}`)).toBeNull();
+      expect(normalizeRailsKind(`expect_not_to_be_${matcher}`)).toBe("notInstanceOf");
     }
     expect(normalizeRailsKind("expect_to_be_between")).toBeNull();
     for (const matcher of ["within", "between"]) {

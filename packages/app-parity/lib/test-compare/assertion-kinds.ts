@@ -280,6 +280,8 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   expect_to_have_attributes: "match",
   expect_to_be_an_instance_of: "instanceOf",
   expect_to_be_instance_of: "instanceOf",
+  expect_not_to_be_an_instance_of: "notInstanceOf",
+  expect_not_to_be_instance_of: "notInstanceOf",
   expect_to_be_kind_of: "kindOf",
   expect_to_respond_to: "respondTo",
   expect_to_have_key: "hasKey",

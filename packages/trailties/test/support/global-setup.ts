@@ -17,6 +17,7 @@ const SETUPS = [
   "../../../kaminari/test/support/build-templates.ts",
   "../../../responders/test/support/build-templates.ts",
   "../../../pundit/test/support/build-templates.ts",
+  "../../../aasm/test/support/build-templates.ts",
 ];
 
 export default async function setup(): Promise<() => Promise<void>> {

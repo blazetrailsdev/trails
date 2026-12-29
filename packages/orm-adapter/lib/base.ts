@@ -10,7 +10,6 @@ import { OrmAdapter } from "./orm-adapter.js";
 export class Base {
   readonly klass: unknown;
 
-  /** @noRailsEquivalent PERMANENT */
   static [inherited](adapter: typeof Base): void {
     OrmAdapter.adapters().push(adapter);
   }

@@ -64,4 +64,5 @@ Class-specific rules live in the owning package's `CLAUDE.md`, under
 | `redis/commands.rb`                                   | Proxy (proto chain)   |
 | `auth/sanitizer/sanitized_logger.rb`                  | Proxy (proto chain)   |
 | `state_machines/state_context.rb`                     | Proxy (proto chain)   |
+| `aasm/dsl_helper.rb`                                  | Proxy (proto chain)   |
 | `flipper/types/actor.rb`                              | Proxy (proto chain)   |
