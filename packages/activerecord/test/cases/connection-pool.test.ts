@@ -44,11 +44,9 @@ import {
 } from "../../lib/connection-adapters/abstract/transaction.js";
 import { Visitors } from "@blazetrails/arel";
 import { ConnectionPool } from "../../lib/connection-adapters/abstract/connection-pool.js";
-import { ConnectionDescriptor } from "../../lib/connection-adapters/abstract/connection-handler.js";
 import { PoolConfig } from "../../lib/connection-adapters/pool-config.js";
 import { SchemaReflection } from "../../lib/connection-adapters/schema-cache.js";
 import { HashConfig } from "../../lib/database-configurations/hash-config.js";
-import { ambientPoolConfiguration, rawTestAdapterConfiguration } from "../support/test-adapter.js";
 import { activePredicate, inMemoryDb, remoteDisconnect } from "../support/adapter-helper.js";
 import {
   AbstractAdapter,
@@ -64,10 +62,10 @@ interface AmbientPoolOptions {
 }
 
 function makeAmbientDbConfig(overrides: Record<string, unknown> = {}): HashConfig {
-  return new HashConfig("test", "primary", {
-    ...rawTestAdapterConfiguration(),
+  const config = Base.connectionPool().dbConfig;
+  return new HashConfig(config.envName, config.name, {
+    ...config.configurationHash,
     checkoutTimeout: 0.2,
-    reapingFrequency: null,
     ...overrides,
   });
 }
@@ -82,12 +80,7 @@ function makeAmbientPool(
   overrides: Record<string, unknown> = {},
   { role = "writing", shard = "default" }: AmbientPoolOptions = {},
 ): ConnectionPool {
-  const pc = new PoolConfig(
-    new ConnectionDescriptor("primary"),
-    makeAmbientDbConfig(overrides),
-    role,
-    shard,
-  );
+  const pc = new PoolConfig(Base, makeAmbientDbConfig(overrides), role, shard);
   const pool = new ConnectionPool(pc);
   pools.push(pool);
   return pool;
@@ -106,7 +99,7 @@ async function createPosts(pool: ConnectionPool): Promise<void> {
 }
 
 function makePool(size: number = 5): ConnectionPool {
-  return makeAmbientPool({ pool: size });
+  return makeAmbientPool({ maxConnections: size });
 }
 
 function newThread<R>(block: () => R): Thread<R> {
@@ -319,29 +312,36 @@ it("idle timeout configuration", async () => {
   let pool = makePool();
   await pool.disconnectBang();
 
-  pool = makeAmbientPool({ idleTimeout: 0.02 });
+  pool = makeAmbientPool({ idleTimeout: "200" });
   const idleConn = await pool.checkout();
   pool.checkin(idleConn);
 
   (idleConn as unknown as { _idleSince: number })._idleSince =
-    Process.clockGettime(Process.CLOCK_MONOTONIC) - 0.01;
+    Process.clockGettime(Process.CLOCK_MONOTONIC) - 199;
 
   await pool.flush();
   expect(pool.connections.length).toBe(1);
 
   (idleConn as unknown as { _idleSince: number })._idleSince =
-    Process.clockGettime(Process.CLOCK_MONOTONIC) - 0.03;
+    Process.clockGettime(Process.CLOCK_MONOTONIC) - 201;
 
   await pool.flush();
   expect(pool.connections.length).toBe(0);
 });
 
 it("disable flush", async () => {
-  const pool = makeAmbientPool({ idleTimeout: null });
-  const conn = await pool.checkout();
-  pool.checkin(conn);
+  let pool = makePool();
+  await pool.disconnectBang();
+
+  pool = makeAmbientPool({ idleTimeout: -5 });
+  const idleConn = await pool.checkout();
+  pool.checkin(idleConn);
+
+  (idleConn as unknown as { _idleSince: number })._idleSince =
+    Process.clockGettime(Process.CLOCK_MONOTONIC) - 1;
+
   await pool.flush();
-  expect(pool.stat().connections).toBe(1);
+  expect(pool.connections.length).toBe(1);
 });
 
 it("flush", async () => {
@@ -594,16 +594,14 @@ it("connection notification is called", async () => {
     payloads.push(event.payload);
   });
   try {
-    const dbConfig = new HashConfig("test", "primary", ambientPoolConfiguration());
-    await Base.connectionHandler.establishConnection(dbConfig, { ownerName: ConnectionTestModel });
+    await ConnectionTestModel.establishConnection(":arunit");
     expect(Object.keys(payloads[0]).sort()).toEqual(["config", "connection_name", "role", "shard"]);
     expect(payloads[0].connection_name).toBe(ConnectionTestModel.name);
     expect(payloads[0].shard).toBe("default");
     expect(payloads[0].role).toBe("writing");
   } finally {
+    await ConnectionTestModel.removeConnection();
     Notifications.unsubscribe(sub);
-    await Base.connectionHandler.removeConnectionPool(ConnectionTestModel.name);
-    await Base.connectionHandler.clearAllConnectionsBang();
   }
 });
 
@@ -614,16 +612,15 @@ it("connection notification is called for shard", async () => {
   });
   try {
     await ConnectionTestModel.connectsTo({
-      shards: { default: { writing: ambientPoolConfiguration() } },
+      shards: { default: { writing: ":arunit" } },
     });
     expect(Object.keys(payloads[0]).sort()).toEqual(["config", "connection_name", "role", "shard"]);
     expect(payloads[0].connection_name).toBe(ConnectionTestModel.name);
     expect(payloads[0].shard).toBe("default");
     expect(payloads[0].role).toBe("writing");
   } finally {
+    await ConnectionTestModel.removeConnection();
     Notifications.unsubscribe(sub);
-    await Base.connectionHandler.removeConnectionPool(ConnectionTestModel.name);
-    await Base.connectionHandler.clearAllConnectionsBang();
   }
 });
 
@@ -827,8 +824,7 @@ it("clear reloadable connections creates new connections for waiting threads if 
 });
 
 it("connection pool stat", async () => {
-  const pool = makeAmbientPool({ pool: 1 });
-  try {
+  await withSingleConnectionPool({}, async (pool) => {
     await pool.withConnection(async () => {
       const stats = pool.stat();
       expect(stats).toEqual({
@@ -870,9 +866,7 @@ it("connection pool stat", async () => {
       waiting: 0,
       checkoutTimeout: 0.2,
     });
-  } finally {
-    await pool.disconnectBang();
-  }
+  });
 });
 
 it("public connections access threadsafe", async () => {
@@ -894,36 +888,33 @@ it("public connections access threadsafe", async () => {
 });
 
 it("role and shard is returned", async () => {
-  const poolConfig = new PoolConfig(
-    new ConnectionDescriptor("primary"),
-    makeAmbientDbConfig(),
-    "writing",
-    "default",
-  );
+  const poolConfig = new PoolConfig(Base, makeAmbientDbConfig(), "writing", "default");
   const pool = new ConnectionPool(poolConfig);
-  expect(poolConfig.role).toBe("writing");
-  expect(pool.role).toBe("writing");
-  expect((await pool.leaseConnection()).role).toBe("writing");
+  pools.push(pool);
+  let readingPool: ConnectionPool | undefined;
+  try {
+    expect(poolConfig.role).toBe("writing");
+    expect(pool.role).toBe("writing");
+    expect((await pool.leaseConnection()).role).toBe("writing");
 
-  expect(poolConfig.shard).toBe("default");
-  expect(pool.shard).toBe("default");
-  expect((await pool.leaseConnection()).shard).toBe("default");
+    expect(poolConfig.shard).toBe("default");
+    expect(pool.shard).toBe("default");
+    expect((await pool.leaseConnection()).shard).toBe("default");
 
-  const readingPoolConfig = new PoolConfig(
-    new ConnectionDescriptor("primary"),
-    makeAmbientDbConfig(),
-    "reading",
-    "shard_one",
-  );
-  const readingPool = new ConnectionPool(readingPoolConfig);
+    const dbConfig = Base.connectionPool().dbConfig;
+    const readingPoolConfig = new PoolConfig(Base, dbConfig, "reading", "shard_one");
+    readingPool = new ConnectionPool(readingPoolConfig);
 
-  expect(readingPoolConfig.role).toBe("reading");
-  expect(readingPool.role).toBe("reading");
-  expect((await readingPool.leaseConnection()).role).toBe("reading");
+    expect(readingPoolConfig.role).toBe("reading");
+    expect(readingPool.role).toBe("reading");
+    expect((await readingPool.leaseConnection()).role).toBe("reading");
 
-  expect(readingPoolConfig.shard).toBe("shard_one");
-  expect(readingPool.shard).toBe("shard_one");
-  expect((await readingPool.leaseConnection()).shard).toBe("shard_one");
+    expect(readingPoolConfig.shard).toBe("shard_one");
+    expect(readingPool.shard).toBe("shard_one");
+    expect((await readingPool.leaseConnection()).shard).toBe("shard_one");
+  } finally {
+    await readingPool?.disconnectBang();
+  }
 });
 
 it("pin connection always returns the same connection", async () => {
