@@ -277,6 +277,10 @@ export function openapiDocument(
     }
     const query = new Map<string, { name: string } & Record<string, unknown>>();
     const queried = route.verb.split("|").every((verb) => verb === "" || QUERY_VERBS.has(verb));
+    const uploads = reads.params.some(
+      ({ key, node }) => key !== undefined && uploadMember(checker, node, key, []) !== undefined,
+    );
+    const raw = method && !permitted && !uploads ? findRaw(checker, method) : undefined;
     for (const read of reads.params) {
       if (read.key === undefined) {
         warnings.push(`${where}: params key ${read.node.arguments[0]?.getText()} is not a literal`);
@@ -286,9 +290,9 @@ export function openapiDocument(
       if (inPath) {
         const type = lookupType(checker, read.node);
         if (type !== undefined) inPath.schema = { type };
-      } else if (bodyKeys.has(read.key)) {
+      } else if (bodyKeys.has(read.key) || (raw?.json && raw.type?.getProperty(read.key))) {
         continue;
-      } else if (queried) {
+      } else if (queried || raw) {
         const entry = query.get(read.key) ?? {
           name: read.key,
           in: "query",
@@ -354,7 +358,6 @@ export function openapiDocument(
         ),
       };
     };
-    const raw = method && !permitted && scalars.size === 0 ? findRaw(checker, method) : undefined;
     if (permitted || scalars.size > 0) {
       const members = [...scalars].map(
         ([key, { type, required }]) => `${JSON.stringify(key)}${required ? "" : "?"}: ${type}`,
@@ -569,19 +572,20 @@ export function openapiDocument(
         warnings.push(`${where}: json body type cannot be named (${unnamed.text})`);
         continue;
       }
-      const [first, ...rest] = aliases.map(({ alias, component, array, type }) => {
+      const bodies = aliases.map(({ alias, component, array, type }) => {
         if (component === undefined) return hoist(type, schemas[alias]);
         use(component);
         const ref = { $ref: `#/components/schemas/${component}` };
         return array ? { type: "array", items: ref } : ref;
       });
-      target[key] = wrap(
-        compose
-          ? compose([first, ...rest])
-          : rest.length === 0
-            ? first
-            : { oneOf: [first, ...rest] },
-      );
+      if (compose) {
+        target[key] = wrap(compose(bodies));
+        continue;
+      }
+      const branches = [
+        ...new Map(bodies.map((schema) => [JSON.stringify(canonical(schema)), schema])).values(),
+      ];
+      target[key] = wrap(branches.length === 1 ? branches[0] : { oneOf: branches });
     }
     if (Object.keys(used).length > 0) document.components = { schemas: used };
   }

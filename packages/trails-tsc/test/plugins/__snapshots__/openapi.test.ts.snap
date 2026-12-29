@@ -581,6 +581,48 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/hooks/control": {
+      "post": {
+        "operationId": "hooks#control",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "200": {
+            "description": "200",
+          },
+          "400": {
+            "description": "400",
+          },
+        },
+      },
+    },
     "/hooks/deep": {
       "post": {
         "operationId": "hooks#deep",
@@ -789,6 +831,59 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         },
       },
     },
+    "/hooks/merge": {
+      "post": {
+        "operationId": "hooks#merge",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "id": {
+                    "type": "number",
+                  },
+                  "q": {
+                    "type": "string",
+                  },
+                  "type": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "id",
+                  "q",
+                  "type",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "201": {
+            "description": "201",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
     "/hooks/nested": {
       "post": {
         "operationId": "hooks#nested",
@@ -935,6 +1030,67 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
                     "id",
                   ],
                   "type": "object",
+                },
+              },
+            },
+            "description": "200",
+          },
+        },
+      },
+    },
+    "/hooks/refused": {
+      "post": {
+        "operationId": "hooks#refused",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "email": {
+                    "type": "string",
+                  },
+                  "name": {
+                    "type": "string",
+                  },
+                  "title": {
+                    "type": "string",
+                  },
+                },
+                "type": "object",
+              },
+            },
+          },
+          "required": false,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "error",
+                      ],
+                      "type": "object",
+                    },
+                    {
+                      "properties": {
+                        "count": {
+                          "type": "number",
+                        },
+                      },
+                      "required": [
+                        "count",
+                      ],
+                      "type": "object",
+                    },
+                  ],
                 },
               },
             },

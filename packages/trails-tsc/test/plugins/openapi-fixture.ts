@@ -34,6 +34,9 @@ export function routeSet(): RouteSet {
     for (const action of [
       "receive",
       "raw",
+      "control",
+      "merge",
+      "refused",
       "local",
       "bound",
       "deep",

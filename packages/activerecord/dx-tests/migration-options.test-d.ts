@@ -49,6 +49,20 @@ describe("the options a migration passes to a schema method", () => {
     };
   });
 
+  it("removeIndex takes every addIndex option", () => {
+    void class extends Migration.get(8.1) {
+      async up(): Promise<void> {
+        const options = { unique: true, where: "active", order: "desc", ifExists: true } as const;
+        await this.removeIndex("users", "name", options);
+        await this.removeIndex("users", { column: ["name", "id"], ...options });
+        await (await this.connection).removeIndex("users", "name", options);
+        await this.changeTable("users", async (t) => {
+          await t.removeIndex("name", { unique: true, include: ["id"], nullsNotDistinct: true });
+        });
+      }
+    };
+  });
+
   it("addReference and addBelongsTo take an object for index and foreignKey", () => {
     void class extends Migration.get(8.1) {
       async up(): Promise<void> {

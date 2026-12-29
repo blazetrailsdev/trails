@@ -32,6 +32,7 @@ import {
   type ForeignKeyLookupOptions,
   type ColumnOptions,
   type ColumnType,
+  type RemoveIndexOptions,
 } from "../abstract/schema-definitions.js";
 import { StatementInvalid } from "../../errors.js";
 import type { PostgreSQLAdapter } from "../postgresql-adapter.js";
@@ -826,16 +827,8 @@ export class SchemaStatements extends AbstractSchemaStatements {
 
   async removeIndex(
     tableName: string,
-    columnName?:
-      | string
-      | string[]
-      | { name?: string; column?: string | string[]; algorithm?: string; ifExists?: boolean },
-    options: {
-      name?: string;
-      column?: string | string[];
-      algorithm?: string;
-      ifExists?: boolean;
-    } = {},
+    columnName?: string | string[] | RemoveIndexOptions,
+    options: RemoveIndexOptions = {},
   ): Promise<unknown> {
     if (arguments.length > 3 || !isPlainObject(options)) {
       // eslint-disable-next-line prefer-rest-params

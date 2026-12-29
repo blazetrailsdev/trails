@@ -15,6 +15,7 @@ import type { CommandRecorder as MigrationCommandRecorder } from "./command-reco
 import type {
   AddForeignKeyOptions,
   AddIndexOptions,
+  RemoveIndexOptions,
   ColumnOptions,
   ColumnType,
 } from "../connection-adapters/abstract/schema-definitions.js";
@@ -646,8 +647,6 @@ export class V5_0 extends V5_1 {
     return super.compatibleTableDefinition(t);
   }
 }
-
-type RemoveIndexOptions = { column?: string | string[]; name?: string; ifExists?: boolean };
 
 export class V4_2 extends V5_0 {
   static override TableDefinition: Record<string, (...args: never[]) => unknown> = {

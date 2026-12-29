@@ -61,6 +61,7 @@ import {
   type AddReferenceOptions,
   type IdHashOptions,
   type IndexDefinition,
+  type RemoveIndexOptions,
 } from "./connection-adapters/abstract/schema-definitions.js";
 import {
   type JoinTableOptions,
@@ -99,14 +100,6 @@ import {
   timestampedMigrations,
   validateMigrationTimestamps,
 } from "./active-record.js";
-
-/** @internal */
-export interface RemoveIndexOptions {
-  column?: string | string[];
-  name?: string;
-  ifExists?: boolean;
-  algorithm?: string;
-}
 
 /** @internal */
 export interface ColumnExistsOptions {
