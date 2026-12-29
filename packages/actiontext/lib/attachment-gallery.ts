@@ -2,6 +2,7 @@ import { Model } from "@blazetrails/activemodel";
 import { include } from "@blazetrails/activesupport";
 import type { Html5Node } from "@blazetrails/nokogiri";
 import { rbInspect, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
 import { ActionText } from "./action-text.js";
 import type { Attachment } from "./attachment.js";
 import { Fragment } from "./fragment.js";
@@ -43,7 +44,7 @@ export class AttachmentGallery {
       .filter((node) =>
         node.children.toA().every((child) => {
           if (child.isText()) {
-            return /^(\n| )*$/.test(child.text());
+            return rbRegMatchP(/^(\n| )*$/, child.text());
           } else {
             return child.isMatches(this.attachmentSelector());
           }

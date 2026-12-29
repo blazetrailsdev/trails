@@ -157,7 +157,7 @@ export class Unprintable extends Scrubber {
 
   override scrub(node: Html5Node): unknown {
     if (node.type === XML.Node.TEXT_NODE || node.type === XML.Node.CDATA_SECTION_NODE) {
-      node.content = node.content.replace(/\u2028|\u2029/g, "");
+      node.content = node.content!.replace(/\u2028|\u2029/g, "");
     }
     return Scrubber.CONTINUE;
   }

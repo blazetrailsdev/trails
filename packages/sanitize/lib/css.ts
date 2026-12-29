@@ -109,7 +109,7 @@ export class CSS {
     return Crass.Parser.stringify(tree);
   }
 
-  stylesheet(css: string): string {
+  stylesheet(css: string | null): string {
     const tree = Crass.parse(css, this._parseOptions);
     this.treeBang(tree);
     return Crass.Parser.stringify(tree);
