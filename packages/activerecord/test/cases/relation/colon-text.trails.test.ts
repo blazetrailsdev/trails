@@ -80,4 +80,15 @@ describe("text that starts with a colon, as a query argument", () => {
     const attributes = new Hash().set(Symbol.for("title"), "fast");
     expect(new Topic(attributes as never).title).toBe("fast");
   });
+
+  it("queries and creates from a Hash with Symbol keys", async () => {
+    const slow = () => new Hash().set(Symbol.for("title"), "slow") as never;
+    const topic = await Topic.create({ title: "slow" });
+    expect(Topic.where(slow()).toSql()).toBe(Topic.where({ title: "slow" }).toSql());
+    expect((await Topic.findBy(slow()))?.id).toBe(topic.id);
+    expect((await Topic.findOrCreateBy(slow()))?.id).toBe(topic.id);
+    expect((await Topic.createWith(slow()).create()).title).toBe("slow");
+    await Topic.insertAll([slow()]);
+    expect(await Topic.where({ title: "slow" }).count()).toBe(3);
+  });
 });

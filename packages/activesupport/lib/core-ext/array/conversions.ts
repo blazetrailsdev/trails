@@ -1,4 +1,4 @@
-import { ARRAY_METHOD_TABLE } from "@blazetrails/ruby-compat/array";
+import { ARRAY_METHOD_TABLE, aryJoin } from "@blazetrails/ruby-compat/array";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
@@ -45,11 +45,11 @@ export function toSentence(
     case 0:
       return "";
     case 1:
-      return `${array[0]}`;
+      return rbObjAsString(array[0]);
     case 2:
-      return `${array[0]}${options.twoWordsConnector ?? ""}${array[1]}`;
+      return `${rbObjAsString(array[0])}${options.twoWordsConnector ?? ""}${rbObjAsString(array[1])}`;
     default:
-      return `${array.slice(0, -1).join(options.wordsConnector ?? "")}${options.lastWordConnector ?? ""}${array.at(-1)}`;
+      return `${aryJoin(array.slice(0, -1), options.wordsConnector)}${options.lastWordConnector ?? ""}${rbObjAsString(array.at(-1))}`;
   }
 }
 

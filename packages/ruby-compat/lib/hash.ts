@@ -360,6 +360,10 @@ export function rbToHashType<T>(
   return own.call(hash) as Record<string, T> | Map<string, T>;
 }
 
+function objectKey(key: unknown): string {
+  return (typeof key === "symbol" ? (Symbol.keyFor(key) ?? key) : key) as string;
+}
+
 /**
  * Ruby `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028` `rb_hash_update`) — MUTATES
  * the receiver and returns it, which is the whole difference from `merge`.
@@ -403,11 +407,12 @@ export function update<T>(
   if (Object.isFrozen(hash)) {
     throw new FrozenError(`can't modify frozen Hash: ${rbInspect(hash)}`, { receiver: hash });
   }
-  const plain =
-    block === undefined && !(hash instanceof Map) && ownMethod(hash, "set") === undefined;
+  const object = !(hash instanceof Map) && ownMethod(hash, "set") === undefined;
+  const plain = block === undefined && object;
   for (const arg of others as (Record<string, T> | Map<string, T> | ToHash)[]) {
     const other = rbToHashType(arg);
-    for (const [key, value] of other instanceof Map ? other : Object.entries(other)) {
+    for (const [k, value] of other instanceof Map ? other : Object.entries(other)) {
+      const key = object ? objectKey(k) : k;
       if (plain && key !== "__proto__") {
         hash[key] = value;
       } else if (hash instanceof Map) {
@@ -453,7 +458,7 @@ export function hashReplace<H extends object>(hash: H, hash2: object): H {
   }
   if (hash2 instanceof Map || hash instanceof Map) {
     for (const [key, value] of hash2 instanceof Map ? hash2 : Object.entries(hash2)) {
-      hashAset(hash, key, value);
+      hashAset(hash, hash instanceof Map ? key : objectKey(key), value);
     }
   } else {
     Object.assign(hash, hash2);

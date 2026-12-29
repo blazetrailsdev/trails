@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import "../constants.extended-deterministic-queries.generated.js";
 import { Encryption } from "../namespaces.js";
 import {
@@ -51,9 +52,9 @@ export class EncryptedQuery {
         options as Map<string, unknown>,
         ((key: unknown) => {
           if (Array.isArray(key)) {
-            return key.map((k) => String(k));
+            return key.map((k) => rbObjAsString(k));
           } else {
-            return String(key);
+            return rbObjAsString(key);
           }
         }) as (key: string) => string,
       );

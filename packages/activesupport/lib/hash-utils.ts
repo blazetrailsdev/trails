@@ -42,7 +42,10 @@ export function deepMergeBang<T extends AnyObject>(
 ): T {
   const entries: [string, unknown][] =
     (other as unknown) instanceof Hash
-      ? ([...(other as unknown as Hash<string, unknown>)] as [string, unknown][])
+      ? [...(other as unknown as Hash<unknown, unknown>)].map(([k, v]) => [
+          target instanceof Hash ? (k as string) : rbObjAsString(k),
+          v,
+        ])
       : Object.entries(other);
   for (const [key, otherVal] of entries) {
     if (!Object.hasOwn(target, key)) {

@@ -1,4 +1,4 @@
-import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { Hash, hashAref } from "@blazetrails/ruby-compat/hash";
 import { HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { describe, it, expect, vi } from "vitest";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -484,5 +484,18 @@ describe("ActionDispatch::Routing::RouteSet::NamedRouteCollection#define_url_hel
       onlyPath: true,
     });
     expect(routes.urlFor(options)).toBe("/posts/7?page=2");
+  });
+});
+
+describe("ActionDispatch::Routing::RouteSet#urlFor", () => {
+  it("takes a params Hash with Symbol keys", () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/foo/:id", { to: "foo#show" });
+    });
+    const params = new Hash().set(Symbol.for("q"), "x");
+    expect(
+      routes.urlFor({ controller: "foo", action: "show", id: 1, onlyPath: true, params }),
+    ).toBe("/foo/1?q=x");
   });
 });

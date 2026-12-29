@@ -1737,3 +1737,23 @@ describe("Hash#except on a plain object", () => {
     expect("toString" in result).toBe(false);
   });
 });
+
+describe("a Symbol key of a Hash merged into a plain object", () => {
+  const [a, b] = [Symbol.for("a"), Symbol.for("b")];
+  const other = () => new Hash<unknown, number>().set(a, 2).set(b, 3) as never;
+
+  it("is stored by its name, as an object's keys are Strings", () => {
+    expect(Object.entries(merge({ a: 1 }, other()))).toEqual([
+      ["a", 2],
+      ["b", 3],
+    ]);
+    expect(update({ a: 1 }, other())).toEqual({ a: 2, b: 3 });
+    const sum: ConflictBlock<number> = block((_key: string, x: number, y: number) => x + y);
+    expect(update({ a: 1 }, other(), sum)).toEqual({ a: 3, b: 3 });
+    expect(hashReplace({ c: 1 }, other())).toEqual({ a: 2, b: 3 });
+  });
+
+  it("stays a Symbol in a Hash", () => {
+    expect([...update(new Hash<string, number>(), other()).keys()]).toEqual([a, b]);
+  });
+});

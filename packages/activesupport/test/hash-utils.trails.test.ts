@@ -4,6 +4,7 @@ import { HashWithIndifferentAccess } from "../lib/hash-with-indifferent-access.j
 import { describe, expect, it } from "vitest";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import {
+  deepMerge,
   deepStringifyKeys,
   deepStringifyKeysBang,
   deepSymbolizeKeys,
@@ -118,5 +119,13 @@ describe("a Ruby Symbol in JSON", () => {
     expect(ActiveSupportJSON.encode(deepSymbolizeKeys(hash))).toBe('{"a":{":)":1}}');
     I18n.backend().storeTranslations("en", { subtree: { title: "Hi", nested: { ":)": "x" } } });
     expect(ActiveSupportJSON.encode(I18n.t("subtree"))).toBe('{"title":"Hi","nested":{":)":"x"}}');
+  });
+});
+
+describe("deepMerge of a Hash with Symbol keys into an object", () => {
+  it("stores each key by its name", () => {
+    const [a, b] = [Symbol.for("a"), Symbol.for("b")];
+    const other = new Hash().set(a, new Hash().set(b, 2)) as never;
+    expect(deepMerge({ a: { b: 1, c: 3 } }, other)).toEqual({ a: { b: 2, c: 3 } });
   });
 });
