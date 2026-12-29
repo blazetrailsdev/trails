@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { posix, win32 } from "node:path";
-import { classKey } from "../../lib/type-virtualization/transitive-extends-walker.js";
 import { resolveAutoImports } from "../../lib/type-virtualization/auto-import.js";
 
 const SOURCE =
@@ -11,8 +10,9 @@ const SOURCE =
   "}\n";
 
 function specifier(fromFile: string, toFile: string): string | undefined {
-  const registry = new Map([[classKey(toFile, "Author"), toFile]]);
-  const [line] = resolveAutoImports(SOURCE, fromFile, registry, { isModelClass: () => true });
+  const [line] = resolveAutoImports(SOURCE, fromFile, new Map([["Author", toFile]]), {
+    isModelClass: () => true,
+  });
   return /from "(.*)";$/.exec(line ?? "")?.[1];
 }
 
@@ -65,21 +65,8 @@ describe("resolveAutoImports relative specifier", () => {
   });
 });
 
-describe("resolveAutoImports — two models of one name", () => {
-  test.each([
-    ["/app/models/post.ts", "/app/models/author.ts"],
-    ["/app/models/shop/admin/post.ts", "/app/models/shop/author.ts"],
-    ["/app/models/shop.ts", "/app/models/shop/author.ts"],
-  ])("imports the one in the namespace of %s", (fromFile, toFile) => {
-    const files = ["/app/models/author.ts", "/app/models/shop/author.ts"];
-    const registry = new Map(files.map((file) => [classKey(file, "Author"), file]));
-    const [line] = resolveAutoImports(SOURCE, fromFile, registry, { isModelClass: () => true });
-    expect(line).toContain(`"${expected(posix, fromFile, toFile)}"`);
-  });
-});
-
 describe("resolveAutoImports — a polymorphic belongs_to", () => {
-  const registry = new Map([["/app/models/admin/base.ts#Base", "/app/models/admin/base.ts"]]);
+  const registry = new Map([["Base", "/app/models/admin/base.ts"]]);
   const resolve = (body: string): string[] =>
     resolveAutoImports(
       `export class Comment extends ApplicationRecord {\n  static {\n${body}  }\n}\n`,

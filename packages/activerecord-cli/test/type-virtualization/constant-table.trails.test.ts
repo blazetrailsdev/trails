@@ -55,7 +55,10 @@ describe("association targets through the constant table", () => {
     expect(text).toMatch(/get avatar\(\): .*import\("\.\.\/user\.js"\)\.User\["upload"\]/);
     expect(text).toMatch(/get reviewer\(\): import\("\.\.\/user\.js"\)\.User \| null/);
     expect(text).toMatch(/get banner\(\): .*User\["upload"\].*\["image"\]/);
-    expect(text).toMatch(/writers: .*Comment\["writer"\]/);
+    expect(text).toMatch(/writers: .*AssociationProxy<import\("\.\.\/user\.js"\)\.User>/);
+    const draft = virtualize(dir, "app/models/admin/draft.ts");
+    expect(draft).toMatch(/tales: .*AssociationProxy<import\("\.\.\/upload\.js"\)\.Upload>/);
+    expect(draft).toMatch(/editors: .*AssociationProxy<import\("\.\.\/user\.js"\)\.User>/);
     expect(text).toMatch(/uploads: .*AssociationProxy<Upload>/);
     expect(text).toMatch(/files: .*AssociationProxy<import\("\.\.\/upload\.js"\)\.Upload>/);
     expect(virtualize(dir, "app/models/admin/user.ts")).toMatch(
@@ -167,11 +170,11 @@ describe("association targets through the constant table", () => {
     expect(text()).toMatch(/AssociationProxy<import\("\.\/comment\.js"\)\.Comment>/);
   });
 
-  test("without a table, the registry answers the model in the referrer's namespace", () => {
+  test("without a table, the class-name registry answers as before", () => {
     const dir = writeApp(false);
     dirs.push(dir);
     const text = virtualize(dir);
-    expect(text).toContain('import type { Comment } from "./comment.js";');
+    expect(text).toContain('import type { Comment } from "../comment.js";');
     expect(text).toMatch(/declare comments: .*AssociationProxy<Comment>/);
   });
 

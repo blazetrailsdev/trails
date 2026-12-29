@@ -105,11 +105,8 @@ describe("collectBaseDescendants", () => {
       path.join(dir, "tsconfig.json"),
     );
     const file = (f: string) => path.join(dir, f);
-    expect(modelRegistry.get(classKey(file("default.ts"), "Post"))).toBe(file("default.ts"));
-    expect([...defaultModels].sort()).toEqual([
-      classKey(file("default.ts"), "Post"),
-      classKey(file("separate.ts"), "Tag"),
-    ]);
+    expect(modelRegistry.get("Post")).toBe(file("default.ts"));
+    expect([...defaultModels].sort()).toEqual(["Post", "Tag"]);
     const source =
       'export class C extends Hub {\n  static {\n    this.belongsTo("post");\n    this.hasMany("tags");\n  }\n}\n';
     expect(

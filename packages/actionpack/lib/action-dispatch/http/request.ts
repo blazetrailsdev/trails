@@ -5,6 +5,7 @@ import {
   NameError,
   toSentence,
   underscore,
+  type BroadcastLogger,
   type Logger,
 } from "@blazetrails/activesupport";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
@@ -482,8 +483,8 @@ export class Request {
     return this.requestId;
   }
 
-  get logger(): Logger | undefined {
-    return this.getHeader("action_dispatch.logger") as Logger | undefined;
+  get logger(): Logger | BroadcastLogger | undefined {
+    return this.getHeader("action_dispatch.logger") as Logger | BroadcastLogger | undefined;
   }
 
   isKey(key: string): boolean {

@@ -11,7 +11,14 @@ import {
 export interface InheritedStateMachines {
   machines: readonly StateMachineCall[];
   staticMembers: readonly string[];
-  reflections?: readonly string[];
+  reflections?: readonly Reflection[];
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface Reflection {
+  fileName: string;
+  className: string;
+  call: AssociationCall;
 }
 
 export function ownStateMachines(info: ClassInfo): StateMachineCall[] {
@@ -52,13 +59,13 @@ export function inheritStateMachines(
   return {
     machines: [...(inherited?.machines ?? []), ...own, ...written.map(writtenStateMachine)],
     staticMembers: [...(inherited?.staticMembers ?? []), ...info.existingStaticMembers],
-    reflections: info.calls
-      .filter((call) => MACROS.has(call.kind))
-      .map((call) => (call as AssociationCall).name),
   };
 }
 
-const MACROS = new Set<string>(["hasMany", "hasAndBelongsToMany", "belongsTo", "hasOne"]);
+/** @noRailsEquivalent PERMANENT */
+export function isAssociationCall(call: ClassInfo["calls"][number]): call is AssociationCall {
+  return ["hasMany", "hasAndBelongsToMany", "belongsTo", "hasOne"].includes(call.kind);
+}
 
 /** @noRailsEquivalent PERMANENT */
 export const INHERITED_DECLARATION = /stateMachine|through/;
@@ -69,7 +76,13 @@ export function stateMachineClasses(sf: ts.SourceFile): StateMachineClasses {
   const classes = new Map<string, InheritedStateMachines>();
   for (const info of walk(sf, { isModelClass: () => true })) {
     if (classes.has(info.name)) continue;
-    const declared = inheritStateMachines(undefined, info);
+    const { fileName } = sf;
+    const declared = {
+      ...inheritStateMachines(undefined, info),
+      reflections: info.calls
+        .filter(isAssociationCall)
+        .map((call) => ({ fileName, className: info.name, call })),
+    };
     classes.set(
       info.name,
       /\.d\.[cm]?ts$/.test(sf.fileName) ? { ...declared, staticMembers: [] } : declared,
@@ -102,7 +115,7 @@ export function inheritedStateMachines(
     const chain = {
       machines: [...above.machines, ...own.machines],
       staticMembers: [...above.staticMembers, ...own.staticMembers],
-      reflections: [...(above.reflections ?? []), ...(own.reflections ?? [])],
+      reflections: [...(own.reflections ?? []), ...(above.reflections ?? [])],
     };
     chains.set(key, chain);
     return chain;
@@ -112,9 +125,8 @@ export function inheritedStateMachines(
     const chain = chainOf(key);
     const reflections = [...(ownOf(key)?.reflections ?? []), ...(chain.reflections ?? [])];
     if (chain.machines.length > 0) inherited.set(key, { ...chain, reflections });
-    else if (reflections.length > 0) {
+    else if (reflections.length > 0)
       inherited.set(key, { machines: [], staticMembers: [], reflections });
-    }
   }
   return inherited;
 }

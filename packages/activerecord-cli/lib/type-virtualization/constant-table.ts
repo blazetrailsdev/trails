@@ -2,7 +2,8 @@ import * as ts from "./ts-ast.js";
 import { camelize, demodulize, singularize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { stripQuotes } from "./resolve-target.js";
-import type { ClassInfo } from "./walker.js";
+import { isAssociationCall, type Reflection } from "./state-machines.js";
+import type { AssociationCall, ClassInfo } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
 export type ConstantTableRows = Map<string, { fileName: string; exportName: string } | null>;
@@ -90,52 +91,66 @@ export function constantTableTargets(
   classes: readonly ClassInfo[],
   relativeImport: (from: string, to: string) => string,
   isModel: (fileName: string, exportName: string) => boolean,
-  reflections?: (fileName: string, exportName: string) => readonly string[] | undefined,
+  reflections?: (fileName: string, exportName: string) => readonly Reflection[] | undefined,
 ): Map<string, string> {
   const targets = new Map<string, string>();
-  const throughs: { name: string; through: string; source?: string }[] = [];
-  const klasses = new Map<string, NonNullable<ReturnType<ConstantTableRows["get"]>>>();
-  for (const info of classes) {
-    let owner: string | undefined;
-    for (const [cpath, row] of rows) {
-      if (row?.fileName === fileName && row.exportName === info.name) owner = cpath;
+  const throughs: { name: string; through: string; source: string }[] = [];
+  const cpathOf = (file: string, name: string): string | undefined =>
+    [...rows].filter(([, row]) => row?.fileName === file && row.exportName === name).at(-1)?.[0];
+  const reflectOnAssociation = (owner: string, name: string): Reflection | undefined => {
+    const row = rows.get(owner)!;
+    return reflections?.(row.fileName, row.exportName)?.find(({ call }) => call.name === name);
+  };
+  const klassOf = (
+    owner: string | undefined,
+    call: AssociationCall,
+    seen: readonly AssociationCall[] = [],
+  ): string | undefined => {
+    if (owner === undefined || seen.includes(call)) return undefined;
+    if (call.options["polymorphic"] === "true") return undefined;
+    const { through, source } = call.options;
+    const explicit = call.options["className"] ?? (through && call.options["sourceType"]);
+    if (through && !explicit) {
+      const klassNamed = (from: string, name: string): string | undefined => {
+        const reflection = reflectOnAssociation(from, name);
+        if (reflection === undefined) return undefined;
+        const { fileName, className, call: found } = reflection;
+        return klassOf(cpathOf(fileName, className), found, [...seen, call]);
+      };
+      const klass = klassNamed(owner, stripQuotes(through));
+      if (klass === undefined) return undefined;
+      const names = source ? [stripQuotes(source)] : [singularize(call.name), call.name];
+      const name = names.find((n) => reflectOnAssociation(klass, n));
+      return name && klassNamed(klass, name);
     }
+    const className = explicit
+      ? stripQuotes(explicit)
+      : deriveClassName(call.name, call.kind === "hasMany" || call.kind === "hasAndBelongsToMany");
+    const cpath = _klass(rows, owner, className, isModel);
+    const row = cpath === undefined ? null : rows.get(cpath);
+    return row != null && isModel(row.fileName, row.exportName) ? cpath : undefined;
+  };
+  for (const info of classes) {
+    const owner = cpathOf(fileName, info.name);
     if (owner === undefined) continue;
     for (const call of info.calls) {
-      if (
-        call.kind !== "hasMany" &&
-        call.kind !== "hasAndBelongsToMany" &&
-        call.kind !== "belongsTo" &&
-        call.kind !== "hasOne"
-      ) {
-        continue;
-      }
-      if (call.options["polymorphic"] === "true") continue;
-      const through = call.options["through"];
-      const explicit = call.options["className"] ?? (through && call.options["sourceType"]);
-      if (through && !explicit) {
-        const source = call.options["source"];
+      if (!isAssociationCall(call)) continue;
+      const name = `${info.name}#${call.name}`;
+      const { through, source, className, sourceType } = call.options;
+      const cpath = klassOf(owner, call);
+      if (cpath !== undefined) {
+        const row = rows.get(cpath)!;
+        targets.set(
+          name,
+          `import(${JSON.stringify(relativeImport(fileName, row.fileName))}).${row.exportName}`,
+        );
+      } else if (through && source && !className && !sourceType) {
         throughs.push({
-          name: `${info.name}#${call.name}`,
+          name,
           through: `${info.name}#${stripQuotes(through)}`,
-          source: source && stripQuotes(source),
+          source: JSON.stringify(stripQuotes(source)),
         });
-        continue;
       }
-      const className = explicit
-        ? stripQuotes(explicit)
-        : deriveClassName(
-            call.name,
-            call.kind === "hasMany" || call.kind === "hasAndBelongsToMany",
-          );
-      const cpath = _klass(rows, owner, className, isModel);
-      const row = cpath === undefined ? null : rows.get(cpath);
-      if (row == null || !isModel(row.fileName, row.exportName)) continue;
-      klasses.set(`${info.name}#${call.name}`, row);
-      targets.set(
-        `${info.name}#${call.name}`,
-        `import(${JSON.stringify(relativeImport(fileName, row.fileName))}).${row.exportName}`,
-      );
     }
   }
   for (let size = -1; size !== targets.size;) {
@@ -143,16 +158,7 @@ export function constantTableTargets(
     for (const { name, through, source } of throughs) {
       const model = targets.get(through);
       if (model === undefined || targets.has(name)) continue;
-      const klass = klasses.get(through);
-      const association = name.slice(name.indexOf("#") + 1);
-      const n =
-        source ??
-        [singularize(association), association].find(
-          (candidate) =>
-            klass && reflections?.(klass.fileName, klass.exportName)?.includes(candidate),
-        );
-      if (n === undefined) continue;
-      const target = `NonNullable<Awaited<${model}[${JSON.stringify(n)}]>>`;
+      const target = `NonNullable<Awaited<${model}[${source}]>>`;
       targets.set(name, `(${target} extends (infer R)[] ? R : ${target})`);
     }
   }
