@@ -1420,9 +1420,17 @@ export default defineConfig(
     },
   },
 
+  {
+    files: ["packages/*/parity.config.ts", "packages/*/parity/assertion-receipts.ts"],
+    languageOptions: {
+      parserOptions: { projectService: false, project: "eslint/tsconfig.parity-config.json" },
+    },
+  },
+
   // ── dropped-Promise guards (RFC 0063, widened by RFC 0234) ──
   // Both rules need type info, supplied by the projectService block above,
-  // which covers every `**/*.ts`.
+  // which covers every `**/*.ts` but the parity configs and assertion receipts,
+  // whose own program supplies it.
   //
   //  - no-misused-promises (all three sub-checks on), over the two packages
   //    RFC 0063's async-validation flip touched: `checksConditionals` catches a
