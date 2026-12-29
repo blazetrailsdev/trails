@@ -132,7 +132,6 @@ export class String {
   }
 }
 
-/** @noRailsEquivalent PERMANENT */
 export class Symbol {
   static asJson(value: symbol, options: EncodeOptions | null = null): string {
     return value.description!;

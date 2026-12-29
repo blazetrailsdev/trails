@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { aryDelete } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
@@ -306,8 +307,8 @@ export async function run(
   let desc = `${toS(command)} from ${rbInspect(destination)}`;
 
   if (rtest(config.with)) {
-    desc = `${File.basename(toS(config.with))} ${desc}`;
-    command = `${toS(config.with)} ${toS(command)}`;
+    desc = `${File.basename(isSymbol(config.with) ? symbolToS(config.with) : toS(config.with))} ${desc}`;
+    command = `${isSymbol(config.with) ? symbolToS(config.with) : toS(config.with)} ${toS(command)}`;
   }
 
   this.sayStatus("run", desc, Object.hasOwn(config, "verbose") ? config.verbose : true);

@@ -56,34 +56,6 @@ const CALLBACKS_OPTIONS: string[] = [
 ];
 const MESSAGE_OPTIONS: string[] = ["message"];
 
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-function dataSymbols(iv: string, value: unknown): unknown {
-  if (isSymbol(value)) return Symbol.for(symbolToS(value));
-  if (iv === "@options" && isPlainObject(value) && isSymbol(value.message)) {
-    return { ...value, message: Symbol.for(symbolToS(value.message)) };
-  }
-  return value;
-}
-
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-function codeSymbols(iv: string, value: unknown): unknown {
-  if (typeof value === "symbol") return toSym(value);
-  if (iv === "@options" && value instanceof Map) {
-    const options: Record<string, unknown> = {};
-    for (const [key, option] of value) {
-      options[rbObjAsString(key)] = typeof option === "symbol" ? toSym(option) : option;
-    }
-    return options;
-  }
-  return value;
-}
-
 function optionsEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a == null || b == null) return false;
@@ -359,14 +331,26 @@ export class Error {
   /** @noRailsEquivalent PERMANENT */
   encodeWith(coder: Psych.Coder): void {
     for (const iv of rbObjInstanceVariables(this)) {
-      coder[iv.slice(1)] = dataSymbols(iv, rbObjIvarGet(this, iv));
+      let value = rbObjIvarGet(this, iv);
+      if (iv === "@options" && isSymbol(this.options.message)) {
+        value = { ...this.options, message: Symbol.for(symbolToS(this.options.message)) };
+      }
+      coder[iv.slice(1)] = isSymbol(value) ? Symbol.for(symbolToS(value)) : value;
     }
   }
 
   /** @noRailsEquivalent PERMANENT */
   initWith(coder: Psych.Coder): void {
     for (const [key, value] of Object.entries(coder)) {
-      rbObjIvarSet(this, `@${key}`, codeSymbols(`@${key}`, value));
+      if (key === "options" && value instanceof Map) {
+        const options: Record<string, unknown> = {};
+        for (const [name, option] of value) {
+          options[rbObjAsString(name)] = typeof option === "symbol" ? toSym(option) : option;
+        }
+        rbObjIvarSet(this, "@options", options);
+      } else {
+        rbObjIvarSet(this, `@${key}`, typeof value === "symbol" ? toSym(value) : value);
+      }
     }
   }
 
@@ -383,15 +367,17 @@ rbMarshalDefineCompat(
   RObject,
   (error) => {
     const object = new RObject();
-    for (const iv of rbObjInstanceVariables(error)) {
-      rbObjIvarSet(object, iv, dataSymbols(iv, rbObjIvarGet(error, iv)));
-    }
+    const coder = {} as Psych.Coder;
+    error.encodeWith(coder);
+    for (const [key, value] of Object.entries(coder)) rbObjIvarSet(object, `@${key}`, value);
     return object;
   },
   (error, object) => {
+    const coder = {} as Psych.Coder;
     for (const iv of rbObjInstanceVariables(object)) {
-      rbObjIvarSet(error, iv, codeSymbols(iv, rbObjIvarGet(object, iv)));
+      coder[iv.slice(1)] = rbObjIvarGet(object, iv);
     }
+    error.initWith(coder);
   },
 );
 

@@ -3,7 +3,6 @@ import { Hashie } from "@blazetrails/hashie/logger";
 import { Mash } from "@blazetrails/hashie/mash";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import type { Logger } from "@blazetrails/ruby-compat/logger";
-import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthHash } from "../lib/auth-hash.js";
 
@@ -36,7 +35,7 @@ describe("OmniAuth::AuthHash", () => {
   });
 
   it("converts info written with a symbol key", () => {
-    subject.set(stringToSym("info"), { firstName: "Awesome" });
+    subject.set(Symbol.for("info"), { firstName: "Awesome" });
     expect(subject.get("info")).toBeExactInstanceOf(InfoHash);
   });
 

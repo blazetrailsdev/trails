@@ -478,12 +478,12 @@ export class GoogleOauth2 extends OAuth2 {
       : null;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsArgs to_hash — PERMANENT
+   */
   private async getTokenOptions(redirectUri: unknown = ""): Promise<Params> {
-    return merge(
-      { redirect_uri: redirectUri },
-      (await this.tokenParams()).toHash({ symbolizeKeys: true }) as never,
-    );
+    return merge({ redirect_uri: redirectUri }, (await this.tokenParams()).toHash() as never);
   }
 
   /** @internal */
