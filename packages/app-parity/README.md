@@ -202,8 +202,7 @@ The package, `packages/geared-pagination/`, holds:
 - A stub for each file of the gem's `lib/` and `app/`, as [`scaffold`](#scaffold) writes them.
 - A test file for each test file of the gem, with an `it.skip` for each test. `test_token.rb`,
   `token_test.rb` and `token_spec.rb` all become `test/token.test.ts`. Many gems are
-  released without their tests, and `gem init` says so when it finds none; Minitest's `describe` and `it`
-  under `test/` are not read.
+  released without their tests, and `gem init` says so when it finds none.
 
 It never changes a file that exists, so you can run it again to fill in the ones that are missing.
 After the app moves to another version of the gem, it fetches that one, and prints what the
@@ -388,6 +387,10 @@ levels: { tests: { framework: "rspec", nameJoin: "leaf" } },
 Shared examples are found in the file, or at the top level of any other test file, such
 as one in `spec/support/`. Each title of the port counts for one interpolated example, and
 only if no other example has that name. An example in a loop is one item.
+
+A Minitest file, `*_test.rb` or `test_*.rb`, can hold `describe` and `it` (or `specify`) blocks beside
+`test "..."` and `def test_*`. An `it` is named by its nesting, as an RSpec example is, with the
+class it is in as a group. The other two are named by their own title, wherever they are.
 
 ## Config
 

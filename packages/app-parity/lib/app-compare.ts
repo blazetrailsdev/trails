@@ -336,8 +336,7 @@ export async function compareApp(
         const source = await File.readAsync(File.join(app.tsRoot, file));
         port = await cache.fetchTs(file, source, () => tsTests(source, file));
       }
-      const isNested = info.shared !== undefined && app.levels.tests.nameJoin !== "leaf";
-      const { statuses, extra } = matchTests(info.tests, port, isNested);
+      const { statuses, extra } = matchTests(info.tests, port);
       const items = info.tests.map(({ name, line, interpolated }, i): ItemResult => ({
         name,
         line,
@@ -479,7 +478,9 @@ export async function readCalls(
       JSON.parse(await runRuby("ruby", "load ARGV.shift", [script, side], JSON.stringify(missed))),
     );
   const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
-  const drawn = Object.entries(byFile).filter(([file]) => /^config\/routes(\.rb|\/)/.test(file));
+  const drawn = Object.entries(byFile).filter(([file]) =>
+    /^config\/(routes(\.rb|\/)|initializers\/inflections\.rb$)/.test(file),
+  );
   const all = JSON.stringify(Object.fromEntries(drawn));
   const { all: routes } = await read<string[]>("routes", { all });
   return [await read<CallFile>("calls", byFile), { columns, routes, inflector }];

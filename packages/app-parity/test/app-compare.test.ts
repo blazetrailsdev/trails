@@ -101,14 +101,15 @@ describe("app-compare", () => {
       ...{ name, line: 1 },
       interpolated: name.includes("#"),
     }));
-    const { statuses, extra } = matchTests(
-      tests,
-      [port("saves"), port("saves b", true), port("saves a"), port("loads")],
-      false,
-    );
+    const { statuses, extra } = matchTests(tests, [
+      port("saves"),
+      port("saves b", true),
+      port("saves a"),
+      port("loads"),
+    ]);
     expect(statuses).toEqual(["matched", "matched", "matched", "skipped"]);
     expect(extra).toEqual([]);
-    const [only] = matchTests(tests.slice(0, 2), [port("saves")], false).statuses.slice(1);
+    const [only] = matchTests(tests.slice(0, 2), [port("saves")]).statuses.slice(1);
     expect(only).toBe("missing");
     const crossed = ["saves #{x}", "#{y} book"].map((name) => ({
       name,
@@ -120,7 +121,7 @@ describe("app-compare", () => {
       ["saves page", "saves book"],
     ]) {
       const ported = titles.map((title) => port(title));
-      expect(matchTests(crossed, ported, false).statuses).toEqual(["matched", "matched"]);
+      expect(matchTests(crossed, ported).statuses).toEqual(["matched", "matched"]);
     }
   });
 });

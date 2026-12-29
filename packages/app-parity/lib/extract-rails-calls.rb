@@ -21,6 +21,27 @@ module Literals
   def list_of(node) = (node.is_a?(Prism::ArrayNode) ? node.elements : [node]).filter_map { |value| text_of(value) }
 end
 
+class AcronymVisitor < Prism::Visitor
+  include Literals
+
+  def acronyms = @acronyms.values
+
+  def initialize
+    super
+    @acronyms = {}
+  end
+
+  def visit_call_node(node)
+    args = (node.arguments&.arguments || []).map { |arg| text_of(arg) }
+    case node.name
+    when :inflections then return unless [[], ["en"]].include?(args)
+    when :acronym then args.first&.then { |word| @acronyms[word.downcase] = word }
+    when :clear then @acronyms.clear if (args & ["all", "acronyms"]).any? || args.empty?
+    end
+    super
+  end
+end
+
 class RouteVisitor < Prism::Visitor
   include Literals
 
@@ -34,6 +55,7 @@ class RouteVisitor < Prism::Visitor
     @concerns = {}
     @scope = { depth: 0 }
     @sources = sources
+    @acronyms = read_acronyms
     draw("config/routes.rb")
   end
 
@@ -48,7 +70,10 @@ class RouteVisitor < Prism::Visitor
     case node.name
     when :concern then return @concerns[named.first] = node.block
     when :concerns then visit_all(@concerns.values_at(*named))
-    when :resources, :resource then return nested { named.each { |name| scope(prefixes_of(options.except("as")), shallow, options.except("only", "except")) { resource(node, as || name, options) } } }
+    when :resources, :resource
+      return within(shallow: options["shallow"].is_a?(Prism::TrueNode) || @scope[:shallow]) do
+        nested { named.each { |name| scope(prefixes_of(options.except("as")), shallow, options.except("only", "except")) { resource(node, as || name, options) } } }
+      end
     when :shallow then return within(shallow: true) { visit(node.block) }
     when :scope then return scope(prefixes_of(options), shallow, options) { visit(node.block) }
     when :namespace
@@ -89,9 +114,18 @@ class RouteVisitor < Prism::Visitor
   def name_of(options, default) = options.key?("as") ? text_of(options["as"])&.delete_prefix("/")&.tr("-/", "__") : default
 
   def app_name(app)
-    return if app.nil? || !app.match?(CONSTANT) || app.match?(/(?:Engine|Railtie|(?:\A|::)[A-Z\d_]+)\z/)
+    return if app.nil? || !app.match?(CONSTANT) || app.match?(/(?:Engine|Railtie)\z/)
+    return if app[/\w+\z/].match?(/\A[A-Z\d_]+\z/) && !@acronyms.include?(app[/\w+\z/])
 
-    app.delete_prefix("::").gsub("::", "/").gsub(/(?<=[A-Z])(?=[A-Z][a-z])|(?<=[a-z\d])(?=[A-Z])/, "_").tr("/", "_").downcase
+    word = app.delete_prefix("::").gsub("::", "/")
+    word = word.gsub(/(?:(?<=([A-Za-z\d]))|\b)(#{@acronyms.join("|")})(?=\b|[^a-z])/) { "#{$1 && "_"}#{$2.downcase}" } if @acronyms.any?
+    word.gsub(/(?<=[A-Z])(?=[A-Z][a-z])|(?<=[a-z\d])(?=[A-Z])/, "_").tr("/", "_").downcase
+  end
+
+  def read_acronyms
+    visitor = AcronymVisitor.new
+    @sources["config/initializers/inflections.rb"]&.then { |source| Prism.parse(source).value.accept(visitor) }
+    visitor.acronyms.sort_by { |acronym| -acronym.length }
   end
 
   def actions_of(options) = options.slice("only", "except").then { |actions| actions.empty? ? @scope[:actions] : actions }

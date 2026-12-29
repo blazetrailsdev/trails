@@ -458,7 +458,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
       /** @noRailsEquivalent PERMANENT */
       this.config.afterInitialize((app) => {
         app.executor.toRun(() => {
-          if (Trails.env.isTest() || activeRecord === undefined) return undefined;
+          if (activeRecord === undefined) return undefined;
           const pools = coldPools(activeRecord);
           return pools.length === 0 ? undefined : warmSchemaCache(pools, false);
         });
