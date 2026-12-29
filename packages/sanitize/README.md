@@ -1,10 +1,9 @@
 # @blazetrails/sanitize
 
 The port of the `sanitize` gem 7.0.4 (`vendor/sanitize/v7.0.4/`), an
-allowlist-based HTML and CSS sanitizer. The port is in progress (RFC 0407): the
-built-in configs, `Sanitize.Config.merge`, the HTML sanitizer and the CSS
-sanitizer `Sanitize.CSS` are here. The gem's own test suites are still being
-ported.
+allowlist-based HTML and CSS sanitizer: the built-in configs,
+`Sanitize.Config.merge`, the HTML sanitizer and the CSS sanitizer
+`Sanitize.CSS`. The gem's own test suites are ported in full.
 
 ```ts
 import { Nokogiri } from "@blazetrails/nokogiri";
