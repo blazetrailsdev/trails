@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError, encode } from "@blazetrails/ruby-compat";
-import { HTML4, HTML5, XML } from "../../lib/index.js";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { HTML4, HTML5, SaveOptions, XML } from "../../lib/index.js";
 
 describe("HTML4::Document", () => {
   it.each([null, "ISO-8859-1"])("parses a fragment in the document's encoding, %s", (encoding) => {
@@ -32,6 +33,11 @@ describe("Nokogiri::HTML4::Document (trails)", () => {
     const doc = XML.Document.parse("<a href='é' title='é'/>");
     expect(doc.root!.toHtml()).toBe('<a href="&#xE9;" title="&#xE9;"></a>');
     expect(doc.root!.toHtml({ encoding: "UTF-8" })).toBe('<a href="%C3%A9" title="é"></a>');
+    expect(doc.root!.attribute("title")!.toHtml()).toBe(' title="&#xE9;"');
+
+    const io = new StringIO<string | Uint8Array>("");
+    doc.root!.writeTo(io, { encoding: "HTML", saveWith: SaveOptions.DEFAULT_HTML });
+    expect(io.string()).toBe('<a href="%C3%A9" title="&eacute;"></a>');
   });
 
   it("is an HTML document between XML::Document and HTML5::Document", () => {
