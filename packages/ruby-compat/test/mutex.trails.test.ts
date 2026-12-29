@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Fiber } from "../lib/fiber.js";
 import { ConditionVariable, Mutex } from "../lib/mutex.js";
+import { ThreadError } from "../lib/thread-error.js";
 import { Thread } from "../lib/thread.js";
 
 describe("Mutex", () => {
@@ -31,6 +32,24 @@ describe("Mutex", () => {
         await mutex.synchronize(async () => "unreachable");
       }),
     ).rejects.toThrow("deadlock; recursive locking");
+  });
+
+  it("raises ThreadError on recursive locking in a lazy block and in its frame", async () => {
+    const mutex = new Mutex();
+    const lock = () => mutex.synchronize(() => null);
+    expect(() => mutex.synchronize(lock, true)).toThrow(ThreadError);
+
+    const framed = mutex.synchronize(async (frame) => {
+      await Promise.resolve();
+      await frame(async () => {
+        await Promise.resolve();
+        await lock();
+      });
+    }, true);
+    const waiting = mutex.synchronize(lock, true);
+    await expect(framed).rejects.toThrow(ThreadError);
+    await expect(waiting).rejects.toThrow("deadlock; recursive locking");
+    expect(mutex.isLocked()).toBe(false);
   });
 
   it("releases the lock after a raise inside the block", async () => {

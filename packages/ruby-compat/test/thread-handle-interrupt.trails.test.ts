@@ -3,7 +3,7 @@ import { ArgumentError } from "../lib/argument-error.js";
 import { asyncContextAdapterConfig } from "../lib/async-context-adapter.js";
 import { include } from "../lib/include.js";
 import { RuntimeError } from "../lib/runtime-error.js";
-import { rbFSleep, Thread } from "../lib/thread.js";
+import { findInterruptScope, rbFSleep, Thread } from "../lib/thread.js";
 import { Timeout } from "../lib/timeout.js";
 
 describe("Thread.handleInterrupt masks (trails)", () => {
@@ -209,6 +209,31 @@ describe("Thread.handleInterrupt masks (trails)", () => {
       await expect(th.value()).rejects.toThrow("stop");
     } finally {
       asyncContextAdapterConfig.adapter = null;
+    }
+  });
+
+  it("shows its scope to the block and what it awaits, innermost first", async () => {
+    const innermost = () => findInterruptScope(() => true);
+    for (const adapter of [null, "fallback"]) {
+      asyncContextAdapterConfig.adapter = adapter;
+      try {
+        const [outer, inner] = [{ id: 1 }, { id: 2 }];
+        const nested = async () => {
+          await tick();
+          expect(innermost()).toBe(inner);
+          expect(findInterruptScope((scope) => scope === outer)).toBe(outer);
+        };
+        const block = async () => {
+          await Thread.handleInterrupt(never, () => tick());
+          expect(innermost()).toBe(outer);
+          await Thread.handleInterrupt({}, nested, inner);
+          expect(innermost()).toBe(outer);
+        };
+        await Thread.handleInterrupt(never, block, outer);
+        expect(innermost()).toBeNull();
+      } finally {
+        asyncContextAdapterConfig.adapter = null;
+      }
     }
   });
 

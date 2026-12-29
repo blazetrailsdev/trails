@@ -6,12 +6,7 @@ import { rbObjId, rbProcCall, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import {
-  getAsyncContext,
-  type AsyncContext,
-  type AsyncContextAdapter,
-} from "@blazetrails/ruby-compat/async-context-adapter";
-import { Thread } from "@blazetrails/ruby-compat/thread";
+import { findInterruptScope, Thread } from "@blazetrails/ruby-compat/thread";
 import { Timeout } from "@blazetrails/ruby-compat/timeout";
 import type { TimedStack } from "./timed-stack.js";
 import type { Wrapper } from "./wrapper.js";
@@ -24,23 +19,6 @@ interface _Fork {
   thread: Thread;
   pool: object;
   state: Map<string, unknown>;
-  parent: _Fork | null;
-}
-
-let _adapter: AsyncContextAdapter | null = null;
-let _forks: AsyncContext<_Fork> | null = null;
-
-/**
- * @internal
- * @noRailsEquivalent PERMANENT
- */
-function _forkContext(): AsyncContext<_Fork> {
-  const adapter = getAsyncContext();
-  if (!_forks || _adapter !== adapter) {
-    _adapter = adapter;
-    _forks = adapter.create<_Fork>();
-  }
-  return _forks;
 }
 
 /**
@@ -49,25 +27,17 @@ function _forkContext(): AsyncContext<_Fork> {
  */
 function _current(pool: object): Locals {
   const thread = Thread.current();
-  for (let fork = _forkContext().getStore() ?? null; fork; fork = fork.parent) {
-    if (fork.thread === thread && fork.pool === pool) return fork.state;
-  }
-  return thread as unknown as Locals;
+  const fork = findInterruptScope<_Fork>((f) => f.pool === pool && f.thread === thread);
+  return fork?.state ?? (thread as unknown as Locals);
 }
 
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function _fork<R>(pool: object, key: string, block: () => R): R {
-  if (_current(pool).get(key) != null) return block();
-  const fork = {
-    thread: Thread.current(),
-    pool,
-    state: new Map<string, unknown>(),
-    parent: _forkContext().getStore() ?? null,
-  };
-  return _forkContext().run(fork, block);
+function _fork(pool: object, key: string): _Fork | null {
+  if (_current(pool).get(key) != null) return null;
+  return { thread: Thread.current(), pool, state: new Map<string, unknown>() };
 }
 
 export class ConnectionPool<C = unknown> {
@@ -144,9 +114,9 @@ export class ConnectionPool<C = unknown> {
       kwargs = {};
     }
     const body = block!;
-    /** @inventedArm fork — PERMANENT */
-    return await _fork(this, this._key, () =>
-      Thread.handleInterrupt(ConnectionPool.DEFER_INTERRUPTS, async () => {
+    return await Thread.handleInterrupt(
+      ConnectionPool.DEFER_INTERRUPTS,
+      async () => {
         const conn = await this.checkout(kwargs as Kwargs);
         try {
           return await Thread.handleInterrupt(ConnectionPool.IMMEDIATE_INTERRUPTS, () =>
@@ -155,7 +125,8 @@ export class ConnectionPool<C = unknown> {
         } finally {
           await this.checkin();
         }
-      }),
+      },
+      _fork(this, this._key),
     );
   }
 
