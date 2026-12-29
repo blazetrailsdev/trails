@@ -17,7 +17,6 @@ import {
   of2str,
   SubMinuteOffsetZonedDateTime,
   timeToDf,
-  UNIX_EPOCH_IN_CJD,
 } from "./date.js";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
@@ -1522,7 +1521,8 @@ export class Time extends rbCTime {
     validateVtmRange("min", min, 0, hour === 24 ? 0 : 59);
     validateVtmRange("sec", wholeSec, 0, hour === 24 ? 0 : 60);
     if (nsec < 0 || nsec >= TIME_SCALE) throw new ArgumentError("subsecx out of range");
-    const days = cCivilToJd(year, month, day, Date.GREGORIAN) - UNIX_EPOCH_IN_CJD;
+    const days =
+      cCivilToJd(year, month, day, Date.GREGORIAN) - cCivilToJd(1970, 1, 1, Date.GREGORIAN);
     const d = new globalThis.Date((((days * 24 + hour) * 60 + min) * 60 + wholeSec) * 1_000);
     this.#vtmMemo = vtmFromDate(d, nsec);
     const zoneArgument = zone ?? options.in ?? null;

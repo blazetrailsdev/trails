@@ -2942,7 +2942,7 @@ function completeFrags(klass: typeof Date | typeof DateTime, parts: DateParts): 
 }
 
 /** @internal */
-export const UNIX_EPOCH_IN_CJD = 2440588;
+const UNIX_EPOCH_IN_CJD = 2440588;
 
 /** @internal */
 const ITALY = 2299161;
