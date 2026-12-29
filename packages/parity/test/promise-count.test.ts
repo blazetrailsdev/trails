@@ -128,8 +128,8 @@ describe("promise-count gate", () => {
   it("lints a package's parity files outside the project service, which holds them in parity's program alone", async () => {
     const eslint = new ESLint({ cwd: ROOT_DIR });
     const parserOptions = async (file: string) =>
-      (await eslint.calculateConfigForFile(path.join(ROOT_DIR, file))).languageOptions
-        .parserOptions;
+      (await eslint.calculateConfigForFile(path.join(ROOT_DIR, file)))?.languageOptions
+        ?.parserOptions;
     for (const file of ["parity.config.ts", "parity/assertion-receipts.ts"])
       expect(await parserOptions(`packages/activerecord/${file}`)).toMatchObject({
         projectService: false,
