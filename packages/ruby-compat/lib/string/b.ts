@@ -32,7 +32,7 @@ export function b(str: string | Uint8Array): Uint8Array {
     else if (c < 0x800) {
       out[n++] = 0xc0 | (c >> 6);
       out[n++] = 0x80 | (c & 0x3f);
-    } else if (c >= 0xd800 && c <= 0xdbff && isLowSurrogate(str.charCodeAt(i + 1))) {
+    } else if (c >= 0xd800 && c <= 0xdbff && (str.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
       const p = 0x10000 + ((c - 0xd800) << 10) + (str.charCodeAt(++i) - 0xdc00);
       out[n++] = 0xf0 | (p >> 18);
       out[n++] = 0x80 | ((p >> 12) & 0x3f);
@@ -46,5 +46,3 @@ export function b(str: string | Uint8Array): Uint8Array {
   }
   return out.slice(0, n);
 }
-
-const isLowSurrogate = (c: number): boolean => c >= 0xdc00 && c <= 0xdfff;

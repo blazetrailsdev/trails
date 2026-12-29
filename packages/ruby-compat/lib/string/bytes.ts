@@ -59,8 +59,6 @@ export function sequenceLength(b: ArrayLike<number>, i: number): number {
   return -(j - i);
 }
 
-const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
-
 /**
  * `rb_str_new` (`vendor/ruby/v3.3.11/string.c:907`) over raw UTF-8 bytes: each
  * well-formed sequence decoded, every other byte carried as {@link bytes}
@@ -72,7 +70,7 @@ const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
  */
 export function strNew(b: number[] | Uint8Array): string {
   if (b instanceof Uint8Array) {
-    const str = UTF8.decode(b);
+    const str = new TextDecoder("utf-8", { ignoreBOM: true }).decode(b);
     if (!str.includes("\ufffd")) return str;
   }
   const units = new Uint16Array(b.length);
@@ -108,10 +106,7 @@ export function strNew(b: number[] | Uint8Array): string {
   }
   let str = "";
   for (let at = 0; at < n; at += 8192) {
-    str += String.fromCharCode.apply(
-      null,
-      units.subarray(at, Math.min(n, at + 8192)) as unknown as number[],
-    );
+    str += Reflect.apply(String.fromCharCode, null, units.subarray(at, Math.min(n, at + 8192)));
   }
   return str;
 }
