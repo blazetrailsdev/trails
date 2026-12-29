@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { NumberConverter } from "./number-converter.js";
 import type { NumberWithDelimiterOptions } from "../number-helper.js";
 
@@ -12,7 +13,7 @@ export class NumberToDelimitedConverter extends NumberConverter<NumberWithDelimi
 
   /** @missingRailsCall times — PERMANENT */
   private parts(): string[] {
-    const parts = String(this.number).split(".");
+    const parts = rbObjAsString(this.number).split(".");
     let left = parts[0];
     const right = parts[1];
     if (this.delimiterPattern() != null) {

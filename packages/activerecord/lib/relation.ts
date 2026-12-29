@@ -1,3 +1,4 @@
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 import { Time as RubyTime } from "@blazetrails/date";
 import { loadSerializedAttributes } from "./type/serialized.js";
 import {
@@ -1568,7 +1569,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   async updateCounters(
     counters: Record<
       string,
-      number | { time?: Temporal.Instant } | CounterCacheTouchOption | undefined
+      number | Float | { time?: Temporal.Instant } | CounterCacheTouchOption | undefined
     >,
   ): Promise<number> {
     const touch = hashDelete(counters, "touch") as CounterCacheTouchOption | null;

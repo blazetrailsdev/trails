@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
@@ -8,7 +9,7 @@ import { isBlank } from "../core-ext/object/blank.js";
 export class NumberToPhoneConverter extends NumberConverter<NumberToPhoneOptions> {
   convert(): string {
     let str = rbObjDup(this.countryCode(this.opts.countryCode));
-    str += this.convertToPhoneNumber(String(this.number).trim());
+    str += this.convertToPhoneNumber(rbObjAsString(this.number).trim());
     str += this.phoneExt(this.opts.extension);
     return str;
   }

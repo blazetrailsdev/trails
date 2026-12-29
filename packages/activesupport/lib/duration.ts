@@ -21,11 +21,13 @@ import {
   rbDbl2num,
   toF,
   rbFloatTypeP,
+  type Float,
 } from "@blazetrails/ruby-compat/numeric";
 import {
   rbCFloat,
   rbCInteger,
   rbCNumeric,
+  rbObjAsString,
   rbObjRespondTo,
   rbFSend,
   rbObjClassname,
@@ -147,55 +149,79 @@ export class Duration {
     this._variable = variable ?? this._partKeys.some((part) => VARIABLE_PARTS.includes(part));
   }
 
-  static seconds(value: number): Duration {
-    return new Duration(value, { seconds: value }, false);
+  static seconds(value: number | Float): Duration {
+    return new Duration(value as number, { seconds: value as number }, false);
   }
-  static minutes(value: number): Duration {
-    return new Duration(numericMul(value, SECONDS_PER_MINUTE) as number, { minutes: value }, false);
+  static minutes(value: number | Float): Duration {
+    return new Duration(
+      numericMul(value, SECONDS_PER_MINUTE) as number,
+      { minutes: value as number },
+      false,
+    );
   }
-  static hours(value: number): Duration {
-    return new Duration(numericMul(value, SECONDS_PER_HOUR) as number, { hours: value }, false);
+  static hours(value: number | Float): Duration {
+    return new Duration(
+      numericMul(value, SECONDS_PER_HOUR) as number,
+      { hours: value as number },
+      false,
+    );
   }
-  static days(value: number): Duration {
-    return new Duration(numericMul(value, SECONDS_PER_DAY) as number, { days: value }, true);
+  static days(value: number | Float): Duration {
+    return new Duration(
+      numericMul(value, SECONDS_PER_DAY) as number,
+      { days: value as number },
+      true,
+    );
   }
-  static weeks(value: number): Duration {
-    return new Duration(numericMul(value, SECONDS_PER_WEEK) as number, { weeks: value }, true);
+  static weeks(value: number | Float): Duration {
+    return new Duration(
+      numericMul(value, SECONDS_PER_WEEK) as number,
+      { weeks: value as number },
+      true,
+    );
   }
-  static months(value: number): Duration {
-    return new Duration(numericMul(value, SECONDS_PER_MONTH) as number, { months: value }, true);
+  static months(value: number | Float): Duration {
+    return new Duration(
+      numericMul(value, SECONDS_PER_MONTH) as number,
+      { months: value as number },
+      true,
+    );
   }
-  static years(value: number): Duration {
-    return new Duration(numericMul(value, SECONDS_PER_YEAR) as number, { years: value }, true);
+  static years(value: number | Float): Duration {
+    return new Duration(
+      numericMul(value, SECONDS_PER_YEAR) as number,
+      { years: value as number },
+      true,
+    );
   }
 
-  static second(n: number): Duration {
+  static second(n: number | Float): Duration {
     return Duration.seconds(n);
   }
-  static minute(n: number): Duration {
+  static minute(n: number | Float): Duration {
     return Duration.minutes(n);
   }
-  static hour(n: number): Duration {
+  static hour(n: number | Float): Duration {
     return Duration.hours(n);
   }
-  static day(n: number): Duration {
+  static day(n: number | Float): Duration {
     return Duration.days(n);
   }
-  static week(n: number): Duration {
+  static week(n: number | Float): Duration {
     return Duration.weeks(n);
   }
 
-  static fortnights(n: number): Duration {
-    return Duration.weeks(n * 2);
+  static fortnights(n: number | Float): Duration {
+    return Duration.weeks(numericMul(n, 2) as number);
   }
-  static fortnight(n: number): Duration {
+  static fortnight(n: number | Float): Duration {
     return Duration.fortnights(n);
   }
 
-  static month(n: number): Duration {
+  static month(n: number | Float): Duration {
     return Duration.months(n);
   }
-  static year(n: number): Duration {
+  static year(n: number | Float): Duration {
     return Duration.years(n);
   }
 
@@ -425,7 +451,9 @@ export class Duration {
     return toSentence(
       (Object.entries(this._parts()) as [keyof DurationParts, number][])
         .sort(([a], [b]) => PARTS.indexOf(a) - PARTS.indexOf(b))
-        .map(([unit, val]) => `${val} ${val === 1 ? unit.slice(0, -1) : unit}`),
+        .map(
+          ([unit, val]) => `${rbObjAsString(val)} ${rbEqual(val, 1) ? unit.slice(0, -1) : unit}`,
+        ),
       { locale: false },
     );
   }

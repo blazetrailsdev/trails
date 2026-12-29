@@ -120,7 +120,7 @@ export abstract class NumberConverter<TOptions extends NumberFormatOptions = Num
   protected abstract convert(): string;
 
   protected validBigdecimal(): BigDecimal | null {
-    const number = this.number;
+    const number = this.number instanceof Number ? this.number.valueOf() : this.number;
     if (number instanceof Rational) return new BigDecimal(number, RATIONAL_DEFAULT_PRECISION);
     if (typeof number === "number" || typeof number === "bigint") {
       return new BigDecimal(number);

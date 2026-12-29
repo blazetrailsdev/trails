@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { Time, resetLocalTimeZoneId } from "@blazetrails/date";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbFloatTypeP } from "@blazetrails/ruby-compat/numeric";
+import { rbDbl2num, rbFloatTypeP } from "@blazetrails/ruby-compat/numeric";
 import { rbCInteger, rbCNumeric } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { TimedStack } from "@blazetrails/connection-pool";
@@ -235,5 +235,26 @@ describe("Duration#hash (trails)", () => {
   it("keeps one Set member for equal Durations with a whole Float value", () => {
     const seconds = () => Duration.seconds(new Number(1) as number);
     expect(new RubySet([seconds(), seconds()]).size).toBe(1);
+  });
+});
+
+describe("a Duration built from a whole Float", () => {
+  const units = ["seconds", "minutes", "hours", "days", "weeks", "fortnights", "months", "years"];
+
+  it.each(units)("%s moves a time as the Integer does", (unit) => {
+    const build = Duration as unknown as Record<string, (value: number) => Duration>;
+    const time = Time.utc(2026, 1, 31);
+    for (const n of [1, 2]) {
+      const [float, integer] = [build[unit](rbDbl2num(n)), build[unit](n)];
+      expect(rbFloatTypeP(float.value)).toBe(true);
+      expect(float.equals(integer)).toBe(true);
+      expect(float.since(time).toF()).toEqual(integer.since(time).toF());
+      expect(float.ago(time).toF()).toEqual(integer.ago(time).toF());
+    }
+  });
+
+  it("inspects as MRI prints a Float", () => {
+    expect(Duration.days(rbDbl2num(1)).inspect()).toBe("1.0 day");
+    expect(Duration.fortnights(rbDbl2num(1)).inspect()).toBe("2.0 weeks");
   });
 });

@@ -1,3 +1,4 @@
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import {
   I18n,
@@ -66,7 +67,7 @@ export interface PluralizeOptions {
 }
 
 export function pluralize(
-  count: number | string | null | undefined,
+  count: number | Float | string | null | undefined,
   singular: string,
   pluralArg: string | null = null,
   { plural = pluralArg, locale = rbObjAsString(I18n.locale()) }: PluralizeOptions = {},
@@ -76,7 +77,7 @@ export function pluralize(
       ? singular
       : (plural ?? inflectorPluralize(singular, locale));
 
-  return `${count ?? 0} ${word}`;
+  return `${rbObjAsString(count ?? 0)} ${word}`;
 }
 
 export interface HighlightOptions {
