@@ -108,8 +108,8 @@ describe("Adapter", () => {
     expect(await adapter.syncVersion()).toBe(version);
     expect(adapter.adapterStack()).toBe("memoizable -> strict -> memory");
     expect(adapter.isReadOnly()).toBe(false);
-    expect(Memory.from(adapter)).toBe(adapter);
-    expect(Memory.from({ adapter: memory })).toBe(memory);
+    expect(Flipper.Adapter.ClassMethods.from(adapter)).toBe(adapter);
+    expect(Flipper.Adapter.ClassMethods.from({ adapter: memory })).toBe(memory);
     expect(() => memory.ensureNotReservedKeyBang({ key: "__flipper_x" })).toThrow(
       Flipper.ReservedKeyError,
     );

@@ -19,7 +19,6 @@ export interface Memoizable extends Adapter {}
 
 export class Memoizable {
   declare static defaultConfig: AdapterClassMethods["defaultConfig"];
-  declare static from: AdapterClassMethods["from"];
 
   static {
     include(this, Adapter);
@@ -111,10 +110,12 @@ export class Memoizable {
       const expirations = this._expirations;
       const memo: Record<string, unknown> = {};
       const uncachedFeatures = features.filter((feature) => {
-        const key = this.keyFor(feature.key);
-        if (this.isPreloadedMissing(feature)) this.cache[key] ??= this.defaultConfig();
-        memo[key] = this.cache[key];
-        return memo[key] == null;
+        if (this.isPreloadedMissing(feature)) {
+          this.cache[this.keyFor(feature.key)] ??= this.defaultConfig();
+        }
+        const gates = this.cache[this.keyFor(feature.key)];
+        memo[this.keyFor(feature.key)] = gates;
+        return gates == null;
       });
 
       if (uncachedFeatures.length > 0) {
@@ -135,6 +136,7 @@ export class Memoizable {
     }
   }
 
+  /** @missingRailsCall to_set — PERMANENT */
   async getAll(kwargs: Record<string, unknown> = {}): Promise<FeaturesHash> {
     if (this.isMemoizing()) {
       const response = new Hash<string, GatesHash>((memo, key) =>
@@ -176,6 +178,7 @@ export class Memoizable {
     return this.adapter.isReadOnly();
   }
 
+  /** @missingRailsCall clear — PERMANENT */
   async import(source: AdapterSource): Promise<boolean> {
     const result = await this.adapter.import(source);
     if (this.isMemoizing()) {
@@ -192,6 +195,7 @@ export class Memoizable {
     return await this.adapter.export({ format, version });
   }
 
+  /** @missingRailsCall clear — PERMANENT */
   set memoize(value: boolean) {
     this._expirations++;
     hashClear(this.cache);

@@ -7,7 +7,6 @@ export interface Wrapper extends Adapter {}
 
 export class Wrapper {
   declare static defaultConfig: AdapterClassMethods["defaultConfig"];
-  declare static from: AdapterClassMethods["from"];
 
   static readonly METHODS = Object.freeze([
     "import",

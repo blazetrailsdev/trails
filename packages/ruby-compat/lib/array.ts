@@ -1453,7 +1453,8 @@ export async function aryReject<T>(ary: readonly T[], block: (item: T) => unknow
  * element and returns the receiver. With no block it is
  * `RETURN_SIZED_ENUMERATOR` (`:2535`), whose elements are the receiver's. A `Set`
  * yields its members, and a `Map` or plain Hash its `[key, value]` pairs, as
- * `rb_hash_each_pair` does (`vendor/ruby/v3.3.11/hash.c`).
+ * `rb_hash_each_pair` does (`vendor/ruby/v3.3.11/hash.c`). A String or a Numeric
+ * has no `each`, so it raises `NoMethodError`.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -1469,6 +1470,9 @@ export function each<R extends object>(
   ) => unknown,
 ): R {
   if (!block) return recv;
+  if (typeof recv === "string" || typeof recv === "number") {
+    throw new NoMethodError(`undefined method 'each' for an instance of ${rbObjClassname(recv)}`);
+  }
   const yielder = block as (item: unknown) => unknown;
   const own = (recv as { each?: unknown }).each;
   const hash = isPlainHash(recv) && !(Symbol.iterator in recv);

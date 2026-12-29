@@ -50,7 +50,7 @@ describe("Flipper::Exporters::Json::Export", () => {
 
   it("can build an adapter from features", async () => {
     const export_ = new Flipper.Exporters.Json.Export({ contents });
-    expect(export_.adapter.constructor).toBe(Flipper.Adapters.Memory);
+    expect(export_.adapter).toBeInstanceOf(Flipper.Adapters.Memory);
     expect(await export_.adapter.getAll()).toEqual(features);
   });
 

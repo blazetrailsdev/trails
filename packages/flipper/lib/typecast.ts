@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { each } from "@blazetrails/ruby-compat/array";
 import { ConverterNotFoundError } from "@blazetrails/ruby-compat/converter-not-found-error";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
@@ -8,7 +9,6 @@ import { toF, toI } from "@blazetrails/ruby-compat/numeric";
 import {
   isPlainHash,
   rbCNumeric,
-  rbFSend,
   rbInspect,
   rbObjAsString,
   rbObjRespondTo,
@@ -124,11 +124,11 @@ export class Typecast {
       | undefined,
   ): Record<string, Record<string, unknown>> {
     const normalizedSource: Record<string, Record<string, unknown>> = {};
-    rbFSend(source ?? {}, "each", ([featureKey, gates]: [string, Record<string, unknown>]) => {
+    each(source ?? {}, ([featureKey, gates]) => {
       if (hashAref(normalizedSource, featureKey) == null) {
         hashAset(normalizedSource, featureKey, {});
       }
-      rbFSend(gates, "each", ([gateKey, value]: [string, unknown]) => {
+      each(gates as Record<string, unknown>, ([gateKey, value]) => {
         let normalizedValue: unknown;
         if (Array.isArray(value) || value instanceof Set) {
           normalizedValue = value instanceof Set ? value : new Set(value);

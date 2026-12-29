@@ -22,7 +22,6 @@ export interface Memory extends Adapter {}
 
 export class Memory {
   declare static defaultConfig: AdapterClassMethods["defaultConfig"];
-  declare static from: AdapterClassMethods["from"];
 
   static {
     include(this, Adapter);
@@ -31,7 +30,7 @@ export class Memory {
   /** @internal */
   static readonly DEFAULT_CONFIG: Readonly<GatesHash> = Object.freeze(
     Object.fromEntries(
-      Object.entries((this as AdapterClassMethods).defaultConfig()).map(([key, value]) => [
+      Object.entries(Adapter.ClassMethods.defaultConfig()).map(([key, value]) => [
         key,
         value instanceof Set ? value.freeze() : value,
       ]),
@@ -42,8 +41,7 @@ export class Memory {
   private _source: Record<string, GatesHash>;
   /** @internal */
   private _lock?: Mutex;
-  /** @internal */
-  private _syncVersion: SyncVersion | null;
+  #syncVersion: SyncVersion | null;
   /** @internal */
   private _features: Set<string> | null = null;
 
@@ -53,19 +51,20 @@ export class Memory {
   ) {
     this._source = Typecast.featuresHash(source);
     if (threadsafe) this._lock = new Mutex();
-    this._syncVersion = null;
+    this.#syncVersion = null;
   }
 
   async syncVersion(): Promise<SyncVersion | null> {
-    return await this.synchronize(() => this._syncVersion);
+    return await this.synchronize(() => this.#syncVersion);
   }
 
   async setSyncVersion(version: SyncVersion | null): Promise<void> {
     await this.synchronize(() => {
-      this._syncVersion = version;
+      this.#syncVersion = version;
     });
   }
 
+  /** @missingRailsCall to_set — PERMANENT */
   async features(): Promise<globalThis.Set<string>> {
     return await this.synchronize(
       () =>
@@ -201,7 +200,7 @@ export class Memory {
 
   async snapshot(): Promise<Memory> {
     const copy = new Memory(null, { threadsafe: false });
-    await this.synchronize(() => copy.restore({ ...this._source }, this._syncVersion));
+    await this.synchronize(() => copy.restore({ ...this._source }, this.#syncVersion));
     return copy;
   }
 
@@ -210,17 +209,17 @@ export class Memory {
     { keepNewer = false }: { keepNewer?: boolean } = {},
     block?: (getAll: Record<string, GatesHash>, version: SyncVersion | null) => unknown,
   ): Promise<boolean> {
-    const adapter = (this.constructor as typeof Memory).from(source);
+    const adapter = (this.constructor as unknown as AdapterClassMethods).from(source);
     const getAll = Typecast.featuresHash(await adapter.getAll());
     const version = await adapter.syncVersion();
 
     await this.synchronize(async () => {
-      const older = version?.isOlderThan(this._syncVersion);
+      const older = version?.isOlderThan(this.#syncVersion);
       if (!(older && keepNewer)) {
         if (block) await block(getAll, version);
         this._features = null;
         hashReplace(this._source, getAll);
-        if (version && !older) this._syncVersion = version;
+        if (version && !older) this.#syncVersion = version;
       }
     });
 
@@ -230,7 +229,7 @@ export class Memory {
   /** @internal */
   protected restore(source: Record<string, GatesHash>, version: SyncVersion | null): void {
     this._source = source;
-    this._syncVersion = version;
+    this.#syncVersion = version;
   }
 
   /** @internal */

@@ -58,13 +58,21 @@ const ClassMethods = {
 export type AdapterClassMethods = Extended<typeof ClassMethods>;
 
 export interface Adapter {
+  /** @noRailsEquivalent PERMANENT */
   readonly adapter?: Adapter;
+  /** @noRailsEquivalent PERMANENT */
   features(): Promise<globalThis.Set<string>>;
+  /** @noRailsEquivalent PERMANENT */
   add(feature: AdapterFeature): Promise<boolean>;
+  /** @noRailsEquivalent PERMANENT */
   remove(feature: AdapterFeature): Promise<boolean>;
+  /** @noRailsEquivalent PERMANENT */
   clear(feature: AdapterFeature): Promise<boolean>;
+  /** @noRailsEquivalent PERMANENT */
   get(feature: AdapterFeature): Promise<GatesHash>;
+  /** @noRailsEquivalent PERMANENT */
   enable(feature: AdapterFeature, gate: AdapterGate, thing: AdapterThing): Promise<boolean>;
+  /** @noRailsEquivalent PERMANENT */
   disable(feature: AdapterFeature, gate: AdapterGate, thing: AdapterThing): Promise<boolean>;
 }
 

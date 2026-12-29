@@ -8,7 +8,7 @@ describe("Flipper::Exporter", () => {
   describe(".build", () => {
     it("builds instance of exporter", () => {
       const exporter = describedClass.build({ format: "json", version: 1 });
-      expect(exporter.constructor).toBe(Flipper.Exporters.Json.V1);
+      expect(exporter).toBeInstanceOf(Flipper.Exporters.Json.V1);
     });
 
     it("raises if format not found", () => {
