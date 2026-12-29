@@ -34,7 +34,8 @@
       administrator can set an address that the person does not own. This app's
       <code>User.fromOmniauth</code> marks a new account's address as confirmed, without sending a
       confirmation message. Leave out its <code>skipConfirmationBang()</code> here, so that Devise
-      sends one. An older registration must also
+      sends one. The email can also be missing: refuse a new account without it. An older registration
+      must also
       <%= linkTo("turn on the removal of unverified addresses", "https://learn.microsoft.com/en-us/graph/applications-authenticationbehaviors?tabs=http#prevent-the-issuance-of-email-claims-with-unverified-domain-owners") %>.
     </li>
   </ol>
