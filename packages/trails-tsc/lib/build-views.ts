@@ -130,8 +130,8 @@ interface Build {
 export async function initializeForBuild(
   application: NonNullable<NonNullable<typeof TopLevel.Trails>["application"]>,
 ): Promise<void> {
-  const config = application.config as { activeRecord?: { warmSchemaCache: boolean } } | undefined;
-  if (config?.activeRecord) config.activeRecord.warmSchemaCache = false;
+  const config = (application.config ?? {}) as { activeRecord?: { warmSchemaCache: boolean } };
+  if ("activeRecord" in config) config.activeRecord!.warmSchemaCache = false;
   await application.initializeBang();
 }
 
