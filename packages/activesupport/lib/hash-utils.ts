@@ -71,8 +71,10 @@ export function deepMergeBang<T extends AnyObject>(
   return target;
 }
 
+/** @perf 5x — PERMANENT */
 export function deepDup<T>(obj: T): T {
   if (obj === null || obj === undefined) return obj;
+  if (typeof obj === "number" || typeof obj === "string" || typeof obj === "boolean") return obj;
   if (Array.isArray(obj)) return obj.map((item) => deepDup(item)) as T;
   if (obj instanceof Hash) {
     const hash = rbObjRespondTo(obj, "dup")

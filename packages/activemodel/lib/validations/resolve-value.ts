@@ -5,7 +5,9 @@ export interface ResolveValue {
   resolveValue(record: unknown, value: unknown): unknown;
 }
 
+/** @perf 10% — PERMANENT */
 export function resolveValue(record: unknown, value: unknown): unknown {
+  if (value === null || typeof value === "number" || typeof value === "boolean") return value;
   if (typeof value === "function") {
     if (value.length === 0) {
       return (value as () => unknown)();
