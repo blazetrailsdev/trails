@@ -27,7 +27,6 @@ export class Memory {
     include(this, Adapter);
   }
 
-  /** @internal */
   static readonly DEFAULT_CONFIG: Readonly<GatesHash> = Object.freeze(
     Object.fromEntries(
       Object.entries(Adapter.ClassMethods.defaultConfig()).map(([key, value]) => [
