@@ -8,6 +8,7 @@ import { toF, toI } from "@blazetrails/ruby-compat/numeric";
 import {
   isPlainHash,
   rbCNumeric,
+  rbFSend,
   rbInspect,
   rbObjAsString,
   rbObjRespondTo,
@@ -116,14 +117,18 @@ export class Typecast {
   }
 
   static featuresHash(
-    source: Record<string, Record<string, unknown>> | null | undefined,
+    source:
+      | Record<string, Record<string, unknown>>
+      | Map<string, Record<string, unknown>>
+      | null
+      | undefined,
   ): Record<string, Record<string, unknown>> {
     const normalizedSource: Record<string, Record<string, unknown>> = {};
-    for (const [featureKey, gates] of Object.entries(source ?? {})) {
+    rbFSend(source ?? {}, "each", ([featureKey, gates]: [string, Record<string, unknown>]) => {
       if (hashAref(normalizedSource, featureKey) == null) {
         hashAset(normalizedSource, featureKey, {});
       }
-      for (const [gateKey, value] of Object.entries(gates)) {
+      rbFSend(gates, "each", ([gateKey, value]: [string, unknown]) => {
         let normalizedValue: unknown;
         if (Array.isArray(value) || value instanceof Set) {
           normalizedValue = value instanceof Set ? value : new Set(value);
@@ -133,8 +138,8 @@ export class Typecast {
           normalizedValue = value != null && value !== false ? rbObjAsString(value) : value;
         }
         hashAset(normalizedSource[featureKey], gateKey, normalizedValue);
-      }
-    }
+      });
+    });
     return normalizedSource;
   }
 

@@ -1,6 +1,11 @@
 import { classModule, constSet } from "@blazetrails/ruby-compat/include";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Actor } from "./actor.js";
+import { Adapter } from "./adapter.js";
+import { Memoizable } from "./adapters/memoizable.js";
+import { Memory as MemoryAdapter } from "./adapters/memory.js";
+import { Strict } from "./adapters/strict.js";
+import { Wrapper } from "./adapters/wrapper.js";
 import {
   DuplicateGroup,
   Error,
@@ -10,6 +15,10 @@ import {
   NamedInstanceNotFound,
   ReservedKeyError,
 } from "./errors.js";
+import { Export } from "./export.js";
+import { Exporter } from "./exporter.js";
+import { Export as JsonExport, InvalidError, JsonError } from "./exporters/json/export.js";
+import { V1 } from "./exporters/json/v1.js";
 import { Expression } from "./expression.js";
 import { All } from "./expressions/all.js";
 import { Any } from "./expressions/any.js";
@@ -96,6 +105,12 @@ export class Flipper {
   static readonly InvalidConfigurationValue: typeof InvalidConfigurationValue =
     InvalidConfigurationValue;
 
+  static readonly RESERVED_KEY_PREFIX = "__flipper";
+
+  static isReservedKey(key: unknown): boolean {
+    return rbObjAsString(key).startsWith(this.RESERVED_KEY_PREFIX);
+  }
+
   static readonly Expression: typeof Expression = Expression;
   /** @noRailsEquivalent PERMANENT */
   static readonly Expressions = {
@@ -130,6 +145,10 @@ export class Flipper {
     PercentageOfTime: PercentageOfTimeGate,
   };
   /** @noRailsEquivalent PERMANENT */
+  static readonly Adapters = { Memoizable, Memory: MemoryAdapter, Strict, Wrapper };
+  /** @noRailsEquivalent PERMANENT */
+  static readonly Exporters = { Json: { Export: JsonExport, InvalidError, JsonError, V1 } };
+  /** @noRailsEquivalent PERMANENT */
   static readonly Instrumenters = { Memory, Noop };
   /** @noRailsEquivalent PERMANENT */
   static readonly Serializers = { Gzip, Json };
@@ -145,6 +164,9 @@ export class Flipper {
   };
 
   static readonly Actor: typeof Actor = Actor;
+  static readonly Adapter: typeof Adapter = Adapter;
+  static readonly Export: typeof Export = Export;
+  static readonly Exporter: typeof Exporter = Exporter;
   static readonly FeatureCheckContext: typeof FeatureCheckContext = FeatureCheckContext;
   static readonly Gate: typeof Gate = Gate;
   static readonly GateValues: typeof GateValues = GateValues;

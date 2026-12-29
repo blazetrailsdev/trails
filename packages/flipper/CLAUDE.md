@@ -36,6 +36,23 @@ they would see each other's entries. So each call runs in `Thread.forkLocal` and
 sets a copy of its caller's set there, the rule in
 [docs/porting/promises.md](../../docs/porting/promises.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork).
 
+`Strict.adding` and `Strict.withSyncMode` do the same: a check in another chain
+stays strict while one feature is added.
+
+## A read in flight does not refill the memo (`Memoizable`)
+
+In Ruby nothing runs between an adapter read and the write to `cache`. Here a flag
+can change while the read is awaited, and the old value would stay memoized. So
+each expiry counts up `_expirations`, and a read stores its value only if the
+count has not moved since it started.
+
+## The adapters need the root entry (`TopLevel.Flipper`)
+
+`adapter.rb` requires `exporter`, `feature` and the synchronizer, which lead back
+to it. So `Adapter` reads `Exporter`, `Feature`, `Adapters::Sync::Synchronizer` and
+`isReservedKey` through `TopLevel.Flipper` when called: import
+`@blazetrails/flipper` before you use an adapter.
+
 ## `method_missing` definers in this package
 
 `Types::Actor` answers `respond_to?` itself and forwards a missed name to the
@@ -43,6 +60,9 @@ wrapped actor only when that actor answers it. A name `Kernel` defines
 (`KERNEL_METHODS`, `then` among them) is never forwarded, so awaiting a wrapped
 actor does not call the actor's `then`. An actor may answer `flipperId` as a
 reader (`Flipper::Actor`) or a method (`Identifier`); `Types::Actor` takes both.
+
+`Adapters::Memoizable` forwards every missed name to its adapter through
+`methodMissingPrototype`, which keeps `then` silent.
 
 ## The Mongo, Moneta, Sequel and Rollout adapters are not ported
 
