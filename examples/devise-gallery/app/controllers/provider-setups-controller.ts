@@ -7,8 +7,7 @@ import { ApplicationController } from "./application-controller.ts";
 /** Pages that show code from `providers/`, which the app reads as text and never imports. */
 export class ProviderSetupsController extends ApplicationController {
   declare plugin: Plugin;
-  declare path: string;
-  declare source: string;
+  declare files: { path: string; source: string }[];
   declare others: Plugin[];
 
   static {
@@ -22,7 +21,11 @@ export class ProviderSetupsController extends ApplicationController {
 
     this.plugin = plugin;
     this.others = setups.filter((other) => other !== plugin);
-    this.path = `providers/${plugin.setup}.ts`;
-    this.source = await File.readAsync(Trails.root()!.join(this.path).toString());
+    this.files = await Promise.all(
+      plugin.files.map(async (path) => ({
+        path,
+        source: await File.readAsync(Trails.root()!.join(path).toString()),
+      })),
+    );
   }
 }

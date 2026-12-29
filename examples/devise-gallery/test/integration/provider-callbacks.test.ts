@@ -1,7 +1,10 @@
+import { ActionController } from "@blazetrails/actionpack";
+import { constantize } from "@blazetrails/activesupport";
 import { OmniAuth } from "@blazetrails/omniauth";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { setLoadImporter } from "@blazetrails/ruby-compat/load";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Plugin } from "../../app/models/plugin.ts";
 
 setEnv("TRAILS_ENV", env.TRAILS_ENV ?? "test");
@@ -16,6 +19,10 @@ const PROVIDERS = Object.keys(Devise.omniauthConfigs);
 const { ApplicationIntegrationTest } = await import("../test-helper.ts");
 const { OmniauthCallbacksController } =
   await import("../../app/controllers/users/omniauth-callbacks-controller.ts");
+const { OmniauthCallbacksController: SamlCallbacksController } =
+  await import("../../providers/saml-callbacks-controller.ts");
+const { User } = await import("../../app/models/user.ts");
+const { pageOf } = await import("../test-helpers/page-helper.ts");
 
 type Auth = { provider: string; uid: string };
 
@@ -54,5 +61,89 @@ describe("ProviderCallbacksTest", () => {
     const response = await callback(provider);
     expect(response.status).toBe(200);
     expect(response.body).toBe(`${provider} 1234`);
+  });
+});
+
+describe("SamlCallbackTest", () => {
+  const CALLBACK = "/users/auth/saml/callback";
+  let t: InstanceType<typeof ApplicationIntegrationTest>;
+
+  const useController = (controller: unknown) =>
+    constSet(constantize("Users") as { name: string }, "OmniauthCallbacksController", controller);
+
+  const flash = (key: string) => pageOf(t).flash(key);
+
+  const answer = async (uid: string | null, email: string | null) => {
+    OmniAuth.config().addMock("saml", { uid, info: { email } });
+    t = new ApplicationIntegrationTest("saml-callback");
+    await t.post(CALLBACK);
+  };
+
+  beforeEach(async () => {
+    await User.deleteAll();
+    OmniAuth.config().testMode = true;
+    ActionController.Base.allowForgeryProtection = true;
+    useController(SamlCallbacksController);
+  });
+
+  afterEach(() => {
+    OmniAuth.config().testMode = false;
+    ActionController.Base.allowForgeryProtection = false;
+    useController(OmniauthCallbacksController);
+  });
+
+  it("signs in from a post without a token, and finds the account by its uid", async () => {
+    for (const email of ["ada@example.com", "ada.lovelace@example.com"]) {
+      await answer("1234", email);
+      expect(await flash("notice")).toBe("Successfully authenticated from SAML account.");
+      await t.followRedirectBang();
+      expect(pageOf(t).accounts()).toEqual(["user: ada@example.com"]);
+    }
+    expect(await User.count()).toBe(1);
+  });
+
+  it("refuses the post when forgery protection covers the action", async () => {
+    class Protected extends SamlCallbacksController {
+      static {
+        this.protectFromForgery({ with: "exception" });
+      }
+    }
+    useController(Protected);
+    await answer("1234", "ada@example.com");
+    expect(t.response.status).toBe(422);
+    expect(await User.count()).toBe(0);
+  });
+
+  it("refuses an answer with no ID, no email, or the email of another account", async () => {
+    await User.fromOmniauth("developer", "ada", "ada@example.com").saveBang();
+    for (const [uid, email, reason] of [
+      [null, "grace@example.com", "your provider sent no ID"],
+      ["1234", null, "Email can't be blank"],
+      ["1234", "ada@example.com", "Email has already been taken"],
+    ]) {
+      await answer(uid, email);
+      expect(await flash("alert")).toContain(reason);
+    }
+    expect(await User.count()).toBe(1);
+  });
+
+  it("shows a rejected answer's reason, without a token", async () => {
+    OmniAuth.config().testMode = false;
+    t = new ApplicationIntegrationTest("saml-callback");
+    await t.post(CALLBACK);
+    expect(await flash("alert")).toContain("Could not authenticate you from SAML");
+  });
+
+  it("serves the metadata to give the provider", async () => {
+    OmniAuth.config().testMode = false;
+    t = new ApplicationIntegrationTest("saml-callback");
+    await t.get("/users/auth/saml/metadata");
+    expect(t.response.status).toBe(200);
+    expect(t.response.body).toContain(
+      'entityID="https://your-app.example/users/auth/saml/metadata"',
+    );
+    expect(t.response.body).toContain(
+      'Location="https://your-app.example/users/auth/saml/callback"',
+    );
   });
 });

@@ -13,5 +13,6 @@ export const DECLARED_ONLY: Readonly<Record<string, readonly string[]>> = {
     "@blazetrails/omniauth-oauth2",
     "@blazetrails/omniauth-openid",
     "@blazetrails/omniauth-openid-connect",
+    "@blazetrails/omniauth-saml",
   ],
 };

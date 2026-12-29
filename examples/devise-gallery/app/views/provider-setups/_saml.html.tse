@@ -1,0 +1,112 @@
+<% contentFor("adds", async () => { %>
+  <p>
+    <code>omniauth-saml</code> signs in with a SAML 2.0 identity provider, which is how many companies
+    let their staff in to every app with one account.
+  </p>
+  <p>
+    There is no client ID or secret. The app and the provider each publish metadata, a description of
+    themselves, and the app trusts what the provider signs with its certificate.
+  </p>
+  <p>
+    There is no live demo. An identity provider only answers an app that its administrator has added,
+    and checking a signed answer takes a server.
+  </p>
+<% }); %>
+
+<% contentFor("flow", async () => { %>
+  <ol>
+    <li>
+      Put <code>providers/saml.ts</code> in <code>config/initializers/</code>, with your site's address
+      in <code>spEntityId</code>, the app's own name to the provider, and in
+      <code>assertionConsumerServiceUrl</code>, where answers go.
+    </li>
+    <li>
+      Add an application in the provider's admin pages, and give it
+      <code>https://your-app.example/users/auth/saml/metadata</code>. The package serves the app's
+      metadata there. If the provider cannot read it, type in the two addresses from step 1.
+    </li>
+    <li>
+      The provider then shows its entity ID, its sign-in URL and its signing certificate, or a metadata
+      file that has all three. They are <code>idpEntityId</code>, <code>idpSsoServiceUrl</code> and
+      <code>idpCert</code>. None is a secret, but <strong>set all three</strong>: without
+      <code>idpEntityId</code>, the package does not check who issued an answer.
+    </li>
+    <li>
+      Have the provider send an attribute named <code>email</code> or <code>mail</code>. If it uses
+      another name, list that in <code>attributeStatements</code>, such as
+      <code>{ email: ["EmailAddress"] }</code>.
+    </li>
+    <li>
+      Add the <code>saml()</code> method below to the callbacks controller, and <code>"saml"</code> to
+      its <code>skipForgeryProtection</code>.
+    </li>
+  </ol>
+
+  <h3>Why <code>saml()</code> skips forgery protection</h3>
+  <p>
+    The provider answers with a form that posts from its own site to
+    <code>/users/auth/saml/callback</code>. It cannot know this app's authenticity token, so the app
+    would refuse every sign-in. The signature shows that the answer is the provider's. Skip the check
+    for <code>saml</code> and <code>failure</code>, where a rejected answer goes, and for nothing else.
+  </p>
+
+  <h3>The session is missing</h3>
+  <p>
+    A browser leaves a <code>SameSite=Lax</code> cookie, as the session's is, out of a post from another
+    site. So <code>currentUser()</code> is null in <code>saml()</code>, even for someone who is signed in,
+    and their old session is replaced. It cannot link SAML to the account they were using, as
+    <%= linkTo("Sign in with Developer", developerSignInPath()) %> does.
+  </p>
+  <p>
+    To link an existing account, keep the <code>uid</code> in the new session, ask for the account's
+    password, and link the two after that. <code>saml()</code> refuses an email that already has an
+    account. <strong>Do not match one by <code>auth.info.email</code></strong>, unless you trust the
+    provider's administrator with every account here. The same goes for
+    <code>User.fromOmniauth</code>, which marks a new account's address as confirmed.
+  </p>
+
+  <h3>What becomes <code>auth.uid</code></h3>
+  <p>
+    By default it is the <code>NameID</code>. Some providers send a transient one, which changes on each
+    sign-in, so nobody would find their account again. The code asks for a persistent one. If the
+    provider has none, set <code>uidAttribute</code> to the name of an attribute that never changes,
+    such as an employee number.
+  </p>
+
+  <h3>Single logout</h3>
+  <p>
+    The code turns it off. It ends the session at the provider when someone signs out here, and the one
+    here when they sign out there. To use it:
+  </p>
+  <ul>
+    <li>
+      Take out <code>sloEnabled</code>, set <code>idpSloServiceUrl</code> to the provider's logout URL and
+      <code>singleLogoutServiceUrl</code> to
+      <code>https://your-app.example/users/auth/saml/slo</code>, and give the provider the metadata again.
+    </li>
+    <li>
+      After someone who came through SAML signs out, redirect to
+      <code>/users/auth/saml/spslo</code>, from <code>afterSignOutPathFor</code>. It needs <code>saml_uid</code> and
+      <code>saml_session_index</code> from the session. This app's
+      <code>signOutAllScopes = false</code> keeps them. Devise's default clears them, so there a sessions
+      controller has to put them back.
+    </li>
+    <li>
+      Have the provider send its logout by redirect. A post, or a hidden frame, comes without the
+      session cookie, so there is no session to end.
+    </li>
+    <li>
+      If the provider wants signed logout messages, set <code>certificate</code>,
+      <code>privateKey</code> and <code>security</code>. The package accepts an unsigned one from the
+      provider.
+    </li>
+  </ul>
+
+  <h3>An answer can be used twice</h3>
+  <p>
+    The package does not remember the answers it has seen, or check that this app asked for one. Whoever
+    gets hold of an answer can sign in with it until it expires, which the provider sets, often to a few
+    minutes. Serve the site over HTTPS only, and add <code>SAMLResponse</code> to
+    <code>config.filterParameters</code>, so that no answer is in the logs.
+  </p>
+<% }); %>

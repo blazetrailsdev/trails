@@ -5,7 +5,7 @@ plugin adds and lets you go through the whole flow.
 
 The index lists every plugin the gallery covers. The pages are the classic account, with ten of
 Devise's modules, sign in with Developer, magic links, invitations, two-factor sign-in, the strict
-account, the language switcher, how mail opens, and the setup code for nine OmniAuth packages.
+account, the language switcher, how mail opens, and the setup code for ten OmniAuth packages.
 
 It also runs in the [playground](https://blazetrails.dev/playground/#app=devise), with nothing to
 install.
@@ -225,7 +225,7 @@ The buttons at the top of each page switch between the five languages in
 
 ## Plugins that need a provider
 
-These sign in through a provider, which would need an account and a secret of its own. Their pages
+These sign in through a provider, which would need an account of its own, and for most a secret. Their pages
 show the setup code instead, read from `providers/`. The app never imports that code, so none of the
 packages is loaded, but `pnpm typecheck` checks it.
 
@@ -240,16 +240,22 @@ packages is loaded, but `pnpm typecheck` checks it.
 | `omniauth-github`         | `/github-setup`         | `github()`         | The email is the verified one only with `user` or `user:email` in the `scope` |
 | `omniauth-gitlab`         | `/gitlab-setup`         | `gitlab()`         | A server's administrator decides which emails it sends                        |
 | `omniauth-google-oauth2`  | `/google-oauth2-setup`  | `google_oauth2()`  | `info.email` is set only when verified, and `hd` limits the domain            |
+| `omniauth-saml`           | `/saml-setup`           | `saml()`           | The provider posts its answer, without the session cookie or a token          |
 
 In each, the callbacks controller finds the account by `auth.uid`, not by the email. Its method has the
 provider's name exactly, underscores included. `test/integration/provider-callbacks.test.ts` checks that by
-running each file in `providers/` with OmniAuth's test mode.
+running each configuration in `providers/` with OmniAuth's test mode.
+
+The SAML page also shows a callbacks controller, `providers/saml-callbacks-controller.ts`, since its
+method differs from `developer()`: it skips forgery protection, and cannot see who is signed in. The same
+test posts to it without a token.
 
 To add a page:
 
 1. Add an entry with a `setup` name to `app/models/plugin.ts`, and the package to `package.json`.
 2. Write `providers/<setup>.ts` and `app/views/provider-setups/_<setup>.html.tse`. The route, the
-   controller and the tests read the entry. `setup` is the package's name without `omniauth-`.
+   controller and the tests read the entry. `setup` is the package's name without `omniauth-`, and
+   `more` names any other files in `providers/` to show.
 3. Add the package to `DECLARED_ONLY` in `packages/website/playground/scripts/declared-only.ts`, which
    gives the playground's editor its types and makes the smoke test open the page.
 
