@@ -223,11 +223,8 @@ function columnSource(
  */
 function attached(raw: BetterSqlite3.Database, pool: Pool): boolean {
   if (pool.attached === null) {
-    pool.attached = raw
-      .prepare("SELECT name FROM pragma_database_list")
-      .pluck(true)
-      .all()
-      .some((name) => name !== "main" && name !== "temp");
+    const list = raw.prepare("PRAGMA database_list").all() as { name: string }[];
+    pool.attached = list.some(({ name }) => name !== "main" && name !== "temp");
   }
   return pool.attached;
 }

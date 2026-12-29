@@ -344,6 +344,23 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     }
   });
 
+  it("counts a mixed read's columns while another connection holds an exclusive lock", async () => {
+    const [db, path] = open("mixed-busy");
+    await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+    const stmt = await db.prepare("SELECT t.a, (SELECT 1) AS b FROM t");
+    const other = new BetterSqlite3(path);
+    try {
+      other.exec("BEGIN EXCLUSIVE");
+      expect(await stmt.columnCount()).toBe(2);
+      other.exec("COMMIT");
+      expect(await stmt.toA()).toEqual([[1, 1]]);
+    } finally {
+      other.close();
+      await stmt.close();
+      await db.close();
+    }
+  });
+
   it("reads the current type of a main view's aliased column joined to a main table", async () => {
     const [other, path] = open("mixed-main");
     await other.executeBatch2(
