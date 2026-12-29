@@ -1,9 +1,10 @@
 import type { XmlAttribute as LibXmlAttribute } from "libxml2-wasm";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbModUndefMethod } from "@blazetrails/ruby-compat/object";
 import { stringValueCStr } from "@blazetrails/ruby-compat/string/support";
 import { Nokogiri, XML } from "../namespaces.js";
 import type { Document } from "./document.js";
-import { Node, nokoXmlDocumentPinNode } from "./node.js";
+import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
 
 export class Attr extends Node {
   /**
@@ -11,6 +12,24 @@ export class Attr extends Node {
    * @noRailsEquivalent PERMANENT
    */
   declare readonly _node: LibXmlAttribute;
+
+  constructor(document: Document, name: string, block?: (node: Attr) => void) {
+    if (!((document as unknown) instanceof XML.Document)) {
+      throw new ArgumentError("parameter must be a Nokogiri::XML::Document");
+    }
+
+    nokoXmlDocumentUnwrap(document);
+
+    const libxml = Nokogiri.LibXml2!;
+    const node = libxml.xmlNewDocProp(document.pointerId, stringValueCStr(name), null);
+
+    nokoXmlDocumentPinNode(node);
+
+    super(libxml.createNode(node), document);
+    document.decorate(this);
+
+    if (block) block(this);
+  }
 
   get name(): string {
     return this._node.name;

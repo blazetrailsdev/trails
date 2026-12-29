@@ -68,6 +68,7 @@ _xmlNewDocComment
 _xmlNewDocFragment
 _xmlNewDocNode
 _xmlNewDocPI
+_xmlNewDocProp
 _xmlNewDocTextLen
 _xmlNewDtd
 _xmlNewInputFromMemory

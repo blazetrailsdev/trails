@@ -305,6 +305,10 @@ function xmlNewDocPI(doc: number, name: string, content: string): number {
   );
 }
 
+function xmlNewDocProp(doc: number, name: string, value: string | null): number {
+  return withCStrings((cName, cValue) => cFunctions.xmlNewDocProp(doc, cName, cValue), name, value);
+}
+
 function xmlAddDocEntity(
   doc: number,
   name: string | null,
@@ -669,6 +673,7 @@ Nokogiri.LibXml2 = {
   xmlHashScan,
   xmlNewDoc,
   xmlNewDocPI,
+  xmlNewDocProp,
   xmlNewDtd,
   xmlNoNetExternalEntityLoader,
   xmlNodeSetName,

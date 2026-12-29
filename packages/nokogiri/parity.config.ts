@@ -128,7 +128,6 @@ export default {
     { testFile: "/xml/node/test_subclass.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/sax/test_document_error.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/sax/test_parser_text.rb", package: "nokogiri", reason: NOT_YET_PORTED },
-    { testFile: "/xml/test_attr.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_builder.rb", package: "nokogiri", reason: NOT_CALLED },
     { testFile: "/xml/test_cdata.rb", package: "nokogiri", reason: NOT_YET_PORTED },
     { testFile: "/xml/test_comment.rb", package: "nokogiri", reason: NOT_YET_PORTED },

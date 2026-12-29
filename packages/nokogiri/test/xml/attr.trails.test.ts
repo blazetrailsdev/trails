@@ -9,32 +9,11 @@ describe("Nokogiri::XML::Attr#value=", () => {
       .atCss("div")!
       .attributeNodes.find((attr) => attr.name === name)!;
 
-  it("keeps an ampersand that starts no entity", () => {
-    const foo = attribute("<html><body><div foo='asdf'>", "foo");
-    foo.value = "Y&ent1;&b=2";
-
-    expect(foo.value).toBe("Y&ent1;&b=2");
-    expect(foo.toHtml().trim()).toBe('foo="Y&amp;ent1;&amp;b=2"');
-  });
-
   it("does not decode an entity in the assigned string", () => {
     const foo = attribute("<html><body><div foo='asdf'>", "foo");
     foo.value = "a&amp;b";
 
     expect(foo.value).toBe("a&amp;b");
-  });
-
-  it("serializes a blank string and nil differently", () => {
-    const foo = attribute("<html><body><div foo='asdf'>", "foo");
-    foo.value = "";
-
-    expect(foo.value).toBe("");
-    expect(foo.toHtml().trim()).toBe('foo=""');
-
-    foo.value = null;
-
-    expect(foo.value).toBe("");
-    expect(foo.toHtml().trim()).toBe("foo");
   });
 
   it("reads nil back as a blank string in an HTML5 document", () => {
@@ -45,15 +24,21 @@ describe("Nokogiri::XML::Attr#value=", () => {
     expect(foo.value).toBe("");
     expect(div.toHtml()).toBe('<div foo=""></div>');
   });
+});
 
-  it("does not free wrapped children", () => {
-    const attr = XML.Document.parse("<root foo='bar'/>").root!.attributeNodes[0];
-    const child = attr.children.first()!;
-    attr.value = "new value";
+describe("Nokogiri::XML::Attr.new", () => {
+  it("creates an attribute on the document and yields it", () => {
+    const document = XML.Document.parse("<root/>");
+    let yielded: unknown;
+    const attr = new XML.Attr(document, "foo", (node) => {
+      yielded = node;
+    });
+    attr.value = "bar";
 
-    expect(attr.value).toBe("new value");
-    expect(child.parent).toBeNull();
-    expect(child.toString()).toBe("bar");
+    expect(yielded).toBe(attr);
+    expect(attr.document).toBe(document);
+    expect(attr.parent).toBeNull();
+    expect(attr.toXml().trim()).toBe('foo="bar"');
   });
 });
 

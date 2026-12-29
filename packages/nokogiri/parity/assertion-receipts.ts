@@ -175,6 +175,43 @@ export const nokogiri: Record<string, AssertionReceipt[]> = {
           "xml/sax/test_parser.rb:181 `assert_pattern { x => pattern }` is Ruby rightward pattern matching, which has no JS syntax; the port matches the same pattern with `toMatchObject`",
       },
     ],
+  "nokogiri:xml/test_attr.rb › TestAttr › set value does not free wrapped children": [
+    {
+      kind: "refute_valgrind_errors",
+      value: null,
+      as: null,
+      reason:
+        "xml/test_attr.rb:131 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+    },
+  ],
+  "nokogiri:xml/test_attr.rb › TestAttr › set value preserves all wrapped children": [
+    {
+      kind: "refute_valgrind_errors",
+      value: null,
+      as: null,
+      reason:
+        "xml/test_attr.rb:150 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+    },
+  ],
+  "nokogiri:xml/test_attr.rb › TestAttr › set value with nil in html file": [
+    {
+      kind: "assert_equal",
+      value: 's:foo=""',
+      as: null,
+      reason:
+        'xml/test_attr.rb:84 `assert_equal(%{foo=""}, foo.to_html.strip)` is the `else` of `Nokogiri.uses_libxml?`, the JRuby arm; trails runs on libxml2',
+    },
+  ],
+  "nokogiri:xml/test_attr.rb › TestAttr › value set on uninitialized attr raises without crashing":
+    [
+      {
+        kind: "refute_valgrind_errors",
+        value: null,
+        as: null,
+        reason:
+          "xml/test_attr.rb:19 `refute_valgrind_errors` counts one assertion for a C-heap check under valgrind (test/helper.rb:281-295); valgrind cannot run on the wasm heap",
+      },
+    ],
   "nokogiri:xml/test_document.rb › TestDocument › Nokogiri::XML::Document › create element with invalid namespace":
     [
       {

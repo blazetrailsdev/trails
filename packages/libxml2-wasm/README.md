@@ -45,6 +45,7 @@ call and upstream does not export:
 - `xmlIsID`
 - `xmlNewDocFragment`
 - `xmlNewDocPI`
+- `xmlNewDocProp`
 - `xmlNewDtd`
 - `xmlNoNetExternalEntityLoader`
 - `xmlNodeAddContent`

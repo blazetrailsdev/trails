@@ -86,6 +86,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     | "xmlHashScan"
     | "xmlNewDoc"
     | "xmlNewDocPI"
+    | "xmlNewDocProp"
     | "xmlNewDtd"
     | "xmlNodeSetName"
     | "xmlReadIO"
@@ -173,6 +174,7 @@ export type LibXml2 = typeof import("libxml2-wasm") & {
     xmlDictLookup(dict: number, name: string, len: number): number;
     xmlNewDoc(version: string): number;
     xmlNewDocPI(doc: number, name: string, content: string): number;
+    xmlNewDocProp(doc: number, name: string, value: string | null): number;
     xmlNewDtd(
       doc: number,
       name: string | null,

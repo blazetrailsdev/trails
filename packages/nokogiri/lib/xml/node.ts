@@ -138,6 +138,11 @@ export class Node {
   }
 
   get pointerId(): number {
+    if (this._node === undefined) {
+      throw new RuntimeError(
+        `Uninitialized ${rbModName(rbObjClass(this))} struct (null data pointer)`,
+      );
+    }
     return (this._node as unknown as { _nodePtr: number })._nodePtr;
   }
 
