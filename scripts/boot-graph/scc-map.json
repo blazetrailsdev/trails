@@ -878,6 +878,10 @@
       "module": "object.js",
       "scc": 0
     },
+    "isReal": {
+      "module": "numeric.js",
+      "scc": 0
+    },
     "isRubyTzUptodate": {
       "module": "process-adapter.js",
       "scc": 0
