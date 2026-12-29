@@ -129,7 +129,7 @@ The signed stream names are generated for the run's `SECRET_KEY_BASE` by
 
 **Results on the rig** (c7i.4xlarge, Xeon Platinum 8488C, systemd units, `RATE=5`,
 one paired round per row, trails and Campfire running at once on separate cores,
-2026-12-20):
+2026-12-20, both apps on Solid Cable and Solid Cache):
 
 | sockets | app    | p50      | p95      | p99      | web CPU per delivery | web memory per socket |
 | ------- | ------ | -------- | -------- | -------- | -------------------- | --------------------- |
@@ -150,7 +150,7 @@ sockets (1,500 to 3,000 deliveries a second): its p50 goes from 170 ms to 1.7 s.
 Trails saturates between 600 and 900 sockets (3,000 to 4,500 deliveries a second):
 its p50 goes from 248 ms to 0.9 to 1.0 s (two trails runs at 900). On the slower
 Xeon E5-2690 v3 without systemd, trails saturated between 200 and 400 sockets.
-The default, 100, stays below both.
+The default, 100, stays below both. Neither point has been measured again on Redis.
 
 ```bash
 OUT=/tmp/chat-cable PASS=cable SOCKETS=100 bash scripts/bench/chat/run.sh
@@ -218,34 +218,36 @@ BENCH=chat OLD_REF=main NEW_REF=<branch> PASSES="plain cable" \
 
 `PASSES` and `PAIRS` (old app:new app) are looped on one rig, each into
 `$OUT/<pass>-<old>-<new>`; `BENCH_ENV` (for example `SOCKETS=600`) is exported on
-the rig. A cable round takes about 15 minutes and so does a plain round, plus
-about 35 minutes of setup, so set `RIG_MINUTES` above that total. `rig.sh`
+the rig. A plain round takes about 2 minutes and a cable round about 40 seconds, plus
+about 10 minutes of setup, so set `RIG_MINUTES` above that total. `rig.sh`
 copies each pass and pair back as it finishes, so a run the rig's self-shutdown or a spot
 interruption cuts short loses only the pair in progress.
 
-**Calibration**, A/A on the rig, 10 rounds per pass: plain 2026-12-23 (trails `5af38a698d`, 480
-iterations at `VUS=2`), cable 2026-12-21 (`SOCKETS=100`):
+**Calibration**, A/A on the rig, both sides on Redis 8.12.2, 10 rounds per pass on one boot,
+2026-12-29 (trails `ef36cfc038`, 480 iterations at `VUS=2`; cable `SOCKETS=100`):
 
-| pass  | metric                    | mean   | single round  |
-| ----- | ------------------------- | ------ | ------------- |
-| plain | `cpu_us_per_req`          | +0.06% | −5.8 to +7.3% |
-| plain | `p95_ms`                  | −0.17% | −5.8 to +5.7% |
-| plain | `rss_anon_bytes`          | −0.26% | −5.6 to +4.6% |
-| plain | `worker_cpu_us_per_req`   | +0.33% | −1.8 to +3.1% |
-| cable | `cpu_us_per_delivery`     | +0.50% | −2.9 to +4.9% |
-| cable | `memory_bytes_per_socket` | +2.91% | −15 to +19%   |
-| cable | `delivery_p95_ms`         | −4.47% | −20 to +7.9%  |
+| pass  | metric                    | mean   | single round    | deviation per round | limit      |
+| ----- | ------------------------- | ------ | --------------- | ------------------- | ---------- |
+| plain | `cpu_us_per_req`          | −0.05% | −0.85 to +1.06% | 0.57%               | fail +1.5% |
+| plain | `p95_ms`                  | +0.31% | −3.9 to +4.7%   | 2.4%                | warn +5%   |
+| plain | `peak_rss_bytes`          | −1.06% | −6.2 to +6.3%   | 3.6%                | warn +5%   |
+| plain | `rss_anon_bytes`          | −0.65% | −5.5 to +9.1%   | 4.3%                | warn +5%   |
+| plain | `worker_cpu_us_per_req`   | +0.18% | −1.2 to +2.0%   | 1.1%                | warn +2%   |
+| cable | `cpu_us_per_delivery`     | +0.10% | −8.3 to +7.3%   | 5.1%                | fail +6%   |
+| cable | `memory_bytes_per_socket` | +0.43% | −10 to +13%     | 7.2%                | warn +10%  |
+| cable | `heap_bytes_per_socket`   | −0.02% | −0.18 to +0.07% | 0.07%               | fail +3%   |
+| cable | `delivery_p95_ms`         | +2.18% | −21 to +31%     | 17%                 | warn +20%  |
 
-All 20 plain runs sent 601 requests, with none failed or timed out, and p95 was 0.9 to 1.1 s.
-CPU per request has a standard deviation of 3.5% per round, so the mean of `paired.sh`'s
-default three rounds has one of 2.0%, and the gate is twice that: +4%. No three of the ten
-rounds average above +3.6%. To read a smaller change, run more rounds.
+All 20 plain runs sent 601 requests, with none failed or timed out, and all 20 cable runs
+received every delivery. Each limit is at least twice the deviation of the mean of `paired.sh`'s
+default three rounds, rounded up: CPU per delivery's is 2.9%, so +6%. CPU per request's is 0.33%,
+but it was measured on one boot, so its limit is conduit's +1.5% and not +0.7%. On Solid Cache its
+deviation was 3.5% per round and its limit +4%. To read a smaller change, run more rounds.
 
-The chat gates (`BENCH=chat` in `paired.mjs`) are: CPU per request fails above +4%, web CPU per
-delivery above +5.5%, allocated bytes per request above +2%, live heap per socket above +3%;
-worker CPU per request warns above 5%, delivery p95 above 15%, memory per socket above 10%, p95
-and RSS as conduit. The allocation and live-heap limits come from the hosted runner's A/A below,
-the others from the rig's.
+Limits that stay as they were: RSS +5% and memory per socket +10%, which these figures support, and
+the +2% on allocated bytes per request and +3% on live heap per socket, which come from the hosted
+runner's A/A below. The other limits are set again from the table. Redis's own CPU and memory are
+reported and have no limit.
 
 **When the backends differ.** The limits compare an app with itself, so when the two sides'
 `cable_backend` or `cache_backend` differ, `paired.mjs` reports and does not gate: its output
@@ -263,71 +265,48 @@ job. When the old ref has no chat app, the job says so, records
 the new ref alone and makes no comparison. The seed is cached under a key of the seed
 scripts, `build.sh`, `config/database.ts` and `db/`.
 
-The Solid Queue worker's `jobs.log` is about 500 MB per run. The job uploads the last 1 MB of
-it when every run of that pass succeeded, and all of it, gzipped, when one did not.
+The job uploads the last 1 MB of the Solid Queue worker's `jobs.log` when every run of that pass succeeded, and all of it, gzipped, when one did not.
 
 The job fails when a pass's mean rises above its gate: allocated bytes per request +2%,
 live heap per socket +3%, or when a gated metric was not measured. Memory per socket above +10% is an Actions warning. CPU and
 latency are recorded but not checked, since a shared runner's timing is too noisy. A run
-that crosses the k6 thresholds fails its pass. The limits come from this calibration on
-the hosted runner, 2026-12-22, 10 rounds per pass over five runners:
+that crosses the k6 thresholds fails its pass. The limits were checked with this A/A on the hosted
+runner, both sides on Redis, 2026-12-29, 10 rounds per pass over five runners (trails `ddf21d2bb1`):
 
-| pass  | metric                    | A/A mean | A/A single round | v0.1.0-alpha0.16 against main      |
-| ----- | ------------------------- | -------- | ---------------- | ---------------------------------- |
-| alloc | `alloc_bytes_per_req`     | 0.00%    | −0.52 to +0.36%  | −0.01% (−0.33 to +0.52%, 4 rounds) |
-| alloc | `cpu_us_per_req`          | −2.40%   | −23 to +13%      | +0.73% (−1.2 to +3.7%, 4 rounds)   |
-| cable | `heap_bytes_per_socket`   | −0.07%   | −0.94 to +0.51%  | +0.18% (−0.95 to +1.3%, 10 rounds) |
-| cable | `memory_bytes_per_socket` | +1.17%   | −8.1 to +7.5%    | −8.91% (−30 to +14%, 10 rounds)    |
-| cable | `cpu_us_per_delivery`     | +0.02%   | −14 to +7.3%     | +1.66% (−9.6 to +19%, 10 rounds)   |
-| cable | `delivery_p95_ms`         | −2.54%   | −36 to +17%      | +11.9% (−14 to +71%, 10 rounds)    |
+| pass  | metric                    | mean   | single round    | deviation per round |
+| ----- | ------------------------- | ------ | --------------- | ------------------- |
+| alloc | `alloc_bytes_per_req`     | +0.01% | −0.23 to +0.21% | 0.15%               |
+| alloc | `cpu_us_per_req`          | +0.53% | −3.4 to +3.3%   | 2.2%                |
+| cable | `heap_bytes_per_socket`   | +0.08% | −0.02 to +0.21% | 0.07%               |
+| cable | `memory_bytes_per_socket` | −1.26% | −7.7 to +8.8%   | 5.2%                |
+| cable | `cpu_us_per_delivery`     | −3.41% | −16 to +3.5%    | 6.4%                |
+| cable | `delivery_p95_ms`         | +9.13% | −75 to +261%    | 92%                 |
 
-Six hosted rounds before the pre-socket GC read memory per socket 24 to 41% higher on main
-than on v0.1.0-alpha0.16. That was the smaller starting heap described above: both hold
-135 KB of live heap per socket, and main's web process used 255 MB before the sockets
-opened against 261 MB.
-
-The same comparison on one rig boot, 2026-12-22, four cable rounds: live heap per socket
-+0.54% (+0.27 to +1.2%), memory per socket −17.9% (−30 to +9.7%), delivery p95 −0.76%, and web
-CPU per delivery +3.48% (+0.63 to +5.0%).
-
-That CPU rise was noise. Ten rounds of each row on another rig boot, 2026-12-23:
-
-| old → new, `MESSAGES`                | `cpu_us_per_delivery` | single round  |
-| ------------------------------------ | --------------------- | ------------- |
-| v0.1.0-alpha0.16 → `59e0fdb734`, 100 | −0.02%                | −5.9 to +8.5% |
-| v0.1.0-alpha0.16 → `59e0fdb734`, 300 | −0.45%                | −4.3 to +2.7% |
-| `59e0fdb734` A/A, 300                | −0.03%                | −2.0 to +1.8% |
-
-To save rig time, these rounds ran a local copy of `run.sh` without the cable pass's closing
-`drain_queue`. The worker ran throughout, and CPU per delivery is read before that call, so it
-is measured as usual, and all 60 runs received every delivery. What was skipped is the check,
-on both sides alike, that every queued job finished and none failed.
-
-CPU profiles of both builds, two 300-message rounds each, differ by less than 0.35% of busy
-CPU in every function's self time.
-
-The +5.5% gate comes from the 100-message row: its standard deviation is 4.7% per round, so
-2.7% for the mean of three rounds, and the gate is twice that. At the +3% it was before, 12 of
-the 120 ways to pick three of those ten rounds would have failed. At 300 messages the deviation
-is 2.3% per round, so `MESSAGES=300 MAX_CABLE_CPU_PCT=3` reads a smaller change.
+The gates stay at +2% and +3%, and the warning at +10%. Twice the deviation of the job's two-round
+mean is 0.2% for allocated bytes, 0.1% for live heap and 7.4% for memory per socket, so noise does
+not reach any of them.
 
 A 4-vCPU runner has no core left for k6 after the web and worker cores, so the job
 gives k6 the core the web process does not use (`K6_CPUS=2-3`), which it shares with the
 worker and Redis.
 
-**Trails against Rails**, 2026-12-22, one rig boot, trails `fd602ef16f`, two rounds
-of each pass (one at `VUS=2`):
+**Trails against Rails**, both on Redis, 2026-12-29, one rig boot, trails `ef36cfc038`, two
+rounds of each pass (plain at `VUS=2`, cable at 100 sockets):
 
-| pass               | metric                    | trails      | Rails       |
-| ------------------ | ------------------------- | ----------- | ----------- |
-| plain, `VUS=25`    | `cpu_us_per_req`          | 143, 155 ms | 79, 72 ms   |
-| plain, `VUS=25`    | `req_per_s`               | 5.8, 5.2    | 9.2, 9.8    |
-| plain, `VUS=25`    | `p95_ms`                  | 7.1, 7.1 s  | 4.5, 3.8 s  |
-| plain, `VUS=2`     | `cpu_us_per_req`          | 169 ms      | 79 ms       |
-| cable, 100 sockets | `cpu_us_per_delivery`     | 805, 788 µs | 641, 614 µs |
-| cable, 100 sockets | `delivery_p95_ms`         | 156, 135 ms | 173, 171 ms |
-| cable, 100 sockets | `memory_bytes_per_socket` | 195, 193 KB | 415, 450 KB |
+| pass  | metric                      | trails      | Rails       |
+| ----- | --------------------------- | ----------- | ----------- |
+| plain | `cpu_us_per_req`            | 127, 126 ms | 80, 80 ms   |
+| plain | `req_per_s`                 | 7.9, 7.9    | 12.3, 12.2  |
+| plain | `p95_ms`                    | 633, 628 ms | 374, 372 ms |
+| plain | `worker_cpu_us_per_req`     | 27, 27 ms   | 23, 23 ms   |
+| plain | `redis_cpu_us_per_req`      | 10, 10 ms   | 9.2, 9.2 ms |
+| cable | `cpu_us_per_delivery`       | 820, 807 µs | 668, 638 µs |
+| cable | `delivery_p95_ms`           | 97, 94 ms   | 74, 69 ms   |
+| cable | `memory_bytes_per_socket`   | 110, 118 KB | 300, 306 KB |
+| cable | `redis_cpu_us_per_delivery` | 600, 597 µs | 611, 599 µs |
 
-The 2-VU round shows that the CPU ratio does not come from queueing. The profile is in
-RFC 0381's Changelog, and the `chat-request-path-cost` RFC holds a story per hot site;
-`chat-plain-pass-web-cpu-twice-rails` tracks the ratio.
+Each message to room 1 queues a job that publishes once for each of its up to 10,000 members with
+the room unread, so most of Redis's CPU is publishes and not the measured deliveries.
+
+The figures of 2026-12-22, on Solid Cable and Solid Cache, are in RFC 0381's Changelog and are not
+comparable. The `chat-request-path-cost` RFC holds a story per hot site.
