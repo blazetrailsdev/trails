@@ -272,7 +272,7 @@ describe("MessagePackSerializerTrailsTest", () => {
   it("loads the Symbol real Rails MessagePack dumps", () => {
     const serializer = extend({} as Serializer, Serializer);
     const dumped = Uint8Array.from([204, 128, 199, 11, 0, ...Buffer.from("some_symbol")]);
-    expect(serializer.load(dumped)).toBe(":some_symbol");
+    expect(serializer.load(dumped)).toBe(Symbol.for("some_symbol"));
   });
 
   describe("roundtrips beyond the shared tests' values", () => {

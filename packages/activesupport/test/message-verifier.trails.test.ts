@@ -41,3 +41,15 @@ describe("MessageVerifier initialize_dup", () => {
     expect(verifier.verified(message)).toBeNull();
   });
 });
+
+describe("MessageVerifier with a Symbol purpose", () => {
+  it("matches the String of the same name, on either side", () => {
+    const verifier = new MessageVerifier("secret");
+    const bySymbol = verifier.generate("data", { purpose: ":login" });
+    const byString = verifier.generate("data", { purpose: "login" });
+    expect(bySymbol).toBe(byString);
+    expect(verifier.verified(bySymbol, { purpose: "login" })).toBe("data");
+    expect(verifier.verified(byString, { purpose: ":login" })).toBe("data");
+    expect(verifier.verified(byString, { purpose: "logout" })).toBeNull();
+  });
+});

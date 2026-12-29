@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { flatten } from "@blazetrails/ruby-compat/array";
 import { fetch, Hash, hashDelete } from "@blazetrails/ruby-compat/hash";
@@ -336,7 +337,7 @@ export class Group {
   ) {
     if (isModuleIncluded(new.target, Actions)) {
       (this as unknown as Host).behavior = (() => {
-        switch (toS(config.behavior)) {
+        switch (isSymbol(config.behavior) ? symbolToS(config.behavior) : toS(config.behavior)) {
           case "force":
           case "skip":
             (this as unknown as Host)._cleanupOptionsAndSet(

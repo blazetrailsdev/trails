@@ -136,7 +136,10 @@ describe("parity compare", () => {
 
 describe("parity boundaries", () => {
   it("replaces only the sub-spec that triggers one", () => {
-    const kase: Case = { surface: "native", spec: { t: "array", v: [str(":a"), int(1)] } };
+    const kase: Case = {
+      surface: "native",
+      spec: { t: "array", v: [{ t: "str", enc: "UTF-8", bytes: "FF" }, int(1)] },
+    };
     expect(boundariesOf(kase)).toHaveLength(1);
     expect(withoutBoundaries(kase).spec).toEqual({ t: "array", v: [{ t: "nil" }, int(1)] });
     expect(boundariesOf(withoutBoundaries(kase))).toEqual([]);

@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { defineModule } from "@blazetrails/ruby-compat/include";
 import type { Rational } from "@blazetrails/ruby-compat/rational";
@@ -12,7 +13,7 @@ import {
 export class InvalidNumberError extends Error {
   number: unknown;
   constructor(number: unknown) {
-    super(String(number));
+    super(rbObjAsString(number));
     this.name = "InvalidNumberError";
     this.number = number;
   }

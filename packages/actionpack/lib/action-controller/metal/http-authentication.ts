@@ -3,7 +3,7 @@ import { ActionController } from "../../namespaces.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { binaryString } from "@blazetrails/ruby-compat/io";
-import { rbFSend, rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbInspect, rbObjClassname, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
@@ -448,8 +448,8 @@ export namespace HttpAuthentication {
       token: unknown,
       options: Record<string, unknown> = {},
     ): string {
-      const values = [`${TOKEN_KEY}${rbInspect(String(token ?? ""))}`].concat(
-        Object.entries(options).map(([key, value]) => `${key}=${rbInspect(String(value ?? ""))}`),
+      const values = [`${TOKEN_KEY}${rbInspect(rbObjAsString(token))}`].concat(
+        Object.entries(options).map(([key, value]) => `${key}=${rbInspect(rbObjAsString(value))}`),
       );
       return `Token ${values.join(", ")}`;
     }

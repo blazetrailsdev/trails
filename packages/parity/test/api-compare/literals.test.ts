@@ -47,6 +47,20 @@ describe("compareLiteral", () => {
     ).toBe("match");
   });
 
+  it("matches a Ruby symbol against Symbol.for of the same name, discriminated or not", () => {
+    const ruby: LiteralValue = { kind: "symbol", value: "default" };
+    const ts: LiteralValue = { kind: "symbol", value: "default" };
+    expect(compareLiteral(ruby, ts)).toBe("match");
+    expect(compareLiteral(ruby, ts, true)).toBe("match");
+    expect(compareLiteral(ruby, { kind: "symbol", value: "short" }, true)).toBe("mismatch");
+  });
+
+  it("flags a Ruby String against Symbol.for of the same name", () => {
+    expect(
+      compareLiteral({ kind: "string", value: "default" }, { kind: "symbol", value: "default" }),
+    ).toBe("mismatch");
+  });
+
   it("flags a Ruby symbol against a TS string naming a different value", () => {
     expect(
       compareLiteral({ kind: "symbol", value: "default" }, { kind: "string", value: ":short" }),

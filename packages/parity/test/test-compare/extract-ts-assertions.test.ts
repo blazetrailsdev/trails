@@ -541,6 +541,15 @@ describe("TS extractor assertion-value collection", () => {
     expect(tsAssertionValues(src)["literals"]).toEqual(["n:5", "s:hi", "b:true", null]);
   });
 
+  it("captures Symbol.for as a symbol token", () => {
+    const src = `
+      it("symbols", () => {
+        expect(x).toBe(Symbol.for("sym"));
+        expect(x).toBe(Symbol.for(name));
+      });`;
+    expect(tsAssertionValues(src)["symbols"]).toEqual(["y:sym", null]);
+  });
+
   it("captures negative numeric literals", () => {
     const src = `
       it("neg", () => {

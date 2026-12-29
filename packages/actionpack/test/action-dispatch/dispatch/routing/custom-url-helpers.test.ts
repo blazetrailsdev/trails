@@ -127,22 +127,22 @@ Routes.draw(function () {
     return (this.basketUrl as Helper)();
   });
   this.direct("linkable", undefined, (linkable) => [
-    `:${(linkable as Linkable).linkableType()}`,
+    Symbol.for((linkable as Linkable).linkableType()),
     { id: (linkable as Linkable).id },
   ]);
   this.direct("nested", undefined, function (linkable) {
     return (this.routeFor as Helper)("linkable", linkable);
   });
   this.direct("params", undefined, (params) => params as Parameters);
-  this.direct("symbol", undefined, () => ":basket");
+  this.direct("symbol", undefined, () => Symbol.for("basket"));
   this.direct("hash", undefined, () => ({ controller: "basket", action: "show" }));
-  this.direct("array", undefined, () => [":admin", ":dashboard"]);
-  this.direct("options", undefined, (options) => [":products", options]);
-  this.direct("defaults", { size: 10 }, (options) => [":products", options]);
+  this.direct("array", undefined, () => [Symbol.for("admin"), Symbol.for("dashboard")]);
+  this.direct("options", undefined, (options) => [Symbol.for("products"), options]);
+  this.direct("defaults", { size: 10 }, (options) => [Symbol.for("products"), options]);
 
   this.direct("browse", { page: 1, size: 10 }, function (options) {
     return [
-      ":products",
+      Symbol.for("products"),
       // eslint-disable-next-line blazetrails/ruby-compat-native-required -- options may be a Hash, which merge dispatches on
       merge(
         options as Record<string, unknown>,
@@ -151,17 +151,20 @@ Routes.draw(function () {
     ];
   });
 
-  this.resolve("Article", (article: Article) => [":post", { id: article.id }]);
-  this.resolve("Basket", (_basket: Basket) => [":basket"]);
+  this.resolve("Article", (article: Article) => [Symbol.for("post"), { id: article.id }]);
+  this.resolve("Basket", (_basket: Basket) => [Symbol.for("basket")]);
   this.resolve("Manufacturer", function (this: { routeFor: Helper }, manufacturer: Manufacturer) {
     return this.routeFor("linkable", manufacturer);
   });
   this.resolve("User", { anchor: "details" }, (_user: User, options: object) => [
-    ":profile",
+    Symbol.for("profile"),
     options,
   ]);
-  this.resolve("Video", (video: Video) => [":media", { id: video.id }]);
-  this.resolve(["Page", "CategoryPage", "ProductPage"], (page: Page) => [":page", { id: page.id }]);
+  this.resolve("Video", (video: Video) => [Symbol.for("media"), { id: video.id }]);
+  this.resolve(["Page", "CategoryPage", "ProductPage"], (page: Page) => [
+    Symbol.for("page"),
+    { id: page.id },
+  ]);
 });
 
 const APP = IntegrationTest.buildApp(Routes);

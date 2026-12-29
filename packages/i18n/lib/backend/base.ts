@@ -24,7 +24,7 @@ import { JSON } from "@blazetrails/ruby-compat/json";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { kernelCatchSync, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
-import { rbInspect, toSym } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjAsString, toSym } from "@blazetrails/ruby-compat/object";
 import { trTrans } from "@blazetrails/ruby-compat/string/tr";
 import { classModule } from "@blazetrails/ruby-compat/class-module";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -172,7 +172,7 @@ function isPlainHash(value: unknown): value is Record<string, unknown> {
 
 function toS(subject: unknown): string {
   if (subject == null) return "";
-  return isSymbol(subject) ? symbolToS(subject) : String(subject);
+  return isSymbol(subject) ? symbolToS(subject) : rbObjAsString(subject);
 }
 
 function respondTo(object: unknown, name: string): boolean {
@@ -385,12 +385,22 @@ export abstract class Base {
 
     if (Array.isArray(subject)) {
       for (const item of subject) {
-        const result = this.resolve(locale, object, item, options);
+        const result = this.resolve(
+          locale,
+          object,
+          isSymbol(item) ? Symbol.for(symbolToS(item)) : item,
+          options,
+        );
         if (result != null) return result;
       }
       return null;
     }
-    return this.resolve(locale, object, subject, options);
+    return this.resolve(
+      locale,
+      object,
+      isSymbol(subject) ? Symbol.for(symbolToS(subject)) : subject,
+      options,
+    );
   }
 
   protected resolve(
@@ -401,8 +411,8 @@ export abstract class Base {
   ): unknown {
     if (options.resolve === false) return subject;
     const result = kernelCatchSync(":exception", () => {
-      if (isSymbol(subject)) {
-        return translate(subject, {
+      if (typeof subject === "symbol") {
+        return translate(toSym(subject), {
           ...options,
           locale,
           throw: true,
@@ -434,7 +444,7 @@ export abstract class Base {
   }
 
   protected pluralize(_locale: Locale, entry: unknown, count: unknown): unknown {
-    if (isHash(entry)) entry = except(entry, ":attributes");
+    if (isHash(entry)) entry = except(entry, Symbol.for("attributes"));
     if (!(isHash(entry) && truthy(count))) return entry;
 
     const key = this.pluralizationKey(entry, count);
@@ -553,7 +563,7 @@ export abstract class Base {
     }
     for (const [locale, d] of isHash(data) ? data : Object.entries(data)) {
       this.storeTranslations(
-        locale as Locale,
+        rbObjAsString(locale) as Locale,
         (truthy(d) ? d : new Hash()) as TranslationData | Record<string, unknown>,
         {
           skipSymbolizeKeys: keysSymbolized,
@@ -605,11 +615,11 @@ export abstract class Base {
     }
   }
 
-  protected pluralizationKey(entry: TranslationData, count: unknown): string {
-    let key: string | undefined;
+  protected pluralizationKey(entry: TranslationData, count: unknown): symbol {
+    let key: symbol | undefined;
 
-    if (count === 0 && hasKey(entry, ":zero")) key = ":zero";
-    key ??= count === 1 ? ":one" : ":other";
+    if (count === 0 && hasKey(entry, Symbol.for("zero"))) key = Symbol.for("zero");
+    key ??= Symbol.for(count === 1 ? "one" : "other");
     return key;
   }
 }

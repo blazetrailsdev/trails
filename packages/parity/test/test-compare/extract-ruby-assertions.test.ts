@@ -564,7 +564,7 @@ describe("Ruby extractor assertion-value collection", () => {
     });
     // A symbol folds to the same s: token as a string; assert_nil's arg is a
     // variable (non-literal) → null. Length matches the 5 assertionKinds.
-    expect(v["literals"]).toEqual(["n:5", "s:hi", "b:true", "s:sym", null]);
+    expect(v["literals"]).toEqual(["n:5", "s:hi", "b:true", "y:sym", null]);
   });
 
   it("names an operator-named symbol by its operator text", () => {
@@ -582,7 +582,7 @@ describe("Ruby extractor assertion-value collection", () => {
     // `:+` lexes as [:@op, "+"], which the ident-name path cannot name — it
     // used to yield the empty token `s:` and read as a value divergence
     // against a port asserting "+".
-    expect(v["operators"]).toEqual(["s:+", "s:-", "s:<=>"]);
+    expect(v["operators"]).toEqual(["y:+", "y:-", "y:<=>"]);
   });
 
   it("captures negative numeric literals and the parenthesized form", () => {
@@ -610,7 +610,7 @@ describe("Ruby extractor assertion-value collection", () => {
         end
       `,
     });
-    expect(v["incl"]).toEqual(["s:member", "s:sym"]);
+    expect(v["incl"]).toEqual(["s:member", "y:sym"]);
   });
 
   it("emits null for a non-literal expected argument", () => {
@@ -661,7 +661,7 @@ describe("Ruby extractor assertion-value collection", () => {
     // `:command_call` (a.must_equal 5) and parenthesized `:call`
     // (b.must_equal("hi")) both capture their sole positional arg; a non-literal
     // receiver arg → null. Length matches the 4 assertionKinds.
-    expect(v["recv"]).toEqual(["n:5", "s:hi", "s:sym", null]);
+    expect(v["recv"]).toEqual(["n:5", "s:hi", "y:sym", null]);
   });
 });
 

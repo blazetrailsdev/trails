@@ -48,7 +48,7 @@ export const RoomsHelper = {
 
   linkToEditRoom(this: Host, _room: Room, block?: () => unknown): SafeBuffer {
     return this.linkTo(
-      [":edit", this.room],
+      [Symbol.for("edit"), this.room],
       {
         class: "btn",
         style: `view-transition-name: edit-room-${this.room.id}`,

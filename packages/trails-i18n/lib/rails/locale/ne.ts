@@ -44,7 +44,7 @@ export const ne: Record<string, unknown> = {
       "नोभेम्बर",
       "डिसेम्बर",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
   datetime: {
     distance_in_words: {

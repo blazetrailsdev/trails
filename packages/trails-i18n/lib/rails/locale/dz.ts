@@ -52,7 +52,7 @@ export const dz: Record<string, unknown> = {
       "ཟླཝ་བཅུ་གཅིག་པ",
       "ཟླཝ་བཅུ་གཉིས་པ",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
   datetime: {
     distance_in_words: {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { getOsAsync } from "@blazetrails/ruby-compat/os-adapter";
 import { EncryptedConfiguration, InvalidContentError } from "../lib/encrypted-configuration.js";
 
@@ -37,6 +38,12 @@ describe("EncryptedConfiguration::InvalidContentError", () => {
     const message = (error as InvalidContentError).message;
     expect(message.startsWith(`Invalid YAML in '${configPath}'.\n\n  `)).toBe(true);
     expect(message).toContain(((error as InvalidContentError).cause as Error).message);
+  });
+
+  it("loads Symbol keys as their names, at any depth", async () => {
+    await credentials.write(":aws:\n  :id: 1\n");
+    expect(await credentials.config()).toEqual(new Hash().set("aws", new Hash().set("id", 1)));
+    await credentials.validateBang();
   });
 
   it("answers only its own message without a Psych cause", () => {

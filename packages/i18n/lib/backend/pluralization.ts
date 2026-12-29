@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Hash, hasKey, hashAref } from "@blazetrails/ruby-compat/hash";
 import { defineModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -11,7 +12,7 @@ interface PluralizationHost {
   _pluralizers?: Record<string, unknown>;
   pluralizers(): Record<string, unknown>;
   pluralizer(locale: Locale): unknown;
-  symbolicCount(count: unknown): string;
+  symbolicCount(count: unknown): symbol;
 }
 
 function pluralize(
@@ -24,24 +25,26 @@ function pluralize(
 
   const pluralizer = this.pluralizer(locale);
   if (rbObjRespondTo(pluralizer, "call")) {
-    if (rbEqual(count, 0) && hasKey(entry, ":zero")) return hashAref(entry, ":zero");
+    if (rbEqual(count, 0) && hasKey(entry, Symbol.for("zero")))
+      return hashAref(entry, Symbol.for("zero"));
 
     if (rbEqual(count, 0) || rbEqual(count, 1)) {
       const value = hashAref(entry, this.symbolicCount(count));
       if (value != null && value !== false) return value;
     }
 
-    const pluralRuleCategory = rbProcCall(pluralizer, count);
+    const category = rbProcCall(pluralizer, count);
+    const pluralRuleCategory = isSymbol(category) ? Symbol.for(symbolToS(category)) : category;
 
     let value: unknown;
-    if (hasKey(entry, pluralRuleCategory as string) || hasKey(entry, ":other")) {
+    if (hasKey(entry, pluralRuleCategory as symbol) || hasKey(entry, Symbol.for("other"))) {
       const categoryValue = hashAref(entry, pluralRuleCategory);
       value =
         categoryValue != null && categoryValue !== false
           ? categoryValue
-          : hashAref(entry, ":other");
+          : hashAref(entry, Symbol.for("other"));
     } else {
-      throw new InvalidPluralizationData(entry, count, pluralRuleCategory as string);
+      throw new InvalidPluralizationData(entry, count, pluralRuleCategory as symbol);
     }
     return value;
   } else {
@@ -65,10 +68,10 @@ function pluralizer(this: PluralizationHost, locale: Locale): unknown {
 }
 
 /** @internal */
-function symbolicCount(this: PluralizationHost, count: unknown): string {
+function symbolicCount(this: PluralizationHost, count: unknown): symbol {
   if (rbEqual(count, 0)) count = 0;
   if (rbEqual(count, 1)) count = 1;
-  return `:${String(count)}`;
+  return Symbol.for(String(count));
 }
 
 export const Pluralization = defineModule(

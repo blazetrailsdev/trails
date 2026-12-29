@@ -18,6 +18,7 @@ import {
 } from "@blazetrails/activesupport";
 import { statusCode } from "@blazetrails/rack";
 import { Trails } from "@blazetrails/trailties";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import {
@@ -253,7 +254,10 @@ export class FailureApp extends ActionController.Metal {
 
     const route = this.route(this.scope());
 
-    if (!this.isSkipFormat()) opts.format = this.requestFormat();
+    if (!this.isSkipFormat()) {
+      const requestFormat = this.requestFormat();
+      opts.format = isSymbol(requestFormat) ? Symbol.for(symbolToS(requestFormat)) : requestFormat;
+    }
 
     const routerName = Devise.mappings[this.scope()].routerName ?? Devise.availableRouterName();
     const context = rbFSend(this, routerName) as object;
@@ -297,7 +301,7 @@ export class FailureApp extends ActionController.Metal {
     if (method === "toXml") {
       return toXml({ error: this.i18nMessage() }, { root: "errors" });
     } else if (rbObjRespondTo(new Hash(), method)) {
-      return rbFSend(new Hash().set(":error", this.i18nMessage()), method) as string;
+      return rbFSend(new Hash().set(Symbol.for("error"), this.i18nMessage()), method) as string;
     } else {
       return this.i18nMessage();
     }

@@ -783,7 +783,12 @@ describe("UrlForTest", () => {
     const controller = new kls();
     assertEqual(
       "http://www.basecamphq.com/admin/posts/new?param=value",
-      controller.urlFor([":new", ":admin", ":post", { param: "value" }]),
+      controller.urlFor([
+        Symbol.for("new"),
+        Symbol.for("admin"),
+        Symbol.for("post"),
+        { param: "value" },
+      ]),
     );
   });
 
@@ -798,7 +803,12 @@ describe("UrlForTest", () => {
     const kls = helpersFor(set);
     kls.defaultUrlOptions["host"] = "www.basecamphq.com";
 
-    const originalComponents = [":new", ":admin", ":post", { param: "value" }];
+    const originalComponents = [
+      Symbol.for("new"),
+      Symbol.for("admin"),
+      Symbol.for("post"),
+      { param: "value" },
+    ];
     const components = [...originalComponents];
 
     new kls().urlFor(components);

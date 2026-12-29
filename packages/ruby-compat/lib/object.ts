@@ -77,6 +77,7 @@ type Klass = abstract new (...args: never) => unknown;
  */
 export function rbObjClass(obj: unknown): Klass {
   if (typeof obj === "string") return rbCString;
+  if (typeof obj === "symbol") return rbCSymbol;
   if (obj === null || obj === undefined) return rbCNilClass;
   if (typeof obj === "boolean") return obj ? rbCTrueClass : rbCFalseClass;
   if (typeof obj === "bigint") return rbCInteger;
@@ -454,6 +455,7 @@ const SPECIAL_CONST_CLASSES: ReadonlySet<unknown> = new Set([
   rbCInteger,
   rbCFloat,
   rbCString,
+  rbCSymbol,
 ]);
 
 const HASH_CLASS_BODY = Symbol.for("@blazetrails/ruby-compat:HASH_CLASS_BODY");
@@ -829,7 +831,7 @@ function _methodBound(obj: unknown, mid: string): boolean | null {
 
 /** @perf 5x — PERMANENT */
 function _stringBound(obj: string, mid: string): boolean | null {
-  const seat = (isSymbol(obj) ? rbCSymbol : rbCString).prototype as object;
+  const seat = rbCString.prototype as object;
   if (mid.endsWith("=") || mid in String.prototype || mid in seat) return methodBoundp(obj, mid);
   return Object.hasOwn(STRING_METHOD_TABLE, mid) || Object.hasOwn(OBJECT_METHOD_TABLE, mid) || null;
 }
@@ -888,6 +890,43 @@ const SET_ENTRIES: Record<string, AnyFunction> = {
   },
 };
 
+const SYMBOL_ENTRIES: Record<string, AnyFunction> = {
+  toS: (self) => (self as symbol).description!,
+  name: (self) => (self as symbol).description!,
+  id2name: (self) => (self as symbol).description!,
+  toSym: (self) => self,
+  toProc:
+    (self) =>
+    (recv: unknown, ...args: unknown[]) =>
+      rbFSend(recv, self, ...args),
+  inspect: (self) => rbInspect(self),
+  compareTo: (self, other) => cmp(self, other),
+  ...Object.fromEntries(
+    ["casecmp", "isCasecmp", "matchOperator", "match", "isMatch", "get", "slice", "length"]
+      .concat(["size", "isEmpty", "encoding", "isStartWith", "isEndWith"])
+      .map((mid): [string, AnyFunction] => [
+        mid,
+        (self, ...args) =>
+          /casecmp$/i.test(mid) && typeof args[0] !== "symbol"
+            ? null
+            : rbStrSend(
+                (self as symbol).description!,
+                mid,
+                ...args.map((arg) => (typeof arg === "symbol" ? arg.description! : arg)),
+              )[0],
+      ]),
+  ),
+  ...Object.fromEntries(
+    ["succ", "next", "upcase", "downcase", "capitalize", "swapcase"].map(
+      (mid): [string, AnyFunction] => [
+        mid,
+        (self, ...args) =>
+          Symbol.for(rbStrSend((self as symbol).description!, mid, ...args)[0] as string),
+      ],
+    ),
+  ),
+};
+
 const NUMERIC_ENTRIES: Record<string, AnyFunction> = {
   isInfinite: (self) => {
     const value = (self as number | bigint).valueOf();
@@ -906,7 +945,7 @@ const NUMERIC_ENTRIES: Record<string, AnyFunction> = {
  * superclasses): `rb_cString` (`vendor/ruby/v3.3.11/string.c:12121`),
  * `rb_cArray` (`array.c:8605`), `rb_cHash` (`hash.c:7140`, a `Map`), `Set`
  * (`lib/set.rb:216`), `rb_cNumeric` (`numeric.c:6156`),
- * `cDate`, `rb_cTime` and a JS `Date` (`ext/date/date_core.c:9604`, `time.c:5832`), and
+ * `rb_cSymbol` (`vendor/ruby/v3.3.11/string.c:12290`, a JS symbol), `cDate`, `rb_cTime` and a JS `Date` (`ext/date/date_core.c:9604`, `time.c:5832`), and
  * `rb_cProc` (`proc.c:4290`), whose JS `length` and `name` are no Ruby method.
  * Each answers the {@link MethodEntry} its class holds for the name.
  */
@@ -968,6 +1007,11 @@ const CORE_METHOD_TABLES: Map<unknown, MethodTable> = new Map<unknown, MethodTab
         ? (_self: unknown, ...args: unknown[]) => NilClass[mid](...args)
         : null,
   ],
+  [
+    rbCSymbol,
+    (recv, mid) =>
+      typeof recv === "symbol" && Object.hasOwn(SYMBOL_ENTRIES, mid) ? SYMBOL_ENTRIES[mid] : null,
+  ],
   [Date, (recv, mid) => temporalMethod(recv, mid) ?? null],
   [rbCTime, (recv, mid) => temporalMethod(recv, mid) ?? null],
   [rbCDate, (recv, mid) => temporalMethod(recv, mid) ?? null],
@@ -1015,6 +1059,7 @@ const CORE_PROTOTYPES: ReadonlySet<unknown> = new Set([
   String.prototype,
   Number.prototype,
   BigInt.prototype,
+  Symbol.prototype,
   Boolean.prototype,
   Array.prototype,
   Map.prototype,
@@ -1138,11 +1183,9 @@ function rbMethodEntry(obj: unknown, mid: string): MethodEntry {
         obj !== null &&
         !(obj instanceof Number || obj instanceof Uint8Array))
         ? null
-        : isSymbol(obj)
-          ? rbCSymbol.prototype
-          : SPECIAL_CONST_CLASSES.has(rbClass)
-            ? (rbClass.prototype as object)
-            : null;
+        : SPECIAL_CONST_CLASSES.has(rbClass)
+          ? (rbClass.prototype as object)
+          : null;
     o && o !== Object.prototype;
     o = Object.getPrototypeOf(o) as object | null
   ) {
@@ -1680,8 +1723,8 @@ export function rbModAttrWriter(klass: object, ...argv: string[]): void {
 /**
  * Ruby's `obj.to_sym` send: `String#to_sym` (`rb_str_intern`,
  * `vendor/ruby/v3.3.11/symbol.c:862`, bound at `vendor/ruby/v3.3.11/string.c:12212`)
- * and `Symbol#to_sym` (`vendor/ruby/v3.3.11/symbol.rb:8`). A JS string spells
- * both receivers and answers the Symbol's colon spelling (`":name"`); no other
+ * and `Symbol#to_sym` (`vendor/ruby/v3.3.11/symbol.rb:8`). A JS string and a
+ * JS symbol answer the Symbol's code-only spelling (`":name"`); no other
  * core receiver defines `to_sym`, so the send dispatches to a receiver's own
  * `toSym` and otherwise raises `NoMethodError`. It is
  * the send, where {@link stringToSym} is `rb_str_intern` on a known String,
@@ -1692,6 +1735,7 @@ export function rbModAttrWriter(klass: object, ...argv: string[]): void {
  */
 export function toSym(obj: unknown): string {
   if (typeof obj === "string") return stringToSym(obj);
+  if (typeof obj === "symbol") return `:${obj.description}`;
   if (obj == null) throw new NoMethodError("undefined method 'to_sym' for nil", "to_sym");
   const own = (obj as { toSym?: unknown }).toSym;
   if (typeof own === "function") return own.call(obj) as string;
@@ -1705,19 +1749,11 @@ export function toSym(obj: unknown): string {
 }
 
 /**
- * Ruby's `obj.to_s` send for a receiver that may be a Symbol: `Symbol#to_s`
- * (`rb_sym_to_s`, `vendor/ruby/v3.3.11/string.c:11734`) answers the name of a
- * colon-spelled Symbol (`":name"`), and every other receiver answers as
- * {@link rbObjAsString} does (`String#to_s` is `rb_str_to_s`,
- * `vendor/ruby/v3.3.11/string.c:6648`). It is the send, where
- * {@link symbolToS} is `rb_sym_to_s` on a known Symbol, as `toSym` is to
- * `stringToSym`.
- *
- * A trails Symbol and a String that begins with a colon are the same JS value,
- * so this drops the colon of both (`":memory:"` answers `"memory:"`). It is
- * for a receiver Ruby's contract makes a Symbol or a name. `to_s` on data (a
- * path, a key, a request or column value) is {@link rbObjAsString}, which
- * answers a String unchanged.
+ * Ruby's `obj.to_s` send, which answers as {@link rbObjAsString} does:
+ * `String#to_s` (`rb_str_to_s`, `vendor/ruby/v3.3.11/string.c:6648`) is the
+ * String unchanged, whatever it starts with, and `Symbol#to_s` (`rb_sym_to_s`,
+ * `vendor/ruby/v3.3.11/string.c:11734`) is the name of a JS symbol. The name of
+ * a code-only Symbol (`":name"`) is {@link symbolToS}.
  *
  * @nativeForm `x` kinds=string
  * @noRailsEquivalent PERMANENT
@@ -1731,7 +1767,6 @@ export function toS(obj: string | Uint8Array): string | Uint8Array;
 export function toS(obj: unknown): string;
 /** @noRailsEquivalent PERMANENT — Ruby core `rb_str_to_s` (`vendor/ruby/v3.3.11/string.c:6648`). */
 export function toS(obj: unknown): string | Uint8Array {
-  if (isSymbol(obj)) return symbolToS(obj);
   return rbObjAsString(obj);
 }
 
@@ -1857,7 +1892,7 @@ export const UNDEF_METHOD_NAMES = new WeakMap<object, Set<string>>();
 
 function sendInternal(argc: number, argv: [unknown, ...unknown[]], recv: unknown): unknown {
   const vid = argv[0];
-  const name = rbCheckStringType(vid);
+  const name = typeof vid === "symbol" ? `:${vid.description}` : rbCheckStringType(vid);
   if (name === null) throw new TypeError(`${rbInspect(vid)} is not a symbol nor a string`);
   argc--;
   const mid = isSymbol(name) ? symbolToS(name) : name;
@@ -2314,6 +2349,7 @@ function inspectValue(value: unknown, recursing: Set<object>): string {
   if (typeof value === "boolean") return value ? "true" : "false";
   if (typeof value === "number" || value instanceof Number) return floToS(value);
   if (typeof value === "bigint") return String(value);
+  if (typeof value === "symbol") return symInspect(`:${value.description}`);
   if (isSymbol(value)) return symInspect(value);
   if (typeof value === "string") return stringInspect(value);
   if (value instanceof Uint8Array) {
@@ -2576,6 +2612,7 @@ export function rbObjAsString(value: unknown): string;
 export function rbObjAsString(value: unknown): string | Uint8Array {
   if (value == null) return "";
   if (typeof value === "string") return value;
+  if (typeof value === "symbol") return value.description!;
   if (value instanceof Uint8Array) return value;
   if (Array.isArray(value)) return rbAryInspect(value);
   if (value instanceof Map) {

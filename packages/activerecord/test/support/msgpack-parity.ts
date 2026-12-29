@@ -1,3 +1,4 @@
+import "@blazetrails/activerecord";
 import { Message } from "@blazetrails/activerecord/encryption";
 import { MessagePackMessageSerializer } from "@blazetrails/activerecord/encryption/message-pack-message-serializer";
 import { seatEncryption } from "../../../msgpack/parity/surfaces.js";

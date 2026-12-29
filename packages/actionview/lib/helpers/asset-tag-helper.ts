@@ -11,7 +11,7 @@ import {
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rtest, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { include, defineModule } from "@blazetrails/ruby-compat/include";
 import { Template } from "../template.js";
@@ -118,10 +118,10 @@ export function javascriptIncludeTag(this: AssetTagHelperHost, ...sources: unkno
         ) {
           let preloadLink = `<${href}>; rel=${rel}; as=script`;
           if (crossorigin !== null && crossorigin !== undefined) {
-            preloadLink += `; crossorigin=${String(crossorigin)}`;
+            preloadLink += `; crossorigin=${rbObjAsString(crossorigin)}`;
           }
           if (integrity !== null && integrity !== undefined) {
-            preloadLink += `; integrity=${String(integrity)}`;
+            preloadLink += `; integrity=${rbObjAsString(integrity)}`;
           }
           if (options["nonce"] === true) {
             preloadLink += `; nonce=${String(this.contentSecurityPolicyNonce?.() ?? "")}`;
@@ -142,7 +142,7 @@ export function javascriptIncludeTag(this: AssetTagHelperHost, ...sources: unkno
         } else if (tagOptions["nonce"] === false) {
           delete tagOptions["nonce"];
         }
-        return String(contentTag.call(this, "script", "", tagOptions));
+        return rbObjAsString(contentTag.call(this, "script", "", tagOptions));
       })
       .join("\n"),
   );
@@ -180,10 +180,10 @@ export function stylesheetLinkTag(this: AssetTagHelperHost, ...sources: unknown[
         if (rtest(usePreloadLinksHeader) && isPresent(href) && !href.startsWith("data:")) {
           let preloadLink = `<${href}>; rel=preload; as=style`;
           if (crossorigin !== null && crossorigin !== undefined) {
-            preloadLink += `; crossorigin=${String(crossorigin)}`;
+            preloadLink += `; crossorigin=${rbObjAsString(crossorigin)}`;
           }
           if (integrity !== null && integrity !== undefined) {
-            preloadLink += `; integrity=${String(integrity)}`;
+            preloadLink += `; integrity=${rbObjAsString(integrity)}`;
           }
           if (options["nonce"] === true) {
             preloadLink += `; nonce=${String(this.contentSecurityPolicyNonce?.() ?? "")}`;
@@ -212,7 +212,7 @@ export function stylesheetLinkTag(this: AssetTagHelperHost, ...sources: unknown[
           tagOptions["media"] = "screen";
         }
 
-        return String(tag.call(this, "link", tagOptions));
+        return rbObjAsString(tag.call(this, "link", tagOptions));
       })
       .join("\n"),
   );
@@ -306,10 +306,10 @@ export function preloadLinkTag(
   let preloadLink = `<${href}>; rel=${rel}; as=${asType ?? ""}`;
   if (mimeType != null) preloadLink += `; type=${mimeType}`;
   if (rtest(crossorigin)) {
-    preloadLink += `; crossorigin=${String(crossorigin)}`;
+    preloadLink += `; crossorigin=${rbObjAsString(crossorigin)}`;
   }
-  if (rtest(fetchpriority)) preloadLink += `; fetchpriority=${String(fetchpriority)}`;
-  if (rtest(integrity)) preloadLink += `; integrity=${String(integrity)}`;
+  if (rtest(fetchpriority)) preloadLink += `; fetchpriority=${rbObjAsString(fetchpriority)}`;
+  if (rtest(integrity)) preloadLink += `; integrity=${rbObjAsString(integrity)}`;
   if (addNonce) preloadLink += `; nonce=${String(this.contentSecurityPolicyNonce?.())}`;
   if (rtest(nopush)) preloadLink += "; nopush";
 
@@ -336,7 +336,7 @@ export function imageTag(
     )
       .map(([srcPath, size]: [string, unknown]) => {
         srcPath = pathToImage.call(this, srcPath, { skipPipeline });
-        return `${srcPath} ${String(size)}`;
+        return `${srcPath} ${rbObjAsString(size)}`;
       })
       .join(", ");
   }
@@ -472,7 +472,7 @@ export function resolveAssetSource(
 
 /** @internal */
 export function extractDimensions(this: AssetTagHelperHost, size: unknown): string[] | undefined {
-  size = String(size);
+  size = rbObjAsString(size);
   if (/^\d+(?:\.\d+)?x\d+(?:\.\d+)?$/.test(size as string)) {
     return (size as string).split("x");
   } else if (/^\d+(?:\.\d+)?$/.test(size as string)) {
@@ -510,7 +510,7 @@ export function resolveLinkAs(
     case "vtt":
       return "track";
     default:
-      return presenceIn(String(mimeType ?? "").split("/")[0], ["audio", "video", "font", "image"]);
+      return presenceIn(rbObjAsString(mimeType).split("/")[0], ["audio", "video", "font", "image"]);
   }
 }
 
@@ -529,7 +529,7 @@ export function sendPreloadLinksHeader(
   }
 
   if (responsePresent) {
-    let header = String(responsePresent.headers.get("link") ?? "");
+    let header = rbObjAsString(responsePresent.headers.get("link"));
     for (const link of preloadLinks) {
       if (byteSize(header) + byteSize(link) > maxHeaderSize) break;
 

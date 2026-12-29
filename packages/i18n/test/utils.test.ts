@@ -12,7 +12,7 @@ function h(...pairs: [unknown, unknown][]): Hash<unknown, unknown> {
 describe("I18nUtilsTest", () => {
   it(".deep_symbolize_keys", () => {
     const hash = h(["foo", h(["bar", h(["baz", "bar"])])]);
-    const expected = h([":foo", h([":bar", h([":baz", "bar"])])]);
+    const expected = h([Symbol.for("foo"), h([Symbol.for("bar"), h([Symbol.for("baz"), "bar"])])]);
     expect(deepSymbolizeKeys(hash)).toEqual(expected);
   });
 
@@ -23,16 +23,25 @@ describe("I18nUtilsTest", () => {
   });
 
   it("#except", () => {
-    const hash = h([":foo", "bar"], [":baz", "bar"]);
-    const expected = h([":foo", "bar"]);
-    expect(except(hash, ":baz")).toEqual(expected);
+    const hash = h([Symbol.for("foo"), "bar"], [Symbol.for("baz"), "bar"]);
+    const expected = h([Symbol.for("foo"), "bar"]);
+    expect(except(hash, Symbol.for("baz"))).toEqual(expected);
   });
 
   it("#deep_merge!", () => {
-    const hash = h([":foo", h([":bar", h([":baz", "bar"])])], [":baz", "bar"]);
-    deepMergeBang(hash, h([":foo", h([":bar", h([":baz", "foo"])])]));
+    const hash = h(
+      [Symbol.for("foo"), h([Symbol.for("bar"), h([Symbol.for("baz"), "bar"])])],
+      [Symbol.for("baz"), "bar"],
+    );
+    deepMergeBang(
+      hash,
+      h([Symbol.for("foo"), h([Symbol.for("bar"), h([Symbol.for("baz"), "foo"])])]),
+    );
 
-    const expected = h([":foo", h([":bar", h([":baz", "foo"])])], [":baz", "bar"]);
+    const expected = h(
+      [Symbol.for("foo"), h([Symbol.for("bar"), h([Symbol.for("baz"), "foo"])])],
+      [Symbol.for("baz"), "bar"],
+    );
     expect(hash).toEqual(expected);
   });
 });

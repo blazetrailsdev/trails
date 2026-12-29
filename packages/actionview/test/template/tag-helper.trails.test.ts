@@ -1,14 +1,24 @@
+import { Parameters } from "@blazetrails/actionpack";
+import { toFormParams } from "../../lib/helpers/url-helper.js";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect } from "vitest";
 import { CodeGenerator } from "@blazetrails/activesupport";
 import {
+  contentTag,
   tag as _tag,
+  tokenList,
   TagBuilder,
   tagBuilder as _tagBuilder,
 } from "../../lib/helpers/tag-helper.js";
 import { safeJoin, toSentence } from "../../lib/helpers/output-safety-helper.js";
 import { Base } from "../../lib/base.js";
-import { submitTag as _submitTag } from "../../lib/helpers/form-tag-helper.js";
+import {
+  fieldId,
+  fieldName,
+  sanitizeToId,
+  selectTag,
+  submitTag as _submitTag,
+} from "../../lib/helpers/form-tag-helper.js";
 import { Hash, rbObjRespondTo } from "@blazetrails/ruby-compat";
 
 const view = new (Base.withEmptyTemplateCache())(null, {}, null);
@@ -131,5 +141,64 @@ describe("TagHelperTest", () => {
         '<input type="submit" name="commit" value="Save" data-disable-with="x" />',
       );
     });
+  });
+});
+
+describe("a Symbol in a tag attribute", () => {
+  it("is written by its name, escaped or not", () => {
+    const kind = Symbol.for("big");
+    const options = { kind, aria: { live: kind }, data: new Hash().set(kind, 1) };
+    const html = '<br kind="big" aria-live="big" data-big="1" />';
+    expect(tag("br", options).toString()).toBe(html);
+    expect(tag("br", options, false, false).toString()).toBe(html);
+    expect(submitTag(kind).toString()).toContain('data-disable-with="big"');
+  });
+
+  it("is written by its name as a data value, a token and content", () => {
+    const a = Symbol.for("a");
+    const br = (options: unknown, escape = true) =>
+      tag("br", options as never, false, escape).toString();
+    expect(br({ data: { kind: a } })).toBe('<br data-kind="a" />');
+    expect(br({ class: [a, "b"] })).toBe('<br class="a b" />');
+    expect(br({ class: [a, "b"], rel: [a, "b"] }, false)).toBe('<br class="a b" rel="a b" />');
+    expect(tokenList(a, "b").toString()).toBe("a b");
+    for (const escape of [true, false]) {
+      expect(contentTag.call(view, "p", a, null, escape).toString()).toBe("<p>a</p>");
+    }
+    expect(safeJoin([a, "b"], " ").toString()).toBe("a b");
+  });
+
+  it("is part of a field name and id by its name", () => {
+    const [post, title, sub] = [Symbol.for("post"), Symbol.for("title"), Symbol.for("sub")];
+    expect(fieldName.call(view as never, post, title, sub)).toBe("post[title][sub]");
+    expect(fieldName.call(view as never, post, title, { index: sub })).toBe("post[sub][title]");
+    expect(fieldName.call(view as never, null, title)).toBe("title");
+    expect(fieldId.call(view as never, post, title, sub, { index: 1 })).toBe("post_1_title_sub");
+    expect(selectTag.call(view as never, post as never, null, { multiple: true }).toString()).toBe(
+      '<select name="post[]" id="post" multiple="multiple"></select>',
+    );
+  });
+
+  it("names a boolean, data or aria attribute", () => {
+    const options = new Hash()
+      .set(Symbol.for("disabled"), true)
+      .set(Symbol.for("data"), { a: 1 })
+      .set(Symbol.for("aria"), { label: "x" });
+    expect(tag("br", options).toString()).toBe(
+      '<br disabled="disabled" data-a="1" aria-label="x" />',
+    );
+    expect(sanitizeToId(Symbol.for("x"))).toBe("x");
+  });
+});
+
+describe("toFormParams", () => {
+  it("names each field of a Hash and of permitted Parameters", () => {
+    const fields = [
+      { name: "a", value: "1" },
+      { name: "b[c]", value: "2" },
+    ];
+    const [a, b, c] = [Symbol.for("a"), Symbol.for("b"), Symbol.for("c")];
+    expect(toFormParams(new Hash().set(a, 1).set(b, new Hash().set(c, 2)))).toEqual(fields);
+    expect(toFormParams(new Parameters({ a: 1, b: { c: 2 } }).permitBang())).toEqual(fields);
   });
 });

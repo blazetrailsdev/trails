@@ -3456,6 +3456,20 @@ describe("extractFileConstants", () => {
   });
 });
 
+describe("extractFileConstants of a data-position Symbol", () => {
+  it("captures Symbol.for as a symbol literal", () => {
+    expect(
+      extractFileConstants(compile(`export const KIND = Symbol.for("kind");`).sourceFile),
+    ).toEqual({ KIND: { kind: "symbol", value: "kind" } });
+  });
+
+  it("reads no brand or protocol symbol as one", () => {
+    const src = `export const BRAND = Symbol.for("@blazetrails/activemodel:brand");
+      export const INSPECT = Symbol.for("nodejs.util.inspect.custom");`;
+    expect(extractFileConstants(compile(src).sourceFile)).toEqual({});
+  });
+});
+
 describe("extractInternalFileConstants", () => {
   it("names the exported consts an @internal tag holds out of the surface", () => {
     const src = `/** @internal */ export const HIDDEN = 1;
@@ -7402,6 +7416,19 @@ describe("callArgs", () => {
         }`,
       ),
     ).toEqual([{ name: "eachSlice", args: ["num:2", "id:fn"], flags: [], recv: "id:xs" }]);
+  });
+
+  it("describes Symbol.for as the Symbol of that name, and a string as a String", () => {
+    const sites = site(
+      `class Foo {
+        create() {
+          return this.tag(Symbol.for("a%b"), "a", { type: Symbol.for("c") }, Symbol.for(name));
+        }
+      }`,
+    );
+    const args = sites?.find((s) => s.name === "tag")?.args;
+    expect(args?.slice(0, 3)).toEqual(["sym:a%25b", "str:a", "kwargs{type=sym:c}"]);
+    expect(args?.[3]).not.toMatch(/^sym:/);
   });
 
   it("names an rbFSend argument by the method it sends", () => {

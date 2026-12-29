@@ -65,7 +65,7 @@ export class UnicodeDatabase {
   private _codepoints: Hash<number, Codepoint>;
   private _compositionExclusion: number[];
   private _compositionMap: Hash<number, Hash<number, number>>;
-  private _boundary: Hash<string, unknown>;
+  private _boundary: Hash<symbol, unknown>;
   private _cp1252: Hash<number, number>;
 
   constructor() {
@@ -97,11 +97,11 @@ export class UnicodeDatabase {
   set compositionMap(value: Hash<number, Hash<number, number>>) {
     this._compositionMap = value;
   }
-  get boundary(): Hash<string, unknown> {
+  get boundary(): Hash<symbol, unknown> {
     this.load();
     return this._boundary;
   }
-  set boundary(value: Hash<string, unknown>) {
+  set boundary(value: Hash<symbol, unknown>) {
     this._boundary = value;
   }
   get cp1252(): Hash<number, number> {
@@ -128,7 +128,7 @@ export class UnicodeDatabase {
         Hash<number, Codepoint>,
         number[],
         Hash<number, Hash<number, number>>,
-        Hash<string, unknown>,
+        Hash<symbol, unknown>,
         Hash<number, number>,
       ];
     } catch (e) {
@@ -233,7 +233,7 @@ export const Unicode = {
     return Array.from(string, (c) => c.codePointAt(0)!);
   },
 
-  isInCharClass(codepoint: number | undefined, classes: string[]): boolean {
+  isInCharClass(codepoint: number | undefined, classes: symbol[]): boolean {
     return classes.find((c) => rbEqq(hashAref(database().boundary, c), codepoint)) ? true : false;
   },
 
@@ -248,15 +248,20 @@ export const Unicode = {
       const previous = codepoints[pos - 1];
       const current = codepoints[pos];
       if (!(
-        (previous === hashAref(database().boundary, ":cr") &&
-          current === hashAref(database().boundary, ":lf")) ||
-        (rbEqq(hashAref(database().boundary, ":l"), previous) &&
-          Unicode.isInCharClass(current, [":l", ":v", ":lv", ":lvt"])) ||
-        (Unicode.isInCharClass(previous, [":lv", ":v"]) &&
-          Unicode.isInCharClass(current, [":v", ":t"])) ||
-        (Unicode.isInCharClass(previous, [":lvt", ":t"]) &&
-          rbEqq(hashAref(database().boundary, ":t"), current)) ||
-        rbEqq(hashAref(database().boundary, ":extend"), current)
+        (previous === hashAref(database().boundary, Symbol.for("cr")) &&
+          current === hashAref(database().boundary, Symbol.for("lf"))) ||
+        (rbEqq(hashAref(database().boundary, Symbol.for("l")), previous) &&
+          Unicode.isInCharClass(current, [
+            Symbol.for("l"),
+            Symbol.for("v"),
+            Symbol.for("lv"),
+            Symbol.for("lvt"),
+          ])) ||
+        (Unicode.isInCharClass(previous, [Symbol.for("lv"), Symbol.for("v")]) &&
+          Unicode.isInCharClass(current, [Symbol.for("v"), Symbol.for("t")])) ||
+        (Unicode.isInCharClass(previous, [Symbol.for("lvt"), Symbol.for("t")]) &&
+          rbEqq(hashAref(database().boundary, Symbol.for("t")), current)) ||
+        rbEqq(hashAref(database().boundary, Symbol.for("extend")), current)
       )) {
         unpacked.push(codepoints.slice(marker, pos));
         marker = pos;

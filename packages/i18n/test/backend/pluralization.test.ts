@@ -20,8 +20,8 @@ afterEach(TestCase.teardown);
 describe("I18nBackendPluralizationTest", () => {
   let backend: Backend;
   let rule: (n: number) => string;
-  let entry: Hash<string, unknown>;
-  let entryWithZero: Hash<string, unknown>;
+  let entry: Hash<symbol, unknown>;
+  let entryWithZero: Hash<symbol, unknown>;
 
   function storeTranslations(locale: Locale, data: Record<string, unknown>): unknown {
     return backend.storeTranslations(locale, data);
@@ -40,14 +40,14 @@ describe("I18nBackendPluralizationTest", () => {
             ? ":many"
             : ":other";
     storeTranslations("xx", { i18n: { plural: { rule } } });
-    entry = new Hash<string, unknown>()
-      .set(":0", "none")
-      .set(":1", "single")
-      .set(":one", "one")
-      .set(":few", "few")
-      .set(":many", "many")
-      .set(":other", "other");
-    entryWithZero = new Hash<string, unknown>(entry).set(":zero", "zero");
+    entry = new Hash<symbol, unknown>()
+      .set(Symbol.for("0"), "none")
+      .set(Symbol.for("1"), "single")
+      .set(Symbol.for("one"), "one")
+      .set(Symbol.for("few"), "few")
+      .set(Symbol.for("many"), "many")
+      .set(Symbol.for("other"), "other");
+    entryWithZero = new Hash<symbol, unknown>(entry).set(Symbol.for("zero"), "zero");
   });
 
   it("pluralization picks a pluralizer from :'i18n.pluralize'", () => {
@@ -60,7 +60,7 @@ describe("I18nBackendPluralizationTest", () => {
   });
 
   it("pluralization picks :one for 1, since in this case that is the matching rule for 1 (when there is no explicit 1 rule)", () => {
-    entry.delete(":1");
+    entry.delete(Symbol.for("1"));
     expect(t(null, { count: 1, default: entry, locale: "xx" })).toBe("one");
   });
 
@@ -83,17 +83,20 @@ describe("I18nBackendPluralizationTest", () => {
   });
 
   it("pluralization picks :few for 0 (when there is no explicit 0 rule)", () => {
-    entry.delete(":0");
+    entry.delete(Symbol.for("0"));
     expect(t(null, { count: 0, default: entry, locale: "xx" })).toBe("few");
   });
 
   it("pluralization does Lateral Inheritance to :other to cover missing data", () => {
-    entry.delete(":many");
+    entry.delete(Symbol.for("many"));
     expect(t(null, { count: 11, default: entry, locale: "xx" })).toBe("other");
   });
 
   it("pluralization picks one for 1 if the entry has attributes hash on unknown locale", () => {
-    entry.set(":attributes", new Hash().set(":field", "field").set(":second", "second"));
+    entry.set(
+      Symbol.for("attributes"),
+      new Hash().set(Symbol.for("field"), "field").set(Symbol.for("second"), "second"),
+    );
     expect(t(null, { count: 1, default: entry, locale: "pirate" })).toBe("one");
   });
 
@@ -120,8 +123,8 @@ describe("I18nBackendPluralizationTest", () => {
 
   it("linked lookup works with pluralization backend", () => {
     backend.storeTranslations("xx", {
-      automobiles: ":autos",
-      autos: ":cars",
+      automobiles: Symbol.for("autos"),
+      autos: Symbol.for("cars"),
       cars: {
         porsche: { one: "I have %{count} Porsche 🚗", other: "I have %{count} Porsches 🚗" },
       },

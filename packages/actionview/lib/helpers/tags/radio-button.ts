@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { Tags } from "../../namespaces.js";
 import { stringifyKeys } from "@blazetrails/activesupport";
 import { include } from "@blazetrails/ruby-compat/include";
@@ -30,7 +31,7 @@ export class RadioButton extends Base {
   }
 
   private isChecked(value: unknown): boolean {
-    return String(value ?? "") === String(this._tagValue ?? "");
+    return rbObjAsString(value) === rbObjAsString(this._tagValue);
   }
 }
 

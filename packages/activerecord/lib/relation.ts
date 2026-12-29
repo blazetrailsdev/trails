@@ -106,6 +106,7 @@ import {
 } from "./relation/predicate-builder/deferred-distinct-pk-in.js";
 import { AliasTracker } from "./associations/alias-tracker.js";
 import type { Hash } from "@blazetrails/ruby-compat/hash";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 export type LoadedRelation<R> = Omit<R, "then">;
 
@@ -904,7 +905,9 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     joinedTables = joinedTables.map((name) => name.toLowerCase());
 
     return !isEmpty(
-      this.referencesValues.map((ref) => toS(ref)).filter((ref) => !joinedTables.includes(ref)),
+      this.referencesValues
+        .map((ref) => (isSymbol(ref) ? symbolToS(ref) : toS(ref)))
+        .filter((ref) => !joinedTables.includes(ref)),
     );
   }
 

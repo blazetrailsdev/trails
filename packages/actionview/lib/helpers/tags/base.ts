@@ -9,6 +9,7 @@ import {
   rbObjIvarDefined,
   rbObjIvarGet,
   rbObjRespondTo,
+  rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { MatchData } from "@blazetrails/ruby-compat/match-data";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
@@ -37,8 +38,8 @@ export class Base {
     templateObject: unknown,
     options: Record<string, unknown> = {},
   ) {
-    this._objectName = objectName == null ? "" : String(objectName);
-    this._methodName = String(methodName);
+    this._objectName = rbObjAsString(objectName);
+    this._methodName = rbObjAsString(methodName);
     this._templateObject = templateObject as FormTagHelperHost;
 
     let lastMatch: MatchData | null = null;
@@ -208,7 +209,7 @@ export class Base {
   }
 
   protected sanitizedValue(value: unknown): string {
-    return String(value ?? "")
+    return rbObjAsString(value)
       .replace(/[\s.]/g, "_")
       .replace(/[^-\p{L}\p{M}\p{Nd}\p{Pc}]/gu, "")
       .toLowerCase();

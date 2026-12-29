@@ -16,8 +16,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { InvalidURIError, RFC2396_PARSER, URI } from "@blazetrails/ruby-compat/uri";
 import { include } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { hashDelete } from "@blazetrails/ruby-compat/hash";
-import { isSymbol } from "@blazetrails/ruby-compat/symbol";
+import { hashDelete, Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 
 import { ActionView } from "../namespaces.js";
@@ -75,9 +74,9 @@ export function setButtonToGeneratesButtonTag(value: boolean): void {
 }
 
 export function urlFor(this: UrlHelperHost, options: unknown = null): string {
-  if (typeof options === "string" && !isSymbol(options)) {
+  if (typeof options === "string") {
     return options;
-  } else if (options === ":back") {
+  } else if (options === Symbol.for("back")) {
     return this._backUrl();
   } else {
     throw new ArgumentError(
@@ -417,11 +416,11 @@ export function isLinkToRemoteOptions(options: unknown): unknown {
 
 /** @internal */
 export function addMethodToAttributesBang(htmlOptions: HtmlOptions, method: unknown): unknown {
-  if (isMethodNotGetMethod(method) && !String(htmlOptions["rel"] ?? "").includes("nofollow")) {
+  if (isMethodNotGetMethod(method) && !rbObjAsString(htmlOptions["rel"]).includes("nofollow")) {
     if (isBlank(htmlOptions["rel"])) {
       htmlOptions["rel"] = "nofollow";
     } else {
-      htmlOptions["rel"] = `${String(htmlOptions["rel"])} nofollow`;
+      htmlOptions["rel"] = `${rbObjAsString(htmlOptions["rel"])} nofollow`;
     }
   }
   return (htmlOptions["data-method"] = method);
@@ -450,7 +449,10 @@ const STRINGIFIED_COMMON_METHODS: Readonly<Record<string, string>> = Object.free
 /** @internal */
 export function isMethodNotGetMethod(method: unknown): boolean {
   if (!rtest(method)) return false;
-  return (STRINGIFIED_COMMON_METHODS[String(method)] ?? String(method).toLowerCase()) !== "get";
+  return (
+    (STRINGIFIED_COMMON_METHODS[rbObjAsString(method)] ?? rbObjAsString(method).toLowerCase()) !==
+    "get"
+  );
 }
 
 /** @internal */
@@ -472,7 +474,7 @@ export async function tokenTag(
         : token;
     const options: Record<string, unknown> = {
       type: "hidden",
-      name: String(this.requestForgeryProtectionToken),
+      name: rbObjAsString(this.requestForgeryProtectionToken),
       value: token,
     };
     if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
@@ -487,7 +489,7 @@ export function methodTag(this: TagHelperHost, method: unknown): SafeBuffer {
   const options: Record<string, unknown> = {
     type: "hidden",
     name: "_method",
-    value: String(method),
+    value: rbObjAsString(method),
   };
   if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
   return tag.call(this, "input", options) as SafeBuffer;
@@ -503,9 +505,9 @@ export function toFormParams(
     : attribute;
 
   const params: { name: string; value: unknown }[] = [];
-  if (isPlainObject(attribute)) {
-    for (const [key, value] of Object.entries(attribute)) {
-      const prefix = rtest(namespace) ? `${namespace}[${key}]` : key;
+  if (isPlainObject(attribute) || attribute instanceof Hash) {
+    for (const [key, value] of attribute instanceof Hash ? attribute : Object.entries(attribute)) {
+      const prefix = rtest(namespace) ? `${namespace}[${rbObjAsString(key)}]` : rbObjAsString(key);
       params.push(...toFormParams(value, prefix));
     }
   } else if (Array.isArray(attribute)) {

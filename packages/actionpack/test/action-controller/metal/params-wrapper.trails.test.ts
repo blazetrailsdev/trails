@@ -72,6 +72,12 @@ describe("ParamsWrapper.inherited", () => {
 });
 
 describe("ParamsWrapper::Options", () => {
+  it("fromHash names a Symbol in include and exclude by its String", () => {
+    const options = Options.fromHash({ include: [":username", "title"], exclude: ":secret" });
+    expect(options.include).toEqual(["username", "title"]);
+    expect(options.exclude).toEqual(["secret"]);
+  });
+
   it("wrap_parameters computes the default model over a false model slot", () => {
     class UsersController extends Base {}
     UsersController.wrapParameters({ format: [":json"] });

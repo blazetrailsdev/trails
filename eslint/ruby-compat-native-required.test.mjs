@@ -76,13 +76,12 @@ tester.run("ruby-compat-native-required", rule, {
       code: 'import { uniq } from "@blazetrails/ruby-compat";\ndeclare const xs: (string | number[])[]; uniq(xs);',
       filename,
     },
-    // `symbolAliases`: Symbol elements join through `to_s`, which drops the colon
     {
-      code: 'import { aryJoin } from "@blazetrails/ruby-compat";\ntype ExplainOption = string;\nfunction f(options: ExplainOption[]) { return aryJoin(options, " "); }',
+      code: 'import { toH } from "@blazetrails/ruby-compat";\ndeclare const key: symbol; toH([[Symbol.for("a"), 1]]); toH([["a", 1], [key, 2]]);',
       filename,
     },
     {
-      code: 'import { aryJoin } from "@blazetrails/ruby-compat";\nnamespace DS { export type ExplainOption = string; }\nfunction f(options: DS.ExplainOption[]) { return aryJoin(options, " "); }',
+      code: 'import { toH } from "@blazetrails/ruby-compat";\ndeclare const pairs: [string | symbol, number][]; toH(pairs);',
       filename,
     },
     {
@@ -93,6 +92,11 @@ tester.run("ruby-compat-native-required", rule, {
   invalid: [
     {
       code: 'import { merge } from "@blazetrails/ruby-compat";\ndeclare const a: Record<string, string>; declare const b: Record<string, string>; merge(a, b);',
+      filename,
+      errors: [{ messageId: "nativeRequired" }],
+    },
+    {
+      code: 'import { toH } from "@blazetrails/ruby-compat";\ndeclare const v: symbol; toH([["a", v]]);',
       filename,
       errors: [{ messageId: "nativeRequired" }],
     },

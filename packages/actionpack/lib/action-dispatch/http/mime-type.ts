@@ -475,7 +475,7 @@ export const Mime = {
 
   get(type: MimeType | string | null): MimeType | undefined {
     if (type instanceof MimeType) return type;
-    return MimeType.lookupByExtension(type);
+    return MimeType.lookupByExtension(isSymbol(type) ? symbolToS(type) : type);
   },
 
   symbols(): string[] {
@@ -489,7 +489,7 @@ export const Mime = {
 
   fetch(type: MimeType | string, fallback?: (key: string) => MimeType): MimeType {
     if (type instanceof MimeType) return type;
-    const found = MimeType.lookupByExtension(type);
+    const found = MimeType.lookupByExtension(isSymbol(type) ? symbolToS(type) : type);
     if (found) return found;
     if (fallback) return fallback(type);
     throw new KeyError(`key not found: "${type}"`);

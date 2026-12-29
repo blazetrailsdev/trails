@@ -41,7 +41,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least one upper-case letter"],
+      [Symbol.for("password")]: ["must contain at least one upper-case letter"],
     });
   });
 
@@ -54,7 +54,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least 2 upper-case letters"],
+      [Symbol.for("password")]: ["must contain at least 2 upper-case letters"],
     });
   });
 
@@ -67,7 +67,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least one digit"],
+      [Symbol.for("password")]: ["must contain at least one digit"],
     });
   });
 
@@ -80,7 +80,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least 2 digits"],
+      [Symbol.for("password")]: ["must contain at least 2 digits"],
     });
   });
 
@@ -93,7 +93,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least one digit"],
+      [Symbol.for("password")]: ["must contain at least one digit"],
     });
   });
 
@@ -106,7 +106,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least 2 digits"],
+      [Symbol.for("password")]: ["must contain at least 2 digits"],
     });
   });
 
@@ -119,7 +119,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least one lower-case letter"],
+      [Symbol.for("password")]: ["must contain at least one lower-case letter"],
     });
   });
 
@@ -132,7 +132,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least 2 lower-case letters"],
+      [Symbol.for("password")]: ["must contain at least 2 lower-case letters"],
     });
   });
 
@@ -145,7 +145,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least one punctuation mark or symbol"],
+      [Symbol.for("password")]: ["must contain at least one punctuation mark or symbol"],
     });
   });
 
@@ -158,7 +158,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least 2 punctuation marks or symbols"],
+      [Symbol.for("password")]: ["must contain at least 2 punctuation marks or symbols"],
     });
   });
 
@@ -171,7 +171,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least one punctuation mark or symbol"],
+      [Symbol.for("password")]: ["must contain at least one punctuation mark or symbol"],
     });
   });
 
@@ -184,7 +184,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least 2 punctuation marks or symbols"],
+      [Symbol.for("password")]: ["must contain at least 2 punctuation marks or symbols"],
     });
   });
 
@@ -197,7 +197,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": [
+      [Symbol.for("password")]: [
         "must contain at least one digit",
         "must contain at least one punctuation mark or symbol",
         "must contain at least one upper-case letter",
@@ -210,7 +210,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": [
+      [Symbol.for("password")]: [
         "must contain at least one digit",
         "must contain at least one lower-case letter",
         "must contain at least one punctuation mark or symbol",
@@ -223,7 +223,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": [
+      [Symbol.for("password")]: [
         "must contain at least one lower-case letter",
         "must contain at least one punctuation mark or symbol",
         "must contain at least one upper-case letter",
@@ -236,7 +236,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": [
+      [Symbol.for("password")]: [
         "must contain at least one digit",
         "must contain at least one lower-case letter",
         "must contain at least one upper-case letter",
@@ -249,7 +249,7 @@ describe("PasswordComplexityValidatorTest", () => {
 
     expect(await model.isValid()).toBeFalsy();
     expect(Object.fromEntries(model.errors.messages)).toEqual({
-      ":password": ["must contain at least one digit"],
+      [Symbol.for("password")]: ["must contain at least one digit"],
     });
   });
 

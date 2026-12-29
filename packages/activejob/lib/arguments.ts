@@ -32,7 +32,6 @@ import {
   rtest,
 } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
-import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { GlobalID, type GlobalIDModel, Locator, MissingModelIdError } from "@blazetrails/globalid";
 import { ActiveJob, Serializers } from "./namespaces.js";
 import "./serializers.js";
@@ -88,17 +87,17 @@ const SYMBOL_KEYS_KEY = "_aj_symbol_keys";
 const RUBY2_KEYWORDS_KEY = "_aj_ruby2_keywords";
 const WITH_INDIFFERENT_ACCESS_KEY = "_aj_hash_with_indifferent_access";
 
-const RESERVED_KEYS = new Set([
+const RESERVED_KEYS = new Set<unknown>([
   GLOBALID_KEY,
-  stringToSym(GLOBALID_KEY),
+  Symbol.for(GLOBALID_KEY),
   SYMBOL_KEYS_KEY,
-  stringToSym(SYMBOL_KEYS_KEY),
+  Symbol.for(SYMBOL_KEYS_KEY),
   RUBY2_KEYWORDS_KEY,
-  stringToSym(RUBY2_KEYWORDS_KEY),
+  Symbol.for(RUBY2_KEYWORDS_KEY),
   Serializers.OBJECT_SERIALIZER_KEY,
-  stringToSym(Serializers.OBJECT_SERIALIZER_KEY),
+  Symbol.for(Serializers.OBJECT_SERIALIZER_KEY),
   WITH_INDIFFERENT_ACCESS_KEY,
-  stringToSym(WITH_INDIFFERENT_ACCESS_KEY),
+  Symbol.for(WITH_INDIFFERENT_ACCESS_KEY),
 ]);
 
 type AnyHash = Record<string, unknown> | Map<string, unknown>;
@@ -123,10 +122,10 @@ export function serializeArgument(argument: unknown): unknown {
         return argument;
       }
     }
-  } else if (isSymbol(argument)) {
+  } else if (typeof argument === "symbol") {
     return {
       [Serializers.OBJECT_SERIALIZER_KEY]: "ActiveJob::Serializers::SymbolSerializer",
-      value: symbolToS(argument),
+      value: argument.description,
     };
   } else if (rbObjIsKindOf(argument, GlobalID.Identification)) {
     return convertToGlobalIdHash(argument as GlobalIDModel);
@@ -135,9 +134,9 @@ export function serializeArgument(argument: unknown): unknown {
   } else if (argument instanceof HashWithIndifferentAccess) {
     return serializeIndifferentHash(argument);
   } else if (rbObjIsKindOf(argument, Hash)) {
-    const symbolKeys = eachKey(argument as AnyHash)
-      .filter((k) => isSymbol(k))
-      .map((k) => symbolToS(k));
+    const symbolKeys = (eachKey(argument as AnyHash) as unknown[])
+      .filter((k) => typeof k === "symbol")
+      .map((k) => k.description);
     const ajHashKey = rbHashSRuby2KeywordsHashP(argument) ? RUBY2_KEYWORDS_KEY : SYMBOL_KEYS_KEY;
     const result = serializeHash(argument as AnyHash);
     result[ajHashKey] = symbolKeys;
@@ -220,12 +219,12 @@ async function deserializeHash(serializedHash: AnyHash): Promise<unknown> {
 
 /** @internal */
 function serializeHashKey(key: unknown): string {
-  if (RESERVED_KEYS.has(key as string)) {
+  if (RESERVED_KEYS.has(key)) {
     throw new SerializationError(`Can't serialize a Hash with reserved key ${rbInspect(key)}`);
-  } else if (typeof key === "string" && !isSymbol(key)) {
+  } else if (typeof key === "string") {
     return key;
-  } else if (isSymbol(key)) {
-    return symbolToS(key);
+  } else if (typeof key === "symbol") {
+    return key.description!;
   } else {
     throw new SerializationError(
       `Only string and symbol hash keys may be serialized as job arguments, but ${rbInspect(key)} is a ${rbModName(rbObjClass(key))}`,
@@ -242,9 +241,9 @@ function serializeIndifferentHash(indifferentHash: AnyHash): Record<string, unkn
 
 /** @internal */
 function transformSymbolKeys(hash: AnyHash, symbolKeys: string[]): AnyHash {
-  return transformKeys(toH(hash), (key: string) => {
+  return transformKeys(toH(hash), (key: string): string => {
     if (symbolKeys.includes(key)) {
-      return stringToSym(key);
+      return Symbol.for(key) as never;
     } else {
       return key;
     }

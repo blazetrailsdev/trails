@@ -73,7 +73,7 @@ describe("I18nBackendSimpleTest", () => {
   });
 
   it("simple backend translate: given true as a key", () => {
-    storeTranslations("en", h([":available", h([true, "Yes"], [false, "No"])]));
+    storeTranslations("en", h([Symbol.for("available"), h([true, "Yes"], [false, "No"])]));
     expect((t("available") as TranslationData).get(true)).toBe("Yes");
     expect((t("available") as TranslationData).get(false)).toBe("No");
   });
@@ -81,7 +81,10 @@ describe("I18nBackendSimpleTest", () => {
   it("simple backend translate: given integer as a key", () => {
     storeTranslations(
       "en",
-      h([":available", h([-1, "Possibly"], [0, "Maybe"], [1, "Yes"], [2, "No"], [3, "Never"])]),
+      h([
+        Symbol.for("available"),
+        h([-1, "Possibly"], [0, "Maybe"], [1, "Yes"], [2, "No"], [3, "Never"]),
+      ]),
     );
     expect((t("available") as TranslationData).get(-1)).toBe("Possibly");
     expect(t("available.-1")).toBe("Possibly");
@@ -96,7 +99,7 @@ describe("I18nBackendSimpleTest", () => {
   });
 
   it("simple backend translate: given integer with a leading positive/negative sign", () => {
-    storeTranslations("en", h([":available", h([-1, "No"], [0, "Maybe"], [1, "Yes"])]));
+    storeTranslations("en", h([Symbol.for("available"), h([-1, "No"], [0, "Maybe"], [1, "Yes"])]));
     expect((t("available") as TranslationData).get(-1)).toBe("No");
     expect(t("available.-1")).toBe("No");
     expect((t("available") as TranslationData).get(+0)).toBe("Maybe");
@@ -108,21 +111,21 @@ describe("I18nBackendSimpleTest", () => {
   });
 
   it("simple backend translate: given integer with a lead zero as a key", () => {
-    storeTranslations("en", h([":available", h(["01", "foo"])]));
-    expect((t("available") as TranslationData).get(":01")).toBe("foo");
+    storeTranslations("en", h([Symbol.for("available"), h(["01", "foo"])]));
+    expect((t("available") as TranslationData).get(Symbol.for("01"))).toBe("foo");
     expect(t("available.01")).toBe("foo");
   });
 
   it("simple backend translate: symbolize keys in hash", () => {
     storeTranslations("en", { nested_hashes_in_array: { hello: "world" } });
     expect(t("nested_hashes_in_array.hello")).toBe("world");
-    expect((t("nested_hashes_in_array") as TranslationData).get(":hello")).toBe("world");
+    expect((t("nested_hashes_in_array") as TranslationData).get(Symbol.for("hello"))).toBe("world");
   });
 
   it("simple backend translate: symbolize keys in array", () => {
     storeTranslations("en", { nested_hashes_in_array: [{ hello: "world" }] });
     for (const val of t("nested_hashes_in_array") as TranslationData[]) {
-      expect(val.get(":hello")).toBe("world");
+      expect(val.get(Symbol.for("hello"))).toBe("world");
     }
   });
 
@@ -145,7 +148,9 @@ describe("I18nBackendSimpleTest", () => {
   it("simple load_translations: given no argument, it uses I18n.load_path", async () => {
     await config().setLoadPath([`${localesDir()}/en.yml`]);
     backend.loadTranslations();
-    expect(translations()).toEqual(h([":en", h([":foo", h([":bar", "baz"])])]));
+    expect(translations()).toEqual(
+      h([Symbol.for("en"), h([Symbol.for("foo"), h([Symbol.for("bar"), "baz"])])]),
+    );
   });
 
   it("simple load_rb: loads data from a Ruby file", () => {
@@ -156,22 +161,31 @@ describe("I18nBackendSimpleTest", () => {
   it("simple load_yml: loads data from a YAML file", () => {
     const [data] = send(backend, "loadYml", `${localesDir()}/en.yml`);
     const expected = new Hash<unknown, unknown>().set(
-      ":en",
-      new Hash<unknown, unknown>().set(":foo", new Hash<unknown, unknown>().set(":bar", "baz")),
+      Symbol.for("en"),
+      new Hash<unknown, unknown>().set(
+        Symbol.for("foo"),
+        new Hash<unknown, unknown>().set(Symbol.for("bar"), "baz"),
+      ),
     );
     expect(data).toEqual(expected);
     expect(data).toEqual(expected);
-    assertPredicate((data as Hash<string, Hash<string, Hash<string, unknown>>>).get(":en"), (en) =>
-      Object.isFrozen(en!.get(":foo")!.get(":bar")),
+    assertPredicate(
+      (data as Hash<symbol, Hash<symbol, Hash<symbol, unknown>>>).get(Symbol.for("en")),
+      (en) => Object.isFrozen(en!.get(Symbol.for("foo"))!.get(Symbol.for("bar"))),
     );
   });
 
   it("simple load_json: loads data from a JSON file", () => {
     const [data] = send(backend, "loadJson", `${localesDir()}/en.json`);
-    expect(data).toEqual(h([":en", h([":foo", h([":bar", "baz"])])]));
-    expect(data).toEqual(h([":en", h([":foo", h([":bar", "baz"])])]));
-    assertPredicate((data as Hash<string, Hash<string, Hash<string, unknown>>>).get(":en"), (en) =>
-      Object.isFrozen(en!.get(":foo")!.get(":bar")),
+    expect(data).toEqual(
+      h([Symbol.for("en"), h([Symbol.for("foo"), h([Symbol.for("bar"), "baz"])])]),
+    );
+    expect(data).toEqual(
+      h([Symbol.for("en"), h([Symbol.for("foo"), h([Symbol.for("bar"), "baz"])])]),
+    );
+    assertPredicate(
+      (data as Hash<symbol, Hash<symbol, Hash<symbol, unknown>>>).get(Symbol.for("en")),
+      (en) => Object.isFrozen(en!.get(Symbol.for("foo"))!.get(Symbol.for("bar"))),
     );
   });
 
@@ -179,7 +193,13 @@ describe("I18nBackendSimpleTest", () => {
     backend = new Simple();
     config().backend = backend;
     backend.loadTranslations(`${localesDir()}/en.js`, `${localesDir()}/en.yml`);
-    const expected = h([":en", h([":fuh", h([":bah", "bas"])], [":foo", h([":bar", "baz"])])]);
+    const expected = h([
+      Symbol.for("en"),
+      h(
+        [Symbol.for("fuh"), h([Symbol.for("bah"), "bas"])],
+        [Symbol.for("foo"), h([Symbol.for("bar"), "baz"])],
+      ),
+    ]);
     expect(translations()).toEqual(expected);
   });
 
@@ -191,23 +211,33 @@ describe("I18nBackendSimpleTest", () => {
 
   it("simple store_translations: stores translations, ... no, really :-)", () => {
     storeTranslations("en", { foo: "bar" });
-    expect(translations()).toEqual(h([":en", h([":foo", "bar"])]));
+    expect(translations()).toEqual(h([Symbol.for("en"), h([Symbol.for("foo"), "bar"])]));
   });
 
   it("simple store_translations: deep_merges with existing translations", () => {
     storeTranslations("en", { foo: { bar: "bar" } });
     storeTranslations("en", { foo: { baz: "baz" } });
-    expect(translations()).toEqual(h([":en", h([":foo", h([":bar", "bar"], [":baz", "baz"])])]));
+    expect(translations()).toEqual(
+      h([
+        Symbol.for("en"),
+        h([Symbol.for("foo"), h([Symbol.for("bar"), "bar"], [Symbol.for("baz"), "baz"])]),
+      ]),
+    );
   });
 
   it("simple store_translations: converts the given locale to a Symbol", () => {
     storeTranslations("en", { foo: "bar" });
-    expect(translations()).toEqual(h([":en", h([":foo", "bar"])]));
+    expect(translations()).toEqual(h([Symbol.for("en"), h([Symbol.for("foo"), "bar"])]));
   });
 
   it("simple store_translations: converts keys to Symbols", () => {
     storeTranslations("en", h(["foo", h(["bar", "bar"], ["baz", "baz"])]));
-    expect(translations()).toEqual(h([":en", h([":foo", h([":bar", "bar"], [":baz", "baz"])])]));
+    expect(translations()).toEqual(
+      h([
+        Symbol.for("en"),
+        h([Symbol.for("foo"), h([Symbol.for("bar"), "bar"], [Symbol.for("baz"), "baz"])]),
+      ]),
+    );
   });
 
   it("simple store_translations: do not store translations unavailable locales if enforce_available_locales is true", () => {
@@ -216,9 +246,9 @@ describe("I18nBackendSimpleTest", () => {
       config().availableLocales = ["en", "es"];
       storeTranslations("fr", { foo: { bar: "barfr", baz: "bazfr" } });
       storeTranslations("es", { foo: { bar: "bares", baz: "bazes" } });
-      expect(translations().get(":fr")).toEqual(h());
-      expect(translations().get(":es")).toEqual(
-        h([":foo", h([":bar", "bares"], [":baz", "bazes"])]),
+      expect(translations().get(Symbol.for("fr"))).toEqual(h());
+      expect(translations().get(Symbol.for("es"))).toEqual(
+        h([Symbol.for("foo"), h([Symbol.for("bar"), "bares"], [Symbol.for("baz"), "bazes"])]),
       );
     } finally {
       config().enforceAvailableLocales = false;
@@ -228,7 +258,9 @@ describe("I18nBackendSimpleTest", () => {
   it("simple store_translations: store translations for unavailable locales if enforce_available_locales is false", () => {
     config().availableLocales = ["en", "es"];
     storeTranslations("fr", { foo: { bar: "barfr", baz: "bazfr" } });
-    expect(translations().get(":fr")).toEqual(h([":foo", h([":bar", "barfr"], [":baz", "bazfr"])]));
+    expect(translations().get(Symbol.for("fr"))).toEqual(
+      h([Symbol.for("foo"), h([Symbol.for("bar"), "barfr"], [Symbol.for("baz"), "bazfr"])]),
+    );
   });
 
   it("simple store_translations: supports numeric keys", () => {
@@ -239,15 +271,19 @@ describe("I18nBackendSimpleTest", () => {
   });
 
   it("simple store_translations: store translations doesn't deep symbolize keys if skip_symbolize_keys is true", async () => {
-    const data = h([":foo", h(["bar", "barfr"], ["baz", "bazfr"])]);
+    const data = h([Symbol.for("foo"), h(["bar", "barfr"], ["baz", "bazfr"])]);
 
     storeTranslations("fr", data);
-    expect(translations().get(":fr")).toEqual(h([":foo", h([":bar", "barfr"], [":baz", "bazfr"])]));
+    expect(translations().get(Symbol.for("fr"))).toEqual(
+      h([Symbol.for("foo"), h([Symbol.for("bar"), "barfr"], [Symbol.for("baz"), "bazfr"])]),
+    );
 
     await backend.reloadBang();
 
     backend.storeTranslations("fr", data, { skipSymbolizeKeys: true });
-    expect(translations().get(":fr")).toEqual(h([":foo", h(["bar", "barfr"], ["baz", "bazfr"])]));
+    expect(translations().get(Symbol.for("fr"))).toEqual(
+      h([Symbol.for("foo"), h(["bar", "barfr"], ["baz", "bazfr"])]),
+    );
   });
 
   it("simple reload_translations: unloads translations", async () => {

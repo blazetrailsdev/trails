@@ -52,7 +52,9 @@ export const Helpers = {
 
     let scope: string[];
     [scope, msgid] = Gettext.extractScope(msgid, separator as string);
-    const default_ = new Hash<string, unknown>().set(":one", msgid).set(":other", msgidPlural);
+    const default_ = new Hash<unknown, unknown>()
+      .set(Symbol.for("one"), msgid)
+      .set(Symbol.for("other"), msgidPlural);
     return t(msgid, { default: default_, count: n, scope, separator });
   },
   ns_: undefined as unknown as (

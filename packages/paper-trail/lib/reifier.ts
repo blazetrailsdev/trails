@@ -2,7 +2,6 @@ import { constantize, isBlank } from "@blazetrails/activesupport";
 import type { Base } from "@blazetrails/activerecord";
 import { eachPair, hashAref, hashAset, keys } from "@blazetrails/ruby-compat/hash";
 import { rbFSend, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ObjectAttribute } from "./attribute-serializers/object-attribute.js";
 import { PaperTrail } from "./namespaces.js";
 import type { VersionRecord } from "./version-concern.js";
@@ -94,11 +93,11 @@ function reifyAttribute(k: string, v: unknown, model: Model, version: VersionRec
     model.set(k, v);
   } else if (model.constructor.ignoredColumns.includes(rbObjAsString(k))) {
     return;
-  } else if (rbObjRespondTo(model, `${k}=`)) {
-    rbFSend(model, `${k}=`, v);
+  } else if (rbObjRespondTo(model, `${rbObjAsString(k)}=`)) {
+    rbFSend(model, `${rbObjAsString(k)}=`, v);
   } else if (version.logger) {
     version.logger.warn(
-      `Attribute ${k} does not exist on ${version.item_type} (Version id: ${rbObjAsString(version.id)}).`,
+      `Attribute ${rbObjAsString(k)} does not exist on ${version.item_type} (Version id: ${rbObjAsString(version.id)}).`,
     );
   }
 }
@@ -110,7 +109,7 @@ function reifyAttribute(k: string, v: unknown, model: Model, version: VersionRec
 function reifyAttributes(model: Model, version: VersionRecord, attrs: Attrs): void {
   new ObjectAttribute(model.constructor).deserialize(attrs);
   eachPair(attrs, (k, v) => {
-    reifyAttribute(isSymbol(k) ? symbolToS(k) : k, v, model, version);
+    reifyAttribute(k, v, model, version);
   });
 }
 

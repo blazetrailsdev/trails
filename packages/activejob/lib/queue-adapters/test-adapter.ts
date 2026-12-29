@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { kernelArray } from "@blazetrails/activesupport";
 import { cmp, rbCmpint } from "@blazetrails/ruby-compat/comparable";
 import { fetch } from "@blazetrails/ruby-compat/hash";
@@ -111,7 +112,7 @@ export class TestAdapter extends AbstractAdapter {
   /** @internal */
   private isFilteredQueue(job: TestAdapterJob): boolean | null {
     if (this.queue != null) {
-      return job.queueName !== toS(this.queue);
+      return job.queueName !== (isSymbol(this.queue) ? symbolToS(this.queue) : toS(this.queue));
     }
     return null;
   }

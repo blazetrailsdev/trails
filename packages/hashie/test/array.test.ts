@@ -5,7 +5,7 @@ import { Hashie } from "../lib/hashie.js";
 describe("Array", () => {
   describe("#inspect", () => {
     it("pretty prints as a Hashie::Array", () => {
-      const array = new Hashie.Array([":a", ":b", ":c"]);
+      const array = new Hashie.Array([Symbol.for("a"), Symbol.for("b"), Symbol.for("c")]);
       expect(array.inspect()).toBe("#<Hashie::Array [:a, :b, :c]>");
     });
   });
@@ -14,15 +14,15 @@ describe("Array", () => {
     let array: InstanceType<typeof Hashie.Array>;
 
     beforeEach(() => {
-      array = new Hashie.Array([":a", ":b", ":c"]);
+      array = new Hashie.Array([Symbol.for("a"), Symbol.for("b"), Symbol.for("c")]);
     });
 
     it("works with a string index", () => {
-      expect(array.dig("0")).toBe(":a");
+      expect(array.dig("0")).toBe(Symbol.for("a"));
     });
 
     it("works with a numeric index", () => {
-      expect(array.dig(1)).toBe(":b");
+      expect(array.dig(1)).toBe(Symbol.for("b"));
     });
 
     describe("when array is empty", () => {

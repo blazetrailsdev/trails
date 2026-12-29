@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import {
   ArgumentError,
   ExecutionContext,
@@ -140,7 +141,7 @@ export class QueryLogs {
         handlers.push([i, this.buildHandler(i)]);
       }
     }
-    return sortByBang(handlers, ([key]) => toS(key));
+    return sortByBang(handlers, ([key]) => (isSymbol(key) ? symbolToS(key) : toS(key)));
   }
 
   private static buildHandler(name: string, handler?: TagValue | TagHandler): Handler {

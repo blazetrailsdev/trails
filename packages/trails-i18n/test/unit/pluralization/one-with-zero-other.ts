@@ -6,7 +6,7 @@ import type { Language } from "../../support/pluralization-rule-for.js";
 export function oneWithZeroOtherFormsLanguage({ rule, pluralKeys }: Language): void {
   it('has "one" and "other" plural keys', async () => {
     expect((await pluralKeys()).length).toBe(2);
-    expect(await pluralKeys()).toInclude(":one", ":other");
+    expect(await pluralKeys()).toInclude(Symbol.for("one"), Symbol.for("other"));
   });
 
   for (const count of [0, 1]) {

@@ -70,7 +70,7 @@ describe("Psych::ClassLoader", () => {
   });
 
   it("symbolize answers the Symbol", () => {
-    expect(new Psych.ClassLoader().symbolize("foo")).toBe(":foo");
+    expect(new Psych.ClassLoader().symbolize("foo")).toBe(Symbol.for("foo"));
   });
 });
 
@@ -102,12 +102,14 @@ describe("Psych::ClassLoader::Restricted", () => {
   });
 
   it("permits every Symbol when permitted_symbols is empty", () => {
-    expect(new Psych.ClassLoader.Restricted(["Symbol"], []).symbolize("foo")).toBe(":foo");
+    expect(new Psych.ClassLoader.Restricted(["Symbol"], []).symbolize("foo")).toBe(
+      Symbol.for("foo"),
+    );
   });
 
   it("raises DisallowedClass for a Symbol outside permitted_symbols", () => {
     const loader = new Psych.ClassLoader.Restricted(["Symbol"], ["foo"]);
-    expect(loader.symbolize("foo")).toBe(":foo");
+    expect(loader.symbolize("foo")).toBe(Symbol.for("foo"));
     expect(() => loader.symbolize("bar")).toThrow(Psych.DisallowedClass);
     expect(() => loader.symbolize("bar")).toThrow("Tried to load unspecified class: Symbol");
   });
@@ -120,7 +122,7 @@ describe("Psych::ClassLoader::Restricted", () => {
       "Tried to load unspecified class: LoaderWidget",
     );
     expect(() => visit(restricted([], []), "--- !ruby/symbol foo")).toThrow(Psych.DisallowedClass);
-    expect(visit(restricted(["Symbol"], ["foo"]), "--- !ruby/symbol foo")).toBe(":foo");
+    expect(visit(restricted(["Symbol"], ["foo"]), "--- !ruby/symbol foo")).toBe(Symbol.for("foo"));
     expect(() => visit(restricted([], []), "--- !ruby/range 1..2")).toThrow(
       "Tried to load unspecified class: Range",
     );

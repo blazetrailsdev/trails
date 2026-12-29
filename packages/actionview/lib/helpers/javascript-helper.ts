@@ -36,7 +36,7 @@ export const j = escapeJavascript;
 
 /** @internal */
 export function javascriptCdataSection(content: unknown): SafeBuffer {
-  return htmlSafe(`\n//${cdataSection(`\n${String(content ?? "")}\n//`).toString()}\n`);
+  return htmlSafe(`\n//${cdataSection(`\n${rbObjAsString(content)}\n//`).toString()}\n`);
 }
 
 export let autoIncludeNonce: boolean | null = null;

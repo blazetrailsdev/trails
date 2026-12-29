@@ -54,6 +54,17 @@ describe("applyAssertionReceipts", () => {
     expect(unconsumedAssertionReceipts(consumed, rows)).toHaveLength(1);
   });
 
+  it("matches a Ruby Symbol by the `s:` spelling a receipt gives it", () => {
+    const only = { ...tc, assertionKinds: ["respond_to"], assertionValues: ["y:dup"] };
+    const rows = {
+      [assertionReceiptKey("msgpack", "packer_spec.rb", only)]: [
+        { kind: "respond_to", value: "s:dup", as: "assert_equal", reason: "" },
+      ],
+    };
+    const out = applyAssertionReceipts("msgpack", "packer_spec.rb", only, rows);
+    expect(out.assertionKinds).toEqual(["assert_equal"]);
+  });
+
   it("leaves a test with no receipt untouched", () => {
     expect(applyAssertionReceipts("activerecord", "other_test.rb", tc, receipts)).toBe(tc);
   });

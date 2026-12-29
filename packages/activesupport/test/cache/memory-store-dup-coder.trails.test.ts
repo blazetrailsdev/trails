@@ -1,6 +1,9 @@
+import { Hash } from "@blazetrails/ruby-compat/hash";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { describe, expect, it } from "vitest";
 import { DupCoder, MemoryStore } from "../../lib/cache/memory-store.js";
 import { Entry } from "../../lib/cache/entry.js";
+import { HashWithIndifferentAccess } from "../../lib/hash-with-indifferent-access.js";
 
 describe("DupCoder", () => {
   it("deep-clones plain objects", async () => {
@@ -74,5 +77,39 @@ describe("MemoryStore serialization", () => {
     await store.write("foo", "a".repeat(2000));
     const data = (store as unknown as { data: Map<string, Entry> }).data;
     expect(data.get("foo")!.isCompressed()).toBe(false);
+  });
+});
+
+describe("MemoryStore with Ruby Symbols and Hashes", () => {
+  const [a, b] = [Symbol.for("a"), Symbol.for("b")];
+  const hash = () => new Hash<unknown, unknown>().set(a, [b]).set("a", ":b").set(1, { s: a });
+
+  it.each([
+    ["a bare Symbol", () => a],
+    ["an Array", () => [a, "b", ":b"]],
+    ["an object", () => ({ s: a, t: 1 })],
+    ["a Hash", hash],
+    ["a Hash in an Array", () => [hash(), null]],
+    ["text that looks like a tag", () => ["~#s", "a"]],
+  ])("reads back %s as it was written", async (_name, value) => {
+    const store = new MemoryStore();
+    await store.write("k", value());
+    const read = await store.read("k");
+    expect(rbInspect(read)).toBe(rbInspect(value()));
+    expect(read).toEqual(value());
+  });
+
+  it("keeps the default value of a Hash", async () => {
+    const store = new MemoryStore();
+    await store.write("k", new Hash<unknown, unknown>(a));
+    expect(((await store.read("k")) as Hash<unknown, unknown>).get("missing")).toBe(a);
+  });
+
+  it("reads back an indifferent hash as one", async () => {
+    const store = new MemoryStore();
+    await store.write("k", new HashWithIndifferentAccess({ x: { y: a } }));
+    const read = (await store.read("k")) as HashWithIndifferentAccess<unknown>;
+    expect(read).toBeInstanceOf(HashWithIndifferentAccess);
+    expect((read.get(Symbol.for("x")) as HashWithIndifferentAccess<unknown>).get("y")).toBe(a);
   });
 });

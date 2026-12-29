@@ -17,7 +17,7 @@
 // `x:nil` nil/null/undefined. Both extractors emit this same encoding.
 //
 // Normalization applied (documented deviations): Ruby `nil` and TS `null` /
-// `undefined` all fold to `x:nil`; a Ruby symbol (`:foo`) folds to the same
+// `undefined` all fold to `x:nil`; a Ruby symbol (`y:foo`) folds to the same
 // `s:foo` token as the string `"foo"` (symbol-vs-string is not a fidelity
 // divergence for a ported assertion); a bare lower-snake identifier folds onto
 // its camelCase spelling (`s:author_name` and `s:authorName` are one token),
@@ -66,6 +66,8 @@ interface SideKind {
   loose: Set<number>;
   /** The unfolded tokens, for {@link foldKebabValues}. */
   raw: string[];
+  /** Indices into `captured` whose value is a Symbol: Ruby's `:name`, or a data-position `Symbol.for("name")`. */
+  symbols: Set<number>;
 }
 
 /**
@@ -87,15 +89,17 @@ function collectSide(
     if (!kind || !VALUE_BEARING_KINDS.has(kind)) continue;
     let entry = map.get(kind);
     if (!entry) {
-      entry = { total: 0, captured: [], loose: new Set(), raw: [] };
+      entry = { total: 0, captured: [], loose: new Set(), raw: [], symbols: new Set() };
       map.set(kind, entry);
     }
     entry.total++;
     const value = values?.[i];
     if (value != null) {
       if (LOOSE_RAILS_KINDS.has(kinds[i])) entry.loose.add(entry.captured.length);
-      entry.raw.push(value);
-      const token = foldIvarToken(foldSymbolToken(value));
+      if (value.startsWith("y:")) entry.symbols.add(entry.captured.length);
+      const spelled = value.replace(/^y:/, "s:");
+      entry.raw.push(spelled);
+      const token = foldIvarToken(foldSymbolToken(spelled));
       entry.captured.push(
         foldRenamedExtensionToken(side === "trails" ? foldDumpStatementToken(token) : token),
       );
@@ -369,12 +373,21 @@ export function assertionValueMismatch(
     if (!r || !t || r.total !== t.total) continue;
     // Some expected argument was a non-literal on either side — can't compare.
     if (r.captured.length < r.total || t.captured.length < t.total) continue;
-    const tCaptured = foldPredicateValues(r, foldKebabValues(r, t));
+    const tCaptured = markUnpairedSymbols(r, t, foldPredicateValues(r, foldKebabValues(r, t)));
     const mismatch =
       r.loose.size > 0 ? looseMismatch(r, tCaptured) : exactMismatch(r.captured, tCaptured);
     if (mismatch) deltas.push({ kind, ...mismatch });
   }
   return deltas.length > 0 ? deltas : null;
+}
+
+/** A `Symbol.for("name")` is Ruby's `:name` and never its String `"name"` (RFC 0466). */
+function markUnpairedSymbols(r: SideKind, t: SideKind, tokens: string[]): string[] {
+  return tokens.map((token, i) =>
+    !t.symbols.has(i) || r.captured.some((rails, j) => rails === token && r.symbols.has(j))
+      ? token
+      : token.replace(/^s:/, "y:"),
+  );
 }
 
 const PREDICATE_NAME_RE = /\bis([A-Z])(\w*)/g;

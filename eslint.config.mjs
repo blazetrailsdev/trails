@@ -29,6 +29,9 @@ import {
   testInfraExemptIgnores,
 } from "./eslint/test-infra-scope.mjs";
 import noStandaloneAssociations from "./eslint/no-standalone-associations.mjs";
+import noColonTestInDataPositions, {
+  DATA_POSITION_FILES,
+} from "./eslint/no-colon-test-in-data-positions.mjs";
 import rubyCompatNativeRequired from "./eslint/ruby-compat-native-required.mjs";
 import rubyCompatNativeFormTag from "./eslint/ruby-compat-native-form-tag.mjs";
 import noInternalCanonicalLoaders from "./eslint/no-internal-canonical-loaders.mjs";
@@ -426,6 +429,7 @@ export default defineConfig(
           "require-canonical-rebuild": requireCanonicalRebuild,
           "no-raw-sql": noRawSql,
           "no-standalone-associations": noStandaloneAssociations,
+          "no-colon-test-in-data-positions": noColonTestInDataPositions,
           "ruby-compat-native-required": rubyCompatNativeRequired,
           "ruby-compat-native-form-tag": rubyCompatNativeFormTag,
           "no-internal-canonical-loaders": noInternalCanonicalLoaders,
@@ -1063,6 +1067,14 @@ export default defineConfig(
       // (autofixable via `--fix`) lets the codebase converge to direct awaits
       // without breaking lint or forcing a mass rewrite in one PR.
       "blazetrails/prefer-await-relation": "error",
+    },
+  },
+
+  // ── no-colon-test-in-data-positions: a data Symbol is a JS symbol, never colon text (RFC 0466) ──
+  {
+    files: DATA_POSITION_FILES,
+    rules: {
+      "blazetrails/no-colon-test-in-data-positions": "error",
     },
   },
 

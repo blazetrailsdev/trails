@@ -171,6 +171,11 @@ export function cmp(a: unknown, b: unknown): number | null {
     if (Number.isNaN(b)) return null;
     return a < b ? -1 : a > b ? 1 : 0;
   }
+  if (typeof a === "symbol") {
+    /* `sym_cmp` (`vendor/ruby/v3.3.11/string.c:11787`). */
+    if (typeof b !== "symbol") return null;
+    return rbStrCmp(a.description!, b.description!);
+  }
   if (typeof a === "string" || a instanceof Uint8Array) {
     /* `rb_str_cmp_m` (`vendor/ruby/v3.3.11/string.c:3803`): `rb_check_string_type`
        converts an operand answering `to_str`, and anything else goes to
@@ -267,7 +272,8 @@ function rbCmperr(x: unknown, y: unknown): never {
  */
 function specialConstP(y: unknown): boolean {
   if (typeof y === "bigint") return y <= 4611686018427387903n && y >= -4611686018427387904n;
-  return y === null || y === undefined || typeof y === "boolean" || typeof y === "number";
+  if (y === null || y === undefined) return true;
+  return typeof y === "boolean" || typeof y === "number" || typeof y === "symbol";
 }
 
 /**

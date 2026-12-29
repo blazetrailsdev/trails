@@ -55,10 +55,7 @@ export function deepMergeBang(
 export function deepSymbolizeKeys(hash: object): TranslationData {
   const result: TranslationData = new Hash();
   for (const [key, value] of hash instanceof Map ? hash : Object.entries(hash)) {
-    result.set(
-      typeof key === "string" && !key.startsWith(":") ? `:${key}` : key,
-      deepSymbolizeKeysInObject(value),
-    );
+    result.set(typeof key === "string" ? Symbol.for(key) : key, deepSymbolizeKeysInObject(value));
   }
   return result;
 }

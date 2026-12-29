@@ -68,7 +68,7 @@ export class OutputBuffer {
       throw new TypeError("no implicit conversion of nil into String");
     }
     rejectThenable(value);
-    this._rawBuffer += value instanceof SafeBuffer ? value.toString() : String(value);
+    this._rawBuffer += value instanceof SafeBuffer ? value.toString() : rbObjAsString(value);
     return this;
   }
 

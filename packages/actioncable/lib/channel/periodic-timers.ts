@@ -1,10 +1,10 @@
+import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { Concern, classAttribute, extend } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { defineModule, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import {
   rbCNumeric,
-  rbCSymbol,
   rbFSend,
   rbInspect,
   rbObjClass,
@@ -47,7 +47,7 @@ export class ClassMethods {
     } else {
       if (rbObjIsProc(callbackOrMethodName)) {
         callback = callbackOrMethodName;
-      } else if (rbObjIsKindOf(callbackOrMethodName, rbCSymbol)) {
+      } else if (isSymbol(callbackOrMethodName)) {
         callback = function (this: unknown) {
           return rbFSend(this, callbackOrMethodName);
         };

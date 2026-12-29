@@ -57,7 +57,7 @@ export class ScalarScanner {
   /** @noRailsEquivalent PERMANENT */
   readonly classLoader: ClassLoader;
 
-  private readonly symbolCache = new Map<string, string>();
+  private readonly symbolCache = new Map<string, symbol>();
   private readonly strictInteger: boolean;
 
   /** @noRailsEquivalent PERMANENT */

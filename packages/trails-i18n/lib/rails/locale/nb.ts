@@ -44,7 +44,7 @@ export const nb: Record<string, unknown> = {
       "november",
       "desember",
     ],
-    order: ["day", "month", "year"],
+    order: [Symbol.for("day"), Symbol.for("month"), Symbol.for("year")],
   },
   datetime: {
     distance_in_words: {

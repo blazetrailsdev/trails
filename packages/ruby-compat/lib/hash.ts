@@ -19,7 +19,6 @@ import {
 import { rbEql, rbEqual, rbHashEqual } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
 import { RuntimeError } from "./runtime-error.js";
-import { isSymbol, symbolToS } from "./symbol.js";
 import { TypeError } from "./type-error.js";
 
 const BLOCK = Symbol.for("@blazetrails/ruby-compat:block");
@@ -263,9 +262,12 @@ export function hasKey(hash: object, key: PropertyKey): boolean {
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#keys` (`vendor/ruby/v3.3.11/hash.c:3584`).
  */
 export function keys<K = string>(
-  hash: Record<string, unknown> | Map<K, unknown> | { readonly keys: K[] | (() => K[]) },
+  hash:
+    | Record<string, unknown>
+    | { readonly size: number; keys(): IterableIterator<K> }
+    | { readonly keys: K[] | (() => K[]) },
 ): K[] {
-  if (hash instanceof Map) return [...hash.keys()];
+  if (hash instanceof Map) return [...hash.keys()] as K[];
   const own = ownMethod(hash, "keys");
   if (own) return own.call(hash) as K[];
   const proto: unknown = Object.getPrototypeOf(hash);
@@ -401,11 +403,12 @@ export function update<T>(
   if (Object.isFrozen(hash)) {
     throw new FrozenError(`can't modify frozen Hash: ${rbInspect(hash)}`, { receiver: hash });
   }
-  const plain =
-    block === undefined && !(hash instanceof Map) && ownMethod(hash, "set") === undefined;
+  const object = !(hash instanceof Map) && ownMethod(hash, "set") === undefined;
+  const plain = block === undefined && object;
   for (const arg of others as (Record<string, T> | Map<string, T> | ToHash)[]) {
     const other = rbToHashType(arg);
-    for (const [key, value] of other instanceof Map ? other : Object.entries(other)) {
+    for (const [k, value] of other instanceof Map ? other : Object.entries(other)) {
+      const key = object && typeof k === "symbol" ? (Symbol.keyFor(k) ?? k) : k;
       if (plain && key !== "__proto__") {
         hash[key] = value;
       } else if (hash instanceof Map) {
@@ -451,7 +454,11 @@ export function hashReplace<H extends object>(hash: H, hash2: object): H {
   }
   if (hash2 instanceof Map || hash instanceof Map) {
     for (const [key, value] of hash2 instanceof Map ? hash2 : Object.entries(hash2)) {
-      hashAset(hash, key, value);
+      hashAset(
+        hash,
+        hash instanceof Map || typeof key !== "symbol" ? key : (Symbol.keyFor(key) ?? key),
+        value,
+      );
     }
   } else {
     Object.assign(hash, hash2);
@@ -1503,7 +1510,7 @@ export class Hash<K, V> extends Map<K, V> {
     if ((state as { [generatorState]?: true } | null)?.[generatorState]) return this as never;
     const result = Object.create(null) as Record<string, V>;
     for (const [key, value] of this) {
-      result[isSymbol(key) ? symbolToS(key) : String(key)] = value;
+      result[typeof key === "symbol" ? key.description! : String(key)] = value;
     }
     return result;
   }

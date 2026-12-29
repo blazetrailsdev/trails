@@ -9,7 +9,6 @@ import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
 import { scrub } from "@blazetrails/ruby-compat/string/scrub";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 
 const GENERATION_ERRORS = Object.freeze([JSON.GeneratorError, EncodingError, ArgumentError]);
 
@@ -51,11 +50,7 @@ function normalizeHash(
 ): Record<string, unknown> {
   const normalized: Record<string, unknown> = {};
   for (const [key, value] of hash instanceof Map ? hash : Object.entries(hash)) {
-    hashAset(
-      normalized,
-      toUtf8(hash instanceof Map && isSymbol(key) ? symbolToS(key) : rbObjAsString(key)),
-      normalize(value),
-    );
+    hashAset(normalized, toUtf8(rbObjAsString(key)), normalize(value));
   }
   return normalized;
 }

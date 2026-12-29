@@ -16,7 +16,7 @@ export const CollectionResponder = {
     if (rbObjRespondTo(klass, "modelName")) {
       return [
         ...this.resources.slice(0, -1),
-        `:${(klass as unknown as { modelName: { routeKey: string } }).modelName.routeKey}`,
+        Symbol.for((klass as unknown as { modelName: { routeKey: string } }).modelName.routeKey),
       ];
     } else {
       return this.resources;

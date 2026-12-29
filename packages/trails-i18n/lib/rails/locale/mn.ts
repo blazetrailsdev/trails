@@ -34,7 +34,7 @@ export const mn: Record<string, unknown> = {
       "11 сар",
       "12 сар",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
   datetime: {
     distance_in_words: {

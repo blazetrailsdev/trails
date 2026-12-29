@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { humanize, include, isPresent, runLoadHooks, underscore } from "@blazetrails/activesupport";
 import { classModule, rbModAncestors } from "@blazetrails/ruby-compat/include";
 import { toS } from "@blazetrails/ruby-compat/object";
@@ -32,7 +33,7 @@ export class Translation {
 
   /** @inventedArm underscore — PERMANENT */
   humanAttributeName(attribute: string, options: HumanAttributeNameOptions = {}): string {
-    attribute = toS(attribute);
+    attribute = isSymbol(attribute) ? symbolToS(attribute) : toS(attribute);
     let namespace = "";
     let defaults: unknown[];
 

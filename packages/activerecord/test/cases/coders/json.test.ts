@@ -16,7 +16,7 @@ describe("JSONTest", () => {
   it("coder with symbolize names", () => {
     const coder = new JSON({ decodeOptions: { symbolizeNames: true } });
     const expected = new Hash();
-    hashAset(expected, ":foo", "bar");
+    hashAset(expected, Symbol.for("foo"), "bar");
     expect(coder.load('{"foo":"bar"}')).toEqual(expected);
   });
 

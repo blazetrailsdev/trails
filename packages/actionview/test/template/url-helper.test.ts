@@ -114,27 +114,27 @@ describe("UrlHelperTest", () => {
     const referer = "http://www.example.com/referer";
     const view = viewWith(controllerWithReferer({ HTTP_REFERER: referer }));
 
-    expect(view.urlFor(":back")).toBe("http://www.example.com/referer");
+    expect(view.urlFor(Symbol.for("back"))).toBe("http://www.example.com/referer");
   });
 
   it("url for with back and no referer", () => {
     const view = viewWith(controllerWithReferer({}));
-    expect(view.urlFor(":back")).toBe("javascript:history.back()");
+    expect(view.urlFor(Symbol.for("back"))).toBe("javascript:history.back()");
   });
 
   it("url for with back and no controller", () => {
     const view = viewWith(null);
-    expect(view.urlFor(":back")).toBe("javascript:history.back()");
+    expect(view.urlFor(Symbol.for("back"))).toBe("javascript:history.back()");
   });
 
   it("url for with back and javascript referer", () => {
     const referer = "javascript:alert(document.cookie)";
     const view = viewWith(controllerWithReferer({ HTTP_REFERER: referer }));
-    expect(view.urlFor(":back")).toBe("javascript:history.back()");
+    expect(view.urlFor(Symbol.for("back"))).toBe("javascript:history.back()");
   });
 
   it("url for does not escape urls", () => {
-    expect(view.urlFor(hashFor({ a: ":b", c: ":d" }))).toBe("/?a=b&c=d");
+    expect(view.urlFor(hashFor({ a: Symbol.for("b"), c: Symbol.for("d") }))).toBe("/?a=b&c=d");
   });
 
   it("url for does not include empty hashes", () => {
@@ -145,16 +145,16 @@ describe("UrlHelperTest", () => {
   it("url for with invalid referer", () => {
     const referer = "THIS IS NOT A URL";
     const view = viewWith(controllerWithReferer({ HTTP_REFERER: referer }));
-    expect(view.urlFor(":back")).toBe("javascript:history.back()");
+    expect(view.urlFor(Symbol.for("back"))).toBe("javascript:history.back()");
   });
 
   it("url for with array defaults to only path true", () => {
-    expect(view.urlFor([":other", { controller: "foo" }])).toBe("/other");
+    expect(view.urlFor([Symbol.for("other"), { controller: "foo" }])).toBe("/other");
   });
 
   it("url for with array and only path set to false", () => {
     view.defaultUrlOptions["host"] = "http://example.com";
-    expect(view.urlFor([":other", { controller: "foo", onlyPath: false }])).toBe(
+    expect(view.urlFor([Symbol.for("other"), { controller: "foo", onlyPath: false }])).toBe(
       "http://example.com/other",
     );
   });
@@ -600,12 +600,15 @@ describe("UrlHelperTest", () => {
   it("link tag with back", () => {
     const env = { HTTP_REFERER: "http://www.example.com/referer" };
     view = viewWith(controllerWithReferer(env));
-    assertDomEqual(`<a href="${env.HTTP_REFERER}">go back</a>`, view.linkTo("go back", ":back"));
+    assertDomEqual(
+      `<a href="${env.HTTP_REFERER}">go back</a>`,
+      view.linkTo("go back", Symbol.for("back")),
+    );
   });
 
   it("link tag with back and no referer", () => {
     view = viewWith(controllerWithReferer({}));
-    const link = view.linkTo("go back", ":back");
+    const link = view.linkTo("go back", Symbol.for("back"));
     assertDomEqual(`<a href="javascript:history.back()">go back</a>`, link);
   });
 
@@ -869,7 +872,7 @@ describe("UrlHelperTest", () => {
   it("current page considering params when options does not respond to to hash", () => {
     view.request = requestForUrl("/?order=desc&page=1");
 
-    expect(view.isCurrentPage(":back", { checkParameters: false })).toBeFalsy();
+    expect(view.isCurrentPage(Symbol.for("back"), { checkParameters: false })).toBeFalsy();
   });
 
   it("current page when options given as keyword arguments", () => {

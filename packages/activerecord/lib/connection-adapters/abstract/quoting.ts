@@ -85,7 +85,12 @@ export type TemporalDateLike =
   | Temporal.PlainDate;
 
 export function quote(this: QuotingDispatchHost, value: unknown): string {
-  if (typeof value === "string" || value instanceof SafeBuffer || value instanceof Chars) {
+  if (
+    typeof value === "string" ||
+    typeof value === "symbol" ||
+    value instanceof SafeBuffer ||
+    value instanceof Chars
+  ) {
     return `'${this.quoteString(rbObjAsString(value))}'`;
   }
   if (value === true) return this.quotedTrue();
@@ -121,7 +126,9 @@ export function quote(this: QuotingDispatchHost, value: unknown): string {
 
 /** @inventedArm if — PERMANENT */
 export function typeCast(this: QuotingDispatchHost, value: unknown): unknown {
-  if (value instanceof Chars || value instanceof BinaryData) return rbObjAsString(value);
+  if (typeof value === "symbol" || value instanceof Chars || value instanceof BinaryData) {
+    return rbObjAsString(value);
+  }
   if (value === true) return this.unquotedTrue();
   if (value === false) return this.unquotedFalse();
   if (value instanceof BigDecimal) return value.toString("F");

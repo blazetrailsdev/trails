@@ -55,7 +55,6 @@ interface StackEntry {
   type: number;
   object: unknown;
   key: unknown;
-  keySymbol: boolean;
 }
 
 const utf8 = new TextDecoder("utf-8");
@@ -103,7 +102,6 @@ export class Unpacker {
   private allowUnknownExt = false;
   private readonly uk: {
     lastObject: unknown;
-    lastObjectSymbol: boolean;
     headByte: number;
     stack: StackEntry[] | null;
     readingRaw: Uint8Array[] | null;
@@ -111,7 +109,6 @@ export class Unpacker {
     readingRawType: number;
   } = {
     lastObject: null,
-    lastObjectSymbol: false,
     headByte: HEAD_BYTE_REQUIRED,
     stack: null,
     readingRaw: null,
@@ -296,7 +293,6 @@ export class Unpacker {
 
     if (this.uk.stack != null) this.uk.stack.length = 0;
     this.uk.lastObject = null;
-    this.uk.lastObjectSymbol = false;
     this.uk.readingRaw = null;
     this.uk.readingRawRemaining = 0;
     return null;
@@ -397,14 +393,12 @@ export class Unpacker {
     }
 
     this.uk.lastObject = object;
-    this.uk.lastObjectSymbol = false;
     this.resetHeadByte();
     return PRIMITIVE_OBJECT_COMPLETE;
   }
 
-  private objectCompleteSymbol(object: string): number {
+  private objectCompleteSymbol(object: symbol): number {
     this.uk.lastObject = object;
-    this.uk.lastObjectSymbol = true;
     this.resetHeadByte();
     return PRIMITIVE_OBJECT_COMPLETE;
   }
@@ -447,7 +441,7 @@ export class Unpacker {
       return PRIMITIVE_STACK_TOO_DEEP;
     }
 
-    this.uk.stack!.push({ count, type, object, key: null, keySymbol: false });
+    this.uk.stack!.push({ count, type, object, key: null });
     return PRIMITIVE_CONTAINER_START;
   }
 
@@ -538,7 +532,7 @@ export class Unpacker {
       } else if (this.isReadingMapKey() && rawType === RAW_TYPE_STRING) {
         const key = utf8.decode(bytes);
         if (this.symbolizeKeys) {
-          ret = this.objectCompleteSymbol(`:${key}`);
+          ret = this.objectCompleteSymbol(Symbol.for(key));
         } else {
           ret = this.objectComplete(key);
         }
@@ -872,12 +866,15 @@ export class Unpacker {
             break;
           case STACK_TYPE_MAP_KEY:
             top.key = this.uk.lastObject;
-            top.keySymbol = this.uk.lastObjectSymbol;
             top.type = STACK_TYPE_MAP_VALUE;
             break;
           case STACK_TYPE_MAP_VALUE:
-            if (this.symbolizeKeys && typeof top.key === "string" && !top.keySymbol) {
-              top.object = rbHashAset(top.object as object, `:${top.key}`, this.uk.lastObject);
+            if (this.symbolizeKeys && typeof top.key === "string") {
+              top.object = rbHashAset(
+                top.object as object,
+                Symbol.for(top.key),
+                this.uk.lastObject,
+              );
             } else {
               top.object = rbHashAset(top.object as object, top.key, this.uk.lastObject);
             }

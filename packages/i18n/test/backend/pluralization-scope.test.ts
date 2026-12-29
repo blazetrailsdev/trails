@@ -23,7 +23,7 @@ describe("I18nBackendPluralizationScopeTest", () => {
     const translations = {
       i18n: {
         plural: {
-          keys: [":one", ":other"],
+          keys: [Symbol.for("one"), Symbol.for("other")],
           rule: (n: number) => (n == 1 ? ":one" : ":other"),
         },
       },

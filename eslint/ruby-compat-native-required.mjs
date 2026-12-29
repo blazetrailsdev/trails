@@ -21,11 +21,9 @@
  * receiver to the element kinds the native form agrees on: `Set` / `includes`
  * identity is `eql?` / `==` only for a `string`, `number`, `boolean` or `null`
  * element (`array.c:5342` `ary_make_hash`, `object.c:147` `rb_equal`).
- * `symbolAliases` names `string` aliases that hold a Ruby Symbol (`":analyze"`):
- * TypeScript erases `type ExplainOption = string`, so a receiver declared as
- * an Array of one is read from its declaration and left alone, because
- * `ary_join_1` (`array.c:2778`) sends each element `to_s`, which drops the
- * colon `.join` keeps.
+ * `toH` over pairs with a symbol key is left alone:
+ * `Object.fromEntries` puts the symbol on a plain object, whose keys are
+ * Strings, where `rb_ary_to_h` keeps it as a Hash key (RFC 0466).
  *
  * The listed set is `ruby-compat-native-required.json`, only-grow: a
  * substitution sweep adds its helpers in the same PR. A site that must keep
@@ -105,26 +103,28 @@ function elementsAre(checker, type, allowed) {
   });
 }
 
-function declaredElementName(typeNode) {
-  if (typeNode === undefined) return undefined;
-  if (ts.isTypeOperatorNode(typeNode)) return declaredElementName(typeNode.type);
-  let element;
-  if (ts.isArrayTypeNode(typeNode)) element = typeNode.elementType;
-  else if (ts.isTypeReferenceNode(typeNode) && typeNode.typeArguments?.length === 1) {
-    element = typeNode.typeArguments[0];
+/** Whether a receiver of `[key, value]` pairs may hold a JS symbol as a key. */
+function hasSymbolKeys(checker, tsNode) {
+  const symbolic = (type) =>
+    (type.isUnion() ? type.types : [type]).some((t) => t.flags & ts.TypeFlags.ESSymbolLike);
+  if (ts.isArrayLiteralExpression(tsNode)) {
+    return tsNode.elements.some((pair) =>
+      ts.isArrayLiteralExpression(pair) && pair.elements.length > 0
+        ? symbolic(checker.getTypeAtLocation(pair.elements[0]))
+        : hasSymbolKeys(checker, pair),
+    );
   }
-  return element !== undefined && ts.isTypeReferenceNode(element)
-    ? ts.isQualifiedName(element.typeName)
-      ? element.typeName.right.text
-      : element.typeName.text
-    : undefined;
-}
-
-function declaresSymbolElements(checker, tsNode, aliases) {
-  if (!ts.isIdentifier(tsNode)) return false;
-  const decl = checker.getSymbolAtLocation(tsNode)?.valueDeclaration;
-  if (decl === undefined || !("type" in decl)) return false;
-  return aliases.includes(declaredElementName(decl.type));
+  const type = checker.getTypeAtLocation(tsNode);
+  const pairs = checker.isTupleType(type)
+    ? checker.getTypeArguments(type)
+    : [checker.getIndexTypeOfType(type, ts.IndexKind.Number)];
+  return pairs.some((pair) => {
+    if (pair === undefined) return false;
+    const key = checker.isTupleType(pair)
+      ? checker.getTypeArguments(pair)[0]
+      : checker.getIndexTypeOfType(pair, ts.IndexKind.Number);
+    return key !== undefined && symbolic(key);
+  });
 }
 
 function receiverIsNative(services, node, entry) {
@@ -142,12 +142,7 @@ export function isCountedCall(entry, argumentCount, isStatement) {
 /** {@link receiverIsNative} on a TypeScript node, for `parity:ruby-compat:native`. */
 export function receiverNodeIsNative(program, tsNode, entry) {
   const checker = program.getTypeChecker();
-  if (
-    entry.symbolAliases !== undefined &&
-    declaresSymbolElements(checker, tsNode, entry.symbolAliases)
-  ) {
-    return false;
-  }
+  if (entry.member === "toH" && hasSymbolKeys(checker, tsNode)) return false;
   const type = checker.getTypeAtLocation(tsNode);
   const parts = type.isUnion() ? type.types : [type];
   const kinds = parts.map((part) => nativeKind(checker, program, part, entry.member));

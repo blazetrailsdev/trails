@@ -7,14 +7,14 @@
 import { describe, it, expect } from "vitest";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { OrderedOptions } from "../lib/ordered-options.js";
+import { InheritableOptions, OrderedOptions } from "../lib/ordered-options.js";
 import { HashWithIndifferentAccess } from "../lib/hash-with-indifferent-access.js";
 
 describe("OrderedOptions", () => {
   it("dig hands the remaining identifiers to an object that answers dig", () => {
     const a = new OrderedOptions();
     a.set("testKey", new HashWithIndifferentAccess<unknown>({ a: { b: 1 } }));
-    expect(a.dig("testKey", ":a", "b")).toBe(1);
+    expect(a.dig("testKey", Symbol.for("a"), "b")).toBe(1);
   });
 
   it("dig raises TypeError for a non-diggable intermediate", () => {
@@ -102,5 +102,17 @@ describe("OrderedOptions#fetch", () => {
     expect(error).toBeInstanceOf(KeyError);
     expect((error as KeyError).message).toBe("key not found: :nothing");
     expect((error as KeyError).key()).toBe(":nothing");
+  });
+});
+
+describe("InheritableOptions with a Symbol key", () => {
+  it("answers key? and overridden? by its name", () => {
+    const [a, b, c] = [Symbol.for("a"), Symbol.for("b"), Symbol.for("c")];
+    for (const parent of [{ a: 1, b: 2 }, new InheritableOptions({ a: 1, b: 2 })]) {
+      const options = new InheritableOptions(parent as never);
+      options.set("a", 3);
+      expect([a, b, c].map((key) => options.isKey(key))).toEqual([true, true, false]);
+      expect([a, b, c].map((key) => options.isOverridden(key))).toEqual([true, false, false]);
+    }
   });
 });

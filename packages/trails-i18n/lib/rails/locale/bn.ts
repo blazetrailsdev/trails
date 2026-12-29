@@ -33,7 +33,7 @@ export const bn: Record<string, unknown> = {
       "নভেম্বর",
       "ডিসেম্বর",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
   datetime: {
     distance_in_words: {

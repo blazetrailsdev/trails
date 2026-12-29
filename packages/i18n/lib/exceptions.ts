@@ -4,7 +4,7 @@ import { ArgumentError as RubyArgumentError } from "@blazetrails/ruby-compat/arg
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { include } from "@blazetrails/ruby-compat/include";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
-import { rbInspect, toSym } from "@blazetrails/ruby-compat/object";
+import { rbInspect, toSym, rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 export { NoMethodError };
 
@@ -187,11 +187,11 @@ include(MissingTranslationData, Base);
 export class InvalidPluralizationData extends ArgumentError {
   readonly entry: unknown;
   readonly count: unknown;
-  readonly key: TranslationKey;
+  readonly key: TranslationKey | symbol;
 
-  constructor(entry: unknown, count: unknown, key: TranslationKey) {
+  constructor(entry: unknown, count: unknown, key: TranslationKey | symbol) {
     super(
-      `translation data ${rbInspect(deepSymbolizeKeys(entry))} can not be used with :count => ${count}. key '${isSymbol(key) ? symbolToS(key) : key}' is missing.`,
+      `translation data ${rbInspect(deepSymbolizeKeys(entry))} can not be used with :count => ${count}. key '${isSymbol(key) ? symbolToS(key) : rbObjAsString(key)}' is missing.`,
     );
     this.name = "InvalidPluralizationData";
     this.entry = entry;

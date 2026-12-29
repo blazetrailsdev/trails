@@ -52,7 +52,7 @@ export const ta: Record<string, unknown> = {
       "நவம்பர்",
       "டிசம்பர்",
     ],
-    order: ["day", "month", "year"],
+    order: [Symbol.for("day"), Symbol.for("month"), Symbol.for("year")],
   },
   datetime: {
     distance_in_words: {

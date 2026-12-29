@@ -48,7 +48,7 @@ export class ParanoidVerificationCodeController extends DeviseController {
 
   async afterParanoidVerificationCodeUpdatePathFor(_resource: unknown): Promise<unknown> {
     const stored = await this.storedLocationFor(this.scope());
-    return rtest(stored) ? stored : ":root";
+    return rtest(stored) ? stored : Symbol.for("root");
   }
 
   /** @internal */
@@ -56,7 +56,7 @@ export class ParanoidVerificationCodeController extends DeviseController {
     const resource = this.resource() as Resource | null;
     if (resource != null && resource.isNeedParanoidVerification()) return;
 
-    await this.redirectTo(":root");
+    await this.redirectTo(Symbol.for("root"));
   }
 
   /** @internal */

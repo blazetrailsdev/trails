@@ -44,7 +44,7 @@ describe("Hashie::Utils", () => {
       expect(Hashie.Utils.safeDup(true)).toBe(true);
       expect(Hashie.Utils.safeDup(false)).toBe(false);
       expect(Hashie.Utils.safeDup(null)).toBeNil();
-      expect(Hashie.Utils.safeDup(":sym")).toBe(":sym");
+      expect(Hashie.Utils.safeDup(Symbol.for("sym"))).toBe(Symbol.for("sym"));
       expect(Hashie.Utils.safeDup(rational)).toBe(rational);
       expect(Hashie.Utils.safeDup(complex)).toBe(complex);
       expect(Hashie.Utils.safeDup(method)).toBe(method);

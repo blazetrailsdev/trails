@@ -16,7 +16,7 @@ describe("ParametersSerializationTest", () => {
   });
 
   it("YAML serialization", () => {
-    const params = new Parameters({ key: ":value" });
+    const params = new Parameters({ key: Symbol.for("value") });
     const yamlDump = YAML.dump(params);
     expect(yamlDump).toMatch("--- !ruby/object:ActionController::Parameters");
     expect(yamlDump).toMatch(
@@ -26,7 +26,7 @@ describe("ParametersSerializationTest", () => {
   });
 
   it("YAML deserialization", () => {
-    const params = new Parameters({ key: ":value" });
+    const params = new Parameters({ key: Symbol.for("value") });
     const payload = YAML.dump(params);
     const roundtripped = YAML.unsafeLoad(payload) as Parameters;
 
@@ -40,7 +40,7 @@ key: :value
 `;
     const params = YAML.unsafeLoad(payload) as Parameters;
 
-    expect(params.get("key")).toEqual(":value");
+    expect(params.get("key")).toEqual(Symbol.for("value"));
     assertNot(params.isPermitted());
   });
 
@@ -53,7 +53,7 @@ ivars:
 `;
     const params = YAML.unsafeLoad(payload) as Parameters;
 
-    expect(params.get("key")).toEqual(":value");
+    expect(params.get("key")).toEqual(Symbol.for("value"));
     assertNot(params.isPermitted());
   });
 });

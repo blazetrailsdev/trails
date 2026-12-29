@@ -1,3 +1,9 @@
+import {
+  checkForOverflowBang,
+  CookieJar,
+  CookieOverflow,
+} from "../../../../lib/action-dispatch/middleware/cookies.js";
+import { FlashHash } from "../../../../lib/action-dispatch/middleware/flash.js";
 import { Request } from "../../../../lib/action-dispatch/http/request.js";
 import { describe, it, expect, vi } from "vitest";
 import {
@@ -162,5 +168,68 @@ describe("Session lazy async load", () => {
 
     expect(await s.toHash()).toEqual({ a: 1, b: 2 });
     expect(loadSession).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Session and FlashHash with a Symbol key", () => {
+  it("reads and writes the session by its name", async () => {
+    const session = await Session.create(
+      { loadSession: () => ["1", { user: "ann" }], sessionExists: () => true } as never,
+      makeReq(),
+      {},
+    );
+    const user = Symbol.for("user") as never;
+    expect(await session.get(user)).toBe("ann");
+    await session.set(Symbol.for("cart"), 2);
+    expect(await session.get("cart")).toBe(2);
+    expect(await session.hasKey(user)).toBe(true);
+    await session.delete(user);
+    expect(await session.hasKey("user")).toBe(false);
+  });
+
+  it("reads and writes the flash by its name", () => {
+    const flash = new FlashHash();
+    const notice = Symbol.for("notice") as never;
+    flash.set(notice, "Saved");
+    expect(flash.toHash()).toEqual({ notice: "Saved" });
+    expect(flash.get(notice)).toBe("Saved");
+    flash.now.set(Symbol.for("alert") as never, "No");
+    expect(flash.get("alert")).toBe("No");
+    flash.delete(notice);
+    expect(flash.isKey("notice")).toBe(false);
+  });
+});
+
+describe("CookieJar with a Symbol name", () => {
+  it("reads, writes and deletes by its name", () => {
+    const jar = CookieJar.build(makeReq() as never, { user: "ann" });
+    const user = Symbol.for("user") as never;
+    expect(jar.get(user)).toBe("ann");
+    expect(jar.delete(user)).toBe("ann");
+    expect(jar.isDeleted(user, { path: "/" })).toBe(jar.isDeleted("user", { path: "/" }));
+    expect(jar.isKey("user")).toBe(false);
+    const theme = Symbol.for("theme") as never;
+    jar.set(theme, "dark");
+    expect([jar.get("theme"), jar.get(theme), jar.isKey(theme)]).toEqual(["dark", "dark", true]);
+  });
+});
+
+describe("checkForOverflowBang with a Symbol name", () => {
+  it("counts and names it as its String", () => {
+    expect(() =>
+      checkForOverflowBang(Symbol.for("user") as never, { value: "x".repeat(4093) }),
+    ).toThrow(new CookieOverflow("user cookie overflowed with size 4097 bytes"));
+    expect(() =>
+      checkForOverflowBang(Symbol.for("user") as never, { value: "x".repeat(4092) }),
+    ).not.toThrow();
+  });
+});
+
+describe("Headers with a Symbol key", () => {
+  it("reads and writes by its name", () => {
+    const request = makeReq();
+    request.headers.set(Symbol.for("HTTP_X_KIND") as never, "a");
+    expect(request.headers.get("X-Kind")).toBe("a");
+    expect(request.headers.get(Symbol.for("X-Kind") as never)).toBe("a");
   });
 });

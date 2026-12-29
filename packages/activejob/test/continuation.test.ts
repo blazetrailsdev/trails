@@ -708,7 +708,17 @@ describe.skipIf(!isAdapterIs("test"))("ActiveJob::TestContinuation", () => {
   it("iterates over array cursor", async ({ testCase: t }: Ctx) => {
     ArrayCursorJob.items = [];
 
-    const objects = [":hello", "world", 1, 1.2, null, true, false, [1, 2, 3], { a: 1, b: 2, c: 3 }];
+    const objects = [
+      Symbol.for("hello"),
+      "world",
+      1,
+      1.2,
+      null,
+      true,
+      false,
+      [1, 2, 3],
+      { a: 1, b: 2, c: 3 },
+    ];
 
     await ArrayCursorJob.performLater(objects);
 
@@ -720,7 +730,17 @@ describe.skipIf(!isAdapterIs("test"))("ActiveJob::TestContinuation", () => {
   it("interrupts and resumes array cursor", async ({ testCase: t }: Ctx) => {
     ArrayCursorJob.items = [];
 
-    const objects = [":hello", "world", 1, 1.2, null, true, false, [1, 2, 3], { a: 1, b: 2, c: 3 }];
+    const objects = [
+      Symbol.for("hello"),
+      "world",
+      1,
+      1.2,
+      null,
+      true,
+      false,
+      [1, 2, 3],
+      { a: 1, b: 2, c: 3 },
+    ];
 
     await ArrayCursorJob.performLater(objects);
 

@@ -16,7 +16,7 @@ function hashOf(literal: Record<string, unknown>): Hash<unknown, unknown> {
   const hash = new Hash<unknown, unknown>();
   for (const [k, v] of Object.entries(literal)) {
     hash.set(
-      `:${k}`,
+      Symbol.for(k),
       v !== null && typeof v === "object" && !Array.isArray(v)
         ? hashOf(v as Record<string, unknown>)
         : v,
@@ -79,11 +79,11 @@ describe("I18n::Backend::Base file loading", () => {
     const loading = backend as unknown as { loadYml(f: string): [unknown, boolean] };
     const [data, keysSymbolized] = loading.loadYml(filename);
     expect(keysSymbolized).toBe(true);
-    expect((data as Hash<string, Hash<string, Hash<string, unknown>>>).isFrozen()).toBe(true);
+    expect((data as Hash<symbol, Hash<symbol, Hash<symbol, unknown>>>).isFrozen()).toBe(true);
     expect(
-      (data as Hash<string, Hash<string, Hash<string, unknown>>>)
-        .get(":en")!
-        .get(":foo")!
+      (data as Hash<symbol, Hash<symbol, Hash<symbol, unknown>>>)
+        .get(Symbol.for("en"))!
+        .get(Symbol.for("foo"))!
         .isFrozen(),
     ).toBe(true);
   });
@@ -236,7 +236,7 @@ describe("I18n::Backend::Base file loading", () => {
     expect(backend.translate("en", "aliased")).toBe("Hello");
     expect(backend.translate("en", "farewell")).toBe("Bye\nnow");
     expect(backend.translate("en", "entries")).toEqual([
-      new Hash<unknown, unknown>().set(":key", "value"),
+      new Hash<unknown, unknown>().set(Symbol.for("key"), "value"),
     ]);
     expect(backend.translate("en", "tagged")).toBe("42");
   });

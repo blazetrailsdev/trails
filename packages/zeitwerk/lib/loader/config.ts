@@ -10,6 +10,7 @@ import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { rbInspect, toS } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { _isModule } from "../core-ext/module.js";
 import { Error as ZeitwerkError } from "../error.js";
@@ -54,7 +55,7 @@ export const Config = {
   },
 
   set tag(tag: unknown) {
-    (this as unknown as Loader)._tag = toS(tag);
+    (this as unknown as Loader)._tag = isSymbol(tag) ? symbolToS(tag) : toS(tag);
   },
 
   get nsfile(): string | null {

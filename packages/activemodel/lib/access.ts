@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import {
   indexWith,
   withIndifferentAccess,
@@ -8,7 +9,12 @@ import { rbFSend } from "@blazetrails/ruby-compat/object";
 
 export class Access {
   slice(...methods: unknown[]): HashWithIndifferentAccess<unknown> {
-    return withIndifferentAccess(indexWith(flatten(methods), (method) => rbFSend(this, method)));
+    return withIndifferentAccess(
+      indexWith(
+        flatten(methods).map((method) => (isSymbol(method) ? symbolToS(method) : method)),
+        (method) => rbFSend(this, method),
+      ),
+    );
   }
 
   valuesAt(...methods: unknown[]): unknown[] {

@@ -108,7 +108,7 @@ type OnUnpermitted = "log" | "raise" | false | null;
 /** @internal */
 const PERMITTED_SCALAR_TYPES: ((value: unknown) => boolean)[] = [
   (value) => typeof value === "string",
-  (value) => typeof value === "string",
+  (value) => typeof value === "symbol",
   (value) => value === null || value === undefined,
   (value) =>
     typeof value === "number" ||
@@ -212,7 +212,7 @@ export class Parameters<T extends object = Record<string, unknown>> {
     loggingContext: Record<string, unknown> = {},
   ) {
     eachKey(parameters, (key: unknown) => {
-      if (!(typeof key === "string")) {
+      if (!(typeof key === "string" || typeof key === "symbol")) {
         throw new InvalidParameterKey(
           `all keys must be Strings or Symbols, got: ${rbObjClassname(key)}`,
         );

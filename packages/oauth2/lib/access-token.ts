@@ -25,7 +25,6 @@ import {
   rtest,
 } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { AUTH_SANITIZER } from "./auth-sanitizer.js";
 import type { AccessTokenOptions, Client, Params, RequestBlock, RequestOptions } from "./client.js";
 import { Error } from "./error.js";
@@ -287,8 +286,8 @@ You may need to set \`snaky: false\`. See inline documentation for more info.
     if (Object.hasOwn(this.options, "tokenName")) hsh.tokenName = this.options.tokenName;
     const sheesh: Params = {};
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- params may be a Hash (Map), which eachPair dispatches
-    eachPair(this.params, (key, value) => {
-      sheesh[isSymbol(key) ? symbolToS(key) : key] = value;
+    eachPair(this.params, (key: unknown, value) => {
+      sheesh[typeof key === "symbol" ? key.description! : (key as string)] = value;
     });
     return { ...sheesh, ...hsh };
   }

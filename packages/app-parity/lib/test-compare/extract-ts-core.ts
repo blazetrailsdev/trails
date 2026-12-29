@@ -568,6 +568,14 @@ function literalToken(node: ts.Node | undefined, sourceFile: ts.SourceFile): str
   if (!node) return null;
   if (ts.isNumericLiteral(node)) return `n:${numericText(node, sourceFile)}`;
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return `s:${node.text}`;
+  if (
+    ts.isCallExpression(node) &&
+    node.expression.getText(sourceFile) === "Symbol.for" &&
+    node.arguments.length === 1 &&
+    ts.isStringLiteralLike(node.arguments[0])
+  ) {
+    return `y:${node.arguments[0].text}`;
+  }
   if (node.kind === ts.SyntaxKind.TrueKeyword) return "b:true";
   if (node.kind === ts.SyntaxKind.FalseKeyword) return "b:false";
   if (node.kind === ts.SyntaxKind.NullKeyword) return "x:nil";

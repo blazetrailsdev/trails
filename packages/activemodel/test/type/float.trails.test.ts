@@ -145,3 +145,10 @@ describe("FloatType (trails)", () => {
     expect(type.isChanged(value, type.cast("1.0"), "1.0")).toBe(false);
   });
 });
+
+describe("FloatType and text that starts with a colon", () => {
+  it("casts it as String#to_f does", () => {
+    expect(Number(new Types.FloatType().cast(":abc"))).toBe(0);
+    expect(new Types.FloatType().cast(":abc")).not.toBeNull();
+  });
+});

@@ -20,7 +20,14 @@ describe("Pluralization rule for", () => {
     anOrdinaryPluralizationRule(language);
     it('has "zero", "one", "two", "few", "many" and "other" plural keys', async () => {
       expect((await pluralKeys()).length).toBe(6);
-      expect(await pluralKeys()).toInclude(":zero", ":one", ":two", ":few", ":many", ":other");
+      expect(await pluralKeys()).toInclude(
+        Symbol.for("zero"),
+        Symbol.for("one"),
+        Symbol.for("two"),
+        Symbol.for("few"),
+        Symbol.for("many"),
+        Symbol.for("other"),
+      );
     });
 
     it("detects that 0 in category 'zero'", async () => {
@@ -119,7 +126,7 @@ describe("Pluralization rule for", () => {
     anOrdinaryPluralizationRule(language);
     it('has "one" and "other" plural keys', async () => {
       expect((await pluralKeys()).length).toBe(2);
-      expect(await pluralKeys()).toInclude(":one", ":other");
+      expect(await pluralKeys()).toInclude(Symbol.for("one"), Symbol.for("other"));
     });
 
     for (const count of [1, 21, 31, 41, 51, 61, 101, 121, 1001, toF(21)]) {
@@ -207,7 +214,7 @@ describe("Pluralization rule for", () => {
     anOrdinaryPluralizationRule(language);
     it('has "one" and "other" plural keys', async () => {
       expect((await pluralKeys()).length).toBe(2);
-      expect(await pluralKeys()).toInclude(":one", ":other");
+      expect(await pluralKeys()).toInclude(Symbol.for("one"), Symbol.for("other"));
     });
 
     for (const count of [1, 21, 31, 41, 51, 61, 101]) {
@@ -229,7 +236,11 @@ describe("Pluralization rule for", () => {
     anOrdinaryPluralizationRule(language);
     it('has "one", "few" and "other" plural keys', async () => {
       expect((await pluralKeys()).length).toBe(3);
-      expect(await pluralKeys()).toInclude(":one", ":few", ":other");
+      expect(await pluralKeys()).toInclude(
+        Symbol.for("one"),
+        Symbol.for("few"),
+        Symbol.for("other"),
+      );
     });
 
     for (const count of [1, 21, 31, 41, 51, 61, 101]) {
@@ -257,7 +268,7 @@ describe("Pluralization rule for", () => {
     anOrdinaryPluralizationRule(language);
     it('has "one" and "other" plural keys', async () => {
       expect((await pluralKeys()).length).toBe(2);
-      expect(await pluralKeys()).toInclude(":one", ":other");
+      expect(await pluralKeys()).toInclude(Symbol.for("one"), Symbol.for("other"));
     });
 
     for (const count of [1, 21, 31, 41, 51, 61, 101, 121, 131, 1001, toF(21)]) {
@@ -317,7 +328,12 @@ describe("Pluralization rule for", () => {
     anOrdinaryPluralizationRule(language);
     it('has "one", "few", "many" and "other" plural keys', async () => {
       expect((await pluralKeys()).length).toBe(4);
-      expect(await pluralKeys()).toInclude(":one", ":few", ":many", ":other");
+      expect(await pluralKeys()).toInclude(
+        Symbol.for("one"),
+        Symbol.for("few"),
+        Symbol.for("many"),
+        Symbol.for("other"),
+      );
     });
 
     it("detects that 1 in category 'one'", async () => {
@@ -361,7 +377,12 @@ describe("Pluralization rule for", () => {
     anOrdinaryPluralizationRule(language);
     it('has "one", "two", "few" and "other" plural keys', async () => {
       expect((await pluralKeys()).length).toBe(4);
-      expect(await pluralKeys()).toInclude(":one", ":two", ":few", ":other");
+      expect(await pluralKeys()).toInclude(
+        Symbol.for("one"),
+        Symbol.for("two"),
+        Symbol.for("few"),
+        Symbol.for("other"),
+      );
     });
 
     for (const count of [1, 11, 1.2, 11.99]) {
@@ -404,7 +425,11 @@ describe("Pluralization rule for", () => {
     oneFewOtherFormsLanguage(language);
     it('has "one", "few", and "other" plural keys', async () => {
       expect((await pluralKeys()).length).toBe(3);
-      expect(await pluralKeys()).toInclude(":one", ":few", ":other");
+      expect(await pluralKeys()).toInclude(
+        Symbol.for("one"),
+        Symbol.for("few"),
+        Symbol.for("other"),
+      );
     });
 
     for (const count of [1, 21, 31, 41, 51, 61, 81, 101, 1_031]) {
@@ -438,7 +463,12 @@ describe("Pluralization rule for", () => {
     anOrdinaryPluralizationRule(language);
     it('has "one", "two", "few", and "other" plural keys', async () => {
       expect((await pluralKeys()).length).toBe(4);
-      expect(await pluralKeys()).toInclude(":one", ":few", ":two", ":other");
+      expect(await pluralKeys()).toInclude(
+        Symbol.for("one"),
+        Symbol.for("few"),
+        Symbol.for("two"),
+        Symbol.for("other"),
+      );
     });
 
     for (const count of [1, 101, 201, 301, 601]) {
@@ -521,7 +551,14 @@ describe("Pluralization rule for", () => {
     anOrdinaryPluralizationRule(language);
     it('has "zero", "one", "two", "few", "many" and "other" plural keys', async () => {
       expect((await pluralKeys()).length).toBe(6);
-      expect(await pluralKeys()).toInclude(":zero", ":one", ":two", ":few", ":many", ":other");
+      expect(await pluralKeys()).toInclude(
+        Symbol.for("zero"),
+        Symbol.for("one"),
+        Symbol.for("two"),
+        Symbol.for("few"),
+        Symbol.for("many"),
+        Symbol.for("other"),
+      );
     });
 
     it("detects that 0 in category 'zero'", async () => {

@@ -233,7 +233,7 @@ class RedirectController extends Base {
   }
 
   async redirectToPolymorphic() {
-    await this.redirectTo([":internal", new Workshop(5)]);
+    await this.redirectTo([Symbol.for("internal"), new Workshop(5)]);
   }
 
   async redirectToPolymorphicStringArgs() {
@@ -627,7 +627,7 @@ describe("RedirectTest", () => {
 
       await tc.get("redirectToPolymorphic");
       assertEqual("http://test.host/internal/workshops/5", tc.redirectToUrl());
-      assertRedirectedTo([":internal", new Workshop(5)]);
+      assertRedirectedTo([Symbol.for("internal"), new Workshop(5)]);
     });
   });
 

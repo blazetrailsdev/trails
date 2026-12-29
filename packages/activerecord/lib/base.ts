@@ -10,6 +10,7 @@ import {
 import { isModuleIncluded, shadowsIncluded } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbDeclareIvar, rbModName, toS, TopLevel } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { NotImplementedError } from "./errors.js";
 import "./i18n.js";
 import "./structured-event-subscriber.js";
@@ -421,7 +422,7 @@ export class Base extends Model {
 
   static typeForAttribute(name: unknown, block?: () => ValueType): ValueType {
     ModelSchema.loadSchema.call(this);
-    const attributeName = toS(name);
+    const attributeName = isSymbol(name) ? symbolToS(name) : toS(name);
     const resolved = this.attributeAliases?.[attributeName] ?? attributeName;
     if (block) {
       return fetch(this.attributeTypes(), resolved, rbBlock(block));

@@ -436,7 +436,7 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
     expect(error.message).toMatch(/undefined method [`']to_i'/);
 
     error = await assertRaises([StatementInvalid], {}, async () => {
-      await methodName({ pragmas: { journal_size_limit: ":false" } }, async (conn) => {
+      await methodName({ pragmas: { journal_size_limit: Symbol.for("false") } }, async (conn) => {
         await conn.execute("PRAGMA journal_size_limit");
       });
     });
@@ -461,9 +461,12 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
       expect(error.message).toMatch(/undefined method [`']to_i'/);
 
       error = await assertRaises([StatementInvalid], {}, async () => {
-        await withMemoryConnection({ pragmas: { mmap_size: ":false" } }, async (conn) => {
-          await conn.execute("PRAGMA mmap_size");
-        });
+        await withMemoryConnection(
+          { pragmas: { mmap_size: Symbol.for("false") } },
+          async (conn) => {
+            await conn.execute("PRAGMA mmap_size");
+          },
+        );
       });
       expect(error.message).toMatch(/undefined method [`']to_i'/);
     } else {
@@ -483,7 +486,7 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
       expect(error.message).toMatch(/undefined method [`']to_i'/);
 
       error = await assertRaises([StatementInvalid], {}, async () => {
-        await withFileConnection({ pragmas: { mmap_size: ":false" } }, async (conn) => {
+        await withFileConnection({ pragmas: { mmap_size: Symbol.for("false") } }, async (conn) => {
           await conn.execute("PRAGMA mmap_size");
         });
       });
@@ -510,7 +513,7 @@ describe.runIf(currentAdapter("SQLite3Adapter"))("SQLite3AdapterTest", () => {
     expect(error.message).toMatch(/undefined method [`']to_i'/);
 
     error = await assertRaises([StatementInvalid], {}, async () => {
-      await methodName({ pragmas: { cache_size: ":false" } }, async (conn) => {
+      await methodName({ pragmas: { cache_size: Symbol.for("false") } }, async (conn) => {
         await conn.execute("PRAGMA cache_size");
       });
     });

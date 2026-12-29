@@ -1,6 +1,7 @@
 import { Concern, DescendantsTracker, extend, registerSubclass } from "@blazetrails/activesupport";
 import { Hash, block as rbBlock, fetch, hashAref } from "@blazetrails/ruby-compat/hash";
-import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { toS } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ValueType } from "./type/value.js";
 import * as Type from "./type.js";
 import { AttributeSet } from "./attribute-set.js";
@@ -231,7 +232,7 @@ export const ClassMethods = {
 
   /** @internal */
   resolveAttributeName(name: string): string {
-    return rbObjAsString(name);
+    return isSymbol(name) ? symbolToS(name) : toS(name);
   },
 
   /** @internal */

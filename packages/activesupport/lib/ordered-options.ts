@@ -3,7 +3,7 @@ import { presence } from "./core-ext/object/blank.js";
 import { isPlainObject } from "./hash-utils.js";
 import { fetch, Hash } from "@blazetrails/ruby-compat/hash";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { rbObjClassname, rbModName } from "@blazetrails/ruby-compat/object";
+import { rbObjClassname, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
 export class OrderedOptions {
@@ -24,12 +24,12 @@ export class OrderedOptions {
   }
 
   set(key: string, value: unknown): this {
-    this.data.set(`:${String(key)}`, value);
+    this.data.set(`:${rbObjAsString(key)}`, value);
     return this;
   }
 
   get(key: string): unknown {
-    return this._get(String(key));
+    return this._get(rbObjAsString(key));
   }
 
   /**
@@ -45,8 +45,8 @@ export class OrderedOptions {
    * Ruby Hash is a plain object or a `Map` in trails, so both take the
    * `rb_hash_aref` arm.
    */
-  dig(key: string, ...identifiers: (string | number)[]): unknown {
-    let obj: unknown = this.get(String(key));
+  dig(key: string, ...identifiers: (string | number | symbol)[]): unknown {
+    let obj: unknown = this.get(rbObjAsString(key));
     for (let i = 0; i < identifiers.length; i++) {
       const identifier = identifiers[i];
       if (obj == null) return undefined;
@@ -65,12 +65,15 @@ export class OrderedOptions {
       }
       const proto: unknown = Object.getPrototypeOf(obj);
       if (proto === Object.prototype || proto === null) {
-        obj = (obj as Record<string | number, unknown>)[identifier];
+        obj = (obj as Record<string | number | symbol, unknown>)[identifier];
         continue;
       }
       const dig = (obj as { dig?: unknown }).dig;
       if (typeof dig === "function") {
-        return (dig as (...args: (string | number)[]) => unknown).apply(obj, identifiers.slice(i));
+        return (dig as (...args: (string | number | symbol)[]) => unknown).apply(
+          obj,
+          identifiers.slice(i),
+        );
       }
       throw new TypeError(`${rbObjClassname(obj)} does not have #dig method`);
     }
@@ -85,7 +88,7 @@ export class OrderedOptions {
    * in its Symbol form and a miss inspects as `:name`.
    */
   fetch(key: string, ...rest: [] | [unknown]): unknown {
-    return fetch(this.data, `:${String(key)}`, ...rest);
+    return fetch(this.data, `:${rbObjAsString(key)}`, ...rest);
   }
 
   respondToMissing(name: string, includePrivate: boolean): boolean {
@@ -105,7 +108,8 @@ export class OrderedOptions {
     return `{${pairs.join(", ")}}`;
   }
 
-  isKey(key: string): boolean {
+  isKey(key: string | symbol): boolean {
+    if (typeof key === "symbol") return this.data.has(`:${key.description}`);
     return key.startsWith(":") && this.data.has(key);
   }
 
@@ -120,8 +124,8 @@ export class OrderedOptions {
   }
 
   delete(key: string): unknown {
-    const value = this.data.get(`:${String(key)}`);
-    this.data.delete(`:${String(key)}`);
+    const value = this.data.get(`:${rbObjAsString(key)}`);
+    this.data.delete(`:${rbObjAsString(key)}`);
     return value ?? null;
   }
 
@@ -255,19 +259,19 @@ export class InheritableOptions extends OrderedOptions {
     return pp.ppHash(this.toH());
   }
 
-  protected ownKey(key: string): boolean {
+  protected ownKey(key: string | symbol): boolean {
     return super.isKey(key);
   }
 
-  override isKey(key: string): boolean {
+  override isKey(key: string | symbol): boolean {
     return super.isKey(key) || this.parentIsKey(key);
   }
 
-  isOverridden(key: string): boolean {
+  isOverridden(key: string | symbol): boolean {
     return !!(
       this.parent &&
       this.parentIsKey(key) &&
-      this.ownKey(key.startsWith(":") ? key : `:${key}`)
+      this.ownKey(typeof key === "symbol" || key.startsWith(":") ? key : `:${key}`)
     );
   }
 
@@ -284,9 +288,10 @@ export class InheritableOptions extends OrderedOptions {
     return this;
   }
 
-  private parentIsKey(key: string): boolean {
-    return this.parent instanceof OrderedOptions
-      ? this.parent.isKey(key)
+  private parentIsKey(key: string | symbol): boolean {
+    if (this.parent instanceof OrderedOptions) return this.parent.isKey(key);
+    return typeof key === "symbol"
+      ? Object.hasOwn(this.parent, key.description!)
       : key.startsWith(":") && Object.hasOwn(this.parent, key.slice(1));
   }
 }

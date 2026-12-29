@@ -34,7 +34,7 @@ export const kn: Record<string, unknown> = {
       "ನವಂಬರ್",
       "ಡಿಸೆಂಬರ್",
     ],
-    order: ["year", "month", "day"],
+    order: [Symbol.for("year"), Symbol.for("month"), Symbol.for("day")],
   },
   datetime: {
     distance_in_words: {

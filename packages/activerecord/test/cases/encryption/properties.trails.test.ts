@@ -20,6 +20,12 @@ describe("ActiveRecord::Encryption::Properties (trails)", () => {
     }
   });
 
+  it("stores a Symbol value", () => {
+    const props = new Properties();
+    props.set("kind", Symbol.for("a"));
+    expect(props.get("kind")).toBe(Symbol.for("a"));
+  });
+
   it("reads and writes the encoding property through the 'e' key", () => {
     const props = new Properties();
     props.encoding = "US-ASCII";

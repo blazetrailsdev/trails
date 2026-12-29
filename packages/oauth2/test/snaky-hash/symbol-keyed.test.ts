@@ -8,7 +8,7 @@ describe("SnakyHash::SymbolKeyed", () => {
   it("can transform keys to symbol", () => {
     const a = new SnakyHash.SymbolKeyed({ asd: "asd" });
     const b = a.transformKeys((key) => key);
-    expect(b.keys()).toEqual([":asd"]);
-    expect(b.get(":asd")).toBe("asd");
+    expect(b.keys()).toEqual([Symbol.for("asd")]);
+    expect(b.get(Symbol.for("asd"))).toBe("asd");
   });
 });

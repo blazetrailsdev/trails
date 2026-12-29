@@ -43,7 +43,7 @@ describe("FailureApp#http_auth_body", () => {
     };
     app.requestFormat = () => ":a";
     app.i18nMessage = () => "Denied.";
-    expect(app.httpAuthBody()).toEqual([[":error", "Denied."]]);
+    expect(app.httpAuthBody()).toEqual([[Symbol.for("error"), "Denied."]]);
   });
 
   it("answers the bare message for a format no Hash conversion names", () => {
