@@ -1,3 +1,4 @@
+import type { Machine } from "@blazetrails/state-machines/machine";
 import {
   MacroMethods,
   type StateMachineMethods,
@@ -20,6 +21,6 @@ describe("StateMachineMethods", () => {
   });
 
   it("is declared with a macro", () => {
-    expectTypeOf(MacroMethods.stateMachine).not.toBeAny();
+    expectTypeOf(MacroMethods.stateMachine).returns.toEqualTypeOf<Machine>();
   });
 });

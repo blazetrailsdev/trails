@@ -19,7 +19,7 @@ describe("Base", () => {
   it("answers a message from mail", () => {
     expectTypeOf(new NotifierMailer().welcome("a@example.com")).toEqualTypeOf<Promise<Message>>();
     expectTypeOf(Base.emailAddressWithName("a@example.com", "A")).toEqualTypeOf<string>();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'to_h' for a String
+    // @ts-expect-error Ruby raises TypeError: no implicit conversion of String into Hash
     NotifierMailer.default("from");
   });
 

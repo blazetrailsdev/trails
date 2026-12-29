@@ -6,15 +6,15 @@ describe("Devise", () => {
     Devise.setup((config) => {
       config.stretches = 12;
       config.emailRegexp = /@/;
-      // @ts-expect-error Ruby raises ArgumentError: comparison of Range with String failed
+      // @ts-expect-error Validatable raises NoMethodError in Ruby: undefined method 'min' for a String
       config.passwordLength = "6..128";
     });
   });
 
   it("answers its mappings", () => {
-    expectTypeOf(Devise.mappings).not.toBeAny();
+    expectTypeOf(Devise.mappings).toEqualTypeOf<Record<string, Mapping>>();
     expectTypeOf(Devise.friendlyToken()).toEqualTypeOf<string>();
     expectTypeOf<Mapping["name"]>().toEqualTypeOf<string>();
-    expectTypeOf(new ParameterFilter(["email"], [])).not.toBeAny();
+    expectTypeOf(new ParameterFilter(["email"], [])).toEqualTypeOf<ParameterFilter>();
   });
 });

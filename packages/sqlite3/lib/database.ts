@@ -253,11 +253,18 @@ export class Database<E extends EngineDatabase = EngineDatabase> {
     return this.dbFilename(dbName);
   }
 
+  execute(sql: string, bindVars?: unknown): Promise<readonly unknown[]>;
+  execute(sql: string, bindVars: unknown, block: (row: unknown) => unknown): Promise<void>;
+  execute(
+    sql: string,
+    bindVars?: unknown,
+    block?: (row: unknown) => unknown,
+  ): Promise<readonly unknown[] | void>;
   async execute(
     sql: string,
     bindVars: unknown = [],
     block?: (row: unknown) => unknown,
-  ): Promise<unknown> {
+  ): Promise<readonly unknown[] | void> {
     return this.prepare(sql, async (stmt) => {
       await stmt.bindParams(bindVars);
       const rs = this.buildResultSet(stmt);

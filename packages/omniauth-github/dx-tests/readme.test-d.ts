@@ -1,3 +1,4 @@
+import type { AuthHash } from "@blazetrails/omniauth/auth-hash";
 import { GitHub } from "@blazetrails/omniauth-github";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -6,7 +7,7 @@ describe("GitHub", () => {
     const strategy = new GitHub(async () => [200, {}, []], "key", "secret", { scope: "email" });
     expectTypeOf(strategy.callbackUrl()).toEqualTypeOf<string>();
     expectTypeOf(strategy.requestPhase()).toEqualTypeOf<Promise<unknown>>();
-    expectTypeOf(strategy.authHash()).resolves.not.toBeAny();
+    expectTypeOf(strategy.authHash()).toEqualTypeOf<Promise<AuthHash>>();
   });
 
   it("needs an app", () => {

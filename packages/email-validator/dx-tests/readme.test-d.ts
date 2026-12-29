@@ -16,7 +16,7 @@ describe("EmailValidator", () => {
       }
     }
     expectTypeOf(new User().isValid()).toEqualTypeOf<Promise<boolean>>();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'match' for an Integer
+    // @ts-expect-error Ruby raises ArgumentError: cannot interpret as DNS name: 1
     new EmailValidator({ attributes: ["email"] }).isHasMx(1);
   });
 });

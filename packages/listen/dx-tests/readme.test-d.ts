@@ -14,7 +14,7 @@ describe("Listen.to", () => {
   });
 
   it("rejects a pattern that is not a Regexp", () => {
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'match?' for a String
+    // @ts-expect-error the silencer raises TypeError in Ruby: type mismatch: String given
     Listen.to("lib", { ignore: ".git" });
   });
 });

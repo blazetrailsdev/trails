@@ -10,7 +10,7 @@ declare const view: Host;
 describe("TagHelpers", () => {
   it("answers a tag, or nil where the server does not run", () => {
     expectTypeOf(TagHelpers.viteClientTag.call(view)).toEqualTypeOf<Promise<SafeBuffer | null>>();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'to_s' as a path for nil
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1)
     TagHelpers.viteAssetPath.call(view);
   });
 });

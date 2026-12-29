@@ -562,7 +562,7 @@ function readRichTextCall(call: ts.CallExpression): RichTextCall | null {
 }
 
 function readAttributeName(arg: ts.Expression | undefined, byDefault: string): string | null {
-  if (!arg || (ts.isIdentifier(arg) && arg.text === "undefined")) return byDefault;
+  if (!arg || isUndefined(arg)) return byDefault;
   return ts.isStringLiteralLikeNode(arg) ? arg.text : null;
 }
 
@@ -574,7 +574,7 @@ function readSecurePasswordCall(call: ts.CallExpression): SecurePasswordCall | n
 }
 
 function readResetToken(options: ts.Expression | undefined): SecurePasswordCall["resetToken"] {
-  if (!options) return "byDefault";
+  if (!options || isUndefined(options)) return "byDefault";
   if (!ts.isObjectLiteralExpression(options)) return null;
   if (!options.properties.every((p) => ts.isPropertyAssignment(p))) return null;
   const option = propertyValue(options, "resetToken");
@@ -923,12 +923,16 @@ function addRequirements(
   }
 }
 
+function isUndefined(node: ts.Expression): boolean {
+  return ts.isIdentifier(node) && node.text === "undefined";
+}
+
 function propertyValue(node: ts.Expression | undefined, key: string): ts.Expression | undefined {
   if (!node || !ts.isObjectLiteralExpression(node)) return undefined;
   for (const p of node.properties) {
     if (!ts.isPropertyAssignment(p)) continue;
     if ((ts.isIdentifier(p.name) || ts.isStringLiteralLikeNode(p.name)) && p.name.text === key) {
-      return p.initializer;
+      return isUndefined(p.initializer) ? undefined : p.initializer;
     }
   }
   return undefined;

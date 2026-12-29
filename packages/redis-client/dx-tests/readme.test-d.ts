@@ -13,7 +13,7 @@ describe("RedisClient", () => {
   });
 
   it("rejects a port that is not a number", () => {
-    // @ts-expect-error Ruby raises ArgumentError: invalid value for Integer(): "x"
+    // @ts-expect-error Ruby raises TypeError: can't convert Hash into Integer
     RedisClient.config({ port: { a: 1 } });
   });
 });

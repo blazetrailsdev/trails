@@ -6,7 +6,7 @@ describe("XmlMarkup", () => {
     const xml = new Builder.XmlMarkup({ indent: 2 });
     xml.person((x: typeof xml) => x.name("Jim"));
     expectTypeOf(xml.isNil()).toEqualTypeOf<boolean>();
-    // @ts-expect-error Ruby raises TypeError: String can't be coerced into Integer
+    // @ts-expect-error a nested tag raises TypeError in Ruby: String can't be coerced into Integer
     new Builder.XmlMarkup({ indent: "2" });
   });
 });

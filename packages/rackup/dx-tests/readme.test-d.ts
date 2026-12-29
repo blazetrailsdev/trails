@@ -5,13 +5,13 @@ describe("Server", () => {
   it("takes its options", async () => {
     const server = await Server.new({ Port: 9292, environment: "none" });
     expectTypeOf(server).toExtend<Server<ServerOptions>>();
-    // @ts-expect-error Ruby raises TypeError: no implicit conversion of String into Hash
+    // @ts-expect-error Ruby raises TypeError: no implicit conversion of Symbol into Integer
     Server.new("9292");
   });
 });
 
 describe("Handler", () => {
   it("answers a handler by name", () => {
-    expectTypeOf(Handler.get("puma")).not.toBeAny();
+    expectTypeOf(Handler.get("puma")).toEqualTypeOf<Promise<unknown>>();
   });
 });

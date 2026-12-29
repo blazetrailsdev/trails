@@ -9,7 +9,7 @@ describe("MessagePack", () => {
 
   it("answers bytes or nil where it is given an io", () => {
     expectTypeOf(MessagePack.pack(1, { write() {} })).toEqualTypeOf<Uint8Array | null>();
-    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1+)
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1..3)
     MessagePack.pack();
   });
 });

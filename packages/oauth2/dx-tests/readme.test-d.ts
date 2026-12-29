@@ -6,7 +6,7 @@ describe("Client", () => {
 
   it("builds the authorize URL", () => {
     expectTypeOf(client.authorizeUrl({ redirectUri: "/cb" })).toEqualTypeOf<string>();
-    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 1, expected 2+)
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 1, expected 2..3)
     new OAuth2.Client("id");
   });
 

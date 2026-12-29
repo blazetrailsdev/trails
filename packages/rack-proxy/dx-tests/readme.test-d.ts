@@ -1,3 +1,4 @@
+import type { RackResponse } from "@blazetrails/rack";
 import { Proxy } from "@blazetrails/rack-proxy";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -10,8 +11,8 @@ describe("Proxy", () => {
       }
     }
     const proxy = new ForwardHost({ streaming: false });
-    expectTypeOf(proxy.call({})).resolves.not.toBeAny();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'has_key?' for a String
-    proxy.call("env");
+    expectTypeOf(proxy.call({})).toEqualTypeOf<Promise<RackResponse>>();
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1)
+    proxy.call();
   });
 });

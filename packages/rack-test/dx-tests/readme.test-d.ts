@@ -9,7 +9,7 @@ describe("Session", () => {
     expectTypeOf(session.get("/", { q: "1" })).toEqualTypeOf<Promise<MockResponse>>();
     expectTypeOf(session.lastResponse()).toEqualTypeOf<MockResponse>();
     expectTypeOf(session.lastRequest()).toEqualTypeOf<Request>();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'start_with?' for an Integer
+    // @ts-expect-error Ruby raises URI::InvalidURIError: bad URI (is not URI?): 1
     session.get(1);
   });
 });

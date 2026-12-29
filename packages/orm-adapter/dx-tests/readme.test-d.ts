@@ -12,7 +12,7 @@ describe("OrmAdapter", () => {
     adapter.findFirst({ name: "fred" });
     adapter.findAll({ conditions: { name: "fred" }, limit: 10 });
     expectTypeOf(new NotSupportedError().toString()).toEqualTypeOf<string>();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'delete' for a String
+    // @ts-expect-error Ruby raises TypeError: no implicit conversion of Symbol into String
     adapter.findFirst("fred");
   });
 });

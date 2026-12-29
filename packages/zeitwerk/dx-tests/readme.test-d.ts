@@ -6,10 +6,12 @@ describe("Loader", () => {
     const loader = new Loader();
     loader.pushDir("app/models");
     loader.ignore("app/models/old");
-    expectTypeOf(loader.setup()).not.toBeAny();
-    expectTypeOf(loader.dirs()).not.toBeAny();
+    expectTypeOf(loader.setup()).toEqualTypeOf<Promise<void>>();
+    expectTypeOf(loader.dirs()).toEqualTypeOf<
+      readonly string[] | Readonly<Record<string, object>>
+    >();
     expectTypeOf(loader.isReloadingEnabled()).toEqualTypeOf<boolean>();
-    // @ts-expect-error Ruby raises Zeitwerk::Error: the root directory does not exist
+    // @ts-expect-error Ruby raises TypeError: no implicit conversion of Integer into String
     loader.pushDir(1);
   });
 });

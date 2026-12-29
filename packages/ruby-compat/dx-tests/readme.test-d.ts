@@ -9,7 +9,7 @@ describe("ruby-compat", () => {
   it("answers Ruby's types", () => {
     expectTypeOf(rbInspect({ a: 1 })).toEqualTypeOf<string>();
     expectTypeOf(toS(null)).toEqualTypeOf<string>();
-    expectTypeOf(kernelInteger("1")).not.toBeAny();
+    expectTypeOf(kernelInteger("1")).toEqualTypeOf<number | bigint>();
     expectTypeOf(new ArgumentError("bad")).toExtend<StandardError>();
   });
 

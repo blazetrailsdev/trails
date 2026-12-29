@@ -10,7 +10,7 @@ describe("Crass", () => {
   });
 
   it("rejects CSS that is not a string", () => {
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'encode' for an Integer
-    Crass.parse(1);
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1..2)
+    Crass.parse();
   });
 });

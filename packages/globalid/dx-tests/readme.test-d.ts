@@ -26,7 +26,7 @@ describe("Locator", () => {
     expectTypeOf(GlobalID.Locator.locateMany(["gid://bcx/Person/1"])).toEqualTypeOf<
       Promise<unknown[]>
     >();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'map' for a String
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'collect' for a String
     GlobalID.Locator.locateMany("gid://bcx/Person/1");
   });
 });

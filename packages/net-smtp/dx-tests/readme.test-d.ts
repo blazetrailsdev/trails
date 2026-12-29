@@ -7,8 +7,8 @@ describe("SMTP", () => {
     expectTypeOf(smtp.address).toEqualTypeOf<string>();
     expectTypeOf(smtp.port).toEqualTypeOf<number>();
     expectTypeOf(smtp.isStarted()).toEqualTypeOf<boolean>();
-    expectTypeOf(smtp.finish()).resolves.not.toBeAny();
-    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1+)
+    expectTypeOf(smtp.finish()).toEqualTypeOf<Promise<void>>();
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1..2)
     new SMTP();
   });
 });

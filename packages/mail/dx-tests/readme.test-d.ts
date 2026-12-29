@@ -6,7 +6,7 @@ describe("Mail", () => {
     const mail = new Message({ from: "a@example.com", to: "b@example.com", subject: "Hi" });
     expectTypeOf(mail).toEqualTypeOf<Message>();
     expectTypeOf(mail.subject()).toEqualTypeOf<string | Uint8Array | null>();
-    expectTypeOf(mail.from()).toEqualTypeOf<string | string[] | null>();
+    expectTypeOf(mail.from()).toEqualTypeOf<string | (string | null)[] | null>();
     expectTypeOf(mail.isMultipart()).toEqualTypeOf<boolean>();
     expectTypeOf(mail.toString()).toEqualTypeOf<string>();
   });

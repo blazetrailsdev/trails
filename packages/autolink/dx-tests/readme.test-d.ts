@@ -6,7 +6,7 @@ import { describe, expectTypeOf, it } from "vitest";
 declare const view: Base;
 
 describe("autoLink", () => {
-  it("answers the text with its links, or nil for blank text", () => {
+  it("answers the text with its links, or the empty text for a blank one", () => {
     expectTypeOf(view.autoLink("http://example.com")).toEqualTypeOf<SafeBuffer | string | null>();
     view.autoLink("http://example.com", { link: "urls", html: { target: "_blank" } });
     view.autoLink("http://example.com", { link: "all" }, (text) => {

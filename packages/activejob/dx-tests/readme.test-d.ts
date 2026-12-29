@@ -24,7 +24,7 @@ describe("performLater", () => {
   });
 
   it("rejects options that are not a hash", () => {
-    // @ts-expect-error Ruby raises NoMethodError: undefined method '[]' for nil
+    // @ts-expect-error performLater raises TypeError in Ruby: no implicit conversion of Symbol into Integer
     GuestsCleanupJob.set("wait");
   });
 });

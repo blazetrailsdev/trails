@@ -37,11 +37,19 @@ describe("authorize", () => {
   });
 });
 
+declare class Feed {
+  static all(): string[];
+}
+
 describe("policyScope", () => {
   it("answers the relation of the model it is given, as the controller's does", () => {
     expectTypeOf(controller.policyScope(Post)).toEqualTypeOf<Relation<Post>>();
     expectTypeOf(Pundit.policyScope(user, Post)).toEqualTypeOf<Relation<Post> | null>();
     expectTypeOf(Pundit.policyScopeBang(user, Post)).toEqualTypeOf<Relation<Post>>();
+  });
+
+  it("answers what all returns for a class that is not a model", () => {
+    expectTypeOf(Pundit.policyScopeBang(user, Feed)).toEqualTypeOf<string[]>();
   });
 
   it("reads the model from a namespaced scope", () => {

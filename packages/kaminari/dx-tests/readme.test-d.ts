@@ -30,7 +30,7 @@ describe("a model's page scope", () => {
   });
 
   it("requires a number of rows", () => {
-    // @ts-expect-error Ruby raises ArgumentError: given 0, expected 1..2
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1)
     User.page(1).per();
   });
 });

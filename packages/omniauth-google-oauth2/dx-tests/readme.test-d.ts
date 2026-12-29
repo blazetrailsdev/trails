@@ -1,3 +1,4 @@
+import type { AuthHash } from "@blazetrails/omniauth/auth-hash";
 import { GoogleOauth2 } from "@blazetrails/omniauth-google-oauth2";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -8,7 +9,7 @@ describe("GoogleOauth2", () => {
     });
     expectTypeOf(strategy.callbackUrl()).toEqualTypeOf<string>();
     expectTypeOf(strategy.requestPhase()).toEqualTypeOf<Promise<unknown>>();
-    expectTypeOf(strategy.authHash()).resolves.not.toBeAny();
+    expectTypeOf(strategy.authHash()).toEqualTypeOf<Promise<AuthHash>>();
   });
 
   it("needs an app", () => {

@@ -68,6 +68,14 @@ function valueIsUnknown(type: ts.TypeNode | undefined): boolean {
   return isBareUnknown(type && ts.isFunctionTypeNode(type) ? type.type : type);
 }
 
+/** The object types written in a value's type, through parentheses and intersections. */
+function objectTypes(type: ts.TypeNode | undefined): ts.TypeLiteralNode[] {
+  if (type === undefined) return [];
+  if (ts.isParenthesizedTypeNode(type)) return objectTypes(type.type);
+  if (ts.isIntersectionTypeNode(type)) return type.types.flatMap(objectTypes);
+  return ts.isTypeLiteralNode(type) && type.members.length > 0 ? [type] : [];
+}
+
 function receiptsOf(node: ts.Node): string[] {
   return ts
     .getJSDocTags(node)
@@ -98,6 +106,26 @@ export function countUnknown(text: string, file = "index.d.ts"): UnknownCount {
     }
   }
 
+  /**
+   * An exported value. A ported Ruby module is an object, so its members count
+   * and not the object, down through `ClassMethods` and an intersection.
+   */
+  const addValue = (name: string, type: ts.TypeNode | undefined, node: ts.Node): void => {
+    const literals = objectTypes(type);
+    if (literals.length === 0) add(name, valueIsUnknown(type), node);
+    for (const { members: nodes } of literals) {
+      for (const member of nodes) {
+        if (!member.name) continue;
+        const memberName = `${name}.${member.name.getText(source)}`;
+        if (ts.isMethodSignature(member) || ts.isGetAccessorDeclaration(member)) {
+          add(memberName, isBareUnknown(member.type), member);
+        } else if (ts.isPropertySignature(member)) {
+          addValue(memberName, member.type, member);
+        }
+      }
+    }
+  };
+
   const typeMembers = (
     owner: string,
     nodes: readonly (ts.ClassElement | ts.TypeElement)[],
@@ -115,7 +143,8 @@ export function countUnknown(text: string, file = "index.d.ts"): UnknownCount {
       ) {
         add(name, isBareUnknown(node.type), node);
       } else if (ts.isPropertyDeclaration(node) || ts.isPropertySignature(node)) {
-        add(name, isClass ? valueIsUnknown(node.type) : isBareUnknown(node.type), node);
+        if (isClass) addValue(name, node.type, node);
+        else add(name, isBareUnknown(node.type), node);
       }
     }
   };
@@ -131,7 +160,7 @@ export function countUnknown(text: string, file = "index.d.ts"): UnknownCount {
         for (const declaration of node.declarationList.declarations) {
           const name = declaration.name.getText(source);
           if (isShipped(node, name)) {
-            add(`${scope}${name}`, valueIsUnknown(declaration.type), declaration);
+            addValue(`${scope}${name}`, declaration.type, declaration);
           }
         }
       } else if (ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node)) {
@@ -266,8 +295,31 @@ async function ageUnchanged(tree: string, ref: string, cwd: string): Promise<voi
 }
 
 /**
+ * The dependencies a manifest in `tree` declares that are not installed in
+ * `cwd`: those of a package or an import the branch removed.
+ */
+export async function uninstalled(tree: string, cwd: string): Promise<string[]> {
+  const dirs = (await fs.readdir(path.join(tree, "packages"))).map((name) => `packages/${name}`);
+  const missing: string[] = [];
+  for (const dir of ["", ...dirs.sort()]) {
+    const manifest = path.join(tree, dir, "package.json");
+    if (!(await exists(manifest))) continue;
+    const { dependencies, devDependencies } = JSON.parse(await fs.readFile(manifest, "utf8")) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
+      if (await exists(path.join(cwd, dir, "node_modules", name))) continue;
+      missing.push(`${dir || "."}: ${name}`);
+    }
+  }
+  return missing;
+}
+
+/**
  * Builds the declarations of `ref`, checked out in `tree`, from a copy of the
- * build in `cwd`.
+ * build in `cwd`. The base is installed from its own lockfile when it needs a
+ * dependency `cwd` no longer has; otherwise the links of `cwd` do.
  */
 async function buildAt(
   tree: string,
@@ -276,11 +328,22 @@ async function buildAt(
   cwd: string,
 ): Promise<void> {
   await ageUnchanged(tree, ref, cwd);
-  await fs.symlink(path.join(cwd, "node_modules"), path.join(tree, "node_modules"));
+  const install = (await uninstalled(tree, cwd)).length > 0;
+  if (install) {
+    await promisify(execFile)(
+      "pnpm",
+      ["install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"],
+      { cwd: tree, maxBuffer: 1 << 26 },
+    ).catch(({ stdout }: { stdout: string }) => {
+      throw new Error(`unknown-count gate: the base ref does not install:\n${stdout}`);
+    });
+  } else {
+    await fs.symlink(path.join(cwd, "node_modules"), path.join(tree, "node_modules"));
+  }
   const names = (await fs.readdir(path.join(tree, "packages"))).sort();
   for (const name of names) {
     const [from, to] = [path.join(cwd, "packages", name), path.join(tree, "packages", name)];
-    if (await exists(path.join(from, "node_modules"))) {
+    if (!install && (await exists(path.join(from, "node_modules")))) {
       await copyLinks(path.join(from, "node_modules"), path.join(to, "node_modules"));
     }
     for (const built of ["dist", "tsconfig.tsbuildinfo"]) {

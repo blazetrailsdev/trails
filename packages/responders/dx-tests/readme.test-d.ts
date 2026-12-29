@@ -7,8 +7,9 @@ describe("Responder", () => {
   it("answers what the request was", () => {
     expectTypeOf(responder.isGet()).toEqualTypeOf<boolean>();
     expectTypeOf(Responder.errorStatus).toEqualTypeOf<string | number>();
-    expectTypeOf(FlashResponder).not.toBeAny();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'to_sym' for nil
-    Responder.errorStatus = null;
+    expectTypeOf(FlashResponder.toHtml).returns.toEqualTypeOf<Promise<unknown>>();
+    expectTypeOf(FlashResponder.isSetFlashNow).returns.toEqualTypeOf<boolean>();
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 2..3)
+    new Responder();
   });
 });

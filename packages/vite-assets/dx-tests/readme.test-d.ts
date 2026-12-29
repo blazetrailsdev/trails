@@ -8,7 +8,7 @@ describe("ViteAssets", () => {
     expectTypeOf(ViteAssets.config()).toEqualTypeOf<Config>();
     expectTypeOf(ViteAssets.digest()).toEqualTypeOf<Promise<string>>();
     expectTypeOf(vite.manifest()).toEqualTypeOf<Manifest>();
-    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1+)
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1)
     ViteAssets.run();
   });
 });

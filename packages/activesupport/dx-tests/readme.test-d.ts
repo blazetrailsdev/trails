@@ -12,7 +12,7 @@ describe("core extensions", () => {
   it("answer their Ruby types", () => {
     expectTypeOf(isBlank(" ")).toEqualTypeOf<boolean>();
     expectTypeOf(underscore("ActiveModel")).toEqualTypeOf<string>();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'underscore' for an Integer
+    // @ts-expect-error Ruby raises TypeError: no implicit conversion of Integer into String
     underscore(1);
   });
 });

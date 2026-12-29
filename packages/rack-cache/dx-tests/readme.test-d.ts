@@ -10,8 +10,10 @@ describe("Context", () => {
         context.set("default_ttl", 60);
       },
     );
-    expectTypeOf(cache.call({})).resolves.items.not.toBeAny();
-    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1+)
+    expectTypeOf(cache.call({})).toEqualTypeOf<
+      Promise<[number, Record<string, string>, unknown]>
+    >();
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1..2)
     new Context();
   });
 });

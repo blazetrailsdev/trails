@@ -7,7 +7,7 @@ describe("Connection", () => {
     expectTypeOf(conn).toEqualTypeOf<(typeof PG.Connection)["prototype"]>();
     expectTypeOf(await conn.exec("SELECT 1")).toEqualTypeOf<Result>();
     expectTypeOf(PG.Connection.escapeString("a'b")).toEqualTypeOf<string>();
-    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1+)
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 2..4)
     await conn.exec();
   });
 });

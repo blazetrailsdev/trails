@@ -10,7 +10,7 @@ describe("EtOrbi", () => {
   });
 
   it("rejects a string to parse that is not one", () => {
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'split' for an Integer
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'index' for an Integer
     EtOrbi.parse(1);
   });
 });

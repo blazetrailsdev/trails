@@ -1,3 +1,4 @@
+import type { HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/actioncable/channel/base";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -20,7 +21,7 @@ declare const channel: ChatChannel;
 
 describe("Channel::Base", () => {
   it("reads the parameters of its subscription", () => {
-    expectTypeOf(channel.params).not.toBeAny();
+    expectTypeOf(channel.params).toEqualTypeOf<HashWithIndifferentAccess<unknown>>();
     // @ts-expect-error Ruby raises ArgumentError: missing keyword: :every
     ChatChannel.periodically(":ping");
   });

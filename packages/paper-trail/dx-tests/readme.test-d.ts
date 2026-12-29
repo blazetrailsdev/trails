@@ -10,7 +10,7 @@ describe("PaperTrail", () => {
 
   it("answers what its block does", () => {
     PaperTrail.request({ whodunnit: "importer", enabled: true }, async () => {});
-    // @ts-expect-error Ruby raises PaperTrail::Request::InvalidOption: Invalid option: who
+    // @ts-expect-error Ruby raises PaperTrail::InvalidOption: Invalid option: who
     PaperTrail.request({ who: "importer" }, async () => {});
   });
 });

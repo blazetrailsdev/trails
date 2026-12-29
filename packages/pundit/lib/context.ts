@@ -24,7 +24,9 @@ export type AuthorizedRecord<T> = T extends { then: unknown } ? Omit<T, "then"> 
 export type ResolvedScope<T> = T extends abstract new (...args: never) => infer Model
   ? Model extends Base
     ? Relation<Model>
-    : unknown
+    : T extends { all(this: T): infer Scope }
+      ? Scope
+      : unknown
   : T extends { all(this: T): infer Scope }
     ? Scope
     : T;

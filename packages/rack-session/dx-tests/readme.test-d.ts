@@ -10,7 +10,7 @@ describe("sessions", () => {
     expectTypeOf(new Pool(app, { expireAfter: 2592000 }).call({})).toEqualTypeOf<
       Promise<RackResponse>
     >();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'delete' for a String
+    // @ts-expect-error Ruby raises TypeError: no implicit conversion of Symbol into Integer
     new Cookie(app, "secret");
   });
 

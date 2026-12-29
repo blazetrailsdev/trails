@@ -1,3 +1,4 @@
+import type { AuthHash } from "@blazetrails/omniauth/auth-hash";
 import { SAML } from "@blazetrails/omniauth-saml";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -6,7 +7,7 @@ describe("SAML", () => {
     const strategy = new SAML(async () => [200, {}, []], { name: "x" });
     expectTypeOf(strategy.callbackUrl()).toEqualTypeOf<string>();
     expectTypeOf(strategy.requestPhase()).toEqualTypeOf<Promise<unknown>>();
-    expectTypeOf(strategy.authHash()).resolves.not.toBeAny();
+    expectTypeOf(strategy.authHash()).toEqualTypeOf<Promise<AuthHash>>();
   });
 
   it("needs an app", () => {

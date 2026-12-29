@@ -25,7 +25,7 @@ describe("Engine", () => {
   it("takes nil to restore the default cost", () => {
     Engine.cost = null;
     expectTypeOf(Engine.cost).toEqualTypeOf<number>();
-    // @ts-expect-error Ruby raises ArgumentError: comparison of String with 4 failed
-    Engine.generateSalt("12");
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'to_i' for an Array
+    Engine.generateSalt([12]);
   });
 });

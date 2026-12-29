@@ -12,7 +12,7 @@ describe("Recordset", () => {
     expectTypeOf(page.number()).toEqualTypeOf<number>();
     expectTypeOf(page.isLast()).toEqualTypeOf<Promise<boolean>>();
     expectTypeOf(recordset.pageCount()).toEqualTypeOf<Promise<number>>();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'order' for an Array
+    // @ts-expect-error page_count raises NoMethodError in Ruby: undefined method 'unscope' for an Array
     new Recordset([1, 2]);
   });
 });

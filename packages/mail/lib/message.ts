@@ -275,7 +275,7 @@ export class Message {
     return this.header().errors();
   }
 
-  bcc(): string | string[] | null;
+  bcc(): string | (string | null)[] | null;
   bcc(val: unknown): unknown;
   bcc(val: unknown = null): unknown {
     return this.default("bcc", val);
@@ -285,7 +285,7 @@ export class Message {
     this.header().set("bcc", val);
   }
 
-  cc(): string | string[] | null;
+  cc(): string | (string | null)[] | null;
   cc(val: unknown): unknown;
   cc(val: unknown = null): unknown {
     return this.default("cc", val);
@@ -359,7 +359,7 @@ export class Message {
     this.header().set("date", val);
   }
 
-  from(): string | string[] | null;
+  from(): string | (string | null)[] | null;
   from(val: unknown): unknown;
   from(val: unknown = null): unknown {
     return this.default("from", val);
@@ -385,7 +385,7 @@ export class Message {
     this.header().set("keywords", val);
   }
 
-  messageId(): string | string[] | null;
+  messageId(): string | (string | null)[] | null;
   messageId(val: unknown): unknown;
   messageId(val: unknown = null): unknown {
     return this.default("message_id", val);
@@ -411,7 +411,7 @@ export class Message {
     this.header().set("references", val);
   }
 
-  replyTo(): string | string[] | null;
+  replyTo(): string | (string | null)[] | null;
   replyTo(val: unknown): unknown;
   replyTo(val: unknown = null): unknown {
     return this.default("reply_to", val);
@@ -503,7 +503,7 @@ export class Message {
     this.header().set("subject", val);
   }
 
-  to(): string | string[] | null;
+  to(): string | (string | null)[] | null;
   to(val: unknown): unknown;
   to(val: unknown = null): unknown {
     return this.default("to", val);

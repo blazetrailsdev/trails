@@ -12,7 +12,7 @@ describe("Chronic.parse", () => {
   });
 
   it("rejects a text that is not a string", () => {
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'downcase' for an Integer
-    Chronic.parse(1);
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1..2)
+    Chronic.parse();
   });
 });

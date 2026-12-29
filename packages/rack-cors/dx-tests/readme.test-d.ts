@@ -15,7 +15,7 @@ describe("Cors", () => {
     );
     expectTypeOf(cors.call({})).toEqualTypeOf<Promise<RackResponse>>();
     expectTypeOf(cors.isDebug()).toEqualTypeOf<boolean>();
-    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1+)
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1..2)
     new Cors();
   });
 });

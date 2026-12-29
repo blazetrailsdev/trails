@@ -1,5 +1,8 @@
+import * as fs from "fs/promises";
+import * as os from "os";
+import * as path from "path";
 import { describe, expect, it } from "vitest";
-import { countUnknown, unknownExceedances } from "../lib/unknown-count.js";
+import { countUnknown, uninstalled, unknownExceedances } from "../lib/unknown-count.js";
 
 const unknown = (text: string): string[] => countUnknown(text).unknown;
 
@@ -35,6 +38,36 @@ describe("countUnknown", () => {
         export interface I { p: unknown; m(): unknown; block?: () => unknown }
       `),
     ).toEqual(["A#p", "A#g", "A#m", "A.m", "A#f", "I#p", "I#m"]);
+  });
+
+  it("counts the members of a ported module, not the object", () => {
+    const { members, unknown } = countUnknown(`
+      export declare const Helpers: {
+        a(): unknown;
+        b: () => unknown;
+        c: unknown;
+        d(value: unknown): string;
+        get e(): unknown;
+        ClassMethods: { f(): Promise<unknown>; };
+        /** @returnsUnknown PERMANENT */
+        g(): unknown;
+      };
+      export declare const Mixed: ({ h(): unknown; }) & typeof Helpers;
+      export declare class A { static Shared: { i(): unknown; }; }
+      export declare const Empty: {};
+    `);
+    expect([members, unknown]).toEqual([
+      10,
+      [
+        "Helpers.a",
+        "Helpers.b",
+        "Helpers.c",
+        "Helpers.e",
+        "Helpers.ClassMethods.f",
+        "Mixed.h",
+        "A.Shared.i",
+      ],
+    ]);
   });
 
   it("does not count parameters, type arguments or a setter", () => {
@@ -99,5 +132,26 @@ describe("unknownExceedances", () => {
     expect(unknownExceedances(new Map([["old", one]]), new Map([["new", one]]), renamed)).toEqual(
       [],
     );
+  });
+});
+
+describe("uninstalled", () => {
+  it("names a dependency of the base that the branch dropped, a removed package's included", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "uninstalled-"));
+    const [tree, cwd] = [path.join(root, "base"), path.join(root, "branch")];
+    const manifest = async (dir: string, dependencies: Record<string, string>): Promise<void> => {
+      await fs.mkdir(path.join(tree, dir), { recursive: true });
+      await fs.writeFile(path.join(tree, dir, "package.json"), JSON.stringify({ dependencies }));
+    };
+    try {
+      await manifest("packages/a", { kept: "1", dropped: "1" });
+      await manifest("packages/gone", { kept: "1" });
+      await manifest(".", { kept: "1" });
+      await fs.mkdir(path.join(cwd, "node_modules/kept"), { recursive: true });
+      await fs.mkdir(path.join(cwd, "packages/a/node_modules/kept"), { recursive: true });
+      expect(await uninstalled(tree, cwd)).toEqual(["packages/a: dropped", "packages/gone: kept"]);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 });

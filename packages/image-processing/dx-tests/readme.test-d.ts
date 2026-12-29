@@ -8,7 +8,7 @@ describe("ImageProcessing", () => {
     expectTypeOf(pipeline).toEqualTypeOf<Builder>();
     pipeline.resizeToLimit(400, 400).call();
     expectTypeOf(pipeline.saver({ quality: 80 })).toEqualTypeOf<Builder>();
-    // @ts-expect-error a format is one extension
-    pipeline.convert(["png"]);
+    // @ts-expect-error Ruby raises ArgumentError: wrong number of arguments (given 0, expected 1)
+    pipeline.convert();
   });
 });

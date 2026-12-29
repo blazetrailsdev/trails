@@ -11,7 +11,7 @@ describe("Timezone", () => {
     expectTypeOf(tz.now()).toMatchTypeOf<Time>();
     expectTypeOf(tz.currentPeriod().isDst()).toEqualTypeOf<boolean>();
     expectTypeOf(TZInfo.Timezone.all()).toEqualTypeOf<Timezone[]>();
-    // @ts-expect-error Ruby raises TZInfo::InvalidTimezoneIdentifier
+    // @ts-expect-error Ruby raises TZInfo::InvalidTimezoneIdentifier: Invalid identifier: 1
     TZInfo.Timezone.get(1);
   });
 });

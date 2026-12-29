@@ -46,6 +46,7 @@ export class Handler {
     }
   }
 
+  /** @returnsUnknown PERMANENT */
   static async get(name: string | null | undefined): Promise<unknown> {
     if (name == null) return null;
 

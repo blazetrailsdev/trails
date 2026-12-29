@@ -11,6 +11,17 @@ describe("TestPragmas", () => {
   class DatabaseTracker extends SQLite3.Database {
     testStatements: string[] = [];
 
+    override execute(sql: string, bindVars?: unknown): Promise<readonly unknown[]>;
+    override execute(
+      sql: string,
+      bindVars: unknown,
+      block: (row: unknown) => unknown,
+    ): Promise<void>;
+    override execute(
+      sql: string,
+      bindVars?: unknown,
+      block?: (row: unknown) => unknown,
+    ): Promise<readonly unknown[] | void>;
     override execute(sql: string, bindVars: unknown = [], block?: (row: unknown) => unknown) {
       this.testStatements.push(sql);
       return super.execute(sql, bindVars, block);

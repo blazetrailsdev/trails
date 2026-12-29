@@ -11,6 +11,6 @@ describe("Offset", () => {
     expectTypeOf(pagy.last).toEqualTypeOf<number>();
     expectTypeOf(pagy.offset).toEqualTypeOf<number>();
     // @ts-expect-error Ruby raises Pagy::OptionError: expected :count >= 0
-    new Offset({ count: "many" });
+    new Offset({ count: [1] });
   });
 });

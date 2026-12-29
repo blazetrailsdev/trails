@@ -14,7 +14,7 @@ describe("Sanitize", () => {
   });
 
   it("rejects a config that is not a hash", () => {
-    // @ts-expect-error Ruby raises TypeError: no implicit conversion of String into Hash
+    // @ts-expect-error Ruby raises ArgumentError: other_config must be a Hash
     Sanitize.fragment("<b>a</b>", "relaxed");
   });
 });

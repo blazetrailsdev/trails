@@ -10,7 +10,7 @@ describe("I18n", () => {
 
   it("answers what its block does", () => {
     expectTypeOf(I18n.withLocale("de", () => 1)).toEqualTypeOf<number>();
-    // @ts-expect-error Ruby raises NoMethodError: undefined method 'to_sym' for an Integer
+    // @ts-expect-error Ruby raises I18n::InvalidLocale: 1 is not a valid locale
     I18n.withLocale(1, () => 1);
   });
 });
