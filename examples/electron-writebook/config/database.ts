@@ -1,4 +1,8 @@
-const defaults = { adapter: "node-sqlite", maxConnections: 1, timeout: 5000 };
+const defaults = {
+  adapter: "node-sqlite",
+  maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 10),
+  timeout: 5000,
+};
 
 export default {
   development: { ...defaults, database: "storage/development.sqlite3" },

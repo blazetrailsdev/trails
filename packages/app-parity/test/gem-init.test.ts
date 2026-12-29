@@ -31,11 +31,13 @@ const FAR = {
   "far/far.gemspec": "",
   "far/lib/far.rb": "module Far; def self.go = 1; class Base; def initialize(a) = 1; end; end",
   "far/lib/far/car.rb":
-    "class Far::Car < Far::Base\n  class NotImplementedError < ::NotImplementedError; end\n  class TimeoutError < ::Timeout::Error; end\n  def self.new = 1\n  def initialize = 1\nend",
+    "class Far::Car < Far::Base\n  class NotImplementedError < ::NotImplementedError; end\n  class TimeoutError < ::Timeout::Error; end\n  class Late < RuntimeError; end\n  def self.new = 1\n  def initialize = 1\nend",
   "far/lib/far/van.rb": "class Far::Van::Car < Far::Car; end",
   "far/lib/generators/far/templates/a.rb": "class Post; end",
   "far/test/car_test.rb":
     'class CarTest < Test\n  test "a \\"b\\"\\r" do; end\nend\nclass VanTest < Test\n  def test_goes_far; end\nend',
+  "far/test/bus_test.rb":
+    'describe Far do; it "stops" do; end; describe "a bus" do; it("goes") { }; end; end',
   "far/test/test_van.rb": "class TestVan < Test; def test_x = 1; end",
 };
 
@@ -196,7 +198,7 @@ describe.runIf(hasRuby)("gem init", () => {
     lines.length = 0;
     expect(await gem([at("packages/far")])).toBe(0);
     expect(lines[0]).toBe(`far ${sha} api: 4/4 (100.0%), 2/2 files ported, 0 excluded`);
-    expect(lines[1]).toContain("tests: 0/3 (0.0%), 2/2 files ported, 3 of the rest skipped");
+    expect(lines[1]).toContain("tests: 0/5 (0.0%), 3/3 files ported, 5 of the rest skipped");
   });
 
   it("finds the app's config from inside the package", async () => {
@@ -228,7 +230,14 @@ describe.runIf(hasRuby)("gem init", () => {
     expect(await read("packages/far/test/car.test.ts")).toBe(
       'import { describe, it } from "vitest";\n\ndescribe("CarTest", () => {\n  it.skip("a \\"b\\"\\r", () => {});\n});\n\ndescribe("VanTest", () => {\n  it.skip("goes far", () => {});\n});\n',
     );
-    expect(await readdir(at("packages/far/test"))).toEqual(["car.test.ts", "van.test.ts"]);
+    expect(await readdir(at("packages/far/test"))).toEqual([
+      "bus.test.ts",
+      "car.test.ts",
+      "van.test.ts",
+    ]);
+    expect(await read("packages/far/test/bus.test.ts")).toBe(
+      'import { describe, it } from "vitest";\n\ndescribe("Far", () => {\n  describe("a bus", () => {\n    it.skip("goes", () => {});\n  });\n\n  it.skip("stops", () => {});\n});\n',
+    );
 
     const edited = Object.fromEntries(
       ["package.json", "parity.config.ts", "tsconfig.json", "lib/far.ts", "test/car.test.ts"].map(

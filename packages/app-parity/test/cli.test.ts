@@ -1801,10 +1801,11 @@ end`,
     ]);
   });
 
-  const helpersOf = async (routes: string, names: string) => {
+  const helpersOf = async (routes: string, names: string, inflections = "") => {
     const paths = names.replace(/\w+/g, "$&_path,");
     const { controllers } = await readinessOf({
       "rails/config/routes.rb": `Rails.application.routes.draw do\n${routes}\nend`,
+      "rails/config/initializers/inflections.rb": inflections,
       "rails/app/controllers/rooms_controller.rb": `class RoomsController < ActionController::Base\n  def show = [${paths}]\nend`,
     });
     vi.restoreAllMocks();
@@ -1827,6 +1828,29 @@ end`,
   namespace(:admin) { mount Sidekiq::Web => "/sidekiq"; mount Jobs, at: "/jobs", as: "jobs" }
   scope("/v1", as: :v1) { mount Sidekiq::Web => "/sidekiq" }
   resources(:rooms, only: []) { mount Sidekiq::Web => "/s"; mount Jobs, at: "/q", as: :queue, on: :member; mount Jobs, at: "/j", on: :collection }`;
+    expect(await helpersOf(routes, `${known} ${unknown}`)).toBe(unknown);
+  });
+
+  it("names a mounted app's helper with the app's acronyms", async () => {
+    const inflections = `ActiveSupport::Inflector.inflections(:en) do |inflect|
+  inflect.acronym "GraphQL"
+  inflect.acronym "API"
+  inflect.acronym "Html"
+  inflect.acronym "HTML"
+end
+ActiveSupport::Inflector.inflections(:fr) { |inflect| inflect.acronym "McDonald" }`;
+    const routes = `mount GraphQLApp => "/graphql"; mount Admin::API => "/api"; mount MyHTMLGraphQL, at: "/m"
+  mount RACK_APP => "/rack"; mount McDonaldApp => "/mc"`;
+    const known = "graphql_app admin_api my_html_graphql mc_donald_app";
+    const unknown = "graph_ql_app my_html_graph_ql rack_app mcdonald_app";
+    expect(await helpersOf(routes, `${known} ${unknown}`, inflections)).toBe(unknown);
+  });
+
+  it("names the helpers of a nesting that mixes shallow: true and false", async () => {
+    const routes = `resources(:as, shallow: true) { resources(:bs, shallow: false) { resources :cs, shallow: true } }
+  resources(:ds, shallow: true) { resources(:es, shallow: false) { resources :fs } }`;
+    const known = "b_cs new_b_c c a_bs new_a_b a_b d_e_fs d_e_f d_e";
+    const unknown = "a_b_cs new_a_b_c b e_fs f e";
     expect(await helpersOf(routes, `${known} ${unknown}`)).toBe(unknown);
   });
 

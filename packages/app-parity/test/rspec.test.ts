@@ -84,7 +84,7 @@ describe.runIf(hasRuby)("an RSpec app", () => {
         ([file, { tests }]) => `${file}: ${tests.length}`,
       );
     expect(await counts("minitest")).toEqual([
-      "spec/models/book_spec.rb: 0",
+      "spec/models/book_spec.rb: 3",
       "spec/support/shared.rb: 0",
       "test/models/page_test.rb: 1",
     ]);
@@ -124,6 +124,81 @@ describe.runIf(hasRuby)("an RSpec app", () => {
     it.todo("keeps the slug of a published book");
   });
   it.todo("has a title");
+`);
+  });
+});
+
+describe.runIf(hasRuby)("a Minitest app that uses describe and it", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const BOOK = "test/models/book_test.rb";
+  const specApp = (tests: LevelsConfig["tests"] = {}, port = "port"): App => ({
+    ...appWith(tests),
+    rubyRoot: path.join(FIXTURES, "../minitest/rails"),
+    tsRoot: path.join(FIXTURES, "../minitest", port),
+  });
+
+  it("names each example by its nesting, and reads the other styles beside it", async () => {
+    const files = await extractRuby(specApp());
+    expect(files[BOOK].tests.map(({ name, line }) => `${line} ${name}`)).toEqual([
+      "6 Book has a title",
+      "13 Book #publish is published",
+      "14 Book #publish it says when",
+      "17 Book #publish publishes a #{state} book",
+      "21 Book #publish #{_([ 1 ].map …).must_equal [ 1 ]}",
+      "23 keeps its slug",
+      "28 is sold",
+      "31 is lent",
+      "33 BookTest is read",
+      "36 is hidden",
+      "39 BookTest a draft is published",
+    ]);
+    expect(files["test/support/shared.rb"].tests.map(({ name }) => name)).toEqual(["shared"]);
+  });
+
+  it("matches an example by its nesting, and any other test by its title", async () => {
+    expect((await run(specApp())).slice(3)).toEqual([
+      `  ${BOOK} → test/models/book.test.ts: 5/11`,
+      `      - Book #publish is published (${BOOK}:13) [skipped]`,
+      `      - Book #publish it says when (${BOOK}:14)`,
+      `      - Book #publish #{_([ 1 ].map …).must_equal [ 1 ]} (${BOOK}:21) [interpolated]`,
+      `      - BookTest is read (${BOOK}:33)`,
+      `      - is hidden (${BOOK}:36)`,
+      `      - BookTest a draft is published (${BOOK}:39)`,
+      "  test/models/book.test.ts: 1 test(s) with no Rails counterpart",
+      "      + booktest is published",
+      "  test/support/shared.rb → (no TS file): 0/1",
+      "      - shared (test/support/shared.rb:3)",
+    ]);
+    const leaf = await run(specApp({ nameJoin: "leaf" }));
+    expect(leaf).toContain(`  ${BOOK} → test/models/book.test.ts: 7/11`);
+    expect(leaf).not.toContainEqual(expect.stringContaining("with no Rails counterpart"));
+  });
+
+  it("scaffolds both styles in their groups", async () => {
+    const app = specApp({}, "none");
+    const files = await scaffoldFiles(app, await extractRuby(app));
+    expect(files["test/models/book.test.ts"]).toBe(`import { describe, it } from "vitest";
+
+describe("Book", () => {
+  it.todo("has a title");
+  describe("#publish", () => {
+    it.todo("is published");
+    it.todo("it says when");
+    it.todo("publishes a #{state} book");
+    it.todo("#{_([ 1 ].map …).must_equal [ 1 ]}");
+    it.todo("keeps its slug");
+  });
+});
+describe("BookTest", () => {
+  it.todo("is sold");
+  it.todo("is lent");
+  it.todo("is read");
+  describe("a draft", () => {
+    it.todo("is hidden");
+    it.todo("is published");
+  });
+});
 `);
   });
 });

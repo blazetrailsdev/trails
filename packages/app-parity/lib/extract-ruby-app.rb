@@ -162,7 +162,37 @@ class MacroCall
   def indexed(labels) = labels.is_a?(Array) && labels.none?(NON_LITERAL) ? labels.to_h { |label| [label.to_s, label] } : NON_LITERAL
 end
 
+module Titles
+  private
+
+  def title(args)
+    first, *rest = args.reject { |arg| arg.is_a?(Prism::KeywordHashNode) || arg.is_a?(Prism::HashNode) }
+    parts = [first, *rest.grep_v(Prism::SymbolNode)].compact.map { |arg| title_of(arg) }
+    { name: parts.map { |part| part[:name] }.join(" "), interpolated: parts.any? { |part| part[:interpolated] } }
+  end
+
+  def title_of(node)
+    case node
+    when Prism::StringNode, Prism::SymbolNode then { name: node.unescaped, interpolated: false }
+    when Prism::ConstantReadNode, Prism::ConstantPathNode then { name: node.slice, interpolated: false }
+    when Prism::EmbeddedStatementsNode then code(node.statements)
+    when Prism::InterpolatedStringNode
+      parts = node.parts.map { |part| title_of(part) }
+      { name: parts.map { |part| part[:name] }.join, interpolated: parts.any? { |part| part[:interpolated] } }
+    else code(node)
+    end
+  end
+
+  def code(node) = interpolation(node&.slice.to_s)
+
+  def interpolation(source)
+    { name: "\#{#{source.sub(/\{.*\}/m, "…").delete("{}").split.join(" ")}}", interpolated: true }
+  end
+end
+
 class AppVisitor < Prism::Visitor
+  include Titles
+
   CONDITIONS = %w[only except if unless wait attempts queue priority jitter report every].freeze
   STREAMS = %i[stream_from stream_for stream_or_reject_for].freeze
   PARAMS_READERS = %i[require fetch dig [] expect].freeze
@@ -191,6 +221,7 @@ class AppVisitor < Prism::Visitor
     @visibility = :public
     @methods = []
     @tests = []
+    @described = nil
     @filters = []
     @permits = []
     @paths = {}
@@ -222,7 +253,7 @@ class AppVisitor < Prism::Visitor
       action = @in_class && !singleton && @visibility == :public && node.name != :initialize
       @methods << { owner: @owners.join("::"), name: node.name.to_s, singleton:, action:, line: node.location.start_line, params: params_of(node.parameters) }
     end
-    without_macros { with_paths({}) { super } }
+    without_macros { with_paths({}) { with_described(nil) { super } } }
   end
 
   def visit_call_node(node)
@@ -248,8 +279,18 @@ class AppVisitor < Prism::Visitor
   private
 
   def add_test(name, node, **rest)
-    path = [@owners.last&.split("::")&.last, name].compact
+    path = [*(@described&.map { |title| title[:name] } || @owners.last&.split("::")&.last), name]
     @tests << { name:, line: node.location.start_line, path:, **rest }
+  end
+
+  def add_example(node, title) = @tests << { **title, line: node.location.start_line, groups: @described }
+
+  def with_described(titles)
+    saved = @described
+    @described = titles
+    yield
+  ensure
+    @described = saved
   end
 
   def fold_class_methods
@@ -310,6 +351,11 @@ class AppVisitor < Prism::Visitor
         when Prism::InterpolatedStringNode
           add_test(first.slice[1...-1], node, interpolated: true)
         end
+      when :describe
+        return with_described([*@described, title(args)]) { yield } if @test_file && node.block.is_a?(Prism::BlockNode)
+      when :it, :specify
+        block = node.block if node.block.is_a?(Prism::BlockNode)
+        add_example(node, args.empty? ? code(block.body) : title(args.take(1))) if @test_file && @described && (block || args.any?)
       when :scope
         if first.is_a?(Prism::SymbolNode) && @level != "routes"
           @methods << { owner: @owners.join("::"), name: first.unescaped, singleton: true, scope: true, line: node.location.start_line }
@@ -373,7 +419,8 @@ class AppVisitor < Prism::Visitor
     @in_class = in_class
     @declaring = @model_file || (!in_class && !@test_file)
     @models[@owners.join("::")] ||= [] if @declaring
-    with_visibility(:public) { yield }
+    described = [{ name: @owners.last.split("::").last, interpolated: false }] if in_class
+    with_visibility(:public) { with_described(described) { yield } }
   ensure
     @singleton, @in_class, @declaring = saved
     @owners.pop
@@ -805,6 +852,8 @@ class ConfigVisitor < Prism::Visitor
 end
 
 class SpecVisitor < Prism::Visitor
+  include Titles
+
   GROUPS = %i[
     describe context feature example_group fdescribe fcontext ffeature xdescribe xcontext xfeature
   ].freeze
@@ -880,30 +929,6 @@ class SpecVisitor < Prism::Visitor
       add(node, interpolation("#{node.name} #{title[:name]}"), includes: title[:interpolated] ? nil : title[:name], context: is_context)
       visit(block)
     end
-  end
-
-  def title(args)
-    first, *rest = args.reject { |arg| arg.is_a?(Prism::KeywordHashNode) || arg.is_a?(Prism::HashNode) }
-    parts = [first, *rest.grep_v(Prism::SymbolNode)].compact.map { |arg| title_of(arg) }
-    { name: parts.map { |part| part[:name] }.join(" "), interpolated: parts.any? { |part| part[:interpolated] } }
-  end
-
-  def title_of(node)
-    case node
-    when Prism::StringNode, Prism::SymbolNode then { name: node.unescaped, interpolated: false }
-    when Prism::ConstantReadNode, Prism::ConstantPathNode then { name: node.slice, interpolated: false }
-    when Prism::EmbeddedStatementsNode then code(node.statements)
-    when Prism::InterpolatedStringNode
-      parts = node.parts.map { |part| title_of(part) }
-      { name: parts.map { |part| part[:name] }.join, interpolated: parts.any? { |part| part[:interpolated] } }
-    else code(node)
-    end
-  end
-
-  def code(node) = interpolation(node&.slice.to_s)
-
-  def interpolation(source)
-    { name: "\#{#{source.sub(/\{.*\}/m, "…").delete("{}").split.join(" ")}}", interpolated: true }
   end
 end
 
