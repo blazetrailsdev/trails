@@ -1,12 +1,15 @@
+import { mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import net, { createServer as createNetServer, type Socket as NetSocket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Errno, SystemCallError } from "../../lib/errno.js";
 import { Hash } from "../../lib/hash.js";
 import { OpenSSL } from "../../lib/openssl.js";
-import { Socket, SocketError, TCPSocket } from "../../lib/socket.js";
+import { type BasicSocket, Socket, SocketError, TCPSocket, UNIXSocket } from "../../lib/socket.js";
 import { HTTPS, URI } from "../../lib/uri.js";
 import { Net } from "../../lib/net/protocol.js";
 import "../../lib/net/http.js";
@@ -400,15 +403,20 @@ describe("Net::HTTP", () => {
   });
 
   describe("a connection reset between connect(2) and its first read", () => {
-    async function listenAndReset(): Promise<number> {
-      const server = createNetServer();
-      const port = await listen(server);
+    function resetOnConnect(server: ReturnType<typeof createNetServer>): void {
       const connect = net.connect;
       vi.spyOn(net, "connect").mockImplementationOnce(((options: net.NetConnectOpts) => {
         const io = connect(options);
-        io.once("connectionAttempt", () => process.nextTick(() => server.close()));
+        if ("path" in options) server.close();
+        else io.once("connectionAttempt", () => process.nextTick(() => server.close()));
         return io;
       }) as typeof net.connect);
+    }
+
+    async function listenAndReset(): Promise<number> {
+      const server = createNetServer();
+      const port = await listen(server);
+      resetOnConnect(server);
       return port;
     }
 
@@ -426,27 +434,57 @@ describe("Net::HTTP", () => {
       ).rejects.toBeInstanceOf(Errno.ECONNRESET);
     });
 
-    it("fails the TLS handshake", async () => {
+    it("raises Errno::ECONNRESET from the TLS handshake", async () => {
       const port = await listenAndReset();
       const error = await Net.HTTP.start("127.0.0.1", port, { useSsl: true }, () => null).catch(
         (e: unknown) => e,
       );
-      expect((error as Error).message).toContain("ECONNRESET");
+      expect(error).toBeInstanceOf(Errno.ECONNRESET);
       expect((error as Error).message).not.toContain("Failed to open TCP connection");
     });
 
-    it("leaves TCPSocket.open and Socket.tcp with an open socket", async () => {
+    it("leaves TCPSocket.open with an open socket", async () => {
       const socket = await TCPSocket.open("127.0.0.1", await listenAndReset());
       expect(socket.isClosed()).toBe(false);
       socket.close();
+    });
 
+    it.each<[string, (sock: BasicSocket) => unknown, unknown]>([
+      ["read", (sock) => sock.read(), new Uint8Array(0)],
+      ["read with a length", (sock) => sock.read(1), null],
+      ["readBlocking", (sock) => sock.readBlocking(1), null],
+      ["read_nonblock", (sock) => sock.readNonblock(1), "EOFError"],
+      [
+        "read_nonblock without exceptions",
+        (sock) => sock.readNonblock(1, null, { exception: false }),
+        null,
+      ],
+      ["eof?", (sock) => sock.isEof(), true],
+      ["write", (sock) => sock.write("x"), "Errno::EPIPE"],
+      ["write_nonblock", (sock) => sock.writeNonblock("x"), "Errno::EPIPE"],
+      [
+        "start_ssl",
+        (sock) => sock.startSsl({ sslHostAddress: null, verifyPeer: false, verifyHostname: false }),
+        "Errno::EPIPE",
+      ],
+    ])("is raised once by %s on a Socket.tcp socket", async (_name, call, after) => {
       const sock = await Socket.tcp("127.0.0.1", await listenAndReset());
-      expect(sock.isClosed()).toBe(false);
       expect(await sock.waitReadable(1)).toBe(sock);
-      expect(() => sock.writeNonblock("x")).toThrow(Errno.ECONNRESET);
-      await expect(
-        sock.startSsl({ sslHostAddress: null, verifyPeer: false, verifyHostname: false }),
-      ).rejects.toBeInstanceOf(Errno.ECONNRESET);
+      expect(sock.read(0)).toEqual(new Uint8Array(0));
+      expect(sock.write("")).toBe(0);
+      const attempt = async (): Promise<unknown> => call(sock);
+      await expect(attempt()).rejects.toBeInstanceOf(Errno.ECONNRESET);
+      expect(await attempt().catch((e: Error) => e.name)).toEqual(after);
+      sock.close();
+    });
+
+    it("is raised by the first read of a UNIXSocket", async () => {
+      const path = join(mkdtempSync(join(tmpdir(), "rc-reset-")), "s.sock");
+      const server = createNetServer();
+      await new Promise<void>((resolve) => server.listen(path, resolve));
+      resetOnConnect(server);
+      const sock = await UNIXSocket.new(path);
+      expect(() => sock.read(1)).toThrow(Errno.ECONNRESET);
       sock.close();
     });
   });

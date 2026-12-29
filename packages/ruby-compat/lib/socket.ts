@@ -44,6 +44,7 @@ export class BasicSocket extends IO {
   private _waiting: (() => void)[] = [];
   private _peerGone = false;
   private _hostError: Error | null = null;
+  private _hostErrorRaised = false;
   private _writeWaiting: (() => void)[] = [];
   private _handshake: Promise<unknown> | null = null;
   private readonly _keepAlive: {
@@ -107,6 +108,20 @@ export class BasicSocket extends IO {
 
   private readonly _onDrain = (): void => this._wakeWriters();
 
+  private _checkRead(): void {
+    if (this._hostError === null || this._hostErrorRaised) return;
+    if ((this._hostError as { code?: unknown }).code === "EPIPE") return;
+    this._hostErrorRaised = true;
+    throw this._hostError;
+  }
+
+  private _checkWrite(): void {
+    if (this._hostError === null) return;
+    if (this._hostErrorRaised) throw new Errno.EPIPE();
+    this._hostErrorRaised = true;
+    throw this._hostError;
+  }
+
   /**
    * `IO#read` (`vendor/ruby/v3.3.11/io.c:3731` `io_read`) over the bytes
    * delivered so far. With no length it answers all of them, an empty
@@ -126,6 +141,7 @@ export class BasicSocket extends IO {
   override read(length: number | null, str?: Uint8Array | null): string | Uint8Array | null;
   override read(length?: number | null, str?: Uint8Array | null): string | Uint8Array | null {
     if (this._closed || this._readClosed) throw new IOError("closed stream");
+    if (this._rbufLength === 0 && length !== 0) this._checkRead();
     if (length == null) length = this._rbufLength;
     else if (this._rbufLength === 0 && length > 0 && this._eof) {
       if (str) str.fill(0);
@@ -157,6 +173,7 @@ export class BasicSocket extends IO {
     ) {
       await new Promise<void>((resolve) => this._waiting.push(resolve));
     }
+    if (length == null || this._rbufLength < length) this._checkRead();
     return this.read(length ?? null, str);
   }
 
@@ -179,6 +196,7 @@ export class BasicSocket extends IO {
     if (this._closed || this._readClosed) throw new IOError("closed stream");
     if (len === 0) return new Uint8Array(0);
     if (this._rbufLength === 0) {
+      this._checkRead();
       if (!this._eof) {
         if (!exception) return "wait_readable";
         throw new IO.EAGAINWaitReadable("read would block");
@@ -285,7 +303,7 @@ export class BasicSocket extends IO {
     if (adapter.startTls === undefined) {
       throw new NotImplementedError("the HTTP adapter has no TLS");
     }
-    if (this._hostError !== null) throw this._hostError;
+    this._checkWrite();
     this._bind("removeListener");
     const { io, secure } = adapter.startTls(this._socket, options);
     this._socket = io;
@@ -317,6 +335,7 @@ export class BasicSocket extends IO {
    */
   isEof(): boolean {
     if (this._closed || this._readClosed) throw new IOError("closed stream");
+    if (this._rbufLength === 0) this._checkRead();
     return this._eof && this._rbufLength === 0;
   }
 
@@ -329,6 +348,8 @@ export class BasicSocket extends IO {
   override write(string: string | Uint8Array): number {
     if (this._closed || this._writeClosed) throw new IOError("closed stream");
     const buffer = typeof string === "string" ? new TextEncoder().encode(string) : string;
+    if (buffer.length === 0) return 0;
+    this._checkWrite();
     this._socket.write(buffer);
     return buffer.length;
   }
@@ -361,7 +382,10 @@ export class BasicSocket extends IO {
       throw new ArgumentError(`expected true or false as exception: ${rbInspect(exception)}`);
     }
     if (this._closed || this._writeClosed) throw new IOError("closed stream");
-    if (this._peerGone) throw this._hostError ?? new Errno.EPIPE();
+    if (this._peerGone) {
+      this._checkWrite();
+      throw new Errno.EPIPE();
+    }
     const bytes = typeof str === "string" ? new TextEncoder().encode(str) : str;
     if (bytes.length === 0) return 0;
     const room = this._socket.writableHighWaterMark - this._socket.writableLength;
