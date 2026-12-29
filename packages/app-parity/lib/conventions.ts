@@ -165,6 +165,7 @@ export const ALREADY_PREDICATE_PREFIXES = [
   "responds",
   "allows",
   "uses",
+  "may",
 ];
 
 const ALREADY_PREDICATE_RE = new RegExp(`^(${ALREADY_PREDICATE_PREFIXES.join("|")})`);

@@ -2233,6 +2233,24 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "aasm",
+    origin: {
+      type: "git",
+      url: "https://github.com/aasm/aasm.git",
+      ref: "v6.0.0",
+    },
+    packages: [
+      {
+        name: "aasm",
+        libPath: "lib/aasm",
+        libEntryFile: "lib/aasm.rb",
+        extraLibPaths: ["lib/./generators"],
+        testPath: "spec",
+        extraTestPaths: ["test"],
+      },
+    ],
+  },
+  {
     name: "discard",
     origin: {
       type: "git",

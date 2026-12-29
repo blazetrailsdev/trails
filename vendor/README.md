@@ -320,6 +320,13 @@ same names, and `state-machines-rspec` (**`v0.6.0`**) by `packages/vitest-matche
 RFC 0420 ports `strong_migrations` (**3.0.0**) to `packages/strong-migrations`. Its one
 runtime dependency is `activerecord`, which is `packages/activerecord`.
 
+## `vendor/aasm/` — the aasm anchor
+
+RFC 0461 ports `aasm` (**6.0.0**) to `packages/aasm`, less its Sequel, Mongoid, Dynamoid,
+NoBrainer, Redis and RubyMotion files. Its one runtime dependency is `concurrent-ruby`, whose
+`Concurrent::Map` is in `packages/ruby-compat`. Its suite is RSpec under `spec/`, with one
+Minitest file under `test/`. It is cloned from git because the `.gem` ships neither.
+
 ## `vendor/discard/` — the discard anchor
 
 `packages/discard` ports `discard` (**2.0.0**) whole. Its one runtime dependency is

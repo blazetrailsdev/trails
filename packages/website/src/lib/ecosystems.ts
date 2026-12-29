@@ -128,6 +128,7 @@ export const ECOSYSTEMS: readonly {
       "kaminari",
       "geared-pagination",
       "pundit",
+      "aasm",
       "discard",
       "flipper",
       "web-push",

@@ -1512,6 +1512,7 @@ export function rbCallSuper(receiver: object, method: AnyFunction, ...args: unkn
   if (next === undefined) {
     const name = (entry ?? superSlots.get(method))?.key ?? method.name.replace(/^[gs]et /, "");
     if (Object.hasOwn(Kernel, name)) next = Reflect.get(Kernel, name);
+    else if (method.name === `[${inherited.description}]`) return null;
     else {
       const { methodMissing } = receiver as Partial<KernelModule>;
       if (typeof methodMissing === "function" && methodMissing !== Kernel.methodMissing)

@@ -19,6 +19,7 @@ export const SUITES = [
   "pagy",
   "kaminari",
   "orm-adapter",
+  "aasm",
   "discard",
   "devise",
   "devise-invitable",

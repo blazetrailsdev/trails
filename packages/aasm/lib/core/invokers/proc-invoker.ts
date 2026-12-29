@@ -1,0 +1,127 @@
+import {
+  Method,
+  rbIseqParameters,
+  rbProcArity,
+  rbProcLocation,
+} from "@blazetrails/ruby-compat/method";
+import { rbModMethodDefined, rbObjIsProc } from "@blazetrails/ruby-compat/object";
+import { keywordSplat } from "@blazetrails/ruby-compat/keyword-splat";
+import { BaseInvoker } from "./base-invoker.js";
+
+type AnyFunction = (...args: unknown[]) => unknown;
+
+export class ProcInvoker extends BaseInvoker {
+  declare readonly subject: AnyFunction;
+
+  override mayInvoke(): boolean {
+    return rbObjIsProc(this.subject);
+  }
+
+  /** @inventedArm && — PERMANENT */
+  override logFailure(): unknown {
+    if (rbModMethodDefined(Method, "sourceLocation") && rbProcLocation(this.subject) !== null) {
+      return this.logSourceLocation();
+    }
+    return this.logProcInfo();
+  }
+
+  override invokeSubject(): unknown {
+    const arity = rbProcArity(this.subject);
+    return (this.result = this.isSupportParameters()
+      ? this.execProc(this.parametersToArity())
+      : this.execProc(arity));
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private parameters(): ([string] | [string, string])[] {
+    const parameters = rbIseqParameters(this.subject);
+    const type = parameters[0]?.[0];
+    if (type === ":rest") return parameters;
+    return type?.startsWith(":key") ? [] : parameters.slice(1);
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  private instanceExec(...args: unknown[]): unknown {
+    return this.subject.call(this.record, this.record, ...args);
+  }
+
+  /** @internal */
+  private isSupportParameters(): boolean {
+    return typeof this.subject === "function";
+  }
+
+  /** @internal */
+  private isKeywordArguments(): boolean {
+    if (!this.isSupportParameters()) return false;
+    return this.parameters().some(([type]) => [":key", ":keyreq"].includes(type));
+  }
+
+  /** @internal */
+  private execProcWithKeywordArgs(parametersSize: number): unknown {
+    const [positionalArgs, keywordArgs] = this.parseArguments();
+
+    if (keywordArgs === null) {
+      if (parametersSize < 0) {
+        return this.instanceExec(...positionalArgs);
+      } else {
+        return this.instanceExec(...positionalArgs.slice(0, parametersSize));
+      }
+    } else {
+      if (parametersSize < 0) {
+        return this.instanceExec(...positionalArgs, ...keywordSplat(keywordArgs));
+      } else {
+        return this.instanceExec(
+          ...positionalArgs.slice(0, parametersSize),
+          ...keywordSplat(keywordArgs),
+        );
+      }
+    }
+  }
+
+  /** @internal */
+  private execProc(parametersSize: number): unknown {
+    if (parametersSize === 0 && !this.isKeywordArguments()) return this.instanceExec();
+
+    if (this.isKeywordArguments()) {
+      return this.execProcWithKeywordArgs(parametersSize);
+    } else if (parametersSize < 0) {
+      return this.instanceExec(...this.args);
+    } else {
+      return this.instanceExec(...this.args.slice(0, parametersSize));
+    }
+  }
+
+  /** @internal */
+  private logSourceLocation(): unknown {
+    return this.failures.push(rbProcLocation(this.subject)!.join("#"));
+  }
+
+  /** @internal */
+  private logProcInfo(): unknown {
+    return this.failures.push(this.subject);
+  }
+
+  /** @internal */
+  private parametersToArity(): number {
+    return this.parameters().reduce((memo, parameter) => {
+      switch (parameter[0]) {
+        case ":key":
+        case ":keyreq":
+          return memo;
+        case ":rest":
+          return memo > 0 ? -memo : -1;
+        default:
+          return memo + 1;
+      }
+    }, 0);
+  }
+}
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([[() => ProcInvoker, null, "AASM::Core::Invokers::ProcInvoker"]]);

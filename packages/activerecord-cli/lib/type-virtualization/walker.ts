@@ -93,6 +93,16 @@ export type WrittenStateMachine = Pick<
   "attribute" | "namespace" | "action" | "unread"
 > & { name: string };
 
+export interface AasmCall {
+  kind: "aasm";
+  name: string;
+  namespace?: string;
+  createScopes: boolean;
+  states: string[];
+  events: string[];
+  unread: boolean;
+}
+
 export type RuntimeCall =
   | AttributeCall
   | AssociationCall
@@ -106,7 +116,8 @@ export type RuntimeCall =
   | ScopeCall
   | EnumCall
   | AliasAttributeCall
-  | StateMachineCall;
+  | StateMachineCall
+  | AasmCall;
 
 /** @internal */
 export interface IncludeCall {
@@ -152,6 +163,7 @@ export interface ClassInfo {
   classMethods: Map<string, ts.MethodDeclaration[]>;
   existingMemberTypes: Map<string, string>;
   existingStateMachines: Map<string, WrittenStateMachine>;
+  hasAasmMethods: boolean;
   skip: boolean;
   noSchema: boolean;
   abstract: boolean;
@@ -208,15 +220,18 @@ export function walk(sourceFile: ts.SourceFile, opts: WalkOptions): ClassInfo[] 
 }
 
 function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
-  const writtenStateMachines = writtenStateMachinesOf(sourceFile);
+  const stateMachineMethods = referencesTo(sourceFile, "StateMachineMethods");
+  const aasmMethods = referencesTo(sourceFile, "AASMMethods");
   const visit = (node: ts.Node): void => {
     if (ts.isInterfaceDeclaration(node)) {
       for (const info of out) {
         if (info.name !== node.name.text) continue;
         for (const clause of node.heritageClauses ?? []) {
-          for (const line of writtenStateMachines(clause)) {
+          for (const node of stateMachineMethods(clause)) {
+            const line = readShape(node.typeArguments?.[0]);
             info.existingStateMachines.set(line.name, line);
           }
+          info.hasAasmMethods ||= aasmMethods(clause).length > 0;
         }
         for (const m of node.members) {
           const name = (m as Partial<ts.NamedMemberBase>).name;
@@ -236,10 +251,13 @@ function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly C
   visit(sourceFile);
 }
 
-function writtenStateMachinesOf(
+type TypeReference = ts.ExpressionWithTypeArguments | ts.TypeReferenceNode;
+
+function referencesTo(
   sourceFile: ts.SourceFile,
-): (node: ts.Node) => WrittenStateMachine[] {
-  const locals = new Set(["StateMachineMethods"]);
+  typeName: string,
+): (node: ts.Node) => TypeReference[] {
+  const locals = new Set([typeName]);
   const declared = new Map<string, ts.Node>();
   for (const stmt of sourceFile.statements) {
     if (ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) {
@@ -249,12 +267,12 @@ function writtenStateMachinesOf(
     const named = stmt.importClause?.namedBindings;
     if (!named || !ts.isNamedImports(named)) continue;
     for (const el of named.elements) {
-      if (el.propertyName?.text === "StateMachineMethods") locals.add(el.name.text);
+      if (el.propertyName?.text === typeName) locals.add(el.name.text);
     }
   }
 
   return (root) => {
-    const lines: WrittenStateMachine[] = [];
+    const references: TypeReference[] = [];
     const seen = new Set<ts.Node>();
     const visit = (node: ts.Node): void => {
       if (seen.has(node)) return;
@@ -266,16 +284,14 @@ function writtenStateMachinesOf(
           : undefined;
       if (reference) {
         const name = reference.getText().replace(/^.*\./s, "");
-        if (locals.has(name)) {
-          lines.push(readShape((node as ts.TypeReferenceNode).typeArguments?.[0]));
-        }
+        if (locals.has(name)) references.push(node as TypeReference);
         const target = declared.get(name);
         if (target) visit(target);
       }
       node.forEachChild(visit);
     };
     visit(root);
-    return lines;
+    return references;
   };
 }
 
@@ -327,6 +343,7 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
     classMethods: new Map(),
     existingMemberTypes: new Map(),
     existingStateMachines: new Map(),
+    hasAasmMethods: false,
     skip: hasSkipMarker(cls, sourceFile),
     noSchema: hasMarker(cls, sourceFile, /@trails-typegen\s+no-schema\b/),
     abstract: false,
@@ -359,7 +376,7 @@ function readSkippedMember(member: ts.ClassElement, info: ClassInfo): void {
   if (!ts.isClassStaticBlockDeclaration(member)) return;
   for (const s of member.body.statements) {
     const call = readThisCall(s);
-    if (call?.kind === "stateMachine") info.calls.push(call);
+    if (call?.kind === "stateMachine" || call?.kind === "aasm") info.calls.push(call);
   }
 }
 
@@ -711,6 +728,8 @@ function readThisCall(stmt: ts.Statement): RuntimeCall | null {
       return readAliasAttributeCall(call);
     case "stateMachine":
       return readStateMachineCall(call, true);
+    case "aasm":
+      return readAasmCall(call);
     default:
       return null;
   }
@@ -980,6 +999,35 @@ function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMa
     valuedStates: [...names.valuedStates],
     onThis,
     unread: !isNameRead || !areOptionsRead || attribute === false || namespace === false,
+  };
+}
+
+function readAasmCall(call: ts.CallExpression): AasmCall {
+  const args = [...call.arguments];
+  const nameArg = args[0] && ts.isStringLiteralLikeNode(args[0]) ? args[0] : undefined;
+  if (nameArg) args.shift();
+  const options = args[0] && ts.isObjectLiteralExpression(args[0]) ? args.shift() : undefined;
+  const block = args[0] && isFunctionLiteral(args[0]) ? args[0] : undefined;
+
+  const name = nameArg?.text ?? "default";
+  const isNamed = propertyValue(options, "namespace")?.kind === ts.SyntaxKind.TrueKeyword;
+  const namespace = isNamed ? name : readNameOption(options, "namespace");
+  const states = new Set<string>();
+  const events = new Set<string>();
+  if (block) {
+    eachMethodCall(block, (method, given) => {
+      if (method === "state") for (const arg of given) addNames(states, arg);
+      if (method === "event") addNames(events, given[0]);
+    });
+  }
+  return {
+    kind: "aasm",
+    name,
+    namespace: namespace || undefined,
+    createScopes: propertyValue(options, "createScopes")?.kind !== ts.SyntaxKind.FalseKeyword,
+    states: [...states],
+    events: [...events],
+    unread: (args.length > 0 && !block) || namespace === false,
   };
 }
 

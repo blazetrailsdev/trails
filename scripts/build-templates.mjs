@@ -23,6 +23,7 @@ export const STEPS = [
   ["paper-trail", "build:templates"],
   ["strong-migrations", "build:templates"],
   ["kaminari", "build:templates"],
+  ["aasm", "build:templates"],
   ["inertia", "build:templates"],
   ["actiontext", "build:templates"],
   ["actionmailbox", "build:templates"],
@@ -104,6 +105,10 @@ export const IO = {
     outputs: [".trails", "dist/generators", "dist/config/locales"],
   },
   "paper-trail build:templates": {
+    inputs: ["lib/generators", ...VIEWS],
+    outputs: ["dist/generators"],
+  },
+  "aasm build:templates": {
     inputs: ["lib/generators", ...VIEWS],
     outputs: ["dist/generators"],
   },

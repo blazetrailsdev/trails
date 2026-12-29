@@ -628,6 +628,7 @@ const alias = {
   "@blazetrails/devise-security/": path.resolve(__dirname, "packages/devise-security/lib") + "/",
   "@blazetrails/devise-two-factor/":
     path.resolve(__dirname, "packages/devise-two-factor/lib") + "/",
+  "@blazetrails/aasm/": path.resolve(__dirname, "packages/aasm/lib") + "/",
   "@blazetrails/discard/": path.resolve(__dirname, "packages/discard/lib") + "/",
   "@blazetrails/paper-trail/": path.resolve(__dirname, "packages/paper-trail/lib") + "/",
   "@blazetrails/strong-migrations/":
@@ -906,6 +907,10 @@ const aliasEntries = [
   {
     find: /^@blazetrails\/devise-two-factor$/,
     replacement: path.resolve(__dirname, "packages/devise-two-factor/lib/devise-two-factor.ts"),
+  },
+  {
+    find: /^@blazetrails\/aasm$/,
+    replacement: path.resolve(__dirname, "packages/aasm/lib/aasm.ts"),
   },
   {
     find: /^@blazetrails\/discard$/,
@@ -1280,6 +1285,7 @@ export default defineConfig({
                   "packages/devise-passwordless/test/**/*.test.ts",
                   "packages/devise-security/test/**/*.test.ts",
                   "packages/devise-two-factor/test/**/*.test.ts",
+                  "packages/aasm/test/**/*.test.ts",
                   "packages/discard/test/**/*.test.ts",
                   "packages/paper-trail/test/**/*.test.ts",
                   "packages/state-machines-activerecord/test/**/*.test.ts",
@@ -1309,6 +1315,7 @@ export default defineConfig({
             "packages/state-machines-audit-trail/test/audit-trail-generator.test.ts",
             "packages/strong-migrations/test/generators/**/*.test.ts",
             "packages/kaminari/test/generators/**/*.test.ts",
+            "packages/aasm/test/generators/**",
             "packages/devise-two-factor/test/generators/**",
             "packages/responders/test/generators/**",
           ],
@@ -1428,6 +1435,7 @@ export default defineConfig({
             "packages/devise-i18n/test/generators/**",
             "packages/devise-security/**",
             "packages/devise-two-factor/**",
+            "packages/aasm/**",
             "packages/discard/**",
             "packages/ember-cli-trails/test/generators/**",
             "packages/paper-trail/**",
@@ -1568,6 +1576,7 @@ export default defineConfig({
             "packages/state-machines-audit-trail/test/audit-trail-generator.test.ts",
             "packages/strong-migrations/test/generators/**/*.test.ts",
             "packages/kaminari/test/generators/**/*.test.ts",
+            "packages/aasm/test/generators/**/*.test.ts",
             "packages/ember-cli-trails/test/generators/**/*.test.ts",
             "packages/inertia/test/generators/**/*.test.ts",
             "packages/devise-two-factor/test/generators/**/*.test.ts",

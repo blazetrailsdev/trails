@@ -1,3 +1,4 @@
+import { promiseConditionDiagnostics } from "../../lib/tsc-wrapper/promise-conditions.js";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import * as ts from "typescript/ast";
 import type { Diagnostic } from "typescript/sync";
@@ -515,6 +516,49 @@ describe("trails-tsc state machines", () => {
     for (const name of ["parked", "idling", "first_gear", "impounded", "stalled", "scrapped"]) {
       expect(probed["carStateName"]).toContain(`"${name}"`);
     }
+  });
+});
+
+describe("trails-tsc aasm", () => {
+  const DIR = path.resolve(FIXTURES_DIR, "aasm");
+
+  it("gives a model the members of a hand-written AASMMethods line", () => {
+    const { program } = createProgramWithArPlugin(path.join(DIR, "tsconfig.json"));
+    expect(getPreEmitDiagnostics(program).map((d) => d.text)).toEqual([]);
+
+    const checker = program.getProject().checker;
+    const consumer = program.getSourceFile(path.join(DIR, "consumer.ts"))!;
+    const probed: Record<string, string> = {};
+    consumer.forEachChild(function visit(node: ts.Node): void {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+        probed[node.name.text] = checker.typeToString(checker.getTypeAtLocation(node.initializer));
+      }
+      node.forEachChild(visit);
+    });
+    expect(probed).toMatchObject({
+      run: "Promise<boolean>",
+      cleanUpBang: "Promise<boolean>",
+      mayRun: "Promise<boolean>",
+      isCleanedUp: "boolean",
+      isReviewApproved: "boolean",
+      approveReview: "Promise<boolean>",
+      currentState: "string | null",
+      running: "Relation<Job, false, Job>",
+      reviewApproved: "Relation<Job, false, Job>",
+      approved: "Relation<Job, false, Job>",
+      stateRunning: '"running"',
+      stateReviewApproved: '"approved"',
+      rejectReview: "Promise<boolean>",
+      isReviewRejected: "boolean",
+      reviewRejected: "Relation<NightJob, false, NightJob>",
+    });
+    expect(
+      promiseConditionDiagnostics([consumer], checker).map((d) => d.sourceLines![0].text.trim()),
+    ).toEqual([
+      "if (job.mayRun()) return true;",
+      "if (!job.mayRun()) return false;",
+      "return new WrittenJob().mayRun() ? true : false;",
+    ]);
   });
 });
 

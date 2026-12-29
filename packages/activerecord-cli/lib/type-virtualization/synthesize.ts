@@ -19,6 +19,7 @@ import {
   type EnumCall,
   type AliasAttributeCall,
   type StateMachineCall,
+  type AasmCall,
 } from "./walker.js";
 import {
   ownStateMachines,
@@ -33,6 +34,8 @@ const AR_IMPORT = `import("@blazetrails/activerecord")`;
 const AS_IMPORT = `import("@blazetrails/activestorage")`;
 export const STATE_MACHINE_METHODS = "__TrailsStateMachineMethods";
 const SM_IMPORT = `import("@blazetrails/state-machines")`;
+export const AASM_METHODS = "__TrailsAASMMethods";
+const AASM_IMPORT = `import("@blazetrails/aasm")`;
 const RICH_TEXT = `import("@blazetrails/actiontext/rich-text.js").RichText`;
 
 export type SchemaColumnValue =
@@ -164,6 +167,10 @@ export function synthesizeDeclares(
       if (!declaredStaticNames.has(line.declaredName)) emit(line);
     }
   }
+  const aasmMachines = aasmMachinesOf(info, opts.inheritedStateMachines?.aasm);
+  for (const line of aasmMachines.flatMap((machine) => renderAasmClassMethods(info, machine))) {
+    if (!declaredStaticNames.has(line.declaredName)) emit(line);
+  }
   for (const line of renderSchemaColumnDeclares(info, synthesizedInstanceNames, opts)) {
     emit(line);
   }
@@ -210,6 +217,12 @@ export function synthesizeDeclares(
   const heritage = generated.map((m) => stateMachineHeritage(m, declaredNames, opts.superName));
   for (const machine of generated) {
     interfaceLines.push(...stateMachineParameterLines(machine, declaredNames, opts.superName));
+  }
+  if (!info.hasAasmMethods) {
+    for (const machine of aasmMachines) {
+      if (machine.states.length + machine.events.length === 0) continue;
+      heritage.push(omitting(aasmMethodsType(machine), declaredNames, opts.superName));
+    }
   }
   const classMethodLines = [...info.classMethods].flatMap(([name, declarations]) => {
     const overloads = declarations.filter((m) => m.body === undefined);
@@ -280,12 +293,54 @@ function stateMachineHeritage(
   declaredNames: ReadonlySet<string>,
   superName: string | undefined,
 ): string {
+  return omitting(stateMachineMethodsType(machine), declaredNames, superName);
+}
+
+function omitting(
+  methods: string,
+  declaredNames: ReadonlySet<string>,
+  superName: string | undefined,
+): string {
   const omitted = [
     ...(superName === undefined ? [] : [`keyof InstanceType<typeof ${superName}>`]),
     ...[...declaredNames].map((name) => JSON.stringify(name)),
   ];
-  const methods = stateMachineMethodsType(machine);
   return omitted.length > 0 ? `Omit<${methods}, ${omitted.join(" | ")}>` : methods;
+}
+
+function aasmMachinesOf(info: ClassInfo, inherited: readonly AasmCall[] = []): AasmCall[] {
+  const machines = new Map<string, AasmCall>();
+  const settings = new Map<string, Pick<AasmCall, "namespace" | "createScopes" | "unread">>();
+  const configure = (call: AasmCall): void => {
+    const above = settings.get(call.name);
+    settings.set(call.name, {
+      namespace: call.namespace ?? above?.namespace,
+      createScopes: call.createScopes && above?.createScopes !== false,
+      unread: call.unread || above?.unread === true,
+    });
+  };
+  for (const call of inherited) configure(call);
+  for (const call of info.calls) {
+    if (call.kind !== "aasm") continue;
+    configure(call);
+    const own = machines.get(call.name);
+    machines.set(call.name, {
+      ...call,
+      ...settings.get(call.name)!,
+      states: [...new Set([...(own?.states ?? []), ...call.states])],
+      events: [...new Set([...(own?.events ?? []), ...call.events])],
+    });
+  }
+  return [...machines.values()].filter((machine) => !machine.unread);
+}
+
+function aasmMethodsType(machine: AasmCall): string {
+  const shape = [
+    ...(machine.namespace === undefined ? [] : [`namespace: ${JSON.stringify(machine.namespace)}`]),
+    `state: ${literalUnion(machine.states)}`,
+    `event: ${literalUnion(machine.events)}`,
+  ].join("; ");
+  return `${AASM_METHODS}<{ ${shape} }>`;
 }
 
 function stateMachineParameterLines(
@@ -632,7 +687,122 @@ function renderCall(
       return [];
     case "stateMachine":
       return renderStateMachine(info, call);
+    case "aasm":
+      if (info.calls.find((c) => c.kind === "aasm") !== call) return [];
+      return [line(`declare static aasm: ${AASM_IMPORT}.AASMClass["aasm"];`, "aasm", true)];
   }
+}
+
+/** @noRailsEquivalent PERMANENT */
+export const CLASS_METHODS: ReadonlySet<string> = new Set([
+  "all",
+  "allocate",
+  "and",
+  "annotate",
+  "attribute",
+  "average",
+  "benchmark",
+  "build",
+  "cache",
+  "calculate",
+  "columns",
+  "configurations",
+  "connection",
+  "count",
+  "create",
+  "delete",
+  "descendants",
+  "destroy",
+  "distinct",
+  "dup",
+  "encrypts",
+  "enum",
+  "except",
+  "excluding",
+  "extending",
+  "fifth",
+  "find",
+  "first",
+  "fourth",
+  "from",
+  "group",
+  "having",
+  "ids",
+  "includes",
+  "insert",
+  "inspect",
+  "instantiate",
+  "joins",
+  "last",
+  "length",
+  "limit",
+  "lock",
+  "logger",
+  "maximum",
+  "merge",
+  "minimum",
+  "name",
+  "new",
+  "none",
+  "normalizes",
+  "offset",
+  "only",
+  "or",
+  "order",
+  "pick",
+  "pluck",
+  "preload",
+  "prototype",
+  "readonly",
+  "references",
+  "reflections",
+  "regroup",
+  "relation",
+  "reorder",
+  "reselect",
+  "rewhere",
+  "scope",
+  "second",
+  "select",
+  "serialize",
+  "sole",
+  "store",
+  "subclasses",
+  "sum",
+  "suppress",
+  "take",
+  "third",
+  "transaction",
+  "uncached",
+  "unscope",
+  "unscoped",
+  "update",
+  "upsert",
+  "validate",
+  "validates",
+  "validators",
+  "where",
+  "with",
+  "without",
+]);
+
+function renderAasmClassMethods(info: ClassInfo, machine: AasmCall): RenderedLine[] {
+  return machine.states.flatMap((state) => {
+    const { namespace } = machine;
+    const names = namespace === undefined ? [state] : [`${namespace}_${state}`, state];
+    const constant = `STATE_${names[0].toUpperCase()}`;
+    const scopes = names
+      .map((name) => camelized(name))
+      .filter((name) => machine.createScopes && !CLASS_METHODS.has(name));
+    return [
+      line(
+        `declare static readonly ${renderDeclaredMemberName(constant)}: ${JSON.stringify(state)};`,
+        constant,
+        true,
+      ),
+      ...scopes.map((name) => scopeLine(info, name, [])),
+    ];
+  });
 }
 
 function renderStateMachine(info: ClassInfo, call: StateMachineCall): RenderedLine[] {
