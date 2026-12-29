@@ -494,7 +494,8 @@ export function rbIseqParameters(
  * takes the backtrace at the call, so the error's begins at this function's
  * caller. A caller that also passes keywords sets `keywords` and counts its
  * positional arguments alone, as `given_argc` does (`:530`), and the message
- * then names the required ones.
+ * then names the required ones. A callee that declares no keywords takes them
+ * as one more positional Hash (`:533-537`).
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -509,6 +510,7 @@ export function rbCheckArity(
   const required = kw.filter(([type]) => type === ":keyreq").map(([, name]) => name!.slice(1));
   if (required.length > 0) min--;
   if (kw.length > 0) max--;
+  else if (keywords) argc++;
   try {
     checkArity(argc, min, max);
   } catch (exc) {

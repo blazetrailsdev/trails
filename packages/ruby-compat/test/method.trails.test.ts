@@ -130,6 +130,10 @@ describe("rbCheckArity", () => {
       "wrong number of arguments (given 3, expected 2)",
     );
     expect(() => rbCheckArity((..._a: unknown[]) => 1, 7, true)).not.toThrow();
+    expect(() => rbCheckArity((_a: unknown) => 1, 0, true)).not.toThrow();
+    expect(() => rbCheckArity((_a: unknown) => 1, 1, true)).toThrow(
+      "wrong number of arguments (given 2, expected 1)",
+    );
   });
 
   it("counts a destructured parameter with defaults inside its pattern as required", () => {
