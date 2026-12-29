@@ -1980,7 +1980,6 @@ interface CallResult {
   skeletons: CallSkeleton[];
   /** `@inventedArm` tags on a declaration no skeleton row was written for. */
   uncomparedArmTags: StaleCallTag[];
-  /** The same for `@missingRailsRaise`. */
   uncomparedRaiseTags: StaleCallTag[];
   unpairedWriters: UnpairedWriter[];
 }
