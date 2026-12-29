@@ -175,7 +175,7 @@ export class ClassMethods {
       return objects;
     } else if (id === ":all") {
       const records = await this.all();
-      for (const record of records) await record.update(attributes);
+      for (const record of records) await record.update(attributes as Record<string, unknown>);
       return records;
     } else {
       if (id instanceof ActiveRecord.Base) {
@@ -185,7 +185,7 @@ export class ClassMethods {
         );
       }
       const object = await this.find(id);
-      await object.update(attributes);
+      await object.update(attributes as Record<string, unknown>);
       return object;
     }
   }
@@ -230,7 +230,7 @@ export class ClassMethods {
       return objects;
     } else if (id === ":all") {
       const records = await this.all();
-      for (const record of records) await record.updateBang(attributes);
+      for (const record of records) await record.updateBang(attributes as Record<string, unknown>);
       return records;
     } else {
       if (id instanceof ActiveRecord.Base) {
@@ -240,7 +240,7 @@ export class ClassMethods {
         );
       }
       const object = await this.find(id);
-      await object.updateBang(attributes);
+      await object.updateBang(attributes as Record<string, unknown>);
       return object;
     }
   }
@@ -644,7 +644,9 @@ export async function updateColumns<T extends UpdateColumnsRecord>(
 
   const updateConstraints = this._queryConstraintsHash();
   attributes = eachWithObject(
-    attributes instanceof Map ? attributes : Object.entries(attributes),
+    attributes instanceof Map
+      ? (attributes as Map<string, unknown>)
+      : Object.entries(attributes as Record<string, unknown>),
     {} as Record<string, unknown>,
     ([k, v], h) => {
       h[k] = this._attributes.writeCastValue(k, v);
