@@ -110,8 +110,8 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1232173,
-      "reason": "OpenSSL::PKCS12, BER in OpenSSL::ASN1 and the rest of Net::HTTP.start, get and get_response; the rest was on main already (RFC 0447, RFC 0446)"
+      "value": 1244986,
+      "reason": "BasicSocket raises a pending connection reset from reads and writes, 513 bytes; the other 12,300 since trails#11938 was on main already (trails#12018)"
     },
     "unpacked": {
       "value": 6120457,

@@ -480,10 +480,9 @@ TestCase.fixtures(":all");
 `;
 
 exports[`AppGeneratorTest > snapshots emitted TypeScript sources > vite.config.ts 1`] = `
-"/// <reference types="vitest/config" />
-import { fileURLToPath } from "node:url";
+"import { fileURLToPath } from "node:url";
 import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   root: "app",
