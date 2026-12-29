@@ -4,7 +4,12 @@ import type { Base } from "./base.js";
 import { AttributeAssignmentError, MultiparameterAssignmentErrors } from "./errors.js";
 import { isSchemaLoaded, loadSchema } from "./model-schema.js";
 import { eachPair, eachValue, keys } from "@blazetrails/ruby-compat/hash";
-import { rbCNilClass, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import {
+  rbCNilClass,
+  rbInspect,
+  rbObjRespondTo,
+  rbObjAsString,
+} from "@blazetrails/ruby-compat/object";
 import { rbStrToF, rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 
 interface AttributeAssignmentHost {
@@ -52,7 +57,7 @@ export function _assignAttributes(
       completeAttributes();
     } else if (
       this[assigningSynchronously] !== true &&
-      keys(attributes).some((k) => !rbObjRespondTo(this, `${String(k).split("(")[0]}=`))
+      keys(attributes).some((k) => !rbObjRespondTo(this, `${rbObjAsString(k).split("(")[0]}=`))
     ) {
       return klass.ensureSchemaLoaded().then(() => {
         completeAttributes();
@@ -66,7 +71,7 @@ export function _assignAttributes(
   let pending: Promise<void> | undefined;
 
   eachPair(attributes, (k, v) => {
-    const key = String(k);
+    const key = rbObjAsString(k);
     if (key.includes("(")) {
       (multiParameterAttributes ??= {})[key] = v;
     } else if (isNestedParameterHash(v)) {

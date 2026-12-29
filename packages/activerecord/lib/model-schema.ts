@@ -7,7 +7,13 @@ import {
   slice,
   block as rbBlock,
 } from "@blazetrails/ruby-compat/hash";
-import { rbObjAsString, rbClassSuperclass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import {
+  rbObjAsString,
+  rbClassSuperclass,
+  rbObjRespondTo,
+  toS,
+} from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ActiveRecord } from "./namespaces.js";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import * as ModelSchemaModule from "./model-schema.js";
@@ -357,7 +363,7 @@ export function yamlEncoder(this: SchemaKlass): YAMLEncoder {
 }
 
 export function columnForAttribute(this: SchemaKlass, name: string): any {
-  name = rbObjAsString(name);
+  name = isSymbol(name) ? symbolToS(name) : toS(name);
   return fetch(
     this.columnsHash(),
     name,

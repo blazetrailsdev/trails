@@ -8,7 +8,13 @@ import { Enumerable, groupBy } from "@blazetrails/ruby-compat/enumerable";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { type Hash, transformValues } from "@blazetrails/ruby-compat/hash";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
-import { rbInspect, rbDeclareIvar, rbModName, toSym } from "@blazetrails/ruby-compat/object";
+import {
+  rbInspect,
+  rbDeclareIvar,
+  rbModName,
+  rbObjAsString,
+  toSym,
+} from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Error as ActiveModelError } from "./error.js";
@@ -327,7 +333,7 @@ export class UnknownAttributeError<TRecord extends object = object> extends glob
 
   constructor(record: TRecord, attribute: string) {
     const model = record.constructor?.name ?? "Record";
-    super(`unknown attribute '${attribute}' for ${model}.`);
+    super(`unknown attribute '${rbObjAsString(attribute)}' for ${model}.`);
     this.name = "UnknownAttributeError";
     this.record = record;
     this.attribute = attribute;

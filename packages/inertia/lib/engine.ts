@@ -132,7 +132,7 @@ export class Engine extends TrailsEngine {
       app.routes().prepend(function (this: Mapper) {
         this.scope(
           Devtools.ROUTE_PREFIX,
-          { format: false, defaults: { format: ":json" }, constraints: enabled },
+          { format: false, defaults: { format: Symbol.for("json") }, constraints: enabled },
           () => {
             this.get("entries", {
               to: "inertia_rails/devtools/entries#index",

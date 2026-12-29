@@ -778,6 +778,14 @@ describe("Errors read as data", () => {
     expect(loaded.options).toEqual({ message: ":custom" });
   });
 
+  it("round-trips a Symbol option other than message as a Symbol, and text as text", () => {
+    const options = { value: Symbol.for("draft"), other: ":)" };
+    const error = new Errors({}).add("title", ":inclusion", options);
+    expect((Psych.unsafeLoad(Psych.dump(error)) as ActiveModelError).options).toEqual(options);
+    const marshalled = new Errors(null as never).add("title", ":inclusion", options);
+    expect((Marshal.load(Marshal.dump(marshalled)) as ActiveModelError).options).toEqual(options);
+  });
+
   it("loads an Error marshalled with Symbol ivars, and dumps one the same way", () => {
     const payload =
       '\x04\bo:\x17ActiveModel::Error\n:\n@base{\x00:\x0f@attribute:\tname:\n@type:\x0etoo_short:\x0e@raw_type;\n:\r@options{\x07I"\ncount\x06:\x06ETi\nI"\fmessage\x06;\rT:\vcustom';

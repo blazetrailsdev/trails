@@ -145,4 +145,11 @@ describe("Request#format= / #formats=", () => {
     expect(req.parameters["format"]).toBe(":json");
     expect(req.formats).toEqual([undefined, MimeType.lookupByExtension("html")]);
   });
+
+  it("finds the MIME type of a Symbol format from the route defaults", () => {
+    const req = new Request({
+      "action_dispatch.request.path_parameters": { format: Symbol.for("json") },
+    });
+    expect(req.formats).toEqual([MimeType.lookupByExtension("json")]);
+  });
 });

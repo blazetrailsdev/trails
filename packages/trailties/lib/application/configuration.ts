@@ -65,7 +65,7 @@ type LogLevel = "debug" | "info" | "warn" | "error" | "fatal" | "unknown";
 function _toPlainObject(object: unknown): unknown {
   if (Array.isArray(object)) return object.map(_toPlainObject);
   if (!(object instanceof Map)) return object;
-  return Object.fromEntries([...object].map(([k, v]) => [String(k), _toPlainObject(v)]));
+  return Object.fromEntries([...object].map(([k, v]) => [rbObjAsString(k), _toPlainObject(v)]));
 }
 
 export class Configuration extends EngineConfiguration {

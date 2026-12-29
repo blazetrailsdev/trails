@@ -4,6 +4,7 @@ import { fixtures } from "../../support/use-fixtures.js";
 import { Book } from "../../models/book.js";
 import { Person } from "../../models/person.js";
 import { Topic } from "../../models/topic.js";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 
 const QUOTED = [
@@ -51,5 +52,20 @@ describe("text that starts with a colon, as a query argument", () => {
     expect(await Topic.where("title = ?", fast).count()).toBe(1);
     expect(await Topic.where("title = :title", { title: fast }).count()).toBe(1);
     expect(await Topic.where("title = ?", ":fast").count()).toBe(0);
+  });
+
+  it("does not stop a code-only Symbol from naming an attribute", async () => {
+    const topic = await Topic.create({ title: "fast" });
+    expect(Topic.typeForAttribute(":title")).toBe(Topic.typeForAttribute("title"));
+    expect(Topic.columnForAttribute(":title").name).toBe("title");
+    expect(topic.isSavedChangeToAttribute(":title")).toBe(true);
+    expect(topic.attributePreviouslyChanged(":title")).toBe(true);
+    topic.title = "slow";
+    expect(topic.attributeChanged(":title")).toBe(true);
+  });
+
+  it("assigns attributes from a Hash with Symbol keys", () => {
+    const attributes = new Hash().set(Symbol.for("title"), "fast");
+    expect(new Topic(attributes as never).title).toBe("fast");
   });
 });
