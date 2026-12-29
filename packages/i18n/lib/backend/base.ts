@@ -383,16 +383,24 @@ export abstract class Base {
     options =
       Object.keys(options).length === 1 && "default" in options ? {} : except(options, "default");
 
-    const link = (item: unknown) => (isSymbol(item) ? Symbol.for(symbolToS(item)) : item);
     if (Array.isArray(subject)) {
-      for (const item of subject.map(link)) {
-        const result = this.resolve(locale, object, item, options);
+      for (const item of subject) {
+        const result = this.resolve(
+          locale,
+          object,
+          isSymbol(item) ? Symbol.for(symbolToS(item)) : item,
+          options,
+        );
         if (result != null) return result;
       }
       return null;
     }
-    subject = link(subject);
-    return this.resolve(locale, object, subject, options);
+    return this.resolve(
+      locale,
+      object,
+      isSymbol(subject) ? Symbol.for(symbolToS(subject)) : subject,
+      options,
+    );
   }
 
   protected resolve(
@@ -436,7 +444,7 @@ export abstract class Base {
   }
 
   protected pluralize(_locale: Locale, entry: unknown, count: unknown): unknown {
-    if (isHash(entry)) entry = except(entry, ":attributes");
+    if (isHash(entry)) entry = except(entry, Symbol.for("attributes"));
     if (!(isHash(entry) && truthy(count))) return entry;
 
     const key = this.pluralizationKey(entry, count);
@@ -555,7 +563,7 @@ export abstract class Base {
     }
     for (const [locale, d] of isHash(data) ? data : Object.entries(data)) {
       this.storeTranslations(
-        locale as Locale,
+        rbObjAsString(locale) as Locale,
         (truthy(d) ? d : new Hash()) as TranslationData | Record<string, unknown>,
         {
           skipSymbolizeKeys: keysSymbolized,
@@ -607,11 +615,11 @@ export abstract class Base {
     }
   }
 
-  protected pluralizationKey(entry: TranslationData, count: unknown): string {
-    let key: string | undefined;
+  protected pluralizationKey(entry: TranslationData, count: unknown): symbol {
+    let key: symbol | undefined;
 
-    if (count === 0 && hasKey(entry, ":zero")) key = ":zero";
-    key ??= count === 1 ? ":one" : ":other";
+    if (count === 0 && hasKey(entry, Symbol.for("zero"))) key = Symbol.for("zero");
+    key ??= Symbol.for(count === 1 ? "one" : "other");
     return key;
   }
 }

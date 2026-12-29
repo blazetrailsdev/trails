@@ -1,4 +1,3 @@
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ArrayInquirer, included, isBlank, mattrAccessor } from "@blazetrails/activesupport";
 import { BadRequest } from "../../action-controller/metal/exceptions.js";
 import { MimeType, NullType } from "./mime-type.js";
@@ -105,21 +104,17 @@ export class MimeNegotiation {
   }
 
   set format(extension: unknown) {
-    this.parameters["format"] = isSymbol(extension) ? symbolToS(extension) : toS(extension);
+    this.parameters["format"] = toS(extension);
     this.setHeader("action_dispatch.request.formats", [
       MimeType.lookupByExtension(this.parameters["format"] as string),
     ]);
   }
 
   set formats(extensions: unknown[]) {
-    this.parameters["format"] = isSymbol(extensions[0])
-      ? symbolToS(extensions[0])
-      : toS(extensions[0]);
+    this.parameters["format"] = toS(extensions[0]);
     this.setHeader(
       "action_dispatch.request.formats",
-      extensions.map((extension) =>
-        MimeType.lookupByExtension(isSymbol(extension) ? symbolToS(extension) : extension),
-      ),
+      extensions.map((extension) => MimeType.lookupByExtension(extension)),
     );
   }
 

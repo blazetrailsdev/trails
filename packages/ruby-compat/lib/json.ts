@@ -107,7 +107,7 @@ export namespace JSON {
             if (typeof value !== "object" || value === null) return value;
             const hash = opts.objectClass ? new opts.objectClass() : new Hash<string, unknown>();
             for (const [name, v] of Object.entries(value)) {
-              hash.set(opts.symbolizeNames ? `:${name}` : name, v);
+              hash.set((opts.symbolizeNames ? Symbol.for(name) : name) as string, v);
             }
             return opts.freeze ? hash.freeze() : hash;
           };

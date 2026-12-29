@@ -422,7 +422,7 @@ semantics observably differ.
 differ (`strip`, `partition`, `isSymbol`, `rbObjRespondTo`). Otherwise the
 backquoted form is the native spelling, followed by the row's arguments:
 `member` (the Ruby-side member, default the export's name), `maxArgs` (default
-1), `kinds`, `elements`, `symbolAliases`, and the flags `void` and `enforced`.
+1), `kinds`, `elements`, and the flags `void` and `enforced`.
 `pnpm parity:ruby-compat:native-forms` writes
 `eslint/ruby-compat-native-required.json` from the `enforced` rows and
 `eslint/ruby-compat-native-candidates.json` from the rest; neither file is

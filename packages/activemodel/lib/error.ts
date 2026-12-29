@@ -8,12 +8,15 @@ import {
   underscore,
 } from "@blazetrails/activesupport";
 import { except } from "@blazetrails/ruby-compat/hash";
-import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { rbDefineAllocFunc, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { kernelCatch } from "@blazetrails/ruby-compat/kernel-catch";
+import { rbMarshalDefineCompat } from "@blazetrails/ruby-compat/marshal";
 import {
+  RObject,
   rbInspect,
   rbModName,
   rbObjInstanceVariables,
+  rbObjAsString,
   rbObjIvarGet,
   rbObjIvarSet,
   rbObjRespondTo,
@@ -52,6 +55,34 @@ const CALLBACKS_OPTIONS: string[] = [
   "allowBlank",
 ];
 const MESSAGE_OPTIONS: string[] = ["message"];
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function dataSymbols(iv: string, value: unknown): unknown {
+  if (isSymbol(value)) return Symbol.for(symbolToS(value));
+  if (iv === "@options" && isPlainObject(value) && isSymbol(value.message)) {
+    return { ...value, message: Symbol.for(symbolToS(value.message)) };
+  }
+  return value;
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function codeSymbols(iv: string, value: unknown): unknown {
+  if (typeof value === "symbol") return toSym(value);
+  if (iv === "@options" && value instanceof Map) {
+    const options: Record<string, unknown> = {};
+    for (const [key, option] of value) {
+      options[rbObjAsString(key)] = typeof option === "symbol" ? toSym(option) : option;
+    }
+    return options;
+  }
+  return value;
+}
 
 function optionsEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -328,15 +359,14 @@ export class Error {
   /** @noRailsEquivalent PERMANENT */
   encodeWith(coder: Psych.Coder): void {
     for (const iv of rbObjInstanceVariables(this)) {
-      const value = rbObjIvarGet(this, iv);
-      coder[iv.slice(1)] = isSymbol(value) ? Symbol.for(symbolToS(value)) : value;
+      coder[iv.slice(1)] = dataSymbols(iv, rbObjIvarGet(this, iv));
     }
   }
 
   /** @noRailsEquivalent PERMANENT */
   initWith(coder: Psych.Coder): void {
     for (const [key, value] of Object.entries(coder)) {
-      rbObjIvarSet(this, `@${key}`, typeof value === "symbol" ? toSym(value) : value);
+      rbObjIvarSet(this, `@${key}`, codeSymbols(`@${key}`, value));
     }
   }
 
@@ -346,6 +376,24 @@ export class Error {
 }
 
 Error.prototype.eql = Error.prototype.equals;
+
+rbDefineAllocFunc(Error, (klass) => Object.create(klass.prototype) as Error);
+rbMarshalDefineCompat(
+  Error,
+  RObject,
+  (error) => {
+    const object = new RObject();
+    for (const iv of rbObjInstanceVariables(error)) {
+      rbObjIvarSet(object, iv, dataSymbols(iv, rbObjIvarGet(error, iv)));
+    }
+    return object;
+  },
+  (error, object) => {
+    for (const iv of rbObjInstanceVariables(object)) {
+      rbObjIvarSet(error, iv, codeSymbols(iv, rbObjIvarGet(object, iv)));
+    }
+  },
+);
 
 ActiveModel.Error = Error;
 

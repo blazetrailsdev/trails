@@ -1,8 +1,12 @@
 import { ARRAY_METHOD_TABLE } from "@blazetrails/ruby-compat/array";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbObjAsString as toS, rbObjClass, rbObjClassname } from "@blazetrails/ruby-compat/object";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import {
+  rbObjAsString as toS,
+  rbObjClass,
+  rbObjClassname,
+  rbObjAsString,
+} from "@blazetrails/ruby-compat/object";
 import { assertValidKeys } from "../../hash-utils.js";
 import { I18n } from "../../i18n.js";
 import { camelize, pluralize, singularize, underscore } from "../../inflector.js";
@@ -32,7 +36,7 @@ export function toSentence(
     for (const [k, v] of i18nConnectors instanceof Map
       ? i18nConnectors
       : Object.entries(i18nConnectors)) {
-      defaultConnectors[camelize(isSymbol(k) ? symbolToS(k) : String(k), "lower")] = v;
+      defaultConnectors[camelize(rbObjAsString(k), "lower")] = v;
     }
   }
   options = Object.assign(defaultConnectors, options);

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { Time } from "@blazetrails/date";
 import { ENV_METHODS, Request } from "../../../lib/action-dispatch/http/request.js";
 import { BadRequest } from "../../../lib/action-controller/metal/exceptions.js";
+import { MimeType } from "../../../lib/action-dispatch/http/mime-type.js";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Request as CacheRequest } from "../../../lib/action-dispatch/http/cache.js";
 
@@ -130,5 +131,18 @@ describe("Request#inspect", () => {
     expect(new Request({ REQUEST_METHOD: "GET", PATH_INFO: "/" }).inspect()).toMatch(
       /^#<ActionDispatch::Request GET /,
     );
+  });
+});
+
+describe("Request#format= / #formats=", () => {
+  it("reads a colon String as text and a Symbol by its name", () => {
+    const req = new Request({});
+    req.format = Symbol.for("json");
+    expect(req.parameters["format"]).toBe("json");
+    expect(req.formats[0]).toBe(MimeType.lookupByExtension("json"));
+
+    req.formats = [":json", Symbol.for("html")];
+    expect(req.parameters["format"]).toBe(":json");
+    expect(req.formats).toEqual([undefined, MimeType.lookupByExtension("html")]);
   });
 });

@@ -40,13 +40,13 @@ export class Simple {
     ) {
       return data;
     }
-    locale = toSym(locale);
+    const _locale = Symbol.for(toSym(locale).slice(1));
     const translations = this.translations();
-    const existing = hashAref(translations, locale);
-    if (existing == null || existing === false) translations.set(locale, new Hash());
+    const existing = hashAref(translations, _locale);
+    if (existing == null || existing === false) translations.set(_locale, new Hash());
     if (!(Object.hasOwn(options, "skipSymbolizeKeys") ? options.skipSymbolizeKeys : false))
       data = deepSymbolizeKeys(data);
-    return deepMergeBang(translations.get(locale) as TranslationData, data as TranslationData);
+    return deepMergeBang(translations.get(_locale) as TranslationData, data as TranslationData);
   }
 
   availableLocales(): Locale[] {
@@ -54,8 +54,8 @@ export class Simple {
     const locales: Locale[] = [];
     for (const [locale, data] of this.translations()) {
       const hash = data as TranslationData;
-      if (!(hash.size <= 1 && (hash.size === 0 || hash.has(":i18n")))) {
-        locales.push((locale as string).slice(1));
+      if (!(hash.size <= 1 && (hash.size === 0 || hash.has(Symbol.for("i18n"))))) {
+        locales.push((locale as symbol).description!);
       }
     }
     return locales;
@@ -99,9 +99,9 @@ export class Simple {
     let result: unknown = this.translations();
     for (const rawKey of keys) {
       if (!isHash(result)) return null;
-      let _key: unknown = typeof rawKey === "string" ? toSym(rawKey) : rawKey;
+      let _key: unknown = typeof rawKey === "string" ? Symbol.for(rawKey) : rawKey;
       if (!result.has(_key)) {
-        _key = toSym(String(rawKey));
+        _key = Symbol.for(String(rawKey));
         if (!result.has(_key)) return null;
       }
       result = hashAref(result, _key);

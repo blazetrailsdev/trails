@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import type { Duration } from "../duration.js";
 import { coder } from "../cache/marshal-coder.js";
 import { ActiveSupportJSON } from "../json.js";
@@ -91,7 +92,7 @@ export abstract class Metadata {
   ): Record<string, unknown> {
     const expiry = this.pickExpiry(expiresAt, expiresIn);
     if (isPresent(expiry)) hash.exp = expiry;
-    if (isPresent(purpose)) hash.pur = toS(purpose);
+    if (isPresent(purpose)) hash.pur = isSymbol(purpose) ? symbolToS(purpose) : toS(purpose);
     return { _rails: hash };
   }
 
@@ -101,7 +102,7 @@ export abstract class Metadata {
   ): Record<string, unknown> {
     const expiry = this.pickExpiry(expiresAt, expiresIn);
     hash.exp = expiry ?? null;
-    hash.pur = purpose ?? null;
+    hash.pur = isSymbol(purpose) ? symbolToS(purpose) : (purpose ?? null);
     return { _rails: hash };
   }
 
@@ -121,7 +122,11 @@ export abstract class Metadata {
       }
     }
 
-    if (toS(hashAref(hash, "pur")) !== toS(purpose)) {
+    const pur = hashAref(hash, "pur");
+    if (
+      (isSymbol(pur) ? symbolToS(pur) : toS(pur)) !==
+      (isSymbol(purpose) ? symbolToS(purpose) : toS(purpose))
+    ) {
       throw new Thrown("invalid_message_content", "mismatched purpose");
     }
 

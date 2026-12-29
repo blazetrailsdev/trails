@@ -192,7 +192,7 @@ describe("Psych.load and Psych.safe_load", () => {
     const { Psych } = await import("../lib/psych.js");
     expect([
       ...(Psych.load("foo: bar\n", { symbolizeNames: true }) as Map<unknown, unknown>),
-    ]).toEqual([[":foo", "bar"]]);
+    ]).toEqual([[Symbol.for("foo"), "bar"]]);
     const frozen = Psych.load("a: [1]\n", { freeze: true }) as Hash<string, unknown[]>;
     expect(frozen.isFrozen()).toBe(true);
     expect(Object.isFrozen(frozen.get("a"))).toBe(true);
@@ -326,7 +326,7 @@ describe("ToRuby sequences and keys", () => {
     const hash = Psych.load("1: a\nb: c\n", { symbolizeNames: true }) as Map<unknown, unknown>;
     expect([...hash]).toEqual([
       [1, "a"],
-      [":b", "c"],
+      [Symbol.for("b"), "c"],
     ]);
   });
 
@@ -449,7 +449,7 @@ describe("Psych.load_file and Psych.unsafe_load_file", () => {
       expect([...(Psych.loadFile(yamlPath) as Map<unknown, unknown>)]).toEqual([["a", 1]]);
       expect([
         ...(Psych.unsafeLoadFile(yamlPath, { symbolizeNames: true }) as Map<unknown, unknown>),
-      ]).toEqual([[":a", 1]]);
+      ]).toEqual([[Symbol.for("a"), 1]]);
       expect(Psych.unsafeLoadFile(emptyPath)).toBe(false);
       expect(Psych.loadFile(emptyPath)).toBeNull();
     });
@@ -816,9 +816,9 @@ describe("Psych and a String that starts with a colon", () => {
     const { Psych } = await import("../lib/psych.js");
     const hash = Psych.load(":a: 1\nb: :c\n':d': ':e'\n", { symbolizeNames: true });
     expect([...(hash as Hash<unknown, unknown>)]).toEqual([
-      [":a", 1],
-      [":b", Symbol.for("c")],
-      ["::d", ":e"],
+      [Symbol.for("a"), 1],
+      [Symbol.for("b"), Symbol.for("c")],
+      [Symbol.for(":d"), ":e"],
     ]);
   });
 });

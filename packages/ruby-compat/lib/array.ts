@@ -1844,7 +1844,7 @@ export function sort<T>(ary: readonly T[]): T[] {
  * `:2760`), and one that contains itself raises `ArgumentError`. Every other
  * element is sent `to_s` (`rb_obj_as_string`), so a Symbol (`Symbol.for("name")`)
  * contributes its name. A nil `sep` is `$,`, which is nil: nothing between.
- * @nativeForm `xs.join(sep)` maxArgs=2 kinds=array elements=string,number symbolAliases=ExplainOption enforced
+ * @nativeForm `xs.join(sep)` maxArgs=2 kinds=array elements=string,number enforced
  * @noRailsEquivalent PERMANENT
  */
 export function aryJoin(ary: readonly unknown[], sep: string | null = null): string {

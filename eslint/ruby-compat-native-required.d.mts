@@ -7,7 +7,6 @@ export interface NativeRow {
   maxArgs: number;
   kinds?: string[];
   elements?: string[];
-  symbolAliases?: string[];
   void?: boolean;
   argumentsDispatch?: boolean;
 }

@@ -59,9 +59,9 @@ describe("KeyValue#storeTranslations data contract", () => {
 });
 
 describe("an empty key", () => {
-  it("is a lone colon from deepSymbolizeKeys, at any depth", () => {
-    const inner = deepSymbolizeKeys({ "": { "": 1 } }).get(":") as Map<unknown, unknown>;
-    expect([...inner]).toEqual([[":", 1]]);
+  it("is the empty Symbol from deepSymbolizeKeys, at any depth", () => {
+    const inner = deepSymbolizeKeys({ "": { "": 1 } }).get(Symbol.for("")) as Map<unknown, unknown>;
+    expect([...inner]).toEqual([[Symbol.for(""), 1]]);
   });
 
   it("is a lone colon in the middle of a flat key, and dropped from the end of one", () => {

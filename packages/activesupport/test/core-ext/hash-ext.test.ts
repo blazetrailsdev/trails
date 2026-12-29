@@ -59,8 +59,9 @@ import {
 import { Hash } from "@blazetrails/ruby-compat/hash";
 
 describe("HashExtTest", () => {
-  const strings = () => ({ a: 1, b: 2 });
-  const nestedStrings = () => ({ a: { b: { c: 3 } } });
+  const strings = (): Record<string, unknown> => new Hash().set("a", 1).set("b", 2) as never;
+  const nestedStrings = (): Record<string, unknown> =>
+    new Hash().set("a", new Hash().set("b", new Hash().set("c", 3))) as never;
   const symbols = (): Record<string, unknown> =>
     toH([
       [Symbol.for("a"), 1],
@@ -73,14 +74,16 @@ describe("HashExtTest", () => {
       [Symbol.for("a"), 1],
       ["b", 2],
     ]) as never;
-  const nestedMixed = () => ({ a: toH([[Symbol.for("b"), { c: 3 }]]) });
-  const stringArrayOfHashes = () => ({ a: [{ b: 2 }, { c: 3 }, 4] });
+  const nestedMixed = (): Record<string, unknown> =>
+    new Hash().set("a", toH([[Symbol.for("b"), new Hash().set("c", 3)]])) as never;
+  const stringArrayOfHashes = (): Record<string, unknown> =>
+    new Hash().set("a", [new Hash().set("b", 2), new Hash().set("c", 3), 4]) as never;
   const symbolArrayOfHashes = (): Record<string, unknown> =>
     toH([
       [Symbol.for("a"), [toH([[Symbol.for("b"), 2]]), toH([[Symbol.for("c"), 3]]), 4]],
     ]) as never;
   const mixedArrayOfHashes = (): Record<string, unknown> =>
-    toH([[Symbol.for("a"), [toH([[Symbol.for("b"), 2]]), { c: 3 }, 4]]]) as never;
+    toH([[Symbol.for("a"), [toH([[Symbol.for("b"), 2]]), new Hash().set("c", 3), 4]]]) as never;
   const integers = () =>
     new Map<unknown, unknown>([
       [0, 1],
@@ -157,11 +160,14 @@ describe("HashExtTest", () => {
   });
 
   it("deep transform values", () => {
-    expect(deepTransformValues(strings(), (value) => String(value))).toEqual({ a: "1", b: "2" });
-    expect(deepTransformValues(nestedStrings(), (value) => String(value))).toEqual({
+    expect(deepTransformValues(strings(), (value) => String(value))).toEqualRuby({
+      a: "1",
+      b: "2",
+    });
+    expect(deepTransformValues(nestedStrings(), (value) => String(value))).toEqualRuby({
       a: { b: { c: "3" } },
     });
-    expect(deepTransformValues(stringArrayOfHashes(), (value) => String(value))).toEqual({
+    expect(deepTransformValues(stringArrayOfHashes(), (value) => String(value))).toEqualRuby({
       a: [{ b: "2" }, { c: "3" }, "4"],
     });
   });
@@ -173,14 +179,14 @@ describe("HashExtTest", () => {
   });
 
   it("deep transform values!", () => {
-    expect(deepTransformValuesBang(strings(), (value) => String(value))).toEqual({
+    expect(deepTransformValuesBang(strings(), (value) => String(value))).toEqualRuby({
       a: "1",
       b: "2",
     });
-    expect(deepTransformValuesBang(nestedStrings(), (value) => String(value))).toEqual({
+    expect(deepTransformValuesBang(nestedStrings(), (value) => String(value))).toEqualRuby({
       a: { b: { c: "3" } },
     });
-    expect(deepTransformValuesBang(stringArrayOfHashes(), (value) => String(value))).toEqual({
+    expect(deepTransformValuesBang(stringArrayOfHashes(), (value) => String(value))).toEqualRuby({
       a: [{ b: "2" }, { c: "3" }, "4"],
     });
   });
@@ -194,9 +200,9 @@ describe("HashExtTest", () => {
   });
 
   it("symbolize keys", () => {
-    expect(symbolizeKeys(symbols())).toEqualRuby(symbolized());
-    expect(symbolizeKeys(strings())).toEqualRuby(symbolized());
-    expect(symbolizeKeys(mixed())).toEqualRuby(symbolized());
+    expect(symbolizeKeys(symbols())).toEqualRuby(symbols());
+    expect(symbolizeKeys(strings())).toEqualRuby(symbols());
+    expect(symbolizeKeys(mixed())).toEqualRuby(symbols());
   });
 
   it("symbolize keys not mutates", () => {
@@ -206,12 +212,12 @@ describe("HashExtTest", () => {
   });
 
   it("deep symbolize keys", () => {
-    expect(deepSymbolizeKeys(nestedSymbols())).toEqualRuby(nestedSymbolized());
-    expect(deepSymbolizeKeys(nestedStrings())).toEqualRuby(nestedSymbolized());
-    expect(deepSymbolizeKeys(nestedMixed())).toEqualRuby(nestedSymbolized());
-    expect(deepSymbolizeKeys(stringArrayOfHashes())).toEqualRuby(symbolizedArrayOfHashes());
-    expect(deepSymbolizeKeys(symbolArrayOfHashes())).toEqualRuby(symbolizedArrayOfHashes());
-    expect(deepSymbolizeKeys(mixedArrayOfHashes())).toEqualRuby(symbolizedArrayOfHashes());
+    expect(deepSymbolizeKeys(nestedSymbols())).toEqualRuby(nestedSymbols());
+    expect(deepSymbolizeKeys(nestedStrings())).toEqualRuby(nestedSymbols());
+    expect(deepSymbolizeKeys(nestedMixed())).toEqualRuby(nestedSymbols());
+    expect(deepSymbolizeKeys(stringArrayOfHashes())).toEqualRuby(symbolArrayOfHashes());
+    expect(deepSymbolizeKeys(symbolArrayOfHashes())).toEqualRuby(symbolArrayOfHashes());
+    expect(deepSymbolizeKeys(mixedArrayOfHashes())).toEqualRuby(symbolArrayOfHashes());
   });
 
   it("deep symbolize keys not mutates", () => {
@@ -221,16 +227,16 @@ describe("HashExtTest", () => {
   });
 
   it("symbolize keys!", () => {
-    expect(symbolizeKeysBang(symbols())).toEqualRuby(symbolized());
-    expect(symbolizeKeysBang(strings())).toEqualRuby(symbolized());
-    expect(symbolizeKeysBang(mixed())).toEqualRuby(symbolized());
+    expect(symbolizeKeysBang(symbols())).toEqualRuby(symbols());
+    expect(symbolizeKeysBang(strings())).toEqualRuby(symbols());
+    expect(symbolizeKeysBang(mixed())).toEqualRuby(symbols());
   });
 
   it("symbolize keys with bang mutates", () => {
     const original = mixed();
     const transformedHash = rbObjDup(original);
     deepSymbolizeKeysBang(transformedHash);
-    expect(transformedHash).toEqualRuby(symbolized());
+    expect(transformedHash).toEqualRuby(symbols());
     expect(original).toEqual(
       toH([
         [Symbol.for("a"), 1],
@@ -240,19 +246,19 @@ describe("HashExtTest", () => {
   });
 
   it("deep symbolize keys!", () => {
-    expect(deepSymbolizeKeysBang(nestedSymbols())).toEqualRuby(nestedSymbolized());
-    expect(deepSymbolizeKeysBang(nestedStrings())).toEqualRuby(nestedSymbolized());
-    expect(deepSymbolizeKeysBang(nestedMixed())).toEqualRuby(nestedSymbolized());
-    expect(deepSymbolizeKeysBang(stringArrayOfHashes())).toEqualRuby(symbolizedArrayOfHashes());
-    expect(deepSymbolizeKeysBang(symbolArrayOfHashes())).toEqualRuby(symbolizedArrayOfHashes());
-    expect(deepSymbolizeKeysBang(mixedArrayOfHashes())).toEqualRuby(symbolizedArrayOfHashes());
+    expect(deepSymbolizeKeysBang(nestedSymbols())).toEqualRuby(nestedSymbols());
+    expect(deepSymbolizeKeysBang(nestedStrings())).toEqualRuby(nestedSymbols());
+    expect(deepSymbolizeKeysBang(nestedMixed())).toEqualRuby(nestedSymbols());
+    expect(deepSymbolizeKeysBang(stringArrayOfHashes())).toEqualRuby(symbolArrayOfHashes());
+    expect(deepSymbolizeKeysBang(symbolArrayOfHashes())).toEqualRuby(symbolArrayOfHashes());
+    expect(deepSymbolizeKeysBang(mixedArrayOfHashes())).toEqualRuby(symbolArrayOfHashes());
   });
 
   it("deep symbolize keys with bang mutates", () => {
     const original = nestedMixed();
     const transformedHash = deepDup(original);
     deepSymbolizeKeysBang(transformedHash);
-    expect(transformedHash).toEqualRuby(nestedSymbolized());
+    expect(transformedHash).toEqualRuby(nestedSymbols());
     expect(original).toEqualRuby({ a: toH([[Symbol.for("b"), { c: 3 }]]) });
   });
 
@@ -528,9 +534,6 @@ describe("HashExtTest", () => {
     const original = Object.freeze({ ":a": "x", ":b": "y" });
     await assertRaise([FrozenError], {}, () => exceptBang(original, ":a"));
   });
-  const symbolized = () => ({ ":a": 1, ":b": 2 });
-  const nestedSymbolized = () => ({ ":a": { ":b": { ":c": 3 } } });
-  const symbolizedArrayOfHashes = () => ({ ":a": [{ ":b": 2 }, { ":c": 3 }, 4] });
 });
 class ToParam extends String {
   toParam(): string {

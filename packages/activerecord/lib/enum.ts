@@ -266,8 +266,8 @@ export function _enum(
     : eachWithIndex(values as string[]);
   let label: string, value: EnumValue;
   for ([label, value] of pairs) {
+    enumValues.set(isSymbol(label) ? symbolToS(label) : label, value);
     label = isSymbol(label) ? symbolToS(label) : toS(label);
-    enumValues.set(label, value);
 
     const valueMethodName = `${prefix ?? ""}${label}${suffix ?? ""}`;
     valueMethodNames.push(valueMethodName);

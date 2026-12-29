@@ -132,6 +132,13 @@ export class String {
   }
 }
 
+/** @noRailsEquivalent PERMANENT */
+export class Symbol {
+  static asJson(value: symbol, options: EncodeOptions | null = null): string {
+    return value.description!;
+  }
+}
+
 declare module "@blazetrails/ruby-compat/string/method-table" {
   interface StringInstance {
     asJson(options?: EncodeOptions | null): string;
@@ -409,6 +416,7 @@ export function asJson(value: unknown, options?: EncodeOptions | null): unknown 
   if (value == null) return NilClass.asJson(value, options);
   if (typeof value === "boolean") return TrueClass.asJson(value, options);
   if (typeof value === "string") return String.asJson(value, options);
+  if (typeof value === "symbol") return Symbol.asJson(value, options);
   if (value instanceof Uint8Array) return String.asJson(new TextDecoder().decode(value), options);
   if (typeof value === "number" || value instanceof globalThis.Number) {
     return Float.asJson(value as number, options);

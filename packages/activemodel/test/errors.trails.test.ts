@@ -1,3 +1,6 @@
+import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { Psych } from "@blazetrails/ruby-compat/psych";
 /* eslint-disable @typescript-eslint/no-empty-object-type --
@@ -765,11 +768,34 @@ describe("Errors read as data", () => {
 
   it("round-trips an Error's Symbols through YAML as Rails writes them", () => {
     const errors = new Errors({});
-    const yaml = Psych.dump(errors.add("name", ":blank"));
+    const yaml = Psych.dump(errors.add("name", ":blank", { message: ":custom" }));
+    expect(yaml).toContain("message: :custom");
     expect(yaml).toContain("attribute: :name");
     expect(yaml).toContain("raw_type: :blank");
     const loaded = Psych.unsafeLoad(yaml) as ActiveModelError;
     expect(loaded.attribute).toBe(":name");
     expect(loaded.rawType).toBe(":blank");
+    expect(loaded.options).toEqual({ message: ":custom" });
+  });
+
+  it("loads an Error marshalled with Symbol ivars, and dumps one the same way", () => {
+    const payload =
+      '\x04\bo:\x17ActiveModel::Error\n:\n@base{\x00:\x0f@attribute:\tname:\n@type:\x0etoo_short:\x0e@raw_type;\n:\r@options{\x07I"\ncount\x06:\x06ETi\nI"\fmessage\x06;\rT:\vcustom';
+    const loaded = Marshal.load(payload) as ActiveModelError;
+    expect(loaded).toBeInstanceOf(ActiveModelError);
+    expect(loaded.attribute).toBe(":name");
+    expect(loaded.rawType).toBe(":too_short");
+    expect(loaded.type).toBe(":too_short");
+    expect(loaded.options).toMatchObject({ message: ":custom" });
+
+    constSet(TopLevel, "Person", Person);
+    const errors = new Errors(new Person());
+    errors.add("name", ":too_short", { count: 5 });
+    const copy = Marshal.load(Marshal.dump(errors)) as typeof errors;
+    expect(copy.fullMessages).toEqual(errors.fullMessages);
+    expect(copy.messages.get(Symbol.for("name"))).toEqual(errors.messages.get(Symbol.for("name")));
+    expect(String.fromCharCode(...Marshal.dump(errors.objects[0]))).toContain(
+      ":\x0f@attribute:\tname",
+    );
   });
 });

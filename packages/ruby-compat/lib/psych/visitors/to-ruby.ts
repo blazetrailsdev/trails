@@ -403,9 +403,7 @@ export class ToRuby extends Visitor {
         }
       } else {
         aset(
-          !tagged && this.symbolizeNames && (typeof key === "string" || typeof key === "symbol")
-            ? `:${rbObjAsString(key)}`
-            : key,
+          !tagged && this.symbolizeNames && typeof key === "string" ? Symbol.for(key) : key,
           val,
         );
       }

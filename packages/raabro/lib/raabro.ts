@@ -454,7 +454,9 @@ export class ModuleMethods {
 
   _narrow(parser: Parser): Method {
     if (this._quantify(parser) != null) {
-      throw new ArgumentError(`lone quantifier ${toS(parser)}`);
+      throw new ArgumentError(
+        `lone quantifier ${isSymbol(parser) ? symbolToS(parser) : toS(parser)}`,
+      );
     }
 
     return rbObjMethod(this, toSym(parser));

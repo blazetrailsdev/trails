@@ -195,7 +195,7 @@ export class TableRow {
             }
 
             if (Array.isArray(fkName)) {
-              const compositeKey = FixtureSet.compositeIdentify(String(value), fkName);
+              const compositeKey = FixtureSet.compositeIdentify(value, fkName);
               for (const [column, value] of Object.entries(compositeKey)) {
                 if (this.isColumnDefined(column)) continue;
 
@@ -203,7 +203,7 @@ export class TableRow {
               }
             } else {
               const fkType = `:${this.reflectionClass.typeForAttribute(fkName).type()}`;
-              this._row[fkName] = FixtureSet.identify(String(value), fkType);
+              this._row[fkName] = FixtureSet.identify(value, fkType);
             }
           }
           break;
@@ -230,12 +230,12 @@ export class TableRow {
         const join: Record<string, unknown> = {};
 
         if (Array.isArray(rhsKey)) {
-          const compositeKey = FixtureSet.compositeIdentify(String(target), rhsKey);
+          const compositeKey = FixtureSet.compositeIdentify(target, rhsKey);
           for (const [column, value] of Object.entries(compositeKey)) {
             join[column] = value;
           }
         } else {
-          join[rhsKey] = FixtureSet.identify(String(target), columnType);
+          join[rhsKey] = FixtureSet.identify(target, columnType);
         }
 
         if (Array.isArray(lhsKey)) {

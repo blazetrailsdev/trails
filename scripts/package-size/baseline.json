@@ -15,12 +15,12 @@
   },
   "activemodel": {
     "tarball": {
-      "value": 117228,
-      "reason": "Rails 8.1.4.1 only: ActiveModel::SchematizedJson (has_json) removed (chat-account-settings-without-has-json)"
+      "value": 118610,
+      "reason": "ActiveModel::Error writes its Symbols as data in YAML and Marshal, and reads older payloads (RFC 0466)"
     },
     "unpacked": {
-      "value": 599692,
-      "reason": "Rails 8.1.4.1 only: ActiveModel::SchematizedJson (has_json) removed (chat-account-settings-without-has-json)"
+      "value": 606122,
+      "reason": "ActiveModel::Error writes its Symbols as data in YAML and Marshal, and reads older payloads (RFC 0466)"
     },
     "entries": {
       "value": 234,
@@ -73,8 +73,8 @@
       "reason": "translate hot path: stack-capture guard and normalizeKey array arm (trails#11589)"
     },
     "unpacked": {
-      "value": 272436,
-      "reason": "A translation link is told from colon text by its Symbol type at each backend read (RFC 0466)"
+      "value": 272984,
+      "reason": "Data Symbols are JS symbols in the translation store: 1.4 kB, the rest is earlier growth inside the tolerance (RFC 0466)"
     },
     "entries": {
       "value": 98

@@ -795,12 +795,14 @@ describe("aryJoin", () => {
   });
 
   it("sends each element to_s, so a Symbol contributes its name", () => {
-    expect(aryJoin([":analyze", ":verbose"], ", ")).toBe("analyze, verbose");
-    expect(aryJoin([":a", "b", null, 1], ", ")).toBe("a, b, , 1");
+    expect(aryJoin([Symbol.for("analyze"), ":verbose"], ", ")).toBe("analyze, :verbose");
+    expect(aryJoin([Symbol.for("a"), "b", null, 1], ", ")).toBe("a, b, , 1");
   });
 
   it("joins a nested array in place with the same separator", () => {
-    expect(aryJoin([":a", ["b", [":c"]], null, 1], ", ")).toBe("a, b, c, , 1");
+    expect(aryJoin([Symbol.for("a"), ["b", [Symbol.for("c")]], null, 1], ", ")).toBe(
+      "a, b, c, , 1",
+    );
     expect(aryJoin([1, [], 2], ",")).toBe("1,,2");
   });
 

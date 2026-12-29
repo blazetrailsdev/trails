@@ -97,4 +97,11 @@ describe("TypeCastingTest (trails)", () => {
   it("type cast mb chars", () => {
     expect(typeCast.call(quotingHost(), new Chars("lo\\l"))).toBe("lo\\l");
   });
+
+  it("quotes and type casts a Symbol as its name, and a colon String as itself", () => {
+    expect(quote.call(HOST, Symbol.for("it's"))).toBe("'it''s'");
+    expect(quote.call(HOST, ":fast")).toBe("':fast'");
+    expect(typeCast.call(HOST, Symbol.for("fast"))).toBe("fast");
+    expect(typeCast.call(HOST, ":fast")).toBe(":fast");
+  });
 });

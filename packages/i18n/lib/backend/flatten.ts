@@ -1,4 +1,4 @@
-import { toSym } from "@blazetrails/ruby-compat/object";
+import { toSym, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { trTrans } from "@blazetrails/ruby-compat/string/tr";
 import { defaultSeparator, newDoubleNestedCache } from "../i18n.js";
 import type { TranslationData } from "../utils.js";
@@ -87,9 +87,9 @@ export function flattenKeys(
   block?: (currKey: string, value: unknown) => void,
 ): void {
   for (const [initialKey, value] of hash instanceof Map ? hash : Object.entries(hash)) {
-    let key = toS(initialKey);
+    let key = rbObjAsString(initialKey);
     if (escape) key = this.escapeDefaultSeparator(key);
-    const currKey = toSym([prevKey, key].filter((k) => k != null).join(FLATTEN_SEPARATOR)).slice(1);
+    const currKey = [prevKey, key].filter((k) => k != null).join(FLATTEN_SEPARATOR);
     block!(currKey, value);
     if (isHash(value)) this.flattenKeys(value, escape, currKey, block);
   }

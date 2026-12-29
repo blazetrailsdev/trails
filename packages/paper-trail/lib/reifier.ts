@@ -93,11 +93,11 @@ function reifyAttribute(k: string, v: unknown, model: Model, version: VersionRec
     model.set(k, v);
   } else if (model.constructor.ignoredColumns.includes(rbObjAsString(k))) {
     return;
-  } else if (rbObjRespondTo(model, `${k}=`)) {
-    rbFSend(model, `${k}=`, v);
+  } else if (rbObjRespondTo(model, `${rbObjAsString(k)}=`)) {
+    rbFSend(model, `${rbObjAsString(k)}=`, v);
   } else if (version.logger) {
     version.logger.warn(
-      `Attribute ${k} does not exist on ${version.item_type} (Version id: ${rbObjAsString(version.id)}).`,
+      `Attribute ${rbObjAsString(k)} does not exist on ${version.item_type} (Version id: ${rbObjAsString(version.id)}).`,
     );
   }
 }

@@ -1,3 +1,4 @@
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { PG } from "@blazetrails/pg";
 import type { Connection as PGConnection } from "@blazetrails/pg";
 import { ArgumentError, type ValueType } from "@blazetrails/activemodel";
@@ -12,7 +13,6 @@ import {
   type ExplainOption,
 } from "../abstract/database-statements.js";
 import { ExplainPrettyPrinter } from "./explain-pretty-printer.js";
-import { aryJoin } from "@blazetrails/ruby-compat/array";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
@@ -198,7 +198,10 @@ export function highPrecisionCurrentTimestamp(): Nodes.SqlLiteral {
 
 export async function buildExplainClause(options: ExplainOption[] = []): Promise<string> {
   if (options.length === 0) return "EXPLAIN";
-  return `EXPLAIN (${aryJoin(options, ", ").toUpperCase()})`;
+  return `EXPLAIN (${options
+    .map((option) => (isSymbol(option) ? symbolToS(option) : option))
+    .join(", ")
+    .toUpperCase()})`;
 }
 
 /** @internal */

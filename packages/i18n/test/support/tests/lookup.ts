@@ -20,7 +20,7 @@ export function testsLookup(): void {
   });
 
   it("lookup: it returns hash", () => {
-    expect(t("hash")).toEqual(new Hash().set(":a", "b"));
+    expect(t("hash")).toEqual(new Hash().set(Symbol.for("a"), "b"));
   });
 
   it("lookup: it returns an array", () => {

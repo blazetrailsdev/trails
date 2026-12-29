@@ -6,7 +6,12 @@ import type { Language } from "../../support/pluralization-rule-for.js";
 export function eastSlavic({ rule, pluralKeys }: Language): void {
   it('has "one", "few", "many" and "other" plural keys', async () => {
     expect((await pluralKeys()).length).toBe(4);
-    expect(await pluralKeys()).toInclude(":one", ":few", ":many", ":other");
+    expect(await pluralKeys()).toInclude(
+      Symbol.for("one"),
+      Symbol.for("few"),
+      Symbol.for("many"),
+      Symbol.for("other"),
+    );
   });
 
   for (const count of [1, 21, 51, 71, 101, 1_031]) {

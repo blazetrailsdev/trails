@@ -3,6 +3,7 @@ import { Concern, extend } from "@blazetrails/activesupport";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbModSingletonP, toS } from "@blazetrails/ruby-compat/object";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import type { EncodingTemplate } from "../../action-dispatch/http/param-builder.js";
 
 export interface ParameterEncodingHost {
@@ -43,14 +44,17 @@ export const ClassMethods = {
 
   /** @internal */
   actionEncodingTemplate(this: ParameterEncodingHost, action: unknown): EncodingTemplate | null {
-    if (this._parameterEncodings.has(toS(action))) {
-      return this._parameterEncodings.get(toS(action))!;
+    if (this._parameterEncodings.has(isSymbol(action) ? symbolToS(action) : toS(action))) {
+      return this._parameterEncodings.get(isSymbol(action) ? symbolToS(action) : toS(action))!;
     }
     return null;
   },
 
   skipParameterEncoding(this: ParameterEncodingHost, action: unknown): void {
-    this._parameterEncodings.set(toS(action), new Hash(() => Encoding.ASCII_8BIT));
+    this._parameterEncodings.set(
+      isSymbol(action) ? symbolToS(action) : toS(action),
+      new Hash(() => Encoding.ASCII_8BIT),
+    );
   },
 
   paramEncoding(
@@ -59,7 +63,9 @@ export const ClassMethods = {
     param: unknown,
     encoding: Encoding | string,
   ): void {
-    this._parameterEncodings.get(toS(action))!.set(toS(param), encoding);
+    this._parameterEncodings
+      .get(isSymbol(action) ? symbolToS(action) : toS(action))!
+      .set(isSymbol(param) ? symbolToS(param) : toS(param), encoding);
   },
 };
 

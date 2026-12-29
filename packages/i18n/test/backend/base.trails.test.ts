@@ -105,7 +105,7 @@ describe("I18n::Backend::Base", () => {
   it("deep interpolates when deepInterpolation is set", () => {
     backend.storeTranslations("en", { people: { ann: "Ann is %{ann}", john: "John is %{john}" } });
     expect(translate("people", { deepInterpolation: true, ann: "good", john: "big" })).toEqual(
-      new Hash().set(":ann", "Ann is good").set(":john", "John is big"),
+      new Hash().set(Symbol.for("ann"), "Ann is good").set(Symbol.for("john"), "John is big"),
     );
   });
 

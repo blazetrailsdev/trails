@@ -32,7 +32,9 @@ describe("Enum name conflict detection", () => {
         this.enum("status", [":proposed", ":written"]);
       }
     }
-    expect((SymbolBook as any).statuses.get("written")).toBe(1);
+    expect(
+      (SymbolBook as unknown as { statuses: Map<string, number> }).statuses.get("written"),
+    ).toBe(1);
     expect(new SymbolBook({ status: "written" })).toRespondTo("isWritten");
   });
 

@@ -33,8 +33,8 @@ describe("Car", () => {
       await car.update({ color: "yellow" });
       const changes = PaperTrail.Serializers.YAML.load(
         (await car.versions.last())!.attributes.object as string,
-      ) as Map<string, unknown>;
-      changes.set(":topSpeed", 80);
+      ) as Map<string | symbol, unknown>;
+      changes.set(Symbol.for("topSpeed"), 80);
       await (await car.versions.first())!.update({ object: YAML.dump(changes) });
       await car.reload();
       expect(((await (await car.versions.first())!.reify()) as Car).topSpeed).toBe(80);

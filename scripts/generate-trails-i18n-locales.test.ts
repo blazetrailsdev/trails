@@ -157,7 +157,8 @@ describe("generate-trails-i18n-locales", () => {
       )
     ).join("\n");
     const rules = await ruleModules();
-    const symbols = (source: string) => source.match(/:\w+/g)!;
+    const symbols = (source: string) =>
+      source.match(/:\w+/g)!.map((symbol) => Symbol.for(symbol.slice(1)));
     for (const file of sources) {
       const source = await readFile(path.join(SRC, file), "utf8");
       const name = source.match(/Pluralization::(\w+)/)![1];

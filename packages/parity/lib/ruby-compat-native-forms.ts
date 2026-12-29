@@ -28,8 +28,8 @@ export interface NativeForm {
 
 /**
  * One `@nativeForm` tag's text: `none`, or a backquoted form followed by
- * `key=value` pairs (`member`, `maxArgs`, `kinds`, `elements`,
- * `symbolAliases`) and the bare flags `void`, `argumentsDispatch` and `enforced`.
+ * `key=value` pairs (`member`, `maxArgs`, `kinds`, `elements`)
+ * and the bare flags `void`, `argumentsDispatch` and `enforced`.
  */
 export function parseNativeForm(name: string, text: string): NativeForm {
   const trimmed = text.trim();
@@ -45,7 +45,7 @@ export function parseNativeForm(name: string, text: string): NativeForm {
     else if (value === undefined && key === "argumentsDispatch") row.argumentsDispatch = true;
     else if (key === "member") row.member = value;
     else if (key === "maxArgs") row.maxArgs = Number(value);
-    else if (key === "kinds" || key === "elements" || key === "symbolAliases") {
+    else if (key === "kinds" || key === "elements") {
       row[key] = value.split(",");
     } else throw new Error(`${name}: unknown @nativeForm argument ${word}`);
   }

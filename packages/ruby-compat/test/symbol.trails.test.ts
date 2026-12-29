@@ -32,11 +32,11 @@ describe("the empty Symbol", () => {
     expect(stringToSym("")).toBe(":");
     expect(rbFSend("", "intern")).toBe(":");
     expect(rbFSend("", "toSym")).toBe(":");
-    expect([...(JSON.parse('{"":1}', { symbolizeNames: true }) as Map<string, number>)]).toEqual([
-      [":", 1],
+    expect([...(JSON.parse('{"":1}', { symbolizeNames: true }) as Map<symbol, number>)]).toEqual([
+      [Symbol.for(""), 1],
     ]);
-    expect([...(YAML.load('"": 1', { symbolizeNames: true }) as Map<string, number>)]).toEqual([
-      [":", 1],
+    expect([...(YAML.load('"": 1', { symbolizeNames: true }) as Map<symbol, number>)]).toEqual([
+      [Symbol.for(""), 1],
     ]);
     expect(YAML.unsafeLoad('--- :""')).toBe(Symbol.for(""));
     expect(Marshal.load("\x04\b[\x07:\x00;\x00")).toEqual([Symbol.for(""), Symbol.for("")]);

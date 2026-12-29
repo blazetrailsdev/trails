@@ -247,4 +247,17 @@ describe("Hashie::Mash", () => {
     expect(mash.get("b")).toBe(2);
     expect([...mash.keys()]).toEqual([":a", "b"]);
   });
+
+  it("takes a Symbol key, and never the text of one, for a key it already holds", () => {
+    const text = new Mash({ ":size": 1 });
+    text.set("size", 2);
+    expect(log.string()).toContain("Hashie::Mash#size");
+
+    log.truncate(0);
+    log.rewind();
+    const symbol = new Mash();
+    symbol.regularWriter(Symbol.for("size"), 1);
+    symbol.set("size", 2);
+    expect(log.string()).toBe("");
+  });
 });

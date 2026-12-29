@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quoteColumnName } from "../../support/quote-regex.js";
+import { quoteTableName } from "../../support/quote-regex.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { Book } from "../../models/book.js";
 import { Person } from "../../models/person.js";
@@ -15,12 +15,14 @@ const QUOTED = [
 describe("text that starts with a colon, as a query argument", () => {
   fixtures({ topics: [Topic, {}], people: [Person, {}], books: [Book, {}] });
 
-  it.each(QUOTED)("order, reorder, select and pluck quote %s as one column name", async (text) => {
-    const quoted = quoteColumnName(text.slice(1));
+  it.each(QUOTED)("order, reorder, select and pluck quote %s as one name", async (text) => {
+    const quoted = quoteTableName(text.slice(1));
     expect(Topic.order(text).toSql()).toContain(`${quoted} ASC`);
     expect(Topic.reorder(text).toSql()).toContain(`${quoted} ASC`);
     expect(Topic.select(text).toSql()).toContain(quoted);
-    await expect(Topic.pluck(text)).rejects.toThrow();
+    await expect(
+      Topic.transaction(async () => await Topic.pluck(text), { requiresNew: true }),
+    ).rejects.toThrow();
     expect(await Topic.count()).toBe(await Topic.all().size());
   });
 
@@ -40,5 +42,14 @@ describe("text that starts with a colon, as a query argument", () => {
     expect(
       (new Book({ status: Symbol.for("written") }) as unknown as { status: string }).status,
     ).toBe("written");
+  });
+
+  it("binds a Symbol by its name", async () => {
+    await Topic.create({ title: "fast" });
+    const fast = Symbol.for("fast");
+    expect(await Topic.where({ title: fast }).count()).toBe(1);
+    expect(await Topic.where("title = ?", fast).count()).toBe(1);
+    expect(await Topic.where("title = :title", { title: fast }).count()).toBe(1);
+    expect(await Topic.where("title = ?", ":fast").count()).toBe(0);
   });
 });

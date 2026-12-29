@@ -18,7 +18,7 @@ import {
   rbObjRespondTo,
   rtest,
 } from "@blazetrails/ruby-compat/object";
-import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Array } from "./array.js";
 import { KeyConflictWarning } from "./extensions/key-conflict-warning.js";
 import { Hash } from "./hash.js";
@@ -433,6 +433,8 @@ export class Mash extends Hash<unknown, Value> {
 
   /** @internal */
   protected convertKey(key: unknown): unknown {
+    if (typeof key === "symbol") return key.description;
+
     return rbObjRespondTo(key, "toSym") ? rbObjAsString(key) : key;
   }
 
@@ -480,7 +482,7 @@ export class Mash extends Hash<unknown, Value> {
     return (
       (!suffix || suffix === "=") &&
       !(this.constructor as typeof Mash).isDisableWarnings(methodKey) &&
-      !(this.isRegularKey(stringToSym(methodKey)) || this.isRegularKey(methodKey))
+      !(this.isRegularKey(Symbol.for(methodKey)) || this.isRegularKey(methodKey))
     );
   }
 }

@@ -150,7 +150,7 @@ describe("Hashie::Extensions::StringifyKeys", () => {
 describe("Hashie", () => {
   beforeEach(() => {
     subject = Hashie;
-    object = {};
+    object = new Hash();
   });
 
   describe(".stringify_keys", () => {
