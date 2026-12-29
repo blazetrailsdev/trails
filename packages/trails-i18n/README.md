@@ -14,10 +14,11 @@ Name the locales your application uses in `config/application.ts`:
 
 ```ts
 import "@blazetrails/trails-i18n";
+import { Trails } from "@blazetrails/trailties";
 
-export class Application extends TrailsApplication {
+export class Application extends Trails.Application {
   static {
-    TrailsApplication.register(this);
+    Trails.Application.register(this, import.meta.dirname);
 
     this.config.i18n.availableLocales = ["en", "fr", "pt-BR"];
     this.config.i18n.defaultLocale = "fr";
@@ -42,8 +43,14 @@ in `config/environments/`, build in the environment you deploy
 The package has four modules: `locale`, `pluralization`, `ordinals` and
 `transliteration`. All are loaded unless you name some:
 
+<!-- typecheck:setup
+import "@blazetrails/trails-i18n";
+import { Trails } from "@blazetrails/trailties";
+declare const application: InstanceType<typeof Trails.Application>;
+-->
+
 ```ts
-this.config.trailsI18n.enabledModules = ["locale", "pluralization"];
+application.config.trailsI18n.enabledModules = ["locale", "pluralization"];
 ```
 
 ## Changing a translation

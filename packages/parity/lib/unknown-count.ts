@@ -298,7 +298,7 @@ async function buildAt(
     const project = `packages/${name}/tsconfig.json`;
     if (await exists(path.join(tree, project))) projects.push(project);
   }
-  await promisify(execFile)(tsc, ["--build", "--verbose", ...projects], {
+  await promisify(execFile)(tsc, ["--build", ...projects], {
     cwd: tree,
     maxBuffer: 1 << 26,
   }).catch(({ stdout }: { stdout: string }) => {

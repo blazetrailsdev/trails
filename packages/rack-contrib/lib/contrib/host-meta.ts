@@ -32,7 +32,8 @@ export class HostMeta {
   }
 
   /** @internal */
-  protected link(config: LinkConfig): string[] {
+  /** @internal */
+  link(config: LinkConfig): string[] {
     const line =
       config.uri != null ? `Link: <${config.uri}>;` : `Link-Pattern: <${config.pattern ?? ""}>;`;
     const fragments: string[] = [];

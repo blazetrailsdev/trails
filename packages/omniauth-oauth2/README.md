@@ -42,6 +42,7 @@ Mount it with the client ID and secret:
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import { OAuth2 } from "@blazetrails/omniauth-oauth2";
+import { Trails } from "@blazetrails/trailties";
 
 class Example extends OAuth2 {}
 Example.option("name", "example");

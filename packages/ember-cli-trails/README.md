@@ -47,6 +47,8 @@ A Vite-based one (6.8 and later) must not install it.
 
 ```ts
 // config/routes.ts
+import { Trails } from "@blazetrails/trailties";
+
 Trails.application!.routes().draw(function () {
   this.mountEmberApp("frontend", { to: "/" });
 });

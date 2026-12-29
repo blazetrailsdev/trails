@@ -7,6 +7,11 @@ each one.
 
 ## Usage
 
+<!-- typecheck:setup
+import type { RackApp } from "@blazetrails/rack";
+declare const app: RackApp;
+-->
+
 ```ts
 import { Builder } from "@blazetrails/rack";
 import { JSONBodyParser, StaticCache } from "@blazetrails/rack-contrib";
@@ -26,8 +31,14 @@ Option keys are camelCase (`requestThreshold`, `versionRegex`). A middleware
 that Ruby configures with `instance_eval` takes a `function`, whose `this` is
 the middleware, or an arrow function, which gets it as the argument:
 
+<!-- typecheck:setup
+import type { Builder } from "@blazetrails/rack";
+import { HostMeta } from "@blazetrails/rack-contrib";
+declare const b: Builder;
+-->
+
 ```ts
-b.use(HostMeta, (hostMeta) => {
+b.use(HostMeta, (hostMeta: HostMeta) => {
   hostMeta.link({ uri: "/robots.txt", rel: "robots" });
 });
 ```

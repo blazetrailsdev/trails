@@ -24,6 +24,33 @@ Also enforces that every fenced block has a language tag — a bare
 ` ``` ` with no language is rejected so nothing gets silently
 excluded from the check.
 
+It also compiles the `ts` blocks of every published package's `README.md`
+(`pnpm readmes:typecheck` alone; add a package name to check one README, and
+`--all` to print the errors of the listed ones). `readmes.ts` differs from the
+guide check:
+
+- There is no `any` preamble. Declare the names a block uses, with real types,
+  in a comment before it, which npm does not show:
+
+  ````md
+  <!-- typecheck:setup
+  import { Base } from "@blazetrails/activerecord";
+  declare class Post extends Base {}
+  -->
+
+  ```ts
+  await Post.find(1);
+  ```
+  ````
+
+- `<!-- typecheck:skip -->` is for a block that does not parse alone, that is
+  wrong on purpose, or that imports a file only an app has.
+- A README that shows a model compiles with `trails-tsc`.
+- `parity/readme-typecheck-pending.json` lists the READMEs that fail. It only
+  shrinks.
+
+When an example shows that a package's type is wrong, fix the type.
+
 ## Writing guide examples
 
 Every `ts` block is compiled as its own ES module. The following

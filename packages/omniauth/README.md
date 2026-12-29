@@ -13,6 +13,7 @@ Mount the builder as middleware and name each provider, as
 
 ```ts
 import { Builder } from "@blazetrails/omniauth";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("developer");

@@ -14,6 +14,10 @@ pnpm add -D @blazetrails/vitest-matchers vitest
 List `@blazetrails/vitest-matchers/setup` in `setupFiles` in your Vitest config, or import it in a
 test:
 
+<!-- typecheck:setup
+import { expect } from "vitest";
+-->
+
 ```ts
 import "@blazetrails/vitest-matchers/setup";
 
@@ -30,6 +34,12 @@ can be `0` or `""`.
 `@blazetrails/vitest-matchers/state-machines-rspec` ports the matchers of the
 [state_machines-rspec](https://github.com/state-machines/state_machines-rspec) gem, for
 [`@blazetrails/state-machines`](../state-machines/README.md). Importing it adds them to `expect`:
+
+<!-- typecheck:setup
+import { expect } from "vitest";
+import type { StateMachineMethods } from "@blazetrails/state-machines";
+declare const vehicle: StateMachineMethods<{ state: "parked" | "idling"; event: "ignite" }>;
+-->
 
 ```ts
 import "@blazetrails/vitest-matchers/state-machines-rspec";

@@ -6,6 +6,10 @@ built-in configs, `Sanitize.Config.merge`, the HTML sanitizer and the CSS
 sanitizer `Sanitize.CSS` are here. The gem's own test suites are still being
 ported.
 
+<!-- typecheck:setup
+declare const html: string;
+-->
+
 ```ts
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { Sanitize } from "@blazetrails/sanitize";
@@ -25,11 +29,19 @@ method, that takes `{ config, isAllowlisted, node, nodeName, nodeAllowlist }`. I
 may return `{ nodeAllowlist: [node] }`. Transformers are synchronous, as in the
 gem: one that returns a promise raises a `TypeError`.
 
+<!-- typecheck:setup
+import { Sanitize } from "@blazetrails/sanitize";
+-->
+
 ```ts
 const config = Sanitize.Config.merge(Sanitize.Config.BASIC, {
   elements: [...Sanitize.Config.BASIC.elements, "table"],
 });
 ```
+
+<!-- typecheck:setup
+import { Sanitize } from "@blazetrails/sanitize";
+-->
 
 ```ts
 Sanitize.CSS.properties("color: #fff; width: expression(alert(1))", Sanitize.Config.RELAXED);

@@ -20,17 +20,17 @@ export interface Json {
   [key: string]: Json;
 }
 
-export type Session = IntegrationTest &
-  UrlHelpers & {
-    setupSubscriptions(): void;
-    teardownSubscriptions(): void;
-    refuteTemplate(options: string): void;
-    inertia(): Json;
-    expectInertia(): Assertion<void, unknown>;
-    inertiaReloadOnly(...props: string[]): Promise<unknown>;
-    inertiaReloadExcept(...props: string[]): Promise<unknown>;
-    inertiaLoadDeferredProps(group?: string): Promise<unknown>;
-  };
+export type Session = {
+  setupSubscriptions(): void;
+  teardownSubscriptions(): void;
+  refuteTemplate(options: string): void;
+  inertia(): Json;
+  expectInertia(): Assertion<void, unknown>;
+  inertiaReloadOnly(...props: string[]): Promise<unknown>;
+  inertiaReloadExcept(...props: string[]): Promise<unknown>;
+  inertiaLoadDeferredProps(group?: string): Promise<unknown>;
+} & IntegrationTest &
+  UrlHelpers;
 
 export function integrationSession(): Session {
   const t = new IntegrationTest(expect.getState().currentTestName!) as Session;

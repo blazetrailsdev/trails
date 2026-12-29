@@ -46,6 +46,18 @@ declare module "@blazetrails/activerecord" {
 The `declare` lines and the `declare module` block are types only. Write the ones you use;
 `discardAll` and the other three bulk methods are already typed on a relation.
 
+<!-- typecheck:setup
+import { Base, type ScopeMethod } from "@blazetrails/activerecord";
+import type { Included } from "@blazetrails/activesupport";
+import type { ClassMethods, Model } from "@blazetrails/discard";
+interface Post extends Included<Model> {}
+declare class Post extends Base {
+  static kept: ScopeMethod<Post>;
+  static discarded: ScopeMethod<Post>;
+  static discardAll: typeof ClassMethods.discardAll;
+}
+-->
+
 ```ts
 const post = await Post.createBang({ title: "Hello" });
 
@@ -72,6 +84,8 @@ is one query and runs none.
 
 ## Another column
 
+<!-- typecheck:skip -->
+
 ```ts
 static {
   include(this, Discard.Model);
@@ -82,6 +96,8 @@ static {
 ## Default scope
 
 A default scope is best avoided. With one, `withDiscarded` lifts it:
+
+<!-- typecheck:skip -->
 
 ```ts
 static {
@@ -100,6 +116,8 @@ static {
 in the transaction that writes the column, so one that raises rolls it back in the
 database (the record in memory keeps its new value until you `reload` it), and
 `kernelThrow(":abort")` in a `before` callback cancels it.
+
+<!-- typecheck:skip -->
 
 ```ts
 declare static afterDiscard: typeof Base.afterSave;

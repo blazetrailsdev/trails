@@ -520,6 +520,19 @@ errors of the listed packages too.
 A looseness the test finds is fixed in the declaration, from what the vendored Ruby
 accepts and returns. Never narrow a parameter below what Ruby takes.
 
+## Members typed `unknown`
+
+`pnpm parity:types:unknown`, run after `pnpm build`, fails when a declaration file has more
+exported functions and public or protected members typed bare `unknown` or
+`Promise<unknown>` than it has at the merge base. It reads the emitted `.d.ts`, so removing
+an annotation does not lower the count. `--list` prints the count per package, highest
+share first.
+
+When it fails, give the member the type the vendored Ruby returns. When Ruby itself does not
+know the type, as for a decoded payload, write `@returnsUnknown PERMANENT` in the member's
+JSDoc. `@returnsUnknown CONVERGEABLE <story-id>` names the story that will type it. A
+receipt of another shape fails, as does one on a member that is not `unknown`.
+
 ## A measurement that predates the tree
 
 `parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` extracted from other

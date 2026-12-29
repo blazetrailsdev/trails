@@ -53,6 +53,8 @@ export interface Block {
   startLine: number;
   code: string;
   skip: boolean;
+  /** The declarations of a `<!-- typecheck:setup … -->` comment before the block. */
+  setup?: string;
 }
 
 interface UntaggedBlock {
@@ -73,6 +75,7 @@ export function extractBlocks(filePath: string, content: string): ExtractResult 
   let blockStart = 0;
   let blockLines: string[] = [];
   let blockSkip = false;
+  let blockSetup = "";
   let blockIsTs = false;
   let blockIndent = 0;
   let blockFence = "";
@@ -99,16 +102,15 @@ export function extractBlocks(filePath: string, content: string): ExtractResult 
         inBlock = true;
         blockStart = i + 2;
         blockLines = [];
-        blockSkip = false;
         blockIsTs = lang === "ts" || lang === "typescript";
         blockIndent = indent;
         blockFence = fence;
-        for (let j = i - 1; j >= 0; j--) {
-          const prev = lines[j].trim();
-          if (prev === "") continue;
-          if (prev.includes("<!-- typecheck:skip -->")) blockSkip = true;
-          break;
-        }
+        const comments = commentsBefore(lines, i);
+        blockSkip = comments.includes("typecheck:skip");
+        blockSetup = comments
+          .filter((comment) => /^typecheck:setup\s/.test(comment))
+          .map((comment) => comment.slice("typecheck:setup".length).trim())
+          .join("\n");
       }
     } else {
       // Closer: same fence char, length >= opener, nothing but
@@ -122,6 +124,7 @@ export function extractBlocks(filePath: string, content: string): ExtractResult 
             startLine: blockStart,
             code: blockLines.join("\n"),
             skip: blockSkip,
+            ...(blockSetup === "" ? {} : { setup: blockSetup }),
           });
         }
         inBlock = false;
@@ -173,6 +176,30 @@ function validatePackageCoverage(): void {
     console.error(`Add them as "workspace:*" so guide code blocks can import them, then re-run.`);
     process.exit(1);
   }
+}
+
+const COMMENT = /<!--\s*([\s\S]*?)\s*-->$/;
+
+/** The HTML comments directly above line `index`, nearest first. */
+function commentsBefore(lines: readonly string[], index: number): string[] {
+  const comments: string[] = [];
+  for (let end = index - 1; end >= 0; end--) {
+    if (lines[end].trim() === "") continue;
+    if (!lines[end].trimEnd().endsWith("-->")) break;
+    let start = end;
+    while (start >= 0 && !lines[start].includes("<!--")) start--;
+    if (start < 0) break;
+    const text = COMMENT.exec(
+      lines
+        .slice(start, end + 1)
+        .join("\n")
+        .trimEnd(),
+    )?.[1];
+    if (text === undefined) break;
+    comments.push(text);
+    end = start;
+  }
+  return comments;
 }
 
 /**

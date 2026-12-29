@@ -45,8 +45,8 @@ await vehicle.parkBang(); // raises InvalidTransition when refused
 vehicle.stateEvent = "ignite"; // fires on the next save
 await vehicle.save();
 
-await Vehicle.withState("idling").toA();
-await Vehicle.withoutStates("parked").toA();
+await Vehicle.withState("idling");
+await Vehicle.withoutStates("parked");
 ```
 
 The model's constructor sets the initial states. Do not call `initializeStateMachines()`.
@@ -99,6 +99,8 @@ let a subclass widen what a member returns.
 `directAssignment: "deny"` makes an event the only way to change the state through the model.
 A different value raises `DirectStateAssignment`, from `state =`, `new`, `update`, an alias or an
 enum's bang method:
+
+<!-- typecheck:skip -->
 
 ```ts
 this.stateMachine({ initial: "parked", directAssignment: "deny" }, (machine) => { … });

@@ -234,6 +234,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
       - uses: ./.github/actions/setup-pnpm
         timeout-minutes: 5
@@ -258,6 +259,10 @@ jobs:
         run: pnpm test:types:virtualized
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['dx-types']
         run: pnpm test:types:views
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['dx-types']
+        run: pnpm readmes:typecheck
+      - if: ${{ github.event_name == 'pull_request' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck }}
+        run: pnpm parity:types:unknown:ci
       # RFC 0192: boot-graph per-package loaded/shipped table on the
       # serverless-lambda example; fails on a ruby-compat rise or a stale scc-map.
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck

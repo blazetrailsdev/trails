@@ -36,6 +36,11 @@ on the load path, not in the current directory, and raises `LoadError`. The task
 
 ## In code
 
+<!-- typecheck:setup
+import { MacroMethods } from "@blazetrails/state-machines";
+declare const Vehicle: typeof MacroMethods;
+-->
+
 ```ts
 import { Machine } from "@blazetrails/state-machines";
 import { Graphviz, Renderer } from "@blazetrails/state-machines-graphviz";
