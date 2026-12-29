@@ -233,6 +233,7 @@ ARRAY_METHOD_TABLE.asJson = (self, options: EncodeOptions | null = null) =>
   Array.asJson(self, options);
 
 export class Hash {
+  /** @perf 2x — PERMANENT */
   static asJson(
     value: unknown,
     options: EncodeOptions | null = null,
@@ -266,21 +267,29 @@ export class Hash {
         if (!globalThis.Object.isFrozen(options))
           options = globalThis.Object.freeze({ ...options });
         for (const [k, v] of subset) {
-          globalThis.Object.defineProperty(result, toS(k), {
-            value: asJson(v, options),
-            writable: true,
-            enumerable: true,
-            configurable: true,
-          });
+          const key = typeof k === "string" ? k : toS(k);
+          if (key !== "__proto__") result[key] = asJson(v, options);
+          else {
+            globalThis.Object.defineProperty(result, key, {
+              value: asJson(v, options),
+              writable: true,
+              enumerable: true,
+              configurable: true,
+            });
+          }
         }
       } else {
         for (const [k, v] of subset) {
-          globalThis.Object.defineProperty(result, toS(k), {
-            value: asJson(v),
-            writable: true,
-            enumerable: true,
-            configurable: true,
-          });
+          const key = typeof k === "string" ? k : toS(k);
+          if (key !== "__proto__") result[key] = asJson(v);
+          else {
+            globalThis.Object.defineProperty(result, key, {
+              value: asJson(v),
+              writable: true,
+              enumerable: true,
+              configurable: true,
+            });
+          }
         }
       }
     } finally {

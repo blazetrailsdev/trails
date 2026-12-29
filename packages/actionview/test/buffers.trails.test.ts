@@ -55,6 +55,18 @@ describe("OutputBuffer", () => {
     expect(() => new OutputBuffer().safeAppend(undefined)).toThrow(TypeError);
   });
 
+  it("keeps a write that outlives its capture block out of the page", async () => {
+    const buf = new OutputBuffer("page:");
+    let late!: Promise<void>;
+    await buf.capture(() => {
+      late = new Promise<void>((resolve) => setTimeout(resolve, 5)).then(() => {
+        buf.append("LEAK");
+      });
+    });
+    await late;
+    expect(buf.toStr()).toBe("page:");
+  });
+
   it("append is the primary method name (emitter parity)", () => {
     const buf = new OutputBuffer();
     buf.append("hello");
