@@ -60,7 +60,9 @@ Each of these was hit getting it to run:
 - **Forwarding headers are not trusted.** `Client-IP` and `X-Forwarded-For` can disagree, which Action Dispatch
   refuses as IP spoofing, and a client can send `Forwarded`. The handler drops all three and takes the address
   from Netlify's `context.ip`.
-- **`forceSsl` is on, except under `netlify dev`**, which serves plain HTTP and sets `NETLIFY_DEV`.
+- **`assumeSsl` and `forceSsl` are on, except under `netlify dev`**, which serves plain HTTP and sets
+  `NETLIFY_DEV`. Netlify ends TLS before the function, so the application takes every request as HTTPS, and
+  redirecting HTTP visitors is left to Netlify.
 - **trails needs Node 26.** Netlify runs functions on the Node version of the build, `NODE_VERSION`.
 - **The file system is read-only and an instance is short-lived.** Keep uploads in an object store, and do not
   run Action Cable or a job worker in the function.

@@ -8,6 +8,8 @@ Trails.application.configure(function () {
 
   this.config.considerAllRequestsLocal = false;
 
+  this.config.assumeSsl = process.env.NETLIFY_DEV !== "true";
+
   this.config.forceSsl = process.env.NETLIFY_DEV !== "true";
 
   this.config.logger = TaggedLogging.logger(process.stdout);
