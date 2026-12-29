@@ -115,7 +115,7 @@
     },
     "unpacked": {
       "value": 6120457,
-      "reason": "59,496 over 18 PRs since trails#11938: Random and Complex for flipper (trails#11973, trails#12001) add 22,134, TCPServer and Pathname for ember-cli-trails (trails#11964) 15,720"
+      "reason": "59,496 over 18 PRs since trails#11938: flipper's expressions (trails#11973, trails#12001) add 22,134, ember-cli-trails (trails#11964) 15,720"
     },
     "entries": {
       "value": 699,
