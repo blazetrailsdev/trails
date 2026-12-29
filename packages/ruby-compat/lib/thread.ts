@@ -85,6 +85,8 @@ const _pendingInterruptQueue = new WeakMap<object, PendingInterrupt[]>();
 /** `th->pending_interrupt_mask_stack` (`vendor/ruby/v3.3.11/vm_core.h:1116`), the masks a thread or `BlockedBody` is under. */
 const _pendingInterruptMaskStack = new WeakMap<object, InterruptMask[]>();
 let _masks: AsyncContext<InterruptMask[]> | null = null;
+let _scopes: AsyncContext<object> | null = null;
+const _interruptScopes = new WeakMap<object, object>();
 
 function _currentMaskStack(): InterruptMask[] {
   const target = currentSlot() && (_body!.getStore() ?? Thread.current());
@@ -292,6 +294,24 @@ export function raiseInBody(body: object, error: unknown): boolean {
   );
 }
 
+/**
+ * The innermost `scope` that `Thread.handleInterrupt`
+ * (`vendor/ruby/v3.3.11/thread.c:2230`) was given around the caller and that
+ * `block` accepts, or `null`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function findInterruptScope<S extends object>(block: (scope: S) => boolean): S | null {
+  currentSlot();
+  let frame: object | undefined = (_masks ?? _scopes)!.getStore();
+  for (; frame; frame = _enclosing.get(frame)) {
+    const scope = _interruptScopes.get(frame) as S | undefined;
+    if (scope && block(scope)) return scope;
+  }
+  return null;
+}
+
 function currentSlot(): AsyncContext<Thread> {
   const adapter = getAsyncContext();
   if (!_current || _adapter !== adapter) {
@@ -299,6 +319,7 @@ function currentSlot(): AsyncContext<Thread> {
     _current = adapter.create<Thread>();
     _body = adapter.create<object>();
     _masks = adapter.snapshot?.() == null ? adapter.create() : null;
+    _scopes = _masks ? null : adapter.create<object>();
   }
   return _current;
 }
@@ -332,11 +353,17 @@ export class Thread<R = unknown> {
    * pushes `maskArg`, whose keys are class names, for the current thread while
    * the block runs, an async block until it settles. A pending interrupt the
    * remaining masks let through is raised once it is popped, over the block's
-   * own result or exception, as `RUBY_VM_CHECK_INTS` does.
+   * own result or exception, as `RUBY_VM_CHECK_INTS` does. `scope` shares the
+   * mask's async-context frame, so `findInterruptScope` finds it from the block
+   * and what the block awaits, without an `AsyncContext#run` of its own.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Thread.handle_interrupt` (`vendor/ruby/v3.3.11/thread.c:2230`).
    */
-  static handleInterrupt<T>(maskArg: Readonly<Record<string, string>>, block: () => T): T {
+  static handleInterrupt<T>(
+    maskArg: Readonly<Record<string, string>>,
+    block: () => T,
+    scope: object | null = null,
+  ): T {
     if (typeof block !== "function") throw new ArgumentError("block is needed.");
     const timings = Object.values(maskArg);
     for (const val of timings) {
@@ -344,9 +371,16 @@ export class Thread<R = unknown> {
         throw new ArgumentError("unknown mask signature");
       }
     }
-    if (timings.length === 0) return block();
+    if (timings.length === 0 && !scope) return block();
 
     const outer = _currentMaskStack();
+    if (scope && _scopes) {
+      const frame = {};
+      _interruptScopes.set(frame, scope);
+      const enclosing = _scopes.getStore();
+      if (enclosing) _enclosing.set(frame, enclosing);
+      return _scopes.run(frame, () => Thread.handleInterrupt(maskArg, block));
+    }
     const th = Thread.current();
     const bodies = _currentBodies();
     const targets = [th, ...[...bodies].reverse()].map((target) => {
@@ -358,6 +392,7 @@ export class Thread<R = unknown> {
     const maskStack = _masks ? [...outer, maskArg] : targets.at(-1)!;
     const rest = _masks ? outer : maskStack;
     if (_masks) _enclosing.set(maskStack, outer);
+    if (scope) _interruptScopes.set(maskStack, scope);
     const run = () => {
       const pending = _executeInterrupts(false, maskStack, th, bodies);
       if (pending) throw pending.raised;

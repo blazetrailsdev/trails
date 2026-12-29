@@ -1,4 +1,11 @@
+import {
+  asyncContextAdapterConfig,
+  getAsyncContext,
+  registerAsyncContextAdapter,
+} from "@blazetrails/ruby-compat/async-context-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { ThreadError } from "@blazetrails/ruby-compat/thread-error";
+import { rbFSleep, Thread } from "@blazetrails/ruby-compat/thread";
 import { describe, expect, it, vi } from "vitest";
 import { ConnectionPool, ForkTracker } from "@blazetrails/connection-pool";
 
@@ -65,6 +72,145 @@ describe("ConnectionPool (trails)", () => {
     });
 
     expect(conn.closed).toBe(true);
+  });
+});
+
+describe("ConnectionPool#with async context (trails)", () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+  async function interrupted(
+    pool: ConnectionPool<object>,
+    log: string[],
+    body: () => unknown,
+  ): Promise<void> {
+    const th = new Thread(() => pool.with(body));
+    th.reportOnException = false;
+    await tick();
+    th.raise("stop");
+    await expect(th.value()).rejects.toThrow("stop");
+    log.push("raised");
+    expect(pool.available()).toBe(pool.size);
+  }
+
+  it("copies the async context twice for an uncontended pool", async () => {
+    const node = getAsyncContext();
+    let runs = 0;
+    registerAsyncContextAdapter("counting", {
+      create<T>() {
+        const context = node.create<T>();
+        return {
+          getStore: () => context.getStore(),
+          run: <R>(store: T, fn: () => R) => (runs++, context.run(store, fn)),
+        };
+      },
+    });
+    asyncContextAdapterConfig.adapter = "counting";
+    try {
+      const pool = new ConnectionPool({ size: 1 }, () => new Object());
+      await pool.with(tick);
+      runs = 0;
+      await pool.with(tick);
+      expect(runs).toBe(2);
+    } finally {
+      asyncContextAdapterConfig.adapter = null;
+    }
+  });
+
+  it("holds an interrupt that arrives during checkout until the block starts", async () => {
+    const log: string[] = [];
+    const pool = new ConnectionPool({ size: 1 }, async () => {
+      await rbFSleep(0.03);
+      log.push("created");
+      return new Object();
+    });
+    await interrupted(pool, log, () => log.push("ran"));
+    expect(log).toEqual(["created", "raised"]);
+    expect(pool.idle()).toBe(1);
+  });
+
+  it("delivers an interrupt to a blocked block and checks the connection in", async () => {
+    const log: string[] = [];
+    const pool = new ConnectionPool({ size: 1 }, () => new Object());
+    await pool.with(() => null);
+    await interrupted(pool, log, () => rbFSleep(5).then(() => log.push("ran")));
+    expect(log).toEqual(["raised"]);
+    expect(pool.idle()).toBe(1);
+  });
+
+  it("holds an interrupt that arrives during checkin until it is done", async () => {
+    const log: string[] = [];
+    const pool = new ConnectionPool({ size: 1 }, () => new Object());
+    await pool.with(() => null);
+    await interrupted(pool, log, () => {
+      pool.discardCurrentConnection(async () => {
+        await rbFSleep(0.03);
+        log.push("discarded");
+      });
+    });
+    expect(log).toEqual(["discarded", "raised"]);
+    expect(pool.idle()).toBe(0);
+  });
+
+  it("does not show one block's masks to its sibling", async () => {
+    const pool = new ConnectionPool({ size: 2 }, () => new Object());
+    await pool.with(() => null);
+    const slow = new ConnectionPool({ size: 1 }, async () => {
+      await rbFSleep(0.03);
+      return new Object();
+    });
+    const th = new Thread(() =>
+      Promise.allSettled([slow.with(() => "ran"), pool.with(() => rbFSleep(5))]),
+    );
+    await tick();
+    th.raise("stop");
+    const [held, delivered] = await th.value();
+    expect(held).toEqual({ status: "fulfilled", value: "ran" });
+    expect(delivered).toMatchObject({ status: "rejected", reason: { message: "stop" } });
+  });
+
+  it("raises on a create block that uses its own pool, and makes a sibling wait", async () => {
+    let recurse = true;
+    const pool: ConnectionPool<object> = new ConnectionPool({ size: 2 }, async () => {
+      await tick();
+      if (recurse) await pool.with(() => null);
+      return new Object();
+    });
+    await expect(pool.with(() => null)).rejects.toThrow(ThreadError);
+    recurse = false;
+    const conns = await Promise.all([1, 2].map(() => pool.with((conn) => tick().then(() => conn))));
+    expect(conns[0]).not.toBe(conns[1]);
+  });
+
+  it("makes a checkout wait for a create block when a connection is stored", async () => {
+    const pool = new ConnectionPool({ size: 2 }, async () => {
+      await tick();
+      return new Object();
+    });
+    const first = await pool.checkout();
+    const creating = pool.with((conn) => conn);
+    await pool.checkin();
+    const [stored, created] = await Promise.all([pool.with((conn) => conn), creating]);
+    expect([stored, created]).toContain(first);
+    expect(pool.available()).toBe(2);
+  });
+
+  it("keeps a nested with on its connection without AsyncLocalStorage", async () => {
+    asyncContextAdapterConfig.adapter = "fallback";
+    try {
+      const pool = new ConnectionPool({ size: 1, timeout: 0 }, () => new Object());
+      const other = new ConnectionPool({ size: 1, timeout: 0 }, () => new Object());
+      await pool.with(async (outer) => {
+        await tick();
+        await other.with(async (conn) => {
+          await tick();
+          expect(conn).not.toBe(outer);
+          await pool.with((inner) => expect(inner).toBe(outer));
+        });
+      });
+      expect(pool.available()).toBe(1);
+    } finally {
+      asyncContextAdapterConfig.adapter = null;
+    }
   });
 });
 

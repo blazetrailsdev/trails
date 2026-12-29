@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Fiber } from "../lib/fiber.js";
 import { ConditionVariable, Mutex } from "../lib/mutex.js";
+import { ThreadError } from "../lib/thread-error.js";
 import { Thread } from "../lib/thread.js";
 
 describe("Mutex", () => {
@@ -31,6 +32,31 @@ describe("Mutex", () => {
         await mutex.synchronize(async () => "unreachable");
       }),
     ).rejects.toThrow("deadlock; recursive locking");
+  });
+
+  it("raises ThreadError on recursive locking in a block that says it is synchronous", async () => {
+    const mutex = new Mutex();
+    const isSync = () => true;
+    const recursive = () => mutex.synchronize(() => mutex.synchronize(() => null), isSync);
+    expect(recursive).toThrow(ThreadError);
+
+    let release!: () => void;
+    const held = mutex.synchronize(() => new Promise<void>((resolve) => (release = resolve)));
+    const waiting = recursive();
+    release();
+    await held;
+    await expect(waiting).rejects.toThrow("deadlock; recursive locking");
+    expect(mutex.isLocked()).toBe(false);
+  });
+
+  it("asks isSync once it holds the lock, and releases the lock if that raises", async () => {
+    const mutex = new Mutex();
+    const isSync = () => {
+      expect(mutex.isLocked()).toBe(true);
+      throw new RangeError("isSync");
+    };
+    expect(() => mutex.synchronize(() => null, isSync)).toThrow("isSync");
+    expect(mutex.isLocked()).toBe(false);
   });
 
   it("releases the lock after a raise inside the block", async () => {

@@ -10,6 +10,7 @@ import { ThreadError } from "./thread-error.js";
 
 interface MutexData {
   fiber: symbol | null;
+  running: symbol | null;
   chain: Promise<void> | null;
   storage: AsyncContext<symbol> | null;
   adapter: AsyncContextAdapter | null;
@@ -22,7 +23,15 @@ const MUTEX_DATA = new WeakMap<object, MutexData>();
 function mutexData(self: object): MutexData {
   let data = MUTEX_DATA.get(self);
   if (!data) {
-    data = { fiber: null, chain: null, storage: null, adapter: null, release: null, owner: null };
+    data = {
+      fiber: null,
+      running: null,
+      chain: null,
+      storage: null,
+      adapter: null,
+      release: null,
+      owner: null,
+    };
     MUTEX_DATA.set(self, data);
   }
   const adapter = getAsyncContext();
@@ -181,16 +190,20 @@ export class Mutex {
    * so two synchronous sections in one tick never queue. A block that answers a
    * promise or other thenable holds the mutex until it settles.
    *
+   * `isSync`, asked once the mutex is held, says that the block runs no code
+   * after an `await`. Such a block needs no `AsyncContext#run`, which copies
+   * every live store: a recursive lock can only come from its synchronous run.
+   *
    * @noRailsEquivalent PERMANENT — Ruby core `Mutex#synchronize`
    * (`vendor/ruby/v3.3.11/thread_sync.c:697`).
    */
-  synchronize<T>(block: () => Promise<T>): Promise<T>;
-  synchronize<T>(block: () => T): T | Promise<T>;
-  synchronize<T>(block: () => T | Promise<T>): T | Promise<T> {
+  synchronize<T>(block: () => Promise<T>, isSync?: () => boolean): Promise<T>;
+  synchronize<T>(block: () => T, isSync?: () => boolean): T | Promise<T>;
+  synchronize<T>(block: () => T | Promise<T>, isSync?: () => boolean): T | Promise<T> {
     const data = mutexData(this);
     const storage = data.storage!;
 
-    if (data.fiber !== null && storage.getStore() === data.fiber) {
+    if (data.fiber !== null && (data.running === data.fiber || storage.getStore() === data.fiber)) {
       throw new ThreadError("deadlock; recursive locking");
     }
 
@@ -220,7 +233,17 @@ export class Mutex {
 
       let thenable = false;
       try {
-        const value = storage.run(fiber, () => block());
+        let value: T | Promise<T>;
+        if (isSync?.()) {
+          data.running = fiber;
+          try {
+            value = block();
+          } finally {
+            data.running = null;
+          }
+        } else {
+          value = storage.run(fiber, () => block());
+        }
         thenable = typeof (value as PromiseLike<T> | null)?.then === "function";
         if (thenable) return Promise.resolve(value).finally(ensure);
         return value;

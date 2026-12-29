@@ -13,6 +13,7 @@ pnpm tsx scripts/bench/activesupport-delegation.mts [checkout]
 pnpm tsx scripts/bench/actionpack-form-url.mts [old checkout]
 pnpm tsx scripts/bench/nokogiri-html5-fragment.mts [old checkout]
 pnpm tsx scripts/bench/chat-request-copies.mts [old checkout]
+pnpm tsx scripts/bench/connection-pool-with.mts [old checkout]
 ruby --yjit scripts/bench/actionpack-form-url.rb     # the same cases on the vendored Rails
 ```
 
@@ -65,6 +66,10 @@ a cached fragment (`unpack1 "H*"`), Base64 of 20 KB and of a CSRF token (`pack "
 sanitizer allow-list, `String#b` and `Coder#dumpCompressed` of a fragment, a timestamp column's
 cast, and `is_a?`. Given the path of another built checkout, it pairs the two builds as
 `actionview-form-helpers.mts` does.
+
+`connection-pool-with.mts` counts the `AsyncLocalStorage#run` calls of an uncontended
+`ConnectionPool#with` and measures its CPU time. Given the path of another built checkout, it
+alternates 40 rounds of the two builds and prints the median ratio.
 
 ## conduit
 
