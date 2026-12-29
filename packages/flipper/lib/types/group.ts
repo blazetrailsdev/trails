@@ -3,7 +3,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Type } from "../type.js";
 
-interface GroupResolver {
+export interface GroupResolver {
   group(name: string): Group;
 }
 

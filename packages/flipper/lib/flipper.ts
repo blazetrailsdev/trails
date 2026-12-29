@@ -31,6 +31,15 @@ import { Random } from "./expressions/random.js";
 import { SemVer } from "./expressions/sem-ver.js";
 import { String } from "./expressions/string.js";
 import { Time } from "./expressions/time.js";
+import { FeatureCheckContext } from "./feature-check-context.js";
+import { GateValues } from "./gate-values.js";
+import { Gate } from "./gate.js";
+import { Actor as ActorGate } from "./gates/actor.js";
+import { Boolean as BooleanGate } from "./gates/boolean.js";
+import { Expression as ExpressionGate } from "./gates/expression.js";
+import { Group as GroupGate } from "./gates/group.js";
+import { PercentageOfActors as PercentageOfActorsGate } from "./gates/percentage-of-actors.js";
+import { PercentageOfTime as PercentageOfTimeGate } from "./gates/percentage-of-time.js";
 import { Groups } from "./groups.js";
 import { Identifier } from "./identifier.js";
 import { Memory } from "./instrumenters/memory.js";
@@ -112,6 +121,15 @@ export class Flipper {
     Time,
   };
   /** @noRailsEquivalent PERMANENT */
+  static readonly Gates = {
+    Actor: ActorGate,
+    Boolean: BooleanGate,
+    Expression: ExpressionGate,
+    Group: GroupGate,
+    PercentageOfActors: PercentageOfActorsGate,
+    PercentageOfTime: PercentageOfTimeGate,
+  };
+  /** @noRailsEquivalent PERMANENT */
   static readonly Instrumenters = { Memory, Noop };
   /** @noRailsEquivalent PERMANENT */
   static readonly Serializers = { Gzip, Json };
@@ -127,6 +145,9 @@ export class Flipper {
   };
 
   static readonly Actor: typeof Actor = Actor;
+  static readonly FeatureCheckContext: typeof FeatureCheckContext = FeatureCheckContext;
+  static readonly Gate: typeof Gate = Gate;
+  static readonly GateValues: typeof GateValues = GateValues;
   static readonly Groups: typeof Groups = Groups;
   static readonly Identifier: typeof Identifier = Identifier;
   static readonly Registry: typeof Registry = Registry;

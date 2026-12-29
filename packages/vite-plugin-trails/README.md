@@ -4,8 +4,8 @@ The Vite plugin that hosts a trails application. `trails new` adds it to the
 generated `vite.config.ts`:
 
 ```ts
-import { defineConfig } from "vite";
 import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [trailsPlugin()],

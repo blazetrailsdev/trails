@@ -164,6 +164,38 @@ describe("TCPSocket", () => {
     expect(() => io.writeNonblock("x", { exception: false })).toThrow(Errno.ECONNRESET);
   });
 
+  it("reads what arrived before a reset, then raises it", async () => {
+    const reset = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+    const { socket, emit } = fakeSocket();
+    const io = new TCPSocket(socket);
+    emit("data", new Uint8Array([1, 2]));
+    emit("error", reset);
+    expect(io.isEof()).toBe(false);
+    expect(io.read(1)).toEqual(new Uint8Array([1]));
+    await expect(io.readBlocking(2)).rejects.toBeInstanceOf(Errno.ECONNRESET);
+    expect(await io.readBlocking(2)).toBeNull();
+  });
+
+  it.each(["close", "closeRead"] as const)(
+    "raises IOError, not the reset, from a blocking read after %s",
+    async (close) => {
+      const { socket, emit } = fakeSocket();
+      const io = new TCPSocket(socket);
+      emit("error", Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }));
+      io[close]();
+      await expect(io.readBlocking(1)).rejects.toBeInstanceOf(IOError);
+      await expect(io.readBlocking()).rejects.toBeInstanceOf(IOError);
+    },
+  );
+
+  it("reads to end of file after a write failed with EPIPE", () => {
+    const { socket, emit } = fakeSocket();
+    const io = new TCPSocket(socket);
+    emit("error", Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
+    expect(io.read(1)).toBeNull();
+    expect(() => io.write("x")).toThrow(Errno.EPIPE);
+  });
+
   it("raises EPIPE on a nonblocking write once the peer has closed", () => {
     const { socket, emit } = fakeSocket();
     const io = new TCPSocket(socket);
