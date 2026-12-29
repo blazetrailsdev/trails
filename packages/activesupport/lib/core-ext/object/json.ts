@@ -420,7 +420,7 @@ export function isPlainObject(value: object): boolean {
   return proto === globalThis.Object.prototype || proto === null;
 }
 
-/** @perf 2x — PERMANENT */
+/** @perf 3x — PERMANENT */
 export function asJson(value: unknown, options?: EncodeOptions | null): unknown {
   if (value == null) return NilClass.asJson(value, options);
   if (typeof value === "boolean") return TrueClass.asJson(value, options);

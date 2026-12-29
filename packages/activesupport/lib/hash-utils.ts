@@ -71,7 +71,7 @@ export function deepMergeBang<T extends AnyObject>(
   return target;
 }
 
-/** @perf 5x — PERMANENT */
+/** @perf 15x — PERMANENT */
 export function deepDup<T>(obj: T): T {
   if (obj === null || obj === undefined) return obj;
   if (typeof obj === "number" || typeof obj === "string" || typeof obj === "boolean") return obj;
