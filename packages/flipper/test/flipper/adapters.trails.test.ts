@@ -62,11 +62,28 @@ describe("Memory", () => {
     await expect(memory.enable(search, gate, thing(1))).rejects.toThrow(RuntimeError);
   });
 
-  it("raises NoMethodError for a set gate the stored gates lack", async () => {
-    const memory = new Memory({ search: { boolean: null } });
-    await expect(memory.enable(search, actorGate, thing("1"))).rejects.toThrow(NoMethodError);
-    await expect(memory.disable(search, actorGate, thing("1"))).rejects.toThrow(NoMethodError);
-    expect(await memory.get(search)).toEqual({ boolean: null });
+  it("raises NoMethodError for a set gate whose stored value is not a Set", async () => {
+    for (const [actors, receiver] of [
+      [undefined, "nil"],
+      [null, "nil"],
+      [false, "false"],
+      [true, "an instance of String"],
+      [5, "an instance of String"],
+      ["100", "an instance of String"],
+      [{ a: 1 }, "an instance of Hash"],
+    ] as const) {
+      const memory = new Memory({ search: actors === undefined ? {} : { actors } });
+      const stored = await memory.get(search);
+      const actor = thing("42");
+      const error = (operator: string) =>
+        new NoMethodError(`undefined method '${operator}' for ${receiver}`);
+      await expect(memory.enable(search, actorGate, actor)).rejects.toThrow(error("|"));
+      await expect(memory.disable(search, actorGate, actor)).rejects.toThrow(error("-"));
+      expect(await memory.get(search)).toBe(stored);
+    }
+    const memory = new Memory({ search: { actors: ["9"] } });
+    await memory.enable(search, actorGate, thing("42"));
+    expect(await memory.get(search)).toEqual({ actors: new Set(["9", "42"]) });
   });
 
   it("shares a frozen config for unknown features and a frozen set of features", async () => {

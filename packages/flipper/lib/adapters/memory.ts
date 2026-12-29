@@ -2,7 +2,13 @@ import { hashAref, hashAset, hashReplace } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { rbInspect, rbModName, rbObjAsString, rbObjId } from "@blazetrails/ruby-compat/object";
+import {
+  nameErrMesgReceiver,
+  rbInspect,
+  rbModName,
+  rbObjAsString,
+  rbObjId,
+} from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Set } from "@blazetrails/ruby-compat/set";
 import {
@@ -140,7 +146,11 @@ export class Memory {
           gates[gate.key] = rbObjAsString(thing.value);
           break;
         case "set":
-          if (gates[gate.key] == null) throw new NoMethodError("undefined method '|' for nil");
+          if (!(gates[gate.key] instanceof globalThis.Set)) {
+            throw new NoMethodError(
+              `undefined method '|' for ${nameErrMesgReceiver(gates[gate.key])}`,
+            );
+          }
           gates[gate.key] = new globalThis.Set([
             ...(gates[gate.key] as globalThis.Set<string>),
             rbObjAsString(thing.value),
@@ -177,7 +187,11 @@ export class Memory {
           gates[gate.key] = rbObjAsString(thing.value);
           break;
         case "set":
-          if (gates[gate.key] == null) throw new NoMethodError("undefined method '-' for nil");
+          if (!(gates[gate.key] instanceof globalThis.Set)) {
+            throw new NoMethodError(
+              `undefined method '-' for ${nameErrMesgReceiver(gates[gate.key])}`,
+            );
+          }
           gates[gate.key] = new globalThis.Set(
             [...(gates[gate.key] as globalThis.Set<string>)].filter(
               (value) => value !== rbObjAsString(thing.value),
