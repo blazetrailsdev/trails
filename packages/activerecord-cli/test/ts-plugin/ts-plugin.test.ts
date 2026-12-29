@@ -403,17 +403,15 @@ describe("activerecord-cli ts-plugin inputs", () => {
     );
     const schema = { path: `${app}db/schema.ts`, text: ts.sys.readFile(`${app}db/schema.ts`)! };
     const ts5 = appModelsPlugin(ts, files, schema);
-    const registry = new Map<string, string>();
     const modelKeys = new Set<string>();
     for (const file of ts5.models) {
       for (const m of files.get(file)!.matchAll(/\bclass\s+(\w+)/gu)) {
-        registry.set(m[1], file);
         modelKeys.add(`${file}#${m[1]}`);
       }
     }
     const ts7 = createArModelsPlugin({
       modelKeys,
-      modelRegistry: registry,
+      modelRegistry: modelKeys,
       schemaColumnsByTable: parseSchemaTs(schema.text, schema.path),
     });
     expect(ts5.models.size).toBe(11);

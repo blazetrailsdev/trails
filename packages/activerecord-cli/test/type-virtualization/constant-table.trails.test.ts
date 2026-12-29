@@ -177,7 +177,7 @@ describe("association targets through the constant table", () => {
     const dir = writeApp(false);
     dirs.push(dir);
     const text = virtualize(dir);
-    expect(text).toContain('import type { Comment } from "../comment.js";');
+    expect(text).toContain('import type { Comment } from "./comment.js";');
     expect(text).toMatch(/declare comments: .*AssociationProxy<Comment>/);
   });
 

@@ -10,7 +10,7 @@ const SOURCE =
   "}\n";
 
 function specifier(fromFile: string, toFile: string): string | undefined {
-  const [line] = resolveAutoImports(SOURCE, fromFile, new Map([["Author", toFile]]), {
+  const [line] = resolveAutoImports(SOURCE, fromFile, new Set([`${toFile}#Author`]), {
     isModelClass: () => true,
   });
   return /from "(.*)";$/.exec(line ?? "")?.[1];
@@ -65,8 +65,56 @@ describe("resolveAutoImports relative specifier", () => {
   });
 });
 
+describe("resolveAutoImports — same-named models", () => {
+  const registry = new Set([
+    "/app/models/author.ts#Author",
+    "/app/models/admin/author.ts#Author",
+    "/app/models/blog/post/author.ts#Author",
+  ]);
+  const resolve = (fileName: string, defaults?: ReadonlySet<string>): string[] =>
+    resolveAutoImports(SOURCE, fileName, registry, { isModelClass: () => true }, defaults);
+
+  test("imports the model in each referrer's own namespace first", () => {
+    const sibling = ['import type { Author } from "./author.js";'];
+    expect(resolve("/app/models/post.ts")).toEqual(sibling);
+    expect(resolve("/app/models/admin/post.ts")).toEqual(sibling);
+    expect(resolve("/app/models/blog/post.ts")).toEqual([
+      'import type { Author } from "./post/author.js";',
+    ]);
+    expect(resolve("/app/models/admin/reports/post.ts")).toEqual([
+      'import type { Author } from "../author.js";',
+    ]);
+    expect(resolve("/app/models/news/post.ts")).toEqual([
+      'import type { Author } from "../author.js";',
+    ]);
+    expect(resolve("/lib/post.ts")).toEqual([
+      'import type { Author } from "../app/models/author.js";',
+    ]);
+  });
+
+  test("imports nothing when only sibling namespaces hold the name", () => {
+    const siblings = new Set([
+      "/app/models/admin/author.ts#Author",
+      "/app/models/blog/author.ts#Author",
+    ]);
+    expect(
+      resolveAutoImports(SOURCE, "/app/models/post.ts", siblings, { isModelClass: () => true }),
+    ).toEqual([]);
+  });
+
+  test("reads the default export of the model it resolved", () => {
+    const defaults = new Set(["/app/models/admin/author.ts#Author"]);
+    expect(resolve("/app/models/admin/post.ts", defaults)).toEqual([
+      'import type Author from "./author.js";',
+    ]);
+    expect(resolve("/app/models/post.ts", defaults)).toEqual([
+      'import type { Author } from "./author.js";',
+    ]);
+  });
+});
+
 describe("resolveAutoImports — a polymorphic belongs_to", () => {
-  const registry = new Map([["Base", "/app/models/admin/base.ts"]]);
+  const registry = new Set(["/app/models/admin/base.ts#Base"]);
   const resolve = (body: string): string[] =>
     resolveAutoImports(
       `export class Comment extends ApplicationRecord {\n  static {\n${body}  }\n}\n`,

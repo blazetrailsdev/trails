@@ -1,5 +1,9 @@
 import type { TscPlugin, VirtualizeOutput } from "@blazetrails/tsc-core";
 import { camelize, dasherize, singularize, underscore } from "@blazetrails/activesupport";
+import {
+  classKeyFile,
+  shortestClassKey,
+} from "../type-virtualization/transitive-extends-walker.js";
 
 export interface FixtureFile {
   path: string;
@@ -8,7 +12,7 @@ export interface FixtureFile {
 
 export interface FixtureSetsPluginOptions {
   fixtureFiles: readonly FixtureFile[];
-  modelRegistry: ReadonlyMap<string, string>;
+  modelRegistry: ReadonlySet<string>;
 }
 
 interface FixtureSetFacts {
@@ -107,10 +111,12 @@ export function createFixtureSetsPlugin(opts: FixtureSetsPluginOptions): TscPlug
           modelClass ??
           camelize(singularize(fsName));
         const shortName = className.split(/::|\./).pop()!;
-        const modelFile = modelRegistry.get(shortName);
         const modelPath = `/models/${dasherize(underscore(className.replaceAll(".", "::")))}.ts`;
-        const modelType = modelFile?.endsWith(modelPath)
-          ? `import(${JSON.stringify(relativeSpecifier(filePath, modelFile))}).${shortName}`
+        const modelKey = shortestClassKey(
+          [...modelRegistry].filter((k) => k.endsWith(`${modelPath}#${shortName}`)),
+        );
+        const modelType = modelKey
+          ? `import(${JSON.stringify(relativeSpecifier(filePath, classKeyFile(modelKey)))}).${shortName}`
           : "unknown";
         const labelType = labels
           ? labels.map((l) => JSON.stringify(l)).join(" | ") || "never"
@@ -141,7 +147,7 @@ export function createFixtureSetsPlugin(opts: FixtureSetsPluginOptions): TscPlug
 export function withFixtureSets(
   models: TscPlugin,
   fixtureFiles: readonly FixtureFile[],
-  modelRegistry: ReadonlyMap<string, string>,
+  modelRegistry: ReadonlySet<string>,
 ): TscPlugin {
   const fixtureSets = createFixtureSetsPlugin({ fixtureFiles, modelRegistry });
   return {

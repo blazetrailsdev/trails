@@ -4,6 +4,7 @@ import { camelize, pluralize, singularize, tableize, underscore } from "@blazetr
 import { AR_BASE, resolveAssociationTarget, stripQuotes } from "./resolve-target.js";
 import {
   ANY_STATE_MACHINE,
+  SUPERCLASS,
   type ClassInfo,
   type RuntimeCall,
   type AssociationCall,
@@ -19,7 +20,11 @@ import {
   type AliasAttributeCall,
   type StateMachineCall,
 } from "./walker.js";
-import { ownStateMachines, type InheritedStateMachines } from "./state-machines.js";
+import {
+  ownStateMachines,
+  type InheritedStateMachines,
+  type SkippingAncestor,
+} from "./state-machines.js";
 import { tsTypeFor, writerTsTypeFor } from "./type-registry.js";
 
 const INDENT = "  ";
@@ -142,8 +147,7 @@ export function synthesizeDeclares(
       targets,
       opts.attributesNullable ?? false,
       isKnownTarget,
-      opts.timeZoneAwareAttributes,
-      skipTimeZoneConversionForAttributes(info, opts),
+      (name) => createTimeZoneConversionAttribute(name, info, opts),
       opts.schemaColumnsByTable,
     )) {
       const emitted = line.isStatic ? declaredStaticNames : synthesizedInstanceNames;
@@ -383,7 +387,6 @@ function renderSchemaColumnDeclares(
       ),
     );
   }
-  const skipped = skipTimeZoneConversionForAttributes(info, opts);
   for (const [col, value] of entries) {
     if (synthesizedInstanceNames.has(col)) continue;
     if (info.existingMembers.has(col)) continue;
@@ -395,21 +398,44 @@ function renderSchemaColumnDeclares(
     const keyLike = isForeignKeyColumn(col, value) || isDefaultTypedPrimaryKey(value);
     const tsType = keyLike
       ? `${AR_IMPORT}.PrimaryKeyValue`
-      : renderSchemaValueType(value, opts.timeZoneAwareAttributes && !skipped.has(col));
+      : renderSchemaValueType(value, createTimeZoneConversionAttribute(col, info, opts));
     const writerType = keyLike ? tsType : writerTsTypeFor(trailsType, tsType);
     out.push(attributeLine(renderDeclaredMemberName(col), tsType, col, writerType));
   }
   return out;
 }
 
-function skipTimeZoneConversionForAttributes(
+function createTimeZoneConversionAttribute(
+  name: string,
   info: ClassInfo,
   opts: SynthesizeOptions,
-): ReadonlySet<string> {
-  for (const klass of [info, ...(opts.ancestors ?? [])]) {
-    if (klass.skipTimeZoneConversionForAttributes) return klass.skipTimeZoneConversionForAttributes;
+): boolean | undefined {
+  if (!opts.timeZoneAwareAttributes) return opts.timeZoneAwareAttributes;
+  const skipped = skipTimeZoneConversionForAttributes([
+    info,
+    ...(opts.inheritedStateMachines?.ancestors ?? []),
+  ]);
+  return skipped && !skipped.has(name);
+}
+
+function skipTimeZoneConversionForAttributes(
+  classes: readonly SkippingAncestor[],
+): ReadonlySet<string> | undefined {
+  const index = classes.findIndex((klass) => klass.skipTimeZoneConversionForAttributes);
+  if (index === -1) return new Set();
+  const { names, ancestors, dynamic } = classes[index].skipTimeZoneConversionForAttributes!;
+  if (dynamic) return undefined;
+  const skipped = new Set(names);
+  const above = classes.slice(index + 1);
+  for (const ancestor of ancestors) {
+    const from = ancestor === SUPERCLASS ? 0 : above.findIndex((klass) => klass.name === ancestor);
+    if (from === -1 && (ancestor === "Base" || ancestor === "ActiveRecord.Base")) continue;
+    const inherited =
+      from === -1 ? undefined : skipTimeZoneConversionForAttributes(above.slice(from));
+    if (!inherited) return undefined;
+    for (const name of inherited) skipped.add(name);
   }
-  return new Set();
+  return skipped;
 }
 
 function primaryKeyTsType(type: string): string {
@@ -553,13 +579,12 @@ function renderCall(
   targets: ReadonlyMap<string, string> | undefined,
   attributesNullable: boolean,
   isKnownTarget: ((name: string) => boolean) | undefined,
-  timeZoneAware: boolean | undefined,
-  skipped: ReadonlySet<string>,
+  timeZoneAware: (name: string) => boolean | undefined,
   schema?: SynthesizeOptions["schemaColumnsByTable"],
 ): RenderedLine[] {
   switch (call.kind) {
     case "attribute":
-      return renderAttribute(call, attributesNullable, timeZoneAware && !skipped.has(call.name));
+      return renderAttribute(call, attributesNullable, timeZoneAware(call.name));
     case "hasMany":
     case "hasAndBelongsToMany":
       return renderCollectionAssoc(info, call, aliases, targets, isKnownTarget);

@@ -17,7 +17,7 @@ import { readConstantTable, type ConstantTableRows } from "./constant-table.js";
 
 export interface WalkerResult {
   inheritedStateMachines: Map<string, InheritedStateMachines>;
-  modelRegistry: Map<string, string>;
+  modelRegistry: Set<string>;
   defaultModels: Set<string>;
   modelFiles: Set<string>;
   superKeys: Map<string, string>;
@@ -38,6 +38,11 @@ export function classKeyName(key: string): string {
   return key.slice(key.lastIndexOf("#") + 1);
 }
 
+/** @noRailsEquivalent PERMANENT */
+export function shortestClassKey(keys: readonly string[]): string | undefined {
+  return [...keys].sort((a, b) => a.length - b.length || (a < b ? -1 : 1))[0];
+}
+
 function symKey(sym: Symbol, project: Project): string {
   for (const handle of sym.declarations) {
     const decl = handle.resolve(project);
@@ -52,7 +57,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
   try {
     const project = snapshot.getConfiguredProject(configPath)!;
     const { program, checker } = project;
-    const modelRegistry = new Map<string, string>();
+    const modelRegistry = new Set<string>();
     const defaultModels = new Set<string>();
     const modelFiles = new Set<string>();
     const superKeys = new Map<string, string>();
@@ -69,15 +74,16 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
         urlHelpersIncluded = readUrlHelpersIncluded(sf, urlHelpersIncluded);
       if (!sf || sf.isDeclarationFile) continue;
       const defaults = new Set<string>();
+      const named = new Set<string>();
       sf.forEachChild((node) => {
         if (ts.isExportAssignment(node) && ts.isIdentifier(node.expression)) {
           if (!node.isExportEquals) defaults.add(node.expression.text);
         }
         const clause = ts.isExportDeclaration(node) && !node.moduleSpecifier && node.exportClause;
         for (const element of clause && ts.isNamedExports(clause) ? clause.elements : []) {
-          if (element.name.text === "default") {
-            defaults.add((element.propertyName ?? element.name).text);
-          }
+          const local = (element.propertyName ?? element.name).text;
+          if (element.name.text === "default") defaults.add(local);
+          else if (element.name.text === local) named.add(local);
         }
       });
       sf.forEachChild((node) => {
@@ -86,18 +92,13 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
           if (sym) walkClass(sym, project, mailerMemo, mailerSuperKeys, isActionMailerBaseFile);
           if (sym && walkClass(sym, project, memo, superKeys)) {
             modelFiles.add(sf.fileName);
-            const existing = modelRegistry.get(node.name.text);
-            if (
-              !existing ||
-              sf.fileName.length < existing.length ||
-              (sf.fileName.length === existing.length && sf.fileName < existing)
-            ) {
-              modelRegistry.set(node.name.text, sf.fileName);
-              const isDefault =
-                defaults.has(node.name.text) ||
-                node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
-              if (isDefault) defaultModels.add(node.name.text);
-              else defaultModels.delete(node.name.text);
+            const key = classKey(sf.fileName, node.name.text);
+            const has = (kind: ts.SyntaxKind): boolean =>
+              node.modifiers?.some((modifier) => modifier.kind === kind) ?? false;
+            const isDefault = defaults.has(node.name.text) || has(ts.SyntaxKind.DefaultKeyword);
+            if (isDefault) defaultModels.add(key);
+            if (isDefault || named.has(node.name.text) || has(ts.SyntaxKind.ExportKeyword)) {
+              modelRegistry.add(key);
             }
           }
         }
@@ -113,8 +114,8 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     };
     for (const fileName of modelFiles) program.getSourceFile(fileName)!.forEachChild(nested);
 
-    const usesStateMachines = [...modelFiles].some((fileName) =>
-      INHERITED_DECLARATION.test(program.getSourceFile(fileName)!.text),
+    const usesStateMachines = [...superKeys.keys()].some((key) =>
+      INHERITED_DECLARATION.test(program.getSourceFile(classKeyFile(key))?.text ?? ""),
     );
     return {
       modelRegistry,

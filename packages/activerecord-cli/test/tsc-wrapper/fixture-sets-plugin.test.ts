@@ -7,7 +7,10 @@ import { loadFixtureFiles } from "../../lib/tsc-wrapper/cli.js";
 
 const FIXTURES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures");
 
-async function diagnosticsFor(testBody: string): Promise<string[]> {
+async function diagnosticsFor(
+  testBody: string,
+  models: Record<string, string> = {},
+): Promise<string[]> {
   const root = fs.mkdtempSync(path.join(FIXTURES_DIR, ".fixture-sets-"));
   try {
     const write = (file: string, text: string) => {
@@ -42,6 +45,7 @@ async function diagnosticsFor(testBody: string): Promise<string[]> {
       "app/models/comment.ts",
       'import { Base } from "./model.js";\nexport class Comment extends Base {}\n',
     );
+    for (const [file, text] of Object.entries(models)) write(file, text);
     write(
       "test/fixtures/posts.yml",
       "DEFAULTS: &DEFAULTS\n  title: t\n\none:\n  <<: *DEFAULTS\n\ntwo:\n  title: <%= 1 %>\n",
@@ -108,6 +112,15 @@ describe("trails-tsc fixture set accessors", () => {
       'await this.posts("DEFAULTS");\nawait this.admin_posts("nope");',
     );
     expect(errors).toEqual(["No overload matches this call.", "No overload matches this call."]);
+  });
+
+  it("types a set by its own model beside a same-named class on a shorter path", async () => {
+    expect(
+      await diagnosticsFor('const post: Post = await this.posts("one");\nvoid post;', {
+        "app/post.ts":
+          'import { Base } from "./models/model.js";\nexport class Post extends Base {}\n',
+      }),
+    ).toEqual([]);
   });
 
   it("does not resolve a namespaced set to a top-level model of the same short name", async () => {
