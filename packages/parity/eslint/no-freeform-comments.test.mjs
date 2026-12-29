@@ -34,6 +34,7 @@ tester.run("no-freeform-comments", rule, {
     { code: `/** @missingRailsArgs CONVERGEABLE */\nconst x = 1;\n` },
     { code: `/** @missingRailsName throw — PERMANENT */\nconst x = 1;\n` },
     { code: `/** @inventedArm if — PERMANENT */\nconst x = 1;\n` },
+    { code: `/** @missingRailsRaise KeyError — PERMANENT */\nconst x = 1;\n` },
     {
       code: `/** @perf 100ns — CONVERGEABLE rbfsend-per-prototype-writer-cache */\nconst x = 1;\n`,
     },

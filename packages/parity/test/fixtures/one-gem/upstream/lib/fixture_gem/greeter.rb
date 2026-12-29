@@ -11,6 +11,9 @@ module FixtureGem
     end
 
     def shout(text)
+      raise TypeError, "no erb greeting" if text == "erb"
+      raise TypeError, "set one with `Greeter.setup do |c| end`" if text == ""
+
       "#{text}, #{@name}"
     end
 

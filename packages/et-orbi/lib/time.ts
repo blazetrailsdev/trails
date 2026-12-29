@@ -69,6 +69,7 @@ export class EoTime {
     return this._zone;
   }
 
+  /** @missingRailsRaise ArgumentError — PERMANENT */
   constructor(s: unknown, zone: unknown) {
     let z = zone;
     if (typeof zone === "string" && strip(zone) === "") z = null;

@@ -223,8 +223,12 @@ describe("a repository that is one gem", () => {
   }, 60_000);
 
   it("reds a gate on a new finding", async () => {
+    const greeter = path.join(root, "lib/greeter.ts");
+    const receipt = "  /** @missingRailsRaise TypeError — PERMANENT */\n";
+    const text = await fs.readFile(greeter, "utf-8");
+    await fs.writeFile(greeter, text.replace("  greet(", `${receipt}  greet(`));
     await fs.appendFile(
-      path.join(root, "lib/greeter.ts"),
+      greeter,
       "export async function later(_x: any): Promise<void> {}\nlater(1);\n",
     );
     await fs.appendFile(path.join(root, "test/greeter.test.ts"), 'it.skip("waves", () => {});\n');
@@ -235,6 +239,7 @@ describe("a repository that is one gem", () => {
       parity("test"),
     ]);
     await reds("parity:api:extra:gate", "novel");
+    await reds("parity:api:raises", "1 STALE @missingRailsRaise receipt(s)");
     await reds("parity:test:ratchet --package fixture-gem", "greeter.test.ts:9: skip with no");
   }, 60_000);
 

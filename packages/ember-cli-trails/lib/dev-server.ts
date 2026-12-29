@@ -193,7 +193,10 @@ Its output is written to ${this.paths.log()}.
     }
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsRaise BuildError — PERMANENT
+   */
   private async waitUntilListeningBang(): Promise<true> {
     const deadline = this.now() + this.timeout();
 

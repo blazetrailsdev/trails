@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { useInMemoryDatabaseUrl } from "./support/in-memory-database-url.js";
 import { Trailtie as BaseTrailtie } from "../lib/trailtie.js";
 import { Trailtie as ActiveRecordTrailtie } from "../lib/trailties/active-record.js";
@@ -7,6 +7,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { MockRequest } from "@blazetrails/rack";
 import { Application } from "../lib/application.js";
@@ -204,6 +205,27 @@ describe("Application#requireEnvironmentBang", () => {
     } finally {
       FileUtils.rmRf(root);
     }
+  });
+});
+
+describe("Application#configFor", () => {
+  it("names the file at the root where no config directory exists", async () => {
+    const root = Dir.mktmpdir("no_config_dir");
+    onTestFinished(() => void FileUtils.rmRf(root));
+    File.write(`${root}/config.ts`, "");
+    class NoConfigDirApp extends Application {}
+    Application.register(NoConfigDirApp, root);
+    await expect(NoConfigDirApp.instance().configFor("custom")).rejects.toThrow(
+      /^Could not load configuration\. No such file - \/custom\.ts$/,
+    );
+  });
+
+  it("names a missing Pathname as it was given", async () => {
+    class MissingConfigApp extends Application {}
+    Application.register(MissingConfigApp);
+    await expect(
+      MissingConfigApp.instance().configFor(new Pathname("/nowhere/custom.ts")),
+    ).rejects.toThrow(/^Could not load configuration\. No such file - \/nowhere\/custom\.ts$/);
   });
 });
 

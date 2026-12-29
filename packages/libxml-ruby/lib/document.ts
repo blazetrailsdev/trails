@@ -96,6 +96,7 @@ export class Document {
     return (this.find(xpath, nslist) as XPathObject).first;
   }
 
+  /** @missingRailsRaise UnknownType — PERMANENT */
   nodeTypeName(): string {
     switch (this.nodeType) {
       case Node.DOCUMENT_NODE:
