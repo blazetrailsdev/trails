@@ -10,7 +10,6 @@ export class BaseProxy extends SimpleDelegator {
     return (BaseProxy._proxies ??= []);
   }
 
-  /** @noRailsEquivalent PERMANENT */
   static [inherited](klass: typeof BaseProxy): void {
     this.proxies().push(klass);
   }

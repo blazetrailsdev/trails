@@ -175,7 +175,6 @@ export const AliasGuard = {
     }
   },
 
-  /** @noRailsEquivalent PERMANENT */
   [inherited](this: RecordClass, subclass: RecordClass): void {
     const guard = StateGuard.writerGuard(this);
     if (guard) StateGuard.ownWriterGuard(subclass).merge(guard);

@@ -7,7 +7,6 @@ import { ActiveRecordModelExtension } from "./active-record-model-extension.js";
 type Model = typeof Base;
 
 export const ClassMethods = {
-  /** @noRailsEquivalent CONVERGEABLE extend-chains-the-inherited-hooks-of-several-modules */
   [inherited](this: Model, kls: Model): void {
     if (rbClassSuperclass(kls) === ActiveRecord.Base) include(kls, ActiveRecordModelExtension);
   },

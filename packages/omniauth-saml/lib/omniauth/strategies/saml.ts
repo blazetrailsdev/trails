@@ -65,7 +65,6 @@ export interface SAML extends StrategyHost {}
 export class SAML {
   static readonly ValidationError: typeof ValidationError = ValidationError;
 
-  /** @noRailsEquivalent PERMANENT */
   static [inherited](subclass: ClassMethodsHost): void {
     Strategy[included](subclass);
   }
