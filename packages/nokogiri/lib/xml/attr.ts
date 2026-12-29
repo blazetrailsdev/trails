@@ -80,7 +80,10 @@ export class Attr extends Node {
       if (value.length === 0) {
         libxml.xmlNodeSetContent(attr, null);
 
-        libxml.xmlAddChild(attr, libxml.xmlNewDocText(libxml.XmlTreeCommonStruct.doc(attr), value));
+        const children = libxml.xmlNewDocText(libxml.XmlTreeCommonStruct.doc(attr), value);
+        libxml.XmlTreeCommonStruct.setChildren(attr, children);
+        libxml.XmlTreeCommonStruct.setLast(attr, children);
+        libxml.XmlTreeCommonStruct.setParent(children, attr);
       } else {
         libxml.xmlNodeSetContent(attr, value);
       }
