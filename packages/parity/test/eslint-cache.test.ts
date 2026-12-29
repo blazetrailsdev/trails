@@ -51,6 +51,27 @@ describe("eslint-cache", () => {
     expect(await cacheKey(BASE_INPUTS, generated)).not.toBe(await cacheKey(BASE_INPUTS));
   });
 
+  it("leaves out the staging file of a manifest another gate is writing", async () => {
+    const base = await cacheKey(BASE_INPUTS);
+    const staged = path.join(
+      ROOT_DIR,
+      "packages/parity/eslint",
+      "eslint-cache-test.json.1.tmp.json",
+    );
+    await fs.writeFile(staged, "{}");
+    try {
+      expect(await cacheKey(BASE_INPUTS)).toBe(base);
+    } finally {
+      await fs.rm(staged, { force: true });
+    }
+    expect(await cacheKey(BASE_INPUTS, [staged])).toBe(base);
+  });
+
+  it("raises for a missing file that is not a staging file", async () => {
+    const missing = path.join(ROOT_DIR, "packages/parity/eslint", "missing.json");
+    await expect(cacheKey(BASE_INPUTS, [missing])).rejects.toThrow(/ENOENT/);
+  });
+
   it("names a different cache when an input changes", async () => {
     const base = await cacheKey(BASE_INPUTS);
     expect(base).toMatch(/^[0-9a-f]{16}$/);

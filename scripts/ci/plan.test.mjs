@@ -107,16 +107,16 @@ describe("plan: SQL lanes", () => {
         "maria-prepared-tests[1,2,3]",
         "maria-tests[1,2,3]",
         "postgres-tests[1,2,3]",
-        "sqlite-mem-tests[1,2]",
+        "sqlite-mem-tests[1,2,3]",
         "sqlite-tests[1,2,3]",
       ]);
     }
     const pr = (labels, over) => running({ ...READY_PR, labels, changes: changes(over) });
-    expect(pr(["run-sqlite-mem"])).toContain("sqlite-mem-tests[1,2]");
-    expect(pr([], { sqlite_mem_affected: "true" })).toContain("sqlite-mem-tests[1,2]");
+    expect(pr(["run-sqlite-mem"])).toContain("sqlite-mem-tests[1,2,3]");
+    expect(pr([], { sqlite_mem_affected: "true" })).toContain("sqlite-mem-tests[1,2,3]");
     expect(pr(["run-mysql-prepared"])).toContain("maria-prepared-tests[1,2,3]");
     expect(pr(["run-bun"])).toContain("bun-tests[1,2,3]");
-    expect(pr([])).not.toContain("sqlite-mem-tests[1,2]");
+    expect(pr([])).not.toContain("sqlite-mem-tests[1,2,3]");
   });
 
   it("runs the prepared-statement lane on a PR that changes packages/mysql2", () => {
@@ -147,7 +147,7 @@ describe("plan: SQL lanes", () => {
       "bun-tests[1,2,3]",
       "maria-prepared-tests[1,2,3]",
       "maria-tests[1,2,3]",
-      "sqlite-mem-tests[1,2]",
+      "sqlite-mem-tests[1,2,3]",
     ]);
     expect(
       running({
@@ -271,6 +271,7 @@ const ALL_ON = {
   chat_affected: "true",
   generators_affected: "true",
   generated_app_affected: "true",
+  generated_packages_affected: "true",
   parity_package_affected: "true",
   thor_only: "false",
   actioncable_only: "false",
@@ -406,7 +407,43 @@ describe("plan: ci-plan-trailties-lanes", () => {
     expect(runs("generated-app-tests", since, nightly)).toBe(true);
   });
 
-  it("runs each trailties database lane on a sweep or its label only", () => {
+  it("runs the rest of trailties-postgres-tests on a ready PR that changes a generated app's packages", () => {
+    const lane = (file, input = READY_PR) =>
+      plan({
+        ...input,
+        changes: planInput(
+          gates({ files: [file], event: "pull_request", manifests: readManifests() }),
+        ),
+      }).lanes["trailties-postgres-tests"];
+    for (const file of [
+      "packages/trailties/lib/generators/trails/app/templates/package.json.tt",
+      "packages/trailties/lib/generators/app-base.ts",
+      "packages/trailties/lib/generators/database.ts",
+      "packages/trailties/lib/generators/trails/db/system/change/change-generator.ts",
+      "packages/trailties/test/application/bin-setup.test.ts",
+    ]) {
+      expect(lane(file), file).toEqual({ run: true, matrix: { suite: ["rest"] } });
+      expect(lane(file, DRAFT_PR).run, file).toBe(false);
+      expect(lane(file, { ...DRAFT_PR, labels: ["run-trailties-postgres"] }), file).toEqual({
+        run: true,
+        matrix: { suite: ["multi-dbs", "rest"] },
+      });
+    }
+    for (const file of [
+      "packages/trailties/lib/engine.ts",
+      "packages/trailties/lib/generators/trails/app/templates/vite.config.ts.tt",
+      "packages/trailties/lib/generators/trails/model/model-generator.ts",
+      "scripts/ci/plan.mjs",
+    ])
+      expect(lane(file).run, file).toBe(false);
+  });
+
+  it("runs each trailties database lane in full on a sweep or its label only", () => {
+    const changes = { ...ALL_ON, generated_packages_affected: "false" };
+    for (const over of [EVENTS.schedule, EVENTS.dispatch])
+      expect(plan({ changes: ALL_ON, ...over }).lanes["trailties-postgres-tests"].matrix).toEqual({
+        suite: ["multi-dbs", "rest"],
+      });
     for (const db of ["postgres", "maria"]) {
       const expected = Object.fromEntries(
         Object.keys(SUITE_DEFERRED).map((k) => [
@@ -414,7 +451,7 @@ describe("plan: ci-plan-trailties-lanes", () => {
           ["schedule", "dispatch", `run-trailties-${db}`].includes(k),
         ]),
       );
-      expect(matrixFor(`trailties-${db}-tests`, ALL_ON)).toEqual(expected);
+      expect(matrixFor(`trailties-${db}-tests`, changes)).toEqual(expected);
     }
   });
 });

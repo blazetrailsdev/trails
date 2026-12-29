@@ -11,7 +11,8 @@ import {
   assertNoDifference,
 } from "@blazetrails/activesupport/testing/assertions";
 import { travelBack, travelTo } from "@blazetrails/activesupport/testing/time-helpers";
-import { RuntimeError } from "@blazetrails/ruby-compat";
+import { TestCase } from "@blazetrails/activesupport/test-case";
+import { RuntimeError, TopLevel, constSet } from "@blazetrails/ruby-compat";
 import {
   Dispatcher,
   FailedExecution,
@@ -40,6 +41,13 @@ async function deletingFinishedJobs(block: () => Promise<void>) {
     SolidQueue.preserveFinishedJobs = previous;
   }
 }
+
+class JobsLifecycleTest extends TestCase {
+  static {
+    (this as unknown as { useTransactionalTests: boolean }).useTransactionalTests = false;
+  }
+}
+constSet(TopLevel, "JobsLifecycleTest", JobsLifecycleTest);
 
 describe("JobsLifecycleTest", { timeout: 15_000 }, () => {
   let worker: Worker;

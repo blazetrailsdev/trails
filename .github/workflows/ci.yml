@@ -105,6 +105,7 @@ jobs:
       chat_affected: ${{ steps.filter.outputs.chat_affected }}
       generators_affected: ${{ steps.filter.outputs.generators_affected }}
       generated_app_affected: ${{ steps.filter.outputs.generated_app_affected }}
+      generated_packages_affected: ${{ steps.filter.outputs.generated_packages_affected }}
       thor_only: ${{ steps.filter.outputs.thor_only }}
       ar_scope: ${{ steps.filter.outputs.ar_scope }}
       sqlite_only: ${{ steps.filter.outputs.sqlite_only }}
@@ -1686,7 +1687,7 @@ jobs:
       # lane can check.
       - uses: ./.github/actions/activestorage-media-binaries
         timeout-minutes: 10
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system' --shard=${{ matrix.shard }}/2
+      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system' --shard=${{ matrix.shard }}/3
         env:
           VITEST_SHARD_DURATIONS: sqlite3
           ARCONN: sqlite3_mem
@@ -2248,7 +2249,10 @@ jobs:
       - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - run: pnpm -C packages/redis-client servers
-      - run: pnpm vitest run --no-file-parallelism packages/redis-client
+      # The gem's one retry (Rakefile:35). Redis expires a blocked client on its
+      # 10 Hz tick, so a 0.1s BLPOP is answered after 0.1 to 0.2s, which is the
+      # whole of the client's 0.2s wait.
+      - run: pnpm vitest run --no-file-parallelism --retry=1 packages/redis-client
         env:
           REDIS_CLIENT_SERVERS: "1"
 
@@ -2307,8 +2311,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        suite: [multi-dbs, rest]
+      matrix: ${{ fromJSON(needs.plan.outputs.lanes)['trailties-postgres-tests'].matrix }}
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:17

@@ -11,6 +11,7 @@ import {
 import { isModuleIncluded, shadowsIncluded } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbDeclareIvar, rbModName, toS, TopLevel } from "@blazetrails/ruby-compat/object";
+import { isMonOwned } from "@blazetrails/ruby-compat/monitor";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { NotImplementedError } from "./errors.js";
 import "./i18n.js";
@@ -446,6 +447,10 @@ export class Base extends Model {
     const state = this as unknown as { _schemaLoadPromise?: Promise<void> };
     if (Object.hasOwn(this, "_schemaLoadPromise") && state._schemaLoadPromise) {
       const held = state._schemaLoadPromise;
+      const lock = ModelSchema.isSchemaLoaded.call(this)
+        ? null
+        : this.connectionPool().activeConnection?.lock;
+      if (lock && isMonOwned.call(lock)) return await ModelSchema.loadSchemaFromAdapter.call(this);
       try {
         return await held;
       } catch {

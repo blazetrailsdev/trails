@@ -10,6 +10,7 @@ import { columnFor } from "../support/quoting-host.js";
 import { lookupCastType } from "../../lib/connection-adapters/abstract/quoting.js";
 import { adapterDouble, establishConnectionTo } from "../support/adapter-double.js";
 import { fixtures } from "../support/use-fixtures.js";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 
 class UuidType extends ValueType {
   override type(): string {
@@ -416,4 +417,40 @@ describe("ModelSchema.load_schema monitor waiter (trails)", () => {
     await Topic.loadSchema();
     expect(Object.keys(Topic.columnsHash())).toContain("title");
   });
+});
+
+describe("a schema load two flows want on one pinned connection (trails)", () => {
+  fixtures({});
+
+  it("is not awaited by the flow whose transaction holds the lock it needs", async () => {
+    class Cold extends Base {
+      static override tableName = "topics";
+    }
+    await Cold.connectionPool().schemaCache.clearDataSourceCacheBang("topics");
+
+    let opened!: () => void;
+    let queued!: () => void;
+    const transactionOpen = new Promise<void>((resolve) => (opened = resolve));
+    const loadQueued = new Promise<void>((resolve) => (queued = resolve));
+
+    const holder = new Thread(() =>
+      Base.transaction(async () => {
+        opened();
+        await loadQueued;
+        await Cold.loadSchema();
+        return Object.keys(Cold.columnsHash());
+      }),
+    );
+    const poller = new Thread(async () => {
+      await transactionOpen;
+      const load = Cold.loadSchema();
+      setTimeout(queued, 20);
+      await load;
+      return Object.keys(Cold.columnsHash());
+    });
+
+    const [held, polled] = await Promise.all([holder.value(), poller.value()]);
+    expect(held).toContain("title");
+    expect(polled).toEqual(held);
+  }, 5_000);
 });

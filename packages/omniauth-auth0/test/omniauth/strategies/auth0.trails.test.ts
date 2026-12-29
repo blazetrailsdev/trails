@@ -340,6 +340,7 @@ describe("OmniAuth::Strategies::Auth0", () => {
   it("keeps the last three abandoned sign-ins, in a session cookie that stays under 4 KB", async () => {
     const session = mount({ pkce: true });
     const sizes: number[] = [];
+    const unescaped: number[] = [];
     const tabs: URL[] = [];
     for (let i = 0; i < 8; i++) {
       tabs.push(
@@ -348,10 +349,12 @@ describe("OmniAuth::Strategies::Auth0", () => {
           login_hint: "ada@example.com",
         }),
       );
-      sizes.push(String(session.lastResponse().getHeader("Set-Cookie")).length);
+      const cookie = String(session.lastResponse().getHeader("Set-Cookie"));
+      sizes.push(cookie.length);
+      unescaped.push(decodeURIComponent(cookie).length);
     }
     expect(Math.max(...sizes)).toBeLessThan(4096);
-    expect(Math.max(...sizes.slice(3)) - sizes[2]).toBeLessThan(64);
+    expect(Math.max(...unescaped.slice(3)) - unescaped[2]).toBeLessThan(64);
     for (const [i, tab] of tabs.entries()) {
       answer(makeRs256Token(claims(tab, { org_id: "org_0123456789abcdef" }), key));
       await finish(session, { state: tab.searchParams.get("state")! });

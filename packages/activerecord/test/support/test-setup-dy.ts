@@ -1,4 +1,5 @@
 import { connect } from "./connection.js";
+import { isBootLaidTablesRecorded } from "./drop-all-tables.js";
 import { getEnv } from "@blazetrails/activesupport";
 import { getOs } from "@blazetrails/ruby-compat/os-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -12,7 +13,7 @@ const dyBoot = globalThis as typeof globalThis & {
   __arDyPreviousFile?: string;
   __vitest_worker__?: { filepath?: string };
 };
-if (dyBoot.__arDyBootDbConfig !== undefined) {
+if (dyBoot.__arDyBootDbConfig !== undefined && isBootLaidTablesRecorded()) {
   const { resetTestTables } = await import("./drop-all-tables.js");
   let established = true;
   try {

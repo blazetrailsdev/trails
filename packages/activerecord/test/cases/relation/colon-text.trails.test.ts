@@ -4,6 +4,9 @@ import { fixtures } from "../../support/use-fixtures.js";
 import { Book } from "../../models/book.js";
 import { Person } from "../../models/person.js";
 import { Topic } from "../../models/topic.js";
+import { StatementInvalid } from "../../../lib/errors.js";
+import { assertQueriesMatch } from "../../../lib/testing/query-assertions.js";
+import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 
@@ -21,10 +24,13 @@ describe("text that starts with a colon, as a query argument", () => {
     expect(Topic.order(text).toSql()).toContain(`${quoted} ASC`);
     expect(Topic.reorder(text).toSql()).toContain(`${quoted} ASC`);
     expect(Topic.select(text).toSql()).toContain(quoted);
-    await expect(
-      Topic.transaction(async () => await Topic.pluck(text), { requiresNew: true }),
-    ).rejects.toThrow();
-    expect(await Topic.count()).toBe(await Topic.all().size());
+    const before = await Topic.order("id").ids();
+    await assertQueriesMatch(new RegExp(`^SELECT ${regexpEscape(quoted)} FROM`), () =>
+      Topic.transaction(async () => await Topic.pluck(text), { requiresNew: true }).catch((error) =>
+        expect(error).toBeInstanceOf(StatementInvalid),
+      ),
+    );
+    expect(await Topic.order("id").ids()).toEqual(before);
   });
 
   it("numericality rejects it, as Ruby does a String", async () => {

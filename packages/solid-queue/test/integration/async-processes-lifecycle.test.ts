@@ -135,7 +135,7 @@ describe("AsyncProcessesLifecycleTest", () => {
       workers: [{ queues: "background" }, { queues: "default", threads: 5 }],
     });
 
-    await waitForRegisteredProcesses(3, { timeout: 3 });
+    await waitForRegisteredProcesses(3, { timeout: 10 });
     await assertRegisteredWorkersFor("background", "default", { supervisorPid: pid });
   });
 

@@ -199,6 +199,21 @@ describe("dropAllTables (shared worker database)", () => {
   });
 });
 
+describe("a second evaluation of the module in a booted worker", () => {
+  it("boots again, so the reset after it has a snapshot to protect", async () => {
+    vi.resetModules();
+    await import("../../support/test-setup-dy.js");
+    const { Base: SecondBase } = await import("../../../lib/base.js");
+    const second = await import("../../support/drop-all-tables.js");
+
+    expect(SecondBase).not.toBe(Base);
+    const connection = await SecondBase.leaseConnection();
+    await expect(second.resetTestTables(connection)).resolves.toBeUndefined();
+    expect(await listTables(connection)).toContain("articles");
+    await SecondBase.connectionHandler.clearAllConnectionsBang("all");
+  });
+});
+
 describe("purge-only pre-snapshot path", () => {
   async function freshModules(): Promise<{
     dropAllTablesModule: typeof import("../../support/drop-all-tables.js");
