@@ -31,7 +31,11 @@ const BODIES: Record<string, string> = {
   "Admin::Draft":
     '    this.hasMany("tales", { through: "writers" });\n' +
     '    this.hasMany("editors", { through: "comments", source: "writer" });\n',
-  "Admin::Comment": '    this.belongsTo("writer", { className: "::User" });\n',
+  Settings:
+    '    this.hasMany("comments", { className: "Admin::Comment" });\n' +
+    '    this.hasMany("users", { through: "comments" });\n',
+  "Admin::Comment":
+    '    this.belongsTo("writer", { className: "::User" });\n    this.belongsTo("user");\n',
   "Admin::User": '    this.belongsTo("user");\n',
 };
 

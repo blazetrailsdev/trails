@@ -101,43 +101,45 @@ export function constantTableTargets(
     const row = rows.get(owner)!;
     return reflections?.(row.fileName, row.exportName)?.find(({ call }) => call.name === name);
   };
-  const klassOf = (
-    owner: string | undefined,
+  const classNameOf = (
+    owner: string,
     call: AssociationCall,
-    seen: readonly AssociationCall[] = [],
+    seen: readonly AssociationCall[],
   ): string | undefined => {
-    if (owner === undefined || seen.includes(call)) return undefined;
-    if (call.options["polymorphic"] === "true") return undefined;
+    if (seen.includes(call) || call.options["polymorphic"] === "true") return undefined;
     const { through, source } = call.options;
     const explicit = call.options["className"] ?? (through && call.options["sourceType"]);
-    if (through && !explicit) {
-      const klassNamed = (from: string, name: string): string | undefined => {
-        const reflection = reflectOnAssociation(from, name);
-        if (reflection === undefined) return undefined;
-        const { fileName, className, call: found } = reflection;
-        return klassOf(cpathOf(fileName, className), found, [...seen, call]);
-      };
-      const klass = klassNamed(owner, stripQuotes(through));
-      if (klass === undefined) return undefined;
-      const names = source ? [stripQuotes(source)] : [singularize(call.name), call.name];
-      const name = names.find((n) => reflectOnAssociation(klass, n));
-      return name && klassNamed(klass, name);
+    if (explicit) return stripQuotes(explicit);
+    if (!through) {
+      const collection = call.kind === "hasMany" || call.kind === "hasAndBelongsToMany";
+      return deriveClassName(call.name, collection);
     }
-    const className = explicit
-      ? stripQuotes(explicit)
-      : deriveClassName(call.name, call.kind === "hasMany" || call.kind === "hasAndBelongsToMany");
-    const cpath = _klass(rows, owner, className, isModel);
+    const reflection = reflectOnAssociation(owner, stripQuotes(through));
+    const klass = reflection && klassOf(reflection, [...seen, call]);
+    if (!klass) return undefined;
+    const names = source ? [stripQuotes(source)] : [singularize(call.name), call.name];
+    const name = names.find((n) => reflectOnAssociation(klass, n));
+    const found = name && reflectOnAssociation(klass, name);
+    const from = found && cpathOf(found.fileName, found.className);
+    return from ? classNameOf(from, found.call, [...seen, call]) : undefined;
+  };
+  const klassOf = (
+    { fileName, className, call }: Reflection,
+    seen: readonly AssociationCall[] = [],
+  ): string | undefined => {
+    const owner = cpathOf(fileName, className);
+    const name = owner && classNameOf(owner, call, seen);
+    const cpath = owner && name ? _klass(rows, owner, name, isModel) : undefined;
     const row = cpath === undefined ? null : rows.get(cpath);
     return row != null && isModel(row.fileName, row.exportName) ? cpath : undefined;
   };
   for (const info of classes) {
-    const owner = cpathOf(fileName, info.name);
-    if (owner === undefined) continue;
+    if (cpathOf(fileName, info.name) === undefined) continue;
     for (const call of info.calls) {
       if (!isAssociationCall(call)) continue;
       const name = `${info.name}#${call.name}`;
       const { through, source, className, sourceType } = call.options;
-      const cpath = klassOf(owner, call);
+      const cpath = klassOf({ fileName, className: info.name, call });
       if (cpath !== undefined) {
         const row = rows.get(cpath)!;
         targets.set(

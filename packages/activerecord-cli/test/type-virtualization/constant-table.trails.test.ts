@@ -56,6 +56,9 @@ describe("association targets through the constant table", () => {
     expect(text).toMatch(/get reviewer\(\): import\("\.\.\/user\.js"\)\.User \| null/);
     expect(text).toMatch(/get banner\(\): .*User\["upload"\].*\["image"\]/);
     expect(text).toMatch(/writers: .*AssociationProxy<import\("\.\.\/user\.js"\)\.User>/);
+    expect(virtualize(dir, "app/models/settings.ts")).toMatch(
+      /users: .*AssociationProxy<import\("\.\/user\.js"\)\.User>/,
+    );
     const draft = virtualize(dir, "app/models/admin/draft.ts");
     expect(draft).toMatch(/tales: .*AssociationProxy<import\("\.\.\/upload\.js"\)\.Upload>/);
     expect(draft).toMatch(/editors: .*AssociationProxy<import\("\.\.\/user\.js"\)\.User>/);
