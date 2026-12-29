@@ -94,7 +94,7 @@ export class Adapter {
   }
 
   async getAll(_kwargs: Record<string, unknown> = {}): Promise<FeaturesHash> {
-    const { Feature } = TopLevel.Flipper as unknown as FeatureAndSync;
+    const { Feature } = TopLevel.Flipper as typeof TopLevel.Flipper & FeatureAndSync;
     const instances = [...(await this.features())].map((key) => new Feature(key, this));
     return await this.getMulti(instances);
   }
@@ -108,10 +108,11 @@ export class Adapter {
   }
 
   async import(source: AdapterSource): Promise<boolean> {
-    const { Synchronizer } = (TopLevel.Flipper as unknown as FeatureAndSync).Adapters.Sync;
+    const { Synchronizer } = (TopLevel.Flipper as typeof TopLevel.Flipper & FeatureAndSync).Adapters
+      .Sync;
     await new Synchronizer(
       this,
-      (this.constructor as unknown as AdapterClassMethods).from(source),
+      (this.constructor as typeof this.constructor & AdapterClassMethods).from(source),
       { raise: true, keepNewer: false },
     ).call();
     return true;
@@ -125,7 +126,7 @@ export class Adapter {
   }
 
   defaultConfig(): GatesHash {
-    return (this.constructor as unknown as AdapterClassMethods).defaultConfig();
+    return (this.constructor as typeof this.constructor & AdapterClassMethods).defaultConfig();
   }
 
   async syncVersion(): Promise<SyncVersion | null> {

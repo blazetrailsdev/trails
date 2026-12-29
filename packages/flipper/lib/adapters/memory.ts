@@ -67,10 +67,7 @@ export class Memory {
   /** @missingRailsCall to_set — PERMANENT */
   async features(): Promise<globalThis.Set<string>> {
     return await this.synchronize(
-      () =>
-        (this._features ??= new Set(
-          Object.keys(this._source),
-        ).freeze()) as unknown as globalThis.Set<string>,
+      () => (this._features ??= new Set(Object.keys(this._source)).freeze()),
     );
   }
 
@@ -211,7 +208,9 @@ export class Memory {
     { keepNewer = false }: { keepNewer?: boolean } = {},
     block?: (getAll: Record<string, GatesHash>, version: SyncVersion | null) => unknown,
   ): Promise<boolean> {
-    const adapter = (this.constructor as unknown as AdapterClassMethods).from(source);
+    const adapter = (this.constructor as typeof this.constructor & AdapterClassMethods).from(
+      source,
+    );
     const getAll = Typecast.featuresHash(await adapter.getAll());
     const version = await adapter.syncVersion();
 
