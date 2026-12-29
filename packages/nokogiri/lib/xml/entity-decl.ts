@@ -34,7 +34,6 @@ export class EntityDecl extends Node {
     return libxml.UTF8ToString(libxml.XmlEntityStruct.orig(node));
   }
 
-  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   override get content(): string | null {
     const libxml = Nokogiri.LibXml2!;
     const node = this.pointerId;
@@ -48,7 +47,6 @@ export class EntityDecl extends Node {
     );
   }
 
-  /** @ts-expect-error TS2416: docs/porting/override-arity.md, "Override signature on the instance side". */
   override set content(string: unknown) {
     super.content = string;
   }

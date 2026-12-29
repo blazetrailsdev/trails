@@ -143,7 +143,9 @@ export class NewlineBlockElements extends Scrubber {
   override scrub(node: Html5Node): unknown {
     if (!Elements.LINEBREAKERS.has(node.name)) return Scrubber.CONTINUE;
 
-    const replacement = Elements.INLINE_LINE_BREAK.has(node.name) ? "\n" : `\n${node.content}\n`;
+    const replacement = Elements.INLINE_LINE_BREAK.has(node.name)
+      ? "\n"
+      : `\n${node.content ?? ""}\n`;
     node.addNextSibling((node.document as Html5Document).createTextNode(replacement));
     return node.remove();
   }
@@ -157,7 +159,7 @@ export class Unprintable extends Scrubber {
 
   override scrub(node: Html5Node): unknown {
     if (node.type === XML.Node.TEXT_NODE || node.type === XML.Node.CDATA_SECTION_NODE) {
-      node.content = node.content.replace(/\u2028|\u2029/g, "");
+      node.content = node.content!.replace(/\u2028|\u2029/g, "");
     }
     return Scrubber.CONTINUE;
   }

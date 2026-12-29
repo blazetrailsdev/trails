@@ -15,7 +15,7 @@ const html = `<html><body>
 </body></html>`;
 
 function names(set: NodeSet): string[] {
-  return set.map((n) => n.text());
+  return set.map((n) => n.text()!);
 }
 
 describe("XPathContext", () => {
@@ -210,7 +210,7 @@ describe("XPathContext", () => {
     const seen: string[] = [];
     const handler = {
       mark(set: NodeSet) {
-        for (const n of set) seen.push(n.text());
+        for (const n of set) seen.push(n.text()!);
         return true;
       },
     };
@@ -234,7 +234,7 @@ describe("XPathContext", () => {
     const seen: string[] = [];
     const handler = {
       mark(set: NodeSet) {
-        for (const n of set) seen.push(n.text());
+        for (const n of set) seen.push(n.text()!);
         return true;
       },
     };

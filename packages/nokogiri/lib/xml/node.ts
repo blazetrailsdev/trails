@@ -337,7 +337,7 @@ export class Node {
     return this.unlink();
   }
 
-  innerText(): string {
+  innerText(): string | null {
     return Nokogiri.LibXml2!.xmlNodeGetContent(this.pointerId);
   }
 
@@ -666,7 +666,7 @@ export class Node {
     return Nokogiri.LibXml2!.xmlIsBlankNode(this.pointerId) === 1;
   }
 
-  get content(): string {
+  get content(): string | null {
     return Nokogiri.LibXml2!.xmlNodeGetContent(this.pointerId);
   }
 
@@ -694,7 +694,7 @@ export class Node {
     );
   }
 
-  text(): string {
+  text(): string | null {
     return Nokogiri.LibXml2!.xmlNodeGetContent(this.pointerId);
   }
 
@@ -1392,7 +1392,9 @@ function shouldPrependNewline(node: number): boolean {
 
   if (!child || (name !== "pre" && name !== "textarea" && name !== "listing")) return false;
 
-  return XmlTreeCommonStruct.type(child) === Node.TEXT_NODE && xmlNodeGetContent(child)[0] === "\n";
+  return (
+    XmlTreeCommonStruct.type(child) === Node.TEXT_NODE && xmlNodeGetContent(child)?.[0] === "\n"
+  );
 }
 
 /** @internal */
@@ -1454,7 +1456,7 @@ function outputNode(
       case Node.ATTRIBUTE_NODE:
         outputAttrName(out, node);
         out.push('="');
-        outputEscapedString(out, xmlNodeGetContent(node), true);
+        outputEscapedString(out, xmlNodeGetContent(node)!, true);
         out.push('"');
         break;
 
@@ -1465,23 +1467,23 @@ function outputNode(
           (isOneOf(parent, UNESCAPED_TEXT_ELEMENTS) ||
             (scriptingEnabled && isOneOf(parent, NOSCRIPT_ELEMENT)))
         ) {
-          out.push(xmlNodeGetContent(node));
+          out.push(xmlNodeGetContent(node)!);
         } else {
-          outputEscapedString(out, xmlNodeGetContent(node), false);
+          outputEscapedString(out, xmlNodeGetContent(node)!, false);
         }
         break;
       }
 
       case Node.CDATA_SECTION_NODE:
-        out.push("<![CDATA[", xmlNodeGetContent(node), "]]>");
+        out.push("<![CDATA[", xmlNodeGetContent(node)!, "]]>");
         break;
 
       case Node.COMMENT_NODE:
-        out.push("<!--", xmlNodeGetContent(node), "-->");
+        out.push("<!--", xmlNodeGetContent(node)!, "-->");
         break;
 
       case Node.PI_NODE:
-        out.push("<?", xmlNodeGetContent(node), ">");
+        out.push("<?", xmlNodeGetContent(node)!, ">");
         break;
 
       case Node.DOCUMENT_TYPE_NODE:

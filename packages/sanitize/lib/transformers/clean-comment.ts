@@ -1,5 +1,6 @@
 import { XML, type Node } from "@blazetrails/nokogiri";
 import { rtest } from "@blazetrails/ruby-compat/object";
+import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
 import { Set } from "@blazetrails/ruby-compat/set";
 
 export const TEXT_CONTENT_ELEMENTS: Set<string> = new Set(
@@ -30,7 +31,7 @@ export const CleanComment = (env: {
 
   if (
     (rtest(env.config.allowComments) || env.isAllowlisted) &&
-    !UNSAFE_COMMENT_CONTENT.test(node.content)
+    !rbRegMatchP(UNSAFE_COMMENT_CONTENT, node.content)
   )
     return;
 

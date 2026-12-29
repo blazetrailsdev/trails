@@ -21,7 +21,7 @@
     "NOTICE"
   ],
   "scripts": {
-    "build": "rm -rf dist && cp -R node_modules/libxml2-wasm/lib dist && cp node_modules/libxml2-wasm/LICENSE node_modules/libxml2-wasm/LICENSE.libxml2 . && cp wasm/libxml2raw.mjs dist/ && sed 's/if (!str) {/if (str == null) {/' node_modules/libxml2-wasm/lib/libxml2.mjs | cat - wasm/libxml2.mjs.append > dist/libxml2.mjs && cat wasm/libxml2.d.mts.append >> dist/libxml2.d.mts",
+    "build": "rm -rf dist && cp -R node_modules/libxml2-wasm/lib dist && cp node_modules/libxml2-wasm/LICENSE node_modules/libxml2-wasm/LICENSE.libxml2 . && cp wasm/libxml2raw.mjs dist/ && sed -e 's/if (!str) {/if (str == null) {/' -e 's/const str = libxml2.UTF8ToString(cstr);/if (cstr === 0) return null; &/' node_modules/libxml2-wasm/lib/libxml2.mjs | cat - wasm/libxml2.mjs.append > dist/libxml2.mjs && sed 's/xmlNodeGetContent(node: XmlNodePtr): string;/xmlNodeGetContent(node: XmlNodePtr): string | null;/' node_modules/libxml2-wasm/lib/libxml2.d.mts | cat - wasm/libxml2.d.mts.append > dist/libxml2.d.mts && sed '/class XmlNode {/,/get content/s/get content(): string;/get content(): string | null;/' node_modules/libxml2-wasm/lib/nodes.d.mts > dist/nodes.d.mts",
     "prepare": "pnpm run build"
   },
   "devDependencies": {

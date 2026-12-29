@@ -47,7 +47,7 @@ export class Text extends CharacterData {
   }
 
   override get content(): string {
-    return super.content;
+    return super.content!;
   }
 
   override set content(string: unknown) {
