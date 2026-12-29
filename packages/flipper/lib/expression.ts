@@ -23,17 +23,18 @@ interface ExpressionFunction {
   call(...args: unknown[]): unknown;
 }
 
-const PruneResult = Struct.new<
-  "expression" | "constantValue",
-  { expression: Expression | Constant | null; constantValue: boolean | null }
->("expression", "constantValue", { keywordInit: true });
-
 export class UnknownFunction extends NameError {}
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Expression extends Builder {}
 
 export class Expression {
+  /** @internal */
+  static PruneResult = class PruneResult extends Struct.new<
+    "expression" | "constantValue",
+    { expression: Expression | Constant | null; constantValue: boolean | null }
+  >("expression", "constantValue", { keywordInit: true }) {};
+
   static readonly UnknownFunction: typeof UnknownFunction = UnknownFunction;
   static readonly Builder: typeof Builder = Builder;
   static readonly Constant: typeof Constant = Constant;
@@ -134,15 +135,15 @@ export class Expression {
   }
 
   /** @internal */
-  protected pruneEmptyGroupsWithIdentity(): InstanceType<typeof PruneResult> {
-    if (!this.isGroup()) return new PruneResult({ expression: this });
-    if (this.args.length === 0) return new PruneResult({ constantValue: this.isAll() });
+  protected pruneEmptyGroupsWithIdentity(): InstanceType<typeof Expression.PruneResult> {
+    if (!this.isGroup()) return new Expression.PruneResult({ expression: this });
+    if (this.args.length === 0) return new Expression.PruneResult({ constantValue: this.isAll() });
 
     const prunedArgs = this.args.map((arg) => {
       if (arg instanceof Expression) {
         return arg.pruneEmptyGroupsWithIdentity();
       } else {
-        return new PruneResult({ expression: arg });
+        return new Expression.PruneResult({ expression: arg });
       }
     });
 
@@ -158,11 +159,11 @@ export class Expression {
       .filter((result) => result != null);
 
     if (kept.length === 0) {
-      return new PruneResult({ constantValue: this.constantGroupValue() });
+      return new Expression.PruneResult({ constantValue: this.constantGroupValue() });
     }
 
     const pruned = this.build({ [this.name]: kept }) as Expression;
-    return new PruneResult({
+    return new Expression.PruneResult({
       expression: pruned,
       constantValue: pruned.constantGroupValue(),
     });
@@ -198,9 +199,3 @@ export class Expression {
 
 Expression.prototype.equals = Expression.prototype.eql;
 include(Expression, Builder);
-
-import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([
-  [() => Expression, null, "Flipper::Expression"],
-  [() => UnknownFunction, null, "Flipper::Expression::UnknownFunction"],
-]);

@@ -49,8 +49,6 @@ export function rbHash(value: unknown): number {
     }
     return h >>> 0;
   }
-  /* `rb_dbl_hash` (`vendor/ruby/v3.3.11/numeric.c:1657`): a boxed Float, which
-     `rbEql` tells from the Integer of the same value. */
   if (value instanceof Number) {
     const float = value.valueOf();
     return Number.isInteger(float) ? stringHash(`\0${float}.0`) : rbHash(float);
