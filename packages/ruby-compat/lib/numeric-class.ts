@@ -32,6 +32,14 @@ Object.defineProperty(rbCNumeric.prototype, "isInteger", {
   writable: true,
   configurable: true,
 });
+/** `Numeric#zero?` (`vendor/ruby/v3.3.11/numeric.c:828` `num_zero_p`). */
+Object.defineProperty(rbCNumeric.prototype, "isZero", {
+  value: function isZero(this: { equals(other: unknown): boolean }): boolean {
+    return this.equals(0);
+  },
+  writable: true,
+  configurable: true,
+});
 /** `Numeric#to_int` (`vendor/ruby/v3.3.11/numeric.c:896` `num_to_int`). */
 Object.defineProperty(rbCNumeric.prototype, "toInt", {
   value: function toInt(this: { toI(): number | bigint }): number | bigint {

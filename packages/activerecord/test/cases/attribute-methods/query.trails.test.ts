@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { BigDecimal, Duration } from "@blazetrails/activesupport";
+import { Complex } from "@blazetrails/ruby-compat/complex";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { Base } from "../../../lib/index.js";
@@ -149,8 +150,6 @@ describe("QueryTest", () => {
     ["Rational 1/2", new Rational(1, 2), true, false],
     ["Float 0.0", rbDbl2num(0), false, false],
     ["Float 2.0", rbDbl2num(2), true, true],
-    ["Duration 0", Duration.seconds(0), false, false],
-    ["Duration 1", Duration.seconds(1), true, true],
   ])("query attribute reads %s as a Numeric", (_name, value, typed, untyped) => {
     class Post extends Base {
       static {
@@ -166,6 +165,23 @@ describe("QueryTest", () => {
     const p = new Post({});
     expect(p.queryAttribute("typed")).toBe(typed);
     expect(p.queryAttribute("untyped")).toBe(untyped);
+  });
+
+  it.each([
+    ["Duration 0", Duration.seconds(0), false],
+    ["Duration 1", Duration.seconds(1), true],
+    ["Complex 0", new Complex(0, 0), false],
+    ["Complex 0+1i", new Complex(0, 1), true],
+  ])("query attribute reads a typed %s through zero?", (_name, value, expected) => {
+    class Post extends Base {
+      static {
+        this.attribute("typed", "decimal");
+      }
+      get typed() {
+        return value;
+      }
+    }
+    expect(new Post({}).queryAttribute("typed")).toBe(expected);
   });
 
   it("query attribute returns false for a zero decimal", () => {
