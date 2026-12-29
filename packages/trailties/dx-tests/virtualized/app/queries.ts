@@ -17,23 +17,25 @@ export function accepted(author: Author, params: Record<string, unknown>): Relat
   ];
 }
 
-export function rejected(author: Author): void {
-  // @ts-expect-error the column is created_at
-  Post.order({ createdAt: "desc" });
-  // @ts-expect-error the column is created_at
-  Post.all().order({ title: "asc", createdAt: "desc" });
-  // @ts-expect-error the column is created_at
-  author.posts.order({ createdAt: "desc" });
-  // @ts-expect-error the column is author_id
-  Post.where({ authorId: 1 });
-  // @ts-expect-error the column is author_id
-  Post.all().where({ title: "x", authorId: [1] });
-  // @ts-expect-error the column is author_id
-  author.posts.where({ authorId: 1 });
-  // @ts-expect-error a method is not a column
-  Post.where({ save: true });
-  // @ts-expect-error a direction is one of asc and desc
-  Post.order({ title: "up" });
+export function rejected(author: Author): unknown[] {
+  return [
+    // @ts-expect-error the column is created_at
+    Post.order({ createdAt: "desc" }),
+    // @ts-expect-error the column is created_at
+    Post.all().order({ title: "asc", createdAt: "desc" }),
+    // @ts-expect-error the column is created_at
+    author.posts.order({ createdAt: "desc" }),
+    // @ts-expect-error the column is author_id
+    Post.where({ authorId: 1 }),
+    // @ts-expect-error the column is author_id
+    Post.all().where({ title: "x", authorId: [1] }),
+    // @ts-expect-error the column is author_id
+    author.posts.where({ authorId: 1 }),
+    // @ts-expect-error a method is not a column
+    Post.where({ save: true }),
+    // @ts-expect-error a direction is one of asc and desc
+    Post.order({ title: "up" }),
+  ];
 }
 
 export function newest<T extends Base>(relation: Relation<T>): Relation<T> {
