@@ -226,7 +226,7 @@ import "./associations/has-many-through-association.js";
 import "./associations/has-one-association.js";
 import "./associations/has-one-through-association.js";
 import "./associations/join-dependency.js";
-import type { WhereChain } from "./relation/query-methods.js";
+import type { CheckedHash, UncheckedColumns, WhereChain } from "./relation/query-methods.js";
 import {
   ScopeRegistry,
   scopeAttributes,
@@ -929,9 +929,13 @@ export class Base extends Model {
   }
 
   static where<T extends AbstractModel>(this: T): WhereChain<Relation<InstanceType<T>>>;
-  static where<T extends AbstractModel>(
+  static where<T extends AbstractModel & { prototype: UncheckedColumns }>(
     this: T,
     conditions: Record<string, unknown>,
+  ): Relation<InstanceType<T>>;
+  static where<T extends AbstractModel, H extends Record<string, unknown>>(
+    this: T,
+    conditions: H & CheckedHash<InstanceType<T>, H>,
   ): Relation<InstanceType<T>>;
   static where<T extends AbstractModel>(
     this: T,

@@ -162,6 +162,12 @@ export function synthesizeDeclares(
   for (const line of renderSchemaColumnDeclares(info, synthesizedInstanceNames, opts)) {
     emit(line);
   }
+  const columns = Object.keys(opts.schemaColumnsByTable?.[tableNameFor(info)] ?? {}).sort();
+  if (columns.length > 0) {
+    const names = `readonly _schemaColumns?: ${literalUnion(columns)} | (string & {});`;
+    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${names}`);
+    else out.push(`${INDENT}declare ${names}`);
+  }
   const pendingAliases = info.calls.filter(
     (c): c is AliasAttributeCall => c.kind === "aliasAttribute",
   );

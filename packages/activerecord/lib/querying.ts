@@ -19,6 +19,9 @@ import type {
   ExceptSkip,
   JoinSpec,
   UnscopeArg,
+  CheckedHash,
+  OrderArg,
+  UncheckedColumns,
 } from "./relation/query-methods.js";
 import type {
   CalculationMethods,
@@ -305,9 +308,17 @@ export function select<T extends AbstractModel>(
   return this.all().select(...columns);
 }
 
+export function order<T extends AbstractModel & { prototype: UncheckedColumns }>(
+  this: T,
+  ...args: OrderArg[]
+): Relation<InstanceType<T>>;
+export function order<T extends AbstractModel, const A extends readonly OrderArg[]>(
+  this: T,
+  ...args: { [I in keyof A]: A[I] & CheckedHash<InstanceType<T>, A[I]> }
+): Relation<InstanceType<T>>;
 export function order<T extends AbstractModel>(
   this: T,
-  ...args: Parameters<Relation<InstanceType<T>>["order"]>
+  ...args: OrderArg[]
 ): Relation<InstanceType<T>> {
   return this.all().order(...args);
 }

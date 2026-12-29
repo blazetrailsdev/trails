@@ -53,6 +53,8 @@ import {
   type UnscopeArg,
   type ExceptSkip,
   type AssociationSpec,
+  type CheckedHash,
+  type UncheckedColumns,
   type JoinSpec,
   type OrderArg,
 } from "./relation/query-methods.js";
@@ -2230,12 +2232,19 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   ): Relation<T, G, M>;
   group(...args: (string | ArelNode)[]): Relation<T, true, M>;
   regroup(...args: string[]): Relation<T, true, M>;
-  order(...args: OrderArg[]): Relation<T, G, M>;
+  order(this: { _take?: UncheckedColumns | null }, ...args: OrderArg[]): Relation<T, G, M>;
+  order<const A extends readonly OrderArg[]>(
+    ...args: { [I in keyof A]: A[I] & CheckedHash<T, A[I]> }
+  ): Relation<T, G, M>;
   inOrderOf(column: string | ArelNode, values: unknown[], filter?: boolean): Relation<T, G, M>;
   reorder(...args: OrderArg[]): Relation<T, G, M>;
   where(): WhereChain<Relation<T, G, M>>;
   where(args: undefined): WhereChain<Relation<T, G, M>>;
-  where(args: Record<string, unknown> | null): Relation<T, G, M>;
+  where(
+    this: { _take?: UncheckedColumns | null },
+    args: Record<string, unknown> | null,
+  ): Relation<T, G, M>;
+  where<H extends Record<string, unknown> | null>(args: H & CheckedHash<T, H>): Relation<T, G, M>;
   where(args: Map<unknown, unknown>): Relation<T, G, M>;
   where(sql: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M>;
   where(args: Nodes.Node | Nodes.SqlLiteral): Relation<T, G, M>;

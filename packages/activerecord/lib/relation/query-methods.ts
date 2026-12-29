@@ -195,6 +195,40 @@ export type OrderArg =
   | Map<ArelNode | string, OrderDirection>
   | null;
 
+export interface UncheckedColumns {
+  isNewRecord(): boolean;
+  readonly _schemaColumns?: undefined;
+}
+
+type ColumnName<T> = T extends { readonly _schemaColumns?: infer C }
+  ? C extends string
+    ? string extends C
+      ? never
+      : C
+    : never
+  : never;
+
+type AttributeName<T> = {
+  [K in keyof T]: T[K] extends (...args: never[]) => unknown ? never : K;
+}[keyof T];
+
+type CheckedKeys<T, H> = {
+  [K in keyof H]: string extends K
+    ? H[K]
+    : K extends ColumnName<T> | AttributeName<T> | `${string}.${string}`
+      ? H[K]
+      : H[K] extends readonly unknown[] | Map<unknown, unknown> | Date
+        ? never
+        : H[K] extends object
+          ? H[K]
+          : never;
+};
+
+export type CheckedHash<T, H> = H extends
+  string | null | undefined | ArelNode | readonly unknown[] | Map<never, unknown>
+  ? H
+  : CheckedKeys<T, H>;
+
 export interface QueryMethodsHost {
   primaryKey: string | string[];
   /** @internal */
