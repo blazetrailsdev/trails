@@ -1,7 +1,7 @@
 # chat bench
 
 The request-path benchmark of [`examples/chat`](../../../examples/chat) (RFC 0381)
-and of its Rails baseline, Campfire on the Solid stack (`APP=rails`).
+and of its Rails baseline, Campfire on Redis and Solid Queue (`APP=rails`).
 
 `run.sh` runs `examples/chat/test/performance/smoke.js` on a fresh copy of the
 seed, then a k6 warm-up, then the measured `http.js` run, and writes
@@ -10,7 +10,7 @@ It uses the profilers and `harness.sh` in [`scripts/bench`](..), as
 [`conduit/run.sh`](../conduit) does, and writes the same record fields, plus:
 
 - `bench`: `"chat"`. A record without it is a conduit record.
-- `baseline`: for `APP=rails`, `Campfire on the Solid stack (Ruby …, Rails 8.1.4.1)`.
+- `baseline`: for `APP=rails`, `Campfire on Redis and Solid Queue (Ruby …, Rails 8.1.4.1)`.
 - `worker_cpu_us_per_req`: the Solid Queue worker's CPU from the start of the
   measured run until its queue is empty, divided by the run's requests.
 - `cable_backend` and `cache_backend`: the Action Cable adapter and cache store the app
@@ -60,7 +60,7 @@ Each pass is one command:
 OUT=/tmp/chat-plain bash scripts/bench/chat/run.sh                 # plain pass: the results table
 OUT=/tmp/chat-cpu PASS=cpu bash scripts/bench/chat/run.sh          # + CPU by package and top self-time functions
 OUT=/tmp/chat-alloc PASS=alloc bash scripts/bench/chat/run.sh      # + bytes per request by package and function
-OUT=/tmp/chat-rails APP=rails bash scripts/bench/chat/run.sh       # Campfire on the Solid stack, plain pass
+OUT=/tmp/chat-rails APP=rails bash scripts/bench/chat/run.sh       # Campfire on Redis and Solid Queue, plain pass
 ```
 
 **Every HTTP pass runs fixed work.** The plain, cpu and alloc passes run `ITERATIONS`
@@ -158,10 +158,11 @@ OUT=/tmp/chat-cable PASS=cable SOCKETS=100 bash scripts/bench/chat/run.sh
 
 ## The Rails baseline
 
-`rails/campfire-solid.patch` moves upstream Campfire v1.5.13
-(`vendor/campfire/v1.5.13`) from Redis and Resque to Solid Cable, Solid Cache and
-Solid Queue, and from Rails `main` to 8.1.4.1, the version trails targets.
-`rails/build.sh` clones a clean v1.5.13 into `tmp/campfire-solid` (`CAMPFIRE_DIR`),
+`rails/campfire-rails-8.1-solid-queue.patch` moves upstream Campfire v1.5.13
+(`vendor/campfire/v1.5.13`) from Resque to Solid Queue, and from Rails `main` to 8.1.4.1,
+the version trails targets. Action Cable and the cache stay on Redis, with upstream's
+`config/cable.yml`, `config/redis.conf` and `:redis_cache_store`, as in `examples/chat`.
+`rails/build.sh` clones a clean v1.5.13 into `tmp/campfire` (`CAMPFIRE_DIR`),
 from `vendor/campfire` when it is fetched and from GitHub otherwise, at upstream's
 commit. It applies the patch, failing if the patch does not apply, then runs
 `bundle install`, checks that Rails is 8.1.4.1 and precompiles assets. It then
@@ -182,11 +183,10 @@ signed by trails with `SECRET_KEY_BASE=dummy`, sign Rails in unchanged.
   `examples/chat/config/database.ts` gives trails 10.
 - **Assets**: `rails/build.sh` runs `assets:precompile`, as `examples/chat/build.sh`
   builds trails' assets.
-- **Solid settings**: `config/queue.yml` is `examples/chat`'s file. Solid Cable polls
-  every 0.1 s and keeps messages a day, and Solid Cache holds 256 MB, the settings
-  `examples/chat` had before its cable and cache moved to Redis.
-- **Gems**: `rails` is pinned to 8.1.4.1, the Solid gems to the versions trails
-  ports (solid_queue 1.7.2, solid_cache 1.0.10, solid_cable 3.0.12), and
+- **Redis**: the server `run.sh` starts for either app: the same binary, and the same
+  settings, since upstream's `config/redis.conf` and chat's are one file.
+- **Solid Queue**: `config/queue.yml` is `examples/chat`'s file.
+- **Gems**: `rails` is pinned to 8.1.4.1, solid_queue to 1.7.2, the version trails ports, and
   propshaft, importmap-rails, turbo-rails and surfguard to the revisions
   upstream's lock had. Redis and Resque stay in the Gemfile, unused, because
   `lib/tasks/resque.rake` and `config/initializers/resque.rb` load them.
