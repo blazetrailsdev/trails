@@ -117,16 +117,16 @@ export function connectedTo<T>(
 type ConnectedToManyOptions = { role: string; shard?: string | number; preventWrites?: boolean };
 
 export function connectedToMany<T>(
-  this: AbstractModel,
+  this: typeof Base,
   classes: (typeof Base)[],
   options: ConnectedToManyOptions,
   fn: () => T,
 ): T;
 export function connectedToMany<T>(
-  this: AbstractModel,
+  this: typeof Base,
   ...args: [typeof Base, ...(typeof Base)[], ConnectedToManyOptions, () => T]
 ): T;
-export function connectedToMany<T>(this: AbstractModel, ...classes: unknown[]): T {
+export function connectedToMany<T>(this: typeof Base, ...classes: unknown[]): T {
   const block = classes.pop() as () => T;
   const options = classes.pop() as ConnectedToManyOptions;
   if (!("role" in options)) throw new ArgumentError("missing keyword: :role");
@@ -153,7 +153,7 @@ export function connectedToMany<T>(this: AbstractModel, ...classes: unknown[]): 
 }
 
 export async function connectedToAllShards<T>(
-  this: AbstractModel,
+  this: typeof Base,
   { role, preventWrites }: { role?: string; preventWrites?: boolean },
   blk: () => T,
 ): Promise<Awaited<T>[]> {
@@ -185,7 +185,7 @@ export function isConnectedTo(
   );
 }
 
-export function whilePreventingWrites<T>(this: AbstractModel, fn: () => T, enabled = true): T {
+export function whilePreventingWrites<T>(this: typeof Base, fn: () => T, enabled = true): T {
   return connectedTo.call(
     this,
     { role: coreCurrentRole.call(this), preventWrites: enabled },
@@ -210,7 +210,7 @@ export function isShardSwappingProhibited(): boolean | null {
   return IsolatedExecutionState.get<boolean | null>(PROHIBIT_SHARD_SWAPPING_KEY) ?? null;
 }
 
-export function clearQueryCachesForCurrentThread(this: AbstractModel): void {
+export function clearQueryCachesForCurrentThread(this: typeof Base): void {
   this.connectionHandler.eachConnectionPool((pool) => {
     (pool as unknown as { clearQueryCache?: () => void }).clearQueryCache?.();
   });
@@ -220,7 +220,7 @@ export function leaseConnection(this: AbstractModel): Promise<DatabaseAdapter> {
   return this.connectionPool().leaseConnection();
 }
 
-export function releaseConnection(this: AbstractModel): boolean {
+export function releaseConnection(this: typeof Base): boolean {
   return this.connectionPool().releaseConnection();
 }
 
@@ -232,7 +232,7 @@ export async function withConnection<T>(
   return this.connectionPool().withConnection(fn, options);
 }
 
-export function connectionDbConfig(this: AbstractModel) {
+export function connectionDbConfig(this: typeof Base) {
   return this.connectionPool().dbConfig;
 }
 
@@ -244,7 +244,7 @@ export function connectionPool(this: AbstractModel): ConnectionPool {
   })!;
 }
 
-export function retrieveConnection(this: AbstractModel): Promise<DatabaseAdapter> {
+export function retrieveConnection(this: typeof Base): Promise<DatabaseAdapter> {
   return this.connectionHandler.retrieveConnection(connectionSpecificationName.call(this), {
     role: this.currentRole(),
     shard: this.currentShard(),
@@ -259,7 +259,7 @@ export function isConnected(this: AbstractModel): boolean {
 }
 
 /** @deprecated */
-export async function connection(this: AbstractModel): Promise<DatabaseAdapter | null> {
+export async function connection(this: typeof Base): Promise<DatabaseAdapter | null> {
   const pool = this.connectionPool();
   if (pool.isPermanentLease()) {
     const setting = permanentConnectionCheckout();
@@ -324,7 +324,7 @@ export function schemaCache(this: AbstractModel) {
   return this.connectionPool().schemaCache;
 }
 
-export function clearCacheBang(this: AbstractModel): void {
+export function clearCacheBang(this: typeof Base): void {
   this.connectionPool().schemaCache.clearBang();
 }
 
@@ -333,7 +333,7 @@ export function shardKeys(this: AbstractModel): (string | number)[] {
   return connClass._shardKeys ?? [];
 }
 
-export function isSharded(this: AbstractModel): boolean {
+export function isSharded(this: typeof Base): boolean {
   return any(shardKeys.call(this));
 }
 

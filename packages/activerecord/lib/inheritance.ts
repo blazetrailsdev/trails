@@ -215,7 +215,7 @@ export function isFinderNeedsTypeCondition(
   return modelClass._finderNeedsTypeCondition === true;
 }
 
-export function primaryAbstractClass(modelClass: AbstractModel): void {
+export function primaryAbstractClass(modelClass: typeof Base): void {
   if (applicationRecordClass() && applicationRecordClass()!.name !== modelClass.name) {
     throw new ArgumentError(
       `The \`primary_abstract_class\` is already set to ${applicationRecordClass()!.name}. ` +
@@ -261,7 +261,7 @@ export function polymorphicClassFor(modelClass: AbstractModel, name: string): ty
   return modelClass.computeType(name);
 }
 
-export function dup(this: AbstractModel): typeof Base {
+export function dup(this: typeof Base): typeof Base {
   const other = rbCallSuper(this, dup) as typeof Base;
   setBaseClass(other);
   return other;
@@ -269,7 +269,7 @@ export function dup(this: AbstractModel): typeof Base {
 
 Object.assign(ClassMethods, { dup });
 
-export function initializeClone(this: AbstractModel, other: unknown): void {
+export function initializeClone(this: typeof Base, other: unknown): void {
   rbCallSuper(this, initializeClone, other);
   setBaseClass(this);
 }
