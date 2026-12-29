@@ -17,6 +17,7 @@ import {
   of2str,
   SubMinuteOffsetZonedDateTime,
   timeToDf,
+  UNIX_EPOCH_IN_CJD,
 } from "./date.js";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
@@ -1522,17 +1523,14 @@ export class Time extends rbCTime {
     validateVtmRange("min", min, 0, hour === 24 ? 0 : 59);
     validateVtmRange("sec", wholeSec, 0, hour === 24 ? 0 : 60);
     if (nsec < 0 || nsec >= TIME_SCALE) throw new ArgumentError("subsecx out of range");
-    const d = new globalThis.Date(0);
-    d.setUTCFullYear(year, month - 1, day);
-    d.setUTCHours(hour, min, wholeSec);
+    const days = cCivilToJd(year, month, day, Date.GREGORIAN) - UNIX_EPOCH_IN_CJD;
+    const d = new globalThis.Date((((days * 24 + hour) * 60 + min) * 60 + wholeSec) * 1_000);
     this.#vtmMemo = vtmFromDate(d, nsec);
     const zoneArgument = zone ?? options.in ?? null;
-    if (
-      maybeTzobjP(zoneArgument) &&
-      !(zoneArgument instanceof Timezone) &&
-      this.#zoneTimelocal(zoneArgument, d)
-    )
-      return;
+    if (maybeTzobjP(zoneArgument) && !(zoneArgument instanceof Timezone)) {
+      this.#epochNsMemo = utcEpochNanoseconds(d, nsec);
+      if (this.#zoneTimelocal(zoneArgument)) return;
+    }
     const zoneObject =
       zoneArgument instanceof Timezone
         ? zoneArgument.identifier
@@ -1566,7 +1564,8 @@ export class Time extends rbCTime {
       this.#epochNsMemo = utcEpochNanoseconds(d, nsec);
       this.#instantMemo = null;
     } else {
-      this.#instantMemo = zoned!.toInstant();
+      this.#epochNsMemo = zoned!.epochNanoseconds;
+      this.#instantMemo = null;
       if (!this.#localZone) {
         const offset = zoneOffsetAt(this.#timeZoneId, this.#epochNs, false);
         if (offset !== this.#utcOffsetMemo) {
@@ -1584,10 +1583,10 @@ export class Time extends rbCTime {
    *
    * @internal
    */
-  #zoneTimelocal(zone: object, d: globalThis.Date): boolean {
+  #zoneTimelocal(zone: object): boolean {
     if (!rbObjRespondTo(zone, "localToUtc")) return false;
     const nsec = BigInt(this.#vtm.nsec);
-    const t = utcEpochNanoseconds(d, 0);
+    const t = this.#epochNs - nsec;
     const tm = Time.#atInstant(t, "UTC", false);
     const utc = (zone as { localToUtc(tm: Time): unknown }).localToUtc(tm);
     const s =

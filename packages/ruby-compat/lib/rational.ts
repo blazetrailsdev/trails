@@ -81,13 +81,20 @@ let noReduce = false;
 
 /** @internal `vendor/ruby/v3.3.11/rational.c:506` `f_rational_new_no_reduce2`, for
  * a pair already in lowest terms. */
-function fRationalNewNoReduce2(x: bigint, y: bigint): Rational {
+function fRationalNewNoReduce2(klass: typeof Rational, x: bigint, y: bigint): Rational {
   noReduce = true;
-  return new Rational(x, y);
+  return new klass(x, y);
 }
 
 /** @internal `vendor/ruby/v3.3.11/rational.c:794` `f_muldiv`. */
-function fMuldiv(anum: bigint, aden: bigint, bnum: bigint, bden: bigint, k: "*" | "/"): Rational {
+function fMuldiv(
+  self: Rational,
+  anum: bigint,
+  aden: bigint,
+  bnum: bigint,
+  bden: bigint,
+  k: "*" | "/",
+): Rational {
   if (k === "/") {
     if (bnum < 0n) {
       anum = -anum;
@@ -99,7 +106,11 @@ function fMuldiv(anum: bigint, aden: bigint, bnum: bigint, bden: bigint, k: "*" 
   }
   const g1 = iGcd(anum, bden);
   const g2 = iGcd(aden, bnum);
-  return fRationalNewNoReduce2((anum / g1) * (bnum / g2), (aden / g2) * (bden / g1));
+  return fRationalNewNoReduce2(
+    self.constructor as typeof Rational,
+    (anum / g1) * (bnum / g2),
+    (aden / g2) * (bden / g1),
+  );
 }
 
 /**
@@ -159,8 +170,7 @@ export class Rational extends rbCNumeric {
     super();
     if (noReduce) {
       noReduce = false;
-      this.numerator = num as bigint;
-      this.denominator = den as bigint;
+      [this.numerator, this.denominator] = nuratCanonicalize(num as bigint, den as bigint);
       return;
     }
     const a = floatToR(num);
@@ -208,6 +218,7 @@ export class Rational extends rbCNumeric {
       );
     }
     return fRationalNewNoReduce2(
+      this.constructor as typeof Rational,
       this.numerator + BigInt(other) * this.denominator,
       this.denominator,
     );
@@ -224,6 +235,7 @@ export class Rational extends rbCNumeric {
       );
     }
     return fRationalNewNoReduce2(
+      this.constructor as typeof Rational,
       this.numerator - BigInt(other) * this.denominator,
       this.denominator,
     );
@@ -263,9 +275,16 @@ export class Rational extends rbCNumeric {
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Rational above. */
   mul(other: number | bigint | Rational): Rational {
     if (other instanceof Rational) {
-      return fMuldiv(this.numerator, this.denominator, other.numerator, other.denominator, "*");
+      return fMuldiv(
+        this,
+        this.numerator,
+        this.denominator,
+        other.numerator,
+        other.denominator,
+        "*",
+      );
     }
-    return fMuldiv(this.numerator, this.denominator, BigInt(other), 1n, "*");
+    return fMuldiv(this, this.numerator, this.denominator, BigInt(other), 1n, "*");
   }
 
   /** `vendor/ruby/v3.3.11/rational.c:903` `rb_rational_div` (`Rational#/`), for an
@@ -274,11 +293,25 @@ export class Rational extends rbCNumeric {
   quo(other: number | bigint | Rational): Rational {
     if (other instanceof Rational) {
       if (other.numerator === 0n) throw new ZeroDivisionError("divided by 0");
-      return fMuldiv(this.numerator, this.denominator, other.numerator, other.denominator, "/");
+      if (this.numerator === 1n && this.denominator === 1n) {
+        return fRationalNewNoReduce2(
+          this.constructor as typeof Rational,
+          other.denominator,
+          other.numerator,
+        );
+      }
+      return fMuldiv(
+        this,
+        this.numerator,
+        this.denominator,
+        other.numerator,
+        other.denominator,
+        "/",
+      );
     }
     const o = BigInt(other);
     if (o === 0n) throw new ZeroDivisionError("divided by 0");
-    return fMuldiv(this.numerator, this.denominator, o, 1n, "/");
+    return fMuldiv(this, this.numerator, this.denominator, o, 1n, "/");
   }
 
   /** `vendor/ruby/v3.3.11/numeric.c:828` `num_zero_p` (`Rational#zero?`, inherited from

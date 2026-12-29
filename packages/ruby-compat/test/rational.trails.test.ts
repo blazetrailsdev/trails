@@ -31,6 +31,7 @@ describe("Rational#* and Rational#/", () => {
     expect(new Rational(3, 4).mul(0)).toEqual(new Rational(0, 1));
     expect(new Rational(3, 4).quo(-6)).toEqual(new Rational(-1, 8));
     expect(new Rational(-3, 4).quo(new Rational(-9, 2))).toEqual(new Rational(1, 6));
+    expect(new Rational(1, 1).quo(new Rational(-2, 3))).toEqual(new Rational(-3, 2));
     expect(new Rational(0, 1).quo(-6)).toEqual(new Rational(0, 1));
     expect(new Rational(1n, 10n ** 30n).mul(10n ** 31n)).toEqual(new Rational(10, 1));
   });
