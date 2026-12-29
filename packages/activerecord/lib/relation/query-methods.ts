@@ -218,11 +218,9 @@ type CheckedKeys<T, H> = {
     ? H[K]
     : K extends ColumnName<T> | AttributeName<T> | `${string}.${string}`
       ? H[K]
-      : H[K] extends readonly unknown[] | Map<unknown, unknown> | Date
-        ? never
-        : H[K] extends object
-          ? H[K]
-          : never;
+      : H[K] extends Record<string, unknown>
+        ? H[K]
+        : never;
 };
 
 export type CheckedHash<T, H> = H extends

@@ -358,11 +358,12 @@ export interface AddIndexOptions {
   enabled?: boolean;
 }
 
-export interface RemoveIndexOptions extends AddIndexOptions {
-  column?: string | string[];
-  ifExists?: boolean;
-  valid?: boolean;
-}
+export type RemoveIndexOptions = object &
+  AddIndexOptions & {
+    column?: string | string[];
+    ifExists?: boolean;
+    valid?: boolean;
+  };
 
 export interface RemoveReferenceOptions {
   polymorphic?: boolean;

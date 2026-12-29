@@ -207,9 +207,11 @@ export function synthesizeDeclares(
   for (const machine of generated) {
     interfaceLines.push(...stateMachineParameterLines(machine, declaredNames, opts.superName));
   }
-  const classMethodLines = [...info.classMethods].map((name) => {
-    const method = `(typeof ${info.name})[${JSON.stringify(name)}]`;
-    return `${renderDeclaredMemberName(name)}(this: ${chainable(info)}, ...args: Parameters<${method}>): ReturnType<${method}>;`;
+  const classMethodLines = [...info.classMethods].flatMap(([name, declarations]) => {
+    const overloads = declarations.filter((m) => m.body === undefined);
+    return (overloads.length > 0 ? overloads : declarations).flatMap((m) =>
+      renderClassMethod(info, name, m).split("\n"),
+    );
   });
   return { classLines: out, interfaceLines, heritage, relationScopeLines, classMethodLines };
 }
@@ -896,8 +898,37 @@ function renderScope(info: ClassInfo, call: ScopeCall): RenderedLine[] {
   return [scopeLine(info, call.name, call.paramsAfterThis)];
 }
 
-function chainable(info: ClassInfo): string {
-  return `${AR_IMPORT}.Relation<${info.name}, boolean> | ${AR_IMPORT}.CollectionProxy<${info.name}>`;
+function renderClassMethod(info: ClassInfo, name: string, m: ts.MethodDeclaration): string {
+  const text = (node: ts.Node): string => node.getText();
+  const typeParameters = m.typeParameters ?? [];
+  const isThis = (p: ts.ParameterDeclaration): boolean => text(p.name) === "this";
+  const receiver = m.parameters.find(isThis)?.type;
+  const model = typeParameters.find((t) => receiver && t.name.text === text(receiver));
+  const typeArguments = typeParameters.map((t) => t.name.text).join(", ");
+  const method = isValidIdentifier(name)
+    ? `typeof ${info.name}.${name}${typeArguments && `<${typeArguments}>`}`
+    : `(typeof ${info.name})[${JSON.stringify(name)}]`;
+  const parameters = m.parameters.filter((p) => !isThis(p));
+  const isOptional = (p: ts.ParameterDeclaration): boolean =>
+    Boolean(p.initializer ?? p.questionToken ?? p.dotDotDotToken);
+  const params = parameters.map((p, i) => {
+    const type = p.type ? text(p.type) : `Parameters<${method}>[${i}]`;
+    const param = ts.isIdentifier(p.name) ? p.name.text : `arg${i}`;
+    if (p.dotDotDotToken) return `...${param}: ${type}`;
+    if (!isOptional(p)) return `${param}: ${type}`;
+    return parameters.slice(i).every(isOptional)
+      ? `${param}?: ${type}`
+      : `${param}: ${type} | undefined`;
+  });
+  const record = model ? "__Record" : info.name;
+  const generics = model
+    ? [
+        `__Record extends ${info.name}`,
+        ...typeParameters.filter((t) => t !== model).map(text),
+        `${text(model)} = typeof ${info.name} & (abstract new (attributes?: any) => __Record)`,
+      ]
+    : typeParameters.map(text);
+  return `${renderDeclaredMemberName(name)}${generics.length > 0 ? `<${generics.join(", ")}>` : ""}(${[`this: { _take?: ${record} | null }`, ...params].join(", ")}): ${m.type ? text(m.type) : `ReturnType<${method}>`};`;
 }
 
 function scopeLine(
@@ -911,7 +942,7 @@ function scopeLine(
   const memberName = renderDeclaredMemberName(name);
   return {
     ...line(`declare static ${memberName}: (${argList}) => ${relation};`, name, true),
-    relationScope: `${memberName}(${[`this: ${chainable(info)}`, ...params].join(", ")}): ${AR_IMPORT}.Relation<${chained}>;`,
+    relationScope: `${memberName}(${[`this: ${AR_IMPORT}.Relation<${info.name}, boolean> | ${AR_IMPORT}.CollectionProxy<${info.name}>`, ...params].join(", ")}): ${AR_IMPORT}.Relation<${chained}>;`,
   };
 }
 

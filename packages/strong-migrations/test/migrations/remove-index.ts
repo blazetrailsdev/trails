@@ -66,6 +66,7 @@ export class RemoveIndexLockNone extends TestMigration {
 
 export class RemoveIndexExtraArguments extends TestMigration {
   async change(): Promise<void> {
+    // @ts-expect-error an extra argument is an ArgumentError
     await this.removeIndex("users", "name", "extra");
   }
 }

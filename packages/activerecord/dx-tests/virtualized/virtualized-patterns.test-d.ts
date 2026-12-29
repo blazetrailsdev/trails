@@ -89,6 +89,23 @@ class UiAction extends Base {
     return this.all().newestFirst().first();
   }
 
+  static sorted<T extends typeof UiAction>(
+    this: T,
+    direction: "asc" | "desc" = "desc",
+  ): Relation<InstanceType<T>> {
+    return this.order({ id: direction });
+  }
+
+  static keyed<T extends typeof UiAction, K extends string>(this: T, key: K): [InstanceType<T>, K] {
+    return [new this() as InstanceType<T>, key];
+  }
+
+  static parse(value: string): string;
+  static parse(value: number): number;
+  static parse(value: string | number): string | number {
+    return value;
+  }
+
   static reset(): string {
     return "reset";
   }
@@ -98,7 +115,15 @@ class UiAction extends Base {
   }
 }
 
-class Archive extends UiAction {}
+class Archive extends UiAction {
+  static {
+    this.attribute("reason", "string");
+  }
+
+  static explained(): Relation<Archive> {
+    return this.where({ reason: "because" });
+  }
+}
 
 class Notice extends Base {
   static newestFirst(): Relation<Notice> {
@@ -361,6 +386,12 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     const proxy = null as unknown as CollectionProxy<UiAction>;
     expectTypeOf(proxy.newestFirst()).toEqualTypeOf<Relation<UiAction>>();
     expectTypeOf(UiAction.all().reset()).toEqualTypeOf<Relation<UiAction>>();
+
+    expectTypeOf(Archive.all().sorted("asc")).toEqualTypeOf<Relation<Archive>>();
+    expectTypeOf(Archive.where({ id: 1 }).sorted().explained()).toEqualTypeOf<Relation<Archive>>();
+    expectTypeOf(Archive.all().keyed("kind")).toEqualTypeOf<[Archive, "kind"]>();
+    expectTypeOf(UiAction.all().parse("a")).toEqualTypeOf<string>();
+    expectTypeOf(UiAction.all().parse(1)).toEqualTypeOf<number>();
 
     // @ts-expect-error the kind is a string
     UiAction.newestFirst().ofKind(1);

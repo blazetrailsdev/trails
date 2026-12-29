@@ -13,6 +13,10 @@ export class UiAction extends Base {
     return this.all().last();
   }
 
+  static sorted<T extends typeof UiAction>(this: T, direction = "desc"): Relation<InstanceType<T>> {
+    return this.order({ id: direction });
+  }
+
   private static hidden() {}
 
   static limitDefault = 5;

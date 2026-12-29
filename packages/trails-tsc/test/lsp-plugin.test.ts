@@ -178,6 +178,27 @@ describe("lspPluginInit models", () => {
     expect(host.getScriptVersion(post)).not.toBe("1");
   });
 
+  it("places a suggestion and a related location in the template", () => {
+    const view = "/views/home.html.tse";
+    const body = "<p>\n<% const greet = (who: string) => who; %>\n<% const idle = 1; greet(); %>\n";
+    const host = {
+      ...makeHost({ [view]: body }),
+      getCompilationSettings: () => ({ allowNonTsExtensions: true }),
+    };
+    const service = init({ typescript: ts }).create({
+      ...baseInfo(host),
+      languageService: ts.createLanguageService(host),
+    });
+    const at = ({ start, length }: ts.DiagnosticRelatedInformation): string =>
+      body.slice(start, start! + length!);
+
+    const idle = service.getSuggestionDiagnostics(view).filter(({ code }) => code === 6133);
+    expect(idle.map(at)).toContain("idle");
+    const missing = service.getSemanticDiagnostics(view).find(({ code }) => code === 2554)!;
+    expect(at(missing)).toBe("greet");
+    expect(missing.relatedInformation!.map(at)).toEqual(["who: string"]);
+  });
+
   it("reports a diagnostic below a model's inserted declarations at its source line", async () => {
     const app = path.resolve(import.meta.dirname, "plugins/fixtures/declare-free");
     const post = path.join(app, "app/models/post.ts");

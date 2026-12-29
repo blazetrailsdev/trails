@@ -15,6 +15,10 @@ export class UiAction extends Base {
     return this.all().last();
   }
 
+  static sorted<T extends typeof UiAction>(this: T, direction = "desc"): Relation<InstanceType<T>> {
+    return this.order({ id: direction });
+  }
+
   private static hidden() {}
 
   static limitDefault = 5;
@@ -32,7 +36,8 @@ declare module "@blazetrails/activerecord" {
     clicks(this: import("@blazetrails/activerecord").Relation<UiAction, boolean> | import("@blazetrails/activerecord").CollectionProxy<UiAction>): import("@blazetrails/activerecord").Relation<UiAction>;
   }
   interface RelationClassMethods {
-    ofKind(this: import("@blazetrails/activerecord").Relation<UiAction, boolean> | import("@blazetrails/activerecord").CollectionProxy<UiAction>, ...args: Parameters<(typeof UiAction)["ofKind"]>): ReturnType<(typeof UiAction)["ofKind"]>;
-    latest(this: import("@blazetrails/activerecord").Relation<UiAction, boolean> | import("@blazetrails/activerecord").CollectionProxy<UiAction>, ...args: Parameters<(typeof UiAction)["latest"]>): ReturnType<(typeof UiAction)["latest"]>;
+    ofKind(this: { _take?: UiAction | null }, kind: string): ReturnType<typeof UiAction.ofKind>;
+    latest(this: { _take?: UiAction | null }): Promise<UiAction | null>;
+    sorted<__Record extends UiAction, T extends typeof UiAction = typeof UiAction & (abstract new (attributes?: any) => __Record)>(this: { _take?: __Record | null }, direction?: Parameters<typeof UiAction.sorted<T>>[0]): Relation<InstanceType<T>>;
   }
 }

@@ -3,14 +3,25 @@ import { isHtmlSafe } from "@blazetrails/activesupport";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { numberToCurrency } from "../../lib/helpers/number-helper.js";
 import { pluralize } from "../../lib/helpers/text-helper.js";
-import { distanceOfTimeInWords } from "../../lib/helpers/date-helper.js";
+import { distanceOfTimeInWords, timeAgoInWords } from "../../lib/helpers/date-helper.js";
 
 describe("a whole Float", () => {
   it("is a valid number under raise, and its result is HTML safe", () => {
     const formatted = numberToCurrency(rbDbl2num(1234), { raise: true });
     expect(String(formatted)).toBe("$1,234.00");
     expect(isHtmlSafe(formatted)).toBe(true);
-    expect(() => numberToCurrency(rbDbl2num(Infinity), { raise: true })).toThrow();
+  });
+
+  it("is a valid number when it is infinite or not a number", () => {
+    for (const [number, printed] of [
+      [rbDbl2num(Infinity), "$Inf"],
+      [NaN, "$NaN"],
+      ["1e999", "$1e999"],
+    ] as const) {
+      const formatted = numberToCurrency(number, { raise: true });
+      expect(String(formatted)).toBe(printed);
+      expect(isHtmlSafe(formatted)).toBe(true);
+    }
   });
 
   it("counts as MRI prints it", () => {
@@ -20,5 +31,6 @@ describe("a whole Float", () => {
 
   it("is a number of seconds", () => {
     expect(distanceOfTimeInWords(rbDbl2num(3600))).toBe("about 1 hour");
+    expect(timeAgoInWords(3600)).toMatch(/^(about|over|almost) \d+ years$/);
   });
 });

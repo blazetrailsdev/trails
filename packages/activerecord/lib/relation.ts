@@ -2009,7 +2009,7 @@ export interface RelationScopes<T extends Base> {}
 export interface RelationClassMethods {}
 /* eslint-enable @typescript-eslint/no-empty-object-type */
 
-type RelationMethodName =
+export type RelationMethodName =
   | keyof typeof Base
   | keyof typeof QueryMethods
   | keyof typeof FinderMethods
@@ -2023,6 +2023,17 @@ type RelationMethodName =
   | keyof Promise<unknown>
   | `_${string}`
   | `${ValueMethod}${"Value" | "Values" | "Clause"}`
+  | "append"
+  | "clear"
+  | "isFindFromTarget"
+  | "isNullScope"
+  | "loadTarget"
+  | "prepend"
+  | "proxyAssociation"
+  | "replace"
+  | "resetScope"
+  | "scope"
+  | "target"
   | "aliasTracker"
   | "asJson"
   | "bindAttribute"

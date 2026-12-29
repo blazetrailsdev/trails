@@ -1,4 +1,5 @@
-import type { Base, Relation } from "@blazetrails/activerecord";
+import type { Base, Range, Relation } from "@blazetrails/activerecord";
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 import { Author } from "./models/author.js";
 import { Post } from "./models/post.js";
 
@@ -17,7 +18,12 @@ export function accepted(author: Author, params: Record<string, unknown>): Relat
   ];
 }
 
-export function rejected(author: Author): unknown[] {
+export function rejected(
+  author: Author,
+  at: Temporal.Instant,
+  range: Range<number>,
+  float: Float,
+): unknown[] {
   return [
     // @ts-expect-error the column is created_at
     Post.order({ createdAt: "desc" }),
@@ -31,6 +37,18 @@ export function rejected(author: Author): unknown[] {
     Post.all().where({ title: "x", authorId: [1] }),
     // @ts-expect-error the column is author_id
     author.posts.where({ authorId: 1 }),
+    // @ts-expect-error the column is created_at
+    Post.where({ createdAt: at }),
+    // @ts-expect-error the column is created_at
+    Post.all().where({ createdAt: at }),
+    // @ts-expect-error the column is created_at
+    Post.where({ createdAt: range }),
+    // @ts-expect-error the column is author_id
+    Post.where({ authorId: author }),
+    // @ts-expect-error the column is author_id
+    Post.where({ authorId: Author.all() }),
+    // @ts-expect-error the column is author_id
+    Post.where({ authorId: float }),
     // @ts-expect-error a method is not a column
     Post.where({ save: true }),
     // @ts-expect-error a direction is one of asc and desc

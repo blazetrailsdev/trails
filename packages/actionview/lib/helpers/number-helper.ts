@@ -133,11 +133,10 @@ const FLOAT_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 /** @internal */
 export function parseFloat(number: unknown, raiseError: boolean): number | null {
   if (number instanceof Number) number = number.valueOf();
-  if (typeof number === "number") return Number.isFinite(number) ? number : null;
+  if (typeof number === "number") return number;
   const str =
     typeof number === "string" ? number : number instanceof SafeBuffer ? number.toString() : null;
-  const n = str && FLOAT_RE.test(str.trim()) ? Number(str.trim()) : NaN;
-  if (Number.isFinite(n)) return n;
+  if (str && FLOAT_RE.test(str.trim())) return Number(str.trim());
   if (raiseError) throw new InvalidNumberError(number);
   return null;
 }

@@ -132,7 +132,7 @@ function normalizeDistanceOfTimeArgumentToTime(value: DistanceOfTimeInput): Time
 }
 
 export function timeAgoInWords(
-  fromTime: Exclude<DistanceOfTimeInput, number>,
+  fromTime: DistanceOfTimeInput,
   options: DistanceOfTimeOptions = {},
 ): string {
   return distanceOfTimeInWords(fromTime, Time.now(), options);
@@ -141,7 +141,7 @@ export function timeAgoInWords(
 export const distanceOfTimeInWordsToNow = timeAgoInWords;
 
 export function relativeTimeInWords(
-  fromTime: Exclude<DistanceOfTimeInput, number>,
+  fromTime: Exclude<DistanceOfTimeInput, number | Float>,
   options: DistanceOfTimeOptions = {},
 ): string {
   const now = Time.now();

@@ -24,6 +24,8 @@ const CASES: [name: string, view: string, at: string | null][] = [
   ["not", "<p>\n<% if (!isEdit()) { %>You may not edit this.<% } %>\n</p>\n", "2,9"],
   ["if", "\n<% if (maybe()) { %>a<% } %>\n", "2,8"],
   ["while", "\n\n<% while (isEdit()) { %>a<% } %>\n", "3,11"],
+  ["for", "\n<% for (; isEdit(); ) { %>a<% } %>\n", "2,11"],
+  ["do", "<% do { %>a<% } while (isEdit()); %>\n", "1,24"],
   ["ternary", '<%= maybe() ? "a" : "b" %>\n', "1,5"],
   ["and", '<%= isEdit() && "a" %>\n', "1,5"],
   ["or", '<%= isPlain() || maybe() || "a" %>\n', "1,18"],

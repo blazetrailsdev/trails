@@ -149,48 +149,59 @@ export function init(modules: { typescript: typeof ts }): {
                 )
             : member;
       }
-      const atTemplate = <D extends ts.Diagnostic>(p: string, diagnostics: D[]): D[] => {
-        const raw = templateText(p);
-        const virtual = service.getProgram()?.getSourceFile(p);
-        if (diagnostics.length === 0 || raw === undefined || virtual === undefined) {
-          return diagnostics;
-        }
+      const templateOffsets = (
+        virtual: ts.SourceFile,
+      ): ((pos: number) => number | undefined) | undefined => {
+        const p = virtual.fileName;
+        const raw = p.endsWith(".tse") ? templateText(p) : undefined;
+        if (raw === undefined) return undefined;
         let mappings;
         try {
           ({ mappings } = virtualizeTseWithDeltas(raw, scopeOf(p)));
         } catch {
-          return diagnostics;
+          return undefined;
         }
         const lines = tseLines(mappings);
         const rawLines = raw.split("\n");
-        const offset = (pos: number): number | undefined => {
+        return (pos) => {
           const at = tsePosition(lines, virtual.getLineAndCharacterOfPosition(pos));
           return (
             at && rawLines.slice(0, at.line).reduce((sum, l) => sum + l.length + 1, at.character)
           );
         };
-        return diagnostics.map((d) => {
-          const start = d.start === undefined ? undefined : offset(d.start);
-          if (d.file !== virtual || start === undefined) return d;
-          const end = offset(d.start! + d.length!) ?? start;
+      };
+      const atTemplate = <D extends ts.Diagnostic>(diagnostics: D[]): D[] => {
+        const offsets = new Map<ts.SourceFile, ReturnType<typeof templateOffsets>>();
+        const move = <R extends ts.DiagnosticRelatedInformation>(d: R): R => {
+          if (d.file === undefined || d.start === undefined) return d;
+          if (!offsets.has(d.file)) offsets.set(d.file, templateOffsets(d.file));
+          const offset = offsets.get(d.file);
+          const start = offset?.(d.start);
+          if (offset === undefined || start === undefined) return d;
+          const end = offset(d.start + (d.length ?? 0)) ?? start;
           return { ...d, start, length: Math.max(0, end - start) };
+        };
+        return diagnostics.map((d) => {
+          const moved = move(d);
+          return d.relatedInformation
+            ? { ...moved, relatedInformation: d.relatedInformation.map(move) }
+            : moved;
         });
       };
-      proxy.getSyntacticDiagnostics = (p: string) => {
-        const found = service.getSyntacticDiagnostics(p);
-        return p.endsWith(".tse") ? atTemplate(p, found) : found;
-      };
+      proxy.getSyntacticDiagnostics = (p: string) => atTemplate(service.getSyntacticDiagnostics(p));
+      proxy.getSuggestionDiagnostics = (p: string) =>
+        atTemplate(service.getSuggestionDiagnostics(p));
       proxy.getSemanticDiagnostics = (p: string) => {
         const found = service.getSemanticDiagnostics(p);
         const program = p.endsWith(".tse") ? service.getProgram() : undefined;
         const sourceFile = program?.getSourceFile(p);
-        if (program === undefined || sourceFile === undefined) return found;
+        if (program === undefined || sourceFile === undefined) return atTemplate(found);
         const conditions = promiseConditionDiagnostics(
           tsLib,
           sourceFile,
           program.getTypeChecker(),
         ).filter((c) => !found.some((d) => d.code === c.code && d.start === c.start));
-        return atTemplate(p, [...found, ...conditions]);
+        return atTemplate([...found, ...conditions]);
       };
       return proxy as unknown as ts.LanguageService;
     },
