@@ -2057,6 +2057,9 @@ export interface CallSkeleton {
   inventedArms?: string[];
   /** The TS declaration's `@missingRailsRaise` receipts, sorted. */
   missingRailsRaises?: string[];
+  /** The class those receipts are written under; `""` is a top-level function. It differs
+   *  from `tsOwner` where an owned pair reads the tags of the function it lists. */
+  raiseReceiptOwner?: string;
 }
 
 /**
@@ -6483,20 +6486,25 @@ function compareUnder(
           const receiptsOf = (
             byFileName: typeof tsInventedArmTagsByFileName,
             used: typeof armTagsUsed,
-          ): string[] | undefined => {
+          ): { owner: string | undefined; receipts: string[] } | undefined => {
+            const byClass = byFileName.get(skeletonFile)?.get(bodyName);
             const tags = tagsForOwner(
-              byFileName.get(skeletonFile)?.get(bodyName),
+              byClass,
               tsClass,
               tsBodylessOwnersByFileName.get(skeletonFile)?.get(tsName),
             );
             seedComparedTagKey(used, tags, callTagKey(skeletonFile, tsClass ?? "*", bodyName));
             return (
-              tags &&
-              [...tags].flatMap(([token, n]) => Array<string>(Number(n) || 1).fill(token)).sort()
+              tags && {
+                owner: [...byClass!].find(([, own]) => own === tags)?.[0],
+                receipts: [...tags]
+                  .flatMap(([token, n]) => Array<string>(Number(n) || 1).fill(token))
+                  .sort(),
+              }
             );
           };
-          const inventedArms = receiptsOf(tsInventedArmTagsByFileName, armTagsUsed);
-          const missingRailsRaises = receiptsOf(tsMissingRaiseTagsByFileName, raiseTagsUsed);
+          const arms = receiptsOf(tsInventedArmTagsByFileName, armTagsUsed);
+          const raises = receiptsOf(tsMissingRaiseTagsByFileName, raiseTagsUsed);
           callSkeletons.push({
             rubyFile,
             rubyName,
@@ -6520,8 +6528,10 @@ function compareUnder(
               "ts",
               tsOwnNameDelegate,
             ),
-            ...(inventedArms ? { inventedArms } : {}),
-            ...(missingRailsRaises ? { missingRailsRaises } : {}),
+            ...(arms ? { inventedArms: arms.receipts } : {}),
+            ...(raises
+              ? { missingRailsRaises: raises.receipts, raiseReceiptOwner: raises.owner }
+              : {}),
           });
         } else if (rubySkeleton !== undefined) {
           refuse(`${tsClass ?? tsFile} holds ${tsSkeletons?.length ?? 0} bodies for the accessor`);

@@ -133,8 +133,10 @@ describe("a @missingRailsRaise receipt on a skeleton row", () => {
     const agrees = { ...row([], []), rubyName: "find_by", missingRailsRaises };
     expect(staleReceipts([differs, agrees])).toEqual([]);
     expect(staleReceipts([agrees, differs])).toEqual([]);
+    const owned = { ...agrees, tsOwner: "Core", raiseReceiptOwner: "" };
+    expect(staleReceipts([{ ...differs, raiseReceiptOwner: "" }, owned])).toEqual([]);
     expect(staleReceipts([agrees, agrees])).toEqual(["activerecord/core.ts find: KeyError"]);
-    expect(staleReceipts([differs, { ...agrees, tsOwner: "Other" }])).toEqual([
+    expect(staleReceipts([differs, { ...agrees, raiseReceiptOwner: "Other" }])).toEqual([
       "activerecord/core.ts Other#find: KeyError",
     ]);
   });

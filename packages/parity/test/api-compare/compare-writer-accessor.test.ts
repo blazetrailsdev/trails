@@ -162,6 +162,7 @@ describe("compare.ts --calls over a get/set pair", () => {
     expect(arms.skeletons.find((s) => s.rubyName === "owner=")).toMatchObject({
       inventedArms: ["if"],
       missingRailsRaises: ["KeyError", "KeyError"],
+      raiseReceiptOwner: "Naming",
     });
   });
 
