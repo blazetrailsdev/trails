@@ -6,6 +6,11 @@ port of the Ruby [aasm](https://github.com/aasm/aasm) gem 6.0.0.
 **Await every question about an event.** `mayRun()` returns a promise, because a guard may ask
 the database, and a promise is always truthy:
 
+<!-- typecheck:setup
+import type { AASMMethods } from "@blazetrails/aasm";
+declare const job: AASMMethods<{ state: "sleeping" | "running"; event: "run" }>;
+-->
+
 ```ts
 if (await job.mayRun()) {
   await job.runBang();
@@ -26,9 +31,9 @@ pnpm add @blazetrails/aasm
 ```ts
 import { AASM } from "@blazetrails/aasm";
 import { include } from "@blazetrails/activesupport";
-import { ApplicationRecord } from "./application-record.js";
+import { Base } from "@blazetrails/activerecord";
 
-export class Job extends ApplicationRecord {
+export class Job extends Base {
   static {
     include(this, AASM);
 
@@ -112,6 +117,8 @@ Two events on **one** record at once are not refused, as with two threads in Rub
 `Promise.all([job.run(), job.run()])` both may succeed. For rows that several processes change,
 use `requiresLock`. It reloads the row under a lock first, so the second event is refused:
 
+<!-- typecheck:skip -->
+
 ```ts
 this.aasm({ requiresLock: true }, (aasm) => { … });
 ```
@@ -142,8 +149,14 @@ scopes and `STATE_*` constants.
 
 `@blazetrails/aasm/rspec` adds the gem's four matchers to Vitest. Await all but `toHaveState`:
 
+<!-- typecheck:setup
+import type { AASMMethods } from "@blazetrails/aasm";
+declare const job: AASMMethods<{ state: "sleeping" | "running"; event: "run" }>;
+-->
+
 ```ts
 import "@blazetrails/aasm/rspec";
+import { expect } from "vitest";
 
 expect(job).toHaveState("sleeping");
 await expect(job).toAllowEvent("run", { with: ["fast"] });
