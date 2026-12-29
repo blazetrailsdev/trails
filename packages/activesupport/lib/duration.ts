@@ -446,7 +446,7 @@ export class Duration {
   }
 
   inspect(): string {
-    if (Object.keys(this._parts()).length === 0) return `${this.value} seconds`;
+    if (Object.keys(this._parts()).length === 0) return `${rbObjAsString(this.value)} seconds`;
 
     return toSentence(
       (Object.entries(this._parts()) as [keyof DurationParts, number][])
@@ -471,7 +471,7 @@ export class Duration {
   }
 
   toString(): string {
-    return String(Math.round(this.inSeconds()));
+    return rbObjAsString(this.value);
   }
 
   isEqualTo(other: Duration): boolean {

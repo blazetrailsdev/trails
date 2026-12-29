@@ -18,10 +18,7 @@ import { rbStrToF, rbStrToI } from "./string/convert.js";
 
 declare const float: unique symbol;
 
-/**
- * A whole-valued Float, which {@link rbDbl2num} boxes.
- * @noRailsEquivalent PERMANENT — Ruby core `Float` (`vendor/ruby/v3.3.11/numeric.c:6259`).
- */
+/** @noRailsEquivalent PERMANENT */
 export interface Float extends InstanceType<typeof Number> {
   readonly [float]: true;
 }

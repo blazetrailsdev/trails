@@ -257,4 +257,15 @@ describe("a Duration built from a whole Float", () => {
     expect(Duration.days(rbDbl2num(1)).inspect()).toBe("1.0 day");
     expect(Duration.fortnights(rbDbl2num(1)).inspect()).toBe("2.0 weeks");
   });
+
+  it("prints to_s and iso8601 as MRI prints a Float", () => {
+    const day = Duration.days(rbDbl2num(1));
+    expect(day.toString()).toBe("86400.0");
+    expect(day.iso8601()).toBe("P1.0D");
+    expect(Duration.seconds(rbDbl2num(1)).iso8601()).toBe("PT1.0S");
+    expect(Duration.seconds(rbDbl2num(1)).iso8601({ precision: 2 })).toBe("PT1.00S");
+    expect(Duration.seconds(rbDbl2num(0)).iso8601()).toBe("PT0S");
+    expect(Duration.weeks(rbDbl2num(1)).plus(Duration.days(1)).iso8601()).toBe("P8.0D");
+    expect(Duration.seconds(1.5).toString()).toBe("1.5");
+  });
 });
