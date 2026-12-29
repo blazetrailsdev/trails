@@ -1,5 +1,5 @@
 diff --git a/Gemfile b/Gemfile
-index ec3e598..6954790 100644
+index ec3e598..efab735 100644
 --- a/Gemfile
 +++ b/Gemfile
 @@ -3,7 +3,7 @@ source "https://rubygems.org"
@@ -11,13 +11,11 @@ index ec3e598..6954790 100644
  gem "ostruct"
  gem "benchmark"
  
-@@ -17,13 +17,16 @@ gem "puma", "~> 7.2", ">= 7.2.1"
+@@ -17,13 +17,14 @@ gem "puma", "~> 7.2", ">= 7.2.1"
  # Jobs
  gem "resque", "~> 2.7.0"
  gem "resque-pool", "~> 0.7.1"
 +gem "solid_queue", "1.7.2"
-+gem "solid_cache", "1.0.10"
-+gem "solid_cable", "3.0.12"
  
  # Assets
 -gem "propshaft", github: "rails/propshaft"
@@ -31,7 +29,7 @@ index ec3e598..6954790 100644
  gem "stimulus-rails"
  
  # Rich text
-@@ -43,7 +46,7 @@ gem "rqrcode"
+@@ -43,7 +44,7 @@ gem "rqrcode"
  gem "rails_autolink"
  gem "geared_pagination"
  gem "jbuilder"
@@ -41,7 +39,7 @@ index ec3e598..6954790 100644
  gem "platform_agent"
  gem "thruster"
 diff --git a/Gemfile.lock b/Gemfile.lock
-index 5bbc636..b34566c 100644
+index 5bbc636..97f753a 100644
 --- a/Gemfile.lock
 +++ b/Gemfile.lock
 @@ -1,12 +1,14 @@
@@ -324,19 +322,10 @@ index 5bbc636..b34566c 100644
      rainbow (3.1.1)
      rake (13.4.2)
      rbs (4.2.0)
-@@ -390,13 +383,28 @@ GEM
+@@ -390,13 +383,19 @@ GEM
        rack-protection (= 4.2.1)
        rack-session (>= 2.0.0, < 3)
        tilt (~> 2.0)
-+    solid_cable (3.0.12)
-+      actioncable (>= 7.2)
-+      activejob (>= 7.2)
-+      activerecord (>= 7.2)
-+      railties (>= 7.2)
-+    solid_cache (1.0.10)
-+      activejob (>= 7.2)
-+      activerecord (>= 7.2)
-+      railties (>= 7.2)
 +    solid_queue (1.7.2)
 +      activejob (>= 7.1)
 +      activerecord (>= 7.1)
@@ -354,7 +343,7 @@ index 5bbc636..b34566c 100644
      thor (1.5.0)
      thruster (0.1.27-aarch64-linux)
      thruster (0.1.27-arm64-darwin)
-@@ -453,7 +461,7 @@ DEPENDENCIES
+@@ -453,7 +452,7 @@ DEPENDENCIES
    platform_agent
    propshaft!
    puma (~> 7.2, >= 7.2.1)
@@ -363,12 +352,10 @@ index 5bbc636..b34566c 100644
    rails_autolink
    redis (~> 5.4)
    resque (~> 2.7.0)
-@@ -463,6 +471,9 @@ DEPENDENCIES
+@@ -463,6 +462,7 @@ DEPENDENCIES
    selenium-webdriver
    sentry-rails
    sentry-ruby
-+  solid_cable (= 3.0.12)
-+  solid_cache (= 1.0.10)
 +  solid_queue (= 1.7.2)
    sqlite3
    stimulus-rails
@@ -448,75 +435,14 @@ index 54f019e..285bcf8 100644
  
      # Please, add to the `ignore` list any other `lib` subdirectories that do
      # not contain `.rb` files, or that should not be reloaded or eager loaded.
-diff --git a/config/cable.yml b/config/cable.yml
-index 95e54f7..dd8a97c 100644
---- a/config/cable.yml
-+++ b/config/cable.yml
-@@ -1,18 +1,19 @@
- default: &default
--  adapter: redis
--  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379" } %>
-+  adapter: solid_cable
-+  connects_to:
-+    database:
-+      writing: cable
-+  polling_interval: 0.1.seconds
-+  message_retention: 1.day
- 
- development:
-   <<: *default
--  channel_prefix: campfire_development
- 
- test:
-   adapter: test
- 
- performance:
-   <<: *default
--  channel_prefix: campfire_performance
- 
- production:
-   <<: *default
--  channel_prefix: campfire_production
-diff --git a/config/cache.yml b/config/cache.yml
-new file mode 100644
-index 0000000..a59c0df
---- /dev/null
-+++ b/config/cache.yml
-@@ -0,0 +1,18 @@
-+default: &default
-+  store_options:
-+    max_size: <%= 256.megabytes %>
-+    namespace: <%= Rails.env %>
-+
-+development:
-+  <<: *default
-+
-+test:
-+  <<: *default
-+
-+performance:
-+  <<: *default
-+  database: cache
-+
-+production:
-+  <<: *default
-+  database: cache
 diff --git a/config/database.yml b/config/database.yml
-index ec220a4..fd7c8ba 100644
+index ec220a4..d6aaf28 100644
 --- a/config/database.yml
 +++ b/config/database.yml
-@@ -27,8 +27,32 @@ performance:
+@@ -27,8 +27,16 @@ performance:
    primary:
      <<: *default
      database: storage/db/performance.sqlite3
-+  cable:
-+    <<: *default
-+    database: storage/db/performance_cable.sqlite3
-+    migrations_paths: db/cable_migrate
-+  cache:
-+    <<: *default
-+    database: storage/db/performance_cache.sqlite3
-+    migrations_paths: db/cache_migrate
 +  queue:
 +    <<: *default
 +    database: storage/db/performance_queue.sqlite3
@@ -526,31 +452,14 @@ index ec220a4..fd7c8ba 100644
    primary:
      <<: *default
      database: storage/db/production.sqlite3
-+  cable:
-+    <<: *default
-+    database: storage/db/production_cable.sqlite3
-+    migrations_paths: db/cable_migrate
-+  cache:
-+    <<: *default
-+    database: storage/db/production_cache.sqlite3
-+    migrations_paths: db/cache_migrate
 +  queue:
 +    <<: *default
 +    database: storage/db/production_queue.sqlite3
 +    migrations_paths: db/queue_migrate
 diff --git a/config/environments/production.rb b/config/environments/production.rb
-index 369bb5b..7217467 100644
+index 369bb5b..017c72d 100644
 --- a/config/environments/production.rb
 +++ b/config/environments/production.rb
-@@ -69,7 +69,7 @@ Rails.application.configure do
-   config.active_support.report_deprecations = false
- 
-   # Cache in memory for now
--  config.cache_store = :redis_cache_store
-+  config.cache_store = :solid_cache_store
- 
-   # Assets are cacheable
-   config.public_file_server.headers = {
 @@ -93,5 +93,6 @@ Rails.application.configure do
    # Only use :id for inspections in production.
    config.active_record.attributes_for_inspect = [ :id ]
@@ -594,41 +503,6 @@ index 0000000..29d3017
 +
 +production:
 +  <<: *default
-diff --git a/db/cable_schema.rb b/db/cable_schema.rb
-new file mode 100644
-index 0000000..2366660
---- /dev/null
-+++ b/db/cable_schema.rb
-@@ -0,0 +1,11 @@
-+ActiveRecord::Schema[7.1].define(version: 1) do
-+  create_table "solid_cable_messages", force: :cascade do |t|
-+    t.binary "channel", limit: 1024, null: false
-+    t.binary "payload", limit: 536870912, null: false
-+    t.datetime "created_at", null: false
-+    t.integer "channel_hash", limit: 8, null: false
-+    t.index ["channel"], name: "index_solid_cable_messages_on_channel"
-+    t.index ["channel_hash"], name: "index_solid_cable_messages_on_channel_hash"
-+    t.index ["created_at"], name: "index_solid_cable_messages_on_created_at"
-+  end
-+end
-diff --git a/db/cache_schema.rb b/db/cache_schema.rb
-new file mode 100644
-index 0000000..81a410d
---- /dev/null
-+++ b/db/cache_schema.rb
-@@ -0,0 +1,12 @@
-+ActiveRecord::Schema[7.2].define(version: 1) do
-+  create_table "solid_cache_entries", force: :cascade do |t|
-+    t.binary "key", limit: 1024, null: false
-+    t.binary "value", limit: 536870912, null: false
-+    t.datetime "created_at", null: false
-+    t.integer "key_hash", limit: 8, null: false
-+    t.integer "byte_size", limit: 4, null: false
-+    t.index ["byte_size"], name: "index_solid_cache_entries_on_byte_size"
-+    t.index ["key_hash", "byte_size"], name: "index_solid_cache_entries_on_key_hash_and_byte_size"
-+    t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
-+  end
-+end
 diff --git a/db/queue_schema.rb b/db/queue_schema.rb
 new file mode 100644
 index 0000000..f9a71da
