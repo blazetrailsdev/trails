@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SSE } from "../../../lib/action-controller/metal/live.js";
 import {
   Buffer as LiveBuffer,
   ClientDisconnected,
@@ -38,5 +39,16 @@ describe("ActionController::Live::Response", () => {
     await response.setBody(["a", "b"]);
     await (response.stream as LiveBuffer).close();
     expect(response.bodyParts()).toEqual(["a", "b"]);
+  });
+});
+
+describe("SSE#write", () => {
+  it("encodes a Symbol by its name", async () => {
+    const writes: string[] = [];
+    const sse = new SSE({ write: (s) => writes.push(s), close() {} });
+    await sse.write({ status: Symbol.for("ok") });
+    await sse.write([Symbol.for("a"), null]);
+    await sse.write(null);
+    expect(writes).toEqual(['data: {"status":"ok"}\n\n', 'data: ["a",null]\n\n', "data: null\n\n"]);
   });
 });

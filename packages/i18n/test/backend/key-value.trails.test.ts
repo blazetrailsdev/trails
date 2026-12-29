@@ -81,3 +81,15 @@ describe("a lone colon", () => {
     expect(backend.translate("tt", "missing", { default: ":" })).toBe(":");
   });
 });
+
+describe("a Symbol inside a stored translation", () => {
+  it("is written by its name, as ActiveSupport::JSON writes it", () => {
+    const store = new Map<string, string>();
+    const backend = new KeyValue(store);
+    const [year, foo] = [Symbol.for("year"), Symbol.for("foo")];
+    backend.storeTranslations("en", { order: [year], n: { one: "1", other: foo } });
+    expect(store.get("en.order")).toBe('["year"]');
+    expect(store.get("en.n")).toBe('{"one":"1","other":"foo"}');
+    expect(backend.translate("en", "n", { count: 5 })).toBe("foo");
+  });
+});

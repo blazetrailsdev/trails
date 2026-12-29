@@ -28,7 +28,9 @@ function isHash(value: unknown): value is TranslationData {
 
 const JSON = {
   encode(value: unknown): string {
-    return globalThis.JSON.stringify(value);
+    return globalThis.JSON.stringify(value, (_key, v: unknown) =>
+      typeof v === "symbol" ? rbObjAsString(v) : v,
+    );
   },
   decode(value: string): unknown {
     return globalThis.JSON.parse(value, (_key, decoded: unknown) => {
