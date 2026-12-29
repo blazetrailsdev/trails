@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.dx-tests.json",
+  "compilerOptions": { "typeRoots": ["../packages/activerecord/node_modules/@types"] },
+  "include": ["../packages/*/dx-tests/**/*.ts"],
+  "exclude": []
+}

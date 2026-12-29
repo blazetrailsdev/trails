@@ -2170,7 +2170,14 @@ describe("CI runs every tooling test suite", () => {
         );
         const { stdout } = await execFileAsync(
           "git",
-          ["grep", "-hoE", "(from |import\\(|^import )[\"']@blazetrails/[a-z0-9-]+", "--", dir],
+          [
+            "grep",
+            "-hoE",
+            "(from |import\\(|^import )[\"']@blazetrails/[a-z0-9-]+",
+            "--",
+            dir,
+            ":(exclude)*.md",
+          ],
           { cwd: REPO_ROOT, maxBuffer: 1 << 28 },
         ).catch(noGrepMatch);
         for (const name of new Set(stdout.split("\n").map((l) => l.replace(/^.*["']/, "")))) {

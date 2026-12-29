@@ -75,6 +75,11 @@ export class ConnectionPool<C = unknown> {
 
   private _discardKey: string;
 
+  constructor(block: () => C);
+  constructor(
+    kwargs: { timeout?: unknown; size?: unknown; autoReloadAfterFork?: unknown; name?: unknown },
+    block: () => C,
+  );
   constructor(
     kwargs:
       | { timeout?: unknown; size?: unknown; autoReloadAfterFork?: unknown; name?: unknown }

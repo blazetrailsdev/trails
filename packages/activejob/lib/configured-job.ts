@@ -8,7 +8,7 @@ interface ConfiguredJobClass {
   };
 }
 
-export class ConfiguredJob {
+export class ConfiguredJob<T = unknown> {
   private _options: Record<string, unknown>;
   private _jobClass: ConfiguredJobClass;
 
@@ -21,7 +21,7 @@ export class ConfiguredJob {
     return await new this._jobClass(...args).set(this._options).performNow();
   }
 
-  async performLater(...args: unknown[]): Promise<unknown> {
+  async performLater(...args: unknown[]): Promise<T | false> {
     const blk = rbBlockGivenP(args[args.length - 1])
       ? (args.pop() as (job: unknown) => unknown)
       : undefined;
@@ -30,7 +30,7 @@ export class ConfiguredJob {
 
     if (blk !== undefined) await blk(job);
 
-    return enqueueResult;
+    return enqueueResult as T | false;
   }
 }
 ActiveJob.ConfiguredJob = ConfiguredJob;

@@ -325,7 +325,9 @@ describe("SolidQueue::BatchTest", () => {
         const nextActiveJob = await NonOverlappingUpdateResultJob.performLater(result, {
           name: "B",
         });
-        const nextJob = await Job.findByBang({ active_job_id: (nextActiveJob as NiceJob).jobId });
+        const nextJob = await Job.findByBang({
+          active_job_id: (nextActiveJob as NonOverlappingUpdateResultJob).jobId,
+        });
         const process = await Process.register({ kind: "Worker", pid: 42, name: "worker-123" });
         const claimedExecution = sole(await ReadyExecution.claim(job.queue_name, 1, process.id));
         const callbackError = new errorClass("batch callback failed");

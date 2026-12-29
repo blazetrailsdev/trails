@@ -28,7 +28,7 @@ export class MimeType {
   static for(
     pathnameOrIo: unknown = null,
     options: { name?: string | null; extension?: string | null; declaredType?: string | null } = {},
-  ) {
+  ): string {
     if (
       pathnameOrIo != null &&
       typeof pathnameOrIo === "object" &&
@@ -44,7 +44,7 @@ export class MimeType {
       this.forDeclaredType(declaredType),
       filenameType,
       MimeType.BINARY,
-    );
+    )!;
   }
 
   /** @internal */

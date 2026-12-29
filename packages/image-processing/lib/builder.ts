@@ -1,9 +1,9 @@
 import { include, type Included } from "@blazetrails/ruby-compat/include";
-import { Chainable, chainableProxy, type Options } from "./chainable.js";
+import { Chainable, chainableProxy, type Operations, type Options } from "./chainable.js";
 import { ImageProcessing } from "./namespaces.js";
 import { Pipeline } from "./pipeline.js";
 
-export interface Builder extends Included<typeof Chainable> {
+export interface Builder extends Included<typeof Chainable>, Operations {
   [operation: string]: unknown;
 }
 

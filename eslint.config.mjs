@@ -1753,4 +1753,18 @@ export default defineConfig(
       "@typescript-eslint/no-unsafe-declaration-merging": "off",
     },
   },
+
+  // The project service looks for a `tsconfig.json`, and one program holds every type test.
+  // A type test compiles and never runs, so it leaves no promise floating.
+  {
+    files: ["packages/*/dx-tests/**/*.ts"],
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+        project: "eslint/tsconfig.dx-tests.json",
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: { "@typescript-eslint/no-floating-promises": "off" },
+  },
 );
