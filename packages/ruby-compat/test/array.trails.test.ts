@@ -887,9 +887,11 @@ describe("each", () => {
     expect(() => each("ab" as never, () => null)).toThrow(
       "undefined method 'each' for an instance of String",
     );
-    expect(() => each(5 as never, () => null)).toThrow(
-      "undefined method 'each' for an instance of Integer",
-    );
+    for (const integer of [5, 5n]) {
+      expect(() => each(integer as never, () => null)).toThrow(
+        "undefined method 'each' for an instance of Integer",
+      );
+    }
   });
 
   it("yields a Set's members and the [key, value] pairs of a Map or plain Hash", () => {

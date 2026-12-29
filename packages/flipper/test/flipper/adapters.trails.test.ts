@@ -1,5 +1,6 @@
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { describe, expect, it } from "vitest";
@@ -59,6 +60,13 @@ describe("Memory", () => {
     expect(await memory.get(search)).toEqualRuby({ ...memory.defaultConfig(), boolean: "true" });
     const gate = { key: "x", dataType: "nope" };
     await expect(memory.enable(search, gate, thing(1))).rejects.toThrow(RuntimeError);
+  });
+
+  it("raises NoMethodError for a set gate the stored gates lack", async () => {
+    const memory = new Memory({ search: { boolean: null } });
+    await expect(memory.enable(search, actorGate, thing("1"))).rejects.toThrow(NoMethodError);
+    await expect(memory.disable(search, actorGate, thing("1"))).rejects.toThrow(NoMethodError);
+    expect(await memory.get(search)).toEqual({ boolean: null });
   });
 
   it("shares a frozen config for unknown features and a frozen set of features", async () => {

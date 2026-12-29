@@ -1,6 +1,7 @@
 import { hashAref, hashAset, hashReplace } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbInspect, rbModName, rbObjAsString, rbObjId } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Set } from "@blazetrails/ruby-compat/set";
@@ -120,6 +121,10 @@ export class Memory {
     return await this.synchronize(() => Typecast.featuresHash(this._source));
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   async enable(feature: AdapterFeature, gate: AdapterGate, thing: AdapterThing): Promise<boolean> {
     return await this.synchronize(() => {
       let gates = {
@@ -135,6 +140,7 @@ export class Memory {
           gates[gate.key] = rbObjAsString(thing.value);
           break;
         case "set":
+          if (gates[gate.key] == null) throw new NoMethodError("undefined method '|' for nil");
           gates[gate.key] = new globalThis.Set([
             ...(gates[gate.key] as globalThis.Set<string>),
             rbObjAsString(thing.value),
@@ -153,6 +159,10 @@ export class Memory {
     });
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   async disable(feature: AdapterFeature, gate: AdapterGate, thing: AdapterThing): Promise<boolean> {
     return await this.synchronize(() => {
       let gates = {
@@ -167,6 +177,7 @@ export class Memory {
           gates[gate.key] = rbObjAsString(thing.value);
           break;
         case "set":
+          if (gates[gate.key] == null) throw new NoMethodError("undefined method '-' for nil");
           gates[gate.key] = new globalThis.Set(
             [...(gates[gate.key] as globalThis.Set<string>)].filter(
               (value) => value !== rbObjAsString(thing.value),

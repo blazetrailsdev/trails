@@ -1470,7 +1470,7 @@ export function each<R extends object>(
   ) => unknown,
 ): R {
   if (!block) return recv;
-  if (typeof recv === "string" || typeof recv === "number") {
+  if (typeof recv === "string" || typeof recv === "number" || typeof recv === "bigint") {
     throw new NoMethodError(`undefined method 'each' for an instance of ${rbObjClassname(recv)}`);
   }
   const yielder = block as (item: unknown) => unknown;
