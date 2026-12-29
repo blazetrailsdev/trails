@@ -1,7 +1,7 @@
 import * as ts from "./ts-ast.js";
 import { camelize, demodulize, singularize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { AR_BASE, stripQuotes } from "./resolve-target.js";
+import { stripQuotes } from "./resolve-target.js";
 import type { ClassInfo } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -110,7 +110,7 @@ export function constantTableTargets(
       }
       if (call.options["polymorphic"] === "true") continue;
       const through = call.options["through"];
-      if (through) {
+      if (through && !call.options["className"]) {
         const source = call.options["source"];
         if (source === undefined || call.options["sourceType"]) continue;
         throughs.push({
@@ -141,11 +141,8 @@ export function constantTableTargets(
     for (const { name, through, source } of throughs) {
       const model = targets.get(through);
       if (model === undefined || targets.has(name)) continue;
-      const reader = `${model}[${source}]`;
-      targets.set(
-        name,
-        `(${reader} extends import("@blazetrails/activerecord").AssociationProxy<infer R> ? R : Extract<Awaited<${reader}>, ${AR_BASE}>)`,
-      );
+      const target = `NonNullable<Awaited<${model}[${source}]>>`;
+      targets.set(name, `(${target} extends (infer R)[] ? R : ${target})`);
     }
   }
   return targets;

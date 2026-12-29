@@ -145,12 +145,12 @@ export class Errors<TBase extends object = object> {
     return Object.freeze([...new Set(this._errors.map((e) => e.attribute))]);
   }
 
-  asJson(options: Record<string, unknown> | null = null): Hash<string, string[]> {
+  asJson(options: Record<string, unknown> | null = null): Hash<symbol, string[]> {
     return this.toHash((options && options["fullMessages"]) as boolean);
   }
 
-  get messages(): Map<string, readonly string[]> {
-    const hash: Hash<string, readonly string[]> = this.toHash();
+  get messages(): Map<symbol, readonly string[]> {
+    const hash: Hash<symbol, readonly string[]> = this.toHash();
     hash.setDefault(EMPTY_ARRAY);
     hash.freeze();
     return hash;
@@ -280,7 +280,7 @@ export class Errors<TBase extends object = object> {
     return this._errors.length;
   }
 
-  toHash(fullMessages = false): Hash<string, string[]> {
+  toHash(fullMessages = false): Hash<symbol, string[]> {
     const messageMethod = fullMessages ? "fullMessage" : "message";
     return transformValues(this.groupByAttribute(), (errors) =>
       errors.map((error) => error[messageMethod]),
