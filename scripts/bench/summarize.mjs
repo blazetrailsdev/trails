@@ -43,11 +43,22 @@ const workerUsage =
   num(process.env.BENCH_WORKER_AFTER) !== null && num(process.env.BENCH_WORKER_BEFORE) !== null
     ? num(process.env.BENCH_WORKER_AFTER) - num(process.env.BENCH_WORKER_BEFORE)
     : null;
+const redisUsage =
+  num(process.env.BENCH_REDIS_AFTER) !== null && num(process.env.BENCH_REDIS_BEFORE) !== null
+    ? num(process.env.BENCH_REDIS_AFTER) - num(process.env.BENCH_REDIS_BEFORE)
+    : null;
 const round = (x, p = 2) => (x === null || x === undefined ? null : +x.toFixed(p));
 console.log(
   JSON.stringify({
     date: new Date().toISOString(),
-    ...(bench === "conduit" ? {} : { bench, baseline: process.env.BENCH_BASELINE || null }),
+    ...(bench === "conduit"
+      ? {}
+      : {
+          bench,
+          baseline: process.env.BENCH_BASELINE || null,
+          cable_backend: process.env.BENCH_CABLE_BACKEND || null,
+          cache_backend: process.env.BENCH_CACHE_BACKEND || null,
+        }),
     app: process.env.BENCH_APP ?? "trails",
     pass: process.env.BENCH_PASS ?? "plain",
     thresholds_ok: process.env.BENCH_THRESHOLDS_OK !== "false",
@@ -68,6 +79,8 @@ console.log(
       : {
           worker_cpu_us_per_req:
             workerUsage !== null && reqs > 0 ? round(workerUsage / reqs) : null,
+          redis_cpu_us_per_req: redisUsage !== null && reqs > 0 ? round(redisUsage / reqs) : null,
+          redis_peak_memory_bytes: num(process.env.BENCH_REDIS_PEAK),
         }),
     p50_ms: round(dur.med),
     p95_ms: round(dur["p(95)"]),

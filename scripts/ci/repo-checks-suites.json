@@ -60,6 +60,7 @@
     "packages/parity/test/unported-files.test.ts",
     "packages/parity/test/unported-overmatch.test.ts",
     "scripts/actionview-test-case-dist.test.ts",
+    "scripts/bench-paired.test.ts",
     "scripts/ci-suite-coverage.test.ts",
     "scripts/ci/lint-shard-paths.test.mjs",
     "scripts/ci/plan.test.mjs",

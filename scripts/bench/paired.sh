@@ -38,7 +38,7 @@ one() {
   local tree="$1" name="$2" i="$3" port="$4" side="${2##*-}" app
   app="$([ "$side" = new ] && echo "$NEW_APP" || echo "$OLD_APP")"
   local env=(BENCH_SIDE="$side" BENCH_RELEASE="$([ "$side" = new ] && echo "${BENCH_RELEASE:-}")"
-    APP="$app" SERVER_CPU="${WEB_CORES[$i]}" K6_CPUS="$(with_siblings "${K6_CORES[$i]}")" PORT="$port"
+    APP="$app" SERVER_CPU="${WEB_CORES[$i]}" K6_CPUS="$(with_siblings "${K6_CORES[$i]}")" PORT="$port" REDIS_PORT="$((port + 10000))"
     UNIT="sut-$name" OUT="$OUT/$name")
   case "$BENCH" in
     conduit) env APP_DIR="$(app_of "$tree")" "${env[@]}" bash "$HERE/conduit/run.sh" ;;
