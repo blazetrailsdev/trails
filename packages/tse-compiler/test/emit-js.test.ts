@@ -57,8 +57,9 @@ describe("compileJs", () => {
         "<% const each = (i) => { %><%= cache(i, () => { %>baz<% }) %><% } %>",
       { async: true },
     );
-    expect(code).toContain("_ob.append(await ( cache((a), { b: (1) }, _tseBlock(async () => {");
-    expect(code).toContain("}) )));");
+    expect(code).toContain("_tseR =  cache((a), { b: (1) }, _tseBlock(() => {");
+    expect(code).toContain("return _tseP; })); if (");
+    expect(code).toContain("_ob.append(_tseR); }");
     expect(code).toContain("_ob.append( cache(i, _tseBlock(() => {");
     expect(
       () =>
@@ -72,9 +73,9 @@ describe("compileJs", () => {
         "<% const each = (i) => { %><%= i %><% } %><% }) %>",
       { async: true },
     );
-    expect(code).toContain("_ob.append(await ( formWith({}, _tseBlock(async (f) => {");
-    expect(code).toContain('context.outputBuffer.append(await ( render("p") ));');
-    expect(code).toContain("context.outputBuffer.append(await ( (await yield) ));");
+    expect(code).toContain("_tseR =  formWith({}, _tseBlock((f) => {");
+    expect(code).toContain('context.outputBuffer.append((_tseV = ( render("p") ), ');
+    expect(code).toContain("context.outputBuffer.append((_tseV = ( (await yield) ), ");
     expect(code).toContain("context.outputBuffer.append( i );");
   });
 
@@ -95,10 +96,10 @@ describe("compileJs", () => {
     ).not.toThrow();
   });
 
-  it("leaves a forEach that is not a lone statement as a plain function", () => {
+  it("queues a forEach after other statements, and leaves one inside another call plain", () => {
     const code = (src: string) => compileJs(src, { async: true }).code;
     expect(code('<% const sep = ","; xs.forEach((x) => { %><%= sep %><% }) %>')).toContain(
-      'const sep = ","; xs.forEach((x) => {',
+      'const sep = ",";{ let _tseQ0 = (async () => {})(); await xs.forEach((x) => {',
     );
     expect(code("<% rows.forEach((r) => r.cells.map((c) => { %>x<% })) %>")).not.toContain("_tseQ");
   });
@@ -125,14 +126,12 @@ describe("compileJs", () => {
   it("leaves a forEach opened inside a control-flow statement as emitted JS that parses", () => {
     for (const src of [
       "<% if (a) xs.forEach((x) => { %>y<% }) %>",
-      "<% if (a) { xs.forEach((x) => { %>y<% }) } %>",
       "<% return xs.forEach((x) => { %>y<% }) %>",
       "<% /* c */ if (a) xs.forEach((x) => { %>y<% }) %>",
       "<% // c\nif (a) xs.forEach((x) => { %>y<% }) %>",
       "<% a && xs.forEach((x) => { %>y<% }) %>",
       "<% a ? b : xs.forEach((x) => { %>y<% }) %>",
       "<% a(), xs.forEach((x) => { %>y<% }) %>",
-      "<% a()\nxs.forEach((x) => { %>y<% }) %>",
     ]) {
       const { code } = compileJs(src, { async: true });
       expect(code).not.toContain("_tseQ");
@@ -147,13 +146,15 @@ describe("compileJs", () => {
 
   it("awaits a code-tag helper call only when the block is that call's own argument", () => {
     const code = (src: string) => compileJs(src, { async: true }).code;
-    expect(code("<% a(); xs.forEach((p) => { %><%= p %><% }) %>END")).not.toContain("await a()");
+    expect(code("<% a(); xs.forEach((p) => { %><%= p %><% }) %>END")).toContain(
+      "await a();{ let _tseQ0 = (async () => {})(); await xs.forEach((p) => {",
+    );
     expect(code("<% formWith(m, (f) => { f.x(); xs.forEach((p) => { %>y<% }) }) %>")).not.toContain(
       "await formWith",
     );
     expect(code("<% range(2).map((p) => { %>y<% }) %>")).not.toContain("await range");
     expect(code('<% contentFor("x", { a: (1) }, () => { %>y<% }) %>')).toContain(
-      'await contentFor("x", { a: (1) }, async () => {',
+      'await contentFor("x", { a: (1) }, _tseBlock(async () => {',
     );
     expect(code("<% posts.published().\n  forEach((p) => { %>y<% }) %>")).toContain(
       "{ let _tseQ0 = (async () => {})(); await posts.published().",
@@ -162,7 +163,7 @@ describe("compileJs", () => {
 
   it("leaves a code-tag block on a receiver method other than forEach unawaited", () => {
     const { code } = compileJs("<% items.map((x) => { %><%= x %><% }) %>", { async: true });
-    expect(code).toContain("items.map((x) => {");
+    expect(code).toContain("items.map(_tseBlock((x) => {");
     expect(code).toContain("_ob.append( x );");
   });
 
@@ -170,7 +171,7 @@ describe("compileJs", () => {
     const { code } = compileJs('<% contentFor("x", () => { %><%= render("p") %><% }) %>', {
       async: true,
     });
-    expect(code).toContain('await contentFor("x", async () => {');
+    expect(code).toContain('await contentFor("x", _tseBlock(async () => {');
     expect(code).toContain('_ob.append(await ( render("p") ));');
     expect(
       () =>
@@ -178,16 +179,16 @@ describe("compileJs", () => {
     ).not.toThrow();
   });
 
-  it("makes an awaited block-expr arrow async once, whatever its parameter list", () => {
+  it("collects an awaited block-expr arrow's promise, whatever its parameter list", () => {
     const code = (src: string) => compileJs(src, { async: true }).code;
     expect(code("<%= f(async abc => { %>x<% }) %>")).toContain("f(_tseBlock(async abc => {");
     expect(code("<%= f(async (a) => { %>x<% }) %>")).toContain("f(_tseBlock(async (a) => {");
-    expect(code("<%= f(abc => { %>x<% }) %>")).toContain("f(_tseBlock(async abc => {");
+    expect(code("<%= f(abc => { %>x<% }) %>")).toContain("f(_tseBlock(abc => {");
     const defaults = code(
       "<%= f((a = g()) => { %><%= a %><% }) %><%= f(({ x } = h()) => { %>y<% }) %>",
     );
-    expect(defaults).toContain("f(_tseBlock(async (a = g()) => {");
-    expect(defaults).toContain("f(_tseBlock(async ({ x } = h()) => {");
+    expect(defaults).toContain("f(_tseBlock((a = g()) => {");
+    expect(defaults).toContain("f(_tseBlock(({ x } = h()) => {");
     expect(
       () =>
         new Function(

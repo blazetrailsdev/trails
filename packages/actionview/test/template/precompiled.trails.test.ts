@@ -1,4 +1,4 @@
-import { Pathname } from "@blazetrails/ruby-compat";
+import { Dir, File, FileUtils, Pathname } from "@blazetrails/ruby-compat";
 import { TopLevel } from "@blazetrails/activesupport";
 import { afterEach, describe, expect, it } from "vitest";
 import { LoadError, NotImplementedError } from "@blazetrails/ruby-compat";
@@ -202,6 +202,34 @@ describe("Templates are precompiled", () => {
     } finally {
       Base.annotateRenderedViewWithFilenames = saved;
       TopLevel.Trails = savedTrails;
+    }
+  });
+
+  it("names the file a template renders from, wherever the module was built", async () => {
+    const built = File.realpath(Dir.mktmpdir());
+    const installed = `${built}-installed`;
+    const saved = Base.annotateRenderedViewWithFilenames;
+    const savedTrails = TopLevel.Trails;
+    try {
+      FileUtils.mkdirP(`${built}/app/views/opts`);
+      File.write(`${built}/app/views/opts/annotated.html.tse`, "<p>hi</p>");
+      await buildViews({ cwd: built });
+      expect(File.read(`${built}/.trails/views/opts/annotated.html.tse.js`)).not.toContain(built);
+      FileUtils.mv(built, installed);
+      Base.annotateRenderedViewWithFilenames = true;
+      shipped();
+      const render = async (root: string) => {
+        TopLevel.Trails = { root: () => new Pathname(root) } as unknown as typeof TopLevel.Trails;
+        return String(await find(installed, "annotated", "opts").render(view()));
+      };
+      expect(await render(installed)).toContain("<!-- BEGIN app/views/opts/annotated.html.tse\n");
+      expect(await render("/elsewhere")).toContain(
+        `<!-- BEGIN ${installed}/app/views/opts/annotated.html.tse\n`,
+      );
+    } finally {
+      Base.annotateRenderedViewWithFilenames = saved;
+      TopLevel.Trails = savedTrails;
+      FileUtils.rmRf([built, installed]);
     }
   });
 });

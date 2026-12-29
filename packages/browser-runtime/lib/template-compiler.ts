@@ -15,7 +15,6 @@ import * as ActiveSupport from "@blazetrails/activesupport";
 import { chomp } from "@blazetrails/activesupport";
 // eslint-disable-next-line blazetrails/no-bare-ruby-compat-import
 import * as RubyCompat from "@blazetrails/ruby-compat";
-import { templateProblems } from "./template-problems.ts";
 
 type Template = Parameters<Parameters<typeof setTemplateCompiler>[0]>[0];
 
@@ -32,21 +31,9 @@ function blobUrl(js: string): string {
 }
 
 export function installTemplateCompiler(moduleUrl: (js: string) => string = blobUrl): void {
-  setTemplateCompiler(async (template: Template, _methodName, source) => {
-    try {
-      return await compile(template, source, moduleUrl);
-    } catch (e) {
-      const [problem] =
-        template.handler instanceof TSE
-          ? templateProblems(tseSource(template.handler, source), "", tseScope(template))
-          : [];
-      const at = problem ? `:${problem.line}:${problem.column}` : "";
-      const reason = e instanceof Error ? e.message : String(e);
-      const error = new Error(`${template.identifier}${at} does not compile: ${reason}`);
-      console.error(`${error.message}\nCheck the code inside its <% %> tags.`);
-      throw error;
-    }
-  });
+  setTemplateCompiler((template: Template, _methodName, source) =>
+    compile(template, source, moduleUrl),
+  );
 }
 
 function tseSource(handler: TSE, source: string): string {

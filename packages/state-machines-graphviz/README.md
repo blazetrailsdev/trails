@@ -7,7 +7,7 @@ Draws state machines with [Graphviz](https://graphviz.org), as a port of the
 ## Install
 
 ```sh
-pnpm add @blazetrails/state-machines-graphviz
+pnpm add --save-dev @blazetrails/state-machines-graphviz
 ```
 
 Graphviz must be installed too, with its `dot` program on the `PATH`
@@ -15,8 +15,9 @@ Graphviz must be installed too, with its `dot` program on the `PATH`
 
 ## In a trails app
 
-Add `@blazetrails/state-machines-graphviz` to the `dependencies` in `package.json`. A trails app loads
-it at boot, after trailties, through `Bundler.require` in `config/application.ts`. If you import it
+Add `@blazetrails/state-machines-graphviz` to the `devDependencies` in `package.json`. A trails app
+loads it at boot in development and test, after trailties, through `Bundler.require` in
+`config/application.ts`. If you import it
 there yourself, do so after `@blazetrails/trailties/all`: loaded before, it adds no task. Then draw
 every machine of a class:
 

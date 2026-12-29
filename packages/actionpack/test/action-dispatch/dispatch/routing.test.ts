@@ -5172,7 +5172,7 @@ describe("TestOptimizedNamedRoutes", () => {
         optimizeRoutesGeneration: () => Routes.isOptimizeRoutesGeneration(),
       },
       ...args,
-    );
+    ) as string;
 
   it("enabled when not mounted and default_url_options is empty", () => {
     assertPredicate(Routes.urlHelpers(), (h) => h.optimizeRoutesGeneration());

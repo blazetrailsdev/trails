@@ -39,11 +39,12 @@ export class Configuration extends RailtieConfiguration {
 
   paths(): Root {
     if (this._paths) return this._paths;
+    const { javascriptPath } = this;
     const paths = new Root(this._root);
     paths.add("app", {
       eagerLoad: true,
       glob: "{*,*/concerns}",
-      exclude: ["assets", this.javascriptPath],
+      exclude: () => ["assets", javascriptPath, this.javascriptPath],
     });
     paths.add("app/assets", { glob: "*" });
     paths.add("app/controllers", { eagerLoad: true });

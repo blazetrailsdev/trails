@@ -12,6 +12,7 @@ import {
 } from "../../lib/helpers/tag-helper.js";
 import { safeJoin, toSentence } from "../../lib/helpers/output-safety-helper.js";
 import { Base } from "../../lib/base.js";
+import { LookupContext } from "../../lib/lookup-context.js";
 import {
   fieldId,
   fieldName,
@@ -70,12 +71,25 @@ describe("TagHelperTest", () => {
 
     it("generates prototype methods for Rails' element list", () => {
       const t = tag() as any;
-      for (const name of ["div", "br", "circle", "animate_motion"]) {
+      for (const name of ["div", "br", "circle", "animateMotion"]) {
         expect(Object.getOwnPropertyDescriptor(TagBuilder.prototype, name)?.enumerable).toBe(false);
         expect(t[name]).toBe(TagBuilder.prototype[name]);
       }
       expect("svg" in TagBuilder.prototype).toBe(false);
       expect(t.svg().toString()).toBe("<svg></svg>");
+    });
+
+    it("names a multi-word element in kebab-case, and an SVG one as SVG does", async () => {
+      const view = new (Base.withEmptyTemplateCache())(new LookupContext(null, {}, []), {}, null);
+      const rendered = await view.render({
+        inline:
+          '<%= tag().turboFrame("a", { id: "b" }) %><%= tag().linearGradient("c") %><%= tag().h1("d") %>' +
+          '<%= tag().myXButton("e") %>',
+      });
+      expect(String(rendered)).toBe(
+        '<turbo-frame id="b">a</turbo-frame><linearGradient>c</linearGradient><h1>d</h1>' +
+          "<my-x-button>e</my-x-button>",
+      );
     });
 
     it("defineVoidElement registers a void element", () => {

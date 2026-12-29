@@ -6,6 +6,7 @@ import {
   isPlainObject,
   isPresent,
   stringifyKeys,
+  underscore,
 } from "@blazetrails/activesupport";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 
@@ -42,7 +43,8 @@ export class LabelBuilder {
     content ??= new Translator(this.object, this._objectName, methodAndValue, {
       scope: "helpers.label",
     }).translate();
-    content ??= humanize(this._methodName);
+    const methodName = this._methodName.replace(/\b[^\W_]+\b/g, (word) => underscore(word));
+    content ??= humanize(methodName);
 
     return content;
   }

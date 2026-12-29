@@ -5,7 +5,15 @@ export interface LocalEntry {
   bound?: boolean;
 }
 
-export class LocalsSignatureError extends Error {}
+export class LocalsSignatureError extends SyntaxError {
+  /** @noRailsEquivalent PERMANENT */
+  readonly srcLine: number;
+
+  constructor(message: string, srcLine = 0) {
+    super(message);
+    this.srcLine = srcLine;
+  }
+}
 
 // prettier-ignore
 const RESERVED_NAMES = new Set([
@@ -29,7 +37,7 @@ function isBindableLocalName(name: string): boolean {
   return !RESERVED_NAMES.has(name) && !EMITTER_RESERVED.has(name);
 }
 
-export function parseLocalsSignature(sig: string): LocalEntry[] {
+export function parseLocalsSignature(sig: string, srcLine = 0): LocalEntry[] {
   if (sig === "**nil" || sig.trim() === "") return [];
   const CLOSERS: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
   const parts: string[] = [];
@@ -64,6 +72,7 @@ export function parseLocalsSignature(sig: string): LocalEntry[] {
       if (expected !== ch) {
         throw new LocalsSignatureError(
           `mismatched \`${ch}\` (expected \`${expected ?? "<none>"}\`) in locals signature ${JSON.stringify(sig)}`,
+          srcLine,
         );
       }
     }
@@ -72,11 +81,13 @@ export function parseLocalsSignature(sig: string): LocalEntry[] {
   if (quote !== null) {
     throw new LocalsSignatureError(
       `unterminated ${quote === "`" ? "template literal" : "string"} in locals signature ${JSON.stringify(sig)}`,
+      srcLine,
     );
   }
   if (stack.length !== 0) {
     throw new LocalsSignatureError(
       `unbalanced brackets in locals signature ${JSON.stringify(sig)}`,
+      srcLine,
     );
   }
   if (buf.trim() !== "") parts.push(buf);
@@ -104,17 +115,20 @@ export function parseLocalsSignature(sig: string): LocalEntry[] {
     if (colon === -1) {
       throw new LocalsSignatureError(
         `malformed locals entry ${JSON.stringify(trimmed)} — expected \`name:\` or \`name: default\``,
+        srcLine,
       );
     }
     const name = trimmed.slice(0, colon).trim();
     if (!/^[A-Za-z_$][\w$]*$/u.test(name)) {
       throw new LocalsSignatureError(
         `invalid local name ${JSON.stringify(name)} in locals signature ${JSON.stringify(sig)}`,
+        srcLine,
       );
     }
     if (entries.some((e) => e.name === name)) {
       throw new LocalsSignatureError(
         `duplicate local name ${JSON.stringify(name)} in locals signature ${JSON.stringify(sig)}`,
+        srcLine,
       );
     }
     const tail = trimmed.slice(colon + 1).trim();

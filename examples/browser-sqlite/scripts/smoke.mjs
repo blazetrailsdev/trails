@@ -3,8 +3,21 @@ import { createServer } from "vite";
 
 let server;
 let url = process.argv[2];
+let broken = null;
+const breakPostsIndex = {
+  name: "smoke-break-posts-index",
+  enforce: "pre",
+  transform: (code, id) =>
+    broken && /\/app\/views\/posts\/index\.html\.tse\?/.test(id)
+      ? code.replace("<h1>Posts</h1>", `<h1>${broken}</h1>`)
+      : null,
+};
 if (!url) {
-  server = await createServer({ root: "web", server: { port: 4189, strictPort: true } });
+  server = await createServer({
+    root: "web",
+    plugins: [breakPostsIndex],
+    server: { port: 4189, strictPort: true },
+  });
   await server.listen();
   url = "http://localhost:4189/";
 }
@@ -29,6 +42,17 @@ try {
       throw new Error(`the example has the playground's ${tool}`);
   }
   console.log("the page is the app alone: no editor, files, console, problems, share or download");
+  if (server) {
+    for (broken of ["<%= 1 + %>", "<%= capture(() => { %>"]) {
+      server.moduleGraph.invalidateAll();
+      await page.reload();
+      await app
+        .locator("h1", { hasText: "ActionView::SyntaxErrorInTemplate" })
+        .waitFor({ timeout: 120_000 });
+      await app.locator("body", { hasText: "/app/views/posts/index.html.tse" }).waitFor();
+      console.log(`${broken} in a view answers the debug page`);
+    }
+  }
 } finally {
   await browser.close();
   await server?.close();

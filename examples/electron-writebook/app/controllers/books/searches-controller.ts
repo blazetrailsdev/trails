@@ -28,6 +28,5 @@ export class SearchesController extends ApplicationController {
       .favoringTitle()
       .limit(50)
       .toArray();
-    for (const leaf of this.leaves) leaf.association("book").target = this.book;
   }
 }

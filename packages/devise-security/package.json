@@ -34,7 +34,7 @@
   ],
   "scripts": {
     "build": "tsc && pnpm build:templates",
-    "build:templates": "rm -rf dist/app/views dist/.trails .trails && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && trails-tsc-views build --views app/views --in-place && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) }); require('fs').cpSync('lib/config/locales', 'dist/config/locales', { recursive: true })\" && trails-tsc-views build-templates dist/generators"
+    "build:templates": "rm -rf dist/app/views dist/.trails .trails && trails-tsc-views build --views app/views --in-place && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) }); require('fs').cpSync('lib/config/locales', 'dist/config/locales', { recursive: true })\" && trails-tsc-views build-templates dist/generators"
   },
   "dependencies": {
     "@blazetrails/actionpack": "workspace:*",

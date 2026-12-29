@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from "vitest";
-import { include } from "@blazetrails/activesupport";
+import { include, TopLevel as TopLevelConstants } from "@blazetrails/activesupport";
 
 import { isModuleIncluded } from "@blazetrails/ruby-compat";
 
@@ -17,6 +17,8 @@ import { LookupContext } from "../lib/lookup-context.js";
 import { Template } from "../lib/template.js";
 import { TSE } from "../lib/template/handlers/tse.js";
 import { FixtureResolver } from "../lib/testing/resolvers.js";
+
+const TopLevel = TopLevelConstants as Record<string, unknown>;
 
 describe("ActionView::Base include Helpers, Context (base.rb:158)", () => {
   it("includes the helper modules as live modules, with their own includes", () => {
@@ -111,5 +113,112 @@ describe("ActionView::Base class-hosted accessors", () => {
 describe("ActionView::Base#initialize Routing::UrlFor segment", () => {
   it("a bare view sets no own _routes", () => {
     expect(Object.hasOwn(Base.empty(), "_routes")).toBe(false);
+  });
+});
+
+describe("overlapping renders of one view", () => {
+  const TEMPLATES = {
+    "a/_one.html.tse":
+      "<%= capture(async () => { %>1<% await tick() %><%= virtualPath %><% }) %><% await tick() %><%= currentTemplate.virtualPath %>",
+    "a/_two.html.tse":
+      "<%= capture(async () => { %>2<% await tick() %><%= virtualPath %><% }) %><%= currentTemplate.virtualPath %>",
+  };
+
+  it("render what sequential renders do and leave the view as it was", async () => {
+    const view = new (Base.withEmptyTemplateCache())(
+      new LookupContext([new FixtureResolver(TEMPLATES)]),
+      {},
+      null,
+    );
+    Object.assign(view, { tick: () => new Promise((resolve) => setTimeout(resolve, 1)) });
+    const { outputBuffer, virtualPath, currentTemplate } = view;
+    const partials = ["a/one", "a/two", "a/one"];
+    const sequential: string[] = [];
+    for (const partial of partials) sequential.push(String(await view.render({ partial })));
+    const overlapping = await Promise.all(partials.map((partial) => view.render({ partial })));
+
+    expect(sequential[1]).toContain("2");
+    expect(overlapping.map(String)).toEqual(sequential);
+    expect(view.outputBuffer).toBe(outputBuffer);
+    expect(view.virtualPath).toBe(virtualPath);
+    expect(view.currentTemplate).toBe(currentTemplate);
+  });
+
+  it("keep each render's own formats and leave the view's lookup context as it was", async () => {
+    const formats = "<% await tick() %><%= String(lookupContext.formats[0]) %>";
+    const view = new (Base.withEmptyTemplateCache())(
+      new LookupContext([
+        new FixtureResolver({ "a/_f.html.tse": formats, "a/_f.json.tse": formats }),
+      ]),
+      {},
+      null,
+    );
+    Object.assign(view, { tick: () => new Promise((resolve) => setTimeout(resolve, 1)) });
+    const { lookupContext, viewRenderer } = view;
+    const options = [":json", ":html", ":json"].map((format) => ({
+      partial: "a/f",
+      formats: [format],
+    }));
+    const sequential: string[] = [];
+    for (const each of options) sequential.push(String(await view.render(each)));
+    const overlapping = await Promise.all(options.map((each) => view.render(each)));
+
+    expect(sequential).toEqual([":json", ":html", ":json"]);
+    expect(overlapping.map(String)).toEqual(sequential);
+    expect(view.lookupContext).toBe(lookupContext);
+    expect(view.viewRenderer).toBe(viewRenderer);
+  });
+});
+
+describe("what a template's bare names resolve to", () => {
+  const render = (source: string, helpers: object = {}) => {
+    const view = new (Base.withEmptyTemplateCache())(
+      new LookupContext([new FixtureResolver({ "a/_t.html.tse": source })]),
+      {},
+      null,
+    );
+    Object.assign(view, helpers);
+    return Promise.resolve(view.render({ partial: "a/t" })).then(String);
+  };
+
+  it("reads Date as JavaScript's Date, and Ruby's through TopLevel", async () => {
+    expect(await render('<%= new Date("2026-12-28").toISOString() %>')).toBe(
+      "2026-12-28T00:00:00.000Z",
+    );
+    expect(await render('<%= TopLevel.Date.parse("2026-12-28").toString() %>')).toBe("2026-12-28");
+    expect(await render("<%= Date %>", { Date: "mine" })).toBe("mine");
+  });
+
+  it("reaches isPresent, isBlank and presence, and an app's own helper wins", async () => {
+    expect(await render('<%= isBlank(" ") %> <%= isPresent("a") %> <%= presence("b") %>')).toBe(
+      "true true b",
+    );
+    expect(await render('<%= isPresent("a") %>', { isPresent: () => "mine" })).toBe("mine");
+  });
+
+  it("runs a block whatever the names Set and Promise mean to the template", async () => {
+    const times = (n: number, block: () => unknown) => {
+      for (let i = 0; i < n; i++) block();
+    };
+    const later = (value: string) => new Promise((done) => setTimeout(() => done(value), 5));
+    expect(
+      await render('<% times(1, () => { %><%= later("a") %>b<% }) %>c', {
+        times,
+        later,
+        Set: "mine",
+        Promise: "mine",
+      }),
+    ).toBe("abc");
+  });
+
+  it("reads a constant the app autoloads", async () => {
+    TopLevel.CoverSheet = class CoverSheet {
+      static title = "Sheet";
+    };
+    try {
+      expect(await render("<%= CoverSheet.title %>")).toBe("Sheet");
+    } finally {
+      delete TopLevel.CoverSheet;
+    }
   });
 });

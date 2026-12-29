@@ -55,6 +55,7 @@ type StandIn = (
   context: Base,
   locals: Record<string, unknown>,
   block?: (...name: Parameters<Base["_layoutFor"]>) => unknown,
+  shortIdentifier?: string,
 ) => unknown;
 
 type TemplateCompiler = (
@@ -428,7 +429,7 @@ export class Template {
     }
     Object.defineProperty(render, "name", { value: methodName });
 
-    const virtualPath = this.virtualPath;
+    const { virtualPath, shortIdentifier } = this;
     const keyreq = signature.filter(([type]) => type === "keyreq").map(([, name]) => name!);
     const keywords = signature
       .filter(([type]) => type === "keyreq" || type === "key")
@@ -461,7 +462,7 @@ export class Template {
         }
       }
       this.virtualPath = virtualPath;
-      return render.call(this, this, strictLocals ? kwargs : localAssigns, _);
+      return render.call(this, this, strictLocals ? kwargs : localAssigns, _, shortIdentifier);
     };
     method.parameters = signature.map(([type, name]) =>
       name === undefined ? [type] : [type, name],

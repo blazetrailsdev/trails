@@ -13,7 +13,7 @@ export const RichTextHelper = {
   },
 
   mentionPromptTag(this: ViewHost, room: Room): SafeBuffer {
-    return this.tag().lexxy_prompt({
+    return this.tag().lexxyPrompt({
       trigger: "@",
       name: "mention",
       src: (this.autocompletableUsersPath as (o: object) => string)({ room_id: room.id }),

@@ -14,7 +14,7 @@ type Options = Record<string, unknown>;
 interface FramesHelperHost {
   urlFor(options: unknown): string;
   tag(): {
-    turbo_frame(options: Options, block?: Block<unknown>): SafeBuffer | Promise<SafeBuffer>;
+    turboFrame(options: Options, block?: Block<unknown>): SafeBuffer | Promise<SafeBuffer>;
   };
 }
 
@@ -34,7 +34,7 @@ export const FramesHelper = {
     if (isPresent(src)) src = this.urlFor(src);
 
     const options = compact({ ...attributes, id, src, target });
-    return this.tag().turbo_frame(options, block);
+    return this.tag().turboFrame(options, block);
   },
 };
 Turbo.FramesHelper = FramesHelper;

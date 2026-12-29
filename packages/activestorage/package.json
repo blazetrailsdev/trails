@@ -36,6 +36,7 @@
   },
   "files": [
     "dist",
+    "lib/db",
     "NOTICE",
     "!dist/**/*.d.ts.map"
   ],

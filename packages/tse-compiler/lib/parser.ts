@@ -2,7 +2,7 @@ import { tokenize, TseSyntaxError } from "./lexer.js";
 
 export type TseNode =
   | { kind: "text"; value: string; srcLine: number }
-  | { kind: "code"; value: string; srcLine: number; srcCol?: number }
+  | { kind: "code"; value: string; srcLine: number; srcCol?: number; continues?: boolean }
   | { kind: "expr"; value: string; srcLine: number; srcCol?: number }
   | { kind: "blockExpr"; value: string; srcLine: number; srcCol?: number }
   | { kind: "rawExpr"; value: string; srcLine: number; srcCol?: number };
@@ -10,6 +10,7 @@ export type TseNode =
 export interface TseAst {
   nodes: TseNode[];
   localsSignature: string | null;
+  localsLine: number;
   typesAnnotation: string | null;
   formatAnnotation: string | null;
 }
@@ -25,6 +26,7 @@ export function parse(
 ): TseAst {
   const nodes: TseNode[] = [];
   let localsSignature: string | null = null;
+  let localsLine = 0;
   let typesAnnotation: string | null = null;
   let formatAnnotation: string | null = null;
 
@@ -34,7 +36,10 @@ export function parse(
         nodes.push({ kind: "text", value: tok.value, srcLine: tok.srcLine });
     } else if (tok.kind === "comment") {
       const m = LOCALS_RE.exec(tok.value);
-      if (m && localsSignature === null) localsSignature = m[1].trim() || "**nil";
+      if (m && localsSignature === null) {
+        localsSignature = m[1].trim() || "**nil";
+        localsLine = tok.srcLine;
+      }
     } else if (tok.kind === "typesMagic") {
       const typesMatch = /^\s*types:\s*/.exec(tok.value);
       const formatMatch = FORMAT_RE.exec(tok.value);
@@ -44,7 +49,7 @@ export function parse(
         if (typesAnnotation === null)
           typesAnnotation = tok.value.slice(typesMatch[0].length).trim();
       } else {
-        throw new TseSyntaxError(`unknown <%! ... !%> directive: ${tok.value.trim()}`);
+        throw new TseSyntaxError(`unknown <%! ... !%> directive: ${tok.value.trim()}`, tok);
       }
     } else {
       nodes.push({
@@ -55,5 +60,5 @@ export function parse(
       });
     }
   }
-  return { nodes, localsSignature, typesAnnotation, formatAnnotation };
+  return { nodes, localsSignature, localsLine, typesAnnotation, formatAnnotation };
 }

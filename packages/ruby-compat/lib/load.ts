@@ -447,3 +447,31 @@ export function rbRequireLoaded(feature: string): Record<string, unknown> {
   error.path = feature;
   throw error;
 }
+
+const railties = new Set<() => Promise<unknown>>();
+
+/**
+ * A gem's `require "gem/railtie" if defined?(::Rails)` (`rb_f_require`,
+ * `vendor/ruby/v3.3.11/load.c:1022`), which its main file hands over here: the
+ * load waits for {@link requireRailties}.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function registerRailtie(load: () => Promise<unknown>): void {
+  railties.add(load);
+}
+
+/**
+ * The awaited half of {@link registerRailtie}'s `rb_f_require`
+ * (`vendor/ruby/v3.3.11/load.c:1022`): each registered railtie loads once.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export async function requireRailties(): Promise<void> {
+  for (const load of railties) {
+    await load();
+    railties.delete(load);
+  }
+}

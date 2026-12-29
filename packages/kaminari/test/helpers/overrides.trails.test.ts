@@ -43,6 +43,17 @@ describe("overriding kaminari from the app", () => {
     }
   });
 
+  it("answers two overlapping paginate calls on one view as two sequential ones", async () => {
+    const view = tc.view();
+    const buffer = view.outputBuffer;
+    const paginate = async (page: number) =>
+      String(await view.paginate(User.page(page), { params }));
+    const sequential = [await paginate(1), await paginate(2)];
+
+    expect(await Promise.all([paginate(1), paginate(2)])).toEqual(sequential);
+    expect(view.outputBuffer).toBe(buffer);
+  });
+
   it("reads the gem's strings from kaminari.yml and lets the app override them", async () => {
     const users = User.page(1);
     expect(I18n.t("views.pagination.next")).toBe("Next &rsaquo;");

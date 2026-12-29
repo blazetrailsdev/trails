@@ -36,7 +36,9 @@ export function templateProblems(
   try {
     ({ ts: code, mappings } = virtualizeTseWithDeltas(source, scope));
   } catch (e) {
-    return [{ path, line: 1, column: 1, message: e instanceof Error ? e.message : String(e) }];
+    const { srcLine = 0, srcCol = 0 } = e as { srcLine?: number; srcCol?: number };
+    const message = e instanceof Error ? e.message : String(e);
+    return [{ path, line: srcLine + 1, column: srcCol + 1, message }];
   }
   const { diagnostics = [] } = ts.transpileModule(code, {
     reportDiagnostics: true,

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TopLevel } from "@blazetrails/activesupport";
-import { constDefined } from "@blazetrails/ruby-compat";
+import { Logger, TopLevel } from "@blazetrails/activesupport";
+import { constDefined, Dir, File, FileUtils } from "@blazetrails/ruby-compat";
 import { Runtime } from "@blazetrails/rack";
 import { EnvironmentInquirer } from "@blazetrails/activesupport";
 import { ViteAssets } from "@blazetrails/vite-assets";
@@ -38,4 +38,36 @@ describe("ViteTrails::Engine", () => {
       },
     );
   });
+
+  it("leaves the source directory vite.json names out of the load paths, and no other", async () => {
+    const root = File.realpath(Dir.mktmpdir());
+    try {
+      for (const dir of ["config", "app/frontend", "app/packs", "app/models"])
+        FileUtils.mkdirP(File.join(root, dir));
+      File.write(
+        File.join(root, "config/vite.json"),
+        JSON.stringify({ all: { sourceCodeDir: "app/packs" } }),
+      );
+      const { Application } = await import("@blazetrails/trailties");
+      await import("@blazetrails/trailties/trailties/action-controller");
+      await import("../lib/index.js");
+      const app = class extends Application {
+        static {
+          Application.register(this);
+          this.config.setRoot(root);
+          this.config.eagerLoad = false;
+          this.config.logger = new Logger(null);
+          this.config.cacheStore = "null-store";
+        }
+      };
+      await app.instance().initializeBang();
+
+      const paths = app.instance().config.paths().eagerLoad();
+      expect(paths).toContain(File.join(root, "app/models"));
+      expect(paths).toContain(File.join(root, "app/frontend"));
+      expect(paths).not.toContain(File.join(root, "app/packs"));
+    } finally {
+      FileUtils.rmRf(root);
+    }
+  }, 60_000);
 });

@@ -9,8 +9,8 @@ export const EditingHelper = {
     { checked }: { checked: boolean },
   ): Promise<SafeBuffer> {
     const targetUrl = checked
-      ? (this.leafableSlugPath as (l: Leaf) => string)(leaf)
-      : (this.editLeafablePath as (l: Leaf) => string)(leaf);
+      ? await (this.leafableSlugPath as (l: Leaf) => Promise<string>)(leaf)
+      : await (this.editLeafablePath as (l: Leaf) => Promise<string>)(leaf);
     return await this.render("books/edit-mode", { targetUrl, checked });
   },
 };

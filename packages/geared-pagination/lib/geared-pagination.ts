@@ -1,5 +1,6 @@
 import { GearedPagination as GearedPaginationSeat } from "./namespaces.js";
 import { Deprecation } from "@blazetrails/activesupport";
+import { registerRailtie } from "@blazetrails/ruby-compat/load";
 import { Trails } from "@blazetrails/trailties";
 import { VERSION } from "./version.js";
 
@@ -20,3 +21,5 @@ export const GearedPagination = Object.assign(GearedPaginationSeat, {
   isTrails71,
   deprecator,
 });
+
+registerRailtie(() => import("./engine.js"));

@@ -27,13 +27,14 @@
   },
   "files": [
     "dist",
+    "app",
     ".trails",
     "NOTICE",
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {
     "build": "tsc && pnpm build:templates",
-    "build:templates": "rm -rf dist/app/views && mkdir -p dist/app && cp -R app/views dist/app/ && trails-tsc-views build --views dist/app/views --in-place && trails-tsc-views build --views app/views --in-place"
+    "build:templates": "rm -rf dist/app/views dist/.trails .trails && trails-tsc-views build --views app/views --in-place"
   },
   "dependencies": {
     "@blazetrails/actioncable": "workspace:*",

@@ -62,9 +62,24 @@ declare module "../trailtie/configuration.js" {
   }
 }
 
+type ViewWatcher = ConstructorParameters<typeof ViewReloader>[0]["watcher"];
+
+function watchingCompiledViews(watcher: ViewWatcher): ViewWatcher {
+  return class extends watcher {
+    constructor(files: string[], dirs: string[], block: () => void | Promise<void>) {
+      const compiled = dirs
+        .map((dir) =>
+          dir.replace(/\/app\/views(?=\/|$)(?!.*\/app\/views(?:\/|$))/, "/.trails/views"),
+        )
+        .filter((dir) => !dirs.includes(dir));
+      super(files, [...dirs, ...compiled], block);
+    }
+  };
+}
+
 export class Trailtie extends Engine {
   static {
-    Engine.register(this, import.meta.dirname);
+    Engine.register(this, import.meta.url);
 
     this.config.set("actionView", {
       embedAuthenticityTokenInRemoteForms: null,
@@ -207,7 +222,7 @@ export class Trailtie extends Engine {
 
       if (!enableCaching) {
         const viewReloader = new ViewReloader({
-          watcher: config.fileWatcher as ConstructorParameters<typeof ViewReloader>[0]["watcher"],
+          watcher: watchingCompiledViews(config.fileWatcher as ViewWatcher),
         });
 
         app.reloaders.push(viewReloader);

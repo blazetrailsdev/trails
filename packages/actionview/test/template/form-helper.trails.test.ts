@@ -101,4 +101,34 @@ describe("Tags::Base auto index", () => {
       '<input type="text" value="Hi" name="post[title=Hi][title]" id="post_title=Hi_title" />',
     );
   });
+
+  it("humanizes a camelCase attribute as Rails does its snake_case one", async () => {
+    const view = new (Base.withEmptyTemplateCache())(new LookupContext(null, {}, []), {}, null);
+    const rendered = await view.render({
+      inline:
+        '<%= label("post", "publishedOn") %><%= textField("post", "publishedOn", { placeholder: true }) %>' +
+        '<%= textArea("post", "publishedOn", { placeholder: true }) %><%= labelTag("publishedOn") %>',
+    });
+    expect(String(rendered).match(/>Published on</g)).toHaveLength(2);
+    expect(String(rendered).match(/placeholder="Published on"/g)).toHaveLength(2);
+  });
+
+  it("keeps the hyphens and colons of a label or placeholder fallback, as String#humanize does", async () => {
+    const view = new (Base.withEmptyTemplateCache())(new LookupContext(null, {}, []), {}, null);
+    const rendered = await view.render({
+      inline:
+        '<%= label("post", "e-mail") %><%= textField("post", "e-mail", { placeholder: true }) %>' +
+        '<%= textArea("post", "e-mail", { placeholder: true }) %><%= labelTag("user-email") %>' +
+        '<%= labelTag("Admin::User") %><%= labelTag("userId") %>' +
+        '<%= labelTag("user_ID") %>',
+    });
+    expect([...String(rendered).matchAll(/<label[^>]*>([^<]*)/g)].map((m) => m[1])).toEqual([
+      "E-mail",
+      "User-email",
+      "Admin::user",
+      "User",
+      "User id",
+    ]);
+    expect(String(rendered).match(/placeholder="E-mail"/g)).toHaveLength(2);
+  });
 });

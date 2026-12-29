@@ -23,7 +23,7 @@ declare module "@blazetrails/trailties/trailtie/configuration" {
 
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     this.config.set("devise", Devise);
 

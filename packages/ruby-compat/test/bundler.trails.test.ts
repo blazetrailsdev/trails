@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, it, expect } from "vitest";
-import { Bundler, Dir, File, FileUtils, env, setEnv } from "../lib/index.js";
+import {
+  Bundler,
+  Dir,
+  File,
+  FileUtils,
+  TopLevel,
+  env,
+  registerRailtie,
+  setEnv,
+} from "../lib/index.js";
 
 let bundleGemfile: string | undefined;
 
@@ -28,18 +37,46 @@ async function app(manifest: object): Promise<string> {
 }
 
 describe("Bundler.require", () => {
-  it("requires dependencies for :default and nothing for :test", async () => {
-    const root = await app({
+  it("requires dependencies for :default and devDependencies for :development and :test", async () => {
+    const manifest = {
       dependencies: { "@blazetrails/dep": "*" },
       devDependencies: { "@blazetrails/dev": "*" },
-    });
+    };
+    const [root, other, another] = [await app(manifest), await app(manifest), await app(manifest)];
     const seen = globalThis as { bundled?: string[] };
     seen.bundled = [];
     await Dir.chdir(root, () => Bundler.require("default"));
     expect(seen.bundled).toEqual(["dep"]);
     seen.bundled = [];
-    await Dir.chdir(root, () => Bundler.require("test"));
+    await Dir.chdir(root, () => Bundler.require("default", "production"));
     expect(seen.bundled).toEqual([]);
+    await Dir.chdir(other, () => Bundler.require("test"));
+    expect(seen.bundled).toEqual(["dev"]);
+    seen.bundled = [];
+    await Dir.chdir(another, () => Bundler.require("default", "development"));
+    expect(seen.bundled).toEqual(["dep", "dev"]);
+  });
+
+  it("leaves out the toolchain and a package that is not installed", async () => {
+    const root = await app({
+      devDependencies: {
+        "@blazetrails/activerecord-cli": "*",
+        "@blazetrails/trails-tsc": "*",
+        "@blazetrails/vite-plugin-trails": "*",
+        "@blazetrails/absent": "*",
+        "@blazetrails/dev": "*",
+      },
+    });
+    for (const name of ["activerecord-cli", "trails-tsc", "vite-plugin-trails"]) {
+      const dir = File.join(root, "node_modules", "@blazetrails", name);
+      await FileUtils.mkdirPAsync(dir);
+      await File.writeAsync(File.join(dir, "package.json"), JSON.stringify({ main: "index.js" }));
+      await File.writeAsync(File.join(dir, "index.js"), "globalThis.bundled.push('toolchain');");
+    }
+    const seen = globalThis as { bundled?: string[] };
+    seen.bundled = [];
+    await Dir.chdir(root, () => Bundler.require("default", "development"));
+    expect(seen.bundled).toEqual(["dev"]);
   });
 
   it("skips a dependency with no entry file of its own", async () => {
@@ -53,6 +90,33 @@ describe("Bundler.require", () => {
     seen.bundled = [];
     await Dir.chdir(root, () => Bundler.require("default"));
     expect(seen.bundled).toEqual(["dep"]);
+  });
+});
+
+describe("a gem's railtie", () => {
+  it("loads once, and only where Trails is defined", async () => {
+    const constants = TopLevel as Record<string, unknown>;
+    const { Trails } = constants;
+    const root = await app({});
+    let loads = 0;
+    let nested = 0;
+    registerRailtie(async () => {
+      loads++;
+      registerRailtie(async () => void nested++);
+    });
+    try {
+      delete constants.Trails;
+      await Dir.chdir(root, () => Bundler.require("default"));
+      expect(loads).toBe(0);
+      constants.Trails = {};
+      await Dir.chdir(root, () => Bundler.require("default"));
+      expect(nested).toBe(1);
+      await Dir.chdir(root, () => Bundler.require("default"));
+      expect(loads).toBe(1);
+    } finally {
+      if (Trails === undefined) delete constants.Trails;
+      else constants.Trails = Trails;
+    }
   });
 });
 

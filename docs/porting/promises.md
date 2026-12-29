@@ -104,3 +104,30 @@ connection. The one opening call carries `@inventedArm fork — PERMANENT`.
 
 This is a genuine language shortcoming, ratified repo-wide by the operator
 on 2026-11-05; a new instance is not a new decision to argue.
+
+`ActionView::Base#_run` opens the same kind of context for the buffer, virtual
+path and template it swaps around a template
+(`vendor/rails/v8.1.4.1/actionview/lib/action_view/base.rb:264-285`), so two
+renders of one view in one `Promise.all` do not write into each other.
+
+## A `direct` block may be async (`CustomUrlHelper#call`)
+
+A Rails URL block reads an association where it stands
+(`vendor/rails/v8.1.4.1/actionpack/lib/action_dispatch/routing/route_set.rb:682-700`,
+`CustomUrlHelper#call`), and an association read in trails is a promise. So a
+`direct` block may be `async`: its helper then answers a promise of the URL,
+and **the caller awaits it**, `await leafPath(leaf)`. A template awaits the call
+a `<%= %>` tag makes, and each call that is a statement of a `<% %>` tag. A call
+that is an argument needs its own `await`: `linkTo(await leafPath(leaf), …)`. A
+synchronous block's helper still answers a string.
+
+`CustomUrlHelper#call` checks for the promise inline, as § "A block that may
+return a promise is checked inline" rules.
+
+A `resolve` block has no helper of its own to await: `linkTo("x", record)`,
+`redirectTo(record)` and `polymorphicPath(record)` reach it, and they answer a
+string at once. So **a `resolve` block is synchronous**, and an async one raises
+an `ArgumentError` that says so. Without the raise the URL would be
+`[object Promise]`. The block reads values that are already loaded; where it
+cannot, draw a `direct` route and pass the awaited URL. Permanent by the
+operator's ruling (2026-12-28).

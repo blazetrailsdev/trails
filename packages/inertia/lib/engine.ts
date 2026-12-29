@@ -30,7 +30,7 @@ import { Renderer, type RendererOptions } from "./renderer.js";
 /** @missingRailsCall include — PERMANENT */
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     for (const dir of ["app/channels", "app/controllers", "app/jobs"]) {
       this.config.paths().add(dir, { with: File.join(import.meta.dirname, dir), eagerLoad: true });

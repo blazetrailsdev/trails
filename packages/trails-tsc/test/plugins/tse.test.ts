@@ -132,40 +132,42 @@ describe("virtualizeTse", () => {
   it("virtualizes a blockExpr with deferred append close", () => {
     const out = virtualizeTse("<%= forEach(items, (item) => { %><li><%= item %></li><% }) %>");
     const lines = out.split("\n");
-    expect(lines).toContain("  _ob.append(await (forEach(items, _tseBlock(async (item) => {");
+    expect(out).toContain("_tseR = forEach(items, _tseBlock((item) => { const _tseP");
     expect(lines).toContain('  context.outputBuffer.safeAppend("<li>");');
-    expect(lines).toContain("  context.outputBuffer.append(await (item));");
+    expect(out).toContain("  context.outputBuffer.append((_tseV = (item), ");
     expect(lines).toContain('  context.outputBuffer.safeAppend("</li>");');
-    expect(lines).toContain("  }))));");
+    expect(out).toMatch(/return _tseP; \}\)\); if .* _ob\.append\(_tseR\); \}$/m);
   });
 
   it("virtualizes nested blockExprs and closes each in order", () => {
     const out = virtualizeTse("<%= outer((x) => { %><%= inner((y) => { %><% }) %><% }) %>");
-    const lines = out.split("\n");
-    expect(lines).toContain("  _ob.append(await (outer(_tseBlock(async (x) => {");
-    expect(lines).toContain("  context.outputBuffer.append(await (inner(_tseBlock(async (y) => {");
-    expect(lines.filter((l) => l === "  }))));")).toHaveLength(2);
+    expect(out).toContain("_tseR = outer(_tseBlock((x) => { const _tseP");
+    expect(out).toContain("_tseR = inner(_tseBlock((y) => { const _tseP");
+    expect(out.match(/\.append\(_tseR\); \}$/gm)).toEqual([
+      ".append(_tseR); }",
+      ".append(_tseR); }",
+    ]);
+    expect(out).toContain(" context.outputBuffer.append(_tseR); }");
   });
 
   it("does not consume a blockExpr closer on inner code braces including } else {", () => {
     const out = virtualizeTse(
       "<%= forEach(items, (item) => { %><% if (x) { %><%= item %><% } else { %><%= other %><% } %><% }) %>",
     );
-    const lines = out.split("\n");
-    expect(lines).toContain("  _ob.append(await (forEach(items, _tseBlock(async (item) => {");
-    expect(lines.filter((l) => l === "  }))));")).toHaveLength(1);
+    expect(out).toContain("_tseR = forEach(items, _tseBlock((item) => { const _tseP");
+    expect(out.match(/_ob\.append\(_tseR\); \}$/gm)).toHaveLength(1);
   });
 
   it("ignores braces inside strings when tracking block and function depth", () => {
     const inBlock = virtualizeTse('<%= f((x) => { %><% const s = "{"; %><%= x %><% }) %>');
-    expect(inBlock.split("\n")).toContain("  }))));");
+    expect(inBlock).toMatch(/return _tseP; \}\)\); if /);
     const inFn = virtualizeTse('<% const each = (i) => { %><% const s = "}"; %><%= i %><% } %>');
     expect(inFn).toContain("  _ob.append(i);");
   });
 
   it("closes a blockExpr on a })) closer as compileJs does", () => {
-    const out = virtualizeTse("<%= f(g((x) => { %>y<% })) %>").split("\n");
-    expect(out).toContain("  })))));");
+    const out = virtualizeTse("<%= f(g((x) => { %>y<% })) %>");
+    expect(out).toContain("return _tseP; }))); if ");
   });
 
   it("rejects a function-form blockExpr as compileJs does", () => {

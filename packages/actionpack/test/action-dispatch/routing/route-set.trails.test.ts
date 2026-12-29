@@ -499,3 +499,72 @@ describe("ActionDispatch::Routing::RouteSet#urlFor", () => {
     ).toBe("/foo/1?q=x");
   });
 });
+
+describe("ActionDispatch::Routing::RouteSet::CustomUrlHelper", () => {
+  type Host = { routeFor(name: string, ...args: unknown[]): string };
+  type Paths = Record<string, (...args: unknown[]) => string | Promise<string>>;
+
+  function viewOf(routes: RouteSet): Paths {
+    class View {
+      urlOptions() {
+        const _recall = { controller: "leaves", action: "show", bookId: "1", id: "3", slug: "a" };
+        return { host: "example.org", protocol: "http://", _recall };
+      }
+    }
+    include(View, routes.urlHelpers());
+    return new View() as unknown as Paths;
+  }
+
+  it("answers a promise of the URL where a direct block is async", async () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/books/:id", { to: "books#show", as: "book" });
+      this.direct("leaf", {}, async function (this: unknown, leaf: { book: Promise<number> }) {
+        return (this as Host).routeFor("book", await leaf.book);
+      } as never);
+      this.direct("shelf", {}, () => "https://example.org/shelf");
+    });
+    const view = viewOf(routes);
+
+    const leaf = { book: Promise.resolve(7) };
+    expect(await view.leafPath(leaf)).toBe("/books/7");
+    expect(await view.leafUrl(leaf)).toBe("http://example.org/books/7");
+    expect(view.shelfPath()).toBe("/shelf");
+  });
+
+  it("raises where a resolve block is async, not a URL holding [object Promise]", () => {
+    class Leaf {
+      static modelName = { name: "Leaf", singularRouteKey: "leaf", routeKey: "leaves" };
+      modelName = Leaf.modelName;
+      toModel = () => this;
+      isPersisted = () => true;
+    }
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/books/:id", { to: "books#show", as: "book" });
+      this.resolve("Leaf", {}, async function (this: unknown) {
+        return (this as Host).routeFor("book", await Promise.resolve(7));
+      } as never);
+    });
+    const view = viewOf(routes);
+
+    expect(() => view.polymorphicPath(new Leaf())).toThrow(/`resolve` block must answer/);
+    expect(() => view.polymorphicUrl(new Leaf())).toThrow(/`resolve` block must answer/);
+  });
+
+  it("carries every positional argument past the request's path params", () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/:bookId/:id/:slug", { to: "leaves#show", as: "leaf" });
+      this.get("/representations/:signedBlobId/:variationKey/*filename", {
+        to: "representations#show",
+        as: "representation",
+      });
+      this.direct("redirect", {}, function (this: unknown, _model: unknown, options: unknown) {
+        return (this as Host).routeFor("representation", "blob", "variation", "a.png", options);
+      });
+    });
+
+    expect(viewOf(routes).redirectPath({})).toBe("/representations/blob/variation/a.png");
+  });
+});

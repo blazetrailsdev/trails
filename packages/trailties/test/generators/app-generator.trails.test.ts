@@ -476,6 +476,25 @@ describe("AppGenerator (trails-only)", () => {
     );
   });
 
+  it("turns the compile cache on in config/boot.ts where dependOnBootsnap holds", async () => {
+    const boot = async (options: object) => {
+      const root = fs.mkdtempSync(path.join(tmpDir, "boot-"));
+      await new AppGenerator(
+        ["my-app"],
+        { skipInstall: true, database: "sqlite", ...options },
+        { destinationRoot: root },
+      ).invokeAll();
+      return path.join(root, "my-app/config/boot.ts");
+    };
+    const file = await boot({});
+    expect(fs.readFileSync(file, "utf8")).toContain(
+      'enableCompileCache(File.expandPath("../tmp/cache/compile-cache", import.meta.dirname));\n',
+    );
+    for (const options of [{ skipBootsnap: true }, { dev: true }]) {
+      expect(fs.readFileSync(await boot(options), "utf8")).not.toContain("ompileCache");
+    }
+  });
+
   it("boots and builds its views under plain node, with no loader", async () => {
     const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
     const root = fs.mkdtempSync(path.join(packageDir, "tmp-plain-node-"));

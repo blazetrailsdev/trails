@@ -12,7 +12,7 @@ import { Patches } from "./patches.js";
 
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     /** @inventedArm add — PERMANENT */
     this.config.paths().add("config/locales", {

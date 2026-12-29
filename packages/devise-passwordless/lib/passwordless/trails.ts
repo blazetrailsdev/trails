@@ -7,7 +7,8 @@ import "./routing.js";
 
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, File.dirname(import.meta.dirname));
+    TrailsEngine.register(this, import.meta.url);
+    this.calledFrom(File.dirname(this.calledFrom()!));
 
     this.initializer("devise_passwordless.routing", () => {
       Devise.addModule("magicLinkAuthenticatable", {

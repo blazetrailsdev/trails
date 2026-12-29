@@ -95,7 +95,7 @@ declare module "@blazetrails/ruby-compat/object" {
  */
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     this.isolateNamespace(ActiveStorage);
 
@@ -103,9 +103,7 @@ export class Engine extends TrailsEngine {
       with: File.join(import.meta.dirname, "config", `routes${File.extname(import.meta.filename)}`),
     });
 
-    this.config.paths().add("db/migrate", {
-      with: File.join(import.meta.dirname, "db", "migrate"),
-    });
+    this.config.paths().add("db/migrate", { with: "lib/db/migrate" });
     this.config.paths().add("lib/tasks", {
       with: File.join(import.meta.dirname, "tasks"),
       glob: `*${File.extname(import.meta.filename)}`,
@@ -310,9 +308,9 @@ export class Engine extends TrailsEngine {
         configFileExist && app.config.activeStorage.serviceConfigurations == null
           ? await loadIseqEval(configFile)
           : null;
-      /** @inventedArm load — PERMANENT */
-      await Configurator.load();
-
+      const loadConfigurations = (): Promise<void> =>
+        Configurator.load(app.config.activeStorage.serviceConfigurations ?? mod?.default ?? {});
+      await loadConfigurations();
       onLoad("active_storage_blob", () => {
         const configs = (app.config.activeStorage.serviceConfigurations ||= (() => {
           if (!configFileExist)
@@ -330,8 +328,14 @@ export class Engine extends TrailsEngine {
         }
       });
 
-      /** @inventedArm onSetup — PERMANENT */
-      await app.autoloaders.main.onSetup(() => rbAutoloadLoad(ActiveStorage, "Blob"));
+      /**
+       * @inventedArm onSetup — PERMANENT
+       * @inventedArm load — PERMANENT
+       */
+      await app.autoloaders.main.onSetup(async () => {
+        await loadConfigurations();
+        await rbAutoloadLoad(ActiveStorage, "Blob");
+      });
     });
 
     this.initializer("active_storage.queues", () => {

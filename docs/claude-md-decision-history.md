@@ -685,3 +685,8 @@ When the operator ratified each rule of the root CLAUDE.md, and the PR where the
 - **racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)**: 2026-11-23.
 - **Rails API-doc tooling is not ported (`Rails::API::Task`, `RDoc::Generator::API`)**: 2026-11-19.
 - **An adapter file is loaded by an awaited step (`ConnectionAdapters.resolve`'s `require`)**: 2026-11-24 (trails#10721).
+- **A `direct` block may be async (`CustomUrlHelper#call`)**:
+  - An async `resolve` block raises: 2026-12-28. The alternative was for
+    `polymorphicPath`, `linkTo` and `redirectTo` to answer a promise.
+- **A template's bare names (`method_missing`, constant lookup)**: 2026-12-28.
+- **A camelCase tag name is written in kebab-case (`TagBuilder#method_missing`)**: 2026-12-28.

@@ -6,7 +6,7 @@ import { SolidCable } from "./solid-cable.js";
 /** @inventedArm connectsTo — PERMANENT */
 export class Engine extends TrailsEngine {
   static {
-    TrailsEngine.register(this, import.meta.dirname);
+    TrailsEngine.register(this, import.meta.url);
 
     this.isolateNamespace(SolidCable);
 

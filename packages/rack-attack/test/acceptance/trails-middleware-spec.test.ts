@@ -5,7 +5,6 @@ import { Application } from "@blazetrails/trailties";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { Attack } from "../../lib/index.js";
-import "../../lib/attack/trailtie.js";
 
 describe("Middleware for Rails", () => {
   let app: typeof Application;

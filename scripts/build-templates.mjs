@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -87,37 +89,19 @@ export const IO = {
   },
   "devise build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales/en.ts", ...VIEWS],
-    outputs: [
-      "dist/.trails",
-      ".trails",
-      "dist/app/views",
-      "dist/generators",
-      "dist/config/locales/en.ts",
-    ],
+    outputs: [".trails", "dist/generators", "dist/config/locales/en.ts"],
   },
   "devise-i18n build:templates": {
     inputs: ["app/views", "lib/rails/locales", ...VIEWS],
-    outputs: ["dist/.trails", ".trails", "dist/app/views", "dist/rails/locales"],
+    outputs: [".trails", "dist/rails/locales"],
   },
   "devise-invitable build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales", ...VIEWS],
-    outputs: [
-      "dist/.trails",
-      ".trails",
-      "dist/app/views",
-      "dist/generators",
-      "dist/config/locales",
-    ],
+    outputs: [".trails", "dist/generators", "dist/config/locales"],
   },
   "devise-security build:templates": {
     inputs: ["app/views", "lib/generators", "lib/config/locales", ...VIEWS],
-    outputs: [
-      "dist/.trails",
-      ".trails",
-      "dist/app/views",
-      "dist/generators",
-      "dist/config/locales",
-    ],
+    outputs: [".trails", "dist/generators", "dist/config/locales"],
   },
   "paper-trail build:templates": {
     inputs: ["lib/generators", ...VIEWS],
@@ -138,24 +122,22 @@ export const IO = {
   "actiontext build:templates": {
     inputs: ["app/views", "lib/generators", "lib/trails/generators", ...VIEWS],
     outputs: [
-      "dist/.trails",
       ".trails",
-      "dist/app/views",
       "dist/generators/action-text/install/templates",
       "dist/trails/generators/test-unit/install/templates",
     ],
   },
   "actionmailbox build:templates": {
     inputs: ["app/views", "lib/trails/generators", ...VIEWS],
-    outputs: ["dist/.trails", "dist/app/views", "dist/trails/generators"],
+    outputs: [".trails", "dist/trails/generators"],
   },
   "turbo build:templates": {
     inputs: ["app/views", ...VIEWS],
-    outputs: ["dist/.trails", ".trails", "dist/app/views"],
+    outputs: [".trails"],
   },
   "lexxy build:templates": {
     inputs: ["app/views", ...VIEWS],
-    outputs: ["dist/.trails", ".trails", "dist/app/views"],
+    outputs: [".trails"],
   },
   "letter-opener build:templates": {
     inputs: ["app/views", "lib/templates", ...VIEWS],
@@ -312,8 +294,41 @@ export async function stepHash(
 }
 
 /**
+ * Runs `fn(waited)` as the only holder of `file` on this machine. SQLite takes
+ * the lock from the kernel, which drops it when the holder exits or is killed,
+ * so no stale lock outlives a build.
+ *
+ * @template T
+ * @param {string} file
+ * @param {(waited: boolean) => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withLock(file, fn) {
+  await mkdir(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file, { timeout: 0 });
+  try {
+    let waited = false;
+    for (;;) {
+      try {
+        db.exec("BEGIN EXCLUSIVE");
+        break;
+      } catch (error) {
+        if (error?.errcode !== 5) throw error;
+        waited = true;
+        await sleep(100);
+      }
+    }
+    return await fn(waited);
+  } finally {
+    db.close();
+  }
+}
+
+/**
  * Runs `run(step)` unless its script, inputs and outputs are unchanged since
  * its last success. A failed run drops the stamp, so the next build retries it.
+ * Two builds of one checkout take turns at a step, whose script removes its
+ * outputs before it writes them: the second finds the first's work done.
  *
  * @param {string[]} step
  * @param {(step: string[]) => Promise<number>} run
@@ -324,20 +339,22 @@ export async function runCached(
   { packages = PACKAGES, stamps = STAMPS, log = console.log, memo = new Map(), io } = {},
 ) {
   const stamp = path.join(stamps, step.join("-").replace(/[/:]/g, "-"));
-  const before = await stepHash(step, packages, memo, io);
-  if (before !== null && (await readFile(stamp, "utf8").catch(() => null)) === before) {
-    log(`${step.join(" ")}: unchanged`);
+  return withLock(`${stamp}.lock`, async (waited) => {
+    const before = await stepHash(step, packages, waited ? new Map() : memo, io);
+    if (before !== null && (await readFile(stamp, "utf8").catch(() => null)) === before) {
+      log(`${step.join(" ")}: unchanged`);
+      return 0;
+    }
+    await rm(stamp, { force: true });
+    const code = await run(step);
+    if (code !== 0) return code;
+    const after = await stepHash(step, packages, new Map(), io);
+    if (after !== null) {
+      await mkdir(stamps, { recursive: true });
+      await writeFile(stamp, after);
+    }
     return 0;
-  }
-  await rm(stamp, { force: true });
-  const code = await run(step);
-  if (code !== 0) return code;
-  const after = await stepHash(step, packages, new Map(), io);
-  if (after !== null) {
-    await mkdir(stamps, { recursive: true });
-    await writeFile(stamp, after);
-  }
-  return 0;
+  });
 }
 
 function shell(command, cwd) {

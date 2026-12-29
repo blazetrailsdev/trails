@@ -67,6 +67,27 @@ describe("LazyRouteSet url helper modules", () => {
     expect(view.userPath()).toBe("/users/1");
   });
 
+  it("reloads routes for a class that gets the helpers through another module", () => {
+    const routes = new LazyRouteSet();
+    const Helper = {};
+    include(Helper, routes.urlHelpers(true));
+    class View {
+      defaultUrlOptions = {};
+    }
+    include(View, Helper);
+    reload.mockReset().mockImplementationOnce(() => {
+      routes.draw(function () {
+        this.resources("users");
+      });
+      return true;
+    });
+    const view = new View() as unknown as Record<string, () => string>;
+
+    expect(view.title).toBeUndefined();
+    expect(reload).not.toHaveBeenCalled();
+    expect(view.usersPath()).toBe("/users");
+  });
+
   it("adds one trap to a class however often the helpers are included", () => {
     const mod = new LazyRouteSet().urlHelpers(true);
     class View {}

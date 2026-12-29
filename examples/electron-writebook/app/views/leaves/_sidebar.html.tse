@@ -8,18 +8,17 @@
   </header>
 
   <% for (const leaf of leaves) { %>
-    <% leaf.association("book").target = book; %>
     <li class="flex min-width <%= leaf.isSection() ? "leaf--section" : "" -%>">
       <% if (editable) { %>
-        <%= linkTo(editLeafablePath(leaf), { class: "toc__title hide_from_reading_mode min-width", data: { turboFrame: "_top" } }, null, () => { %>
+        <%= linkTo(await editLeafablePath(leaf), { class: "toc__title hide_from_reading_mode min-width", data: { turboFrame: "_top" } }, null, () => { %>
           <span class="overflow-ellipsis"><%= leaf.title %></span>
         <% }) %>
 
-        <%= linkTo(leafableSlugPath(leaf), { class: "toc__title hide_from_edit_mode min-width", data: { turboFrame: "_top" } }, null, () => { %>
+        <%= linkTo(await leafableSlugPath(leaf), { class: "toc__title hide_from_edit_mode min-width", data: { turboFrame: "_top" } }, null, () => { %>
           <span class="overflow-ellipsis"><%= leaf.title %></span>
         <% }) %>
       <% } else { %>
-        <%= linkTo(leafableSlugPath(leaf), { class: "toc__title min-width", data: { turboFrame: "_top" } }, null, () => { %>
+        <%= linkTo(await leafableSlugPath(leaf), { class: "toc__title min-width", data: { turboFrame: "_top" } }, null, () => { %>
           <span class="overflow-ellipsis"><%= leaf.title %></span>
         <% }) %>
       <% } %>
