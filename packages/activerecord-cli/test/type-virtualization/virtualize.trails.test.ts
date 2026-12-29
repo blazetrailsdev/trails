@@ -604,6 +604,9 @@ describe("virtualize — deltas", () => {
   });
 
   test.each([
+    ["a quoted field", 'static "x" = ["published_at"];'],
+    ["a computed string field", 'static ["x"] = ["published_at"];'],
+    ["a bracket assignment", 'static { this["x"] = ["published_at"]; }'],
     ["a getter", 'static get x() { return ["published_at"]; }'],
     ["an assignment by class name", 'static { Post.x = ["published_at"]; }'],
     ["an assignment after the class", '}\nPost.x = ["published_at"];\n{'],
@@ -646,6 +649,9 @@ describe("virtualize — deltas", () => {
     ["a class outside the ancestors", "static x = [...Comment.x];"],
     ["an in-place change", 'static { this.x.push("published_at"); }'],
     ["an in-place change by class name", 'static { Post.x.push("published_at"); }'],
+    ["an in-place change through a cast", 'static { (this.x as string[]).push("published_at"); }'],
+    ["an in-place change through a non-null", 'static { this.x!.push("published_at"); }'],
+    ["a parenthesized assignment", 'static { (this.x) = ["published_at"]; }'],
     ["an element assignment", 'static { this.x[0] = "published_at"; }'],
     ["a conditional assignment", 'static { if (flag) { this.x = ["published_at"]; } }'],
     ["a logical assignment", 'static { this.x ||= ["published_at"]; }'],

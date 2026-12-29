@@ -141,7 +141,7 @@ describe("collectBaseDescendants", () => {
     const write = (file: string, text: string) => {
       fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
       fs.writeFileSync(path.join(dir, file), text);
-      if (file.startsWith("app/")) files.set(path.join(dir, file), text);
+      if (/^(app|test)\//.test(file)) files.set(path.join(dir, file), text);
     };
     write(
       "node_modules/@blazetrails/activerecord/package.json",
@@ -157,7 +157,10 @@ describe("collectBaseDescendants", () => {
     );
     write(
       "tsconfig.json",
-      JSON.stringify({ compilerOptions: { module: "nodenext", noEmit: true }, include: ["app"] }),
+      JSON.stringify({
+        compilerOptions: { module: "nodenext", noEmit: true },
+        include: ["app", "test"],
+      }),
     );
     write(
       "app/models/application-record.ts",
@@ -171,6 +174,8 @@ describe("collectBaseDescendants", () => {
     write("app/models/author.ts", author("./"));
     write("app/models/admin/post.ts", post("../"));
     write("app/models/admin/author.ts", author("../"));
+    write("test/models/a.test.ts", author("../../app/models/").replace("export class", "class"));
+    write("test/models/b.test.ts", post("../../app/models/"));
 
     const column = { type: "datetime", null: false };
     const schemaColumnsByTable = {
@@ -210,6 +215,9 @@ describe("collectBaseDescendants", () => {
         expect(text).toContain(`get published_at(): ${time}`);
         expect(text).toContain(`get updated_at(): ${time}`);
       }
+      expect(virtualize("test/models/b.test.ts")).toContain(
+        'import type { Author } from "../../app/models/author.js";',
+      );
       expect(virtualize("app/models/author.ts")).toContain(`get published_at(): ${time}`);
     }
     fs.rmSync(dir, { recursive: true, force: true });

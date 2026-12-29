@@ -74,15 +74,16 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
         urlHelpersIncluded = readUrlHelpersIncluded(sf, urlHelpersIncluded);
       if (!sf || sf.isDeclarationFile) continue;
       const defaults = new Set<string>();
+      const named = new Set<string>();
       sf.forEachChild((node) => {
         if (ts.isExportAssignment(node) && ts.isIdentifier(node.expression)) {
           if (!node.isExportEquals) defaults.add(node.expression.text);
         }
         const clause = ts.isExportDeclaration(node) && !node.moduleSpecifier && node.exportClause;
         for (const element of clause && ts.isNamedExports(clause) ? clause.elements : []) {
-          if (element.name.text === "default") {
-            defaults.add((element.propertyName ?? element.name).text);
-          }
+          const local = (element.propertyName ?? element.name).text;
+          if (element.name.text === "default") defaults.add(local);
+          else if (element.name.text === local) named.add(local);
         }
       });
       sf.forEachChild((node) => {
@@ -92,11 +93,13 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
           if (sym && walkClass(sym, project, memo, superKeys)) {
             modelFiles.add(sf.fileName);
             const key = classKey(sf.fileName, node.name.text);
-            modelRegistry.add(key);
-            const isDefault =
-              defaults.has(node.name.text) ||
-              node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
+            const has = (kind: ts.SyntaxKind): boolean =>
+              node.modifiers?.some((modifier) => modifier.kind === kind) ?? false;
+            const isDefault = defaults.has(node.name.text) || has(ts.SyntaxKind.DefaultKeyword);
             if (isDefault) defaultModels.add(key);
+            if (isDefault || named.has(node.name.text) || has(ts.SyntaxKind.ExportKeyword)) {
+              modelRegistry.add(key);
+            }
           }
         }
       });

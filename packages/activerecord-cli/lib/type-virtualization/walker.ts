@@ -414,7 +414,12 @@ function dynamicSkippedAttributes(): SkippedAttributes {
 function readSkipMember(member: ts.ClassElement, info: ClassInfo): void {
   const { name, modifiers } = member as Partial<ts.NamedMemberBase>;
   const has = (kind: ts.SyntaxKind): boolean => modifiers?.some((m) => m.kind === kind) ?? false;
-  if (name?.getText() !== SKIP_LIST || !has(ts.SyntaxKind.StaticKeyword)) return;
+  const key = name?.kind === ts.SyntaxKind.ComputedPropertyName ? name.expression : name;
+  const named =
+    key !== undefined &&
+    (ts.isStringLiteralLikeNode(key) || (key === name && ts.isIdentifier(key))) &&
+    key.text === SKIP_LIST;
+  if (!named || !has(ts.SyntaxKind.StaticKeyword)) return;
   let value: ts.Expression | undefined;
   if (ts.isPropertyDeclaration(member)) {
     if (has(ts.SyntaxKind.DeclareKeyword)) return;
@@ -431,18 +436,42 @@ function readSkipMember(member: ts.ClassElement, info: ClassInfo): void {
     : dynamicSkippedAttributes();
 }
 
+type SkipListAccess = ts.PropertyAccessExpression | ts.ElementAccessExpression;
+
+function isSkipList(node: ts.Node): node is SkipListAccess {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text === SKIP_LIST;
+  if (node.kind !== ts.SyntaxKind.ElementAccessExpression) return false;
+  const { argumentExpression } = node as ts.ElementAccessExpression;
+  return ts.isStringLiteralLikeNode(argumentExpression) && argumentExpression.text === SKIP_LIST;
+}
+
+function isWrapped(
+  node: ts.Node,
+): node is
+  ts.ParenthesizedExpression | ts.AsExpression | ts.SatisfiesExpression | ts.NonNullExpression {
+  return (
+    node.kind === ts.SyntaxKind.ParenthesizedExpression ||
+    node.kind === ts.SyntaxKind.AsExpression ||
+    node.kind === ts.SyntaxKind.SatisfiesExpression ||
+    node.kind === ts.SyntaxKind.NonNullExpression
+  );
+}
+
 function readSkipAssignments(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
   const visit = (node: ts.Node): void => {
     node.forEachChild(visit);
-    if (!ts.isPropertyAccessExpression(node) || node.name.text !== SKIP_LIST) return;
+    if (!isSkipList(node)) return;
     let target: ts.Node = node;
     let method: string | undefined;
     while (
       ts.isPropertyAccessExpression(target.parent) ||
-      target.parent.kind === ts.SyntaxKind.ElementAccessExpression
+      isWrapped(target.parent) ||
+      (target.parent.kind === ts.SyntaxKind.ElementAccessExpression &&
+        (target.parent as ts.ElementAccessExpression).expression === target)
     ) {
       target = target.parent;
-      method = ts.isPropertyAccessExpression(target) ? target.name.text : undefined;
+      if (ts.isPropertyAccessExpression(target)) method = target.name.text;
+      else if (!isWrapped(target)) method = undefined;
     }
     const write = target.parent;
     const assigned =
@@ -473,10 +502,7 @@ function readSkipAssignments(sourceFile: ts.SourceFile, out: readonly ClassInfo[
   visit(sourceFile);
 }
 
-function receiverClassInfo(
-  out: readonly ClassInfo[],
-  list: ts.PropertyAccessExpression,
-): ClassInfo | undefined {
+function receiverClassInfo(out: readonly ClassInfo[], list: SkipListAccess): ClassInfo | undefined {
   const receiver = list.expression;
   if (ts.isIdentifier(receiver)) return resolveLexicalClassInfo(out, list, receiver.text);
   if (receiver.kind !== ts.SyntaxKind.ThisKeyword && receiver.kind !== ts.SyntaxKind.SuperKeyword) {
@@ -514,12 +540,7 @@ function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAt
     else out.dynamic = true;
   };
   const readList = (list: ts.Expression): void => {
-    while (
-      list.kind === ts.SyntaxKind.ParenthesizedExpression ||
-      list.kind === ts.SyntaxKind.AsExpression
-    ) {
-      list = (list as ts.ParenthesizedExpression | ts.AsExpression).expression;
-    }
+    while (isWrapped(list)) list = list.expression;
     if (ts.isArrayLiteralExpression(list)) {
       list.elements.forEach(readElement);
       return;
@@ -536,7 +557,7 @@ function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAt
       }
       return;
     }
-    if (!ts.isPropertyAccessExpression(list) || list.name.text !== SKIP_LIST) {
+    if (!isSkipList(list)) {
       out.dynamic = true;
       return;
     }
