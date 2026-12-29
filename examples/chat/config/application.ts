@@ -11,8 +11,6 @@ import "@blazetrails/turbo/engine";
 import "@blazetrails/stimulus/engine";
 import "@blazetrails/activestorage/engine";
 import "@blazetrails/actiontext/engine";
-import "@blazetrails/solid-cable/engine";
-import "@blazetrails/solid-cache/engine";
 import "@blazetrails/solid-queue/engine";
 import "@blazetrails/geared-pagination/engine";
 import "@blazetrails/lexxy/lexxy/engine";

@@ -1,5 +1,6 @@
 import { isBlank, Logger, TaggedLogging } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
+import "@blazetrails/activesupport/cache/redis-cache-store";
 import { LogScrubbingFormatter } from "../../lib/trails-ext/log-scrubbing-formatter.ts";
 
 Trails.application.configure(function () {
@@ -21,7 +22,7 @@ Trails.application.configure(function () {
   this.config.logLevel = process.env.TRAILS_LOG_LEVEL ?? "info";
   this.config.silenceHealthcheckPath = "/up";
   this.config.activeSupport.reportDeprecations = false;
-  this.config.cacheStore = ":solid_cache_store";
+  this.config.cacheStore = ":redis_cache_store";
   this.config.publicFileServer.headers = {
     "Cache-Control": `public, max-age=${30 * 24 * 60 * 60}`,
   };

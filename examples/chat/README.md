@@ -2,6 +2,22 @@
 
 A group chat app: a trails port of 37signals' [once-campfire](https://github.com/basecamp/once-campfire).
 
+## Redis
+
+Chat needs a Redis server: Action Cable broadcasts through it, and it holds the
+cache. Both read `REDIS_URL`, which defaults to `redis://localhost:6379`. Jobs do
+not use it: they run on Solid Queue, in its own SQLite database.
+
+`bin/dev` starts `redis-server` (which must be installed) with `config/redis.conf`,
+the web server and the job worker. The `test` environment needs no Redis, and
+`development` uses it for the cache only after `bin/trails dev:cache` turns caching on.
+
+`pnpm test:redis` checks the app on Redis. It starts `bin/trails server` and
+`bin/jobs` as separate processes in the `performance` environment, on temporary
+databases, and drives two browsers against them. It fails if it cannot reach the
+Redis at `REDIS_URL`. It deletes cached message fragments there, so do not point it
+at a Redis that another app uses.
+
 ## Seed data
 
 `bin/trails db:seed` (also run by `bin/trails db:prepare` on a new database) loads
@@ -29,9 +45,10 @@ channels a room page uses, and posts 100 messages halfway through.
 It runs against the `performance` environment, which seeds 10,000 users, a
 session for each and 201 rooms the first time the server starts. The signed
 stream names in the script are for `SECRET_KEY_BASE=dummy`, so use that value
-for every step:
+for every step. It needs Redis: start one first, or set `REDIS_URL`.
 
 ```sh
+redis-server config/redis.conf &
 export SECRET_KEY_BASE=dummy TRAILS_ENV=performance
 
 bin/trails db:prepare
@@ -63,13 +80,14 @@ a copy of the seeded databases in `storage/bench-seed/`. Neither is committed.
 
 ```sh
 ./build.sh            # once
+redis-server config/redis.conf &   # or set REDIS_URL for web and jobs
 ./start.sh reset      # before every run: a fresh copy of the seed
 ./start.sh web &      # the web process
 ./start.sh jobs &     # the Solid Queue worker, as a separate process
 ```
 
-`scripts/bench/chat/run.sh` starts these itself, with a Redis server beside them, and
-passes both its `REDIS_URL`.
+`install.sh` installs Redis. `scripts/bench/chat/run.sh` starts these itself, with a
+new, empty Redis server on `config/redis.conf` beside them, and passes both its `REDIS_URL`.
 
 `SECRET_KEY_BASE` is `dummy` throughout: it is a benchmark-only secret, and the
 session cookies in `cookies.txt` (from `create-dummy-cookies.ts`) and the signed

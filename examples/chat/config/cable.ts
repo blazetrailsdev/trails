@@ -1,14 +1,12 @@
 const defaults = {
-  adapter: "solid_cable",
-  connectsTo: { database: { writing: "cable" } },
-  pollingInterval: "0.1.seconds",
-  messageRetention: "1.day",
+  adapter: "redis",
+  url: process.env.REDIS_URL ?? "redis://localhost:6379",
 };
 
 export default {
-  development: defaults,
+  development: { ...defaults, channelPrefix: "chat_development" },
   test: { adapter: "test" },
-  performance: defaults,
+  performance: { ...defaults, channelPrefix: "chat_performance" },
   playground: { adapter: "async" },
-  production: defaults,
+  production: { ...defaults, channelPrefix: "chat_production" },
 };
