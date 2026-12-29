@@ -175,7 +175,7 @@ export class ClassMethods {
       return objects;
     } else if (id === ":all") {
       const records = await this.all();
-      for (const record of records) await record.update(attributes as Record<string, unknown>);
+      for (const record of records) await record.update(attributes);
       return records;
     } else {
       if (id instanceof ActiveRecord.Base) {
@@ -185,7 +185,7 @@ export class ClassMethods {
         );
       }
       const object = await this.find(id);
-      await object.update(attributes as Record<string, unknown>);
+      await object.update(attributes);
       return object;
     }
   }
@@ -230,7 +230,7 @@ export class ClassMethods {
       return objects;
     } else if (id === ":all") {
       const records = await this.all();
-      for (const record of records) await record.updateBang(attributes as Record<string, unknown>);
+      for (const record of records) await record.updateBang(attributes);
       return records;
     } else {
       if (id instanceof ActiveRecord.Base) {
@@ -240,7 +240,7 @@ export class ClassMethods {
         );
       }
       const object = await this.find(id);
-      await object.updateBang(attributes as Record<string, unknown>);
+      await object.updateBang(attributes);
       return object;
     }
   }
@@ -281,7 +281,7 @@ export function compositeQueryConstraintsList(this: PersistenceHost): string[] {
 }
 
 export async function _insertRecord(
-  this: typeof Base,
+  this: AbstractModel,
   connection: {
     insert(arel: unknown, ...args: unknown[]): Promise<unknown>;
     emptyInsertStatementValue(pk?: string | null): string;
@@ -323,7 +323,7 @@ export async function _insertRecord(
 }
 
 export async function _updateRecord(
-  this: typeof Base,
+  this: AbstractModel,
   values: Record<string, unknown>,
   constraints: Record<string, unknown>,
 ): Promise<number> {
@@ -348,7 +348,7 @@ export async function _updateRecord(
 }
 
 export async function _deleteRecord(
-  this: typeof Base,
+  this: AbstractModel,
   constraints: Record<string, unknown>,
 ): Promise<number> {
   const wheres = Object.entries(constraints).map(([name, value]) =>
@@ -644,9 +644,7 @@ export async function updateColumns<T extends UpdateColumnsRecord>(
 
   const updateConstraints = this._queryConstraintsHash();
   attributes = eachWithObject(
-    attributes instanceof Map
-      ? (attributes as Map<string, unknown>)
-      : Object.entries(attributes as Record<string, unknown>),
+    attributes instanceof Map ? attributes : Object.entries(attributes),
     {} as Record<string, unknown>,
     ([k, v], h) => {
       h[k] = this._attributes.writeCastValue(k, v);
@@ -1175,7 +1173,7 @@ export function discriminateClassForRecord(
 }
 
 /** @internal */
-export function buildDefaultConstraint(this: typeof Base): unknown {
+export function buildDefaultConstraint(this: AbstractModel): unknown {
   if (!this.defaultScopes?.some((s) => s.allQueries)) return undefined;
   const defaultWhereClause = this.defaultScoped({ allQueries: true }).whereClause;
   return defaultWhereClause.isEmpty() ? undefined : defaultWhereClause.ast;

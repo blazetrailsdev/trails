@@ -3,6 +3,7 @@ import type { Project, Symbol } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
 import { isActionMailerBaseFile, isActiveRecordBaseFile } from "./walker.js";
 import {
+  INHERITED_DECLARATION,
   inheritedStateMachines,
   stateMachineClasses,
   type InheritedStateMachines,
@@ -35,6 +36,24 @@ export function classKeyFile(key: string): string {
 
 export function classKeyName(key: string): string {
   return key.slice(key.lastIndexOf("#") + 1);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function resolveModel(
+  modelRegistry: ReadonlyMap<string, string>,
+  fromFile: string,
+  name: string,
+): string | undefined {
+  const files = [...modelRegistry]
+    .filter(([key]) => classKeyName(key) === name)
+    .map(([, file]) => file)
+    .sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
+  for (let dir = fromFile.replace(/\.[cm]?tsx?$/, ""); dir.includes("/");) {
+    const found = files.find((file) => file.slice(0, file.lastIndexOf("/")) === dir);
+    if (found !== undefined) return found;
+    dir = dir.slice(0, dir.lastIndexOf("/"));
+  }
+  return files[0];
 }
 
 function symKey(sym: Symbol, project: Project): string {
@@ -85,19 +104,12 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
           if (sym) walkClass(sym, project, mailerMemo, mailerSuperKeys, isActionMailerBaseFile);
           if (sym && walkClass(sym, project, memo, superKeys)) {
             modelFiles.add(sf.fileName);
-            const existing = modelRegistry.get(node.name.text);
-            if (
-              !existing ||
-              sf.fileName.length < existing.length ||
-              (sf.fileName.length === existing.length && sf.fileName < existing)
-            ) {
-              modelRegistry.set(node.name.text, sf.fileName);
-              const isDefault =
-                defaults.has(node.name.text) ||
-                node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
-              if (isDefault) defaultModels.add(node.name.text);
-              else defaultModels.delete(node.name.text);
-            }
+            const key = classKey(sf.fileName, node.name.text);
+            modelRegistry.set(key, sf.fileName);
+            const isDefault =
+              defaults.has(node.name.text) ||
+              node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
+            if (isDefault) defaultModels.add(key);
           }
         }
       });
@@ -113,7 +125,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     for (const fileName of modelFiles) program.getSourceFile(fileName)!.forEachChild(nested);
 
     const usesStateMachines = [...modelFiles].some((fileName) =>
-      program.getSourceFile(fileName)!.text.includes("stateMachine"),
+      INHERITED_DECLARATION.test(program.getSourceFile(fileName)!.text),
     );
     return {
       modelRegistry,

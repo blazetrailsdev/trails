@@ -22,7 +22,9 @@ const BODIES: Record<string, string> = {
     '    this.belongsTo("user");\n' +
     '    this.belongsTo("author", { className: "::User" });\n' +
     '    this.hasOne("settings");\n' +
-    '    this.hasMany("notes");\n',
+    '    this.hasMany("notes");\n' +
+    '    this.hasMany("writers", { through: "comments" });\n' +
+    '    this.hasMany("files", { through: "comments", source: "file", sourceType: "Upload" });\n',
   "Admin::User": '    this.belongsTo("user");\n',
 };
 

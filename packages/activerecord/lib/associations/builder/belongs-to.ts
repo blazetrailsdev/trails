@@ -6,7 +6,7 @@ import type { AssociationInstanceHost } from "./association.js";
 import { SingularAssociation } from "./singular-association.js";
 import { belongsToRequiredValidatesForeignKey } from "../../active-record.js";
 import { Builder } from "../../namespaces.js";
-import type { Base } from "../../base.js";
+import type { AbstractModel, Base } from "../../base.js";
 import type { AssociationReflection } from "../../reflection.js";
 import type { BelongsToAssociation } from "../belongs-to-association.js";
 
@@ -37,7 +37,7 @@ export class BelongsTo extends SingularAssociation {
   }
 
   /** @internal */
-  static override defineCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+  static override defineCallbacks(model: AbstractModel, reflection: AssociationReflection): void {
     super.defineCallbacks(model, reflection);
     if (reflection.options.counterCache) this.addCounterCacheCallbacks(model, reflection);
     if (reflection.options.touch) this.addTouchCallbacks(model, reflection);
@@ -46,7 +46,7 @@ export class BelongsTo extends SingularAssociation {
 
   /** @internal */
   protected static addCounterCacheCallbacks(
-    model: typeof Base,
+    model: AbstractModel,
     reflection: AssociationReflection,
   ): void {
     const cacheColumn = reflection.counterCacheColumn();
@@ -126,7 +126,10 @@ export class BelongsTo extends SingularAssociation {
   }
 
   /** @internal */
-  protected static addTouchCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+  protected static addTouchCallbacks(
+    model: AbstractModel,
+    reflection: AssociationReflection,
+  ): void {
     const foreignKey = reflection.foreignKey();
     const name = reflection.name;
     const touch = reflection.options.touch;
@@ -155,7 +158,7 @@ export class BelongsTo extends SingularAssociation {
 
   /** @internal */
   protected static addDefaultCallbacks(
-    model: typeof Base,
+    model: AbstractModel,
     reflection: AssociationReflection,
   ): void {
     model.beforeValidation((o: Base) =>
@@ -167,7 +170,7 @@ export class BelongsTo extends SingularAssociation {
 
   /** @internal */
   protected static override addDestroyCallbacks(
-    model: typeof Base,
+    model: AbstractModel,
     reflection: AssociationReflection,
   ): void {
     if (reflection.isDeprecated()) {
@@ -185,7 +188,7 @@ export class BelongsTo extends SingularAssociation {
 
   /** @internal */
   protected static override defineValidations(
-    model: typeof Base,
+    model: AbstractModel,
     reflection: AssociationReflection,
   ): void {
     if ("required" in reflection.options) {
@@ -229,7 +232,7 @@ export class BelongsTo extends SingularAssociation {
 
   /** @internal */
   protected static override defineChangeTrackingMethods(
-    model: typeof Base,
+    model: AbstractModel,
     reflection: AssociationReflection,
   ): void {
     const mixin: object = model.generatedAssociationMethods();

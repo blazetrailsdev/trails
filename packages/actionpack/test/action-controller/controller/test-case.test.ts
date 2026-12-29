@@ -217,17 +217,15 @@ class DefaultUrlOptionsCachingController extends Base {
   async testUrlOptionsReset() {
     await this.render({ plain: this.urlFor() });
   }
-}
-const defaultUrlOptions = Object.getOwnPropertyDescriptor(Base.prototype, "defaultUrlOptions")!;
-Object.defineProperty(DefaultUrlOptionsCachingController.prototype, "defaultUrlOptions", {
-  get(this: DefaultUrlOptionsCachingController) {
+
+  override get defaultUrlOptions() {
     if (this._dynamicOpt !== undefined) {
-      return { ...defaultUrlOptions.get!.call(this), dynamic_opt: this._dynamicOpt };
+      return { ...super.defaultUrlOptions, dynamic_opt: this._dynamicOpt };
     } else {
-      return defaultUrlOptions.get!.call(this);
+      return super.defaultUrlOptions;
     }
-  },
-});
+  }
+}
 Object.defineProperty(DefaultUrlOptionsCachingController, "name", {
   value: "TestCaseTest::DefaultUrlOptionsCachingController",
 });

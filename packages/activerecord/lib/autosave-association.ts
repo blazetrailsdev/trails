@@ -3,7 +3,7 @@ import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
 import { rbFSend, rbModDefineMethod, rbModMethodDefined } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { AssociationReflection, ThroughReflection } from "./reflection.js";
 import type { Association } from "./associations/association.js";
 import type { BelongsToAssociation } from "./associations/belongs-to-association.js";
@@ -142,7 +142,7 @@ export const AutosaveAssociation = {
 };
 
 export function build(
-  model: typeof Base,
+  model: AbstractModel,
   reflection: AssociationReflection | ThroughReflection,
 ): unknown {
   return addAutosaveAssociationCallbacks.call(model, reflection);
@@ -543,7 +543,7 @@ export function _ensureNoDuplicateErrors(this: AutosaveAssociationHost): void {
 
 /** @internal */
 export function defineNonCyclicMethod(
-  this: typeof Base,
+  this: AbstractModel,
   name: string,
   block: (this: Base) => any,
 ): void {
@@ -570,7 +570,7 @@ export function defineNonCyclicMethod(
 
 /** @internal */
 export function addAutosaveAssociationCallbacks(
-  this: typeof Base,
+  this: AbstractModel,
   reflection: AssociationReflection | ThroughReflection,
 ): void {
   const saveMethod = `:autosaveAssociatedRecordsFor_${reflection.name}`;
@@ -601,7 +601,7 @@ export function addAutosaveAssociationCallbacks(
 
 /** @internal */
 export function defineAutosaveValidationCallbacks(
-  this: typeof Base,
+  this: AbstractModel,
   reflection: AssociationReflection | ThroughReflection,
 ): void {
   const validationMethod = `:validateAssociatedRecordsFor_${reflection.name}`;

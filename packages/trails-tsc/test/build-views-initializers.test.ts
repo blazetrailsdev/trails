@@ -59,6 +59,17 @@ describe("buildViews initializers", () => {
     delete global.TrailsTscAudit;
   });
 
+  it("initializes the application without warming the schema cache", async () => {
+    const cwd = scratchApp();
+    global.TrailsTscBase = class {};
+    const { app } = application(cwd, false);
+    const activeRecord = { warmSchemaCache: true };
+    Object.assign(app.config, { activeRecord });
+    seats.Trails = { application: app };
+    await buildViews({ cwd });
+    expect(activeRecord.warmSchemaCache).toBe(false);
+  });
+
   it("loads config/initializers after the engine initializers by initializing the application", async () => {
     const cwd = scratchApp();
     global.TrailsTscBase = class {};

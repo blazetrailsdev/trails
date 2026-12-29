@@ -1,4 +1,4 @@
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import { addAggregateReflection, create } from "./reflection.js";
 import { assertValidKeys, camelize, constantize, isPlainObject } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/activemodel";
@@ -28,7 +28,7 @@ type ComposedOfOptions = {
   allowNil?: boolean;
 };
 
-export function composedOf(this: typeof Base, partId: string, options: ComposedOfOptions): void {
+export function composedOf(this: AbstractModel, partId: string, options: ComposedOfOptions): void {
   assertValidKeys(options, ["className", "mapping", "allowNil", "constructor", "converter"]);
 
   if (!isModuleIncluded(this, Aggregations)) include(this, Aggregations);
@@ -54,7 +54,7 @@ export const ClassMethods = {
 
 /** @internal */
 function readerMethod(
-  this: typeof Base,
+  this: AbstractModel,
   name: string,
   className: string,
   mapping: [string, string][],
@@ -88,7 +88,7 @@ function readerMethod(
 
 /** @internal */
 function writerMethod(
-  this: typeof Base,
+  this: AbstractModel,
   name: string,
   className: string,
   mapping: [string, string][],

@@ -2,6 +2,7 @@ import * as ts from "./ts-ast.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
+import { classKey, resolveModel } from "./transitive-extends-walker.js";
 
 export function resolveAutoImports(
   originalText: string,
@@ -25,10 +26,10 @@ export function resolveAutoImports(
 
   for (const name of neededNames) {
     if (inScope.has(name)) continue;
-    const targetPath = modelRegistry.get(name);
+    const targetPath = resolveModel(modelRegistry, fileName, name);
     if (!targetPath) continue;
     const relativePath = computeRelativeImport(fileName, targetPath);
-    const binding = defaultModels.has(name) ? name : `{ ${name} }`;
+    const binding = defaultModels.has(classKey(targetPath, name)) ? name : `{ ${name} }`;
     imports.push(`import type ${binding} from "${relativePath}";`);
   }
 

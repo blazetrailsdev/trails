@@ -11,7 +11,7 @@ import { assertValidKeys, kernelArray } from "@blazetrails/activesupport";
 import { ConfigurationError } from "../../errors.js";
 import * as Reflection from "../../reflection.js";
 import { Builder } from "../../namespaces.js";
-import type { Base } from "../../base.js";
+import type { AbstractModel } from "../../base.js";
 
 /** @internal */
 export interface AssociationInstanceHost {
@@ -42,7 +42,7 @@ export interface AssociationProxyLike {
 
 type ExtensionModule = {
   validOptions: () => string[];
-  build: (model: typeof Base, reflection: AssociationReflection) => void;
+  build: (model: AbstractModel, reflection: AssociationReflection) => void;
 };
 
 export class Association {
@@ -61,7 +61,7 @@ export class Association {
   ];
 
   static build(
-    model: typeof Base,
+    model: AbstractModel,
     name: string,
     scope: AssociationReflection["scope"],
     options: Record<string, unknown> = {},
@@ -84,7 +84,7 @@ export class Association {
   }
 
   static createReflection(
-    model: typeof Base,
+    model: AbstractModel,
     name: string,
     scope: AssociationReflection["scope"],
     options: Record<string, unknown>,
@@ -136,7 +136,7 @@ export class Association {
 
   /** @internal */
   protected static defineExtensions(
-    _model: typeof Base,
+    _model: AbstractModel,
     _name: string,
     _block?: (mod: Record<string, unknown>) => void,
   ): any {
@@ -144,7 +144,7 @@ export class Association {
   }
 
   /** @internal */
-  protected static defineCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+  protected static defineCallbacks(model: AbstractModel, reflection: AssociationReflection): void {
     const dependent = reflection.options.dependent as string | undefined;
     if (dependent) {
       this.checkDependentOptions(dependent, model);
@@ -158,7 +158,7 @@ export class Association {
   }
 
   /** @internal */
-  protected static defineAccessors(model: typeof Base, reflection: AssociationReflection): void {
+  protected static defineAccessors(model: AbstractModel, reflection: AssociationReflection): void {
     const mixin: object = model.generatedAssociationMethods();
     const name = reflection.name;
     this.defineReaders(mixin, name);
@@ -207,13 +207,13 @@ export class Association {
 
   /** @internal */
   protected static defineValidations(
-    _model: typeof Base,
+    _model: AbstractModel,
     _reflection: AssociationReflection,
   ): void {}
 
   /** @internal */
   protected static defineChangeTrackingMethods(
-    _model: typeof Base,
+    _model: AbstractModel,
     _reflection: AssociationReflection,
   ): void {}
 
@@ -224,7 +224,7 @@ export class Association {
   }
 
   /** @internal */
-  protected static checkDependentOptions(dependent: string, model: typeof Base): void {
+  protected static checkDependentOptions(dependent: string, model: AbstractModel): void {
     if (dependent === "destroyAsync" && !model.destroyAssociationAsyncJob) {
       const errMessage =
         "A valid destroy_association_async_job is required to use `dependent: :destroyAsync` on associations";
@@ -240,7 +240,7 @@ export class Association {
 
   /** @internal */
   protected static addDestroyCallbacks(
-    model: typeof Base,
+    model: AbstractModel,
     reflection: AssociationReflection,
   ): void {
     if (reflection.isDeprecated()) {
@@ -255,7 +255,7 @@ export class Association {
   }
 
   /** @internal */
-  protected static addAfterCommitJobsCallback(model: typeof Base, dependent: string): void {
+  protected static addAfterCommitJobsCallback(model: AbstractModel, dependent: string): void {
     if (dependent === "destroyAsync") {
       const mixin: object = model.generatedAssociationMethods();
 

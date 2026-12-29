@@ -1,4 +1,4 @@
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { AssociationReflection, ThroughReflection } from "./reflection.js";
 import "./relation.js";
 import type { Relation } from "./relation.js";
@@ -81,7 +81,7 @@ export interface ReflectionLike {
 
 export class Associations {
   static belongsTo(
-    this: typeof Base,
+    this: AbstractModel,
     name: string,
     scope: ((this: Relation<any>, ...args: any[]) => any) | AssociationOptions | null = null,
     options: AssociationOptions = {},
@@ -100,7 +100,7 @@ export class Associations {
   }
 
   static hasOne(
-    this: typeof Base,
+    this: AbstractModel,
     name: string,
     scope: ((this: Relation<any>, ...args: any[]) => any) | AssociationOptions | null = null,
     options: AssociationOptions = {},
@@ -114,7 +114,7 @@ export class Associations {
   }
 
   static hasMany(
-    this: typeof Base,
+    this: AbstractModel,
     name: string,
     scope: ((this: Relation<any>, ...args: any[]) => any) | AssociationOptions | null = null,
     options: AssociationOptions = {},
@@ -135,7 +135,7 @@ export class Associations {
   }
 
   static hasAndBelongsToMany(
-    this: typeof Base,
+    this: AbstractModel,
     name: string,
     scope:
       | ((this: Relation<any>, ...args: any[]) => any)

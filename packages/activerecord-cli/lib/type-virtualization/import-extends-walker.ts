@@ -230,10 +230,8 @@ export function collectImportedBaseDescendants(
       if (parent.startsWith("#")) byName.set(key, parent);
       if (top) {
         modelFiles.add(p);
-        if (!modelRegistry.has(name)) {
-          modelRegistry.set(name, p);
-          if (modules.get(p)!.exports.get("default") === name) defaultModels.add(name);
-        }
+        modelRegistry.set(key, p);
+        if (modules.get(p)!.exports.get("default") === name) defaultModels.add(key);
       }
       grew = true;
     }

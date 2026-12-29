@@ -13,7 +13,7 @@ import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { EncryptedAttributeType } from "./encrypted-attribute-type.js";
 import { Encryption } from "../encryption.js";
 import type { EncryptsOptions } from "../encryption.js";
-import type { Base } from "../base.js";
+import type { AbstractModel, Base } from "../base.js";
 
 /**
  * Mirrors Rails' EncryptableRecord#global_previous_schemes_for.
@@ -53,7 +53,7 @@ export class EncryptableRecord {
     });
   }
 
-  static loadSchemaBang(this: typeof Base): void {
+  static loadSchemaBang(this: AbstractModel): void {
     rbCallSuper(this, EncryptableRecord.loadSchemaBang);
 
     if (Encryption.config.validateColumnSize) {
@@ -63,7 +63,7 @@ export class EncryptableRecord {
 }
 
 /** @internal */
-export function addLengthValidationForEncryptedColumns(this: typeof Base): void {
+export function addLengthValidationForEncryptedColumns(this: AbstractModel): void {
   const attrs: Set<string> = this.encryptedAttributes ?? new Set<string>();
   for (const name of attrs) {
     validateColumnSize.call(this, name);
@@ -76,7 +76,7 @@ export function addLengthValidationForEncryptedColumns(this: typeof Base): void 
  * @missingRailsName Module.constructor — PERMANENT
  */
 export function overrideAccessorsToPreserveOriginal(
-  this: typeof Base,
+  this: AbstractModel,
   name: string,
   originalAttributeName: string,
 ): void {
@@ -105,14 +105,14 @@ export function overrideAccessorsToPreserveOriginal(
 }
 
 /** @internal */
-export function validateColumnSize(this: typeof Base, attributeName: string): void {
+export function validateColumnSize(this: AbstractModel, attributeName: string): void {
   const limit = this.columnsHash()[attributeName]?.limit;
   if (limit != null) {
     this.validatesLengthOf(attributeName, { maximum: limit });
   }
 }
 
-export function encrypts(this: typeof Base, ...names: unknown[]): void {
+export function encrypts(this: AbstractModel, ...names: unknown[]): void {
   const options: EncryptsOptions = extractOptionsBang(names);
   this.encryptedAttributes ||= new Set<string>();
 
@@ -121,7 +121,7 @@ export function encrypts(this: typeof Base, ...names: unknown[]): void {
   }
 }
 
-export function deterministicEncryptedAttributes(this: typeof Base): string[] | undefined {
+export function deterministicEncryptedAttributes(this: AbstractModel): string[] | undefined {
   return (
     Object.getOwnPropertyDescriptor(this, "_deterministicEncryptedAttributes")?.value ||
     (this._deterministicEncryptedAttributes =
@@ -241,7 +241,7 @@ export function buildDecryptAttributeAssignments(this: Base): Record<string, unk
 
 /** @internal */
 export function encryptAttribute(
-  this: typeof Base,
+  this: AbstractModel,
   name: string,
   options: EncryptsOptions = {},
 ): void {
@@ -269,7 +269,7 @@ export function encryptAttribute(
  * @internal
  * @inventedArm if — CONVERGEABLE preserve-original-encrypted-skips-its-column-check-on-a-cold-schema-cache
  */
-export function preserveOriginalEncrypted(this: typeof Base, name: string): void {
+export function preserveOriginalEncrypted(this: AbstractModel, name: string): void {
   const originalAttributeName = `${ORIGINAL_ATTRIBUTE_PREFIX}${name}`;
 
   const columnNames: string[] = this.columnNames();

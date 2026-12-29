@@ -137,6 +137,7 @@ import {
   extend,
   classAttribute,
   benchmark as benchmarkable,
+  type BroadcastLogger,
   type Logger,
   runLoadHooks,
   transformKeys,
@@ -652,7 +653,7 @@ export class Base extends Model {
 
   declare static readonly descendants: (typeof Base)[];
 
-  declare static logger: Logger | null | undefined;
+  declare static logger: Logger | BroadcastLogger | null | undefined;
   declare static isLogger: boolean;
 
   static benchmark = benchmarkable;
@@ -2076,7 +2077,7 @@ extend(Base, CounterCache.ClassMethods);
 {
   const superUpdateCounters = CounterCache.updateCounters;
   extend(Base, {
-    updateCounters(this: typeof Base, id: unknown, counters: CounterCache.CounterCacheCounters) {
+    updateCounters(this: AbstractModel, id: unknown, counters: CounterCache.CounterCacheCounters) {
       return LockingOptimistic.updateCounters.call(
         this,
         (cid, ccounters) => superUpdateCounters.call(this, cid, ccounters),

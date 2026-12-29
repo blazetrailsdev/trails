@@ -1,6 +1,7 @@
 import {
   LogSubscriber as BaseLogSubscriber,
   NotificationEvent as Event,
+  type BroadcastLogger,
   type Logger,
 } from "@blazetrails/activesupport";
 import { round } from "@blazetrails/ruby-compat/numeric";
@@ -34,7 +35,7 @@ export class LogSubscriber extends BaseLogSubscriber {
     });
   }
 
-  override get logger(): Logger | null {
+  override get logger(): Logger | BroadcastLogger | null {
     return ActionMailer.Base.logger;
   }
 }

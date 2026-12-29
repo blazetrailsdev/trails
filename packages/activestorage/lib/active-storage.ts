@@ -5,6 +5,7 @@ import {
   minutes,
   type Duration,
   type Extended,
+  type BroadcastLogger,
   type Logger,
 } from "@blazetrails/activesupport";
 import { Numeric } from "@blazetrails/activesupport/core-ext/numeric/bytes";
@@ -96,7 +97,7 @@ export const ActiveStorage = {
   LogSubscriber: typeof LogSubscriber;
   StructuredEventSubscriber: typeof StructuredEventSubscriber;
   deprecator(): Deprecation;
-  logger: Logger | null;
+  logger: Logger | BroadcastLogger | null;
   verifier: MessageVerifier;
   variantProcessor: string;
   variantTransformer: (new (transformations: Record<string, unknown>) => Transformer) | null;

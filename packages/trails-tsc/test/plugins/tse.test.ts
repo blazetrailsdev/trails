@@ -366,6 +366,15 @@ describe("virtualizeTse", () => {
       expect(diagnose(strict).join("\n")).toMatch(/does not exist on type 'never'/);
     });
 
+    it("types a local named like a global `any`, and a constant as the global", () => {
+      const out = virtualizeTse(
+        "<% for (const row of global) { %><%= row.title %><% } %><%= location.name %><%= Math.max(1, 2) %>",
+        scope,
+      );
+      expect(diagnose(out)).toEqual([]);
+      expect(diagnose(virtualizeTse("<%= Math.nope() %>", scope)).join("\n")).toMatch(/'nope'/);
+    });
+
     it("makes an unknown name `never` once every render site is resolved", () => {
       const resolved = virtualizeTse("<%= psot.title %>", { ...scope, resolved: true });
       expect(resolved).toContain("      : never;");

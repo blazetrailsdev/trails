@@ -71,7 +71,7 @@ describe("ServerTest", () => {
     app.server(() => {
       output.push("Hello world");
     });
-    Trails.logger = new BroadcastLogger(new Logger(null)) as unknown as Logger;
+    Trails.logger = new BroadcastLogger(new Logger(null));
     vi.spyOn(Trails, "initializeBang").mockResolvedValue(app);
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(Handler.Node, "run").mockImplementation((async () => {

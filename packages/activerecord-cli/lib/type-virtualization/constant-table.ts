@@ -1,7 +1,7 @@
 import * as ts from "./ts-ast.js";
 import { camelize, demodulize, singularize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { stripQuotes } from "./resolve-target.js";
+import { AR_BASE, stripQuotes } from "./resolve-target.js";
 import type { ClassInfo } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -92,7 +92,7 @@ export function constantTableTargets(
   isModel: (fileName: string, exportName: string) => boolean,
 ): Map<string, string> {
   const targets = new Map<string, string>();
-  const throughs: { name: string; through: string; source: string }[] = [];
+  const throughs: { name: string; through: string; sources: string[] }[] = [];
   for (const info of classes) {
     let owner: string | undefined;
     for (const [cpath, row] of rows) {
@@ -110,17 +110,18 @@ export function constantTableTargets(
       }
       if (call.options["polymorphic"] === "true") continue;
       const through = call.options["through"];
-      if (through && !call.options["className"]) {
+      const explicit = call.options["className"] ?? (through && call.options["sourceType"]);
+      if (through && !explicit) {
         const source = call.options["source"];
-        if (source === undefined || call.options["sourceType"]) continue;
         throughs.push({
           name: `${info.name}#${call.name}`,
           through: `${info.name}#${stripQuotes(through)}`,
-          source: JSON.stringify(stripQuotes(source)),
+          sources: source
+            ? [stripQuotes(source)]
+            : [...new Set([singularize(call.name), call.name])],
         });
         continue;
       }
-      const explicit = call.options["className"];
       const className = explicit
         ? stripQuotes(explicit)
         : deriveClassName(
@@ -138,10 +139,14 @@ export function constantTableTargets(
   }
   for (let size = -1; size !== targets.size;) {
     size = targets.size;
-    for (const { name, through, source } of throughs) {
+    for (const { name, through, sources } of throughs) {
       const model = targets.get(through);
       if (model === undefined || targets.has(name)) continue;
-      const target = `NonNullable<Awaited<${model}[${source}]>>`;
+      const source = sources.reduceRight(
+        (rest, key) => `${model} extends { ${JSON.stringify(key)}: infer S } ? S : ${rest}`,
+        AR_BASE,
+      );
+      const target = `NonNullable<Awaited<${source}>>`;
       targets.set(name, `(${target} extends (infer R)[] ? R : ${target})`);
     }
   }

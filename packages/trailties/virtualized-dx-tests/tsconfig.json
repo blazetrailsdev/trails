@@ -66,5 +66,5 @@
       "@blazetrails/globalid/signed-global-id": ["../../globalid/lib/signed-global-id.ts"]
     }
   },
-  "include": ["app/models", "db"]
+  "include": ["app/models", "db", ".trails/autoload/*/constants.generated.d.ts"]
 }

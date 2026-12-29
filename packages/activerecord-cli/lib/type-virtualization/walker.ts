@@ -100,9 +100,51 @@ export interface ClassInfo {
   dynamicTableName: boolean;
   skipSchemaColumns: Set<string>;
   serializedColumns: Set<string>;
-  skipTimeZoneConversionForAttributes?: Set<string>;
+  skipTimeZoneConversionForAttributes?: AttributeList;
   tableName?: string;
   tableNamePrefix?: string;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface AttributeList {
+  names: readonly string[];
+  inherits: boolean;
+  dynamic: boolean;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function inheritAttributeList(
+  inherited: AttributeList | undefined,
+  own: AttributeList | undefined,
+): AttributeList | undefined {
+  if (!own?.inherits || !inherited) return own ?? inherited;
+  return {
+    names: [...inherited.names, ...own.names],
+    inherits: inherited.inherits,
+    dynamic: inherited.dynamic || own.dynamic,
+  };
+}
+
+const SKIP_LIST = "skipTimeZoneConversionForAttributes";
+
+function readSkipList(value: ts.Expression, superName: string | undefined): AttributeList {
+  if (ts.isArrayLiteralExpression(value)) {
+    const lists = value.elements.map((el) =>
+      ts.isStringLiteralLikeNode(el)
+        ? { names: [el.text], inherits: false, dynamic: false }
+        : readSkipList((el as Partial<ts.SpreadElement>).expression ?? el, superName),
+    );
+    return {
+      names: lists.flatMap((list) => list.names),
+      inherits: lists.some((list) => list.inherits),
+      dynamic: lists.some((list) => list.dynamic),
+    };
+  }
+  const inherits =
+    ts.isPropertyAccessExpression(value) &&
+    value.name.text === SKIP_LIST &&
+    ["this", "super", superName].includes(value.expression.getText());
+  return { names: [], inherits, dynamic: !inherits };
 }
 
 export const ANY_STATE_MACHINE = "*";
@@ -378,11 +420,9 @@ function readStaticValue(name: string, value: ts.Expression, info: ClassInfo): v
     info.tableName = literal ? value.text : undefined;
     info.dynamicTableName = !literal;
   }
-  if (name === "skipTimeZoneConversionForAttributes" && ts.isArrayLiteralExpression(value)) {
-    info.skipTimeZoneConversionForAttributes = new Set();
-    for (const el of value.elements) {
-      if (ts.isStringLiteralLikeNode(el)) info.skipTimeZoneConversionForAttributes.add(el.text);
-    }
+  if (name === SKIP_LIST) {
+    const superName = info.classDecl.heritageClauses?.[0]?.types[0]?.getText();
+    info[name] = inheritAttributeList(info[name], readSkipList(value, superName));
   }
   if (name === "abstractClass" && value.kind === ts.SyntaxKind.TrueKeyword) info.abstract = true;
 }

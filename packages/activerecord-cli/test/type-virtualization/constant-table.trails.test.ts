@@ -45,9 +45,17 @@ describe("association targets through the constant table", () => {
     expect(text).toMatch(/get author\(\): import\("\.\.\/user\.js"\)\.User \| null/);
     expect(text).toMatch(/get settings\(\): import\("\.\.\/settings\.js"\)\.Settings \| null/);
     expect(text).not.toMatch(/notes: .*note\.js/);
-    expect(text).toMatch(/get avatar\(\): .*import\("\.\.\/user\.js"\)\.User\["upload"\]/);
+    expect(text).toMatch(
+      /get avatar\(\): .*import\("\.\.\/user\.js"\)\.User extends \{ "upload": infer S \}/,
+    );
     expect(text).toMatch(/get reviewer\(\): import\("\.\.\/user\.js"\)\.User \| null/);
-    expect(text).toMatch(/get banner\(\): .*User\["upload"\].*\["image"\]/);
+    expect(text).toMatch(
+      /get banner\(\): .*User extends .*"upload".*extends \{ "image": infer S \}/,
+    );
+    expect(text).toMatch(
+      /writers: .*Comment extends \{ "writer": .*Comment extends \{ "writers": /,
+    );
+    expect(text).toMatch(/files: .*AssociationProxy<import\("\.\.\/upload\.js"\)\.Upload>/);
     expect(virtualize(dir, "app/models/admin/user.ts")).toMatch(
       /get user\(\): import\("\.\.\/user\.js"\)\.User \| null/,
     );
@@ -157,11 +165,11 @@ describe("association targets through the constant table", () => {
     expect(text()).toMatch(/AssociationProxy<import\("\.\/comment\.js"\)\.Comment>/);
   });
 
-  test("without a table, the class-name registry answers as before", () => {
+  test("without a table, the registry answers the model in the referrer's namespace", () => {
     const dir = writeApp(false);
     dirs.push(dir);
     const text = virtualize(dir);
-    expect(text).toContain('import type { Comment } from "../comment.js";');
+    expect(text).toContain('import type { Comment } from "./comment.js";');
     expect(text).toMatch(/declare comments: .*AssociationProxy<Comment>/);
   });
 

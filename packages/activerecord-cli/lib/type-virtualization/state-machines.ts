@@ -1,7 +1,9 @@
 import type * as ts from "./ts-ast.js";
 import {
   ANY_STATE_MACHINE,
+  inheritAttributeList,
   walk,
+  type AttributeList,
   type ClassInfo,
   type StateMachineCall,
   type WrittenStateMachine,
@@ -10,6 +12,7 @@ import {
 export interface InheritedStateMachines {
   machines: readonly StateMachineCall[];
   staticMembers: readonly string[];
+  skipTimeZoneConversionForAttributes?: AttributeList;
 }
 
 export function ownStateMachines(info: ClassInfo): StateMachineCall[] {
@@ -50,6 +53,10 @@ export function inheritStateMachines(
   return {
     machines: [...(inherited?.machines ?? []), ...own, ...written.map(writtenStateMachine)],
     staticMembers: [...(inherited?.staticMembers ?? []), ...info.existingStaticMembers],
+    skipTimeZoneConversionForAttributes: inheritAttributeList(
+      inherited?.skipTimeZoneConversionForAttributes,
+      info.skipTimeZoneConversionForAttributes,
+    ),
   };
 }
 
@@ -67,6 +74,9 @@ export function stateMachineClasses(sf: ts.SourceFile): StateMachineClasses {
   }
   return classes;
 }
+
+/** @noRailsEquivalent PERMANENT */
+export const INHERITED_DECLARATION = /stateMachine|skipTimeZoneConversionForAttributes/;
 
 export function inheritedStateMachines(
   superKeys: ReadonlyMap<string, string>,
@@ -89,6 +99,10 @@ export function inheritedStateMachines(
     const chain = {
       machines: [...above.machines, ...own.machines],
       staticMembers: [...above.staticMembers, ...own.staticMembers],
+      skipTimeZoneConversionForAttributes: inheritAttributeList(
+        above.skipTimeZoneConversionForAttributes,
+        own.skipTimeZoneConversionForAttributes,
+      ),
     };
     chains.set(key, chain);
     return chain;
@@ -96,7 +110,8 @@ export function inheritedStateMachines(
   const inherited = new Map<string, InheritedStateMachines>();
   for (const key of superKeys.keys()) {
     const chain = chainOf(key);
-    if (chain.machines.length > 0) inherited.set(key, chain);
+    if (chain.machines.length > 0 || chain.skipTimeZoneConversionForAttributes)
+      inherited.set(key, chain);
   }
   return inherited;
 }

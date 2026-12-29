@@ -407,7 +407,7 @@ describe("activerecord-cli ts-plugin inputs", () => {
     const modelKeys = new Set<string>();
     for (const file of ts5.models) {
       for (const m of files.get(file)!.matchAll(/\bclass\s+(\w+)/gu)) {
-        registry.set(m[1], file);
+        registry.set(`${file}#${m[1]}`, file);
         modelKeys.add(`${file}#${m[1]}`);
       }
     }

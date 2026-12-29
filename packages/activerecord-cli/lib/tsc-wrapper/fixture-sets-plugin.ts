@@ -107,9 +107,11 @@ export function createFixtureSetsPlugin(opts: FixtureSetsPluginOptions): TscPlug
           modelClass ??
           camelize(singularize(fsName));
         const shortName = className.split(/::|\./).pop()!;
-        const modelFile = modelRegistry.get(shortName);
         const modelPath = `/models/${dasherize(underscore(className.replaceAll(".", "::")))}.ts`;
-        const modelType = modelFile?.endsWith(modelPath)
+        const modelFile = modelRegistry.get(
+          [...modelRegistry.keys()].find((key) => key.endsWith(`${modelPath}#${shortName}`)) ?? "",
+        );
+        const modelType = modelFile
           ? `import(${JSON.stringify(relativeSpecifier(filePath, modelFile))}).${shortName}`
           : "unknown";
         const labelType = labels
