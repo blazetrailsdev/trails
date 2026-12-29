@@ -143,7 +143,9 @@ export class NewlineBlockElements extends Scrubber {
   override scrub(node: Html5Node): unknown {
     if (!Elements.LINEBREAKERS.has(node.name)) return Scrubber.CONTINUE;
 
-    const replacement = Elements.INLINE_LINE_BREAK.has(node.name) ? "\n" : `\n${node.content}\n`;
+    const replacement = Elements.INLINE_LINE_BREAK.has(node.name)
+      ? "\n"
+      : `\n${node.content ?? ""}\n`;
     node.addNextSibling((node.document as Html5Document).createTextNode(replacement));
     return node.remove();
   }
