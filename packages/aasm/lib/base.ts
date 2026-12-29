@@ -35,9 +35,9 @@ import type {
 import type { StateMachine } from "./state-machine.js";
 import { StateMachineStore } from "./state-machine-store.js";
 
-type Record_ = AASMRecord & Pick<AASM, "aasmFireEvent">;
+type FiringRecord = AASMRecord & Pick<AASM, "aasmFireEvent">;
 
-export class Base {
+export class Base<Record_ extends object = object> {
   /** @noRailsEquivalent PERMANENT */
   static readonly SKIP_VALIDATION_KEY = "aasm_skip_validation_on_save";
 
@@ -99,7 +99,7 @@ export class Base {
     return this.stateMachine.config.column;
   }
 
-  initialState(newInitialState: InitialState | null = null): InitialState | null {
+  initialState(newInitialState: InitialState<Record_> | null = null): InitialState | null {
     if (newInitialState !== null) {
       return (this.stateMachine.initialState = newInitialState);
     } else {
@@ -107,7 +107,7 @@ export class Base {
     }
   }
 
-  state(name: string, options?: StateOptions): string[];
+  state(name: string, options?: StateOptions<Record_>): string[];
   state(...names: string[]): string[];
   state(...args: unknown[]): string[] {
     const [names, options] = this.interpretStateArgs(args);
@@ -118,9 +118,13 @@ export class Base {
       const state = name;
 
       const methodName = this.isNamespace() ? `${this.namespace()}_${name}` : name;
-      this.safelyDefineMethod(this.klass, camelized(`is_${methodName}`), function (this: Record_) {
-        return this.aasm(aasmName).currentState === state;
-      });
+      this.safelyDefineMethod(
+        this.klass,
+        camelized(`is_${methodName}`),
+        function (this: FiringRecord) {
+          return this.aasm(aasmName).currentState === state;
+        },
+      );
 
       const constName = this.isNamespace()
         ? `STATE_${this.namespace().toUpperCase()}_${name.toUpperCase()}`
@@ -132,12 +136,12 @@ export class Base {
     return names;
   }
 
-  event(name: string, options?: EventOptions, block?: EventBlock): void;
-  event(name: string, block?: EventBlock): void;
+  event(name: string, options?: EventOptions<Record_>, block?: EventBlock<Record_>): void;
+  event(name: string, block?: EventBlock<Record_>): void;
   event(
     name: string,
-    options: EventOptions | EventBlock = {},
-    block: EventBlock | null = null,
+    options: EventOptions<Record_> | EventBlock<Record_> = {},
+    block: EventBlock<Record_> | null = null,
   ): void {
     if (typeof options === "function") {
       block = options;
@@ -153,7 +157,7 @@ export class Base {
     this.safelyDefineMethod(
       this.klass,
       camelized(`may_${methodName}`),
-      function (this: Record_, ...args: unknown[]) {
+      function (this: FiringRecord, ...args: unknown[]) {
         return this.aasm(aasmName).mayFireEvent(event, ...args);
       },
     );
@@ -161,7 +165,7 @@ export class Base {
     this.safelyDefineMethod(
       this.klass,
       `${camelized(methodName)}Bang`,
-      function (this: Record_, ...args: unknown[]) {
+      function (this: FiringRecord, ...args: unknown[]) {
         this.aasm(aasmName).currentEvent = `${name}!`;
         return this.aasmFireEvent(aasmName, event, { persist: true }, ...args);
       },
@@ -170,7 +174,7 @@ export class Base {
     this.safelyDefineMethod(
       this.klass,
       camelized(methodName),
-      function (this: Record_, ...args: unknown[]) {
+      function (this: FiringRecord, ...args: unknown[]) {
         this.aasm(aasmName).currentEvent = event;
         return this.aasmFireEvent(aasmName, event, { persist: false }, ...args);
       },
@@ -179,37 +183,37 @@ export class Base {
     this.skipInstanceLevelValidation(event, name, aasmName, this.klass);
   }
 
-  afterAllTransitions(...args: Callback[]): unknown[] | null {
+  afterAllTransitions(...args: Callback<Record_>[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("afterAllTransitions", callbacks, block);
   }
 
-  afterAllTransactions(...args: Callback[]): unknown[] | null {
+  afterAllTransactions(...args: Callback<Record_>[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("afterAllTransactions", callbacks, block);
   }
 
-  beforeAllTransactions(...args: Callback[]): unknown[] | null {
+  beforeAllTransactions(...args: Callback<Record_>[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("beforeAllTransactions", callbacks, block);
   }
 
-  beforeAllEvents(...args: Callback[]): unknown[] | null {
+  beforeAllEvents(...args: Callback<Record_>[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("beforeAllEvents", callbacks, block);
   }
 
-  afterAllEvents(...args: Callback[]): unknown[] | null {
+  afterAllEvents(...args: Callback<Record_>[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("afterAllEvents", callbacks, block);
   }
 
-  errorOnAllEvents(...args: Callback[]): unknown[] | null {
+  errorOnAllEvents(...args: Callback<Record_>[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("errorOnAllEvents", callbacks, block);
   }
 
-  ensureOnAllEvents(...args: Callback[]): unknown[] | null {
+  ensureOnAllEvents(...args: Callback<Record_>[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("ensureOnAllEvents", callbacks, block);
   }
@@ -260,7 +264,7 @@ export class Base {
   private safelyDefineMethod(
     klass: AASMClass,
     methodName: string,
-    methodDefinition: (this: Record_, ...args: unknown[]) => unknown,
+    methodDefinition: (this: FiringRecord, ...args: unknown[]) => unknown,
   ): string {
     if (
       rbModMethodDefined(klass, methodName) &&
@@ -317,7 +321,7 @@ export class Base {
     this.safelyDefineMethod(
       klass,
       `${camelized(`${methodName}_without_validation`)}Bang`,
-      function (this: Record_, ...args: unknown[]) {
+      function (this: FiringRecord, ...args: unknown[]) {
         const { config } = StateMachineStore.fetch(rbObjClass(this), true).machine(aasmName)!;
         return Fiber.fork(Base.SKIP_VALIDATION_KEY, () => {
           const skipping = Fiber.get<ReadonlySet<Configuration>>(Base.SKIP_VALIDATION_KEY);
@@ -333,7 +337,7 @@ export class Base {
   private setupTimestamps(aasmName: string): void {
     if (!rtest(this.stateMachine.config.timestamps)) return;
 
-    this.afterAllTransitions((record: Record_) => {
+    (this as Base).afterAllTransitions((record: FiringRecord) => {
       const klass = record.constructor as AASMClass;
       if (rtest(klass.aasm(aasmName).stateMachine.config.timestamps)) {
         const column = `${record.aasm(aasmName).toState as string}_at`;

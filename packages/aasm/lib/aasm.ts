@@ -47,6 +47,7 @@ type AasmArgs =
   | [block?: AASMBlock];
 
 export const ClassMethods = {
+  /** @inventedArm if — PERMANENT */
   [inherited](this: AASMClass, base: object): void {
     if (StateMachineStore.stores.get(base) === undefined) StateMachineStore.register(base, this);
 

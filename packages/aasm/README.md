@@ -48,6 +48,10 @@ export class Job extends Base {
       });
     });
   }
+
+  log(message: string) {
+    console.log(message);
+  }
 }
 
 const job = new Job();
@@ -98,7 +102,8 @@ the record is built. One that returns a promise there raises `ArgumentError`.
 - **State and event names keep the spelling you give them**, because they are stored as data. The
   methods made from them are camelCase: the state `first_gear` gives `isFirstGear()`.
 - **A block or callback gets its object as the first argument.** The event's arguments follow:
-  `(job, ...args) => {}`.
+  `(job, ...args) => {}`. `job` has the type of the class `aasm` is called on. Give an event
+  argument its type yourself: `(job, by: User) => {}`.
 - **An event replaces your own method of the same name**, wherever the class defines it, and logs
   a warning. In Ruby a method defined below the `aasm` block wins. To override `run()`, define it
   in a subclass or assign it to the prototype after the block.

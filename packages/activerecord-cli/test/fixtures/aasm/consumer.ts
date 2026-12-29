@@ -3,7 +3,7 @@ import { Job } from "./job.js";
 import { NightJob } from "./night-job.js";
 import { WrittenJob } from "./written-job.js";
 
-type Generated<T> = Omit<T, keyof Base | "constructor">;
+type Generated<T> = Omit<T, keyof Base | "constructor" | "log">;
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Own<T> = { [K in keyof Generated<T>]: Generated<T>[K] };

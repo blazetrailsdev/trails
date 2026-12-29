@@ -8,15 +8,16 @@ import type { InstanceBase } from "./instance-base.js";
 type AnyFunction = Function; // eslint-disable-line @typescript-eslint/no-unsafe-function-type
 
 /** @noRailsEquivalent PERMANENT */
-export type CallbackFunction = {
-  call(record: object, ...args: unknown[]): unknown;
+export type CallbackFunction<Record_ = object> = {
+  call(record: Record_, ...args: unknown[]): unknown;
 }["call"];
 
 /** @noRailsEquivalent PERMANENT */
 export type CallbackClass = new (...args: never[]) => { call(): unknown };
 
 /** @noRailsEquivalent PERMANENT */
-export type Callback = string | CallbackFunction | CallbackClass | readonly Callback[];
+export type Callback<Record_ = object> =
+  string | CallbackFunction<Record_> | CallbackClass | readonly Callback<Record_>[];
 
 /** @noRailsEquivalent PERMANENT */
 export interface AASMRecord {
@@ -33,7 +34,9 @@ export interface AASMRecord {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type AASMBlock = (aasm: Base) => unknown;
+export type AASMBlock<Record_ extends object = object> = {
+  call(aasm: Base<Record_>): unknown;
+}["call"];
 
 /** @noRailsEquivalent PERMANENT */
 export interface AASMOptions {
@@ -56,31 +59,47 @@ export interface AASMOptions {
 /** @noRailsEquivalent PERMANENT */
 export interface AASMClass extends AnyFunction {
   readonly prototype: object;
-  aasm(name: string, options: AASMOptions, block?: AASMBlock): Base;
-  aasm(name: string, block?: AASMBlock): Base;
-  aasm(options: AASMOptions, block?: AASMBlock): Base;
-  aasm(block?: AASMBlock): Base;
+  aasm<T extends { readonly prototype: object }>(
+    this: T,
+    name: string,
+    options: AASMOptions,
+    block?: AASMBlock<T["prototype"]>,
+  ): Base<T["prototype"]>;
+  aasm<T extends { readonly prototype: object }>(
+    this: T,
+    name: string,
+    block?: AASMBlock<T["prototype"]>,
+  ): Base<T["prototype"]>;
+  aasm<T extends { readonly prototype: object }>(
+    this: T,
+    options: AASMOptions,
+    block?: AASMBlock<T["prototype"]>,
+  ): Base<T["prototype"]>;
+  aasm<T extends { readonly prototype: object }>(
+    this: T,
+    block?: AASMBlock<T["prototype"]>,
+  ): Base<T["prototype"]>;
 }
 
 /** @noRailsEquivalent PERMANENT */
-export interface StateOptions {
+export interface StateOptions<Record_ = object> {
   initial?: boolean;
   display?: string;
-  beforeEnter?: Callback;
-  enter?: Callback;
-  afterEnter?: Callback;
-  beforeExit?: Callback;
-  exit?: Callback;
-  afterExit?: Callback;
+  beforeEnter?: Callback<Record_>;
+  enter?: Callback<Record_>;
+  afterEnter?: Callback<Record_>;
+  beforeExit?: Callback<Record_>;
+  exit?: Callback<Record_>;
+  afterExit?: Callback<Record_>;
   [option: string]: unknown;
 }
 
 /** @noRailsEquivalent PERMANENT */
-export interface GuardOptions {
-  guard?: Callback;
-  guards?: Callback;
-  if?: Callback;
-  unless?: Callback;
+export interface GuardOptions<Record_ = object> {
+  guard?: Callback<Record_>;
+  guards?: Callback<Record_>;
+  if?: Callback<Record_>;
+  unless?: Callback<Record_>;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -96,29 +115,40 @@ export type EventCallbackName =
   | "success";
 
 /** @noRailsEquivalent PERMANENT */
-export interface EventOptions extends GuardOptions, Partial<Record<EventCallbackName, Callback>> {
+export interface EventOptions<Record_ = object>
+  extends GuardOptions<Record_>, Partial<Record<EventCallbackName, Callback<Record_>>> {
   bindingEvent?: string;
   [option: string]: unknown;
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type EventBlock = (event: Dsl<Event, EventCallbackName>) => unknown;
+export type EventDsl<Record_> = Dsl<Omit<Event, "transitions">, EventCallbackName, Record_> & {
+  transitions(
+    definitions?: TransitionOptions<Record_> | null,
+    block?: TransitionBlock<Record_> | null,
+  ): ReturnType<Event["transitions"]>;
+};
+
+/** @noRailsEquivalent PERMANENT */
+export type EventBlock<Record_ = object> = { call(event: EventDsl<Record_>): unknown }["call"];
 
 /** @noRailsEquivalent PERMANENT */
 export type TransitionCallbackName = "onTransition" | "guard" | "after" | "success";
 
 /** @noRailsEquivalent PERMANENT */
-export interface TransitionOptions extends GuardOptions {
+export interface TransitionOptions<Record_ = object> extends GuardOptions<Record_> {
   from?: string | readonly string[] | null;
   to?: string | readonly string[] | null;
-  after?: Callback;
-  success?: Callback;
-  onTransition?: Callback;
+  after?: Callback<Record_>;
+  success?: Callback<Record_>;
+  onTransition?: Callback<Record_>;
   [option: string]: unknown;
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type TransitionBlock = (transition: Dsl<Transition, TransitionCallbackName>) => unknown;
+export type TransitionBlock<Record_ = object> = {
+  call(transition: Dsl<Transition, TransitionCallbackName, Record_>): unknown;
+}["call"];
 
 /** @noRailsEquivalent PERMANENT */
-export type InitialState = string | { call(record: object): string }["call"];
+export type InitialState<Record_ = object> = string | { call(record: Record_): string }["call"];

@@ -31,4 +31,6 @@ export class Job extends Base {
       });
     });
   }
+
+  log(_message: string): void {}
 }

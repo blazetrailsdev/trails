@@ -125,3 +125,73 @@ describe("AASMMethods", () => {
     expect(new Note().maySignOff()).toBeInstanceOf(Promise);
   });
 });
+
+describe("a callback's record", () => {
+  class Job {
+    declare static aasm: AASMClass["aasm"];
+    declare aasm: AASM["aasm"];
+    log: string[] = [];
+
+    note(entry: string): boolean {
+      this.log.push(entry);
+      return true;
+    }
+
+    static {
+      include(this, AASM);
+      this.aasm((aasm) => {
+        aasm.initialState((job) => (job.note("initial") ? "sleeping" : "running"));
+        aasm.state("sleeping", { exit: (job) => job.note("exit") });
+        aasm.state("running", { enter: [(job) => job.note("enter")] });
+        aasm.beforeAllEvents((job) => job.note("before all"));
+        aasm.event("run", { guard: (job) => job.note("event guard") }, (event) => {
+          event.before((job, by: string) => job.note(`before by ${by}`));
+          event.transitions({ from: "sleeping", to: "running", guard: (job) => job.note("guard") });
+        });
+        aasm.event("rest", (event) => {
+          event.transitions({ from: "running", to: "sleeping" }, (transition) => {
+            transition.after((job) => job.note("after"));
+          });
+        });
+      });
+    }
+  }
+
+  class NightJob extends Job {
+    readonly shift = "night";
+
+    static {
+      this.aasm((aasm) => {
+        aasm.event("stop", (event) => {
+          event.before((job) => job.note(job.shift));
+          // @ts-expect-error -- NightJob has no such method
+          event.after((job) => job.missing?.());
+          event.transitions({ from: "sleeping", to: "running" });
+        });
+      });
+    }
+  }
+
+  it("has the type of the class aasm is called on", async () => {
+    const job = new Job();
+    expect(await job.aasm().fire("run", "Ada")).toBe(true);
+    expect(await job.aasm().fire("rest")).toBe(true);
+    expect(job.log).toEqual([
+      "initial",
+      "before all",
+      "before by Ada",
+      "event guard",
+      "guard",
+      "exit",
+      "enter",
+      "before all",
+      "after",
+    ]);
+  });
+
+  it("is the subclass in a subclass's block", async () => {
+    const job = new NightJob();
+    await job.aasm().fire("stop");
+    expect(job.log).toContain("night");
+  });
+});

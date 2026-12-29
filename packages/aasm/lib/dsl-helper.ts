@@ -41,8 +41,9 @@ export class Proxy {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type Dsl<Source, Keys extends string> = Source &
-  Record<Keys, (...callbacks: Callback[]) => Callback[]>;
+export type Dsl<Source, Keys extends string, Record_ = object> = Source & {
+  [Key in Keys]: (...callbacks: Callback<Record_>[]) => Callback<Record_>[];
+};
 
 export const DslHelper = {
   Proxy,

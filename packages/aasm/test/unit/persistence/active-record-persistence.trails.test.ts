@@ -21,9 +21,9 @@ class Shift extends Record {
     include(this, AASM);
     this.aasm({ column: "status", requiresLock: true }, (aasm) => {
       aasm.state("sleeping", { initial: true });
-      aasm.state("running", { beforeEnter: (shift: Shift) => shift.during?.() });
-      aasm.event("run", { afterCommit: (shift: Shift) => shift.log.push("committed") }, (event) => {
-        event.beforeTransaction((shift: Shift) => shift.beforehand?.());
+      aasm.state("running", { beforeEnter: (shift) => shift.during?.() });
+      aasm.event("run", { afterCommit: (shift) => shift.log.push("committed") }, (event) => {
+        event.beforeTransaction((shift) => shift.beforehand?.());
         event.transitions({ from: "sleeping", to: "running" });
       });
     });
