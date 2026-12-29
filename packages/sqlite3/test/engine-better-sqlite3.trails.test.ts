@@ -93,6 +93,21 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     await db.close();
   });
 
+  it("keys hash rows by current column names after another connection changes the schema", async () => {
+    const [db, path] = open("hash");
+    const other = new SQLite3.Database(path, { engine });
+    await db.executeBatch2("CREATE TABLE t (a, b); INSERT INTO t VALUES (1, 2)");
+    db.resultsAsHash = true;
+    const read = () => db.execute("SELECT * FROM t");
+    for (let i = 0; i < 4; i++) expect(await read()).toEqual([{ a: 1, b: 2 }]);
+    await other.execute("ALTER TABLE t RENAME COLUMN a TO z");
+    for (let i = 0; i < 4; i++) expect(await read()).toEqual([{ z: 1, b: 2 }]);
+    await other.execute("ALTER TABLE t ADD COLUMN c DEFAULT 3");
+    for (let i = 0; i < 4; i++) expect(await read()).toEqual([{ z: 1, b: 2, c: 3 }]);
+    await other.close();
+    await db.close();
+  });
+
   it("reads current column names after a schema change is rolled back", async () => {
     const [db] = open(":memory:");
     await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");

@@ -353,6 +353,7 @@ function prepareStatement(
                 if (!KEEPS_SCHEMA.test(entry.verb)) poolClear(pool);
                 try {
                   const first = started.next();
+                  if (entry.pooled) entry.columns = null;
                   rows = started;
                   return first;
                 } catch (e) {
