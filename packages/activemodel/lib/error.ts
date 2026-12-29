@@ -345,8 +345,8 @@ export class Error {
       if (key === "options" && value instanceof Map) {
         const options: Record<string, unknown> = {};
         for (const [name, option] of value) {
-          options[rbObjAsString(name)] =
-            name === "message" && typeof option === "symbol" ? toSym(option) : option;
+          const key = rbObjAsString(name);
+          options[key] = key === "message" && typeof option === "symbol" ? toSym(option) : option;
         }
         rbObjIvarSet(this, "@options", options);
       } else {

@@ -1,5 +1,5 @@
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { rbObjIvarSet, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
 import { ActiveSupportJSON } from "@blazetrails/activesupport";
 import { Psych } from "@blazetrails/ruby-compat/psych";
@@ -805,5 +805,28 @@ describe("Errors read as data", () => {
     expect(String.fromCharCode(...Marshal.dump(errors.objects[0]))).toContain(
       ":\x0f@attribute:\tname",
     );
+  });
+
+  it.each([
+    [
+      "YAML",
+      () =>
+        Psych.unsafeLoad(
+          "--- !ruby/object:ActiveModel::Error\nbase:\nattribute: :name\ntype: :invalid\nraw_type: :invalid\noptions:\n  :message: :too_long\n  :count: 5\n",
+        ),
+    ],
+    [
+      "Marshal",
+      () =>
+        Marshal.load(
+          "\x04\bo:\x17ActiveModel::Error\n:\n@base0:\x0f@attribute:\tname:\n@type:\finvalid:\x0e@raw_type;\n:\r@options{\x07:\fmessage:\rtoo_long:\ncounti\n",
+        ),
+    ],
+  ])("reads the Symbol message of an Error that Ruby dumped as %s", (_format, load) => {
+    const loaded = load() as ActiveModelError;
+    expect(loaded.rawType).toBe(":invalid");
+    expect(loaded.options).toEqual({ message: ":too_long", count: 5 });
+    rbObjIvarSet(loaded, "@base", new Person());
+    expect(loaded.message).toBe("is too long (maximum is 5 characters)");
   });
 });
