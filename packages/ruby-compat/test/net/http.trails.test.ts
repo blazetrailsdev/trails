@@ -1,12 +1,12 @@
 import { createServer, type Server } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
-import { createServer as createNetServer, type Socket as NetSocket } from "node:net";
+import net, { createServer as createNetServer, type Socket as NetSocket } from "node:net";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Errno, SystemCallError } from "../../lib/errno.js";
 import { Hash } from "../../lib/hash.js";
 import { OpenSSL } from "../../lib/openssl.js";
-import { SocketError } from "../../lib/socket.js";
+import { Socket, SocketError, TCPSocket } from "../../lib/socket.js";
 import { HTTPS, URI } from "../../lib/uri.js";
 import { Net } from "../../lib/net/protocol.js";
 import "../../lib/net/http.js";
@@ -397,6 +397,55 @@ describe("Net::HTTP", () => {
     expect((error as Error).message).toBe(
       `Failed to open TCP connection to 127.0.0.1:${port} (Connection refused - connect(2) for "127.0.0.1" port ${port})`,
     );
+  });
+
+  describe("a connection reset between connect(2) and its first read", () => {
+    async function listenAndReset(): Promise<number> {
+      const server = createNetServer();
+      const port = await listen(server);
+      const connect = net.connect;
+      vi.spyOn(net, "connect").mockImplementationOnce(((options: net.NetConnectOpts) => {
+        const io = connect(options);
+        io.once("connectionAttempt", () => process.nextTick(() => server.close()));
+        return io;
+      }) as typeof net.connect);
+      return port;
+    }
+
+    it("is retried by an idempotent request, whose reconnect raises Errno::ECONNREFUSED", async () => {
+      const port = await listenAndReset();
+      await expect(
+        Net.HTTP.start("127.0.0.1", port, {}, (http) => http.get("/health")),
+      ).rejects.toBeInstanceOf(Errno.ECONNREFUSED);
+    });
+
+    it("raises Errno::ECONNRESET from a POST, which is not retried", async () => {
+      const port = await listenAndReset();
+      await expect(
+        Net.HTTP.start("127.0.0.1", port, {}, (http) => http.post("/", "")),
+      ).rejects.toBeInstanceOf(Errno.ECONNRESET);
+    });
+
+    it("fails the TLS handshake", async () => {
+      const port = await listenAndReset();
+      const error = await Net.HTTP.start("127.0.0.1", port, { useSsl: true }, () => null).catch(
+        (e: unknown) => e,
+      );
+      expect((error as Error).message).toContain("ECONNRESET");
+      expect((error as Error).message).not.toContain("Failed to open TCP connection");
+    });
+
+    it("leaves TCPSocket.open and Socket.tcp with an open socket", async () => {
+      const socket = await TCPSocket.open("127.0.0.1", await listenAndReset());
+      expect(socket.isClosed()).toBe(false);
+      socket.close();
+
+      const sock = await Socket.tcp("127.0.0.1", await listenAndReset());
+      expect(sock.isClosed()).toBe(false);
+      expect(await sock.waitReadable(1)).toBe(sock);
+      expect(() => sock.writeNonblock("x")).toThrow(Errno.ECONNRESET);
+      sock.close();
+    });
   });
 
   it("raises SocketError when the host does not resolve", async () => {

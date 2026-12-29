@@ -60,6 +60,10 @@ export class BasicSocket extends IO {
     this._socket = socket;
     this._bind("on");
     socket.resume();
+    if (socket.errored != null) {
+      this._onError(socket.errored);
+      this._onClose();
+    }
   }
 
   private _bind(on: "on" | "removeListener"): void {
@@ -281,6 +285,7 @@ export class BasicSocket extends IO {
     if (adapter.startTls === undefined) {
       throw new NotImplementedError("the HTTP adapter has no TLS");
     }
+    if (this._hostError !== null) throw this._hostError;
     this._bind("removeListener");
     const { io, secure } = adapter.startTls(this._socket, options);
     this._socket = io;

@@ -34,6 +34,7 @@ export interface HttpSocket {
   readonly writableEnded: boolean;
   readonly writableLength: number;
   readonly writableHighWaterMark: number;
+  readonly errored?: Error | null | undefined;
   write(chunk: string | Uint8Array): unknown;
   end(chunk?: string | Uint8Array): unknown;
   destroy(): unknown;
@@ -192,6 +193,7 @@ type NodeSocket = {
   write(chunk: Uint8Array): boolean;
   destroy(): unknown;
   readonly destroyed: boolean;
+  readonly errored?: Error | null | undefined;
   readonly remoteAddress?: string | undefined;
   readonly remotePort?: number | undefined;
   readonly remoteFamily?: string | undefined;
@@ -262,6 +264,7 @@ class _NodeClientSocket implements HttpClientSocket {
     private io: NodeSocket,
     private readonly tls: NodeNet,
   ) {
+    this.error = io.errored ?? null;
     this.bind("on");
   }
 
@@ -293,6 +296,7 @@ class _NodeClientSocket implements HttpClientSocket {
   }
 
   async startSsl(options: HttpSslOptions): Promise<void> {
+    if (this.error !== null) throw this.error;
     this.bind("removeListener");
     const started = _nodeStartTls(this.tls, this.io, options);
     this.io = started.io;
@@ -430,6 +434,14 @@ function _nodeStartTls(
   return { io, secure };
 }
 
+/**
+ * `connect(2)` answers a refusal with `ECONNREFUSED`, so an `ECONNRESET` Node
+ * reports for it is a connection reset after it was established
+ * (`vendor/ruby/v3.3.11/ext/socket/init.c:577-606` `rsock_connect`): the socket is
+ * answered with the reset pending in `errored`, for its first read or write.
+ *
+ * @noRailsEquivalent PERMANENT
+ */
 function _nodeConnectSocket(
   net: Pick<NodeNet, "connect">,
   options: HttpConnectSocketOptions,
@@ -455,7 +467,8 @@ function _nodeConnectSocket(
     }
     const onError = (e?: Error): void => {
       clearTimeout(timer);
-      reject(e!);
+      if ((io.errored as { code?: unknown } | null | undefined)?.code === "ECONNRESET") resolve(io);
+      else reject(e!);
     };
     io.once("error", onError);
     io.once("connect", () => {
