@@ -108,7 +108,6 @@ function open(i) {
   return ws;
 }
 
-// Timestamps each message's PUBLISH as another subscriber of Redis sees it.
 async function watchPublishes() {
   if (env.BENCH_CABLE_BACKEND !== "redis" || !env.REDIS_PORT) return null;
   const stream = JSON.parse(Buffer.from(streams.roomMessages.split("--")[0], "base64").toString());
