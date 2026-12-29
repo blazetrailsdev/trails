@@ -20,6 +20,12 @@ export class Account extends Base {
   declare isSavedChangeToUi_color: () => boolean;
   declare savedChangeToUi_color: () => [unknown, unknown] | null;
   declare ui_colorBeforeLastSave: () => unknown;
+  declare _bareChanged: () => boolean;
+  declare _bareChange: () => [unknown, unknown] | null;
+  declare _bareWas: () => unknown;
+  declare isSavedChangeTo_bare: () => boolean;
+  declare savedChangeTo_bare: () => [unknown, unknown] | null;
+  declare _bareBeforeLastSave: () => unknown;
   declare static entryableTypes: string[];
   declare entryableClass: typeof import("@blazetrails/activerecord").Base;
   declare entryableName: String & { readonly [query: `is${string}`]: () => boolean };
@@ -44,6 +50,7 @@ export class Account extends Base {
     this.hasSecureToken("auth_token");
     this.store("options", { accessors: ["theme"], suffix: true });
     this.storeAccessor("settings", ["color"], { prefix: "ui" });
+    this.storeAccessor("settings", ["bare"], { prefix: "" });
     this.delegatedType("entryable", {
       types: ["Message", "Access::NoticeMessage"],
       primaryKey: "uuid",
@@ -75,6 +82,8 @@ export interface Account {
   set theme_options(value: unknown);
   get ui_color(): unknown;
   set ui_color(value: unknown);
+  get _bare(): unknown;
+  set _bare(value: unknown);
   get entryable(): import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('entryable') in the controller, typed Preloaded<Account, 'entryable'>">;
   set entryable(value: import("@blazetrails/activerecord").Base | null);
   get target(): import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('target') in the controller, typed Preloaded<Account, 'target'>">;

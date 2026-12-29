@@ -5,6 +5,7 @@ export class Account extends Base {
     this.hasSecureToken("auth_token");
     this.store("options", { accessors: ["theme"], suffix: true });
     this.storeAccessor("settings", ["color"], { prefix: "ui" });
+    this.storeAccessor("settings", ["bare"], { prefix: "" });
     this.delegatedType("entryable", {
       types: ["Message", "Access::NoticeMessage"],
       primaryKey: "uuid",

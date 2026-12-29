@@ -600,18 +600,17 @@ function readAccessors(
   options: ts.Expression | undefined,
 ): StoreAccessorCall | null {
   if (!storeArg || !ts.isStringLiteralLikeNode(storeArg)) return null;
-  const affix = (key: string): string | null => {
+  const affix = (key: string, wrap: (name: string) => string): string | null => {
     const value = propertyValue(options, key);
-    if (value?.kind === ts.SyntaxKind.TrueKeyword) return storeArg.text;
+    if (value?.kind === ts.SyntaxKind.TrueKeyword) return wrap(storeArg.text);
     const name = readNameOption(options, key);
-    return name === false ? null : (name ?? "");
+    if (name === false) return null;
+    return name == null ? "" : wrap(name);
   };
-  const prefix = affix("prefix");
-  const suffix = affix("suffix");
+  const prefix = affix("prefix", (name) => `${name}_`);
+  const suffix = affix("suffix", (name) => `_${name}`);
   if (prefix === null || suffix === null) return null;
-  const accessors = readStringLiterals(keys).map((key) =>
-    [prefix, key, suffix].filter((part) => part !== "").join("_"),
-  );
+  const accessors = readStringLiterals(keys).map((key) => `${prefix}${key}${suffix}`);
   return { kind: "storeAccessor", accessors };
 }
 
