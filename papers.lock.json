@@ -1007,7 +1007,8 @@
         "@blazetrails/omniauth",
         "@blazetrails/rack",
         "@blazetrails/ruby-compat",
-        "@node-saml/node-saml@5.2.0"
+        "@node-saml/node-saml@5.2.0",
+        "xml-encryption@3.1.0"
       ],
       "upstreams": [
         "omniauth-saml@v2.2.5",

@@ -39,7 +39,8 @@
     "@blazetrails/omniauth": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
-    "@node-saml/node-saml": "5.2.0"
+    "@node-saml/node-saml": "5.2.0",
+    "xml-encryption": "3.1.0"
   },
   "devDependencies": {
     "@blazetrails/rack-session": "workspace:*",
@@ -47,8 +48,7 @@
     "@blazetrails/vitest-matchers": "workspace:*",
     "@types/node": "26.6.12",
     "@types/xml-encryption": "1.2.4",
-    "xml-crypto": "6.4.0",
-    "xml-encryption": "3.1.0"
+    "xml-crypto": "6.4.0"
   },
   "engines": {
     "node": ">=26"

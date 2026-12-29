@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ArgumentError, encode } from "@blazetrails/ruby-compat";
-import { HTML4, HTML5, XML } from "../../lib/index.js";
+import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { HTML4, HTML5, SaveOptions, XML } from "../../lib/index.js";
 
 describe("HTML4::Document", () => {
   it.each([null, "ISO-8859-1"])("parses a fragment in the document's encoding, %s", (encoding) => {
@@ -19,6 +20,26 @@ describe("HTML4::Document", () => {
 });
 
 describe("Nokogiri::HTML4::Document (trails)", () => {
+  it.each([
+    [`<a href='  <!--" x>-->y'>f</a>`, `<a href='&lt;!--"%20x&gt;--&gt;y'>f</a>`],
+    [`<a name="q u'&quot;">f</a>`, `<a name="q%20u'&quot;">f</a>`],
+    [`<div name='a"b&amp;c<d>'>f</div>`, `<div name='a"b&amp;c&lt;d&gt;'>f</div>`],
+    [`<div name="a'b&quot;c">f</div>`, `<div name="a'b&quot;c">f</div>`],
+  ])("serializes the attribute in %s as libxml2 2.13 does", (html, expected) => {
+    expect(HTML4.fragment(html).toHtml()).toBe(expected);
+  });
+
+  it("writes a non-ASCII attribute of an XML document by the document's encoding", () => {
+    const doc = XML.Document.parse("<a href='é' title='é'/>");
+    expect(doc.root!.toHtml()).toBe('<a href="&#xE9;" title="&#xE9;"></a>');
+    expect(doc.root!.toHtml({ encoding: "UTF-8" })).toBe('<a href="%C3%A9" title="é"></a>');
+    expect(doc.root!.attribute("title")!.toHtml()).toBe(' title="&#xE9;"');
+
+    const io = new StringIO<string | Uint8Array>("");
+    doc.root!.writeTo(io, { encoding: "HTML", saveWith: SaveOptions.DEFAULT_HTML });
+    expect(io.string()).toBe('<a href="%C3%A9" title="&eacute;"></a>');
+  });
+
   it("is an HTML document between XML::Document and HTML5::Document", () => {
     const doc = new HTML4.Document("http://example.com/x.dtd", "-//X//DTD X//EN");
     expect(doc).toBeInstanceOf(XML.Document);

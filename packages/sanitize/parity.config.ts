@@ -1,10 +1,7 @@
 import type { PackageParityConfig } from "../parity/lib/config.js";
 
-const FILES: [string, string[]][] = [["sanitize-malicious-html-tests", ["test_malicious_html.rb"]]];
-
 export default {
   sources: [{ name: "sanitize", version: "v7.0.4" }],
   units: [{ name: "sanitize", tsRoot: "packages/sanitize/lib", testRoot: "packages/sanitize/test/", privates: true, extraSurface: "rowless", classPathSeats: true }],
   exempt: { paramNames: "CONVERGEABLE param-names-enroll-all", inlinedFromBucket: "CONVERGEABLE inlined-from-bucket-enroll-all", testGates: "CONVERGEABLE test-gates-enroll-all" },
-  unportedFiles: FILES.flatMap(([story, files]) => files.map((file) => ({ ...(file.startsWith("test_") ? { testFile: file } : { pattern: file }), package: "sanitize", reason: `CONVERGEABLE ${story}` }))),
 } satisfies PackageParityConfig;

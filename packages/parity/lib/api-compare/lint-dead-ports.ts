@@ -10,7 +10,8 @@
  *   - `unreadPrivate`: a class or module member under the name of a method Ruby makes
  *     private that no package's source reads as a property off any receiver, spells
  *     in a string, builds in a template or a `+`, or assigns where it is a setter, and
- *     that no `.tt` or `.tse` names, nor its own file bare where it is a module's.
+ *     that no `.tt` or `.tse` names, nor its own file bare where it is a module's. A
+ *     method the Ruby runtime calls itself is reached ({@link RUNTIME_CALLED}).
  *   - `dualSpelling`: a class spells a Ruby method unlike itself or an ancestor
  *     (`indexNameExists` under `isIndexNameExists`, trails#5752).
  *
@@ -69,6 +70,31 @@ const CORE_CLASSES: ReadonlySet<string> = new Set([
   ...["Numeric", "Integer", "Float", "Rational", "Complex", "NilClass", "TrueClass", "FalseClass"],
   ...["Time", "Date", "DateTime", "IO", "File", "Pathname", "Exception", "Thread"],
 ]);
+
+/**
+ * The hooks and conversions Ruby calls itself, private or not, by the spelling
+ * `@blazetrails/ruby-compat` or JS calls in its place. No source need read one, and a
+ * repository that installs ruby-compat does not scan the reader it has. The conversions
+ * are those of `conv_method_names` (`vendor/ruby/v3.3.11/object.c:3059`), `to_path` and
+ * `coerce`, less `to_proc`, which nothing calls. Ruby also calls ordinary names
+ * (`size`, `close`, `message`): those are left out, as a dead port may hold one.
+ *
+ * Not `HOOK_DEFINITION_NAMES`, which has no `initialize_copy` family and holds
+ * `included`, `extended` and `inherited`: those port as symbol-keyed members, and
+ * nothing calls one of the plain name.
+ */
+const RUNTIME_CALLED: ReadonlySet<string> = new Set([
+  ...["methodMissing", "respondToMissing", "isRespondTo"],
+  ...["initializeCopy", "initializeDup", "initializeClone"],
+  ...["marshalDump", "marshalLoad", "_dump", "_load"],
+  ...["appendFeatures", "prependFeatures", "constMissing"],
+  ...["toInt", "toAry", "toString", "toSym", "toHash", "toIo", "toA", "toI", "toF", "toR"],
+  ...["toPath", "coerce"],
+]);
+
+/** An `_` is also trails' prefix for a private name: `_load` is a hook only as Ruby's `_load`. */
+const isRuntimeCalled = (name: string, ruby: string): boolean =>
+  RUNTIME_CALLED.has(name) && (!name.startsWith("_") || name === ruby);
 
 function rubyMethods(ruby: PackageInfo, pkg: string) {
   const owners = [...Object.entries(ruby.classes), ...Object.entries(ruby.modules)];
@@ -193,7 +219,8 @@ export function memberReach(facts: Iterable<FileFacts>, templates: readonly stri
 
 /**
  * The members of `info` in `pkg` under a name Ruby makes private that nothing reaches,
- * one its own file declares as a function aside, or a module's that its file names bare.
+ * one its own file declares as a function aside, a module's that its file names bare,
+ * or one of {@link RUNTIME_CALLED}.
  */
 export function unreadPrivates(
   info: PackageInfo,
@@ -219,6 +246,7 @@ export function unreadPrivates(
         members.flatMap((m): Finding[] => {
           const ruby = names?.get(m.name);
           if (!ruby?.hidden || m.name === "constructor" || bare.has(m.name)) return [];
+          if (isRuntimeCalled(m.name, ruby.name)) return [];
           if (m.bodyless || m.declaredIn !== undefined) return [];
           if (reached(m.name, ruby.name, own?.setters.has(m.name) ?? false)) return [];
           const at = site(seat)({ key: `${pkg}:${key}`, name: m.name, line: m.line });
