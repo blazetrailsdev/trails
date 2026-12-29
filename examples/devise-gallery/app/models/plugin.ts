@@ -153,7 +153,7 @@ const PLUGINS = [
     adds: "Signing in with a company's SAML 2.0 identity provider.",
     page: "SAML setup",
     setup: "saml",
-    more: ["saml-callbacks-controller"],
+    more: ["saml-callbacks-controller", "saml-sessions-controller"],
   },
   {
     name: "devise-two-factor",

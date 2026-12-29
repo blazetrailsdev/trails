@@ -38,7 +38,9 @@
     </li>
     <li>
       Add the <code>saml()</code> method below to the callbacks controller, and <code>"saml"</code> to
-      its <code>skipForgeryProtection</code>.
+      its <code>skipForgeryProtection</code>. It calls <code>refuse()</code>, also below. This app's
+      controller has a <code>refuse()</code> already, which always says "Developer", so there pass the
+      provider's name to it.
     </li>
   </ol>
 
@@ -85,11 +87,15 @@
       <code>https://your-app.example/users/auth/saml/slo</code>, and give the provider the metadata again.
     </li>
     <li>
-      After someone who came through SAML signs out, redirect to
-      <code>/users/auth/saml/spslo</code>, from <code>afterSignOutPathFor</code>. It needs <code>saml_uid</code> and
-      <code>saml_session_index</code> from the session. This app's
-      <code>signOutAllScopes = false</code> keeps them. Devise's default clears them, so there a sessions
-      controller has to put them back.
+      Set <code>sloDefaultRelayState</code> to the page to show after a sign-out, such as
+      <code>"/"</code>. Without it, the last redirect has no address.
+    </li>
+    <li>
+      Use the sessions controller below, with <code>sessions: "users/sessions"</code> in
+      <code>deviseFor</code>. Once someone who came through SAML has signed out, it redirects to
+      <code>/users/auth/saml/spslo</code>, which tells the provider. That needs <code>saml_uid</code> and
+      <code>saml_session_index</code> from the session. Devise clears it by default, so the controller
+      puts the two back.
     </li>
     <li>
       Have the provider send its logout by redirect. A post, or a hidden frame, comes without the

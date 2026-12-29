@@ -246,9 +246,9 @@ In each, the callbacks controller finds the account by `auth.uid`, not by the em
 provider's name exactly, underscores included. `test/integration/provider-callbacks.test.ts` checks that by
 running each configuration in `providers/` with OmniAuth's test mode.
 
-The SAML page also shows a callbacks controller, `providers/saml-callbacks-controller.ts`, since its
-method differs from `developer()`: it skips forgery protection, and cannot see who is signed in. The same
-test posts to it without a token.
+The SAML page shows two controllers as well, which the same test runs. `providers/saml-callbacks-controller.ts`
+differs from `developer()`: it skips forgery protection, and cannot see who is signed in.
+`providers/saml-sessions-controller.ts` is for single logout.
 
 To add a page:
 

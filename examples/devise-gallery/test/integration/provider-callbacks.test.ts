@@ -21,6 +21,10 @@ const { OmniauthCallbacksController } =
   await import("../../app/controllers/users/omniauth-callbacks-controller.ts");
 const { OmniauthCallbacksController: SamlCallbacksController } =
   await import("../../providers/saml-callbacks-controller.ts");
+const { SessionsController: SamlSessionsController } =
+  await import("../../providers/saml-sessions-controller.ts");
+const { SessionsController } =
+  await import("@blazetrails/devise/app/controllers/devise/sessions-controller.js");
 const { User } = await import("../../app/models/user.ts");
 const { pageOf } = await import("../test-helpers/page-helper.ts");
 
@@ -90,6 +94,8 @@ describe("SamlCallbackTest", () => {
     OmniAuth.config().testMode = false;
     ActionController.Base.allowForgeryProtection = false;
     useController(OmniauthCallbacksController);
+    constSet(Devise, "SessionsController", SessionsController);
+    Devise.signOutAllScopes = false;
   });
 
   it("signs in from a post without a token, and finds the account by its uid", async () => {
@@ -127,11 +133,46 @@ describe("SamlCallbackTest", () => {
     expect(await User.count()).toBe(1);
   });
 
+  it.each([true, false])(
+    "sends a SAML sign-out on to the provider, with signOutAllScopes %s",
+    async (signOutAllScopes) => {
+      Devise.signOutAllScopes = signOutAllScopes;
+      constSet(Devise, "SessionsController", SamlSessionsController);
+      useController(
+        class extends SamlCallbacksController {
+          override async saml(): Promise<void> {
+            await this.session.set("saml_uid", "1234");
+            await this.session.set("saml_session_index", "5678");
+            await super.saml();
+          }
+        },
+      );
+      await answer("1234", "ada@example.com");
+      ActionController.Base.allowForgeryProtection = false;
+      await t.delete("/users/sign-out");
+      expect(t.response.location).toBe("http://www.example.com/users/auth/saml/spslo");
+      const session = await t.session();
+      expect(await session.get("saml_uid")).toBe("1234");
+      expect(await session.get("saml_session_index")).toBe("5678");
+      expect(await session.get("warden.user.user.key")).toBeUndefined();
+    },
+  );
+
+  it("leaves the sign-out of an account that did not come through SAML alone", async () => {
+    constSet(Devise, "SessionsController", SamlSessionsController);
+    await answer("1234", "ada@example.com");
+    ActionController.Base.allowForgeryProtection = false;
+    await t.delete("/users/sign-out");
+    expect(t.response.location).toBe("http://www.example.com/");
+  });
+
   it("shows a rejected answer's reason, without a token", async () => {
     OmniAuth.config().testMode = false;
     t = new ApplicationIntegrationTest("saml-callback");
     await t.post(CALLBACK);
-    expect(await flash("alert")).toContain("Could not authenticate you from SAML");
+    expect(await flash("alert")).toMatch(
+      /^Could not authenticate you from SAML because "Invalid.ticket"\.$/,
+    );
   });
 
   it("serves the metadata to give the provider", async () => {
