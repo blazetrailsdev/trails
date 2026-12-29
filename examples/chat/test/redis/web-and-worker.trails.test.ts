@@ -158,7 +158,9 @@ describe("WebAndWorkerTest", () => {
       await browser?.close();
       await redis?.close();
     } finally {
-      await Promise.all(["web", "worker"].filter((name) => name in pids).map(stop));
+      await Promise.all(
+        ["web", "worker", "reset-password"].filter((name) => name in pids).map(stop),
+      );
       if (dir) await FileUtils.rmRf(dir);
     }
   });
@@ -211,5 +213,22 @@ describe("WebAndWorkerTest", () => {
     await type(admin, "Still here");
     await admin.click("#composer [name=send]");
     await expect.poll(() => message(admin, "Still here").count()).toBe(1);
+  });
+
+  it("reset-password disconnects the user and exits", async () => {
+    const adminCable = await joinRoom(admin, 3);
+
+    await Process.wait(
+      await start(
+        "reset-password",
+        "script/admin/reset-password",
+        "user1@example.com",
+        "a new secret123456",
+      ),
+    );
+
+    expect(Process.lastStatus!.isSuccess()).toBe(true);
+    expect(await File.readAsync(log("reset-password"))).toContain("Password has been reset\n");
+    await expect.poll(() => adminCable.closed).toBe(true);
   });
 });
