@@ -41,6 +41,8 @@ export interface Finding extends SkeletonRow {
   shape: Shape;
   errorClass: string;
   message: string[];
+  /** Every differing raise of the class, where a receipt explains some but not which. */
+  among?: string[][];
 }
 
 function messageOf(token: string): { errorClass: string; message: string[] } | null {
@@ -112,10 +114,16 @@ export function compareRaises(
     return same ? [] : [{ ...row, shape: "text", errorClass, message }];
   });
   const receipts = receiptCounts(row.missingRailsRaises ?? []);
-  const findings = differing.filter(({ errorClass }) => {
-    const left = receipts.get(errorClass) ?? 0;
-    if (left > 0) receipts.set(errorClass, left - 1);
-    return left === 0;
+  const findings = differing.flatMap((finding): Finding[] => {
+    const { errorClass } = finding;
+    const left = receipts.get(errorClass);
+    if (left === undefined) return [finding];
+    if (left > 0) {
+      receipts.set(errorClass, left - 1);
+      return [];
+    }
+    const among = differing.filter((d) => d.errorClass === errorClass).map((d) => d.message);
+    return [{ ...finding, among }];
   });
   const stale = [...receipts].flatMap(([name, left]) => Array<string>(left).fill(name));
   return {
@@ -124,6 +132,31 @@ export function compareRaises(
     receipted: differing.length - findings.length,
     stale,
   };
+}
+
+/**
+ * The receipts that explain no differing raise in any pair of their declaration: one TS
+ * declaration can port two Ruby methods, and a receipt either pair needs is live.
+ */
+export function staleReceipts(
+  rows: readonly SkeletonRow[],
+  terms: (text: string) => string = TRAILS_TERMS,
+): string[] {
+  const unused = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    if (row.missingRailsRaises === undefined) continue;
+    const owner = row.tsOwner ? `${row.tsOwner}#` : "";
+    const declaration = `${row.package}/${row.tsFile} ${owner}${bodyNameOf(row)}`;
+    const left = receiptCounts(compareRaises(row, terms).stale);
+    const seen = unused.get(declaration) ?? left;
+    unused.set(
+      declaration,
+      new Map([...seen].map(([name, n]) => [name, Math.min(n, left.get(name) ?? 0)])),
+    );
+  }
+  return [...unused].flatMap(([declaration, left]) =>
+    [...left].flatMap(([name, n]) => Array<string>(n).fill(`${declaration}: ${name}`)),
+  );
 }
 
 function countsOf(findings: readonly Finding[]): Record<string, number> {
@@ -142,9 +175,12 @@ const flat = (marks: Record<string, Record<string, number>>): Record<string, num
     ),
   );
 
-const render = (f: Finding): string =>
+export const render = (f: Finding): string =>
   `      ${f.tsFile} ${bodyNameOf(f)} (${f.rubyFile} ${f.rubyName}): ` +
-  `${f.errorClass} ${JSON.stringify(f.message.join(" … "))}`;
+  (f.among === undefined
+    ? `${f.errorClass} ${JSON.stringify(f.message.join(" … "))}`
+    : `a ${f.errorClass} its ${TAG} tags do not cover, one of ` +
+      f.among.map((message) => JSON.stringify(message.join(" … "))).join(", "));
 
 export async function main(argv: string[]): Promise<number> {
   const scope = scopeOf(argv);
@@ -178,16 +214,14 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   const stale = [
-    ...rows.flatMap((row, i) =>
-      results[i].stale.map((name) => `${row.package}/${row.tsFile} ${bodyNameOf(row)}: ${name}`),
-    ),
+    ...staleReceipts(rows),
     ...(artifact.uncomparedRaiseTags ?? [])
       .filter(inScope)
       .map(
         (t) => `${t.package}/${t.tsFile} ${bodyNameOf(t)}: ${t.call} (declaration not compared)`,
       ),
   ];
-  if (stale.length > 0) {
+  if (!argv.includes("--tighten") && stale.length > 0) {
     console.error(
       `${label}: ${stale.length} STALE ${TAG} receipt(s).\n` +
         "Each names a raise the port no longer makes differently. Delete the tag:\n",

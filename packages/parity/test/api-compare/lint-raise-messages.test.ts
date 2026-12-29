@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { compareRaises, termFold } from "../../lib/api-compare/lint-raise-messages.js";
+import {
+  compareRaises,
+  render,
+  staleReceipts,
+  termFold,
+} from "../../lib/api-compare/lint-raise-messages.js";
 
 const row = (ruby: string[], ts: string[], tsHelpers?: Record<string, string[]>) => ({
   package: "activerecord",
@@ -110,5 +115,27 @@ describe("a @missingRailsRaise receipt on a skeleton row", () => {
       receipted: 0,
     });
     expect(receipted(["IOError", "IOError"]).stale).toEqual(["IOError"]);
+  });
+
+  it("names every raise of the class where the tags cover only some", () => {
+    const { findings } = compareRaises({ ...row(ruby, []), missingRailsRaises: ["KeyError"] });
+    expect(findings.map(render)).toEqual([
+      expect.stringMatching(
+        /a KeyError its @missingRailsRaise tags do not cover, one of "a", "b"$/,
+      ),
+      expect.stringMatching(/IOError "c"$/),
+    ]);
+  });
+
+  it("is live where any Ruby method the declaration ports needs it", () => {
+    const missingRailsRaises = ["KeyError"];
+    const differs = { ...row(raise("KeyError", "a"), []), missingRailsRaises };
+    const agrees = { ...row([], []), rubyName: "find_by", missingRailsRaises };
+    expect(staleReceipts([differs, agrees])).toEqual([]);
+    expect(staleReceipts([agrees, differs])).toEqual([]);
+    expect(staleReceipts([agrees, agrees])).toEqual(["activerecord/core.ts find: KeyError"]);
+    expect(staleReceipts([differs, { ...agrees, tsOwner: "Other" }])).toEqual([
+      "activerecord/core.ts Other#find: KeyError",
+    ]);
   });
 });
