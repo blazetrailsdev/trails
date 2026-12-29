@@ -3,7 +3,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { loadModelsPlugin, MODELS_PLUGIN } from "./models-plugins.js";
-import { shimScope, virtualizeTse, type TseScope } from "./plugins/tse.js";
+import { tseLines, tsePosition } from "@blazetrails/tsc-core";
+import { promiseConditionDiagnostics } from "./promise-conditions.js";
+import { shimScope, virtualizeTse, virtualizeTseWithDeltas, type TseScope } from "./plugins/tse.js";
 
 interface PluginCreateInfo {
   languageService: ts.LanguageService;
@@ -103,11 +105,14 @@ export function init(modules: { typescript: typeof ts }): {
         };
       }
 
+      const templateText = (p: string): string | undefined => {
+        const orig = origGetSnapshot(p);
+        return orig !== undefined ? orig.getText(0, orig.getLength()) : readTseSource(p, "utf8");
+      };
+
       host.getScriptSnapshot = (p) => {
         if (!p.endsWith(".tse")) return origGetSnapshot(p);
-        const orig = origGetSnapshot(p);
-        const raw =
-          orig !== undefined ? orig.getText(0, orig.getLength()) : readTseSource(p, "utf8");
+        const raw = templateText(p);
         return raw === undefined
           ? undefined
           : tsLib.ScriptSnapshot.fromString(virtualize(raw, scopeOf(p)));
@@ -144,6 +149,60 @@ export function init(modules: { typescript: typeof ts }): {
                 )
             : member;
       }
+      const templateOffsets = (
+        virtual: ts.SourceFile,
+      ): ((pos: number) => number | undefined) | undefined => {
+        const p = virtual.fileName;
+        const raw = p.endsWith(".tse") ? templateText(p) : undefined;
+        if (raw === undefined) return undefined;
+        let mappings;
+        try {
+          ({ mappings } = virtualizeTseWithDeltas(raw, scopeOf(p)));
+        } catch {
+          return undefined;
+        }
+        const lines = tseLines(mappings);
+        const rawLines = raw.split("\n");
+        return (pos) => {
+          const at = tsePosition(lines, virtual.getLineAndCharacterOfPosition(pos));
+          return (
+            at && rawLines.slice(0, at.line).reduce((sum, l) => sum + l.length + 1, at.character)
+          );
+        };
+      };
+      const atTemplate = <D extends ts.Diagnostic>(diagnostics: D[]): D[] => {
+        const offsets = new Map<ts.SourceFile, ReturnType<typeof templateOffsets>>();
+        const move = <R extends ts.DiagnosticRelatedInformation>(d: R): R => {
+          if (d.file === undefined || d.start === undefined) return d;
+          if (!offsets.has(d.file)) offsets.set(d.file, templateOffsets(d.file));
+          const offset = offsets.get(d.file);
+          const start = offset?.(d.start);
+          if (offset === undefined || start === undefined) return d;
+          const end = offset(d.start + (d.length ?? 0)) ?? start;
+          return { ...d, start, length: Math.max(0, end - start) };
+        };
+        return diagnostics.map((d) => {
+          const moved = move(d);
+          return d.relatedInformation
+            ? { ...moved, relatedInformation: d.relatedInformation.map(move) }
+            : moved;
+        });
+      };
+      proxy.getSyntacticDiagnostics = (p: string) => atTemplate(service.getSyntacticDiagnostics(p));
+      proxy.getSuggestionDiagnostics = (p: string) =>
+        atTemplate(service.getSuggestionDiagnostics(p));
+      proxy.getSemanticDiagnostics = (p: string) => {
+        const found = service.getSemanticDiagnostics(p);
+        const program = p.endsWith(".tse") ? service.getProgram() : undefined;
+        const sourceFile = program?.getSourceFile(p);
+        if (program === undefined || sourceFile === undefined) return atTemplate(found);
+        const conditions = promiseConditionDiagnostics(
+          tsLib,
+          sourceFile,
+          program.getTypeChecker(),
+        ).filter((c) => !found.some((d) => d.code === c.code && d.start === c.start));
+        return atTemplate([...found, ...conditions]);
+      };
       return proxy as unknown as ts.LanguageService;
     },
 

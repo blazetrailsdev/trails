@@ -86,4 +86,18 @@ describe("kernelFloat", () => {
     expect(kernelFloat(3.5)).toBe(3.5);
     expect(kernelFloat(7n)).toBe(7);
   });
+
+  it("answers nil for any error under exception: false", () => {
+    const raising = {
+      toF() {
+        throw new Error("boom");
+      },
+    };
+    for (const val of ["abc", "", "1.", null, undefined, {}, raising]) {
+      expect(kernelFloat(val, { exception: false })).toBeNull();
+    }
+    expect(kernelFloat("1_000", { exception: false })).toBe(1000);
+    expect(kernelFloat(10n, { exception: false })).toBe(10);
+    expect(() => kernelFloat(raising)).toThrow("boom");
+  });
 });

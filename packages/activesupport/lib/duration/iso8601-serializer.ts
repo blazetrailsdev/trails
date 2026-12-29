@@ -1,3 +1,6 @@
+import { numericDiv, numericMul, numericPlus } from "@blazetrails/ruby-compat/numeric";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import type { Duration, DurationParts } from "../duration.js";
 import { SECONDS_PER_DAY, SECONDS_PER_WEEK } from "../duration.js";
 
@@ -17,13 +20,13 @@ export class ISO8601Serializer {
     if (Object.keys(parts).length === 0) return "PT0S";
 
     let output = "P";
-    if ("years" in parts) output += `${parts.years}Y`;
-    if ("months" in parts) output += `${parts.months}M`;
-    if ("days" in parts) output += `${parts.days}D`;
-    if ("weeks" in parts) output += `${parts.weeks}W`;
+    if ("years" in parts) output += `${rbObjAsString(parts.years)}Y`;
+    if ("months" in parts) output += `${rbObjAsString(parts.months)}M`;
+    if ("days" in parts) output += `${rbObjAsString(parts.days)}D`;
+    if ("weeks" in parts) output += `${rbObjAsString(parts.weeks)}W`;
     let time = "";
-    if ("hours" in parts) time += `${parts.hours}H`;
-    if ("minutes" in parts) time += `${parts.minutes}M`;
+    if ("hours" in parts) time += `${rbObjAsString(parts.hours)}H`;
+    if ("minutes" in parts) time += `${rbObjAsString(parts.minutes)}M`;
     if ("seconds" in parts) {
       time += `${this.formatSeconds(parts.seconds as number)}S`;
     }
@@ -38,13 +41,16 @@ export class ISO8601Serializer {
       keyof DurationParts,
       number,
     ][]) {
-      if (v !== 0) parts[k] = (parts[k] ?? 0) + v;
+      if (!rbEqual(v, 0)) parts[k] = numericPlus(parts[k] ?? 0, v) as number;
     }
 
     if (this.isWeekMixedWithDate(parts)) {
       const weeks = parts.weeks as number;
       delete parts.weeks;
-      parts.days = (parts.days ?? 0) + (weeks * SECONDS_PER_WEEK) / SECONDS_PER_DAY;
+      parts.days = numericPlus(
+        parts.days ?? 0,
+        numericDiv(numericMul(weeks, SECONDS_PER_WEEK), SECONDS_PER_DAY),
+      ) as number;
     }
 
     return parts;
@@ -58,7 +64,7 @@ export class ISO8601Serializer {
     if (this.precision != null) {
       return seconds.toFixed(this.precision);
     } else {
-      return String(seconds);
+      return rbObjAsString(seconds);
     }
   }
 }

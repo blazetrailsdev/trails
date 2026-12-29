@@ -14,7 +14,7 @@ import type { Rating } from "./rating.js";
 import type { SpecialPostWithDefaultScope } from "./post.js";
 import { Base } from "../../lib/base.js";
 
-declare module "../../lib/relation.js" {
+declare module "../../lib/index.js" {
   interface RelationScopes<T extends Base> {
     orderedByPostId: ScopeOn<T, Comment | Post>;
     forFirstAuthor: ScopeOn<T, Comment>;

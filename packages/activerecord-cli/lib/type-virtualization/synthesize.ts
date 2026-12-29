@@ -64,6 +64,7 @@ export interface SynthesizedDeclares {
   interfaceLines: string[];
   heritage: string[];
   relationScopeLines: string[];
+  classMethodLines: string[];
 }
 
 export function synthesizeDeclares(
@@ -166,6 +167,12 @@ export function synthesizeDeclares(
   for (const line of renderSchemaColumnDeclares(info, synthesizedInstanceNames, opts)) {
     emit(line);
   }
+  const columns = Object.keys(opts.schemaColumnsByTable?.[tableNameFor(info)] ?? {}).sort();
+  if (columns.length > 0) {
+    const names = `readonly _schemaColumns?: ${literalUnion(columns)} | (string & {});`;
+    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${names}`);
+    else out.push(`${INDENT}declare ${names}`);
+  }
   const pendingAliases = info.calls.filter(
     (c): c is AliasAttributeCall => c.kind === "aliasAttribute",
   );
@@ -204,7 +211,18 @@ export function synthesizeDeclares(
   for (const machine of generated) {
     interfaceLines.push(...stateMachineParameterLines(machine, declaredNames, opts.superName));
   }
-  return { classLines: out, interfaceLines, heritage, relationScopeLines };
+  const classMethodLines = [...info.classMethods].flatMap(([name, declarations]) => {
+    const overloads = declarations.filter((m) => m.body === undefined);
+    return (overloads.length > 0 ? overloads : declarations).flatMap((m) =>
+      renderClassMethod(info, name, m).split("\n"),
+    );
+  });
+  if (classMethodLines.length > 0) {
+    const nominal = `_isA${info.name}`;
+    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${nominal}(): void;`);
+    else out.push(`${INDENT}declare ${nominal}: () => void;`);
+  }
+  return { classLines: out, interfaceLines, heritage, relationScopeLines, classMethodLines };
 }
 
 interface DeclaredStateMachine extends StateMachineCall {
@@ -908,6 +926,85 @@ function renderAttached(info: ClassInfo, call: AttachedCall): RenderedLine[] {
 
 function renderScope(info: ClassInfo, call: ScopeCall): RenderedLine[] {
   return [scopeLine(info, call.name, call.paramsAfterThis)];
+}
+
+function renderClassMethod(info: ClassInfo, name: string, m: ts.MethodDeclaration): string {
+  const text = (node: ts.Node): string => node.getText();
+  const typeParameters = m.typeParameters ?? [];
+  const isThis = (p: ts.ParameterDeclaration): boolean => text(p.name) === "this";
+  const receiver = m.parameters.find(isThis)?.type;
+  const inferred = receiver ? inferTypeParameters(receiver, [...typeParameters]) : undefined;
+  const typeArguments = typeParameters.map((t) => t.name.text).join(", ");
+  const method = isValidIdentifier(name)
+    ? `typeof ${info.name}.${name}${typeArguments && `<${typeArguments}>`}`
+    : `(typeof ${info.name})[${JSON.stringify(name)}]`;
+  const parameters = m.parameters.filter((p) => !isThis(p));
+  const isOptional = (p: ts.ParameterDeclaration): boolean =>
+    Boolean(p.initializer ?? p.questionToken ?? p.dotDotDotToken);
+  const params = parameters.map((p, i) => {
+    const type = p.type ? text(p.type) : `Parameters<${method}>[${i}]`;
+    const param = ts.isIdentifier(p.name) ? p.name.text : `arg${i}`;
+    if (p.dotDotDotToken) return `...${param}: ${type}`;
+    if (!isOptional(p)) return `${param}: ${type}`;
+    return parameters.slice(i).every(isOptional)
+      ? `${param}?: ${type}`
+      : `${param}: ${type} | undefined`;
+  });
+  const generics = typeParameters.map(text);
+  let record = info.name;
+  if (inferred !== undefined && inferred.names.size > 0) {
+    record = "__Record";
+    const model = `typeof ${info.name} & (new (attributes?: any) => __Record) & { prototype: __Record }`;
+    const constraint = (t: ts.TypeParameterDeclaration): string =>
+      t.constraint ? ` extends ${text(t.constraint)}` : "";
+    const [bound, free] = [true, false].map((isBound) =>
+      typeParameters.filter((t) => inferred.names.has(t.name.text) === isBound),
+    );
+    generics.splice(
+      0,
+      generics.length,
+      `__Record extends ${info.name}`,
+      ...bound.map(
+        (t) =>
+          `${t.name.text}${constraint(t)} = (${model}) extends ${inferred.pattern} ? ${t.name.text} : never`,
+      ),
+      ...free.map((t) =>
+        t.defaultType ? text(t) : `${text(t)} = ${t.constraint ? text(t.constraint) : "unknown"}`,
+      ),
+    );
+  }
+  return `${renderDeclaredMemberName(name)}${generics.length > 0 ? `<${generics.join(", ")}>` : ""}(${[`this: { _take?: ${record} | null }`, ...params].join(", ")}): ${m.type ? text(m.type) : `ReturnType<${method}>`};`;
+}
+
+function inferTypeParameters(
+  receiver: ts.TypeNode,
+  typeParameters: readonly ts.TypeParameterDeclaration[],
+): { pattern: string; names: Set<string> } {
+  const names = new Set<string>();
+  const start = receiver.getStart();
+  let pattern = receiver.getText();
+  const edits: { from: number; to: number; text: string }[] = [];
+  const visit = (node: ts.Node): void => {
+    const parameter =
+      ts.isTypeReferenceNode(node) &&
+      typeParameters.find((t) => t.name.text === node.typeName.getText());
+    if (parameter) {
+      names.add(parameter.name.text);
+      const constraint = parameter.constraint ? ` extends ${parameter.constraint.getText()}` : "";
+      edits.push({
+        from: node.getStart() - start,
+        to: node.getEnd() - start,
+        text: `(infer ${parameter.name.text}${constraint})`,
+      });
+    } else {
+      node.forEachChild(visit);
+    }
+  };
+  visit(receiver);
+  for (const { from, to, text } of edits.reverse()) {
+    pattern = pattern.slice(0, from) + text + pattern.slice(to);
+  }
+  return { pattern: `(${pattern})`, names };
 }
 
 function scopeLine(

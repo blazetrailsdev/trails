@@ -20,7 +20,7 @@ import { Pragmas } from "@blazetrails/sqlite3";
 import { BusyException } from "@blazetrails/sqlite3";
 import { Nodes, Visitors } from "@blazetrails/arel";
 import type { AbstractAdapter as DatabaseAdapter } from "./abstract-adapter.js";
-import type { AddReferenceOptions } from "./abstract/schema-definitions.js";
+import type { AddReferenceOptions, RemoveIndexOptions } from "./abstract/schema-definitions.js";
 import type { InsertBuilder } from "../insert-all.js";
 import type { SQLite3Config } from "./pool-config.js";
 import { AbstractAdapter, Version } from "./abstract-adapter.js";
@@ -453,9 +453,8 @@ export class SQLite3Adapter extends AbstractAdapter implements DatabaseAdapter {
 
   async removeIndex(
     tableName: string,
-    columnName?:
-      string | string[] | { name?: string; column?: string | string[]; ifExists?: boolean },
-    options: { name?: string; column?: string | string[]; ifExists?: boolean } = {},
+    columnName?: string | string[] | RemoveIndexOptions,
+    options: RemoveIndexOptions = {},
   ): Promise<unknown> {
     if (arguments.length > 3 || !isPlainObject(options)) {
       // eslint-disable-next-line prefer-rest-params

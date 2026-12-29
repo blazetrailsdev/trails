@@ -1,4 +1,5 @@
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
+import { numericAbs, toI } from "@blazetrails/ruby-compat/numeric";
 import { NumberConverter } from "./number-converter.js";
 import { NumberToRoundedConverter } from "./number-to-rounded-converter.js";
 import type { NumberToHumanSizeOptions } from "../number-helper.js";
@@ -59,7 +60,7 @@ export class NumberToHumanSizeConverter extends NumberConverter<NumberToHumanSiz
   }
 
   private smallerThanBase(): boolean {
-    return Math.abs(Math.trunc(this.number as number)) < this.base();
+    return (numericAbs(toI(this.number)) as number) < this.base();
   }
 
   private base(): number {

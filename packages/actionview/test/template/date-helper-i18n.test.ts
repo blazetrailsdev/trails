@@ -151,7 +151,7 @@ describe("DateHelperDistanceOfTimeInWordsI18nTests", () => {
       ["less_than_x_minutes", { scope: "datetime.distance_in_words", count: 1, locale: "ru" }],
       {},
       () => {
-        timeAgoInWords(Time.now().minus(15) as Time, { locale: "ru" });
+        timeAgoInWords(Time.now().minus(15), { locale: "ru" });
       },
     );
   });

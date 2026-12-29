@@ -140,6 +140,7 @@ import type {
   ForeignKeyLookupOptions,
   RemoveForeignKeyOptions,
   AddIndexOptions,
+  RemoveIndexOptions,
   ColumnType,
   ColumnOptions,
   IdHashOptions,
@@ -369,9 +370,8 @@ export interface AbstractAdapter<RawResult = unknown>
   ): Promise<Map<string, string>>;
   removeIndex(
     tableName: string,
-    columnName?:
-      string | string[] | { column?: string | string[]; name?: string; ifExists?: boolean } | null,
-    options?: { column?: string | string[]; name?: string; ifExists?: boolean },
+    columnName?: string | string[] | RemoveIndexOptions | null,
+    options?: RemoveIndexOptions,
   ): Promise<unknown>;
   renameIndex(tableName: string, oldName: string, newName: string): Promise<void>;
   enableIndex(tableName: string, indexName: string): Promise<unknown>;
@@ -390,15 +390,7 @@ export interface AbstractAdapter<RawResult = unknown>
   indexExists(
     tableName: string,
     columnName: string | string[] | null | undefined,
-    options?: {
-      column?: string | string[];
-      name?: string;
-      unique?: boolean;
-      valid?: boolean;
-      include?: string | string[];
-      nullsNotDistinct?: boolean;
-      [key: string]: unknown;
-    },
+    options?: RemoveIndexOptions,
   ): Promise<boolean>;
   indexNameExists(
     tableName: string,

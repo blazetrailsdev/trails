@@ -6,6 +6,7 @@ import { NumberConverter } from "./number-converter.js";
 import { NumberToRoundedConverter } from "./number-to-rounded-converter.js";
 import { RoundingHelper } from "./rounding-helper.js";
 import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
+import { numericFloor } from "@blazetrails/ruby-compat/numeric";
 import { I18n } from "../i18n.js";
 import type { NumberToHumanOptions } from "../number-helper.js";
 
@@ -84,7 +85,7 @@ export class NumberToHumanConverter extends NumberConverter<NumberToHumanOptions
 
   private calculateExponent(units: Record<string, string> | string | undefined): number {
     const exponent =
-      this.number !== 0 ? Math.floor(Math.log10(Math.abs(this.number as number))) : 0;
+      this.number !== 0 ? numericFloor(Math.log10(Math.abs(this.number as number))) : 0;
     return this.unitExponents(units).find((e) => exponent >= e) ?? 0;
   }
 

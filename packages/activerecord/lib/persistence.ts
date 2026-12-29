@@ -1,3 +1,4 @@
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 import { isPlainObject } from "@blazetrails/activesupport";
 import {
   type CounterCacheTouchOption,
@@ -426,16 +427,20 @@ interface ToggleBangRecord extends AttributeIO {
   updateAttribute(name: string, value: unknown): Promise<boolean | undefined>;
 }
 
-export function increment<T extends AttributeIO>(this: T, attribute: string, by: number = 1): T {
+export function increment<T extends AttributeIO>(
+  this: T,
+  attribute: string,
+  by: number | Float = 1,
+): T {
   if (!rtest(this.get(attribute))) this.set(attribute, 0);
-  this.set(attribute, (this.get(attribute) as number) + by);
+  this.set(attribute, (this.get(attribute) as number) + by.valueOf());
   return this;
 }
 
-export function decrement<T extends AttributeIO & { increment(a: string, b?: number): T }>(
+export function decrement<T extends AttributeIO & { increment(a: string, b?: number | Float): T }>(
   this: T,
   attribute: string,
-  by: number = 1,
+  by: number | Float = 1,
 ): T {
   return this.increment(attribute, -by);
 }
@@ -446,9 +451,9 @@ export function toggle<T extends AttributeIO>(this: T, attribute: string): T {
 }
 
 export async function incrementBang<T extends CounterBangRecord>(
-  this: T & { increment(attribute: string, by?: number): T },
+  this: T & { increment(attribute: string, by?: number | Float): T },
   attribute: string,
-  by: number | { touch?: TouchOption } = 1,
+  by: number | Float | { touch?: TouchOption } = 1,
   options: { touch?: TouchOption } = {},
 ) {
   if (isPlainObject(by)) [options, by] = [by, 1];
@@ -469,12 +474,12 @@ export async function incrementBang<T extends CounterBangRecord>(
 
 export async function decrementBang<
   T extends CounterBangRecord & {
-    incrementBang(a: string, b?: number, o?: { touch?: TouchOption }): Promise<T>;
+    incrementBang(a: string, b?: number | Float, o?: { touch?: TouchOption }): Promise<T>;
   },
 >(
   this: T,
   attribute: string,
-  by: number | { touch?: TouchOption } = 1,
+  by: number | Float | { touch?: TouchOption } = 1,
   options: { touch?: TouchOption } = {},
 ): Promise<T> {
   if (isPlainObject(by)) [options, by] = [by, 1];

@@ -44,6 +44,27 @@ export class HooksController {
     this.head(":ok");
   }
 
+  control(): void {
+    if (params.get("name") === "") return this.head(":bad_request");
+    params.require("token");
+    void this.request.rawPost;
+    this.head(":ok");
+  }
+
+  merge(): void {
+    const event = JSON.parse(this.request.rawPost as string) as WebhookEvent & { q: string };
+    params.get("q");
+    params.get("name");
+    this.head(":created", { location: `/hooks/${event.id}` });
+  }
+
+  refused(): void {
+    if (params.get("name") === "") return this.render({ json: { error: "name" } });
+    if (params.get("email") === "") return this.render({ json: { error: "email" } });
+    if (params.get("title") === "") return this.render({ json: { count: 1 } });
+    this.render({ json: { error: "other" } });
+  }
+
   local(): void {
     const payload = this.request.rawPost as string;
     const event = JSON.parse(payload) as WebhookEvent;

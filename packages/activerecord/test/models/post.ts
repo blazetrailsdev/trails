@@ -35,7 +35,7 @@ import type { AbstractAdapter } from "../../lib/connection-adapters/abstract-ada
 import type { Comment } from "./comment.js";
 import type { Tagging } from "./tagging.js";
 
-declare module "../../lib/relation.js" {
+declare module "../../lib/index.js" {
   interface RelationScopes<T extends Base> {
     orderedByPostId: ScopeOn<T, Comment | Post>;
   }

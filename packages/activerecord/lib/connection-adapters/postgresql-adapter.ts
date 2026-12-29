@@ -190,6 +190,7 @@ import {
   type ColumnOptions,
   type ColumnType,
   type ForeignKeyLookupOptions,
+  type RemoveIndexOptions,
 } from "./abstract/schema-definitions.js";
 import { SchemaCreation as PgSchemaCreation } from "./postgresql/schema-creation.js";
 import { SchemaDumper as PgSchemaDumper } from "./postgresql/schema-dumper.js";
@@ -1637,16 +1638,8 @@ export interface PostgreSQLAdapter {
   ): Promise<unknown>;
   removeIndex(
     tableName: string,
-    columnName?:
-      | string
-      | string[]
-      | { name?: string; column?: string | string[]; algorithm?: string; ifExists?: boolean },
-    options?: {
-      name?: string;
-      column?: string | string[];
-      algorithm?: string;
-      ifExists?: boolean;
-    },
+    columnName?: string | string[] | RemoveIndexOptions,
+    options?: RemoveIndexOptions,
   ): Promise<unknown>;
   indexName(
     tableName: string,

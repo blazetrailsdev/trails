@@ -195,6 +195,61 @@ export type OrderArg =
   | Map<ArelNode | string, OrderDirection>
   | null;
 
+export interface UncheckedColumns {
+  isNewRecord(): boolean;
+  /** @noRailsEquivalent PERMANENT */
+  readonly _schemaColumns?: undefined;
+}
+
+type ColumnName<T> = T extends { readonly _schemaColumns?: infer C }
+  ? C extends string
+    ? string extends C
+      ? never
+      : C
+    : never
+  : never;
+
+type AttributeName<T> = {
+  [K in keyof T]: T[K] extends (...args: never[]) => unknown ? never : K;
+}[keyof T];
+
+type IsTable<V> = 0 extends 1 & V
+  ? true
+  : [V] extends [never]
+    ? false
+    : [V extends unknown ? keyof V : never] extends [never]
+      ? false
+      : [V] extends [object]
+        ? [MethodName<V>] extends [never]
+          ? true
+          : false
+        : false;
+
+type MethodName<V> = V extends unknown
+  ? {
+      [K in keyof V]-?: unknown extends V[K]
+        ? never
+        : V[K] extends (...args: never[]) => unknown
+          ? K
+          : never;
+    }[keyof V]
+  : never;
+
+type CheckedKeys<T, H> = {
+  [K in keyof H]: string extends K
+    ? H[K]
+    : K extends ColumnName<T> | AttributeName<T> | `${string}.${string}`
+      ? H[K]
+      : IsTable<NonNullable<H[K]>> extends true
+        ? H[K]
+        : never;
+};
+
+export type CheckedHash<T, H> = H extends
+  string | null | undefined | ArelNode | readonly unknown[] | Map<never, unknown>
+  ? H
+  : CheckedKeys<T, H>;
+
 export interface QueryMethodsHost {
   primaryKey: string | string[];
   /** @internal */

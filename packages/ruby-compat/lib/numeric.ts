@@ -16,6 +16,13 @@ import { TypeError } from "./type-error.js";
 import { strNew } from "./string/bytes.js";
 import { rbStrToF, rbStrToI } from "./string/convert.js";
 
+declare const float: unique symbol;
+
+/** @noRailsEquivalent PERMANENT */
+export interface Float extends InstanceType<typeof Number> {
+  readonly [float]: true;
+}
+
 /**
  * Ruby `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505` `flo_round`): rounds to
  * `ndigits` decimal places, half away from zero — which is where JS
@@ -33,7 +40,7 @@ import { rbStrToF, rbStrToI } from "./string/convert.js";
  * @nativeForm `Math.round(x)` kinds=number enforced
  * @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`).
  */
-export function round(x: number, ndigits?: number): number;
+export function round(x: number | Float, ndigits?: number): number;
 /** @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`). */
 export function round<T extends { round(ndigits: number): unknown }>(
   x: T,
@@ -41,11 +48,14 @@ export function round<T extends { round(ndigits: number): unknown }>(
 ): ReturnType<T["round"]>;
 /** @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`). */
 export function round<T extends { round(ndigits: number): unknown }>(
-  x: number | T,
+  x: number | Float | T,
   ndigits?: number,
 ): number | ReturnType<T["round"]>;
 /** @noRailsEquivalent PERMANENT — Ruby core `Float#round` (`vendor/ruby/v3.3.11/numeric.c:2505`). */
-export function round(x: number | { round(ndigits?: number): unknown }, ndigits = 0): unknown {
+export function round(
+  x: number | Float | { round(ndigits?: number): unknown },
+  ndigits = 0,
+): unknown {
   if (typeof x !== "number" && !(x instanceof Number)) return x.round(ndigits);
   const number = x.valueOf();
   if (number === 0) return ndigits > 0 ? x : 0;

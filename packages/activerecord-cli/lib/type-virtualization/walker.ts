@@ -149,6 +149,7 @@ export interface ClassInfo {
   calls: RuntimeCall[];
   existingMembers: Set<string>;
   existingStaticMembers: Set<string>;
+  classMethods: Map<string, ts.MethodDeclaration[]>;
   existingMemberTypes: Map<string, string>;
   existingStateMachines: Map<string, WrittenStateMachine>;
   skip: boolean;
@@ -323,6 +324,7 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
     calls: [],
     existingMembers: new Set(),
     existingStaticMembers: new Set(),
+    classMethods: new Map(),
     existingMemberTypes: new Map(),
     existingStateMachines: new Map(),
     skip: hasSkipMarker(cls, sourceFile),
@@ -641,6 +643,13 @@ function recordExistingMember(m: ts.ClassElement, info: ClassInfo): void {
   const isStatic = modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword) ?? false;
   if (isStatic) info.existingStaticMembers.add(name);
   else info.existingMembers.add(name);
+  const isPublic = !modifiers?.some(
+    (mod) =>
+      mod.kind === ts.SyntaxKind.PrivateKeyword || mod.kind === ts.SyntaxKind.ProtectedKeyword,
+  );
+  if (isStatic && isPublic && ts.isMethodDeclaration(m)) {
+    info.classMethods.set(name, [...(info.classMethods.get(name) ?? []), m]);
+  }
 
   if (!ts.isPropertyDeclaration(m)) return;
   if (isStatic && m.initializer) readStaticValue(name, m.initializer, info);

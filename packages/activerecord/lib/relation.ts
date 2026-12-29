@@ -1,3 +1,4 @@
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 import { Time as RubyTime } from "@blazetrails/date";
 import { loadSerializedAttributes } from "./type/serialized.js";
 import {
@@ -52,6 +53,8 @@ import {
   type UnscopeArg,
   type ExceptSkip,
   type AssociationSpec,
+  type CheckedHash,
+  type UncheckedColumns,
   type JoinSpec,
   type OrderArg,
 } from "./relation/query-methods.js";
@@ -1568,7 +1571,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
   async updateCounters(
     counters: Record<
       string,
-      number | { time?: Temporal.Instant } | CounterCacheTouchOption | undefined
+      number | Float | { time?: Temporal.Instant } | CounterCacheTouchOption | undefined
     >,
   ): Promise<number> {
     const touch = hashDelete(counters, "touch") as CounterCacheTouchOption | null;
@@ -2002,13 +2005,122 @@ Relation.QueryAttribute = QueryAttribute;
 
 /* eslint-disable @typescript-eslint/no-empty-object-type */
 export interface RelationScopes<T extends Base> {}
+
+export interface RelationClassMethods {}
 /* eslint-enable @typescript-eslint/no-empty-object-type */
+
+export type RelationMethodName =
+  | keyof typeof Base
+  | keyof typeof QueryMethods
+  | keyof typeof FinderMethods
+  | keyof typeof SpawnMethods
+  | keyof typeof Batches
+  | keyof typeof Delegation
+  | keyof typeof Enumerable
+  | keyof typeof Explain
+  | keyof typeof Calculations
+  | keyof unknown[]
+  | keyof Promise<unknown>
+  | `_${string}`
+  | `${ValueMethod}${"Value" | "Values" | "Clause"}`
+  | "append"
+  | "clear"
+  | "isFindFromTarget"
+  | "isNullScope"
+  | "loadTarget"
+  | "prepend"
+  | "proxyAssociation"
+  | "replace"
+  | "resetScope"
+  | "scope"
+  | "target"
+  | "aliasTracker"
+  | "asJson"
+  | "bindAttribute"
+  | "cacheKey"
+  | "cacheKeyWithVersion"
+  | "cacheVersion"
+  | "clone"
+  | "compact"
+  | "compactBlank"
+  | "computeCacheKey"
+  | "computeCacheVersion"
+  | "detect"
+  | "difference"
+  | "drop"
+  | "each"
+  | "encodeWith"
+  | "equals"
+  | "execQueries"
+  | "explain"
+  | "extensions"
+  | "findAll"
+  | "groupBy"
+  | "hasLimitOrOffset"
+  | "inGroups"
+  | "inGroupsOf"
+  | "index"
+  | "indexBy"
+  | "initializeCopy"
+  | "intersection"
+  | "isAlreadyInScope"
+  | "isBlank"
+  | "isEagerLoading"
+  | "isEmpty"
+  | "isEmptyScope"
+  | "isExclude"
+  | "isIntersect"
+  | "isLoaded"
+  | "isLocked"
+  | "isReadonly"
+  | "isScheduled"
+  | "joinedIncludesValues"
+  | "klass"
+  | "load"
+  | "loadAsync"
+  | "loaded"
+  | "model"
+  | "name"
+  | "new"
+  | "plus"
+  | "preloadAssociations"
+  | "prettyPrint"
+  | "records"
+  | "reject"
+  | "reload"
+  | "reset"
+  | "rindex"
+  | "rotate"
+  | "sample"
+  | "scopeForCreate"
+  | "scoping"
+  | "shuffle"
+  | "size"
+  | "skipPreloadingValue"
+  | "skipQueryCacheIfNecessary"
+  | "sortBy"
+  | "split"
+  | "table"
+  | "toArray"
+  | "toAry"
+  | "toFormattedS"
+  | "toFs"
+  | "toSentence"
+  | "toSql"
+  | "toXml"
+  | "toYaml"
+  | "union"
+  | "valuesForQueries"
+  | "whereValuesHash";
+
+type RelationDelegates<T extends Base> = RelationScopes<T> &
+  Omit<RelationClassMethods, RelationMethodName>;
 
 export interface Relation<
   T extends M,
   G extends boolean = false,
   M extends Base = T,
-> extends RelationScopes<T> {
+> extends RelationDelegates<T> {
   isNullRelation(): boolean;
   then<TResult1 = T[], TResult2 = never>(
     onfulfilled?: ((value: T[]) => TResult1 | PromiseLike<TResult1>) | null,
@@ -2229,12 +2341,19 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   ): Relation<T, G, M>;
   group(...args: (string | ArelNode)[]): Relation<T, true, M>;
   regroup(...args: string[]): Relation<T, true, M>;
-  order(...args: OrderArg[]): Relation<T, G, M>;
+  order(this: { _take?: UncheckedColumns | null }, ...args: OrderArg[]): Relation<T, G, M>;
+  order<const A extends readonly OrderArg[]>(
+    ...args: { [I in keyof A]: A[I] & CheckedHash<T, A[I]> }
+  ): Relation<T, G, M>;
   inOrderOf(column: string | ArelNode, values: unknown[], filter?: boolean): Relation<T, G, M>;
   reorder(...args: OrderArg[]): Relation<T, G, M>;
   where(): WhereChain<Relation<T, G, M>>;
   where(args: undefined): WhereChain<Relation<T, G, M>>;
-  where(args: Record<string, unknown> | null): Relation<T, G, M>;
+  where(
+    this: { _take?: UncheckedColumns | null },
+    args: Record<string, unknown> | null,
+  ): Relation<T, G, M>;
+  where<H extends Record<string, unknown> | null>(args: H & CheckedHash<T, H>): Relation<T, G, M>;
   where(args: Map<unknown, unknown>): Relation<T, G, M>;
   where(sql: string | Nodes.SqlLiteral, ...binds: unknown[]): Relation<T, G, M>;
   where(args: Nodes.Node | Nodes.SqlLiteral): Relation<T, G, M>;
