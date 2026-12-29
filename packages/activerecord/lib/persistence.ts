@@ -18,7 +18,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import type { AttributeSet, ValueType } from "@blazetrails/activemodel";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { CounterCacheCounters } from "./counter-cache.js";
 import type { IndexedRow } from "./result.js";
 import {
@@ -50,7 +50,6 @@ import { RecordInvalid } from "./validations.js";
 import { ActiveRecord } from "./namespaces.js";
 
 interface PersistenceHost {
-  new (attrs?: Record<string, unknown> | PermittedAttributes, block?: (record: Base) => void): Base;
   /** @internal */
   primaryKey: string | string[];
   /** @internal */
@@ -61,9 +60,9 @@ interface PersistenceHost {
   baseClass: PersistenceHost;
   ensureSchemaLoaded(): Promise<void>;
   /** @internal */
-  discriminateClassForRecord(record: Record<string, unknown> | IndexedRow): typeof Base;
+  discriminateClassForRecord(record: Record<string, unknown> | IndexedRow): AbstractModel;
   /** @internal */
-  instantiateInstanceOf<K extends typeof Base>(
+  instantiateInstanceOf<K extends AbstractModel>(
     klass: K,
     attributes: Record<string, unknown> | IndexedRow,
     columnTypes?: Record<string, unknown>,
@@ -114,7 +113,7 @@ export async function createBang<T extends typeof Base>(
 }
 
 export function build(
-  this: PersistenceHost,
+  this: new (attributes?: Record<string, unknown>, block?: (record: Base) => void) => Base,
   attributes?: Record<string, unknown> | Record<string, unknown>[],
   block?: (record: Base) => void,
 ): Base | Base[] {
@@ -125,7 +124,7 @@ export function build(
   }
 }
 
-export function instantiate<T extends typeof Base>(
+export function instantiate<T extends AbstractModel>(
   this: PersistenceHost & T,
   attributes: Record<string, unknown> | IndexedRow,
   columnTypes: Record<string, unknown> = {},
@@ -136,26 +135,26 @@ export function instantiate<T extends typeof Base>(
 }
 
 export class ClassMethods {
-  static update<T extends typeof Base>(
+  static update<T extends AbstractModel>(
     this: T,
     attributes: Record<string, unknown>,
   ): Promise<InstanceType<T>[]>;
-  static update<T extends typeof Base>(
+  static update<T extends AbstractModel>(
     this: T,
     id: ":all",
     attributes: Record<string, unknown>,
   ): Promise<InstanceType<T>[]>;
-  static update<T extends typeof Base>(
+  static update<T extends AbstractModel>(
     this: T,
     id: unknown[],
     attributes: Record<string, unknown>[],
   ): Promise<InstanceType<T>[]>;
-  static update<T extends typeof Base>(
+  static update<T extends AbstractModel>(
     this: T,
     id: unknown,
     attributes: Record<string, unknown>,
   ): Promise<InstanceType<T>>;
-  static async update<T extends typeof Base>(
+  static async update<T extends AbstractModel>(
     this: T,
     id: unknown,
     attributes?: Record<string, unknown> | Record<string, unknown>[],
@@ -191,26 +190,26 @@ export class ClassMethods {
     }
   }
 
-  static updateBang<T extends typeof Base>(
+  static updateBang<T extends AbstractModel>(
     this: T,
     attributes: Record<string, unknown>,
   ): Promise<InstanceType<T>[]>;
-  static updateBang<T extends typeof Base>(
+  static updateBang<T extends AbstractModel>(
     this: T,
     id: ":all",
     attributes: Record<string, unknown>,
   ): Promise<InstanceType<T>[]>;
-  static updateBang<T extends typeof Base>(
+  static updateBang<T extends AbstractModel>(
     this: T,
     id: unknown[],
     attributes: Record<string, unknown>[],
   ): Promise<InstanceType<T>[]>;
-  static updateBang<T extends typeof Base>(
+  static updateBang<T extends AbstractModel>(
     this: T,
     id: unknown,
     attributes: Record<string, unknown>,
   ): Promise<InstanceType<T>>;
-  static async updateBang<T extends typeof Base>(
+  static async updateBang<T extends AbstractModel>(
     this: T,
     id: unknown,
     attributes?: Record<string, unknown> | Record<string, unknown>[],
@@ -1054,7 +1053,7 @@ export function _raiseRecordNotTouchedError(): never {
  * @inventedArm if — PERMANENT
  * @inventedArm keys — PERMANENT
  */
-export function instantiateInstanceOf<K extends typeof Base>(
+export function instantiateInstanceOf<K extends AbstractModel>(
   this: PersistenceHost,
   klass: K,
   attributes: Record<string, unknown> | IndexedRow | AttributeSet,
@@ -1125,7 +1124,7 @@ export const _virtualAttributePrototypeCache = new WeakMap<
 const _virtualAttributePrototypes = new WeakSet<object>();
 
 /** @perf 90x — PERMANENT */
-function _virtualAttributePrototype(klass: typeof Base, names: string[]): object {
+function _virtualAttributePrototype(klass: AbstractModel, names: string[]): object {
   let cache = _virtualAttributePrototypeCache.get(klass);
   if (!cache) {
     cache = { prototypes: new Map(), methods: new Map() };
@@ -1146,7 +1145,7 @@ function _virtualAttributePrototype(klass: typeof Base, names: string[]): object
 
 /** @perf 90x — PERMANENT */
 function _virtualAttributeMethods(
-  klass: typeof Base,
+  klass: AbstractModel,
   methods: Map<string, PropertyDescriptorMap>,
   name: string,
 ): PropertyDescriptorMap {
@@ -1169,9 +1168,9 @@ function _virtualAttributeMethods(
 
 /** @internal */
 export function discriminateClassForRecord(
-  this: typeof Base,
+  this: AbstractModel,
   _record: Record<string, unknown> | IndexedRow,
-): typeof Base {
+): AbstractModel {
   return this;
 }
 

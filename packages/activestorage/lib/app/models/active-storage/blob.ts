@@ -12,6 +12,7 @@ import {
   RecordNotSaved,
   type Base,
   type Relation,
+  type AbstractModel,
 } from "@blazetrails/activerecord";
 import { JSON as CodersJSON } from "@blazetrails/activerecord/coders/json";
 import type { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
@@ -135,7 +136,7 @@ export class Blob extends Record {
     });
   }
 
-  static override async findSigned<T extends typeof Base>(
+  static override async findSigned<T extends AbstractModel>(
     this: T,
     id: string,
     { purpose = "blob_id" }: { record?: unknown; purpose?: string } = {},
@@ -143,7 +144,7 @@ export class Blob extends Record {
     return super.findSigned.call(this, id, { purpose: purpose }) as Promise<InstanceType<T> | null>;
   }
 
-  static override async findSignedBang<T extends typeof Base>(
+  static override async findSignedBang<T extends AbstractModel>(
     this: T,
     id: string,
     { purpose = "blob_id" }: { record?: unknown; purpose?: string } = {},

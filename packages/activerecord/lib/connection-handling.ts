@@ -1,5 +1,5 @@
 import { Relation } from "./relation.js";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import { ActiveRecord } from "./namespaces.js";
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import type { ConnectionPool } from "./connection-adapters/abstract/connection-pool.js";
@@ -33,7 +33,7 @@ import { deprecator } from "./deprecator.js";
 const PROHIBIT_SHARD_SWAPPING_KEY = Symbol.for("ar_prohibit_shard_swapping");
 
 export async function connectsTo(
-  this: typeof Base,
+  this: AbstractModel,
   options: {
     database?: Record<string, string | Record<string, unknown>>;
     shards?:
@@ -88,7 +88,7 @@ export async function connectsTo(
 }
 
 export function connectedTo<T>(
-  this: typeof Base,
+  this: AbstractModel,
   options: { role?: string; shard?: string | number; preventWrites?: boolean },
   fn: () => T,
 ): T {
@@ -165,7 +165,7 @@ export async function connectedToAllShards<T>(
 }
 
 export function connectingTo(
-  this: typeof Base,
+  this: AbstractModel,
   options: { role?: string; shard?: string | number; preventWrites?: boolean },
 ): void {
   const { role = this.defaultRole, shard = this.defaultShard } = options;
@@ -176,7 +176,7 @@ export function connectingTo(
 }
 
 export function isConnectedTo(
-  this: typeof Base,
+  this: AbstractModel,
   options: { role: string; shard?: string | number },
 ): boolean {
   return (
@@ -216,7 +216,7 @@ export function clearQueryCachesForCurrentThread(this: typeof Base): void {
   });
 }
 
-export function leaseConnection(this: typeof Base): Promise<DatabaseAdapter> {
+export function leaseConnection(this: AbstractModel): Promise<DatabaseAdapter> {
   return this.connectionPool().leaseConnection();
 }
 
@@ -225,7 +225,7 @@ export function releaseConnection(this: typeof Base): boolean {
 }
 
 export async function withConnection<T>(
-  this: typeof Base,
+  this: AbstractModel,
   fn: (conn: DatabaseAdapter) => T | Promise<T>,
   options?: { preventPermanentCheckout?: boolean; checkoutTimeout?: number },
 ): Promise<T> {
@@ -236,7 +236,7 @@ export function connectionDbConfig(this: typeof Base) {
   return this.connectionPool().dbConfig;
 }
 
-export function connectionPool(this: typeof Base): ConnectionPool {
+export function connectionPool(this: AbstractModel): ConnectionPool {
   return this.connectionHandler.retrieveConnectionPool(connectionSpecificationName.call(this), {
     role: this.currentRole(),
     shard: this.currentShard(),
@@ -251,7 +251,7 @@ export function retrieveConnection(this: typeof Base): Promise<DatabaseAdapter> 
   });
 }
 
-export function isConnected(this: typeof Base): boolean {
+export function isConnected(this: AbstractModel): boolean {
   return this.connectionHandler.isConnected(connectionSpecificationName.call(this), {
     role: this.currentRole(),
     shard: this.currentShard(),
@@ -280,11 +280,11 @@ Either use \`with_connection\` or \`lease_connection\`.
   }
 }
 
-export function isPrimaryClass(this: typeof Base): boolean | undefined {
+export function isPrimaryClass(this: AbstractModel): boolean | undefined {
   return this === ActiveRecord.Base || coreIsApplicationRecordClass.call(this);
 }
 
-export function adapterClass(this: typeof Base): typeof DatabaseAdapter {
+export function adapterClass(this: AbstractModel): typeof DatabaseAdapter {
   return this.connectionPool().dbConfig.adapterClass();
 }
 
@@ -308,7 +308,7 @@ export async function removeConnection(this: typeof Base): Promise<HashConfig | 
   });
 }
 
-export function connectionSpecificationName(this: typeof Base): string {
+export function connectionSpecificationName(this: AbstractModel): string {
   const connectionSpecificationName = Object.hasOwn(this, "_connectionSpecificationName")
     ? this._connectionSpecificationName
     : null;
@@ -328,7 +328,7 @@ export function clearCacheBang(this: typeof Base): void {
   this.connectionPool().schemaCache.clearBang();
 }
 
-export function shardKeys(this: typeof Base): (string | number)[] {
+export function shardKeys(this: AbstractModel): (string | number)[] {
   const connClass = this.connectionClassForSelf();
   return connClass._shardKeys ?? [];
 }
@@ -342,7 +342,7 @@ export function isSharded(this: typeof Base): boolean {
  * @inventedArm if — PERMANENT
  */
 export function withRoleAndShard<T>(
-  this: typeof Base,
+  this: AbstractModel,
   role: string | undefined,
   shard: string | number | undefined,
   preventWrites: boolean,
@@ -389,7 +389,7 @@ export const TRAILS_ENV = (): string | null | undefined =>
 export const DEFAULT_ENV = (): string => TRAILS_ENV() || "default_env";
 
 export async function establishConnection(
-  this: typeof Base,
+  this: AbstractModel,
   configOrEnv?:
     | string
     | DatabaseConfig
@@ -445,7 +445,7 @@ export const ConnectionHandling = {
 
 /** @internal */
 export function resolveConfigForConnection(
-  this: typeof Base,
+  this: AbstractModel,
   configOrEnv: unknown,
 ): HashConfig | null {
   const name = rbModName(this);

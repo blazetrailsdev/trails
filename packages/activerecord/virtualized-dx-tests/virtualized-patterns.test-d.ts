@@ -220,6 +220,23 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(relation.except("order")).toEqualTypeOf<typeof relation>();
   });
 
+  it("merge of a relation, or of a hash that unscopes, drops Preloaded", async () => {
+    const relation = Profile.includes("author");
+    const unscoped = await relation.merge(Profile.unscope(":includes")).firstBang();
+    // @ts-expect-error the merged relation dropped the preload, so the read may be a Promise
+    void unscoped.author!.name;
+    expectTypeOf(relation.merge(Profile.all())).toEqualTypeOf<Relation<Profile>>();
+    expectTypeOf(relation.merge({ unscope: [":includes"] })).toEqualTypeOf<Relation<Profile>>();
+    expectTypeOf(relation.mergeBang(Profile.all())).toEqualTypeOf<Relation<Profile>>();
+    expectTypeOf(relation.mergeBang(() => 1)).toEqualTypeOf<Relation<Profile, boolean>>();
+    expectTypeOf(relation.merge({ limit: 1 })).toEqualTypeOf<typeof relation>();
+    expectTypeOf(
+      Profile.all()
+        .merge(Profile.where({ bio: "hi" }))
+        .includes("author"),
+    ).toEqualTypeOf<typeof relation>();
+  });
+
   it("a preloading relation is still a relation of its model", () => {
     const relation: Relation<Profile> = Profile.includes("author");
     const generic = <T extends Base>(r: Relation<T>): Relation<T> => r;

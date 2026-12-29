@@ -17,7 +17,7 @@ import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { ActiveRecord } from "./namespaces.js";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import * as ModelSchemaModule from "./model-schema.js";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import { Nodes, sql as arelSql } from "@blazetrails/arel";
 import { indexBy, kernelArray, pluralize, underscore } from "@blazetrails/activesupport";
 import {
@@ -182,7 +182,7 @@ export function contentColumns(this: SchemaKlass): any[] {
   );
 }
 
-type SchemaKlass = SchemaHost & typeof Base;
+type SchemaKlass = SchemaHost & AbstractModel;
 
 export interface SchemaHost {
   isAbstractClass(): boolean;

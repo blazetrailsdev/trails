@@ -191,7 +191,6 @@ export class GeneratedAttributeMethods {
 }
 
 export interface AttributeMethodsHost {
-  new (...args: never[]): unknown;
   name: string;
   /** @internal */
   _attributeMethodsGenerated?: boolean;

@@ -5,6 +5,7 @@ import { include } from "@blazetrails/ruby-compat/include";
 import * as Generators from "../migration.js";
 
 interface MigrationHost {
+  isTypeScript(): boolean;
   options: { database?: string };
   defaultMigratePath(): string;
   configuredMigratePath(): string | undefined;
@@ -57,11 +58,28 @@ export function foreignKeyType(this: { options: { primaryKeyType?: string } }): 
   if (keyType) return `, { type: "${keyType}" }`;
 }
 
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+export function adapterType(this: MigrationHost): [name: string, path: string] | null {
+  if (!this.isTypeScript() || TopLevel.Trails?.application == null) return null;
+  const { database } = this.options;
+  const env = String(TopLevel.Trails.env);
+  const configurations = Base.configurations();
+  const config =
+    database == null
+      ? configurations.findDbConfig(env)
+      : configurations.configsFor({ envName: env, name: database });
+  return config?.adapter === "postgresql" ? ["PostgreSQLAdapter", "postgresql-adapter"] : null;
+}
+
 export const ClassMethods = { nextMigrationNumber };
 
 export const Migration = {
   primaryKeyType,
   foreignKeyType,
+  adapterType,
   dbMigratePath,
   defaultMigratePath,
   configuredMigratePath,

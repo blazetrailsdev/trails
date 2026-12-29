@@ -2,7 +2,7 @@ import { ArgumentError } from "@blazetrails/activemodel";
 import { isPlainObject } from "@blazetrails/activesupport";
 import { defineModule } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import type { Base } from "../base.js";
+import type { AbstractModel, Base } from "../base.js";
 
 import { Relation } from "../relation.js";
 import { isDangerousClassMethod, isMethodDefinedWithin } from "../attribute-methods.js";
@@ -16,7 +16,7 @@ export type ScopeOn<T extends Base, M extends Base, A extends unknown[] = []> = 
   ? ScopeMethod<T, A>
   : never;
 
-export function scope<T extends typeof Base>(
+export function scope<T extends AbstractModel>(
   this: T,
   name: string,
   body: ((this: Relation<InstanceType<T>>, ...args: any[]) => any) | { call(...args: any[]): any },

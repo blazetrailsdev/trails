@@ -3,6 +3,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { assertMatch } from "@blazetrails/activesupport/testing/assertions";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { Base } from "@blazetrails/activerecord";
 import { Application } from "../../lib/application.js";
 import { Trails } from "../../lib/trails.js";
 import "../../lib/trailties/active-record.js";
@@ -69,5 +70,36 @@ describe("MigrationGeneratorForceTest", () => {
       expect(content).toContain(`this.addReference("books", ${author});`);
       expect(content).toContain(`this.addReference("books", ${owner});`);
     });
+  });
+
+  it("names the adapter in a TypeScript migration for a PostgreSQL database", async () => {
+    const originalConfigurations = Base.configurations();
+    Base.configurations({
+      test: { primary: { adapter: "postgresql" }, cache: { adapter: "sqlite3" } },
+    });
+    try {
+      await t.runGenerator(["CreateBooks", "title:string"]);
+      await t.runGenerator(["AddTitleToBooks", "title:string"]);
+      await t.runGenerator(["CreateEntries", "--database=cache"]);
+      File.delete(File.join(t.destinationRoot, "tsconfig.json"));
+      await t.runGenerator(["CreateAuthors"]);
+    } finally {
+      Base.configurations(originalConfigurations);
+    }
+
+    for (const name of ["create_books", "add_title_to_books"]) {
+      await t.assertMigration(`db/migrate/${name}.ts`, (content) => {
+        expect(content).toContain(
+          'import type { PostgreSQLAdapter } from "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";',
+        );
+        expect(content).toContain("extends Migration.get<PostgreSQLAdapter>(");
+      });
+    }
+    for (const file of ["create_entries.ts", "create_authors.js"]) {
+      const [path] = Dir.glob(`${t.destinationRoot}/db/migrate/*_${file}`);
+      const content = File.read(path);
+      expect(content).toContain("extends Migration.get(");
+      expect(content).not.toContain("PostgreSQLAdapter");
+    }
   });
 });
