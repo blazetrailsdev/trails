@@ -31,8 +31,8 @@ export class Export extends FlipperExport {
       );
       return (this._features = Typecast.featuresHash(features));
     } catch (e) {
-      if (e instanceof JSON.ParserError) throw new JsonError();
-      throw new InvalidError();
+      if (e instanceof JSON.ParserError) throw new JsonError(undefined, { cause: e });
+      throw new InvalidError(undefined, { cause: e });
     }
   }
 }

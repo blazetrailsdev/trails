@@ -1,5 +1,7 @@
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { JSON as RubyJSON } from "@blazetrails/ruby-compat/json";
+import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -14,6 +16,15 @@ const search = { key: "search" };
 const other = { key: "other" };
 const actorGate = new Actor();
 const thing = (value: unknown) => ({ value });
+
+function rescued(block: () => unknown): Error {
+  try {
+    block();
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error("nothing raised");
+}
 
 function gated() {
   const memory = new Memory();
@@ -184,6 +195,15 @@ describe("Exporter", () => {
 });
 
 describe("Json::Export", () => {
+  it.each([
+    ["{", "Flipper::Exporters::Json::JsonError", RubyJSON.ParserError],
+    ["{}", "Flipper::Exporters::Json::InvalidError", KeyError],
+  ])("keeps the cause of the error it raises for %s", (contents, message, cause) => {
+    const error = rescued(() => new Flipper.Exporters.Json.Export({ contents }).features());
+    expect(error.message).toBe(message);
+    expect(error.cause).toBeInstanceOf(cause);
+  });
+
   it("reads false features as none", () => {
     const contents = JSON.stringify({ features: false });
     expect(new Flipper.Exporters.Json.Export({ contents }).features()).toEqual({});
