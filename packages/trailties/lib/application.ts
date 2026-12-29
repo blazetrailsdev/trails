@@ -503,13 +503,15 @@ export class Application extends Engine {
     { env = Trails.env.toString() }: { env?: string } = {},
   ): Promise<unknown> {
     const configDir = (this.paths().get("config")?.existent() ?? [])[0];
-    const yaml = name instanceof Pathname ? name : new Pathname(`${configDir}/${name}`);
-    let ext: string | undefined;
-    for (const e of name instanceof Pathname ? [""] : [".ts", ".js"]) {
-      ext ??= (await File.isExistAsync(`${yaml}${e}`)) ? e : undefined;
+    const yaml = name instanceof Pathname ? name : new Pathname(`${configDir}/${name}.ts`);
+    let file: string | undefined;
+    for (const f of name instanceof Pathname
+      ? [`${yaml}`]
+      : [`${yaml}`, `${configDir}/${name}.js`]) {
+      file ??= (await File.isExistAsync(f)) ? f : undefined;
     }
-    if (ext !== undefined) {
-      const mod: { default?: unknown } = await loadIseqEval(`${yaml}${ext}`);
+    if (file !== undefined) {
+      const mod: { default?: unknown } = await loadIseqEval(file);
       const allConfigs = mod.default ?? {};
       let config = (allConfigs as Record<string, unknown>)[env] ?? null;
       const shared = (allConfigs as Record<string, unknown>).shared;
@@ -529,7 +531,7 @@ export class Application extends Engine {
 
       return config;
     } else {
-      throw new RuntimeError(`Could not load configuration. No such file - ${yaml}.ts`);
+      throw new RuntimeError(`Could not load configuration. No such file - ${yaml}`);
     }
   }
 

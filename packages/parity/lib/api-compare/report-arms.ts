@@ -33,17 +33,21 @@ export interface SkeletonRow extends CallSkeleton {
   package: string;
 }
 
+interface UncomparedReceipt {
+  package: string;
+  tsFile: string;
+  tsName: string;
+  tsWriter?: true;
+  call: string;
+}
+
 export interface SkeletonArtifact {
   packages: string[];
   skeletons: SkeletonRow[];
   /** `@inventedArm` tags on a declaration no skeleton row was written for. */
-  uncomparedArmTags?: {
-    package: string;
-    tsFile: string;
-    tsName: string;
-    tsWriter?: true;
-    call: string;
-  }[];
+  uncomparedArmTags?: UncomparedReceipt[];
+  /** The same for `@missingRailsRaise`. */
+  uncomparedRaiseTags?: UncomparedReceipt[];
   /** Ruby writers with a body whose `set` accessor no skeleton row was written for. */
   unpairedWriters?: ({ package: string } & UnpairedWriter)[];
 }

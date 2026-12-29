@@ -124,6 +124,7 @@ import {
 } from "./missing-rails-args-tags.js";
 import { TAG as MISSING_RAILS_NAME_TAG, suppressedNamesIn } from "./missing-rails-name-tags.js";
 import { TAG as INVENTED_ARM_TAG, inventedArmsIn } from "./invented-arm-tags.js";
+import { TAG as MISSING_RAILS_RAISE_TAG, missingRaisesIn } from "./missing-rails-raise-tags.js";
 import { TAG as INLINED_FROM_TAG, inlinedFromIn } from "./inlined-from-tags.js";
 import { KERNEL_CALLEES } from "./kernel-callees.js";
 
@@ -377,6 +378,7 @@ const fileHasMissingRailsArgsTag = new WeakMap<ts.SourceFile, boolean>();
 /** Same role for `@missingRailsName`. */
 const fileHasMissingRailsNameTag = new WeakMap<ts.SourceFile, boolean>();
 const fileHasInventedArmTag = new WeakMap<ts.SourceFile, boolean>();
+const fileHasMissingRailsRaiseTag = new WeakMap<ts.SourceFile, boolean>();
 const fileHasInlinedFromTag = new WeakMap<ts.SourceFile, boolean>();
 
 /**
@@ -1406,6 +1408,7 @@ export function extractFromProgram(
         const fnMissingRailsArgs = missingRailsArgsTags(node);
         const fnMissingRailsNames = missingRailsNameTags(node);
         const fnInventedArms = inventedArmTags(node);
+        const fnMissingRailsRaises = missingRailsRaiseTags(node);
         const fnMissingRailsCallReasons = missingRailsCallTagReasons(node);
         const fnMissingRailsArgsReasons = missingRailsArgsTagReasons(node);
         fileFunctions.push({
@@ -1432,6 +1435,9 @@ export function extractFromProgram(
           ...(fnMissingRailsArgs !== undefined ? { missingRailsArgs: fnMissingRailsArgs } : {}),
           ...(fnMissingRailsNames !== undefined ? { missingRailsNames: fnMissingRailsNames } : {}),
           ...(fnInventedArms !== undefined ? { inventedArms: fnInventedArms } : {}),
+          ...(fnMissingRailsRaises !== undefined
+            ? { missingRailsRaises: fnMissingRailsRaises }
+            : {}),
           ...(fnMissingRailsCallReasons !== undefined
             ? { missingRailsCallReasons: fnMissingRailsCallReasons }
             : {}),
@@ -1830,7 +1836,12 @@ export function extractFromProgram(
         const original = list.find((m) => m.name === right.name.text && !m.bodyless);
         const at = list.findIndex((m) => m.name === left.name.text);
         if (!original) continue;
-        const { internal: _internal, inventedArms: _inventedArms, ...body } = original;
+        const {
+          internal: _internal,
+          inventedArms: _inventedArms,
+          missingRailsRaises: _missingRailsRaises,
+          ...body
+        } = original;
         const own =
           (at >= 0 ? list[at].internal : undefined) ??
           (internalJsDocTagApplies(statement) || undefined);
@@ -1855,7 +1866,12 @@ export function extractFromProgram(
         if (!mod) continue;
         const original = mod.instanceMethods.find((m) => m.name === alias.original && !m.bodyless);
         if (!original || mod.instanceMethods.some((m) => m.name === alias.name)) continue;
-        const { internal: _internal, inventedArms: _inventedArms, ...body } = original;
+        const {
+          internal: _internal,
+          inventedArms: _inventedArms,
+          missingRailsRaises: _missingRailsRaises,
+          ...body
+        } = original;
         mod.instanceMethods.push({
           ...body,
           name: alias.name,
@@ -2133,6 +2149,7 @@ export function extractFromProgram(
                   noRailsEquivalentReason(renamedSpecifier.parent.parent));
             const trapMissingRailsArgs = applyTrap && missingRailsArgsTags(applyTrap);
             const trapInventedArms = applyTrap && inventedArmTags(applyTrap);
+            const trapMissingRailsRaises = applyTrap && missingRailsRaiseTags(applyTrap);
             const exportedMissingRailsCalls = applyTrap
               ? missingRailsCallTags(applyTrap)
               : renamedSpecifier === undefined
@@ -2159,6 +2176,7 @@ export function extractFromProgram(
                 : {}),
               ...(trapMissingRailsArgs ? { missingRailsArgs: trapMissingRailsArgs } : {}),
               ...(trapInventedArms ? { inventedArms: trapInventedArms } : {}),
+              ...(trapMissingRailsRaises ? { missingRailsRaises: trapMissingRailsRaises } : {}),
             });
           }
         }
@@ -3729,6 +3747,15 @@ export function missingRailsNameTags(node: ts.Node): string[] | undefined {
  */
 export function inventedArmTags(node: ts.Node): string[] | undefined {
   return taggedCallsOn(node, INVENTED_ARM_TAG, fileHasInventedArmTag, inventedArmsIn);
+}
+
+/**
+ * The error classes a declaration's JSDoc receipts as raises its body makes
+ * differently (`@missingRailsRaise <ErrorClass> — PERMANENT`), or undefined.
+ * compare.ts carries them onto the pair's skeleton row for lint-raise-messages.ts.
+ */
+export function missingRailsRaiseTags(node: ts.Node): string[] | undefined {
+  return taggedCallsOn(node, MISSING_RAILS_RAISE_TAG, fileHasMissingRailsRaiseTag, missingRaisesIn);
 }
 
 /**
@@ -5742,6 +5769,7 @@ export function harvestObjectLiteralMethods(
     const declaredHere =
       file === "" || prop.getSourceFile().fileName.replace(/\\/g, "/").endsWith(`/${file}`);
     const propInventedArms = declaredHere ? inventedArmTags(prop) : undefined;
+    const propMissingRailsRaises = declaredHere ? missingRailsRaiseTags(prop) : undefined;
     const propMissingRailsCallReasons = missingRailsCallTagReasons(prop);
     const propMissingRailsArgsReasons = missingRailsArgsTagReasons(prop);
     if (
@@ -5858,6 +5886,9 @@ export function harvestObjectLiteralMethods(
       ...(propMissingRailsArgs !== undefined ? { missingRailsArgs: propMissingRailsArgs } : {}),
       ...(propMissingRailsNames !== undefined ? { missingRailsNames: propMissingRailsNames } : {}),
       ...(propInventedArms !== undefined ? { inventedArms: propInventedArms } : {}),
+      ...(propMissingRailsRaises !== undefined
+        ? { missingRailsRaises: propMissingRailsRaises }
+        : {}),
       ...(propMissingRailsCallReasons !== undefined
         ? { missingRailsCallReasons: propMissingRailsCallReasons }
         : {}),
@@ -6004,6 +6035,7 @@ function missingRailsTagsOf(node: ts.Node): Partial<MethodInfo> {
   const args = missingRailsArgsTags(node);
   const names = missingRailsNameTags(node);
   const arms = inventedArmTags(node);
+  const raises = missingRailsRaiseTags(node);
   const callReasons = missingRailsCallTagReasons(node);
   const argReasons = missingRailsArgsTagReasons(node);
   return {
@@ -6011,6 +6043,7 @@ function missingRailsTagsOf(node: ts.Node): Partial<MethodInfo> {
     ...(args !== undefined ? { missingRailsArgs: args } : {}),
     ...(names !== undefined ? { missingRailsNames: names } : {}),
     ...(arms !== undefined ? { inventedArms: arms } : {}),
+    ...(raises !== undefined ? { missingRailsRaises: raises } : {}),
     ...(callReasons !== undefined ? { missingRailsCallReasons: callReasons } : {}),
     ...(argReasons !== undefined ? { missingRailsArgsReasons: argReasons } : {}),
   };
@@ -6480,6 +6513,7 @@ export function extractClass(
     const memberMissingRailsArgs = missingRailsArgsTags(member);
     const memberMissingRailsNames = missingRailsNameTags(member);
     const memberInventedArms = inventedArmTags(member);
+    const memberMissingRailsRaises = missingRailsRaiseTags(member);
     const memberMissingRailsCallReasons = missingRailsCallTagReasons(member);
     const memberMissingRailsArgsReasons = missingRailsArgsTagReasons(member);
     const inlinedFrom = inlinedFromTags(member);
@@ -6494,6 +6528,9 @@ export function extractClass(
         ? { missingRailsNames: memberMissingRailsNames }
         : {}),
       ...(memberInventedArms !== undefined ? { inventedArms: memberInventedArms } : {}),
+      ...(memberMissingRailsRaises !== undefined
+        ? { missingRailsRaises: memberMissingRailsRaises }
+        : {}),
       ...(memberMissingRailsCallReasons !== undefined
         ? { missingRailsCallReasons: memberMissingRailsCallReasons }
         : {}),

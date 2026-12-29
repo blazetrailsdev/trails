@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareRaises } from "../../lib/api-compare/lint-raise-messages.js";
+import { compareRaises, termFold } from "../../lib/api-compare/lint-raise-messages.js";
 
 const row = (ruby: string[], ts: string[], tsHelpers?: Record<string, string[]>) => ({
   package: "activerecord",
@@ -17,6 +17,8 @@ const raise = (name: string, ...message: string[]) => [
 ];
 const shapes = (...args: Parameters<typeof row>) =>
   compareRaises(row(...args)).findings.map((f) => f.shape);
+
+const NO_RENAMES = { tokenRenames: {}, phraseRenames: {} };
 
 describe("compareRaises", () => {
   it("tells a class the port does not throw from one it throws with other text", () => {
@@ -39,5 +41,74 @@ describe("compareRaises", () => {
   it("leaves out a class named Error unless the port throws one", () => {
     expect(compareRaises(row(raise("Error", "a"), raise("PgError", "b"))).compared).toBe(0);
     expect(shapes(raise("Error", "a"), raise("Error", "b"))).toEqual(["text"]);
+  });
+});
+
+describe("compareRaises under a loaded config's renames", () => {
+  const terms = termFold({
+    tokenRenames: { widget: "gadget", WID: "GAD", Widget: "Gadget" },
+    phraseRenames: { spin_widget: "turn" },
+  });
+  const findings = (ruby: string[], ts: string[], fold = terms) =>
+    compareRaises(row(ruby, ts), fold).findings.map((f) => f.shape);
+
+  it("folds a term in prose, in an identifier and in the error class", () => {
+    for (const [ruby, ts] of [
+      ["no widget here", "no gadget here"],
+      ["old_widget_name in a.widget", "oldGadgetName in a.gadget"],
+      ["WidgetPart or WIDPart", "GadgetPart or GADPart"],
+      ["call spin_widget first", "call turn first"],
+    ]) {
+      expect(findings(raise("E", ruby), raise("E", ts))).toEqual([]);
+      expect(findings(raise("E", ruby), raise("E", ts), termFold(NO_RENAMES))).toEqual(["text"]);
+    }
+    expect(findings(raise("WidgetError", "a"), raise("GadgetError", "a"))).toEqual([]);
+  });
+
+  it("leaves the inside of another word alone", () => {
+    for (const [ruby, ts] of [
+      ["two widgets", "two gadgets"],
+      ["a midwidget", "a midgadget"],
+      ["a WIDTH", "a GADTH"],
+      ["AWID", "AGAD"],
+    ])
+      expect(findings(raise("E", ruby), raise("E", ts))).toEqual(["text"]);
+  });
+
+  it("folds the framework's full name only where the config renames Rails", () => {
+    const [ruby, ts] = [raise("E", "kept by Ruby on Rails"), raise("E", "kept by Trails")];
+    expect(shapes(ruby, ts)).toEqual([]);
+    expect(findings(ruby, ts)).toEqual(["text"]);
+  });
+});
+
+describe("a @missingRailsRaise receipt on a skeleton row", () => {
+  const ruby = [...raise("KeyError", "a"), ...raise("KeyError", "b"), ...raise("IOError", "c")];
+  const receipted = (missingRailsRaises: string[], ts: string[] = []) => {
+    const r = compareRaises({ ...row(ruby, ts), missingRailsRaises });
+    return { open: r.findings.map((f) => f.errorClass), stale: r.stale, receipted: r.receipted };
+  };
+
+  it("explains one raise of its class per tag, by class or by text", () => {
+    const text = raise("KeyError", "z");
+    expect(receipted(["KeyError"])).toEqual({
+      open: ["KeyError", "IOError"],
+      stale: [],
+      receipted: 1,
+    });
+    expect(receipted(["IOError", "KeyError", "KeyError"], text)).toEqual({
+      open: [],
+      stale: [],
+      receipted: 3,
+    });
+  });
+
+  it("is stale where it explains no differing raise", () => {
+    expect(receipted(["IOError", "IOError", "TypeError"], ruby)).toEqual({
+      open: [],
+      stale: ["IOError", "IOError", "TypeError"],
+      receipted: 0,
+    });
+    expect(receipted(["IOError", "IOError"]).stale).toEqual(["IOError"]);
   });
 });

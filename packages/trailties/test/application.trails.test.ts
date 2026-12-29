@@ -7,6 +7,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { MockRequest } from "@blazetrails/rack";
 import { Application } from "../lib/application.js";
@@ -204,6 +205,16 @@ describe("Application#requireEnvironmentBang", () => {
     } finally {
       FileUtils.rmRf(root);
     }
+  });
+});
+
+describe("Application#configFor", () => {
+  it("names a missing Pathname as it was given", async () => {
+    class MissingConfigApp extends Application {}
+    Application.register(MissingConfigApp);
+    await expect(
+      MissingConfigApp.instance().configFor(new Pathname("/nowhere/custom.ts")),
+    ).rejects.toThrow(/^Could not load configuration\. No such file - \/nowhere\/custom\.ts$/);
   });
 });
 

@@ -10,6 +10,7 @@ const apiCompareTags = [
   "@missingRailsCall",
   "@missingRailsArgs",
   "@missingRailsName",
+  "@missingRailsRaise",
   "@noRailsEquivalent",
   "@nativeForm",
   "@inventedArm",

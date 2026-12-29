@@ -1,6 +1,0 @@
-{
-  "net-smtp": {
-    "auth-cram-md5.ts": 1,
-    "smtp.ts": 3
-  }
-}

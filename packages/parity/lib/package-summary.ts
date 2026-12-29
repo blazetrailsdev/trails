@@ -84,6 +84,7 @@ export const TAGS = [
   "missingRailsArgs",
   "missingRailsName",
   "inventedArm",
+  "missingRailsRaise",
   "perf",
   "inlinedFrom",
   "internal",

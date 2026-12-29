@@ -9,7 +9,7 @@
  * So this rule deletes comments and KEEPS exactly two kinds:
  *
  *   1. The repo's own JSDoc flags — `@internal`, `@noRailsEquivalent`,
- *      `@missingRailsCall`, `@missingRailsArgs`, `@missingRailsName` — together with the reason
+ *      `@missingRailsCall`, `@missingRailsArgs`, `@missingRailsName`, `@missingRailsRaise` — together with the reason
  *      argument each requires. `parity:api:extra` and
  *      `lint-missing-rails-call-reasons` read those reasons and they are
  *      reviewed, so they are arguments, not prose.
@@ -108,7 +108,7 @@ const DIRECTIVE_RE =
  * them and they are English by construction.
  */
 const KEPT_TAG_NAMES =
-  "internal|noRailsEquivalent|missingRailsCall|missingRailsArgs|missingRailsName|inventedArm|inlinedFrom|perf|empty|deprecated|nativeForm";
+  "internal|noRailsEquivalent|missingRailsCall|missingRailsArgs|missingRailsName|missingRailsRaise|inventedArm|inlinedFrom|perf|empty|deprecated|nativeForm";
 
 const KEPT_TAG_NAME_SET = new Set(KEPT_TAG_NAMES.split("|"));
 
@@ -160,6 +160,7 @@ const REQUIRES_PERMANENCE = new Set([
   "missingRailsCall",
   "missingRailsArgs",
   "missingRailsName",
+  "missingRailsRaise",
   "inventedArm",
   "perf",
 ]);
@@ -287,6 +288,7 @@ function renderTag({ name, text }) {
     name === "missingRailsCall" ||
     name === "missingRailsArgs" ||
     name === "missingRailsName" ||
+    name === "missingRailsRaise" ||
     name === "inventedArm" ||
     name === "perf";
   const rubyCall = takesSubject ? subject.trim() : "";

@@ -1980,6 +1980,8 @@ interface CallResult {
   skeletons: CallSkeleton[];
   /** `@inventedArm` tags on a declaration no skeleton row was written for. */
   uncomparedArmTags: StaleCallTag[];
+  /** The same for `@missingRailsRaise`. */
+  uncomparedRaiseTags: StaleCallTag[];
   unpairedWriters: UnpairedWriter[];
 }
 
@@ -2054,6 +2056,8 @@ export interface CallSkeleton {
   tsHelpers?: Record<string, string[]>;
   /** The TS declaration's `@inventedArm` receipts, sorted. */
   inventedArms?: string[];
+  /** The TS declaration's `@missingRailsRaise` receipts, sorted. */
+  missingRailsRaises?: string[];
 }
 
 /**
@@ -5138,6 +5142,10 @@ function compareUnder(
       string,
       Map<string, Map<string, Map<string, string>>>
     >();
+    const tsMissingRaiseTagsByFileName = new Map<
+      string,
+      Map<string, Map<string, Map<string, string>>>
+    >();
     const tsInlinedFromByFileOwner = new Map<string, Map<string, InlinedFrom[]>>();
     const tsInlinedMethodTagsByFile = new Map<string, Map<string, InlinedFrom[]>>();
     const inlinedTagsCompared = new Set<string>();
@@ -5356,16 +5364,18 @@ function compareUnder(
           scope,
         );
       }
-      if (m.inventedArms !== undefined) {
+      for (const [receipts, byFileName] of [
+        [m.inventedArms, tsInventedArmTagsByFileName],
+        [m.missingRailsRaises, tsMissingRaiseTagsByFileName],
+      ] as const) {
+        if (receipts === undefined) continue;
         recordTaggedCalls(
-          tsInventedArmTagsByFileName,
+          byFileName,
           file,
           bodyName,
           owner,
-          [...new Set(m.inventedArms)],
-          Object.fromEntries(
-            [...receiptCounts(m.inventedArms)].map(([token, n]) => [token, String(n)]),
-          ),
+          [...new Set(receipts)],
+          Object.fromEntries([...receiptCounts(receipts)].map(([token, n]) => [token, String(n)])),
           scope,
         );
       }
@@ -5754,6 +5764,7 @@ function compareUnder(
     const argTagsUsed = new Map<string, Set<string>>();
     const nameTagsUsed = new Map<string, Set<string>>();
     const armTagsUsed = new Map<string, Set<string>>();
+    const raiseTagsUsed = new Map<string, Set<string>>();
     const suppressedCalls: SuppressedCall[] = [];
     // The call-ARGUMENT twin, reported in that artifact for the same reason:
     // its receipts carry a permanence claim and are a population of their own.
@@ -6470,16 +6481,23 @@ function compareUnder(
           const localSets = tsLocalSkeletonByFileName.get(skeletonFile)?.get(bodyName);
           const tsOwnNameDelegate = localSets?.length === 1 ? localSets[0] : undefined;
           const tsFolded = foldSkeletonTokens(tsSkeletons[0], "ts", rubySkeleton);
-          const armTags = tagsForOwner(
-            tsInventedArmTagsByFileName.get(skeletonFile)?.get(bodyName),
-            tsClass,
-            tsBodylessOwnersByFileName.get(skeletonFile)?.get(tsName),
-          );
-          seedComparedTagKey(
-            armTagsUsed,
-            armTags,
-            callTagKey(skeletonFile, tsClass ?? "*", bodyName),
-          );
+          const receiptsOf = (
+            byFileName: typeof tsInventedArmTagsByFileName,
+            used: typeof armTagsUsed,
+          ): string[] | undefined => {
+            const tags = tagsForOwner(
+              byFileName.get(skeletonFile)?.get(bodyName),
+              tsClass,
+              tsBodylessOwnersByFileName.get(skeletonFile)?.get(tsName),
+            );
+            seedComparedTagKey(used, tags, callTagKey(skeletonFile, tsClass ?? "*", bodyName));
+            return (
+              tags &&
+              [...tags].flatMap(([token, n]) => Array<string>(Number(n) || 1).fill(token)).sort()
+            );
+          };
+          const inventedArms = receiptsOf(tsInventedArmTagsByFileName, armTagsUsed);
+          const missingRailsRaises = receiptsOf(tsMissingRaiseTagsByFileName, raiseTagsUsed);
           callSkeletons.push({
             rubyFile,
             rubyName,
@@ -6503,13 +6521,8 @@ function compareUnder(
               "ts",
               tsOwnNameDelegate,
             ),
-            ...(armTags
-              ? {
-                  inventedArms: [...armTags]
-                    .flatMap(([token, n]) => Array<string>(Number(n) || 1).fill(token))
-                    .sort(),
-                }
-              : {}),
+            ...(inventedArms ? { inventedArms } : {}),
+            ...(missingRailsRaises ? { missingRailsRaises } : {}),
           });
         } else if (rubySkeleton !== undefined) {
           refuse(`${tsClass ?? tsFile} holds ${tsSkeletons?.length ?? 0} bodies for the accessor`);
@@ -7692,6 +7705,11 @@ function compareUnder(
           armTagsUsed,
           tsDeclFileByFileNameOwner,
         ),
+        uncomparedRaiseTags: uncomparedCallTags(
+          tsMissingRaiseTagsByFileName,
+          raiseTagsUsed,
+          tsDeclFileByFileNameOwner,
+        ),
       },
       callArgs: {
         compared: callArgsCompared,
@@ -7967,6 +7985,9 @@ function compareUnder(
           skeletons: skeletonsFlat,
           uncomparedArmTags: results.flatMap((r) =>
             r.calls.uncomparedArmTags.map((t) => ({ package: r.package, ...t })),
+          ),
+          uncomparedRaiseTags: results.flatMap((r) =>
+            r.calls.uncomparedRaiseTags.map((t) => ({ package: r.package, ...t })),
           ),
           unpairedWriters: results.flatMap((r) =>
             r.calls.unpairedWriters.map((w) => ({ package: r.package, ...w })),

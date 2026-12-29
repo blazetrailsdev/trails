@@ -152,7 +152,10 @@ export class DiskService extends Service {
     return { "Content-Type": contentType };
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @missingRailsRaise InvalidKeyError — PERMANENT
+   */
   pathFor(key: string): string {
     if (isBlank(key)) {
       throw new InvalidKeyError("key is blank");

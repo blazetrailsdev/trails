@@ -86,6 +86,7 @@ function compare(
       skeletons: CallSkeleton[];
       unpairedWriters: UnpairedWriter[];
       uncomparedArmTags: unknown[];
+      uncomparedRaiseTags: unknown[];
     };
   return { calls: read("call-mismatches.json"), arms: read("call-skeletons.json") };
 }
@@ -149,6 +150,7 @@ describe("compare.ts --calls over a get/set pair", () => {
         missingRailsCalls: ["register"],
         missingRailsCallReasons: { register: "PERMANENT" },
         inventedArms: ["if"],
+        missingRailsRaises: ["KeyError", "KeyError"],
       }),
       REGISTER,
     ]);
@@ -156,7 +158,21 @@ describe("compare.ts --calls over a get/set pair", () => {
     expect(calls.suppressed).toMatchObject([{ tsName: "owner", tsWriter: true, call: "register" }]);
     expect(calls.staleTags).toEqual([]);
     expect(arms.uncomparedArmTags).toEqual([]);
-    expect(arms.skeletons.find((s) => s.rubyName === "owner=")?.inventedArms).toEqual(["if"]);
+    expect(arms.uncomparedRaiseTags).toEqual([]);
+    expect(arms.skeletons.find((s) => s.rubyName === "owner=")).toMatchObject({
+      inventedArms: ["if"],
+      missingRailsRaises: ["KeyError", "KeyError"],
+    });
+  });
+
+  it("lists a raise receipt on a declaration it compares with nothing", () => {
+    const { arms } = compare(RUBY, [
+      GETTER,
+      setter({}),
+      REGISTER,
+      method("unported", { missingRailsRaises: ["KeyError"] }),
+    ]);
+    expect(arms.uncomparedRaiseTags).toMatchObject([{ tsName: "unported", call: "KeyError" }]);
   });
 
   it("splices the getter a setter reads into both sides", () => {

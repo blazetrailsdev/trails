@@ -119,6 +119,7 @@ export class Attr {
     return !(this.prev == null);
   }
 
+  /** @missingRailsRaise UnknownType — PERMANENT */
   nodeTypeName(): string {
     if (this.nodeType === Node.ATTRIBUTE_NODE) {
       return "attribute";

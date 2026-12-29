@@ -42,6 +42,7 @@ export class RequestEncoder {
   readonly responseParser: ResponseParser;
   readonly contentType: string;
 
+  /** @missingRailsRaise ArgumentError — PERMANENT */
   constructor(
     mimeName: string,
     paramEncoder: ParamEncoder | null,
