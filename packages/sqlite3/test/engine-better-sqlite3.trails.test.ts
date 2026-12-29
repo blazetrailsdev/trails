@@ -263,6 +263,76 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     await db.close();
   });
 
+  it("reuses a read that joins an aliased computed column to a main table", async () => {
+    const [db] = open(":memory:");
+    await db.executeBatch2("CREATE TABLE t (a); CREATE TABLE u (a); INSERT INTO t VALUES (1)");
+    const sql = "SELECT t.a, (SELECT count(*) FROM u WHERE u.a = t.a) AS n FROM t";
+    for (let i = 0; i < 4; i++)
+      expect(await query(db, sql)).toEqual([
+        ["a", "n"],
+        [1, 0],
+      ]);
+    const raw = new BetterSqlite3(":memory:");
+    const prepare = vi.spyOn(Object.getPrototypeOf(raw), "prepare");
+    try {
+      expect(await query(db, sql)).toEqual([
+        ["a", "n"],
+        [1, 0],
+      ]);
+      expect(prepare.mock.calls.map(([text]) => text)).not.toContain(sql);
+    } finally {
+      prepare.mockRestore();
+      raw.close();
+      await db.close();
+    }
+  });
+
+  it("reads the current type of a main view's aliased column joined to a main table", async () => {
+    const [other, path] = open("mixed-main");
+    await other.executeBatch2(
+      "CREATE TABLE t (a); CREATE TABLE u (a DATETIME); CREATE VIEW v AS SELECT a + 1 AS b FROM u",
+    );
+    const db = new SQLite3.Database(path, { engine });
+    const types = async () => {
+      const stmt = await db.prepare("SELECT t.a, v.b FROM t JOIN v");
+      await stmt.toA();
+      const list = await stmt.types();
+      await stmt.close();
+      return list;
+    };
+    for (let i = 0; i < 4; i++) expect((await types())[1]).toBe(null);
+    await other.executeBatch2("DROP VIEW v; CREATE VIEW v AS SELECT a AS b FROM u");
+    await types();
+    for (let i = 0; i < 4; i++) expect((await types())[1]).toBe("datetime");
+    await db.close();
+    await other.close();
+  });
+
+  it("stops reusing an aliased computed read once a database is attached", async () => {
+    const [other, path] = open("mixed-late");
+    await other.executeBatch2(
+      "CREATE TABLE u (a DATETIME); CREATE VIEW v AS SELECT a + 1 AS b FROM u",
+    );
+    const [db] = open(":memory:");
+    await db.executeBatch2("CREATE TABLE t (a)");
+    const warm = "SELECT t.a, (SELECT 1) AS b FROM t";
+    for (let i = 0; i < 4; i++) await query(db, warm);
+    await db.execute(`ATTACH '${path}' AS aux1`);
+    const types = async () => {
+      const stmt = await db.prepare("SELECT t.a, v.b FROM t JOIN aux1.v v");
+      await stmt.toA();
+      const list = await stmt.types();
+      await stmt.close();
+      return list;
+    };
+    for (let i = 0; i < 4; i++) expect((await types())[1]).toBe(null);
+    await other.executeBatch2("DROP VIEW v; CREATE VIEW v AS SELECT a AS b FROM u");
+    await types();
+    for (let i = 0; i < 4; i++) expect((await types())[1]).toBe("datetime");
+    await db.close();
+    await other.close();
+  });
+
   it("reads the current type of an attached view's column joined to a main table", async () => {
     const [other, path] = open("mixed");
     await other.executeBatch2(
