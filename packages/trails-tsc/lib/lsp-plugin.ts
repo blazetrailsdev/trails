@@ -3,7 +3,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { loadModelsPlugin, MODELS_PLUGIN } from "./models-plugins.js";
-import { shimScope, virtualizeTse, type TseScope } from "./plugins/tse.js";
+import { tseLines, tsePosition } from "@blazetrails/tsc-core";
+import { promiseConditionDiagnostics } from "./promise-conditions.js";
+import { shimScope, virtualizeTse, virtualizeTseWithDeltas, type TseScope } from "./plugins/tse.js";
 
 interface PluginCreateInfo {
   languageService: ts.LanguageService;
@@ -103,11 +105,14 @@ export function init(modules: { typescript: typeof ts }): {
         };
       }
 
+      const templateText = (p: string): string | undefined => {
+        const orig = origGetSnapshot(p);
+        return orig !== undefined ? orig.getText(0, orig.getLength()) : readTseSource(p, "utf8");
+      };
+
       host.getScriptSnapshot = (p) => {
         if (!p.endsWith(".tse")) return origGetSnapshot(p);
-        const orig = origGetSnapshot(p);
-        const raw =
-          orig !== undefined ? orig.getText(0, orig.getLength()) : readTseSource(p, "utf8");
+        const raw = templateText(p);
         return raw === undefined
           ? undefined
           : tsLib.ScriptSnapshot.fromString(virtualize(raw, scopeOf(p)));
@@ -144,6 +149,49 @@ export function init(modules: { typescript: typeof ts }): {
                 )
             : member;
       }
+      const atTemplate = <D extends ts.Diagnostic>(p: string, diagnostics: D[]): D[] => {
+        const raw = templateText(p);
+        const virtual = service.getProgram()?.getSourceFile(p);
+        if (diagnostics.length === 0 || raw === undefined || virtual === undefined) {
+          return diagnostics;
+        }
+        let mappings;
+        try {
+          ({ mappings } = virtualizeTseWithDeltas(raw, scopeOf(p)));
+        } catch {
+          return diagnostics;
+        }
+        const lines = tseLines(mappings);
+        const rawLines = raw.split("\n");
+        const offset = (pos: number): number | undefined => {
+          const at = tsePosition(lines, virtual.getLineAndCharacterOfPosition(pos));
+          return (
+            at && rawLines.slice(0, at.line).reduce((sum, l) => sum + l.length + 1, at.character)
+          );
+        };
+        return diagnostics.map((d) => {
+          const start = d.start === undefined ? undefined : offset(d.start);
+          if (d.file !== virtual || start === undefined) return d;
+          const end = offset(d.start! + d.length!) ?? start;
+          return { ...d, start, length: Math.max(0, end - start) };
+        });
+      };
+      proxy.getSyntacticDiagnostics = (p: string) => {
+        const found = service.getSyntacticDiagnostics(p);
+        return p.endsWith(".tse") ? atTemplate(p, found) : found;
+      };
+      proxy.getSemanticDiagnostics = (p: string) => {
+        const found = service.getSemanticDiagnostics(p);
+        const program = p.endsWith(".tse") ? service.getProgram() : undefined;
+        const sourceFile = program?.getSourceFile(p);
+        if (program === undefined || sourceFile === undefined) return found;
+        const conditions = promiseConditionDiagnostics(
+          tsLib,
+          sourceFile,
+          program.getTypeChecker(),
+        ).filter((c) => !found.some((d) => d.code === c.code && d.start === c.start));
+        return atTemplate(p, [...found, ...conditions]);
+      };
       return proxy as unknown as ts.LanguageService;
     },
 

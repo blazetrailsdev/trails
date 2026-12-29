@@ -30,6 +30,7 @@ import {
   type ArTrailsProgram,
   sortAndDeduplicateDiagnostics,
 } from "./ar-program.js";
+import { tseLines } from "@blazetrails/tsc-core";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 import { readTimeZoneAwareAttributes } from "../type-virtualization/time-zone-aware-attributes.js";
 import { constantTableAssociationTargets } from "./ar-models-plugin.js";
@@ -521,17 +522,10 @@ async function loadTseSourceMaps(
       }
       const sourceContent = raw.sourcesContent[0];
       if (sourceContent == null) return;
-      const lines = new Map<number, { line: number; genCol: number; srcCol: number }[]>();
-      for (const m of trailsTsc.decodeLineMappings(raw.mappings)) {
-        if (!lines.has(m.genLine)) lines.set(m.genLine, []);
-        lines
-          .get(m.genLine)!
-          .push({ line: m.srcLine, genCol: m.genCol ?? 0, srcCol: m.srcCol ?? 0 });
-      }
       maps.set(fileName, {
         source: path.resolve(path.dirname(mapPath), raw.sources[0]),
         sourceContent,
-        lines,
+        lines: tseLines(trailsTsc.decodeLineMappings(raw.mappings)),
       });
     }),
   );
