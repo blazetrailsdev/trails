@@ -63,6 +63,7 @@ describe("Expression", () => {
 
   it("builds a Hash, a constant and a Symbol, and raises for anything else", () => {
     expect(build(new Map([["Property", "age"]])).value).toEqual({ Property: ["age"] });
+    expect(build(new Map([[Symbol.for("Any"), [1]]])).value).toEqual({ Any: [1] });
     expect(build({ Now: null }).args).toEqual([]);
     for (const value of ["a", ":a", "", 0, 1.5, 2n, true, false]) {
       expect(build(value)).toBeInstanceOf(Flipper.Expression.Constant);

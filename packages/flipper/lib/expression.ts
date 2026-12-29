@@ -65,7 +65,7 @@ export class Expression {
     ) {
       return new Constant(object);
     } else if (typeof object === "symbol") {
-      return new Constant(object.description);
+      return new Constant(rbObjAsString(object));
     } else {
       throw new ArgumentError(`${rbInspect(object)} cannot be converted into an expression`);
     }
@@ -96,11 +96,12 @@ export class Expression {
    */
   async evaluate(context: object = {}): Promise<unknown> {
     const args: unknown[] = [];
-    for (const arg of this.args) args.push(await arg.evaluate(context));
     if (this.isCallWithContext()) {
+      for (const arg of this.args) args.push(await arg.evaluate(context));
       rbCheckArity(this.function.call, args.length, true);
       return this.function.call(...args, { context });
     } else {
+      for (const arg of this.args) args.push(await arg.evaluate(context));
       return this.function.call(...args);
     }
   }
