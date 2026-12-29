@@ -2262,7 +2262,7 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
     other: V,
   ): Relation<"unscope" extends keyof V ? M : T, G, M>;
   mergeBang<U extends Base, H extends boolean>(
-    other: Relation<U, H>,
+    other: Relation<U, H> | ((this: Relation<T, G, M>) => unknown),
   ): Relation<M, [G] extends [true] ? true : [H] extends [true] ? true : G | H, M>;
   mergeBang<V>(other: V): Relation<"unscope" extends keyof V ? M : T, G, M>;
   except<A extends ExceptSkip[]>(

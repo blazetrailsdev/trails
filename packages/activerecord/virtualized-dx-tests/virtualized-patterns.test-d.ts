@@ -228,6 +228,7 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(relation.merge(Profile.all())).toEqualTypeOf<Relation<Profile>>();
     expectTypeOf(relation.merge({ unscope: [":includes"] })).toEqualTypeOf<Relation<Profile>>();
     expectTypeOf(relation.mergeBang(Profile.all())).toEqualTypeOf<Relation<Profile>>();
+    expectTypeOf(relation.mergeBang(() => 1)).toEqualTypeOf<Relation<Profile, boolean>>();
     expectTypeOf(relation.merge({ limit: 1 })).toEqualTypeOf<typeof relation>();
     expectTypeOf(
       Profile.all()
