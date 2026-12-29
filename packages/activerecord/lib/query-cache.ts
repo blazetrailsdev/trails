@@ -2,7 +2,7 @@ import { classModule } from "@blazetrails/ruby-compat/include";
 import { Executor } from "@blazetrails/activesupport";
 import { Store as QueryCacheStore } from "./connection-adapters/abstract/query-cache.js";
 import { ActiveRecord } from "./namespaces.js";
-import type { AbstractModel } from "./base.js";
+import type { Base } from "./base.js";
 
 export { QueryCacheStore };
 
@@ -49,7 +49,7 @@ export class QueryCache {
 }
 
 export const ClassMethods = {
-  cache<T>(this: AbstractModel, block: () => T | Promise<T>): T | Promise<T> {
+  cache<T>(this: typeof Base, block: () => T | Promise<T>): T | Promise<T> {
     if (this.isConnected() || !this.configurations().empty) {
       const pool = this.connectionPool();
       const wasEnabled = pool.queryCacheEnabled;
@@ -71,7 +71,7 @@ export const ClassMethods = {
   },
 
   uncached<T>(
-    this: AbstractModel,
+    this: typeof Base,
     block: () => T | Promise<T>,
     options: { dirties?: boolean } = {},
   ): T | Promise<T> {

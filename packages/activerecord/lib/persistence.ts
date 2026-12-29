@@ -1154,7 +1154,7 @@ export function discriminateClassForRecord(
 }
 
 /** @internal */
-export function buildDefaultConstraint(this: AbstractModel): unknown {
+export function buildDefaultConstraint(this: typeof Base): unknown {
   if (!this.defaultScopes?.some((s) => s.allQueries)) return undefined;
   const defaultWhereClause = this.defaultScoped({ allQueries: true }).whereClause;
   return defaultWhereClause.isEmpty() ? undefined : defaultWhereClause.ast;

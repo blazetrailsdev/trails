@@ -691,7 +691,7 @@ export async function isExists<T extends AbstractModel>(
   return this.all().isExists(idOrConditions);
 }
 
-export function findOrCreateBy<T extends AbstractModel>(
+export function findOrCreateBy<T extends typeof Base>(
   this: T,
   conditions: Record<string, unknown>,
   block?: (r: InstanceType<T>) => void | Promise<void>,
@@ -699,7 +699,7 @@ export function findOrCreateBy<T extends AbstractModel>(
   return this.all().findOrCreateBy(conditions, block);
 }
 
-export function findOrCreateByBang<T extends AbstractModel>(
+export function findOrCreateByBang<T extends typeof Base>(
   this: T,
   conditions: Record<string, unknown>,
   block?: (r: InstanceType<T>) => void | Promise<void>,
@@ -707,7 +707,7 @@ export function findOrCreateByBang<T extends AbstractModel>(
   return this.all().findOrCreateByBang(conditions, block);
 }
 
-export function findOrInitializeBy<T extends AbstractModel>(
+export function findOrInitializeBy<T extends typeof Base>(
   this: T,
   conditions: Record<string, unknown>,
   block?: (r: InstanceType<T>) => void | Promise<void>,
@@ -743,7 +743,7 @@ export function isNone<T extends AbstractModel>(
   return this.all().isNone(...args);
 }
 
-export function firstOrCreate<T extends AbstractModel>(
+export function firstOrCreate<T extends typeof Base>(
   this: T,
   attributes?: Parameters<ReturnType<T["all"]>["firstOrCreate"]>[0],
   block?: Parameters<ReturnType<T["all"]>["firstOrCreate"]>[1],
@@ -753,7 +753,7 @@ export function firstOrCreate<T extends AbstractModel>(
   >;
 }
 
-export function firstOrCreateBang<T extends AbstractModel>(
+export function firstOrCreateBang<T extends typeof Base>(
   this: T,
   attributes?: Parameters<ReturnType<T["all"]>["firstOrCreateBang"]>[0],
   block?: Parameters<ReturnType<T["all"]>["firstOrCreateBang"]>[1],
@@ -763,7 +763,7 @@ export function firstOrCreateBang<T extends AbstractModel>(
   >;
 }
 
-export function firstOrInitialize<T extends AbstractModel>(
+export function firstOrInitialize<T extends typeof Base>(
   this: T,
   attributes?: Parameters<ReturnType<T["all"]>["firstOrInitialize"]>[0],
   block?: Parameters<ReturnType<T["all"]>["firstOrInitialize"]>[1],

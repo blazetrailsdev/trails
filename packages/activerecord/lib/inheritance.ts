@@ -38,7 +38,7 @@ export const Inheritance = {
  * @internal
  * @inventedArm if — PERMANENT
  */
-export function computeType(baseClass: AbstractModel, typeName: string): typeof Base {
+export function computeType(baseClass: typeof Base, typeName: string): typeof Base {
   if (typeName.startsWith("::")) {
     return constantize(typeName) as typeof Base;
   } else {
@@ -141,7 +141,7 @@ export function setBaseClass(modelClass: AbstractModel): void {
   }
 }
 
-export function stiName(modelClass: AbstractModel): string | null {
+export function stiName(modelClass: typeof Base): string | null {
   const name = rbModName(modelClass);
   const klass = modelClass as typeof Base & {
     storeFullStiClass?: boolean;
@@ -150,7 +150,7 @@ export function stiName(modelClass: AbstractModel): string | null {
   return klass.storeFullStiClass && klass.storeFullClassName ? name : demodulize(name!);
 }
 
-export function polymorphicName(modelClass: AbstractModel): string {
+export function polymorphicName(modelClass: typeof Base): string {
   const base = baseClass.call(modelClass);
   const name = rbModName(base)!;
   const klass = modelClass as typeof Base & { storeFullClassName?: boolean };
@@ -226,7 +226,7 @@ export function primaryAbstractClass(modelClass: typeof Base): void {
   setApplicationRecordClass(modelClass);
 }
 
-export function stiClassFor(modelClass: AbstractModel, typeName: string): typeof Base {
+export function stiClassFor(modelClass: typeof Base, typeName: string): typeof Base {
   const klass = modelClass as typeof Base & {
     storeFullStiClass?: boolean;
     storeFullClassName?: boolean;
@@ -253,7 +253,7 @@ export function stiClassFor(modelClass: AbstractModel, typeName: string): typeof
   return subclass;
 }
 
-export function polymorphicClassFor(modelClass: AbstractModel, name: string): typeof Base {
+export function polymorphicClassFor(modelClass: typeof Base, name: string): typeof Base {
   const klass = modelClass as typeof Base & { storeFullClassName?: boolean };
   if (klass.storeFullClassName) {
     return constantize(name) as typeof Base;
@@ -340,7 +340,7 @@ export function typeCondition(modelClass: AbstractModel, table: any = modelClass
 }
 
 /** @internal */
-export function subclassFromAttributes(this: AbstractModel, attrs: unknown): typeof Base | null {
+export function subclassFromAttributes(this: typeof Base, attrs: unknown): typeof Base | null {
   if (rbObjRespondTo(attrs, "isPermitted")) {
     attrs = (attrs as PermittedAttributes).toH();
   }

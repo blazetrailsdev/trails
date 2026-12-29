@@ -2261,7 +2261,10 @@ export interface Relation<T extends M, G extends boolean = false, M extends Base
   merge<V extends Partial<Record<ValueMethod, unknown>>>(
     other: V,
   ): Relation<"unscope" extends keyof V ? M : T, G, M>;
-  mergeBang(other: any): Relation<T, G, M>;
+  mergeBang<U extends Base, H extends boolean>(
+    other: Relation<U, H>,
+  ): Relation<M, [G] extends [true] ? true : [H] extends [true] ? true : G | H, M>;
+  mergeBang<V>(other: V): Relation<"unscope" extends keyof V ? M : T, G, M>;
   except<A extends ExceptSkip[]>(
     ...skips: A
   ): Relation<

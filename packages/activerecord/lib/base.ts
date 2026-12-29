@@ -158,6 +158,10 @@ import {
   generateAliasAttributeMethods as _generateAliasAttributeMethods,
   aliasAttributeMethodDefinition as _aliasAttributeMethodDefinition,
 } from "./attribute-methods.js";
+import type * as _AttributeMethodsModule from "./attribute-methods.js";
+import type * as _PrimaryKeyModule from "./attribute-methods/primary-key.js";
+import type * as _BeforeTypeCastModule from "./attribute-methods/before-type-cast.js";
+import type * as _AssociationsModule from "./associations.js";
 import type { NormalizesArgs } from "@blazetrails/activemodel";
 import * as Marshalling from "./marshalling.js";
 import {
@@ -960,7 +964,7 @@ export class Base extends Model {
   declare static queryConstraints: typeof _Persistence.queryConstraints;
   declare static queryConstraintsList: typeof _Persistence.queryConstraintsList;
 
-  static createOrFindBy<T extends AbstractModel>(
+  static createOrFindBy<T extends typeof Base>(
     this: T,
     conditions: Record<string, unknown>,
     block?: (r: InstanceType<T>) => void,
@@ -968,7 +972,7 @@ export class Base extends Model {
     return this.all().createOrFindBy(conditions, block);
   }
 
-  static createOrFindByBang<T extends AbstractModel>(
+  static createOrFindByBang<T extends typeof Base>(
     this: T,
     conditions: Record<string, unknown>,
     block?: (r: InstanceType<T>) => void,
@@ -1819,9 +1823,9 @@ export interface Base
   isStrictLoadingNPlusOneOnly(): ReturnType<typeof _Core.isStrictLoadingNPlusOneOnly>;
   isFrozen(): ReturnType<typeof _Core.isFrozen>;
   freeze(): this;
-  cacheKey(): string;
-  cacheKeyWithVersion(): string;
-  cacheVersion(): string | null;
+  cacheKey(): ReturnType<typeof _Integration.cacheKey>;
+  cacheKeyWithVersion(): ReturnType<typeof _Integration.cacheKeyWithVersion>;
+  cacheVersion(): ReturnType<typeof _Integration.cacheVersion>;
   writeAttribute(
     ...args: Parameters<typeof _writeAttributeMethod>
   ): ReturnType<typeof _writeAttributeMethod>;
@@ -1837,10 +1841,12 @@ export interface Base
     options: LockingPessimistic.TxOptions,
     fn: () => Promise<R> | R,
   ): Promise<R | undefined>;
-  toParam(): string | null;
-  inspect(): string;
+  toParam(): ReturnType<typeof _Integration.toParam>;
+  inspect(): ReturnType<typeof _Core.inspect>;
   prettyPrint(...args: Parameters<typeof _Core.prettyPrint>): ReturnType<typeof _Core.prettyPrint>;
-  attributeForInspect(attrName: string): string | _Core.InspectionMask;
+  attributeForInspect(
+    ...args: Parameters<typeof _AttributeMethodsModule.attributeForInspect>
+  ): ReturnType<typeof _AttributeMethodsModule.attributeForInspect>;
   toGlobalId(
     ...args: Parameters<typeof Identification.toGlobalId>
   ): ReturnType<typeof Identification.toGlobalId>;
@@ -1862,31 +1868,55 @@ export interface Base
     ...args: Parameters<typeof _TouchLater.touchLater>
   ): ReturnType<typeof _TouchLater.touchLater>;
   beforeCommittedBang(): ReturnType<typeof _TouchLater.beforeCommittedBang>;
-  hasAttribute(attrName: string): boolean;
-  attributePresent(attrName: string): boolean;
-  readAttributeBeforeTypeCast(attrName: string): unknown;
-  readAttributeForDatabase(attrName: string): unknown;
-  attributesBeforeTypeCast(): Record<string, unknown> | Hash<string, unknown>;
-  attributesForDatabase(): Record<string, unknown> | Hash<string, unknown>;
+  hasAttribute(
+    ...args: Parameters<typeof _AttributeMethodsModule.hasAttribute>
+  ): ReturnType<typeof _AttributeMethodsModule.hasAttribute>;
+  attributePresent(
+    ...args: Parameters<typeof _AttributeMethodsModule.attributePresent>
+  ): ReturnType<typeof _AttributeMethodsModule.attributePresent>;
+  readAttributeBeforeTypeCast(
+    ...args: Parameters<typeof _BeforeTypeCastModule.readAttributeBeforeTypeCast>
+  ): ReturnType<typeof _BeforeTypeCastModule.readAttributeBeforeTypeCast>;
+  readAttributeForDatabase(
+    ...args: Parameters<typeof _BeforeTypeCastModule.readAttributeForDatabase>
+  ): ReturnType<typeof _BeforeTypeCastModule.readAttributeForDatabase>;
+  attributesBeforeTypeCast(): ReturnType<typeof _BeforeTypeCastModule.attributesBeforeTypeCast>;
+  attributesForDatabase(): ReturnType<typeof _BeforeTypeCastModule.attributesForDatabase>;
   typeForAttribute(name: string, block?: () => ValueType): ValueType;
-  columnForAttribute(name: string): any;
-  toKey(): unknown[] | null;
-  accessedFields(): string[];
-  queryAttribute(attrName: string): boolean;
-  _queryAttribute(attrName: string): boolean;
-  readAttribute(attrName: string, block?: (name: string) => unknown): unknown;
-  get(attrName: string): unknown;
-  set(attrName: string, value: unknown): void;
-  _writeAttribute(attrName: string, value: unknown): void;
-  equals(other: unknown): boolean;
-  encodeWith(coder: Record<string, unknown>): void;
-  isAssociationCached(name: string): boolean;
-  eql(comparisonObject: unknown): boolean;
-  compare(other: unknown): number | undefined;
-  hash(): unknown;
-  isPresent(): boolean;
-  isBlank(): boolean;
-  isNoTouching(): boolean;
+  columnForAttribute(
+    ...args: Parameters<typeof ModelSchema.columnForAttribute>
+  ): ReturnType<typeof ModelSchema.columnForAttribute>;
+  toKey(): ReturnType<typeof _PrimaryKeyModule.toKey>;
+  accessedFields(): ReturnType<typeof _AttributeMethodsModule.accessedFields>;
+  queryAttribute(
+    ...args: Parameters<typeof _Query.queryAttribute>
+  ): ReturnType<typeof _Query.queryAttribute>;
+  _queryAttribute(
+    ...args: Parameters<typeof _Query._queryAttribute>
+  ): ReturnType<typeof _Query._queryAttribute>;
+  readAttribute(
+    ...args: Parameters<typeof _Read.readAttribute>
+  ): ReturnType<typeof _Read.readAttribute>;
+  get(
+    ...args: Parameters<typeof _AttributeMethodsModule.get>
+  ): ReturnType<typeof _AttributeMethodsModule.get>;
+  set(
+    ...args: Parameters<typeof _AttributeMethodsModule.set>
+  ): ReturnType<typeof _AttributeMethodsModule.set>;
+  _writeAttribute(
+    ...args: Parameters<typeof _Write._writeAttribute>
+  ): ReturnType<typeof _Write._writeAttribute>;
+  equals(...args: Parameters<typeof _Core.equals>): ReturnType<typeof _Core.equals>;
+  encodeWith(...args: Parameters<typeof _Core.encodeWith>): ReturnType<typeof _Core.encodeWith>;
+  isAssociationCached(
+    ...args: Parameters<typeof _AssociationsModule.isAssociationCached>
+  ): ReturnType<typeof _AssociationsModule.isAssociationCached>;
+  eql(...args: Parameters<typeof _Core.eql>): ReturnType<typeof _Core.eql>;
+  compare(...args: Parameters<typeof _Core.compare>): ReturnType<typeof _Core.compare>;
+  hash(): ReturnType<typeof _Core.hash>;
+  isPresent(): ReturnType<typeof _Core.isPresent>;
+  isBlank(): ReturnType<typeof _Core.isBlank>;
+  isNoTouching(): ReturnType<typeof _NoTouching.isNoTouching>;
   isSavedChanges(): boolean;
   isSavedChangeToAttribute(attr: string | string[], options?: DirtyOptions): boolean;
   attributeBeforeLastSave(attr: string): unknown;

@@ -288,7 +288,7 @@ export function adapterClass(this: AbstractModel): typeof DatabaseAdapter {
   return this.connectionPool().dbConfig.adapterClass();
 }
 
-export async function removeConnection(this: AbstractModel): Promise<HashConfig | undefined> {
+export async function removeConnection(this: typeof Base): Promise<HashConfig | undefined> {
   let name: string | null | undefined;
   if (Object.hasOwn(this, "_connectionSpecificationName")) {
     name = this._connectionSpecificationName;
@@ -300,7 +300,7 @@ export async function removeConnection(this: AbstractModel): Promise<HashConfig 
       shard: this.currentShard(),
     })
   ) {
-    (this as typeof Base).connectionSpecificationName = null;
+    this.connectionSpecificationName = null;
   }
   return this.connectionHandler.removeConnectionPool(name, {
     role: this.currentRole(),
@@ -320,7 +320,7 @@ export function connectionSpecificationName(this: AbstractModel): string {
   return connectionSpecificationName;
 }
 
-export function schemaCache(this: AbstractModel) {
+export function schemaCache(this: typeof Base) {
   return this.connectionPool().schemaCache;
 }
 

@@ -48,5 +48,21 @@ describe("abstract class DX — a TypeScript abstract class as an AR abstract cl
     await ApplicationRecord.create({});
     // @ts-expect-error an abstract class cannot be created
     await ApplicationRecord.createBang({});
+    // @ts-expect-error a miss builds a record
+    await ApplicationRecord.findOrCreateBy({});
+    // @ts-expect-error a miss builds a record
+    await ApplicationRecord.findOrCreateByBang({});
+    // @ts-expect-error a miss builds a record
+    await ApplicationRecord.findOrInitializeBy({});
+    // @ts-expect-error a miss builds a record
+    await ApplicationRecord.createOrFindBy({});
+    // @ts-expect-error a miss builds a record
+    await ApplicationRecord.createOrFindByBang({});
+    // @ts-expect-error a miss builds a record
+    await ApplicationRecord.firstOrCreate({});
+    // @ts-expect-error a miss builds a record
+    await ApplicationRecord.firstOrCreateBang({});
+    // @ts-expect-error a miss builds a record
+    await ApplicationRecord.firstOrInitialize({});
   });
 });

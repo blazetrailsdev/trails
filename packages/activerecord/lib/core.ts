@@ -634,7 +634,7 @@ export function currentShard(this: AbstractModel): string | number {
   return (this as CoreHost & { defaultShard: string | number }).defaultShard;
 }
 
-export function currentPreventingWrites(this: AbstractModel): boolean {
+export function currentPreventingWrites(this: typeof Base): boolean {
   const stack = connectedToStack();
   for (let i = stack.length - 1; i >= 0; i--) {
     const hash = stack[i];
@@ -741,7 +741,7 @@ function _inherited(this: typeof Base, subclass: typeof Base): void {
   }
 }
 
-export function initializeGeneratedModules(this: AbstractModel): void {
+export function initializeGeneratedModules(this: typeof Base): void {
   generatedAssociationMethods.call(this);
 }
 
@@ -768,7 +768,7 @@ export function generatedAssociationMethods(this: CoreHost): object {
   );
 }
 
-export function typeCaster(this: AbstractModel): TypeCasterMap {
+export function typeCaster(this: typeof Base): TypeCasterMap {
   return new TypeCasterMap(this);
 }
 

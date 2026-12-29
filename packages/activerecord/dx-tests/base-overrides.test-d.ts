@@ -34,6 +34,8 @@ describe("a model overrides the public instance methods Base declares", () => {
     const post = new Post({});
     expectTypeOf(post.toParam()).toEqualTypeOf<string>();
     expectTypeOf(await post.touch("updated_at")).toEqualTypeOf<boolean>();
+    expectTypeOf(post.compare(post)).toEqualTypeOf<number | null>();
+    expectTypeOf(post.hash()).toEqualTypeOf<number>();
     expectTypeOf(post.lockBang()).toEqualTypeOf<Promise<Post>>();
     expectTypeOf(post.freeze()).toEqualTypeOf<Post>();
   });
