@@ -7,6 +7,7 @@ import { NameError } from "@blazetrails/ruby-compat/name-error";
 import {
   isPlainHash,
   rbCNumeric,
+  rbCString,
   rbInspect,
   rbObjAsString,
   rtest,
@@ -58,8 +59,7 @@ export class Expression {
         rbFArray(args).map((o) => this.build(o)),
       );
     } else if (
-      typeof object === "string" ||
-      object instanceof Uint8Array ||
+      rbObjIsKindOf(object, rbCString) ||
       rbObjIsKindOf(object, rbCNumeric) ||
       typeof object === "boolean"
     ) {

@@ -1,3 +1,4 @@
+import { SafeBuffer } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import { Complex } from "@blazetrails/ruby-compat/complex";
@@ -70,6 +71,10 @@ describe("Expression", () => {
       expect(build(value).value).toBe(value);
     }
     expect(build(Symbol.for("age")).value).toBe("age");
+    for (const value of [new SafeBuffer("a"), Uint8Array.of(97, 255)]) {
+      expect(build(value)).toBeInstanceOf(Flipper.Expression.Constant);
+      expect(build(value).value).toBe(value);
+    }
     const expression = build({ Random: 1 });
     expect(build(expression)).toBe(expression);
     for (const [object, inspected] of [
