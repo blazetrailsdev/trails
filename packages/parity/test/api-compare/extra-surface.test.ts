@@ -4662,6 +4662,47 @@ describe("inlinedModuleMembers", () => {
     expect(inlinedModuleMembers("arel", rubyClasses, rubyModules, byShort, bodied)).toEqual([]);
   });
 
+  it("does not count an ivar as a body, and still counts a method of that name", () => {
+    // flipper/adapters/memory.rb:23-25 overrides `Adapter#sync_version` over `@sync_version`.
+    const manifest = (
+      source: "ruby" | "typescript",
+      ext: string,
+      host: MethodInfo[],
+      mod: MethodInfo[],
+    ): ApiManifest => ({
+      source,
+      generatedAt: "",
+      packages: {
+        flipper: {
+          classes: {
+            "Flipper::Memory": rubyClass({
+              name: "Memory",
+              file: `memory.${ext}`,
+              includes: ["Adapter"],
+              instance: host,
+            }),
+          },
+          modules: {
+            "Flipper::Adapter": rubyClass({
+              name: "Adapter",
+              file: `adapter.${ext}`,
+              instance: mod,
+            }),
+          },
+        },
+      },
+    });
+    const ruby = manifest("ruby", "rb", [method("sync_version")], [method("sync_version")]);
+    const inlined = (field: MethodInfo) =>
+      buildReport(
+        ruby,
+        manifest("typescript", "ts", [method("syncVersion"), field], [method("syncVersion")]),
+        { filterPkg: null, excludeGlobs: [], novelOnly: false, topN: 50 },
+      ).packages[0].inlinedFrom.map((f) => f.tsName);
+    expect(inlined({ ...method("_syncVersion"), ivar: true })).toEqual([]);
+    expect(inlined(method("_syncVersion"))).toEqual(["_syncVersion"]);
+  });
+
   it("resolves an operator through its pinned TS spelling", () => {
     // arel/math.rb:5-41 is a mixin of operators; `rubyMethodCandidates` refuses
     // every one of them, so the pinned table is the only way to reach `add`.

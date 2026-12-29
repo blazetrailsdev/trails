@@ -128,6 +128,21 @@ function extractWithBase(source: string, baseFile: string): ClassInfo {
   return found;
 }
 
+describe("extractClass — an ivar", () => {
+  it("marks a private `_name` data field, and no method, callable or public field", () => {
+    const cls = extractFromSource(`class Foo {
+      private _version: string | null = null;
+      private _hook: () => void = () => {};
+      private _create(): void {}
+      _open = 1;
+      private plain = 1;
+      private static _shared = 1;
+    }`);
+    const marked = [...cls.instanceMethods, ...cls.classMethods].filter((m) => m.ivar);
+    expect(marked.map((m) => m.name)).toEqual(["_version"]);
+  });
+});
+
 describe("extractClass — a declared column attribute reader", () => {
   const reader = (cls: ClassInfo, name: string) =>
     cls.instanceMethods.find((m) => m.name === name)?.attributeReader;

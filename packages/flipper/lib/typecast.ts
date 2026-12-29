@@ -116,6 +116,7 @@ export class Typecast {
     }
   }
 
+  /** @inventedArm if — PERMANENT */
   static featuresHash(
     source:
       | Record<string, Record<string, unknown>>

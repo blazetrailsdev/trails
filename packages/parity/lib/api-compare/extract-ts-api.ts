@@ -6724,6 +6724,13 @@ export function extractClass(
         ...tagged,
         ...(aliasParams ? { aliasParams } : {}),
         ...(valueAdmitsBoolean !== undefined ? { admitsBoolean: valueAdmitsBoolean } : {}),
+        ...(visibility === "private" &&
+        !isStatic &&
+        memberName.startsWith("_") &&
+        checker.getNonNullableType(checker.getTypeAtLocation(member)).getCallSignatures().length ===
+          0
+          ? { ivar: true }
+          : {}),
         ...(declared &&
         !isStatic &&
         !refParams &&
