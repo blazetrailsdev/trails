@@ -10,6 +10,6 @@
     "allowImportingTsExtensions": true,
     "rootDir": ".."
   },
-  "include": ["../packages/*/parity.config.ts", "../packages/*/parity/*.ts"],
+  "include": ["../packages/*/parity.config.ts", "../packages/*/parity/assertion-receipts.ts"],
   "references": []
 }
