@@ -48,6 +48,14 @@
   "engines": {
     "node": ">=26"
   },
+  "peerDependencies": {
+    "@types/node": ">=26"
+  },
+  "peerDependenciesMeta": {
+    "@types/node": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",

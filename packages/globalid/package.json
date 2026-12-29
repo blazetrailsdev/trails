@@ -46,6 +46,14 @@
   "engines": {
     "node": ">=26"
   },
+  "peerDependencies": {
+    "@types/node": ">=26"
+  },
+  "peerDependenciesMeta": {
+    "@types/node": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@blazetrails/activemodel": "workspace:*",
     "@types/node": "26.6.12"

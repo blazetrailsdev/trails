@@ -256,6 +256,8 @@ jobs:
         run: pnpm test:types
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['dx-types']
         run: pnpm test:types:virtualized
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['dx-types']
+        run: pnpm test:types:views
       # RFC 0192: boot-graph per-package loaded/shipped table on the
       # serverless-lambda example; fails on a ruby-compat rise or a stale scc-map.
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck

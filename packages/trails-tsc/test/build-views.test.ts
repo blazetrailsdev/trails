@@ -42,6 +42,39 @@ function write(root: string, rel: string, body: string): void {
 }
 
 describe("buildViews", () => {
+  it.each([{}, { inPlace: true }])(
+    "reports the views' type errors when asked (%o)",
+    async (opts) => {
+      const cwd = mkScratch();
+      write(cwd, "app/views/users/show.html.tse", "<%= (1 as number).nope() %>");
+      write(cwd, "app/views/users/index.html.tse", "fine");
+
+      expect((await buildViews({ cwd, ...opts })).typeErrors).toEqual([]);
+      const { typeErrors } = await buildViews({ cwd, ...opts, check: true });
+      expect(typeErrors.filter((error) => !error.includes("Cannot find module"))).toEqual([
+        "app/views/users/show.html.tse: error TS2339: Property 'nope' does not exist on type 'number'.",
+      ]);
+    },
+  );
+
+  it("exits 1 from build --check on a type error, and builds the view", async () => {
+    const cwd = mkScratch();
+    write(cwd, "app/views/users/show.html.tse", "<%= (1 as number).nope() %>");
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      expect(await runCli(["build", "--cwd", cwd])).toBe(0);
+      expect(await runCli(["build", "--cwd", cwd, "--check"])).toBe(1);
+      expect(stderr.mock.calls.map(([line]) => String(line)).join("")).toContain(
+        "app/views/users/show.html.tse: error TS2339",
+      );
+    } finally {
+      stderr.mockRestore();
+      stdout.mockRestore();
+    }
+    expect(fs.existsSync(path.join(cwd, ".trails/views/users/show.html.tse.js"))).toBe(true);
+  });
+
   it("reports a file with no registered handler as skipped", async () => {
     const cwd = mkScratch();
     write(cwd, "app/views/users/show.html.tse", "show");

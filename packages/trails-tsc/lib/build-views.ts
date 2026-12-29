@@ -39,6 +39,7 @@ export interface BuildViewsOptions {
   outDir?: string;
   inPlace?: boolean;
   types?: boolean;
+  check?: boolean;
   sourceFiles?: Map<string, ts.SourceFile | undefined>;
 }
 
@@ -46,6 +47,7 @@ export interface BuildViewsResult {
   count: number;
   files: readonly string[];
   skipped: readonly string[];
+  typeErrors: readonly string[];
 }
 
 export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildViewsResult> {
@@ -209,6 +211,7 @@ async function compileViews(
       registryMap.set(registryKey, [...existing, localsParamType(ast, locals)]);
     }
   }
+  let typeErrors: string[] = [];
   const shimPaths = [...views, ...handled].map((v) => v.outBase + ".ts");
   if (shimPaths.length > 0) {
     const host = cachingHost(outViews, opts.sourceFiles);
@@ -240,6 +243,7 @@ async function compileViews(
         oldProgram: program,
       });
     }
+    if (opts.check) typeErrors = viewTypeErrors(program, [...views, ...handled], cwd, viewsDir);
     emitViews(program, host, outViews);
     for (const view of [...views, ...handled]) await chainSourceMap(view, viewsDir);
   }
@@ -258,7 +262,7 @@ async function compileViews(
         await fs.rm(path.join(viewsDir, view.rel) + ext, { force: true });
       }
     }
-    if (!keepTypes) return { count: files.length, files, skipped };
+    if (!keepTypes) return { count: files.length, files, skipped, typeErrors };
   }
   await fs.mkdir(outDir, { recursive: true });
   await fs.writeFile(
@@ -269,7 +273,7 @@ async function compileViews(
     path.join(outDir, "routes-augmentation.d.ts"),
     emitRoutesAugmentation(outDir, await engineClasses(cwd)),
   );
-  return { count: files.length, files, skipped };
+  return { count: files.length, files, skipped, typeErrors };
 }
 
 async function changedSince(
@@ -1922,6 +1926,27 @@ function emitRoutesAugmentation(outDir: string, classes: readonly EngineClass[])
     "}",
     "",
   ].join("\n");
+}
+
+function viewTypeErrors(
+  program: ts.Program,
+  shims: readonly HandlerShim[],
+  cwd: string,
+  viewsDir: string,
+): string[] {
+  return shims.flatMap(({ rel, outBase }) => {
+    const source = program.getSourceFile(outBase + ".ts");
+    if (source === undefined) return [];
+    const view = path.relative(cwd, path.join(viewsDir, rel));
+    const diagnostics = [
+      ...program.getSyntacticDiagnostics(source),
+      ...program.getSemanticDiagnostics(source),
+    ];
+    return diagnostics.map(
+      ({ code, messageText }) =>
+        `${view}: error TS${code}: ${ts.flattenDiagnosticMessageText(messageText, "\n")}`,
+    );
+  });
 }
 
 function emitViews(program: ts.Program, host: ts.CompilerHost, outViews: string): void {

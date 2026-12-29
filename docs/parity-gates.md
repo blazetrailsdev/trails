@@ -512,6 +512,11 @@ A test that declares a model goes in `packages/<pkg>/dx-tests/virtualized/`, whi
 `pnpm test:types:virtualized` compiles with `trails-tsc`, one program per package. A
 `db/schema.ts` there is passed as `--schema`.
 
+`pnpm test:types:views` type-checks the views a package compiles into its `dist/`, with
+`trails-tsc-views build --check`. `parity/packaged-views-pending.json` lists the packages
+whose views have errors; take a package off it when its views have none. `--all` prints the
+errors of the listed packages too.
+
 A looseness the test finds is fixed in the declaration, from what the vendored Ruby
 accepts and returns. Never narrow a parameter below what Ruby takes.
 
@@ -640,8 +645,9 @@ CI's Build & Type Check job runs these on the build, so run `pnpm build` first.
   `exports` let an app import does not compile with `skipLibCheck: false`, alone or beside
   every other package. It also fails when that file, or one it imports, names a module the
   `package.json` does not declare or a path outside the package. It prints the exports it
-  does not check. `@types/node` is exempt: every package assumes the app has it, as an app
-  from `trails new` does. Fix the declaration, or declare the module: a dependency where
+  does not check. A package whose declarations name a Node builtin module, or a global only
+  Node has such as `Buffer`, declares `"@types/node": ">=26"` as an optional peer, and no
+  other package does. Fix the declaration, or declare the module: a dependency where
   the package needs it, an optional peer where only its types or one entry point do.
 - `pnpm tsx scripts/boot-graph/measure.mts` fails when the example app loads more
   `ruby-compat` modules at boot than `scripts/boot-graph/baseline.json` allows, when a

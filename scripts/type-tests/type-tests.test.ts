@@ -9,6 +9,7 @@ import {
   pendingFaults,
   publishedPackages,
 } from "./type-tests.js";
+import { packagedViews, viewFaults } from "./views.js";
 
 describe("the pending list", () => {
   it("finds each published package with a type test or on the pending list, never both", () => {
@@ -62,6 +63,29 @@ describe("importsOutsideTypeTests", () => {
       "packages/a/dx-tests/a.test-d.ts: ../lib/b.js",
       "packages/a/dx-tests/a.test-d.ts: ../dist/c.js",
       "packages/a/dx-tests/virtualized/b.ts: ../../lib/d.js",
+    ]);
+  });
+});
+
+describe("packaged views", () => {
+  it("reads each in-place view build of a build:templates script", () => {
+    const build = "trails-tsc-views build --views";
+    expect(
+      packagedViews(`rm -rf x && ${build} a/b --in-place && ${build} c --in-place && cp a b`),
+    ).toEqual(["a/b", "c"]);
+    expect(packagedViews("trails-tsc-views build-templates dist")).toEqual([]);
+    expect(() => packagedViews(`${build} a`)).toThrow("cannot check the views of");
+  });
+
+  it("faults a package that fails off the list, and one that passes on it", () => {
+    const errors = new Map([
+      ["devise", ["app/views/a.html.tse: error TS1: x"]],
+      ["turbo", []],
+    ]);
+    expect(viewFaults(["devise"], errors)).toEqual([]);
+    expect(viewFaults([], errors)).toEqual(["devise: 1 type errors in its views"]);
+    expect(viewFaults(["devise", "turbo"], errors)).toEqual([
+      expect.stringContaining("turbo: its views have no type error"),
     ]);
   });
 });

@@ -31,6 +31,7 @@
     "test:watch": "vitest",
     "test:types": "vitest run --config vitest.dx-tests.config.ts",
     "test:types:virtualized": "tsx scripts/type-tests/virtualized.ts",
+    "test:types:views": "tsx scripts/type-tests/views.ts",
     "test:db": "ARCONN=postgresql PGHOST=localhost PGPORT=25432 PGUSER=rails MYSQL_HOST=127.0.0.1 MYSQL_PORT=13306 vitest run",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",

@@ -30,10 +30,14 @@
     "@blazetrails/ruby-compat": "workspace:*"
   },
   "peerDependencies": {
+    "@types/node": ">=26",
     "@types/pg": "^8.18.0",
     "pg": "^8.19.0"
   },
   "peerDependenciesMeta": {
+    "@types/node": {
+      "optional": true
+    },
     "@types/pg": {
       "optional": true
     },
