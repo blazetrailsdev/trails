@@ -75,7 +75,7 @@ export function rbHash(value: unknown): number {
      by that same value, or two `==` objects land in different buckets — Ruby's
      `hash`/`eql?` contract (`vendor/ruby/v3.3.11/object.c:4375`). */
   if (typeof (value as { equals?: unknown }).equals === "function") {
-    return stringHash(`${value.constructor.name}(${String(value)})`);
+    return rbHash([value.constructor, value.toString()]);
   }
   /* boundary: a JS Date reaches a ported `hash` the same way it reaches
      `rbEqual`, and Ruby hashes it by value. */

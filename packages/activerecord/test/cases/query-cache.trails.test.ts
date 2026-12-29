@@ -17,6 +17,10 @@ import {
 import { DatabaseStatements } from "../../lib/connection-adapters/abstract/database-statements.js";
 import { AbstractAdapter } from "../../lib/connection-adapters/abstract-adapter.js";
 import { FutureResult, type FutureResultPool } from "../../lib/future-result.js";
+import { QueryAttribute } from "../../lib/relation/query-attribute.js";
+import { DateTime } from "../../lib/type/date-time.js";
+import { Time as TimeType } from "../../lib/type/time.js";
+import { Time } from "@blazetrails/date";
 import { assertNoQueries } from "../../lib/testing/query-assertions.js";
 
 constSet(TopLevel, "Task", Task);
@@ -240,20 +244,69 @@ describe("select_all async arm on a cache miss (trails)", () => {
 });
 
 describe("the query cache key", () => {
-  it("tells apart each Symbol, String and nil a query binds", async () => {
+  const cachingHost = () => {
     const queryCache = new Store(null, null);
     queryCache.enabled = true;
     const run = vi.fn((_sql: string, _name: unknown, binds: unknown[]) =>
       Promise.resolve(new Result(["title"], [binds])),
     );
     const props = { _queryCache: queryCache, cacheNotificationInfoResult: () => ({}) };
-    const host = overSuper(props, run);
-    const values = [Symbol.for("c"), Symbol.for("d"), null, "c", ":c"];
-    for (const value of [...values, ...values]) {
+    return { host: overSuper(props, run), run };
+  };
+
+  const expectOneEntryEach = async (binds: (() => unknown)[]): Promise<void> => {
+    const { host, run } = cachingHost();
+    const stored: unknown[] = [];
+    for (const bind of binds) {
+      const value = bind();
+      stored.push(value);
       const result = (await host.selectAll("SELECT ?", null, [value])) as Result;
-      expect(result.rows).toEqual([[value]]);
+      expect(result.rows[0][0]).toBe(value);
     }
-    expect(run).toHaveBeenCalledTimes(values.length);
+    for (const [i, bind] of binds.entries()) {
+      const result = (await host.selectAll("SELECT ?", null, [bind()])) as Result;
+      expect(result.rows[0][0]).toBe(stored[i]);
+    }
+    expect(run).toHaveBeenCalledTimes(binds.length);
+  };
+
+  it("tells apart each Symbol, String and nil a query binds", async () => {
+    const values = [Symbol.for("c"), Symbol.for("d"), null, "c", ":c"];
+    await expectOneEntryEach(values.map((value) => () => value));
+  });
+
+  it("tells a bigint from the String JSON writes it as", async () => {
+    await expectOneEntryEach([() => 5n, () => "5n", () => "5"]);
+  });
+
+  it("tells apart NaN, each Infinity and nil", async () => {
+    const values = [NaN, Infinity, -Infinity, null, "NaN"];
+    await expectOneEntryEach(values.map((value) => () => value));
+  });
+
+  it("tells apart two times a query attribute serializes", async () => {
+    const type = new DateTime({ precision: 6 });
+    const at = (usec: number) => () => new QueryAttribute("written_on", Time.at(1, usec), type);
+    await expectOneEntryEach([at(123456), at(123457)]);
+  });
+
+  it("tells apart two times of day a query attribute serializes", async () => {
+    const type = new TimeType({ precision: 6 });
+    const at = (time: string) => () =>
+      new QueryAttribute("bonus_time", type.cast(`2000-01-01 ${time}`), type);
+    await expectOneEntryEach([at("10:00:00"), at("11:00:00")]);
+  });
+
+  it("answers the right rows for a binary query attribute", async () => {
+    const { host } = cachingHost();
+    const type = new Types.BinaryType();
+    for (const byte of [1, 2, 1]) {
+      const bind = new QueryAttribute("data", new Uint8Array([byte]), type);
+      const result = (await host.selectAll("SELECT ?", null, [bind])) as Result;
+      expect((result.rows[0][0] as QueryAttribute).valueBeforeTypeCast).toEqual(
+        new Uint8Array([byte]),
+      );
+    }
   });
 });
 
