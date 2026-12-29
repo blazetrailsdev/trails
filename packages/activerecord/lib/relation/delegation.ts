@@ -1,4 +1,4 @@
-import type { Base } from "../base.js";
+import type { AbstractModel, Base } from "../base.js";
 import type { Relation, RelationName } from "../relation.js";
 import type { AbstractAdapter as DatabaseAdapter } from "../connection-adapters/abstract-adapter.js";
 import type { SerializeOptions } from "@blazetrails/activemodel";
@@ -85,7 +85,7 @@ export class DelegateCache {
     }
   }
 
-  static generateRelationMethod(this: typeof Base, method: string): void {
+  static generateRelationMethod(this: AbstractModel, method: string): void {
     this.generatedRelationMethods();
   }
 
@@ -101,7 +101,7 @@ export class DelegateCache {
   }
 
   /** @internal */
-  static generatedRelationMethods(this: typeof Base): GeneratedRelationMethods {
+  static generatedRelationMethods(this: AbstractModel): GeneratedRelationMethods {
     return (rbObjIvarGet(this, "@generated_relation_methods") ??
       rbObjIvarSet(
         this,
@@ -149,7 +149,7 @@ export function methodMissing(this: Relation<Base>, method: string, ...args: unk
   if (accessor || rbObjRespondTo(model, method)) {
     if (
       !DelegateCache.delegateBaseMethods &&
-      (accessor ? method in ActiveRecord.Base! : rbObjRespondTo(ActiveRecord.Base, method))
+      (accessor ? method in ActiveRecord.Base : rbObjRespondTo(ActiveRecord.Base, method))
     ) {
       // @nie disposition=TODO
       throw new NotImplementedError(

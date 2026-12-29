@@ -26,7 +26,7 @@ export async function lockBang<T extends Base>(this: T, lock: boolean | string =
   return this;
 }
 
-type TxOptions = { requiresNew?: boolean; joinable?: boolean; isolation?: string };
+export type TxOptions = { requiresNew?: boolean; joinable?: boolean; isolation?: string };
 
 export async function withLock<T extends Base, R>(
   this: T,

@@ -178,7 +178,7 @@ export const Core = {
 };
 
 import { ActiveRecord } from "./namespaces.js";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { Relation } from "./relation.js";
 import { isFinderNeedsTypeCondition, typeCondition } from "./inheritance.js";
 import { isIgnoreDefaultScope } from "./scoping/default.js";
@@ -556,7 +556,7 @@ function parentClass(klass: CoreHost): CoreHost | null {
 }
 
 export function destroyAssociationAsyncJob(
-  this: typeof Base,
+  this: AbstractModel,
 ): (abstract new (...args: never[]) => unknown) | null {
   try {
     if (typeof this._destroyAssociationAsyncJob === "string") {
@@ -580,7 +580,7 @@ export function configurations(
   return _configurations;
 }
 
-export function isApplicationRecordClass(this: typeof Base): boolean | undefined {
+export function isApplicationRecordClass(this: AbstractModel): boolean | undefined {
   if (applicationRecordClass() != null) {
     return (this as unknown) === applicationRecordClass();
   } else {
@@ -611,7 +611,7 @@ export function connectedToStack(): ConnectedToEntry[] {
   }
 }
 
-export function currentRole(this: typeof Base): string {
+export function currentRole(this: AbstractModel): string {
   const stack = connectedToStack();
   for (let i = stack.length - 1; i >= 0; i--) {
     const hash = stack[i];
@@ -622,7 +622,7 @@ export function currentRole(this: typeof Base): string {
   return (this as CoreHost & { defaultRole: string }).defaultRole;
 }
 
-export function currentShard(this: typeof Base): string | number {
+export function currentShard(this: AbstractModel): string | number {
   const stack = connectedToStack();
   for (let i = stack.length - 1; i >= 0; i--) {
     const hash = stack[i];
@@ -634,7 +634,7 @@ export function currentShard(this: typeof Base): string | number {
   return (this as CoreHost & { defaultShard: string | number }).defaultShard;
 }
 
-export function currentPreventingWrites(this: typeof Base): boolean {
+export function currentPreventingWrites(this: AbstractModel): boolean {
   const stack = connectedToStack();
   for (let i = stack.length - 1; i >= 0; i--) {
     const hash = stack[i];
@@ -722,7 +722,7 @@ export function strictLoadingViolationBang({
   }
 }
 
-export function initializeFindByCache(this: typeof Base): FindByStatementCache {
+export function initializeFindByCache(this: AbstractModel): FindByStatementCache {
   return (this._findByStatementCache = new Map([
     [true, new Concurrent.Map()],
     [false, new Concurrent.Map()],
@@ -741,7 +741,7 @@ function _inherited(this: typeof Base, subclass: typeof Base): void {
   }
 }
 
-export function initializeGeneratedModules(this: typeof Base): void {
+export function initializeGeneratedModules(this: AbstractModel): void {
   generatedAssociationMethods.call(this);
 }
 
@@ -768,7 +768,7 @@ export function generatedAssociationMethods(this: CoreHost): object {
   );
 }
 
-export function typeCaster(this: typeof Base): TypeCasterMap {
+export function typeCaster(this: AbstractModel): TypeCasterMap {
   return new TypeCasterMap(this);
 }
 
@@ -873,8 +873,8 @@ export function allAttributesForInspect(this: Base): string[] {
 }
 
 /** @internal */
-export function relation(this: typeof Base): any {
-  const relation = ActiveRecord.Relation.create(this);
+export function relation(this: AbstractModel): any {
+  const relation = ActiveRecord.Relation.create(this as typeof Base);
 
   if (isFinderNeedsTypeCondition(this) && !isIgnoreDefaultScope.call(this)) {
     return relation.whereBang(typeCondition(this));
@@ -883,9 +883,9 @@ export function relation(this: typeof Base): any {
   }
 }
 
-export function find(this: typeof Base, block: (record: any) => unknown): Promise<any>;
-export function find(this: typeof Base, ...ids: unknown[]): Promise<any>;
-export async function find(this: typeof Base, ...ids: unknown[]): Promise<any> {
+export function find(this: AbstractModel, block: (record: any) => unknown): Promise<any>;
+export function find(this: AbstractModel, ...ids: unknown[]): Promise<any>;
+export async function find(this: AbstractModel, ...ids: unknown[]): Promise<any> {
   await this.ensureSchemaLoaded();
   if (ids.length !== 1) return this.all().find(...ids);
   if (

@@ -1,5 +1,5 @@
 import { describe, it, expectTypeOf } from "vitest";
-import { Base } from "@blazetrails/activerecord";
+import { Base, type Relation } from "@blazetrails/activerecord";
 
 abstract class ApplicationRecord extends Base {
   static {
@@ -30,10 +30,23 @@ describe("abstract class DX — a TypeScript abstract class as an AR abstract cl
     expectTypeOf(ApplicationRecord.columnNames()).toEqualTypeOf<string[]>();
   });
 
+  it("the abstract class itself reaches every static that does not construct", async () => {
+    expectTypeOf(await ApplicationRecord.find(1)).toEqualTypeOf<ApplicationRecord>();
+    expectTypeOf(await ApplicationRecord.first()).toEqualTypeOf<ApplicationRecord | null>();
+    expectTypeOf(await ApplicationRecord.count()).toEqualTypeOf<number>();
+    expectTypeOf(
+      await ApplicationRecord.findBy({ title: "x" }),
+    ).toEqualTypeOf<ApplicationRecord | null>();
+    expectTypeOf(ApplicationRecord.order("title")).toEqualTypeOf<Relation<ApplicationRecord>>();
+    expectTypeOf(ApplicationRecord.limit(1)).toEqualTypeOf<Relation<ApplicationRecord>>();
+  });
+
   it("create / new on the abstract class itself is a type error", async () => {
     // @ts-expect-error an abstract class cannot be instantiated
     void new ApplicationRecord();
     // @ts-expect-error an abstract class cannot be created
     await ApplicationRecord.create({});
+    // @ts-expect-error an abstract class cannot be created
+    await ApplicationRecord.createBang({});
   });
 });

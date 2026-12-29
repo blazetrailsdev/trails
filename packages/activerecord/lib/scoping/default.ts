@@ -3,7 +3,7 @@ import { any } from "@blazetrails/activesupport";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import type { Base } from "../base.js";
+import type { AbstractModel } from "../base.js";
 import { Relation } from "../relation.js";
 import { ScopeRegistry, isScopeAttributes as baseIsScopeAttributes } from "../scoping.js";
 import { ActiveRecord, Scoping } from "../namespaces.js";
@@ -56,22 +56,22 @@ export class Default {
     }
   }
 
-  static unscoped(this: typeof Base, block?: () => any): any {
+  static unscoped(this: AbstractModel, block?: () => any): any {
     return block ? this.relation().scoping(block) : this.relation();
   }
 }
 
-export function defaultScope<T extends typeof Base>(
+export function defaultScope<T extends AbstractModel>(
   this: T,
   scope: DefaultScopeBody<Relation<InstanceType<T>>>,
   options?: { allQueries?: boolean },
 ): void;
-export function defaultScope<T extends typeof Base>(
+export function defaultScope<T extends AbstractModel>(
   this: T,
   scope: DefaultScopeBody<Relation<InstanceType<T>>>,
   allQueries?: boolean,
 ): void;
-export function defaultScope<T extends typeof Base>(
+export function defaultScope<T extends AbstractModel>(
   this: T,
   scope: DefaultScopeBody<Relation<InstanceType<T>>>,
   optionsOrAllQueries?: { allQueries?: boolean } | boolean,
@@ -94,12 +94,12 @@ export function defaultScope<T extends typeof Base>(
   this.defaultScopes = [...this.defaultScopes, scopeObj];
 }
 
-export function unscoped<T extends typeof Base>(this: T): Relation<InstanceType<T>>;
-export function unscoped<T extends typeof Base, R>(
+export function unscoped<T extends AbstractModel>(this: T): Relation<InstanceType<T>>;
+export function unscoped<T extends AbstractModel, R>(
   this: T,
   block: () => R | Promise<R>,
 ): Promise<R>;
-export function unscoped<T extends typeof Base, R>(
+export function unscoped<T extends AbstractModel, R>(
   this: T,
   block?: () => R | Promise<R>,
 ): Relation<InstanceType<T>> | Promise<R> {
@@ -142,17 +142,17 @@ function isExecuteScope(
 }
 
 /** @internal */
-export function isIgnoreDefaultScope(this: typeof Base): boolean {
+export function isIgnoreDefaultScope(this: AbstractModel): boolean {
   return !!ScopeRegistry.ignoreDefaultScope(this.baseClass);
 }
 
 /** @internal */
-function setIgnoreDefaultScope(this: typeof Base, ignore: boolean | null): void {
+function setIgnoreDefaultScope(this: AbstractModel, ignore: boolean | null): void {
   ScopeRegistry.setIgnoreDefaultScope(this.baseClass, ignore);
 }
 
 /** @internal */
-function evaluateDefaultScope(this: typeof Base, fn: () => unknown): unknown {
+function evaluateDefaultScope(this: AbstractModel, fn: () => unknown): unknown {
   if (isIgnoreDefaultScope.call(this)) return undefined;
 
   try {

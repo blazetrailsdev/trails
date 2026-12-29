@@ -6,7 +6,7 @@ import {
   isInstanceMethodAlreadyImplemented as attributeMethodsIsInstanceMethodAlreadyImplemented,
 } from "../attribute-methods.js";
 import { baseClass, isBaseClass } from "../inheritance.js";
-import type { Base } from "../base.js";
+import type { AbstractModel, Base } from "../base.js";
 import { ActiveRecord, AttributeMethods } from "../namespaces.js";
 
 /** @internal */
@@ -132,7 +132,7 @@ function cachedSchemaCacheFor(host: PrimaryKeyHost): CachedSchemaSource | undefi
  * @internal
  * @noRailsEquivalent CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
  */
-export function getPrimaryKeyAttr(this: PrimaryKeyHost & typeof Base): string | string[] | null {
+export function getPrimaryKeyAttr(this: PrimaryKeyHost & AbstractModel): string | string[] | null {
   if (Object.hasOwn(this, "_primaryKey")) {
     return this._primaryKey as string | string[] | null;
   }
@@ -146,7 +146,7 @@ export function getPrimaryKeyAttr(this: PrimaryKeyHost & typeof Base): string | 
   return baseClass.call(this).primaryKey;
 }
 
-function isPrimaryKeyReflected(host: PrimaryKeyHost & typeof Base): boolean {
+function isPrimaryKeyReflected(host: PrimaryKeyHost & AbstractModel): boolean {
   const base = baseClass.call(host);
   if (base.primaryKeyPrefixType != null) return true;
   try {
@@ -182,7 +182,7 @@ export function setPrimaryKeyAttr(this: PrimaryKeyHost, value: string | string[]
  * @inventedArm isPrimaryKeyReflected — PERMANENT
  * @inventedArm isArray — PERMANENT
  */
-export function isCompositePrimaryKey(this: PrimaryKeyHost & typeof Base): boolean {
+export function isCompositePrimaryKey(this: PrimaryKeyHost & AbstractModel): boolean {
   if (!Object.hasOwn(this, "_primaryKey")) {
     if (!isPrimaryKeyReflected(this)) return Array.isArray(getPrimaryKeyAttr.call(this));
     resetPrimaryKey.call(this);
@@ -191,7 +191,7 @@ export function isCompositePrimaryKey(this: PrimaryKeyHost & typeof Base): boole
 }
 
 export function primaryKey(
-  this: PrimaryKeyHost & typeof Base,
+  this: PrimaryKeyHost & AbstractModel,
   value?: string | string[],
 ): string | string[] {
   if (value !== undefined) {
@@ -241,7 +241,7 @@ export function quotedPrimaryKey(
   return this.adapterClass().quoteColumnName(this.primaryKey);
 }
 
-export function resetPrimaryKey(this: PrimaryKeyHost & typeof Base): void {
+export function resetPrimaryKey(this: PrimaryKeyHost & AbstractModel): void {
   if (isBaseClass(this)) {
     setPrimaryKeyAttr.call(
       this,

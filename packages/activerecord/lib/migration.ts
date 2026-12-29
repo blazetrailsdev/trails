@@ -50,7 +50,6 @@ import { Time } from "@blazetrails/date";
 import type { AbstractAdapter as DatabaseAdapter } from "./connection-adapters/abstract-adapter.js";
 import type { ConnectionPool } from "./connection-adapters/abstract/connection-pool.js";
 import {
-  TableDefinition,
   type TableDefinitionOf,
   type TableOf,
   ForeignKeyDefinition,
@@ -311,6 +310,9 @@ export class ReversibleBlockHelper extends Struct.new("reverting") {
 
 export type MigrationClass = new () => Migration;
 
+export type MigrationClassFor<A extends DatabaseAdapter> = Omit<typeof Migration, "prototype"> &
+  (new (name?: string | null, version?: number) => Migration<A>);
+
 type MigrationRunOptions = { direction?: "up" | "down"; revert?: boolean };
 
 function isCommandRecorder(connection: unknown): connection is CommandRecorder {
@@ -411,12 +413,12 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     ...args: Array<
       | string
       | { ifExists?: boolean; force?: boolean | "cascade"; temporary?: boolean }
-      | ((t: TableDefinition) => void)
+      | ((t: TableDefinitionOf<A>) => void)
     >
   ): Promise<void> {
     const rest = [...args] as unknown[];
     const block = (typeof rest[rest.length - 1] === "function" ? rest.pop() : undefined) as
-      ((t: TableDefinition) => void) | undefined;
+      ((t: TableDefinitionOf<A>) => void) | undefined;
     const last = rest[rest.length - 1];
     const hasOptions = last !== null && typeof last === "object";
     const options = hasOptions
@@ -984,6 +986,8 @@ export class Migration<A extends DatabaseAdapter = DatabaseAdapter> {
     return (await this.methodMissing("indexExists", tableName, columnName)) as boolean;
   }
 
+  static get(version: string | number): typeof Migration;
+  static get<A extends DatabaseAdapter>(version: string | number): MigrationClassFor<A>;
   static get(version: string | number): typeof Migration {
     return Migration.Compatibility.find(version) as typeof Migration;
   }
@@ -2131,14 +2135,14 @@ export class Current<A extends DatabaseAdapter = DatabaseAdapter> extends Migrat
     ...args: Array<
       | string
       | { ifExists?: boolean; force?: boolean | "cascade"; temporary?: boolean }
-      | ((t: TableDefinition) => void)
+      | ((t: TableDefinitionOf<A>) => void)
     >
   ): Promise<void> {
     const rest = [...args];
     const block = (typeof rest[rest.length - 1] === "function" ? rest.pop() : undefined) as
-      ((t: TableDefinition) => void) | undefined;
+      ((t: TableDefinitionOf<A>) => void) | undefined;
     if (block !== undefined) {
-      await super.dropTable(...rest, (t: TableDefinition) =>
+      await super.dropTable(...rest, (t: TableDefinitionOf<A>) =>
         block(this.compatibleTableDefinition(t)),
       );
     } else {

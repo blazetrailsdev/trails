@@ -1,5 +1,5 @@
 import type { Duration } from "@blazetrails/activesupport";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { Relation } from "./relation.js";
 import { MessageVerifier } from "@blazetrails/activesupport/message-verifier";
 import {
@@ -133,7 +133,7 @@ export class RelationMethods<T extends Base = Base> {
   }
 }
 
-export async function findSigned<T extends typeof Base>(
+export async function findSigned<T extends AbstractModel>(
   this: T,
   signedId: string,
   { purpose, onRotation }: { purpose?: string; onRotation?: OnRotation | null } = {},
@@ -151,7 +151,7 @@ export async function findSigned<T extends typeof Base>(
   return null;
 }
 
-export async function findSignedBang<T extends typeof Base>(
+export async function findSignedBang<T extends AbstractModel>(
   this: T,
   signedId: string,
   { purpose, onRotation }: { purpose?: string; onRotation?: OnRotation | null } = {},

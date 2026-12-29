@@ -1,5 +1,5 @@
 import { loadSerializedAttributes } from "./type/serialized.js";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { Transaction } from "./transaction.js";
 
 import {
@@ -67,7 +67,7 @@ type TransactionsRecord = Omit<
 };
 
 export async function transaction<R>(
-  this: typeof Base,
+  this: AbstractModel,
   fn: (tx: Transaction) => Promise<R> | R,
   options: { isolation?: string; requiresNew?: boolean; joinable?: boolean } = {},
 ): Promise<R | undefined> {
