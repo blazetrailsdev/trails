@@ -67,6 +67,45 @@ class Task extends Base {
   }
 }
 
+class UiAction extends Base {
+  static {
+    this.attribute("kind", "string");
+    this.belongsTo("task");
+  }
+
+  static ofKind(kind: string) {
+    return this.where({ kind });
+  }
+
+  static newestFirst(): Relation<UiAction> {
+    return this.order({ id: "desc" });
+  }
+
+  static latestOfKind(kind: string, limit = 5) {
+    return this.where({ kind }).newestFirst().limit(limit);
+  }
+
+  static async latest(): Promise<UiAction | null> {
+    return this.all().newestFirst().first();
+  }
+
+  static reset(): string {
+    return "reset";
+  }
+
+  private static hidden() {
+    return this.all();
+  }
+}
+
+class Archive extends UiAction {}
+
+class Notice extends Base {
+  static newestFirst(): Relation<Notice> {
+    return this.order({ id: "desc" });
+  }
+}
+
 class BigRecord extends Base {
   static {
     this.attribute("score", "big_integer");
@@ -214,7 +253,7 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     const byName = await Avatar.includes({ profile: "author" }).firstBang();
     expectTypeOf(byName.profile!.bio).toEqualTypeOf<string>();
     expectTypeOf(byName.profile!.author!.name).toEqualTypeOf<string>();
-    expectTypeOf(byName.profile!).toMatchTypeOf<Preloaded<Profile, "author">>();
+    expectTypeOf(byName.profile).toMatchTypeOf<Preloaded<Profile, "author">>();
     const byHash = await Avatar.all()
       .preload({ profile: { author: "profile" } })
       .firstBang();
@@ -308,6 +347,27 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
   it("named scope becomes a typed class method", () => {
     expectTypeOf(Post.published()).toMatchTypeOf<Relation<Post>>();
     expectTypeOf(Post.recent).toEqualTypeOf<(sinceDays: number) => Relation<Post>>();
+  });
+
+  it("a relation answers its model's own class methods", () => {
+    expectTypeOf(UiAction.ofKind("click").newestFirst()).toEqualTypeOf<Relation<UiAction>>();
+    expectTypeOf(UiAction.where({ id: 1 }).newestFirst().ofKind("click")).toEqualTypeOf<
+      Relation<UiAction>
+    >();
+    expectTypeOf(UiAction.newestFirst().latestOfKind("click")).toEqualTypeOf<Relation<UiAction>>();
+    expectTypeOf(UiAction.ofKind("click").latest()).toEqualTypeOf<Promise<UiAction | null>>();
+    expectTypeOf(Archive.all().newestFirst()).toEqualTypeOf<Relation<UiAction>>();
+    expectTypeOf(Notice.all().newestFirst()).toEqualTypeOf<Relation<Notice>>();
+    const proxy = null as unknown as CollectionProxy<UiAction>;
+    expectTypeOf(proxy.newestFirst()).toEqualTypeOf<Relation<UiAction>>();
+    expectTypeOf(UiAction.all().reset()).toEqualTypeOf<Relation<UiAction>>();
+
+    // @ts-expect-error the kind is a string
+    UiAction.newestFirst().ofKind(1);
+    // @ts-expect-error a private class method is not public_send-able
+    UiAction.newestFirst().hidden();
+    // @ts-expect-error Task has no such class method
+    Task.all().newestFirst();
   });
 
   it("Base.enum produces predicates, persisting bangs, scopes, and not* scopes", () => {

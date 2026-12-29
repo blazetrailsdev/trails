@@ -59,6 +59,7 @@ export interface SynthesizedDeclares {
   interfaceLines: string[];
   heritage: string[];
   relationScopeLines: string[];
+  classMethodLines: string[];
 }
 
 export function synthesizeDeclares(
@@ -206,7 +207,11 @@ export function synthesizeDeclares(
   for (const machine of generated) {
     interfaceLines.push(...stateMachineParameterLines(machine, declaredNames, opts.superName));
   }
-  return { classLines: out, interfaceLines, heritage, relationScopeLines };
+  const classMethodLines = [...info.classMethods].map((name) => {
+    const method = `(typeof ${info.name})[${JSON.stringify(name)}]`;
+    return `${renderDeclaredMemberName(name)}(this: ${chainable(info)}, ...args: Parameters<${method}>): ReturnType<${method}>;`;
+  });
+  return { classLines: out, interfaceLines, heritage, relationScopeLines, classMethodLines };
 }
 
 interface DeclaredStateMachine extends StateMachineCall {
@@ -891,6 +896,10 @@ function renderScope(info: ClassInfo, call: ScopeCall): RenderedLine[] {
   return [scopeLine(info, call.name, call.paramsAfterThis)];
 }
 
+function chainable(info: ClassInfo): string {
+  return `${AR_IMPORT}.Relation<${info.name}, boolean> | ${AR_IMPORT}.CollectionProxy<${info.name}>`;
+}
+
 function scopeLine(
   info: ClassInfo,
   name: string,
@@ -902,7 +911,7 @@ function scopeLine(
   const memberName = renderDeclaredMemberName(name);
   return {
     ...line(`declare static ${memberName}: (${argList}) => ${relation};`, name, true),
-    relationScope: `${memberName}(${[`this: ${AR_IMPORT}.Relation<${info.name}, boolean> | ${AR_IMPORT}.CollectionProxy<${info.name}>`, ...params].join(", ")}): ${AR_IMPORT}.Relation<${chained}>;`,
+    relationScope: `${memberName}(${[`this: ${chainable(info)}`, ...params].join(", ")}): ${AR_IMPORT}.Relation<${chained}>;`,
   };
 }
 

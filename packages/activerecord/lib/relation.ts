@@ -2005,13 +2005,105 @@ Relation.QueryAttribute = QueryAttribute;
 
 /* eslint-disable @typescript-eslint/no-empty-object-type */
 export interface RelationScopes<T extends Base> {}
+
+export interface RelationClassMethods {}
 /* eslint-enable @typescript-eslint/no-empty-object-type */
 
-export interface Relation<
-  T extends M,
-  G extends boolean = false,
-  M extends Base = T,
-> extends RelationScopes<T> {
+type RelationMethodName =
+  | keyof typeof Base
+  | keyof typeof QueryMethods
+  | keyof typeof FinderMethods
+  | keyof typeof SpawnMethods
+  | keyof typeof Batches
+  | keyof typeof Delegation
+  | keyof typeof Enumerable
+  | keyof typeof Explain
+  | keyof typeof Calculations
+  | keyof unknown[]
+  | keyof Promise<unknown>
+  | `_${string}`
+  | `${ValueMethod}${"Value" | "Values" | "Clause"}`
+  | "aliasTracker"
+  | "asJson"
+  | "bindAttribute"
+  | "cacheKey"
+  | "cacheKeyWithVersion"
+  | "cacheVersion"
+  | "clone"
+  | "compact"
+  | "compactBlank"
+  | "computeCacheKey"
+  | "computeCacheVersion"
+  | "detect"
+  | "difference"
+  | "drop"
+  | "each"
+  | "encodeWith"
+  | "equals"
+  | "execQueries"
+  | "explain"
+  | "extensions"
+  | "findAll"
+  | "groupBy"
+  | "hasLimitOrOffset"
+  | "inGroups"
+  | "inGroupsOf"
+  | "index"
+  | "indexBy"
+  | "initializeCopy"
+  | "intersection"
+  | "isAlreadyInScope"
+  | "isBlank"
+  | "isEagerLoading"
+  | "isEmpty"
+  | "isEmptyScope"
+  | "isExclude"
+  | "isIntersect"
+  | "isLoaded"
+  | "isLocked"
+  | "isReadonly"
+  | "isScheduled"
+  | "joinedIncludesValues"
+  | "klass"
+  | "load"
+  | "loadAsync"
+  | "loaded"
+  | "model"
+  | "name"
+  | "new"
+  | "plus"
+  | "preloadAssociations"
+  | "prettyPrint"
+  | "records"
+  | "reject"
+  | "reload"
+  | "reset"
+  | "rindex"
+  | "rotate"
+  | "sample"
+  | "scopeForCreate"
+  | "scoping"
+  | "shuffle"
+  | "size"
+  | "skipPreloadingValue"
+  | "skipQueryCacheIfNecessary"
+  | "sortBy"
+  | "split"
+  | "table"
+  | "toArray"
+  | "toAry"
+  | "toFormattedS"
+  | "toFs"
+  | "toSentence"
+  | "toSql"
+  | "toXml"
+  | "toYaml"
+  | "union"
+  | "valuesForQueries"
+  | "whereValuesHash";
+
+export interface Relation<T extends M, G extends boolean = false, M extends Base = T>
+  extends RelationScopes<T>, Omit<RelationClassMethods, RelationMethodName> {
   isNullRelation(): boolean;
   then<TResult1 = T[], TResult2 = never>(
     onfulfilled?: ((value: T[]) => TResult1 | PromiseLike<TResult1>) | null,
