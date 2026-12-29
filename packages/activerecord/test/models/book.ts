@@ -13,7 +13,7 @@ import type { Subscriber } from "./subscriber.js";
 import type { Subscription } from "./subscription.js";
 import { Base } from "../../lib/base.js";
 
-declare module "../../lib/relation.js" {
+declare module "../../lib/index.js" {
   interface RelationScopes<T extends Base> {
     unread: ScopeOn<T, Book>;
     reading: ScopeOn<T, Book>;

@@ -6,7 +6,7 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Topic, Web, WebTopic } from "./topic.js";
 
-declare module "../../lib/relation.js" {
+declare module "../../lib/index.js" {
   interface RelationScopes<T extends Base> {
     open: ScopeOn<T, Account | Reply>;
   }

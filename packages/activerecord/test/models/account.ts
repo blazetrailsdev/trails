@@ -9,7 +9,7 @@ import type { Company } from "./company.js";
 import type { Firm } from "./company.js";
 import { Base } from "../../lib/base.js";
 
-declare module "../../lib/relation.js" {
+declare module "../../lib/index.js" {
   interface RelationScopes<T extends Base> {
     open: ScopeOn<T, Account | Reply>;
   }

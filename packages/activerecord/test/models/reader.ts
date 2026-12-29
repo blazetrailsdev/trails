@@ -8,7 +8,7 @@ import type { Person } from "./person.js";
 import type { Post } from "./post.js";
 import { Base } from "../../lib/base.js";
 
-declare module "../../lib/relation.js" {
+declare module "../../lib/index.js" {
   interface RelationScopes<T extends Base> {
     skimmersOrNot: ScopeOn<T, LazyReader>;
   }

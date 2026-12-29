@@ -13,7 +13,7 @@ import type { Sponsor } from "./sponsor.js";
 import type { SuperMembership } from "./membership.js";
 import { Base } from "../../lib/base.js";
 
-declare module "../../lib/relation.js" {
+declare module "../../lib/index.js" {
   interface RelationScopes<T extends Base> {
     general: ScopeOn<T, Club | Category>;
   }
