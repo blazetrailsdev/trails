@@ -76,7 +76,7 @@ export class CSS {
     return new this(config).properties(css);
   }
 
-  static stylesheet(css: string, config: object = {}): string {
+  static stylesheet(css: string | null, config: object = {}): string {
     return new this(config).stylesheet(css);
   }
 
