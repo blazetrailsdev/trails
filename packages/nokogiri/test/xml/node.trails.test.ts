@@ -445,3 +445,17 @@ it("a namespace pointer has one wrapper", () => {
   const { nsPtr } = namespace!._node as { nsPtr: number };
   expect(nokoXmlNamespaceWrap(nsPtr, null).href).toBe("u");
 });
+
+describe("Nokogiri::XML::Node#node_name", () => {
+  it("reads and writes the name of an element and of an attribute", () => {
+    const root = XML.Document.parse("<root foo='bar'/>").root!;
+    const attr = root.attributeNodes[0];
+    expect([root.nodeName, attr.nodeName]).toEqual(["root", "foo"]);
+
+    root.nodeName = "a";
+    attr.nodeName = "b";
+
+    expect([root.name, attr.name]).toEqual(["a", "b"]);
+    expect(root.toXml()).toBe('<a b="bar"/>');
+  });
+});

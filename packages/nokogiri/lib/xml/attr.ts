@@ -6,6 +6,13 @@ import { Nokogiri, XML } from "../namespaces.js";
 import type { Document } from "./document.js";
 import { Node, nokoXmlDocumentPinNode, nokoXmlDocumentUnwrap } from "./node.js";
 
+export interface Attr {
+  get name(): string;
+  set name(newName: string);
+  get nodeName(): string;
+  set nodeName(newName: string);
+}
+
 export class Attr extends Node {
   /**
    * @internal
@@ -29,18 +36,6 @@ export class Attr extends Node {
     document.decorate(this);
 
     if (block) block(this);
-  }
-
-  get name(): string {
-    return super.name!;
-  }
-
-  set name(newName: string) {
-    super.name = newName;
-  }
-
-  get nodeName(): string {
-    return this.name;
   }
 
   get content(): string {
