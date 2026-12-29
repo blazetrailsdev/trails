@@ -147,6 +147,7 @@ jobs:
           node-version: 26.13.0
           package-manager-cache: false
       - run: sudo apt-get update && sudo apt-get install -y sqlite3 jq
+      - run: if [ -f new/scripts/bench/chat/install-redis.sh ]; then sudo bash new/scripts/bench/chat/install-redis.sh; fi
       - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: seed-old
@@ -227,7 +228,7 @@ jobs:
               continue
             fi
             GATE="${!gate}" node new/scripts/bench/paired.mjs "perf-out/$pass" | tee "perf-out/$pass/paired.json" || status=1
-            jq -r --arg pass "$pass" '(.failed[] | "::error::chat \($pass): \(.)"), (.warned[] | "::warning::chat \($pass): \(.)")' \
+            jq -r --arg pass "$pass" '(.backends // empty | "::notice::chat \($pass): report only, the backends differ: old runs \(.old), new runs \(.new)"), (.failed[] | "::error::chat \($pass): \(.)"), (.warned[] | "::warning::chat \($pass): \(.)")' \
               "perf-out/$pass/paired.json"
           done
           exit "$status"

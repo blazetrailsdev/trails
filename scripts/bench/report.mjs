@@ -32,6 +32,9 @@ lines.push(
   `trails \`${record.trails_sha?.slice(0, 10)}\`${record.challenge_sha ? `, challenge \`${record.challenge_sha.slice(0, 10)}\`` : ""}, ${record.cpu_model ?? "unknown CPU"}, ${record.date}`,
   "",
 );
+if (record.cable_backend) {
+  lines.push(`Cable: \`${record.cable_backend}\`, cache: \`${record.cache_backend}\`.`, "");
+}
 table(
   [
     "Users",
@@ -44,7 +47,9 @@ table(
     "Errors",
     "Peak memory",
     "GC busy",
-    ...(bench === "chat" ? ["Worker CPU per request"] : []),
+    ...(bench === "chat"
+      ? ["Worker CPU per request", "Redis CPU per request", "Redis peak memory"]
+      : []),
   ],
   [
     [
@@ -59,7 +64,13 @@ table(
       record.peak_rss_bytes == null ? "n/a" : `${Math.round(record.peak_rss_bytes / 1048576)} MB`,
       record.gc_busy_pct == null ? "n/a" : `${record.gc_busy_pct}%`,
       ...(bench === "chat"
-        ? [record.worker_cpu_us_per_req == null ? "n/a" : `${record.worker_cpu_us_per_req} µs`]
+        ? [
+            record.worker_cpu_us_per_req == null ? "n/a" : `${record.worker_cpu_us_per_req} µs`,
+            record.redis_cpu_us_per_req == null ? "n/a" : `${record.redis_cpu_us_per_req} µs`,
+            record.redis_peak_memory_bytes == null
+              ? "n/a"
+              : `${(record.redis_peak_memory_bytes / 1048576).toFixed(1)} MB`,
+          ]
         : []),
     ],
   ],
