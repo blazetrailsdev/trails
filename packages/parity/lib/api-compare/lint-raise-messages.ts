@@ -145,8 +145,7 @@ export function staleReceipts(
   const unused = new Map<string, Map<string, number>>();
   for (const row of rows) {
     if (row.missingRailsRaises === undefined) continue;
-    const owner = row.raiseReceiptOwner ? `${row.raiseReceiptOwner}#` : "";
-    const declaration = `${row.package}/${row.tsFile} ${owner}${bodyNameOf(row)}`;
+    const declaration = `${row.package}/${row.raiseReceiptSite ?? row.tsFile} ${bodyNameOf(row)}`;
     const left = receiptCounts(compareRaises(row, terms).stale);
     const seen = unused.get(declaration) ?? left;
     unused.set(

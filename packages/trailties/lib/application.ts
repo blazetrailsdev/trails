@@ -502,7 +502,7 @@ export class Application extends Engine {
     name: string | Pathname,
     { env = Trails.env.toString() }: { env?: string } = {},
   ): Promise<unknown> {
-    const configDir = (this.paths().get("config")?.existent() ?? [])[0];
+    const configDir = (this.paths().get("config")?.existent() ?? [])[0] ?? "";
     const yaml = name instanceof Pathname ? name : new Pathname(`${configDir}/${name}.ts`);
     let file: string | undefined;
     for (const f of name instanceof Pathname

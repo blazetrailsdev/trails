@@ -128,16 +128,14 @@ describe("a @missingRailsRaise receipt on a skeleton row", () => {
   });
 
   it("is live where any Ruby method the declaration ports needs it", () => {
-    const missingRailsRaises = ["KeyError"];
-    const differs = { ...row(raise("KeyError", "a"), []), missingRailsRaises };
-    const agrees = { ...row([], []), rubyName: "find_by", missingRailsRaises };
-    expect(staleReceipts([differs, agrees])).toEqual([]);
-    expect(staleReceipts([agrees, differs])).toEqual([]);
-    const owned = { ...agrees, tsOwner: "Core", raiseReceiptOwner: "" };
-    expect(staleReceipts([{ ...differs, raiseReceiptOwner: "" }, owned])).toEqual([]);
-    expect(staleReceipts([agrees, agrees])).toEqual(["activerecord/core.ts find: KeyError"]);
-    expect(staleReceipts([differs, { ...agrees, raiseReceiptOwner: "Other" }])).toEqual([
-      "activerecord/core.ts Other#find: KeyError",
+    const receipt = { missingRailsRaises: ["KeyError"], raiseReceiptSite: "core.ts:3" };
+    const unowned = { ...row(raise("KeyError", "a"), []), ...receipt };
+    const owned = { ...row([], []), ...receipt, tsOwner: "Core" };
+    expect(staleReceipts([unowned, owned])).toEqual([]);
+    expect(staleReceipts([owned, unowned])).toEqual([]);
+    expect(staleReceipts([owned, owned])).toEqual(["activerecord/core.ts:3 find: KeyError"]);
+    expect(staleReceipts([unowned, { ...owned, raiseReceiptSite: "core.ts:9" }])).toEqual([
+      "activerecord/core.ts:9 find: KeyError",
     ]);
   });
 });

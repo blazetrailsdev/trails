@@ -2057,9 +2057,9 @@ export interface CallSkeleton {
   inventedArms?: string[];
   /** The TS declaration's `@missingRailsRaise` receipts, sorted. */
   missingRailsRaises?: string[];
-  /** The class those receipts are written under; `""` is a top-level function. It differs
-   *  from `tsOwner` where an owned pair reads the tags of the function it lists. */
-  raiseReceiptOwner?: string;
+  /** The `file:line` of the declaration those receipts are written on: `tsOwner` differs
+   *  between the pairs of one top-level function. */
+  raiseReceiptSite?: string;
 }
 
 /**
@@ -6486,25 +6486,24 @@ function compareUnder(
           const receiptsOf = (
             byFileName: typeof tsInventedArmTagsByFileName,
             used: typeof armTagsUsed,
-          ): { owner: string | undefined; receipts: string[] } | undefined => {
-            const byClass = byFileName.get(skeletonFile)?.get(bodyName);
+          ): string[] | undefined => {
             const tags = tagsForOwner(
-              byClass,
+              byFileName.get(skeletonFile)?.get(bodyName),
               tsClass,
               tsBodylessOwnersByFileName.get(skeletonFile)?.get(tsName),
             );
             seedComparedTagKey(used, tags, callTagKey(skeletonFile, tsClass ?? "*", bodyName));
             return (
-              tags && {
-                owner: [...byClass!].find(([, own]) => own === tags)?.[0],
-                receipts: [...tags]
-                  .flatMap(([token, n]) => Array<string>(Number(n) || 1).fill(token))
-                  .sort(),
-              }
+              tags &&
+              [...tags].flatMap(([token, n]) => Array<string>(Number(n) || 1).fill(token)).sort()
             );
           };
-          const arms = receiptsOf(tsInventedArmTagsByFileName, armTagsUsed);
-          const raises = receiptsOf(tsMissingRaiseTagsByFileName, raiseTagsUsed);
+          const inventedArms = receiptsOf(tsInventedArmTagsByFileName, armTagsUsed);
+          const missingRailsRaises = receiptsOf(tsMissingRaiseTagsByFileName, raiseTagsUsed);
+          const bodies = tsSkeletonBodiesByFileName.get(skeletonFile)?.get(bodyName);
+          const raiseReceiptSite =
+            missingRailsRaises &&
+            [...(bodies ?? [])].find(([, body]) => body.skeleton === tsSkeletons[0])?.[0];
           callSkeletons.push({
             rubyFile,
             rubyName,
@@ -6528,10 +6527,8 @@ function compareUnder(
               "ts",
               tsOwnNameDelegate,
             ),
-            ...(arms ? { inventedArms: arms.receipts } : {}),
-            ...(raises
-              ? { missingRailsRaises: raises.receipts, raiseReceiptOwner: raises.owner }
-              : {}),
+            ...(inventedArms ? { inventedArms } : {}),
+            ...(missingRailsRaises ? { missingRailsRaises, raiseReceiptSite } : {}),
           });
         } else if (rubySkeleton !== undefined) {
           refuse(`${tsClass ?? tsFile} holds ${tsSkeletons?.length ?? 0} bodies for the accessor`);
