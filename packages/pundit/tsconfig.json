@@ -11,6 +11,7 @@
     { "path": "../ruby-compat" },
     { "path": "../activesupport" },
     { "path": "../actionview" },
+    { "path": "../activerecord" },
     { "path": "../trailties" }
   ]
 }

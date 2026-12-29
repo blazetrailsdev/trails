@@ -18,7 +18,20 @@ export interface Options {
   [key: string]: unknown;
 }
 
-export interface ChainableHost {
+type OperationOptions = Record<string, unknown>;
+type Resize = (width: number | null, height: number | null, options?: OperationOptions) => Builder;
+
+export interface Operations {
+  resizeToLimit: Resize;
+  resizeToFit: Resize;
+  resizeToFill: Resize;
+  resizeAndPad: Resize;
+  resizeToCover: Resize;
+  rotate(degrees: number, options?: OperationOptions): Builder;
+  composite(overlay?: unknown, ...args: unknown[]): Builder;
+}
+
+export interface ChainableHost extends Operations {
   Processor?: unknown;
   source(file: unknown): Builder;
   convert(format: string | null): Builder;

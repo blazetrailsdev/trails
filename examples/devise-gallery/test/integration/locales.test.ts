@@ -44,7 +44,7 @@ async function tour(locale: string): Promise<Map<string, string[]>> {
     const isDevise = page.nodes("main > div")[0].get("lang") === locale;
     const words = page
       .nodes(isDevise ? WORDS.map((selector) => `main ${selector}`).join() : ".flash")
-      .map((node) => (node.get("value") ?? node.text()).trim());
+      .map((node) => (node.get("value") ?? node.text()!).trim());
     seen.set(step, words);
     for (const { subject, text } of (await allMessages()).slice(messages)) {
       messages++;
@@ -204,7 +204,7 @@ describe("LocalesTest", () => {
       while (t.response.location != null) await t.followRedirectBang();
       return pageOf(t)
         .nodes(".flash")
-        .map((node) => [node.get("lang"), node.text().trim()]);
+        .map((node) => [node.get("lang"), node.text()!.trim()]);
     };
     await t.put("/language", { params: { locale: "fr" } });
 

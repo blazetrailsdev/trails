@@ -70,6 +70,12 @@ describe("rbEqual over the values a Ruby binary String stands in for", () => {
 });
 
 describe("rbEqual over two operands of one kind", () => {
+  it("answers eql? for NaN by its one identity, as rb_eql does", () => {
+    expect(rbEql(NaN, NaN)).toBe(true);
+    expect(rbEql([NaN], [NaN])).toBe(true);
+    expect(rbEql(NaN, null)).toBe(false);
+  });
+
   it("is false for two unequal primitives of one type", () => {
     expect(rbEqual("a", "b")).toBe(false);
     expect(rbEqual(1, 2)).toBe(false);

@@ -11,7 +11,7 @@ class DeviseViewsTest extends IntegrationTest {}
 async function page(t: DeviseViewsTest, path: string): Promise<string> {
   await t.get(path);
   expect(t.response.status).toBe(200);
-  return t.htmlDocument.text();
+  return t.htmlDocument.text()!;
 }
 
 describe("app/views/devise", () => {

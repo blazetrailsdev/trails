@@ -208,6 +208,9 @@ export class URI {
   static readonly SEQUENCE_UPCASED_PERCENT_ENCODING_TABLE = SEQUENCE_UPCASED_PERCENT_ENCODING_TABLE;
   static readonly NORMPATH = NORMPATH;
 
+  static parse(uri: string | URI): URI;
+  static parse(uri: null | undefined): null;
+  static parse(uri: unknown): URI | null;
   static parse(uri: unknown): URI | null {
     if (uri == null || uri === false) return null;
     if (uri instanceof this) return uri.dup();

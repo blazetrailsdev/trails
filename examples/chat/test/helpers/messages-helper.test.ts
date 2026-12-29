@@ -28,7 +28,7 @@ type View = {
   messagePresentation(message: Message): Promise<unknown>;
   messageTag(message: Message, block: () => unknown): Promise<unknown>;
 };
-type Element = { get(name: string): string | null; text(): string };
+type Element = { get(name: string): string | null; text(): string | null };
 type Fragment = {
   css(selector: string): { toA(): Element[] };
   atCss(selector: string): Element | null;

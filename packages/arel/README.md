@@ -21,6 +21,11 @@ As in Rails, Arel renders SQL through an engine, which supplies the connection
 to quote with. `Arel::Table.engine` is normally the ActiveRecord base class, so
 the usual entry point is a model's `arelTable`. This ran against SQLite:
 
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+declare class Post extends Base {}
+-->
+
 ```ts
 const posts = Post.arelTable;
 

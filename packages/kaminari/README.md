@@ -22,8 +22,16 @@ import "@blazetrails/kaminari/engine.js";
 Every model has a `page` scope. Chaining is synchronous; anything that needs a count is a
 promise.
 
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+import "@blazetrails/kaminari/engine.js";
+import { ActionController } from "@blazetrails/actionpack";
+declare class User extends Base {}
+declare const params: ActionController.Parameters;
+-->
+
 ```ts
-const users = User.page(this.params.get("page")).per(10).padding(3);
+const users = User.page(params.get("page")).per(10).padding(3);
 
 users.currentPage(); // 1
 await users.totalPages();

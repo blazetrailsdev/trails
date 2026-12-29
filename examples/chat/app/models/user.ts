@@ -61,7 +61,6 @@ export class User extends ApplicationRecord {
   declare bot_token: string | null;
   declare role: "member" | "administrator" | "bot";
   declare status: "active" | "deactivated" | "banned";
-  declare passwordChallenge: string | null | undefined;
   declare avatar: One;
   declare memberships: CollectionProxy<Membership> & MembershipScopes;
   declare rooms: CollectionProxy<Room> & RoomScopes;

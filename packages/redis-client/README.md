@@ -42,6 +42,11 @@ Redis Sentinel. `await RedisClient.ring(...nodes)` spreads keys over several ser
 Numbers become strings, arrays are flattened, and a plain object in last place is a set
 of flags:
 
+<!-- typecheck:setup
+import type { RedisClient } from "@blazetrails/redis-client";
+declare const redis: RedisClient;
+-->
+
 ```ts
 await redis.call("LPUSH", "list", [1, 2, 3], 4);
 await redis.call("SET", "mykey", "value", { nx: true, ex: 60 });
@@ -50,6 +55,11 @@ await redis.call("SET", "mykey", "value", { nx: true, ex: 60 });
 To send a hash as field and value pairs in last place, use a `callV` array, whose last
 object is not read as flags:
 
+<!-- typecheck:setup
+import type { RedisClient } from "@blazetrails/redis-client";
+declare const redis: RedisClient;
+-->
+
 ```ts
 await redis.callV(["HSET", "hash", { foo: "1", bar: "2" }]);
 ```
@@ -57,14 +67,24 @@ await redis.callV(["HSET", "hash", { foo: "1", bar: "2" }]);
 A function in last place casts the reply. Replies are not converted otherwise. An integer
 too large for a JavaScript number is a `bigint`.
 
+<!-- typecheck:setup
+import type { RedisClient } from "@blazetrails/redis-client";
+declare const redis: RedisClient;
+-->
+
 ```ts
-await redis.call("EXISTS", "counter", (count) => count > 0); // true
+await redis.call("EXISTS", "counter", (count) => Number(count) > 0); // true
 ```
 
 `blockingCall(timeout, ...)` is for commands such as `BRPOP`. `callOnce(...)` is never
 retried. `scan`, `sscan`, `hscan` and `zscan` take a function that gets each element.
 
 ## Pipelines and transactions
+
+<!-- typecheck:setup
+import type { RedisClient } from "@blazetrails/redis-client";
+declare const redis: RedisClient;
+-->
 
 ```ts
 await redis.pipelined((pipeline) => {
@@ -81,6 +101,10 @@ await redis.multi((transaction) => {
 ["key"] }, ...)` returns `null` if a watched key changed.
 
 ## Publish and subscribe
+
+<!-- typecheck:setup
+import { RedisClient } from "@blazetrails/redis-client";
+-->
 
 ```ts
 const pubsub = await new RedisClient().pubsub();

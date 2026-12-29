@@ -6,6 +6,11 @@ State machines for any TypeScript class. It is the port of the Ruby
 **Await every question about an event.** `canIgnite()` returns a promise, and a promise is
 always truthy:
 
+<!-- typecheck:setup
+import type { StateMachineMethods } from "@blazetrails/state-machines";
+declare const vehicle: StateMachineMethods<{ state: "parked" | "idling"; event: "ignite" }>;
+-->
+
 ```ts
 if (await vehicle.canIgnite()) {
   await vehicle.ignite();
@@ -123,6 +128,10 @@ An `aroundTransition` method takes the block as its last parameter: `(block)` or
 TypeScript cannot see methods whose names come from the machine. `StateMachineMethods` spells
 them out:
 
+<!-- typecheck:setup
+import type { StateMachineMethods } from "@blazetrails/state-machines";
+-->
+
 ```ts
 interface Vehicle extends StateMachineMethods<{
   name: "alarm_state"; // default: "state"
@@ -141,6 +150,11 @@ An Active Record model checked with `trails-tsc` needs neither: see
 ## Testing your machines
 
 `@blazetrails/state-machines/test-helper` has the gem's assertions, for Vitest:
+
+<!-- typecheck:setup
+import type { StateMachineMethods } from "@blazetrails/state-machines";
+declare const vehicle: StateMachineMethods<{ state: "parked" | "idling"; event: "ignite" }>;
+-->
 
 ```ts
 import { assertSmRefused, assertSmTransition } from "@blazetrails/state-machines/test-helper";

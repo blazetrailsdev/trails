@@ -39,7 +39,7 @@ export class Attr extends Node {
   }
 
   get content(): string {
-    return super.content;
+    return super.content!;
   }
 
   set content(value: string | null) {

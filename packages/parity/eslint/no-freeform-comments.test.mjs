@@ -126,6 +126,20 @@ tester.run("no-freeform-comments (Rails citations are not kept)", rule, {
   ],
 });
 
+tester.run("no-freeform-comments (@returnsUnknown)", rule, {
+  valid: [
+    `/** @returnsUnknown PERMANENT */\nexport function f() {}\n`,
+    `/** @returnsUnknown CONVERGEABLE type-the-thing-here */\nexport function f() {}\n`,
+  ],
+  invalid: [
+    {
+      code: `/** @returnsUnknown PERMANENT — the payload can be anything */\nexport function f() {}\n`,
+      errors: 1,
+      output: `/** @returnsUnknown PERMANENT */\nexport function f() {}\n`,
+    },
+  ],
+});
+
 // Position no longer confers a keep: a descriptive summary on a declaration is
 // exactly the form the policy names, so JSDoc earns its place by carrying a
 // flag or it goes.

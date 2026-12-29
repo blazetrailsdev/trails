@@ -25,6 +25,34 @@ export interface RichTextCall {
   name: string;
 }
 
+export interface SecurePasswordCall {
+  kind: "hasSecurePassword";
+  attribute: string;
+  resetToken: "byDefault" | "withOptions" | null;
+}
+
+export interface SecureTokenCall {
+  kind: "hasSecureToken";
+  attribute: string;
+}
+
+export interface StoreAccessorCall {
+  kind: "storeAccessor";
+  accessors: string[];
+}
+
+export interface DelegatedTypeCall {
+  kind: "delegatedType";
+  name: string;
+  types: string[];
+  primaryKey: string | null;
+}
+
+export interface NestedAttributesCall {
+  kind: "acceptsNestedAttributesFor";
+  names: string[];
+}
+
 export interface ScopeCall {
   kind: "scope";
   name: string;
@@ -70,6 +98,11 @@ export type RuntimeCall =
   | AssociationCall
   | AttachedCall
   | RichTextCall
+  | SecurePasswordCall
+  | SecureTokenCall
+  | StoreAccessorCall
+  | DelegatedTypeCall
+  | NestedAttributesCall
   | ScopeCall
   | EnumCall
   | AliasAttributeCall
@@ -456,6 +489,18 @@ function readThisCall(stmt: ts.Statement): RuntimeCall | null {
       return readAttachedCall(method, call);
     case "hasRichText":
       return readRichTextCall(call);
+    case "hasSecurePassword":
+      return readSecurePasswordCall(call);
+    case "hasSecureToken":
+      return readSecureTokenCall(call);
+    case "store":
+      return readStoreCall(call);
+    case "storeAccessor":
+      return readStoreAccessorCall(call);
+    case "delegatedType":
+      return readDelegatedTypeCall(call);
+    case "acceptsNestedAttributesFor":
+      return readNestedAttributesCall(call);
     case "scope":
       return readScopeCall(call);
     case "enum":
@@ -514,6 +559,89 @@ function readRichTextCall(call: ts.CallExpression): RichTextCall | null {
   const [nameArg] = call.arguments;
   if (!nameArg || !ts.isStringLiteralLikeNode(nameArg)) return null;
   return { kind: "hasRichText", name: nameArg.text };
+}
+
+function readAttributeName(arg: ts.Expression | undefined, byDefault: string): string | null {
+  if (!arg || isUndefined(arg)) return byDefault;
+  return ts.isStringLiteralLikeNode(arg) ? arg.text : null;
+}
+
+function readSecurePasswordCall(call: ts.CallExpression): SecurePasswordCall | null {
+  const [nameArg, optsArg] = call.arguments;
+  const attribute = readAttributeName(nameArg, "password");
+  if (attribute === null) return null;
+  return { kind: "hasSecurePassword", attribute, resetToken: readResetToken(optsArg) };
+}
+
+function readResetToken(options: ts.Expression | undefined): SecurePasswordCall["resetToken"] {
+  if (!options || isUndefined(options)) return "byDefault";
+  if (!ts.isObjectLiteralExpression(options)) return null;
+  if (!options.properties.every((p) => ts.isPropertyAssignment(p))) return null;
+  const option = propertyValue(options, "resetToken");
+  if (!option || option.kind === ts.SyntaxKind.TrueKeyword) return "byDefault";
+  return ts.isObjectLiteralExpression(option) ? "withOptions" : null;
+}
+
+function readSecureTokenCall(call: ts.CallExpression): SecureTokenCall | null {
+  const attribute = readAttributeName(call.arguments[0], "token");
+  return attribute === null ? null : { kind: "hasSecureToken", attribute };
+}
+
+function readStringLiterals(args: readonly ts.Expression[]): string[] {
+  return args.flatMap((arg) => {
+    if (ts.isStringLiteralLikeNode(arg)) return [arg.text];
+    return ts.isArrayLiteralExpression(arg) ? readStringLiterals([...arg.elements]) : [];
+  });
+}
+
+function readAccessors(
+  storeArg: ts.Expression | undefined,
+  keys: readonly ts.Expression[],
+  options: ts.Expression | undefined,
+): StoreAccessorCall | null {
+  if (!storeArg || !ts.isStringLiteralLikeNode(storeArg)) return null;
+  const affix = (key: string, wrap: (name: string) => string): string | null => {
+    const value = propertyValue(options, key);
+    if (value?.kind === ts.SyntaxKind.TrueKeyword) return wrap(storeArg.text);
+    const name = readNameOption(options, key);
+    if (name === false) return null;
+    return name == null ? "" : wrap(name);
+  };
+  const prefix = affix("prefix", (name) => `${name}_`);
+  const suffix = affix("suffix", (name) => `_${name}`);
+  if (prefix === null || suffix === null) return null;
+  const accessors = readStringLiterals(keys).map((key) => `${prefix}${key}${suffix}`);
+  return { kind: "storeAccessor", accessors };
+}
+
+function readStoreAccessorCall(call: ts.CallExpression): StoreAccessorCall | null {
+  const [storeArg, ...rest] = call.arguments;
+  const last = rest.at(-1);
+  const options = last && ts.isObjectLiteralExpression(last) ? rest.pop() : undefined;
+  return readAccessors(storeArg, rest, options);
+}
+
+function readStoreCall(call: ts.CallExpression): StoreAccessorCall | null {
+  const [storeArg, options] = call.arguments;
+  const accessors = propertyValue(options, "accessors");
+  return accessors ? readAccessors(storeArg, [accessors], options) : null;
+}
+
+function readDelegatedTypeCall(call: ts.CallExpression): DelegatedTypeCall | null {
+  const [roleArg, optsArg] = call.arguments;
+  if (!roleArg || !ts.isStringLiteralLikeNode(roleArg)) return null;
+  const types = propertyValue(optsArg, "types");
+  const primaryKey = readNameOption(optsArg, "primaryKey");
+  return {
+    kind: "delegatedType",
+    name: roleArg.text,
+    types: types ? readStringLiterals([types]) : [],
+    primaryKey: primaryKey === false ? null : (primaryKey ?? "id"),
+  };
+}
+
+function readNestedAttributesCall(call: ts.CallExpression): NestedAttributesCall {
+  return { kind: "acceptsNestedAttributesFor", names: readStringLiterals([...call.arguments]) };
 }
 
 function readScopeCall(call: ts.CallExpression): ScopeCall | null {
@@ -795,12 +923,16 @@ function addRequirements(
   }
 }
 
+function isUndefined(node: ts.Expression): boolean {
+  return ts.isIdentifier(node) && node.text === "undefined";
+}
+
 function propertyValue(node: ts.Expression | undefined, key: string): ts.Expression | undefined {
   if (!node || !ts.isObjectLiteralExpression(node)) return undefined;
   for (const p of node.properties) {
     if (!ts.isPropertyAssignment(p)) continue;
     if ((ts.isIdentifier(p.name) || ts.isStringLiteralLikeNode(p.name)) && p.name.text === key) {
-      return p.initializer;
+      return isUndefined(p.initializer) ? undefined : p.initializer;
     }
   }
   return undefined;

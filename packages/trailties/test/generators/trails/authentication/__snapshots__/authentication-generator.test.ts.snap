@@ -11,14 +11,9 @@ export class Session extends ApplicationRecord {
 }
 
 === app/models/user.ts ===
-import type { Duration } from "@blazetrails/activesupport";
 import { ApplicationRecord } from "./application-record.ts";
 
 export class User extends ApplicationRecord {
-  declare readonly passwordResetToken: string;
-  declare readonly passwordResetTokenExpiresIn: Duration;
-  declare static findByPasswordResetTokenBang: (token: unknown) => Promise<User>;
-
   static {
     this.hasSecurePassword();
     this.hasMany("sessions", { dependent: "destroy" });

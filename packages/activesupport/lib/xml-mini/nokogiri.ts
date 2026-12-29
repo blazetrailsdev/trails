@@ -1,5 +1,6 @@
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { isBlank } from "../core-ext/object/blank.js";
 
 const CONTENT_ROOT = "__content__";
@@ -23,7 +24,7 @@ interface XmlAttr {
 
 interface XmlNode {
   readonly name: string | null;
-  readonly content: string;
+  readonly content: string | null;
   readonly children: Iterable<XmlNode>;
   readonly attributeNodes: XmlAttr[];
   isElement(): boolean;
@@ -55,7 +56,7 @@ export const Node = {
         Node.toHash.call(c, nodeHash);
       } else if (c.isText() || c.isCdata()) {
         nodeHash[CONTENT_ROOT] ??= "";
-        nodeHash[CONTENT_ROOT] += c.content;
+        nodeHash[CONTENT_ROOT] += stringValue(c.content);
       }
     }
 

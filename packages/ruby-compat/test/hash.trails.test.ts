@@ -925,6 +925,19 @@ describe("hashAref / hashAset", () => {
     expect(hashAref(new Map(), "foo")).toBeNull();
   });
 
+  it("reads a null-prototype hash, answering nil for an undefined value", () => {
+    const hash = Object.assign(Object.create(null) as Record<string, unknown>, {
+      foo: 0,
+      get: "data",
+      bar: undefined,
+      baz: false,
+    });
+    expect(hashAref(hash, "foo")).toBe(0);
+    expect(hashAref(hash, "get")).toBe("data");
+    expect(hashAref(hash, "bar")).toBeNull();
+    expect(hashAref(hash, "baz")).toBe(false);
+  });
+
   it("stores the pair on either hash and returns the value", () => {
     const hash: Record<string, number> = {};
     const map = new Map<unknown, unknown>();

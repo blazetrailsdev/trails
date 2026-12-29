@@ -14,6 +14,7 @@ with its ID and secret:
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-google-oauth2";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider(

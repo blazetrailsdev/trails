@@ -1,0 +1,20 @@
+[
+  "actionmailbox",
+  "actiontext",
+  "activerecord-cli",
+  "activestorage",
+  "devise-i18n",
+  "devise-invitable",
+  "devise-passwordless",
+  "devise-security",
+  "devise-two-factor",
+  "discard",
+  "ember-cli-trails",
+  "lexxy",
+  "omniauth-rails-csrf-protection",
+  "state-machines-activemodel",
+  "state-machines-activerecord",
+  "state-machines-audit-trail",
+  "state-machines-diagram",
+  "thor"
+]

@@ -6,6 +6,9 @@ import {
   LIBS,
   compile,
   entryDeclarations,
+  namesNodeGlobal,
+  NODE_TYPES_RANGE,
+  nodeTypesFault,
   undeclaredImports,
   untypedExports,
   type Manifest,
@@ -106,6 +109,7 @@ declare module "augmented" { interface D { a: A; b: B } }
     const manifest: Manifest = { name: "p", peerDependencies: { declared: "*" } };
     expect([...undeclaredImports(dir, manifest, [file]).keys()].sort()).toEqual([
       "@scope/static",
+      "@types/node",
       "augmented",
       "inline",
     ]);
@@ -134,6 +138,43 @@ declare module "augmented" { interface D { a: A; b: B } }
     expect([...undeclaredImports(dir, manifest, [file]).keys()]).toEqual(["@types/plain"]);
     manifest.dependencies!["@types/plain"] = "1";
     expect(undeclaredImports(dir, manifest, [file]).size).toBe(0);
+  });
+});
+
+describe("@types/node", () => {
+  it("is needed by a file that names a global only Node declares", () => {
+    expect(namesNodeGlobal("a.d.ts", "export declare const b: Buffer | URL;")).toBe(true);
+    expect(namesNodeGlobal("a.d.ts", "export declare function f(e: NodeJS.Signals): void;")).toBe(
+      true,
+    );
+    expect(namesNodeGlobal("a.d.ts", "export declare const e: typeof process.env;")).toBe(true);
+    expect(namesNodeGlobal("a.d.ts", '/// <reference types="node" />')).toBe(true);
+  });
+
+  it("is not needed for a name the file declares, a member or a standard global", () => {
+    expect(
+      namesNodeGlobal("a.d.ts", 'import type { Buffer } from "x"; export type B = Buffer;'),
+    ).toBe(false);
+    expect(
+      namesNodeGlobal("a.d.ts", "export interface A { process: URL; module: Uint8Array }"),
+    ).toBe(false);
+  });
+
+  it("is an optional peer of the packages that need it, and of no other", () => {
+    const optional = { "@types/node": { optional: true } };
+    const manifest = (range?: string, peerDependenciesMeta = {}): Manifest => ({
+      name: "p",
+      peerDependencies: range === undefined ? {} : { "@types/node": range },
+      peerDependenciesMeta,
+    });
+    expect(nodeTypesFault(manifest(), undefined)).toBeNull();
+    expect(nodeTypesFault(manifest(NODE_TYPES_RANGE, optional), "a.d.ts")).toBeNull();
+    expect(nodeTypesFault(manifest(NODE_TYPES_RANGE, optional), undefined)).toContain(
+      "none of its types need",
+    );
+    for (const wrong of [manifest(), manifest(NODE_TYPES_RANGE), manifest("*", optional)]) {
+      expect(nodeTypesFault(wrong, "a.d.ts")).toContain("optional peer");
+    }
   });
 });
 

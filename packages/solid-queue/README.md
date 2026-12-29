@@ -3,6 +3,8 @@
 `solid-queue:install` writes `bin/jobs`. If you write your own entry point, load job classes
 with a dynamic `import()` after the boot:
 
+<!-- typecheck:skip -->
+
 ```ts
 import "../config/environment.ts";
 

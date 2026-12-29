@@ -15,6 +15,12 @@ pnpm add @blazetrails/lograge
 
 Then turn it on in an environment file:
 
+<!-- typecheck:setup
+import { Trails } from "@blazetrails/trailties";
+declare const config: NonNullable<typeof Trails.application>["config"];
+import "@blazetrails/lograge";
+-->
+
 ```ts
 // config/environments/production.ts
 config.lograge.enabled = true;

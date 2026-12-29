@@ -1,4 +1,5 @@
 import { htmlSafe, isBlank, stringifyKeys, type SafeBuffer } from "@blazetrails/activesupport";
+import type {} from "@blazetrails/actionview";
 import { TextHelper } from "@blazetrails/actionview/helpers/text-helper";
 import { sanitize } from "@blazetrails/actionview/helpers/sanitize-helper";
 import { contentTag, type TagHelperHost } from "@blazetrails/actionview/helpers/tag-helper";
@@ -208,3 +209,19 @@ rbModDefineMethod(TextHelper, "autoLinkEmailAddresses", autoLinkEmailAddresses);
 rbModDefineMethod(TextHelper, "isAutoLinked", isAutoLinked);
 rbModDefineMethod(TextHelper, "conditionalSanitize", conditionalSanitize);
 rbModDefineMethod(TextHelper, "conditionalHtmlSafe", conditionalHtmlSafe);
+
+declare module "@blazetrails/actionview" {
+  interface Base {
+    autoLink(
+      text: string | SafeBuffer | null | undefined,
+      options?: AutoLinkOptions,
+      block?: LinkBlock,
+    ): SafeBuffer | string | null;
+    autoLink(
+      text: string | SafeBuffer | null | undefined,
+      link?: AutoLinkOptions["link"],
+      htmlOptions?: Record<string, unknown> | null,
+      block?: LinkBlock,
+    ): SafeBuffer | string | null;
+  }
+}

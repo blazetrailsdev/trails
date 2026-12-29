@@ -31,6 +31,20 @@ describe("raises", () => {
   });
 });
 
+describe("raises, for a list of pending names", () => {
+  const PENDING = "parity/type-tests-pending.json";
+
+  it("flags a name added to a list the base holds, even where another left", () => {
+    const raise = { register: PENDING, key: "c", base: 0, current: 1 };
+    expect(raises(PENDING, ["a", "b"], ["b", "c"])).toEqual([raise]);
+    expect(raises(PENDING, ["a", "b"], ["b"])).toEqual([]);
+  });
+
+  it("seeds a list the base lacks", () => {
+    expect(raises(PENDING, {}, ["a"])).toEqual([]);
+  });
+});
+
 describe("raises, for a key the base lacks", () => {
   it("flags a row where the gate holds a package with none at 0", () => {
     const raise = { register: PREDICATES, key: "b", base: 0, current: 5 };

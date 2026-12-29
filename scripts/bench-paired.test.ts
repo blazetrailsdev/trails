@@ -57,6 +57,29 @@ describe("bench/paired.mjs", () => {
     },
   );
 
+  it("only warns, naming both apps, when trails runs against Rails on one backend", () => {
+    const result = paired(
+      { ...REDIS, app: "rails", cpu_us_per_req: 80 },
+      { ...REDIS, app: "trails", cpu_us_per_req: 120 },
+      { GATE: "" },
+    );
+    expect(result).toMatchObject({ status: 0, failed: [], apps: { old: "rails", new: "trails" } });
+    expect(result.warned).toEqual([
+      "cpu_us_per_req: +50% is over its +1.5% limit, not gated: old runs rails, new runs trails",
+    ]);
+    expect(result).not.toHaveProperty("backends");
+  });
+
+  it("gates two trails sides on one backend", () => {
+    const side = { ...REDIS, app: "trails" };
+    const result = paired(
+      { ...side, cpu_us_per_req: 80 },
+      { ...side, cpu_us_per_req: 120 },
+      { GATE: "" },
+    );
+    expect(result).toMatchObject({ status: 1, failed: ["cpu_us_per_req"] });
+  });
+
   it("still fails across backends on a crossed threshold or an unmeasured metric", () => {
     expect(paired(SOLID, { ...REDIS, thresholds_ok: false }).failed).toEqual([
       "k6 thresholds crossed: r1,r2",

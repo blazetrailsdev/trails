@@ -19,7 +19,12 @@ declare module "./qrcode/qrcode.js" {
   }
 }
 
-export const RQRCode = { name: "RQRCode" };
+export const RQRCode = { name: "RQRCode" } as {
+  name: string;
+  QRCode: typeof QRCode;
+  Export: typeof Export & { name: string };
+  VERSION: typeof VERSION;
+};
 
 export * from "./qrcode.js";
 export * from "./export.js";

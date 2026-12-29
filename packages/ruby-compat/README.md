@@ -38,6 +38,8 @@ A host with Web Crypto needs no crypto adapter. One without it (Hermes, the Reac
 Native engine) supplies a random source, and `SecureRandom` raises Ruby's
 `NotImplementedError` "No random device" until it does:
 
+<!-- typecheck:skip -->
+
 ```ts
 import { cryptoAdapterConfig, registerCryptoAdapter } from "@blazetrails/ruby-compat";
 import { getRandomBytes } from "expo-crypto";
@@ -55,6 +57,10 @@ write to `console`, and `exit` and `Dir.chdir` raise `NotImplementedError`.
 `getWorkerAsync()` runs a module's exported function on a worker thread, over
 `worker_threads` in Node and a Web Worker elsewhere, so synchronous work does not
 hold the event loop:
+
+<!-- typecheck:setup
+declare const bytes: Uint8Array<ArrayBuffer>;
+-->
 
 ```ts
 import { getWorkerAsync } from "@blazetrails/ruby-compat";

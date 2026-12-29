@@ -500,7 +500,7 @@ export function unrelatedSpellings(ts: PackageInfo, ruby: ReadonlySet<string>, p
 const first = (name: string): string | undefined => rubyMethodToTsIgnoringSkip(name)?.[0];
 
 const SOURCES = {
-  skipDirs: new Set(["node_modules", "dist", "test", "dx-tests", "virtualized-dx-tests"]),
+  skipDirs: new Set(["node_modules", "dist", "test", "dx-tests"]),
   includeFile: COMPARED_TS_FILES.includeFile,
 };
 

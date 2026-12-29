@@ -493,6 +493,54 @@ Raises-mark: packages/<pkg>/parity/<gate>-mark.json <key> <new value> <reason>
 The gate reads the commits since the merge-base only, so a receipt excuses its own
 PR and is void once that merges.
 
+A `parity/*-pending.json` register is a list of names. Adding one to a list that is on
+`origin/main` is a raise, even when another name leaves.
+
+## A package's type test
+
+Every published package has a type test, `packages/<pkg>/dx-tests/<name>.test-d.ts`, or
+its directory name in `parity/type-tests-pending.json`. The list only shrinks, so a new
+package lands with a test. `scripts/type-tests/type-tests.test.ts` (in `pnpm guards`)
+holds this; the packages with no gem API that an app calls are `TOOLING` in
+`scripts/type-tests/type-tests.ts`.
+
+To take a package off the list, add the test and delete the row. Nothing else is needed:
+no config block and no tsconfig. Test three to five calls from the first examples in the
+gem's README, one or two for a package that apps do not call directly:
+
+- assert each result with `expectTypeOf(…).toEqualTypeOf<…>()`;
+- show with `// @ts-expect-error <reason>` that a call Ruby rejects is rejected;
+- expect a promise where the port is async and the gem is not.
+
+`pnpm test:types` compiles every such test as one program, against the declarations
+`pnpm build` wrote. A test imports a package by name, never its `lib/`. The program is
+shared, so a `declare module` or `declare global` in one test is visible to the others.
+
+A test that declares a model goes in `packages/<pkg>/dx-tests/virtualized/`, which
+`pnpm test:types:virtualized` compiles with `trails-tsc`, one program per package. A
+`db/schema.ts` there is passed as `--schema`.
+
+`pnpm test:types:views` type-checks the views a package compiles into its `dist/`, with
+`trails-tsc-views build --check`. `parity/packaged-views-pending.json` lists the packages
+whose views have errors; take a package off it when its views have none. `--all` prints the
+errors of the listed packages too.
+
+A looseness the test finds is fixed in the declaration, from what the vendored Ruby
+accepts and returns. Never narrow a parameter below what Ruby takes.
+
+## Members typed `unknown`
+
+`pnpm parity:types:unknown`, run after `pnpm build`, fails when a declaration file has more
+exported functions and public or protected members typed bare `unknown` or
+`Promise<unknown>` than it has at the merge base. It reads the emitted `.d.ts`, so removing
+an annotation does not lower the count. `--list` prints the count per package, highest
+share first.
+
+When it fails, give the member the type the vendored Ruby returns. When Ruby itself does not
+know the type, as for a decoded payload, write `@returnsUnknown PERMANENT` in the member's
+JSDoc. `@returnsUnknown CONVERGEABLE <story-id>` names the story that will type it. A
+receipt of another shape fails, as does one on a member that is not `unknown`.
+
 ## A measurement that predates the tree
 
 `parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` extracted from other
@@ -618,8 +666,9 @@ CI's Build & Type Check job runs these on the build, so run `pnpm build` first.
   `exports` let an app import does not compile with `skipLibCheck: false`, alone or beside
   every other package. It also fails when that file, or one it imports, names a module the
   `package.json` does not declare or a path outside the package. It prints the exports it
-  does not check. `@types/node` is exempt: every package assumes the app has it, as an app
-  from `trails new` does. Fix the declaration, or declare the module: a dependency where
+  does not check. A package whose declarations name a Node builtin module, or a global only
+  Node has such as `Buffer`, declares `"@types/node": "^26.0.0"` as an optional peer, and no
+  other package does. Fix the declaration, or declare the module: a dependency where
   the package needs it, an optional peer where only its types or one entry point do.
 - `pnpm tsx scripts/boot-graph/measure.mts` fails when the example app loads more
   `ruby-compat` modules at boot than `scripts/boot-graph/baseline.json` allows, when a

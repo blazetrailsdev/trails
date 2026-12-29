@@ -17,14 +17,14 @@ describe("InvitationsTest", () => {
   let t: ApplicationIntegrationTest;
 
   const texts = (selector: string) =>
-    [...Nokogiri.HTML5.parse(t.response.body).css(selector)].map((node) => node.text().trim());
+    [...Nokogiri.HTML5.parse(t.response.body).css(selector)].map((node) => node.text()!.trim());
 
   const buttons = (selector: string) =>
     [
       ...Nokogiri.HTML5.parse(t.response.body).css(
         `${selector} button, ${selector} input[type=submit]`,
       ),
-    ].map((node) => node.get("value") ?? node.text().trim());
+    ].map((node) => node.get("value") ?? node.text()!.trim());
 
   const accounts = () => texts(".site .account span");
 

@@ -5,6 +5,14 @@ import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { rbConstGet } from "@blazetrails/ruby-compat/variable";
+import type { ServerOptions } from "./server.js";
+
+export interface HandlerLike {
+  name: string;
+  validOptions?(): Record<string, string>;
+  run(app: unknown, options: ServerOptions, block?: unknown): unknown;
+  shutdown?(): unknown;
+}
 
 export class Handler {
   /** @noRailsEquivalent PERMANENT */
@@ -34,19 +42,17 @@ export class Handler {
     this._handlers[name] = klass;
   }
 
-  static aref(name: string): unknown {
+  static aref(name: string): HandlerLike | null {
     try {
-      return (
-        (Object.hasOwn(this._handlers, name) ? this._handlers[name] : null) ??
-        rbConstGet(this, name, true, false)
-      );
+      return ((Object.hasOwn(this._handlers, name) ? this._handlers[name] : null) ??
+        rbConstGet(this, name, true, false)) as HandlerLike;
     } catch (error) {
       if (!(error instanceof NameError)) throw error;
       return null;
     }
   }
 
-  static async get(name: string | null | undefined): Promise<unknown> {
+  static async get(name: string | null | undefined): Promise<HandlerLike | null> {
     if (name == null) return null;
 
     const server = this.aref(name);
@@ -70,7 +76,7 @@ export class Handler {
   /** @internal */
   static readonly SERVER_NAMES = Object.freeze(["puma", "falcon", "webrick", "node"]);
 
-  static async pick(serverNames: string | string[]): Promise<unknown> {
+  static async pick(serverNames: string | string[]): Promise<HandlerLike> {
     serverNames = Array.isArray(serverNames) ? serverNames : [serverNames];
 
     for (const serverName of serverNames) {
@@ -85,7 +91,7 @@ export class Handler {
     throw new LoadError(`Couldn't find handler for: ${serverNames.join(", ")}.`);
   }
 
-  static async default(): Promise<unknown> {
+  static async default(): Promise<HandlerLike | null> {
     let rackHandler: string | undefined;
     if ((rackHandler = env[Handler.RACKUP_HANDLER]) != null) {
       return this.get(rackHandler);

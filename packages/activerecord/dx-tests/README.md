@@ -14,9 +14,9 @@ Run locally:
 pnpm test:types
 ```
 
-CI runs the same command in a dedicated `DX Type Tests` job. No pre-build
-is required — the dx-tests `tsconfig.json` uses path aliases to resolve
-`@blazetrails/*` imports straight to `src/`.
+Run `pnpm build` first: `@blazetrails/*` resolves through each package's
+`exports` to the built declarations, as in an app. CI runs the same command in
+the `Build & Type Check` job.
 
 ## Files
 

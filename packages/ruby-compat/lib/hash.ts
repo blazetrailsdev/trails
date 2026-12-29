@@ -600,9 +600,14 @@ export function hashClear(hash: object): unknown {
  * its `default`, and a plain object, which has no default seat, answers `nil`.
  * @nativeForm `h[k]` member=aref maxArgs=2 kinds=object
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#[]` (`vendor/ruby/v3.3.11/hash.c:2121`).
+ * @perf 2x — PERMANENT
  */
 export function hashAref(hash: object, key: unknown): unknown {
   const proto: unknown = Object.getPrototypeOf(hash);
+  if (proto === null) {
+    if (!Object.hasOwn(hash, key as PropertyKey)) return null;
+    return (hash as Record<string, unknown>)[key as string] ?? null;
+  }
   if (proto !== Object.prototype) {
     const own = ownMethod(hash, "get");
     if (own) return own.call(hash, key);

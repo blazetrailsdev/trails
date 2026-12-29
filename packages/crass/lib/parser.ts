@@ -133,7 +133,10 @@ export class Parser {
     });
   }
 
-  static parseStylesheet(input: string | Iterable<Node>, options: TokenizerOptions = {}): Node[] {
+  static parseStylesheet(
+    input: string | Iterable<Node> | null,
+    options: TokenizerOptions = {},
+  ): Node[] {
     const parser = new Parser(input, options);
     const rules = parser.consumeRules({ topLevel: true });
 

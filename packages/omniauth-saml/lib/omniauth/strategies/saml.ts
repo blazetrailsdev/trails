@@ -204,7 +204,7 @@ export class SAML {
       : new TextDecoder().decode(Base64.decode64(response));
     const { document } = new SignedDocument(response);
     const certElement = document.atXpath("//ds:X509Certificate", { ds: SamlMessage.DSIG });
-    const base64Cert = certElement!.text();
+    const base64Cert = certElement!.text()!;
     const certText = Base64.decode64(base64Cert);
     const cert = new OpenSSL.X509.Certificate(certText);
     return Digest.SHA1.hexdigest(cert.toDer()).toUpperCase().match(/../g)!.join(":");

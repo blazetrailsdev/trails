@@ -33,7 +33,7 @@ export class EncodedToken {
   private _header?: Record<string, unknown>;
   private _decodedPayload: unknown = null;
 
-  constructor(jwt: unknown) {
+  constructor(jwt: string) {
     if (typeof jwt !== "string") throw new ArgumentError("Provided JWT must be a String");
 
     this.jwt = jwt;

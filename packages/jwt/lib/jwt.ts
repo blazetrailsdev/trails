@@ -39,7 +39,7 @@ export { VERSION, gemVersion } from "./version.js";
 export function encode(
   payload: unknown,
   key: unknown,
-  algorithm = "HS256",
+  algorithm: ConstructorParameters<typeof Encode>[0]["algorithm"] = "HS256",
   headerFields: Record<string, unknown> = {},
 ): string {
   return new Encode({ payload, key, algorithm, headers: headerFields }).segments();
@@ -51,35 +51,35 @@ type AsyncJwks = Record<string, unknown> & {
 };
 
 export function decode(
-  jwt: unknown,
+  jwt: string | null | undefined,
   key: unknown,
   verify: true,
   options: AsyncJwks,
   keyfinder?: ConstructorParameters<typeof Decode>[4],
 ): Promise<Segments>;
 export function decode(
-  jwt: unknown,
+  jwt: string | null | undefined,
   key: unknown,
   verify: false | null,
   options?: Record<string, unknown>,
   keyfinder?: ConstructorParameters<typeof Decode>[4],
 ): Segments;
 export function decode(
-  jwt: unknown,
+  jwt: string | null | undefined,
   key: unknown,
   verify: unknown,
   options: AsyncJwks,
   keyfinder?: ConstructorParameters<typeof Decode>[4],
 ): Segments | Promise<Segments>;
 export function decode(
-  jwt: unknown,
+  jwt: string | null | undefined,
   key?: unknown,
   verify?: unknown,
   options?: Record<string, unknown>,
   keyfinder?: ConstructorParameters<typeof Decode>[4],
 ): Segments;
 export function decode(
-  jwt: unknown,
+  jwt: string | null | undefined,
   key: unknown = null,
   verify: unknown = true,
   options: Record<string, unknown> = {},

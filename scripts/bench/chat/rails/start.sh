@@ -2,8 +2,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 TRAILS="$(cd "$HERE/../../../.." && pwd)"
-DIR="${CAMPFIRE_DIR:-$TRAILS/tmp/campfire-solid}"
-git -C "$DIR" apply --reverse --check "$HERE/campfire-solid.patch"
+DIR="${CAMPFIRE_DIR:-$TRAILS/tmp/campfire}"
+git -C "$DIR" apply --reverse --check "$HERE/campfire-rails-8.1-solid-queue.patch"
 cd "$DIR"
 export PATH="/opt/ruby/bin:$PATH"
 export RAILS_ENV=performance

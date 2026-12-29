@@ -202,10 +202,10 @@ describe("Transformers", () => {
       if (!node.isText()) return;
       if ([...node.ancestors()].some((a) => a.name === "a")) return;
 
-      const url = /https?:\/\/\S+/.exec(node.text())?.[0];
+      const url = /https?:\/\/\S+/.exec(node.text()!)?.[0];
       if (url === undefined) return;
 
-      const [before, after] = stringSplit(node.text(), url, 2);
+      const [before, after] = stringSplit(node.text()!, url, 2);
       const link = new XML.Node("a", node.document);
       link.set("href", url);
       link.content = url;
@@ -447,10 +447,10 @@ describe("Transformers", () => {
       if (!linkableParents.has(node.parent?.name)) return;
       if ([...node.ancestors()].some((a) => a.name === "a")) return;
 
-      const url = /https?:\/\/\S+/.exec(node.text())?.[0];
+      const url = /https?:\/\/\S+/.exec(node.text()!)?.[0];
       if (url === undefined) return;
 
-      const [before, after] = stringSplit(node.text(), url, 2);
+      const [before, after] = stringSplit(node.text()!, url, 2);
       const link = new XML.Node("a", node.document);
       link.set("href", url);
       link.content = url;

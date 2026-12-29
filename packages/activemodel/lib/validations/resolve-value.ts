@@ -5,6 +5,7 @@ export interface ResolveValue {
   resolveValue(record: unknown, value: unknown): unknown;
 }
 
+/** @perf 100x — PERMANENT */
 export function resolveValue(record: unknown, value: unknown): unknown {
   if (typeof value === "function") {
     if (value.length === 0) {
@@ -15,7 +16,12 @@ export function resolveValue(record: unknown, value: unknown): unknown {
   } else if (isSymbol(value)) {
     return rbFSend(record, symbolToS(value));
   } else {
-    if (rbObjRespondTo(value, "call")) {
+    if (
+      value !== null &&
+      typeof value !== "number" &&
+      typeof value !== "boolean" &&
+      rbObjRespondTo(value, "call")
+    ) {
       return (value as { call(record: unknown): unknown }).call(record);
     } else {
       return value;

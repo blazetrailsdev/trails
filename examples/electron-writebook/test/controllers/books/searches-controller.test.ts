@@ -8,7 +8,7 @@ import { Section } from "../../../app/models/section.ts";
 
 interface Element {
   name: string | null;
-  content: string;
+  content: string | null;
   attributes: unknown[];
   elements: Element[];
 }

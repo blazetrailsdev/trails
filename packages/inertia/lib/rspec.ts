@@ -94,6 +94,14 @@ export const MatcherFactory = {
   },
 };
 
+declare module "@blazetrails/actionpack/testing" {
+  // eslint-disable-next-line unused-imports/no-unused-vars
+  interface IntegrationTest<App> {
+    inertia(): TestResponse | null;
+    expectInertia(): Assertion<void, TestResponse | null>;
+  }
+}
+
 interface RSpecHelpersHost {
   inertia(): TestResponse | null;
   /** @internal */
