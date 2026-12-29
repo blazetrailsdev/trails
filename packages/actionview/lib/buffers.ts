@@ -19,7 +19,7 @@ export class OutputBuffer {
    * @internal
    * @perf 4% — PERMANENT
    */
-  private _captures = 0;
+  private _captured = false;
 
   constructor(buffer: string | SafeBuffer = "") {
     this._rawBuffer = buffer instanceof SafeBuffer ? buffer.toString() : String(buffer);
@@ -100,14 +100,14 @@ export class OutputBuffer {
 
   /** @internal */
   private get _rawBuffer(): string {
-    return this._captures !== 0 && IsolatedExecutionState.isKey(this)
+    return this._captured && IsolatedExecutionState.isKey(this)
       ? IsolatedExecutionState.get<string>(this)!
       : this._threadRawBuffer;
   }
 
   /** @internal */
   private set _rawBuffer(value: string) {
-    if (this._captures !== 0 && IsolatedExecutionState.isKey(this)) {
+    if (this._captured && IsolatedExecutionState.isKey(this)) {
       IsolatedExecutionState.set(this, value);
     } else this._threadRawBuffer = value;
   }
@@ -118,7 +118,7 @@ export class OutputBuffer {
   ): Promise<SafeBuffer> {
     const block = args.pop() as (...args: unknown[]) => unknown;
     const inherited = this._rawBuffer;
-    this._captures += 1;
+    this._captured = true;
     return IsolatedExecutionState.fork(this, async () => {
       IsolatedExecutionState.set(this, inherited);
       let newBuffer = "";
@@ -130,7 +130,6 @@ export class OutputBuffer {
         return htmlSafe(newBuffer);
       } finally {
         this._rawBuffer = oldBuffer;
-        this._captures -= 1;
       }
     });
   }

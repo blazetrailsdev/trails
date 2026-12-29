@@ -139,7 +139,7 @@ type SQLite3ConnectionParameters = SQLite3Config & {
 
 let sqlite3TypeMap: TypeMap | undefined;
 
-/** @perf 5% — PERMANENT */
+/** @perf 5% — CONVERGEABLE sqlite3-column-name-matchers-are-the-rails-regexes */
 const _columnNameMatcher = ((): RegExp => {
   const id = String.raw`(?:\w+|"(?:[^"]|"")*")`;
   const col = String.raw`(?:${id}\.)?${id}`;
@@ -150,7 +150,7 @@ const _columnNameMatcher = ((): RegExp => {
   return new RegExp(`^${aliased}(?:\\s*,\\s*${aliased})*$`, "i");
 })();
 
-/** @perf 5% — PERMANENT */
+/** @perf 5% — CONVERGEABLE sqlite3-column-name-matchers-are-the-rails-regexes */
 const _columnNameWithOrderMatcher = ((): RegExp => {
   const id = String.raw`(?:\w+|"(?:[^"]|"")*")`;
   const col = String.raw`(?:${id}\.)?${id}`;

@@ -645,7 +645,9 @@ export async function updateColumns<T extends UpdateColumnsRecord>(
 
   const updateConstraints = this._queryConstraintsHash();
   attributes = eachWithObject(
-    attributes instanceof Map ? attributes : Object.entries(attributes),
+    attributes instanceof Map
+      ? (attributes as Map<string, unknown>)
+      : Object.entries(attributes as Record<string, unknown>),
     {} as Record<string, unknown>,
     ([k, v], h) => {
       h[k] = this._attributes.writeCastValue(k, v);

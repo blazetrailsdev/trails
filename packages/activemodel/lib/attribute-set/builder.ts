@@ -113,15 +113,11 @@ export class LazyAttributeSet extends AttributeSet {
     }
 
     if (valuePresent) {
-      const additional = this.additionalTypes as Record<string, ValueType>;
-      const types = this.types as Record<string, ValueType>;
-      const type =
-        Object.getPrototypeOf(additional) === Object.prototype &&
-        Object.getPrototypeOf(types) === Object.prototype
-          ? Object.hasOwn(additional, name)
-            ? additional[name]
-            : types[name]
-          : fetch<ValueType>(this.additionalTypes, name, hashAref(this.types, name) as ValueType);
+      const type = fetch<ValueType>(
+        this.additionalTypes,
+        name,
+        hashAref(this.types, name) as ValueType,
+      );
       const deserialized = type.deserialize(value);
       if (name !== "__proto__") return (casted[name] = deserialized);
       return hashAset(this.castedValues, name, deserialized);

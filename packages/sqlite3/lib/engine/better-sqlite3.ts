@@ -76,12 +76,13 @@ interface Prepared {
   stmt: BetterSqlite3.Statement;
   reader: boolean;
   lock: LockKind;
-  schema: boolean;
-  pooled: boolean;
+  verb: string;
   bindNames: Set<string>;
   names: (string | null)[];
   numbered: Map<number, string>;
   columns: BetterSqlite3.ColumnDefinition[] | null;
+  source: "main" | "text" | null;
+  verified: boolean;
   generation: number;
 }
 
@@ -90,51 +91,118 @@ interface Pool {
   entries: Map<string, Prepared>;
   generation: number;
   version: number | null;
-  attached: boolean;
+  current: boolean;
   versionStmt: BetterSqlite3.Statement | null;
 }
 
-/** @internal */
+/** @perf 5x — PERMANENT */
+const POOL_LIMIT = 256;
+
+/** @perf 5x — PERMANENT */
+const VERB = /^(?:\s|--[^\n]*(?:\n|$)|\/\*(?:[^*]|\*(?!\/))*\*\/)*([a-z]+)/i;
+
+/** @perf 5x — PERMANENT */
+const KEEPS_SCHEMA =
+  /^(?:select|with|values|insert|update|delete|replace|begin|commit|end|savepoint|release)$/;
+
+/** @perf 5x — PERMANENT */
+const TABLE_VALUED = /^(?:pragma_|jsonb?_)/i;
+
+/**
+ * @internal
+ * @perf 5x — PERMANENT
+ */
 function poolClear(pool: Pool): void {
   pool.entries.clear();
   pool.generation += 1;
   pool.version = null;
 }
 
-/** @internal */
-function poolCurrent(raw: BetterSqlite3.Database, pool: Pool): boolean {
+/**
+ * @internal
+ * @perf 5x — PERMANENT
+ */
+function poolTake(pool: Pool, sql: string): Prepared | undefined {
+  const entry = pool.entries.get(sql);
+  if (entry === undefined) return undefined;
+  pool.entries.delete(sql);
+  if (entry.source === "main" && !pool.current) return undefined;
+  entry.verified = false;
+  return entry;
+}
+
+/**
+ * @internal
+ * @perf 5x — PERMANENT
+ */
+function poolGive(pool: Pool, sql: string, entry: Prepared): void {
+  if (!KEEPS_SCHEMA.test(entry.verb) || entry.generation !== pool.generation) return;
+  if (entry.reader && entry.source !== "text" && !(entry.source === "main" && entry.verified)) {
+    return;
+  }
+  if (pool.entries.has(sql)) return;
+  if (pool.entries.size >= POOL_LIMIT) pool.entries.delete(pool.entries.keys().next().value!);
+  pool.entries.set(sql, entry);
+}
+
+/**
+ * @internal
+ * @perf 5x — PERMANENT
+ */
+function poolVerify(raw: BetterSqlite3.Database, pool: Pool, entry: Prepared): void {
+  if (!KEEPS_SCHEMA.test(entry.verb)) {
+    poolClear(pool);
+    return;
+  }
+  if (entry.source !== "main") {
+    if (!/^(?:begin|commit|end|savepoint|release)$/.test(entry.verb)) pool.current = false;
+    return;
+  }
   let version: number;
   try {
     pool.versionStmt ??= raw.prepare("PRAGMA schema_version").pluck(true);
     version = pool.versionStmt.get() as number;
-    if (pool.version === version) return !pool.attached;
-    poolClear(pool);
-    raw.prepare("SELECT 1 FROM sqlite_master").get();
-    pool.attached = (raw.pragma("database_list") as { name: string }[]).some(
-      ({ name }) => name !== "main" && name !== "temp",
-    );
   } catch {
-    return false;
+    pool.current = false;
+    entry.columns = null;
+    return;
   }
-  pool.version = version;
-  return false;
+  if (version !== pool.version) {
+    poolClear(pool);
+    pool.version = version;
+  }
+  if (entry.generation !== pool.generation) {
+    entry.columns = null;
+    entry.generation = pool.generation;
+  }
+  pool.current = true;
+  entry.verified = true;
 }
 
-/** @internal */
-function poolTake(raw: BetterSqlite3.Database, pool: Pool, sql: string): Prepared | undefined {
-  const entry = pool.entries.get(sql);
-  if (entry === undefined) return undefined;
-  if (entry.reader && entry.lock !== "write" && !poolCurrent(raw, pool)) return undefined;
-  pool.entries.delete(sql);
-  return entry;
+/**
+ * @internal
+ * @perf 5x — PERMANENT
+ */
+function columnSource(
+  sql: string,
+  columns: BetterSqlite3.ColumnDefinition[],
+): "main" | "text" | null {
+  let main = 0;
+  for (const { database, table } of columns) {
+    if (database === null) continue;
+    if (database !== "main" || TABLE_VALUED.test(table ?? "")) return null;
+    main += 1;
+  }
+  if (main === columns.length) return "main";
+  const star = sql.replace(/\/\*(?:[^*]|\*(?!\/))*\*\//g, "").replace(/\bcount\(\s*\*\s*\)/gi, "");
+  if (star.includes("*")) return null;
+  return main === 0 ? "text" : "main";
 }
 
-const POOL_LIMIT = 256;
-
-const KEEPS_SCHEMA =
-  /^\s*(?:select|with|values|insert|update|delete|replace|begin|commit|end|savepoint|release)\b/i;
-
-/** @internal */
+/**
+ * @internal
+ * @perf 5x — PERMANENT
+ */
 function prepared(raw: BetterSqlite3.Database, sql: string, generation: number): Prepared {
   const stmt = raw.prepare(sql);
   const reader = stmt.reader;
@@ -149,25 +217,24 @@ function prepared(raw: BetterSqlite3.Database, sql: string, generation: number):
       if (token !== "?") numbered.set(index, token.slice(1));
     } else names[index - 1] = token;
   }
-  const lock = lockKind(sql, reader);
-  const schema = !KEEPS_SCHEMA.test(sql);
   return {
     stmt,
     reader,
-    lock,
-    schema,
-    pooled: !schema && !(reader && lock === "write" && sql.includes("*")),
+    lock: lockKind(sql, reader),
+    verb: (VERB.exec(sql)?.[1] ?? "").toLowerCase(),
     bindNames,
     names,
     numbered,
     columns: null,
+    source: null,
+    verified: false,
     generation,
   };
 }
 
 /**
  * @internal
- * @perf 4.3us — PERMANENT
+ * @perf 5x — PERMANENT
  */
 function prepareStatement(
   raw: BetterSqlite3.Database,
@@ -176,16 +243,21 @@ function prepareStatement(
   finalize: () => void,
   locked: <T>(run: () => T, lock: LockKind) => T,
 ): EngineStatement {
-  const entry = poolTake(raw, pool, sql) ?? prepared(raw, sql, pool.generation);
+  const entry = poolTake(pool, sql) ?? prepared(raw, sql, pool.generation);
   const { stmt, reader, lock, bindNames, names, numbered } = entry;
   const plain = names.length === 0 || (numbered.size === 0 && names.every((n) => n === null));
   const positional: SqliteBindValue[] = [];
   const named: Record<string, SqliteBindValue> = {};
-  let rows: unknown[][] | null = null;
-  let cursor = 0;
+  let rows: Iterator<unknown[]> | null = null;
   let done = false;
   let closed = false;
-  const columns = (): BetterSqlite3.ColumnDefinition[] => (entry.columns ??= stmt.columns());
+  const columns = (): BetterSqlite3.ColumnDefinition[] => {
+    if (entry.columns === null) {
+      entry.columns = stmt.columns();
+      entry.source = columnSource(sql, entry.columns);
+    }
+    return entry.columns;
+  };
   const bound = <T>(call: (args: unknown[]) => T): T => {
     const args: unknown[] = [];
     const params: Record<string, unknown> = {};
@@ -213,36 +285,22 @@ function prepareStatement(
       }
     }
   };
-  const start = (): unknown[] | null => {
-    if (done) return null;
-    if (!reader) {
-      bound((args) => stmt.run(...args));
-      done = true;
-      if (entry.schema) poolClear(pool);
-      return null;
+  const stepped = <T>(run: () => T): T => {
+    const open = raw.inTransaction;
+    try {
+      return locked(run, lock);
+    } finally {
+      if (open && !raw.inTransaction && !/^(?:commit|end|release)$/.test(entry.verb)) {
+        poolClear(pool);
+      }
     }
-    rows = bound((args) => stmt.all(...args)) as unknown[][];
-    cursor = 0;
-    if (entry.schema) poolClear(pool);
-    return next();
-  };
-  const next = (): unknown[] | null => {
-    if (cursor < rows!.length) return columnIntegers(rows![cursor++]);
-    rows = null;
-    done = true;
-    return null;
   };
   return {
     close: () => {
       if (closed) return;
-      rows = null;
+      rows?.return?.();
       closed = true;
-      if (entry.pooled && entry.generation === pool.generation && !pool.entries.has(sql)) {
-        if (pool.entries.size >= POOL_LIMIT) {
-          pool.entries.delete(pool.entries.keys().next().value!);
-        }
-        pool.entries.set(sql, entry);
-      }
+      poolGive(pool, sql, entry);
       finalize();
     },
     isClosed: () => closed,
@@ -258,10 +316,52 @@ function prepareStatement(
       named[name] = bindValue(value);
     },
     resetBang() {
+      rows?.return?.();
       rows = null;
       done = false;
     },
-    step: () => (rows !== null ? next() : locked(start, lock)),
+    step: () =>
+      stepped(() => {
+        if (done) return null;
+        if (!reader) {
+          bound((args) => stmt.run(...args));
+          done = true;
+          poolVerify(raw, pool, entry);
+          return null;
+        }
+        const r =
+          rows !== null
+            ? rows.next()
+            : (() => {
+                const started = bound((args) => stmt.iterate(...args)) as Iterator<unknown[]>;
+                pool.current = false;
+                if (!KEEPS_SCHEMA.test(entry.verb)) poolClear(pool);
+                try {
+                  const first = started.next();
+                  rows = started;
+                  return first;
+                } catch (e) {
+                  started.return?.();
+                  throw e;
+                }
+              })();
+        if (r.done) {
+          done = true;
+          poolVerify(raw, pool, entry);
+          return null;
+        }
+        return columnIntegers(r.value);
+      }),
+    all: () => {
+      if (!reader || rows !== null || done) return null;
+      return stepped(() => {
+        const list = bound((args) => stmt.all(...args)) as unknown[][];
+        done = true;
+        poolVerify(raw, pool, entry);
+        for (let i = 0; i < list.length; i++) columnIntegers(list[i]);
+        return list;
+      });
+    },
     isDone: () => done,
     bindParameterCount: () => names.length,
     bindParameterName: (index) => names[index - 1] ?? null,
@@ -281,7 +381,7 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
     entries: new Map(),
     generation: 0,
     version: null,
-    attached: false,
+    current: false,
     versionStmt: null,
   };
   const locked = <T>(run: () => T, lock: LockKind): T => {
