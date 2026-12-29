@@ -58,6 +58,7 @@
     "covers its old hand list",
     "names only workspace packages as suites"
   ],
+  "scripts/claude-md-citations.test.ts": ["every cited section exists in the file it names"],
   "scripts/mysql-grant-namespaces.test.ts": ["grants every database name the suites create"],
   "scripts/package-files-field.test.ts": ["on every publishable package"],
   "scripts/package-size/side-effects.test.ts": [
@@ -67,11 +68,13 @@
     "declares the inputs and outputs of every step",
     "runs every package's build:templates"
   ],
+  "scripts/type-tests/type-tests.test.ts": [
+    "finds each published package with a type test or on the pending list, never both"
+  ],
   "vendor/sources.test.ts": [
     "has an entry for every source",
     "PACKAGES key",
     "returns exactly the packages' own parity units",
     "declares the i18n source"
-  ],
-  "scripts/claude-md-citations.test.ts": ["every cited section exists in the file it names"]
+  ]
 }

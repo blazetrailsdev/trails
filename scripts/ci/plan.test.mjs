@@ -439,7 +439,6 @@ describe("plan: ci-plan-rack-lanes", () => {
       actioncable: false,
       actionview: false,
       "tse-compiler": false,
-      "dx-types": false,
     });
     expect(runs("leaf-tests", ALL_OFF)).toBe(false);
   });
@@ -536,7 +535,6 @@ describe("plan: ci-plan-lint-shards", () => {
 describe("plan: ci-plan-remaining-lanes", () => {
   const CASES = {
     "build-and-typecheck": UNDEFERRED,
-    "virtualized-dx-type-tests": OFF_PUSH,
     "repo-checks": UNDEFERRED,
     "unit-tests": SUITE_DEFERRED,
     "leaf-tests": SUITE_DEFERRED,

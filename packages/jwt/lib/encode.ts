@@ -4,13 +4,13 @@ import { Token } from "./token.js";
 export class Encode {
   private token: Token;
   private key: unknown;
-  private algorithm: string;
+  private algorithm: Parameters<Token["signBang"]>[0]["algorithm"];
 
   constructor(options: {
     payload: unknown;
     headers?: Record<string, unknown>;
     key: unknown;
-    algorithm: string;
+    algorithm: Parameters<Token["signBang"]>[0]["algorithm"];
   }) {
     this.token = new Token({ payload: options.payload, header: options.headers });
     this.key = options.key;

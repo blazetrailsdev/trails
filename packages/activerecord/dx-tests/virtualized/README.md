@@ -1,6 +1,6 @@
 # Virtualized DX type tests
 
-Parallel to `../dx-tests/` but authored in the **zero-declare / zero-import**
+Parallel to the tests in `..` but authored in the **zero-declare / zero-import**
 form. Model classes are written as pure Rails-style static blocks:
 
 ```ts
@@ -22,10 +22,9 @@ Run locally:
 pnpm test:types:virtualized
 ```
 
-The script builds `@blazetrails/activerecord` first (incremental, fast
-after the first run) so `trails-tsc`'s compiled binary is present
-before it's invoked. CI runs the same command in the `Virtualized DX
-Type Tests` job.
+Run `pnpm build` first: the script runs `trails-tsc`'s compiled binary
+against the built declarations. CI runs the same command in the
+`Build & Type Check` job.
 
 ## How auto-import is exercised
 
@@ -38,6 +37,6 @@ the test fixture. `Author.hasMany("comments")` in
 resolve. A regression in the auto-import pass (missing registry
 entry, wrong relative path, etc.) fails this CI job.
 
-The companion file `../dx-tests/declare-patterns.test-d.ts` is the manual
+The companion file `../declare-patterns.test-d.ts` is the manual
 escape hatch — useful when a model needs a type declaration the virtualizer
 doesn't produce yet, or to document the shape for reference.

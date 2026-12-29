@@ -1,6 +1,9 @@
 import { test } from "vitest";
-import { API } from "../lib/action-controller/api.js";
-import { Base } from "../lib/action-controller/base.js";
+import { ActionController } from "@blazetrails/actionpack";
+
+type API = ActionController.API;
+type Base = ActionController.Base;
+const { API, Base } = ActionController;
 
 test("a controller overrides Rails' documented hooks as methods that call super", () => {
   class WidgetsController extends Base {

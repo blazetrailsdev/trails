@@ -35,18 +35,48 @@ importers:
       '@blazetrails/app-parity':
         specifier: workspace:*
         version: link:packages/app-parity
+      '@blazetrails/arel':
+        specifier: workspace:*
+        version: link:packages/arel
       '@blazetrails/image-processing':
         specifier: workspace:*
         version: link:packages/image-processing
       '@blazetrails/parity':
         specifier: workspace:*
         version: link:packages/parity
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:packages/rack
+      '@blazetrails/rack-cache':
+        specifier: workspace:*
+        version: link:packages/rack-cache
+      '@blazetrails/rack-cors':
+        specifier: workspace:*
+        version: link:packages/rack-cors
+      '@blazetrails/rack-protection':
+        specifier: workspace:*
+        version: link:packages/rack-protection
+      '@blazetrails/rack-proxy':
+        specifier: workspace:*
+        version: link:packages/rack-proxy
+      '@blazetrails/rack-session':
+        specifier: workspace:*
+        version: link:packages/rack-session
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:packages/rack-test
+      '@blazetrails/rackup':
+        specifier: workspace:*
+        version: link:packages/rackup
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:packages/ruby-compat
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:packages/trailties
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:packages/warden
       '@blazetrails/zeitwerk':
         specifier: workspace:*
         version: link:packages/zeitwerk

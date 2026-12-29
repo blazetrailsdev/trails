@@ -7,6 +7,9 @@
  * {@link REGISTERS} with its own copy at the merge-base with `origin/main` and
  * fails when a counter rose. It reads git alone and no measurement.
  *
+ * A `parity/*-pending.json` register is a list of names, each its own key: one
+ * added to a list the base holds is a raise, whatever left it.
+ *
  * A removed register or key is not a raise. A new one is, from 0, where the gate
  * reads an absent key as 0: a package's row in `ZERO_WITHOUT_A_ROW`, and a
  * `byFile` row of a package the register already holds. A moved file is no
@@ -39,6 +42,7 @@ export const REGISTERS: readonly string[] = [
   ":(glob)**/parity/*-mark.json",
   ":(glob)**/parity/call-mismatches-unreviewed/**/*.json",
   ":(glob)packages/parity/eslint/*-mark.json",
+  ":(glob)parity/*-pending.json",
 ];
 
 const ZERO_WITHOUT_A_ROW: ReadonlySet<string> = new Set([
@@ -61,6 +65,13 @@ export interface Raise {
   key: string;
   base: number;
   current: number;
+}
+
+const PENDING = /-pending\.json$/;
+
+function countersOf(register: string, value: unknown): Map<string, number> {
+  if (!PENDING.test(register) || !Array.isArray(value)) return counters(value);
+  return new Map(value.map((name) => [String(name), 1]));
 }
 
 /** Each counter of a register by its dotted path. A list counts its rows. */
@@ -100,8 +111,9 @@ function withoutMoves(added: Raise[], left: ReadonlyMap<string, number>): Raise[
 
 /** The counters of `register` above their value in `base`, which is `{}` for a new register. */
 export function raises(register: string, base: unknown, current: unknown): Raise[] {
-  const before = counters(base);
-  const now = counters(current);
+  const before = countersOf(register, base);
+  const now = countersOf(register, current);
+  const enrolled = PENDING.test(register) && Array.isArray(base);
   const raised: Raise[] = [];
   const added: Raise[] = [];
   for (const [key, count] of now) {
@@ -109,7 +121,7 @@ export function raises(register: string, base: unknown, current: unknown): Raise
     const raise = { register, key, base: was ?? 0, current: count };
     if (count <= raise.base) continue;
     if (was !== undefined) raised.push(raise);
-    else if (readAsZero(register, key, before)) added.push(raise);
+    else if (enrolled || readAsZero(register, key, before)) added.push(raise);
   }
   const left = new Map([...before].filter(([key]) => !now.has(key)));
   return [...raised, ...withoutMoves(added, left)];

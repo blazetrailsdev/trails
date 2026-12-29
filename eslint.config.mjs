@@ -1240,11 +1240,7 @@ export default defineConfig(
 
   // ── no conditionals in tests (all packages except activerecord) ──
   {
-    files: [
-      "packages/*/{src,lib,test}/**/*.test.ts",
-      "packages/*/dx-tests/**/*.test.ts",
-      "packages/*/virtualized-dx-tests/**/*.test.ts",
-    ],
+    files: ["packages/*/{src,lib,test}/**/*.test.ts", "packages/*/dx-tests/**/*.test.ts"],
     ignores: ["packages/activerecord/**", "packages/sqlite3/**", "packages/parity/**"],
     plugins: { vitest },
     rules: {
@@ -1315,7 +1311,6 @@ export default defineConfig(
       "packages/activerecord/test/**/*.test.ts",
       "packages/sqlite3/test/**/*.test.ts",
       "packages/activerecord/dx-tests/**/*.test.ts",
-      "packages/activerecord/virtualized-dx-tests/**/*.test.ts",
     ],
     plugins: { vitest },
     rules: {
@@ -1381,6 +1376,21 @@ export default defineConfig(
     },
   },
 
+  // Held at `warn` and counted per file against origin/main by
+  // `pnpm parity:lint:counts`, so every package's casts only fall (RFC 0476).
+  {
+    files: ["packages/*/lib/**/*.ts"],
+    ignores: ["packages/{activerecord,arel}/lib/**/*.ts"],
+    rules: { "blazetrails/no-explicit-any-disable": "warn" },
+  },
+  {
+    files: ["packages/*/lib/**/*.ts"],
+    rules: { "blazetrails/no-double-cast": "warn" },
+  },
+  {
+    files: ["packages/{rack,thor,trailties}/lib/**/*.ts"],
+    rules: { "@typescript-eslint/no-explicit-any": "warn" },
+  },
   {
     files: [
       "packages/activerecord/lib/**/*.ts",
@@ -1391,7 +1401,6 @@ export default defineConfig(
     ],
     rules: {
       "@typescript-eslint/no-explicit-any": "warn",
-      "blazetrails/no-double-cast": "warn",
       "blazetrails/no-explicit-any-disable": "error",
     },
   },

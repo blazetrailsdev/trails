@@ -1,8 +1,10 @@
+import type { Base, Relation } from "@blazetrails/activerecord";
 import { stripThenable } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbClassNewInstance } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
+import type { Policy } from "./authorization.js";
 import type { CacheStoreInterface } from "./cache-store.js";
 import { NullStore } from "./cache-store/null-store.js";
 import { InvalidConstructorError, NotAuthorizedError } from "./error.js";
@@ -19,10 +21,12 @@ export type PunditModel<T> = T extends readonly [...unknown[], infer Last]
 export type AuthorizedRecord<T> = T extends { then: unknown } ? Omit<T, "then"> : T;
 
 /** @noRailsEquivalent PERMANENT */
-export type ResolvedScope<T> = T extends { all(this: T): infer Relation }
-  ? Relation
-  : T extends abstract new (...args: never) => unknown
-    ? unknown
+export type ResolvedScope<T> = T extends abstract new (...args: never) => infer Model
+  ? Model extends Base
+    ? Relation<Model>
+    : unknown
+  : T extends { all(this: T): infer Scope }
+    ? Scope
     : T;
 
 /**
@@ -99,15 +103,15 @@ export class Context {
     ) as AuthorizedRecord<PunditModel<T>>;
   }
 
-  policy(record: unknown): object | null {
-    return this.cachedFind(record, (finder) => finder.policy());
+  policy<P = Policy>(record: unknown): P | null {
+    return this.cachedFind(record, (finder) => finder.policy()) as P | null;
   }
 
-  policyBang(record: unknown): object {
-    return this.cachedFind(record, (finder) => finder.policyBang())!;
+  policyBang<P = Policy>(record: unknown): P {
+    return this.cachedFind(record, (finder) => finder.policyBang()) as P;
   }
 
-  policyScope(scope: unknown): unknown {
+  policyScope<const T>(scope: T): ResolvedScope<PunditModel<T>> | null {
     const policyScopeClass = this.policyFinder(scope).scope();
     if (policyScopeClass == null) return null;
 
@@ -121,10 +125,10 @@ export class Context {
       );
     }
 
-    return policyScope.resolve();
+    return policyScope.resolve() as ResolvedScope<PunditModel<T>>;
   }
 
-  policyScopeBang(scope: unknown): unknown {
+  policyScopeBang<const T>(scope: T): ResolvedScope<PunditModel<T>> {
     const policyScopeClass = this.policyFinder(scope).scopeBang();
 
     let policyScope: InstanceType<ScopeClass>;
@@ -137,7 +141,7 @@ export class Context {
       );
     }
 
-    return policyScope.resolve();
+    return policyScope.resolve() as ResolvedScope<PunditModel<T>>;
   }
 
   /** @internal */

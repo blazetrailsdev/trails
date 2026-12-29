@@ -223,36 +223,17 @@ function gateRegex(name: string): RegExp {
  *  ar_scope. A package joins a gate by being declared, never by a ci.yml edit.
  *
  *  TRAILS_TSC_RE
- *  trails_tsc_affected gates the virtualized DX type tests, the
- *  blocking trails-tsc-tests job, and trails-tsc-coverage.
+ *  trails_tsc_affected gates the blocking trails-tsc-tests job and trails-tsc-coverage.
  *  Workspace consumers of @blazetrails/trails-tsc today: activerecord-cli
  *  (tsc-wrapper + type-virtualization) and scripts/guides-typecheck;
  *  Its AR consumers are scoped by the dependency graph (ar_scope).
  *
- *  AUDIT: virtualized-dx-type-tests / trailties-tests / leaf-tests
+ *  AUDIT: trailties-tests / leaf-tests
  *  (RFC 0028, audit-virtualized-dx-and-leaf-gates-against-real-inputs)
- *  All three gate on plain `activerecord_affected` and so run on every
+ *  Both gate on plain `activerecord_affected` and so run on every
  *  AR PR. The audit asked whether their real source closure is narrower
  *  than the gate. It is not, for any of them — the gates stay as they
- *  are (re-checked for virtualized-dx-type-tests under NON-SQL JOBS
- *  READING activerecord_affected below). What each suite actually reads:
- *
- *  - virtualized-dx-type-tests runs `pnpm test:types:virtualized`
- *    (package.json:20), which is `tsc -b packages/activerecord-cli`
- *    followed by the tsc-wrapper CLI over
- *    packages/activerecord/virtualized-dx-tests/tsconfig.json. That
- *    tsconfig maps @blazetrails/activerecord to
- *    packages/activerecord/lib/index.ts — the WHOLE public type surface,
- *    not the type-virtualization or tsc-wrapper subtrees — plus
- *    activemodel, arel, activesupport, i18n, date and globalid src. So
- *    the tempting narrowing (the story's own hypothesis: trails-tsc plus
- *    AR's type-virtualization/tsc-wrapper subtrees) would drop coverage
- *    of every AR type change the suite exists to catch.
- *    It has the opposite defect instead: @blazetrails/i18n is in the
- *    tsconfig's paths but not in TRAILS_TSC_RE,
- *    so an i18n-only PR type-checks against it without running it.
- *    Filed as a separate story rather than fixed here — closing it
- *    widens the gate, which is a burn decision, not an audit finding.
+ *  are. What each suite actually reads:
  *
  *  - trailties-tests runs `pnpm vitest run packages/trailties`.
  *    @blazetrails/activerecord is a runtime dependency
@@ -261,22 +242,18 @@ function gateRegex(name: string): RegExp {
  *    and the generators — all of which have their own .test.ts. The AR
  *    edge in trailties_affected is load-bearing.
  *
- *  - leaf-tests' job-level `if` is exactly the union of its five
- *    per-step `if`s, and AR appears there only through the "DX type
- *    tests" step (`pnpm test:types`, whose vitest.dx-tests.config.ts
- *    declares activerecord and trailties projects). Narrowing the job
- *    gate below that union would skip a step that should have run; the
- *    per-step gates already keep the unaffected leaves from executing,
- *    so the measured burn is install cost, not suite cost.
+ *  - leaf-tests' job-level `if` is exactly the union of its per-step
+ *    `if`s, none of which reads AR.
+ *
+ *  DX TYPE TESTS
+ *  `pnpm test:types` and `pnpm test:types:virtualized` read the declarations
+ *  of every package with a type test, so they are steps of Build & Type
+ *  Check, after its build, and run whenever it type-checks: a list of the
+ *  packages they read would only repeat the whole graph.
  *
  *  NON-SQL JOBS READING activerecord_affected
  *  Since activerecord_affected answers "some SQL-lane suite is upstream-
  *  affected" (sql-lanes.mjs), each non-SQL job reading it picks one answer:
- *  - virtualized-dx-type-tests: the full graph. Its activerecord tsconfig
- *    maps actiontext, actionmailbox, activestorage, solid-queue,
- *    solid-cable and their closures, and `test:types:virtualized` also
- *    runs trails-tsc over packages/trailties/virtualized-dx-tests, which
- *    reads trailties and thor.
  *  - standalone-ar-install: activerecord-cli's own closure (ar_scope ''
  *    or naming packages/activerecord-cli). run.sh packs the workspace
  *    `dependencies` of activerecord-cli, transitively; a change to a
@@ -464,9 +441,6 @@ function gateRegex(name: string): RegExp {
  *  - trailties-tests runs packages/thor whole, then
  *    `vitest related` over the thor sources on the `trailties` project
  *    (related mode crawls the whole include list of the project it runs).
- *  - virtualized-dx-type-tests and leaf-tests' DX type step skip: thor has
- *    no DX-type surface. The ci aggregate accepts those skips only when
- *    thor_only is true.
  *  - unit-tests runs only the guards a thor file can move:
  *    stale-story-references and closing-story-references scan packages/ for
  *    story citations; unported-files and unported-overmatch read
@@ -503,7 +477,7 @@ function gateRegex(name: string): RegExp {
  *  -> activerecord-cli -> trailties -> activestorage). If activerecord is
  *  affected ar_scope is empty and every lane runs in full; otherwise it lists
  *  the affected suites, which each database lane runs on one shard (three when
- *  it lists more than one suite) with no DX type step. No affected suite makes activerecord_affected false. An infra
+ *  it lists more than one suite). No affected suite makes activerecord_affected false. An infra
  *  file, or a change to the gate scripts, eslint or vendor/, leaves it empty.
  *  It is empty on every non-PR event, so main, the sweeps and
  *  workflow_dispatch are full.
@@ -541,8 +515,7 @@ function gateRegex(name: string): RegExp {
  *  - actioncable_affected (PACKAGE_GATES) runs leaf-tests' Action Cable step.
  *  - trailties-tests runs `vitest related` over the actioncable sources, so a
  *    trailties test that imports Action Cable is selected rather than skipped.
- *  - virtualized-dx-type-tests and leaf-tests' DX type step skip, and
- *    unit-tests keeps only the thor_only guard set, for the same reasons.
+ *  - unit-tests keeps only the thor_only guard set, for the same reasons.
  *    The ci aggregate accepts each skip only when actioncable_only is true.
  *
  *  INFRA_CARVEOUT_RE: bench, boot-graph, package-size, papers
@@ -1792,14 +1765,14 @@ describe("CI runs every tooling test suite", () => {
         }).lanes;
 
       const thor = await lanesFor("packages/thor/lib/actions.ts");
-      expect(thor["virtualized-dx-type-tests"].run).toBe(true);
+      expect(thor["build-and-typecheck"].steps?.["dx-types"]).toBe(true);
       expect(thor["standalone-ar-install"].run).toBe(true);
       expect(thor["system-tests"].run).toBe(true);
       expect(thor["generated-app-tests"].run).toBe(false);
 
       const turbo = await lanesFor("packages/turbo/lib/index.ts");
       expect(turbo["standalone-ar-install"].run).toBe(false);
-      expect(turbo["virtualized-dx-type-tests"].run).toBe(true);
+      expect(turbo["build-and-typecheck"].steps?.["dx-types"]).toBe(true);
       expect(turbo["system-tests"].run).toBe(true);
 
       const mem = plan({
@@ -1924,11 +1897,9 @@ describe("CI runs every tooling test suite", () => {
       plan({ event: "pull_request", draft: false, changes: { ...base, ...over } }).lanes;
     for (const narrowed of [{ thor_only: "true" }, { actioncable_only: "true" }]) {
       const l = lanes(narrowed);
-      expect(l["virtualized-dx-type-tests"].run, JSON.stringify(narrowed)).toBe(false);
-      expect(l["leaf-tests"].steps?.["dx-types"]).toBe(false);
-      expect(l["trailties-tests"].run).toBe(true);
+      expect(l["build-and-typecheck"].steps?.["dx-types"]).toBe(true);
+      expect(l["trailties-tests"].run, JSON.stringify(narrowed)).toBe(true);
     }
-    expect(lanes({})["virtualized-dx-type-tests"].run).toBe(true);
     const arms = [...wf.jobs.ci.steps[0].run.matchAll(/^\s+([a-z|-]+)\)(?: |$)/gm)].map(
       (m) => m[1],
     );

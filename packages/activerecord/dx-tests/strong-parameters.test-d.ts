@@ -1,7 +1,8 @@
 import { describe, it, expectTypeOf } from "vitest";
-import { Base, CollectionProxy } from "@blazetrails/activerecord";
+import { ActiveRecord, Base, CollectionProxy } from "@blazetrails/activerecord";
 import { ActionController } from "@blazetrails/actionpack";
-import type { HasOneAssociation } from "../lib/associations/has-one-association.js";
+
+type HasOneAssociation = InstanceType<typeof ActiveRecord.Associations.HasOneAssociation>;
 
 class Post extends Base {
   declare title: string;

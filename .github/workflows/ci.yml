@@ -251,6 +251,11 @@ jobs:
         run: pnpm tsx scripts/package-size/bundle-smoke.ts
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
         run: pnpm tsx scripts/package-size/consumer-types.ts
+      # RFC 0476: the type tests read the declarations built above, so they run here.
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['dx-types']
+        run: pnpm test:types
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['dx-types']
+        run: pnpm test:types:virtualized
       # RFC 0192: boot-graph per-package loaded/shipped table on the
       # serverless-lambda example; fails on a ruby-compat rise or a stale scc-map.
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
@@ -843,23 +848,6 @@ jobs:
           REDIS_URL: redis://127.0.0.1:6379/0
         run: pnpm test:redis
 
-  virtualized-dx-type-tests:
-    name: Virtualized DX Type Tests
-    needs: plan
-    if: fromJSON(needs.plan.outputs.lanes)['virtualized-dx-type-tests'].run
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-pnpm
-        timeout-minutes: 5
-      - run: pnpm install --frozen-lockfile --prefer-offline
-      - uses: ./.github/actions/cache-tzinfo-data
-      - run: pnpm -C packages/tzinfo build:data
-      - run: pnpm test:types:virtualized
-
   repo-checks:
     name: Repo Checks
     needs: plan
@@ -955,6 +943,7 @@ jobs:
           scripts/rack-activesupport-free.test.ts
           scripts/generate-tzdata-isdst.test.ts
           scripts/generate-tzdata-abbreviations.test.ts
+          scripts/type-tests/type-tests.test.ts
           vendor/sources.test.ts
           packages/parity/test/vendor-fetch.test.ts
       - if: fromJSON(needs.plan.outputs.lanes)['repo-checks'].steps.tree
@@ -1105,8 +1094,7 @@ jobs:
         run: pnpm vitest run --project=!ember --passWithNoTests --shard=${{matrix.shard}}/${{strategy.job-total}} $UNIT_PACKAGES
 
   # Consolidated leaf-test job. The cheapest sub-minute leaf suites — rack
-  # (~27 s), actionview (~26 s), tse-compiler (~22 s), and the DX type tests
-  # (~30 s) — each bill a full rounded-up minute when run as separate jobs.
+  # (~27 s), actionview (~26 s), and tse-compiler (~22 s) — each bill a full rounded-up minute when run as separate jobs.
   # Collapsing them into one job shares a single checkout/install and emits one
   # billed minute instead of up to four. Each suite is individually `if:`-gated
   # on its own affected flag so an unaffected package is skipped inside the job;
@@ -1151,10 +1139,6 @@ jobs:
       - name: TSE Compiler tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps['tse-compiler'] }}
         run: pnpm vitest run packages/tse-compiler
-      # Runs when a package with a dx-tests project is affected.
-      - name: DX type tests
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['leaf-tests'].steps['dx-types'] }}
-        run: pnpm test:types
 
   actionpack-tests:
     name: Action Pack Tests
@@ -3491,7 +3475,6 @@ jobs:
       - chat-system-tests
       - ember-tests
       - leaf-tests
-      - virtualized-dx-type-tests
       - trails-tsc-tests
       - repo-checks
       - papers

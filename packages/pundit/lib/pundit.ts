@@ -5,10 +5,10 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { Authorization } from "./authorization.js";
+import { Authorization, type Policy } from "./authorization.js";
 import { CacheStore } from "./cache-store.js";
 import { LegacyStore, type PolicyHash } from "./cache-store/legacy-store.js";
-import { Context, type AuthorizedRecord, type PunditModel } from "./context.js";
+import { Context, type AuthorizedRecord, type PunditModel, type ResolvedScope } from "./context.js";
 import {
   AuthorizationNotPerformedError,
   Error,
@@ -93,19 +93,19 @@ export class Pundit {
     return context.authorize(record, { query, policyClass });
   }
 
-  static policyScope(user: unknown, scope: unknown): unknown {
+  static policyScope<const T>(user: unknown, scope: T): ResolvedScope<PunditModel<T>> | null {
     return new Context({ user }).policyScope(scope);
   }
 
-  static policyScopeBang(user: unknown, scope: unknown): unknown {
+  static policyScopeBang<const T>(user: unknown, scope: T): ResolvedScope<PunditModel<T>> {
     return new Context({ user }).policyScopeBang(scope);
   }
 
-  static policy(user: unknown, record: unknown): object | null {
+  static policy<P = Policy>(user: unknown, record: unknown): P | null {
     return new Context({ user }).policy(record);
   }
 
-  static policyBang(user: unknown, record: unknown): object {
+  static policyBang<P = Policy>(user: unknown, record: unknown): P {
     return new Context({ user }).policyBang(record);
   }
 }

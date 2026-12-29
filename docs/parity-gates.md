@@ -485,6 +485,36 @@ Raises-mark: packages/<pkg>/parity/<gate>-mark.json <key> <new value> <reason>
 The gate reads the commits since the merge-base only, so a receipt excuses its own
 PR and is void once that merges.
 
+A `parity/*-pending.json` register is a list of names. Adding one to a list that is on
+`origin/main` is a raise, even when another name leaves.
+
+## A package's type test
+
+Every published package has a type test, `packages/<pkg>/dx-tests/<name>.test-d.ts`, or
+its directory name in `parity/type-tests-pending.json`. The list only shrinks, so a new
+package lands with a test. `scripts/type-tests/type-tests.test.ts` (in `pnpm guards`)
+holds this; the packages with no gem API that an app calls are `TOOLING` in
+`scripts/type-tests/type-tests.ts`.
+
+To take a package off the list, add the test and delete the row. Nothing else is needed:
+no config block and no tsconfig. Test three to five calls from the first examples in the
+gem's README, one or two for a package that apps do not call directly:
+
+- assert each result with `expectTypeOf(…).toEqualTypeOf<…>()`;
+- show with `// @ts-expect-error <reason>` that a call Ruby rejects is rejected;
+- expect a promise where the port is async and the gem is not.
+
+`pnpm test:types` compiles every such test as one program, against the declarations
+`pnpm build` wrote. A test imports a package by name, never its `lib/`. The program is
+shared, so a `declare module` or `declare global` in one test is visible to the others.
+
+A test that declares a model goes in `packages/<pkg>/dx-tests/virtualized/`, which
+`pnpm test:types:virtualized` compiles with `trails-tsc`, one program per package. A
+`db/schema.ts` there is passed as `--schema`.
+
+A looseness the test finds is fixed in the declaration, from what the vendored Ruby
+accepts and returns. Never narrow a parameter below what Ruby takes.
+
 ## A measurement that predates the tree
 
 `parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` extracted from other
