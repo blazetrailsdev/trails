@@ -158,7 +158,7 @@ using `--trace-gc-nvp` for promoted bytes and an `async_hooks` init counter for 
 | Tag  | Where                                                                             | Measures                                                |
 | ---- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | 97%  | `BroadcastLogger#dispatch` once-wrapper (`activesupport/lib/broadcast-logger.ts`) | promoted bytes per `/health` request, 9 → 0.2 KB        |
-| 29%  | `QueryCache::Store#clear` and `#check_version` (shift each entry)                 | promoted bytes per 30-entry clear, microbenchmark       |
+| 28%  | `QueryCache::Store#clear` and `#check_version` (shift each entry)                 | promoted bytes per 30-entry clear, microbenchmark       |
 | 12%  | `stripThenable`'s hoisted handler (`activesupport/lib/strip-thenable.ts`)         | promoted bytes per feed request                         |
 | 4%   | `_monRunHeld` (`ruby-compat/lib/monitor.ts`)                                      | promises per feed request, 200 → 192.5                  |
 | 16%  | `_chainEntry`'s miss sentinel (`ruby-compat/lib/object.ts`)                       | time per cached-miss lookup, microbenchmark             |
