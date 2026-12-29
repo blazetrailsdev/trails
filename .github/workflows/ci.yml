@@ -897,6 +897,7 @@ jobs:
           scripts/layout
           eslint/
           scripts/strip-asany.test.ts
+          scripts/bench-paired.test.ts
           scripts/tasks-shim.test.ts
           scripts/ci-suite-coverage.test.ts
           scripts/ci/ar-shard-claims.test.mjs
