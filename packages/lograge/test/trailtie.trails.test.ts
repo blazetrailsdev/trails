@@ -123,7 +123,7 @@ describe("Lograge::Trailtie", () => {
     }
     class OverridingController extends BaseController {
       override appendInfoToPayload(payload: Record<string, unknown>): void {
-        void super.appendInfoToPayload(payload);
+        super.appendInfoToPayload(payload);
       }
     }
     class UsersController extends OverridingController {}

@@ -252,8 +252,7 @@ export function rbFloatTypeP(x: unknown): x is number {
 declare const float: unique symbol;
 
 /** @noRailsEquivalent PERMANENT */
-// eslint-disable-next-line @typescript-eslint/no-wrapper-object-types
-export interface Float extends Number {
+export interface Float extends InstanceType<typeof Number> {
   readonly [float]: true;
 }
 

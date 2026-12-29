@@ -337,10 +337,9 @@ export interface Base
   viewAssigns(): Record<string, unknown>;
   isActionHasLayout(): boolean;
   urlOptions(): Record<string, unknown>;
-  /** @internal */
   isShowDetailedExceptions(): boolean;
   /** @internal */
-  appendInfoToPayload(payload: Record<string, unknown>): void | Promise<void>;
+  appendInfoToPayload(payload: Record<string, unknown>): void;
   /** @internal */
   cleanupViewRuntime<T>(block: () => T): T;
   /** @internal */

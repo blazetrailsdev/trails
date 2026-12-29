@@ -49,9 +49,9 @@ describe("ActionController::Instrumentation#process_action", () => {
         urls.push(this.urlFor({ host: "example.com", controller: "widgets", action: "index" }));
         await this.render({ plain: "ok" });
       }
-      override appendInfoToPayload(payload: Record<string, unknown>): void | Promise<void> {
+      override appendInfoToPayload(payload: Record<string, unknown>): void {
         payload.custom = this.actionName;
-        return super.appendInfoToPayload(payload);
+        super.appendInfoToPayload(payload);
       }
       override cleanupViewRuntime<T>(block: () => T): T {
         cleanups++;
@@ -65,9 +65,9 @@ describe("ActionController::Instrumentation#process_action", () => {
       async index(): Promise<void> {
         await this.head(204);
       }
-      override appendInfoToPayload(payload: Record<string, unknown>): void | Promise<void> {
+      override appendInfoToPayload(payload: Record<string, unknown>): void {
         payload.custom = "api";
-        return super.appendInfoToPayload(payload);
+        super.appendInfoToPayload(payload);
       }
       override cleanupViewRuntime<T>(block: () => T): T {
         return super.cleanupViewRuntime(block);

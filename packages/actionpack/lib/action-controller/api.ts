@@ -65,10 +65,9 @@ export interface API
     Included<typeof DataStreaming> {
   render: OmitThisParameter<typeof render>;
   viewAssigns(): Record<string, unknown>;
-  /** @internal */
   isShowDetailedExceptions(): boolean;
   /** @internal */
-  appendInfoToPayload(payload: Record<string, unknown>): void | Promise<void>;
+  appendInfoToPayload(payload: Record<string, unknown>): void;
   /** @internal */
   cleanupViewRuntime<T>(block: () => T): T;
   /** @internal */
