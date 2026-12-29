@@ -197,6 +197,7 @@ export type OrderArg =
 
 export interface UncheckedColumns {
   isNewRecord(): boolean;
+  /** @noRailsEquivalent PERMANENT */
   readonly _schemaColumns?: undefined;
 }
 
