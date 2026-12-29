@@ -1,9 +1,10 @@
-import type { Node } from "@blazetrails/nokogiri";
+import { XML, type Node } from "@blazetrails/nokogiri";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { URI } from "@blazetrails/ruby-compat/uri";
+import { decrypt } from "xml-encryption";
 import { SecurityDocument } from "./xml-security.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -123,6 +124,16 @@ export class Utils {
       Base64.decode64(signature),
       queryString,
     );
+  }
+
+  static decryptData(encryptedNode: Node, privateKey: PrivateKey): Promise<string> {
+    return new Promise((resolve, reject) => {
+      decrypt(
+        encryptedNode.canonicalize(XML.XML_C14N_EXCLUSIVE_1_0),
+        { key: privateKey.toPem(), warnInsecureAlgorithm: false },
+        (error, data) => (error ? reject(error) : resolve(data)),
+      );
+    });
   }
 
   static statusErrorMsg(

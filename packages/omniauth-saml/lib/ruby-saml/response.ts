@@ -1,10 +1,10 @@
-import { XML, type Document, type Node } from "@blazetrails/nokogiri";
+import type { Document, Node } from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { Attributes, type AttributeValues } from "./attributes.js";
-import { decryptAssertion, nodeSaml, responseOptions } from "./node-saml.js";
+import { nodeSaml, responseOptions } from "./node-saml.js";
 import { ReceivedMessage } from "./received-message.js";
 import type { Settings } from "./settings.js";
 import { Utils, type Certificate } from "./utils.js";
@@ -149,7 +149,7 @@ export class Response extends ReceivedMessage {
     const responseSigned = this.signatureOf("/p:Response") != null;
     this.rejectUndecryptable();
 
-    const idpCerts = this.trustedCerts(await this.signatureToValidate());
+    const idpCerts = this.trustedCerts(await this.docToValidate());
     if (!rtest(settings.security.checkIdpCertExpiration)) {
       return await this.verifyWith(idpCerts, responseSigned);
     }
@@ -176,7 +176,9 @@ export class Response extends ReceivedMessage {
       });
       assertionXml = profile?.getAssertionXml?.();
     } catch (e) {
-      throw this.invalidSignature(e);
+      throw new ValidationError(
+        `Invalid Signature on SAML Response (${e instanceof Error ? e.message : String(e)})`,
+      );
     }
     if (!assertionXml) throw new ValidationError("Invalid Signature on SAML Response");
     return assertionXml;
@@ -201,32 +203,31 @@ export class Response extends ReceivedMessage {
     }
   }
 
-  private async signatureToValidate(): Promise<Node | null> {
-    const signature =
-      this.signatureOf("/p:Response") ?? this.signatureOf("/p:Response/a:Assertion");
-    const encryptedAssertion = this.encryptedAssertion();
-    if (signature != null || encryptedAssertion == null) return signature;
+  private async docToValidate(): Promise<Document> {
+    const encryptedAssertionNode = this.encryptedAssertionNode();
+    if (this.signatureOf("/p:Response") != null || encryptedAssertionNode == null) {
+      return this.document!;
+    }
+    return await this.decryptAssertion(encryptedAssertionNode);
+  }
 
-    const [decryptionKey] = this.settings!.getSpDecryptionKeys();
+  private async decryptAssertion(encryptedAssertionNode: Node): Promise<Document> {
+    const [privateKey] = this.settings!.getSpDecryptionKeys();
     try {
-      const assertion = await decryptAssertion(
-        encryptedAssertion.canonicalize(XML.XML_C14N_EXCLUSIVE_1_0),
-        decryptionKey,
-      );
-      return this.xpathFirst(BaseDocument.safeLoadXml(assertion), "/a:Assertion/ds:Signature");
+      return BaseDocument.safeLoadXml(await Utils.decryptData(encryptedAssertionNode, privateKey));
     } catch (e) {
-      throw this.invalidSignature(e);
+      throw new ValidationError(
+        `Invalid Signature on SAML Response (${e instanceof Error ? e.message : String(e)})`,
+      );
     }
   }
 
-  private invalidSignature(e: unknown): ValidationError {
-    return new ValidationError(
-      `Invalid Signature on SAML Response (${e instanceof Error ? e.message : String(e)})`,
-    );
-  }
-
-  private trustedCerts(signature: Node | null): Certificate[] {
+  private trustedCerts(doc: Document): Certificate[] {
     const settings = this.settings!;
+    const signature =
+      this.signatureOf("/p:Response") ??
+      this.signatureOf("/p:Response/a:Assertion", doc) ??
+      this.signatureOf("/a:Assertion", doc);
 
     const multi = settings.getIdpCertMulti();
     if (multi != null && multi.signing.length > 0) {
@@ -279,11 +280,11 @@ export class Response extends ReceivedMessage {
     }
   }
 
-  private signatureOf(path: string): Node | null {
-    return this.xpathFirst(this.document, `${path}/ds:Signature`);
+  private signatureOf(path: string, doc = this.document): Node | null {
+    return this.xpathFirst(doc, `${path}/ds:Signature`);
   }
 
-  private encryptedAssertion(): Node | null {
+  private encryptedAssertionNode(): Node | null {
     return this.xpathFirst(
       this.document,
       "/p:Response/EncryptedAssertion | /p:Response/a:EncryptedAssertion",
@@ -291,7 +292,7 @@ export class Response extends ReceivedMessage {
   }
 
   private isAssertionEncrypted(): boolean {
-    return this.encryptedAssertion() != null;
+    return this.encryptedAssertionNode() != null;
   }
 
   private assertValidated(name: string): void {

@@ -1,10 +1,9 @@
 import { SAML, ValidateInResponseTo, type Profile, type SamlConfig } from "@node-saml/node-saml";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { rtest } from "@blazetrails/ruby-compat/object";
-import { decrypt } from "xml-encryption";
 import { SettingError } from "./setting-error.js";
 import type { Settings } from "./settings.js";
-import type { Certificate, PrivateKey } from "./utils.js";
+import type { Certificate } from "./utils.js";
 import { SecurityDocument } from "./xml-security.js";
 
 const UNUSED = "unused";
@@ -144,17 +143,6 @@ class LogoutResponseSaml extends SAML {
           `<samlp:StatusMessage>${CGI.escapeHTML(this.logoutMessage)}</samlp:StatusMessage>${close}`,
       );
   }
-}
-
-/** @noRailsEquivalent PERMANENT */
-export function decryptAssertion(encryptedAssertion: string, key: PrivateKey): Promise<string> {
-  return new Promise((resolve, reject) => {
-    decrypt(
-      encryptedAssertion,
-      { key: key.toPem(), warnInsecureAlgorithm: false },
-      (error, assertion) => (error ? reject(error) : resolve(assertion)),
-    );
-  });
 }
 
 /** @noRailsEquivalent PERMANENT */
