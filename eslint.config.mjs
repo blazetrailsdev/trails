@@ -1420,10 +1420,6 @@ export default defineConfig(
     },
   },
 
-  // ── parity configs: a program of their own ──
-  // Of the projects the root tsconfig references, only packages/parity's holds
-  // these files, so the project service builds its 3,000-file program to lint a
-  // package's one parity.config.ts. This one holds about 250.
   {
     files: ["packages/*/parity.config.ts", "packages/*/parity/*.ts"],
     languageOptions: {
