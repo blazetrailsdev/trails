@@ -8,7 +8,11 @@ Trails.application.configure(function () {
 
   this.config.considerAllRequestsLocal = false;
 
+  this.config.forceSsl = process.env.NETLIFY_DEV !== "true";
+
   this.config.logger = TaggedLogging.logger(process.stdout);
 
   this.config.logLevel = "info";
+
+  this.config.activeRecord.dumpSchemaAfterMigration = false;
 });

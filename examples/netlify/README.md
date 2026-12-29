@@ -29,6 +29,8 @@ workspace's own packages. An application of its own depends on published `@blaze
   database, copied from production when the preview is first made. A migration in a pull request runs there,
   on production-shaped data, and does not reach production. The copy can hold real users' data and a preview's
   URL is public, so protect previews if that matters.
+- **There is no `test` entry** in `config/database.ts`. A test run erases its database, so give tests one of their
+  own rather than `NETLIFY_DB_URL`.
 - **Migrations are trails migrations.** The build command ends with `trails db:migrate`. The files stay in
   `db/migrate`: Netlify runs any SQL it finds in `netlify/database/migrations` with a system of its own.
 
@@ -50,12 +52,15 @@ column in one deploy, and drop the old one in a later deploy.
 Each of these was hit getting it to run:
 
 - **Netlify must not trace the bundle.** Its default packager follows every import of the function, which took
-  78 seconds on this bundle. `nodeBundler: "none"` turns that off, and `included_files` names `dist/**`. In the
-  function's own `config`, `includedFiles` is ignored and the function deploys without `dist/`.
+  78 seconds on this bundle. `nodeBundler: "none"` turns that off, and `included_files` in
+  `netlify.toml` names `dist/**`. An `includedFiles` in the function's own `config` would replace that list, and
+  is relative to the function's file: `../../dist/**`.
 - **`netlify.toml` variables exist only in the build.** The function sets `TRAILS_ENV` itself, before it
   imports the bundle.
-- **`Client-IP` and `X-Forwarded-For` can disagree**, which Action Dispatch refuses as IP spoofing. The handler
-  takes the address from Netlify's `context.ip` instead.
+- **Forwarding headers are not trusted.** `Client-IP` and `X-Forwarded-For` can disagree, which Action Dispatch
+  refuses as IP spoofing, and a client can send `Forwarded`. The handler drops all three and takes the address
+  from Netlify's `context.ip`.
+- **`forceSsl` is on, except under `netlify dev`**, which serves plain HTTP and sets `NETLIFY_DEV`.
 - **trails needs Node 26.** Netlify runs functions on the Node version of the build, `NODE_VERSION`.
 - **The file system is read-only and an instance is short-lived.** Keep uploads in an object store, and do not
   run Action Cable or a job worker in the function.

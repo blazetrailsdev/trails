@@ -2,6 +2,5 @@ node_modules/
 .netlify/
 .trails/
 dist/
-db/schema.ts
 log/
 tmp/

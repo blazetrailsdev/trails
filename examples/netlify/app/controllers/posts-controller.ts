@@ -11,7 +11,4 @@ export class PostsController extends ApplicationController {
     await Post.transaction(() => Post.create(attributes));
     await this.redirectTo("/posts", { status: 303 });
   }
-  async health(): Promise<void> {
-    await this.render({ plain: "ok" });
-  }
 }

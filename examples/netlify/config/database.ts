@@ -5,4 +5,4 @@ const db = {
   url: process.env.NETLIFY_DB_URL,
   preparedStatements: false,
 };
-export default { development: db, test: db, production: db };
+export default { development: db, production: db };
