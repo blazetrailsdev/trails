@@ -304,6 +304,7 @@ function prepareStatement(
       return result;
     } catch (e) {
       pool.current = false;
+      entry.generation = -1;
       throw e;
     } finally {
       if (open && !committed && !raw.inTransaction) poolClear(pool);
@@ -314,7 +315,7 @@ function prepareStatement(
       if (closed) return;
       rows?.return?.();
       closed = true;
-      if (entry.verified) columns();
+      if (entry.verified || entry.source === "text") columns();
       poolGive(pool, sql, entry);
       finalize();
     },

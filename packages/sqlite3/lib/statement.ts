@@ -168,10 +168,7 @@ export class Statement {
     }
   }
 
-  /**
-   * @noRailsEquivalent PERMANENT
-   * @perf 3.6x — PERMANENT
-   */
+  /** @perf 3.6x — PERMANENT */
   toA(): unknown[][] | Promise<unknown[][]> {
     const engine = this.#connection._engine;
     if (this.#st.all === undefined || engine.isDiscarded() || this.isClosed()) return enumToA(this);

@@ -74,6 +74,36 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     raw.close();
   });
 
+  it("reuses a computed read closed after its first row", async () => {
+    const [db] = open(":memory:");
+    await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+    const raw = new BetterSqlite3(":memory:");
+    const prepare = vi.spyOn(Object.getPrototypeOf(raw), "prepare");
+    try {
+      for (let i = 0; i < 8; i++) {
+        expect(await db.getFirstValue("SELECT count(*) FROM t")).toBe(1);
+      }
+      expect(prepare).toHaveBeenCalledTimes(1);
+    } finally {
+      prepare.mockRestore();
+      raw.close();
+      await db.close();
+    }
+  });
+
+  it("raises with the SQL once a pooled statement no longer compiles", async () => {
+    const [db, path] = open("stale");
+    const other = new SQLite3.Database(path, { engine });
+    await db.executeBatch2("CREATE TABLE t (a)");
+    const sql = "SELECT max(a) FROM t";
+    for (let i = 0; i < 4; i++) await query(db, sql);
+    await other.execute("ALTER TABLE t RENAME COLUMN a TO z");
+    await expect(db.execute(sql)).rejects.toThrow("no such column: a");
+    for (let i = 0; i < 3; i++) await expect(db.execute(sql)).rejects.toMatchObject({ sql });
+    await other.close();
+    await db.close();
+  });
+
   it("reads current column names after another connection changes the schema", async () => {
     const [db, path] = open("schema");
     const other = new SQLite3.Database(path, { engine });
