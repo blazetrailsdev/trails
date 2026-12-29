@@ -13,6 +13,7 @@ import type { Tokenizer } from "./css/tokenizer.js";
 import type { parse as cssParse, xpathFor } from "./css.js";
 import type { SyntaxError as NokogiriSyntaxError } from "./syntax-error.js";
 import type { ClassResolver } from "./class-resolver.js";
+import type { Gumbo } from "./gumbo.js";
 import type { VersionInfo } from "./version/info.js";
 import type { Readable } from "./readable.js";
 import type { Document } from "./xml/document.js";
@@ -321,6 +322,7 @@ export const Nokogiri = { name: "Nokogiri", loadPath, parse, XML, HTML4, HTML5, 
   HTML4: typeof HTML4;
   HTML5: typeof HTML5;
   CSS: typeof CSS;
+  Gumbo: typeof Gumbo;
   ClassResolver: typeof ClassResolver;
   SyntaxError: typeof NokogiriSyntaxError;
   VersionInfo: typeof VersionInfo;
