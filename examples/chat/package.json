@@ -20,7 +20,7 @@
     "test": "pnpm build:views && vitest run",
     "typecheck": "pnpm build:views && trails-tsc-views build-autoload && trails-tsc --schema db/schema.ts --noEmit -p tsconfig.json",
     "test:system": "pnpm build:assets && TRAILS_SYSTEM_TESTS=1 vitest run",
-    "test:redis": "SECRET_KEY_BASE_DUMMY=1 TRAILS_ENV=performance trails vite:build && TRAILS_REDIS_TESTS=1 vitest run"
+    "test:redis": "pnpm build:views && SECRET_KEY_BASE_DUMMY=1 TRAILS_ENV=performance trails vite:build && TRAILS_REDIS_TESTS=1 vitest run"
   },
   "dependencies": {
     "@37signals/lexxy": "0.9.24",

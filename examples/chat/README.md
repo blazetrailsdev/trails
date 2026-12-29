@@ -9,7 +9,9 @@ cache. Both read `REDIS_URL`, which defaults to `redis://localhost:6379`. Jobs d
 not use it: they run on Solid Queue, in its own SQLite database.
 
 `bin/dev` starts `redis-server` (which must be installed) with `config/redis.conf`,
-the web server and the job worker. The `test` environment needs no Redis, and
+the web server and the job worker. If a Redis is already running on port 6379, stop
+it first, even with `REDIS_URL` set: `redis-server` cannot start on a taken port, and
+`bin/dev` stops everything when one process exits. The `test` environment needs no Redis, and
 `development` uses it for the cache only after `bin/trails dev:cache` turns caching on.
 
 `pnpm test:redis` checks the app on Redis. It starts `bin/trails server` and

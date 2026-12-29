@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Redis } from "@blazetrails/redis";
-import { Dir, env, File, FileUtils, Process, rbFSpawn } from "@blazetrails/ruby-compat";
+import { Dir, env, Errno, File, FileUtils, Process, rbFSpawn } from "@blazetrails/ruby-compat";
 import { TCPServer } from "@blazetrails/ruby-compat/socket";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 
@@ -49,8 +49,18 @@ describe("WebAndWorkerTest", () => {
 
   async function stop(name: string): Promise<void> {
     const exited = Process.detach(pids[name]);
-    Process.kill("TERM", pids[name]);
+    try {
+      Process.kill("TERM", pids[name]);
+    } catch (error) {
+      if (!(error instanceof Errno.ESRCH)) throw error;
+    }
     await exited.value();
+  }
+
+  async function printLogs(): Promise<void> {
+    for (const name of Object.keys(pids)) {
+      console.error(`${name}:\n${(await File.readAsync(log(name))).slice(-10_000)}`);
+    }
   }
 
   async function waitForServer(): Promise<void> {
@@ -121,30 +131,37 @@ describe("WebAndWorkerTest", () => {
     dir = Dir.mktmpdir("chat-redis-");
     url = `http://127.0.0.1:${await freePort()}`;
 
-    await Process.wait(await start("prepare", "bin/trails", "db:prepare"));
-    expect(Process.lastStatus!.isSuccess(), await File.readAsync(log("prepare"))).toBe(true);
+    try {
+      await Process.wait(await start("prepare", "bin/trails", "db:prepare"));
+      expect(Process.lastStatus!.isSuccess()).toBe(true);
 
-    await start("web", "bin/trails", "server", "-b", "127.0.0.1", "-p", new URL(url).port);
-    await waitForServer();
-    await start("worker", "bin/jobs");
+      await start("web", "bin/trails", "server", "-b", "127.0.0.1", "-p", new URL(url).port);
+      await waitForServer();
+      await start("worker", "bin/jobs");
 
-    browser = await chromium.launch();
-    [admin, member] = await Promise.all([signIn("user1@example.com"), signIn("user2@example.com")]);
+      browser = await chromium.launch();
+      [admin, member] = await Promise.all([
+        signIn("user1@example.com"),
+        signIn("user2@example.com"),
+      ]);
+    } catch (error) {
+      await printLogs();
+      throw error;
+    }
   }, 120_000);
 
   afterEach(async ({ task }) => {
-    if (task.result?.state !== "fail") return;
-    for (const name of ["web", "worker"]) {
-      console.error(`${name}:\n${(await File.readAsync(log(name))).slice(-10_000)}`);
-    }
+    if (task.result?.state === "fail") await printLogs();
   });
 
   afterAll(async () => {
-    await browser?.close();
-    if (pids.worker) await stop("worker");
-    if (pids.web) await stop("web");
-    await redis?.close();
-    if (dir) await FileUtils.rmRf(dir);
+    try {
+      await browser?.close();
+      await redis?.close();
+    } finally {
+      await Promise.all(["web", "worker"].filter((name) => name in pids).map(stop));
+      if (dir) await FileUtils.rmRf(dir);
+    }
   });
 
   it("typing and a message reach the other browser, and web stores the message's fragment in Redis", async () => {

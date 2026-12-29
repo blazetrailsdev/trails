@@ -96,6 +96,10 @@ describe("packageShim", () => {
 });
 
 describe("DECLARED_ONLY", () => {
+  it.each(Object.entries(DECLARED_ONLY))("%s runs none of its names", (id, names) => {
+    expect(names.filter((name) => PACKAGE_NAMES[id].includes(name))).toEqual([]);
+  });
+
   it("lists each package that only the gallery's setup code imports", async () => {
     const providers = `${STARTERS.devise[0]}providers/`;
     const imported = new Set<string>();
