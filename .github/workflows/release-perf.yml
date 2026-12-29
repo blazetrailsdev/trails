@@ -147,7 +147,7 @@ jobs:
           node-version: 26.13.0
           package-manager-cache: false
       - run: sudo apt-get update && sudo apt-get install -y sqlite3 jq
-      - run: sudo bash new/scripts/bench/chat/install-redis.sh
+      - run: if [ -f new/scripts/bench/chat/install-redis.sh ]; then sudo bash new/scripts/bench/chat/install-redis.sh; fi
       - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: seed-old

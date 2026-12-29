@@ -313,7 +313,7 @@ is 2.3% per round, so `MESSAGES=300 MAX_CABLE_CPU_PCT=3` reads a smaller change.
 
 A 4-vCPU runner has no core left for k6 after the web and worker cores, so the job
 gives k6 the core the web process does not use (`K6_CPUS=2-3`), which it shares with the
-worker.
+worker and Redis.
 
 **Trails against Rails**, 2026-12-22, one rig boot, trails `fd602ef16f`, two rounds
 of each pass (one at `VUS=2`):

@@ -76,7 +76,7 @@ start_redis() {
   rm -rf "$OUT/redis"
   mkdir -p "$OUT/redis"
   dir="$(realpath "$OUT/redis")"
-  [ "$APP_NAME" = trails ] && [ -f "$CHAT/config/redis.conf" ] && conf="$CHAT/config/redis.conf"
+  [ -f "$CONFIG/redis.conf" ] && conf="$(realpath "$CONFIG/redis.conf")"
   unit_start "$REDIS" "$REDIS_CPU" "$OUT/redis.log" \
     'exec redis-server $REDIS_CONF --port "$REDIS_PORT" --bind 127.0.0.1 --daemonize no --appendonly no --save "" --dir "$REDIS_DIR"' \
     REDIS_CONF="$conf" REDIS_PORT="$REDIS_PORT" REDIS_DIR="$dir"
@@ -90,7 +90,7 @@ start_redis() {
 }
 
 start_server() {
-  trap stop_server EXIT
+  trap 'trap "" INT TERM HUP; stop_server' EXIT
   start_redis
   bash "$START" reset
   unit_start "$JOBS" "$WORKER_CPU" "$OUT/jobs.log" "$START jobs" "${APP_ENV[@]}"
@@ -100,12 +100,12 @@ start_server() {
 }
 
 stop_server() {
-  trap - EXIT
   local status=0
   unit_stop "$WEB" || status=$?
   unit_stop "$JOBS" || status=$?
   unit_stop "$REDIS" || status=$?
   unset "UNIT_LOG[$WEB]" "UNIT_LOG[$JOBS]" "UNIT_LOG[$REDIS]"
+  trap - EXIT
   return "$status"
 }
 
