@@ -346,6 +346,7 @@ function handlePrintVirtualized(args: string[]): void {
     text,
     isModelClass,
     superKeys,
+    inheritedStateMachines,
   );
   const { text: virtualized } = virtualize(text, fileName, {
     isModelClass,

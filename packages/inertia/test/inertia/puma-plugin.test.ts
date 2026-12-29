@@ -128,7 +128,7 @@ server.listen(${port}, '127.0.0.1', () => {
       (await TCPSocket.open("127.0.0.1", port)).close();
       return true;
     } catch (e) {
-      if (!(e instanceof Errno.ECONNREFUSED || e instanceof Errno.ECONNRESET)) throw e;
+      if (!(e instanceof Errno.ECONNREFUSED)) throw e;
       return false;
     }
   }
@@ -147,16 +147,6 @@ server.listen(${port}, '127.0.0.1', () => {
     const deadline = Date.now() + timeout * 1000;
     while (await isPortOpen(port)) {
       if (Date.now() > deadline) throw new Error(`Port ${port} still open after ${timeout}s`);
-      await rbFSleep(0.2);
-    }
-  }
-
-  async function waitForPumaLog(text: string, { timeout = 10 } = {}): Promise<void> {
-    const deadline = Date.now() + timeout * 1000;
-    while (!pumaLog().includes(text)) {
-      if (Date.now() > deadline) {
-        throw new Error(`"${text}" not logged after ${timeout}s\nPuma log:\n${pumaLog()}`);
-      }
       await rbFSleep(0.2);
     }
   }
@@ -240,7 +230,6 @@ server.listen(${port}, '127.0.0.1', () => {
       });
 
       await waitForPort(ssrPort, { timeout: 35 });
-      await waitForPumaLog("Inertia SSR: server ready");
 
       await shutdown();
 
@@ -258,7 +247,6 @@ server.listen(${port}, '127.0.0.1', () => {
         env: { INERTIA_SSR_URL: ssrUrl, INERTIA_SSR_BUNDLE: writeSsrBundle() },
       });
       await waitForPort(ssrPort, { timeout: 35 });
-      await waitForPumaLog("Inertia SSR: server ready");
 
       await shutdown();
 

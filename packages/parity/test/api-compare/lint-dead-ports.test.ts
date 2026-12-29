@@ -312,4 +312,49 @@ describe("parity:api:dead, private methods", () => {
     const sub = "class NullPool extends Pool { checkout() { return this.leaseConnection(); } }";
     expect(unread(POOL, "", { "null-pool.ts": sub })).toEqual([]);
   });
+
+  it("passes only the spelling the Ruby runtime calls of a hook", () => {
+    const at = { visibility: "private", file: "pool.rb" } as const;
+    const hooks = {
+      ...{ method_missing: "methodMissing", "respond_to_missing?": "respondToMissing" },
+      ...{ "respond_to?": "isRespondTo", const_missing: "constMissing" },
+      ...{ initialize_copy: "initializeCopy", initialize_dup: "initializeDup" },
+      ...{ initialize_clone: "initializeClone", _dump: "_dump", _load: "_load" },
+      ...{ marshal_dump: "marshalDump", marshal_load: "marshalLoad" },
+      ...{ append_features: "appendFeatures", prepend_features: "prependFeatures" },
+      ...{ to_ary: "toAry", to_hash: "toHash", to_path: "toPath", to_io: "toIo", coerce: "coerce" },
+      ...{ to_int: "toInt", to_s: "toString", to_sym: "toSym", to_a: "toA" },
+      ...{ to_i: "toI", to_f: "toF", to_r: "toR" },
+    };
+    const rubyNames = [...Object.keys(hooks), "included", "to_proc"];
+    const methods = rubyNames.map((name) => fixtureMethod({ name, ...at }));
+    const ruby = pkgOf({ Pool: fixtureClass({ file: "pool.rb", instanceMethods: methods }) });
+    const names = rubyNamesByTsFile(ruby, "activerecord").get("pool.ts")!;
+    const found = (members: string[]) => {
+      const instanceMethods = members.map((name) => fixtureMethod({ name, line: 1 }));
+      const pool = fixtureClass({ name: "Pool", file: FILE, instanceMethods });
+      const info = pkgOf({ "pool.ts:Pool": pool });
+      const none = () => undefined;
+      return unreadPrivates(info, "activerecord", () => names, none, memberReach([]));
+    };
+    const called = Object.values(hooks);
+    expect(called.filter((name) => names.get(name)?.hidden !== true)).toEqual([]);
+    expect(found(called)).toEqual([]);
+    expect(found(["isRespondToMissing", "included", "toProc"])).toHaveLength(3);
+  });
+
+  it("does not take a private load, spelled _load, for the hook", () => {
+    const load = { name: "load", visibility: "private", file: "pool.rb" } as const;
+    const ruby = pkgOf({
+      Pool: fixtureClass({ file: "pool.rb", instanceMethods: [fixtureMethod(load)] }),
+    });
+    const names = rubyNamesByTsFile(ruby, "activerecord").get("pool.ts")!;
+    const instanceMethods = [fixtureMethod({ name: "_load", line: 1 })];
+    const pool = fixtureClass({ name: "Pool", file: FILE, instanceMethods });
+    const info = pkgOf({ "pool.ts:Pool": pool });
+    const none = () => undefined;
+    expect(unreadPrivates(info, "activerecord", () => names, none, memberReach([]))).toHaveLength(
+      1,
+    );
+  });
 });

@@ -1,4 +1,4 @@
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import {
   classAttribute,
@@ -28,7 +28,7 @@ export const CounterCache = {
 };
 
 export async function incrementCounter(
-  this: typeof Base,
+  this: AbstractModel,
   counterName: string,
   id: unknown,
   { by = 1, touch }: { by?: number; touch?: CounterCacheTouchOption } = {},
@@ -37,7 +37,7 @@ export async function incrementCounter(
 }
 
 export async function decrementCounter(
-  this: typeof Base,
+  this: AbstractModel,
   counterName: string,
   id: unknown,
   { by = 1, touch }: { by?: number; touch?: CounterCacheTouchOption } = {},
@@ -46,7 +46,7 @@ export async function decrementCounter(
 }
 
 export async function updateCounters(
-  this: typeof Base,
+  this: AbstractModel,
   id: unknown | unknown[],
   counters: CounterCacheCounters,
 ): Promise<number> {
@@ -59,7 +59,7 @@ export async function updateCounters(
 export type CounterCacheCounters = Record<string, number | CounterCacheTouchOption | undefined>;
 
 export async function resetCounters(
-  this: typeof Base,
+  this: AbstractModel,
   id: unknown,
   ...counters: [...counters: string[], options: { touch?: CounterCacheTouchOption }] | string[]
 ): Promise<true> {
@@ -143,11 +143,11 @@ export async function resetCounters(
   return true;
 }
 
-export function isCounterCacheColumn(this: typeof Base, name: string): boolean {
+export function isCounterCacheColumn(this: AbstractModel, name: string): boolean {
   return this._counterCacheColumns.includes(name);
 }
 
-export function loadSchemaBang(this: typeof Base): void {
+export function loadSchemaBang(this: AbstractModel): void {
   rbCallSuper(this, loadSchemaBang);
 
   const associationNames = filterMap(Object.entries(this._reflections), ([name, reflection]) => {

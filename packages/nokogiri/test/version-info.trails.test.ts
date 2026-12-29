@@ -25,6 +25,15 @@ it("VersionInfo answers for the libxml2-wasm build", () => {
   expect(usesLibxml("< 2.15.0")).toBe(false);
 });
 
+it("LIBXML2_PATCHES lists the patches wasm/build.sh applies", async () => {
+  const patches = await getFs().readdir!(
+    getPath().resolve(import.meta.dirname, "../../libxml2-wasm/wasm/patches"),
+  );
+  expect(patches.filter((name) => name.endsWith(".patch")).sort()).toEqual(
+    Nokogiri.LIBXML2_PATCHES,
+  );
+});
+
 it("VERSION_INFO is VersionInfo#to_hash, without a libxslt the build does not have", () => {
   const versionInfo = Nokogiri.VERSION_INFO!;
   expect(versionInfo["nokogiri"]["version"]).toBe(Nokogiri.VERSION);

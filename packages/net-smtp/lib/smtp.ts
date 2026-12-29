@@ -375,6 +375,7 @@ export class SMTP extends Protocol {
     return this.isTls();
   }
 
+  /** @missingRailsRaise RuntimeError — PERMANENT */
   enableTls(context: SSLContext | null = null): void {
     if (this._starttls === "always") {
       throw new ArgumentError("SMTPS and STARTTLS is exclusive");
@@ -408,12 +409,14 @@ export class SMTP extends Protocol {
     return this._starttls === "auto";
   }
 
+  /** @missingRailsRaise RuntimeError — PERMANENT */
   enableStarttls(context: SSLContext | null = null): void {
     if (this._tls) throw new ArgumentError("SMTPS and STARTTLS is exclusive");
     this._starttls = "always";
     this._sslContextStarttls = context;
   }
 
+  /** @missingRailsRaise RuntimeError — PERMANENT */
   enableStarttlsAuto(context: SSLContext | null = null): void {
     if (this._tls) throw new ArgumentError("SMTPS and STARTTLS is exclusive");
     this._starttls = "auto";

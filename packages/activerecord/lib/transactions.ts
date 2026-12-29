@@ -87,7 +87,7 @@ export async function transaction<R>(
 
 /** @inventedArm fork — PERMANENT */
 export function withPoolTransactionIsolationLevel<T>(
-  this: typeof Base,
+  this: AbstractModel,
   isolationLevel: string | null,
   block: () => T,
 ): T {
@@ -115,15 +115,15 @@ export function withPoolTransactionIsolationLevel<T>(
   );
 }
 
-export function poolTransactionIsolationLevel(this: typeof Base): string | null {
+export function poolTransactionIsolationLevel(this: AbstractModel): string | null {
   return this.connectionPool().poolTransactionIsolationLevel;
 }
 
 type CallbackFn = (...args: any[]) => any;
 
-type TransactionCallbackFilter<T extends typeof Model> =
+type TransactionCallbackFilter<T extends AbstractModel> =
   ((record: InstanceType<T>) => void | boolean | Promise<void | boolean>) | CallbackObject | string;
-type TransactionCallbackArgs<T extends typeof Model> = (
+type TransactionCallbackArgs<T extends AbstractModel> = (
   TransactionCallbackFilter<T> | CallbackOptions
 )[];
 type CallbackOptions = {
@@ -157,7 +157,7 @@ export const Transactions = {
   isTransactionIncludeAnyAction,
 };
 
-export function beforeCommit<T extends typeof Base>(
+export function beforeCommit<T extends AbstractModel>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
@@ -165,7 +165,7 @@ export function beforeCommit<T extends typeof Base>(
   return setCallback.call(this, "before_commit", "before", ...args);
 }
 
-export function afterCommit<T extends typeof Model>(
+export function afterCommit<T extends AbstractModel>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
@@ -173,7 +173,7 @@ export function afterCommit<T extends typeof Model>(
   return setCallback.call(this, "commit", "after", ...args);
 }
 
-export function afterSaveCommit<T extends typeof Base>(
+export function afterSaveCommit<T extends AbstractModel>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
@@ -181,7 +181,7 @@ export function afterSaveCommit<T extends typeof Base>(
   return setCallback.call(this, "commit", "after", ...args);
 }
 
-export function afterCreateCommit<T extends typeof Base>(
+export function afterCreateCommit<T extends AbstractModel>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
@@ -189,7 +189,7 @@ export function afterCreateCommit<T extends typeof Base>(
   return setCallback.call(this, "commit", "after", ...args);
 }
 
-export function afterUpdateCommit<T extends typeof Base>(
+export function afterUpdateCommit<T extends AbstractModel>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
@@ -197,7 +197,7 @@ export function afterUpdateCommit<T extends typeof Base>(
   return setCallback.call(this, "commit", "after", ...args);
 }
 
-export function afterDestroyCommit<T extends typeof Base>(
+export function afterDestroyCommit<T extends AbstractModel>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
@@ -205,7 +205,7 @@ export function afterDestroyCommit<T extends typeof Base>(
   return setCallback.call(this, "commit", "after", ...args);
 }
 
-export function afterRollback<T extends typeof Model>(
+export function afterRollback<T extends AbstractModel>(
   this: T,
   ...args: TransactionCallbackArgs<T>
 ): unknown[] {
@@ -213,7 +213,7 @@ export function afterRollback<T extends typeof Model>(
   return setCallback.call(this, "rollback", "after", ...args);
 }
 
-export function setCallback<T extends typeof Model>(
+export function setCallback<T extends AbstractModel>(
   this: T,
   name: string,
   ...filterList: FilterListEntry<any>[]

@@ -1,4 +1,4 @@
-import { Autoload, extend, type Extended, type Logger } from "@blazetrails/activesupport";
+import { Autoload, extend, type Extended } from "@blazetrails/activesupport";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type * as ActionMailerModule from "./action-mailer.js";
@@ -39,7 +39,7 @@ export const loadPath: Record<string, () => Promise<unknown>> = {
 };
 
 export const ActionMailer = { name: "ActionMailer", loadPath } as AutoloadModule & {
-  Base: typeof Base & { logger: Logger | null; descendants: (typeof Base)[] };
+  Base: typeof Base & { logger: LogSubscriber["logger"]; descendants: (typeof Base)[] };
   MessageDelivery: typeof MessageDelivery;
   MailDeliveryJob: typeof MailDeliveryJob;
   Parameterized: typeof Parameterized;

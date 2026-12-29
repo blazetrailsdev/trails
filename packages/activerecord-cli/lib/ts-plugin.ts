@@ -22,6 +22,7 @@ import {
 } from "./type-virtualization/url-helpers-included.js";
 import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
 import {
+  INHERITED_DECLARATION,
   inheritedStateMachines,
   stateMachineClasses,
   type InheritedStateMachines,
@@ -198,7 +199,7 @@ export function appModelsPlugin(
   const urlHelpersCallers = new Set([...urlHelpersIncluded.keys()].map(classKeyFile));
   const parsed = (caches.stateMachines ??= new Map());
   for (const p of parsed.keys()) if (!files.has(p)) parsed.delete(p);
-  const usesStateMachines = [...models].some((p) => files.get(p)!.includes("stateMachine"));
+  const usesStateMachines = [...models].some((p) => INHERITED_DECLARATION.test(files.get(p)!));
   const stateMachines = inheritedStateMachines(usesStateMachines ? superKeys : new Map(), (p) => {
     const text = files.get(p);
     if (text === undefined) return undefined;

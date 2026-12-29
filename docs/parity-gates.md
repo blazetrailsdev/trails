@@ -279,7 +279,9 @@ names as a value, where Ruby makes the method private or the function takes
 or module member that Ruby makes private and whose name nothing reads off any
 receiver, spells in a string, builds in a template literal or a `+`, or writes in
 a `.tt` or `.tse` tag; an assignment reaches a `set` accessor, and a bare name in
-its own file reaches a module's member. A name built any other way is not
+its own file reaches a module's member. A method the Ruby runtime calls itself
+(`methodMissing`, `respondToMissing`, `initializeCopy`; `RUNTIME_CALLED` in the
+gate) needs no reader. A name built any other way is not
 seen, nor one whose literal parts total under three characters (`` `is${name}` ``). The gate has no types, so a read off an unrelated receiver counts as
 a caller. `dualSpelling` is a class
 that spells a Ruby method one way (`indexNameExists`) under an ancestor that
@@ -301,12 +303,18 @@ counts, per package and file, the raises with a message literal that the matched
 not make, against `packages/<pkg>/parity/raise-message-mark.json`. `--report`
 prints each one and the two totals: `class`, where the port throws no error of
 that class, and `text`, where it throws one with other text between the
-interpolations. An identifier's casing, `rails` for `trails`, and a `:`, `[` or
-`]` that `inspect` writes beside an interpolation are not a difference; a lost
+interpolations. An identifier's casing, a term `tokenRenames` or `phraseRenames` in
+`parity.config.ts` renames (`rails`, `erb`; never the inside of another word), "Ruby on
+Rails", and a `:`, `[` or `]` that `inspect` writes beside an interpolation are not a difference; a lost
 or added interpolation is. A computed message or class is not read,
 nor is a class named `Error`, whose port has another name, unless the port throws
 `Error`.
 Only-shrink: raise the same class with the same message at the same site.
+Where the port cannot (a guard on a missing Ruby library, a hint that quotes Ruby
+setup code), receipt the method that raises with
+`@missingRailsRaise <ErrorClass> — PERMANENT|CONVERGEABLE <story-id>`, naming the class
+Ruby raises. One tag speaks for one raise, and the gate reds on a tag that explains
+no differing raise or that sits on a declaration nothing was compared with.
 Converged one? `pnpm parity:api:raises:tighten`; there is no reseed.
 
 ## A public name

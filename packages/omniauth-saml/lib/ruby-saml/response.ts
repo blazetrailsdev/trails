@@ -149,7 +149,7 @@ export class Response extends ReceivedMessage {
     const responseSigned = this.signatureOf("/p:Response") != null;
     this.rejectUndecryptable();
 
-    const idpCerts = this.trustedCerts();
+    const idpCerts = this.trustedCerts(await this.docToValidate());
     if (!rtest(settings.security.checkIdpCertExpiration)) {
       return await this.verifyWith(idpCerts, responseSigned);
     }
@@ -203,10 +203,31 @@ export class Response extends ReceivedMessage {
     }
   }
 
-  private trustedCerts(): Certificate[] {
+  private async docToValidate(): Promise<Document> {
+    const encryptedAssertionNode = this.encryptedAssertionNode();
+    if (this.signatureOf("/p:Response") != null || encryptedAssertionNode == null) {
+      return this.document!;
+    }
+    return await this.decryptAssertion(encryptedAssertionNode);
+  }
+
+  private async decryptAssertion(encryptedAssertionNode: Node): Promise<Document> {
+    const [privateKey] = this.settings!.getSpDecryptionKeys();
+    try {
+      return BaseDocument.safeLoadXml(await Utils.decryptData(encryptedAssertionNode, privateKey));
+    } catch (e) {
+      throw new ValidationError(
+        `Invalid Signature on SAML Response (${e instanceof Error ? e.message : String(e)})`,
+      );
+    }
+  }
+
+  private trustedCerts(doc: Document): Certificate[] {
     const settings = this.settings!;
     const signature =
-      this.signatureOf("/p:Response") ?? this.signatureOf("/p:Response/a:Assertion");
+      this.signatureOf("/p:Response") ??
+      this.signatureOf("/p:Response/a:Assertion", doc) ??
+      this.signatureOf("/a:Assertion", doc);
 
     const multi = settings.getIdpCertMulti();
     if (multi != null && multi.signing.length > 0) {
@@ -224,11 +245,6 @@ export class Response extends ReceivedMessage {
     if (idpCert == null && !settings.idpCertFingerprint) {
       throw new ValidationError("No fingerprint or certificate on settings");
     }
-    if (idpCert == null && signature == null) {
-      throw new ValidationError(
-        "The signature is inside the EncryptedAssertion, where its certificate cannot be compared with idpCertFingerprint. Set idpCert instead",
-      );
-    }
 
     const cert = this.embeddedCert(signature);
     if (cert == null && idpCert == null) {
@@ -236,7 +252,7 @@ export class Response extends ReceivedMessage {
         "Certificate element missing in response (ds:X509Certificate) and not cert provided at settings",
       );
     }
-    if (cert != null || signature == null) this.verifyFingerprint(cert ?? idpCert!);
+    if (cert != null) this.verifyFingerprint(cert);
     if (cert != null && idpCert != null && cert.toPem() !== idpCert.toPem()) {
       throw new ValidationError("Fingerprint mismatch");
     }
@@ -264,17 +280,19 @@ export class Response extends ReceivedMessage {
     }
   }
 
-  private signatureOf(path: string): Node | null {
-    return this.xpathFirst(this.document, `${path}/ds:Signature`);
+  private signatureOf(path: string, doc = this.document): Node | null {
+    return this.xpathFirst(doc, `${path}/ds:Signature`);
+  }
+
+  private encryptedAssertionNode(): Node | null {
+    return this.xpathFirst(
+      this.document,
+      "/p:Response/EncryptedAssertion | /p:Response/a:EncryptedAssertion",
+    );
   }
 
   private isAssertionEncrypted(): boolean {
-    return (
-      this.xpathFirst(
-        this.document,
-        "/p:Response/EncryptedAssertion | /p:Response/a:EncryptedAssertion",
-      ) != null
-    );
+    return this.encryptedAssertionNode() != null;
   }
 
   private assertValidated(name: string): void {

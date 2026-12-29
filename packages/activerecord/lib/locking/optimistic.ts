@@ -4,7 +4,7 @@ import { rtest, toS } from "@blazetrails/ruby-compat/object";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { classAttribute, included } from "@blazetrails/activesupport";
-import type { Base } from "../base.js";
+import type { AbstractModel, Base } from "../base.js";
 import { StaleObjectError } from "../errors.js";
 import { type AttributeSet, ValueType } from "@blazetrails/activemodel";
 import type { incrementBang as persistenceIncrementBang } from "../persistence.js";
@@ -109,7 +109,7 @@ export class ClassMethods {
 }
 
 export async function updateCounters(
-  this: typeof Base,
+  this: AbstractModel,
   superFn: (id: unknown, counters: CounterCacheCounters) => Promise<number>,
   id: unknown,
   counters: CounterCacheCounters,

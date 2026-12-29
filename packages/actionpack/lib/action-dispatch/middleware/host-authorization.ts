@@ -1,5 +1,5 @@
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
-import { isBlank, type Logger } from "@blazetrails/activesupport";
+import { isBlank, type BroadcastLogger, type Logger } from "@blazetrails/activesupport";
 import { ActionView } from "@blazetrails/actionview/namespaces";
 import { Request } from "../http/request.js";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
@@ -209,9 +209,7 @@ export class DefaultResponseApp {
   }
 
   /** @internal */
-  private availableLogger(request: Request): Logger | null {
-    return (
-      (request.logger as Logger | null | undefined) ?? (ActionView.Base.logger as Logger | null)
-    );
+  private availableLogger(request: Request): Logger | BroadcastLogger | null {
+    return request.logger ?? (ActionView.Base.logger as Logger | BroadcastLogger | null);
   }
 }

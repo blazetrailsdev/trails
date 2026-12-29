@@ -1,5 +1,5 @@
 import { Model } from "@blazetrails/activemodel";
-import { include, onLoad, OrderedOptions, type Logger } from "@blazetrails/activesupport";
+import { include, onLoad, OrderedOptions } from "@blazetrails/activesupport";
 import type { TestCase } from "@blazetrails/activesupport/test-case";
 import { Redis, type RedisOptions } from "@blazetrails/redis";
 import { compact } from "@blazetrails/ruby-compat/array";
@@ -16,7 +16,7 @@ import { Kredis } from "./namespaces.js";
 /** @noRailsEquivalent PERMANENT */
 export interface KredisConfig extends OrderedOptions {
   connector?: (config: RedisOptions) => Redis | Promise<Redis>;
-  logger?: Logger | null;
+  logger?: typeof Kredis.logger;
 }
 
 declare module "@blazetrails/trailties/trailtie/configuration" {

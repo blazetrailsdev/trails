@@ -3547,6 +3547,9 @@ importers:
       '@node-saml/node-saml':
         specifier: 5.2.0
         version: 5.2.0
+      xml-encryption:
+        specifier: 3.1.0
+        version: 3.1.0
     devDependencies:
       '@blazetrails/rack-session':
         specifier: workspace:*
@@ -3566,9 +3569,6 @@ importers:
       xml-crypto:
         specifier: 6.4.0
         version: 6.4.0
-      xml-encryption:
-        specifier: 3.1.0
-        version: 3.1.0
 
   packages/orm-adapter:
     dependencies:

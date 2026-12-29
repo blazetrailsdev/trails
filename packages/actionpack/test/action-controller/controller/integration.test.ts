@@ -1149,13 +1149,8 @@ describe("UrlOptionsIntegrationTest", () => {
   }
 
   class BarController extends Base {
-    static {
-      Object.defineProperty(this.prototype, "defaultUrlOptions", {
-        get(): Record<string, unknown> {
-          return { host: "bar.com" };
-        },
-        configurable: true,
-      });
+    override get defaultUrlOptions() {
+      return { host: "bar.com" };
     }
 
     async index(): Promise<void> {

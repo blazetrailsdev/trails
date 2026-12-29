@@ -88,23 +88,21 @@ class DefaultUrlOptionsController extends Base {
   async fromView(): Promise<void> {
     await this.render({ inline: `<%= context.${this.params.get("route")} %>` });
   }
-}
-Object.defineProperty(DefaultUrlOptionsController.prototype, "defaultUrlOptions", {
-  get() {
+
+  override get defaultUrlOptions() {
     return { host: "www.override.com", action: "new", locale: "en" };
-  },
-});
+  }
+}
 
 class OptionalDefaultUrlOptionsController extends Base {
   async show(): Promise<void> {
     await this.head(":ok");
   }
-}
-Object.defineProperty(OptionalDefaultUrlOptionsController.prototype, "defaultUrlOptions", {
-  get() {
+
+  override get defaultUrlOptions() {
     return { format: "atom", id: "default-id" };
-  },
-});
+  }
+}
 
 class UrlOptionsController extends Base {
   declare fromViewUrl: () => string;

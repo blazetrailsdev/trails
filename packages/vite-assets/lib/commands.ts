@@ -150,12 +150,12 @@ Make sure \`bundle exec vite install\` has run successfully before running depen
   }
 
   /** @internal */
-  private get logger(): Logger {
+  private get logger(): ViteAssets["logger"] {
     return this._viteAssets.logger;
   }
 
   /** @internal */
-  private set logger(logger: Logger) {
+  private set logger(logger: ViteAssets["logger"]) {
     this._viteAssets.logger = logger;
   }
 

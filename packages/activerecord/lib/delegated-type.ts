@@ -1,4 +1,4 @@
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { AssociationOptions } from "./associations.js";
 import { camelize, constantize, inquiry, singularize, tableize } from "@blazetrails/activesupport";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
@@ -14,7 +14,7 @@ export interface DelegatedTypeOptions extends Omit<AssociationOptions, "scope"> 
 }
 
 export function delegatedType(
-  this: typeof Base,
+  this: AbstractModel,
   role: string,
   { types, ...options }: DelegatedTypeOptions,
 ): void {
@@ -36,7 +36,7 @@ function defineMethod(mixin: any, methodName: string, body: (...args: any[]) => 
 
 /** @internal */
 export function defineDelegatedTypeMethods(
-  this: typeof Base,
+  this: AbstractModel,
   role: string,
   { types, options }: { types: string[]; options: Omit<DelegatedTypeOptions, "types" | "scope"> },
 ): void {

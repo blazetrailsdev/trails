@@ -1,6 +1,7 @@
 import {
   Callbacks as ASCallbacks,
   type Included,
+  type BroadcastLogger,
   type Logger,
   Rescuable,
   runLoadHooks,
@@ -39,8 +40,8 @@ export interface Base
     Rescuable,
     Included<typeof ASCallbacks>,
     Pick<Included<typeof Instrumentation>, "instrument"> {
-  get logger(): Logger | null;
-  set logger(logger: Logger | null);
+  get logger(): Logger | BroadcastLogger | null;
+  set logger(logger: Logger | BroadcastLogger | null);
 }
 
 export class Base {
@@ -83,7 +84,7 @@ export class Base {
   declare static retryOn: typeof ExceptionsClassMethods.retryOn;
   declare static discardOn: typeof ExceptionsClassMethods.discardOn;
   declare static afterDiscard: typeof ExceptionsClassMethods.afterDiscard;
-  declare static logger: Logger | null;
+  declare static logger: Logger | BroadcastLogger | null;
   declare static logArguments: boolean;
   declare static isLogArguments: boolean;
   declare static rescueHandlers: unknown[][];

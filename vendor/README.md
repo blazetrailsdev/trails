@@ -380,6 +380,17 @@ ported: npm `oauth4webapi` and `@blazetrails/jwt` do their work behind small
 adapters in that package. Their `unportedFiles` rows are in
 `packages/omniauth-openid-connect/parity.config.ts`.
 
+## `vendor/omniauth-saml/`, `vendor/ruby-saml/` — the SAML anchors
+
+RFC 0453 ports `omniauth-saml` (**2.2.5**) to `packages/omniauth-saml`, and sets both
+pins. The published gem leaves out `spec/support`, which holds the fixtures, so the
+source comes from its Git tag. `ruby-saml` (**1.18.1**), the library under the
+strategy, is vendored for reference and is not ported: npm `@node-saml/node-saml`
+and the adapter in `packages/omniauth-saml/lib/ruby-saml/` do its work. The four
+schema files that the package ships are copies of `ruby-saml`'s, written by
+`packages/omniauth-saml/scripts/minify-schemas.mjs`. ruby-saml's `unportedFiles`
+rows are in `packages/omniauth-saml/parity.config.ts`.
+
 ## `vendor/omniauth-rails_csrf_protection/` — the OmniAuth CSRF anchor
 
 The omniauth-gem-port RFC also ports `omniauth-rails_csrf_protection`

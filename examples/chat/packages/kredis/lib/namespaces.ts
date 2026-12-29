@@ -2,7 +2,7 @@ import type { Connections } from "./connections.js";
 import type { Namespace } from "./namespace.js";
 import type { TypeCasting } from "./type-casting.js";
 import type { Types } from "./types.js";
-import type { Logger } from "@blazetrails/activesupport";
+import type { BroadcastLogger, Logger } from "@blazetrails/activesupport";
 import type { Redis } from "@blazetrails/redis";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
@@ -10,7 +10,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 /** @noRailsEquivalent PERMANENT */
 export interface KredisModule extends Connections, Namespace, TypeCasting, Types {
   name: string;
-  logger: Logger | null;
+  logger: Logger | BroadcastLogger | null;
   redis(options?: { config?: string }): Promise<Redis>;
   instrument<T>(
     channel: string,

@@ -10,6 +10,7 @@ export const MODELS: Record<string, [string, string]> = {
   "Admin::Post": ["app/models/admin/post.ts", "Post"],
   Settings: ["app/models/settings.ts", "Settings"],
   Upload: ["app/models/upload.ts", "Upload"],
+  "Admin::Draft": ["app/models/admin/draft.ts", "Draft"],
   "Admin::Note": ["app/models/admin/note.ts", "Note"],
 };
 
@@ -22,7 +23,19 @@ const BODIES: Record<string, string> = {
     '    this.belongsTo("user");\n' +
     '    this.belongsTo("author", { className: "::User" });\n' +
     '    this.hasOne("settings");\n' +
-    '    this.hasMany("notes");\n',
+    '    this.hasMany("notes");\n' +
+    '    this.hasMany("writers", { through: "comments" });\n' +
+    '    this.hasMany("uploads", { through: "comments" });\n' +
+    '    this.hasMany("files", { through: "comments", source: "file", sourceType: "Upload" });\n',
+  User: '    this.hasMany("tales", { className: "Upload" });\n',
+  "Admin::Draft":
+    '    this.hasMany("tales", { through: "writers" });\n' +
+    '    this.hasMany("editors", { through: "comments", source: "writer" });\n',
+  Settings:
+    '    this.hasMany("comments", { className: "Admin::Comment" });\n' +
+    '    this.hasMany("users", { through: "comments" });\n',
+  "Admin::Comment":
+    '    this.belongsTo("writer", { className: "::User" });\n    this.belongsTo("user");\n',
   "Admin::User": '    this.belongsTo("user");\n',
 };
 
@@ -50,10 +63,11 @@ export function writeApp(withTable: boolean): string {
   );
   for (const [cpath, [file, name]] of Object.entries(MODELS)) {
     const body = BODIES[cpath] ? `  static {\n${BODIES[cpath]}  }\n` : "";
-    const parent = cpath === "Admin::Note" ? "" : " extends Base";
+    const superclass = cpath === "Admin::Draft" ? "Post" : "Base";
+    const parent = cpath === "Admin::Note" ? "" : ` extends ${superclass}`;
     write(
       file,
-      `import { Base } from "@blazetrails/activerecord";\nexport class ${name}${parent} {\n${body}}\n`,
+      `import { ${superclass} } from "${superclass === "Post" ? "./post.js" : "@blazetrails/activerecord"}";\nexport class ${name}${parent} {\n${body}}\n`,
     );
   }
   if (withTable) {

@@ -4249,7 +4249,7 @@ ${POSTS_ROUTES}
 
     await app("development");
 
-    expect((Trails.logger as unknown as BroadcastLogger).broadcasts.map((l) => l.level)).toEqual([
+    expect((Trails.logger as BroadcastLogger).broadcasts.map((l) => l.level)).toEqual([
       Logger.INFO,
       Logger.ERROR,
     ]);
@@ -4270,7 +4270,7 @@ ${POSTS_ROUTES}
 
     await app("development");
 
-    expect((Trails.logger as unknown as BroadcastLogger).broadcasts.map((l) => l.level)).toEqual([
+    expect((Trails.logger as BroadcastLogger).broadcasts.map((l) => l.level)).toEqual([
       Logger.WARN,
       Logger.WARN,
     ]);
@@ -4293,7 +4293,7 @@ ${POSTS_ROUTES}
     });
 
     expect(Trails.logger).toBeInstanceOf(BroadcastLogger);
-    expect((Trails.logger as unknown as BroadcastLogger).broadcasts).toContain(logger);
+    expect((Trails.logger as BroadcastLogger).broadcasts).toContain(logger);
   });
 
   // PERMANENT-SKIP: docs/porting/visibility.md, "Method visibility is compile-time only (`Module#private`, `basic_obj_respond_to`'s `pub`)" — `respond_to?(:method_missing)` and `respond_to?(:method_missing, true)` answer the same.

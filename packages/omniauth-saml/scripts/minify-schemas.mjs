@@ -4,10 +4,15 @@ import path from "node:path";
 
 const PACKAGE = path.resolve(import.meta.dirname, "..");
 const SOURCE = path.resolve(PACKAGE, "../../vendor/ruby-saml/v1.18.1/lib/schemas");
-const SHARED = ["saml-schema-assertion-2.0.xsd", "xmldsig-core-schema.xsd", "xenc-schema.xsd"];
 const SETS = {
-  "lib/ruby-saml/schemas": ["saml-schema-protocol-2.0.xsd", ...SHARED],
-  "test/fixtures/schemas": ["saml-schema-metadata-2.0.xsd", "xml.xsd", ...SHARED],
+  "lib/ruby-saml/schemas": {
+    oasis: ["saml-schema-protocol-2.0.xsd", "saml-schema-assertion-2.0.xsd"],
+    w3c: ["xmldsig-core-schema.xsd", "xenc-schema.xsd"],
+  },
+  "test/fixtures/schemas": {
+    oasis: ["saml-schema-metadata-2.0.xsd", "saml-schema-assertion-2.0.xsd"],
+    w3c: ["xml.xsd", "xmldsig-core-schema.xsd", "xenc-schema.xsd"],
+  },
 };
 
 const minify = (xsd) =>
@@ -17,10 +22,14 @@ const minify = (xsd) =>
     .replace(/> </g, "><")
     .trim()}\n`;
 
-for (const [directory, names] of Object.entries(SETS)) {
-  await mkdir(path.join(PACKAGE, directory), { recursive: true });
-  for (const name of names) {
+for (const [directory, { oasis, w3c }] of Object.entries(SETS)) {
+  const target = path.join(PACKAGE, directory);
+  await mkdir(target, { recursive: true });
+  for (const name of oasis) {
+    await writeFile(path.join(target, name), await readFile(path.join(SOURCE, name)));
+  }
+  for (const name of w3c) {
     const xsd = await readFile(path.join(SOURCE, name), "utf8");
-    await writeFile(path.join(PACKAGE, directory, name), minify(xsd));
+    await writeFile(path.join(target, name), minify(xsd));
   }
 }

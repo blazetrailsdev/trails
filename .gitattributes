@@ -12,6 +12,10 @@ packages/activestorage/test/fixtures/files/** binary
 # Byte-for-byte copies of vendor/redis/v6.1.1/test/support/ssl: the RedisMock TLS server's certificates.
 packages/redis/test/support/ssl/** binary
 
+# Byte-for-byte copies of vendor/ruby-saml/v1.18.1/lib/schemas: the OASIS notice forbids modified copies.
+packages/omniauth-saml/lib/ruby-saml/schemas/saml-schema-*.xsd binary
+packages/omniauth-saml/test/fixtures/schemas/saml-schema-*.xsd binary
+
 # Shell scripts must keep LF endings even on Windows checkouts; CRLF makes
 # them unparseable by /usr/bin/env in Linux containers.
 *.sh text eol=lf
