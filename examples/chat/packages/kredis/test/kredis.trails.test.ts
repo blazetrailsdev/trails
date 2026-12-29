@@ -254,7 +254,7 @@ describe("Kredis over Redis", () => {
     expect(forwarding.logMessage("vsetattr", "el", { a: 1 }).message).toBe(
       'VSETATTR mykey ["el", {"a"=>1}] ',
     );
-    for (const name of [...commandNames(), "fooBar"]) {
+    for (const name of [...commandNames(), "fooBar", "id", "connection"]) {
       for (let size = 0; size <= 8; size++) {
         const values = [...Array(size).fill("1"), { zz: "9" }];
         expect(forwarding.logMessage(name, ...values)).toEqual(plain.logMessage(name, ...values));

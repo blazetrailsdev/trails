@@ -165,9 +165,8 @@ export class Proxy {
   /** @internal */
   logMessage(method: string, ...args: unknown[]): { message: string } {
     const last = args.at(-1);
-    const command = (Redis.prototype as unknown as Record<string, { length: number } | undefined>)[
-      method
-    ];
+    const command = Object.getOwnPropertyDescriptor(Redis.prototype, method)?.value as
+      { length: number } | undefined;
     const positional =
       command === undefined ||
       args.length < command.length ||
