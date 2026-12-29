@@ -158,6 +158,12 @@ export class Complex extends rbCNumeric {
     return rbEqual(other, this);
   }
 
+  /** `nucomp_real_p_m` (`vendor/ruby/v3.3.11/complex.c:2584`, `Complex#real?`).
+   * @noRailsEquivalent PERMANENT */
+  isReal(): boolean {
+    return false;
+  }
+
   /** `nucomp_to_i` (`vendor/ruby/v3.3.11/complex.c:1799`, `Complex#to_i`).
    * @noRailsEquivalent PERMANENT */
   toI(): number | bigint {

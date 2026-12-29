@@ -387,6 +387,7 @@ export {
   MathDomainError,
   isFinite,
   isNan,
+  isReal,
   numStep,
   round,
   toF,

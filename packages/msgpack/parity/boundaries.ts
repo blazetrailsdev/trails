@@ -128,9 +128,6 @@ function repeated(
   };
 }
 
-const isWholeFloat = (spec: Spec): boolean =>
-  spec.t === "float" && Number.isInteger(Number(spec.v));
-
 const isAscii = (spec: Spec): boolean => spec.t === "str" && spec.enc === "US-ASCII";
 
 const asUtf8 = (spec: Spec): Spec => (isAscii(spec) ? ({ ...spec, enc: "UTF-8" } as Spec) : spec);
@@ -213,11 +210,6 @@ export const BOUNDARIES: Boundary[] = [
     receipt: "CONVERGEABLE rational-and-complex-have-no-eql",
     note: "equal Rationals and equal Complexes stay two Set members",
     ...repeated(({ t }) => t === "rational" || t === "complex"),
-  },
-  {
-    receipt: "CONVERGEABLE boxed-float-hashes-by-identity",
-    note: "equal whole Floats stay two Set members or Hash keys",
-    ...repeated(isWholeFloat),
   },
   {
     receipt: "CONVERGEABLE pathname-has-no-eql-or-hash",

@@ -240,6 +240,23 @@ export function isFinite(obj: unknown): boolean {
 }
 
 /**
+ * Ruby's `obj.real?` send: `Numeric#real?` (`vendor/ruby/v3.3.11/numeric.rb:8`)
+ * for every Numeric, else the receiver's own `isReal` (`Complex#real?`,
+ * `vendor/ruby/v3.3.11/complex.c:2584`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function isReal(obj: unknown): boolean {
+  if (typeof (obj as { isReal?: unknown } | null)?.isReal === "function") {
+    return (obj as { isReal(): boolean }).isReal();
+  }
+  if (typeof obj === "number" || typeof obj === "bigint" || obj instanceof Number) return true;
+  if (obj instanceof rbCNumeric) return true;
+  throw new NoMethodError(`undefined method 'real?' for an instance of ${rbObjClassname(obj)}`);
+}
+
+/**
  * `RB_FLOAT_TYPE_P` (`vendor/ruby/v3.3.11/include/ruby/internal/value_type.h:263`)
  * over the Float seats `rbObjClassname` reads: a fractional `number`, or a boxed one.
  * @nativeForm none
