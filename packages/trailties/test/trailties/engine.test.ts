@@ -1607,7 +1607,7 @@ export class BukkitsEngine extends Engine {
 
       await t.addToConfig(`
     this.config.generators((g) => {
-      (g as unknown as Record<string, (value: string) => void>).testFramework("test_unit");
+      (g as unknown as Record<string, (value: string) => void>).testFramework("test-unit");
     });
 `);
 
@@ -1619,7 +1619,7 @@ export class BukkitsEngine extends Engine {
       >;
       expect(appGenerators.orm()).toBe("mongoid");
       expect(appGenerators.templateEngine()).toBe("liquid");
-      expect(appGenerators.testFramework()).toBe("test_unit");
+      expect(appGenerators.testFramework()).toBe("test-unit");
 
       const { BukkitsEngine } = (await import(`${plugin.path}/lib/bukkits.ts`)) as {
         BukkitsEngine: typeof Engine;
@@ -1661,14 +1661,14 @@ export class BukkitsEngine extends Engine {
         string,
         () => unknown
       >;
-      expect(generators.orm()).toBe("active_record");
+      expect(generators.orm()).toBe("active-record");
       expect(generators.testFramework()).toBe("rspec");
 
       const appGenerators = Trails.application!.config.generators() as unknown as Record<
         string,
         () => unknown
       >;
-      expect(appGenerators.testFramework()).toBe("test_unit");
+      expect(appGenerators.testFramework()).toBe("test-unit");
     },
   );
 
@@ -2250,7 +2250,7 @@ await import("@blazetrails/trailties/tasks/engine");
 
     await Dir.chdir(plugin.path, async () => {
       await assertCommandSucceeds(
-        `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake app:active_storage:install`,
+        `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake app:active-storage:install`,
       );
 
       const activeStorageMigration = (await migrations()).find(
@@ -2271,7 +2271,7 @@ await import("@blazetrails/trailties/tasks/engine");
 
     await Dir.chdir(plugin.path, async () => {
       await assertCommandSucceeds(
-        `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake app:active_storage:update`,
+        `${TRAILS_FRAMEWORK_ROOT}/packages/trailties/node_modules/.bin/rake app:active-storage:update`,
       );
 
       expect(

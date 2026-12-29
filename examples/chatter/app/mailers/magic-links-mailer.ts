@@ -1,9 +1,7 @@
-import type { MessageDelivery } from "@blazetrails/actionmailer";
 import { ApplicationMailer } from "./application-mailer.ts";
 import type { User } from "../models/user.ts";
 
 export class MagicLinksMailer extends ApplicationMailer {
-  declare static signIn: (user: User) => MessageDelivery;
   declare user: User;
   declare token: string;
 

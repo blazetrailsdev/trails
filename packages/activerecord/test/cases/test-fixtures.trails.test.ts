@@ -154,6 +154,19 @@ describe("TestFixtures#method_missing", () => {
     expect((instance as unknown as Record<string, unknown>).topics).toBeTypeOf("function");
   });
 
+  it("dispatches a fixture set name under a respond_to_missing? that calls no super", async () => {
+    const k = Object.getPrototypeOf(instance).constructor as new (name: string) => Instance;
+    const test = new (class extends k {
+      respondToMissing(): boolean {
+        return false;
+      }
+    })("a test");
+    test._loadedFixtures = instance._loadedFixtures;
+    test._fixtureCache = {};
+    await expect(test.topics("first")).resolves.toBe("first");
+    expect(test.developers).toBeUndefined();
+  });
+
   it("raises for a fixture the set does not have", () => {
     expect(() => instance.topics("missing")).toThrow(
       "No fixture named 'missing' found for fixture set 'topics'",

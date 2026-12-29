@@ -78,17 +78,26 @@ export class ChangeGenerator extends Base {
     ));
   }
 
-  /** @missingRailsArgs template — PERMANENT */
+  /**
+   * @missingRailsArgs template — PERMANENT
+   * @inventedArm removeFile — PERMANENT
+   */
   async editDatabaseConfig(): Promise<void> {
     const target =
       ["config/database.ts", "config/database.js"].find((p) =>
         File.isExist(File.join(this.destinationRoot, p)),
       ) ?? `config/database${this.ext()}`;
     await this.template(this.database.template, target);
+    await this.removeFile("config/database.yml");
   }
 
   async editPackageJson(): Promise<void> {
     const [name, version] = this.database.gem();
+    await this.gsubFile(
+      "package.json",
+      this.allTrailsPackagesRegex(),
+      `"${this.database.trailsPackage}"`,
+    );
     await this.gsubFile("package.json", this.allDatabaseGemsRegex(), name);
     await this.gsubFile(
       "package.json",
@@ -154,7 +163,16 @@ export class ChangeGenerator extends Base {
   /** @internal */
   private allDatabaseGemsRegex(): RegExp {
     const allDatabaseGemNames = this.allDatabaseGems().map((gem) => gem[0]);
-    return new RegExp(`(\\b${allDatabaseGemNames.join("\\b|\\b")}\\b)`);
+    return new RegExp(`(?<!@blazetrails/)(\\b${allDatabaseGemNames.join("\\b|\\b")}\\b)`);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  private allTrailsPackagesRegex(): RegExp {
+    return new RegExp(
+      `"(?:${Database.all()
+        .map((database) => database.trailsPackage)
+        .join("|")})"`,
+    );
   }
 
   /** @internal */

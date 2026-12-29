@@ -28,6 +28,7 @@ export let isImportEqualsDeclaration = Ast.isImportEqualsDeclaration;
 export let isImportTypeNode = Ast.isImportTypeNode;
 export let isInterfaceDeclaration = Ast.isInterfaceDeclaration;
 export let isLiteralTypeNode = Ast.isLiteralTypeNode;
+export let isMethodDeclaration = Ast.isMethodDeclaration;
 export let isModuleBlock = Ast.isModuleBlock;
 export let isModuleDeclaration = Ast.isModuleDeclaration;
 export let isNamedImports = Ast.isNamedImports;
@@ -93,6 +94,7 @@ function current() {
     isImportTypeNode,
     isInterfaceDeclaration,
     isLiteralTypeNode,
+    isMethodDeclaration,
     isModuleBlock,
     isModuleDeclaration,
     isNamedImports,
@@ -143,6 +145,7 @@ function seat(b: Bindings): void {
   isImportTypeNode = b.isImportTypeNode;
   isInterfaceDeclaration = b.isInterfaceDeclaration;
   isLiteralTypeNode = b.isLiteralTypeNode;
+  isMethodDeclaration = b.isMethodDeclaration;
   isModuleBlock = b.isModuleBlock;
   isModuleDeclaration = b.isModuleDeclaration;
   isNamedImports = b.isNamedImports;
@@ -194,6 +197,7 @@ export function withTypeScript<T>(typescript: typeof ts5, fn: () => T): T {
     isImportTypeNode: t.isImportTypeNode,
     isInterfaceDeclaration: t.isInterfaceDeclaration,
     isLiteralTypeNode: t.isLiteralTypeNode,
+    isMethodDeclaration: t.isMethodDeclaration,
     isModuleBlock: t.isModuleBlock,
     isModuleDeclaration: t.isModuleDeclaration,
     isNamedImports: t.isNamedImports,

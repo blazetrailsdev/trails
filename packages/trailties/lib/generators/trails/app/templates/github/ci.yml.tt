@@ -52,6 +52,11 @@ jobs:
 
 <% } -%>
     steps:
+<% if (this.ciPackages().length > 0) { -%>
+      - name: Install packages
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y <%= this.ciPackages().join(" ") %>
+
+<% } -%>
       - name: Checkout code
         uses: actions/checkout@v4
 
@@ -100,6 +105,11 @@ jobs:
 
 <% } -%>
     steps:
+<% if (this.ciPackages().length > 0) { -%>
+      - name: Install packages
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y <%= this.ciPackages().join(" ") %>
+
+<% } -%>
       - name: Checkout code
         uses: actions/checkout@v4
 

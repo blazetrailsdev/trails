@@ -275,7 +275,7 @@ describe("trails-tsc .tse views", () => {
       };
       write(
         "stubs/actionview.d.ts",
-        "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare class Base {}\n",
+        "export interface TemplateRegistry {}\nexport interface ViewAssigns {}\nexport type TemplateLocals<T> = T;\nexport declare class Base {}\n",
       );
       write(
         "stubs/actionpack.d.ts",
@@ -358,7 +358,7 @@ describe("trails-tsc .jbuilder views", () => {
       );
       write(
         "stubs/actionview.d.ts",
-        'export { TopLevel } from "@blazetrails/ruby-compat/object";\nexport declare class Base {}\nexport declare class OutputBuffer {}\nexport interface ConstantTable {}\nexport type ControllerDelegate = never;\n',
+        'export { TopLevel } from "@blazetrails/ruby-compat/object";\nexport declare class Base {}\nexport declare class OutputBuffer {}\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;\n',
       );
       write(
         "stubs/jbuilder-template.d.ts",

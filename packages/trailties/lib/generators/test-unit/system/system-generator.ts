@@ -29,7 +29,7 @@ export class SystemGenerator extends Base {
       "system_test.ts",
       File.join(
         "test/system",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(pluralize(this.fileName))}.test${this.ext()}`,
       ),
     );

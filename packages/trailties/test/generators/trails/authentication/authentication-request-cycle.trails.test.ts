@@ -21,15 +21,23 @@ const { Session } = await import("./app/models/session.ts");
 await User.create({ email_address: "one@example.com", password: "password" });
 
 const app = Trails.application!;
-const request = async (method: string, path: string, env: Record<string, unknown> = {}) => {
-  const [status, headers] = await app.call({
+const request = async (method: string, uri: string, env: Record<string, unknown> = {}) => {
+  const [path, query = ""] = uri.split("?");
+  const [status, headers, chunks] = await app.call({
     REQUEST_METHOD: method,
     PATH_INFO: path,
+    QUERY_STRING: query,
     HTTP_HOST: "example.com",
     ...env,
   });
-  return { status, headers: headers as Record<string, string> };
+  let text = "";
+  for await (const chunk of chunks as AsyncIterable<string>) text += chunk;
+  await (chunks as { close?(): unknown }).close?.();
+  const setCookies = [(headers as Record<string, string | string[]>)["set-cookie"] ?? []].flat();
+  return { status, headers: headers as Record<string, string>, setCookies, text };
 };
+const cookieHeader = (setCookies: string[]) =>
+  setCookies.map((setCookie) => setCookie.split(";")[0]).join("; ");
 
 const body = "email_address=one%40example.com&password=password";
 const signIn = await request("POST", "/session", {
@@ -37,7 +45,7 @@ const signIn = await request("POST", "/session", {
   CONTENT_LENGTH: String(body.length),
   "rack.input": new StringIO(body),
 });
-const cookie = signIn.headers["set-cookie"].split(";")[0];
+const cookie = cookieHeader(signIn.setCookies);
 const sessionsAfterSignIn = await Session.count();
 
 const { ActionMailer } = await import("@blazetrails/actionmailer");
@@ -58,7 +66,18 @@ const deliveries = ActionMailer.Base.deliveries.map((mail) => ({
 const anonymous = await request("DELETE", "/session");
 const sessionsAfterAnonymous = await Session.count();
 
+const currentUser = await request("GET", "/protected", { HTTP_COOKIE: cookie });
+
 const signOut = await request("DELETE", "/session", { HTTP_COOKIE: cookie });
+const sessionsAfterSignOut = await Session.count();
+
+const guarded = await request("GET", "/protected?page=2");
+const returned = await request("POST", "/session", {
+  CONTENT_TYPE: "application/x-www-form-urlencoded",
+  CONTENT_LENGTH: String(body.length),
+  HTTP_COOKIE: cookieHeader(guarded.setCookies),
+  "rack.input": new StringIO(body),
+});
 
 console.log(
   JSON.stringify({
@@ -69,9 +88,22 @@ console.log(
     anonymous,
     sessionsAfterAnonymous,
     signOut,
-    sessionsAfterSignOut: await Session.count(),
+    sessionsAfterSignOut,
+    currentUser,
+    guarded,
+    returned,
   }),
 );`;
+
+const PROTECTED_CONTROLLER = `import { ApplicationController } from "./application-controller.ts";
+import { Current } from "../models/current.ts";
+
+export class ProtectedController extends ApplicationController {
+  async index(): Promise<void> {
+    await this.render({ plain: (await Current.user)?.email_address });
+  }
+}
+`;
 
 describe("AuthenticationGenerator in a generated app", () => {
   it("signs in, resumes the session from its signed cookie, and signs out", async () => {
@@ -103,6 +135,21 @@ describe("AuthenticationGenerator in a generated app", () => {
       await generator.invokeAll();
       fs.writeFileSync(path.join(app, "request-cycle.ts"), REQUEST_CYCLE);
 
+      fs.writeFileSync(
+        path.join(app, "app/controllers/protected-controller.ts"),
+        PROTECTED_CONTROLLER,
+      );
+      const routes = path.join(app, "config/routes.ts");
+      fs.writeFileSync(
+        routes,
+        fs
+          .readFileSync(routes, "utf8")
+          .replace(
+            "draw(function () {\n",
+            'draw(function () {\n  this.root("protected#index");\n  this.get("protected", { to: "protected#index" });\n',
+          ),
+      );
+
       const node = (args: string[]) =>
         spawnSync(getProcessAdapter().execPath!(), args, {
           cwd: app,
@@ -118,14 +165,17 @@ describe("AuthenticationGenerator in a generated app", () => {
       expect(migrate.status).toBe(0);
 
       const run = node([path.join(app, "request-cycle.ts")]);
-      expect(run.status).toBe(0);
+      expect(run.status, run.stderr).toBe(0);
       const result = JSON.parse(run.stdout.trim().split("\n").at(-1)!);
 
       expect(result.signIn.status).toBe(302);
       expect(result.signIn.headers.location).toBe("http://example.com/");
-      expect(result.signIn.headers["set-cookie"]).toMatch(/^session_id=[^;]+--[0-9a-f]+;/);
-      expect(result.signIn.headers["set-cookie"]).toMatch(/; httponly; samesite=lax/);
-      const expires = /expires=([^;]+)/.exec(result.signIn.headers["set-cookie"])![1];
+      const signedCookie = result.signIn.setCookies.find((c: string) =>
+        c.startsWith("session_id="),
+      );
+      expect(signedCookie).toMatch(/^session_id=[^;]+--[0-9a-f]+;/);
+      expect(signedCookie).toMatch(/; httponly; samesite=lax/);
+      const expires = /expires=([^;]+)/.exec(signedCookie)![1];
       expect(new Date(expires).getUTCFullYear()).toBeGreaterThan(new Date().getUTCFullYear() + 19);
       expect(result.sessionsAfterSignIn).toBe(1);
 
@@ -141,8 +191,18 @@ describe("AuthenticationGenerator in a generated app", () => {
 
       expect(result.signOut.status).toBe(303);
       expect(result.signOut.headers.location).toBe("http://example.com/session/new");
-      expect(result.signOut.headers["set-cookie"]).toMatch(/^session_id=; .*max-age=0/);
+      expect(result.signOut.setCookies).toContainEqual(
+        expect.stringMatching(/^session_id=; .*max-age=0/),
+      );
       expect(result.sessionsAfterSignOut).toBe(0);
+
+      expect(result.currentUser).toMatchObject({ status: 200, text: "one@example.com" });
+      expect(result.guarded).toMatchObject({
+        status: 302,
+        headers: { location: "http://example.com/session/new" },
+      });
+      expect(result.returned.status).toBe(302);
+      expect(result.returned.headers.location).toBe("http://example.com/protected?page=2");
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

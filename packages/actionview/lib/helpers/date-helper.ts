@@ -6,6 +6,7 @@ import {
   isPlainObject,
   withOptions,
   type SafeBuffer,
+  type Duration,
   type TimeWithZone,
 } from "@blazetrails/activesupport";
 import { Date as RubyDate, Time } from "@blazetrails/date";
@@ -40,7 +41,7 @@ const MINUTES_IN_YEAR = 525600;
 const MINUTES_IN_QUARTER_YEAR = 131400;
 const MINUTES_IN_THREE_QUARTERS_YEAR = 394200;
 
-export type DistanceOfTimeInput = Date | number | Temporal.Instant | Time | TimeWithZone;
+export type DistanceOfTimeInput = Date | number | Temporal.Instant | Time | TimeWithZone | Duration;
 
 export interface DistanceOfTimeOptions {
   includeSeconds?: boolean;

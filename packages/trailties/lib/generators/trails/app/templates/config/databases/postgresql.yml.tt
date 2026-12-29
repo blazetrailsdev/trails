@@ -1,40 +1,70 @@
+const defaults = {
+  adapter: "postgresql",
+  encoding: "unicode",
+  maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+<% if (this.isDevcontainer()) { -%>
+  ...(process.env.DB_HOST
+    ? {
+        host: process.env.DB_HOST,
+        username: "postgres",
+        password: "postgres",
+      }
+    : {}),
+<% } -%>
+};
+<% if (!this.options.skipSolid) { -%>
+
+const primaryProduction = {
+  ...defaults,
+  database: "<%= this.appName() %>_production",
+  username: "<%= this.appName() %>",
+  password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
+};
+<% } -%>
+
 export default {
   development: {
-    adapter: "postgresql",
-    maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+    ...defaults,
     database: "<%= this.appName() %>_development",
-    host: "localhost",
-<% if (this.isDevcontainer()) { -%>
-    ...(process.env.DB_HOST
-      ? {
-          host: process.env.DB_HOST,
-          username: "postgres",
-          password: "postgres",
-        }
-      : {}),
-<% } -%>
-    port: <%= this.database.port %>,
+
+    // The specified database role being used to connect to PostgreSQL.
+    // To create additional roles in PostgreSQL see `$ createuser --help`.
+    // When left blank, PostgreSQL will use the default role. This is
+    // the same name as the operating system user running Trails.
+    // username: "<%= this.appName() %>",
+
+    // The password associated with the PostgreSQL role (username).
+    // password: "",
+
+    // Connect on a TCP socket. Omitted by default since the client uses
+    // PGHOST, or its own default, when no host is given.
+    // host: "localhost",
+
+    // The TCP port the server listens on. Defaults to PGPORT, else 5432.
+    // If your server runs on a different port number, change accordingly.
+    // port: 5432,
+
+    // Schema search path. The server defaults to $user,public
+    // schemaSearchPath: "myapp,sharedapp,public",
+
+    // Minimum log levels, in increasing order:
+    //   debug5, debug4, debug3, debug2, debug1,
+    //   log, notice, warning, error, fatal, and panic
+    // Defaults to warning.
+    // minMessages: "notice",
   },
+
+  // Warning: The database defined as "test" will be erased and
+  // re-generated from your development database when you run "rake".
+  // Do not set this db to the same as development or production.
   test: {
-    adapter: "postgresql",
-    maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+    ...defaults,
     database: "<%= this.appName() %>_test",
-    host: "localhost",
-<% if (this.isDevcontainer()) { -%>
-    ...(process.env.DB_HOST
-      ? {
-          host: process.env.DB_HOST,
-          username: "postgres",
-          password: "postgres",
-        }
-      : {}),
-<% } -%>
-    port: <%= this.database.port %>,
   },
+
 <% if (this.options.skipSolid) { -%>
   production: {
-    adapter: "postgresql",
-    maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+    ...defaults,
     database: "<%= this.appName() %>_production",
     username: "<%= this.appName() %>",
     password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
@@ -47,36 +77,21 @@ export default {
   //   CACHE_DATABASE_URL="postgres://cacheuser:cachepass@localhost/cachedatabase"
   //
   production: {
-    primary: {
-      adapter: "postgresql",
-      maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
-      database: "<%= this.appName() %>_production",
-      username: "<%= this.appName() %>",
-      password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
-    },
+    primary: primaryProduction,
     cache: {
-      adapter: "postgresql",
-      maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+      ...primaryProduction,
       database: "<%= this.appName() %>_production_cache",
-      username: "<%= this.appName() %>",
-      password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
       migrationsPaths: "db/cache_migrate",
     },
     queue: {
-      adapter: "postgresql",
-      maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+      ...primaryProduction,
       database: "<%= this.appName() %>_production_queue",
-      username: "<%= this.appName() %>",
-      password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
       migrationsPaths: "db/queue_migrate",
     },
 <% if (!this.options.skipActionCable) { -%>
     cable: {
-      adapter: "postgresql",
-      maxConnections: Number(process.env.TRAILS_MAX_THREADS ?? 5),
+      ...primaryProduction,
       database: "<%= this.appName() %>_production_cable",
-      username: "<%= this.appName() %>",
-      password: process.env.<%= this.appName().toUpperCase() %>_DATABASE_PASSWORD,
       migrationsPaths: "db/cable_migrate",
     },
 <% } -%>

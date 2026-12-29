@@ -1,6 +1,6 @@
 <% if (this.isMountable()) { -%>
 import { constGet, TopLevel } from "@blazetrails/ruby-compat";
-import type { Engine } from "../lib/<%= this.namespacedName() %>/engine.ts";
+import type { Engine } from "../lib/<%= this.dasherizedNamespacedName() %>/engine.ts";
 
 (constGet(TopLevel, "<%= this.camelizedModules() %>::Engine") as typeof Engine).instance().routes().draw(function () {
 <% } else { -%>

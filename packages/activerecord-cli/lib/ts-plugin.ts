@@ -10,6 +10,7 @@ import {
   readConstantTable,
   type ConstantTableRows,
 } from "./type-virtualization/constant-table.js";
+import { classKeyFile } from "./type-virtualization/transitive-extends-walker.js";
 import {
   collectImportedBaseDescendants,
   type ModuleCache,
@@ -46,6 +47,7 @@ interface PasteHost {
 
 type Columns = Record<string, Record<string, SchemaColumnValue>>;
 type AppModelsPlugin = TscPlugin & {
+  mailers: ReadonlySet<string>;
   models: ReadonlySet<string>;
   stateMachines: ReadonlyMap<string, InheritedStateMachines>;
   fixtureCallers: ReadonlySet<string>;
@@ -70,7 +72,7 @@ function isInput(p: string): boolean {
 }
 
 function isVirtualized(plugin: AppModelsPlugin, p: string): boolean {
-  return plugin.models.has(p) || plugin.fixtureCallers.has(p);
+  return plugin.models.has(p) || plugin.mailers.has(p) || plugin.fixtureCallers.has(p);
 }
 
 interface Virtualized {
@@ -140,6 +142,7 @@ export function appModelsPlugin(
     modelRegistry: registry,
     defaultModels,
     modelFiles: models,
+    mailerKeys,
   } = collectImportedBaseDescendants(typescript, files, caches.extends);
   if (
     schema !== undefined &&
@@ -184,8 +187,10 @@ export function appModelsPlugin(
     }
     return cached.classes;
   });
+  const mailers = new Set([...mailerKeys].map(classKeyFile));
   const arModels = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
+    mailerKeys,
     modelFiles: models,
     inheritedStateMachines: stateMachines,
     modelRegistry: registry,
@@ -199,7 +204,9 @@ export function appModelsPlugin(
     {
       ...arModels,
       virtualize: (filePath, source) =>
-        models.has(filePath) ? arModels.virtualize(filePath, source) : null,
+        models.has(filePath) || mailers.has(filePath)
+          ? arModels.virtualize(filePath, source)
+          : null,
     },
     fixtureFiles,
     registry,
@@ -213,10 +220,12 @@ export function appModelsPlugin(
   return {
     ...plugin,
     models,
+    mailers,
     stateMachines,
     fixtureCallers,
     virtualize(filePath, source) {
-      if (!models.has(filePath) && !fixtureCallers.has(filePath)) return null;
+      if (!models.has(filePath) && !mailers.has(filePath) && !fixtureCallers.has(filePath))
+        return null;
       return withTypeScript(typescript, () => plugin.virtualize(filePath, source));
     },
   };
@@ -345,7 +354,7 @@ export function init(modules: { typescript: typeof ts }): {
         const versioned = (paths: readonly string[]): string =>
           paths.map((f) => `${f}@${origGetVersion(f)}`).join(",");
         const tables = host.getScriptFileNames().filter((f) => CONSTANT_TABLE.test(f));
-        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? [])].join(",")}:${timeZone}:${JSON.stringify([...(plugin?.stateMachines ?? [])])}`;
+        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${JSON.stringify([...(plugin?.stateMachines ?? [])])}`;
         current = { key, plugin, version };
         return current;
       };

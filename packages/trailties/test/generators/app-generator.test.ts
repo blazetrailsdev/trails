@@ -1660,21 +1660,36 @@ describe("AppGeneratorTest", () => {
     await t.runGenerator([t.destinationRoot, "--database=postgresql"]);
     await t.assertFile("package.json", (content: string) => {
       expect(json(content).dependencies.pg).toBeDefined();
+      expect(json(content).dependencies["@blazetrails/pg"]).toBeDefined();
+      expect(json(content).dependencies["@blazetrails/sqlite3"]).toBeUndefined();
     });
-    await t.assertFile("config/database.ts", /postgresql/);
+    await t.assertFile("config/database.ts", (content: string) => {
+      expect(content).toMatch(/postgresql/);
+      expect(content).toMatch(/^ {4}\/\/ host: "localhost",$/m);
+      expect(content).toMatch(/^ {4}\/\/ port: 5432,$/m);
+      expect(content).not.toMatch(/^\s*(host|port):/m);
+    });
   });
 
   it("configures mysql database", async () => {
     await t.runGenerator([t.destinationRoot, "--database=mysql"]);
     await t.assertFile("package.json", (content: string) => {
       expect(json(content).dependencies.mysql2).toBeDefined();
+      expect(json(content).dependencies["@blazetrails/mysql2"]).toBeDefined();
     });
     await t.assertFile("config/database.ts", /mysql2/);
   });
 
   it("configures sqlite database by default", async () => {
     await t.runGenerator();
-    await t.assertFile("config/database.ts", /sqlite3/);
+    await t.assertFile("config/database.ts", (content: string) => {
+      expect(content).toMatch(/sqlite3/);
+      expect(content).toMatch(/^ {2}timeout: 5000,$/m);
+    });
+    await t.assertFile("config/storage.ts", (content: string) => {
+      expect(content).toContain('root: Trails.root()!.join("tmp/storage").toString()');
+      expect(content).toContain('root: Trails.root()!.join("storage").toString()');
+    });
   });
 
   it("sqlite database config uses the sqlite3 adapter without a side-effect driver import", async () => {

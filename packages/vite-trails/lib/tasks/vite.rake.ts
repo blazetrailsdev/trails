@@ -10,7 +10,7 @@ if (
     File.join(Dir.pwd(), "node_modules", ViteAssets.FRAMEWORK_PACKAGES["trails"], "package.json"),
   )
 )
-  (await Task.get("vite:verify_install")).enhance(["environment"]);
+  (await Task.get("vite:verify-install")).enhance(["environment"]);
 
 DSL.namespace("vite", () => {
   DSL.desc("Install Vite, its binstub and a sample entrypoint");

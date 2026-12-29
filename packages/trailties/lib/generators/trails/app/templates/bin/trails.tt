@@ -8,5 +8,5 @@ const ext = await access(`${APP_PATH}.ts`).then(
   () => ".js",
 );
 setAppPath(`${APP_PATH}${ext}`);
-await import(join(import.meta.dirname, `../config/boot${ext}`));
+await import(`../config/boot${ext}`);
 await import("@blazetrails/trailties/commands");

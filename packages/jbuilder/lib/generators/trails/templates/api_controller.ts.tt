@@ -3,7 +3,7 @@
 <% const plural = ActiveSupport.Inflector.camelize(this.pluralTableName(), false); -%>
 <% const params = `this._${ActiveSupport.Inflector.camelize(singular, false)}Params()`; -%>
 <% const ts = this.isTypeScript(); -%>
-import { <%= modelClassName %> } from "<%= "../".repeat(this.controllerClassPath().length + 1) %>models/<%= [...this.classPath(), ActiveSupport.Inflector.dasherize(this.fileName)].join("/") %><%= this.ext() %>";
+import { <%= modelClassName %> } from "<%= "../".repeat(this.controllerClassPath().length + 1) %>models/<%= [...this.classPath(), this.fileName].map((dir) => ActiveSupport.Inflector.dasherize(dir)).join("/") %><%= this.ext() %>";
 import { ApplicationController } from "<%= "../".repeat(this.controllerClassPath().length) || "./" %>application-controller<%= this.ext() %>";
 
 export class <%= this.controllerClassName().split("::").pop() %>Controller extends ApplicationController {
@@ -28,7 +28,8 @@ export class <%= this.controllerClassName().split("::").pop() %>Controller exten
 
   // POST <%= this.routeUrl() %>
   async create()<%= sig %> {
-    this.<%= singular %> = <%= this.ormClass().build(modelClassName, params) %>;
+    this.<%= singular %> = <%= this.ormClass().build(modelClassName) %>;
+    await this.<%= singular %>.setAttributes(<%= params %>);
 
     if (await this.<%= this.ormInstance(singular).save() %>) {
       await this.render("show", { status: ":created", location: this.<%= singular %> });

@@ -51,7 +51,7 @@ export class ControllerGenerator extends NamedBase {
       "controller.ts",
       File.join(
         "app/controllers",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(this.fileName)}-controller${this.ext()}`,
       ),
     );

@@ -15,7 +15,7 @@ DSL.namespace("vite", () => {
 
   DSL.desc("Bundle frontend entrypoints using ViteRuby");
   DSL.task(
-    { build: "vite:verify_install" },
+    { build: "vite:verify-install" },
     block(async () => {
       await ViteAssets.commands().buildFromTask();
     }),
@@ -23,7 +23,7 @@ DSL.namespace("vite", () => {
 
   DSL.desc("Bundle a Node.js app from the SSR entrypoint using ViteRuby");
   DSL.task(
-    { build_ssr: "vite:verify_install" },
+    { "build-ssr": "vite:verify-install" },
     block(async () => {
       await ViteAssets.commands().buildFromTask("--ssr");
     }),
@@ -31,7 +31,7 @@ DSL.namespace("vite", () => {
 
   DSL.desc("Bundle entrypoints using Vite Ruby (SSR only if enabled)");
   DSL.task(
-    { build_all: "vite:verify_install" },
+    { "build-all": "vite:verify-install" },
     block(async () => {
       await ViteAssets.commands().buildFromTask();
       if (ViteAssets.config().ssrBuildEnabled) {
@@ -42,7 +42,7 @@ DSL.namespace("vite", () => {
 
   DSL.desc("Remove the build output directory for ViteRuby");
   DSL.task(
-    { clobber: "vite:verify_install" },
+    { clobber: "vite:verify-install" },
     block(async () => {
       await ViteAssets.commands().clobber();
     }),
@@ -50,7 +50,7 @@ DSL.namespace("vite", () => {
 
   DSL.desc("Verify if ViteRuby is properly installed in the app");
   DSL.task(
-    "verify_install",
+    "verify-install",
     block(async () => {
       await ViteAssets.prewarmConfig();
       await ViteAssets.commands().verifyInstall();
@@ -59,7 +59,7 @@ DSL.namespace("vite", () => {
 
   DSL.desc("Ensure build dependencies like Vite are installed before bundling");
   DSL.task(
-    "install_dependencies",
+    "install-dependencies",
     block(async () => {
       await ViteAssets.prewarmConfig();
       const installEnvArgs: Record<string, string> =
@@ -96,16 +96,16 @@ if (ENV["VITE_RUBY_SKIP_ASSETS_PRECOMPILE_EXTENSION"] !== "true") {
     (await Task.get("assets:precompile")).enhance(null, async (task) => {
       const prefix = task.name.split(/#|assets:precompile/)[0];
       if (ENV["VITE_RUBY_SKIP_ASSETS_PRECOMPILE_INSTALL"] !== "true") {
-        await (await Task.get(`${prefix}vite:install_dependencies`)).invoke();
+        await (await Task.get(`${prefix}vite:install-dependencies`)).invoke();
       }
-      await (await Task.get(`${prefix}vite:build_all`)).invoke();
+      await (await Task.get(`${prefix}vite:build-all`)).invoke();
     });
   } else {
     DSL.desc("Bundle Vite assets");
     if (ENV["VITE_RUBY_SKIP_ASSETS_PRECOMPILE_INSTALL"] === "true") {
-      Task.defineTask({ "assets:precompile": "vite:build_all" });
+      Task.defineTask({ "assets:precompile": "vite:build-all" });
     } else {
-      Task.defineTask({ "assets:precompile": ["vite:install_dependencies", "vite:build_all"] });
+      Task.defineTask({ "assets:precompile": ["vite:install-dependencies", "vite:build-all"] });
     }
   }
 

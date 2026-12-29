@@ -137,7 +137,7 @@ export class ScaffoldControllerGenerator extends NamedBase {
       "controller.ts",
       File.join(
         "app/controllers",
-        ...this.controllerClassPath(),
+        ...this.controllerClassPath().map((dir) => dasherize(dir)),
         `${dasherize(this.controllerFileName)}-controller${this.ext()}`,
       ),
     );

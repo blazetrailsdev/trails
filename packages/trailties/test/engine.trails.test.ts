@@ -158,6 +158,22 @@ describe("Engine#config paths", () => {
     expect(paths.get("lib/tasks")!.expanded()).toEqual([`${out}/tasks/sample.rake.js`]);
     expect(paths.get("lib/assets")!.expanded()).toEqual([`${root}/lib/assets`]);
   });
+
+  it("points a checkout engine loaded from dist at dist, not at the lib beside it", async () => {
+    const root = await mkdtemp(join(realpathSync(tmpdir()), "trails-dist-engine-"));
+    try {
+      for (const dir of ["lib", "dist"]) await mkdir(join(root, dir));
+      await writeFile(join(root, "package.json"), "{}");
+      class DistEngine extends Engine {}
+      Engine.register(DistEngine, join(root, "dist"));
+      expect(DistEngine.instance().paths().loadPaths()).toEqual([join(root, "dist")]);
+      class SourceEngine extends Engine {}
+      Engine.register(SourceEngine, join(root, "lib"));
+      expect(SourceEngine.instance().paths().loadPaths()).toEqual([join(root, "lib")]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("Engine.register eager_load_namespaces", () => {

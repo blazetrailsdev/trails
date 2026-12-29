@@ -7,7 +7,7 @@ import { setAppPath, setEnginePath, setEngineRoot } from "@blazetrails/trailties
 const __dir__ = import.meta.dirname;
 const ENGINE_ROOT = File.expandPath("..", __dir__);
 const ENGINE_PATH = resolveTsThenJs(
-  File.expandPath("../lib/<%= this.namespacedName() %>/engine.ts", __dir__),
+  File.expandPath("../lib/<%= this.dasherizedNamespacedName() %>/engine.ts", __dir__),
 );
 setEngineRoot(ENGINE_ROOT);
 setEnginePath(ENGINE_PATH);

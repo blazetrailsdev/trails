@@ -23,7 +23,7 @@ export class ControllerGenerator extends Base {
       "functional_test.ts",
       File.join(
         "test/controllers",
-        ...this.classPath(),
+        ...this.classPath().map((dir) => dasherize(dir)),
         `${dasherize(this.fileName)}-controller.test${this.ext()}`,
       ),
     );

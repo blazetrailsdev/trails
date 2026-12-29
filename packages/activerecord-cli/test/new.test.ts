@@ -42,6 +42,19 @@ describe("ArNewTest", () => {
   });
 
   it.each([
+    ["better-sqlite3", "@blazetrails/sqlite3"],
+    ["node-sqlite", "@blazetrails/sqlite3"],
+    ["pg", "@blazetrails/pg"],
+    ["mysql2", "@blazetrails/mysql2"],
+  ] as const)("package.json lists the trails client the %s driver needs", async (driver, name) => {
+    const { appDir } = await arNew(parentDir, "myapp", driver);
+    const { dependencies } = JSON.parse(await readFile(join(appDir, "package.json"), "utf8"));
+    expect(
+      Object.keys(dependencies).filter((dep) => /^@blazetrails\/(sqlite3|pg|mysql2)$/.test(dep)),
+    ).toEqual([name]);
+  });
+
+  it.each([
     ["better-sqlite3", "sqlite3", ":memory:"],
     ["node-sqlite", "node-sqlite", ":memory:"],
     ["pg", "postgresql", "myapp_development"],

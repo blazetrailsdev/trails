@@ -1314,7 +1314,7 @@ jobs:
     needs: [changes, plan]
     if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].run
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1333,7 +1333,20 @@ jobs:
           key: ms-playwright-v1-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
       - if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright-core install chromium
+      # The servers and URLs of the generated ci.yml, which the smoke script's PostgreSQL
+      # and MySQL apps are tested against.
+      - run: |
+          docker run -d --name smoke-postgres -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres mirror.gcr.io/library/postgres:17
+          docker run -d --name smoke-mysql -p 127.0.0.1:3306:3306 \
+            -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 mirror.gcr.io/library/mariadb:11
+          timeout 60 bash -c 'until docker exec smoke-postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          timeout 60 bash -c 'until docker exec smoke-mysql healthcheck.sh --connect --innodb_initialized; do sleep 1; done'
       - run: scripts/generated-app-smoke.sh "$RUNNER_TEMP/generated-app"
+        env:
+          SMOKE_POSTGRESQL_URL: postgres://postgres:postgres@localhost:5432
+          SMOKE_MYSQL_URL: mysql2://127.0.0.1:3306
+      - run: docker rm -f smoke-postgres smoke-mysql
       # The serverless-lambda example's `vite build`, serving GET /posts from a directory
       # that holds only its output: guards module-eval cycles and `trails build`'s entry
       # order in one bundle. Nightly, or the `run-vite-bundle` label.

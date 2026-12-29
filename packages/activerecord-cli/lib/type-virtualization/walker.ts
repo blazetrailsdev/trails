@@ -309,6 +309,32 @@ export function isActiveRecordBaseFile(fileName: string): boolean {
   return ACTIVE_RECORD_BASE_PATH.test(fileName);
 }
 
+const ACTION_MAILER_BASE_PATH =
+  /(?:@blazetrails|\/packages)\/actionmailer\/(?:lib|dist|src)\/base\.(?:d\.)?[cm]?ts$/;
+
+/** @noRailsEquivalent PERMANENT */
+export function isActionMailerBaseFile(fileName: string): boolean {
+  return ACTION_MAILER_BASE_PATH.test(fileName);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function mailerActions(info: ClassInfo): string[] {
+  if (info.skip || info.classDecl.typeParameters?.length) return [];
+  const actions = new Set<string>();
+  for (const member of info.classDecl.members) {
+    if (!ts.isMethodDeclaration(member) || !ts.isIdentifier(member.name)) continue;
+    const hidden = (member.modifiers ?? []).some(
+      (m) =>
+        m.kind === ts.SyntaxKind.StaticKeyword ||
+        m.kind === ts.SyntaxKind.PrivateKeyword ||
+        m.kind === ts.SyntaxKind.ProtectedKeyword,
+    );
+    const name = member.name.text;
+    if (!hidden && !info.existingStaticMembers.has(name)) actions.add(name);
+  }
+  return [...actions];
+}
+
 function findOpenBrace(text: string, cls: ts.ClassDeclaration): number {
   const after = cls.name?.end ?? cls.pos;
   const idx = text.indexOf("{", after);

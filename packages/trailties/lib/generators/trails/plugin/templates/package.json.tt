@@ -1,4 +1,8 @@
 {
+<% if (this.options.skipGemspec) { -%>
+  "private": true,
+  "type": "module",
+<% } else { -%>
   "name": <%= JSON.stringify(this.name()) %>,
   "version": "0.1.0",
   "type": "module",
@@ -9,10 +13,11 @@
   "license": "MIT",
 <% } -%>
   "files": ["app", "config", "db", "lib", "MIT-LICENSE", "Rakefile.ts", "README.md"],
+<% } -%>
   "dependencies": {
 <%
   const dependencies = [];
-  if (!this.trailsPrerelease()) {
+  if (!this.trailsPrerelease() && !this.options.skipGemspec) {
     for (const pkg of this.trailsPackages()) {
       dependencies.push(`${JSON.stringify(pkg)}: ${JSON.stringify([this.trailsVersionSpecifier()].flat().join(" "))}`);
     }

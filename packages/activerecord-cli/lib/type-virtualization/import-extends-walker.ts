@@ -14,9 +14,14 @@ function isSource(p: string): boolean {
   return SCRIPT.test(p) && !p.endsWith(".d.ts") && !p.includes("/node_modules/");
 }
 
-const ACTIVE_RECORD = /^@blazetrails\/activerecord(?:\/|$)/u;
+const FRAMEWORK = /^@blazetrails\/(activerecord|actionmailer)(?:\/|$)/u;
 const ACTIVE_RECORD_BASE = "@blazetrails/activerecord#Base";
-const ACTIVE_RECORD_NAMESPACE = "@blazetrails/activerecord#ActiveRecord";
+const ACTION_MAILER_BASE = "@blazetrails/actionmailer#Base";
+const NAMESPACES: Record<string, string> = {
+  activerecord: "ActiveRecord",
+  actionmailer: "ActionMailer",
+};
+const FRAMEWORK_NAMESPACE = /^@blazetrails\/\w+#(?:ActiveRecord|ActionMailer)$/u;
 const STAR = "*";
 
 function readModule(typescript: typeof ts, fileName: string, text: string): Module {
@@ -131,9 +136,12 @@ function parentsOf(
     unresolved: string | undefined,
     seen: Set<string>,
   ): string | undefined => {
-    if (ACTIVE_RECORD.test(specifier)) {
-      if (name === "Base") return ACTIVE_RECORD_BASE;
-      return name === "ActiveRecord" || name === STAR ? ACTIVE_RECORD_NAMESPACE : undefined;
+    const framework = FRAMEWORK.exec(specifier)?.[1];
+    if (framework !== undefined) {
+      if (name === "Base") return `@blazetrails/${framework}#Base`;
+      return name === NAMESPACES[framework] || name === STAR
+        ? `@blazetrails/${framework}#${NAMESPACES[framework]}`
+        : undefined;
     }
     if (specifier.startsWith("@blazetrails/")) return undefined;
     const target = specifier.startsWith(".") ? locate(files, path, specifier) : undefined;
@@ -148,8 +156,8 @@ function parentsOf(
   return (path, [local, member]) => {
     const target = bound(path, local, new Set());
     if (member === undefined || target === undefined) return target;
-    if (target === ACTIVE_RECORD_NAMESPACE)
-      return member === "Base" ? ACTIVE_RECORD_BASE : undefined;
+    if (FRAMEWORK_NAMESPACE.test(target))
+      return member === "Base" ? target.replace(/#.*$/u, "#Base") : undefined;
     if (target.endsWith(`#${STAR}`)) return exported(target.slice(0, -2), member, new Set());
     return `#${member}`;
   };
@@ -162,6 +170,7 @@ export interface ImportWalkerResult {
   modelRegistry: Map<string, string>;
   defaultModels: Set<string>;
   modelFiles: Set<string>;
+  mailerKeys: Set<string>;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -190,7 +199,11 @@ export function collectImportedBaseDescendants(
       if (resolved !== undefined) pending.add([name, resolved, p, top]);
     }
   }
-  const names = new Map([[ACTIVE_RECORD_BASE, ACTIVE_RECORD_BASE]]);
+  const names = new Map([
+    [ACTIVE_RECORD_BASE, ACTIVE_RECORD_BASE],
+    [ACTION_MAILER_BASE, ACTION_MAILER_BASE],
+  ]);
+  const mailerKeys = new Set<string>();
   const superKeys = new Map<string, string>();
   const byName = new Map<string, string>();
   const ambiguous = new Set<string>();
@@ -208,6 +221,11 @@ export function collectImportedBaseDescendants(
       names.set(key, key);
       if (names.has(`#${name}`)) ambiguous.add(`#${name}`);
       else names.set(`#${name}`, key);
+      if (superKey === ACTION_MAILER_BASE || mailerKeys.has(superKey)) {
+        mailerKeys.add(key);
+        grew = true;
+        continue;
+      }
       superKeys.set(key, superKey);
       if (parent.startsWith("#")) byName.set(key, parent);
       if (top) {
@@ -223,5 +241,5 @@ export function collectImportedBaseDescendants(
   for (const [key, parent] of byName) {
     if (ambiguous.has(parent)) superKeys.set(key, ACTIVE_RECORD_BASE);
   }
-  return { superKeys, modelRegistry, defaultModels, modelFiles };
+  return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys };
 }

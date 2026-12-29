@@ -81,7 +81,9 @@ describe("ScaffoldGeneratorTest", () => {
       await t.assertInstanceMethod("edit", content);
 
       await t.assertInstanceMethod("create", content, (m) => {
-        expect(m).toMatch(/this\.productLine = new ProductLine\(this\._productLineParams\(\)\)/);
+        expect(m).toMatch(
+          /this\.productLine = new ProductLine\(\);\n\s*await this\.productLine\.setAttributes\(this\._productLineParams\(\)\)/,
+        );
         expect(m).toMatch(/this\.productLine\.save\(\)/);
       });
 
@@ -184,7 +186,9 @@ describe("ScaffoldGeneratorTest", () => {
       });
 
       await t.assertInstanceMethod("create", content, (m) => {
-        expect(m).toMatch(/this\.productLine = new ProductLine\(this\._productLineParams\(\)\)/);
+        expect(m).toMatch(
+          /this\.productLine = new ProductLine\(\);\n\s*await this\.productLine\.setAttributes\(this\._productLineParams\(\)\)/,
+        );
         expect(m).toMatch(/this\.productLine\.save\(\)/);
         expect(m).toMatch(/this\.productLine\.errors/);
       });
@@ -297,7 +301,9 @@ describe("ScaffoldGeneratorTest", () => {
       await t.assertInstanceMethod("edit", content);
 
       await t.assertInstanceMethod("create", content, (m) => {
-        expect(m).toMatch(/this\.adminRole = new Role\(this\._adminRoleParams\(\)\)/);
+        expect(m).toMatch(
+          /this\.adminRole = new Role\(\);\n\s*await this\.adminRole\.setAttributes\(this\._adminRoleParams\(\)\)/,
+        );
         expect(m).toMatch(/this\.adminRole\.save\(\)/);
       });
 

@@ -47,7 +47,7 @@ describe("ActionMailbox ingress tasks", () => {
   });
 
   async function run(name: string): Promise<number> {
-    const task = await Task.get(`action_mailbox:ingress:${name}`);
+    const task = await Task.get(`action-mailbox:ingress:${name}`);
     try {
       await task.execute();
     } catch (error) {

@@ -1,6 +1,7 @@
 import "../constants.base.generated.js";
 import {
   camelize,
+  classify,
   underscore as _underscore,
   dasherize as _dasherize,
   extractOptionsBang,
@@ -80,6 +81,7 @@ type GroupStatics = {
   sourcePaths: typeof ThorActions.ClassMethods.sourcePaths;
   sourcePathsForSearch: typeof ThorActions.ClassMethods.sourcePathsForSearch;
   prepareForInvocation(name: unknown, value: unknown): unknown;
+  getOptionsFromInvocations: OmitThisParameter<GroupClass["getOptionsFromInvocations"]>;
   fromSuperclass(method: string, defaultValue?: unknown): unknown;
 };
 
@@ -289,6 +291,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
   declare gsubFile: OmitThisParameter<typeof ThorActions.Actions.gsubFile>;
   declare createFile: OmitThisParameter<typeof ThorActions.Actions.createFile>;
   declare appendToFile: OmitThisParameter<typeof ThorActions.Actions.appendToFile>;
+  declare injectIntoClass: OmitThisParameter<typeof ThorActions.Actions.injectIntoClass>;
   declare copyFile: OmitThisParameter<typeof ThorActions.Actions.copyFile>;
   declare run: OmitThisParameter<typeof ThorActions.run>;
   /** @internal */
@@ -426,14 +429,14 @@ export abstract class Base extends (Group as unknown as (abstract new (
     const segments = (rbModName(this) ?? "").split("::");
     while (segments.at(-1) === "") segments.pop();
     const base = segments[0];
-    return base != null ? _underscore(base) : undefined;
+    return base != null ? dasherize(base) : undefined;
   }
 
   static generatorName(): string | undefined {
     const segments = (rbModName(this) ?? "").split("::");
     while (segments.at(-1) === "") segments.pop();
     const generator = segments.at(-1);
-    return generator != null ? _underscore(generator.replace(/Generator$/, "")) : undefined;
+    return generator != null ? dasherize(generator.replace(/Generator$/, "")) : undefined;
   }
 
   static defaultValueForOption(name: string, options: ClassOptionConfig): unknown {
@@ -485,8 +488,8 @@ export abstract class Base extends (Group as unknown as (abstract new (
   }
 
   static async defaultGeneratorRoot(): Promise<string | undefined> {
-    const baseName = dasherize(this.baseName()!);
-    const generatorName = dasherize(this.generatorName()!);
+    const baseName = this.baseName()!;
+    const generatorName = this.generatorName()!;
     const path = File.expandPath(File.join(baseName, generatorName), this.baseRoot());
     if (await File.isExistAsync(path)) return path;
   }
@@ -499,6 +502,18 @@ export abstract class Base extends (Group as unknown as (abstract new (
       >;
     }
     return this._hooks;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  static async getOptionsFromInvocations(
+    ...[groupOptions, ...rest]: Parameters<GroupClass["getOptionsFromInvocations"]>
+  ): Promise<void> {
+    await super.getOptionsFromInvocations(groupOptions, ...rest);
+    for (const [name, options] of Array.from(groupOptions)) {
+      const humanName = name?.includes("-") ? classify(_underscore(name)) : name;
+      groupOptions.delete(name);
+      groupOptions.set(humanName, [...(groupOptions.get(humanName) ?? []), ...options]);
+    }
   }
 
   static async prepareForInvocation(name: string | null, value: unknown): Promise<unknown> {
@@ -569,7 +584,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
 
   /** @internal */
   protected namespacedPath(): string {
-    return (this._namespacedPath ??= this.namespaceDirs().join("/"));
+    return (this._namespacedPath ??= dasherize(this.namespaceDirs().join("/")));
   }
 
   protected isTypeScript(): boolean {

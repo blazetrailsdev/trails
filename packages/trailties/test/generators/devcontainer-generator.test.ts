@@ -1,5 +1,4 @@
 import { Dir } from "@blazetrails/ruby-compat/dir";
-import { File } from "@blazetrails/ruby-compat/file";
 import { sole } from "@blazetrails/activesupport";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -30,9 +29,7 @@ async function testCommonConfig(): Promise<void> {
 }
 
 async function testCommonConfigWithFolder(folderName: string): Promise<void> {
-  const nodeVersion = (
-    await File.readAsync(File.expandPath("../../../../.node-version", import.meta.dirname))
-  ).trim();
+  const nodeVersion = process.env.NODE_VERSION ?? process.versions.node;
   await t.assertFile(".devcontainer/Dockerfile", (dockerfile) => {
     expect(dockerfile).toMatch(new RegExp(`ARG NODE_VERSION=${nodeVersion}`));
     expect(dockerfile).toMatch(/ENV BINDING="0.0.0.0"/);

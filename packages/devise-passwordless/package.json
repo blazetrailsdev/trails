@@ -35,6 +35,7 @@
   },
   "dependencies": {
     "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/date": "workspace:*",
     "@blazetrails/devise": "workspace:*",
@@ -48,6 +49,7 @@
     "@blazetrails/actionmailer": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@types/node": "26.6.12",
     "playwright": "^1.66.1",

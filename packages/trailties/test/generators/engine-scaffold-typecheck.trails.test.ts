@@ -120,6 +120,29 @@ describe("ScaffoldGeneratorEngineTypecheckTest", { timeout: 600_000 }, () => {
     });
   }
 
+  it("does not reach an isolated engine's route helpers from its generated system test, as in Rails", async () => {
+    const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
+    try {
+      await new PluginHelpers().withNewPlugin(`${root}/bukkits`, "--mountable", async () => {
+        await quietly(() =>
+          rbFBackquote(`bin/trails g scaffold product_line title:string --system-tests=true;
+            bin/trails db:migrate`),
+        );
+        const systemTest = "test/system/bukkits/product-lines.test.ts";
+        expect(await File.isExistAsync(systemTest)).toBe(true);
+        const errors =
+          (await rbFBackquote("bin/trails build 2>&1")).match(/^test\/system\/.*$/gm) ?? [];
+        expect(errors.length).toBeGreaterThan(0);
+        for (const error of errors)
+          expect(error).toMatch(
+            /^test\/system\/bukkits\/product-lines\.test\.ts.*Property 'productLines?Url' does not exist/,
+          );
+      });
+    } finally {
+      await FileUtils.rmRfAsync(root);
+    }
+  });
+
   it("reports in the editor what trails build reports inside a --mountable engine", async () => {
     const root = Dir.mktmpdir("bukkits", File.join(TRAILS_FRAMEWORK_ROOT, "tmp"));
     try {

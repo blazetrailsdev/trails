@@ -2,7 +2,7 @@ Description:
     Explain the generator
 
 Example:
-    bin/trails generate <%= this.fileName %> Thing
+    bin/trails generate <%= this.dasherizedFileName() %> Thing
 
     This will create:
         what/will/it/create

@@ -122,6 +122,7 @@ describe("ArInitTest", () => {
       dependencies: {
         "@blazetrails/activerecord": "^1.0.0",
         "@blazetrails/activerecord-cli": "*",
+        "@blazetrails/sqlite3": "*",
         "better-sqlite3": "^13.0.3",
       },
       devDependencies: {

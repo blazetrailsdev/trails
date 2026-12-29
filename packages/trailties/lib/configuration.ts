@@ -1,5 +1,5 @@
 import type { MiddlewareStack } from "@blazetrails/actionpack";
-import { deepDup, isPlainObject } from "@blazetrails/activesupport";
+import { dasherize, deepDup, isPlainObject, underscore } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Hash, hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
@@ -162,7 +162,7 @@ export class Generators {
     let namespace: unknown;
     let configuration: Record<string, unknown> | undefined;
     if (method === "trails" || isPlainObject(args[0])) {
-      namespace = method;
+      namespace = dasherize(underscore(method));
       configuration = args.shift() as Record<string, unknown> | undefined;
     } else {
       namespace = args.shift();

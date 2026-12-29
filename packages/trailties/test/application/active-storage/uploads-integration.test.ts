@@ -47,7 +47,7 @@ describe("ApplicationTests::UploadsIntegrationTest", { timeout: 300_000 }, () =>
   });
 
   it("creating new upload", async () => {
-    await t.trails("active_storage:install");
+    await t.trails("active-storage:install");
 
     await t.trails("generate", "model", "user", "name:string", "avatar:attachment");
     await t.trails("db:migrate");

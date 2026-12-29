@@ -24,6 +24,20 @@ interface Host {
   subjectFor(key: string): unknown;
 }
 
+/** @noRailsEquivalent PERMANENT */
+export interface MailerAssigns {
+  scopeName: string;
+  resource: { email: string; [attribute: string]: unknown };
+  email: string;
+  token: string;
+}
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    "devise/mailer": MailerAssigns;
+  }
+}
+
 export class Helpers {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;

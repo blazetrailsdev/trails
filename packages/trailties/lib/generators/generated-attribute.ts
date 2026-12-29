@@ -154,13 +154,14 @@ export class GeneratedAttribute {
   virtual = (): boolean => this.richText() || this.attachment() || this.attachments();
 
   injectOptions(): string {
-    return Object.entries(this.optionsForMigration())
+    const options = Object.entries(this.optionsForMigration())
       .map(([k, v]) => `, ${k}: ${inspectOption(v)}`)
       .join("");
+    return options === "" ? "" : `, { ${options.slice(2)} }`;
   }
 
   injectIndexOptions(): string {
-    return this.hasUniqIndex() ? ", unique: true" : "";
+    return this.hasUniqIndex() ? ", { unique: true }" : "";
   }
 
   optionsForMigration(): AttrOptions {

@@ -382,8 +382,8 @@ describe("buildViews", () => {
       [
         "export interface TemplateRegistry {}",
         "export type TemplateLocals<T> = T;",
-        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport type ControllerDelegate = never;",
-        "export declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport type ControllerDelegate = never;",
+        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
+        "export declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
       ].join("\n"),
     );
     write(cwd, "app/models/post.ts", 'export class Post { title = ""; }');
@@ -437,7 +437,7 @@ describe("buildViews", () => {
         "export interface TemplateRegistry {}",
         "export type TemplateLocals<T> = T;",
         "export declare class Base { render(...args: unknown[]): string; }",
-        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport type ControllerDelegate = never;",
+        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
       ].join("\n"),
     );
     write(
@@ -501,7 +501,7 @@ describe("buildViews", () => {
       [
         "export interface TemplateRegistry {}",
         "export type TemplateLocals<T> = T;",
-        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport type ControllerDelegate = never;",
+        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
         "export declare class Base {}",
       ].join("\n"),
     );
@@ -532,7 +532,7 @@ describe("buildViews", () => {
       ],
       [
         "actionview",
-        "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport type ControllerDelegate = never;\nexport declare class Base {}",
+        "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;\nexport declare class Base {}",
       ],
       ["actionmailer", "export declare class Base {}"],
     ]) {
@@ -583,7 +583,7 @@ describe("buildViews", () => {
       ],
       [
         "actionview",
-        "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport type ControllerDelegate = never;\nexport declare class Base {}",
+        "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;\nexport declare class Base {}",
       ],
       ["actionmailer", "export declare class Base {}"],
     ]) {
@@ -1000,7 +1000,7 @@ describe("runCli", () => {
       [
         "export interface TemplateRegistry {}",
         "export type TemplateLocals<T> = T;",
-        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport type ControllerDelegate = never;",
+        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
         "export declare class Base { csrfMetaTags(): string; }",
       ].join("\n"),
     );
@@ -1205,7 +1205,7 @@ describe("runCli", () => {
     write(
       cwd,
       "node_modules/@blazetrails/actionview/index.d.ts",
-      "export declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport type ControllerDelegate = never;",
+      "export declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
     );
     write(cwd, "app/models/post.ts", 'export class Post { title = ""; }');
     write(

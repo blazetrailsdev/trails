@@ -5,6 +5,7 @@ import { constantize, include, onLoad, OrderedOptions, TopLevel } from "@blazetr
 import { lookupStore } from "@blazetrails/activesupport/cache";
 import { AbstractController, ActionDispatch } from "@blazetrails/actionpack";
 import type { Base } from "@blazetrails/actionmailer";
+import type { TestHelper } from "@blazetrails/actionmailer/test-helper";
 import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
 import { deprecator } from "@blazetrails/actionmailer/deprecator";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
@@ -32,6 +33,11 @@ declare module "../trailtie/configuration.js" {
   interface Configuration {
     actionMailer: ActionMailerConfig;
   }
+}
+
+declare module "@blazetrails/actionpack/testing" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface IntegrationTest<App> extends Omit<TestHelper, "beforeSetup" | "afterTeardown"> {}
 }
 
 type MailerClass = typeof Base & {

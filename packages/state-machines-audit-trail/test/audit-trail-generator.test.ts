@@ -83,7 +83,7 @@ describe("AuditTrailGeneratorTest", () => {
   it("generator with namespaced model", async () => {
     await t.runGenerator(["SomeModule::Account"]);
 
-    await t.assertFile("app/models/some_module/account-state-transition.ts", (content: string) => {
+    await t.assertFile("app/models/some-module/account-state-transition.ts", (content: string) => {
       expect(content).toMatch(/class AccountStateTransition extends ApplicationRecord/);
     });
 
