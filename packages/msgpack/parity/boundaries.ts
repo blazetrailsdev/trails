@@ -30,8 +30,6 @@ const INTEGER_LIKE = /^(?:0|[1-9]\d*)$/;
 
 const INSTANT_SECONDS = 8_640_000_000_000;
 
-const SYMBOL_HEADER = /A1688[1-9A-F](?:C7..|D[4-8])00/;
-
 const RECURSIVE_TYPES = [3, 4, 5, 6, 7, 8, 10, 11, 12, 14, 17, 18];
 
 const UNSUPPORTED: Partial<Record<Surface, readonly string[]>> = {
@@ -136,18 +134,6 @@ const isWholeFloat = (spec: Spec): boolean =>
 const isAscii = (spec: Spec): boolean => spec.t === "str" && spec.enc === "US-ASCII";
 
 const asUtf8 = (spec: Spec): Spec => (isAscii(spec) ? ({ ...spec, enc: "UTF-8" } as Spec) : spec);
-
-const PROPERTY_TYPES = [
-  "nil",
-  "bool",
-  "int",
-  "float",
-  "str",
-  "bin",
-  "bigdecimal",
-  "message",
-  "sym",
-];
 
 export const BOUNDARIES: Boundary[] = [
   {
@@ -273,22 +259,9 @@ export const BOUNDARIES: Boundary[] = [
     replace: (spec) => (spec.t === "entry" ? { ...spec, expiresAt: float("0.5") } : spec),
   },
   {
-    receipt: "CONVERGEABLE encryption-forbidden-class-messages-match-rails",
-    note: "the header type error has another message",
-    trigger: (spec) =>
-      spec.t === "message" && spec.h.some(([, v]) => !PROPERTY_TYPES.includes(v.t)),
-    replace: (spec) =>
-      spec.t === "message"
-        ? { ...spec, h: spec.h.filter(([, v]) => PROPERTY_TYPES.includes(v.t)) }
-        : spec,
-  },
-  {
     receipt: "CONVERGEABLE encryption-message-header-keys-are-symbols",
-    note: "Properties keys are Symbols in Rails and pack as ext 0; trails packs Strings and reads them",
-    trigger: (spec, surface) =>
-      spec.t === "message"
-        ? spec.h.length > 0 && spec.keys === undefined
-        : surface === "encryption" && spec.t === "packed" && SYMBOL_HEADER.test(spec.bytes),
+    note: "Properties keys are Symbols in Rails and pack as ext 0; trails packs Strings",
+    trigger: (spec) => spec.t === "message" && spec.h.length > 0 && spec.keys === undefined,
     replace: (spec) => (spec.t === "message" ? { ...spec, keys: "sym" } : NIL),
   },
   {

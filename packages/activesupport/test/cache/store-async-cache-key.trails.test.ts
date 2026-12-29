@@ -1,3 +1,4 @@
+import { expandCacheKey } from "../../lib/cache.js";
 import { describe, expect, it } from "vitest";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { MemoryStore } from "../../lib/cache/memory-store.js";
@@ -28,5 +29,14 @@ describe("a cache key with a Symbol", () => {
       expect(await store.read(["kind=draft"] as never)).toBe(1);
       await store.clear();
     }
+  });
+
+  it("is scoped to a Symbol namespace by its name", async () => {
+    const store = new MemoryStore({ namespace: Symbol.for("app") as never });
+    await store.write("foo", 1);
+    await store.write("bar", 2);
+    await store.deleteMatched(/foo/);
+    expect([await store.read("foo"), await store.read("bar")]).toEqual([null, 2]);
+    expect(expandCacheKey("a", Symbol.for("ns") as never)).toMatch(/^ns\/.*a$/);
   });
 });

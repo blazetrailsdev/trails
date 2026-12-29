@@ -16,7 +16,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { InvalidURIError, RFC2396_PARSER, URI } from "@blazetrails/ruby-compat/uri";
 import { include } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { hashDelete } from "@blazetrails/ruby-compat/hash";
+import { hashDelete, Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjAsString, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 
 import { ActionView } from "../namespaces.js";
@@ -505,9 +505,9 @@ export function toFormParams(
     : attribute;
 
   const params: { name: string; value: unknown }[] = [];
-  if (isPlainObject(attribute)) {
-    for (const [key, value] of Object.entries(attribute)) {
-      const prefix = rtest(namespace) ? `${namespace}[${key}]` : key;
+  if (isPlainObject(attribute) || attribute instanceof Hash) {
+    for (const [key, value] of attribute instanceof Hash ? attribute : Object.entries(attribute)) {
+      const prefix = rtest(namespace) ? `${namespace}[${rbObjAsString(key)}]` : rbObjAsString(key);
       params.push(...toFormParams(value, prefix));
     }
   } else if (Array.isArray(attribute)) {

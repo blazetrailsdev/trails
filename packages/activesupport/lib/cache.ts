@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -50,7 +51,7 @@ export function lookupStore(
 }
 
 export function expandCacheKey(key: unknown, namespace?: string | null): string {
-  let expandedCacheKey = namespace != null ? `${namespace}/` : "";
+  let expandedCacheKey = namespace != null ? `${rbObjAsString(namespace)}/` : "";
 
   const prefix = env["TRAILS_CACHE_ID"] ?? env["TRAILS_APP_VERSION"];
   if (prefix != null) {

@@ -1,3 +1,5 @@
+import { Parameters } from "@blazetrails/actionpack";
+import { toFormParams } from "../../lib/helpers/url-helper.js";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect } from "vitest";
 import { CodeGenerator } from "@blazetrails/activesupport";
@@ -186,5 +188,17 @@ describe("a Symbol in a tag attribute", () => {
       '<br disabled="disabled" data-a="1" aria-label="x" />',
     );
     expect(sanitizeToId(Symbol.for("x"))).toBe("x");
+  });
+});
+
+describe("toFormParams", () => {
+  it("names each field of a Hash and of permitted Parameters", () => {
+    const fields = [
+      { name: "a", value: "1" },
+      { name: "b[c]", value: "2" },
+    ];
+    const [a, b, c] = [Symbol.for("a"), Symbol.for("b"), Symbol.for("c")];
+    expect(toFormParams(new Hash().set(a, 1).set(b, new Hash().set(c, 2)))).toEqual(fields);
+    expect(toFormParams(new Parameters({ a: 1, b: { c: 2 } }).permitBang())).toEqual(fields);
   });
 });
