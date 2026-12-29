@@ -13,6 +13,10 @@ import {
   railsComparisonScripts,
   unaccounted,
 } from "../../lib/bump-dry-run/steps.js";
+import {
+  staleArtifactMessage,
+  unreadableArtifactMessage,
+} from "../../lib/api-compare/gate-regen.js";
 import { GATES } from "../../lib/api-compare/post-compare-gates.js";
 
 const CI_YML = path.resolve(
@@ -75,13 +79,14 @@ describe("bump dry-run steps", () => {
 });
 
 describe("commandFailed", () => {
-  const refusal =
-    "\ninlined-from gate: REFUSING to gate — inlined-from-pairs.json predates rails-api.json";
   const findings =
     "\ninlined-from gate: 1 STALE tag(s).\n  - activerecord  base.ts  citation is stale";
 
-  it("fails a gate's refusal although its exit 1 is accepted", () => {
-    expect(commandFailed({ code: 1, out: refusal }, [0, 1])).toBe(true);
+  it("fails a gate's refusal although its exit 1 is accepted", async () => {
+    const pairs = path.join(import.meta.dirname, "no-such-pairs.json");
+    const unreadable = await unreadableArtifactMessage("inlined-from gate", pairs, {});
+    for (const out of [unreadable!, staleArtifactMessage("call-mismatches ratchet", pairs)])
+      expect(commandFailed({ code: 1, out }, [0, 1]), out).toBe(true);
   });
 
   it("passes ordinary findings with an accepted exit 1", () => {
