@@ -72,6 +72,7 @@ import {
   NOT_EXERCISED,
   STEPS,
   TSX,
+  citationPattern,
   commandFailed,
   offLedgerReds,
   parseArgs,
@@ -584,7 +585,7 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
 
   const changedUnder = async (rel: string) =>
     (await numstat(activeRoot, candidateRoot, rel, env)).files.length;
-  const tagRe = `@inlinedFrom [^ ]+ ${source.name}/v[0-9.]+/[^:]+`;
+  const tagRe = citationPattern(source.name);
   const { out: tags } = await sh("git", ["grep", "-h", "-o", "-E", tagRe, "--", "packages"], env);
   const changedLib = new Set<string>();
   for (const pkg of source.packages)

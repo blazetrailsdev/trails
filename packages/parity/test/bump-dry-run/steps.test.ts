@@ -8,6 +8,7 @@ import {
   STEPS,
   ATTRIBUTED_ARTIFACTS,
   LEDGERED_STEPS,
+  citationPattern,
   commandFailed,
   parseArgs,
   railsComparisonScripts,
@@ -79,8 +80,11 @@ describe("bump dry-run steps", () => {
 });
 
 describe("commandFailed", () => {
-  const findings =
-    "\ninlined-from gate: 1 STALE tag(s).\n  - activerecord  base.ts  citation is stale";
+  const findings = [
+    "  activerecord/base.ts Base#constructor: @inlinedFrom ActiveRecord::Core#initialize is out of chain order: Rails runs it before ActiveRecord::Persistence#initialize",
+    "",
+    "inlined-from gate: 1 finding(s). A stale citation is rewritten by `pnpm parity:api:inlined:fix`; every other one is fixed at the tagged member.",
+  ].join("\n");
 
   it("fails a gate's refusal although its exit 1 is accepted", async () => {
     const pairs = path.join(import.meta.dirname, "no-such-pairs.json");
@@ -98,6 +102,16 @@ describe("commandFailed", () => {
     expect(commandFailed({ code: 2, out: "" }, [0, 1])).toBe(true);
     expect(commandFailed({ code: 1, out: "Error: x\n    at main (a.ts:1:1)" }, [0, 1])).toBe(true);
     expect(commandFailed({ code: 0, out: "" })).toBe(false);
+  });
+});
+
+describe("citationPattern", () => {
+  it("finds a source's tags whether or not its refs start with v", () => {
+    const cited = (source: string, tag: string) =>
+      new RegExp(citationPattern(source)).exec(`@inlinedFrom A::B#initialize ${tag}:43-47`)?.[0];
+    expect(cited("pagy", "pagy/43.8.9/gem/lib/pagy/deprecated.rb")).toMatch(/deprecated\.rb$/);
+    expect(cited("rails", "rails/v8.1.4.1/activerecord/lib/a.rb")).toMatch(/lib\/a\.rb$/);
+    expect(cited("devise", "devise_invitable/v3.1.0/lib/a.rb")).toBeUndefined();
   });
 });
 

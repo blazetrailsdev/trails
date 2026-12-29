@@ -26,6 +26,11 @@ export const CITATION_FIX = {
   env: { API_COMPARE_ALLOW_STALE_BUILD: "1" },
 };
 
+/** The extended regexp of an `@inlinedFrom` tag citing `source`, whose refs need not start with `v`. */
+export function citationPattern(source: string): string {
+  return `@inlinedFrom [^ ]+ ${source}/v?[0-9][^/ ]*/[^:]+`;
+}
+
 /**
  * Whether a command failed: its exit is outside `ok`, or it printed a stack
  * trace or a gate's refusal. A gate that refuses its input exits 1, as one
