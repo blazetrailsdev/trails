@@ -4,7 +4,7 @@ import { Association } from "./association.js";
 import { exceptBang, kernelArray } from "@blazetrails/activesupport";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { RecordInvalid } from "../validations.js";
-import { assertAssignedSynchronously, awaitingAssignment } from "@blazetrails/activemodel";
+import { assignSynchronously, awaitingAssignment } from "@blazetrails/activemodel";
 
 declare const preload: unique symbol;
 
@@ -60,7 +60,7 @@ export class SingularAssociation extends Association<Base> {
 
   /** @noRailsEquivalent CONVERGEABLE base-constructor-assigns-associations-through-writer */
   syncWrite(record: Base | null): void {
-    assertAssignedSynchronously(this.replace(record, false), `${this.reflection.name}=`);
+    assignSynchronously(this.owner, `${this.reflection.name}=`, () => this.replace(record, false));
   }
 
   /**

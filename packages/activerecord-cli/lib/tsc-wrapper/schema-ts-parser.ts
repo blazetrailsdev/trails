@@ -277,6 +277,9 @@ function parseStatement(stmt: ts.Statement, sourceFile: ts.SourceFile): SchemaSt
 export function parseSchemaDefinition(source: string, filePath: string): SchemaDefinition | null {
   using retained = ts.tsParser().createSourceFile(filePath, source);
   const { sourceFile } = retained;
+  if (ts.hasParseError(sourceFile)) {
+    throw new SyntaxError(`${filePath} is not valid TypeScript`);
+  }
   const find = (node: ts.Node): SchemaDefinition | undefined => {
     if (
       ts.isCallExpression(node) &&

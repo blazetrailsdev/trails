@@ -6,7 +6,7 @@ import { rbModRemoveConst } from "@blazetrails/ruby-compat/variable";
 import { describe, it, expect, beforeAll } from "vitest";
 import { Nodes, Table as ArelTable } from "@blazetrails/arel";
 import { isPresent, presence } from "@blazetrails/activesupport";
-import { Base } from "../../lib/index.js";
+import { Base, StatementInvalid } from "../../lib/index.js";
 import { merge, SpawnMethods } from "../../lib/relation/spawn-methods.js";
 import { reverseSqlOrder, QueryMethods } from "../../lib/relation/query-methods.js";
 import { Relation } from "../../lib/relation.js";
@@ -993,5 +993,23 @@ describe("Relation#clone own state", () => {
         Object.getOwnPropertyDescriptor(relation, key),
       );
     }
+  });
+});
+
+describe("a relation over a table that does not exist", () => {
+  it("projects the star, and raises for the missing table", async () => {
+    class Missing extends Base {
+      static {
+        this.tableName = "stories_that_do_not_exist";
+        this.ignoredColumns = ["legacy"];
+      }
+    }
+    const name = Missing.quotedTableName();
+    expect(Missing.all().toSql()).toBe(`SELECT ${name}.* FROM ${name}`);
+    const error = await Missing.all()
+      .toArray()
+      .catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(StatementInvalid);
+    expect((error as Error).message).toMatch(/stories_that_do_not_exist/);
   });
 });

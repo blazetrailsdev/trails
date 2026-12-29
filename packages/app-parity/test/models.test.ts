@@ -302,13 +302,16 @@ describe("the model macros of a port", () => {
       this.encrypts("api_key", { deterministic: true });
       this.aliasAttribute("head_line", "title");
       this.attrReadonly("slug");
-      this.acceptsNestedAttributesFor("comments", { rejectIf: "all_blank" });
+      this.acceptsNestedAttributesFor("comments", { rejectIf: "allBlank" });
     } }`);
     expect(port).toContainEqual(["attribute", "score", { castType: "integer", default: 0 }]);
     expect(port).toHaveLength(9);
     const camelized = (rails as [string, string, Record<string, unknown>][]).map(
       ([macro, name, given]) => [snakeToCamel(macro), name, camelizeKeys(untagged(given))],
     );
+    const nested = camelized.find(([macro]) => macro === "acceptsNestedAttributesFor")!;
+    expect(nested[2]).toEqual({ rejectIf: "all_blank" });
+    nested[2] = { rejectIf: "allBlank" };
     expect(camelized).toEqual(port);
   });
 

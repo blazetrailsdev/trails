@@ -232,9 +232,7 @@ class ScaffoldedFile {
     if (typeof value !== "string") return JSON.stringify(value);
     if (/^(message|too(Short|Long)|wrongLength)$/.test(key)) return JSON.stringify(value);
     const isMethod = /^:\w/.test(value) || key === "if" || key === "unless";
-    if (key === "rejectIf") {
-      return JSON.stringify(value === "all_blank" ? value : methodName(value));
-    }
+    if (key === "rejectIf") return JSON.stringify(methodName(value));
     if (isMethod) return JSON.stringify(`:${methodName(value.replace(/^:/, ""))}`);
     return JSON.stringify(codeKeys.includes(key) ? snakeToCamel(value) : value);
   }

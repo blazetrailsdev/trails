@@ -169,7 +169,7 @@ describe("Serialization — trails-only coverage", () => {
     expect({ ...p.serializableHash() }).toEqual({ name: "Bob", greeting: "Hi Bob" });
   });
 
-  it("serializable_hash leaves out a stored value an included module's method shares its name with", () => {
+  it("serializable_hash holds a stored value an included module's method shares its name with", () => {
     class Greets {
       greeting(): string {
         return "Hi";
@@ -190,7 +190,7 @@ describe("Serialization — trails-only coverage", () => {
 
     const p = new Person({ name: "Bob" });
     p._writeAttribute("greeting", "stored");
-    expect({ ...p.serializableHash() }).toEqual({ name: "Bob" });
+    expect({ ...p.serializableHash() }).toEqual({ name: "Bob", greeting: "stored" });
     expect({ ...p.serializableHash({ methods: ["greeting"] }) }).toEqual({
       name: "Bob",
       greeting: "Hi",
@@ -422,7 +422,7 @@ describe("Serialization — trails-only coverage", () => {
       interface Weird extends Attributes, SerializersJSON {}
 
       const w = new Weird({ toJSON: "raw-value", name: "w" });
-      expect(JSON.parse(JSON.stringify(w))).toEqual({ name: "w" });
+      expect(JSON.parse(JSON.stringify(w))).toEqual({ toJSON: "raw-value", name: "w" });
       expect(w.attribute("toJSON")).toBe("raw-value");
     });
 

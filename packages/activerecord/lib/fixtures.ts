@@ -13,6 +13,7 @@ import {
   uuidV5,
 } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { toA } from "@blazetrails/ruby-compat/array";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
 import { File as RubyFile } from "@blazetrails/ruby-compat/file";
@@ -369,7 +370,10 @@ export class FixtureSet {
         if (this.modelClass == null) this.setModelClass(this.defaultFixtureModelClass());
         if (this.ignoredFixtures == null) this.setIgnoredFixtures(fh.ignoredFixtures);
         fh.each(([fixtureName, row]) => {
-          fixtures[String(fixtureName)] = new Fixture(row as FixtureAttrs, this.modelClass);
+          fixtures[String(fixtureName)] = new Fixture(
+            row as FixtureAttrs | Hash<string, unknown>,
+            this.modelClass,
+          );
         });
       });
     });
@@ -404,7 +408,8 @@ export class Fixture {
   fixture!: FixtureAttrs;
 
   /** @inlinedFrom ActiveRecord::Encryption::EncryptedFixtures#initialize rails/v8.1.4.1/activerecord/lib/active_record/encryption/encrypted_fixtures.rb:6-11 */
-  constructor(fixture: FixtureAttrs, modelClass: BaseClass | null) {
+  constructor(fixture: FixtureAttrs | Hash<string, unknown>, modelClass: BaseClass | null) {
+    fixture = Object.fromEntries(toA(fixture) as [string, unknown][]);
     if (isModuleIncluded(new.target, EncryptedFixtures)) {
       const encrypted = this as unknown as EncryptedFixtureHost;
       encrypted.cleanValues = {};

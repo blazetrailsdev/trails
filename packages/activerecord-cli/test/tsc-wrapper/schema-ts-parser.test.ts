@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
+import ts5 from "typescript-5";
 import { parseSchemaDefinition, parseSchemaTs } from "../../lib/tsc-wrapper/schema-ts-parser.js";
+import { withTypeScript } from "../../lib/type-virtualization/ts-ast.js";
 
 const FILE = "db/schema.ts";
 
@@ -307,5 +309,25 @@ describe("parseSchemaDefinition", () => {
 
   it("is null for a file with no define block", () => {
     expect(parseSchemaDefinition("export const x = 1;", FILE)).toBeNull();
+  });
+
+  it.each<[string, typeof parseSchemaDefinition]>([
+    ["TypeScript 7", parseSchemaDefinition],
+    ["TypeScript 5", (...args) => withTypeScript(ts5, () => parseSchemaDefinition(...args))],
+  ])("raises on a schema %s cannot parse instead of answering part of it", (_name, parse) => {
+    const dump = (body: string) => `import { Schema } from "@blazetrails/activerecord";
+await Schema.get(8).define({}, async (ctx) => {
+  await ctx.createTable("users", {}, (t) => {
+    t.integer("role");
+  });
+
+${body}
+});
+`;
+    expect(() => parse(dump("  # Could not dump table"), FILE)).toThrow(
+      new SyntaxError("db/schema.ts is not valid TypeScript"),
+    );
+    expect(() => parse(dump("  await ctx.createTable("), FILE)).toThrow(SyntaxError);
+    expect(parse(dump("// Could not dump table"), FILE)?.statements).toHaveLength(1);
   });
 });

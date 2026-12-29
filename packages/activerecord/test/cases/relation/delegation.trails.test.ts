@@ -4,6 +4,7 @@ import {
   relationClassFor,
   uncacheableMethods,
 } from "../../../lib/relation/delegation.js";
+import { Base } from "../../../lib/index.js";
 import { NotImplementedError } from "../../../lib/errors.js";
 import { Post } from "../../models/post.js";
 import { Comment } from "../../models/comment.js";
@@ -511,5 +512,56 @@ describe("Relation#each with an async block", () => {
       });
     const ids = (await Post.order("id").limit(3).pluck("id")) as unknown[];
     expect(log).toEqual(ids.flatMap((id) => [`start ${id}`, `end ${id}`]));
+  });
+});
+
+describe("a class accessor read through a relation", () => {
+  const answer = () => "answered";
+  class AccessorPost extends Post {
+    static limitSetting = 5;
+    static absent: unknown = null;
+    static get scopedCount(): string {
+      return this.all().toSql();
+    }
+    static get callback() {
+      return answer;
+    }
+    static asMethod(): string {
+      return this.all().toSql();
+    }
+  }
+  const relation = () =>
+    AccessorPost.where({ title: "scoped" }) as unknown as Record<string, unknown> & {
+      asMethod(): string;
+      toSql(): string;
+    };
+
+  it("answers the value of a data property and of a getter, read inside the scope", () => {
+    expect(relation().limitSetting).toBe(5);
+    expect(relation().absent).toBeNull();
+    expect(relation().scopedCount).toBe(relation().toSql());
+  });
+
+  it("raises for an accessor of Base while delegation into it is banned", () => {
+    const read = () =>
+      (AccessorPost.all() as unknown as Record<string, unknown>).timestampedMigrations;
+    Object.defineProperty(Base, "timestampedMigrations", {
+      get: () => true,
+      configurable: true,
+    });
+    DelegateCache.delegateBaseMethods = false;
+    try {
+      expect(read).toThrow(NotImplementedError);
+      DelegateCache.delegateBaseMethods = true;
+      expect(read()).toBe(true);
+    } finally {
+      DelegateCache.delegateBaseMethods = false;
+      Reflect.deleteProperty(Base, "timestampedMigrations");
+    }
+  });
+
+  it("answers a getter's function as its value, and a method as a function in the scope", () => {
+    expect(relation().callback).toBe(answer);
+    expect(relation().asMethod()).toBe(relation().toSql());
   });
 });

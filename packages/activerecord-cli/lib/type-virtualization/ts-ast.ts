@@ -61,6 +61,14 @@ export function tsParser(): Parser {
   return parser ?? tsApi();
 }
 
+/** @noRailsEquivalent PERMANENT */
+export function hasParseError(sourceFile: Ast.SourceFile): boolean {
+  if ("parseDiagnostics" in sourceFile) {
+    return (sourceFile.parseDiagnostics as readonly unknown[]).length > 0;
+  }
+  return (sourceFile.flags & Ast.NodeFlags.ThisNodeOrAnySubNodesHasError) !== 0;
+}
+
 function current() {
   return {
     SyntaxKind,

@@ -299,9 +299,9 @@ describeIfPg("PostgreSQLAdapter", () => {
     it("range schema dump", async () => {
       const output = await dumpTableSchema("postgresql_ranges");
       expect(output).toContain(
-        '# Could not dump table "postgresql_ranges" because of following StandardError',
+        '// Could not dump table "postgresql_ranges" because of following StandardError',
       );
-      expect(output).toContain("#   Unknown type 'floatrange' for column 'float_range'");
+      expect(output).toContain("//   Unknown type 'floatrange' for column 'float_range'");
       expect(output).not.toContain('t.column("float_range"');
       expect(output).not.toContain('t.int4range("int4_range"');
     });

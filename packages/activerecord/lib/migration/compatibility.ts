@@ -155,6 +155,10 @@ export class V7_0 extends V7_1 {
     type: ColumnType,
     options: ColumnOptions & { ifNotExists?: boolean } = {},
   ): Promise<void> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     options = { ...options, _skipValidateOptions: true };
     await super.addColumn(tableName, columnName, type, options);
   }
@@ -175,6 +179,10 @@ export class V7_0 extends V7_1 {
     refName: string,
     options: Parameters<Current["addReference"]>[2] = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     options = { ...options, _skipValidateOptions: true };
     await super.addReference(tableName, refName, options);
   }
@@ -203,6 +211,10 @@ export class V7_0 extends V7_1 {
     newName: string,
     options: Options = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     options = { ...options, _usesLegacyTableName: true, _usesLegacyIndexName: true };
     await super.renameTable(tableName, newName, options);
   }
@@ -213,6 +225,10 @@ export class V7_0 extends V7_1 {
     type: ColumnType,
     options: ColumnOptions = {},
   ): Promise<void> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     options = { ...options, _skipValidateOptions: true };
     const connection = await this.connection;
     if (connection.adapterName === "Mysql2" || connection.adapterName === "Trilogy") {
@@ -285,6 +301,10 @@ export class V6_1 extends V7_0 {
     type: ColumnType,
     options: ColumnOptions & { ifNotExists?: boolean } = {},
   ): Promise<void> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     if (type === "datetime") {
       options = { ...options, precision: rtest(options.precision) ? options.precision : null };
     }
@@ -299,6 +319,10 @@ export class V6_1 extends V7_0 {
     type: ColumnType,
     options: ColumnOptions = {},
   ): Promise<void> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     if (type === "datetime") {
       options = { ...options, precision: rtest(options.precision) ? options.precision : null };
     }
@@ -374,6 +398,10 @@ export class V6_0 extends V6_1 {
     refName: string,
     options: Parameters<Current["addReference"]>[2] = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     if ((await this.connection).adapterName === "SQLite") {
       options = { ...options, type: "integer" };
     }
@@ -431,6 +459,10 @@ export class V5_2 extends V6_0 {
   };
 
   override async addTimestamps(tableName: string, options: ColumnOptions = {}): Promise<void> {
+    if (arguments.length > 2 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 1);
+    }
     options = {
       ...options,
       precision: rtest(options.precision) ? options.precision : null,
@@ -459,6 +491,10 @@ export class V5_1 extends V5_2 {
     type: ColumnType,
     options: ColumnOptions = {},
   ): Promise<void> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     const connection = await this.connection;
     if (connection.adapterName === "PostgreSQL") {
       const { default: _default, null: _null, comment, ...rest } = options as Options;
@@ -571,6 +607,10 @@ export class V5_0 extends V5_1 {
     type: ColumnType,
     options: ColumnOptions & { ifNotExists?: boolean } = {},
   ): Promise<void> {
+    if (arguments.length > 4 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 3, 3);
+    }
     if (type === "primary_key") {
       type = "integer";
       options = { ...options, primaryKey: true };
@@ -585,6 +625,10 @@ export class V5_0 extends V5_1 {
     refName: string,
     options: Parameters<Current["addReference"]>[2] = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     await super.addReference(tableName, refName, { type: "integer", ...options });
   }
 
@@ -634,6 +678,10 @@ export class V4_2 extends V5_0 {
     refName: string,
     options: Parameters<Current["addReference"]>[2] = {},
   ): Promise<void> {
+    if (arguments.length > 3 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 2, 2);
+    }
     options = { ...options, index: options.index ?? false };
     await super.addReference(tableName, refName, options);
   }
@@ -647,6 +695,10 @@ export class V4_2 extends V5_0 {
   }
 
   override async addTimestamps(tableName: string, options: ColumnOptions = {}): Promise<void> {
+    if (arguments.length > 2 || !isPlainObject(options)) {
+      // eslint-disable-next-line prefer-rest-params
+      checkArity(rbScanArgs([...arguments])[0].length, 1, 1);
+    }
     if (options.null == null) options = { ...options, null: true };
     await super.addTimestamps(tableName, options);
   }

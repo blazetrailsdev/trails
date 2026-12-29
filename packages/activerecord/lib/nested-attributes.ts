@@ -52,7 +52,7 @@ export function acceptsNestedAttributesFor(
     "limit",
     "updateOnly",
   );
-  if (options.rejectIf === "all_blank") options.rejectIf = REJECT_ALL_BLANK_PROC;
+  if (options.rejectIf === "allBlank") options.rejectIf = REJECT_ALL_BLANK_PROC;
 
   for (const associationName of attrNames as string[]) {
     const reflection = this._reflectOnAssociation(associationName);

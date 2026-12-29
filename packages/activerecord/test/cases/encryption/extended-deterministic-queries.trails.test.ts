@@ -40,9 +40,7 @@ function buildSerializedBook({
         deterministic: true,
         key: TEST_KEY,
         supportUnencryptedData: false,
-        ...(previousSchemes
-          ? { previousSchemes: [new Scheme({ deterministic: true, key: PREVIOUS_KEY })] }
-          : {}),
+        ...(previousSchemes ? { previous: { deterministic: true, key: PREVIOUS_KEY } } : {}),
       });
       this.serialize("name", { coder });
     }
