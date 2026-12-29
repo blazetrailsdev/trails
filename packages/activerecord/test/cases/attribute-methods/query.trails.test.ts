@@ -115,4 +115,26 @@ describe("QueryTest", () => {
     p.published = false;
     expect(p.hasPublished).toBe(false);
   });
+
+  it.each([
+    ["a", true],
+    ["12", true],
+    ["0", false],
+    ["f", false],
+    ["off", false],
+    ["", false],
+    [" ", false],
+  ])("query attribute reads a binary %j with no type as its text", (text, expected) => {
+    class Post extends Base {
+      get utf8() {
+        return text;
+      }
+      get binary() {
+        return new TextEncoder().encode(text);
+      }
+    }
+    const p = new Post({});
+    expect(p.queryAttribute("utf8")).toBe(expected);
+    expect(p.queryAttribute("binary")).toBe(expected);
+  });
 });

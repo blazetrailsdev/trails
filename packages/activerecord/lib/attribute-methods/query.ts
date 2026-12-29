@@ -1,5 +1,6 @@
 import { included, isBlank } from "@blazetrails/activesupport";
 import { toI } from "@blazetrails/ruby-compat/numeric";
+import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { BooleanType, type ValueType } from "@blazetrails/activemodel";
 import { AttributeMethods } from "../namespaces.js";
 
@@ -59,7 +60,11 @@ export function queryCastAttribute(this: QueryHost, attrName: string, value: unk
   if (value === true) return true;
   if (value === false || value == null) return false;
   if (!this.typeForAttribute(attrName, () => false as unknown as ValueType)) {
-    if (typeof value === "number" || typeof value === "bigint" || !/[^0-9]/.test(String(value))) {
+    if (
+      typeof value === "number" ||
+      typeof value === "bigint" ||
+      !/[^0-9]/.test(value instanceof Uint8Array ? strNew(value) : String(value))
+    ) {
       return toI(value) != 0;
     }
     if (BooleanType.FALSE_VALUES.has(value)) return false;
