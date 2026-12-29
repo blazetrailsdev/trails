@@ -695,7 +695,7 @@ Nokogiri.LIBXML_LOADED_VERSION = "21501";
 
 Nokogiri.PACKAGED_LIBRARIES = true;
 Nokogiri.PRECOMPILED_LIBRARIES = true;
-Nokogiri.LIBXML2_PATCHES = [];
+Nokogiri.LIBXML2_PATCHES = ["0001-Serialize-HTML-attributes-as-libxml2-2.13.patch"];
 
 Nokogiri.LIBXML_ICONV_ENABLED = false;
 Nokogiri.LIBXML_ZLIB_ENABLED = false;
