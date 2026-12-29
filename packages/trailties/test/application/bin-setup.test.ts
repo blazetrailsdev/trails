@@ -77,6 +77,7 @@ describe("ApplicationTests", () => {
 Packages are hard linked from the content-addressable store to the virtual store.
 
 dependencies:
++ @blazetrails/pg
 + pg
 
 devDependencies:
@@ -85,6 +86,7 @@ devDependencies:
 + @types/node
 + eslint
 + eslint-config-prettier
++ globals
 + playwright
 + prettier
 + typescript
