@@ -50,6 +50,7 @@ export class Memoizable {
     );
   }
 
+  /** @inventedArm if — PERMANENT */
   async features(): Promise<Set<string>> {
     if (this.isMemoizing()) {
       return await fetch(
@@ -86,6 +87,7 @@ export class Memoizable {
     return result;
   }
 
+  /** @inventedArm if — PERMANENT */
   async get(feature: AdapterFeature): Promise<GatesHash> {
     if (this.isMemoizing()) {
       return await fetch(
@@ -105,6 +107,7 @@ export class Memoizable {
     }
   }
 
+  /** @inventedArm if — PERMANENT */
   async getMulti(features: readonly AdapterFeature[]): Promise<Record<string, GatesHash>> {
     if (this.isMemoizing()) {
       const expirations = this._expirations;
@@ -136,7 +139,11 @@ export class Memoizable {
     }
   }
 
-  /** @missingRailsCall to_set — PERMANENT */
+  /**
+   * @missingRailsCall to_set — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   async getAll(kwargs: Record<string, unknown> = {}): Promise<FeaturesHash> {
     if (this.isMemoizing()) {
       const response = new Hash<string, GatesHash>((memo, key) =>
@@ -148,9 +155,12 @@ export class Memoizable {
         }
       } else {
         const expirations = this._expirations;
-        eachPair(await this.adapter.getAll(kwargs), (key, value) => response.set(key, value));
+        const getAll = await this.adapter.getAll(kwargs);
+        eachPair(getAll, (key, value) => {
+          response.set(key, value);
+          if (expirations === this._expirations) this.cache[this.keyFor(key)] = value;
+        });
         if (expirations === this._expirations) {
-          for (const [key, value] of response) this.cache[this.keyFor(key)] = value;
           this.cache[this._featuresKey] = new Set(response.keys());
           this.cache[this._getAllKey] = true;
         }

@@ -21,6 +21,7 @@ export class Export extends FlipperExport {
     super({ contents, version, format: "json" });
   }
 
+  /** @inventedArm if — PERMANENT */
   override features(): Record<string, GatesHash> {
     if (this._features) return this._features;
     try {

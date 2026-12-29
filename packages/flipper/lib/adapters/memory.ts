@@ -76,9 +76,11 @@ export class Memory {
   async add(feature: AdapterFeature): Promise<boolean> {
     await this.synchronize(() => {
       this._features = null;
-      if (!hashAref(this._source, feature.key)) {
-        hashAset(this._source, feature.key, this.defaultConfig());
-      }
+      hashAset(
+        this._source,
+        feature.key,
+        hashAref(this._source, feature.key) ?? this.defaultConfig(),
+      );
     });
     return true;
   }
