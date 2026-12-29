@@ -5,17 +5,7 @@ const defaults = {
   defaultTransactionMode: "immediate",
 };
 
-const solid = (env: string) => ({
-  cable: {
-    ...defaults,
-    database: `storage/db/${env}_cable.sqlite3`,
-    migrationsPaths: "db/cable_migrate",
-  },
-  cache: {
-    ...defaults,
-    database: `storage/db/${env}_cache.sqlite3`,
-    migrationsPaths: "db/cache_migrate",
-  },
+const queue = (env: string) => ({
   queue: {
     ...defaults,
     database: `storage/db/${env}_queue.sqlite3`,
@@ -26,12 +16,12 @@ const solid = (env: string) => ({
 export default {
   development: {
     primary: { ...defaults, database: "storage/db/development.sqlite3" },
-    ...solid("development"),
+    ...queue("development"),
   },
   test: { primary: { ...defaults, database: "storage/db/test.sqlite3" } },
   performance: {
     primary: { ...defaults, database: "storage/db/performance.sqlite3" },
-    ...solid("performance"),
+    ...queue("performance"),
   },
   playground: { primary: { adapter: "expo-sqlite", database: "browser.db" } },
   production: {
@@ -39,6 +29,6 @@ export default {
       ...defaults,
       database: "storage/db/production.sqlite3",
     },
-    ...solid("production"),
+    ...queue("production"),
   },
 };

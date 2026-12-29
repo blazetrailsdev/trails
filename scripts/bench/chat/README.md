@@ -182,9 +182,9 @@ signed by trails with `SECRET_KEY_BASE=dummy`, sign Rails in unchanged.
   `examples/chat/config/database.ts` gives trails 10.
 - **Assets**: `rails/build.sh` runs `assets:precompile`, as `examples/chat/build.sh`
   builds trails' assets.
-- **Solid settings** match `examples/chat`'s: `config/queue.yml` is the same
-  file, Solid Cable polls every 0.1 s and keeps messages a day, Solid Cache
-  holds 256 MB.
+- **Solid settings**: `config/queue.yml` is `examples/chat`'s file. Solid Cable polls
+  every 0.1 s and keeps messages a day, and Solid Cache holds 256 MB, the settings
+  `examples/chat` had before its cable and cache moved to Redis.
 - **Gems**: `rails` is pinned to 8.1.4.1, the Solid gems to the versions trails
   ports (solid_queue 1.7.2, solid_cache 1.0.10, solid_cable 3.0.12), and
   propshaft, importmap-rails, turbo-rails and surfguard to the revisions

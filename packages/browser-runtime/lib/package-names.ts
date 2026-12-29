@@ -91,8 +91,6 @@ const CHAT_PACKAGES = [
   "@blazetrails/ruby-compat/uri",
   "@blazetrails/ruby-compat/uri/http",
   "@blazetrails/ruby-compat/zlib",
-  "@blazetrails/solid-cable/engine",
-  "@blazetrails/solid-cache/engine",
   "@blazetrails/solid-queue",
   "@blazetrails/solid-queue/engine",
   "@blazetrails/stimulus/engine",

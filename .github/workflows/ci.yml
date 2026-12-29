@@ -805,6 +805,16 @@ jobs:
     if: fromJSON(needs.plan.outputs.lanes)['chat-system-tests'].run
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    services:
+      redis:
+        image: mirror.gcr.io/library/redis:8.12
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -827,6 +837,11 @@ jobs:
         env:
           CI: "1"
         run: pnpm build:views && pnpm test:system
+      - working-directory: examples/chat
+        env:
+          CI: "1"
+          REDIS_URL: redis://127.0.0.1:6379/0
+        run: pnpm test:redis
 
   virtualized-dx-type-tests:
     name: Virtualized DX Type Tests

@@ -14,6 +14,7 @@ describe("PACKAGE_NAMES", () => {
   });
 
   it.each(Object.entries(STARTERS))("lists what %s imports", async (id, [root]) => {
+    const listed = [...PACKAGE_NAMES[id], ...(DECLARED_ONLY[id] ?? [])];
     const missing = new Set<string>();
     for await (const file of glob("{app,config,db,lib}/**/*.{ts,tse}", { cwd: root })) {
       const text = await readFile(root + file, "utf8");
@@ -25,8 +26,7 @@ describe("PACKAGE_NAMES", () => {
             ([, from, dynamic]) => from ?? dynamic,
           );
       for (const name of found)
-        if (name.startsWith("@blazetrails/") && !PACKAGE_NAMES[id].includes(name))
-          missing.add(name);
+        if (name.startsWith("@blazetrails/") && !listed.includes(name)) missing.add(name);
     }
     expect([...missing]).toEqual([]);
   });
@@ -96,6 +96,10 @@ describe("packageShim", () => {
 });
 
 describe("DECLARED_ONLY", () => {
+  it.each(Object.entries(DECLARED_ONLY))("%s runs none of its names", (id, names) => {
+    expect(names.filter((name) => PACKAGE_NAMES[id].includes(name))).toEqual([]);
+  });
+
   it("lists each package that only the gallery's setup code imports", async () => {
     const providers = `${STARTERS.devise[0]}providers/`;
     const imported = new Set<string>();

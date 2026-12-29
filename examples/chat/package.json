@@ -19,7 +19,8 @@
     "start": "trails server",
     "test": "pnpm build:views && vitest run",
     "typecheck": "pnpm build:views && trails-tsc-views build-autoload && trails-tsc --schema db/schema.ts --noEmit -p tsconfig.json",
-    "test:system": "pnpm build:assets && TRAILS_SYSTEM_TESTS=1 vitest run"
+    "test:system": "pnpm build:assets && TRAILS_SYSTEM_TESTS=1 vitest run",
+    "test:redis": "pnpm build:views && SECRET_KEY_BASE_DUMMY=1 TRAILS_ENV=performance trails vite:build && TRAILS_REDIS_TESTS=1 vitest run"
   },
   "dependencies": {
     "@37signals/lexxy": "0.9.24",
@@ -51,10 +52,9 @@
     "@blazetrails/rack-test": "workspace:*",
     "@blazetrails/rackup": "workspace:*",
     "@blazetrails/rake": "workspace:*",
+    "@blazetrails/redis": "workspace:*",
     "@blazetrails/rqrcode": "workspace:*",
     "@blazetrails/ruby-compat": "workspace:*",
-    "@blazetrails/solid-cable": "workspace:*",
-    "@blazetrails/solid-cache": "workspace:*",
     "@blazetrails/solid-queue": "workspace:*",
     "@blazetrails/sqlite3": "workspace:*",
     "@blazetrails/stimulus": "workspace:*",

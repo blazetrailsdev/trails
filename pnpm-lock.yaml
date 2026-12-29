@@ -285,18 +285,15 @@ importers:
       '@blazetrails/rake':
         specifier: workspace:*
         version: link:../../packages/rake
+      '@blazetrails/redis':
+        specifier: workspace:*
+        version: link:../../packages/redis
       '@blazetrails/rqrcode':
         specifier: workspace:*
         version: link:../../packages/rqrcode
       '@blazetrails/ruby-compat':
         specifier: workspace:*
         version: link:../../packages/ruby-compat
-      '@blazetrails/solid-cable':
-        specifier: workspace:*
-        version: link:../../packages/solid-cable
-      '@blazetrails/solid-cache':
-        specifier: workspace:*
-        version: link:../../packages/solid-cache
       '@blazetrails/solid-queue':
         specifier: workspace:*
         version: link:../../packages/solid-queue
