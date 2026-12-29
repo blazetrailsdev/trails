@@ -16,6 +16,7 @@ git clone --quiet --branch "v$LIBXML2_WASM_VERSION" --depth 1 -c advice.detached
 git -C "$work/src" submodule update --quiet --init --depth 1 libxml2
 test "$(git -C "$work/src" rev-parse HEAD)" = "$LIBXML2_WASM_COMMIT"
 test "$(git -C "$work/src/libxml2" rev-parse HEAD)" = "$LIBXML2_COMMIT"
+for patch in "$here"/patches/*.patch; do git -C "$work/src/libxml2" apply "$patch"; done
 cp "$here/emcc.txt" "$here/exported-functions.txt" "$here/exported-runtime-functions.txt" "$work/src/binding/"
 
 docker run --rm -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -v "$work/src:/src" -w /src "$EMSDK_IMAGE" bash -euc '

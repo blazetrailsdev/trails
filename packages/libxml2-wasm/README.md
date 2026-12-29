@@ -93,3 +93,10 @@ and not as `NULL`.
 
 `wasm/build.sh` rebuilds `wasm/libxml2raw.mjs` from pinned sources in Docker:
 the libxml2-wasm and libxml2 commits, and the emsdk image digest.
+
+It applies the libxml2 patches in `wasm/patches/`, which
+`Nokogiri::LIBXML2_PATCHES` lists:
+
+- `0001-Serialize-HTML-attributes-as-libxml2-2.13.patch`: the HTML serializer
+  writes attributes as libxml2 2.13.9 does, the version nokogiri bundles. 2.14
+  stopped escaping `<` and `>` in `href`, `src`, `action` and `<a name>`.

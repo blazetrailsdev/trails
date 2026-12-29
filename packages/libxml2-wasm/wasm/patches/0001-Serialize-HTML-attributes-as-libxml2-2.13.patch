@@ -1,0 +1,199 @@
+Restore htmlAttrDumpOutput from libxml2 2.13.9 (HTMLtree.c:652), the version
+nokogiri 1.19.7 bundles. libxml2 2.14 stopped escaping "<" and ">" in URI
+attributes, started keeping their leading whitespace, and stopped choosing the
+quote character by the value.
+
+--- a/HTMLtree.c
++++ b/HTMLtree.c
+@@ -692,75 +692,16 @@
+     xmlOutputBufferWrite(buf, 2, ">\n");
+ }
+ 
+-static void
+-htmlSerializeUri(xmlOutputBufferPtr buf, const xmlChar *content) {
+-    const xmlChar *tmp = content;
+-
+-    /*
+-     * See appendix "B.2.1 Non-ASCII characters in URI attribute
+-     * values" in the HTML 4.01 spec. This is also recommended
+-     * by the HTML output method of the XSLT 1.0 spec.
+-     *
+-     * We also escape space and control chars.
+-     */
+-
+-    /* Skip over initial whitespace */
+-    while (IS_WS_HTML(*tmp)) tmp++;
+-    if (tmp > content) {
+-        xmlOutputBufferWrite(buf, tmp - content, (char *) content);
+-        content = tmp;
+-    }
+-
+-    while (1) {
+-        char escbuf[3];
+-        const char *repl;
+-        int replSize;
+-        int c = *tmp;
+-
+-        while ((c > 0x20) && (c < 0x7F) && (c != '"') && (c != '&')) {
+-            tmp += 1;
+-            c = *tmp;
+-        }
+-
+-        if (tmp > content)
+-            xmlOutputBufferWrite(buf, tmp - content, (char *) content);
+-
+-        if ((c <= 0x20) || (c >= 0x7F)) {
+-            static const char hex[16] = {
+-                '0', '1', '2', '3', '4', '5', '6', '7',
+-                '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'
+-            };
+-
+-            if (c == 0)
+-                break;
+-
+-            escbuf[0] = '%';
+-            escbuf[1] = hex[(c >> 4) & 0x0F];
+-            escbuf[2] = hex[c & 0x0F];
+-            repl = escbuf;
+-            replSize = 3;
+-        } else if (c == '"') {
+-            repl = "&quot;";
+-            replSize = 6;
+-        } else {
+-            repl = "&amp;";
+-            replSize = 5;
+-        }
+-
+-        xmlOutputBufferWrite(buf, replSize, repl);
+-        tmp += 1;
+-        content = tmp;
+-    }
+-}
+-
+ /**
+  * Serialize an HTML attribute.
+  *
+  * @param buf  the HTML buffer output
+  * @param cur  the attribute pointer
++ * @param encoding  the encoding string (optional)
+  */
+ static void
+-htmlAttrDumpOutput(xmlOutputBufferPtr buf, xmlAttrPtr cur) {
++htmlAttrDumpOutput(xmlOutputBufferPtr buf, xmlAttrPtr cur,
++                   const char *encoding) {
+     xmlOutputBufferWrite(buf, 1, " ");
+ 
+     if ((cur->ns != NULL) && (cur->ns->prefix != NULL)) {
+@@ -769,51 +710,56 @@
+     }
+     xmlOutputBufferWriteString(buf, (const char *)cur->name);
+ 
+-    /*
+-     * The HTML5 spec requires to always serialize empty attribute
+-     * values as `=""`. We should probably align with HTML5 at some
+-     * point.
+-     */
+     if ((cur->children != NULL) && (!htmlIsBooleanAttr(cur->name))) {
+-        xmlNodePtr child;
+-        int isUri;
++        xmlChar *value;
++        int flags = 0;
+ 
+-        xmlOutputBufferWrite(buf, 2, "=\"");
++        if ((cur->doc != NULL) && (cur->doc->type == XML_HTML_DOCUMENT_NODE))
++            flags |= XML_ESCAPE_HTML;
++        else if (((encoding == NULL) ||
++                  (xmlStrcasecmp(BAD_CAST encoding, BAD_CAST "HTML") == 0)) &&
++                 ((cur->doc == NULL) || (cur->doc->encoding == NULL)))
++            flags |= XML_ESCAPE_NON_ASCII;
++
++        value = xmlNodeListGetStringInternal(cur->children, 1, flags);
++        if (value == NULL) {
++            buf->error = XML_ERR_NO_MEMORY;
++            return;
++        }
+ 
+-        /*
+-         * Special handling of URIs doesn't conform to HTML5 and
+-         * should probably be removed at some point.
+-         */
+-        isUri = (cur->ns == NULL) && (cur->parent != NULL) &&
+-                (cur->parent->ns == NULL) &&
+-                ((!xmlStrcasecmp(cur->name, BAD_CAST "href")) ||
+-                 (!xmlStrcasecmp(cur->name, BAD_CAST "action")) ||
+-                 (!xmlStrcasecmp(cur->name, BAD_CAST "src")) ||
+-                 ((!xmlStrcasecmp(cur->name, BAD_CAST "name")) &&
+-                  (!xmlStrcasecmp(cur->parent->name, BAD_CAST "a"))));
+-
+-        for (child = cur->children; child != NULL; child = child->next) {
+-            if (child->type == XML_TEXT_NODE) {
+-                const xmlChar *content = child->content;
++        xmlOutputBufferWrite(buf, 1, "=");
++        if ((cur->ns == NULL) && (cur->parent != NULL) &&
++            (cur->parent->ns == NULL) &&
++            ((!xmlStrcasecmp(cur->name, BAD_CAST "href")) ||
++             (!xmlStrcasecmp(cur->name, BAD_CAST "action")) ||
++             (!xmlStrcasecmp(cur->name, BAD_CAST "src")) ||
++             ((!xmlStrcasecmp(cur->name, BAD_CAST "name")) &&
++              (!xmlStrcasecmp(cur->parent->name, BAD_CAST "a"))))) {
++            xmlChar *escaped;
++            xmlChar *tmp = value;
+ 
+-                if (content == NULL)
+-                    continue;
++            while (IS_BLANK_CH(*tmp)) tmp++;
+ 
+-                if (isUri) {
+-                    htmlSerializeUri(buf, content);
+-                } else {
+-                    xmlSerializeText(buf, content, SIZE_MAX,
+-                                     XML_ESCAPE_HTML | XML_ESCAPE_ATTR);
+-                }
+-            } else if (child->type == XML_ENTITY_REF_NODE) {
+-                /* TODO: We should probably expand entity refs */
+-                xmlOutputBufferWrite(buf, 1, "&");
+-                xmlOutputBufferWriteString(buf, (char *) child->name);
+-                xmlOutputBufferWrite(buf, 1, ";");
++            /*
++             * Angle brackets are technically illegal in URIs, but they're
++             * used in server side includes, for example. Curly brackets
++             * are illegal as well and often used in templates.
++             * Don't escape non-whitespace, printable ASCII chars for
++             * improved interoperability. Only escape space, control
++             * and non-ASCII chars.
++             */
++            escaped = xmlURIEscapeStr(tmp,
++                    BAD_CAST "\"#$%&+,/:;<=>?@[\\]^`{|}");
++            if (escaped != NULL) {
++                xmlOutputBufferWriteQuotedString(buf, escaped);
++                xmlFree(escaped);
++            } else {
++                buf->error = XML_ERR_NO_MEMORY;
+             }
++        } else {
++            xmlOutputBufferWriteQuotedString(buf, value);
+         }
+-
+-        xmlOutputBufferWrite(buf, 1, "\"");
++        xmlFree(value);
+     }
+ }
+ 
+@@ -928,7 +874,7 @@
+             attr = cur->properties;
+             while (attr != NULL) {
+                 if ((!isMeta) || (attr != menc.attr)) {
+-                    htmlAttrDumpOutput(buf, attr);
++                    htmlAttrDumpOutput(buf, attr, encoding);
+                 } else {
+                     xmlOutputBufferWrite(buf, 1, " ");
+                     xmlOutputBufferWriteString(buf, (char *) attr->name);
+@@ -1008,7 +954,7 @@
+         }
+ 
+         case XML_ATTRIBUTE_NODE:
+-            htmlAttrDumpOutput(buf, (xmlAttrPtr) cur);
++            htmlAttrDumpOutput(buf, (xmlAttrPtr) cur, encoding);
+             break;
+ 
+         case HTML_TEXT_NODE:

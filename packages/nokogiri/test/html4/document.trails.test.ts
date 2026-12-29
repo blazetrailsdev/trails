@@ -19,6 +19,21 @@ describe("HTML4::Document", () => {
 });
 
 describe("Nokogiri::HTML4::Document (trails)", () => {
+  it.each([
+    [`<a href='  <!--" x>-->y'>f</a>`, `<a href='&lt;!--"%20x&gt;--&gt;y'>f</a>`],
+    [`<a name="q u'&quot;">f</a>`, `<a name="q%20u'&quot;">f</a>`],
+    [`<div name='a"b&amp;c<d>'>f</div>`, `<div name='a"b&amp;c&lt;d&gt;'>f</div>`],
+    [`<div name="a'b&quot;c">f</div>`, `<div name="a'b&quot;c">f</div>`],
+  ])("serializes the attribute in %s as libxml2 2.13 does", (html, expected) => {
+    expect(HTML4.fragment(html).toHtml()).toBe(expected);
+  });
+
+  it("writes a non-ASCII attribute of an XML document by the document's encoding", () => {
+    const doc = XML.Document.parse("<a href='é' title='é'/>");
+    expect(doc.root!.toHtml()).toBe('<a href="&#xE9;" title="&#xE9;"></a>');
+    expect(doc.root!.toHtml({ encoding: "UTF-8" })).toBe('<a href="%C3%A9" title="é"></a>');
+  });
+
   it("is an HTML document between XML::Document and HTML5::Document", () => {
     const doc = new HTML4.Document("http://example.com/x.dtd", "-//X//DTD X//EN");
     expect(doc).toBeInstanceOf(XML.Document);
