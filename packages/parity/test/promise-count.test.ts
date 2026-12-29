@@ -1,6 +1,7 @@
 import parityConfig from "../../../parity.config.js";
 import { isCounts, readPackageMarks } from "../lib/api-compare/baseline-json.js";
 import { execFile } from "child_process";
+import { ESLint } from "eslint";
 import * as fs from "fs/promises";
 import * as os from "os";
 import * as path from "path";
@@ -25,6 +26,7 @@ import {
   tally,
   tightened,
 } from "../lib/promise-count.js";
+import { ROOT_DIR } from "../lib/root.js";
 
 const [FLOAT, CTOR, SWALLOW, MAYBE, MISUSED] = RULES;
 
@@ -121,6 +123,21 @@ describe("promise-count gate", () => {
     expect(mark[RULES[0]]).toEqual({ a: 2 });
     expect(mark[RULES[2]]).toEqual({});
     expect(packageMajor(mark)).toEqual({ a: { [RULES[0]]: 2 }, b: { [RULES[1]]: 1 } });
+  });
+
+  it("lints a package's parity files outside the project service, which holds them in parity's program alone", async () => {
+    const eslint = new ESLint({ cwd: ROOT_DIR });
+    const parserOptions = async (file: string) =>
+      (await eslint.calculateConfigForFile(path.join(ROOT_DIR, file))).languageOptions
+        .parserOptions;
+    for (const file of ["parity.config.ts", "parity/assertion-receipts.ts"])
+      expect(await parserOptions(`packages/activerecord/${file}`)).toMatchObject({
+        projectService: false,
+        project: "eslint/tsconfig.parity-config.json",
+      });
+    expect(await parserOptions("packages/activerecord/lib/base.ts")).toMatchObject({
+      projectService: true,
+    });
   });
 
   it("is scoped only when no argument picks the packages", () => {

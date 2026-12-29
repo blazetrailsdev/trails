@@ -1420,6 +1420,17 @@ export default defineConfig(
     },
   },
 
+  // ── parity configs: a program of their own ──
+  // Of the projects the root tsconfig references, only packages/parity's holds
+  // these files, so the project service builds its 3,000-file program to lint a
+  // package's one parity.config.ts. This one holds about 250.
+  {
+    files: ["packages/*/parity.config.ts", "packages/*/parity/*.ts"],
+    languageOptions: {
+      parserOptions: { projectService: false, project: "eslint/tsconfig.parity-config.json" },
+    },
+  },
+
   // ── dropped-Promise guards (RFC 0063, widened by RFC 0234) ──
   // Both rules need type info, supplied by the projectService block above,
   // which covers every `**/*.ts`.
