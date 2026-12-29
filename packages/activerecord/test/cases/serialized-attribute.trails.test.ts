@@ -123,6 +123,20 @@ describe("SerializedAttributeTest with an async coder", () => {
     expect(bySql.content).toEqual(new Loaded("hello"));
   });
 
+  it("walks a preloaded graph once per visited set and resolves every record in it", async () => {
+    const topic = await createTopicWithReply();
+    const [found] = await AsyncCoderTopic.where({ id: topic.id }).includes({ replies: "parent" });
+    const [reply] = found.association("replies").target as AsyncCoderTopic[];
+    expect(found.content).toEqual(new Loaded("parent"));
+    expect(reply.content).toEqual(new Loaded("reply"));
+
+    const seen = new Set<object>();
+    await loadSerializedAttributes(found, seen);
+    expect(seen.has(reply)).toBe(true);
+    expect(loadSerializedAttributes(reply, seen)).toBeUndefined();
+    expect(loadSerializedAttributes(found, seen)).toBeUndefined();
+  });
+
   it("surfaces a rejection from the coder's load at the awaited find", async () => {
     const topic = new AsyncCoderTopic();
     topic.content = new Loaded("boom");
