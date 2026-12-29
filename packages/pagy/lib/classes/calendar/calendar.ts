@@ -53,6 +53,7 @@ export class Calendar {
   /** @internal */
   declare _offsetKeys: [string | null | undefined, string];
 
+  /** @missingRailsRaise RailsI18nLoadError — PERMANENT */
   static async localizeWithTrailsI18nGem(...locales: string[]): Promise<void> {
     const I18n = TopLevel.I18n!;
     prepend(Calendar.Unit, {

@@ -49,7 +49,10 @@ export class TwoFactorBackupable {
     return codes;
   }
 
-  /** @missingRailsName class — PERMANENT */
+  /**
+   * @missingRailsName class — PERMANENT
+   * @missingRailsRaise TypeError — PERMANENT
+   */
   async invalidateOtpBackupCodeBang(
     this: TwoFactorBackupableRecord,
     code: string | null,

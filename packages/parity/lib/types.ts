@@ -286,6 +286,9 @@ export interface MethodInfo {
   /** TS-side only: the skeleton tokens this declaration receipts as arms or
    *  calls its body adds to Rails', via `@inventedArm`. */
   inventedArms?: string[];
+  /** TS-side only: the error classes this declaration receipts as raises its
+   *  body makes differently from Rails', via `@missingRailsRaise`. */
+  missingRailsRaises?: string[];
   /** TS-side only (RFC 0188, RFC 0197): the Ruby bodies a constructor or
    *  method names as inlined into it, via `@inlinedFrom`, in written order. */
   inlinedFrom?: InlinedFrom[];

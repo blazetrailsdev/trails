@@ -40,6 +40,7 @@ export class AuthCramMD5 extends Authenticator {
     return buf;
   }
 
+  /** @missingRailsRaise RuntimeError — PERMANENT */
   get digestClass(): typeof Digest {
     return (this._digestClass ??= Digest);
   }

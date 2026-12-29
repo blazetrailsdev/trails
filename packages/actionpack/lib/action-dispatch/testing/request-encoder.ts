@@ -52,7 +52,7 @@ export class RequestEncoder {
     if (!mime) {
       throw new ArgumentError(
         `Can't register a request encoder for unregistered MIME Type: ${mimeName}. ` +
-          `See \`MimeType.register\`.`,
+          `See \`Mime::Type.register\`.`,
       );
     }
     this._mime = mime;

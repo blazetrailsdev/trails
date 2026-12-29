@@ -18,6 +18,7 @@ import {
   type CallSkeleton,
   type UnpairedWriter,
 } from "../../lib/api-compare/compare.js";
+import { staleReceipts } from "../../lib/api-compare/lint-raise-messages.js";
 
 const PKG = "activemodel";
 
@@ -44,13 +45,18 @@ function compare(
   rubyMethods: MethodInfo[],
   tsMethods: MethodInfo[],
   sibling?: { ruby: MethodInfo[]; ts?: MethodInfo[] },
+  rubySingleton: MethodInfo[] = [],
 ) {
+  const fileModule = rubySingleton.length > 0;
   const write = (name: string, packages: unknown) =>
     fs.writeFileSync(path.join(output.dir, name), JSON.stringify({ packages }));
   write("rails-api.json", {
     [PKG]: {
       classes: {
-        "ActiveModel::Naming": entity("ActiveModel::Naming", "naming.rb", rubyMethods),
+        "ActiveModel::Naming": {
+          ...entity("ActiveModel::Naming", "naming.rb", rubyMethods),
+          classMethods: rubySingleton,
+        },
         ...(sibling && {
           "ActiveModel::Pool": entity("ActiveModel::Pool", "naming.rb", sibling.ruby),
         }),
@@ -58,14 +64,12 @@ function compare(
       modules: {},
     },
   });
+  const tsPlaced = tsMethods.map((m, i) => ({ ...m, file: "naming.ts", line: 3 + i * 5 }));
+  const naming = entity("Naming", "naming.ts", tsPlaced);
   write("ts-api.json", {
     [PKG]: {
       classes: {
-        Naming: entity(
-          "Naming",
-          "naming.ts",
-          tsMethods.map((m, i) => ({ ...m, file: "naming.ts", line: 3 + i * 5 })),
-        ),
+        ...(!fileModule && { Naming: naming }),
         ...(sibling?.ts && {
           Pool: entity(
             "Pool",
@@ -74,7 +78,8 @@ function compare(
           ),
         }),
       },
-      modules: {},
+      modules: fileModule ? { "naming.ts:Naming": { ...naming, synthesizedFileModule: true } } : {},
+      ...(fileModule && { fileFunctions: { "naming.ts": tsPlaced } }),
     },
   });
   main();
@@ -86,6 +91,7 @@ function compare(
       skeletons: CallSkeleton[];
       unpairedWriters: UnpairedWriter[];
       uncomparedArmTags: unknown[];
+      uncomparedRaiseTags: unknown[];
     };
   return { calls: read("call-mismatches.json"), arms: read("call-skeletons.json") };
 }
@@ -149,6 +155,7 @@ describe("compare.ts --calls over a get/set pair", () => {
         missingRailsCalls: ["register"],
         missingRailsCallReasons: { register: "PERMANENT" },
         inventedArms: ["if"],
+        missingRailsRaises: ["KeyError", "KeyError"],
       }),
       REGISTER,
     ]);
@@ -156,7 +163,39 @@ describe("compare.ts --calls over a get/set pair", () => {
     expect(calls.suppressed).toMatchObject([{ tsName: "owner", tsWriter: true, call: "register" }]);
     expect(calls.staleTags).toEqual([]);
     expect(arms.uncomparedArmTags).toEqual([]);
-    expect(arms.skeletons.find((s) => s.rubyName === "owner=")?.inventedArms).toEqual(["if"]);
+    expect(arms.uncomparedRaiseTags).toEqual([]);
+    expect(arms.skeletons.find((s) => s.rubyName === "owner=")).toMatchObject({
+      inventedArms: ["if"],
+      missingRailsRaises: ["KeyError", "KeyError"],
+      raiseReceiptSite: "naming.ts:8",
+    });
+  });
+
+  it("lists a raise receipt on a declaration it compares with nothing", () => {
+    const { arms } = compare(RUBY, [
+      GETTER,
+      setter({}),
+      REGISTER,
+      method("unported", { missingRailsRaises: ["KeyError"] }),
+    ]);
+    expect(arms.uncomparedRaiseTags).toMatchObject([{ tsName: "unported", call: "KeyError" }]);
+  });
+
+  it("gives a file function's owned and unowned pairs one receipt site", () => {
+    const raised = ["throw:KeyError", 'msg:KeyError:["a"]'];
+    const { arms } = compare(
+      [method("lookup")],
+      [method("lookup", { missingRailsRaises: ["KeyError"] })],
+      undefined,
+      [method("lookup", { skeleton: raised })],
+    );
+    const rows = arms.skeletons.map((s) => ({ ...s, package: PKG }));
+    expect(new Set(rows.map((r) => r.tsOwner ?? ""))).toEqual(new Set(["Naming", ""]));
+    expect(rows.map((r) => r.raiseReceiptSite)).toEqual(["naming.ts:3", "naming.ts:3"]);
+    expect(staleReceipts(rows)).toEqual([]);
+    expect(staleReceipts(rows.filter((r) => r.ruby.length === 0))).toEqual([
+      "activemodel/naming.ts:3 lookup: KeyError",
+    ]);
   });
 
   it("splices the getter a setter reads into both sides", () => {
