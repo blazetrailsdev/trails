@@ -3800,7 +3800,7 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       '@types/node':
-        specifier: '>=26'
+        specifier: ^26.0.0
         version: 26.6.12
       '@types/pg':
         specifier: ^8.18.0
@@ -4414,7 +4414,7 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
       '@types/node':
-        specifier: '>=26'
+        specifier: ^26.0.0
         version: 26.6.12
       better-sqlite3:
         specifier: ^13.0.3

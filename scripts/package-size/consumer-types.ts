@@ -141,7 +141,7 @@ const NODE_TYPES = "@types/node";
 const TYPE_ROOTS = path.join(REPO_ROOT, "packages/activerecord/node_modules/@types");
 
 /** The one range every package that needs `@types/node` declares. */
-export const NODE_TYPES_RANGE = ">=26";
+export const NODE_TYPES_RANGE = "^26.0.0";
 
 /** The names `@types/node` declares globally and no `lib` of {@link LIBS} does. */
 export const nodeGlobals = memo((): ReadonlySet<string> => {

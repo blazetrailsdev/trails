@@ -54,7 +54,7 @@
     "node": ">=26"
   },
   "peerDependencies": {
-    "@types/node": ">=26"
+    "@types/node": "^26.0.0"
   },
   "peerDependenciesMeta": {
     "@types/node": {

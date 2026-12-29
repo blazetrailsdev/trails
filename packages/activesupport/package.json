@@ -338,7 +338,7 @@
     "@blazetrails/nokogiri": "workspace:*",
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/redis": "workspace:*",
-    "@types/node": ">=26",
+    "@types/node": "^26.0.0",
     "vitest": "^5.0.0"
   },
   "peerDependenciesMeta": {

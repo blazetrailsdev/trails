@@ -667,7 +667,7 @@ CI's Build & Type Check job runs these on the build, so run `pnpm build` first.
   every other package. It also fails when that file, or one it imports, names a module the
   `package.json` does not declare or a path outside the package. It prints the exports it
   does not check. A package whose declarations name a Node builtin module, or a global only
-  Node has such as `Buffer`, declares `"@types/node": ">=26"` as an optional peer, and no
+  Node has such as `Buffer`, declares `"@types/node": "^26.0.0"` as an optional peer, and no
   other package does. Fix the declaration, or declare the module: a dependency where
   the package needs it, an optional peer where only its types or one entry point do.
 - `pnpm tsx scripts/boot-graph/measure.mts` fails when the example app loads more

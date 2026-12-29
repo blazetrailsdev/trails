@@ -59,7 +59,7 @@
     }
   ],
   "peerDependencies": {
-    "@types/node": ">=26",
+    "@types/node": "^26.0.0",
     "better-sqlite3": "^13.0.3",
     "expo-sqlite": "^58.0.0",
     "libsql": "^0.5.29"

@@ -42,7 +42,7 @@
     "@blazetrails/rack": "workspace:*",
     "@blazetrails/rack-session": "workspace:*",
     "@opentelemetry/api": "^1.9.0",
-    "@types/node": ">=26"
+    "@types/node": "^26.0.0"
   },
   "peerDependenciesMeta": {
     "@blazetrails/connection-pool": {
