@@ -43,6 +43,13 @@ describe("ActionController::Live::Response", () => {
 });
 
 describe("SSE#write", () => {
+  it("writes a Symbol option by its name", async () => {
+    const writes: string[] = [];
+    const sse = new SSE({ write: (s) => writes.push(s), close() {} });
+    await sse.write("x", { event: Symbol.for("update") as never });
+    expect(writes).toEqual(["event: update\ndata: x\n\n"]);
+  });
+
   it("encodes a Symbol by its name", async () => {
     const writes: string[] = [];
     const sse = new SSE({ write: (s) => writes.push(s), close() {} });

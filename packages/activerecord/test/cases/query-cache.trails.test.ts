@@ -239,6 +239,24 @@ describe("select_all async arm on a cache miss (trails)", () => {
   });
 });
 
+describe("the query cache key", () => {
+  it("tells apart each Symbol, String and nil a query binds", async () => {
+    const queryCache = new Store(null, null);
+    queryCache.enabled = true;
+    const run = vi.fn((_sql: string, _name: unknown, binds: unknown[]) =>
+      Promise.resolve(new Result(["title"], [binds])),
+    );
+    const props = { _queryCache: queryCache, cacheNotificationInfoResult: () => ({}) };
+    const host = overSuper(props, run);
+    const values = [Symbol.for("c"), Symbol.for("d"), null, "c", ":c"];
+    for (const value of [...values, ...values]) {
+      const result = (await host.selectAll("SELECT ?", null, [value])) as Result;
+      expect(result.rows).toEqual([[value]]);
+    }
+    expect(run).toHaveBeenCalledTimes(values.length);
+  });
+});
+
 describe("QueryCache.included wires the including adapter class", () => {
   it("wraps the dirtying methods on the class itself", () => {
     const proto = AbstractAdapter.prototype as unknown as Record<string, unknown>;

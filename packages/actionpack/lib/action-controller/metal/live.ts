@@ -206,7 +206,7 @@ export class SSE {
     for (const optionName of SSE.PERMITTED_OPTIONS) {
       const optionValue = currentOptions[optionName];
       if (optionValue != null && optionValue !== false) {
-        event += `${optionName}: ${optionValue}\n`;
+        event += `${optionName}: ${rbObjAsString(optionValue)}\n`;
       }
     }
 
