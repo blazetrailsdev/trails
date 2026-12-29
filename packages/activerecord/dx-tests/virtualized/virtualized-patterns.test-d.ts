@@ -104,6 +104,10 @@ class UiAction extends Base {
     return (this as unknown as typeof UiAction).ofKind(kind) as unknown as Relation<M>;
   }
 
+  static recent<T extends typeof UiAction>(this: T): Relation<InstanceType<T>> {
+    return this.order({ id: "desc" }) as unknown as Relation<InstanceType<T>>;
+  }
+
   static blueprint<M extends UiAction>(this: { prototype: M }): M {
     return this.prototype;
   }
@@ -407,6 +411,8 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(Archive.where({ id: 1 }).sorted().explained()).toEqualTypeOf<Relation<Archive>>();
     expectTypeOf(Archive.all().keyed("kind")).toEqualTypeOf<[Archive, "kind"]>();
     expectTypeOf(Archive.all().built("click")).toEqualTypeOf<Relation<Archive>>();
+    expectTypeOf(Archive.all().recent()).toEqualTypeOf<Relation<Archive>>();
+    expectTypeOf(Post.all().recent(7)).toEqualTypeOf<Relation<Post>>();
     expectTypeOf(Archive.all().blueprint()).toExtend<Archive>();
     expectTypeOf(Archive.all().either()).toEqualTypeOf<Archive>();
     expectTypeOf(Archive.all().either("a")).toEqualTypeOf<string>();

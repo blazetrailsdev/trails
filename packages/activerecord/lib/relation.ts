@@ -2113,8 +2113,14 @@ export type RelationMethodName =
   | "valuesForQueries"
   | "whereValuesHash";
 
-export interface Relation<T extends M, G extends boolean = false, M extends Base = T>
-  extends RelationScopes<T>, Omit<RelationClassMethods, RelationMethodName> {
+type RelationDelegates<T extends Base> = RelationScopes<T> &
+  Omit<RelationClassMethods, RelationMethodName>;
+
+export interface Relation<
+  T extends M,
+  G extends boolean = false,
+  M extends Base = T,
+> extends RelationDelegates<T> {
   isNullRelation(): boolean;
   then<TResult1 = T[], TResult2 = never>(
     onfulfilled?: ((value: T[]) => TResult1 | PromiseLike<TResult1>) | null,
