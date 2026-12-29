@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { b } from "../../lib/string/b.js";
+import { bytes } from "../../lib/string/bytes.js";
 import { forceEncoding } from "../../lib/string/force-encoding.js";
 import { Encoding } from "../../lib/encoding.js";
 import { EncodingError } from "../../lib/encoding-error.js";
@@ -35,6 +36,17 @@ describe("b", () => {
 
   it("answers a surrogate-carried invalid byte as that byte", () => {
     expect(b("\udcff\udcd8\udcff")).toEqual(new Uint8Array([0xff, 0xd8, 0xff]));
+  });
+
+  it("encodes every sequence length around an invalid byte", () => {
+    expect(b("a\udcffé€😀")).toEqual(
+      new Uint8Array([0x61, 0xff, 0xc3, 0xa9, 0xe2, 0x82, 0xac, 0xf0, 0x9f, 0x98, 0x80]),
+    );
+  });
+
+  it("agrees with bytes on any other lone surrogate", () => {
+    for (const str of ["\ud83d", "\ud83da", "\ud83d\ud83d\ude00", "\ude00\udc80", "\udc7f\udd00"])
+      expect(b(str)).toEqual(Uint8Array.from(bytes(str)));
   });
 });
 

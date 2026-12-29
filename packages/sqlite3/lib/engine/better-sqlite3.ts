@@ -94,6 +94,7 @@ interface Pool {
   version: number | null;
   current: boolean;
   versionStmt: BetterSqlite3.Statement | null;
+  attached: boolean | null;
 }
 
 /** @perf 5x — PERMANENT */
@@ -121,6 +122,7 @@ function poolClear(pool: Pool): void {
   pool.generation += 1;
   pool.version = null;
   pool.current = false;
+  pool.attached = null;
 }
 
 /**
@@ -171,15 +173,20 @@ function poolVerify(raw: BetterSqlite3.Database, pool: Pool, entry: Prepared): v
     pool.current = false;
   }
   if (version !== null && version === pool.version && entry.generation === pool.generation) {
-    if (!entry.pooled) entry.columns = null;
+    if (!entry.pooled) {
+      entry.columns = null;
+      entry.pooled = true;
+    }
     pool.current = true;
     entry.verified = true;
     return;
   }
   entry.columns = null;
   if (version === pool.version) return;
+  const current = entry.generation === pool.generation;
   poolClear(pool);
   pool.version = version;
+  if (current && !entry.pooled && version !== null) entry.generation = pool.generation;
 }
 
 /**
@@ -187,6 +194,8 @@ function poolVerify(raw: BetterSqlite3.Database, pool: Pool, entry: Prepared): v
  * @perf 5x — PERMANENT
  */
 function columnSource(
+  raw: BetterSqlite3.Database,
+  pool: Pool,
   sql: string,
   columns: BetterSqlite3.ColumnDefinition[],
 ): "main" | "text" | null {
@@ -198,13 +207,26 @@ function columnSource(
   }
   if (main === columns.length) return "main";
   const star = sql.replace(/\/\*(?:[^*]|\*(?!\/))*\*\//g, "").replace(/\bcount\(\s*\*\s*\)/gi, "");
-  if (star.includes("*")) return null;
+  if (star.includes("*")) return main !== 0 && !attached(raw, pool) ? "main" : null;
   const source = main !== 0 ? "main" : "text";
   if (!/\bfrom\b/i.test(sql) || LITERAL_SELECT.test(sql)) return source;
   const fixed = ({ name, database }: BetterSqlite3.ColumnDefinition) =>
     database !== null ||
     (/^\w+\(/.test(name) && !['"', "`", "["].some((quote) => sql.includes(quote + name)));
-  return columns.every(fixed) ? source : null;
+  if (columns.every(fixed)) return source;
+  return main !== 0 && !attached(raw, pool) ? "main" : null;
+}
+
+/**
+ * @internal
+ * @perf 20us — PERMANENT
+ */
+function attached(raw: BetterSqlite3.Database, pool: Pool): boolean {
+  if (pool.attached === null) {
+    const list = raw.prepare("PRAGMA database_list").all() as { name: string }[];
+    pool.attached = list.some(({ name }) => name !== "main" && name !== "temp");
+  }
+  return pool.attached;
 }
 
 /**
@@ -264,7 +286,7 @@ function prepareStatement(
   const columns = (): BetterSqlite3.ColumnDefinition[] => {
     if (entry.columns === null) {
       entry.columns = stmt.columns();
-      entry.source = columnSource(sql, entry.columns);
+      entry.source = columnSource(raw, pool, sql, entry.columns);
     }
     return entry.columns;
   };
@@ -402,6 +424,7 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
     version: null,
     current: false,
     versionStmt: null,
+    attached: null,
   };
   const locked = <T>(run: () => T, lock: LockKind): T => {
     if (!raw.inTransaction) held = null;

@@ -838,8 +838,9 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
       }
       if (token !== this._loadToken) return [];
       const records = this.instantiateRecords(rows, block);
+      const seen = new Set<object>();
       for (const record of records) {
-        const loading = loadSerializedAttributes(record);
+        const loading = loadSerializedAttributes(record, seen);
         if (loading) await loading;
       }
 
