@@ -201,6 +201,37 @@ describe("Kredis over Redis", () => {
     ]);
   });
 
+  it("logs a hash passed to a command redis does not define as an argument", async () => {
+    const messages: unknown[] = [];
+    const subscriber = Notifications.subscribe("proxy.kredis", (event: { payload: unknown }) => {
+      messages.push((event.payload as { message: string }).message);
+    });
+    const redis = new RecordingRedis();
+    try {
+      const proxy = new Types.Proxy(redis, "mykey") as InstanceType<typeof Types.Proxy> & {
+        fooBar(...args: unknown[]): Promise<unknown>;
+      };
+      await proxy.fooBar({ a: 1 });
+      await proxy.set("one", { nx: true });
+
+      const multi = await Kredis.proxy("mykey");
+      await multi.multi(() => {
+        messages.push(multi.logMessage("fooBar", { a: 1 }).message);
+        messages.push(multi.logMessage("set", "one", { nx: true }).message);
+      });
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
+
+    expect(redis.sent[0]).toEqual(["foo_bar", "mykey", { a: 1 }]);
+    expect(messages).toEqual([
+      'FOO_BAR mykey [{"a"=>1}] ',
+      'SET mykey ["one"] {:nx=>true}',
+      'FOO_BAR kredis-test:mykey [{"a"=>1}] ',
+      'SET kredis-test:mykey ["one"] {:nx=>true}',
+    ]);
+  });
+
   it("splits a trailing hash as every redis command does", async () => {
     const redis = new RecordingRedis();
     const proxy = new Types.Proxy(redis, "mykey");

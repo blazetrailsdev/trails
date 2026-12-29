@@ -169,6 +169,7 @@ export class Proxy {
       method
     ];
     const positional =
+      !(method in this.redis()) ||
       args.length < (command?.length ?? 0) ||
       SPLAT_COMMANDS.includes(method) ||
       (method === "hsetex" && args.length === 1) ||
