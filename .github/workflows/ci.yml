@@ -1376,7 +1376,6 @@ jobs:
           TRAILS_ENV=production pnpm --filter @blazetrails/example-cloudflare-worker db:migrate
           pnpm --filter @blazetrails/example-cloudflare-worker build
           pnpm --filter @blazetrails/example-cloudflare-worker check
-      # The netlify example's function, against a database of its own on the same Postgres.
       - if: fromJSON(needs.plan.outputs.lanes)['generated-app-tests'].steps['vite-bundle']
         env:
           NETLIFY_DB_URL: postgres://trails:trails@127.0.0.1:5432/netlify

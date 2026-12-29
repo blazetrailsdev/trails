@@ -22,6 +22,9 @@ workspace's own packages. An application of its own depends on published `@blaze
 - **It is provisioned by a dependency.** `@netlify/database` in `package.json` makes Netlify create the
   database, before the build command runs. Nothing imports the package: Active Record connects with its own
   `postgresql` adapter to `NETLIFY_DB_URL`, which Netlify sets in the build and in the function.
+- **Prepared statements are off.** Every client of `netlify dev`'s database shares one session, where statement
+  names collide. Netlify does not document whether the hosted URL is pooled, and `preparedStatements: false`
+  is right for a transaction-mode pooler too.
 - **Each deploy preview has its own database.** In a preview, `NETLIFY_DB_URL` names a branch of the
   database, copied from production when the preview is first made. A migration in a pull request runs there,
   on production-shaped data, and does not reach production. The copy can hold real users' data and a preview's
