@@ -183,6 +183,25 @@ describe("Gates::Expression", () => {
     expect(await gate.isOpen(context({ expression }, [subject]))).toBe(true);
   });
 
+  it("converts every property key with to_s", async () => {
+    const properties = new Map<unknown, unknown>([
+      [null, "nil"],
+      [1, "one"],
+      ["plan", "basic"],
+      [Symbol.for("plan"), "pro"],
+    ]);
+    const subject = new Types.Actor({ flipperId: "1", flipperProperties: properties });
+    for (const [key, value] of [
+      ["", "nil"],
+      ["1", "one"],
+      ["plan", "pro"],
+    ]) {
+      const expression = { Equal: [{ Property: [key] }, value] };
+      expect(await gate.isOpen(context({ expression }, [subject]))).toBe(true);
+    }
+    expect(properties.size).toBe(4);
+  });
+
   it("warns when an actor has no properties", async () => {
     const expression = { Equal: [{ Property: ["flipper_id"] }, "1"] };
     const bare = new Types.Actor({ flipperId: "1" });

@@ -1,10 +1,11 @@
-import { update } from "@blazetrails/ruby-compat/hash";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import {
   isPlainHash,
   rbCheckFuncall,
   rbInspect,
+  rbObjAsString,
   rbObjRespondTo,
   rtest,
 } from "@blazetrails/ruby-compat/object";
@@ -66,7 +67,7 @@ export class Expression extends Gate {
   private async evaluate(
     expression: FlipperExpression | Constant,
     context: FeatureCheckContext,
-    properties: Readonly<Record<string, unknown>>,
+    properties: object,
     actor: Actor | null,
   ): Promise<boolean> {
     return rtest(
@@ -81,21 +82,21 @@ export class Expression extends Gate {
   }
 
   /** @internal */
-  private properties(actor: Actor | null): Readonly<Record<string, unknown>> {
+  private properties(actor: Actor | null): object {
     if (actor == null) return Expression.DEFAULT_PROPERTIES;
 
-    const properties: Record<string, unknown> = {};
+    const properties = new Hash<unknown, unknown>();
 
     if (rbObjRespondTo(actor, "flipperProperties")) {
-      const flipperProperties = rbCheckFuncall(actor, "flipperProperties");
-
-      update(properties, flipperProperties as Record<string, unknown> | Map<string, unknown>);
+      properties.update(rbCheckFuncall(actor, "flipperProperties"));
     } else {
       warn(`${rbInspect(actor)} does not respond to \`flipper_properties\` but should.`);
     }
 
+    properties.transformKeysBang(rbObjAsString);
+
     if (rbObjRespondTo(actor, "flipperId")) {
-      properties["flipper_id"] = rbCheckFuncall(actor, "flipperId");
+      properties.set("flipper_id", rbCheckFuncall(actor, "flipperId"));
     }
 
     return properties;

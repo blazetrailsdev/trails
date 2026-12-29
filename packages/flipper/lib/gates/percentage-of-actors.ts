@@ -22,6 +22,7 @@ export class PercentageOfActors extends Gate {
     return value > 0;
   }
 
+  /** @internal */
   static readonly SCALING_FACTOR = 1_000;
 
   /** @missingRailsArgs join — PERMANENT */
