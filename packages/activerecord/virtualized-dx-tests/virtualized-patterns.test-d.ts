@@ -290,11 +290,7 @@ describe("generated attribute accessors", () => {
     >();
 
     e.overloaded_float = "1.1";
-    e.overloaded_float = 1.1;
-    expectTypeOf(e.overloaded_float).toEqualTypeOf<import("@blazetrails/ruby-compat").Float>();
-    // @ts-expect-error -- a Float is a boxed Number when it is whole, so `===` with a number is false
-    void (e.overloaded_float === 1);
-    expectTypeOf(Number(e.overloaded_float)).toBeNumber();
+    expectTypeOf(e.overloaded_float).toBeNumber();
   });
 });
 

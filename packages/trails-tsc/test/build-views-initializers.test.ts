@@ -173,6 +173,7 @@ export class ScopedTest {
 }
 class PrivateTest {
   static { include(this, BukkitsEngine.routes().urlHelpers()); }
+  static { include(this, Addons.Engine.routes().urlHelpers()); }
 }
 export class HostTest {
   static { include(this, Trails.application.routes().urlHelpers()); }
@@ -211,6 +212,13 @@ export class HostTest {
       bukkits() {}
     }
     Object.defineProperty(Engine, "name", { value: "Bukkits::Engine" });
+    class Addons extends Engine {
+      override config = { defaultScope: { module: "addons" } };
+      override root = () => path.join(cwd, "addons");
+      override paths = () => ({ get: () => ({ existent: () => [] }) });
+      override routes = () => ({ namedRoutes: { helperNames: () => ["addonsPath"] } });
+    }
+    Object.defineProperty(Addons, "name", { value: "Addons::Engine" });
     global.TrailsTscBase = class {};
     const { app } = application(cwd, true, ["auditsPath", "auditsUrl", "rootPath", "plansPath"]);
     seats.Trails = {
@@ -218,7 +226,7 @@ export class HostTest {
       application: {
         ...app,
         paths: () => ({ get: () => ({ existent: () => [] }) }),
-        railties: () => [new Engine()],
+        railties: () => [new Engine(), new Addons()],
         routes: () => ({ ...app.routes(), mountedHelpers: () => Mounted }),
       },
     };
@@ -260,7 +268,7 @@ export class HostTest {
     expect(interfaces.ChildController).not.toContain("never");
     expect(interfaces.HostedController).not.toContain("never");
     expect(interfaces.UrlHelpersIncluded).toMatch(
-      /^\s*"\.\.\/test\/support\/plans-test-case\.js#PrivateTest": \{ plansPath\(/u,
+      /^\s*"\.\.\/test\/support\/plans-test-case\.js#PrivateTest": \{ plansPath\(.*addonsPath\(.*\};\n?\s*$/u,
     );
     expect(interfaces.Base).toMatch(/^\s*auditsPath\(/mu);
     expect(interfaces.Base).not.toMatch(/^\s*plansUrl\(/mu);

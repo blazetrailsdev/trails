@@ -116,15 +116,15 @@ then falls back to `development`.
 
 ### Scaffolding
 
-| Command                                      | Description                                                                                |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `ar new <app-name>`                          | Create directory + scaffold (does not run install)                                         |
-| `ar init`                                    | Scaffold into the current directory                                                        |
-| `ar generate:migration <Name> [field:type…]` | Emit `db/migrate/<ts>_<snake>.ts`                                                          |
-| `ar generate:model <Name> [field:type…]`     | Emit model (with a `declare` per field; `trails build` types a `float`) + create migration |
-| `ar generate:manifest`                       | Scan `app/models/` and rewrite `.trails/models/index.ts`                                   |
-| `ar destroy:migration <Name>`                | Delete the matching migration file                                                         |
-| `ar destroy:model <Name>`                    | Delete model + its create migration                                                        |
+| Command                                      | Description                                                |
+| -------------------------------------------- | ---------------------------------------------------------- |
+| `ar new <app-name>`                          | Create directory + scaffold (does not run install)         |
+| `ar init`                                    | Scaffold into the current directory                        |
+| `ar generate:migration <Name> [field:type…]` | Emit `db/migrate/<ts>_<snake>.ts`                          |
+| `ar generate:model <Name> [field:type…]`     | Emit model (with a `declare` per field) + create migration |
+| `ar generate:manifest`                       | Scan `app/models/` and rewrite `.trails/models/index.ts`   |
+| `ar destroy:migration <Name>`                | Delete the matching migration file                         |
+| `ar destroy:model <Name>`                    | Delete model + its create migration                        |
 
 ### Database
 

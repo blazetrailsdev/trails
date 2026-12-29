@@ -36,19 +36,6 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(show.content["application/json"].schema.oneOf).toHaveLength(2);
   });
 
-  it("emits a number for a float attribute, rendered directly or through a record", () => {
-    const { components, paths } = generate().document as {
-      components: { schemas: Record<string, object> };
-      paths: Paths;
-    };
-    const rating = { properties: { score: { type: ["number", "null"] } } };
-    expect(paths["/articles/rated"].get.responses["201"]).toMatchObject({
-      content: { "application/json": { schema: rating } },
-    });
-    const name = Object.keys(components.schemas).find((key) => key.startsWith("Rating"))!;
-    expect(components.schemas[name]).toMatchObject(rating);
-  });
-
   it("emits a response per arm of a conditional or literal-union status", () => {
     const paths = generate().document.paths as Paths;
     expect(Object.keys(paths["/posts/{id}"].patch.responses).sort()).toEqual([

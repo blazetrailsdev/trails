@@ -18,7 +18,7 @@ export class PostsController {
   declare render: <J>(options: { json?: J; status?: string | number }) => void;
   declare params: Parameters<
     { post: { title: string; body: string; tags: string[] }; note: { text: string } } & Record<
-      "page" | "sort" | "q" | "limit" | "id" | "slug" | "stray" | "author_id" | "price",
+      "page" | "sort" | "q" | "limit" | "id" | "slug" | "stray" | "author_id",
       string
     >
   >;
@@ -61,10 +61,6 @@ export class PostsController {
   tally(): void {
     const tally: Tally = { summary: { ok: true } };
     this.render({ json: tally });
-  }
-
-  async byPrice(): Promise<void> {
-    this.render({ json: await Post.findBy({ price: Number(this.params.get("price")) }) });
   }
 
   async bySlug(): Promise<void> {

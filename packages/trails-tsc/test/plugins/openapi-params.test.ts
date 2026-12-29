@@ -17,7 +17,6 @@ function generate(): ReturnType<typeof openapiDocument> {
     this.get("posts/checks", { to: "posts#checks" });
     this.get("posts/slug/:slug", { to: "posts#by_slug" });
     this.get("posts/author/:author_id", { to: "posts#by_author" });
-    this.get("posts/price/:price", { to: "posts#by_price" });
     this.get("posts/feed", { to: "posts#feed" });
     this.get("posts/partial", { to: "posts#partial" });
     this.get("posts/tally", { to: "posts#tally" });
@@ -82,7 +81,6 @@ describe("openapi params", { timeout: 60_000 }, () => {
     expect(typed("/posts/{id}")).toEqual({ type: "integer" });
     expect(typed("/posts/slug/{slug}")).toEqual({ type: "string" });
     expect(typed("/posts/author/{author_id}")).toEqual({ type: "integer" });
-    expect(typed("/posts/price/{price}")).toEqual({ type: "number" });
   });
 
   it("merges sequential permits, unions branching ones and warns on an undocumented read", () => {

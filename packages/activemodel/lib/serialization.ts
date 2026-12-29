@@ -1,7 +1,6 @@
 import { asJson, indexWith, isBlank, isPlainObject } from "@blazetrails/activesupport";
 import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
-import type { Float } from "@blazetrails/ruby-compat/numeric";
 import { rbModAncestors, rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
 import { camelized, rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
@@ -430,9 +429,7 @@ export type JsonValue<V> = V extends string | number | boolean | null
                 : V extends Iterable<infer E>
                   ? JsonValue<E>[]
                   : V extends object
-                    ? V extends Float
-                      ? number
-                      : { [K in DataKeys<V> | ThenableKeys<V>]: JsonValue<V[K]> }
+                    ? { [K in DataKeys<V> | ThenableKeys<V>]: JsonValue<V[K]> }
                     : unknown;
 
 type Present<X> = X extends null | undefined ? never : X;

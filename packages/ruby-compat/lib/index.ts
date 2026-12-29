@@ -377,7 +377,6 @@ export { NilClass } from "./nil-class.js";
 export { NoMethodError, rbNilCheck } from "./no-method-error.js";
 export {
   FLOAT_DIG,
-  type Float,
   anybits,
   fixDiv,
   fixMod,

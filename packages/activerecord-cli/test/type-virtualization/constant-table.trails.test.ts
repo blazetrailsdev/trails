@@ -98,15 +98,9 @@ describe("association targets through the constant table", () => {
     expect(editor).toMatch(/get author\(\): import\("\.\.\/user\.js"\)\.User \| null/);
   });
 
-  test("merges an engine's url helpers into a class its file does not export, in both checks", () => {
+  test("merges an engine's url helpers into a class its file does not export", () => {
     const dir = writeApp(false);
     dirs.push(dir);
-    const config = path.join(dir, "tsconfig.json");
-    const { compilerOptions } = JSON.parse(fs.readFileSync(config, "utf8"));
-    fs.writeFileSync(
-      config,
-      JSON.stringify({ compilerOptions, include: ["**/*", "**/.trails/*"] }),
-    );
     const files = new Map<string, string>();
     const write = (relative: string, text: string) => {
       const file = path.join(dir, relative);
@@ -123,13 +117,6 @@ describe("association targets through the constant table", () => {
     write("test/dummy/.trails/routes-augmentation.d.ts", row("../test/other.test.js#OtherTest"));
     const expected = `interface LinksTest ${members}\nclass LinksTest {}\nexport {};\n`;
     expect(appModelsPlugin(ts5, files).virtualize(file, files.get(file)!)!.ts).toBe(expected);
-    const { urlHelpersIncluded } = collectBaseDescendants(config);
-    const plugin = createArModelsPlugin({
-      modelKeys: new Set(),
-      modelRegistry: new Map(),
-      urlHelpersIncluded,
-    });
-    expect(plugin.virtualize(file, files.get(file)!)!.ts).toBe(expected);
   });
 
   test("the editor retypes a model when the table is rewritten", () => {

@@ -69,9 +69,6 @@ describe("ActionController::Instrumentation#process_action", () => {
         payload.custom = "api";
         super.appendInfoToPayload(payload);
       }
-      override cleanupViewRuntime<T>(block: () => T): T {
-        return super.cleanupViewRuntime(block);
-      }
     }
     const routes = new RouteSet();
     routes.draw(function () {

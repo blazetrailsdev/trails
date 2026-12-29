@@ -4,7 +4,6 @@ import { modelsPlugins } from "../models-plugins.js";
 import {
   SchemaGenerator,
   createFormatter,
-  NumberType,
   createParser,
   DEFAULT_CONFIG,
   type CompletedConfig,
@@ -1120,11 +1119,7 @@ function isModel(type: ts.Type): boolean {
     (type.symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.Class)) !== 0 &&
     (type.symbol.declarations ?? []).some((declaration) => {
       const file = declaration.getSourceFile();
-      return (
-        !file.isDeclarationFile &&
-        !file.fileName.includes("/node_modules/") &&
-        !isFloat(declaration)
-      );
+      return !file.isDeclarationFile && !file.fileName.includes("/node_modules/");
     })
   );
 }
@@ -2514,21 +2509,11 @@ function lookupType(checker: ts.TypeChecker, node: ts.CallExpression): string | 
   const property = construct?.getReturnType().getProperty(column);
   if (property === undefined) return undefined;
   const type = checker.getNonNullableType(checker.getTypeOfSymbol(property));
-  if (type.flags & ts.TypeFlags.NumberLike || type.symbol?.declarations?.some(isFloat)) {
+  if (type.flags & ts.TypeFlags.NumberLike) {
     return column === "id" || /(?:_id|Id)$/.test(column) ? "integer" : "number";
   }
   if (type.flags & ts.TypeFlags.BooleanLike) return "boolean";
   return undefined;
-}
-
-function isFloat(node: ts.Node): boolean {
-  return (
-    ts.isInterfaceDeclaration(node) &&
-    node.name.text === "Float" &&
-    /\/ruby-compat\/(?:lib|dist\/types|dist)\/numeric\.(?:d\.)?ts$/u.test(
-      node.getSourceFile().fileName,
-    )
-  );
 }
 
 function pathParameters(path: string): ({ name: string } & Record<string, unknown>)[] {
@@ -2576,9 +2561,7 @@ function generateSchemas(
   };
   const generator = new SchemaGenerator(
     typed,
-    createParser(typed, config, (parser) => {
-      parser.addNodeParser({ supportsNode: isFloat, createType: () => new NumberType() });
-    }),
+    createParser(typed, config),
     createFormatter(config),
     config,
   );

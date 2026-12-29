@@ -21,6 +21,7 @@ export interface GenerateModelResult {
 const TS_TYPES: Record<string, string> = {
   integer: "number",
   bigint: "number",
+  float: "number",
   decimal: "number",
   boolean: "boolean",
   date: "Date",
@@ -34,7 +35,6 @@ export function renderModel(className: string, fields: FieldSpec[]): string {
 
   const fkAttrs = refs.map((f) => `  declare ${normalizeRefName(f.name)}_id: number;`).join("\n");
   const colAttrs = cols
-    .filter((f) => f.type !== "float")
     .map((f) => `  declare ${f.name}: ${TS_TYPES[f.type] ?? "string"};`)
     .join("\n");
 
