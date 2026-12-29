@@ -59,6 +59,8 @@ export function sequenceLength(b: ArrayLike<number>, i: number): number {
   return -(j - i);
 }
 
+const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
+
 /**
  * `rb_str_new` (`vendor/ruby/v3.3.11/string.c:907`) over raw UTF-8 bytes: each
  * well-formed sequence decoded, every other byte carried as {@link bytes}
@@ -70,28 +72,47 @@ export function sequenceLength(b: ArrayLike<number>, i: number): number {
  */
 export function strNew(b: number[] | Uint8Array): string {
   if (b instanceof Uint8Array) {
-    try {
-      return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(b);
-    } catch {
-      b = Array.from(b);
-    }
+    const str = UTF8.decode(b);
+    if (!str.includes("\ufffd")) return str;
   }
-  const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
-  let str = "";
+  const units = new Uint16Array(b.length);
+  let n = 0;
   let i = 0;
-  let run = 0;
   while (i < b.length) {
-    const len = sequenceLength(b, i);
-    if (len > 0) {
-      i += len;
-    } else {
-      if (run < i) str += decoder.decode(Uint8Array.from(b.slice(run, i)));
-      str += String.fromCharCode(0xdc00 + b[i]);
+    const lead = b[i];
+    if (lead < 0x80) {
+      units[n++] = lead;
       i += 1;
-      run = i;
+      continue;
     }
+    const len = sequenceLength(b, i);
+    if (len === 2) {
+      units[n++] = ((lead & 0x1f) << 6) | (b[i + 1] & 0x3f);
+    } else if (len === 3) {
+      units[n++] = ((lead & 0x0f) << 12) | ((b[i + 1] & 0x3f) << 6) | (b[i + 2] & 0x3f);
+    } else if (len === 4) {
+      const c =
+        (((lead & 0x07) << 18) |
+          ((b[i + 1] & 0x3f) << 12) |
+          ((b[i + 2] & 0x3f) << 6) |
+          (b[i + 3] & 0x3f)) -
+        0x10000;
+      units[n++] = 0xd800 | (c >> 10);
+      units[n++] = 0xdc00 | (c & 0x3ff);
+    } else {
+      units[n++] = 0xdc00 + lead;
+      i += 1;
+      continue;
+    }
+    i += len;
   }
-  if (run < i) str += decoder.decode(Uint8Array.from(b.slice(run, i)));
+  let str = "";
+  for (let at = 0; at < n; at += 8192) {
+    str += String.fromCharCode.apply(
+      null,
+      units.subarray(at, Math.min(n, at + 8192)) as unknown as number[],
+    );
+  }
   return str;
 }
 
