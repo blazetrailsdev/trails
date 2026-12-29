@@ -1,4 +1,5 @@
 import type { SerializedJson } from "../../../../../../../activemodel/lib/serialization.js";
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 import type { ApplicationRecord } from "../models/application-record.js";
 import type { Article } from "../models/article.js";
 
@@ -8,6 +9,12 @@ declare const shown: SerializedJson<
   { only: ["title"]; include: ["author"] },
   ApplicationRecord
 >;
+interface Rating {
+  score: Float | null;
+}
+
+declare const rating: Rating;
+declare const rated: SerializedJson<Rating, { only: ["score"] }>;
 declare const updated: SerializedJson<Article, { only: ["id", "title"] }, ApplicationRecord>;
 
 export class ArticlesController {
@@ -28,6 +35,11 @@ export class ArticlesController {
   repeated(cached: boolean): void {
     if (cached) return this.render({ json: { state: "ok", at: 1 } });
     return this.render({ json: { at: 2, state: "ok" } });
+  }
+
+  rated(): void {
+    this.render({ json: rated });
+    this.render({ json: { score: rating.score }, status: 201 });
   }
 
   generic(): void {

@@ -155,6 +155,20 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
         ],
         "type": "object",
       },
+      "Rating_f917baa8": {
+        "properties": {
+          "score": {
+            "type": [
+              "number",
+              "null",
+            ],
+          },
+        },
+        "required": [
+          "score",
+        ],
+        "type": "object",
+      },
       "WebhookEvent": {
         "properties": {
           "id": {
@@ -353,6 +367,44 @@ exports[`openapi > emits one operation per route with a response per status 1`] 
               },
             },
             "description": "200",
+          },
+        },
+      },
+    },
+    "/articles/rated": {
+      "get": {
+        "operationId": "articles#rated",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rating_f917baa8",
+                },
+              },
+            },
+            "description": "200",
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "score": {
+                      "type": [
+                        "number",
+                        "null",
+                      ],
+                    },
+                  },
+                  "required": [
+                    "score",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "201",
           },
         },
       },

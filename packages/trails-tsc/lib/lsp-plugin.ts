@@ -3,8 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { loadModelsPlugin, MODELS_PLUGIN } from "./models-plugins.js";
-import { promiseConditionDiagnostics, tseDiagnostic } from "./promise-conditions.js";
-import { shimScope, virtualizeTse, virtualizeTseWithDeltas, type TseScope } from "./plugins/tse.js";
+import { shimScope, virtualizeTse, type TseScope } from "./plugins/tse.js";
 
 interface PluginCreateInfo {
   languageService: ts.LanguageService;
@@ -104,14 +103,11 @@ export function init(modules: { typescript: typeof ts }): {
         };
       }
 
-      const tseSource = (p: string): string | undefined => {
-        const orig = origGetSnapshot(p);
-        return orig !== undefined ? orig.getText(0, orig.getLength()) : readTseSource(p, "utf8");
-      };
-
       host.getScriptSnapshot = (p) => {
         if (!p.endsWith(".tse")) return origGetSnapshot(p);
-        const raw = tseSource(p);
+        const orig = origGetSnapshot(p);
+        const raw =
+          orig !== undefined ? orig.getText(0, orig.getLength()) : readTseSource(p, "utf8");
         return raw === undefined
           ? undefined
           : tsLib.ScriptSnapshot.fromString(virtualize(raw, scopeOf(p)));
@@ -148,25 +144,6 @@ export function init(modules: { typescript: typeof ts }): {
                 )
             : member;
       }
-      proxy.getSemanticDiagnostics = (fileName: string): ts.Diagnostic[] => {
-        const diagnostics = service.getSemanticDiagnostics(fileName);
-        const sourceFile =
-          fileName.endsWith(".tse") && service.getProgram()?.getSourceFile(fileName);
-        const source = tseSource(fileName);
-        if (!sourceFile || source === undefined) return diagnostics;
-        const found = promiseConditionDiagnostics(
-          tsLib,
-          sourceFile,
-          service.getProgram()!.getTypeChecker(),
-        ).filter((p) => !diagnostics.some((d) => d.code === p.code && d.start === p.start));
-        let mappings: ReturnType<typeof virtualizeTseWithDeltas>["mappings"];
-        try {
-          ({ mappings } = virtualizeTseWithDeltas(source, scopeOf(fileName)));
-        } catch {
-          return diagnostics;
-        }
-        return [...diagnostics, ...found].map((d) => tseDiagnostic(tsLib, d, source, mappings));
-      };
       return proxy as unknown as ts.LanguageService;
     },
 

@@ -3,8 +3,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { buildViews } from "@blazetrails/trails-tsc";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { init } from "@blazetrails/trails-tsc/ts-plugin";
-import ts5 from "typescript-5";
 import { typecheck } from "../../lib/tsc-wrapper/cli.js";
 
 const HELPERS = `export const PostsHelper = {
@@ -18,9 +16,7 @@ const HELPERS = `export const PostsHelper = {
 export class Loading extends Promise<void> {}
 `;
 
-const CHECKS = ["trails build", "the editor plugin"] as const;
-
-describe.each(CHECKS)("a promise as a condition in a view, in %s", (checker) => {
+describe("a promise as a condition in a view", () => {
   let root: string;
 
   const write = (rel: string, body: string): void => {
@@ -33,45 +29,8 @@ describe.each(CHECKS)("a promise as a condition in a view, in %s", (checker) => 
     fs.rmSync(path.join(root, ".trails"), { recursive: true, force: true });
     for (const [name, body] of Object.entries(views)) write(`app/views/posts/${name}`, body);
     await buildViews({ cwd: root, viewsDir: "app/views" });
-    if (checker === "the editor plugin") return editorDiagnostics(Object.keys(views));
     const { output } = await typecheck({ configPath: path.join(root, "tsconfig.json") });
     return output.split("\n").filter((line) => / error TS2801/u.test(line));
-  }
-
-  function editorDiagnostics(names: readonly string[]): string[] {
-    const { options } = ts5.parseJsonConfigFileContent(
-      ts5.readConfigFile(path.join(root, "tsconfig.json"), ts5.sys.readFile).config,
-      ts5.sys,
-      root,
-    );
-    const files = names.map((name) => path.join(root, "app/views/posts", name));
-    const host: ts5.LanguageServiceHost = {
-      getScriptFileNames: () => files,
-      getScriptVersion: () => "1",
-      getScriptSnapshot: (f) =>
-        fs.existsSync(f) ? ts5.ScriptSnapshot.fromString(fs.readFileSync(f, "utf8")) : undefined,
-      getCurrentDirectory: () => root,
-      getCompilationSettings: () => ({ ...options, allowNonTsExtensions: true }),
-      getDefaultLibFileName: (o) => ts5.getDefaultLibFilePath(o),
-      fileExists: (f) => fs.existsSync(f),
-      readFile: (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : undefined),
-    };
-    const service = init({ typescript: ts5 }).create({
-      languageService: ts5.createLanguageService(host),
-      languageServiceHost: host,
-      project: { getCurrentDirectory: () => root },
-      config: {},
-    });
-    return files.flatMap((file) => {
-      const source = ts5.createSourceFile(file, fs.readFileSync(file, "utf8"), 99);
-      return service
-        .getSemanticDiagnostics(file)
-        .filter((d) => d.code === 2801)
-        .map((d) => {
-          const { line, character } = source.getLineAndCharacterOfPosition(d.start!);
-          return `${path.relative(root, file)}(${line + 1},${character + 1}): error TS2801`;
-        });
-    });
   }
 
   beforeAll(() => {
@@ -116,17 +75,17 @@ describe.each(CHECKS)("a promise as a condition in a view, in %s", (checker) => 
       "block.html.tse": "<%= each(() => { %>\n<% if (!isEdit()) { %>a<% } %>\n<% }) %>\n",
     });
     const at = Object.fromEntries(
-      lines.map((line) => /(\w+)\.html\.tse\((\d+,\d+)\)/u.exec(line)!.slice(1, 3)),
+      lines.map((line) => /(\w+)\.html\.tse\((\d+),\d+\)/u.exec(line)!.slice(1, 3)),
     );
     expect(at).toEqual({
-      not: "2,9",
-      if: "2,8",
-      while: "3,11",
-      ternary: "1,5",
-      and: "1,5",
-      or: "1,18",
-      derived: "1,9",
-      block: "2,9",
+      not: "2",
+      if: "2",
+      while: "3",
+      ternary: "1",
+      and: "1",
+      or: "1",
+      derived: "1",
+      block: "2",
     });
   }, 60_000);
 

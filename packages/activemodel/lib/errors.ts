@@ -187,7 +187,7 @@ export class Errors<TBase extends object = object> {
       (new (message?: string) => globalThis.Error) | true | undefined;
     if (exception) {
       if (exception === true) exception = StrictValidationFailed;
-      throw new exception(error.fullMessage);
+      throw new exception(error.fullMessage ?? rbModName(exception));
     }
     this._errors.push(error);
     return error;

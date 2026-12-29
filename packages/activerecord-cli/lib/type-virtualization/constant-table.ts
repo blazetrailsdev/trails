@@ -92,6 +92,7 @@ export function constantTableTargets(
   isModel: (fileName: string, exportName: string) => boolean,
 ): Map<string, string> {
   const targets = new Map<string, string>();
+  const throughs: { name: string; through: string; source: string }[] = [];
   for (const info of classes) {
     let owner: string | undefined;
     for (const [cpath, row] of rows) {
@@ -111,13 +112,12 @@ export function constantTableTargets(
       const through = call.options["through"];
       if (through) {
         const source = call.options["source"];
-        const model = targets.get(`${info.name}#${stripQuotes(through)}`);
-        if (source === undefined || call.options["sourceType"] || model === undefined) continue;
-        const reader = `${model}[${JSON.stringify(stripQuotes(source))}]`;
-        targets.set(
-          `${info.name}#${call.name}`,
-          `(${reader} extends import("@blazetrails/activerecord").AssociationProxy<infer R> ? R : Extract<Awaited<${reader}>, ${AR_BASE}>)`,
-        );
+        if (source === undefined || call.options["sourceType"]) continue;
+        throughs.push({
+          name: `${info.name}#${call.name}`,
+          through: `${info.name}#${stripQuotes(through)}`,
+          source: JSON.stringify(stripQuotes(source)),
+        });
         continue;
       }
       const explicit = call.options["className"];
@@ -133,6 +133,18 @@ export function constantTableTargets(
       targets.set(
         `${info.name}#${call.name}`,
         `import(${JSON.stringify(relativeImport(fileName, row.fileName))}).${row.exportName}`,
+      );
+    }
+  }
+  for (let size = -1; size !== targets.size;) {
+    size = targets.size;
+    for (const { name, through, source } of throughs) {
+      const model = targets.get(through);
+      if (model === undefined || targets.has(name)) continue;
+      const reader = `${model}[${source}]`;
+      targets.set(
+        name,
+        `(${reader} extends import("@blazetrails/activerecord").AssociationProxy<infer R> ? R : Extract<Awaited<${reader}>, ${AR_BASE}>)`,
       );
     }
   }

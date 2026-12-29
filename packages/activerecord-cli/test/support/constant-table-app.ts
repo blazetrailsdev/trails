@@ -15,12 +15,13 @@ export const MODELS: Record<string, [string, string]> = {
 
 const BODIES: Record<string, string> = {
   "Admin::Post":
+    '    this.hasOne("banner", { through: "avatar", source: "image" });\n' +
+    '    this.hasOne("avatar", { through: "author", source: "upload" });\n' +
     '    this.hasMany("comments");\n' +
     '    this.belongsTo("user");\n' +
     '    this.belongsTo("author", { className: "::User" });\n' +
     '    this.hasOne("settings");\n' +
-    '    this.hasMany("notes");\n' +
-    '    this.hasOne("avatar", { through: "author", source: "upload" });\n',
+    '    this.hasMany("notes");\n',
   "Admin::User": '    this.belongsTo("user");\n',
 };
 

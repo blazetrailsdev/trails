@@ -1,3 +1,4 @@
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 import { describe, it, expectTypeOf } from "vitest";
 
 import type {
@@ -191,6 +192,7 @@ describe("SerializedJson", () => {
 
   it("encodes a Map as Hash#as_json and other iterables as Enumerable#as_json", () => {
     expectTypeOf<JsonValue<Map<string, bigint>>>().toEqualTypeOf<Record<string, string>>();
+    expectTypeOf<JsonValue<Float | null>>().toEqualTypeOf<number | null>();
     expectTypeOf<JsonValue<Set<bigint>>>().toEqualTypeOf<string[]>();
   });
 

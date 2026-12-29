@@ -24,6 +24,7 @@ export function routeSet(): RouteSet {
     this.get("posts/envelope", { to: "posts#envelope" });
     this.get("posts/comments", { to: "posts#comments" });
     this.get("articles/generic", { to: "articles#generic" });
+    this.get("articles/rated", { to: "articles#rated" });
     this.get("articles/repeated", { to: "articles#repeated" });
     this.get("articles/plain", { to: "articles#plain" });
     this.get("articles/recursive", { to: "articles#recursive" });
