@@ -5,6 +5,8 @@ import type { Transition } from "./core/transition.js";
 import type { Dsl } from "./dsl-helper.js";
 import type { InstanceBase } from "./instance-base.js";
 
+type AnyFunction = Function; // eslint-disable-line @typescript-eslint/no-unsafe-function-type
+
 /** @noRailsEquivalent PERMANENT */
 export type CallbackFunction = {
   call(record: object, ...args: unknown[]): unknown;
@@ -18,13 +20,15 @@ export type Callback = string | CallbackFunction | CallbackClass | readonly Call
 
 /** @noRailsEquivalent PERMANENT */
 export interface AASMRecord {
-  constructor: Function; // eslint-disable-line @typescript-eslint/no-unsafe-function-type
+  constructor: AnyFunction;
   aasm(name?: string): InstanceBase;
   aasmReadState(name?: string): string | null;
   aasmWriteState(state: string, name?: string): boolean | Promise<boolean | undefined>;
   /** @returnsUnknown PERMANENT */
   aasmWriteStateWithoutPersistence(state: string, name?: string): unknown;
+  /** @returnsUnknown PERMANENT */
   aasmEventFired?(event: string, oldState: string, newState: string | null): unknown;
+  /** @returnsUnknown PERMANENT */
   aasmEventFailed?(event: string, oldState: string): unknown;
 }
 
@@ -50,8 +54,7 @@ export interface AASMOptions {
 }
 
 /** @noRailsEquivalent PERMANENT */
-// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
-export interface AASMClass extends Function {
+export interface AASMClass extends AnyFunction {
   readonly prototype: object;
   aasm(name: string, options: AASMOptions, block?: AASMBlock): Base;
   aasm(name: string, block?: AASMBlock): Base;

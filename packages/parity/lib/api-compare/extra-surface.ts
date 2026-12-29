@@ -1582,12 +1582,12 @@ function foldClassMethodsModules(modules: Record<string, ClassInfo>): Set<string
 }
 
 /**
- * The two symbol-keyed members trails uses to port a Ruby Concern's hooks —
- * `included do ... end` and `def self.extended(base)` — as
- * `static [included](base)` / `static [extended](base)`, keyed by the symbols
+ * The symbol-keyed members trails uses to port Ruby's module and class hooks —
+ * `included do ... end`, `def self.extended(base)` and `def inherited(base)` —
+ * as `static [included](base)`, `static [extended](base)` and
+ * `[inherited](base)`, keyed by the symbols
  * `packages/ruby-compat/lib/include.ts` exports
- * (`Symbol.for("@blazetrails/ruby-compat:included")` and its `extended`
- * twin). docs/porting/modules.md § "Module mixins" ratifies the shape repo-wide.
+ * (`Symbol.for("@blazetrails/ruby-compat:included")` and its twins). docs/porting/modules.md § "Module mixins" ratifies the shape repo-wide.
  *
  * The extractor records a computed member by its source text
  * (`getMemberName`), so the manifest name IS the bracketed spelling below —
@@ -1602,6 +1602,7 @@ function foldClassMethodsModules(modules: Record<string, ClassInfo>): Set<string
 export const CONCERN_HOOK_MEMBERS = {
   included: "[included]",
   extended: "[extended]",
+  inherited: "[inherited]",
 } as const;
 
 /** `included do ... end` — activemodel/lib/active_model/api.rb:65. */
@@ -1610,6 +1611,8 @@ const INCLUDED_BLOCK_RE = /^[ \t]*included do\b/m;
 const SELF_INCLUDED_RE = /^[ \t]*def self\.included\b/m;
 /** `def self.extended(base)` — activemodel/lib/active_model/callbacks.rb:66. */
 const SELF_EXTENDED_RE = /^[ \t]*def self\.extended\b/m;
+/** `def inherited(base)`, on the class or in a module it is extended with — vendor/aasm/v6.0.0/lib/aasm/aasm.rb:21. */
+const INHERITED_RE = /^[ \t]*def (?:self\.)?inherited(?!\w)/m;
 
 /**
  * Which hook members the given Ruby source earns, read off the `.rb` text
@@ -1628,6 +1631,7 @@ export function concernHookNames(rubySource: string): Set<string> {
     names.add(CONCERN_HOOK_MEMBERS.included);
   }
   if (SELF_EXTENDED_RE.test(rubySource)) names.add(CONCERN_HOOK_MEMBERS.extended);
+  if (INHERITED_RE.test(rubySource)) names.add(CONCERN_HOOK_MEMBERS.inherited);
   return names;
 }
 

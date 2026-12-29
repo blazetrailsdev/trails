@@ -7,6 +7,7 @@ export class BaseInvoker {
   readonly subject: unknown;
   readonly record: object;
   readonly args: readonly unknown[];
+  /** @returnsUnknown PERMANENT */
   result: unknown;
 
   constructor(subject: unknown, record: object, args: readonly unknown[]) {
