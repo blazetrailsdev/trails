@@ -40,15 +40,7 @@ export class AttributeSet {
     this._attributes = attributes;
   }
 
-  /** @perf 2x — PERMANENT */
   getAttribute(name: string): Attribute {
-    const attributes = this._attributes;
-    const proto = Object.getPrototypeOf(attributes) as object | null;
-    if (proto === Object.prototype || proto === null) {
-      const hit = (attributes as Record<string, Attribute>)[name];
-      if (hit != null && Object.hasOwn(attributes, name)) return hit;
-      return this.defaultAttribute(name);
-    }
     return (
       (hashAref(this._attributes, name) as Attribute | null | undefined) ??
       this.defaultAttribute(name)

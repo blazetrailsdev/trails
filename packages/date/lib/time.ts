@@ -646,7 +646,6 @@ export class Time extends rbCTime {
         : zoneOffsetAt(this.#timeZoneId!, this.#epochNs, this.#localZone));
   }
 
-  /** @perf 2x — PERMANENT */
   static now({
     in: inZone = null,
   }: { in?: string | number | Timezone | object | null } = {}): Time {

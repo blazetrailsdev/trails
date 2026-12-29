@@ -458,9 +458,8 @@ export function asJson(value: unknown, options?: EncodeOptions | null): unknown 
   if (value instanceof RegExp) return Regexp.asJson(value, options);
   if (value instanceof Error) return Exception.asJson(value, options);
   if (value instanceof URL) return Generic.asJson(value, options);
-  if (globalThis.Array.isArray(value)) return Array.asJson(value, options);
   if (value instanceof RangeValue) return Range.asJson(value, options);
-  if (value instanceof Map || isPlainObject(value)) return Hash.asJson(value, options);
+  if (value instanceof Map) return Hash.asJson(value, options);
   if (
     typeof (value as { [globalThis.Symbol.iterator]?: unknown })[globalThis.Symbol.iterator] ===
     "function"
