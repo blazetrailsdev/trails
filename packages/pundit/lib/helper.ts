@@ -1,11 +1,11 @@
-import type { ResolvedScope } from "./context.js";
+import type { PunditModel, ResolvedScope } from "./context.js";
 
 interface HelperHost {
   punditPolicyScope(scope: unknown): unknown;
 }
 
 export const Helper = {
-  policyScope<T>(scope: T): ResolvedScope<T> {
+  policyScope<const T>(scope: T): ResolvedScope<PunditModel<T>> {
     return (this as unknown as HelperHost).punditPolicyScope(scope) as never;
   },
 };

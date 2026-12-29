@@ -76,6 +76,9 @@ export class Base {
   /** @internal */
   declare protected static internalMethods: () => string[];
   declare static periodically: (typeof PeriodicTimersClassMethods)["periodically"];
+  declare static periodicTimers: ThisParameterType<
+    (typeof PeriodicTimersClassMethods)["periodically"]
+  >["periodicTimers"];
   declare static rescueHandlers: unknown[][];
   declare static rescueFrom: (typeof Rescuable.ClassMethods)["rescueFrom"];
   declare runCallbacks: (kind: string, block?: () => unknown) => unknown;

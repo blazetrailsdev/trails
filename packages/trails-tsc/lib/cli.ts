@@ -8,7 +8,8 @@ import { buildOpenapi } from "./plugins/openapi.js";
 import { watchViews, type WatchHandle } from "./watch-views.js";
 
 const USAGE =
-  "usage: trails-tsc-views <build|dev> [--cwd <dir>] [--views <dir>] [--out <dir>] [--in-place]\n" +
+  "usage: trails-tsc-views <build|dev> [--cwd <dir>] [--views <dir>] [--out <dir>] [--in-place] [--check]\n" +
+  "         --check reports the views' type errors and exits 1 when there are any\n" +
   "       trails-tsc-views build-templates <template|dir>...\n" +
   "       trails-tsc-views build-autoload [--cwd <dir>]\n" +
   "       trails-tsc-views openapi [--cwd <dir>] [--output <file>] [--check] [--client]\n" +
@@ -98,6 +99,10 @@ export async function runCli(
       opts.inPlace = true;
       continue;
     }
+    if (a === "--check" && cmd === "build") {
+      opts.check = true;
+      continue;
+    }
     if (VALUE_FLAGS.has(a)) {
       const v = argv[i + 1];
       if (v === undefined) {
@@ -115,14 +120,15 @@ export async function runCli(
   }
   if (cmd === "build") {
     try {
-      const { count, skipped } = await buildViews(opts);
+      const { count, skipped, typeErrors } = await buildViews(opts);
       process.stdout.write(`trails-tsc-views: built ${count} view${count === 1 ? "" : "s"}\n`);
       for (const file of skipped) {
         process.stderr.write(
           `trails-tsc-views: skipped ${file} — no registered template handler for its extension\n`,
         );
       }
-      return 0;
+      for (const error of typeErrors) stderr.write(`${error}\n`);
+      return typeErrors.length === 0 ? 0 : 1;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       process.stderr.write(`trails-tsc-views: ${msg}\n`);

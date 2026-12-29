@@ -14,16 +14,15 @@ await import("../../lib/minitest.js");
 
 class InertiaMinitestTest extends IntegrationTest {}
 interface InertiaMinitestTest extends UrlHelpers, InertiaAssertions {
-  inertia(): Json;
   inertiaReloadOnly(...props: string[]): Promise<unknown>;
   inertiaReloadExcept(...props: string[]): Promise<unknown>;
   inertiaLoadDeferredProps(group?: string): Promise<unknown>;
 }
 
 describe("InertiaMinitestTest", () => {
-  let t: InertiaMinitestTest;
+  let t: { inertia(): Json } & InertiaMinitestTest;
   beforeEach(async ({ task }) => {
-    t = new InertiaMinitestTest(task.name);
+    t = new InertiaMinitestTest(task.name) as typeof t;
     t.app = Trails.application!;
     await t.beforeSetup();
   });

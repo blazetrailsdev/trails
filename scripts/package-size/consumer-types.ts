@@ -28,6 +28,7 @@ export interface Manifest {
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 }
 
 const JS_EXTENSION = /\.([cm]?)js$/;
@@ -136,13 +137,106 @@ function resolve(specifier: string, file: string): ts.ResolvedModuleFull | undef
   ).resolvedModule;
 }
 
+const NODE_TYPES = "@types/node";
+const TYPE_ROOTS = path.join(REPO_ROOT, "packages/activerecord/node_modules/@types");
+
+/** The one range every package that needs `@types/node` declares. */
+export const NODE_TYPES_RANGE = "^26.0.0";
+
+/** The names `@types/node` declares globally and no `lib` of {@link LIBS} does. */
+export const nodeGlobals = memo((): ReadonlySet<string> => {
+  const globals = (types: string[]): Set<string> => {
+    const file = "/globals.d.ts";
+    const options: ts.CompilerOptions = {
+      ...RESOLUTION,
+      lib: LIBS.esnext.map((lib) => `lib.${lib.toLowerCase()}.d.ts`),
+      types,
+      typeRoots: [TYPE_ROOTS],
+    };
+    const host = ts.createCompilerHost(options);
+    const { getSourceFile, fileExists } = host;
+    host.getSourceFile = (name, ...rest) =>
+      name === file
+        ? ts.createSourceFile(file, "", ts.ScriptTarget.ESNext)
+        : getSourceFile(name, ...rest);
+    host.fileExists = (name) => name === file || fileExists(name);
+    const program = ts.createProgram([file], options, host);
+    const symbols = program
+      .getTypeChecker()
+      .getSymbolsInScope(
+        program.getSourceFile(file)!,
+        ts.SymbolFlags.Type | ts.SymbolFlags.Value | ts.SymbolFlags.Namespace,
+      );
+    return new Set(symbols.map(({ name }) => name));
+  };
+  const standard = globals([]);
+  return new Set([...globals(["node"])].filter((name) => !standard.has(name)));
+});
+
+function memo<T>(compute: () => T): () => T {
+  let value: { is: T } | undefined;
+  return () => (value ??= { is: compute() }).is;
+}
+
+/** Whether a declaration file names a global that only `@types/node` declares. */
+export function namesNodeGlobal(file: string, text: string): boolean {
+  if (/^\/\/\/\s*<reference\s+types=["']node["']/m.test(text)) return true;
+  const globals = nodeGlobals();
+  if (![...new Set(text.match(/[A-Za-z_$][\w$]*/g))].some((word) => globals.has(word)))
+    return false;
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, true);
+  const declared = new Set<string>();
+  const used = new Set<string>();
+  const leftmost = (name: ts.EntityName | ts.Expression): void => {
+    if (ts.isQualifiedName(name)) leftmost(name.left);
+    else if (ts.isPropertyAccessExpression(name)) leftmost(name.expression);
+    else if (ts.isIdentifier(name)) used.add(name.text);
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isTypeReferenceNode(node)) leftmost(node.typeName);
+    else if (ts.isTypeQueryNode(node) && !ts.isImportTypeNode(node.exprName))
+      leftmost(node.exprName);
+    else if (ts.isExpressionWithTypeArguments(node)) leftmost(node.expression);
+    else if (
+      (ts.isDeclarationStatement(node) ||
+        ts.isVariableDeclaration(node) ||
+        ts.isImportClause(node) ||
+        ts.isImportSpecifier(node) ||
+        ts.isNamespaceImport(node) ||
+        ts.isTypeParameterDeclaration(node)) &&
+      node.name &&
+      ts.isIdentifier(node.name)
+    ) {
+      declared.add(node.name.text);
+    }
+    node.forEachChild(visit);
+  };
+  visit(source);
+  return [...used].some((name) => globals.has(name) && !declared.has(name));
+}
+
+/** What is wrong with how `manifest` declares `@types/node`; `use` is the first file that needs it. */
+export function nodeTypesFault(manifest: Manifest, use: string | undefined): string | null {
+  const range = manifest.peerDependencies?.[NODE_TYPES];
+  if (use === undefined) {
+    return range === undefined
+      ? null
+      : `${manifest.name} declares a ${NODE_TYPES} peer that none of its types need`;
+  }
+  if (range === NODE_TYPES_RANGE && manifest.peerDependenciesMeta?.[NODE_TYPES]?.optional) {
+    return null;
+  }
+  return `${path.relative(REPO_ROOT, use)}: ${manifest.name} ships types that need Node's, so its package.json declares ${NODE_TYPES} "${NODE_TYPES_RANGE}" as an optional peer`;
+}
+
 /**
  * Each module that `entries`, or a file they reach by relative import, names
  * and an app may lack, with the first file naming it: a package `manifest`
  * does not declare, or a relative path that leaves the package. The workspace
  * resolves the first through devDependencies or the root; an app that lacks it
  * gets `any`, silently. A module typed by `@types/x` needs `@types/x` declared
- * as well.
+ * as well. A file that names a Node builtin or global needs `@types/node`,
+ * whatever the manifest says: {@link nodeTypesFault} judges that one.
  */
 export function undeclaredImports(
   dir: string,
@@ -161,7 +255,10 @@ export function undeclaredImports(
   const seen = new Set<string>();
   const files = new Set(entries);
   for (const file of files) {
-    const { importedFiles } = ts.preProcessFile(fs.readFileSync(file, "utf8"), true, false);
+    const text = fs.readFileSync(file, "utf8");
+    if (!undeclared.has(NODE_TYPES) && namesNodeGlobal(file, text))
+      undeclared.set(NODE_TYPES, file);
+    const { importedFiles } = ts.preProcessFile(text, true, false);
     for (const { fileName: specifier } of importedFiles) {
       if (/^[.#]/.test(specifier)) {
         const reached = resolve(specifier, file)?.resolvedFileName;
@@ -173,7 +270,10 @@ export function undeclaredImports(
       if (seen.has(specifier)) continue;
       seen.add(specifier);
       const name = packageName(specifier);
-      if (isBuiltin(specifier)) continue;
+      if (isBuiltin(specifier)) {
+        if (!undeclared.has(NODE_TYPES)) undeclared.set(NODE_TYPES, file);
+        continue;
+      }
       if (!declared.has(name)) {
         if (!undeclared.has(name)) undeclared.set(name, file);
         continue;
@@ -205,7 +305,7 @@ export async function compile(files: readonly string[], lib: readonly string[]):
       noEmit: true,
       skipLibCheck: false,
       types: ["node"],
-      typeRoots: [path.join(REPO_ROOT, "packages/activerecord/node_modules/@types")],
+      typeRoots: [TYPE_ROOTS],
     };
     fs.writeFileSync(tsconfig, JSON.stringify({ compilerOptions, files }));
     const tsc = path.join(REPO_ROOT, "node_modules/.bin/tsc");
@@ -258,7 +358,11 @@ async function main(): Promise<void> {
       continue;
     }
     entries.set(manifest.name, files);
-    for (const [module, file] of undeclaredImports(dir, manifest, files)) {
+    const undeclared = undeclaredImports(dir, manifest, files);
+    const fault = nodeTypesFault(manifest, undeclared.get(NODE_TYPES));
+    if (fault !== null) errors.push(fault);
+    undeclared.delete(NODE_TYPES);
+    for (const [module, file] of undeclared) {
       errors.push(
         `${path.relative(REPO_ROOT, file)}: ${manifest.name} ships types that import "${module}", which its package.json does not declare as a dependency or peer, or which is outside the package`,
       );

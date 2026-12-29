@@ -16,7 +16,7 @@ import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import * as MiniMagickGem from "@blazetrails/mini-magick";
 import { Tool, type CliTool } from "@blazetrails/mini-magick/tool";
 import { Error } from "./image-processing.js";
-import { Chainable, chainableProxy } from "./chainable.js";
+import { Chainable, chainableProxy, type ChainableHost } from "./chainable.js";
 import { ImageProcessing } from "./namespaces.js";
 import { Processor as BaseProcessor } from "./processor.js";
 
@@ -303,6 +303,10 @@ export const MiniMagick = {
       throw error;
     }
   },
+} as ChainableHost & {
+  Processor: typeof Processor;
+  convertShim(block?: (convert: CliTool) => unknown): CliTool | Promise<unknown>;
+  isValidImage(file: { path(): string }): Promise<boolean>;
 };
 
 chainableProxy(MiniMagick);

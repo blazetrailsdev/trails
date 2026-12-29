@@ -145,9 +145,11 @@ export class EntraId extends OAuth2 {
       const accessToken = this.accessToken!;
       let idTokenData: RawInfo;
       try {
-        [idTokenData] = JWT.decode(accessToken.params["id_token"], null, false) as unknown as [
-          RawInfo,
-        ];
+        [idTokenData] = JWT.decode(
+          accessToken.params["id_token"] as string | null,
+          null,
+          false,
+        ) as unknown as [RawInfo];
       } catch (e) {
         if (e instanceof Exception && !(e instanceof StandardError)) throw e;
         idTokenData = {};

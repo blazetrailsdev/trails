@@ -1,0 +1,9 @@
+[
+  "activerecord",
+  "activerecord-cli",
+  "app-parity",
+  "devise-two-factor",
+  "paper-trail",
+  "pundit",
+  "strong-migrations"
+]

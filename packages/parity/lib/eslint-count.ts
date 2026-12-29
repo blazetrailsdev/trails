@@ -37,6 +37,7 @@ export const RULES = [
   "blazetrails/rails-error-parity",
   "blazetrails/no-standalone-associations",
   "blazetrails/no-double-cast",
+  "blazetrails/no-explicit-any-disable",
 ];
 
 /**

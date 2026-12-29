@@ -1,6 +1,6 @@
 import { include } from "@blazetrails/activesupport";
 import { ChunkyPNG, COLOR_GRAYSCALE } from "@blazetrails/chunky-png";
-import type { Canvas } from "@blazetrails/chunky-png";
+import type { Image } from "@blazetrails/chunky-png";
 import { QRCode } from "../qrcode/qrcode.js";
 
 type ColorArg = number | string | number[];
@@ -21,7 +21,7 @@ export interface PngOptions {
 }
 
 export const PNG = {
-  asPng(this: QRCode, options: PngOptions = {}): Canvas {
+  asPng(this: QRCode, options: PngOptions = {}): Image {
     const defaultImgOptions = {
       bitDepth: 1,
       borderModules: 4,
@@ -42,7 +42,7 @@ export const PNG = {
     const outputFile = opts.file;
     let modulePxSize: number;
     let borderPx: number;
-    let png: Canvas;
+    let png: Image;
     let resizeTo: number | false = false;
 
     if (googleis) {

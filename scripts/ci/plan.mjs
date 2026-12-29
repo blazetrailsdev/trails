@@ -398,6 +398,7 @@ export const LANES = {
     run: (c) => (!c.docs && !c.is("website_only")) || examples(c),
     steps: {
       typecheck: (c) => !c.docs && !c.is("website_only"),
+      "dx-types": (c) => !c.docs && !c.is("website_only"),
       examples: (c) => examples(c),
     },
   },
@@ -408,13 +409,6 @@ export const LANES = {
   "promise-counts": {
     run: (c) => (c.pr || c.event === "push") && !c.docs && promiseShards(c).length > 0,
     matrix: (c) => ({ include: promiseShards(c) }),
-  },
-  "virtualized-dx-type-tests": {
-    gate: "activerecord_affected",
-    run: (c) =>
-      offPush(c) &&
-      (nightly(c) || !c.docs) &&
-      (c.ar || c.is("trails_tsc_affected") || trailtiesWide(c)),
   },
   "chat-tests": {
     gate: "chat_affected",
@@ -451,8 +445,6 @@ export const LANES = {
       actioncable: (c) => c.is("actioncable_affected"),
       actionview: (c) => c.is("actionview_affected"),
       "tse-compiler": (c) => c.is("tse_compiler_affected"),
-      "dx-types": (c) =>
-        c.is("actionpack_affected") || (c.ar && c.arScope === "") || trailtiesWide(c),
     },
   },
   "actionpack-tests": {
@@ -702,11 +694,6 @@ function arSuite(c, suite) {
 
 function onePackage(c) {
   return c.is("thor_only") || c.is("actioncable_only") || c.is("website_only");
-}
-
-/** trailties_affected, narrowed off a thor-only or actioncable-only diff. */
-function trailtiesWide(c) {
-  return c.is("trailties_affected") && !c.is("thor_only") && !c.is("actioncable_only");
 }
 
 function activestorage(c) {

@@ -1150,7 +1150,7 @@ function annotateFile(src: string, relPath: string): string | null {
 const files = globSync("**/*.test.ts", {
   cwd: AR_SRC,
   absolute: true,
-}).filter((f) => !f.includes("/dx-tests/") && !f.includes("/virtualized-dx-tests/"));
+}).filter((f) => !f.includes("/dx-tests/"));
 
 let totalChanged = 0;
 let totalSkips = 0;

@@ -95,3 +95,4 @@ packages/thor/test/fixtures/doc/*.rb.js
 
 # ActiveRecord test boot logger (connection.ts), as rails/.gitignore
 debug.log*
+/packages/*/dx-tests/virtualized/tsconfig.type-tests.tmp.json

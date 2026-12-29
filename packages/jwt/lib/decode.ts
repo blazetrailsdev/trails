@@ -35,7 +35,7 @@ export class Decode {
   private _allowedAlgorithms?: SigningAlgorithm[];
 
   constructor(
-    jwt: unknown,
+    jwt: string | false | null | undefined,
     key: unknown,
     verify: unknown,
     options: Options,

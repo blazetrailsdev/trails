@@ -131,10 +131,10 @@ export const Authorization = defineModule(
     },
 
     /** @internal */
-    policyScope<T>(
+    policyScope<const T>(
       scope: T,
       { policyScopeClass = null }: { policyScopeClass?: ScopeClass | null } = {},
-    ): ResolvedScope<T> {
+    ): ResolvedScope<PunditModel<T>> {
       const self = this as unknown as AuthorizationHost;
       self._punditPolicyScoped = true;
       return (

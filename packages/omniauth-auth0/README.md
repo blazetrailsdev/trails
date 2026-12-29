@@ -14,6 +14,7 @@ client ID, secret and domain:
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-auth0";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider(
@@ -35,6 +36,7 @@ sign-in asked for it.
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-auth0";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("auth0", process.env.AUTH0_CLIENT_ID, null, process.env.AUTH0_DOMAIN, {

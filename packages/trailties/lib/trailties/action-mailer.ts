@@ -25,6 +25,7 @@ export interface ActionMailerConfig extends OrderedOptions {
   fileSettings?: Record<string, unknown> | null;
   deliveryMethod?: string | null;
   performCaching?: boolean | null;
+  performDeliveries?: boolean | null;
   raiseDeliveryErrors?: boolean | null;
   defaultUrlOptions?: Record<string, unknown> | null;
 }

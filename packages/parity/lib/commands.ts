@@ -141,6 +141,8 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
   },
   "parity:api:params:tighten": { module: "api-compare/lint-param-names.ts", args: ["--tighten"] },
   "parity:types:casts": { module: "cast-count.ts" },
+  "parity:types:unknown": { module: "unknown-count.ts" },
+  "parity:types:unknown:ci": { module: "unknown-count.ts", args: ["--base", "HEAD^1"] },
   "parity:promises": { module: "promise-count.ts", heap: LINT_HEAP },
   "parity:promises:ci": {
     module: "promise-count.ts",

@@ -112,6 +112,10 @@ When `TRAILS_ENV` is `test`, the app restores `ENV` after each test, so a test c
 change a variable without affecting the next one. This works in Vitest and in
 `ActiveSupport.TestCase`. To turn it off, set this next to the other options:
 
+<!-- typecheck:setup
+import { Dotenv } from "@blazetrails/dotenv";
+-->
+
 ```ts
 Dotenv.Trails.autorestore = false;
 ```
@@ -123,6 +127,12 @@ import "@blazetrails/dotenv/autorestore";
 ```
 
 To change variables for one block only, use `Dotenv.modify`:
+
+<!-- typecheck:setup
+import { Dotenv } from "@blazetrails/dotenv";
+import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
+import { expect } from "vitest";
+-->
 
 ```ts
 await Dotenv.modify({ FOO: "during", BAR: "baz" }, () => {

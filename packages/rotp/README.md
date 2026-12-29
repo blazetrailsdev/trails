@@ -12,6 +12,13 @@ are async.
 `verify` returns the time or counter that matched, or `null`. **A match can be `0`**,
 which is false in JavaScript:
 
+<!-- typecheck:setup
+import { ROTP } from "@blazetrails/rotp";
+declare const code: string;
+declare const hotp: InstanceType<typeof ROTP.HOTP>;
+declare function signIn(): void;
+-->
+
 ```ts
 if (hotp.verify(code, 0)) signIn(); // WRONG: refuses a correct code at counter 0
 if (hotp.verify(code, 0) != null) signIn(); // right
@@ -39,6 +46,8 @@ totp.verify("250939", { at: 1474590660 }); // null, a minute later
 `verify` does not remember what it accepted. Save its result, and pass it back as
 `after`:
 
+<!-- typecheck:skip -->
+
 ```ts
 const lastOtpAt = totp.verify(code, { after: user.last_otp_at });
 if (lastOtpAt == null) return reject();
@@ -50,11 +59,22 @@ around the check and the save if that matters.
 
 ### Allow for clock drift
 
+<!-- typecheck:setup
+import { ROTP } from "@blazetrails/rotp";
+declare const code: string;
+declare const totp: InstanceType<typeof ROTP.TOTP>;
+-->
+
 ```ts
 totp.verify(code, { driftBehind: 15, driftAhead: 15 }); // seconds
 ```
 
 ## Counter-based codes
+
+<!-- typecheck:setup
+import { ROTP } from "@blazetrails/rotp";
+declare const code: string;
+-->
 
 ```ts
 const hotp = new ROTP.HOTP("base32secretkey3232");
@@ -65,6 +85,12 @@ hotp.verify("140906", 1400, { retries: 3 }); // 1401: tries counters 1400 to 140
 ```
 
 ## Secrets and QR codes
+
+<!-- typecheck:setup
+import { ROTP } from "@blazetrails/rotp";
+declare const code: string;
+declare const totp: InstanceType<typeof ROTP.TOTP>;
+-->
 
 ```ts
 ROTP.Base32.random(); // a 160-bit secret, 32 characters

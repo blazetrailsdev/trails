@@ -19,6 +19,13 @@ not load `devDependencies`.
 Set the delivery method in `config/environments/development.ts`. An app that
 calls `Bundler.require` needs no other setup:
 
+<!-- typecheck:setup
+import { Trails } from "@blazetrails/trailties";
+declare const config: NonNullable<typeof Trails.application>["config"];
+import "@blazetrails/letter-opener";
+import "@blazetrails/trailties/trailties/action-mailer";
+-->
+
 ```ts
 config.actionMailer.deliveryMethod = "letterOpener";
 config.actionMailer.performDeliveries = true;
@@ -33,6 +40,7 @@ Set the defaults in an initializer, such as `config/initializers/letter-opener.t
 
 ```ts
 import { LetterOpener } from "@blazetrails/letter-opener";
+import { Trails } from "@blazetrails/trailties";
 
 LetterOpener.configure((config) => {
   config.location = Trails.root()!.join("tmp", "my_mails");
@@ -49,6 +57,13 @@ LetterOpener.configure((config) => {
 
 `config.actionMailer.letterOpenerSettings` takes the same options and wins over
 these defaults:
+
+<!-- typecheck:setup
+import { Trails } from "@blazetrails/trailties";
+declare const config: NonNullable<typeof Trails.application>["config"];
+import "@blazetrails/letter-opener";
+import "@blazetrails/trailties/trailties/action-mailer";
+-->
 
 ```ts
 config.actionMailer.letterOpenerSettings = { messageTemplate: "light" };
@@ -97,13 +112,23 @@ Import the engine from `config/application.ts` and mount it in
 
 ```ts
 import { Engine } from "@blazetrails/letter-opener/letter-opener-web";
+import { Trails } from "@blazetrails/trailties";
 
-if (Trails.env.isDevelopment()) this.mount(Engine, undefined, { at: "/letter_opener" });
+Trails.application!.routes().draw(function () {
+  if (Trails.env.isDevelopment()) this.mount(Engine, undefined, { at: "/letter_opener" });
+});
 ```
 
 Then visit `/letter_opener`. The page works with the `letterOpener` delivery
 method. To browse mail without opening each one, as in a container, use
 `letterOpenerWeb`:
+
+<!-- typecheck:setup
+import { Trails } from "@blazetrails/trailties";
+declare const config: NonNullable<typeof Trails.application>["config"];
+import "@blazetrails/letter-opener";
+import "@blazetrails/trailties/trailties/action-mailer";
+-->
 
 ```ts
 config.actionMailer.deliveryMethod = "letterOpenerWeb";
@@ -113,6 +138,7 @@ Its mail is read from `LetterOpenerWeb.config().lettersLocation`:
 
 ```ts
 import { LetterOpenerWeb } from "@blazetrails/letter-opener/letter-opener-web";
+import { Trails } from "@blazetrails/trailties";
 
 LetterOpenerWeb.configure((config) => {
   config.lettersLocation = Trails.root()!.join("your", "new", "path");

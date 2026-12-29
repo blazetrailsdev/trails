@@ -609,13 +609,14 @@ When the gate fails:
 
 Secondary signal: `pnpm test:types` — Vitest typecheck suites in
 `packages/*/dx-tests/` that pin the public type contract and encode DX gaps
-as assertions. When a gap closes, the assertion flips. A dedicated
-`DX Type Tests` CI job runs on every push, as does a
-`Virtualized DX Type Tests` job covering
-`packages/activerecord/virtualized-dx-tests/` (compiled by `trails-tsc`).
+as assertions. When a gap closes, the assertion flips. They read each package's
+built declarations, so run `pnpm build` first. A test that declares a model goes
+in `packages/<pkg>/dx-tests/virtualized/`, which `pnpm test:types:virtualized`
+compiles with `trails-tsc`. CI runs both in `Build & Type Check`
+([contract](docs/parity-gates.md#a-packages-type-test)).
 
 The canonical manual-`declare` reference is
 `packages/activerecord/dx-tests/declare-patterns.test-d.ts`; the zero-declare
 virtualized reference is
-`packages/activerecord/virtualized-dx-tests/virtualized-patterns.test-d.ts`.
+`packages/activerecord/dx-tests/virtualized/virtualized-patterns.test-d.ts`.
 Prefer the virtualized form for new model code (see README).

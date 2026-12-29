@@ -41,11 +41,15 @@
   ],
   "peerDependencies": {
     "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "vitest": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "@blazetrails/actionview": {
+      "optional": true
+    },
+    "@blazetrails/activerecord": {
       "optional": true
     },
     "@blazetrails/trailties": {

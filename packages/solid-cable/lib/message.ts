@@ -1,4 +1,4 @@
-import { type Relation } from "@blazetrails/activerecord";
+import { type Relation, type Result } from "@blazetrails/activerecord";
 import { Time } from "@blazetrails/date";
 import { unpack1 } from "@blazetrails/ruby-compat/array";
 import { Digest } from "@blazetrails/ruby-compat/digest";
@@ -36,7 +36,7 @@ export class Message extends Record {
     );
   }
 
-  static async broadcast(channel: string, payload: unknown): Promise<unknown> {
+  static async broadcast(channel: string, payload: unknown): Promise<Result> {
     return await this.insert({
       created_at: Time.current(),
       channel,

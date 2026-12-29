@@ -26,10 +26,10 @@ export interface EnqueuingJob {
 }
 
 export class ClassMethods {
-  static async performLater(
-    this: { jobOrInstantiate(...args: unknown[]): unknown },
+  static async performLater<T>(
+    this: { prototype: T; jobOrInstantiate(...args: unknown[]): unknown },
     ...args: unknown[]
-  ): Promise<unknown> {
+  ): Promise<T | false> {
     const blk = rbBlockGivenP(args[args.length - 1])
       ? (args.pop() as (job: unknown) => unknown)
       : undefined;
@@ -38,7 +38,7 @@ export class ClassMethods {
 
     if (blk !== undefined) await blk(job);
 
-    return enqueueResult;
+    return enqueueResult as T | false;
   }
 
   /** @internal */

@@ -1,0 +1,15 @@
+[
+  "actionmailbox",
+  "actionpack",
+  "actiontext",
+  "devise",
+  "devise-i18n",
+  "devise-invitable",
+  "devise-security",
+  "ember-cli-trails",
+  "inertia",
+  "kaminari",
+  "letter-opener",
+  "lexxy",
+  "trailties"
+]

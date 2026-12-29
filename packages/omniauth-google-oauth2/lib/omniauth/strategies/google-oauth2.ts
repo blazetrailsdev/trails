@@ -266,7 +266,7 @@ export class GoogleOauth2 extends OAuth2 {
 
     this.clearIdTokenClaims();
 
-    const claims = JWT.decode(token, null, false)[0] as Params;
+    const claims = JWT.decode(token as string | null, null, false)[0] as Params;
 
     Claims.verifyPayloadBang(claims, {
       required: GoogleOauth2.REQUIRED_ID_TOKEN_CLAIMS,
@@ -357,7 +357,7 @@ export class GoogleOauth2 extends OAuth2 {
       if (this.isNilOrEmpty(rawIdToken)) return null;
 
       const claims = (
-        await JWT.decode(rawIdToken, null, true, {
+        await JWT.decode(rawIdToken as string, null, true, {
           algorithms: ["RS256"],
           jwks: (opts: { invalidate?: boolean }) => this.googleJwks({ force: opts.invalidate }),
           requiredClaims: GoogleOauth2.REQUIRED_ID_TOKEN_CLAIMS,

@@ -17,7 +17,7 @@ export class Wrapper<C = unknown> {
     }
     this._pool = Object.hasOwn(options, "pool")
       ? (options.pool as ConnectionPool<C>)
-      : new ConnectionPool(options, block);
+      : new ConnectionPool(options, block!);
   }
 
   wrappedPool(): ConnectionPool<C> {

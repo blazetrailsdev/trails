@@ -21,15 +21,27 @@ load, so here the import is yours to write.
 
 To choose the position yourself, import the package without the trailtie:
 
+<!-- typecheck:setup
+import { Trails } from "@blazetrails/trailties";
+declare const app: NonNullable<typeof Trails.application>;
+-->
+
 ```ts
+import { Runtime } from "@blazetrails/rack";
 import { Timeout } from "@blazetrails/rack-timeout";
 
-app.config.middleware.insertBefore(Rack.Runtime, Timeout, { serviceTimeout: 15 });
+app.config.middleware.insertBefore(Runtime, Timeout, { serviceTimeout: 15 });
 ```
 
 In another Rack app:
 
+<!-- typecheck:setup
+import type { RackApp } from "@blazetrails/rack";
+declare const app: RackApp;
+-->
+
 ```ts
+import { Builder } from "@blazetrails/rack";
 import { Timeout } from "@blazetrails/rack-timeout";
 
 new Builder(null, {}, (b) => {
