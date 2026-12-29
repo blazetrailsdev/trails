@@ -316,7 +316,11 @@ describe("parity:api:dead, private methods", () => {
 
   it("passes only the spelling the Ruby runtime calls of a hook", () => {
     const at = { visibility: "private", file: "pool.rb" } as const;
-    const hooks = ["method_missing", "respond_to_missing?", "initialize_copy", "included"];
+    const hooks = [
+      ...["method_missing", "respond_to_missing?", "respond_to?", "included"],
+      ...["initialize_copy", "initialize_dup", "initialize_clone"],
+      ...["marshal_dump", "marshal_load", "append_features", "prepend_features"],
+    ];
     const methods = hooks.map((name) => fixtureMethod({ name, ...at }));
     const ruby = pkgOf({ Pool: fixtureClass({ file: "pool.rb", instanceMethods: methods }) });
     const names = rubyNamesByTsFile(ruby, "activerecord").get("pool.ts")!;
@@ -327,8 +331,8 @@ describe("parity:api:dead, private methods", () => {
       const none = () => undefined;
       return unreadPrivates(info, "activerecord", () => names, none, memberReach([]));
     };
-    const called = ["methodMissing", "respondToMissing", "initializeCopy"];
-    expect(called.every((name) => RUNTIME_CALLED.has(name) && names.get(name)!.hidden)).toBe(true);
+    const called = [...RUNTIME_CALLED];
+    expect(called.filter((name) => names.get(name)?.hidden !== true)).toEqual([]);
     expect(found(called)).toEqual([]);
     expect(found(["isRespondToMissing", "included"])).toHaveLength(2);
   });
