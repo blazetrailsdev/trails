@@ -22,6 +22,7 @@ import { Array as OidArray } from "../../lib/connection-adapters/postgresql/oid/
 import { DateTime } from "../../lib/type/date-time.js";
 import { Time as TimeType } from "../../lib/type/time.js";
 import { Time } from "@blazetrails/date";
+import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import { assertNoQueries } from "../../lib/testing/query-assertions.js";
 
 constSet(TopLevel, "Task", Task);
@@ -285,6 +286,11 @@ describe("the query cache key", () => {
     await expectOneEntryEach(values.map((value) => () => value));
   });
 
+  it("hits for a repeated BigDecimal", async () => {
+    const values = ["1.5", "2.5"];
+    await expectOneEntryEach(values.map((value) => () => new BigDecimal(value)));
+  });
+
   it("tells apart two times a query attribute serializes", async () => {
     const type = new DateTime({ precision: 6 });
     const at = (usec: number) => () => new QueryAttribute("written_on", Time.at(1, usec), type);
@@ -299,11 +305,10 @@ describe("the query cache key", () => {
   });
 
   it("hits for a repeated PostgreSQL array", async () => {
-    const type = new OidArray(new Types.StringType());
     const tags =
       (...values: string[]) =>
       () =>
-        new QueryAttribute("tags", values, type);
+        new QueryAttribute("tags", values, new OidArray(new Types.StringType()));
     await expectOneEntryEach([tags("a", "b"), tags("a", "c"), tags("a,b")]);
   });
 

@@ -472,6 +472,16 @@ export class BigDecimal extends rbCNumeric {
     return this.compareTo(other) === 0;
   }
 
+  /**
+   * Ruby's `BigDecimal#eql?` (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:4606`),
+   * the same `BigDecimal_eq` as `==`.
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  eql(other: unknown): boolean {
+    return this.equals(other);
+  }
+
   /** @noRailsEquivalent PERMANENT */
   compare(other: BigDecimal): number | null {
     if (this.isNan() || other.isNan()) return null;

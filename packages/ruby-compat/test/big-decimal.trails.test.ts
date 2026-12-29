@@ -3,6 +3,8 @@ import { ArgumentError } from "../lib/argument-error.js";
 import { BigDecimal, toD } from "../lib/big-decimal.js";
 import { Rational } from "../lib/rational.js";
 import { rbDbl2num } from "../lib/numeric.js";
+import { rbEql } from "../lib/rb-equal.js";
+import { rbHash } from "../lib/rb-hash.js";
 
 describe("BigDecimal", () => {
   it("sign answers the VP_SIGN code", () => {
@@ -453,6 +455,13 @@ describe("BigDecimal#equals", () => {
     expect(new BigDecimal("1.0").equals(new BigDecimal("1.5"))).toBe(false);
     expect(new BigDecimal("NaN").equals(new BigDecimal("NaN"))).toBe(false);
     expect(new BigDecimal("1.0").equals("1.0")).toBe(false);
+  });
+
+  it("answers eql? as ==, and hashes alike", () => {
+    expect(rbEql(new BigDecimal("1.0"), new BigDecimal("1.00"))).toBe(true);
+    expect(rbEql(new BigDecimal("1.0"), new BigDecimal("1.5"))).toBe(false);
+    expect(rbEql(new BigDecimal("NaN"), new BigDecimal("NaN"))).toBe(false);
+    expect(rbHash(new BigDecimal("1.0"))).toBe(rbHash(new BigDecimal("1.00")));
   });
 });
 
