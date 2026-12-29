@@ -903,7 +903,7 @@ function renderClassMethod(info: ClassInfo, name: string, m: ts.MethodDeclaratio
   const typeParameters = m.typeParameters ?? [];
   const isThis = (p: ts.ParameterDeclaration): boolean => text(p.name) === "this";
   const receiver = m.parameters.find(isThis)?.type;
-  const model = typeParameters.find((t) => receiver && t.name.text === text(receiver));
+  const inferred = receiver ? inferTypeParameters(receiver, [...typeParameters]) : undefined;
   const typeArguments = typeParameters.map((t) => t.name.text).join(", ");
   const method = isValidIdentifier(name)
     ? `typeof ${info.name}.${name}${typeArguments && `<${typeArguments}>`}`
@@ -920,15 +920,61 @@ function renderClassMethod(info: ClassInfo, name: string, m: ts.MethodDeclaratio
       ? `${param}?: ${type}`
       : `${param}: ${type} | undefined`;
   });
-  const record = model ? "__Record" : info.name;
-  const generics = model
-    ? [
-        `__Record extends ${info.name}`,
-        ...typeParameters.filter((t) => t !== model).map(text),
-        `${text(model)} = typeof ${info.name} & (abstract new (attributes?: any) => __Record)`,
-      ]
-    : typeParameters.map(text);
+  const generics = typeParameters.map(text);
+  let record = info.name;
+  if (inferred !== undefined && inferred.names.size > 0) {
+    record = "__Record";
+    const model = `typeof ${info.name} & (new (attributes?: any) => __Record)`;
+    const constraint = (t: ts.TypeParameterDeclaration): string =>
+      t.constraint ? ` extends ${text(t.constraint)}` : "";
+    const [bound, free] = [true, false].map((isBound) =>
+      typeParameters.filter((t) => inferred.names.has(t.name.text) === isBound),
+    );
+    generics.splice(
+      0,
+      generics.length,
+      `__Record extends ${info.name}`,
+      ...bound.map(
+        (t) =>
+          `${t.name.text}${constraint(t)} = (${model}) extends ${inferred.pattern} ? ${t.name.text} : never`,
+      ),
+      ...free.map((t) =>
+        t.defaultType ? text(t) : `${text(t)} = ${t.constraint ? text(t.constraint) : "unknown"}`,
+      ),
+    );
+  }
   return `${renderDeclaredMemberName(name)}${generics.length > 0 ? `<${generics.join(", ")}>` : ""}(${[`this: { _take?: ${record} | null }`, ...params].join(", ")}): ${m.type ? text(m.type) : `ReturnType<${method}>`};`;
+}
+
+function inferTypeParameters(
+  receiver: ts.TypeNode,
+  typeParameters: readonly ts.TypeParameterDeclaration[],
+): { pattern: string; names: Set<string> } {
+  const names = new Set<string>();
+  const start = receiver.getStart();
+  let pattern = receiver.getText();
+  const edits: { from: number; to: number; text: string }[] = [];
+  const visit = (node: ts.Node): void => {
+    const parameter =
+      ts.isTypeReferenceNode(node) &&
+      typeParameters.find((t) => t.name.text === node.typeName.getText());
+    if (parameter) {
+      names.add(parameter.name.text);
+      const constraint = parameter.constraint ? ` extends ${parameter.constraint.getText()}` : "";
+      edits.push({
+        from: node.getStart() - start,
+        to: node.getEnd() - start,
+        text: `(infer ${parameter.name.text}${constraint})`,
+      });
+    } else {
+      node.forEachChild(visit);
+    }
+  };
+  visit(receiver);
+  for (const { from, to, text } of edits.reverse()) {
+    pattern = pattern.slice(0, from) + text + pattern.slice(to);
+  }
+  return { pattern: `(${pattern})`, names };
 }
 
 function scopeLine(

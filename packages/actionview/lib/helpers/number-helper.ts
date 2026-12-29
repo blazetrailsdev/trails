@@ -1,6 +1,7 @@
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { defineModule } from "@blazetrails/ruby-compat/include";
+import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import type { Float } from "@blazetrails/ruby-compat/numeric";
 import type { Rational } from "@blazetrails/ruby-compat/rational";
 import {
@@ -128,17 +129,11 @@ export function wrapWithOutputSafetyHandling(
 /** @internal */
 export const validFloat = (number: unknown) => parseFloat(number, false) !== null;
 
-const FLOAT_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
-
 /** @internal */
 export function parseFloat(number: unknown, raiseError: boolean): number | null {
-  if (number instanceof Number) number = number.valueOf();
-  if (typeof number === "number") return number;
-  const str =
-    typeof number === "string" ? number : number instanceof SafeBuffer ? number.toString() : null;
-  if (str && FLOAT_RE.test(str.trim())) return Number(str.trim());
-  if (raiseError) throw new InvalidNumberError(number);
-  return null;
+  const result = kernelFloat(asArg(number as NumberLike), { exception: false });
+  if (result === null && raiseError) throw new InvalidNumberError(number);
+  return result;
 }
 
 export const NumberHelper = defineModule({

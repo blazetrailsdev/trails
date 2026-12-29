@@ -100,6 +100,14 @@ class UiAction extends Base {
     return [new this() as InstanceType<T>, key];
   }
 
+  static built<M extends UiAction>(this: new (...args: never[]) => M, kind: string): Relation<M> {
+    return (this as unknown as typeof UiAction).ofKind(kind) as unknown as Relation<M>;
+  }
+
+  static either<T extends typeof UiAction, K = InstanceType<T>>(this: T, other?: K): K {
+    return other as K;
+  }
+
   static parse(value: string): string;
   static parse(value: number): number;
   static parse(value: string | number): string | number {
@@ -118,6 +126,10 @@ class UiAction extends Base {
 class Archive extends UiAction {
   static {
     this.attribute("reason", "string");
+  }
+
+  static override latest(): Promise<Archive> {
+    return this.where({ reason: "because" }).firstBang();
   }
 
   static explained(): Relation<Archive> {
@@ -390,6 +402,10 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(Archive.all().sorted("asc")).toEqualTypeOf<Relation<Archive>>();
     expectTypeOf(Archive.where({ id: 1 }).sorted().explained()).toEqualTypeOf<Relation<Archive>>();
     expectTypeOf(Archive.all().keyed("kind")).toEqualTypeOf<[Archive, "kind"]>();
+    expectTypeOf(Archive.all().built("click")).toEqualTypeOf<Relation<Archive>>();
+    expectTypeOf(Archive.all().either()).toEqualTypeOf<Archive>();
+    expectTypeOf(Archive.all().either("a")).toEqualTypeOf<string>();
+    expectTypeOf(Archive.all().latest()).toEqualTypeOf<Promise<Archive>>();
     expectTypeOf(UiAction.all().parse("a")).toEqualTypeOf<string>();
     expectTypeOf(UiAction.all().parse(1)).toEqualTypeOf<number>();
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FloatDomainError } from "@blazetrails/ruby-compat/float-domain-error";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { NumberHelper } from "../lib/index.js";
 
@@ -13,5 +14,12 @@ describe("a whole Float", () => {
     expect(NumberHelper.numberToPercentage(float)).toBe("1234.000%");
     expect(NumberHelper.numberToDelimited(float)).toBe("1,234.0");
     expect(NumberHelper.numberToPhone(float)).toBe("1234.0");
+  });
+
+  it("has no human form when it is infinite or not a number", () => {
+    for (const number of [Infinity, NaN]) {
+      expect(() => NumberHelper.numberToHuman(number)).toThrow(FloatDomainError);
+      expect(() => NumberHelper.numberToHumanSize(number)).toThrow(FloatDomainError);
+    }
   });
 });

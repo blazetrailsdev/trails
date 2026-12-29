@@ -239,7 +239,7 @@ export function virtualize(
     if (heritage.length > 0) usesStateMachines = true;
     if (isModule && info.classDecl.parent === sf && !typeParamsText(sf, info.classDecl)) {
       relationScopeLines.push(...synthesized.relationScopeLines);
-      classMethodLines.push(...synthesized.classMethodLines);
+      classMethodLines.unshift(...synthesized.classMethodLines);
     }
     if (classLines.length > 0) {
       const block = "\n" + classLines.join("\n") + "\n";

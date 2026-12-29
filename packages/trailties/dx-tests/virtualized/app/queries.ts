@@ -3,7 +3,17 @@ import type { Float } from "@blazetrails/ruby-compat/numeric";
 import { Author } from "./models/author.js";
 import { Post } from "./models/post.js";
 
-export function accepted(author: Author, params: Record<string, unknown>): Relation<Post>[] {
+interface AuthorFilter {
+  name: string;
+  created_at?: string;
+}
+
+export function accepted(
+  author: Author,
+  params: Record<string, unknown>,
+  filter: AuthorFilter,
+  optional: { name: string } | undefined,
+): Relation<Post>[] {
   return [
     Post.order({ created_at: "desc", id: "asc" }),
     Post.order("title", { created_at: ":desc" }, null),
@@ -12,6 +22,9 @@ export function accepted(author: Author, params: Record<string, unknown>): Relat
     Post.where({ status: "draft", author }),
     Post.where({ author_id: [1, 2], id: null }),
     Post.joins("author").where({ authors: { name: "dean" }, "posts.title": "x" }),
+    Post.joins("author").where({ authors: filter }),
+    Post.joins("author").where({ authors: optional }),
+    Post.joins("author").where({ authors: params }),
     Post.where(params).where("title = ?", "x").where(["title = ?", "x"]),
     Post.where(new Map([[["id", "title"], [[1, "x"]]]])),
     Post.published().where({ title: "x" }).order({ title: "asc" }),

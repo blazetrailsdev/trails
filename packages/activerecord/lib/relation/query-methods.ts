@@ -213,12 +213,30 @@ type AttributeName<T> = {
   [K in keyof T]: T[K] extends (...args: never[]) => unknown ? never : K;
 }[keyof T];
 
+type IsTable<V> = 0 extends 1 & V
+  ? true
+  : [V] extends [never]
+    ? false
+    : [V] extends [object]
+      ? [MethodName<V>] extends [never]
+        ? true
+        : false
+      : false;
+
+type MethodName<V> = {
+  [K in keyof V]-?: unknown extends V[K]
+    ? never
+    : V[K] extends (...args: never[]) => unknown
+      ? K
+      : never;
+}[keyof V];
+
 type CheckedKeys<T, H> = {
   [K in keyof H]: string extends K
     ? H[K]
     : K extends ColumnName<T> | AttributeName<T> | `${string}.${string}`
       ? H[K]
-      : H[K] extends Record<string, unknown>
+      : IsTable<NonNullable<H[K]>> extends true
         ? H[K]
         : never;
 };

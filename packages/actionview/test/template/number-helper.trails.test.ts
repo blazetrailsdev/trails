@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isHtmlSafe } from "@blazetrails/activesupport";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
+import { Rational } from "@blazetrails/ruby-compat/rational";
 import { numberToCurrency } from "../../lib/helpers/number-helper.js";
 import { pluralize } from "../../lib/helpers/text-helper.js";
 import { distanceOfTimeInWords, timeAgoInWords } from "../../lib/helpers/date-helper.js";
@@ -22,6 +23,13 @@ describe("a whole Float", () => {
       expect(String(formatted)).toBe(printed);
       expect(isHtmlSafe(formatted)).toBe(true);
     }
+  });
+
+  it("every Numeric is a valid number", () => {
+    for (const number of [10n, new Rational(1, 3)]) {
+      expect(isHtmlSafe(numberToCurrency(number, { raise: true }))).toBe(true);
+    }
+    expect(() => numberToCurrency("1.", { raise: true })).toThrow();
   });
 
   it("counts as MRI prints it", () => {
