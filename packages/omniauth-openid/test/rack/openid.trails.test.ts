@@ -17,6 +17,7 @@ import { signedAssertion } from "../support/assertion.js";
 import { ServerApp, type Storage } from "../support/rots.js";
 
 const OPENID2_NS = "http://specs.openid.net/auth/2.0";
+const PROVIDER = { version: OPENID2_NS, endpoint: "http://provider.example/server" };
 
 type Authenticate = (...args: unknown[]) => void;
 type Npm = {
@@ -54,7 +55,7 @@ describe("Rack::OpenID store", () => {
       const mine = `handle-${++handle}`;
       setTimeout(
         () =>
-          npm.saveAssociation({}, "sha256", mine, "secret", 60, () =>
+          npm.saveAssociation(PROVIDER, "sha256", mine, "secret", 60, () =>
             (callback as (e: null, url: string) => void)(
               null,
               `http://provider/?return_to=${String(returnUrl)}`,
@@ -69,8 +70,8 @@ describe("Rack::OpenID store", () => {
 
     expect(ra[0]).toBe(303);
     expect(rb[0]).toBe(303);
-    expect([...a.associations.keys()]).toEqual(["handle-1"]);
-    expect([...b.associations.keys()]).toEqual(["handle-2"]);
+    expect([...a.associations.get(PROVIDER.endpoint)!.keys()]).toEqual(["handle-1"]);
+    expect([...b.associations.get(PROVIDER.endpoint)!.keys()]).toEqual(["handle-2"]);
   });
 
   it("escapes and sorts the message after the endpoint's own query", async () => {
@@ -131,11 +132,23 @@ describe("Rack::OpenID headers", () => {
 describe("Rack::OpenID default store", () => {
   it("drops an association once it expires", () => {
     const store = new Memory();
-    store.saveAssociation({}, "sha256", "live", "s", 60);
-    store.saveAssociation({}, "sha256", "dead", "s", 0);
+    store.saveAssociation(PROVIDER, "sha256", "live", "s", 60);
+    store.saveAssociation(PROVIDER, "sha256", "dead", "s", 0);
 
-    expect(store.loadAssociation("live")).not.toBeNull();
-    expect(store.loadAssociation("dead")).toBeNull();
+    expect(store.loadAssociation("live", PROVIDER)).not.toBeNull();
+    expect(store.loadAssociation("dead", PROVIDER)).toBeNull();
+  });
+
+  it("keeps two providers' associations apart when they share a handle", () => {
+    const store = new Memory();
+    const other = { ...PROVIDER, endpoint: "http://other.example/server" };
+    store.saveAssociation(PROVIDER, "sha256", "handle", "mine", 60);
+    store.saveAssociation(other, "sha256", "handle", "theirs", 60);
+
+    expect(store.loadAssociation("handle", PROVIDER)).toMatchObject({ secret: "mine" });
+    expect(store.removeAssociation("handle", other)).toBe(true);
+    expect(store.loadAssociation("handle", other)).toBeNull();
+    expect(store.loadAssociation("handle", PROVIDER)).toMatchObject({ secret: "mine" });
   });
 });
 
@@ -397,7 +410,12 @@ describe("Rack::OpenID Diffie-Hellman association", () => {
       expect(response[0]).toBe(303);
       expect(seen.at(-1)).toBe(sessionType);
       const [association] = storage.values();
-      expect(store.loadAssociation(association.handle)).toMatchObject({
+      expect(
+        store.loadAssociation(association.handle, {
+          version: OPENID2_NS,
+          endpoint: "http://localhost:9292/server/",
+        }),
+      ).toMatchObject({
         secret: btoa(String.fromCharCode(...association.secret)),
       });
     },

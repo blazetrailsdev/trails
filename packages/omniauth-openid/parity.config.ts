@@ -7,7 +7,7 @@ const DISCOVERY = covered("discover");
 const ASSOCIATION = covered("associate, with its Diffie-Hellman MAC key derived in rack/openid.ts");
 const EXTENSIONS = covered("SimpleRegistration, AttributeExchange, PAPE, OAuthHybrid, UserInterface");
 const STORE = covered("saveAssociation, loadAssociation, removeAssociation");
-const SUPPORT = covered("RelyingParty realm handling, URL normalization and its axios HTTP fetch");
+const SUPPORT = covered("RelyingParty realm handling, URL normalization and its HTTP fetch");
 const SERVER = "PERMANENT: OpenID Provider side; trails is relying-party only and npm openid has no OP (RFC § 3).";
 const BACKEND_STORE = "PERMANENT: replaced by the Rack::OpenID store adapter (RFC § 4).";
 

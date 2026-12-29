@@ -25,49 +25,51 @@ import type { SimpleAuth } from "./openid/simple-auth.js";
 /** @noRailsEquivalent PERMANENT */
 export interface Store {
   saveAssociation(
-    provider: unknown,
+    provider: Provider,
     type: string,
     handle: string,
     secret: string,
     expiryTimeInSeconds: number,
   ): void | Promise<void>;
-  loadAssociation(handle: string): unknown | Promise<unknown>;
-  removeAssociation(handle: string): boolean;
+  loadAssociation(handle: string, provider: Provider): unknown | Promise<unknown>;
+  removeAssociation(handle: string, provider: Provider): boolean;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export class Memory implements Store {
   /** @internal */
-  associations = new Map<string, unknown>();
+  associations = new Map<string, Map<string, unknown>>();
 
   saveAssociation(
-    provider: unknown,
+    provider: Provider,
     type: string,
     handle: string,
     secret: string,
     expiryTimeInSeconds: number,
   ): void {
-    this.associations.set(handle, {
+    const assocs = this.associations.get(provider.endpoint) ?? new Map<string, unknown>();
+    assocs.set(handle, {
       provider,
       type,
       secret,
       expiresAt: Date.now() + expiryTimeInSeconds * 1000,
     });
+    this.associations.set(provider.endpoint, assocs);
   }
 
-  loadAssociation(handle: string): unknown {
-    const association = this.associations.get(handle) as
+  loadAssociation(handle: string, provider: Provider): unknown {
+    const association = this.associations.get(provider.endpoint)?.get(handle) as
       { provider: unknown; type: string; secret: string; expiresAt: number } | undefined;
     if (association === undefined) return null;
     if (association.expiresAt <= Date.now()) {
-      this.associations.delete(handle);
+      this.removeAssociation(handle, provider);
       return null;
     }
     return { provider: association.provider, type: association.type, secret: association.secret };
   }
 
-  removeAssociation(handle: string): boolean {
-    return this.associations.delete(handle);
+  removeAssociation(handle: string, provider: Provider): boolean {
+    return this.associations.get(provider.endpoint)?.delete(handle) ?? false;
   }
 }
 
@@ -75,9 +77,9 @@ type Callback = (error: unknown, value?: unknown) => void;
 type Provider = { version: string; endpoint: string };
 type Hooks = {
   associate(provider: Provider, callback: Callback, strict?: boolean, algorithm?: string): void;
-  saveAssociation(...args: [unknown, string, string, string, number, Callback]): void;
-  loadAssociation(handle: string, callback: Callback): void;
-  removeAssociation(handle: string): boolean;
+  saveAssociation(...args: [Provider, string, string, string, number, Callback]): void;
+  loadAssociation(handle: string, callback: Callback, provider: Provider): void;
+  removeAssociation(handle: string, provider: Provider): boolean;
 };
 
 /** @noRailsEquivalent PERMANENT */
@@ -195,18 +197,20 @@ npmHooks.saveAssociation = (provider, type, handle, secret, expiry, callback) =>
   );
 };
 /** @noRailsEquivalent PERMANENT */
-npmHooks.loadAssociation = (handle, callback) => {
+npmHooks.loadAssociation = (handle, callback, provider) => {
   const store = currentStore.getStore();
-  if (store === undefined) return loadAssociation(handle, callback);
-  Promise.resolve(store.loadAssociation(handle)).then(
+  if (store === undefined) return loadAssociation(handle, callback, provider);
+  Promise.resolve(store.loadAssociation(handle, provider)).then(
     (association) => callback(null, association),
     (error: unknown) => callback(error),
   );
 };
 /** @noRailsEquivalent PERMANENT */
-npmHooks.removeAssociation = (handle) => {
+npmHooks.removeAssociation = (handle, provider) => {
   const store = currentStore.getStore();
-  return store === undefined ? removeAssociation(handle) : store.removeAssociation(handle);
+  return store === undefined
+    ? removeAssociation(handle, provider)
+    : store.removeAssociation(handle, provider);
 };
 
 function isTimeout(error: unknown): boolean {
@@ -537,7 +541,11 @@ export class Consumer {
     if (!openid2) delete args["openid.claimed_id"];
     const url = new URL(currentUrl);
     url.search = Utils.buildQuery(args);
-    const rp = new openid.RelyingParty(currentUrl, null, false, false, []);
+    const returnUrl = new URL(currentUrl);
+    for (const key of new Set(returnUrl.searchParams.keys())) {
+      if (key.startsWith("openid.")) returnUrl.searchParams.delete(key);
+    }
+    const rp = new openid.RelyingParty(returnUrl.toString(), null, false, false, []);
     return currentStore.run(
       this.store,
       () =>
