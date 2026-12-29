@@ -39,19 +39,16 @@ export class TimedStack<C = unknown> {
   }
 
   async push(obj: C, kwargs: Kwargs = {}): Promise<this> {
-    await this._mutex.synchronize(
-      async () => {
-        if (this._shutdownBlock) {
-          if (this._created !== 0) this._created -= 1;
-          await rbProcCall(this._shutdownBlock, obj);
-        } else {
-          this.storeConnection(obj, kwargs);
-        }
+    await this._mutex.synchronize(async (frame) => {
+      if (this._shutdownBlock) {
+        if (this._created !== 0) this._created -= 1;
+        await frame(() => rbProcCall(this._shutdownBlock, obj));
+      } else {
+        this.storeConnection(obj, kwargs);
+      }
 
-        this._resource.broadcast();
-      },
-      () => !this._shutdownBlock,
-    );
+      this._resource.broadcast();
+    }, true);
     return this;
   }
 
@@ -65,31 +62,30 @@ export class TimedStack<C = unknown> {
     [key: string]: unknown;
   } = {}): Promise<C | null> {
     const deadline = this.currentTime() + timeout;
-    return await this._mutex.synchronize(
-      async () => {
-        for (;;) {
-          if (this._shutdownBlock) throw new ConnectionPool.PoolShuttingDownError();
-          const conn = this.tryFetchConnection(kwargs);
-          if (conn != null && conn !== false) {
-            return conn;
-          }
-
-          const connection = await this.tryCreate(kwargs);
-          if (connection != null && connection !== false) return connection;
-
-          const toWait = deadline - this.currentTime();
-          if (toWait <= 0) {
-            if (exception) {
-              throw new exception(`Waited ${timeout} sec, ${this.length()}/${this.max} available`);
-            } else {
-              return null;
-            }
-          }
-          await this._resource.wait(this._mutex, toWait);
+    return await this._mutex.synchronize(async (frame) => {
+      let enter: typeof frame = (fn) => fn();
+      for (;;) {
+        if (this._shutdownBlock) throw new ConnectionPool.PoolShuttingDownError();
+        const conn = enter(() => this.tryFetchConnection(kwargs));
+        if (conn != null && conn !== false) {
+          return conn;
         }
-      },
-      () => !this._shutdownBlock && this.isConnectionStored(kwargs),
-    );
+
+        enter = frame;
+        const connection = await enter(() => this.tryCreate(kwargs));
+        if (connection != null && connection !== false) return connection;
+
+        const toWait = deadline - this.currentTime();
+        if (toWait <= 0) {
+          if (exception) {
+            throw new exception(`Waited ${timeout} sec, ${this.length()}/${this.max} available`);
+          } else {
+            return null;
+          }
+        }
+        await this._resource.wait(this._mutex, toWait);
+      }
+    }, true);
   }
 
   async shutdown(

@@ -191,6 +191,54 @@ describe("ConnectionPool#with async context (trails)", () => {
     await expect(stack.push(conn!)).rejects.toThrow(ThreadError);
   });
 
+  it("pops through try_fetch_connection alone, once per checkout", async () => {
+    let calls = 0;
+    class Stack extends ConnectionPool.TimedStack<object> {
+      protected override isConnectionStored(): boolean {
+        throw new RuntimeError("cs_called");
+      }
+      protected override tryFetchConnection(): object | null {
+        calls += 1;
+        return this.fetchConnection();
+      }
+    }
+    const conn = new Object();
+    const stack = new Stack({ size: 1 }, () => conn);
+    await stack.push(conn);
+    expect(await stack.pop()).toBe(conn);
+    expect(calls).toBe(1);
+  });
+
+  it("raises on a create block that uses its own stack when a stored connection does not match", async () => {
+    class Stack extends ConnectionPool.TimedStack<{ host: string }> {
+      protected override tryFetchConnection({ host }: Record<string, unknown> = {}) {
+        const i = this._que.findIndex(([conn]) => conn.host === host);
+        return i < 0 ? null : this._que.splice(i, 1)[0][0];
+      }
+    }
+    const create = async () => {
+      await tick();
+      return (await stack.pop({ timeout: 0.1, host: "b" }))!;
+    };
+    const stack = new Stack({ size: 2 }, create as unknown as () => { host: string });
+    await stack.push({ host: "a" });
+    await expect(stack.pop({ host: "b" })).rejects.toThrow(ThreadError);
+  });
+
+  it("raises on a fetch that uses its own stack, before and after a wait", async () => {
+    const inner: Promise<unknown>[] = [];
+    class Stack extends ConnectionPool.TimedStack<object> {
+      protected override tryFetchConnection(): null {
+        inner.push(this.pop().catch((error: unknown) => error));
+        return null;
+      }
+    }
+    const stack = new Stack({ size: 0 }, () => new Object());
+    expect(await stack.pop({ timeout: 0.01, exception: false })).toBeNull();
+    expect(inner.length).toBeGreaterThan(1);
+    for (const error of await Promise.all(inner)) expect(error).toBeInstanceOf(ThreadError);
+  });
+
   it("makes a checkout wait for a create block when a connection is stored", async () => {
     const pool = new ConnectionPool({ size: 2 }, async () => {
       await tick();

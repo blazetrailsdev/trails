@@ -84,10 +84,10 @@ type InterruptMask = Readonly<Record<string, string>>;
 const _pendingInterruptQueue = new WeakMap<object, PendingInterrupt[]>();
 /** `th->pending_interrupt_mask_stack` (`vendor/ruby/v3.3.11/vm_core.h:1116`), the masks a thread or `BlockedBody` is under. */
 const _pendingInterruptMaskStack = new WeakMap<object, InterruptMask[]>();
-let _masks: AsyncContext<InterruptMask[]> | null = null;
-let _scopes: AsyncContext<object> | null = null;
-/** @perf 1.3x — PERMANENT */
-const _interruptScopes = new WeakMap<object, object>();
+type ScopeFrame = { scope?: object };
+let _masks: AsyncContext<InterruptMask[] & ScopeFrame> | null = null;
+/** @perf 4% — PERMANENT */
+let _scopes: AsyncContext<ScopeFrame> | null = null;
 
 function _currentMaskStack(): InterruptMask[] {
   const target = currentSlot() && (_body!.getStore() ?? Thread.current());
@@ -302,13 +302,13 @@ export function raiseInBody(body: object, error: unknown): boolean {
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
- * @perf 1.3x — PERMANENT
+ * @perf 4% — PERMANENT
  */
 export function findInterruptScope<S extends object>(block: (scope: S) => boolean): S | null {
   currentSlot();
-  let frame: object | undefined = (_masks ?? _scopes)!.getStore();
+  let frame: ScopeFrame | undefined = (_masks ?? _scopes)!.getStore();
   for (; frame; frame = _enclosing.get(frame)) {
-    const scope = _interruptScopes.get(frame) as S | undefined;
+    const scope = frame.scope as S | undefined;
     if (scope && block(scope)) return scope;
   }
   return null;
@@ -321,7 +321,7 @@ function currentSlot(): AsyncContext<Thread> {
     _current = adapter.create<Thread>();
     _body = adapter.create<object>();
     _masks = adapter.snapshot?.() == null ? adapter.create() : null;
-    _scopes = _masks ? null : adapter.create<object>();
+    _scopes = _masks ? null : adapter.create<ScopeFrame>();
   }
   return _current;
 }
@@ -360,7 +360,6 @@ export class Thread<R = unknown> {
    * and what the block awaits, without an `AsyncContext#run` of its own.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Thread.handle_interrupt` (`vendor/ruby/v3.3.11/thread.c:2230`).
-   * @perf 1.3x — PERMANENT
    */
   static handleInterrupt<T>(
     maskArg: Readonly<Record<string, string>>,
@@ -378,8 +377,7 @@ export class Thread<R = unknown> {
 
     const outer = _currentMaskStack();
     if (scope && _scopes) {
-      const frame = {};
-      _interruptScopes.set(frame, scope);
+      const frame = { scope };
       const enclosing = _scopes.getStore();
       if (enclosing) _enclosing.set(frame, enclosing);
       return _scopes.run(frame, () => Thread.handleInterrupt(maskArg, block));
@@ -392,10 +390,10 @@ export class Thread<R = unknown> {
       active.push(maskArg);
       return active;
     });
-    const maskStack = _masks ? [...outer, maskArg] : targets.at(-1)!;
+    const maskStack: InterruptMask[] & ScopeFrame = _masks ? [...outer, maskArg] : targets.at(-1)!;
     const rest = _masks ? outer : maskStack;
     if (_masks) _enclosing.set(maskStack, outer);
-    if (scope) _interruptScopes.set(maskStack, scope);
+    if (scope) maskStack.scope = scope;
     const run = () => {
       const pending = _executeInterrupts(false, maskStack, th, bodies);
       if (pending) throw pending.raised;

@@ -8,6 +8,8 @@ import { Fiber } from "./fiber.js";
 import { sleepHrtime, Thread } from "./thread.js";
 import { ThreadError } from "./thread-error.js";
 
+type MutexFrame = <R>(fn: () => R) => R;
+
 interface MutexData {
   fiber: symbol | null;
   running: symbol | null;
@@ -190,17 +192,18 @@ export class Mutex {
    * so two synchronous sections in one tick never queue. A block that answers a
    * promise or other thenable holds the mutex until it settles.
    *
-   * `isSync`, asked once the mutex is held, says that the block runs no code
-   * after an `await`. Such a block needs no `AsyncContext#run`, which copies
-   * every live store: a recursive lock can only come from its synchronous run.
+   * A recursive lock is found after an `await` by an `AsyncContext#run`, which
+   * copies every live store. An `isLazy` block starts without one, and passes
+   * `frame` whatever could lock again once the block has awaited. A recursive
+   * lock before its first `await` is found either way.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Mutex#synchronize`
    * (`vendor/ruby/v3.3.11/thread_sync.c:697`).
-   * @perf 1.3x — PERMANENT
+   * @perf 1.2x — PERMANENT
    */
-  synchronize<T>(block: () => Promise<T>, isSync?: () => boolean): Promise<T>;
-  synchronize<T>(block: () => T, isSync?: () => boolean): T | Promise<T>;
-  synchronize<T>(block: () => T | Promise<T>, isSync?: () => boolean): T | Promise<T> {
+  synchronize<T>(block: (frame: MutexFrame) => Promise<T>, isLazy?: boolean): Promise<T>;
+  synchronize<T>(block: (frame: MutexFrame) => T, isLazy?: boolean): T | Promise<T>;
+  synchronize<T>(block: (frame: MutexFrame) => T | Promise<T>, isLazy = false): T | Promise<T> {
     const data = mutexData(this);
     const storage = data.storage!;
 
@@ -232,18 +235,19 @@ export class Mutex {
         else if (data.fiber === fiber) data.release!();
       };
 
+      const frame: MutexFrame = (fn) => storage.run(fiber, fn);
       let thenable = false;
       try {
         let value: T | Promise<T>;
-        if (isSync?.()) {
+        if (isLazy) {
           data.running = fiber;
           try {
-            value = block();
+            value = block(frame);
           } finally {
             data.running = null;
           }
         } else {
-          value = storage.run(fiber, () => block());
+          value = frame(() => block(frame));
         }
         thenable = typeof (value as PromiseLike<T> | null)?.then === "function";
         if (thenable) return Promise.resolve(value).finally(ensure);

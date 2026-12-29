@@ -34,28 +34,21 @@ describe("Mutex", () => {
     ).rejects.toThrow("deadlock; recursive locking");
   });
 
-  it("raises ThreadError on recursive locking in a block that says it is synchronous", async () => {
+  it("raises ThreadError on recursive locking in a lazy block and in its frame", async () => {
     const mutex = new Mutex();
-    const isSync = () => true;
-    const recursive = () => mutex.synchronize(() => mutex.synchronize(() => null), isSync);
-    expect(recursive).toThrow(ThreadError);
+    const lock = () => mutex.synchronize(() => null);
+    expect(() => mutex.synchronize(lock, true)).toThrow(ThreadError);
 
-    let release!: () => void;
-    const held = mutex.synchronize(() => new Promise<void>((resolve) => (release = resolve)));
-    const waiting = recursive();
-    release();
-    await held;
+    const framed = mutex.synchronize(async (frame) => {
+      await Promise.resolve();
+      await frame(async () => {
+        await Promise.resolve();
+        await lock();
+      });
+    }, true);
+    const waiting = mutex.synchronize(lock, true);
+    await expect(framed).rejects.toThrow(ThreadError);
     await expect(waiting).rejects.toThrow("deadlock; recursive locking");
-    expect(mutex.isLocked()).toBe(false);
-  });
-
-  it("asks isSync once it holds the lock, and releases the lock if that raises", async () => {
-    const mutex = new Mutex();
-    const isSync = () => {
-      expect(mutex.isLocked()).toBe(true);
-      throw new RangeError("isSync");
-    };
-    expect(() => mutex.synchronize(() => null, isSync)).toThrow("isSync");
     expect(mutex.isLocked()).toBe(false);
   });
 
