@@ -29,6 +29,7 @@ export class UiAction extends Base {
 }
 export interface UiAction {
   constructor: typeof UiAction;
+  _isAUiAction(): void;
 }
 
 declare module "@blazetrails/activerecord" {

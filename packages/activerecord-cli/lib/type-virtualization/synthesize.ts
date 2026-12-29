@@ -213,6 +213,11 @@ export function synthesizeDeclares(
       renderClassMethod(info, name, m).split("\n"),
     );
   });
+  if (classMethodLines.length > 0) {
+    const nominal = `_isA${info.name}`;
+    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${nominal}(): void;`);
+    else out.push(`${INDENT}declare ${nominal}: () => void;`);
+  }
   return { classLines: out, interfaceLines, heritage, relationScopeLines, classMethodLines };
 }
 

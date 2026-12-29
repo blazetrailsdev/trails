@@ -151,6 +151,37 @@ class Notice extends Base {
   }
 }
 
+class Topic extends Base {
+  static {
+    this.attribute("name", "string");
+  }
+
+  static search(name: string): Relation<Topic> {
+    return this.where({ name });
+  }
+}
+
+class Person extends Base {
+  static {
+    this.attribute("name", "string");
+    this.attribute("email", "string");
+  }
+
+  static search(email: string): Relation<Person> {
+    return this.where({ email });
+  }
+}
+
+class Label extends Base {
+  static {
+    this.attribute("name", "string");
+  }
+
+  static search(name: string): Relation<Label> {
+    return this.where({ name });
+  }
+}
+
 class BigRecord extends Base {
   static {
     this.attribute("score", "big_integer");
@@ -406,6 +437,10 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     const proxy = null as unknown as CollectionProxy<UiAction>;
     expectTypeOf(proxy.newestFirst()).toEqualTypeOf<Relation<UiAction>>();
     expectTypeOf(UiAction.all().reset()).toEqualTypeOf<Relation<UiAction>>();
+
+    expectTypeOf(Person.all().search("a")).toEqualTypeOf<Relation<Person>>();
+    expectTypeOf(Topic.all().search("a")).toEqualTypeOf<Relation<Topic>>();
+    expectTypeOf(Label.all().search("a")).toEqualTypeOf<Relation<Label>>();
 
     expectTypeOf(Archive.all().sorted("asc")).toEqualTypeOf<Relation<Archive>>();
     expectTypeOf(Archive.where({ id: 1 }).sorted().explained()).toEqualTypeOf<Relation<Archive>>();
