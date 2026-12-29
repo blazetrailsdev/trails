@@ -5,7 +5,6 @@ import {
   dualSpellings,
   factsOf,
   memberReach,
-  RUNTIME_CALLED,
   rubyNamesByTsFile,
   unreadPrivates,
   unreferenced,
@@ -316,12 +315,17 @@ describe("parity:api:dead, private methods", () => {
 
   it("passes only the spelling the Ruby runtime calls of a hook", () => {
     const at = { visibility: "private", file: "pool.rb" } as const;
-    const hooks = [
-      ...["method_missing", "respond_to_missing?", "respond_to?", "included"],
-      ...["initialize_copy", "initialize_dup", "initialize_clone"],
-      ...["marshal_dump", "marshal_load", "append_features", "prepend_features"],
-    ];
-    const methods = hooks.map((name) => fixtureMethod({ name, ...at }));
+    const hooks = {
+      ...{ method_missing: "methodMissing", "respond_to_missing?": "respondToMissing" },
+      ...{ "respond_to?": "isRespondTo", const_missing: "constMissing" },
+      ...{ initialize_copy: "initializeCopy", initialize_dup: "initializeDup" },
+      ...{ initialize_clone: "initializeClone", _dump: "_dump", _load: "_load" },
+      ...{ marshal_dump: "marshalDump", marshal_load: "marshalLoad" },
+      ...{ append_features: "appendFeatures", prepend_features: "prependFeatures" },
+      ...{ to_ary: "toAry", to_hash: "toHash", to_path: "toPath", to_io: "toIo", coerce: "coerce" },
+    };
+    const rubyNames = [...Object.keys(hooks), "included"];
+    const methods = rubyNames.map((name) => fixtureMethod({ name, ...at }));
     const ruby = pkgOf({ Pool: fixtureClass({ file: "pool.rb", instanceMethods: methods }) });
     const names = rubyNamesByTsFile(ruby, "activerecord").get("pool.ts")!;
     const found = (members: string[]) => {
@@ -331,9 +335,24 @@ describe("parity:api:dead, private methods", () => {
       const none = () => undefined;
       return unreadPrivates(info, "activerecord", () => names, none, memberReach([]));
     };
-    const called = [...RUNTIME_CALLED];
+    const called = Object.values(hooks);
     expect(called.filter((name) => names.get(name)?.hidden !== true)).toEqual([]);
     expect(found(called)).toEqual([]);
     expect(found(["isRespondToMissing", "included"])).toHaveLength(2);
+  });
+
+  it("does not take a private load, spelled _load, for the hook", () => {
+    const load = { name: "load", visibility: "private", file: "pool.rb" } as const;
+    const ruby = pkgOf({
+      Pool: fixtureClass({ file: "pool.rb", instanceMethods: [fixtureMethod(load)] }),
+    });
+    const names = rubyNamesByTsFile(ruby, "activerecord").get("pool.ts")!;
+    const instanceMethods = [fixtureMethod({ name: "_load", line: 1 })];
+    const pool = fixtureClass({ name: "Pool", file: FILE, instanceMethods });
+    const info = pkgOf({ "pool.ts:Pool": pool });
+    const none = () => undefined;
+    expect(unreadPrivates(info, "activerecord", () => names, none, memberReach([]))).toHaveLength(
+      1,
+    );
   });
 });

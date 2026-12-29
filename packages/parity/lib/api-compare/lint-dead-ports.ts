@@ -73,16 +73,22 @@ const CORE_CLASSES: ReadonlySet<string> = new Set([
 
 /**
  * The spelling of each method Ruby calls itself that `@blazetrails/ruby-compat` calls in
- * its place, so no source need read it. A repository that installs ruby-compat does not
- * scan it. Not `HOOK_DEFINITION_NAMES`, which has no `initialize_copy` family and holds
+ * its place, private or not, so no source need read it. A repository that installs
+ * ruby-compat does not scan it. Not `HOOK_DEFINITION_NAMES`, which has no `initialize_copy` family and holds
  * `included`, `extended` and `inherited`: those port as symbol-keyed members, and
  * nothing calls one of the plain name.
  */
-export const RUNTIME_CALLED: ReadonlySet<string> = new Set([
+const RUNTIME_CALLED: ReadonlySet<string> = new Set([
   ...["methodMissing", "respondToMissing", "isRespondTo"],
   ...["initializeCopy", "initializeDup", "initializeClone"],
-  ...["marshalDump", "marshalLoad", "appendFeatures", "prependFeatures"],
+  ...["marshalDump", "marshalLoad", "_dump", "_load"],
+  ...["appendFeatures", "prependFeatures", "constMissing"],
+  ...["toAry", "toHash", "toPath", "toIo", "coerce"],
 ]);
+
+/** An `_` is also trails' prefix for a private name: `_load` is a hook only as Ruby's `_load`. */
+const isRuntimeCalled = (name: string, ruby: string): boolean =>
+  RUNTIME_CALLED.has(name) && (!name.startsWith("_") || name === ruby);
 
 function rubyMethods(ruby: PackageInfo, pkg: string) {
   const owners = [...Object.entries(ruby.classes), ...Object.entries(ruby.modules)];
@@ -234,7 +240,7 @@ export function unreadPrivates(
         members.flatMap((m): Finding[] => {
           const ruby = names?.get(m.name);
           if (!ruby?.hidden || m.name === "constructor" || bare.has(m.name)) return [];
-          if (RUNTIME_CALLED.has(m.name)) return [];
+          if (isRuntimeCalled(m.name, ruby.name)) return [];
           if (m.bodyless || m.declaredIn !== undefined) return [];
           if (reached(m.name, ruby.name, own?.setters.has(m.name) ?? false)) return [];
           const at = site(seat)({ key: `${pkg}:${key}`, name: m.name, line: m.line });
