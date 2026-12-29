@@ -31,7 +31,7 @@ export interface TsTest {
   isPending: boolean;
 }
 
-const MINITEST = /(^|\/)(test_[^/]*|[^/]*_test)\.rb$/;
+const MINITEST = /(^|\/)(test_[^/]*|[^/]*_(test|spec))\.rb$/;
 
 const INTERPOLATION = /#\{[^}]*\}/;
 

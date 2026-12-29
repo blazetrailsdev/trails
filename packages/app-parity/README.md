@@ -121,7 +121,8 @@ pnpm trails-parity scaffold
 
 - Each class or module of `app/` and `lib/` with no trails file gets one. A model's
   macros are written out, and those of any concern. A method keeps its Ruby parameters: keywords
-  become a trailing options object, a block the last parameter, and what follows a splat a comment,
+  become a trailing options object, whose type also lists the keywords of the method it overrides
+  if the two share none, a block the last parameter, and what follows a splat a comment,
   since nothing can follow a rest parameter. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
 - A concern is written with `extend(Taggable, Concern)`, and includes its own dependencies after it
@@ -388,7 +389,7 @@ Shared examples are found in the file, or at the top level of any other test fil
 as one in `spec/support/`. Each title of the port counts for one interpolated example, and
 only if no other example has that name. An example in a loop is one item.
 
-A Minitest file, `*_test.rb` or `test_*.rb`, can hold `describe` and `it` (or `specify`) blocks beside
+A Minitest file, `*_test.rb` or `test_*.rb`, or `*_spec.rb` if `framework` is `minitest`, can hold `describe` and `it` (or `specify`) blocks beside
 `test "..."` and `def test_*`. An `it` is named by its nesting, as an RSpec example is, with the
 class it is in as a group. The other two are named by their own title, wherever they are.
 

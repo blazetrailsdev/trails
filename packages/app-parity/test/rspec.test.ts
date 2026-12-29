@@ -84,7 +84,7 @@ describe.runIf(hasRuby)("an RSpec app", () => {
         ([file, { tests }]) => `${file}: ${tests.length}`,
       );
     expect(await counts("minitest")).toEqual([
-      "spec/models/book_spec.rb: 0",
+      "spec/models/book_spec.rb: 3",
       "spec/support/shared.rb: 0",
       "test/models/page_test.rb: 1",
     ]);

@@ -27,7 +27,15 @@ export const CORE_ERRORS = (
   "LocalJumpError NameError NoMethodError NotImplementedError RangeError RuntimeError " +
   "ScriptError SignalException StandardError StopIteration SyntaxError " +
   "SystemCallError SystemExit SystemStackError ThreadError TypeError " +
-  "UncaughtThrowError ZeroDivisionError"
+  "UncaughtThrowError ZeroDivisionError Math::DomainError Encoding::ConverterNotFoundError " +
+  "Encoding::InvalidByteSequenceError Encoding::UndefinedConversionError"
+).split(" ");
+
+export const ERRNOS = (
+  "E2BIG EACCES EADDRNOTAVAIL EAGAIN EBADF ECHILD ECONNABORTED ECONNREFUSED ECONNRESET EDOM " +
+  "EEXIST EFAULT EHOSTUNREACH EINTR EINVAL EIO EISDIR ELIBBAD ELOOP EMFILE ENAMETOOLONG " +
+  "ENETUNREACH ENFILE ENOENT ENOEXEC ENOMEM ENOTDIR ENOTTY EPERM EPIPE ESPIPE ESRCH ETIMEDOUT " +
+  "ETXTBSY"
 ).split(" ");
 
 const EXTERNAL: Readonly<Record<string, readonly [name: string, module: string]>> = {
@@ -40,11 +48,11 @@ const EXTERNAL: Readonly<Record<string, readonly [name: string, module: string]>
   "ActiveJob::Base": ["Base", "@blazetrails/activejob"],
   "ActionCable::Channel::Base": ["Base", "@blazetrails/actioncable/channel/base"],
   "ActionCable::Connection::Base": ["Base", "@blazetrails/actioncable/connection/base"],
-  "Encoding::ConverterNotFoundError": ["ConverterNotFoundError", "@blazetrails/ruby-compat"],
-  "Encoding::InvalidByteSequenceError": ["InvalidByteSequenceError", "@blazetrails/ruby-compat"],
-  "Encoding::UndefinedConversionError": ["UndefinedConversionError", "@blazetrails/ruby-compat"],
   ...Object.fromEntries(
-    CORE_ERRORS.map((name) => [name, [name, "@blazetrails/ruby-compat"] as const]),
+    [...CORE_ERRORS, ...ERRNOS.map((name) => `Errno::${name}`)].map((name) => {
+      const written = name.replace("Encoding::", "").replace("Math::", "Math").replace("::", ".");
+      return [name, [written, "@blazetrails/ruby-compat"] as const];
+    }),
   ),
 };
 
@@ -372,12 +380,8 @@ class ScaffoldedFile {
       const home = homeOf(superclass, owner, this.homes);
       if (home === undefined) break;
       [owner, info] = [home.owner, this.code[home.file!]];
-      const { name, singleton } = method;
-      found.push(
-        ...info.methods.filter(
-          (m) => m.owner === owner && m.name === name && m.singleton === singleton,
-        ),
-      );
+      const siblings = this.methodsOf(owner, method.singleton, info);
+      found.push(...siblings.filter((m) => m.name === method.name).slice(-1));
     }
     return found;
   }
@@ -474,8 +478,7 @@ class ScaffoldedFile {
     });
   }
 
-  private methodsOf(owner: string, singleton: boolean): RubyMethod[] {
-    const { methods } = this.info;
+  private methodsOf(owner: string, singleton: boolean, { methods } = this.info): RubyMethod[] {
     return methods.filter((m) => m.owner === owner && m.singleton === singleton && !m.scope);
   }
 
