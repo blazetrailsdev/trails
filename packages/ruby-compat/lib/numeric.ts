@@ -639,7 +639,7 @@ function rbBigPow(x: bigint, y: bigint): unknown {
     if (rbIntegerTypeP(r)) return new Rational(1n, BigInt(r));
     return rbDbl2num(1.0 / (r as number).valueOf());
   } else {
-    const xbits = BigInt(Math.ceil((x < 0n ? -x : x).toString(16).length / 2));
+    const xbits = BigInt((x < 0n ? -x : x).toString(2).length);
     if (xbits > BIGLEN_LIMIT || xbits * y > BIGLEN_LIMIT) {
       warn("warning: in a**b, b may be too big");
       d = Number(y);

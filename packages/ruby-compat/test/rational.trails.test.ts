@@ -96,6 +96,10 @@ describe("Kernel#Rational String arm", () => {
 
   it("raises FloatDomainError where f_expt10 overflows to a Float", () => {
     expect(() => rational("1e99999999999")).toThrow("Infinity");
+    expect(() => rational("1e20000000")).toThrow("Infinity");
+    expect(rational("1e-20000000")).toEqual(new Rational(0, 1));
+    expect(rational("1e-2")).toEqual(new Rational(1, 100));
+    expect(rational("1.5e30").numerator).toBe(15n * 10n ** 29n);
   });
 
   it("raises ZeroDivisionError for a zero String denominator", () => {
