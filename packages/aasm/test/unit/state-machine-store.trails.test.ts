@@ -72,4 +72,17 @@ describe("StateMachineStore", () => {
     expect(names(First.aasm().states)).toEqual(["sleeping"]);
     expect(names(Second.aasm().states)).toEqual(["running"]);
   });
+
+  it("holds each class weakly, so a reloaded class can be collected", () => {
+    expect(StateMachineStore.stores).toBeInstanceOf(WeakMap);
+  });
+
+  it("copies the parent's machine as it stands when a plain subclass is first asked for it", () => {
+    const Parent = parent();
+    class Child extends Parent {}
+    Parent.aasm((aasm) => aasm.state("early"));
+    expect(names(Child.aasm().states)).toContain("early");
+    Parent.aasm((aasm) => aasm.state("late"));
+    expect(names(Child.aasm().states)).not.toContain("late");
+  });
 });

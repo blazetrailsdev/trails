@@ -19,10 +19,12 @@ export class LiteralInvoker extends BaseInvoker {
     return typeof this.subject === "string";
   }
 
-  override logFailure(): unknown {
-    return this.failures.push(this.subject);
+  override logFailure(): unknown[] {
+    this.failures.push(this.subject);
+    return this.failures;
   }
 
+  /** @returnsUnknown PERMANENT */
   override invokeSubject(): unknown {
     return (this.result = this.execSubject());
   }
@@ -80,7 +82,15 @@ export class LiteralInvoker extends BaseInvoker {
     if (keywordArgs === null) {
       return rbFSend(this.record, this.subject, ...positionalArgs);
     } else {
-      return rbFSend(this.record, this.subject, ...positionalArgs, ...keywordSplat(keywordArgs));
+      return rbFSend(
+        this.record,
+        this.subject,
+        ...this._padPositionalArgs(
+          positionalArgs,
+          rbObjMethod(this.record, this.subject).parameters(),
+        ),
+        ...keywordSplat(keywordArgs),
+      );
     }
   }
 

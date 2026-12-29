@@ -2,7 +2,7 @@ import type { Base } from "./base.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface ConfigurationLogger {
-  warn(message: string): unknown;
+  warn(message: string): boolean | void;
 }
 
 export class Configuration {

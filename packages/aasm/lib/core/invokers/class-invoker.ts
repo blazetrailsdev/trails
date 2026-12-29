@@ -26,7 +26,7 @@ export class ClassInvoker extends BaseInvoker {
     );
   }
 
-  override logFailure(): unknown {
+  override logFailure(): unknown[] {
     if (
       rbModMethodDefined(Method, "sourceLocation") &&
       rbObjMethod(this.instance(), "call").sourceLocation() !== null
@@ -36,18 +36,21 @@ export class ClassInvoker extends BaseInvoker {
     return this.logMethodInfo();
   }
 
+  /** @returnsUnknown PERMANENT */
   override invokeSubject(): unknown {
     return (this.result = this.instance().call());
   }
 
   /** @internal */
-  private logSourceLocation(): unknown {
-    return this.failures.push(rbObjMethod(this.instance(), "call").sourceLocation()!.join("#"));
+  private logSourceLocation(): unknown[] {
+    this.failures.push(rbObjMethod(this.instance(), "call").sourceLocation()!.join("#"));
+    return this.failures;
   }
 
   /** @internal */
-  private logMethodInfo(): unknown {
-    return this.failures.push(rbObjMethod(this.instance(), "call"));
+  private logMethodInfo(): unknown[] {
+    this.failures.push(rbObjMethod(this.instance(), "call"));
+    return this.failures;
   }
 
   /** @internal */
@@ -71,7 +74,7 @@ export class ClassInvoker extends BaseInvoker {
 
   /** @internal */
   private isKeywordArguments(): boolean {
-    const params = rbIseqParameters(this.subject as unknown as (...args: never[]) => unknown);
+    const params = rbIseqParameters(this.subject);
     return params.some(([type]) => [":key", ":keyreq"].includes(type));
   }
 
@@ -82,7 +85,13 @@ export class ClassInvoker extends BaseInvoker {
     if (keywordArgs === null) {
       return new this.subject(this.record, ...positionalArgs);
     } else {
-      return new this.subject(this.record, ...positionalArgs, ...keywordSplat(keywordArgs));
+      return new this.subject(
+        ...this._padPositionalArgs(
+          [this.record, ...positionalArgs],
+          rbIseqParameters(this.subject),
+        ),
+        ...keywordSplat(keywordArgs),
+      );
     }
   }
 

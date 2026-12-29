@@ -56,12 +56,18 @@ export class AASMGenerator extends Base {
 
     const classPath = this.isNamespaced() ? this.className().split("::") : [this.className()];
     if (await this.isModelExists()) {
-      await this.prependFile(
-        this.modelPath(),
-        'import { AASM } from "@blazetrails/aasm";\n' +
-          'import { include } from "@blazetrails/activesupport";\n',
-      );
-      await (this as unknown as ThorInsertHost).injectIntoClass(
+      const source = File.read(File.join(this.destinationRoot, this.modelPath()));
+      const imports = [
+        ["AASM", "@blazetrails/aasm"],
+        ["include", "@blazetrails/activesupport"],
+      ].filter(([name]) => !new RegExp(`^import\\s*\\{[^}]*\\b${name}\\s*[,}]`, "m").test(source));
+      if (imports.length > 0) {
+        await this.prependFile(
+          this.modelPath(),
+          imports.map(([name, from]) => `import { ${name} } from "${from}";\n`).join(""),
+        );
+      }
+      await (this as this & ThorInsertHost).injectIntoClass(
         this.modelPath(),
         classPath.at(-1)!.split("::").at(-1),
         content,

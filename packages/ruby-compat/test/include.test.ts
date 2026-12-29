@@ -959,6 +959,32 @@ describe("rbCallSuper", () => {
     expect((new Host() as unknown as { chain(): string[] }).chain()).toEqual(["d", "c", "b", "a"]);
   });
 
+  it("rbModDefineMethod seats an inherited accessor as the super of an accessor half", () => {
+    class Parent {
+      seen: unknown[] = [];
+      get stage(): unknown {
+        return this.seen.at(-1);
+      }
+      set stage(value: unknown) {
+        this.seen.push(value);
+      }
+    }
+    class Child extends Parent {}
+    const accessor = {
+      get(this: Child): unknown {
+        return `read ${rbCallSuper(this, accessor.get)}`;
+      },
+      set(this: Child, value: unknown): void {
+        rbCallSuper(this, accessor.set, `written ${value}`);
+      },
+    };
+    rbModDefineMethod(Child, "stage", accessor);
+    const child = new Child();
+    child.stage = "running";
+    expect(child.seen).toEqual(["written running"]);
+    expect(child.stage).toBe("read written running");
+  });
+
   it("reaches a superclass method defined after the module was included", () => {
     class Base {}
     class Sub extends Base {}

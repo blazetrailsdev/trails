@@ -1,6 +1,6 @@
 import { Time } from "@blazetrails/date";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
-import { constDefined, constSet } from "@blazetrails/ruby-compat/include";
+import { constDefined, constSet, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { STDERR } from "@blazetrails/ruby-compat/io";
 import { Logger } from "@blazetrails/ruby-compat/logger";
 import {
@@ -179,37 +179,37 @@ export class Base {
     this.skipInstanceLevelValidation(event, name, aasmName, this.klass);
   }
 
-  afterAllTransitions(...args: Callback[]): unknown {
+  afterAllTransitions(...args: Callback[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("afterAllTransitions", callbacks, block);
   }
 
-  afterAllTransactions(...args: Callback[]): unknown {
+  afterAllTransactions(...args: Callback[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("afterAllTransactions", callbacks, block);
   }
 
-  beforeAllTransactions(...args: Callback[]): unknown {
+  beforeAllTransactions(...args: Callback[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("beforeAllTransactions", callbacks, block);
   }
 
-  beforeAllEvents(...args: Callback[]): unknown {
+  beforeAllEvents(...args: Callback[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("beforeAllEvents", callbacks, block);
   }
 
-  afterAllEvents(...args: Callback[]): unknown {
+  afterAllEvents(...args: Callback[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("afterAllEvents", callbacks, block);
   }
 
-  errorOnAllEvents(...args: Callback[]): unknown {
+  errorOnAllEvents(...args: Callback[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("errorOnAllEvents", callbacks, block);
   }
 
-  ensureOnAllEvents(...args: Callback[]): unknown {
+  ensureOnAllEvents(...args: Callback[]): unknown[] | null {
     const [callbacks, block] = blockArg(args);
     return this.stateMachine.addGlobalCallbacks("ensureOnAllEvents", callbacks, block);
   }
@@ -267,7 +267,7 @@ export class Base {
       !(
         rtest(this.stateMachine.config.enum) &&
         rbObjRespondTo(klass, "definedEnums") &&
-        Object.keys((klass as unknown as { definedEnums: object }).definedEnums).length > 0
+        Object.keys((klass as AASMClass & { definedEnums: object }).definedEnums).length > 0
       )
     ) {
       if (!rtest(Configuration.hideWarnings)) {
@@ -334,11 +334,11 @@ export class Base {
     if (!rtest(this.stateMachine.config.timestamps)) return;
 
     this.afterAllTransitions((record: Record_) => {
-      const klass = record.constructor as unknown as AASMClass;
+      const klass = record.constructor as AASMClass;
       if (rtest(klass.aasm(aasmName).stateMachine.config.timestamps)) {
         const column = `${record.aasm(aasmName).toState as string}_at`;
         if (rbObjRespondTo(record, `${column}=`) || Object.hasOwn(record, column)) {
-          (record as unknown as Record<string, unknown>)[column] = Time.now();
+          Reflect.set(record, column, Time.now());
         }
       }
     });
@@ -349,25 +349,23 @@ export class Base {
     if (!rtest(this.stateMachine.config.noDirectAssignment)) return;
 
     const column = this.stateMachine.config.column!;
-    interface AttributeRecord extends AASMRecord {
-      readAttribute(name: string): unknown;
-      writeAttribute(name: string, value: unknown): unknown;
-    }
-    rbModDefineMethod(this.klass, column, {
-      get(this: AttributeRecord) {
-        return this.readAttribute(column);
+    const accessor = {
+      get(this: AASMRecord): unknown {
+        return rbCallSuper(this, accessor.get);
       },
-      set(this: AttributeRecord, stateName: unknown) {
-        const klass = this.constructor as unknown as AASMClass;
+      set(this: AASMRecord, stateName: unknown): void {
+        const klass = this.constructor as AASMClass;
         if (rtest(klass.aasm(aasmName).stateMachine.config.noDirectAssignment)) {
           throw new NoDirectAssignmentError(
             "direct assignment of AASM column has been disabled (see AASM configuration for this class)",
           );
         } else {
-          this.writeAttribute(column, stateName);
+          rbCallSuper(this, accessor.set, stateName);
         }
       },
-    });
+    };
+    const reader = Object.getOwnPropertyDescriptor(this.klass.prototype, column)?.get;
+    rbModDefineMethod(this.klass, column, { get: reader ?? accessor.get, set: accessor.set });
   }
 }
 

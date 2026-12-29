@@ -102,6 +102,9 @@ the record is built. One that returns a promise there raises `ArgumentError`.
 - **An event replaces your own method of the same name**, wherever the class defines it, and logs
   a warning. In Ruby a method defined below the `aasm` block wins. To override `run()`, define it
   in a subclass or assign it to the prototype after the block.
+- **A plain subclass copies its parent's machine when it is first used**, not when it is defined,
+  because JavaScript does not tell a class about its subclasses. What you add to the parent before
+  then reaches the subclass too. An Active Record model copies it when it is registered.
 - **`afterCommit` always waits for the outermost transaction.** The gem needs
   `after_commit_everywhere` for that.
 - **An `error` callback must return a truthy value** to swallow the error, as in the gem. A

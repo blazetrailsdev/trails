@@ -11,9 +11,9 @@ function _isClass(klass: unknown): klass is AASMClass {
 }
 
 export class StateMachineStore {
-  private static _stores = new Map<object, StateMachineStore>();
+  private static _stores = new WeakMap<object, StateMachineStore>();
 
-  static get stores(): Map<object, StateMachineStore> {
+  static get stores(): WeakMap<object, StateMachineStore> {
     return this._stores;
   }
 
@@ -25,11 +25,17 @@ export class StateMachineStore {
     if (!_isClass(klass)) throw new RuntimeError(`Cannot register ${rbInspect(klass)}`);
 
     if (overwrite === false) {
-      return this.stores.computeIfAbsent(klass, () => new this());
+      const store = this.stores.get(klass) ?? new this();
+      this.stores.set(klass, store);
+      return store;
     } else if (overwrite === true) {
-      return this.stores.set(klass, new this());
+      const store = new this();
+      this.stores.set(klass, store);
+      return store;
     } else if (_isClass(overwrite)) {
-      return this.stores.set(klass, rbObjClone(this.stores.get(overwrite)!));
+      const store = rbObjClone(this.stores.get(overwrite)!);
+      this.stores.set(klass, store);
+      return store;
     } else if (typeof overwrite === "string") {
       return this.stores.get(klass)!.register(overwrite, stateMachine);
     } else {
@@ -54,7 +60,9 @@ export class StateMachineStore {
   }
 
   static unregister(klass: object): StateMachineStore | null {
-    return this.stores.delete(klass);
+    const store = this.stores.get(klass) ?? null;
+    this.stores.delete(klass);
+    return store;
   }
 
   private _machines: Map<string, StateMachine>;

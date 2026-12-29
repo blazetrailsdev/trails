@@ -18,13 +18,14 @@ export class ProcInvoker extends BaseInvoker {
     return rbObjIsProc(this.subject);
   }
 
-  override logFailure(): unknown {
+  override logFailure(): unknown[] {
     if (rbModMethodDefined(Method, "sourceLocation") && rbProcLocation(this.subject) !== null) {
       return this.logSourceLocation();
     }
     return this.logProcInfo();
   }
 
+  /** @returnsUnknown PERMANENT */
   override invokeSubject(): unknown {
     const arity = rbProcArity(this.subject);
     return (this.result = this.isSupportParameters()
@@ -74,10 +75,13 @@ export class ProcInvoker extends BaseInvoker {
       }
     } else {
       if (parametersSize < 0) {
-        return this._instanceExec(...positionalArgs, ...keywordSplat(keywordArgs));
+        return this._instanceExec(
+          ...this._padPositionalArgs(positionalArgs, this._parameters()),
+          ...keywordSplat(keywordArgs),
+        );
       } else {
         return this._instanceExec(
-          ...positionalArgs.slice(0, parametersSize),
+          ...this._padPositionalArgs(positionalArgs.slice(0, parametersSize), this._parameters()),
           ...keywordSplat(keywordArgs),
         );
       }
@@ -98,13 +102,15 @@ export class ProcInvoker extends BaseInvoker {
   }
 
   /** @internal */
-  private logSourceLocation(): unknown {
-    return this.failures.push(rbProcLocation(this.subject)!.join("#"));
+  private logSourceLocation(): unknown[] {
+    this.failures.push(rbProcLocation(this.subject)!.join("#"));
+    return this.failures;
   }
 
   /** @internal */
-  private logProcInfo(): unknown {
-    return this.failures.push(this.subject);
+  private logProcInfo(): unknown[] {
+    this.failures.push(this.subject);
+    return this.failures;
   }
 
   /** @internal */

@@ -3,6 +3,7 @@ import { isPlainHash, rtest } from "@blazetrails/ruby-compat/object";
 
 export class BaseInvoker {
   failures: unknown[];
+  /** @returnsUnknown PERMANENT */
   readonly subject: unknown;
   readonly record: object;
   readonly args: readonly unknown[];
@@ -21,7 +22,10 @@ export class BaseInvoker {
     return this;
   }
 
-  /** @inventedArm if — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @returnsUnknown PERMANENT
+   */
   invoke(): unknown {
     if (!this.mayInvoke()) return null;
     const finish = (result: unknown): unknown => {
@@ -37,10 +41,11 @@ export class BaseInvoker {
     throw new NoMethodError('"#may_invoke?" is not implemented');
   }
 
-  logFailure(): unknown {
+  logFailure(): unknown[] {
     throw new NoMethodError('"#log_failure" is not implemented');
   }
 
+  /** @returnsUnknown PERMANENT */
   invokeSubject(): unknown {
     throw new NoMethodError('"#invoke_subject" is not implemented');
   }
@@ -52,6 +57,21 @@ export class BaseInvoker {
     } else {
       return [this.args, null];
     }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  protected _padPositionalArgs(
+    positionalArgs: readonly unknown[],
+    parameters: readonly (readonly [string] | readonly [string, string])[],
+  ): unknown[] {
+    const slots = parameters.filter(([type]) => type === ":req" || type === ":opt").length;
+    return Array.from(
+      { length: Math.max(slots, positionalArgs.length) },
+      (_, i) => positionalArgs[i],
+    );
   }
 }
 

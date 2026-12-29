@@ -60,6 +60,7 @@ export class State {
     return this.name;
   }
 
+  /** @returnsUnknown PERMANENT */
   fireCallbacks(action: unknown, record: object, ...args: unknown[]): unknown {
     action = Object.hasOwn(this.options, action as string) ? this.options[action as string] : null;
     return kernelCatch(":halt_aasm_chain", () =>

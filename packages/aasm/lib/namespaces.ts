@@ -5,13 +5,13 @@ import type { Transition } from "./core/transition.js";
 import type { Dsl } from "./dsl-helper.js";
 import type { InstanceBase } from "./instance-base.js";
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/** @noRailsEquivalent PERMANENT */
+export type CallbackFunction = {
+  call(record: object, ...args: unknown[]): unknown;
+}["call"];
 
 /** @noRailsEquivalent PERMANENT */
-export type CallbackFunction = (record: any, ...args: any[]) => unknown;
-
-/** @noRailsEquivalent PERMANENT */
-export type CallbackClass = new (...args: any[]) => { call(): unknown };
+export type CallbackClass = new (...args: never[]) => { call(): unknown };
 
 /** @noRailsEquivalent PERMANENT */
 export type Callback = string | CallbackFunction | CallbackClass | readonly Callback[];
@@ -21,11 +21,12 @@ export interface AASMRecord {
   constructor: Function; // eslint-disable-line @typescript-eslint/no-unsafe-function-type
   aasm(name?: string): InstanceBase;
   aasmReadState(name?: string): string | null;
-  aasmWriteState(state: string, name?: string): unknown;
+  aasmWriteState(state: string, name?: string): boolean | Promise<boolean | undefined>;
+  /** @returnsUnknown PERMANENT */
   aasmWriteStateWithoutPersistence(state: string, name?: string): unknown;
+  aasmEventFired?(event: string, oldState: string, newState: string | null): unknown;
+  aasmEventFailed?(event: string, oldState: string): unknown;
 }
-
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** @noRailsEquivalent PERMANENT */
 export type AASMBlock = (aasm: Base) => unknown;
@@ -49,8 +50,8 @@ export interface AASMOptions {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export interface AASMClass {
-  readonly name: string;
+// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+export interface AASMClass extends Function {
   readonly prototype: object;
   aasm(name: string, options: AASMOptions, block?: AASMBlock): Base;
   aasm(name: string, block?: AASMBlock): Base;
@@ -117,4 +118,4 @@ export interface TransitionOptions extends GuardOptions {
 export type TransitionBlock = (transition: Dsl<Transition, TransitionCallbackName>) => unknown;
 
 /** @noRailsEquivalent PERMANENT */
-export type InitialState = string | ((record: any) => string); // eslint-disable-line @typescript-eslint/no-explicit-any
+export type InitialState = string | { call(record: object): string }["call"];

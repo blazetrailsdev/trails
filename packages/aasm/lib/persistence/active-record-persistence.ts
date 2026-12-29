@@ -62,12 +62,18 @@ export const InstanceMethods = {
     );
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   aasmReadAttribute(this: PersistenceRecord, name: string): unknown {
     return this.readAttribute(name);
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   aasmWriteAttribute(this: PersistenceRecord, name: string, value: unknown): unknown {
     return this.writeAttribute(name, value);
   },
@@ -124,7 +130,10 @@ export const InstanceMethods = {
     return pluralize((rbObjClass(this) as RecordClass).aasm(name).attributeName());
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   aasmRawAttributeValue(this: PersistenceRecord, state: string, name = "default"): unknown {
     const enumName = this.aasmEnum(name);
     if (rtest(enumName)) {

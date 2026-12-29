@@ -2,10 +2,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { LocalizerTestModel } from "../models/active-record/localizer-test-model.js";
 import { useTranslations } from "../support/locales.js";
-import { loadSchema } from "../support/schema.js";
+import { useTables } from "../support/schema.js";
 import "../test-helper.js";
 
-loadSchema(LocalizerTestModel);
+useTables(LocalizerTestModel);
 
 describe("new style", () => {
   useTranslations("en", "localizer-test-model-new-style");

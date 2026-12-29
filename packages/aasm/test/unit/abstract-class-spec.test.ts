@@ -2,11 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { Base, Person } from "../models/active-record/person.js";
 import { names } from "../support/names.js";
-import { loadSchema } from "../support/schema.js";
+import { useTables } from "../support/schema.js";
 import "../test-helper.js";
 
 describe("Abstract subclassing", () => {
-  loadSchema(Person);
+  useTables(Person);
 
   it("should have the parent states", () => {
     for (const state of Person.aasm().states) {

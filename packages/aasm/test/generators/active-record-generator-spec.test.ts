@@ -9,7 +9,7 @@ import { TestCase } from "@blazetrails/trailties/generators/test-case";
 import { afterEach, beforeAll, beforeEach, describe, it } from "vitest";
 import { AASMGenerator } from "../../lib/generators/active-record/aasm-generator.js";
 import { Work } from "../models/active-record/work.js";
-import { loadSchema } from "../support/schema.js";
+import { useTables } from "../support/schema.js";
 import "../test-helper.js";
 
 class AasmGeneratorApp extends Application {}
@@ -22,7 +22,7 @@ beforeAll(async () => {
   await Base.establishConnection({ adapter: "sqlite3", database: ":memory:" });
 });
 
-loadSchema(Work);
+useTables(Work);
 
 let t: TestCase;
 let configurations: ReturnType<typeof Base.configurations>;

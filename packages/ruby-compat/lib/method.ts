@@ -427,7 +427,7 @@ function _constructorStart(src: string): number {
  * @noRailsEquivalent PERMANENT
  */
 export function rbIseqParameters(
-  iseq: (...args: never[]) => unknown,
+  iseq: ((...args: never[]) => unknown) | (abstract new (...args: never[]) => unknown),
 ): ([string] | [string, string])[] {
   let src = Function.prototype.toString.call(iseq);
   if (/^class\b/.test(src)) {

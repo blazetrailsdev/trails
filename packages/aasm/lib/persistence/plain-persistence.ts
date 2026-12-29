@@ -14,12 +14,12 @@ export const PlainPersistence = {
     ) as string;
   },
 
-  aasmWriteState(this: AASMRecord, _newState: string, _name = "default"): unknown {
+  aasmWriteState(this: AASMRecord, _newState: string, _name = "default"): boolean {
     return true;
   },
 
-  aasmWriteStateWithoutPersistence(this: AASMRecord, newState: string, name = "default"): unknown {
-    return rbObjIvarSet(this.aasm(name), `@current_state_${name}`, newState);
+  aasmWriteStateWithoutPersistence(this: AASMRecord, newState: string, name = "default"): string {
+    return rbObjIvarSet(this.aasm(name), `@current_state_${name}`, newState) as string;
   },
 };
 

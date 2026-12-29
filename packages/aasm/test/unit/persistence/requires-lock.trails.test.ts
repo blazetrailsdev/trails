@@ -6,7 +6,7 @@ import { fixtures } from "../../../../activerecord/test/support/use-fixtures.js"
 import { AASM } from "../../../lib/aasm.js";
 import { Worker } from "../../models/active-record/worker.js";
 import { Record } from "../../support/record.js";
-import { loadSchema } from "../../support/schema.js";
+import { useTables } from "../../support/schema.js";
 import "../../test-helper.js";
 
 class HurriedShift extends Record {
@@ -25,7 +25,7 @@ describe.skipIf(!["postgresql", "mysql2"].includes(process.env.ARCONN ?? ""))(
   "requiresLock with a lock clause",
   () => {
     fixtures({}, { useTransactionalTests: false });
-    loadSchema(Worker);
+    useTables(Worker);
 
     it("raises when another connection holds the row's lock", async () => {
       const record = await HurriedShift.createBang({ name: "worker" });

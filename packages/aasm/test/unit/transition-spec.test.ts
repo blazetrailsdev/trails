@@ -192,7 +192,7 @@ describe("- when performing guard checks", () => {
   });
 
   it("should call the proc passing the object if the guard is a proc", () => {
-    const st = new Transition(event, { from: "foo", to: "bar", guard: (r) => r.test() });
+    const st = new Transition(event, { from: "foo", to: "bar", guard: (r: any) => r.test() });
 
     const obj = double();
     expect(obj).toReceive("test");
@@ -205,7 +205,11 @@ describe("- when executing the transition with a Proc", () => {
   useEvent();
 
   it("should call a Proc on the object with args", () => {
-    const st = new Transition(event, { from: "foo", to: "bar", after: (r, a) => r.test(a) });
+    const st = new Transition(event, {
+      from: "foo",
+      to: "bar",
+      after: (r: any, a: unknown) => r.test(a),
+    });
     const args = { arg1: "1", arg2: "2" };
     const obj = double({ aasm: "aasm" });
 

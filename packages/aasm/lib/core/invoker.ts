@@ -13,7 +13,10 @@ export interface InvokerOptions {
 export class Invoker {
   static readonly DEFAULT_RETURN_VALUE = true;
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   protected readonly subject: unknown;
   /** @internal */
   protected readonly record: object;
@@ -23,7 +26,10 @@ export class Invoker {
   protected options: InvokerOptions;
   /** @internal */
   protected failures: unknown[];
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   protected defaultReturnValue: unknown;
   private _procInvoker?: ProcInvoker;
   private _classInvoker?: ClassInvoker;
@@ -53,6 +59,7 @@ export class Invoker {
     return this;
   }
 
+  /** @returnsUnknown PERMANENT */
   invoke(): unknown {
     if (Array.isArray(this.subject)) return this.invokeArray();
     if (this.literalInvoker().mayInvoke()) return this.literalInvoker().invoke();

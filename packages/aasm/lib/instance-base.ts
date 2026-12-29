@@ -172,7 +172,7 @@ export class InstanceBase {
    * @noRailsEquivalent PERMANENT
    */
   private _machine(): Base {
-    return (this._instance.constructor as unknown as AASMClass).aasm(this._name);
+    return (this._instance.constructor as AASMClass).aasm(this._name);
   }
 
   /**

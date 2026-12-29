@@ -25,7 +25,7 @@ export const Base = {
   },
 
   aasmReadState(this: PersistedRecord, name = "default"): string | null {
-    const klass = this.constructor as unknown as AASMClass;
+    const klass = this.constructor as AASMClass;
     const state = rbFSend(this, klass.aasm(name).attributeName());
     if (!rtest(state) || state === "") {
       return this.isAasmNewRecord()

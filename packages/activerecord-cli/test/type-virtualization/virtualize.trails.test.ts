@@ -2108,10 +2108,17 @@ describe("virtualize — aasm", () => {
     ]);
   });
 
-  test("knows every one-word class method, for which aasm creates no scope", () => {
+  test("declares no scope for a state named like a class method of several words", () => {
+    expect(
+      statics(textOf(`this.aasm((a) => { a.state("find_by", "insert_all", "off"); });`)),
+    ).toEqual(["aasm", "STATE_FIND_BY", "STATE_INSERT_ALL", "STATE_OFF", "off"]);
+  });
+
+  test("knows every class method, for which aasm creates no scope", () => {
     const names = new Set<string>(["new"]);
     for (let k: object = Base; k !== Function.prototype; k = Object.getPrototypeOf(k)) {
-      for (const name of Object.getOwnPropertyNames(k)) if (/^[a-z]+$/.test(name)) names.add(name);
+      for (const name of Object.getOwnPropertyNames(k))
+        if (/^[a-z][A-Za-z]*$/.test(name)) names.add(name);
     }
     expect([...names].filter((name) => !CLASS_METHODS.has(name))).toEqual([]);
   });

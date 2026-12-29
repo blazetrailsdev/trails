@@ -40,11 +40,6 @@ export interface FireEventOptions {
   persist: boolean;
 }
 
-interface EventHooks {
-  aasmEventFired(event: string, oldState: string, newState: string | null): unknown;
-  aasmEventFailed(event: string, oldState: string): unknown;
-}
-
 type AasmArgs =
   | [name: string, options: AASMOptions, block?: AASMBlock]
   | [name: string, block?: AASMBlock]
@@ -52,7 +47,6 @@ type AasmArgs =
   | [block?: AASMBlock];
 
 export const ClassMethods = {
-  /** @noRailsEquivalent PERMANENT */
   [inherited](this: AASMClass, base: object): void {
     if (StateMachineStore.stores.get(base) === undefined) StateMachineStore.register(base, this);
 
@@ -93,12 +87,12 @@ export const ClassMethods = {
             `undefined method '${key}=' for an instance of AASM::Configuration`,
           );
         }
-        (config as unknown as Record<string, unknown>)[key] = value;
+        Object.assign(config, { [key]: value });
       }
     } else {
       machine = machines.set(
         stateMachineName,
-        new aasmKlass(this, stateMachineName, store.machine(stateMachineName)!, options, block),
+        new aasmKlass(this, stateMachineName, store.machine(stateMachineName)!, options),
       );
     }
     if (block) block(machine);
@@ -168,7 +162,7 @@ export class AASM {
   ): Promise<boolean> {
     let block: ReturnType<typeof blockArg>[1];
     [args, block] = blockArg(args);
-    const klass = this.constructor as unknown as AASMClass;
+    const klass = this.constructor as AASMClass;
     const event = klass.aasm(stateMachineName).stateMachine.events[eventName];
     return Fiber.fork(Transition.FAILURES_KEY, async () => {
       Fiber.set(Transition.FAILURES_KEY, new globalThis.Map());
@@ -294,7 +288,7 @@ export class AASM {
       );
 
       if (rbObjRespondTo(this, "aasmEventFired")) {
-        await (this as unknown as EventHooks).aasmEventFired(
+        await this.aasmEventFired!(
           event.name,
           oldState.name,
           this.aasm(stateMachineName).currentState,
@@ -302,7 +296,7 @@ export class AASM {
       }
     } else {
       if (rbObjRespondTo(this, "aasmEventFailed")) {
-        await (this as unknown as EventHooks).aasmEventFailed(event.name, oldState.name);
+        await this.aasmEventFailed!(event.name, oldState.name);
       }
     }
 
@@ -320,7 +314,7 @@ export class AASM {
     failures: readonly unknown[] = [],
   ): Promise<false> {
     if (rbObjRespondTo(this, "aasmEventFailed")) {
-      await (this as unknown as EventHooks).aasmEventFailed(eventName, oldState.name);
+      await this.aasmEventFailed!(eventName, oldState.name);
     }
 
     if (

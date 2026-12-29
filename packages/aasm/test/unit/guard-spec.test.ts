@@ -4,7 +4,7 @@ import { InvalidTransition } from "../../lib/aasm.js";
 import { ComplexActiveRecordExample } from "../models/active-record/complex-active-record-example.js";
 import { Guardian } from "../models/guardian.js";
 import "../support/receive.js";
-import { loadSchema } from "../support/schema.js";
+import { useTables } from "../support/schema.js";
 import "../test-helper.js";
 
 describe("per-transition guards", () => {
@@ -90,7 +90,7 @@ describe("event guards", () => {
 });
 
 describe("ActiveRecord per-transition guards", () => {
-  loadSchema(ComplexActiveRecordExample);
+  useTables(ComplexActiveRecordExample);
 
   let example: any;
   beforeEach(() => {

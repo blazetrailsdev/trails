@@ -6,7 +6,7 @@ import { ambientConnection } from "../../../../activerecord/test/support/rocket-
 import { AASM, InvalidTransition } from "../../../lib/aasm.js";
 import { Worker } from "../../models/active-record/worker.js";
 import { Record } from "../../support/record.js";
-import { loadSchema } from "../../support/schema.js";
+import { useTables } from "../../support/schema.js";
 import { statics } from "../../support/statics.js";
 import "../../test-helper.js";
 
@@ -21,9 +21,9 @@ class Shift extends Record {
     include(this, AASM);
     this.aasm({ column: "status", requiresLock: true }, (aasm) => {
       aasm.state("sleeping", { initial: true });
-      aasm.state("running", { beforeEnter: (shift) => shift.during?.() });
-      aasm.event("run", { afterCommit: (shift) => shift.log.push("committed") }, (event) => {
-        event.beforeTransaction((shift) => shift.beforehand?.());
+      aasm.state("running", { beforeEnter: (shift: Shift) => shift.during?.() });
+      aasm.event("run", { afterCommit: (shift: Shift) => shift.log.push("committed") }, (event) => {
+        event.beforeTransaction((shift: Shift) => shift.beforehand?.());
         event.transitions({ from: "sleeping", to: "running" });
       });
     });
@@ -52,7 +52,7 @@ class LateShift extends Record {
   }
 }
 
-loadSchema(Worker);
+useTables(Worker);
 
 async function shift(name: string | null = "worker"): Promise<any> {
   const record = await Shift.createBang({ name: "worker" });

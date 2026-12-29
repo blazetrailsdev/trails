@@ -5,10 +5,10 @@ import { PersistedState } from "../models/active-record/persisted-state.js";
 import { ProvidedAndPersistedState } from "../models/active-record/provided-and-persisted-state.js";
 import { DefaultState } from "../models/default-state.js";
 import { ProvidedState } from "../models/provided-state.js";
-import { loadSchema } from "../support/schema.js";
+import { useTables } from "../support/schema.js";
 import "../test-helper.js";
 
-loadSchema(PersistedState, ProvidedAndPersistedState);
+useTables(PersistedState, ProvidedAndPersistedState);
 
 describe("reading the current state", () => {
   it("uses the AASM default", async () => {

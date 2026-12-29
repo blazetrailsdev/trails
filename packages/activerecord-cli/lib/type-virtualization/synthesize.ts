@@ -694,97 +694,117 @@ function renderCall(
 }
 
 /** @noRailsEquivalent PERMANENT */
-export const CLASS_METHODS: ReadonlySet<string> = new Set([
-  "all",
-  "allocate",
-  "and",
-  "annotate",
-  "attribute",
-  "average",
-  "benchmark",
-  "build",
-  "cache",
-  "calculate",
-  "columns",
-  "configurations",
-  "connection",
-  "count",
-  "create",
-  "delete",
-  "descendants",
-  "destroy",
-  "distinct",
-  "dup",
-  "encrypts",
-  "enum",
-  "except",
-  "excluding",
-  "extending",
-  "fifth",
-  "find",
-  "first",
-  "fourth",
-  "from",
-  "group",
-  "having",
-  "ids",
-  "includes",
-  "insert",
-  "inspect",
-  "instantiate",
-  "joins",
-  "last",
-  "length",
-  "limit",
-  "lock",
-  "logger",
-  "maximum",
-  "merge",
-  "minimum",
-  "name",
-  "new",
-  "none",
-  "normalizes",
-  "offset",
-  "only",
-  "or",
-  "order",
-  "pick",
-  "pluck",
-  "preload",
-  "prototype",
-  "readonly",
-  "references",
-  "reflections",
-  "regroup",
-  "relation",
-  "reorder",
-  "reselect",
-  "rewhere",
-  "scope",
-  "second",
-  "select",
-  "serialize",
-  "sole",
-  "store",
-  "subclasses",
-  "sum",
-  "suppress",
-  "take",
-  "third",
-  "transaction",
-  "uncached",
-  "unscope",
-  "unscoped",
-  "update",
-  "upsert",
-  "validate",
-  "validates",
-  "validators",
-  "where",
-  "with",
-  "without",
-]);
+export const CLASS_METHODS: ReadonlySet<string> = new Set(
+  `
+  abstractClass acceptsNestedAttributesFor adapterClass afterCommit afterCreate
+  afterCreateCommit afterDestroy afterDestroyCommit afterFind afterInitialize afterRollback
+  afterSave afterSaveCommit afterTouch afterUpdate afterUpdateCommit afterValidation
+  aggregateReflections aliasAttribute aliasAttributeMethodDefinition aliasesByAttributeName all
+  allTimestampAttributesInModel allocate and annotate appendToConnectedToStack
+  applyPendingAttributeModifications arelTable aroundCreate aroundDestroy aroundSave
+  aroundUpdate assertValidEnumDefinitionValues assertValidEnumOptions asyncAverage asyncCount
+  asyncCountBySql asyncFindBySql asyncIds asyncMaximum asyncMinimum asyncPick asyncPluck
+  asyncSum asynchronousQueriesSession asynchronousQueriesTracker attrReadonly attribute
+  attributeAlias attributeAliases attributeMethodAffix attributeMethodPatterns
+  attributeMethodPatternsCache attributeMethodPatternsMatching attributeMethodPrefix
+  attributeMethodSuffix attributeNames attributeTypes attributesBuilder attributesForInspect
+  authenticateBy automaticScopeInversing automaticallyInvertPluralAssociations average baseClass
+  beforeCommit beforeCreate beforeDestroy beforeSave beforeUpdate beforeValidation belongsTo
+  belongsToRequiredByDefault benchmark build buildExplainClause buildMangledName cache
+  cacheTimestampFormat cacheVersioning cachedFindByStatement calculate clearCacheBang
+  clearQueryCachesForCurrentThread clearValidatorsBang collectingQueriesForExplain
+  collectionCacheKey collectionCacheVersioning columnDefaults columnForAttribute columnNames
+  columns columnsHash combineSignedIdPurposes composedOf computeType configurations connectedTo
+  connectedToAllShards connectedToMany connectingTo connection connectionClass
+  connectionClassForSelf connectionDbConfig connectionHandler connectionPool
+  connectionSpecificationName connectsTo contentColumns count countBySql
+  counterCachedAssociationNames create createBang createOrFindBy createOrFindByBang createWith
+  currentPreventingWrites currentRole currentScope currentShard currentTimeFromProperTimezone
+  currentTransaction decorateAttributes decrementCounter defaultColumnSerializer
+  defaultConnectionHandler defaultExtensions defaultRole defaultScope defaultScopeOverride
+  defaultScoped defaultScopes defaultShard defineAttribute defineAttributeMethod
+  defineAttributeMethodPattern defineAttributeMethods defineCall defineCallbacks
+  defineDelegatedTypeMethods defineMethodAttribute defineModelCallbacks defineProxyCall
+  definedEnums delegatedType delete deleteAll deleteBy descendants destroy destroyAll
+  destroyAssociationAsyncBatchSize destroyAssociationAsyncJob destroyBy detectEnumConflictBang
+  detectNegativeEnumConditionsBang deterministicEncryptedAttributes disallowRawSqlBang
+  discriminateClassForRecord distinct dup eagerLoad eagerlyGenerateAliasAttributeMethods
+  encryptedAttributes encrypts ensureSchemaLoaded enum enumerateColumnsInSelectStatements
+  establishConnection except excluding execExplain extending extractAssociated fifth fifthBang
+  filterAttributes find findBy findByBang findBySql findByTokenFor findByTokenForBang findEach
+  findInBatches findOrCreateBy findOrCreateByBang findOrInitializeBy findSigned findSignedBang
+  findSoleBy findStiClass first firstBang firstOrCreate firstOrCreateBang firstOrInitialize
+  fortyTwo fortyTwoBang fourth fourthBang from fullTableNamePrefix fullTableNameSuffix
+  generateAliasAttributeMethods generateAliasAttributes generateAssociationWriter
+  generateRelationMethod generateUniqueSecureToken generatedAssociationMethods
+  generatedAttributeMethods generatedRelationMethods generatedTokenVerifier generatesTokenFor
+  getCallbacks getPrimaryKey globalCurrentScope group hasAndBelongsToMany hasAttribute hasMany
+  hasManyInversing hasOne hasSecurePassword hasSecureToken having hookAttributeType
+  humanAttributeName ids ignoredColumns immutableStringsByDefault implicitOrderColumn inBatches
+  inOrderOf includeRootInJson includes incrementCounter inheritanceColumn initializeClone
+  initializeFindByCache initializeGeneratedModules insert insertAll insertAllBang insertBang
+  inspect inspectionFilter instantiate instantiateInstanceOf internalMetadataTableName
+  invertWhere isAbstractClass isAggregateReflections isAny isApplicationRecordClass
+  isAttributeAlias isAttributeAliases isAttributeMethod isAttributeMethodPatterns
+  isAttributeMethodsGenerated isAttributesForInspect isAutomaticScopeInversing
+  isAutomaticallyInvertPluralAssociations isBaseClass isBelongsToRequiredByDefault
+  isCacheTimestampFormat isCacheVersioning isCollectionCacheVersioning isCompositePrimaryKey
+  isConnected isConnectedTo isConnectionClass isCounterCacheColumn
+  isCounterCachedAssociationNames isDangerousAttributeMethod isDefaultColumnSerializer
+  isDefaultConnectionHandler isDefaultRole isDefaultShard isDefinedEnums
+  isDescendsFromActiveRecord isEncryptedAttributes isEnumerateColumnsInSelectStatements isExists
+  isFinderNeedsTypeCondition isHasManyInversing isImmutableStringsByDefault
+  isImplicitOrderColumn isIncludeRootInJson isInstanceMethodAlreadyImplemented
+  isInternalMetadataTableName isLockOptimistically isLogger isMany isNestedAttributesOptions
+  isNone isNormalizedAttributes isOne isParamDelimiter isPartialInserts isPartialUpdates
+  isPluralizeTableNames isPrefetchPrimaryKey isPrimaryClass isPrimaryKeyPrefixType
+  isReadonlyAttribute isRecordTimestamps isRunCommitCallbacksOnFirstSavedInstancesInTransaction
+  isSchemaMigrationsTableName isScopeAttributes isShardSelector isShardSwappingProhibited
+  isSharded isSignedIdVerifierSecret isSkipTimeZoneConversionForAttributes isStoreFullClassName
+  isStoreFullStiClass isStrictLoadingByDefault isStrictLoadingMode isTableNamePrefix
+  isTableNameSuffix isTimeZoneAwareAttributes isTimeZoneAwareTypes joins last lastBang
+  leaseConnection leftJoins leftOuterJoins length limit loadSchema loadSchemaBang
+  loadSchemaFromAdapter localStoredAttributes lock lockOptimistically lockingColumn
+  lockingEnabled logger lookupAncestors maximum merge methodMissing minimum modelName name
+  nestedAttributesOptions new nextSequenceValue noTouching none normalizeValueFor
+  normalizedAttributes normalizedReflections normalizes offset only onlyColumns optimizerHints
+  or order paramDelimiter partialInserts partialUpdates pendingAttributeModifications pick pluck
+  pluralizeTableNames polymorphicClassFor polymorphicName poolTransactionIsolationLevel
+  predicateBuilder predicateForValidationContext preload primaryAbstractClass primaryKey
+  primaryKeyPrefixType prohibitShardSwapping protectedEnvironments prototype queryConstraints
+  queryConstraintsList quotedPrimaryKey quotedTableName raiseConflictError readonly
+  readonlyAttributes recordTimestamps references reflectOnAggregation reflectOnAllAggregations
+  reflectOnAllAssociations reflectOnAllAutosaveAssociations reflectOnAssociation reflections
+  regroup relation releaseConnection reloadSchemaFromCache removeConnection renderBind reorder
+  reselect resetCallbacks resetColumnInformation resetCounters resetDefaultAttributes
+  resetDefaultAttributesBang resetPrimaryKey resetSequenceName resetTableName
+  resolveAttributeName resolveConfigForConnection resolveTypeName respondToMissing
+  retrieveConnection rewhere runCommitCallbacksOnFirstSavedInstancesInTransaction sanitizeSql
+  sanitizeSqlArray sanitizeSqlForAssignment sanitizeSqlForConditions sanitizeSqlForOrder
+  sanitizeSqlHashForAssignment sanitizeSqlLike schemaCache schemaMigrationsTableName scope
+  scopeAttributes scopeForAssociation scopeRegistry second secondBang secondToLast
+  secondToLastBang select sequenceName serialize setCallback setCallbacks setCurrentScope
+  setDefineMethodAttribute setGlobalCurrentScope shardKeys shardSelector signedIdVerifier
+  signedIdVerifierSecret skipCallback skipTimeZoneConversionForAttributes sole
+  sourceAttributeFromPreservedAttribute stiClassFor stiName store storeAccessor
+  storeFullClassName storeFullStiClass storedAttributes strictLoading strictLoadingByDefault
+  strictLoadingMode subclassFromAttributes subclasses sum suppress symbolColumnToString
+  tableExists tableName tableNamePrefix tableNameSuffix take takeBang third thirdBang
+  thirdToLast thirdToLastBang timeZoneAwareAttributes timeZoneAwareTypes
+  timestampAttributesForCreate timestampAttributesForCreateInModel timestampAttributesForUpdate
+  timestampAttributesForUpdateInModel toParam tokenDefinitions touchAll touchAttributesWithTime
+  transaction typeCaster typeForAttribute uncached undefineAttributeMethods unscope unscoped
+  update updateAll updateBang updateCounters upsert upsertAll usingSingleTableInheritance
+  validate validates validatesAbsenceOf validatesAcceptanceOf validatesAssociated validatesBang
+  validatesComparisonOf validatesConfirmationOf validatesEach validatesExclusionOf
+  validatesFormatOf validatesInclusionOf validatesLengthOf validatesNumericalityOf
+  validatesPresenceOf validatesSizeOf validatesUniquenessOf validatesWith validators
+  validatorsOn where whilePreventingWrites with withConnection withPoolTransactionIsolationLevel
+  withRecursive withRoleAndShard without yamlEncoder
+`
+    .trim()
+    .split(/\s+/),
+);
 
 function renderAasmClassMethods(info: ClassInfo, machine: AasmCall): RenderedLine[] {
   return machine.states.flatMap((state) => {

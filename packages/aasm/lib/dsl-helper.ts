@@ -18,11 +18,16 @@ export class Proxy {
         if (Reflect.has(target, prop) || typeof prop === "symbol" || prop === "then") {
           return Reflect.get(target, prop, receiver) as unknown;
         }
+        if (!target._validKeys.includes(prop) && Reflect.has(target._source, prop)) {
+          const member: unknown = Reflect.get(target._source, prop);
+          if (typeof member !== "function") return member ?? null;
+        }
         return (...args: unknown[]) => target.methodMissing(prop, ...args);
       },
     });
   }
 
+  /** @returnsUnknown PERMANENT */
   methodMissing(name: string, ...args: unknown[] | [...unknown[], CallbackFunction]): unknown {
     if (this._validKeys.includes(name)) {
       const block = rbObjIsProc(args.at(-1)) ? args.pop() : null;

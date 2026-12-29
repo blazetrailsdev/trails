@@ -96,7 +96,7 @@ const TABLES: Record<string, TableBlock> = {
   },
 };
 
-export function loadSchema(...models: unknown[]): void {
+export function useTables(...models: unknown[]): void {
   const klasses = models as (typeof Base)[];
   const tables = new Set(klasses.map((klass) => klass.tableName as string));
 

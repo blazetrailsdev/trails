@@ -19,9 +19,16 @@ export class InvalidTransition extends RuntimeError {
     failures: readonly unknown[] = [],
   ) {
     const originatingState = object.aasm(stateMachineName).currentState;
+    const receiver = Object.assign(Object.create(new.target.prototype) as InvalidTransition, {
+      object,
+      eventName,
+      originatingState,
+      failures,
+      stateMachineName,
+    });
     super(
       `Event '${eventName}' cannot transition from '${originatingState ?? ""}'.` +
-        (InvalidTransition.prototype.reasoning.call({ failures }) ?? ""),
+        (receiver.reasoning() ?? ""),
     );
     this.object = object;
     this.eventName = eventName;
@@ -30,7 +37,7 @@ export class InvalidTransition extends RuntimeError {
     this.stateMachineName = stateMachineName;
   }
 
-  reasoning(this: Pick<InvalidTransition, "failures">): string | null {
+  reasoning(): string | null {
     if (this.failures.length === 0) return null;
     const failures = this.failures.map((failure) =>
       typeof failure === "string" && !failure.includes("#")

@@ -28,11 +28,11 @@ import { double } from "../../support/double.js";
 import { useTranslations } from "../../support/locales.js";
 import { names } from "../../support/names.js";
 import "../../support/receive.js";
-import { loadSchema } from "../../support/schema.js";
+import { useTables } from "../../support/schema.js";
 import { statics } from "../../support/statics.js";
 import "../../test-helper.js";
 
-loadSchema(
+useTables(
   ComplexActiveRecordExample,
   MultipleDerivateNewDsl,
   MultipleGate,

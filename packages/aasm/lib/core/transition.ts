@@ -91,6 +91,7 @@ export class Transition {
     return allowed instanceof Promise ? allowed.then(unless) : unless(allowed);
   }
 
+  /** @returnsUnknown PERMANENT */
   execute(obj: object, ...args: unknown[]): unknown {
     const after = (): unknown => this.invokeCallbacksCompatibleWithGuard(this._after, obj, args);
     const executed = this.invokeCallbacksCompatibleWithGuard(
@@ -110,6 +111,7 @@ export class Transition {
     return this.from === value;
   }
 
+  /** @returnsUnknown PERMANENT */
   invokeSuccessCallbacks(obj: object, ...args: unknown[]): unknown {
     return this._fireCallbacks(this._success, obj, args);
   }

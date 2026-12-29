@@ -30,13 +30,20 @@ The gem uses `after_commit_everywhere` when it is installed, and otherwise warns
 callback at once. trails always has `currentTransaction().afterCommit`, so
 `aasmExecuteAfterCommit` calls it, and the warning is not ported.
 
-## A subclass's machine is cloned when it is first asked for
+Receipt: `PERMANENT`.
 
-JS has no `inherited` hook. `StateMachineStore.fetch(klass, true)` clones the nearest ancestor's
-store. As in the gem, the clone shares its parent's `config` and each list of global callbacks the
+## When a subclass's machine is cloned
+
+`ClassMethods[inherited]` clones the parent's store, as the gem does, when the subclass is
+registered (`registerSubclass`, which every Active Record model runs). `class B extends A` alone
+calls no hook, so the store of an unregistered plain subclass is cloned from its nearest ancestor
+by `StateMachineStore.fetch(klass, true)`, when the subclass is first asked for its machine.
+
+As in the gem, the clone shares its parent's `config` and each list of global callbacks the
 parent already has, so a callback a subclass adds to one runs for the parent too.
 
 ## `method_missing` definers in this package
 
 `DslHelper.Proxy` collects callbacks declared in an event or transition block, and sends any
-other call to the event or transition. It does not answer `then`.
+other name to the event or transition: an attribute answers its value, a method can be called. It
+does not answer `then`.

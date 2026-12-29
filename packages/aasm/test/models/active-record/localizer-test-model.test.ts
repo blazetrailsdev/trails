@@ -1,12 +1,12 @@
 import * as I18n from "@blazetrails/i18n";
 import { describe, expect, it } from "vitest";
 import { useTranslations } from "../../support/locales.js";
-import { loadSchema } from "../../support/schema.js";
+import { useTables } from "../../support/schema.js";
 import "../../test-helper.js";
 import { LocalizerTestModel } from "./localizer-test-model.js";
 
 describe("localized state names", () => {
-  loadSchema(LocalizerTestModel);
+  useTables(LocalizerTestModel);
   useTranslations("en", "localizer-test-model-new-style");
 
   it("should localize", () => {

@@ -14,7 +14,9 @@ export interface ORMRecord extends AASMRecord {
   aasmSave(): Promise<boolean | undefined>;
   aasmRaiseInvalidRecord(): void;
   aasmUpdateColumn(attributeName: string, value: unknown): Promise<boolean>;
+  /** @returnsUnknown PERMANENT */
   aasmReadAttribute(name: string): unknown;
+  /** @returnsUnknown PERMANENT */
   aasmWriteAttribute(name: string, value: unknown): unknown;
   aasmTransaction<T>(
     requiresNew: boolean | null,
@@ -23,7 +25,9 @@ export interface ORMRecord extends AASMRecord {
   ): Promise<T | undefined>;
   isAasmSupportsTransactions(): boolean;
   aasmExecuteAfterCommit(block: () => Promise<void>): Promise<void>;
+  /** @returnsUnknown PERMANENT */
   aasmWriteStateAttribute(state: string, name?: string): unknown;
+  /** @returnsUnknown PERMANENT */
   aasmRawAttributeValue(state: string, name?: string): unknown;
   aasmRollback(name: string, oldValue: unknown): false;
   aasmWhinyPersistence(stateMachineName: string): boolean | null;
@@ -39,7 +43,7 @@ export const ORM = {
     state: string,
     name = "default",
   ): Promise<boolean | undefined> {
-    const attributeName = (rbObjClass(this) as unknown as AASMClass).aasm(name).attributeName();
+    const attributeName = (this.constructor as AASMClass).aasm(name).attributeName();
     const oldValue = this.aasmReadAttribute(attributeName);
     this.aasmWriteStateAttribute(state, name);
 
@@ -55,6 +59,7 @@ export const ORM = {
     return success;
   },
 
+  /** @returnsUnknown PERMANENT */
   aasmWriteStateWithoutPersistence(this: ORMRecord, state: string, name = "default"): unknown {
     return this.aasmWriteStateAttribute(state, name);
   },
@@ -74,12 +79,18 @@ export const ORM = {
     throw new RuntimeError("Define #aasm_update_column in the AASM Persistence class.");
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   aasmReadAttribute(_name: string): unknown {
     throw new RuntimeError("Define #aasm_read_attribute the AASM Persistence class.");
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   aasmWriteAttribute(_name: string, _value: unknown): unknown {
     throw new RuntimeError("Define #aasm_write_attribute in the AASM Persistence class.");
   },
@@ -103,25 +114,25 @@ export const ORM = {
     await block();
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   aasmWriteStateAttribute(this: ORMRecord, state: string, name = "default"): unknown {
     return this.aasmWriteAttribute(
-      (rbObjClass(this) as unknown as AASMClass).aasm(name).attributeName(),
+      (this.constructor as AASMClass).aasm(name).attributeName(),
       this.aasmRawAttributeValue(state, name),
     );
   },
 
   /** @internal */
-  aasmRawAttributeValue(state: string, _name = "default"): unknown {
+  aasmRawAttributeValue(state: string, _name = "default"): string {
     return state;
   },
 
   /** @internal */
   aasmRollback(this: ORMRecord, name: string, oldValue: unknown): false {
-    this.aasmWriteAttribute(
-      (rbObjClass(this) as unknown as AASMClass).aasm(name).attributeName(),
-      oldValue,
-    );
+    this.aasmWriteAttribute((this.constructor as AASMClass).aasm(name).attributeName(), oldValue);
     return false;
   },
 
@@ -195,8 +206,7 @@ export const ORM = {
       ) as Promise<boolean>;
     if (!(this.isAasmSupportsTransactions() && options.persist)) return superFn();
 
-    const event = (rbObjClass(this) as unknown as AASMClass).aasm(stateMachineName).stateMachine
-      .events[name];
+    const event = (this.constructor as AASMClass).aasm(stateMachineName).stateMachine.events[name];
     await event.fireCallbacks("beforeTransaction", this, ...args);
     await event.fireGlobalCallbacks("beforeAllTransactions", this, ...args);
 

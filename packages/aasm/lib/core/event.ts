@@ -114,10 +114,12 @@ export class Event {
     return this._transitions.filter((t) => t.to === state);
   }
 
+  /** @returnsUnknown PERMANENT */
   fireGlobalCallbacks(callbackName: string, record: object, ...args: unknown[]): unknown {
     return this.invokeCallbacks(this.stateMachine.globalCallbacks[callbackName], record, args);
   }
 
+  /** @returnsUnknown PERMANENT */
   fireCallbacks(callbackName: string, record: object, ...args: unknown[]): unknown {
     const code = Object.hasOwn(this.options, callbackName) ? this.options[callbackName] : null;
     return this.invokeCallbacks(code, record, args);
