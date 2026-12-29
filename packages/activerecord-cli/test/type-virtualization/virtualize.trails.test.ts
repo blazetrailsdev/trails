@@ -527,33 +527,6 @@ describe("virtualize — deltas", () => {
     expect(text).toMatch(/get published_at\(\): import\("@blazetrails\/date"\)\.Time;/);
   });
 
-  test("skipTimeZoneConversionForAttributes resolves a spread of the parent's list", () => {
-    const datetime = { type: "datetime", null: false };
-    const naive = 'import("@blazetrails/date").Time';
-    const zoned = 'import("@blazetrails/activesupport").TimeWithZone';
-    const typed = (body: string) =>
-      virtualize(
-        `class A extends Base {\n  static ${LIST} = ["a"];\n}\nclass Post extends A {\n  ${body}\n}\n`,
-        "post.ts",
-        {
-          schemaColumnsByTable: { posts: { a: datetime, b: datetime, c: datetime } },
-          timeZoneAwareAttributes: true,
-          baseNames: ["Base", "A"],
-        },
-      ).text;
-    const LIST = "skipTimeZoneConversionForAttributes";
-    for (const body of [
-      `static ${LIST} = [...A.${LIST}, "b"];`,
-      `static { this.${LIST} = [...this.${LIST}, "b"]; }`,
-    ]) {
-      for (const [name, type] of Object.entries({ a: naive, b: naive, c: zoned }))
-        expect(typed(body)).toContain(`get ${name}(): ${type};`);
-    }
-    const dynamic = typed(`static ${LIST} = ["b", ...OTHERS];`);
-    expect(dynamic).toContain(`get b(): ${naive};`);
-    expect(dynamic).toContain(`get c(): ${zoned} | ${naive};`);
-  });
-
   test("skipTimeZoneConversionForAttributes is inherited from an abstract parent", () => {
     const src =
       "export class ApplicationRecord extends Base {\n" +

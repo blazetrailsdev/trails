@@ -421,6 +421,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
       pools: Iterable<ConnectionPool>,
       reload: boolean,
     ): Promise<void> => {
+      if (!this.config.activeRecord.warmSchemaCache) return;
       const loads = [...pools].map((pool) => {
         let load = reload ? undefined : warming.get(pool);
         if (load === undefined) {
@@ -435,8 +436,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
     };
     /** @noRailsEquivalent PERMANENT */
     this.config.toPrepare(async () => {
-      if (Trails.env.isTest() || !this.config.activeRecord.warmSchemaCache) return;
-      if (activeRecord === undefined) return;
+      if (Trails.env.isTest() || activeRecord === undefined) return;
       await warmSchemaCache(activeRecord.connectionHandler.connectionPoolList("all"), true);
     });
 

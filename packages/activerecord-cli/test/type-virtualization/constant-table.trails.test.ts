@@ -11,8 +11,14 @@ import { collectBaseDescendants } from "../../lib/type-virtualization/transitive
 import { MODELS, writeApp } from "../support/constant-table-app.js";
 
 function virtualize(dir: string, relative = "app/models/admin/post.ts"): string {
-  const { modelRegistry, defaultModels, modelFiles, superKeys, constantTable } =
-    collectBaseDescendants(path.join(dir, "tsconfig.json"));
+  const {
+    modelRegistry,
+    defaultModels,
+    modelFiles,
+    superKeys,
+    constantTable,
+    inheritedStateMachines,
+  } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
   const plugin = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
     modelRegistry,
@@ -20,6 +26,7 @@ function virtualize(dir: string, relative = "app/models/admin/post.ts"): string 
     modelFiles,
     modelSuperKeys: superKeys,
     constantTable,
+    inheritedStateMachines,
   });
   const file = path.join(dir, relative);
   return plugin.virtualize(file, fs.readFileSync(file, "utf8"))!.ts;
@@ -45,16 +52,11 @@ describe("association targets through the constant table", () => {
     expect(text).toMatch(/get author\(\): import\("\.\.\/user\.js"\)\.User \| null/);
     expect(text).toMatch(/get settings\(\): import\("\.\.\/settings\.js"\)\.Settings \| null/);
     expect(text).not.toMatch(/notes: .*note\.js/);
-    expect(text).toMatch(
-      /get avatar\(\): .*import\("\.\.\/user\.js"\)\.User extends \{ "upload": infer S \}/,
-    );
+    expect(text).toMatch(/get avatar\(\): .*import\("\.\.\/user\.js"\)\.User\["upload"\]/);
     expect(text).toMatch(/get reviewer\(\): import\("\.\.\/user\.js"\)\.User \| null/);
-    expect(text).toMatch(
-      /get banner\(\): .*User extends .*"upload".*extends \{ "image": infer S \}/,
-    );
-    expect(text).toMatch(
-      /writers: .*Comment extends \{ "writer": .*Comment extends \{ "writers": /,
-    );
+    expect(text).toMatch(/get banner\(\): .*User\["upload"\].*\["image"\]/);
+    expect(text).toMatch(/writers: .*Comment\["writer"\]/);
+    expect(text).toMatch(/uploads: .*AssociationProxy<Upload>/);
     expect(text).toMatch(/files: .*AssociationProxy<import\("\.\.\/upload\.js"\)\.Upload>/);
     expect(virtualize(dir, "app/models/admin/user.ts")).toMatch(
       /get user\(\): import\("\.\.\/user\.js"\)\.User \| null/,

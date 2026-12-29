@@ -5,6 +5,7 @@ import {
   classAttribute,
   LogSubscriber as BaseLogSubscriber,
   NotificationEvent as Event,
+  type BroadcastLogger,
   type Logger,
 } from "@blazetrails/activesupport";
 import { eachWithIndex } from "@blazetrails/ruby-compat/enumerable";
@@ -111,8 +112,8 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   /** @internal */
-  override get logger(): Logger | null {
-    return ActiveRecord.Base.logger as Logger | null;
+  override get logger(): Logger | BroadcastLogger | null {
+    return ActiveRecord.Base.logger ?? null;
   }
 
   /** @internal */

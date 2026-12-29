@@ -1,9 +1,8 @@
 import type * as ts from "./ts-ast.js";
 import {
   ANY_STATE_MACHINE,
-  inheritAttributeList,
   walk,
-  type AttributeList,
+  type AssociationCall,
   type ClassInfo,
   type StateMachineCall,
   type WrittenStateMachine,
@@ -12,7 +11,7 @@ import {
 export interface InheritedStateMachines {
   machines: readonly StateMachineCall[];
   staticMembers: readonly string[];
-  skipTimeZoneConversionForAttributes?: AttributeList;
+  reflections?: readonly string[];
 }
 
 export function ownStateMachines(info: ClassInfo): StateMachineCall[] {
@@ -53,12 +52,16 @@ export function inheritStateMachines(
   return {
     machines: [...(inherited?.machines ?? []), ...own, ...written.map(writtenStateMachine)],
     staticMembers: [...(inherited?.staticMembers ?? []), ...info.existingStaticMembers],
-    skipTimeZoneConversionForAttributes: inheritAttributeList(
-      inherited?.skipTimeZoneConversionForAttributes,
-      info.skipTimeZoneConversionForAttributes,
-    ),
+    reflections: info.calls
+      .filter((call) => MACROS.has(call.kind))
+      .map((call) => (call as AssociationCall).name),
   };
 }
+
+const MACROS = new Set<string>(["hasMany", "hasAndBelongsToMany", "belongsTo", "hasOne"]);
+
+/** @noRailsEquivalent PERMANENT */
+export const INHERITED_DECLARATION = /stateMachine|through/;
 
 export type StateMachineClasses = ReadonlyMap<string, InheritedStateMachines>;
 
@@ -75,15 +78,18 @@ export function stateMachineClasses(sf: ts.SourceFile): StateMachineClasses {
   return classes;
 }
 
-/** @noRailsEquivalent PERMANENT */
-export const INHERITED_DECLARATION = /stateMachine|skipTimeZoneConversionForAttributes/;
-
 export function inheritedStateMachines(
   superKeys: ReadonlyMap<string, string>,
   classesOf: (fileName: string) => StateMachineClasses | undefined,
 ): Map<string, InheritedStateMachines> {
   const files = new Map<string, StateMachineClasses | undefined>();
   const chains = new Map<string, InheritedStateMachines>();
+  const ownOf = (key: string): InheritedStateMachines | undefined => {
+    const hash = key.lastIndexOf("#");
+    const file = key.slice(0, hash);
+    if (!files.has(file)) files.set(file, classesOf(file));
+    return files.get(file)?.get(key.slice(hash + 1));
+  };
   const chainOf = (key: string): InheritedStateMachines => {
     const cached = chains.get(key);
     if (cached) return cached;
@@ -91,18 +97,12 @@ export function inheritedStateMachines(
     chains.set(key, none);
     const superKey = superKeys.get(key);
     if (superKey === undefined || !superKeys.has(superKey)) return none;
-    const hash = superKey.lastIndexOf("#");
-    const file = superKey.slice(0, hash);
-    if (!files.has(file)) files.set(file, classesOf(file));
     const above = chainOf(superKey);
-    const own = files.get(file)?.get(superKey.slice(hash + 1)) ?? none;
+    const own = ownOf(superKey) ?? none;
     const chain = {
       machines: [...above.machines, ...own.machines],
       staticMembers: [...above.staticMembers, ...own.staticMembers],
-      skipTimeZoneConversionForAttributes: inheritAttributeList(
-        above.skipTimeZoneConversionForAttributes,
-        own.skipTimeZoneConversionForAttributes,
-      ),
+      reflections: [...(above.reflections ?? []), ...(own.reflections ?? [])],
     };
     chains.set(key, chain);
     return chain;
@@ -110,8 +110,11 @@ export function inheritedStateMachines(
   const inherited = new Map<string, InheritedStateMachines>();
   for (const key of superKeys.keys()) {
     const chain = chainOf(key);
-    if (chain.machines.length > 0 || chain.skipTimeZoneConversionForAttributes)
-      inherited.set(key, chain);
+    const reflections = [...(ownOf(key)?.reflections ?? []), ...(chain.reflections ?? [])];
+    if (chain.machines.length > 0) inherited.set(key, { ...chain, reflections });
+    else if (reflections.length > 0) {
+      inherited.set(key, { machines: [], staticMembers: [], reflections });
+    }
   }
   return inherited;
 }

@@ -4,7 +4,7 @@ import {
   NotificationEvent as Event,
   trailsRoot as appTrailsRoot,
 } from "@blazetrails/activesupport";
-import type { Logger } from "@blazetrails/activesupport";
+import type { BroadcastLogger, Logger } from "@blazetrails/activesupport";
 import { round } from "@blazetrails/ruby-compat/numeric";
 
 import { Base } from "./base.js";
@@ -17,8 +17,8 @@ export interface UtilsHost {
 }
 
 /** @internal */
-export function logger(): Logger | null {
-  return Base.logger as Logger | null;
+export function logger(): Logger | BroadcastLogger | null {
+  return Base.logger as Logger | BroadcastLogger | null;
 }
 
 /** @internal */
@@ -87,7 +87,7 @@ export class LogSubscriber extends BaseLogSubscriber implements UtilsHost {
     this.root = null;
   }
 
-  override get logger(): Logger | null {
+  override get logger(): Logger | BroadcastLogger | null {
     return logger();
   }
 

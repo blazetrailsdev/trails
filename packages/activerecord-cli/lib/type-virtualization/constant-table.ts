@@ -1,7 +1,7 @@
 import * as ts from "./ts-ast.js";
 import { camelize, demodulize, singularize } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
-import { AR_BASE, stripQuotes } from "./resolve-target.js";
+import { stripQuotes } from "./resolve-target.js";
 import type { ClassInfo } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -90,9 +90,11 @@ export function constantTableTargets(
   classes: readonly ClassInfo[],
   relativeImport: (from: string, to: string) => string,
   isModel: (fileName: string, exportName: string) => boolean,
+  reflections?: (fileName: string, exportName: string) => readonly string[] | undefined,
 ): Map<string, string> {
   const targets = new Map<string, string>();
-  const throughs: { name: string; through: string; sources: string[] }[] = [];
+  const throughs: { name: string; through: string; source?: string }[] = [];
+  const klasses = new Map<string, NonNullable<ReturnType<ConstantTableRows["get"]>>>();
   for (const info of classes) {
     let owner: string | undefined;
     for (const [cpath, row] of rows) {
@@ -116,9 +118,7 @@ export function constantTableTargets(
         throughs.push({
           name: `${info.name}#${call.name}`,
           through: `${info.name}#${stripQuotes(through)}`,
-          sources: source
-            ? [stripQuotes(source)]
-            : [...new Set([singularize(call.name), call.name])],
+          source: source && stripQuotes(source),
         });
         continue;
       }
@@ -131,6 +131,7 @@ export function constantTableTargets(
       const cpath = _klass(rows, owner, className, isModel);
       const row = cpath === undefined ? null : rows.get(cpath);
       if (row == null || !isModel(row.fileName, row.exportName)) continue;
+      klasses.set(`${info.name}#${call.name}`, row);
       targets.set(
         `${info.name}#${call.name}`,
         `import(${JSON.stringify(relativeImport(fileName, row.fileName))}).${row.exportName}`,
@@ -139,14 +140,19 @@ export function constantTableTargets(
   }
   for (let size = -1; size !== targets.size;) {
     size = targets.size;
-    for (const { name, through, sources } of throughs) {
+    for (const { name, through, source } of throughs) {
       const model = targets.get(through);
       if (model === undefined || targets.has(name)) continue;
-      const source = sources.reduceRight(
-        (rest, key) => `${model} extends { ${JSON.stringify(key)}: infer S } ? S : ${rest}`,
-        AR_BASE,
-      );
-      const target = `NonNullable<Awaited<${source}>>`;
+      const klass = klasses.get(through);
+      const association = name.slice(name.indexOf("#") + 1);
+      const n =
+        source ??
+        [singularize(association), association].find(
+          (candidate) =>
+            klass && reflections?.(klass.fileName, klass.exportName)?.includes(candidate),
+        );
+      if (n === undefined) continue;
+      const target = `NonNullable<Awaited<${model}[${JSON.stringify(n)}]>>`;
       targets.set(name, `(${target} extends (infer R)[] ? R : ${target})`);
     }
   }

@@ -24,7 +24,9 @@ const BODIES: Record<string, string> = {
     '    this.hasOne("settings");\n' +
     '    this.hasMany("notes");\n' +
     '    this.hasMany("writers", { through: "comments" });\n' +
+    '    this.hasMany("uploads", { through: "comments" });\n' +
     '    this.hasMany("files", { through: "comments", source: "file", sourceType: "Upload" });\n',
+  "Admin::Comment": '    this.belongsTo("writer", { className: "::User" });\n',
   "Admin::User": '    this.belongsTo("user");\n',
 };
 

@@ -4,7 +4,6 @@ import { camelize, pluralize, underscore } from "@blazetrails/activesupport";
 import { AR_BASE, resolveAssociationTarget, stripQuotes } from "./resolve-target.js";
 import {
   ANY_STATE_MACHINE,
-  inheritAttributeList,
   type ClassInfo,
   type RuntimeCall,
   type AssociationCall,
@@ -139,7 +138,8 @@ export function synthesizeDeclares(
       targets,
       opts.attributesNullable ?? false,
       isKnownTarget,
-      timeZoneConversion(info, opts),
+      opts.timeZoneAwareAttributes,
+      skipTimeZoneConversionForAttributes(info, opts),
       opts.schemaColumnsByTable,
     )) {
       if (!line.skipIfPresent || !memberPresent(info, line)) {
@@ -377,7 +377,7 @@ function renderSchemaColumnDeclares(
       ),
     );
   }
-  const timeZoneAware = timeZoneConversion(info, opts);
+  const skipped = skipTimeZoneConversionForAttributes(info, opts);
   for (const [col, value] of entries) {
     if (synthesizedInstanceNames.has(col)) continue;
     if (info.existingMembers.has(col)) continue;
@@ -389,25 +389,21 @@ function renderSchemaColumnDeclares(
     const keyLike = isForeignKeyColumn(col, value) || isDefaultTypedPrimaryKey(value);
     const tsType = keyLike
       ? `${AR_IMPORT}.PrimaryKeyValue`
-      : renderSchemaValueType(value, timeZoneAware(col));
+      : renderSchemaValueType(value, opts.timeZoneAwareAttributes && !skipped.has(col));
     const writerType = keyLike ? tsType : writerTsTypeFor(trailsType, tsType);
     out.push(attributeLine(renderDeclaredMemberName(col), tsType, col, writerType));
   }
   return out;
 }
 
-function timeZoneConversion(
+function skipTimeZoneConversionForAttributes(
   info: ClassInfo,
   opts: SynthesizeOptions,
-): (name: string) => boolean | undefined {
-  const list = inheritAttributeList(
-    opts.inheritedStateMachines?.skipTimeZoneConversionForAttributes,
-    info.skipTimeZoneConversionForAttributes,
-  );
-  return (name) => {
-    if (list?.names.includes(name)) return false;
-    return list?.dynamic && opts.timeZoneAwareAttributes ? undefined : opts.timeZoneAwareAttributes;
-  };
+): ReadonlySet<string> {
+  for (const klass of [info, ...(opts.ancestors ?? [])]) {
+    if (klass.skipTimeZoneConversionForAttributes) return klass.skipTimeZoneConversionForAttributes;
+  }
+  return new Set();
 }
 
 function primaryKeyTsType(type: string): string {
@@ -551,12 +547,13 @@ function renderCall(
   targets: ReadonlyMap<string, string> | undefined,
   attributesNullable: boolean,
   isKnownTarget: ((name: string) => boolean) | undefined,
-  timeZoneAware: (name: string) => boolean | undefined,
+  timeZoneAware: boolean | undefined,
+  skipped: ReadonlySet<string>,
   schema?: SynthesizeOptions["schemaColumnsByTable"],
 ): RenderedLine[] {
   switch (call.kind) {
     case "attribute":
-      return renderAttribute(call, attributesNullable, timeZoneAware(call.name));
+      return renderAttribute(call, attributesNullable, timeZoneAware && !skipped.has(call.name));
     case "hasMany":
     case "hasAndBelongsToMany":
       return renderCollectionAssoc(info, call, aliases, targets, isKnownTarget);
