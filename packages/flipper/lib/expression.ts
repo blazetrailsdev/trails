@@ -199,3 +199,10 @@ export class Expression {
 
 Expression.prototype.equals = Expression.prototype.eql;
 include(Expression, Builder);
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => Expression, null, "Flipper::Expression"],
+  [() => Expression, "PruneResult", "Flipper::Expression::PruneResult"],
+  [() => UnknownFunction, null, "Flipper::Expression::UnknownFunction"],
+]);
