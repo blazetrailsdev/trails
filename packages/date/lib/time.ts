@@ -192,7 +192,11 @@ function obj2ubits(obj: number, bits: number): number {
 
 const TIME_SCALE = 1_000_000_000;
 
-/** `usec2subsecx` (`vendor/ruby/v3.3.11/time.c:3077-3084`). */
+/**
+ * `usec2subsecx` (`vendor/ruby/v3.3.11/time.c:3077-3084`).
+ *
+ * @perf 15% — PERMANENT
+ */
 function usec2subsecx(obj: number | bigint | string | Rational): number | Rational {
   if (typeof obj === "string") obj = obj2vint(obj);
 
