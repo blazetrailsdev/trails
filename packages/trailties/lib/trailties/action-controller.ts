@@ -9,6 +9,7 @@ import {
   TopLevel,
   underscore,
   type CacheStore,
+  type BroadcastLogger,
   type Logger,
 } from "@blazetrails/activesupport";
 import { lookupStore } from "@blazetrails/activesupport/cache";
@@ -35,7 +36,7 @@ export interface ActionControllerConfig {
   allowForgeryProtection?: boolean;
   raiseOnMissingCallbackActions?: boolean;
   defaultProtectFromForgery?: boolean;
-  logger?: Logger | null | false;
+  logger?: Logger | BroadcastLogger | null | false;
   cacheStore?: CacheStore | `:${string}` | readonly [`:${string}`, ...unknown[]] | null;
   javascriptsDir?: string | null;
   stylesheetsDir?: string | null;

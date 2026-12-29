@@ -1,9 +1,9 @@
 import { rbClassSuperclass } from "@blazetrails/ruby-compat/object";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import { ActiveRecord } from "./namespaces.js";
 
-export function lookupAncestors(this: typeof Base): Array<typeof Base> {
-  let klass: typeof Base = this;
+export function lookupAncestors(this: AbstractModel): Array<typeof Base> {
+  let klass = this as typeof Base;
   const classes: Array<typeof Base> = [klass];
   if (klass === ActiveRecord.Base) return classes;
 

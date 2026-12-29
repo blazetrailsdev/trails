@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { Logger } from "@blazetrails/activesupport";
+import type { BroadcastLogger, Logger } from "@blazetrails/activesupport";
 import { Base } from "../lib/base.js";
 import "./helper.js";
 import { JobBuffer } from "./support/job-buffer.js";
@@ -40,6 +40,6 @@ describe("Exceptions", () => {
       return job.mailFailure(exception);
     });
     expect(MailingJob.afterDiscardProcs.length).toBe(Base.afterDiscardProcs.length + 1);
-    expectTypeOf(new MailingJob().logger).toEqualTypeOf<Logger | null>();
+    expectTypeOf(new MailingJob().logger).toEqualTypeOf<Logger | BroadcastLogger | null>();
   });
 });

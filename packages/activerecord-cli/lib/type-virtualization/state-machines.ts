@@ -2,6 +2,7 @@ import type * as ts from "./ts-ast.js";
 import {
   ANY_STATE_MACHINE,
   walk,
+  type AssociationCall,
   type ClassInfo,
   type StateMachineCall,
   type WrittenStateMachine,
@@ -10,6 +11,14 @@ import {
 export interface InheritedStateMachines {
   machines: readonly StateMachineCall[];
   staticMembers: readonly string[];
+  reflections?: readonly Reflection[];
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface Reflection {
+  fileName: string;
+  className: string;
+  call: AssociationCall;
 }
 
 export function ownStateMachines(info: ClassInfo): StateMachineCall[] {
@@ -53,13 +62,27 @@ export function inheritStateMachines(
   };
 }
 
+/** @noRailsEquivalent PERMANENT */
+export function isAssociationCall(call: ClassInfo["calls"][number]): call is AssociationCall {
+  return ["hasMany", "hasAndBelongsToMany", "belongsTo", "hasOne"].includes(call.kind);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export const INHERITED_DECLARATION = /stateMachine|through/;
+
 export type StateMachineClasses = ReadonlyMap<string, InheritedStateMachines>;
 
 export function stateMachineClasses(sf: ts.SourceFile): StateMachineClasses {
   const classes = new Map<string, InheritedStateMachines>();
   for (const info of walk(sf, { isModelClass: () => true })) {
     if (classes.has(info.name)) continue;
-    const declared = inheritStateMachines(undefined, info);
+    const { fileName } = sf;
+    const declared = {
+      ...inheritStateMachines(undefined, info),
+      reflections: info.calls
+        .filter(isAssociationCall)
+        .map((call) => ({ fileName, className: info.name, call })),
+    };
     classes.set(
       info.name,
       /\.d\.[cm]?ts$/.test(sf.fileName) ? { ...declared, staticMembers: [] } : declared,
@@ -74,6 +97,12 @@ export function inheritedStateMachines(
 ): Map<string, InheritedStateMachines> {
   const files = new Map<string, StateMachineClasses | undefined>();
   const chains = new Map<string, InheritedStateMachines>();
+  const ownOf = (key: string): InheritedStateMachines | undefined => {
+    const hash = key.lastIndexOf("#");
+    const file = key.slice(0, hash);
+    if (!files.has(file)) files.set(file, classesOf(file));
+    return files.get(file)?.get(key.slice(hash + 1));
+  };
   const chainOf = (key: string): InheritedStateMachines => {
     const cached = chains.get(key);
     if (cached) return cached;
@@ -81,14 +110,12 @@ export function inheritedStateMachines(
     chains.set(key, none);
     const superKey = superKeys.get(key);
     if (superKey === undefined || !superKeys.has(superKey)) return none;
-    const hash = superKey.lastIndexOf("#");
-    const file = superKey.slice(0, hash);
-    if (!files.has(file)) files.set(file, classesOf(file));
     const above = chainOf(superKey);
-    const own = files.get(file)?.get(superKey.slice(hash + 1)) ?? none;
+    const own = ownOf(superKey) ?? none;
     const chain = {
       machines: [...above.machines, ...own.machines],
       staticMembers: [...above.staticMembers, ...own.staticMembers],
+      reflections: [...(own.reflections ?? []), ...(above.reflections ?? [])],
     };
     chains.set(key, chain);
     return chain;
@@ -96,7 +123,10 @@ export function inheritedStateMachines(
   const inherited = new Map<string, InheritedStateMachines>();
   for (const key of superKeys.keys()) {
     const chain = chainOf(key);
-    if (chain.machines.length > 0) inherited.set(key, chain);
+    const reflections = [...(ownOf(key)?.reflections ?? []), ...(chain.reflections ?? [])];
+    if (chain.machines.length > 0) inherited.set(key, { ...chain, reflections });
+    else if (reflections.length > 0)
+      inherited.set(key, { machines: [], staticMembers: [], reflections });
   }
   return inherited;
 }

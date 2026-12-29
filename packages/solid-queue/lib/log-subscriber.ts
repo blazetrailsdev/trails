@@ -2,6 +2,7 @@ import {
   isPresent,
   LogSubscriber as BaseLogSubscriber,
   NotificationEvent as Event,
+  type BroadcastLogger,
   type Logger,
 } from "@blazetrails/activesupport";
 import { slice } from "@blazetrails/ruby-compat/hash";
@@ -374,7 +375,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   /** @internal */
-  override get logger(): Logger | null {
+  override get logger(): Logger | BroadcastLogger | null {
     return SolidQueue.logger;
   }
 }

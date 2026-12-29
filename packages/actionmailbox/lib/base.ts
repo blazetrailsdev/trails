@@ -7,6 +7,7 @@ import {
   type Callbacks as ASCallbacks,
   type Extended,
   type Included,
+  type BroadcastLogger,
   type Logger,
 } from "@blazetrails/activesupport";
 import type { Message } from "@blazetrails/mail";
@@ -37,7 +38,7 @@ export class Base {
   declare mail: () => Promise<Message>;
   declare deliveredBang: () => Promise<unknown>;
   declare bouncedBang: () => Promise<unknown>;
-  declare readonly logger: Logger | null;
+  declare readonly logger: Logger | BroadcastLogger | null;
 
   readonly inboundEmail: InboundEmail;
 

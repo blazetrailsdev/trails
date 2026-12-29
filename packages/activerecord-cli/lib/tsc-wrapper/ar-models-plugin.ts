@@ -49,6 +49,7 @@ export function constantTableAssociationTargets(
   source: string,
   isModelClass: WalkOptions["isModelClass"],
   modelKeys: { has(key: string): boolean },
+  inheritedStateMachines?: ReadonlyMap<string, InheritedStateMachines>,
 ): Map<string, string> | undefined {
   if (constantTable === undefined) return undefined;
   using retained = ts.tsParser().createSourceFile(filePath, source);
@@ -58,6 +59,7 @@ export function constantTableAssociationTargets(
     walk(retained.sourceFile, { isModelClass }),
     computeRelativeImport,
     (file, name) => modelKeys.has(classKey(file, name)),
+    (file, name) => inheritedStateMachines?.get(classKey(file, name))?.reflections,
   );
 }
 
@@ -110,6 +112,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         source,
         isModelClass,
         modelKeys,
+        inheritedStateMachines,
       );
       const prependImports = resolveAutoImports(
         source,

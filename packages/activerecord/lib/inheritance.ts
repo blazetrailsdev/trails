@@ -38,7 +38,7 @@ export const Inheritance = {
  * @internal
  * @inventedArm if — PERMANENT
  */
-export function computeType(baseClass: typeof Base, typeName: string): typeof Base {
+export function computeType(baseClass: AbstractModel, typeName: string): typeof Base {
   if (typeName.startsWith("::")) {
     return constantize(typeName) as typeof Base;
   } else {
@@ -141,7 +141,7 @@ export function setBaseClass(modelClass: AbstractModel): void {
   }
 }
 
-export function stiName(modelClass: typeof Base): string | null {
+export function stiName(modelClass: AbstractModel): string | null {
   const name = rbModName(modelClass);
   const klass = modelClass as typeof Base & {
     storeFullStiClass?: boolean;
@@ -150,7 +150,7 @@ export function stiName(modelClass: typeof Base): string | null {
   return klass.storeFullStiClass && klass.storeFullClassName ? name : demodulize(name!);
 }
 
-export function polymorphicName(modelClass: typeof Base): string {
+export function polymorphicName(modelClass: AbstractModel): string {
   const base = baseClass.call(modelClass);
   const name = rbModName(base)!;
   const klass = modelClass as typeof Base & { storeFullClassName?: boolean };
@@ -215,7 +215,7 @@ export function isFinderNeedsTypeCondition(
   return modelClass._finderNeedsTypeCondition === true;
 }
 
-export function primaryAbstractClass(modelClass: typeof Base): void {
+export function primaryAbstractClass(modelClass: AbstractModel): void {
   if (applicationRecordClass() && applicationRecordClass()!.name !== modelClass.name) {
     throw new ArgumentError(
       `The \`primary_abstract_class\` is already set to ${applicationRecordClass()!.name}. ` +
@@ -226,7 +226,7 @@ export function primaryAbstractClass(modelClass: typeof Base): void {
   setApplicationRecordClass(modelClass);
 }
 
-export function stiClassFor(modelClass: typeof Base, typeName: string): typeof Base {
+export function stiClassFor(modelClass: AbstractModel, typeName: string): typeof Base {
   const klass = modelClass as typeof Base & {
     storeFullStiClass?: boolean;
     storeFullClassName?: boolean;
@@ -253,7 +253,7 @@ export function stiClassFor(modelClass: typeof Base, typeName: string): typeof B
   return subclass;
 }
 
-export function polymorphicClassFor(modelClass: typeof Base, name: string): typeof Base {
+export function polymorphicClassFor(modelClass: AbstractModel, name: string): typeof Base {
   const klass = modelClass as typeof Base & { storeFullClassName?: boolean };
   if (klass.storeFullClassName) {
     return constantize(name) as typeof Base;
@@ -261,7 +261,7 @@ export function polymorphicClassFor(modelClass: typeof Base, name: string): type
   return modelClass.computeType(name);
 }
 
-export function dup(this: typeof Base): typeof Base {
+export function dup(this: AbstractModel): typeof Base {
   const other = rbCallSuper(this, dup) as typeof Base;
   setBaseClass(other);
   return other;
@@ -269,7 +269,7 @@ export function dup(this: typeof Base): typeof Base {
 
 Object.assign(ClassMethods, { dup });
 
-export function initializeClone(this: typeof Base, other: unknown): void {
+export function initializeClone(this: AbstractModel, other: unknown): void {
   rbCallSuper(this, initializeClone, other);
   setBaseClass(this);
 }
@@ -278,7 +278,7 @@ Object.assign(ClassMethods, { initializeClone });
 
 /** @internal */
 export function reloadSchemaFromCache(
-  this: typeof Base & { _finderNeedsTypeCondition?: boolean | null },
+  this: AbstractModel & { _finderNeedsTypeCondition?: boolean | null },
   recursive = true,
 ): void {
   this._finderNeedsTypeCondition = null;
@@ -340,7 +340,7 @@ export function typeCondition(modelClass: AbstractModel, table: any = modelClass
 }
 
 /** @internal */
-export function subclassFromAttributes(this: typeof Base, attrs: unknown): typeof Base | null {
+export function subclassFromAttributes(this: AbstractModel, attrs: unknown): typeof Base | null {
   if (rbObjRespondTo(attrs, "isPermitted")) {
     attrs = (attrs as PermittedAttributes).toH();
   }

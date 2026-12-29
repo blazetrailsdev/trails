@@ -79,7 +79,7 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
     }
   }
   const application = TopLevel.Trails?.application;
-  if (application && !application.isInitialized()) await application.initializeBang();
+  if (application && !application.isInitialized()) await initializeForBuild(application);
   if (application?.isInitialized()) {
     await application.reloadRoutesUnlessLoaded();
   } else if (application) {
@@ -124,6 +124,15 @@ interface Build {
   besideTemplates: boolean | undefined;
   files: string[];
   skipped: string[];
+}
+
+/** @noRailsEquivalent PERMANENT */
+export async function initializeForBuild(
+  application: NonNullable<NonNullable<typeof TopLevel.Trails>["application"]>,
+): Promise<void> {
+  const config = (application.config ?? {}) as { activeRecord?: { warmSchemaCache: boolean } };
+  if ("activeRecord" in config) config.activeRecord!.warmSchemaCache = false;
+  await application.initializeBang();
 }
 
 async function compileViews(

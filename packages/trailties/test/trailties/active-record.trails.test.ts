@@ -366,3 +366,38 @@ describe("ActiveRecord::ConnectionHandling::TRAILS_ENV", () => {
     }
   });
 });
+
+describe("ActiveRecord::Railtie schema cache warm-up", () => {
+  it.each([
+    [true, 2],
+    [false, 0],
+  ])("warmSchemaCache %s checks the database %i times", async (warmSchemaCache, times) => {
+    const saved = Trailtie.config.get("activeRecord") as ActiveRecordConfig;
+    const trailsEnv = env.TRAILS_ENV;
+    const databaseExists = vi.fn(async () => false);
+    const pool = { dbConfig: { adapterClass: () => ({ databaseExists }) } };
+    const pools = vi.spyOn(Base.connectionHandler, "connectionPoolList");
+    pools.mockReturnValue([pool] as never);
+    const hooks: (() => unknown)[] = [...Trailtie.config.toPrepareBlocks] as never;
+    try {
+      resetLoadHooks();
+      setEnv("TRAILS_ENV", "production");
+      _resetTrailsEnv();
+      Trailtie.config.set("activeRecord", { ...saved, warmSchemaCache });
+      const initializer = Trailtie.initializers.find(
+        (i) => i.name === "active_record.set_executor_hooks",
+      )!;
+      await initializer.bind(Trailtie.instance()).run();
+      const executor = { toRun: (hook: () => unknown) => hooks.push(hook) };
+      await runLoadHooks("after_initialize", { executor });
+      for (const hook of hooks) await hook();
+      expect(databaseExists).toHaveBeenCalledTimes(times);
+    } finally {
+      pools.mockRestore();
+      Trailtie.config.set("activeRecord", saved);
+      setEnv("TRAILS_ENV", trailsEnv);
+      _resetTrailsEnv();
+      resetLoadHooks();
+    }
+  });
+});

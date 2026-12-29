@@ -64,42 +64,42 @@ export class BroadcastLogger {
     );
   }
 
-  debug(...args: unknown[]): unknown {
+  debug(...args: unknown[]): boolean | null {
     return this.dispatch(
       (logger, ...args) => logger.debug(...(args as Parameters<Logger["debug"]>)),
       ...args,
     );
   }
 
-  info(...args: unknown[]): unknown {
+  info(...args: unknown[]): boolean | null {
     return this.dispatch(
       (logger, ...args) => logger.info(...(args as Parameters<Logger["info"]>)),
       ...args,
     );
   }
 
-  warn(...args: unknown[]): unknown {
+  warn(...args: unknown[]): boolean | null {
     return this.dispatch(
       (logger, ...args) => logger.warn(...(args as Parameters<Logger["warn"]>)),
       ...args,
     );
   }
 
-  error(...args: unknown[]): unknown {
+  error(...args: unknown[]): boolean | null {
     return this.dispatch(
       (logger, ...args) => logger.error(...(args as Parameters<Logger["error"]>)),
       ...args,
     );
   }
 
-  fatal(...args: unknown[]): unknown {
+  fatal(...args: unknown[]): boolean | null {
     return this.dispatch(
       (logger, ...args) => logger.fatal(...(args as Parameters<Logger["fatal"]>)),
       ...args,
     );
   }
 
-  unknown(...args: unknown[]): unknown {
+  unknown(...args: unknown[]): boolean | null {
     return this.dispatch(
       (logger, ...args) => logger.unknown(...(args as Parameters<Logger["unknown"]>)),
       ...args,
@@ -185,10 +185,10 @@ export class BroadcastLogger {
     this.broadcastTo(...other.broadcasts.map((logger) => rbObjDup(logger)));
   }
 
-  private dispatch(
-    method: (logger: Logger | BroadcastLogger, ...args: unknown[]) => unknown,
+  private dispatch<T>(
+    method: (logger: Logger | BroadcastLogger, ...args: unknown[]) => T,
     ...args: unknown[]
-  ): unknown {
+  ): T | null {
     const block = args.at(-1);
     if (typeof block === "function") {
       let called = false,

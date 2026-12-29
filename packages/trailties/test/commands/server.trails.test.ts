@@ -45,7 +45,7 @@ describe("trails server environment (trails)", () => {
     _resetTrailsEnv();
     runOptions = [];
     runApps = [];
-    Trails.logger = new BroadcastLogger(new Logger(null)) as unknown as Logger;
+    Trails.logger = new BroadcastLogger(new Logger(null));
     vi.spyOn(Trails, "initializeBang").mockResolvedValue({
       app: () => () => [200, {}, []],
       loadServer: async () => {},
@@ -106,11 +106,11 @@ describe("trails server environment (trails)", () => {
 
   it("broadcasts the Trails logger to stdout in development only", async () => {
     await run();
-    expect((Trails.logger as unknown as BroadcastLogger).broadcasts).toHaveLength(2);
+    expect((Trails.logger as BroadcastLogger).broadcasts).toHaveLength(2);
 
-    Trails.logger = new BroadcastLogger(new Logger(null)) as unknown as Logger;
+    Trails.logger = new BroadcastLogger(new Logger(null));
     await run("-e", "production");
-    expect((Trails.logger as unknown as BroadcastLogger).broadcasts).toHaveLength(1);
+    expect(Trails.logger.broadcasts).toHaveLength(1);
   });
 
   it("does not override an already-set TRAILS_ENV", async () => {

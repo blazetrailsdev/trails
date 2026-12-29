@@ -48,9 +48,9 @@ export function diagnose(source: string, options: DiagnoseOptions = {}): string[
     rootNames: [fileName],
     options: {
       target: ts.ScriptTarget.ES2022,
+      types: [],
       ...options.extraCompilerOptions,
       noEmit: true,
-      types: [],
       skipLibCheck: true,
       strict: true,
     },

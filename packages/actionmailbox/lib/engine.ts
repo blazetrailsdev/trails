@@ -5,6 +5,7 @@ import {
   days,
   TopLevel,
   type Duration,
+  type BroadcastLogger,
   type Logger,
 } from "@blazetrails/activesupport";
 import "@blazetrails/trailties/trailties/action-controller";
@@ -17,7 +18,7 @@ import { ActionMailbox } from "./action-mailbox.js";
 import "./deprecator.js";
 
 export interface ActionMailboxConfig extends OrderedOptions {
-  logger?: Logger | null;
+  logger?: Logger | BroadcastLogger | null;
   incinerate?: boolean | null;
   incinerateAfter?: Duration | null;
   queues?: InheritableOptions & { incineration?: string | null; routing?: string | null };

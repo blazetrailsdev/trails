@@ -3,6 +3,7 @@ import type { Project, Symbol } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
 import { isActionMailerBaseFile, isActiveRecordBaseFile } from "./walker.js";
 import {
+  INHERITED_DECLARATION,
   inheritedStateMachines,
   stateMachineClasses,
   type InheritedStateMachines,
@@ -113,7 +114,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     for (const fileName of modelFiles) program.getSourceFile(fileName)!.forEachChild(nested);
 
     const usesStateMachines = [...modelFiles].some((fileName) =>
-      program.getSourceFile(fileName)!.text.includes("stateMachine"),
+      INHERITED_DECLARATION.test(program.getSourceFile(fileName)!.text),
     );
     return {
       modelRegistry,

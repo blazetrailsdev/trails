@@ -18,7 +18,7 @@ import {
 } from "@blazetrails/ruby-compat/include";
 import { prepend } from "@blazetrails/ruby-compat/include";
 import { Relation } from "../relation.js";
-import { Base } from "../base.js";
+import { type AbstractModel, Base } from "../base.js";
 import { EncryptedAttributeType } from "./encrypted-attribute-type.js";
 
 export interface SerializableType {
@@ -150,7 +150,7 @@ export const CoreQueries = {} as { ClassMethods: { findBy: typeof findBy } } & E
 >;
 extend(CoreQueries, Concern);
 
-export function findBy(this: typeof Base, ...args: unknown[]): unknown {
+export function findBy(this: AbstractModel, ...args: unknown[]): unknown {
   return rbCallSuper(this, findBy, ...EncryptedQuery.processArguments(this, args, false));
 }
 CoreQueries.classMethods((mod) => {

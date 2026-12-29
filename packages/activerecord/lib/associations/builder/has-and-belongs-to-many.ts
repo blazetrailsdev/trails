@@ -1,17 +1,17 @@
 import { block, fetch } from "@blazetrails/ruby-compat/hash";
 import { rbModName } from "@blazetrails/ruby-compat/object";
-import type { Base } from "../../base.js";
+import type { AbstractModel } from "../../base.js";
 import { foreignKey, singularize, pluralize, camelize } from "@blazetrails/activesupport";
 import { ActiveRecord } from "../../namespaces.js";
 import { HasMany } from "./has-many.js";
 import { Builder } from "../../namespaces.js";
 
 export class HasAndBelongsToMany {
-  readonly lhsModel: typeof Base;
+  readonly lhsModel: AbstractModel;
   readonly associationName: string;
   readonly options: Record<string, unknown>;
 
-  constructor(associationName: string, lhsModel: typeof Base, options: Record<string, unknown>) {
+  constructor(associationName: string, lhsModel: AbstractModel, options: Record<string, unknown>) {
     this.associationName = associationName;
     this.lhsModel = lhsModel;
     this.options = options;

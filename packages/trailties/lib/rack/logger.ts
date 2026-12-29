@@ -6,6 +6,7 @@ import { Request } from "@blazetrails/actionpack/action-dispatch";
 import { LogSubscriber, Notifications } from "@blazetrails/activesupport";
 import type {
   NotificationHandle,
+  BroadcastLogger,
   Logger as ActiveSupportLogger,
   TaggedLogger,
 } from "@blazetrails/activesupport";
@@ -78,7 +79,7 @@ export class Logger extends LogSubscriber {
   }
 
   /** @internal */
-  override get logger(): ActiveSupportLogger | null {
+  override get logger(): ActiveSupportLogger | BroadcastLogger | null {
     return Trails.logger;
   }
 

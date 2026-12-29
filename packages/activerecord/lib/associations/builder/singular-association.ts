@@ -1,7 +1,7 @@
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/object";
 import { Association, type AssociationInstanceHost } from "./association.js";
 import { Builder } from "../../namespaces.js";
-import type { Base } from "../../base.js";
+import type { AbstractModel } from "../../base.js";
 import type { AssociationReflection } from "../../reflection.js";
 
 export class SingularAssociation extends Association {
@@ -65,7 +65,7 @@ export class SingularAssociation extends Association {
     );
   }
 
-  static override defineCallbacks(model: typeof Base, reflection: AssociationReflection): void {
+  static override defineCallbacks(model: AbstractModel, reflection: AssociationReflection): void {
     super.defineCallbacks(model, reflection);
 
     if (reflection.isDeprecated() && reflection.options.touch) {

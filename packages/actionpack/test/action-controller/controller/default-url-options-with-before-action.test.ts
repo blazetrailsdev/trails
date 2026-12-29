@@ -14,12 +14,10 @@ class ControllerWithBeforeActionAndDefaultUrlOptions extends Base {
     this.afterAction(() => {
       I18n.setLocale("en");
     });
-    Object.defineProperty(this.prototype, "defaultUrlOptions", {
-      get(): Record<string, unknown> {
-        return { locale: "de" };
-      },
-      configurable: true,
-    });
+  }
+
+  override get defaultUrlOptions() {
+    return { locale: "de" };
   }
 
   async target() {

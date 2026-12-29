@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Base } from "@blazetrails/activerecord";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -44,5 +44,21 @@ describe("ActiveRecordGeneratorTrailsTest", () => {
       "db/migrate/add_devise_to_monsters.ts",
       /\n\s+await t\.string\("name"\);/,
     );
+    await t.assertMigration("db/migrate/add_devise_to_monsters.ts", /extends Migration\.get\(/);
+  });
+
+  it("names the PostgreSQL adapter in both migrations of a TypeScript app on PostgreSQL", async () => {
+    Base.configurations({ [String(Trails.env)]: { adapter: "postgresql", database: "gallery" } });
+    await t.runGenerator(["monster"]);
+    await t.runGenerator(["monster"]);
+    for (const name of ["devise_create_monsters", "add_devise_to_monsters"]) {
+      await t.assertMigration(`db/migrate/${name}.ts`, (content) => {
+        expect(content).toContain(
+          'import type { PostgreSQLAdapter } from "@blazetrails/activerecord/connection-adapters/postgresql-adapter.js";',
+        );
+        expect(content).toContain("extends Migration.get<PostgreSQLAdapter>(");
+        expect(content).toContain('// await t.inet    ("current_sign_in_ip");');
+      });
+    }
   });
 });

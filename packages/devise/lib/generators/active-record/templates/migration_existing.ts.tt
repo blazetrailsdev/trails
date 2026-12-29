@@ -1,6 +1,10 @@
 import { Migration, IrreversibleMigration } from "@blazetrails/activerecord";
+<% const adapterType = this.adapterType(); -%>
+<% if (adapterType) { -%>
+import type { <%= adapterType[0] %> } from "@blazetrails/activerecord/connection-adapters/<%= adapterType[1] %>.js";
+<% } -%>
 
-export class AddDeviseTo<%= ActiveSupport.Inflector.camelize(this.tableName()) %> extends Migration.get(<%= this.migrationVersion() %>) {
+export class AddDeviseTo<%= ActiveSupport.Inflector.camelize(this.tableName()) %> extends Migration.get<%= adapterType ? `<${adapterType[0]}>` : "" %>(<%= this.migrationVersion() %>) {
   async up()<%= this.isTypeScript() ? ": Promise<void>" : "" %> {
     await this.changeTable("<%= this.tableName() %>", async (t) => {
 <%= this.migrationData() -%>

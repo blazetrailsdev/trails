@@ -8,7 +8,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { ArgumentError, type PermittedAttributes } from "@blazetrails/activemodel";
-import type { Base } from "./base.js";
+import type { AbstractModel, Base } from "./base.js";
 import type { PredicateBuilder } from "./relation/predicate-builder.js";
 import { ConfigurationError, NameError, UnknownPrimaryKey } from "./errors.js";
 import { cachedFindByStatement } from "./core.js";
@@ -385,13 +385,13 @@ export class MacroReflection extends AbstractReflection {
     name: string | null,
     scope: ScopeBlock | null,
     options: Record<string, unknown>,
-    activeRecord: typeof Base,
+    activeRecord: AbstractModel,
   ) {
     super();
     this.name = name as string;
     this._scope = scope;
     this.options = this.normalizeOptions(options);
-    this.activeRecord = activeRecord;
+    this.activeRecord = activeRecord as typeof Base;
     this.pluralName = activeRecord.pluralizeTableNames ? pluralize(name ?? "") : (name ?? "");
   }
 
@@ -511,7 +511,7 @@ export class AssociationReflection extends MacroReflection {
     name: string | null,
     scope: ScopeBlock | null,
     options: Record<string, unknown>,
-    activeRecord: typeof Base,
+    activeRecord: AbstractModel,
   ) {
     super(name, scope, options, activeRecord);
     if (options.queryConstraints != null && options.queryConstraints !== false) {
@@ -1606,7 +1606,7 @@ function reflectionClassFor(
   name: string | null,
   scope: ScopeBlock | null,
   options: Record<string, unknown>,
-  activeRecord: typeof Base,
+  activeRecord: AbstractModel,
 ) => MacroReflection {
   switch (macro) {
     case "composedOf":
@@ -1627,28 +1627,28 @@ export function create(
   name: string | null,
   scope: ScopeBlock | null,
   options: Record<string, unknown>,
-  activeRecord: typeof Base,
+  activeRecord: AbstractModel,
 ): AssociationReflection | ThroughReflection;
 export function create(
   macro: "composedOf",
   name: string | null,
   scope: ScopeBlock | null,
   options: Record<string, unknown>,
-  activeRecord: typeof Base,
+  activeRecord: AbstractModel,
 ): AggregateReflection;
 export function create(
   macro: `${string}Attached`,
   name: string | null,
   scope: null,
   options: Record<string, unknown>,
-  activeRecord: typeof Base,
+  activeRecord: AbstractModel,
 ): MacroReflection;
 export function create(
   macro: string,
   name: string | null,
   scope: ScopeBlock | null,
   options: Record<string, unknown>,
-  ar: typeof Base,
+  ar: AbstractModel,
 ): MacroReflection | ThroughReflection {
   const ReflectionClass = Reflection.reflectionClassFor(macro);
   const reflection = new ReflectionClass(name, scope, options, ar);
@@ -1656,7 +1656,7 @@ export function create(
 }
 
 export function addReflection(
-  ar: typeof Base,
+  ar: AbstractModel,
   name: string,
   reflection: AssociationReflection | ThroughReflection,
 ): void {
@@ -1668,7 +1668,7 @@ export function addReflection(
 }
 
 export function addAggregateReflection(
-  ar: typeof Base,
+  ar: AbstractModel,
   name: string,
   reflection: AggregateReflection,
 ): void {
@@ -1676,7 +1676,7 @@ export function addAggregateReflection(
 }
 
 export function reflections(
-  modelClass: typeof Base,
+  modelClass: AbstractModel,
 ): Readonly<Record<string, AssociationReflection | ThroughReflection>> {
   return normalizedReflections(modelClass);
 }
@@ -1687,12 +1687,12 @@ type RawReflection = (AssociationReflection | ThroughReflection) & {
 };
 
 const _normalizedReflectionsCache = new WeakMap<
-  typeof Base,
+  AbstractModel,
   Readonly<Record<string, AssociationReflection | ThroughReflection>>
 >();
 
 export function normalizedReflections(
-  modelClass: typeof Base,
+  modelClass: AbstractModel,
 ): Readonly<Record<string, AssociationReflection | ThroughReflection>> {
   const cached = _normalizedReflectionsCache.get(modelClass);
   if (cached) return cached;
@@ -1714,13 +1714,13 @@ export function normalizedReflections(
   return frozen;
 }
 
-export function clearReflectionsCache(modelClass: typeof Base): void {
+export function clearReflectionsCache(modelClass: AbstractModel): void {
   _normalizedReflectionsCache.delete(modelClass);
 }
 
 /** @internal */
 export function _reflectOnAssociation(
-  this: typeof Base,
+  this: AbstractModel,
   association: string,
 ): AssociationReflection | ThroughReflection | null {
   return (
@@ -1729,7 +1729,7 @@ export function _reflectOnAssociation(
 }
 
 export function reflectOnAssociation(
-  modelClass: typeof Base,
+  modelClass: AbstractModel,
   association: string,
 ): AssociationReflection | ThroughReflection | null {
   const normalized = normalizedReflections(modelClass);
@@ -1737,7 +1737,7 @@ export function reflectOnAssociation(
 }
 
 export function reflectOnAllAssociations(
-  modelClass: typeof Base,
+  modelClass: AbstractModel,
   macro?: "belongsTo" | "hasOne" | "hasMany" | "hasAndBelongsToMany",
 ): Array<AssociationReflection | ThroughReflection> {
   const allReflections = Object.values(normalizedReflections(modelClass));
@@ -1753,19 +1753,19 @@ export function reflectOnAllAssociations(
   });
 }
 
-export function reflectOnAllAggregations(modelClass: typeof Base): AggregateReflection[] {
+export function reflectOnAllAggregations(modelClass: AbstractModel): AggregateReflection[] {
   return Object.values(modelClass.aggregateReflections);
 }
 
 export function reflectOnAggregation(
-  modelClass: typeof Base,
+  modelClass: AbstractModel,
   aggregation: string,
 ): AggregateReflection | null {
   return modelClass.aggregateReflections[aggregation] ?? null;
 }
 
 export function reflectOnAllAutosaveAssociations(
-  modelClass: typeof Base,
+  modelClass: AbstractModel,
 ): AssociationLikeReflection[] {
   return reflectOnAllAssociations(modelClass).filter((ref) => {
     const opts = ref instanceof ThroughReflection ? ref.options : ref.options;
@@ -1798,34 +1798,34 @@ include(rbObjSingletonClass(Reflection), { create, reflectionClassFor });
 
 export const ClassMethods = {
   reflections(
-    this: typeof Base,
+    this: AbstractModel,
   ): Readonly<Record<string, AssociationReflection | ThroughReflection>> {
     return reflections(this);
   },
   normalizedReflections(
-    this: typeof Base,
+    this: AbstractModel,
   ): Readonly<Record<string, AssociationReflection | ThroughReflection>> {
     return normalizedReflections(this);
   },
   reflectOnAssociation(
-    this: typeof Base,
+    this: AbstractModel,
     association: string,
   ): AssociationReflection | ThroughReflection | null {
     return reflectOnAssociation(this, association);
   },
   reflectOnAllAssociations(
-    this: typeof Base,
+    this: AbstractModel,
     macro?: "belongsTo" | "hasOne" | "hasMany" | "hasAndBelongsToMany",
   ): Array<AssociationReflection | ThroughReflection> {
     return reflectOnAllAssociations(this, macro);
   },
-  reflectOnAllAggregations(this: typeof Base): AggregateReflection[] {
+  reflectOnAllAggregations(this: AbstractModel): AggregateReflection[] {
     return reflectOnAllAggregations(this);
   },
-  reflectOnAggregation(this: typeof Base, aggregation: string): AggregateReflection | null {
+  reflectOnAggregation(this: AbstractModel, aggregation: string): AggregateReflection | null {
     return reflectOnAggregation(this, aggregation);
   },
-  reflectOnAllAutosaveAssociations(this: typeof Base): AssociationLikeReflection[] {
+  reflectOnAllAutosaveAssociations(this: AbstractModel): AssociationLikeReflection[] {
     return reflectOnAllAutosaveAssociations(this);
   },
   _reflectOnAssociation,

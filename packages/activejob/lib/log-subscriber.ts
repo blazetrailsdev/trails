@@ -6,6 +6,7 @@ import {
   LogSubscriber as BaseLogSubscriber,
   NotificationEvent as Event,
   pluralize,
+  type BroadcastLogger,
   type Logger,
 } from "@blazetrails/activesupport";
 import { GlobalID } from "@blazetrails/globalid";
@@ -298,7 +299,7 @@ export class LogSubscriber extends BaseLogSubscriber {
   }
 
   /** @internal */
-  override get logger(): Logger | null {
+  override get logger(): Logger | BroadcastLogger | null {
     return Base.logger;
   }
 

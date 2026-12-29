@@ -1,5 +1,6 @@
 import {
   Deprecation,
+  type BroadcastLogger,
   Logger,
   Notifications,
   runLoadHooks,
@@ -117,7 +118,7 @@ export const SolidQueue = {
   name: string;
   Processes: { name: string; BootGuards?: typeof import("./processes/runnable.js").BootGuards };
   DEFAULT_LOGGER: Logger;
-  logger: Logger;
+  logger: Logger | BroadcastLogger;
   appExecutor: {
     wrap<T>(block: () => T, options?: { source?: string }): T | Promise<Awaited<T>>;
   } | null;

@@ -7,7 +7,7 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import type { ErrorReporter, EventReporter } from "@blazetrails/activesupport";
-import type { CacheStore, Logger } from "@blazetrails/activesupport";
+import type { BroadcastLogger, CacheStore, Logger } from "@blazetrails/activesupport";
 import { Application } from "./application.js";
 import { BacktraceCleaner } from "./backtrace-cleaner.js";
 import { Engine } from "./engine.js";
@@ -43,7 +43,7 @@ type RegisteredApplication = ApplicationRegistry extends { application: infer A 
   : Application | null;
 
 let _cache: CacheStore | null = null;
-let _logger: Logger | null = null;
+let _logger: Logger | BroadcastLogger | null = null;
 let _env: EnvironmentInquirer | undefined;
 let _backtraceCleaner: BacktraceCleaner | undefined;
 
@@ -127,10 +127,10 @@ export class Trails {
     _cache = value;
   }
 
-  static get logger(): Logger | null {
+  static get logger(): Logger | BroadcastLogger | null {
     return _logger;
   }
-  static set logger(value: Logger | null) {
+  static set logger(value: Logger | BroadcastLogger | null) {
     _logger = value;
   }
 
