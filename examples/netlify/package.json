@@ -1,0 +1,29 @@
+{
+  "name": "@blazetrails/example-netlify",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A minimal trails app on Netlify Functions, on Netlify Database (PostgreSQL)",
+  "scripts": {
+    "build": "SECRET_KEY_BASE_DUMMY=1 TRAILS_ENV=production vite build --logLevel error",
+    "check": "node scripts/check.mjs",
+    "db:migrate": "node bin/trails db:migrate",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@netlify/database": "^2.0.6"
+  },
+  "devDependencies": {
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/vite-plugin-trails": "workspace:*",
+    "@types/node": "^26.6.12",
+    "vite": "^8.4.6"
+  }
+}

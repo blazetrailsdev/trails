@@ -1,0 +1,15 @@
+[build]
+  command = "pnpm run build && pnpm run db:migrate"
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "26"
+  TRAILS_ENV = "production"
+
+[functions]
+  directory = "netlify/functions"
+  included_files = ["dist/**"]
+
+[dev]
+  framework = "#static"
+  publish = "public"

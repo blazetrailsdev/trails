@@ -26,6 +26,7 @@
   const targets = [
     { tag: "Serverless", title: "Cloudflare Workers", body: "Bundled with Vite, on Postgres through Hyperdrive.", href: `${tree}/examples/cloudflare-worker` },
     { tag: "Serverless", title: "AWS Lambda", body: "One Vite bundle on SQLite through node:sqlite, so no native addon, or on RDS Postgres.", href: `${tree}/examples/serverless-lambda` },
+    { tag: "Serverless", title: "Netlify", body: "One function on Netlify Database, with a Postgres branch for each deploy preview.", href: `${tree}/examples/netlify` },
     { tag: "Mobile", title: "React Native", body: "Active Record models and migrations on the device, over expo-sqlite.", href: `${tree}/examples/react-native-notes` },
     { tag: "Desktop", title: "Electron", body: "A full trails app, a port of 37signals' Writebook, in a desktop window.", href: `${tree}/examples/electron-writebook` },
     { tag: "Browser", title: "A browser tab", body: "The whole stack on sql.js, with no server at all.", href: `${tree}/examples/browser-sqlite` },
