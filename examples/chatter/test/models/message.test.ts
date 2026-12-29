@@ -30,7 +30,7 @@ describe("MessageTest", () => {
     });
     expect(await message.save()).toBe(true);
     const [attachment] = await (await Message.find(message.id)).attachments.attachments;
-    expect((await attachment.blob).filename.toString()).toBe("hello.txt");
+    expect((await attachment.blob)?.filename.toString()).toBe("hello.txt");
   });
 
   it("extracts up to three distinct urls", () => {

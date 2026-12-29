@@ -1294,6 +1294,38 @@ describe("runCli", () => {
     expect(fs.existsSync(path.join(cwd, "app/controllers/posts-controller.d.ts"))).toBe(false);
   });
 
+  it("types a partial's instance assigns from the controllers of every view that renders it", async () => {
+    const cwd = mkScratch();
+    for (const [name, field] of [
+      ["Posts", "declare only: number;"],
+      ["Comments", ""],
+    ]) {
+      write(
+        cwd,
+        `app/controllers/${name.toLowerCase()}-controller.ts`,
+        `import { ApplicationController } from "./application-controller.js";\nexport class ${name}Controller extends ApplicationController { ${field} index() {} }`,
+      );
+    }
+    write(
+      cwd,
+      "app/controllers/application-controller.ts",
+      "export class ApplicationController { declare title: string; }",
+    );
+    const render = (partial: string) => `<%= await render("${partial}") %>`;
+    write(cwd, "app/views/layouts/application.html.tse", render("shared/sidebar"));
+    write(cwd, "app/views/posts/index.html.tse", "posts");
+    write(cwd, "app/views/comments/index.html.tse", "comments");
+    write(cwd, "app/views/shared/_sidebar.html.tse", `<%= this.title %>${render("shared/item")}`);
+    write(cwd, "app/views/shared/_item.html.tse", `<%= this.only %>${render("shared/sidebar")}`);
+    await buildViews({ cwd });
+    for (const partial of ["_sidebar", "_item"]) {
+      const shim = path.join(cwd, ".trails/views/shared", `${partial}.html.tse.ts`);
+      expect(fs.readFileSync(shim, "utf8")).toMatch(
+        /\{ "title": string; "only": number \| undefined \}|\{ "only": number \| undefined; "title": string \}/,
+      );
+    }
+  });
+
   it("types a layout from explicit layout() and render layout: choices before the implied name", async () => {
     const cwd = mkScratch();
     write(

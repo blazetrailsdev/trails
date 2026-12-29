@@ -58,20 +58,18 @@ function useQuery<T>(query: () => Promise<T[]>) {
   return { rows, error, run, fail: (e: unknown) => setError(String(e)) };
 }
 
-function Errors({ messages }: { messages: (string | null)[] }) {
-  return messages
-    .filter((message) => message != null)
-    .map((message, i) => (
-      <Text key={i} style={{ color: "red" }}>
-        {message}
-      </Text>
-    ));
+function Errors({ messages }: { messages: string[] }) {
+  return messages.map((message, i) => (
+    <Text key={i} style={{ color: "red" }}>
+      {message}
+    </Text>
+  ));
 }
 
 function Notebooks({ onOpen }: { onOpen: (n: Notebook) => void }) {
   const { rows, error, run } = useQuery(useCallback(() => Notebook.order("name").toArray(), []));
   const [name, setName] = useState("");
-  const [invalid, setInvalid] = useState<(string | null)[]>([]);
+  const [invalid, setInvalid] = useState<string[]>([]);
 
   const create = () =>
     run(async () => {
@@ -89,7 +87,7 @@ function Notebooks({ onOpen }: { onOpen: (n: Notebook) => void }) {
       <Text style={{ fontSize: 24 }}>Notebooks</Text>
       <TextInput placeholder="New notebook" value={name} onChangeText={setName} />
       <Button title="Create notebook" onPress={create} />
-      <Errors messages={[...invalid, error]} />
+      <Errors messages={error == null ? invalid : [...invalid, error]} />
       <FlatList
         data={rows}
         keyExtractor={(n) => String(n.id)}
@@ -127,7 +125,7 @@ function Notes({ notebook, onBack }: { notebook: Notebook; onBack: () => void })
       <Text style={{ fontSize: 24 }}>{notebook.name}</Text>
       <TextInput placeholder="New note" value={title} onChangeText={setTitle} />
       <Button title="Add note" onPress={create} disabled={title.trim() === ""} />
-      <Errors messages={[error]} />
+      <Errors messages={error == null ? [] : [error]} />
       <FlatList
         data={rows}
         keyExtractor={(n) => String(n.id)}

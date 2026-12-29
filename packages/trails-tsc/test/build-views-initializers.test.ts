@@ -134,7 +134,22 @@ describe("buildViews initializers", () => {
       "engine/app/controllers/bukkits/plans-controller.ts",
       "export class PlansController {}\n",
     );
-    write("app/controllers/hosts-controller.ts", "export class HostsController {}\n");
+    write(
+      "engine/app/controllers/bukkits/base-controller.ts",
+      'import { ActionController } from "@blazetrails/actionpack";\nexport class BaseController extends ActionController.Base {}\n',
+    );
+    write(
+      "engine/app/controllers/bukkits/child-controller.ts",
+      'import { BaseController } from "./base-controller.js";\nexport class ChildController extends BaseController {\n  rootPath() { return "/"; }\n}\n',
+    );
+    write(
+      "engine/app/controllers/bukkits/hosted-controller.ts",
+      'import { HostsController } from "../../../../app/controllers/hosts-controller.js";\nexport class HostedController extends HostsController {}\n',
+    );
+    write(
+      "app/controllers/hosts-controller.ts",
+      'import { ActionController } from "@blazetrails/actionpack";\nexport class HostsController extends ActionController.Base {}\n',
+    );
     write("app/views/bukkits/plans/index.html.tse", "engine");
     write("app/views/layouts/bukkits/application.html.tse", "layout");
     write(
@@ -155,6 +170,10 @@ export class UnknownTest {
 }
 export class ScopedTest {
   static { include(this, Bukkits.Engine.instance().routes().urlHelpers()); }
+}
+class PrivateTest {
+  static { include(this, BukkitsEngine.routes().urlHelpers()); }
+  static { include(this, Addons.Engine.routes().urlHelpers()); }
 }
 export class HostTest {
   static { include(this, Trails.application.routes().urlHelpers()); }
@@ -193,14 +212,21 @@ export class HostTest {
       bukkits() {}
     }
     Object.defineProperty(Engine, "name", { value: "Bukkits::Engine" });
+    class Addons extends Engine {
+      override config = { defaultScope: { module: "addons" } };
+      override root = () => path.join(cwd, "addons");
+      override paths = () => ({ get: () => ({ existent: () => [] }) });
+      override routes = () => ({ namedRoutes: { helperNames: () => ["addonsPath"] } });
+    }
+    Object.defineProperty(Addons, "name", { value: "Addons::Engine" });
     global.TrailsTscBase = class {};
-    const { app } = application(cwd, true, ["auditsPath"]);
+    const { app } = application(cwd, true, ["auditsPath", "auditsUrl", "rootPath", "plansPath"]);
     seats.Trails = {
       Engine,
       application: {
         ...app,
         paths: () => ({ get: () => ({ existent: () => [] }) }),
-        railties: () => [new Engine()],
+        railties: () => [new Engine(), new Addons()],
         routes: () => ({ ...app.routes(), mountedHelpers: () => Mounted }),
       },
     };
@@ -224,17 +250,33 @@ export class HostTest {
       "MailerBase",
       "IntegrationTest",
       "SystemTestCase",
+      "BaseController",
+      "ChildController",
+      "HostedController",
       "PlansController",
       "PlanMailer",
       "PlansControllerTest",
       "ImportedTest",
       "ScopedTest",
+      "UrlHelpersIncluded",
     ]);
+    expect(interfaces.BaseController).toMatch(/^\s*plansPath\(.*\n\s*plansUrl\(/u);
+    expect(interfaces.BaseController.match(/\w+(?=: never;)/gu)).toEqual([
+      "auditsPath",
+      "auditsUrl",
+    ]);
+    expect(interfaces.ChildController).not.toContain("never");
+    expect(interfaces.HostedController).not.toContain("never");
+    expect(interfaces.UrlHelpersIncluded).toMatch(
+      /^\s*"\.\.\/test\/support\/plans-test-case\.js#PrivateTest": \{ plansPath\(.*addonsPath\(.*\};\n?\s*$/u,
+    );
     expect(interfaces.Base).toMatch(/^\s*auditsPath\(/mu);
-    expect(interfaces.Base).not.toMatch(/^\s*plansPath\(/mu);
+    expect(interfaces.Base).not.toMatch(/^\s*plansUrl\(/mu);
     expect(interfaces.Base).toMatch(/readonly bukkits: .*\{ plansPath\(/u);
     expect(interfaces.PlansController).toMatch(/^\s*plansPath\(.*\n\s*plansUrl\(/u);
-    expect(interfaces.PlanMailer.trim()).toBe("plansUrl(...args: unknown[]): string;");
+    expect(interfaces.PlanMailer.trim()).toBe(
+      "plansUrl(...args: unknown[]): string;\n    auditsUrl: never;",
+    );
     expect(interfaces.MailerBase).not.toMatch(/^\s*auditsPath\(/mu);
     expect(interfaces.MailerBase).toMatch(/readonly bukkits: /u);
     expect(augmentation).toContain('"../engine/app/controllers/bukkits/plans-controller.js"');
@@ -250,7 +292,7 @@ export class HostTest {
       "{ plansUrl(...args: unknown[]): string; readonly bukkits",
     );
     expect(shim("audits/show")).toContain(
-      "{ auditsPath(...args: unknown[]): string; readonly bukkits",
+      "plansPath(...args: unknown[]): string; readonly bukkits",
     );
   });
 });

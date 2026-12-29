@@ -13,9 +13,9 @@
       <div class="attachments">
         <% for (const attachment of attachments) { %>
           <% const blob = await attachment.blob; %>
-          <% if (blob.isImage()) { %>
+          <% if (blob?.isImage()) { %>
             <a href="<%= trailsBlobPath(blob) %>" target="_blank" data-turbo="false"><img class="attachment-image" loading="lazy" alt="<%= blob.filename %>" src="<%= trailsBlobPath(blob) %>"></a>
-          <% } else { %>
+          <% } else if (blob) { %>
             <%= linkTo(`📎 ${blob.filename} (${numberToHumanSize(blob.byte_size)})`, trailsBlobPath(blob, { disposition: "attachment" }), { class: "attachment-file", data: { turbo: false } }) %>
           <% } %>
         <% } %>

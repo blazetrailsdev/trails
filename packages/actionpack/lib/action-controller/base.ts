@@ -2,6 +2,7 @@ import {
   SafeBuffer,
   include,
   type CacheStore,
+  type CacheOptions,
   type Configuration,
   type Included,
   type Rescuable,
@@ -17,12 +18,12 @@ import { constGet } from "@blazetrails/ruby-compat/variable";
 import "./structured-event-subscriber.js";
 import { ActionController } from "../namespaces.js";
 import { Metal } from "./metal.js";
+import type { CookieJar } from "../action-dispatch/middleware/cookies.js";
 import type { FlashHash } from "../action-dispatch/middleware/flash.js";
 import {
   RequestForgeryProtection,
-  commitCsrfToken,
+  type CsrfRequest,
   type protectFromForgery,
-  resetCsrfToken,
   type skipForgeryProtection,
   type RequestForgeryProtectionHost,
 } from "./metal/request-forgery-protection.js";
@@ -73,7 +74,7 @@ import {
   type skipAroundAction,
   type appendAroundAction,
 } from "../abstract-controller/callbacks.js";
-import { Rescue, type isShowDetailedExceptions } from "./metal/rescue.js";
+import { Rescue } from "./metal/rescue.js";
 import { ImplicitRender, type defaultRender } from "./metal/implicit-render.js";
 import type {
   ActionCallback,
@@ -95,12 +96,10 @@ import {
   type _processRenderTemplateOptions,
   type renderedFormat,
   type _writeLayoutMethod,
-  type isActionHasLayout,
   type layout,
 } from "@blazetrails/actionview";
 import {
   Base as ActionViewBase,
-  type _normalizeArgs,
   type _processFormat,
   buildViewContextClass,
   isInheritViewContextClass,
@@ -149,7 +148,6 @@ import { Helpers, type helperAttr, type modulesForHelpers } from "./metal/helper
 import { FormBuilder, type defaultFormBuilder } from "./form-builder.js";
 import { Caching, type instrumentPayload, type instrumentName } from "./caching.js";
 import {
-  type cache,
   type CachingClassMethods,
   type CachingHost,
   type LookupStoreArgument,
@@ -165,7 +163,12 @@ import type {
   writeFragment,
 } from "../abstract-controller/caching/fragments.js";
 import { HttpAuthentication } from "./metal/http-authentication.js";
-import { DataStreaming, type sendFileHeadersBang } from "./metal/data-streaming.js";
+import {
+  DataStreaming,
+  type SendDataOptions,
+  type SendFileOptions,
+  type sendFileHeadersBang,
+} from "./metal/data-streaming.js";
 import {
   Options as ParamsWrapperOptions,
   ParamsWrapper,
@@ -173,30 +176,21 @@ import {
   type wrapParameters,
 } from "./metal/params-wrapper.js";
 import {
-  _processOptions,
   _setHtmlContentType,
   _setRenderedContentType,
   _setVaryHeader,
   _processVariant,
-  _normalizeOptions,
   Rendering,
 } from "./metal/rendering.js";
 import type { Renderer, RendererController } from "./renderer.js";
 import { Renderers, _renderToBodyWithRenderer } from "./metal/renderers.js";
-import { UrlFor, type urlOptions } from "./metal/url-for.js";
+import { UrlFor } from "./metal/url-for.js";
 import { _routesIvar, type UrlForOptions } from "../action-dispatch/routing/url-for.js";
 import type {
   PolymorphicArg,
   PolymorphicOptions,
 } from "../action-dispatch/routing/polymorphic-routes.js";
 import { Cookies } from "./metal/cookies.js";
-import {
-  appendInfoToPayload,
-  cleanupViewRuntime,
-  haltedCallbackHook,
-  sendData,
-  sendFile,
-} from "./metal/instrumentation.js";
 import {
   Parameters as StrongParameters,
   StrongParameters as StrongParametersModule,
@@ -205,7 +199,6 @@ import {
   DEFAULT_PROTECTED_INSTANCE_VARIABLES,
   DoubleRenderError,
   Rendering as AbstractControllerRendering,
-  viewAssigns,
   _normalizeRender,
 } from "../abstract-controller/rendering.js";
 import {
@@ -319,13 +312,19 @@ declare class RequestForgeryProtectionPrivate {
   protected isProtectAgainstForgery(): boolean;
 }
 
+declare class CachingPrivate {
+  protected cache<T>(key: unknown, options: CacheOptions, block: () => T): Promise<T>;
+  protected cache<T>(key: unknown, block: () => T): Promise<T>;
+}
+
 export interface Base
   extends
     Included<typeof HttpAuthentication.Basic.ControllerMethods>,
     Included<typeof HttpAuthentication.Digest.ControllerMethods>,
     Included<typeof HttpAuthentication.Token.ControllerMethods>,
     Pick<CachingHost, "setCacheStore">,
-    RequestForgeryProtectionPrivate {
+    RequestForgeryProtectionPrivate,
+    CachingPrivate {
   render<P extends string = string, J = unknown, const I = unknown>(
     ...args: RenderArgs<P, J, I>
   ): void | Promise<void>;
@@ -342,6 +341,18 @@ export interface Base
   set cacheStore(store: LookupStoreArgument);
   get formats(): ReadonlyArray<string | symbol>;
   set formats(values: ReadonlyArray<string | symbol> | null);
+  viewAssigns(): Record<string, unknown>;
+  isActionHasLayout(): boolean;
+  urlOptions(): Record<string, unknown>;
+  isShowDetailedExceptions(): boolean;
+  /** @internal */
+  appendInfoToPayload(payload: Record<string, unknown>): void;
+  /** @internal */
+  cleanupViewRuntime<T>(block: () => T): T;
+  /** @internal */
+  haltedCallbackHook(filter: unknown, _: unknown): void;
+  get defaultUrlOptions(): Record<string, unknown>;
+  set defaultUrlOptions(value: Record<string, unknown>);
   helpers(): ActionViewBase;
   urlFor(options?: UrlForOptions): string;
   fullUrlFor(options?: UrlForOptions): string;
@@ -358,8 +369,18 @@ export interface Base
   _computeRedirectToLocation: typeof _computeRedirectToLocation;
   allowForgeryProtection: boolean;
   csrfTokenStorageStrategy: RequestForgeryProtectionHost["csrfTokenStorageStrategy"];
-  resetCsrfToken: typeof resetCsrfToken;
-  commitCsrfToken: typeof commitCsrfToken;
+  resetCsrfToken(request: CsrfRequest): Promise<void>;
+  commitCsrfToken(request: CsrfRequest): Promise<void>;
+  /** @internal */
+  _normalizeArgs(action?: unknown, options?: Record<string, unknown>): Record<string, unknown>;
+  /** @internal */
+  _normalizeOptions(options: Record<string, unknown>): Record<string, unknown>;
+  /** @internal */
+  _processOptions(options: Record<string, unknown>): unknown;
+  /** @internal */
+  cookies(): CookieJar;
+  sendFile(path: string, options?: SendFileOptions): void;
+  sendData(data: string | Uint8Array, options?: SendDataOptions): void | Promise<void>;
   /** @internal */
   _prefixes(): string[];
 }
@@ -477,8 +498,6 @@ export class Base extends Metal {
       this.constructor as unknown as { viewContextClass(): typeof ActionViewBase }
     ).viewContextClass();
   }
-
-  declare viewAssigns: typeof viewAssigns;
 
   viewContext(): ActionViewBase {
     return viewContext.call(this as unknown as ViewContextHost);
@@ -647,8 +666,6 @@ export class Base extends Metal {
   /** @internal */
   declare _processRenderTemplateOptions: typeof _processRenderTemplateOptions;
   /** @internal */
-  declare _processOptions: typeof _processOptions;
-  /** @internal */
   declare _renderTemplate: typeof _renderTemplate;
   /** @internal */
   declare _processFormat: typeof _processFormat;
@@ -656,10 +673,6 @@ export class Base extends Metal {
   declare _processVariant: typeof _processVariant;
   /** @internal */
   declare _normalizeRender: typeof _normalizeRender;
-  /** @internal */
-  declare _normalizeArgs: typeof _normalizeArgs;
-  /** @internal */
-  declare _normalizeOptions: typeof _normalizeOptions;
   declare renderedFormat: OmitThisParameter<typeof renderedFormat>;
   /** @internal */
   declare _setHtmlContentType: typeof _setHtmlContentType;
@@ -670,7 +683,6 @@ export class Base extends Metal {
   declare _renderToBodyWithRenderer: typeof _renderToBodyWithRenderer;
   /** @internal */
   declare _renderedFormat: unknown;
-  declare isActionHasLayout: typeof isActionHasLayout;
   /** @internal */
   declare _isConditionalLayout: typeof _isConditionalLayout;
   /** @internal */
@@ -688,7 +700,6 @@ export class Base extends Metal {
   /** @internal */
   declare _isIncludeLayout: typeof _isIncludeLayout;
   declare viewCacheDependencies: typeof viewCacheDependencies;
-  declare protected cache: typeof cache;
   declare combinedFragmentCacheKey: typeof combinedFragmentCacheKey;
   declare writeFragment: typeof writeFragment;
   declare readFragment: typeof readFragment;
@@ -696,28 +707,14 @@ export class Base extends Metal {
   declare expireFragment: typeof expireFragment;
 
   /** @internal */
-  declare cookies: Cookies["cookies"];
-  declare urlOptions: typeof urlOptions;
-  /** @internal */
   declare _urlOptions: Readonly<Record<string, unknown>> | null;
   /** @internal */
   declare _routes: unknown;
   /** @internal */
   declare _markedForSameOriginVerification: boolean | null;
-  declare defaultUrlOptions: Record<string, unknown>;
 
   /** @internal */
   declare sendFileHeadersBang: typeof sendFileHeadersBang;
-  /** @internal */
-  declare appendInfoToPayload: typeof appendInfoToPayload;
-  /** @internal */
-  declare cleanupViewRuntime: typeof cleanupViewRuntime;
-  /** @internal */
-  declare haltedCallbackHook: typeof haltedCallbackHook;
-
-  declare sendFile: typeof sendFile;
-  declare sendData: typeof sendData;
-  declare isShowDetailedExceptions: typeof isShowDetailedExceptions;
 
   declare rescueWithHandler: Rescuable["rescueWithHandler"];
   declare handlerForRescue: Rescuable["handlerForRescue"];

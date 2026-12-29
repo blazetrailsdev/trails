@@ -755,17 +755,20 @@ function bindCheckedTypes(
     return [nonNull];
   };
   const renderedBy = new Map<ViewShim, Set<Controller>>();
+  const renderedIn = new Map<ViewShim, Set<ViewShim>>();
   const sources: {
     file: string;
     prefix?: string;
     inController: boolean;
     controller?: Controller;
+    view?: ViewShim;
     format?: string;
   }[] = [
     ...views.map((v) => ({
       file: v.outBase + ".ts",
       prefix: path.posix.dirname(v.rel),
       inController: false,
+      view: v,
       format: templateFormat(v.rel),
     })),
     ...controllers.map((c) => ({
@@ -776,7 +779,7 @@ function bindCheckedTypes(
     })),
     ...helperFiles.map((file) => ({ file, inController: false })),
   ];
-  for (const { file, prefix, inController, controller, format } of sources) {
+  for (const { file, prefix, inController, controller, view, format } of sources) {
     const sf = program.getSourceFile(file);
     if (sf === undefined) continue;
     const named = (key: string | null, name: string): boolean =>
@@ -866,6 +869,9 @@ function bindCheckedTypes(
         if (controller !== undefined) {
           renderedBy.set(target, (renderedBy.get(target) ?? new Set()).add(controller));
         }
+        if (view !== undefined) {
+          renderedIn.set(target, (renderedIn.get(target) ?? new Set()).add(view));
+        }
         if (target.strictLocals) continue;
         if (untyped) unresolved.add(target);
         const seen = renders.get(target) ?? { calls: 0, keys: new Map<string, number>() };
@@ -929,36 +935,42 @@ function bindCheckedTypes(
     layouts.set(controller, layoutsOf(checker, controllers, existing, klass));
   }
   for (const view of views) {
-    const rendering =
-      view.layout === undefined
-        ? [
-            ...new Set([
-              ...(view.controller ? [view.controller] : []),
-              ...(renderedBy.get(view) ?? []),
-            ]),
-          ]
-        : controllers.filter((c) => {
-            const rendered = layouts.get(c);
-            return rendered === "every" || rendered?.has(view.layout!);
-          });
+    const partial = partialRegistryKey(view.rel) !== null;
+    if (unresolved.has(view) || (partial ? unknownTarget : unknownTemplate)) view.resolved = false;
+  }
+  const renderingOf = (view: ViewShim, seen = new Set<ViewShim>()): Controller[] => {
+    if (seen.has(view)) return [];
+    seen.add(view);
+    return [
+      ...new Set([
+        ...(view.layout !== undefined
+          ? controllers.filter((c) => {
+              const rendered = layouts.get(c);
+              return rendered === "every" || rendered?.has(view.layout!);
+            })
+          : [...(view.controller ? [view.controller] : []), ...(renderedBy.get(view) ?? [])]),
+        ...(view.resolved
+          ? [...(renderedIn.get(view) ?? [])].flatMap((v) => renderingOf(v, seen))
+          : []),
+      ]),
+    ];
+  };
+  for (const view of views) {
+    const rendering = renderingOf(view);
     const merged = new Map<string, Set<string>>();
-    for (const controller of rendering ?? []) {
+    for (const controller of rendering) {
       for (const [name, type] of members.get(controller) ?? []) {
         merged.set(name, (merged.get(name) ?? new Set<string>()).add(type));
       }
     }
     const fields = [...merged].map(([name, types]) => {
-      const everywhere = (rendering ?? []).every((c) => members.get(c)?.has(name));
+      const everywhere = rendering.every((c) => members.get(c)?.has(name));
       return `${JSON.stringify(name)}: ${[...types, ...(everywhere ? [] : ["undefined"])].join(" | ")}`;
     });
     if (fields.length > 0) view.view.push(`{ ${fields.join("; ")} }`);
   }
   for (const [target, { calls, keys }] of renders) {
     for (const [name, count] of keys) if (count < calls) target.locals.get(name)!.add("undefined");
-  }
-  for (const view of views) {
-    const partial = partialRegistryKey(view.rel) !== null;
-    if (unresolved.has(view) || (partial ? unknownTarget : unknownTemplate)) view.resolved = false;
   }
   return views.some((view, i) => scopeSignature(view) !== before[i]);
 }
@@ -1560,6 +1572,8 @@ interface EngineClass {
   file: string;
   name: string;
   helperNames: readonly string[];
+  hostOnlyNames?: readonly string[];
+  exported?: boolean;
 }
 
 function applicationHelperNames(): string[] {
@@ -1609,8 +1623,10 @@ function engineOfView(appDir: string, rel: string): MountableEngine | undefined 
 
 async function engineClasses(cwd: string): Promise<EngineClass[]> {
   const all = engines();
-  if (all.every(({ helperNames }) => helperNames.length === 0)) return [];
-  const classes: EngineClass[] = [];
+  if (all.every(({ module, helperNames }) => module === undefined && helperNames.length === 0)) {
+    return [];
+  }
+  const appClasses: AppClass[] = [];
   const dirs = (name: string): Set<string> =>
     new Set([
       ...(application()!.paths().get(name)?.existent() ?? []),
@@ -1618,18 +1634,22 @@ async function engineClasses(cwd: string): Promise<EngineClass[]> {
     ]);
   for (const dir of dirs("app/controllers")) {
     for (const { file, name, path: controllerPath } of await allControllers(dir)) {
-      const helperNames = namespaceEngine(all, controllerPath)?.helperNames ?? [];
-      classes.push({ file, name, helperNames });
+      const engine = namespaceEngine(all, controllerPath);
+      const hostNames = applicationHelperNames();
+      appClasses.push({ file, name, engine, helperNames: engine?.helperNames ?? [], hostNames });
     }
   }
   for (const dir of dirs("app/mailers")) {
     for (const { file, name, path: mailerPath } of (await allMailers(dir)).classes) {
-      const helperNames = urlHelperNames(namespaceEngine(all, mailerPath)?.helperNames ?? []);
-      classes.push({ file, name, helperNames });
+      const engine = namespaceEngine(all, mailerPath);
+      const helperNames = urlHelperNames(engine?.helperNames ?? []);
+      const hostNames = urlHelperNames(applicationHelperNames());
+      appClasses.push({ file, name, engine, helperNames, hostNames });
     }
   }
+  const classes: EngineClass[] = await withHostOnlyNames(appClasses);
   for (const file of await testFiles(path.join(cwd, "test"))) {
-    for (const { name, engineName, importedFrom } of includedEngines(
+    for (const { name, exported, engineName, importedFrom } of includedEngines(
       file,
       await fs.readFile(file, "utf8"),
     )) {
@@ -1638,10 +1658,77 @@ async function engineClasses(cwd: string): Promise<EngineClass[]> {
         all
           .filter(({ root }) => importedFrom?.startsWith(root + path.sep))
           .sort((a, b) => b.root.length - a.root.length)[0];
-      classes.push({ file, name, helperNames: engine?.helperNames ?? [] });
+      classes.push({ file, name, exported, helperNames: engine?.helperNames ?? [] });
     }
   }
-  return classes.filter(({ helperNames }) => helperNames.length > 0);
+  return classes.filter(
+    ({ helperNames, hostOnlyNames = [] }) => helperNames.length + hostOnlyNames.length > 0,
+  );
+}
+
+interface AppClass {
+  file: string;
+  name: string;
+  engine: MountableEngine | undefined;
+  helperNames: readonly string[];
+  hostNames: readonly string[];
+}
+
+const FRAMEWORK_BASE = /^@blazetrails\/action(?:pack|mailer)(?:\/|$)/u;
+
+async function withHostOnlyNames(classes: readonly AppClass[]): Promise<EngineClass[]> {
+  const byKey = new Map(classes.map((c) => [`${c.file}#${c.name}`, c]));
+  const parents = new Map<AppClass, AppClass | "framework" | undefined>();
+  const declared = new Map<AppClass, string[]>();
+  for (const appClass of classes) {
+    const { file, name } = appClass;
+    const text = await fs.readFile(file, "utf8");
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+    const declaration = source.statements
+      .filter((statement) => ts.isClassDeclaration(statement))
+      .find((statement) => statement.name?.text === name);
+    declared.set(
+      appClass,
+      (declaration?.members ?? []).flatMap((m) =>
+        m.name !== undefined && ts.isIdentifier(m.name) ? [m.name.text] : [],
+      ),
+    );
+    const superclass = declaration?.heritageClauses?.find(
+      (h) => h.token === ts.SyntaxKind.ExtendsKeyword,
+    )?.types[0]?.expression;
+    const constant = superclass && constantPath(superclass)?.split("::");
+    if (constant === undefined) continue;
+    const imported = importOf(source, constant[0]);
+    if (imported !== undefined && FRAMEWORK_BASE.test(imported.specifier)) {
+      parents.set(appClass, "framework");
+    } else if (constant.length === 1) {
+      const from = imported === undefined ? file : importedFile(source, constant[0]);
+      parents.set(appClass, byKey.get(`${from}#${imported?.name ?? constant[0]}`));
+    }
+  }
+  const taken = new Map<AppClass, Set<string>>();
+  for (const appClass of classes) {
+    const chain = new Set<AppClass>();
+    let current: AppClass | "framework" | undefined = appClass;
+    while (typeof current === "object" && !chain.has(current)) {
+      chain.add(current);
+      current = parents.get(current);
+    }
+    if (current !== "framework") continue;
+    const root = [...chain].at(-1)!;
+    const names = taken.get(root) ?? new Set();
+    taken.set(root, names);
+    const { engine, helperNames, hostNames } = appClass;
+    const own = engine === undefined ? hostNames : helperNames;
+    for (const name of [...own, ...declared.get(appClass)!]) names.add(name);
+  }
+  return classes.map((appClass) => {
+    const names = appClass.engine && taken.get(appClass);
+    return {
+      ...appClass,
+      hostOnlyNames: appClass.hostNames.filter((n) => names?.has(n) === false),
+    };
+  });
 }
 
 async function testFiles(dir: string): Promise<string[]> {
@@ -1658,6 +1745,7 @@ async function testFiles(dir: string): Promise<string[]> {
 
 interface IncludedEngine {
   name: string;
+  exported: boolean;
   engineName: string;
   importedFrom: string | undefined;
 }
@@ -1667,7 +1755,8 @@ function includedEngines(file: string, text: string): IncludedEngine[] {
   const included: IncludedEngine[] = [];
   for (const statement of source.statements) {
     if (!ts.isClassDeclaration(statement) || statement.name === undefined) continue;
-    if (!statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+    const exported =
+      statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false;
     for (const member of statement.members) {
       if (!ts.isClassStaticBlockDeclaration(member)) continue;
       for (const node of member.body.statements) {
@@ -1680,6 +1769,7 @@ function includedEngines(file: string, text: string): IncludedEngine[] {
           if (engineName === undefined) continue;
           included.push({
             name: statement.name.text,
+            exported,
             engineName: engineName.replace(/^TopLevel::/u, ""),
             importedFrom: importedFile(source, engineName.split("::")[0]),
           });
@@ -1690,23 +1780,35 @@ function includedEngines(file: string, text: string): IncludedEngine[] {
   return included;
 }
 
+function importOf(
+  source: ts.SourceFile,
+  name: string,
+): { specifier: string; name: string } | undefined {
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+      continue;
+    }
+    const specifier = statement.moduleSpecifier.text;
+    const bindings = statement.importClause?.namedBindings;
+    if (statement.importClause?.name?.text === name) return { specifier, name };
+    if (bindings === undefined) continue;
+    if (!ts.isNamedImports(bindings)) {
+      if (bindings.name.text === name) return { specifier, name };
+      continue;
+    }
+    const element = bindings.elements.find((e) => e.name.text === name);
+    if (element) return { specifier, name: (element.propertyName ?? element.name).text };
+  }
+  return undefined;
+}
+
 function importedFile(source: ts.SourceFile, name: string): string | undefined {
-  const declaration = source.statements
-    .filter((statement) => ts.isImportDeclaration(statement))
-    .find(({ importClause }) => {
-      const bindings = importClause?.namedBindings;
-      return (
-        importClause?.name?.text === name ||
-        (bindings !== undefined &&
-          (ts.isNamedImports(bindings)
-            ? bindings.elements.some((e) => e.name.text === name)
-            : bindings.name.text === name))
-      );
-    });
-  return declaration && ts.isStringLiteral(declaration.moduleSpecifier)
-    ? ts.resolveModuleName(declaration.moduleSpecifier.text, source.fileName, EMIT_OPTIONS, ts.sys)
-        .resolvedModule?.resolvedFileName
-    : undefined;
+  const imported = importOf(source, name);
+  return (
+    imported &&
+    ts.resolveModuleName(imported.specifier, source.fileName, EMIT_OPTIONS, ts.sys).resolvedModule
+      ?.resolvedFileName
+  );
 }
 
 function urlHelpersReceiver(mod: ts.Expression): string | undefined {
@@ -1763,6 +1865,12 @@ function emitRoutesAugmentation(outDir: string, classes: readonly EngineClass[])
   const members = [...helperMembers(applicationHelperNames()), ...mounted];
   const mailerMembers = [...helperMembers(urlHelperNames(applicationHelperNames())), ...mounted];
   const body = (indent: string) => members.map((m) => `${indent}${m}`);
+  const included = new Map<string, readonly string[]>();
+  for (const { file, name, exported, helperNames } of classes) {
+    if (exported !== false) continue;
+    const key = JSON.stringify(`${JSON.parse(importPath(outDir, file))}#${name}`);
+    included.set(key, [...(included.get(key) ?? []), ...helperNames]);
+  }
   return [
     "// AUTO-GENERATED by `trails build` — do not edit.",
     "// Regenerate by running `bin/trails build`.",
@@ -1798,14 +1906,21 @@ function emitRoutesAugmentation(outDir: string, classes: readonly EngineClass[])
     "  }",
     "}",
     "",
-    ...classes.flatMap(({ file, name, helperNames }) => [
-      `declare module ${importPath(outDir, file)} {`,
-      `  interface ${name} {`,
-      ...helperMembers(helperNames).map((m) => `    ${m}`),
-      "  }",
-      "}",
-      "",
-    ]),
+    ...classes
+      .filter(({ exported }) => exported !== false)
+      .flatMap(({ file, name, helperNames, hostOnlyNames = [] }) => [
+        `declare module ${importPath(outDir, file)} {`,
+        `  interface ${name} {`,
+        ...helperMembers(helperNames).map((m) => `    ${m}`),
+        ...hostOnlyNames.map((hostOnly) => `    ${hostOnly}: never;`),
+        "  }",
+        "}",
+        "",
+      ]),
+    "export interface UrlHelpersIncluded {",
+    ...[...included].map(([key, names]) => `  ${key}: { ${helperMembers(names).join(" ")} };`),
+    "}",
+    "",
   ].join("\n");
 }
 

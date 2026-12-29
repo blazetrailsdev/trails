@@ -12,6 +12,10 @@ import {
   constantTableTargets,
   type ConstantTableRows,
 } from "../type-virtualization/constant-table.js";
+import {
+  urlHelpersInterfaces,
+  type UrlHelpersIncluded,
+} from "../type-virtualization/url-helpers-included.js";
 import * as ts from "../type-virtualization/ts-ast.js";
 import { walk } from "../type-virtualization/walker.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
@@ -35,6 +39,7 @@ export interface ArModelsPluginOptions {
   timeZoneAwareAttributes?: boolean;
   tableNamePrefixes?: Readonly<Record<string, string>>;
   constantTable?: ConstantTableRows;
+  urlHelpersIncluded?: UrlHelpersIncluded;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -71,6 +76,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     timeZoneAwareAttributes,
     tableNamePrefixes,
     constantTable,
+    urlHelpersIncluded,
   } = opts;
   const files = new Set(modelFiles);
   if (modelFiles === undefined) for (const key of modelKeys) files.add(classKeyFile(key));
@@ -84,6 +90,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
       return true;
     }
     if (mailerFiles.has(filePath)) return true;
+    if (urlHelpersInterfaces(urlHelpersIncluded, filePath).length > 0) return true;
     if (!files.has(filePath)) return false;
     return hasSchemaColumns || STATIC_BLOCK_PATTERN.test(text);
   }
@@ -115,7 +122,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
       const result = virtualize(source, filePath, {
         isModelClass,
         isMailerClass: mailerFiles.has(filePath) ? isMailerClass : undefined,
-        prependImports,
+        prependImports: [...prependImports, ...urlHelpersInterfaces(urlHelpersIncluded, filePath)],
         schemaColumnsByTable,
         schemaScopes,
         modelSuperKeys,

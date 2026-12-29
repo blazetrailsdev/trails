@@ -1,5 +1,5 @@
-import { fileURLToPath } from "node:url";
 /// <reference types="vitest/config" />
+import { fileURLToPath } from "node:url";
 import { trailsPlugin } from "@blazetrails/vite-plugin-trails";
 import { defineConfig } from "vite";
 

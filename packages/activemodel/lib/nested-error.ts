@@ -27,7 +27,7 @@ export class NestedError extends ActiveModelError {
     this.options = innerError.options;
   }
 
-  override get message(): string | null {
+  override get message(): string {
     return this.innerError.message;
   }
 }

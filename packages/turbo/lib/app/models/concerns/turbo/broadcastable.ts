@@ -6,6 +6,7 @@ import {
   extractOptionsBang,
   reverseMerge,
   threadMattrAccessor,
+  type Included,
 } from "@blazetrails/activesupport";
 import { rbFSend, rbObjRespondTo, rbProcCall, rtest } from "@blazetrails/ruby-compat/object";
 import { Turbo } from "../../../../turbo-trails.js";
@@ -139,6 +140,8 @@ declare module "@blazetrails/activerecord/base.js" {
     const isSuppressedTurboBroadcasts: typeof ClassMethods.isSuppressedTurboBroadcasts;
     let suppressedTurboBroadcasts: boolean | null;
   }
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface Base extends Included<typeof Broadcastable> {}
 }
 
 export const Broadcastable = {

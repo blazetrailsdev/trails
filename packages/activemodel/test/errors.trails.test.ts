@@ -425,6 +425,13 @@ describe("Errors — trails-only coverage", () => {
       expect(errors.count).toBe(0);
     });
 
+    it("add with strict: true and a nil message raises with the class name", () => {
+      const errors = new Errors(new Person());
+      expect(() => errors.add(":base", null, { strict: true })).toThrow(
+        /^ActiveModel::StrictValidationFailed$/,
+      );
+    });
+
     it("add with strict: CustomErrorClass raises that class", () => {
       class NameIsInvalid extends globalThis.Error {}
       const errors = new Errors(new Person());

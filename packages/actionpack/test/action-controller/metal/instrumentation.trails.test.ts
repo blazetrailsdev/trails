@@ -1,11 +1,13 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { Notifications } from "@blazetrails/activesupport";
+import { include } from "@blazetrails/ruby-compat/include";
 import { isSymbol } from "@blazetrails/ruby-compat/symbol";
 import { Base } from "../../../lib/action-controller/base.js";
 import { API } from "../../../lib/action-controller/api.js";
 import { logProcessAction } from "../../../lib/action-controller/metal/instrumentation.js";
 import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { Response } from "../../../lib/action-dispatch/http/response.js";
+import { RouteSet } from "../../../lib/action-dispatch/routing/route-set.js";
 import { ParseError } from "../../../lib/action-dispatch/http/parameters.js";
 import { Template } from "@blazetrails/actionview";
 import { FixtureResolver } from "@blazetrails/actionview/testing/resolvers";
@@ -34,6 +36,52 @@ describe("ActionController::Instrumentation#process_action", () => {
   const teardown: Array<() => void> = [];
   afterEach(() => {
     while (teardown.length > 0) teardown.pop()!();
+  });
+
+  it("runs a controller's own appendInfoToPayload, cleanupViewRuntime and defaultUrlOptions", async () => {
+    const events: Record<string, unknown>[] = [];
+    teardown.push(subscribeOnce("process_action.action_controller", events));
+    let cleanups = 0;
+    const urls: unknown[] = [];
+
+    class WidgetsController extends Base {
+      async index(): Promise<void> {
+        urls.push(this.urlFor({ host: "example.com", controller: "widgets", action: "index" }));
+        await this.render({ plain: "ok" });
+      }
+      override appendInfoToPayload(payload: Record<string, unknown>): void {
+        payload.custom = this.actionName;
+        super.appendInfoToPayload(payload);
+      }
+      override cleanupViewRuntime<T>(block: () => T): T {
+        cleanups++;
+        return super.cleanupViewRuntime(block);
+      }
+      override get defaultUrlOptions(): Record<string, unknown> {
+        return { ...super.defaultUrlOptions, locale: "de" };
+      }
+    }
+    class WidgetsApi extends API {
+      async index(): Promise<void> {
+        await this.head(204);
+      }
+      override appendInfoToPayload(payload: Record<string, unknown>): void {
+        payload.custom = "api";
+        super.appendInfoToPayload(payload);
+      }
+    }
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("widgets", { to: "widgets#index" });
+    });
+    include(WidgetsController, routes.urlHelpers());
+    await new WidgetsController().dispatch("index", newRequest(), await Response.new());
+    await new WidgetsApi().dispatch("index", newRequest(), await Response.new());
+
+    expect(events.map((e) => e.custom)).toEqual(["index", "api"]);
+    expect(events[0].status).toBe(200);
+    expect(cleanups).toBe(1);
+    expect(urls).toEqual(["http://example.com/widgets?locale=de"]);
   });
 
   it("publishes start_processing with the eight-key raw_payload", async () => {
