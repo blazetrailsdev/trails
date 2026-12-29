@@ -192,12 +192,7 @@ function obj2ubits(obj: number, bits: number): number {
 
 const TIME_SCALE = 1_000_000_000;
 
-/**
- * `usec2subsecx` (`vendor/ruby/v3.3.11/time.c:3077-3084`). `mulquov`'s two constants
- * (`:188`) divide exactly, so it is one product; an Integer takes the `FIXNUM_P` arm of
- * `mulv` (`:126-134`), and a product over one is its numerator, as `quov` (`:178-186`)
- * answers it.
- */
+/** `usec2subsecx` (`vendor/ruby/v3.3.11/time.c:3077-3084`). */
 function usec2subsecx(obj: number | bigint | string | Rational): number | Rational {
   if (typeof obj === "string") obj = obj2vint(obj);
 

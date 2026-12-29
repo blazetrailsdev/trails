@@ -60,7 +60,8 @@
       "reason": "generated NOTICE carries upstream license text (RFC 0278 papers)"
     },
     "unpacked": {
-      "value": 1630101
+      "value": 1646736,
+      "reason": "Drift already on main (1645733 at d2522f26fa); Time's usec2subsecx and subsecx range check add about 1KB (trails#12014)"
     },
     "entries": {
       "value": 32,
