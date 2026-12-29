@@ -446,10 +446,9 @@ export class Base extends Model {
   static async loadSchema(this: AbstractModel): Promise<void> {
     const state = this as unknown as { _schemaLoadPromise?: Promise<void> };
     if (Object.hasOwn(this, "_schemaLoadPromise") && state._schemaLoadPromise) {
+      if (ModelSchema.isSchemaLoaded.call(this)) return;
       const held = state._schemaLoadPromise;
-      const lock = ModelSchema.isSchemaLoaded.call(this)
-        ? null
-        : this.connectionPool().activeConnection?.lock;
+      const lock = this.connectionPool().activeConnection?.lock;
       if (lock && isMonOwned.call(lock)) return await ModelSchema.loadSchemaFromAdapter.call(this);
       try {
         return await held;

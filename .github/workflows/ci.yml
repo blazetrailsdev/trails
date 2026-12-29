@@ -2249,9 +2249,6 @@ jobs:
       - uses: ./.github/actions/cache-tzinfo-data
       - run: pnpm -C packages/tzinfo build:data
       - run: pnpm -C packages/redis-client servers
-      # The gem's one retry (Rakefile:35). Redis expires a blocked client on its
-      # 10 Hz tick, so a 0.1s BLPOP is answered after 0.1 to 0.2s, which is the
-      # whole of the client's 0.2s wait.
       - run: pnpm vitest run --no-file-parallelism --retry=1 packages/redis-client
         env:
           REDIS_CLIENT_SERVERS: "1"
