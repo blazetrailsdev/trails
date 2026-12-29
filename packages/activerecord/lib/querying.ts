@@ -168,8 +168,9 @@ export async function findBySql<T extends AbstractModel>(
     result,
     block,
   );
+  const seen = new Set<object>();
   for (const record of records) {
-    const loading = loadSerializedAttributes(record);
+    const loading = loadSerializedAttributes(record, seen);
     if (loading) await loading;
   }
   return records;
@@ -199,8 +200,9 @@ export async function asyncFindBySql<T extends AbstractModel>(
       result,
       block,
     );
+    const seen = new Set<object>();
     for (const record of records) {
-      const loading = loadSerializedAttributes(record);
+      const loading = loadSerializedAttributes(record, seen);
       if (loading) await loading;
     }
     return records;
