@@ -622,6 +622,7 @@ function className(path: string): string {
 }
 
 function starter(path: string): string {
+  if (/\.d\.([^/]+\.)?ts$/.test(path)) return "";
   const name = className(path);
   if (path.startsWith("/app/models/")) {
     return `import { ApplicationRecord } from "./application-record.ts";\n\nexport class ${name} extends ApplicationRecord {}\n`;

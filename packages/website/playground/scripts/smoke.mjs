@@ -956,6 +956,18 @@ try {
     await confirmAndReboot();
     await see("h1", "Edited posts");
 
+    await page.locator("#new-file").click();
+    await answerPath("/app/models/banner.d.ts");
+    await page.locator("#tree .file", { hasText: "banner.d.ts" }).waitFor();
+    if (await source()) throw new Error(`a new declaration file starts with ${await source()}`);
+    const beforeDeclaration = await session();
+    await page.locator("#run").click();
+    await rebootedFrom(beforeDeclaration);
+    await page.locator("#delete-file").click();
+    await confirmAndReboot();
+    await see("h1", "Edited posts");
+    console.log("a new declaration file starts empty, and the app boots with it");
+
     await page.locator("#tree .file", { hasText: "index.html.tse" }).click();
     const view = await source();
 
