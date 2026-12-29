@@ -186,7 +186,7 @@ function poolVerify(raw: BetterSqlite3.Database, pool: Pool, entry: Prepared): v
   const current = entry.generation === pool.generation;
   poolClear(pool);
   pool.version = version;
-  if (current && version !== null) entry.generation = pool.generation;
+  if (current && !entry.pooled && version !== null) entry.generation = pool.generation;
 }
 
 /**
