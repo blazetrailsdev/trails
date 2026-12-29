@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { ParameterFilter } from "../lib/parameter-filter.js";
 import { HashWithIndifferentAccess } from "../lib/hash-with-indifferent-access.js";
 import { withIndifferentAccess } from "../lib/core-ext/hash/indifferent-access.js";
@@ -95,6 +96,24 @@ describe("ParameterFilter (trails)", () => {
       secret: "[FILTERED]",
       name: "alice",
     });
+  });
+
+  it("filters inside a ruby-compat Hash and keeps its keys", () => {
+    const secret = Symbol.for("secret");
+    const params = new Hash().set(secret, "x").set("a", 1);
+    const filter = new ParameterFilter(["secret"]);
+    expect(filter.filter({ u: params }).u).toEqual(
+      new Hash().set(secret, "[FILTERED]").set("a", 1),
+    );
+    expect(filter.filter(params as never)).toEqual(
+      new Hash().set(secret, "[FILTERED]").set("a", 1),
+    );
+    expect(new ParameterFilter().filter(params as never)).toEqual(params);
+    expect(params.get(secret)).toBe("x");
+    const deep = new ParameterFilter(["user.secret"]);
+    expect(
+      deep.filter(new Hash().set(Symbol.for("user"), new Hash().set(secret, "x")) as never),
+    ).toEqual(new Hash().set(Symbol.for("user"), new Hash().set(secret, "[FILTERED]")));
   });
 
   it("filters null-prototype objects", () => {

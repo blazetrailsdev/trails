@@ -108,7 +108,8 @@ export class OrderedOptions {
     return `{${pairs.join(", ")}}`;
   }
 
-  isKey(key: string): boolean {
+  isKey(key: string | symbol): boolean {
+    if (typeof key === "symbol") return this.data.has(`:${key.description}`);
     return key.startsWith(":") && this.data.has(key);
   }
 
@@ -258,19 +259,19 @@ export class InheritableOptions extends OrderedOptions {
     return pp.ppHash(this.toH());
   }
 
-  protected ownKey(key: string): boolean {
+  protected ownKey(key: string | symbol): boolean {
     return super.isKey(key);
   }
 
-  override isKey(key: string): boolean {
+  override isKey(key: string | symbol): boolean {
     return super.isKey(key) || this.parentIsKey(key);
   }
 
-  isOverridden(key: string): boolean {
+  isOverridden(key: string | symbol): boolean {
     return !!(
       this.parent &&
       this.parentIsKey(key) &&
-      this.ownKey(key.startsWith(":") ? key : `:${key}`)
+      this.ownKey(typeof key === "symbol" || key.startsWith(":") ? key : `:${key}`)
     );
   }
 
@@ -287,9 +288,10 @@ export class InheritableOptions extends OrderedOptions {
     return this;
   }
 
-  private parentIsKey(key: string): boolean {
-    return this.parent instanceof OrderedOptions
-      ? this.parent.isKey(key)
+  private parentIsKey(key: string | symbol): boolean {
+    if (this.parent instanceof OrderedOptions) return this.parent.isKey(key);
+    return typeof key === "symbol"
+      ? Object.hasOwn(this.parent, key.description!)
       : key.startsWith(":") && Object.hasOwn(this.parent, key.slice(1));
   }
 }

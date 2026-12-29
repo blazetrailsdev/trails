@@ -10,7 +10,13 @@ import {
 } from "../../lib/helpers/tag-helper.js";
 import { safeJoin, toSentence } from "../../lib/helpers/output-safety-helper.js";
 import { Base } from "../../lib/base.js";
-import { sanitizeToId, submitTag as _submitTag } from "../../lib/helpers/form-tag-helper.js";
+import {
+  fieldId,
+  fieldName,
+  sanitizeToId,
+  selectTag,
+  submitTag as _submitTag,
+} from "../../lib/helpers/form-tag-helper.js";
 import { Hash, rbObjRespondTo } from "@blazetrails/ruby-compat";
 
 const view = new (Base.withEmptyTemplateCache())(null, {}, null);
@@ -158,6 +164,17 @@ describe("a Symbol in a tag attribute", () => {
       expect(contentTag.call(view, "p", a, null, escape).toString()).toBe("<p>a</p>");
     }
     expect(safeJoin([a, "b"], " ").toString()).toBe("a b");
+  });
+
+  it("is part of a field name and id by its name", () => {
+    const [post, title, sub] = [Symbol.for("post"), Symbol.for("title"), Symbol.for("sub")];
+    expect(fieldName.call(view as never, post, title, sub)).toBe("post[title][sub]");
+    expect(fieldName.call(view as never, post, title, { index: sub })).toBe("post[sub][title]");
+    expect(fieldName.call(view as never, null, title)).toBe("title");
+    expect(fieldId.call(view as never, post, title, sub, { index: 1 })).toBe("post_1_title_sub");
+    expect(selectTag.call(view as never, post as never, null, { multiple: true }).toString()).toBe(
+      '<select name="post[]" id="post" multiple="multiple"></select>',
+    );
   });
 
   it("names a boolean, data or aria attribute", () => {

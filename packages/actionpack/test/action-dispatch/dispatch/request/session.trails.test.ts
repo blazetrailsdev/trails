@@ -1,4 +1,8 @@
-import { CookieJar } from "../../../../lib/action-dispatch/middleware/cookies.js";
+import {
+  checkForOverflowBang,
+  CookieJar,
+  CookieOverflow,
+} from "../../../../lib/action-dispatch/middleware/cookies.js";
 import { FlashHash } from "../../../../lib/action-dispatch/middleware/flash.js";
 import { Request } from "../../../../lib/action-dispatch/http/request.js";
 import { describe, it, expect, vi } from "vitest";
@@ -207,6 +211,17 @@ describe("CookieJar with a Symbol name", () => {
     const theme = Symbol.for("theme") as never;
     jar.set(theme, "dark");
     expect([jar.get("theme"), jar.get(theme), jar.isKey(theme)]).toEqual(["dark", "dark", true]);
+  });
+});
+
+describe("checkForOverflowBang with a Symbol name", () => {
+  it("counts and names it as its String", () => {
+    expect(() =>
+      checkForOverflowBang(Symbol.for("user") as never, { value: "x".repeat(4093) }),
+    ).toThrow(new CookieOverflow("user cookie overflowed with size 4097 bytes"));
+    expect(() =>
+      checkForOverflowBang(Symbol.for("user") as never, { value: "x".repeat(4092) }),
+    ).not.toThrow();
   });
 });
 

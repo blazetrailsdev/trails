@@ -859,10 +859,12 @@ export function commit(
 
 /** @internal */
 export function checkForOverflowBang(name: string, options: { value: string }): void {
-  const totalSize = rbStrBytesize(name) + rbStrBytesize(options.value);
+  const totalSize = rbStrBytesize(rbObjAsString(name)) + rbStrBytesize(options.value);
 
   if (totalSize > MAX_COOKIE_SIZE) {
-    throw new CookieOverflow(`${name} cookie overflowed with size ${totalSize} bytes`);
+    throw new CookieOverflow(
+      `${rbObjAsString(name)} cookie overflowed with size ${totalSize} bytes`,
+    );
   }
 }
 

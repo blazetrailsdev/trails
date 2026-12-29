@@ -8,7 +8,7 @@ import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
 import { kernelInteger } from "@blazetrails/ruby-compat/kernel-integer";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { toI } from "@blazetrails/ruby-compat/numeric";
-import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { regexpEscape, regexpEscapeUnicode } from "@blazetrails/ruby-compat/regexp";
 import { rbStrByteslice, rbStrBytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { scrub } from "@blazetrails/ruby-compat/string/scrub";
@@ -733,7 +733,7 @@ export abstract class Store {
       ns = (ns as () => string)();
     }
     const namespace = ns as string | null | undefined;
-    return namespace ? `${namespace}:${key}` : key;
+    return namespace ? `${rbObjAsString(namespace)}:${key}` : key;
   }
 
   protected async expandedKey(key: unknown): Promise<string> {
@@ -751,7 +751,7 @@ export abstract class Store {
       }
     } else if (isPlainObject(key) || key instanceof Hash) {
       expanded = (key instanceof Hash ? key.toA() : Object.entries(key))
-        .map(([k, v]) => `${k}=${v}`)
+        .map(([k, v]) => `${rbObjAsString(k)}=${rbObjAsString(v)}`)
         .sort();
     } else {
       expanded = key;

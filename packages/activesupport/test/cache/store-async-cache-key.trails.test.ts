@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { MemoryStore } from "../../lib/cache/memory-store.js";
 
 const relation = {
@@ -15,5 +16,17 @@ describe("Store async cache keys", () => {
     );
     expect(await cache.read(["views", ["post/1", relation]])).toBe("fragment");
     expect(await cache.read("views/post/1/projects/query-abc", { version: "1" })).toBeNull();
+  });
+});
+
+describe("a cache key with a Symbol", () => {
+  it("is expanded by its name", async () => {
+    const [kind, draft] = [Symbol.for("kind"), Symbol.for("draft")];
+    const store = new MemoryStore({ namespace: Symbol.for("app") as never });
+    for (const key of [{ kind: draft }, new Hash().set(kind, draft)]) {
+      await store.write(key as never, 1);
+      expect(await store.read(["kind=draft"] as never)).toBe(1);
+      await store.clear();
+    }
   });
 });

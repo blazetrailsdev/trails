@@ -1,3 +1,4 @@
+import { aryJoin } from "@blazetrails/ruby-compat/array";
 import {
   SafeBuffer,
   deepMergeBang,
@@ -87,16 +88,16 @@ export function fieldId(
   let sanitizedMethodName = rbObjAsString(methodName);
   if (sanitizedMethodName.endsWith("?")) sanitizedMethodName = sanitizedMethodName.slice(0, -1);
 
-  return [
-    namespace,
-    presence(sanitizedObjectName),
-    sanitizedObjectName === "" ? null : index,
-    sanitizedMethodName,
-    ...suffixes,
-  ]
-    .filter((part) => part != null)
-    .flat(Infinity)
-    .join("_");
+  return aryJoin(
+    [
+      namespace,
+      presence(sanitizedObjectName),
+      sanitizedObjectName === "" ? null : index,
+      sanitizedMethodName,
+      ...suffixes,
+    ].filter((part) => part != null),
+    "_",
+  );
 }
 
 /** @missingRailsArgs join — PERMANENT */
@@ -107,14 +108,14 @@ export function fieldName(
   ...methodNames: unknown[]
 ): string {
   const { multiple = false, index = null } = extractOptionsBang(methodNames);
-  const names = methodNames.map((name) => `[${name}]`).join("");
+  const names = methodNames.map((name) => `[${rbObjAsString(name)}]`).join("");
 
   if (isBlank(objectName)) {
-    return `${methodName}${names}${multiple != null && multiple !== false ? "[]" : ""}`;
+    return `${rbObjAsString(methodName)}${names}${multiple != null && multiple !== false ? "[]" : ""}`;
   } else if (index != null && index !== false) {
-    return `${objectName}[${index}][${methodName}]${names}${multiple != null && multiple !== false ? "[]" : ""}`;
+    return `${rbObjAsString(objectName)}[${rbObjAsString(index)}][${rbObjAsString(methodName)}]${names}${multiple != null && multiple !== false ? "[]" : ""}`;
   } else {
-    return `${objectName}[${methodName}]${names}${multiple != null && multiple !== false ? "[]" : ""}`;
+    return `${rbObjAsString(objectName)}[${rbObjAsString(methodName)}]${names}${multiple != null && multiple !== false ? "[]" : ""}`;
   }
 }
 
@@ -125,7 +126,10 @@ export function selectTag(
   options: Record<string, unknown> = {},
 ): SafeBuffer {
   if (optionTags == null || optionTags === false) optionTags = "";
-  const htmlName = options["multiple"] === true && !name.endsWith("[]") ? `${name}[]` : name;
+  const htmlName =
+    options["multiple"] === true && !rbObjAsString(name).endsWith("[]")
+      ? `${rbObjAsString(name)}[]`
+      : name;
 
   if ("includeBlank" in options) {
     let includeBlank = options["includeBlank"];
