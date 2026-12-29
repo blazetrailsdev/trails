@@ -47,8 +47,8 @@ async function readMessage(directory: string): Promise<OpenedMessage> {
     : page.atCss("#message_body")!;
 
   return {
-    subject: page.atCss("title")!.text(),
-    text: body.text().trim(),
+    subject: page.atCss("title")!.text()!,
+    text: body.text()!.trim(),
     links: [...body.css("a[href]")].map((link) => link.get("href")!),
   };
 }

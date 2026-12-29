@@ -8,7 +8,7 @@ describe("GalleryTest", () => {
   let t: ApplicationIntegrationTest;
 
   const texts = (selector: string) =>
-    [...Nokogiri.HTML5.parse(t.response.body).css(selector)].map((node) => node.text().trim());
+    [...Nokogiri.HTML5.parse(t.response.body).css(selector)].map((node) => node.text()!.trim());
 
   beforeEach(() => {
     t = new ApplicationIntegrationTest("gallery");

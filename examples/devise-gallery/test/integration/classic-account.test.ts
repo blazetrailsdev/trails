@@ -19,7 +19,7 @@ describe("ClassicAccountTest", () => {
 
   const accounts = () =>
     [...Nokogiri.HTML5.parse(t.response.body).css(".site .account span")].map((node) =>
-      node.text().trim(),
+      node.text()!.trim(),
     );
 
   const signUp = (attributes: Record<string, string> = {}) =>
@@ -48,7 +48,7 @@ describe("ClassicAccountTest", () => {
 
   const submits = () =>
     [...Nokogiri.HTML5.parse(t.response.body).css(".demo button, .demo input[type=submit]")].map(
-      (node) => node.get("value") ?? node.text().trim(),
+      (node) => node.get("value") ?? node.text()!.trim(),
     );
 
   const followMessage = async (subject: string) => {
