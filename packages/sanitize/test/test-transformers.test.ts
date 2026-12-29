@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Nokogiri, XML, type Node } from "@blazetrails/nokogiri";
+import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { stringSplit } from "@blazetrails/ruby-compat/string/split";
 import { URI } from "@blazetrails/ruby-compat/uri/common";
@@ -255,7 +256,7 @@ describe("Transformers", () => {
           },
 
           (env: Env) => {
-            /* eslint-disable vitest/no-conditional-expect -- test_transformers.rb:202-204 asserts under `if` / `unless` */
+            /* eslint-disable vitest/no-conditional-expect */
             if (!(env.nodeName === "div")) expect(env.isAllowlisted).toBe(false);
             if (env.nodeName === "div") expect(env.isAllowlisted).toBe(true);
             if (env.nodeName === "div") expect([...env.nodeAllowlist]).toContain(env.node);
@@ -289,8 +290,10 @@ describe("Transformers", () => {
   });
 
   it("should accept a method transformer", () => {
-    function transformer(_env: Env) {}
-    expect(Sanitize.fragment("<div>foo</div>", { transformers: transformer })).toBe(" foo ");
+    const self = { transformer(_env: Env) {} };
+    expect(
+      Sanitize.fragment("<div>foo</div>", { transformers: rbObjMethod(self, "transformer") }),
+    ).toBe(" foo ");
   });
 
   describe("Image allowlist transformer", () => {
