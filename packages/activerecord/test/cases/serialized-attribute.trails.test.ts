@@ -103,6 +103,41 @@ class CountingCoderTopic extends Base {
   }
 }
 
+const VisitCountingCoder = {
+  visits: 0,
+  get loadsAsync(): boolean {
+    VisitCountingCoder.visits += 1;
+    return true;
+  },
+  load: AsyncCoder.load,
+  dump: AsyncCoder.dump,
+};
+
+class VisitCountingTopic extends Base {
+  declare content: Loaded | null;
+  declare parent_id: number | null;
+  static sharedParent: VisitCountingTopic | null = null;
+  static {
+    this.tableName = "topics";
+    this.serialize("content", { coder: VisitCountingCoder });
+    constSet(TopLevel, "VisitCountingTopic", this);
+    this.hasMany("replies", {
+      className: "VisitCountingTopic",
+      foreignKey: "parent_id",
+      inverseOf: "parent",
+    });
+    this.belongsTo("parent", {
+      className: "VisitCountingTopic",
+      foreignKey: "parent_id",
+      inverseOf: "replies",
+    });
+    this.afterInitialize((record: VisitCountingTopic) => {
+      const parent = VisitCountingTopic.sharedParent;
+      if (parent) record.association("parent").target = parent;
+    });
+  }
+}
+
 describe("SerializedAttributeTest with an async coder", () => {
   fixtures(["topics"]);
 
@@ -121,6 +156,71 @@ describe("SerializedAttributeTest with an async coder", () => {
       `SELECT * FROM topics WHERE id = ${Number(topic.id)}`,
     );
     expect(bySql.content).toEqual(new Loaded("hello"));
+  });
+
+  it("walks a preloaded graph once per visited set and resolves every record in it", async () => {
+    const topic = await createTopicWithReply();
+    const [found] = await AsyncCoderTopic.where({ id: topic.id }).includes({ replies: "parent" });
+    const [reply] = found.association("replies").target as AsyncCoderTopic[];
+    expect(found.content).toEqual(new Loaded("parent"));
+    expect(reply.content).toEqual(new Loaded("reply"));
+
+    const seen = new Set<object>();
+    await loadSerializedAttributes(found, seen);
+    expect(seen.has(reply)).toBe(true);
+    expect(loadSerializedAttributes(reply, seen)).toBeUndefined();
+    expect(loadSerializedAttributes(found, seen)).toBeUndefined();
+  });
+
+  describe("visits each record of a loaded batch once", () => {
+    const visits = async (load: () => Promise<unknown>) => {
+      VisitCountingCoder.visits = 0;
+      await load();
+      return VisitCountingCoder.visits;
+    };
+    const createTopicWithReplies = async () => {
+      const topic = await createTopicWithReply();
+      for (const text of ["second", "third"]) {
+        const reply = new AsyncCoderTopic();
+        reply.content = new Loaded(text);
+        reply.parent_id = topic.id as number;
+        await loadSerializedAttributes(reply);
+        await reply.saveBang();
+      }
+      return VisitCountingTopic.find(topic.id);
+    };
+    const withSharedParent = async (load: (parentId: number) => Promise<unknown>) => {
+      const parent = await createTopicWithReplies();
+      VisitCountingTopic.sharedParent = parent;
+      try {
+        return await visits(() => load(Number(parent.id)));
+      } finally {
+        VisitCountingTopic.sharedParent = null;
+      }
+    };
+
+    it("through includes", async () => {
+      const { id } = await createTopicWithReplies();
+      const load = () => VisitCountingTopic.where({ id }).includes("replies").toArray();
+      expect(await visits(load)).toBe(5);
+    });
+
+    it("through a relation load", async () => {
+      const load = (parent_id: number) => VisitCountingTopic.where({ parent_id }).toArray();
+      expect(await withSharedParent(load)).toBe(4);
+    });
+
+    it("through loadAsync", async () => {
+      const load = (parent_id: number) =>
+        VisitCountingTopic.where({ parent_id }).loadAsync().toArray();
+      expect(await withSharedParent(load)).toBe(4);
+    });
+
+    it("through findBySql and asyncFindBySql", async () => {
+      const sql = (id: number) => `SELECT * FROM topics WHERE parent_id = ${id}`;
+      expect(await withSharedParent((id) => VisitCountingTopic.findBySql(sql(id)))).toBe(4);
+      expect(await withSharedParent((id) => VisitCountingTopic.asyncFindBySql(sql(id)))).toBe(4);
+    });
   });
 
   it("surfaces a rejection from the coder's load at the awaited find", async () => {

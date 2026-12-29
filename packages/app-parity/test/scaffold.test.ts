@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "../lib/app-compare.js";
 import { resolveApp, type App } from "../lib/load-config.js";
 import type { Report } from "../lib/report.js";
-import { scaffold } from "../lib/scaffold.js";
+import { CORE_ERRORS, ERRNOS, scaffold } from "../lib/scaffold.js";
 
 const ROOT = path.join(import.meta.dirname, "../../..");
 const WRITEBOOK = path.join(ROOT, "vendor/writebook/v1.2.9");
@@ -369,6 +369,97 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
     );
     expect(await read("lib/audited.ts")).toContain('this.hasMany("audits", { as: "audited" });');
     expect(await read("app/models/box.ts")).toMatch(/class Error \{[^]*class BoxBError \{/);
+  });
+
+  it.runIf(isBuilt)("imports the core errors that ruby-compat ports, and loads", async () => {
+    const names = [...CORE_ERRORS, ...ERRNOS.map((name) => `Errno::${name}`)];
+    const errors = names.map(
+      (name) => `class My${name.replace("::", "")} < ${name}; def initialize(a) = super(a); end\n`,
+    );
+    await write({
+      "rails/lib/errors.rb": errors.join(""),
+      "rails/lib/encoding_error.rb":
+        "class BadBytes < ::Encoding::InvalidByteSequenceError; end\nclass Odd < Racc::ParseError; end",
+      "rails/lib/shop/key_error.rb": "module Shop; class KeyError < ::KeyError; end; end",
+      "rails/lib/shop/missing.rb": "module Shop; class Missing < KeyError; end; end",
+    });
+    await scaffold(await appFor(), []);
+    expect(await read("lib/errors.ts")).not.toContain("TODO");
+    expect(await read("lib/encoding-error.ts")).toMatch(/TODO.*Racc::ParseError has no known port/);
+    expect(await read("lib/shop/missing.ts")).toContain(
+      'import { KeyError } from "./key-error.ts";',
+    );
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    const script = `import * as compat from "@blazetrails/ruby-compat";
+const errors = await import("./lib/errors.ts");
+const { Missing } = await import("./lib/shop/missing.ts");
+const isA = (klass, parent) => Object.getPrototypeOf(klass) === parent;
+const { Errno } = compat;
+if (Object.keys(Errno).sort().join() !== ${JSON.stringify(ERRNOS.join())}) throw new Error("Errno");
+const portOf = (name) => {
+  const [space, own] = name.split("::");
+  if (space === "Errno") return Errno[own];
+  return compat[space === "Math" ? "MathDomainError" : (own ?? space)];
+};
+const wrong = ${JSON.stringify(names)}.filter((name) => !isA(errors["My" + name.replace("::", "")], portOf(name)));
+if (wrong.length > 0) throw new Error(wrong.join());
+if (!isA(Object.getPrototypeOf(Missing), compat.KeyError)) throw new Error("Missing");`;
+    const node = spawnSync("node", ["--input-type=module", "-e", script], {
+      cwd,
+      encoding: "utf8",
+    });
+    expect(node).toMatchObject({ status: 0, stderr: "" });
+  });
+
+  it.runIf(isBuilt)("writes overrides with other keywords that typecheck", async () => {
+    await write({
+      "rails/lib/memory.rb": `class Memory
+  def import(source, keep_newer: false) = 1
+  def self.build(size: 1) = 1
+  def find(id, lock: false) = 1
+  def close(force: false) = 1
+  if RUBY_VERSION > "3"
+    def sync(source) = 1
+  else
+    def sync(source, dry_run: false) = 1
+  end
+end`,
+      "rails/lib/named_memory.rb": "class NamedMemory < Memory; def name = 1; end",
+      "rails/lib/shared_memory.rb": `class SharedMemory < NamedMemory
+  def import(source, recopy: false) = 1
+  def self.build(shared: true, **rest) = 1
+  def find(id, lock: true, wait: 1) = 1
+  def close(reason:) = 1
+  def sync(source, lazy: false) = 1
+end
+class CloudMemory < SharedMemory
+  def import(source, region: nil) = 1
+end`,
+    });
+    await scaffold(await appFor(), []);
+    const shared = await read("lib/shared-memory.ts");
+    expect(
+      shared.match(/^ {2}(static )?(import|build|find|close|sync)\(.*(?=\): never)/gm),
+    ).toEqual([
+      "  static build({ shared = true, ...rest }: { shared?: unknown; [key: string]: unknown; size?: unknown } = {}",
+      "  import(source: unknown, { recopy = false }: { recopy?: unknown; keepNewer?: unknown } = {}",
+      "  find(id: unknown, { lock = true, wait = 1 }: { lock?: unknown; wait?: unknown } = {}",
+      "  close({ reason }: { reason: unknown; force?: unknown }",
+      "  sync(source: unknown, { lazy = false }: { lazy?: unknown; dryRun?: unknown } = {}",
+      "  import(source: unknown, { region = null }: { region?: unknown; recopy?: unknown; keepNewer?: unknown } = {}",
+    ]);
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+  });
+
+  it("ends when a class holds one named as its superclass", async () => {
+    const ring =
+      "class Ring < Base; def turn(a: 1) = 1; class Base < Ring; def turn(b: 1) = 1; end; end";
+    await write({ "rails/lib/ring.rb": ring });
+    expect(await scaffold(await appFor(), [])).toBe(0);
   });
 
   it("keeps the files that exist and fills in the rest", async () => {

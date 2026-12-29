@@ -166,6 +166,18 @@ describe("buildViews initializers", () => {
       "app/controllers/hosts-controller.ts",
       'import { ActionController } from "@blazetrails/actionpack";\nexport class HostsController extends ActionController.Base {}\n',
     );
+    write(
+      "engine/app/controllers/bukkits/merged-controller.ts",
+      'import { ActionController } from "@blazetrails/actionpack";\nexport class MergedController extends ActionController.Base {}\nexport interface MergedController {\n  rootPath(): string;\n}\n',
+    );
+    write(
+      "engine/app/controllers/concerns/rooted.ts",
+      "export const Rooted = {\n  rootPath(): Root { return '/'; },\n};\nexport interface Plan { id: number }\nexport type Root = string & { plan?: Plan };\n",
+    );
+    write(
+      "engine/app/controllers/bukkits/included-controller.ts",
+      'import { ActionController } from "@blazetrails/actionpack";\nimport { Rooted } from "../concerns/rooted.js";\ntype Included<M> = { [K in keyof M]: M[K] };\nexport class IncludedController extends ActionController.Base {\n  home() { return this.rootPath().plan?.id; }\n  audits() { return this.auditsPath(); }\n}\nexport interface IncludedController extends Included<typeof Rooted> {}\n',
+    );
     write("app/views/bukkits/plans/index.html.tse", "engine");
     write("app/views/layouts/bukkits/application.html.tse", "layout");
     write(
@@ -269,6 +281,8 @@ export class HostTest {
       "BaseController",
       "ChildController",
       "HostedController",
+      "IncludedController",
+      "MergedController",
       "PlansController",
       "PlanMailer",
       "PlansControllerTest",
@@ -283,6 +297,12 @@ export class HostTest {
     ]);
     expect(interfaces.ChildController).not.toContain("never");
     expect(interfaces.HostedController).not.toContain("never");
+    for (const name of ["IncludedController", "MergedController"]) {
+      expect(interfaces[name].match(/\w+(?=: never;)/gu)).toEqual(["auditsPath", "auditsUrl"]);
+    }
+    expect(interfaces.IncludedController).toContain(
+      'rootPath: () => import("../engine/app/controllers/concerns/rooted.js").Root;',
+    );
     expect(interfaces.UrlHelpersIncluded).toMatch(
       /^\s*"\.\.\/test\/support\/plans-test-case\.js#PrivateTest": \{ plansPath\(.*addonsPath\(.*\};\n?\s*$/u,
     );
@@ -296,6 +316,37 @@ export class HostTest {
     expect(interfaces.MailerBase).not.toMatch(/^\s*auditsPath\(/mu);
     expect(interfaces.MailerBase).toMatch(/readonly bukkits: /u);
     expect(augmentation).toContain('"../engine/app/controllers/bukkits/plans-controller.js"');
+
+    write(
+      "node_modules/@blazetrails/actionpack/package.json",
+      '{ "name": "@blazetrails/actionpack", "types": "index.d.ts" }',
+    );
+    write(
+      "node_modules/@blazetrails/actionpack/index.d.ts",
+      "export declare namespace ActionController { class Base {} class API {} }",
+    );
+    const controllers = ["included", "merged"].map((name) =>
+      path.join(cwd, `engine/app/controllers/bukkits/${name}-controller.ts`),
+    );
+    const program = ts.createProgram(
+      [...controllers, path.join(cwd, ".trails/routes-augmentation.d.ts")],
+      {
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
+        types: [],
+        moduleResolution: ts.ModuleResolutionKind.Bundler,
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ESNext,
+      },
+    );
+    expect(
+      controllers.flatMap((file) =>
+        ts
+          .getPreEmitDiagnostics(program, program.getSourceFile(file))
+          .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")),
+      ),
+    ).toEqual(["This expression is not callable.\n  Type 'never' has no call signatures."]);
 
     const shim = (rel: string) =>
       fs.readFileSync(path.join(cwd, ".trails/views", `${rel}.html.tse.ts`), "utf8");

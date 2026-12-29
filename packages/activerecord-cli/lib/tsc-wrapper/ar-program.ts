@@ -2,7 +2,9 @@ import {
   createTrailsSolutionBuilder,
   ExitStatus,
   remapLine,
+  tsePosition,
   type LineDelta,
+  type TseLines,
   type TscDiagnostic,
 } from "@blazetrails/tsc-core";
 import { createFileSystemLayer } from "typescript/fs";
@@ -32,7 +34,7 @@ export interface ArRemapHost {
 export interface TseSourceMap {
   source: string;
   sourceContent: string;
-  lines: ReadonlyMap<number, readonly { line: number; genCol: number; srcCol: number }[]>;
+  lines: TseLines;
 }
 
 export interface ArTrailsProgram {
@@ -208,28 +210,13 @@ function remapOneDiagnostic(
   };
 }
 
-function tsePosition(
-  tse: TseSourceMap,
-  position: { line: number; character: number },
-): { line: number; character: number } | undefined {
-  const segments = tse.lines.get(position.line);
-  if (segments === undefined || segments.length === 0) return undefined;
-  let i = 0;
-  while (i + 1 < segments.length && segments[i + 1].genCol <= position.character) i++;
-  const { line, genCol, srcCol } = segments[i];
-  const next = segments[i + 1];
-  const character = srcCol + Math.max(0, position.character - genCol);
-  if (next?.line === line) return { line, character: Math.min(character, next.srcCol) };
-  return { line, character: i > 0 ? srcCol : character };
-}
-
 function remapTseDiagnostic(d: Diagnostic, unmoved: Diagnostic, tse: TseSourceMap): Diagnostic {
-  const startPosition = tsePosition(tse, d.startPosition!);
+  const startPosition = tsePosition(tse.lines, d.startPosition!);
   if (startPosition === undefined) return unmoved;
   const { line, character } = startPosition;
   const lineStarts = computeLineStarts(tse.sourceContent);
   const pos = lineStarts[line] + character;
-  const mappedEnd = d.endPosition && tsePosition(tse, d.endPosition);
+  const mappedEnd = d.endPosition && tsePosition(tse.lines, d.endPosition);
   const endPosition =
     mappedEnd && lineStarts[mappedEnd.line] + mappedEnd.character >= pos
       ? mappedEnd

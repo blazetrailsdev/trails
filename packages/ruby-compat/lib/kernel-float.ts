@@ -11,7 +11,7 @@ const DIGIT_SEPARATOR_REGEX = /_/g;
 
 /**
  * `vendor/ruby/v3.3.11/object.c:3605` `rb_convert_to_float` with `raise_exception`
- * true — the arm every Rails call site reaches. A Numeric answers itself, a
+ * true, or nil for any error under `exception: false`. A Numeric answers itself, a
  * String is parsed by `rb_str_to_dbl` and raises `ArgumentError` when it does
  * not parse, and anything else is converted through `to_f`, raising
  * `TypeError` when the value does not define one.
@@ -27,7 +27,23 @@ const DIGIT_SEPARATOR_REGEX = /_/g;
  * (`vendor/ruby/v3.3.11/object.c:3648`), which Rails calls without defining, so there
  * is no Ruby file in any gem for the port to mirror.
  */
-export function kernelFloat(val: unknown): number {
+export function kernelFloat(val: unknown): number;
+/** `Kernel#Float` with `exception: false` (`vendor/ruby/v3.3.11/object.c:3648`).
+ * @noRailsEquivalent PERMANENT */
+export function kernelFloat(val: unknown, options: { exception: false }): number | null;
+/** `Kernel#Float` (`vendor/ruby/v3.3.11/object.c:3648`).
+ * @noRailsEquivalent PERMANENT */
+export function kernelFloat(
+  val: unknown,
+  { exception = true }: { exception?: boolean } = {},
+): number | null {
+  if (!exception) {
+    try {
+      return kernelFloat(val);
+    } catch {
+      return null;
+    }
+  }
   if (typeof val === "number") return val;
   if (val instanceof Number) return val.valueOf();
   if (typeof val === "bigint") return Number(val);

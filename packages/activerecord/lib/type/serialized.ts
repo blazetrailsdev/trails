@@ -134,6 +134,7 @@ export function loadSerializedAttributes(
   record: { _attributes: AttributeSet; constructor: unknown },
   seen: Set<object> | null = new Set(),
 ): Promise<void> | void {
+  if (seen?.has(record)) return;
   const attributeTypes = (
     record.constructor as { attributeTypes(): Record<string, unknown> | Hash<string, unknown> }
   ).attributeTypes();
@@ -178,7 +179,6 @@ async function _loadSerializedAttributes(
   attributeTypes: Record<string, unknown> | Hash<string, unknown>,
   seen: Set<object> | null,
 ): Promise<void> {
-  if (seen?.has(record)) return;
   seen?.add(record);
   for (const name of _hasAsyncCapableTypes(attributeTypes) ? keys(attributeTypes) : []) {
     if (_asyncCapableType(hashAref(attributeTypes, name)) === null) continue;
@@ -199,7 +199,8 @@ async function _loadSerializedAttributes(
   for (const association of associationCache.values()) {
     const target = association.target;
     for (const child of Array.isArray(target) ? target : target == null ? [] : [target]) {
-      await loadSerializedAttributes(child as SerializedRecord, seen);
+      const loading = loadSerializedAttributes(child as SerializedRecord, seen);
+      if (loading) await loading;
     }
   }
 }

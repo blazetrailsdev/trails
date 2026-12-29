@@ -7,7 +7,7 @@ import {
   threadMattrKey,
   underscore,
 } from "@blazetrails/activesupport";
-import type { Redis } from "@blazetrails/redis";
+import { Redis } from "@blazetrails/redis";
 import type { MultiConnection } from "@blazetrails/redis/pipeline";
 import { flatten } from "@blazetrails/ruby-compat/array";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
@@ -165,11 +165,11 @@ export class Proxy {
   /** @internal */
   logMessage(method: string, ...args: unknown[]): { message: string } {
     const last = args.at(-1);
-    const command = (this.redis() as unknown as Record<string, { length: number } | undefined>)[
-      method
-    ];
+    const command = Object.getOwnPropertyDescriptor(Redis.prototype, method)?.value as
+      { length: number } | undefined;
     const positional =
-      args.length < (command?.length ?? 0) ||
+      command === undefined ||
+      args.length < command.length ||
       SPLAT_COMMANDS.includes(method) ||
       (method === "hsetex" && args.length === 1) ||
       (method === "jsonMset" && args.length % 3 !== 0) ||

@@ -9,7 +9,7 @@ import type { Car } from "./car.js";
 import { Base } from "../../lib/base.js";
 import { association as associationInstance } from "../../lib/associations.js";
 
-declare module "../../lib/relation.js" {
+declare module "../../lib/index.js" {
   interface RelationScopes<T extends Base> {
     awesome: ScopeOn<T, Bulb>;
   }

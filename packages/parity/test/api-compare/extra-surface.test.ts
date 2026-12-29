@@ -432,6 +432,16 @@ describe("concernHookNames", () => {
     ]);
   });
 
+  it("credits [inherited] for an `inherited` hook, a class's own or one a module extends it with", () => {
+    // vendor/aasm/v6.0.0/lib/aasm/aasm.rb:21 and vendor/orm_adapter/v0.5.0/lib/orm_adapter/base.rb:12.
+    for (const def of ["def inherited(base)", "def self.inherited(adapter)"]) {
+      expect([...concernHookNames(`    ${def}\n    end\n`)]).toEqual(["[inherited]"]);
+    }
+    expect([
+      ...concernHookNames("    klass.inherited(base)\n    def inherited_from; end\n"),
+    ]).toEqual([]);
+  });
+
   it("credits nothing for a module with no hook", () => {
     const source = ["module ActiveModel", "  module Naming", "  end", "end"].join("\n");
     expect([...concernHookNames(source)]).toEqual([]);

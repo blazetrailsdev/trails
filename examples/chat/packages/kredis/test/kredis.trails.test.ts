@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { include, Notifications, type Extended } from "@blazetrails/activesupport";
 import { BaseError, Redis } from "@blazetrails/redis";
 import { includedModules } from "@blazetrails/ruby-compat/include";
+import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
+import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { Attributes, Kredis, Types } from "../lib/kredis.js";
 import type { Scalar } from "../lib/types/scalar.js";
 import "./test-helper.js";
@@ -18,6 +20,16 @@ class RecordingRedis extends Redis {
     return this.sendCommand(command);
   }
 }
+
+class ForwardingRedis {
+  redis = new RecordingRedis();
+
+  methodMissing(method: string, ...args: unknown[]): unknown {
+    return rbFSend(this.redis, method, ...args);
+  }
+}
+
+methodMissingPrototype(ForwardingRedis, { delegate: () => null });
 
 const HASH_IN_OPTIONAL_POSITIONAL = [
   "bitcount",
@@ -199,6 +211,55 @@ describe("Kredis over Redis", () => {
       'HSETEX mykey [{"a"=>"1"}] {:ex=>5}',
       'MAPPED_HMSET mykey [{"a"=>"1"}] ',
     ]);
+  });
+
+  it("logs a hash passed to a command redis does not define as an argument", async () => {
+    const messages: unknown[] = [];
+    const subscriber = Notifications.subscribe("proxy.kredis", (event: { payload: unknown }) => {
+      messages.push((event.payload as { message: string }).message);
+    });
+    const redis = new RecordingRedis();
+    try {
+      const proxy = new Types.Proxy(redis, "mykey") as InstanceType<typeof Types.Proxy> & {
+        fooBar(...args: unknown[]): Promise<unknown>;
+      };
+      await proxy.fooBar({ a: 1 });
+      await proxy.set("one", { nx: true });
+
+      const multi = await Kredis.proxy("mykey");
+      await multi.multi(() => {
+        messages.push(multi.logMessage("fooBar", { a: 1 }).message);
+        messages.push(multi.logMessage("set", "one", { nx: true }).message);
+      });
+    } finally {
+      Notifications.unsubscribe(subscriber);
+    }
+
+    expect(redis.sent[0]).toEqual(["foo_bar", "mykey", { a: 1 }]);
+    expect(messages).toEqual([
+      'FOO_BAR mykey [{"a"=>1}] ',
+      'SET mykey ["one"] {:nx=>true}',
+      'FOO_BAR kredis-test:mykey [{"a"=>1}] ',
+      'SET kredis-test:mykey ["one"] {:nx=>true}',
+    ]);
+  });
+
+  it("logs the same through a connection that forwards every command", async () => {
+    const plain = new Types.Proxy(new RecordingRedis(), "mykey");
+    const forwarding = new Types.Proxy(new ForwardingRedis() as unknown as Redis, "mykey");
+
+    expect(forwarding.logMessage("set", "one", { nx: true }).message).toBe(
+      'SET mykey ["one"] {:nx=>true}',
+    );
+    expect(forwarding.logMessage("vsetattr", "el", { a: 1 }).message).toBe(
+      'VSETATTR mykey ["el", {"a"=>1}] ',
+    );
+    for (const name of [...commandNames(), "fooBar", "id", "connection"]) {
+      for (let size = 0; size <= 8; size++) {
+        const values = [...Array(size).fill("1"), { zz: "9" }];
+        expect(forwarding.logMessage(name, ...values)).toEqual(plain.logMessage(name, ...values));
+      }
+    }
   });
 
   it("splits a trailing hash as every redis command does", async () => {

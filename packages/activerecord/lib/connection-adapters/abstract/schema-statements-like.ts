@@ -3,6 +3,7 @@ import type {
   AddReferenceOptions,
   ColumnOptions,
   ColumnType,
+  RemoveIndexOptions,
 } from "./schema-definitions.js";
 
 export interface SchemaStatementsLike {
@@ -30,9 +31,8 @@ export interface SchemaStatementsLike {
   ): Promise<unknown>;
   removeIndex(
     tableName: string,
-    columnOrOptions?:
-      string | string[] | { column?: string | string[]; name?: string; ifExists?: boolean },
-    options?: { column?: string | string[]; name?: string; ifExists?: boolean },
+    columnOrOptions?: string | string[] | RemoveIndexOptions,
+    options?: RemoveIndexOptions,
   ): Promise<unknown>;
   addReference(tableName: string, refName: string, options?: AddReferenceOptions): Promise<void>;
   removeReference(tableName: string, refName: string, options?: AddReferenceOptions): Promise<void>;

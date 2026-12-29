@@ -2,6 +2,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { buildViews } from "@blazetrails/trails-tsc";
+import { init } from "@blazetrails/trails-tsc/ts-plugin";
+import ts from "typescript-5";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { typecheck } from "../../lib/tsc-wrapper/cli.js";
 
@@ -16,6 +18,28 @@ const HELPERS = `export const PostsHelper = {
 export class Loading extends Promise<void> {}
 `;
 
+type At = Record<string, string>;
+
+const CASES: [name: string, view: string, at: string | null][] = [
+  ["not", "<p>\n<% if (!isEdit()) { %>You may not edit this.<% } %>\n</p>\n", "2,9"],
+  ["if", "\n<% if (maybe()) { %>a<% } %>\n", "2,8"],
+  ["while", "\n\n<% while (isEdit()) { %>a<% } %>\n", "3,11"],
+  ["for", "\n<% for (; isEdit(); ) { %>a<% } %>\n", "2,11"],
+  ["do", "<% do { %>a<% } while (isEdit()); %>\n", "1,24"],
+  ["ternary", '<%= maybe() ? "a" : "b" %>\n', "1,5"],
+  ["and", '<%= isEdit() && "a" %>\n', "1,5"],
+  ["or", '<%= isPlain() || maybe() || "a" %>\n', "1,18"],
+  ["derived", "<% if (!derived()) { %>a<% } %>\n", "1,9"],
+  ["block", "<%= each(() => { %>\n<% if (!isEdit()) { %>a<% } %>\n<% }) %>\n", "2,9"],
+  ["awaited", "<% if (!(await isEdit())) { %>a<% } %>\n", null],
+  [
+    "awaited_block",
+    "<%= each(async () => { %>\n<% if (await isEdit()) { %>a<% } %>\n<% }) %>\n",
+    null,
+  ],
+  ["plain", '<%= isPlain() && !anything() ? "a" : "b" %>\n', null],
+];
+
 describe("a promise as a condition in a view", () => {
   let root: string;
 
@@ -24,13 +48,53 @@ describe("a promise as a condition in a view", () => {
     fs.writeFileSync(path.join(root, rel), body);
   };
 
-  async function check(views: Record<string, string>): Promise<string[]> {
+  async function check(views: Record<string, string>): Promise<{ build: At; editor: At }> {
     fs.rmSync(path.join(root, "app/views"), { recursive: true, force: true });
     fs.rmSync(path.join(root, ".trails"), { recursive: true, force: true });
-    for (const [name, body] of Object.entries(views)) write(`app/views/posts/${name}`, body);
+    for (const [name, body] of Object.entries(views)) {
+      write(`app/views/posts/${name}.html.tse`, body);
+    }
     await buildViews({ cwd: root, viewsDir: "app/views" });
     const { output } = await typecheck({ configPath: path.join(root, "tsconfig.json") });
-    return output.split("\n").filter((line) => / error TS2801/u.test(line));
+    const build = output.split("\n").flatMap((line) => {
+      const at = /(\w+)\.html\.tse\((\d+,\d+)\): error TS2801/u.exec(line);
+      return at ? [[at[1], at[2]]] : [];
+    });
+    return { build: Object.fromEntries(build), editor: editor(views) };
+  }
+
+  function editor(views: Record<string, string>): At {
+    const file = (name: string): string => path.join(root, `app/views/posts/${name}.html.tse`);
+    const { config } = ts.readConfigFile(path.join(root, "tsconfig.json"), ts.sys.readFile);
+    const { options } = ts.convertCompilerOptionsFromJson(config.compilerOptions, root);
+    const host: ts.LanguageServiceHost = {
+      getScriptFileNames: () => Object.keys(views).map(file),
+      getScriptVersion: () => "1",
+      getScriptSnapshot: (f) =>
+        fs.existsSync(f) ? ts.ScriptSnapshot.fromString(fs.readFileSync(f, "utf8")) : undefined,
+      getCurrentDirectory: () => root,
+      getCompilationSettings: () => ({ ...options, allowNonTsExtensions: true }),
+      getDefaultLibFileName: (o) => ts.getDefaultLibFilePath(o),
+      fileExists: (f) => fs.existsSync(f),
+      readFile: (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : undefined),
+    };
+    const service = init({ typescript: ts }).create({
+      languageService: ts.createLanguageService(host),
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => root },
+      config: {},
+    });
+    return Object.fromEntries(
+      Object.entries(views).flatMap(([name, body]) =>
+        service
+          .getSemanticDiagnostics(file(name))
+          .filter(({ code }) => code === 2801)
+          .map(({ start }) => {
+            const before = body.slice(0, start).split("\n");
+            return [name, `${before.length},${before.at(-1)!.length + 1}`];
+          }),
+      ),
+    );
   }
 
   beforeAll(() => {
@@ -63,40 +127,13 @@ describe("a promise as a condition in a view", () => {
 
   afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  it("reports each place a view reads a truth value, at the template's line", async () => {
-    const lines = await check({
-      "not.html.tse": "<p>\n<% if (!isEdit()) { %>You may not edit this.<% } %>\n</p>\n",
-      "if.html.tse": "\n<% if (maybe()) { %>a<% } %>\n",
-      "while.html.tse": "\n\n<% while (isEdit()) { %>a<% } %>\n",
-      "ternary.html.tse": '<%= maybe() ? "a" : "b" %>\n',
-      "and.html.tse": '<%= isEdit() && "a" %>\n',
-      "or.html.tse": '<%= isPlain() || maybe() || "a" %>\n',
-      "derived.html.tse": "<% if (!derived()) { %>a<% } %>\n",
-      "block.html.tse": "<%= each(() => { %>\n<% if (!isEdit()) { %>a<% } %>\n<% }) %>\n",
-    });
-    const at = Object.fromEntries(
-      lines.map((line) => /(\w+)\.html\.tse\((\d+),\d+\)/u.exec(line)!.slice(1, 3)),
+  it("the build and the editor report each at its place in the template", async () => {
+    const reported = Object.fromEntries(CASES.map(([name, , at]) => [name, at]));
+    const { build, editor } = await check(
+      Object.fromEntries(CASES.map(([name, body]) => [name, body])),
     );
-    expect(at).toEqual({
-      not: "2",
-      if: "2",
-      while: "3",
-      ternary: "1",
-      and: "1",
-      or: "1",
-      derived: "1",
-      block: "2",
-    });
-  }, 60_000);
-
-  it("accepts an awaited condition, a plain one and any", async () => {
-    expect(
-      await check({
-        "awaited.html.tse": "<% if (!(await isEdit())) { %>a<% } %>\n",
-        "block.html.tse":
-          "<%= each(async () => { %>\n<% if (await isEdit()) { %>a<% } %>\n<% }) %>\n",
-        "plain.html.tse": '<%= isPlain() && !anything() ? "a" : "b" %>\n',
-      }),
-    ).toEqual([]);
+    const expected = Object.fromEntries(Object.entries(reported).filter(([, at]) => at !== null));
+    expect(build).toEqual(expected);
+    expect(editor).toEqual(expected);
   }, 60_000);
 });

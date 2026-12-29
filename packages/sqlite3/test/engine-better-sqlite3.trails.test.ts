@@ -263,6 +263,150 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     await db.close();
   });
 
+  it("reads a kept statement's column list once it has run, until the schema changes", async () => {
+    const [db, path] = open("kept");
+    await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+    const stmt = await db.prepare("SELECT * FROM t");
+    const run = async () => {
+      await stmt.resetBang();
+      const count = await stmt.columnCount();
+      return [count, ...(await stmt.toA())];
+    };
+    for (let i = 0; i < 4; i++) expect(await run()).toEqual([1, [1]]);
+    const raw = new BetterSqlite3(":memory:");
+    const columns = vi.spyOn(Object.getPrototypeOf(raw.prepare("SELECT 1")), "columns");
+    try {
+      for (let i = 0; i < 4; i++) expect(await run()).toEqual([1, [1]]);
+      expect(columns).not.toHaveBeenCalled();
+    } finally {
+      columns.mockRestore();
+      raw.close();
+    }
+    const other = new BetterSqlite3(path);
+    other.exec("ALTER TABLE t ADD COLUMN b DEFAULT 2");
+    other.close();
+    await run();
+    for (let i = 0; i < 4; i++) expect(await run()).toEqual([2, [1, 2]]);
+    await stmt.close();
+    await db.close();
+  });
+
+  it("reads a kept statement's current column list after the schema changes between a run and its check", async () => {
+    const [db, path] = open("kept-race");
+    await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+    const stmt = await db.prepare("SELECT * FROM t");
+    const run = async () => {
+      await stmt.resetBang();
+      const rows = await stmt.toA();
+      return [await stmt.columnCount(), ...rows];
+    };
+    for (let i = 0; i < 4; i++) expect(await run()).toEqual([1, [1]]);
+    const other = new BetterSqlite3(path);
+    const proto = Object.getPrototypeOf(other.prepare("SELECT 1")) as BetterSqlite3.Statement;
+    const get = proto.get;
+    const race = vi.spyOn(proto, "get").mockImplementationOnce(function (this: typeof proto) {
+      other.exec("ALTER TABLE t ADD COLUMN b DEFAULT 2");
+      return get.call(this);
+    });
+    try {
+      expect(await run()).toEqual([1, [1]]);
+      expect(race).toHaveBeenCalled();
+    } finally {
+      race.mockRestore();
+      other.close();
+    }
+    for (let i = 0; i < 4; i++) expect(await run()).toEqual([2, [1, 2]]);
+    await stmt.close();
+    await db.close();
+  });
+
+  it("reuses a read that joins an aliased computed column to a main table", async () => {
+    const [db] = open(":memory:");
+    await db.executeBatch2("CREATE TABLE t (a); CREATE TABLE u (a); INSERT INTO t VALUES (1)");
+    const sql = "SELECT t.a, (SELECT count(*) FROM u WHERE u.a = t.a) AS n FROM t";
+    for (let i = 0; i < 4; i++)
+      expect(await query(db, sql)).toEqual([
+        ["a", "n"],
+        [1, 0],
+      ]);
+    const raw = new BetterSqlite3(":memory:");
+    const prepare = vi.spyOn(Object.getPrototypeOf(raw), "prepare");
+    try {
+      expect(await query(db, sql)).toEqual([
+        ["a", "n"],
+        [1, 0],
+      ]);
+      expect(prepare.mock.calls.map(([text]) => text)).not.toContain(sql);
+    } finally {
+      prepare.mockRestore();
+      raw.close();
+      await db.close();
+    }
+  });
+
+  it("counts a mixed read's columns while another connection holds an exclusive lock", async () => {
+    const [db, path] = open("mixed-busy");
+    await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+    const stmt = await db.prepare("SELECT t.a, (SELECT 1) AS b FROM t");
+    const other = new BetterSqlite3(path);
+    try {
+      other.exec("BEGIN EXCLUSIVE");
+      expect(await stmt.columnCount()).toBe(2);
+      other.exec("COMMIT");
+      expect(await stmt.toA()).toEqual([[1, 1]]);
+    } finally {
+      other.close();
+      await stmt.close();
+      await db.close();
+    }
+  });
+
+  it("reads the current type of a main view's aliased column joined to a main table", async () => {
+    const [other, path] = open("mixed-main");
+    await other.executeBatch2(
+      "CREATE TABLE t (a); CREATE TABLE u (a DATETIME); CREATE VIEW v AS SELECT a + 1 AS b FROM u",
+    );
+    const db = new SQLite3.Database(path, { engine });
+    const types = async () => {
+      const stmt = await db.prepare("SELECT t.a, v.b FROM t JOIN v");
+      await stmt.toA();
+      const list = await stmt.types();
+      await stmt.close();
+      return list;
+    };
+    for (let i = 0; i < 4; i++) expect((await types())[1]).toBe(null);
+    await other.executeBatch2("DROP VIEW v; CREATE VIEW v AS SELECT a AS b FROM u");
+    await types();
+    for (let i = 0; i < 4; i++) expect((await types())[1]).toBe("datetime");
+    await db.close();
+    await other.close();
+  });
+
+  it("stops reusing an aliased computed read once a database is attached", async () => {
+    const [other, path] = open("mixed-late");
+    await other.executeBatch2(
+      "CREATE TABLE u (a DATETIME); CREATE VIEW v AS SELECT a + 1 AS b FROM u",
+    );
+    const [db] = open(":memory:");
+    await db.executeBatch2("CREATE TABLE t (a)");
+    const warm = "SELECT t.a, (SELECT 1) AS b FROM t";
+    for (let i = 0; i < 4; i++) await query(db, warm);
+    await db.execute(`ATTACH '${path}' AS aux1`);
+    const types = async () => {
+      const stmt = await db.prepare("SELECT t.a, v.b FROM t JOIN aux1.v v");
+      await stmt.toA();
+      const list = await stmt.types();
+      await stmt.close();
+      return list;
+    };
+    for (let i = 0; i < 4; i++) expect((await types())[1]).toBe(null);
+    await other.executeBatch2("DROP VIEW v; CREATE VIEW v AS SELECT a AS b FROM u");
+    await types();
+    for (let i = 0; i < 4; i++) expect((await types())[1]).toBe("datetime");
+    await db.close();
+    await other.close();
+  });
+
   it("reads the current type of an attached view's column joined to a main table", async () => {
     const [other, path] = open("mixed");
     await other.executeBatch2(

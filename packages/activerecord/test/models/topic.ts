@@ -12,7 +12,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Base, type PrimaryKeyValue } from "../../lib/base.js";
 import type { ScopeOn } from "../../lib/scoping/named.js";
 
-declare module "../../lib/relation.js" {
+declare module "../../lib/index.js" {
   interface RelationScopes<T extends Base> {
     approved: ScopeOn<T, Topic>;
   }

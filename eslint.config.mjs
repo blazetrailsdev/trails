@@ -1690,6 +1690,7 @@ export default defineConfig(
       "packages/devise-passwordless/**/*.{ts,tsx,mts,cts}",
       "packages/devise-security/**/*.{ts,tsx,mts,cts}",
       "packages/devise-two-factor/**/*.{ts,tsx,mts,cts}",
+      "packages/aasm/**/*.{ts,tsx,mts,cts}",
       "packages/discard/**/*.{ts,tsx,mts,cts}",
       "packages/ember-cli-trails/**/*.{ts,tsx,mts,cts}",
       "packages/flipper/**/*.{ts,tsx,mts,cts}",

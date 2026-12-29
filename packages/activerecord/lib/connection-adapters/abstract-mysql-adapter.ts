@@ -73,6 +73,7 @@ import {
 import type {
   AddForeignKeyOptions,
   AddIndexOptions,
+  RemoveIndexOptions,
   ColumnOptions,
   ColumnType,
   IndexDefinition,
@@ -1258,7 +1259,7 @@ WHERE fk.referenced_column_name IS NOT NULL
   async removeIndexForAlter(
     tableName: string,
     columnName?: string | string[] | null,
-    options: { name?: string; column?: string | string[] } = {},
+    options: RemoveIndexOptions = {},
   ): Promise<string> {
     const indexName = await this.indexNameForRemove(tableName, columnName, options);
     return `DROP INDEX ${this.quoteColumnName(indexName)}`;

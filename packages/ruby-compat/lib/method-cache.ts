@@ -375,7 +375,10 @@ export function rbModDefineMethod(
       descriptors[entry.slot] = { value: seated, configurable: true };
       entry.seats = (entry.seats ?? 0) + 1;
     }
-    rbSeatSuper(above ?? (Object.getPrototypeOf(table) as object), mid, method, descriptors);
+    const next = above ?? (Object.getPrototypeOf(table) as object);
+    rbSeatSuper(next, mid, method, descriptors);
+    rbSeatSuper(next, mid, descriptor.get, descriptors, "get");
+    rbSeatSuper(next, mid, descriptor.set, descriptors, "set");
   }
   Object.defineProperties(table, descriptors);
   if (!isPlainModule) {

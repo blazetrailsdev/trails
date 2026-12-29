@@ -1,6 +1,8 @@
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { defineModule } from "@blazetrails/ruby-compat/include";
+import { kernelFloat } from "@blazetrails/ruby-compat/kernel-float";
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 import type { Rational } from "@blazetrails/ruby-compat/rational";
 import {
   NumberHelper as ActiveSupportNumberHelper,
@@ -36,7 +38,7 @@ export interface NumberHelperOptions {
   [key: string]: unknown;
 }
 
-type NumberLike = number | bigint | Rational | string | SafeBuffer | null | undefined;
+type NumberLike = number | Float | bigint | Rational | string | SafeBuffer | null | undefined;
 
 const asArg = (n: NumberLike): unknown => (n instanceof SafeBuffer ? n.toString() : n);
 
@@ -127,17 +129,11 @@ export function wrapWithOutputSafetyHandling(
 /** @internal */
 export const validFloat = (number: unknown) => parseFloat(number, false) !== null;
 
-const FLOAT_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
-
 /** @internal */
 export function parseFloat(number: unknown, raiseError: boolean): number | null {
-  if (typeof number === "number") return Number.isFinite(number) ? number : null;
-  const str =
-    typeof number === "string" ? number : number instanceof SafeBuffer ? number.toString() : null;
-  const n = str && FLOAT_RE.test(str.trim()) ? Number(str.trim()) : NaN;
-  if (Number.isFinite(n)) return n;
-  if (raiseError) throw new InvalidNumberError(number);
-  return null;
+  const result = kernelFloat(asArg(number as NumberLike), { exception: false });
+  if (result === null && raiseError) throw new InvalidNumberError(number);
+  return result;
 }
 
 export const NumberHelper = defineModule({

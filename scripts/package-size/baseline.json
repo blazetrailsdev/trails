@@ -1,8 +1,8 @@
 {
   "activerecord": {
     "tarball": {
-      "value": 985442,
-      "reason": "Drift already on main (984987 at 61557198fe); TestDatabases.beforeFork and afterFork add about 0.5KB (trails#11713)"
+      "value": 995377,
+      "reason": "Drift already on main (994102 at 78688809f4); the relation, order and where types add about 1.3KB (trails#12027)"
     },
     "unpacked": {
       "value": 5313338,

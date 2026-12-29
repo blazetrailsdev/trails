@@ -67,6 +67,7 @@ export const packageEntries: Array<[string, string]> = [
   ["@blazetrails/devise-two-factor", "../devise-two-factor/lib/devise-two-factor.ts"],
   ["@blazetrails/ember-cli-trails/assets", "../ember-cli-trails/lib/assets/index.ts"],
   ["@blazetrails/ember-cli-trails", "../ember-cli-trails/lib/index.ts"],
+  ["@blazetrails/aasm", "../aasm/lib/aasm.ts"],
   ["@blazetrails/discard", "../discard/lib/discard.ts"],
   ["@blazetrails/paper-trail", "../paper-trail/lib/index.ts"],
   ["@blazetrails/strong-migrations", "../strong-migrations/lib/index.ts"],

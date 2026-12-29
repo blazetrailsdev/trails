@@ -313,6 +313,7 @@ describe("vendor/sources.ts", () => {
       "oauth2",
       "snaky-hash",
       "paper-trail",
+      "aasm",
       "discard",
       "strong-migrations",
       "lograge",

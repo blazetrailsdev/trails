@@ -1,0 +1,88 @@
+{
+  "name": "@blazetrails/aasm",
+  "version": "0.1.0-alpha0.20",
+  "description": "State machines for TypeScript classes and Active Record models, mirroring the aasm gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/aasm"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/aasm#readme",
+  "type": "module",
+  "main": "dist/aasm.js",
+  "types": "dist/aasm.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/aasm.d.ts",
+      "default": "./dist/aasm.js"
+    },
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/.trails && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) })\" && trails-tsc-views build-templates dist/generators"
+  },
+  "dependencies": {
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "peerDependencies": {
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/i18n": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "vitest": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@blazetrails/activerecord": {
+      "optional": true
+    },
+    "@blazetrails/activesupport": {
+      "optional": true
+    },
+    "@blazetrails/i18n": {
+      "optional": true
+    },
+    "@blazetrails/trailties": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activerecord-cli": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/i18n": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "aasm",
+      "ref": "v6.0.0",
+      "sha": "88061ec5104adf50a9b4c590ca58999df23cdb76"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

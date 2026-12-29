@@ -280,7 +280,10 @@ async function compileViews(
   );
   await fs.writeFile(
     path.join(outDir, "routes-augmentation.d.ts"),
-    emitRoutesAugmentation(outDir, await engineClasses(cwd)),
+    emitRoutesAugmentation(
+      outDir,
+      await engineClasses(cwd, cachingHost(outViews, opts.sourceFiles)),
+    ),
   );
   return { count: files.length, files, skipped, typeErrors };
 }
@@ -724,12 +727,7 @@ function bindCheckedTypes(
   program: ts.Program,
 ): boolean {
   const checker = program.getTypeChecker();
-  const typeText = (type: ts.Type): string =>
-    checker.typeToString(
-      type,
-      undefined,
-      ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType,
-    );
+  const typeText = (type: ts.Type): string => checker.typeToString(type, undefined, FULL_TYPE);
   const baseText = (type: ts.Type): string => typeText(checker.getBaseTypeOfLiteralType(type));
   const before = views.map(scopeSignature);
   const partials = new Map<string, ViewShim[]>();
@@ -1586,6 +1584,7 @@ interface EngineClass {
   name: string;
   helperNames: readonly string[];
   hostOnlyNames?: readonly string[];
+  includedTypes?: ReadonlyMap<string, string>;
   exported?: boolean;
 }
 
@@ -1634,7 +1633,7 @@ function engineOfView(appDir: string, rel: string): MountableEngine | undefined 
   );
 }
 
-async function engineClasses(cwd: string): Promise<EngineClass[]> {
+async function engineClasses(cwd: string, host: ts.CompilerHost): Promise<EngineClass[]> {
   const all = engines();
   if (all.every(({ module, helperNames }) => module === undefined && helperNames.length === 0)) {
     return [];
@@ -1660,7 +1659,7 @@ async function engineClasses(cwd: string): Promise<EngineClass[]> {
       appClasses.push({ file, name, engine, helperNames, hostNames });
     }
   }
-  const classes: EngineClass[] = await withHostOnlyNames(appClasses);
+  const classes: EngineClass[] = await withHostOnlyNames(appClasses, host);
   for (const file of await testFiles(path.join(cwd, "test"))) {
     for (const { name, exported, engineName, importedFrom } of includedEngines(
       file,
@@ -1675,7 +1674,8 @@ async function engineClasses(cwd: string): Promise<EngineClass[]> {
     }
   }
   return classes.filter(
-    ({ helperNames, hostOnlyNames = [] }) => helperNames.length + hostOnlyNames.length > 0,
+    ({ helperNames, hostOnlyNames = [], includedTypes }) =>
+      helperNames.length + hostOnlyNames.length + (includedTypes?.size ?? 0) > 0,
   );
 }
 
@@ -1687,12 +1687,18 @@ interface AppClass {
   hostNames: readonly string[];
 }
 
+const FULL_TYPE = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseFullyQualifiedType;
 const FRAMEWORK_BASE = /^@blazetrails\/action(?:pack|mailer)(?:\/|$)/u;
 
-async function withHostOnlyNames(classes: readonly AppClass[]): Promise<EngineClass[]> {
+async function withHostOnlyNames(
+  classes: readonly AppClass[],
+  host: ts.CompilerHost,
+): Promise<EngineClass[]> {
   const byKey = new Map(classes.map((c) => [`${c.file}#${c.name}`, c]));
   const parents = new Map<AppClass, AppClass | "framework" | undefined>();
   const declared = new Map<AppClass, string[]>();
+  const extended: AppClass[] = [];
+  const includedTypes = new Map<AppClass, Map<string, string>>();
   for (const appClass of classes) {
     const { file, name } = appClass;
     const text = await fs.readFile(file, "utf8");
@@ -1700,9 +1706,13 @@ async function withHostOnlyNames(classes: readonly AppClass[]): Promise<EngineCl
     const declaration = source.statements
       .filter((statement) => ts.isClassDeclaration(statement))
       .find((statement) => statement.name?.text === name);
+    const merged = mergedInterfaces(source, name);
+    if (appClass.engine && merged.some((i) => i.heritageClauses !== undefined)) {
+      extended.push(appClass);
+    }
     declared.set(
       appClass,
-      (declaration?.members ?? []).flatMap((m) =>
+      [...(declaration?.members ?? []), ...merged.flatMap((i) => [...i.members])].flatMap((m) =>
         m.name !== undefined && ts.isIdentifier(m.name) ? [m.name.text] : [],
       ),
     );
@@ -1717,6 +1727,34 @@ async function withHostOnlyNames(classes: readonly AppClass[]): Promise<EngineCl
     } else if (constant.length === 1) {
       const from = imported === undefined ? file : importedFile(source, constant[0]);
       parents.set(appClass, byKey.get(`${from}#${imported?.name ?? constant[0]}`));
+    }
+  }
+  if (extended.length > 0) {
+    const program = ts.createProgram({
+      rootNames: extended.map(({ file }) => file),
+      options: EMIT_OPTIONS,
+      host,
+    });
+    const checker = program.getTypeChecker();
+    for (const appClass of extended) {
+      const types = new Map<string, string>();
+      includedTypes.set(appClass, types);
+      for (const { heritageClauses = [] } of mergedInterfaces(
+        program.getSourceFile(appClass.file)!,
+        appClass.name,
+      )) {
+        for (const base of heritageClauses.flatMap(({ types }) => [...types])) {
+          for (const property of checker.getPropertiesOfType(checker.getTypeAtLocation(base))) {
+            if (declared.get(appClass)!.includes(property.name)) continue;
+            declared.get(appClass)!.push(property.name);
+            if (!appClass.hostNames.includes(property.name)) continue;
+            types.set(
+              property.name,
+              checker.typeToString(checker.getTypeOfSymbol(property), undefined, FULL_TYPE),
+            );
+          }
+        }
+      }
     }
   }
   const taken = new Map<AppClass, Set<string>>();
@@ -1740,8 +1778,19 @@ async function withHostOnlyNames(classes: readonly AppClass[]): Promise<EngineCl
     return {
       ...appClass,
       hostOnlyNames: appClass.hostNames.filter((n) => names?.has(n) === false),
+      includedTypes: new Map(
+        [...(includedTypes.get(appClass) ?? [])].filter(
+          ([name]) => !appClass.helperNames.includes(name),
+        ),
+      ),
     };
   });
+}
+
+function mergedInterfaces(source: ts.SourceFile, name: string): ts.InterfaceDeclaration[] {
+  return source.statements
+    .filter((statement) => ts.isInterfaceDeclaration(statement))
+    .filter((statement) => statement.name.text === name);
 }
 
 async function testFiles(dir: string): Promise<string[]> {
@@ -1921,11 +1970,12 @@ function emitRoutesAugmentation(outDir: string, classes: readonly EngineClass[])
     "",
     ...classes
       .filter(({ exported }) => exported !== false)
-      .flatMap(({ file, name, helperNames, hostOnlyNames = [] }) => [
+      .flatMap(({ file, name, helperNames, hostOnlyNames = [], includedTypes = new Map() }) => [
         `declare module ${importPath(outDir, file)} {`,
         `  interface ${name} {`,
         ...helperMembers(helperNames).map((m) => `    ${m}`),
         ...hostOnlyNames.map((hostOnly) => `    ${hostOnly}: never;`),
+        ...[...includedTypes].map(([n, type]) => `    ${n}: ${relocateImports(type, outDir)};`),
         "  }",
         "}",
         "",

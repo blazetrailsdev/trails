@@ -42,11 +42,54 @@ type NotLoadedKeys<T, K> = K extends keyof T
     : K
   : never;
 
-export type PreloadedBy<T, A extends readonly unknown[]> = [
-  NotLoadedKeys<T, PreloadedNames<[...A]>>,
-] extends [never]
+type NestedSpecs<A extends readonly unknown[], K> = number extends A["length"]
+  ? never
+  : {
+      [I in keyof A]: IsUnion<A[I]> extends false
+        ? A[I] extends string
+          ? never
+          : A[I] extends readonly unknown[]
+            ? NestedSpecs<A[I], K>
+            : A[I] extends object
+              ? K extends RequiredKeys<A[I]>
+                ? [A[I][K]]
+                : never
+              : never
+        : never;
+    }[number];
+
+type NestedKeys<A extends readonly unknown[], K> = K extends unknown
+  ? [NestedSpecs<A, K>] extends [never]
+    ? never
+    : K
+  : never;
+
+type PreloadedReader<R, S> = R extends unknown
+  ? (S extends readonly unknown[] ? (record: PreloadedBy<R, S>) => void : never) extends (
+      record: infer P,
+    ) => void
+    ? P
+    : never
+  : never;
+
+type PreloadedNested<T, A extends readonly unknown[], K extends keyof T> = [K] extends [never]
+  ? unknown
+  : {
+      [P in K]: PreloadedReader<
+        Exclude<T[P], AssociationNotLoaded<unknown, string>>,
+        NestedSpecs<A, P>
+      >;
+    };
+
+type PreloadedKeys<T, A extends readonly unknown[], K extends keyof T> = [K] extends [never]
   ? T
-  : Preloaded<T, NotLoadedKeys<T, PreloadedNames<[...A]>>>;
+  : Preloaded<T, K> & PreloadedNested<T, A, NestedKeys<A, K> & K>;
+
+export type PreloadedBy<T, A extends readonly unknown[]> = PreloadedKeys<
+  T,
+  [...A],
+  NotLoadedKeys<T, PreloadedNames<[...A]>>
+>;
 
 export class SingularAssociation extends Association<Base> {
   override reset(): void {

@@ -31,7 +31,7 @@ import {
   rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
-import { numStep } from "@blazetrails/ruby-compat/numeric";
+import { numStep, type Float } from "@blazetrails/ruby-compat/numeric";
 
 import "../action-view.js";
 import { Tags } from "../namespaces.js";
@@ -42,7 +42,8 @@ const MINUTES_IN_YEAR = 525600;
 const MINUTES_IN_QUARTER_YEAR = 131400;
 const MINUTES_IN_THREE_QUARTERS_YEAR = 394200;
 
-export type DistanceOfTimeInput = Date | number | Temporal.Instant | Time | TimeWithZone | Duration;
+export type DistanceOfTimeInput =
+  Date | number | Float | Temporal.Instant | Time | TimeWithZone | Duration;
 
 export interface DistanceOfTimeOptions {
   includeSeconds?: boolean;
@@ -131,7 +132,7 @@ function normalizeDistanceOfTimeArgumentToTime(value: DistanceOfTimeInput): Time
 }
 
 export function timeAgoInWords(
-  fromTime: Exclude<DistanceOfTimeInput, number>,
+  fromTime: DistanceOfTimeInput,
   options: DistanceOfTimeOptions = {},
 ): string {
   return distanceOfTimeInWords(fromTime, Time.now(), options);
@@ -140,7 +141,7 @@ export function timeAgoInWords(
 export const distanceOfTimeInWordsToNow = timeAgoInWords;
 
 export function relativeTimeInWords(
-  fromTime: Exclude<DistanceOfTimeInput, number>,
+  fromTime: Exclude<DistanceOfTimeInput, number | Float>,
   options: DistanceOfTimeOptions = {},
 ): string {
   const now = Time.now();

@@ -348,12 +348,10 @@ describe("Migration", () => {
       await connection.removeIndex("testings", ["last_name", "first_name"]);
 
       await connection.addIndex("testings", "key", { unique: true });
-      await connection.removeIndex("testings", "key", { unique: true } as { name?: string });
+      await connection.removeIndex("testings", "key", { unique: true });
 
       await connection.addIndex("testings", ["key"], { name: "key_idx", unique: true });
-      await connection.removeIndex("testings", { name: "key_idx", unique: true } as {
-        name?: string;
-      });
+      await connection.removeIndex("testings", { name: "key_idx", unique: true });
 
       await connection.addIndex("testings", ["last_name", "first_name", "administrator"], {
         name: "named_admin",

@@ -358,6 +358,13 @@ export interface AddIndexOptions {
   enabled?: boolean;
 }
 
+export type RemoveIndexOptions = object &
+  AddIndexOptions & {
+    column?: string | string[];
+    ifExists?: boolean;
+    valid?: boolean;
+  };
+
 export interface RemoveReferenceOptions {
   polymorphic?: boolean;
   foreignKey?: boolean | { toTable?: string; column?: string };
@@ -1123,14 +1130,14 @@ export class Table {
   }
 
   async removeIndex(
-    columnName?: string | string[] | { column?: string | string[]; name?: string },
-    options: { column?: string | string[]; name?: string } = {},
+    columnName?: string | string[] | RemoveIndexOptions,
+    options: RemoveIndexOptions = {},
   ): Promise<unknown> {
     if (isPlainObject(columnName)) {
       options = columnName;
       columnName = undefined;
     }
-    this.raiseOnIfExistOptions(options);
+    this.raiseOnIfExistOptions(options as Record<string, unknown>);
     return this._schema.removeIndex(this.name, columnName, ...keywordSplat(options));
   }
 

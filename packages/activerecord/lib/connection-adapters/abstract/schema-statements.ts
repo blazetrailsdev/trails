@@ -36,6 +36,7 @@ import {
   CheckConstraintDefinition,
   type AddForeignKeyOptions,
   type AddIndexOptions,
+  type RemoveIndexOptions,
   type AddReferenceOptions,
   type RemoveReferenceOptions,
   ReferenceDefinition,
@@ -350,12 +351,8 @@ export class SchemaStatements {
 
   async removeIndex(
     tableName: string,
-    columnName:
-      | string
-      | string[]
-      | { column?: string | string[]; name?: string; ifExists?: boolean }
-      | null = null,
-    options: { column?: string | string[]; name?: string; ifExists?: boolean } = {},
+    columnName: string | string[] | RemoveIndexOptions | null = null,
+    options: RemoveIndexOptions = {},
   ): Promise<unknown> {
     if (arguments.length > 3 || !isPlainObject(options)) {
       // eslint-disable-next-line prefer-rest-params
@@ -859,15 +856,7 @@ export class SchemaStatements {
   async indexExists(
     tableName: string,
     columnName: string | string[] | null | undefined,
-    options: {
-      column?: string | string[];
-      name?: string;
-      unique?: boolean;
-      valid?: boolean;
-      include?: string | string[];
-      nullsNotDistinct?: boolean;
-      [key: string]: unknown;
-    } = {},
+    options: RemoveIndexOptions = {},
   ): Promise<boolean> {
     return (await this.indexes(tableName)).some((i) => i.isDefinedFor(columnName, options));
   }

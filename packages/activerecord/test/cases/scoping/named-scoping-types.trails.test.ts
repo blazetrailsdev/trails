@@ -8,7 +8,7 @@ import type { Base } from "../../../lib/base.js";
 import type { Relation } from "../../../lib/relation.js";
 import type { ScopeMethod, ScopeOn } from "../../../lib/scoping/named.js";
 
-declare module "../../../lib/relation.js" {
+declare module "../../../lib/index.js" {
   interface RelationScopes<T extends Base> {
     replied: ScopeOn<T, Topic>;
   }

@@ -21,6 +21,23 @@ import { keyOf, renderMigration, renderSchema } from "./scaffold-schema.js";
 import { isOptions, missingMigrations, schemaTsFiles } from "./schema.js";
 import { File, getFs, getPath } from "./sibling.js";
 
+export const CORE_ERRORS = (
+  "ArgumentError ClosedQueueError EOFError EncodingError Exception FiberError " +
+  "FloatDomainError FrozenError IOError IndexError Interrupt KeyError LoadError " +
+  "LocalJumpError NameError NoMethodError NotImplementedError RangeError RuntimeError " +
+  "ScriptError SignalException StandardError StopIteration SyntaxError " +
+  "SystemCallError SystemExit SystemStackError ThreadError TypeError " +
+  "UncaughtThrowError ZeroDivisionError Math::DomainError Encoding::ConverterNotFoundError " +
+  "Encoding::InvalidByteSequenceError Encoding::UndefinedConversionError"
+).split(" ");
+
+export const ERRNOS = (
+  "E2BIG EACCES EADDRNOTAVAIL EAGAIN EBADF ECHILD ECONNABORTED ECONNREFUSED ECONNRESET EDOM " +
+  "EEXIST EFAULT EHOSTUNREACH EINTR EINVAL EIO EISDIR ELIBBAD ELOOP EMFILE ENAMETOOLONG " +
+  "ENETUNREACH ENFILE ENOENT ENOEXEC ENOMEM ENOTDIR ENOTTY EPERM EPIPE ESPIPE ESRCH ETIMEDOUT " +
+  "ETXTBSY"
+).split(" ");
+
 const EXTERNAL: Readonly<Record<string, readonly [name: string, module: string]>> = {
   "ActiveRecord::Base": ["Base", "@blazetrails/activerecord"],
   "ActiveSupport::CurrentAttributes": ["CurrentAttributes", "@blazetrails/activesupport"],
@@ -31,8 +48,12 @@ const EXTERNAL: Readonly<Record<string, readonly [name: string, module: string]>
   "ActiveJob::Base": ["Base", "@blazetrails/activejob"],
   "ActionCable::Channel::Base": ["Base", "@blazetrails/actioncable/channel/base"],
   "ActionCable::Connection::Base": ["Base", "@blazetrails/actioncable/connection/base"],
-  NotImplementedError: ["NotImplementedError", "@blazetrails/ruby-compat"],
-  StandardError: ["StandardError", "@blazetrails/ruby-compat"],
+  ...Object.fromEntries(
+    [...CORE_ERRORS, ...ERRNOS.map((name) => `Errno::${name}`)].map((name) => {
+      const written = name.replace("Encoding::", "").replace("Math::", "Math").replace("::", ".");
+      return [name, [written, "@blazetrails/ruby-compat"] as const];
+    }),
+  ),
 };
 
 const AUGMENTED: Readonly<Record<string, string>> = {
@@ -67,6 +88,14 @@ const shortName = (constant: string): string => constant.split("::").at(-1)!;
 const isConstant = (name: string): boolean => /^(::)?[A-Z]\w*(::[A-Z]\w*)*$/.test(name);
 
 const methodName = (name: string): string => rubyMethodToTs(name)?.[0] ?? snakeToCamel(name);
+
+const keysOf = (params: readonly RubyParam[] = []): string[] =>
+  params.filter((p) => /^key(req)?$/.test(p.kind)).map((p) => snakeToCamel(p.name!));
+
+function withInherited(own: string[], inherited: readonly string[]): string[] {
+  const isShared = own.length === 0 || inherited.some((key) => own.includes(key));
+  return isShared ? own : [...own, ...inherited];
+}
 
 function braced(members: readonly string[]): string {
   return members.length > 0 ? `{\n${members.join("\n\n")}\n}` : "{}";
@@ -122,12 +151,15 @@ class ScaffoldedFile {
   readonly #blocks: string[] = [];
   readonly #functions = new Set<string>();
 
+  private readonly info: RubyFile;
+
   constructor(
     private readonly rubyFile: string,
-    private readonly info: RubyFile,
+    private readonly code: Readonly<Record<string, RubyFile>>,
     private readonly homes: Map<string, Home>,
     private readonly appMacros: object = {},
   ) {
+    const info = (this.info = code[rubyFile]);
     this.#waiting = new Map(ownersOf(info));
     this.#names = exportNames(info);
     const functions = info.methods.filter((m) => m.singleton || m.owner === "");
@@ -336,7 +368,32 @@ class ScaffoldedFile {
     return this.use(`type ${name}`, module);
   }
 
-  private parameters({ params = [], line }: RubyMethod): string {
+  private overridden(method: RubyMethod): RubyMethod[] {
+    const found: RubyMethod[] = [];
+    if (method.owner === "" || (method.name === "initialize" && !method.singleton)) return found;
+    const seen: string[] = [];
+    let [owner, info] = [method.owner, this.info];
+    while (!seen.includes(owner)) {
+      seen.push(owner);
+      const superclass = info.owners?.[owner]?.superclass;
+      if (superclass == null || !isConstant(superclass)) break;
+      const home = homeOf(superclass, owner, this.homes);
+      if (home === undefined) break;
+      [owner, info] = [home.owner, this.code[home.file!]];
+      const siblings = this.methodsOf(owner, method.singleton, info);
+      found.push(...siblings.filter((m) => m.name === method.name).slice(-1));
+    }
+    return found;
+  }
+
+  private inheritedKeywords(method: RubyMethod): string[] {
+    return this.overridden(method).reduceRight<string[]>((inherited, m) => {
+      return withInherited(keysOf(m.params), inherited);
+    }, []);
+  }
+
+  private parameters(method: RubyMethod): string {
+    const { params = [], line } = method;
     const seen = new Set<string>();
     const local = (name: string | null, fallback: string): string => {
       let written = snakeToCamel(name ?? fallback);
@@ -371,7 +428,10 @@ class ScaffoldedFile {
     if (keywords.length > 0) {
       const isNeeded = params.some((p) => p.kind === "keyreq");
       const bound = keywords.map((k) => k.bound).join(", ");
-      const type = keywords.map((k) => k.type).join("; ");
+      const own = keysOf(params);
+      const inherited = withInherited(own, this.inheritedKeywords(method)).slice(own.length);
+      const types = [...keywords.map((k) => k.type), ...inherited.map((key) => `${key}?: unknown`)];
+      const type = types.join("; ");
       last.push(`{ ${bound} }: { ${type} }${isNeeded ? "" : " = {}"}`);
     }
     const block = params.find((p) => p.kind === "block");
@@ -418,8 +478,7 @@ class ScaffoldedFile {
     });
   }
 
-  private methodsOf(owner: string, singleton: boolean): RubyMethod[] {
-    const { methods } = this.info;
+  private methodsOf(owner: string, singleton: boolean, { methods } = this.info): RubyMethod[] {
     return methods.filter((m) => m.owner === owner && m.singleton === singleton && !m.scope);
   }
 
@@ -430,7 +489,8 @@ class ScaffoldedFile {
       const base = this.constant(superclass, name, line);
       const isHome = homeOf(superclass, name, this.homes) !== undefined;
       parent = ` extends ${base}`;
-      superCall = isHome
+      const isLoose = isHome || /^(::)?(SystemExit|ZeroDivisionError)$/.test(superclass);
+      superCall = isLoose
         ? `super(...([] as unknown as ConstructorParameters<typeof ${base}>));`
         : "super();";
     } else if (superclass !== null) {
@@ -580,7 +640,7 @@ export async function scaffoldFiles(
   }
   const homes = homesOf(code);
   for (const rubyFile of planned) {
-    const file = new ScaffoldedFile(rubyFile, code[rubyFile], homes, levels.models.macros);
+    const file = new ScaffoldedFile(rubyFile, code, homes, levels.models.macros);
     files[rubyFileToTs(rubyFile)] = file.render();
   }
   const { databases } = rubyFiles[DATABASE_YML] ?? {};

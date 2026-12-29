@@ -3,6 +3,8 @@ import * as ts from "typescript/ast";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Base } from "@blazetrails/activerecord";
+import { CLASS_METHODS } from "../../lib/type-virtualization/synthesize.js";
 import {
   virtualize as virtualizeModels,
   remapLine,
@@ -548,6 +550,125 @@ describe("virtualize — deltas", () => {
       /get created_at\(\): import\("@blazetrails\/activesupport"\)\.TimeWithZone;/,
     );
     expect(text).toMatch(/get published_at\(\): import\("@blazetrails\/date"\)\.Time;/);
+  });
+
+  const TWZ = 'import("@blazetrails/activesupport").TimeWithZone';
+  const TIME = 'import("@blazetrails/date").Time';
+  const datetimes = {
+    schemaColumnsByTable: {
+      posts: {
+        created_at: { type: "datetime", null: false },
+        published_at: { type: "datetime", null: false },
+        updated_at: { type: "datetime", null: false },
+      },
+    },
+    timeZoneAwareAttributes: true,
+    baseNames: ["Base", "ApplicationRecord", "Content"],
+  };
+  const columnTypes = (text: string): (string | undefined)[] =>
+    Object.keys(datetimes.schemaColumnsByTable.posts).map(
+      (col) => new RegExp(`get ${col}\\(\\): (.*);`).exec(text)?.[1],
+    );
+
+  test.each([
+    ["a field spread", 'static x = [...ApplicationRecord.x, "updated_at"];'],
+    ["a static block spread", 'static { this.x = [...this.x, "updated_at"]; }'],
+    ["a super spread", 'static { this.x = [...super.x, "updated_at"]; }'],
+    ["a concat", 'static x = ApplicationRecord.x.concat("updated_at");'],
+    ["a cast", 'static x = [...ApplicationRecord.x, "updated_at"] as string[];'],
+    [
+      "successive assignments",
+      'static x = [...super.x];\n  static { this.x = [...this.x, "updated_at"]; }',
+    ],
+  ])("skipTimeZoneConversionForAttributes resolves %s against the ancestors", (_, member) => {
+    const src =
+      'export class ApplicationRecord extends Base {\n  static abstractClass = true;\n  static x = ["published_at"];\n}\n' +
+      `export class Post extends ApplicationRecord {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual([TWZ, TIME, TIME]);
+  });
+
+  test("skipTimeZoneConversionForAttributes spreads a named grandparent past its parent", () => {
+    const src =
+      'export class ApplicationRecord extends Base {\n  static x = [...Base.x, "published_at"];\n}\n' +
+      'export class Content extends ApplicationRecord {\n  static abstractClass = true;\n  static x = ["created_at"];\n}\n' +
+      'export class Post extends Content {\n  static x = [...ApplicationRecord.x, "updated_at"];\n}\n';
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual([TWZ, TIME, TIME]);
+  });
+
+  test.each([
+    ["a quoted field", 'static "x" = ["published_at"];'],
+    ["a computed string field", 'static ["x"] = ["published_at"];'],
+    ["a bracket assignment", 'static { this["x"] = ["published_at"]; }'],
+    ["a getter", 'static get x() { return ["published_at"]; }'],
+    ["an assignment by class name", 'static { Post.x = ["published_at"]; }'],
+    ["an assignment after the class", '}\nPost.x = ["published_at"];\n{'],
+    [
+      "a read that changes nothing",
+      'static x = ["published_at"]; static { this.x.includes("a"); }',
+    ],
+    [
+      "a type-only redeclaration",
+      'declare static x: string[]; static { this.x = ["published_at"]; }',
+    ],
+  ])("skipTimeZoneConversionForAttributes reads %s", (_, member) => {
+    const src = `export class Post extends Base {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual([TWZ, TIME, TWZ]);
+  });
+
+  test.each([
+    ["Base past an abstract parent", "", 'static x = [...Base.x, "published_at"];'],
+    ["a parent marked skip", "/** @trails-typegen skip */\n", "static x = [...super.x];"],
+  ])("skipTimeZoneConversionForAttributes reads %s", (_, marker, member) => {
+    const src =
+      `${marker}export class ApplicationRecord extends Base {\n  ${marker && 'static x = ["published_at"];'}\n}\n` +
+      `export class Post extends ApplicationRecord {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual([TWZ, TIME, TWZ]);
+  });
+
+  test.each([
+    ["a const reference", "static x = SKIPPED;"],
+    ["a computed element", 'static x = ["published_at", column];'],
+    ["a class outside the ancestors", "static x = [...Comment.x];"],
+    ["an in-place change", 'static { this.x.push("published_at"); }'],
+    ["an in-place change by class name", 'static { Post.x.push("published_at"); }'],
+    ["an in-place change through a cast", 'static { (this.x as string[]).push("published_at"); }'],
+    ["an in-place change through a non-null", 'static { this.x!.push("published_at"); }'],
+    ["a parenthesized assignment", 'static { (this.x) = ["published_at"]; }'],
+    ["an element assignment", 'static { this.x[0] = "published_at"; }'],
+    ["a conditional assignment", 'static { if (flag) { this.x = ["published_at"]; } }'],
+    ["a logical assignment", 'static { this.x ||= ["published_at"]; }'],
+    ["an assignment in a static method", 'static hide() { this.x = ["published_at"]; }'],
+    ["a computed getter", "static get x() { const a = skipped(); return a; }"],
+    ["a list with no value", "static x: string[];"],
+    ["a conditional assignment after the class", '}\nif (flag) {\n  Post.x = ["published_at"];'],
+  ])("skipTimeZoneConversionForAttributes types %s as either time", (_, member) => {
+    const src = `export class Post extends Base {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual(Array(3).fill(`${TWZ} | ${TIME}`));
   });
 
   test("schemaColumnsByTable skips user-authored declares", () => {
@@ -1911,5 +2032,106 @@ describe("virtualize — a column an in-file ancestor declares", () => {
     });
     expect(text).not.toMatch(/legacy_updated_at\(\)/);
     expect(text.match(/get name\(\): string;/g)?.length).toBe(2);
+  });
+});
+
+describe("virtualize — aasm", () => {
+  const model = (body: string, before = "", name = "Job", parent = "Base"): string =>
+    `${before}export class ${name} extends ${parent} {\n  static {\n    ${body}\n  }\n}\n`;
+  const textOf = (body: string, before = ""): string =>
+    virtualize(model(body, before), "job.ts").text;
+  const shapes = (text: string): string[] =>
+    [...text.matchAll(/(?:Omit<| extends )__TrailsAASMMethods<\{ (.*?) \}>/g)].map((m) => m[1]);
+  const statics = (text: string): string[] =>
+    [...text.matchAll(/declare static (?:readonly )?(\w+):/g)].map((m) => m[1]);
+
+  test.each([
+    [
+      "states and events",
+      `this.aasm((a) => { a.state("on", "off", { initial: true }); a.event("flip", () => {}); });`,
+      [`state: "on" | "off"; event: "flip"`],
+    ],
+    [
+      "names that are not literals",
+      `this.aasm((a) => { a.state(NAME, "on"); a.event(NAME); });`,
+      [`state: "on"; event: never`],
+    ],
+    [
+      "a namespace that is the machine's name",
+      `this.aasm("alarm", { namespace: true }, (a) => { a.state("on"); });`,
+      [`namespace: "alarm"; state: "on"; event: never`],
+    ],
+    [
+      "a machine opened twice",
+      `this.aasm({ namespace: "x" }, (a) => { a.state("on"); }); this.aasm((a) => { a.state("off"); });`,
+      [`namespace: "x"; state: "on" | "off"; event: never`],
+    ],
+    [
+      "a namespace that is not a literal",
+      `this.aasm({ namespace }, (a) => { a.state("on"); });`,
+      [],
+    ],
+    ["a machine name that is not a literal", `this.aasm(NAME, (a) => { a.state("on"); });`, []],
+  ])("reads %s", (_name, body, expected) => {
+    expect(shapes(textOf(body))).toEqual(expected);
+  });
+
+  test.each([
+    ["AASMMethods<Shape>", ""],
+    ["M<Shape>", `import type { AASMMethods as M } from "@blazetrails/aasm";\n`],
+    ["Machine", `type Machine = AASMMethods<{ state: "on"; event: never }>;\n`],
+  ])("leaves out the methods when the model extends %s", (line, before) => {
+    const text = textOf(
+      `this.aasm((a) => { a.state("on"); });`,
+      `${before}export interface Job extends ${line} {}\n`,
+    );
+    expect(text).not.toContain("__TrailsAASMMethods");
+    expect(statics(text)).toEqual(["aasm", "STATE_ON", "on"]);
+  });
+
+  test("declares the constants and scopes the machine defines", () => {
+    expect(
+      statics(
+        textOf(
+          `this.aasm({ namespace: "car" }, (a) => { a.state("for_sale", "new"); });` +
+            `this.aasm("b", { createScopes: false }, (a) => { a.state("on"); });`,
+        ),
+      ),
+    ).toEqual([
+      "aasm",
+      "STATE_CAR_FOR_SALE",
+      "carForSale",
+      "forSale",
+      "STATE_CAR_NEW",
+      "carNew",
+      "STATE_ON",
+    ]);
+  });
+
+  test("declares no scope for a state named like a class method of several words", () => {
+    expect(
+      statics(textOf(`this.aasm((a) => { a.state("find_by", "insert_all", "off"); });`)),
+    ).toEqual(["aasm", "STATE_FIND_BY", "STATE_INSERT_ALL", "STATE_OFF", "off"]);
+  });
+
+  test("knows every class method, for which aasm creates no scope", () => {
+    const names = new Set<string>(["new"]);
+    for (let k: object = Base; k !== Function.prototype; k = Object.getPrototypeOf(k)) {
+      for (const name of Object.getOwnPropertyNames(k))
+        if (/^[a-z][A-Za-z]*$/.test(name)) names.add(name);
+    }
+    expect([...names].filter((name) => !CLASS_METHODS.has(name))).toEqual([]);
+  });
+
+  test("a subclass keeps the namespace of the machine it reopens", () => {
+    const text =
+      model(`this.aasm({ namespace: "x", createScopes: false }, (a) => { a.state("on"); });`) +
+      model(`this.aasm((a) => { a.state("off"); });`, "", "NightJob", "Job");
+    const virtualized = virtualize(text, "job.ts", { baseNames: ["Base", "Job"] }).text;
+    expect(shapes(virtualized)).toEqual([
+      `namespace: "x"; state: "on"; event: never`,
+      `namespace: "x"; state: "off"; event: never`,
+    ]);
+    expect(statics(virtualized)).toEqual(["aasm", "STATE_X_ON", "aasm", "STATE_X_OFF"]);
   });
 });

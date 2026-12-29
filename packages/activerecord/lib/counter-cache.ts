@@ -1,3 +1,4 @@
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 import type { AbstractModel, Base } from "./base.js";
 import { ArgumentError } from "@blazetrails/activemodel";
 import {
@@ -31,7 +32,7 @@ export async function incrementCounter(
   this: AbstractModel,
   counterName: string,
   id: unknown,
-  { by = 1, touch }: { by?: number; touch?: CounterCacheTouchOption } = {},
+  { by = 1, touch }: { by?: number | Float; touch?: CounterCacheTouchOption } = {},
 ): Promise<number> {
   return this.updateCounters(id, { [counterName]: by, touch });
 }
@@ -40,7 +41,7 @@ export async function decrementCounter(
   this: AbstractModel,
   counterName: string,
   id: unknown,
-  { by = 1, touch }: { by?: number; touch?: CounterCacheTouchOption } = {},
+  { by = 1, touch }: { by?: number | Float; touch?: CounterCacheTouchOption } = {},
 ): Promise<number> {
   return this.updateCounters(id, { [counterName]: -by, touch });
 }
@@ -56,7 +57,10 @@ export async function updateCounters(
     .updateCounters(counters);
 }
 
-export type CounterCacheCounters = Record<string, number | CounterCacheTouchOption | undefined>;
+export type CounterCacheCounters = Record<
+  string,
+  number | Float | CounterCacheTouchOption | undefined
+>;
 
 export async function resetCounters(
   this: AbstractModel,

@@ -93,6 +93,16 @@ export type WrittenStateMachine = Pick<
   "attribute" | "namespace" | "action" | "unread"
 > & { name: string };
 
+export interface AasmCall {
+  kind: "aasm";
+  name: string;
+  namespace?: string;
+  createScopes: boolean;
+  states: string[];
+  events: string[];
+  unread: boolean;
+}
+
 export type RuntimeCall =
   | AttributeCall
   | AssociationCall
@@ -106,7 +116,8 @@ export type RuntimeCall =
   | ScopeCall
   | EnumCall
   | AliasAttributeCall
-  | StateMachineCall;
+  | StateMachineCall
+  | AasmCall;
 
 /** @internal */
 export interface IncludeCall {
@@ -118,6 +129,30 @@ export interface IncludeCall {
 
 export type RecordLiteral = Record<string, string>;
 
+/** @noRailsEquivalent PERMANENT */
+export const SUPERCLASS = "super";
+
+/** @noRailsEquivalent PERMANENT */
+export interface SkippedAttributes {
+  names: string[];
+  ancestors: string[];
+  dynamic: boolean;
+}
+
+const SKIP_LIST = "skipTimeZoneConversionForAttributes";
+
+const ARRAY_MUTATORS = new Set([
+  "push",
+  "unshift",
+  "splice",
+  "pop",
+  "shift",
+  "sort",
+  "reverse",
+  "fill",
+  "copyWithin",
+]);
+
 export interface ClassInfo {
   name: string;
   classDecl: ts.ClassDeclaration;
@@ -125,15 +160,17 @@ export interface ClassInfo {
   calls: RuntimeCall[];
   existingMembers: Set<string>;
   existingStaticMembers: Set<string>;
+  classMethods: Map<string, ts.MethodDeclaration[]>;
   existingMemberTypes: Map<string, string>;
   existingStateMachines: Map<string, WrittenStateMachine>;
+  hasAasmMethods: boolean;
   skip: boolean;
   noSchema: boolean;
   abstract: boolean;
   dynamicTableName: boolean;
   skipSchemaColumns: Set<string>;
   serializedColumns: Set<string>;
-  skipTimeZoneConversionForAttributes?: Set<string>;
+  skipTimeZoneConversionForAttributes?: SkippedAttributes;
   tableName?: string;
   tableNamePrefix?: string;
 }
@@ -177,20 +214,24 @@ export function walk(sourceFile: ts.SourceFile, opts: WalkOptions): ClassInfo[] 
   visitModelEnum(sourceFile);
 
   recordMergedInterfaceMembers(sourceFile, out);
+  readSkipAssignments(sourceFile, out);
 
   return out;
 }
 
 function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
-  const writtenStateMachines = writtenStateMachinesOf(sourceFile);
+  const stateMachineMethods = referencesTo(sourceFile, "StateMachineMethods");
+  const aasmMethods = referencesTo(sourceFile, "AASMMethods");
   const visit = (node: ts.Node): void => {
     if (ts.isInterfaceDeclaration(node)) {
       for (const info of out) {
         if (info.name !== node.name.text) continue;
         for (const clause of node.heritageClauses ?? []) {
-          for (const line of writtenStateMachines(clause)) {
+          for (const node of stateMachineMethods(clause)) {
+            const line = readShape(node.typeArguments?.[0]);
             info.existingStateMachines.set(line.name, line);
           }
+          info.hasAasmMethods ||= aasmMethods(clause).length > 0;
         }
         for (const m of node.members) {
           const name = (m as Partial<ts.NamedMemberBase>).name;
@@ -210,10 +251,13 @@ function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly C
   visit(sourceFile);
 }
 
-function writtenStateMachinesOf(
+type TypeReference = ts.ExpressionWithTypeArguments | ts.TypeReferenceNode;
+
+function referencesTo(
   sourceFile: ts.SourceFile,
-): (node: ts.Node) => WrittenStateMachine[] {
-  const locals = new Set(["StateMachineMethods"]);
+  typeName: string,
+): (node: ts.Node) => TypeReference[] {
+  const locals = new Set([typeName]);
   const declared = new Map<string, ts.Node>();
   for (const stmt of sourceFile.statements) {
     if (ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) {
@@ -223,12 +267,12 @@ function writtenStateMachinesOf(
     const named = stmt.importClause?.namedBindings;
     if (!named || !ts.isNamedImports(named)) continue;
     for (const el of named.elements) {
-      if (el.propertyName?.text === "StateMachineMethods") locals.add(el.name.text);
+      if (el.propertyName?.text === typeName) locals.add(el.name.text);
     }
   }
 
   return (root) => {
-    const lines: WrittenStateMachine[] = [];
+    const references: TypeReference[] = [];
     const seen = new Set<ts.Node>();
     const visit = (node: ts.Node): void => {
       if (seen.has(node)) return;
@@ -240,16 +284,14 @@ function writtenStateMachinesOf(
           : undefined;
       if (reference) {
         const name = reference.getText().replace(/^.*\./s, "");
-        if (locals.has(name)) {
-          lines.push(readShape((node as ts.TypeReferenceNode).typeArguments?.[0]));
-        }
+        if (locals.has(name)) references.push(node as TypeReference);
         const target = declared.get(name);
         if (target) visit(target);
       }
       node.forEachChild(visit);
     };
     visit(root);
-    return lines;
+    return references;
   };
 }
 
@@ -298,8 +340,10 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
     calls: [],
     existingMembers: new Set(),
     existingStaticMembers: new Set(),
+    classMethods: new Map(),
     existingMemberTypes: new Map(),
     existingStateMachines: new Map(),
+    hasAasmMethods: false,
     skip: hasSkipMarker(cls, sourceFile),
     noSchema: hasMarker(cls, sourceFile, /@trails-typegen\s+no-schema\b/),
     abstract: false,
@@ -309,6 +353,7 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
   };
 
   for (const member of cls.members) {
+    readSkipMember(member, info);
     if (info.skip) {
       readSkippedMember(member, info);
       continue;
@@ -331,7 +376,7 @@ function readSkippedMember(member: ts.ClassElement, info: ClassInfo): void {
   if (!ts.isClassStaticBlockDeclaration(member)) return;
   for (const s of member.body.statements) {
     const call = readThisCall(s);
-    if (call?.kind === "stateMachine") info.calls.push(call);
+    if (call?.kind === "stateMachine" || call?.kind === "aasm") info.calls.push(call);
   }
 }
 
@@ -411,13 +456,180 @@ function readStaticValue(name: string, value: ts.Expression, info: ClassInfo): v
     info.tableName = literal ? value.text : undefined;
     info.dynamicTableName = !literal;
   }
-  if (name === "skipTimeZoneConversionForAttributes" && ts.isArrayLiteralExpression(value)) {
-    info.skipTimeZoneConversionForAttributes = new Set();
-    for (const el of value.elements) {
-      if (ts.isStringLiteralLikeNode(el)) info.skipTimeZoneConversionForAttributes.add(el.text);
+  if (name === "abstractClass" && value.kind === ts.SyntaxKind.TrueKeyword) info.abstract = true;
+}
+
+function dynamicSkippedAttributes(): SkippedAttributes {
+  return { names: [], ancestors: [], dynamic: true };
+}
+
+function readSkipMember(member: ts.ClassElement, info: ClassInfo): void {
+  const { name, modifiers } = member as Partial<ts.NamedMemberBase>;
+  const has = (kind: ts.SyntaxKind): boolean => modifiers?.some((m) => m.kind === kind) ?? false;
+  const key = name?.kind === ts.SyntaxKind.ComputedPropertyName ? name.expression : name;
+  const named =
+    key !== undefined &&
+    (ts.isStringLiteralLikeNode(key) || (key === name && ts.isIdentifier(key))) &&
+    key.text === SKIP_LIST;
+  if (!named || !has(ts.SyntaxKind.StaticKeyword)) return;
+  let value: ts.Expression | undefined;
+  if (ts.isPropertyDeclaration(member)) {
+    if (has(ts.SyntaxKind.DeclareKeyword)) return;
+    value = member.initializer;
+  } else if (member.kind === ts.SyntaxKind.GetAccessor) {
+    const statements = (member as ts.GetAccessorDeclaration).body?.statements;
+    const [only] = statements ?? [];
+    if (statements?.length === 1 && only.kind === ts.SyntaxKind.ReturnStatement) {
+      value = (only as ts.ReturnStatement).expression;
+    }
+  } else return;
+  info.skipTimeZoneConversionForAttributes = value
+    ? readSkippedAttributes(value, info)
+    : dynamicSkippedAttributes();
+}
+
+type SkipListAccess = ts.PropertyAccessExpression | ts.ElementAccessExpression;
+
+function isSkipList(node: ts.Node): node is SkipListAccess {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text === SKIP_LIST;
+  if (node.kind !== ts.SyntaxKind.ElementAccessExpression) return false;
+  const { argumentExpression } = node as ts.ElementAccessExpression;
+  return ts.isStringLiteralLikeNode(argumentExpression) && argumentExpression.text === SKIP_LIST;
+}
+
+function isWrapped(
+  node: ts.Node,
+): node is
+  ts.ParenthesizedExpression | ts.AsExpression | ts.SatisfiesExpression | ts.NonNullExpression {
+  return (
+    node.kind === ts.SyntaxKind.ParenthesizedExpression ||
+    node.kind === ts.SyntaxKind.AsExpression ||
+    node.kind === ts.SyntaxKind.SatisfiesExpression ||
+    node.kind === ts.SyntaxKind.NonNullExpression
+  );
+}
+
+function readSkipAssignments(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
+  const visit = (node: ts.Node): void => {
+    node.forEachChild(visit);
+    if (!isSkipList(node)) return;
+    let target: ts.Node = node;
+    let method: string | undefined;
+    while (
+      ts.isPropertyAccessExpression(target.parent) ||
+      isWrapped(target.parent) ||
+      (target.parent.kind === ts.SyntaxKind.ElementAccessExpression &&
+        (target.parent as ts.ElementAccessExpression).expression === target)
+    ) {
+      target = target.parent;
+      if (ts.isPropertyAccessExpression(target)) method = target.name.text;
+      else if (!isWrapped(target)) method = undefined;
+    }
+    const write = target.parent;
+    const assigned =
+      ts.isBinaryExpression(write) &&
+      write.left === target &&
+      /^[^=!<>]*=$/.test(write.operatorToken.getText());
+    const mutated =
+      ts.isCallExpression(write) &&
+      write.expression === target &&
+      method !== undefined &&
+      ARRAY_MUTATORS.has(method);
+    if (!assigned && !mutated) return;
+    const info = receiverClassInfo(out, node);
+    if (!info) return;
+    const block = write.parent.parent;
+    const unconditional =
+      ts.isExpressionStatement(write.parent) &&
+      (ts.isSourceFile(block) ||
+        (ts.isClassStaticBlockDeclaration(block.parent) && block.parent.parent === info.classDecl));
+    info.skipTimeZoneConversionForAttributes =
+      assigned &&
+      unconditional &&
+      target === node &&
+      write.operatorToken.kind === ts.SyntaxKind.EqualsToken
+        ? readSkippedAttributes(write.right, info)
+        : dynamicSkippedAttributes();
+  };
+  visit(sourceFile);
+}
+
+function receiverClassInfo(out: readonly ClassInfo[], list: SkipListAccess): ClassInfo | undefined {
+  const receiver = list.expression;
+  if (ts.isIdentifier(receiver)) return resolveLexicalClassInfo(out, list, receiver.text);
+  if (receiver.kind !== ts.SyntaxKind.ThisKeyword && receiver.kind !== ts.SyntaxKind.SuperKeyword) {
+    return undefined;
+  }
+  let member: ts.Node = list;
+  while (!ts.isClassDeclaration(member.parent)) {
+    member = member.parent;
+    if (
+      ts.isSourceFile(member) ||
+      ts.isFunctionDeclaration(member) ||
+      ts.isFunctionExpression(member)
+    ) {
+      return undefined;
     }
   }
-  if (name === "abstractClass" && value.kind === ts.SyntaxKind.TrueKeyword) info.abstract = true;
+  const isStatic =
+    ts.isClassStaticBlockDeclaration(member) ||
+    (member as Partial<ts.NamedMemberBase>).modifiers?.some(
+      (m) => m.kind === ts.SyntaxKind.StaticKeyword,
+    );
+  return isStatic ? out.find((info) => info.classDecl === member.parent) : undefined;
+}
+
+function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAttributes {
+  const out: SkippedAttributes = { names: [], ancestors: [], dynamic: false };
+  const [parent] =
+    info.classDecl.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)
+      ?.types ?? [];
+  const superclass =
+    parent && ts.isExpressionWithTypeArguments(parent) ? parent.expression.getText() : undefined;
+  const readElement = (el: ts.Expression): void => {
+    if (ts.isStringLiteralLikeNode(el)) out.names.push(el.text);
+    else if (el.kind === ts.SyntaxKind.SpreadElement) readList((el as ts.SpreadElement).expression);
+    else out.dynamic = true;
+  };
+  const readList = (list: ts.Expression): void => {
+    while (isWrapped(list)) list = list.expression;
+    if (ts.isArrayLiteralExpression(list)) {
+      list.elements.forEach(readElement);
+      return;
+    }
+    if (
+      ts.isCallExpression(list) &&
+      ts.isPropertyAccessExpression(list.expression) &&
+      list.expression.name.text === "concat"
+    ) {
+      readList(list.expression.expression);
+      for (const arg of list.arguments) {
+        if (ts.isStringLiteralLikeNode(arg)) out.names.push(arg.text);
+        else readList(arg);
+      }
+      return;
+    }
+    if (!isSkipList(list)) {
+      out.dynamic = true;
+      return;
+    }
+    const receiver = list.expression;
+    const own = info.skipTimeZoneConversionForAttributes;
+    const isSelf = receiver.kind === ts.SyntaxKind.ThisKeyword || receiver.getText() === info.name;
+    if (isSelf && own) {
+      out.names.push(...own.names);
+      out.ancestors.push(...own.ancestors);
+      out.dynamic ||= own.dynamic;
+    } else if (
+      isSelf ||
+      receiver.kind === ts.SyntaxKind.SuperKeyword ||
+      receiver.getText() === superclass
+    ) {
+      out.ancestors.push(SUPERCLASS);
+    } else out.ancestors.push(receiver.getText());
+  };
+  readList(value);
+  return out;
 }
 
 function parseSkipColumns(cls: ts.ClassDeclaration, sf: ts.SourceFile): Set<string> {
@@ -448,6 +660,13 @@ function recordExistingMember(m: ts.ClassElement, info: ClassInfo): void {
   const isStatic = modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword) ?? false;
   if (isStatic) info.existingStaticMembers.add(name);
   else info.existingMembers.add(name);
+  const isPublic = !modifiers?.some(
+    (mod) =>
+      mod.kind === ts.SyntaxKind.PrivateKeyword || mod.kind === ts.SyntaxKind.ProtectedKeyword,
+  );
+  if (isStatic && isPublic && ts.isMethodDeclaration(m)) {
+    info.classMethods.set(name, [...(info.classMethods.get(name) ?? []), m]);
+  }
 
   if (!ts.isPropertyDeclaration(m)) return;
   if (isStatic && m.initializer) readStaticValue(name, m.initializer, info);
@@ -509,6 +728,8 @@ function readThisCall(stmt: ts.Statement): RuntimeCall | null {
       return readAliasAttributeCall(call);
     case "stateMachine":
       return readStateMachineCall(call, true);
+    case "aasm":
+      return readAasmCall(call);
     default:
       return null;
   }
@@ -778,6 +999,35 @@ function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMa
     valuedStates: [...names.valuedStates],
     onThis,
     unread: !isNameRead || !areOptionsRead || attribute === false || namespace === false,
+  };
+}
+
+function readAasmCall(call: ts.CallExpression): AasmCall {
+  const args = [...call.arguments];
+  const nameArg = args[0] && ts.isStringLiteralLikeNode(args[0]) ? args[0] : undefined;
+  if (nameArg) args.shift();
+  const options = args[0] && ts.isObjectLiteralExpression(args[0]) ? args.shift() : undefined;
+  const block = args[0] && isFunctionLiteral(args[0]) ? args[0] : undefined;
+
+  const name = nameArg?.text ?? "default";
+  const isNamed = propertyValue(options, "namespace")?.kind === ts.SyntaxKind.TrueKeyword;
+  const namespace = isNamed ? name : readNameOption(options, "namespace");
+  const states = new Set<string>();
+  const events = new Set<string>();
+  if (block) {
+    eachMethodCall(block, (method, given) => {
+      if (method === "state") for (const arg of given) addNames(states, arg);
+      if (method === "event") addNames(events, given[0]);
+    });
+  }
+  return {
+    kind: "aasm",
+    name,
+    namespace: namespace || undefined,
+    createScopes: propertyValue(options, "createScopes")?.kind !== ts.SyntaxKind.FalseKeyword,
+    states: [...states],
+    events: [...events],
+    unread: (args.length > 0 && !block) || namespace === false,
   };
 }
 

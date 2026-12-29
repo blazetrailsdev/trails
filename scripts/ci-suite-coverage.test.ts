@@ -604,6 +604,7 @@ type GateOpts = { cwd?: string; base?: string; head?: string };
 
 /** The SQL-lane suites trailties reaches at runtime, and so the scope of anything it carries. */
 const TRAILTIES_SUITES = [
+  "aasm",
   "actionmailbox",
   "actiontext",
   "activerecord-cli",

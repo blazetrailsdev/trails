@@ -1,4 +1,5 @@
 [
+  "aasm",
   "actioncable",
   "actionmailbox",
   "actionmailer",

@@ -36,6 +36,16 @@ describe("openapi", { timeout: 60_000 }, () => {
     expect(show.content["application/json"].schema.oneOf).toHaveLength(2);
   });
 
+  it("emits one oneOf branch for two bodies of one shape", () => {
+    const { document } = generate();
+    const paths = document.paths as Paths;
+    const refused = paths["/hooks/refused"].post.responses["200"] as {
+      content: { "application/json": { schema: { oneOf: { required: string[] }[] } } };
+    };
+    const { oneOf } = refused.content["application/json"].schema;
+    expect(oneOf.map(({ required }) => required)).toEqual([["error"], ["count"]]);
+  });
+
   it("emits a response per arm of a conditional or literal-union status", () => {
     const paths = generate().document.paths as Paths;
     expect(Object.keys(paths["/posts/{id}"].patch.responses).sort()).toEqual([
@@ -69,6 +79,23 @@ describe("openapi", { timeout: 60_000 }, () => {
       required: false,
       content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
     });
+  });
+
+  it("emits a param read beside a raw body as a query parameter", () => {
+    const paths = generate().document.paths as Paths;
+    const control = paths["/hooks/control"].post;
+    expect(control.requestBody).toEqual(paths["/hooks/raw"].post.requestBody);
+    expect(control.parameters).toEqual([
+      { name: "name", in: "query", required: false, schema: { type: "string" } },
+      { name: "token", in: "query", required: true, schema: { type: "string" } },
+    ]);
+    const merge = paths["/hooks/merge"].post;
+    expect(merge.requestBody).toMatchObject({
+      content: { "application/json": { schema: { required: ["id", "q", "type"] } } },
+    });
+    expect(merge.parameters).toEqual([
+      { name: "name", in: "query", required: false, schema: { type: "string" } },
+    ]);
   });
 
   it("emits multipart for an uploaded file and requires a body only through require", () => {

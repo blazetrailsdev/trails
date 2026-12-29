@@ -71,6 +71,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "ember-cli-trails" },
       { dir: "letter-opener" },
       { dir: "paper-trail" },
+      { dir: "aasm" },
       { dir: "discard" },
       { dir: "strong-migrations" },
       { dir: "state-machines" },

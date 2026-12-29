@@ -10,10 +10,11 @@ interface Title {
 export interface RubyTest extends Title {
   line: number;
   path?: string[];
+  groups?: Title[];
+  isNested?: boolean;
 }
 
 export interface Example extends RubyTest {
-  groups?: Title[];
   includes?: string | null;
   context?: boolean;
 }
@@ -29,6 +30,8 @@ export interface TsTest {
   title: string;
   isPending: boolean;
 }
+
+const MINITEST = /(^|\/)(test_[^/]*|[^/]*_(test|spec))\.rb$/;
 
 const INTERPOLATION = /#\{[^}]*\}/;
 
@@ -68,10 +71,13 @@ export function joinSpecs(
     shared.filter((s) => s.groups.length === 0),
   );
   const joined = Object.entries(files).map(([file, info]): [string, RubyFile] => {
-    if (info.shared === undefined) return [file, info];
-    if (!file.endsWith("_spec.rb")) return [file, { ...info, tests: [] }];
-    const tests = expandShared(info.tests, info.shared, common).map((test): RubyTest => {
-      const titles = [...(test.groups ?? []), test].filter(({ name }) => name !== "");
+    const { shared, tests: read } = info;
+    if (shared !== undefined && !file.endsWith("_spec.rb")) return [file, { ...info, tests: [] }];
+    const examples = shared ? expandShared(read, shared, common) : read;
+    const run = shared || MINITEST.test(file) ? examples : examples.filter((t) => !t.groups);
+    const tests = run.map((test): RubyTest => {
+      if (test.groups === undefined) return test;
+      const titles = [...test.groups, test].filter(({ name }) => name !== "");
       const path = titles.map(({ name }) => name);
       const named = nameJoin === "leaf" ? [test] : titles;
       return {
@@ -79,6 +85,7 @@ export function joinSpecs(
         line: test.line,
         interpolated: named.some(({ interpolated }) => interpolated),
         path,
+        isNested: nameJoin !== "leaf",
       };
     });
     return [file, { ...info, tests }];
@@ -89,19 +96,28 @@ export function joinSpecs(
 export function matchTests(
   tests: readonly RubyTest[],
   port: readonly TsTest[],
-  isNested: boolean,
 ): { statuses: ItemResult["status"][]; extra: string[] } {
-  const nameOf = ({ groups, title }: TsTest): string =>
-    isNested && groups !== "" ? `${groups} ${title}` : title;
-  const titled = (isPending: boolean): Set<string> =>
-    new Set(port.filter((t) => t.isPending === isPending).map(nameOf));
+  const fullName = ({ groups, title }: TsTest): string =>
+    groups === "" ? title : `${groups} ${title}`;
+  const namesOf = (isNested: boolean): Set<string> =>
+    new Set(
+      tests
+        .filter((t) => !t.interpolated && (t.isNested ?? false) === isNested)
+        .map((t) => normalize(t.name)),
+    );
+  const [nested, flat] = [namesOf(true), namesOf(false)];
+  const titled = (isPending: boolean): [full: Set<string>, title: Set<string>] => {
+    const own = port.filter((t) => t.isPending === isPending);
+    const rest = own.filter((t) => !nested.has(fullName(t)));
+    return [new Set(own.map(fullName)), new Set(rest.map((t) => t.title))];
+  };
   const [titles, pending] = [titled(false), titled(true)];
-  const names = new Set(tests.filter((t) => !t.interpolated).map((t) => normalize(t.name)));
-  const statuses = tests.map(({ name, interpolated }): ItemResult["status"] => {
-    if (!interpolated && titles.has(normalize(name))) return "matched";
-    return !interpolated && pending.has(normalize(name)) ? "skipped" : "missing";
+  const statuses = tests.map(({ name, interpolated, isNested }): ItemResult["status"] => {
+    const side = isNested ? 0 : 1;
+    if (!interpolated && titles[side].has(normalize(name))) return "matched";
+    return !interpolated && pending[side].has(normalize(name)) ? "skipped" : "missing";
   });
-  const patterns = tests.flatMap(({ name, interpolated, path = [name] }, i) => {
+  const patterns = tests.flatMap(({ name, interpolated, isNested, path = [name] }, i) => {
     if (!interpolated) return [];
     const [title, groups] = [path.at(-1)!, path.slice(0, -1).join(" ")].map(interpolationPattern);
     const isMatch = (t: TsTest): boolean =>
@@ -109,9 +125,10 @@ export function matchTests(
     return [{ i, isMatch }];
   });
   type Pattern = (typeof patterns)[number];
-  const free = port.filter((t) => !names.has(nameOf(t)));
+  const free = port.filter((t) => !nested.has(fullName(t)) && !flat.has(t.title));
   const active = free.filter((t) => !t.isPending);
   const extra = active.filter((t) => !patterns.some(({ isMatch }) => isMatch(t)));
+  const isAnyNested = tests.some((t) => t.isNested);
   const holders = new Map<TsTest, Pattern>();
   const claim = (pattern: Pattern, from: readonly TsTest[], seen = new Set<TsTest>()): boolean =>
     from.some((t) => {
@@ -125,5 +142,5 @@ export function matchTests(
   const unmatched = patterns.filter((pattern) => !claim(pattern, active));
   for (const pattern of unmatched) claim(pattern, free);
   for (const [t, { i }] of holders) statuses[i] = t.isPending ? "skipped" : "matched";
-  return { statuses, extra: [...new Set(extra.map(nameOf))] };
+  return { statuses, extra: [...new Set(extra.map((t) => (isAnyNested ? fullName(t) : t.title)))] };
 }

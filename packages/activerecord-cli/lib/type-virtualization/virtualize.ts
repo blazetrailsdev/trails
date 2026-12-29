@@ -7,7 +7,12 @@ import {
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
-import { defaultTableName, STATE_MACHINE_METHODS, synthesizeDeclares } from "./synthesize.js";
+import {
+  defaultTableName,
+  AASM_METHODS,
+  STATE_MACHINE_METHODS,
+  synthesizeDeclares,
+} from "./synthesize.js";
 import { inheritStateMachines, type InheritedStateMachines } from "./state-machines.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
@@ -15,6 +20,8 @@ const INCLUDED_ALIAS = "__TrailsIncluded";
 const INCLUDED_IMPORT_LINE = `import type { Included as ${INCLUDED_ALIAS} } from "@blazetrails/activesupport";`;
 
 const STATE_MACHINE_IMPORT_LINE = `import type { StateMachineMethods as ${STATE_MACHINE_METHODS} } from "@blazetrails/state-machines";`;
+
+const AASM_IMPORT_LINE = `import type { AASMMethods as ${AASM_METHODS} } from "@blazetrails/aasm";`;
 
 export type SchemaScopes = ReadonlyMap<
   string,
@@ -163,7 +170,9 @@ export function virtualize(
   }
   const edits: Edit[] = [];
   const relationScopeLines: string[] = [];
+  const classMethodLines: string[] = [];
   let usesStateMachines = false;
+  let usesAasm = false;
   const isModule = sf.statements.some(
     (st) =>
       ts.isImportDeclaration(st) ||
@@ -235,9 +244,11 @@ export function virtualize(
       superName: directSuperName(info.classDecl),
     });
     const { classLines, interfaceLines, heritage } = synthesized;
-    if (heritage.length > 0) usesStateMachines = true;
+    if (heritage.some((type) => type.includes(STATE_MACHINE_METHODS))) usesStateMachines = true;
+    if (heritage.some((type) => type.includes(AASM_METHODS))) usesAasm = true;
     if (isModule && info.classDecl.parent === sf && !typeParamsText(sf, info.classDecl)) {
       relationScopeLines.push(...synthesized.relationScopeLines);
+      classMethodLines.unshift(...synthesized.classMethodLines);
     }
     if (classLines.length > 0) {
       const block = "\n" + classLines.join("\n") + "\n";
@@ -284,21 +295,31 @@ export function virtualize(
     });
   }
 
-  if (relationScopeLines.length > 0) {
-    const block = [
+  const augmentations = [
+    {
+      header: `interface RelationScopes<T extends import("@blazetrails/activerecord").Base>`,
+      lines: relationScopeLines,
+    },
+    { header: "interface RelationClassMethods", lines: classMethodLines },
+  ].filter(({ lines }) => lines.length > 0);
+  if (augmentations.length > 0) {
+    const lines = [
       "",
       `declare module "@blazetrails/activerecord" {`,
-      `  interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {`,
-      ...relationScopeLines.map((l) => `    ${l}`),
-      "  }",
+      ...augmentations.flatMap(({ header, lines }) => [
+        `  ${header} {`,
+        ...lines.map((l) => `    ${l}`),
+        "  }",
+      ]),
       "}",
       "",
-    ].join("\n");
+    ];
+    const block = lines.join("\n");
     edits.push({
       pos: originalText.length,
       text: originalText.endsWith("\n") ? block.slice(1) : block,
       originalLine: sf.getLineAndCharacterOfPosition(originalText.length).line,
-      lineCount: relationScopeLines.length + 5,
+      lineCount: lines.length - 1,
     });
   }
 
@@ -323,6 +344,7 @@ export function virtualize(
   const effectivePrepends: string[] = [];
   if (options.prependImports) effectivePrepends.push(...options.prependImports);
   if (usesStateMachines) effectivePrepends.push(STATE_MACHINE_IMPORT_LINE);
+  if (usesAasm) effectivePrepends.push(AASM_IMPORT_LINE);
   if (includes.length > 0) {
     const aliasState = checkIncludedAliasBinding(sf, INCLUDED_ALIAS);
     if (aliasState !== "different") {

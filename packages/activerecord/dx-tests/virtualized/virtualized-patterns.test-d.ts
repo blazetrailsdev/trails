@@ -35,6 +35,14 @@ class Profile extends Base {
     this.attribute("bio", "string");
     this.attribute("author_id", "integer");
     this.belongsTo("author");
+    this.hasOne("avatar");
+  }
+}
+
+class Avatar extends Base {
+  static {
+    this.attribute("url", "string");
+    this.belongsTo("profile");
   }
 }
 
@@ -56,6 +64,121 @@ class Task extends Base {
   static {
     this.attribute("status", "integer");
     this.enum("status", { low: 0, high: 1 });
+  }
+}
+
+class UiAction extends Base {
+  static {
+    this.attribute("kind", "string");
+    this.belongsTo("task");
+  }
+
+  static ofKind(kind: string) {
+    return this.where({ kind });
+  }
+
+  static newestFirst(): Relation<UiAction> {
+    return this.order({ id: "desc" });
+  }
+
+  static latestOfKind(kind: string, limit = 5) {
+    return this.where({ kind }).newestFirst().limit(limit);
+  }
+
+  static async latest(): Promise<UiAction | null> {
+    return this.all().newestFirst().first();
+  }
+
+  static sorted<T extends typeof UiAction>(
+    this: T,
+    direction: "asc" | "desc" = "desc",
+  ): Relation<InstanceType<T>> {
+    return this.order({ id: direction });
+  }
+
+  static keyed<T extends typeof UiAction, K extends string>(this: T, key: K): [InstanceType<T>, K] {
+    return [new this() as InstanceType<T>, key];
+  }
+
+  static built<M extends UiAction>(this: new (...args: never[]) => M, kind: string): Relation<M> {
+    return (this as unknown as typeof UiAction).ofKind(kind) as unknown as Relation<M>;
+  }
+
+  static recent<T extends typeof UiAction>(this: T): Relation<InstanceType<T>> {
+    return this.order({ id: "desc" }) as unknown as Relation<InstanceType<T>>;
+  }
+
+  static blueprint<M extends UiAction>(this: { prototype: M }): M {
+    return this.prototype;
+  }
+
+  static either<T extends typeof UiAction, K = InstanceType<T>>(this: T, other?: K): K {
+    return other as K;
+  }
+
+  static parse(value: string): string;
+  static parse(value: number): number;
+  static parse(value: string | number): string | number {
+    return value;
+  }
+
+  static reset(): string {
+    return "reset";
+  }
+
+  private static hidden() {
+    return this.all();
+  }
+}
+
+class Archive extends UiAction {
+  static {
+    this.attribute("reason", "string");
+  }
+
+  static override latest(): Promise<Archive> {
+    return this.where({ reason: "because" }).firstBang();
+  }
+
+  static explained(): Relation<Archive> {
+    return this.where({ reason: "because" });
+  }
+}
+
+class Notice extends Base {
+  static newestFirst(): Relation<Notice> {
+    return this.order({ id: "desc" });
+  }
+}
+
+class Topic extends Base {
+  static {
+    this.attribute("name", "string");
+  }
+
+  static search(name: string): Relation<Topic> {
+    return this.where({ name });
+  }
+}
+
+class Person extends Base {
+  static {
+    this.attribute("name", "string");
+    this.attribute("email", "string");
+  }
+
+  static search(email: string): Relation<Person> {
+    return this.where({ email });
+  }
+}
+
+class Label extends Base {
+  static {
+    this.attribute("name", "string");
+  }
+
+  static search(name: string): Relation<Label> {
+    return this.where({ name });
   }
 }
 
@@ -202,6 +325,47 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(author.profile!.bio).toEqualTypeOf<string>();
   });
 
+  it("a nested spec preloads the readers of each level it names", async () => {
+    const byName = await Avatar.includes({ profile: "author" }).firstBang();
+    expectTypeOf(byName.profile!.bio).toEqualTypeOf<string>();
+    expectTypeOf(byName.profile!.author!.name).toEqualTypeOf<string>();
+    expectTypeOf(byName.profile!).toMatchTypeOf<Preloaded<Profile, "author">>();
+    const byHash = await Avatar.all()
+      .preload({ profile: { author: "profile" } })
+      .firstBang();
+    expectTypeOf(byHash.profile!.author!.profile!.bio).toEqualTypeOf<string>();
+    // @ts-expect-error the spec names three levels, not four
+    void byHash.profile!.author!.profile!.author!.name;
+    const byArray = await Author.eagerLoad({ profile: ["author", "avatar"] }).firstBang();
+    expectTypeOf(byArray.profile!.author!.name).toEqualTypeOf<string>();
+    expectTypeOf(byArray.profile!.avatar!.url).toEqualTypeOf<string>();
+    const bySpecs = await Author.includes({ profile: "author" }, [
+      { profile: { avatar: "profile" } },
+    ]).firstBang();
+    expectTypeOf(bySpecs.profile!.author!.name).toEqualTypeOf<string>();
+    expectTypeOf(bySpecs.profile!.avatar!.profile!.bio).toEqualTypeOf<string>();
+    const chained = await Avatar.includes("profile").includes({ profile: "author" }).firstBang();
+    expectTypeOf(chained.profile!.author!.name).toEqualTypeOf<string>();
+  });
+
+  it("a nested name the checker cannot see, or a collection, preloads its key only", async () => {
+    const name: string = "author";
+    const byString = await Avatar.includes({ profile: name }).firstBang();
+    expectTypeOf(byString.profile!.bio).toEqualTypeOf<string>();
+    // @ts-expect-error the nested name is not a literal, so the read may be a Promise
+    void byString.profile!.author!.name;
+    const flag = Math.random() > 0.5;
+    const byUnion = await Avatar.includes({
+      profile: flag ? "author" : "avatar",
+    }).firstBang();
+    // @ts-expect-error either name may be the one loaded, so the read may be a Promise
+    void byUnion.profile!.author!.name;
+    const byCollection = await Profile.includes({ author: "comments" }).firstBang();
+    expectTypeOf(byCollection.author!.comments).toEqualTypeOf<AssociationProxy<Comment>>();
+    // @ts-expect-error only the comments are nested
+    void byCollection.author!.profile!.bio;
+  });
+
   it("a record a preloading relation builds is not Preloaded", async () => {
     const relation = Profile.includes("author").where({ author_id: 1 });
     expectTypeOf(relation.new()).toEqualTypeOf<Profile>();
@@ -259,6 +423,44 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
   it("named scope becomes a typed class method", () => {
     expectTypeOf(Post.published()).toMatchTypeOf<Relation<Post>>();
     expectTypeOf(Post.recent).toEqualTypeOf<(sinceDays: number) => Relation<Post>>();
+  });
+
+  it("a relation answers its model's own class methods", () => {
+    expectTypeOf(UiAction.ofKind("click").newestFirst()).toEqualTypeOf<Relation<UiAction>>();
+    expectTypeOf(UiAction.where({ id: 1 }).newestFirst().ofKind("click")).toEqualTypeOf<
+      Relation<UiAction>
+    >();
+    expectTypeOf(UiAction.newestFirst().latestOfKind("click")).toEqualTypeOf<Relation<UiAction>>();
+    expectTypeOf(UiAction.ofKind("click").latest()).toEqualTypeOf<Promise<UiAction | null>>();
+    expectTypeOf(Archive.all().newestFirst()).toEqualTypeOf<Relation<UiAction>>();
+    expectTypeOf(Notice.all().newestFirst()).toEqualTypeOf<Relation<Notice>>();
+    const proxy = null as unknown as CollectionProxy<UiAction>;
+    expectTypeOf(proxy.newestFirst()).toEqualTypeOf<Relation<UiAction>>();
+    expectTypeOf(UiAction.all().reset()).toEqualTypeOf<Relation<UiAction>>();
+
+    expectTypeOf(Person.all().search("a")).toEqualTypeOf<Relation<Person>>();
+    expectTypeOf(Topic.all().search("a")).toEqualTypeOf<Relation<Topic>>();
+    expectTypeOf(Label.all().search("a")).toEqualTypeOf<Relation<Label>>();
+
+    expectTypeOf(Archive.all().sorted("asc")).toEqualTypeOf<Relation<Archive>>();
+    expectTypeOf(Archive.where({ id: 1 }).sorted().explained()).toEqualTypeOf<Relation<Archive>>();
+    expectTypeOf(Archive.all().keyed("kind")).toEqualTypeOf<[Archive, "kind"]>();
+    expectTypeOf(Archive.all().built("click")).toEqualTypeOf<Relation<Archive>>();
+    expectTypeOf(Archive.all().recent()).toEqualTypeOf<Relation<Archive>>();
+    expectTypeOf(Post.all().recent(7)).toEqualTypeOf<Relation<Post>>();
+    expectTypeOf(Archive.all().blueprint()).toExtend<Archive>();
+    expectTypeOf(Archive.all().either()).toEqualTypeOf<Archive>();
+    expectTypeOf(Archive.all().either("a")).toEqualTypeOf<string>();
+    expectTypeOf(Archive.all().latest()).toEqualTypeOf<Promise<Archive>>();
+    expectTypeOf(UiAction.all().parse("a")).toEqualTypeOf<string>();
+    expectTypeOf(UiAction.all().parse(1)).toEqualTypeOf<number>();
+
+    // @ts-expect-error the kind is a string
+    UiAction.newestFirst().ofKind(1);
+    // @ts-expect-error a private class method is not public_send-able
+    UiAction.newestFirst().hidden();
+    // @ts-expect-error Task has no such class method
+    Task.all().newestFirst();
   });
 
   it("Base.enum produces predicates, persisting bangs, scopes, and not* scopes", () => {
