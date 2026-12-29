@@ -18,6 +18,7 @@ export function accepted(
   filter: AuthorFilter,
   optional: { name: string } | undefined,
   partial: OptionalFilter,
+  either: { name: string } | { id: number },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- an app may type its filter this way
   loose: Record<string, any>,
 ): Relation<Post>[] {
@@ -32,6 +33,7 @@ export function accepted(
     Post.joins("author").where({ authors: filter }),
     Post.joins("author").where({ authors: optional }),
     Post.joins("author").where({ authors: partial }),
+    Post.joins("author").where({ authors: either }),
     Post.joins("author").where({ authors: loose }),
     Post.joins("author").where({ authors: params }),
     Post.where(params).where("title = ?", "x").where(["title = ?", "x"]),
@@ -47,6 +49,7 @@ export function rejected(
   float: Float,
   params: { get(key: string): unknown },
   value: object,
+  mixed: Temporal.Instant | { name: string },
 ): unknown[] {
   return [
     Post.where({ author_id: params.get("author_id") }),
@@ -58,6 +61,8 @@ export function rejected(
     Post.all().where({ createdAt: params.get("d")! }),
     // @ts-expect-error the column is created_at
     Post.where({ createdAt: value }),
+    // @ts-expect-error the column is created_at
+    Post.where({ createdAt: mixed }),
     // @ts-expect-error the column is created_at
     Post.order({ createdAt: "desc" }),
     // @ts-expect-error the column is created_at

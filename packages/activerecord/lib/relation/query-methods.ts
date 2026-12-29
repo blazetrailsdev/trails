@@ -217,7 +217,7 @@ type IsTable<V> = 0 extends 1 & V
   ? true
   : [V] extends [never]
     ? false
-    : [keyof V] extends [never]
+    : [V extends unknown ? keyof V : never] extends [never]
       ? false
       : [V] extends [object]
         ? [MethodName<V>] extends [never]
@@ -225,13 +225,15 @@ type IsTable<V> = 0 extends 1 & V
           : false
         : false;
 
-type MethodName<V> = {
-  [K in keyof V]-?: unknown extends V[K]
-    ? never
-    : V[K] extends (...args: never[]) => unknown
-      ? K
-      : never;
-}[keyof V];
+type MethodName<V> = V extends unknown
+  ? {
+      [K in keyof V]-?: unknown extends V[K]
+        ? never
+        : V[K] extends (...args: never[]) => unknown
+          ? K
+          : never;
+    }[keyof V]
+  : never;
 
 type CheckedKeys<T, H> = {
   [K in keyof H]: string extends K
