@@ -35,6 +35,14 @@ class Profile extends Base {
     this.attribute("bio", "string");
     this.attribute("author_id", "integer");
     this.belongsTo("author");
+    this.hasOne("avatar");
+  }
+}
+
+class Avatar extends Base {
+  static {
+    this.attribute("url", "string");
+    this.belongsTo("profile");
   }
 }
 
@@ -200,6 +208,47 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
   it("a hash inside an array preloads its keys", async () => {
     const author = await Author.includes(["comments", { profile: "author" }]).firstBang();
     expectTypeOf(author.profile!.bio).toEqualTypeOf<string>();
+  });
+
+  it("a nested spec preloads the readers of each level it names", async () => {
+    const byName = await Avatar.includes({ profile: "author" }).firstBang();
+    expectTypeOf(byName.profile!.bio).toEqualTypeOf<string>();
+    expectTypeOf(byName.profile!.author!.name).toEqualTypeOf<string>();
+    expectTypeOf(byName.profile!).toMatchTypeOf<Preloaded<Profile, "author">>();
+    const byHash = await Avatar.all()
+      .preload({ profile: { author: "profile" } })
+      .firstBang();
+    expectTypeOf(byHash.profile!.author!.profile!.bio).toEqualTypeOf<string>();
+    // @ts-expect-error the spec names three levels, not four
+    void byHash.profile!.author!.profile!.author!.name;
+    const byArray = await Author.eagerLoad({ profile: ["author", "avatar"] }).firstBang();
+    expectTypeOf(byArray.profile!.author!.name).toEqualTypeOf<string>();
+    expectTypeOf(byArray.profile!.avatar!.url).toEqualTypeOf<string>();
+    const bySpecs = await Author.includes({ profile: "author" }, [
+      { profile: { avatar: "profile" } },
+    ]).firstBang();
+    expectTypeOf(bySpecs.profile!.author!.name).toEqualTypeOf<string>();
+    expectTypeOf(bySpecs.profile!.avatar!.profile!.bio).toEqualTypeOf<string>();
+    const chained = await Avatar.includes("profile").includes({ profile: "author" }).firstBang();
+    expectTypeOf(chained.profile!.author!.name).toEqualTypeOf<string>();
+  });
+
+  it("a nested name the checker cannot see, or a collection, preloads its key only", async () => {
+    const name: string = "author";
+    const byString = await Avatar.includes({ profile: name }).firstBang();
+    expectTypeOf(byString.profile!.bio).toEqualTypeOf<string>();
+    // @ts-expect-error the nested name is not a literal, so the read may be a Promise
+    void byString.profile!.author!.name;
+    const flag = Math.random() > 0.5;
+    const byUnion = await Avatar.includes({
+      profile: flag ? "author" : "avatar",
+    }).firstBang();
+    // @ts-expect-error either name may be the one loaded, so the read may be a Promise
+    void byUnion.profile!.author!.name;
+    const byCollection = await Profile.includes({ author: "comments" }).firstBang();
+    expectTypeOf(byCollection.author!.comments).toEqualTypeOf<AssociationProxy<Comment>>();
+    // @ts-expect-error only the comments are nested
+    void byCollection.author!.profile!.bio;
   });
 
   it("a record a preloading relation builds is not Preloaded", async () => {
