@@ -132,6 +132,7 @@ export class InsertAll {
     this._facts = facts;
     this.model = relation.model;
     this.connection = connection;
+    // eslint-disable-next-line blazetrails/ruby-compat-native-required -- stringifyKeys answers a Hash for a Hash, which update dispatches on
     this.inserts = inserts.map((r) => update({}, stringifyKeys(r)));
     this.updateOnly = options.updateOnly;
     this.uniqueBy = options.uniqueBy;
