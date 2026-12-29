@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { XML } from "@blazetrails/nokogiri";
 import { KeyStore } from "@blazetrails/omniauth/key-store.js";
+import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { describe, expect, it } from "vitest";
 import {
   authnRequestOptions,
@@ -290,11 +291,36 @@ describe("the schema files", () => {
   const shipped = new URL("../../lib/ruby-saml/schemas/", import.meta.url);
   const fixtures = new URL("../fixtures/schemas/", import.meta.url);
 
-  it("are one line each", () => {
-    for (const directory of [shipped, fixtures]) {
-      for (const name of readdirSync(directory)) {
-        expect(readFileSync(new URL(name, directory), "utf8")).toMatch(/^<[^\n]*>\n$/);
-      }
+  const xsds = [shipped, fixtures].flatMap((directory) =>
+    readdirSync(directory).map((name) => ({
+      name,
+      xsd: readFileSync(new URL(name, directory)),
+    })),
+  );
+  const isOasis = ({ name }: { name: string }) => name.startsWith("saml-");
+
+  it("are ruby-saml's own from OASIS", () => {
+    const assertion = "08e0ca7c3eb68c2e8b8d36f038e8c1f4b9e88d6a3b8633e48475dd56762d1717";
+    const digests = xsds
+      .filter(isOasis)
+      .map(({ name, xsd }) => [name, OpenSSL.Digest.SHA256.hexdigest(xsd)]);
+    expect(digests.sort()).toEqual([
+      ["saml-schema-assertion-2.0.xsd", assertion],
+      ["saml-schema-assertion-2.0.xsd", assertion],
+      [
+        "saml-schema-metadata-2.0.xsd",
+        "85a51fab6bc4dbf707edcf5e0bceb002b6e58c71be11bac97d07a4e59a0a5173",
+      ],
+      [
+        "saml-schema-protocol-2.0.xsd",
+        "68339b6f6d45a89a5f8bfa133e07640be2479041e8d61071527fc913bc027c8a",
+      ],
+    ]);
+  });
+
+  it("are one line each from the W3C", () => {
+    for (const { xsd } of xsds.filter((file) => !isOasis(file))) {
+      expect(xsd.toString()).toMatch(/^<[^\n]*>\n$/);
     }
     expect(readdirSync(shipped)).toHaveLength(4);
     expect(readdirSync(fixtures)).toHaveLength(5);

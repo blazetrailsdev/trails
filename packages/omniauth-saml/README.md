@@ -107,13 +107,10 @@ they ask for:
   after the signature. The gem checks the signature last.
 - `skipSubjectConfirmation` and `skipConditions` skip the checks the gem makes, and not
   those in the list above.
-- A `LogoutResponse` has no `StatusMessage`. The gem sends "Successfully Signed Out".
 - With `idpCertFingerprint` and `idpCert` both set, `idpCert` has to match the
   fingerprint, unless the signature carries no certificate. As in the gem,
   `idpCertMulti.signing` is used without the fingerprint.
 - As in the gem, a certificate embedded in the signature has to be the configured one.
-  When the only signature is inside an encrypted assertion, its certificate is not
-  compared: only the key has to match.
 - An `AuthnRequest` always has a `ProtocolBinding` and a `NameIDPolicy`.
 - An empty `RelayState` is left out of a signed URL.
 

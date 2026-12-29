@@ -1,4 +1,4 @@
-import { Nokogiri } from "@blazetrails/nokogiri";
+import { Nokogiri, type Document } from "@blazetrails/nokogiri";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
@@ -6,6 +6,7 @@ import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { describe, expect, it } from "vitest";
 import { Logoutrequest } from "../../lib/ruby-saml/logoutrequest.js";
 import { Logoutresponse } from "../../lib/ruby-saml/logoutresponse.js";
+import { SamlMessage } from "../../lib/ruby-saml/saml-message.js";
 import { Settings } from "../../lib/ruby-saml/settings.js";
 import { SloLogoutrequest } from "../../lib/ruby-saml/slo-logoutrequest.js";
 import { SloLogoutresponse } from "../../lib/ruby-saml/slo-logoutresponse.js";
@@ -346,9 +347,13 @@ describe("OneLogin::RubySaml::Logoutrequest", () => {
 });
 
 describe("OneLogin::RubySaml::SloLogoutresponse", () => {
-  const send = async (options: Record<string, unknown> = {}, params = {}) => {
+  const send = async (
+    options: Record<string, unknown> = {},
+    params = {},
+    message: string | null = null,
+  ) => {
     const sent = new SloLogoutresponse();
-    const url = await sent.create(build(options), "_request", null, params);
+    const url = await sent.create(build(options), "_request", message, params);
     return { sent, url, ...parse(url, "SAMLResponse") };
   };
 
@@ -366,6 +371,29 @@ describe("OneLogin::RubySaml::SloLogoutresponse", () => {
   it("goes to idpSloResponseServiceUrl when it is set", async () => {
     const answered = await send({ idpSloResponseServiceUrl: "https://idp.example.com/answer" });
     expect(answered.base).toBe("https://idp.example.com/answer");
+  });
+
+  it("carries a StatusMessage after its StatusCode", async () => {
+    const statusOf = ({ root }: Awaited<ReturnType<typeof send>>) => {
+      expect(SamlMessage.schema().validate(root.document as Document)).toEqual([]);
+      const status = root.xpath("p:Status/*", SamlMessage.SAML_NAMESPACES).toA();
+      return status.map((node) => [node.name, node.content]);
+    };
+    expect(statusOf(await send())).toEqual([
+      ["StatusCode", ""],
+      ["StatusMessage", "Successfully Signed Out"],
+    ]);
+    const message = `</samlp:Status> & "$&" 'é'`;
+    const signed = await send(
+      { ...SIGNING, security: { ...SHA256, logoutResponsesSigned: true } },
+      {},
+      message,
+    );
+    expect(statusOf(signed)).toEqual([
+      ["StatusCode", ""],
+      ["StatusMessage", message],
+    ]);
+    expect(isSignedBy(signed.url, SP)).toBe(true);
   });
 
   it("is signed with logoutResponsesSigned alone", async () => {

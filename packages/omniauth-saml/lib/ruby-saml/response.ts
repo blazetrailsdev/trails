@@ -1,10 +1,10 @@
-import type { Document, Node } from "@blazetrails/nokogiri";
+import { XML, type Document, type Node } from "@blazetrails/nokogiri";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Base64 } from "@blazetrails/ruby-compat/base64";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { rtest } from "@blazetrails/ruby-compat/object";
 import { Attributes, type AttributeValues } from "./attributes.js";
-import { nodeSaml, responseOptions } from "./node-saml.js";
+import { decryptAssertion, nodeSaml, responseOptions } from "./node-saml.js";
 import { ReceivedMessage } from "./received-message.js";
 import type { Settings } from "./settings.js";
 import { Utils, type Certificate } from "./utils.js";
@@ -149,7 +149,7 @@ export class Response extends ReceivedMessage {
     const responseSigned = this.signatureOf("/p:Response") != null;
     this.rejectUndecryptable();
 
-    const idpCerts = this.trustedCerts();
+    const idpCerts = this.trustedCerts(await this.signatureToValidate());
     if (!rtest(settings.security.checkIdpCertExpiration)) {
       return await this.verifyWith(idpCerts, responseSigned);
     }
@@ -176,9 +176,7 @@ export class Response extends ReceivedMessage {
       });
       assertionXml = profile?.getAssertionXml?.();
     } catch (e) {
-      throw new ValidationError(
-        `Invalid Signature on SAML Response (${e instanceof Error ? e.message : String(e)})`,
-      );
+      throw this.invalidSignature(e);
     }
     if (!assertionXml) throw new ValidationError("Invalid Signature on SAML Response");
     return assertionXml;
@@ -203,10 +201,32 @@ export class Response extends ReceivedMessage {
     }
   }
 
-  private trustedCerts(): Certificate[] {
-    const settings = this.settings!;
+  private async signatureToValidate(): Promise<Node | null> {
     const signature =
       this.signatureOf("/p:Response") ?? this.signatureOf("/p:Response/a:Assertion");
+    const encryptedAssertion = this.encryptedAssertion();
+    if (signature != null || encryptedAssertion == null) return signature;
+
+    const [decryptionKey] = this.settings!.getSpDecryptionKeys();
+    try {
+      const assertion = await decryptAssertion(
+        encryptedAssertion.canonicalize(XML.XML_C14N_EXCLUSIVE_1_0),
+        decryptionKey,
+      );
+      return this.xpathFirst(BaseDocument.safeLoadXml(assertion), "/a:Assertion/ds:Signature");
+    } catch (e) {
+      throw this.invalidSignature(e);
+    }
+  }
+
+  private invalidSignature(e: unknown): ValidationError {
+    return new ValidationError(
+      `Invalid Signature on SAML Response (${e instanceof Error ? e.message : String(e)})`,
+    );
+  }
+
+  private trustedCerts(signature: Node | null): Certificate[] {
+    const settings = this.settings!;
 
     const multi = settings.getIdpCertMulti();
     if (multi != null && multi.signing.length > 0) {
@@ -224,11 +244,6 @@ export class Response extends ReceivedMessage {
     if (idpCert == null && !settings.idpCertFingerprint) {
       throw new ValidationError("No fingerprint or certificate on settings");
     }
-    if (idpCert == null && signature == null) {
-      throw new ValidationError(
-        "The signature is inside the EncryptedAssertion, where its certificate cannot be compared with idpCertFingerprint. Set idpCert instead",
-      );
-    }
 
     const cert = this.embeddedCert(signature);
     if (cert == null && idpCert == null) {
@@ -236,7 +251,7 @@ export class Response extends ReceivedMessage {
         "Certificate element missing in response (ds:X509Certificate) and not cert provided at settings",
       );
     }
-    if (cert != null || signature == null) this.verifyFingerprint(cert ?? idpCert!);
+    if (cert != null) this.verifyFingerprint(cert);
     if (cert != null && idpCert != null && cert.toPem() !== idpCert.toPem()) {
       throw new ValidationError("Fingerprint mismatch");
     }
@@ -268,13 +283,15 @@ export class Response extends ReceivedMessage {
     return this.xpathFirst(this.document, `${path}/ds:Signature`);
   }
 
-  private isAssertionEncrypted(): boolean {
-    return (
-      this.xpathFirst(
-        this.document,
-        "/p:Response/EncryptedAssertion | /p:Response/a:EncryptedAssertion",
-      ) != null
+  private encryptedAssertion(): Node | null {
+    return this.xpathFirst(
+      this.document,
+      "/p:Response/EncryptedAssertion | /p:Response/a:EncryptedAssertion",
     );
+  }
+
+  private isAssertionEncrypted(): boolean {
+    return this.encryptedAssertion() != null;
   }
 
   private assertValidated(name: string): void {

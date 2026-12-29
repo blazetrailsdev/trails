@@ -305,16 +305,25 @@ describe("the certificate of the identity provider", () => {
     await accept(message, { idpCertMulti, idpCertFingerprint });
   });
 
-  it("asks for idpCert when the only one is encrypted", async () => {
-    const body = await encryptAssertion(sign(assertion()));
-    const settings = {
-      idpCert: null,
-      idpCertFingerprint: fingerprint(IDP),
-      privateKey: SP.key.toPem(),
-    };
-    expect(await errorsOf(encode(response({ body })), settings)).toEqual([
-      expect.stringMatching(/Set idpCert instead$/),
+  it("is compared by fingerprint inside an EncryptedAssertion", async () => {
+    const privateKey = SP.key.toPem();
+    const hidden = async (...args: Parameters<typeof sign>) =>
+      encode(response({ body: await encryptAssertion(sign(...args)) }));
+    const settings = { idpCert: null, idpCertFingerprint: fingerprint(IDP), privateKey };
+    expect((await accept(await hidden(assertion()), settings)).nameId).toBe(NAME_ID);
+    expect(await errorsOf(await hidden(assertion(), "Assertion", OTHER), settings)).toEqual([
+      "Fingerprint mismatch",
     ]);
+    const forger = { key: OTHER.key, cert: IDP.cert };
+    expect(await errorsOf(await hidden(assertion(), "Assertion", forger), settings)).toEqual([
+      expect.stringMatching(INVALID_SIGNATURE),
+    ]);
+    for (const body of [assertion(), sign(assertion(), "Assertion", IDP, { embedCert: false })]) {
+      const message = encode(response({ body: await encryptAssertion(body) }));
+      expect(await errorsOf(message, settings)).toEqual([
+        "Certificate element missing in response (ds:X509Certificate) and not cert provided at settings",
+      ]);
+    }
   });
 
   it("must be the embedded one when there is one", async () => {
@@ -355,10 +364,45 @@ describe("the certificate of the identity provider", () => {
     expect(await errorsOf(from(old), settings)).toEqual(["IdP x509 certificate expired"]);
   });
 
-  it("cannot be compared inside an EncryptedAssertion", async () => {
-    const other = { key: IDP.key, cert: OTHER.cert };
-    const body = await encryptAssertion(sign(assertion(), "Assertion", other));
-    await accept(encode(response({ body })), { privateKey: SP.key.toPem() });
+  it("is compared inside an EncryptedAssertion", async () => {
+    const privateKey = SP.key.toPem();
+    const from = async (pair: typeof IDP, embedCert = true) => {
+      const body = sign(assertion(), "Assertion", pair, { embedCert });
+      return encode(response({ body: await encryptAssertion(body) }));
+    };
+    const idpCertMulti = { signing: [IDP.cert.toPem()] };
+    const other = await from({ key: IDP.key, cert: OTHER.cert });
+    expect(await errorsOf(other, { privateKey })).toEqual(["Fingerprint mismatch"]);
+    expect(await errorsOf(other, { privateKey, idpCertMulti })).toEqual([
+      "Certificate of the Signature element does not match provided certificate",
+    ]);
+    for (const message of [await from(IDP), await from(IDP, false)]) {
+      await accept(message, { privateKey });
+      await accept(message, { privateKey, idpCertMulti });
+    }
+
+    const renewed = keyPair();
+    const old = keyPair(Date.now() - 86_400_000, renewed.key);
+    const settings = {
+      privateKey,
+      idpCertMulti: { signing: [old.cert.toPem(), renewed.cert.toPem()] },
+      security: { checkIdpCertExpiration: true },
+    };
+    await accept(await from(renewed), settings);
+    expect(await errorsOf(await from(old), settings)).toEqual(["IdP x509 certificate expired"]);
+  });
+
+  it("is found when the Response declares the namespaces of the encrypted data", async () => {
+    const xenc = ' xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"';
+    const xml = response({ body: await encryptAssertion(sign(assertion())) })
+      .replaceAll(xenc, "")
+      .replace("<samlp:Response", `<samlp:Response${xenc}`);
+    const settings = {
+      idpCert: null,
+      idpCertFingerprint: fingerprint(IDP),
+      privateKey: SP.key.toPem(),
+    };
+    await accept(encode(xml), settings);
   });
 
   it("may be expired unless checkIdpCertExpiration is on", async () => {

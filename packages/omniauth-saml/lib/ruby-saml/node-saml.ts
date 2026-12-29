@@ -1,8 +1,10 @@
-import { SAML, ValidateInResponseTo, type SamlConfig } from "@node-saml/node-saml";
+import { SAML, ValidateInResponseTo, type Profile, type SamlConfig } from "@node-saml/node-saml";
+import { CGI } from "@blazetrails/ruby-compat/cgi";
 import { rtest } from "@blazetrails/ruby-compat/object";
+import { decrypt } from "xml-encryption";
 import { SettingError } from "./setting-error.js";
 import type { Settings } from "./settings.js";
-import type { Certificate } from "./utils.js";
+import type { Certificate, PrivateKey } from "./utils.js";
 import { SecurityDocument } from "./xml-security.js";
 
 const UNUSED = "unused";
@@ -125,10 +127,42 @@ export function responseOptions(
   };
 }
 
+class LogoutResponseSaml extends SAML {
+  constructor(
+    options: SamlConfig,
+    private readonly logoutMessage: string,
+  ) {
+    super(options);
+  }
+
+  override _generateLogoutResponse(logoutRequest: Profile, success: boolean): string {
+    return super
+      ._generateLogoutResponse(logoutRequest, success)
+      .replace(
+        "</samlp:Status>",
+        (close) =>
+          `<samlp:StatusMessage>${CGI.escapeHTML(this.logoutMessage)}</samlp:StatusMessage>${close}`,
+      );
+  }
+}
+
 /** @noRailsEquivalent PERMANENT */
-export function nodeSaml(options: SamlConfig): SAML {
+export function decryptAssertion(encryptedAssertion: string, key: PrivateKey): Promise<string> {
+  return new Promise((resolve, reject) => {
+    decrypt(
+      encryptedAssertion,
+      { key: key.toPem(), warnInsecureAlgorithm: false },
+      (error, assertion) => (error ? reject(error) : resolve(assertion)),
+    );
+  });
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function nodeSaml(options: SamlConfig, logoutMessage: string | null = null): SAML {
   try {
-    return new SAML(options);
+    return logoutMessage == null
+      ? new SAML(options)
+      : new LogoutResponseSaml(options, logoutMessage);
   } catch (e) {
     throw new SettingError(`Invalid settings, ${(e as Error).message}`);
   }

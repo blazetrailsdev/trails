@@ -8,8 +8,9 @@ This package is a TypeScript port of:
 
 The ported files were modified: they are translated from Ruby to TypeScript.
 
-`dist/ruby-saml/schemas` holds four XML schemas that ruby-saml ships, modified on
-2026-12-27 by removing their comments and the white space between elements:
+`dist/ruby-saml/schemas` holds four XML schemas that ruby-saml ships. The two
+OASIS schemas are unmodified. The two W3C schemas were modified on 2026-12-27 by
+removing their comments and the white space between elements:
 
   saml-schema-assertion-2.0.xsd, saml-schema-protocol-2.0.xsd
     (http://docs.oasis-open.org/security/saml/v2.0/), Copyright © OASIS Open 2005
