@@ -11,7 +11,7 @@ const DIGIT_SEPARATOR_REGEX = /_/g;
 
 /**
  * `vendor/ruby/v3.3.11/object.c:3605` `rb_convert_to_float` with `raise_exception`
- * true, or nil for either error under `exception: false`. A Numeric answers itself, a
+ * true, or nil for any error under `exception: false`. A Numeric answers itself, a
  * String is parsed by `rb_str_to_dbl` and raises `ArgumentError` when it does
  * not parse, and anything else is converted through `to_f`, raising
  * `TypeError` when the value does not define one.

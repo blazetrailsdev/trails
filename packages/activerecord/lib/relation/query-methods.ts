@@ -217,7 +217,7 @@ type IsTable<V> = 0 extends 1 & V
   ? true
   : [V] extends [never]
     ? false
-    : 1 extends V
+    : [keyof V] extends [never]
       ? false
       : [V] extends [object]
         ? [MethodName<V>] extends [never]
