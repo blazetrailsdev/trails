@@ -9,7 +9,7 @@ import { hashEntries } from "./rb-equal.js";
  * `[self.class, @left, @right].hash`, and JS has no `hash` on Object, Array,
  * String or Class at all, so one copy serves every ported `hash`.
  *
- * Like Ruby, it is consistent with `rbEqual`: two objects that are `==` hash
+ * Like Ruby, it is consistent with `rbEql`: two objects that are `eql?` hash
  * alike, and an object whose class defines no `hash` falls back to identity.
  *
  * @nativeForm none

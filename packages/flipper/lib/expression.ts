@@ -2,7 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { keys } from "@blazetrails/ruby-compat/hash";
 import { include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbObjMethod } from "@blazetrails/ruby-compat/method";
+import { rbCheckArity, rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import {
   isPlainHash,
@@ -90,11 +90,15 @@ export class Expression {
     this.args = args;
   }
 
-  /** @missingRailsCall map — PERMANENT */
+  /**
+   * @missingRailsCall map — PERMANENT
+   * @inventedArm rbCheckArity — PERMANENT
+   */
   async evaluate(context: object = {}): Promise<unknown> {
     const args: unknown[] = [];
     for (const arg of this.args) args.push(await arg.evaluate(context));
     if (this.isCallWithContext()) {
+      rbCheckArity(this.function.call, args.length, true);
       return this.function.call(...args, { context });
     } else {
       return this.function.call(...args);

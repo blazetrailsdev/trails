@@ -195,6 +195,8 @@ describe("rb_const_get", () => {
       expect(constGet(Sub, "Inherited")).toBe(1);
       expect(() => constGet(Sub, "Inherited", false)).toThrow(NameError);
       expect(() => constGet(Sub, "NameError", false)).toThrow(NameError);
+      expect(constGet(Sub, "::NameError", false)).toBe(NameError);
+      expect(constGet(Object, "NameError", false)).toBe(NameError);
     });
 
     it("raises for an invalid name on every read", () => {

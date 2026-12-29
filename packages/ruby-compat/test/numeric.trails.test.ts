@@ -16,6 +16,7 @@ import {
   fixMod,
   isFinite,
   isNan,
+  isReal,
   numStep,
   numericAbs,
   numericDiv,
@@ -520,5 +521,15 @@ describe("Complex and BigDecimal operands", () => {
     );
     expect(new Complex(5.5, new Rational(0, 1)).toR().toString()).toBe("11/2");
     expect(() => new Complex(1, rbDbl2num(0)).toR()).toThrow("can't convert 1+0.0i into Rational");
+  });
+});
+
+describe("isReal", () => {
+  it("answers true for every Numeric but a Complex, and raises for anything else", () => {
+    for (const value of [1, 1.5, 2n, new Number(1), new BigDecimal("1"), new Rational(1, 2)]) {
+      expect(isReal(value)).toBe(true);
+    }
+    expect(isReal(new Complex(1, 0))).toBe(false);
+    expect(() => isReal("1")).toThrow(NoMethodError);
   });
 });

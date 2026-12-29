@@ -115,8 +115,18 @@ describe("Expression", () => {
       Flipper.Expressions.PercentageOfActors.call("x", 35.32, { context: { featureName: "b" } }),
     );
     expect(await build({ String: { Number: "1" } }).evaluate(context)).toBe("1");
-    for (const name of ["Property", "FeatureEnabled", "PercentageOfActors", "String"]) {
-      await expect(build({ [name]: [] }).evaluate(context)).rejects.toThrow(ArgumentError);
+    const missing = { Property: "missing" };
+    for (const [object, message] of [
+      [{ Property: [] }, "(given 0, expected 1; required keyword: context)"],
+      [{ Property: ["a", missing] }, "(given 2, expected 1; required keyword: context)"],
+      [{ FeatureEnabled: ["a", missing] }, "(given 2, expected 1; required keyword: context)"],
+      [{ PercentageOfActors: ["a"] }, "(given 1, expected 2)"],
+      [{ PercentageOfActors: ["a", 1, missing] }, "(given 3, expected 2)"],
+      [{ String: ["a", missing] }, "(given 2, expected 1)"],
+    ] as const) {
+      await expect(build(object).evaluate(context)).rejects.toThrow(
+        new ArgumentError(`wrong number of arguments ${message}`),
+      );
     }
   });
 

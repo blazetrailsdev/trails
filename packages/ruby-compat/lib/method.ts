@@ -492,16 +492,32 @@ export function rbIseqParameters(
  * dropped), so a caller whose Ruby body rescues that `ArgumentError` checks
  * the body's parameter list before sending. `raise_argument_error` (`:777`)
  * takes the backtrace at the call, so the error's begins at this function's
- * caller.
+ * caller. A caller that also passes keywords sets `keywords` and counts its
+ * positional arguments alone, as `given_argc` does (`:530`), and the message
+ * then names the required ones.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function rbCheckArity(method: (...args: never[]) => unknown, argc: number): void {
-  const [min, max] = rbIseqMinMaxArity(method);
+export function rbCheckArity(
+  method: (...args: never[]) => unknown,
+  argc: number,
+  keywords = false,
+): void {
+  let [min, max] = rbIseqMinMaxArity(method);
+  const kw = keywords ? rbIseqParameters(method).filter(([type]) => type.startsWith(":key")) : [];
+  const required = kw.filter(([type]) => type === ":keyreq").map(([, name]) => name!.slice(1));
+  if (required.length > 0) min--;
+  if (kw.length > 0) max--;
   try {
     checkArity(argc, min, max);
   } catch (exc) {
+    if (required.length > 0) {
+      const { message } = exc as Error;
+      const plural = required.length === 1 ? "" : "s";
+      (exc as Error).message =
+        `${message.slice(0, -1)}; required keyword${plural}: ${required.join(", ")})`;
+    }
     (Error as { captureStackTrace?: (exc: object, fn: unknown) => void }).captureStackTrace?.(
       exc as object,
       rbCheckArity,

@@ -1,6 +1,5 @@
-import { Complex } from "@blazetrails/ruby-compat/complex";
 import { include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { toF } from "@blazetrails/ruby-compat/numeric";
+import { isReal, toF } from "@blazetrails/ruby-compat/numeric";
 import { rbCNumeric } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
@@ -28,9 +27,7 @@ export class Constant {
   hash(): number {
     return rbHash([
       this.constructor,
-      rbObjIsKindOf(this.value, rbCNumeric) && !(this.value instanceof Complex)
-        ? toF(this.value)
-        : this.value,
+      rbObjIsKindOf(this.value, rbCNumeric) && isReal(this.value) ? toF(this.value) : this.value,
     ]);
   }
 }

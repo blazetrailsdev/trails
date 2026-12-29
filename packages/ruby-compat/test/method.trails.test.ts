@@ -118,6 +118,20 @@ describe("rbCheckArity", () => {
     );
   });
 
+  it("counts positional arguments alone and names required keywords when keywords are passed", () => {
+    const required = (_a: unknown, { b }: { b?: unknown } = {}) => b;
+    expect(() => rbCheckArity(required, 1, true)).not.toThrow();
+    expect(() => rbCheckArity(required, 2, true)).toThrow(
+      "wrong number of arguments (given 2, expected 1; required keyword: b)",
+    );
+    const optional = (_a: unknown, _b: unknown, { c = 1 }: { c?: unknown } = {}) => c;
+    expect(() => rbCheckArity(optional, 2, true)).not.toThrow();
+    expect(() => rbCheckArity(optional, 3, true)).toThrow(
+      "wrong number of arguments (given 3, expected 2)",
+    );
+    expect(() => rbCheckArity((..._a: unknown[]) => 1, 7, true)).not.toThrow();
+  });
+
   it("counts a destructured parameter with defaults inside its pattern as required", () => {
     const min = rbIseqMinMaxArity;
     expect(min(({ a = 1 }: { a?: number }) => a)).toEqual([1, 1]);

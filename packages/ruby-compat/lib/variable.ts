@@ -351,7 +351,8 @@ const _constPaths = new Map<string, readonly string[]>();
  * leading `::` starts at `Object`, and a name that is not a constant path
  * raises `NameError`. The first segment is {@link rbConstGet}; each later one
  * is `rb_const_get_from`, which skips the top level. With `recur` false every
- * segment is `rb_const_get_at`, which reads the namespace's own table alone. A value that is not a
+ * segment is `rb_const_get_at`, which reads the namespace's own table alone,
+ * `TopLevel` for `Object`. A value that is not a
  * namespace raises `TypeError`. A class only a generated table holds is read
  * where the walk reaches it.
  *
@@ -394,7 +395,7 @@ export function constGet(mod: object, name: string, recur = true): unknown {
       c = generated;
       continue;
     }
-    c = recur ? rbConstGet(c, part, i > 0) : rbConstGet(c, part, true, false);
+    c = recur ? rbConstGet(c, part, i > 0) : rbConstGet(c, part, c !== Object, false);
   }
   return c;
 }
