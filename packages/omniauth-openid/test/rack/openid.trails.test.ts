@@ -173,6 +173,24 @@ describe("Rack::OpenID#call", () => {
       });
     },
   );
+
+  it.each(["GET", "POST"])("refuses a %s parameter that is not on return_to", async (method) => {
+    const store = new Memory();
+    const url = `http://example.org/extra-${method}`;
+    const query = await signedAssertion(store, url, `http://extra.example/${method}`);
+    const e =
+      method === "GET"
+        ? MockRequest.envFor(`${url}?${query}&extra=1`)
+        : MockRequest.envFor(url, { ":method": "POST", ":input": `${query}&extra=1` });
+    e["rack.session"] = {};
+
+    await new OpenID(async () => [200, {}, []], store).call(e);
+
+    expect(e[OpenID.RESPONSE]).toMatchObject({
+      status: "failure",
+      message: "Invalid return URL",
+    });
+  });
 });
 
 describe("Consumer#complete", () => {

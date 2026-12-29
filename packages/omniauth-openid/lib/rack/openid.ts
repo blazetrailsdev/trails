@@ -542,9 +542,9 @@ export class Consumer {
     const url = new URL(currentUrl);
     url.search = Utils.buildQuery(args);
     const returnUrl = new URL(currentUrl);
-    for (const key of new Set(returnUrl.searchParams.keys())) {
-      if (key.startsWith("openid.")) returnUrl.searchParams.delete(key);
-    }
+    returnUrl.search = Utils.buildQuery(
+      Object.fromEntries(Object.entries(query).filter(([key]) => !key.startsWith("openid."))),
+    );
     const rp = new openid.RelyingParty(returnUrl.toString(), null, false, false, []);
     return currentStore.run(
       this.store,
