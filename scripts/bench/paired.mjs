@@ -8,7 +8,7 @@ const METRICS = {
   cpu_us_per_req: { fail: env("MAX_CPU_PCT", 1.5) },
   alloc_bytes_per_req: { fail: env("MAX_ALLOC_PCT", chat ? 2 : 3) },
   p95_ms: { warn: env("WARN_P95_PCT", chat ? 5 : 15) },
-  p99_ms: { warn: env("WARN_P99_PCT", 15) },
+  p99_ms: chat ? {} : { warn: env("WARN_P99_PCT", 15) },
   peak_rss_bytes: { warn: env("WARN_RSS_PCT", 5) },
   rss_anon_bytes: { warn: env("WARN_RSS_PCT", 5) },
   req_per_s: {},
@@ -45,11 +45,16 @@ const backends = (record) =>
   record?.cable_backend && record.cache_backend
     ? `${record.cable_backend} and ${record.cache_backend}`
     : null;
-const swapped = [...rounds.values()]
-  .map((r) => ({ old: backends(r.old), new: backends(r.new) }))
-  .find((b) => b.old !== null && b.new !== null && b.old !== b.new);
-const reportOnly = chat && swapped !== undefined;
-if (reportOnly) result.backends = swapped;
+const differing = (read) =>
+  [...rounds.values()]
+    .map((r) => ({ old: read(r.old), new: read(r.new) }))
+    .find((b) => b.old !== null && b.new !== null && b.old !== b.new);
+const swapped = differing(backends);
+const apps = differing((record) => record?.app ?? null);
+const sides = apps ?? swapped;
+const reportOnly = chat && sides !== undefined;
+if (chat && swapped !== undefined) result.backends = swapped;
+if (chat && apps !== undefined) result.apps = apps;
 for (const [metric, limit] of Object.entries(METRICS)) {
   const diffs = [];
   for (const { old, new: cur } of rounds.values()) {
@@ -73,7 +78,7 @@ for (const [metric, limit] of Object.entries(METRICS)) {
   if (reportOnly) {
     if (mean > (limit.fail ?? limit.warn ?? Infinity))
       result.warned.push(
-        `${metric}: +${r(mean)}% is over its +${limit.fail ?? limit.warn}% limit, not gated: old runs ${swapped.old}, new runs ${swapped.new}`,
+        `${metric}: +${r(mean)}% is over its +${limit.fail ?? limit.warn}% limit, not gated: old runs ${sides.old}, new runs ${sides.new}`,
       );
     continue;
   }

@@ -188,8 +188,8 @@ signed by trails with `SECRET_KEY_BASE=dummy`, sign Rails in unchanged.
 - **Solid Queue**: `config/queue.yml` is `examples/chat`'s file.
 - **Gems**: `rails` is pinned to 8.1.4.1, solid_queue to 1.7.2, the version trails ports, and
   propshaft, importmap-rails, turbo-rails and surfguard to the revisions
-  upstream's lock had. Redis and Resque stay in the Gemfile, unused, because
-  `lib/tasks/resque.rake` and `config/initializers/resque.rb` load them.
+  upstream's lock had. Resque stays in the Gemfile, unused, because
+  `lib/tasks/resque.rake` and `config/initializers/resque.rb` load it.
 
 Campfire calls three Rails 8.2 APIs that 8.1.4.1 lacks, each found by booting
 the app; each is replaced with the code the trails port uses:
@@ -246,14 +246,16 @@ deviation was 3.5% per round and its limit +4%. To read a smaller change, run mo
 
 Limits that stay as they were: RSS +5% and memory per socket +10%, which these figures support, and
 the +2% on allocated bytes per request and +3% on live heap per socket, which come from the hosted
-runner's A/A below. The other limits are set again from the table. Redis's own CPU and memory are
+runner's A/A below. The other limits are set again from the table. `p99_ms` has no limit for chat:
+k6's summary export has no p99 unless asked for one, so it is never measured. Redis's own CPU and memory are
 reported and have no limit.
 
-**When the backends differ.** The limits compare an app with itself, so when the two sides'
-`cable_backend` or `cache_backend` differ, `paired.mjs` reports and does not gate: its output
-has `backends`, naming each side's, and a metric over its limit is a warning that names both. A
+**When the apps or the backends differ.** The limits compare an app with itself, so when one side
+is Rails, or the two sides' `cable_backend` or `cache_backend` differ, `paired.mjs` reports and
+does not gate: its output has `apps` or `backends`, naming each side's, and a metric over its
+limit is a warning that names both. A
 failed run, a crossed k6 threshold, a missing round or a gated metric that was not measured still
-fails. The limits apply again as soon as both sides run the same backends.
+fails. The limits apply when both sides run the same app on the same backends.
 
 **Releases.** `release-perf.yml`'s `chat-alloc` job runs on a GitHub runner for each
 `v*` tag, pairing it with the tag before: four alternating `PASS=alloc` runs,
@@ -305,8 +307,8 @@ rounds of each pass (plain at `VUS=2`, cable at 100 sockets):
 | cable | `memory_bytes_per_socket`   | 110, 118 KB | 300, 306 KB |
 | cable | `redis_cpu_us_per_delivery` | 600, 597 µs | 611, 599 µs |
 
-Each message to room 1 queues a job that publishes once for each of its up to 10,000 members with
-the room unread, so most of Redis's CPU is publishes and not the measured deliveries.
+Each message to room 1 queues a job that publishes once for each of its members, up to 10,000, who
+has the room unread or is connected to it, so most of Redis's CPU is publishes and not the measured deliveries.
 
 The figures of 2026-12-22, on Solid Cable and Solid Cache, are in RFC 0381's Changelog and are not
 comparable. The `chat-request-path-cost` RFC holds a story per hot site.
