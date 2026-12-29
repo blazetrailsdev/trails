@@ -2,7 +2,7 @@ import { Tags } from "../../namespaces.js";
 import { humanize, stringifyKeys } from "@blazetrails/activesupport";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
 
 import { Base } from "./base.js";
 import { Placeholderable } from "./placeholderable.js";
@@ -25,7 +25,7 @@ export class TextArea extends Base {
       const methodAndValue =
         tagValue === true
           ? this._methodName
-          : `${this._methodName}.${isSymbol ? tagValue.slice(1) : tagValue}`;
+          : `${this._methodName}.${isSymbol ? tagValue.slice(1) : rbObjAsString(tagValue)}`;
 
       placeholder ??= new Translator(this.object, this._objectName, methodAndValue, {
         scope: "helpers.placeholder",

@@ -313,6 +313,7 @@ export class Formatter {
 }
 
 function pairKey(k: string, v: unknown): string {
+  if (typeof v === "symbol") return `${JSON.stringify([k])}:${v.description}`;
   return JSON.stringify([k, v ?? null]);
 }
 

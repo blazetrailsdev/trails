@@ -81,10 +81,10 @@ export function fieldId(
     objectName = (objectName as { modelName: { singular: string } }).modelName.singular;
   }
 
-  let sanitizedObjectName = String(objectName ?? "").replace(/\]\[|[^-a-zA-Z0-9:.]/g, "_");
+  let sanitizedObjectName = rbObjAsString(objectName).replace(/\]\[|[^-a-zA-Z0-9:.]/g, "_");
   if (sanitizedObjectName.endsWith("_")) sanitizedObjectName = sanitizedObjectName.slice(0, -1);
 
-  let sanitizedMethodName = String(methodName ?? "");
+  let sanitizedMethodName = rbObjAsString(methodName);
   if (sanitizedMethodName.endsWith("?")) sanitizedMethodName = sanitizedMethodName.slice(0, -1);
 
   return [
@@ -192,7 +192,7 @@ export function labelTag(
     "label",
     contentOrOptions != null && contentOrOptions !== false
       ? contentOrOptions
-      : humanize(String(name ?? "")),
+      : humanize(rbObjAsString(name)),
     options,
     undefined,
     block,
@@ -437,7 +437,7 @@ export function textareaTag(
   return contentTag.call(
     this,
     "textarea",
-    htmlSafe(String(content ?? "")),
+    htmlSafe(rbObjAsString(content)),
     Object.assign({ name: name, id: sanitizeToId(name) }, options),
   );
 }
@@ -535,7 +535,7 @@ export async function extraTagsForForm(
   htmlOptions: Record<string, unknown>,
 ): Promise<SafeBuffer | string> {
   const authenticityToken = hashDelete(htmlOptions, "authenticityToken");
-  const method = String(hashDelete(htmlOptions, "method") ?? "").toLowerCase();
+  const method = rbObjAsString(hashDelete(htmlOptions, "method")).toLowerCase();
 
   let methodTagValue: SafeBuffer | string;
   switch (method) {
@@ -595,7 +595,7 @@ export async function formTagWithBody(
 
 /** @internal */
 export function sanitizeToId(name: unknown): string {
-  return String(name ?? "")
+  return rbObjAsString(name)
     .replaceAll("]", "")
     .replace(/[^-a-zA-Z0-9:.]/g, "_");
 }

@@ -212,7 +212,7 @@ export class Parameters<T extends object = Record<string, unknown>> {
     loggingContext: Record<string, unknown> = {},
   ) {
     eachKey(parameters, (key: unknown) => {
-      if (!(typeof key === "string")) {
+      if (!(typeof key === "string" || typeof key === "symbol")) {
         throw new InvalidParameterKey(
           `all keys must be Strings or Symbols, got: ${rbObjClassname(key)}`,
         );

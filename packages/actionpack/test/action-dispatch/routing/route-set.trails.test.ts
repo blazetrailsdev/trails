@@ -36,6 +36,18 @@ describe("ActionDispatch::Routing::RouteSet generation", () => {
     expect(routes.generate("feed", { format: "xml" }).path(null)).toBe("/feed.xml");
   });
 
+  it("tells routes apart by a Symbol, String or nil default", () => {
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.get("/x", { to: "a#b", kind: Symbol.for("x") });
+      this.get("/y", { to: "a#b", kind: Symbol.for("y") });
+      this.get("/text", { to: "a#b", kind: "y" });
+    });
+    const path = (kind: unknown) =>
+      routes.generate(null, { controller: "a", action: "b", kind }).path(null);
+    expect([Symbol.for("x"), Symbol.for("y"), "y"].map(path)).toEqual(["/x", "/y", "/text"]);
+  });
+
   it("never trims a required part that restates the route default", () => {
     const routes = new RouteSet();
     routes.draw(function () {
@@ -54,7 +66,7 @@ describe("ActionDispatch::Routing::RouteSet generation", () => {
     ) as Record<string, unknown>;
     const generate = vi.spyOn(routes, "generate");
     expect(() => routes.urlFor(options)).toThrow(UrlGenerationError);
-    const pathOptions = generate.mock.calls[0]![1] as Record<string, unknown>;
+    const pathOptions = generate.mock.calls[0][1];
     expect(Object.hasOwn(pathOptions, "__proto__")).toBe(true);
     expect(Object.getPrototypeOf(pathOptions)).toBe(Object.prototype);
   });

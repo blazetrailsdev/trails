@@ -2,7 +2,12 @@ import { Time } from "@blazetrails/date";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { defineModule } from "@blazetrails/ruby-compat/include";
-import { isPlainHash, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import {
+  isPlainHash,
+  rbModName,
+  rbObjRespondTo,
+  rbObjAsString,
+} from "@blazetrails/ruby-compat/object";
 import type { XmlBase } from "@blazetrails/builder";
 
 type Block<T> = (builder: T) => unknown;
@@ -134,10 +139,7 @@ export class AtomBuilder {
   private isXhtmlBlock(method: string, arguments_: unknown[]): boolean | undefined {
     if (AtomBuilder.XHTML_TAG_NAMES.has(method)) {
       const last = arguments_.at(-1) as { type?: unknown };
-      return (
-        isPlainHash(last) &&
-        (typeof last.type === "symbol" ? last.type.description : String(last.type)) === "xhtml"
-      );
+      return isPlainHash(last) && rbObjAsString(last.type) === "xhtml";
     }
     return undefined;
   }

@@ -15,7 +15,7 @@ import { OutputBuffer } from "../buffers.js";
 
 export function raw(stringish: unknown): SafeBuffer {
   if (stringish instanceof OutputBuffer) return htmlSafe(stringish.toStr());
-  return htmlSafe(String(stringish ?? ""));
+  return htmlSafe(rbObjAsString(stringish));
 }
 
 export function safeJoin(

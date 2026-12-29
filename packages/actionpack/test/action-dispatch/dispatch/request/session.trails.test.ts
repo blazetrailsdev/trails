@@ -1,3 +1,4 @@
+import { CookieJar } from "../../../../lib/action-dispatch/middleware/cookies.js";
 import { FlashHash } from "../../../../lib/action-dispatch/middleware/flash.js";
 import { Request } from "../../../../lib/action-dispatch/http/request.js";
 import { describe, it, expect, vi } from "vitest";
@@ -175,7 +176,7 @@ describe("Session and FlashHash with a Symbol key", () => {
     );
     const user = Symbol.for("user") as never;
     expect(await session.get(user)).toBe("ann");
-    await session.set(Symbol.for("cart") as never, 2);
+    await session.set(Symbol.for("cart"), 2);
     expect(await session.get("cart")).toBe(2);
     expect(await session.hasKey(user)).toBe(true);
     await session.delete(user);
@@ -192,6 +193,20 @@ describe("Session and FlashHash with a Symbol key", () => {
     expect(flash.get("alert")).toBe("No");
     flash.delete(notice);
     expect(flash.isKey("notice")).toBe(false);
+  });
+});
+
+describe("CookieJar with a Symbol name", () => {
+  it("reads, writes and deletes by its name", () => {
+    const jar = CookieJar.build(makeReq() as never, { user: "ann" });
+    const user = Symbol.for("user") as never;
+    expect(jar.get(user)).toBe("ann");
+    expect(jar.delete(user)).toBe("ann");
+    expect(jar.isDeleted(user, { path: "/" })).toBe(jar.isDeleted("user", { path: "/" }));
+    expect(jar.isKey("user")).toBe(false);
+    const theme = Symbol.for("theme") as never;
+    jar.set(theme, "dark");
+    expect([jar.get("theme"), jar.get(theme), jar.isKey(theme)]).toEqual(["dark", "dark", true]);
   });
 });
 

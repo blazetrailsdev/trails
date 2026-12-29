@@ -28,6 +28,7 @@ import {
   rbModDefineMethod,
   rtest,
   toSym,
+  rbObjAsString,
 } from "@blazetrails/ruby-compat/object";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { numStep } from "@blazetrails/ruby-compat/numeric";
@@ -604,7 +605,7 @@ export class DateTimeSelector {
     );
     if (forbiddenElements.length > 0) {
       throw new StandardError(
-        `${String(this._options.locale ?? "")}.date.order only accepts :year, :month and :day`,
+        `${rbObjAsString(this._options.locale)}.date.order only accepts :year, :month and :day`,
       );
     }
 
@@ -766,7 +767,7 @@ export class DateTimeSelector {
     let prefix = isRubyTruthy(this._options.prefix)
       ? (this._options.prefix as string)
       : DateTimeSelector.DEFAULT_PREFIX;
-    if (Object.hasOwn(this._options, "index")) prefix += `[${String(this._options.index)}]`;
+    if (Object.hasOwn(this._options, "index")) prefix += `[${rbObjAsString(this._options.index)}]`;
 
     let fieldName = isRubyTruthy(this._options.fieldName)
       ? (this._options.fieldName as string)
@@ -783,7 +784,8 @@ export class DateTimeSelector {
     let id = this.inputNameFromType(type)
       .replace(/([[(])|(\]\[)/g, "_")
       .replace(/[\])]/g, "");
-    if (isRubyTruthy(this._options.namespace)) id = `${String(this._options.namespace)}_${id}`;
+    if (isRubyTruthy(this._options.namespace))
+      id = `${rbObjAsString(this._options.namespace)}_${id}`;
 
     return id;
   }
@@ -799,7 +801,7 @@ export class DateTimeSelector {
       let separator: unknown;
       if (type !== firstVisible) separator = this.separator(type as DateType);
       select =
-        String(separator ?? "") +
+        rbObjAsString(separator) +
         String(rbFSend(this, `select${type.charAt(0).toUpperCase()}${type.slice(1)}`) ?? "") +
         select;
     }

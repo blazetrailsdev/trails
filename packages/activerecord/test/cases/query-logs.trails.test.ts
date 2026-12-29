@@ -102,8 +102,9 @@ describe("SQLCommenter", () => {
   });
 });
 
-describe("SQLCommenter with a Symbol value", () => {
+describe("SQLCommenter and LegacyFormatter with a Symbol value", () => {
   it("writes its name", () => {
     expect(SQLCommenter.format("app", Symbol.for("shop") as never)).toBe("app='shop'");
+    expect(LegacyFormatter.format("app", Symbol.for("shop") as never)).toBe("app:shop");
   });
 });

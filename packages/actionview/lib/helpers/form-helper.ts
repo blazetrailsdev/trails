@@ -23,7 +23,7 @@ import {
 } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { block as rbBlock, Hash, fetch, hashDelete, slice } from "@blazetrails/ruby-compat/hash";
-import { rbFSend, rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbInspect, rbObjRespondTo, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import {
   classModule,
   include,
@@ -802,7 +802,7 @@ export class FormBuilder {
     if (Object.hasOwn(this.options, "index")) {
       index = this.options["index"];
     } else if (this._autoIndex !== undefined) {
-      objectName = String(objectName ?? "");
+      objectName = rbObjAsString(objectName);
       if (objectName.endsWith("[]")) objectName = objectName.slice(0, -2);
       index = this._autoIndex;
     }
@@ -934,7 +934,7 @@ export class FormBuilder {
     const formmethod = options["formmethod"];
     if (
       isPresent(formmethod) &&
-      !/post|get/i.test(String(formmethod)) &&
+      !/post|get/i.test(rbObjAsString(formmethod)) &&
       !Object.hasOwn(options, "name") &&
       !Object.hasOwn(options, "value")
     ) {

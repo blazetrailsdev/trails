@@ -9,7 +9,7 @@ export interface QueryLogsFormatter {
 
 export class LegacyFormatter {
   static format(key: string, value: TagValue): string {
-    return `${key}:${value}`;
+    return `${key}:${rbObjAsString(value)}`;
   }
   static join(pairs: string[]): string {
     return pairs.join(",");

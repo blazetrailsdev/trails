@@ -2,13 +2,15 @@
 import { describe, it, expect } from "vitest";
 import { CodeGenerator } from "@blazetrails/activesupport";
 import {
+  contentTag,
   tag as _tag,
+  tokenList,
   TagBuilder,
   tagBuilder as _tagBuilder,
 } from "../../lib/helpers/tag-helper.js";
 import { safeJoin, toSentence } from "../../lib/helpers/output-safety-helper.js";
 import { Base } from "../../lib/base.js";
-import { submitTag as _submitTag } from "../../lib/helpers/form-tag-helper.js";
+import { sanitizeToId, submitTag as _submitTag } from "../../lib/helpers/form-tag-helper.js";
 import { Hash, rbObjRespondTo } from "@blazetrails/ruby-compat";
 
 const view = new (Base.withEmptyTemplateCache())(null, {}, null);
@@ -139,8 +141,33 @@ describe("a Symbol in a tag attribute", () => {
     const kind = Symbol.for("big");
     const options = { kind, aria: { live: kind }, data: new Hash().set(kind, 1) };
     const html = '<br kind="big" aria-live="big" data-big="1" />';
-    expect(tag("br", options as never).toString()).toBe(html);
-    expect(tag("br", options as never, false, false).toString()).toBe(html);
-    expect(submitTag(kind as never).toString()).toContain('data-disable-with="big"');
+    expect(tag("br", options).toString()).toBe(html);
+    expect(tag("br", options, false, false).toString()).toBe(html);
+    expect(submitTag(kind).toString()).toContain('data-disable-with="big"');
+  });
+
+  it("is written by its name as a data value, a token and content", () => {
+    const a = Symbol.for("a");
+    const br = (options: unknown, escape = true) =>
+      tag("br", options as never, false, escape).toString();
+    expect(br({ data: { kind: a } })).toBe('<br data-kind="a" />');
+    expect(br({ class: [a, "b"] })).toBe('<br class="a b" />');
+    expect(br({ class: [a, "b"], rel: [a, "b"] }, false)).toBe('<br class="a b" rel="a b" />');
+    expect(tokenList(a, "b").toString()).toBe("a b");
+    for (const escape of [true, false]) {
+      expect(contentTag.call(view, "p", a, null, escape).toString()).toBe("<p>a</p>");
+    }
+    expect(safeJoin([a, "b"], " ").toString()).toBe("a b");
+  });
+
+  it("names a boolean, data or aria attribute", () => {
+    const options = new Hash()
+      .set(Symbol.for("disabled"), true)
+      .set(Symbol.for("data"), { a: 1 })
+      .set(Symbol.for("aria"), { label: "x" });
+    expect(tag("br", options).toString()).toBe(
+      '<br disabled="disabled" data-a="1" aria-label="x" />',
+    );
+    expect(sanitizeToId(Symbol.for("x"))).toBe("x");
   });
 });

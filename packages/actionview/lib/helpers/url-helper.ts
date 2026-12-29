@@ -416,11 +416,11 @@ export function isLinkToRemoteOptions(options: unknown): unknown {
 
 /** @internal */
 export function addMethodToAttributesBang(htmlOptions: HtmlOptions, method: unknown): unknown {
-  if (isMethodNotGetMethod(method) && !String(htmlOptions["rel"] ?? "").includes("nofollow")) {
+  if (isMethodNotGetMethod(method) && !rbObjAsString(htmlOptions["rel"]).includes("nofollow")) {
     if (isBlank(htmlOptions["rel"])) {
       htmlOptions["rel"] = "nofollow";
     } else {
-      htmlOptions["rel"] = `${String(htmlOptions["rel"])} nofollow`;
+      htmlOptions["rel"] = `${rbObjAsString(htmlOptions["rel"])} nofollow`;
     }
   }
   return (htmlOptions["data-method"] = method);
@@ -449,7 +449,10 @@ const STRINGIFIED_COMMON_METHODS: Readonly<Record<string, string>> = Object.free
 /** @internal */
 export function isMethodNotGetMethod(method: unknown): boolean {
   if (!rtest(method)) return false;
-  return (STRINGIFIED_COMMON_METHODS[String(method)] ?? String(method).toLowerCase()) !== "get";
+  return (
+    (STRINGIFIED_COMMON_METHODS[rbObjAsString(method)] ?? rbObjAsString(method).toLowerCase()) !==
+    "get"
+  );
 }
 
 /** @internal */
@@ -471,7 +474,7 @@ export async function tokenTag(
         : token;
     const options: Record<string, unknown> = {
       type: "hidden",
-      name: String(this.requestForgeryProtectionToken),
+      name: rbObjAsString(this.requestForgeryProtectionToken),
       value: token,
     };
     if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
@@ -486,7 +489,7 @@ export function methodTag(this: TagHelperHost, method: unknown): SafeBuffer {
   const options: Record<string, unknown> = {
     type: "hidden",
     name: "_method",
-    value: String(method),
+    value: rbObjAsString(method),
   };
   if (!ActionView.Base.removeHiddenFieldAutocomplete) options.autocomplete = "off";
   return tag.call(this, "input", options) as SafeBuffer;

@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import {
   I18n,
   SafeBuffer,
@@ -51,7 +52,7 @@ export function truncate(
       extra instanceof SafeBuffer && extra.htmlSafe
         ? extra.toString()
         : htmlEscape(
-            extra instanceof SafeBuffer ? extra.toString() : String(extra ?? ""),
+            extra instanceof SafeBuffer ? extra.toString() : rbObjAsString(extra),
           ).toString();
     content = htmlSafe(content.toString() + extraStr);
   }
@@ -68,10 +69,10 @@ export function pluralize(
   count: number | string | null | undefined,
   singular: string,
   pluralArg: string | null = null,
-  { plural = pluralArg, locale = String(I18n.locale()) }: PluralizeOptions = {},
+  { plural = pluralArg, locale = rbObjAsString(I18n.locale()) }: PluralizeOptions = {},
 ): string {
   const word =
-    count === 1 || /^1(\.0+)?$/.test(String(count ?? ""))
+    count === 1 || /^1(\.0+)?$/.test(rbObjAsString(count))
       ? singular
       : (plural ?? inflectorPluralize(singular, locale));
 
@@ -90,13 +91,14 @@ export function highlight(
   options: HighlightOptions = {},
   block?: (match: string) => string,
 ): SafeBuffer {
-  if (options.sanitize !== false) text = sanitize.call(this, text == null ? text : String(text));
+  if (options.sanitize !== false)
+    text = sanitize.call(this, text == null ? text : rbObjAsString(text));
 
   if (isBlank(text) || isBlank(phrases)) {
-    return htmlSafe(text == null ? "" : String(text));
+    return htmlSafe(rbObjAsString(text));
   }
   const patterns = (Array.isArray(phrases) ? phrases : [phrases!]).map((phrase) =>
-    phrase instanceof RegExp ? rbRegToS(phrase) : regexpEscape(String(phrase)),
+    phrase instanceof RegExp ? rbRegToS(phrase) : regexpEscape(rbObjAsString(phrase)),
   );
   const pattern = `(${patterns.join("|")})`;
   const patternAfterTag = `(?!^)${pattern}`;
@@ -107,7 +109,7 @@ export function highlight(
       : "<mark>\\1</mark>";
 
   return htmlSafe(
-    (String(text).match(/<[^>]*|[^<]+/g) ?? [])
+    (rbObjAsString(text).match(/<[^>]*|[^<]+/g) ?? [])
       .map((segment, index) => {
         if (!segment.startsWith("<")) {
           const segmentPattern = new RegExp(index > 0 ? patternAfterTag : pattern, "gi");
@@ -145,7 +147,8 @@ export function excerpt(
   if (text == null || phrase == null) return null;
 
   const separator = options.separator ?? "";
-  const regex = phrase instanceof RegExp ? phrase : new RegExp(regexpEscape(String(phrase)), "i");
+  const regex =
+    phrase instanceof RegExp ? phrase : new RegExp(regexpEscape(rbObjAsString(phrase)), "i");
 
   const match = text.match(regex);
   if (!match) return null;
@@ -243,11 +246,9 @@ export function simpleFormat(
   const wrapperTag = options.wrapperTag ?? "p";
 
   if (options.sanitize !== false) {
-    text = sanitize
-      .call(this, text == null ? "" : String(text), options.sanitizeOptions ?? {})!
-      .toString();
+    text = sanitize.call(this, rbObjAsString(text), options.sanitizeOptions ?? {})!.toString();
   } else {
-    text = text == null ? "" : String(text);
+    text = rbObjAsString(text);
   }
 
   const paragraphs = splitParagraphs(text);
@@ -292,7 +293,7 @@ export class Cycle {
   }
 
   toString(): string {
-    const value = String(this.values[this._index] ?? "");
+    const value = rbObjAsString(this.values[this._index]);
     this._index = this._nextIndex();
     return value;
   }

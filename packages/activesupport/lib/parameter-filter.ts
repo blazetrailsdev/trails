@@ -1,3 +1,4 @@
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { HashWithIndifferentAccess } from "./hash-with-indifferent-access.js";
 import { regexpEscapeUnicode, regexpEscape } from "@blazetrails/ruby-compat/regexp";
 
@@ -35,7 +36,7 @@ export class ParameterFilter {
         });
       } else {
         patterns.push({
-          source: `(?i:${regexpEscapeUnicode(regexpEscape(String(filter)))})`,
+          source: `(?i:${regexpEscapeUnicode(regexpEscape(rbObjAsString(filter)))})`,
           unicode: false,
           unicodeSets: false,
         });
@@ -103,7 +104,7 @@ export class ParameterFilter {
           this.regexps.push(item);
         }
       } else {
-        const s = regexpEscape(String(item));
+        const s = regexpEscape(rbObjAsString(item));
         if (s.includes("\\.")) {
           (deepStrings ??= []).push(s);
         } else {
@@ -149,10 +150,10 @@ export class ParameterFilter {
   ): unknown {
     let fullKey: string | undefined;
     if (this.deepRegexps) {
-      fullKey = fullParentKey != null ? `${fullParentKey}.${key}` : String(key);
+      fullKey = fullParentKey != null ? `${fullParentKey}.${key}` : rbObjAsString(key);
     }
 
-    if (this.regexps.some((r) => r.test(String(key)))) {
+    if (this.regexps.some((r) => r.test(rbObjAsString(key)))) {
       value = this.mask;
     } else if (this.deepRegexps?.some((r) => r.test(fullKey!))) {
       value = this.mask;

@@ -1,4 +1,4 @@
-import { toH } from "@blazetrails/ruby-compat/array";
+import { toH, aryJoin } from "@blazetrails/ruby-compat/array";
 import {
   SafeBuffer,
   htmlSafe,
@@ -118,7 +118,7 @@ export function buildTagValues(...args: unknown[]): Array<string | SafeBuffer> {
       tagValues.push(...buildTagValues(...tagValue));
     } else {
       if (isPresent(tagValue)) {
-        tagValues.push(tagValue instanceof SafeBuffer ? tagValue : String(tagValue));
+        tagValues.push(tagValue instanceof SafeBuffer ? tagValue : rbObjAsString(tagValue));
       }
     }
   }
@@ -229,7 +229,7 @@ export function tokenList(...args: unknown[]): SafeBuffer {
 export const classNames = tokenList;
 
 export function cdataSection(content: unknown): SafeBuffer {
-  const str = String(content ?? "");
+  const str = rbObjAsString(content);
   const splitted = str.replace(/\]\]>/g, "]]]]><![CDATA[>");
   return htmlSafe(`<![CDATA[${splitted}]]>`);
 }
@@ -617,7 +617,7 @@ export class TagBuilder {
       content = unwrappedHtmlEscape(content);
     }
     return htmlSafe(
-      `<${name}${tagOptions ?? ""}>${PRE_CONTENT_STRINGS[name] ?? ""}${content ?? ""}</${name}>`,
+      `<${name}${tagOptions ?? ""}>${PRE_CONTENT_STRINGS[name] ?? ""}${rbObjAsString(content)}</${name}>`,
     );
   }
 
@@ -636,7 +636,7 @@ export class TagBuilder {
         const name = rbObjAsString(key);
         if (isBlank(name)) return;
 
-        const type = TAG_TYPES[key];
+        const type = TAG_TYPES[name];
         if (type === "data" && (isPlainObject(value) || value instanceof Hash)) {
           eachPair(value, (k: string, v: unknown) => {
             if (isBlank(k) || isNil(v)) return;
@@ -727,15 +727,15 @@ export class TagBuilder {
             value as unknown[],
             " ",
           )
-        : (value as unknown[]).join(" ");
+        : aryJoin(value as unknown[], " ");
     } else if (value instanceof RegExp) {
       value = escape ? unwrappedHtmlEscape(value.source) : value.source;
     } else {
       value = escape ? unwrappedHtmlEscape(value) : rbObjAsString(value);
     }
-    if (String(value).includes('"')) value = String(value).replaceAll('"', "&quot;");
+    if (rbObjAsString(value).includes('"')) value = rbObjAsString(value).replaceAll('"', "&quot;");
 
-    return `${key}="${String(value)}"`;
+    return `${key}="${rbObjAsString(value)}"`;
   }
 
   /** @internal */
@@ -745,6 +745,7 @@ export class TagBuilder {
     key = `${prefix}-${dasherize(key)}`;
     if (!(
       typeof value === "string" ||
+      typeof value === "symbol" ||
       value instanceof SafeBuffer ||
       value instanceof BigDecimal
     )) {

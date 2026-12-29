@@ -3,7 +3,7 @@ import { presence } from "./core-ext/object/blank.js";
 import { isPlainObject } from "./hash-utils.js";
 import { fetch, Hash } from "@blazetrails/ruby-compat/hash";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { rbObjClassname, rbModName } from "@blazetrails/ruby-compat/object";
+import { rbObjClassname, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
 export class OrderedOptions {
@@ -24,12 +24,12 @@ export class OrderedOptions {
   }
 
   set(key: string, value: unknown): this {
-    this.data.set(`:${String(key)}`, value);
+    this.data.set(`:${rbObjAsString(key)}`, value);
     return this;
   }
 
   get(key: string): unknown {
-    return this._get(String(key));
+    return this._get(rbObjAsString(key));
   }
 
   /**
@@ -46,7 +46,7 @@ export class OrderedOptions {
    * `rb_hash_aref` arm.
    */
   dig(key: string, ...identifiers: (string | number | symbol)[]): unknown {
-    let obj: unknown = this.get(String(key));
+    let obj: unknown = this.get(rbObjAsString(key));
     for (let i = 0; i < identifiers.length; i++) {
       const identifier = identifiers[i];
       if (obj == null) return undefined;
@@ -88,7 +88,7 @@ export class OrderedOptions {
    * in its Symbol form and a miss inspects as `:name`.
    */
   fetch(key: string, ...rest: [] | [unknown]): unknown {
-    return fetch(this.data, `:${String(key)}`, ...rest);
+    return fetch(this.data, `:${rbObjAsString(key)}`, ...rest);
   }
 
   respondToMissing(name: string, includePrivate: boolean): boolean {
@@ -123,8 +123,8 @@ export class OrderedOptions {
   }
 
   delete(key: string): unknown {
-    const value = this.data.get(`:${String(key)}`);
-    this.data.delete(`:${String(key)}`);
+    const value = this.data.get(`:${rbObjAsString(key)}`);
+    this.data.delete(`:${rbObjAsString(key)}`);
     return value ?? null;
   }
 

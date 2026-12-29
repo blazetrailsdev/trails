@@ -89,6 +89,14 @@ describe("ParameterFilter (trails)", () => {
     expect(filter.filterParam("foo", obj)).toBe(obj);
   });
 
+  it("takes a Symbol filter by its name", () => {
+    const filter = new ParameterFilter([Symbol.for("secret")] as never);
+    expect(filter.filter({ secret: "hidden", name: "alice" })).toEqual({
+      secret: "[FILTERED]",
+      name: "alice",
+    });
+  });
+
   it("filters null-prototype objects", () => {
     const filter = new ParameterFilter(["secret"]);
     const params = Object.assign(Object.create(null), { secret: "hidden", name: "alice" });

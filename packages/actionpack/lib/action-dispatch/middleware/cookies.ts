@@ -206,7 +206,7 @@ export class CookieJar implements Iterable<[string, string | null]> {
   }
 
   get(key: string): string | null | undefined {
-    return this._cookies.get(key);
+    return this._cookies.get(rbObjAsString(key));
   }
 
   fetch(name: string, ...args: [] | [unknown] | [Block<unknown>]): unknown {
@@ -256,10 +256,10 @@ export class CookieJar implements Iterable<[string, string | null]> {
     this.handleOptions(options as SetCookieOptions);
     this._upgradedCookies.delete(rbObjAsString(name));
 
-    if (this._cookies.get(name) !== value || (options as SetCookieOptions).expires) {
-      this._cookies.set(name, value);
-      this._setCookies.set(name, options as SetCookieOptions);
-      this._deletedCookies.delete(name);
+    if (this._cookies.get(rbObjAsString(name)) !== value || (options as SetCookieOptions).expires) {
+      this._cookies.set(rbObjAsString(name), value);
+      this._setCookies.set(rbObjAsString(name), options as SetCookieOptions);
+      this._deletedCookies.delete(rbObjAsString(name));
     }
 
     return value;
@@ -312,19 +312,19 @@ export class CookieJar implements Iterable<[string, string | null]> {
   }
 
   delete(name: string, options: Partial<SetCookieOptions> = {}): string | null | undefined {
-    if (!this._cookies.has(name)) return undefined;
+    if (!this._cookies.has(rbObjAsString(name))) return undefined;
 
     this.handleOptions(options);
 
-    const value = this._cookies.get(name);
-    this._cookies.delete(name);
-    this._deletedCookies.set(name, options);
+    const value = this._cookies.get(rbObjAsString(name));
+    this._cookies.delete(rbObjAsString(name));
+    this._deletedCookies.set(rbObjAsString(name), options);
     return value;
   }
 
   isDeleted(name: string, options: Partial<SetCookieOptions> = {}): boolean {
     this.handleOptions(options);
-    return hashEqual(this._deletedCookies.get(name), options);
+    return hashEqual(this._deletedCookies.get(rbObjAsString(name)), options);
   }
 
   clear(options: Partial<SetCookieOptions> = {}): void {
@@ -416,7 +416,7 @@ export class AbstractCookieJar {
   get(name: string): unknown {
     const data = this.parentJar.get(name);
     if (data != null) {
-      const result = this.parse(name, data, `cookie.${name}`);
+      const result = this.parse(name, data, `cookie.${rbObjAsString(name)}`);
 
       if (result == null) {
         return this.parse(name, data);
@@ -458,7 +458,8 @@ export class AbstractCookieJar {
   /** @internal */
   protected cookieMetadata(name: string, options: SerializedSetOptions): MetadataOptions {
     const metadata = this.expiryOptions(options);
-    if (useCookiesWithMetadata.call(this.request)) metadata.purpose = `cookie.${name}`;
+    if (useCookiesWithMetadata.call(this.request))
+      metadata.purpose = `cookie.${rbObjAsString(name)}`;
     return metadata;
   }
 

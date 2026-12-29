@@ -2,7 +2,7 @@ import "../constants.image-magick.generated.js";
 import { isPresent, squish } from "@blazetrails/activesupport";
 import type { ChainableHost, ImageProcessing as Namespace } from "@blazetrails/image-processing";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { isPlainHash } from "@blazetrails/ruby-compat/object";
+import { isPlainHash, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { ActiveStorage, Transformers } from "../active-storage.js";
 import {
   ImageProcessingTransformer,
@@ -33,7 +33,7 @@ export class ImageMagick extends ImageProcessingTransformer {
     }
 
     if (isPresent(argument)) {
-      if (typeof argument === "string") {
+      if (typeof argument === "string" || typeof argument === "symbol") {
         this.validateArgString(argument);
       } else if (Array.isArray(argument)) {
         this.validateArgArray(argument);
@@ -46,10 +46,10 @@ export class ImageMagick extends ImageProcessingTransformer {
   }
 
   /** @internal */
-  private validateArgString(argument: string): void {
+  private validateArgString(argument: unknown): void {
     const unsupportedArguments = (
       ActiveStorage.unsupportedImageProcessingArguments as string[]
-    ).some((badArg) => argument.toLowerCase().includes(badArg));
+    ).some((badArg) => rbObjAsString(argument).toLowerCase().includes(badArg));
 
     if (unsupportedArguments) throw new UnsupportedImageProcessingArgument();
   }
@@ -59,7 +59,7 @@ export class ImageMagick extends ImageProcessingTransformer {
     for (const arg of argument) {
       if (typeof arg === "number") {
         continue;
-      } else if (typeof arg === "string") {
+      } else if (typeof arg === "string" || typeof arg === "symbol") {
         this.validateArgString(arg);
       } else if (Array.isArray(arg)) {
         this.validateArgArray(arg);
@@ -73,11 +73,11 @@ export class ImageMagick extends ImageProcessingTransformer {
   private validateArgHash(argument: Record<string, unknown> | Hash<unknown, unknown>): void {
     const pairs = argument instanceof Hash ? argument.toA() : Object.entries(argument);
     for (const [key, value] of pairs) {
-      this.validateArgString(String(key));
+      this.validateArgString(key);
 
       if (typeof value === "number") {
         continue;
-      } else if (typeof value === "string") {
+      } else if (typeof value === "string" || typeof value === "symbol") {
         this.validateArgString(value);
       } else if (Array.isArray(value)) {
         this.validateArgArray(value);
