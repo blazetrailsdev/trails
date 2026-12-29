@@ -72,9 +72,14 @@ const CORE_CLASSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The spelling of each method Ruby calls itself that `@blazetrails/ruby-compat` calls in
- * its place, private or not, so no source need read it. A repository that installs
- * ruby-compat does not scan it. Not `HOOK_DEFINITION_NAMES`, which has no `initialize_copy` family and holds
+ * The hooks and conversions Ruby calls itself, private or not, by the spelling
+ * `@blazetrails/ruby-compat` or JS calls in its place. No source need read one, and a
+ * repository that installs ruby-compat does not scan the reader it has. The conversions
+ * are those of `conv_method_names` (`vendor/ruby/v3.3.11/object.c:3059`), `to_path` and
+ * `coerce`, less `to_proc`, which nothing calls. Ruby also calls ordinary names
+ * (`size`, `close`, `message`): those are left out, as a dead port may hold one.
+ *
+ * Not `HOOK_DEFINITION_NAMES`, which has no `initialize_copy` family and holds
  * `included`, `extended` and `inherited`: those port as symbol-keyed members, and
  * nothing calls one of the plain name.
  */
@@ -83,7 +88,8 @@ const RUNTIME_CALLED: ReadonlySet<string> = new Set([
   ...["initializeCopy", "initializeDup", "initializeClone"],
   ...["marshalDump", "marshalLoad", "_dump", "_load"],
   ...["appendFeatures", "prependFeatures", "constMissing"],
-  ...["toAry", "toHash", "toPath", "toIo", "coerce"],
+  ...["toInt", "toAry", "toString", "toSym", "toHash", "toIo", "toA", "toI", "toF", "toR"],
+  ...["toPath", "coerce"],
 ]);
 
 /** An `_` is also trails' prefix for a private name: `_load` is a hook only as Ruby's `_load`. */

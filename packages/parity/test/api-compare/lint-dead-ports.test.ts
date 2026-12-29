@@ -323,8 +323,10 @@ describe("parity:api:dead, private methods", () => {
       ...{ marshal_dump: "marshalDump", marshal_load: "marshalLoad" },
       ...{ append_features: "appendFeatures", prepend_features: "prependFeatures" },
       ...{ to_ary: "toAry", to_hash: "toHash", to_path: "toPath", to_io: "toIo", coerce: "coerce" },
+      ...{ to_int: "toInt", to_s: "toString", to_sym: "toSym", to_a: "toA" },
+      ...{ to_i: "toI", to_f: "toF", to_r: "toR" },
     };
-    const rubyNames = [...Object.keys(hooks), "included"];
+    const rubyNames = [...Object.keys(hooks), "included", "to_proc"];
     const methods = rubyNames.map((name) => fixtureMethod({ name, ...at }));
     const ruby = pkgOf({ Pool: fixtureClass({ file: "pool.rb", instanceMethods: methods }) });
     const names = rubyNamesByTsFile(ruby, "activerecord").get("pool.ts")!;
@@ -338,7 +340,7 @@ describe("parity:api:dead, private methods", () => {
     const called = Object.values(hooks);
     expect(called.filter((name) => names.get(name)?.hidden !== true)).toEqual([]);
     expect(found(called)).toEqual([]);
-    expect(found(["isRespondToMissing", "included"])).toHaveLength(2);
+    expect(found(["isRespondToMissing", "included", "toProc"])).toHaveLength(3);
   });
 
   it("does not take a private load, spelled _load, for the hook", () => {
