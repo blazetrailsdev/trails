@@ -111,8 +111,8 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     };
     for (const fileName of modelFiles) program.getSourceFile(fileName)!.forEachChild(nested);
 
-    const usesStateMachines = [...modelFiles].some((fileName) =>
-      INHERITED_DECLARATION.test(program.getSourceFile(fileName)!.text),
+    const usesStateMachines = [...superKeys.keys()].some((key) =>
+      INHERITED_DECLARATION.test(program.getSourceFile(classKeyFile(key))?.text ?? ""),
     );
     return {
       modelRegistry,

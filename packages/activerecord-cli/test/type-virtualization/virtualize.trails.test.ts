@@ -600,7 +600,44 @@ describe("virtualize — deltas", () => {
       "post.ts",
       datetimes,
     );
-    expect(columnTypes(text).slice(-3)).toEqual([TWZ, TIME, TIME]);
+    expect(columnTypes(text)).toEqual([TWZ, TIME, TIME]);
+  });
+
+  test.each([
+    ["a getter", 'static get x() { return ["published_at"]; }'],
+    ["an assignment by class name", 'static { Post.x = ["published_at"]; }'],
+    ["an assignment after the class", '}\nPost.x = ["published_at"];\n{'],
+    [
+      "a read that changes nothing",
+      'static x = ["published_at"]; static { this.x.includes("a"); }',
+    ],
+    [
+      "a type-only redeclaration",
+      'declare static x: string[]; static { this.x = ["published_at"]; }',
+    ],
+  ])("skipTimeZoneConversionForAttributes reads %s", (_, member) => {
+    const src = `export class Post extends Base {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual([TWZ, TIME, TWZ]);
+  });
+
+  test.each([
+    ["Base past an abstract parent", "", 'static x = [...Base.x, "published_at"];'],
+    ["a parent marked skip", "/** @trails-typegen skip */\n", "static x = [...super.x];"],
+  ])("skipTimeZoneConversionForAttributes reads %s", (_, marker, member) => {
+    const src =
+      `${marker}export class ApplicationRecord extends Base {\n  ${marker && 'static x = ["published_at"];'}\n}\n` +
+      `export class Post extends ApplicationRecord {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual([TWZ, TIME, TWZ]);
   });
 
   test.each([
@@ -608,6 +645,14 @@ describe("virtualize — deltas", () => {
     ["a computed element", 'static x = ["published_at", column];'],
     ["a class outside the ancestors", "static x = [...Comment.x];"],
     ["an in-place change", 'static { this.x.push("published_at"); }'],
+    ["an in-place change by class name", 'static { Post.x.push("published_at"); }'],
+    ["an element assignment", 'static { this.x[0] = "published_at"; }'],
+    ["a conditional assignment", 'static { if (flag) { this.x = ["published_at"]; } }'],
+    ["a logical assignment", 'static { this.x ||= ["published_at"]; }'],
+    ["an assignment in a static method", 'static hide() { this.x = ["published_at"]; }'],
+    ["a computed getter", "static get x() { const a = skipped(); return a; }"],
+    ["a list with no value", "static x: string[];"],
+    ["a conditional assignment after the class", '}\nif (flag) {\n  Post.x = ["published_at"];'],
   ])("skipTimeZoneConversionForAttributes types %s as either time", (_, member) => {
     const src = `export class Post extends Base {\n  ${member}\n}\n`;
     const { text } = virtualize(

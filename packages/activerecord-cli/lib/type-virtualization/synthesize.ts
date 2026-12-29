@@ -423,6 +423,7 @@ function skipTimeZoneConversionForAttributes(
   const above = classes.slice(index + 1);
   for (const ancestor of ancestors) {
     const from = ancestor === SUPERCLASS ? 0 : above.findIndex((klass) => klass.name === ancestor);
+    if (from === -1 && (ancestor === "Base" || ancestor === "ActiveRecord.Base")) continue;
     const inherited =
       from === -1 ? undefined : skipTimeZoneConversionForAttributes(above.slice(from));
     if (!inherited) return undefined;

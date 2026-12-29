@@ -92,6 +92,16 @@ describe("resolveAutoImports — same-named models", () => {
     ]);
   });
 
+  test("imports nothing when only sibling namespaces hold the name", () => {
+    const siblings = new Set([
+      "/app/models/admin/author.ts#Author",
+      "/app/models/blog/author.ts#Author",
+    ]);
+    expect(
+      resolveAutoImports(SOURCE, "/app/models/post.ts", siblings, { isModelClass: () => true }),
+    ).toEqual([]);
+  });
+
   test("reads the default export of the model it resolved", () => {
     const defaults = new Set(["/app/models/admin/author.ts#Author"]);
     expect(resolve("/app/models/admin/post.ts", defaults)).toEqual([

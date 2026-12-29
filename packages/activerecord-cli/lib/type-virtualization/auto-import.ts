@@ -19,7 +19,11 @@ function computeType(
     if (found.length > 0) return shortestClassKey(found);
     namespace = directoryOf(namespace);
   }
-  return shortestClassKey(named);
+  const topLevel = named.filter((key) => {
+    const root = `${directoryOf(slashed(classKeyFile(key)))}/`;
+    return named.every((other) => slashed(classKeyFile(other)).startsWith(root));
+  });
+  return shortestClassKey(topLevel);
 }
 
 export function resolveAutoImports(

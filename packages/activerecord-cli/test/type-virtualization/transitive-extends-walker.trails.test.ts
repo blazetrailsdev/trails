@@ -215,6 +215,52 @@ describe("collectBaseDescendants", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  test("types a column as either time when a package's declaration hides the parent's list", () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
+    const write = (file: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    };
+    const stub = (name: string, file: string, text: string) => {
+      write(
+        `node_modules/${name}/package.json`,
+        JSON.stringify({ name, types: "dist/index.d.ts" }),
+      );
+      write(`node_modules/${name}/dist/${file}`, text);
+    };
+    const list = "skipTimeZoneConversionForAttributes";
+    stub(
+      "@blazetrails/activerecord",
+      "base.d.ts",
+      `export declare class Base {\n  static ${list}: string[];\n}\n`,
+    );
+    stub("@blazetrails/activerecord", "index.d.ts", 'export { Base } from "./base.js";\n');
+    stub(
+      "engine",
+      "index.d.ts",
+      `import { Base } from "@blazetrails/activerecord";\nexport declare class EngineRecord extends Base {\n  static ${list}: string[];\n}\n`,
+    );
+    write(
+      "tsconfig.json",
+      JSON.stringify({ compilerOptions: { module: "nodenext", noEmit: true }, include: ["app"] }),
+    );
+    const source =
+      'import { EngineRecord } from "engine";\nexport class Post extends EngineRecord {}\n';
+    write("app/post.ts", source);
+    const { superKeys, ...collected } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
+    const plugin = createArModelsPlugin({
+      modelKeys: new Set(superKeys.keys()),
+      ...collected,
+      modelSuperKeys: superKeys,
+      schemaColumnsByTable: { posts: { published_at: { type: "datetime", null: false } } },
+      timeZoneAwareAttributes: true,
+    });
+    expect(plugin.virtualize(path.join(dir, "app/post.ts"), source)!.ts).toContain(
+      'get published_at(): import("@blazetrails/activesupport").TimeWithZone | import("@blazetrails/date").Time;',
+    );
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
   test("keeps a model Base that another framework package augments", () => {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
     const write = (file: string, text: string) => {

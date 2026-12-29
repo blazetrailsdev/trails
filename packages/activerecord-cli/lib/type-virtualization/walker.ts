@@ -95,6 +95,20 @@ export interface SkippedAttributes {
   dynamic: boolean;
 }
 
+const SKIP_LIST = "skipTimeZoneConversionForAttributes";
+
+const ARRAY_MUTATORS = new Set([
+  "push",
+  "unshift",
+  "splice",
+  "pop",
+  "shift",
+  "sort",
+  "reverse",
+  "fill",
+  "copyWithin",
+]);
+
 export interface ClassInfo {
   name: string;
   classDecl: ts.ClassDeclaration;
@@ -154,6 +168,7 @@ export function walk(sourceFile: ts.SourceFile, opts: WalkOptions): ClassInfo[] 
   visitModelEnum(sourceFile);
 
   recordMergedInterfaceMembers(sourceFile, out);
+  readSkipAssignments(sourceFile, out);
 
   return out;
 }
@@ -286,6 +301,7 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
   };
 
   for (const member of cls.members) {
+    readSkipMember(member, info);
     if (info.skip) {
       readSkippedMember(member, info);
       continue;
@@ -375,16 +391,6 @@ function readStaticAssignment(stmt: ts.Statement, info: ClassInfo): void {
     info.abstract = true;
     return;
   }
-  if (
-    ts.isCallExpression(expr) &&
-    ts.isPropertyAccessExpression(expr.expression) &&
-    ts.isPropertyAccessExpression(expr.expression.expression) &&
-    expr.expression.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
-    expr.expression.expression.name.text === "skipTimeZoneConversionForAttributes"
-  ) {
-    info.skipTimeZoneConversionForAttributes = { names: [], ancestors: [], dynamic: true };
-    return;
-  }
   if (!ts.isBinaryExpression(expr) || expr.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return;
   const left = expr.left;
   if (!ts.isPropertyAccessExpression(left)) return;
@@ -398,10 +404,101 @@ function readStaticValue(name: string, value: ts.Expression, info: ClassInfo): v
     info.tableName = literal ? value.text : undefined;
     info.dynamicTableName = !literal;
   }
-  if (name === "skipTimeZoneConversionForAttributes") {
-    info.skipTimeZoneConversionForAttributes = readSkippedAttributes(value, info);
-  }
   if (name === "abstractClass" && value.kind === ts.SyntaxKind.TrueKeyword) info.abstract = true;
+}
+
+function dynamicSkippedAttributes(): SkippedAttributes {
+  return { names: [], ancestors: [], dynamic: true };
+}
+
+function readSkipMember(member: ts.ClassElement, info: ClassInfo): void {
+  const { name, modifiers } = member as Partial<ts.NamedMemberBase>;
+  const has = (kind: ts.SyntaxKind): boolean => modifiers?.some((m) => m.kind === kind) ?? false;
+  if (name?.getText() !== SKIP_LIST || !has(ts.SyntaxKind.StaticKeyword)) return;
+  let value: ts.Expression | undefined;
+  if (ts.isPropertyDeclaration(member)) {
+    if (has(ts.SyntaxKind.DeclareKeyword)) return;
+    value = member.initializer;
+  } else if (member.kind === ts.SyntaxKind.GetAccessor) {
+    const statements = (member as ts.GetAccessorDeclaration).body?.statements;
+    const [only] = statements ?? [];
+    if (statements?.length === 1 && only.kind === ts.SyntaxKind.ReturnStatement) {
+      value = (only as ts.ReturnStatement).expression;
+    }
+  } else return;
+  info.skipTimeZoneConversionForAttributes = value
+    ? readSkippedAttributes(value, info)
+    : dynamicSkippedAttributes();
+}
+
+function readSkipAssignments(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
+  const visit = (node: ts.Node): void => {
+    node.forEachChild(visit);
+    if (!ts.isPropertyAccessExpression(node) || node.name.text !== SKIP_LIST) return;
+    let target: ts.Node = node;
+    let method: string | undefined;
+    while (
+      ts.isPropertyAccessExpression(target.parent) ||
+      target.parent.kind === ts.SyntaxKind.ElementAccessExpression
+    ) {
+      target = target.parent;
+      method = ts.isPropertyAccessExpression(target) ? target.name.text : undefined;
+    }
+    const write = target.parent;
+    const assigned =
+      ts.isBinaryExpression(write) &&
+      write.left === target &&
+      /^[^=!<>]*=$/.test(write.operatorToken.getText());
+    const mutated =
+      ts.isCallExpression(write) &&
+      write.expression === target &&
+      method !== undefined &&
+      ARRAY_MUTATORS.has(method);
+    if (!assigned && !mutated) return;
+    const info = receiverClassInfo(out, node);
+    if (!info) return;
+    const block = write.parent.parent;
+    const unconditional =
+      ts.isExpressionStatement(write.parent) &&
+      (ts.isSourceFile(block) ||
+        (ts.isClassStaticBlockDeclaration(block.parent) && block.parent.parent === info.classDecl));
+    info.skipTimeZoneConversionForAttributes =
+      assigned &&
+      unconditional &&
+      target === node &&
+      write.operatorToken.kind === ts.SyntaxKind.EqualsToken
+        ? readSkippedAttributes(write.right, info)
+        : dynamicSkippedAttributes();
+  };
+  visit(sourceFile);
+}
+
+function receiverClassInfo(
+  out: readonly ClassInfo[],
+  list: ts.PropertyAccessExpression,
+): ClassInfo | undefined {
+  const receiver = list.expression;
+  if (ts.isIdentifier(receiver)) return resolveLexicalClassInfo(out, list, receiver.text);
+  if (receiver.kind !== ts.SyntaxKind.ThisKeyword && receiver.kind !== ts.SyntaxKind.SuperKeyword) {
+    return undefined;
+  }
+  let member: ts.Node = list;
+  while (!ts.isClassDeclaration(member.parent)) {
+    member = member.parent;
+    if (
+      ts.isSourceFile(member) ||
+      ts.isFunctionDeclaration(member) ||
+      ts.isFunctionExpression(member)
+    ) {
+      return undefined;
+    }
+  }
+  const isStatic =
+    ts.isClassStaticBlockDeclaration(member) ||
+    (member as Partial<ts.NamedMemberBase>).modifiers?.some(
+      (m) => m.kind === ts.SyntaxKind.StaticKeyword,
+    );
+  return isStatic ? out.find((info) => info.classDecl === member.parent) : undefined;
 }
 
 function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAttributes {
@@ -439,10 +536,7 @@ function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAt
       }
       return;
     }
-    if (
-      !ts.isPropertyAccessExpression(list) ||
-      list.name.text !== "skipTimeZoneConversionForAttributes"
-    ) {
+    if (!ts.isPropertyAccessExpression(list) || list.name.text !== SKIP_LIST) {
       out.dynamic = true;
       return;
     }
