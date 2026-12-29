@@ -382,7 +382,7 @@ async function declarationsAt(
     await buildAt(tree, ref, packages, cwd);
     return await declarations(tree, packages);
   } finally {
-    await git(["worktree", "remove", "--force", tree], cwd);
+    await git(["worktree", "remove", "--force", tree], cwd).catch(() => "");
     await fs.rm(parent, { recursive: true, force: true });
   }
 }
