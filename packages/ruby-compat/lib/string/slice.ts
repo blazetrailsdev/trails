@@ -1,8 +1,5 @@
 import { Range } from "../range.js";
-import { num2long, rbRegBackrefNumber } from "./support.js";
-
-/** @perf 16x — PERMANENT */
-const SURROGATE = /[\uD800-\uDFFF]/;
+import { num2long, rbRegBackrefNumber, strlen } from "./support.js";
 
 /**
  * Ruby core `String#slice!` (`vendor/ruby/v3.3.11/string.c:5588` `rb_str_slice_bang`): the
@@ -42,7 +39,7 @@ export function sliceBang(
     | [number | Range<number | null> | RegExp | string]
 ): [string | Uint8Array | null, string | Uint8Array] {
   const [indx, arg2] = args;
-  const chars = typeof string === "string" && SURROGATE.test(string) ? [...string] : null;
+  const chars = typeof string === "string" && strlen(string) !== string.length ? [...string] : null;
   const n = chars !== null ? chars.length : string.length;
   let start: number;
   let len = 1;

@@ -39,6 +39,77 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     }
   });
 
+  it("reads current column names after another connection changes the schema", async () => {
+    const path = `${getOs().tmpdir()}/engine-pool-schema-${Date.now()}-${Math.random()}.sqlite3`;
+    paths.push(path);
+    const db = new SQLite3.Database(path, { engine });
+    const other = new SQLite3.Database(path, { engine });
+    const read = () => db.execute2("SELECT * FROM t");
+    await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+    for (let i = 0; i < 3; i++) expect(await read()).toEqual([["a"], [1]]);
+    await other.execute("ALTER TABLE t ADD COLUMN b DEFAULT 2");
+    for (let i = 0; i < 3; i++) {
+      expect(await read()).toEqual([
+        ["a", "b"],
+        [1, 2],
+      ]);
+    }
+    await other.close();
+    await db.close();
+  });
+
+  it("reads current column names after a schema change is rolled back", async () => {
+    const db = new SQLite3.Database(":memory:", { engine });
+    const read = () => db.execute2("SELECT * FROM t");
+    await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+    await db.execute("BEGIN");
+    await db.execute("ALTER TABLE t ADD COLUMN b DEFAULT 2");
+    for (let i = 0; i < 3; i++)
+      expect(await read()).toEqual([
+        ["a", "b"],
+        [1, 2],
+      ]);
+    await db.execute("ROLLBACK");
+    for (let i = 0; i < 3; i++) expect(await read()).toEqual([["a"], [1]]);
+    await db.close();
+  });
+
+  it("reads current column names after another connection changes an attached database", async () => {
+    const path = `${getOs().tmpdir()}/engine-pool-attach-${Date.now()}-${Math.random()}.sqlite3`;
+    paths.push(path);
+    const other = new SQLite3.Database(path, { engine });
+    await other.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+    const db = new SQLite3.Database(":memory:", { engine });
+    await db.execute(`ATTACH '${path}' AS aux1`);
+    const read = () => db.execute2("SELECT * FROM aux1.t");
+    for (let i = 0; i < 3; i++) expect(await read()).toEqual([["a"], [1]]);
+    await other.execute("ALTER TABLE t ADD COLUMN b DEFAULT 2");
+    await read();
+    expect(await read()).toEqual([
+      ["a", "b"],
+      [1, 2],
+    ]);
+    await db.close();
+    await other.close();
+  });
+
+  it("reuses a closed statement for the next prepare of its SQL", async () => {
+    const db = new SQLite3.Database(":memory:", { engine });
+    await db.executeBatch2("CREATE TABLE t (a); INSERT INTO t VALUES (1)");
+    const raw = new BetterSqlite3(":memory:");
+    for (let i = 0; i < 2; i++) await db.execute("SELECT a FROM t WHERE a = ?", [1]);
+    const prepare = vi.spyOn(Object.getPrototypeOf(raw), "prepare");
+    try {
+      expect(await db.execute("SELECT a FROM t WHERE a = ?", [1])).toEqual([[1]]);
+      expect(await db.execute("SELECT a FROM t WHERE a = ?", [2])).toEqual([]);
+      expect(prepare).not.toHaveBeenCalled();
+    } finally {
+      prepare.mockRestore();
+      raw.close();
+      await db.close();
+    }
+  });
+
   it("awaits a busy handler that answers a promise, so the lock holder can commit", async () => {
     const path = `${getOs().tmpdir()}/engine-busy-promise-${Date.now()}-${Math.random()}.sqlite3`;
     paths.push(path);

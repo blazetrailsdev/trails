@@ -77,6 +77,7 @@ interface Prepared {
   reader: boolean;
   lock: LockKind;
   schema: boolean;
+  pooled: boolean;
   bindNames: Set<string>;
   names: (string | null)[];
   numbered: Map<number, string>;
@@ -88,18 +89,50 @@ interface Prepared {
 interface Pool {
   entries: Map<string, Prepared>;
   generation: number;
+  version: number | null;
+  attached: boolean;
+  versionStmt: BetterSqlite3.Statement | null;
 }
 
 /** @internal */
 function poolClear(pool: Pool): void {
   pool.entries.clear();
   pool.generation += 1;
+  pool.version = null;
+}
+
+/** @internal */
+function poolCurrent(raw: BetterSqlite3.Database, pool: Pool): boolean {
+  let version: number;
+  try {
+    pool.versionStmt ??= raw.prepare("PRAGMA schema_version").pluck(true);
+    version = pool.versionStmt.get() as number;
+    if (pool.version === version) return !pool.attached;
+    poolClear(pool);
+    raw.prepare("SELECT 1 FROM sqlite_master").get();
+    pool.attached = (raw.pragma("database_list") as { name: string }[]).some(
+      ({ name }) => name !== "main" && name !== "temp",
+    );
+  } catch {
+    return false;
+  }
+  pool.version = version;
+  return false;
+}
+
+/** @internal */
+function poolTake(raw: BetterSqlite3.Database, pool: Pool, sql: string): Prepared | undefined {
+  const entry = pool.entries.get(sql);
+  if (entry === undefined) return undefined;
+  if (entry.reader && entry.lock !== "write" && !poolCurrent(raw, pool)) return undefined;
+  pool.entries.delete(sql);
+  return entry;
 }
 
 const POOL_LIMIT = 256;
 
 const KEEPS_SCHEMA =
-  /^\s*(?:select|with|values|insert|update|delete|replace|begin|commit|end|rollback|savepoint|release)\b/i;
+  /^\s*(?:select|with|values|insert|update|delete|replace|begin|commit|end|savepoint|release)\b/i;
 
 /** @internal */
 function prepared(raw: BetterSqlite3.Database, sql: string, generation: number): Prepared {
@@ -116,11 +149,14 @@ function prepared(raw: BetterSqlite3.Database, sql: string, generation: number):
       if (token !== "?") numbered.set(index, token.slice(1));
     } else names[index - 1] = token;
   }
+  const lock = lockKind(sql, reader);
+  const schema = !KEEPS_SCHEMA.test(sql);
   return {
     stmt,
     reader,
-    lock: lockKind(sql, reader),
-    schema: !KEEPS_SCHEMA.test(sql),
+    lock,
+    schema,
+    pooled: !schema && !(reader && lock === "write" && sql.includes("*")),
     bindNames,
     names,
     numbered,
@@ -140,9 +176,7 @@ function prepareStatement(
   finalize: () => void,
   locked: <T>(run: () => T, lock: LockKind) => T,
 ): EngineStatement {
-  let entry = pool.entries.get(sql);
-  if (entry !== undefined) pool.entries.delete(sql);
-  else entry = prepared(raw, sql, pool.generation);
+  const entry = poolTake(raw, pool, sql) ?? prepared(raw, sql, pool.generation);
   const { stmt, reader, lock, bindNames, names, numbered } = entry;
   const plain = names.length === 0 || (numbered.size === 0 && names.every((n) => n === null));
   const positional: SqliteBindValue[] = [];
@@ -203,7 +237,7 @@ function prepareStatement(
       if (closed) return;
       rows = null;
       closed = true;
-      if (!entry.schema && entry.generation === pool.generation && !pool.entries.has(sql)) {
+      if (entry.pooled && entry.generation === pool.generation && !pool.entries.has(sql)) {
         if (pool.entries.size >= POOL_LIMIT) {
           pool.entries.delete(pool.entries.keys().next().value!);
         }
@@ -243,7 +277,13 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
   let zombie = false;
   let liveStatements = 0;
   let held: LockKind = null;
-  const pool: Pool = { entries: new Map(), generation: 0 };
+  const pool: Pool = {
+    entries: new Map(),
+    generation: 0,
+    version: null,
+    attached: false,
+    versionStmt: null,
+  };
   const locked = <T>(run: () => T, lock: LockKind): T => {
     if (!raw.inTransaction) held = null;
     const result = run();
