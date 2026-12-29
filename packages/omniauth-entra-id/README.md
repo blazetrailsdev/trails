@@ -15,6 +15,7 @@ Register an application in Entra ID with the redirect URI
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-entra-id";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("entra_id", {
@@ -40,6 +41,7 @@ methods:
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import type { EntraId, TenantProvider } from "@blazetrails/omniauth-entra-id";
+import { Trails } from "@blazetrails/trailties";
 
 class MyTenantProvider implements TenantProvider {
   clientId = process.env.ENTRA_CLIENT_ID!;

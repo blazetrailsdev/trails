@@ -13,6 +13,7 @@ client ID and secret:
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-github";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("github", process.env.GITHUB_KEY, process.env.GITHUB_SECRET, {
@@ -38,6 +39,11 @@ change which of these two rules applies.
 ## GitHub Enterprise
 
 Override all three `clientOptions`:
+
+<!-- typecheck:setup
+import type { Builder } from "@blazetrails/omniauth";
+declare const builder: Builder;
+-->
 
 ```ts
 builder.provider("github", process.env.GITHUB_KEY, process.env.GITHUB_SECRET, {

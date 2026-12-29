@@ -37,6 +37,34 @@ describe("extractBlocks", () => {
     expect(untagged[0].line).toBe(1);
   });
 
+  it("reads the setup comment before a block, a skip comment beside it", () => {
+    const md = [
+      "<!-- typecheck:setup",
+      "declare const a: string;",
+      "declare const b: string;",
+      "-->",
+      "",
+      "```ts",
+      "a + b;",
+      "```",
+      "",
+      "<!-- typecheck:skip -->",
+      "<!-- typecheck:setup declare const c: string; -->",
+      "```ts",
+      "c;",
+      "```",
+      "text",
+      "```ts",
+      "d;",
+      "```",
+    ].join("\n");
+    expect(extractBlocks("a.md", md).blocks.map(({ setup, skip }) => [setup, skip])).toEqual([
+      ["declare const a: string;\ndeclare const b: string;", false],
+      ["declare const c: string;", true],
+      [undefined, false],
+    ]);
+  });
+
   it("honors <!-- typecheck:skip --> on the preceding non-blank line", () => {
     const md = ["<!-- typecheck:skip -->", "", "```ts", "const x: string = 5;", "```"].join("\n");
     const { blocks } = extractBlocks("a.md", md);

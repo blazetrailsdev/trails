@@ -16,7 +16,7 @@ class RichTextHelperTest extends ChatViewTestCase {
   }
 }
 type View = { editableBody(message: Message): Promise<RichText> };
-type Element = { get(name: string): string | null; text(): string };
+type Element = { get(name: string): string | null; text(): string | null };
 type Fragment = { atCss(selector: string): Element | null };
 
 const htmlFragment = (html: unknown): Fragment => Nokogiri.HTML5.fragment(String(html));
@@ -56,9 +56,9 @@ describe("RichTextHelperTest", () => {
     const node = await firstAttachment(message);
     const content = htmlFragment(node.get("content"));
 
-    expect(content.atCss(".og-embed__title a")!.text().trim()).toBe("Example title");
+    expect(content.atCss(".og-embed__title a")!.text()!.trim()).toBe("Example title");
     expect(content.atCss(".og-embed__title a")!.get("href")).toBe("https://example.com/");
-    expect(content.atCss(".og-embed__description")!.text().trim()).toBe("Example description");
+    expect(content.atCss(".og-embed__description")!.text()!.trim()).toBe("Example description");
     expect(content.atCss(".og-embed__image img")!.get("src")).toBe("https://example.com/image.png");
   });
 
@@ -71,7 +71,7 @@ describe("RichTextHelperTest", () => {
     const node = await firstAttachment(message);
     const rebuilt = htmlFragment(node.get("content"));
 
-    expect(rebuilt.atCss(".og-embed__title")!.text().trim()).toBe("Free cookies");
+    expect(rebuilt.atCss(".og-embed__title")!.text()!.trim()).toBe("Free cookies");
     expect(node.get("content")).not.toMatch(/rooms\/1/);
     expect(node.get("content")).not.toMatch(/data-/);
     expect(rebuilt.atCss("a")).toBeNull();

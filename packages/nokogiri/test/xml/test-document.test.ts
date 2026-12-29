@@ -689,7 +689,7 @@ describe("TestDocument", () => {
       });
       expect(nodes).not.toBeEmpty();
       for (const node of nodes) {
-        const len = node.content.replace(/[\r\n]/g, "").length;
+        const len = node.content!.replace(/[\r\n]/g, "").length;
         expect(len % amount).toBe(0);
       }
     };

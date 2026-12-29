@@ -23,3 +23,17 @@ describe("PG::Coder#inspect", () => {
     expect(array.inspect()).toMatch(/ elements_type=nil needs quotation 2 dimensions>$/);
   });
 });
+
+describe("PG::Coder#==", () => {
+  it("compares the class and to_h", () => {
+    const array = (delimiter: string) =>
+      new PG.TextEncoder.Array(undefined, {
+        delimiter,
+        elementsType: new PG.TextEncoder.Integer(undefined, { name: "int4" }),
+      });
+    expect(array(",").equals(array(","))).toBe(true);
+    expect(array(",").equals(array(";"))).toBe(false);
+    expect(array(",").equals(new PG.TextDecoder.Array(undefined, { delimiter: "," }))).toBe(false);
+    expect(array(",").equals(null)).toBe(false);
+  });
+});

@@ -1,4 +1,3 @@
-import { Attribute as ModelAttribute } from "@blazetrails/activemodel";
 import { IsolatedExecutionState, Notifications } from "@blazetrails/activesupport";
 import {
   toSqlAndBinds,
@@ -10,6 +9,7 @@ import { FutureResult, Complete as FutureResultComplete } from "../../future-res
 import { ActiveRecord, ConnectionAdapters } from "../../namespaces.js";
 import { AtomicFixnum } from "@blazetrails/ruby-compat/concurrent/atomic-fixnum";
 import { Fiber } from "@blazetrails/ruby-compat/fiber";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { included, rbCallSuper, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -19,7 +19,7 @@ const LOCKED_QUERY = /\bFOR\s+(UPDATE|SHARE|NO\s+KEY\s+UPDATE|KEY\s+SHARE)\b/i;
 export const DEFAULT_SIZE = 100;
 
 export class Store {
-  private _map = new Map<string, Result>();
+  private _map = new Hash<string | unknown[], Result>();
   private _maxSize: number | null;
   private _version: { value: number } | null;
   private _currentVersion: number;
@@ -46,32 +46,29 @@ export class Store {
     return this._map.size === 0;
   }
 
-  get(key: string): Result | undefined {
+  get(key: string | unknown[]): Result | undefined {
     this.checkVersion();
     if (!this.enabled) return undefined;
-    const entry = this._map.get(key);
+    const entry = this._map.delete(key) as Result | undefined;
     if (entry) {
-      this._map.delete(key);
       this._map.set(key, entry);
     }
     return entry;
   }
 
-  computeIfAbsent(key: string, compute: () => Promise<Result>): Promise<Result> {
+  computeIfAbsent(key: string | unknown[], compute: () => Promise<Result>): Promise<Result> {
     this.checkVersion();
 
     if (!this.enabled) return compute();
 
-    const entry = this._map.get(key);
+    const entry = this._map.delete(key) as Result | undefined;
     if (entry) {
-      this._map.delete(key);
       this._map.set(key, entry);
       return Promise.resolve(entry);
     }
 
     if (this._maxSize != null && this._map.size >= this._maxSize) {
-      const oldestKey = this._map.keys().next().value;
-      if (oldestKey !== undefined) this._map.delete(oldestKey);
+      this._map.shift();
     }
 
     return compute().then((result) => {
@@ -83,17 +80,17 @@ export class Store {
   }
 
   clear(): void {
-    /** @perf 40% — PERMANENT */
+    /** @perf 28% — PERMANENT */
     const map = this._map;
-    for (const key of map.keys()) map.delete(key);
+    while (map.size > 0) map.shift();
   }
 
   /** @internal */
   private checkVersion(): void {
     if (this._version && this._version.value !== this._currentVersion) {
-      /** @perf 40% — PERMANENT */
+      /** @perf 28% — PERMANENT */
       const map = this._map;
-      for (const key of map.keys()) map.delete(key);
+      while (map.size > 0) map.shift();
       this._currentVersion = this._version.value;
     }
   }
@@ -372,7 +369,7 @@ function lookupSqlCache(
 ): Result | undefined {
   const qc = this.queryCache;
   if (!qc) return undefined;
-  const key = sqlCacheKey(sql, binds);
+  const key = binds.length === 0 ? sql : [sql, binds];
   const result = qc.get(key);
   if (result !== undefined) {
     Notifications.instrument(
@@ -393,7 +390,7 @@ function cacheSql(
 ): Promise<Result> {
   const qc = this.queryCache;
   if (!qc) return block();
-  const key = sqlCacheKey(sql, binds);
+  const key = binds.length === 0 ? sql : [sql, binds];
   let hit = true;
 
   return qc
@@ -459,19 +456,6 @@ function clearCurrentThreadQueryCaches(host: QueryCacheHost): void {
 
 /** @internal */
 export function checkVersion(this: QueryCacheHost): void {}
-
-/** @internal */
-function sqlCacheKey(sql: string, binds: unknown[]): string {
-  const values =
-    binds && binds.length > 0
-      ? binds.map((b) => (b instanceof ModelAttribute ? b.valueForDatabase : b))
-      : binds;
-  return binds && binds.length > 0
-    ? JSON.stringify([sql, values], (_k, v) =>
-        typeof v === "bigint" ? `${v}n` : typeof v === "symbol" ? { symbol: v.description } : v,
-      )
-    : sql;
-}
 
 export const QueryCache: ThisType<QueryCacheHost> &
   Record<string, unknown> & {

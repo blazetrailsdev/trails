@@ -16,6 +16,7 @@ builder as `open-id`:
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-openid";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("open-id");
@@ -26,6 +27,11 @@ A `POST /auth/open-id` asks for an identifier; `POST /auth/open-id?openid_url=â€
 goes straight to the provider. To fix the identifier, and mount the strategy
 under another name:
 
+<!-- typecheck:setup
+import type { Builder } from "@blazetrails/omniauth";
+declare const builder: Builder;
+-->
+
 ```ts
 builder.provider("open-id", { name: "example", identifier: "https://openid.example.com/" });
 ```
@@ -34,6 +40,11 @@ The other options are `required`, `optional`, `immediate`, `trustRoot`,
 `identifierParam` and `store`.
 
 The middleware works without OmniAuth too:
+
+<!-- typecheck:setup
+import type { Builder } from "@blazetrails/rack";
+declare const builder: Builder;
+-->
 
 ```ts
 import { OpenID } from "@blazetrails/omniauth-openid/rack/openid.js";
@@ -52,6 +63,10 @@ them.
 `Memory`, keeps associations in the process, so an app that runs more than one
 process needs a shared store. ruby-openid's filesystem and memcache stores are
 not ported.
+
+A provider chooses its own handles, so two providers can use the same one. Key an
+association by `provider.endpoint` and the handle: all three methods are given
+the provider.
 
 ## Differences from the gems
 

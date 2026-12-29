@@ -87,7 +87,10 @@ extend(HTML4.Sanitizer, VendorMethods);
 extend(Sanitizer, VendorMethods);
 
 export class HTML4FullSanitizer extends Sanitizer {
-  sanitize(html: string | null | undefined): string | null | undefined {
+  sanitize(html: string): string;
+  sanitize(html: null | undefined): null;
+  sanitize(html: string | null | undefined): string | null;
+  sanitize(html: string | null | undefined): string | null {
     if (html == null) return null;
     if (html.length === 0) return html;
 
@@ -120,7 +123,10 @@ export class HTML4LinkSanitizer extends Sanitizer {
     this.linkScrubber.attributes = ["href"];
   }
 
-  sanitize(html: string | null | undefined): string | null | undefined {
+  sanitize(html: string): string;
+  sanitize(html: null | undefined): null;
+  sanitize(html: string | null | undefined): string | null;
+  sanitize(html: string | null | undefined): string | null {
     if (html == null) return null;
     if (html.length === 0) return html;
 
@@ -155,10 +161,10 @@ export class HTML4SafeListSanitizer extends Sanitizer {
     this.prune = prune;
   }
 
-  sanitize(
-    html: string | null | undefined,
-    options: SanitizeOptions = {},
-  ): string | null | undefined {
+  sanitize(html: string, options?: SanitizeOptions): string;
+  sanitize(html: null | undefined, options?: SanitizeOptions): null;
+  sanitize(html: string | null | undefined, options?: SanitizeOptions): string | null;
+  sanitize(html: string | null | undefined, options: SanitizeOptions = {}): string | null {
     if (html == null) return null;
     if (html.length === 0) return html;
 
@@ -229,7 +235,10 @@ export class HTML5Sanitizer {
 if (Sanitizer.isHtml5Support()) HTML5.Sanitizer = HTML5Sanitizer;
 
 export class HTML5FullSanitizer extends Sanitizer {
-  sanitize(html: string | null | undefined): string | null | undefined {
+  sanitize(html: string): string;
+  sanitize(html: null | undefined): null;
+  sanitize(html: string | null | undefined): string | null;
+  sanitize(html: string | null | undefined): string | null {
     if (html == null) return null;
     if (html.length === 0) return html;
 
@@ -262,7 +271,10 @@ export class HTML5LinkSanitizer extends Sanitizer {
     this.linkScrubber.attributes = ["href"];
   }
 
-  sanitize(html: string | null | undefined): string | null | undefined {
+  sanitize(html: string): string;
+  sanitize(html: null | undefined): null;
+  sanitize(html: string | null | undefined): string | null;
+  sanitize(html: string | null | undefined): string | null {
     if (html == null) return null;
     if (html.length === 0) return html;
 
@@ -297,10 +309,10 @@ export class HTML5SafeListSanitizer extends Sanitizer {
     this.prune = prune;
   }
 
-  sanitize(
-    html: string | null | undefined,
-    options: SanitizeOptions = {},
-  ): string | null | undefined {
+  sanitize(html: string, options?: SanitizeOptions): string;
+  sanitize(html: null | undefined, options?: SanitizeOptions): null;
+  sanitize(html: string | null | undefined, options?: SanitizeOptions): string | null;
+  sanitize(html: string | null | undefined, options: SanitizeOptions = {}): string | null {
     if (html == null) return null;
     if (html.length === 0) return html;
 

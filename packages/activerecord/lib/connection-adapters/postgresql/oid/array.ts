@@ -4,6 +4,7 @@ import { ValueType } from "@blazetrails/activemodel";
 import { PG } from "@blazetrails/pg";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbFSend, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 
 export interface ArraySubtype {
   readonly type?: string | (() => string | undefined);
@@ -140,13 +141,12 @@ export class Array extends ValueType<unknown> {
   }
 }
 
-export class Data {
-  readonly encoder: PG.TextEncoder.Array;
-  readonly values: unknown[];
+export class Data extends Struct.new("encoder", "values") {
+  declare encoder: PG.TextEncoder.Array;
+  declare values: unknown[];
 
   constructor(encoder: PG.TextEncoder.Array, values: unknown[]) {
-    this.encoder = encoder;
-    this.values = values;
+    super(encoder, values);
   }
 }
 

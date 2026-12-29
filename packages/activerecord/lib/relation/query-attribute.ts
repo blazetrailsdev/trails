@@ -1,6 +1,8 @@
 import { Attribute, ValueType } from "@blazetrails/activemodel";
 import { deepDup } from "@blazetrails/activesupport";
 import { rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { Substitute } from "../statement-cache.js";
 
 type CastType = Pick<ValueType, "cast" | "serialize">;
@@ -93,11 +95,23 @@ export class QueryAttribute extends Attribute {
     return this._unboundable;
   }
 
+  override equals(other: QueryAttribute): boolean {
+    return super.equals(other) && rbEqual(this.valueForDatabase, other.valueForDatabase);
+  }
+
+  declare eql: QueryAttribute["equals"];
+
+  override hash(): number {
+    return rbHash([this.constructor, this.name, this.valueForDatabase, this.type]);
+  }
+
   /** @internal */
   private isInfinity(value: unknown): 1 | -1 | null | false {
     return rbObjRespondTo(value, "isInfinite") && (rbFSend(value, "isInfinite") as 1 | -1 | null);
   }
 }
+
+QueryAttribute.prototype.eql = QueryAttribute.prototype.equals;
 
 /** @internal */
 function compareToZero(value: unknown): 1 | -1 {

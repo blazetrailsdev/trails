@@ -39,7 +39,7 @@ import {
   setEnv,
 } from "@blazetrails/ruby-compat/process-adapter";
 import { rbGvSet } from "@blazetrails/ruby-compat/variable";
-import { Handler } from "./handler.js";
+import { Handler, type HandlerLike } from "./handler.js";
 
 export interface ServerOptions {
   app?: unknown;
@@ -72,13 +72,6 @@ interface ObjectSpaceLike {
 
 interface StackProfLike {
   run(options: { mode: string; out: unknown }, block: () => unknown): Promise<unknown>;
-}
-
-interface HandlerLike {
-  name: string;
-  validOptions?(): Record<string, string>;
-  run(app: unknown, options: ServerOptions, block?: unknown): unknown;
-  shutdown?(): unknown;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -246,8 +239,7 @@ export class Options {
   async handlerOpts(options: ServerOptions): Promise<string> {
     try {
       const info: string[] = [];
-      const server = ((await Handler.get(options.server)) ??
-        (await Handler.default())) as HandlerLike | null;
+      const server = (await Handler.get(options.server)) ?? (await Handler.default());
       if (server != null && typeof server.validOptions === "function") {
         info.push("");
         info.push(`Server-specific options for ${server.name}:`);
@@ -419,8 +411,8 @@ export class Server<TOptions extends ServerOptions = ServerOptions> {
   }
 
   async server(): Promise<HandlerLike> {
-    return (this._server ??= ((await Handler.get(this.options.server)) ??
-      (await Handler.default())) as HandlerLike);
+    return (this._server ??=
+      (await Handler.get(this.options.server)) ?? (await Handler.default()))!;
   }
 
   /** @internal */

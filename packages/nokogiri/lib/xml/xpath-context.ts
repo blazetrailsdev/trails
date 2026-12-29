@@ -185,10 +185,10 @@ const LIBXML_TREE: Tree<XPathNode> = {
     return node.namespaceUri || null;
   },
   stringValue(node) {
-    if (node instanceof LibXmlRoot) return node.doc.root.content;
+    if (node instanceof LibXmlRoot) return node.doc.root.content ?? "";
     if (node instanceof NamespaceNode) return node.href;
     if (node instanceof Nokogiri.LibXml2!.XmlAttribute) return node.value;
-    return node.content;
+    return node.content ?? "";
   },
   key(node) {
     if (node instanceof NamespaceNode) return node;

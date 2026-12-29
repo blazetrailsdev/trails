@@ -73,8 +73,8 @@ describe("ActionTextLoadTest", () => {
       const editorHtml = Nokogiri.HTML5.fragment(await findEditor(page).value());
       return (
         editorHtml.css("table").length > 0 &&
-        editorHtml.text().includes("Hello") &&
-        editorHtml.text().includes("there")
+        editorHtml.text()!.includes("Hello") &&
+        editorHtml.text()!.includes("there")
       );
     });
   }, 60_000);

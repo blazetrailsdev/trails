@@ -24,8 +24,8 @@ case "$APP_NAME" in
   trails) START="$CHAT/start.sh" BASELINE="" QUEUE_DB="$CHAT/storage/db/performance_queue.sqlite3" ;;
   rails)
     START="$HERE/rails/start.sh"
-    QUEUE_DB="${CAMPFIRE_DIR:-$TRAILS/tmp/campfire-solid}/storage/db/performance_queue.sqlite3"
-    BASELINE="Campfire on the Solid stack (Ruby $(bash "$START" ruby-version), Rails 8.1.4.1)"
+    QUEUE_DB="${CAMPFIRE_DIR:-$TRAILS/tmp/campfire}/storage/db/performance_queue.sqlite3"
+    BASELINE="Campfire on Redis and Solid Queue (Ruby $(bash "$START" ruby-version), Rails 8.1.4.1)"
     ;;
   *) echo "APP must be trails or rails" >&2; exit 2 ;;
 esac
@@ -35,7 +35,7 @@ case "$APP_NAME" in
     CABLE_CONFIG="$(node -e 'import(process.argv[1]).then((m) => console.log(JSON.stringify(m.default.performance)))' "$CONFIG/cable.ts")"
     ;;
   rails)
-    CONFIG="${CAMPFIRE_DIR:-$TRAILS/tmp/campfire-solid}/config" EXT=rb
+    CONFIG="${CAMPFIRE_DIR:-$TRAILS/tmp/campfire}/config" EXT=rb
     CABLE_CONFIG="$(PATH="/opt/ruby/bin:$PATH" ruby -ryaml -rerb -rjson -e 'puts YAML.load(ERB.new(File.read(ARGV[0])).result, aliases: true)["performance"].to_json' "$CONFIG/cable.yml")"
     ;;
 esac

@@ -76,7 +76,7 @@ export class CSS {
     return new this(config).properties(css);
   }
 
-  static stylesheet(css: string, config: object = {}): string {
+  static stylesheet(css: string | null, config: object = {}): string {
     return new this(config).stylesheet(css);
   }
 
@@ -109,7 +109,7 @@ export class CSS {
     return Crass.Parser.stringify(tree);
   }
 
-  stylesheet(css: string): string {
+  stylesheet(css: string | null): string {
     const tree = Crass.parse(css, this._parseOptions);
     this.treeBang(tree);
     return Crass.Parser.stringify(tree);

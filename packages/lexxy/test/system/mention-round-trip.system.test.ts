@@ -74,7 +74,7 @@ describe("MentionRoundTripTest", () => {
       mentionFragment
         .css(`bc-mention[gid="${person.toGid()}"]`)
         .toA()
-        .filter((node) => node.text().includes(person.name!)).length,
+        .filter((node) => node.text()!.includes(person.name!)).length,
     ).toBeGreaterThan(0);
   }
 });

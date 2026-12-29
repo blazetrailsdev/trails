@@ -14,6 +14,7 @@ Import the package to register the strategy, then name it to the OmniAuth builde
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-saml";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("saml", {

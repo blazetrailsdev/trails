@@ -19,6 +19,7 @@ pnpm add @blazetrails/state-machines-activemodel
 
 ```ts
 import { Attributes, Model } from "@blazetrails/activemodel";
+import type { AttributesClassHalf } from "@blazetrails/activemodel/attributes";
 import { extend, include } from "@blazetrails/ruby-compat/include";
 import { MacroMethods, type StateMachineMethods } from "@blazetrails/state-machines";
 import "@blazetrails/state-machines-activemodel";
@@ -30,6 +31,7 @@ interface Vehicle extends StateMachineMethods<{
 
 class Vehicle extends Model {
   declare speed: number | null;
+  declare static attribute: AttributesClassHalf["attribute"];
 
   static {
     include(this, Attributes);

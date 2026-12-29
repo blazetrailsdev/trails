@@ -289,7 +289,7 @@ export function minusWithDuration(this: RubyTime, other: unknown): RubyTime | nu
 const minusWithoutCoercion = minusWithDuration;
 
 export function minusWithCoercion(this: RubyTime, other: unknown): RubyTime | number {
-  if (typeof (other as { comparableTime?: unknown })?.comparableTime === "function") {
+  if (rbObjRespondTo(other, "comparableTime")) {
     other = (other as TimeWithZone).comparableTime();
   }
   return other instanceof RubyDateTime
@@ -303,7 +303,7 @@ export function compareWithCoercion(this: RubyTime, other: unknown): number | nu
   if (other != null && other.constructor === RubyTime) {
     return compareWithoutCoercion.call(this, other);
   } else if (other instanceof RubyTime || other instanceof TimeWithZone) {
-    if (typeof (other as { comparableTime?: unknown }).comparableTime === "function") {
+    if (rbObjRespondTo(other, "comparableTime")) {
       return compareWithoutCoercion.call(this, (other as TimeWithZone).comparableTime());
     } else {
       return compareWithoutCoercion.call(this, (other as RubyTime).toTime());
@@ -316,7 +316,7 @@ export function compareWithCoercion(this: RubyTime, other: unknown): number | nu
 const eqlWithoutCoercion = RubyTime.prototype.eql;
 
 export function eqlWithCoercion(this: RubyTime, other: unknown): boolean {
-  if (typeof (other as { comparableTime?: unknown })?.comparableTime === "function") {
+  if (rbObjRespondTo(other, "comparableTime")) {
     other = (other as TimeWithZone).comparableTime();
   }
   return eqlWithoutCoercion.call(this, other);

@@ -755,7 +755,6 @@ const COVERAGE_EXCLUDE = [
   // and skew the baseline.
   ...(TRAILS_TSC_COVERAGE ? [] : ["packages/trails-tsc/**", "packages/tsc-core/**"]),
   "packages/*/dx-tests/**",
-  "packages/*/virtualized-dx-tests/**",
 ];
 
 const aliasEntries = [
@@ -1395,6 +1394,7 @@ export default defineConfig({
             "examples/*/test/**/*.test.ts",
             "examples/*/packages/*/test/**/*.test.ts",
             "packages/website/playground/test/**/*.test.ts",
+            "scripts/type-tests/*.test.ts",
             "scripts/guides-typecheck/*.test.ts",
             "scripts/fixtures-compare/*.test.ts",
             "scripts/schema-compare/*.test.ts",

@@ -1,6 +1,6 @@
 import * as ts from "./ts-ast.js";
 import { camelized } from "@blazetrails/ruby-compat/object";
-import { camelize, pluralize, underscore } from "@blazetrails/activesupport";
+import { camelize, pluralize, singularize, tableize, underscore } from "@blazetrails/activesupport";
 import { AR_BASE, resolveAssociationTarget, stripQuotes } from "./resolve-target.js";
 import {
   ANY_STATE_MACHINE,
@@ -10,6 +10,10 @@ import {
   type AssociationCall,
   type AttachedCall,
   type RichTextCall,
+  type SecurePasswordCall,
+  type SecureTokenCall,
+  type DelegatedTypeCall,
+  type NestedAttributesCall,
   type AttributeCall,
   type ScopeCall,
   type EnumCall,
@@ -146,6 +150,8 @@ export function synthesizeDeclares(
       (name) => createTimeZoneConversionAttribute(name, info, opts),
       opts.schemaColumnsByTable,
     )) {
+      const emitted = line.isStatic ? declaredStaticNames : synthesizedInstanceNames;
+      if (emitted.has(line.declaredName)) continue;
       if (!line.skipIfPresent || !memberPresent(info, line)) {
         emit(line);
         if (!line.isStatic) synthesizedInstanceNames.add(line.declaredName);
@@ -590,6 +596,16 @@ function renderCall(
       return renderAttached(info, call);
     case "hasRichText":
       return renderRichText(info, call);
+    case "hasSecurePassword":
+      return renderSecurePassword(info, call);
+    case "hasSecureToken":
+      return renderSecureToken(call);
+    case "storeAccessor":
+      return call.accessors.flatMap(renderStoreAccessor);
+    case "delegatedType":
+      return renderDelegatedType(info, call);
+    case "acceptsNestedAttributesFor":
+      return renderNestedAttributes(call);
     case "scope":
       return renderScope(info, call);
     case "enum":
@@ -740,6 +756,112 @@ function renderRichText(info: ClassInfo, call: RichTextCall): RenderedLine[] {
     scopeLine(info, `with${camelize(associationName)}`, []),
     scopeLine(info, `with${camelize(associationName)}AndEmbeds`, []),
   ];
+}
+
+function accessorLine(name: string, readerType: string, writerType: string): RenderedLine {
+  const memberName = renderDeclaredMemberName(name);
+  return {
+    ...line(`declare ${memberName}: ${readerType};`, name, false),
+    attribute: { memberName, readerType, writerType },
+  };
+}
+
+function methodLine(name: string, type: string, isStatic = false): RenderedLine {
+  const prefix = isStatic ? "declare static" : "declare";
+  return line(`${prefix} ${renderDeclaredMemberName(name)}: ${type};`, name, isStatic);
+}
+
+const DURATION = `import("@blazetrails/activesupport").Duration`;
+
+function renderSecurePassword(info: ClassInfo, call: SecurePasswordCall): RenderedLine[] {
+  const { attribute } = call;
+  const authenticate = "(unencryptedPassword: unknown) => false | this";
+  const lines = [
+    ...["", "Confirmation", "Challenge"].map((suffix) =>
+      accessorLine(`${attribute}${suffix}`, "string | null", "unknown"),
+    ),
+    methodLine(`${attribute}Salt`, "string | null"),
+    methodLine(`authenticate${camelize(attribute)}`, authenticate),
+  ];
+  if (attribute === "password") lines.push(methodLine("authenticate", authenticate));
+  if (call.resetToken === null) return lines;
+  const find = `findBy${camelize(attribute)}ResetToken`;
+  return [
+    ...lines,
+    methodLine(`${attribute}ResetToken`, "string"),
+    methodLine(
+      `${attribute}ResetTokenExpiresIn`,
+      call.resetToken === "byDefault" ? DURATION : `${DURATION} | number | undefined`,
+    ),
+    methodLine(find, `(token: unknown) => Promise<${info.name} | null>`, true),
+    methodLine(`${find}Bang`, `(token: unknown) => Promise<${info.name}>`, true),
+  ];
+}
+
+function renderSecureToken(call: SecureTokenCall): RenderedLine[] {
+  return [
+    methodLine(camelize(`regenerate_${call.attribute}`, false), "() => Promise<true | undefined>"),
+  ];
+}
+
+function renderStoreAccessor(accessor: string): RenderedLine[] {
+  const cap = accessor.charAt(0).toUpperCase() + accessor.slice(1);
+  const change = "() => [unknown, unknown] | null";
+  return [
+    accessorLine(accessor, "unknown", "unknown"),
+    methodLine(`${accessor}Changed`, "() => boolean"),
+    methodLine(`${accessor}Change`, change),
+    methodLine(`${accessor}Was`, "() => unknown"),
+    methodLine(`isSavedChangeTo${cap}`, "() => boolean"),
+    methodLine(`savedChangeTo${cap}`, change),
+    methodLine(`${accessor}BeforeLastSave`, "() => unknown"),
+  ];
+}
+
+const INQUIRER = "String & { readonly [query: `is${string}`]: () => boolean }";
+
+function renderDelegatedType(info: ClassInfo, call: DelegatedTypeCall): RenderedLine[] {
+  const { name: role, types, primaryKey } = call;
+  const association: AssociationCall = {
+    kind: "belongsTo",
+    name: role,
+    options: { polymorphic: "true" },
+  };
+  return [
+    ...renderSingularAssoc(info, association),
+    methodLine(`${role}Types`, "string[]", true),
+    methodLine(`${role}Class`, `typeof ${AR_BASE}`),
+    methodLine(`${role}Name`, INQUIRER),
+    methodLine(`build${camelize(role)}`, `(...params: unknown[]) => ${AR_BASE}`),
+    ...types.flatMap((typeName) => {
+      const scope = tableize(typeName).replace(/\//g, "_");
+      const singular = singularize(scope);
+      const singularName = camelize(singular, false);
+      const read = `${AR_BASE} | null`;
+      return [
+        scopeLine(info, camelize(scope, false), []),
+        methodLine(`is${camelize(singular)}`, "() => boolean"),
+        methodLine(singularName, notLoaded(read, `.includes('${role}')`, info.name, role)),
+        ...(primaryKey === null
+          ? []
+          : [
+              methodLine(
+                camelize(`${singular}_${primaryKey}`, false),
+                `${AR_IMPORT}.PrimaryKeyValue | null`,
+              ),
+            ]),
+      ];
+    }),
+  ];
+}
+
+function renderNestedAttributes(call: NestedAttributesCall): RenderedLine[] {
+  return call.names.map((name) =>
+    methodLine(
+      `set${camelize(`${name}_attributes`)}`,
+      "(attributes: unknown) => Promise<void> | void",
+    ),
+  );
 }
 
 function renderAttached(info: ClassInfo, call: AttachedCall): RenderedLine[] {

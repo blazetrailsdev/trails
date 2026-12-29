@@ -11,6 +11,7 @@ Import the package and mount the strategy with the app ID and secret:
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-facebook";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("facebook", "app_id", "app_secret", { scope: "email,user_birthday" });

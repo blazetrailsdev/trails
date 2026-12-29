@@ -14,6 +14,7 @@ its ID and secret:
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-gitlab";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("gitlab", process.env.GITLAB_KEY, process.env.GITLAB_SECRET, {
@@ -32,6 +33,7 @@ Set `clientOptions.site`. A server installed under a path keeps it:
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-gitlab";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("gitlab", process.env.GITLAB_KEY, process.env.GITLAB_SECRET, {

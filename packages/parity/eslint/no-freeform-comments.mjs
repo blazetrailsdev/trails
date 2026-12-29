@@ -108,7 +108,7 @@ const DIRECTIVE_RE =
  * them and they are English by construction.
  */
 const KEPT_TAG_NAMES =
-  "internal|noRailsEquivalent|missingRailsCall|missingRailsArgs|missingRailsName|missingRailsRaise|inventedArm|inlinedFrom|perf|empty|deprecated|nativeForm";
+  "internal|noRailsEquivalent|missingRailsCall|missingRailsArgs|missingRailsName|missingRailsRaise|inventedArm|inlinedFrom|perf|returnsUnknown|empty|deprecated|nativeForm";
 
 const KEPT_TAG_NAME_SET = new Set(KEPT_TAG_NAMES.split("|"));
 
@@ -163,6 +163,7 @@ const REQUIRES_PERMANENCE = new Set([
   "missingRailsRaise",
   "inventedArm",
   "perf",
+  "returnsUnknown",
 ]);
 
 /**

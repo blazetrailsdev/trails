@@ -297,7 +297,7 @@ export const Scrub = {
   },
 
   cdataEscape(node: Node): Node {
-    const escapedText = this.escapeTags(node.text());
+    const escapedText = this.escapeTags(node.text()!);
     if (node.isCdata()) {
       return (node.document as Document).createCdata(escapedText);
     } else {

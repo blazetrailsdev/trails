@@ -25,7 +25,21 @@ bin/trails generate inertia:install --framework react --typescript
 
 ## Pages
 
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+declare class User extends Base {
+  id: number;
+  name: string;
+}
+declare class InertiaController extends ActionController.Base {
+  protected stats(): Promise<{ total: number }>;
+}
+-->
+
 ```ts
+import { ActionController } from "@blazetrails/actionpack";
+import { InertiaRails } from "@blazetrails/inertia";
+
 export class UsersController extends InertiaController {
   async index(): Promise<void> {
     await this.render({
@@ -85,6 +99,12 @@ export default function (this: DSL) {
 ## Tests
 
 Import the matchers once, from a Vitest setup file or the test:
+
+<!-- typecheck:setup
+import { expect, it } from "vitest";
+import type { IntegrationTest } from "@blazetrails/actionpack/testing";
+declare const session: IntegrationTest;
+-->
 
 ```ts
 import "@blazetrails/inertia/testing/vitest";

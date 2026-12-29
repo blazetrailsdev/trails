@@ -43,10 +43,10 @@ export class ClassMethods {
     return job;
   }
 
-  static set(this: unknown, options: SetOptions = {}): ConfiguredJob {
+  static set<T>(this: { prototype: T }, options: SetOptions = {}): ConfiguredJob<T> {
     return new (
       ActiveJob as unknown as {
-        ConfiguredJob: new (jobClass: unknown, options: SetOptions) => ConfiguredJob;
+        ConfiguredJob: new (jobClass: unknown, options: SetOptions) => ConfiguredJob<T>;
       }
     ).ConfiguredJob(this, options);
   }

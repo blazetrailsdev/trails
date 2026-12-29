@@ -326,7 +326,7 @@ describe("ActionTextLoadTest", () => {
         html
           .css("p > strong")
           .toA()
-          .filter((node) => node.text().includes("Hello ")).length,
+          .filter((node) => node.text()!.includes("Hello ")).length,
       ).toBeGreaterThan(0);
       expect(
         html
@@ -337,7 +337,7 @@ describe("ActionTextLoadTest", () => {
         html
           .css("p > strong")
           .toA()
-          .filter((node) => node.text().includes(" there")).length,
+          .filter((node) => node.text()!.includes(" there")).length,
       ).toBeGreaterThan(0);
     });
   }

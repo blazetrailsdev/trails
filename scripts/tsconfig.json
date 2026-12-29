@@ -12,6 +12,7 @@
     "**/*.ts",
     "**/*.mts",
     "deps/range-owners.json",
+    "../parity/*-pending.json",
     "../vitest.config.ts",
     "../vitest.dx-tests.config.ts"
   ],

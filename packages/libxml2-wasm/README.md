@@ -89,7 +89,8 @@ call and upstream does not export:
 Those packages depend on it under the name `libxml2-wasm`, so
 `libxml2-wasm/lib/*` imports resolve here. Apart from the added exports it is
 upstream's JavaScript API, except that `""` reaches libxml2 as an empty C string
-and not as `NULL`.
+and not as `NULL`, and that `xmlNodeGetContent` returns `null`, not `""`, where
+libxml2 returns `NULL`.
 
 `wasm/build.sh` rebuilds `wasm/libxml2raw.mjs` from pinned sources in Docker:
 the libxml2-wasm and libxml2 commits, and the emsdk image digest.

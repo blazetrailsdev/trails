@@ -22,10 +22,11 @@ export async function signedAssertion(
   unsignedFields: string[] = [],
 ): Promise<string> {
   const provider = { version: OPENID2, endpoint: ENDPOINT };
+  const claimedIdentifier = claimedId.split("#")[0];
   await store.saveAssociation(provider, "sha256", "handle", SECRET, 60);
   (openid as unknown as Npm).saveDiscoveredInformation(
-    claimedId.split("#")[0],
-    provider,
+    claimedIdentifier,
+    { ...provider, claimedIdentifier, discovery: 2 },
     () => undefined,
   );
 

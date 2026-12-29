@@ -26,7 +26,7 @@ const assertIndent = (amount: number, doc: Node) => {
   });
   expect(nodes).not.toHaveLength(0);
   for (const node of nodes) {
-    const len = node.content.replace(/[\r\n]/g, "").length;
+    const len = node.content!.replace(/[\r\n]/g, "").length;
     expect(len % amount).toBe(0);
   }
 };
@@ -363,7 +363,7 @@ describe("TestDocument", () => {
         "<html>\n  <body>\n    <div>\n      <p>\n        Hello world!\n      </p>\n    </div>\n  </body>\n</html>\n",
       );
       const node = html.xpath("//div").first()!;
-      expect(node.innerText().trim()).toBe("Hello world!");
+      expect(node.innerText()!.trim()).toBe("Hello world!");
     });
 
     it("doc type", () => {
@@ -380,8 +380,8 @@ describe("TestDocument", () => {
 
     it("content size", () => {
       const html = Nokogiri.HTML4("<div>\n</div>");
-      expect(html.content.length).toBe(1);
-      expect(html.content.split("").length).toBe(1);
+      expect(html.content!.length).toBe(1);
+      expect(html.content!.split("").length).toBe(1);
       expect(html.content).toBe("\n");
     });
 
@@ -507,7 +507,7 @@ describe("TestDocument", () => {
       expect(redDivs.length).toBe(1);
       const pTags = redDivs.first()!.css("p");
       expect(pTags.length).toBe(1);
-      expect(pTags.first()!.text().trim()).toBe("inside red");
+      expect(pTags.first()!.text()!.trim()).toBe("inside red");
     });
 
     it("find classes", () => {

@@ -6,7 +6,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import WasmVips from "wasm-vips";
 import { Error } from "./image-processing.js";
-import { Chainable, chainableProxy } from "./chainable.js";
+import { Chainable, chainableProxy, type ChainableHost } from "./chainable.js";
 import { ImageProcessing } from "./namespaces.js";
 import { Processor as BaseProcessor } from "./processor.js";
 
@@ -561,6 +561,9 @@ export const Vips = {
       throw error;
     }
   },
+} as ChainableHost & {
+  Processor: typeof Processor;
+  isValidImage(file: { path(): string }): boolean;
 };
 
 chainableProxy(Vips);

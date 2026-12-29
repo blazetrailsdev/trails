@@ -19,6 +19,7 @@ The endpoints and keys come from the provider's `/.well-known/openid-configurati
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-openid-connect";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("openid_connect", {
@@ -43,6 +44,7 @@ Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
 ```ts
 import { Builder } from "@blazetrails/omniauth";
 import "@blazetrails/omniauth-openid-connect";
+import { Trails } from "@blazetrails/trailties";
 
 Trails.application!.config.middleware.use(Builder, {}, (builder: Builder) => {
   builder.provider("openid_connect", {

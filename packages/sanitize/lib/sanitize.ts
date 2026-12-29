@@ -13,6 +13,7 @@ import {
   rtest,
 } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { rbRegMatchP } from "@blazetrails/ruby-compat/regexp";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
@@ -214,7 +215,7 @@ export class Sanitize {
     if (!(node.isElement() && node.namespace === null)) return;
 
     const endTagRegex = hashAref(CleanElement.UNESCAPED_TEXT_END_TAGS, node.name!) as RegExp | null;
-    if (!endTagRegex?.test(node.content)) return;
+    if (!(endTagRegex && rbRegMatchP(endTagRegex, node.content))) return;
 
     node.children.unlink();
   }
