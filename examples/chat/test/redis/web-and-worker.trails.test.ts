@@ -158,7 +158,9 @@ describe("WebAndWorkerTest", () => {
       await browser?.close();
       await redis?.close();
     } finally {
-      await Promise.all(["web", "worker"].filter((name) => name in pids).map(stop));
+      await Promise.all(
+        ["web", "worker", "reset-password"].filter((name) => name in pids).map(stop),
+      );
       if (dir) await FileUtils.rmRf(dir);
     }
   });
