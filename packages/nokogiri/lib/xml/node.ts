@@ -338,7 +338,7 @@ export class Node {
   }
 
   innerText(): string {
-    return this.content;
+    return Nokogiri.LibXml2!.xmlNodeGetContent(this.pointerId);
   }
 
   get elements(): NodeSet {
@@ -663,12 +663,7 @@ export class Node {
   }
 
   isBlank(): boolean {
-    if (!(
-      this._node instanceof Nokogiri.LibXml2!.XmlText ||
-      this._node instanceof Nokogiri.LibXml2!.XmlCData
-    ))
-      return false;
-    return /^[ \t\n\r]*$/.test(this.content);
+    return Nokogiri.LibXml2!.xmlIsBlankNode(this.pointerId) === 1;
   }
 
   get content(): string {
@@ -700,7 +695,7 @@ export class Node {
   }
 
   text(): string {
-    return this.content;
+    return Nokogiri.LibXml2!.xmlNodeGetContent(this.pointerId);
   }
 
   get children(): NodeSet {
@@ -832,15 +827,9 @@ export class Node {
   }
 
   get attributeNodes(): Attr[] {
-    if (!(this._node instanceof Nokogiri.LibXml2!.XmlElement)) return [];
-    return this._node.attrs.map(
-      (a: LibXmlAttribute) =>
-        nokoXmlNodeWrap(
-          null,
-          (a as unknown as { _nodePtr: number })._nodePtr,
-          this.document,
-        ) as Attr,
-    );
+    const cNode = this.pointerId;
+
+    return nokoXmlNodeAttrs(cNode, this.document);
   }
 
   get attributes(): Record<string, this["attributeNodes"][number]> {
@@ -1898,6 +1887,22 @@ export function nokoXmlNodeWrap(
   }
 
   return rbNewNode;
+}
+
+/** @internal */
+function nokoXmlNodeAttrs(cNode: number, rbDocument: unknown): Attr[] {
+  const { XmlNodeStruct, XmlTreeCommonStruct } = Nokogiri.LibXml2!;
+  const rbProperties: Attr[] = [];
+  const type = XmlTreeCommonStruct.type(cNode);
+  if (type === Node.DOCUMENT_NODE || type === Node.HTML_DOCUMENT_NODE) return rbProperties;
+
+  let cProperty = XmlNodeStruct.properties(cNode);
+  while (cProperty) {
+    rbProperties.push(nokoXmlNodeWrap(null, cProperty, rbDocument) as Attr);
+    cProperty = XmlNodeStruct.next(cProperty);
+  }
+
+  return rbProperties;
 }
 
 /** @internal */

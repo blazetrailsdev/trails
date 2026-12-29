@@ -100,3 +100,12 @@ describe("dealloc_node_i2 (trails)", () => {
     ]);
   });
 });
+
+describe("Nokogiri::XML::EntityDecl#text (trails)", () => {
+  it("is an alias of Node#content, which EntityDecl#content does not replace", () => {
+    const doc = Document.parse('<!DOCTYPE a [<!ENTITY e "E&#38;x">]><a/>');
+    const entity = doc.internalSubset!.entities!["e"];
+    expect([entity.content, entity.text(), entity.innerText()]).toEqual(["E&x", "", ""]);
+    doc.dispose();
+  });
+});
