@@ -114,8 +114,8 @@
       "reason": "BasicSocket raises a pending connection reset from reads and writes, 513 bytes; the other 12,300 since trails#11938 was on main already (trails#12018)"
     },
     "unpacked": {
-      "value": 6120457,
-      "reason": "59,496 over 18 PRs since trails#11938: flipper's expressions (trails#11973, trails#12001) add 22,134, ember-cli-trails (trails#11964) 15,720"
+      "value": 6183900,
+      "reason": "nurat_convert, nucomp_convert, <=> coercion, Regexp.new's errors and eql? for the msgpack fuzz finds add 43,918 (trails#12064); the other 19,525 was on main already"
     },
     "entries": {
       "value": 705,
