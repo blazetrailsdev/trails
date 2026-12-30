@@ -10,6 +10,7 @@ import {
   WRITES_SKIP_LIST,
   writtenIn,
 } from "./walker.js";
+import { skipListFlags } from "./included-calls.js";
 import {
   bindingOf,
   boundTo,
@@ -280,7 +281,7 @@ export function collectImportedBaseDescendants(
   for (const [key, parent] of byName) {
     if (ambiguous.has(parent)) superKeys.set(key, ACTIVE_RECORD_BASE);
   }
-  const skipListWrites = new Map<string, boolean>();
+  const listWrites: { key: string; mutated: boolean; value?: ast.Node }[] = [];
   const sources = [...modules.keys()].map((fileName) => {
     const cached = cache.get(fileName)!;
     const { text } = cached;
@@ -334,15 +335,16 @@ export function collectImportedBaseDescendants(
   const link = Object.assign(findLinked, { sources, declares });
   const usesSkipList = sources.some(({ text }) => text.includes(SKIP_LIST));
   const writers = usesSkipList ? sources.filter(({ text }) => WRITES_SKIP_LIST.test(text)) : [];
-  ast.withTypeScript(typescript, () => {
+  const skipListWrites = ast.withTypeScript(typescript, () => {
     for (const { fileName: p, sourceFile } of writers) {
       const isRead = writtenIn(sourceFile);
-      for (const { receiver, mutated } of readSkipListWrites(sourceFile, link)) {
+      for (const { receiver, mutated, value } of readSkipListWrites(sourceFile, link)) {
         const key = modelKey(receiver);
         if (key === undefined || (key.startsWith(`${p}#`) && isRead(receiver))) continue;
-        skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
+        listWrites.push({ key, mutated, value });
       }
     }
+    return skipListFlags(listWrites, superKeys, link);
   });
   return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys, skipListWrites, link };
 }

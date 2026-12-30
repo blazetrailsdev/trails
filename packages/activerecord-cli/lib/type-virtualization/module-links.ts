@@ -161,7 +161,8 @@ interface Unit {
   declared: { text: string; scope: ts.Node }[];
 }
 
-function scopeOf(binding: ts.Node): ts.Node {
+/** @noRailsEquivalent PERMANENT */
+export function scopeOf(binding: ts.Node): ts.Node {
   const { parent } = binding;
   const isOwn = isFunction(parent) && parent.name === binding;
   let node = isOwn ? parent.parent : parent;

@@ -12,6 +12,7 @@ import {
   writtenIn,
 } from "./walker.js";
 import { holderOf, isImported, namespaceOf, type Link, type Linked } from "./module-links.js";
+import { includesOf, skipListFlags } from "./included-calls.js";
 import {
   INHERITED_DECLARATION,
   inheritedStateMachines,
@@ -123,7 +124,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const memo = new Map<Symbol, boolean>();
     const mailerSuperKeys = new Map<string, string>();
     const mailerMemo = new Map<Symbol, boolean>();
-    const skipListWrites = new Map<string, boolean>();
+    const listWrites: { key: string; mutated: boolean; value?: ts.Node }[] = [];
     const sources = program
       .getSourceFileNames()
       .map((fileName) => program.getSourceFile(fileName))
@@ -145,14 +146,14 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       ).filter(({ receiver }) => receiver.kind !== ts.SyntaxKind.SuperKeyword);
       const isRead = writtenIn(sf);
       const types = checker.getTypeAtLocation(writes.map(({ receiver }) => receiver));
-      for (const [i, { receiver, mutated }] of writes.entries()) {
+      for (const [i, { receiver, mutated, value }] of writes.entries()) {
         for (const symbol of types[i] ? classSymbols(types[i]) : []) {
           const key = symKey(symbol, project);
           const named =
             receiver.getText() === symbol.name || receiver.kind === ts.SyntaxKind.ThisKeyword;
           const isOwn = classKeyFile(key) === sf.fileName && named;
           if (!classKeyFile(key) || (isOwn && isRead(receiver))) continue;
-          skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
+          listWrites.push({ key, mutated, value });
         }
       }
       const defaults = new Set<string>();
@@ -196,8 +197,12 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     };
     for (const fileName of modelFiles) program.getSourceFile(fileName)!.forEachChild(nested);
 
-    const usesStateMachines = [...superKeys.keys()].some((key) =>
-      INHERITED_DECLARATION.test(program.getSourceFile(classKeyFile(key))?.text ?? ""),
+    const skipListWrites = skipListFlags(listWrites, superKeys, link);
+    const modules = includesOf(link);
+    const usesStateMachines = [...superKeys.keys()].some(
+      (key) =>
+        modules.has(key) ||
+        INHERITED_DECLARATION.test(program.getSourceFile(classKeyFile(key))?.text ?? ""),
     );
     return {
       modelRegistry,
