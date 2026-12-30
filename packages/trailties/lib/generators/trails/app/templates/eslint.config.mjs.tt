@@ -24,7 +24,6 @@ export default defineConfig([
   tseslint.configs.recommended,
   {
     files: ["**/*.ts"],
-    ignores: ["app/javascript/**"],
     plugins: { "@typescript-eslint": tseslint.plugin },
     languageOptions: {
       parserOptions: {
