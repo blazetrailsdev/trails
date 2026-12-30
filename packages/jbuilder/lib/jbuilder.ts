@@ -20,7 +20,7 @@ import "./constants.excluded.generated.js";
 type Attributes = Record<string, unknown> | unknown[] | Blank | null;
 type Block = { call(value?: unknown): unknown }["call"];
 export type ElementBlock<C> = {
-  call(element: C extends Iterable<infer E> ? E : unknown): unknown;
+  call(element: NonNullable<C> extends Iterable<infer E> ? E : unknown): unknown;
 }["call"];
 
 export interface JbuilderOptions {
