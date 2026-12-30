@@ -25,6 +25,66 @@ type App = RackApp | RackMiddleware;
 const newMemoizer = (app: (env: RackEnv) => unknown, opts?: MemoizerOptions) =>
   new Memoizer(app as unknown as RackApp, opts);
 
+function flipperMiddleware(
+  context: () => { flipper: DSL; adapter: OperationLogger },
+  get: (uri: string, params?: object, env?: RackEnv) => Promise<unknown>,
+): void {
+  let flipper: DSL;
+  let adapter: OperationLogger;
+  let env: RackEnv;
+
+  beforeEach(() => {
+    ({ flipper, adapter } = context());
+    env = { flipper };
+  });
+
+  const cache = () => (flipper.adapter as unknown as Memoizable).cache;
+
+  it("delegates", async () => {
+    let called = false;
+    const app = async () => {
+      called = true;
+      return [200, {}, null];
+    };
+    const middleware = newMemoizer(app);
+    await middleware.call(env);
+    expect(called).toEqual(true);
+  });
+
+  it("clears the local cache with a successful request", async () => {
+    cache()["hello"] = "world";
+    await get("/", {}, { flipper });
+    expect(cache()).toEqual({});
+  });
+
+  it("clears the local cache even when the request raises an error", async () => {
+    cache()["hello"] = "world";
+    await get("/fail", {}, { flipper }).catch(() => null);
+    expect(cache()).toEqual({});
+  });
+
+  it("caches getting a feature for duration of request", async () => {
+    await flipper.get("stats").enable();
+
+    adapter.reset();
+
+    const app = async () => {
+      await flipper.get("stats").isEnabled();
+      await flipper.get("stats").isEnabled();
+      await flipper.get("stats").isEnabled();
+      await flipper.get("stats").isEnabled();
+      await flipper.get("stats").isEnabled();
+      await flipper.get("stats").isEnabled();
+      return [200, {}, []];
+    };
+
+    const middleware = newMemoizer(app);
+    await middleware.call(env);
+
+    expect(adapter.count("get")).toBe(1);
+  });
+}
+
 describe("Flipper::Middleware::Memoizer", () => {
   let adapter: OperationLogger;
   let flipper: DSL;
@@ -36,7 +96,7 @@ describe("Flipper::Middleware::Memoizer", () => {
     env = { flipper };
   });
 
-  const cache = () => (flipper.adapter as unknown as Memoizable).cache;
+  const context = () => ({ flipper, adapter });
   const ok = async () => [200, {}, []];
 
   function buildApp(...middlewares: MemoizerOptions[]): App {
@@ -67,54 +127,11 @@ describe("Flipper::Middleware::Memoizer", () => {
     expect(() => newMemoizer(ok, block as never)).toThrow(/no longer initializes with a flipper/);
   });
 
-  function flipperMiddleware(get: ReturnType<typeof newGet>): void {
-    it("delegates", async () => {
-      let called = false;
-      const app = async () => {
-        called = true;
-        return [200, {}, null];
-      };
-      const middleware = newMemoizer(app);
-      await middleware.call(env);
-      expect(called).toEqual(true);
-    });
-
-    it("clears the local cache with a successful request", async () => {
-      cache()["hello"] = "world";
-      await get("/", {}, { flipper });
-      expect(cache()).toEqual({});
-    });
-
-    it("clears the local cache even when the request raises an error", async () => {
-      cache()["hello"] = "world";
-      await get("/fail", {}, { flipper }).catch(() => null);
-      expect(cache()).toEqual({});
-    });
-
-    it("caches getting a feature for duration of request", async () => {
-      await flipper.get("stats").enable();
-
-      adapter.reset();
-
-      const app = async () => {
-        await flipper.get("stats").isEnabled();
-        await flipper.get("stats").isEnabled();
-        await flipper.get("stats").isEnabled();
-        await flipper.get("stats").isEnabled();
-        await flipper.get("stats").isEnabled();
-        await flipper.get("stats").isEnabled();
-        return [200, {}, []];
-      };
-
-      const middleware = newMemoizer(app);
-      await middleware.call(env);
-
-      expect(adapter.count("get")).toBe(1);
-    });
-  }
-
   describe("with preload: true", () => {
-    flipperMiddleware(newGet(() => buildApp({ preload: true })));
+    flipperMiddleware(
+      context,
+      newGet(() => buildApp({ preload: true })),
+    );
 
     it("eagerly caches known features for duration of request", async () => {
       await flipper.get("stats").enable();
@@ -193,7 +210,10 @@ describe("Flipper::Middleware::Memoizer", () => {
   });
 
   describe("with preload specific", () => {
-    flipperMiddleware(newGet(() => buildApp({ preload: ["stats"] })));
+    flipperMiddleware(
+      context,
+      newGet(() => buildApp({ preload: ["stats"] })),
+    );
 
     it("eagerly caches specified features for duration of request", async () => {
       adapter.reset();
@@ -254,7 +274,7 @@ describe("Flipper::Middleware::Memoizer", () => {
       });
     });
 
-    flipperMiddleware(get);
+    flipperMiddleware(context, get);
 
     it("eagerly caches known features for duration of request if block returns true", async () => {
       await flipper.get("stats").enable();
@@ -301,7 +321,7 @@ describe("Flipper::Middleware::Memoizer", () => {
     const get = async (uri: string, params: object = {}, env: RackEnv = {}): Promise<string> =>
       await captureOutput(() => superGet(uri, params, env));
 
-    flipperMiddleware(get);
+    flipperMiddleware(context, get);
 
     it("does not call preload in second instance", async () => {
       const preloadAll = vi.spyOn(flipper, "preloadAll");
@@ -327,7 +347,10 @@ describe("Flipper::Middleware::Memoizer", () => {
   });
 
   describe("with flipper setup in env", () => {
-    flipperMiddleware(newGet(() => buildApp({})));
+    flipperMiddleware(
+      context,
+      newGet(() => buildApp({})),
+    );
   });
 
   const threeChecks = async () => {

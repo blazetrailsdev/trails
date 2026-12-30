@@ -5,7 +5,7 @@ import { sharedAdapterTests } from "../../../lib/test/shared-adapter-test.js";
 
 const { ActorLimit, Memory } = Flipper.Adapters;
 
-describe("ActorLimitTest", () => {
+describe("Flipper::Adapters::ActorLimitTest", () => {
   const newAdapter = () => new ActorLimit(new Memory(), 5);
   let feature: Feature;
 
