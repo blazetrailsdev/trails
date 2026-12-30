@@ -88,12 +88,15 @@ export function readIncludedCalls(cls: ts.ClassDeclaration, link: Link): Runtime
   const calls: RuntimeCall[] = [];
   const { fileName, statements } = cls.getSourceFile();
   const seen = new Set<string>();
+  const includeAll = (statements: readonly ts.Statement[], receiver: string): void =>
+    includedModules(statements, receiver).flat().forEach(include);
   const include = (module: ts.Expression): void => {
     const linked = linkedModule(module, link);
     if (!linked) return;
     const id = `${linked.sourceFile.fileName}#${linked.name}`;
     if (seen.has(id)) return;
     seen.add(id);
+    includeAll(linked.sourceFile.statements, linked.name);
     for (const { body, receiver } of hooksOf(linked)) {
       const statements = body?.statements ?? [];
       const modules = includedModules(statements, receiver);
@@ -106,10 +109,8 @@ export function readIncludedCalls(cls: ts.ClassDeclaration, link: Link): Runtime
   };
   for (const member of cls.members) {
     if (!ts.isClassStaticBlockDeclaration(member)) continue;
-    includedModules(member.body.statements, "this").flat().forEach(include);
+    includeAll(member.body.statements, "this");
   }
-  includedModules(statements, lastName(cls) ?? "")
-    .flat()
-    .forEach(include);
+  includeAll(statements, lastName(cls) ?? "");
   return calls;
 }

@@ -126,8 +126,8 @@ export function usersOf({ sourceFile, name }: Linked, link: Link): ts.Identifier
   const key = `${sourceFile.fileName}#${name}`;
   const cached = byTarget.get(key);
   if (cached) return cached;
-  const text = name.replaceAll("$", "\\$");
-  const rename = new RegExp(`\\b${text}\\s+as\\b|\\bdefault\\s+(\\w+\\s+)*${text}\\b`);
+  const text = `(?<![\\w$])${name.replaceAll("$", "\\$")}(?![\\w$])`;
+  const rename = new RegExp(`${text}\\s+as\\b|\\bdefault\\s+(\\w+\\s+)*${text}`);
   const isRenamed = link.sources.some((source) => rename.test(source.text));
   const users = link.sources
     .filter((source) => isRenamed || source.text.includes(name))

@@ -481,22 +481,22 @@ describe("collectBaseDescendants", () => {
       ["changes", `LIST.push("sent_at");`, `${TWZ} | ${TIME}`],
       ["renames and changes", `const l = LIST;\nl.length = 0;`, `${TWZ} | ${TIME}`],
       ["passes on and changes", `((l) => l.push("sent_at"))(LIST);`, `${TWZ} | ${TIME}`],
-      ["changes through a namespace", `ls.LIST.push("sent_at");`, `${TWZ} | ${TIME}`],
+      ["changes through a namespace", `ls.$LIST.push("sent_at");`, `${TWZ} | ${TIME}`],
       ["hands to a third that changes it", `export const held = { LIST };`, `${TWZ} | ${TIME}`],
       ["reads", `for (const n of LIST) log(n, LIST.length);`, TWZ],
     ])("a const list another file %s", (_, use, expected) => {
-      const lists = `export const LIST = ["a"];\nexport default LIST;\n`;
+      const lists = `export const $LIST = ["a"];\nexport default $LIST;\n`;
       const other = { "config/a.ts": `import { held as h } from "./time.js";\nh.LIST.pop();\n` };
       const using = (from: string) =>
-        `import { LIST } from "${from}";\nimport * as ls from "${from}";\n${use}\n`;
-      const own = models("\n  static x = LIST;\n");
+        `import { $LIST as LIST } from "${from}";\nimport * as ls from "${from}";\n${use}\n`;
+      const own = models("\n  static x = $LIST;\n");
       own["app/models/post.ts"] += lists;
       const app = { ...own, ...other, "config/time.ts": using("../app/models/post.js") };
       expect(readers(app, "post", SENT_AT)).toEqual([expected, expected]);
 
-      const shared = models("\n  static x = LIST;\n", "\n  static x = [...LIST];\n");
+      const shared = models("\n  static x = $LIST;\n", "\n  static x = [...$LIST];\n");
       for (const file of ["post", "user"] as const)
-        shared[`app/models/${file}.ts`] += `import { LIST } from "../../config/lists.js";\n`;
+        shared[`app/models/${file}.ts`] += `import { $LIST } from "../../config/lists.js";\n`;
       const imported = {
         ...shared,
         ...other,
@@ -525,7 +525,7 @@ describe("collectBaseDescendants", () => {
       const app = {
         ...models("\n  static {\n    include(this, Accessable);\n  }\n"),
         "app/models/post/ordered.ts": `export const Ordered = defineModule({\n  [included](base: typeof Base): void {\n    base.scope("ordered", function () { return this; });\n  },\n});\n`,
-        "app/models/post/accessable.ts": `import type { User } from "../user.js";\nimport type * as users from "../user.js";\nimport type D from "../user.js";\nimport { Ordered } from "./ordered.js";\ninterface Local {}\nexport interface By {}\nexport default class Opt {}\nexport const Accessable = ${open}include(${base}, Ordered);\n${base}.hasMany("users", { dependent: "destroy" });\n${base}.scope("by", function (${params}) { return this; });\n${close}\n`,
+        "app/models/post/accessable.ts": `import type { User } from "../user.js";\nimport type * as users from "../user.js";\nimport type D from "../user.js";\nimport { Ordered } from "./ordered.js";\ninterface Local {}\nexport interface By {}\nexport default class Opt {}\nexport const Accessable = ${open}${base === "base" ? "include(base, Ordered);" : ""}\n${base}.hasMany("users", { dependent: "destroy" });\n${base}.scope("by", function (${params}) { return this; });\n${close}\n${base === "base" ? "" : "include(Accessable, Ordered);"}\n`,
       };
       app["app/models/post.ts"] =
         `import { Accessable } from "./post/accessable.js";\n${app["app/models/post.ts"]}`;
