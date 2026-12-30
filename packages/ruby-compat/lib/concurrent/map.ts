@@ -222,19 +222,16 @@ export class Map<K, V> {
   computeIfPresent(key: K, block: (storedValue: V) => V | null): V | null {
     const storedValue = this.backend.fetch(key, NULL);
     if (storedValue !== NULL) {
-      return this.storeComputedValue(key, block(storedValue as V));
+      const newValue = block(storedValue as V);
+      if (newValue == null) {
+        this.backend.delete(key);
+        return null;
+      } else {
+        this.backend.set(key, newValue);
+        return newValue;
+      }
     }
     return null;
-  }
-
-  private storeComputedValue(key: K, newValue: V | null): V | null {
-    if (newValue == null) {
-      this.backend.delete(key);
-      return null;
-    } else {
-      this.backend.set(key, newValue);
-      return newValue;
-    }
   }
 
   /**
