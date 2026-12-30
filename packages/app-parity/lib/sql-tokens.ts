@@ -41,6 +41,11 @@ export function unescapeString(text: string): string {
   return text.replace(/\\([^])|''/g, (_, char = "'") => ESCAPES[char] ?? char);
 }
 
+function nesting({ kind, value }: Token): number {
+  if (kind === "name" || kind === "string") return 0;
+  return /^([([]|CASE)$/i.test(value) ? 1 : /^([)\]]|END)$/i.test(value) ? -1 : 0;
+}
+
 export class SqlCursor {
   #i = 0;
 
@@ -105,9 +110,9 @@ export class SqlCursor {
   #close(): number {
     let depth = 0;
     for (let i = this.#i; i < this.tokens.length; i++) {
-      const { kind, value } = this.tokens[i];
-      if (kind === "other" && value === "(") depth++;
-      if (kind === "other" && value === ")" && --depth === 0) return i;
+      const change = nesting(this.tokens[i]);
+      depth += change;
+      if (change < 0 && depth === 0) return i;
     }
     return this.tokens.length;
   }
@@ -124,10 +129,8 @@ export class SqlCursor {
     const parts: Token[][] = [[]];
     let depth = 0;
     for (const token of this.tokens.slice(this.#i + 1, close)) {
-      const mark = token.kind === "other" ? token.value : "";
-      if (mark === "(" || mark === "[") depth++;
-      if (mark === ")" || mark === "]") depth--;
-      if (mark === "," && depth === 0) parts.push([]);
+      depth += nesting(token);
+      if (token.kind === "other" && token.value === "," && depth === 0) parts.push([]);
       else parts.at(-1)!.push(token);
     }
     this.#i = close + 1;
@@ -136,9 +139,9 @@ export class SqlCursor {
 
   until(words: readonly string[], isFirstKept = false): string {
     const from = this.#i;
-    if (isFirstKept && !this.isAt("(")) this.#i++;
+    if (isFirstKept && nesting(this.tokens[from]) === 0) this.#i++;
     while (!this.isDone && !words.some((word) => this.isAt(word))) {
-      this.#i = this.isAt("(") ? this.#close() + 1 : this.#i + 1;
+      this.#i = nesting(this.tokens[this.#i]) > 0 ? this.#close() + 1 : this.#i + 1;
     }
     return this.#slice(from, Math.min(this.#i, this.tokens.length));
   }
@@ -170,11 +173,11 @@ export function* sqlStatements(sql: string, dialect: StructureSqlDialect): Gener
     if (groups.delimiter) delimiter = groups.delimiter;
     if (!(space || open || close || groups.delimiter)) {
       const name = groups.name ?? groups.tick ?? groups.bracket;
-      const quote = groups.quoted?.replaceAll("''", "'");
-      const string = quote ?? (groups.string && unescapeString(groups.string));
+      const escaped = groups.string && unescapeString(groups.string);
+      const string = groups.quoted?.replaceAll("''", "'") ?? escaped;
       const value = name?.replace(/(["`])\1/g, "$1") ?? string ?? text;
-      const quoted = name !== undefined ? "name" : string !== undefined ? "string" : "other";
-      const kind = word !== undefined ? "word" : quoted;
+      const bare = word === undefined ? "other" : "word";
+      const kind = name !== undefined ? "name" : string !== undefined ? "string" : bare;
       tokens.push({ kind, value, start: at, end: at + text.length, line });
       if (/^(BEGIN|CASE)$/i.test(word ?? "")) depth++;
       if (/^END$/i.test(word ?? "")) depth--;

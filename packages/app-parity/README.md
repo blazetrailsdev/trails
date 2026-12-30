@@ -523,7 +523,7 @@ compared with the port's `db/schema.ts` in the same way. The dialect is the `ada
 `url` of that database in `config/database.yml`; `levels.schema.structureSqlDialect`
 (`"postgresql"`, `"mysql"` or `"sqlite"`) overrides it. A statement the parser does not
 read, such as a function, a trigger or a view, is listed as `unread: CREATE FUNCTION …` and
-counts as not ported. Parentheses in a check constraint that do not
+counts as not ported, and so is the collation of an index column, which `schema.rb` cannot hold. Parentheses in a check constraint that do not
 change its meaning are ignored, since `pg_dump` adds its own.
 
 An unversioned `ActiveRecord::Schema.define` is read as the Rails version in

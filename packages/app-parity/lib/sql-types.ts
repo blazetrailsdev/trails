@@ -1,7 +1,7 @@
+import { BigDecimal } from "./sibling.js";
 import { unescapeString, type StructureSqlDialect } from "./sql-tokens.js";
 
 type Options = Record<string, unknown>;
-
 type ColumnType = [type: string, options: Options];
 
 const POSTGRESQL: Record<string, string> = {
@@ -15,15 +15,12 @@ const POSTGRESQL: Record<string, string> = {
   timestamp: "datetime",
   "timestamp with time zone": "timestamptz",
 };
-
 const MYSQL: Record<string, string> = { varchar: "string", char: "string", varbinary: "binary" };
 Object.assign(MYSQL, { double: "float", year: "integer", tinyint: "integer", smallint: "integer" });
 Object.assign(MYSQL, { mediumint: "integer", int: "integer" });
-
 const MYSQL_LIMITS: Record<string, number> = { tinyint: 1, smallint: 2, mediumint: 3, double: 53 };
 
-function decimal(args: readonly number[]): Options {
-  const [precision, scale] = args;
+function decimal([precision, scale]: readonly number[]): Options {
   return { precision, ...(scale ? { scale } : {}) };
 }
 
@@ -120,8 +117,9 @@ function fromHex(hex: string): string {
 }
 
 function castDefault(value: string, type: string, { precision, scale }: Options): unknown {
-  const isDate = type === "date" || TIMES.includes(type);
-  if (isDate && /^-?infinity$/.test(value)) return { $code: value.replace("i", "I") };
+  if (["float", "date", ...TIMES].includes(type) && /^(-?infinity|NaN)$/i.test(value)) {
+    return { $code: value.replace("inf", "Inf") };
+  }
   if (TIMES.includes(type)) return timeDefault(value, type);
   switch (type) {
     case "integer":
@@ -134,9 +132,9 @@ function castDefault(value: string, type: string, { precision, scale }: Options)
     case "binary":
       return value.startsWith("\\x") ? fromHex(value.slice(2)) : value;
     case "decimal": {
-      const [whole, fraction = ""] = value.split(".");
-      if (precision !== undefined && scale === undefined) return whole;
-      return `${whole}.${fraction.replace(/0+$/, "") || "0"}`;
+      if (precision !== undefined && scale === undefined) return /^-?\d+/.exec(value)?.[0] ?? "0";
+      const decimal = new BigDecimal(value);
+      return (scale ? decimal.round(Number(scale), "half_up") : decimal).toString("F");
     }
     case "boolean":
       return ["1", "t", "true"].includes(value.toLowerCase());

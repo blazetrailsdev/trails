@@ -25,14 +25,10 @@ interface Table {
 }
 
 const INTERNAL = ["schema_migrations", "ar_internal_metadata", "sqlite_sequence", "sqlite_stat1"];
-
 const SHADOW = /_(data|idx|content|docsize|config|segments|segdir|stat|node|parent|rowid)$/;
-
 const SESSION =
   /^(SET|USE|BEGIN|COMMIT|START|LOCK|UNLOCK|PRAGMA|DROP|COMMENT ON|SELECT pg_catalog\.set_config)\b/i;
-
 const ACTIONS: Options = { CASCADE: "cascade", RESTRICT: "restrict", "SET NULL": "nullify" };
-
 const OF_COLUMN = ["NOT", "NULL", "DEFAULT", "PRIMARY", "UNIQUE", "CHECK", "REFERENCES"];
 OF_COLUMN.push("CONSTRAINT", "COLLATE", "GENERATED", "AS", "AUTO_INCREMENT", "COMMENT");
 OF_COLUMN.push("CHARACTER SET", "INVISIBLE", "STORED", "VIRTUAL");
@@ -54,8 +50,8 @@ class StructureReader {
       SHADOW.test(name) && this.#virtual.includes(name.replace(SHADOW, ""));
     for (const name of INTERNAL) this.#tables.delete(name);
     const tables = [...this.#tables.values()].filter(({ name }) => !isShadow(name));
-    const created = tables.map((table) => this.#createTable(table));
-    const statements = [...created, ...this.#sequences.values(), ...this.#statements];
+    const statements = tables.map((table) => this.#createTable(table));
+    statements.push(...this.#sequences.values(), ...this.#statements);
     return { schemaVersion: null, info: { version: this.#version }, statements };
   }
 
@@ -82,25 +78,25 @@ class StructureReader {
       if (c.accept("TABLE")) return this.#table(c, isUnlogged);
       if (c.accept("VIRTUAL", "TABLE")) {
         const name = c.name();
-        c.accept("USING");
         this.#virtual.push(name);
-        const module = c.name();
-        const args = c.isAt("(") ? c.group().map((arg) => arg.text) : [];
-        return void add("create_virtual_table", name, module, args);
+        c.accept("USING");
+        const args = [c.name(), c.isAt("(") ? c.group().map((arg) => arg.text) : []];
+        return void add("create_virtual_table", name, ...args);
       }
       if (c.accept("EXTENSION")) return void add("enable_extension", c.name());
-      if (c.accept("SCHEMA")) {
-        const name = c.name();
-        return void (name === "public" || add("create_schema", name));
-      }
+      if (c.isAt("SCHEMA PUBLIC")) return;
+      if (c.accept("SCHEMA")) return void add("create_schema", c.name());
       const unread = this.#unread(text, line);
       if (c.accept("SEQUENCE")) return void this.#sequences.set(c.name(), unread);
       if (c.accept("TYPE")) {
         const name = c.name();
         if (c.accept("AS", "ENUM")) {
           this.#enums.add(name);
-          const values = c.group().map((value) => value.string());
-          return void add("create_enum", name, values);
+          return void add(
+            "create_enum",
+            name,
+            c.group().map((value) => value.string()),
+          );
         }
       }
       if (/^CREATE\b.*?\bVIEW\b[^(]*\bAS\s+SELECT\s+1 AS `/is.test(text)) return;
@@ -145,8 +141,7 @@ class StructureReader {
     const read = / DEFAULT CHARSET=(\w+)(?: COLLATE=(\w+))?/.exec(` ${raw}`);
     const options = ` ${raw}`
       .replace(read?.[0] ?? "", "")
-      .replace(/ AUTO_INCREMENT=\d+/, "")
-      .replace(/ COMMENT='(?:[^']|'')*'/, "")
+      .replace(/ AUTO_INCREMENT=\d+| COMMENT='(?:[^']|'')*'/g, "")
       .trim();
     const other = ["", "ENGINE=InnoDB"].includes(options) ? {} : { options };
     return { charset: read?.[1], collation: read?.[2], ...other };
@@ -155,8 +150,8 @@ class StructureReader {
   #column(table: Table, c: SqlCursor): void {
     const { line } = c;
     const name = c.name();
-    const sqlType = c.until(OF_COLUMN);
     const options: Options = {};
+    const sqlType = c.until(OF_COLUMN);
     const column: Column = { name, sqlType, options, isAutoIncrement: false };
     table.columns.push(column);
     while (!c.isDone) {
@@ -192,9 +187,8 @@ class StructureReader {
     if (c.accept("PRIMARY", "KEY")) {
       table.primaryKey = c.group().map((part) => part.name());
     } else if (c.accept("CHECK")) {
-      const expression = c.groupText().trim();
-      const wrapped = this.dialect === "sqlite" ? null : /^\((.*)\)$/s.exec(expression);
-      const inner = wrapped?.[1] ?? expression;
+      const text = c.groupText().trim();
+      const inner = this.dialect === "sqlite" ? text : text.replace(/^\((.*)\)$/s, "$1");
       if (c.accept("NOT", "VALID")) {
         const args = [table.name, inner, { validate: false }];
         this.#statements.push({ call: "add_check_constraint", args, line });
@@ -258,6 +252,7 @@ class StructureReader {
     const { line } = c;
     if (c.accept("USING")) options.using = c.name();
     const [orders, opclasses, lengths]: Options[] = [{}, {}, {}];
+    const collations: SchemaStatement[] = [];
     const start = c.copy();
     let isExpression = false;
     const columns = c.group().map((part) => {
@@ -265,13 +260,19 @@ class StructureReader {
       next.path();
       const isColumn = !part.isAt("(") && (this.dialect === "mysql" || !next.isAt("("));
       const column = isColumn ? part.name() : "";
+      let key = column;
       if (part.isAt("(") && isColumn) lengths[column] = Number(part.groupText());
+      if (isColumn && part.accept("COLLATE")) {
+        key = part.path().at(-1)!;
+        collations.push(this.#unread(`${table} index COLLATE ${key}`, line));
+      }
       const opclass = part.copy().path().at(-1)!;
-      if (/_ops(_\w+)?$/.test(opclass)) opclasses[column] = part.path().at(-1)!;
+      if (/_ops(_\w+)?$/.test(opclass)) opclasses[key] = part.path().at(-1)!;
       part.accept("ASC");
       const order = part.rest();
       if (/^(DESC|NULLS \w+|DESC NULLS \w+)$/i.test(order)) {
-        orders[column] = order === "DESC" ? "desc" : order;
+        const isRead = this.dialect !== "sqlite" || /"\w+" DESC$/.test(part.text);
+        if (isRead) orders[key] = order === "DESC" ? "desc" : order;
       } else if (!isColumn || order !== "") isExpression = true;
       return column;
     });
@@ -284,6 +285,7 @@ class StructureReader {
       options.order = concise(orders);
       options.opclass = concise(opclasses);
       options.length = concise(lengths);
+      this.#statements.push(...collations);
     }
     if (c.accept("INCLUDE")) options.include = c.group().map((part) => part.name());
     if (c.accept("NULLS", "NOT", "DISTINCT")) options.nulls_not_distinct = true;
@@ -309,8 +311,7 @@ class StructureReader {
       options.default = defaultValue(column.default, type, this.dialect, options) ?? undefined;
     }
     if (options.as !== undefined) return ["virtual", { type, ...options }, false];
-    const serial = type === "bigint" ? "bigserial" : "serial";
-    return [isSerial ? serial : type, options, isSerial];
+    return [isSerial ? `${type === "bigint" ? "big" : ""}serial` : type, options, isSerial];
   }
 
   #createTable(table: Table): SchemaStatement {
@@ -321,12 +322,11 @@ class StructureReader {
       const [type, spec, isSerial] = this.#columnSpec(table, key);
       delete spec.null;
       delete spec.auto_increment;
-      const isInteger = type === "integer" || type === "bigint";
       const isAuto = isSerial || key.isAutoIncrement;
       const usual = { postgresql: "bigserial", mysql: "bigint", sqlite: "integer" }[this.dialect];
       const isUsual = type === usual && isAuto && spec.unsigned !== true;
-      const isUuid = this.dialect === "postgresql" && type === "uuid";
-      if ((isInteger || isUuid) && !isAuto) spec.default ??= null;
+      const usualTypes = ["integer", "bigint", ...(this.dialect === "postgresql" ? ["uuid"] : [])];
+      if (usualTypes.includes(type) && !isAuto) spec.default ??= null;
       if (key.name !== "id") options.primary_key = key.name;
       if (!isUsual || Object.keys(spec).length > 0) {
         options.id = { ...(isUsual ? {} : { type }), ...spec };
