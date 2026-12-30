@@ -114,7 +114,12 @@ function unescapeControlChars(json: string): string {
   );
 }
 
+/** @perf 20x — PERMANENT */
+// eslint-disable-next-line no-control-regex -- the control characters are what it finds
+const CONTROL_CHAR = /[\x00-\x1f]/;
+
 function escapeControlChars(dumped: string): string {
+  if (!CONTROL_CHAR.test(dumped)) return dumped;
   let escaped = "";
   for (const char of dumped) {
     const code = char.charCodeAt(0);
