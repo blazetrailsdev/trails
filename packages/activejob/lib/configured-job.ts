@@ -1,4 +1,6 @@
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import type { PerformLaterArguments } from "./enqueuing.js";
+import type { Execution } from "./execution.js";
 import { ActiveJob } from "./namespaces.js";
 
 interface ConfiguredJobClass {
@@ -8,7 +10,7 @@ interface ConfiguredJobClass {
   };
 }
 
-export class ConfiguredJob<T = unknown> {
+export class ConfiguredJob<T extends Pick<Execution, "perform"> = Execution> {
   private _options: Record<string, unknown>;
   private _jobClass: ConfiguredJobClass;
 
@@ -17,11 +19,15 @@ export class ConfiguredJob<T = unknown> {
     this._jobClass = jobClass as ConfiguredJobClass;
   }
 
-  async performNow(...args: unknown[]): Promise<unknown> {
-    return await new this._jobClass(...args).set(this._options).performNow();
+  async performNow(...args: Parameters<T["perform"]>): Promise<Awaited<ReturnType<T["perform"]>>> {
+    return (await new this._jobClass(...args).set(this._options).performNow()) as Awaited<
+      ReturnType<T["perform"]>
+    >;
   }
 
-  async performLater(...args: unknown[]): Promise<T | false> {
+  async performLater(
+    ...args: PerformLaterArguments<T, Parameters<T["perform"]>>
+  ): Promise<T | false> {
     const blk = rbBlockGivenP(args[args.length - 1])
       ? (args.pop() as (job: unknown) => unknown)
       : undefined;

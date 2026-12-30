@@ -70,7 +70,7 @@ async function isPreviewImageNeededBeforeProcessingVariants(this: Blob): Promise
 }
 
 /** @internal */
-async function createPreviewImageLater(this: Blob, variations: unknown[]): Promise<void> {
+async function createPreviewImageLater(this: Blob, variations: Transformations[]): Promise<void> {
   if (this.isRepresentable()) await PreviewImageJob.performLater(this, variations);
 }
 

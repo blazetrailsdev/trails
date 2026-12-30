@@ -129,12 +129,12 @@ export class Room extends ApplicationRecord {
     const { Closed } = await import("./rooms/closed.ts");
     const room: Room = this.isOpen() ? this.becomesBang(Closed) : this;
 
-    const formerMemberIds = await this.transaction(async () => {
+    const formerMemberIds = (await this.transaction(async () => {
       await room.saveBang();
       const ids = (await room.memberships.pluck("user_id")) as number[];
       await room.memberships.deleteAll();
       return ids;
-    });
+    }))!;
 
     await DestroyJob.performLater(room, formerMemberIds);
   }

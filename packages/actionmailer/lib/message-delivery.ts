@@ -123,7 +123,7 @@ export class MessageDelivery extends Delegator {
     } else {
       return await this._mailerClass.deliveryJob
         .set(options)
-        .performLater(rbModName(this._mailerClass), this._action, deliveryMethod, {
+        .performLater(rbModName(this._mailerClass)!, this._action, deliveryMethod, {
           args: this._args,
         });
     }

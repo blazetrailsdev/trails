@@ -41,7 +41,7 @@ import "../test-helper.js";
 async function enqueueStoreResultJob(
   value: string,
   queueName = "background",
-  options: { pause?: number; exception?: unknown; exitValue?: number } = {},
+  options: { pause?: number; exception?: new () => Error; exitValue?: number } = {},
 ) {
   return (await StoreResultJob.set({ queue: queueName }).performLater(
     value,

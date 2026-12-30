@@ -1,8 +1,9 @@
 import { classAttribute, Concern, extend } from "@blazetrails/activesupport";
-import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { type Block, type block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { toF } from "@blazetrails/ruby-compat/numeric";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
+import type { Execution } from "./execution.js";
 import { ActiveJob } from "./namespaces.js";
 
 export class EnqueueError extends StandardError {}
@@ -25,10 +26,24 @@ export interface EnqueuingJob {
   enqueue(options?: Record<string, unknown>): Promise<unknown>;
 }
 
+type PerformLaterBlock<T> = ReturnType<typeof block<(job: T) => unknown>> | Block<unknown>;
+
+type WithBlock<A extends unknown[], B, Given extends unknown[] = []> = A extends []
+  ? [...Given, B]
+  : A[number][] extends A
+    ? [...Given, ...A, B]
+    : A extends [infer H, ...infer R]
+      ? WithBlock<R, B, [...Given, H]>
+      : A extends [(infer H)?, ...infer R]
+        ? [...Given, B] | WithBlock<R, B, [...Given, H | undefined]>
+        : [...Given, ...A, B];
+
+export type PerformLaterArguments<T, A extends unknown[]> = A | WithBlock<A, PerformLaterBlock<T>>;
+
 export class ClassMethods {
-  static async performLater<T>(
+  static async performLater<T extends Pick<Execution, "perform">>(
     this: { prototype: T; jobOrInstantiate(...args: unknown[]): unknown },
-    ...args: unknown[]
+    ...args: PerformLaterArguments<NoInfer<T>, Parameters<T["perform"]> | [job: NoInfer<T>]>
   ): Promise<T | false> {
     const blk = rbBlockGivenP(args[args.length - 1])
       ? (args.pop() as (job: unknown) => unknown)

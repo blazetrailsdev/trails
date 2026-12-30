@@ -106,7 +106,7 @@ export class MessageDelivery extends BaseMessageDelivery {
     } else {
       return await this._mailerClass.deliveryJob
         .set(options)
-        .performLater(rbModName(this._mailerClass), this._action, deliveryMethod, {
+        .performLater(rbModName(this._mailerClass)!, this._action, deliveryMethod, {
           params: this._params,
           args: this._args,
         });

@@ -257,6 +257,7 @@ describe("SolidQueue::JobTest", () => {
 
   it("enqueue jobs with concurrency controls", async () => {
     const activeJob = (await NonOverlappingJob.performLater(result, {
+      // @ts-expect-error perform takes no name
       name: "A",
     })) as NonOverlappingJob;
     expect(activeJob.concurrencyLimit).toBe(1);
@@ -272,6 +273,7 @@ describe("SolidQueue::JobTest", () => {
   it("block jobs in the same concurrency group when concurrency limits are reached", async () => {
     await assertReady(async () => {
       const activeJob = (await NonOverlappingGroupedJob1.performLater(result, {
+        // @ts-expect-error perform takes no name
         name: "A",
       })) as NonOverlappingJob;
       expect(activeJob.concurrencyLimit).toBe(1);
@@ -280,6 +282,7 @@ describe("SolidQueue::JobTest", () => {
 
     await assertBlocked(async () => {
       const activeJob = (await NonOverlappingGroupedJob2.performLater(result, {
+        // @ts-expect-error perform takes no name
         name: "B",
       })) as NonOverlappingJob;
       expect(activeJob.concurrencyLimit).toBe(1);
@@ -333,8 +336,10 @@ describe("SolidQueue::JobTest", () => {
   });
 
   it("block jobs when concurrency limits are reached", async () => {
+    // @ts-expect-error perform takes no name
     await assertReady(() => NonOverlappingJob.performLater(result, { name: "A" }));
 
+    // @ts-expect-error perform takes no name
     await assertBlocked(() => NonOverlappingJob.performLater(result, { name: "B" }));
 
     const blockedExecution = (await BlockedExecution.last()) as BlockedExecution;
@@ -346,7 +351,9 @@ describe("SolidQueue::JobTest", () => {
 
   it("skips jobs with on_conflict set to discard when concurrency limits are reached", async () => {
     await assertJobCounts({ ready: 1 }, async () => {
+      // @ts-expect-error perform takes no name
       await DiscardableNonOverlappingJob.performLater(result, { name: "A" });
+      // @ts-expect-error perform takes no name
       await DiscardableNonOverlappingJob.performLater(result, { name: "B" });
     });
   });
@@ -354,12 +361,14 @@ describe("SolidQueue::JobTest", () => {
   it("skips jobs with on_conflict set to discard in the same concurrency group when concurrency limits are reached", async () => {
     await assertJobCounts({ ready: 1 }, async () => {
       let activeJob = (await DiscardableNonOverlappingGroupedJob1.performLater(result, {
+        // @ts-expect-error perform takes no name
         name: "A",
       })) as NonOverlappingJob;
       expect(activeJob.concurrencyLimit).toBe(1);
       expect(activeJob.concurrencyKey()).toBe(`DiscardingGroup/JobResult/${result.id}`);
 
       activeJob = (await DiscardableNonOverlappingGroupedJob2.performLater(result, {
+        // @ts-expect-error perform takes no name
         name: "B",
       })) as NonOverlappingJob;
       expect(activeJob.concurrencyLimit).toBe(1);
@@ -368,9 +377,11 @@ describe("SolidQueue::JobTest", () => {
   });
 
   it("enqueue scheduled job with concurrency controls and on_conflict set to discard", async () => {
+    // @ts-expect-error perform takes no name
     await assertReady(() => DiscardableNonOverlappingJob.performLater(result, { name: "A" }));
 
     await assertScheduled(() =>
+      // @ts-expect-error perform takes no name
       DiscardableNonOverlappingJob.set({ wait: minutes(5) }).performLater(result, { name: "B" }),
     );
 
@@ -416,7 +427,9 @@ describe("SolidQueue::JobTest", () => {
   });
 
   it("discard blocked job", async () => {
+    // @ts-expect-error perform takes no name
     await NonOverlappingJob.performLater(result, { name: "ready" });
+    // @ts-expect-error perform takes no name
     await NonOverlappingJob.performLater(result, { name: "blocked" });
     const [, blockedJob] = await Job.last(2);
     const semaphore = (await Semaphore.last()) as Semaphore;
@@ -453,16 +466,17 @@ describe("SolidQueue::JobTest", () => {
   });
 
   it("discard scheduled job", async () => {
-    await (
-      AddToBufferJob.set({ wait: minutes(5) }) as unknown as typeof AddToBufferJob
-    ).performLater();
+    // @ts-expect-error perform requires an argument
+    await AddToBufferJob.set({ wait: minutes(5) }).performLater();
     const job = (await Job.last()) as Job;
 
     await assertJobCounts({ scheduled: -1 }, () => job.discard());
   });
 
   it("release blocked locks when discarding a ready job", async () => {
+    // @ts-expect-error perform takes no name
     await NonOverlappingJob.performLater(result, { name: "ready" });
+    // @ts-expect-error perform takes no name
     await NonOverlappingJob.performLater(result, { name: "blocked" });
     const [readyJob, blockedJob] = await Job.last(2);
     const semaphore = (await Semaphore.last()) as Semaphore;
