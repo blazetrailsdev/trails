@@ -34,7 +34,17 @@ import "@blazetrails/flipper/adapters/active-record";
 ```
 
 It reads and writes the `flipper_features` and `flipper_gates` tables of the Ruby gem.
-The generator that creates them is not ported yet.
+Generate the migration that creates them, then run it:
+
+```sh
+trails generate flipper:active-record
+trails db:migrate
+```
+
+`flipper:update` adds the migrations an older install is missing. To name the tables
+`cross_app_flipper_features` and `cross_app_flipper_gates`, pass
+`--table-prefix=cross_app_` to either generator. Both generators also need
+`@blazetrails/trailties` and `@blazetrails/thor`.
 
 ## Testing an adapter
 
@@ -78,7 +88,8 @@ the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper` and `Strict` adapters, the JSON export, `Feature`, `DSL`,
 `Configuration`, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
-adapter, in a database. Named instances, the other storage adapters, the UI and the API
+adapter, in a database that the `flipper:active-record` and `flipper:update`
+generators set up. Named instances, the other storage adapters, the UI and the API
 are not here yet.
 
 One package holds what upstream splits into 12 gems. It requires only

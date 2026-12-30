@@ -140,7 +140,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   "controller-testing": { root: "Rails::Controller::Testing", siblings: true },
   pundit: { root: "Pundit", siblings: true },
   rotp: { root: "ROTP", siblings: true },
-  flipper: { root: "Flipper", siblings: true },
+  flipper: { root: "Flipper", collapse: ["generators/flipper"], siblings: true },
   "state-machines": { root: "StateMachines", siblings: true },
   "state-machines-activemodel": { root: "StateMachines", siblings: true },
   "state-machines-activerecord": { root: "StateMachines", siblings: true },

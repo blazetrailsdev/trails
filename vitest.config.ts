@@ -1581,6 +1581,7 @@ export default defineConfig({
             "packages/inertia/test/generators/**/*.test.ts",
             "packages/devise-two-factor/test/generators/**/*.test.ts",
             "packages/responders/test/generators/**/*.test.ts",
+            "packages/flipper/test/test-trails/generators/**/*.test.ts",
             "packages/pundit/test/generators*.test.ts",
             "packages/pundit/test/app/**/*.test.ts",
             "packages/stimulus/test/generator.test.ts",
@@ -1638,7 +1639,7 @@ export default defineConfig({
           name: "flipper",
           globals: true,
           include: ["packages/flipper/test/**/*.test.ts"],
-          exclude: SHARED_EXCLUDE,
+          exclude: [...SHARED_EXCLUDE, "packages/flipper/test/test-trails/generators/**"],
           setupFiles: [
             "./packages/vitest-matchers/lib/setup.ts",
             "./packages/ruby-compat/test-setup/class-paths.ts",
