@@ -286,11 +286,11 @@ function gateRegex(name: string): RegExp {
  *  leaf packages (arel/activemodel/activesupport/i18n) and the
  *  scripts/guides-typecheck self-test. Rack is excluded here — it
  *  runs in the leaf-tests job.
- *  scripts/tasks/ (the tasks.sh shim and resolve-tasks-dir.ts, tested by
- *  scripts/tasks-shim.test.ts and scripts/stale-story-references.test.ts) and scripts/guides-typecheck/ also ride on
- *  this gate — both are carved out of the infra sweep
- *  (INFRA_CARVEOUT_RE), so this clause is what keeps their self-tests
- *  running on a subtree-only change.
+ *  scripts/tasks/ and scripts/guides-typecheck/ also ride on this gate:
+ *  both are carved out of the infra sweep (INFRA_CARVEOUT_RE), so this
+ *  clause is what keeps their tests running on a subtree-only change.
+ *  The scripts/tasks/ tests are scripts/tasks-shim.test.ts and
+ *  scripts/stale-story-references.test.ts; the CLI's are in the tasks repo.
  *  packages/parity/lib/pipeline/ rides on it too: the query-runner integration tests
  *  spawn dump.ts/ar_dump.ts against the fixtures, so a change to either
  *  the runners or the fixtures has to re-run them. (Their other input,
