@@ -57,6 +57,59 @@ describe("buildViews", () => {
     },
   );
 
+  it("types a packaged view from the package's own declarations", async () => {
+    const cwd = mkScratch();
+    write(cwd, "package.json", '{ "name": "g", "exports": { ".": { "types": "./index.d.ts" } } }');
+    write(
+      cwd,
+      "index.d.ts",
+      [
+        'declare module "@blazetrails/actionview" {',
+        "  interface ViewAssigns {",
+        "    posts: { title: string };",
+        '    "posts/show": { count: number };',
+        '    "layouts/posts": { pageTitle: string };',
+        "  }",
+        "}",
+        'declare module "@blazetrails/actionpack" { interface BaseHelpers { shout(s: string): string } }',
+        "export {};",
+      ].join("\n"),
+    );
+    const stub = "node_modules/@blazetrails";
+    write(cwd, `${stub}/actionview/package.json`, '{ "types": "index.d.ts" }');
+    write(
+      cwd,
+      `${stub}/actionview/index.d.ts`,
+      "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport declare class Base {}\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = 'controllerName';",
+    );
+    write(cwd, `${stub}/actionpack/package.json`, '{ "types": "index.d.ts" }');
+    write(
+      cwd,
+      `${stub}/actionpack/index.d.ts`,
+      "export interface BaseHelpers {}\nexport declare namespace ActionController { class Base { controllerName(): string; request: { path: string }; secret: string } }",
+    );
+    const read = "<%= shout(controllerName()) %><%= this.request.path.nope %>";
+    write(
+      cwd,
+      "app/views/posts/show.html.tse",
+      `${read}<%= this.title.nope %><%= this.count.nope %>`,
+    );
+    write(cwd, "app/views/posts/index.html.tse", "<%= this.title %><%= this.count %>");
+    write(cwd, "app/views/layouts/posts.html.tse", "<%= this.pageTitle.nope %><%= this.secret %>");
+
+    const { typeErrors } = await buildViews({ cwd, inPlace: true, check: true });
+    const missing = (view: string, name: string, type: string): string =>
+      `app/views/${view}.html.tse: error TS2339: Property '${name}' does not exist on type '${type}'.`;
+    expect(typeErrors.filter((error) => !error.includes("Cannot find module"))).toEqual([
+      missing("layouts/posts", "nope", "string"),
+      missing("layouts/posts", "secret", "Assigned"),
+      missing("posts/index", "count", "Assigned"),
+      missing("posts/show", "nope", "string"),
+      missing("posts/show", "nope", "string"),
+      missing("posts/show", "nope", "number"),
+    ]);
+  });
+
   it("exits 1 from build --check on a type error, and builds the view", async () => {
     const cwd = mkScratch();
     write(cwd, "app/views/users/show.html.tse", "<%= (1 as number).nope() %>");

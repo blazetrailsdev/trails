@@ -12,16 +12,16 @@ interface HelperHost extends CaptureContext {
 
 export async function renderEmberApp(
   this: HelperHost,
-  name: string,
+  name: unknown,
   block: CaptureBlock | null = null,
 ): Promise<SafeBuffer> {
-  await EmberCli.get(name).build();
+  await EmberCli.get(name as string).build();
 
   const markupCapturer = new HtmlPage.Capture(this, block);
 
   const [head, body] = await markupCapturer.capture();
 
-  const indexHtml = await EmberCli.get(name).indexHtml({
+  const indexHtml = await EmberCli.get(name as string).indexHtml({
     head,
     body,
     mountPoint: this.emberMountPoint(),
@@ -37,3 +37,9 @@ export function emberMountPoint(this: HelperHost): string | null {
 
 /** @noRailsEquivalent PERMANENT */
 export const EmberTrailsHelper = { renderEmberApp, emberMountPoint };
+
+declare module "@blazetrails/actionpack" {
+  interface BaseHelpers {
+    renderEmberApp: OmitThisParameter<typeof renderEmberApp>;
+  }
+}

@@ -3,8 +3,15 @@ import { rbInspect, rbObjIvarGet, rbObjRespondTo, rtest } from "@blazetrails/rub
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Editor, isPresent } from "@blazetrails/activesupport";
-import { Base, LookupContext } from "@blazetrails/actionview";
-import { BadRequest } from "../../action-controller/metal/exceptions.js";
+import { Base, LookupContext, type TemplateError } from "@blazetrails/actionview";
+import {
+  BadRequest,
+  type MissingExactTemplate,
+  type RoutingError,
+} from "../../action-controller/metal/exceptions.js";
+import type { Request } from "../http/request.js";
+import type { RoutesInspector } from "../routing/inspector.js";
+import type { ExceptionWrapper } from "./exception-wrapper.js";
 import { ActionDispatch } from "../../namespaces.js";
 
 export class DebugView extends Base {
@@ -38,7 +45,7 @@ export class DebugView extends Base {
     return out.string();
   }
 
-  debugHeaders(headers: Record<string, unknown> | null | undefined): string {
+  debugHeaders(headers: unknown): string {
     if (isPresent(headers)) {
       return rbInspect(headers).replace(/,/g, ",\n");
     }
@@ -108,3 +115,30 @@ export class DebugView extends Base {
 }
 
 ActionDispatch.DebugView = DebugView;
+
+/** @noRailsEquivalent PERMANENT */
+export interface DebugViewAssigns
+  extends
+    Pick<DebugView, "debugParams" | "debugHeaders" | "debugHash" | "editorUrl" | "isParamsValid">,
+    Pick<ExceptionWrapper, "traces" | "sourceExtracts"> {
+  request: Request & {
+    constructor: typeof Request;
+    parameters: { controller?: string; action?: string };
+  };
+  exceptionWrapper: ExceptionWrapper;
+  exception: Error;
+  showSourceIdx: ReturnType<ExceptionWrapper["sourceToShowId"]>;
+  traceToShow: ReturnType<ExceptionWrapper["traceToShow"]>;
+  routesInspector: RoutesInspector | null;
+  exceptionMessageForCopy: string;
+}
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    rescues: DebugViewAssigns;
+    "rescues/blocked_host": { hosts: string[] };
+    "rescues/missing_exact_template": { exception: MissingExactTemplate };
+    "rescues/routing_error": { exception: RoutingError };
+    "rescues/template_error": { exception: TemplateError };
+  }
+}

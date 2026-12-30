@@ -71,7 +71,7 @@ export class Message {
   protected _charset: string | null;
   protected _defaultedCharset = true;
   protected _smtpEnvelopeFrom: unknown = null;
-  protected _smtpEnvelopeTo: unknown = null;
+  protected _smtpEnvelopeTo: unknown[] | null | undefined = null;
   performDeliveries = true;
   raiseDeliveryErrors = true;
   deliveryHandler: unknown = null;
@@ -554,6 +554,8 @@ export class Message {
     this._smtpEnvelopeFrom = val;
   }
 
+  smtpEnvelopeTo(): unknown[];
+  smtpEnvelopeTo(val: unknown): unknown;
   smtpEnvelopeTo(val: unknown = null): unknown {
     if (present(val)) {
       return this.setSmtpEnvelopeTo(val);
@@ -654,7 +656,7 @@ export class Message {
     }
   }
 
-  headerFields(): unknown {
+  headerFields(): Header["fields"] {
     return this.header().fields;
   }
 

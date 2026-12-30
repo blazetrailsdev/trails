@@ -328,3 +328,13 @@ declare module "@blazetrails/ruby-compat/object" {
     Mime?: typeof Mime;
   }
 }
+
+declare module "@blazetrails/activesupport" {
+  interface ActionDispatchConstants {
+    ActionableExceptions: typeof ActionableExceptions;
+  }
+
+  interface RoutingConstants {
+    HtmlTableFormatter: typeof HtmlTableFormatter;
+  }
+}

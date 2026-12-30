@@ -7,7 +7,7 @@
     data:          data-* attributes
     paginator:     the paginator that renders the pagination tags inside
 -%>
-<%= await paginator.render(async () => { -%>
+<%! types: { currentPage: import("@blazetrails/kaminari").PageProxy; totalPages: number; perPage: number; remote?: boolean; data?: object; paginator: import("@blazetrails/kaminari").Paginator } !%><%= await paginator.render(async () => { -%>
   <nav class="pagination" role="navigation" aria-label="pager">
     <%= currentPage.isFirst() ? null : await paginator.firstPageTag().toString() %>
     <%= currentPage.isFirst() ? null : await paginator.prevPageTag().toString() %>

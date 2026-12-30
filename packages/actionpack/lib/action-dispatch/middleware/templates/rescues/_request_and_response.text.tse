@@ -16,4 +16,4 @@ Env dump
 <%= debugHash(RubyCompat.slice(this.request.env, ...this.request.constructor.ENV_METHODS)) %>
 
 Response headers
-<%= RubyCompat.rbObjIvarDefined(this, "@response") ? RubyCompat.rbInspect(RubyCompat.rbObjIvarGet(this, "@response").headers).replaceAll(',', ",\n") : 'None' %>
+<% const response = RubyCompat.rbObjIvarGet(this, "@response") %><%= typeof response === "object" && response !== null && "headers" in response ? RubyCompat.rbInspect(response.headers).replaceAll(',', ",\n") : 'None' %>

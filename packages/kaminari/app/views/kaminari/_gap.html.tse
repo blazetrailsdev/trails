@@ -5,4 +5,4 @@
     perPage:       number of items to fetch per page
     remote:        data-remote
 -%>
-<span class="page gap"><%= raw(t("views.pagination.truncate")) %></span>
+<%! types: { currentPage: import("@blazetrails/kaminari").PageProxy; totalPages: number; perPage: number; remote?: boolean } !%><span class="page gap"><%= raw(t("views.pagination.truncate")) %></span>

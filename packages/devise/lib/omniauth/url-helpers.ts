@@ -47,3 +47,10 @@ export class UrlHelpers {
 }
 
 Devise.OmniAuth!.UrlHelpers = UrlHelpers;
+
+type OmniauthUrlHelpers = Pick<UrlHelpers, keyof UrlHelpers>;
+
+declare module "@blazetrails/actionview" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface Base extends OmniauthUrlHelpers {}
+}

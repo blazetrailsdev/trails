@@ -1,9 +1,26 @@
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { rbObjIvarSet } from "@blazetrails/ruby-compat/object";
 import "./devise-invitable.js";
+import type { InvitableRecord } from "./models.js";
 import { DeviseInvitable } from "./namespaces.js";
 
 type Options = Record<string, unknown>;
+
+declare module "@blazetrails/actionview" {
+  interface Base {
+    invitationPath(resourceOrScope: unknown, ...args: unknown[]): string;
+    acceptInvitationUrl(resourceOrScope: unknown, ...args: unknown[]): string;
+  }
+
+  interface ViewAssigns {
+    "devise/mailer/invitation-instructions": {
+      resource: {
+        invitationDueAt(): ReturnType<InvitableRecord["invitationDueAt"]>;
+      };
+      rootUrl(): string;
+    };
+  }
+}
 
 interface Host {
   deviseMail(record: object, action: string, opts: Options): Promise<unknown>;

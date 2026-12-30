@@ -1,5 +1,5 @@
 import { camelize } from "@blazetrails/activesupport";
-import { Devise } from "@blazetrails/devise";
+import { Devise, type DeviseAssigns, type DeviseResource } from "@blazetrails/devise";
 import { DeviseController } from "@blazetrails/devise/app/controllers/devise-controller";
 import { rbFSend, rbObjRespondTo, rbProcCall, rtest } from "@blazetrails/ruby-compat/object";
 import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
@@ -192,3 +192,13 @@ export class InvitationsController extends DeviseController {
 }
 
 constSet(Devise, "InvitationsController", InvitationsController);
+
+type InvitationResource = DeviseResource & {
+  constructor: Pick<InvitableClass, "inviteKeyFields" | "requirePasswordOnAccepting">;
+};
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    "devise/invitations": Omit<DeviseAssigns, "resource"> & { resource(): InvitationResource };
+  }
+}

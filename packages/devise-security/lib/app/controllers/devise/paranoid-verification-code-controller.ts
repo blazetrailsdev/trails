@@ -1,6 +1,6 @@
 import type { Parameters } from "@blazetrails/actionpack";
 import { camelize } from "@blazetrails/activesupport";
-import { Devise } from "@blazetrails/devise";
+import { Devise, type DeviseAssigns } from "@blazetrails/devise";
 import { DeviseController } from "@blazetrails/devise/app/controllers/devise-controller";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbFSend, rtest } from "@blazetrails/ruby-compat/object";
@@ -80,3 +80,9 @@ export class ParanoidVerificationCodeController extends DeviseController {
 }
 
 Devise.ParanoidVerificationCodeController = ParanoidVerificationCodeController;
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    "devise/paranoid-verification-code": DeviseAssigns;
+  }
+}

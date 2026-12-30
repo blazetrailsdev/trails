@@ -22,3 +22,5 @@ export { PasswordExpirable } from "./models/password-expirable.js";
 export { SecureValidatable } from "./models/secure-validatable.js";
 export { SecurityQuestionable } from "./models/security-questionable.js";
 export { SessionLimitable } from "./models/session-limitable.js";
+export type { PasswordExpiredController } from "./app/controllers/devise/password-expired-controller.js";
+export type { ParanoidVerificationCodeController } from "./app/controllers/devise/paranoid-verification-code-controller.js";

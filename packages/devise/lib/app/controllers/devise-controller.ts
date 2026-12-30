@@ -1,4 +1,5 @@
 import { AbstractController, ActionController, Mime } from "@blazetrails/actionpack";
+import type { Base } from "@blazetrails/activerecord";
 import { I18n, constantize, dasherize, isPresent, runLoadHooks } from "@blazetrails/activesupport";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { symbolToS } from "@blazetrails/ruby-compat/symbol";
@@ -18,6 +19,8 @@ import { constGet, rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";
 import { ScopedViews } from "../../controllers/scoped-views.js";
 import { DeviseHelper } from "../helpers/devise-helper.js";
 import type { Mapping } from "../../mapping.js";
+import type { LockableClass } from "../../models/lockable.js";
+import type { OmniauthableClass } from "../../models/omniauthable.js";
 import { Devise } from "../../namespaces.js";
 
 type Options = Record<string, unknown>;
@@ -277,3 +280,35 @@ This may happen for two reasons:
 }
 
 constSet(TopLevel, "DeviseController", DeviseController);
+
+/** @noRailsEquivalent PERMANENT */
+export interface DeviseResource extends Omit<Base, "constructor"> {
+  constructor: typeof Base;
+  email: string;
+  unconfirmed_email: string | null;
+  isPendingReconfirmation(): boolean;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface DeviseAssigns {
+  controllerName(): string;
+  resource(): DeviseResource;
+  scopeName: DeviseController["scopeName"];
+  resourceName: DeviseController["resourceName"];
+  signedInResource: DeviseController["signedInResource"];
+  resourceClass(): LockableClass & OmniauthableClass;
+  resourceParams: DeviseController["resourceParams"];
+  deviseMapping(): Mapping;
+  minimumPasswordLength?: number | null;
+}
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    "devise/confirmations": DeviseAssigns;
+    "devise/passwords": DeviseAssigns;
+    "devise/registrations": DeviseAssigns;
+    "devise/sessions": DeviseAssigns;
+    "devise/shared": DeviseAssigns;
+    "devise/unlocks": DeviseAssigns;
+  }
+}

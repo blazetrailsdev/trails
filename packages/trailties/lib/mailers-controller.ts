@@ -165,17 +165,17 @@ export class MailersController extends ApplicationController {
   }
 
   /** @internal */
-  private attachmentUrl(attachment: Part): string {
+  protected attachmentUrl(attachment: Part): string {
     return `data:application/octet-stream;charset=utf-8;base64,${Base64.encode64(attachment.body().decoded())}`;
   }
 
   /** @internal */
-  private partQuery(mimeType: string): string {
+  protected partQuery(mimeType: string | null): string {
     return toQuery({ ...this.request.queryParameters, part: mimeType });
   }
 
   /** @internal */
-  private localeQuery(locale: string): string {
+  protected localeQuery(locale: string): string {
     return toQuery({ ...this.request.queryParameters, locale: locale });
   }
 
@@ -201,3 +201,23 @@ MailersController.helperMethod("attachmentUrl", "partQuery", "localeQuery");
 MailersController.contentSecurityPolicy(false);
 
 Trails.MailersController = MailersController;
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    "trails/mailers": Pick<
+      MailersController,
+      | "previews"
+      | "pageTitle"
+      | "_preview"
+      | "emailAction"
+      | "email"
+      | "attachments"
+      | "inlineAttachments"
+      | "part"
+    > & {
+      attachmentUrl: MailersController["attachmentUrl"];
+      partQuery: MailersController["partQuery"];
+      localeQuery: MailersController["localeQuery"];
+    };
+  }
+}

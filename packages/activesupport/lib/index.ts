@@ -442,6 +442,7 @@ export type {
   ReportedEvent,
 } from "./event-reporter.js";
 export { TopLevel } from "./namespaces.js";
+export type { ActionDispatchConstants, RoutingConstants, TrailsConstants } from "./namespaces.js";
 export type {
   ErrorSeverity,
   ErrorContext,

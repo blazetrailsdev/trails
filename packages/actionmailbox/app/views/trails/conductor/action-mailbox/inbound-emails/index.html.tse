@@ -9,7 +9,7 @@
   <tr><th>Message ID</th><th>Status</th></tr>
   <% for (const inboundEmail of this.inboundEmails) { %>
     <tr>
-      <td><%= linkTo(inboundEmail.messageId, mainApp.trailsConductorInboundEmailPath(inboundEmail)) %></td>
+      <td><%= linkTo(inboundEmail.message_id, mainApp.trailsConductorInboundEmailPath(inboundEmail)) %></td>
       <td><%= inboundEmail.status %></td>
     </tr>
   <% } %>

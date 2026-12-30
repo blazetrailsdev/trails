@@ -135,6 +135,24 @@ interface ParametersInstance {
 
 export { TopLevel } from "@blazetrails/ruby-compat/object";
 
+export interface TrailsConstants {} // eslint-disable-line @typescript-eslint/no-empty-object-type
+
+export interface ActionDispatchConstants {
+  Request: new (env: Record<string, unknown>) => {
+    isGet(): boolean;
+    isHead(): boolean;
+    session: { get(key: string): unknown; set(key: string, value: unknown): unknown };
+  };
+  Routing: RoutingConstants;
+}
+
+export interface RoutingConstants {
+  PolymorphicRoutes: {
+    HelperMethodBuilder: { path(): PolymorphicBuilder; url(): PolymorphicBuilder };
+  };
+  UrlFor?: object;
+}
+
 declare module "@blazetrails/ruby-compat/object" {
   interface TrailsConfiguration {
     generators(): {
@@ -199,20 +217,11 @@ declare module "@blazetrails/ruby-compat/object" {
       Trailtie: abstract new (...args: never[]) => unknown;
       root(): Pathname | null | undefined;
       configuration?: TrailsConfiguration | null;
-    };
-    ActionDispatch?: {
-      Request: new (env: Record<string, unknown>) => {
-        isGet(): boolean;
-        isHead(): boolean;
-        session: { get(key: string): unknown; set(key: string, value: unknown): unknown };
-      };
-      Routing: {
-        PolymorphicRoutes: {
-          HelperMethodBuilder: { path(): PolymorphicBuilder; url(): PolymorphicBuilder };
-        };
-        UrlFor?: object;
-      };
-    };
+    } & TrailsConstants;
+    ActionDispatch?: ActionDispatchConstants;
+    ActionMailbox?: { InboundEmail: { tableName: string } };
+    ActionText?: { RichText?: { tableName: string } };
+    ActiveStorage?: { Blob: { tableName: string }; Attachment: { tableName: string } };
     ActionController?: { Parameters: new (...args: never[]) => ParametersInstance };
     ActiveRecord?: {
       Railties: { ControllerRuntime?: object };

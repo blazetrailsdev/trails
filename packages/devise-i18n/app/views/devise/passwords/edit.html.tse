@@ -6,7 +6,7 @@
 
   <div class="field">
     <p><%= f.label("password", t(".new_password")) %></p>
-    <% if (this.minimumPasswordLength != null && this.minimumPasswordLength !== false) { %>
+    <% if (this.minimumPasswordLength != null) { %>
       <p><em><%= t("devise.shared.minimum_password_length", { count: this.minimumPasswordLength }) %></em></p>
     <% } %>
     <p><%= f.passwordField("password", { autofocus: true, autocomplete: "new-password" }) %></p>

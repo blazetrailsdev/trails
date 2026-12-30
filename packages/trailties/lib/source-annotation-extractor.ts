@@ -241,3 +241,9 @@ export class SourceAnnotationExtractor {
     }
   }
 }
+
+declare module "@blazetrails/activesupport" {
+  interface TrailsConstants {
+    SourceAnnotationExtractor: typeof SourceAnnotationExtractor;
+  }
+}

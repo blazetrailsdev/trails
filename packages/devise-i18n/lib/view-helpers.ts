@@ -11,3 +11,10 @@ export const ViewHelpers = {
 };
 
 DeviseI18n.ViewHelpers = ViewHelpers;
+
+type ViewHelperMethods = typeof ViewHelpers;
+
+declare module "@blazetrails/actionview" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface Base extends ViewHelperMethods {}
+}

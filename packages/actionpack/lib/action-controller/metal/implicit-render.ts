@@ -10,7 +10,7 @@ import { BasicImplicitRender } from "./basic-implicit-render.js";
 export interface ImplicitRenderHost {
   performed: boolean;
   actionName: string;
-  constructor: { name: string };
+  constructor: { name: string; controllerPath(): string };
   request?: {
     isGet?(): boolean;
     format(): { symbol?: string | null };

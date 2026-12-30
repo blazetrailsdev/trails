@@ -2383,3 +2383,9 @@ for (const seat of ["Temporal.Instant", "Date"]) {
 }
 
 constSet(TopLevel, "Time", Time);
+
+declare module "@blazetrails/ruby-compat/object" {
+  interface TopLevelConstants {
+    Time?: typeof Time;
+  }
+}
