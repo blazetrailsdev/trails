@@ -253,6 +253,30 @@ describe("virtualize — state machines", () => {
     expect(count(virtualize(model(body) + scopes, "vehicle.ts").text)).toBe(0);
   });
 
+  test("an app's RelationScopes entry replaces only the scope it would repeat", () => {
+    const scoped = model(`this.scope("ordered", function () { return this; });`);
+    const two = (body = ""): string =>
+      scoped.replace("Vehicle", "Post") +
+      scoped.replace("Vehicle", "User").replace("  static {", `  ${body}\n  static {`);
+    const generated = (source: string): string[] =>
+      [
+        ...virtualize(source, "vehicle.ts").text.matchAll(/ordered<__Relation .*?_take\?: (\w+)/g),
+      ].map((m) => m[1]);
+    const augment = (entry: string): string =>
+      `declare module "@blazetrails/activerecord" {\n  interface RelationScopes<T extends Base> { ${entry} }\n}\n`;
+    const method = (name: string): string =>
+      augment(`ordered<R extends { _take?: ${name} | null }>(this: R): R;`);
+    const declared = "declare static ordered: () => Relation<User>;";
+    expect(generated(two() + method("Post"))).toEqual(["Post", "User"]);
+    expect(generated(two(declared) + method("Post"))).toEqual(["Post", "User"]);
+    expect(generated(two(declared) + method("User"))).toEqual(["Post"]);
+    expect(generated(two() + augment("ordered: ScopeOn<T, Post>;"))).toEqual([]);
+    expect(generated(two() + "interface RelationScopes { ordered: string }\n")).toEqual([
+      "Post",
+      "User",
+    ]);
+  });
+
   test("a reopen of a machine known only by its line adds no scope", () => {
     const { text } = virtualize(car(reopen), "car.ts", {
       baseNames: ["Vehicle"],

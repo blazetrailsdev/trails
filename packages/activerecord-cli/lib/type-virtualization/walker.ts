@@ -245,16 +245,25 @@ export function walk(sourceFile: ts.SourceFile, opts: WalkOptions): ClassInfo[] 
   return out;
 }
 
+function isRelationScopes({ name, parent }: ts.InterfaceDeclaration): boolean {
+  if (name.text !== "RelationScopes" || !ts.isModuleBlock(parent)) return false;
+  return lastName(parent.parent) === "@blazetrails/activerecord";
+}
+
 function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
   const stateMachineMethods = referencesTo(sourceFile, "StateMachineMethods");
   const aasmMethods = referencesTo(sourceFile, "AASMMethods");
   const visit = (node: ts.Node): void => {
     if (ts.isInterfaceDeclaration(node)) {
+      const scopes = isRelationScopes(node) ? node.members : [];
       for (const info of out) {
-        for (const { name } of node.name.text === "RelationScopes"
-          ? (node.members as readonly Partial<ts.NamedMemberBase>[])
-          : [])
-          if (lastName(name) !== undefined) info.declaredRelationScopes.add(lastName(name)!);
+        for (const scope of scopes) {
+          const name = lastName(scope);
+          const isProperty = scope.kind === ts.SyntaxKind.PropertySignature;
+          const isOwn = nodesIn(scope).some((n) => ts.isIdentifier(n) && n.text === info.name);
+          const isDeclared = isOwn && info.existingStaticMembers.has(name ?? "");
+          if (name && (isProperty || isDeclared)) info.declaredRelationScopes.add(name);
+        }
         if (info.name !== node.name.text) continue;
         for (const clause of node.heritageClauses ?? []) {
           for (const node of stateMachineMethods(clause)) {
@@ -788,12 +797,23 @@ function isChangedLater(
     return known;
   };
   const reading = new Set<ts.Node>();
+  const isFilled = (value: ts.Node, fn: ts.Node): boolean => {
+    const returned = unwrapped(value as ts.Expression).getText();
+    const isWithin = (node: ts.Node): boolean =>
+      nodesIn(node).some((child) => child.getText() === returned);
+    if (!/^[\w$]+$/.test(returned)) return false;
+    return nodesIn(fn).some((node) => {
+      if (ts.isBinaryExpression(node))
+        return isWritten(node.left) && isWithin(node.left) && isHeld(node.right);
+      return ts.isCallExpression(node) && isWithin(node) && node.arguments.some(isHeld);
+    });
+  };
   const isComputed = (call: ts.Node): boolean => {
     if (!ts.isCallExpression(call) || functionsOf(call).length === 0) return false;
     return functionsOf(call).every((fn) => {
       if (reading.has(fn)) return true;
       reading.add(fn);
-      const isReturned = returnsOf(fn).some(isHeld);
+      const isReturned = returnsOf(fn).some((value) => isHeld(value) || isFilled(value, fn));
       reading.delete(fn);
       return !isReturned;
     });
@@ -810,13 +830,19 @@ function isChangedLater(
     if (!ts.isCallExpression(node)) return isHeld(node);
     return isHeld(node.expression) || node.arguments.some(isHeld);
   };
-  const isOnlyCalled = (fn: ts.Node): boolean =>
+  const isOnlyGivenLiterals = (fn: ts.Node, param: ts.Node): boolean =>
     nodes
       .filter((node) => ts.isIdentifier(node) && node.text === lastName(fn))
       .every((node) => {
         if (node.parent === fn) return true;
         const callee = wrapping(ts.isPropertyAccessExpression(node.parent) ? node.parent : node);
-        return ts.isCallExpression(callee.parent) && callee.parent.expression === callee;
+        const { parent: call } = callee;
+        if (!ts.isCallExpression(call) || call.expression !== callee) return false;
+        const own = (fn as ts.MethodDeclaration).parameters;
+        const arg = call.arguments[own.indexOf(param as ts.ParameterDeclaration)];
+        const literal = arg && unwrapped(arg);
+        if (!literal || !ts.isObjectLiteralExpression(literal)) return false;
+        return literal.properties.every((property) => lastName(property) !== undefined);
       });
   if (holder) hold(holder);
   for (let size = -1; size < held.size;) {
@@ -847,8 +873,11 @@ function isChangedLater(
       const isTaken = isShorthand
         ? isWritten(node.parent)
         : node.kind === ts.SyntaxKind.BindingElement;
-      const { parent: fn } = isTaken && !isShorthand ? ownerOf(name!) : node;
-      const isPassed = ts.isMethodDeclaration(fn) && isOnlyCalled(fn);
+      const param = isTaken && !isShorthand ? node.parent.parent : undefined;
+      const isPassed =
+        param !== undefined &&
+        ts.isMethodDeclaration(param.parent) &&
+        isOnlyGivenLiterals(param.parent, param);
       if (
         isTaken &&
         !isPassed &&

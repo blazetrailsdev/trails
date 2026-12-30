@@ -428,10 +428,16 @@ describe("collectBaseDescendants", () => {
   static takes({ l }: any) { l.push("a"); }
   static keeps({ l }: any) { this.takes({ l: [] }); return l.join(); }
   static logs(k: any) { log(k); }
+  static grows = (l: any) => { l.push("a"); };
+  static fills = function (l: any) { l.push("a"); };
+  static resets = (k: any) => { k.x = []; };
+  static digs({ a: { l } }: any) { l.push("a"); }
 }
 export class SubStatics extends Statics {}
 export function read(l: any) { return l.join(); }
 export function same(l: any) { return l; }
+export function wraps(l: any) { const o: any = {}; o.l = l; return o; }
+export function merges(l: any) { const o: any = {}; Object.assign(o, { l }); return o; }
 `;
     const sub = `import { Lists } from "./f.js";
 export class Sub extends Lists {
@@ -594,6 +600,41 @@ export class Sub extends Lists {
         "a loaded class's static method",
         `const { Statics: S } = await import("./s.js");\nS.clear(Post);\nlog(User);`,
       ],
+      ["a static arrow function", `import { Statics } from "./s.js";\nStatics.grows(Post.x);`],
+      ["a static function expression", `import { Statics } from "./s.js";\nStatics.fills(Post.x);`],
+      [
+        "a static arrow function's model",
+        `import { Statics } from "./s.js";\nStatics.resets(Post);\nlog(User);`,
+      ],
+      [
+        "a taken list assigned to its object",
+        `import { Statics } from "./s.js";\nconst o: any = {};\no.l = Post.x;\nStatics.takes(o);`,
+      ],
+      [
+        "a taken list merged into its object",
+        `import { Statics } from "./s.js";\nconst o: any = {};\nObject.assign(o, { l: Post.x });\nStatics.takes({ ...o });`,
+      ],
+      [
+        "a taken list in a built object",
+        `import { Statics } from "./s.js";\nconst mk = () => { const o: any = {}; o.l = Post.x; return o; };\nStatics.takes(mk());`,
+      ],
+      [
+        "a taken list in an instance",
+        `import { Statics } from "./s.js";\nclass H { l: any; constructor() { this.l = Post.x; } }\nStatics.takes(new H());`,
+      ],
+      [
+        "a taken list a level down",
+        `import { Statics } from "./s.js";\nconst o: any = {};\no.l = Post.x;\nStatics.digs({ a: o });`,
+      ],
+      ["a spread module", `{ const { Post } = { a: 1, ...(await load()) }; Post.x = []; }`],
+      [
+        "a returned object's list",
+        `import { wraps } from "./s.js";\nObject.values(wraps(Post.x))[0].push("a");`,
+      ],
+      [
+        "a returned merged object's list",
+        `import { merges } from "./s.js";\nconst r = merges(Post.x);\nr["l"].push("a");`,
+      ],
       ["a hoisted var", `import { Statics } from "./s.js";\nStatics.hoists(Post.x);`],
       ["a parenthesized type", `(k: Class<(Post)>) => { k.x = []; };`],
       ["an intersection", `(k: Class<Post & Foo>) => { k.x = []; };`],
@@ -702,6 +743,15 @@ export class Sub extends Lists {
       ["a shadowing local's key", `{ const { Post } = { Post: { x: ["a"] } }; Post.x = []; }`],
       ["a shadowing module", `import * as m from "./f.js";\nfunction f(m: R) { m.Post.x = []; }`],
       ["a shadowing const", `{ const Post: any = {}; Post.x = []; }`],
+      ["a shadow beside an await", `{ const { Post } = { Post: await build() }; Post.x = []; }`],
+      [
+        "a shadow held beside an await",
+        `{ const reg = { Post: { x: ["a"] }, m: await load() }; const { Post } = reg; Post.x = []; }`,
+      ],
+      [
+        "a shadow beside a callback's await",
+        `const reg = items.map(async (i) => { await i; });\nreg.forEach(({ Post }) => { Post.x = []; });`,
+      ],
       [
         "an object holding a loaded module",
         `{ let reg; reg = { Post: { x: ["a"] } }; reg.m = await load(); const { Post } = reg; Post.x = []; }`,

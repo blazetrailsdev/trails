@@ -132,42 +132,63 @@ export function assignmentsTo(bound: ts.Identifier): { taken?: string; value: ts
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function isLoadedValue(source: ts.Node, seen = new Set<ts.Node>()): boolean {
-  return nodesIn(source).some((node) => {
-    if (node.kind === ts.SyntaxKind.AwaitExpression) return true;
-    if (!ts.isIdentifier(node) || isMemberName(node)) return false;
-    const bound = bindingOf(node);
-    return bound !== undefined && isLoaded(bound, seen);
+export function isLoadedValue(
+  source: ts.Node,
+  key: string | undefined,
+  seen = new Set<ts.Node>(),
+): boolean {
+  if (source.kind === ts.SyntaxKind.AwaitExpression) return true;
+  if (isFunction(source)) return false;
+  if (ts.isObjectLiteralExpression(source)) {
+    if (source.properties.some((property) => lastName(property) === key)) return false;
+  }
+  if (ts.isIdentifier(source)) {
+    const bound = isMemberName(source) ? undefined : bindingOf(source);
+    return bound !== undefined && isLoaded(bound, key, seen);
+  }
+  let isFound = false;
+  source.forEachChild((child) => {
+    isFound ||= isLoadedValue(child, key, seen);
   });
+  return isFound;
+}
+
+function takenKey(name: ts.Identifier): string | undefined {
+  const { propertyName = name } = name.parent as Partial<ts.BindingElement>;
+  return lastName(propertyName);
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function isLoaded(name: ts.Identifier, seen = new Set<ts.Node>()): boolean {
+export function isLoaded(
+  name: ts.Identifier,
+  key = takenKey(name),
+  seen = new Set<ts.Node>(),
+): boolean {
   if (seen.has(name)) return false;
   seen.add(name);
   const owner = ownerOf(name);
   const { kind, type, initializer, parent } = owner as ts.ParameterDeclaration;
   if (type) {
     const { exprName, isTypeOf } = type as Partial<ts.TypeQueryNode & ts.ImportTypeNode>;
-    if (exprName) return isLoadedValue(exprName, seen);
+    if (exprName) return isLoadedValue(exprName, key, seen);
     if (isTypeOf || !initializer) return isTypeOf === true;
   }
   const loop = parent.parent as ts.Node | undefined;
   if (loop?.kind === ts.SyntaxKind.ForOfStatement && kind !== ts.SyntaxKind.Parameter) {
     const { expression } = loop as ts.ForOfStatement;
-    return /^for await\b/.test(loop.getText()) || isLoadedValue(expression, seen);
+    return /^for await\b/.test(loop.getText()) || isLoadedValue(expression, key, seen);
   }
-  if (initializer) return isLoadedValue(initializer, seen);
+  if (initializer) return isLoadedValue(initializer, key, seen);
   if (kind === ts.SyntaxKind.Parameter) {
     const { expression: callee } = wrapping(parent).parent as Partial<ts.CallExpression>;
     if (!callee || !ts.isPropertyAccessExpression(callee)) return false;
     const receiver = unwrapped(callee.expression);
     const bound = ts.isIdentifier(receiver) ? bindingOf(receiver) : undefined;
-    if (bound) return isLoaded(bound, seen);
+    if (bound) return isLoaded(bound, key, seen);
     const isThen = callee.name.text === "then" && sourceOf(owner) !== undefined;
-    return isThen || isLoadedValue(receiver, seen);
+    return isThen || isLoadedValue(receiver, key, seen);
   }
-  return assignmentsTo(name).some(({ value }) => isLoadedValue(value, seen));
+  return assignmentsTo(name).some(({ value }) => isLoadedValue(value, key, seen));
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -353,6 +374,12 @@ function isStatic(member: ts.Node): boolean {
   return modifiers?.some(({ kind }) => kind === ts.SyntaxKind.StaticKeyword) ?? false;
 }
 
+function functionOf(member: ts.Node | undefined): ts.FunctionDeclaration | undefined {
+  const { initializer } = (member ?? {}) as Partial<ts.PropertyDeclaration>;
+  const fn = initializer ? unwrapped(initializer) : member;
+  return fn && isFunction(fn) ? fn : undefined;
+}
+
 function staticNamed(
   classes: Iterable<ts.ClassDeclaration>,
   name: string,
@@ -376,7 +403,7 @@ function calledStatics(cls: ts.ClassDeclaration, name: ts.Node, link: Link): Set
     const method = staticNamed(classes, access.name.text);
     if (
       !method ||
-      !isFunction(method) ||
+      !functionOf(method) ||
       called.some((c) => c.method === method && c.self === self)
     )
       return;
@@ -418,11 +445,14 @@ function isCallTo(
 /** @noRailsEquivalent PERMANENT */
 export function argumentsTo(bound: ts.Identifier, link: Link): ts.Expression[] {
   const param = ownerOf(bound) as ts.ParameterDeclaration;
-  const method = param.parent as ts.MethodDeclaration;
-  if (param.kind !== ts.SyntaxKind.Parameter || !ts.isClassDeclaration(method.parent)) return [];
+  if (param.kind !== ts.SyntaxKind.Parameter) return [];
+  const fn = param.parent as ts.FunctionDeclaration;
+  const { parent: holder } = wrapping(fn);
+  const method = (ts.isPropertyDeclaration(holder) ? holder : fn) as ts.ClassElement;
+  if (!ts.isClassDeclaration(method.parent)) return [];
   const name = lastName(method);
   if (!name || !isStatic(method)) return [];
-  const at = method.parameters.filter((p) => p.name.getText() !== "this").indexOf(param);
+  const at = fn.parameters.filter((p) => p.name.getText() !== "this").indexOf(param);
   const { propertyName = bound, parent } = bound.parent as ts.BindingElement;
   const key = parent.parent === (param as ts.Node) ? lastName(propertyName) : undefined;
   const takenFrom = (arg: ts.Expression): ts.Expression[] => {
