@@ -7,6 +7,7 @@ import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { Process } from "@blazetrails/ruby-compat/process";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
+import { TestFileProcess } from "./test-file-process.js";
 
 export const RUNNER = [
   process.execPath,
@@ -30,12 +31,18 @@ Subprocess.runInIsolation = async function (this: Test) {
 
     const [file] = rbObjMethod(this, this.name).sourceLocation()!;
 
-    await IO.popen([childEnv, ...RUNNER, file, `-t=(?:^|\\s)${testName}$`], (child) =>
-      child.readAsync(),
-    );
-    const status = Process.lastStatus;
+    const testOpts = `-t=(?:^|\\s)${testName}$`;
 
-    return [status, unpack1(await File.readAsync(tmpfile.path()!), "m")];
+    let status: typeof Process.lastStatus | undefined = await TestFileProcess.for(
+      file,
+      className,
+    )?.fork(childEnv, testOpts);
+    if (status == null) {
+      await IO.popen([childEnv, ...RUNNER, file, testOpts], (child) => child.readAsync());
+      status = Process.lastStatus;
+    }
+
+    return [status ?? null, unpack1(await File.readAsync(tmpfile.path()!), "m")];
   } finally {
     tmpfile.close();
   }

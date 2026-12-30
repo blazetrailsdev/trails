@@ -1,11 +1,15 @@
+import { flushCompileCache } from "node:module";
 import { pathToFileURL } from "node:url";
 
 const [, , file, testOpts] = process.argv;
+const pattern = (opts) => new RegExp(opts.replace(/^-t=/, ""));
+const startEnv = { ...process.env };
+let opts = testOpts;
 
 const config = {
   root: process.cwd(),
   setupFiles: JSON.parse(process.env.ISOLATION_SETUP_FILES),
-  testNamePattern: new RegExp(testOpts.replace(/^-t=/, "")),
+  testNamePattern: testOpts && pattern(testOpts),
   passWithNoTests: false,
   allowOnly: true,
   testTimeout: 0,
@@ -16,13 +20,11 @@ const config = {
   sequence: { shuffle: false, concurrent: false, hooks: "stack", setupFiles: "list", seed: 0 },
 };
 
-process.env.NODE_OPTIONS = [
-  process.env.NODE_OPTIONS,
-  "--max-semi-space-size=64",
-  `--import ${new URL("hooks.mjs", import.meta.url).href}`,
-]
-  .filter(Boolean)
-  .join(" ");
+const nodeOptions = (inherited) =>
+  [inherited, "--max-semi-space-size=64", `--import ${new URL("hooks.mjs", import.meta.url).href}`]
+    .filter(Boolean)
+    .join(" ");
+process.env.NODE_OPTIONS = nodeOptions(process.env.NODE_OPTIONS);
 const worker = {
   config,
   filepath: file,
@@ -34,9 +36,48 @@ globalThis.__vitest_worker__ = worker;
 const { expect, TestRunner } = await import("vitest");
 const { startTests } = await import("vitest/internal/browser");
 
+function only(namePattern, task) {
+  if (task.type === "test") {
+    if (!namePattern.test(task.fullTestName)) task.mode = "skip";
+    return;
+  }
+  for (const child of task.tasks) only(namePattern, child);
+  if (task.mode === "run" && task.tasks.every(({ mode }) => mode !== "run")) task.mode = "skip";
+}
+
+function drained() {
+  return new Promise((resolve) => {
+    const giveUp = setTimeout(resolve, 5000, false).unref();
+    process.once("beforeExit", () => {
+      clearTimeout(giveUp);
+      resolve(true);
+    });
+  });
+}
+
+async function serve(files) {
+  if (files.some(({ result }) => result?.state === "fail")) process.exit(1);
+  const { serveForks } = await import("./fork.mjs");
+  const { saveCache } = await import("./hooks.mjs");
+  const { setEnv } = await import("@blazetrails/ruby-compat/process-adapter");
+  saveCache();
+  flushCompileCache();
+
+  if (!(await drained())) process.exit(1);
+  const { env, cwd, execArgv, testOpts } = serveForks();
+  for (const key of new Set([...Object.keys(startEnv), ...Object.keys(env)]))
+    if (env[key] !== startEnv[key]) setEnv(key, env[key]);
+  setEnv("NODE_OPTIONS", nodeOptions(env.NODE_OPTIONS));
+  process.execArgv = execArgv;
+  if (cwd !== process.cwd()) process.chdir(cwd);
+  opts = testOpts;
+  for (const suite of files) only(pattern(opts), suite);
+}
+
 const [suite] = await startTests([file], {
   config,
   importFile: (path) => import(pathToFileURL(path).href),
+  onCollected: testOpts === undefined ? serve : undefined,
   onBeforeRunSuite(suite) {
     worker.current = suite;
   },
@@ -80,5 +121,5 @@ const failed = tasks.filter(({ result }) => result?.state === "fail");
 for (const { result } of failed)
   for (const error of result.errors ?? []) console.error(error.stack ?? error.message);
 const ran = tasks.some((task) => task.type === "test" && task.result != null);
-if (!ran && failed.length === 0) console.error(`No test in ${file} matches ${testOpts}`);
+if (!ran && failed.length === 0) console.error(`No test in ${file} matches ${opts}`);
 process.exit(ran && failed.length === 0 ? 0 : 1);

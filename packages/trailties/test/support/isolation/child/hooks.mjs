@@ -67,11 +67,16 @@ registerHooks({
   },
 });
 
-process.on("exit", () => {
+export function saveCache() {
   if (Object.keys(added).length === 0 || !existsSync(dirname(CACHE))) return;
   const merged = read();
   for (const [parent, entries] of Object.entries(added))
     Object.assign((merged[parent] ??= {}), entries);
   writeFileSync(`${CACHE}.${process.pid}`, JSON.stringify(merged));
   renameSync(`${CACHE}.${process.pid}`, CACHE);
-});
+  for (const [parent, entries] of Object.entries(added)) {
+    Object.assign((cache[parent] ??= {}), entries);
+    delete added[parent];
+  }
+}
+process.on("exit", saveCache);

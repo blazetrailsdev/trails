@@ -599,6 +599,26 @@ the compiler's errors. `ISOLATION_DIST=0` runs the children on source. With `CI`
 set the default is source, and a job that has run `pnpm build` sets
 `ISOLATION_DIST=1`.
 
+On Linux a `dist` child is forked, as MRI forks one
+(`vendor/rails/v8.1.4.1/activesupport/lib/active_support/testing/isolation.rb:38-66`),
+from a process that has loaded the test file and the framework
+(`test/support/isolation/child/fork.mjs`, over `node:ffi`). `NO_FORK=1`, another
+platform, or a file that fails to load or keeps the event loop open gives each
+test a fresh Node process instead. A forked child has only the thread that
+forked it, so:
+
+- V8 maps its pages `MADV_DONTFORK`. The parent marks them `MADV_DOFORK` and
+  lets the child run once a second look finds none left out. A mapping the kernel
+  refuses to mark is a device's and not the heap's, and is skipped.
+- The parent forks from `beforeExit`, when no worker thread holds a task.
+- The parent runs with `--single-threaded` and `--v8-pool-size=1`. The garbage
+  collector still signals Node's worker threads, and with two or more of them
+  waiting glibc's `pthread_cond_signal` can wait in the child for a thread that
+  is not there.
+- The child ends in `_exit`, as Rails' does in `exit!`, because Node's own exit
+  joins its threads.
+- `Math.random` is reseeded, as MRI reseeds after `fork`.
+
 ## Config files are TypeScript modules (`config_for`, `ActiveSupport::ConfigurationFile`)
 
 Rails' `Application#config_for` (`vendor/rails/v8.1.4.1/railties/lib/rails/application.rb:286-310`)

@@ -1,8 +1,10 @@
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Isolation } from "@blazetrails/activesupport/testing/isolation";
@@ -13,6 +15,9 @@ import { include } from "@blazetrails/ruby-compat/include";
 import { Trails } from "../../lib/trails.js";
 
 const PLAIN_NODE = process.env.ISOLATION_DIST === "1";
+const FORKS = PLAIN_NODE && process.platform === "linux" && process.env.NO_FORK == null;
+const loadedBy = process.pid;
+let ran = 0;
 
 class PlainNodeChildTest extends TestCase {}
 include(PlainNodeChildTest, Isolation);
@@ -31,6 +36,23 @@ describe.skipIf(!PLAIN_NODE)("PlainNodeChildTest", { timeout: 120_000 }, () => {
 
   it("loads one copy of the framework", async () => {
     expect((await import("@blazetrails/trailties")).Trails).toBe(Trails);
+  });
+
+  it.runIf(FORKS)("forks the process that loaded the test file", () => {
+    expect(process.ppid).toBe(loadedBy);
+    expect(process.pid).not.toBe(loadedBy);
+    expect(++ran).toBe(1);
+  });
+
+  it.runIf(FORKS)("does not see what another fork changed", () => {
+    expect(++ran).toBe(1);
+  });
+
+  it.runIf(FORKS)("runs timers, the thread pool and child processes in a fork", async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    expect(await readFile("/proc/self/stat", "utf8")).toMatch(new RegExp(`^${process.pid} `));
+    const { stdout } = await promisify(execFile)(process.execPath, ["-p", "process.ppid"]);
+    expect(Number(stdout)).toBe(process.pid);
   });
 
   it("evaluates a TypeScript file again for each query on its .js name", async () => {
