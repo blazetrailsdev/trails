@@ -78,7 +78,7 @@ interface CmpSpelling {
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` — the `<=>` send it is defined over
  * (`vendor/ruby/v3.3.11/compar.c:315`), which Rails inherits rather than defines.
- * @perf 4x — PERMANENT
+ * @perf 2x — PERMANENT
  */
 export function cmp(a: unknown, b: unknown): number | null {
   if (typeof a === "number" && typeof b === "number") {

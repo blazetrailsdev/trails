@@ -255,7 +255,7 @@ export function _queryBySql(
 
 /**
  * @internal
- * @perf 550ns — PERMANENT
+ * @perf 3x — PERMANENT
  */
 export function _loadFromSql<T extends AbstractModel>(
   this: T,
@@ -273,16 +273,7 @@ export function _loadFromSql<T extends AbstractModel>(
     const attributeTypes = this.attributeTypes();
     const rejected: typeof columnTypes = {};
     for (const k of Object.keys(columnTypes)) {
-      if (hasKey(attributeTypes, k)) continue;
-      if (k !== "__proto__") rejected[k] = columnTypes[k];
-      else {
-        Object.defineProperty(rejected, k, {
-          value: columnTypes[k],
-          writable: true,
-          enumerable: true,
-          configurable: true,
-        });
-      }
+      if (!hasKey(attributeTypes, k)) rejected[k] = columnTypes[k];
     }
     columnTypes = rejected;
   }

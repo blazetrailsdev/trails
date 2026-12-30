@@ -764,4 +764,22 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     expect(await db.totalChanges()).toBe(2);
     await db.close();
   });
+
+  it("raises from totalChanges on a closed database that read it before closing", async () => {
+    const db = new SQLite3.Database(":memory:", { engine });
+    await db.executeBatch2("CREATE TABLE t (a INTEGER); INSERT INTO t VALUES (1)");
+    expect(await db.totalChanges()).toBe(1);
+    await db.close();
+    expect(() => db.totalChanges()).toThrow("The database connection is not open");
+  });
+
+  it("raises from totalChanges once the last statement of a closed database is closed", async () => {
+    const db = new SQLite3.Database(":memory:", { engine });
+    await db.executeBatch2("CREATE TABLE t (a INTEGER); INSERT INTO t VALUES (1)");
+    const stmt = await db.prepare("SELECT a FROM t");
+    await db.close();
+    expect(await db.totalChanges()).toBe(1);
+    await stmt.close();
+    expect(() => db.totalChanges()).toThrow("The database connection is not open");
+  });
 });

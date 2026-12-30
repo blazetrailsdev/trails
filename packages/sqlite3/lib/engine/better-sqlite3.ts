@@ -449,7 +449,10 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
   };
   const finalize = () => {
     liveStatements -= 1;
-    if (zombie && liveStatements === 0) raw.close();
+    if (zombie && liveStatements === 0) {
+      raw.close();
+      pool.totalChanges = null;
+    }
   };
   let changesStmt: ReturnType<typeof raw.prepare> | null = null;
   let totalChangesStmt: ReturnType<typeof raw.prepare> | null = null;
@@ -459,8 +462,10 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
     isClosed: () => zombie || !raw.open,
     isDiscarded: () => false,
     close: () => {
-      if (liveStatements === 0) raw.close();
-      else zombie = true;
+      if (liveStatements === 0) {
+        raw.close();
+        pool.totalChanges = null;
+      } else zombie = true;
     },
     changes: () => (changesStmt ??= raw.prepare("SELECT changes()").pluck(true)).get() as number,
     totalChanges: () =>
