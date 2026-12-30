@@ -186,14 +186,14 @@ export class Result {
   }
 
   ftype(index: number): number {
-    if (index < 0 || index >= this.fields().length) {
+    if (index < 0 || index >= this.nfields()) {
       throw new ArgumentError(`invalid field number ${index}`);
     }
     return this._pgresultGet().fields[index].dataTypeID;
   }
 
   fmod(columnNumber: number): number {
-    if (columnNumber < 0 || columnNumber >= this.fields().length) {
+    if (columnNumber < 0 || columnNumber >= this.nfields()) {
       throw new ArgumentError(`Column number is out of range: ${columnNumber}`);
     }
     return this._pgresultGet().fields[columnNumber].dataTypeModifier;
@@ -219,7 +219,7 @@ export class Result {
     if (tupNum < 0 || tupNum >= this.ntuples()) {
       throw new ArgumentError(`invalid tuple number ${tupNum}`);
     }
-    if (fieldNum < 0 || fieldNum >= this.fields().length) {
+    if (fieldNum < 0 || fieldNum >= this.nfields()) {
       throw new ArgumentError(`invalid field number ${fieldNum}`);
     }
     return this.#typecastResultValue(tupNum, fieldNum);
@@ -234,9 +234,19 @@ export class Result {
   }
 
   values(): unknown[][] {
-    return ((this._pgresultGet().rows ?? []) as unknown[][]).map((row, i) =>
-      row.map((_, j) => this.#typecastResultValue(i, j)),
-    );
+    const numRows = this.ntuples();
+    const numFields = this.nfields();
+    const results: unknown[][] = new Array(numRows);
+
+    for (let row = 0; row < numRows; row++) {
+      const rowValues: unknown[] = new Array(numFields);
+
+      for (let field = 0; field < numFields; field++) {
+        rowValues[field] = this.#typecastResultValue(row, field);
+      }
+      results[row] = rowValues;
+    }
+    return results;
   }
 
   get(index: number): Record<string, unknown> {

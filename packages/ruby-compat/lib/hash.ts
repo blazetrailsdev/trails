@@ -1983,7 +1983,8 @@ export class Hash<K, V> extends Map<K, V> {
     if (argc > 2) {
       throw new ArgumentError(`wrong number of arguments (given ${argc}, expected 1..2)`);
     }
-    if (Hash.prototype.has.call(this, key)) return Hash.prototype.get.call(this, key);
+    const stored = this.hashStlikeLookup(key);
+    if (super.has(stored)) return super.get(stored);
     if (blockGiven) return (rest.at(-1) as (key: unknown) => unknown)(key);
     if (argc === 2) return rest[0];
     throw new KeyError(`key not found: ${strEllipsize(rbInspect(key), 65)}`, {

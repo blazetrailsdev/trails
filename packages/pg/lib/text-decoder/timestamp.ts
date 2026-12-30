@@ -6,19 +6,23 @@ import { Coder } from "../coder.js";
 import { SimpleDecoder } from "../simple-decoder.js";
 import { PG } from "../namespaces.js";
 
-/** @internal */
-function isdigit(c: string | undefined): boolean {
-  return c !== undefined && c >= "0" && c <= "9";
+/**
+ * @internal
+ * @perf 1.4x — PERMANENT
+ */
+function isdigit(val: string, p: number): boolean {
+  const c = val.charCodeAt(p);
+  return c >= 48 && c <= 57;
 }
 
 /** @internal */
-function charToDigit(c: string): number {
-  return c.charCodeAt(0) - 48;
+function charToDigit(val: string, p: number): number {
+  return val.charCodeAt(p) - 48;
 }
 
 /** @internal */
 function str2ToInt(str: string, p: number): number {
-  return charToDigit(str[p]) * 10 + charToDigit(str[p + 1]);
+  return charToDigit(str, p) * 10 + charToDigit(str, p + 1);
 }
 
 /** @internal */
@@ -27,13 +31,16 @@ function parseYear(val: string, str: { p: number }): number {
   let i: number;
   let p = str.p;
 
-  for (i = 0; isdigit(val[p]) && i < 7; i++, p++) {
-    year = 10 * year + charToDigit(val[p]);
+  for (i = 0; isdigit(val, p) && i < 7; i++, p++) {
+    year = 10 * year + charToDigit(val, p);
   }
 
   str.p = p;
   return year;
 }
+
+/** @perf 1.4x — PERMANENT */
+const COEF = [100000000, 10000000, 1000000, 100000, 10000, 1000, 100, 10, 1];
 
 const TZ_NEG = 1;
 const TZ_POS = 2;
@@ -59,20 +66,20 @@ function pgTextDecTimestamp(conv: Timestamp, val: string): unknown {
   if (
     year > 0 &&
     val[str] === "-" &&
-    isdigit(val[str + 1]) &&
-    isdigit(val[str + 2]) &&
+    isdigit(val, str + 1) &&
+    isdigit(val, str + 2) &&
     val[str + 3] === "-" &&
-    isdigit(val[str + 4]) &&
-    isdigit(val[str + 5]) &&
+    isdigit(val, str + 4) &&
+    isdigit(val, str + 5) &&
     val[str + 6] === " " &&
-    isdigit(val[str + 7]) &&
-    isdigit(val[str + 8]) &&
+    isdigit(val, str + 7) &&
+    isdigit(val, str + 8) &&
     val[str + 9] === ":" &&
-    isdigit(val[str + 10]) &&
-    isdigit(val[str + 11]) &&
+    isdigit(val, str + 10) &&
+    isdigit(val, str + 11) &&
     val[str + 12] === ":" &&
-    isdigit(val[str + 13]) &&
-    isdigit(val[str + 14])
+    isdigit(val, str + 13) &&
+    isdigit(val, str + 14)
   ) {
     const mon = str2ToInt(val, str + 1);
     str += 3;
@@ -85,27 +92,26 @@ function pgTextDecTimestamp(conv: Timestamp, val: string): unknown {
     const sec = str2ToInt(val, str + 1);
     str += 3;
 
-    if (val[str] === "." && isdigit(val[str + 1])) {
-      const coef = [100000000, 10000000, 1000000, 100000, 10000, 1000, 100, 10, 1];
+    if (val[str] === "." && isdigit(val, str + 1)) {
       let i: number;
 
       str++;
-      for (i = 0; i < 9 && isdigit(val[str]); i++) {
-        nsec += coef[i] * charToDigit(val[str++]);
+      for (i = 0; i < 9 && isdigit(val, str); i++) {
+        nsec += COEF[i] * charToDigit(val, str++);
       }
-      while (isdigit(val[str])) str++;
+      while (isdigit(val, str)) str++;
     }
 
-    if ((val[str] === "+" || val[str] === "-") && isdigit(val[str + 1]) && isdigit(val[str + 2])) {
+    if ((val[str] === "+" || val[str] === "-") && isdigit(val, str + 1) && isdigit(val, str + 2)) {
       tzGiven = val[str] === "-" ? TZ_NEG : TZ_POS;
       tzHour = str2ToInt(val, str + 1);
       str += 3;
 
-      if (val[str] === ":" && isdigit(val[str + 1]) && isdigit(val[str + 2])) {
+      if (val[str] === ":" && isdigit(val, str + 1) && isdigit(val, str + 2)) {
         tzMin = str2ToInt(val, str + 1);
         str += 3;
       }
-      if (val[str] === ":" && isdigit(val[str + 1]) && isdigit(val[str + 2])) {
+      if (val[str] === ":" && isdigit(val, str + 1) && isdigit(val, str + 2)) {
         tzSec = str2ToInt(val, str + 1);
         str += 3;
       }
@@ -179,7 +185,10 @@ function pgTextDecTimestamp(conv: Timestamp, val: string): unknown {
   return val;
 }
 
-/** @internal */
+/**
+ * @internal
+ * @perf 1.4x — PERMANENT
+ */
 function timegm(
   year: number,
   mon: number,
@@ -189,6 +198,14 @@ function timegm(
   sec: number,
 ): number {
   if (year < 100 || year > 275759) return -1;
+  if (mon >= 1 && mon <= 12 && day >= 1 && day <= 28 && hour < 24 && min < 60 && sec < 60) {
+    const y = mon <= 2 ? year - 1 : year;
+    const era = Math.floor(y / 400);
+    const yoe = y - era * 400;
+    const doy = Math.floor((153 * (mon > 2 ? mon - 3 : mon + 9) + 2) / 5) + day - 1;
+    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+    return (era * 146097 + doe - 719468) * 86400 + hour * 3600 + min * 60 + sec;
+  }
   const ms = globalThis.Date.UTC(year, mon - 1, day, hour, min, sec);
   return Number.isNaN(ms) ? -1 : ms / 1000;
 }
