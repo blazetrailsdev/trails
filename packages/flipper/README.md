@@ -47,6 +47,24 @@ trails db:migrate
 `--table-prefix=cross_app_` to either generator. Both generators also need
 `@blazetrails/trailties` and `@blazetrails/thor`.
 
+## Memoizing a request
+
+`Memoizer` reads each flag at most once in a request. Put `SetupEnv` before it to use
+an instance other than the default one:
+
+```ts
+import { Flipper } from "@blazetrails/flipper";
+import { Rack } from "@blazetrails/rack";
+
+const app = new Rack.Builder(null, {}, (builder) => {
+  builder.use(Flipper.Middleware.Memoizer, { preload: true });
+  builder.run(async () => [200, {}, [String(await Flipper.isEnabled("search"))]]);
+});
+```
+
+`preload` takes `true`, a list of feature names, or a function of the request that
+answers either.
+
 ## Named instances
 
 A second, isolated Flipper has its own adapter and groups:
@@ -149,7 +167,7 @@ the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
-`Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, `Feature`, `DSL`,
+`Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, `Feature`, `DSL`,
 `Configuration`, named instances, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:active-record` and `flipper:update`

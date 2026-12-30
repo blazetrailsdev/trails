@@ -78,6 +78,8 @@ import { Identifier } from "./identifier.js";
 import { Memory } from "./instrumenters/memory.js";
 import { Noop } from "./instrumenters/noop.js";
 import { METADATA } from "./metadata.js";
+import { Memoizer } from "./middleware/memoizer.js";
+import { SetupEnv } from "./middleware/setup-env.js";
 import { NamedConfiguration } from "./named-configuration.js";
 import { NamedProxy } from "./named-proxy.js";
 import { Registry } from "./registry.js";
@@ -574,6 +576,8 @@ export class Flipper {
   static readonly Exporters = { Json: { Export: JsonExport, InvalidError, JsonError, V1 } };
   /** @noRailsEquivalent PERMANENT */
   static readonly Instrumenters = { Memory, Noop };
+  /** @noRailsEquivalent PERMANENT */
+  static readonly Middleware = { Memoizer, SetupEnv };
   /** @noRailsEquivalent PERMANENT */
   static readonly Serializers = { Gzip, Json };
 

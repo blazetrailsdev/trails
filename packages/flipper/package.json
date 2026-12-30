@@ -89,6 +89,8 @@
     "@blazetrails/arel": "workspace:*",
     "@blazetrails/dalli": "workspace:*",
     "@blazetrails/rack-protection": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/rackup": "workspace:*",
     "@blazetrails/redis": "workspace:*",
     "@blazetrails/sanitize": "workspace:*",
     "@blazetrails/thor": "workspace:*",
