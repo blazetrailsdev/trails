@@ -128,8 +128,8 @@
       "reason": "Hash#to_query escapes with CGI.escape, as Rails does, which adds about 2KB; the other 27KB was on main already (trails#11974). Measured as the chunks that load with the entry under --splitting; modules loaded on demand by import() (libxml2, nokogiri, rack, msgpack) no longer count"
     },
     "gzip": {
-      "value": 803910,
-      "reason": "OpenSSL::PKCS12 loads with OpenSSL; the rest was on main already (RFC 0447). Measured as the chunks that load with the entry under --splitting"
+      "value": 811965,
+      "reason": "Drift already on main (811892 at d0e23062d4); JSON.parse's string scan adds about 70 bytes (trails#12041). Measured as the chunks that load with the entry under --splitting"
     }
   }
 }

@@ -112,6 +112,19 @@ Cable a run with no interval fails. Solid Cable delivers on its next poll, so ev
 includes a 0 to `cable_polling_interval_ms` wait, half of it on average;
 `report.md` states it.
 
+On Redis the harness also subscribes to room 1's stream itself, so it sees each `PUBLISH` when
+Action Cable does. That splits every latency the same way for both apps, each as `_p50_ms` and
+`_p95_ms`:
+
+- `publish`: from sending the post to the publish. The request up to its broadcast, with any wait
+  for the web core.
+- `first_delivery`: from the publish to the first socket's frame. The listener and the first write.
+- `fan_out`: from the first socket's frame to the last one's. Decoding, encoding and writing it
+  for each socket.
+- `post`: from sending the post to its response, which is sent after the broadcast.
+
+The run fails if the harness does not see every publish.
+
 `cable-hook.mjs` forces a full GC in the web process before each reading of the live heap,
 the first of them before the sockets open. Without it `memory_bytes_per_socket` also
 measured how far V8's heap had grown at boot: a process that started smaller read
@@ -127,30 +140,46 @@ The signed stream names are generated for the run's `SECRET_KEY_BASE` by
 `rails/create-signed-stream-names.rb` (Campfire, whose GlobalIDs name app
 `campfire`), not copied from upstream's script.
 
-**Results on the rig** (c7i.4xlarge, Xeon Platinum 8488C, systemd units, `RATE=5`,
-one paired round per row, trails and Campfire running at once on separate cores,
-2026-12-20, both apps on Solid Cable and Solid Cache):
+**Results on the rig** (c7i.4xlarge, Xeon Platinum 8488C, systemd units, `RATE=5`, trails
+`49f7e94eb6` and Campfire running at once on separate cores, 2026-12-29, both apps on Redis, one
+boot; means of 10 paired rounds at 100 sockets and of 2 at the other counts):
 
-| sockets | app    | p50      | p95      | p99      | web CPU per delivery | web memory per socket |
-| ------- | ------ | -------- | -------- | -------- | -------------------- | --------------------- |
-| 100     | trails | 93 ms    | 127 ms   | 156 ms   | 831 µs               | 150 KB                |
-| 100     | rails  | 105 ms   | 166 ms   | 218 ms   | 650 µs               | 445 KB                |
-| 300     | trails | 119 ms   | 215 ms   | 350 ms   | 389 µs               | 104 KB                |
-| 300     | rails  | 170 ms   | 291 ms   | 343 ms   | 405 µs               | 242 KB                |
-| 600     | trails | 248 ms   | 626 ms   | 1,188 ms | 298 µs               | 136 KB                |
-| 600     | rails  | 1,733 ms | 2,702 ms | 2,896 ms | 365 µs               | 206 KB                |
-| 900     | trails | 888 ms   | 1,777 ms | 2,231 ms | 228 µs               | 115 KB                |
+| sockets | app    | p50      | p95       | p99       | web CPU per delivery | web memory per socket |
+| ------- | ------ | -------- | --------- | --------- | -------------------- | --------------------- |
+| 100     | trails | 60 ms    | 95 ms     | 188 ms    | 765 µs               | 108 KB                |
+| 100     | rails  | 44 ms    | 69 ms     | 118 ms    | 632 µs               | 270 KB                |
+| 300     | trails | 73 ms    | 143 ms    | 350 ms    | 354 µs               | 107 KB                |
+| 300     | rails  | 87 ms    | 164 ms    | 207 ms    | 477 µs               | 178 KB                |
+| 600     | trails | 109 ms   | 478 ms    | 648 ms    | 262 µs               | 102 KB                |
+| 600     | rails  | 2,017 ms | 3,503 ms  | 3,686 ms  | 386 µs               | 146 KB                |
+| 900     | trails | 1,217 ms | 1,793 ms  | 1,920 ms  | 229 µs               | 108 KB                |
+| 900     | rails  | 9,643 ms | 17,305 ms | 17,879 ms | 417 µs               | 138 KB                |
 
-Every run received every delivery, and `cable_polling_interval_ms` was 100 for both
-apps. CPU per delivery falls as sockets rise because each post's fixed cost is
-shared by more recipients, so compare it between apps at one socket count only.
+Every run received every delivery. CPU per delivery falls as sockets rise because each post's
+fixed cost is shared by more recipients, so compare it between apps at one socket count only.
+
+**Where a delivery's time goes**, p50 of the same rounds:
+
+| sockets | app    | post to publish | publish to first socket | first to last socket |
+| ------- | ------ | --------------- | ----------------------- | -------------------- |
+| 100     | trails | 44 ms           | 7 ms                    | 15 ms                |
+| 100     | rails  | 26 ms           | 3 ms                    | 28 ms                |
+| 300     | trails | 45 ms           | 7 ms                    | 35 ms                |
+| 300     | rails  | 29 ms           | 4 ms                    | 90 ms                |
+
+The stages do not add up to the delivery p50: the last one runs to the last socket, where the
+delivery p50 is over every socket, and medians do not add.
+
+At 100 sockets trails delivers later because its post request takes longer to reach the
+broadcast; its fan-out takes half the time of Rails'. By 300 sockets the fan-out outweighs the
+request, and trails' p50 is the lower one. Trails sends the first frame later because the request
+goes on to finish on the same thread before the listener runs.
 
 **Saturation.** On one web core of the rig, Campfire saturates between 300 and 600
-sockets (1,500 to 3,000 deliveries a second): its p50 goes from 170 ms to 1.7 s.
+sockets (1,500 to 3,000 deliveries a second): its p50 goes from 87 ms to 2.0 s.
 Trails saturates between 600 and 900 sockets (3,000 to 4,500 deliveries a second):
-its p50 goes from 248 ms to 0.9 to 1.0 s (two trails runs at 900). On the slower
-Xeon E5-2690 v3 without systemd, trails saturated between 200 and 400 sockets.
-The default, 100, stays below both. Neither point has been measured again on Redis.
+its p50 goes from 109 ms to 1.2 s (0.8 and 1.7 s). On Solid Cable, 2026-12-20, both points were in
+the same ranges. The default, 100, stays below both.
 
 ```bash
 OUT=/tmp/chat-cable PASS=cable SOCKETS=100 bash scripts/bench/chat/run.sh
@@ -218,7 +247,9 @@ BENCH=chat OLD_REF=main NEW_REF=<branch> PASSES="plain cable" \
 
 `PASSES` and `PAIRS` (old app:new app) are looped on one rig, each into
 `$OUT/<pass>-<old>-<new>`; `BENCH_ENV` (for example `SOCKETS=600`) is exported on
-the rig. A plain round takes about 2 minutes and a cable round about 40 seconds, plus
+the rig. A pass can carry its own variables after an `@`, separated by commas, so one boot can run
+several socket counts: `PASSES="cable cable@SOCKETS=600,ROUNDS=2 cable@CPU_PROF=1,ROUNDS=1"`. Its
+results go to `$OUT/cable@SOCKETS=600,ROUNDS=2-<old>-<new>`. A plain round takes about 2 minutes and a cable round about 40 seconds, plus
 about 10 minutes of setup, so set `RIG_MINUTES` above that total. `rig.sh`
 copies each pass and pair back as it finishes, so a run the rig's self-shutdown or a spot
 interruption cuts short loses only the pair in progress.

@@ -143,7 +143,8 @@ if [ "$PASS" = cable ]; then
     REDIS_CGROUP_DIR="/sys/fs/cgroup/system.slice/$REDIS.service"
   fi
   cable_status=0
-  CGROUP_DIR="$CGROUP_DIR" REDIS_CGROUP_DIR="$REDIS_CGROUP_DIR" BASE_URL="$BASE_URL" POLL_INTERVAL_S="$POLL" BENCH_APP="$APP_NAME" \
+  CGROUP_DIR="$CGROUP_DIR" REDIS_CGROUP_DIR="$REDIS_CGROUP_DIR" BASE_URL="$BASE_URL" POLL_INTERVAL_S="$POLL" \
+    REDIS_PORT="$REDIS_PORT" CHANNEL_PREFIX="$(cable_config channelPrefix channel_prefix)" BENCH_APP="$APP_NAME" \
     BENCH_BASELINE="$BASELINE" TRAILS_SHA="$(git -C "$TRAILS" rev-parse HEAD)" \
     taskset -c "$K6_CPUS" node "$HERE/cable.mjs" "$OUT" "$OUT/streams.json" cookies.txt || cable_status=$?
   drain_queue || cable_status=1

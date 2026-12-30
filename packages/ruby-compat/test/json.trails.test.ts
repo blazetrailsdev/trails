@@ -221,6 +221,25 @@ describe("JSON.parse bignum", () => {
   });
 });
 
+describe("JSON.parse strings", () => {
+  it("ends a string at the first quote an even number of backslashes precedes", () => {
+    expect(JSON.parse('["\\\\", /* x */ "a\\"//b", 1]')).toEqual(["\\", 'a"//b', 1]);
+    expect(JSON.parse('["\\\\\\"[/*", 2]')).toEqual(['\\"[/*', 2]);
+  });
+
+  it("keeps a long run of digits inside a string, beside a bignum", () => {
+    expect(JSON.parse('["9007199254740993", 9007199254740993]')).toEqual([
+      "9007199254740993",
+      9007199254740993n,
+    ]);
+  });
+
+  it("raises ParserError for a string left open", () => {
+    expect(() => JSON.parse('["abc')).toThrow(JSON.ParserError);
+    expect(() => JSON.parse('"abc\\"')).toThrow(JSON.ParserError);
+  });
+});
+
 describe("JSON.generate of a Hash", () => {
   const hash = () =>
     new Hash<unknown, unknown>().set("1", "a").set(0, [new Hash().set("b", 1).set("2", 2)]);

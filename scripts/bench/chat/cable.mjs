@@ -1,4 +1,5 @@
 /* global WebSocket, fetch, URLSearchParams */
+import { connect } from "node:net";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const env = process.env;
@@ -66,6 +67,10 @@ const identifiers = (i) =>
 
 const roomMessages = identifiers(0)[3];
 const sentAt = new Map();
+const publishedAt = new Map();
+const firstAt = new Map();
+const lastAt = new Map();
+const postTimes = [];
 const latencies = [];
 let confirmed = 0;
 let rejected = 0;
@@ -95,10 +100,34 @@ function open(i) {
       seen[i].add(m[1]);
       received++;
       latencies.push(now - sentAt.get(m[1]));
+      if (!firstAt.has(m[1])) firstAt.set(m[1], now);
+      lastAt.set(m[1], now);
     }
   };
   ws.onerror = () => socketErrors++;
   return ws;
+}
+
+async function watchPublishes() {
+  if (env.BENCH_CABLE_BACKEND !== "redis" || !env.REDIS_PORT) return null;
+  const stream = JSON.parse(Buffer.from(streams.roomMessages.split("--")[0], "base64").toString());
+  const channel = [env.CHANNEL_PREFIX, stream].filter(Boolean).join(":");
+  const socket = connect(Number(env.REDIS_PORT), "127.0.0.1");
+  let tail = "";
+  await new Promise((resolve, reject) => {
+    socket.once("error", reject);
+    socket.on("data", (data) => {
+      const now = performance.now();
+      resolve();
+      const text = tail + data.toString("latin1");
+      for (const [, n] of text.matchAll(/cable-bench-(\d+)-/g)) {
+        if (!publishedAt.has(n)) publishedAt.set(n, now);
+      }
+      tail = text.slice(-32);
+    });
+    socket.write(`*2\r\n$9\r\nSUBSCRIBE\r\n$${Buffer.byteLength(channel)}\r\n${channel}\r\n`);
+  });
+  return socket;
 }
 
 async function until(cond, timeoutMs) {
@@ -140,6 +169,7 @@ if (failures.length === 0) {
   const page = await res.text();
   for (const c of res.headers.getSetCookie()) poster.Cookie += `; ${c.split(";")[0]}`;
   const token = page.match(/<meta name="csrf-token" content="([^"]*)"/)[1];
+  const publishes = await watchPublishes();
   cpuBefore = await cpuUsec();
   redisCpuBefore = await cpuUsec(env.REDIS_CGROUP_DIR ?? "");
   const start = performance.now();
@@ -164,7 +194,9 @@ if (failures.length === 0) {
           "message[client_message_id]": id,
         }),
       }).then(
-        (res) => res.status === 200 || (postFailures++, console.error(`post ${n}: ${res.status}`)),
+        (res) =>
+          (res.status === 200 && postTimes.push(performance.now() - sentAt.get(String(n)))) ||
+          (postFailures++, console.error(`post ${n}: ${res.status}`)),
         () => postFailures++,
       ),
     );
@@ -173,6 +205,10 @@ if (failures.length === 0) {
   await until(() => received === MESSAGES * SOCKETS, DELIVERY_TIMEOUT_MS);
   cpuAfter = await cpuUsec();
   redisCpuAfter = await cpuUsec(env.REDIS_CGROUP_DIR ?? "");
+  publishes?.destroy();
+  if (publishes && publishedAt.size !== MESSAGES) {
+    failures.push(`${publishedAt.size} of ${MESSAGES} publishes were seen on Redis`);
+  }
 }
 for (const ws of sockets) ws.close();
 
@@ -182,13 +218,17 @@ if (failures.length === 0 && received !== expected) {
   failures.push(`${expected - received} of ${expected} deliveries never arrived`);
 }
 
-latencies.sort((a, b) => a - b);
-const pct = (p) =>
-  latencies.length === 0
-    ? null
-    : +latencies[
-        Math.min(latencies.length - 1, Math.ceil((p / 100) * latencies.length) - 1)
-      ].toFixed(2);
+const percentile = (values, p) => {
+  if (values.length === 0) return null;
+  const sorted = values.toSorted((a, b) => a - b);
+  return +sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)].toFixed(2);
+};
+const pct = (p) => percentile(latencies, p);
+const between = (from, to) =>
+  [...to].filter(([n]) => from.has(n)).map(([n, at]) => at - from.get(n));
+const publishTimes = between(sentAt, publishedAt);
+const firstTimes = between(publishedAt, firstAt);
+const fanOutTimes = between(firstAt, lastAt);
 const pollMs = Number.isFinite(POLL_INTERVAL_S) ? POLL_INTERVAL_S * 1000 : null;
 const solidCable = env.BENCH_CABLE_BACKEND === "solid_cable";
 const redisPeak = await cgroupRead("memory.peak", env.REDIS_CGROUP_DIR ?? "");
@@ -218,6 +258,14 @@ const record = {
   delivery_p50_ms: pct(50),
   delivery_p95_ms: pct(95),
   delivery_p99_ms: pct(99),
+  publish_p50_ms: percentile(publishTimes, 50),
+  publish_p95_ms: percentile(publishTimes, 95),
+  first_delivery_p50_ms: percentile(firstTimes, 50),
+  first_delivery_p95_ms: percentile(firstTimes, 95),
+  fan_out_p50_ms: percentile(fanOutTimes, 50),
+  fan_out_p95_ms: percentile(fanOutTimes, 95),
+  post_p50_ms: percentile(postTimes, 50),
+  post_p95_ms: percentile(postTimes, 95),
   cpu_us_per_delivery:
     cpuBefore !== null && cpuAfter !== null && received > 0
       ? +((cpuAfter - cpuBefore) / received).toFixed(2)
@@ -254,6 +302,10 @@ await writeFile(
     `| delivery p50 | ${f(record.delivery_p50_ms, " ms")} |`,
     `| delivery p95 | ${f(record.delivery_p95_ms, " ms")} |`,
     `| delivery p99 | ${f(record.delivery_p99_ms, " ms")} |`,
+    `| post sent to publish, p50 / p95 | ${f(record.publish_p50_ms)} / ${f(record.publish_p95_ms, " ms")} |`,
+    `| publish to first delivery, p50 / p95 | ${f(record.first_delivery_p50_ms)} / ${f(record.first_delivery_p95_ms, " ms")} |`,
+    `| first to last delivery, p50 / p95 | ${f(record.fan_out_p50_ms)} / ${f(record.fan_out_p95_ms, " ms")} |`,
+    `| post response, p50 / p95 | ${f(record.post_p50_ms)} / ${f(record.post_p95_ms, " ms")} |`,
     `| web CPU per delivery | ${f(record.cpu_us_per_delivery, " µs")} |`,
     `| web memory per open socket | ${f(record.memory_bytes_per_socket, " B")} |`,
     `| web live heap per open socket | ${f(record.heap_bytes_per_socket, " B")} |`,

@@ -19,6 +19,11 @@ const METRICS = {
   redis_cpu_us_per_req: {},
   redis_cpu_us_per_delivery: {},
   redis_peak_memory_bytes: {},
+  delivery_p50_ms: {},
+  publish_p50_ms: {},
+  first_delivery_p50_ms: {},
+  fan_out_p50_ms: {},
+  post_p50_ms: {},
   delivery_p95_ms: { warn: env("WARN_DELIVERY_P95_PCT", 20) },
 };
 
