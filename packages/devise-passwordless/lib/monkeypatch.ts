@@ -10,6 +10,8 @@ declare module "@blazetrails/actionpack" {
   namespace ActionController {
     interface Base {
       afterMagicLinkSentPathFor(resourceOrScope: unknown): string;
+      magicLinkPath(resourceOrScope: unknown, ...args: unknown[]): string;
+      magicLinkUrl(resourceOrScope: unknown, ...args: unknown[]): string;
     }
   }
 }

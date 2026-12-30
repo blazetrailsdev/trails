@@ -8,6 +8,7 @@ import {
   stripHeredoc,
   type Duration,
 } from "@blazetrails/activesupport";
+import type { ModelClass } from "@blazetrails/devise/models.js";
 import { classModule, constSet } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { defineAccessorHalf, rbClassInstanceMethods } from "@blazetrails/ruby-compat/object";
@@ -159,3 +160,38 @@ Devise.passwordlessSecretKey = null;
 
 mattrAccessor.call(Devise, "passwordlessExpireOldTokensOnSignIn");
 Devise.passwordlessExpireOldTokensOnSignIn = false;
+
+declare module "@blazetrails/devise/devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface MagicLinkAuthenticatable {
+        isPasswordRequired(): boolean | Promise<boolean>;
+        get password(): string | null;
+        encodePasswordlessToken(...args: unknown[]): string;
+        sendMagicLink(options?: Options & { rememberMe?: unknown }): Promise<void>;
+        afterMagicLinkAuthentication(): void | Promise<void>;
+        isActiveForMagicLinkAuthentication(): boolean;
+        magicLinkInactiveMessage(): string;
+      }
+
+      namespace MagicLinkAuthenticatable {
+        interface ClassMethods extends Pick<
+          MagicLinkAuthenticatableClass,
+          | "passwordlessTokenizer"
+          | "passwordlessLoginWithin"
+          | "passwordlessExpireOldTokensOnSignIn"
+          | "passwordlessTokenizerClass"
+        > {
+          decodePasswordlessToken<T>(
+            this: ModelClass<T>,
+            ...args: unknown[]
+          ): Promise<[T | null, Options]>;
+          findForMagicLinkAuthentication<T>(
+            this: ModelClass<T>,
+            conditions: Options,
+          ): Promise<T | null>;
+        }
+      }
+    }
+  }
+}
