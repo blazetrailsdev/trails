@@ -31,10 +31,14 @@ GEM
       idle-core
     idle-core (4.1.0)
     rack (3.1.0)
+    rubocop-acme (1.0.0)
+      lint-core
+    lint-core (1.0.0)
     skipped (5.0.0)
 
 DEPENDENCIES
   acme
+  rubocop-acme
   billing!
   ghost-kit
   idle

@@ -6,6 +6,7 @@ import { ExtractCache } from "./extract-cache.js";
 import type { App } from "./load-config.js";
 import { NON_LITERAL, camelizeKeys, compareOptions, literal, printed, untagged } from "./models.js";
 import { Resolver, type RailsManifest } from "./readiness.js";
+import { FRAMEWORK_DEFAULTS } from "./rails-version.js";
 import { File } from "./sibling.js";
 
 export interface TsSetting {
@@ -144,7 +145,7 @@ export async function compareSettings(
   const resolver = rails && new Resolver(rails, {});
   const results: FileResult[] = [];
   for (const [rubyFile, { settings }] of Object.entries(rubyFiles)) {
-    if (settings === undefined) continue;
+    if (settings === undefined || FRAMEWORK_DEFAULTS.test(rubyFile)) continue;
     const tsFile = rubyFileToTs(rubyFile);
     const file = File.join(app.tsRoot, tsFile);
     const isPorted = await File.isFileAsync(file);

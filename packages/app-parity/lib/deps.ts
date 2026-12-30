@@ -112,6 +112,14 @@ function isDrifted(locked: string | null, ported: string | null): boolean {
   return minor(locked) !== minor(ported);
 }
 
+function notNeededFor(gem: string, notNeeded: GemRegistry["notNeeded"]): ReplacedGem | undefined {
+  if (Object.hasOwn(notNeeded, gem)) return notNeeded[gem];
+  const prefix = Object.keys(notNeeded)
+    .filter((key) => key.endsWith("*") && gem.startsWith(key.slice(0, -1)))
+    .sort((a, b) => b.length - a.length)[0];
+  return prefix === undefined ? undefined : notNeeded[prefix];
+}
+
 function neededGems({ gems, direct }: Lockfile, isCovered: (gem: string) => boolean): Set<string> {
   const needed = new Set(direct);
   for (const gem of needed) {
@@ -129,7 +137,7 @@ export function classifyGems(
   const { gems, direct } = lockfile;
   const needed = neededGems(
     lockfile,
-    (gem) => Object.hasOwn(ported, gem) || Object.hasOwn(notNeeded, gem),
+    (gem) => Object.hasOwn(ported, gem) || notNeededFor(gem, notNeeded) !== undefined,
   );
   const classify = (gem: string): GemResult => {
     const version = gems.get(gem)?.version ?? null;
@@ -155,8 +163,9 @@ export function classifyGems(
         ...(port.unpublished !== undefined && { unpublished: port.unpublished }),
       };
     }
-    if (Object.hasOwn(notNeeded, gem)) {
-      const { use = null, ...why } = notNeeded[gem];
+    const replaced = notNeededFor(gem, notNeeded);
+    if (replaced) {
+      const { use = null, ...why } = replaced;
       return { ...row, status: "not-needed", package: use, ...why };
     }
     if (needed.has(gem)) return { ...row, status: "no port" };

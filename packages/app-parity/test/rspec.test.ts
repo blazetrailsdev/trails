@@ -171,7 +171,7 @@ describe.runIf(hasRuby)("a Minitest app that uses describe and it", () => {
       "      - shared (test/support/shared.rb:3)",
     ]);
     const leaf = await run(specApp({ nameJoin: "leaf" }));
-    expect(leaf).toContain(`  ${BOOK} → test/models/book.test.ts: 7/11`);
+    expect(leaf).toContain(`  ${BOOK} → test/models/book.test.ts: 6/11`);
     expect(leaf).not.toContainEqual(expect.stringContaining("with no Rails counterpart"));
   });
 

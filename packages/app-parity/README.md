@@ -16,7 +16,8 @@ Run `init` at the root of the trails app to write `parity.config.ts`:
 pnpm trails-parity init --rails ../my-rails-app
 ```
 
-It turns on the surfaces the Rails app has files for. A config that you have
+It turns on the surfaces the Rails app has files for, and claims in `levels.*.paths` the directories of an engine or pack that has an
+`app/`, and `app/workers/` and `app/sidekiq/` as jobs. It names the `app/` directories left in the `other` level. A config that you have
 edited is kept unless you pass `--force`. Paths are relative to the file:
 
 ```ts
@@ -65,6 +66,19 @@ Every item is counted in one level, by the path of its Rails file:
 | `tests`       | `test/**`, `spec/**`                                             |
 | `other`       | what no other level claims                                       |
 
+The report ends with what it left out, neither of which changes the score:
+
+- The files it did not read, counted by directory. The files it considers are
+  `**/*.rb`, `**/*.rake`, `config/*.yml` and `config/locales/**/*.yml` under the Rails root, without what is under
+  `.git`, `bin`, `coverage`, `log`, `node_modules`, `public`, `sorbet`, `storage`, `tmp` and `vendor`. One is
+  unread when no level claims it, as `db/seeds.rb`, `lib/tasks/*.rake`, `config/puma.rb`, a locale or an engine that
+  no `paths` names: you have to port or configure those yourself. A file that a level claims and finds nothing in, such as
+  one in `spec/support/`, is read.
+- The methods it skips, counted by name. Ruby calls them itself, or TypeScript spells them another way, so
+  no name in the port can be matched to them: `to_h`, `==`, `inspect`, `self.included`.
+
+`--missing` lists both, and `--json` has them as `unread` and `skippedMethods`.
+
 The `schema` level also counts the dumps and migrations that `config/database.yml` names
 elsewhere (see [Items](#items)).
 
@@ -94,6 +108,26 @@ accepted too: a level that `surfaces` leaves out is `disabled`. A floor of `test
 `schema` or `deps` sets its level's `floor` (the higher of the two counts). `floors.api`
 and `floors.models` are checked against the surface, not a level: `floors.models` counts
 macros only, and `levels.models.floor` counts methods too.
+
+## Rails version
+
+trails ports one version of Rails, and a port is compared with that one. Upgrade the Rails app to it first, while its
+own test suite can tell you what broke, and port it afterwards: a port from an older version mixes the
+changes of Rails with those of the port. The
+[Rails upgrade guide](https://guides.rubyonrails.org/upgrading_ruby_on_rails.html) has the steps for each version.
+
+Every report starts with a line when the app is behind, by its major or minor version in `Gemfile.lock` or by the
+`config.load_defaults` of `config/application.rb`:
+
+```text
+Rails: this app is on 7.1.3 with load_defaults 7.0, and trails ports 8.1. Upgrade the Rails app first.
+```
+
+An app that never calls `load_defaults` is behind too. A version that is computed is not, but the line says that
+it could not be read. An app on a newer Rails than trails ports is told so instead. A second line names each
+`config/initializers/new_framework_defaults_*.rb`, the unfinished part of an upgrade, which the `config` level
+does not count. The exit code does not change. `--json` has `rails: { app, ported, loadDefaults }`, where `loadDefaults` is
+`null` if it is never called, `"<non-literal>"` if it could not be read, and absent without a `config/application.rb`.
 
 ## Floors
 
@@ -127,6 +161,8 @@ pnpm trails-parity scaffold
   since nothing can follow a rest parameter. A method takes `..._rest: unknown[]` if an override of it
   needs more arguments than it has parameters. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
+- A macro that a concern calls on the block parameter of `included do |base|`, or on the parameter of
+  `def self.included(base)`, is one of its macros.
 - A concern is written with `extend(Taggable, Concern)`, and includes its own dependencies after it
   is declared. A concern already ported with an `[included](base)` hook has to be written that way
   too before a scaffolded concern can include it: the hook would run on the concern itself.
@@ -154,6 +190,10 @@ that `exclude` or `disabled` names are left out.
 `through:` association. Models that need each other are one step, marked `port together`, in
 which a `belongs_to` target still comes first where it can. A polymorphic association
 names no model, so it orders nothing.
+
+In a large app the central models all reach each other, so one step can hold many. A step of more than ten models lists the
+links to leave out first: `through:` associations, concerns or `belongs_to`, each with its `file:line`. Without them the step
+splits into parts of ten models or fewer, and its models are in the order that gives. The list is short, but not always the shortest.
 
 Under each model are the files `scaffold` would write for it, and each unported Rails API
 it calls, as `--readiness` finds them. `plan` writes no file and no method body: run
@@ -389,7 +429,9 @@ levels: { tests: { framework: "rspec", nameJoin: "leaf" } },
 
 Shared examples are found in the file, or at the top level of any other test file, such
 as one in `spec/support/`. Each title of the port counts for one interpolated example, and
-only if no other example has that name. An example in a loop is one item.
+only if no other example has that name. An example in a loop is one item. So is each of several examples with
+one name: each needs a test of its own in the port. A `def test_*` that a class defines twice counts once, as Ruby runs
+only the last.
 
 A Minitest file, `*_test.rb` or `test_*.rb`, or `*_spec.rb` if `framework` is `minitest`, can hold `describe` and `it` (or `specify`) blocks beside
 `test "..."` and `def test_*`. An `it` is named by its nesting, as an RSpec example is, with the
@@ -482,6 +524,13 @@ Items are found the same way in every level:
 |          | each migration                                  | the migration of that version                   |
 | `deps`   | each gem the `Gemfile` names                    | the `@blazetrails/*` package that ports it      |
 
+A class or module with no such item of its own, such as `class PageNotFound < StandardError; end`, is one item of `api`, of kind
+`class` in `--json`. Any export of its name in the file matches it: a class, `const`, interface, type or enum. A module that only
+holds other constants is not an item. A model with only macros is one when the config's `surfaces` leaves out `models`, which counts those. `gem <dir>` does not count these.
+
+A nested class such as `BookPolicy::Scope` is matched by a class in a static member, `static Scope = class { … }`, by one that
+`constSet(BookPolicy, "Scope", Klass)` puts there in the same file, or by a top-level class of the file.
+
 Methods a macro generates (`attr_*`, `delegate`, associations, `enum`) are not
 counted by `api` on either side.
 
@@ -501,7 +550,7 @@ any name is paired with the port's directory of the same path or database. A dum
 migration that no database there names is not counted, unless a glob you add to
 `levels.schema.paths` matches it. The file's ERB is not run: where it decides one of these
 keys, or whether a database exists, the `schema` line says so, and what that would name is
-not counted. A file that names no environment without its ERB is reported, and the app is
+not counted. Where another environment gives the key as a literal, or has the database for certain, nothing is said. A file that names no environment without its ERB is reported, and the app is
 read by file name.
 
 Dumps and migrations that only the port has are listed with `+`. Of a dump, its items are the schema version
@@ -538,7 +587,9 @@ An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
 
 It reports drift where the lockfile's major or minor version is not the ported
 one. `lib/gem-registry.json` is generated by `pnpm build` from each package's
-`mirrors` field and `vendor/sources.ts`; `lib/gem-not-needed.json` is kept by hand.
+`mirrors` field and `vendor/sources.ts`; `lib/gem-not-needed.json` is kept by hand. There, a name that ends in `*`
+covers each gem with that prefix that neither file names. A gem of Ruby's standard library is covered by
+`@blazetrails/ruby-compat`, and the reason `--missing` prints says what that lacks.
 
 The package also holds the Ruby to TypeScript naming rules and the test-title
 extractor that `@blazetrails/parity` uses. It ships its TypeScript source, which

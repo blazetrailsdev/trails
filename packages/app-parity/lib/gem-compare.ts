@@ -110,7 +110,10 @@ async function compareGem(app: App): Promise<Report> {
   const cache = await openCache(app);
   const results = await compareApp(app, await extractGem(app, cache), cache);
   await cache.save();
-  return buildReport(app.name, app.levels, GEM_SURFACES, results);
+  const counted = results
+    .map((result) => ({ ...result, items: result.items.filter((i) => i.kind !== "class") }))
+    .filter((result, i) => result.items.length > 0 || results[i].items.length === 0);
+  return buildReport(app.name, app.levels, GEM_SURFACES, counted);
 }
 
 const levelsOf = ({ levels }: Report): Record<GemSurface, LevelReport> => ({
