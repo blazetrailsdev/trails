@@ -2558,7 +2558,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         libEntryFile: "lib/flipper.rb",
         extraLibPaths: ["lib/./generators"],
         testPath: "spec",
-        extraTestPaths: ["test", "test_rails"],
+        extraTestPaths: ["test", "test_rails", "lib/flipper/spec"],
       },
     ],
   },

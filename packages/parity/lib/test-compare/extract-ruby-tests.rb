@@ -643,7 +643,10 @@ class TestExtractor
     @module_includes[name] ||= @gate_stack.dup
   end
 
-  LIB_TEST_MODULES = %w[ActiveModel::Lint::Tests I18n::Tests::Basics I18n::Tests::Defaults I18n::Tests::Interpolation I18n::Tests::Link I18n::Tests::Lookup I18n::Tests::Pluralization I18n::Tests::Procs I18n::Tests::Localization::Date I18n::Tests::Localization::DateTime I18n::Tests::Localization::Time I18n::Tests::Localization::Procs].freeze
+  LIB_TEST_MODULES = %w[ActiveModel::Lint::Tests I18n::Tests::Basics I18n::Tests::Defaults I18n::Tests::Interpolation I18n::Tests::Link I18n::Tests::Lookup I18n::Tests::Pluralization I18n::Tests::Procs I18n::Tests::Localization::Date I18n::Tests::Localization::DateTime I18n::Tests::Localization::Time I18n::Tests::Localization::Procs Flipper::Test::SharedAdapterTests].freeze
+
+  # A `LIB_TEST_MODULES` file that is not the module's underscored name.
+  LIB_TEST_MODULE_PATHS = { "Flipper::Test::SharedAdapterTests" => "flipper/test/shared_adapter_test" }.freeze
 
   def collect_lib_modules(filepath)
     @module_includes.keys.each do |name|
@@ -740,7 +743,7 @@ class TestExtractor
   end
 
   def lib_module_path(name, filepath)
-    segments = name.split("::").map { |s| s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase }
+    segments = LIB_TEST_MODULE_PATHS[name]&.split("/") || name.split("::").map { |s| s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase }
     gem = File.dirname(filepath)
     gem = File.dirname(gem) until File.directory?(File.join(gem, "lib")) || gem == File.dirname(gem)
     until segments.empty?
@@ -876,6 +879,8 @@ class TestExtractor
       process_test_macro(args, node)
     when "include"
       process_include(args, node)
+    when "prepend"
+      process_include(args, node) if LIB_TEST_MODULES.include?(const_name_from_args(args))
     end
   end
 
