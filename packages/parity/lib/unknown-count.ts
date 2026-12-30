@@ -97,7 +97,6 @@ function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
 
 const sources = new Map<string, ts.SourceFile>();
 
-/** The parsed `text`; an unchanged file is the same in both trees, so it is parsed once. */
 function parse(text: string, file: string): ts.SourceFile {
   const parsed = sources.get(file);
   if (parsed?.text === text) return parsed;
@@ -108,7 +107,6 @@ function parse(text: string, file: string): ts.SourceFile {
 
 type Declared = ts.TypeAliasDeclaration | ts.InterfaceDeclaration;
 
-/** The alias or interface `name` refers to at `node`, through relative imports of `files`. */
 function declaredType(
   name: string,
   node: ts.Node,
@@ -157,11 +155,6 @@ function isThis(parameter: ts.ParameterDeclaration): boolean {
   return ts.isIdentifier(parameter.name) && parameter.name.text === "this";
 }
 
-/**
- * Whether a parameter of `type` takes a callback one of whose own parameters is
- * `never`. A construct signature, a conditional type and a type parameter's
- * constraint are not looked into: none is what an unannotated callback is given.
- */
 function takesNeverCallback(
   type: ts.TypeNode | undefined,
   files: ReadonlyMap<string, string>,
@@ -253,7 +246,6 @@ export function countUnknown(
 ): UnknownCount {
   const source = parse(text, file);
   const neverCallbacks = new Set<string>();
-  /** Counts `name` when the function `node` is, or is typed as, takes a `never` callback. */
   const addCallable = (name: string, node: ts.Node, type?: ts.TypeNode): void => {
     if (type && ts.isParenthesizedTypeNode(type)) return addCallable(name, node, type.type);
     if (type && ts.isTypeLiteralNode(type)) {

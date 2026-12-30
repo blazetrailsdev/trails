@@ -98,7 +98,12 @@ function domAssertions(
       );
     }
 
-    if (!matches.isEmpty()) nestSelection.call(this, matches, block);
+    if (!matches.isEmpty())
+      nestSelection.call(
+        this,
+        matches,
+        block as unknown as (s: NodeSet | Html5DocumentFragment) => void,
+      );
   }
   return matches;
 }
