@@ -170,18 +170,21 @@ export const Controller = {
     const fullPage = responseOptions.inertia?.fullPage;
     if (fullPage) this.validateFullPageRedirectStatusBang(responseOptions);
     const captured = this.captureInertiaSessionOptions(responseOptions);
-    const redirect = (): unknown => {
-      const result = rbCallSuper(this, Controller.redirectTo, options, responseOptions);
-      const tap = (result: unknown): unknown => {
-        if (fullPage && this.request.isInertia()) {
-          const converted = this.convertRedirectToLocationResponseBang();
-          if (converted instanceof Promise) return converted.then(() => result);
-        }
-        return result;
-      };
-      return result instanceof Promise ? result.then(tap) : tap(result);
-    };
-    return captured instanceof Promise ? captured.then(redirect) : redirect();
+    const result =
+      captured instanceof Promise
+        ? captured.then(() => rbCallSuper(this, Controller.redirectTo, options, responseOptions))
+        : rbCallSuper(this, Controller.redirectTo, options, responseOptions);
+    if (fullPage && this.request.isInertia()) {
+      if (result instanceof Promise) {
+        return result.then(async (result: unknown) => {
+          await this.convertRedirectToLocationResponseBang();
+          return result;
+        });
+      }
+      const converted = this.convertRedirectToLocationResponseBang();
+      if (converted instanceof Promise) return converted.then(() => result);
+    }
+    return result;
   },
 
   inertiaMeta(this: ControllerInstance): MetaTagBuilder {
