@@ -439,12 +439,20 @@ describe("collectBaseDescendants", () => {
       ["an assigning function", `import { clear } from "./f.js";\nclear(Post);\nlog(User);`],
       ["an assigning this", `import { empty } from "./f.js";\nempty.call(Post);\nlog(User);`],
       ["a list's own function", `import { list } from "./f.js";\nlist().push("sent_at");`],
-      ["a list's own const", `import { kept } from "./f.js";\nkept.x.push("sent_at");`],
+      ["a list's own const", `import { kept } from "./kept.js";\nkept.x.push("sent_at");`],
       ["defineProperties", `Object.defineProperties(Post, { x: { value: ["sent_at"] } });`],
-      ["an imported key", `import { K } from "./f.js";\nPost[K] = ["sent_at"];`],
-      ["a namespace's key", `import * as f from "./f.js";\nReflect.set(Post, f.K, []);`],
+      ["an imported key", `import { KEY } from "./f.js";\nPost[KEY] = ["sent_at"];`],
+      ["a namespace's key", `import * as f from "./f.js";\nReflect.set(Post, f.KEY, []);`],
       ["a package's attributes", `import { attrs } from "engine";\nObject.assign(Post, attrs);`],
       ["a loaded model", `const { Post: P } = await import("../app/models/post.js");\nP.x = [];`],
+      [
+        "a loaded model's name",
+        `f(async () => { const { Post } = await import("../app/models/post.js"); Post.x = []; });`,
+      ],
+      [
+        "a loaded module's model",
+        `const m = await import("../app/models/post.js");\nm.Post.x = [];`,
+      ],
       ["a static method", `import { Lists } from "./f.js";\nLists.add(Post.x);`],
       ["one parameter of two", `import { clearSecond } from "./f.js";\nclearSecond(User, Post);`],
       ["a parenthesized type", `(k: Class<(Post)>) => { k.x = []; };`],
@@ -460,8 +468,13 @@ describe("collectBaseDescendants", () => {
       const app = {
         ...models('\n  static x = ["a"];\n', '\n  static x = ["a"];\n'),
         "config/f.ts": x(
-          `import { Post } from "../app/models/post.js";\nimport { User } from "../app/models/user.js";\nexport const MODELS = [Post];\nexport const others = [User];\nexport type K = typeof Post;\nexport function models() { return [Post]; }\nexport function clear(k: any) { k.x = []; }\nexport function empty(this: any) { this.x = []; }\nexport function list() { return Post.x; }\nexport const kept = { x: Post.x };\nexport function add(l: any) { l.push("sent_at"); }\nexport default function byDefault(l: any) { l.push("sent_at"); }\nexport function second(a: any, l: any) { a.join(); l.push("sent_at"); }\nexport function through(l: any) { add(l); }\nexport interface A { x: string[] }\nexport const K = "x";\nexport class Lists { static add(l: any) { l.push("a"); } }\nexport function clearSecond(a: any, k: any) { k.x = []; log(a); }\nexport const attrs = { x: ["sent_at"] };\nexport function get() { return { x: ["sent_at"] }; }\n`,
+          `import { Post } from "../app/models/post.js";\nimport { User } from "../app/models/user.js";\nexport const MODELS = [Post];\nexport const others = [User];\nexport type K = typeof Post;\nexport function models() { return [Post]; }\nexport function clear(k: any) { k.x = []; }\nexport function empty(this: any) { this.x = []; }\nexport function list() { return Post.x; }\nexport function add(l: any) { l.push("sent_at"); }\nexport default function byDefault(l: any) { l.push("sent_at"); }\nexport function second(a: any, l: any) { a.join(); l.push("sent_at"); }\nexport function through(l: any) { add(l); }\nexport interface A { x: string[] }\nexport const KEY = "x";\nexport class Lists { static add(l: any) { l.push("a"); } }\nexport function clearSecond(a: any, k: any) { k.x = []; log(a); }\nexport const attrs = { x: ["sent_at"] };\nexport function get() { return { x: ["sent_at"] }; }\n`,
         ),
+        ...(write.includes("kept") && {
+          "config/kept.ts": x(
+            `import { Post } from "../app/models/post.js";\nexport const kept = { x: Post.x };\n`,
+          ),
+        }),
         "node_modules/engine/package.json": '{ "types": "index.d.ts" }',
         "node_modules/engine/index.d.ts": x("export declare const attrs: { x: string[] };\n"),
         "config/time.ts": both + x(write) + "\n",

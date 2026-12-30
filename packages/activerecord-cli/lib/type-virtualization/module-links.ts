@@ -51,7 +51,11 @@ export function isImported(name: ts.Identifier): boolean {
 export function holderOf(name: ts.Node): ts.Expression | undefined {
   const { parent } = name;
   const { argumentExpression } = parent as Partial<ts.ElementAccessExpression>;
-  if (ts.isPropertyAccessExpression(parent) ? parent.name === name : argumentExpression === name)
+  if (
+    ts.isPropertyAccessExpression(parent)
+      ? parent.name === name
+      : ts.isStringLiteral(name) && argumentExpression === name
+  )
     return unwrapped((parent as ts.PropertyAccessExpression).expression);
   if (parent.kind === ts.SyntaxKind.QualifiedName) {
     const { left, right } = parent as ts.QualifiedName;

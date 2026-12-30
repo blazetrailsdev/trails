@@ -321,7 +321,9 @@ export function collectImportedBaseDescendants(
         const { fileName } = receiver.getSourceFile();
         const root = isThis ? receiver : nodesIn(receiver).find(ast.isIdentifier);
         const bound = root && ast.isIdentifier(root) ? bindingOf(root) : undefined;
-        const linked = bound && isImported(bound) ? link(bound) : undefined;
+        const { propertyName } = (bound?.parent ?? {}) as Partial<ast.BindingElement>;
+        const taken = (propertyName ?? bound) as ast.Identifier | undefined;
+        const linked = taken && isImported(taken) ? link(taken) : undefined;
         if (bound && !linked && !ast.isClassDeclaration(bound.parent) && !second) continue;
         const target = linked
           ? `${linked.sourceFile.fileName}#${linked.name}`
