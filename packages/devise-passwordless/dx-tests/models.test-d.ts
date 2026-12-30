@@ -5,6 +5,8 @@ import type { Duration, Included } from "@blazetrails/activesupport";
 import type { Devise } from "@blazetrails/devise";
 import type {} from "@blazetrails/devise-passwordless";
 import type { MagicLinkAuthenticatable } from "@blazetrails/devise-passwordless/models/magic-link-authenticatable.js";
+import type { MessageEncryptorTokenizer } from "@blazetrails/devise-passwordless/passwordless/tokenizers/message-encryptor-tokenizer.js";
+import type { SignedGlobalIDTokenizer } from "@blazetrails/devise-passwordless/passwordless/tokenizers/signed-global-id-tokenizer.js";
 import { describe, expectTypeOf, it } from "vitest";
 
 interface Member
@@ -76,7 +78,14 @@ describe("Devise::Models::MagicLinkAuthenticatable", () => {
     expectTypeOf<
       Exclude<keyof (typeof MagicLinkAuthenticatable)["ClassMethods"], keyof ClassMethods>
     >().toBeNever();
-    expectTypeOf<ClassMethods["passwordlessTokenizer"]>().toEqualTypeOf<string>();
+    expectTypeOf<string>().toExtend<ClassMethods["passwordlessTokenizer"]>();
+    expectTypeOf<typeof MessageEncryptorTokenizer>().toExtend<
+      ClassMethods["passwordlessTokenizer"]
+    >();
+    expectTypeOf<typeof SignedGlobalIDTokenizer>().toExtend<
+      ClassMethods["passwordlessTokenizer"]
+    >();
+    expectTypeOf<typeof Member>().not.toExtend<ClassMethods["passwordlessTokenizer"]>();
     expectTypeOf<ClassMethods["passwordlessLoginWithin"]>().toEqualTypeOf<Duration>();
     expectTypeOf<ClassMethods["passwordlessExpireOldTokensOnSignIn"]>().toEqualTypeOf<boolean>();
   });

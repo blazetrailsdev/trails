@@ -24,7 +24,7 @@ interface Tokenizer {
 }
 
 interface MagicLinkAuthenticatableClass {
-  passwordlessTokenizer: string;
+  passwordlessTokenizer: string | (Tokenizer & (new () => unknown));
   passwordlessLoginWithin: Duration;
   passwordlessExpireOldTokensOnSignIn: boolean;
   _passwordlessTokenizerClass?: Tokenizer;

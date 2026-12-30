@@ -24,11 +24,11 @@ interface ResourceClass<T> {
   passwordlessExpireOldTokensOnSignIn: boolean;
 }
 
-interface TokenData {
+type TokenData = {
   data: { resource: { key: unknown; email: unknown }; extra?: unknown };
   created_at: number;
   expires_at?: number;
-}
+};
 
 export class MessageEncryptorTokenizer {
   static encode(
