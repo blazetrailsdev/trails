@@ -372,7 +372,7 @@ function render(results: FindResult[]): string {
 /** Builds each manifest that is missing, or with `refresh` both, by the comparison's own extractors. */
 async function ensureManifests(root: string, refresh: boolean): Promise<void> {
   delete process.env.PARITY_OUTPUT_DIR;
-  if (refresh) process.env.API_COMPARE_FORCE = "1";
+  if (refresh) process.env.API_COMPARE_FORCE = process.env.TEST_COMPARE_FORCE = "1";
   for (const [what, file, script] of [
     ["test", TEST_MANIFEST, "test-compare/extract-ruby-tests.rb"],
     ["api", API_MANIFEST, "api-compare/extract-ruby-api.rb"],

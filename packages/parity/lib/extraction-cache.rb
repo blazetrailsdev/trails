@@ -3,11 +3,6 @@
 require "fileutils"
 require "json"
 
-# The per-package entries of the two Ruby extractors. EXTRACTION_CACHE_JSON, from
-# extraction-cache.ts, names the checkout's `root` and each package's entry file,
-# whose name is the key of all the caller can know the extraction reads. The rest
-# is recorded in the entry and compared when it is read: the Ruby that parsed the
-# sources, and each `ref` of the lockfile the extraction asked for.
 class ExtractionCache
   def initialize(lockfile)
     config = JSON.parse(ENV.fetch("EXTRACTION_CACHE_JSON", "{}"))
@@ -17,19 +12,16 @@ class ExtractionCache
     @refs = {}
   end
 
-  # The ref the lockfile pins `source` at, recorded as read by the running extraction.
   def ref(source)
     @refs[source] = locked_ref(source)
   end
 
-  # The entry of `package`, or nil where its extraction has to run.
   def read(package)
     @refs = {}
     file = @entries[package]
     file && entry_value(file)
   end
 
-  # Records `value`, extracted since the `read`, and answers it as `read` will.
   def write(package, value)
     body = JSON.generate({ ruby: RUBY_VERSION, refs: @refs, value: value })
     file = @entries[package]
@@ -55,7 +47,6 @@ class ExtractionCache
     nil
   end
 
-  # Every worktree reads the entry, so one that names this checkout is not written.
   def publish(file, body)
     return if body.include?("#{@root}/")
 

@@ -4790,7 +4790,7 @@ export function depPackageOf(ts: ApiManifest, depKey: string): PackageInfo | und
 /** What one package's members record under their names, for itself and each dependent. */
 export interface MemberNames {
   params: Map<string, ParamInfo[][]>;
-  /** The calls of every body of a name, by {@link tsBodyName}, and those its bodies negate. */
+  /** The calls of every body of a name, by {@link tsBodyName}, and those its bodies negate, unmarked. */
   calls: Map<string, Set<string>>;
   negatedCalls: Map<string, Set<string>>;
 }
@@ -5216,9 +5216,7 @@ function compareUnder(
     // Same call-sets unioned by NAME across this package and its deps. Consulted ONLY by the delegation-transparency
     // gate (see effectiveTsCalls), never as the primary population — the
     // per-file scoping above is what keeps same-named methods on unrelated
-    // classes from cross-satisfying. `negatedCalls` is the same population, but
-    // the calls the extractor saw NEGATED (`!xs.includes(y)`), with the marker
-    // prefix stripped.
+    // classes from cross-satisfying.
     const pooled = [...(tsPkg ? memberNamesFor(pkg) : []), ...deps];
     const callsNamed = (name: string, kind: "calls" | "negatedCalls"): string[] =>
       pooled.flatMap((names) => [...(names[kind].get(name) ?? [])]);

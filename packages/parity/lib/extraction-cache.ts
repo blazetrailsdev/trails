@@ -1,7 +1,8 @@
 /**
  * The keys of the Ruby extractions' shared cache: one entry per compared package,
  * in the directory `shared-cache.ts` resolves. `extraction-cache.rb` reads and
- * writes the entries.
+ * writes the entries. An entry records what only its extraction knows it read, the
+ * Ruby version and other sources' pins, and is served while those still hold.
  */
 import { readFile } from "fs/promises";
 import * as path from "path";
