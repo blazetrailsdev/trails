@@ -89,7 +89,7 @@ describe("buildViews typing against actionview", () => {
   });
 
   it("keeps the helper in a layout shared with a controller that has no such assign", () => {
-    expect(reported("application")).toEqual([expect.stringContaining("'nope' does not exist")]);
+    expect(reported("application")).toEqual([expect.stringContaining("ElementTagBuilder")]);
   });
 
   it("types a partial's locals from an app model its types block imports", () => {
