@@ -6,6 +6,8 @@ promise, whatever the storage adapter:
 ```ts
 import { Flipper } from "@blazetrails/flipper";
 
+const currentUser = new Flipper.Actor("User;1");
+
 if (await Flipper.isEnabled("search", currentUser)) {
   // ...
 }
