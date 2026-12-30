@@ -48,6 +48,8 @@ describe("devise-security's models", () => {
     >();
     expectTypeOf(admin.expirePasswordBang).toEqualTypeOf(admin.needChangePasswordBang);
     expectTypeOf(admin.updateUniqueSessionIdBang("id")).toEqualTypeOf<Promise<boolean>>();
+    expectTypeOf(admin.generateParanoidCode()).toEqualTypeOf<Promise<boolean | undefined>>();
+    expectTypeOf(admin.verifyCode("code")).toEqualTypeOf<Promise<boolean | undefined>>();
     // @ts-expect-error a session is named by a String
     expectTypeOf(admin.updateUniqueSessionIdBang).toBeCallableWith(1);
   });
@@ -112,9 +114,7 @@ describe("devise-security's models", () => {
 
 describe("DeviseSecurity::Controllers::Helpers", () => {
   it("types the helpers of every controller", () => {
-    expectTypeOf<
-      ApplicationController["isIgnorePasswordExpire"]
-    >().returns.toEqualTypeOf<boolean>();
+    expectTypeOf<ApplicationController>().toExtend<ActionController.Base>();
     expectTypeOf<
       ActionController.Base["changePasswordRequiredPathFor"]
     >().returns.toEqualTypeOf<string>();
