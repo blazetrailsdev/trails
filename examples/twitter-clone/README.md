@@ -34,7 +34,7 @@ directory:
 bin/trails db:setup     # create the database, load the schema, seed it (ada, grace, alan; password "password")
 bin/trails server       # or `pnpm dev`; serves on :3000
 pnpm test               # vitest: model smoke + HTTP integration tests
-pnpm build              # bin/trails build --no-check: autoload manifests + compiled views
+pnpm build              # bin/trails build: autoload manifests + compiled views + type check
 ```
 
 Connection settings live in `config/database.ts`, keyed by environment;
@@ -45,7 +45,7 @@ SQLite file under `storage/`.
 
 ```sh
 pnpm install --frozen-lockfile
-bin/trails build --no-check  # write the autoload manifests and compile the views
+bin/trails build  # write the autoload manifests, compile the views and type-check
 TRAILS_ENV=production bin/trails db:prepare
 TRAILS_ENV=production bin/trails server
 ```
@@ -100,10 +100,9 @@ server. In tests, mail goes to `ActionMailer::Base.deliveries`.
 
 `test/integration/accounts.test.ts` walks each of these flows over HTTP.
 
-The generated views do not yet type-check (story
-`devise-view-helpers-untyped-in-app-views`), so `pnpm build` runs
-`trails build --no-check`, and **nothing in this app is type-checked** (models,
-controllers, config and tests included) until that story lands.
+`bin/trails build` types the helpers `deviseFor("users")` defines
+(`currentUser`, `isUserSignedIn`, `userSession`, `authenticateUserBang`) on
+controllers, and all but the last in views.
 
 ## API
 
@@ -150,13 +149,11 @@ columns. Their attributes come from the schema:
 
 - **Types:** [`bin/trails build`](../../README.md#typed-models-with-bintrails-build)
   reads `db/schema.ts` and injects a `declare` member per column, plus
-  association proxies and scope readers, when it type-checks. The `build`
-  script passes `--no-check` until Devise's generated views type-check
-  (story `devise-view-helpers-untyped-in-app-views`), so for now those types
-  are not checked. `bin/trails db:migrate` rewrites `db/schema.ts`; commit it,
-  as Rails apps commit `schema.rb`.
+  association proxies and scope readers, when it type-checks.
+  `bin/trails db:migrate` rewrites `db/schema.ts`; commit it, as Rails apps
+  commit `schema.rb`.
 - **Runtime:** the columns are reflected from the live database, as Rails
   does.
 
-Plain `tsc` cannot type these files; `bin/trails build` will, once that story
-lands. The runtime is unaffected either way.
+Plain `tsc` cannot type these files; `bin/trails build` does. The runtime is
+unaffected either way.
