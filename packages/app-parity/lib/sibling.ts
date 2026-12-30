@@ -16,7 +16,7 @@ export const { PLURAL_PREDICATE_ALIAS_ROWS } = (await rubyCompat(
   "symbol",
 )) as typeof import("@blazetrails/ruby-compat/symbol");
 
-export const { BigDecimal } = (await rubyCompat(
+export const { toD } = (await rubyCompat(
   "big-decimal",
 )) as typeof import("@blazetrails/ruby-compat/big-decimal");
 

@@ -41,9 +41,10 @@ export function unescapeString(text: string): string {
   return text.replace(/\\([^])|''/g, (_, char = "'") => ESCAPES[char] ?? char);
 }
 
-function nesting({ kind, value }: Token): number {
-  if (kind === "name" || kind === "string") return 0;
-  return /^([([]|CASE)$/i.test(value) ? 1 : /^([)\]]|END)$/i.test(value) ? -1 : 0;
+function nest(open: string[], { kind, value }: Token): void {
+  const mark = /word|other/.test(kind) ? value.toUpperCase() : "";
+  if (/^([([]|CASE)$/.test(mark)) open.push(mark);
+  else if (/^[)\]]$/.test(mark) || (mark === "END" && open.at(-1) === "CASE")) open.pop();
 }
 
 export class SqlCursor {
@@ -108,11 +109,10 @@ export class SqlCursor {
   }
 
   #close(): number {
-    let depth = 0;
+    const open: string[] = [];
     for (let i = this.#i; i < this.tokens.length; i++) {
-      const change = nesting(this.tokens[i]);
-      depth += change;
-      if (change < 0 && depth === 0) return i;
+      nest(open, this.tokens[i]);
+      if (open.length === 0) return i;
     }
     return this.tokens.length;
   }
@@ -127,10 +127,10 @@ export class SqlCursor {
   group(): SqlCursor[] {
     const close = this.#close();
     const parts: Token[][] = [[]];
-    let depth = 0;
+    const open: string[] = [];
     for (const token of this.tokens.slice(this.#i + 1, close)) {
-      depth += nesting(token);
-      if (token.kind === "other" && token.value === "," && depth === 0) parts.push([]);
+      nest(open, token);
+      if (token.kind === "other" && token.value === "," && open.length === 0) parts.push([]);
       else parts.at(-1)!.push(token);
     }
     this.#i = close + 1;
@@ -139,10 +139,8 @@ export class SqlCursor {
 
   until(words: readonly string[], isFirstKept = false): string {
     const from = this.#i;
-    if (isFirstKept && nesting(this.tokens[from]) === 0) this.#i++;
-    while (!this.isDone && !words.some((word) => this.isAt(word))) {
-      this.#i = nesting(this.tokens[this.#i]) > 0 ? this.#close() + 1 : this.#i + 1;
-    }
+    if (isFirstKept) this.#i = this.#close() + 1;
+    while (!this.isDone && !words.some((word) => this.isAt(word))) this.#i = this.#close() + 1;
     return this.#slice(from, Math.min(this.#i, this.tokens.length));
   }
 
@@ -155,14 +153,14 @@ export function* sqlStatements(sql: string, dialect: StructureSqlDialect): Gener
   let tokens: Token[] = [];
   let line = 1;
   let delimiter = ";";
-  let depth = 0;
   for (let at = 0; at < sql.length;) {
-    const head = tokens.slice(0, 3).map(({ value }) => value);
-    const isTrigger = dialect === "sqlite" && /^CREATE (\w+ )?TRIGGER\b/i.test(head.join(" "));
-    if (sql.startsWith(delimiter, at) && !(isTrigger && depth > 0)) {
+    const [head, tail] = [tokens.slice(0, 3), tokens.slice(-2)].map((t) =>
+      t.map((x) => x.value).join(" "),
+    );
+    const isTrigger = dialect === "sqlite" && /^CREATE (\w+ )?TRIGGER\b/i.test(head);
+    if (sql.startsWith(delimiter, at) && !(isTrigger && !/^; END$/i.test(tail))) {
       if (tokens.length > 0) yield new SqlCursor(sql, tokens);
       tokens = [];
-      depth = 0;
       at += delimiter.length;
       continue;
     }
@@ -179,8 +177,6 @@ export function* sqlStatements(sql: string, dialect: StructureSqlDialect): Gener
       const bare = word === undefined ? "other" : "word";
       const kind = name !== undefined ? "name" : string !== undefined ? "string" : bare;
       tokens.push({ kind, value, start: at, end: at + text.length, line });
-      if (/^(BEGIN|CASE)$/i.test(word ?? "")) depth++;
-      if (/^END$/i.test(word ?? "")) depth--;
     }
     line += text.split("\n").length - 1;
     at += text.length;

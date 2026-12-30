@@ -1,4 +1,4 @@
-import { BigDecimal } from "./sibling.js";
+import { toD } from "./sibling.js";
 import { unescapeString, type StructureSqlDialect } from "./sql-tokens.js";
 
 type Options = Record<string, unknown>;
@@ -121,21 +121,23 @@ function castDefault(value: string, type: string, { precision, scale }: Options)
     return { $code: value.replace("inf", "Inf") };
   }
   if (TIMES.includes(type)) return timeDefault(value, type);
+  const isWhole = /^(integer|bigint)$/.test(type) || (type === "decimal" && precision && !scale);
+  const blank = isWhole ? /^(\s*|false)$/i : /^\s*$/;
+  if ((isWhole || type === "float" || type === "decimal") && blank.test(value)) return null;
+  const number = { true: "1", false: "0" }[value.toLowerCase()] ?? value;
   switch (type) {
     case "integer":
     case "bigint":
+      return parseInt(number, 10) || 0;
     case "float":
-      if (type !== "float" && /^false$/i.test(value)) return null;
-      return Number({ true: 1, false: 0 }[value.toLowerCase()] ?? value);
+      return parseFloat(number) || 0;
     case "interval":
       return intervalDefault(value);
     case "binary":
       return value.startsWith("\\x") ? fromHex(value.slice(2)) : value;
-    case "decimal": {
-      if (precision !== undefined && scale === undefined) return /^-?\d+/.exec(value)?.[0] ?? "0";
-      const decimal = new BigDecimal(value);
-      return (scale ? decimal.round(Number(scale), "half_up") : decimal).toString("F");
-    }
+    case "decimal":
+      if (isWhole) return /^\s*(-?\d+)/.exec(number)?.[1] ?? "0";
+      return (scale ? toD(number).round(Number(scale), "half_up") : toD(number)).toString("F");
     case "boolean":
       return ["1", "t", "true"].includes(value.toLowerCase());
     case "json":

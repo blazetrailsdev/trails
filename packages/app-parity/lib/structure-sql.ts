@@ -267,6 +267,7 @@ class StructureReader {
         collations.push(this.#unread(`${table} index COLLATE ${key}`, line));
       }
       const opclass = part.copy().path().at(-1)!;
+      if (this.dialect === "postgresql") key = key.match(/\w+/g)?.at(-1) ?? key;
       if (/_ops(_\w+)?$/.test(opclass)) opclasses[key] = part.path().at(-1)!;
       part.accept("ASC");
       const order = part.rest();
