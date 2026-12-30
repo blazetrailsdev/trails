@@ -1609,6 +1609,20 @@ export const SmokeMail = {
       console.log("offline, the playground boots from its cache and serves the app");
     }
 
+    const wide = await page.evaluate(() => {
+      document.querySelector("#hint").hidden = false;
+      return document.querySelector("header").offsetHeight;
+    });
+    await page.setViewportSize({ width: 861, height: 844 });
+    const [header, appbar] = await page.evaluate(() =>
+      ["header", "#appbar"].map((s) => document.querySelector(s).offsetHeight),
+    );
+    if (header > wide || appbar > wide)
+      throw new Error(
+        `with the hint, the bars are ${header}px and ${appbar}px high, not ${wide}px`,
+      );
+    console.log("the console hint wraps neither bar in a narrow window");
+
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator("#phone-note").waitFor({ state: "visible" });
     if (await page.locator("#code").isVisible()) throw new Error("the editor shows at phone width");
