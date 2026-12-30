@@ -1,3 +1,4 @@
+import "./constants.cli.generated.js";
 import { Base } from "@blazetrails/thor/shell";
 import type { Basic } from "@blazetrails/thor/shell/basic";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
