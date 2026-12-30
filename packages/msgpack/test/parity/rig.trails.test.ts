@@ -203,6 +203,26 @@ describe("parity boundaries", () => {
     expect(withoutBoundaries({ surface: "stream", spec }).spec).toEqual({ ...spec, ops: [] });
   });
 
+  it("reads an ext a stream's factory does not register as opaque", () => {
+    const notes = (factory: "timestamp" | "extensions"): string[] =>
+      boundariesOf({
+        surface: "stream",
+        spec: { t: "stream", factory, opts: [], ops: [["feed", "D71203CF000AAAAAAAAAA1FF"]] },
+      }).map(({ note }) => note);
+    expect(notes("timestamp")).toEqual(["a JS string holds no invalid UTF-8"]);
+    expect(notes("extensions")).toEqual([]);
+  });
+
+  it("reads a packed zone beside a time in it", () => {
+    const zone = "C70509546F6B796F";
+    const time = "C70908000000A5546F6B796F";
+    const count = (bytes: string): number =>
+      boundariesOf({ surface: "extensions", spec: { t: "packed", bytes } }).length;
+    expect(count(`92${zone}${time}`)).toBe(1);
+    expect(count(zone)).toBe(0);
+    expect(count(time)).toBe(0);
+  });
+
   it("leaves no boundary in any edge case", () => {
     for (const { edges } of Object.values(FAMILIES)) {
       for (const kase of edges) expect(boundariesOf(withoutBoundaries(kase))).toEqual([]);

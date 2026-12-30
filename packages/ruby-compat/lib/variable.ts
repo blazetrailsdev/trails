@@ -343,6 +343,8 @@ export function rbModConstants(mod: object, inherit: unknown = true): string[] {
   return [...tbl];
 }
 
+const CONST_NAME = /^[\p{Lu}\p{Lt}](?:\w|\P{ASCII})*$/u;
+
 /** @perf 0.35% — PERMANENT */
 const _constPaths = new Map<string, readonly string[]>();
 
@@ -377,19 +379,27 @@ export function constGet(mod: object, name: string, recur = true): unknown {
   const qualified = name.startsWith("::");
   const cpath = qualified ? name.slice(2) : name;
   let parts = _constPaths.get(cpath);
+  let valid = parts !== undefined;
   if (parts === undefined) {
     parts = cpath.split("::");
-    if (!parts.every((part) => /^[\p{Lu}\p{Lt}](?:\w|\P{ASCII})*$/u.test(part))) {
-      throw new NameError(`wrong constant name ${name}`, name);
-    }
-    if (_constPaths.size < 4096) _constPaths.set(cpath, parts);
+    valid = parts.every((part) => CONST_NAME.test(part));
+    if (valid && _constPaths.size < 4096) _constPaths.set(cpath, parts);
   }
   if (qualified) mod = Object;
   let path = "";
   let c: unknown = mod;
   for (const [i, part] of parts.entries()) {
+    if (
+      !valid &&
+      (part === "" || part.includes(":") || (i === parts.length - 2 && parts[i + 1] === ""))
+    ) {
+      throw new NameError(`wrong constant name ${name}`, name);
+    }
     if (c === null || (typeof c !== "object" && typeof c !== "function")) {
-      throw new TypeError(`${path} does not refer to class/module`);
+      throw new TypeError(`${name} does not refer to class/module`);
+    }
+    if (!valid && !CONST_NAME.test(part)) {
+      throw new NameError(`wrong constant name ${part}`, part);
     }
     path = i === 0 ? part : `${path}::${part}`;
     const generated = mod === Object && !(part in c) ? rbConstTableGet(path) : undefined;

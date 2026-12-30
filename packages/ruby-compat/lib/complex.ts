@@ -187,11 +187,11 @@ export class Complex extends rbCNumeric {
   quo(other: unknown): Complex {
     if (other instanceof Complex) {
       const [areal, aimag, breal, bimag] = [this.real, this.imaginary, other.real, other.imaginary];
-      const larger = numericMinus(fAbs(breal), fAbs(bimag));
-      const [d, e] = !fZeroP(larger) && fTpositiveP(larger) ? [breal, bimag] : [bimag, breal];
+      const larger = (cmp(fAbs(breal), fAbs(bimag)) ?? 0) > 0;
+      const [d, e] = larger ? [breal, bimag] : [bimag, breal];
       const r = fQuo(e, d);
       const n = fMul(d, fAdd(1, fMul(r, r)));
-      if (d === breal && e === bimag) {
+      if (larger) {
         const x = fQuo(fAdd(areal, fMul(aimag, r)), n);
         return fComplexNew2(x, fQuo(numericMinus(aimag, fMul(areal, r)), n));
       }
@@ -267,6 +267,15 @@ export class Complex extends rbCNumeric {
     return toI(this.real);
   }
 
+  /** `nucomp_to_f` (`vendor/ruby/v3.3.11/complex.c:1823`, `Complex#to_f`).
+   * @noRailsEquivalent PERMANENT */
+  toF(): number {
+    if (rbFloatTypeP(this.imaginary) || !fZeroP(this.imaginary)) {
+      throw new RangeError(`can't convert ${this.toS()} into Float`);
+    }
+    return toF(this.real);
+  }
+
   /** `nucomp_to_r` (`vendor/ruby/v3.3.11/complex.c:1849`, `Complex#to_r`).
    * @noRailsEquivalent PERMANENT */
   toR(): Rational {
@@ -311,7 +320,8 @@ export class Complex extends rbCNumeric {
 /** `f_negative_p` (`vendor/ruby/v3.3.11/complex.c:307`). */
 function fNegativeP(x: unknown): boolean {
   if (x instanceof Rational) return x.cmp(0) < 0;
-  return typeof x === "bigint" ? x < 0n : Number(x) < 0;
+  if (typeof x === "bigint") return x < 0n;
+  return typeof x === "number" ? x < 0 : (cmp(x, 0) ?? 0) < 0;
 }
 
 /** `f_signbit` (`vendor/ruby/v3.3.11/complex.c:1578`). */
@@ -330,9 +340,19 @@ function fTpositiveP(x: unknown): boolean {
 
 /** `f_quo` (`vendor/ruby/v3.3.11/complex.c:294`), through `rb_rational_canonicalize`. */
 function fQuo(x: unknown, y: unknown): unknown {
-  if (rbFloatTypeP(x) || rbFloatTypeP(y)) return rbDbl2num(toF(x) / toF(y));
-  const q = rational(x as number).quo(y as number);
-  if (q.denominator !== 1n) return q;
+  if (rbIntegerTypeP(x)) x = rational(x);
+  const real = rbIntegerTypeP(y) || rbFloatTypeP(y) || y instanceof Rational;
+  let q: unknown;
+  if (rbFloatTypeP(x) || (x instanceof Rational && rbFloatTypeP(y))) {
+    if (real) return rbDbl2num(toF(x) / toF(y));
+  } else if (!(x instanceof Rational) || real) {
+    q = (x as { quo(other: unknown): unknown }).quo(y);
+  }
+  if (q === undefined) {
+    const [a, b] = doCoerce(x, y);
+    return fQuo(a, b);
+  }
+  if (!(q instanceof Rational) || q.denominator !== 1n) return q;
   const num = Number(q.numerator);
   return Number.isSafeInteger(num) ? num : q.numerator;
 }

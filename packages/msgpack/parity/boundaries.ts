@@ -35,6 +35,7 @@ const ONIGMO_ONLY = [
   /[*+?}][*+{]/,
   /(?:(?<!\\)[$^]|\\[bB])[*+?{]/,
   /\\x(?![0-9a-fA-F])/,
+  /\\[CM](?!-)/,
   /\\[1-9]/,
   /\{,/,
   /\[\^?\]/,
@@ -83,7 +84,7 @@ const asUtf8 = (spec: Spec): Spec => (isAscii(spec) ? ({ ...spec, enc: "UTF-8" }
 
 const DIRECTORY_SET: Spec = { t: "set", v: [] };
 
-export function scan(bytes: Uint8Array): Spec[] {
+export function scan(bytes: Uint8Array, unregistered = false): Spec[] {
   const buffer = Buffer.from(bytes);
   const found: Spec[] = [];
   let at = 0;
@@ -121,6 +122,10 @@ export function scan(bytes: Uint8Array): Spec[] {
   const ext = (length: number): Spec => {
     const type = take(1).readInt8(0);
     if ([3, 4, 5, 6, 7, 8, 10, 11, 12, 14, 17, 18, 127].includes(type)) {
+      if (unregistered) {
+        take(length);
+        return NIL;
+      }
       const start = found.length;
       const first = value();
       if (type === 6 && Math.abs(seconds(first)) > PLAIN_DATE_DAYS) {
@@ -130,7 +135,10 @@ export function scan(bytes: Uint8Array): Spec[] {
         const sec = seconds(first) + seconds(value()) / 1e9;
         note({ t: "time", sec: String(sec), nsec: "0", off: "0" });
         note({ t: "time", sec: "0", nsec: "0", off: String(seconds(value())) });
-        members(type - 7);
+        const zone = type === 8 ? value() : NIL;
+        if (zone.t === "str") {
+          note({ t: "twz", sec: "0", nsec: "0", zone: decoded(zone.bytes) });
+        }
       }
       if (type === 3 && !(first.t === "int" && first.v === "0")) value();
       if (type === 5) {
@@ -150,6 +158,7 @@ export function scan(bytes: Uint8Array): Spec[] {
     }
     const body = take(length);
     if (type === 0) return note({ t: "sym", bytes: hex(body) });
+    if (type === 9) note({ t: "timezone", name: decoded(hex(body)) });
     if (type === 16) note({ t: "regexp", source: decoded(hex(body)), opts: "" });
     if (type === 9 || type === 13 || type === 15 || type === 2 || type === 16) {
       note({ t: "str", enc: "UTF-8", bytes: hex(body) });
@@ -229,17 +238,18 @@ export function scan(bytes: Uint8Array): Spec[] {
 function scanned(node: Spec): Spec[] {
   if (node.t === "packed") return scan(Buffer.from(node.bytes, "hex"));
   if (node.t !== "stream") return [];
+  const unregistered = node.factory === "native" || node.factory === "timestamp";
   if (node.io) {
     const bytes = Buffer.from(node.io.join(""), "hex");
-    if (node.ops.length < 2) return scan(bytes);
-    return Array.from(bytes, (_byte, at) => scan(bytes.subarray(at))).flat();
+    if (node.ops.length < 2) return scan(bytes, unregistered);
+    return Array.from(bytes, (_byte, at) => scan(bytes.subarray(at), unregistered)).flat();
   }
   const fed = [""];
   for (const [op, bytes] of node.ops) {
     if (op === "reset") fed.push("");
     else fed[fed.length - 1] += bytes ?? "";
   }
-  return fed.flatMap((bytes) => scan(Buffer.from(bytes, "hex")));
+  return fed.flatMap((bytes) => scan(Buffer.from(bytes, "hex"), unregistered));
 }
 
 const triggers = (
@@ -269,6 +279,18 @@ export const BOUNDARIES: Boundary[] = [
       surface === "coder" && spec.t === "entry" ? isAscii(spec.v) || isAscii(spec.version) : false,
     replace: (spec) =>
       spec.t === "entry" ? { ...spec, v: asUtf8(spec.v), version: asUtf8(spec.version) } : spec,
+  },
+  {
+    receipt: 'PERMANENT docs/porting/strings.md "A String has no encoding tag either"',
+    note: "TimeZone[] keeps the encoding of the first name asked for, and a packed zone's is binary",
+    trigger: (spec) => {
+      if (spec.t !== "packed" && spec.t !== "stream") return false;
+      const specs = scanned(spec);
+      return specs.some(
+        (zone) => zone.t === "timezone" && specs.some((v) => v.t === "twz" && v.zone === zone.name),
+      );
+    },
+    nondeterministic: true,
   },
   {
     receipt: 'PERMANENT packages/msgpack/CLAUDE.md "The unpacker is its own read loop"',

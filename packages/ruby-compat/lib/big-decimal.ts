@@ -5,10 +5,18 @@ import { FloatDomainError } from "./float-domain-error.js";
 import { rbCNumeric } from "./numeric-class.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { rbBuiltinClassName, rbObjClassname } from "./object.js";
-import { FLOAT_DIG, rbFloatTypeP, rbIntegerTypeP } from "./numeric.js";
+import {
+  doCoerce,
+  FLOAT_DIG,
+  numericMinus,
+  numericMul,
+  numericPlus,
+  rbFloatTypeP,
+  rbIntegerTypeP,
+} from "./numeric.js";
 import { RangeError as RbRangeError } from "./range-error.js";
 import { strNew } from "./string/bytes.js";
-import { num2long, stringValue } from "./string/support.js";
+import { num2long, stringValueCStr } from "./string/support.js";
 
 const BASE_FIG = 9;
 const BASE = 1000000000n;
@@ -110,7 +118,9 @@ export class BigDecimal extends rbCNumeric {
         );
     if (parsed === null) {
       if (typeof value === "string") {
-        throw new ArgumentError(`invalid value for BigDecimal(): ${JSON.stringify(value)}`);
+        throw new ArgumentError(
+          `invalid value for BigDecimal(): ${JSON.stringify(stringValueCStr(value))}`,
+        );
       }
       throw new TypeError(`BigDecimal: cannot parse ${String(value)}`);
     }
@@ -282,7 +292,19 @@ export class BigDecimal extends rbCNumeric {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  mult(r: unknown): BigDecimal {
+  mult(r: BigDecimal | number | bigint | Rational): BigDecimal;
+  /** @returnsUnknown PERMANENT */
+  mult(r: unknown): unknown;
+  mult(r: unknown): unknown {
+    if (!(
+      r instanceof BigDecimal ||
+      r instanceof Rational ||
+      rbIntegerTypeP(r) ||
+      rbFloatTypeP(r)
+    )) {
+      const [x, y] = doCoerce(this, r);
+      return numericMul(x, y);
+    }
     const other = this._divisor(r);
     const mx = (this.prec() + other.prec()) * (BASE_FIG + 1);
     if (this.nonFinite !== null || other.nonFinite !== null) {
@@ -309,7 +331,10 @@ export class BigDecimal extends rbCNumeric {
    *
    * @noRailsEquivalent PERMANENT
    */
-  plus(r: unknown): BigDecimal {
+  plus(r: BigDecimal | number | bigint | Rational): BigDecimal;
+  /** @returnsUnknown PERMANENT */
+  plus(r: unknown): unknown;
+  plus(r: unknown): unknown {
     let b: BigDecimal | null;
     if (rbFloatTypeP(r)) {
       b = new BigDecimal(r);
@@ -319,8 +344,10 @@ export class BigDecimal extends rbCNumeric {
       b = _getVpValue(r);
     }
 
-    if (!b)
-      throw new TypeError(`${rbBuiltinClassName(r)} can't be coerced into ${rbObjClassname(this)}`);
+    if (!b) {
+      const [x, y] = doCoerce(this, r);
+      return numericPlus(x, y);
+    }
 
     if (b.isNan()) return b;
     if (this.isNan()) return this;
@@ -340,7 +367,10 @@ export class BigDecimal extends rbCNumeric {
    *
    * @noRailsEquivalent PERMANENT
    */
-  minus(r: unknown): BigDecimal {
+  minus(r: BigDecimal | number | bigint | Rational): BigDecimal;
+  /** @returnsUnknown PERMANENT */
+  minus(r: unknown): unknown;
+  minus(r: unknown): unknown {
     let b: BigDecimal | null;
     if (rbFloatTypeP(r)) {
       b = new BigDecimal(r);
@@ -350,8 +380,10 @@ export class BigDecimal extends rbCNumeric {
       b = _getVpValue(r);
     }
 
-    if (!b)
-      throw new TypeError(`${rbBuiltinClassName(r)} can't be coerced into ${rbObjClassname(this)}`);
+    if (!b) {
+      const [x, y] = doCoerce(this, r);
+      return numericMinus(x, y);
+    }
 
     if (b.isNan()) return b;
     if (this.isNan()) return this;
@@ -364,6 +396,76 @@ export class BigDecimal extends rbCNumeric {
       return new BigDecimal(this.isNegative() ? "-Infinity" : "Infinity");
     }
     return this._vpAddSub(b, -1, mx * (BASE_FIG + 1));
+  }
+
+  /**
+   * `BigDecimal_quo` with no digits (`vendor/ruby/v3.3.11/ext/bigdecimal/bigdecimal.c:1911`):
+   * `BigDecimal_div` (`:1880`) over `BigDecimal_divide` (`:1811`) and `VpDivd` (`:6071`).
+   *
+   * @noRailsEquivalent PERMANENT
+   */
+  quo(r: BigDecimal | number | bigint | Rational): BigDecimal;
+  /** @returnsUnknown PERMANENT */
+  quo(r: unknown): unknown;
+  quo(r: unknown): unknown {
+    if (!(
+      r instanceof BigDecimal ||
+      r instanceof Rational ||
+      rbIntegerTypeP(r) ||
+      rbFloatTypeP(r)
+    )) {
+      const [x, y] = doCoerce(this, r);
+      return (x as { quo(other: unknown): unknown }).quo(y);
+    }
+    const b = this._divisor(r);
+    const [aPrec, bPrec] = [this, b].map((v) =>
+      v.nonFinite !== null || v.digits === ""
+        ? 0
+        : Math.max(v.digits.length, v.exp, v.digits.length - v.exp),
+    );
+    const mx = Math.max(aPrec * 2, bPrec * 2, 2 * BIGDECIMAL_DOUBLE_FIGURES) + 2 * BASE_FIG;
+    const sign = this._sign === b._sign ? "" : "-";
+
+    if (this.isNan() || b.isNan()) return BigDecimal.NAN.vpAsgn(mx);
+    if (this.nonFinite !== null) {
+      return (b.nonFinite !== null ? BigDecimal.NAN : new BigDecimal(`${sign}Infinity`)).vpAsgn(mx);
+    }
+    if (b.nonFinite !== null) return new BigDecimal(`${sign}0`).vpAsgn(mx);
+    if (b.digits === "") {
+      return (this.digits === "" ? BigDecimal.NAN : new BigDecimal(`${sign}Infinity`)).vpAsgn(mx);
+    }
+    if (this.digits === "") return new BigDecimal(`${sign}0`).vpAsgn(mx);
+
+    const [[aFrac, aExponent], [bFrac, bExponent]] = [this, b].map((v) => {
+      const exponent = Math.ceil(v.exp / BASE_FIG);
+      return [
+        BigInt(v.digits.padEnd((v.prec() - exponent) * BASE_FIG + v.exp, "0")),
+        exponent,
+      ] as const;
+    });
+    const words = roomof(mx, BASE_FIG) - 2;
+    const shift = b.prec() + words - this.prec();
+    const n = aFrac * BASE ** BigInt(Math.max(shift, 0));
+    const d = bFrac * BASE ** BigInt(Math.max(-shift, 0));
+    let c = n / d;
+    let exponent = aExponent - bExponent - words;
+    while (c % BASE === 0n) {
+      c /= BASE;
+      exponent++;
+    }
+    const frac0 = (v: bigint): bigint => {
+      const str = v.toString();
+      return BigInt(str.slice(0, str.length % BASE_FIG || BASE_FIG));
+    };
+    const v = BigInt.asUintN(32, (BASE * frac0(n % d)) / frac0(bFrac));
+    if (v / (BASE / 10n) >= 5n) c++;
+    if (exponent > 0) c *= BASE ** BigInt(exponent);
+    return BigDecimal.fromUnscaled(
+      sign === "-" ? -c : c,
+      Math.max(-exponent, 0) * BASE_FIG,
+      sign === "-",
+      mx,
+    );
   }
 
   /**
@@ -437,7 +539,7 @@ export class BigDecimal extends rbCNumeric {
   private _divisor(b: unknown): BigDecimal {
     if (b instanceof BigDecimal) return b;
     if (rbIntegerTypeP(b)) return new BigDecimal(b);
-    if (rbFloatTypeP(b)) return new BigDecimal(b.valueOf());
+    if (rbFloatTypeP(b)) return new BigDecimal(b);
     if (b instanceof Rational) return new BigDecimal(b, this.prec() * BASE_FIG);
     throw new TypeError(`${rbBuiltinClassName(b)} can't be coerced into ${rbObjClassname(this)}`);
   }
@@ -645,8 +747,7 @@ export class BigDecimal extends rbCNumeric {
    * `StringValueCStr` (`bigdecimal.c:813`), so a binary String loads.
    */
   static _load(str: string | Uint8Array): BigDecimal {
-    str = stringValue(str);
-    if (str.includes("\0")) throw new ArgumentError("string contains null byte");
+    str = stringValueCStr(str);
     let pch = 0;
     let m = 0;
     while (pch < str.length) {
@@ -732,7 +833,12 @@ export class BigDecimal extends rbCNumeric {
     }
     const scale = Math.max(this.scale(), b.scale());
     const value = this._unscaled(scale) + BigInt(operation) * b._unscaled(scale);
-    return BigDecimal.fromUnscaled(value, scale, value < 0n, mx);
+    const negativeZero =
+      this.digits === "" &&
+      b.digits === "" &&
+      this._sign === "-" &&
+      (b._sign === "-") === operation > 0;
+    return BigDecimal.fromUnscaled(value, scale, value < 0n || negativeZero, mx);
   }
 
   private vpAsgn(mx: number): BigDecimal {
@@ -762,12 +868,16 @@ export class BigDecimal extends rbCNumeric {
    * @noRailsEquivalent PERMANENT
    */
   static interpretLoosely(value: string): BigDecimal {
-    if (value.includes("\0")) throw new ArgumentError("string contains null byte");
+    stringValueCStr(value);
     if (NON_FINITE_REGEX.test(value)) return new BigDecimal(value);
-    const match = INTERPRET_LOOSELY_REGEX.exec(value);
-    if (match !== null) return new BigDecimal(match[0].replace(/_/g, "").trim());
-    const szVal = value.replace(/^[ \t\n\v\f\r]+/, "").replace(/^#/, "");
-    return new BigDecimal(szVal.startsWith("-") && szVal[1] !== "_" ? "-0" : "0");
+    const [scanned, sign, int = "", frac = "", exp = "0"] = INTERPRET_LOOSELY_REGEX.exec(value)!;
+    if (int === "" && frac === "") {
+      if (value[scanned.length] === "_" && !/[.ed]/i.test(scanned)) {
+        return new BigDecimal("0").vpAsgn(0);
+      }
+      return new BigDecimal(`${sign}0`).vpAsgn(BASE_FIG);
+    }
+    return new BigDecimal(`${sign}${int}${frac && `.${frac}`}e${exp}`);
   }
 
   private toScientific(group: number): string {
@@ -1013,7 +1123,7 @@ function parse(value: string | number | bigint, mx = 0): Parsed | null {
       ? { sign: "", digits: "", exp: 0, nonFinite: "NaN", maxPrec: 1 }
       : { sign: value < 0 ? "-" : "", digits: "", exp: 0, nonFinite: "Infinity", maxPrec: 1 };
   }
-  const raw = String(value).trim();
+  const raw = String(value).replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, "");
   if (raw === "") return null;
   const special = NON_FINITE_REGEX.exec(raw);
   if (special !== null) {
@@ -1027,7 +1137,7 @@ function parse(value: string | number | bigint, mx = 0): Parsed | null {
           maxPrec: 1,
         };
   }
-  let s = raw;
+  let s = raw.replace(/^#/, "");
   let sign: "" | "-" = "";
   if (s.startsWith("-")) {
     sign = "-";
@@ -1049,17 +1159,14 @@ function parse(value: string | number | bigint, mx = 0): Parsed | null {
   if (digits === "") return { sign, digits: "", exp: 0, nonFinite: null, maxPrec: prec };
   const e = BigInt(m[3] ?? 0);
   const exp = e + BigInt(intPart.length - (all.length - stripped.length));
-  if (e + BigInt(intPart.replace(/^0+/, "").length) > 2n ** 63n - 8n) {
-    return { sign, digits: "", exp: 0, nonFinite: "Infinity", maxPrec: 1 };
-  }
-  if (e < -(2n ** 63n) || exp < -(2n ** 63n)) {
-    return { sign, digits: "", exp: 0, nonFinite: null, maxPrec: prec };
+  if ((e < 0n ? -e : e) > (2n ** 63n - 1n) / BigInt(BASE_FIG)) {
+    return { sign, digits: "", exp: 0, nonFinite: e > 0n ? "Infinity" : null, maxPrec: prec };
   }
   return { sign, digits, exp: Number(exp), nonFinite: null, maxPrec: prec };
 }
 
 const INTERPRET_LOOSELY_REGEX =
-  /^[ \t\n\v\f\r]*[+-]?(?:\d(?:_?\d)*(?:\.(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?/;
+  /^[ \t\n\v\f\r]*#?([+-]?)(\d(?:_?\d)*)?(?:\.(\d(?:_?\d)*)?)?(?:[eEdD]([+-]?\d(?:_?\d)*))?/;
 
 /**
  * Ruby's `Integer#to_d` (`vendor/ruby/v3.3.11/ext/bigdecimal/lib/bigdecimal/util.rb:23`), with

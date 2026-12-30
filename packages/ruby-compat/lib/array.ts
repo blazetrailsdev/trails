@@ -24,7 +24,11 @@ import {
   takeWhile,
   tally,
 } from "./enumerable.js";
-import { rbBigNorm, rbPlus } from "./numeric.js";
+import { rbBigNorm, rbPlus, toF } from "./numeric.js";
+import type { BigDecimal } from "./big-decimal.js";
+import type { Complex } from "./complex.js";
+import type { Rational } from "./rational.js";
+import { rbCNumeric } from "./numeric-class.js";
 import { NoMethodError } from "./no-method-error.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { rbStrBytesize } from "./string/byte-methods.js";
@@ -187,24 +191,32 @@ function encodes(str: string[], s0: Uint8Array, len: number, type: string, tailL
  * (`vendor/ruby/v3.3.11/pack.c:197`).
  */
 export function pack(
-  ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
+  ary: ReadonlyArray<
+    string | Uint8Array | number | bigint | Rational | Complex | BigDecimal | null
+  >,
   fmt: "m" | "m0" | "M" | "u" | "U" | "U*",
 ): string;
 /** @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`). */
 export function pack(
-  ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
+  ary: ReadonlyArray<
+    string | Uint8Array | number | bigint | Rational | Complex | BigDecimal | null
+  >,
   fmt: `${"a" | "A" | "Z" | "b" | "B" | "h" | "H" | "c" | "C" | "s" | "S" | "l" | "L" | "q" | "Q" | "j" | "J" | "i" | "I" | "n" | "N" | "v" | "V" | "f" | "F" | "e" | "E" | "d" | "D" | "g" | "G" | "x" | "X" | "@" | "w" | "p" | "P"}${string}`,
 ): Uint8Array;
 /** @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`). */
 export function pack(
-  ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
+  ary: ReadonlyArray<
+    string | Uint8Array | number | bigint | Rational | Complex | BigDecimal | null
+  >,
   fmt: string,
 ): string | Uint8Array;
 /**
  * @noRailsEquivalent PERMANENT — Ruby core `Array#pack` (`vendor/ruby/v3.3.11/pack.c:197`).
  */
 export function pack(
-  ary: ReadonlyArray<string | Uint8Array | number | bigint | null>,
+  ary: ReadonlyArray<
+    string | Uint8Array | number | bigint | Rational | Complex | BigDecimal | null
+  >,
   fmt: string,
 ): string | Uint8Array {
   const res: string[] = [];
@@ -214,7 +226,7 @@ export function pack(
   const pend = fmt.length;
   let idx = 0;
 
-  const nextfrom = (): string | Uint8Array | number | bigint | null => {
+  const nextfrom = (): (typeof ary)[number] => {
     if (idx >= ary.length) throw new ArgumentError(toofew);
     return ary[idx++];
   };
@@ -449,10 +461,15 @@ export function pack(
       const littleP = "eE".includes(type) ? true : "gG".includes(type) ? false : !BIGENDIAN_P;
       while (len-- > 0) {
         const from = nextfrom();
-        if (typeof from !== "number" && typeof from !== "bigint" && !(from instanceof Number)) {
+        if (
+          typeof from !== "number" &&
+          typeof from !== "bigint" &&
+          !(from instanceof Number) &&
+          !(from instanceof rbCNumeric)
+        ) {
           throw new TypeError(`can't convert ${rbBuiltinClassName(from)} into Float`);
         }
-        const d = Number(from);
+        const d = Number(from instanceof rbCNumeric ? toF(from) : from);
         const tmp = new DataView(new ArrayBuffer(floatSize));
         if (floatSize === 4) {
           tmp.setFloat32(

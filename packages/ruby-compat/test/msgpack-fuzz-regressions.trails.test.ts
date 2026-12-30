@@ -6,7 +6,7 @@ import { Complex, complex } from "../lib/complex.js";
 import { Hash } from "../lib/hash.js";
 import { IPAddr } from "../lib/ipaddr.js";
 import { NoMethodError } from "../lib/no-method-error.js";
-import { rbDbl2num, rbNumZeroP, rbPlus, toF } from "../lib/numeric.js";
+import { numericMul, rbDbl2num, rbNumZeroP, rbPlus, toF } from "../lib/numeric.js";
 import { rbInspect, rbMethodCheck, rbModName } from "../lib/object.js";
 import { Pathname } from "../lib/pathname.js";
 import { Range } from "../lib/range.js";
@@ -144,6 +144,7 @@ describe("msgpack fuzz regressions", () => {
 
   it("BigDecimal._load refuses a null byte", () => {
     expect(() => BigDecimal._load("18:0.1e1\0")).toThrow("string contains null byte");
+    expect(() => new BigDecimal("1\0")).toThrow("string contains null byte");
   });
 
   it("BigDecimal() overflows to Infinity and underflows to 0 past a 64-bit exponent", () => {
@@ -155,11 +156,12 @@ describe("msgpack fuzz regressions", () => {
 
   it("BigDecimal() draws the 64-bit exponent limit where VpCtoV does", () => {
     const limits: [string, string, string][] = [
-      ["1e", "9223372036854775799", "9223372036854775800"],
-      ["100e", "9223372036854775797", "9223372036854775798"],
-      ["0.001e", "9223372036854775800", "9223372036854775801"],
-      ["1e", "-9223372036854775808", "-9223372036854775809"],
-      ["0.001e", "-9223372036854775806", "-9223372036854775807"],
+      ["1e", "1024819115206086200", "1024819115206086201"],
+      ["1e", "-1024819115206086200", "-1024819115206086201"],
+      ["100e", "1024819115206086200", "1024819115206086201"],
+      ["100e", "-1024819115206086200", "-1024819115206086201"],
+      ["0.001e", "1024819115206086200", "1024819115206086201"],
+      ["0.001e", "-1024819115206086200", "-1024819115206086201"],
     ];
     for (const [digits, finite, past] of limits) {
       expect(new BigDecimal(digits + finite).toString()).toMatch(/^0\.1e/);
@@ -255,6 +257,70 @@ describe("msgpack fuzz regressions", () => {
     expect(rational(new Complex(3, 0), 2)).toEqual(new Rational(3, 2));
   });
 
+  it("Complex#quo and Rational() divide by and into a BigDecimal", () => {
+    const [half, two, three] = ["1.5", "2", "3"].map((v) => new BigDecimal(v));
+    const cases: [unknown, string][] = [
+      [rational(1, two), "0.5e0"],
+      [rational(1.5, two), "0.75e0"],
+      [rational(new Rational(1, 3), two), "0.1666666665e0"],
+      [rational(two, three), "0.666666666666666666666666666666666667e0"],
+      [new Complex(1, 2).quo(two), "0.5e0+0.1e1i"],
+      [rational(new Complex(1, 2), two), "0.5e0+0.1e1i"],
+      [new Complex(half, 1).quo(-3), "-0.5e0-1/3i"],
+      [complex(two, new Complex(1, 2)), "0.0+1i"],
+      [numericMul(3, new Complex(new Rational(1, 3), two)), "1/1+0.6e1i"],
+    ];
+    for (const [value, expected] of cases) {
+      expect(value instanceof Complex ? value.toS() : String(value)).toBe(expected);
+    }
+  });
+
+  it("BigDecimal#quo rounds, and answers an Infinity or NaN for a zero divisor", () => {
+    const quo = (a: string, b: string): string => String(new BigDecimal(a).quo(new BigDecimal(b)));
+    expect(quo("1e-20", "3")).toBe("0.3333333333333333333333333333333333333333333333333333e-20");
+    expect(quo("1", "0")).toBe("Infinity");
+    expect(quo("0", "0")).toBe("NaN");
+    expect(quo("-1", "Infinity")).toBe("-0.0");
+    expect(new BigDecimal("1").quo(new BigDecimal("3"))._dump()).toBe(
+      "54:0.333333333333333333333333333333333333e0",
+    );
+    expect(() => new BigDecimal("1").quo(null)).toThrow("nil can't be coerced into BigDecimal");
+  });
+
+  it("BigDecimal#+, #- and #* coerce a Complex", () => {
+    const value = new BigDecimal("1.5");
+    const other = new Complex(1, 2);
+    expect((value.plus(other) as Complex).toS()).toBe("0.25e1+2i");
+    expect((value.minus(other) as Complex).toS()).toBe("0.5e0-2i");
+    expect((value.mult(other) as Complex).toS()).toBe("0.15e1+0.3e1i");
+    expect(() => value.mult("a")).toThrow("String can't be coerced into BigDecimal");
+    expect(String(new BigDecimal("-0").minus(0))).toBe("-0.0");
+  });
+
+  it("BigDecimal.interpret_loosely scans a number as VpAlloc does", () => {
+    const cases: [string, string][] = [
+      ["1.", "18:0.1e1"],
+      ["-1.e5", "18:-0.1e6"],
+      ["1.5d3x", "18:0.15e4"],
+      ["#1_0.5_0_", "18:0.105e2"],
+      ["1_.5", "18:0.1e1"],
+      ["-_1", "0:0.0"],
+      ["-x", "9:-0.0"],
+    ];
+    for (const [str, dumped] of cases) {
+      expect(BigDecimal.interpretLoosely(str)._dump(), str).toBe(dumped);
+    }
+    expect(String(new BigDecimal("#1.5"))).toBe("0.15e1");
+  });
+
+  it("pack reads any Numeric as a Float", () => {
+    expect(pack([new Rational(1, 2)], "G")).toEqual(pack([0.5], "G"));
+    expect(pack([new BigDecimal("1.5")], "e")).toEqual(pack([1.5], "e"));
+    expect(pack([new Complex(1, 0)], "E")).toEqual(pack([1], "E"));
+    expect(() => pack([new Complex(1, 2)], "E")).toThrow("can't convert 1+2i into Float");
+    expect(() => pack(["1"], "E")).toThrow("can't convert String into Float");
+  });
+
   it("URI.parse reads an empty userinfo as no user", () => {
     const uri = URI.parse("http://@example.com/");
     expect(uri.user).toBeNull();
@@ -276,6 +342,21 @@ describe("msgpack fuzz regressions", () => {
     expect(() => constGet(Object, null as never)).toThrow(
       "no implicit conversion of nil into String",
     );
+  });
+
+  it("const_get checks and resolves each segment in turn", () => {
+    const errors: [string, string][] = [
+      ["ConstGetNone::bar", "uninitialized constant ConstGetNone"],
+      ["ConstGetNone::::B", "uninitialized constant ConstGetNone"],
+      ["Array::bar", "wrong constant name bar"],
+      ["Array::bar::Baz", "wrong constant name bar"],
+      ["ConstGetNone::", "wrong constant name ConstGetNone::"],
+      ["Array:::B", "wrong constant name Array:::B"],
+      ["A:B", "wrong constant name A:B"],
+    ];
+    for (const [name, message] of errors) {
+      expect(() => constGet(Object, name), name).toThrow(message);
+    }
   });
 
   it("names IPAddr's error classes by path", () => {
