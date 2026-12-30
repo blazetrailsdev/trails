@@ -522,6 +522,8 @@ describe("a block call inside a larger expression", () => {
     [`<% let q: number\n [times][0](1, ${X}) %>`, "x"],
     [`<% class K extends { a: Foo }["a"] { p = ${T} } %><%= new K().p %>`, "xT"],
     [`<% class K extends class { q = 1 } { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% class K\n extends Foo { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% class K<A> extends\n Foo\n implements C { p = ${T} } %><%= new K().p %>`, "xT"],
     ["<% const o = { async class() { %><%= later(1) %><% } }; %><% o.class() %>", "1"],
     ["<% lab: { if (yes) { %><%= later(1) %><% } } %>", "1"],
     ["<% const q = 1\n{ if (yes) { %><%= later(1) %><% } } %>", "1"],

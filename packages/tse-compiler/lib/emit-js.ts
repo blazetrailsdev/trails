@@ -421,8 +421,10 @@ function awaitedCall(
     : `${m[1]}await ${segment.slice(m[1].length)}`;
 }
 
-const CONTINUES_AFTER_RE = /(?:^|[^+])\+$|(?:^|[^-])-$|(?:^|[^\w$)\]])!$|[*/%&|^=<>~?:,.([{]$/;
-const CONTINUES_BEFORE_RE = /^(?:[*/%&|^=<>?:,.()[\]{}`]|\+(?!\+)|-(?!-)|!=|in\b|instanceof\b)/;
+const CONTINUES_AFTER_RE =
+  /(?:^|[^+])\+$|(?:^|[^-])-$|(?:^|[^\w$)\]])!$|[*/%&|^=<>~?:,.([{]$|(?<![\w$.])extends$/;
+const CONTINUES_BEFORE_RE =
+  /^(?:[*/%&|^=<>?:,.()[\]{}`]|\+(?!\+)|-(?!-)|!=|(?:in|instanceof|extends|implements)\b)/;
 
 function maskedCode(value: string, mask: boolean[], comments: boolean[]): string {
   const masked = (ch: string, i: number): string => {
