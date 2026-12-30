@@ -253,7 +253,13 @@ export function _queryBySql(
   });
 }
 
-/** @internal */
+/** @perf 550ns — PERMANENT */
+const DATA = { writable: true, enumerable: true, configurable: true };
+
+/**
+ * @internal
+ * @perf 550ns — PERMANENT
+ */
 export function _loadFromSql<T extends AbstractModel>(
   this: T,
   resultSet: Result,
@@ -268,9 +274,13 @@ export function _loadFromSql<T extends AbstractModel>(
 
   if (Object.keys(columnTypes).length !== 0) {
     const attributeTypes = this.attributeTypes();
-    columnTypes = Object.fromEntries(
-      Object.entries(columnTypes).filter(([k]) => !hasKey(attributeTypes, k)),
-    );
+    const rejected: typeof columnTypes = {};
+    for (const k of Object.keys(columnTypes)) {
+      if (hasKey(attributeTypes, k)) continue;
+      if (k === "__proto__") Object.defineProperty(rejected, k, { ...DATA, value: columnTypes[k] });
+      else rejected[k] = columnTypes[k];
+    }
+    columnTypes = rejected;
   }
 
   const messageBus = Notifications.instrumenter;

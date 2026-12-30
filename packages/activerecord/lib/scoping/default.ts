@@ -1,6 +1,6 @@
 import { ArgumentError } from "@blazetrails/activemodel";
 import { any } from "@blazetrails/activesupport";
-import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { methodCacheSerial, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { AbstractModel } from "../base.js";
@@ -110,17 +110,33 @@ export function unscoped<T extends AbstractModel, R>(
  * @inventedArm rbObjIsKindOf — PERMANENT
  * @inventedArm rbObjMethod — PERMANENT
  * @inventedArm owner — PERMANENT
+ * @perf 600ns — PERMANENT
  */
 export function isScopeAttributes(this: {
   currentScope?(skipInheritedScope?: boolean): unknown;
   defaultScopes: DefaultScope[];
 }): boolean {
-  return (
-    baseIsScopeAttributes.call(this) ||
-    any(this.defaultScopes) ||
-    !rbObjIsKindOf(ActiveRecord.Base, rbObjMethod(this, "defaultScope").owner())
-  );
+  if (baseIsScopeAttributes.call(this) || any(this.defaultScopes)) {
+    return true;
+  }
+  const method = (this as { defaultScope?: unknown }).defaultScope;
+  let memo = _defaultScopeOwners.get(this);
+  if (memo === undefined || memo.serial !== methodCacheSerial || memo.method !== method) {
+    memo = {
+      serial: methodCacheSerial,
+      method,
+      overridden: !rbObjIsKindOf(ActiveRecord.Base, rbObjMethod(this, "defaultScope").owner()),
+    };
+    _defaultScopeOwners.set(this, memo);
+  }
+  return memo.overridden;
 }
+
+/** @perf 600ns — PERMANENT */
+const _defaultScopeOwners = new WeakMap<
+  object,
+  { serial: number; method: unknown; overridden: boolean }
+>();
 
 export function isDefaultScopes(
   this: { defaultScopes?: DefaultScope[] },
