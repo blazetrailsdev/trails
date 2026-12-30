@@ -568,6 +568,82 @@ describe("collectBaseDescendants", () => {
       expect(readers(app, "post", SENT_AT)).toEqual([TWZ, TWZ]);
     });
 
+    test.each([
+      ["two blocks' names", `{ const l = Post.x; log(l); }\n{ const l = []; l.push(1); }`, ""],
+      [
+        "a cycle",
+        `const a = [];\nfunction f(l) { f(l); l.push(Post); }\nf(a);\na[0].x = [];`,
+        "Post",
+      ],
+      ["a curried function", `const f = (v) => (k) => { k.x = v; };\nf([])(Post);`, "Post"],
+      ["a chosen function", `const f = on ? (k) => { k.x = []; } : log;\nf(Post);`, "Post"],
+      ["a wrapped function", `const f = once((k) => { k.x = []; });\nf(Post);`, "Post"],
+      ["a function in options", `run({ of: Post, each: (k) => { k.x = []; } });`, "Post"],
+      ["a class property", `class H { constructor(public k) {} }\nnew H(Post).k.x = [];`, "Post"],
+      ["a held list", `class H { constructor(public l) {} }\nnew H(Post.x).l.pop();`, "Post, User"],
+      ["a typed one", `class H { constructor(public k: typeof Post) {} }\nh.k.x = [];`, "Post"],
+      ["a class value", `const H = class { constructor(k) { k.x = 1; } };\nnew H(Post);`, "Post"],
+      [
+        "an inherited constructor",
+        `class A { constructor(k) { k.x = 1; } }\nclass B extends A {}\nnew B(Post);`,
+        "Post",
+      ],
+      ["a generator", `function* g() { yield Post; }\nfor (const k of g()) k.x = [];`, "Post"],
+      ["a yield", `function* g() { yield Post.x; }\nfor (const l of g()) l.pop();`, "Post, User"],
+      ["a taken field", `class H { k: any = Post; f() { const { k } = this; k.x = []; } }`, "Post"],
+      ["a taken key", `const o: any = {};\no.k = Post;\nconst { k } = o;\nk.x = [];`, "Post"],
+      ["a reassigned key", `const o = { k: Post };\nlet m;\n({ k: m } = o);\nm.x = [];`, "Post"],
+      ["a chosen key", `const o: any = {};\no.k = Post;\nconst { [n]: m } = o;\nm.x = [];`, "Post"],
+      ["an own key", `const o = { k: Post }, { k } = o;\nk.x = [];\nclass B { k = User; }`, "Post"],
+      ["a computed key", `class H { f() { this[n] = Post; this.k.x = []; } }`, "Post"],
+      ["a listed key", `o.k = Post;\nfor (const k of Object.values(o)) k.x = [];`, "Post"],
+      ["a throw", `function t() { throw Post; }\ntry { t(); } catch (k) { k.x = []; }`, "Post"],
+      ["a private field", `class H { #k = Post; f() { this.#k.x = []; } }`, "Post"],
+      ["a setter", `class H { set k(v) { v.x = []; } }\nnew H().k = Post;`, "Post"],
+      ["a namespace", `namespace N { export const k = Post; }\nN.k.x = [];`, "Post"],
+      ["a tagged template", `function t(s, k) { k.x = []; }\nt\`\${Post}\`;`, "Post"],
+      ["an assigned default", `let k: any;\n({ k = Post } = {});\nk.x = [];`, "Post"],
+      ["an instance's class", `function f(k: C<InstanceType<typeof Post>>) { k.x = []; }`, "Post"],
+      ["an instance's constructor", `function f(r: Post) { r.constructor.x = []; }`, "Post"],
+      [
+        "a method two classes name",
+        `class A { f(k) { k.x = []; } }\nclass B { f(k) { log(k); } }\nnew A().f(Post);\nnew B().f(User);`,
+        "Post",
+      ],
+      ["a shared key", `const a = { m: Post }, b = { m: User };\na.m.x = [];\nlog(b.m);`, "Post"],
+      ["a shared field", `class A { k = Post; }\nclass B { k = User; }\nnew A().k.x = [];`, "Post"],
+      ["a copied object's key", `const a = { m: Post };\nconst b = { ...a };\nb.m.x = [];`, "Post"],
+      ["a parameter no write reaches", `function f(k, o) { k.x = []; }\nf(Post, User);`, "Post"],
+      ["a second loop", `for (const m of [Post]) m.x = [];\n[User].map(log);`, "Post"],
+      ["a string", `const s = JSON.stringify(Post.x);\nseen.push(s);`, ""],
+      ["a comparison", `const t = Post.x === other;\nseen.push(t);`, ""],
+      ["a copy", `const s = Array.from(Post.x);\ns.push("a");`, ""],
+      ["a copied set", `const s = [...new Set(Post.x)];\ns.push("a");`, ""],
+      ["a promise", `function f(k: typeof User): Promise<Post> { (k as any).x = []; }`, "User"],
+      ["records", `function f(k: typeof User, ps: Array<Post>) { k.x = []; }`, "User"],
+      ["records written through", `function f(ps: Array<Post>) { log(ps); User.x = []; }`, "User"],
+      ["a call beside the receiver", `const m: any = Post;\nlog(m, User);\nm.x = [];`, "Post"],
+      ["a condition", `(is(User) ? Post : Post).x = [];`, "Post"],
+      ["an alias's calls", `const f = (k) => { k.x = []; };\nconst g = f;\ng(Post);`, "Post"],
+      ["a filled list", `const a = [];\nfill(a, Post);\na[0].x = [];\nlog(User);`, "Post"],
+      ["a fill", `const g = (l) => l.push(Post), a = [];\ng(a);\na[0].x = [];`, "Post"],
+      ["a rest parameter", `function f(...ks) { for (const k of ks) k.x = []; }\nf(Post);`, "Post"],
+      ["a callback", `const f = (g) => g(Post);\nf((k) => { k.x = []; });\nlog(User);`, "Post"],
+      ["a taken method", `const { f } = { f(k) { k.x = []; } };\nf(Post);\nlog(User);`, "Post"],
+      ["a returned argument", `const id = (k) => k;\nid(Post).x = [];\nlog(User);`, "Post"],
+    ])("types only the columns %s can write as either time", (_, write, written) => {
+      const app = {
+        "app/models/application-record.ts": record(),
+        "app/models/post.ts": model("Post"),
+        "app/models/user.ts": model("User"),
+        "config/initializers/time.ts": `import { Post } from "../../app/models/post.js";\nimport { User } from "../../app/models/user.js";\n${write.replace(/\bx\b/g, list)}\n`,
+      };
+      for (const name of ["Post", "User"]) {
+        const type = written.includes(name) ? `${TWZ} | ${TIME}` : TWZ;
+        expect(readers(app, name.toLowerCase(), SENT_AT)).toEqual([type, type]);
+      }
+    });
+
     test("types a column as either time after a write to Base in another file", () => {
       const app = {
         "app/models/application-record.ts": record(),

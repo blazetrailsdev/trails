@@ -10,6 +10,8 @@ import {
   TopLevel,
   TseUtil,
   xmlNameEscape,
+  type BroadcastLogger,
+  type Logger,
   type SafeBuffer,
   IsolatedExecutionState,
 } from "@blazetrails/activesupport";
@@ -113,9 +115,9 @@ export class Base {
   declare static _routes: unknown;
   declare static _isRoutes: boolean;
   declare _routes: unknown;
-  declare static logger: unknown;
+  declare static logger: Logger | BroadcastLogger | null;
   declare static isLogger: boolean;
-  declare logger: unknown;
+  declare logger: Logger | BroadcastLogger | null;
   declare static removeHiddenFieldAutocomplete: boolean;
   declare removeHiddenFieldAutocomplete: boolean;
   declare static tseTrimMode: string;
