@@ -42,7 +42,8 @@ type CollectionLocals<
 
 type RenderCollectionOptions<P extends string, A extends string = DeriveLocalName<P>> = {
   partial: P;
-  collection: readonly unknown[] | PromiseLike<readonly unknown[]> | null | undefined;
+  collection:
+    readonly unknown[] | PromiseLike<readonly unknown[]> | { isLoaded: boolean } | null | undefined;
   as?: A;
   spacerTemplate?: string;
 } & (P extends keyof TemplateRegistry

@@ -354,7 +354,7 @@ function handlePrintVirtualized(args: string[]): void {
     constantTable,
     fileName,
     text,
-    { isModelClass },
+    isModelClass,
     superKeys,
     inheritedStateMachines,
     modelRegistry,

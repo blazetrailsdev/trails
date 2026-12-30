@@ -51,14 +51,14 @@ export function associationTargetsOf(
   constantTable: ConstantTableRows | undefined,
   filePath: string,
   source: string,
-  options: WalkOptions,
+  isModelClass: WalkOptions["isModelClass"],
   modelKeys: { has(key: string): boolean },
   inheritedStateMachines: ReadonlyMap<string, InheritedStateMachines> | undefined,
   modelRegistry: ReadonlySet<string>,
   defaultModels?: ReadonlySet<string>,
 ): Map<string, string> {
   using retained = ts.tsParser().createSourceFile(filePath, source);
-  const classes = walk(retained.sourceFile, options);
+  const classes = walk(retained.sourceFile, { isModelClass });
   if (constantTable === undefined) {
     return selfNamedTargets(classes, filePath, modelRegistry, defaultModels);
   }
@@ -119,7 +119,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         constantTable,
         filePath,
         source,
-        { isModelClass },
+        isModelClass,
         modelKeys,
         inheritedStateMachines,
         modelRegistry,
