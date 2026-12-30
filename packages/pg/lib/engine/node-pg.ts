@@ -215,11 +215,15 @@ export function _clientConfig(connParams: Record<string, unknown>, whichhost = 0
   const seconds = (value: unknown): number | undefined =>
     value == null ? undefined : Number(value) * 1000;
   const sslmode = connParams.sslmode as string | undefined;
+  const sni =
+    String(connParams.sslsni ?? "1") === "1" && !/^[0-9.]*$/.test(ch.host) && !ch.host.includes(":")
+      ? { servername: ch.host }
+      : {};
   let ssl: pg.ClientConfig["ssl"];
   if (sslmode === "disable") ssl = false;
   else if (sslmode === "require" || (sslmode == null && connParams.requiressl != null)) {
-    ssl = { rejectUnauthorized: false };
-  } else if (sslmode === "verify-ca" || sslmode === "verify-full") ssl = true;
+    ssl = { rejectUnauthorized: false, ...sni };
+  } else if (sslmode === "verify-ca" || sslmode === "verify-full") ssl = { ...sni };
   return {
     user: connParams.user as string | undefined,
     database: connParams.dbname as string | undefined,

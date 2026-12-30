@@ -1,3 +1,4 @@
+import { createServer, type AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
 
 describe("PG.connect", () => {
@@ -135,5 +136,47 @@ describe("PG::Connection frozen", () => {
     await expect(c.execPrepared("a", [])).rejects.toThrow(FrozenError);
     await expect(c.finish()).rejects.toThrow(FrozenError);
     expect(c.isFinished()).toBeFalsy();
+  });
+});
+
+describe("PG::Connection TLS server name", () => {
+  async function clientHello(options: Record<string, unknown>): Promise<string> {
+    const { PG } = await import("../lib/index.js");
+    let hello = "";
+    const server = createServer((socket) => {
+      socket.on("error", () => {});
+      socket.once("data", () => {
+        socket.write("S");
+        socket.once("data", (data) => {
+          hello = data.toString("latin1");
+          socket.destroy();
+        });
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      await expect(
+        PG.connect({ hostaddr: "127.0.0.1", port, user: "u", dbname: "d", ...options }),
+      ).rejects.toThrow(PG.ConnectionBad);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+    expect(hello).not.toBe("");
+    return hello;
+  }
+
+  it.each(["require", "verify-full"])(
+    "sends the host name, not the resolved address, with sslmode=%s",
+    async (sslmode) => {
+      expect(await clientHello({ host: "db.example.test", sslmode })).toContain("db.example.test");
+    },
+  );
+
+  it("sends none for an IP address or sslsni=0", async () => {
+    expect(await clientHello({ host: "127.0.0.1", sslmode: "require" })).not.toContain("127.0.0.1");
+    expect(
+      await clientHello({ host: "db.example.test", sslmode: "require", sslsni: "0" }),
+    ).not.toContain("db.example.test");
   });
 });
