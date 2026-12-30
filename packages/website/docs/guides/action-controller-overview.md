@@ -78,8 +78,9 @@ export class CommentsController extends ApplicationController {
 }
 ```
 
-`redirectTo` returns a promise; return or `await` it so the redirect is part of
-the action's result. See [Trails Idioms](./idioms.md) for why so much of the
+`redirectTo` returns a promise when it has to wait, as it does here to store the
+notice in the session. Return or `await` it so the redirect is part of the
+action's result. See [Trails Idioms](./idioms.md) for why so much of the
 request cycle is async.
 
 ## Parameters
