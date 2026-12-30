@@ -50,7 +50,7 @@ export class ClassMethods {
   ): ConfiguredJob<T> {
     return new (
       ActiveJob as unknown as {
-        ConfiguredJob: new (jobClass: unknown, options: SetOptions) => ConfiguredJob<T>;
+        ConfiguredJob: new (jobClass: { prototype: T }, options: SetOptions) => ConfiguredJob<T>;
       }
     ).ConfiguredJob(this, options);
   }

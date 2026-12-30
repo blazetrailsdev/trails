@@ -1229,7 +1229,7 @@ describe("block (a marked `&block`)", () => {
       (a: number, b: number, c: number, ...args: number[]) => [a, b, c, ...args],
     ];
     fns.forEach((fn, arity) => {
-      const blk = block(fn);
+      const blk = block<(...args: number[]) => number[]>(fn);
       expect(blk.length).toBe(arity);
       expect(blk(1, 2, 3, 4)).toEqual([1, 2, 3, 4]);
       expect(rbBlockGivenP(blk)).toBe(true);

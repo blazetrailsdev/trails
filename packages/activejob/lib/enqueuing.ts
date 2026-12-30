@@ -1,5 +1,5 @@
 import { classAttribute, Concern, extend } from "@blazetrails/activesupport";
-import { type Block, type block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { type block, rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { toF } from "@blazetrails/ruby-compat/numeric";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -26,7 +26,7 @@ export interface EnqueuingJob {
   enqueue(options?: Record<string, unknown>): Promise<unknown>;
 }
 
-type PerformLaterBlock<T> = ReturnType<typeof block<(job: T) => unknown>> | Block<unknown>;
+type PerformLaterBlock<T> = ReturnType<typeof block<(job: T) => unknown>>;
 
 type WithBlock<A extends unknown[], B, Given extends unknown[] = []> = A extends []
   ? [...Given, B]

@@ -32,7 +32,9 @@ export type Block<T> = ((key: string) => T) & { readonly [BLOCK]: true };
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby's `&` block-pass, whose `rb_block_given_p` (`vendor/ruby/v3.3.11/eval.c:866`) TypeScript has no equivalent of.
  */
-export function block<T>(fn: (key: string) => T): Block<T>;
+export function block<T, K = string>(
+  fn: (key: K) => T,
+): ((key: K) => T) & { readonly [BLOCK]: true };
 /** @noRailsEquivalent PERMANENT — Ruby's `&` block-pass, whose `rb_block_given_p` (`vendor/ruby/v3.3.11/eval.c:866`) TypeScript has no equivalent of. */
 export function block<T>(fn: (key: string, oldValue: T, newValue: T) => T): ConflictBlock<T>;
 /** @noRailsEquivalent PERMANENT — Ruby's `&` block-pass, whose `rb_block_given_p` (`vendor/ruby/v3.3.11/eval.c:866`) TypeScript has no equivalent of; a block yielded something other than a key. */

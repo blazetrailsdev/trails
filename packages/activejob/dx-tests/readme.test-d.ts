@@ -1,4 +1,4 @@
-import { Base } from "@blazetrails/activejob";
+import { Base, ConfiguredJob } from "@blazetrails/activejob";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -11,6 +11,16 @@ class GuestsCleanupJob extends Base {
 
   async perform(...guests: string[]): Promise<number> {
     return guests.length;
+  }
+}
+
+class SweepJob extends Base {
+  perform(): void {}
+}
+
+class TallyJob extends Base {
+  perform(name: string, ...counts: number[]): number {
+    return name.length + counts.length;
   }
 }
 
@@ -82,6 +92,40 @@ describe("performLater", () => {
       block(() => null),
     );
     void InvitationJob.performLater(
+      "a",
+      block((job) => {
+        expectTypeOf(job).toEqualTypeOf<InvitationJob>();
+      }),
+    );
+    void SweepJob.performLater(block((job: SweepJob) => job.enqueueError));
+    void SweepJob.performLater(block(() => null));
+    void TallyJob.performLater(
+      "a",
+      block((job: TallyJob) => job.enqueueError),
+    );
+    void TallyJob.performLater(
+      "a",
+      1,
+      2,
+      block((job: TallyJob) => job.enqueueError),
+    );
+    void SweepJob.performLater(
+      // @ts-expect-error perform takes no arguments
+      "a",
+      block(() => null),
+    );
+    void TallyJob.performLater(
+      // @ts-expect-error perform takes numbers after the name
+      "a",
+      "b",
+      block(() => null),
+    );
+    void InvitationJob.performLater(
+      // @ts-expect-error the block is yielded the job
+      "a",
+      block((job: string) => job.length),
+    );
+    void InvitationJob.performLater(
       // @ts-expect-error the block is yielded the job
       "a",
       block((job: number) => job),
@@ -89,14 +133,22 @@ describe("performLater", () => {
   });
 });
 
+describe("ConfiguredJob", () => {
+  it("takes its arguments from the class it is constructed with", () => {
+    void new ConfiguredJob(InvitationJob, { queue: "low" }).performLater("a");
+    // @ts-expect-error perform requires a guest
+    void new ConfiguredJob(InvitationJob, { queue: "low" }).performLater();
+  });
+});
+
 describe("performNow", () => {
-  it("answers what perform does", () => {
-    expectTypeOf(GuestsCleanupJob.performNow("a")).toEqualTypeOf<Promise<number>>();
+  it("answers what perform does, the exception a handler rescued, or false where a callback halted", () => {
+    expectTypeOf(GuestsCleanupJob.performNow("a")).toEqualTypeOf<Promise<number | Error | false>>();
     expectTypeOf(GuestsCleanupJob.performNow(new GuestsCleanupJob("a"))).toEqualTypeOf<
-      Promise<number>
+      Promise<number | Error | false>
     >();
     expectTypeOf(InvitationJob.set({ queue: "low" }).performNow("a")).toEqualTypeOf<
-      Promise<string>
+      Promise<string | Error | false>
     >();
   });
 

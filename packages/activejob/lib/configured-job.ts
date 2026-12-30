@@ -14,15 +14,16 @@ export class ConfiguredJob<T extends Pick<Execution, "perform"> = Execution> {
   private _options: Record<string, unknown>;
   private _jobClass: ConfiguredJobClass;
 
-  constructor(jobClass: unknown, options: Record<string, unknown> = {}) {
+  constructor(jobClass: { prototype: T }, options: Record<string, unknown> = {}) {
     this._options = options;
-    this._jobClass = jobClass as ConfiguredJobClass;
+    this._jobClass = jobClass as typeof jobClass & ConfiguredJobClass;
   }
 
-  async performNow(...args: Parameters<T["perform"]>): Promise<Awaited<ReturnType<T["perform"]>>> {
-    return (await new this._jobClass(...args).set(this._options).performNow()) as Awaited<
-      ReturnType<T["perform"]>
-    >;
+  async performNow(
+    ...args: Parameters<T["perform"]>
+  ): Promise<Awaited<ReturnType<T["perform"]>> | Error | false> {
+    return (await new this._jobClass(...args).set(this._options).performNow()) as
+      Awaited<ReturnType<T["perform"]>> | Error | false;
   }
 
   async performLater(

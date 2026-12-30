@@ -27,9 +27,9 @@ export class ClassMethods {
   static async performNow<T extends Pick<Execution, "perform">>(
     this: ExecutionClass & { prototype: T },
     ...args: Parameters<T["perform"]> | [job: NoInfer<T>]
-  ): Promise<Awaited<ReturnType<T["perform"]>>> {
+  ): Promise<Awaited<ReturnType<T["perform"]>> | Error | false> {
     return (this.jobOrInstantiate(...args) as ExecutionJob).performNow() as Promise<
-      Awaited<ReturnType<T["perform"]>>
+      Awaited<ReturnType<T["perform"]>> | Error | false
     >;
   }
 
