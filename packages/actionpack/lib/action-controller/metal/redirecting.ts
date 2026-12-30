@@ -72,7 +72,7 @@ export interface RedirectingHost {
   redirectTo(
     options: RedirectToOptions,
     responseOptionsAndFlash?: RedirectToResponseOptionsAndFlash<string>,
-  ): Promise<number>;
+  ): number | Promise<number>;
   urlFor(options: unknown): string;
 }
 
@@ -111,7 +111,7 @@ export function redirectTo(
   this: RedirectToHost,
   options: RedirectToOptions = {},
   responseOptions: RedirectToResponseOptions = {},
-): Promise<number> {
+): number | Promise<number> {
   if (options == null || (options as unknown) === false) {
     throw new ActionControllerError("Cannot redirect to nil!");
   }
@@ -130,7 +130,7 @@ export function redirectTo(
   });
   const assigned = this.setResponseBody("");
   if (assigned instanceof Promise) return assigned.then(() => (this.status = proposedStatus));
-  return Promise.resolve((this.status = proposedStatus));
+  return (this.status = proposedStatus);
 }
 
 export function redirectBack(
@@ -140,7 +140,7 @@ export function redirectBack(
     allowOtherHost = this._allowOtherHost(),
     ...args
   }: { fallbackLocation: RedirectToOptions; allowOtherHost?: boolean } & Record<string, unknown>,
-): Promise<number> {
+): number | Promise<number> {
   return this.redirectBackOrTo(fallbackLocation, { allowOtherHost, ...args });
 }
 
@@ -151,7 +151,7 @@ export function redirectBackOrTo(
     allowOtherHost = this._allowOtherHost(),
     ...options
   }: { allowOtherHost?: boolean } & Record<string, unknown> = {},
-): Promise<number> {
+): number | Promise<number> {
   if (
     this.request.referer != null &&
     (allowOtherHost || this._urlHostAllowed(this.request.referer))

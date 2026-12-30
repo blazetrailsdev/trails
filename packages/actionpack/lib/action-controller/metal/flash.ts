@@ -27,7 +27,7 @@ export function redirectTo<FlashType extends string = never>(
   this: { constructor: unknown; flash: Promise<FlashHash> },
   options: RedirectToOptions = {},
   responseOptionsAndFlash: RedirectToResponseOptionsAndFlash<FlashType> = {},
-): Promise<number> {
+): number | Promise<number> {
   const assignments: ((flash: FlashHash) => unknown)[] = [];
   for (const flashType of (this.constructor as FlashClassHost)._flashTypes) {
     const type = (responseOptionsAndFlash as Record<string, unknown>)[flashType];
@@ -46,10 +46,12 @@ export function redirectTo<FlashType extends string = never>(
   if (assignments.length > 0) {
     return this.flash.then((flash) => {
       for (const assign of assignments) assign(flash);
-      return rbCallSuper(this, redirectTo, options, responseOptionsAndFlash) as Promise<number>;
+      return rbCallSuper(this, redirectTo, options, responseOptionsAndFlash) as
+        number | Promise<number>;
     });
   }
-  return rbCallSuper(this, redirectTo, options, responseOptionsAndFlash) as Promise<number>;
+  return rbCallSuper(this, redirectTo, options, responseOptionsAndFlash) as
+    number | Promise<number>;
 }
 
 export function addFlashTypes(this: FlashClassHost, ...types: string[]): void {

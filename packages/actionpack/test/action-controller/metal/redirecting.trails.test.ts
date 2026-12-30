@@ -45,7 +45,7 @@ describe("Redirecting#redirect_to types", () => {
       await controller.redirectTo("/posts", { status: "see_another" });
       // @ts-expect-error a flash type the controller did not name
       await controller.redirectTo("/posts", { warning: "Careful" });
-      expectTypeOf(controller.redirectTo).returns.toEqualTypeOf<Promise<number>>();
+      expectTypeOf(controller.redirectTo).returns.toEqualTypeOf<number | Promise<number>>();
       const flash = controller as unknown as { redirectTo: typeof flashRedirectTo; flash: never };
       // @ts-expect-error a misspelled response option on Flash#redirect_to itself
       await flash.redirectTo("/posts", { statsu: "see_other" });

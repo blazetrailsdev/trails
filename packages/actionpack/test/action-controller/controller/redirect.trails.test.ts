@@ -87,7 +87,7 @@ describe("redirect_to a request parameter that starts with a colon", () => {
 });
 
 class UnawaitedRedirectController extends Base {
-  redirected?: Promise<number>;
+  redirected?: number | Promise<number>;
   performedOnReturn?: boolean;
   defaultRender = vi.fn();
 
@@ -125,7 +125,7 @@ describe("an action that does not await redirect_to", () => {
       expect(controller.defaultRender).not.toHaveBeenCalled();
       expect(controller.response.status).toBe(status);
       expect(controller.response.location).toBe(location);
-      expect(await controller.redirected).toBe(status);
+      expect(controller.redirected).toBe(status);
     }
   });
 

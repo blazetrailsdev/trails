@@ -67,7 +67,7 @@ interface ControllerInstance extends Omit<ControllerHost, "cookies"> {
   inertiaConditionalGetVariant(): unknown;
   validateFullPageRedirectStatusBang(responseOptions: RedirectOptions): void;
   captureInertiaSessionOptions(options: RedirectOptions): void | Promise<void>;
-  convertRedirectToLocationResponseBang(): Promise<void>;
+  convertRedirectToLocationResponseBang(): void | Promise<void>;
 }
 
 interface ControllerClassHost extends Omit<typeof ActionController.Base, "prototype"> {
@@ -166,19 +166,22 @@ export const Controller = {
     this: ControllerInstance,
     options: unknown = {},
     responseOptions: RedirectOptions = {},
-  ): Promise<unknown> {
+  ): unknown {
     const fullPage = responseOptions.inertia?.fullPage;
     if (fullPage) this.validateFullPageRedirectStatusBang(responseOptions);
     const captured = this.captureInertiaSessionOptions(responseOptions);
-    const redirected = (
-      captured instanceof Promise
-        ? captured.then(() => rbCallSuper(this, Controller.redirectTo, options, responseOptions))
-        : rbCallSuper(this, Controller.redirectTo, options, responseOptions)
-    ) as Promise<unknown>;
-    return redirected.then(async (result) => {
-      if (fullPage && this.request.isInertia()) await this.convertRedirectToLocationResponseBang();
-      return result;
-    });
+    const redirect = (): unknown => {
+      const result = rbCallSuper(this, Controller.redirectTo, options, responseOptions);
+      const tap = (result: unknown): unknown => {
+        if (fullPage && this.request.isInertia()) {
+          const converted = this.convertRedirectToLocationResponseBang();
+          if (converted instanceof Promise) return converted.then(() => result);
+        }
+        return result;
+      };
+      return result instanceof Promise ? result.then(tap) : tap(result);
+    };
+    return captured instanceof Promise ? captured.then(redirect) : redirect();
   },
 
   inertiaMeta(this: ControllerInstance): MetaTagBuilder {
@@ -310,6 +313,7 @@ export const Controller = {
   ): void | Promise<void> {
     const inertia = options.inertia;
     if (!rtest(inertia)) return;
+    if (!rtest(inertia.errors) && !inertia.clearHistory && !inertia.preserveFragment) return;
 
     return (async () => {
       const inertiaErrors = inertia.errors;
@@ -351,10 +355,10 @@ export const Controller = {
   },
 
   /** @internal */
-  async convertRedirectToLocationResponseBang(this: ControllerInstance): Promise<void> {
+  convertRedirectToLocationResponseBang(this: ControllerInstance): void | Promise<void> {
     this.headers.set("X-Inertia-Location", this.headers.delete("Location") as string);
     this.status = 409;
-    await this.setResponseBody("");
+    return this.setResponseBody("");
   },
 };
 
