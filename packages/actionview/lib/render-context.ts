@@ -27,7 +27,13 @@ type CollectionAutoKeysFor<A extends string> = string extends A
   ? never
   : A | `${A}_counter` | `${A}_iteration`;
 type NamedLocalsExcept<T, Excluded> = {
-  [K in keyof T as string extends K ? never : Exclude<K, Excluded>]: T[K];
+  [
+    K in keyof T as string extends K
+      ? [T[K]] extends [undefined]
+        ? never
+        : K
+      : Exclude<K, Excluded>
+  ]: T[K];
 };
 type CollectionLocals<
   P extends keyof TemplateRegistry,

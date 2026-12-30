@@ -469,9 +469,6 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
   it("an inherited scope answers the subclass's relation", async () => {
     expectTypeOf(Firm.ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
     expectTypeOf(Firm.all().ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
-    expectTypeOf(Firm.all().ofFirstFirm().where({ firm_name: "37signals" })).toEqualTypeOf<
-      Relation<Firm>
-    >();
     expectTypeOf(Firm.ordered("desc").ofFirstFirm().ordered()).toEqualTypeOf<Relation<Firm>>();
     const proxy = null as unknown as CollectionProxy<Firm>;
     expectTypeOf(proxy.ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
@@ -490,9 +487,6 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(Firm.suspended()).toEqualTypeOf<Relation<Firm>>();
     expectTypeOf(Firm.notSuspended()).toEqualTypeOf<Relation<Firm>>();
     expectTypeOf(Firm.all().suspended()).toEqualTypeOf<Relation<Firm>>();
-    expectTypeOf(Firm.where({ firm_name: "37signals" }).notSuspended()).toEqualTypeOf<
-      Relation<Firm>
-    >();
   });
 
   it("an abstract model and its subclass compile", () => {

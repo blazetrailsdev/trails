@@ -30,7 +30,9 @@ const FILES: Record<string, string> = {
   "app/views/tags/_tag.html.tse":
     '<%# locals: (tag:, wide: false) %><%! types: { tag: import("../../models/tag.ts").Tag; wide?: boolean } !%><%= tag.name %><%= tag.nope %>',
   "app/views/tags/_opt.html.tse": "<%# locals: (opt:, tag:, wide: false) %><%= opt %>",
+  "app/views/tags/_rest.html.tse": "<%# locals: (opt:, **rest) %><%= opt %>",
   "app/views/tags/strict.html.tse": [
+    '<%= render({ partial: "tags/rest", collection: [1], locals: { opt: 1, zip: 1 } }) %>',
     '<%= render({ partial: "tags/opt", collection: [1], locals: { tag: 2, wide: true } }) %>',
     '<%= render({ partial: "tags/opt", collection: [1], as: "tag", locals: { opt: 2 } }) %>',
     '<%= render({ partial: "tags/opt", collection: [1], locals: { wide: true } }) %>',
