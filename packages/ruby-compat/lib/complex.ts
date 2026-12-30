@@ -111,8 +111,7 @@ export class Complex extends rbCNumeric {
    * `f_complex_polar_real` (`:645`).
    * @noRailsEquivalent PERMANENT */
   static polar(x: unknown, y: unknown = 0): Complex {
-    x = Complex.rect(x).real;
-    y = Complex.rect(y).real;
+    ({ real: x, imaginary: y } = Complex.rect(x, y));
     if (fZeroP(x) || fZeroP(y)) return new Complex(x, rbDbl2num(0));
     if (rbFloatTypeP(y)) {
       if (y.valueOf() === Math.PI) return new Complex(numericMul(x, -1), rbDbl2num(0));
