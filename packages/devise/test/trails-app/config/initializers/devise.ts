@@ -1,4 +1,6 @@
 import { hours, include, onLoad } from "@blazetrails/activesupport";
+import "@blazetrails/omniauth-facebook";
+import "@blazetrails/omniauth-openid";
 import { Trails } from "@blazetrails/trailties";
 import { Devise } from "@blazetrails/devise";
 import "@blazetrails/devise/orm/active-record";
@@ -25,6 +27,13 @@ Devise.setup((config) => {
 
   config.pepper =
     "d142367154e5beacca404b1a6a4f8bc52c6fdcfa3ccc3cf8eb49f3458a688ee6ac3b9fae488432a3bfca863b8a90008368a9f3a3dfbe5a962e64b6ab8f3a3a1a";
+
+  config.omniauth("facebook", "APP_ID", "APP_SECRET", { scope: "email,offline_access" });
+  config.omniauth("openid");
+  config.omniauth("openid", {
+    name: "google",
+    identifier: "https://www.google.com/accounts/o8/id",
+  });
 
   onLoad("devise_failure_app", function (this: object) {
     include(this, LazyLoadTestModule);

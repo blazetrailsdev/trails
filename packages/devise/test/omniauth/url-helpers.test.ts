@@ -44,37 +44,31 @@ describe("OmniAuthRoutesTest", () => {
     }
   }
 
-  // BLOCKED: devise-test-app-initializer-omniauth-providers
-  it.skip("should alias omniauth_callback to mapped user auth_callback", () => {
+  it("should alias omniauth_callback to mapped user auth_callback", () => {
     assertPath("omniauth_callback_path", "facebook");
   });
 
-  // BLOCKED: devise-test-app-initializer-omniauth-providers
-  it.skip("should alias omniauth_authorize to mapped user auth_authorize", () => {
+  it("should alias omniauth_authorize to mapped user auth_authorize", () => {
     assertPath("omniauth_authorize_path", "facebook", false);
   });
 
-  // BLOCKED: devise-test-app-initializer-omniauth-providers
-  it.skip("should generate authorization path", () => {
+  it("should generate authorization path", () => {
     expect(send("omniauth_authorize_path", "user", "facebook")).toMatch("/users/auth/facebook");
 
     expect(() => send("omniauth_authorize_path", "user", "github")).toThrow(NoMethodError);
   });
 
-  // BLOCKED: devise-test-app-initializer-omniauth-providers
-  it.skip("should generate authorization path for named open_id omniauth", () => {
+  it("should generate authorization path for named open_id omniauth", () => {
     expect(send("omniauth_authorize_path", "user", "google")).toMatch("/users/auth/google");
   });
 
-  // BLOCKED: devise-test-app-initializer-omniauth-providers
-  it.skip("should generate authorization path with params", () => {
+  it("should generate authorization path with params", () => {
     expect(
       send("omniauth_authorize_path", "user", "openid", { openid_url: "http://yahoo.com" }),
     ).toMatch("/users/auth/openid?openid_url=http%3A%2F%2Fyahoo.com");
   });
 
-  // BLOCKED: devise-test-app-initializer-omniauth-providers
-  it.skip('should not add a "?" if no param was sent', () => {
+  it('should not add a "?" if no param was sent', () => {
     expect(send("omniauth_authorize_path", "user", "openid")).toEqual("/users/auth/openid");
   });
 });
