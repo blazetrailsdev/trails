@@ -449,12 +449,17 @@ Trails.application.configure(function () {
 exports[`AppGeneratorTest > snapshots emitted TypeScript sources > global-setup.ts 1`] = `
 "import { Base } from "@blazetrails/activerecord";
 import { buildViews } from "@blazetrails/trails-tsc";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import type {} from "@blazetrails/vite-trails";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 
 export async function setup(): Promise<void> {
   if (env.TRAILS_ENV == null) setEnv("TRAILS_ENV", "test");
   await import("../config/environment.ts");
   await buildViews();
+  // Build the Vite test assets once, so no two test workers build them at the same time.
+  const vite = TopLevel.ViteAssets?.instance();
+  if (vite?.config().autoBuild && !(await vite.isDevServerRunning())) await vite.builder().build();
   await import("@blazetrails/trailties/testing/maintain-test-schema");
 }
 

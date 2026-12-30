@@ -888,4 +888,4 @@ proto.htmlDumpDefaultPath = pageDumpHelper.htmlDumpDefaultPath;
 spliceMethodMissing(proto);
 include(IntegrationTest, urlForMod.UrlFor);
 
-runLoadHooks("action_dispatch_integration_test", IntegrationTest);
+await runLoadHooks("action_dispatch_integration_test", IntegrationTest);
