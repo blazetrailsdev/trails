@@ -6,6 +6,7 @@ import {
   readSkipListWrites,
   SKIP_LIST,
   staticClass,
+  unwrapped,
   WRITES_SKIP_LIST,
   writtenIn,
 } from "./walker.js";
@@ -15,6 +16,7 @@ import {
   importsOf,
   isImported,
   namespaceOf,
+  ownerOf,
   type Link,
   type Linked,
 } from "./module-links.js";
@@ -95,15 +97,8 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
         }
       } else if (specifier !== null) exports.set(clause.name.text, [specifier, STAR]);
     } else if (typescript.isExportAssignment(statement) && statement.isExportEquals !== true) {
-      let value = statement.expression;
-      while (
-        typescript.isParenthesizedExpression(value) ||
-        typescript.isAsExpression(value) ||
-        typescript.isSatisfiesExpression(value) ||
-        typescript.isNonNullExpression(value)
-      ) {
-        value = value.expression;
-      }
+      const read = () => unwrapped(statement.expression as never) as unknown as ts.Node;
+      const value = ast.withTypeScript(typescript, read);
       exports.set("default", typescript.isIdentifier(value) ? value.text : "default");
     } else if (
       typescript.isClassDeclaration(statement) &&
@@ -316,9 +311,12 @@ export function collectImportedBaseDescendants(
     if (source && !seen.has(bound)) return modelKey(source, seen.add(bound));
     const root = isThis ? undefined : nodesIn(receiver).find(ast.isIdentifier);
     const local = root && bindingOf(root);
-    const isLocal = local && !/^(Class|Module)D/.test(ast.SyntaxKind[local.parent.kind]);
-    const isAwaited = local && boundTo(local)?.kind === ast.SyntaxKind.AwaitExpression;
-    if (isLocal && !(isAwaited && root !== receiver)) return undefined;
+    if (local && !/^(Class|Module)D/.test(ast.SyntaxKind[local.parent.kind])) {
+      const { type } = ownerOf(local) as Partial<ast.VariableDeclaration>;
+      const isMember = taken || local.parent.kind === ast.SyntaxKind.BindingElement;
+      if (!name || !isMember || type?.getText() === "any" || isImported(name)) return undefined;
+      return names.get(`#${name.text}`);
+    }
     const [first, second] = text.split(".");
     return names.get(parentOf(fileName, second ? [first, second] : [first]) ?? "");
   };

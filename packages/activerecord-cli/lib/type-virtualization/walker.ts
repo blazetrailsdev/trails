@@ -6,6 +6,7 @@ import {
   holderOf,
   importedNodes,
   isImported,
+  ownerOf,
   usersOf,
   type Link,
 } from "./module-links.js";
@@ -721,8 +722,7 @@ function heldKey(node: ts.Node | undefined): string | undefined {
   const known = keys.get(node);
   if (known !== undefined) return known;
   const bound = bindingOf(node);
-  let owner: ts.Node | undefined = bound?.parent;
-  while (owner && /^(Binding|ObjectB|ArrayB)/.test(ts.SyntaxKind[owner.kind])) owner = owner.parent;
+  const owner = bound && ownerOf(bound);
   const isVariable = owner?.kind === ts.SyntaxKind.VariableDeclaration;
   const isBlockScoped =
     isVariable &&
@@ -785,8 +785,12 @@ function isChangedLater(
         if (!isAny && !rest && [...aliases].some(isPassed)) aliases.add(heldKey(param));
         if (isAny || [...held].some(isPassed)) hold(param);
       });
-      const isTaken = node.kind === ts.SyntaxKind.BindingElement && held.has(lastName(node));
-      if (isTaken && !(node as ts.BindingElement).propertyName) hold(name!);
+      const isShorthand = node.kind === ts.SyntaxKind.ShorthandPropertyAssignment;
+      const isTaken = isShorthand
+        ? isWritten(node.parent)
+        : node.kind === ts.SyntaxKind.BindingElement;
+      if (isTaken && held.has(lastName(node)) && !(node as ts.BindingElement).propertyName)
+        hold(name!);
       if (ts.isClassDeclaration(node) || ts.isSourceFile(node) || !isHeld(node)) continue;
       if (name && !ts.isPropertyAccessExpression(node)) hold(name);
       if (ts.isBinaryExpression(node) && isWritten(node.left)) hold(node.left);

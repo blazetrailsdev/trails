@@ -98,6 +98,13 @@ export function boundTo(name: ts.Identifier): ts.Expression | undefined {
 }
 
 /** @noRailsEquivalent PERMANENT */
+export function ownerOf(name: ts.Node): ts.Node {
+  let owner = name.parent;
+  while (/^(Binding|ObjectB|ArrayB)/.test(ts.SyntaxKind[owner.kind])) owner = owner.parent;
+  return owner;
+}
+
+/** @noRailsEquivalent PERMANENT */
 export function namespaceOf(name: ts.Node): ts.Identifier | ts.StringLiteral | undefined {
   let holder = holderOf(name);
   for (const seen = new Set<ts.Node>(); holder && ts.isIdentifier(holder);) {
