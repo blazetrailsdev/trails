@@ -30,7 +30,7 @@ export interface StructInstance {
 
 const RSTRUCT = Symbol("RSTRUCT");
 
-/** `id_members` (`vendor/ruby/v3.3.11/struct.c:32`), the list `num_members` reads. */
+/** `id_members` (`vendor/ruby/v3.3.11/struct.c:35`), the list `num_members` reads. */
 const MEMBERS = Symbol("__members__");
 
 const structClasses = new WeakSet<object>();
