@@ -22,7 +22,6 @@ export interface ApplicationRecord extends Pick<
 }
 
 export class ApplicationRecord extends Base {
-  declare static devise: (...modules: (string | Record<string, unknown>)[]) => void;
   declare static otpSecretLength: number;
   declare static otpAllowedDrift: number;
   declare static generateOtpSecret: (otpSecretLength?: number) => string;

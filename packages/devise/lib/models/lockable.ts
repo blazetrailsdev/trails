@@ -1,5 +1,11 @@
 import type { Base } from "@blazetrails/activerecord";
-import { Concern, delegate, extend, type Duration } from "@blazetrails/activesupport";
+import {
+  Concern,
+  delegate,
+  extend,
+  type Duration,
+  type Included,
+} from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
@@ -7,6 +13,8 @@ import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 import "../hooks/lockable.js";
+
+type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Overridden =
   | "isValidForAuthentication"
@@ -276,3 +284,39 @@ delegate.call(Lockable.prototype, "isLockStrategyEnabled", "isUnlockStrategyEnab
 });
 
 Devise.Models!.Lockable = Lockable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface Lockable extends Omit<
+        Included<import("./lockable.js").Lockable>,
+        | "isValidForAuthentication"
+        | "isActiveForAuthentication"
+        | "inactiveMessage"
+        | "unauthenticatedMessage"
+      > {
+        isValidForAuthentication(block?: () => unknown): unknown;
+        isActiveForAuthentication(): unknown;
+        inactiveMessage(): string | Promise<string>;
+        unauthenticatedMessage(): string | Promise<string>;
+      }
+
+      namespace Lockable {
+        interface ClassMethods extends Pick<
+          LockableClass,
+          | "maximumAttempts"
+          | "lockStrategy"
+          | "unlockStrategy"
+          | "unlockIn"
+          | "unlockKeys"
+          | "lastAttemptWarning"
+          | "isUnlockStrategyEnabled"
+          | "isLockStrategyEnabled"
+        > {
+          sendUnlockInstructions<T>(this: ModelClass<T>, attributes?: unknown): Promise<T>;
+          unlockAccessByToken<T>(this: ModelClass<T>, unlockToken: string | false): Promise<T>;
+        }
+      }
+    }
+  }
+}

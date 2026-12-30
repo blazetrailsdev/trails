@@ -7,6 +7,7 @@ import {
   isPresent,
   withIndifferentAccess,
   type Duration,
+  type Included,
 } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
@@ -15,6 +16,8 @@ import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
+
+type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Attributes = Record<string, unknown>;
 type Callback = (callback: string, options: { if: string; on?: string }) => void;
@@ -417,3 +420,38 @@ Concern.included.call(Confirmable, null, function (this: ConfirmableClass) {
 });
 
 Devise.Models!.Confirmable = Confirmable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface Confirmable extends Omit<
+        Included<import("./confirmable.js").Confirmable>,
+        | "isActiveForAuthentication"
+        | "inactiveMessage"
+        | "sendOnCreateConfirmationInstructions"
+        | "isConfirmationRequired"
+        | "afterConfirmation"
+      > {
+        isActiveForAuthentication(): unknown;
+        inactiveMessage(): string | Promise<string>;
+        sendOnCreateConfirmationInstructions(): Promise<void>;
+        isConfirmationRequired(): boolean;
+        afterConfirmation(): void | Promise<void>;
+      }
+
+      namespace Confirmable {
+        interface ClassMethods extends Pick<
+          ConfirmableClass,
+          "allowUnconfirmedAccessFor" | "confirmationKeys" | "reconfirmable" | "confirmWithin"
+        > {
+          sendConfirmationInstructions<T>(this: ModelClass<T>, attributes?: unknown): Promise<T>;
+          confirmByToken<T>(this: ModelClass<T>, confirmationToken: string | null): Promise<T>;
+          findByUnconfirmedEmailWithErrors<T>(
+            this: ModelClass<T>,
+            attributes?: unknown,
+          ): Promise<T>;
+        }
+      }
+    }
+  }
+}

@@ -1,5 +1,11 @@
 import type { Base } from "@blazetrails/activerecord";
-import { Concern, extend, presence, type Duration } from "@blazetrails/activesupport";
+import {
+  Concern,
+  extend,
+  presence,
+  type Duration,
+  type Included,
+} from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
@@ -10,6 +16,8 @@ import "../modules.js";
 import "../strategies/rememberable.js";
 import "../hooks/rememberable.js";
 import "../hooks/forgetable.js";
+
+type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Overridden =
   | "isValidForAuthentication"
@@ -177,3 +185,30 @@ extend(Rememberable, Concern);
 Object.defineProperty(Rememberable, "ClassMethods", { value: ClassMethods });
 
 Devise.Models!.Rememberable = Rememberable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface Rememberable
+        extends
+          Omit<Included<import("./rememberable.js").Rememberable>, "afterRemembered">,
+          Pick<import("./rememberable.js").Rememberable, "rememberMe"> {
+        afterRemembered(): void | Promise<void>;
+      }
+
+      namespace Rememberable {
+        interface ClassMethods extends Pick<
+          RememberableClass,
+          | "rememberFor"
+          | "extendRememberPeriod"
+          | "rememberableOptions"
+          | "expireAllRememberMeOnSignOut"
+          | "rememberToken"
+        > {
+          serializeIntoCookie(record: Base): unknown[];
+          serializeFromCookie<T>(this: ModelClass<T>, ...args: unknown[]): Promise<T | null>;
+        }
+      }
+    }
+  }
+}

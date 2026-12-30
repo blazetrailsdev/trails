@@ -1,10 +1,12 @@
 import type { Base } from "@blazetrails/activerecord";
-import { Concern, extend, isBlank, isPresent } from "@blazetrails/activesupport";
+import { Concern, extend, isBlank, isPresent, type Included } from "@blazetrails/activesupport";
 import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 import "../strategies/database-authenticatable.js";
+
+type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Params = Record<string, unknown> | Map<string, unknown>;
 
@@ -224,3 +226,36 @@ Concern.included.call(DatabaseAuthenticatable, null, function (this: DatabaseAut
 });
 
 Devise.Models!.DatabaseAuthenticatable = DatabaseAuthenticatable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface DatabaseAuthenticatable
+        extends
+          Omit<
+            Included<import("./database-authenticatable.js").DatabaseAuthenticatable>,
+            "updateWithoutPassword" | "afterDatabaseAuthentication" | "passwordDigest"
+          >,
+          Pick<
+            import("./database-authenticatable.js").DatabaseAuthenticatable,
+            "currentPassword" | "password" | "passwordConfirmation"
+          > {
+        updateWithoutPassword(params: Params): Promise<unknown>;
+        afterDatabaseAuthentication(): void | Promise<void>;
+        passwordDigest(password: string): string;
+      }
+
+      namespace DatabaseAuthenticatable {
+        interface ClassMethods extends Pick<
+          DatabaseAuthenticatableClass,
+          "pepper" | "stretches" | "sendEmailChangedNotification" | "sendPasswordChangeNotification"
+        > {
+          findForDatabaseAuthentication<T>(
+            this: ModelClass<T>,
+            conditions: Params,
+          ): Promise<T | null>;
+        }
+      }
+    }
+  }
+}

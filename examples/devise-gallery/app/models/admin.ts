@@ -3,7 +3,6 @@ import type { Range } from "@blazetrails/ruby-compat/range";
 import { ApplicationRecord } from "./application-record.ts";
 
 export class Admin extends ApplicationRecord {
-  declare static devise: (...modules: string[]) => void;
   declare static expireAfter: Duration;
   declare static expirePasswordAfter: Duration;
   declare static maximumAttempts: number;

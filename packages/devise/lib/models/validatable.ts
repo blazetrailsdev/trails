@@ -95,3 +95,18 @@ export class Validatable {
 }
 
 Devise.Models!.Validatable = Validatable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface Validatable {
+        isPasswordRequired(): boolean;
+        isEmailRequired(): boolean;
+      }
+
+      namespace Validatable {
+        type ClassMethods = Pick<ValidatableClass, "emailRegexp" | "passwordLength">;
+      }
+    }
+  }
+}

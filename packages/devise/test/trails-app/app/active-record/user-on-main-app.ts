@@ -1,13 +1,11 @@
 import { Base } from "@blazetrails/activerecord";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import type { DeviseModel } from "../../../orm/active-record.js";
+import type { UserColumns } from "../../../orm/active-record.js";
 import { SharedUserWithoutOmniauth } from "../../lib/shared-user-without-omniauth.js";
 import { Shim } from "./shim.js";
 
-export interface UserOnMainApp extends DeviseModel {
-  username: string | null;
-}
+export interface UserOnMainApp extends SharedUserWithoutOmniauth, UserColumns {}
 
 export class UserOnMainApp extends Base {
   static {

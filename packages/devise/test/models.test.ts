@@ -19,7 +19,6 @@ interface Validator {
 
 type DeviseClass = typeof Base & {
   deviseModules: string[];
-  devise(...modules: (string | Record<string, unknown>)[]): void;
 };
 
 describe("ActiveRecordTest", () => {

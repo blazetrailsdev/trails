@@ -1,11 +1,9 @@
+import type { Devise } from "@blazetrails/devise";
 import { ApplicationRecord } from "./application-record.ts";
 
+export interface User extends Devise.Models.Confirmable, Devise.Models.Lockable {}
+
 export class User extends ApplicationRecord {
-  declare static devise: (...modules: string[]) => void;
-
-  declare skipConfirmationBang: () => void;
-  declare lockAccessBang: () => Promise<boolean>;
-
   static {
     this.devise(
       "databaseAuthenticatable",

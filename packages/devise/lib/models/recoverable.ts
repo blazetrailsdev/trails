@@ -1,5 +1,11 @@
 import type { Base } from "@blazetrails/activerecord";
-import { Concern, extend, isPresent, type Duration } from "@blazetrails/activesupport";
+import {
+  Concern,
+  extend,
+  isPresent,
+  type Duration,
+  type Included,
+} from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
@@ -7,6 +13,8 @@ import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
+
+type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Attributes = Record<string, unknown>;
 
@@ -210,3 +218,25 @@ Concern.included.call(Recoverable, null, function (this: RecoverableClass) {
 });
 
 Devise.Models!.Recoverable = Recoverable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      type Recoverable = Included<import("./recoverable.js").Recoverable>;
+
+      namespace Recoverable {
+        interface ClassMethods extends Pick<
+          RecoverableClass,
+          "resetPasswordKeys" | "resetPasswordWithin" | "signInAfterResetPassword"
+        > {
+          withResetPasswordToken<T>(this: ModelClass<T>, token: string): Promise<T | null>;
+          sendResetPasswordInstructions<T>(this: ModelClass<T>, attributes?: unknown): Promise<T>;
+          resetPasswordByToken<T>(
+            this: ModelClass<T>,
+            attributes?: Attributes | Map<string, unknown>,
+          ): Promise<T>;
+        }
+      }
+    }
+  }
+}

@@ -16,8 +16,6 @@ export interface ApplicationRecord extends Pick<
 }
 
 export class ApplicationRecord extends Base {
-  declare static devise: (...modules: string[]) => void;
-
   static {
     constSet(TopLevel, "ApplicationRecord", this);
     this.primaryAbstractClass();

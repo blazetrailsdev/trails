@@ -8,6 +8,7 @@ import {
   kernelArray,
   Tryable,
   withIndifferentAccess,
+  type Included,
 } from "@blazetrails/activesupport";
 import { toH } from "@blazetrails/ruby-compat/array";
 import { merge } from "@blazetrails/ruby-compat/hash";
@@ -18,6 +19,8 @@ import "../models.js";
 import "../hooks/activatable.js";
 import "../hooks/csrf-cleaner.js";
 import type { ParameterFilter } from "../parameter-filter.js";
+
+type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Options = Record<string, unknown>;
 type Attributes = HashWithIndifferentAccess<unknown>;
@@ -298,3 +301,72 @@ Concern.included.call(Authenticatable, null, function (this: AuthenticatableClas
 });
 
 Devise.Models!.Authenticatable = Authenticatable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface Authenticatable extends Omit<
+        Included<import("./authenticatable.js").Authenticatable>,
+        | "isValidForAuthentication"
+        | "isActiveForAuthentication"
+        | "inactiveMessage"
+        | "unauthenticatedMessage"
+        | "sendDeviseNotification"
+        | "serializableHash"
+        | "inspect"
+      > {
+        isValidForAuthentication(block?: () => unknown): unknown;
+        isActiveForAuthentication(): unknown;
+        inactiveMessage(): string | Promise<string>;
+        unauthenticatedMessage(): string | Promise<string>;
+        sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
+      }
+
+      namespace Authenticatable {
+        interface ClassMethods extends Pick<
+          AuthenticatableClass,
+          | "deviseModules"
+          | "authenticationKeys"
+          | "requestKeys"
+          | "stripWhitespaceKeys"
+          | "caseInsensitiveKeys"
+          | "httpAuthenticatable"
+          | "paramsAuthenticatable"
+          | "skipSessionStorage"
+          | "httpAuthenticationKey"
+          | "deviseParameterFilter"
+        > {
+          serializeIntoSession(record: Base): unknown[];
+          serializeFromSession<T>(
+            this: ModelClass<T>,
+            key: unknown,
+            salt: unknown,
+          ): Promise<T | null>;
+          isParamsAuthenticatable(strategy: string): boolean;
+          isHttpAuthenticatable(strategy: string): boolean;
+          findForAuthentication<T>(
+            this: ModelClass<T>,
+            taintedConditions: Conditions,
+          ): Promise<T | null>;
+          findFirstByAuthConditions<T>(
+            this: ModelClass<T>,
+            taintedConditions: Conditions,
+            opts?: Options,
+          ): Promise<T | null>;
+          findOrInitializeWithErrorBy<T>(
+            this: ModelClass<T>,
+            attribute: string,
+            value: unknown,
+            error?: string,
+          ): Promise<T>;
+          findOrInitializeWithErrors<T>(
+            this: ModelClass<T>,
+            requiredAttributes: string[],
+            attributes: unknown,
+            error?: string,
+          ): Promise<T>;
+        }
+      }
+    }
+  }
+}
