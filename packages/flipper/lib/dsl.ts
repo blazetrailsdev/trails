@@ -2,7 +2,13 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Map } from "@blazetrails/ruby-compat/concurrent/map";
 import { keys } from "@blazetrails/ruby-compat/hash";
 import type { Extended } from "@blazetrails/ruby-compat/include";
-import { rbObjAsString, TopLevel } from "@blazetrails/ruby-compat/object";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import {
+  nameErrMesgReceiver,
+  rbObjAsString,
+  rbObjRespondTo,
+  TopLevel,
+} from "@blazetrails/ruby-compat/object";
 import type { Adapter, AdapterSource } from "./adapter.js";
 import { Memoizable } from "./adapters/memoizable.js";
 import { InvalidConfigurationValue } from "./errors.js";
@@ -37,6 +43,11 @@ export class DSL {
   private _instanceOwner?: InstanceOwner;
 
   set memoize(value: boolean) {
+    if (!rbObjRespondTo(this.adapter, "memoize=")) {
+      throw new NoMethodError(
+        `undefined method 'memoize=' for ${nameErrMesgReceiver(this.adapter)}`,
+      );
+    }
     (this.adapter as Memoizable).memoize = value;
   }
 

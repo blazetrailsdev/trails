@@ -33,6 +33,12 @@ event when the block settles.
 Upstream's `inspect` reads the state and the enabled gates from the adapter. That
 read is async here and `inspect` is not, so it shows the name and the adapter only.
 
+## `Feature#expression` reads the adapter once
+
+Upstream calls `expression_value` twice, as the condition and as the argument to
+`Expression.build`. An `await` separates the two calls here, so a disable between
+them would hand `build` a `nil`, which raises. The port reads the value once.
+
 ## Features under evaluation follow the async call chain (`FeatureEnabled`)
 
 Upstream keeps the set that breaks a cycle of `FeatureEnabled` expressions on

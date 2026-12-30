@@ -1,5 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { SimpleDelegator } from "@blazetrails/ruby-compat/delegate";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { describe, expect, it } from "vitest";
 import type { DSL as FlipperDSL, InstanceOwner } from "../../lib/dsl.js";
@@ -55,7 +56,11 @@ describe("DSL", () => {
   it("wraps the adapter in Memoizable unless memoize is false", () => {
     const memory = buildMemoryAdapter();
     expect(Flipper.new(memory).adapter).toBeInstanceOf(Memoizable);
-    expect(Flipper.new(memory, { memoize: false }).adapter).toBe(memory);
+    const plain = Flipper.new(memory, { memoize: false });
+    expect(plain.adapter).toBe(memory);
+    expect(() => (plain.memoize = true)).toThrow(
+      new NoMethodError("undefined method 'memoize=' for an instance of Flipper::Adapters::Memory"),
+    );
     const dsl = buildFlipper(memory);
     dsl.memoize = true;
     expect(dsl.isMemoizing()).toBe(true);
