@@ -306,8 +306,8 @@ builds `worker/index.ts` as one `dist/worker.js` and the `.wasm` files it
 imports, and
 `target: "serverless-lambda"` builds `serverless/lambda.ts` as
 `dist/handler.mjs` and its chunks. Nothing but Node's built-ins is external.
-The bundle's `.trails/boot.generated.js` mounts the application's file list
-(`mountApplication`) over the `fs` adapter, so `find_root` and the manifest
+The bundle's `.trails/boot.generated.js` and `config/application` import the module that
+mounts the application's file list (`mountApplication`) over the `fs` adapter, so `find_root` and the manifest
 digest get their answers without the files, and each package's
 `import.meta.dirname` names a directory of its own. Those helpers and the
 fetch-to-Rack bridge are `@blazetrails/vite-plugin-trails/runtime`, which

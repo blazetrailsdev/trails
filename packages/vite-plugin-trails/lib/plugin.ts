@@ -54,6 +54,7 @@ const FACADE = "virtual:trails/facade:";
 const BOOT_FILE = "/.trails/boot.generated.js";
 const INSTALL_FILE = "/.trails/autoload/install.generated.js";
 const RACKUP_FILE = /^\/config\.[jt]s$/;
+const APPLICATION_FILE = /^\/config\/application\.[jt]s$/;
 const ENVIRONMENT_FILE = /^\/config\/environment\.[jt]s$/;
 const EXTERNAL = "trails-external:";
 const EXTERNAL_IMPORT = /(["'])[./]*trails-external:(.+?)\1/g;
@@ -688,6 +689,9 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       const path = file.slice(root.length);
       if (isOneBundle && path === BOOT_FILE) {
         return { code: `import "${FILES}";${code}\nimport "${TEMPLATES}";\n`, map: null };
+      }
+      if (isOneBundle && APPLICATION_FILE.test(path)) {
+        return { code: `import "${FILES}";${code}`, map: null };
       }
       if (file === entry && RACKUP_FILE.test(path)) {
         return { code: `${code}\nexport { Config as Server };`, map: null };

@@ -493,10 +493,14 @@ if (${target === "serverless-lambda"}) {
 }
 process.exit();`;
         await writeFile(join(bare, "requests.js"), script);
-        const { stdout } = await promisify(execFile)(process.execPath, ["requests.js"], {
-          cwd: bare,
-          env,
-        });
+        const { stdout } = await promisify(execFile)(
+          process.execPath,
+          [join(bare, "requests.js")],
+          {
+            cwd: target === "serverless-lambda" ? tmpdir() : bare,
+            env,
+          },
+        );
         expect(stdout.match(/^served .*$/gm)).toEqual([
           ...Array<string>(11).fill("served 200 true"),
           "served 404 true",
