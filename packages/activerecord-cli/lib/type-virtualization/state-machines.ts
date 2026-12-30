@@ -20,8 +20,8 @@ export interface InheritedStateMachines {
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
 }
 
-/** @noRailsEquivalent PERMANENT */
 type SkipListKeys = "skipTimeZoneConversionForAttributes" | "mutatesInheritedList";
+/** @noRailsEquivalent PERMANENT */
 export type SkippingAncestor = Pick<ClassInfo, "name" | SkipListKeys>;
 
 /** @noRailsEquivalent PERMANENT */
