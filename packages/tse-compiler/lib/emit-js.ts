@@ -141,7 +141,12 @@ export const FUNCTION_BLOCK_RE = /(?:=>|\bfunction\b[^{]*)\s*\{\s*$/;
 const REGEX_PRECEDING_KEYWORD_RE =
   /(?:^|[^\w$])(?:return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/;
 
-function codeMask(code: string, comments: boolean[] = []): boolean[] {
+function codeMask(
+  code: string,
+  comments: boolean[] = [],
+  literals = new Map<number, number>(),
+): boolean[] {
+  const starts: number[] = [];
   const mask = new Array<boolean>(code.length).fill(false);
   const templateDepths: number[] = [];
   let inTemplate = false;
@@ -156,6 +161,7 @@ function codeMask(code: string, comments: boolean[] = []): boolean[] {
         i += 2;
       } else if (ch === "`") {
         inTemplate = false;
+        literals.set(i, starts.pop()!);
         prev = "`";
         i++;
       } else if (ch === "$" && next === "{") {
@@ -167,6 +173,7 @@ function codeMask(code: string, comments: boolean[] = []): boolean[] {
         i++;
       }
     } else if (ch === "`") {
+      starts.push(i);
       inTemplate = true;
       i++;
     } else if (ch === "}" && templateDepths[templateDepths.length - 1] === depth) {
@@ -419,9 +426,9 @@ const CONTINUES_BEFORE_RE = /^(?:[*/%&|^=<>?:,.()[\]{}`]|\+(?!\+)|-(?!-)|!=|in\b
 
 function maskedCode(value: string, mask: boolean[], comments: boolean[]): string {
   const masked = (ch: string, i: number): string => {
-    if (mask[i] || ch === "\n") return mask[i] || comments[i] ? ch : "_";
+    if (mask[i] || ch === "\n") return mask[i] || comments[i] ? ch : "§";
     if (comments[i]) return " ";
-    return ch === "{" && value[i - 1] === "$" ? "," : "_";
+    return ch === "{" && value[i - 1] === "$" ? "," : "§";
   };
   return value.split("").map(masked).join("");
 }
@@ -445,7 +452,8 @@ function statementEnds(value: string, mask: boolean[], comments: boolean[]): num
     const before = code.slice(0, i).trimEnd();
     const after = text.slice(i).trimStart();
     if (after === "" || before.endsWith(";")) continue;
-    if (CONTINUES_AFTER_RE.test(before) || CONTINUES_BEFORE_RE.test(after)) continue;
+    const isTyped = before.endsWith(">") && typeArgumentsStart(before, before.length - 1) !== null;
+    if ((!isTyped && CONTINUES_AFTER_RE.test(before)) || CONTINUES_BEFORE_RE.test(after)) continue;
     ends.push(i);
   }
   return ends;
@@ -529,9 +537,8 @@ function splitBlocks(node: TseNode): TseNode[] {
   if (node.kind === "text") return [node];
   if (node.kind !== "code") return splitBlockExpr(node);
   const { value } = node;
-  const mask = codeMask(value);
+  const { mask, closed, opened, code } = scanned(value);
   const text = withoutComments(value);
-  const closed = closedBrackets(value, mask);
   const cuts = [0];
   const cut = (at: number): void => {
     if (text.slice(cuts[cuts.length - 1], at).trim() !== "" && text.slice(at).trim() !== "") {
@@ -543,7 +550,9 @@ function splitBlocks(node: TseNode): TseNode[] {
     const ch = value[i];
     const close = closed.get(i);
     if (/[([{]/.test(ch)) {
-      const isBlock = ch === "{" && BLOCK_OPEN_RE.test(text.slice(0, i));
+      const isBlock =
+        ch === "{" &&
+        (BLOCK_OPEN_RE.test(text.slice(0, i)) || opensFunction(code, opened, i) === "async");
       if (close !== undefined) {
         i = close;
         if (isBlock && STATEMENT_AFTER_BRACE_RE.test(text.slice(close + 1))) cut(close + 1);
@@ -618,10 +627,13 @@ function typeArgumentsStart(text: string, close: number): number | null {
   for (let i = close; i >= 0; i--) {
     if (/[;&|]/.test(text[i]) && text[i] === text[i - 1]) return null;
     if (text[i] === ">" && text[i - 1] !== "=") depth++;
-    if (text[i] === "<" && --depth === 0) return /[\w$]/.test(text[i - 1] ?? "") ? i : null;
+    if (text[i] === "<" && --depth === 0) return /[\w$]\s*$/.test(text.slice(0, i)) ? i : null;
   }
   return null;
 }
+
+const CLASS_HEAD_RE =
+  /(?<![\w$.])class(?![\w$]|\s*[:,=])(?:[^;{}]|(?<=(?:[(<,:&|=]|extends)\s*)\{[^{}]*\})*$/;
 
 function opensFunction(
   code: string,
@@ -629,7 +641,7 @@ function opensFunction(
   brace: number,
 ): "sync" | "async" | null {
   const head = code.slice(0, brace).trimEnd();
-  if (/=>$|(?<![\w$.])class(?![\w$]|\s*[:,=])[^;{}]*$/.test(head)) return "sync";
+  if (head.endsWith("=>") || CLASS_HEAD_RE.test(head)) return "sync";
   let close = head.length - 1;
   if (head[close] !== ")") {
     for (; close >= 0 && !/[;=?]/.test(head[close]); close--) {
@@ -642,27 +654,38 @@ function opensFunction(
     close = head.slice(0, close).trimEnd().length - 1;
   }
   let name = head.slice(0, opened.get(close) ?? 0).trimEnd();
-  if (name.endsWith(">")) name = name.slice(0, typeArgumentsStart(name, name.length - 1) ?? 0);
+  if (name.endsWith(">"))
+    name = name.slice(0, typeArgumentsStart(name, name.length - 1) ?? 0).trimEnd();
   if (/(?<![\w$.])function\s*\*?\s*[\w$]*$/.test(name)) return "sync";
-  if (code.slice(head.length, brace).includes("\n") || !/[\w$\]]$/.test(name)) return null;
-  if (CONTROL_RE.test(name) || /(?<![\w$.])case\s[^;:{}]*$/.test(name)) return null;
-  return /(?<![\w$.])async\s*\*?\s*(?:[\w$]+|\[[^\]]*\])$/.test(name) ? "async" : "sync";
+  if (!/[\w$\]§]$/.test(name)) return null;
+  let outer = name.length - 1;
+  while (outer >= 0 && (opened.has(outer) || !/[([{]/.test(name[outer]))) {
+    outer = (opened.get(outer) ?? outer) - 1;
+  }
+  const isMember = name[outer] === "{" && !BLOCK_OPEN_RE.test(name.slice(0, outer));
+  const isStatement = CONTROL_RE.test(name) || /(?<![\w$.])case\s[^;:{}]*$/.test(name);
+  if (!isMember && (isStatement || code.slice(head.length, brace).includes("\n"))) return null;
+  return /(?<![\w$.])async\s*\*?\s*(?:#?[\w$]+|§+|\[[^\]]*\])$/.test(name) ? "async" : "sync";
 }
 
 function openFunctions(value: string): { depth: number; awaits: boolean }[] {
   const open = openBraces(value);
-  const comments: boolean[] = [];
-  const mask = codeMask(value, comments);
-  const code = maskedCode(value, mask, comments);
-  const opened = openings(closedBrackets(value, mask));
+  const { opened, code } = scanned(value);
   return open.flatMap((index, i) => {
     const kind = opensFunction(code, opened, index);
     return kind === null ? [] : [{ depth: open.length - 1 - i, awaits: kind === "async" }];
   });
 }
 
-function openings(closed: Map<number, number>): Map<number, number> {
-  return new Map([...closed].map(([open, close]) => [close, open]));
+function scanned(value: string) {
+  const comments: boolean[] = [];
+  const literals = new Map<number, number>();
+  const mask = codeMask(value, comments, literals);
+  const closed = closedBrackets(value, mask);
+  for (const [close, open] of literals) closed.set(open, close);
+  const opened = new Map([...closed].map(([open, close]) => [close, open]));
+  const code = maskedCode(value, mask, comments);
+  return { mask, comments, closed, opened, code };
 }
 
 function withoutAwait(value: string): string {
@@ -710,25 +733,28 @@ function callee(text: string, opened: Map<number, number>, paren: number): Calle
       if (types === null) return null;
       drop(types);
     }
-    const group = /[)\]]$/.test(head) ? opened.get(head.length - 1) : undefined;
+    const group = opened.get(head.length - 1);
     if (group !== undefined) {
-      const isCall = head.endsWith(")");
+      const [isCall, isIndex] = [head.endsWith(")"), head.endsWith("]")];
       const before = text.slice(0, group).trimEnd();
       const takesTypes = before.endsWith(">") && typeArgumentsStart(before, before.length - 1);
-      const follows = /(?:[\w$)\]]!?|\?\.)$/.test(before) || typeof takesTypes === "number";
+      const follows = /(?:[\w$)\]§]!?|\?\.)$/.test(before) || typeof takesTypes === "number";
+      const object = isIndex && before.endsWith("}") ? opened.get(before.length - 1) : undefined;
+      const indexes = object !== undefined && !BLOCK_OPEN_RE.test(text.slice(0, object));
       head = text.slice(0, group);
+      if (isCall && CONTROL_RE.test(before)) return null;
       const isHeader = CONTROL_RE.test(before.slice(0, opened.get(before.length - 1) ?? 0));
-      if (follows && !isHeader && !NOT_CALLEE_RE.test(before)) {
+      if ((follows || indexes) && !isHeader && !NOT_CALLEE_RE.test(before)) {
         head = before;
         constructed ||= isCall;
         continue;
       }
     } else {
-      const word = /[\w$]+$/.exec(head);
+      const word = /[\w$§]+$/.exec(head);
       if (word === null || NOT_CALLEE_RE.test(head)) return null;
       head = head.slice(0, word.index);
     }
-    const dot = /([?!]?)\.\s*$/.exec(head);
+    const dot = /(?<!\.)([?!]?)\.\s*$/.exec(head);
     if (dot === null) break;
     optional ||= dot[1] === "?";
     drop(dot.index);
@@ -747,11 +773,7 @@ interface BlockCalls {
 }
 
 function blockCalls(value: string): BlockCalls {
-  const comments: boolean[] = [];
-  const mask = codeMask(value, comments);
-  const closed = closedBrackets(value, mask);
-  const opened = openings(closed);
-  const code = maskedCode(value, mask, comments);
+  const { mask, closed, opened, code } = scanned(value);
   const calls: BlockCalls = {
     callees: new Map(),
     readers: new Set(),
@@ -819,15 +841,14 @@ function inParameters(value: string, nodes: TseNode[], index: number): boolean {
 }
 
 function separatorAfter(leading: string): string {
-  const text = withoutComments(leading).trimEnd();
-  const opened = openings(closedBrackets(leading, codeMask(leading)));
+  const { code, opened } = scanned(leading);
+  const text = code.trimEnd();
   const isHeader = CONTROL_RE.test(text.slice(0, opened.get(text.length - 1) ?? 0));
   return isHeader || /(?<![\w$.])(?:else|do)$/.test(text) ? "" : SEPARATOR;
 }
 
 function statementEnd(value: string, start: number): number | null {
-  const comments: boolean[] = [];
-  const mask = codeMask(value, comments);
+  const { mask, comments } = scanned(value);
   const rest = value.slice(start);
   const [found] = statementEnds(rest, mask.slice(start), comments.slice(start));
   let end = start + (found ?? rest.length);
@@ -840,11 +861,7 @@ function statementEnd(value: string, start: number): number | null {
 }
 
 function assignedAnswers(value: string): [value: string, isOpen: boolean] {
-  const comments: boolean[] = [];
-  const mask = codeMask(value, comments);
-  const code = maskedCode(value, mask, comments);
-  const closed = closedBrackets(value, mask);
-  const opened = openings(closed);
+  const { mask, closed, opened, code } = scanned(value);
   const chars = [...value.split(""), ""];
   let isOpen = false;
   for (let i = 0; i < value.length; i++) {
@@ -861,7 +878,8 @@ function assignedAnswers(value: string): [value: string, isOpen: boolean] {
   return [chars.join(""), isOpen];
 }
 
-const SETTLES_RE = /^\s*!?\s*(?:\?\s*)?\.\s*(?:then|catch|finally)\s*(?:<[^()]*>\s*)?\(/;
+const SETTLES_RE =
+  /^\s*!?\s*(?:\??\.\s*(?:then|catch|finally)|(?:\?\.\s*)?\[\s*(["'`])(?:then|catch|finally)\1\s*\])\s*(?:<[^;]*?>\s*)?\(/;
 
 interface Bracket {
   before: string;
@@ -921,7 +939,7 @@ function* stepsOf(
     const starts = new Set([...(calls?.callees.values() ?? [])].map(({ start }) => start));
     let chained: [at: number, code: string] | null = null;
     let answered: number | null = null;
-    let settles: Bracket | null = null;
+    let settles: [at: number, bracket: Bracket] | null = null;
     const [open, close] =
       awaits === "thenable"
         ? [OPEN_THENABLE_CALL, CLOSE_THENABLE_CALL]
@@ -939,7 +957,8 @@ function* stepsOf(
         const bracket = brackets.pop();
         const after = text.slice(i + 1);
         out += `${bracket?.before ?? ""}${value[i]}`;
-        if (bracket?.block === "awaited" && SETTLES_RE.test(after)) settles = bracket;
+        const settled = bracket?.block === "awaited" ? SETTLES_RE.exec(after) : null;
+        if (settled !== null) settles = [i + settled[0].length, bracket!];
         else out += bracket?.after ?? "";
         const chain = /^\s*!?\s*(?=(\.|[[(]))/.exec(after);
         if (bracket?.optional && settles === null && chain !== null) {
@@ -950,8 +969,8 @@ function* stepsOf(
       }
       out += value[i];
       if (!mask[i] || !/[([{]/.test(value[i])) continue;
-      if (settles !== null && value[i] === "(") {
-        brackets.push(settles);
+      if (settles?.[0] === i) {
+        brackets.push(settles[1]);
         settles = null;
         continue;
       }
