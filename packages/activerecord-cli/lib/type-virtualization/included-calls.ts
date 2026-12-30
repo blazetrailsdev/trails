@@ -60,12 +60,11 @@ function qualifiedType(type: ts.TypeNode, fileName: string): string {
   let text = type.getText();
   if (sourceFile.fileName === fileName) return text;
   const imports = importsOf(sourceFile);
-  if (/\bimport\(\s*["'`]\./.test(text)) return "unknown";
+  if (/\bimport\(/.test(text)) return "unknown";
   const names = namesIn(nodesIn(type)).reverse();
-  const { TypeParameter, ImportType } = ts.SyntaxKind;
-  const own = names.filter(({ parent }) => parent.kind === TypeParameter).map(({ text }) => text);
+  const own = names.filter(({ parent }) => parent.kind === ts.SyntaxKind.TypeParameter);
   for (const name of names) {
-    if (isBinding(name) || own.includes(name.text) || name.parent.kind === ImportType) continue;
+    if (isBinding(name) || own.some(({ text }) => text === name.text)) continue;
     const [declared] = declarationsOf({ sourceFile, name: name.text });
     if (!declared && !imports.has(name.text)) continue;
     const { modifiers } = (declared ?? {}) as Partial<ts.ClassDeclaration>;

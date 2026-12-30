@@ -19,9 +19,8 @@ type Renames = [from: string, to: string][];
 /** @noRailsEquivalent PERMANENT */
 export const importsOf = bySource((sourceFile) => {
   const imports = new Map<string, readonly [specifier: string, exported?: string]>();
-  for (const { moduleSpecifier, importClause } of sourceFile.statements.filter(
-    ts.isImportDeclaration,
-  )) {
+  const declarations = sourceFile.statements.filter(ts.isImportDeclaration);
+  for (const { moduleSpecifier, importClause } of declarations) {
     const { name, namedBindings: named } = importClause ?? {};
     const specifier = moduleSpecifier.getText().slice(1, -1);
     if (name) imports.set(name.text, [specifier, "default"]);
@@ -151,8 +150,7 @@ export function importedNodes(start: ts.Node, link: Link, renamed: Renames): ts.
   const linked = new Set(unitAt(start));
   const callers = new Set(linked);
   const follow = (unit: Unit, isUp: boolean): void => {
-    if (isUp && !callers.has(unit)) linked.delete(unit);
-    if (isUp) callers.add(unit);
+    if (isUp && !callers.has(unit) && callers.add(unit)) linked.delete(unit);
     linked.add(unit);
   };
   for (const unit of linked) {

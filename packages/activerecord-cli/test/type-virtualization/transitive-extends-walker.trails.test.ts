@@ -433,6 +433,8 @@ describe("collectBaseDescendants", () => {
       ["imported attributes", `import { attrs } from "./f.js";\nObject.assign(Post, attrs);`],
       ["returned attributes", `import { get } from "./f.js";\nObject.assign(Post, get());`],
       ["typed attributes", `import type { A } from "./f.js";\n(a: A) => Object.assign(Post, a);`],
+      ["a rest parameter", `function f(...ls: any[]) { ls[0].push("a"); }\nf(Post.x);`],
+      ["a field", `function f(l: any) { store.l = l; store.l.push("a"); }\nf(Post.x);`],
       ["cast attributes", `import { attrs } from "./f.js";\nObject.assign<any, any>(Post, attrs);`],
       ["an assigning function", `import { clear } from "./f.js";\nclear(Post);\nlog(User);`],
       ["an assigning this", `import { empty } from "./f.js";\nempty.call(Post);\nlog(User);`],
@@ -511,17 +513,17 @@ describe("collectBaseDescendants", () => {
       const app = models("\n  static x = LIST;\n", "\n  static x = LIST;\n");
       for (const file of ["post", "user"] as const)
         app[`app/models/${file}.ts`] += `import { LIST } from "../../config/lists.js";\n`;
-      const lists = { "config/lists.ts": `export const LIST = ["sent_at"];\n` };
-      expect(readers({ ...app, ...lists }, "post", SENT_AT)).toEqual([TIME, TIME]);
-      const time = { "config/time.ts": both + x("User.x.pop();\n") };
-      expect(readers({ ...app, ...lists, ...time }, "post", SENT_AT)).toEqual(either);
+      const files = { ...app, "config/lists.ts": `export const LIST = ["sent_at"];\n` };
+      expect(readers(files, "post", SENT_AT)).toEqual([TIME, TIME]);
+      Object.assign(files, { "config/time.ts": both + x("User.x.pop();\n") });
+      expect(readers(files, "post", SENT_AT)).toEqual(either);
     });
 
     test.each([
       ["defineModule", "base", "defineModule({\n  [included](base) {\n", "},\n});"],
       ["Concern", "this", "{};\nextend(Accessable, Concern).included(null, function () {\n", "});"],
     ])("types what a concern's included hook declares with %s", (_, base, open, close) => {
-      const params = `user: User, at: Local, by: By[], m: users.User, d: D, o: Opt, cb: (User: User) => void, i: import("../user.js").User, p: import("pkg").User, g: <User>(a: User) => User, n = 1, ...rest: Local[]`;
+      const params = `user: User, at: Local, by: By[], m: users.User, d: D, o: Opt, cb: (User: User) => void, i: import("pkg").User.Id, g: <User>(a: User) => User, n = 1, ...rest: Local[]`;
       const app = {
         ...models("\n  static {\n    include(this, Accessable);\n  }\n"),
         "app/models/post/ordered.ts": `export const Ordered = defineModule({\n  [included](base: typeof Base): void {\n    base.scope("ordered", function () { return this; });\n  },\n});\n`,
@@ -538,7 +540,7 @@ describe("collectBaseDescendants", () => {
       const [user, by] = ['import("./user.js")', 'import("./post/accessable.js")'];
       expect(find(/declare static by: \((.*)\) =>/)).toEqual(
         twice(
-          `user: ${user}.User, at: unknown, by: ${by}.By[], m: ${user}.User, d: ${user}.default, o: ${by}.default, cb: (User: ${user}.User) => void, i: unknown, p: import("pkg").User, g: <User>(a: User) => User, n?: number, ...rest: unknown[]`,
+          `user: ${user}.User, at: unknown, by: ${by}.By[], m: ${user}.User, d: ${user}.default, o: ${by}.default, cb: (User: ${user}.User) => void, i: unknown, g: <User>(a: User) => User, n?: number, ...rest: unknown[]`,
         ),
       );
     });

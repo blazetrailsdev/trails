@@ -700,7 +700,8 @@ function isChangedLater(
   const isHeld = (source: ts.Node): boolean =>
     nodesIn(source).some((node) => {
       if (node !== list && !(ts.isIdentifier(node) && held.has(node.text))) return false;
-      return !(node === list || aliases.has(lastName(node))) || !isRead(node) || isListValue(node);
+      const isAlias = node === list || (aliases.has(lastName(node)) && !isMemberName(node));
+      return !isAlias || !isRead(node) || isListValue(node);
     });
   if (holder) hold(holder);
   for (let size = -1; size < held.size;) {
@@ -717,15 +718,15 @@ function isChangedLater(
       const called = `${lastName(node) ?? lastName(parent) ?? ""}()`;
       const isArgument = ts.isCallExpression(parent) && isHeld(parent);
       const shift = Number(parameters?.[0]?.name.getText() === "this");
-      parameters?.forEach((p, i) => {
+      parameters?.forEach(({ name: param, dotDotDotToken: rest }, i) => {
         const isPassed = (key: string | undefined): boolean => {
           if (!key?.startsWith(called) || key === called) return false;
           const at = Number(key.slice(called.length)) - i + shift;
-          return at === 0 || (at > 0 && p.dotDotDotToken !== undefined);
+          return at === 0 || (at > 0 && rest !== undefined);
         };
         const isAny = isArgument || held.has(called);
-        if (!isAny && [...aliases].some(isPassed)) aliases.add(lastName(p.name));
-        if (isAny || [...held].some(isPassed)) hold(p.name);
+        if (!isAny && !rest && [...aliases].some(isPassed)) aliases.add(lastName(param));
+        if (isAny || [...held].some(isPassed)) hold(param);
       });
       if (ts.isClassDeclaration(node) || ts.isSourceFile(node) || !isHeld(node)) continue;
       if (name && !ts.isPropertyAccessExpression(node)) hold(name);
