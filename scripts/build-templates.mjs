@@ -38,6 +38,7 @@ export const STEPS = [
   ["solid-cache", "build:templates"],
   ["responders", "build:templates"],
   ["pundit", "build:templates"],
+  ["flipper", "build:templates"],
   ["activestorage", "build:templates"],
   ["mail", "build:values"],
   ["mini-mime", "build:db"],
@@ -183,6 +184,10 @@ export const IO = {
     outputs: ["dist/generators", "dist/responders/locales/en.ts"],
   },
   "pundit build:templates": {
+    inputs: ["lib/generators", ...VIEWS],
+    outputs: ["dist/generators"],
+  },
+  "flipper build:templates": {
     inputs: ["lib/generators", ...VIEWS],
     outputs: ["dist/generators"],
   },

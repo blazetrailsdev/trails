@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import * as path from "path";
 import * as ts from "typescript-5";
 import type { ApiManifest, ClassInfo, MethodInfo, PackageInfo } from "@blazetrails/parity/types";
@@ -18,9 +20,20 @@ import {
   concernHookNames,
   concernHookKey,
   inlinedModuleMembers,
+  loadConcernHooks,
 } from "../../lib/api-compare/extra-surface.js";
 import type { TaggedEntry, TaggedSummary } from "../../lib/api-compare/extra-surface.js";
 import { extractFromProgram } from "../../lib/api-compare/extract-ts-api.js";
+import { libExtraPathsManifest, libPathsManifest } from "../../lib/vendored.js";
+
+vi.mock("../../lib/vendored.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../lib/vendored.js")>();
+  return {
+    ...original,
+    libPathsManifest: vi.fn(original.libPathsManifest),
+    libExtraPathsManifest: vi.fn(original.libExtraPathsManifest),
+  };
+});
 
 function method(name: string, internal = false): MethodInfo {
   return { name, visibility: internal ? "private" : "public", params: [], internal };
@@ -449,6 +462,27 @@ describe("concernHookNames", () => {
 
   it("does not credit an `included` call that is not the block form", () => {
     expect([...concernHookNames("  self.included_modules\n  included?(x)\n")]).toEqual([]);
+  });
+});
+
+describe("loadConcernHooks", () => {
+  it("reads a file under an extra lib path from the root its `/./` marks", async () => {
+    const lib = await mkdtemp(path.join(tmpdir(), "concern-hooks-"));
+    try {
+      const file = "generators/widget/prefix.rb";
+      await mkdir(path.join(lib, "generators/widget"), { recursive: true });
+      await writeFile(path.join(lib, file), "  def self.included(base)\n  end\n");
+      vi.mocked(libPathsManifest).mockReturnValueOnce({ widget: path.join(lib, "widget") });
+      vi.mocked(libExtraPathsManifest).mockReturnValueOnce({ widget: [`${lib}/./generators`] });
+
+      const ruby = {
+        packages: { widget: { classes: {}, modules: {}, fileConstants: { [file]: [] } } },
+      } as unknown as ApiManifest;
+      const hooks = await loadConcernHooks(ruby, null);
+      expect([...hooks]).toEqual([[concernHookKey("widget", file), new Set(["[included]"])]]);
+    } finally {
+      await rm(lib, { recursive: true, force: true });
+    }
   });
 });
 
