@@ -116,7 +116,6 @@ check_development() {
 check_stylesheet() {
   href="$(grep -o '<link[^>]*rel="stylesheet"[^>]*>' <<<"$2" | grep -o 'href="[^"]*"' | head -1 | cut -d'"' -f2)"
   [ -n "$href" ] || { echo "the layout links no stylesheet" >&2; exit 1; }
-  # As a browser asks for it. A script answered here would leave the page unstyled.
   curl -fsSL -o /dev/null -w '%{content_type}' -H "Accept: text/css,*/*;q=0.1" "http://localhost:$1$href" |
     grep -q "^text/css"
 }
@@ -142,7 +141,6 @@ grep -q "Booting Node" "$WORK/bin-dev.log"
   [ "$DEV_STATUS" = 0 ]
 )
 
-# No JavaScript still serves the layout's stylesheet, as propshaft does.
 (
   cd "$WORK"
   node "$ROOT/packages/trailties/bin/trails.js" new no-javascript --skip-javascript \

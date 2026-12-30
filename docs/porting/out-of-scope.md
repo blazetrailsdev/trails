@@ -272,9 +272,11 @@ those three alone.
 `rails new --edge`, `--main` and `--master` write a Gemfile that points at a
 branch of the Rails repository
 (`vendor/rails/v8.1.4.1/railties/lib/rails/generators/app_base.rb:470-481`).
-Bundler finds each gem inside that repository. npm has no specifier for a
-package inside a monorepo, and trails does not publish packages from `main`. So
-`trails new` and `trails plugin new` refuse the three flags before they write a
+Bundler finds each gem inside that repository and loads its source. A
+`@blazetrails/*` package cannot be installed that way: the repository commits no
+`dist`, its packages depend on each other through `workspace:*`, and npm has no
+specifier for a directory of a repository. trails does not publish packages from
+`main` either. So `trails new` and `trails plugin new` refuse the three flags before they write a
 file, and the error names `--dev`, which runs a local checkout.
 
 - `edge_branch`, `GemfileEntry.github` and the "Bundle edge Rails instead"

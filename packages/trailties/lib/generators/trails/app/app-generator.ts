@@ -297,7 +297,10 @@ export class AppBuilder {
     }
   }
 
-  /** @inventedArm if — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   async bin(): Promise<void> {
     const isInProcess = this.options.devServer === "in-process";
     const excludePattern = rbRegSUnion(

@@ -266,6 +266,10 @@ export abstract class AppBase extends Base {
     });
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   constructor(
     positionalArgv: unknown[] = [],
     optionArgv: unknown = {},

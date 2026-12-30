@@ -202,6 +202,19 @@ describe("AppGenerator (trails-only)", () => {
     );
   });
 
+  it("gives each Dockerfile step that boots the app a dummy secret", async () => {
+    await new AppGenerator(
+      ["my-app"],
+      { skipInstall: true },
+      { destinationRoot: tmpDir },
+    ).invokeAll();
+    const boots = (await File.readAsync(File.join(tmpDir, "my-app/Dockerfile")))
+      .split("\n")
+      .filter((line) => /run build|trails build|assets:precompile/.test(line));
+    expect(boots).toHaveLength(3);
+    for (const line of boots) expect(line).toContain("SECRET_KEY_BASE_DUMMY=1 ");
+  });
+
   it("links vite-plugin-trails as it links trails under dev", async () => {
     const generator = new AppGenerator(["dev"], { dev: true }, { destinationRoot: tmpDir });
     const [plugin, trails] = ["vite-plugin-trails", "trails"].map((name) =>
@@ -469,7 +482,7 @@ describe("AppGenerator (trails-only)", () => {
       { destinationRoot: tmpDir },
     ).invokeAll();
     const dockerfile = await File.readAsync(File.join(tmpDir, "my-app/Dockerfile"));
-    expect(dockerfile).toContain("cd dist && ../node_modules/.bin/trails build --no-check");
+    expect(dockerfile).toContain("../node_modules/.bin/trails build --no-check");
     expect(dockerfile).toContain("RUN pnpm prune --prod");
     expect(dockerfile).toContain("COPY --from=build /app/dist /app\n");
     expect(dockerfile).toContain("COPY --from=build /app/node_modules /app/node_modules\n");
