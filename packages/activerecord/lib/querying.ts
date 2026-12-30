@@ -253,9 +253,6 @@ export function _queryBySql(
   });
 }
 
-/** @perf 550ns — PERMANENT */
-const DATA = { writable: true, enumerable: true, configurable: true };
-
 /**
  * @internal
  * @perf 550ns — PERMANENT
@@ -277,8 +274,15 @@ export function _loadFromSql<T extends AbstractModel>(
     const rejected: typeof columnTypes = {};
     for (const k of Object.keys(columnTypes)) {
       if (hasKey(attributeTypes, k)) continue;
-      if (k === "__proto__") Object.defineProperty(rejected, k, { ...DATA, value: columnTypes[k] });
-      else rejected[k] = columnTypes[k];
+      if (k !== "__proto__") rejected[k] = columnTypes[k];
+      else {
+        Object.defineProperty(rejected, k, {
+          value: columnTypes[k],
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+      }
     }
     columnTypes = rejected;
   }

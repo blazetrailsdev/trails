@@ -741,4 +741,27 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     await expect(db.execute('SELECT "nope"')).rejects.toThrow(SQLite3.SQLException);
     await db.close();
   });
+
+  it("counts the rows of a partly read INSERT RETURNING once it is reset", async () => {
+    const db = new SQLite3.Database(":memory:", { engine });
+    await db.executeBatch2("CREATE TABLE t (a INTEGER)");
+    const stmt = await db.prepare("INSERT INTO t VALUES (1), (2) RETURNING a");
+    expect(await stmt.step()).toEqual([1]);
+    expect(await db.totalChanges()).toBe(0);
+    await stmt.resetBang();
+    expect(await db.totalChanges()).toBe(2);
+    await stmt.close();
+    await db.close();
+  });
+
+  it("counts the rows of a partly read INSERT RETURNING once it is closed", async () => {
+    const db = new SQLite3.Database(":memory:", { engine });
+    await db.executeBatch2("CREATE TABLE t (a INTEGER)");
+    const stmt = await db.prepare("INSERT INTO t VALUES (1), (2) RETURNING a");
+    expect(await stmt.step()).toEqual([1]);
+    expect(await db.totalChanges()).toBe(0);
+    await stmt.close();
+    expect(await db.totalChanges()).toBe(2);
+    await db.close();
+  });
 });

@@ -338,7 +338,10 @@ function prepareStatement(
   return {
     close: () => {
       if (closed) return;
-      rows?.return?.();
+      if (rows !== null && !done) {
+        rows.return?.();
+        pool.totalChanges = null;
+      }
       closed = true;
       if (entry.verified || entry.source === "text") columns();
       poolGive(pool, sql, entry);
@@ -357,7 +360,10 @@ function prepareStatement(
       named[name] = bindValue(value);
     },
     resetBang() {
-      rows?.return?.();
+      if (rows !== null && !done) {
+        rows.return?.();
+        pool.totalChanges = null;
+      }
       rows = null;
       done = false;
     },
