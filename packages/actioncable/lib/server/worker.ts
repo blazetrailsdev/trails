@@ -2,10 +2,8 @@ import {
   Callbacks,
   include,
   threadMattrAccessor,
-  type BroadcastLogger,
   type Extended,
   type Included,
-  type Logger,
 } from "@blazetrails/activesupport";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { excBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
@@ -19,8 +17,11 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { ThreadPoolExecutor } from "@blazetrails/ruby-compat/thread-pool-executor";
 import { ActionCable } from "../namespaces.js";
-import type { Base } from "./base.js";
 import { ActiveRecordConnectionManagement } from "./worker/active-record-connection-management.js";
+
+interface Logger {
+  error(message: unknown): unknown;
+}
 
 export class Worker {
   declare static defineCallbacks: Extended<typeof Callbacks.ClassMethods>["defineCallbacks"];
@@ -130,8 +131,8 @@ export class Worker {
   }
 
   /** @internal */
-  private get logger(): Logger | BroadcastLogger {
-    return (ActionCable.server() as Pick<Base, "logger">).logger!;
+  private get logger(): Logger {
+    return (ActionCable.server() as { logger: Logger }).logger;
   }
 }
 

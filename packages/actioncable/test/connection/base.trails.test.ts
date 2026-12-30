@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { Logger } from "@blazetrails/activesupport";
 import "../../lib/index.js";
 import { Base as ServerBase } from "../../lib/server/base.js";
 import { Configuration } from "../../lib/server/configuration.js";
@@ -7,6 +6,7 @@ import { socketPair } from "../support/socket-pair.js";
 import { StreamEventLoop } from "../../lib/connection/stream-event-loop.js";
 import { Base } from "../../lib/connection/base.js";
 
+const noop = () => {};
 const [io] = socketPair();
 
 function env(): Record<string, unknown> {
@@ -26,7 +26,7 @@ function env(): Record<string, unknown> {
 
 function server(): ServerBase {
   const config = new Configuration();
-  config.logger = new Logger(null);
+  config.logger = { info: noop, error: noop, debug: noop };
   const s = new ServerBase({ config });
   (s as unknown as { _eventLoop: StreamEventLoop })._eventLoop = new StreamEventLoop();
   return s;

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { Logger, Notifications, type SafeBuffer } from "@blazetrails/activesupport";
+import { Notifications, type SafeBuffer } from "@blazetrails/activesupport";
 import { Base } from "../../lib/base.js";
 import { StreamingBuffer } from "../../lib/buffers.js";
 import { Body, StreamingTemplateRenderer } from "../../lib/renderer/streaming-template-renderer.js";
@@ -282,7 +282,7 @@ describe("StreamingTemplateRenderer", () => {
 
       const fatal = vi.fn();
       const oldLogger = Base.logger;
-      Base.logger = Object.assign(new Logger(null), { isDebug: () => false, fatal });
+      Base.logger = { isDebug: () => false, fatal };
       try {
         const renderer = new StreamingTemplateRenderer(lc);
         const chunks = await collectChunks(
@@ -350,7 +350,7 @@ describe("StreamingTemplateRenderer", () => {
 
       const fatal = vi.fn();
       const oldLogger = Base.logger;
-      Base.logger = Object.assign(new Logger(null), { isDebug: () => false, fatal });
+      Base.logger = { isDebug: () => false, fatal };
       try {
         await collectChunks(body);
       } finally {

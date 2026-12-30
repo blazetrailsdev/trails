@@ -9,7 +9,7 @@ interface Coder {
 type PubSubLike = { broadcast(channel: string, payload: unknown): unknown };
 
 interface BroadcastingServer {
-  logger: { debug(progname: unknown, block: () => unknown): unknown } | null;
+  logger: { debug(progname: unknown, block: () => unknown): unknown };
   pubsub: PubSubLike;
 }
 
@@ -54,7 +54,7 @@ export class Broadcaster {
   }
 
   broadcast(message: unknown): Promise<unknown> {
-    this.server.logger!.debug(
+    this.server.logger.debug(
       undefined,
       () =>
         `[ActionCable] Broadcasting to ${this.broadcasting}: ${truncate(rbInspect(message), 300)}`,

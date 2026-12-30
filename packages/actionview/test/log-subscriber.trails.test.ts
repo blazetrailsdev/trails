@@ -3,7 +3,6 @@ import {
   LogSubscriber as ActiveSupportLogSubscriber,
   Notifications,
   setTrailsRoot,
-  type Logger,
 } from "@blazetrails/activesupport";
 import {
   setup as testHelperSetup,
@@ -21,7 +20,7 @@ describe("ActionView::LogSubscriber", () => {
   let logger: MockLogger;
   const t = {
     setLogger(logger: MockLogger | null): void {
-      Base.logger = logger as unknown as Logger | null;
+      Base.logger = logger;
     },
   } as unknown as ThisParameterType<typeof testHelperSetup> & { logger: MockLogger };
 

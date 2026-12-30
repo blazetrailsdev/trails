@@ -46,7 +46,7 @@ export class Body {
 
   /** @internal */
   private logError(exception: Error & { annotatedSourceCode?(): unknown }): void {
-    const logger = Base.logger;
+    const logger = Base.logger as { fatal(message: string): unknown } | null;
     if (logger == null) return;
 
     let message = `\n${rbObjClassname(exception)} (${exception.message}):\n`;

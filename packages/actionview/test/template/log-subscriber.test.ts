@@ -4,7 +4,6 @@ import {
   MemoryStore,
   setTrailsRoot,
   trailsRoot,
-  type Logger,
 } from "@blazetrails/activesupport";
 import {
   assertDifference,
@@ -74,7 +73,7 @@ class AVLogSubscriberTest extends TestCase {
   }
 
   setLogger(logger: MockLogger | null): void {
-    Base.logger = logger as unknown as Logger | null;
+    Base.logger = logger;
   }
 
   setCacheController(): void {

@@ -1,11 +1,4 @@
-import {
-  cattrAccessor,
-  include,
-  runLoadHooks,
-  type BroadcastLogger,
-  type Included,
-  type Logger,
-} from "@blazetrails/activesupport";
+import { cattrAccessor, include, runLoadHooks, type Included } from "@blazetrails/activesupport";
 import { Monitor } from "@blazetrails/ruby-compat/monitor";
 import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { INTERNAL } from "../action-cable.js";
@@ -32,6 +25,8 @@ interface PubSub {
   shutdown(): unknown;
 }
 
+type Logger = { debug(progname: unknown, block: () => unknown): unknown };
+
 export class Base {
   declare broadcast: Included<typeof Broadcasting>["broadcast"];
   declare broadcasterFor: Included<typeof Broadcasting>["broadcasterFor"];
@@ -42,7 +37,7 @@ export class Base {
   declare openConnectionsStatistics: unknown[];
   declare static config: Configuration;
 
-  static get logger(): Logger | BroadcastLogger | null {
+  static get logger(): unknown {
     return this.config.logger;
   }
 
@@ -53,8 +48,8 @@ export class Base {
   private _workerPool: Worker | null;
   private _pubsub: PubSub | null;
 
-  get logger(): Logger | BroadcastLogger | null {
-    return this.config.logger;
+  get logger(): Logger {
+    return this.config.logger as Logger;
   }
 
   constructor({ config = new.target.config }: { config?: Configuration } = {}) {
