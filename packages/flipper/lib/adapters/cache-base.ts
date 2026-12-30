@@ -125,14 +125,12 @@ export class CacheBase<Cache = unknown> {
     return await this.readManyFeatures(features);
   }
 
-  /**
-   * @missingRailsCall to_set — PERMANENT
-   * @missingRailsName toSet — PERMANENT
-   */
+  /** @missingRailsCall to_set — PERMANENT */
   async getAll(kwargs: Record<string, unknown> = {}): Promise<FeaturesHash> {
     return await this.cacheFetch(this.getAllCacheKey, async () => {
       const result = await this.readAllFeatures(kwargs);
-      await this.cacheWrite(this.featuresCacheKey, new Set(keys(result)));
+      const toSet = new Set(keys(result));
+      await this.cacheWrite(this.featuresCacheKey, toSet);
       return result;
     });
   }
