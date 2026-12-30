@@ -66,7 +66,7 @@ interface ControllerInstance extends Omit<ControllerHost, "cookies"> {
   renderPrecognition(errors: Errors): Promise<void>;
   inertiaConditionalGetVariant(): unknown;
   validateFullPageRedirectStatusBang(responseOptions: RedirectOptions): void;
-  captureInertiaSessionOptions(options: RedirectOptions): Promise<void>;
+  captureInertiaSessionOptions(options: RedirectOptions): void | Promise<void>;
   convertRedirectToLocationResponseBang(): Promise<void>;
 }
 
@@ -162,18 +162,28 @@ export const Controller = {
     }
   },
 
-  async redirectTo(
+  /** @inventedArm if — PERMANENT */
+  redirectTo(
     this: ControllerInstance,
     options: unknown = {},
     responseOptions: RedirectOptions = {},
   ): Promise<unknown> {
     const fullPage = responseOptions.inertia?.fullPage;
     if (fullPage) this.validateFullPageRedirectStatusBang(responseOptions);
-    await this.captureInertiaSessionOptions(responseOptions);
+    const captured = this.captureInertiaSessionOptions(responseOptions);
 
-    const result = await rbCallSuper(this, Controller.redirectTo, options, responseOptions);
-    if (fullPage && this.request.isInertia()) await this.convertRedirectToLocationResponseBang();
-    return result;
+    const tap = async (result: unknown): Promise<unknown> => {
+      if (fullPage && this.request.isInertia()) await this.convertRedirectToLocationResponseBang();
+      return result;
+    };
+    if (captured instanceof Promise) {
+      return captured
+        .then(() => rbCallSuper(this, Controller.redirectTo, options, responseOptions))
+        .then(tap);
+    }
+    return (
+      rbCallSuper(this, Controller.redirectTo, options, responseOptions) as Promise<unknown>
+    ).then(tap);
   },
 
   inertiaMeta(this: ControllerInstance): MetaTagBuilder {
@@ -299,31 +309,33 @@ export const Controller = {
   },
 
   /** @internal */
-  async captureInertiaSessionOptions(
+  captureInertiaSessionOptions(
     this: ControllerInstance,
     options: RedirectOptions,
-  ): Promise<void> {
+  ): void | Promise<void> {
     const inertia = options.inertia;
     if (!rtest(inertia)) return;
 
-    const inertiaErrors = inertia.errors;
-    if (rtest(inertiaErrors)) {
-      if (isPlainObject(inertiaErrors)) {
-        await this.session.set("inertia_errors", inertiaErrors);
-      } else if (rbObjRespondTo(inertiaErrors, "toHash")) {
-        await this.session.set("inertia_errors", (inertiaErrors as { toHash(): Props }).toHash());
-      } else {
-        InertiaRails.deprecator().warn(
-          "Object passed to `inertia: { errors: ... }` must respond to `to_hash`. Pass a hash-like object instead.",
-        );
-        await this.session.set("inertia_errors", inertiaErrors);
+    return (async () => {
+      const inertiaErrors = inertia.errors;
+      if (rtest(inertiaErrors)) {
+        if (isPlainObject(inertiaErrors)) {
+          await this.session.set("inertia_errors", inertiaErrors);
+        } else if (rbObjRespondTo(inertiaErrors, "toHash")) {
+          await this.session.set("inertia_errors", (inertiaErrors as { toHash(): Props }).toHash());
+        } else {
+          InertiaRails.deprecator().warn(
+            "Object passed to `inertia: { errors: ... }` must respond to `to_hash`. Pass a hash-like object instead.",
+          );
+          await this.session.set("inertia_errors", inertiaErrors);
+        }
       }
-    }
 
-    if (inertia.clearHistory) {
-      await this.session.set("inertia_clear_history", inertia.clearHistory);
-    }
-    if (inertia.preserveFragment) await this.session.set("inertia_preserve_fragment", true);
+      if (inertia.clearHistory) {
+        await this.session.set("inertia_clear_history", inertia.clearHistory);
+      }
+      if (inertia.preserveFragment) await this.session.set("inertia_preserve_fragment", true);
+    })();
   },
 
   /** @internal */
