@@ -51,4 +51,8 @@ describe("assertion messages", () => {
       "custom.\nExpected 1 to not be the same as 1.",
     );
   });
+
+  it("refuses nil as the expected value of assertSame", () => {
+    expect(() => assertSame(null, null)).toThrow("Use assert_nil if expecting nil.");
+  });
 });

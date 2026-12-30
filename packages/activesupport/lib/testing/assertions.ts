@@ -945,6 +945,13 @@ export function assertSame(
   msg: string | (() => string) | null = null,
 ): void {
   msg = message(msg, null, () => `Expected ${rbInspect(act)} to be the same as ${rbInspect(exp)}`);
+
+  if (exp == null)
+    refuteNil(
+      exp,
+      message(null, null, () => "Use assert_nil if expecting nil"),
+    );
+
   assert(Object.is(exp, act), msg);
 }
 
