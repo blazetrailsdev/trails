@@ -11,7 +11,6 @@ export async function setup(): Promise<void> {
   await import("../config/environment.ts");
   await buildViews();
 <% if (this.javascriptPackageEntry()) { -%>
-  // Build the Vite test assets once, so no two test workers build them at the same time.
   const vite = TopLevel.ViteAssets?.instance();
   if (vite?.config().autoBuild && !(await vite.isDevServerRunning())) await vite.builder().build();
 <% } -%>

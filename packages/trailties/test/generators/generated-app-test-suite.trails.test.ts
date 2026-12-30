@@ -105,6 +105,19 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
       /^ +\/\/ Define your.*/m,
       'this.get("pane", { to: "panes#show" });',
     );
+    replace(
+      "vite.config.ts",
+      /^ +projects: \[$/m,
+      `$&
+      {
+        extends: true,
+        test: {
+          name: "setup-files",
+          setupFiles: ["test/test-helper.ts"],
+          include: ["spec/integration/*.test.ts"],
+        },
+      },`,
+    );
     write("config/vite.json", JSON.stringify(VITE_JSON));
     write("app/javascript/entrypoints/application.js", 'console.log("pane");\n');
     write("app/controllers/panes-controller.ts", CONTROLLER);
@@ -113,6 +126,7 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
     for (const name of ["one", "two"]) write(`test/integration/${name}.test.ts`, RENDER);
     write("test/integration/mock.test.ts", MOCK);
     write("test/integration/spy.test.ts", SPY);
+    write("spec/integration/spy.test.ts", SPY.replace("../test-helper", "../../test/test-helper"));
   }, 120_000);
 
   afterAll(() => app.remove());
@@ -122,11 +136,12 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
       "node_modules/.bin/vitest",
       "run",
       "--project=unit",
+      "--project=setup-files",
       "--fileParallelism",
       "--maxWorkers=4",
       "--no-color",
     );
     expect(passed, output).toBe(true);
-    expect(output).toMatch(/Tests +4 passed \(4\)/);
+    expect(output).toMatch(/Tests +5 passed \(5\)/);
   });
 });
