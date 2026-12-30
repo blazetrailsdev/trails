@@ -1,12 +1,13 @@
 export class Task extends Base {
   declare isStatusLow: () => boolean;
   declare statusLowBang: () => Promise<true | undefined>;
-  declare static statusLow: () => import("@blazetrails/activerecord").Relation<Task>;
-  declare static notStatusLow: () => import("@blazetrails/activerecord").Relation<Task>;
+  declare static statusLow: { <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]>; <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]> };
+  declare static notStatusLow: { <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]>; <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]> };
   declare isStatusHigh: () => boolean;
   declare statusHighBang: () => Promise<true | undefined>;
-  declare static statusHigh: () => import("@blazetrails/activerecord").Relation<Task>;
-  declare static notStatusHigh: () => import("@blazetrails/activerecord").Relation<Task>;
+  declare static statusHigh: { <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]>; <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]> };
+  declare static notStatusHigh: { <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]>; <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]> };
+  declare protected _isATask: void;
 
   static {
     this.attribute("status", "integer");
@@ -36,9 +37,9 @@ export interface Task {
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    statusLow(this: import("@blazetrails/activerecord").Relation<Task, boolean> | import("@blazetrails/activerecord").CollectionProxy<Task>): import("@blazetrails/activerecord").Relation<Task>;
-    notStatusLow(this: import("@blazetrails/activerecord").Relation<Task, boolean> | import("@blazetrails/activerecord").CollectionProxy<Task>): import("@blazetrails/activerecord").Relation<Task>;
-    statusHigh(this: import("@blazetrails/activerecord").Relation<Task, boolean> | import("@blazetrails/activerecord").CollectionProxy<Task>): import("@blazetrails/activerecord").Relation<Task>;
-    notStatusHigh(this: import("@blazetrails/activerecord").Relation<Task, boolean> | import("@blazetrails/activerecord").CollectionProxy<Task>): import("@blazetrails/activerecord").Relation<Task>;
+    statusLow<__Record extends __Model, __Model extends Task>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    notStatusLow<__Record extends __Model, __Model extends Task>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    statusHigh<__Record extends __Model, __Model extends Task>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    notStatusHigh<__Record extends __Model, __Model extends Task>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
   }
 }

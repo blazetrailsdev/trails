@@ -7,6 +7,7 @@ import {
   type AssociationNotLoaded,
   type Preloaded,
 } from "@blazetrails/activerecord";
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 class User extends Base {
   static {
     this.attribute("name", "string");
@@ -195,6 +196,48 @@ class Event extends Base {
     this.attribute("starts_on", "date");
     this.attribute("duration", "time");
     this.attribute("overloaded_float", "float");
+  }
+}
+
+abstract class AbstractCompany extends Base {
+  static sequence = "companies_nonstd_seq";
+
+  static {
+    this.abstractClass = true;
+    this.scope("ordered", function (this: Relation<AbstractCompany>, direction = "asc") {
+      return this.order({ id: direction });
+    });
+  }
+}
+
+class Company extends AbstractCompany {
+  private static firms = 0;
+
+  static {
+    this.attribute("name", "string");
+    this.belongsTo("firm");
+    this.scope("ofFirstFirm", function (this: Relation<Company>) {
+      return this.where({ id: 1 });
+    });
+    this.scope("newest", function (this: Relation<Company>) {
+      return this.order({ id: "desc" });
+    });
+    this.enum("status", { active: 0, suspended: 1 });
+  }
+}
+
+abstract class SpecialCo extends Company {
+  static newest(): Relation<SpecialCo> {
+    return this.order({ id: "asc" });
+  }
+}
+
+class Firm extends Company {
+  static {
+    this.attribute("firm_name", "string");
+    this.scope("newest", function (this: Relation<Firm>) {
+      return this.order({ id: "desc" });
+    });
   }
 }
 
@@ -422,7 +465,60 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
 
   it("named scope becomes a typed class method", () => {
     expectTypeOf(Post.published()).toMatchTypeOf<Relation<Post>>();
-    expectTypeOf(Post.recent).toEqualTypeOf<(sinceDays: number) => Relation<Post>>();
+    expectTypeOf(Post.recent(7)).toEqualTypeOf<Relation<Post>>();
+    // @ts-expect-error the scope takes a number of days
+    Post.recent("7");
+  });
+
+  it("an inherited scope answers the subclass's relation", async () => {
+    expectTypeOf(Firm.ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(Firm.all().ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(Firm.ordered("desc").ofFirstFirm().ordered()).toEqualTypeOf<Relation<Firm>>();
+    const proxy = null as unknown as CollectionProxy<Firm>;
+    expectTypeOf(proxy.ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
+    const association = null as unknown as AssociationProxy<Firm>;
+    expectTypeOf(association.ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
+    const preloaded = Firm.includes("firm").ofFirstFirm();
+    expectTypeOf((await preloaded.firstBang()).firm!.name).toEqualTypeOf<string>();
+    expectTypeOf(preloaded.new()).toEqualTypeOf<Firm>();
+    expectTypeOf(Firm.newest()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(SpecialCo.newest()).toEqualTypeOf<Relation<SpecialCo>>();
+    expectTypeOf(Company.all().newest()).toEqualTypeOf<Relation<Company>>();
+    // @ts-expect-error Label has no such scope
+    Label.all().ordered();
+  });
+
+  it("an inherited enum scope and its negation answer the subclass's relation", () => {
+    expectTypeOf(Firm.suspended()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(Firm.notSuspended()).toEqualTypeOf<Relation<Firm>>();
+    void [Firm, SpecialCo].map((klass) => [klass.newest(), klass.suspended()]);
+    expectTypeOf(Firm.all().suspended()).toEqualTypeOf<Relation<Firm>>();
+  });
+
+  it("an abstract model and its subclass compile", () => {
+    expectTypeOf(new Company().constructor).toEqualTypeOf<typeof Company>();
+    expectTypeOf(Company.ordered()).toEqualTypeOf<Relation<Company>>();
+    expectTypeOf(AbstractCompany.ordered()).toEqualTypeOf<Relation<AbstractCompany>>();
+    const record: AbstractCompany = new Company();
+    expectTypeOf(record.constructor.sequence).toEqualTypeOf<string>();
+    expectTypeOf(new record.constructor()).toEqualTypeOf<AbstractCompany>();
+    expectTypeOf(SpecialCo.ordered()).toEqualTypeOf<Relation<SpecialCo>>();
+    // @ts-expect-error an abstract class builds no record
+    void new AbstractCompany();
+  });
+
+  it("the marker that names a model's class is not a member of its records", () => {
+    // @ts-expect-error nothing defines it at run time
+    void new UiAction()._isAUiAction;
+  });
+
+  it("a float attribute is a Float, which is not a JS number", () => {
+    const e = new Event({});
+    e.overloaded_float = 1.5;
+    expectTypeOf(e.overloaded_float).toEqualTypeOf<Float>();
+    expectTypeOf(Number(e.overloaded_float)).toBeNumber();
+    // @ts-expect-error a boxed Float is never === a number
+    void (e.overloaded_float === 90);
   });
 
   it("a relation answers its model's own class methods", () => {
@@ -492,7 +588,7 @@ describe("generated attribute accessors", () => {
     >();
 
     e.overloaded_float = "1.1";
-    expectTypeOf(e.overloaded_float).toBeNumber();
+    expectTypeOf(e.overloaded_float).toEqualTypeOf<Float>();
   });
 });
 

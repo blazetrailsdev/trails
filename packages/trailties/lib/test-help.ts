@@ -20,6 +20,12 @@ declare module "@blazetrails/activesupport/test-case" {
     const setupFixtureAccessors: Extended<typeof ClassMethods>["setupFixtureAccessors"];
     const usesTransaction: Extended<typeof ClassMethods>["usesTransaction"];
     const isUsesTransaction: Extended<typeof ClassMethods>["isUsesTransaction"];
+    const skipTransactionalTestsForDatabase: Extended<
+      typeof ClassMethods
+    >["skipTransactionalTestsForDatabase"];
+    const useTransactionalTestsForDatabase: Extended<
+      typeof ClassMethods
+    >["useTransactionalTestsForDatabase"];
     let fixturePaths: string[];
     let fixtureTableNames: string[];
     let fixtureClassNames: Record<string, unknown>;

@@ -93,6 +93,7 @@ export function init(modules: { typescript: typeof ts }): {
         return {
           ...scope,
           view: relocate(scope.view),
+          assigns: scope.assigns === undefined ? undefined : relocate(scope.assigns),
           locals: scope.locals === undefined ? undefined : relocate(scope.locals),
         };
       };

@@ -7,7 +7,11 @@ import {
 import { classKey, classKeyFile } from "../type-virtualization/transitive-extends-walker.js";
 import type { InheritedStateMachines } from "../type-virtualization/state-machines.js";
 import type { WalkOptions } from "../type-virtualization/walker.js";
-import { computeRelativeImport, resolveAutoImports } from "../type-virtualization/auto-import.js";
+import {
+  computeRelativeImport,
+  resolveAutoImports,
+  selfNamedTargets,
+} from "../type-virtualization/auto-import.js";
 import {
   constantTableTargets,
   type ConstantTableRows,
@@ -44,20 +48,25 @@ export interface ArModelsPluginOptions {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function constantTableAssociationTargets(
+export function associationTargetsOf(
   constantTable: ConstantTableRows | undefined,
   filePath: string,
   source: string,
   isModelClass: WalkOptions["isModelClass"],
   modelKeys: { has(key: string): boolean },
-  inheritedStateMachines?: ReadonlyMap<string, InheritedStateMachines>,
-): Map<string, string> | undefined {
-  if (constantTable === undefined) return undefined;
+  inheritedStateMachines: ReadonlyMap<string, InheritedStateMachines> | undefined,
+  modelRegistry: ReadonlySet<string>,
+  defaultModels?: ReadonlySet<string>,
+): Map<string, string> {
   using retained = ts.tsParser().createSourceFile(filePath, source);
+  const classes = walk(retained.sourceFile, { isModelClass });
+  if (constantTable === undefined) {
+    return selfNamedTargets(classes, filePath, modelRegistry, defaultModels);
+  }
   return constantTableTargets(
     constantTable,
     filePath,
-    walk(retained.sourceFile, { isModelClass }),
+    classes,
     computeRelativeImport,
     (file, name) => modelKeys.has(classKey(file, name)),
     (file, name) => inheritedStateMachines?.get(classKey(file, name))?.reflections,
@@ -108,13 +117,15 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         cls.name !== undefined && modelKeys.has(classKey(filePath, cls.name.text));
       const isMailerClass: WalkOptions["isModelClass"] = (cls) =>
         cls.name !== undefined && mailerKeys.has(classKey(filePath, cls.name.text));
-      const associationTargets = constantTableAssociationTargets(
+      const associationTargets = associationTargetsOf(
         constantTable,
         filePath,
         source,
         isModelClass,
         modelKeys,
         inheritedStateMachines,
+        modelRegistry,
+        defaultModels,
       );
       const prependImports = resolveAutoImports(
         source,

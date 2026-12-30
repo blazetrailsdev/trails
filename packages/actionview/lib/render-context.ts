@@ -20,18 +20,30 @@ type RenderSingleOptions<P extends string> = {
 type LastSegment<P extends string> = P extends `${string}/${infer L}` ? L : P;
 type StripLeadingUnderscore<S extends string> = S extends `_${infer R}` ? R : S;
 type BeforeFirstDot<S extends string> = S extends `${infer B}.${string}` ? B : S;
-type DeriveLocalName<P extends string> = BeforeFirstDot<StripLeadingUnderscore<LastSegment<P>>>;
+export type DeriveLocalName<P extends string> = BeforeFirstDot<
+  StripLeadingUnderscore<LastSegment<P>>
+>;
 type CollectionAutoKeysFor<A extends string> = string extends A
   ? never
   : A | `${A}_counter` | `${A}_iteration`;
+type NamedLocalsExcept<T, Excluded> = {
+  [
+    K in keyof T as string extends K
+      ? [T[K]] extends [undefined]
+        ? never
+        : K
+      : Exclude<K, Excluded>
+  ]: T[K];
+};
 type CollectionLocals<
   P extends keyof TemplateRegistry,
   A extends string = DeriveLocalName<P>,
-> = Omit<TemplateLocals<TemplateRegistry[P]>, CollectionAutoKeysFor<A>>;
+> = NamedLocalsExcept<TemplateLocals<TemplateRegistry[P]>, CollectionAutoKeysFor<A>>;
 
 type RenderCollectionOptions<P extends string, A extends string = DeriveLocalName<P>> = {
   partial: P;
-  collection: readonly unknown[];
+  collection:
+    readonly unknown[] | PromiseLike<readonly unknown[]> | { isLoaded: boolean } | null | undefined;
   as?: A;
   spacerTemplate?: string;
 } & (P extends keyof TemplateRegistry

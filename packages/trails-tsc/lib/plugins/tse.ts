@@ -240,8 +240,8 @@ function buildPreamble(
   withBlock: boolean,
 ): string {
   const actionviewImports = needsNoExtraKeys
-    ? "TemplateRegistry, TemplateLocals, NoExtraKeys"
-    : "TemplateRegistry, TemplateLocals";
+    ? "TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName, NoExtraKeys"
+    : "TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName";
   return [
     "/* virtualized from .tse — phase 2b trails-tsc plugin */",
     `import type { ${actionviewImports} } from "@blazetrails/actionview";`,
@@ -271,14 +271,7 @@ function buildPreamble(
     "  yield(section?: string): SafeString;",
     "  contentFor(name: string, callback: () => unknown): Promise<SafeString | null>;",
     "  render<O extends object = {}>(options?: O extends { partial: unknown } ? never : O, locals?: Record<string, unknown> | (() => unknown), block?: () => unknown): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
-    "  render<P extends string, C = undefined>(options: { partial: P; collection?: C; as?: string; spacerTemplate?: string; cached?: unknown } & (",
-    "    [C] extends [undefined] ? P extends keyof TemplateRegistry",
-    "      ? {} extends TemplateLocals<TemplateRegistry[P]>",
-    "        ? { locals?: TemplateLocals<TemplateRegistry[P]> }",
-    "        : { locals: TemplateLocals<TemplateRegistry[P]> }",
-    "      : { locals?: Record<string, unknown> }",
-    "    : { locals?: Record<string, unknown> }",
-    "  )): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
+    "  render<P extends string, A extends string = DeriveLocalName<P>, C = undefined>(options: { partial: P; collection?: C; as?: A; cached?: unknown } & ([C] extends [undefined] ? unknown extends C ? Extract<RenderOptions<P, A>, { collection: unknown }> : Exclude<RenderOptions<P, A>, { collection: unknown }> : Extract<RenderOptions<P, A>, { collection: unknown }>)): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
     "  render<P extends string>(options: P, ...rest: P extends keyof TemplateRegistry ? {} extends TemplateLocals<TemplateRegistry[P]> ? [locals?: TemplateLocals<TemplateRegistry[P]>, block?: () => unknown] : [locals: TemplateLocals<TemplateRegistry[P]>, block?: () => unknown] : [locals?: Record<string, unknown>, block?: () => unknown]): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
     "  [key: string]: unknown;",
     "}",
@@ -294,7 +287,9 @@ export interface VirtualizeTseResult {
 
 export interface TseScope {
   view: string;
+  assigns?: string;
   locals?: string;
+  typesAnnotation?: string | null;
   resolved?: boolean;
   escapeIgnore?: boolean;
   localsSignature?: string | null;
@@ -336,6 +331,7 @@ export function virtualizeTse(source: string, scope?: TseScope): string {
 
 export function virtualizeTseWithDeltas(source: string, scope?: TseScope): VirtualizeTseResult {
   const ast = parse(source, scope?.trim !== false);
+  ast.typesAnnotation = scope?.typesAnnotation ?? ast.typesAnnotation;
   ast.localsSignature ??= scope?.localsSignature ?? null;
   const locals =
     ast.localsSignature === null ? [] : parseLocalsSignature(ast.localsSignature, ast.localsLine);
@@ -356,7 +352,7 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   }
   header.push(
     "export default async function render(",
-    ...(scope === undefined ? [] : ["  this: View,"]),
+    ...(scope === undefined ? [] : ["  this: Assigned,"]),
     "  context: RenderContext,",
     `  localAssigns: ${localsType},`,
     "  __block?: (...name: [] | [string]) => unknown,",
@@ -449,7 +445,7 @@ export function virtualizeHandler(
   }
   header.push(
     "export default async function render(",
-    `  this: ${scope === undefined ? "any" : "View"},`,
+    `  this: ${scope === undefined ? "any" : "Assigned"},`,
     "  context: any,",
     "  localAssigns: Record<string, unknown>,",
     "  _?: unknown,",
@@ -484,18 +480,23 @@ export function virtualizeHandler(
 function scopeTypes(scope: TseScope, localsKnown: boolean): string[] {
   return [
     `type View = ${scope.view};`,
+    "type Helper<K extends string> = K extends keyof View ? Bare<View[K]> : undefined;",
+    `type Assigns = ${scope.assigns ?? "{}"};`,
+    "type Assigned = ([keyof Assigns & keyof View] extends [never] ? View : { [K in Exclude<keyof View, keyof Assigns>]: Bare<View[K]> }) & Assigns;",
     `type ObjectLocals = ${scope.locals ?? "{}"};`,
-    "type Bare<F, Seen = unknown> = unknown extends ThisParameterType<F>",
+    "type Bare<F, Seen = unknown, Depth extends 1[] = []> = unknown extends ThisParameterType<F>",
     "  ? F",
     "  : F extends (this: infer T, ...args: infer A) => infer R",
     "    ? Seen extends F",
-    "      ? unknown",
-    "      : Bare<Seen & F, Seen & ((this: T, ...args: A) => R)> & ((...args: A) => R)",
+    '      ? unknown : Depth["length"] extends 20 ? unknown',
+    "      : Bare<Seen & F, Seen & ((this: T, ...args: A) => R), [...Depth, 1]> & ((...args: A) => R)",
     "    : F;",
     "type Scope<K extends string> = K extends keyof ObjectLocals",
     "  ? ObjectLocals[K]",
     '  : K extends "render"',
     '    ? RenderContext["render"]',
+    "  : K extends keyof Assigns",
+    "    ? Bare<Assigns[K]>",
     "  : K extends keyof View",
     "    ? Bare<View[K]>",
     '    : K extends "Date"',
@@ -515,6 +516,7 @@ export function shimScope(shim: string): TseScope | undefined {
   if (view === undefined) return undefined;
   return {
     view,
+    assigns: /^type Assigns = (.*);$/mu.exec(shim)?.[1],
     locals: /^type ObjectLocals = (.*);$/mu.exec(shim)?.[1],
     resolved: /^ {6}: never;$/mu.test(shim),
   };
