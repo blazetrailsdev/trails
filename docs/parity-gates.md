@@ -51,7 +51,8 @@ pnpm parity:api:calls   # the call-set ratchet (RFC 0047)
 The lint reads an artifact on disk and regenerates it first, so a plain
 gating run is enough — gating a stale artifact reports movement that never
 happened. The regeneration extracts again only the packages whose recorded inputs
-changed; `API_COMPARE_FORCE=1` extracts every one. `compare.ts` writes
+changed, of the Ruby side as of the TS side (`packages/parity/lib/extraction-cache.ts`);
+`API_COMPARE_FORCE=1` extracts every one. `compare.ts` writes
 `call-mismatches.json` only under `--calls`.
 
 **New mismatch?** The right fix is almost always to make the TS body call

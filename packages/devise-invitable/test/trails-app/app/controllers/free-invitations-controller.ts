@@ -16,7 +16,7 @@ export class FreeInvitationsController extends InvitationsController {
     return (await this.currentAdmin()) ?? (await this.currentUser());
   }
 
-  override afterInvitePathFor(resource: unknown): unknown {
+  override afterInvitePathFor(resource: unknown): string | Promise<string> {
     return resource != null ? super.afterInvitePathFor(resource) : this.rootPath();
   }
 }

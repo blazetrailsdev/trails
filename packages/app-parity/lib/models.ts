@@ -4,9 +4,9 @@ import { declaredNames, isSameName, propertyName, unwrap } from "./controllers.j
 import { exportedName, rubyFileToTs, snakeToCamel } from "./conventions.js";
 import { ExtractCache } from "./extract-cache.js";
 import type { App } from "./load-config.js";
-import { underscore } from "./readiness.js";
-import { UNINFLECTED, print, schemaItems, type Inflector } from "./schema.js";
-import { File, loadActiveSupport } from "./sibling.js";
+import { underscore, type Inflections } from "./readiness.js";
+import { UNINFLECTED, print, schemaItems } from "./schema.js";
+import { File } from "./sibling.js";
 
 type Options = Record<string, unknown>;
 type Fn = ts.ArrowFunction | ts.FunctionExpression;
@@ -517,7 +517,7 @@ export function compareMacros(
 
 export function modelColumns(
   rubyFiles: Readonly<Record<string, RubyFile>>,
-  { pluralize, singularize }: Inflector,
+  { acronyms, inflector: { pluralize, singularize } }: Inflections,
 ): (owner: string) => ReadonlySet<string> {
   const tables = new Map<string, Set<string>>();
   const all = new Set<string>();
@@ -556,11 +556,11 @@ export function modelColumns(
     const tableIn = (scope: string) => tableOf(scope, [...seen, name]);
     const scope =
       scopes.find((s) => isPrefixed(s) || ![undefined, ""].includes(tableIn(s)!)) ?? name;
-    const prefix = isPrefixed(scope) ? `${underscore(scope)}_` : "";
+    const prefix = isPrefixed(scope) ? `${underscore(scope, acronyms)}_` : "";
     const parentTable = owners.get(scopes[0])?.abstract ? null : tableIn(scopes[0]);
     if (parentTable === undefined && owners.get(scopes[0])?.class) return undefined;
     const contained = parentTable ? `${singularize(parentTable)}_` : "";
-    return `${prefix}${contained}${pluralize(underscore(name.split("::").at(-1)!))}`;
+    return `${prefix}${contained}${pluralize(underscore(name.split("::").at(-1)!, acronyms))}`;
   };
   return (owner) => {
     const table = tableOf(owner);
@@ -571,13 +571,12 @@ export function modelColumns(
 export async function compareModels(
   app: Pick<App, "tsRoot"> & Partial<Pick<App, "levels">>,
   rubyFiles: Record<string, RubyFile>,
+  inflections: Inflections,
   cache: ExtractCache = new ExtractCache(),
 ): Promise<FileResult[]> {
   const results: FileResult[] = [];
   const { macros: appMacros } = app.levels?.models ?? {};
-  const hasSchema = Object.values(rubyFiles).some(({ schema }) => schema);
-  const inflector = hasSchema ? await loadActiveSupport().catch(() => UNINFLECTED) : UNINFLECTED;
-  const columnsOf = modelColumns(rubyFiles, inflector);
+  const columnsOf = modelColumns(rubyFiles, inflections);
   for (const [rubyFile, { models = {}, owners }] of Object.entries(rubyFiles)) {
     if (Object.keys(models).length === 0) continue;
     const tsFile = rubyFileToTs(rubyFile);

@@ -1,20 +1,35 @@
 import { MessagePack, type Factory, type Packer, type Unpacker } from "@blazetrails/msgpack";
+import { zip } from "@blazetrails/ruby-compat/array";
 import { extend, constSet } from "@blazetrails/ruby-compat/include";
 import { ActiveSupport } from "../namespaces.js";
 import type { Serializer } from "./serializer.js";
 import { HashWithIndifferentAccess } from "../hash-with-indifferent-access.js";
-import { DateTime, Time } from "@blazetrails/date";
+import { Date, DateTime, Time } from "@blazetrails/date";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import { Complex, complex } from "@blazetrails/ruby-compat/complex";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
-import { rbCDate, rbCDateTime, rbCInteger, rbCSymbol } from "@blazetrails/ruby-compat/object";
+import { rbNumZeroP, rbPlus } from "@blazetrails/ruby-compat/numeric";
+import {
+  rbCDate,
+  rbCDateTime,
+  rbCInteger,
+  rbCSymbol,
+  rbInspect,
+  rbMethodCheck,
+  rbModName,
+  rbModToS,
+  rbObjClass,
+  toS,
+} from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Rational, rational } from "@blazetrails/ruby-compat/rational";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbRegInitStr, rbRegToS } from "@blazetrails/ruby-compat/regexp";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Set as RbSet } from "@blazetrails/ruby-compat/set";
 import { URI } from "@blazetrails/ruby-compat/uri/common";
 import { Generic } from "@blazetrails/ruby-compat/uri/generic";
 import { constGet } from "@blazetrails/ruby-compat/variable";
@@ -32,10 +47,6 @@ const UNIX_EPOCH_DATE = Temporal.PlainDate.from("1970-01-01");
 
 function julianDay(date: Temporal.PlainDate): number {
   return JD_UNIX_EPOCH + date.since(UNIX_EPOCH_DATE, { largestUnit: "day" }).days;
-}
-
-function dateFromJulianDay(jd: number): Temporal.PlainDate {
-  return UNIX_EPOCH_DATE.add({ days: jd - JD_UNIX_EPOCH });
 }
 
 export class UnserializableObjectError extends Error {}
@@ -198,8 +209,8 @@ export const Extensions = {
   },
 
   readRational(unpacker: Unpacker): Rational {
-    const numerator = unpacker.read() as number | bigint;
-    return rational(numerator, BigInt(numerator) === 0n ? 1 : (unpacker.read() as number | bigint));
+    const numerator = rbMethodCheck(unpacker, "read").read() as number | bigint;
+    return rational(numerator, rbNumZeroP(numerator) ? 1 : (unpacker.read() as number | bigint));
   },
 
   writeComplex(complex: Complex, packer: Packer): void {
@@ -208,7 +219,7 @@ export const Extensions = {
   },
 
   readComplex(unpacker: Unpacker): Complex {
-    return complex(unpacker.read(), unpacker.read());
+    return complex(rbMethodCheck(unpacker, "read").read(), unpacker.read());
   },
 
   /** @inventedArm if — PERMANENT */
@@ -227,10 +238,10 @@ export const Extensions = {
 
   readDatetime(unpacker: Unpacker): DateTime {
     return DateTime.jd(
+      rbMethodCheck(unpacker, "read").read() as number,
       unpacker.read() as number,
       unpacker.read() as number,
-      unpacker.read() as number,
-      rational(unpacker.read() as number, 1).add(Extensions.readRational(unpacker)),
+      rbPlus(unpacker.read(), Extensions.readRational(unpacker)) as Rational,
       Extensions.readRational(unpacker),
     );
   },
@@ -239,8 +250,9 @@ export const Extensions = {
     packer.write(julianDay(date));
   },
 
+  /** @missingRailsArgs jd — PERMANENT */
   readDate(unpacker: Unpacker): Temporal.PlainDate {
-    return dateFromJulianDay(unpacker.read() as number);
+    return Date.jd(rbMethodCheck(unpacker, "read").read() as number, Date.GREGORIAN);
   },
 
   writeTime(time: Time, packer: Packer): void {
@@ -250,9 +262,15 @@ export const Extensions = {
   },
 
   readTime(unpacker: Unpacker): Time {
-    return atWithoutCoercion.call(Time, unpacker.read(), unpacker.read(), "nanosecond", {
-      in: unpacker.read() as number,
-    });
+    return atWithoutCoercion.call(
+      Time,
+      rbMethodCheck(unpacker, "read").read(),
+      unpacker.read(),
+      "nanosecond",
+      {
+        in: unpacker.read() as number,
+      },
+    );
   },
 
   writeTimeWithZone(twz: TimeWithZone, packer: Packer): void {
@@ -286,11 +304,8 @@ export const Extensions = {
   },
 
   readDuration(unpacker: Unpacker): Duration {
-    const value = unpacker.read() as number;
-    const values = unpacker.read() as number[];
-    let parts: Partial<DurationParts> = Object.fromEntries(
-      Duration.PARTS.map((part, i) => [part, values[i] ?? null]),
-    );
+    const value = rbMethodCheck(unpacker, "read").read() as number;
+    let parts: Partial<DurationParts> = Object.fromEntries(zip(Duration.PARTS, unpacker.read()));
     parts = compact(parts);
     return new Duration(value, parts);
   },
@@ -302,7 +317,11 @@ export const Extensions = {
   },
 
   readRange(unpacker: Unpacker): Range {
-    return new Range(unpacker.read(), unpacker.read(), unpacker.read() as boolean);
+    return new Range(
+      rbMethodCheck(unpacker, "read").read(),
+      unpacker.read(),
+      unpacker.read() as boolean,
+    );
   },
 
   writeSet(set: Set<unknown>, packer: Packer): void {
@@ -310,7 +329,7 @@ export const Extensions = {
   },
 
   readSet(unpacker: Unpacker): Set<unknown> {
-    return new Set(unpacker.read() as unknown[]);
+    return new RbSet(rbMethodCheck(unpacker, "read").read() as unknown[]);
   },
 
   writeIpaddr(ipaddr: IPAddr, packer: Packer): void {
@@ -322,15 +341,15 @@ export const Extensions = {
   },
 
   readIpaddr(unpacker: Unpacker): IPAddr {
-    return new IPAddr(unpacker.read());
+    return new IPAddr(rbMethodCheck(unpacker, "read").read());
   },
 
   writeHashWithIndifferentAccess(hwia: HashWithIndifferentAccess, packer: Packer): void {
-    packer.write(hwia.toH());
+    packer.write(hwia.toH((key, value) => [key, value]));
   },
 
   readHashWithIndifferentAccess(unpacker: Unpacker): HashWithIndifferentAccess {
-    return new HashWithIndifferentAccess(unpacker.read());
+    return new HashWithIndifferentAccess(rbMethodCheck(unpacker, "read").read());
   },
 
   writeSafeBuffer(buffer: SafeBuffer, packer: Packer): void {
@@ -341,7 +360,7 @@ export const Extensions = {
   },
 
   readSafeBuffer(unpacker: Unpacker): SafeBuffer | string {
-    const stringOrSafe = unpacker.read() as string | false | null;
+    const stringOrSafe = rbMethodCheck(unpacker, "read").read() as string | false | null;
     if (stringOrSafe != null && stringOrSafe !== false) {
       return new SafeBuffer(stringOrSafe);
     } else {
@@ -350,8 +369,9 @@ export const Extensions = {
   },
 
   dumpClass(klass: ObjectClass): string {
-    if (!klass.name) throw new UnserializableObjectError("Cannot serialize anonymous class");
-    return klass.name;
+    const name = rbModName(klass);
+    if (name == null) throw new UnserializableObjectError("Cannot serialize anonymous class");
+    return name;
   },
 
   loadClass(name: string): ObjectClass {
@@ -359,8 +379,8 @@ export const Extensions = {
       return constGet(Object, name) as ObjectClass;
     } catch (error) {
       if (!(error instanceof NameError)) throw error;
-      if (String(error.constantName) === name) {
-        throw new MissingClassError(`Missing class: ${name}`);
+      if (rbEqual(String(error.constantName), name)) {
+        throw new MissingClassError(`Missing class: ${toS(name)}`);
       } else {
         throw error;
       }
@@ -376,8 +396,9 @@ export const Extensions = {
   },
 
   raiseUnserializable(object: unknown): never {
-    const name = typeof object === "object" && object ? classOf(object).name : typeof object;
-    throw new UnserializableObjectError(`Unsupported type ${name} for object ${String(object)}`);
+    throw new UnserializableObjectError(
+      `Unsupported type ${rbModToS(rbObjClass(object))} for object ${rbInspect(object)}`,
+    );
   },
 
   raiseInvalidFormat(): never {
@@ -402,7 +423,7 @@ export const Extensions = {
   },
 
   readObject(unpacker: Unpacker): unknown {
-    switch (unpacker.read()) {
+    switch (rbMethodCheck(unpacker, "read").read()) {
       case LOAD_WITH_MSGPACK_EXT:
         return Extensions.readClass(unpacker).fromMsgpackExt!(unpacker.read());
       case LOAD_WITH_JSON_CREATE:

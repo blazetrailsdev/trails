@@ -5,6 +5,7 @@
  * round-trip, and read-set validation (an entry is served only while every
  * input its extraction actually resolved still hashes the same).
  */
+import { execFileSync } from "node:child_process";
 import { describe, it, expect, afterEach } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -12,6 +13,7 @@ import * as path from "node:path";
 import { foreignManifestMessage } from "../lib/api-compare/extract-ts-api.js";
 import {
   foreignAbsolutePath,
+  entryPath,
   readSharedFor,
   publishShared,
   sharedCacheDir,
@@ -621,11 +623,11 @@ describe("a cache entry cannot supply another worktree's paths", () => {
  * The same gate over the two RUBY manifests. `rails-api` / `rails-tests` are
  * anchored at the same git common dir as the `ts-*` entries, so an entry
  * carrying one worktree's absolute paths was reachable from every sibling
- * exactly as the TS ones were — the two orchestrators now read and write them
- * through `readSharedFor` / `publishShared`.
+ * exactly as the TS ones were. `ExtractionCache` (extraction-cache.rb) gates them.
  */
 describe("the ruby manifests are gated across worktrees too", () => {
   const KEY = "vendored-rails-contentkey";
+  const EXTRACTION_CACHE = path.resolve(import.meta.dirname, "../lib/extraction-cache.rb");
 
   function linkedWorktrees(): { a: string; b: string } {
     const repo = mkTmp();
@@ -639,44 +641,40 @@ describe("the ruby manifests are gated across worktrees too", () => {
     return { a, b };
   }
 
-  /** What `runRubyExtractShared` does: serve a servable entry, else extract,
-   *  publish, and use that. */
-  async function runIn(root: string, name: string, extract: () => string) {
-    const dir = (await sharedCacheDir(root))!;
-    const served = await readSharedFor(dir, name, KEY, root);
-    if (served !== null) return { manifest: served, extracted: false };
-    const own = extract();
-    await publishShared(dir, name, KEY, own, path.basename(root));
-    return { manifest: own, extracted: true };
+  /** What an extractor does for one package. */
+  async function runIn(root: string, name: string, own: unknown) {
+    const file = entryPath((await sharedCacheDir(root))!, name, KEY);
+    const driver = `cache = ExtractionCache.new(nil)
+      served = cache.read("pkg")
+      print JSON.generate({ manifest: served || cache.write("pkg", JSON.parse(ARGV[0])), extracted: !served })`;
+    const env = {
+      ...process.env,
+      EXTRACTION_CACHE_JSON: JSON.stringify({ root, entries: { pkg: file } }),
+    };
+    const args = [`-r${EXTRACTION_CACHE}`, "-e", driver, JSON.stringify(own)];
+    return JSON.parse(execFileSync("ruby", args, { env, encoding: "utf8" })) as object;
   }
 
   for (const name of ["rails-api", "rails-tests"]) {
-    it(`does not serve a ${name} entry carrying another worktree's path`, async () => {
+    it(`does not publish a ${name} entry carrying another worktree's path`, async () => {
       const { a, b } = linkedWorktrees();
-      const poisoned = JSON.stringify({
-        files: [{ path: `${a}/packages/activerecord/lib/base.ts` }],
-      });
-      // Written past the publish gate, as a pre-fix entry would be.
-      await writeShared((await sharedCacheDir(a))!, name, KEY, poisoned, path.basename(a));
+      const poisoned = { files: [{ path: `${a}/packages/activerecord/lib/base.ts` }] };
+      expect(await runIn(a, name, poisoned)).toEqual({ manifest: poisoned, extracted: true });
 
-      const own = JSON.stringify({ files: [{ path: "activerecord/lib/active_record/base.rb" }] });
-      expect(await runIn(b, name, () => own)).toEqual({ manifest: own, extracted: true });
+      const own = { files: [{ path: "activerecord/lib/active_record/base.rb" }] };
+      expect(await runIn(b, name, own)).toEqual({ manifest: own, extracted: true });
     });
 
     it(`still serves a vendored-source-relative ${name} entry`, async () => {
       const { a, b } = linkedWorktrees();
       // The only absolute-looking tokens in a real rails-api.json are route
       // strings, and neither is checkout-shaped.
-      const clean = JSON.stringify({
+      const clean = {
         files: [{ path: "activerecord/lib/active_record/base.rb" }],
         routes: ["/", "/rails/locks"],
-      });
-      expect((await runIn(a, name, () => clean)).extracted).toBe(true);
-      expect(
-        await runIn(b, name, () => {
-          throw new Error("B must not re-extract a servable entry");
-        }),
-      ).toEqual({ manifest: clean, extracted: false });
+      };
+      expect(await runIn(a, name, clean)).toEqual({ manifest: clean, extracted: true });
+      expect(await runIn(b, name, {})).toEqual({ manifest: clean, extracted: false });
     });
   }
 });

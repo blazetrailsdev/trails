@@ -33,7 +33,7 @@ import {
 import { tseLines } from "@blazetrails/tsc-core";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 import { readTimeZoneAwareAttributes } from "../type-virtualization/time-zone-aware-attributes.js";
-import { constantTableAssociationTargets } from "./ar-models-plugin.js";
+import { associationTargetsOf } from "./ar-models-plugin.js";
 import { promiseConditionDiagnostics } from "./promise-conditions.js";
 import { parseSchemaTs } from "./schema-ts-parser.js";
 import type { FixtureFile } from "./fixture-sets-plugin.js";
@@ -326,9 +326,18 @@ function handlePrintVirtualized(args: string[]): void {
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
   const configPath = findConfigFile(path.dirname(resolved), fs.existsSync);
-  const { modelFiles, superKeys, mailerKeys, constantTable, inheritedStateMachines } =
+  const {
+    modelFiles,
+    superKeys,
+    mailerKeys,
+    constantTable,
+    inheritedStateMachines,
+    modelRegistry,
+    defaultModels,
+  } =
     configPath === undefined
       ? {
+          modelRegistry: new Set<string>(),
           modelFiles: new Set<string>(),
           superKeys: new Map<string, string>(),
           mailerKeys: new Set<string>(),
@@ -341,13 +350,15 @@ function handlePrintVirtualized(args: string[]): void {
     ) ?? resolved;
   const isModelClass = (cls: ts.ClassDeclaration): boolean =>
     cls.name !== undefined && superKeys.has(classKey(fileName, cls.name.text));
-  const associationTargets = constantTableAssociationTargets(
+  const associationTargets = associationTargetsOf(
     constantTable,
     fileName,
     text,
     isModelClass,
     superKeys,
     inheritedStateMachines,
+    modelRegistry,
+    defaultModels,
   );
   const { text: virtualized } = virtualize(text, fileName, {
     isModelClass,

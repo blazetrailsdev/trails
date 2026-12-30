@@ -7,7 +7,7 @@ export function toMsgpackExt(this: symbol): string {
 
 export function fromMsgpackExt(data: Uint8Array): symbol {
   try {
-    return Symbol.for(new TextDecoder("utf-8", { fatal: true }).decode(data));
+    return Symbol.for(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data));
   } catch (error) {
     if (!(error instanceof globalThis.TypeError)) throw error;
     return Symbol.for(Array.from(data, (byte) => String.fromCharCode(byte)).join(""));

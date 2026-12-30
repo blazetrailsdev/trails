@@ -106,21 +106,26 @@ function discreteObjectP(obj: unknown): boolean {
  * classes.
  */
 export class Range<T = unknown> {
-  constructor(
-    /**
-     * @noRailsEquivalent PERMANENT — core Ruby `Range#begin`
-     * (`vendor/ruby/v3.3.11/range.c:1178` `range_begin`). No Rails file declares it, so
-     * `parity:api:extra` has no Ruby name to credit it against.
-     */
-    readonly begin: T | null,
-    readonly end: T | null,
-    /**
-     * @noRailsEquivalent PERMANENT — core Ruby `Range#exclude_end?`
-     * (`vendor/ruby/v3.3.11/range.c:133` `range_exclude_end_p`). No Rails file declares
-     * it, so `parity:api:extra` has no Ruby name to credit it against.
-     */
-    readonly excludeEnd: boolean = false,
-  ) {}
+  /**
+   * @noRailsEquivalent PERMANENT — core Ruby `Range#begin`
+   * (`vendor/ruby/v3.3.11/range.c:1178` `range_begin`). No Rails file declares it, so
+   * `parity:api:extra` has no Ruby name to credit it against.
+   */
+  declare readonly begin: T | null;
+  /** Core Ruby `Range#end` (`vendor/ruby/v3.3.11/range.c:1195` `range_end`).
+   * @noRailsEquivalent PERMANENT */
+  declare readonly end: T | null;
+  /**
+   * @noRailsEquivalent PERMANENT — core Ruby `Range#exclude_end?`
+   * (`vendor/ruby/v3.3.11/range.c:133` `range_exclude_end_p`). No Rails file declares
+   * it, so `parity:api:extra` has no Ruby name to credit it against.
+   */
+  declare readonly excludeEnd: boolean;
+
+  /** `range_initialize` (`vendor/ruby/v3.3.11/range.c:101`). */
+  constructor(begin: T | null, end: T | null, excludeEnd: boolean = false) {
+    rangeInit(this, begin, end, rtest(excludeEnd));
+  }
 
   /**
    * @noRailsEquivalent PERMANENT — core Ruby `Range#size`
@@ -586,7 +591,10 @@ export function rangeInit(range: Range, beg: unknown, end: unknown, excludeEnd: 
     if (v == null) throw new ArgumentError("bad value for range");
   }
 
-  Object.assign(range, { excludeEnd, begin: beg, end });
+  const r = range as { begin: unknown; end: unknown; excludeEnd: boolean };
+  r.begin = beg;
+  r.end = end;
+  r.excludeEnd = excludeEnd;
 
   if (range.constructor === Range) {
     Object.freeze(range);

@@ -40,7 +40,7 @@
  * aborts the run before any extraction.
  */
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { runFetch } from "../vendor-fetch.js";
@@ -60,14 +60,7 @@ import { compileConventions } from "../conventions.js";
 import { main as buildRailsPrivatesManifest } from "./build-rails-privates-manifest.js";
 import { main as buildRailsFileStructureManifest } from "./build-rails-file-structure-manifest.js";
 import { labelNamingShapes } from "./naming-shape.js";
-import {
-  sharedCacheDir,
-  hashParts,
-  fileHash,
-  readSharedFor,
-  publishShared,
-  pruneSharedCache,
-} from "@blazetrails/parity/shared-cache";
+import { pruneSharedCache } from "@blazetrails/parity/shared-cache";
 import { outputDir } from "../output-dir.js";
 import { ROOT_DIR as ROOT, parityConfig } from "../root.js";
 
@@ -83,22 +76,16 @@ const OUTPUT_DIR = outputDir("api-compare");
 // The inputs the Ruby extractor's mtime gate watches: the lockfile
 // (re-fetch), sources.ts (registry edits), parity.config.ts (package Ruby
 // roots) with each package's own config, and the extractor script
-// (output-shape changes). The shared cache keys on their CONTENT instead, so a
-// key computed in one worktree matches another's.
+// (output-shape changes). The shared cache's per-package entries are keyed by
+// content instead (extraction-cache.ts).
 const RAILS_INPUTS = [
   ...vendoredSourceFiles(parityConfig, ROOT),
   join(DIR, "../vendored-sources.ts"),
   join(ROOT, "parity.config.ts"),
   ...packageParityConfigFiles(ROOT),
+  join(DIR, "../extraction-cache.rb"),
   join(DIR, "extract-ruby-api.rb"),
 ];
-
-/** Content key for the Ruby manifest, or null if any input is missing. */
-async function railsCacheKey(): Promise<string | null> {
-  const inputs = await Promise.all(RAILS_INPUTS.map(fileHash));
-  if (inputs.some((h) => h === null)) return null;
-  return hashParts(inputs as string[]);
-}
 
 /**
  * True when `output/rails-api.json` is already newer than every input the
@@ -130,39 +117,16 @@ async function isWhole(railsOut: string): Promise<boolean> {
 }
 
 /**
- * Run the Ruby extractor, but first consult the cross-worktree shared cache.
- * A hit writes `output/rails-api.json` directly (the fresh mtime keeps the Ruby
- * extractor's own mtime gate satisfied) and skips the subprocess; a miss runs
- * Ruby and publishes the result for sibling worktrees.
+ * Run the Ruby extractor unless this worktree's whole manifest is current. A
+ * package already extracted, here or in another worktree, is read from the shared
+ * cache (extraction-cache.ts).
  */
 export async function runRubyExtractShared(cwd: string = ROOT): Promise<void> {
   const railsOut = join(OUTPUT_DIR, "rails-api.json");
-  // Warm same-worktree path: local output already current → Ruby would no-op,
-  // so skip the shared cache entirely (no redundant read/rewrite of the file).
   const whole = await isWhole(railsOut);
   if (!force && whole && (await railsOutputFresh(railsOut))) return;
-
-  const sharedDir = force ? null : await sharedCacheDir(ROOT, process.env.PARITY_CACHE_DIR);
-  const key = sharedDir ? await railsCacheKey() : null;
-
-  if (sharedDir && key) {
-    const cached = await readSharedFor(sharedDir, "rails-api", key, ROOT);
-    if (cached !== null) {
-      await mkdir(OUTPUT_DIR, { recursive: true });
-      await writeFile(railsOut, cached);
-      process.stdout.write("Rails manifest served from shared cross-worktree cache\n");
-      return;
-    }
-  }
-
   if (!whole) await rm(railsOut, { force: true });
   await runRubyExtract(cwd);
-
-  if (sharedDir && key) {
-    const produced = await readFile(railsOut, "utf-8").catch(() => null);
-    if (produced !== null)
-      await publishShared(sharedDir, "rails-api", key, produced, basename(ROOT));
-  }
 }
 
 /** RFC 0208: the `shape` label needs both manifests, so it is stamped once both exist. */

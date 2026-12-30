@@ -1,6 +1,7 @@
 const T = `Temporal`;
 const IPADDR = `import("@blazetrails/ruby-compat").IPAddr`;
 const TWZ = `import("@blazetrails/activesupport").TimeWithZone`;
+const FLOAT = `import("@blazetrails/ruby-compat/numeric").Float`;
 const TIME = `import("@blazetrails/date").Time`;
 
 export const ATTRIBUTE_TYPE_MAP: Record<string, string> = {
@@ -13,7 +14,7 @@ export const ATTRIBUTE_TYPE_MAP: Record<string, string> = {
   citext: "string",
   integer: "number",
   big_integer: "bigint",
-  float: "number",
+  float: FLOAT,
   decimal: "number",
   boolean: "boolean",
   date: `${T}.PlainDate`,
@@ -46,7 +47,7 @@ export const ATTRIBUTE_CAST_INPUT_MAP: Record<string, string> = {
   citext: "number | boolean",
   integer: "string | bigint",
   big_integer: "number | string",
-  float: "string | bigint",
+  float: "number | string | bigint",
   decimal: "string | bigint",
   boolean: "string | number",
   date: "string | { toDate(): unknown }",

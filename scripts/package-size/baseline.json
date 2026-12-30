@@ -110,12 +110,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1244986,
-      "reason": "BasicSocket raises a pending connection reset from reads and writes, 513 bytes; the other 12,300 since trails#11938 was on main already (trails#12018)"
+      "value": 1258568,
+      "reason": "BigDecimal#quo, nurat_convert, nucomp_convert, <=> coercion and Regexp.new's errors for the msgpack fuzz finds add 11,131 (trails#12064); the other 2,451 was on main already"
     },
     "unpacked": {
-      "value": 6120457,
-      "reason": "59,496 over 18 PRs since trails#11938: flipper's expressions (trails#11973, trails#12001) add 22,134, ember-cli-trails (trails#11964) 15,720"
+      "value": 6183900,
+      "reason": "nurat_convert, nucomp_convert, <=> coercion, Regexp.new's errors and eql? for the msgpack fuzz finds add 57,490, 47,321 of it within this value (trails#12064); the other 16,122 was on main already"
     },
     "entries": {
       "value": 705,
@@ -124,8 +124,8 @@
   },
   "bundle:Base": {
     "minified": {
-      "value": 2906002,
-      "reason": "Hash#to_query escapes with CGI.escape, as Rails does, which adds about 2KB; the other 27KB was on main already (trails#11974). Measured as the chunks that load with the entry under --splitting; modules loaded on demand by import() (libxml2, nokogiri, rack, msgpack) no longer count"
+      "value": 2935272,
+      "reason": "The msgpack fuzz fixes add 10,824, 9,336 of it within this value: Rational() and Complex() conversion, <=> coercion and Regexp.new's errors (trails#12064); the other 19,934 was on main already. Measured as the chunks that load with the entry under --splitting"
     },
     "gzip": {
       "value": 811965,

@@ -7,7 +7,7 @@ import { Authenticatable } from "./authenticatable.js";
 interface Resource {
   isValidForAuthentication(block?: () => unknown): unknown;
   unauthenticatedMessage(): unknown;
-  isValidPassword(password: unknown): boolean | Promise<boolean>;
+  isValidPassword(password: unknown): boolean | null | Promise<boolean | null>;
   afterDatabaseAuthentication(): unknown;
 }
 

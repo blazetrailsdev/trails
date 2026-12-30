@@ -12,6 +12,7 @@ require "fileutils"
 require "set"
 require "digest"
 require "date"
+require_relative "../extraction-cache"
 
 SCRIPT_DIR = File.dirname(__FILE__)
 PARITY_OUTPUT_DIR = ENV.fetch("PARITY_OUTPUT_DIR", "")
@@ -64,7 +65,7 @@ def ruby_api_inputs
       )
     end
   end
-  inputs << File.expand_path("../vendored-sources.ts", __dir__) << __FILE__
+  inputs << File.expand_path("../vendored-sources.ts", __dir__) << File.expand_path("../extraction-cache.rb", __dir__) << __FILE__
 end
 
 # The package `parity.config.ts` files among `ruby_api_inputs`, relative to the
@@ -6395,12 +6396,16 @@ def run
 
   hosted_files = PACKAGE_EXTRA_DIRS.values.flatten.grep(/\.rb\z/).map { |f| f.sub("/./", "/") }
 
-  extractors = {}
+  cache = ExtractionCache.new(ENV["LOCKFILE_PATH"])
   PACKAGE_DIRS.each do |pkg_name, pkg_dir|
     next unless File.directory?(pkg_dir)
 
+    if (cached = cache.read(pkg_name))
+      manifest[:packages][pkg_name] = cached
+      next
+    end
+
     extractor = ApiExtractor.new
-    extractors[pkg_name] = extractor
     rb_files = Dir.glob(File.join(pkg_dir, "**", "*.rb")).sort
 
     puts "Processing #{pkg_name}: #{rb_files.length} files..."
@@ -6465,36 +6470,17 @@ def run
       modules[fqn] = normalize_class_info(info)
     end
 
-    manifest[:packages][pkg_name] = {
+    manifest[:packages][pkg_name] = cache.write(pkg_name, {
       classes: classes,
       modules: modules,
       fileConstants: extractor.file_constants,
       fileHashKeys: extractor.file_hash_keys.transform_values { |ks| ks.to_a.sort },
-    }
+      hookMixins: extractor.hook_mixins,
+      loadHookTargets: extractor.load_hook_targets,
+      superclassGuards: extractor.classes.transform_values { |info| info[:superclassGuard] }.compact,
+    })
   end
-
-  # An `on_load` hook's include lands on classes in whichever package runs the
-  # hook, so it is resolved once every package has been extracted.
-  hook_mixins = extractors.values.flat_map(&:hook_mixins)
-  extractors.each do |pkg_name, extractor|
-    data = manifest[:packages][pkg_name]
-    extractor.load_hook_targets.each do |hook, fqns|
-      fqns.each do |fqn|
-        info = data[:classes][fqn] || data[:modules][fqn]
-        next unless info
-        hook_mixins.select { |m| m[:hook] == hook }.each do |m|
-          (info[:bootMixins] ||= []) << m[:statement] unless info[:bootMixins]&.include?(m[:statement])
-        end
-      end
-    end
-  end
-
-  resolve_superclass_guards!(extractors.values)
-  extractors.each do |pkg_name, extractor|
-    extractor.classes.each do |fqn, info|
-      manifest[:packages][pkg_name][:classes][fqn][:superclass] = info[:superclass] if info[:superclassGuard]
-    end
-  end
+  link_packages!(manifest[:packages])
 
   # Print summary
   manifest[:packages].each do |pkg, data|
@@ -6513,14 +6499,30 @@ def run
   puts "\nWritten to #{output_path}"
 end
 
-def resolve_superclass_guards!(extractors)
-  all = extractors.flat_map { |e| [e.modules, e.classes] }.reduce({}, :merge)
-  extractors.each do |extractor|
-    extractor.classes.each_value do |info|
-      guard = info[:superclassGuard]
-      next unless guard
-      next if extractor.send(:lookup_ancestor, guard[:defined], guard[:scope], all)
-      info[:superclass] = guard[:else]
+def link_packages!(packages)
+  # An `on_load` hook's include lands on classes in whichever package runs the
+  # hook, so it is resolved once every package has been extracted.
+  hook_mixins = packages.values.flat_map { |data| data.delete(:hookMixins) }
+  packages.each_value do |data|
+    data.delete(:loadHookTargets).each do |hook, fqns|
+      fqns.map(&:to_sym).each do |fqn|
+        info = data[:classes][fqn] || data[:modules][fqn]
+        next unless info
+        hook_mixins.select { |m| m[:hook] == hook.to_s }.each do |m|
+          (info[:bootMixins] ||= []) << m[:statement] unless info[:bootMixins]&.include?(m[:statement])
+        end
+      end
+    end
+  end
+  resolve_superclass_guards!(packages.values)
+end
+
+def resolve_superclass_guards!(packages)
+  all = packages.flat_map { |data| [data[:modules], data[:classes]] }.reduce({}, :merge).transform_keys(&:to_s)
+  packages.each do |data|
+    data.delete(:superclassGuards).each do |fqn, guard|
+      next if ApiExtractor.new.send(:lookup_ancestor, guard[:defined], guard[:scope], all)
+      data[:classes][fqn][:superclass] = guard[:else]
     end
   end
 end

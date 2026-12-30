@@ -330,6 +330,7 @@ export function rubyApiInputs(): string[] {
     path.join(ROOT_DIR, "parity.config.ts"),
     ...packageParityConfigFiles(ROOT_DIR),
     path.join(import.meta.dirname, "../vendored-sources.ts"),
+    path.join(import.meta.dirname, "../extraction-cache.rb"),
     path.join(import.meta.dirname, "extract-ruby-api.rb"),
   ];
 }

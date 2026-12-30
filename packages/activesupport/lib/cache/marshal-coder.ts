@@ -114,7 +114,11 @@ function unescapeControlChars(json: string): string {
   );
 }
 
+/** @perf 20x — PERMANENT */
+const CONTROL_CHAR = /[^ -\uffff]/;
+
 function escapeControlChars(dumped: string): string {
+  if (!CONTROL_CHAR.test(dumped)) return dumped;
   let escaped = "";
   for (const char of dumped) {
     const code = char.charCodeAt(0);

@@ -38,15 +38,20 @@ $VERBOSE = nil
 Encoding.default_external = Encoding::UTF_8
 Encoding.default_internal = nil
 
-HasValue = Struct.new(:value)
+HasValue = Struct.new(:value) do
+  def self.utf8_text(value)
+    return value if value.instance_of?(String) && value.encoding == Encoding::UTF_8
+    raise ArgumentError, "not a UTF-8 String"
+  end
+end
 
 class ParityFromMsgpackExt < HasValue
-  def self.from_msgpack_ext(string) = new(string.delete_suffix("!"))
+  def self.from_msgpack_ext(string) = new(utf8_text(string).delete_suffix("!"))
   def to_msgpack_ext = "#{value}!"
 end
 
 class ParityJsonCreate < HasValue
-  def self.json_create(hash) = new(hash["value"])
+  def self.json_create(hash) = new(utf8_text(hash.is_a?(Hash) ? hash["value"] : nil))
   def as_json = { "value" => value }
 end
 
@@ -151,6 +156,7 @@ def hex(string) = string.unpack1("H*").upcase
 def pairs(hash) = hash.map { |k, v| [describe(k), describe(v)] }
 
 def describe(value)
+  value = value.dup if value.frozen? && [ActiveSupport::TimeWithZone, URI::Generic].any? { |klass| klass === value }
   case value
   when nil then ["nil"]
   when true, false then ["bool", value.to_s]
@@ -254,6 +260,51 @@ SURFACES = {
   )
 }
 
+STREAM_FACTORIES = {
+  "native" => MessagePack::DefaultFactory,
+  "timestamp" => timestamp_factory,
+  "extensions" => factory,
+  "error" => factory(:error),
+  "fallback" => factory(:fallback)
+}
+
+class ChunkIO
+  def initialize(chunks)
+    @chunks = chunks.map { |chunk| [chunk].pack("H*") }
+  end
+
+  def read(length, buffer = nil)
+    return nil if @chunks.empty?
+    chunk = @chunks.shift
+    @chunks.unshift(chunk.byteslice(length..)) if chunk.bytesize > length
+    chunk = chunk.byteslice(0, length)
+    buffer ? buffer.replace(chunk) : chunk
+  end
+end
+
+def stream(spec)
+  options = spec["opts"].to_h { |name| [name.to_sym, true] }
+  factory = STREAM_FACTORIES.fetch(spec["factory"])
+  unpacker = spec["io"] ? factory.unpacker(ChunkIO.new(spec["io"]), **options) : factory.unpacker(**options)
+  spec["ops"].map do |op, bytes|
+    each = []
+    begin
+      value =
+        case op
+        when "feed" then unpacker.feed([bytes].pack("H*")) && nil
+        when "each" then unpacker.each { |object| each << describe(object) } && nil
+        when "reset" then unpacker.reset && nil
+        else unpacker.public_send(op)
+        end
+      frozen = spec["opts"].include?("freeze") && [Array, Hash].include?(value.class)
+      ["ok", describe(value), *each, *([value.frozen?.to_s] if frozen)]
+    rescue StandardError, SystemStackError => e
+      raised = error(op, e)
+      ["raise", raised["class"], raised["message"], *each]
+    end
+  end
+end
+
 def error(phase, e)
   { "phase" => phase, "class" => e.class.name, "message" => e.message.dup.force_encoding("UTF-8").scrub }
 end
@@ -266,8 +317,12 @@ rescue StandardError, SystemStackError, SystemExit => e
 end
 
 def run(input)
+  ActiveSupport::TimeZone.instance_variable_set(:@lazy_zones_map, Concurrent::Map.new)
   input = { "surface" => "native", "spec" => input } if input.key?("t")
   spec = input["spec"]
+  if spec["t"] == "stream"
+    return { "msgpack" => MessagePack::VERSION, "loaded" => JSON.generate(stream(spec), max_nesting: false) }
+  end
   surface = SURFACES.fetch(input["surface"])
   result = { "msgpack" => MessagePack::VERSION, "factory" => surface.factory }
 

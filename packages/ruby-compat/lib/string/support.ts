@@ -169,7 +169,9 @@ export function num2long(val: unknown): number {
 export function num2int(val: unknown): number {
   const num = num2long(val);
   if (num < -(2 ** 31) || num > 2 ** 31 - 1) {
-    throw new RbRangeError(`integer ${num} too ${num < 0 ? "small" : "big"} to convert to \`int'`);
+    throw new RbRangeError(
+      `integer ${typeof val === "bigint" ? val : num} too ${num < 0 ? "small" : "big"} to convert to \`int'`,
+    );
   }
   return num;
 }

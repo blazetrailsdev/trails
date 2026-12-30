@@ -26,6 +26,7 @@ const NOT_IN_COMMAND: Record<string, string> = {
     ...["pnpm install", "pnpm build", "pnpm vendor:fetch", "ruby 'print RUBY_DESCRIPTION'"],
     ...["Ruby extraction inputs", "Fetch origin/main and the merge base"],
     ...["Prune parity shared cache", "Stage parity outputs", "Parity stats", "parity-stats.ts"],
+    "node packages/parity/bin/parity.js extraction-cache:touch",
   ),
   ...because(
     "regenerates a file of a trails package from its vendored Ruby",
@@ -79,8 +80,8 @@ function segmentKeys(name: string, text: string): string[] {
   const segment = text.trim().replace(/^(?:(?:if|then|else|do|!) )+/, "");
   const [run] = /packages\/parity\/lib\/[\w/-]+\.ts.*|eslint --no-inline.*/.exec(segment) ?? [];
   if (run !== undefined) return keys(run.replace(/\)+$/, "").split(/\s+/));
-  const [, tool] = /\bruby extract-ruby-(api|tests)\.rb$/.exec(segment) ?? [];
-  if (tool) return [`${tool === "api" ? "api" : "test"}-compare/extract-ruby-${tool}.rb`];
+  const [, tool] = /\bparity\.js (api|test):ruby-extract$/.exec(segment) ?? [];
+  if (tool) return [`${tool}-compare/extract-ruby-${tool === "api" ? "api" : "tests"}.rb`];
   if (PLUMBING.test(segment)) return [];
   const command = segment.replace(/^(?:\w+=\S+ )+/, "").replace(/ >.*/, "");
   if (!/^(?:pnpm|npx|node|ruby|bash|sh) /.test(command)) return [name];

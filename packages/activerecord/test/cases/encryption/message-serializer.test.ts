@@ -18,7 +18,7 @@ describe("ActiveRecord::Encryption::MessageSerializerTest", () => {
     const serializer = new MessageSerializer();
     const message = new Message({ payload: "some payload", headers: { key_1: "1" } });
     message.headers.set(
-      "other_message",
+      Symbol.for("other_message"),
       new Message({
         payload: "some other secret payload",
         headers: { some_header: "some other value" },
@@ -74,13 +74,13 @@ describe("ActiveRecord::Encryption::MessageSerializerTest", () => {
       headers: { some_header: "some other value" },
     });
     otherMessage.headers.set(
-      "yet_another_message",
+      Symbol.for("yet_another_message"),
       new Message({
         payload: "yet some other secret payload",
         headers: { some_header: "yet some other value" },
       }),
     );
-    message.headers.set("other_message", otherMessage);
+    message.headers.set(Symbol.for("other_message"), otherMessage);
 
     expect(() => serializer.load(serializer.dump(message))).toThrow(Decryption);
   });

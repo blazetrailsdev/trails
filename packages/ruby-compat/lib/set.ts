@@ -4,7 +4,15 @@ import { rbDefineAllocFunc, rbObjDup, constSet } from "./include.js";
 import { NotImplementedError } from "./not-implemented-error.js";
 import { rbEqual } from "./rb-equal.js";
 
-import { rbDeclareIvar, rbModName, rbObjClass, rbObjRespondTo, TopLevel } from "./object.js";
+import { rbCheckStringType } from "./string/support.js";
+import {
+  isPlainHash,
+  rbDeclareIvar,
+  rbModName,
+  rbObjClass,
+  rbObjRespondTo,
+  TopLevel,
+} from "./object.js";
 
 interface JsSet<T> {
   readonly size: number;
@@ -102,9 +110,13 @@ export class Set<T> extends JsSet<T> {
     } else if (typeof (enumerable as Partial<Each<E>> | null)?.each === "function") {
       if (block) (enumerable as unknown as Each<E>).each(block);
     } else if (
-      typeof (enumerable as Partial<Iterable<E>> | null)?.[Symbol.iterator] === "function"
+      typeof (enumerable as Partial<Iterable<E>> | null)?.[Symbol.iterator] === "function" &&
+      (Array.isArray(enumerable) ||
+        (!(enumerable instanceof Uint8Array) && rbCheckStringType(enumerable) === null))
     ) {
       if (block) for (const o of enumerable) block(o);
+    } else if (isPlainHash(enumerable)) {
+      if (block) for (const o of Object.entries(enumerable)) block(o as E);
     } else {
       throw new ArgumentError("value must be enumerable");
     }

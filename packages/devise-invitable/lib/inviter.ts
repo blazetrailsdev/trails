@@ -55,7 +55,7 @@ export class Inviter {
   }
 
   /** @internal */
-  async decrementInvitationLimitBang(this: InviterRecord): Promise<unknown> {
+  async decrementInvitationLimitBang(this: InviterRecord): Promise<boolean | null | undefined> {
     const klass = this.constructor as unknown as InviterClass;
     if (isPresent(klass.invitationLimit)) {
       if (!this.isInvitationLimitAttribute()) return null;
@@ -97,3 +97,19 @@ Concern.included.call(Inviter, null, function (this: typeof Base) {
 });
 
 DeviseInvitable.Inviter = Inviter;
+
+declare module "./namespaces.js" {
+  namespace DeviseInvitable {
+    interface Inviter {
+      get sentInvitations(): ReturnType<typeof Invitation.pending>;
+      get invitationLimit(): number | null;
+      hasInvitationsLeft(): Promise<boolean>;
+      decrementInvitationLimitBang(): Promise<boolean | null | undefined>;
+      isInvitationLimitAttribute(): boolean;
+    }
+
+    namespace Inviter {
+      type ClassMethods = InviterClass;
+    }
+  }
+}

@@ -197,8 +197,8 @@ describe("TimeZoneConverter#serialize containers", () => {
 
   it("leaves an infinite range bound untouched", async () => {
     const converter = new TimeZoneConverter(new RangeType(new Types.DateTimeType({})));
-    const serialized = converter.serialize(new Range<unknown>(-Infinity, twz(), false)) as Range;
-    expect(serialized.begin).toBe(-Infinity);
+    const serialized = converter.serialize(new Range<unknown>(twz(), Infinity, false)) as Range;
+    expect(serialized.end).toBe(Infinity);
   });
 
   it("answers respond_to?(:infinite?) for a value carrying its own infinite?", async () => {

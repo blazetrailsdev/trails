@@ -554,9 +554,24 @@ describe("Time", () => {
       expect(t.getlocal("+05:00").toS()).toBe("2020-01-01 17:00:00 +0500");
     });
 
+    it("a String that is no utc_offset raises, a zone name included", () => {
+      const message = `"+HH:MM", "-HH:MM", "UTC" or "A".."I","K".."Z" expected for utc_offset: America/New_York`;
+      expect(() => Time.utc(2020).getlocal("America/New_York")).toThrow(message);
+      expect(() => Time.at(0, { in: "America/New_York" })).toThrow(message);
+      expect(() => Time.new(2020, 1, 1, 0, 0, 0, { in: "America/New_York" })).toThrow(message);
+    });
+
+    it("raises for an offset of a day or more", () => {
+      const binary = (text: string) => new TextEncoder().encode(text) as never;
+      expect(Time.at(0, { in: binary("+01:00") }).utcOffset).toBe(3600);
+      expect(() => Time.at(0, { in: binary("") })).toThrow(/expected for utc_offset: $/);
+      expect(() => Time.at(0, { in: 86400 })).toThrow("utc_offset out of range");
+      expect(() => Time.at(0).getlocal(-86400)).toThrow("utc_offset out of range");
+    });
+
     it("a zone identifier stands in for MRI's zone object argument", () => {
       const t = Time.utc(2020, 1, 1, 12, 0, 0);
-      const eastern = t.getlocal("America/New_York");
+      const eastern = t.getlocal(new Timezone("America/New_York"));
       expect(eastern.utcOffset).toBe(-18000);
       expect(eastern.zone).toBeInstanceOf(Timezone);
       expect(eastern.zone).toBe(eastern.zone);
@@ -566,9 +581,9 @@ describe("Time", () => {
 
     it("seats a timezone object answering utcToLocal as the zone (`zone_localtime`)", () => {
       const tz = {
-        utcToLocal: (tm: Time) => tm.getlocal("America/New_York"),
-        abbr: (tm: Time) => tm.getlocal("America/New_York").strftime("%Z"),
-        isDst: (tm: Time) => tm.getlocal("America/New_York").isdst,
+        utcToLocal: (tm: Time) => tm.getlocal(new Timezone("America/New_York")),
+        abbr: (tm: Time) => tm.getlocal(new Timezone("America/New_York")).strftime("%Z"),
+        isDst: (tm: Time) => tm.getlocal(new Timezone("America/New_York")).isdst,
       };
       const eastern = Time.utc(2020, 1, 1, 12, 0, 0).getlocal(tz);
       expect(eastern.zone).toBe(tz);
@@ -1131,6 +1146,13 @@ describe("Time.at with a boxed Float", () => {
 describe("Time.at num_exact_fail", () => {
   it("names the operand's class", () => {
     expect(() => Time.at(null)).toThrow("can't convert NilClass into an exact number");
+    expect(() => Time.at(1, null)).toThrow("can't convert NilClass into an exact number");
+    expect(() => Time.at(1, null, "nanosecond", { in: 172800 })).toThrow(
+      "can't convert NilClass into an exact number",
+    );
+    expect(() => Time.at(1, 0, "nanosecond", { in: {} as never })).toThrow(
+      "can't convert Hash into an exact number",
+    );
   });
 });
 
@@ -1141,24 +1163,37 @@ describe("Time#utc_offset in a named zone, from the cached offset interval", () 
 
   it("searches transitions once for a zone with no transition after the instant", () => {
     const spy = vi.spyOn(Temporal.ZonedDateTime.prototype, "getTimeZoneTransition");
-    expect(Time.at(1_700_000_000, { in: "Asia/Thimphu" }).utcOffset).toBe(21600);
+    expect(Time.at(1_700_000_000, { in: new Timezone("Asia/Thimphu") }).utcOffset).toBe(21600);
     const searches = spy.mock.calls.length;
     expect(searches).toBeGreaterThan(0);
-    expect(Time.at(1_800_000_000, { in: "Asia/Thimphu" }).utcOffset).toBe(21600);
+    expect(Time.at(1_800_000_000, { in: new Timezone("Asia/Thimphu") }).utcOffset).toBe(21600);
     expect(spy.mock.calls.length).toBe(searches);
   });
 
   it("starts an interval at its transition and ends it just before the next", () => {
     const boundary = 1_710_054_000;
-    expect(Time.at(boundary - 3600, { in: "America/New_York" }).utcOffset).toBe(-18000);
-    expect(Time.at(boundary, { in: "America/New_York" }).utcOffset).toBe(-14400);
+    expect(Time.at(boundary - 3600, { in: new Timezone("America/New_York") }).utcOffset).toBe(
+      -18000,
+    );
+    expect(Time.at(boundary, { in: new Timezone("America/New_York") }).utcOffset).toBe(-14400);
     expect(
-      Time.at(new Rational(boundary * 1000 - 1, 1000), { in: "America/New_York" }).utcOffset,
+      Time.at(new Rational(boundary * 1000 - 1, 1000), { in: new Timezone("America/New_York") })
+        .utcOffset,
     ).toBe(-18000);
   });
 
   it("treats a lowercase utc zone as UTC", () => {
     expect(Time.at(0, { in: "utc" }).isUtc()).toBe(true);
+    expect(Time.at(0).getlocal("Utc").isUtc()).toBe(true);
+    expect(Time.at(0, { in: new Timezone("utc") }).isUtc()).toBe(true);
+  });
+
+  it("treats a negative zero offset as UTC", () => {
+    for (const zone of ["-00:00", "-0000", "-00", "-00:00:00"]) {
+      expect(Time.at(0, { in: zone }).inspect()).toBe("1970-01-01 00:00:00 UTC");
+      expect(Time.at(0).getlocal(zone).isUtc()).toBe(true);
+    }
+    expect(Time.at(0, { in: "+00:00" }).inspect()).toBe("1970-01-01 00:00:00 +0000");
   });
 });
 

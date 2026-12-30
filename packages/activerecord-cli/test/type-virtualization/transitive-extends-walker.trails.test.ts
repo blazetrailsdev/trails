@@ -536,9 +536,9 @@ describe("collectBaseDescendants", () => {
       const proxy = 'import("@blazetrails/activerecord").AssociationProxy<User>';
       expect(find(/declare users: (.*);/)).toEqual(twice(proxy));
       expect(find(/import type { (User) } from "\.\/user\.js"/)).toEqual(twice("User"));
-      expect(find(/declare static ordered: \((.*?)\) =>/)).toEqual(twice(""));
+      expect(find(/declare static ordered: .*?\(this: __Class(.*?)\): import/)).toEqual(twice(""));
       const [user, by] = ['import("./user.js")', 'import("./post/accessable.js")'];
-      expect(find(/declare static by: \((.*)\) =>/)).toEqual(
+      expect(find(/declare static by: .*\(this: __Class, (.*)\): import/)).toEqual(
         twice(
           `user: ${user}.User, at: unknown, by: ${by}.By[], m: ${user}.User, d: ${user}.default, o: ${by}.default, cb: (User: ${user}.User) => void, i: unknown, g: <User>(a: User) => User, n?: number, ...rest: unknown[]`,
         ),

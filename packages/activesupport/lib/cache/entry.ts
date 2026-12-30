@@ -1,5 +1,6 @@
 import { Time } from "@blazetrails/date";
 import { rbObjDup, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbDbl2num, toF } from "@blazetrails/ruby-compat/numeric";
 import { rbCNumeric } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
@@ -34,13 +35,11 @@ export class Entry {
   ) {
     this._value = value;
     this.version = options.version ?? null;
-    this._createdAt = 0;
+    this._createdAt = rbDbl2num(0);
     if (options.expiresAt != null) {
-      this._expiresIn = options.expiresAt - this._createdAt;
+      this._expiresIn = toF(options.expiresAt);
     } else if (options.expiresIn != null) {
-      const expiresIn =
-        typeof options.expiresIn === "number" ? options.expiresIn : options.expiresIn.toF();
-      this._expiresIn = expiresIn + Time.now().toF();
+      this._expiresIn = rbDbl2num(toF(options.expiresIn) + Time.now().toF());
     } else {
       this._expiresIn = null;
     }
@@ -52,11 +51,11 @@ export class Entry {
   }
 
   get expiresAt(): number | null {
-    return this._expiresIn != null ? this._createdAt + this._expiresIn : null;
+    return this._expiresIn != null ? rbDbl2num(this._createdAt + this._expiresIn) : null;
   }
 
   set expiresAt(value: number | null) {
-    this._expiresIn = value != null ? value - this._createdAt : null;
+    this._expiresIn = value != null ? rbDbl2num(toF(value) - this._createdAt) : null;
   }
 
   isExpired(): boolean {

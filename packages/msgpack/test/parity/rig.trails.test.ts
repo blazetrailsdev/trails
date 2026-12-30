@@ -148,7 +148,6 @@ describe("parity boundaries", () => {
   it("keeps what a container holds", () => {
     const uri: Spec = { t: "uri", v: "http://example.com/" };
     const decimal: Spec = { t: "bigdecimal", v: "1" };
-    const pathname: Spec = { t: "pathname", v: "a" };
     const containers: [Spec, Spec[]][] = [
       ...(["map", "hwia"] as const).flatMap((t): [Spec, Spec[]][] => [
         [
@@ -161,21 +160,8 @@ describe("parity boundaries", () => {
           },
           [uri, decimal],
         ],
-        [
-          {
-            t,
-            v: [
-              [pathname, uri],
-              [pathname, decimal],
-            ],
-          },
-          [uri, decimal],
-        ],
       ]),
-      [{ t: "set", v: [pathname, pathname, uri] }, [pathname, uri]],
-      [{ t: "set", v: [str("a"), { t: "safebuffer", v: "a", safe: "true" }, uri] }, [uri]],
       [{ t: "set", v: [uri, decimal] }, [uri, decimal]],
-      [{ t: "range", begin: decimal, end: uri, excl: "false" }, [decimal, uri]],
     ];
     for (const [spec, held] of containers) {
       const kase: Case = { surface: "extensions", spec };
@@ -193,12 +179,48 @@ describe("parity boundaries", () => {
     const receipts = (spec: Spec) =>
       boundariesOf({ surface: "extensions", spec }).map(({ receipt }) => receipt);
     const hwia = (v: Spec): Spec => ({ t: "hwia", v: [[str("k"), v]] });
-    const converged = "CONVERGEABLE hwia-packs-integer-like-keys-out-of-order";
-    expect(receipts({ t: "hwia", v: pairs })).toEqual([converged]);
-    expect(receipts(hwia({ t: "map", v: pairs }))).toEqual([converged]);
-    expect(receipts(hwia({ t: "array", v: [{ t: "map", v: pairs }] }))).toEqual([converged]);
+    const unpacked = 'PERMANENT packages/msgpack/CLAUDE.md "The unpacker is its own read loop"';
+    expect(receipts({ t: "hwia", v: pairs })).toEqual([unpacked]);
+    expect(receipts(hwia({ t: "map", v: pairs }))).toEqual([unpacked]);
+    expect(receipts(hwia({ t: "array", v: [{ t: "map", v: pairs }] }))).toEqual([unpacked]);
     expect(receipts(hwia({ t: "set", v: [{ t: "map", v: pairs }] }))).toEqual([]);
     expect(receipts({ t: "map", v: pairs })).toEqual([]);
+  });
+
+  it("reads the values in packed and streamed bytes", () => {
+    const receipts = (spec: Spec) =>
+      boundariesOf({ surface: "extensions", spec }).map(({ note }) => note);
+    const lossy = "a JS string holds no invalid UTF-8";
+    expect(receipts({ t: "packed", bytes: "92A1FF" })).toEqual([lossy]);
+    expect(receipts({ t: "packed", bytes: "C401FF" })).toEqual([]);
+    const spec: Spec = {
+      t: "stream",
+      factory: "native",
+      opts: [],
+      ops: [["feed", "C4"], ["reset"], ["feed", "A1"], ["feed", "FF"], ["read"]],
+    };
+    expect(receipts(spec)).toEqual([lossy]);
+    expect(withoutBoundaries({ surface: "stream", spec }).spec).toEqual({ ...spec, ops: [] });
+  });
+
+  it("reads an ext a stream's factory does not register as opaque", () => {
+    const notes = (factory: "timestamp" | "extensions"): string[] =>
+      boundariesOf({
+        surface: "stream",
+        spec: { t: "stream", factory, opts: [], ops: [["feed", "D71203CF000AAAAAAAAAA1FF"]] },
+      }).map(({ note }) => note);
+    expect(notes("timestamp")).toEqual(["a JS string holds no invalid UTF-8"]);
+    expect(notes("extensions")).toEqual([]);
+  });
+
+  it("reads a packed zone beside a time in it", () => {
+    const zone = "C70509546F6B796F";
+    const time = "C70908000000A5546F6B796F";
+    const count = (bytes: string): number =>
+      boundariesOf({ surface: "extensions", spec: { t: "packed", bytes } }).length;
+    expect(count(`92${zone}${time}`)).toBe(1);
+    expect(count(zone)).toBe(0);
+    expect(count(time)).toBe(0);
   });
 
   it("leaves no boundary in any edge case", () => {

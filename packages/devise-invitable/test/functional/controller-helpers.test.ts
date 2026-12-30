@@ -5,16 +5,6 @@ import { InvitationsController } from "../../lib/app/controllers/devise/invitati
 import { teardown } from "../support/teardown.js";
 import { ApplicationController } from "../trails-app/app/controllers/application-controller.js";
 
-type Controller = Record<
-  | "afterSignInPathFor"
-  | "afterSignOutPathFor"
-  | "afterInvitePathFor"
-  | "afterAcceptPathFor"
-  | "invalidTokenPathFor"
-  | "isDeviseController",
-  (...args: unknown[]) => unknown
->;
-
 describe("ControllerHelpersTest", () => {
   class ControllerHelpersTest extends TestCase {
     static {
@@ -23,12 +13,12 @@ describe("ControllerHelpersTest", () => {
   }
 
   let tc: ControllerHelpersTest;
-  let controller: Controller;
+  let controller: ApplicationController & { isDeviseController(): boolean };
 
   beforeEach(async ({ task }) => {
     tc = new ControllerHelpersTest(task.name);
     await tc.beforeSetup();
-    controller = tc.controller as unknown as Controller;
+    controller = tc.controller as typeof controller;
   });
 
   afterEach(async () => {

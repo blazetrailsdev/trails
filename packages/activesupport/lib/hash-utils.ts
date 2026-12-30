@@ -485,7 +485,9 @@ function buildQueryParts(value: unknown, key: string): string {
   }
   if (value == null) return encodeQueryKey(key);
   if (isPlainObject(value) || value instanceof Map) return toQuery(value, key);
-  if (rbObjRespondTo(value, "toQuery")) {
+  /** @perf 25% — PERMANENT */
+  const primitive = typeof value === "string" || typeof value === "number";
+  if (!primitive && rbObjRespondTo(value, "toQuery")) {
     return (value as { toQuery(key: string): string }).toQuery(key);
   }
   return `${encodeQueryKey(key)}=${encodeQueryValue(toParam(value))}`;

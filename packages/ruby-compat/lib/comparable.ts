@@ -18,6 +18,8 @@
 
 import { ArgumentError } from "./argument-error.js";
 import {
+  TEMPORAL_METHOD_TABLE,
+  rbCheckFuncall,
   rbCTime,
   rbInspect,
   rbObjClass,
@@ -98,10 +100,13 @@ export function cmp(a: unknown, b: unknown): number | null {
   if (b instanceof Number) b = b.valueOf();
   if (isComparable(a)) return a.compareTo(b) ?? null;
   if (isCmpSpelling(a)) return a.cmp(b) ?? null;
+  if (
+    rbObjClass(a) === reopened(rbCTime) &&
+    typeof (a as { compare?: unknown }).compare === "function"
+  ) {
+    return (a as { compare(o: unknown): number | null }).compare(b) ?? null;
+  }
   if (rbObjClass(a) === reopened(rbCTime) && rbObjClass(b) === reopened(rbCTime)) {
-    if (typeof (a as { compare?: unknown }).compare === "function") {
-      return (a as { compare(o: unknown): number | null }).compare(b) ?? null;
-    }
     const x = (a as { epochNanoseconds?: bigint }).epochNanoseconds;
     const y = (b as { epochNanoseconds?: bigint }).epochNanoseconds;
     if (x !== undefined && y !== undefined) return x < y ? -1 : x > y ? 1 : 0;
@@ -114,6 +119,10 @@ export function cmp(a: unknown, b: unknown): number | null {
   ) {
     const c = isComparable(b) ? b.compareTo(a) : b.cmp(a);
     return c == null ? null : -c;
+  }
+  const seat = kTemporalDateP(a) ? TEMPORAL_METHOD_TABLE[temporalTag(a)!].cmp : undefined;
+  if (seat !== undefined && temporalTag(a) !== temporalTag(b)) {
+    return (seat as (self: unknown, other: unknown) => number | null)(a, b);
   }
   if (kTemporalDateP(a) && (typeof b === "number" || typeof b === "bigint")) {
     const ajd = mAjd(a);
@@ -142,11 +151,7 @@ export function cmp(a: unknown, b: unknown): number | null {
     if (Number.isNaN(a)) return null;
     if (typeof b !== "number" && typeof b !== "bigint") {
       if (typeof a === "number" && !Number.isFinite(a)) {
-        const i = kTemporalDateP(b)
-          ? false
-          : rbObjRespondTo(b, "isInfinite")
-            ? (b as { isInfinite(): unknown }).isInfinite()
-            : undefined;
+        const i = kTemporalDateP(b) ? false : rbCheckFuncall(b, "isInfinite");
         if (i !== undefined) {
           if (i != null && i !== false) {
             const j = rbCmpint(i as number, a, b);
@@ -155,18 +160,7 @@ export function cmp(a: unknown, b: unknown): number | null {
           return a > 0 ? 1 : -1;
         }
       }
-      /* `rb_num_coerce_cmp` (`vendor/ruby/v3.3.11/numeric.c:484`) over
-         `do_coerce` (`:455`): an operand answering `coerce` is sent it, and
-         the pair it returns is compared. */
-      if (rbObjRespondTo(b, "coerce")) {
-        const ary = (b as { coerce(x: unknown): unknown }).coerce(a);
-        if (ary === null || ary === undefined) return null;
-        if (!Array.isArray(ary) || ary.length !== 2) {
-          throw new TypeError("coerce must return [x, y]");
-        }
-        return cmp(ary[0], ary[1]);
-      }
-      return null;
+      return rbNumCoerceCmp(a, b);
     }
     if (Number.isNaN(b)) return null;
     return a < b ? -1 : a > b ? 1 : 0;
@@ -212,6 +206,24 @@ export function cmp(a: unknown, b: unknown): number | null {
      `==` operand and nil otherwise, rather than JS relational coercion, which
      orders `false` before `true` where Ruby answers nil. */
   return rbEqual(a, b) ? 0 : null;
+}
+
+/**
+ * `rb_num_coerce_cmp` (`vendor/ruby/v3.3.11/numeric.c:484`) over `do_coerce`
+ * (`:455`): an operand answering `coerce` is sent it, and the pair it returns is
+ * compared.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbNumCoerceCmp(x: unknown, y: unknown): number | null {
+  if (!rbObjRespondTo(y, "coerce")) return null;
+  const ary = (y as { coerce(x: unknown): unknown }).coerce(x);
+  if (ary === null || ary === undefined) return null;
+  if (!Array.isArray(ary) || ary.length !== 2) {
+    throw new TypeError("coerce must return [x, y]");
+  }
+  return cmp(ary[0], ary[1]);
 }
 
 function kTemporalDateP(value: unknown): boolean {

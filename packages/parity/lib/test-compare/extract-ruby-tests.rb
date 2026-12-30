@@ -17,6 +17,7 @@ require "pathname"
 require "set"
 require "time"
 require "fileutils"
+require_relative "../extraction-cache"
 
 SCRIPT_DIR = File.dirname(__FILE__)
 PARITY_OUTPUT_DIR = ENV.fetch("PARITY_OUTPUT_DIR", "")
@@ -24,6 +25,7 @@ OUTPUT_DIR = ENV.fetch("TEST_COMPARE_OUTPUT_DIR") do
   PARITY_OUTPUT_DIR.empty? ? File.join(SCRIPT_DIR, "output") : File.join(PARITY_OUTPUT_DIR, "test-compare")
 end
 LOCKFILE = ENV.fetch("LOCKFILE_PATH") { File.expand_path("../../../../vendor/sources.lock.json", __dir__) }
+EXTRACTION_CACHE = ExtractionCache.new(LOCKFILE)
 
 # PACKAGE_TEST_DIRS is fed by the caller via TEST_PATHS_JSON (a JSON map of
 # {package_name: absolute_test_dir}). Built by vendor:fetch --print-test-paths
@@ -210,19 +212,15 @@ LOOP_OPAQUE_CELL = Object.new.freeze
 LOOP_FALSY = { "nil" => Object.new.freeze, "false" => Object.new.freeze }.freeze
 
 def vendored_ruby_version
-  @vendored_ruby_version ||=
-    JSON.parse(File.read(LOCKFILE)).dig("sources", "ruby", "ref")&.delete_prefix("v")&.tr("_", ".") || RUBY_VERSION
+  EXTRACTION_CACHE.ref("ruby")&.delete_prefix("v")&.tr("_", ".") || RUBY_VERSION
 end
 
 def rails_release
-  @rails_release ||= Gem::Version.new(
-    JSON.parse(File.read(File.join(SCRIPT_DIR, "..", "..", "..", "..", "vendor", "sources.lock.json")))
-      .dig("sources", "rails", "ref").delete_prefix("v")
-  )
+  Gem::Version.new(EXTRACTION_CACHE.ref("rails").delete_prefix("v"))
 end
 
 def rack_release
-  @rack_release ||= JSON.parse(File.read(LOCKFILE)).dig("sources", "rack", "ref")&.delete_prefix("v")
+  EXTRACTION_CACHE.ref("rack")&.delete_prefix("v")
 end
 
 class TestExtractor
@@ -643,7 +641,10 @@ class TestExtractor
     @module_includes[name] ||= @gate_stack.dup
   end
 
-  LIB_TEST_MODULES = %w[ActiveModel::Lint::Tests I18n::Tests::Basics I18n::Tests::Defaults I18n::Tests::Interpolation I18n::Tests::Link I18n::Tests::Lookup I18n::Tests::Pluralization I18n::Tests::Procs I18n::Tests::Localization::Date I18n::Tests::Localization::DateTime I18n::Tests::Localization::Time I18n::Tests::Localization::Procs].freeze
+  LIB_TEST_MODULES = %w[ActiveModel::Lint::Tests I18n::Tests::Basics I18n::Tests::Defaults I18n::Tests::Interpolation I18n::Tests::Link I18n::Tests::Lookup I18n::Tests::Pluralization I18n::Tests::Procs I18n::Tests::Localization::Date I18n::Tests::Localization::DateTime I18n::Tests::Localization::Time I18n::Tests::Localization::Procs Flipper::Test::SharedAdapterTests].freeze
+
+  # A `LIB_TEST_MODULES` file that is not the module's underscored name.
+  LIB_TEST_MODULE_PATHS = { "Flipper::Test::SharedAdapterTests" => "flipper/test/shared_adapter_test" }.freeze
 
   def collect_lib_modules(filepath)
     @module_includes.keys.each do |name|
@@ -740,7 +741,7 @@ class TestExtractor
   end
 
   def lib_module_path(name, filepath)
-    segments = name.split("::").map { |s| s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase }
+    segments = LIB_TEST_MODULE_PATHS[name]&.split("/") || name.split("::").map { |s| s.gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase }
     gem = File.dirname(filepath)
     gem = File.dirname(gem) until File.directory?(File.join(gem, "lib")) || gem == File.dirname(gem)
     until segments.empty?
@@ -876,6 +877,8 @@ class TestExtractor
       process_test_macro(args, node)
     when "include"
       process_include(args, node)
+    when "prepend"
+      process_include(args, node) if LIB_TEST_MODULES.include?(const_name_from_args(args))
     end
   end
 
@@ -3454,6 +3457,11 @@ def run
   }
 
   package_dirs.each do |pkg_name, pkg_dir|
+    if (cached = EXTRACTION_CACHE.read(pkg_name))
+      manifest[:packages][pkg_name] = cached
+      next
+    end
+
     extractor = TestExtractor.new
 
     # Find test files, excluding arel tests from the activerecord package
@@ -3502,21 +3510,22 @@ def run
       f[:testCases].each { |tc| tc[:description] = renames.fetch(tc[:description], tc[:description]) }
     end
 
-    total_tests = extractor.test_files.sum { |f| f[:testCount] }
-
-    manifest[:packages][pkg_name] = {
+    manifest[:packages][pkg_name] = EXTRACTION_CACHE.write(pkg_name, {
       files: extractor.test_files,
-      totalTests: total_tests,
-    }
+      totalTests: extractor.test_files.sum { |f| f[:testCount] },
+      unexpandedLoops: extractor.unexpanded_loops.uniq.sort,
+    })
+  end
 
-    gated = extractor.test_files.sum { |f| f[:testCases].count { |t| t[:gate] } }
+  manifest[:packages].each do |pkg_name, package|
+    gated = package[:files].sum { |f| f[:testCases].count { |t| t[:gate] } }
     suffix = gated.positive? ? " (#{gated} adapter/feature-gated)" : ""
-    puts "  #{pkg_name}: #{extractor.test_files.length} files, #{total_tests} tests#{suffix}"
+    puts "  #{pkg_name}: #{package[:files].length} files, #{package[:totalTests]} tests#{suffix}"
 
-    generated = extractor.test_files.sum { |f| f[:testCases].count { |t| t[:style] == "define_method" } }
+    generated = package[:files].sum { |f| f[:testCases].count { |t| t[:style] == "define_method" } }
     puts "  #{pkg_name}: #{generated} tests from define_method loops" if generated.positive?
     listed = UNEXPANDED_LOOP_REASONS.fetch(pkg_name, {})
-    unlisted = extractor.unexpanded_loops.uniq.sort.reject { |loc| listed.key?(loc) }
+    unlisted = package.delete(:unexpandedLoops).reject { |loc| listed.key?(loc) }
     puts "  #{pkg_name}: #{listed.length} define_method loops listed as not expandable" if listed.any?
     unless unlisted.empty?
       puts "  #{pkg_name}: #{unlisted.length} define_method loops not statically expandable:"

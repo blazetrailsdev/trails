@@ -40,7 +40,7 @@ export class MessagePackMessageSerializer implements MessageSerializerLike {
   }
 
   /** @internal */
-  private headersToHash(headers: Properties): Hash<string, unknown> {
+  private headersToHash(headers: Properties): Hash<string | symbol, unknown> {
     return transformValues(headers.toH(), (value) =>
       value instanceof Message ? this.messageToHash(value) : value,
     );
@@ -52,7 +52,7 @@ export class MessagePackMessageSerializer implements MessageSerializerLike {
     return new Message({
       payload: data["p"] as string,
       headers: this.parseProperties(
-        data["h"] as Hash<string, unknown> | Record<string, unknown> | null,
+        data["h"] as Hash<string | symbol, unknown> | Record<string, unknown> | null,
         level,
       ),
     });
@@ -74,7 +74,7 @@ export class MessagePackMessageSerializer implements MessageSerializerLike {
 
   /** @internal */
   private parseProperties(
-    headers: Hash<string, unknown> | Record<string, unknown> | null | undefined,
+    headers: Hash<string | symbol, unknown> | Record<string, unknown> | null | undefined,
     level: number,
   ): Properties {
     const properties = new Properties();

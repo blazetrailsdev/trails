@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import ts from "typescript-5";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { buildViews } from "../lib/build-views.js";
+
+const FILES: Record<string, string> = {
+  "app/models/tag.ts": 'export class Tag { name = ""; }',
+  "app/controllers/tags-controller.ts": [
+    'import type { Tag } from "../models/tag.js";',
+    'import { ApplicationController } from "./application-controller.js";',
+    "export class TagsController extends ApplicationController {",
+    "  declare tag: Tag;",
+    "  declare urlFor: Tag;",
+    "  show(): void {}",
+    "}",
+  ].join("\n"),
+  "app/controllers/application-controller.ts": "export class ApplicationController {}",
+  "app/helpers/tags-helper.ts": [
+    'import type { Base } from "@blazetrails/actionview";',
+    "export const TagsHelper = { shout };",
+    "function shout(this: Base, s: string): string;",
+    "function shout(this: Base, n: number, loud: boolean): string;",
+    "function shout(this: Base, s: unknown): string { return `${s}`; }",
+  ].join("\n"),
+  "app/views/layouts/application.html.tse":
+    '<% if (typeof tag === "function") { %><%= tag("meta") %><% } %><% if (typeof urlFor === "function") { %><%= urlFor("/") %><% } %><%= tag.nope %>',
+  "app/views/tags/show.html.tse":
+    '<%= tag.name %><%= this.tag.name %><%= this.shout("a") %><%= tag.nope %>',
+  "app/views/tags/_tag.html.tse":
+    '<%# locals: (tag:, wide: false) %><%! types: { tag: import("../../models/tag.ts").Tag; wide?: boolean } !%><%= tag.name %><%= tag.nope %>',
+  "app/views/tags/_opt.html.tse": "<%# locals: (opt:, tag:, wide: false) %><%= opt %>",
+  "app/views/tags/_rest.html.tse": "<%# locals: (opt:, **rest) %><%= opt %>",
+  "app/views/tags/strict.html.tse": [
+    '<%= render({ partial: "tags/rest", collection: [1], locals: { opt: 1, zip: 1 } }) %>',
+    '<%= render({ partial: "tags/opt", collection: [1], locals: { tag: 2, wide: true } }) %>',
+    '<%= render({ partial: "tags/opt", collection: [1], as: "tag", locals: { opt: 2 } }) %>',
+    '<%= render({ partial: "tags/opt", collection: [1], locals: { wide: true } }) %>',
+    '<%= render({ partial: "tags/opt", collection: [1], as: "tag" }) %>',
+  ].join("\n"),
+  "app/views/tags/index.html.tse": [
+    '<%= render({ partial: "tags/tag", collection: [1] }) %>',
+    '<%= render({ partial: "tags/tag", collection: [1], locals: { wide: true } }) %>',
+    '<%= render({ partial: "tags/tag", collection: [1], as: "tag" }) %>',
+    '<%= render({ partial: "tags/tag", locals: { tag: { name: "a" } } }) %>',
+    "<% const maybe: number[] | undefined = undefined as any; %>",
+    '<%= render({ partial: "tags/tag", collection: maybe }) %>',
+    '<% const loaded = await (null as any as import("@blazetrails/activerecord").Relation<any>).load(); %>',
+    '<%= render({ partial: "tags/tag", collection: loaded }) %>',
+    '<%= render({ partial: "tags/tag", collection: maybe as any }) %>',
+    '<%= render({ partial: "tags/tag", collection: [1], locals: { wide: 1 } }) %>',
+    '<%= render({ partial: "tags/tag", locals: { tag: 1 } }) %>',
+  ].join("\n"),
+  "app/views/tags/form.html.tse": [
+    '<%= javascriptIncludeTag("app", { type: "module" }) %>',
+    '<%= selectTag("kind", optionsForSelect([["A", "a"]], "a")) %>',
+    '<%= formWith({ url: "/" }, (f) => { %><%= f.select("kind", ["a"]) %><% }) %>',
+    '<%= t("title") %><%= dateSelect("tag", "made_on") %>',
+    "<%= missingHelper() %>",
+  ].join("\n"),
+};
+
+describe("buildViews typing against actionview", () => {
+  const cwd = fs.mkdtempSync(path.join(__dirname, ".scratch-typing-"));
+  let messages: string[] = [];
+
+  beforeAll(async () => {
+    for (const [rel, body] of Object.entries(FILES)) {
+      fs.mkdirSync(path.dirname(path.join(cwd, rel)), { recursive: true });
+      fs.writeFileSync(path.join(cwd, rel), body);
+    }
+    await buildViews({ cwd });
+    const views = Object.keys(FILES).filter((rel) => rel.endsWith(".tse"));
+    const program = ts.createProgram(
+      [
+        path.join(cwd, ".trails/template-registry-augmentation.d.ts"),
+        ...views.map((rel) => path.join(cwd, `${rel.replace("app/views", ".trails/views")}.ts`)),
+      ],
+      {
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
+        moduleResolution: ts.ModuleResolutionKind.Bundler,
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ESNext,
+        paths: { "@blazetrails/*": [path.join(__dirname, "../../*/lib/index.ts")] },
+      },
+    );
+    messages = ts
+      .getPreEmitDiagnostics(program)
+      .filter((d) => d.file?.fileName.startsWith(cwd))
+      .map((d) => {
+        const file = path.basename(d.file!.fileName, ".html.tse.ts");
+        return `${file}: ${ts.flattenDiagnosticMessageText(d.messageText, "\n").split("\n")[0]}`;
+      });
+  }, 120_000);
+
+  afterAll(() => fs.rmSync(cwd, { recursive: true, force: true }));
+
+  const reported = (view: string): string[] =>
+    messages.filter((message) => message.startsWith(`${view}: `));
+
+  it("reads a controller's assign over the helper of its name", () => {
+    expect(reported("show")).toEqual(["show: Property 'nope' does not exist on type 'Tag'."]);
+  });
+
+  it("keeps the helper in a layout shared with a controller that has no such assign", () => {
+    expect(reported("application")).toEqual([
+      "application: Property 'nope' does not exist on type 'Function | Tag'.",
+    ]);
+  });
+
+  it("types a partial's locals from an app model its types block imports", () => {
+    expect(reported("_tag")).toEqual(["_tag: Property 'nope' does not exist on type 'Tag'."]);
+    expect(reported("template-registry-augmentation.d.ts")).toEqual([]);
+  });
+
+  it("leaves a collection render's own local out of the partial's required locals", () => {
+    expect(reported("index")).toHaveLength(2);
+    expect(reported("strict")).toHaveLength(2);
+  });
+
+  it("types the asset, select and form builder helpers of a resolved view", () => {
+    expect(reported("form")).toEqual(["form: This expression is not callable."]);
+  });
+});

@@ -1,3 +1,5 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   TseLocalsSignatureError,
@@ -217,6 +219,11 @@ describe("virtualizeTse", () => {
       '  "shared/empty": {};',
       "}",
       "export type TemplateLocals<T> = T;",
+      "type SafeBuffer = string;",
+      "type OutputBuffer = unknown;",
+      fs
+        .readFileSync(path.join(__dirname, "../../../actionview/lib/render-context.ts"), "utf8")
+        .replace(/^import .*$/gmu, ""),
     ].join("\n");
 
     it("requires locals for a known partial with required properties", () => {
@@ -320,7 +327,7 @@ describe("virtualizeTse", () => {
         "<% const n = 1 %><%= readingTime(n) %><%= f({ model: post }, (form) => form.x) %>",
         scope,
       );
-      expect(out).toContain("  this: View,");
+      expect(out).toContain("  this: Assigned,");
       expect(out).toContain(
         '  let readingTime = __lookup("readingTime", true) as Scope<"readingTime">;',
       );

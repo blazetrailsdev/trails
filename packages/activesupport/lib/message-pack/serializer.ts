@@ -1,6 +1,7 @@
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { toI } from "@blazetrails/ruby-compat/numeric";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { rbStrGetbyte } from "@blazetrails/ruby-compat/string/byte-methods";
 import { Factory, type Pool } from "@blazetrails/msgpack";
@@ -38,7 +39,7 @@ export const Serializer = {
   load(this: SerializerHost, dumped: Uint8Array | string): unknown {
     return this.messagePackPool().unpacker((unpacker) => {
       unpacker.feedReference(dumped);
-      if (!(unpacker.read() === SIGNATURE_INT))
+      if (!rbEqual(unpacker.read(), SIGNATURE_INT))
         throw new RuntimeError("Invalid serialization format");
       return unpacker.fullUnpack();
     });

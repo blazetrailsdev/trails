@@ -2,17 +2,14 @@ import type { ActionController } from "@blazetrails/actionpack";
 import { Concern, extend } from "@blazetrails/activesupport";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
-
-type Host = ActionController.Base & {
-  isValidCaptchaIfDefined(captcha: unknown): Promise<unknown>;
-};
+import type {} from "../controllers/helpers.js";
 
 export class ControllerCaptcha {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
 
   /** @internal */
-  async checkCaptcha(this: Host): Promise<void> {
+  async checkCaptcha(this: ActionController.Base): Promise<void> {
     if (rtest(await this.isValidCaptchaIfDefined(this.params.get("captcha")))) return;
 
     if (this.isNavigationalFormat()) {

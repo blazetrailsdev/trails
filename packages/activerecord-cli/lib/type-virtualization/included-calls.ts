@@ -106,10 +106,8 @@ export function readIncludedCalls(cls: ts.ClassDeclaration, link: Link): Runtime
       }
     }
   };
-  for (const member of cls.members) {
-    if (!ts.isClassStaticBlockDeclaration(member)) continue;
-    includeAll(member.body.statements, "this");
-  }
+  for (const { body } of cls.members.filter(ts.isClassStaticBlockDeclaration))
+    includeAll(body.statements, "this");
   includeAll(statements, lastName(cls) ?? "");
   return calls;
 }

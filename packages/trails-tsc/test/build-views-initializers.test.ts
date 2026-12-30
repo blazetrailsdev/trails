@@ -75,6 +75,25 @@ describe("buildViews initializers", () => {
     expect(activeRecord.warmSchemaCache).toBe(false);
   });
 
+  it("names the initializer that reads a browser-only global", async () => {
+    const cwd = scratchApp();
+    fs.writeFileSync(path.join(cwd, "config/initializers/hub-database.js"), "location.host;\n");
+    seats.Trails = { application: application(cwd, false).app };
+    global.TrailsTscBase = class {};
+    await expect(buildViews({ cwd })).rejects.toThrow(
+      "config/initializers/hub-database.js: location is not defined",
+    );
+  });
+
+  it("names the routes file whose draw block reads a browser-only global", async () => {
+    const cwd = scratchApp();
+    fs.writeFileSync(path.join(cwd, "config/routes.js"), "location.host;\n");
+    const { app } = application(cwd, true);
+    const reloadRoutesUnlessLoaded = () => rbFLoad(path.join(cwd, "config/routes.js"));
+    seats.Trails = { application: { ...app, reloadRoutesUnlessLoaded } };
+    await expect(buildViews({ cwd })).rejects.toThrow("config/routes.js: location is not defined");
+  });
+
   it("loads config/initializers after the engine initializers by initializing the application", async () => {
     const cwd = scratchApp();
     global.TrailsTscBase = class {};
@@ -113,7 +132,7 @@ describe("buildViews initializers", () => {
     );
     write(
       "node_modules/@blazetrails/actionview/index.d.ts",
-      "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
+      "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
     );
     write("app/views/audits/show.html.tse", "<%= this.auditsPath() %><%= this.reportsPath() %>");
     global.TrailsTscBase = class {};
