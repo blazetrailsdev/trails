@@ -34,7 +34,8 @@ import "@blazetrails/flipper/adapters/active-record";
 ```
 
 It reads and writes the `flipper_features` and `flipper_gates` tables of the Ruby gem.
-Generate the migration that creates them, then run it:
+With the import in `config/application.ts`, so that `trails` finds the generators, write the
+migration that creates them, then run it:
 
 ```sh
 trails generate flipper:active-record

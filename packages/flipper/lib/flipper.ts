@@ -1,5 +1,7 @@
 import { Delegator } from "@blazetrails/ruby-compat/delegate";
+import { File } from "@blazetrails/ruby-compat/file";
 import { classModule, constSet, extend, type Extended } from "@blazetrails/ruby-compat/include";
+import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { rbObjAsString, rbObjId, TopLevel } from "@blazetrails/ruby-compat/object";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Actor } from "./actor.js";
@@ -472,6 +474,9 @@ export class Flipper {
   static isDeprecatedRubyVersion = isDeprecatedRubyVersion;
 }
 constSet(TopLevel, "Flipper", Flipper);
+
+const LIB = File.expandPath(decodeURIComponent(new URL(".", import.meta.url).pathname));
+if (!LOAD_PATH.includes(LIB)) LOAD_PATH.push(LIB);
 
 declare module "@blazetrails/ruby-compat/object" {
   interface TopLevelConstants {
