@@ -253,7 +253,10 @@ export function _queryBySql(
   });
 }
 
-/** @internal */
+/**
+ * @internal
+ * @perf 3x — PERMANENT
+ */
 export function _loadFromSql<T extends AbstractModel>(
   this: T,
   resultSet: Result,
@@ -268,9 +271,11 @@ export function _loadFromSql<T extends AbstractModel>(
 
   if (Object.keys(columnTypes).length !== 0) {
     const attributeTypes = this.attributeTypes();
-    columnTypes = Object.fromEntries(
-      Object.entries(columnTypes).filter(([k]) => !hasKey(attributeTypes, k)),
-    );
+    const rejected: typeof columnTypes = {};
+    for (const k of Object.keys(columnTypes)) {
+      if (!hasKey(attributeTypes, k)) rejected[k] = columnTypes[k];
+    }
+    columnTypes = rejected;
   }
 
   const messageBus = Notifications.instrumenter;
