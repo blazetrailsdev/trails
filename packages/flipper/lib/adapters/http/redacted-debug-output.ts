@@ -7,14 +7,9 @@ import { rbRegSUnion } from "@blazetrails/ruby-compat/regexp";
 
 export class RedactedDebugOutput {
   static readonly SENSITIVE_HEADERS = Object.freeze(["flipper-cloud-token", "authorization"]);
-
   static readonly REDACTED = "[REDACTED]";
-
   static readonly PATTERN = new RegExp(
-    "((?:" +
-      rbRegSUnion(...this.SENSITIVE_HEADERS).source +
-      "):[ \\t]*)" +
-      '(?:\\\\[^rn]|[^\\r\\n"\\\\])*',
+    `((?:${rbRegSUnion(...this.SENSITIVE_HEADERS).source}):[ \\t]*)(?:\\\\[^rn]|[^\\r\\n"\\\\])*`,
     "gi",
   );
 

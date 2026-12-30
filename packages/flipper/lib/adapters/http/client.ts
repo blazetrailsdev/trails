@@ -23,7 +23,7 @@ type Body = string | Uint8Array | null;
 type Framework = "Sinatra" | "Hanami" | "Sidekiq" | "GoodJob";
 type Frameworks = { [F in Framework]?: { VERSION: string } } & { Trails?: { version(): string } };
 
-export interface ClientOptions {
+export type ClientOptions = {
   url: string | URIHTTP;
   headers?: Record<string, string> | null;
   basicAuthUsername?: string | null;
@@ -33,7 +33,8 @@ export interface ClientOptions {
   writeTimeout?: number | null;
   maxRetries?: number | null;
   debugOutput?: HttpDebugOutput | null;
-}
+};
+type RequestOptions = { headers?: Record<string, string>; body?: Body };
 
 export class Client {
   static readonly DEFAULT_HEADERS: Readonly<Record<string, string>> = Object.freeze({
@@ -41,9 +42,7 @@ export class Client {
     accept: "application/json",
     "user-agent": `Flipper HTTP Adapter v${VERSION}`,
   });
-
   static readonly HTTPS_SCHEME = "https";
-
   static readonly CLIENT_FRAMEWORKS: Readonly<Record<string, () => string | undefined>> = {
     trails: () => (TopLevel as Frameworks).Trails?.version(),
     sinatra: () => (TopLevel as Frameworks).Sinatra?.VERSION,
@@ -63,8 +62,9 @@ export class Client {
   readonly debugOutput: HttpDebugOutput | null;
 
   constructor(options: ClientOptions = {} as ClientOptions) {
-    const symbolized = Object.fromEntries(Object.entries(options).map(([k, v]) => [`:${k}`, v]));
-    this.uri = rbObjDup(kernelURI(fetch(symbolized, ":url"))) as URIHTTP;
+    this.uri = rbObjDup(
+      kernelURI(fetch("url" in options ? { ":url": options.url } : {}, ":url")),
+    ) as URIHTTP;
     this.uri.path = this.uri.path!.replace(/\/+$/, "");
     this.basicAuthUsername = options.basicAuthUsername ?? null;
     this.basicAuthPassword = options.basicAuthPassword ?? null;
@@ -85,10 +85,7 @@ export class Client {
     this.headers[this.normalizeHeaderKey(key)] = value;
   }
 
-  async get(
-    path: string,
-    options: { headers?: Record<string, string> } = {},
-  ): Promise<HTTPResponse> {
+  async get(path: string, options: RequestOptions = {}): Promise<HTTPResponse> {
     const headers = { ...this.headers };
 
     if (options.headers) {
@@ -113,7 +110,7 @@ export class Client {
     httpMethod: HTTPMethod,
     path: string,
     headers: Record<string, string> = {},
-    options: { body?: Body } = {},
+    options: RequestOptions = {},
   ): Promise<HTTPResponse> {
     const uri = this.uriForPath(path);
     const http = this.buildHttp(uri);
@@ -154,7 +151,7 @@ export class Client {
     httpMethod: HTTPMethod,
     uri: URIHTTP,
     headers: Record<string, string>,
-    options: { body?: Body },
+    options: RequestOptions,
   ): InstanceType<HTTPMethod> {
     const requestHeaders = {
       "client-language": "typescript",

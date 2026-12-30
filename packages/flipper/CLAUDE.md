@@ -86,7 +86,8 @@ missing table, as Ruby's does.
 
 Upstream sends `client-language: ruby`, the Ruby version and `RUBY_ENGINE`. The port
 sends `typescript`, the version of the JS runtime and `node` or `bun`, so that the
-server is not told it is talking to Ruby (RFC 0407, Open question 5).
+server is not told it is talking to Ruby (RFC 0407, Open question 5). The Rails entry of
+`client-framework` is `trails=<version>`, where upstream sends `rails=<version>`.
 
 ## `RedactedDebugOutput#<<` is `write`
 

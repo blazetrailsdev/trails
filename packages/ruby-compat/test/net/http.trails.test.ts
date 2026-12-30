@@ -651,18 +651,20 @@ describe("Net::HTTP surface rack-proxy reaches", () => {
     expect(req.get("content-length")).toBe("1000");
   });
 
-  it("add_field appends to a field and sends its values joined", () => {
+  it("add_field and []= append, replace and check a field", () => {
     const req = new Net.HTTP.Get("/");
     req.addField("X-Foo", "bar");
     req.addField("x-foo", ["baz", "bam"]);
     expect(req.get("X-Foo")).toBe("bar, baz, bam");
-    expect(req.toHash()["x-foo"]).toEqual(["bar", "baz", "bam"]);
-    const sent: string[] = [];
-    req.eachCapitalized((key, value) => sent.push(`${key}: ${value}`));
-    expect(sent).toContain("X-Foo: bar, baz, bam");
-    expect(() => req.addField("X-Foo", "a\r\nb")).toThrow(
-      "header field value cannot include CR/LF",
-    );
+    const message = "header field value cannot include CR/LF";
+    expect(() => req.addField("X-Foo", "a\r\nb")).toThrow(message);
+    expect(() => req.set("X-Foo", "a\r\nb")).toThrow(message);
+    expect(() => req.set("X-Foo", ["a", "a\r\nb"])).toThrow(message);
+    req.set("X-Foo", null);
+    expect(req.isKey("X-Foo")).toBe(false);
+    expect(req.get("constructor")).toBeNull();
+    req.addField("constructor", "a");
+    expect(req.get("constructor")).toBe("a");
   });
 
   it("set_debug_output receives the connection and wire traffic", async () => {

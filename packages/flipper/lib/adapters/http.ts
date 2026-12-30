@@ -39,7 +39,6 @@ export interface Http extends Adapter {}
 
 export class Http {
   declare static defaultConfig: AdapterClassMethods["defaultConfig"];
-
   static readonly Client: typeof Client = Client;
   static readonly Error: typeof Error = Error;
   static readonly RedactedDebugOutput: typeof RedactedDebugOutput = RedactedDebugOutput;
@@ -50,23 +49,16 @@ export class Http {
 
   readonly client: Client;
 
-  /** @internal */
   private _lastGetAllEtag: string | null;
-  /** @internal */
   private _lastGetAllResult: Record<string, GatesHash> | null;
-  /** @internal */
   private _lastGetAllResponse: HTTPResponse | null;
-  /** @internal */
   private _lastGetAllSyncVersion: SyncVersion | null;
-  /** @internal */
   private _getAllMutex: Mutex;
-  /** @internal */
   private _syncVersionScope: string;
 
   constructor(options: ClientOptions = {} as ClientOptions) {
-    const symbolized = Object.fromEntries(Object.entries(options).map(([k, v]) => [`:${k}`, v]));
     this.client = new Client({
-      url: fetch(symbolized, ":url"),
+      url: fetch("url" in options ? { ":url": options.url } : {}, ":url"),
       headers: options.headers,
       basicAuthUsername: options.basicAuthUsername,
       basicAuthPassword: options.basicAuthPassword,
@@ -130,9 +122,7 @@ export class Http {
     }
 
     const response = await this.client.get(path, options);
-    await this._getAllMutex.synchronize(() => {
-      this._lastGetAllResponse = response;
-    });
+    await this._getAllMutex.synchronize(() => (this._lastGetAllResponse = response));
 
     if (response instanceof Net.HTTPNotModified) {
       const cachedResult = await this._getAllMutex.synchronize(() => this._lastGetAllResult);
@@ -239,9 +229,7 @@ export class Http {
   }
 
   async import(source: AdapterSource): Promise<boolean> {
-    const adapter = (this.constructor as typeof this.constructor & AdapterClassMethods).from(
-      source,
-    );
+    const adapter = (this.constructor as typeof Http & AdapterClassMethods).from(source);
     const export_ = await adapter.export({ format: "json", version: 1 });
     const response = await this.client.post("/import", export_.contents);
     if (!(response instanceof Net.HTTPNoContent)) throw new Error(response);
@@ -251,10 +239,7 @@ export class Http {
   /** @internal */
   private syncVersionScope(options: ClientOptions): string {
     const headers = sort(
-      Object.entries(options.headers ?? {}).map(([key, value]) => [
-        key.toLowerCase(),
-        rbObjAsString(value),
-      ]),
+      Object.entries(options.headers ?? {}).map(([key, value]) => [key.toLowerCase(), `${value}`]),
     );
     return Digest.SHA256.hexdigest(rbInspect([rbObjAsString(options.url), headers])).slice(0, 16);
   }

@@ -7,12 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Client } from "../../../../lib/adapters/http/client.js";
 import { Flipper } from "../../../../lib/flipper.js";
 
+type Http = InstanceType<typeof HTTP>;
 function stubRequest(method: string, uri: string): () => void {
   const stub = vi.fn<() => void>();
-  vi.spyOn(HTTP.prototype, "request").mockImplementation(async function (
-    this: InstanceType<typeof HTTP>,
-    req,
-  ) {
+  vi.spyOn(HTTP.prototype, "request").mockImplementation(async function (this: Http, req) {
     if (`${req.method} http://${this.addrPort()}${req.path}` === `${method} ${uri}`) stub();
     return new Net.HTTPOK("1.1", "200", "OK");
   });
