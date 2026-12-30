@@ -425,6 +425,29 @@ describe("activerecord-cli ts-plugin inputs", () => {
     );
   });
 
+  it.each([
+    [
+      "app/models/admin/author.ts",
+      ["app/models/author.ts", "engines/blog/app/models/blog/author.ts"],
+      'import("../author.js").Author',
+    ],
+    ["app/active-record/admin/author.ts", ["app/active-record/admin/x/author.ts"], "Author"],
+    ["app/active-record/admin/x/author.ts", ["app/active-record/admin/author.ts"], "Author"],
+    [
+      "app/models/admin/author.ts",
+      ["app/active-record/author.ts"],
+      'import("../../active-record/author.js").Author',
+    ],
+  ])("finds the model %s names after itself beside %j", (author, others, type) => {
+    const source =
+      'import { Base } from "@blazetrails/activerecord";\nexport class Author extends Base {\n  static {\n    this.belongsTo("author");\n  }\n}\n';
+    const files = new Map([author, ...others].map((file) => [`/app/${file}`, source]));
+    const plugin = appModelsPlugin(ts, files, undefined, undefined, { root: "/app" });
+    expect(plugin.virtualize(`/app/${author}`, source)!.ts).toContain(
+      `get author(): ${type} | null |`,
+    );
+  });
+
   it("virtualizes every electron-writebook model the same under TypeScript 5 and 7", () => {
     const app = new URL("../../../../examples/electron-writebook/", import.meta.url).pathname;
     const files = new Map(

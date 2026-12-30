@@ -3,7 +3,7 @@ import { Trails } from "../trails.js";
 import "./active-job.js";
 import { constantize, include, onLoad, OrderedOptions, TopLevel } from "@blazetrails/activesupport";
 import { lookupStore } from "@blazetrails/activesupport/cache";
-import { AbstractController, ActionDispatch } from "@blazetrails/actionpack";
+import { AbstractController } from "@blazetrails/actionpack";
 import type { Base } from "@blazetrails/actionmailer";
 import type { TestHelper } from "@blazetrails/actionmailer/test-helper";
 import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
@@ -144,14 +144,19 @@ export class Trailtie extends BaseTrailtie {
     this.initializer("action_mailer.base", { after: "make_routes_lazy" }, async () => {
       /** @inventedArm loadPath — PERMANENT */
       await ActionMailer.loadPath["action_mailer/base"]();
-      if (ActionDispatch.IntegrationTest !== undefined) {
-        await ActionMailer.loadPath["action_mailer/test_helper"]();
-        await ActionMailer.loadPath["action_mailer/test_case"]();
-      }
+      let included: Promise<void> | undefined;
       onLoad("action_dispatch_integration_test", function (this: new () => object) {
-        include(this, ActionMailer.TestHelper);
-        include(this, ActionMailer.TestCase.ClearTestDeliveries);
+        included = (async () => {
+          await ActionMailer.loadPath["action_mailer/test_helper"]();
+          const { ClearTestDeliveries } = (await ActionMailer.loadPath[
+            "action_mailer/test_case/clear_test_deliveries"
+          ]()) as typeof import("@blazetrails/actionmailer/test-case/clear-test-deliveries");
+          include(this, ActionMailer.TestHelper);
+          include(this, ClearTestDeliveries);
+        })();
+        return included;
       });
+      await included;
     });
 
     this.config.afterInitialize(async (app) => {

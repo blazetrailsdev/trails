@@ -7,6 +7,7 @@ import {
   declarationsOf,
   importsOf,
   isImported,
+  scopeOf,
   type Link,
   type Linked,
 } from "./module-links.js";
@@ -139,9 +140,9 @@ export function includesOf(link: Link): ReadonlyMap<string, readonly Include[]> 
     const name = ts.isPropertyAccessExpression(base) ? base.name : base;
     if (!ts.isIdentifier(name)) return undefined;
     if (isImported(name)) return link(name);
-    const { scope } = bindingOf(name) ?? {};
-    if (name !== base || !scope || !ts.isSourceFile(scope)) return undefined;
-    return { sourceFile: scope, name: name.text };
+    const binding = bindingOf(name);
+    if (name !== base || !binding || !ts.isSourceFile(scopeOf(binding))) return undefined;
+    return { sourceFile: name.getSourceFile(), name: name.text };
   };
   for (const { text, sourceFile } of link.sources.filter(({ text }) => /\binclude\(/.test(text))) {
     const visit = (node: ts.Node): void => {

@@ -2,6 +2,7 @@
 import "<%= "../".repeat(namespaceDirs.length + this.classPathParts.length + 1) %>test-helper<%= this.ext() %>";
 import { describe, expect, it } from "vitest";
 import { ActionMailer } from "@blazetrails/actionmailer";
+import "@blazetrails/actionmailer/test-case";
 <% const owner = this.className().split("::").slice(0, -1).join("::"); -%>
 <% if (owner !== "") { -%>
 import { constGet } from "@blazetrails/ruby-compat/variable";

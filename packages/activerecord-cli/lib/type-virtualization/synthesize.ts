@@ -1262,10 +1262,11 @@ function scopeLine(
       : `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? ${relation} : __Return extends null | undefined | void | false | 0 | "" | ${AR_IMPORT}.Relation<any, any, any> ? ${relation} : __Return : never`;
   const memberName = renderDeclaredMemberName(name);
   const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_IMPORT}.Relation<__Class["prototype"]>`)}`;
-  const relation = `<${["__Record extends __Model", `__Model extends ${info.name}`, ...types].join(", ")}>(${["this: { _take?: __Record | null; model: new (...args: any[]) => __Model }", ...params].join(", ")})`;
+  const model = `InstanceType<__Relation["model"]>`;
+  const relation = `<${[`__Relation extends { _take?: ${info.name} | null; model: abstract new (...args: any[]) => ${info.name} }`, ...types].join(", ")}>(${["this: __Relation", ...params].join(", ")})`;
   return {
     ...line(`declare static ${memberName}: { ${klass}; ${klass} };`, name, true),
-    relationScope: `${memberName}${relation}: ${result(`${AR_IMPORT}.Relation<__Record, false, __Model>`)};`,
+    relationScope: `${memberName}${relation}: ${result(`${AR_IMPORT}.Relation<Extract<__Relation["_take"], ${model}>, false, ${model}>`)};`,
   };
 }
 

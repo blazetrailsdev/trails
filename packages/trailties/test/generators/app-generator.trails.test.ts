@@ -119,6 +119,21 @@ describe("AppGenerator (trails-only)", () => {
     }
   });
 
+  it("builds the Vite test assets in the global setup of an app with vite-trails", async () => {
+    for (const [name, options, built] of [
+      ["with-vite", {}, true],
+      ["without-javascript", { skipJavascript: true }, false],
+    ] as const) {
+      await new AppGenerator(
+        [name],
+        { skipInstall: true, ...options },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+      const setup = await File.readAsync(File.join(tmpDir, name, "test/global-setup.ts"));
+      expect(setup.includes("ViteAssets"), name).toBe(built);
+    }
+  });
+
   it("links vite-plugin-trails as it links trails under dev, edge and main", async () => {
     for (const option of ["dev", "edge", "main"]) {
       const generator = new AppGenerator([option], { [option]: true }, { destinationRoot: tmpDir });

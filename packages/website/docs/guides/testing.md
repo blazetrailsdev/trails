@@ -240,6 +240,36 @@ Helpers shared across tests go in `test/test-helper.ts`, or in modules under
 `test/test-helpers/` that it imports. Import them eagerly there so every
 test case class sees them.
 
+## Stubbing a Module
+
+Where a Rails test writes `Weather.stub(:forecast, "sunny")`, spy on the
+module's namespace. The booted application reads the same module, so its
+controllers and models call the stub too:
+
+<!-- typecheck:skip -->
+
+```ts
+import { afterEach, it, vi } from "vitest";
+import * as weather from "../../services/weather.ts";
+
+afterEach(() => vi.restoreAllMocks());
+
+it("shows the forecast", async () => {
+  vi.spyOn(weather, "forecast").mockReturnValue("sunny");
+  // drive a request through the app
+});
+```
+
+A call from inside the same module does not go through the namespace, so it
+still reaches the real function. A package Vitest loads from `node_modules`
+without transforming it cannot be spied on this way.
+
+`vi.mock` replaces a module only for files imported after it. It reaches the
+application in a generated app, where each test file imports `test-helper.ts`
+and Vitest runs `vi.mock` before that import. It does not when `test-helper.ts`
+is listed in Vitest's `setupFiles`, because setup files boot the application
+before the test file runs. Use `vi.spyOn` there.
+
 ## Testing Views
 
 `ActionView.TestCase` renders a template or partial without a request, and
@@ -257,7 +287,14 @@ which collects sent mail in `ActionMailer.Base.deliveries`.
 that code under test sent mail. See
 [Action Mailer Basics](./action-mailer-basics.md).
 
+Import `@blazetrails/actionmailer/test-case` after `test-helper.ts`, as a
+generated mailer test does. That import defines `ActionMailer.TestCase`, so it
+sees every module `test-helper.ts` included into `ActiveSupport.TestCase`.
+
 ## Testing Jobs
+
+`ActiveJob.TestCase` is defined the same way, by importing
+`@blazetrails/activejob/test-case` after `test-helper.ts`.
 
 `ActiveJob.TestHelper` provides `assertEnqueuedJobs`, `assertEnqueuedWith`,
 `assertPerformedJobs` and `performEnqueuedJobs`. A job's `perform` is

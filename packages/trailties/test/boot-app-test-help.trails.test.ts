@@ -36,8 +36,19 @@ class EngineTestHelper {
 }
 include(TestCase, EngineTestHelper);
 await import("./fixtures/boot-app/test/test-helper.js");
+
+const appBeforeSetups: string[] = [];
+const AppTestHelper = {
+  beforeSetup(this: object): unknown {
+    appBeforeSetups.push(this.constructor.name);
+    return rbCallSuper(this, AppTestHelper.beforeSetup);
+  },
+};
+include(TestCase, AppTestHelper);
 const { TestCase: ControllerTestCase, IntegrationTest } =
   await import("@blazetrails/actionpack/testing");
+await import("@blazetrails/activejob/test-case");
+await import("@blazetrails/actionmailer/test-case");
 
 class BootAppIntegrationTest extends IntegrationTest {
   declare "@post": { title: string };
@@ -97,6 +108,27 @@ describe("test_help wires a booted app into the test case classes", () => {
       }
     },
   );
+
+  it.each(["ActiveJob", "ActionMailer"] as const)(
+    "runs a before_setup the app's test_helper includes after test_help in %s::TestCase",
+    async (framework) => {
+      class LateIncludeTest extends ({ ActiveJob, ActionMailer }[framework]
+        .TestCase as typeof TestCase) {
+        test(): void {}
+      }
+      const testCase = new LateIncludeTest("test");
+      appBeforeSetups.length = 0;
+      await testCase.beforeSetup();
+      await testCase.afterTeardown();
+      expect(appBeforeSetups).toEqual(["LateIncludeTest"]);
+    },
+  );
+
+  it("includes the mailer test modules into an IntegrationTest loaded after boot (railtie.rb:65-68)", () => {
+    const modules = includedModules(IntegrationTest);
+    expect(modules).toContain(ActionMailer.TestHelper);
+    expect(modules).toContain(ActionMailer.TestCase.ClearTestDeliveries);
+  });
 
   it("shares ActiveSupport::TestCase's fixture paths with IntegrationTest", () => {
     const integrationTest = IntegrationTest as unknown as FixtureHost;

@@ -20,6 +20,7 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import type { Base } from "./base.js";
 import "./base.js";
 import { ActionMailer } from "./namespaces.js";
+import { ClearTestDeliveries as clearTestDeliveriesModule } from "./test-case/clear-test-deliveries.js";
 import { TestHelper } from "./test-helper.js";
 import "./constants.test-case.generated.js";
 
@@ -43,19 +44,12 @@ interface BehaviorClass {
   determineConstantFromTestName(testName: string, block: (constant: unknown) => unknown): unknown;
 }
 
-/** @internal */
-function clearTestDeliveries(): void {
-  if (ActionMailer.Base.deliveryMethod === "test") {
-    ActionMailer.Base.deliveries.length = 0;
-  }
+export interface ClearTestDeliveries {
+  /** @internal */
+  clearTestDeliveries(): void;
 }
-
-export const ClearTestDeliveries = { clearTestDeliveries };
-extend(ClearTestDeliveries, Concern);
-Concern.included.call(ClearTestDeliveries, null, function (this: BehaviorClass) {
-  this.setup(":clearTestDeliveries");
-  this.teardown(":clearTestDeliveries");
-});
+export const ClearTestDeliveries: ClearTestDeliveries = clearTestDeliveriesModule;
+export { clearTestDeliveries } from "./test-case/clear-test-deliveries.js";
 
 export const ClassMethods = {
   tests(this: BehaviorClass, mailer: unknown): typeof Base {

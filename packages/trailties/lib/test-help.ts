@@ -96,6 +96,4 @@ onLoad("action_dispatch_integration_test", function (this: typeof TestCase) {
 });
 
 await ActionMailer.loadPath["action_mailer/test_helper"]();
-await ActionMailer.loadPath["action_mailer/test_case"]();
 await ActiveJob.loadPath["active_job/test_helper"]();
-await ActiveJob.loadPath["active_job/test_case"]();

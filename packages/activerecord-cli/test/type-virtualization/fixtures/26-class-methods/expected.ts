@@ -34,7 +34,7 @@ export interface UiAction {
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    clicks<__Record extends __Model, __Model extends UiAction>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    clicks<__Relation extends { _take?: UiAction | null; model: abstract new (...args: any[]) => UiAction }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
   interface RelationClassMethods {
     ofKind(this: { _take?: UiAction | null }, kind: string): ReturnType<typeof UiAction.ofKind>;
