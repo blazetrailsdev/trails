@@ -3,8 +3,15 @@ import { rbInspect, rbObjIvarGet, rbObjRespondTo, rtest } from "@blazetrails/rub
 import { PP } from "@blazetrails/ruby-compat/pp";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { Editor, isPresent } from "@blazetrails/activesupport";
-import { Base, LookupContext } from "@blazetrails/actionview";
-import { BadRequest } from "../../action-controller/metal/exceptions.js";
+import { Base, LookupContext, type TemplateError } from "@blazetrails/actionview";
+import {
+  BadRequest,
+  type MissingExactTemplate,
+  type RoutingError,
+} from "../../action-controller/metal/exceptions.js";
+import type { Request } from "../http/request.js";
+import type { RoutesInspector } from "../routing/inspector.js";
+import type { ExceptionWrapper } from "./exception-wrapper.js";
 import { ActionDispatch } from "../../namespaces.js";
 
 export class DebugView extends Base {
@@ -108,3 +115,32 @@ export class DebugView extends Base {
 }
 
 ActionDispatch.DebugView = DebugView;
+
+interface DebugViewAssigns
+  extends
+    Pick<DebugView, "debugParams" | "debugHeaders" | "debugHash" | "editorUrl" | "isParamsValid">,
+    Pick<ExceptionWrapper, "traces" | "sourceExtracts"> {
+  request: Request & {
+    constructor: typeof Request;
+    parameters: { controller?: string; action?: string };
+  };
+  controller: null;
+  _response?: { headers: Record<string, unknown> };
+  exceptionWrapper: ExceptionWrapper;
+  exception: Error;
+  showSourceIdx: ReturnType<ExceptionWrapper["sourceToShowId"]>;
+  traceToShow: ReturnType<ExceptionWrapper["traceToShow"]>;
+  routesInspector: RoutesInspector | null;
+  exceptionMessageForCopy: string;
+}
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    rescues: DebugViewAssigns;
+    "rescues/blocked_host": { controller: null; hosts: string[] };
+    "rescues/missing_exact_template": DebugViewAssigns & { exception: MissingExactTemplate };
+    "rescues/routing_error": DebugViewAssigns & { exception: RoutingError };
+    "rescues/template_error": DebugViewAssigns & { exception: TemplateError };
+    routes: { controller: null };
+  }
+}

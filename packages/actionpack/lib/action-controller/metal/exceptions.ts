@@ -18,9 +18,9 @@ export class BadRequest extends ActionControllerError {
 export class RenderError extends ActionControllerError {}
 
 export class RoutingError extends ActionControllerError {
-  readonly failures: unknown[];
+  readonly failures: [route: unknown, reason: string][];
 
-  constructor(message: string, failures: unknown[] = []) {
+  constructor(message: string, failures: [route: unknown, reason: string][] = []) {
     super(message);
     this.failures = failures;
   }
@@ -97,10 +97,14 @@ export class RespondToMismatchError extends ActionControllerError {
 }
 
 export class MissingExactTemplate extends UnknownFormat {
-  readonly controller: { name: string };
+  readonly controller: (abstract new (...args: never) => unknown) & { controllerPath(): string };
   readonly actionName: string;
 
-  constructor(message: string, controller: { name: string }, actionName: string) {
+  constructor(
+    message: string,
+    controller: (abstract new (...args: never) => unknown) & { controllerPath(): string },
+    actionName: string,
+  ) {
     super(message);
     this.controller = controller;
     this.actionName = actionName;

@@ -1,1 +1,1 @@
-<%= await renderActionTextContent(content) %>
+<%! types: { content: import("@blazetrails/actiontext").Content } !%><%= await renderActionTextContent(content) %>

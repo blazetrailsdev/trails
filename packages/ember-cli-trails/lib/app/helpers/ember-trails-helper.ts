@@ -37,3 +37,15 @@ export function emberMountPoint(this: HelperHost): string | null {
 
 /** @noRailsEquivalent PERMANENT */
 export const EmberTrailsHelper = { renderEmberApp, emberMountPoint };
+
+declare module "@blazetrails/actionpack" {
+  interface BaseHelpers {
+    renderEmberApp: OmitThisParameter<typeof renderEmberApp>;
+  }
+}
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    "ember-cli/ember": { params: { get(key: "emberApp"): string } };
+  }
+}

@@ -1,4 +1,4 @@
-<figure class="attachment attachment--<%= blob.isRepresentable() ? "preview" : "file" %> attachment--<%= blob.filename.extension() %>">
+<%! types: { blob: import("@blazetrails/actiontext").Attachment & Pick<import("@blazetrails/activestorage").Blob, "isRepresentable" | "representation" | "filename" | "byte_size">; inGallery?: boolean } !%><figure class="attachment attachment--<%= blob.isRepresentable() ? "preview" : "file" %> attachment--<%= blob.filename.extension() %>">
   <% if (blob.isRepresentable()) { %>
     <%= imageTag(blob.representation({ resizeToLimit: localAssigns.inGallery ? [ 800, 600 ] : [ 1024, 768 ] })) %>
   <% } %>

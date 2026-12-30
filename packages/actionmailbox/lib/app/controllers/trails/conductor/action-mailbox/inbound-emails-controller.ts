@@ -67,3 +67,30 @@ constSet(
   "InboundEmailsController",
   InboundEmailsController,
 );
+
+type MainApp<Helper extends string> = { mainApp: Record<Helper, (...args: unknown[]) => string> };
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    "trails/conductor/action-mailbox/inbound-emails/index": Pick<
+      InboundEmailsController,
+      "inboundEmails"
+    > &
+      MainApp<
+        | "newTrailsConductorInboundEmailPath"
+        | "newTrailsConductorInboundEmailSourcePath"
+        | "trailsConductorInboundEmailPath"
+      >;
+    "trails/conductor/action-mailbox/inbound-emails/new": MainApp<"trailsConductorInboundEmailsPath">;
+    "trails/conductor/action-mailbox/inbound-emails/show": Pick<
+      InboundEmailsController,
+      "inboundEmail"
+    > &
+      MainApp<
+        | "trailsConductorInboundEmailsPath"
+        | "trailsConductorInboundEmailReroutePath"
+        | "trailsConductorInboundEmailIncineratePath"
+      >;
+    "trails/conductor/action-mailbox/inbound-emails/sources": MainApp<"trailsConductorInboundEmailSourcesPath">;
+  }
+}

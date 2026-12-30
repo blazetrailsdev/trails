@@ -1,3 +1,3 @@
-<figure class="attachment attachment--content">
+<%! types: { content_attachment: Omit<import("@blazetrails/actiontext").Attachment, "attachable"> & { attachable: import("@blazetrails/actiontext").ContentAttachment } } !%><figure class="attachment attachment--content">
   <%= await content_attachment.attachable.toString() %>
 </figure>

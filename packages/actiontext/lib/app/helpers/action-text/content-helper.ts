@@ -139,3 +139,9 @@ export class ContentHelper {
 }
 
 ActionText.ContentHelper = ContentHelper;
+
+declare module "@blazetrails/actionpack" {
+  interface BaseHelpers {
+    renderActionTextContent(content: Content): Promise<SafeBuffer>;
+  }
+}

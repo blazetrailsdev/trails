@@ -7,6 +7,6 @@
     remote:        data-remote
     data:          data-* attributes
 -%>
-<span class="first">
+<%! types: { url: string; currentPage: import("@blazetrails/kaminari").PageProxy; totalPages: number; perPage: number; remote?: boolean; data?: object } !%><span class="first">
   <%= linkToUnless(currentPage.isFirst(), raw(t("views.pagination.first")), url, { remote, data }) %>
 </span>

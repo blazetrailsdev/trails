@@ -113,3 +113,13 @@ InfoController.prependViewPath(ActionDispatch.DebugView.RESCUES_TEMPLATE_PATHS);
 InfoController.beforeAction(":requireLocalBang");
 
 Trails.InfoController = InfoController;
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    "layouts/application": Pick<InfoController, "pageTitle">;
+    "trails/info/properties": Required<Pick<InfoController, "info" | "pageTitle">>;
+    "trails/info/routes": Required<Pick<InfoController, "routesInspector" | "pageTitle">>;
+    "trails/info/notes": Required<Pick<InfoController, "annotations">>;
+    "trails/info/api": Required<Pick<InfoController, "openapi" | "pageTitle">>;
+  }
+}

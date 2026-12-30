@@ -30,7 +30,7 @@ type Overridden =
   | "inspect"
   | "isSendEmailChangedNotification";
 
-type ConfirmableRecord = Base &
+export type ConfirmableRecord = Base &
   Omit<Confirmable, Overridden> & {
     email: string | null;
     unconfirmed_email: string | null;

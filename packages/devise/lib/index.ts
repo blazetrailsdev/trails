@@ -32,3 +32,5 @@ export { Timeoutable } from "./models/timeoutable.js";
 export { Trackable } from "./models/trackable.js";
 export { Omniauthable } from "./models/omniauthable.js";
 export { VERSION } from "./version.js";
+export type { DeviseAssigns, DeviseResource } from "./app/controllers/devise-controller.js";
+export type { MailerAssigns } from "./mailers/helpers.js";

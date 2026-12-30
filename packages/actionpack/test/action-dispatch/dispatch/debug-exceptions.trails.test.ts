@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { DebugExceptions } from "../../../lib/action-dispatch/middleware/debug-exceptions.js";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
-import { NotImplemented } from "../../../lib/action-controller/metal/exceptions.js";
+import {
+  MissingExactTemplate,
+  NotImplemented,
+} from "../../../lib/action-controller/metal/exceptions.js";
 import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { MimeType } from "../../../lib/action-dispatch/http/mime-type.js";
 import { Logger, TaggedLogging } from "@blazetrails/activesupport";
@@ -165,5 +168,29 @@ describe("DebugExceptions names an exception by its Ruby class path", () => {
     expect([...(body as Iterable<string>)].join("")).toMatch(
       /<h1>\s*ActiveRecord::StatementInvalid/,
     );
+  });
+});
+
+describe("DebugExceptions missing exact template page", () => {
+  it("names the controller and its path", async () => {
+    class UserAccountsController {
+      static controllerPath(): string {
+        return "user_accounts";
+      }
+    }
+    defineConstants([[() => UserAccountsController, null, "UserAccountsController"]]);
+    const app = async (): Promise<RackResponse> => {
+      throw new MissingExactTemplate("missing", UserAccountsController, "roomNotFound");
+    };
+    const [, , body] = await new DebugExceptions(app).call({
+      REQUEST_METHOD: "GET",
+      PATH_INFO: "/test",
+      "action_dispatch.show_detailed_exceptions": true,
+      HTTP_ACCEPT: "text/html",
+    });
+    const html = [...(body as Iterable<string>)].join("");
+    expect(html).toContain("<code>UserAccountsController#roomNotFound</code>");
+    expect(html).toContain("<code>app/views/user-accounts/room-not-found.html.tse</code>");
+    expect(html).toContain("<code>app/controllers/user-accounts-controller.ts</code>");
   });
 });

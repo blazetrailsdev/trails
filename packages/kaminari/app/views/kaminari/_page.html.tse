@@ -8,6 +8,6 @@
     remote:        data-remote
     data:          data-* attributes
 -%>
-<span class="page<%= page.isCurrent() ? " current" : null %>">
+<%! types: { page: import("@blazetrails/kaminari").PageProxy; url: string; currentPage: import("@blazetrails/kaminari").PageProxy; totalPages: number; perPage: number; remote?: boolean; data?: object } !%><span class="page<%= page.isCurrent() ? " current" : null %>">
   <%= linkToUnless(page.isCurrent(), page, url, { remote, data, rel: page.rel() }) %>
 </span>

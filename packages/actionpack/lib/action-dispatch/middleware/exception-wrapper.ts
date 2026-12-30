@@ -57,7 +57,7 @@ function _idFor(err: object): number {
 export type TraceWithId = {
   exceptionObjectId: number;
   id: number;
-  trace: BacktraceLine | string;
+  trace: BacktraceLine;
   filteredTrace: BacktraceLine | string;
 };
 export type SourceExtract = {
@@ -183,7 +183,7 @@ export class ExceptionWrapper {
     const v = this._e.subTemplateMessage;
     return typeof v === "function" ? v.call(this.exception) : "";
   }
-  failures(): unknown[] {
+  failures(): RoutingError["failures"] {
     return Array.isArray(this._e.failures) ? this._e.failures : [];
   }
   originalMessage(): string {
@@ -226,7 +226,7 @@ export class ExceptionWrapper {
     const applicationTraces = this.applicationTrace.map(String);
 
     const cleaned = this.backtraceCleaner?.cleanLocations(this.backtrace, "all");
-    const fullTrace: Array<BacktraceLine | string> =
+    const fullTrace: BacktraceLine[] =
       cleaned != null && cleaned.length > 0 ? cleaned : this.backtrace;
     fullTrace.forEach((trace, idx) => {
       const filteredTrace = this.backtraceCleaner?.cleanFrame(trace, "all") ?? trace;

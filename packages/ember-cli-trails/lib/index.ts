@@ -10,3 +10,4 @@ export { Engine } from "./engine.js";
 export { BuildError, DependencyError, TestFailureError } from "./errors.js";
 export { VERSION } from "./version.js";
 export type { EmberRouteOptions } from "./route-helpers.js";
+export type { EmberTrailsHelper } from "./app/helpers/ember-trails-helper.js";

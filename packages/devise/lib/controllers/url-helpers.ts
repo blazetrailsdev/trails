@@ -19,6 +19,32 @@ declare module "@blazetrails/actionpack" {
   }
 }
 
+type RouteName =
+  | "session"
+  | "newSession"
+  | "destroySession"
+  | "password"
+  | "newPassword"
+  | "editPassword"
+  | "registration"
+  | "newRegistration"
+  | "editRegistration"
+  | "cancelRegistration"
+  | "confirmation"
+  | "newConfirmation"
+  | "unlock"
+  | "newUnlock";
+
+type UrlHelperMethods = Record<
+  `${RouteName}${"Path" | "Url"}`,
+  (resourceOrScope: unknown, ...args: unknown[]) => string
+>;
+
+declare module "@blazetrails/actionview" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface Base extends UrlHelperMethods {}
+}
+
 export class UrlHelpers {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;

@@ -161,6 +161,8 @@ async function compileViews(
   const helpers = await allHelpersFromPath(path.join(appDir, "helpers"));
   const controllers = await allControllers(path.join(appDir, "controllers"));
   const mailers = await allMailers(path.join(appDir, "mailers"));
+  const declarations = await packageDeclarations(cwd);
+  const packaged = declarations.length > 0 ? packagedScope(viewsDir) : undefined;
   const views: ViewShim[] = [];
   const handled: HandlerShim[] = [];
   for (const rel of files) {
@@ -193,6 +195,7 @@ async function compileViews(
             helpers,
             controllers,
             mailers,
+            packaged,
           )),
         });
         await writeShim(views[views.length - 1], viewsDir);
@@ -223,7 +226,15 @@ async function compileViews(
       strictLocals: ast.localsSignature !== null,
       typesAnnotation: ast.typesAnnotation,
       resolved: false,
-      ...(await templateScope(appDir, rel, path.dirname(outBase), helpers, controllers, mailers)),
+      ...(await templateScope(
+        appDir,
+        rel,
+        path.dirname(outBase),
+        helpers,
+        controllers,
+        mailers,
+        packaged,
+      )),
     });
     await writeShim(views[views.length - 1], viewsDir);
     const registryKey = partialRegistryKey(rel);
@@ -248,6 +259,7 @@ async function compileViews(
       ...controllers.map((c) => c.file),
       ...mailers.classes.map((m) => m.file),
       ...helperFiles,
+      ...declarations,
     ];
     const plugins = await modelsPlugins(cwd);
     let program = createVirtualizedProgram({
@@ -1506,6 +1518,38 @@ function isFunction(node: ts.Expression): boolean {
   return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
 }
 
+async function packageDeclarations(cwd: string): Promise<string[]> {
+  const manifest = path.join(cwd, "package.json");
+  if (!(await exists(manifest))) return [];
+  const { exports = {} } = JSON.parse(await fs.readFile(manifest, "utf8")) as {
+    exports?: string | Record<string, string | { types?: string } | null>;
+  };
+  const files = Object.entries(exports)
+    .filter(([subpath]) => subpath.startsWith(".") && !subpath.includes("*"))
+    .flatMap(([, target]) =>
+      typeof target === "object" && target?.types !== undefined
+        ? [path.join(cwd, target.types)]
+        : [],
+    );
+  const found = await Promise.all(files.map(exists));
+  return files.filter((_, i) => found[i]);
+}
+
+function delegatesOf(controller: string): string {
+  return `Pick<${controller}, Extract<import("@blazetrails/actionview").ControllerDelegate | "request", keyof ${controller}>>`;
+}
+
+function packagedScope(viewsDir: string): string {
+  const { resolvedModule } = ts.resolveModuleName(
+    "@blazetrails/actionpack",
+    path.join(viewsDir, "view.ts"),
+    EMIT_OPTIONS,
+    ts.sys,
+  );
+  if (resolvedModule === undefined) return "unknown";
+  return `${delegatesOf('import("@blazetrails/actionpack").ActionController.Base')} & import("@blazetrails/actionpack").BaseHelpers`;
+}
+
 async function templateScope(
   appDir: string,
   rel: string,
@@ -1513,6 +1557,7 @@ async function templateScope(
   helpers: readonly string[],
   controllers: readonly Controller[],
   mailers: Mailers,
+  packaged: string | undefined,
 ): Promise<
   Pick<ViewShim, "view" | "assigns" | "locals" | "model" | "base" | "controller" | "layout">
 > {
@@ -1559,14 +1604,23 @@ async function templateScope(
   const delegatesFrom = controller ?? helpersFrom;
   if (delegatesFrom !== undefined) {
     const instance = `InstanceType<(typeof import(${importPath(shimDir, delegatesFrom.file)}))[${JSON.stringify(delegatesFrom.name)}]>`;
-    view.push(
-      `Pick<${instance}, Extract<import("@blazetrails/actionview").ControllerDelegate | "request", keyof ${instance}>>`,
-    );
+    view.push(delegatesOf(instance));
   }
-  if (controller === undefined && layout === undefined) {
-    view.push(
-      `(import("@blazetrails/actionview").ViewAssigns extends { ${JSON.stringify(prefix)}: infer A } ? A : unknown)`,
+  if (controller === undefined && (layout === undefined || packaged !== undefined)) {
+    const assigns = [
+      path.posix.join(prefix, path.posix.basename(rel).replace(/\..*$/u, "")),
+      ...(layout === undefined ? [prefix] : []),
+    ].reduceRight(
+      (rest, key) =>
+        `(import("@blazetrails/actionview").ViewAssigns extends { ${JSON.stringify(key)}: infer A } ? A : ${rest})`,
+      "unknown",
     );
+    view.push(assigns);
+    if (delegatesFrom === undefined && packaged !== undefined) {
+      view.push(
+        `(${assigns} extends { controller: infer C } ? [C] extends [null] ? unknown : ${delegatesOf("C")} : ${packaged})`,
+      );
+    }
   }
   const locals = new Map<string, Set<string>>();
   let modelClass: ViewShim["model"];

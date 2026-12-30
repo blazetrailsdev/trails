@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<%! types: { title: string; funRoutes: string[]; stylesheets: string[]; svg: string; javascripts: string[]; paths: readonly object[] } !%><!DOCTYPE html>
 <html>
   <head>
     <title><%== title %></title>

@@ -11,8 +11,8 @@
       <strong>NOTE:</strong> Trails usually expects a controller action to render a view template with the same name.
     </p>
     <p>
-      For example, a <code><%= this.exception.controller %>#<%= this.exception.actionName %></code> action defined in <code>app/controllers/<%= this.exception.controller.controllerPath %>_controller.rb</code> should have a corresponding view template
-      in a file named <code>app/views/<%= this.exception.controller.controllerPath %>/<%= this.exception.actionName %>.html.erb</code>.
+      For example, a <code><%= RubyCompat.rbModToS(this.exception.controller) %>#<%= this.exception.actionName %></code> action defined in <code>app/controllers/<%= ActiveSupport.Inflector.dasherize(this.exception.controller.controllerPath()) %>-controller.ts</code> should have a corresponding view template
+      in a file named <code>app/views/<%= ActiveSupport.Inflector.dasherize(this.exception.controller.controllerPath()) %>/<%= ActiveSupport.Inflector.dasherize(ActiveSupport.Inflector.underscore(this.exception.actionName)) %>.html.tse</code>.
     </p>
     <p>
       However, if this controller is an API endpoint responding with 204 (No Content), which does not require a view template because it doesn't serve an HTML response, then this error will occur when trying to access it with a browser. In this particular scenario, you can ignore this error.

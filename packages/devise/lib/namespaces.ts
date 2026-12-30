@@ -3,6 +3,8 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 
 type AutoloadModule = Autoload.Autoload & Extended<typeof Autoload>;
 
+export type * from "./omniauth.js";
+
 /** @noRailsEquivalent PERMANENT */
 export interface DeviseModels {
   Authenticatable?: typeof import("./models/authenticatable.js").Authenticatable;

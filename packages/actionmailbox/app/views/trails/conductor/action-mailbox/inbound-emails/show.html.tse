@@ -1,6 +1,6 @@
-<% provide("title", this.inboundEmail.messageId) %>
+<% provide("title", this.inboundEmail.message_id) %>
 
-<h1><%= this.inboundEmail.messageId %>: <%= this.inboundEmail.status %></h1>
+<h1><%= this.inboundEmail.message_id %>: <%= this.inboundEmail.status %></h1>
 
 <ul>
   <li><%= buttonTo("Route again", mainApp.trailsConductorInboundEmailReroutePath(this.inboundEmail), { method: "post" }) %></li>

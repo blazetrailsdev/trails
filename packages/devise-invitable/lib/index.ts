@@ -19,3 +19,4 @@ export { Invitable } from "./models.js";
 export { Helpers } from "./controllers/helpers.js";
 import "./routes.js";
 export { Engine } from "./trails.js";
+export type { InvitationsController } from "./app/controllers/devise/invitations-controller.js";

@@ -116,8 +116,8 @@
     <% if (this.email.htmlPart() && this.email.textPart()) { %>
       <dd>
         <select id="part" onchange="refreshBody(false);">
-          <option <%= this.request.format().equals(Mime.get("html")) ? 'selected' : '' %> value="<%= partQuery('text/html') %>">View as HTML email</option>
-          <option <%= this.request.format().equals(Mime.get("text")) ? 'selected' : '' %> value="<%= partQuery('text/plain') %>">View as plain-text email</option>
+          <option <%= RubyCompat.rbEqual(this.request.format(), Mime.get("html")) ? 'selected' : '' %> value="<%= partQuery('text/html') %>">View as HTML email</option>
+          <option <%= RubyCompat.rbEqual(this.request.format(), Mime.get("text")) ? 'selected' : '' %> value="<%= partQuery('text/plain') %>">View as plain-text email</option>
         </select>
       </dd>
     <% } else if (this.part) { %>

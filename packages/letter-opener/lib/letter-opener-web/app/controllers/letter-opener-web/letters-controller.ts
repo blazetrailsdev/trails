@@ -82,3 +82,15 @@ export class LettersController extends ApplicationController {
     return LetterOpenerWeb.trailtieRoutesUrlHelpers!();
   }
 }
+
+type LetterPaths = Record<
+  "lettersPath" | "clearLettersPath" | "letterPath" | "deleteLetterPath",
+  (...args: unknown[]) => string
+>;
+
+declare module "@blazetrails/actionview" {
+  interface ViewAssigns {
+    "letter-opener-web/letters": LetterPaths;
+    "letter-opener-web/letters/index": LetterPaths & Pick<LettersController, "letters">;
+  }
+}

@@ -1,6 +1,8 @@
 import { Concern, dasherize, extend, humanize, I18n, underscore } from "@blazetrails/activesupport";
 import { classModule, include, reopenable } from "@blazetrails/ruby-compat/include";
 import { rbObjIvarSet, rbProcCall } from "@blazetrails/ruby-compat/object";
+import type { Mailer } from "../app/mailers/devise/mailer.js";
+import type { DeviseResource } from "../app/controllers/devise-controller.js";
 import { ScopedViews } from "../controllers/scoped-views.js";
 import { Mapping } from "../mapping.js";
 import { Devise } from "../namespaces.js";
@@ -26,8 +28,9 @@ interface Host {
 
 /** @noRailsEquivalent PERMANENT */
 export interface MailerAssigns {
+  controller: Mailer;
   scopeName: string;
-  resource: { email: string; [attribute: string]: unknown };
+  resource: DeviseResource & { [attribute: string]: unknown };
   email: string;
   token: string;
 }

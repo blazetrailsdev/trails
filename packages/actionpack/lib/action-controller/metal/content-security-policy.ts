@@ -94,3 +94,10 @@ Concern.included.call(ContentSecurityPolicy, null, function (this: HelpersClass)
 });
 
 ActionController.ContentSecurityPolicy = ContentSecurityPolicy;
+
+declare module "@blazetrails/actionview" {
+  interface Base {
+    isContentSecurityPolicy(): Policy | null | undefined;
+    contentSecurityPolicyNonce(): string | null;
+  }
+}
