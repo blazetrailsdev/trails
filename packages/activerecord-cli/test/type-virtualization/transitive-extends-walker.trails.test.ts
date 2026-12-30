@@ -475,6 +475,32 @@ describe("collectBaseDescendants", () => {
         "a package's attributes on an alias",
         `import { attrs } from "engine";\nconst M = Post;\nObject.assign(M, attrs);`,
       ],
+      [
+        "a model of several loaded",
+        `Promise.all([import("../app/models/user.js"), import("../app/models/post.js")]).then(([, { Post }]) => { Post.x = []; });`,
+      ],
+      [
+        "a module of several loaded",
+        `f(async () => { const [m] = await Promise.all([import("../app/models/post.js")]); m.Post.x = []; });`,
+      ],
+      [
+        "a list a defaulted parameter takes",
+        `function f({ l }: any = {}) { l.push("a"); }\nf({ l: Post.x });`,
+      ],
+      ["a list taken from a default", `function f({ x } = Post) { x.push("a"); }`],
+      ["a list taken from a type", `function f({ x }: typeof Post) { x.push("a"); }`],
+      [
+        "a list a parameter property holds",
+        `class Q { constructor(private l: any) {} go() { this.l.push("a"); } }\nnew Q(Post.x).go();`,
+      ],
+      [
+        "a list a local takes from a property",
+        `class Q { l = Post.x; go() { const { l } = this; l.push("a"); } }`,
+      ],
+      [
+        "a module a function loads",
+        `const load = () => import("../app/models/post.js");\nconst m = await load();\nm.Post.x = [];`,
+      ],
       ["a cast key", `import { KEY } from "./f.js";\nPost[KEY as any] = [];`],
       ["a parenthesized key", `import { KEY } from "./f.js";\nPost[(KEY)] = [];`],
       ["a static method", `import { Lists } from "./f.js";\nLists.add(Post.x);`],
@@ -572,6 +598,7 @@ describe("collectBaseDescendants", () => {
         "a static method that calls another",
         `import { Lists } from "./f.js";\nLists.calls(Post.x);`,
       ],
+      ["a static method's local", `import { Lists } from "./f.js";\nLists.holds(Post.x);`],
       ["a shadowing parameter", `function f(Post: any) { Post.x = []; }`],
       [
         "a shadowed namespace",
@@ -595,7 +622,7 @@ describe("collectBaseDescendants", () => {
       const app = {
         ...models('\n  static x = ["a"];\n'),
         "config/f.ts": x(
-          `export function read(l: any) { return l.join(); }\nexport class Lists { static read(l: any) { return l.join(); } static calls(l: any) { this.add([]); l.join(); } static add(l: any) { l.push("a"); } }\nexport function copy(l: any, out: any) { for (const n of l) out.push(n); }\nexport const attrs = { recordTimestamps: false };\nexport const other = { x: ["sent_at"] };\n`,
+          `export function read(l: any) { return l.join(); }\nexport class Lists { static read(l: any) { return l.join(); } static copies(l: any) { const n = [...l]; n.push("a"); } static holds(l: any) { const n = l; this.copies([]); return n.join(); } static calls(l: any) { this.add([]); l.join(); } static add(l: any) { l.push("a"); } }\nexport function copy(l: any, out: any) { for (const n of l) out.push(n); }\nexport const attrs = { recordTimestamps: false };\nexport const other = { x: ["sent_at"] };\n`,
         ),
         "node_modules/engine/package.json": '{ "types": "index.d.ts" }',
         "node_modules/engine/index.d.ts": x(
@@ -616,6 +643,11 @@ describe("collectBaseDescendants", () => {
       ["reaches through a barrel", `lists.$LIST.push("a");`, `${TWZ} | ${TIME}`],
       ["loads", `const { $LIST } = await import(FROM);\n$LIST.push("a");`, `${TWZ} | ${TIME}`],
       ["loads whole", `const l = await import(FROM);\nl.$LIST.push("a");`, `${TWZ} | ${TIME}`],
+      [
+        "takes in a then",
+        `import(FROM).then(({ $LIST }) => { $LIST.push("a"); });`,
+        `${TWZ} | ${TIME}`,
+      ],
       ["takes by default", `D.push("a");`, `${TWZ} | ${TIME}`],
       ["shadows", `function f(LIST: string[]) { LIST.push("a"); }`, TWZ],
       ["shadows in a block", `{ const LIST: string[] = []; LIST.push("a"); }`, TWZ],

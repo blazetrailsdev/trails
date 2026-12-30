@@ -68,12 +68,27 @@ function sourceOf(declaration: ts.Node): ts.Expression | undefined {
   const { exprName, isTypeOf } = (type ?? {}) as Partial<ts.TypeQueryNode & ts.ImportTypeNode>;
   if (exprName) return exprName as ts.Expression;
   if (isTypeOf) return type as ts.Node as ts.Expression;
+  if (declaration.kind === ts.SyntaxKind.BindingElement)
+    return elementOf(declaration as ts.BindingElement);
   if (initializer) return unwrapped(initializer);
   if (declaration.kind !== ts.SyntaxKind.Parameter) return undefined;
   const { expression: then } = wrapping(declaration.parent).parent as Partial<ts.CallExpression>;
   const isFirst = (declaration.parent as ts.FunctionExpression).parameters[0] === declaration;
   if (!isFirst || !then || lastName(then) !== "then") return undefined;
   return unwrapped((then as ts.PropertyAccessExpression).expression);
+}
+
+function elementOf(element: ts.BindingElement): ts.Expression | undefined {
+  const { dotDotDotToken: rest } = element;
+  const pattern = element.parent as ts.ArrayBindingPattern;
+  let list = sourceOf(pattern.parent);
+  if (list?.kind === ts.SyntaxKind.AwaitExpression)
+    list = unwrapped((list as ts.AwaitExpression).expression);
+  if (list && ts.isCallExpression(list) && list.expression.getText() === "Promise.all")
+    list = list.arguments[0] && unwrapped(list.arguments[0]);
+  if (rest || !list || !ts.isArrayLiteralExpression(list)) return undefined;
+  const taken = list.elements[[...pattern.elements].indexOf(element)];
+  return taken && unwrapped(taken);
 }
 
 /** @noRailsEquivalent PERMANENT */

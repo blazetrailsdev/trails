@@ -715,18 +715,21 @@ function mutatedArgument(node: ts.Node): ts.Expression | undefined {
 const heldKeys = bySource(() => new Map<ts.Node, string>());
 
 function heldKey(node: ts.Node | undefined): string | undefined {
-  if (!node || !ts.isIdentifier(node) || holderOf(node) || isMemberName(node))
-    return lastName(node);
+  if (!node || !ts.isIdentifier(node) || isMemberName(node)) return lastName(node);
+  if (holderOf(node) && !isBinding(node)) return node.text;
   const keys = heldKeys(node.getSourceFile());
   const known = keys.get(node);
   if (known !== undefined) return known;
   const bound = bindingOf(node);
   let owner: ts.Node | undefined = bound?.parent;
   while (owner && /^(Binding|ObjectB|ArrayB)/.test(ts.SyntaxKind[owner.kind])) owner = owner.parent;
-  const isParameter = owner?.kind === ts.SyntaxKind.Parameter;
-  const key = isParameter
-    ? `${node.text}@${node.getSourceFile().fileName}:${bound!.pos}`
-    : node.text;
+  const isVariable = owner?.kind === ts.SyntaxKind.VariableDeclaration;
+  const isBlockScoped =
+    isVariable &&
+    !/^var\b/.test(owner!.parent.getText()) &&
+    !ts.isSourceFile(owner!.parent.parent.parent);
+  const isOwn = isBlockScoped || owner?.kind === ts.SyntaxKind.Parameter;
+  const key = isOwn ? `${node.text}@${node.getSourceFile().fileName}:${bound!.pos}` : node.text;
   keys.set(node, key);
   return key;
 }
@@ -742,12 +745,15 @@ function isChangedLater(
     const names = ts.isPropertyAccessExpression(target) ? [target.name] : nodesIn(target);
     for (const name of names.filter(ts.isIdentifier)) {
       held.add(heldKey(name));
-      if (name.parent.kind === ts.SyntaxKind.ShorthandPropertyAssignment) held.add(name.text);
+      const { kind, modifiers } = name.parent as Partial<ts.ParameterDeclaration>;
+      const isProperty = kind === ts.SyntaxKind.Parameter && modifiers?.length;
+      if (isProperty || (kind as ts.SyntaxKind) === ts.SyntaxKind.ShorthandPropertyAssignment)
+        held.add(name.text);
     }
   };
   const { parent: direct } = wrapping(list);
   const isVariable = direct.kind === ts.SyntaxKind.VariableDeclaration;
-  const aliases = new Set([isVariable ? lastName(direct) : heldKey(holder)]);
+  const aliases = new Set([heldKey(isVariable ? (direct as ts.VariableDeclaration).name : holder)]);
   const isHeld = (source: ts.Node): boolean =>
     nodesIn(source).some((node) => {
       if (node !== list && !(ts.isIdentifier(node) && held.has(heldKey(node)))) return false;
@@ -779,6 +785,8 @@ function isChangedLater(
         if (!isAny && !rest && [...aliases].some(isPassed)) aliases.add(heldKey(param));
         if (isAny || [...held].some(isPassed)) hold(param);
       });
+      const isTaken = node.kind === ts.SyntaxKind.BindingElement && held.has(lastName(node));
+      if (isTaken && !(node as ts.BindingElement).propertyName) hold(name!);
       if (ts.isClassDeclaration(node) || ts.isSourceFile(node) || !isHeld(node)) continue;
       if (name && !ts.isPropertyAccessExpression(node)) hold(name);
       if (ts.isBinaryExpression(node) && isWritten(node.left)) hold(node.left);

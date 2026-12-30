@@ -315,9 +315,10 @@ export function collectImportedBaseDescendants(
     const source = bound && boundTo(bound);
     if (source && !seen.has(bound)) return modelKey(source, seen.add(bound));
     const root = isThis ? undefined : nodesIn(receiver).find(ast.isIdentifier);
-    const owner = root && bindingOf(root)?.parent;
-    if (owner && !ast.isClassDeclaration(owner) && !ast.isModuleDeclaration(owner))
-      return undefined;
+    const local = root && bindingOf(root);
+    const isLocal = local && !/^(Class|Module)D/.test(ast.SyntaxKind[local.parent.kind]);
+    const isAwaited = local && boundTo(local)?.kind === ast.SyntaxKind.AwaitExpression;
+    if (isLocal && !(isAwaited && root !== receiver)) return undefined;
     const [first, second] = text.split(".");
     return names.get(parentOf(fileName, second ? [first, second] : [first]) ?? "");
   };
