@@ -1,0 +1,21 @@
+{
+  "all": {
+    "sourceCodeDir": "app/javascript",
+    "additionalEntrypoints": [
+      "~/{assets,fonts,icons,images}/**/*",
+      "app/assets/{fonts,icons,images,stylesheets}/**/*"
+    ],
+    "watchAdditionalPaths": ["app/assets/**/*"]
+  },
+  "development": {
+    "autoBuild": true,
+    "skipProxy": true,
+    "publicOutputDir": "vite-dev",
+    "port": 3036
+  },
+  "test": {
+    "autoBuild": true,
+    "publicOutputDir": "vite-test",
+    "port": 3037
+  }
+}

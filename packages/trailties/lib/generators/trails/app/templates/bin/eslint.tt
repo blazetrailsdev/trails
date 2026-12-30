@@ -15,7 +15,11 @@ const valued = ["-c", "--config", "-f", "--format", "-o", "--output-file", "--ru
 const paths = args.filter((arg, i) => !arg.startsWith("-") && !valued.includes(args[i - 1]));
 const prettier = spawnSync(
   join(root, "node_modules", ".bin", "prettier"),
-  [args.includes("--fix") ? "--write" : "--check", ...(paths.length > 0 ? paths : [root])],
+  [
+    args.includes("--fix") ? "--write" : "--check",
+    ...(args.includes("--quiet") ? ["--log-level", "warn"] : []),
+    ...(paths.length > 0 ? paths : [root]),
+  ],
   { stdio: "inherit" },
 );
 process.exit(status || (prettier.status ?? 1));

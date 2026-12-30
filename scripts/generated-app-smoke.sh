@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${1:-$(mktemp -d)}"
 VENDOR="$WORK/vendor"
 APP="$WORK/smoke"
-rm -rf "$VENDOR" "$APP" "$WORK/in-process" "$WORK/ci"
+rm -rf "$VENDOR" "$APP" "$WORK/in-process" "$WORK/ci" "$WORK/no-javascript"
 mkdir -p "$VENDOR"
 
 mapfile -t PKGS < <(cd "$ROOT" && node -e '
@@ -116,7 +116,9 @@ check_development() {
 check_stylesheet() {
   href="$(grep -o '<link[^>]*rel="stylesheet"[^>]*>' <<<"$2" | grep -o 'href="[^"]*"' | head -1 | cut -d'"' -f2)"
   [ -n "$href" ] || { echo "the layout links no stylesheet" >&2; exit 1; }
-  curl -fsS -o /dev/null "http://localhost:$1$href"
+  # As a browser asks for it. A script answered here would leave the page unstyled.
+  curl -fsSL -o /dev/null -w '%{content_type}' -H "Accept: text/css,*/*;q=0.1" "http://localhost:$1$href" |
+    grep -q "^text/css"
 }
 DEV_PORT=3916
 pnpm trails vite:install
@@ -140,6 +142,40 @@ grep -q "Booting Node" "$WORK/bin-dev.log"
   [ "$DEV_STATUS" = 0 ]
 )
 
+# No JavaScript still serves the layout's stylesheet, as propshaft does.
+(
+  cd "$WORK"
+  node "$ROOT/packages/trailties/bin/trails.js" new no-javascript --skip-javascript \
+    --skip-install --skip-git --skip-system-test --skip-ci >/dev/null
+  cd no-javascript
+  grep -q "bin/trails assets:precompile$" Dockerfile
+  install_app
+  pnpm trails generate controller Pages home
+  pnpm trails db:prepare
+  pnpm trails build
+  check_page() {
+    local html=""
+    bin/trails server -p "$DEV_PORT" &
+    SERVER=$!
+    trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+    for _ in $(seq 240); do
+      html="$(curl -fs "http://localhost:$DEV_PORT/pages/home" || true)"
+      [ -z "$html" ] || break
+      sleep 0.5
+    done
+    [[ "$html" == *"Pages#home"* && "$html" != *"<script"* ]]
+    check_stylesheet "$DEV_PORT" "$html"
+    kill "$SERVER"
+    wait "$SERVER" || true
+    trap - EXIT
+  }
+  check_page
+  export TRAILS_ENV=production SECRET_KEY_BASE_DUMMY=1
+  bin/trails assets:precompile
+  bin/trails db:prepare
+  check_page
+)
+
 # The commands .github/workflows/ci.yml runs, in an app with system tests.
 ci_app() {
   local database="$1"
@@ -154,6 +190,7 @@ ci_app() {
   pnpm trails generate integration-test Flow
   pnpm trails generate mailer Notice welcome
   pnpm trails generate controller Pages home
+  pnpm trails generate scaffold OrganizationSubscriptionInvoiceAdjustment title:string --system-tests=true
   grep -q "bin/trails db:test:prepare test$" .github/workflows/ci.yml
   grep -q "bin/trails db:test:prepare test:system$" .github/workflows/ci.yml
   export TRAILS_ENV=test
@@ -167,7 +204,10 @@ ci_app() {
     pnpm trails db:migrate
     sed -i 's|^  // this.root(.*|  this.root("pages#home");|' config/routes.ts
     pnpm trails build
-    pnpm exec eslint .
+    bin/eslint .
+    echo "export const  unformatted = 1" > lib/unformatted.ts
+    if bin/eslint lib/unformatted.ts; then echo "bin/eslint passed an unformatted file" >&2; exit 1; fi
+    rm lib/unformatted.ts
     bin/trails test test/controllers/{passwords,sessions}-controller.test.ts
   fi
 }

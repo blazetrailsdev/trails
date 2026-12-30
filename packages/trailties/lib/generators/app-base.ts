@@ -34,6 +34,7 @@ export type AppBaseOptions = GeneratorOptions & {
   database?: DatabaseName;
   template?: string;
   api?: boolean;
+  dummyPath?: string;
   update?: boolean;
   devcontainer?: boolean;
   dev?: boolean;
@@ -237,13 +238,15 @@ export abstract class AppBase extends Base {
     this.classOption("edge", {
       type: "boolean",
       default: null,
-      desc: `Set up the ${name} with a package.json pointing to the ${this.edgeBranch()} branch on the Trails repository`,
+      desc: "Not supported: Trails installs published versions only",
+      hide: true,
     });
     this.classOption("main", {
       type: "boolean",
       aliases: "--master",
       default: null,
-      desc: `Set up the ${name} with package.json pointing to Trails repository main branch`,
+      desc: "Not supported: Trails installs published versions only",
+      hide: true,
     });
     this.classOption("rc", {
       type: "string",
@@ -263,12 +266,6 @@ export abstract class AppBase extends Base {
     });
   }
 
-  static edgeBranch(): string {
-    return Trails.gemVersion().isPrerelease()
-      ? "main"
-      : [...Trails.gemVersion().segments().slice(0, 2), "stable"].join("-");
-  }
-
   constructor(
     positionalArgv: unknown[] = [],
     optionArgv: unknown = {},
@@ -280,6 +277,11 @@ export abstract class AppBase extends Base {
     this.options = Object.fromEntries(
       this.options as unknown as Iterable<[string, unknown]>,
     ) as unknown as AppBaseOptions;
+    if (this.options.edge || this.options.main) {
+      throw new Error(
+        "Trails installs published versions only, so --edge, --main and --master are not supported. To run a local checkout of Trails, use --dev.",
+      );
+    }
   }
 
   /** @internal */
@@ -531,7 +533,7 @@ ${requireStatements.join("\n")}`;
   }
   /** @internal */
   protected trailsPrerelease(): boolean {
-    return !!(this.options.dev || this.options.edge || this.options.main);
+    return !!this.options.dev;
   }
 
   protected packageEntries(): PackageEntry[] {
@@ -575,12 +577,28 @@ ${requireStatements.join("\n")}`;
   }
 
   /** @internal */
-  protected assetPipelinePackageEntry(): PackageEntry | undefined {
+  protected assetPipelinePackageEntry(): PackageEntry[] | undefined {
     if (!this.skipAssetPipeline() || this.options.devServer === "in-process") {
-      const name = "@blazetrails/vite-plugin-trails";
-      const [entry] = this.trailsPackageEntry([name]);
-      return entry ?? PackageEntry.floats(name, "The asset pipeline for Trails, served by Vite");
+      const names = ["@blazetrails/vite-plugin-trails"];
+      if (this.usingViteAssets()) names.push("@blazetrails/vite-trails");
+      const entries = this.trailsPackageEntry(names);
+      if (entries.length > 0) return entries;
+      return names.map((name) =>
+        PackageEntry.floats(name, "The asset pipeline for Trails, served by Vite"),
+      );
     }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  protected usingViteAssets(): boolean {
+    return (
+      !this.skipAssetPipeline() &&
+      !this.javascriptPackageEntry() &&
+      this.options.dummyPath === undefined
+    );
   }
 
   /** @internal */
@@ -592,43 +610,20 @@ ${requireStatements.join("\n")}`;
 
   /**
    * @internal
-   * @missingRailsArgs github — PERMANENT
+   * @missingRailsCall github — PERMANENT
    * @missingRailsArgs version — PERMANENT
    */
   trailsPackageEntry(names = this.trailsPackages()): PackageEntry[] {
     return names.map((name) => {
-      let entry: PackageEntry;
       if (this.options.dev) {
-        entry = PackageEntry.path(
+        return PackageEntry.path(
           name,
           this.trailsDevPackages()[name],
           "Use local checkout of Trails",
         );
-      } else if (this.options.edge) {
-        entry = PackageEntry.github(
-          name,
-          "blazetrailsdev/trails",
-          this.edgeBranch(),
-          "Use specific branch of Trails",
-        );
-      } else if (this.options.main) {
-        entry = PackageEntry.github(
-          name,
-          "blazetrailsdev/trails",
-          "main",
-          "Use main development branch of Trails",
-        );
       } else {
-        entry = PackageEntry.version(
-          name,
-          this.trailsVersionSpecifier(),
-          'Bundle edge Trails instead: "@blazetrails/trails": "github:blazetrailsdev/trails#main"',
-        );
+        return PackageEntry.version(name, this.trailsVersionSpecifier());
       }
-      if (this.packageManager === "pnpm" && entry.options.github != null) {
-        entry.options.glob = `/packages/${name.replace("@blazetrails/", "")}`;
-      }
-      return entry;
     });
   }
 
@@ -1069,11 +1064,6 @@ ${requireStatements.join("\n")}`;
   }
 
   /** @internal */
-  protected edgeBranch(): string {
-    return (this.constructor as typeof AppBase).edgeBranch();
-  }
-
-  /** @internal */
   protected dockerfileChownDirectories(): string[] {
     const directories = ["log", "tmp"];
 
@@ -1126,19 +1116,6 @@ export class PackageEntry {
     this.commentedOut = commentedOut;
   }
 
-  static github(
-    name: string,
-    github: string,
-    branch: string | null = null,
-    comment: string | null = null,
-  ): PackageEntry {
-    if (branch) {
-      return new this(name, null, comment, { github, branch });
-    } else {
-      return new this(name, null, comment, { github });
-    }
-  }
-
   static version(
     name: string,
     version: string | string[],
@@ -1155,16 +1132,11 @@ export class PackageEntry {
     return new this(name, null, comment, { path });
   }
 
-  /**
-   * @inventedArm if — PERMANENT
-   * @missingRailsArgs join — PERMANENT
-   */
+  /** @missingRailsArgs join — PERMANENT */
   toString(): string {
-    const { github, branch, glob, path } = this.options;
+    const { path } = this.options;
     let specifier: string;
-    if (github != null) {
-      specifier = `github:${github}${branch ? `#${branch}` : ""}${glob ? `&path:${glob}` : ""}`;
-    } else if (path != null) {
+    if (path != null) {
       specifier = `file:${path}`;
     } else if (this.version != null) {
       specifier = [this.version].flat().join(" ");
