@@ -28,6 +28,11 @@ instrumenter wraps those calls. So `Memory#instrument` and `Noop.instrument` are
 async: `Memory` awaits its block inside the `rescue` and `ensure`, and records the
 event when the block settles.
 
+## `Feature#inspect` leaves out the state
+
+Upstream's `inspect` reads the state and the enabled gates from the adapter. That
+read is async here and `inspect` is not, so it shows the name and the adapter only.
+
 ## Features under evaluation follow the async call chain (`FeatureEnabled`)
 
 Upstream keeps the set that breaks a cycle of `FeatureEnabled` expressions on
@@ -46,12 +51,13 @@ can change while the read is awaited, and the old value would stay memoized. So
 each expiry counts up `_expirations`, and a read stores its value only if the
 count has not moved since it started.
 
-## The adapters need the root entry (`TopLevel.Flipper`)
+## The adapters, features and the DSL need the root entry (`TopLevel.Flipper`)
 
 `adapter.rb` requires `exporter`, `feature` and the synchronizer, which lead back
 to it. So `Adapter` reads `Exporter`, `Feature`, `Adapters::Sync::Synchronizer` and
 `isReservedKey` through `TopLevel.Flipper` when called: import
-`@blazetrails/flipper` before you use an adapter.
+`@blazetrails/flipper` before you use an adapter. `Feature`, `DSL` and
+`Configuration` read `Flipper` the same way.
 
 ## `method_missing` definers in this package
 

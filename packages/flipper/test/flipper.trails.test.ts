@@ -1,5 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { describe, expect, it } from "vitest";
@@ -21,6 +22,35 @@ describe("errors", () => {
     );
     expect(new Flipper.InvalidConfigurationValue("").message).toBe("");
     expect(new Flipper.DuplicateGroup()).toBeInstanceOf(StandardError);
+  });
+});
+
+describe("errors raised from a rescue", () => {
+  it("carry the rescued error as their cause", () => {
+    const { Groups, Registry, Typecast } = Flipper;
+    const host = { groupsRegistry: new Registry<InstanceType<typeof Flipper.Types.Group>>() };
+    Groups.register.call(host, "admins");
+    for (const [block, klass, message, cause] of [
+      [() => Typecast.toInteger({}), ArgumentError, "to an integer", NoMethodError],
+      [() => Typecast.toFloat({}), ArgumentError, "to a float", NoMethodError],
+      [() => Typecast.toNumber({}), ArgumentError, "to a number", NoMethodError],
+      [
+        () => Groups.register.call(host, "admins"),
+        Flipper.DuplicateGroup,
+        "Group :admins has already been registered",
+        Registry.DuplicateKey,
+      ],
+    ] as const) {
+      let error: unknown;
+      try {
+        block();
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(klass);
+      expect((error as Error).message).toContain(message);
+      expect((error as Error).cause).toBeInstanceOf(cause);
+    }
   });
 });
 

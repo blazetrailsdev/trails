@@ -22,6 +22,7 @@ export class Group extends Gate {
     return !isEmpty(value);
   }
 
+  /** @missingRailsCall any? — PERMANENT */
   override async isOpen(context: FeatureCheckContext): Promise<boolean> {
     if (!context.isActors()) return false;
 

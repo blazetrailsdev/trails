@@ -14,7 +14,7 @@ export class Group extends Type<string> {
   static override wrap<T>(
     this: new (value: never) => T,
     groupOrName: unknown,
-    resolver: GroupResolver = TopLevel.Flipper as unknown as GroupResolver,
+    resolver: GroupResolver = TopLevel.Flipper!,
   ): T {
     if (groupOrName instanceof this) return groupOrName;
     return resolver.group(groupOrName as string) as T;

@@ -45,7 +45,9 @@ export class Typecast {
       return toI(value);
     } catch (e) {
       if (!(e instanceof NoMethodError)) throw e;
-      throw new ArgumentError(`${rbInspect(value)} cannot be converted to an integer`);
+      throw new ArgumentError(`${rbInspect(value)} cannot be converted to an integer`, {
+        cause: e,
+      });
     }
   }
 
@@ -54,7 +56,7 @@ export class Typecast {
       return toF(value);
     } catch (e) {
       if (!(e instanceof NoMethodError)) throw e;
-      throw new ArgumentError(`${rbInspect(value)} cannot be converted to a float`);
+      throw new ArgumentError(`${rbInspect(value)} cannot be converted to a float`, { cause: e });
     }
   }
 
@@ -71,7 +73,7 @@ export class Typecast {
       }
     } catch (e) {
       if (!(e instanceof NoMethodError)) throw e;
-      throw new ArgumentError(`${rbInspect(value)} cannot be converted to a number`);
+      throw new ArgumentError(`${rbInspect(value)} cannot be converted to a number`, { cause: e });
     }
   }
 

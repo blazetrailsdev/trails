@@ -62,6 +62,21 @@ describe("Expression", () => {
     }
   });
 
+  it("reads a binary function name as text", () => {
+    const bytes = (name: string) => new TextEncoder().encode(name);
+    const expression = build(new Map([[bytes("Any"), [1]]]));
+    expect(expression.eql(build({ Any: [1] }))).toBe(true);
+    expect(expression.value).toEqual({ Any: [1] });
+    expect(expression.isAny()).toBe(true);
+    for (const name of ["Nope", ":Any"]) {
+      expect(() => build(new Map([[bytes(name), []]]))).toThrow(
+        new Flipper.Expression.UnknownFunction(
+          `uninitialized constant Flipper::Expressions::${name}`,
+        ),
+      );
+    }
+  });
+
   it("builds a Hash, a constant and a Symbol, and raises for anything else", () => {
     expect(build(new Map([["Property", "age"]])).value).toEqual({ Property: ["age"] });
     expect(build(new Map([[Symbol.for("Any"), [1]]])).value).toEqual({ Any: [1] });

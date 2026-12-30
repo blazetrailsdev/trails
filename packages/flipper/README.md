@@ -1,14 +1,35 @@
 # @blazetrails/flipper
 
+**Always `await` a flag check.** Every method that reads or writes a flag returns a
+promise, whatever the storage adapter:
+
+```ts
+import { Flipper } from "@blazetrails/flipper";
+
+if (await Flipper.isEnabled("search", currentUser)) {
+  // ...
+}
+await Flipper.enableActor("search", currentUser);
+```
+
+A promise is truthy, so a check without `await` reads as "on". TypeScript rejects
+`if (Flipper.isEnabled("search"))`, but it accepts
+`if (!Flipper.isEnabled("search"))`, whose body then never runs. Turn on the
+[`no-misused-promises`](https://typescript-eslint.io/rules/no-misused-promises/)
+lint rule in your app to catch both.
+
+## Status
+
 The port of the [flipper](https://github.com/flippercloud/flipper) gem 1.5.1,
 feature flags for Rails. The port is in progress (RFC 0407): the version, the
 metadata, the error classes, the `Memory` and `Noop` instrumenters, `Typecast`,
 the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
-`Memoizable`, `Wrapper` and `Strict` adapters and the JSON export are here.
-Features, the storage adapters, the UI and the API are not yet, so this package
-cannot check a flag today.
+`Memoizable`, `Wrapper` and `Strict` adapters, the JSON export, `Feature`, `DSL`,
+`Configuration`, `AdapterBuilder` and the `Flipper` module are here. You can
+create, enable and check flags in memory. Named instances, the storage adapters,
+the UI and the API are not here yet, so flags are lost when the process exits.
 
 One package holds what upstream splits into 12 gems. It requires only
 `@blazetrails/ruby-compat`, `date` and `rack`. A part that needs another package,

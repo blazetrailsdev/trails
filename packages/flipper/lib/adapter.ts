@@ -24,8 +24,7 @@ export type GatesHash = Record<string, unknown>;
 export type FeaturesHash = Record<string, GatesHash> | Map<string, GatesHash>;
 export type AdapterSource = Adapter | { readonly adapter: Adapter };
 
-interface FeatureAndSync {
-  Feature: new (name: string, adapter: Adapter) => AdapterFeature;
+interface WithSync {
   Adapters: {
     Sync: {
       Synchronizer: new (
@@ -94,7 +93,7 @@ export class Adapter {
   }
 
   async getAll(_kwargs: Record<string, unknown> = {}): Promise<FeaturesHash> {
-    const { Feature } = TopLevel.Flipper as typeof TopLevel.Flipper & FeatureAndSync;
+    const { Feature } = TopLevel.Flipper!;
     const instances = [...(await this.features())].map((key) => new Feature(key, this));
     return await this.getMulti(instances);
   }
@@ -108,8 +107,7 @@ export class Adapter {
   }
 
   async import(source: AdapterSource): Promise<boolean> {
-    const { Synchronizer } = (TopLevel.Flipper as typeof TopLevel.Flipper & FeatureAndSync).Adapters
-      .Sync;
+    const { Synchronizer } = (TopLevel.Flipper as typeof TopLevel.Flipper & WithSync).Adapters.Sync;
     await new Synchronizer(
       this,
       (this.constructor as typeof this.constructor & AdapterClassMethods).from(source),

@@ -80,6 +80,7 @@ export class SemVer {
     return cmp(this.precedence, other.precedence);
   }
 
+  /** @missingRailsCall any? — PERMANENT */
   toString(): string {
     let string = `${this.major}.${this.minor}.${this.patch}`;
     if (this.prerelease.length > 0) string += `-${this.prerelease.join(".")}`;

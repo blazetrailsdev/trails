@@ -33,6 +33,7 @@ export class Expression extends Gate {
     return value != null && !isEmpty(value);
   }
 
+  /** @missingRailsCall any? — PERMANENT */
   override async isOpen(context: FeatureCheckContext): Promise<boolean> {
     try {
       const data = context.values.expression;
