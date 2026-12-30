@@ -365,13 +365,24 @@ describe("Serialization — trails-only coverage", () => {
     await expect(p.serializableHash({ include: "tags" })).rejects.toThrow(NoMethodError);
   });
 
-  it("include naming a collection that holds nil raises NoMethodError", () => {
+  it("include naming a collection that holds nil raises NoMethodError", async () => {
     const p = new Post({ title: "Hello", body: "World", rating: 5 });
     setAssociationAccessors(p, { tags: [null] });
 
-    expect(() => p.serializableHash({ include: "tags" }).tags).toThrow(
-      new NoMethodError("undefined method 'serializableHash' for nil"),
+    const error = new NoMethodError("undefined method 'serializableHash' for nil");
+    expect(() => p.serializableHash({ include: "tags" }).tags).toThrow(error);
+    await expect(p.serializableHash({ include: { tags: { include: "x" } } })).rejects.toThrow(
+      error,
     );
+  });
+
+  it("include naming an association that answers false skips it", async () => {
+    const p = new Post({ title: "Hello", body: "World", rating: 5 });
+    setAssociationAccessors(p, { tags: false });
+
+    expect(await p.serializableHash({ only: "title", include: "tags" })).toEqual({
+      title: "Hello",
+    });
   });
 
   it("include naming a to_ary that answers nil raises rather than serializing nothing", () => {

@@ -203,7 +203,7 @@ export function serializableAddIncludes(
 
   for (const [assocName, assocOpts] of Object.entries(includes)) {
     const records = sendAssociation(this, assocName);
-    if (records !== null && records !== undefined) {
+    if (records != null && records !== false) {
       block(assocName, records, assocOpts);
     }
   }
@@ -223,8 +223,7 @@ async function preloadIncludes(
   record: SerializationRecord,
   options: SerializeOptions,
 ): Promise<void> {
-  const includeOpt = options.include;
-  if (includeOpt == null || (includeOpt as unknown) === false) return;
+  const includeOpt = options.include!;
   const entries: Array<[string, SerializeOptions]> = isIncludeHash(includeOpt)
     ? Object.entries(includeOpt)
     : (Array.isArray(includeOpt) ? includeOpt : [includeOpt]).flatMap((n) =>
@@ -239,7 +238,7 @@ async function preloadIncludes(
         ? [records]
         : [];
     for (const child of children) {
-      await preloadIncludes(child as SerializationRecord, opts);
+      if (child != null) await preloadIncludes(child as SerializationRecord, opts);
     }
   }
 }
