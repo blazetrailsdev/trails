@@ -97,7 +97,8 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
   const skipListWrites = ast.withTypeScript(typescript, () => {
     if (!text.includes(SKIP_LIST)) return [];
     using retained = ast.tsParser().createSourceFile(fileName, text);
-    return readSkipListWrites(retained.sourceFile).flatMap(({ receiver, mutated }) => {
+    return readSkipListWrites(retained.sourceFile).flatMap(({ receiver, mutated, instance }) => {
+      if (instance) return [];
       const name = receiver.getText();
       if (!/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(name)) return [];
       const [first, second] = name.split(".");

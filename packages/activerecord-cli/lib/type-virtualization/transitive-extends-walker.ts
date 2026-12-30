@@ -89,7 +89,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
         urlHelpersIncluded = readUrlHelpersIncluded(sf, urlHelpersIncluded);
       if (!sf || sf.isDeclarationFile) continue;
       const writes = (sf.text.includes(SKIP_LIST) ? readSkipListWrites(sf) : []).filter(
-        ({ receiver }) => receiver.kind !== ts.SyntaxKind.SuperKeyword,
+        ({ receiver, instance }) => !instance && receiver.kind !== ts.SyntaxKind.SuperKeyword,
       );
       const types = checker.getTypeAtLocation(writes.map(({ receiver }) => receiver));
       for (const [i, { receiver, mutated }] of writes.entries()) {

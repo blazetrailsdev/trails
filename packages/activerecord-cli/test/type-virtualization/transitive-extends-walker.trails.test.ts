@@ -430,6 +430,52 @@ describe("collectBaseDescendants", () => {
       expect(readers(app, "post", SENT_AT)).toEqual([TWZ, TWZ]);
     });
 
+    test.each([
+      [
+        "two blocks that reuse a name",
+        `describe("p", () => {\n  it("a", () => { const l = Post.x; log(l); });\n  it("b", () => { const l = []; l.push(1); });\n});`,
+        "",
+      ],
+      ["a parameter no write reaches", `function f(k, o) { k.x = []; }\nf(Post, User);`, "Post"],
+      [
+        "a second loop",
+        `function f() { for (const m of [Post]) m.x = [];\n[User].map(log); }`,
+        "Post",
+      ],
+      ["a string", `const s = JSON.stringify(Post.x);\nseen.push(s);`, ""],
+      ["a comparison", `const t = Post.x === other;\nseen.push(t);`, ""],
+      ["a copy", `const s = Array.from(Post.x);\ns.push("a");`, ""],
+      ["a copied set", `const s = [...new Set(Post.x)];\ns.push("a");`, ""],
+      ["a promise", `function f(k: typeof User): Promise<Post> { (k as any).x = []; }`, "User"],
+      ["records", `function f(k: typeof User, ps: Array<Post>) { k.x = []; }`, "User"],
+      ["records written through", `function f(ps: Array<Post>) { log(ps); User.x = []; }`, "User"],
+      ["a constructor type", `function f(k: new () => Post) { (k as any).x = []; }`, "Post"],
+      ["a call beside the receiver", `const m: any = Post;\nlog(m, User);\nm.x = [];`, "Post"],
+      ["a condition", `(is(User) ? Post : Post).x = [];`, "Post"],
+      ["an alias's calls", `const f = (k) => { k.x = []; };\nconst g = f;\ng(Post);`, "Post"],
+      ["a filled list", `const a = [];\nfill(a, Post);\na[0].x = [];\nlog(User);`, "Post"],
+      [
+        "a list a function fills",
+        `const a = [];\nfunction g(l) { l.push(Post); }\ng(a);\na[0].x = [];`,
+        "Post",
+      ],
+      ["a rest parameter", `function f(...ks) { for (const k of ks) k.x = []; }\nf(Post);`, "Post"],
+      ["a callback", `const f = (g) => g(Post);\nf((k) => { k.x = []; });\nlog(User);`, "Post"],
+      ["a taken method", `const { f } = { f(k) { k.x = []; } };\nf(Post);\nlog(User);`, "Post"],
+      ["a returned argument", `const id = (k) => k;\nid(Post).x = [];\nlog(User);`, "Post"],
+    ])("types only the columns %s can write as either time", (_, write, written) => {
+      const app = {
+        "app/models/application-record.ts": record(),
+        "app/models/post.ts": model("Post"),
+        "app/models/user.ts": model("User"),
+        "config/initializers/time.ts": `import { Post } from "../../app/models/post.js";\nimport { User } from "../../app/models/user.js";\n${write.replace(/\bx\b/g, list)}\n`,
+      };
+      for (const name of ["Post", "User"]) {
+        const type = name === written ? `${TWZ} | ${TIME}` : TWZ;
+        expect(readers(app, name.toLowerCase(), SENT_AT)).toEqual([type, type]);
+      }
+    });
+
     test("types a column as either time after a write to Base in another file", () => {
       const app = {
         "app/models/application-record.ts": record(),
