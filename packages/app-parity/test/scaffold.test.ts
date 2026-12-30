@@ -415,17 +415,6 @@ if (!isA(Object.getPrototypeOf(Missing), compat.KeyError)) throw new Error("Miss
 
   it.runIf(isBuilt)("imports the standard library errors that ruby-compat ports", async () => {
     const names = Object.keys(STDLIB_ERRORS);
-    const known = spawnSync(
-      "ruby",
-      [
-        "-e",
-        `%w[ipaddr json net/http open-uri openssl optparse pstore psych resolv socket tsort zlib].each { |lib| require lib }
-puts ARGV.reject { |name| Object.const_get(name) <= Exception }`,
-        ...names,
-      ],
-      { encoding: "utf8" },
-    );
-    expect(known).toMatchObject({ status: 0, stdout: "" });
     const errors = names.map((name) => {
       const own = `My${name.replaceAll("::", "")}`;
       return `class ${own} < ${name}; end\nclass ${own}Now < ${name}; def initialize(a) = super(a); end\n`;
@@ -458,12 +447,31 @@ for (const [name, [written, module]] of Object.entries(${JSON.stringify(STDLIB_E
   if (!port || Object.getPrototypeOf(mine) !== port) throw new Error(name);
 }
 const { SocketError } = await import("@blazetrails/ruby-compat");
-if (Object.getPrototypeOf(Object.getPrototypeOf(Closed)) !== SocketError) throw new Error("Closed");`;
+if (Object.getPrototypeOf(Object.getPrototypeOf(Closed)) !== SocketError) throw new Error("Closed");
+const exported = new Set();
+const walk = (value, path) => {
+  if (value?.prototype instanceof Error) exported.add(path.join("::"));
+  if (path.length > 3 || !/object|function/.test(typeof value)) return;
+  for (const name of Object.getOwnPropertyNames(value ?? {})) {
+    if (/^[A-Z]/.test(name) && name !== "EXCEPTION_TYPE") walk(value[name], [...path, name]);
+  }
+};
+for (const module of ["", "/psych", "/tsort", "/yaml"]) {
+  walk({ ...(await import("@blazetrails/ruby-compat" + module)) }, []);
+}
+console.log([...exported].join("\\n"));`;
     const node = spawnSync("node", ["--input-type=module", "-e", script], {
       cwd,
       encoding: "utf8",
     });
     expect(node).toMatchObject({ status: 0, stderr: "" });
+    const inRuby = `core = ObjectSpace.each_object(Class).to_a
+%w[ipaddr json net/http open-uri openssl optparse pstore resolv socket tsort yaml zlib].each { |lib| require lib }
+puts ARGV.select { |name| (error = Object.const_get(name, false) rescue next) <= Exception && !core.include?(error) }`;
+    const ported = spawnSync("ruby", ["-e", inRuby, ...node.stdout.trim().split("\n")], {
+      encoding: "utf8",
+    });
+    expect(ported.stdout.trim().split("\n").sort()).toEqual(names.sort());
   });
 
   it.runIf(isBuilt)("writes overrides with other keywords that typecheck", async () => {

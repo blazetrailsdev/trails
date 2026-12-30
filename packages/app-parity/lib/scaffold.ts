@@ -49,7 +49,7 @@ const NESTED_ERRORS: Readonly<Record<string, string>> = {
     "Net::ProtoUnknownError Net::ProtocolError Net::ReadTimeout Net::WriteTimeout " +
     "OpenSSL::ASN1::ASN1Error OpenSSL::BNError OpenSSL::Cipher::CipherError OpenSSL::ConfigError " +
     "OpenSSL::HMACError OpenSSL::KDF::KDFError OpenSSL::OpenSSLError " +
-    "OpenSSL::PKCS12::PKCS12Error OpenSSL::PKey::PKeyError OpenSSL::SSL::SSLError " +
+    "OpenSSL::PKCS12::PKCS12Error OpenSSL::PKey::ECError OpenSSL::PKey::PKeyError OpenSSL::PKey::RSAError OpenSSL::SSL::SSLError " +
     "OpenSSL::X509::CRLError OpenSSL::X509::CertificateError OpenSSL::X509::ExtensionError " +
     "OpenSSL::X509::StoreError OpenURI::HTTPError OpenURI::HTTPRedirect " +
     "OpenURI::TooManyRedirects OptionParser::AmbiguousOption OptionParser::InvalidArgument " +
@@ -62,13 +62,16 @@ const NESTED_ERRORS: Readonly<Record<string, string>> = {
   [`${COMPAT}/psych`]:
     "Psych::AliasesNotEnabled Psych::AnchorNotDefined Psych::BadAlias Psych::DisallowedClass " +
     "Psych::Exception Psych::SyntaxError",
+  [`${COMPAT}/yaml`]:
+    "YAML::AliasesNotEnabled YAML::AnchorNotDefined YAML::BadAlias YAML::DisallowedClass " +
+    "YAML::Exception YAML::SyntaxError",
   [`${COMPAT}/tsort`]: "TSort::Cyclic",
 };
 
 const FLAT_ERRORS: Readonly<Record<string, string>> = {
   [COMPAT]: "URI::BadURIError URI::Error URI::InvalidComponentError URI::InvalidURIError",
   [`${COMPAT}/net/http`]: "Net::HTTPBadResponse Net::HTTPHeaderSyntaxError",
-  [`${COMPAT}/net/http/exceptions.js`]:
+  [`${COMPAT}/net/http/exceptions`]:
     "Net::HTTPClientException Net::HTTPError Net::HTTPFatalError Net::HTTPRetriableError",
 };
 
@@ -185,8 +188,8 @@ function homesOf(rubyFiles: Record<string, RubyFile>): Map<string, Home> {
 }
 
 function homeOf(constant: string, from: string, homes: Map<string, Home>, isSuperclass = false) {
-  const scope = from.split("::").slice(0, isSuperclass ? -1 : undefined);
-  const nesting = constant.startsWith("::") ? [] : scope;
+  const enclosing = from.split("::").slice(0, isSuperclass ? -1 : undefined);
+  const nesting = constant.startsWith("::") ? [] : enclosing;
   return [...nesting.map((_, i) => nesting.slice(0, nesting.length - i)), []]
     .map((scope) => [...scope, constant.replace(/^::/, "")].join("::"))
     .filter((name) => name !== from)
