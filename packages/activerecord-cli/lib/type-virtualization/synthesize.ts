@@ -484,8 +484,9 @@ function createTimeZoneConversionAttribute(
   opts: SynthesizeOptions,
 ): boolean | undefined {
   if (!opts.timeZoneAwareAttributes) return opts.timeZoneAwareAttributes;
+  const elsewhere = opts.inheritedStateMachines?.skipTimeZoneConversionForAttributes;
   const skipped = skipTimeZoneConversionForAttributes([
-    info,
+    elsewhere ? { name: info.name, skipTimeZoneConversionForAttributes: elsewhere } : info,
     ...(opts.inheritedStateMachines?.ancestors ?? []),
   ]);
   return skipped && !skipped.has(name);
@@ -501,7 +502,9 @@ function skipTimeZoneConversionForAttributes(
   const skipped = new Set(names);
   const above = classes.slice(index + 1);
   for (const ancestor of ancestors) {
-    const from = ancestor === SUPERCLASS ? 0 : above.findIndex((klass) => klass.name === ancestor);
+    const indexOf = (name: string): number => above.findIndex((klass) => klass.name === name);
+    const named = ancestor === SUPERCLASS ? 0 : indexOf(ancestor);
+    const from = named === -1 && ancestor === "Base" ? indexOf("ActiveRecord.Base") : named;
     if (from === -1 && (ancestor === "Base" || ancestor === "ActiveRecord.Base")) continue;
     const inherited =
       from === -1 ? undefined : skipTimeZoneConversionForAttributes(above.slice(from));

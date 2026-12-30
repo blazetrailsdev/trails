@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { buildViews } from "../lib/build-views.js";
+import { modelsPlugins } from "../lib/models-plugins.js";
 
 function mkScratch(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), "trails-tsc-scope-"));
@@ -19,6 +20,19 @@ function shim(cwd: string, rel: string): string {
 }
 
 describe("buildViews view scope", () => {
+  it("types an association with no model from an unrelated namespace", async () => {
+    const cwd = mkScratch();
+    const model = (name: string, body = "") =>
+      `import { Base } from "@blazetrails/activerecord";\nexport class ${name} extends Base {\n  static {${body}}\n}\n`;
+    const user = model("User", ' this.hasMany("posts"); ');
+    write(cwd, "app/models/user.ts", user);
+    write(cwd, "app/models/blog/post.ts", model("Post"));
+    const [plugin] = await modelsPlugins(cwd);
+    const out = plugin.virtualize(path.join(cwd, "app/models/user.ts"), user)!.ts;
+    expect(out).toContain("posts");
+    expect(out).not.toContain("blog/post.js");
+  });
+
   it("types a namespaced controller and helper by the name its file exports", async () => {
     const cwd = mkScratch();
     write(cwd, "app/controllers/admin/posts-controller.ts", "export class PostsController {}");

@@ -113,6 +113,52 @@ describe("resolveAutoImports — same-named models", () => {
   });
 });
 
+describe("resolveAutoImports — a lone model", () => {
+  const resolve = (fileName: string, model: string, root = "/app"): string[] =>
+    resolveAutoImports(
+      SOURCE,
+      fileName,
+      new Set([`${model}#Author`]),
+      { isModelClass: () => true },
+      undefined,
+      undefined,
+      { root },
+    );
+
+  const models = "/app/app/models";
+
+  test("is not imported from a namespace that does not enclose the referrer", () => {
+    const blog = `${models}/blog/author.ts`;
+    expect(resolve(`${models}/post.ts`, blog)).toEqual([]);
+    expect(resolve(`${models}/news/post.ts`, blog)).toEqual([]);
+    expect(resolve("/app/test/models/post.test.ts", blog)).toEqual([]);
+    expect(resolve(`${models}/post.ts`, `${models}/app/blog/author.ts`)).toEqual([]);
+    expect(resolve(`${models}/blog/post.ts`, blog)).not.toEqual([]);
+    expect(resolve(`${models}/blog/news/post.ts`, blog)).not.toEqual([]);
+    expect(resolve(`${models}/blog.ts`, blog)).not.toEqual([]);
+    expect(resolve("/app/app/services/blog/post.ts", blog)).not.toEqual([]);
+  });
+
+  test("is imported from top level", () => {
+    const author = `${models}/author.ts`;
+    expect(resolve(`${models}/blog/post.ts`, author)).toEqual([
+      'import type { Author } from "../author.js";',
+    ]);
+    expect(resolve("/app/test/models/post.test.ts", author)).not.toEqual([]);
+    expect(resolve("/r/app/app/services/post.ts", "/r/app/app/models/author.ts", "/r")).not.toEqual(
+      [],
+    );
+    expect(resolve(`${models}/post.ts`, `${models}/concerns/author.ts`)).not.toEqual([]);
+    expect(resolve("C:\\app\\models\\post.ts", "C:\\app\\models\\author.ts", "C:")).not.toEqual([]);
+  });
+
+  test("is imported from any directory outside the autoload paths", () => {
+    expect(resolve(`${models}/post.ts`, "/app/app/javascript/x/author.ts")).not.toEqual([]);
+    expect(resolve("/app/src/index.ts", "/app/src/models/author.ts")).not.toEqual([]);
+    expect(resolve("/app/web/main.ts", `${models}/blog/author.ts`, "/app/web")).not.toEqual([]);
+  });
+});
+
 describe("resolveAutoImports — a polymorphic belongs_to", () => {
   const registry = new Set(["/app/models/admin/base.ts#Base"]);
   const resolve = (body: string): string[] =>

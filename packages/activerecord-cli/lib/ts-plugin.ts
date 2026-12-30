@@ -64,6 +64,7 @@ interface BuildInputs {
   fixtureFiles?: readonly FixtureFile[];
   tableNamePrefixes?: Readonly<Record<string, string>>;
   timeZoneAwareAttributes?: boolean;
+  root?: string;
 }
 
 const TABLE_NAME_PREFIXES = ".trails/table-name-prefixes.generated.json";
@@ -148,7 +149,7 @@ export function appModelsPlugin(
   files: ReadonlyMap<string, string>,
   schema?: { path: string; text: string },
   caches: Caches = { extends: new Map() },
-  { fixtureFiles = [], tableNamePrefixes, timeZoneAwareAttributes }: BuildInputs = {},
+  { fixtureFiles = [], tableNamePrefixes, timeZoneAwareAttributes, root }: BuildInputs = {},
 ): AppModelsPlugin {
   const {
     superKeys,
@@ -156,6 +157,7 @@ export function appModelsPlugin(
     defaultModels,
     modelFiles: models,
     mailerKeys,
+    skipListWrites,
   } = collectImportedBaseDescendants(typescript, files, caches.extends);
   if (
     schema !== undefined &&
@@ -199,8 +201,9 @@ export function appModelsPlugin(
   const urlHelpersCallers = new Set([...urlHelpersIncluded.keys()].map(classKeyFile));
   const parsed = (caches.stateMachines ??= new Map());
   for (const p of parsed.keys()) if (!files.has(p)) parsed.delete(p);
-  const usesStateMachines = [...models].some((p) => INHERITED_DECLARATION.test(files.get(p)!));
-  const stateMachines = inheritedStateMachines(usesStateMachines ? superKeys : new Map(), (p) => {
+  const usesStateMachines =
+    skipListWrites.size > 0 || [...models].some((p) => INHERITED_DECLARATION.test(files.get(p)!));
+  const classesOf = (p: string): StateMachineClasses | undefined => {
     const text = files.get(p);
     if (text === undefined) return undefined;
     let cached = parsed.get(p);
@@ -213,7 +216,12 @@ export function appModelsPlugin(
       parsed.set(p, cached);
     }
     return cached.classes;
-  });
+  };
+  const stateMachines = inheritedStateMachines(
+    usesStateMachines ? superKeys : new Map(),
+    classesOf,
+    skipListWrites,
+  );
   const mailers = new Set([...mailerKeys].map(classKeyFile));
   const arModels = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
@@ -227,6 +235,7 @@ export function appModelsPlugin(
     timeZoneAwareAttributes,
     constantTable,
     urlHelpersIncluded,
+    root,
   });
   const plugin = withFixtureSets(
     {
@@ -377,6 +386,7 @@ export function init(modules: { typescript: typeof ts }): {
               })),
               tableNamePrefixes: tableNamePrefixes(),
               timeZoneAwareAttributes: timeZone,
+              root: cwd,
             },
           );
         } catch (err) {
