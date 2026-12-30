@@ -183,7 +183,7 @@ export class NamedConfiguration extends Configuration {
     return this.cloudPath;
   }
 
-  inheritRailsConfiguration(flipper: {
+  inheritTrailsConfiguration(flipper: {
     memoize: MemoizeOption;
     strict: boolean | string | null;
     actorLimit: number | false | null;

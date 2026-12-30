@@ -358,7 +358,14 @@ const LAZY_DIRS: Record<string, string[]> = {
     "testing/",
   ],
   kaminari: ["engine.ts", "generators/", "trailtie.ts"],
-  flipper: ["adapters/", "generators/", "model/active-record.ts"],
+  flipper: [
+    "adapters/",
+    "engine.ts",
+    "generators/",
+    "instrumentation/",
+    "model/active-record.ts",
+    "test-help.ts",
+  ],
   "ember-cli-trails": [
     "app/",
     "assets/",

@@ -47,6 +47,28 @@ trails db:migrate
 `--table-prefix=cross_app_` to either generator. Both generators also need
 `@blazetrails/trailties` and `@blazetrails/thor`.
 
+## In a trails app
+
+`Flipper::Engine` loads with the app: it sets `Flipper` up, adds the `Memoizer`
+middleware, and gives Active Record models `flipperId()`. Change its settings in
+`config/initializers/flipper.ts`:
+
+```ts
+import { Trails } from "@blazetrails/trailties";
+import type {} from "@blazetrails/flipper/engine";
+
+const { flipper } = Trails.application!.config;
+flipper.preload = ["search"];
+flipper.strict = "raise";
+```
+
+The settings are `envKey`, `memoize`, `preload`, `instrumenter`, `log`, `cloudPath`,
+`strict`, `actorLimit` and `testHelp`. The environment variables keep their Ruby names
+(`FLIPPER_MEMOIZE`, `FLIPPER_STRICT`). In the test environment every feature is reset
+before each `ActiveSupport::TestCase` test; in another test framework, call
+`TestHelp.flipperConfigure()` once and `await TestHelp.flipperReset()` before each test,
+from `@blazetrails/flipper/test-help`.
+
 ## Memoizing a request
 
 `Memoizer` reads each flag at most once in a request. Put `SetupEnv` before it to use
@@ -54,9 +76,9 @@ an instance other than the default one:
 
 ```ts
 import { Flipper } from "@blazetrails/flipper";
-import { Rack } from "@blazetrails/rack";
+import { Builder } from "@blazetrails/rack";
 
-const app = new Rack.Builder(null, {}, (builder) => {
+const app = new Builder(null, {}, (builder) => {
   builder.use(Flipper.Middleware.Memoizer, { preload: true });
   builder.run(async () => [200, {}, [String(await Flipper.isEnabled("search"))]]);
 });
@@ -167,7 +189,7 @@ the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
-`Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, `Feature`, `DSL`,
+`Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, the engine and `TestHelp`, `Feature`, `DSL`,
 `Configuration`, named instances, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:active-record` and `flipper:update`

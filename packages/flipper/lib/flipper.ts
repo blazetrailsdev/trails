@@ -2,7 +2,7 @@ import { Map } from "@blazetrails/ruby-compat/concurrent/map";
 import { Delegator } from "@blazetrails/ruby-compat/delegate";
 import { File } from "@blazetrails/ruby-compat/file";
 import { classModule, constSet, extend, type Extended } from "@blazetrails/ruby-compat/include";
-import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
+import { LOAD_PATH, registerRailtie } from "@blazetrails/ruby-compat/load";
 import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import {
@@ -636,6 +636,8 @@ Object.setPrototypeOf(
 
 const LIB = File.expandPath(decodeURIComponent(new URL(".", import.meta.url).pathname));
 if (!LOAD_PATH.includes(LIB)) LOAD_PATH.push(LIB);
+
+registerRailtie(() => import("./engine.js"));
 
 declare module "@blazetrails/ruby-compat/object" {
   interface TopLevelConstants {

@@ -2,13 +2,14 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { expect, it } from "vitest";
 
 const STATIC_IMPORT = /^(?:import|export)\s+(?!type\b)(?:[^"';]*?\bfrom\s+)?"([^"]+)"/gm;
+const RAILTIE = /^registerRailtie\(.*$/gm;
 const DYNAMIC_IMPORT = /\bimport\(\s*["'`]([^"'`]+)["'`]/g;
 
 async function loadedBy(entry: string): Promise<Set<string>> {
   const files = [entry];
   const packages = new Set<string>();
   for (const file of files) {
-    const source = await File.read(file);
+    const source = (await File.read(file)).replace(RAILTIE, "");
     for (const [, specifier] of [
       ...source.matchAll(STATIC_IMPORT),
       ...source.matchAll(DYNAMIC_IMPORT),

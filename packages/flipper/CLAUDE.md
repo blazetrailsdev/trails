@@ -11,7 +11,9 @@ the client libraries it needs. Here they are one package: it requires
 `ruby-compat`, `date` and `rack`, and every other `@blazetrails` package is an
 optional peer. A file that imports an optional peer is reached by its own
 subpath (`@blazetrails/flipper/adapters/active-record`), never from
-`lib/flipper.ts`. `test/optional-peers.trails.test.ts` checks this.
+`lib/flipper.ts`. `test/optional-peers.trails.test.ts` checks this. The one exception is
+`registerRailtie(() => import("./engine.js"))`, Ruby's `require "flipper/engine" if
+defined?(Rails)`: only a booting trails app runs it.
 
 `Configuration#statsd=` requires the subscriber file, which needs activesupport. So it is
 `await config.setStatsd(client)`, and it finds the file on `$LOAD_PATH`, not through an
@@ -104,6 +106,15 @@ have one spelling (`app_2` and `app2`), `Flipper.app2` is the first one configur
 
 A named instance configured with `cloud` raises `LoadError` when it is built, until
 `flipper/cloud` is ported.
+
+With `FLIPPER_CLOUD_TOKEN` set, the engine raises the same `LoadError` at boot. It
+raises where Ruby requires `flipper/cloud`, so an app never runs on its local adapter
+while it is meant to sync.
+
+## `TestHelp` has no RSpec branch
+
+trails has no RSpec. `test_help.rb`'s ActiveSupport branch is ported: it hooks
+`ActiveSupport::TestCase`.
 
 ## The `value` column is read from an awaited schema cache (`value_not_text?`)
 
