@@ -30,6 +30,9 @@ export interface StructInstance {
 
 const RSTRUCT = Symbol("RSTRUCT");
 
+/** `id_members` (`vendor/ruby/v3.3.11/struct.c:32`), the list `num_members` reads. */
+const MEMBERS = Symbol("__members__");
+
 const structClasses = new WeakSet<object>();
 
 /**
@@ -69,7 +72,7 @@ export function rstructGet(st: StructInstance, k: number): unknown {
  */
 export function rbStructInitialize(self: StructInstance, values: unknown[]): void {
   const klass = self.constructor as { keywordInit?(): boolean | null };
-  const members = self.members();
+  const members = (self as unknown as { [MEMBERS]: readonly string[] })[MEMBERS];
   const n = members.length;
   const argc = values.length;
   const ptr: unknown[] = new Array(n).fill(null);
@@ -419,6 +422,7 @@ export const Struct = {
       });
     });
     structClasses.add(klass.prototype);
+    Object.defineProperty(klass.prototype, MEMBERS, { value: memberNames });
     Object.defineProperty(klass, "name", { value: "" });
     if (name !== null) {
       if (!/^[\p{Lu}\p{Lt}][\p{L}\p{N}_]*$/u.test(name)) {

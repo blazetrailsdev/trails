@@ -1685,6 +1685,8 @@ export function rbFArray(val: unknown): unknown[] {
  * @noRailsEquivalent PERMANENT
  */
 export function flatten(ary: readonly unknown[]): unknown[] {
+  if (ary.every((elt) => rbCheckArrayType(elt) === null)) return [...ary];
+
   const result: unknown[] = [];
   const memo = new Set<unknown>([ary]);
   const walk = (level: readonly unknown[]): void => {

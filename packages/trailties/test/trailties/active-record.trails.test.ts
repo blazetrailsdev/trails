@@ -378,6 +378,8 @@ describe("ActiveRecord::Railtie schema cache warm-up", () => {
     const pool = { dbConfig: { adapterClass: () => ({ databaseExists }) } };
     const pools = vi.spyOn(Base.connectionHandler, "connectionPoolList");
     pools.mockReturnValue([pool] as never);
+    const eachPool = vi.spyOn(Base.connectionHandler, "eachConnectionPool");
+    eachPool.mockImplementation(((block: (yielded: unknown) => void) => block(pool)) as never);
     const hooks: (() => unknown)[] = [...Trailtie.config.toPrepareBlocks] as never;
     try {
       resetLoadHooks();
@@ -394,6 +396,7 @@ describe("ActiveRecord::Railtie schema cache warm-up", () => {
       expect(databaseExists).toHaveBeenCalledTimes(times);
     } finally {
       pools.mockRestore();
+      eachPool.mockRestore();
       Trailtie.config.set("activeRecord", saved);
       setEnv("TRAILS_ENV", trailsEnv);
       _resetTrailsEnv();

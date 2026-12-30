@@ -212,9 +212,10 @@ export class LeaseRegistry extends WeakThreadKeyMap<Lease> {
 
 export class ExecutorHooks {
   static run(): Promise<void> | undefined {
-    const pools = ActiveRecord.Base.connectionHandler
-      .connectionPoolList("all")
-      .filter((pool) => (pool.schemaReflection._cache?.size ?? 0) > 0 && !pool.isConnected());
+    const pools: ConnectionPool[] = [];
+    ActiveRecord.Base.connectionHandler.eachConnectionPool((pool) => {
+      if ((pool.schemaReflection._cache?.size ?? 0) > 0 && !pool.isConnected()) pools.push(pool);
+    });
     if (pools.length === 0) return undefined;
     return (async () => {
       for (const pool of pools) {

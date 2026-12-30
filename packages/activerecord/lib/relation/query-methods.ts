@@ -1962,6 +1962,10 @@ Object.defineProperty(QueryMethods, included, {
       Object.defineProperty(ActiveRecord.Relation.prototype, methodName, {
         configurable: true,
         get(this: QueryMethodsHost): unknown {
+          /** @perf 3x — PERMANENT */
+          const isObject = !(this._values instanceof Map);
+          if (isObject)
+            return Object.hasOwn(this._values, name) ? this._values[name] : defaultValue();
           return fetch(this._values, name, defaultValue());
         },
         set(this: QueryMethodsHost, value: unknown) {

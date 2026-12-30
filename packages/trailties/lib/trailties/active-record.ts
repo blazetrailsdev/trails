@@ -400,8 +400,13 @@ To keep using the current cache store, you can turn off cache versioning entirel
     });
     const warmPools = new WeakSet<ConnectionPool>();
     const warming = new WeakMap<ConnectionPool, Promise<void>>();
-    const coldPools = (base: typeof Base): ConnectionPool[] =>
-      base.connectionHandler.connectionPoolList("all").filter((pool) => !warmPools.has(pool));
+    const coldPools = (base: typeof Base): ConnectionPool[] => {
+      const pools: ConnectionPool[] = [];
+      base.connectionHandler.eachConnectionPool((pool) => {
+        if (!warmPools.has(pool)) pools.push(pool);
+      });
+      return pools;
+    };
     const loadSchemaCache = async (pool: ConnectionPool): Promise<void> => {
       warmPools.delete(pool);
       try {
