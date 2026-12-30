@@ -453,6 +453,23 @@ function dialectOf(adapter = ""): StructureSqlDialect | undefined {
   return adapter.startsWith("sqlite") ? "sqlite" : undefined;
 }
 
+const NESTED = String.raw`((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)`;
+const WHOLE = new RegExp(String.raw`(?<=Constraint )\(${NESTED}\)$`);
+const TERM = new RegExp(
+  String.raw`(?<=^|Constraint |\(|\bAND |\bOR )\(${NESTED}\)(?=$|\)| AND | OR )`,
+  "gi",
+);
+
+function withoutRedundantParens(check: string): string {
+  const kept = check
+    .replace(WHOLE, "$1")
+    .replace(/(?<!\w)\(([^\s()]+|\w+\([^()]*\)|ARRAY\[[^()]*\])\)(?=::)/g, "$1")
+    .replace(TERM, (_, inner) =>
+      /\bOR\b/i.test(inner) ? `(${withoutRedundantParens(inner)})` : inner,
+    );
+  return kept === check ? kept : withoutRedundantParens(kept);
+}
+
 async function compareDump(
   app: SchemaApp,
   rubyFile: string,
@@ -490,7 +507,7 @@ async function compareDump(
   const items = (definition: SchemaDefinition): SchemaItem[] =>
     schemaItems(definition, inflector).map((item) => {
       if (!isSql || !/\b(c|addC)heckConstraint /.test(item.name)) return item;
-      return { ...item, name: item.name.replace(/[()]/g, "") };
+      return { ...item, name: withoutRedundantParens(item.name) };
     });
   const compared = compareItems(items({ ...schema, schemaVersion }), port ? items(port) : []);
   if (isSql) compared.extra = compared.extra.filter((name) => name !== "extension plpgsql");

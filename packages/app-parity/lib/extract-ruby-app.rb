@@ -771,7 +771,7 @@ class DatabaseReader
 
     paths = erb.key?("migrations_paths") ? [] : Array(config["migrations_paths"] || "db/migrate")
     dumps = erb.key?("schema_dump") ? [] : dumps(name, config, primary)
-    adapter = [config["adapter"], config["url"]].grep(String).first&.[](/\A\w+/)
+    adapter = config["url"].to_s[/\A(?!jdbc:|https?:)\w+/] || config["adapter"]
     { name:, primary:, adapter:, migrationsPaths: paths.map { |path| Pathname(path.to_s).cleanpath.to_s }, dumps:, erb: }.compact
   end
 

@@ -1233,7 +1233,10 @@ end`,
     const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
     try {
       await mkdir(path.join(dir, "db"));
-      await writeFile(path.join(dir, "db/structure.sql"), "CREATE TABLE books (id bigint);\n");
+      await writeFile(
+        path.join(dir, "db/structure.sql"),
+        "CREATE TABLE books (id real, CHECK ((((id > 1) OR (id < 0)) AND (id <> 5))), CHECK (((id > 1) OR ((id > 2) AND (id < 9)))));\n",
+      );
       expect(await main({ ...(await app()), rubyRoot: dir }, ["schema", "--missing"])).toBe(0);
       expect(lines).toEqual([
         "port surfaces:",
@@ -1249,22 +1252,27 @@ end`,
         "  db/migrate/1_create_books.rb → (no TS file): 0/1",
         "      - 1_create_books.rb (db/migrate/1_create_books.rb:1)",
       ]);
-      const tsRoot = path.join(dir, "port");
       await write(dir, {
-        "config/database.yml": "production:\n  url: postgres://db/books\n",
+        "config/database.yml": "production:\n  adapter: sqlite3\n  url: postgres://db/books\n",
         "port/db/schema.ts": `await Schema.get(8).define({ version: 0 }, async (ctx) => {
           await ctx.enableExtension("plpgsql");
-          await ctx.createTable("books", { id: false }, (t) => { t.bigint("id", { limit: 8 }); });
+          await ctx.createTable("books", { id: false }, (t) => { t.float("id", { limit: 8 });
+            t.checkConstraint("(id > 1 OR id < 0) AND id <> 5"); t.checkConstraint("(id > 1 OR id > 2) AND id < 9"); });
         });`,
       });
+      const sqlite = 'type: "real" → "float"; limit: none → 8';
       for (const structureSqlDialect of [undefined, "sqlite"] as const) {
         const levels = resolveLevels({ schema: { structureSqlDialect, migrations: false } });
-        const app = { rubyRoot: dir, tsRoot, levels };
+        const app = { rubyRoot: dir, tsRoot: `${dir}/port`, levels };
         const [result] = await compareSchema(app, await extractRuby(app));
         const { items, extra, unsupported } = result;
-        expect([items.filter((i) => i.status !== "matched"), extra, unsupported]).toEqual([
-          [expect.objectContaining({ name: "books.id", detail: "limit: none → 8" })],
-          [],
+        const open = items.filter((i) => i.status !== "matched");
+        expect([open.map((i) => i.detail ?? i.name), extra, unsupported]).toEqual([
+          [
+            structureSqlDialect ? sqlite : "limit: 24 → 8",
+            "books checkConstraint id > 1 OR id > 2 AND id < 9",
+          ],
+          ["books checkConstraint (id > 1 OR id > 2) AND id < 9"],
           undefined,
         ]);
       }

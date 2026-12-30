@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { vite } from "@blazetrails/actionpack/system-testing";
 import { File } from "@blazetrails/ruby-compat";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
@@ -15,8 +14,8 @@ describe("ActionText::RichTextEditorTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
-    await Promise.allSettled(vite.pendingRequests);
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("attaches and uploads image file", async () => {

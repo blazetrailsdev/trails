@@ -1,4 +1,4 @@
-import type { StructureSqlDialect } from "./sql-tokens.js";
+import { unescapeString, type StructureSqlDialect } from "./sql-tokens.js";
 
 type Options = Record<string, unknown>;
 
@@ -66,8 +66,8 @@ function mysqlType(sqlType: string): ColumnType {
   if (type === "binary") return [type, { limit: first }];
   if (type === "decimal") return [type, { ...decimal(numbers), ...unsigned }];
   if (type === "datetime") return [type, { precision: first ?? null }];
-  if (type === "timestamp") return [type, { precision: first === 6 ? undefined : first }];
-  if (type === "time") return [type, { precision: first }];
+  if (type === "timestamp" && first === 6) return [type, {}];
+  if (type === "timestamp" || type === "time") return [type, { precision: first }];
   return [type, { limit: MYSQL_LIMITS[name], ...unsigned }];
 }
 
@@ -87,10 +87,7 @@ const SQLITE: [RegExp, string][] = [
 ];
 
 function sqliteType(sqlType: string): ColumnType {
-  const numbers = (/\(([\d\s,]+)\)/.exec(sqlType)?.[1] ?? "")
-    .split(",")
-    .filter(Boolean)
-    .map(Number);
+  const numbers = [...sqlType.matchAll(/(?<=\([\d\s,]*)\d+(?=[\d\s,]*\))/g)].map(Number);
   const type = SQLITE.find(([pattern]) => pattern.test(sqlType))?.[1] ?? sqlType;
   const [first] = numbers;
   if (type === "decimal") return [type, decimal(numbers)];
@@ -108,14 +105,17 @@ export function columnType(
   return dialect === "mysql" ? mysqlType(sqlType) : sqliteType(sqlType);
 }
 
-function castDefault(value: string, type: string): unknown {
+function castDefault(value: string, type: string, { precision, scale }: Options): unknown {
   switch (type) {
     case "integer":
     case "bigint":
     case "float":
       return Number(value);
-    case "decimal":
-      return String(Number(value)).replace(/^(-?\d+)$/, "$1.0");
+    case "decimal": {
+      const [whole, fraction = ""] = value.split(".");
+      if (precision !== undefined && scale === undefined) return whole;
+      return `${whole}.${fraction.replace(/0+$/, "") || "0"}`;
+    }
     case "boolean":
       return ["1", "t", "true"].includes(value.toLowerCase());
     case "json":
@@ -130,26 +130,42 @@ function castDefault(value: string, type: string): unknown {
   }
 }
 
+const FUNCTIONS: Record<StructureSqlDialect, RegExp> = {
+  postgresql: /\w+\(.*\)|\(.*\)::\w+|CURRENT_DATE|CURRENT_TIMESTAMP/,
+  mysql: /^(?!NULL$)/i,
+  sqlite: /\w+\(.*\)|CURRENT_TIME|CURRENT_DATE|CURRENT_TIMESTAMP|\|\|/,
+};
+
+function literal(expression: string, dialect: StructureSqlDialect): string | undefined {
+  if (dialect === "postgresql") {
+    const quoted = /^[(B]?'(.*)'.*::"?([\w. ]+)"?(?:\[\])?$/s.exec(expression);
+    if (quoted?.[1] === "now" && quoted[2] === "date") return undefined;
+    const bare = /^(true|false)$|^\(?(-?\d+(?:\.\d*)?)\)?(?:::bigint)?$/.exec(expression);
+    return quoted?.[1].replaceAll("''", "'") ?? bare?.[1] ?? bare?.[2];
+  }
+  if (dialect === "mysql" && /^b?'/.test(expression)) {
+    return expression.startsWith("b") ? expression : unescapeString(expression.slice(1, -1));
+  }
+  const [, single, double, bare, hex] =
+    /^'([^|]*)'$|^"([^|]*)"$|^(-?\d+(?:\.\d*)?|true|false)$|x'(.*)'/i.exec(expression) ?? [];
+  const bytes = hex?.replace(/../g, (byte) => String.fromCharCode(parseInt(byte, 16)));
+  return single?.replaceAll("''", "'") ?? double?.replaceAll('""', '"') ?? bare ?? bytes;
+}
+
 export function defaultValue(
-  expression: string,
+  sql: string,
   type: string,
   dialect: StructureSqlDialect,
-  isArray: boolean,
+  options: Options,
 ): unknown {
-  if (/^NULL(::.*)?$/i.test(expression)) return null;
-  const quoted =
-    dialect === "postgresql"
-      ? /^[(B]?'(.*)'.*::"?([\w. ()]+)"?(?:\[\])?$/s.exec(expression)
-      : /^(?:_\w+)?'(.*)'$/s.exec(expression);
-  const unquoted = /^\(?(-?\d+(?:\.\d*)?)\)?(?:::bigint)?$|^(true|false)$/i.exec(expression);
-  const literal =
-    quoted?.[1].replace(dialect === "mysql" ? /['\\]([^])/g : /'(')/g, "$1") ??
-    unquoted?.[1] ??
-    unquoted?.[2];
-  if (literal === undefined) return { $lambda: expression };
-  if (!isArray) return castDefault(literal, type);
-  const elements = literal.slice(1, -1).matchAll(/"((?:[^"\\]|\\.)*)"|([^,]+)/g);
+  const expression = dialect === "sqlite" ? sql.replace(/^\((.*)\)$/s, "$1").trim() : sql;
+  const value = literal(expression, dialect);
+  if (value === undefined) {
+    return FUNCTIONS[dialect].test(expression) ? { $lambda: expression } : null;
+  }
+  if (options.array !== true) return castDefault(value, type, options);
+  const elements = value.slice(1, -1).matchAll(/"((?:[^"\\]|\\.)*)"|([^,]+)/g);
   return [...elements].map(([, string, bare]) =>
-    castDefault(string?.replace(/\\(.)/g, "$1") ?? bare, type),
+    castDefault(string?.replace(/\\(.)/g, "$1") ?? bare, type, options),
   );
 }

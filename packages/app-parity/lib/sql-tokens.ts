@@ -35,6 +35,12 @@ const TOKENS: Record<StructureSqlDialect, string> = {
   ].join("|"),
 };
 
+const ESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", 0: "\0", Z: "\x1a" };
+
+export function unescapeString(text: string): string {
+  return text.replace(/\\([^])|''/g, (_, char = "'") => ESCAPES[char] ?? char);
+}
+
 export class SqlCursor {
   #i = 0;
 
@@ -180,8 +186,9 @@ export function* sqlStatements(sql: string, dialect: StructureSqlDialect): Gener
     const isPsql = dialect === "postgresql" && text.startsWith("\\");
     if (!(space || open || close || groups.delimiter || isPsql)) {
       const name = groups.name ?? groups.tick ?? groups.bracket;
-      const string = groups.string?.replace(/\\([^])/g, "$1") ?? groups.quoted;
-      const value = name?.replace(/(["`])\1/g, "$1") ?? string?.replaceAll("''", "'") ?? text;
+      const quote = groups.quoted?.replaceAll("''", "'");
+      const string = quote ?? (groups.string && unescapeString(groups.string));
+      const value = name?.replace(/(["`])\1/g, "$1") ?? string ?? text;
       const quoted = name !== undefined ? "name" : string !== undefined ? "string" : "other";
       const kind = word !== undefined ? "word" : quoted;
       tokens.push({ kind, value, start: at, end: at + text.length, line });

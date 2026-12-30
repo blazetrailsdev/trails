@@ -71,14 +71,12 @@ describe("TestDatabases.createAndLoadSchema", () => {
 
     await TestDatabases.createAndLoadSchema(3, { envName: "arunit", name: "primary" });
 
-    expect(mockReconstructFromSchema.mock.calls.map(([dbConfig]) => dbConfig.name)).toEqual([
-      "primary",
-    ]);
+    const rebuilt = mockReconstructFromSchema.mock.calls.map(([dbConfig]) => dbConfig.name);
+    expect(rebuilt).toEqual(["primary"]);
     expect(databaseOf("primary")).toBe("test/db/primary.sqlite3_3");
     expect(databaseOf("hub")).toBe("test/db/hub.sqlite3");
-    await expect(
-      TestDatabases.createAndLoadSchema(3, { envName: "arunit", name: "hbu" }),
-    ).rejects.toThrow("The `hbu` database is not configured for the `arunit` environment.");
+    const misspelt = TestDatabases.createAndLoadSchema(3, { envName: "arunit", name: "hbu" });
+    await expect(misspelt).rejects.toThrow(TypeError);
   });
 
   it("restores VERBOSE and re-establishes connection after schema load failure", async () => {

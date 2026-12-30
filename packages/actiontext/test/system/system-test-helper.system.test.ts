@@ -17,7 +17,8 @@ describe("ActionText::SystemTestHelperTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("filling in a rich-text area by ID", async () => {

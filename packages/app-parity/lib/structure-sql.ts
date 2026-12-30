@@ -58,18 +58,11 @@ class StructureReader {
     for (const statement of sqlStatements(sql, this.dialect)) this.#statement(statement);
     const isShadow = (name: string): boolean =>
       SHADOW.test(name) && this.#virtual.includes(name.replace(SHADOW, ""));
-    const tables = [...this.#tables.values()].filter(
-      ({ name }) => !INTERNAL.includes(name) && !isShadow(name),
-    );
-    return {
-      schemaVersion: null,
-      info: { version: this.#version },
-      statements: [
-        ...tables.map((table) => this.#createTable(table)),
-        ...this.#sequences.values(),
-        ...this.#statements,
-      ],
-    };
+    for (const name of INTERNAL) this.#tables.delete(name);
+    const tables = [...this.#tables.values()].filter(({ name }) => !isShadow(name));
+    const created = tables.map((table) => this.#createTable(table));
+    const statements = [...created, ...this.#sequences.values(), ...this.#statements];
+    return { schemaVersion: null, info: { version: this.#version }, statements };
   }
 
   #unread(text: string, line: number): SchemaStatement {
@@ -85,8 +78,12 @@ class StructureReader {
     if (SESSION.test(text)) return;
     if (c.accept("CREATE")) {
       const isUnique = c.accept("UNIQUE");
-      const kind = c.acceptAny("FULLTEXT", "SPATIAL")?.toLowerCase();
-      if (c.accept("INDEX")) return this.#index(c, isUnique ? { unique: true } : {}, kind);
+      if (c.accept("INDEX")) {
+        const options = { name: c.name(), ...(isUnique ? { unique: true } : {}) };
+        c.accept("ON");
+        c.accept("ONLY");
+        return this.#indexOn(c.name(), c, options);
+      }
       const isUnlogged = c.accept("UNLOGGED");
       if (c.accept("TABLE")) return this.#table(c, isUnlogged);
       if (c.accept("VIRTUAL", "TABLE")) {
@@ -108,11 +105,8 @@ class StructureReader {
         const name = c.name();
         if (c.accept("AS", "ENUM")) {
           this.#enums.add(name);
-          return void add(
-            "create_enum",
-            name,
-            c.group().map((value) => value.string()),
-          );
+          const values = c.group().map((value) => value.string());
+          return void add("create_enum", name, values);
         }
       }
       if (/^CREATE\b.*?\bVIEW\b[^(]*\bAS\s+SELECT\s+1 AS `/is.test(text)) return;
@@ -145,8 +139,11 @@ class StructureReader {
     }
     if (isUnlogged) table.body.push(this.#unread("UNLOGGED", line));
     const options = c.rest();
-    if (this.dialect === "mysql") table.options = this.#mysqlOptions(options);
-    else if (/^(PARTITION BY|INHERITS)\b/i.test(options)) table.options = { options };
+    if (this.dialect === "mysql") {
+      const [kept, partitions] = options.split(/\s*\/\*!\d* (?=PARTITION BY)/);
+      table.options = this.#mysqlOptions(kept);
+      if (partitions) table.body.push(this.#unread(partitions, line));
+    } else if (/^(PARTITION BY|INHERITS)\b/i.test(options)) table.options = { options };
     else if (options !== "") table.body.push(this.#unread(options, line));
   }
 
@@ -157,11 +154,8 @@ class StructureReader {
       .replace(/ AUTO_INCREMENT=\d+/, "")
       .replace(/ COMMENT='(?:[^']|'')*'/, "")
       .trim();
-    return {
-      charset: read?.[1],
-      collation: read?.[2],
-      ...(["", "ENGINE=InnoDB"].includes(options) ? {} : { options }),
-    };
+    const other = ["", "ENGINE=InnoDB"].includes(options) ? {} : { options };
+    return { charset: read?.[1], collation: read?.[2], ...other };
   }
 
   #column(table: Table, c: SqlCursor): void {
@@ -181,7 +175,7 @@ class StructureReader {
         table.body.push(this.#unread(`${name} CHARACTER SET ${charset}`, line));
       } else if (c.accept("COLLATE")) options.collation = c.path().at(-1);
       else if (c.accept("AUTO_INCREMENT")) column.isAutoIncrement = true;
-      else if (c.accept("COMMENT")) c.string();
+      else if (c.accept("COMMENT") || c.accept("CONSTRAINT")) c.string();
       else if (c.accept("STORED")) options.stored = true;
       else if (c.accept("PRIMARY", "KEY")) {
         table.primaryKey = [name];
@@ -191,8 +185,7 @@ class StructureReader {
         c.accept("AS");
         if (!c.accept("IDENTITY")) options.as = c.groupText();
         else if (c.isAt("(")) c.groupText();
-      } else if (c.accept("CONSTRAINT")) c.name();
-      else if (c.isAt("CHECK") || c.isAt("REFERENCES")) this.#constraint(table, c, name);
+      } else if (c.isAt("CHECK") || c.isAt("REFERENCES")) this.#constraint(table, c, name);
       else table.body.push(this.#unread(`${name} ${c.rest()}`, line));
     }
   }
@@ -206,7 +199,8 @@ class StructureReader {
       table.primaryKey = c.group().map((part) => part.name());
     } else if (c.accept("CHECK")) {
       const expression = c.groupText().trim();
-      const inner = this.dialect === "mysql" ? expression.replace(/^\((.*)\)$/s, "$1") : expression;
+      const wrapped = this.dialect === "sqlite" ? null : /^\((.*)\)$/s.exec(expression);
+      const inner = wrapped?.[1] ?? expression;
       if (c.accept("NOT", "VALID")) {
         const args = [table.name, inner, { validate: false }];
         this.#statements.push({ call: "add_check_constraint", args, line });
@@ -224,9 +218,8 @@ class StructureReader {
       const args = [table.name, toTable, options];
       this.#statements.push({ call: "add_foreign_key", args, line });
     } else if (this.dialect === "postgresql" && c.accept("UNIQUE")) {
-      const isDistinct = !c.accept("NULLS", "NOT", "DISTINCT");
+      const nulls = c.accept("NULLS", "NOT", "DISTINCT") ? { nulls_not_distinct: true } : {};
       const columns = c.group().map((part) => part.name());
-      const nulls = isDistinct ? {} : { nulls_not_distinct: true };
       add("unique_constraint", columns, { ...nulls, ...this.#constraintOptions(c) });
     } else if (this.dialect === "postgresql" && c.accept("EXCLUDE", "USING")) {
       const using = c.name();
@@ -265,16 +258,9 @@ class StructureReader {
     const name = c.name();
     const column = table.columns.find((other) => other.name === name);
     if (!column) return false;
-    if (c.accept("SET", "DEFAULT")) column.default = c.rest();
-    else return c.accept("ADD", "GENERATED");
-    return true;
-  }
-
-  #index(c: SqlCursor, options: Options, type?: string): void {
-    const name = c.name();
-    c.accept("ON");
-    c.accept("ONLY");
-    this.#indexOn(c.name(), c, { name, type, ...options });
+    const isDefault = c.accept("SET", "DEFAULT");
+    if (isDefault) column.default = c.rest();
+    return isDefault || c.accept("ADD", "GENERATED");
   }
 
   #indexOn(table: string, c: SqlCursor, options: Options): void {
@@ -329,9 +315,7 @@ class StructureReader {
     if (options.collation === table.options.collation) delete options.collation;
     if (column.isAutoIncrement && this.dialect === "mysql") options.auto_increment = true;
     if (column.default !== undefined && !isSerial) {
-      const isArray = options.array === true;
-      options.default = defaultValue(column.default, type, this.dialect, isArray);
-      if (options.default === null) delete options.default;
+      options.default = defaultValue(column.default, type, this.dialect, options) ?? undefined;
     }
     if (options.as !== undefined) return ["virtual", { type, ...options }, false];
     const serial = type === "bigint" ? "bigserial" : "serial";
