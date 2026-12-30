@@ -29,10 +29,10 @@ await Base.establishConnection();
 await import("@blazetrails/trailties/test-help");
 await import("./orm/active-record.js");
 
-OmniAuth.config().logger = new Logger(null);
-
 I18n.loadPath().push(...(await Dir.globAsync(`${import.meta.dirname}/support/locale/*.yml`)));
 await I18n.preloadTranslationFiles();
+
+OmniAuth.config().logger = new Logger(null);
 
 afterAll(async () => {
   await Base.establishConnection(configurations.configsFor({ envName: "arunit", name: "primary" }));

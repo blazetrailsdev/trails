@@ -8,6 +8,7 @@ import {
 } from "@blazetrails/activesupport/testing/assertions";
 import { OmniAuth } from "@blazetrails/omniauth";
 import { block } from "@blazetrails/ruby-compat";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { Proxy as WardenProxy } from "@blazetrails/warden";
 import "../test-helper.js";
 import { useDeviseSchema } from "../orm/active-record.js";
@@ -57,7 +58,9 @@ describe("OmniauthableIntegrationTest", () => {
       extra: { user_hash: FACEBOOK_INFO },
     };
     OmniAuth.config().addCamelization("facebook", "FaceBook");
-    OmniAuth.config().setRequestValidationPhase((_env: unknown) => {});
+    if (rbObjRespondTo(OmniAuth.config(), "requestValidationPhase")) {
+      OmniAuth.config().setRequestValidationPhase((_env: unknown) => {});
+    }
   });
 
   afterEach(() => {
