@@ -146,7 +146,7 @@ describe("Warden::Manager", () => {
               config.failureApp = ResubmittingMiddleware;
             }),
           );
-          b.run(app as never);
+          b.run(app);
         });
 
         const result = (await rbProcCall(builder.toApp(), env)) as unknown[];

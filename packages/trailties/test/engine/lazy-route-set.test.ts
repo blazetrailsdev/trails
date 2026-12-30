@@ -20,7 +20,7 @@ interface LazyRouteSetTest extends Omit<Generation, "buildApp"> {
 
 class LazyRouteSetTest extends TestCase {
   async buildApp(): Promise<void> {
-    await (TestCase.prototype as unknown as Generation).buildApp.call(this as never);
+    await (TestCase.prototype as unknown as Generation).buildApp.call(this);
     const model = (name: string) =>
       `import { Base } from "@blazetrails/activerecord"; export class ${name} extends Base {}`;
     await this.appFile("app/models/user.ts", model("User"));
@@ -162,9 +162,7 @@ describe("Engine", () => {
     });
 
     it("reloads routes when call is invoked", async () => {
-      const superCall = vi
-        .spyOn(RouteSet.prototype, "call")
-        .mockResolvedValue([200, {}, []] as never);
+      const superCall = vi.spyOn(RouteSet.prototype, "call").mockResolvedValue([200, {}, []]);
       reload.mockClear();
       await routes.call({ REQUEST_METHOD: "GET", PATH_INFO: "/" });
       expect(reload).toHaveBeenCalledTimes(1);

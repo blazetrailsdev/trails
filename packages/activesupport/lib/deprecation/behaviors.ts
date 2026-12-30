@@ -67,7 +67,17 @@ export const DEFAULT_BEHAVIORS: Readonly<Record<DeprecationBehavior, Deprecation
     },
   };
 
-type DeprecationBehaviorItem = DeprecationBehavior | ((...args: never[]) => void);
+type DeprecationBehaviorBlock =
+  | { call(...args: Parameters<DeprecationBehaviorCallable>): void }["call"]
+  | {
+      call(
+        message: string,
+        callstack: unknown[],
+        deprecationHorizon: string,
+        gemName: string,
+      ): void;
+    };
+type DeprecationBehaviorItem = DeprecationBehavior | DeprecationBehaviorBlock;
 
 export type DeprecationBehaviorInput = DeprecationBehaviorItem | DeprecationBehaviorItem[] | null;
 

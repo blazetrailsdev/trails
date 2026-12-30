@@ -220,7 +220,7 @@ export class ExplainProxy<T extends M, M extends Base = T> {
   }
 
   count(columnName?: string | ArelNode): Promise<string> {
-    return this.execExplain(() => this._relation.count(columnName as never));
+    return this.execExplain(() => this._relation.count(columnName));
   }
 
   first(limit?: number): Promise<string> {
@@ -232,7 +232,7 @@ export class ExplainProxy<T extends M, M extends Base = T> {
   }
 
   maximum(columnName: string | ArelNode): Promise<string> {
-    return this.execExplain(() => this._relation.maximum(columnName as never));
+    return this.execExplain(() => this._relation.maximum(columnName));
   }
 
   minimum(columnName: string | ArelNode): Promise<string> {
@@ -244,7 +244,7 @@ export class ExplainProxy<T extends M, M extends Base = T> {
   }
 
   sum(identityOrColumn?: string | ArelNode): Promise<string> {
-    return this.execExplain(() => this._relation.sum(identityOrColumn as never));
+    return this.execExplain(() => this._relation.sum(identityOrColumn));
   }
 
   private async execExplain(block: () => unknown): Promise<string> {

@@ -48,14 +48,14 @@ describe("Rack::NestedParams", () => {
   });
 
   it("should work even after another middleware already parsed the request", async () => {
-    const app = new MethodOverride(middleware() as never);
+    const app = new MethodOverride(middleware());
     await app.call(formPost({ _method: "put", "foo[bar]": "nested" }));
     expect(requestObject.POST).toEqualRuby({ _method: "put", foo: { bar: "nested" } });
     expect(requestObject.isPut()).toBe(true);
   });
 
   it("should make last boolean have precedence even after request already parsed", async () => {
-    const app = new MethodOverride(middleware() as never);
+    const app = new MethodOverride(middleware());
     await app.call(formPost("foo=1&foo=0"));
     expect(requestObject.POST).toEqualRuby({ foo: "0" });
   });

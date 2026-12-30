@@ -59,11 +59,11 @@ describe("trails server environment (trails)", () => {
       return { on() {} };
     }) as never);
     vi.spyOn(Trails, "root").mockReturnValue(new Pathname(tmpDir));
-    vi.spyOn(Builder, "parseFile").mockImplementation((async () => {
+    vi.spyOn(Builder, "parseFile").mockImplementation(async () => {
       const app = await Trails.initializeBang();
       await app.loadServer();
       return app;
-    }) as never);
+    });
     vi.spyOn(Trails, "application", "get").mockReturnValue({
       root: () => new Pathname(tmpDir),
       config: { root: new Pathname(tmpDir) },

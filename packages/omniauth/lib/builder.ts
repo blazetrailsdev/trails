@@ -4,10 +4,8 @@ import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { isPlainHash, rbInspect, rbProcCall } from "@blazetrails/ruby-compat/object";
 import { rbConstGet } from "@blazetrails/ruby-compat/variable";
-import { OmniAuth, type Configuration } from "./omniauth.js";
+import { OmniAuth, type Block, type Configuration } from "./omniauth.js";
 import "./strategies/developer.js";
-
-type Block = (...args: never[]) => unknown;
 
 export class Builder extends RackBuilder {
   /** @internal */

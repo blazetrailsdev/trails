@@ -397,7 +397,7 @@ describe("Finisher", () => {
     class Child extends Parent {}
     await _registerAutoloaded("Child", Child);
     await _registerAutoloaded("Child", Child);
-    expect(DescendantsTracker.subclasses(Parent as never)).toEqual([Child]);
+    expect(DescendantsTracker.subclasses(Parent)).toEqual([Child]);
   });
 
   it("replaces a stale model with its reloaded class in subclasses", async () => {
@@ -409,12 +409,12 @@ describe("Finisher", () => {
     class Stale extends Parent {}
     class Reloaded extends Parent {}
     await _registerAutoloaded("Child", Stale);
-    expect(DescendantsTracker.subclasses(Parent as never)).toEqual([Stale]);
+    expect(DescendantsTracker.subclasses(Parent)).toEqual([Stale]);
 
     DescendantsTracker.clear([Stale]);
     await _registerAutoloaded("Child", Reloaded);
 
-    expect(DescendantsTracker.subclasses(Parent as never)).toEqual([Reloaded]);
+    expect(DescendantsTracker.subclasses(Parent)).toEqual([Reloaded]);
   });
 
   it("leaves an autoloaded job resolving through the loader's seat", async () => {

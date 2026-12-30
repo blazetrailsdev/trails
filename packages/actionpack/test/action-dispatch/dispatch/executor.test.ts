@@ -173,11 +173,11 @@ describe("ExecutorTest", () => {
         new ShowExceptions(
           new Lint(async () => {
             return (1 as unknown as { add(s: string): never }).add("1");
-          }) as never,
+          }),
           async () => [500, {}, ["Oops"]],
-        ) as never,
+        ),
         executor,
-      ) as never,
+      ),
     );
 
     const env = MockRequest.envFor("", {});
@@ -197,11 +197,11 @@ describe("ExecutorTest", () => {
         new ShowExceptions(
           new Lint(async () => {
             throw new BusinessAsUsual();
-          }) as never,
+          }),
           async () => [418, {}, ["I'm a teapot"]],
-        ) as never,
+        ),
         executor,
-      ) as never,
+      ),
     );
 
     const env = MockRequest.envFor("", {});
@@ -265,6 +265,6 @@ describe("ExecutorTest", () => {
   }
 
   function middleware(innerApp: RackApp): Lint {
-    return new Lint(new Executor(new Lint(innerApp) as never, executor) as never);
+    return new Lint(new Executor(new Lint(innerApp), executor));
   }
 });

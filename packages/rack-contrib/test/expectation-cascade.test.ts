@@ -74,12 +74,12 @@ describe("Rack::ExpectationCascade", () => {
       c1.append(
         expectationCascade((c2) => {
           c2.append(async (_env) => [417, { "content-type": "text/plain" }, []]);
-        }) as never,
+        }),
       );
       c1.append(
         expectationCascade((c2) => {
           c2.append(async (_env) => [200, { "content-type": "text/plain" }, ["OK"]]);
-        }) as never,
+        }),
       );
     });
     const env = MockRequest.envFor();

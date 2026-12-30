@@ -40,7 +40,7 @@ describe("npmDependencies", () => {
   });
 
   it("ignores devDependencies", () => {
-    expect(npmDependencies({ devDependencies: { vitest: "^3" } } as never)).toEqual([]);
+    expect(npmDependencies({ devDependencies: { vitest: "^3" } })).toEqual([]);
   });
 });
 

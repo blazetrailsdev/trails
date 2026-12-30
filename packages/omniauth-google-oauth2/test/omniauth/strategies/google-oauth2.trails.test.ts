@@ -122,7 +122,7 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
     expect(session.lastRequest().env["omniauth.auth"]).toBeUndefined();
   };
 
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
   let warn: Mock;
   const warnings = () => warn.mock.calls.map(([line]) => (line as string).replace(/\n$/, ""));
 
@@ -134,7 +134,7 @@ describe("OmniAuth::Strategies::GoogleOauth2", () => {
   });
 
   afterEach(() => {
-    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    OmniAuth.config().setRequestValidationPhase(validationPhase);
     vi.useRealTimers();
     vi.restoreAllMocks();
   });

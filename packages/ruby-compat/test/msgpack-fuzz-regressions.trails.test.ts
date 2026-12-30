@@ -136,7 +136,7 @@ describe("msgpack fuzz regressions", () => {
   });
 
   it("Set.new refuses a String", () => {
-    expect(() => new RbSet("ab" as never)).toThrow("value must be enumerable");
+    expect(() => new RbSet("ab")).toThrow("value must be enumerable");
     expect(() => new RbSet(Uint8Array.of(1))).toThrow("value must be enumerable");
     expect(new RbSet({ a: 1 } as never).size).toBe(1);
     expect(new RbSet(["a", "b"]).size).toBe(2);

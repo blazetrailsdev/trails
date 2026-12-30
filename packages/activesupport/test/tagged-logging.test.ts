@@ -88,7 +88,7 @@ describe("TaggedLoggingWithoutBlockTest", () => {
 
   it("accepts non-String objects", () => {
     logger.tagged("tag", () => {
-      logger.info([1, 2, 3] as never);
+      logger.info([1, 2, 3]);
     });
     expect(output.string).toBe("[tag] [1, 2, 3]\n");
   });

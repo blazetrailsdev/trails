@@ -423,7 +423,7 @@ describe("RoutesHelpers.with (trails)", () => {
     Object.defineProperty(klass.prototype, "barUrl", {
       value(this: object, options: object): string {
         const { barUrl } = base.prototype;
-        return `${barUrl.call(this as never, options)}?sub`;
+        return `${barUrl.call(this, options)}?sub`;
       },
       writable: true,
       configurable: true,

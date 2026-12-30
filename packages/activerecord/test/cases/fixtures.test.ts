@@ -1719,7 +1719,7 @@ describe("FoxyFixturesTest", () => {
   });
 
   it("strips DEFAULTS key", async () => {
-    expect(() => parrots("DEFAULTS" as never)).toThrow();
+    expect(() => parrots("DEFAULTS")).toThrow();
 
     for (const t of ["sapphire", "ruby"] as const) {
       expect(await parrots("davey").treasures.isInclude(treasures(t))).toBeTruthy();
@@ -1845,7 +1845,7 @@ describe("IgnoreFixturesTest", () => {
 
   it("ignores parrots fixtures", () => {
     expect(() => parrots("DEFAULT" as never)).toThrow();
-    expect(() => parrots("DEAD_PARROT" as never)).toThrow();
+    expect(() => parrots("DEAD_PARROT")).toThrow();
 
     expect(parrots("polly").parrot_sti_class).toBe("DeadParrot");
   });

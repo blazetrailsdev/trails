@@ -13,3 +13,13 @@ describe("Lograge", () => {
     Lograge.ignore(1);
   });
 });
+
+describe("customPayload", () => {
+  it("types the controller", () => {
+    const config = new OrderedOptions();
+    config.customPayload((controller) => ({ host: controller.request.host }));
+    config.customPayload((controller: { currentUserId(): string }) => controller.currentUserId());
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'hostName' for a Request
+    config.customPayload((controller) => controller.request.hostName);
+  });
+});

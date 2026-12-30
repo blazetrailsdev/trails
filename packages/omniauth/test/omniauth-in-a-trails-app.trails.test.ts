@@ -29,7 +29,7 @@ class Recorder {
 }
 
 describe("a trails app signs in through Developer", () => {
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
 
   beforeAll(async () => {
     validationPhase = OmniAuth.config().requestValidationPhase();
@@ -46,7 +46,7 @@ describe("a trails app signs in through Developer", () => {
   });
 
   afterAll(() => {
-    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    OmniAuth.config().setRequestValidationPhase(validationPhase);
     OmniAuth.config().fullHost = null;
     Trails.application = null;
     Trails.appClass = null;

@@ -24,7 +24,7 @@ function setSignedRequest(session: Session, value: string | null): void {
 }
 
 describe("OmniAuth::Strategies::Facebook", () => {
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
 
   const provider = useProvider({
     tokenPath: "/v24.0/oauth/access_token",
@@ -39,7 +39,7 @@ describe("OmniAuth::Strategies::Facebook", () => {
   });
 
   afterEach(() => {
-    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    OmniAuth.config().setRequestValidationPhase(validationPhase);
   });
 
   const options = () => ({ clientOptions: { site: `${provider.site}/v24.0` } });
@@ -234,7 +234,7 @@ describe("OmniAuth::Strategies::Facebook", () => {
   });
 
   it("resolves from its provider name", () => {
-    expect(OmniAuth.strategies()).toContain(Facebook as never);
+    expect(OmniAuth.strategies()).toContain(Facebook);
     expect(Strategies.Facebook).toBe(Facebook);
     expect(new Facebook(null).options.name).toBe("facebook");
   });

@@ -7,7 +7,7 @@ import { PostgreSQLAdapter } from "../../../lib/connection-adapters/postgresql-a
 async function mysqlPoolConfig(config: Record<string, unknown>): Promise<Record<string, unknown>> {
   const createConnection = vi.spyOn(mysql, "createConnection").mockRejectedValue(new Error("stub"));
   try {
-    await Mysql2Adapter.newClient(config as never).catch(() => {});
+    await Mysql2Adapter.newClient(config).catch(() => {});
     return createConnection.mock.calls[0][0] as unknown as Record<string, unknown>;
   } finally {
     createConnection.mockRestore();
@@ -62,7 +62,7 @@ describe.each([
 describe("retained config", () => {
   it.each([
     ["Mysql2Adapter", (c: Record<string, unknown>) => new Mysql2Adapter({ ...c })],
-    ["PostgreSQLAdapter", (c: Record<string, unknown>) => new PostgreSQLAdapter(c as never)],
+    ["PostgreSQLAdapter", (c: Record<string, unknown>) => new PostgreSQLAdapter(c)],
   ])("%s keeps username in the config the driver mapping read from", (_name, build) => {
     const adapter = build({ ...BASE, username: "rails" });
     const config = (adapter as unknown as { _config: Record<string, unknown> })._config;

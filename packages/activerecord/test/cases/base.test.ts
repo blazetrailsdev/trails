@@ -267,7 +267,7 @@ describe("BasicsTest", async () => {
   });
 
   it("no anonymous modules", () => {
-    expect(rbModAncestors(Photo).filter((m) => rbModName(m as never) == null)).toHaveLength(0);
+    expect(rbModAncestors(Photo).filter((m) => rbModName(m) == null)).toHaveLength(0);
   });
 
   it("arel attribute normalization", () => {

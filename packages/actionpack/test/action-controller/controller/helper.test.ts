@@ -243,12 +243,12 @@ describe("HelperTest", () => {
     expect(
       rbModAncestors(JustMeController._helpers)
         .filter((mod) => !isAnonymous(mod as { name: string }))
-        .map((mod) => rbModToS(mod as never)),
+        .map((mod) => rbModToS(mod)),
     ).toEqual(["JustMeHelper"]);
     expect(
       rbModAncestors(MeTooController._helpers)
         .filter((mod) => !isAnonymous(mod as { name: string }))
-        .map((mod) => rbModToS(mod as never)),
+        .map((mod) => rbModToS(mod)),
     ).toEqual(["MeTooController::HelperMethods", "MeTooHelper", "JustMeHelper"]);
   });
 

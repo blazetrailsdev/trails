@@ -156,9 +156,13 @@ describe("GCSService error mapping", () => {
 
   it("raises IntegrityError when the upload answers 400", async () => {
     await expect(
-      gcsService(400).upload("key", { read: () => "Some text" } as never, {
-        checksum: OpenSSL.Digest.MD5.base64digest("Some text"),
-      }),
+      gcsService(400).upload(
+        "key",
+        { read: () => "Some text" },
+        {
+          checksum: OpenSSL.Digest.MD5.base64digest("Some text"),
+        },
+      ),
     ).rejects.toBeInstanceOf(IntegrityError);
   });
 

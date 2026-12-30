@@ -9,7 +9,7 @@ describe("canonical model seats", () => {
   it("puts every canonical model in its superclass's subclasses", () => {
     const klasses = Object.values(models).filter(
       (klass): klass is typeof Base =>
-        typeof klass === "function" && rbClassInheritedP(klass as never, Base) === true,
+        typeof klass === "function" && rbClassInheritedP(klass, Base) === true,
     );
     const unseated = klasses.filter(
       (klass) => !(rbClassSuperclass(klass) as typeof Base).subclasses.includes(klass),
@@ -22,7 +22,7 @@ describe("canonical model seats", () => {
   it("seats every canonical model's constant under its qualified name", () => {
     const klasses = Object.values(models).filter(
       (klass): klass is typeof Base =>
-        typeof klass === "function" && rbClassInheritedP(klass as never, Base) === true,
+        typeof klass === "function" && rbClassInheritedP(klass, Base) === true,
     );
     const unseated = klasses.filter((klass) => constGet(Object, rbModName(klass)!) !== klass);
 

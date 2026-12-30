@@ -127,7 +127,7 @@ describe("Devise::Models::PasswordArchivable#max_old_passwords", () => {
     [2.9, 2],
     [false, 0],
   ])("reads deny_old_passwords %j as %i", (value, expected) => {
-    Devise.denyOldPasswords = value as never;
+    Devise.denyOldPasswords = value;
     const user = new User();
     expect(user.maxOldPasswords()).toBe(expected);
   });

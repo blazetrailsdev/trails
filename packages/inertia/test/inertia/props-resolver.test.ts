@@ -455,7 +455,7 @@ describe("InertiaRails::PropsResolver", () => {
         toInertia() {
           return ["visible"];
         }
-      })("internal" as never);
+      })("internal");
       expect(
         (await resolve({ rows: [row], lists: [[list]], mixed: [row, list, () => 1] })).props,
       ).toEqual({

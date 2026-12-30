@@ -304,7 +304,7 @@ describe("OmniAuth::Strategies::OAuth2", () => {
       instance = new (freshStrategy())("abc", "def");
       vi.spyOn(instance, "request").mockImplementation(() => ({ params }) as never);
       vi.spyOn(instance, "session").mockReturnValue({ "omniauth.state": state });
-      failBang = vi.spyOn(instance, "failBang").mockResolvedValue(null) as never;
+      failBang = vi.spyOn(instance, "failBang").mockResolvedValue(null);
     });
 
     it("calls fail with the error received", async () => {
@@ -486,7 +486,7 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
   let session: Params;
   let rack: Session | null;
   let args: unknown[] | null;
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
 
   useWebMock();
 
@@ -502,7 +502,7 @@ describe("OmniAuth::Strategies::OAuth2 request and callback", () => {
   });
 
   afterEach(() => {
-    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    OmniAuth.config().setRequestValidationPhase(validationPhase);
   });
 
   const app = () =>

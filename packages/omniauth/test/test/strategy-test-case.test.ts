@@ -29,7 +29,7 @@ describe("OmniAuth::Test::StrategyTestCase", () => {
       ...StrategyTestCase,
       strategy: (): unknown[] => [Developer],
       lastRequest: () => rackSession!.lastRequest(),
-      get: (path: string) => (rackSession ??= new Session(host.app() as never)).get(path),
+      get: (path: string) => (rackSession ??= new Session(host.app())).get(path),
       ...overrides,
     };
     return host;

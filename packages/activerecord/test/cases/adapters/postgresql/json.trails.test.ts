@@ -27,7 +27,7 @@ describe.runIf(currentAdapter("PostgreSQLAdapter"))("PostgresqlJSONBBeforeTypeCa
   });
 
   it("a jsonb attribute reaches changed_in_place? as its before_type_cast string", async () => {
-    await klass.create({ payload: { a: 1 } } as never);
+    await klass.create({ payload: { a: 1 } });
     const record = (await klass.first()) as unknown as {
       attributeBeforeTypeCast(attrName: string): unknown;
       payload: Record<string, unknown>;

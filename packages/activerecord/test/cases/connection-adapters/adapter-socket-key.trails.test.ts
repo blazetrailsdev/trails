@@ -9,7 +9,7 @@ async function poolConfigVia(
   const config = { adapter: "mysql2", database: "d", ...configuration };
   const createConnection = vi.spyOn(mysql, "createConnection").mockRejectedValue(new Error("stub"));
   try {
-    await Mysql2Adapter.newClient(config as never).catch(() => {});
+    await Mysql2Adapter.newClient(config).catch(() => {});
     return createConnection.mock.calls[0][0] as unknown as Record<string, unknown>;
   } finally {
     createConnection.mockRestore();

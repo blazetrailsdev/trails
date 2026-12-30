@@ -432,7 +432,7 @@ describe("rbIseqParameters of a class", () => {
         readonly rest: unknown = null,
       ) {}
     }
-    expect(rbIseqParameters(Guard as never)).toEqual([
+    expect(rbIseqParameters(Guard)).toEqual([
       [":req", ":record"],
       [":opt", ":rest"],
     ]);
@@ -448,7 +448,7 @@ describe("rbIseqParameters of a class", () => {
         return [a, b];
       }
     }
-    expect(rbIseqParameters(Sub as never)).toEqual([[":req", ":record"]]);
+    expect(rbIseqParameters(Sub)).toEqual([[":req", ":record"]]);
     expect(rbProcArity(Sub)).toBe(1);
   });
 
@@ -458,7 +458,7 @@ describe("rbIseqParameters of a class", () => {
         return a;
       }
     }
-    expect(rbIseqParameters(Guard as never)).toEqual([]);
+    expect(rbIseqParameters(Guard)).toEqual([]);
     expect(rbProcArity(Guard)).toBe(0);
   });
 });

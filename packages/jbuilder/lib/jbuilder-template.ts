@@ -12,7 +12,7 @@ import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import type { ControllerLike } from "@blazetrails/actionview";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { CollectionRenderer, EnumerableCompat } from "./collection-renderer.js";
-import { Jbuilder, type JbuilderOptions } from "./jbuilder.js";
+import { Jbuilder, type ElementBlock, type JbuilderOptions } from "./jbuilder.js";
 
 type Options = Record<string, unknown> & {
   locals?: Record<string, unknown>;
@@ -22,7 +22,7 @@ type Options = Record<string, unknown> & {
   collection?: unknown;
 };
 
-type Block = (...args: never[]) => unknown;
+type Block = { call(value?: unknown): unknown }["call"];
 
 interface CacheStore {
   read(key: string, options?: unknown): Promise<unknown> | unknown;
@@ -78,7 +78,7 @@ export class JbuilderTemplate extends Jbuilder {
     const [key = null, options = {}] = args as [unknown?, Record<string, unknown>?];
     if (this._context.controller!.performCaching) {
       const value = await this._cacheFragmentFor(key, options, () =>
-        this._scope(() => block!(this as never)),
+        this._scope(() => block!(this)),
       );
 
       return this.mergeBang(value);
@@ -113,6 +113,8 @@ export class JbuilderTemplate extends Jbuilder {
     return this._cachedRoot || super.targetBang();
   }
 
+  override arrayBang<C>(collection: C, block: ElementBlock<C>): Promise<unknown>;
+  override arrayBang(...args: unknown[]): Promise<unknown>;
   override async arrayBang(...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     const collection = args.length > 0 ? args.shift() : Jbuilder.EMPTY_ARRAY;
@@ -127,6 +129,9 @@ export class JbuilderTemplate extends Jbuilder {
     }
   }
 
+  override setBang(name: unknown, block: (json: this) => unknown): Promise<unknown>;
+  override setBang<C>(name: unknown, collection: C, block: ElementBlock<C>): Promise<unknown>;
+  override setBang(name: unknown, ...args: unknown[]): Promise<unknown>;
   override async setBang(name: unknown, ...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     const object = args.length > 0 ? args.shift() : Jbuilder.BLANK;

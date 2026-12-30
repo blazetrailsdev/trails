@@ -86,7 +86,7 @@ describe("OmniAuth::Configuration", () => {
     "requestValidationPhase",
   ] as const;
   let oldPathPrefix: string | null;
-  let oldHooks: ReturnType<Configuration["onFailure"]>[];
+  let oldHooks: ReturnType<Configuration["beforeRequestPhase"]>[];
   let oldMockAuth: Record<string, AuthHash>;
   let oldCamelizations: Record<string, string>;
 
@@ -104,7 +104,7 @@ describe("OmniAuth::Configuration", () => {
     OmniAuth.configure((config) => {
       config.pathPrefix = oldPathPrefix;
       hooks.forEach((hook, i) => {
-        const writer = `set${hook[0].toUpperCase()}${hook.slice(1)}` as "setOnFailure";
+        const writer = `set${hook[0].toUpperCase()}${hook.slice(1)}` as "setBeforeRequestPhase";
         config[writer](oldHooks[i]);
       });
       config.mockAuth = oldMockAuth;

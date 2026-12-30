@@ -415,7 +415,7 @@ function _nodeStartTls(
   const secure = new Promise<void>((resolve, reject) => {
     io.once("error", reject);
     io.once("secureConnect", () => {
-      io.removeListener("error", reject as never);
+      io.removeListener("error", reject);
       try {
         _verifyPeerChain(io, options);
       } catch (e) {

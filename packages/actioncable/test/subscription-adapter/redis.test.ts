@@ -21,7 +21,7 @@ vi.mock("@blazetrails/redis", async (importOriginal) => {
     Redis: class {
       constructor(options: RedisOptions) {
         redisNew(options);
-        if (!stubRedisNew.value) return new actual.Redis(options) as never;
+        if (!stubRedisNew.value) return new actual.Redis(options);
       }
     },
   };

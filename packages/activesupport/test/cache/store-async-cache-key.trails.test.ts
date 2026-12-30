@@ -25,8 +25,8 @@ describe("a cache key with a Symbol", () => {
     const [kind, draft] = [Symbol.for("kind"), Symbol.for("draft")];
     const store = new MemoryStore({ namespace: Symbol.for("app") as never });
     for (const key of [{ kind: draft }, new Hash().set(kind, draft)]) {
-      await store.write(key as never, 1);
-      expect(await store.read(["kind=draft"] as never)).toBe(1);
+      await store.write(key, 1);
+      expect(await store.read(["kind=draft"])).toBe(1);
       await store.clear();
     }
   });

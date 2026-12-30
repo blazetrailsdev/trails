@@ -1331,7 +1331,7 @@ export class Connection {
       this,
       (connection) => {
         connection.parse({ text: command, types: [] });
-        connection.bind({ values, binary } as never);
+        connection.bind({ values, binary });
         connection.describe({ type: "P", name: "" });
         connection.execute({ portal: "", rows: 0 });
         if (!pipeline) connection.sync();

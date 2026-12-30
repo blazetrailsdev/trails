@@ -67,7 +67,7 @@ async function signIn(session: Session): Promise<URL> {
 }
 
 describe("OmniAuth::Strategies::GitLab", () => {
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
 
   beforeEach(() => {
     validationPhase = OmniAuth.config().requestValidationPhase();
@@ -75,7 +75,7 @@ describe("OmniAuth::Strategies::GitLab", () => {
   });
 
   afterEach(() => {
-    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    OmniAuth.config().setRequestValidationPhase(validationPhase);
   });
 
   it("resolves from its provider name", () => {

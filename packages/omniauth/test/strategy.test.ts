@@ -1388,7 +1388,7 @@ describe("OmniAuth::Strategy", () => {
       });
       it("skips a hook that is set to false", async () => {
         try {
-          OmniAuth.config().setRequestValidationPhase(false as never);
+          OmniAuth.config().setRequestValidationPhase(false);
           await callExpectingFail("Request Phase", "/auth/test");
         } finally {
           OmniAuth.config().setRequestValidationPhase(null);
@@ -2189,7 +2189,7 @@ describe("OmniAuth::Strategy", () => {
 
       afterEach(() => {
         OmniAuth.config().testMode = false;
-        OmniAuth.config().setRequestValidationPhase(false as never);
+        OmniAuth.config().setRequestValidationPhase(false);
       });
     });
   });

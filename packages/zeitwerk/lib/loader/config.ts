@@ -18,7 +18,9 @@ import type { Loader } from "../loader.js";
 
 type PathArg = string | Pathname;
 type GlobArg = PathArg | PathArg[];
-type LoadBlock = (...args: never[]) => unknown;
+type LoadBlock = { call(value: unknown, abspath: string): unknown }["call"];
+type AnyLoadBlock = { call(cpath: string, value: unknown, abspath: string): unknown }["call"];
+type LoadBlockFor<C> = [C] extends [":ANY"] ? AnyLoadBlock : LoadBlock;
 
 export const Config = {
   /** @inventedArm realpath — PERMANENT */
@@ -178,8 +180,13 @@ export const Config = {
   },
 
   /** @inventedArm if — PERMANENT */
-  onLoad(this: Loader, cpath: string | LoadBlock = ":ANY", block?: LoadBlock): void {
-    if (typeof cpath === "function" && block === undefined) [cpath, block] = [":ANY", cpath];
+  onLoad<C extends string>(
+    this: Loader,
+    cpath: C | AnyLoadBlock = ":ANY" as C,
+    block?: LoadBlockFor<C>,
+  ): void {
+    if (typeof cpath === "function" && block === undefined)
+      [cpath, block] = [":ANY" as C, cpath as LoadBlockFor<C>];
     if (typeof cpath !== "string") throw new TypeError("on_load only accepts strings");
 
     let raised = false;
@@ -194,8 +201,13 @@ export const Config = {
   },
 
   /** @inventedArm if — PERMANENT */
-  onUnload(this: Loader, cpath: string | LoadBlock = ":ANY", block?: LoadBlock): void {
-    if (typeof cpath === "function" && block === undefined) [cpath, block] = [":ANY", cpath];
+  onUnload<C extends string>(
+    this: Loader,
+    cpath: C | AnyLoadBlock = ":ANY" as C,
+    block?: LoadBlockFor<C>,
+  ): void {
+    if (typeof cpath === "function" && block === undefined)
+      [cpath, block] = [":ANY" as C, cpath as LoadBlockFor<C>];
     if (typeof cpath !== "string") throw new TypeError("on_unload only accepts strings");
 
     let raised = false;

@@ -21,14 +21,19 @@ import { RangeError } from "@blazetrails/ruby-compat/range-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { MessagePack } from "./namespaces.js";
 import { MSGPACK_EXT_RECURSIVE, Packer } from "./packer.js";
-import type { PackerExtRegistry, PackerProc } from "./packer.js";
+import type { ClassInstance, PackerExtRegistry, PackerProc } from "./packer.js";
 import { Unpacker } from "./unpacker.js";
 import type { UnpackerExtRegistry, UnpackerProc } from "./unpacker.js";
 
-export type RegisterTypeOptions = {
-  packer?: unknown;
-  unpacker?: unknown;
-  recursive?: boolean | null;
+type TypeCallable<A extends unknown[]> =
+  string | Method | { call(...args: A): unknown }["call"] | null;
+
+export type RegisterTypeOptions<K = unknown, R extends boolean | null | undefined = undefined> = {
+  packer?: TypeCallable<
+    R extends true ? [obj: ClassInstance<K>, packer: Packer] : [obj: ClassInstance<K>]
+  >;
+  unpacker?: TypeCallable<[data: R extends true ? Unpacker : Uint8Array]>;
+  recursive?: R;
   oversizedIntegerExtension?: boolean | null;
   optimizedSymbolsParsing?: boolean | null;
 };
@@ -50,16 +55,19 @@ export class Factory {
   private optimizedSymbolExtType = false;
   private readonly symbolExtType = 0;
 
-  registerType(
+  registerType<K, R extends boolean | null | undefined = undefined>(
     type: number,
-    klass: unknown,
-    options: RegisterTypeOptions | null = { packer: "toMsgpackExt", unpacker: "fromMsgpackExt" },
+    klass: K,
+    options: RegisterTypeOptions<K, R> | null = {
+      packer: "toMsgpackExt",
+      unpacker: "fromMsgpackExt",
+    },
   ): null {
     if (Object.isFrozen(this)) throw new FrozenError("can't modify frozen MessagePack::Factory");
 
     if (options != null) {
       options = { ...options };
-      const packer = options.packer;
+      const packer: unknown = options.packer;
       switch (true) {
         case packer == null || typeof packer === "function":
           break;
@@ -80,7 +88,7 @@ export class Factory {
           );
       }
 
-      const unpacker = options.unpacker;
+      const unpacker: unknown = options.unpacker;
       switch (true) {
         case unpacker == null || typeof unpacker === "function":
           break;
@@ -247,10 +255,10 @@ export class Factory {
     return [new Map(this.pkrg), new Map(this.ukrg)];
   }
 
-  private registerTypeInternal(
+  private registerTypeInternal<K, R extends boolean | null | undefined>(
     extType: number,
-    extModule: unknown,
-    options: RegisterTypeOptions | null,
+    extModule: K,
+    options: RegisterTypeOptions<K, R> | null,
   ): null {
     if (!Number.isInteger(extType)) {
       throw new TypeError(`wrong argument type ${rbObjClassname(extType)} (expected Integer)`);
@@ -288,7 +296,7 @@ export class Factory {
     }
 
     if (extModule === rbCSymbol) {
-      if (options == null || (options.packer != null && options.packer !== false)) {
+      if (options == null || (options.packer != null && (options.packer as unknown) !== false)) {
         this.hasSymbolExtType = true;
       }
       if (

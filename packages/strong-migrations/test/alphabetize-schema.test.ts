@@ -46,7 +46,7 @@ describe.skipIf(isSqlite())("AlphabetizeSchemaTest", () => {
 
   async function dumpSchema(): Promise<string> {
     const io = new StringIO();
-    await SchemaDumper.dump(connectionClass(), io as never);
+    await SchemaDumper.dump(connectionClass(), io);
     return io.string();
   }
 });

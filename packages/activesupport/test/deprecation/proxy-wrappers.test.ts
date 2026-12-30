@@ -86,7 +86,7 @@ describe("ProxyWrappersTest", () => {
     const proxy = new DeprecatedConstantProxy("OldWaffleModule", "WaffleModule", deprecator);
     const obj = {};
     await assertDeprecated("OldWaffleModule", deprecator, () => {
-      extend(obj, proxy as never);
+      extend(obj, proxy);
     });
     assertPredicate(obj as typeof WaffleModule, (o) => o.isWaffle());
   });

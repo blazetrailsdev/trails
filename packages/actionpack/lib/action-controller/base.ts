@@ -54,7 +54,6 @@ import {
 } from "./metal/flash.js";
 import type {
   _computeRedirectToLocation,
-  redirectBack,
   redirectBackOrTo,
   urlFrom,
   RedirectToOptions,
@@ -83,6 +82,7 @@ import type {
 } from "../abstract-controller/callbacks.js";
 import {
   Layouts,
+  type LayoutOption,
   type LookupContext,
   type detailsForLookup,
   type isAnyTemplates,
@@ -234,12 +234,22 @@ export interface RenderOptions<J = unknown> {
   collection?: readonly unknown[];
   as?: string;
   spacerTemplate?: string;
-  cached?: boolean | ((...args: never[]) => unknown);
+  cached?: boolean | { call(item: unknown): unknown }["call"];
   callback?: string;
   status?: number | StatusSymbol | `:${StatusSymbol}` | `${number}` | `${number} ${string}`;
   contentType?: string | MimeType;
   location?: UrlForOptions;
-  layout?: boolean | string | null | ((...args: never[]) => unknown);
+  layout?:
+    | boolean
+    | string
+    | null
+    | {
+        call(
+          lookupContext: LookupContext,
+          formats: readonly string[],
+          keys: readonly string[],
+        ): unknown;
+      }["call"];
   prefixes?: string[];
   formats?: string | string[];
   variants?: string | string[];
@@ -360,11 +370,18 @@ export interface Base
   polymorphicUrl(recordOrHashOrArray: PolymorphicArg, options?: PolymorphicOptions): string;
   polymorphicPath(recordOrHashOrArray: PolymorphicArg, options?: PolymorphicOptions): string;
   redirectTo<FlashType extends string = never>(
-    options?: RedirectToOptions,
+    options?: RedirectToOptions<this>,
     responseOptionsAndFlash?: RedirectToResponseOptionsAndFlash<FlashType>,
   ): number | Promise<number>;
-  redirectBack: OmitThisParameter<typeof redirectBack>;
-  redirectBackOrTo: OmitThisParameter<typeof redirectBackOrTo>;
+  redirectBack(
+    options: Record<"fallbackLocation", RedirectToOptions<this>> & {
+      allowOtherHost?: boolean;
+    } & Record<string, unknown>,
+  ): number | Promise<number>;
+  redirectBackOrTo(
+    fallbackLocation: RedirectToOptions<this>,
+    options?: Parameters<typeof redirectBackOrTo>[1],
+  ): number | Promise<number>;
   urlFrom: OmitThisParameter<typeof urlFrom>;
   _computeRedirectToLocation: typeof _computeRedirectToLocation;
   allowForgeryProtection: boolean;
@@ -429,7 +446,11 @@ export class Base extends Metal {
     (paths: ViewPathsInput): void;
   };
 
-  declare static layout: OmitThisParameter<typeof layout>;
+  declare static layout: <T>(
+    this: { prototype: T },
+    layout: LayoutOption<T>,
+    conditions?: Record<string, string | string[]>,
+  ) => void;
   /** @internal */
   declare static _writeLayoutMethod: OmitThisParameter<typeof _writeLayoutMethod>;
   /** @internal */
@@ -640,7 +661,7 @@ export class Base extends Metal {
   >;
 
   declare static rescueHandlers: unknown[][];
-  declare static rescueFrom: OmitThisParameter<typeof Rescuable.ClassMethods.rescueFrom>;
+  declare static rescueFrom: typeof Rescuable.ClassMethods.rescueFrom;
   declare static rescueWithHandler: OmitThisParameter<
     typeof Rescuable.ClassMethods.rescueWithHandler
   >;

@@ -93,7 +93,7 @@ export function _defaultAttributes(this: AnyClass): AttributeSet {
 /** @internal */
 export function reloadSchemaFromCache(this: AnyClass, recursive = true): void {
   this.resetDefaultAttributesBang();
-  inheritanceReloadSchemaFromCache.call(this as never, recursive);
+  inheritanceReloadSchemaFromCache.call(this, recursive);
 }
 
 const NO_DEFAULT_PROVIDED = Symbol("NO_DEFAULT_PROVIDED");

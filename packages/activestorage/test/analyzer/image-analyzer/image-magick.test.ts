@@ -29,7 +29,7 @@ describe("ActiveStorage::Analyzer::ImageAnalyzer::ImageMagickTest", () => {
   it("analyzing raises when mini_magick cannot apply the security policy", async () => {
     const blob = await createFileBlob({ filename: "racecar.jpg", contentType: "image/jpeg" });
 
-    await stubConst(ActiveStorage as never, "MINIMAGICK_UNSECURABLE", true, async () => {
+    await stubConst(ActiveStorage, "MINIMAGICK_UNSECURABLE", true, async () => {
       await assertRaises([RuntimeError], { match: /requires mini_magick 5.1 or later/ }, () =>
         extractMetadataFrom(blob),
       );

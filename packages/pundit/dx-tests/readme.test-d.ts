@@ -1,5 +1,6 @@
 import { Base, type Relation } from "@blazetrails/activerecord";
 import { ActionController } from "@blazetrails/actionpack";
+import { Matchers } from "@blazetrails/pundit/testing/rspec";
 import { Authorization, Pundit, type Policy } from "@blazetrails/pundit";
 import type { Included } from "@blazetrails/ruby-compat/include";
 import { describe, expectTypeOf, it } from "vitest";
@@ -72,5 +73,17 @@ describe("policy", () => {
   it("requires a user and a record", () => {
     // @ts-expect-error Ruby raises ArgumentError: given 1, expected 2
     Pundit.policy(post);
+  });
+});
+
+describe("Matchers.setDescription", () => {
+  it("types the user and the record", () => {
+    Matchers.setDescription((user, record) => {
+      expectTypeOf(user).toEqualTypeOf<unknown>();
+      return String(record);
+    });
+    Matchers.setDescription((_user, record: Post) => record.title);
+    // @ts-expect-error a description is a String
+    Matchers.setDescription((user) => user);
   });
 });

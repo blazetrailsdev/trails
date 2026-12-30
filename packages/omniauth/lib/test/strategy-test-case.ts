@@ -21,7 +21,7 @@ export const StrategyTestCase = {
       { "Content-Type": "text/plain" },
       [rtest(resp) ? resp : String("omniauth.auth" in env)],
     ];
-    builder.run(endpoint as never);
+    builder.run(endpoint);
     return builder.toApp() as RackApp;
   },
 

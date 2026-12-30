@@ -7,7 +7,7 @@ describe("DatabaseStatementsRawExecuteTest (trails)", () => {
 
   it("rawExecute runs a read through the adapter's performQuery", async () => {
     const connection = await Base.leaseConnection();
-    const adapter = connection as never as {
+    const adapter = connection as {
       rawExecute(sql: string, name?: string): Promise<unknown>;
       castResult(rawResult: unknown): Promise<{ rows: unknown[] }> | { rows: unknown[] };
     };
@@ -17,9 +17,10 @@ describe("DatabaseStatementsRawExecuteTest (trails)", () => {
 
   it("rawExecute runs a write through the adapter's performQuery", async () => {
     const connection = await Base.leaseConnection();
-    await (
-      connection as never as { rawExecute(sql: string, name?: string): Promise<unknown> }
-    ).rawExecute("INSERT INTO accounts (id, firm_id, credit_limit) VALUES (9999, 42, 5000)", "SQL");
+    await (connection as { rawExecute(sql: string, name?: string): Promise<unknown> }).rawExecute(
+      "INSERT INTO accounts (id, firm_id, credit_limit) VALUES (9999, 42, 5000)",
+      "SQL",
+    );
 
     expect(
       Number(await connection.selectValue("SELECT credit_limit FROM accounts WHERE id = 9999")),

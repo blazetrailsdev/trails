@@ -69,9 +69,7 @@ export class Parameters {
     const entries: Iterable<[unknown, ParameterParser]> =
       parsers instanceof Map
         ? parsers.entries()
-        : (Object.keys(parsers).map((k) => [k, parsers[k as never]]) as Array<
-            [unknown, ParameterParser]
-          >);
+        : (Object.keys(parsers).map((k) => [k, parsers[k]]) as Array<[unknown, ParameterParser]>);
     for (const [key, value] of entries) {
       const sym =
         key !== null && typeof key === "object" && "symbol" in key

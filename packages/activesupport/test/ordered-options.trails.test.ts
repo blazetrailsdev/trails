@@ -109,7 +109,7 @@ describe("InheritableOptions with a Symbol key", () => {
   it("answers key? and overridden? by its name", () => {
     const [a, b, c] = [Symbol.for("a"), Symbol.for("b"), Symbol.for("c")];
     for (const parent of [{ a: 1, b: 2 }, new InheritableOptions({ a: 1, b: 2 })]) {
-      const options = new InheritableOptions(parent as never);
+      const options = new InheritableOptions(parent);
       options.set("a", 3);
       expect([a, b, c].map((key) => options.isKey(key))).toEqual([true, true, false]);
       expect([a, b, c].map((key) => options.isOverridden(key))).toEqual([true, false, false]);

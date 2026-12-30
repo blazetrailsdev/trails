@@ -76,7 +76,7 @@ describe("EventReporter's synchronous contract", () => {
   });
 
   it("passes a plain object with no emit to subscribe, which raises", () => {
-    expect(() => new EventReporter(new Object() as never)).toThrow(ArgumentError);
+    expect(() => new EventReporter(new Object())).toThrow(ArgumentError);
   });
 
   it("reads a false payload as no payload", () => {

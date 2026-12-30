@@ -828,7 +828,7 @@ describe("TestDocument", () => {
         },
       };
 
-      expect(() => Document.parse(io as never)).toThrow(interrupt);
+      expect(() => Document.parse(io)).toThrow(interrupt);
     });
 
     it("parse io raising a non standard error does not leave a stale error handler", () => {
@@ -840,7 +840,7 @@ describe("TestDocument", () => {
         },
       };
 
-      expect(() => Document.parse(io as never)).toThrow(interrupt);
+      expect(() => Document.parse(io)).toThrow(interrupt);
 
       const canaries = Array.from({ length: 10_000 }, (): unknown[] => []);
       expect(() => c14nDoc.canonicalize()).toThrow(RuntimeError);
@@ -1053,7 +1053,7 @@ describe("TestDocument", () => {
       await path.write(STAFF);
       expect(() => {
         const f = path.open();
-        Document.parse(f as never);
+        Document.parse(f);
         f.close();
       }).not.toThrow();
       await path.delete();
