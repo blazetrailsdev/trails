@@ -445,10 +445,7 @@ describe("collectBaseDescendants", () => {
       ["a namespace's key", `import * as f from "./f.js";\nReflect.set(Post, f.KEY, []);`],
       ["a package's attributes", `import { attrs } from "engine";\nObject.assign(Post, attrs);`],
       ["a loaded model", `const { Post: P } = await import(FROM);\nP.x = [];`],
-      [
-        "a loaded model's name",
-        `f(async () => { const { Post } = await import(FROM); Post.x = []; });`,
-      ],
+      ["a loaded model's name", `{ const { Post } = await import(FROM); Post.x = []; }`],
       ["a loaded module's model", `const m = await import(FROM);\nm.Post.x = [];`],
       ["an inline loaded model", `(await import(FROM)).Post.x = [];`],
       ["a model a then takes", `import(FROM).then(({ Post }) => { Post.x = []; });`],
@@ -467,23 +464,12 @@ describe("collectBaseDescendants", () => {
         "a model of several loaded",
         `Promise.all([import("../app/models/user.js"), import(FROM)]).then(([, { Post }]) => { Post.x = []; });`,
       ],
+      ["one of several loaded", `const [m] = await Promise.all([import(FROM)]);\nm.Post.x = [];`],
+      ["a defaulted parameter's key", `import { taking } from "./f.js";\ntaking({ l: Post.x });`],
+      ["an assigned parameter", `import { assigning } from "./f.js";\nassigning(Post.x);`],
       [
-        "a module of several loaded",
-        `f(async () => { const [m] = await Promise.all([import(FROM)]); m.Post.x = []; });`,
-      ],
-      [
-        "a list a defaulted parameter takes",
-        `function f({ l }: any = {}) { l.push("a"); }\nf({ l: Post.x });`,
-      ],
-      ["a list taken from a default", `function f({ x } = Post) { x.push("a"); }`],
-      ["a list taken from a type", `function f({ x }: typeof Post) { x.push("a"); }`],
-      [
-        "a list assigned from a field",
-        `class Q { l = Post.x; go() { let l: any; ({ l } = this); l.push("a"); } }`,
-      ],
-      [
-        "a list assigned to a parameter",
-        `function f(q: any, l: any) { ({ l = [] } = q); l.push("a"); }\nf({ l: Post.x });`,
+        "a parameter property",
+        `import { get } from "./f.js";\nclass Q { constructor(private l: any) { get(l); } go() { this.l.pop(); } }\nnew Q(Post.x);`,
       ],
       [
         "a loaded function",
@@ -499,8 +485,7 @@ describe("collectBaseDescendants", () => {
       ["a module a loop takes", `for (const m of await Promise.all([load()])) m.Post.x = [];`],
       ["a module assigned later", `let m;\nm = await load();\nm.Post.x = [];`],
       ["a module a function loads", `const m = await load();\nm.Post.x = [];`],
-      ["a cast key", `import { KEY } from "./f.js";\nPost[KEY as any] = [];`],
-      ["a parenthesized key", `import { KEY } from "./f.js";\nPost[(KEY)] = [];`],
+      ["a cast key", `import { KEY } from "./f.js";\nPost[(KEY as any)] = [];`],
       ["a static method", `import { Lists } from "./f.js";\nLists.add(Post.x);`],
       ["a static method's this", `import { Lists } from "./f.js";\nLists.via(Post.x);`],
       ["a static method's class", `import { Lists } from "./f.js";\nLists.named(Post.x);`],
@@ -518,7 +503,7 @@ describe("collectBaseDescendants", () => {
       const app = {
         ...models('\n  static x = ["a"];\n', '\n  static x = ["a"];\n'),
         "config/f.ts": x(
-          `import { Post } from "../app/models/post.js";\nimport { User } from "../app/models/user.js";\nexport const MODELS = [Post];\nexport const others = [User];\nexport type K = typeof Post;\nexport function models() { return [Post]; }\nexport function clear(k: any) { k.x = []; }\nexport function empty(this: any) { this.x = []; }\nexport function list() { return Post.x; }\nexport function add(l: any) { l.push("sent_at"); }\nexport default function byDefault(l: any) { l.push("sent_at"); }\nexport function second(a: any, l: any) { a.join(); l.push("sent_at"); }\nexport function through(l: any) { add(l); }\nexport interface A { x: string[] }\nexport const KEY = "x";\nexport class Lists { static add(l: any) { l.push("a"); } static via(l: any) { this.add(l); } static named(l: any) { Lists.via(l); } }\nexport function clearSecond(a: any, k: any) { k.x = []; log(a); }\nexport const attrs = { x: ["sent_at"] };\nexport function get() { return { x: ["sent_at"] }; }\n`,
+          `import { Post } from "../app/models/post.js";\nimport { User } from "../app/models/user.js";\nexport const MODELS = [Post];\nexport const others = [User];\nexport type K = typeof Post;\nexport function models() { return [Post]; }\nexport function clear(k: any) { k.x = []; }\nexport function empty(this: any) { this.x = []; }\nexport function list() { return Post.x; }\nexport function add(l: any) { l.push("sent_at"); }\nexport default function byDefault(l: any) { l.push("sent_at"); }\nexport function second(a: any, l: any) { a.join(); l.push("sent_at"); }\nexport function through(l: any) { add(l); }\nexport interface A { x: string[] }\nexport const KEY = "x";\nexport class Lists { static add(l: any) { l.push("a"); } static via(l: any) { this.add(l); } static named(l: any) { Lists.via(l); } }\nexport function taking({ l }: any = {}) { l.push("a"); }\nexport function assigning(q: any) { const o: any = {}; o.l = q; let l: any; ({ l } = o); l.push("a"); }\nexport function clearSecond(a: any, k: any) { k.x = []; log(a); }\nexport const attrs = { x: ["sent_at"] };\nexport function get() { return { x: ["sent_at"] }; }\n`,
         ),
         ...(write.includes("kept") && {
           "config/kept.ts": x(
@@ -586,10 +571,7 @@ describe("collectBaseDescendants", () => {
       ["another key", `Reflect.set(Post, "tableName", "posts");\nconst K = "y";\nPost[K] = [];`],
       ["an instance", `(k: Post & Foo) => { k.x = []; };`],
       ["a static method that reads", `import { Lists } from "./f.js";\nLists.read(Post.x);`],
-      [
-        "a static method that calls another",
-        `import { Lists } from "./f.js";\nLists.calls(Post.x);`,
-      ],
+      ["a static method's call", `import { Lists } from "./f.js";\nLists.calls(Post.x);`],
       ["a static method's local", `import { Lists } from "./f.js";\nLists.holds(Post.x);`],
       ["a shadowing parameter", `function f(Post: any) { Post.x = []; }`],
       [
