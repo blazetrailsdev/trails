@@ -78,10 +78,23 @@ export function serializableHash(
       hashAset(
         result,
         assocName,
-        items.map((a) => rbFSend(a, "serializableHash", opts)),
+        (items as Serialization[]).map((a) => {
+          if (typeof a?.serializableHash !== "function") {
+            throw new NoMethodError(
+              `undefined method 'serializableHash' for an instance of ${a.constructor.name}`,
+            );
+          }
+          return a.serializableHash(opts);
+        }),
       );
     } else {
-      hashAset(result, assocName, rbFSend(records, "serializableHash", opts));
+      const record = records as Serialization;
+      if (typeof record.serializableHash !== "function") {
+        throw new NoMethodError(
+          `undefined method 'serializableHash' for an instance of ${record.constructor.name}`,
+        );
+      }
+      hashAset(result, assocName, record.serializableHash(opts));
     }
   });
 
@@ -137,7 +150,7 @@ export function readAttributeForSerialization(this: SerializationRecord, key: st
   }
   if (shadowed && !Object.hasOwn(this, key) && record._attributes?.isKey?.(key)) {
     const { owner } = rbModInstanceMethod(this.constructor as never, key);
-    const ancestors = rbModAncestors(this.constructor as never);
+    const ancestors = rbModAncestors(this.constructor);
     const generated = ancestors
       .filter((klass) => Object.hasOwn(klass, "_generatedAttributeMethods"))
       .map((klass) => (klass as { _generatedAttributeMethods: object })._generatedAttributeMethods)
