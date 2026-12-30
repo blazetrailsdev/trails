@@ -394,7 +394,10 @@ describe("collectBaseDescendants", () => {
       ],
       ["a shared list", `User.${list} = Post.${list};\nUser.${list}.push("sent_at");`],
       ["a union", `export function f(k: typeof Post | typeof User) { k.${list} = []; }`],
-      ["one cast", `(Post as typeof ApplicationRecord).${list} = [];`],
+      [
+        "one cast",
+        `import { ApplicationRecord } from "../../app/models/application-record.js";\n(Post as typeof ApplicationRecord).${list} = [];`,
+      ],
       [
         "one of two loops",
         `for (const m of [Post]) m.${list} = [];\nfor (const m of [User]) log(m);`,
