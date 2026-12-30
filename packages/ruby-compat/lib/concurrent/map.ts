@@ -35,8 +35,7 @@ export const Concurrent = { name: "Concurrent" } as {
   globalIoExecutor: () => CachedThreadPool;
 };
 
-/** @perf 1.9x — PERMANENT */
-const ABSENT = Symbol("absent");
+const NULL = Object.freeze({});
 
 /**
  * concurrent-ruby's `Concurrent::Map` (not vendored): on MRI, `MriMapBackend`
@@ -100,9 +99,9 @@ export class Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   fetchOrStore(key: K, defaultValue: V | Block<V>): V {
-    const stored = this.backend.fetch(key, ABSENT);
-    if (stored !== ABSENT) {
-      return stored as V;
+    const storedValue = this.backend.fetch(key, NULL);
+    if (storedValue !== NULL) {
+      return storedValue as V;
     } else {
       const value = rbBlockGivenP(defaultValue)
         ? (defaultValue as unknown as (key: K) => V)(key)
@@ -120,9 +119,9 @@ export class Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   computeIfAbsent(key: K, block: () => V): V {
-    const stored = this.backend.fetch(key, ABSENT);
-    if (stored !== ABSENT) {
-      return stored as V;
+    const storedValue = this.backend.fetch(key, NULL);
+    if (storedValue !== NULL) {
+      return storedValue as V;
     } else {
       const value = block();
       this.backend.set(key, value);
@@ -216,8 +215,9 @@ export class Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   computeIfPresent(key: K, block: (storedValue: V) => V | null): V | null {
-    if (!this.backend.has(key)) return null;
-    const newValue = block(this.backend.get(key)!);
+    const storedValue = this.backend.fetch(key, NULL);
+    if (storedValue === NULL) return null;
+    const newValue = block(storedValue as V);
     if (newValue == null) {
       this.backend.delete(key);
       return null;

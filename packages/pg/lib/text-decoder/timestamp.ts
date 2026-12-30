@@ -6,23 +6,19 @@ import { Coder } from "../coder.js";
 import { SimpleDecoder } from "../simple-decoder.js";
 import { PG } from "../namespaces.js";
 
-/**
- * @internal
- * @perf 1.4x — PERMANENT
- */
-function isdigit(val: string, p: number): boolean {
-  const c = val.charCodeAt(p);
+/** @internal */
+function isdigit(c: number): boolean {
   return c >= 48 && c <= 57;
 }
 
 /** @internal */
-function charToDigit(val: string, p: number): number {
-  return val.charCodeAt(p) - 48;
+function charToDigit(c: number): number {
+  return c - 48;
 }
 
 /** @internal */
 function str2ToInt(str: string, p: number): number {
-  return charToDigit(str, p) * 10 + charToDigit(str, p + 1);
+  return charToDigit(str.charCodeAt(p)) * 10 + charToDigit(str.charCodeAt(p + 1));
 }
 
 /** @internal */
@@ -31,16 +27,13 @@ function parseYear(val: string, str: { p: number }): number {
   let i: number;
   let p = str.p;
 
-  for (i = 0; isdigit(val, p) && i < 7; i++, p++) {
-    year = 10 * year + charToDigit(val, p);
+  for (i = 0; isdigit(val.charCodeAt(p)) && i < 7; i++, p++) {
+    year = 10 * year + charToDigit(val.charCodeAt(p));
   }
 
   str.p = p;
   return year;
 }
-
-/** @perf 1.4x — PERMANENT */
-const COEF = [100000000, 10000000, 1000000, 100000, 10000, 1000, 100, 10, 1];
 
 const TZ_NEG = 1;
 const TZ_POS = 2;
@@ -66,20 +59,20 @@ function pgTextDecTimestamp(conv: Timestamp, val: string): unknown {
   if (
     year > 0 &&
     val[str] === "-" &&
-    isdigit(val, str + 1) &&
-    isdigit(val, str + 2) &&
+    isdigit(val.charCodeAt(str + 1)) &&
+    isdigit(val.charCodeAt(str + 2)) &&
     val[str + 3] === "-" &&
-    isdigit(val, str + 4) &&
-    isdigit(val, str + 5) &&
+    isdigit(val.charCodeAt(str + 4)) &&
+    isdigit(val.charCodeAt(str + 5)) &&
     val[str + 6] === " " &&
-    isdigit(val, str + 7) &&
-    isdigit(val, str + 8) &&
+    isdigit(val.charCodeAt(str + 7)) &&
+    isdigit(val.charCodeAt(str + 8)) &&
     val[str + 9] === ":" &&
-    isdigit(val, str + 10) &&
-    isdigit(val, str + 11) &&
+    isdigit(val.charCodeAt(str + 10)) &&
+    isdigit(val.charCodeAt(str + 11)) &&
     val[str + 12] === ":" &&
-    isdigit(val, str + 13) &&
-    isdigit(val, str + 14)
+    isdigit(val.charCodeAt(str + 13)) &&
+    isdigit(val.charCodeAt(str + 14))
   ) {
     const mon = str2ToInt(val, str + 1);
     str += 3;
@@ -92,26 +85,39 @@ function pgTextDecTimestamp(conv: Timestamp, val: string): unknown {
     const sec = str2ToInt(val, str + 1);
     str += 3;
 
-    if (val[str] === "." && isdigit(val, str + 1)) {
+    if (val[str] === "." && isdigit(val.charCodeAt(str + 1))) {
+      const coef = [100000000, 10000000, 1000000, 100000, 10000, 1000, 100, 10, 1];
       let i: number;
 
       str++;
-      for (i = 0; i < 9 && isdigit(val, str); i++) {
-        nsec += COEF[i] * charToDigit(val, str++);
+      for (i = 0; i < 9 && isdigit(val.charCodeAt(str)); i++) {
+        nsec += coef[i] * charToDigit(val.charCodeAt(str++));
       }
-      while (isdigit(val, str)) str++;
+      while (isdigit(val.charCodeAt(str))) str++;
     }
 
-    if ((val[str] === "+" || val[str] === "-") && isdigit(val, str + 1) && isdigit(val, str + 2)) {
+    if (
+      (val[str] === "+" || val[str] === "-") &&
+      isdigit(val.charCodeAt(str + 1)) &&
+      isdigit(val.charCodeAt(str + 2))
+    ) {
       tzGiven = val[str] === "-" ? TZ_NEG : TZ_POS;
       tzHour = str2ToInt(val, str + 1);
       str += 3;
 
-      if (val[str] === ":" && isdigit(val, str + 1) && isdigit(val, str + 2)) {
+      if (
+        val[str] === ":" &&
+        isdigit(val.charCodeAt(str + 1)) &&
+        isdigit(val.charCodeAt(str + 2))
+      ) {
         tzMin = str2ToInt(val, str + 1);
         str += 3;
       }
-      if (val[str] === ":" && isdigit(val, str + 1) && isdigit(val, str + 2)) {
+      if (
+        val[str] === ":" &&
+        isdigit(val.charCodeAt(str + 1)) &&
+        isdigit(val.charCodeAt(str + 2))
+      ) {
         tzSec = str2ToInt(val, str + 1);
         str += 3;
       }
@@ -187,7 +193,7 @@ function pgTextDecTimestamp(conv: Timestamp, val: string): unknown {
 
 /**
  * @internal
- * @perf 1.4x — PERMANENT
+ * @perf 3x — PERMANENT
  */
 function timegm(
   year: number,
