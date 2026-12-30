@@ -1,4 +1,5 @@
 import type { ConfiguredJob } from "./configured-job.js";
+import type { Execution } from "./execution.js";
 import { I18n, safeConstantize, seconds, zone } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
@@ -43,10 +44,13 @@ export class ClassMethods {
     return job;
   }
 
-  static set<T>(this: { prototype: T }, options: SetOptions = {}): ConfiguredJob<T> {
+  static set<T extends Pick<Execution, "perform">>(
+    this: { prototype: T },
+    options: SetOptions = {},
+  ): ConfiguredJob<T> {
     return new (
       ActiveJob as unknown as {
-        ConfiguredJob: new (jobClass: unknown, options: SetOptions) => ConfiguredJob<T>;
+        ConfiguredJob: new (jobClass: { prototype: T }, options: SetOptions) => ConfiguredJob<T>;
       }
     ).ConfiguredJob(this, options);
   }

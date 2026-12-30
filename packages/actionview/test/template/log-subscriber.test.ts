@@ -73,7 +73,7 @@ class AVLogSubscriberTest extends TestCase {
   }
 
   setLogger(logger: MockLogger | null): void {
-    Base.logger = logger;
+    Base.logger = logger as never;
   }
 
   setCacheController(): void {

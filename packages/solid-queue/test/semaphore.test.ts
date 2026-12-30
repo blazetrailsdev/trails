@@ -83,6 +83,7 @@ describe("SolidQueue::SemaphoreTest", () => {
       "Only MySQL reads a deleted row from the transaction's snapshot",
     );
 
+    // @ts-expect-error perform requires a name
     await NonOverlappingUpdateResultJob.performLater(result);
     const expired = await Semaphore.sole();
 
@@ -108,6 +109,7 @@ describe("SolidQueue::SemaphoreTest", () => {
   it("wait acquires a row lock that blocks concurrent signal", async (ctx) => {
     await skipOnSqlite(ctx);
 
+    // @ts-expect-error perform requires a name
     await NonOverlappingUpdateResultJob.performLater(result);
     const concurrencyKey = ((await Job.last()) as Job).concurrency_key;
     expect((await Semaphore.findBy({ key: concurrencyKey }))!.value).toBe(0);
@@ -143,6 +145,7 @@ describe("SolidQueue::SemaphoreTest", () => {
   it("blocked execution created during enqueue is visible to release_one after signal", async (ctx) => {
     await skipOnSqlite(ctx);
 
+    // @ts-expect-error perform requires a name
     await NonOverlappingUpdateResultJob.performLater(result);
     const jobA = (await Job.last()) as Job;
     const concurrencyKey = jobA.concurrency_key;

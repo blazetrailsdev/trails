@@ -18,7 +18,7 @@ export interface UtilsHost {
 
 /** @internal */
 export function logger(): Logger | BroadcastLogger | null {
-  return Base.logger as Logger | BroadcastLogger | null;
+  return Base.logger;
 }
 
 /** @internal */

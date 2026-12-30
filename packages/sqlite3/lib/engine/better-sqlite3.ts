@@ -95,6 +95,8 @@ interface Pool {
   current: boolean;
   versionStmt: BetterSqlite3.Statement | null;
   attached: boolean | null;
+  open: boolean | null;
+  totalChanges: number | null;
 }
 
 /** @perf 5x — PERMANENT */
@@ -273,7 +275,7 @@ function prepareStatement(
   sql: string,
   pool: Pool,
   finalize: () => void,
-  locked: <T>(run: () => T, lock: LockKind) => T,
+  locked: <T>(run: () => T, lock: LockKind, open?: boolean) => T,
 ): EngineStatement {
   const entry = poolTake(pool, sql) ?? prepared(raw, pool, sql);
   const { stmt, reader, lock, bindNames, names, numbered } = entry;
@@ -318,24 +320,28 @@ function prepareStatement(
     }
   };
   const stepped = <T>(run: () => T): T => {
-    const open = raw.inTransaction;
+    const open = pool.open ?? raw.inTransaction;
     let committed = false;
     try {
-      const result = locked(run, lock);
+      const result = locked(run, lock, open);
       committed = /^(?:commit|end|release)$/.test(entry.verb);
       return result;
     } catch (e) {
+      pool.open = null;
       pool.current = false;
       entry.generation = -1;
       throw e;
     } finally {
-      if (open && !committed && !raw.inTransaction) poolClear(pool);
+      if (open && !committed && !(pool.open ?? raw.inTransaction)) poolClear(pool);
     }
   };
   return {
     close: () => {
       if (closed) return;
-      rows?.return?.();
+      if (rows !== null && !done) {
+        rows.return?.();
+        pool.totalChanges = null;
+      }
       closed = true;
       if (entry.verified || entry.source === "text") columns();
       poolGive(pool, sql, entry);
@@ -354,7 +360,10 @@ function prepareStatement(
       named[name] = bindValue(value);
     },
     resetBang() {
-      rows?.return?.();
+      if (rows !== null && !done) {
+        rows.return?.();
+        pool.totalChanges = null;
+      }
       rows = null;
       done = false;
     },
@@ -425,17 +434,25 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
     current: false,
     versionStmt: null,
     attached: null,
+    open: null,
+    totalChanges: null,
   };
-  const locked = <T>(run: () => T, lock: LockKind): T => {
-    if (!raw.inTransaction) held = null;
+  /** @perf 400ns — PERMANENT */
+  const locked = <T>(run: () => T, lock: LockKind, open = pool.open ?? raw.inTransaction): T => {
+    pool.totalChanges = null;
+    pool.open = null;
+    if (!open) held = null;
     const result = run();
-    if (!raw.inTransaction) held = null;
+    if (!(pool.open = raw.inTransaction)) held = null;
     else if (lock === "write" || held === null) held = lock ?? held;
     return result;
   };
   const finalize = () => {
     liveStatements -= 1;
-    if (zombie && liveStatements === 0) raw.close();
+    if (zombie && liveStatements === 0) {
+      raw.close();
+      pool.totalChanges = null;
+    }
   };
   let changesStmt: ReturnType<typeof raw.prepare> | null = null;
   let totalChangesStmt: ReturnType<typeof raw.prepare> | null = null;
@@ -445,12 +462,16 @@ export const engine: SyncEngineOpenV2 = Object.assign((file: string, mode: numbe
     isClosed: () => zombie || !raw.open,
     isDiscarded: () => false,
     close: () => {
-      if (liveStatements === 0) raw.close();
-      else zombie = true;
+      if (liveStatements === 0) {
+        raw.close();
+        pool.totalChanges = null;
+      } else zombie = true;
     },
     changes: () => (changesStmt ??= raw.prepare("SELECT changes()").pluck(true)).get() as number,
     totalChanges: () =>
-      (totalChangesStmt ??= raw.prepare("SELECT total_changes()").pluck(true)).get() as number,
+      (pool.totalChanges ??= (totalChangesStmt ??= raw
+        .prepare("SELECT total_changes()")
+        .pluck(true)).get() as number),
     disableQuirkMode: () => {},
     loadExtensionInternal: (file) => void raw.loadExtension(file),
     enableLoadExtension: () => {},

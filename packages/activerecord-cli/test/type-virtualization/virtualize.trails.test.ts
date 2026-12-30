@@ -690,11 +690,13 @@ describe("virtualize — deltas", () => {
     ["a const passed to concat", 'const C = "published_at";', "static x = [].concat(C);"],
     ["a const by own names", 'const C = "published_at";', "static { this.x = [C, ...this.x]; }"],
     ["a const read in a loop", `${P}for (const n of L) L.at(0);`, "static x = L;"],
+    ["a const spelled twice", `${P}function f(L) { L.push("a"); }`, "static x = L;"],
     ["a const only read", `${P}if (L.length > 0) log(L[0]);`, "static x = L;"],
     ["the parent's list", "const L = Base.x;", 'static x = [...L, "published_at"];'],
     ["a list only read", "", 'static x = ["published_at"];\n}\nif (on && Post.x) log(Post.x);\n{'],
     ["a held list", "", 'static x = ["published_at"];\n}\nconst l = Post.x;\nf(l);\na.pop();\n{'],
     ["an Object.assign", "", 'static { Object.assign(this, { x: ["published_at"] }); }'],
+    ["a later key", "", 'static { Object.assign(this, { ...more, x: ["published_at"] }); }'],
     ["a later Object.assign", "", '}\nObject.assign(Post, { x: ["published_at"] });\n{'],
   ])("skipTimeZoneConversionForAttributes resolves %s", (_, before, member) => {
     expect(skipping(before, member)).toEqual([TWZ, TIME, TWZ]);
@@ -704,7 +706,6 @@ describe("virtualize — deltas", () => {
     ["a const changed in place", 'const L = ["a"];\nL.push("b");', "static x = L;"],
     ["a const changed by index", 'const L = ["a"];\nL[0] = "b";', "static x = L;"],
     ["a const passed on", 'const L = ["a"];\nextend(L);', "static x = L;"],
-    ["a const spelled twice", 'const L = ["a"];\nfunction f(L) {}', "static x = L;"],
     ["a const behind ??", 'const L = ["a"];\nconst m = L ?? [];\nm.push("b");', "static x = L;"],
     ["a const returned", 'const L = ["a"];\nconst g = () => L;\ng().push("b");', "static x = L;"],
     ["a const passed in an object", 'const L = ["a"];\nnew Foo({ L });', "static x = L;"],

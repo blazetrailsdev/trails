@@ -115,6 +115,24 @@ describe("default_scope_override", () => {
     expect(Inheriting.isScopeAttributes()).toBe(true);
   });
 
+  it("sees a default_scope defined on the model or its superclass after the first read", () => {
+    class Plain extends Post {}
+    class Inheriting extends Plain {}
+    expect(Plain.isScopeAttributes()).toBe(false);
+    expect(Inheriting.isScopeAttributes()).toBe(false);
+
+    Object.defineProperty(Plain, "defaultScope", {
+      value: () => Post.all(),
+      configurable: true,
+    });
+    expect(Plain.isScopeAttributes()).toBe(true);
+    expect(Inheriting.isScopeAttributes()).toBe(true);
+
+    delete (Plain as { defaultScope?: unknown }).defaultScope;
+    expect(Plain.isScopeAttributes()).toBe(false);
+    expect(Inheriting.isScopeAttributes()).toBe(false);
+  });
+
   it("is false for a model that only inherits the mixed-in default_scope", () => {
     Default.buildDefaultScope.call(DeveloperOrderedBySalary);
 

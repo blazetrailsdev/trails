@@ -146,6 +146,10 @@ class Archive extends UiAction {
   }
 }
 
+class StoryDep extends Base {
+  declare readonly _schemaColumns?: "id" | "story_id" | (string & {});
+}
+
 class Notice extends Base {
   static newestFirst(): Relation<Notice> {
     return this.order({ id: "desc" });
@@ -590,6 +594,15 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(e.duration).toEqualTypeOf<
       import("@blazetrails/activesupport").TimeWithZone | import("@blazetrails/date").Time
     >();
+  });
+
+  it("order takes SQLite's rowid, which no schema lists, and refuses a misspelled column", () => {
+    expectTypeOf(StoryDep.all().order({ rowid: "asc" })).toEqualTypeOf<Relation<StoryDep>>();
+    expectTypeOf(StoryDep.order({ rowid: "desc", id: "asc" })).toEqualTypeOf<Relation<StoryDep>>();
+    // @ts-expect-error misspelled
+    void StoryDep.all().order({ storyid: "asc" });
+    // @ts-expect-error misspelled
+    void StoryDep.order({ row_id: "asc" });
   });
 });
 

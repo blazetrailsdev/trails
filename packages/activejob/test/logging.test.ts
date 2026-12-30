@@ -172,6 +172,7 @@ describe("LoggingTest", () => {
     await assertNotificationsCount(/enqueue.*\.active_job/, 1, async () => {
       await assertNotification("enqueue.active_job", async () => {
         await assertRaises([AbortBeforeEnqueueJob.MyError], {}, () =>
+          // @ts-expect-error perform takes no arguments
           AbortBeforeEnqueueJob.performLater(":raise"),
         );
       });

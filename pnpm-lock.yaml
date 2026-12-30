@@ -2593,6 +2593,9 @@ importers:
       '@blazetrails/activesupport':
         specifier: workspace:*
         version: link:../activesupport
+      '@blazetrails/arel':
+        specifier: workspace:*
+        version: link:../arel
       '@blazetrails/dalli':
         specifier: workspace:*
         version: link:../dalli
