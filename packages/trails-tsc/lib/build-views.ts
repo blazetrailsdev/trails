@@ -73,30 +73,31 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
     root != null &&
     (await exists(`${root}`)) &&
     (await fs.realpath(cwd)) === (await fs.realpath(`${root}`));
+  const named = (error: unknown): never => {
+    if (error instanceof ReferenceError) {
+      const [, module] =
+        /(?:\(|at |file:\/\/)(\/[^\s()?]+?)(?:\?[^\s():]*)?:\d+:\d+/u.exec(error.stack ?? "") ?? [];
+      if (module) error.message = `${path.relative(cwd, module)}: ${error.message}`;
+    }
+    throw error;
+  };
   for (const ext of isLoaded ? [] : ["ts", "js"]) {
     const application = path.join(cwd, `config/application.${ext}`);
     if (await exists(application)) {
-      await import(getPath().pathToFileURL!(application).href).catch((error: unknown) => {
-        if (error instanceof ReferenceError) {
-          const [, module = application] =
-            /(?:\(|at |file:\/\/)(\/[^\s()?]+?)(?:\?[^\s():]*)?:\d+:\d+/u.exec(error.stack ?? "") ??
-            [];
-          error.message = `${path.relative(cwd, module)}: ${error.message}`;
-        }
-        throw error;
-      });
+      await import(getPath().pathToFileURL!(application).href).catch(named);
       break;
     }
   }
   const application = TopLevel.Trails?.application;
-  if (application && !application.isInitialized()) await initializeForBuild(application);
+  if (application && !application.isInitialized())
+    await initializeForBuild(application).catch(named);
   if (application?.isInitialized()) {
     await application.reloadRoutesUnlessLoaded();
   } else if (application) {
     for (const ext of ["ts", "js"]) {
       const routes = path.join(cwd, `config/routes.${ext}`);
       if (await exists(routes)) {
-        await rbFLoad(routes);
+        await rbFLoad(routes).catch(named);
         break;
       }
     }
@@ -784,14 +785,22 @@ function bindCheckedTypes(
   };
   const passesTemplateLocals = (first: ts.Expression, second?: ts.Expression): boolean => {
     const type = checker.getTypeAtLocation(first);
+    if ((type.flags & ts.TypeFlags.Any) !== 0) return true;
     const options = checker.isTypeAssignableTo(type, checker.getStringType()) ? second : first;
     if (options === undefined) return false;
-    return objectTypes(checker.getTypeAtLocation(options)).some(
-      (each) =>
+    return objectTypes(checker.getTypeAtLocation(options)).some((each) => {
+      if (
+        ((each.getProperty("partial")?.flags ?? ts.SymbolFlags.Optional) &
+          ts.SymbolFlags.Optional) ===
+        0
+      )
+        return false;
+      return (
         (each.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 ||
         each.getStringIndexType() !== undefined ||
-        checker.getPropertyOfType(each, "locals") !== undefined,
-    );
+        each.getProperty("locals") !== undefined
+      );
+    });
   };
   const renderedBy = new Map<ViewShim, Set<Controller>>();
   const renderedIn = new Map<ViewShim, Set<ViewShim>>();
@@ -1008,7 +1017,9 @@ function bindCheckedTypes(
     }
     const fields = [...merged].map(([name, types]) => {
       const everywhere = rendering.every((c) => members.get(c)?.has(name));
-      return `${JSON.stringify(name)}: ${[...types, ...(everywhere ? [] : ["undefined"])].join(" | ")}`;
+      const key = JSON.stringify(name);
+      const helper = `(View extends { ${key}: infer H } ? H : undefined)`;
+      return `${key}: ${[...types, ...(everywhere ? [] : [helper])].join(" | ")}`;
     });
     view.assigns = fields.length > 0 ? `{ ${fields.join("; ")} }` : "{}";
   }

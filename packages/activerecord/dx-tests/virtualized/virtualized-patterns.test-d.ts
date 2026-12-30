@@ -211,6 +211,8 @@ abstract class AbstractCompany extends Base {
 }
 
 class Company extends AbstractCompany {
+  private static firms = 0;
+
   static {
     this.attribute("name", "string");
     this.belongsTo("firm");
@@ -223,6 +225,8 @@ class Company extends AbstractCompany {
     this.enum("status", { active: 0, suspended: 1 });
   }
 }
+
+abstract class SpecialCo extends Company {}
 
 class Firm extends Company {
   static {
@@ -498,6 +502,7 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     const record: AbstractCompany = new Company();
     expectTypeOf(record.constructor.sequence).toEqualTypeOf<string>();
     expectTypeOf(new record.constructor()).toEqualTypeOf<AbstractCompany>();
+    expectTypeOf(SpecialCo.ordered()).toEqualTypeOf<Relation<SpecialCo>>();
     // @ts-expect-error an abstract class builds no record
     void new AbstractCompany();
   });

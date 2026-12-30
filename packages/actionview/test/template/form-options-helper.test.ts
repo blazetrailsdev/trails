@@ -9,7 +9,6 @@ import { Errors } from "@blazetrails/activemodel";
 
 import { Base } from "../../lib/base.js";
 import { FormBuilder } from "../../lib/helpers/form-helper.js";
-import type { FormOptionsHelper } from "../../lib/helpers/form-options-helper.js";
 import { LookupContext } from "../../lib/lookup-context.js";
 import type { TextHelperHost } from "../../lib/helpers/text-helper.js";
 import { assertDomEqual } from "../../lib/rails-dom-testing/assertions/dom-assertions.js";
@@ -58,7 +57,7 @@ class FakeZone {
   }
 }
 
-type View = Omit<Base, keyof typeof FormOptionsHelper> & TextHelperHost & Record<string, any>;
+type View = Base & TextHelperHost & Record<string, any>;
 
 describe("FormOptionsHelperTest", () => {
   let view: View;
@@ -85,8 +84,9 @@ describe("FormOptionsHelperTest", () => {
     view = new (Base.withEmptyTemplateCache())(new LookupContext(null, {}, []), {}, null) as View;
   });
 
-  const optionsForSelect = (...args: unknown[]) => view.optionsForSelect(...args);
-  const select = (...args: unknown[]) => view.select(...args);
+  const optionsForSelect = (...args: Parameters<View["optionsForSelect"]>) =>
+    view.optionsForSelect(...args);
+  const select = (...args: Parameters<View["select"]>) => view.select(...args);
   const dummyPosts = () => [
     new Post("<Abe> went home", "<Abe>", "To a little house", "shh!"),
     new Post("Babe went home", "Babe", "To a little house", "shh!"),
@@ -840,11 +840,14 @@ describe("FormOptionsHelperTest", () => {
     );
   });
 
-  const optionsFromCollectionForSelect = (...args: unknown[]) =>
-    view.optionsFromCollectionForSelect(...args);
-  const optionGroupsFromCollectionForSelect = (...args: unknown[]) =>
-    view.optionGroupsFromCollectionForSelect(...args);
-  const groupedOptionsForSelect = (...args: unknown[]) => view.groupedOptionsForSelect(...args);
+  const optionsFromCollectionForSelect = (
+    ...args: Parameters<View["optionsFromCollectionForSelect"]>
+  ) => view.optionsFromCollectionForSelect(...args);
+  const optionGroupsFromCollectionForSelect = (
+    ...args: Parameters<View["optionGroupsFromCollectionForSelect"]>
+  ) => view.optionGroupsFromCollectionForSelect(...args);
+  const groupedOptionsForSelect = (...args: Parameters<View["groupedOptionsForSelect"]>) =>
+    view.groupedOptionsForSelect(...args);
   const abeBabeCabe = (abe: string, babe: string, cabe: string) =>
     `<option value="&lt;Abe&gt;"${abe}>&lt;Abe&gt; went home</option>\n<option value="Babe"${babe}>Babe went home</option>\n<option value="Cabe"${cabe}>Cabe went home</option>`;
   const SEL = ' selected="selected"';

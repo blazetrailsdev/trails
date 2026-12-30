@@ -38,7 +38,7 @@ import type { RenderOptions } from "./renderer/abstract-renderer.js";
 import { Renderer } from "./renderer/renderer.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { excBacktraceLocations } from "@blazetrails/ruby-compat/backtrace-location";
-import { include, type Included, isModuleIncluded } from "@blazetrails/ruby-compat/include";
+import { include, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbDeclareIvar, rbObjIvarSet, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Resolver } from "./template/resolver.js";
@@ -83,8 +83,8 @@ type HelperMethods = {
   ]: (typeof HelperExports)[K];
 };
 
-type HelperModules = Included<typeof DateHelper> &
-  Included<typeof FormOptionsHelper> &
+type HelperModules = typeof DateHelper &
+  typeof FormOptionsHelper &
   Pick<typeof TranslationHelper, "translate" | "t" | "localize" | "l">;
 
 interface TseUtilMethods {

@@ -75,6 +75,16 @@ describe("buildViews initializers", () => {
     expect(activeRecord.warmSchemaCache).toBe(false);
   });
 
+  it("names the initializer that reads a browser-only global", async () => {
+    const cwd = scratchApp();
+    fs.writeFileSync(path.join(cwd, "config/initializers/hub-database.js"), "location.host;\n");
+    seats.Trails = { application: application(cwd, false).app };
+    global.TrailsTscBase = class {};
+    await expect(buildViews({ cwd })).rejects.toThrow(
+      "config/initializers/hub-database.js: location is not defined",
+    );
+  });
+
   it("loads config/initializers after the engine initializers by initializing the application", async () => {
     const cwd = scratchApp();
     global.TrailsTscBase = class {};

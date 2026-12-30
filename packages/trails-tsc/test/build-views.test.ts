@@ -1176,6 +1176,7 @@ describe("runCli", () => {
     "this.render({ ...(action ? { action } : {}), locals: { foo: 1 } });",
     "const options: object = { action, locals: { foo: 1 } }; this.render(options as { locals: object });",
     "this.render(action, { locals: { foo: 1 } });",
+    "const options: any = { action }; this.render(options);",
   ])("keeps the any fallback for a template a controller render may feed: %s", async (render) => {
     const cwd = mkScratch();
     write(
@@ -1203,7 +1204,7 @@ describe("runCli", () => {
       [
         "export class PostsController {",
         "  render(..._args: unknown[]): void {}",
-        "  show(): void { this.render({ ...{ plain: 'x' }, status: 404 }); }",
+        "  show(): void { this.render({ ...{ plain: 'x' }, status: 404 }); this.render({ partial: `posts/${this}`, locals: { foo: 1 } }); }",
         "}",
       ].join("\n"),
     );
@@ -1369,7 +1370,9 @@ describe("runCli", () => {
     await buildViews({ cwd });
     const read = (rel: string): string =>
       fs.readFileSync(path.join(cwd, ".trails/views", `${rel}.ts`), "utf8");
-    expect(read("layouts/application.html.tse")).toContain('{ "items": string[] | undefined }');
+    expect(read("layouts/application.html.tse")).toContain(
+      '"items": string[] | (View extends { "items": infer H } ? H : undefined)',
+    );
     expect(read("layouts/posts.html.tse")).toContain('{ "items": number[] }');
     expect(read("layouts/admin/posts.html.tse")).toContain('{ "items": boolean[] }');
     expect(read("layouts/story-pages.html.tse")).toContain('{ "items": Date[] }');

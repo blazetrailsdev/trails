@@ -13,7 +13,15 @@ const FILES: Record<string, string> = {
     "  show(): void {}",
     "}",
   ].join("\n"),
-  "app/views/tags/show.html.tse": "<%= tag.name %><%= this.tag.name %><%= tag.nope %>",
+  "app/controllers/posts-controller.ts": "export class PostsController {}",
+  "app/helpers/tags-helper.ts": [
+    'import type { Base } from "@blazetrails/actionview";',
+    "export const TagsHelper = { shout(this: Base, s: string): string { return s; } };",
+  ].join("\n"),
+  "app/views/layouts/application.html.tse":
+    '<% if (typeof tag === "function") { %><%= tag("meta") %><% } %><%= tag.nope %>',
+  "app/views/tags/show.html.tse":
+    '<%= tag.name %><%= this.tag.name %><%= this.shout("a") %><%= tag.nope %>',
   "app/views/tags/_tag.html.tse":
     '<%# locals: (tag:, wide: false) %><%! types: { tag: import("../../models/tag.ts").Tag; wide?: boolean } !%><%= tag.name %><%= tag.nope %>',
   "app/views/tags/index.html.tse": [
@@ -21,6 +29,9 @@ const FILES: Record<string, string> = {
     '<%= render({ partial: "tags/tag", collection: [1], locals: { wide: true } }) %>',
     '<%= render({ partial: "tags/tag", collection: [1], as: "tag" }) %>',
     '<%= render({ partial: "tags/tag", locals: { tag: { name: "a" } } }) %>',
+    "<% const maybe: number[] | undefined = undefined as any; %>",
+    '<%= render({ partial: "tags/tag", collection: maybe }) %>',
+    '<%= render({ partial: "tags/tag", collection: maybe as any }) %>',
     '<%= render({ partial: "tags/tag", collection: [1], locals: { wide: 1 } }) %>',
     '<%= render({ partial: "tags/tag", locals: { tag: 1 } }) %>',
   ].join("\n"),
@@ -75,6 +86,10 @@ describe("buildViews typing against actionview", () => {
 
   it("reads a controller's assign over the helper of its name", () => {
     expect(reported("show")).toEqual(["show: Property 'nope' does not exist on type 'Tag'."]);
+  });
+
+  it("keeps the helper in a layout shared with a controller that has no such assign", () => {
+    expect(reported("application")).toEqual([expect.stringContaining("'nope' does not exist")]);
   });
 
   it("types a partial's locals from an app model its types block imports", () => {

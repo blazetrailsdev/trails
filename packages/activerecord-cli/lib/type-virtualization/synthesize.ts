@@ -205,7 +205,7 @@ export function synthesizeDeclares(
     }
   }
   if (!info.existingMembers.has("constructor")) {
-    const type = constructorType(info);
+    const type = constructorType(info, opts.superName);
     if (mergeAttributeInterface) interfaceLines.push(`${INDENT}constructor: ${type};`);
     else out.push(`${INDENT}declare ["constructor"]: ${type};`);
   }
@@ -237,12 +237,12 @@ export function synthesizeDeclares(
   return { classLines: out, interfaceLines, heritage, relationScopeLines, classMethodLines };
 }
 
-function constructorType(info: ClassInfo): string {
+function constructorType(info: ClassInfo, superName = AR_BASE): string {
   const isAbstract = info.classDecl.modifiers?.some(
     (m) => m.kind === ts.SyntaxKind.AbstractKeyword,
   );
   if (!isAbstract) return `typeof ${info.name}`;
-  return `(new (attributes?: any, block?: any) => ${info.name}) & Omit<typeof ${info.name}, never> & typeof ${AR_BASE}`;
+  return `(new (attributes?: any, block?: any) => ${info.name}) & Omit<typeof ${info.name}, never> & ${superName}["constructor"]`;
 }
 
 interface DeclaredStateMachine extends StateMachineCall {

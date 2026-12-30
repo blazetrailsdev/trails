@@ -271,7 +271,7 @@ function buildPreamble(
     "  yield(section?: string): SafeString;",
     "  contentFor(name: string, callback: () => unknown): Promise<SafeString | null>;",
     "  render<O extends object = {}>(options?: O extends { partial: unknown } ? never : O, locals?: Record<string, unknown> | (() => unknown), block?: () => unknown): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
-    "  render<P extends string, A extends string = DeriveLocalName<P>, C = undefined>(options: { partial: P; collection?: C; as?: A; cached?: unknown } & ([C] extends [undefined] ? Exclude<RenderOptions<P, A>, { collection: unknown }> : Extract<RenderOptions<P, A>, { collection: unknown }>)): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
+    "  render<P extends string, A extends string = DeriveLocalName<P>, C = undefined>(options: { partial: P; collection?: C; as?: A; cached?: unknown } & ([C] extends [undefined] ? unknown extends C ? Extract<RenderOptions<P, A>, { collection: unknown }> : Exclude<RenderOptions<P, A>, { collection: unknown }> : Extract<RenderOptions<P, A>, { collection: unknown }>)): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
     "  render<P extends string>(options: P, ...rest: P extends keyof TemplateRegistry ? {} extends TemplateLocals<TemplateRegistry[P]> ? [locals?: TemplateLocals<TemplateRegistry[P]>, block?: () => unknown] : [locals: TemplateLocals<TemplateRegistry[P]>, block?: () => unknown] : [locals?: Record<string, unknown>, block?: () => unknown]): SafeString | string | Uint8Array | null | Promise<SafeString | string | Uint8Array | null>;",
     "  [key: string]: unknown;",
     "}",
@@ -481,7 +481,7 @@ function scopeTypes(scope: TseScope, localsKnown: boolean): string[] {
   return [
     `type View = ${scope.view};`,
     `type Assigns = ${scope.assigns ?? "{}"};`,
-    "type Assigned = ([keyof Assigns & keyof View] extends [never] ? View : Omit<View, keyof Assigns>) & Assigns;",
+    "type Assigned = ([keyof Assigns & keyof View] extends [never] ? View : { [K in Exclude<keyof View, keyof Assigns>]: OmitThisParameter<View[K]> }) & Assigns;",
     `type ObjectLocals = ${scope.locals ?? "{}"};`,
     "type Bare<F, Seen = unknown> = unknown extends ThisParameterType<F>",
     "  ? F",
