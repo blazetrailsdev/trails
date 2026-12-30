@@ -586,6 +586,14 @@ export class Sub extends Lists {
         `import { Statics } from "./s.js";\nconst s = Statics.same(Post.x);\ns.push("a");`,
       ],
       ["a function's returned list", `import { same } from "./s.js";\nsame(Post.x).push("a");`],
+      [
+        "a static method taking a list as a callback",
+        `import { Statics } from "./s.js";\n[{ l: Post.x }].forEach(Statics.takes);`,
+      ],
+      [
+        "a loaded class's static method",
+        `const { Statics: S } = await import("./s.js");\nS.clear(Post);\nlog(User);`,
+      ],
       ["a hoisted var", `import { Statics } from "./s.js";\nStatics.hoists(Post.x);`],
       ["a parenthesized type", `(k: Class<(Post)>) => { k.x = []; };`],
       ["an intersection", `(k: Class<Post & Foo>) => { k.x = []; };`],

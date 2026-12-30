@@ -122,7 +122,7 @@ export function synthesizeDeclares(
       else out.push(`${INDENT}declare ${member}: ${signature.replace(/\): /, ") => ")};`);
     }
   };
-  const relationScopes = new Set(info.definedStaticMembers);
+  const relationScopes = new Set([...info.definedStaticMembers, ...info.declaredRelationScopes]);
   const generateRelationMethod = ({ declaredName, relationScope }: RenderedLine): void => {
     if (!relationScope || relationScopes.has(declaredName)) return;
     relationScopes.add(declaredName);

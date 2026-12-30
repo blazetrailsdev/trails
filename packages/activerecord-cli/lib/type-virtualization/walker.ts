@@ -181,6 +181,7 @@ export interface ClassInfo {
   existingMembers: Set<string>;
   existingStaticMembers: Set<string>;
   definedStaticMembers: Set<string>;
+  declaredRelationScopes: Set<string>;
   classMethods: Map<string, ts.MethodDeclaration[]>;
   existingMemberTypes: Map<string, string>;
   existingStateMachines: Map<string, WrittenStateMachine>;
@@ -250,6 +251,10 @@ function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly C
   const visit = (node: ts.Node): void => {
     if (ts.isInterfaceDeclaration(node)) {
       for (const info of out) {
+        for (const { name } of node.name.text === "RelationScopes"
+          ? (node.members as readonly Partial<ts.NamedMemberBase>[])
+          : [])
+          if (lastName(name) !== undefined) info.declaredRelationScopes.add(lastName(name)!);
         if (info.name !== node.name.text) continue;
         for (const clause of node.heritageClauses ?? []) {
           for (const node of stateMachineMethods(clause)) {
@@ -370,6 +375,7 @@ function buildClassInfo(
     existingMembers: new Set(),
     existingStaticMembers: new Set(),
     definedStaticMembers: new Set(),
+    declaredRelationScopes: new Set(),
     classMethods: new Map(),
     existingMemberTypes: new Map(),
     existingStateMachines: new Map(),

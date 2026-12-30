@@ -249,6 +249,8 @@ describe("virtualize — state machines", () => {
     expect(statics(declared).filter((n) => n === name)).toEqual([name]);
     expect(count(declared)).toBe(1);
     expect(count(text(`static ${name}() {}`))).toBe(0);
+    const scopes = `declare module "@blazetrails/activerecord" {\n  interface RelationScopes<T extends Base> { ${name}: ScopeOn<T, Vehicle>; }\n}\n`;
+    expect(count(virtualize(model(body) + scopes, "vehicle.ts").text)).toBe(0);
   });
 
   test("a reopen of a machine known only by its line adds no scope", () => {

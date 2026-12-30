@@ -328,10 +328,12 @@ function unitAt(node: ts.Node): Unit[] {
 function classNamed(expression: ts.Node, link: Link): ts.ClassDeclaration | undefined {
   const name = ts.isPropertyAccessExpression(expression) ? expression.name : expression;
   if (!ts.isIdentifier(name)) return undefined;
-  const target = isImported(name) ? link(name) : undefined;
-  if (target) return declarationsOf(target).find(ts.isClassDeclaration);
-  const cls = name === expression ? bindingOf(name)?.parent : undefined;
-  return cls && ts.isClassDeclaration(cls) ? cls : undefined;
+  const bound = name === expression ? bindingOf(name) : undefined;
+  if (bound && ts.isClassDeclaration(bound.parent)) return bound.parent;
+  const { propertyName = bound } = (bound?.parent ?? {}) as Partial<ts.BindingElement>;
+  const taken = (propertyName ?? name) as ts.Identifier;
+  const target = isImported(taken) ? link(taken) : undefined;
+  return target && declarationsOf(target).find(ts.isClassDeclaration);
 }
 
 function ancestorsOf(cls: ts.ClassDeclaration, link: Link): Set<ts.ClassDeclaration> {
@@ -364,12 +366,19 @@ function calledStatics(cls: ts.ClassDeclaration, name: ts.Node, link: Link): Set
   const call = (self: ts.ClassDeclaration, node: ts.Node, isSuper = false): void => {
     const access = wrapping(holderOf(node) ? node.parent : node).parent;
     if (!ts.isPropertyAccessExpression(access)) return;
-    const { parent: call } = wrapping(access);
-    if (!ts.isCallExpression(call) || unwrapped(call.expression) !== access) return;
+    const { parent: used } = wrapping(access);
+    const isBound =
+      ts.isPropertyAccessExpression(used) && /^(call|apply|bind)$/.test(used.name.text);
+    if (!isBound && !ts.isCallExpression(used)) return;
     const from = isSuper ? staticClass(node) : self;
     const classes = from ? [...ancestorsOf(from, link)].slice(+isSuper) : [];
     const method = staticNamed(classes, access.name.text);
-    if (!method || called.some((c) => c.method === method && c.self === self)) return;
+    if (
+      !method ||
+      !isFunction(method) ||
+      called.some((c) => c.method === method && c.self === self)
+    )
+      return;
     called.push({ method, self });
   };
   call(cls, name);
