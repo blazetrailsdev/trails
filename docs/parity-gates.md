@@ -588,12 +588,19 @@ declaration that only bumps it.
 ## Example apps typecheck (Build & Type Check's `Examples type check` step)
 
 The "Examples type check" step of the `Build & Type Check` CI job runs
-`pnpm typecheck` in every `examples/*` app whose `package.json` has a
-`typecheck` script, on any change under `packages/`, `examples/` or
-`scripts/guides-typecheck/` (`examples_affected`). An app is only an API consumer, so a type-only
-break in a package's published surface (an export, a declaration, a writer
-type) reds here before an app finds it. The apps it leaves out, each with its
-reason, are listed in the step's `SKIP` variable.
+`pnpm examples:typecheck`: `pnpm typecheck` in every `examples/*` app whose
+`package.json` has a `typecheck` script, then the guides and the playground. On a PR it
+runs when:
+
+- the diff touches the examples, the guides, the playground or the checker
+  (`examples_affected`); or
+- the public types of a package changed. `pnpm parity:types:unknown:ci` compares the emitted
+  declarations with the base's, without comments, `private` members and `@internal`
+  declarations (`changedTypes`, `packages/parity/lib/unknown-count.ts`).
+
+The nightly runs it after any change under `packages/`. An app is only an API consumer, so a
+type-only break in a package's published surface (an export, a declaration, a writer
+type) reds here before an app finds it.
 
 ## Bump ledger (`parity:api:pins:ledger`)
 

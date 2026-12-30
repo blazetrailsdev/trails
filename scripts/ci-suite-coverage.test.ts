@@ -272,7 +272,9 @@ function gateRegex(name: string): RegExp {
  *  step reuses the job's install and build instead of a job of its own.
  *  On a PR it fires on the step's own inputs only: examples/, the guides,
  *  the playground and the checker. A package-source change does not
- *  fire it; the nightly widens it to packages/ (EXAMPLES_DEPS_RE).
+ *  fire it; the nightly widens it to packages/ (EXAMPLES_DEPS_RE). The step
+ *  also runs, under the plan's `examples-on-types`, when the job's
+ *  parity:types:unknown:ci step finds a package's public types changed.
  *  chat_affected (CHAT_RE / CHAT_DEPS_RE) does the same for the chat jobs.
  *
  *  TSE_COMPILER_RE
@@ -1298,7 +1300,13 @@ describe("CI runs every tooling test suite", () => {
     const job = wf.jobs["build-and-typecheck"];
     const step = job.steps.find((s: { name?: string }) => s.name === "Examples type check");
     expect(step.if).toContain("['build-and-typecheck'].steps.examples");
+    expect(step.if).toContain(
+      "['build-and-typecheck'].steps['examples-on-types'] && steps.types.outputs.changed == 'true'",
+    );
     expect(step.run).toBe("pnpm examples:typecheck");
+    const types = job.steps.find((s: { id?: string }) => s.id === "types");
+    expect(types.run).toBe('pnpm parity:types:unknown:ci --types-changed "$GITHUB_OUTPUT"');
+    expect(job.steps.indexOf(types)).toBeLessThan(job.steps.indexOf(step));
     expect(wf.jobs["examples-typecheck"]).toBeUndefined();
     const examples = gateRegex("EXAMPLES_RE");
     for (const path of [

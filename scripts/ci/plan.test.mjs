@@ -15,6 +15,7 @@ import {
   laneClosure,
   planInput,
 } from "./plan.mjs";
+import { changedTypes } from "../../packages/parity/lib/unknown-count.ts";
 import { readManifests, sqlLanes } from "./sql-lanes.mjs";
 import ciYml from "../../.github/workflows/ci.yml?raw";
 
@@ -923,6 +924,31 @@ describe("example and website gates on a pull request", () => {
     expect(at(["packages/website/playground/main.ts"]).examples_affected).toBe("true");
     expect(at(["examples/chat/app/x.ts"]).chat_affected).toBe("true");
     expect(at(["examples/twitter-clone/app/x.ts"]).chat_affected).toBe("false");
+  });
+
+  /** Whether "Examples type check" runs, when the base's declarations are `was` and the PR's `now`. */
+  const typechecks = (files, was, now, event = "pull_request") => {
+    const { steps } = plan({ event, draft: true, changes: at(files, event) }).lanes[
+      "build-and-typecheck"
+    ];
+    const changed = changedTypes(new Map([["a.d.ts", was]]), new Map([["a.d.ts", now]]));
+    return steps.examples || (steps["examples-on-types"] && changed.length > 0);
+  };
+
+  it("a package change type-checks the examples only when it changes public types", () => {
+    const files = [
+      "packages/devise/test/app/views/devise.trails.test.ts",
+      "packages/libxml2-wasm/README.md",
+      "packages/libxml2-wasm/package.json",
+      "packages/nokogiri/lib/xml/node.ts",
+    ];
+    const was = "export declare class Node { text(): string; }";
+    const now = "export declare class Node { text(): string | null; }";
+    expect(typechecks(files, was, now)).toBe(true);
+    expect(typechecks(files, was, `/** The text. */ ${was}`)).toBe(false);
+    expect(typechecks(files, was, now, "push")).toBe(false);
+    expect(typechecks(["examples/chat/app/x.ts"], was, was)).toBe(true);
+    expect(typechecks(["packages/website/docs/x.ts"], was, now)).toBe(false);
   });
 
   it("the nightly widens them to the packages they depend on", () => {

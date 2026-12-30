@@ -21,6 +21,11 @@
  * parameter, on which nothing can be called. A callback whose value Ruby does
  * not know takes `unknown`, so this count has no receipt.
  *
+ * `--types-changed <file>` appends `changed=true` to the file when the public
+ * types of a package differ from the base ref's ({@link changedTypes}). CI runs
+ * the examples type check on it, so a package PR that breaks an example fails
+ * before it merges.
+ *
  * `--list` prints the count per package, highest share first, and gates nothing.
  *
  * Hard rules: no node:* imports, no process.*, async fs only, no third-party
@@ -636,6 +641,39 @@ export function neverCallbackExceedances(
   return rows;
 }
 
+/**
+ * One declaration file without what an app cannot use: comments, private
+ * members, and what is tagged `@internal`.
+ */
+function publicTypes(text: string, file: string): string {
+  const { transformed, dispose } = ts.transform(parse(text, file), [
+    (context) => (source) => {
+      const visit = (node: ts.Node): ts.Node | undefined => {
+        const isHidden =
+          (ts.isStatement(node) || ts.isClassElement(node) || ts.isTypeElement(node)) &&
+          (hasModifier(node, ts.SyntaxKind.PrivateKeyword) ||
+            ts.getJSDocTags(node).some((tag) => tag.tagName.text === "internal"));
+        return isHidden ? undefined : ts.visitEachChild(node, visit, context);
+      };
+      return ts.visitEachChild(source, visit, context);
+    },
+  ]);
+  const printed = ts.createPrinter({ removeComments: true }).printFile(transformed[0]);
+  dispose();
+  return printed;
+}
+
+/** The declaration files whose public types are not the same in `base` and `current`. */
+export function changedTypes(
+  base: ReadonlyMap<string, string>,
+  current: ReadonlyMap<string, string>,
+): string[] {
+  return [...new Set([...base.keys(), ...current.keys()])].sort().filter((file) => {
+    const [was, now] = [base.get(file) ?? "", current.get(file) ?? ""];
+    return was !== now && publicTypes(was, file) !== publicTypes(now, file);
+  });
+}
+
 function list(files: ReadonlyMap<string, string>): string {
   const packages = new Map<string, { members: number; unknown: number }>();
   for (const [file, text] of files) {
@@ -677,6 +715,12 @@ export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promis
   const inputs = await changedInputs(ref, cwd);
   if (inputs.length === 0) return `unknown-count gate: OK (nothing built differs from ${baseRef})`;
   const base = await declarationsAt(ref, packages, cwd);
+  const typesChanged = argv.indexOf("--types-changed");
+  if (typesChanged >= 0) {
+    const output = argv[typesChanged + 1];
+    if (output === undefined) throw new Error("usage: --types-changed <file>");
+    if (changedTypes(base, current).length > 0) await fs.appendFile(output, "changed=true\n");
+  }
   const renamed = await renamedFrom(ref, cwd);
   const never = neverCallbackExceedances(base, current, renamed);
   if (never.length > 0) {

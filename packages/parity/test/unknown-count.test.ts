@@ -5,6 +5,7 @@ import * as path from "path";
 import { promisify } from "util";
 import { describe, expect, it } from "vitest";
 import {
+  changedTypes,
   countUnknown,
   lockfileLost,
   neverCallbackExceedances,
@@ -278,6 +279,42 @@ describe("neverCallbackExceedances", () => {
     ]);
     const renamed = new Map([["dist/b.d.ts", "dist/a.d.ts"]]);
     expect(neverCallbackExceedances(planted, moved, renamed)).toEqual([]);
+  });
+});
+
+describe("changedTypes", () => {
+  const file = "packages/nokogiri/dist/xml/node.d.ts";
+  const node = (members: string, before = "") =>
+    new Map([[file, `${before}\nexport declare class Node {\n${members}\n}\n`]]);
+  const changed = (was: Map<string, string>, now: Map<string, string>) => changedTypes(was, now);
+
+  it("finds a public member whose type changed, as trails#12033's Node#content and #text did", () => {
+    const was = node("get content(): string;\ntext(): string;");
+    const now = node("get content(): string | null;\ntext(): string | null;");
+    expect(changed(was, now)).toEqual([file]);
+    expect(changed(was, was)).toEqual([]);
+  });
+
+  it("finds a member or a file that was added or removed", () => {
+    const [was, now] = [node("text(): string;"), node("text(): string;\nname(): string;")];
+    expect(changed(was, now)).toEqual([file]);
+    expect(changed(now, was)).toEqual([file]);
+    expect(changed(new Map(), now)).toEqual([file]);
+    expect(changed(now, new Map())).toEqual([file]);
+  });
+
+  it("ignores a comment, a private member and an @internal declaration", () => {
+    const was = node("text(): string;");
+    const now = node(
+      "/** The text. */\ntext(): string;\nprivate cache;\n/** @internal */\nread(): number;",
+      "/** @internal */\nexport declare function outputNode(node: Node): void;",
+    );
+    now.set(file, `${now.get(file)}//# sourceMappingURL=node.d.ts.map`);
+    expect(changed(was, now)).toEqual([]);
+  });
+
+  it("does not ignore a protected member", () => {
+    expect(changed(node(""), node("protected read(): string;"))).toEqual([file]);
   });
 });
 

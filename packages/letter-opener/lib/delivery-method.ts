@@ -40,9 +40,10 @@ export class DeliveryMethod {
 
   async deliverBang(mail: MailMessage): Promise<unknown> {
     this.validateMailBang(mail);
+    const now = Time.now().toF();
     const location = File.join(
       this.settings.location!,
-      `${trTrans(String(Time.now().toF()), ".", "_", false)}_${Digest.SHA1.hexdigest(mail.encoded()).slice(0, 7)}`,
+      `${trTrans(Number.isInteger(now) ? `${now}.0` : String(now), ".", "_", false)}_${Digest.SHA1.hexdigest(mail.encoded()).slice(0, 7)}`,
     );
 
     const messages = await Message.renderedMessages(mail, {

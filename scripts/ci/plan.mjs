@@ -71,7 +71,11 @@ export const TRAILS_TSC_RE = /^packages\/(trails-tsc|tsc-core)\//;
 export const TSE_COMPILER_RE = /^packages\/tse-compiler\//;
 export const UNIT_TESTS_RE =
   /^(\.github\/(dependabot|workflows\/(pages|upstream-drift))\.yml$|packages\/|examples\/[^/]+\/packages\/|scripts\/|parity\/|parity\.config\.ts$|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts)$|[^/]+\/bump-ledger\/))/;
-/** A PR's own example, guide and playground paths; the nightly adds their package dependencies. */
+/**
+ * A PR's own example, guide and playground paths; the nightly adds their package
+ * dependencies. A PR that changes a package's public types runs the step too: the
+ * `examples-on-types` step gate, with what `parity:types:unknown:ci` finds.
+ */
 export const EXAMPLES_RE =
   /^(examples\/|scripts\/(guides-typecheck\/|examples-typecheck\.sh$)|packages\/website\/(docs\/guides|playground)\/)/;
 export const EXAMPLES_DEPS_RE =
@@ -405,6 +409,7 @@ export const LANES = {
       typecheck: (c) => !c.docs && !c.is("website_only"),
       "dx-types": (c) => !c.docs && !c.is("website_only"),
       examples: (c) => examples(c),
+      "examples-on-types": (c) => c.pr && !examples(c) && !c.docs && !c.is("website_only"),
     },
   },
   lint: {
