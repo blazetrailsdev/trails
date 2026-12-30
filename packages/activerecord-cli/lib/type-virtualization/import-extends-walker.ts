@@ -1,4 +1,6 @@
 import type ts from "typescript-5";
+import * as ast from "./ts-ast.js";
+import { readSkipListWrites, SKIP_LIST } from "./walker.js";
 
 type Ref = readonly [specifier: string, name: string];
 type Parent = readonly [local: string, member?: string];
@@ -7,6 +9,7 @@ interface Module {
   imports: ReadonlyMap<string, Ref>;
   exports: ReadonlyMap<string, Ref | string>;
   stars: readonly string[];
+  skipListWrites: readonly (readonly [receiver: Parent, mutated: boolean])[];
 }
 const SCRIPT = /\.[cm]?tsx?$/u;
 
@@ -91,7 +94,17 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
     }
     visit(statement, true);
   }
-  return { classes, imports, exports, stars };
+  const skipListWrites = ast.withTypeScript(typescript, () => {
+    if (!text.includes(SKIP_LIST)) return [];
+    using retained = ast.tsParser().createSourceFile(fileName, text);
+    return readSkipListWrites(retained.sourceFile).flatMap(({ receiver, mutated }) => {
+      const name = receiver.getText();
+      if (!/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(name)) return [];
+      const [first, second] = name.split(".");
+      return [[second ? ([first, second] as const) : ([first] as const), mutated] as const];
+    });
+  });
+  return { classes, imports, exports, stars, skipListWrites };
 }
 
 function locate(
@@ -171,6 +184,7 @@ export interface ImportWalkerResult {
   defaultModels: Set<string>;
   modelFiles: Set<string>;
   mailerKeys: Set<string>;
+  skipListWrites: Map<string, boolean>;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -241,5 +255,13 @@ export function collectImportedBaseDescendants(
   for (const [key, parent] of byName) {
     if (ambiguous.has(parent)) superKeys.set(key, ACTIVE_RECORD_BASE);
   }
-  return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys };
+  const skipListWrites = new Map<string, boolean>();
+  for (const [p, { skipListWrites: writes }] of modules) {
+    for (const [receiver, mutated] of writes) {
+      const key = names.get(parentOf(p, receiver) ?? "");
+      if (key === undefined || key.startsWith(`${p}#`)) continue;
+      skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
+    }
+  }
+  return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys, skipListWrites };
 }

@@ -40,6 +40,7 @@ export interface ArModelsPluginOptions {
   tableNamePrefixes?: Readonly<Record<string, string>>;
   constantTable?: ConstantTableRows;
   urlHelpersIncluded?: UrlHelpersIncluded;
+  root?: string;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -79,6 +80,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     tableNamePrefixes,
     constantTable,
     urlHelpersIncluded,
+    root,
   } = opts;
   const files = new Set(modelFiles);
   if (modelFiles === undefined) for (const key of modelKeys) files.add(classKeyFile(key));
@@ -121,6 +123,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         { isModelClass },
         defaultModels,
         associationTargets,
+        { constantTable, root },
       );
       const result = virtualize(source, filePath, {
         isModelClass,

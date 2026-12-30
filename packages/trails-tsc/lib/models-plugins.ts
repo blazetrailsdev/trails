@@ -8,6 +8,8 @@ interface ModelsPluginModule {
     typescript: typeof ts,
     files: ReadonlyMap<string, string>,
     schema?: { path: string; text: string },
+    caches?: undefined,
+    inputs?: { root?: string },
   ): TscPlugin;
 }
 
@@ -70,5 +72,5 @@ export async function modelsPlugins(
   const schema = (await fs.exists(schemaPath))
     ? { path: schemaPath, text: await fs.readFile(schemaPath, "utf8") }
     : undefined;
-  return [mod.appModelsPlugin(ts, files, schema)];
+  return [mod.appModelsPlugin(ts, files, schema, undefined, { root: appRoot })];
 }
