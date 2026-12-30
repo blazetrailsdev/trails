@@ -188,6 +188,21 @@ it("signals", async () => {
     expect((await fork("resumes"))?.exitstatus()).toBe(0);
   });
 
+  it("emits beforeExit again after each time the work it started ends", async () => {
+    const { fork } = await load(
+      `import { readFile } from "node:fs";
+it("reads", () => new Promise<void>((resolve) => {
+  let reads = 0;
+  process.on("beforeExit", async () => {
+    await null;
+    if (++reads === 3) resolve();
+    else readFile("/etc/hosts", () => {});
+  });
+}));`,
+    );
+    expect((await fork("reads"))?.exitstatus()).toBe(0);
+  });
+
   it("does not end a fork that waits on a timer", async () => {
     const { fork } = await load(
       `it("sleeps", () => new Promise((resolve) => { setTimeout(resolve, 1500); }));`,

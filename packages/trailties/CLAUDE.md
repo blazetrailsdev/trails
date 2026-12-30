@@ -623,10 +623,10 @@ forked it, so:
 - `Math.random`, Node's `randomUUID` and `randomInt` caches and `Kernel#rand` are
   reseeded, as MRI clears its generator after `fork`
   (`vendor/ruby/v3.3.11/thread.c:4719`).
-- A `worker_threads` Worker that has collected garbage never ends by itself in a
-  child: Node waits for the collector's tasks, whose thread is not there. A test
-  that awaits its `exit` event must call `terminate()`, which works, or run with
-  `NO_FORK=1`.
+- A `worker_threads` Worker started in a child and left to end by itself can
+  hang, even with an empty body: Node waits for tasks whose thread is not there.
+  A test that awaits its `exit` event must call `terminate()`, which works, or
+  run with `NO_FORK=1`.
 
 A parent that dies once it has loaded the file fails its running tests with
 `SubprocessCrashed`; they are not run again.

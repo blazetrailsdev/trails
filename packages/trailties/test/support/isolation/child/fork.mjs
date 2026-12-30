@@ -147,20 +147,27 @@ function exitWhenIdle() {
   const loop = ffi.getCurrentEventLoop();
   let idleFor = 0;
   let announced = false;
+  const isAlive = () => {
+    idle.unref();
+    const alive = libc.uv_loop_alive(loop) !== 0;
+    idle.ref();
+    if (alive) {
+      idleFor = 0;
+      announced = false;
+    }
+    return alive;
+  };
+  const announce = () => {
+    idleFor = 0;
+    announced = true;
+    process.emit("beforeExit", process.exitCode ?? 0);
+    process.nextTick(() => globalThis.queueMicrotask(() => process.nextTick(isAlive)));
+  };
   const idle = setInterval(() => {
     setImmediate(() => {
-      idle.unref();
-      const alive = libc.uv_loop_alive(loop) !== 0;
-      idle.ref();
-      if (alive) {
-        idleFor = 0;
-        announced = false;
-      } else if (++idleFor === IDLE_CHECKS) {
-        if (announced) process.exit(process.exitCode ?? UNSETTLED);
-        idleFor = 0;
-        announced = true;
-        process.emit("beforeExit", process.exitCode ?? 0);
-      }
+      if (isAlive() || ++idleFor < IDLE_CHECKS) return;
+      if (announced) process.exit(process.exitCode ?? UNSETTLED);
+      announce();
     }).unref();
   }, IDLE_INTERVAL);
 }
