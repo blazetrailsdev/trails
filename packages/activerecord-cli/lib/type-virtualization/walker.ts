@@ -1,5 +1,5 @@
 import * as ts from "./ts-ast.js";
-import { isCopied, valueFlow, type ValueFlow } from "./value-flow.js";
+import { isCopied, valueFlow } from "./value-flow.js";
 import { bySource } from "./by-source.js";
 import { declarationsOf, importedNodes, isImported, usersOf, type Link } from "./module-links.js";
 import { readIncludedCalls } from "./included-calls.js";
@@ -671,7 +671,8 @@ function isRead(reference: ts.Node): boolean {
   return reads.includes(parent.kind) || isListValue(node);
 }
 
-function isMutation(node: ts.Node): node is SkipListAccess {
+/** @noRailsEquivalent PERMANENT */
+export function isMutation(node: ts.Node): node is SkipListAccess {
   const name = accessName(node);
   if (name !== undefined && ARRAY_MUTATORS.has(name)) return true;
   const isKept = isSkipList(node) || (ts.isPropertyAccessExpression(node) && name !== "length");
@@ -684,7 +685,8 @@ export function lastName(node: ts.Node | undefined): string | undefined {
   return name?.text ?? text;
 }
 
-function mutatedArgument(node: ts.Node): ts.Expression | undefined {
+/** @noRailsEquivalent PERMANENT */
+export function mutatedArgument(node: ts.Node): ts.Expression | undefined {
   if (!ts.isCallExpression(node)) return undefined;
   const { expression: callee, arguments: args } = node;
   const text = callee.getText();
@@ -693,9 +695,6 @@ function mutatedArgument(node: ts.Node): ts.Expression | undefined {
     return undefined;
   return ARRAY_MUTATORS.has(lastName(callee.expression) ?? "") ? args[0] : undefined;
 }
-
-const flowIn = (sourceFile: ts.SourceFile): ValueFlow =>
-  valueFlow(sourceFile, isMutation, mutatedArgument);
 
 function isChangedLater(
   list: ts.Node,
@@ -791,7 +790,7 @@ function readConstant(name: ts.Identifier, link: Link | undefined): ts.Expressio
     const bound = names.find((n) => isBinding(n) && n.text === target?.name);
     return bound && readConstant(bound, link);
   }
-  const { value, uses } = constantDeclaration(flowIn(name.getSourceFile()).uses(name)) ?? {};
+  const { value, uses } = constantDeclaration(valueFlow(name.getSourceFile()).uses(name)) ?? {};
   if (!value || !uses || ts.isStringLiteralLikeNode(value)) return value;
   const lists = uses.filter(isListValue).length;
   const shared =
@@ -846,7 +845,12 @@ function isConstructed(type: ts.Node): boolean {
   return isParent(/^(TypeReference|ConstructorType|ConstructSignature)$/);
 }
 
-function isClassName(receiver: ts.Node, flow: ValueFlow): boolean {
+function isLooseThis(node: ts.Node): boolean {
+  if (node.kind !== ts.SyntaxKind.ThisKeyword || enclosingMember(node)) return false;
+  return !isAccess(node.parent) || isSkipList(node.parent);
+}
+
+function isClassName(receiver: ts.Node, flow: ReturnType<typeof valueFlow>): boolean {
   const { ThisKeyword, SuperKeyword } = ts.SyntaxKind;
   if (receiver.kind === SuperKeyword) return true;
   if (receiver.kind === ThisKeyword) return enclosingMember(receiver) !== undefined;
@@ -894,7 +898,7 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
   const writes: SkipListWrite[] = [];
   const renamed: [string, string][] = [];
   const linkedTo = linkedNodes(sourceFile, link, renamed);
-  const flow = flowIn(sourceFile);
+  const flow = valueFlow(sourceFile);
   const crosses = (node: ts.Node): boolean =>
     link !== undefined && importedNodes(node, link, []).length > 0;
   const isChanged = (node: ts.Node, holder?: ts.Node): boolean =>
@@ -912,8 +916,9 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
     const receiver = unwrapped(expression);
     writes.push({ receiver, mutated, statement, value });
     if (isClassName(receiver, flow)) return;
-    if (!crosses(expression)) {
-      for (const { node, instance } of flow.reaching(expression).classes) {
+    const { classes } = flow.reaching(expression);
+    if (!crosses(expression) && !classes.some(({ node }) => isLooseThis(node))) {
+      for (const { node, instance } of classes) {
         if (node === receiver || instance || isReadOnly(node)) continue;
         writes.push({ receiver: node, mutated });
       }

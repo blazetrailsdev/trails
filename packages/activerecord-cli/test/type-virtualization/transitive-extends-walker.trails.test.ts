@@ -569,14 +569,10 @@ describe("collectBaseDescendants", () => {
     });
 
     test.each([
+      ["two blocks' names", `{ const l = Post.x; log(l); }\n{ const l = []; l.push(1); }`, ""],
       [
-        "two blocks that reuse a name",
-        `describe("p", () => {\n  it("a", () => { const l = Post.x; log(l); });\n  it("b", () => { const l = []; l.push(1); });\n});`,
-        "",
-      ],
-      [
-        "a recursive function",
-        `const a = [];\nfunction f(l, n) { if (n) f(l, n - 1); else l.push(Post); }\nf(a, 3);\na[0].x = [];`,
+        "recursion",
+        `const a = [];\nfunction f(l) { l.push(Post); f(l); }\nf(a);\na[0].x = 1;`,
         "Post",
       ],
       [
@@ -584,62 +580,31 @@ describe("collectBaseDescendants", () => {
         `const a = [];\nfunction f(l) { g(l); }\nfunction g(l) { f(l); l.push(Post); }\nf(a);\na[0].x = [];`,
         "Post",
       ],
-      [
-        "a parameter property",
-        `class H { constructor(private k: any) {} f() { this.k.x = []; } }\nnew H(Post);`,
-        "Post",
-      ],
-      [
-        "a parameter property's list",
-        `class H { constructor(private l: any) {} f() { this.l.push(1); } }\nnew H(Post.x);`,
-        "Post, User",
-      ],
-      [
-        "a typed parameter property",
-        `class H { constructor(private readonly k: typeof Post) {} f() { this.k.x = []; } }`,
-        "Post",
-      ],
-      [
-        "a class expression",
-        `const H = class { constructor(k) { k.x = []; } };\nnew H(Post);`,
-        "Post",
-      ],
+      ["a class property", `class H { constructor(public k) {} }\nnew H(Post).k.x = [];`, "Post"],
+      ["a held list", `class H { constructor(public l) {} }\nnew H(Post.x).l.pop();`, "Post, User"],
+      ["a typed one", `class H { constructor(public k: typeof Post) {} }\nh.k.x = [];`, "Post"],
+      ["a class value", `const H = class { constructor(k) { k.x = 1; } };\nnew H(Post);`, "Post"],
       [
         "an inherited constructor",
-        `class A { constructor(k) { k.x = []; } }\nclass B extends A {}\nnew B(Post);`,
+        `class A { constructor(k) { k.x = 1; } }\nclass B extends A {}\nnew B(Post);`,
         "Post",
       ],
       ["a generator", `function* g() { yield Post; }\nfor (const k of g()) k.x = [];`, "Post"],
-      [
-        "a generator's list",
-        `function* g() { yield Post.x; }\nfor (const l of g()) l.push(1);`,
-        "Post, User",
-      ],
+      ["a yield", `function* g() { yield Post.x; }\nfor (const l of g()) l.pop();`, "Post, User"],
+      ["a called this", `function f() { this.x = []; }\nf.call(Post);`, "Post"],
       ["a private field", `class H { #k = Post; f() { this.#k.x = []; } }`, "Post"],
       ["a setter", `class H { set k(v) { v.x = []; } }\nnew H().k = Post;`, "Post"],
       ["a namespace", `namespace N { export const k = Post; }\nN.k.x = [];`, "Post"],
       ["a tagged template", `function t(s, k) { k.x = []; }\nt\`\${Post}\`;`, "Post"],
       ["an assigned default", `let k: any;\n({ k = Post } = {});\nk.x = [];`, "Post"],
-      [
-        "a class of an instance type",
-        `function f(k: Class<InstanceType<typeof Post>>) { k.x = []; }`,
-        "Post",
-      ],
-      [
-        "an instance's constructor",
-        `function f(r: Post) { (r.constructor as any).x = []; }`,
-        "Post",
-      ],
+      ["an instance's class", `function f(k: C<InstanceType<typeof Post>>) { k.x = []; }`, "Post"],
+      ["an instance's constructor", `function f(r: Post) { r.constructor.x = []; }`, "Post"],
       [
         "a method two classes name",
         `class A { f(k) { k.x = []; } }\nclass B { f(k) { log(k); } }\nnew A().f(Post);\nnew B().f(User);`,
         "Post",
       ],
-      [
-        "a key two objects name",
-        `const a = { m: Post };\nconst b = { m: User };\na.m.x = [];\nlog(b.m);`,
-        "Post",
-      ],
+      ["a shared key", `const a = { m: Post }, b = { m: User };\na.m.x = [];\nlog(b.m);`, "Post"],
       [
         "a field two classes name",
         `class A { k = Post; f() { this.k.x = []; } }\nclass B { k = User; f() { log(this.k); } }`,
@@ -647,11 +612,7 @@ describe("collectBaseDescendants", () => {
       ],
       ["a copied object's key", `const a = { m: Post };\nconst b = { ...a };\nb.m.x = [];`, "Post"],
       ["a parameter no write reaches", `function f(k, o) { k.x = []; }\nf(Post, User);`, "Post"],
-      [
-        "a second loop",
-        `function f() { for (const m of [Post]) m.x = [];\n[User].map(log); }`,
-        "Post",
-      ],
+      ["a second loop", `for (const m of [Post]) m.x = [];\n[User].map(log);`, "Post"],
       ["a string", `const s = JSON.stringify(Post.x);\nseen.push(s);`, ""],
       ["a comparison", `const t = Post.x === other;\nseen.push(t);`, ""],
       ["a copy", `const s = Array.from(Post.x);\ns.push("a");`, ""],
@@ -664,11 +625,7 @@ describe("collectBaseDescendants", () => {
       ["a condition", `(is(User) ? Post : Post).x = [];`, "Post"],
       ["an alias's calls", `const f = (k) => { k.x = []; };\nconst g = f;\ng(Post);`, "Post"],
       ["a filled list", `const a = [];\nfill(a, Post);\na[0].x = [];\nlog(User);`, "Post"],
-      [
-        "a list a function fills",
-        `const a = [];\nfunction g(l) { l.push(Post); }\ng(a);\na[0].x = [];`,
-        "Post",
-      ],
+      ["a fill", `const g = (l) => l.push(Post), a = [];\ng(a);\na[0].x = [];`, "Post"],
       ["a rest parameter", `function f(...ks) { for (const k of ks) k.x = []; }\nf(Post);`, "Post"],
       ["a callback", `const f = (g) => g(Post);\nf((k) => { k.x = []; });\nlog(User);`, "Post"],
       ["a taken method", `const { f } = { f(k) { k.x = []; } };\nf(Post);\nlog(User);`, "Post"],

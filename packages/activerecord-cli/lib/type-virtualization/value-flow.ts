@@ -1,11 +1,14 @@
 import * as ts from "./ts-ast.js";
+import { bySource } from "./by-source.js";
 import {
   accessName,
   ASSIGNMENT,
   isAccess,
   isBinding as isBindingName,
   isMemberName,
+  isMutation,
   isWrapped,
+  mutatedArgument,
   unwrapped,
   wrapping,
 } from "./walker.js";
@@ -26,12 +29,9 @@ export interface Reached {
   classes: readonly { node: ts.Node; instance: boolean }[];
 }
 
-/** @noRailsEquivalent PERMANENT */
-export interface ValueFlow {
-  uses(name: ts.Identifier): readonly ts.Identifier[];
-  isVariable(root: ts.Identifier): boolean;
-  reaching(value: ts.Node, deep?: boolean): Reached;
-  isChangedLater(list: ts.Node, holder?: ts.Node): boolean;
+interface Reference {
+  call: Called;
+  callback?: ts.Node;
 }
 
 function isBinding(node: ts.Identifier): boolean {
@@ -39,8 +39,7 @@ function isBinding(node: ts.Identifier): boolean {
 }
 
 function isPattern({ kind }: ts.Node): boolean {
-  const { BindingElement, ObjectBindingPattern, ArrayBindingPattern } = ts.SyntaxKind;
-  return kind === BindingElement || kind === ObjectBindingPattern || kind === ArrayBindingPattern;
+  return /Binding(Element|Pattern)$/.test(ts.SyntaxKind[kind]);
 }
 
 function isFunction(node: ts.Node): node is FunctionNode {
@@ -158,17 +157,8 @@ export function isCopied(call: Called): boolean {
   return COMPUTES.test(callee) || COPIES.test(callee);
 }
 
-const flows = new WeakMap<ts.SourceFile, ValueFlow>();
-
 /** @noRailsEquivalent PERMANENT */
-export function valueFlow(
-  sourceFile: ts.SourceFile,
-  isMutation: (node: ts.Node) => boolean,
-  mutatedArgument: (node: ts.Node) => ts.Expression | undefined,
-): ValueFlow {
-  const cached = flows.get(sourceFile);
-  if (cached) return cached;
-
+export const valueFlow = bySource((sourceFile) => {
   const names: ts.Identifier[] = [];
   const declared = new Map<ts.Node, Map<string, ts.Identifier>>();
   const collect = (node: ts.Node): void => {
@@ -196,6 +186,8 @@ export function valueFlow(
     bindings.set(name, found);
     return found;
   };
+  const boundAs = (name: ts.Identifier): string =>
+    ts.SyntaxKind[bindingOf(name)?.parent.kind ?? -1] ?? "";
   for (const name of names) {
     if (isMemberName(name)) continue;
     const binding = bindingOf(name);
@@ -220,9 +212,8 @@ export function valueFlow(
     const { expression } = clause.types[0] as ts.ExpressionWithTypeArguments;
     const base = classOf(expression);
     if (base) return rootOf(base, seen.add(node));
-    const binding = ts.isIdentifier(expression) ? bindingOf(expression) : undefined;
-    const isImported = binding && /^(Import|NamespaceI)/.test(ts.SyntaxKind[binding.parent.kind]);
-    return ts.isIdentifier(expression) && (!binding || isImported) ? node : undefined;
+    if (!ts.isIdentifier(expression)) return undefined;
+    return /^(Import|NamespaceI|$)/.test(boundAs(expression)) ? node : undefined;
   };
   const roots = new Map<ClassNode, ts.Node | undefined>();
   const ownerOfClass = (node: ClassNode | undefined): ts.Node | undefined => {
@@ -358,13 +349,10 @@ export function valueFlow(
     visit(node);
     return calls;
   };
-  const callsOf = (
-    fn: ts.Node,
-    seen = new Set<unknown>(),
-  ): { call: Called; callback?: ts.Node }[] => {
+  const callsOf = (fn: ts.Node, seen = new Set<unknown>()): Reference[] => {
     if (seen.has(fn)) return [];
     seen.add(fn);
-    const named = (name: ts.Node | undefined): { call: Called; callback?: ts.Node }[] => {
+    const named = (name: ts.Node | undefined): Reference[] => {
       const key = keyOf(name);
       if (seen.has(key)) return [];
       seen.add(key);
@@ -411,14 +399,10 @@ export function valueFlow(
     return initializer === node ? [...own, ...named(name)] : own;
   };
 
-  const calls = new Map<ts.Node, ReturnType<typeof callsOf>>();
-
-  const isClass = (name: ts.Identifier): boolean => {
-    const binding = bindingOf(name);
-    if (binding && ts.isClassDeclaration(binding.parent)) return true;
-    const isImport = binding && /^(Import|NamespaceI)/.test(ts.SyntaxKind[binding.parent.kind]);
-    return (!binding || isImport === true) && /^[A-Z]/.test(name.text);
-  };
+  const calls = new Map<ts.Node, Reference[]>();
+  const isClass = (name: ts.Identifier): boolean =>
+    /^ClassD/.test(boundAs(name)) ||
+    (/^(Import|NamespaceI|$)/.test(boundAs(name)) && /^[A-Z]/.test(name.text));
 
   const classed = new Set<ts.Node>();
   const reaching = (value: ts.Node, deep = false): Reached => {
@@ -531,11 +515,8 @@ export function valueFlow(
       if (node.kind === HeritageClause) return;
       if (node.kind === ThisKeyword) classes.push({ node, instance: false });
       if (ts.isIdentifier(node)) {
-        const instance = isInstanceType(node);
-        const binding = bindingOf(node);
-        const isLocal =
-          binding && !/^(Import|NamespaceI|Class)/.test(ts.SyntaxKind[binding.parent.kind]);
-        if (!isLocal) classes.push({ node, instance });
+        if (/^(Import|NamespaceI|Class|$)/.test(boundAs(node)))
+          classes.push({ node, instance: isInstanceType(node) });
         if (!isClass(node)) follow(keyOf(node)!, deep);
         return;
       }
@@ -608,14 +589,10 @@ export function valueFlow(
         return key ? holdKey(key, kind) : hold(node.expression, "box");
       }
       if (kind === "list") return;
-      const { BindingElement, VariableDeclaration, PropertyAssignment } = ts.SyntaxKind;
       node.forEachChild((child) => {
-        if (child.kind === BindingElement || child.kind === VariableDeclaration)
+        if (/^(BindingE|VariableD|ShorthandP)/.test(ts.SyntaxKind[child.kind]))
           hold((child as ts.BindingElement).name!, "any");
-        else if (child.kind === PropertyAssignment)
-          hold((child as ts.PropertyAssignment).initializer, "any");
-        else if (child.kind === ts.SyntaxKind.ShorthandPropertyAssignment)
-          hold((child as ts.ShorthandPropertyAssignment).name, "any");
+        else if (ts.isPropertyAssignment(child)) hold(child.initializer, "any");
         else if (ts.isArrayLiteralExpression(node)) hold(child, "any");
       });
     };
@@ -626,8 +603,7 @@ export function valueFlow(
     };
     const pass = (call: Called, arg: ts.Node, kind: Kind): void => {
       if (kind !== "box" && mutatedArgument(call) === arg) {
-        changed = true;
-        return;
+        return void (changed = true);
       }
       const args = argumentsOf(call);
       const functions = functionsOf(calleeOf(call));
@@ -706,9 +682,8 @@ export function valueFlow(
         case ts.SyntaxKind.PropertyDeclaration:
           return initializer === node ? holdKey(keyOf(name), kind) : undefined;
         case ts.SyntaxKind.ShorthandPropertyAssignment:
-          if (name !== node) return hold(name!, kind);
-          return void pending.push([parent.parent, "box"]);
         case ts.SyntaxKind.PropertyAssignment:
+          if (name !== node && initializer !== node) return hold(name!, kind);
           return void pending.push([parent.parent, "box"]);
         case ts.SyntaxKind.ArrayLiteralExpression:
           return void pending.push([parent, "box"]);
@@ -738,18 +713,10 @@ export function valueFlow(
     return changed;
   };
 
-  const flowed: ValueFlow = {
-    uses: (name) => usesOf(keyOf(name)),
-    isVariable: (root) => {
-      const binding = bindingOf(root);
-      return (
-        binding !== undefined &&
-        !/^(Import|NamespaceI|ClassD)/.test(ts.SyntaxKind[binding.parent.kind])
-      );
-    },
+  return {
+    uses: (name: ts.Identifier) => usesOf(keyOf(name)),
+    isVariable: (root: ts.Identifier) => !/^(Import|NamespaceI|ClassD|$)/.test(boundAs(root)),
     reaching,
     isChangedLater,
   };
-  flows.set(sourceFile, flowed);
-  return flowed;
-}
+});
