@@ -37,6 +37,24 @@ describe("RubyMatchers", () => {
     expect(Object.create(null)).toBeEmpty();
   });
 
+  it("awaits an async empty?", async () => {
+    class Relation {
+      constructor(readonly empty: boolean) {}
+      async isEmpty(): Promise<boolean> {
+        return this.empty;
+      }
+    }
+    await expect(new Relation(true)).toBeEmpty();
+    await expect(new Relation(false)).not.toBeEmpty();
+    await expect(expect(new Relation(false)).toBeEmpty()).rejects.toThrow("to be empty");
+    await expect(expect(new Relation(true)).not.toBeEmpty()).rejects.toThrow("not to be empty");
+  });
+
+  it("fails on an unawaited promise, negated or not", () => {
+    expect(() => expect(Promise.resolve([])).toBeEmpty()).toThrow("await it first");
+    expect(() => expect(Promise.resolve([1])).not.toBeEmpty()).toThrow("await it first");
+  });
+
   it("checks the exact class", () => {
     expect(new Euro(1)).toBeExactInstanceOf(Euro);
     expect(new Euro(1)).not.toBeExactInstanceOf(Money);

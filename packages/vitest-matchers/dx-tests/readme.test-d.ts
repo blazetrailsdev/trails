@@ -7,6 +7,10 @@ describe("matchers", () => {
     expectTypeOf(assertion.toContainExactly(2, 1)).toEqualTypeOf<void>();
     expectTypeOf(assertion.toBeNil()).toEqualTypeOf<void>();
     expectTypeOf(expect(() => 1).toYieldControl()).toEqualTypeOf<Promise<void>>();
+    expectTypeOf(assertion.toBeEmpty()).toEqualTypeOf<void>();
+    const relation = { isEmpty: async () => true };
+    expectTypeOf(expect(relation).toBeEmpty()).toEqualTypeOf<Promise<void>>();
+    expectTypeOf(expect(relation).not.toBeEmpty()).toEqualTypeOf<Promise<void>>();
     // @ts-expect-error Ruby raises TypeError: no implicit conversion of Integer into Array
     assertion.toBeWithinDelta([1, 2]);
   });

@@ -29,6 +29,9 @@ expect([3, 1, 2]).toContainExactly(1, 2, 3);
 Use one only where Vitest's own matcher gives the wrong answer, such as `toBeTruthy` on a value that
 can be `0` or `""`.
 
+`toBeEmpty` asks the receiver's own `isEmpty`. On a relation or an association that is a query, so
+await the assertion: `await expect(user.posts).toBeEmpty()`.
+
 ## State machines
 
 `@blazetrails/vitest-matchers/state-machines-rspec` ports the matchers of the
