@@ -32,7 +32,7 @@ describe("Flipper::Model::ActiveRecord", () => {
     const user = await User.createBang({ name: "Test" });
     const other = await User.createBang({ name: "Other" });
     const output = await captureOutput(async () => {
-      await Flipper.enableActor("something", user as never);
+      await Flipper.enableActor("something", user);
       expect(await Flipper.isEnabled("something", new DelegatedUser(user))).toBe(true);
       expect(await Flipper.isEnabled("something", new DelegatedUser(other))).toBe(false);
     });

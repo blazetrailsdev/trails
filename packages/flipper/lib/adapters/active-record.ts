@@ -77,7 +77,7 @@ export class ActiveRecord {
   async features(): Promise<globalThis.Set<string>> {
     return await this.withConnection(
       this._featureClass,
-      async () => new Set((await this._featureClass.distinct().pluck("key")) as string[]),
+      async () => new Set(await this._featureClass.distinct().pluck("key")),
     );
   }
 
@@ -299,7 +299,7 @@ export class ActiveRecord {
           });
         }
       }
-    } as unknown as T;
+    } as T;
   }
 
   /** @internal */

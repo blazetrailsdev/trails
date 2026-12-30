@@ -81,10 +81,7 @@ export class Adapter {
 
   static readonly ClassMethods: typeof ClassMethods = ClassMethods;
 
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @internal */
   declare _name?: string;
 
   static [included](base: object): void {
