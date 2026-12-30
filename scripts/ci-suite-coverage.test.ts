@@ -2544,7 +2544,7 @@ describe("CI runs every tooling test suite", () => {
     );
     const run = steps[gate].run!;
     expect(run).toMatch(
-      /if \[ "\$RUBY_EXTRACTION_HIT" != true \]; then\s+\(cd packages\/parity\/lib\/api-compare && API_COMPARE_FORCE=1 LIB_PATHS_JSON=\$\(cat "\$RUNNER_TEMP\/ruby-extraction\/lib-paths\.json"\)[^\n]* ruby extract-ruby-api\.rb\)\s+fi\s+pnpm parity:api:naming-shape/,
+      /if \[ "\$RUBY_EXTRACTION_HIT" != true \]; then\s+node packages\/parity\/bin\/parity\.js api:ruby-extract\s+fi\s+pnpm parity:api:naming-shape/,
     );
   });
 

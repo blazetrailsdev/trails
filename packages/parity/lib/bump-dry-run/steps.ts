@@ -284,6 +284,7 @@ export const EXTRACTION = [
   "packages/parity/eslint/version-dir.mjs",
   "packages/parity/lib/api-compare/extract-ruby-api.rb",
   "packages/parity/lib/api-compare/extract-ts-api.ts",
+  "packages/parity/lib/extraction-cache.rb",
   "packages/parity/lib/test-compare/extract-ruby-tests.rb",
   "packages/parity/lib/vendor-fetch.ts",
   "packages/parity/lib/vendored-sources.ts",
