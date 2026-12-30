@@ -1,6 +1,8 @@
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 
 import { generateModels } from "../model-codegen.js";
 
@@ -9,6 +11,7 @@ import { parseSchemaForModels } from "../tsc-wrapper/schema-ts-model-parser.js";
 interface Args {
   schemaPath?: string;
   outPath?: string;
+  inflectionsPath?: string;
   ignore: readonly string[];
   only: readonly string[];
   stripPrefix?: string;
@@ -22,7 +25,7 @@ function usage(stream: NodeJS.WriteStream): void {
     "Usage: ar models:dump [--schema <path>] [--out <path>]\n" +
       "                     [--ignore t1,t2] [--only t1,t2]\n" +
       "                     [--strip-prefix <str>] [--strip-suffix <str>]\n" +
-      "                     [--no-header] [--format]\n",
+      "                     [--inflections <path>] [--no-header] [--format]\n",
   );
 }
 
@@ -30,6 +33,7 @@ function parseArgs(argv: readonly string[]): Args | number {
   const out: {
     schemaPath?: string;
     outPath?: string;
+    inflectionsPath?: string;
     ignore: string[];
     only: string[];
     stripPrefix?: string;
@@ -65,6 +69,17 @@ function parseArgs(argv: readonly string[]): Args | number {
       out.outPath = v;
     } else if (a.startsWith("--out=")) {
       out.outPath = a.slice("--out=".length);
+    } else if (a === "--inflections") {
+      const v = readValue("--inflections");
+      if (typeof v === "number") return v;
+      out.inflectionsPath = v;
+    } else if (a.startsWith("--inflections=")) {
+      const v = a.slice("--inflections=".length);
+      if (!v) {
+        process.stderr.write("ar models:dump: --inflections expects a value.\n");
+        return 1;
+      }
+      out.inflectionsPath = v;
     } else if (a === "--ignore") {
       const v = readValue("--ignore");
       if (typeof v === "number") return v;
@@ -108,6 +123,10 @@ function parseArgs(argv: readonly string[]): Args | number {
   return out;
 }
 
+const STRUCTURE_SQL_HELP =
+  "ar models:dump reads db/schema.ts, not SQL: " +
+  "load the SQL into a database and run `ar db:schema:dump` to create db/schema.ts.\n";
+
 const BUILTIN_IGNORE = new Set(["schema_migrations", "ar_internal_metadata"]);
 
 export async function run(argv: readonly string[]): Promise<number> {
@@ -130,6 +149,9 @@ export async function run(argv: readonly string[]): Promise<number> {
     const conventionPath = File.join(Dir.pwd(), "db", "schema.ts");
     if (File.isExist(conventionPath)) {
       schemaFilePath = conventionPath;
+    } else if (File.isExist(File.join(Dir.pwd(), "db", "structure.sql"))) {
+      process.stderr.write(`ar models:dump: found only db/structure.sql. ${STRUCTURE_SQL_HELP}`);
+      return 1;
     } else {
       process.stderr.write(
         "ar models:dump: no schema file found — pass --schema <path> or run `ar db:schema:dump` to create db/schema.ts.\n",
@@ -145,7 +167,12 @@ export async function run(argv: readonly string[]): Promise<number> {
     process.stderr.write(`ar models:dump: cannot read schema file: ${schemaFilePath}\n`);
     return 1;
   }
-  const sourceHint = schemaFilePath;
+  if (File.extname(schemaFilePath) === ".sql") {
+    process.stderr.write(`ar models:dump: ${schemaFilePath} is SQL. ${STRUCTURE_SQL_HELP}`);
+    return 1;
+  }
+  if (!(await loadInflections(args.inflectionsPath))) return 1;
+  const sourceHint = new Pathname(schemaFilePath).relativePathFrom(Dir.pwd()).toString();
   const parsedTables = parseSchemaForModels(source, schemaFilePath);
   if (parsedTables.length === 0) {
     process.stderr.write(
@@ -180,6 +207,28 @@ export async function run(argv: readonly string[]): Promise<number> {
     process.stdout.write(output);
   }
   return 0;
+}
+
+async function loadInflections(inflectionsPath: string | undefined): Promise<boolean> {
+  const path =
+    inflectionsPath != null
+      ? File.expandPath(inflectionsPath)
+      : ["ts", "js"]
+          .map((ext) => File.join(Dir.pwd(), "config", "initializers", `inflections.${ext}`))
+          .find((file) => File.isExist(file));
+  if (path == null) return true;
+  if (!File.isFile(path)) {
+    process.stderr.write(`ar models:dump: cannot read inflections file: ${path}\n`);
+    return false;
+  }
+  try {
+    await import(getPath().pathToFileURL!(path).href);
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`ar models:dump: ${path} failed to load: ${message}\n`);
+    return false;
+  }
 }
 
 async function maybePrettierFormat(code: string): Promise<string> {
