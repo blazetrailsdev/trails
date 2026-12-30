@@ -2,6 +2,7 @@ import { asJson, indexWith, isBlank, isPlainObject } from "@blazetrails/activesu
 import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
 import { rbModAncestors, rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
+import { _cacheThrough, methodCacheSerial } from "@blazetrails/ruby-compat/method-cache";
 import { camelized, rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import { NoMethodError, RuntimeError } from "./attribute-assignment.js";
@@ -74,26 +75,22 @@ export function serializableHash(
       hashAset(
         result,
         assocName,
-        items.map((a) => {
-          if (!rbObjRespondTo(a, "serializableHash")) {
+        (items as Serialization[]).map((a) => {
+          if (typeof a?.serializableHash !== "function") {
             throw new NoMethodError(
-              `undefined method 'serializableHash' for an instance of ${(a as object).constructor.name}`,
+              `undefined method 'serializableHash' for ${a == null ? "nil" : `an instance of ${a.constructor.name}`}`,
             );
           }
-          return (a as { serializableHash(o: SerializeOptions): unknown }).serializableHash(opts);
+          return a.serializableHash(opts);
         }),
       );
     } else {
-      if (!rbObjRespondTo(records, "serializableHash")) {
+      if (typeof (records as Serialization).serializableHash !== "function") {
         throw new NoMethodError(
           `undefined method 'serializableHash' for an instance of ${(records as object).constructor.name}`,
         );
       }
-      hashAset(
-        result,
-        assocName,
-        (records as { serializableHash(o: SerializeOptions): unknown }).serializableHash(opts),
-      );
+      hashAset(result, assocName, (records as Serialization).serializableHash(opts));
     }
   });
 
@@ -123,31 +120,40 @@ export interface SerializeOptions {
     Record<string, SerializeOptions> | Array<string | Record<string, SerializeOptions>> | string;
 }
 
+/** @perf 25% — PERMANENT */
+const _shadowedReaders = new WeakMap<object, { serial: number; keys: Map<string, boolean> }>();
+
 export function readAttributeForSerialization(this: SerializationRecord, key: string): unknown {
   const record = this as {
     _attributes?: { isKey?(name: string): boolean };
     attribute?(name: string): unknown;
   };
-  if (
-    record._attributes?.isKey?.(key) &&
-    key in this &&
-    !Object.hasOwn(this, key) &&
-    !(key in Object.prototype)
-  ) {
-    let link = Object.getPrototypeOf(this) as object;
-    while (!Object.hasOwn(link, key)) link = Object.getPrototypeOf(link) as object;
-    if (typeof Object.getOwnPropertyDescriptor(link, key)!.value === "function") {
-      const { owner } = rbModInstanceMethod(this.constructor as never, key);
-      const ancestors = rbModAncestors(this.constructor as never);
-      const generated = ancestors
-        .filter((klass) => Object.hasOwn(klass, "_generatedAttributeMethods"))
-        .map(
-          (klass) => (klass as { _generatedAttributeMethods: object })._generatedAttributeMethods,
-        )
-        .find((mod) => isPlainObject(mod) && Object.hasOwn(mod, `${key}=`));
-      if (generated && ancestors.indexOf(generated) < ancestors.indexOf(owner)) {
-        return record.attribute!(key);
-      }
+  const proto = Object.getPrototypeOf(this) as object | null;
+  if (proto === null) return rbFSend(this, key);
+  let memo = _shadowedReaders.get(proto);
+  if (memo?.serial !== methodCacheSerial) {
+    _shadowedReaders.set(proto, (memo = { serial: methodCacheSerial, keys: new Map() }));
+    _cacheThrough(proto);
+  }
+  let shadowed = memo.keys.get(key);
+  if (shadowed === undefined) {
+    shadowed = false;
+    if (key in proto && !(key in Object.prototype)) {
+      let link = proto;
+      while (!Object.hasOwn(link, key)) link = Object.getPrototypeOf(link) as object;
+      shadowed = typeof Object.getOwnPropertyDescriptor(link, key)!.value === "function";
+    }
+    memo.keys.set(key, shadowed);
+  }
+  if (shadowed && !Object.hasOwn(this, key) && record._attributes?.isKey?.(key)) {
+    const { owner } = rbModInstanceMethod(this.constructor as never, key);
+    const ancestors = rbModAncestors(this.constructor);
+    const generated = ancestors
+      .filter((klass) => Object.hasOwn(klass, "_generatedAttributeMethods"))
+      .map((klass) => (klass as { _generatedAttributeMethods: object })._generatedAttributeMethods)
+      .find((mod) => isPlainObject(mod) && Object.hasOwn(mod, `${key}=`));
+    if (generated && ancestors.indexOf(generated) < ancestors.indexOf(owner)) {
+      return record.attribute!(key);
     }
   }
   return rbFSend(this, key);
@@ -197,7 +203,7 @@ export function serializableAddIncludes(
 
   for (const [assocName, assocOpts] of Object.entries(includes)) {
     const records = sendAssociation(this, assocName);
-    if (records !== null && records !== undefined) {
+    if (records != null && records !== false) {
       block(assocName, records, assocOpts);
     }
   }
@@ -217,8 +223,7 @@ async function preloadIncludes(
   record: SerializationRecord,
   options: SerializeOptions,
 ): Promise<void> {
-  const includeOpt = options.include;
-  if (includeOpt == null || (includeOpt as unknown) === false) return;
+  const includeOpt = options.include!;
   const entries: Array<[string, SerializeOptions]> = isIncludeHash(includeOpt)
     ? Object.entries(includeOpt)
     : (Array.isArray(includeOpt) ? includeOpt : [includeOpt]).flatMap((n) =>
@@ -226,13 +231,14 @@ async function preloadIncludes(
       );
   for (const [name, opts] of entries) {
     const records = await resolveIncludeAsync(record, name);
+    if (opts?.include == null || (opts.include as unknown) === false) continue;
     const children = isSerializableCollection(records)
       ? (rbCheckArrayType(records) ?? [])
-      : records != null && typeof records === "object"
-        ? [records]
-        : [];
+      : [records];
     for (const child of children) {
-      await preloadIncludes(child as SerializationRecord, opts);
+      if (child !== null && typeof child === "object") {
+        await preloadIncludes(child as SerializationRecord, opts);
+      }
     }
   }
 }

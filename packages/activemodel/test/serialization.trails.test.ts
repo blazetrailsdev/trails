@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { include } from "@blazetrails/activesupport";
+import { extend, rbClearMethodCache } from "@blazetrails/ruby-compat/include";
 import { Dirty } from "../lib/dirty.js";
 import { JSON as SerializersJSON } from "../lib/serializers/json.js";
 import { Model } from "../lib/index.js";
@@ -78,6 +79,53 @@ describe("Serialization — trails-only coverage", () => {
 
     const p = new Person({ name: "Bob" });
     expect(p.serializableHash()).toEqual({ name: "OVERRIDE:Bob" });
+  });
+
+  it("read_attribute_for_serialization sees a reader redefined as a method after the first serialization", () => {
+    const tag = new Tag({ name: "rails" });
+    expect(tag.serializableHash()).toEqual({ name: "rails" });
+
+    class Label extends Tag {}
+    const label = new Label({ name: "rails" });
+    expect(label.serializableHash()).toEqual({ name: "rails" });
+    Object.defineProperty(Label.prototype, "name", {
+      configurable: true,
+      value: () => "redefined",
+    });
+    rbClearMethodCache();
+    expect(label.serializableHash()).toEqual({ name: "redefined" });
+    expect(tag.serializableHash()).toEqual({ name: "rails" });
+  });
+
+  it("read_attribute_for_serialization reads a receiver with no prototype", () => {
+    const host = Object.assign(Object.create(null), { name: "x" }) as SerializationRecord;
+    expect(readAttributeForSerialization.call(host, "name")).toBe("x");
+  });
+
+  it("read_attribute_for_serialization sees an extend on the record its receiver inherits from", () => {
+    class Named extends Model {
+      name(): string {
+        return "method";
+      }
+    }
+    class Badge extends Named {
+      declare static attribute: AttributesClassHalf["attribute"];
+
+      static {
+        include(this, Attributes);
+        include(this, SerializersJSON);
+        this.attribute("name", "string");
+      }
+    }
+    const badge = new Badge({ name: "rails" });
+    const host = Object.create(badge) as SerializationRecord;
+    expect(readAttributeForSerialization.call(host, "name")).toBe("rails");
+    extend(badge, {
+      get name() {
+        return "extended";
+      },
+    });
+    expect(readAttributeForSerialization.call(host, "name")).toBe("extended");
   });
 
   it("read_attribute_for_serialization invokes a method reader (send), not the attributes hash", () => {
@@ -315,6 +363,35 @@ describe("Serialization — trails-only coverage", () => {
 
     expect(() => p.serializableHash({ include: "tags" }).tags).toThrow(NoMethodError);
     await expect(p.serializableHash({ include: "tags" })).rejects.toThrow(NoMethodError);
+  });
+
+  it("include naming a collection that holds nil raises NoMethodError", async () => {
+    const p = new Post({ title: "Hello", body: "World", rating: 5 });
+    setAssociationAccessors(p, { tags: [null] });
+
+    const error = new NoMethodError("undefined method 'serializableHash' for nil");
+    expect(() => p.serializableHash({ include: "tags" }).tags).toThrow(error);
+    await expect(p.serializableHash({ include: { tags: { include: "x" } } })).rejects.toThrow(
+      error,
+    );
+  });
+
+  it("awaited nested include over a collection of strings raises NoMethodError", async () => {
+    const p = new Post({ title: "Hello", body: "World", rating: 5 });
+    setAssociationAccessors(p, { tags: ["a"] });
+
+    await expect(p.serializableHash({ include: { tags: { include: "x" } } })).rejects.toThrow(
+      new NoMethodError("undefined method 'serializableHash' for an instance of String"),
+    );
+  });
+
+  it("include naming an association that answers false skips it", async () => {
+    const p = new Post({ title: "Hello", body: "World", rating: 5 });
+    setAssociationAccessors(p, { tags: false });
+
+    expect(await p.serializableHash({ only: "title", include: "tags" })).toEqual({
+      title: "Hello",
+    });
   });
 
   it("include naming a to_ary that answers nil raises rather than serializing nothing", () => {
