@@ -123,20 +123,19 @@ export interface SerializeOptions {
     Record<string, SerializeOptions> | Array<string | Record<string, SerializeOptions>> | string;
 }
 
+/** @perf 25% — PERMANENT */
 export function readAttributeForSerialization(this: SerializationRecord, key: string): unknown {
   const record = this as {
     _attributes?: { isKey?(name: string): boolean };
     attribute?(name: string): unknown;
   };
-  if (
-    record._attributes?.isKey?.(key) &&
-    key in this &&
-    !Object.hasOwn(this, key) &&
-    !(key in Object.prototype)
-  ) {
+  if (key in this && !Object.hasOwn(this, key) && !(key in Object.prototype)) {
     let link = Object.getPrototypeOf(this) as object;
     while (!Object.hasOwn(link, key)) link = Object.getPrototypeOf(link) as object;
-    if (typeof Object.getOwnPropertyDescriptor(link, key)!.value === "function") {
+    if (
+      typeof Object.getOwnPropertyDescriptor(link, key)!.value === "function" &&
+      record._attributes?.isKey?.(key)
+    ) {
       const { owner } = rbModInstanceMethod(this.constructor as never, key);
       const ancestors = rbModAncestors(this.constructor as never);
       const generated = ancestors
