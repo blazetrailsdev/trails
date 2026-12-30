@@ -4,7 +4,15 @@ import { isBuiltin } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript-5";
+import * as ts from "typescript/ast";
+import { createFileSystemLayer } from "typescript/fs";
+import {
+  ModuleKind,
+  ModuleResolutionKind,
+  SymbolFlags,
+  type RawCompilerOptions,
+} from "typescript/sync";
+import { parseSource, tsApi } from "../../packages/parity/lib/parse-source.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -120,21 +128,35 @@ function packageName(specifier: string): string {
     .join("/");
 }
 
-const RESOLUTION: ts.CompilerOptions = {
-  module: ts.ModuleKind.NodeNext,
-  moduleResolution: ts.ModuleResolutionKind.NodeNext,
+const RESOLUTION: RawCompilerOptions = {
+  module: ModuleKind.NodeNext,
+  moduleResolution: ModuleResolutionKind.NodeNext,
 };
 
-function resolve(specifier: string, file: string): ts.ResolvedModuleFull | undefined {
-  return ts.resolveModuleName(
-    specifier,
-    file,
-    RESOLUTION,
-    ts.sys,
-    undefined,
-    undefined,
-    ts.ModuleKind.ESNext,
-  ).resolvedModule;
+const resolver = memo(() => tsApi().createModuleResolver(RESOLUTION));
+
+type Resolution = ReturnType<ReturnType<typeof resolver>["resolveModuleName"]>["resolvedModule"];
+
+const resolutions = new Map<string, Resolution>();
+
+/** Each answer is a request to the compiler, and many files name the same relative module. */
+function resolve(specifier: string, file: string): Resolution {
+  const dir = path.dirname(file);
+  const key = /^\.\.?\//.test(specifier) ? path.resolve(dir, specifier) : `${dir}\0${specifier}`;
+  if (!resolutions.has(key))
+    resolutions.set(
+      key,
+      resolver().resolveModuleName(specifier, dir, ModuleKind.ESNext).resolvedModule,
+    );
+  return resolutions.get(key);
+}
+
+/** The modules `text` names: its imports in source order, then those it augments. */
+function importedModules(file: string, text: string): string[] {
+  const { imports, moduleAugmentations } = parseSource(file, text);
+  return [...[...imports].sort((a, b) => a.pos - b.pos), ...moduleAugmentations]
+    .filter(ts.isStringLiteralLikeNode)
+    .map((name) => name.text);
 }
 
 const NODE_TYPES = "@types/node";
@@ -147,26 +169,22 @@ export const NODE_TYPES_RANGE = "^26.0.0";
 export const nodeGlobals = memo((): ReadonlySet<string> => {
   const globals = (types: string[]): Set<string> => {
     const file = "/globals.d.ts";
-    const options: ts.CompilerOptions = {
-      ...RESOLUTION,
-      lib: LIBS.esnext.map((lib) => `lib.${lib.toLowerCase()}.d.ts`),
-      types,
-      typeRoots: [TYPE_ROOTS],
-    };
-    const host = ts.createCompilerHost(options);
-    const { getSourceFile, fileExists } = host;
-    host.getSourceFile = (name, ...rest) =>
-      name === file
-        ? ts.createSourceFile(file, "", ts.ScriptTarget.ESNext)
-        : getSourceFile(name, ...rest);
-    host.fileExists = (name) => name === file || fileExists(name);
-    const program = ts.createProgram([file], options, host);
-    const symbols = program
-      .getTypeChecker()
-      .getSymbolsInScope(
-        program.getSourceFile(file)!,
-        ts.SymbolFlags.Type | ts.SymbolFlags.Value | ts.SymbolFlags.Namespace,
+    const snapshot = tsApi().createSnapshot({
+      fileSystem: createFileSystemLayer([[file, ""]]),
+      createPrograms: [
+        {
+          rootFiles: [file],
+          compilerOptions: { ...RESOLUTION, lib: [...LIBS.esnext], types, typeRoots: [TYPE_ROOTS] },
+        },
+      ],
+    });
+    const symbols = snapshot.operation.createdPrograms[0]
+      .getProject()
+      .checker.getSymbolsInScope(
+        { document: file, position: 0 },
+        SymbolFlags.Type | SymbolFlags.Value | SymbolFlags.Namespace,
       );
+    snapshot.dispose();
     return new Set(symbols.map(({ name }) => name));
   };
   const standard = globals([]);
@@ -184,7 +202,7 @@ export function namesNodeGlobal(file: string, text: string): boolean {
   const globals = nodeGlobals();
   if (![...new Set(text.match(/[A-Za-z_$][\w$]*/g))].some((word) => globals.has(word)))
     return false;
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, true);
+  const source = parseSource(file, text);
   const declared = new Set<string>();
   const used = new Set<string>();
   const leftmost = (name: ts.EntityName | ts.Expression): void => {
@@ -198,16 +216,15 @@ export function namesNodeGlobal(file: string, text: string): boolean {
       leftmost(node.exprName);
     else if (ts.isExpressionWithTypeArguments(node)) leftmost(node.expression);
     else if (
-      (ts.isDeclarationStatement(node) ||
-        ts.isVariableDeclaration(node) ||
-        ts.isImportClause(node) ||
-        ts.isImportSpecifier(node) ||
-        ts.isNamespaceImport(node) ||
-        ts.isTypeParameterDeclaration(node)) &&
-      node.name &&
-      ts.isIdentifier(node.name)
+      (ts.isDeclarationStatement(node) && !ts.isExportAssignment(node)) ||
+      ts.isVariableDeclaration(node) ||
+      ts.isImportClause(node) ||
+      ts.isImportSpecifier(node) ||
+      ts.isNamespaceImport(node) ||
+      ts.isTypeParameterDeclaration(node)
     ) {
-      declared.add(node.name.text);
+      const name = ts.getNameOfDeclaration(node);
+      if (name && ts.isIdentifier(name)) declared.add(name.text);
     }
     node.forEachChild(visit);
   };
@@ -258,8 +275,7 @@ export function undeclaredImports(
     const text = fs.readFileSync(file, "utf8");
     if (!undeclared.has(NODE_TYPES) && namesNodeGlobal(file, text))
       undeclared.set(NODE_TYPES, file);
-    const { importedFiles } = ts.preProcessFile(text, true, false);
-    for (const { fileName: specifier } of importedFiles) {
+    for (const specifier of importedModules(file, text)) {
       if (/^[.#]/.test(specifier)) {
         const reached = resolve(specifier, file)?.resolvedFileName;
         if (reached === undefined) continue;

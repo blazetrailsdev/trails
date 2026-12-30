@@ -32,7 +32,8 @@
 import * as path from "path";
 import { readFile } from "fs/promises";
 import { fileURLToPath } from "url";
-import ts from "typescript-5";
+import * as ts from "typescript/ast";
+import { parseSource } from "../parse-source.js";
 import { OUTPUT_DIR, ROOT_DIR, packageSrcDir } from "./config.js";
 import { bodyNameOf, tsBodyName } from "./include-graph.js";
 import { section, tally } from "./lint-call-mismatches.js";
@@ -99,7 +100,7 @@ function hasGuardInstanceof(body: ts.Node): boolean {
       found = true;
       return;
     }
-    ts.forEachChild(n, visit);
+    n.forEachChild(visit);
   };
   visit(body);
   return found;
@@ -136,7 +137,7 @@ function callsActsLike(body: ts.Node, names: ReadonlySet<string>): boolean {
         return;
       }
     }
-    ts.forEachChild(n, visit);
+    n.forEachChild(visit);
   };
   visit(body);
   return found;
@@ -147,7 +148,7 @@ function callsActsLike(body: ts.Node, names: ReadonlySet<string>): boolean {
  * whatever name the file imports it and through `.call` / `.apply`.
  */
 export function declaresActsLikeCall(source: string, name: string): boolean {
-  const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest, true);
+  const file = parseSource("x.ts", source);
   const names = actsLikeNames(file);
   let found = false;
   const visit = (n: ts.Node): void => {
@@ -156,7 +157,7 @@ export function declaresActsLikeCall(source: string, name: string): boolean {
       found = true;
       return;
     }
-    ts.forEachChild(n, visit);
+    n.forEachChild(visit);
   };
   visit(file);
   return found;
@@ -173,7 +174,7 @@ export function declaresInstanceofGuard(
   helpers: readonly string[] = [],
 ): boolean {
   const names = new Set([name, ...helpers]);
-  const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest, true);
+  const file = parseSource("x.ts", source);
   let found = false;
   const visit = (n: ts.Node): void => {
     if (found) return;
@@ -182,7 +183,7 @@ export function declaresInstanceofGuard(
       found = true;
       return;
     }
-    ts.forEachChild(n, visit);
+    n.forEachChild(visit);
   };
   visit(file);
   return found;
