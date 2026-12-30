@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/omniauth-github",
-  "version": "0.1.0-alpha0.20",
+  "version": "0.1.0-alpha0.21",
   "description": "GitHub sign-in strategy for OmniAuth, mirroring Ruby's omniauth-github",
   "license": "MIT",
   "repository": {

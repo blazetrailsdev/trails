@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/ember-cli-trails",
-  "version": "0.1.0-alpha0.20",
+  "version": "0.1.0-alpha0.21",
   "description": "Build and serve an EmberCLI app from a Trails app, mirroring the ember-cli-rails, ember-cli-rails-assets and html_page gems",
   "license": "MIT",
   "repository": {
