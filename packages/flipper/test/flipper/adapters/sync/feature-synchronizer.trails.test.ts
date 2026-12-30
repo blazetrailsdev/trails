@@ -1,8 +1,10 @@
+import { rbModName } from "@blazetrails/ruby-compat/object";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FeatureSynchronizer } from "../../../../lib/adapters/sync/feature-synchronizer.js";
 import type { Feature } from "../../../../lib/feature.js";
 import { Flipper } from "../../../../lib/flipper.js";
-import { GateValues } from "../../../../lib/gate-values.js";
+import type { GateValues } from "../../../../lib/gate-values.js";
+
+const describedClass = Flipper.Adapters.Sync.FeatureSynchronizer;
 
 describe("Flipper::Adapters::Sync::FeatureSynchronizer", () => {
   let adapter: InstanceType<typeof Flipper.Adapters.Memory>;
@@ -16,13 +18,17 @@ describe("Flipper::Adapters::Sync::FeatureSynchronizer", () => {
   const sync = async (remote: ConstructorParameters<typeof GateValues>[0]) => {
     const enable = vi.spyOn(adapter, "enable");
     const disable = vi.spyOn(adapter, "disable");
-    await new FeatureSynchronizer(
+    await new describedClass(
       feature,
       await feature.gateValues(),
-      new GateValues(remote),
+      new Flipper.GateValues(remote),
     ).call();
     return [enable.mock.calls.length, disable.mock.calls.length];
   };
+
+  it("is named by its Ruby path", () => {
+    expect(rbModName(describedClass)).toBe("Flipper::Adapters::Sync::FeatureSynchronizer");
+  });
 
   it("mirrors a remote expression with an empty group, which a public enable refuses", async () => {
     await expect(feature.enableExpression({ Any: [] })).rejects.toThrow(/empty Any\/All groups/);

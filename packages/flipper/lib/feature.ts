@@ -363,7 +363,7 @@ export class Feature {
   }
 
   /** @internal */
-  protected async enableExpressionFromSync(expression: unknown): Promise<boolean> {
+  private async enableExpressionFromSync(expression: unknown): Promise<boolean> {
     return await this.enableThing(Expression.build(expression), { validateExpression: false });
   }
 

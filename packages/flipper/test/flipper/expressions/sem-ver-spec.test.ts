@@ -3,6 +3,7 @@ import { ARRAY_METHOD_TABLE, sort } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
 import { kernelSrand } from "@blazetrails/ruby-compat/kernel-rand";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../../../lib/flipper.js";
@@ -120,7 +121,7 @@ describe("Flipper::Expressions::SemVer", () => {
     });
 
     it("is not equal to strings", () => {
-      expect(version("1.0.0")).not.toEqualRuby("1.0.0");
+      expect(rbEqual(version("1.0.0"), "1.0.0")).toBe(false);
     });
 
     it("raises when compared with a non version", () => {

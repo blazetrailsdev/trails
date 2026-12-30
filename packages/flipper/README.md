@@ -35,7 +35,9 @@ import {
   aFlipperAdapter,
   anAdapterThatStoresItsSyncVersion,
 } from "@blazetrails/flipper/spec/shared-adapter-specs.js";
-import { MyAdapter } from "../lib/my-adapter.js";
+import { Memory } from "@blazetrails/flipper/adapters/memory.js";
+
+class MyAdapter extends Memory {}
 
 describe("MyAdapter", () => {
   aFlipperAdapter(() => new MyAdapter());

@@ -267,7 +267,12 @@ describe("Flipper::Feature", () => {
     describe("with argument that has no gate", () => {
       it("raises error and does not add feature", async () => {
         const actor = new RObject();
-        await expect(subject.disable(actor)).rejects.toThrow(new Flipper.GateNotFound(actor));
+        await expect(subject.disable(actor)).rejects.toThrow(
+          expect.objectContaining({
+            name: "Flipper::GateNotFound",
+            message: `Could not find gate for ${rbInspect(actor)}`,
+          }),
+        );
         expect(await adapter.features()).toEqualRuby(new Set());
       });
     });

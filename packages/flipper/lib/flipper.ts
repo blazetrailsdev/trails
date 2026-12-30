@@ -8,6 +8,7 @@ import { Adapter, type AdapterSource } from "./adapter.js";
 import { Memoizable } from "./adapters/memoizable.js";
 import { Memory as MemoryAdapter } from "./adapters/memory.js";
 import { Strict } from "./adapters/strict.js";
+import { FeatureSynchronizer } from "./adapters/sync/feature-synchronizer.js";
 import { Wrapper } from "./adapters/wrapper.js";
 import { Configuration } from "./configuration.js";
 import { DSL, type DSLOptions, type InstanceOwner } from "./dsl.js";
@@ -425,7 +426,13 @@ export class Flipper {
     PercentageOfTime: PercentageOfTimeGate,
   };
   /** @noRailsEquivalent PERMANENT */
-  static readonly Adapters = { Memoizable, Memory: MemoryAdapter, Strict, Wrapper };
+  static readonly Adapters = {
+    Memoizable,
+    Memory: MemoryAdapter,
+    Strict,
+    Sync: { FeatureSynchronizer },
+    Wrapper,
+  };
   /** @noRailsEquivalent PERMANENT */
   static readonly Exporters = { Json: { Export: JsonExport, InvalidError, JsonError, V1 } };
   /** @noRailsEquivalent PERMANENT */

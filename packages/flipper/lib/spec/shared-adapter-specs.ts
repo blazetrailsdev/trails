@@ -1,6 +1,7 @@
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbModAncestors } from "@blazetrails/ruby-compat/include";
 import { rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Adapter, AdapterClassMethods, GatesHash } from "../adapter.js";
 import type { DSL } from "../dsl.js";
@@ -269,19 +270,19 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
   });
 
   it("can add, remove and list known features", async () => {
-    expect(new Set(await subject.features())).toEqual(new Set());
+    expect(rbEqual(await subject.features(), new Set())).toBe(true);
 
     expect(await subject.add(flipper.get("stats"))).toEqual(true);
-    expect(new Set(await subject.features())).toEqual(new Set(["stats"]));
+    expect(rbEqual(await subject.features(), new Set(["stats"]))).toBe(true);
 
     expect(await subject.add(flipper.get("search"))).toEqual(true);
-    expect(new Set(await subject.features())).toEqual(new Set(["stats", "search"]));
+    expect(rbEqual(await subject.features(), new Set(["stats", "search"]))).toBe(true);
 
     expect(await subject.remove(flipper.get("stats"))).toEqual(true);
-    expect(new Set(await subject.features())).toEqual(new Set(["search"]));
+    expect(rbEqual(await subject.features(), new Set(["search"]))).toBe(true);
 
     expect(await subject.remove(flipper.get("search"))).toEqual(true);
-    expect(new Set(await subject.features())).toEqual(new Set());
+    expect(rbEqual(await subject.features(), new Set())).toBe(true);
   });
 
   it("clears all the gate values for the feature on remove", async () => {
@@ -306,7 +307,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
   it("can clear all the gate values for a feature", async () => {
     const actor22 = new Flipper.Actor("22");
     await subject.add(feature);
-    expect(new Set(await subject.features())).toContain(feature.key);
+    expect((await subject.features()).has(feature.key)).toBe(true);
 
     expect(await subject.enable(feature, booleanGate, new Flipper.Types.Boolean())).toEqual(true);
     expect(await subject.enable(feature, groupGate, flipper.group("admins"))).toEqual(true);
@@ -321,7 +322,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
     );
 
     expect(await subject.clear(feature)).toEqual(true);
-    expect(new Set(await subject.features())).toContain(feature.key);
+    expect((await subject.features()).has(feature.key)).toBe(true);
     expect(await subject.get(feature)).toEqual(subject.defaultConfig());
   });
 
@@ -407,7 +408,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
   });
 
   it("can get_all features when there are none", async () => {
-    expect(new Set(await subject.features())).toEqual(new Set());
+    expect(rbEqual(await subject.features(), new Set())).toBe(true);
     expect(await subject.getAll()).toEqual({});
   });
 
@@ -463,7 +464,7 @@ export function anAdapterThatStoresItsSyncVersion(
     await subject.add(new Flipper.Feature("search", subject));
     await subject.setSyncVersion(version);
 
-    expect(new Set(await subject.features())).toEqual(new Set(["search"]));
+    expect(rbEqual(await subject.features(), new Set(["search"]))).toBe(true);
     expect(Object.keys(await subject.getAll())).toEqual(["search"]);
   });
 
@@ -486,7 +487,7 @@ export function anAdapterThatStoresItsSyncVersion(
     await source.setSyncVersion(older);
 
     expect(await Flipper.new(subject).import(source)).toBe(true);
-    expect(new Set(await subject.features())).toEqual(new Set(["stats"]));
+    expect(rbEqual(await subject.features(), new Set(["stats"]))).toBe(true);
     expect(await subject.syncVersion()).toEqual(version);
   });
 }

@@ -173,3 +173,8 @@ export class FeatureSynchronizer {
     return this.remoteBoolean;
   }
 }
+
+import { defineConstants } from "@blazetrails/ruby-compat/classpath";
+defineConstants([
+  [() => FeatureSynchronizer, null, "Flipper::Adapters::Sync::FeatureSynchronizer"],
+]);

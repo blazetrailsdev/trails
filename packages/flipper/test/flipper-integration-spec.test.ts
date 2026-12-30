@@ -1,4 +1,5 @@
 import * as KernelRand from "@blazetrails/ruby-compat/kernel-rand";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -228,7 +229,12 @@ describe("Flipper", () => {
     describe("with argument that has no gate", () => {
       it("raises error", async () => {
         const actor = new RObject();
-        await expect(feature.enable(actor)).rejects.toThrow(new Flipper.GateNotFound(actor));
+        await expect(feature.enable(actor)).rejects.toThrow(
+          expect.objectContaining({
+            name: "Flipper::GateNotFound",
+            message: `Could not find gate for ${rbInspect(actor)}`,
+          }),
+        );
       });
     });
   });
@@ -394,7 +400,12 @@ describe("Flipper", () => {
     describe("with argument that has no gate", () => {
       it("raises error", async () => {
         const actor = new RObject();
-        await expect(feature.disable(actor)).rejects.toThrow(new Flipper.GateNotFound(actor));
+        await expect(feature.disable(actor)).rejects.toThrow(
+          expect.objectContaining({
+            name: "Flipper::GateNotFound",
+            message: `Could not find gate for ${rbInspect(actor)}`,
+          }),
+        );
       });
     });
   });

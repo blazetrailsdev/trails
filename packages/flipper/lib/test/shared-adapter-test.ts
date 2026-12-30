@@ -1,6 +1,7 @@
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbModAncestors } from "@blazetrails/ruby-compat/include";
 import { rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Adapter, AdapterClassMethods, GatesHash } from "../adapter.js";
 import type { DSL } from "../dsl.js";
@@ -262,19 +263,19 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
   });
 
   it("can add remove and list known features", async () => {
-    expect(new Set(await adapter.features())).toEqual(new Set());
+    expect(rbEqual(await adapter.features(), new Set())).toBe(true);
 
     expect(await adapter.add(flipper.get("stats"))).toEqual(true);
-    expect(new Set(await adapter.features())).toEqual(new Set(["stats"]));
+    expect(rbEqual(await adapter.features(), new Set(["stats"]))).toBe(true);
 
     expect(await adapter.add(flipper.get("search"))).toEqual(true);
-    expect(new Set(await adapter.features())).toEqual(new Set(["stats", "search"]));
+    expect(rbEqual(await adapter.features(), new Set(["stats", "search"]))).toBe(true);
 
     expect(await adapter.remove(flipper.get("stats"))).toEqual(true);
-    expect(new Set(await adapter.features())).toEqual(new Set(["search"]));
+    expect(rbEqual(await adapter.features(), new Set(["search"]))).toBe(true);
 
     expect(await adapter.remove(flipper.get("search"))).toEqual(true);
-    expect(new Set(await adapter.features())).toEqual(new Set());
+    expect(rbEqual(await adapter.features(), new Set())).toBe(true);
   });
 
   it("clears all the gate values for the feature on remove", async () => {
@@ -299,7 +300,7 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
   it("can clear all the gate values for a feature", async () => {
     const actor22 = new Flipper.Actor("22");
     await adapter.add(feature);
-    expect(new Set(await adapter.features())).toContain(feature.key);
+    expect((await adapter.features()).has(feature.key)).toBe(true);
 
     expect(await adapter.enable(feature, booleanGate, new Flipper.Types.Boolean())).toEqual(true);
     expect(await adapter.enable(feature, groupGate, flipper.group("admins"))).toEqual(true);
@@ -314,7 +315,7 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
     );
 
     expect(await adapter.clear(feature)).toEqual(true);
-    expect(new Set(await adapter.features())).toContain(feature.key);
+    expect((await adapter.features()).has(feature.key)).toBe(true);
     expect(await adapter.get(feature)).toEqual(adapter.defaultConfig());
   });
 
@@ -401,7 +402,7 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
 
   it("can get all features when there are none", async () => {
     const expected = {};
-    expect(new Set(await adapter.features())).toEqual(new Set());
+    expect(rbEqual(await adapter.features(), new Set())).toBe(true);
     expect(await adapter.getAll()).toEqual(expected);
   });
 
