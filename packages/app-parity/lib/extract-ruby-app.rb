@@ -217,6 +217,7 @@ class AppVisitor < Prism::Visitor
     @owners = []
     @owned = {}
     @hooked = []
+    @borrowed = false
     @test_defs = {}
     @singleton = 0
     @in_class = false
@@ -266,9 +267,9 @@ class AppVisitor < Prism::Visitor
   def visit_call_node(node)
     args = node.arguments&.arguments || []
     receiver = node.receiver&.slice || "self"
-    return with_hook(@singleton, @option_mergers.merge("self" => {}, **receivers_of(node.block, {}))) { super } if %i[class_eval class_exec module_eval module_exec instance_eval instance_exec].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
+    return with_hook(@singleton, @option_mergers.merge("self" => {}, **receivers_of(node.block, {})), borrowed: @borrowed || !@declaring) { super } if %i[class_eval class_exec module_eval module_exec instance_eval instance_exec].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
 
-    mark_owner(node, args) if @owners.any? && @singleton.zero? && (receiver == "self" || (@declaring && @option_mergers.key?(receiver)))
+    mark_owner(node, args) if @owners.any? && @singleton.zero? && owner?(receiver)
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name) && @option_mergers.key?(receiver)
     @filters.concat(defaults_of(node, args)) if node.name == :default
     @filters << valued(node, "", text(args.first)) if STREAMS.include?(node.name) && args.any?
@@ -392,12 +393,12 @@ class AppVisitor < Prism::Visitor
     @methods << { owner: @owners.join("::"), name: name.unescaped, singleton: true, scope: true, line: node.location.start_line }
   end
 
-  def with_hook(singleton, option_mergers, declaring = @declaring, in_hook = true)
-    saved = [@singleton, @option_mergers, @declaring, @in_hook]
-    @singleton, @option_mergers, @declaring, @in_hook = singleton, option_mergers, declaring, in_hook
+  def with_hook(singleton, option_mergers, declaring = @declaring, in_hook = true, borrowed: @borrowed)
+    saved = [@singleton, @option_mergers, @declaring, @in_hook, @borrowed]
+    @singleton, @option_mergers, @declaring, @in_hook, @borrowed = singleton, option_mergers, declaring, in_hook, borrowed
     yield
   ensure
-    @singleton, @option_mergers, @declaring, @in_hook = saved
+    @singleton, @option_mergers, @declaring, @in_hook, @borrowed = saved
   end
 
   def receivers_of(block, options)
@@ -452,6 +453,12 @@ class AppVisitor < Prism::Visitor
     return namespace?(node.block.body, false) if node.name == :eager_autoload && node.block.is_a?(Prism::BlockNode)
 
     %i[autoload private_constant].include?(node.name)
+  end
+
+  def owner?(receiver)
+    return !@borrowed if receiver == "self"
+
+    (@declaring && @option_mergers.key?(receiver)) || [@owners.last, @owners.join("::")].include?(receiver.delete_prefix("::"))
   end
 
   def mark_owner(node, args)

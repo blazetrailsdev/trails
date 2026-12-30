@@ -8,6 +8,7 @@ import { compareApp, extractRuby, main, type ItemResult } from "../lib/app-compa
 import { classifyGems, loadGemRegistry } from "../lib/deps.js";
 import { resolveLevels, type LevelsConfig } from "../lib/levels.js";
 import type { App } from "../lib/load-config.js";
+import { looseLinks, plan } from "../lib/plan.js";
 import type { Report } from "../lib/report.js";
 import { scaffold } from "../lib/scaffold.js";
 import { CONSIDERED } from "../lib/unread.js";
@@ -100,12 +101,8 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
         "module Audited; def self.included(base); base.before_action :audit; other.before_action :stray; base.class_eval do; before_action :classic; end; base.module_eval { |k| k.before_action :inner }; end; def self.inherited(k); before_action :late; k.has_many :odd; end; end",
       "rails/app/controllers/a_controller.rb":
         "class AController; with_options(only: :show) { |c| c.before_action :opted }; end",
-      "rails/app/models/a.rb":
-        'class A < B; class << self; def inherited(k); k.table_name = "zz"; k.abstract_class = true; end; end; end',
     });
-    const files = await extractRuby(app);
-    expect(files["app/models/a.rb"].owners!.A).not.toHaveProperty("table");
-    const rows = Object.values(files).flatMap(({ models = {}, filters = [] }) => [
+    const rows = Object.values(await extractRuby(app)).flatMap(({ models = {}, filters = [] }) => [
       ...Object.values(models).flatMap((own) => own.map((r) => `${r.macro} ${r.name}`)),
       ...filters.map((f) => `${f.macro} ${f.name}`),
     ]);
@@ -115,7 +112,7 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
     await scaffold(app, []);
     await main(app, ["--json"]);
     const { models } = (JSON.parse(lines.at(-1)!) as Report).levels;
-    expect(models!.items.map((i) => i.status)).toEqual(Array(6).fill("matched"));
+    expect(models!.items.map((i) => i.status)).toEqual(Array(5).fill("matched"));
   });
 
   it("counts a class with no item of its own", async () => {
@@ -254,6 +251,85 @@ export class Shelf { books() {} }`;
     expect(await problems("    schema_dump: hub.rb\n")).toEqual([]);
     expect(await problems("")).toEqual(["ERB decides schema_dump of hub (config/database.yml:5)"]);
   });
+
+  it("records a table name for the class it is set on", async () => {
+    const app = await appOf({
+      "rails/app/models/a.rb": `class A < B
+  class << self
+    def inherited(k)
+      k.table_name = "a"
+      k.abstract_class = true
+    end
+  end
+end
+class C < B
+  def self.inherited(k)
+    k.class_eval { self.table_name = "c"; self.abstract_class = true }
+  end
+end
+class D < B; D.table_name = "d"; end
+class E::F < B; ::E::F.table_name = "f"; end
+class G < B; Other.table_name = "g"; end
+module H
+  def self.included(base)
+    base.table_name = "h"
+  end
+end
+module I
+  def self.included(base)
+    base.class_eval { self.table_name = "i" }
+  end
+end`,
+    });
+    const { owners = {} } = (await extractRuby(app))["app/models/a.rb"];
+    const found = Object.entries(owners).map(([name, o]) => `${name} ${o.table} ${o.abstract}`);
+    expect(found).toEqual([
+      "A undefined false",
+      "C undefined false",
+      "D d false",
+      "E::F f false",
+      "G undefined false",
+      "H h false",
+      "I i false",
+    ]);
+  });
+
+  it("lists the links that tie a large step together", async () => {
+    const files: Record<string, string> = {
+      "rails.json": JSON.stringify({ version: "v1", entities: {} }),
+      "rails/app/models/application_record.rb":
+        "class ApplicationRecord < ActiveRecord::Base\n  primary_abstract_class\nend",
+    };
+    for (let i = 0; i < 12; i++) {
+      const body = `\n  belongs_to :next, class_name: "M${(i + 1) % 12}"`;
+      files[`rails/app/models/m${i}.rb`] = `class M${i} < ApplicationRecord${body}\nend`;
+    }
+    const app = { ...(await appOf(files)), manifest: `${dir}/rails.json` };
+    const steps = async (): Promise<string[]> => {
+      lines.length = 0;
+      await plan(app, []);
+      return lines.filter((l) => !/ (write|unported|has its files)/.test(l));
+    };
+    const first = await steps();
+    const at = first.indexOf("        leave out first, to port it in the order below:");
+    expect(first[at + 1]).toMatch(/^ {10}M\d+ belongs_to :next \(app\/models\/m\d+\.rb:2\)$/);
+    expect(first).toHaveLength(at + 2);
+    expect(await steps()).toEqual(first);
+  });
+});
+
+it("finds the links that split a step two of them tie", () => {
+  const files = Array.from({ length: 12 }, (_, i) => `m${i}`);
+  const chain = files.slice(1).map((file, i) => ({ from: `m${i}`, file }));
+  const back = (macro: string, name: string, through?: string) => {
+    return { from: "m11", file: "m0", link: { macro, name, through, at: "m11:1" } };
+  };
+  const [concern, notes] = [back("include", "Paged"), back("has_many", "notes", "pages")];
+  const namesOf = (edges: typeof chain) => looseLinks(files, edges).links.map((l) => l.name);
+  expect(namesOf([...chain, concern])).toEqual(["Paged"]);
+  expect(namesOf([...chain, notes, concern])).toEqual(["Paged", "notes"]);
+  expect(namesOf(chain)).toEqual([]);
+  expect(looseLinks(files.slice(0, 10), [...chain, concern]).links).toEqual([]);
 });
 
 it("covers Sorbet, development tools and the standard library", async () => {

@@ -191,6 +191,10 @@ that `exclude` or `disabled` names are left out.
 which a `belongs_to` target still comes first where it can. A polymorphic association
 names no model, so it orders nothing.
 
+In a large app the central models all reach each other, so one step can hold many. A step of more than ten models lists the
+links to leave out first: `through:` associations, concerns or `belongs_to`, each with its `file:line`. Without them the step
+splits into parts of ten models or fewer, and its models are in the order that gives. The list is short, but not always the shortest.
+
 Under each model are the files `scaffold` would write for it, and each unported Rails API
 it calls, as `--readiness` finds them. `plan` writes no file and no method body: run
 `scaffold`, then port the bodies in this order.

@@ -91,6 +91,11 @@ export interface Readiness {
   levels: { [L in Level]?: LevelUses };
 }
 
+export interface Dependency {
+  file: string;
+  link?: { macro: string; name: string; through?: string };
+}
+
 type Side = "instance" | "class";
 type Type = { name: string; side: Side; model?: string };
 type Found = {
@@ -249,19 +254,23 @@ export class Resolver {
     return Object.keys(this.#app).filter((name) => this.#files[name] === file);
   }
 
-  dependencies(fqn: string): { needed: string[]; through: string[] } {
+  dependencies(fqn: string): Dependency[] {
     const { includes = [], associations = {} } = own(this.#app, fqn) ?? {};
-    const mixins = includes.map((mixin) => this.constant(mixin, fqn));
-    const needed = [this.#parent(fqn), ...mixins];
-    const through: (string | undefined)[] = [];
-    for (const [name, { macro, through: via }] of Object.entries(associations)) {
+    const found: Dependency[] = [];
+    const add = (needed: string | undefined, link?: Dependency["link"]): void => {
+      const file = needed && own(this.#files, needed);
+      if (file) found.push({ file, link });
+    };
+    add(this.#parent(fqn));
+    for (const name of includes) add(this.constant(name, fqn), { macro: "include", name });
+    for (const [name, { macro, through }] of Object.entries(associations)) {
       const target = this.#association(fqn, name, "instance")?.name;
-      if (macro === "belongs_to") needed.push(target);
-      if (via !== undefined) through.push(this.#association(fqn, via, "instance")?.name, target);
+      if (macro === "belongs_to") add(target, { macro, name });
+      if (through === undefined) continue;
+      add(this.#association(fqn, through, "instance")?.name, { macro, name, through });
+      add(target, { macro, name, through });
     }
-    const filesOf = (names: (string | undefined)[]) =>
-      names.flatMap((name) => (name && own(this.#files, name)) ?? []);
-    return { needed: filesOf(needed), through: filesOf(through) };
+    return found;
   }
 
   constant(name: string, from: string): string | undefined {
