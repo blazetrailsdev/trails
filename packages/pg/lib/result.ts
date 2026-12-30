@@ -186,17 +186,21 @@ export class Result {
   }
 
   ftype(index: number): number {
-    if (index < 0 || index >= this.fields().length) {
-      throw new ArgumentError(`invalid field number ${index}`);
+    const result = this._pgresultGet();
+    const i = rbNum2Int(index);
+    if (i < 0 || i >= this.nfields()) {
+      throw new ArgumentError(`invalid field number ${i}`);
     }
-    return this._pgresultGet().fields[index].dataTypeID;
+    return result.fields[i].dataTypeID;
   }
 
   fmod(columnNumber: number): number {
-    if (columnNumber < 0 || columnNumber >= this.fields().length) {
-      throw new ArgumentError(`Column number is out of range: ${columnNumber}`);
+    const result = this._pgresultGet();
+    const fnumber = rbNum2Int(columnNumber);
+    if (fnumber < 0 || fnumber >= this.nfields()) {
+      throw new ArgumentError(`Column number is out of range: ${fnumber}`);
     }
-    return this._pgresultGet().fields[columnNumber].dataTypeModifier;
+    return result.fields[fnumber].dataTypeModifier;
   }
 
   ftable(columnNumber: number): number {
@@ -216,13 +220,16 @@ export class Result {
   }
 
   getvalue(tupNum: number, fieldNum: number): unknown {
-    if (tupNum < 0 || tupNum >= this.ntuples()) {
-      throw new ArgumentError(`invalid tuple number ${tupNum}`);
+    this._pgresultGet();
+    const i = rbNum2Int(tupNum);
+    const j = rbNum2Int(fieldNum);
+    if (i < 0 || i >= this.ntuples()) {
+      throw new ArgumentError(`invalid tuple number ${i}`);
     }
-    if (fieldNum < 0 || fieldNum >= this.fields().length) {
-      throw new ArgumentError(`invalid field number ${fieldNum}`);
+    if (j < 0 || j >= this.nfields()) {
+      throw new ArgumentError(`invalid field number ${j}`);
     }
-    return this.#typecastResultValue(tupNum, fieldNum);
+    return this.#typecastResultValue(i, j);
   }
 
   cmdTuples(): number {
@@ -234,12 +241,23 @@ export class Result {
   }
 
   values(): unknown[][] {
-    return ((this._pgresultGet().rows ?? []) as unknown[][]).map((row, i) =>
-      row.map((_, j) => this.#typecastResultValue(i, j)),
-    );
+    const numRows = this.ntuples();
+    const numFields = this.nfields();
+    const results: unknown[][] = new Array(numRows);
+
+    for (let row = 0; row < numRows; row++) {
+      const rowValues: unknown[] = new Array(numFields);
+
+      for (let field = 0; field < numFields; field++) {
+        rowValues[field] = this.#typecastResultValue(row, field);
+      }
+      results[row] = rowValues;
+    }
+    return results;
   }
 
   get(index: number): Record<string, unknown> {
+    this._pgresultGet();
     const tupleNum = rbNum2Int(index);
     const numTuples = this.ntuples();
     if (tupleNum < 0 || tupleNum >= numTuples) {

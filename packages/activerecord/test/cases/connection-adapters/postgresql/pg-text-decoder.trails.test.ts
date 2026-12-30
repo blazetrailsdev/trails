@@ -233,7 +233,7 @@ describe("PGTextDecoder — timestamps match Time.new", () => {
     });
   }
 
-  it("takes the timespec path only where Date.UTC agrees with Time.new", () => {
+  it("takes the timespec path in every year, and Time.new only for timegm's -1", () => {
     const spy = vi.spyOn(RubyTime, "timespecNew");
     const coder = new PG.TextDecoder.TimestampUtc(undefined, {
       oid: OID_TIMESTAMP,
@@ -244,7 +244,9 @@ describe("PGTextDecoder — timestamps match Time.new", () => {
       expect(spy).toHaveBeenCalledTimes(1);
       coder.decode("0099-01-01 00:00:00");
       coder.decode("275760-01-01 00:00:00");
-      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledTimes(3);
+      expect((coder.decode("1969-12-31 23:59:59") as RubyTime).toI()).toBe(-1);
+      expect(spy).toHaveBeenCalledTimes(3);
     } finally {
       spy.mockRestore();
     }
