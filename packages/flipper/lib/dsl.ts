@@ -242,7 +242,7 @@ export class DSL {
     return this.adapter.isReadOnly();
   }
 
-  async sync(): Promise<unknown> {
+  async sync(): Promise<null> {
     return null;
   }
 

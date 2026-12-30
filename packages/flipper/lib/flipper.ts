@@ -298,7 +298,7 @@ export class Flipper {
     return this.instance.isReadOnly();
   }
 
-  static async sync(): Promise<unknown> {
+  static async sync(): Promise<null> {
     return await this.instance.sync();
   }
 
