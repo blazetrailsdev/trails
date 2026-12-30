@@ -1,3 +1,4 @@
+import "../../constants.http-client.generated.js";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import type { HttpDebugOutput } from "@blazetrails/ruby-compat/http-adapter";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
@@ -185,16 +186,17 @@ export class Client {
 
   /** @internal */
   private clientFrameworks(): Record<string, string> {
-    const frameworks: Record<string, string> = {};
-    for (const [framework, detect] of Object.entries(Client.CLIENT_FRAMEWORKS)) {
-      try {
-        const version = detect();
-        if (version != null) frameworks[framework] = version;
-      } catch {
-        continue;
-      }
-    }
-    return frameworks;
+    return Object.fromEntries(
+      Object.entries(Client.CLIENT_FRAMEWORKS)
+        .map(([framework, detect]): [string, string | undefined] => {
+          try {
+            return [framework, detect()];
+          } catch {
+            return [framework, undefined];
+          }
+        })
+        .filter((entry): entry is [string, string] => entry[1] != null),
+    );
   }
 
   /** @internal */

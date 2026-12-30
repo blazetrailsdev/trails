@@ -1,3 +1,4 @@
+import "../constants.http.generated.js";
 import { sort } from "@blazetrails/ruby-compat/array";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { fetch, hashAref, hashAset } from "@blazetrails/ruby-compat/hash";

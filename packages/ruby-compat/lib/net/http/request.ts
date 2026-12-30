@@ -278,33 +278,13 @@ export class HTTPRequest {
     this._header[key.toLowerCase()] = [val];
   }
 
-  /** @noRailsEquivalent PERMANENT — `HTTPHeader#add_field` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:261-268`). */
+  /** @noRailsEquivalent PERMANENT */
   addField(key: string, val: string | readonly string[]): void {
-    const stringifiedDowncasedKey = key.toLowerCase();
-    if (Object.hasOwn(this._header, stringifiedDowncasedKey)) {
-      this.appendFieldValue(this._header[stringifiedDowncasedKey], val);
-    } else {
-      this.setField(key, val);
+    const vals = [val].flat();
+    if (vals.some((x) => /[\r\n]/.test(x))) {
+      throw new ArgumentError("header field value cannot include CR/LF");
     }
-  }
-
-  /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#set_field` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:270-283`). */
-  private setField(key: string, val: string | readonly string[]): void {
-    const ary: string[] = [];
-    this.appendFieldValue(ary, val);
-    this._header[key.toLowerCase()] = ary;
-  }
-
-  /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#append_field_value` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:285-296`). */
-  private appendFieldValue(ary: string[], val: string | readonly string[]): void {
-    if (typeof val !== "string") {
-      for (const x of val) this.appendFieldValue(ary, x);
-    } else {
-      if (/[\r\n]/.test(val)) {
-        throw new ArgumentError("header field value cannot include CR/LF");
-      }
-      ary.push(val);
-    }
+    (this._header[key.toLowerCase()] ??= []).push(...vals);
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#to_hash` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:477-479`). */

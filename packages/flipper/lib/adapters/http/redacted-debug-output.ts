@@ -1,3 +1,4 @@
+import "../../constants.http-redacted-debug-output.generated.js";
 import type { HttpDebugOutput } from "@blazetrails/ruby-compat/http-adapter";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
@@ -40,7 +41,8 @@ export class RedactedDebugOutput {
     return this;
   }
 
-  methodMissing(name: string, ...args: unknown[]): unknown {
+  /** @internal */
+  methodMissing(name: string, ...args: unknown[] | [...unknown[], () => unknown]): unknown {
     if (rbObjRespondTo(this._output, name)) {
       return rbFSend(this._output, name, ...args);
     } else {
@@ -48,6 +50,7 @@ export class RedactedDebugOutput {
     }
   }
 
+  /** @internal */
   respondToMissing(name: string, includePrivate = false): boolean {
     return (
       rbObjRespondTo(this._output, name) ||

@@ -1,3 +1,4 @@
+import "../../constants.http-error.generated.js";
 import type { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";

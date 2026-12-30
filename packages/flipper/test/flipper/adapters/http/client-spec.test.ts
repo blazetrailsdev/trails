@@ -7,17 +7,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Client } from "../../../../lib/adapters/http/client.js";
 import { Flipper } from "../../../../lib/flipper.js";
 
-function stubRequest(): string[] {
-  const requests: string[] = [];
+function stubRequest(method: string, uri: string): () => void {
+  const stub = vi.fn<() => void>();
   vi.spyOn(HTTP.prototype, "request").mockImplementation(async function (
     this: InstanceType<typeof HTTP>,
     req,
   ) {
-    const port = this.port === 80 ? "" : `:${this.port}`;
-    requests.push(`${req.method} http://${this.address}${port}${req.path}`);
+    if (`${req.method} http://${this.addrPort()}${req.path}` === `${method} ${uri}`) stub();
     return new Net.HTTPOK("1.1", "200", "OK");
   });
-  return requests;
+  return stub;
 }
 
 describe("Flipper::Adapters::Http::Client", () => {
@@ -27,9 +26,7 @@ describe("Flipper::Adapters::Http::Client", () => {
 
   describe("#initialize", () => {
     it("requires url", () => {
-      const build = () => new Client();
-      expect(build).toThrow(KeyError);
-      expect(build).toThrow(/^key not found: :url$/);
+      expect(() => new Client()).toThrow(new KeyError("key not found: :url"));
     });
 
     it("sets default headers", () => {
@@ -46,7 +43,7 @@ describe("Flipper::Adapters::Http::Client", () => {
         url: "http://example.com",
         headers: { "custom-header": "value" },
       });
-      expect(client.headers).toMatchObject({ "custom-header": "value" });
+      expect(client.headers).toInclude({ "custom-header": "value" });
     });
 
     it("overrides default headers with custom headers", () => {
@@ -110,9 +107,9 @@ describe("Flipper::Adapters::Http::Client", () => {
       ],
     ]) {
       it(`requests ${expected} for ${path} under ${url}`, async () => {
-        const requests = stubRequest();
+        const stub = stubRequest("GET", expected);
         await new Client({ url }).get(path);
-        expect(requests).toEqual([`GET ${expected}`]);
+        expect(stub).toHaveBeenCalledOnce();
       });
     }
   });
