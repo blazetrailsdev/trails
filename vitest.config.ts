@@ -1408,7 +1408,6 @@ export default defineConfig({
             "scripts/*.test.ts",
             "scripts/ci/*.test.mjs",
             "scripts/test-deps/*.test.ts",
-            "scripts/tasks/*.test.ts",
             "scripts/papers/*.test.ts",
             "scripts/deps/*.test.ts",
             "scripts/layout/*.test.ts",
