@@ -681,7 +681,8 @@ export async function main(app: App, args: string[]): Promise<number> {
     const rails = isReadinessRun ? await requireManifest(app) : await readManifest(app);
     const cache = await openCache(app);
     const rubyFiles = await extractRuby(app, cache);
-    results.push(...(await compareApp(app, rubyFiles, cache, surfaces.includes("models"))));
+    const isModelsRun = app.surfaces?.includes("models") ?? true;
+    results.push(...(await compareApp(app, rubyFiles, cache, isModelsRun)));
     results.push(...(await compareTemplates(app)));
     linkMailerViews(results);
     application = rubyFiles[APPLICATION];

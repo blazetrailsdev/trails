@@ -522,7 +522,7 @@ Items are found the same way in every level:
 
 A class or module with no such item of its own, such as `class PageNotFound < StandardError; end`, is one item of `api`, of kind
 `class` in `--json`. Any export of its name in the file matches it: a class, `const`, interface, type or enum. A module that only
-holds other constants is not an item. A model with only macros is one when the `models` surface, which counts those, is not run. `gem <dir>` does not count these.
+holds other constants is not an item. A model with only macros is one when the config's `surfaces` leaves out `models`, which counts those. `gem <dir>` does not count these.
 
 A nested class such as `BookPolicy::Scope` is matched by a class in a static member, `static Scope = class { … }`, by one that
 `constSet(BookPolicy, "Scope", Klass)` puts there in the same file, or by a top-level class of the file.

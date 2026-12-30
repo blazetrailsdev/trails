@@ -15,8 +15,6 @@ export const APPLICATION = "config/application.rb";
 
 export const FRAMEWORK_DEFAULTS = /(^|\/)config\/initializers\/new_framework_defaults_[^/]*\.rb$/;
 
-const minorOf = (version: string): string => version.split(".").slice(0, 2).join(".");
-
 function compareMinor(a: string, b: string): number {
   const [[major, minor = 0], [other, otherMinor = 0]] = [a, b].map((v) => v.split(".").map(Number));
   return major - other || minor - otherMinor;
@@ -33,13 +31,13 @@ export async function readRails(
   const { gems } = parseLockfile((await read("Gemfile.lock")) ?? "");
   const app = (gems.get("rails") ?? gems.get("railties"))?.version ?? null;
   const ported = (await loadGemRegistry()).ported.rails.version!;
+  const given = extracted?.loadDefaults;
+  if (given !== undefined) return { app, ported, loadDefaults: given };
   const source = await read(APPLICATION);
   if (source === undefined) return { app, ported };
   try {
-    const { [APPLICATION]: parsed } = extracted
-      ? { [APPLICATION]: extracted }
-      : await parseRuby(levels, { [APPLICATION]: ["config", source] });
-    return { app, ported, loadDefaults: parsed.loadDefaults ?? null };
+    const parsed = await parseRuby(levels, { [APPLICATION]: ["config", source] });
+    return { app, ported, loadDefaults: parsed[APPLICATION].loadDefaults };
   } catch (error) {
     if (!(error instanceof ParityError)) throw error;
     console.error(`${APPLICATION} is not read: ${error.message}`);
@@ -53,7 +51,7 @@ export async function railsLines(
 ): Promise<string[]> {
   const files = await globFiles(rubyRoot, "config/initializers/new_framework_defaults_*.rb");
   const rest = files.length > 0 ? [`  unfinished Rails upgrade: ${files.join(", ")}`] : [];
-  const trails = `and trails ports ${minorOf(ported)}`;
+  const trails = `and trails ports ${ported.split(".").slice(0, 2).join(".")}`;
   const gap = app === null ? 0 : compareMinor(app, ported);
   if (gap > 0) {
     const line = `Rails: this app is on ${app}, ${trails}. This release of trails does not port that Rails version yet.`;

@@ -95,14 +95,13 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
       "rails/app/models/concerns/priced.rb":
         "module Priced; def self.included(base); base.has_many :prices; base.scope :sold, -> { }; other.has_many :pages; has_many :leaves; end; end",
       "rails/app/models/concerns/shelved.rb":
-        "module Shelved; extend ActiveSupport::Concern; included do |base|; base.belongs_to :shelf; base.class_eval { has_many :boxes }; other.has_many :pages; end; end",
+        "module Shelved; extend ActiveSupport::Concern; included do |base|; base.belongs_to :shelf; base.class_exec { has_many :boxes }; other.has_many :pages; end; end",
       "rails/app/controllers/concerns/audited.rb":
         "module Audited; def self.included(base); base.before_action :audit; other.before_action :stray; base.class_eval do; before_action :classic; end; end; end",
       "rails/app/controllers/a_controller.rb":
         "class AController; with_options(only: :show) { |c| c.before_action :opted }; end",
     });
-    const files = await extractRuby(app);
-    const rows = Object.values(files).flatMap(({ models = {}, filters = [] }) => [
+    const rows = Object.values(await extractRuby(app)).flatMap(({ models = {}, filters = [] }) => [
       ...Object.values(models).flatMap((own) => own.map((r) => `${r.macro} ${r.name}`)),
       ...filters.map((f) => `${f.macro} ${f.name}`),
     ]);
@@ -119,7 +118,7 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
     const ruby = `class Novel < Book; end
 class Missing < Book; end
 module Library; class Kind; end; class Lost < StandardError; end; end
-module Names; autoload :G, "g"; LIST = [].freeze; private_constant :LIST; end
+module Names; extend ActiveSupport::Autoload; eager_autoload { autoload :H }; autoload :G, "g"; LIST = [].freeze; private_constant :LIST; end
 class Shape; end
 class Poem < Book; belongs_to :author; end
 class Shelf; def books = []; end`;
@@ -143,7 +142,7 @@ export class Shelf { books() {} }`;
     ]);
     await main(app, ["--missing"]);
     expect(lines).toContainEqual(expect.stringContaining("classes 4/5"));
-    await main(app, ["api", "--missing"]);
+    await main({ ...app, surfaces: ["api"] }, ["--missing"]);
     expect(lines).toContainEqual(expect.stringContaining("- Poem ("));
   });
 
@@ -163,9 +162,8 @@ export class Shelf { books() {} }`;
     const scope = "resolve() {} static Inner = class { deep() {} };";
     const all = "matched matched matched";
     expect(await statuses(policy(`static Scope = class extends A.Scope { ${scope} };`))).toBe(all);
-    expect(
-      await statuses(policy("", `class S { ${scope} } constSet(BookPolicy, "Scope", S);`)),
-    ).toBe(all);
+    const seated = policy("", `class S { ${scope} } constSet(BookPolicy, "Scope", S);`);
+    expect(await statuses(seated)).toBe(all);
     expect(await statuses(policy("", "export class Scope { resolve() {} deep() {} }"))).toMatch(
       /^matched matched/,
     );
@@ -218,6 +216,7 @@ export class Shelf { books() {} }`;
     const [old, current] = ["config.load_defaults 7.0", "config.load_defaults 8.1"];
     const computed = "config.load_defaults VERSION";
     const unknown = "load_defaults could not be read";
+    const newer = "This release of trails does not port that Rails version yet.";
     for (const [version, body, expected] of [
       ["rails (7.1.3)", old, `this app is on 7.1.3 with load_defaults 7.0, ${upgrade}`],
       ["railties (7.1.3)", current, `this app is on 7.1.3, ${upgrade}`],
@@ -225,10 +224,7 @@ export class Shelf { books() {} }`;
       ["rails (8.1.0)", "", `this app has no load_defaults, ${upgrade}`],
       ["rails (8.1.0)", computed, `${unknown}, ${ports}`],
       ["rails (7.1.3)", computed, `this app is on 7.1.3, ${unknown}, ${upgrade}`],
-      [
-        ...["rails (8.2.0.alpha)", old],
-        `this app is on 8.2.0.alpha, ${ports} This release of trails does not port that Rails version yet.`,
-      ],
+      ["rails (8.2.0.alpha)", old, `this app is on 8.2.0.alpha, ${ports} ${newer}`],
     ]) {
       expect(await heading(version, body)).toBe(`Rails: ${expected}`);
     }
@@ -237,7 +233,7 @@ export class Shelf { books() {} }`;
     const unfinished = `  unfinished Rails upgrade: ${defaults}`;
     expect(await heading("rails (8.1.0)", current, defaults)).toBe(unfinished);
     expect(lines).toContain("app config: 0/0 (n/a), 0/0 files ported, 0 excluded");
-    await main(await appOf({}), ["--json"]);
+    await main(await appOf({}, { config: { paths: ["config/environments/**"] } }), ["--json"]);
     expect((JSON.parse(lines.at(-1)!) as Report).rails).toEqual({
       ...{ app: "8.1.0", ported: expect.stringMatching(/^8\.1/), loadDefaults: "8.1" },
     });

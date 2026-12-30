@@ -265,7 +265,7 @@ class AppVisitor < Prism::Visitor
   def visit_call_node(node)
     args = node.arguments&.arguments || []
     receiver = node.receiver&.slice || "self"
-    return with_hook(0, @option_mergers.merge("self" => {})) { super } if node.name == :class_eval && receiver != "self" && @option_mergers.key?(receiver)
+    return with_hook(0, @option_mergers.merge("self" => {})) { super } if %i[class_eval class_exec].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
 
     mark_owner(node, args) if @owners.any? && @singleton.zero?
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name) && @option_mergers.key?(receiver)
@@ -447,7 +447,14 @@ class AppVisitor < Prism::Visitor
 
   def namespace?(body, in_class)
     held = in_class ? [Prism::ClassNode, Prism::ModuleNode] : [Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode]
-    body.is_a?(Prism::StatementsNode) && body.body.all? { |node| held.include?(node.class) || (node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[autoload private_constant].include?(node.name)) }
+    body.is_a?(Prism::StatementsNode) && body.body.all? { |node| held.include?(node.class) || (node.is_a?(Prism::CallNode) && node.receiver.nil? && declares_constants?(node)) }
+  end
+
+  def declares_constants?(node)
+    return node.arguments&.slice == "ActiveSupport::Autoload" if node.name == :extend
+    return namespace?(node.block.body, false) if node.name == :eager_autoload && node.block.is_a?(Prism::BlockNode)
+
+    %i[autoload private_constant].include?(node.name)
   end
 
   def mark_owner(node, args)
