@@ -10,7 +10,7 @@
 
   <div class="field">
     <%= f.label("password") %>
-    <% if (this.minimumPasswordLength != null && this.minimumPasswordLength !== false) { %>
+    <% if (this.minimumPasswordLength != null) { %>
       <em>(<%= this.minimumPasswordLength %> characters minimum)</em>
     <% } %><br />
     <%= f.passwordField("password", { autocomplete: "new-password" }) %>

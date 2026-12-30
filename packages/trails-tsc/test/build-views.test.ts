@@ -67,7 +67,9 @@ describe("buildViews", () => {
         'declare module "@blazetrails/actionview" {',
         "  interface ViewAssigns {",
         "    posts: { title: string };",
-        '    "posts/show": { count: number };',
+        '    "posts/show": { title: string; count: number };',
+        '    "posts/bare": { controller: null };',
+        "    mailer: { controller: { controllerName(): string } };",
         '    "layouts/posts": { pageTitle: string };',
         "  }",
         "}",
@@ -95,6 +97,8 @@ describe("buildViews", () => {
       `${read}<%= this.title.nope %><%= this.count.nope %>`,
     );
     write(cwd, "app/views/posts/index.html.tse", "<%= this.title %><%= this.count %>");
+    write(cwd, "app/views/posts/bare.html.tse", "<%= this.title %><%= this.request %>");
+    write(cwd, "app/views/mailer/hi.html.tse", "<%= controllerName() %><%= this.request %>");
     write(cwd, "app/views/layouts/posts.html.tse", "<%= this.pageTitle.nope %><%= this.secret %>");
 
     const { typeErrors } = await buildViews({ cwd, inPlace: true, check: true });
@@ -103,6 +107,9 @@ describe("buildViews", () => {
     expect(typeErrors.filter((error) => !error.includes("Cannot find module"))).toEqual([
       missing("layouts/posts", "nope", "string"),
       missing("layouts/posts", "secret", "Assigned"),
+      missing("mailer/hi", "request", "Assigned"),
+      missing("posts/bare", "title", "Assigned"),
+      missing("posts/bare", "request", "Assigned"),
       missing("posts/index", "count", "Assigned"),
       missing("posts/show", "nope", "string"),
       missing("posts/show", "nope", "string"),

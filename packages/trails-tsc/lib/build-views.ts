@@ -1535,19 +1535,19 @@ async function packageDeclarations(cwd: string): Promise<string[]> {
   return files.filter((_, i) => found[i]);
 }
 
-function packagedScope(viewsDir: string): string[] {
+function delegatesOf(controller: string): string {
+  return `Pick<${controller}, Extract<import("@blazetrails/actionview").ControllerDelegate | "request", keyof ${controller}>>`;
+}
+
+function packagedScope(viewsDir: string): string {
   const { resolvedModule } = ts.resolveModuleName(
     "@blazetrails/actionpack",
     path.join(viewsDir, "view.ts"),
     EMIT_OPTIONS,
     ts.sys,
   );
-  if (resolvedModule === undefined) return [];
-  const base = 'import("@blazetrails/actionpack").ActionController.Base';
-  return [
-    `Pick<${base}, Extract<import("@blazetrails/actionview").ControllerDelegate | "request", keyof ${base}>>`,
-    'import("@blazetrails/actionpack").BaseHelpers',
-  ];
+  if (resolvedModule === undefined) return "unknown";
+  return `${delegatesOf('import("@blazetrails/actionpack").ActionController.Base')} & import("@blazetrails/actionpack").BaseHelpers`;
 }
 
 async function templateScope(
@@ -1557,7 +1557,7 @@ async function templateScope(
   helpers: readonly string[],
   controllers: readonly Controller[],
   mailers: Mailers,
-  packaged: readonly string[] | undefined,
+  packaged: string | undefined,
 ): Promise<
   Pick<ViewShim, "view" | "assigns" | "locals" | "model" | "base" | "controller" | "layout">
 > {
@@ -1604,18 +1604,21 @@ async function templateScope(
   const delegatesFrom = controller ?? helpersFrom;
   if (delegatesFrom !== undefined) {
     const instance = `InstanceType<(typeof import(${importPath(shimDir, delegatesFrom.file)}))[${JSON.stringify(delegatesFrom.name)}]>`;
-    view.push(
-      `Pick<${instance}, Extract<import("@blazetrails/actionview").ControllerDelegate | "request", keyof ${instance}>>`,
-    );
+    view.push(delegatesOf(instance));
   }
-  if (delegatesFrom === undefined) view.push(...(packaged ?? []));
   if (controller === undefined && (layout === undefined || packaged !== undefined)) {
-    for (const key of [
+    const assigns = [
+      path.posix.join(prefix, path.posix.basename(rel).replace(/\..*$/u, "")),
       ...(layout === undefined ? [prefix] : []),
-      `${prefix}/${path.posix.basename(rel).replace(/\..*$/u, "")}`,
-    ]) {
+    ].reduceRight(
+      (rest, key) =>
+        `(import("@blazetrails/actionview").ViewAssigns extends { ${JSON.stringify(key)}: infer A } ? A : ${rest})`,
+      "unknown",
+    );
+    view.push(assigns);
+    if (delegatesFrom === undefined && packaged !== undefined) {
       view.push(
-        `(import("@blazetrails/actionview").ViewAssigns extends { ${JSON.stringify(key)}: infer A } ? A : unknown)`,
+        `(${assigns} extends { controller: infer C } ? [C] extends [null] ? unknown : ${delegatesOf("C")} : ${packaged})`,
       );
     }
   }

@@ -190,6 +190,7 @@ describe("DebugExceptions missing exact template page", () => {
     });
     const html = [...(body as Iterable<string>)].join("");
     expect(html).toContain("<code>PostsController#index</code>");
-    expect(html).toContain("<code>app/views/posts/index.html.erb</code>");
+    expect(html).toContain("<code>app/views/posts/index.html.tse</code>");
+    expect(html).toContain("<code>app/controllers/posts-controller.ts</code>");
   });
 });

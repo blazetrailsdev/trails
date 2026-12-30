@@ -97,12 +97,12 @@ export class RespondToMismatchError extends ActionControllerError {
 }
 
 export class MissingExactTemplate extends UnknownFormat {
-  readonly controller: { name: string; controllerPath(): string };
+  readonly controller: (abstract new (...args: never) => unknown) & { controllerPath(): string };
   readonly actionName: string;
 
   constructor(
     message: string,
-    controller: { name: string; controllerPath(): string },
+    controller: (abstract new (...args: never) => unknown) & { controllerPath(): string },
     actionName: string,
   ) {
     super(message);

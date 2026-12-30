@@ -1,0 +1,11 @@
+<%! types: { remote_video: import("@blazetrails/lexxy/action-text/attachables/remote-video").RemoteVideo } !%><figure class="attachment attachment--preview attachment--video">
+  <%= tag().video({ controls: true, width: remote_video.width, height: remote_video.height }, () => { %>
+    <%= tag().source({ src: remote_video.url, type: remote_video.contentType }) %>
+  <% }) %>
+  <% const caption = Tryable.try(remote_video, "caption"); %>
+  <% if (caption != null && caption !== false) { %>
+    <figcaption class="attachment__caption">
+      <%= caption %>
+    </figcaption>
+  <% } %>
+</figure>

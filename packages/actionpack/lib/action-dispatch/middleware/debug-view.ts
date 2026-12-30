@@ -125,7 +125,8 @@ export interface DebugViewAssigns
     constructor: typeof Request;
     parameters: { controller?: string; action?: string };
   };
-  "@response": { headers: Record<string, unknown> };
+  controller: null;
+  _response?: { headers: Record<string, unknown> };
   exceptionWrapper: ExceptionWrapper;
   exception: Error;
   showSourceIdx: ReturnType<ExceptionWrapper["sourceToShowId"]>;
@@ -137,9 +138,10 @@ export interface DebugViewAssigns
 declare module "@blazetrails/actionview" {
   interface ViewAssigns {
     rescues: DebugViewAssigns;
-    "rescues/blocked_host": { hosts: string[] };
-    "rescues/missing_exact_template": { exception: MissingExactTemplate };
-    "rescues/routing_error": { exception: RoutingError };
-    "rescues/template_error": { exception: TemplateError };
+    "rescues/blocked_host": { controller: null; hosts: string[] };
+    "rescues/missing_exact_template": DebugViewAssigns & { exception: MissingExactTemplate };
+    "rescues/routing_error": DebugViewAssigns & { exception: RoutingError };
+    "rescues/template_error": DebugViewAssigns & { exception: TemplateError };
+    routes: { controller: null };
   }
 }

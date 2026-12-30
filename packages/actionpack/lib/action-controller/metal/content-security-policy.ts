@@ -97,6 +97,7 @@ ActionController.ContentSecurityPolicy = ContentSecurityPolicy;
 
 declare module "@blazetrails/actionview" {
   interface Base {
+    isContentSecurityPolicy(): Policy | null | undefined;
     contentSecurityPolicyNonce(): string | null;
   }
 }

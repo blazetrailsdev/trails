@@ -204,9 +204,10 @@ Trails.MailersController = MailersController;
 
 declare module "@blazetrails/actionview" {
   interface ViewAssigns {
-    "trails/mailers": Pick<
+    "trails/mailers/index": Pick<MailersController, "previews" | "pageTitle">;
+    "trails/mailers/mailer": Pick<MailersController, "_preview" | "pageTitle">;
+    "trails/mailers/email": Pick<
       MailersController,
-      | "previews"
       | "pageTitle"
       | "_preview"
       | "emailAction"

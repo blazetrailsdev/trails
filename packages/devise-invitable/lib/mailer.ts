@@ -1,3 +1,4 @@
+import type { MailerAssigns } from "@blazetrails/devise";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { rbObjIvarSet } from "@blazetrails/ruby-compat/object";
 import "./devise-invitable.js";
@@ -13,7 +14,7 @@ declare module "@blazetrails/actionview" {
   }
 
   interface ViewAssigns {
-    "devise/mailer/invitation-instructions": {
+    "devise/mailer/invitation-instructions": MailerAssigns & {
       resource: {
         invitationDueAt(): ReturnType<InvitableRecord["invitationDueAt"]>;
       };

@@ -83,12 +83,14 @@ export class LettersController extends ApplicationController {
   }
 }
 
+type LetterPaths = Record<
+  "lettersPath" | "clearLettersPath" | "letterPath" | "deleteLetterPath",
+  (...args: unknown[]) => string
+>;
+
 declare module "@blazetrails/actionview" {
   interface ViewAssigns {
-    "letter-opener-web/letters": Pick<LettersController, "letters"> &
-      Record<
-        "lettersPath" | "clearLettersPath" | "letterPath" | "deleteLetterPath",
-        (...args: unknown[]) => string
-      >;
+    "letter-opener-web/letters": LetterPaths;
+    "letter-opener-web/letters/index": LetterPaths & Pick<LettersController, "letters">;
   }
 }
