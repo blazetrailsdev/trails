@@ -155,9 +155,7 @@ describe("Flipper::Adapters::Failover", () => {
       expect(instrumenter.events.length).toBe(1);
 
       const payload = instrumenter.events[0].payload;
-      expect(Object.keys(payload)).toEqual(
-        expect.arrayContaining(["exception", "exception_object"]),
-      );
+      expect(Object.keys(payload)).toInclude("exception", "exception_object");
       expect(payload.exception_object).toBeInstanceOf(ReadTimeout);
     });
   });

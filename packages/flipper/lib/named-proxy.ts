@@ -72,7 +72,7 @@ export class NamedProxy {
     return TopLevel.Flipper!.namedConfiguration(this.name);
   }
 
-  methodMissing(methodName: string, ...args: unknown[]): unknown {
+  methodMissing(methodName: string, ...args: unknown[] | [...unknown[], () => unknown]): unknown {
     const target = this.instance;
     if (!rbObjRespondTo(target, methodName)) {
       throw new NoMethodError(

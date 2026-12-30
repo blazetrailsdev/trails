@@ -48,7 +48,7 @@ const ShellOutput = {
 };
 
 class UI {
-  constructor(private readonly shell: RedirectableShell) {}
+  shell!: RedirectableShell;
 
   info(msg: string): void {
     this.shell.say(msg);
@@ -409,42 +409,37 @@ export class CLI extends OptionParser {
         summary = "⦸ disabled";
         break;
       default: {
-        const lines: string[] = [];
-        for (const gate of await feature.enabledGates()) {
-          switch (gate.name) {
-            case "actor": {
-              const actorsValue = await feature.actorsValue();
-              lines.push(
-                this.pluralize(actorsValue.size, "actor", "actors"),
-                ...[...actorsValue].map((actor) => `- ${actor}`),
-              );
-              break;
+        const lines = await Promise.all(
+          (await feature.enabledGates()).map(async (gate) => {
+            switch (gate.name) {
+              case "actor": {
+                const actorsValue = await feature.actorsValue();
+                return [this.pluralize(actorsValue.size, "actor", "actors")].concat(
+                  [...actorsValue].map((actor) => `- ${actor}`),
+                );
+              }
+              case "group": {
+                const groupsValue = await feature.groupsValue();
+                return [this.pluralize(groupsValue.size, "group", "groups")].concat(
+                  [...groupsValue].map((group) => `  - ${group}`),
+                );
+              }
+              case "percentage_of_actors":
+                return `${await feature.percentageOfActorsValue()}% of actors`;
+              case "percentage_of_time":
+                return `${await feature.percentageOfTimeValue()}% of time`;
+              case "expression": {
+                const json = this.indent(JSON.prettyGenerate(await feature.expressionValue()), 2);
+                return `the expression: \n${this.colorize(json, [":MAGENTA"])}`;
+              }
             }
-            case "group": {
-              const groupsValue = await feature.groupsValue();
-              lines.push(
-                this.pluralize(groupsValue.size, "group", "groups"),
-                ...[...groupsValue].map((group) => `  - ${group}`),
-              );
-              break;
-            }
-            case "percentage_of_actors":
-              lines.push(`${await feature.percentageOfActorsValue()}% of actors`);
-              break;
-            case "percentage_of_time":
-              lines.push(`${await feature.percentageOfTimeValue()}% of time`);
-              break;
-            case "expression": {
-              const json = this.indent(JSON.prettyGenerate(await feature.expressionValue()), 2);
-              lines.push(`the expression: \n${this.colorize(json, [":MAGENTA"])}`);
-              break;
-            }
-          }
-        }
+            return null;
+          }),
+        );
 
         summary =
           `${this.colorize("◯ conditionally enabled", [":YELLOW"])} for:\n` +
-          this.indent(lines.join("\n"), 2);
+          this.indent(lines.flat().join("\n"), 2);
       }
     }
 
@@ -460,7 +455,12 @@ export class CLI extends OptionParser {
   }
 
   get ui(): UI {
-    return (this._ui ??= new UI(this.shell));
+    if (!this._ui) {
+      const ui = new UI();
+      ui.shell = this.shell;
+      this._ui = ui;
+    }
+    return this._ui;
   }
 
   indent(text: string, spaces: number): string {

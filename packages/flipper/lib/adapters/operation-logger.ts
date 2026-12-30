@@ -43,6 +43,7 @@ export class OperationLogger extends Wrapper {
     return [...this.operations].reverse().find((operation) => operation.type === type) ?? null;
   }
 
+  /** @missingRailsCall clear — PERMANENT */
   reset(): Operation[] {
     this.operations.length = 0;
     return this.operations;

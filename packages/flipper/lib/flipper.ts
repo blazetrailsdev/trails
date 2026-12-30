@@ -75,6 +75,8 @@ import { PercentageOfActors as PercentageOfActorsGate } from "./gates/percentage
 import { PercentageOfTime as PercentageOfTimeGate } from "./gates/percentage-of-time.js";
 import { Groups } from "./groups.js";
 import { Identifier } from "./identifier.js";
+import { StatsdSubscriber } from "./instrumentation/statsd-subscriber.js";
+import { Subscriber } from "./instrumentation/subscriber.js";
 import { Memory } from "./instrumenters/memory.js";
 import { Noop } from "./instrumenters/noop.js";
 import { METADATA } from "./metadata.js";
@@ -476,7 +478,10 @@ export class Flipper {
     return this.namedAccessor(methodName) != null;
   }
 
-  static methodMissing(methodName: string, ...args: unknown[]): NamedProxy {
+  static methodMissing(
+    methodName: string,
+    ...args: unknown[] | [...unknown[], () => unknown]
+  ): NamedProxy {
     const proxy = args.length === 0 ? this.namedAccessor(methodName) : null;
     if (proxy) return proxy;
     throw new NoMethodError(
@@ -490,12 +495,12 @@ export class Flipper {
 
   /** @internal */
   private static namedAccessor(methodName: string): NamedProxy | null {
-    const name = this.namedConfigurations().find(
-      ({ name }) => camelized(name) === methodName,
-    )?.name;
-    if (name == null || !this.findNamedConfiguration(name)) return null;
+    const named = this.namedConfigurations().find(({ name }) => camelized(name) === methodName);
+    if (!named) return null;
+    methodName = named.name;
+    if (!this.findNamedConfiguration(methodName)) return null;
 
-    return this._namedInstanceProxies.get(name) ?? this.named(name);
+    return this._namedInstanceProxies.get(methodName) ?? this.named(methodName);
   }
 
   /** @internal */
@@ -574,6 +579,8 @@ export class Flipper {
   };
   /** @noRailsEquivalent PERMANENT */
   static readonly Exporters = { Json: { Export: JsonExport, InvalidError, JsonError, V1 } };
+  /** @noRailsEquivalent PERMANENT */
+  static readonly Instrumentation = { StatsdSubscriber, Subscriber };
   /** @noRailsEquivalent PERMANENT */
   static readonly Instrumenters = { Memory, Noop };
   /** @noRailsEquivalent PERMANENT */

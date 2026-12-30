@@ -13,7 +13,7 @@ import {
   type GatesHash,
 } from "../adapter.js";
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging, unused-imports/no-unused-vars
+// eslint-disable-next-line unused-imports/no-unused-vars
 export interface CacheBase<Cache = unknown> extends Adapter {
   /**
    * @internal
@@ -125,6 +125,10 @@ export class CacheBase<Cache = unknown> {
     return await this.readManyFeatures(features);
   }
 
+  /**
+   * @missingRailsCall to_set — PERMANENT
+   * @missingRailsName to_set — PERMANENT
+   */
   async getAll(kwargs: Record<string, unknown> = {}): Promise<FeaturesHash> {
     return await this.cacheFetch(this.getAllCacheKey, async () => {
       const result = await this.readAllFeatures(kwargs);
@@ -157,7 +161,7 @@ export class CacheBase<Cache = unknown> {
     return result;
   }
 
-  featureCacheKey(key: string): string {
+  featureCacheKey(key: string | AdapterFeature): string {
     return `${this._namespace}/feature/${key}`;
   }
 
@@ -185,7 +189,7 @@ export class CacheBase<Cache = unknown> {
     const keys = features.map((feature) => this.featureCacheKey(feature.key));
     const cacheResult = await this.cacheReadMulti(keys);
     const uncachedFeatures = features.filter(
-      (feature) => !hashAref(cacheResult, this.featureCacheKey(feature.key)),
+      (feature) => !hashAref(cacheResult, this.featureCacheKey(feature)),
     );
 
     if (uncachedFeatures.length > 0) {

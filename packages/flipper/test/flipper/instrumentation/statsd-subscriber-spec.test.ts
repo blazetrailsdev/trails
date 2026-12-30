@@ -8,7 +8,6 @@ import "../../../lib/instrumentation/statsd.js";
 import { StatsdSubscriber } from "../../../lib/instrumentation/statsd-subscriber.js";
 import "../../spec-helper.js";
 import { FakeUDPSocket } from "../../support/fake-udp-socket.js";
-import { captureOutput } from "../../support/spec-helpers.js";
 import { Statsd } from "../../support/statsd.js";
 
 describe("Flipper::Instrumentation::StatsdSubscriber", () => {
@@ -103,11 +102,8 @@ describe("Flipper::Instrumentation::StatsdSubscriber", () => {
     "telemetry_retry",
   ]) {
     it(`ignores ${operation} events without printing`, async () => {
-      const output = await captureOutput(() =>
-        Notifications.instrument(`${operation}.flipper`, {}),
-      );
-      expect(output).toBe("");
-      expect(socket.buffer).toEqual([]);
+      await expect(() => Notifications.instrument(`${operation}.flipper`, {})).not.toOutput();
+      expect(socket.buffer).toBeEmpty();
     });
   }
 
@@ -122,7 +118,7 @@ describe("Flipper::Instrumentation::StatsdSubscriber", () => {
 
     it("does not update metrics", async () => {
       await flipper.get("stats").enable(user);
-      expect(socket.buffer).toEqual([]);
+      expect(socket.buffer).toBeEmpty();
     });
   });
 });

@@ -1,7 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { SimpleDelegator } from "@blazetrails/ruby-compat/delegate";
 import { include } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Queue } from "@blazetrails/ruby-compat/queue";
 import { Thread } from "@blazetrails/ruby-compat/thread";
@@ -14,7 +13,6 @@ import { Flipper as FlipperModule } from "../../lib/flipper.js";
 import type { NamedConfiguration } from "../../lib/named-configuration.js";
 import type { NamedProxy } from "../../lib/named-proxy.js";
 import "../spec-helper.js";
-import { captureOutput } from "../support/spec-helpers.js";
 
 const Flipper = FlipperModule as typeof FlipperModule & {
   crossApp: NamedProxy;
@@ -260,11 +258,11 @@ describe("named Flipper instances", () => {
 
   it("removes generated accessors when configuration is cleared", () => {
     configureNamed();
-    expect(rbObjRespondTo(Flipper, "crossApp")).toBe(true);
+    expect(Flipper).toRespondTo("crossApp");
 
     Flipper.configuration = null;
 
-    expect(rbObjRespondTo(Flipper, "crossApp")).toBe(false);
+    expect(Flipper).not.toRespondTo("crossApp");
     expect(() => Flipper.named("cross_app")).toThrow(Flipper.NamedInstanceNotFound);
   });
 
@@ -282,15 +280,15 @@ describe("named Flipper instances", () => {
 
   it("rolls back a named registration when its configuration block raises", () => {
     expect(() =>
-      Flipper.configure((config) => {
+      Flipper.configure((config) =>
         config.named("cross_app", () => {
           throw new ArgumentError("named configuration failed");
-        });
-      }),
+        }),
+      ),
     ).toThrow("named configuration failed");
 
     expect(Flipper.configuration.namedInstanceNames()).not.toContain("cross_app");
-    expect(rbObjRespondTo(Flipper, "crossApp")).toBe(false);
+    expect(Flipper).not.toRespondTo("crossApp");
   });
 
   it("rejects sharing a DSL between the default and a named instance", () => {
@@ -299,8 +297,11 @@ describe("named Flipper instances", () => {
     void Flipper.instance;
     Flipper.configuration.named("cross_app", (named) => named.default(() => shared));
 
-    expect(() => Flipper.crossApp.instance).toThrow(Flipper.InvalidConfigurationValue);
-    expect(() => Flipper.crossApp.instance).toThrow(/cannot be shared/);
+    expect(() => Flipper.crossApp.instance).toThrow(
+      new Flipper.InvalidConfigurationValue(
+        "A Flipper DSL cannot be shared by multiple Flipper instances",
+      ),
+    );
   });
 
   it("rejects sharing a delegated DSL between the default and a named instance", () => {
@@ -309,8 +310,11 @@ describe("named Flipper instances", () => {
     void Flipper.instance;
     Flipper.configuration.named("cross_app", (named) => named.default(() => shared));
 
-    expect(() => Flipper.crossApp.instance).toThrow(Flipper.InvalidConfigurationValue);
-    expect(() => Flipper.crossApp.instance).toThrow(/cannot be shared/);
+    expect(() => Flipper.crossApp.instance).toThrow(
+      new Flipper.InvalidConfigurationValue(
+        "A Flipper DSL cannot be shared by multiple Flipper instances",
+      ),
+    );
   });
 
   it("rejects sharing a DSL with the default after a named instance claims it", () => {
@@ -319,8 +323,11 @@ describe("named Flipper instances", () => {
     void Flipper.crossApp.instance;
     Flipper.configuration.default(() => shared);
 
-    expect(() => Flipper.instance).toThrow(Flipper.InvalidConfigurationValue);
-    expect(() => Flipper.instance).toThrow(/cannot be shared/);
+    expect(() => Flipper.instance).toThrow(
+      new Flipper.InvalidConfigurationValue(
+        "A Flipper DSL cannot be shared by multiple Flipper instances",
+      ),
+    );
   });
 
   it("rejects sharing a DSL between named instances", () => {
@@ -329,8 +336,11 @@ describe("named Flipper instances", () => {
     Flipper.configuration.named("services", (named) => named.default(() => shared));
     void Flipper.people.instance;
 
-    expect(() => Flipper.services.instance).toThrow(Flipper.InvalidConfigurationValue);
-    expect(() => Flipper.services.instance).toThrow(/cannot be shared/);
+    expect(() => Flipper.services.instance).toThrow(
+      new Flipper.InvalidConfigurationValue(
+        "A Flipper DSL cannot be shared by multiple Flipper instances",
+      ),
+    );
   });
 
   it("does not clear feature memoization when the same named instance reuses its DSL", () => {
@@ -386,23 +396,21 @@ describe("named Flipper instances", () => {
       expect(await inner.join(2)).toBe(inner);
     });
 
-    expect(Flipper.configuration.namedInstanceNames()).toEqual(
-      expect.arrayContaining(["outer", "inner"]),
-    );
+    expect(Flipper.configuration.namedInstanceNames()).toInclude("outer", "inner");
   });
 
   it("resolves Flipper.<name> from the current configuration", () => {
-    expect(rbObjRespondTo(Flipper, "crossApp")).toBe(false);
+    expect(Flipper).not.toRespondTo("crossApp");
     expect(() => Flipper.methodMissing("crossApp")).toThrow(
       expect.objectContaining({ name: "NoMethodError" }),
     );
 
     configureNamed();
-    expect(rbObjRespondTo(Flipper, "crossApp")).toBe(true);
+    expect(Flipper).toRespondTo("crossApp");
     expect(Flipper.crossApp).toBe(Flipper.named("cross_app"));
 
     Flipper.configuration = new Flipper.Configuration();
-    expect(rbObjRespondTo(Flipper, "crossApp")).toBe(false);
+    expect(Flipper).not.toRespondTo("crossApp");
     expect(() => Flipper.methodMissing("crossApp")).toThrow(
       expect.objectContaining({ name: "NoMethodError" }),
     );
@@ -423,7 +431,7 @@ describe("named Flipper instances", () => {
     class Host {}
     include(Host, Flipper.Groups);
     for (const name of ["register", "groups", "isGroupExists"]) {
-      expect(rbObjRespondTo(new Host(), name)).toBe(true);
+      expect(new Host()).toRespondTo(name);
     }
   });
 
@@ -477,7 +485,7 @@ describe("named Flipper instances", () => {
     named.default(() => replacement);
 
     expect(named.isCloud()).toBe(false);
-    expect(named.cloudPath).toBe(null);
+    expect(named.cloudPath).toBeNull();
     expect(Flipper.crossApp.instance).toBe(replacement);
   });
 
@@ -496,11 +504,10 @@ describe("named Flipper instances", () => {
         const named = Flipper.namedConfiguration("cross_app");
         expect(named.cloudWebhookPath()).toBeNull();
 
-        const output = await captureOutput(async () => {
+        await expect(async () => {
           await Flipper.crossApp.enable("search");
           await new Thread(() => Flipper.crossApp.isEnabled("search")).join();
-        });
-        expect(output).toMatch(/^[^\n]*CROSS_APP_TOKEN[^\n]*\n$/);
+        }).toOutput(/^[^\n]*CROSS_APP_TOKEN[^\n]*\n$/, "stderr");
 
         expect(Flipper.crossApp.instance).toBeInstanceOf(Flipper.DSL);
         expect((await adapter.get(Flipper.crossApp.get("search"))).boolean).toEqual("true");

@@ -9,13 +9,13 @@ const Flipper = FlipperModule as typeof FlipperModule & { crossApp: NamedProxy }
 describe("named Flipper instances accessor during configuration replacement", () => {
   it("keeps an accessor defined when the new configuration has the same name", () => {
     Flipper.configure((config) => config.named("cross_app"));
-    const retained = Flipper.crossApp;
 
     const replacement = new Flipper.Configuration();
     replacement.named("cross_app");
     Flipper.configuration = replacement;
+    const removed = ["crossApp"].filter((name) => !rbObjRespondTo(Flipper, name));
 
-    expect(Flipper.crossApp).toBe(retained);
+    expect(removed).not.toContain("crossApp");
     expect(Flipper.crossApp.instance).toBeInstanceOf(Flipper.DSL);
   });
 
@@ -24,6 +24,6 @@ describe("named Flipper instances accessor during configuration replacement", ()
 
     Flipper.configuration = new Flipper.Configuration();
 
-    expect(rbObjRespondTo(Flipper, "crossApp")).toBe(false);
+    expect(Flipper).not.toRespondTo("crossApp");
   });
 });

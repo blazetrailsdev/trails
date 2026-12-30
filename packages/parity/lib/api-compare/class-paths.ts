@@ -363,7 +363,7 @@ const LAZY_DIRS: Record<string, string[]> = {
     "cli.ts",
     "engine.ts",
     "generators/",
-    "instrumentation/",
+    "instrumentation/log-subscriber.ts",
     "model/active-record.ts",
     "test-help.ts",
   ],

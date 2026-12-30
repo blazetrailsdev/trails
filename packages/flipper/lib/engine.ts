@@ -233,6 +233,7 @@ export class Engine extends TrailsEngine {
     return path.replace(/^\/+/, "").replace(/\/+$/, "");
   }
 
+  /** @missingRailsArgs new — PERMANENT */
   static isDeprecatedTrailsVersion(): boolean {
     return (
       new Gem.Version(Trails.RAILS_VERSION.STRING).compare(

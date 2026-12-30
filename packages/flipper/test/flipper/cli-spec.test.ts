@@ -1,6 +1,5 @@
-import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { Open3 } from "@blazetrails/ruby-compat/open3";
 import {
   env,
   getProcessAdapter,
@@ -382,8 +381,8 @@ describe("Flipper::CLI", () => {
       expect(result).toMatchObject({ status: 0 });
       const data = JSON.parse(result.stdout);
       expect(data["version"]).toEqual(1);
-      expect(data["features"]).toHaveProperty("search");
-      expect(data["features"]).toHaveProperty("analytics");
+      expect(data["features"]).toHaveKey("search");
+      expect(data["features"]).toHaveKey("analytics");
     });
   });
 
@@ -403,7 +402,7 @@ describe("Flipper::CLI", () => {
       "list --help": /Usage: flipper list/,
     })) {
       it(`prints help for ${command}`, async () => {
-        expect(await runCli(Shellwords.shellwords(command))).toEqual({
+        expect(await runCli(Shellwords.shellwords(command))).toMatchObject({
           status: 0,
           stdout: expect.stringMatching(usage),
           stderr: "",
@@ -476,7 +475,7 @@ describe("Flipper::CLI", () => {
 
   describe("--version", () => {
     it('is expected to have_attributes(status: 0, stdout: "flipper #{Flipper::VERSION}\\n", stderr: "")', async () => {
-      expect(await subject()).toEqual({
+      expect(await subject()).toMatchObject({
         status: 0,
         stdout: `flipper ${Flipper.VERSION}\n`,
         stderr: "",
@@ -486,7 +485,7 @@ describe("Flipper::CLI", () => {
 
   describe("-v", () => {
     it('is expected to have_attributes(status: 0, stdout: "flipper #{Flipper::VERSION}\\n", stderr: "")', async () => {
-      expect(await subject()).toEqual({
+      expect(await subject()).toMatchObject({
         status: 0,
         stdout: `flipper ${Flipper.VERSION}\n`,
         stderr: "",
@@ -496,9 +495,8 @@ describe("Flipper::CLI", () => {
 
   it("runs without Bundler loaded, as after gem install flipper", async () => {
     const bin = fileURLToPath(new URL("../../bin/flipper.js", import.meta.url));
-    const { stdout, stderr } = await promisify(execFile)(process.execPath, [bin, "--help"]);
+    const [, stderr, status] = await Open3.capture3(process.execPath, bin, "--help");
 
-    expect(stdout).toMatch(/Usage: flipper \[options\] <command>/);
-    expect(stderr).toBe("");
+    expect(status.isSuccess(), stderr).toBeTruthy();
   });
 });

@@ -232,6 +232,7 @@ const RSPEC_MAP: Record<string, CanonicalKind> = {
   should_equal: "equal",
   should_not_equal: "notEqual",
   should_be_a: "kindOf",
+  should_have_attributes: "match",
   should_respond_to: "respondTo",
   should_include: "includes",
   should_be_a_subset_of: "includes",

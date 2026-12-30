@@ -64,7 +64,7 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
 
   it("knows default when no ttl or expires_in provided", () => {
     const adapter = new ActiveSupportCacheStore(memoryAdapter, cache);
-    expect(adapter.ttl).toBe(null);
+    expect(adapter.ttl).toBeNull();
   });
 
   it("knows race_condition_ttl", () => {
@@ -73,7 +73,7 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
 
   it("knows default when no ttl or expires_in provided", () => {
     const adapter = new ActiveSupportCacheStore(memoryAdapter, cache);
-    expect(adapter.raceConditionTtl).toBe(null);
+    expect(adapter.raceConditionTtl).toBeNull();
   });
 
   it("passes race_condition_ttl to the cache when writing", async () => {
@@ -103,26 +103,26 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
 
   it("can expire features cache", async () => {
     await adapter.features();
-    expect(await cache.read("flipper/v1/features")).not.toBe(null);
+    expect(await cache.read("flipper/v1/features")).not.toBeNull();
 
     await adapter.getAll();
-    expect(await cache.read("flipper/v1/get_all")).not.toBe(null);
+    expect(await cache.read("flipper/v1/get_all")).not.toBeNull();
 
     await adapter.expireFeaturesCache();
-    expect(await cache.read("flipper/v1/features")).toBe(null);
-    expect(await cache.read("flipper/v1/get_all")).toBe(null);
+    expect(await cache.read("flipper/v1/features")).toBeNull();
+    expect(await cache.read("flipper/v1/get_all")).toBeNull();
   });
 
   it("can expire feature cache", async () => {
     await adapter.get(flipper.get("stats"));
-    expect(await cache.read("flipper/v1/feature/stats")).not.toBe(null);
+    expect(await cache.read("flipper/v1/feature/stats")).not.toBeNull();
 
     await adapter.getAll();
-    expect(await cache.read("flipper/v1/get_all")).not.toBe(null);
+    expect(await cache.read("flipper/v1/get_all")).not.toBeNull();
 
     await adapter.expireFeatureCache("stats");
-    expect(await cache.read("flipper/v1/feature/stats")).toBe(null);
-    expect(await cache.read("flipper/v1/get_all")).toBe(null);
+    expect(await cache.read("flipper/v1/feature/stats")).toBeNull();
+    expect(await cache.read("flipper/v1/get_all")).toBeNull();
   });
 
   it("can generate feature cache key", () => {
@@ -152,10 +152,10 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
 
     it("uses the prefix for all keys", async () => {
       await adapter.get(flipper.get("stats"));
-      expect(await cache.read("foo/flipper/v1/feature/stats")).not.toBe(null);
+      expect(await cache.read("foo/flipper/v1/feature/stats")).not.toBeNull();
 
       await adapter.remove(flipper.get("stats"));
-      expect(await cache.read("foo/flipper/v1/feature/stats")).toBe(null);
+      expect(await cache.read("foo/flipper/v1/feature/stats")).toBeNull();
 
       await flipper.enablePercentageOfActors("search", 10);
       await flipper.enable("stats");
@@ -184,7 +184,7 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
 
     it("expires feature and deletes the cache", async () => {
       expect(await cache.read(`flipper/v1/feature/${feature.key}`)).toBeNull();
-      expect(await cache.read("flipper/v1/get_all")).toBe(null);
+      expect(await cache.read("flipper/v1/get_all")).toBeNull();
       expect(await cache.isExist(`flipper/v1/feature/${feature.key}`)).toBe(false);
       expect(await feature.isEnabled()).toBeFalsy();
     });
@@ -216,7 +216,7 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
     beforeEach(async () => await enable());
 
     it("enables feature and deletes the cache", async () => {
-      expect(await cache.read("flipper/v1/get_all")).toBe(null);
+      expect(await cache.read("flipper/v1/get_all")).toBeNull();
       expect(await cache.read(`flipper/v1/feature/${feature.key}`)).toBeNull();
       expect(await cache.isExist(`flipper/v1/feature/${feature.key}`)).toBe(false);
       expect(await feature.isEnabled()).toBeTruthy();
@@ -226,9 +226,9 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
       beforeEach(async () => await enable(true));
 
       it("expires feature and writes to the cache", async () => {
-        expect(await cache.read("flipper/v1/get_all")).toBe(null);
+        expect(await cache.read("flipper/v1/get_all")).toBeNull();
         expect(await cache.isExist(`flipper/v1/feature/${feature.key}`)).toBe(true);
-        expect(await cache.read(`flipper/v1/feature/${feature.key}`)).toMatchObject({
+        expect(await cache.read(`flipper/v1/feature/${feature.key}`)).toInclude({
           boolean: "true",
         });
         expect(await feature.isEnabled()).toBeTruthy();
@@ -250,7 +250,7 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
     beforeEach(async () => await disable());
 
     it("disables feature and deletes the cache", async () => {
-      expect(await cache.read("flipper/v1/get_all")).toBe(null);
+      expect(await cache.read("flipper/v1/get_all")).toBeNull();
       expect(await cache.read(`flipper/v1/feature/${feature.key}`)).toBeNull();
       expect(await cache.isExist(`flipper/v1/feature/${feature.key}`)).toBe(false);
       expect(await feature.isEnabled()).toBeFalsy();
@@ -261,9 +261,7 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
 
       it("expires feature and writes to the cache", async () => {
         expect(await cache.isExist(`flipper/v1/feature/${feature.key}`)).toBe(true);
-        expect(await cache.read(`flipper/v1/feature/${feature.key}`)).toMatchObject({
-          boolean: null,
-        });
+        expect(await cache.read(`flipper/v1/feature/${feature.key}`)).toInclude({ boolean: null });
         expect(await feature.isEnabled()).toBeFalsy();
       });
     });
@@ -280,13 +278,13 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
       memoryAdapter.reset();
 
       await adapter.get(stats);
-      expect(await cache.read(`flipper/v1/feature/${search.key}`)).toBe(null);
-      expect(await cache.read(`flipper/v1/feature/${other.key}`)).toBe(null);
+      expect(await cache.read(`flipper/v1/feature/${search.key}`)).toBeNull();
+      expect(await cache.read(`flipper/v1/feature/${other.key}`)).toBeNull();
 
       await adapter.getMulti([stats, search, other]);
 
       expect((await readHash(`flipper/v1/feature/${search.key}`))["boolean"]).toEqual("true");
-      expect((await readHash(`flipper/v1/feature/${other.key}`))["boolean"]).toBe(null);
+      expect((await readHash(`flipper/v1/feature/${other.key}`))["boolean"]).toBeNull();
 
       await adapter.getMulti([stats, search, other]);
       await adapter.getMulti([stats, search, other]);
@@ -303,9 +301,9 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
     it("warms all features", async () => {
       await adapter.getAll();
       const getAllCacheValue = await readHash("flipper/v1/get_all");
-      expect(getAllCacheValue).not.toBe(null);
+      expect(getAllCacheValue).not.toBeNull();
       expect(gatesOf(getAllCacheValue, "stats").boolean).toEqual("true");
-      expect(gatesOf(getAllCacheValue, "search").boolean).toBe(null);
+      expect(gatesOf(getAllCacheValue, "search").boolean).toBeNull();
       expect(await cache.read("flipper/v1/features")).toEqualRuby(new Set(["stats", "search"]));
     });
 
@@ -368,8 +366,7 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
       vi.spyOn(memoryAdapter, "import").mockRejectedValue(error);
       const delete_ = vi.spyOn(cache, "delete");
 
-      const raised = await adapter.import(new Memory()).catch((raised: unknown) => raised);
-      expect(raised).toBe(error);
+      await expect(adapter.import(new Memory())).rejects.toThrow(error);
       expect(delete_).not.toHaveBeenCalled();
       expect(await cache.read("flipper/v1/feature/existing")).toEqualRuby(cachedFeature);
       expect(await cache.read("flipper/v1/features")).toEqualRuby(cachedFeatures);
