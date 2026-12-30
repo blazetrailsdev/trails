@@ -9,6 +9,9 @@
   },
   "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/flipper#readme",
   "type": "module",
+  "bin": {
+    "flipper": "./bin/flipper.js"
+  },
   "main": "dist/flipper.js",
   "types": "dist/flipper.d.ts",
   "exports": {
@@ -27,6 +30,7 @@
   },
   "files": [
     "dist",
+    "bin",
     "NOTICE",
     "!dist/**/*.d.ts.map"
   ],

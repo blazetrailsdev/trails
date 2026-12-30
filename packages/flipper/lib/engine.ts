@@ -1,3 +1,4 @@
+import "./constants.engine.generated.js";
 import { constantize, Notifications, onLoad, OrderedOptions } from "@blazetrails/activesupport";
 import { Gem } from "@blazetrails/ruby-compat/gem";
 import { include } from "@blazetrails/ruby-compat/include";

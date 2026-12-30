@@ -360,6 +360,7 @@ const LAZY_DIRS: Record<string, string[]> = {
   kaminari: ["engine.ts", "generators/", "trailtie.ts"],
   flipper: [
     "adapters/",
+    "cli.ts",
     "engine.ts",
     "generators/",
     "instrumentation/",

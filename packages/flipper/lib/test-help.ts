@@ -1,3 +1,4 @@
+import "./constants.test-help.generated.js";
 import { onLoad } from "@blazetrails/activesupport";
 import type { TestCase } from "@blazetrails/activesupport/test-case";
 import { include } from "@blazetrails/ruby-compat/include";

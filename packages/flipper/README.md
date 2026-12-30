@@ -69,6 +69,18 @@ before each `ActiveSupport::TestCase` test; in another test framework, call
 `TestHelp.flipperConfigure()` once and `await TestHelp.flipperReset()` before each test,
 from `@blazetrails/flipper/test-help`.
 
+## The command line
+
+`flipper` loads `./config/environment` (or the file `-r` or `FLIPPER_REQUIRE` names) and
+changes the app's features. It needs `@blazetrails/thor`.
+
+```bash
+pnpm exec flipper enable search
+pnpm exec flipper enable search -a "User;1" -p 25
+pnpm exec flipper show search
+pnpm exec flipper help
+```
+
 ## Memoizing a request
 
 `Memoizer` reads each flag at most once in a request. Put `SetupEnv` before it to use
@@ -189,7 +201,7 @@ the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
-`Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, the engine and `TestHelp`, `Feature`, `DSL`,
+`Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, the engine, `TestHelp`, the `flipper` command, `Feature`, `DSL`,
 `Configuration`, named instances, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:active-record` and `flipper:update`

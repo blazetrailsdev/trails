@@ -116,6 +116,13 @@ while it is meant to sync.
 trails has no RSpec. `test_help.rb`'s ActiveSupport branch is ported: it hooks
 `ActiveSupport::TestCase`.
 
+## The `flipper` command prints through thor's shell (`CLI#ui`)
+
+Upstream prints with Bundler's `UI::Shell`, a wrapper around thor's shell that trails
+does not have. `cli.ts` keeps the four calls it makes (`info`, `error`, `trace`,
+`addColor`) in a private `UI` class. `trace` prints only when `DEBUG` is set, as
+Bundler's does. The `cloud` command comes with `flipper-cloud-migrate`.
+
 ## The `value` column is read from an awaited schema cache (`value_not_text?`)
 
 `column_for_attribute` queries the table in Ruby. Here it reads the schema cache, so

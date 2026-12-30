@@ -1,3 +1,4 @@
+import "../constants.log-subscriber.generated.js";
 import {
   LogSubscriber as BaseLogSubscriber,
   type BroadcastLogger,
