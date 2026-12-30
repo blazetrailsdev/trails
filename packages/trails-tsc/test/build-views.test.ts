@@ -383,13 +383,12 @@ describe("buildViews", () => {
 
     const shim = fs.readFileSync(path.join(cwd, ".trails/views/users/_user.html.tse.ts"), "utf8");
     expect(shim).toContain(
-      'import type { TemplateRegistry, TemplateLocals } from "@blazetrails/actionview"',
+      'import type { TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName } from "@blazetrails/actionview"',
     );
     expect(shim).toContain("render<P extends string>");
     expect(shim).toContain("P extends keyof TemplateRegistry");
-    expect(shim).toContain("{ partial: P; collection?: C;");
+    expect(shim).toContain("RenderOptions<P, A>");
     expect(shim).toContain("{} extends TemplateLocals<TemplateRegistry[P]>");
-    expect(shim).toContain("{ locals: TemplateLocals<TemplateRegistry[P]> }");
   });
 
   it("makes an unresolved name an error once every render site of the template is resolved", async () => {
@@ -415,8 +414,8 @@ describe("buildViews", () => {
       [
         "export interface TemplateRegistry {}",
         "export type TemplateLocals<T> = T;",
-        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
-        "export declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
+        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport type ControllerDelegate = never;",
+        "export declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport type ControllerDelegate = never;",
       ].join("\n"),
     );
     write(cwd, "app/models/post.ts", 'export class Post { title = ""; }');
@@ -470,7 +469,7 @@ describe("buildViews", () => {
         "export interface TemplateRegistry {}",
         "export type TemplateLocals<T> = T;",
         "export declare class Base { render(...args: unknown[]): string; }",
-        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
+        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport type ControllerDelegate = never;",
       ].join("\n"),
     );
     write(
@@ -534,7 +533,7 @@ describe("buildViews", () => {
       [
         "export interface TemplateRegistry {}",
         "export type TemplateLocals<T> = T;",
-        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
+        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport type ControllerDelegate = never;",
         "export declare class Base {}",
       ].join("\n"),
     );
@@ -565,7 +564,7 @@ describe("buildViews", () => {
       ],
       [
         "actionview",
-        "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;\nexport declare class Base {}",
+        "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport type ControllerDelegate = never;\nexport declare class Base {}",
       ],
       ["actionmailer", "export declare class Base {}"],
     ]) {
@@ -616,7 +615,7 @@ describe("buildViews", () => {
       ],
       [
         "actionview",
-        "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;\nexport declare class Base {}",
+        "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport type ControllerDelegate = never;\nexport declare class Base {}",
       ],
       ["actionmailer", "export declare class Base {}"],
     ]) {
@@ -1033,7 +1032,7 @@ describe("runCli", () => {
       [
         "export interface TemplateRegistry {}",
         "export type TemplateLocals<T> = T;",
-        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
+        "export declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport type ControllerDelegate = never;",
         "export declare class Base { csrfMetaTags(): string; }",
       ].join("\n"),
     );
@@ -1173,6 +1172,56 @@ describe("runCli", () => {
     expect(show).toContain("      : never;");
   });
 
+  it.each([
+    "this.render({ ...(action ? { action } : {}), locals: { foo: 1 } });",
+    "const options: object = { action, locals: { foo: 1 } }; this.render(options as { locals: object });",
+    "this.render(action, { locals: { foo: 1 } });",
+  ])("keeps the any fallback for a template a controller render may feed: %s", async (render) => {
+    const cwd = mkScratch();
+    write(
+      cwd,
+      "app/controllers/posts-controller.ts",
+      [
+        "export class PostsController {",
+        "  render(..._args: unknown[]): void {}",
+        "  show(): void { this._renderPage(); }",
+        `  private _renderPage(action = "show"): void { ${render} }`,
+        "}",
+      ].join("\n"),
+    );
+    write(cwd, "app/views/posts/show.html.tse", "<%= foo %>");
+    await buildViews({ cwd });
+    const show = fs.readFileSync(path.join(cwd, ".trails/views/posts/show.html.tse.ts"), "utf8");
+    expect(show).toContain("      : any;");
+  });
+
+  it("resolves a template beside a controller render that passes no locals", async () => {
+    const cwd = mkScratch();
+    write(
+      cwd,
+      "app/controllers/posts-controller.ts",
+      [
+        "export class PostsController {",
+        "  render(..._args: unknown[]): void {}",
+        "  show(): void { this.render({ ...{ plain: 'x' }, status: 404 }); }",
+        "}",
+      ].join("\n"),
+    );
+    write(cwd, "app/views/posts/show.html.tse", "<%= foo %>");
+    await buildViews({ cwd });
+    const show = fs.readFileSync(path.join(cwd, ".trails/views/posts/show.html.tse.ts"), "utf8");
+    expect(show).toContain("      : never;");
+  });
+
+  it("names the module of an app's config that reads a browser-only global", async () => {
+    const cwd = mkScratch();
+    write(cwd, "package.json", '{ "type": "module" }');
+    write(cwd, "config/host.js", "export const host = location.hostname;\n");
+    write(cwd, "config/application.js", 'import "./host.js";\n');
+    write(cwd, "app/views/posts/show.html.tse", "x");
+    await expect(buildViews({ cwd })).rejects.toThrow("config/host.js: location is not defined");
+  });
+
   it("types the kebab-case template a camelCase action renders, named implicitly or by action:", async () => {
     const cwd = mkScratch();
     write(
@@ -1238,7 +1287,7 @@ describe("runCli", () => {
     write(
       cwd,
       "node_modules/@blazetrails/actionview/index.d.ts",
-      "export declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
+      "export declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport type ControllerDelegate = never;",
     );
     write(cwd, "app/models/post.ts", 'export class Post { title = ""; }');
     write(

@@ -396,6 +396,23 @@ describe("activerecord-cli ts-plugin inputs", () => {
     expect(text).toContain('import type Post from "./post.js";');
   });
 
+  it("resolves an association named after its owner to the top-level model", () => {
+    const model = (body: string, name = "Author"): string =>
+      `import { Base } from "@blazetrails/activerecord";\nexport class ${name} extends Base {\n  static {\n    ${body}\n  }\n}\n`;
+    const author = "/app/app/models/admin/author.ts";
+    const user = "/app/app/models/admin/user.ts";
+    const files = new Map([
+      ["/app/app/models/author.ts", model('this.attribute("name", "string");')],
+      [author, model('this.belongsTo("author");')],
+      [user, model('this.belongsTo("user");', "User")],
+    ]);
+    const plugin = appModelsPlugin(ts, files);
+    expect(plugin.virtualize(author, files.get(author)!)!.ts).toContain(
+      'get author(): import("../author.js").Author | null |',
+    );
+    expect(plugin.virtualize(user, files.get(user)!)!.ts).toContain("get user(): User | null |");
+  });
+
   it("virtualizes every electron-writebook model the same under TypeScript 5 and 7", () => {
     const app = new URL("../../../../examples/electron-writebook/", import.meta.url).pathname;
     const files = new Map(

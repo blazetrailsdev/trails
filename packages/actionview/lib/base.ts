@@ -25,6 +25,9 @@ import { OutputBuffer } from "./buffers.js";
 import { Context } from "./context.js";
 import { Helpers } from "./helpers.js";
 import type * as HelperExports from "./helpers/index.js";
+import type { DateHelper } from "./helpers/date-helper.js";
+import type { FormOptionsHelper } from "./helpers/form-options-helper.js";
+import type { TranslationHelper } from "./helpers/translation-helper.js";
 import type { _objectForFormBuilder } from "./helpers/form-helper.js";
 import type { _backUrl, _filteredReferrer } from "./helpers/url-helper.js";
 import { assignController, CONTROLLER_DELEGATES } from "./helpers/controller-helper.js";
@@ -35,7 +38,7 @@ import type { RenderOptions } from "./renderer/abstract-renderer.js";
 import { Renderer } from "./renderer/renderer.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { excBacktraceLocations } from "@blazetrails/ruby-compat/backtrace-location";
-import { include, isModuleIncluded } from "@blazetrails/ruby-compat/include";
+import { include, type Included, isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbDeclareIvar, rbObjIvarSet, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { Resolver } from "./template/resolver.js";
@@ -79,6 +82,10 @@ type HelperMethods = {
       : never
   ]: (typeof HelperExports)[K];
 };
+
+type HelperModules = Included<typeof DateHelper> &
+  Included<typeof FormOptionsHelper> &
+  Pick<typeof TranslationHelper, "translate" | "t" | "localize" | "l">;
 
 interface TseUtilMethods {
   h: typeof h;
@@ -464,6 +471,7 @@ export interface Base
     Omit<Context, "_layoutFor">,
     Omit<HelperMethods, "logger">,
     TseUtilMethods,
+    HelperModules,
     Pick<typeof ActiveSupport, "isBlank" | "isPresent" | "presence"> {
   _layoutFor: (typeof HelperExports)["_layoutFor"];
   controller: Parameters<typeof assignController>[0];

@@ -76,7 +76,15 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
   for (const ext of isLoaded ? [] : ["ts", "js"]) {
     const application = path.join(cwd, `config/application.${ext}`);
     if (await exists(application)) {
-      await import(getPath().pathToFileURL!(application).href);
+      await import(getPath().pathToFileURL!(application).href).catch((error: unknown) => {
+        if (error instanceof ReferenceError) {
+          const [, module = application] =
+            /(?:\(|at |file:\/\/)(\/[^\s()?]+?)(?:\?[^\s():]*)?:\d+:\d+/u.exec(error.stack ?? "") ??
+            [];
+          error.message = `${path.relative(cwd, module)}: ${error.message}`;
+        }
+        throw error;
+      });
       break;
     }
   }
@@ -194,6 +202,10 @@ async function compileViews(
     }
     const src = template.handler.stripTrailingNewlines ? chomp(source) : source;
     const ast = locatingErrors(rel, () => parse(src));
+    ast.typesAnnotation &&= absoluteImports(
+      ast.typesAnnotation,
+      path.dirname(path.join(viewsDir, rel)),
+    );
     views.push({
       rel,
       src,
@@ -217,7 +229,10 @@ async function compileViews(
         parseLocalsSignature(ast.localsSignature!, ast.localsLine),
       );
       const existing = registryMap.get(registryKey) ?? [];
-      registryMap.set(registryKey, [...existing, localsParamType(ast, locals)]);
+      registryMap.set(registryKey, [
+        ...existing,
+        relocateImports(localsParamType(ast, locals), outDir),
+      ]);
     }
   }
   let typeErrors: string[] = [];
@@ -593,6 +608,7 @@ interface ViewShim extends HandlerShim {
   resolved: boolean;
   model?: { file: string; klass: string };
   view: string[];
+  assigns: string;
   locals: Map<string, Set<string>>;
   base: { view: string[]; locals: Map<string, Set<string>> };
   controller?: Controller;
@@ -614,19 +630,12 @@ function locatingErrors<T>(rel: string, compile: () => T): T {
 async function writeShim(shim: ViewShim, viewsDir: string): Promise<void> {
   const shimDir = path.dirname(shim.outBase);
   const locals = [...shim.locals].map(([name, types]) => `${name}: ${[...types].join(" | ")}`);
-  const sourceDir = path.dirname(path.join(viewsDir, shim.rel));
-  const declared =
-    shim.typesAnnotation === null
-      ? null
-      : shim.typesAnnotation.replace(
-          /import\("(\.{1,2}\/[^"]+)"\)/gu,
-          (_whole, target: string) =>
-            `import("${path.resolve(sourceDir, target).replace(/\.js$/u, "")}")`,
-        );
   const scope: TseScope = {
     view: relocateImports(shim.view.join(" & "), shimDir),
+    assigns: relocateImports(shim.assigns, shimDir),
+    typesAnnotation: shim.typesAnnotation && relocateImports(shim.typesAnnotation, shimDir),
     locals: relocateImports(
-      declared ?? (locals.length === 0 ? "{}" : `{ ${locals.join("; ")} }`),
+      shim.typesAnnotation ?? (locals.length === 0 ? "{}" : `{ ${locals.join("; ")} }`),
       shimDir,
     ),
     resolved: shim.resolved,
@@ -682,6 +691,14 @@ async function chainSourceMap(shim: HandlerShim, viewsDir: string): Promise<void
   await fs.writeFile(
     shim.outBase + ".js",
     `${js.replace(/^\/\/# sourceMappingURL=.*\n?/gmu, "")}//# sourceMappingURL=${base}.js.map\n`,
+  );
+}
+
+function absoluteImports(typeText: string, sourceDir: string): string {
+  return typeText.replace(
+    /import\((["'])(\.{1,2}\/[^"']+)\1\)/gu,
+    (_whole, _quote, target: string) =>
+      `import("${path.resolve(sourceDir, target).replace(/\.js$/u, "")}")`,
   );
 }
 
@@ -765,6 +782,17 @@ function bindCheckedTypes(
     }
     return [nonNull];
   };
+  const passesTemplateLocals = (first: ts.Expression, second?: ts.Expression): boolean => {
+    const type = checker.getTypeAtLocation(first);
+    const options = checker.isTypeAssignableTo(type, checker.getStringType()) ? second : first;
+    if (options === undefined) return false;
+    return objectTypes(checker.getTypeAtLocation(options)).some(
+      (each) =>
+        (each.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 ||
+        each.getStringIndexType() !== undefined ||
+        checker.getPropertyOfType(each, "locals") !== undefined,
+    );
+  };
   const renderedBy = new Map<ViewShim, Set<Controller>>();
   const renderedIn = new Map<ViewShim, Set<ViewShim>>();
   const sources: {
@@ -803,8 +831,11 @@ function bindCheckedTypes(
       const bound = new Map<string, string>();
       const boundFor = new Map<ViewShim, Map<string, string>>();
       let untyped = false;
-      if (site === "unknown") unknownTarget = true;
-      else if (site !== undefined && "assigns" in site) {
+      if (site === "unknown") {
+        unknownTarget = true;
+        const [options] = (node as ts.CallExpression).arguments;
+        if (inController && passesTemplateLocals(options)) unknownTemplate = true;
+      } else if (site !== undefined && "assigns" in site) {
         if (controller !== undefined) {
           for (const v of views.filter((v) =>
             named(v.rel.replace(/\.[^/]*$/u, ""), site.assigns),
@@ -818,6 +849,7 @@ function bindCheckedTypes(
         else targets.push(...views.filter((v) => named(v.rel.replace(/\.[^/]*$/u, ""), template)));
         untyped = site.untyped === true;
       } else if (site !== undefined && "object" in site) {
+        if (inController && passesTemplateLocals(site.object, site.locals)) unknownTemplate = true;
         for (const type of objectTypes(checker.getTypeAtLocation(site.object))) {
           const reached = modelPartial(type);
           if (reached.length === 0) unknownTarget = true;
@@ -978,7 +1010,7 @@ function bindCheckedTypes(
       const everywhere = rendering.every((c) => members.get(c)?.has(name));
       return `${JSON.stringify(name)}: ${[...types, ...(everywhere ? [] : ["undefined"])].join(" | ")}`;
     });
-    if (fields.length > 0) view.view.push(`{ ${fields.join("; ")} }`);
+    view.assigns = fields.length > 0 ? `{ ${fields.join("; ")} }` : "{}";
   }
   for (const [target, { calls, keys }] of renders) {
     for (const [name, count] of keys) if (count < calls) target.locals.get(name)!.add("undefined");
@@ -987,7 +1019,12 @@ function bindCheckedTypes(
 }
 
 function scopeSignature(view: ViewShim): string {
-  return JSON.stringify([view.view, [...view.locals].map(([k, v]) => [k, [...v]]), view.resolved]);
+  return JSON.stringify([
+    view.view,
+    view.assigns,
+    [...view.locals].map(([k, v]) => [k, [...v]]),
+    view.resolved,
+  ]);
 }
 
 function controllerClass(
@@ -1274,7 +1311,8 @@ function renderSite(
     const action = template ? undefined : option(first, "action");
     if (!keys.includes("locals")) {
       const named = template ?? action;
-      if (!inController || named === undefined || !ts.isStringLiteral(named)) return undefined;
+      if (!inController || named === undefined) return undefined;
+      if (!ts.isStringLiteral(named)) return template ? { template: undefined } : undefined;
       return { assigns: action ? dasherize(underscore(named.text)) : named.text };
     }
     const named = template ?? action;
@@ -1446,7 +1484,9 @@ async function templateScope(
   helpers: readonly string[],
   controllers: readonly Controller[],
   mailers: Mailers,
-): Promise<Pick<ViewShim, "view" | "locals" | "model" | "base" | "controller" | "layout">> {
+): Promise<
+  Pick<ViewShim, "view" | "assigns" | "locals" | "model" | "base" | "controller" | "layout">
+> {
   const view = ['import("@blazetrails/actionview").Base'];
   for (const file of helpers) {
     const name = constantName(file.replace(/[-_]helper\.ts$/u, ""));
@@ -1519,6 +1559,7 @@ async function templateScope(
   }
   return {
     view,
+    assigns: "{}",
     locals,
     model: modelClass,
     base: { view: [...view], locals: new Map(locals) },

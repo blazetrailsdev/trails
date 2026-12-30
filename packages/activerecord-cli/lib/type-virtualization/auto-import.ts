@@ -2,7 +2,20 @@ import * as ts from "./ts-ast.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
+import { isAssociationCall } from "./state-machines.js";
 import { classKeyFile, classKeyName, shortestClassKey } from "./transitive-extends-walker.js";
+
+const slashed = (file: string): string => file.replace(/\\/g, "/");
+const directoryOf = (file: string): string => file.slice(0, file.lastIndexOf("/"));
+
+function topLevel(named: readonly string[]): string | undefined {
+  return shortestClassKey(
+    named.filter((key) => {
+      const root = `${directoryOf(slashed(classKeyFile(key)))}/`;
+      return named.every((other) => slashed(classKeyFile(other)).startsWith(root));
+    }),
+  );
+}
 
 function computeType(
   modelRegistry: ReadonlySet<string>,
@@ -11,19 +24,36 @@ function computeType(
 ): string | undefined {
   const named = [...modelRegistry].filter((key) => classKeyName(key) === typeName);
   if (named.length < 2) return named[0];
-  const slashed = (file: string): string => file.replace(/\\/g, "/");
-  const directoryOf = (file: string): string => file.slice(0, file.lastIndexOf("/"));
   let namespace = slashed(fileName).replace(/\.[cm]?tsx?$/, "");
   while (namespace.includes("/")) {
     const found = named.filter((key) => directoryOf(slashed(classKeyFile(key))) === namespace);
     if (found.length > 0) return shortestClassKey(found);
     namespace = directoryOf(namespace);
   }
-  const topLevel = named.filter((key) => {
-    const root = `${directoryOf(slashed(classKeyFile(key)))}/`;
-    return named.every((other) => slashed(classKeyFile(other)).startsWith(root));
-  });
-  return shortestClassKey(topLevel);
+  return topLevel(named);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function selfNamedTargets(
+  classes: readonly ClassInfo[],
+  fileName: string,
+  modelRegistry: ReadonlySet<string>,
+  defaultModels: ReadonlySet<string> = new Set(),
+): Map<string, string> {
+  const targets = new Map<string, string>();
+  for (const info of classes) {
+    const top = topLevel([...modelRegistry].filter((key) => classKeyName(key) === info.name));
+    if (top === undefined || classKeyFile(top) === fileName) continue;
+    const path = JSON.stringify(computeRelativeImport(fileName, classKeyFile(top)));
+    const klass = `import(${path}).${defaultModels.has(top) ? "default" : info.name}`;
+    for (const call of info.calls) {
+      if (!isAssociationCall(call) || call.options["polymorphic"] === "true") continue;
+      if (resolveAssociationTarget(call) === info.name) {
+        targets.set(`${info.name}#${call.name}`, klass);
+      }
+    }
+  }
+  return targets;
 }
 
 export function resolveAutoImports(

@@ -20,7 +20,9 @@ type RenderSingleOptions<P extends string> = {
 type LastSegment<P extends string> = P extends `${string}/${infer L}` ? L : P;
 type StripLeadingUnderscore<S extends string> = S extends `_${infer R}` ? R : S;
 type BeforeFirstDot<S extends string> = S extends `${infer B}.${string}` ? B : S;
-type DeriveLocalName<P extends string> = BeforeFirstDot<StripLeadingUnderscore<LastSegment<P>>>;
+export type DeriveLocalName<P extends string> = BeforeFirstDot<
+  StripLeadingUnderscore<LastSegment<P>>
+>;
 type CollectionAutoKeysFor<A extends string> = string extends A
   ? never
   : A | `${A}_counter` | `${A}_iteration`;
@@ -31,7 +33,7 @@ type CollectionLocals<
 
 type RenderCollectionOptions<P extends string, A extends string = DeriveLocalName<P>> = {
   partial: P;
-  collection: readonly unknown[];
+  collection: readonly unknown[] | PromiseLike<readonly unknown[]> | null;
   as?: A;
   spacerTemplate?: string;
 } & (P extends keyof TemplateRegistry

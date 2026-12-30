@@ -9,6 +9,7 @@ import { Errors } from "@blazetrails/activemodel";
 
 import { Base } from "../../lib/base.js";
 import { FormBuilder } from "../../lib/helpers/form-helper.js";
+import type { FormOptionsHelper } from "../../lib/helpers/form-options-helper.js";
 import { LookupContext } from "../../lib/lookup-context.js";
 import type { TextHelperHost } from "../../lib/helpers/text-helper.js";
 import { assertDomEqual } from "../../lib/rails-dom-testing/assertions/dom-assertions.js";
@@ -57,7 +58,7 @@ class FakeZone {
   }
 }
 
-type View = Base & TextHelperHost & Record<string, any>;
+type View = Omit<Base, keyof typeof FormOptionsHelper> & TextHelperHost & Record<string, any>;
 
 describe("FormOptionsHelperTest", () => {
   let view: View;
