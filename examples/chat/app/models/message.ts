@@ -69,6 +69,9 @@ export class Message extends ApplicationRecord {
   >;
   declare static search: MessageScopes["search"];
   declare static withPresentation: MessageScopes["withPresentation"];
+  declare static firstPage: MessageScopes["firstPage"];
+  declare static lastPage: MessageScopes["lastPage"];
+  declare static pageUpdatedSince: MessageScopes["pageUpdatedSince"];
   declare static withRichTextBody: MessageScopes["withRichTextBody"];
   declare static matchTerms: (typeof SearchableClassMethods)["matchTerms"];
 

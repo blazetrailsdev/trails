@@ -15,8 +15,6 @@ import { Book } from "./book.ts";
 
 export interface UserScopes {
   active(): UserRelation;
-  member(): UserRelation;
-  administrator(): UserRelation;
   ordered(): UserRelation;
   authenticateBy(attributes: Record<string, unknown>): Promise<User | null>;
 }
@@ -30,8 +28,6 @@ export class User extends ApplicationRecord {
   declare email_address: string | null;
   declare role: "member" | "administrator";
   declare active: boolean;
-  declare isAdministrator: () => boolean;
-  declare isMember: () => boolean;
   declare sessions: CollectionProxy<Session> & {
     startBang(options: Parameters<typeof Session.startBang>[0]): Promise<Session>;
   };
@@ -41,8 +37,6 @@ export class User extends ApplicationRecord {
 
   declare static active: () => UserRelation;
   declare static ordered: () => UserRelation;
-  declare static member: () => UserRelation;
-  declare static administrator: () => UserRelation;
 
   declare static findByTransferId: (typeof TransferableClassMethods)["findByTransferId"];
 

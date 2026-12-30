@@ -6,9 +6,8 @@ import {
   type Included,
   type SafeBuffer,
 } from "@blazetrails/activesupport";
-import type { CollectionProxy, Relation } from "@blazetrails/activerecord";
+import type { Relation } from "@blazetrails/activerecord";
 import { ApplicationRecord } from "./application-record.ts";
-import type { Edit } from "./edit.ts";
 import { Editable } from "./leaf/editable.ts";
 import {
   Positionable,
@@ -24,11 +23,7 @@ import type { Book } from "./book.ts";
 
 export interface LeafScopes {
   active(): LeafRelation;
-  positioned(): LeafRelation;
-  before(other: Leaf): LeafRelation;
-  after(other: Leaf): LeafRelation;
   withLeafables(): LeafRelation;
-  favoringTitle(): LeafRelation;
 }
 
 export type LeafRelation = Relation<Leaf> & LeafScopes;
@@ -57,12 +52,6 @@ export class Leaf extends ApplicationRecord {
   declare picture: Promise<Picture> | null;
   declare isTrashed: () => boolean;
   declare trashedBang: () => Promise<void>;
-  declare edits: CollectionProxy<Edit>;
-
-  declare static active: () => LeafRelation;
-  declare static positioned: () => LeafRelation;
-  declare static withLeafables: () => LeafRelation;
-  declare static favoringTitle: () => LeafRelation;
 
   declare static positionedWithin: (typeof PositionableClassMethods)["positionedWithin"];
   declare static reindexAll: (typeof SearchableClassMethods)["reindexAll"];
