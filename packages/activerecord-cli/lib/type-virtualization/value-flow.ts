@@ -15,23 +15,15 @@ import {
   wrapping,
 } from "./walker.js";
 
-type FunctionNode = ts.Node & {
-  name?: ts.Node;
-  type?: ts.TypeNode;
-  parameters: readonly ts.ParameterDeclaration[];
-  body?: ts.Node;
-};
-type Called = ts.CallExpression | ts.NewExpression | ts.TaggedTemplateExpression;
+type FunctionNode = ts.Node &
+  Pick<ts.MethodDeclaration, "type" | "parameters"> & { name?: ts.Node; body?: ts.Node };
+type Called = ts.CallExpression | ts.NewExpression;
 type ClassNode = ts.ClassDeclaration | ts.ClassExpression;
 type Kind = "list" | "box" | "any";
 type Seen = Map<unknown, Set<string>>;
 
-interface Reached {
-  nodes: ReadonlySet<ts.Node>;
-  classes: readonly { node: ts.Node; instance: boolean }[];
-}
-
-type Reference = { call: Called; callback?: ts.Node };
+type Reached = { nodes: Set<ts.Node>; classes: { node: ts.Node; instance: boolean }[] };
+type Reference = { call?: Called; callback?: ts.Node };
 
 function isPattern({ kind }: ts.Node): boolean {
   return /Binding(Element|Pattern)$/.test(ts.SyntaxKind[kind]);
@@ -49,19 +41,7 @@ function isClassNode(node: ts.Node): node is ClassNode {
   return ts.isClassDeclaration(node) || node.kind === ts.SyntaxKind.ClassExpression;
 }
 
-function isTagged(node: ts.Node): node is ts.TaggedTemplateExpression {
-  return node.kind === ts.SyntaxKind.TaggedTemplateExpression;
-}
-
-function calleeOf(call: Called): ts.Expression {
-  return isTagged(call) ? call.tag : call.expression;
-}
-
-function argumentsOf(call: Called): readonly ts.Node[] {
-  if (!isTagged(call)) return call.arguments ?? [];
-  const { templateSpans } = call.template as Partial<ts.TemplateExpression>;
-  return [call.template, ...(templateSpans ?? []).map(({ expression }) => expression)];
-}
+const argumentsOf = (call: Called): readonly ts.Node[] => call.arguments ?? [];
 
 function isScope(node: ts.Node, hoisted: boolean): boolean {
   if (ts.isSourceFile(node) || ts.isModuleBlock(node) || isFunction(node)) return true;
@@ -173,12 +153,14 @@ function isListing(node: ts.Node): boolean {
   return ts.isCallExpression(node) && /^Object\.(values|entries)$/.test(node.expression.getText());
 }
 
+const ITERATES =
+  /^(forEach|(flatM|m)ap|filter|find\w*|some|every|reduce\w*|sort|then|catch|finally)$/;
 const COMPUTES = /^(JSON\.stringify|String|Boolean|Number|Array\.isArray|structuredClone)$/;
 const COPIES = /^(Array\.from|Set|Map)$/;
 
 /** @noRailsEquivalent PERMANENT */
 export function isCopied(call: Called): boolean {
-  const callee = calleeOf(call).getText();
+  const callee = call.expression.getText();
   return COMPUTES.test(callee) || COPIES.test(callee);
 }
 
@@ -186,18 +168,14 @@ export function isCopied(call: Called): boolean {
 export const valueFlow = bySource((sourceFile) => {
   const names: ts.Identifier[] = [];
   const elements: ts.Identifier[] = [];
-  const declared = new Map<ts.Node, Map<string, ts.Identifier>>();
+  const declared = new Map<ts.Node, ts.Identifier[]>();
   const collect = (node: ts.Node): void => {
     const isNamed = /^(String|NoSub|Computed|Private)/.test(ts.SyntaxKind[node.kind]);
     if (isNamed && isMemberName(node)) names.push(node as ts.Identifier);
     if (isElement(node) || isListing(node)) elements.push(node as ts.Identifier);
     if (ts.isIdentifier(node)) {
       names.push(node);
-      if (isBinding(node)) {
-        const scope = scopeOf(node);
-        if (!declared.has(scope)) declared.set(scope, new Map());
-        if (!declared.get(scope)!.has(node.text)) declared.get(scope)!.set(node.text, node);
-      }
+      if (isBinding(node)) group(declared, scopeOf(node), node);
     }
     node.forEachChild(collect);
   };
@@ -206,7 +184,7 @@ export const valueFlow = bySource((sourceFile) => {
   const bindingOf = memo((name: ts.Identifier) => {
     let found: ts.Identifier | undefined;
     for (let scope: ts.Node | undefined = name; scope && !found; scope = scope.parent) {
-      found = declared.get(scope)?.get(name.text);
+      found = declared.get(scope)?.find(({ text }) => text === name.text);
     }
     return found;
   });
@@ -339,19 +317,23 @@ export const valueFlow = bySource((sourceFile) => {
     if (own.length > 0 || !base || seen.has(node)) return own;
     return constructorsOf(base, seen.add(node));
   };
-  const functionsOf = (callee: ts.Node): FunctionNode[] => {
+  const functionsOf: (callee: ts.Node) => FunctionNode[] = memo((callee) => {
     const direct = unwrapped(callee as ts.Expression);
     if (isClassNode(direct)) return constructorsOf(direct);
     if (isFunction(direct)) return [direct];
     return usesOf(keyOf(direct)).flatMap((name) => {
       const { parent } = name;
+      const written = writtenFrom(useNode(name))?.value as ts.Expression | undefined;
+      if (written && isFunction(unwrapped(written))) return functionsOf(written);
       if ((parent as Partial<ts.NamedMemberBase>).name !== name || isAccess(parent)) return [];
       if (isFunction(parent)) return [parent];
+      const isShorthand = parent.kind === ts.SyntaxKind.ShorthandPropertyAssignment;
+      if (isShorthand && keyOf(name) !== keyOf(direct)) return functionsOf(name);
       const { initializer } = parent as Partial<ts.PropertyDeclaration>;
       const value = initializer ? unwrapped(initializer) : parent;
       return isFunction(value) ? [value] : isClassNode(value) ? constructorsOf(value) : [];
     });
-  };
+  });
 
   const callsOf = (fn: ts.Node, seen = new Set<unknown>()): Reference[] => {
     if (seen.has(fn)) return [];
@@ -371,39 +353,52 @@ export const valueFlow = bySource((sourceFile) => {
           if (constructor?.parent !== heir) return callsOf(heir, seen);
           const { SuperKeyword } = ts.SyntaxKind;
           const calls = nodesIn(constructor).filter(isCalled);
-          return calls.flatMap((c) => (calleeOf(c).kind === SuperKeyword ? { call: c } : []));
+          return calls.flatMap((c) => (c.expression.kind === SuperKeyword ? { call: c } : []));
         }
-        return (parent as Partial<ts.NamedMemberBase>).name === use ? [] : callsOf(use, seen);
+        if ((parent as Partial<ts.NamedMemberBase>).name !== use) return callsOf(use, seen);
+        return parent.kind === ts.SyntaxKind.ShorthandPropertyAssignment ? [{}] : [];
       });
     };
-    const own =
-      fn.kind === ts.SyntaxKind.Constructor
-        ? callsOf(fn.parent, seen)
-        : isFunction(fn) || isClassNode(fn)
-          ? named(fn.name)
-          : [];
+    const declared = isFunction(fn) || isClassNode(fn) ? fn.name : undefined;
+    const isConstructor = fn.kind === ts.SyntaxKind.Constructor;
+    const own = isConstructor ? callsOf(fn.parent, seen) : named(declared);
     const node = wrapping(fn);
     const { parent } = node;
-    if (isTagged(parent)) return [...own, { call: parent }];
     if (isCalled(parent)) {
       const at = argumentsOf(parent).indexOf(node);
-      const params = functionsOf(calleeOf(parent)).map(({ parameters }) => parameters[at]);
+      const params = functionsOf(parent.expression).map(({ parameters }) => parameters[at]);
       if (at !== -1 && params.length > 0) return [...own, ...params.flatMap((p) => named(p?.name))];
-      const callback = calleeOf(parent) === node ? undefined : node;
-      return [...own, { call: parent, callback }];
+      if (parent.expression === node) return [...own, { call: parent }];
+      const callee = unwrapped(parent.expression);
+      const isDropped = wrapping(parent).parent.kind === ts.SyntaxKind.ExpressionStatement;
+      const isKnown = isDropped && (!isAccess(callee) || ITERATES.test(accessName(callee) ?? ""));
+      return [...own, { call: parent, callback: node }, ...(isKnown ? [] : [{}])];
     }
     if (isAccess(parent) && ["call", "apply", "bind"].includes(accessName(parent) ?? "")) {
       const outer = wrapping(parent).parent;
-      return isCalled(outer) ? [...own, { call: outer, callback: parent }] : own;
+      const isBound = accessName(parent) === "bind";
+      return isCalled(outer) && !isBound ? [...own, { call: outer, callback: parent }] : [{}];
     }
-    if (ts.isBinaryExpression(parent) && parent.right === node) {
+    if (ts.isBinaryExpression(parent) && writtenFrom(parent.left)?.value === node) {
       return [...own, ...usesOf(keyOf(parent.left)).flatMap((use) => callsOf(useNode(use), seen))];
     }
     const { name, initializer } = parent as Partial<ts.PropertyDeclaration>;
-    return initializer === node ? [...own, ...named(name)] : own;
+    const isInitial = initializer === node;
+    if (isInitial) own.push(...named(name));
+    const member = (isInitial ? parent : fn) as ts.PropertyAssignment;
+    if (ts.isObjectLiteralExpression(member.parent)) {
+      const isOwned = declaredKey(member.name as ts.Identifier).includes("@");
+      return isOwned || isTaken(wrapping(member.parent).parent) ? own : [...own, {}];
+    }
+    const isValue = /^(Identifier|Arrow|(Prop|Elem)\w+AccessE|(Function|Class)E)/;
+    const isIgnored = /^(TypeQuery|ExportS|ExpressionStatement)/.test(ts.SyntaxKind[parent.kind]);
+    if (isInitial || isIgnored || !isValue.test(ts.SyntaxKind[fn.kind])) return own;
+    return [...own, {}];
   };
 
-  const referencesTo = memo((fn: ts.Node) => callsOf(fn));
+  const referencesTo = memo((fn: ts.Node) =>
+    fn.kind === ts.SyntaxKind.SetAccessor ? [{} as Reference] : callsOf(fn),
+  );
   const isClass = (name: ts.Identifier): boolean =>
     /^ClassD/.test(boundAs(name)) ||
     (/^(Import|NamespaceI|$)/.test(boundAs(name)) && /^[A-Z]/.test(name.text));
@@ -411,7 +406,7 @@ export const valueFlow = bySource((sourceFile) => {
   const classed = new Set<ts.Node>();
   const reaching = (value: ts.Node, deep = false, seen: Seen = new Map()): Reached => {
     const nodes = new Set<ts.Node>();
-    const classes: { node: ts.Node; instance: boolean }[] = [];
+    const classes: Reached["classes"] = [];
     const isSeen = (item: unknown, deep: boolean, step: string): boolean =>
       !(mark(seen, item, step) || (deep && mark(seen, item, `${step} deep`)));
     const visitAll = (values: readonly (ts.Node | undefined)[], deep: boolean): void => {
@@ -421,20 +416,17 @@ export const valueFlow = bySource((sourceFile) => {
       const fn = param.parent as FunctionNode;
       const own = fn.parameters.filter((p) => p.name.getText() !== "this");
       const at = own.indexOf(param);
-      if (fn.kind === ts.SyntaxKind.SetAccessor) {
-        for (const use of usesOf(keyOf(fn.name)))
-          visitAll([writtenFrom(useNode(use))?.value], deep);
-      }
       for (const { call, callback } of referencesTo(fn)) {
+        if (!call) classes.push({ node: fn, instance: false });
+        if (!call) continue;
         const args = argumentsOf(call);
-        const spread = args.findIndex((arg) => arg.kind === ts.SyntaxKind.SpreadElement);
+        const isSpread = args.some((arg) => arg.kind === ts.SyntaxKind.SpreadElement);
         if (callback) {
-          const callee = unwrapped(calleeOf(call));
+          const callee = unwrapped(call.expression);
           const others = args.filter((arg) => arg !== callback);
           visitAll(isAccess(callee) ? [callee.expression, ...others] : others, true);
-        } else if (fn.kind === ts.SyntaxKind.Constructor) visitAll(args, true);
-        else if (param.dotDotDotToken) visitAll(args.slice(at), true);
-        else if (spread !== -1 && spread <= at) visitAll(args.slice(spread), true);
+        } else if (isSpread || param.dotDotDotToken || fn.kind === ts.SyntaxKind.Constructor)
+          visitAll(args, true);
         else visitAll([args[at]], deep);
       }
     };
@@ -445,9 +437,8 @@ export const valueFlow = bySource((sourceFile) => {
         const { initializer: source } = pattern.parent as ts.VariableDeclaration;
         follow(memberKey(textOf(propertyName ?? name), source && ownerOf(source)), deep);
       }
-      for (; isPattern(node); node = node.parent) {
+      for (; isPattern(node); node = node.parent)
         visitAll([(node as Partial<ts.BindingElement>).initializer], deep);
-      }
       const { initializer, type, members, constraint } = node as Partial<
         ts.PropertyDeclaration & ts.InterfaceDeclaration & ts.TypeParameterDeclaration
       >;
@@ -476,17 +467,16 @@ export const valueFlow = bySource((sourceFile) => {
         if (isAccess(parent) && parent.expression === node) continue;
         if (!isCalled(parent)) break;
         const args = argumentsOf(parent);
-        if (calleeOf(parent) === node) {
+        if (parent.expression === node) {
           if (node === use) return;
           visitAll(args, true);
           continue;
         }
-        const functions = node === use ? functionsOf(calleeOf(parent)) : [];
+        const functions = node === use ? functionsOf(parent.expression) : [];
         for (const { parameters } of functions) {
           const param = parameters[args.indexOf(node)];
-          for (const name of param ? usesOf(keyOf(param.name)) : []) {
+          for (const name of param ? usesOf(keyOf(param.name)) : [])
             if (!isBinding(name)) visitWrites(name, true);
-          }
         }
         if (functions.length === 0 && node === use) visitAll(args, true);
         return;
@@ -514,7 +504,7 @@ export const valueFlow = bySource((sourceFile) => {
       if (isSeen(node, deep, "visit")) return;
       nodes.add(node);
       if (isFunction(node)) return visitAll(returnsOf(node), true);
-      const { ThisKeyword, ConditionalExpression, AwaitExpression, HeritageClause } = ts.SyntaxKind;
+      const { ThisKeyword, ConditionalExpression, HeritageClause } = ts.SyntaxKind;
       if (node.kind === HeritageClause) return;
       if (node.kind === ThisKeyword) classes.push({ node, instance: false });
       if (ts.isIdentifier(node)) {
@@ -532,9 +522,7 @@ export const valueFlow = bySource((sourceFile) => {
           classed.delete(node);
         }
         visit(node.expression, true);
-        const key = keyOf(node);
-        if (key) follow(key, deep);
-        else visit((node as ts.ElementAccessExpression).argumentExpression, true);
+        if (keyOf(node)) follow(keyOf(node)!, deep);
         return;
       }
       if (isCalled(node)) {
@@ -546,12 +534,9 @@ export const valueFlow = bySource((sourceFile) => {
         const { whenTrue, whenFalse } = node as ts.ConditionalExpression;
         return visitAll([whenTrue, whenFalse], deep);
       }
-      const isSame =
-        isWrapped(node) || ts.isBinaryExpression(node) || node.kind === AwaitExpression;
-      const isType = /Type$/.test(ts.SyntaxKind[node.kind]);
+      const isSame = isWrapped(node) || /^Binary|^Await|Type$/.test(ts.SyntaxKind[node.kind]);
       node.forEachChild((child) => {
-        if ((node as Partial<ts.PropertyAssignment>).name !== child)
-          visit(child, deep || !(isSame || isType));
+        if ((node as Partial<ts.PropertyAssignment>).name !== child) visit(child, deep || !isSame);
       });
     };
     if (value.kind === ts.SyntaxKind.BindingElement) {
@@ -571,14 +556,14 @@ export const valueFlow = bySource((sourceFile) => {
       for (const name of usesOf(key)) {
         const { parent } = name;
         const element = parent as ts.BindingElement;
-        const isTaken = element.propertyName === name || keyOf(name) !== key;
-        const { name: member, initializer: into = member } = parent as ts.PropertyAssignment;
+        const { propertyName, name: member, initializer: into = member } = element;
+        const isTaken = propertyName === name || keyOf(name) !== key;
         if (member === name && into && writtenFrom(into)) hold(into, kind);
         if (parent.kind === ts.SyntaxKind.BindingElement && isTaken) {
-          hold(element.name!, kind);
+          hold(member!, kind);
         } else if (parent.kind === ts.SyntaxKind.SetAccessor) {
           hold((parent as ts.SetAccessorDeclaration).parameters[0].name, kind);
-        } else if (isAccess(parent) || !((element as Partial<ts.BindingElement>).name === name)) {
+        } else if (isAccess(parent) || member !== name) {
           if (!isMemberName(name) || isAccess(parent))
             pending.push([useNode(name), isListing(name) ? "box" : kind]);
         } else if (parent.kind === ts.SyntaxKind.ShorthandPropertyAssignment) {
@@ -599,15 +584,23 @@ export const valueFlow = bySource((sourceFile) => {
         else if (ts.isArrayLiteralExpression(node)) hold(child, "any");
       });
     };
+    const isHiddenFunction = (callee: ts.Node): boolean => {
+      const node = unwrapped(callee as ts.Expression);
+      if (functionsOf(node).length > 0) return false;
+      if (ts.isIdentifier(node)) return !/^(Import|NamespaceI|$)/.test(boundAs(node));
+      if (isAccess(node) && /^(call|apply|bind)$/.test(accessName(node) ?? ""))
+        return isHiddenFunction(node.expression) || functionsOf(node.expression).length > 0;
+      const isWritten = usesOf(keyOf(node)).some((use) => writtenFrom(useNode(use)));
+      return isWritten || /^(Cond|Await|Call|Binary|Element)/.test(ts.SyntaxKind[node.kind]);
+    };
     const holdCallbacks = (args: readonly ts.Node[]): void => {
-      for (const { parameters } of args.flatMap(functionsOf)) {
+      for (const { parameters } of args.flatMap(functionsOf))
         for (const param of parameters) hold(param.name, "any");
-      }
     };
     const pass = (call: Called, arg: ts.Node, kind: Kind): void => {
       if (kind !== "box" && mutatedArgument(call) === arg) return void (changed = true);
       const args = argumentsOf(call);
-      const functions = functionsOf(calleeOf(call));
+      const functions = functionsOf(call.expression);
       for (const { parameters } of functions) {
         const own = parameters.filter((p) => p.name.getText() !== "this");
         const at = args.indexOf(arg);
@@ -618,7 +611,8 @@ export const valueFlow = bySource((sourceFile) => {
         }
       }
       if (functions.length > 0) return;
-      const callee = unwrapped(calleeOf(call));
+      const callee = unwrapped(call.expression);
+      if (isHiddenFunction(callee)) return void (changed = true);
       const copies = COPIES.test(callee.getText());
       if (COMPUTES.test(callee.getText()) || (copies && kind === "list")) return;
       holdCallbacks(args.filter((other) => other !== arg));
@@ -629,7 +623,8 @@ export const valueFlow = bySource((sourceFile) => {
     };
     const returned = (fn: FunctionNode, kind: Kind): void => {
       if (fn.kind === ts.SyntaxKind.GetAccessor) holdKey(keyOf(fn.name), kind);
-      for (const { call, callback } of callsOf(fn)) pending.push([call, callback ? "any" : kind]);
+      for (const { call, callback } of callsOf(fn))
+        if (call) pending.push([call, callback ? "any" : kind]);
     };
     const flow = (node: ts.Node, kind: Kind): void => {
       const { parent } = node;
@@ -637,14 +632,16 @@ export const valueFlow = bySource((sourceFile) => {
       if (isAccess(parent)) {
         if (parent.expression !== node) return;
         const outer = wrapping(parent).parent;
-        const called = isCalled(outer) && unwrapped(calleeOf(outer)) === parent ? outer : undefined;
-        const isComputed =
-          kind === "list" && called !== undefined && accessName(parent) === undefined;
+        const called =
+          isCalled(outer) && unwrapped(outer.expression) === parent ? outer : undefined;
+        const isUnnamed = kind === "list" && called && accessName(parent) === undefined;
         const isWritten = isElement(parent) && writtenFrom(parent) !== undefined;
-        if (kind !== "box" && (isMutation(parent) || isComputed || isWritten)) {
+        if (kind !== "box" && (isMutation(parent) || isUnnamed || isWritten)) {
           changed = true;
         } else if (kind !== "list") {
-          if (called) holdCallbacks(argumentsOf(called));
+          const args = called ? argumentsOf(called) : [];
+          holdCallbacks(args);
+          if (ITERATES.test(accessName(parent) ?? "")) changed ||= args.some(isHiddenFunction);
           pending.push([called ?? parent, "any"]);
         }
         return;
@@ -661,10 +658,8 @@ export const valueFlow = bySource((sourceFile) => {
       }
       const { initializer, name } = parent as Partial<ts.PropertyDeclaration>;
       switch (parent.kind) {
-        case ts.SyntaxKind.TemplateSpan: {
-          const tagged = parent.parent.parent;
-          return isTagged(tagged) ? pass(tagged, node, kind) : undefined;
-        }
+        case ts.SyntaxKind.TemplateSpan:
+          return void (changed ||= /^Tagged/.test(ts.SyntaxKind[parent.parent.parent.kind]));
         case ts.SyntaxKind.YieldExpression:
         case ts.SyntaxKind.ReturnStatement: {
           let fn: ts.Node = parent;

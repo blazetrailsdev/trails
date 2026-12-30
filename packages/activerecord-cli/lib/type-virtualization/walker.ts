@@ -848,7 +848,9 @@ function isConstructed(type: ts.Node): boolean {
 }
 
 function isUnknown(node: ts.Node): boolean {
-  if (node.kind === ts.SyntaxKind.TryStatement) return true;
+  const { parameters } = node as Partial<ts.FunctionDeclaration>;
+  const isTry = node.kind === ts.SyntaxKind.TryStatement;
+  if (parameters || isTry || lastName(node) === "arguments") return true;
   if (node.kind !== ts.SyntaxKind.ThisKeyword || enclosingMember(node)) return false;
   return !isAccess(node.parent) || isSkipList(node.parent);
 }

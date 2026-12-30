@@ -571,10 +571,14 @@ describe("collectBaseDescendants", () => {
     test.each([
       ["two blocks' names", `{ const l = Post.x; log(l); }\n{ const l = []; l.push(1); }`, ""],
       [
-        "mutually recursive functions",
-        `const a = [];\nfunction f(l) { g(l); }\nfunction g(l) { f(l); l.push(Post); }\nf(a);\na[0].x = [];`,
+        "a cycle",
+        `const a = [];\nfunction f(l) { f(l); l.push(Post); }\nf(a);\na[0].x = [];`,
         "Post",
       ],
+      ["a curried function", `const f = (v) => (k) => { k.x = v; };\nf([])(Post);`, "Post"],
+      ["a chosen function", `const f = on ? (k) => { k.x = []; } : log;\nf(Post);`, "Post"],
+      ["a wrapped function", `const f = once((k) => { k.x = []; });\nf(Post);`, "Post"],
+      ["a function in options", `run({ of: Post, each: (k) => { k.x = []; } });`, "Post"],
       ["a class property", `class H { constructor(public k) {} }\nnew H(Post).k.x = [];`, "Post"],
       ["a held list", `class H { constructor(public l) {} }\nnew H(Post.x).l.pop();`, "Post, User"],
       ["a typed one", `class H { constructor(public k: typeof Post) {} }\nh.k.x = [];`, "Post"],
