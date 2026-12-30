@@ -33,6 +33,18 @@ interface CombinedUser
 }
 class CombinedUser extends Base {}
 
+abstract class KeyedTokenizer {
+  constructor(readonly key: string) {}
+
+  static encode(_resource: unknown): string {
+    return "token";
+  }
+
+  static async decode(_token: string): Promise<[unknown, Record<string, unknown>]> {
+    return [null, {}];
+  }
+}
+
 class ApplicationController extends ActionController.Base {
   override afterMagicLinkSentPathFor(_resourceOrScope: unknown): string {
     return "/sent";
@@ -85,6 +97,7 @@ describe("Devise::Models::MagicLinkAuthenticatable", () => {
     expectTypeOf<typeof SignedGlobalIDTokenizer>().toExtend<
       ClassMethods["passwordlessTokenizer"]
     >();
+    expectTypeOf(KeyedTokenizer).toExtend<ClassMethods["passwordlessTokenizer"]>();
     expectTypeOf<typeof Member>().not.toExtend<ClassMethods["passwordlessTokenizer"]>();
     expectTypeOf<ClassMethods["passwordlessLoginWithin"]>().toEqualTypeOf<Duration>();
     expectTypeOf<ClassMethods["passwordlessExpireOldTokensOnSignIn"]>().toEqualTypeOf<boolean>();

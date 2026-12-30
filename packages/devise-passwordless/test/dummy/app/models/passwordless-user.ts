@@ -8,6 +8,7 @@ export interface PasswordlessUser
   extends
     Devise.Models.Authenticatable,
     Devise.Models.MagicLinkAuthenticatable,
+    Devise.Models.Registerable,
     Devise.Models.Rememberable,
     Devise.Models.Validatable {}
 

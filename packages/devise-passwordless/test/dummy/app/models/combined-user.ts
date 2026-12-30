@@ -9,6 +9,7 @@ export interface CombinedUser
     Devise.Models.Authenticatable,
     Devise.Models.DatabaseAuthenticatable,
     Devise.Models.MagicLinkAuthenticatable,
+    Devise.Models.Registerable,
     Devise.Models.Recoverable,
     Devise.Models.Rememberable,
     Devise.Models.Validatable {

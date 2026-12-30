@@ -7,6 +7,7 @@ export interface PasswordUser
   extends
     Devise.Models.Authenticatable,
     Devise.Models.DatabaseAuthenticatable,
+    Devise.Models.Registerable,
     Devise.Models.Recoverable,
     Devise.Models.Rememberable,
     Devise.Models.Validatable {}
