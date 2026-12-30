@@ -1,3 +1,4 @@
+import "../constants.read-only.generated.js";
 import { Error } from "../errors.js";
 import { Wrapper } from "./wrapper.js";
 

@@ -94,6 +94,26 @@ Flipper.configure((config) => {
 A Ruby app and a trails app cannot read each other's cached values, so give each its
 own `prefix`.
 
+## Logs and metrics
+
+Pass `Notifications` as the instrumenter, and import a subscriber. Both need
+`@blazetrails/activesupport`:
+
+```ts
+import { Notifications } from "@blazetrails/activesupport";
+import { Flipper } from "@blazetrails/flipper";
+import "@blazetrails/flipper/instrumentation/log-subscriber";
+
+const memory = new Flipper.Adapters.Memory();
+const adapter = new Flipper.Adapters.Instrumented(memory, { instrumenter: Notifications });
+Flipper.configure((config) => {
+  config.default(() => Flipper.new(adapter, { instrumenter: Notifications }));
+});
+```
+
+For statsd, give the configuration your client, any object with `timing` and
+`increment`: `await Flipper.configuration.setStatsd(client)`.
+
 ## Testing an adapter
 
 An adapter you write can run the same tests as the built-in ones. They need
@@ -129,7 +149,7 @@ the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
-`Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, `Feature`, `DSL`,
+`Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, `Feature`, `DSL`,
 `Configuration`, named instances, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:active-record` and `flipper:update`

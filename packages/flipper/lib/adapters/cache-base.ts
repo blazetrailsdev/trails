@@ -1,3 +1,4 @@
+import "../constants.cache-base.generated.js";
 import { hashAref, hashAset, keys } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Set } from "@blazetrails/ruby-compat/set";

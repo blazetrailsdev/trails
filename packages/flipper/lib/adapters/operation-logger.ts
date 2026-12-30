@@ -1,3 +1,4 @@
+import "../constants.operation-logger.generated.js";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
 import { rbInspect, rbModName, rbObjId } from "@blazetrails/ruby-compat/object";

@@ -1,3 +1,4 @@
+import "../constants.failover.generated.js";
 import { include } from "@blazetrails/ruby-compat/include";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import {

@@ -40,9 +40,9 @@ export class Synchronizer {
   }
 
   async call(): Promise<null> {
-    return await this._instrumenter.instrument("synchronizer_call.flipper", {}, () =>
+    return (await this._instrumenter.instrument("synchronizer_call.flipper", {}, () =>
       Strict.withSyncMode(() => ActorLimit.withSyncMode(() => this.sync())),
-    );
+    )) as null;
   }
 
   /** @internal */

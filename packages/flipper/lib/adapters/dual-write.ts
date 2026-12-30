@@ -1,3 +1,4 @@
+import "../constants.dual-write.generated.js";
 import { include } from "@blazetrails/ruby-compat/include";
 import {
   Adapter,

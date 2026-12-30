@@ -13,6 +13,11 @@ optional peer. A file that imports an optional peer is reached by its own
 subpath (`@blazetrails/flipper/adapters/active-record`), never from
 `lib/flipper.ts`. `test/optional-peers.trails.test.ts` checks this.
 
+`Configuration#statsd=` requires the subscriber file, which needs activesupport. So it is
+`await config.setStatsd(client)`, and it finds the file on `$LOAD_PATH`, not through an
+`import()` a bundler would follow. In a bundle, import
+`@blazetrails/flipper/instrumentation/statsd` and set `StatsdSubscriber.client`.
+
 ## An expression needs the root entry (`TopLevel.Flipper`)
 
 `expression.rb` requires `expressions/*.rb` itself. In trails the `Expressions`

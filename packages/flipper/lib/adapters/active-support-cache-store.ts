@@ -1,3 +1,4 @@
+import "../constants.active-support-cache-store.generated.js";
 import type { CacheOptions, CacheStore } from "@blazetrails/activesupport";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import type { Adapter, AdapterFeature, AdapterGate, AdapterThing } from "../adapter.js";

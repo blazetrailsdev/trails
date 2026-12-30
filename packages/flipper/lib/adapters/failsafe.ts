@@ -1,3 +1,4 @@
+import "../constants.failsafe.generated.js";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";

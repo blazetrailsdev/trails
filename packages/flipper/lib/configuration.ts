@@ -1,9 +1,11 @@
 import { Map } from "@blazetrails/ruby-compat/concurrent/map";
+import { rbFRequireFile } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { AdapterBuilder, type AdapterCallable, type WrapperClass } from "./adapter-builder.js";
 import type { Adapter } from "./adapter.js";
 import { Memory } from "./adapters/memory.js";
 import type { DSL } from "./dsl.js";
+import { StatsdSubscriber, type StatsdClient } from "./instrumentation/statsd-subscriber.js";
 import type { NamedConfiguration } from "./named-configuration.js";
 
 export class Configuration {
@@ -115,6 +117,15 @@ export class Configuration {
 
   namedConfigurations(): NamedConfiguration[] {
     return this._namedConfigurations.values();
+  }
+
+  get statsd(): StatsdClient | null {
+    return StatsdSubscriber.client;
+  }
+
+  async setStatsd(client: StatsdClient | null): Promise<void> {
+    await rbFRequireFile("instrumentation/statsd");
+    StatsdSubscriber.client = client;
   }
 
   /** @internal */

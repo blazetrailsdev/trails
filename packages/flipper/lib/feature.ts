@@ -34,11 +34,7 @@ type Payload = Record<string, unknown>;
 
 /** @noRailsEquivalent PERMANENT */
 export interface Instrumenter {
-  instrument<T>(
-    name: string,
-    payload: Payload,
-    block: (payload: Payload) => T | Promise<T>,
-  ): T | null | Promise<T | null>;
+  instrument(name: string, payload: Payload, block: (payload: Payload) => unknown): unknown;
 }
 
 export interface FeatureOptions {
