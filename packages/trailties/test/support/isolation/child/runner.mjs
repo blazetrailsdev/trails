@@ -57,14 +57,16 @@ function drained() {
 
 async function serve(files) {
   if (files.some(({ result }) => result?.state === "fail")) process.exit(1);
-  const { serveForks } = await import("./fork.mjs");
+  const { hasForeignThread, serveForks } = await import("./fork.mjs");
   const { saveCache } = await import("./hooks.mjs");
   const { setEnv } = await import("@blazetrails/ruby-compat/process-adapter");
+  const { kernelSrand } = await import("@blazetrails/ruby-compat/kernel-rand");
   saveCache();
   flushCompileCache();
 
-  if (!(await drained())) process.exit(1);
+  if (!(await drained()) || hasForeignThread()) process.exit(1);
   const { env, cwd, execArgv, testOpts } = serveForks();
+  kernelSrand();
   for (const key of new Set([...Object.keys(startEnv), ...Object.keys(env)]))
     if (env[key] !== startEnv[key]) setEnv(key, env[key]);
   setEnv("NODE_OPTIONS", nodeOptions(env.NODE_OPTIONS));

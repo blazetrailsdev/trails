@@ -5,7 +5,7 @@ import { Process } from "@blazetrails/ruby-compat/process";
 
 const CHILD = new URL("child/", import.meta.url);
 const NODE_ARGS = ["--max-semi-space-size=64", "--import", new URL("hooks.mjs", CHILD).href];
-const FORK_ARGS = ["--single-threaded", "--v8-pool-size=1", "--no-turbo-fast-api-calls"];
+const FORK_ARGS = ["--single-threaded", "--v8-pool-size=1"];
 
 type Status = InstanceType<typeof Process.Status>;
 type Reply = { id: number; pid: number; status: number | null; signal: NodeJS.Signals | null };
@@ -23,10 +23,12 @@ export class TestFileProcess {
   }
 
   private readonly child: ChildProcess;
-  private readonly settled: ((ready: boolean) => void)[] = [];
+  private readonly settled: (() => void)[] = [];
   private ready: boolean | undefined;
-  private readonly waiting = new Map<number, (status: Status | undefined) => void>();
+  private crashed: Status | undefined;
+  private readonly waiting = new Map<number, (status: Status) => void>();
   private id = 0;
+  private pending = 0;
 
   constructor(file: string, className: string) {
     const runner = decodeURIComponent(new URL("runner.mjs", CHILD).pathname);
@@ -36,7 +38,7 @@ export class TestFileProcess {
     });
     const settle = (ready: boolean) => {
       this.ready = ready;
-      for (const listener of this.settled.splice(0)) listener(ready);
+      for (const listener of this.settled.splice(0)) listener();
     };
     const replies = this.child.stdio[4] as Readable;
     createInterface({ input: replies }).on("line", (line) => {
@@ -45,12 +47,14 @@ export class TestFileProcess {
       this.waiting.get(reply.id)?.(new Process.Status(reply));
       this.waiting.delete(reply.id);
     });
-    const exit = () => {
-      settle(false);
-      for (const resolve of this.waiting.values()) resolve(undefined);
+    this.child.on("error", () => settle(false));
+    this.child.on("exit", (status, signal) => {
+      if (!this.ready) return settle(false);
+      const crashed = new Process.Status({ pid: this.child.pid!, status, signal });
+      this.crashed = crashed;
+      for (const resolve of this.waiting.values()) resolve(crashed);
       this.waiting.clear();
-    };
-    this.child.on("error", exit).on("exit", exit);
+    });
     (this.child.stdio[3] as Writable).on("error", () => {});
     this.child.stdout!.resume();
     this.child.unref();
@@ -58,9 +62,21 @@ export class TestFileProcess {
   }
 
   async fork(env: Record<string, unknown>, testOpts: string): Promise<Status | undefined> {
-    if (this.ready === undefined)
-      await new Promise<boolean>((resolve) => this.settled.push(resolve));
+    if (this.pending++ === 0) this.child.ref();
+    try {
+      return await this.request(env, testOpts);
+    } finally {
+      if (--this.pending === 0) this.child.unref();
+    }
+  }
+
+  private async request(
+    env: Record<string, unknown>,
+    testOpts: string,
+  ): Promise<Status | undefined> {
+    if (this.ready === undefined) await new Promise<void>((resolve) => this.settled.push(resolve));
     if (!this.ready) return undefined;
+    if (this.crashed !== undefined) return this.crashed;
     const id = this.id++;
     const request = {
       id,

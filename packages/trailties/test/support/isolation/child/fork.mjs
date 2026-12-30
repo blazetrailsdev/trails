@@ -1,7 +1,16 @@
-import { webcrypto } from "node:crypto";
-import { closeSync, openSync, readlinkSync, readSync, writeSync } from "node:fs";
+import { randomInt, randomUUID, webcrypto } from "node:crypto";
+import {
+  closeSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  readSync,
+  writeSync,
+} from "node:fs";
 import { flushCompileCache } from "node:module";
 import { constants } from "node:os";
+import { setImmediate } from "node:timers";
 
 const { emitWarning } = process;
 process.emitWarning = () => {};
@@ -14,6 +23,7 @@ const { functions: libc } = ffi.dlopen(null, {
   madvise: { arguments: ["pointer", "u64", "i32"], return: "i32" },
   pipe: { arguments: ["pointer"], return: "i32" },
   poll: { arguments: ["pointer", "u64", "i32"], return: "i32" },
+  uv_loop_alive: { arguments: ["pointer"], return: "i32" },
   uv_loop_fork: { arguments: ["pointer"], return: "i32" },
   waitpid: { arguments: ["i32", "pointer", "i32"], return: "i32" },
 });
@@ -25,6 +35,18 @@ const POLLIN = 1;
 const WNOHANG = 1;
 const FORK_ATTEMPTS = 50;
 const REAP_INTERVAL = 5;
+
+const TASKS = "/proc/self/task";
+const NODE_THREADS = ["DelayedTaskSche", "SignalInspector", "libuv-worker", "node-V8Worker"];
+const IDLE_INTERVAL = 100;
+const IDLE_CHECKS = 3;
+const UNSETTLED = 13;
+const ENTROPY_BATCH = 1024;
+
+function check(name, result) {
+  if (result < 0) throw new Error(`${name} failed`);
+  return result;
+}
 
 const smaps = Buffer.allocUnsafeSlow(4 << 20);
 const DONT_COPY = Buffer.from(" dc ");
@@ -57,7 +79,8 @@ function copyPagesOnFork() {
       .exec(text.latin1Slice(Math.max(0, mapping - 512), mapping))
       .slice(1)
       .map((address) => BigInt(`0x${address}`));
-    if (libc.madvise(from, to - from, MADV_DOFORK) === 0) changed++;
+    check("madvise(MADV_DOFORK)", libc.madvise(from, to - from, MADV_DOFORK));
+    changed++;
   }
   return changed;
 }
@@ -66,9 +89,9 @@ function fork() {
   const fds = new Int32Array(2);
   for (let attempt = 0; attempt < FORK_ATTEMPTS; attempt++) {
     while (copyPagesOnFork() !== 0);
-    libc.pipe(fds);
+    check("pipe", libc.pipe(fds));
     const [reader, writer] = fds;
-    const pid = libc.fork();
+    const pid = check("fork", libc.fork());
     if (pid === 0) {
       closeSync(writer);
       if (readSync(reader, Buffer.alloc(1)) === 0) libc._exit(1);
@@ -76,51 +99,99 @@ function fork() {
       return 0;
     }
     closeSync(reader);
-    const copied = pid > 0 && copyPagesOnFork() === 0;
+    const copied = copyPagesOnFork() === 0;
     if (copied) writeSync(writer, "1");
     closeSync(writer);
     if (copied) return pid;
-    if (pid > 0) {
-      process.kill(pid, "SIGKILL");
-      libc.waitpid(pid, Buffer.alloc(4), 0);
-    }
+    process.kill(pid, "SIGKILL");
+    check("waitpid", libc.waitpid(pid, Buffer.alloc(4), 0));
   }
   throw new Error("fork(2) left out a page of the heap");
 }
 
-function resumeInChild() {
-  libc.uv_loop_fork(ffi.getCurrentEventLoop());
-  closeSync(REQUESTS);
-  closeSync(REPLIES);
-  const pid = Number(readlinkSync("/proc/self"));
-  Object.defineProperty(process, "pid", { value: pid, enumerable: true, configurable: true });
-  process.reallyExit = (code) => {
+function exitInChild() {
+  const { emit } = process;
+  const exit = (code) => {
     flushCompileCache();
     libc._exit(code ?? 0);
   };
+  process.reallyExit = exit;
+  process.emit = function (event, ...args) {
+    if (event !== "exit") return emit.call(this, event, ...args);
+    try {
+      emit.call(this, event, ...args);
+    } catch (error) {
+      process._rawDebug(error);
+      exit(process.exitCode || 1);
+    }
+    exit(process.exitCode ?? args[0]);
+  };
+
+  const loop = ffi.getCurrentEventLoop();
+  let idleFor = 0;
+  const idle = setInterval(() => {
+    setImmediate(() => {
+      idle.unref();
+      idleFor = libc.uv_loop_alive(loop) === 0 ? idleFor + 1 : 0;
+      idle.ref();
+      if (idleFor === IDLE_CHECKS) process.exit(process.exitCode ?? UNSETTLED);
+    }).unref();
+  }, IDLE_INTERVAL);
+}
+
+function reseedInChild() {
   const words = new Uint32Array(2);
   Math.random = () => {
     webcrypto.getRandomValues(words);
     return ((words[0] >>> 5) * 0x4000000 + (words[1] >>> 6)) / 2 ** 53;
   };
+  for (let i = 0; i < ENTROPY_BATCH; i++) {
+    randomUUID();
+    randomInt(2);
+  }
+}
+
+function resumeInChild() {
+  check("uv_loop_fork", -Math.abs(libc.uv_loop_fork(ffi.getCurrentEventLoop())));
+  closeSync(REQUESTS);
+  closeSync(REPLIES);
+  const pid = Number(readlinkSync("/proc/self"));
+  Object.defineProperty(process, "pid", { value: pid, enumerable: true, configurable: true });
+  exitInChild();
+  reseedInChild();
 }
 
 const signals = new Map(Object.entries(constants.signals).map(([name, number]) => [number, name]));
 
-export function serveForks() {
-  const running = new Map();
+const running = new Map();
+
+function killRunning() {
+  for (const pid of running.keys()) process.kill(pid, "SIGKILL");
+}
+
+function reap(status) {
+  for (const [pid, id] of running) {
+    if (check("waitpid", libc.waitpid(pid, status, WNOHANG)) !== pid) continue;
+    running.delete(pid);
+    const raw = status.readInt32LE();
+    const signal = signals.get(raw & 0x7f) ?? null;
+    const reply = { id, pid, status: signal === null ? (raw >> 8) & 0xff : null, signal };
+    writeSync(REPLIES, `${JSON.stringify(reply)}\n`);
+  }
+}
+
+function forkForRequest() {
   const chunk = Buffer.alloc(65536);
   const pollfd = Buffer.alloc(8);
   const status = Buffer.alloc(4);
   let pending = Buffer.alloc(0);
-  writeSync(REPLIES, `${JSON.stringify({ ready: true })}\n`);
   for (;;) {
     pollfd.writeInt32LE(REQUESTS, 0);
     pollfd.writeInt32LE(POLLIN, 4);
-    if (libc.poll(pollfd, 1n, running.size === 0 ? -1 : REAP_INTERVAL) > 0) {
+    if (check("poll", libc.poll(pollfd, 1n, running.size === 0 ? -1 : REAP_INTERVAL)) > 0) {
       const read = readSync(REQUESTS, chunk);
       if (read === 0) {
-        for (const pid of running.keys()) process.kill(pid, "SIGKILL");
+        killRunning();
         process.exit(0);
       }
       pending = Buffer.concat([pending, chunk.subarray(0, read)]);
@@ -128,20 +199,32 @@ export function serveForks() {
         const request = JSON.parse(pending.toString("utf8", 0, end));
         pending = pending.subarray(end + 1);
         const pid = fork();
-        if (pid === 0) {
-          resumeInChild();
-          return request;
-        }
+        if (pid === 0) return request;
         running.set(pid, request.id);
       }
     }
-    for (const [pid, id] of running) {
-      if (libc.waitpid(pid, status, WNOHANG) !== pid) continue;
-      running.delete(pid);
-      const raw = status.readInt32LE();
-      const signal = signals.get(raw & 0x7f) ?? null;
-      const reply = { id, pid, status: signal === null ? (raw >> 8) & 0xff : null, signal };
-      writeSync(REPLIES, `${JSON.stringify(reply)}\n`);
-    }
+    reap(status);
   }
+}
+
+export function hasForeignThread() {
+  return readdirSync(TASKS).some(
+    (task) =>
+      Number(task) !== process.pid &&
+      !NODE_THREADS.includes(readFileSync(`${TASKS}/${task}/comm`, "latin1").trimEnd()),
+  );
+}
+
+export function serveForks() {
+  while (copyPagesOnFork() !== 0);
+  writeSync(REPLIES, `${JSON.stringify({ ready: true })}\n`);
+  let request;
+  try {
+    request = forkForRequest();
+  } catch (error) {
+    killRunning();
+    throw error;
+  }
+  resumeInChild();
+  return request;
 }

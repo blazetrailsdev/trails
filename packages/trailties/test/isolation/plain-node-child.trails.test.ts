@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -115,5 +115,104 @@ describe.skipIf(!PLAIN_NODE)("PlainNodeRunner", { timeout: 120_000 }, () => {
   it("exits cleanly when the expected number of assertions ran", async () => {
     const source = `it("runs", () => { expect.assertions(1); expect(1).toBe(1); });`;
     expect((await run(source, "-t=^runs$")).status).toBe(0);
+  });
+});
+
+describe.skipIf(!FORKS)("TestFileProcess", { timeout: 120_000 }, () => {
+  async function load(source: string) {
+    const { TestFileProcess } = await import("../support/isolation/test-file-process.js");
+    const dir = mkdtempSync(join(tmpdir(), "test-file-process-"));
+    onTestFinished(() => rmSync(dir, { recursive: true }));
+    const file = join(dir, "child.ts");
+    const out = join(dir, "out");
+    writeFileSync(
+      file,
+      `import { appendFileSync } from "node:fs";
+import * as crypto from "node:crypto";
+import { it } from "vitest";
+import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
+const report = (line: unknown) => appendFileSync(${JSON.stringify(out)}, String(line) + "\\n");
+const collect = () => { for (let i = 0; i < 3e6; i++) garbage.push({ i }); garbage.length = 0; };
+const garbage: object[] = [];
+${source}`,
+    );
+    const parent = new TestFileProcess(file, "TestFileProcess");
+    return {
+      fork: (name: string) => parent.fork({}, `-t=^${name}$`),
+      reported: () => (existsSync(out) ? readFileSync(out, "utf8").trimEnd().split("\n") : []),
+    };
+  }
+
+  it("reports the status of a fork that throws outside its test", async () => {
+    const { fork } = await load(
+      `it("throws", () => new Promise(() => { collect(); setTimeout(() => { throw new Error("raised in a timer"); }); }));`,
+    );
+    expect((await fork("throws"))?.exitstatus()).toBe(1);
+  });
+
+  it("reports the status of a fork whose promise never settles", async () => {
+    const { fork } = await load(
+      `it("never settles", () => { collect(); return new Promise(() => {}); });`,
+    );
+    expect((await fork("never settles"))?.exitstatus()).toBe(13);
+  });
+
+  it("does not end a fork that waits on a timer", async () => {
+    const { fork } = await load(
+      `it("sleeps", () => new Promise((resolve) => { setTimeout(resolve, 1500); }));`,
+    );
+    expect((await fork("sleeps"))?.exitstatus()).toBe(0);
+  });
+
+  it("does not end a fork that waits on the thread pool", async () => {
+    const { fork } = await load(
+      `it("derives", () => new Promise((resolve) => {
+  crypto.scrypt("a", "b", 64, { N: 2 ** 18, r: 8, p: 2, maxmem: 2 ** 30 }, resolve);
+}));`,
+    );
+    expect((await fork("derives"))?.exitstatus()).toBe(0);
+  });
+
+  it("runs exit listeners before the fork ends", async () => {
+    const { fork, reported } = await load(
+      `const loader = process.pid;
+process.on("exit", () => { if (process.pid !== loader) report("parent's"); });
+it("exits", () => { process.on("exit", () => report("test's")); });`,
+    );
+    expect((await fork("exits"))?.exitstatus()).toBe(0);
+    expect(reported()).toEqual(["parent's", "test's"]);
+  });
+
+  it("gives each fork its own random values", async () => {
+    const { fork, reported } = await load(
+      `const values = () => [crypto.randomUUID(), crypto.randomInt(2 ** 47), Math.random(), kernelRand()];
+values();
+it("draws", () => { values().forEach(report); });`,
+    );
+    await Promise.all([fork("draws"), fork("draws"), fork("draws")]);
+    expect(new Set(reported()).size).toBe(12);
+  });
+
+  it("reports a crash, and does not run the test again, when the parent dies", async () => {
+    const { fork, reported } = await load(
+      `it("orphans", () => { report("ran"); process.kill(process.ppid, "SIGKILL"); });`,
+    );
+    expect((await fork("orphans"))?.isSignaled()).toBe(true);
+    expect((await fork("orphans"))?.isSignaled()).toBe(true);
+    expect(reported()).toEqual(["ran"]);
+  });
+
+  it("does not fork a file that fails to load", async () => {
+    const { fork } = await load(`throw new Error("raised while loading");`);
+    expect(await fork("any")).toBeUndefined();
+  });
+
+  it("does not fork a process with a thread that is not Node's own", async () => {
+    const { fork } = await load(
+      `import { Worker } from "node:worker_threads";
+new Worker("setInterval(() => {}, 1000)", { eval: true }).unref();
+it("any", () => {});`,
+    );
+    expect(await fork("any")).toBeUndefined();
   });
 });
