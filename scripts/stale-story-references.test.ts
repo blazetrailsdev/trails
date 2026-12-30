@@ -515,4 +515,9 @@ describe("resolveTasksDir", () => {
     await writeFile(path.join(cwd, "tasks", ".git"), "gitdir: elsewhere\n");
     expect(await resolveTasksDir(cwd, { HOME: "/home/x" })).toBe(path.join(cwd, "tasks"));
   });
+
+  it("throws rather than guess a root path when $HOME is missing", async () => {
+    await expect(resolveTasksDir(cwd, {})).rejects.toThrow("set $TASKS_DIR or $HOME");
+    await expect(resolveTasksDir(cwd, { HOME: "" })).rejects.toThrow("set $TASKS_DIR or $HOME");
+  });
 });

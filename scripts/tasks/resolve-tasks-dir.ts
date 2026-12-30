@@ -3,8 +3,8 @@ import { env } from "@blazetrails/ruby-compat/process-adapter";
 
 /**
  * The tasks checkout to read: `$TASKS_DIR`, then `$RFCS_DIR`, then `<cwd>/tasks`
- * when it is a checkout, then the canonical clone. A blank variable counts as
- * unset. `tasks.sh` looks in the same places in the same order.
+ * when it is a checkout, then the clone under `$HOME`. A blank variable counts
+ * as unset. `tasks.sh` looks in the same places in the same order.
  */
 export async function resolveTasksDir(
   cwd: string,
@@ -14,5 +14,6 @@ export async function resolveTasksDir(
   if (explicit) return explicit;
   const local = `${cwd}/tasks`;
   if (await getFs().exists(`${local}/.git`)) return local;
-  return `${vars.HOME ?? ""}/github/blazetrailsdev/tasks`;
+  if (!vars.HOME) throw new Error(`no tasks checkout at ${local}: set $TASKS_DIR or $HOME`);
+  return `${vars.HOME}/github/blazetrailsdev/tasks`;
 }
