@@ -17,7 +17,7 @@ describe("PublishTest", () => {
 
   it("create and publish a book", async () => {
     const page = await t.page();
-    await page.goto(t.url("newBookUrl"));
+    await page.goto(t.newBookUrl());
 
     await page.getByPlaceholder("Book title", { exact: true }).fill("My Book of Jokes");
     await page.getByPlaceholder("Author", { exact: true }).fill("Kevin");

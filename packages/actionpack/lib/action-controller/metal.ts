@@ -322,8 +322,7 @@ export class Metal extends AbstractControllerBase {
   override async setResponseBody(body: unknown): Promise<void> {
     if (body != null && body !== false) {
       if (typeof body === "string" || body instanceof SafeBuffer) body = [String(body)];
-      await this.response.setBody(body);
-      await super.setResponseBody(body);
+      await Promise.all([this.response.setBody(body), super.setResponseBody(body)]);
     } else {
       await this.response.resetBodyBang();
     }

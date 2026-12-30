@@ -3,6 +3,7 @@ import { type RackEnv } from "@blazetrails/rack";
 import { extend } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { IntegrationTest, Session } from "../../../lib/action-dispatch/testing/integration.js";
+import { ActionDispatch } from "../../../lib/namespaces.js";
 import { RouteSet } from "../../../lib/action-dispatch/routing/route-set.js";
 
 describe("Integration::Session delegated readers (allow_nil: true)", () => {
@@ -187,6 +188,21 @@ describe("IntegrationTest#app", () => {
 
     t.beforeSetup();
     expect(t.app).toBe(IntegrationTest.app);
+  });
+});
+
+describe("ActionDispatch.test_app", () => {
+  it("answers the requests of a subclass with no app override (integration.rb:676-695)", async () => {
+    class NoOverrideTest extends IntegrationTest {}
+    const testApp = ActionDispatch.testApp;
+    ActionDispatch.testApp = async (env: RackEnv) => [200, {}, [`test app ${env.PATH_INFO}`]];
+    try {
+      const t = new NoOverrideTest("app");
+      expect(await t.get("/posts")).toBe(200);
+      expect(t.body).toBe("test app /posts");
+    } finally {
+      ActionDispatch.testApp = testApp;
+    }
   });
 });
 

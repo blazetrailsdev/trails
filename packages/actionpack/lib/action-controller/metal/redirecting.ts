@@ -72,7 +72,7 @@ export interface RedirectingHost {
   redirectTo(
     options: RedirectToOptions,
     responseOptionsAndFlash?: RedirectToResponseOptionsAndFlash<string>,
-  ): unknown;
+  ): Promise<number>;
   urlFor(options: unknown): string;
 }
 
@@ -127,8 +127,8 @@ export async function redirectTo(
   this.location = this._enforceOpenRedirectProtection(redirectToLocation, {
     allowOtherHost,
   });
-  await this.setResponseBody("");
-  return (this.status = proposedStatus);
+  const [, status] = await Promise.all([this.setResponseBody(""), (this.status = proposedStatus)]);
+  return status;
 }
 
 export function redirectBack(
@@ -138,7 +138,7 @@ export function redirectBack(
     allowOtherHost = this._allowOtherHost(),
     ...args
   }: { fallbackLocation: RedirectToOptions; allowOtherHost?: boolean } & Record<string, unknown>,
-): unknown {
+): Promise<number> {
   return this.redirectBackOrTo(fallbackLocation, { allowOtherHost, ...args });
 }
 
@@ -149,7 +149,7 @@ export function redirectBackOrTo(
     allowOtherHost = this._allowOtherHost(),
     ...options
   }: { allowOtherHost?: boolean } & Record<string, unknown> = {},
-): unknown {
+): Promise<number> {
   if (
     this.request.referer != null &&
     (allowOtherHost || this._urlHostAllowed(this.request.referer))

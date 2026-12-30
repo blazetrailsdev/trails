@@ -12,15 +12,6 @@ for (const pool of Base.connectionHandler.connectionPoolList("all")) {
 }
 
 const { IntegrationTest } = await import("@blazetrails/actionpack/testing");
-const { ActionDispatch } = await import("@blazetrails/actionpack");
 
-/**
- * Integration tests run against the booted application. `app` is overridden
- * because `IntegrationTest#app` recurses without it (story
- * integration-test-app-recurses-without-override).
- */
-export class ApplicationIntegrationTest extends IntegrationTest {
-  override get app() {
-    return ActionDispatch.testApp as never;
-  }
-}
+/** Integration tests run against the booted application. */
+export class ApplicationIntegrationTest extends IntegrationTest {}

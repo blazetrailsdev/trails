@@ -9,14 +9,15 @@ await SystemTestCase.startApplication();
 
 /** Writebook's `ApplicationSystemTestCase`, with `SystemTestHelper` included. */
 export class ApplicationSystemTestCase extends SystemTestCase {
-  url(name: string, ...args: unknown[]): string {
-    return this.methodMissing(name, ...args) as string;
-  }
+  declare newSessionUrl: () => string;
+  declare newBookUrl: () => string;
+  declare editBookUrl: (book: unknown) => string;
+  declare editBookPageUrl: (book: unknown, page: unknown) => string;
 
   /** Writebook's `SystemTestHelper#sign_in`. */
   async signIn(emailAddress: string, password = "secret123456"): Promise<void> {
     const page = await this.page();
-    await page.goto(this.url("newSessionUrl"));
+    await page.goto(this.newSessionUrl());
 
     await page.locator("[name='email_address']").fill(emailAddress);
     await page.locator("[name='password']").fill(password);

@@ -22,7 +22,7 @@ describe("BookCoverTest", () => {
 
   it("upload a cover, and keep it when the book is edited without choosing another", async () => {
     const page = await t.page();
-    await page.goto(t.url("newBookUrl"));
+    await page.goto(t.newBookUrl());
 
     await page.getByPlaceholder("Book title", { exact: true }).fill("Covered");
     await page.locator("[name='book[cover]']").setInputFiles(fileFixture("reading.webp"));
@@ -37,7 +37,7 @@ describe("BookCoverTest", () => {
     await cover.load();
     expect((await cover.blob).filename.toString()).toBe("reading.webp");
 
-    await page.goto(t.url("editBookUrl", covered));
+    await page.goto(t.editBookUrl(covered));
     await page.getByPlaceholder("Book title", { exact: true }).fill("Still covered");
     await page.getByRole("button", { name: "Save changes" }).click();
 
