@@ -19,7 +19,7 @@ type ExpirableRecord = Base &
 
 type ExpirableClass = typeof Base & {
   expireAfter: Duration;
-  deleteExpiredAfter: Duration;
+  deleteExpiredAfter: Duration | number;
   expiredFor(time?: Duration | number): Relation;
   deleteAllExpiredFor(time: Duration | number): Promise<number>;
 };

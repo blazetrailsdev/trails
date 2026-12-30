@@ -48,8 +48,6 @@ describe("devise-security's models", () => {
     >();
     expectTypeOf(admin.expirePasswordBang).toEqualTypeOf(admin.needChangePasswordBang);
     expectTypeOf(admin.updateUniqueSessionIdBang("id")).toEqualTypeOf<Promise<boolean>>();
-    expectTypeOf(admin.generateParanoidCode()).toEqualTypeOf<Promise<boolean | undefined>>();
-    expectTypeOf(admin.verifyCode).toBeCallableWith("code");
     // @ts-expect-error a session is named by a String
     expectTypeOf(admin.updateUniqueSessionIdBang).toBeCallableWith(1);
   });

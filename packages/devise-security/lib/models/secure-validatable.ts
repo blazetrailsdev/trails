@@ -30,7 +30,7 @@ type SecureValidatableClass = typeof Base & {
   authenticationKeys: string[];
   caseInsensitiveKeys: string[];
   allowPasswordsEqualToEmail: boolean;
-  emailValidation: unknown;
+  emailValidation: boolean | Record<string, unknown>;
   passwordComplexity: Record<string, number>;
   passwordComplexityValidator: string | ValidatorClass;
   passwordLength: Range<number>;
@@ -209,8 +209,7 @@ export class SecureValidatable {
     return (this.constructor as unknown as SecureValidatableClass).allowPasswordsEqualToEmail;
   }
 
-  /** @returnsUnknown PERMANENT */
-  get emailValidation(): unknown {
+  get emailValidation(): boolean | Record<string, unknown> {
     return (this.constructor as unknown as SecureValidatableClass).emailValidation;
   }
 
@@ -240,8 +239,7 @@ declare module "@blazetrails/devise/devise" {
         isPasswordRequired(): boolean | Promise<boolean>;
         isEmailRequired(): boolean | Promise<boolean>;
         get allowPasswordsEqualToEmail(): boolean;
-        /** @returnsUnknown PERMANENT */
-        get emailValidation(): unknown;
+        get emailValidation(): boolean | Record<string, unknown>;
         get passwordComplexity(): Record<string, number>;
         get passwordComplexityValidator(): string | ValidatorClass;
         get passwordLength(): Range<number>;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { days, type Duration } from "@blazetrails/activesupport";
+import { days } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
@@ -78,7 +78,7 @@ describe("Devise::Models::Expirable::ClassMethods", () => {
   it.each([days(9), 9 * 86_400])("deletes records past a %s threshold", async (time) => {
     await createExpiredUser();
     expect(await expired.expiredFor(days(11)).count()).toBe(0);
-    expired.deleteExpiredAfter = time as Duration;
+    expired.deleteExpiredAfter = time;
     expect(await expired.deleteAllExpired()).toBe(1);
   });
 });
