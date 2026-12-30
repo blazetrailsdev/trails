@@ -234,11 +234,11 @@ async function preloadIncludes(
     if (opts?.include == null || (opts.include as unknown) === false) continue;
     const children = isSerializableCollection(records)
       ? (rbCheckArrayType(records) ?? [])
-      : records != null && typeof records === "object"
-        ? [records]
-        : [];
+      : [records];
     for (const child of children) {
-      if (child != null) await preloadIncludes(child as SerializationRecord, opts);
+      if (child !== null && typeof child === "object") {
+        await preloadIncludes(child as SerializationRecord, opts);
+      }
     }
   }
 }

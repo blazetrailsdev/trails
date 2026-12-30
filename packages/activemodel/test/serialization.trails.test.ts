@@ -376,6 +376,15 @@ describe("Serialization — trails-only coverage", () => {
     );
   });
 
+  it("awaited nested include over a collection of strings raises NoMethodError", async () => {
+    const p = new Post({ title: "Hello", body: "World", rating: 5 });
+    setAssociationAccessors(p, { tags: ["a"] });
+
+    await expect(p.serializableHash({ include: { tags: { include: "x" } } })).rejects.toThrow(
+      new NoMethodError("undefined method 'serializableHash' for an instance of String"),
+    );
+  });
+
   it("include naming an association that answers false skips it", async () => {
     const p = new Post({ title: "Hello", body: "World", rating: 5 });
     setAssociationAccessors(p, { tags: false });
