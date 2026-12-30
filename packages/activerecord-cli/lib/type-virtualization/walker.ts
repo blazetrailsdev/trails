@@ -746,6 +746,11 @@ export function mutatedArgument(node: ts.Node): ts.Expression | undefined {
   return ARRAY_MUTATORS.has(lastName(callee.expression) ?? "") ? args[0] : undefined;
 }
 
+const PRIMITIVE =
+  /^(String|Numeric|BigInt|NoSubstitutionTemplate)Literal$|^(True|False|Null)Keyword$|^(Prefix|Postfix)Unary|^(Template|TypeOf|Void|Delete)Expression$/;
+const PRIMITIVE_CALL =
+  /^(JSON\.stringify|String|Boolean|Number|Array\.isArray)$|\.(join|includes|indexOf|lastIndexOf|findIndex|some|every|has|toString)$/;
+
 const heldKeys = bySource(() => new Map<ts.Node, string>());
 
 function heldKey(node: ts.Node | undefined): string | undefined {
@@ -797,25 +802,40 @@ function isChangedLater(
     return known;
   };
   const reading = new Set<ts.Node>();
-  const isFilled = (value: ts.Node, fn: ts.Node): boolean => {
-    const returned = unwrapped(value as ts.Expression).getText();
-    const isWithin = (node: ts.Node): boolean =>
-      nodesIn(node).some((child) => child.getText() === returned);
-    if (!/^[\w$]+$/.test(returned)) return false;
-    return nodesIn(fn).some((node) => {
-      if (ts.isBinaryExpression(node))
-        return isWritten(node.left) && isWithin(node.left) && isHeld(node.right);
-      return ts.isCallExpression(node) && isWithin(node) && node.arguments.some(isHeld);
-    });
+  const isPrimitive = (value: ts.Node): boolean => {
+    const node = unwrapped(value as ts.Expression);
+    const { whenTrue, whenFalse } = node as Partial<ts.ConditionalExpression>;
+    if (whenTrue && whenFalse) return isPrimitive(whenTrue) && isPrimitive(whenFalse);
+    if (ts.isBinaryExpression(node)) {
+      const operator = node.operatorToken.getText();
+      if (/^(\|\||&&|\?\?)$/.test(operator))
+        return isPrimitive(node.left) && isPrimitive(node.right);
+      return operator !== "," && !ASSIGNMENT.test(operator);
+    }
+    if (ts.isIdentifier(node)) {
+      const { parent, initializer } = (bindingOf(node)?.parent ??
+        {}) as Partial<ts.VariableDeclaration>;
+      return (
+        node.text === "undefined" ||
+        (parent !== undefined &&
+          initializer !== undefined &&
+          /^const\b/.test(parent.getText()) &&
+          isPrimitive(initializer))
+      );
+    }
+    if (ts.isCallExpression(node))
+      return PRIMITIVE_CALL.test(node.expression.getText()) || isComputed(node);
+    if (ts.isPropertyAccessExpression(node)) return node.name.text === "length";
+    return PRIMITIVE.test(ts.SyntaxKind[node.kind]);
   };
   const isComputed = (call: ts.Node): boolean => {
     if (!ts.isCallExpression(call) || functionsOf(call).length === 0) return false;
     return functionsOf(call).every((fn) => {
       if (reading.has(fn)) return true;
       reading.add(fn);
-      const isReturned = returnsOf(fn).some((value) => isHeld(value) || isFilled(value, fn));
+      const isRead = returnsOf(fn).every((value) => value === fn.type || isPrimitive(value));
       reading.delete(fn);
-      return !isReturned;
+      return isRead;
     });
   };
   const isHeld = (source: ts.Node): boolean => {

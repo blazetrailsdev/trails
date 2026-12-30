@@ -98,7 +98,8 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
       const { name: declared } = (node ?? {}) as Partial<ts.ClassDeclaration>;
       const fileName = node?.getSourceFile().fileName;
       const sourceFile = sources.find((sf) => sf.fileName === fileName);
-      const local = exported ? (lastName(exported) ?? "default") : declared?.text;
+      const isAnonymous = exported || (node && ts.isClassDeclaration(node) && !declared);
+      const local = lastName(exported) ?? (isAnonymous ? "default" : declared?.text);
       if (sourceFile && local !== undefined) return { sourceFile, name: local };
     }
     return undefined;

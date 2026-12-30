@@ -118,6 +118,7 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
         ? statement.declarationList.declarations.map((declaration) => declaration.name)
         : [name];
       const isDefault = has(statement as ts.ClassDeclaration, typescript.SyntaxKind.DefaultKeyword);
+      if (isDefault && typescript.isClassDeclaration(statement)) exports.set("default", "default");
       for (const local of declared)
         if (local && typescript.isIdentifier(local))
           exports.set(isDefault ? "default" : local.text, local.text);

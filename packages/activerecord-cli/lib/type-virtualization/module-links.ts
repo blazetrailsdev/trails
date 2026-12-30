@@ -275,7 +275,9 @@ const unitsOf = bySource((sourceFile) => {
     const declared = namesIn(nodes)
       .filter(isBinding)
       .map((name) => ({ text: name.text, scope: scopeOf(name) }));
-    if (ts.isExportAssignment(root)) declared.push({ text: "default", scope: root.parent });
+    const isAnonymous = ts.isClassDeclaration(root) && !root.name;
+    if (ts.isExportAssignment(root) || isAnonymous)
+      declared.push({ text: "default", scope: root.parent });
     if (root.kind === ts.SyntaxKind.ReturnStatement) {
       let fn = root.parent;
       while (!isFunction(fn) && !ts.isSourceFile(fn)) fn = fn.parent;

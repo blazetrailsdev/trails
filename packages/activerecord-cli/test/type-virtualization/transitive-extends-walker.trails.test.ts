@@ -435,9 +435,23 @@ describe("collectBaseDescendants", () => {
 }
 export class SubStatics extends Statics {}
 export function read(l: any) { return l.join(); }
+export function names(l: any): any { const s = l.join(); return l.length > 1 ? s : read(l) || String(l); }
 export function same(l: any) { return l; }
 export function wraps(l: any) { const o: any = {}; o.l = l; return o; }
 export function merges(l: any) { const o: any = {}; Object.assign(o, { l }); return o; }
+`;
+    const containers = `export function frozen(l: any) { const o: any = {}; o.l = l; return Object.freeze(o); }
+export function spreads(l: any) { const o: any = {}; o.l = l; return { ...o }; }
+export function chooses(l: any) { const o: any = {}; o.l = l; return l.length ? o : null; }
+export function nests(l: any) { const o: any = {}; o.l = l; return { o }; }
+export function aliases(l: any) { const o: any = {}; const r = o; o.l = l; return r; }
+export function members(l: any) { const o: any = { i: {} }; o.i.l = l; return o.i; }
+export async function waits(l: any) { const o: any = {}; o.l = l; return await o; }
+export function indexes(l: any) { return arguments[0]; }
+export default class {
+  static add(l: any) { l.push("a"); }
+  static clear(k: any) { k.x = []; }
+}
 `;
     const sub = `import { Lists } from "./f.js";
 export class Sub extends Lists {
@@ -635,6 +649,43 @@ export class Sub extends Lists {
         "a returned merged object's list",
         `import { merges } from "./s.js";\nconst r = merges(Post.x);\nr["l"].push("a");`,
       ],
+      [
+        "a returned frozen object",
+        `import * as c from "./c.js";\nfor (const l of Object.values(c.frozen(Post.x)) as any[]) l.push("a");`,
+      ],
+      [
+        "a returned spread object",
+        `import * as c from "./c.js";\nfor (const l of Object.values(c.spreads(Post.x)) as any[]) l.push("a");`,
+      ],
+      [
+        "a returned chosen object",
+        `import * as c from "./c.js";\nfor (const l of Object.values(c.chooses(Post.x)) as any[]) l.push("a");`,
+      ],
+      [
+        "a returned nested object",
+        `import * as c from "./c.js";\nfor (const l of Object.values(c.nests(Post.x).o) as any[]) l.push("a");`,
+      ],
+      [
+        "a returned aliased object",
+        `import * as c from "./c.js";\nfor (const l of Object.values(c.aliases(Post.x)) as any[]) l.push("a");`,
+      ],
+      [
+        "a returned member object",
+        `import * as c from "./c.js";\nfor (const l of Object.values(c.members(Post.x)) as any[]) l.push("a");`,
+      ],
+      [
+        "a returned awaited object",
+        `import * as c from "./c.js";\nfor (const l of Object.values(await c.waits(Post.x)) as any[]) l.push("a");`,
+      ],
+      [
+        "a returned argument by index",
+        `import * as c from "./c.js";\nc.indexes(Post.x).push("a");`,
+      ],
+      ["an anonymous class's static method", `import D from "./c.js";\nD.add(Post.x);`],
+      [
+        "an anonymous class's static method's model",
+        `import D from "./c.js";\nD.clear(Post);\nlog(User);`,
+      ],
       ["a hoisted var", `import { Statics } from "./s.js";\nStatics.hoists(Post.x);`],
       ["a parenthesized type", `(k: Class<(Post)>) => { k.x = []; };`],
       ["an intersection", `(k: Class<Post & Foo>) => { k.x = []; };`],
@@ -653,6 +704,7 @@ export class Sub extends Lists {
         ),
         "config/s.ts": x(statics),
         "config/sub.ts": x(sub),
+        "config/c.ts": x(containers),
         ...(write.includes("kept") && {
           "config/kept.ts": x(
             `import { Post } from "../app/models/post.js";\nexport const kept = { x: Post.x };\n`,
@@ -787,6 +839,10 @@ export class Sub extends Lists {
       [
         "a pushed read",
         `import { read } from "./s.js";\nconst o: any[] = [];\nconst s = read(Post.x);\no.push(s, read(Post.x));`,
+      ],
+      [
+        "a pushed chosen read",
+        `import { names } from "./s.js";\nconst o: any[] = [];\no.push(names(Post.x));`,
       ],
       [
         "a tested static read",
