@@ -100,7 +100,8 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
     return readSkipListWrites(retained.sourceFile).flatMap(({ receiver, mutated }) => {
       const name = receiver.getText();
       if (!/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(name)) return [];
-      return [[name.split(".") as unknown as Parent, mutated] as const];
+      const [first, second] = name.split(".");
+      return [[second ? ([first, second] as const) : ([first] as const), mutated] as const];
     });
   });
   return { classes, imports, exports, stars, skipListWrites };

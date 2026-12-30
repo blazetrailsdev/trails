@@ -709,11 +709,7 @@ describe("virtualize — deltas", () => {
     ["a const returned", 'const L = ["a"];\nconst g = () => L;\ng().push("b");', "static x = L;"],
     ["a const passed in an object", 'const L = ["a"];\nnew Foo({ L });', "static x = L;"],
     ["consts naming each other", "const A = [...B];\nconst B = [...A];", "static x = A;"],
-    [
-      "a const on two classes",
-      'const L = ["a"];\nclass O extends Base { static x = L }\nO.x.pop();',
-      "static x = L;",
-    ],
+    ["a const of two", "const L = [];\nclass O { static x = L }\nO.x.pop();", "static x = L;"],
     ["a const changed by name", 'const L = ["a"];\nL["push"]("b");', "static x = L;"],
     ["a const changed by a pattern", 'const L = ["a"];\n[L[0]] = ["b"];', "static x = L;"],
     ["a list changed by name", "", 'static x = [];\n}\nPost.x["push"]("b");\n{'],

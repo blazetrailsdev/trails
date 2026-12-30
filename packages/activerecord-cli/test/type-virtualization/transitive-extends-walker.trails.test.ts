@@ -377,12 +377,15 @@ describe("collectBaseDescendants", () => {
       ["a field", `class I { m = [Post, User]; f() { this.m[0].x = []; } }`],
       [
         "a constructor",
-        `class I { constructor(k) { this.k = k; this.k.x = []; } }\nI.f(Post, User);`,
+        `class I { constructor(k) { this.k = k; this.k.x = []; } }\nI(Post, User);`,
       ],
       ["an import", `import { r } from "./r.js";\nf(r, Post, User);\nfor (m of r) m.x = [];`],
       ["an import's field", `import { r } from "./r.js";\nr.m = f(Post, User);\nr.m.x = [];`],
       ["a held row", `const a: any[] = [];\na.push(Post.x, User.x);\na[0].push("sent_at");`],
       ["a list argument", `function f(l: any) { l.push("sent_at"); }\nf(Post.x);\nf(User.x);`],
+      ["mapped lists", `const a = [Post.x, User.x];\na.map((l) => l.push("sent_at"));`],
+      ["spread lists", `const a = [Post.x, User.x];\nfor (const l of [...a]) l.push("sent_at");`],
+      ["a type argument", `export function f(k: Class<Post | User>) { k.x = []; }`],
       ["a union", `export function f(k: typeof Post | typeof User) { k.x = []; }`],
       ["one cast", `(Post as typeof ApplicationRecord).x = [];`],
       ["one of two loops", `for (const m of [Post]) m.x = [];\nfor (const m of [User]) log(m);`],
@@ -422,7 +425,7 @@ describe("collectBaseDescendants", () => {
       const app = {
         "app/models/application-record.ts": record(),
         "app/models/post.ts": model("Post"),
-        "config/time.ts": `import { Post } from "../app/models/post.js";\ndescribe("p", () => {\n  const a = [];\n  a.push("z");\n  expect(Post.${list}).toEqual(a);\n  expect(a).toEqual(Post.${list});\n});\n`,
+        "config/time.ts": `import { Post } from "../app/models/post.js";\ndescribe("p", () => {\n  const a = [];\n  a.push("z");\n  expect(Post.${list}).toEqual(a);\n  expect(a).toEqual(Post.${list});\n  us.map((u) => u.push(1));\n  const l = Post.${list};\n  for (const n of l) a.push(n, l.join());\n});\n`,
       };
       expect(readers(app, "post", SENT_AT)).toEqual([TWZ, TWZ]);
     });

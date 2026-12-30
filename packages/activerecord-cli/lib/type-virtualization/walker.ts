@@ -646,15 +646,13 @@ function isChangedLater(list: ts.Node, nodes: readonly ts.Node[], holder?: ts.No
     const names = ts.isPropertyAccessExpression(target) ? [target.name] : nodesIn(target);
     for (const name of names.filter(ts.isIdentifier)) held.add(name.text);
   };
+  const { parent: direct } = wrapping(list);
+  const isVariable = direct.kind === ts.SyntaxKind.VariableDeclaration;
+  const alias = lastName(isVariable ? direct : holder);
   const isHeld = (source: ts.Node): boolean =>
     nodesIn(source).some((node) => {
       if (node !== list && !(ts.isIdentifier(node) && held.has(node.text))) return false;
-      const { parent } = wrapping(node);
-      const copies = /^(concat|filter|length|map|slice)$/.test(accessName(parent) ?? "");
-      return (
-        parent.kind !== ts.SyntaxKind.SpreadElement &&
-        (!copies || lastName(node) === lastName(parent))
-      );
+      return !(node === list || lastName(node) === alias) || !isRead(node) || isListValue(node);
     });
   if (holder) hold(holder);
   for (let size = -1; size < held.size;) {
@@ -662,7 +660,7 @@ function isChangedLater(list: ts.Node, nodes: readonly ts.Node[], holder?: ts.No
     for (const node of nodes) {
       const { name, parameters } = node as Partial<ts.FunctionDeclaration>;
       const { parent } = wrapping(node);
-      const called = `${lastName(node) ?? lastName(parent)}()`;
+      const called = `${lastName(node) ?? lastName(parent) ?? ""}()`;
       const isArgument = ts.isCallExpression(parent) && isHeld(parent);
       if (parameters && (isArgument || held.has(called))) parameters.forEach((p) => hold(p.name));
       if (ts.isClassDeclaration(node) || ts.isSourceFile(node) || !isHeld(node)) continue;
@@ -673,7 +671,8 @@ function isChangedLater(list: ts.Node, nodes: readonly ts.Node[], holder?: ts.No
       const callee = node.expression as ts.PropertyAccessExpression;
       const args = [...(node.arguments ?? [])];
       if (lastName(callee.expression) && args.some(isHeld)) hold(callee.expression);
-      for (const part of [callee, callee.expression, ...args]) held.add(`${lastName(part)}()`);
+      const names = [callee, callee.expression, ...args].map(lastName);
+      for (const name of names) if (name) held.add(`${name}()`);
     }
   }
   return nodes.some((node) => isMutation(node) && isHeld(node.expression));
@@ -788,7 +787,10 @@ export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
       const isThis = node.kind === ts.SyntaxKind.ThisKeyword;
       if (!isThis && !ts.isPropertyAccessExpression(node) && !ts.isIdentifier(node)) continue;
       if (node === receiver || isMemberName(node) || isReadOnly(node)) continue;
-      if (node.parent.kind === ts.SyntaxKind.TypeReference) continue;
+      const { parent: use } = node;
+      const type = use.parent?.kind === ts.SyntaxKind.UnionType ? use.parent : use;
+      const { TypeReference } = ts.SyntaxKind;
+      if (use.kind === TypeReference && type.parent.kind !== TypeReference) continue;
       const text = node.getText();
       if (!/^[\w$.]+$/.test(text) || (!isThis && seen.has(text))) continue;
       seen.add(text);
@@ -819,7 +821,7 @@ export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
       const holder = node.kind === ts.SyntaxKind.BindingElement ? name : (initializer ?? name);
       const taken =
         isSkipListName(propertyName ?? name) && isChangedLater(node, linkedTo(node), holder);
-      if (taken) add(node as ts.Node as ts.Expression, { mutated: true });
+      if (taken) add(node as ts.Expression, { mutated: true });
       return;
     }
     if (!isSkipList(node)) return;
@@ -831,7 +833,6 @@ export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
       target = target.parent;
     }
     const write = target.parent;
-    const list = wrapping(node);
     const assigned =
       ts.isBinaryExpression(write) &&
       write.left === target &&
@@ -844,7 +845,7 @@ export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
       assigned && target === node && write.operatorToken.kind === ts.SyntaxKind.EqualsToken
         ? write.right
         : undefined;
-    const mutated = !assigned || target !== list;
+    const mutated = !assigned || target !== wrapping(node);
     add(node.expression, { mutated, statement: write.parent, value });
   };
   visit(sourceFile);
