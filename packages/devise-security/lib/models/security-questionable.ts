@@ -22,7 +22,7 @@ declare module "@blazetrails/devise/devise" {
   namespace Devise {
     namespace Models {
       type SecurityQuestionable = Included<
-        import("@blazetrails/devise-security").SecurityQuestionable
+        import("./security-questionable.js").SecurityQuestionable
       >;
     }
   }

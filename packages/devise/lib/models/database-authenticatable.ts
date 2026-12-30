@@ -23,7 +23,7 @@ type Overridden =
 type DatabaseAuthenticatableRecord = Base &
   Omit<DatabaseAuthenticatable, Overridden> & {
     encrypted_password: string | null;
-    isValidPassword(password: string | null): boolean | Promise<boolean>;
+    isValidPassword(password: string | null): boolean | null | Promise<boolean | null>;
     deviseEmailBeforeLastSave: unknown;
     isDeviseSavedChangeToEmail(): boolean;
     isDeviseSavedChangeToEncryptedPassword(): boolean;

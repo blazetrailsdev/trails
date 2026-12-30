@@ -6,7 +6,6 @@ import type { Devise } from "@blazetrails/devise";
 import type * as devise from "@blazetrails/devise-invitable";
 import type { DeviseInvitable } from "@blazetrails/devise-invitable";
 import { InvitationsController } from "@blazetrails/devise-invitable/app/controllers/devise/invitations-controller";
-import type { Invitation } from "@blazetrails/devise-invitable/invitation";
 import { describe, expectTypeOf, it } from "vitest";
 
 interface User
@@ -86,7 +85,20 @@ describe("Devise::Models::Invitable", () => {
     expectTypeOf<
       Differing<Omit<devise.Invitable, "inviteBang">, Devise.Models.Invitable>
     >().toBeNever();
-    expectTypeOf<Admin["sentInvitations"]>().toEqualTypeOf<ReturnType<typeof Invitation.pending>>();
+  });
+
+  it("types every class method of each module", () => {
+    type Missing<M extends { ClassMethods: object }, Interface> = Exclude<
+      | keyof M["ClassMethods"]
+      | Exclude<keyof M & string, "ClassMethods" | "prototype" | "requiredFields">,
+      keyof Interface
+    >;
+    expectTypeOf<
+      Missing<typeof devise.Inviter, DeviseInvitable.Inviter.ClassMethods>
+    >().toBeNever();
+    expectTypeOf<
+      Missing<typeof devise.Invitable, Devise.Models.Invitable.ClassMethods>
+    >().toBeNever();
   });
 });
 

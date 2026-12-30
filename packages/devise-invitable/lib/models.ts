@@ -1302,6 +1302,13 @@ declare module "@blazetrails/devise/devise" {
           invitedByCounterCache: string | null;
           allowInsecureSignInAfterAccept: boolean;
           deviseInvitableBaseClass(): ModelClass<Base>;
+          _invite<T>(
+            this: ModelClass<T>,
+            attributes?: Attributes,
+            invitedBy?: InviterModel | null,
+            options?: Options,
+            block?: (invitable: T) => unknown,
+          ): Promise<[T, unknown]>;
           inviteBang<T>(
             this: ModelClass<T>,
             attributes?: Attributes,
@@ -1324,8 +1331,10 @@ declare module "@blazetrails/devise/devise" {
             onlyValid: boolean,
           ): Promise<T | null>;
           beforeInvitationCreated(...args: unknown[]): void;
+          aroundInvitationCreated(...args: unknown[]): void;
           afterInvitationCreated(...args: unknown[]): void;
           beforeInvitationAccepted(...args: unknown[]): void;
+          aroundInvitationAccepted(...args: unknown[]): void;
           afterInvitationAccepted(...args: unknown[]): void;
           setInvitedByClassName(value: unknown): void;
           setInvitedByForeignKey(value: unknown): void;

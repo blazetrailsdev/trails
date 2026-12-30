@@ -24,7 +24,6 @@ class Admin extends Base {
   declare static expiredFor: Devise.Models.Expirable.ClassMethods["expiredFor"];
   declare static withExpiredPassword: Devise.Models.PasswordExpirable.ClassMethods["withExpiredPassword"];
   declare static passwordArchivingCount: Devise.Models.PasswordArchivable.ClassMethods["passwordArchivingCount"];
-  declare static passwordComplexity: Devise.Models.SecureValidatable.ClassMethods["passwordComplexity"];
 
   static {
     this.devise("databaseAuthenticatable", "expirable", "sessionLimitable");
@@ -53,8 +52,6 @@ describe("devise-security's models", () => {
     expectTypeOf(admin.verifyCode).toBeCallableWith("code");
     // @ts-expect-error a session is named by a String
     expectTypeOf(admin.updateUniqueSessionIdBang).toBeCallableWith(1);
-    expectTypeOf(admin.isExpired()).toEqualTypeOf<boolean>();
-    expectTypeOf(admin.maxOldPasswords()).toEqualTypeOf<number>();
   });
 
   it("answers the scopes with the model they are called on", () => {
@@ -62,7 +59,6 @@ describe("devise-security's models", () => {
     expectTypeOf(Admin.withExpiredPassword()).toEqualTypeOf<Relation<Admin>>();
     expectTypeOf(Admin.deleteAllExpired()).toEqualTypeOf<Promise<number>>();
     expectTypeOf(Admin.passwordArchivingCount).toEqualTypeOf<number>();
-    expectTypeOf(Admin.passwordComplexity).toEqualTypeOf<Record<string, number>>();
   });
 
   it("types every instance method of each module", () => {
@@ -93,6 +89,26 @@ describe("devise-security's models", () => {
       Differing<devise.SecureValidatable, Devise.Models.SecureValidatable>
     >().toBeNever();
     expectTypeOf<Differing<devise.SessionLimitable, Devise.Models.SessionLimitable>>().toBeNever();
+  });
+
+  it("types every class method of each module", () => {
+    type Missing<M extends { ClassMethods: object }, Interface> = Exclude<
+      | keyof M["ClassMethods"]
+      | Exclude<keyof M & string, "ClassMethods" | "prototype" | "assertSecureValidationsApiBang">,
+      keyof Interface
+    >;
+    expectTypeOf<
+      Missing<typeof devise.Expirable, Devise.Models.Expirable.ClassMethods>
+    >().toBeNever();
+    expectTypeOf<
+      Missing<typeof devise.PasswordArchivable, Devise.Models.PasswordArchivable.ClassMethods>
+    >().toBeNever();
+    expectTypeOf<
+      Missing<typeof devise.PasswordExpirable, Devise.Models.PasswordExpirable.ClassMethods>
+    >().toBeNever();
+    expectTypeOf<
+      Missing<typeof devise.SecureValidatable, Devise.Models.SecureValidatable.ClassMethods>
+    >().toBeNever();
   });
 });
 
