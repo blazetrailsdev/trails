@@ -319,7 +319,6 @@ export class Metal extends AbstractControllerBase {
     return this.response.mediaType;
   }
 
-  /** @inventedArm if — PERMANENT */
   override setResponseBody(body: unknown): void | Promise<void> {
     if (body != null && body !== false) {
       if (typeof body === "string" || body instanceof SafeBuffer) body = [String(body)];
