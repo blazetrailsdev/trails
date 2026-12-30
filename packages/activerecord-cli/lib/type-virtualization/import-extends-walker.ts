@@ -1,6 +1,6 @@
 import type ts from "typescript-5";
 import * as ast from "./ts-ast.js";
-import { SKIP_LIST, skipListReceivers } from "./walker.js";
+import { readSkipListWrites, SKIP_LIST } from "./walker.js";
 
 type Ref = readonly [specifier: string, name: string];
 type Parent = readonly [local: string, member?: string];
@@ -9,7 +9,7 @@ interface Module {
   imports: ReadonlyMap<string, Ref>;
   exports: ReadonlyMap<string, Ref | string>;
   stars: readonly string[];
-  skipListReceivers: readonly Parent[];
+  skipListWrites: readonly (readonly [receiver: Parent, mutated: boolean])[];
 }
 const SCRIPT = /\.[cm]?tsx?$/u;
 
@@ -94,17 +94,20 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
     }
     visit(statement, true);
   }
-  const receivers = ast.withTypeScript(typescript, () => {
+  const skipListWrites = ast.withTypeScript(typescript, () => {
     if (!text.includes(SKIP_LIST)) return [];
     using retained = ast.tsParser().createSourceFile(fileName, text);
-    return skipListReceivers(retained.sourceFile).flatMap((receiver): Parent[] => {
-      if (ast.isIdentifier(receiver)) return [[receiver.text]];
-      return ast.isPropertyAccessExpression(receiver) && ast.isIdentifier(receiver.expression)
-        ? [[receiver.expression.text, receiver.name.text]]
-        : [];
+    return readSkipListWrites(retained.sourceFile).flatMap(({ receiver, mutated }) => {
+      const name = /^([\w$]+)(?:\.([\w$]+))?$/u.exec(receiver.getText());
+      const parent: Parent | undefined = name?.[2]
+        ? [name[1], name[2]]
+        : name
+          ? [name[1]]
+          : undefined;
+      return parent && parent[0] !== "super" ? [[parent, mutated] as const] : [];
     });
   });
-  return { classes, imports, exports, stars, skipListReceivers: receivers };
+  return { classes, imports, exports, stars, skipListWrites };
 }
 
 function locate(
@@ -184,7 +187,7 @@ export interface ImportWalkerResult {
   defaultModels: Set<string>;
   modelFiles: Set<string>;
   mailerKeys: Set<string>;
-  skipListWrites: Set<string>;
+  skipListWrites: Map<string, boolean>;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -255,11 +258,12 @@ export function collectImportedBaseDescendants(
   for (const [key, parent] of byName) {
     if (ambiguous.has(parent)) superKeys.set(key, ACTIVE_RECORD_BASE);
   }
-  const skipListWrites = new Set<string>();
-  for (const [p, { skipListReceivers }] of modules) {
-    for (const receiver of skipListReceivers) {
+  const skipListWrites = new Map<string, boolean>();
+  for (const [p, { skipListWrites: writes }] of modules) {
+    for (const [receiver, mutated] of writes) {
       const key = names.get(parentOf(p, receiver) ?? "");
-      if (key !== undefined && !key.startsWith(`${p}#`)) skipListWrites.add(key);
+      if (key === undefined || key.startsWith(`${p}#`)) continue;
+      skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
     }
   }
   return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys, skipListWrites };

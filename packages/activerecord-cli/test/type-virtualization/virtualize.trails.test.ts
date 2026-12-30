@@ -696,7 +696,7 @@ describe("virtualize — deltas", () => {
     ],
     [
       "that is only read",
-      'const SKIPPED = ["published_at"];\nfor (const name of SKIPPED) SKIPPED.includes(name);',
+      'const SKIPPED = ["published_at"];\nfor (const name of SKIPPED) SKIPPED.includes(name);\nif (SKIPPED.length > 0) log(SKIPPED[0]);',
       "static x = SKIPPED;",
     ],
     [
@@ -706,6 +706,17 @@ describe("virtualize — deltas", () => {
     ],
   ])("skipTimeZoneConversionForAttributes resolves a const %s", (_, before, member) => {
     const src = `${before}\nexport class Post extends Base {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual([TWZ, TIME, TWZ]);
+  });
+
+  test("skipTimeZoneConversionForAttributes ignores a variable that is only tested", () => {
+    const src =
+      'export class Post extends Base {\n  static x = ["published_at"];\n}\nif (enabled && Post.x) log();\n';
     const { text } = virtualize(
       src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
       "post.ts",
@@ -731,6 +742,12 @@ describe("virtualize — deltas", () => {
     ["a const passed on", 'const LIST = ["a"];\nextend(LIST);', "static x = LIST;"],
     ["a const spelled twice", 'const LIST = ["a"];\nfunction f(LIST) {}', "static x = LIST;"],
     ["consts naming each other", "const A = [...B];\nconst B = [...A];", "static x = A;"],
+    [
+      "a const another class changes",
+      'const L = ["a"];\nclass Other extends Base { static x = L; }\nOther.x.push("b");',
+      "static x = L;",
+    ],
+    ["a const with a changed length", 'const LIST = ["a"];\nLIST.length = 0;', "static x = LIST;"],
     ["a const naming itself", "const LIST = LIST;", "static x = LIST;"],
     ["a let", 'let LIST = ["a"];', "static x = LIST;"],
     ["a let element", 'let NAME = "a";', "static x = [NAME];"],
@@ -751,6 +768,23 @@ describe("virtualize — deltas", () => {
       'static x = ["a"];\n}\nconst { x: list } = Post;\nlist.push("b");\n{',
     ],
     ["a conditional Object.assign", "", "static { if (flag) Object.assign(this, { x: [] }); }"],
+    ["a write through a loop", "", "}\nfor (const model of [Post]) model.x = [];\n{"],
+    ["a write through a callback", "", "}\n[Post].forEach((model) => { model.x = []; });\n{"],
+    [
+      "an Object.assign of a const",
+      'const attrs = { x: ["a"] };',
+      "static { Object.assign(this, attrs); }",
+    ],
+    [
+      "an Object.assign a later source can change",
+      "",
+      "static { Object.assign(this, { x: [] }, { ...more }); }",
+    ],
+    [
+      "an Object.assign a later spread can change",
+      "",
+      "static { Object.assign(this, { x: [], ...more }); }",
+    ],
     ["an Object.assign of a shorthand", "", "static { Object.assign(this, { x }); }"],
   ])("skipTimeZoneConversionForAttributes types %s as either time", (_, before, member) => {
     const src = `${before}\nexport class Post extends Base {\n  ${member}\n}\n`;

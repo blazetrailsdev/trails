@@ -25,9 +25,11 @@ function constantPath(
     if (exportName === undefined || row.exportName === exportName) return underscore(cpath);
   }
   if (root === undefined || !slashed(file).startsWith(`${slashed(root)}/`)) return undefined;
-  return /^(?:.*\/)?app\/[^/]+\/(?:concerns\/)?(.+?)\.[cm]?tsx?$/
-    .exec(slashed(file).slice(root.length + 1))?.[1]
-    .replace(/-/g, "_");
+  const [, dir, path] =
+    /^(?:.*?\/)??app\/([^/]+)\/(?:concerns\/)?(.+?)\.[cm]?tsx?$/.exec(
+      slashed(file).slice(root.length + 1),
+    ) ?? [];
+  return dir === "assets" || dir === "javascript" ? undefined : path?.replace(/-/g, "_");
 }
 
 function computeType(

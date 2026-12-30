@@ -172,6 +172,7 @@ export interface ClassInfo {
   skipSchemaColumns: Set<string>;
   serializedColumns: Set<string>;
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
+  mutatesInheritedList?: boolean;
   tableName?: string;
   tableNamePrefix?: string;
 }
@@ -568,6 +569,35 @@ function referencesByName(name: ts.Identifier): { binding: boolean; node: ts.Ide
   return references;
 }
 
+function isListValue(reference: ts.Node): boolean {
+  const node = wrapping(reference);
+  const { parent } = node;
+  if (parent.kind === ts.SyntaxKind.ReturnStatement) {
+    const getter = parent.parent.parent as ts.GetAccessorDeclaration;
+    return getter.kind === ts.SyntaxKind.GetAccessor && isSkipListName(getter.name);
+  }
+  if (ts.isBinaryExpression(parent)) {
+    const { left, operatorToken } = parent;
+    const assigns = operatorToken.kind === ts.SyntaxKind.EqualsToken;
+    return left !== node && assigns && isSkipList(unwrapped(left));
+  }
+  return (
+    (ts.isPropertyDeclaration(parent) || ts.isPropertyAssignment(parent)) &&
+    isSkipListName(parent.name)
+  );
+}
+
+const ASSIGNMENT = /^[^=!<>]*=$/;
+
+function isWritten(reference: ts.Node): boolean {
+  const node = wrapping(reference);
+  const { parent } = node;
+  return ts.isBinaryExpression(parent)
+    ? parent.left === node && ASSIGNMENT.test(parent.operatorToken.getText())
+    : parent.kind === ts.SyntaxKind.DeleteExpression ||
+        /^(\+\+|--)|(\+\+|--)$/.test(parent.getText());
+}
+
 function isRead(reference: ts.Node): boolean {
   const node = wrapping(reference);
   const { parent } = node;
@@ -578,63 +608,133 @@ function isRead(reference: ts.Node): boolean {
       return true;
     case ts.SyntaxKind.ForOfStatement:
       return (parent as ts.ForOfStatement).expression === node;
-    case ts.SyntaxKind.PropertyAccessExpression: {
-      const call = parent.parent;
-      const method = (parent as ts.PropertyAccessExpression).name.text;
-      return ts.isCallExpression(call) && call.expression === parent && !ARRAY_MUTATORS.has(method);
-    }
+    case ts.SyntaxKind.PropertyAccessExpression:
+      return (
+        !ARRAY_MUTATORS.has((parent as ts.PropertyAccessExpression).name.text) && !isWritten(parent)
+      );
+    case ts.SyntaxKind.ElementAccessExpression:
+      return !isWritten(parent);
     case ts.SyntaxKind.CallExpression: {
       const callee = (parent as ts.CallExpression).expression;
       return (
         callee !== node && ts.isPropertyAccessExpression(callee) && callee.name.text === "concat"
       );
     }
-    case ts.SyntaxKind.PropertyDeclaration:
-    case ts.SyntaxKind.PropertyAssignment:
-      return isSkipListName((parent as ts.PropertyAssignment).name);
-    case ts.SyntaxKind.ReturnStatement: {
-      const getter = parent.parent.parent;
-      return (
-        getter.kind === ts.SyntaxKind.GetAccessor &&
-        isSkipListName((getter as ts.GetAccessorDeclaration).name)
-      );
-    }
-    case ts.SyntaxKind.BinaryExpression: {
-      const { left, operatorToken } = parent as ts.BinaryExpression;
-      return (
-        left !== node &&
-        operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-        isSkipList(unwrapped(left))
-      );
-    }
     default:
-      return false;
+      return isListValue(node);
   }
+}
+
+function bindingOf(name: ts.Identifier): ts.Identifier | undefined {
+  const bindings = referencesByName(name).filter(({ binding }) => binding);
+  return bindings.length === 1 ? bindings[0].node : undefined;
 }
 
 function readConstant(name: ts.Identifier): ts.Expression | undefined {
-  const references = referencesByName(name);
-  const bindings = references.filter(({ binding }) => binding);
-  const declaration = bindings[0]?.node.parent as ts.VariableDeclaration | undefined;
-  if (bindings.length !== 1 || declaration!.kind !== ts.SyntaxKind.VariableDeclaration) {
+  const declaration = bindingOf(name)?.parent as ts.VariableDeclaration | undefined;
+  if (declaration?.kind !== ts.SyntaxKind.VariableDeclaration || !declaration.initializer) {
     return undefined;
   }
-  if (!/^const\b/.test(declaration!.parent.getText()) || !declaration!.initializer)
-    return undefined;
-  const value = unwrapped(declaration!.initializer);
+  if (!/^const\b/.test(declaration.parent.getText())) return undefined;
+  const value = unwrapped(declaration.initializer);
   if (ts.isStringLiteralLikeNode(value)) return value;
-  return references.every(({ binding, node }) => binding || isRead(node)) ? value : undefined;
+  const uses = referencesByName(name).flatMap(({ binding, node }) => (binding ? [] : [node]));
+  const lists = uses.filter(isListValue).length;
+  const shared =
+    lists > 1 ||
+    (lists === 1 &&
+      uses.length > 1 &&
+      readSkipListWrites(name.getSourceFile()).some(({ mutated }) => mutated));
+  return !shared && uses.every(isRead) ? value : undefined;
 }
 
-interface SkipListWrite {
-  receiver: ts.Expression;
+function typeReceivers(type: ts.TypeNode): ts.Node[] {
+  if (type.kind === ts.SyntaxKind.TypeQuery) return [(type as ts.TypeQueryNode).exprName];
+  if (type.kind === ts.SyntaxKind.UnionType) {
+    return (type as ts.UnionTypeNode).types.flatMap(typeReceivers);
+  }
+  if (!ts.isTypeReferenceNode(type)) return [];
+  for (let node: ts.Node = type.parent; node && !ts.isSourceFile(node); node = node.parent) {
+    const { typeParameters = [] } = node as Partial<ts.FunctionDeclaration>;
+    const constraint = typeParameters.find((p) => p.name.text === type.typeName.getText());
+    if (constraint?.constraint) return typeReceivers(constraint.constraint);
+  }
+  return [];
+}
+
+function receiversOf(receiver: ts.Expression, seen: readonly ts.Node[] = []): ts.Node[] {
+  const el = unwrapped(receiver);
+  const binding = ts.isIdentifier(el) ? bindingOf(el) : undefined;
+  if (!binding || seen.includes(binding)) return [el];
+  const elementsOf = (list: ts.Expression): ts.Node[] =>
+    receiversOf(list, [...seen, binding]).flatMap((node) =>
+      ts.isArrayLiteralExpression(node)
+        ? node.elements.flatMap((element) => receiversOf(element, [...seen, binding]))
+        : [],
+    );
+  const { parent } = binding;
+  if (parent.kind === ts.SyntaxKind.VariableDeclaration) {
+    const { initializer } = parent as ts.VariableDeclaration;
+    const loop = parent.parent.parent as ts.ForOfStatement;
+    if (loop.kind === ts.SyntaxKind.ForOfStatement) return [el, ...elementsOf(loop.expression)];
+    return initializer ? [el, ...receiversOf(initializer, [...seen, binding])] : [el];
+  }
+  if (parent.kind !== ts.SyntaxKind.Parameter) return [el];
+  const { type } = parent as ts.ParameterDeclaration;
+  if (type) return [el, ...typeReceivers(type)];
+  const call = parent.parent.parent;
+  return ts.isCallExpression(call) && ts.isPropertyAccessExpression(call.expression)
+    ? [el, ...elementsOf(call.expression.expression)]
+    : [el];
+}
+
+function readAssignedList(
+  sources: readonly ts.Expression[],
+): { value?: ts.Expression } | undefined {
+  let list: { value?: ts.Expression } | undefined;
+  const read = (source: ts.Expression, inline: boolean, seen: readonly ts.Node[]): void => {
+    const el = unwrapped(source);
+    if (!ts.isObjectLiteralExpression(el)) {
+      const binding = ts.isIdentifier(el) ? bindingOf(el) : undefined;
+      const { initializer } = (binding?.parent ?? {}) as Partial<ts.VariableDeclaration>;
+      if (binding && initializer && !seen.includes(binding)) {
+        read(initializer, false, [...seen, binding]);
+      } else list &&= {};
+      return;
+    }
+    for (const property of el.properties) {
+      const { name } = property as Partial<ts.PropertyAssignment>;
+      if (property.kind === ts.SyntaxKind.SpreadAssignment) {
+        read((property as ts.SpreadAssignment).expression, false, seen);
+      } else if (isSkipListName(name)) {
+        list = inline && ts.isPropertyAssignment(property) ? { value: property.initializer } : {};
+      } else if (name?.kind === ts.SyntaxKind.ComputedPropertyName) list &&= {};
+    }
+  };
+  for (const source of sources) read(source, true, []);
+  return list;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface SkipListWrite {
+  receiver: ts.Node;
   node: ts.Node;
-  statement: ts.Node;
+  mutated: boolean;
+  statement?: ts.Node;
   value?: ts.Expression;
 }
 
-function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
+/** @noRailsEquivalent PERMANENT */
+export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
   const writes: SkipListWrite[] = [];
+  const add = (
+    expression: ts.Expression,
+    { node, mutated, statement, value }: Omit<SkipListWrite, "receiver">,
+  ): void => {
+    const [receiver, ...others] = receiversOf(expression);
+    writes.push({ receiver, node, mutated, statement, value });
+    for (const other of others) writes.push({ receiver: other, node, mutated });
+  };
   const isMutated = (held: ts.Node): boolean =>
     ts.isIdentifier(held) &&
     referencesByName(held).some(({ binding, node }) => !binding && !isRead(node));
@@ -643,13 +743,8 @@ function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
     if (ts.isCallExpression(node)) {
       const [target, ...sources] = node.arguments;
       if (!target || node.expression.getText() !== "Object.assign") return;
-      const written = sources
-        .flatMap((source) => (ts.isObjectLiteralExpression(source) ? [...source.properties] : []))
-        .filter((p) => isSkipListName((p as Partial<ts.PropertyAssignment>).name))
-        .at(-1);
-      if (!written) return;
-      const value = ts.isPropertyAssignment(written) ? written.initializer : undefined;
-      writes.push({ receiver: unwrapped(target), node, statement: node.parent, value });
+      const list = readAssignedList(sources);
+      if (list) add(target, { node, mutated: false, statement: node.parent, value: list.value });
       return;
     }
     if (node.kind === ts.SyntaxKind.BindingElement) {
@@ -658,11 +753,10 @@ function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
       if (!isSkipListName(propertyName ?? name) || !initializer || !name || !isMutated(name))
         return;
       if (parent.parent.kind !== ts.SyntaxKind.VariableDeclaration) return;
-      writes.push({ receiver: unwrapped(initializer), node, statement: node.parent });
+      add(initializer, { node, mutated: true });
       return;
     }
     if (!isSkipList(node)) return;
-    const { expression: receiver } = node;
     let target: ts.Node = node;
     let method: string | undefined;
     while (
@@ -680,41 +774,47 @@ function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
     const held =
       list.parent.kind === ts.SyntaxKind.VariableDeclaration
         ? (list.parent as ts.VariableDeclaration).name
-        : ts.isBinaryExpression(list.parent) && list.parent.right === list
+        : ts.isBinaryExpression(list.parent) &&
+            list.parent.right === list &&
+            ASSIGNMENT.test(list.parent.operatorToken.getText())
           ? list.parent.left
           : undefined;
     const assigned =
       ts.isBinaryExpression(write) &&
       write.left === target &&
-      /^[^=!<>]*=$/.test(write.operatorToken.getText());
-    const mutated =
+      ASSIGNMENT.test(write.operatorToken.getText());
+    const called =
       ts.isCallExpression(write) &&
       write.expression === target &&
       method !== undefined &&
       ARRAY_MUTATORS.has(method);
-    if (!assigned && !mutated && !(held && isMutated(held))) return;
+    if (!assigned && !called && !(held && isMutated(held))) return;
     const value =
       assigned && target === node && write.operatorToken.kind === ts.SyntaxKind.EqualsToken
         ? write.right
         : undefined;
-    writes.push({ receiver, node, statement: write.parent, value });
+    const mutated = !assigned || target !== list;
+    add(node.expression, { node, mutated, statement: write.parent, value });
   };
   visit(sourceFile);
   return writes;
 }
 
-/** @noRailsEquivalent PERMANENT */
-export function skipListReceivers(sourceFile: ts.SourceFile): ts.Expression[] {
-  return readSkipListWrites(sourceFile).map(({ receiver }) => receiver);
-}
-
 function readSkipAssignments(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
   if (!sourceFile.text.includes(SKIP_LIST)) return;
-  for (const { receiver, node, statement, value } of readSkipListWrites(sourceFile)) {
+  for (const { receiver, node, mutated, statement, value } of readSkipListWrites(sourceFile)) {
     const info = receiverClassInfo(out, receiver, node);
     if (!info) continue;
-    const block = statement.parent;
+    if (mutated) {
+      const own = info.skipTimeZoneConversionForAttributes;
+      const inherited = receiver.kind === ts.SyntaxKind.SuperKeyword;
+      if (inherited || !own) info.mutatesInheritedList = true;
+      if (inherited && own) continue;
+    }
+    const block = statement?.parent;
     const unconditional =
+      statement !== undefined &&
+      block !== undefined &&
       ts.isExpressionStatement(statement) &&
       (ts.isSourceFile(block) ||
         (ts.isClassStaticBlockDeclaration(block.parent) && block.parent.parent === info.classDecl));
@@ -725,7 +825,7 @@ function readSkipAssignments(sourceFile: ts.SourceFile, out: readonly ClassInfo[
 
 function receiverClassInfo(
   out: readonly ClassInfo[],
-  receiver: ts.Expression,
+  receiver: ts.Node,
   list: ts.Node,
 ): ClassInfo | undefined {
   if (ts.isIdentifier(receiver)) return resolveLexicalClassInfo(out, list, receiver.text);

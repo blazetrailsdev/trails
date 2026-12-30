@@ -357,13 +357,52 @@ describe("collectBaseDescendants", () => {
       );
     });
 
+    test.each([
+      ["a loop", `for (const model of [Post, User]) model.${list} = ["sent_at"];`],
+      ["a const", `const model = Post;\nmodel.${list} = [];\nUser.${list} = [];`],
+      ["a union", `export function f(k: typeof Post | typeof User) { k.${list} = []; }`],
+      ["a type parameter", `export function f<T extends typeof Post>(k: T) { k.${list} = []; }`],
+      ["an in-place change to an inherited list", `Post.${list}.push("sent_at");`],
+    ])("types each column %s can write as either time", (how, write) => {
+      const app = {
+        "app/models/application-record.ts": record(),
+        "app/models/post.ts": model("Post"),
+        "app/models/user.ts": model("User"),
+        "config/initializers/time.ts": `import { Post } from "../../app/models/post.js";\nimport { User } from "../../app/models/user.js";\n${write}\n`,
+      };
+      const either = Array(2).fill(`${TWZ} | ${TIME}`);
+      expect(readers(app, "post", SENT_AT)).toEqual(either);
+      expect(readers(app, "user", SENT_AT)).toEqual(
+        how === "a type parameter" ? [TWZ, TWZ] : either,
+      );
+    });
+
+    test("a change to an inherited list reaches the parent and an assignment does not", () => {
+      const app = (write: string) => ({
+        "app/models/application-record.ts": record(),
+        "app/models/post.ts": model("Post", `\n  static { ${write} }\n`),
+        "app/models/user.ts": model("User"),
+      });
+      const user = (write: string) => readers(app(write), "user", SENT_AT);
+      const either = Array(2).fill(`${TWZ} | ${TIME}`);
+      expect(user(`super.${list}.push("sent_at");`)).toEqual(either);
+      expect(user(`this.${list}.push("sent_at");`)).toEqual(either);
+      expect(user(`super.${list} = ["sent_at"];`)).toEqual([TWZ, TWZ]);
+      expect(user(`this.${list} = []; this.${list}.push("sent_at");`)).toEqual([TWZ, TWZ]);
+    });
+
     test("types a column as either time after a write to Base in another file", () => {
       const app = {
         "app/models/application-record.ts": record(),
         "app/models/post.ts": model("Post"),
         "app/models/user.ts": model("User", `\n  static ${list} = ["sent_at"];\n`),
+        "app/models/admin.ts": model(
+          "Admin",
+          `\n  static tableName = "users";\n  static ${list} = [...ActiveRecord.Base.${list}];\n`,
+        ),
         "config/initializers/time.ts": `import { Base } from "@blazetrails/activerecord";\nBase.${list} = ["sent_at"];\n`,
       };
+      expect(readers(app, "admin", SENT_AT)).toEqual(Array(2).fill(`${TWZ} | ${TIME}`));
       expect(readers(app, "post", SENT_AT)).toEqual(Array(2).fill(`${TWZ} | ${TIME}`));
       expect(readers(app, "user", SENT_AT)).toEqual(Array(2).fill(TIME));
     });

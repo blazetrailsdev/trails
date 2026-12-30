@@ -1,11 +1,11 @@
 import * as ts from "typescript/ast";
-import type { Project, Symbol } from "typescript/sync";
+import type { Project, Symbol, Type } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
 import {
   isActionMailerBaseFile,
   isActiveRecordBaseFile,
   SKIP_LIST,
-  skipListReceivers,
+  readSkipListWrites,
 } from "./walker.js";
 import {
   INHERITED_DECLARATION,
@@ -57,6 +57,18 @@ function symKey(sym: Symbol, project: Project): string {
   return classKey("", sym.name);
 }
 
+function classSymbols(type: Type, project: Project): Symbol[] {
+  if (type.isUnionType() || type.isIntersectionType()) {
+    return type.getTypes().flatMap((member) => classSymbols(member, project));
+  }
+  const constraint = type.isTypeParameter()
+    ? project.checker.getBaseConstraintOfType(type)
+    : undefined;
+  if (constraint) return classSymbols(constraint, project);
+  const symbol = type.getSymbol();
+  return symbol ? [symbol] : [];
+}
+
 export function collectBaseDescendants(configPath: string): WalkerResult {
   const snapshot = tsApi().createSnapshot({ openProjects: [configPath] });
   try {
@@ -69,7 +81,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const memo = new Map<Symbol, boolean>();
     const mailerSuperKeys = new Map<string, string>();
     const mailerMemo = new Map<Symbol, boolean>();
-    const skipListWrites = new Set<string>();
+    const skipListWrites = new Map<string, boolean>();
     let constantTable: ConstantTableRows | undefined;
     let urlHelpersIncluded: UrlHelpersIncluded | undefined;
 
@@ -79,12 +91,13 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       if (sf && ROUTES_AUGMENTATION.test(fileName))
         urlHelpersIncluded = readUrlHelpersIncluded(sf, urlHelpersIncluded);
       if (!sf || sf.isDeclarationFile) continue;
-      for (const receiver of sf.text.includes(SKIP_LIST) ? skipListReceivers(sf) : []) {
-        const type = checker.getTypeAtLocation(receiver);
-        for (const member of type.isIntersectionType() ? type.getTypes() : [type]) {
-          const symbol = member.getSymbol();
-          const key = symbol && symKey(symbol, project);
-          if (key && classKeyFile(key) !== sf.fileName) skipListWrites.add(key);
+      for (const write of sf.text.includes(SKIP_LIST) ? readSkipListWrites(sf) : []) {
+        const { receiver, mutated } = write;
+        if (receiver.kind === ts.SyntaxKind.SuperKeyword) continue;
+        for (const symbol of classSymbols(checker.getTypeAtLocation(receiver), project)) {
+          const key = symKey(symbol, project);
+          if (classKeyFile(key) === sf.fileName) continue;
+          skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
         }
       }
       const defaults = new Set<string>();

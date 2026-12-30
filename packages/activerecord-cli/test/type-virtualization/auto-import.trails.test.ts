@@ -130,6 +130,7 @@ describe("resolveAutoImports — a lone model", () => {
     expect(resolve("/app/app/models/post.ts", blog)).toEqual([]);
     expect(resolve("/app/app/models/news/post.ts", blog)).toEqual([]);
     expect(resolve("/app/test/models/post.test.ts", blog)).toEqual([]);
+    expect(resolve("/app/app/models/post.ts", "/app/app/models/app/blog/author.ts")).toEqual([]);
     expect(resolve("/app/app/models/blog/post.ts", blog)).toHaveLength(1);
     expect(resolve("/app/app/models/blog/news/post.ts", blog)).toHaveLength(1);
     expect(resolve("/app/app/models/blog.ts", blog)).toHaveLength(1);
@@ -151,6 +152,7 @@ describe("resolveAutoImports — a lone model", () => {
   });
 
   test("is imported from any directory outside the autoload paths", () => {
+    expect(resolve("/app/app/models/post.ts", "/app/app/javascript/x/author.ts")).toHaveLength(1);
     expect(resolve("/app/src/index.ts", "/app/src/models/author.ts")).toHaveLength(1);
     expect(resolve("/app/web/main.ts", "/app/app/models/blog/author.ts", "/app/web")).toHaveLength(
       1,
