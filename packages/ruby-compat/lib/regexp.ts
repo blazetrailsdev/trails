@@ -1,4 +1,22 @@
+import { classpaths, TopLevel } from "./classpath.js";
+import { StandardError } from "./standard-error.js";
 import { rbRegSearch, stringValue, strlen } from "./string/support.js";
+
+/**
+ * Ruby's core `RegexpError` (`vendor/ruby/v3.3.11/re.c:4732` `rb_eRegexpError`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
+export class RegexpError extends StandardError {
+  constructor(message?: string) {
+    super(message ?? new.target.name);
+    this.name = new.target.name;
+  }
+}
+
+classpaths.set(RegexpError, { path: "RegexpError", permanent: true });
+TopLevel.RegexpError = RegexpError;
+
 /**
  * Ruby's `Regexp.escape` (`re.c` `rb_reg_s_quote`,
  * `vendor/ruby/v3.3.11/re.c:4144`): the metacharacters of `string` escaped so it
@@ -108,15 +126,17 @@ export function rbRegToS(re: RegExp, syntax: "js" | "onig" = "js"): string {
   let on = "";
   let off = "";
   if (syntax === "onig") {
-    for (const [opt, flag] of [
-      ["m", "s"],
-      ["i", "i"],
-      ["x", ""],
-    ]) {
-      if (flag !== "" && re.flags.includes(flag)) on += opt;
+    const options = [re.dotAll ? "m" : "", re.ignoreCase ? "i" : ""].join("");
+    const src = rregexpSrcStr.get(re);
+    const [source, opts] =
+      src === undefined
+        ? _regStrWithTerm(re.source, options, JS_OPTIONS)
+        : _regStrWithTerm(src, "", ONIG_OPTIONS);
+    for (const opt of "mix") {
+      if (opts.includes(opt)) on += opt;
       else off += opt;
     }
-    return `(?${on}${off ? `-${off}` : ""}:${re.source})`;
+    return `(?${on}${off ? `-${off}` : ""}:${_regExprStr(source)})`;
   }
   if (!_isModifierSyntax()) return `(?:${_lowerOptions(re)})`;
   for (const opt of "ims") {
@@ -199,40 +219,167 @@ function _lowerOptions(re: RegExp): string {
   return out;
 }
 
+/** `char_to_option` (`vendor/ruby/v3.3.11/re.c:298`), by the letter a pattern of each syntax writes. */
+const ONIG_OPTIONS: Record<string, string> = { i: "i", x: "x", m: "m" };
+const JS_OPTIONS: Record<string, string> = { i: "i", s: "m" };
+
+/**
+ * The option groups `rb_reg_str_with_term` (`vendor/ruby/v3.3.11/re.c:582-660`)
+ * reads off the front of a pattern: the source that is left, and MRI's letters
+ * for the options in force over it. A group that does not span the pattern
+ * leaves both as they were.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _regStrWithTerm(
+  source: string,
+  options: string,
+  charToOption: Record<string, string>,
+): [string, string] {
+  let ptr = 0;
+  let opts = new Set(options);
+  while (source.length - ptr >= 4 && source.startsWith("(?", ptr)) {
+    ptr += 2;
+    for (; source[ptr] in charToOption; ptr++) opts.add(charToOption[source[ptr]]);
+    if (source[ptr] === "-") {
+      ptr++;
+      for (; source[ptr] in charToOption; ptr++) opts.delete(charToOption[source[ptr]]);
+    }
+    if (source[ptr] === ")") {
+      ptr++;
+      continue;
+    }
+    if (source[ptr] === ":" && source.endsWith(")")) {
+      const body = source.slice(ptr + 1, -1);
+      try {
+        new RegExp(charToOption === ONIG_OPTIONS ? _jsOptionGroups(body) : body);
+        return [body, [...opts].join("")];
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+    }
+    ptr = 0;
+    opts = new Set(options);
+    break;
+  }
+  return [source.slice(ptr), [...opts].join("")];
+}
+
+/**
+ * `rb_reg_expr_str` (`vendor/ruby/v3.3.11/re.c:367`) with the `/` that ends a
+ * literal: it is escaped, and a control character that is not a space is `\xHH`.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _regExprStr(source: string): string {
+  return source.replace(
+    // eslint-disable-next-line no-control-regex
+    /\\[^]|[\0-\x08\x0e-\x1f\x7f/]/g,
+    (c) => {
+      if (c.length > 1) return c;
+      if (c === "/") return "\\/";
+      return _hex(c.charCodeAt(0));
+    },
+  );
+}
+
+function _hex(c: number): string {
+  return `\\x${c.toString(16).toUpperCase().padStart(2, "0")}`;
+}
+
+const OPTION_GROUP = /\\[^]|\[(?:\\[^]|[^\]\\])*\]|\(\?([mix-]*)([^]?)/g;
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _jsOptionGroups(source: string): string {
+  return source.replace(OPTION_GROUP, (group: string, letters?: string, end?: string) => {
+    if (!letters || end !== ":") return group;
+    const opts = new Map<string, boolean>();
+    let neg = false;
+    for (const letter of letters) {
+      if (letter === "-") neg = true;
+      else opts.set(letter, !neg);
+    }
+    if (opts.get("x")) return group;
+    opts.delete("x");
+    const spelled = (on: boolean): string =>
+      [...opts].map(([opt, set]) => (set === on ? (opt === "m" ? "s" : opt) : "")).join("");
+    const off = spelled(false);
+    return `(?${spelled(true)}${off && `-${off}`}:`;
+  });
+}
+
+const rregexpSrcStr = new WeakMap<RegExp, string>();
+
+const ONIG_ERRORS: [RegExp, string][] = [
+  [/Unterminated group/, "end pattern with unmatched parenthesis"],
+  [/Unmatched '\)'/, "unmatched close parenthesis"],
+  [/Unterminated character class/, "premature end of char-class"],
+  [/Range out of order in character class/, "empty range in char class"],
+  [/Nothing to repeat/, "target of repeat operator is not specified"],
+  [/\\ at end of pattern/, "too short escape sequence"],
+];
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _onigErrorCodeToStr(source: string, error: SyntaxError): string {
+  for (const [group, letters, end] of source.matchAll(OPTION_GROUP)) {
+    if (letters === undefined || (letters === "" && /[:=!>#~<('&@RP]/.test(end))) continue;
+    if (end === "") return "end pattern in group";
+    if (!/[:)]/.test(end) && group !== "") return "undefined group option";
+  }
+  let { message } = error;
+  try {
+    new RegExp(source.replace(OPTION_GROUP, (g, _on, end) => (end === ":" ? "(?:" : g)));
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    ({ message } = e);
+  }
+  const known = ONIG_ERRORS.find(([reason]) => reason.test(message));
+  return known ? known[1] : message.slice(message.lastIndexOf(": ") + 2).toLowerCase();
+}
+
 /**
  * `Regexp.new(string)` (`rb_reg_init_str`, `vendor/ruby/v3.3.11/re.c:3360`) for
  * a pattern in MRI's syntax. MRI keeps a `(?on-off:…)` wrapper in the source
  * and folds it into the options again in `rb_reg_str_with_term`
  * (`vendor/ruby/v3.3.11/re.c:582-640`); a JS pattern cannot hold MRI's option
- * letters, so that fold is made here: a pattern that is wholly one such group
- * becomes the group's body under the JS flags its options name. Anything else
- * is compiled as it stands, so an MRI-only construct (`(?x:…)`) is a
- * `SyntaxError`.
+ * letters, so that fold is made here ({@link _regStrWithTerm}): a pattern that
+ * is wholly one such group becomes the group's body under the JS flags its
+ * options name, and a group inside it is respelled with JS's modifiers. The
+ * source MRI kept is what {@link rbRegToS} writes back under `"onig"`. Onigmo's
+ * grammar is not JS's, so an MRI-only construct (`(?x:…)`, `(?>…)`, `[a[b]]`)
+ * is a `RegexpError`, as a pattern MRI refuses is.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
 export function rbRegInitStr(s: string | Uint8Array): RegExp {
+  const str = s;
   s = stringValue(s);
-  const m = /^\(\?([mi]*)(?:-[mix]*)?:/.exec(s);
-  if (m && s.endsWith(")")) {
-    let depth = 1;
-    let inClass = false;
-    let i = m[0].length;
-    for (; i < s.length && depth > 0; i++) {
-      const c = s[i];
-      if (c === "\\") i++;
-      else if (inClass) inClass = c !== "]";
-      else if (c === "[") inClass = true;
-      else if (c === "(") depth++;
-      else if (c === ")") depth--;
-    }
-    if (depth === 0 && i === s.length) {
-      const flags = (m[1].includes("i") ? "i" : "") + (m[1].includes("m") ? "s" : "");
-      return new RegExp(s.slice(m[0].length, -1), flags);
-    }
+  let [source, options] = _regStrWithTerm(s, "", ONIG_OPTIONS);
+  if (options.includes("x")) [source, options] = [s, ""];
+  try {
+    const re = new RegExp(
+      _jsOptionGroups(source),
+      (options.includes("i") ? "i" : "") + (options.includes("m") ? "s" : ""),
+    );
+    if (re.source !== s) rregexpSrcStr.set(re, s);
+    return re;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    const desc =
+      str instanceof Uint8Array
+        ? Array.from(str, (c) => (c < 0x80 ? String.fromCharCode(c) : _hex(c))).join("")
+        : str;
+    throw new RegexpError(`${_onigErrorCodeToStr(s, error)}: /${_regExprStr(desc)}/`);
   }
-  return new RegExp(s);
 }
 
 /**

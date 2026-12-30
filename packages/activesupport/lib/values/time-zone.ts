@@ -24,13 +24,14 @@ import { equals as cmpEquals } from "@blazetrails/ruby-compat/comparable";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
-import { rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
+import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbCNumeric, rbInspect, rbModName, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { Rational } from "@blazetrails/ruby-compat/rational";
 import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import type { DateParts } from "@blazetrails/date";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { utcToLocalReturnsUtcOffsetTimes } from "../core-ext/date-and-time/compatibility.js";
-import { rbPlus } from "@blazetrails/ruby-compat/numeric";
+import { rbPlus, toF } from "@blazetrails/ruby-compat/numeric";
 
 const MAPPING: Record<string, string> = {
   "International Date Line West": "Etc/GMT+12",
@@ -196,21 +197,6 @@ let creating = false;
 const countryZonesMemo = new Map<string, TimeZone[]>();
 let zonesMapMemo: Record<string, TimeZone> | null = null;
 
-function inspect(value: unknown): string {
-  if (value === null || value === undefined) return "nil";
-  if (typeof value === "string") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(inspect).join(", ")}]`;
-  if (typeof value === "object") {
-    const proto = Object.getPrototypeOf(value) as object | null;
-    if (proto !== Object.prototype && proto !== null) {
-      return `#<${(value.constructor as { name?: string } | undefined)?.name ?? "Object"}>`;
-    }
-    const pairs = Object.entries(value).map(([k, v]) => `${inspect(k)}=>${inspect(v)}`);
-    return `{${pairs.join(", ")}}`;
-  }
-  return String(value);
-}
-
 export class TimeZone {
   declare readonly name: string;
   declare readonly tzinfo: Timezone;
@@ -244,7 +230,9 @@ export class TimeZone {
       if (cached) return cached;
       let tz: TimeZone;
       try {
-        tz = TimeZone.create(name);
+        tz = TimeZone.create(
+          arg instanceof Uint8Array && arg.some((byte) => byte > 0x7f) ? (arg as never) : name,
+        );
       } catch (error) {
         if (!(error instanceof InvalidTimezoneIdentifier)) throw error;
         return null;
@@ -260,12 +248,12 @@ export class TimeZone {
       }
       return tz;
     }
-    if (typeof arg === "number" || arg instanceof Duration) {
-      let seconds = arg instanceof Duration ? arg.inSeconds() : arg;
+    if (rbObjIsKindOf(arg, rbCNumeric) || arg instanceof Duration) {
+      let seconds = arg instanceof Duration ? arg.inSeconds() : Number(toF(arg));
       if (Math.abs(seconds) <= 13) seconds *= 3600;
       return TimeZone.all().find((z) => z.utcOffset === Math.trunc(seconds)) ?? null;
     }
-    throw new ArgumentError(`invalid argument to TimeZone[]: ${inspect(arg)}`);
+    throw new ArgumentError(`invalid argument to TimeZone[]: ${rbInspect(arg)}`);
   }
 
   static findTzinfo(name: string): Timezone {

@@ -1,10 +1,10 @@
-import type { Pair, Spec } from "./value-spec.js";
+import type { Pair, Spec, StreamOp } from "./value-spec.js";
 
 export const MAX_CHECKS = 2000;
 
 const NIL: Spec = { t: "nil" };
 
-const ENVELOPES = new Set(["entry", "message", "packed"]);
+const ENVELOPES = new Set(["entry", "message", "packed", "stream"]);
 
 function* without<T>(items: T[]): Generator<T[]> {
   if (items.length > 2) {
@@ -92,6 +92,10 @@ function* specFields<S extends Spec>(
   }
 }
 
+function* shorterFeed([op, bytes]: StreamOp): Generator<StreamOp> {
+  if (op === "feed") for (const shorter of shorterHex(bytes)) yield [op, shorter];
+}
+
 export function* candidates(spec: Spec): Generator<Spec> {
   if (spec.t === "nil") return;
   if (!ENVELOPES.has(spec.t)) yield NIL;
@@ -174,6 +178,12 @@ export function* candidates(spec: Spec): Generator<Spec> {
       break;
     case "entry":
       yield* specFields(spec, ["v", "expiresAt", "version"]);
+      break;
+    case "stream":
+      for (const opts of without(spec.opts)) yield { ...spec, opts };
+      for (const ops of without(spec.ops)) yield { ...spec, ops };
+      if (spec.io) for (const io of without(spec.io)) yield { ...spec, io };
+      for (const ops of eachOf(spec.ops, shorterFeed)) yield { ...spec, ops };
       break;
     case "message":
       for (const h of without(spec.h)) yield { ...spec, h };

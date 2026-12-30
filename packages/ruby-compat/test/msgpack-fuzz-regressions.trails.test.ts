@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import { pack, zip } from "../lib/array.js";
+import { BigDecimal } from "../lib/big-decimal.js";
+import { Complex, complex } from "../lib/complex.js";
+import { Hash } from "../lib/hash.js";
+import { IPAddr } from "../lib/ipaddr.js";
+import { NoMethodError } from "../lib/no-method-error.js";
+import { rbDbl2num, rbNumZeroP, rbPlus, toF } from "../lib/numeric.js";
+import { rbMethodCheck, rbModName } from "../lib/object.js";
+import { Pathname } from "../lib/pathname.js";
+import { Range } from "../lib/range.js";
+import { Rational, rational } from "../lib/rational.js";
+import { rbEql, rbEqual } from "../lib/rb-equal.js";
+import { rbHash } from "../lib/rb-hash.js";
+import { Set as RbSet } from "../lib/set.js";
+import { rbStrDump } from "../lib/string/convert.js";
+import { stringSuperclass } from "../lib/string/method-table.js";
+import { constGet } from "../lib/variable.js";
+import { URI } from "../lib/uri/common.js";
+
+class Name extends stringSuperclass("eql", "hash") {}
+
+describe("msgpack fuzz regressions", () => {
+  it("finds a Rational, Complex or Pathname key by eql?", () => {
+    const keys: [unknown, unknown][] = [
+      [new Rational(1, 2), new Rational(1, 2)],
+      [new Complex(1, 2), new Complex(1, 2)],
+      [new Pathname("a/b"), new Pathname("a/b")],
+    ];
+    for (const [stored, equal] of keys) {
+      expect(rbEql(stored, equal)).toBe(true);
+      expect(rbHash(stored)).toBe(rbHash(equal));
+      const hash = new Hash<unknown, number>();
+      hash.set(stored, 1).set(equal, 2);
+      expect(hash.size).toBe(1);
+      expect(hash.get(equal)).toBe(2);
+    }
+    expect(rbEql(new Complex(1, 2), new Complex(rbDbl2num(1), 2))).toBe(false);
+    expect(rbEql(new Pathname("a"), new Pathname("a/"))).toBe(false);
+  });
+
+  it("finds a String key by a String subclass instance, in either order", () => {
+    expect(rbEqual("a", new Name("a"))).toBe(true);
+    expect(rbEqual(new Name("a"), "a")).toBe(true);
+    const first = new Hash<unknown, number>();
+    first.set("a", 1).set(new Name("a"), 2);
+    expect([...first]).toEqual([["a", 2]]);
+    const second = new Hash<unknown, number>();
+    second.set(new Name("a"), 1).set("a", 2);
+    expect(second.size).toBe(1);
+    expect(second.get("a")).toBe(2);
+  });
+
+  it("Range.new raises for ends that do not compare", () => {
+    expect(() => new Range<unknown>(1, "a")).toThrow("bad value for range");
+    expect(() => new Range<unknown>([], 1)).toThrow("bad value for range");
+    expect(new Range<unknown>(null, null).excludeEnd).toBe(false);
+  });
+
+  it("Range.new reads exclude_end by Ruby truthiness", () => {
+    expect(new Range(1, 2, 0 as never).excludeEnd).toBe(true);
+    expect(new Range(1, 2, null as never).excludeEnd).toBe(false);
+  });
+
+  it("Rational#<=> answers nil for what is not a number", () => {
+    expect(new Rational(1, 2).cmp("a")).toBeNull();
+    expect(new Rational(1, 2).cmp(toF(1))).toBe(-1);
+  });
+
+  it("Rational() names what it cannot convert", () => {
+    expect(() => rational(null as never, 1)).toThrow("can't convert nil into Rational");
+    expect(() => rational(true as never)).toThrow("can't convert true into Rational");
+    expect(() => rational(true as never, 1)).toThrow("not an integer");
+    expect(() => rational("::", 1)).toThrow('invalid value for convert(): "::"');
+    expect(() => rational(Uint8Array.of(0xd4) as never, 1)).toThrow(
+      'invalid value for convert(): "\\xD4"',
+    );
+  });
+
+  it("Complex() reads a String and refuses what is not real", () => {
+    expect(complex("1+2i").equals(new Complex(1, 2))).toBe(true);
+    expect(() => complex("a")).toThrow('invalid value for convert(): "a"');
+    expect(() => complex(null)).toThrow("can't convert nil into Complex");
+    expect(() => complex([], 1)).toThrow("not a real");
+  });
+
+  it("Set.new refuses a String", () => {
+    expect(() => new RbSet("ab" as never)).toThrow("value must be enumerable");
+    expect(() => new RbSet(Uint8Array.of(1))).toThrow("value must be enumerable");
+    expect(new RbSet({ a: 1 } as never).size).toBe(1);
+    expect(new RbSet(["a", "b"]).size).toBe(2);
+  });
+
+  it("BigDecimal._load refuses a null byte", () => {
+    expect(() => BigDecimal._load("18:0.1e1\0")).toThrow("string contains null byte");
+  });
+
+  it("Complex#<=> orders two Complexes on the real axis", () => {
+    expect(new Complex(1, 0).cmp(new Complex(3, 0))).toBe(-1);
+    expect(new Complex(3, 0).cmp(1)).toBe(1);
+    expect(new Complex(1, 2).cmp(1)).toBeNull();
+    expect(new Complex(1, 0).cmp(new Complex(1, 2))).toBeNull();
+    expect(new Complex(1, 0).cmp("a")).toBeNull();
+  });
+
+  it("BigDecimal() refuses a point with no digit after it", () => {
+    for (const str of ["0.", "1. ", "1.e2"]) {
+      expect(() => new BigDecimal(str), str).toThrow("invalid value for BigDecimal()");
+    }
+  });
+
+  it("BigDecimal() reads an underscore between digits, or after an Integer's last", () => {
+    for (const [str, expected] of [
+      ["1_0", "0.1e2"],
+      ["1.5_5", "0.155e1"],
+      ["1e1_0", "0.1e11"],
+      ["-1_", "-0.1e1"],
+    ]) {
+      expect(String(new BigDecimal(str)), str).toBe(expected);
+    }
+    for (const str of ["1__0", "_1", "1_.5", "1._5", "1.5_", "1e1_"]) {
+      expect(() => new BigDecimal(str), str).toThrow("invalid value for BigDecimal()");
+    }
+  });
+
+  it("Complex#quo and Rational() divide a Complex", () => {
+    const cases: [unknown, string][] = [
+      [new Complex(1, 2).quo(3), "1/3+2/3i"],
+      [new Complex(4, 2).quo(2), "2+1i"],
+      [new Complex(1, 2).quo(new Complex(3, 4)), "11/25+2/25i"],
+      [new Complex(1, 2).quo(new Complex(4, 3)), "2/5+1/5i"],
+      [rational(new Complex(1, 2), 3), "1/3+2/3i"],
+      [rational(1, new Complex(1, 2)), "1/5-2/5i"],
+    ];
+    for (const [value, expected] of cases) expect((value as Complex).toS()).toBe(expected);
+    expect(() => new Complex(1, 2).quo(0)).toThrow("divided by 0");
+    expect(() => rational(new Complex(1, 2))).toThrow("can't convert 1+2i into Rational");
+    expect(rational(new Complex(3, 0), 2)).toEqual(new Rational(3, 2));
+  });
+
+  it("URI.parse reads an empty userinfo as no user", () => {
+    const uri = URI.parse("http://@example.com/");
+    expect(uri.user).toBeNull();
+    expect(uri.toString()).toBe("http://example.com/");
+  });
+
+  it("URI.parse quotes the bytes of a binary String", () => {
+    expect(() => URI.parse(Uint8Array.of(0xc3, 0xa9))).toThrow(
+      'URI must be ascii only "\\xC3\\xA9"',
+    );
+    expect(rbStrDump(Uint8Array.of(0xc3, 0xa9))).toBe('"\\xC3\\xA9"');
+    expect(rbStrDump("\u00e9")).toBe('"\\u00E9"');
+  });
+
+  it("const_get refuses a name that is not a String", () => {
+    expect(() => constGet(Object, [] as never)).toThrow(
+      "no implicit conversion of Array into String",
+    );
+    expect(() => constGet(Object, null as never)).toThrow(
+      "no implicit conversion of nil into String",
+    );
+  });
+
+  it("names IPAddr's error classes by path", () => {
+    expect(rbModName(IPAddr.Error)).toBe("IPAddr::Error");
+    expect(rbModName(IPAddr.InvalidAddressError)).toBe("IPAddr::InvalidAddressError");
+    expect(rbModName(IPAddr.AddressFamilyError)).toBe("IPAddr::AddressFamilyError");
+    expect(rbModName(IPAddr.InvalidPrefixError)).toBe("IPAddr::InvalidPrefixError");
+  });
+
+  it("packs a whole Float as a Float", () => {
+    expect(pack([toF(1)], "E")).toEqual(pack([1], "E"));
+  });
+
+  it("zips the pairs of a Hash", () => {
+    expect(zip(["a", "b"], {})).toEqual([
+      ["a", null],
+      ["b", null],
+    ]);
+    expect(zip(["a"], { k: 1 })).toEqual([["a", ["k", 1]]]);
+  });
+
+  it("rbPlus adds a binary String as one", () => {
+    expect(rbPlus(Uint8Array.of(1), "a")).toEqual(Uint8Array.of(1, 0x61));
+    expect(() => rbPlus(Uint8Array.of(1), new Rational(1, 2))).toThrow(
+      "no implicit conversion of Rational into String",
+    );
+  });
+
+  it("rbMethodCheck answers a receiver with the method and raises for one without", () => {
+    const receiver = { read: () => 1 };
+    expect(rbMethodCheck(receiver, "read").read()).toBe(1);
+    expect(() => rbMethodCheck(null, "read")).toThrow(NoMethodError);
+    expect(() => rbMethodCheck(null, "read")).toThrow("undefined method 'read' for nil");
+    expect(() => rbMethodCheck("", "read")).toThrow(
+      "undefined method 'read' for an instance of String",
+    );
+  });
+
+  it("rbNumZeroP asks the receiver's own zero?", () => {
+    expect([0, 0n, toF(0), -0, new Rational(0, 1)].map(rbNumZeroP)).toEqual(Array(5).fill(true));
+    expect([1, 1n, toF(1), NaN, new Rational(1, 2)].map(rbNumZeroP)).toEqual(Array(5).fill(false));
+    expect(() => rbNumZeroP("0")).toThrow("undefined method 'zero?' for an instance of String");
+  });
+});

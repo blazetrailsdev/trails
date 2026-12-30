@@ -1,3 +1,4 @@
+import { RegexpError } from "../lib/regexp.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toS } from "../lib/object.js";
 import { rbEqual } from "../lib/rb-equal.js";
@@ -154,14 +155,50 @@ describe("Regexp MRI option spelling (trails)", () => {
     }
     for (const pattern of ["(?m:a)(b)", "(?i:a)|(?i:b)", "(?i:a)(?-i:b)", "(?i:a)[)]"]) {
       const loaded = rbRegInitStr(pattern);
-      expect([loaded.source, loaded.flags]).toEqual([pattern, ""]);
+      expect(rbRegToS(loaded, "onig")).toBe(`(?-mix:${pattern})`);
+      expect(loaded.flags).toBe("");
     }
     const classed = rbRegInitStr("(?i-mx:[)(]\\))");
     expect([classed.source, classed.flags]).toEqual(["[)(]\\)", "i"]);
     const bare = rbRegInitStr("(?-mix:a)");
     expect([bare.source, bare.flags]).toEqual(["a", ""]);
     expect(rbRegInitStr("a+").source).toBe("a+");
-    expect(() => rbRegInitStr("(?x: a )")).toThrow(SyntaxError);
+    expect(() => rbRegInitStr("(?x: a )")).toThrow(RegexpError);
+    expect(() => rbRegInitStr("(a")).toThrow(RegexpError);
+  });
+
+  it("to_s merges an option group that spans the pattern", () => {
+    expect(rbRegToS(new RegExp("(?:a)"), "onig")).toBe("(?-mix:a)");
+    expect(rbRegToS(new RegExp("(?:a)(?:b)"), "onig")).toBe("(?-mix:(?:a)(?:b))");
+    expect(rbRegToS(new RegExp("(?-i:a)", "i"), "onig")).toBe("(?-mix:a)");
+    expect(rbRegToS(new RegExp("(?s:a)", "i"), "onig")).toBe("(?mi-x:a)");
+    expect(rbRegToS(new RegExp(""), "onig")).toBe("(?-mix:)");
+    for (const pattern of ["(?i-mx:abc)", "(?-mix:(?:a))", "(?-mix:(?:a)(?:b))", "(?-mix:)"]) {
+      expect(rbRegToS(rbRegInitStr(pattern), "onig")).toBe(pattern);
+    }
+  });
+
+  it("Regexp.new reads MRI's option letters in a group inside the pattern", () => {
+    const pattern = "(?mi-x:.)(?i--x:a)[(?m:]";
+    const re = rbRegInitStr(pattern);
+    expect(re.test("\nA(")).toBe(true);
+    expect(re.test("\nAb")).toBe(false);
+    expect(rbRegToS(re, "onig")).toBe(`(?-mix:${pattern})`);
+  });
+
+  it("Regexp.new names Onigmo's reason and the pattern in its error", () => {
+    const cases: [string, string][] = [
+      ["(a", "end pattern with unmatched parenthesis: /(a/"],
+      ["a)", "unmatched close parenthesis: /a)/"],
+      ["[a", "premature end of char-class: /[a/"],
+      ["(?-mix:[b-a])", "empty range in char class: /(?-mix:[b-a])/"],
+      ["?/", "target of repeat operator is not specified: /?\\//"],
+      ["(?k:a)", "undefined group option: /(?k:a)/"],
+      ["(?m-i", "end pattern in group: /(?m-i/"],
+    ];
+    for (const [pattern, message] of cases) {
+      expect(() => rbRegInitStr(pattern), pattern).toThrow(new RegexpError(message));
+    }
   });
 });
 

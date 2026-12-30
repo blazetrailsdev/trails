@@ -121,6 +121,7 @@ export {
   rbSingletonClass,
   rbSetClassPathString,
   rbFSend,
+  rbMethodCheck,
   rbCheckFuncall,
   toS,
   toSym,
@@ -402,6 +403,7 @@ export {
   numericModulo,
   numericMul,
   numericPlus,
+  rbNumZeroP,
   numericPow,
   rbBigNorm,
   rbDbl2num,
@@ -463,7 +465,14 @@ export {
   rbObjMethods,
   rbProcLocation,
 } from "./method.js";
-export { rbRegInitStr, rbRegMatchP, rbRegSUnion, rbRegToS, regexpEscape } from "./regexp.js";
+export {
+  RegexpError,
+  rbRegInitStr,
+  rbRegMatchP,
+  rbRegSUnion,
+  rbRegToS,
+  regexpEscape,
+} from "./regexp.js";
 export { Pathname } from "./pathname.js";
 export { Range } from "./range.js";
 export { Rational, ZeroDivisionError, rational } from "./rational.js";

@@ -449,7 +449,7 @@ export function pack(
       const littleP = "eE".includes(type) ? true : "gG".includes(type) ? false : !BIGENDIAN_P;
       while (len-- > 0) {
         const from = nextfrom();
-        if (typeof from !== "number" && typeof from !== "bigint") {
+        if (typeof from !== "number" && typeof from !== "bigint" && !(from instanceof Number)) {
           throw new TypeError(`can't convert ${rbBuiltinClassName(from)} into Float`);
         }
         const d = Number(from);
@@ -1629,6 +1629,7 @@ export function zip<T>(ary: readonly T[], ...others: unknown[]): [T, ...unknown[
   const items = others.map((other) => {
     const result = rbCheckArrayType(other);
     if (result !== null) return result;
+    if (isPlainHash(other)) return Object.entries(other);
     if (n !== 0 && !rbObjRespondTo(other, "each"))
       throw new TypeError(`wrong argument type ${rbObjClassname(other)} (must respond to :each)`);
     return enumTake(other as Iterable<unknown>, n) as unknown[];

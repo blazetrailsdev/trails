@@ -34,7 +34,7 @@ function errorText(error: RigError | undefined): string | undefined {
   return error && `${error.phase}: ${error.class}: ${error.message}`;
 }
 
-const UNDEFINED_METHOD = /undefined method [`'](\w+)([?!]?)'/g;
+const UNDEFINED_METHOD = /undefined method [`'](\w+|[^\w'`]+)([?!]?)'/g;
 
 function translated(text: string | undefined): string | undefined {
   return text?.replace(UNDEFINED_METHOD, (_match, name: string, suffix: string) => {
@@ -45,9 +45,7 @@ function translated(text: string | undefined): string | undefined {
 
 function sameError(gem: RigError | undefined, trails: RigError | undefined): boolean {
   if (!gem || !trails) return gem === trails;
-  const name = trails.class.includes("::") ? gem.class : gem.class.split("::").at(-1)!;
-  const message = gem.message === gem.class ? name : gem.message;
-  return translated(errorText({ ...gem, class: name, message })) === translated(errorText(trails));
+  return translated(errorText(gem)) === translated(errorText(trails));
 }
 
 function sameText(gem: string | undefined, trails: string | undefined): boolean {
@@ -76,7 +74,10 @@ export function compare(gem: Result, trails: Result): Divergence | null {
       trails: errorText(trails.error) ?? trails.loaded ?? trails.bytes,
     };
   }
-  if (!sameText(gem.loaded, trails.loaded)) {
+  if (
+    !sameText(gem.loaded, trails.loaded) &&
+    translated(gem.loaded) !== translated(trails.loaded)
+  ) {
     return { kind: "load", bytes: false, gem: gem.loaded, trails: trails.loaded };
   }
   if (!samePayload(gem.repacked ?? gem.bytes, trails.repacked ?? gem.bytes)) {

@@ -31,7 +31,7 @@ describe("ActiveRecord::Encryption::Aes256GcmTest", () => {
     const cipher = new Cipher(key);
     const m1 = cipher.encrypt("hello");
     const m2 = cipher.encrypt("hello");
-    expect(m1.headers.get("iv")).not.toEqual(m2.headers.get("iv"));
+    expect(m1.headers.get(Symbol.for("iv"))).not.toEqual(m2.headers.get(Symbol.for("iv")));
   });
 
   it("in deterministic mode, it generates the same ciphertext for the same inputs", () => {
@@ -48,11 +48,11 @@ describe("ActiveRecord::Encryption::Aes256GcmTest", () => {
   it("it generates different ivs for different ciphertexts", () => {
     const key = generateKey();
     const cipher = new Cipher(key, { deterministic: true });
-    expect(cipher.encrypt("Some text").headers.get("iv")).toEqual(
-      cipher.encrypt("Some text").headers.get("iv"),
+    expect(cipher.encrypt("Some text").headers.get(Symbol.for("iv"))).toEqual(
+      cipher.encrypt("Some text").headers.get(Symbol.for("iv")),
     );
-    expect(cipher.encrypt("Some text").headers.get("iv")).not.toEqual(
-      cipher.encrypt("Some other text").headers.get("iv"),
+    expect(cipher.encrypt("Some text").headers.get(Symbol.for("iv"))).not.toEqual(
+      cipher.encrypt("Some other text").headers.get(Symbol.for("iv")),
     );
   });
 

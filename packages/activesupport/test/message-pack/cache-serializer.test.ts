@@ -1,3 +1,4 @@
+import { Set as RbSet } from "@blazetrails/ruby-compat/set";
 import { describe, it, expect, beforeAll } from "vitest";
 import { MessagePack, UnserializableObjectError } from "../../lib/message-pack.js";
 import { constSet } from "@blazetrails/ruby-compat/include";
@@ -151,7 +152,7 @@ describe("MessagePackCacheSerializerTest", () => {
   });
 
   it("roundtrips Set", () => {
-    assertRoundtrip(new Set([null, true, 2, "three"]));
+    assertRoundtrip(new RbSet([null, true, 2, "three"]));
   });
 
   it("roundtrips DateTime", () => {

@@ -33,6 +33,7 @@ import { Kernel, rbModAncestors } from "./include.js";
 import { NameError } from "./name-error.js";
 import { type ConstantTable, TopLevel, classpaths, rbModName, rbModToS } from "./object.js";
 import { rbConstTableGet } from "./classpath.js";
+import { stringValue } from "./string/support.js";
 import { TypeError } from "./type-error.js";
 
 const tbl = TopLevel as Record<string, unknown>;
@@ -372,6 +373,7 @@ export function constGet<K extends keyof ConstantTable & string>(
 export function constGet(mod: object, name: string, recur?: boolean): unknown;
 /** @noRailsEquivalent PERMANENT — `rb_mod_const_get` (`vendor/ruby/v3.3.11/object.c:2423`). */
 export function constGet(mod: object, name: string, recur = true): unknown {
+  if (typeof name !== "string") name = stringValue(name);
   const qualified = name.startsWith("::");
   const cpath = qualified ? name.slice(2) : name;
   let parts = _constPaths.get(cpath);

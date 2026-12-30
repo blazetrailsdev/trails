@@ -7,6 +7,7 @@ import { getFs } from "./fs-adapter.js";
 import { rbBlockGivenP } from "./hash.js";
 import { IO } from "./io.js";
 import { rbInspect, rbObjClassname } from "./object.js";
+import { rbHash } from "./rb-hash.js";
 import { stringValue } from "./string/support.js";
 
 const SEPARATOR_PAT = /\//;
@@ -29,6 +30,16 @@ export class Pathname {
   equals(other: unknown): boolean {
     if (!(other instanceof Pathname)) return false;
     return this._path === other._path;
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:1516` `eql?`, which is `path_eq` */
+  eql(other: unknown): boolean {
+    return this.equals(other);
+  }
+
+  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:200` `path_hash` */
+  hash(): number {
+    return rbHash(this._path);
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:215` `path_to_s`, aliased `to_path` */

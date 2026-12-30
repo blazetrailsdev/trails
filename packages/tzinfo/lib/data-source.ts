@@ -5,6 +5,8 @@ import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-er
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { TopLevel, rbModName } from "@blazetrails/ruby-compat/object";
 import { rbAryBsearch } from "@blazetrails/ruby-compat/array";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { rbRequireLoaded } from "@blazetrails/ruby-compat/load";
 import { InvalidCountryCode } from "./country.js";
 import type { CountryInfo } from "./data-sources/country-info.js";
@@ -137,20 +139,22 @@ export class DataSource {
 
   /** @internal */
   protected validateTimezoneIdentifier(identifier: unknown): string {
-    if (typeof identifier !== "string") {
+    if (typeof identifier !== "string" && !(identifier instanceof Uint8Array)) {
       throw new InvalidTimezoneIdentifier(
         `Invalid identifier: ${identifier == null ? "nil" : String(identifier)}`,
       );
     }
 
     const validIdentifier = this.tryWithEncoding(
-      identifier,
+      stringValue(identifier),
       this.timezoneIdentifierEncoding(),
       (id) => this.findTimezoneIdentifier(id),
     );
     if (validIdentifier) return validIdentifier;
 
-    throw new InvalidTimezoneIdentifier(`Invalid identifier: ${identifier}`);
+    throw new InvalidTimezoneIdentifier(
+      `Invalid identifier: ${encode(identifier, Encoding.UTF_8)}`,
+    );
   }
 
   /** @internal */

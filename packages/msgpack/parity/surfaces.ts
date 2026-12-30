@@ -6,8 +6,8 @@ import { DefaultFactory, Factory, Time as MessagePackTime, Timestamp } from "@bl
 import { Zlib } from "@blazetrails/ruby-compat/zlib";
 import { rbModName } from "@blazetrails/ruby-compat/object";
 import { Time } from "@blazetrails/date";
-import { build, canonicalize, seatMessage, type MessageClass } from "./build.js";
-import { type Case, type Spec, type Surface } from "./value-spec.js";
+import { build, canonicalize, describe, isHash, seatMessage, type MessageClass } from "./build.js";
+import { type Case, type Spec, type StreamSpec, type Surface } from "./value-spec.js";
 
 export interface RigError {
   phase: string;
@@ -56,6 +56,62 @@ function timestampFactory(): Factory {
 const timestamps = factoryPort(timestampFactory());
 
 const coder = new Coder(SerializerWithFallback.get("message_pack") as never, Zlib);
+
+const STREAM_FACTORIES: Record<StreamSpec["factory"], Factory> = {
+  native: DefaultFactory,
+  timestamp: timestampFactory(),
+  extensions: extensionsFactory(),
+  error: extensionsFactory((f) => Extensions.installUnregisteredTypeError(f)),
+  fallback: extensionsFactory((f) => Extensions.installUnregisteredTypeFallback(f)),
+};
+
+class ChunkIO {
+  readonly #chunks: Uint8Array[];
+
+  constructor(chunks: string[]) {
+    this.#chunks = chunks.map((chunk) => Uint8Array.from(Buffer.from(chunk, "hex")));
+  }
+
+  read(length: number): Uint8Array | null {
+    const chunk = this.#chunks.shift();
+    if (chunk === undefined) return null;
+    if (chunk.length > length) this.#chunks.unshift(chunk.slice(length));
+    return chunk.slice(0, length);
+  }
+}
+
+const camelize = (name: string): string =>
+  name.replace(/_(\w)/g, (_match, letter: string) => letter.toUpperCase());
+
+function stream({ factory, opts, io, ops }: StreamSpec): unknown[] {
+  const options = Object.fromEntries(opts.map((name) => [camelize(name), true]));
+  const unpacker = io
+    ? STREAM_FACTORIES[factory].unpacker(new ChunkIO(io), options)
+    : STREAM_FACTORIES[factory].unpacker(options);
+  return ops.map(([op, bytes]) => {
+    const each: unknown[] = [];
+    try {
+      let value: unknown = null;
+      if (op === "feed") unpacker.feed(Uint8Array.from(Buffer.from(bytes, "hex")));
+      else if (op === "each") unpacker.each((object: unknown) => void each.push(describe(object)));
+      else if (op === "reset") unpacker.reset();
+      else value = (unpacker as unknown as Record<string, () => unknown>)[camelize(op)]();
+      const frozen = opts.includes("freeze") && (Array.isArray(value) || isHash(value));
+      return ["ok", describe(value), ...each, ...(frozen ? [String(Object.isFrozen(value))] : [])];
+    } catch (e) {
+      const raised = rigError(op, e);
+      return ["raise", raised.class, raised.message, ...each];
+    }
+  });
+}
+
+function rigError(phase: string, e: unknown): RigError {
+  return {
+    phase,
+    class: e instanceof Error ? String(rbModName(e.constructor)) : typeof e,
+    message: e instanceof Error ? e.message : String(e),
+  };
+}
 
 const PORTS: Partial<Record<Surface, Port>> = {
   native: factoryPort(DefaultFactory),
@@ -107,11 +163,7 @@ function attempt<T>(phase: string, fn: () => T): T {
   try {
     return fn();
   } catch (e) {
-    throw new PhaseError({
-      phase,
-      class: e instanceof Error ? String(rbModName(e.constructor)) : typeof e,
-      message: e instanceof Error ? e.message : String(e),
-    });
+    throw new PhaseError(rigError(phase, e));
   }
 }
 
@@ -127,6 +179,7 @@ function capture(result: Result, fn: () => void): void {
 const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString("base64");
 
 export function evaluate({ surface, spec }: Case, gemBytes?: string): Result {
+  if (spec.t === "stream") return { loaded: JSON.stringify(stream(spec)) };
   const port = PORTS[surface];
   if (!port) throw new Error(`no ${surface} surface is seated`);
   const result: Result = {};

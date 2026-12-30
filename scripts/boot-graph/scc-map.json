@@ -1682,6 +1682,10 @@
       "module": "thread.js",
       "scc": 0
     },
+    "rbMethodCheck": {
+      "module": "object.js",
+      "scc": 0
+    },
     "rbMethodName": {
       "module": "symbol.js",
       "scc": null
@@ -1760,6 +1764,10 @@
     },
     "rbNum2Int": {
       "module": "kernel-integer.js",
+      "scc": 0
+    },
+    "rbNumZeroP": {
+      "module": "numeric.js",
       "scc": 0
     },
     "rbObjAsString": {
@@ -2008,6 +2016,10 @@
     },
     "reduce": {
       "module": "enumerable.js",
+      "scc": 0
+    },
+    "RegexpError": {
+      "module": "regexp.js",
       "scc": 0
     },
     "regexpEscape": {

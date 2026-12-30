@@ -1830,6 +1830,26 @@ export function rbFSend(recv: unknown, mid: unknown, ...args: unknown[]): unknow
 }
 
 /**
+ * A method call at a ported call site whose receiver may be of a class without
+ * the method, where `raise_method_missing` (`vendor/ruby/v3.3.11/vm_eval.c:971`)
+ * raises `NoMethodError`. Answers `recv` when it defines `mid`, so the call
+ * site reads `rbMethodCheck(unpacker, "read").read()`.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbMethodCheck<T>(recv: T, mid: string): NonNullable<T> {
+  if (recv != null && typeof (recv as Record<string, unknown>)[mid] === "function") return recv;
+  throw new NoMethodError(
+    `undefined method '${mid}' for ${nameErrMesgReceiver(recv)}`,
+    mid,
+    [],
+    false,
+    { receiver: recv },
+  );
+}
+
+/**
  * `conversion_mismatch` (`vendor/ruby/v3.3.11/object.c:3132`): the `TypeError`
  * a conversion method raises for answering the wrong type.
  *

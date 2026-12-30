@@ -1,3 +1,4 @@
+import { classpaths } from "./classpath.js";
 import { EncodingError } from "./encoding-error.js";
 
 /**
@@ -7,3 +8,8 @@ import { EncodingError } from "./encoding-error.js";
  * @noRailsEquivalent PERMANENT
  */
 export class UndefinedConversionError extends EncodingError {}
+
+classpaths.set(UndefinedConversionError, {
+  path: "Encoding::UndefinedConversionError",
+  permanent: true,
+});

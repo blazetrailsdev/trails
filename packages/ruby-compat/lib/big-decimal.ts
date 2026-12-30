@@ -644,6 +644,7 @@ export class BigDecimal extends rbCNumeric {
    */
   static _load(str: string | Uint8Array): BigDecimal {
     str = stringValue(str);
+    if (str.includes("\0")) throw new ArgumentError("string contains null byte");
     let pch = 0;
     let m = 0;
     while (pch < str.length) {
@@ -1032,7 +1033,9 @@ function parse(value: string | number | bigint, mx = 0): Parsed | null {
   } else if (s.startsWith("+")) {
     s = s.slice(1);
   }
-  const m = s.match(/^(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
+  const m = s
+    .match(/^((?:\d(?:_?\d)*)?)(?:(?:\.(\d(?:_?\d)*))?(?:[eE]([+-]?\d(?:_?\d)*))?|_)$/)
+    ?.map((part: string | undefined) => part?.replaceAll("_", ""));
   if (!m) return null;
   if (m[1] === "" && (m[2] ?? "") === "") return null;
   const intPart = m[1] || "";

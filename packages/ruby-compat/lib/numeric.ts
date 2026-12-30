@@ -8,10 +8,17 @@ import { NilClass } from "./nil-class.js";
 import { NoMethodError } from "./no-method-error.js";
 import { rbModDefineMethod } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric } from "./numeric-class.js";
-import { rbBuiltinClassName, rbInspect, rbObjClassname, toS } from "./object.js";
+import {
+  nameErrMesgReceiver,
+  rbBuiltinClassName,
+  rbInspect,
+  rbObjClassname,
+  toS,
+} from "./object.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { cos, sin } from "./s-sin.js";
 import { StandardError } from "./standard-error.js";
+import { rbStrPlus } from "./string/method-table.js";
 import { TypeError } from "./type-error.js";
 import { strNew } from "./string/bytes.js";
 import { rbStrToF, rbStrToI } from "./string/convert.js";
@@ -678,6 +685,23 @@ function rbBigPow(x: bigint, y: bigint): unknown {
 }
 
 /**
+ * Ruby's `num.zero?` send, dispatched on the receiver's class: `Integer#zero?`
+ * (`vendor/ruby/v3.3.11/numeric.rb:263`), `Float#zero?` (`numeric.rb:349`), else the receiver's own
+ * `isZero` (`num_zero_p`, `vendor/ruby/v3.3.11/numeric.c:828`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbNumZeroP(num: unknown): boolean {
+  if (typeof num === "number" || typeof num === "bigint") return num == 0;
+  if (num instanceof Number) return num.valueOf() === 0;
+  if (typeof (num as { isZero?: unknown } | null)?.isZero === "function") {
+    return (num as { isZero(): boolean }).isZero();
+  }
+  throw new NoMethodError(`undefined method 'zero?' for ${nameErrMesgReceiver(num)}`);
+}
+
+/**
  * `fix_plus` (`vendor/ruby/v3.3.11/numeric.c:3942`), `rb_float_plus` (`numeric.c:1176`),
  * `rb_rational_plus` (`vendor/ruby/v3.3.11/rational.c:724`), else `rb_num_coerce_bin`.
  * @nativeForm none
@@ -815,6 +839,7 @@ function rbNumCoerceBit(x: unknown, y: unknown): unknown {
  */
 export function rbPlus(v: unknown, i: unknown): unknown {
   if (rbIntegerTypeP(v) || rbFloatTypeP(v) || v instanceof Rational) return numericPlus(v, i);
+  if (v instanceof Uint8Array) return rbStrPlus(v, i);
   if (typeof v === "string") {
     if (typeof i !== "string") {
       throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(i)} into String`);

@@ -268,6 +268,7 @@ export interface TopLevelConstants {
   NoMethodError?: typeof import("./no-method-error.js").NoMethodError;
   FrozenError?: typeof import("./frozen-error.js").FrozenError;
   EncodingError?: typeof import("./encoding-error.js").EncodingError;
+  RegexpError?: typeof import("./regexp.js").RegexpError;
   SystemCallError?: typeof import("./errno.js").SystemCallError;
   Errno?: typeof import("./errno.js").Errno;
   ZeroDivisionError?: typeof import("./rational.js").ZeroDivisionError;

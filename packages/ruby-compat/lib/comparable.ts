@@ -98,10 +98,13 @@ export function cmp(a: unknown, b: unknown): number | null {
   if (b instanceof Number) b = b.valueOf();
   if (isComparable(a)) return a.compareTo(b) ?? null;
   if (isCmpSpelling(a)) return a.cmp(b) ?? null;
+  if (
+    rbObjClass(a) === reopened(rbCTime) &&
+    typeof (a as { compare?: unknown }).compare === "function"
+  ) {
+    return (a as { compare(o: unknown): number | null }).compare(b) ?? null;
+  }
   if (rbObjClass(a) === reopened(rbCTime) && rbObjClass(b) === reopened(rbCTime)) {
-    if (typeof (a as { compare?: unknown }).compare === "function") {
-      return (a as { compare(o: unknown): number | null }).compare(b) ?? null;
-    }
     const x = (a as { epochNanoseconds?: bigint }).epochNanoseconds;
     const y = (b as { epochNanoseconds?: bigint }).epochNanoseconds;
     if (x !== undefined && y !== undefined) return x < y ? -1 : x > y ? 1 : 0;

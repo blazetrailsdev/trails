@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Hash, rbFloatTypeP, rbIntegerTypeP } from "@blazetrails/ruby-compat";
-import { ExtensionValue, MessagePack, Unpacker } from "../lib/index.js";
+import { DefaultFactory, ExtensionValue, MessagePack, Unpacker } from "../lib/index.js";
+import { fromMsgpackExt } from "../lib/symbol.js";
 
 describe("MessagePack::Unpacker", () => {
   it("reads a whole float32 and float64 as a Float wherever it is nested", () => {
@@ -37,5 +38,29 @@ describe("MessagePack::Unpacker", () => {
     const unpacker = new Unpacker().feed(Uint8Array.of(1, 2));
     expect([unpacker.each().next().value, unpacker.buffer.size()]).toEqual([1, 1]);
     expect([...unpacker.feedEach(Uint8Array.of(3))]).toEqual([2, 3]);
+  });
+});
+
+describe("Unpacker bytes the parity fuzzer found", () => {
+  const BOM = "\ufeff";
+
+  it("keeps a leading byte order mark in a String, a map key and a Symbol", () => {
+    expect(DefaultFactory.load(Uint8Array.of(0xa4, 0xef, 0xbb, 0xbf, 0x61))).toBe(`${BOM}a`);
+    expect(DefaultFactory.load(Uint8Array.of(0x81, 0xa4, 0xef, 0xbb, 0xbf, 0x61, 0x01))).toEqual({
+      [`${BOM}a`]: 1,
+    });
+    expect(fromMsgpackExt(Uint8Array.of(0xef, 0xbb, 0xbf, 0x61))).toBe(Symbol.for(`${BOM}a`));
+  });
+
+  it("refuses a symbolized key that is not UTF-8", () => {
+    const unpacker = DefaultFactory.unpacker({ symbolizeKeys: true });
+    unpacker.feed(Uint8Array.of(0x81, 0xa1, 0xff, 0x01));
+    expect(() => unpacker.read()).toThrow('invalid symbol in encoding UTF-8 :"\\xFF"');
+  });
+
+  it("counts the extra bytes of the fed String it stopped in", () => {
+    const unpacker = DefaultFactory.unpacker();
+    unpacker.feed(Uint8Array.of(0, 0)).feed(Uint8Array.of(0xff));
+    expect(() => unpacker.fullUnpack()).toThrow("1 extra bytes after the deserialized object");
   });
 });

@@ -87,7 +87,7 @@ export class MessageSerializer implements MessageSerializerLike {
   }
 
   /** @internal */
-  private headersToJson(headers: Properties): Hash<string, unknown> {
+  private headersToJson(headers: Properties): Hash<string | symbol, unknown> {
     return transformValues(headers.toH(), (value) =>
       value instanceof Message ? this.messageToJson(value) : this.encodeIfNeeded(value),
     );

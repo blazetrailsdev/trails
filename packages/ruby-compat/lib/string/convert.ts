@@ -146,13 +146,13 @@ const DUMP_ESCAPES: Record<string, string> = {
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function rbStrDump(str: string): string {
-  const b = bytes(str);
+export function rbStrDump(str: string | Uint8Array): string {
+  const b = str instanceof Uint8Array ? str : bytes(str);
   let out = '"';
   let i = 0;
   while (i < b.length) {
     const c = b[i];
-    const len = c < 0x80 ? 1 : sequenceLength(b, i);
+    const len = c < 0x80 || str instanceof Uint8Array ? 1 : sequenceLength(b, i);
     if (c < 0x80) {
       const ch = String.fromCharCode(c);
       if (ch in DUMP_ESCAPES) out += DUMP_ESCAPES[ch];
@@ -161,7 +161,7 @@ export function rbStrDump(str: string): string {
       else if (c >= 0x20 && c < 0x7f) out += ch;
       else out += `\\x${c.toString(16).toUpperCase().padStart(2, "0")}`;
       i++;
-    } else if (len > 0) {
+    } else if (len > 0 && !(str instanceof Uint8Array)) {
       const cp = strNew(b.slice(i, i + len)).codePointAt(0)!;
       const hex = cp.toString(16).toUpperCase();
       out += cp > 0xffff ? `\\u{${hex}}` : `\\u${hex.padStart(4, "0")}`;
