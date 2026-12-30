@@ -44,8 +44,8 @@ const VIEWS = {
   },
   lexxy: {
     engine: "dist/lexxy/engine.js",
-    template: "action_text/attachables/_remote_video",
-    locals: `{ remoteVideo: { url: "/a.mp4", contentType: "video/mp4", width: 1, height: 2 } }`,
+    template: "action-text/attachables/_remote_video",
+    locals: `{ remote_video: { url: "/a.mp4", contentType: "video/mp4", width: 1, height: 2 } }`,
     text: '<source src="/a.mp4"',
   },
   actionmailbox: {
