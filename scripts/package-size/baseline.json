@@ -110,8 +110,8 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1244986,
-      "reason": "BasicSocket raises a pending connection reset from reads and writes, 513 bytes; the other 12,300 since trails#11938 was on main already (trails#12018)"
+      "value": 1258568,
+      "reason": "BigDecimal#quo, nurat_convert, nucomp_convert, <=> coercion and Regexp.new's errors for the msgpack fuzz finds add 11,131 (trails#12064); the other 2,451 was on main already"
     },
     "unpacked": {
       "value": 6183900,
