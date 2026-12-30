@@ -1694,12 +1694,15 @@ interface RouteSet {
 }
 
 interface Engine {
-  autoloaders: { main: { allExpectedCpaths(): Promise<Record<string, string>> } };
   config: { defaultScope: Record<string, unknown> | null };
   isolated(): boolean;
   root(): unknown;
   paths(): { get(path: string): { existent(): string[] } | undefined };
   routes(): RouteSet;
+}
+
+interface Application extends Engine {
+  autoloaders: { main: { allExpectedCpaths(): Promise<Record<string, string>> } };
 }
 
 interface MountableEngine {
@@ -1727,8 +1730,8 @@ function isEngine(railtie: unknown): railtie is Engine {
   return railtie instanceof TopLevel.Trails!.Engine;
 }
 
-function application(): Engine | undefined {
-  return (TopLevel.Trails?.application ?? undefined) as Engine | undefined;
+function application(): Application | undefined {
+  return (TopLevel.Trails?.application ?? undefined) as Application | undefined;
 }
 
 function engines(): MountableEngine[] {
