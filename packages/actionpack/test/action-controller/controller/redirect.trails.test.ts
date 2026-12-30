@@ -100,6 +100,10 @@ class UnawaitedRedirectController extends Base {
     this.redirected = this.redirectBackOrTo("/rfcs", { status: 303 });
     this.performedOnReturn = this.performed;
   }
+
+  toNil(): void {
+    this.redirected = this.redirectTo(null);
+  }
 }
 
 describe("an action that does not await redirect_to", () => {
@@ -123,5 +127,32 @@ describe("an action that does not await redirect_to", () => {
       expect(controller.response.location).toBe(location);
       expect(await controller.redirected).toBe(status);
     }
+  });
+
+  it("raises in the action, with no implicit render (redirecting.rb:151)", async () => {
+    const controller = new UnawaitedRedirectController();
+    const request = new Request({
+      REQUEST_METHOD: "GET",
+      PATH_INFO: "/",
+      HTTP_HOST: "test.host",
+      "rack.url_scheme": "http",
+      "rack.input": new StringIO(""),
+    });
+    await expect(
+      controller.dispatch("toNil", request, await Base.makeResponseBang(request)),
+    ).rejects.toThrow("Cannot redirect to nil!");
+    expect(controller.redirected).toBeUndefined();
+    expect(controller.defaultRender).not.toHaveBeenCalled();
+  });
+
+  it("leaves response_body nil when the response write raises (metal.rb:237-238)", async () => {
+    const controller = new UnawaitedRedirectController();
+    const request = new Request({ REQUEST_METHOD: "GET", PATH_INFO: "/" });
+    controller.response = await Base.makeResponseBang(request);
+    const error = new Error("client disconnected");
+    controller["_responseBody"] = null;
+    controller.response.setBody = () => Promise.reject(error);
+    await expect(controller.setResponseBody("x")).rejects.toBe(error);
+    expect(controller.responseBody).toBeNull();
   });
 });

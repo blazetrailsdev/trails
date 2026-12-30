@@ -19,7 +19,10 @@ describe("ActionController autoload_at action_controller/test_case", () => {
     expect(ActionPack.ActionController.TestCase).toBe(ActionController.TestCase);
     expect(rbModName(ActionController.TestCase)).toBe("ActionController::TestCase");
     expect(new PostsControllerTest("x")).toBeInstanceOf(ActionController.TestCase);
-    expect(rbModName(ActionController.TestRequest)).toBe("ActionController::TestRequest");
+    expect(ActionPack.ActionController.TestRequest).toBe(ActionController.TestRequest);
+    expect(rbModName(ActionPack.ActionController.TestRequest)).toBe(
+      "ActionController::TestRequest",
+    );
   });
 });
 

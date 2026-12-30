@@ -106,7 +106,8 @@ interface RedirectToHost extends PrivateHost {
   status: number | string;
 }
 
-export async function redirectTo(
+/** @inventedArm if — PERMANENT */
+export function redirectTo(
   this: RedirectToHost,
   options: RedirectToOptions = {},
   responseOptions: RedirectToResponseOptions = {},
@@ -127,8 +128,9 @@ export async function redirectTo(
   this.location = this._enforceOpenRedirectProtection(redirectToLocation, {
     allowOtherHost,
   });
-  const [, status] = await Promise.all([this.setResponseBody(""), (this.status = proposedStatus)]);
-  return status;
+  const assigned = this.setResponseBody("");
+  if (assigned instanceof Promise) return assigned.then(() => (this.status = proposedStatus));
+  return Promise.resolve((this.status = proposedStatus));
 }
 
 export function redirectBack(

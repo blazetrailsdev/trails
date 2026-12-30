@@ -83,6 +83,9 @@ ActionController.Trailties = Trailties;
 
 export let TestCase: typeof ActionController.TestCase;
 export type TestCase = InstanceType<typeof ActionController.TestCase>;
+export let TestRequest: typeof ActionController.TestRequest;
+export type TestRequest = InstanceType<typeof ActionController.TestRequest>;
 onLoad("action_controller_test_case", () => {
   TestCase = ActionController.TestCase;
+  TestRequest = ActionController.TestRequest;
 });

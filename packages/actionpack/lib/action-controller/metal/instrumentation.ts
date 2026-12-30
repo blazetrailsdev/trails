@@ -118,12 +118,12 @@ export function redirectTo(
   return Notifications.instrument(
     "redirect_to.action_controller",
     { request: this.request },
-    async (payload) => {
-      const result = await (rbCallSuper(this, redirectTo, ...args) as Promise<number>);
-      payload.status = this.response.status;
-      payload.location = this.response.filteredLocation();
-      return result;
-    },
+    (payload) =>
+      (rbCallSuper(this, redirectTo, ...args) as Promise<number>).then((result) => {
+        payload.status = this.response.status;
+        payload.location = this.response.filteredLocation();
+        return result;
+      }),
   );
 }
 
