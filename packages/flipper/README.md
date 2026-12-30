@@ -5,9 +5,10 @@ feature flags for Rails. The port is in progress (RFC 0407): the version, the
 metadata, the error classes, the `Memory` and `Noop` instrumenters, `Typecast`,
 the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
-the gates, `GateValues` and `FeatureCheckContext` are here.
-Features, adapters, the UI and the API are not yet, so this package cannot check
-a flag today.
+the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
+`Memoizable`, `Wrapper` and `Strict` adapters and the JSON export are here.
+Features, the storage adapters, the UI and the API are not yet, so this package
+cannot check a flag today.
 
 One package holds what upstream splits into 12 gems. It requires only
 `@blazetrails/ruby-compat`, `date` and `rack`. A part that needs another package,

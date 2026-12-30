@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { File } from "@blazetrails/ruby-compat/file";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { describe, expect, it, vi } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
@@ -257,4 +258,26 @@ describe("Gates::PercentageOfActors", () => {
       expect([open(0), open(100)]).toEqual([false, true]);
     },
   );
+
+  it("opens for the rows the gem opens for, as the expression does", async () => {
+    const fixture = File.join(import.meta.dirname, "../fixtures/percentage-of-actors.jsonl");
+    let count = 0;
+    for (const line of (await File.read(fixture)).trim().split("\n")) {
+      const [featureName, ids, rows] = JSON.parse(line) as [string, string[], unknown[][]];
+      const actors = ids.map((id) => actor(id));
+      for (const row of rows) {
+        const [percentage] = row;
+        const expression = { PercentageOfActors: [{ Property: ["flipper_id"] }, percentage] };
+        const open = [
+          new Gates.PercentageOfActors().isOpen(
+            context({ percentage_of_actors: percentage }, actors, { featureName }),
+          ),
+          await new Gates.Expression().isOpen(context({ expression }, actors, { featureName })),
+        ];
+        expect([featureName, ids, percentage, ...open]).toEqual([featureName, ids, ...row]);
+        count++;
+      }
+    }
+    expect(count).toBeGreaterThanOrEqual(1_000);
+  });
 });

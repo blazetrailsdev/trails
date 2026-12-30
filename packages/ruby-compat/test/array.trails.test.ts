@@ -883,6 +883,17 @@ describe("Array#product", () => {
 });
 
 describe("each", () => {
+  it("raises for a String or a Numeric, which have no each", () => {
+    expect(() => each("ab" as never, () => null)).toThrow(
+      "undefined method 'each' for an instance of String",
+    );
+    for (const integer of [5, 5n]) {
+      expect(() => each(integer as never, () => null)).toThrow(
+        "undefined method 'each' for an instance of Integer",
+      );
+    }
+  });
+
   it("yields a Set's members and the [key, value] pairs of a Map or plain Hash", () => {
     const seen: unknown[] = [];
     const hash = { a: 1 };

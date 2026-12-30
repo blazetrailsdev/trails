@@ -342,6 +342,12 @@ export interface MethodInfo {
    */
   bodyless?: boolean;
   /**
+   * TS-side only: a private, non-callable `_name` instance field, which is how
+   * TS spells the ivar `@name`. It holds state and ports no method, so
+   * extra-surface.ts#inlinedModuleMembers does not count it as a body.
+   */
+  ivar?: boolean;
+  /**
    * TS-side only: this member was harvested from an exported object literal
    * that declaration-merges with an `interface` of the same name. The entry's
    * other members are the interface's signatures, which type the instance and

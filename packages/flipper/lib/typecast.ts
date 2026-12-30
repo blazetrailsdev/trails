@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { each } from "@blazetrails/ruby-compat/array";
 import { ConverterNotFoundError } from "@blazetrails/ruby-compat/converter-not-found-error";
 import { Encoding } from "@blazetrails/ruby-compat/encoding";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
@@ -115,15 +116,20 @@ export class Typecast {
     }
   }
 
+  /** @inventedArm if — PERMANENT */
   static featuresHash(
-    source: Record<string, Record<string, unknown>> | null | undefined,
+    source:
+      | Record<string, Record<string, unknown>>
+      | Map<string, Record<string, unknown>>
+      | null
+      | undefined,
   ): Record<string, Record<string, unknown>> {
     const normalizedSource: Record<string, Record<string, unknown>> = {};
-    for (const [featureKey, gates] of Object.entries(source ?? {})) {
+    each(source != null && (source as unknown) !== false ? source : {}, ([featureKey, gates]) => {
       if (hashAref(normalizedSource, featureKey) == null) {
         hashAset(normalizedSource, featureKey, {});
       }
-      for (const [gateKey, value] of Object.entries(gates)) {
+      each(gates as Record<string, unknown>, ([gateKey, value]) => {
         let normalizedValue: unknown;
         if (Array.isArray(value) || value instanceof Set) {
           normalizedValue = value instanceof Set ? value : new Set(value);
@@ -133,8 +139,8 @@ export class Typecast {
           normalizedValue = value != null && value !== false ? rbObjAsString(value) : value;
         }
         hashAset(normalizedSource[featureKey], gateKey, normalizedValue);
-      }
-    }
+      });
+    });
     return normalizedSource;
   }
 

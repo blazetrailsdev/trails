@@ -2669,7 +2669,7 @@ function buildPackageReport(
   const addBodied = (file: string | undefined, ms: MethodInfo[]): void => {
     if (!file) return;
     const names = bodiedByTsFile.get(file) ?? new Set<string>();
-    for (const m of ms) if (m.bodyless !== true) names.add(m.name);
+    for (const m of ms) if (m.bodyless !== true && m.ivar !== true) names.add(m.name);
     bodiedByTsFile.set(file, names);
   };
   for (const c of Object.values(tsPkg.classes)) {
