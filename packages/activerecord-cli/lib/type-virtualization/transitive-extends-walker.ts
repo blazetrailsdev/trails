@@ -76,8 +76,12 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
   const { SourceFile } = ts.SyntaxKind;
   const link = (name: ts.Identifier): Linked | undefined => {
     const holder = holderOf(name);
-    if (holder && !namespaceOf(name)) return undefined;
-    const module = holder ? checker.getTypeAtLocation(holder) : undefined;
+    const from = holder && namespaceOf(name);
+    if (holder && !from) return undefined;
+    const loaded = from && ts.isStringLiteral(from) ? checker.getSymbolAtLocation(from) : undefined;
+    const module = loaded
+      ? checker.getTypeOfSymbol(loaded)
+      : holder && checker.getTypeAtLocation(holder);
     const isModule = module?.getSymbol()?.declarations.some(({ kind }) => kind === SourceFile);
     if (holder && !isModule) return undefined;
     const symbol = module

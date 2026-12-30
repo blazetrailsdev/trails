@@ -454,6 +454,27 @@ describe("collectBaseDescendants", () => {
         `const m = await import("../app/models/post.js");\nm.Post.x = [];`,
       ],
       ["an inline loaded model", `(await import("../app/models/post.js")).Post.x = [];`],
+      [
+        "a model a then takes",
+        `import("../app/models/post.js").then(({ Post }) => { Post.x = []; });`,
+      ],
+      ["a module a then takes", `import("../app/models/post.js").then((m) => { m.Post.x = []; });`],
+      [
+        "a namespace's alias",
+        `import * as ms from "../app/models/post.js";\nconst c = ms;\nc.Post.x = [];`,
+      ],
+      [
+        "a namespace's type",
+        `import type * as M from "../app/models/post.js";\nfunction f(c: typeof M) { c.Post.x = []; }`,
+      ],
+      [
+        "an import type",
+        `function f(c: typeof import("../app/models/post.js")) { c.Post.x = []; }`,
+      ],
+      [
+        "a package's attributes on an alias",
+        `import { attrs } from "engine";\nconst M = Post;\nObject.assign(M, attrs);`,
+      ],
       ["a cast key", `import { KEY } from "./f.js";\nPost[KEY as any] = [];`],
       ["a parenthesized key", `import { KEY } from "./f.js";\nPost[(KEY)] = [];`],
       ["a static method", `import { Lists } from "./f.js";\nLists.add(Post.x);`],
@@ -492,6 +513,27 @@ describe("collectBaseDescendants", () => {
       ["a default", `export function f(a: any, k: any = a) { k.x = []; }`],
       ["recursion", `export function f(a: any, k: any) { k.x = []; if (a) f(null, a); }`],
       [
+        "a static method",
+        `export function f(a: any, k: any) { k.x = []; if (a) H.go(a); }\nclass H { static go(b: any) { f(null, b); } }`,
+      ],
+      [
+        "an assigned name",
+        `let h: any;\nexport function f(a: any, k: any) { k.x = []; if (a) h(null, a); }\nh = f;`,
+      ],
+      [
+        "an object's method",
+        `const h: any = {};\nexport function f(a: any, k: any) { k.x = []; if (a) h.go(null, a); }\nh.go = f;`,
+      ],
+      ["array destructuring", `export function f(a: any, k: any) { [k] = [a]; k.x = []; }`],
+      [
+        "object destructuring",
+        `export function f(a: any, k: any) { ({ k } = { k: a }); k.x = []; }`,
+      ],
+      [
+        "renamed destructuring",
+        `export function f(a: any, k: any) { ({ b: k } = { b: a }); k.x = []; }`,
+      ],
+      [
         "mutual recursion",
         `export function f(a: any, k: any) { k.x = []; if (a) g(a); }\nfunction g(b: any) { f(null, b); }`,
       ],
@@ -499,7 +541,7 @@ describe("collectBaseDescendants", () => {
       const app = {
         ...models('\n  static x = ["a"];\n', '\n  static x = ["a"];\n'),
         "config/f.ts": x(`${f}\n`),
-        "config/time.ts": `${both}import { f } from "./f.js";\nf(User);\nlog(Post);\n`,
+        "config/time.ts": `${both}import { f } from "./f.js";\nf(User${f.includes("k: any = a") ? "" : ", Post"});\nlog(Post);\n`,
       };
       expect(readers(app, "user", SENT_AT)).toEqual(either);
     });
@@ -526,6 +568,10 @@ describe("collectBaseDescendants", () => {
       ["another key", `Reflect.set(Post, "tableName", "posts");\nconst K = "y";\nPost[K] = [];`],
       ["an instance", `(k: Post & Foo) => { k.x = []; };`],
       ["a static method that reads", `import { Lists } from "./f.js";\nLists.read(Post.x);`],
+      [
+        "a static method that calls another",
+        `import { Lists } from "./f.js";\nLists.calls(Post.x);`,
+      ],
       ["a shadowing parameter", `function f(Post: any) { Post.x = []; }`],
       [
         "a shadowed namespace",
@@ -549,7 +595,7 @@ describe("collectBaseDescendants", () => {
       const app = {
         ...models('\n  static x = ["a"];\n'),
         "config/f.ts": x(
-          `export function read(l: any) { return l.join(); }\nexport class Lists { static read(l: any) { return l.join(); } static add(l: any) { l.push("a"); } }\nexport function copy(l: any, out: any) { for (const n of l) out.push(n); }\nexport const attrs = { recordTimestamps: false };\nexport const other = { x: ["sent_at"] };\n`,
+          `export function read(l: any) { return l.join(); }\nexport class Lists { static read(l: any) { return l.join(); } static calls(l: any) { this.add([]); l.join(); } static add(l: any) { l.push("a"); } }\nexport function copy(l: any, out: any) { for (const n of l) out.push(n); }\nexport const attrs = { recordTimestamps: false };\nexport const other = { x: ["sent_at"] };\n`,
         ),
         "node_modules/engine/package.json": '{ "types": "index.d.ts" }',
         "node_modules/engine/index.d.ts": x(

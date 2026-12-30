@@ -11,6 +11,7 @@ import {
 } from "./walker.js";
 import {
   bindingOf,
+  boundTo,
   importsOf,
   isImported,
   namespaceOf,
@@ -300,7 +301,7 @@ export function collectImportedBaseDescendants(
     const source = sources.find((s) => s.fileName === target.slice(0, hash));
     return source && { sourceFile: source.sourceFile, name: target.slice(hash + 1) };
   };
-  const modelKey = (receiver: ast.Node): string | undefined => {
+  const modelKey = (receiver: ast.Node, seen = new Set<ast.Node>()): string | undefined => {
     const { fileName } = receiver.getSourceFile();
     const isThis = receiver.kind === ast.SyntaxKind.ThisKeyword;
     const bound = ast.isIdentifier(receiver) ? bindingOf(receiver) : undefined;
@@ -311,6 +312,8 @@ export function collectImportedBaseDescendants(
     if (linked) return names.get(`${linked.sourceFile.fileName}#${linked.name}`);
     const text = isThis ? staticClass(receiver)?.name?.text : receiver.getText();
     if (!text || !/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(text)) return undefined;
+    const source = bound && boundTo(bound);
+    if (source && !seen.has(bound)) return modelKey(source, seen.add(bound));
     const root = isThis ? undefined : nodesIn(receiver).find(ast.isIdentifier);
     const owner = root && bindingOf(root)?.parent;
     if (owner && !ast.isClassDeclaration(owner) && !ast.isModuleDeclaration(owner))

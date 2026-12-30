@@ -8,6 +8,7 @@ import {
   namesIn,
   nodesIn,
   unwrapped,
+  wrapping,
 } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -59,27 +60,46 @@ export function holderOf(name: ts.Node): ts.Expression | undefined {
     return unwrapped((parent as ts.PropertyAccessExpression).expression);
   if (parent.kind !== ts.SyntaxKind.BindingElement) return undefined;
   const { propertyName, name: bound } = parent as ts.BindingElement;
-  const declaration = parent.parent.parent as ts.VariableDeclaration;
-  if ((propertyName ?? bound) !== name || !declaration.initializer) return undefined;
-  if (declaration.kind !== ts.SyntaxKind.VariableDeclaration) return undefined;
-  return unwrapped(declaration.initializer);
+  return (propertyName ?? bound) === name ? sourceOf(parent.parent.parent) : undefined;
+}
+
+function sourceOf(declaration: ts.Node): ts.Expression | undefined {
+  const { type, initializer } = declaration as Partial<ts.VariableDeclaration>;
+  const { exprName, isTypeOf } = (type ?? {}) as Partial<ts.TypeQueryNode & ts.ImportTypeNode>;
+  if (exprName) return exprName as ts.Expression;
+  if (isTypeOf) return type as ts.Node as ts.Expression;
+  if (initializer) return unwrapped(initializer);
+  if (declaration.kind !== ts.SyntaxKind.Parameter) return undefined;
+  const { expression: then } = wrapping(declaration.parent).parent as Partial<ts.CallExpression>;
+  const isFirst = (declaration.parent as ts.FunctionExpression).parameters[0] === declaration;
+  if (!isFirst || !then || lastName(then) !== "then") return undefined;
+  return unwrapped((then as ts.PropertyAccessExpression).expression);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function boundTo(name: ts.Identifier): ts.Expression | undefined {
+  const { parent } = name;
+  return (parent as Partial<ts.VariableDeclaration>).name === name ? sourceOf(parent) : undefined;
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function namespaceOf(name: ts.Node): ts.Identifier | ts.StringLiteral | undefined {
-  let holder: ts.Expression | undefined = holderOf(name);
-  if (holder && ts.isIdentifier(holder)) {
+  let holder = holderOf(name);
+  for (const seen = new Set<ts.Node>(); holder && ts.isIdentifier(holder);) {
     const bound = bindingOf(holder);
     if (!bound) return importsOf(holder.getSourceFile()).has(holder.text) ? holder : undefined;
-    const { name: declared, initializer } = bound.parent as Partial<ts.VariableDeclaration>;
-    holder = declared === bound && initializer ? unwrapped(initializer) : undefined;
+    holder = seen.has(bound) ? undefined : boundTo(bound);
+    seen.add(bound);
   }
-  if (holder?.kind !== ts.SyntaxKind.AwaitExpression) return undefined;
-  const loaded = unwrapped((holder as ts.AwaitExpression).expression);
-  if (!ts.isCallExpression(loaded)) return undefined;
-  const [specifier] = loaded.arguments;
-  const isImport = loaded.expression.kind === ts.SyntaxKind.ImportKeyword;
-  return isImport && specifier && ts.isStringLiteral(specifier) ? specifier : undefined;
+  if (holder?.kind === ts.SyntaxKind.AwaitExpression)
+    holder = unwrapped((holder as ts.AwaitExpression).expression);
+  const { argument } = (holder ?? {}) as Partial<ts.ImportTypeNode>;
+  let specifier: ts.Node | undefined = (argument as Partial<ts.LiteralTypeNode>)?.literal;
+  if (holder && ts.isCallExpression(holder)) {
+    const isImport = holder.expression.kind === ts.SyntaxKind.ImportKeyword;
+    specifier = isImport ? holder.arguments[0] : undefined;
+  }
+  return specifier && ts.isStringLiteral(specifier) ? specifier : undefined;
 }
 
 const bindingsOf = bySource((sourceFile) => {
