@@ -1304,7 +1304,8 @@ export function readCall(
   receiver = "this",
   typeText: TypeText = (type) => type.getText(),
 ): RuntimeCall | null {
-  const call = ts.isExpressionStatement(stmt) ? stmt.expression : stmt;
+  if (!ts.isExpressionStatement(stmt)) return null;
+  const call = stmt.expression;
   if (!ts.isCallExpression(call)) return null;
   const callee = call.expression;
   if (!ts.isPropertyAccessExpression(callee)) return null;

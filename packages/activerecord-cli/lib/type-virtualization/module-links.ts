@@ -57,10 +57,6 @@ export function holderOf(name: ts.Node): ts.Expression | undefined {
       : ts.isStringLiteral(name) && argumentExpression === name
   )
     return unwrapped((parent as ts.PropertyAccessExpression).expression);
-  if (parent.kind === ts.SyntaxKind.QualifiedName) {
-    const { left, right } = parent as ts.QualifiedName;
-    return right === name ? (left as ts.Identifier) : undefined;
-  }
   if (parent.kind !== ts.SyntaxKind.BindingElement) return undefined;
   const { propertyName, name: bound } = parent as ts.BindingElement;
   const declaration = parent.parent.parent as ts.VariableDeclaration;
