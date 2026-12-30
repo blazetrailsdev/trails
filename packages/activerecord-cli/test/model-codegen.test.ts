@@ -107,6 +107,47 @@ describe("generateModels", () => {
     expect(out).not.toMatch(/this\.belongsTo\("tenant_id,account_id"/);
   });
 
+  it("keeps a hasMany name apart from a belongsTo name on the same class", () => {
+    const self = generateModels(
+      [table("equipment", { foreignKeys: [fk("equipment", "equipment", "equipment_id")] })],
+      { noHeader: true },
+    );
+    expect(self).toContain('this.belongsTo("equipment");');
+    expect(self).toContain('this.hasMany("equipmentEquipment", { className: "Equipment" });');
+
+    const mutual = generateModels(
+      [
+        table("fish", { foreignKeys: [fk("fish", "sheep", "sheep_id")] }),
+        table("sheep", { foreignKeys: [fk("sheep", "fish", "fish_id")] }),
+      ],
+      { noHeader: true },
+    );
+    expect(mutual).toContain('this.belongsTo("sheep");');
+    expect(mutual).toContain('this.hasMany("fishSheep", { className: "Sheep" });');
+    expect(mutual).toContain('this.belongsTo("fish");');
+    expect(mutual).toContain('this.hasMany("sheepFish", { className: "Fish" });');
+  });
+
+  it("emits primaryKey for a foreign key that does not reference the primary key", () => {
+    const out = generateModels(
+      [
+        table("authors"),
+        table("shops", { primaryKey: ["region_id", "id"] }),
+        table("books", {
+          foreignKeys: [
+            fk("books", "authors", "author_id", "uuid"),
+            fk("books", "shops", "shop_id"),
+          ],
+        }),
+      ],
+      { noHeader: true },
+    );
+    expect(out).toContain('this.belongsTo("author", { primaryKey: "uuid" });');
+    expect(out).toContain('this.hasMany("books", { primaryKey: "uuid" });');
+    expect(out).toContain('this.belongsTo("shop", { primaryKey: "id" });');
+    expect(out).toContain('this.hasMany("books", { primaryKey: "id" });');
+  });
+
   it("emits array-valued _primaryKey for composite PK", () => {
     const out = generateModels([table("access_logs", { primaryKey: ["tenant_id", "id"] })], {
       noHeader: true,

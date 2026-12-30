@@ -35,13 +35,17 @@ export interface Invocation {
   /** @returnsUnknown PERMANENT */
   invokeWithPadding(...args: unknown[]): Promise<unknown>;
   /** @internal */
-  _sharedConfiguration: OmitThisParameter<typeof _sharedConfiguration>;
+  _sharedConfiguration(): Record<string, unknown>;
   /** @internal */
-  _retrieveClassAndCommand: OmitThisParameter<typeof _retrieveClassAndCommand>;
+  _retrieveClassAndCommand(name: unknown, sentCommand?: unknown): Promise<[unknown, unknown]>;
   /** @internal */
-  _retrieveClassAndTask: OmitThisParameter<typeof _retrieveClassAndCommand>;
+  _retrieveClassAndTask(name: unknown, sentCommand?: unknown): Promise<[unknown, unknown]>;
   /** @internal */
-  _parseInitializationOptions: OmitThisParameter<typeof _parseInitializationOptions>;
+  _parseInitializationOptions(
+    args: unknown,
+    opts: unknown,
+    config: unknown,
+  ): [unknown[], unknown, BaseConfig];
 }
 
 type InvocationHost = Invocation & { options: unknown; withPadding<T>(block: () => T): T };

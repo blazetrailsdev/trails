@@ -427,14 +427,14 @@ export class Group {
       })();
     }
 
-    (this as unknown as Host)._invocations =
+    this._invocations =
       (config.invocations as Host["_invocations"] | undefined) ||
       new Hash<unknown, string[]>((h, k) => {
         const v: string[] = [];
         h.set(k, v);
         return v;
       });
-    (this as unknown as Host)._initializer = [args, localOptions, config];
+    this._initializer = [args, localOptions, config];
 
     const klass = this.constructor as unknown as BaseClass;
     let parseOptions = klass.classOptions();
@@ -473,11 +473,9 @@ export class Group {
       relations,
     );
 
-    (this as unknown as Host).options = opts.parse(arrayOptions);
+    this.options = opts.parse(arrayOptions);
     if (rtest(config.classOptions)) {
-      (this as unknown as Host).options = config.classOptions.merge(
-        (this as unknown as Host).options,
-      ) as Host["options"];
+      this.options = config.classOptions.merge(this.options) as Host["options"];
     }
 
     if (klass.isCheckUnknownOptions(config)) opts.checkUnknownBang();
@@ -487,11 +485,10 @@ export class Group {
 
     const thorArgs = new Arguments(klass.arguments());
     for (const [k, v] of Object.entries(thorArgs.parse(toParse))) rbFSend(this, `${k}=`, v);
-    (this as unknown as Host)._args = thorArgs.remaining();
+    this._args = thorArgs.remaining();
 
-    (this as unknown as Host).shell = config.shell as Basic;
-    if (rbObjRespondTo((this as unknown as Host).shell, "base"))
-      (this as unknown as Host).shell.base ||= this as never;
+    this.shell = config.shell as Basic;
+    if (rbObjRespondTo(this.shell, "base")) this.shell.base ||= this as never;
 
     if (isModuleIncluded(new.target, Actions))
       (this as unknown as Host).destinationRoot = config.destinationRoot as string;

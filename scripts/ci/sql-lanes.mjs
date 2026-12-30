@@ -53,6 +53,9 @@ export const WEB_TESTS = [
   "packages/activerecord/test/serialization-types.trails.test.ts",
 ];
 
+/** The activerecord test files that load activerecord-cli's source, run with its suite. */
+export const CLI_TESTS = ["packages/activerecord/test/cases/models-dump.trails.test.ts"];
+
 /** A diff whose SQL-affecting packages are all here runs SQLite only. */
 export const FOUNDATION = [
   "ruby-compat",
@@ -121,6 +124,7 @@ export function sqlLanes(files, manifests = readManifests()) {
   const reach = [
     ...SUITES.map((suite) => [[`packages/${suite}`], upstream(suite, manifests)]),
     [WEB_TESTS, webUpstream(manifests)],
+    [CLI_TESTS, upstream("activerecord-cli", manifests)],
   ];
   const paths = reach
     .filter(([, up]) => [...changed].some((p) => up.has(p)))

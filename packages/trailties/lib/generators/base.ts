@@ -20,7 +20,7 @@ import { rubyCommand } from "@blazetrails/thor/util";
 import { Generators, type GeneratorClass } from "../generators.js";
 import * as Actions from "./actions.js";
 import * as ThorActions from "@blazetrails/thor/actions";
-import type { BaseConfig } from "@blazetrails/thor/base";
+import type { Base as ThorBase, BaseConfig } from "@blazetrails/thor/base";
 import { Error as ThorError } from "@blazetrails/thor/error";
 import { Group, type GroupClass } from "@blazetrails/thor/group";
 import type { Invocation } from "@blazetrails/thor/invocation";
@@ -88,9 +88,6 @@ type GroupStatics = {
 export class Error extends ThorError {}
 
 export interface Base extends Invocation {
-  shell: ShellHost["shell"];
-  say: ShellHost["say"];
-  sayStatus: ShellHost["sayStatus"];
   template(source: string, ...args: unknown[]): Promise<unknown>;
   removeFile(path: string, ...args: unknown[]): Promise<unknown>;
   removeDir(path: string, ...args: unknown[]): Promise<unknown>;
@@ -102,7 +99,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
   args?: unknown[],
   localOptions?: unknown,
   config?: GeneratorConfig,
-) => Omit<Group, "options">) &
+) => Invocation & ShellHost & Pick<ThorBase, "parentOptions" | "args" | "_args">) &
   GroupStatics) {
   /** @internal */
   declare static _sourcePaths?: string[];

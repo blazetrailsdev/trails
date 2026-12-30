@@ -38,6 +38,14 @@ class Counter extends Thor.Group {
   }
 }
 
+class Quiet extends Thor.Group {
+  error(_message: string): void {}
+
+  _sharedConfiguration(): Record<string, unknown> {
+    return { ...super._sharedConfiguration(), quiet: true };
+  }
+}
+
 describe("Thor", () => {
   it("declares commands and their options in the class body", () => {
     expectTypeOf(App.start(["install", "rails"])).toEqualTypeOf<Promise<unknown>>();
@@ -54,5 +62,9 @@ describe("Thor.Group", () => {
     expectTypeOf(Counter.desc()).toEqualTypeOf<string | null>();
     // @ts-expect-error method_option is a macro of Thor, not of Thor::Group
     Counter.methodOption("force");
+  });
+
+  it("lets a subclass define a method of Shell or Invocation", () => {
+    expectTypeOf<Quiet["error"]>().returns.toBeVoid();
   });
 });

@@ -40,11 +40,14 @@ describe("models that ar models:dump writes", () => {
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), "models-dump-"));
-    previous = Object.fromEntries(Object.keys(joined).map((name) => [name, constants[name]]));
+    previous = { ...constants };
   });
 
   afterEach(async () => {
-    Object.assign(constants, previous);
+    for (const name of Object.keys(joined)) {
+      if (Object.hasOwn(previous, name)) constants[name] = previous[name];
+      else delete constants[name];
+    }
     await rm(dir, { recursive: true, force: true });
   });
 

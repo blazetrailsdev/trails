@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  CLI_TESTS,
   SUITES,
   WEB_STACK,
   WEB_TESTS,
@@ -20,6 +21,8 @@ const DOWNSTREAM = SUITES.filter(
 )
   .sort()
   .map((s) => `packages/${s}`)
+  .concat(CLI_TESTS)
+  .sort()
   .join(" ");
 
 function graph(edges) {
@@ -123,6 +126,15 @@ describe("sqlLanes on the workspace graph", () => {
   it("names every activerecord test that loads the web stack", () => {
     const loads = new RegExp(WEB_SPECIFIER);
     expect(matching("packages/activerecord/test", loads).sort()).toEqual(WEB_TESTS);
+  });
+
+  it("runs the activerecord tests that load activerecord-cli for a change to it", () => {
+    expect(matching("packages/activerecord/test", /"[^"]*\/activerecord-cli[/"]/)).toEqual(
+      CLI_TESTS,
+    );
+    expect(lanes("packages/activerecord-cli/lib/model-codegen.ts").ar_scope.split(" ")).toEqual(
+      expect.arrayContaining(CLI_TESTS),
+    );
   });
 
   it("keeps activerecord's own source to type imports of the web stack", () => {

@@ -125,12 +125,13 @@ export function generateModels(
     });
   }
 
-  interface PendingHasMany {
-    toTable: string;
-    name: string;
+  const belongsTos: Array<{
+    fromCls: PlannedClass;
+    toCls: PlannedClass;
+    column: string;
+    belongsToName: string;
     opts: Record<string, string>;
-  }
-  const hasManyByTable = new Map<string, PendingHasMany[]>();
+  }> = [];
   const withoutAssociation: Array<{ fromTable: string; fk: ForeignKeyDefinition; reason: string }> =
     [];
 
@@ -192,40 +193,36 @@ export function generateModels(
       const belongsToOpts: Record<string, string> = {};
       if (fk.column !== expectedForeignKey) belongsToOpts.foreignKey = fk.column;
       if (toCls.name !== conventionalClassName) belongsToOpts.className = toCls.name;
-
-      fromCls.associations.push({ kind: "belongsTo", name: belongsToName, opts: belongsToOpts });
-
-      const hasManyBaseName = pluralize(underscore(fromCls.name));
-      const roleName = `${underscore(belongsToName)}_${hasManyBaseName}`;
-
-      const existingHms = hasManyByTable.get(toTableUnqual) ?? [];
-      let hasManyName = camelize(hasManyBaseName, false);
-      if (existingHms.some((h) => h.name === hasManyName)) {
-        hasManyName = camelize(roleName, false);
-        let suffix = 2;
-        while (existingHms.some((h) => h.name === hasManyName)) {
-          hasManyName = camelize(`${roleName}_${suffix}`, false);
-          suffix += 1;
-        }
+      const [targetKey, ...restOfKey] = [toCls.primaryKey].flat();
+      if (restOfKey.length > 0 || fk.primaryKey !== targetKey) {
+        belongsToOpts.primaryKey = String(fk.primaryKey);
       }
 
-      const hmConventionalClassName = camelize(singularize(hasManyName));
-      const hmConventionalForeignKey = `${underscore(toCls.name)}_id`;
-      const hmOpts: Record<string, string> = {};
-      if (fk.column !== hmConventionalForeignKey) hmOpts.foreignKey = fk.column;
-      if (fromCls.name !== hmConventionalClassName) hmOpts.className = fromCls.name;
-
-      existingHms.push({ toTable: toTableUnqual, name: hasManyName, opts: hmOpts });
-      hasManyByTable.set(toTableUnqual, existingHms);
+      fromCls.associations.push({ kind: "belongsTo", name: belongsToName, opts: belongsToOpts });
+      belongsTos.push({ fromCls, toCls, column: fk.column, belongsToName, opts: belongsToOpts });
     }
   }
 
-  for (const [tableName, hms] of hasManyByTable) {
-    const cls = classes.get(tableName);
-    if (!cls) continue;
-    for (const hm of hms) {
-      cls.associations.push({ kind: "hasMany", name: hm.name, opts: hm.opts });
+  for (const { fromCls, toCls, column, belongsToName, opts } of belongsTos) {
+    const hasManyBaseName = pluralize(underscore(fromCls.name));
+    const roleName = `${underscore(belongsToName)}_${hasManyBaseName}`;
+
+    let hasManyName = camelize(hasManyBaseName, false);
+    if (toCls.associations.some((a) => a.name === hasManyName)) {
+      hasManyName = camelize(roleName, false);
+      let suffix = 2;
+      while (toCls.associations.some((a) => a.name === hasManyName)) {
+        hasManyName = camelize(`${roleName}_${suffix}`, false);
+        suffix += 1;
+      }
     }
+
+    const hmOpts: Record<string, string> = {};
+    if (column !== `${underscore(toCls.name)}_id`) hmOpts.foreignKey = column;
+    if (fromCls.name !== camelize(singularize(hasManyName))) hmOpts.className = fromCls.name;
+    if (opts.primaryKey !== undefined) hmOpts.primaryKey = opts.primaryKey;
+
+    toCls.associations.push({ kind: "hasMany", name: hasManyName, opts: hmOpts });
   }
 
   const out: string[] = [];
