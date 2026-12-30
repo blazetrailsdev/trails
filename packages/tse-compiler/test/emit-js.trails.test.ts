@@ -495,7 +495,18 @@ describe("a block call inside a larger expression", () => {
     ],
     ["<% const h = pick(xs, (x) => { %>.<% return x > 1 }) %><%= h %>", "...2,3"],
     ["<% const h = pick(xs, (x) => { %>.<% if (x > 2) { return true } }) %><%= h %>", "...3"],
+    ["<% const h = pick(xs, (x) => { %>.<% return x, x > 1 }) %><%= h %>", "...2,3"],
+    [
+      "<% const h = pick(xs, (x) => { %>.<% [1].some((y) => { return y }); return(x > 1) }) %><%= h %>",
+      "...2,3",
+    ],
+    [
+      "<% const h = pick(xs, (x) => { %>.<% if (x > 1) return [1, x].length > 1; }) %><%= h %>",
+      "...2,3",
+    ],
     ["<% const h = xs.some((x) => { %>.<% return x > 1 }) %><%= h %>", "..true"],
+    [`<% const e = "😀😀"; /* ( */ const h = raw(atimes(2, ${L})) %><%= e + h %>`, "01😀😀A"],
+    ['<% const h = pick(xs, (x) => { %>.<% "😀"; /* { */ return x > 1 }) %><%= h %>', "...2,3"],
     ["<% const h = raw(xs.filter((x) => { %>.<% return x > 1 })) %><%= h %>", "...2,3"],
     ["<% const h = xs.map((x) => { return times(1, () => { %>.<% }) }) %><%= h %>", "...T,T,T"],
     ["<% const h = rescue(() => { %><% throwsNow() %><% }) %><%= h %>", "R"],

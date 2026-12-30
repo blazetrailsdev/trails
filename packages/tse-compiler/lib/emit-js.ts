@@ -417,7 +417,10 @@ const CONTINUES_BEFORE_RE = /^(?:[*/%&|^=<>?:,.()[\]{}`]|\+(?!\+)|-(?!-)|!=|in\b
 
 function statementEnds(value: string, mask: boolean[], comments: boolean[]): number[] {
   const ends: number[] = [];
-  const text = [...value].map((ch, i) => (comments[i] ? " " : ch)).join("");
+  const text = value
+    .split("")
+    .map((ch, i) => (comments[i] ? " " : ch))
+    .join("");
   let depth = 0;
   for (let i = 0; i < value.length; i++) {
     if (!mask[i]) continue;
@@ -480,7 +483,10 @@ function forEachClose(value: string, index: number, awaits: Awaits): string {
 function withoutComments(value: string): string {
   const comments: boolean[] = [];
   codeMask(value, comments);
-  return [...value].map((ch, i) => (comments[i] && ch !== "\n" ? " " : ch)).join("");
+  return value
+    .split("")
+    .map((ch, i) => (comments[i] && ch !== "\n" ? " " : ch))
+    .join("");
 }
 
 const STATEMENT_AFTER_BRACE_RE =
@@ -651,7 +657,9 @@ interface BlockCalls {
 
 function blockCalls(value: string): BlockCalls {
   const mask = codeMask(value);
-  const text = [...withoutComments(value)].map((ch, i) => (mask[i] || ch === "\n" ? ch : " "));
+  const text = withoutComments(value)
+    .split("")
+    .map((ch, i) => (mask[i] || ch === "\n" ? ch : " "));
   const closed = closedBrackets(value, mask);
   const opened = new Map([...closed].map(([open, close]) => [close, open]));
   const calls: BlockCalls = {
@@ -686,31 +694,43 @@ function blockCalls(value: string): BlockCalls {
 
 const METHOD_BODY_RE = /(?<![\w$.])(?!(?:if|for|while|switch|catch|with)\b)[\w$]+\s*\([^()]*\)\s*$/;
 
+const TYPE_ARGUMENTS_RE = /<[\w$\s,.[\]|&]*>(?=\s*\()/g;
+
+function lastOperand(value: string, mask: boolean[], text: string, start: number): number {
+  const code = text.replace(TYPE_ARGUMENTS_RE, (types) => " ".repeat(types.length));
+  const end = statementEnds(value.slice(start), mask.slice(start), [])[0] ?? value.length;
+  let at = start;
+  let depth = 0;
+  for (let i = start; i < start + end && i < value.length; i++) {
+    if (!mask[i]) continue;
+    if (/[([{]/.test(code[i])) depth++;
+    else if (/[)\]}]/.test(code[i]) && --depth < 0) break;
+    else if (code[i] === "," && depth === 0) at = i + 1;
+  }
+  return at;
+}
+
 function assignedAnswers(value: string): string {
   const mask = codeMask(value);
   const text = withoutComments(value);
   const closed = closedBrackets(value, mask);
-  let out = "";
+  const answers = new Set<number>();
   for (let i = 0; i < value.length; i++) {
+    if (!mask[i]) continue;
     const close = closed.get(i);
-    const isFunction = (): boolean =>
-      FUNCTION_BLOCK_RE.test(text.slice(0, i + 1)) || METHOD_BODY_RE.test(text.slice(0, i));
-    if (close !== undefined && value[i] === "{" && isFunction()) {
-      out += value.slice(i, close + 1);
-      i = close;
-      continue;
-    }
-    const answer =
-      mask[i] && !/[\w$.]/.test(value[i - 1] ?? "")
-        ? /^return(?![\w$])[^\S\n]*(?=[^\s;}:])/.exec(text.slice(i))
-        : null;
-    if (answer === null) out += value[i];
-    else {
-      out += `return ${ASSIGN_ANSWER}`;
-      i += "return".length - 1;
+    if (close !== undefined && value[i] === "{") {
+      const isFunction =
+        FUNCTION_BLOCK_RE.test(text.slice(0, i + 1)) || METHOD_BODY_RE.test(text.slice(0, i));
+      if (isFunction) i = close;
+    } else if (!/[\w$.]/.test(value[i - 1] ?? "")) {
+      const answer = /^return(?![\w$])[^\S\n]*(?=[^\s;}:])/.exec(text.slice(i));
+      if (answer !== null) answers.add(lastOperand(value, mask, text, i + "return".length));
     }
   }
-  return out;
+  return value
+    .split("")
+    .map((ch, i) => (answers.has(i) ? ` ${ASSIGN_ANSWER}${ch}` : ch))
+    .join("");
 }
 
 interface Bracket {
