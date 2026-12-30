@@ -1962,7 +1962,7 @@ Object.defineProperty(QueryMethods, included, {
       Object.defineProperty(ActiveRecord.Relation.prototype, methodName, {
         configurable: true,
         get(this: QueryMethodsHost): unknown {
-          /** @perf 3x — PERMANENT */
+          /** @perf 3x — CONVERGEABLE marshal-loaded-relation-loses-values-when-spawned */
           const isObject = !(this._values instanceof Map);
           if (isObject)
             return Object.hasOwn(this._values, name) ? this._values[name] : defaultValue();

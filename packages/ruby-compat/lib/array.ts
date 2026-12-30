@@ -1691,23 +1691,24 @@ export function flatten(ary: readonly unknown[]): unknown[] {
     tmp = rbCheckArrayType(ary[i]);
     if (tmp !== null) break;
   }
-  const result = ary.slice(0, i);
+  const result: unknown[] = [];
+  for (let j = 0; j < i; j++) result.push(ary[j]);
   if (tmp === null) return result;
 
   const memo = new Set<unknown>([ary]);
   const walk = (level: readonly unknown[], start: number): void => {
-    for (let i = start; i < level.length; i++) {
-      const elt = level[i];
-      const tmp = rbCheckArrayType(elt);
-      if (tmp === null) result.push(elt);
-      else descend(tmp);
+    for (let k = start; k < level.length; k++) {
+      const elt = level[k];
+      const nested = rbCheckArrayType(elt);
+      if (nested === null) result.push(elt);
+      else descend(nested);
     }
   };
-  const descend = (tmp: unknown[]): void => {
-    if (memo.has(tmp)) throw new ArgumentError("tried to flatten recursive array");
-    memo.add(tmp);
-    walk(tmp, 0);
-    memo.delete(tmp);
+  const descend = (nested: unknown[]): void => {
+    if (memo.has(nested)) throw new ArgumentError("tried to flatten recursive array");
+    memo.add(nested);
+    walk(nested, 0);
+    memo.delete(nested);
   };
   descend(tmp);
   walk(ary, i + 1);

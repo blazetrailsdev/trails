@@ -367,6 +367,16 @@ describe("Array#flatten", () => {
     expect(flatten([[target]])[0]).toBe(target);
   });
 
+  it("answers a plain Array for an Array subclass, flat or nested", () => {
+    class Sub extends Array<unknown> {}
+
+    for (const ary of [Sub.of(1, 2), Sub.of(1, [2])]) {
+      const result = flatten(ary);
+      expect(result).toEqual([1, 2]);
+      expect(result.constructor).toBe(Array);
+    }
+  });
+
   it("asks an element for to_ary once", () => {
     const toAry = vi.fn(() => ["b"]);
 
