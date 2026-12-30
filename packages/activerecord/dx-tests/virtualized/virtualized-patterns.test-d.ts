@@ -145,6 +145,10 @@ class Archive extends UiAction {
   }
 }
 
+class StoryDep extends Base {
+  declare readonly _schemaColumns?: "id" | "story_id" | (string & {});
+}
+
 class Notice extends Base {
   static newestFirst(): Relation<Notice> {
     return this.order({ id: "desc" });
@@ -493,6 +497,19 @@ describe("generated attribute accessors", () => {
 
     e.overloaded_float = "1.1";
     expectTypeOf(e.overloaded_float).toBeNumber();
+  });
+});
+
+describe("column names in a hash", () => {
+  it("order takes SQLite's rowid, which no schema lists, and refuses a misspelled column", () => {
+    expectTypeOf(StoryDep.where({ story_id: 1 }).order({ rowid: "asc" })).toEqualTypeOf<
+      Relation<StoryDep>
+    >();
+    expectTypeOf(StoryDep.order({ rowid: "desc", id: "asc" })).toEqualTypeOf<Relation<StoryDep>>();
+    // @ts-expect-error misspelled
+    void StoryDep.all().order({ storyid: "asc" });
+    // @ts-expect-error misspelled
+    void StoryDep.order({ row_id: "asc" });
   });
 });
 

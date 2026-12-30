@@ -282,7 +282,7 @@ describe("StreamingTemplateRenderer", () => {
 
       const fatal = vi.fn();
       const oldLogger = Base.logger;
-      Base.logger = { isDebug: () => false, fatal };
+      Base.logger = { isDebug: () => false, fatal } as never;
       try {
         const renderer = new StreamingTemplateRenderer(lc);
         const chunks = await collectChunks(
@@ -350,7 +350,7 @@ describe("StreamingTemplateRenderer", () => {
 
       const fatal = vi.fn();
       const oldLogger = Base.logger;
-      Base.logger = { isDebug: () => false, fatal };
+      Base.logger = { isDebug: () => false, fatal } as never;
       try {
         await collectChunks(body);
       } finally {

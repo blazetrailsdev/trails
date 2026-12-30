@@ -1,4 +1,4 @@
-import { any } from "@blazetrails/activesupport";
+import { any, type BroadcastLogger, type Logger } from "@blazetrails/activesupport";
 import { Digest } from "@blazetrails/activesupport/digest";
 
 import { ActionView } from "./namespaces.js";
@@ -14,10 +14,6 @@ export interface DigestorOptions {
   format?: string | null;
   finder: LookupContext;
   dependencies?: NestedDependencies | null;
-}
-
-interface Logger {
-  error(message: string): void;
 }
 
 export class Digestor {
@@ -54,8 +50,8 @@ export class Digestor {
     return digest;
   }
 
-  static logger(): Logger {
-    return (ActionView.Base.logger as Logger | null) ?? NullLogger;
+  static logger(): Logger | BroadcastLogger | typeof NullLogger {
+    return ActionView.Base.logger ?? NullLogger;
   }
 
   static tree(

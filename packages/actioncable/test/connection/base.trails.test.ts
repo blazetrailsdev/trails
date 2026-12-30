@@ -26,7 +26,7 @@ function env(): Record<string, unknown> {
 
 function server(): ServerBase {
   const config = new Configuration();
-  config.logger = { info: noop, error: noop, debug: noop };
+  config.logger = { info: noop, error: noop, debug: noop } as never;
   const s = new ServerBase({ config });
   (s as unknown as { _eventLoop: StreamEventLoop })._eventLoop = new StreamEventLoop();
   return s;

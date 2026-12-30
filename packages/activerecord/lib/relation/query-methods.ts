@@ -238,7 +238,7 @@ type MethodName<V> = V extends unknown
 type CheckedKeys<T, H> = {
   [K in keyof H]: string extends K
     ? H[K]
-    : K extends ColumnName<T> | AttributeName<T> | `${string}.${string}`
+    : K extends ColumnName<T> | AttributeName<T> | "rowid" | `${string}.${string}`
       ? H[K]
       : IsTable<NonNullable<H[K]>> extends true
         ? H[K]
