@@ -529,7 +529,7 @@ class ScaffoldedFile {
     const block = params.find((p) => p.kind === "block");
     if (block) last.push(`${local(block.name, "block")}?: (...args: unknown[]) => unknown`);
     if (rest === null) {
-      const added = this.isOutgrown(method) ? ["..._rest: unknown[]"] : [];
+      const added = this.isOutgrown(method) ? [`...${local("_rest", "_rest")}: unknown[]`] : [];
       return [...list, ...last, ...added].join(", ");
     }
     const left = last.length > 0 ? ` /* ${last.join(", ").replaceAll("*/", "* /")} */` : "";

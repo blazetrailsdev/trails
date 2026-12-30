@@ -536,6 +536,7 @@ end`,
   def scan(*ids) = 1
   def read(id, count = 1) = 1
   def move(id) = 1
+  def drop(_rest) = 1
 end`,
       "rails/lib/named_memory.rb": "class NamedMemory < Memory; def find(id) = 1; end",
       "rails/lib/shared_memory.rb": `class SharedMemory < NamedMemory
@@ -546,6 +547,7 @@ end`,
   def scan(id, scope) = 1
   def read(id, count, unit = 1) = 1
   def move(id, to, *rest) = 1
+  def drop(id, to) = 1
 end`,
       "rails/lib/other.rb": "class Other; def close(a, b) = 1; def find(a, b) = 1; end",
     });
@@ -560,6 +562,7 @@ end`,
       "  scan(...ids: unknown[])",
       "  read(id: unknown, count: unknown = 1)",
       "  move(id: unknown, ..._rest: unknown[])",
+      "  drop(_rest: unknown, ..._rest_: unknown[])",
     ]);
     expect(await signatures("lib/named-memory.ts")).toEqual([
       "  find(id: unknown, ..._rest: unknown[])",
@@ -572,6 +575,7 @@ end`,
       "  scan(id: unknown, scope: unknown)",
       "  read(id: unknown, count: unknown, unit: unknown = 1)",
       "  move(id: unknown, to: unknown, ...rest: unknown[])",
+      "  drop(id: unknown, to: unknown)",
     ]);
     const cwd = await link();
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });

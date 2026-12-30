@@ -1711,7 +1711,9 @@ end`,
     const files = {
       "rails/config/initializers/inflections.rb": `ActiveSupport::Inflector.inflections(:en) do |inflect|
   inflect.irregular "cactus", "cacti"
-  inflect.uncountable "metadata_cache", %w[ pollen ]
+  inflect.uncountable "garden"
+  inflect.clear :uncountables
+  inflect.uncountable "metadata_cache", "police", %w[ pollen ]
   inflect.uncountable(*%w[ moss ])
   inflect.plural(/\\A(o)x_eye\\z/i, '\\1xen_eye')
   inflect.singular(/\\A(o)xen_eye\\z/i, '\\1x_eye')
