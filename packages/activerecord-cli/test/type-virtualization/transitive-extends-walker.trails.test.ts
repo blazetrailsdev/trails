@@ -828,7 +828,10 @@ describe("collectBaseDescendants", () => {
 
     const earlier = "{ (...args: any): infer __R; (...args: any): any }";
     const none = 'null | undefined | false | 0 | ""';
-    const numeric = `(NonNullable<${load}> extends infer __T ? __T extends number ? number : __T extends bigint ? bigint : number | bigint : never)`;
+    const numeric = (type: string) =>
+      `(NonNullable<${type}> extends infer __T ? __T extends number ? number : __T extends bigint ? bigint : number | bigint : never)`;
+    const sum = (left: string, right: string) =>
+      `([${left}, ${right}] extends infer __P ? unknown extends (__P & unknown[])[number] ? string | number | bigint : __P extends [string, unknown] | [unknown, string] ? string : __P extends [number, number] ? number : __P extends [bigint, bigint] ? bigint : string | number | bigint : never)`;
     const falsy = `(boolean extends infer __T ? __T extends string ? "" : __T extends number ? 0 : Extract<__T, null | undefined | false> : never)`;
     const castThis = `(ReturnType<NonNullable<import("./post/acc.js").C>["m"]> extends infer __T ? [unknown] extends [__T] ? ${member(POST, "m")} : __T : never)`;
     test.each([
@@ -854,8 +857,11 @@ describe("collectBaseDescendants", () => {
       ["a comparison", "return a > 1;", "boolean"],
       ["a typeof", "return typeof a;", "string"],
       ["a negative", "return -1;", "number"],
+      ["an increment", "return a++;", numeric("unknown")],
+      ["a sum", "return Page.load() + Page.load() + Page.load();", sum(sum(load, load), load)],
+      ["a sum with any", "return a + 1;", sum("unknown", "number")],
       ["a joined string", 'return Page.load() + "";', "string"],
-      ["a difference", "return Page.load() - Page.load();", numeric],
+      ["a difference", "return Page.load() - Page.load();", numeric(load)],
       ["an array", "return [Page.load(this), a];", `(${load} | unknown)[]`],
       ["a relation", "return this.where(a);", undefined],
       ["an unresolved name", "return hidden.load();", undefined],

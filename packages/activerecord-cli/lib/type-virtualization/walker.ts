@@ -1673,6 +1673,10 @@ function readScopeCall(call: ts.CallExpression, typeText: TypeText): ScopeCall |
 function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[] {
   const kinds = ts.SyntaxKind;
   const reading = new Set<ts.Node>();
+  const typesRead = [
+    new Map<ts.Node, string | undefined>(),
+    new Map<ts.Node, string | undefined>(),
+  ];
   const known = (type: ts.Node): string | undefined =>
     isKnown(typeText(type)) ? typeText(type) : undefined;
   const wrap = (generic: string, type: string | undefined): string | undefined =>
@@ -1712,16 +1716,13 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     if (/^([<>]=?|[=!]==?|in|instanceof)$/.test(operator)) return "boolean";
     const types = [typeOf(node.left), typeOf(node.right, isThrough)];
     if (/^[,=]$/.test(operator)) return types[1];
-    if (operator === "+" && types.some((type) => type !== "number")) {
-      if (types.includes("string")) return "string";
-      const pair = `[${types.join(", ")}] extends`;
-      return types.every((type) => type)
-        ? `(${pair} [string, unknown] | [unknown, string] ? string : ${pair} [number, number] ? number : ${pair} [bigint, bigint] ? bigint : string | number | bigint)`
-        : undefined;
-    }
+    if (operator === "+" && types.some((type) => type !== "number"))
+      return types.includes("string") ? "string" : sum(types);
     if (!/^([-+/%&|^]|\*\*?|<<|>>>?)$/.test(operator)) return undefined;
     return types.includes("number") ? "number" : numeric(types[0] ?? types[1]);
   };
+  const sum = ([left = "unknown", right = "unknown"]: (string | undefined)[]): string =>
+    `([${left}, ${right}] extends infer __P ? unknown extends (__P & unknown[])[number] ? string | number | bigint : __P extends [string, unknown] | [unknown, string] ? string : __P extends [number, number] ? number : __P extends [bigint, bigint] ? bigint : string | number | bigint : never)`;
   const numeric = (type = "unknown"): string =>
     type === "number"
       ? type
@@ -1739,6 +1740,11 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     return name === "find" && (ts.isStringLiteralLikeNode(arg) || ts.isNumericLiteral(arg));
   };
   const typeOf = (node: ts.Expression, isThrough = false): string | undefined => {
+    const types = typesRead[+isThrough];
+    if (!types.has(node)) types.set(node, readType(node, isThrough));
+    return types.get(node);
+  };
+  const readType = (node: ts.Expression, isThrough: boolean): string | undefined => {
     if (node.kind === kinds.ThisKeyword) return SCOPE_RELATION;
     if (ts.isIdentifier(node)) return typeOfName(node, isThrough);
     if (isFunctionLiteral(node)) return typeOfFunction(node);
@@ -1770,6 +1776,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     switch (node.kind) {
       case kinds.ConditionalExpression:
         return combined(read(node), isThrough);
+      case kinds.PostfixUnaryExpression:
       case kinds.PrefixUnaryExpression:
         if (node.getText().startsWith("!")) return "boolean";
         if (/^\+[^+]/.test(node.getText())) return "number";
