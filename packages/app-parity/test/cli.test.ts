@@ -1492,12 +1492,16 @@ end`,
   create_table("cacti")
   create_table("spines") { |t| t.references :cactus, foreign_key: true }
   add_foreign_key "needles", "cacti"
+  create_join_table "cacti", "gardens"
 end`,
       "port/db/schema.ts": `${TS}
   await ctx.createTable("cacti", {}, (t) => {});
   await ctx.createTable("spines", {}, (t) => { t.bigint("cactus_id"); t.index(["cactus_id"]); });
   await ctx.addForeignKey("spines", "cacti");
   await ctx.addForeignKey("needles", "cacti", { column: "cactus_id" });
+  await ctx.createTable("cacti_gardens", { id: false }, (t) => {
+    t.bigint("cactus_id", { null: false }); t.bigint("garden_id", { null: false });
+  });
 });`,
     };
     const lines = captured();
@@ -1506,6 +1510,26 @@ end`,
     expect(items.filter((i) => i.status !== "matched")).toEqual([]);
     expect(items.map((i) => i.name)).toContain("spines foreign key → cacti");
     expect(compared.flatMap((f) => f.extra)).toEqual([]);
+    const { "rails/db/schema.rb": _, ...others } = files;
+    const structure = {
+      ...others,
+      "rails/db/structure.sql": `CREATE TABLE "spines" ("cactus_id" bigint, FOREIGN KEY ("cactus_id") REFERENCES "cacti" ("id"));
+INSERT INTO "schema_migrations" (version) VALUES ('20260102030405');`,
+      "port/db/schema.ts": `${TS}
+  await ctx.createTable("spines", { id: false }, (t) => { t.bigint("cactus_id"); });
+  await ctx.addForeignKey("spines", "cacti");
+});`,
+    };
+    await withApp(structure, { schema: { structureSqlDialect: "sqlite" } }, (app) =>
+      main(app, ["schema", "--json"]).then(() => {}),
+    );
+    const fromSql = (JSON.parse(lines[1]) as Report).levels.schema!;
+    expect(fromSql.items.map((i) => `${i.name}: ${i.detail ?? i.status}`)).toEqual([
+      "version: matched",
+      "spines: matched",
+      "spines.cactus_id: matched",
+      "spines foreign key → cacti: matched",
+    ]);
   });
 
   it("matches an infinite or NaN default", async () => {
