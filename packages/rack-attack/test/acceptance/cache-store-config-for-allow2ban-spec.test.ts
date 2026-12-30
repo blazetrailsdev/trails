@@ -1,4 +1,5 @@
 import { get, lastResponse } from "../spec-helper.js";
+import { withinSamePeriod } from "../support/freeze-time-helper.js";
 import { TopLevel } from "@blazetrails/ruby-compat";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -106,19 +107,21 @@ describe("Cache store config when using allow2ban", () => {
 
     await (await Attack.cache()).setStore(new FakeStore());
 
-    await get("/");
-    expect(lastResponse().status).toEqual(200);
+    await withinSamePeriod(async () => {
+      await get("/");
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/scarce-resource");
-    expect(lastResponse().status).toEqual(200);
+      await get("/scarce-resource");
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/scarce-resource");
-    expect(lastResponse().status).toEqual(200);
+      await get("/scarce-resource");
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/scarce-resource");
-    expect(lastResponse().status).toEqual(403);
+      await get("/scarce-resource");
+      expect(lastResponse().status).toEqual(403);
 
-    await get("/");
-    expect(lastResponse().status).toEqual(403);
+      await get("/");
+      expect(lastResponse().status).toEqual(403);
+    });
   });
 });

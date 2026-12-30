@@ -21,7 +21,7 @@ type PasswordArchivableRecord = Base &
     oldPasswords: ReturnType<typeof OldPassword.all> & {
       createBang(attributes: Record<string, unknown>): Promise<OldPassword>;
     };
-    isValidPassword(password: string | null): boolean | Promise<boolean>;
+    isValidPassword(password: string | null): boolean | null | Promise<boolean | null>;
     isWillSaveChangeToEncrypted_password(): unknown;
   };
 
@@ -97,7 +97,7 @@ export class PasswordArchivable {
   }
 
   /** @internal */
-  async archivePassword(this: PasswordArchivableRecord): Promise<unknown> {
+  async archivePassword(this: PasswordArchivableRecord): Promise<true | OldPassword[]> {
     if (this.maxOldPasswords() > 0) {
       if (
         await this.oldPasswords.where({ encrypted_password: this.encrypted_passwordWas }).isExists()
@@ -133,3 +133,25 @@ Concern.included.call(PasswordArchivable, null, function (this: typeof Base) {
 });
 
 Devise.Models!.PasswordArchivable = PasswordArchivable;
+
+declare module "@blazetrails/devise/devise" {
+  namespace Devise {
+    namespace Models {
+      interface PasswordArchivable extends Compatibility, DatabaseAuthenticatable {
+        get oldPasswords(): PasswordArchivableRecord["oldPasswords"];
+        isPasswordPresent(): boolean;
+        validatePasswordArchive(): Promise<void>;
+        maxOldPasswords(): number;
+        isPasswordArchiveIncluded(): Promise<boolean>;
+        get denyOldPasswords(): boolean | number | string | null;
+        set denyOldPasswords(count: boolean | number | string | null);
+        archiveCount(): number;
+        archivePassword(): Promise<true | OldPassword[]>;
+      }
+
+      namespace PasswordArchivable {
+        type ClassMethods = PasswordArchivableClass;
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
 import type { ConstantTableRows } from "./constant-table.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
+import { isAssociationCall } from "./state-machines.js";
 import { classKeyFile, classKeyName, shortestClassKey } from "./transitive-extends-walker.js";
 
 export interface Namespaces {
@@ -32,6 +33,15 @@ function constantPath(
   return dir === "assets" || dir === "javascript" ? undefined : path?.replace(/-/g, "_");
 }
 
+function topLevel(named: readonly string[]): string | undefined {
+  return shortestClassKey(
+    named.filter((key) => {
+      const root = `${directoryOf(slashed(classKeyFile(key)))}/`;
+      return named.every((other) => slashed(classKeyFile(other)).startsWith(root));
+    }),
+  );
+}
+
 function computeType(
   modelRegistry: ReadonlySet<string>,
   fileName: string,
@@ -58,11 +68,36 @@ function computeType(
     if (path === "") break;
   }
   if (named.length < 2) return named[0];
-  const topLevel = named.filter((key) => {
-    const root = `${directoryOf(slashed(classKeyFile(key)))}/`;
-    return named.every((other) => slashed(classKeyFile(other)).startsWith(root));
-  });
-  return shortestClassKey(topLevel);
+  return topLevel(named);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function selfNamedTargets(
+  classes: readonly ClassInfo[],
+  fileName: string,
+  modelRegistry: ReadonlySet<string>,
+  defaultModels: ReadonlySet<string> = new Set(),
+): Map<string, string> {
+  const targets = new Map<string, string>();
+  for (const info of classes) {
+    const top = topLevel([...modelRegistry].filter((key) => classKeyName(key) === info.name));
+    if (top === undefined || classKeyFile(top) === fileName) continue;
+    const root = directoryOf(slashed(classKeyFile(top)));
+    const modelDirectories = [...modelRegistry].map((key) =>
+      directoryOf(slashed(classKeyFile(key))),
+    );
+    if (/\/app\/models\/./u.test(root)) continue;
+    if (modelDirectories.some((directory) => root.startsWith(`${directory}/`))) continue;
+    const path = JSON.stringify(computeRelativeImport(fileName, classKeyFile(top)));
+    const klass = `import(${path}).${defaultModels.has(top) ? "default" : info.name}`;
+    for (const call of info.calls) {
+      if (!isAssociationCall(call) || call.options["polymorphic"] === "true") continue;
+      if (resolveAssociationTarget(call) === info.name) {
+        targets.set(`${info.name}#${call.name}`, klass);
+      }
+    }
+  }
+  return targets;
 }
 
 export function resolveAutoImports(

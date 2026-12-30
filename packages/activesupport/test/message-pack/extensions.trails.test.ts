@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { complex } from "@blazetrails/ruby-compat/complex";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
+import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { ZeroDivisionError, rational } from "@blazetrails/ruby-compat/rational";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 
+import { MessagePack } from "../../lib/message-pack.js";
 import { Extensions, MissingClassError } from "../../lib/message-pack/extensions.js";
 import { Factory } from "@blazetrails/msgpack";
+import { Entry } from "../../lib/cache/entry.js";
 import { HashWithIndifferentAccess } from "../../lib/hash-with-indifferent-access.js";
 
 describe("MessagePackExtensionsTest", () => {
@@ -113,5 +118,58 @@ describe("MessagePackExtensionsTest", () => {
     }
     expect(error).toBeInstanceOf(NameError);
     expect(error).not.toBeInstanceOf(MissingClassError);
+  });
+
+  it("raises NoMethodError for a recursive ext with no payload, whose unpacker is a String", () => {
+    for (const type of [3, 4, 5, 6, 7, 8, 10, 11, 12, 14, 17, 18]) {
+      expect(() => load(Uint8Array.of(0xc7, 0, type)), `ext ${type}`).toThrow(
+        new NoMethodError("undefined method 'read' for an instance of String"),
+      );
+    }
+  });
+
+  it("packs a HashWithIndifferentAccess in insertion order", () => {
+    const hwia = new HashWithIndifferentAccess();
+    hwia.set("b", 1);
+    hwia.set("1", 2);
+    expect([...dump(hwia)]).toEqual([199, 7, 17, 130, 161, 98, 1, 161, 49, 2]);
+  });
+
+  it("packs a cache entry's whole expires_at as a float 64", () => {
+    const entry = new Entry("v", { expiresAt: 1_700_000_000 });
+    expect(MessagePack.CacheSerializer.dump(entry.pack()).slice(-9)).toEqual(
+      Uint8Array.of(0xcb, 0x41, 0xd9, 0x54, 0xfc, 0x40, 0, 0, 0),
+    );
+  });
+
+  it("names and inspects an object it cannot serialize", () => {
+    const unserializable = (object: unknown) => () => Extensions.raiseUnserializable(object);
+    expect(unserializable(new IPAddr.Error("bad"))).toThrow(
+      "Unsupported type IPAddr::Error for object #<IPAddr::Error: bad>",
+    );
+    expect(unserializable([1, "a"])).toThrow('Unsupported type Array for object [1, "a"]');
+    class Pair extends Struct.new("a", "b") {}
+    expect(unserializable(new Pair(1, "x"))).toThrow(
+      'Unsupported type Pair for object #<struct Pair a=1, b="x">',
+    );
+  });
+
+  it("raises Ruby's errors for a payload of the wrong types", () => {
+    const cases: [number[], string][] = [
+      [[0xd4, 0x0c, 0x01], "value must be enumerable"],
+      [[0xd5, 0x0c, 0xa1, 0x61], "value must be enumerable"],
+      [[0xc7, 0x03, 0x0a, 0x01, 0x01, 0x01], "wrong argument type Integer (must respond to :each)"],
+      [[0xc7, 0x05, 0x0b, 0x01, 0xa1, 0x61, 0xc2, 0xc0], "bad value for range"],
+      [[0xd4, 0x06, 0xc0], "invalid jd (not numeric)"],
+    ];
+    for (const [bytes, message] of cases) {
+      expect(() => load(Uint8Array.from(bytes)), message).toThrow(message);
+    }
+  });
+
+  it("takes a Duration of 128 for the signature, as Integer == Duration does", () => {
+    const signed = [0xc7, 0x0a, 0x0a, 0xcb, 0x40, 0x60, 0, 0, 0, 0, 0, 0, 0x90];
+    expect(() => MessagePack.load(Uint8Array.from(signed))).toThrow(EOFError);
+    expect(MessagePack.load(Uint8Array.from([...signed, 0x01]))).toBe(1);
   });
 });

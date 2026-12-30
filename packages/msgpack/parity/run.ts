@@ -1,3 +1,4 @@
+import { resetLocalTimeZoneId } from "@blazetrails/date";
 import { boundariesOf, withoutBoundaries } from "./boundaries.js";
 import { compare, type Divergence } from "./compare.js";
 import { append, caseFrom, type CorpusCase } from "./corpus.js";
@@ -10,6 +11,9 @@ import { evaluate } from "./surfaces.js";
 import type { Case, Spec } from "./value-spec.js";
 
 const BATCH = 500;
+
+process.env.TZ = "UTC";
+resetLocalTimeZoneId();
 
 const { seed, iterations, only, shard, shards, max, write, writeEdges, help } = parseOptions(
   process.argv.slice(2),

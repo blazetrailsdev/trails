@@ -526,6 +526,62 @@ end`,
     expect(tsc).toMatchObject({ status: 0, stdout: "" });
   });
 
+  it.runIf(isBuilt)("writes overrides that need more arguments that typecheck", async () => {
+    await write({
+      "rails/lib/memory.rb": `class Memory
+  def close = 1
+  def find(id) = 1
+  def self.build(size: 1) = 1
+  def each(&block) = 1
+  def scan(*ids) = 1
+  def read(id, count = 1) = 1
+  def move(id) = 1
+  def drop(_rest) = 1
+end`,
+      "rails/lib/named_memory.rb": "class NamedMemory < Memory; def find(id) = 1; end",
+      "rails/lib/shared_memory.rb": `class SharedMemory < NamedMemory
+  def close(reason:) = 1
+  def find(id, scope) = 1
+  def self.build(owner, name, size: 1) = 1
+  def each(from, to, &block) = 1
+  def scan(id, scope) = 1
+  def read(id, count, unit = 1) = 1
+  def move(id, to, *rest) = 1
+  def drop(id, to) = 1
+end`,
+      "rails/lib/other.rb": "class Other; def close(a, b) = 1; def find(a, b) = 1; end",
+    });
+    await scaffold(await appFor(), []);
+    const signatures = async (file: string) =>
+      (await read(file)).match(/^ {2}(static )?\w+\(.*(?=: never)/gm);
+    expect(await signatures("lib/memory.ts")).toEqual([
+      "  static build({ size = 1 }: { size?: unknown } = {}, ..._rest: unknown[])",
+      "  close(..._rest: unknown[])",
+      "  find(id: unknown, ..._rest: unknown[])",
+      "  each(block?: (...args: unknown[]) => unknown, ..._rest: unknown[])",
+      "  scan(...ids: unknown[])",
+      "  read(id: unknown, count: unknown = 1)",
+      "  move(id: unknown, ..._rest: unknown[])",
+      "  drop(_rest: unknown, ..._rest_: unknown[])",
+    ]);
+    expect(await signatures("lib/named-memory.ts")).toEqual([
+      "  find(id: unknown, ..._rest: unknown[])",
+    ]);
+    expect(await signatures("lib/shared-memory.ts")).toEqual([
+      "  static build(owner: unknown, name: unknown, { size = 1 }: { size?: unknown } = {})",
+      "  close({ reason }: { reason: unknown })",
+      "  find(id: unknown, scope: unknown)",
+      "  each(from: unknown, to: unknown, block?: (...args: unknown[]) => unknown)",
+      "  scan(id: unknown, scope: unknown)",
+      "  read(id: unknown, count: unknown, unit: unknown = 1)",
+      "  move(id: unknown, to: unknown, ...rest: unknown[])",
+      "  drop(id: unknown, to: unknown)",
+    ]);
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+  });
+
   it.runIf(isBuilt)("looks a superclass up outside its own class", async () => {
     const ring = (name: string) =>
       `class ${name} < Base; def turn(a: 1) = 1; class Base < ${name}; def turn(b: 1) = 1; end; end`;

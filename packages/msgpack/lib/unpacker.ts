@@ -1,11 +1,13 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { EncodingError } from "@blazetrails/ruby-compat/encoding-error";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { defineModule, include, rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
-import { rbObjClass } from "@blazetrails/ruby-compat/object";
+import { rbInspect, rbObjClass } from "@blazetrails/ruby-compat/object";
 import { RangeError } from "@blazetrails/ruby-compat/range-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { Buffer } from "./buffer.js";
@@ -57,7 +59,19 @@ interface StackEntry {
   key: unknown;
 }
 
-const utf8 = new TextDecoder("utf-8");
+const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+function bufferReadTopAsSymbol(bytes: Uint8Array): symbol {
+  let name: string;
+  try {
+    name = strictUtf8.decode(bytes);
+  } catch (error) {
+    if (!(error instanceof globalThis.TypeError)) throw error;
+    throw new EncodingError(`invalid symbol in encoding UTF-8 :${rbInspect(bytes)}`);
+  }
+  return Symbol.for(name);
+}
 
 function concatBytes(chunks: Uint8Array[]): Uint8Array {
   if (chunks.length === 1) return chunks[0].slice();
@@ -184,7 +198,12 @@ export class Unpacker {
   }
 
   feedReference(data: string | Uint8Array): this {
-    this.buffer.write(data);
+    if (!(data instanceof Uint8Array)) {
+      data = stringValue(data);
+    }
+
+    this.buffer.appendStringReference(data);
+
     return this;
   }
 
@@ -278,7 +297,7 @@ export class Unpacker {
   fullUnpack(): unknown {
     const obj = this.read();
 
-    const extra = this.buffer.size();
+    const extra = this.buffer.topReadableSize();
     if (extra > 0) {
       throw new MalformedFormatError(`${extra} extra bytes after the deserialized object`);
     }
@@ -528,13 +547,12 @@ export class Unpacker {
       const bytes = this.buffer.readAll(length);
       let ret: number;
       if (this.optimizedSymbolExtType && this.symbolExtType === rawType) {
-        ret = this.objectCompleteSymbol(fromMsgpackExt(bytes));
+        ret = this.objectCompleteSymbol(bufferReadTopAsSymbol(bytes));
       } else if (this.isReadingMapKey() && rawType === RAW_TYPE_STRING) {
-        const key = utf8.decode(bytes);
         if (this.symbolizeKeys) {
-          ret = this.objectCompleteSymbol(Symbol.for(key));
+          ret = this.objectCompleteSymbol(bufferReadTopAsSymbol(bytes));
         } else {
-          ret = this.objectComplete(key);
+          ret = this.objectComplete(utf8.decode(bytes));
         }
       } else {
         if (rawType === RAW_TYPE_STRING) {
@@ -873,6 +891,12 @@ export class Unpacker {
               top.object = rbHashAset(
                 top.object as object,
                 Symbol.for(top.key),
+                this.uk.lastObject,
+              );
+            } else if (this.symbolizeKeys && top.key instanceof Uint8Array) {
+              top.object = rbHashAset(
+                top.object as object,
+                fromMsgpackExt(top.key),
                 this.uk.lastObject,
               );
             } else {

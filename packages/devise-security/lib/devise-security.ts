@@ -13,7 +13,7 @@ declare module "@blazetrails/devise/namespaces" {
     passwordComplexityValidator: string | Validator;
     passwordArchivingCount: number;
     denyOldPasswords: boolean | number | string | null;
-    emailValidation: unknown;
+    emailValidation: boolean | Record<string, unknown>;
     captchaForRecover: boolean;
     captchaForSignUp: boolean;
     captchaForSignIn: boolean;
@@ -24,7 +24,7 @@ declare module "@blazetrails/devise/namespaces" {
     captchaForConfirmation: boolean;
     verificationCodeGenerator: () => string;
     expireAfter: Duration;
-    deleteExpiredAfter: Duration;
+    deleteExpiredAfter: Duration | number;
     paranoidCodeRegenerateAfterAttempt: number;
     allowPasswordsEqualToEmail: boolean;
   }

@@ -30,7 +30,7 @@ describe("ActiveRecord::Encryption::Aes256GcmTest (trails)", () => {
 
     const cipher = new Cipher(key, { deterministic: true });
     const message = cipher.encrypt("hello world");
-    expect(message.headers.get("iv")).toEqual(expectedIv);
+    expect(message.headers.get(Symbol.for("iv"))).toEqual(expectedIv);
   });
 
   it("serialized envelope is byte-identical to MRI (single base64 hop)", () => {
@@ -44,8 +44,8 @@ describe("ActiveRecord::Encryption::Aes256GcmTest (trails)", () => {
   it("raises EncryptedContentIntegrity for a truncated auth tag", () => {
     const key = generateKey();
     const fresh = new Cipher(key).encrypt("hello world");
-    const iv = fresh.headers.get("iv") as Buffer;
-    const realTag = fresh.headers.get("at") as Buffer;
+    const iv = fresh.headers.get(Symbol.for("iv")) as Buffer;
+    const realTag = fresh.headers.get(Symbol.for("at")) as Buffer;
 
     const forged = new Message({ payload: fresh.payload });
     forged.headers.add({ iv, at: realTag.subarray(0, 10) });

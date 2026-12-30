@@ -11,6 +11,7 @@ import { NoMethodError } from "./no-method-error.js";
 import {
   isPlainHash,
   rbBuiltinClassName,
+  rbCString,
   rbInspect,
   rbObjClass,
   rbObjClassname,
@@ -1303,7 +1304,7 @@ export class Hash<K, V> extends Map<K, V> {
   #eqlKeys = new Map<number, K[]>();
   #stHash = new WeakMap<object, number>();
   #identhash = false;
-  #binaryKeys = false;
+  #stringObjectKeys = false;
   #iterLev = 0;
 
   /**
@@ -1387,7 +1388,7 @@ export class Hash<K, V> extends Map<K, V> {
     const stored = this.hashStlikeLookup(key);
     if (stored === key && !this.#identhash && isObjectKey(key) && !super.has(key)) {
       const h = rbHash(key);
-      if (key instanceof Uint8Array) this.#binaryKeys = true;
+      if (key instanceof Uint8Array || key instanceof rbCString) this.#stringObjectKeys = true;
       this.#stHash.set(key, h);
       const bucket = this.#eqlKeys.get(h);
       if (bucket) bucket.push(key);
@@ -1451,18 +1452,22 @@ export class Hash<K, V> extends Map<K, V> {
    * `bigint` that fits a `number` is looked up as that `number`. A binary
    * String, whose seat is a `Uint8Array`, is `eql?` to the 7-bit JS string it
    * spells and hashes as it does (`rb_str_eql`, `vendor/ruby/v3.3.11/string.c:3773`,
-   * over `rb_str_comparable`, `string.c:3671`), so either finds the other.
+   * over `rb_str_comparable`, `string.c:3671`), so either finds the other, and
+   * so does an instance of a String subclass, whose class neither function reads.
    */
   private hashStlikeLookup(key: K): K {
     if (typeof key === "bigint" && Number.isSafeInteger(Number(key))) return Number(key) as K;
     if (this.#identhash) return key;
-    if (typeof key === "string" ? !this.#binaryKeys || super.has(key) : !isObjectKey(key)) {
+    if (typeof key === "string" ? !this.#stringObjectKeys || super.has(key) : !isObjectKey(key)) {
       return key;
     }
     const stored = this.#eqlKeys.get(rbHash(key))?.find((k) => rbEql(k, key));
     if (stored !== undefined) return stored;
     if (key instanceof Uint8Array && key.every((byte) => byte < 0x80)) {
       const str = new TextDecoder().decode(key) as K;
+      if (super.has(str)) return str;
+    } else if (key instanceof rbCString) {
+      const str = String(key) as K;
       if (super.has(str)) return str;
     }
     return key;

@@ -6512,10 +6512,12 @@ describe(
         require "json"
         ex = ApiExtractor.new
         ex.process_file(File.join(${JSON.stringify(dir)}, "m.rb"), ${JSON.stringify(dir)})
-        resolve_superclass_guards!([ex])
+        classes = ex.classes.transform_values { |info| { superclass: info[:superclass] } }
+        guards = ex.classes.transform_values { |info| info[:superclassGuard] }.compact
+        resolve_superclass_guards!([{ modules: ex.modules, classes: classes, superclassGuards: guards }])
         out = {}
         ex.classes.each do |fqn, info|
-          out[fqn] = { superclass: info[:superclass], constantized: !!info[:constantizedSuperclass], params: info[:classMethods].map { |m| [m[:name], m[:params].size] } }
+          out[fqn] = { superclass: classes[fqn][:superclass], constantized: !!info[:constantizedSuperclass], params: info[:classMethods].map { |m| [m[:name], m[:params].size] } }
         end
         puts JSON.generate(out)
       `;

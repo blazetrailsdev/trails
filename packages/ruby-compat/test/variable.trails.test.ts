@@ -200,12 +200,9 @@ describe("rb_const_get", () => {
     });
 
     it("raises for an invalid name on every read", () => {
-      expect(() => constGet(Sub, "ConstGetOuter::inner")).toThrow(
-        "wrong constant name ConstGetOuter::inner",
-      );
-      expect(() => constGet(Sub, "ConstGetOuter::inner")).toThrow(
-        "wrong constant name ConstGetOuter::inner",
-      );
+      constSet(TopLevel, "ConstGetOuter", Outer);
+      expect(() => constGet(Sub, "ConstGetOuter::inner")).toThrow("wrong constant name inner");
+      expect(() => constGet(Sub, "ConstGetOuter::inner")).toThrow("wrong constant name inner");
     });
 
     it("names the missing segment, not the path", () => {

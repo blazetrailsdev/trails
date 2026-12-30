@@ -4,7 +4,12 @@ import { PeriodNotFound, Timezone, TimezonePeriod } from "@blazetrails/tzinfo";
 import { Comparable } from "@blazetrails/ruby-compat/comparable";
 import { PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
-import { basicObjRespondTo, rbObjRespondTo, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import {
+  basicObjRespondTo,
+  rbMethodCheck,
+  rbObjRespondTo,
+  rbObjClassname,
+} from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { actsLike } from "./core-ext/object/acts-like.js";
 import { Duration } from "./duration.js";
@@ -226,7 +231,9 @@ export class TimeWithZone {
   }
 
   get period(): TimezonePeriod {
-    return (this._period ??= this._timeZone.periodForUtc(this._utc!));
+    return (this._period ??= rbMethodCheck(this._timeZone, "periodForUtc").periodForUtc(
+      this._utc!,
+    ));
   }
 
   get timeZone(): TimeZone | Timezone {

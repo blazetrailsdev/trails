@@ -7,12 +7,14 @@ import {
   TimeWithZone,
   TimeZone,
   isHtmlSafe,
+  isPlainObject,
 } from "@blazetrails/activesupport";
 import { ExtensionValue } from "@blazetrails/msgpack";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 import { Complex, complex } from "@blazetrails/ruby-compat/complex";
 import { Hash } from "@blazetrails/ruby-compat/hash";
-import { constSet } from "@blazetrails/ruby-compat/include";
+import { constSet, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { rbDbl2num, rbFloatTypeP } from "@blazetrails/ruby-compat/numeric";
 import { TopLevel, rbCDate, rbModName, rbObjAsString } from "@blazetrails/ruby-compat/object";
@@ -40,13 +42,18 @@ export function seatMessage(klass: MessageClass): void {
   messageClass = klass;
 }
 
+function utf8Text(value: unknown): string {
+  if (typeof value !== "string") throw new ArgumentError("not a UTF-8 String");
+  return value;
+}
+
 class HasValue extends Struct.new("value") {
   declare value: string;
 }
 
 export class ParityFromMsgpackExt extends HasValue {
   static fromMsgpackExt(string: unknown): ParityFromMsgpackExt {
-    return new this(String(string).replace(/!$/, ""));
+    return new this(utf8Text(string).replace(/!$/, ""));
   }
   toMsgpackExt(): string {
     return `${this.value}!`;
@@ -55,7 +62,7 @@ export class ParityFromMsgpackExt extends HasValue {
 
 export class ParityJsonCreate extends HasValue {
   static jsonCreate(hash: unknown): ParityJsonCreate {
-    return new this((hash as { value: string }).value);
+    return new this(utf8Text(isPlainObject(hash) ? (hash.value ?? null) : null));
   }
   asJson(): { value: string } {
     return { value: this.value };
@@ -78,6 +85,17 @@ const OBJECT_CLASSES: Record<ObjectClass, new (value: string) => HasValue> = {
 };
 
 const REGEXP_FLAGS: Record<string, string> = { m: "s", i: "i" };
+
+const regexpFlags = (opts: string): string =>
+  Array.from(opts, (opt) => REGEXP_FLAGS[opt] ?? opt).join("");
+
+function regexpSource(source: string): string {
+  return source.replace(
+    /\\[^]|\(\?([mix]*)-?([mix]*):/g,
+    (group: string, on: string | undefined, off: string | undefined) =>
+      on || off ? `(?${regexpFlags(on!)}${off && `-${regexpFlags(off)}`}:` : group,
+  );
+}
 
 const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 
@@ -180,7 +198,7 @@ export function build(spec: Spec): unknown {
     case "pathname":
       return new Pathname(spec.v);
     case "regexp":
-      return new RegExp(spec.source, [...spec.opts].map((c) => REGEXP_FLAGS[c] ?? c).join(""));
+      return new RegExp(regexpSource(spec.source), regexpFlags(spec.opts));
     case "hwia": {
       const h = new HashWithIndifferentAccess(hash(spec.v));
       if (spec.default) h.setDefault(build(spec.default));
@@ -204,12 +222,14 @@ export function build(spec: Spec): unknown {
       return new messageClass({
         payload: build(spec.p) as never,
         headers: spec.h.reduce(
-          (headers, [k, v]) => headers.set(spec.keys ? Symbol.for(k) : k, build(v)),
-          new Hash<string | symbol, unknown>(),
+          (headers, [k, v]) => headers.set(Symbol.for(k), build(v)),
+          new Hash<symbol, unknown>(),
         ) as never,
       });
     case "packed":
       return unhex(spec);
+    case "stream":
+      throw new Error("a stream has no value");
   }
 }
 
@@ -223,7 +243,13 @@ function pairs(entries: Iterable<[unknown, unknown]>): Description[] {
   return Array.from(entries, ([k, v]) => [describe(k), describe(v)] as unknown as Description);
 }
 
-function describe(value: unknown): Description {
+export function isHash(value: unknown): boolean {
+  if (value instanceof HashWithIndifferentAccess) return false;
+  return value instanceof Hash || isPlainObject(value);
+}
+
+export function describe(value: unknown): Description {
+  if (value instanceof Generic && Object.isFrozen(value)) value = rbObjDup(value);
   if (value == null) return ["nil"];
   if (typeof value === "boolean") return ["bool", String(value)];
   if (rbFloatTypeP(value)) return ["float", floatHex(Number(value))];

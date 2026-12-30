@@ -1,4 +1,4 @@
-import type { Base } from "@blazetrails/activerecord";
+import type { Base, Relation } from "@blazetrails/activerecord";
 import {
   Concern,
   extend,
@@ -9,6 +9,7 @@ import {
   type TimeZone,
 } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
+import type { ModelClass } from "@blazetrails/devise/models";
 import type { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
@@ -56,7 +57,7 @@ export class PasswordExpirable {
     return this.isPasswordChangeRequested() || this.isPasswordTooOld();
   }
 
-  async needChangePasswordBang(this: PasswordExpirableRecord): Promise<unknown> {
+  async needChangePasswordBang(this: PasswordExpirableRecord): Promise<boolean | null | undefined> {
     if (!this.isPasswordExpirationEnabled()) return null;
 
     this.needChangePassword();
@@ -180,3 +181,35 @@ Concern.included.call(PasswordExpirable, null, function (this: PasswordExpirable
 });
 
 Devise.Models!.PasswordExpirable = PasswordExpirable;
+
+declare module "@blazetrails/devise/devise" {
+  namespace Devise {
+    namespace Models {
+      interface PasswordExpirable {
+        isNeedChangePassword(): boolean;
+        needChangePasswordBang(): Promise<boolean | null | undefined>;
+        expirePasswordBang(): Promise<boolean | null | undefined>;
+        requestPasswordChangeBang(): Promise<boolean | null | undefined>;
+        needChangePassword(): void;
+        expirePassword(): void;
+        requestPasswordChange(): void;
+        get expirePasswordAfter(): Expiry;
+        isPasswordChangeRequested(): boolean;
+        isPasswordTooOld(): boolean;
+        isPasswordExpired(): boolean;
+        updatePasswordChanged(): void;
+        isPasswordExpirationEnabled(): boolean;
+        isExpirePasswordOnDemand(): boolean;
+      }
+
+      namespace PasswordExpirable {
+        interface ClassMethods extends Pick<PasswordExpirableClass, "expirePasswordAfter"> {
+          withPasswordChangeRequested<T extends Base>(this: ModelClass<T>): Relation<T>;
+          withoutPasswordChangeRequested<T extends Base>(this: ModelClass<T>): Relation<T>;
+          withExpiredPassword<T extends Base>(this: ModelClass<T>): Relation<T>;
+          withoutExpiredPassword<T extends Base>(this: ModelClass<T>): Relation<T>;
+        }
+      }
+    }
+  }
+}

@@ -380,6 +380,16 @@ export class Buffer {
     return length;
   }
 
+  /** @internal */
+  appendStringReference(string: string | Uint8Array): number {
+    const bytes = typeof string === "string" ? new TextEncoder().encode(string) : string;
+    const length = bytes.length;
+    if (length > 0) {
+      this.appendLongString(bytes, typeof string !== "string");
+    }
+    return length;
+  }
+
   private appendLongString(string: Uint8Array, ascii8bit: boolean): void {
     if (this._io != null) {
       this.flush();

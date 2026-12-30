@@ -152,6 +152,19 @@ function requiredWith(own: string[], inherited: readonly string[]): string[] {
   return shared.length === inherited.length ? own : shared;
 }
 
+function arityOf(params: readonly RubyParam[] = []): { required: number; accepted: number } {
+  const splat = params.findIndex((p) => p.kind === "rest");
+  const fixed = splat === -1 ? params : params.slice(0, splat);
+  const positional = fixed.filter((p) => p.kind === "req" || p.kind === "opt");
+  const required = positional.map((p) => p.kind).lastIndexOf("req") + 1;
+  if (splat !== -1) return { required, accepted: Infinity };
+  const has = (kind: RegExp) => Number(params.some((p) => kind.test(p.kind)));
+  return {
+    required: has(/^keyreq$/) ? positional.length + 1 : required,
+    accepted: positional.length + has(/^key/) + has(/^block$/),
+  };
+}
+
 function braced(members: readonly string[]): string {
   return members.length > 0 ? `{\n${members.join("\n\n")}\n}` : "{}";
 }
@@ -424,11 +437,11 @@ class ScaffoldedFile {
     return this.use(`type ${name}`, module);
   }
 
-  private overridden(method: RubyMethod): RubyMethod[] {
+  private overridden(method: RubyMethod, info = this.info): RubyMethod[] {
     const found: RubyMethod[] = [];
     if (method.owner === "" || (method.name === "initialize" && !method.singleton)) return found;
     const seen: string[] = [];
-    let [owner, info] = [method.owner, this.info];
+    let { owner } = method;
     while (!seen.includes(owner)) {
       seen.push(owner);
       const superclass = info.owners?.[owner]?.superclass;
@@ -440,6 +453,19 @@ class ScaffoldedFile {
       found.push(...siblings.filter((m) => m.name === method.name).slice(-1));
     }
     return found;
+  }
+
+  private isOutgrown(method: RubyMethod): boolean {
+    const { accepted } = arityOf(method.params);
+    return Object.values(this.code).some((info) =>
+      info.methods.some(
+        (m) =>
+          m.name === method.name &&
+          m.singleton === method.singleton &&
+          arityOf(m.params).required > accepted &&
+          this.overridden(m, info).includes(method),
+      ),
+    );
   }
 
   private inheritedKeywords(method: RubyMethod): { keys: string[]; required: string[] } {
@@ -502,7 +528,10 @@ class ScaffoldedFile {
     }
     const block = params.find((p) => p.kind === "block");
     if (block) last.push(`${local(block.name, "block")}?: (...args: unknown[]) => unknown`);
-    if (rest === null) return [...list, ...last].join(", ");
+    if (rest === null) {
+      const added = this.isOutgrown(method) ? [`...${local("_rest", "_rest")}: unknown[]`] : [];
+      return [...list, ...last, ...added].join(", ");
+    }
     const left = last.length > 0 ? ` /* ${last.join(", ").replaceAll("*/", "* /")} */` : "";
     return [...list, `${rest}${left}`].join(", ");
   }

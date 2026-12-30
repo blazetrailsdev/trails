@@ -137,9 +137,6 @@ describe("ModelsTest", () => {
     const warn = vi.spyOn(DeviseInvitable.deprecator(), "warn").mockReturnValue(undefined);
 
     const model = class extends User {
-      declare static invitedByClassName: unknown;
-      declare static invitedByForeignKey: unknown;
-
       static {
         this.devise("invitable", {
           invitedByClassName: "Admin",

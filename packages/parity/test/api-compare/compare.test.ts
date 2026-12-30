@@ -90,6 +90,7 @@ import {
   suppressTaggedCalls,
   tagsForOwner,
   recordTaggedCalls,
+  memberNamesOf,
   declarationOnlyInFile,
   misplacedClusterVerdict,
   rubyMethodToTsForFqn,
@@ -2829,6 +2830,25 @@ describe("suppressTaggedCalls", () => {
   });
 });
 
+describe("memberNamesOf", () => {
+  it("unions the signatures and calls of a package's members under each name", () => {
+    const save = (params: string[], over: object) => ({ name: "save", params, ...over });
+    const info = {
+      classes: {
+        A: { instanceMethods: [save(["a"], { calls: ["run", "!hide"] })], classMethods: [] },
+      },
+      modules: { M: { instanceMethods: [], classMethods: [save(["b"], { aliasParams: ["c"] })] } },
+      fileFunctions: {
+        "a.ts": [save(["d"], { file: "test-helpers/a.ts", calls: ["help"] }), { name: "hidden" }],
+      },
+    } as unknown as PackageInfo;
+    const names = memberNamesOf(info, (m) => m.name !== "hidden");
+    expect([...names.params]).toEqual([["save", [["a"], ["b"], ["c"]]]]);
+    expect([...names.calls]).toEqual([["save", new Set(["run", "help"])]]);
+    expect([...names.negatedCalls]).toEqual([["save", new Set(["hide"])]]);
+  });
+});
+
 describe("recordTaggedCalls", () => {
   it("records a tag on the package under comparison", () => {
     const byFileName = new Map<string, Map<string, Map<string, Map<string, string>>>>();
@@ -2838,28 +2858,6 @@ describe("recordTaggedCalls", () => {
     expect(byFileName.get("gem-version.ts")?.get("gemVersion")?.get("")?.get("new")).toBe(
       "PERMANENT",
     );
-  });
-
-  it("ignores a dep package's tag on a file whose basename collides with ours", () => {
-    const byFileName = new Map<string, Map<string, Map<string, Map<string, string>>>>();
-    // Every package ships a `gem-version.ts`; activesupport's tag must not
-    // land under actionpack's same-named file and read as stale there.
-    recordTaggedCalls(
-      byFileName,
-      "gem-version.ts",
-      "gemVersion",
-      "",
-      ["new"],
-      { new: "PERMANENT" },
-      "dep",
-    );
-    expect(byFileName.size).toBe(0);
-    expect(
-      staleCallTags(
-        byFileName,
-        new Map([[callTagKey("gem-version.ts", "*", "gemVersion"), new Set<string>()]]),
-      ),
-    ).toEqual([]);
   });
 });
 

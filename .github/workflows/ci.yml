@@ -2754,7 +2754,7 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'examples/*/parity.config.ts', 'examples/*/packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'examples/*/parity.config.ts', 'examples/*/packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs', 'packages/parity/lib/extraction-cache.rb', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Fetch origin/main and the merge base
         run: |
           git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
@@ -2775,8 +2775,8 @@ jobs:
         run: |
           node scripts/ci/bg-gates.mjs start <<'SPEC'
           ts-api: pnpm exec tsx packages/parity/lib/api-compare/extract-ts-api.ts
-          ruby-api: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-api.json restored from cache"; else cd packages/parity/lib/api-compare && LIB_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-paths.json) LIB_ENTRY_FILES_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-entry-files.json) LIB_EXTRA_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/lib-extra-paths.json) LOCKFILE_PATH=$GITHUB_WORKSPACE/vendor/sources.lock.json PARITY_CONFIG_PATH=$GITHUB_WORKSPACE/parity.config.ts ruby extract-ruby-api.rb; fi
-          ruby-tests: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-tests.json restored from cache"; else cd packages/parity/lib/test-compare && TEST_PATHS_JSON=$(cat $RUNNER_TEMP/ruby-extraction/test-paths.json) ruby extract-ruby-tests.rb; fi
+          ruby-api: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-api.json restored from cache"; else node packages/parity/bin/parity.js api:ruby-extract; fi
+          ruby-tests: if [ "$RUBY_EXTRACTION_HIT" = true ]; then echo "rails-tests.json restored from cache"; else node packages/parity/bin/parity.js test:ruby-extract; fi
           deprecated: pnpm exec tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts --check-deprecated
           eslint-excludes: pnpm exec tsx scripts/test-deps/rails-test-deps.ts && pnpm exec tsx scripts/test-deps/build-fixture-baseline.ts
           privates-manifest after ruby-api,deprecated: pnpm exec tsx packages/parity/lib/api-compare/build-rails-privates-manifest.ts
@@ -3083,7 +3083,10 @@ jobs:
         run: pnpm parity:test:ratchet --package redis
       - name: Prune parity shared cache
         if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        env:
+          PARITY_CACHE_DIR: ${{ runner.temp }}/parity-cache
         run: |
+          node packages/parity/bin/parity.js extraction-cache:touch
           find "$RUNNER_TEMP/parity-cache" -type f -mtime +2 -delete 2>/dev/null || true
           du -sh "$RUNNER_TEMP/parity-cache" || true
       - name: Save parity shared cache
@@ -3228,15 +3231,16 @@ jobs:
           path: |
             packages/parity/lib/api-compare/output/rails-api.json
             packages/parity/lib/test-compare/output/rails-tests.json
-          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'examples/*/parity.config.ts', 'examples/*/packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
+          key: ruby-extraction-${{ steps.ruby-extraction-key.outputs.hash }}-${{ hashFiles('vendor/sources.lock.json', 'vendor/sources.ts', 'parity.config.ts', 'packages/*/parity.config.ts', 'examples/*/parity.config.ts', 'examples/*/packages/*/parity.config.ts', 'packages/parity/lib/vendored-sources.ts', 'packages/parity/eslint/version-dir.mjs', 'packages/parity/lib/extraction-cache.rb', 'packages/parity/lib/api-compare/extract-ruby-api.rb', 'packages/parity/lib/test-compare/extract-ruby-tests.rb') }}
       - name: Naming-shape gate
         if: ${{ !cancelled() }}
         env:
+          PARITY_CACHE_DIR: ${{ runner.temp }}/parity-cache
           RUBY_EXTRACTION_HIT: ${{ steps.ruby-extraction.outputs.cache-hit }}
         run: |
           set -euo pipefail
           if [ "$RUBY_EXTRACTION_HIT" != true ]; then
-            (cd packages/parity/lib/api-compare && API_COMPARE_FORCE=1 LIB_PATHS_JSON=$(cat "$RUNNER_TEMP/ruby-extraction/lib-paths.json") LIB_ENTRY_FILES_JSON=$(cat "$RUNNER_TEMP/ruby-extraction/lib-entry-files.json") LIB_EXTRA_PATHS_JSON=$(cat "$RUNNER_TEMP/ruby-extraction/lib-extra-paths.json") LOCKFILE_PATH=$GITHUB_WORKSPACE/vendor/sources.lock.json PARITY_CONFIG_PATH=$GITHUB_WORKSPACE/parity.config.ts ruby extract-ruby-api.rb)
+            node packages/parity/bin/parity.js api:ruby-extract
           fi
           pnpm parity:api:naming-shape
 

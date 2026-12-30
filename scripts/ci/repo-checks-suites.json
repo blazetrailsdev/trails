@@ -41,6 +41,7 @@
     "packages/parity/test/eslint-cache.test.ts",
     "packages/parity/test/eslint-count.test.ts",
     "packages/parity/test/explain.test.ts",
+    "packages/parity/test/extraction-cache.test.ts",
     "packages/parity/test/guards.test.ts",
     "packages/parity/test/legacy-script-names.test.ts",
     "packages/parity/test/native-api-watch.test.ts",

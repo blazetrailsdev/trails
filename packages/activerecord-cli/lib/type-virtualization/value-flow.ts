@@ -1,6 +1,15 @@
 import * as ts from "./ts-ast.js";
+import {
+  accessName,
+  ASSIGNMENT,
+  isAccess,
+  isBinding as isBindingName,
+  isMemberName,
+  isWrapped,
+  unwrapped,
+  wrapping,
+} from "./walker.js";
 
-type Access = ts.PropertyAccessExpression | ts.ElementAccessExpression;
 type FunctionNode = ts.Node & {
   name?: ts.Node;
   type?: ts.TypeNode;
@@ -24,57 +33,9 @@ export interface ValueFlow {
   isChangedLater(list: ts.Node, holder?: ts.Node): boolean;
 }
 
-export function isAccess(node: ts.Node): node is Access {
-  return ts.isPropertyAccessExpression(node) || node.kind === ts.SyntaxKind.ElementAccessExpression;
+function isBinding(node: ts.Identifier): boolean {
+  return !isMemberName(node) && isBindingName(node);
 }
-
-export function accessName(node: ts.Node): string | undefined {
-  if (ts.isPropertyAccessExpression(node)) return node.name.text;
-  const key = (node as Partial<ts.ElementAccessExpression>).argumentExpression;
-  return key && ts.isStringLiteralLikeNode(key) ? key.text : undefined;
-}
-
-export function isWrapped(
-  node: ts.Node,
-): node is
-  ts.ParenthesizedExpression | ts.AsExpression | ts.SatisfiesExpression | ts.NonNullExpression {
-  return (
-    node.kind === ts.SyntaxKind.ParenthesizedExpression ||
-    node.kind === ts.SyntaxKind.AsExpression ||
-    node.kind === ts.SyntaxKind.SatisfiesExpression ||
-    node.kind === ts.SyntaxKind.NonNullExpression
-  );
-}
-
-export function unwrapped(node: ts.Expression): ts.Expression {
-  while (isWrapped(node)) node = node.expression;
-  return node;
-}
-
-export function wrapping(node: ts.Node): ts.Node {
-  while (isWrapped(node.parent)) node = node.parent;
-  return node;
-}
-
-function isMemberName(node: ts.Node): boolean {
-  const { parent } = node;
-  const { name, propertyName, right } = parent as Partial<ts.BindingElement & ts.QualifiedName>;
-  if (parent.kind === ts.SyntaxKind.BindingElement) return propertyName === node;
-  if (parent.kind === ts.SyntaxKind.QualifiedName) return right === node;
-  return name === node && /^(Prop|Method|[GS]etA|EnumM)/.test(ts.SyntaxKind[parent.kind]);
-}
-
-export function isBinding(node: ts.Identifier): boolean {
-  const { kind } = node.parent;
-  return (
-    (node.parent as Partial<ts.BindingElement>).name === node &&
-    !isMemberName(node) &&
-    kind !== ts.SyntaxKind.ShorthandPropertyAssignment &&
-    kind !== ts.SyntaxKind.ExportSpecifier
-  );
-}
-
-export const ASSIGNMENT = /^[^=!<>]*=$/;
 
 function isPattern({ kind }: ts.Node): boolean {
   const { BindingElement, ObjectBindingPattern, ArrayBindingPattern } = ts.SyntaxKind;
@@ -182,6 +143,7 @@ const flows = new WeakMap<ts.SourceFile, ValueFlow>();
 export function valueFlow(
   sourceFile: ts.SourceFile,
   isMutation: (node: ts.Node) => boolean,
+  mutatedArgument: (node: ts.Node) => ts.Expression | undefined,
 ): ValueFlow {
   const cached = flows.get(sourceFile);
   if (cached) return cached;
@@ -500,6 +462,10 @@ export function valueFlow(
       }
     };
     const pass = (call: Called, arg: ts.Node, kind: Kind): void => {
+      if (kind !== "box" && mutatedArgument(call) === arg) {
+        changed = true;
+        return;
+      }
       const args = argumentsOf(call);
       const functions = functionsOf(call.expression);
       for (const { parameters } of functions) {

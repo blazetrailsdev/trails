@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/flipper",
-  "version": "0.1.0-alpha0.20",
+  "version": "0.1.0-alpha0.21",
   "description": "Feature flags for Trails, mirroring the flipper gem",
   "license": "MIT",
   "repository": {
@@ -45,7 +45,8 @@
     "@blazetrails/rack-protection": "workspace:*",
     "@blazetrails/redis": "workspace:*",
     "@blazetrails/sanitize": "workspace:*",
-    "@blazetrails/trailties": "workspace:*"
+    "@blazetrails/trailties": "workspace:*",
+    "vitest": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "@blazetrails/activerecord": {
@@ -67,6 +68,9 @@
       "optional": true
     },
     "@blazetrails/trailties": {
+      "optional": true
+    },
+    "vitest": {
       "optional": true
     }
   },

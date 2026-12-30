@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Devise } from "@blazetrails/devise";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Range } from "@blazetrails/ruby-compat/range";
@@ -29,11 +30,11 @@ describe("TestSecureValidatableOverrides", () => {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface User extends DeviseSecurityModel {}
   class User extends ApplicationRecord {
-    declare static allowPasswordsEqualToEmail: boolean;
-    declare static emailValidation: unknown;
-    declare static passwordComplexity: Record<string, number>;
-    declare static passwordComplexityValidator: string;
-    declare static passwordLength: Range<number>;
+    declare static allowPasswordsEqualToEmail: Devise.Models.SecureValidatable.ClassMethods["allowPasswordsEqualToEmail"];
+    declare static emailValidation: Devise.Models.SecureValidatable.ClassMethods["emailValidation"];
+    declare static passwordComplexity: Devise.Models.SecureValidatable.ClassMethods["passwordComplexity"];
+    declare static passwordComplexityValidator: Devise.Models.SecureValidatable.ClassMethods["passwordComplexityValidator"];
+    declare static passwordLength: Devise.Models.SecureValidatable.ClassMethods["passwordLength"];
 
     static {
       this.devise("databaseAuthenticatable", "secureValidatable");

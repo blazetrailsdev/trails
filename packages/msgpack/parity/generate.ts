@@ -1,4 +1,8 @@
+import { evaluate } from "./surfaces.js";
 import {
+  STREAM_FACTORIES,
+  STREAM_OPTIONS,
+  STREAM_READS,
   float,
   hex,
   int,
@@ -8,6 +12,7 @@ import {
   type ObjectClass,
   type Pair,
   type Spec,
+  type StreamOp,
   type Surface,
 } from "./value-spec.js";
 
@@ -1165,10 +1170,189 @@ export const LAYER_FAMILIES: Record<string, Family> = {
   },
 };
 
+const CORRUPTED = [
+  "C70007",
+  "C7030A0101",
+  "C7050A0191A161",
+  "D40C01",
+  "D50CA161",
+  "D40380",
+  "D403C0",
+  "D50301C0",
+  "C70304A16101",
+  "D504C0C0",
+  "D50480C0",
+  "C70604A331406901",
+  "D506A161",
+  "D406FF",
+  "C703070000C3",
+  "C70307000080",
+  "C703070080C0",
+  "C707070000CE00015180",
+  "C70707000000A141",
+  "C706070000A34E6F70",
+  "D708000000A44E6F7065",
+  "C70B05CACE00256859000000000000",
+  "C7030B0102C0",
+  "C7040B01A161C2",
+  "C70A0B93010203C0C2",
+  "D40E01",
+  "C7060EA5312E322E33",
+  "D50D1020",
+  "C7020DC3A9",
+  "D5102861",
+  "C70510283F6B3A29",
+  "C70910283F3C6E29613E6229",
+  "C70C10283F2D6D69783A5B622D615D29",
+  "C71610283F6D692D783A2E29283F3A637C64293F5C642B612E",
+  "D710283F692D2D783A29",
+  "D810283F2D6D69783A283F3E637C64293F29",
+  "D510283F",
+  "C71307D3FFFFFFFE0B85EE54C0CE2317434C",
+  "C71405CE00241AFB161128CE01896459CE03B9ACD8E80C",
+  "C71A05CE00246DAC061811CE029A8205CE0BEBC200CDB53701",
+  "C72008CF000001BE6B28CE051BEACF00B0416D65726963",
+  "D50C80",
+  "C7070231383A2D305F30",
+  "C71103C70D04010100",
+  "C71103C70D0401020307",
+  "C7050ED512A161",
+  "C7120ACB406000000000000097C040FAC0C0D0DDFE",
+  "C71508CF000000023D8CFD5E01A3293D00",
+  "C7080912C2A74DC3A4C383",
+  "C7060231383A302E20",
+  "C70D0BC70307000000C76A03070100",
+  "C70C0CC40830F617C0A6EC7BAF",
+  "C70E03CE4B8D30CFC50000",
+  "C70403A33A3A3A",
+  "C7030F613A3A",
+  "C70B10282F2D6D69783A61623B29",
+  "C7120700CA3F000000CA3F00000000",
+  "C71107D3FFFFFEB35595BECE19CA8CD1CEC8",
+  "C7140535003680E903",
+  "D40200",
+  "D400FF",
+];
+
+const PAYLOAD_LIMIT = 2000;
+
+function payload(r: Random): Uint8Array {
+  const families = { ...NATIVE_FAMILIES, ...EXT_FAMILIES };
+  for (;;) {
+    const family = families[r.pick(Object.keys(families))];
+    const spec = r.chance(0.3) ? r.pick(family.edges).spec : family.random(r);
+    const text = JSON.stringify(spec);
+    if (text.length > PAYLOAD_LIMIT || /"(?:times|depth)":/.test(text)) continue;
+    const { bytes } = evaluate({ surface: "extensions", spec });
+    if (bytes !== undefined && bytes.length <= PAYLOAD_LIMIT) return Buffer.from(bytes, "base64");
+  }
+}
+
+function corrupted(r: Random, source: Uint8Array): Uint8Array {
+  let bytes = [...source];
+  for (let edits = r.int(1, 3); edits > 0; edits--) {
+    const at = r.int(0, Math.max(0, bytes.length - 1));
+    switch (r.int(0, 4)) {
+      case 0:
+        bytes = bytes.slice(0, at);
+        break;
+      case 1:
+        bytes[at] = r.int(0, 255);
+        break;
+      case 2:
+        bytes.splice(at, 0, r.int(0, 255));
+        break;
+      case 3:
+        bytes.splice(at, 1);
+        break;
+      default:
+        bytes[at] = (bytes[at] ?? 0) ^ (1 << r.int(0, 7));
+    }
+  }
+  return Uint8Array.from(bytes);
+}
+
+function chunks(r: Random, bytes: Uint8Array): string[] {
+  const cut: string[] = [];
+  for (let at = 0; at < bytes.length;) {
+    const size = r.int(1, r.pick([2, 8, Math.max(1, bytes.length >> 1)]));
+    cut.push(hex(bytes.subarray(at, at + size)));
+    at += size;
+  }
+  return cut;
+}
+
+function streamed(r: Random): Spec {
+  const source = r.chance(0.3) ? corrupted(r, payload(r)) : payload(r);
+  const cut = chunks(r, source);
+  const read = (): StreamOp => [r.pick(STREAM_READS)];
+  const spec = {
+    t: "stream",
+    factory: r.pick(STREAM_FACTORIES),
+    opts: STREAM_OPTIONS.filter(() => r.chance(0.25)),
+  } as const;
+  if (r.chance(0.3)) {
+    return { ...spec, io: cut, ops: Array.from({ length: r.int(1, 5) }, read) };
+  }
+  const ops = cut.flatMap((bytes): StreamOp[] => [
+    ["feed", bytes],
+    ...(r.chance(0.5) ? [read()] : []),
+  ]);
+  return { ...spec, ops: [...ops, ["read"], ["read"]] };
+}
+
+const stream = (ops: StreamOp[], rest: object = {}): Spec => ({
+  t: "stream",
+  factory: "extensions",
+  opts: [],
+  ops,
+  ...rest,
+});
+
+export const BYTE_FAMILIES: Record<string, Family> = {
+  corrupt: {
+    surfaces: ["native", "timestamp", "extensions", "error", "fallback", "serializer", "cache"],
+    edges: on(["extensions"], CORRUPTED.map(packed)),
+    random: (r) => packed(hex(corrupted(r, payload(r)))),
+  },
+  stream: {
+    surfaces: ["stream"],
+    edges: on(
+      ["stream"],
+      [
+        stream([["feed", "93"], ["read"], ["feed", "0102"], ["read"], ["feed", "03"], ["read"]]),
+        stream([["feed", "D9"], ["read"], ["feed", "0361"], ["read"], ["feed", "6263"], ["read"]]),
+        stream([["feed", "C70A03"], ["read"], ["feed", "01"], ["read"], ["feed", "02"], ["read"]]),
+        stream([["feed", "0102"], ["full_unpack"], ["read"]]),
+        stream([
+          ["feed", "920102C003"],
+          ["read_array_header"],
+          ["skip"],
+          ["read"],
+          ["skip_nil"],
+          ["read"],
+        ]),
+        stream([["feed", "81A16101"], ["read_map_header"], ["read"], ["read"], ["read"]]),
+        stream([["feed", "01"], ["read_array_header"], ["read_map_header"], ["read"]]),
+        stream([["feed", "010203A2"], ["each"], ["feed", "6162"], ["each"]]),
+        stream([["feed", "92A161"], ["read"], ["reset"], ["feed", "02"], ["read"]]),
+        stream([["read"], ["each"], ["read"]], { io: ["93", "01", "02", "03", "04", "A1"] }),
+        stream([["full_unpack"], ["read"]], { io: ["01", "02"] }),
+        stream([["feed", "81A16191A162"], ["read"]], { opts: ["symbolize_keys", "freeze"] }),
+        stream([["feed", "81C40161C3"], ["read"]], { opts: ["symbolize_keys"] }),
+        stream([["feed", "81A1FFC3"], ["read"]], { opts: ["symbolize_keys"] }),
+        stream([["feed", "D4F000C70010"], ["read"], ["read"]], { opts: ["allow_unknown_ext"] }),
+      ],
+    ),
+    random: streamed,
+  },
+};
+
 export const FAMILIES: Record<string, Family> = {
   ...NATIVE_FAMILIES,
   ...EXT_FAMILIES,
   ...LAYER_FAMILIES,
+  ...BYTE_FAMILIES,
 };
 
 export interface Generated extends Case {

@@ -5,7 +5,6 @@ import type { CollectionProxy, Relation } from "@blazetrails/activerecord";
 import { ApplicationRecord } from "./application-record.ts";
 import { Accessable, type ClassMethods as AccessableClassMethods } from "./book/accessable.ts";
 import { Sluggable } from "./book/sluggable.ts";
-import type { Access } from "./access.ts";
 import type { Leaf, LeafScopes } from "./leaf.ts";
 import type { Leafable } from "./leafable.ts";
 
@@ -14,7 +13,6 @@ export const THEMES = ["black", "blue", "green", "magenta", "orange", "violet", 
 export interface BookScopes {
   published(): BookRelation;
   ordered(): BookRelation;
-  withEveryoneAccess(): BookRelation;
 }
 
 export type BookRelation = Relation<Book> & BookScopes;
@@ -30,12 +28,10 @@ export class Book extends ApplicationRecord {
   declare everyone_access: boolean;
   declare theme: (typeof THEMES)[number];
   declare leaves: CollectionProxy<Leaf> & LeafScopes;
-  declare accesses: CollectionProxy<Access>;
   declare cover: One;
 
   declare static published: () => BookRelation;
   declare static ordered: () => BookRelation;
-  declare static withEveryoneAccess: () => BookRelation;
   declare static themes: Record<(typeof THEMES)[number], string>;
 
   declare static accessableOrPublished: (typeof AccessableClassMethods)["accessableOrPublished"];

@@ -4,17 +4,18 @@ import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constSet, include, type Included } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { cmp, Comparable } from "@blazetrails/ruby-compat/comparable";
+import { cmp, Comparable, rbCmpint, rbNumCoerceCmp } from "@blazetrails/ruby-compat/comparable";
 import { Rational, rational } from "@blazetrails/ruby-compat/rational";
 import {
   rbCDate,
+  rbCNumeric,
   rbModToS,
   rbSetClassPathString,
   TEMPORAL_METHOD_TABLE,
 } from "@blazetrails/ruby-compat/object";
 import { rbObjIsKindOf, rbDefineAllocFunc } from "@blazetrails/ruby-compat/include";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
-import { stringValue } from "@blazetrails/ruby-compat/string/support";
+import { num2int, stringValue } from "@blazetrails/ruby-compat/string/support";
 import { rbWarning } from "./rb-warning.js";
 import { Time, nowTimeZoneId } from "./time.js";
 
@@ -3090,8 +3091,9 @@ function addFrac(
   df: number,
   fr2: number | Rational,
 ): [jd: number, df: number, sf: Rational] {
-  df += fr2 instanceof Rational ? Number(fr2.div(1)) : Math.floor(fr2);
-  if (df >= DAY_IN_SECONDS) {
+  const dfr = fr2 instanceof Rational ? Number(fr2.div(1)) : Math.floor(fr2);
+  df += dfr;
+  if (dfr && df >= DAY_IN_SECONDS) {
     jd += 1;
     df -= DAY_IN_SECONDS;
   }
@@ -3515,9 +3517,13 @@ function validNthKdayP(
 /** @internal */
 function plainDateFromJd(jd: number | bigint, sg = DEFAULT_SG): Temporal.PlainDate {
   const [nth, rjd] = decodeJd(jd);
-  if (nth !== 0n) throw new DateError("invalid date");
+  if (nth !== 0n && sg !== Date.GREGORIAN) throw new DateError("invalid date");
   const [y, m, d] = cJdToCivil(rjd, sg);
   try {
+    if (nth !== 0n) {
+      const days = Number(jd) - UNIX_EPOCH_IN_CJD;
+      return Temporal.PlainDate.from("1970-01-01").add({ days });
+    }
     return Temporal.PlainDate.from({ year: y, month: m, day: d }, { overflow: "reject" });
   } catch {
     throw new DateError("invalid date");
@@ -3590,7 +3596,7 @@ function num2intWithFrac(
   argcGtN: boolean,
 ): [whole: number, fr: number | Rational] {
   if (v instanceof Rational) {
-    const whole = Number(v.div(1));
+    const whole = num2int(v.div(1));
     const fr = v.mod(1);
     if (!fr.isZero()) {
       if (argcGtN) throw new DateError("invalid fraction");
@@ -3598,7 +3604,7 @@ function num2intWithFrac(
     }
     return [whole, 0];
   }
-  const whole = Math.floor(v);
+  const whole = num2int(Math.floor(v));
   const fr = v - whole;
   if (fr !== 0) {
     if (argcGtN) throw new DateError("invalid fraction");
@@ -3614,7 +3620,11 @@ function num2numWithFrac(
   argcGtN: boolean,
 ): [whole: number | bigint, fr: number | Rational] {
   if (typeof v === "bigint") return [v, 0];
-  return num2intWithFrac(v, unitInSeconds, argcGtN);
+  const whole = v instanceof Rational ? v.div(1) : Math.floor(v);
+  const fr = v instanceof Rational ? v.mod(1) : v - Number(whole);
+  if (fr instanceof Rational ? fr.isZero() : fr === 0) return [whole, 0];
+  if (argcGtN) throw new DateError("invalid fraction");
+  return [whole, fr instanceof Rational ? fr.mul(unitInSeconds) : fr * unitInSeconds];
 }
 
 /** @internal */
@@ -4127,7 +4137,7 @@ function offsetToSec(vof: number | bigint | Rational | string): number | null {
     const vs = dayToSec(vof);
     let n: number;
     if (vs.denominator === 1n) {
-      n = Number(vs.numerator);
+      n = Number(BigInt.asIntN(32, vs.numerator));
     } else {
       n = vs.round();
       if (vs.cmp(n) !== 0) rbWarning("fraction of offset is ignored");
@@ -4266,7 +4276,12 @@ interface DateData {
 
 /** @internal */
 function kNumericP(other: unknown): other is number | bigint | Rational {
-  return typeof other === "number" || typeof other === "bigint" || other instanceof Rational;
+  return (
+    typeof other === "number" ||
+    typeof other === "bigint" ||
+    other instanceof Rational ||
+    other instanceof Number
+  );
 }
 
 /** @internal */
@@ -4388,15 +4403,17 @@ function checkNumeric(obj: unknown, field: string): asserts obj is number | bigi
 
 /** @internal */
 function cmpGen(self: Date, other: unknown): number | null {
-  if (kNumericP(other)) return self.ajd.cmp(other);
-  else if (other instanceof Date) return self.ajd.cmp(other.ajd);
+  if (rbObjIsKindOf(other, rbCNumeric)) {
+    const ajd = self.ajd;
+    return rbCmpint(ajd.cmp(other), ajd.denominator === 1n ? ajd.numerator : ajd, other);
+  } else if (other instanceof Date) return self.ajd.cmp(other.ajd);
   else if (other instanceof Temporal.PlainDate) return self.ajd.cmp(new Date(other).ajd);
   else if (
     (other instanceof Temporal.PlainDateTime || other instanceof Temporal.ZonedDateTime) &&
     rbObjIsKindOf(other, rbCDate)
   )
     return self.ajd.cmp(new DateTime(other).ajd);
-  return null;
+  return rbNumCoerceCmp(self, other);
 }
 
 /** @internal */
@@ -6730,6 +6747,7 @@ function dLiteZero(_self: unknown, ...argv: unknown[]): number {
 }
 
 Object.assign(TEMPORAL_METHOD_TABLE["Temporal.PlainDate"], {
+  cmp: (self: Temporal.PlainDate, other: unknown) => new Date(self).cmp(other),
   marshalDump: (self: Temporal.PlainDate) => new Date(self).marshalDump(),
   iso8601: (self: Temporal.PlainDate) => new Date(self).iso8601(),
   xmlschema: (self: Temporal.PlainDate) => new Date(self).xmlschema(),
@@ -6750,6 +6768,8 @@ Object.assign(TEMPORAL_METHOD_TABLE.rbCDate, {
 
 for (const seat of ["Temporal.PlainDateTime", "Temporal.ZonedDateTime"]) {
   Object.assign(TEMPORAL_METHOD_TABLE[seat], {
+    cmp: (self: Temporal.PlainDateTime | Temporal.ZonedDateTime, other: unknown) =>
+      new DateTime(self).cmp(other),
     iso8601: (self: Temporal.PlainDateTime | Temporal.ZonedDateTime, n = 0) =>
       new DateTime(self).iso8601(n),
     xmlschema: (self: Temporal.PlainDateTime | Temporal.ZonedDateTime, n = 0) =>

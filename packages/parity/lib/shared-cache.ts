@@ -585,7 +585,8 @@ export async function publishShared(
   return true;
 }
 
-function entryPath(dir: string, name: string, key: string): string {
+/** The file of the entry `name` with `key` in the cache directory `dir`. */
+export function entryPath(dir: string, name: string, key: string): string {
   return path.join(dir, `${name}-${key}.json`);
 }
 

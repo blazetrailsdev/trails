@@ -1,6 +1,14 @@
 import type ts from "typescript-5";
 import * as ast from "./ts-ast.js";
-import { readSkipListWrites, SKIP_LIST } from "./walker.js";
+import {
+  isMemberName,
+  readSkipListWrites,
+  SKIP_LIST,
+  staticClass,
+  WRITES_SKIP_LIST,
+  writtenIn,
+} from "./walker.js";
+import type { Link, Linked } from "./module-links.js";
 
 type Ref = readonly [specifier: string, name: string];
 type Parent = readonly [local: string, member?: string];
@@ -9,7 +17,6 @@ interface Module {
   imports: ReadonlyMap<string, Ref>;
   exports: ReadonlyMap<string, Ref | string>;
   stars: readonly string[];
-  skipListWrites: readonly (readonly [receiver: Parent, mutated: boolean])[];
 }
 const SCRIPT = /\.[cm]?tsx?$/u;
 
@@ -91,21 +98,19 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
     ) {
       const name = statement.name.text;
       exports.set(has(statement, typescript.SyntaxKind.DefaultKeyword) ? "default" : name, name);
+    } else if (has(statement as ts.ClassDeclaration, typescript.SyntaxKind.ExportKeyword)) {
+      const { name } = statement as Partial<ts.FunctionDeclaration>;
+      const declared = typescript.isVariableStatement(statement)
+        ? statement.declarationList.declarations.map((declaration) => declaration.name)
+        : [name];
+      const isDefault = has(statement as ts.ClassDeclaration, typescript.SyntaxKind.DefaultKeyword);
+      for (const local of declared)
+        if (local && typescript.isIdentifier(local))
+          exports.set(isDefault ? "default" : local.text, local.text);
     }
     visit(statement, true);
   }
-  const skipListWrites = ast.withTypeScript(typescript, () => {
-    if (!text.includes(SKIP_LIST)) return [];
-    using retained = ast.tsParser().createSourceFile(fileName, text);
-    return readSkipListWrites(retained.sourceFile).flatMap(({ receiver, mutated, instance }) => {
-      if (instance) return [];
-      const name = receiver.getText();
-      if (!/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(name)) return [];
-      const [first, second] = name.split(".");
-      return [[second ? ([first, second] as const) : ([first] as const), mutated] as const];
-    });
-  });
-  return { classes, imports, exports, stars, skipListWrites };
+  return { classes, imports, exports, stars };
 }
 
 function locate(
@@ -177,7 +182,10 @@ function parentsOf(
   };
 }
 
-export type ModuleCache = Map<string, { text: string; module: Module }>;
+export type ModuleCache = Map<
+  string,
+  { text: string; module: Module; sourceFile?: ast.SourceFile }
+>;
 
 export interface ImportWalkerResult {
   superKeys: Map<string, string>;
@@ -186,6 +194,7 @@ export interface ImportWalkerResult {
   modelFiles: Set<string>;
   mailerKeys: Set<string>;
   skipListWrites: Map<string, boolean>;
+  link: Link;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -257,12 +266,39 @@ export function collectImportedBaseDescendants(
     if (ambiguous.has(parent)) superKeys.set(key, ACTIVE_RECORD_BASE);
   }
   const skipListWrites = new Map<string, boolean>();
-  for (const [p, { skipListWrites: writes }] of modules) {
-    for (const [receiver, mutated] of writes) {
-      const key = names.get(parentOf(p, receiver) ?? "");
-      if (key === undefined || key.startsWith(`${p}#`)) continue;
-      skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
+  const sources = [...modules.keys()].map((fileName) => {
+    const cached = cache.get(fileName)!;
+    const { text } = cached;
+    const parse = () => ast.tsParser().createSourceFile(fileName, text).sourceFile;
+    return Object.defineProperty({ fileName, text } as Link["sources"][number], "sourceFile", {
+      get: () => (cached.sourceFile ??= parse()),
+    });
+  });
+  const findLinked = (name: ast.Identifier): Linked | undefined => {
+    const { fileName } = name.getSourceFile();
+    const path = isMemberName(name) ? name.parent.getText().split(".") : [name.text];
+    const target = parentOf(fileName, path as [string, string?]) ?? "";
+    const hash = target.lastIndexOf("#");
+    const source = sources.find((s) => s.fileName === target.slice(0, hash));
+    return source && { sourceFile: source.sourceFile, name: target.slice(hash + 1) };
+  };
+  const link = Object.assign(findLinked, { sources });
+  const usesSkipList = sources.some(({ text }) => text.includes(SKIP_LIST));
+  const writers = usesSkipList ? sources.filter(({ text }) => WRITES_SKIP_LIST.test(text)) : [];
+  ast.withTypeScript(typescript, () => {
+    for (const { fileName: p, sourceFile } of writers) {
+      const isRead = writtenIn(sourceFile);
+      for (const { receiver, mutated } of readSkipListWrites(sourceFile, link)) {
+        const isThis = receiver.kind === ast.SyntaxKind.ThisKeyword;
+        const name = isThis ? staticClass(receiver)?.name?.text : receiver.getText();
+        if (!name || !/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(name)) continue;
+        const [first, second] = name.split(".");
+        const { fileName } = receiver.getSourceFile();
+        const key = names.get(parentOf(fileName, second ? [first, second] : [first]) ?? "");
+        if (key === undefined || (key.startsWith(`${p}#`) && isRead(receiver))) continue;
+        skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
+      }
     }
-  }
-  return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys, skipListWrites };
+  });
+  return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys, skipListWrites, link };
 }

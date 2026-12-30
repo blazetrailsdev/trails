@@ -14,6 +14,7 @@ import { mkdir, open, readFile, readdir, rm, writeFile } from "fs/promises";
 import { availableParallelism } from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import { extractionCacheEnv } from "./extraction-cache.js";
 import { gateWorker } from "./gate-worker.js";
 import { gateFailures, type GateFailure } from "./changed-summary.js";
 import { configOutputDir, isTrails, libPathsFromConfig, packageRegisterDir } from "./config.js";
@@ -222,7 +223,7 @@ function rubyCommand(script: string, pkg: string | null, closure: readonly strin
     args: [path.join(LIB, script)],
     env: {
       LIB_PATHS_JSON: own(libPathsFromConfig(parityConfig, ROOT_DIR), [pkg, ...closure]),
-      LIB_ENTRY_FILES_JSON: own(libEntryFilesManifest()),
+      LIB_ENTRY_FILES_JSON: own(libEntryFilesManifest(), [pkg, ...closure]),
       LIB_EXTRA_PATHS_JSON: JSON.stringify(libExtraPathsManifest()),
       TEST_PATHS_JSON: own(testPathsManifest()),
       TEST_EXTRA_PATHS_JSON: own(testExtraPathsManifest()),
@@ -236,8 +237,21 @@ function rubyCommand(script: string, pkg: string | null, closure: readonly strin
   };
 }
 
+/** The per-package cache entries each Ruby extractor of a run reads, by script. */
+export async function extractionCaches(): Promise<Record<string, Record<string, string>>> {
+  return {
+    "api-compare/extract-ruby-api.rb": await extractionCacheEnv("rails-api"),
+    "test-compare/extract-ruby-tests.rb": await extractionCacheEnv("rails-tests"),
+  };
+}
+
 /** The process each run of `gate` is. A whole Ruby API manifest comes through its shared cache. */
-export function commandsOf(gate: Gate, pkg: string | null, closure: readonly string[]): Command[] {
+export function commandsOf(
+  gate: Gate,
+  pkg: string | null,
+  closure: readonly string[],
+  caches: Readonly<Record<string, Record<string, string>>> = {},
+): Command[] {
   const whole = pkg === null || siblingUnits(pkg).length > 0;
   const node = (...args: string[]): Command => ({ cmd: "node", args });
   return gate.runs.flatMap((run) => {
@@ -251,7 +265,10 @@ export function commandsOf(gate: Gate, pkg: string | null, closure: readonly str
       .split(" ")
       .filter((word) => word !== "")
       .map((word) => (word === "<src>" ? path.relative(ROOT_DIR, packageSrcDir(pkg!)) : word));
-    if (program.endsWith(".rb")) return rubyCommand(program, pkg, closure);
+    if (program.endsWith(".rb")) {
+      const command = rubyCommand(program, pkg, closure);
+      return { ...command, env: { ...command.env, ...caches[program] } };
+    }
     if (program === "eslint") return { cmd: "pnpm", args: ["exec", "eslint", ...args] };
     if (!program.endsWith(".ts")) return node(PARITY_BIN, program, ...args);
     return node("--import", import.meta.resolve("tsx"), path.join(LIB, program), ...args);
@@ -479,6 +496,7 @@ async function runStack(
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "spec.json"), JSON.stringify(gates));
   const closure = pkg === null ? [] : await mixinClosure(pkg);
+  const caches = await extractionCaches();
   const onActions = process.env.GITHUB_ACTIONS === "true";
   const worker = gateWorker(ROOT_DIR);
   try {
@@ -486,7 +504,10 @@ async function runStack(
       gates,
       jobs,
       (g) => {
-        const [commands, log] = [commandsOf(g, pkg, closure), path.join(dir, `${g.id}.log`)];
+        const [commands, log] = [
+          commandsOf(g, pkg, closure, caches),
+          path.join(dir, `${g.id}.log`),
+        ];
         return g.inProcess ? runSmallGate(worker, commands, log) : runGate(g.id, commands, log);
       },
       async (gate, status) => {

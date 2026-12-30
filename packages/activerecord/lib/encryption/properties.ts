@@ -18,6 +18,7 @@ import {
   rbObjClass,
   rbObjClassname,
   rbCSymbol,
+  toS,
 } from "@blazetrails/ruby-compat/object";
 import { EncryptedContentIntegrity, ForbiddenClass } from "./errors.js";
 
@@ -46,16 +47,16 @@ export class Properties {
     encoding: "e",
   } as const;
 
-  private _data: Hash<string, unknown>;
+  private _data: Hash<string | symbol, unknown>;
 
   constructor(initialProperties: Record<string, unknown> | Properties = {}) {
     this._data = new Hash();
     this.add(initialProperties);
   }
 
-  set(key: string, value: unknown): void {
+  set(key: string | symbol, value: unknown): void {
     if (this.isKey(key)) {
-      throw new EncryptedContentIntegrity(`Properties can't be overridden: ${key}`);
+      throw new EncryptedContentIntegrity(`Properties can't be overridden: ${toS(key)}`);
     }
     this.validateValueType(value);
     this.data.set(key, value);
@@ -63,12 +64,12 @@ export class Properties {
 
   add(otherProperties: Record<string, unknown> | Properties): void {
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- otherProperties may be a Properties, which eachPair dispatches on
-    eachPair(otherProperties as Record<string, unknown>, (key, value) => {
-      this.set(key, value);
+    eachPair(otherProperties as Record<string, unknown>, (key: string | symbol, value) => {
+      this.set(typeof key === "symbol" ? key : Symbol.for(key), value);
     });
   }
 
-  toH(): Hash<string, unknown> {
+  toH(): Hash<string | symbol, unknown> {
     return this.data;
   }
 
@@ -84,16 +85,16 @@ export class Properties {
   }
 
   /** @internal */
-  private get data(): Hash<string, unknown> {
+  private get data(): Hash<string | symbol, unknown> {
     return this._data;
   }
 }
 
 export interface Properties {
   equals(other: unknown): boolean;
-  get(key: string): unknown;
-  each(fn: (key: string, value: unknown) => void): Hash<string, unknown>;
-  isKey(key: string): boolean;
+  get(key: string | symbol): unknown;
+  each(fn: (key: string | symbol, value: unknown) => void): Hash<string | symbol, unknown>;
+  isKey(key: string | symbol): boolean;
   get encryptedDataKey(): string | Message | undefined;
   set encryptedDataKey(value: string | Message | undefined);
   get encryptedDataKeyId(): string | undefined;
@@ -115,10 +116,10 @@ for (const [name, key] of Object.entries(Properties.DEFAULT_PROPERTIES)) {
   Object.defineProperty(Properties.prototype, name, {
     configurable: true,
     get(this: Properties): unknown {
-      return this.get(key);
+      return this.get(Symbol.for(key));
     },
     set(this: Properties, value: unknown) {
-      this.set(key, value);
+      this.set(Symbol.for(key), value);
     },
   });
   rbClearMethodCache();

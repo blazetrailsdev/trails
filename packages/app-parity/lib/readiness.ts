@@ -65,11 +65,14 @@ export interface CallFile {
   constants: { name: string; line: number; owner: string }[];
 }
 
-export interface Names {
-  columns: Readonly<Record<string, ReadonlySet<string>>>;
-  routes: readonly string[];
+export interface Inflections {
   acronyms: readonly string[];
   inflector: Inflector;
+}
+
+export interface Names extends Inflections {
+  columns: Readonly<Record<string, ReadonlySet<string>>>;
+  routes: readonly string[];
 }
 
 export interface Use {
@@ -341,10 +344,12 @@ export class Resolver {
     const table = own(this.#app, fqn)?.table;
     if (!this.#isA(fqn, "ActiveRecord::Base")) return undefined;
     if (table !== undefined) return own(columns, table);
-    const named = [fqn, fqn.split("::").at(-1)!].map((constant) =>
-      inflector.pluralize(underscore(constant, acronyms)),
-    );
-    return named.map((name) => own(columns, name)).find((found) => found !== undefined);
+    const [, scope, constant] = /^(?:(.+)::)?([^:]+)$/.exec(fqn)!;
+    const undecorated = inflector.pluralize(underscore(constant, acronyms));
+    const prefix = scope === undefined ? "" : `${underscore(scope, acronyms)}_`;
+    return [`${prefix}${undecorated}`, undecorated]
+      .map((name) => own(columns, name))
+      .find((found) => found !== undefined);
   }
 
   #association(fqn: string, name: string, side?: "instance", seen: string[] = []): Type | null {

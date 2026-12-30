@@ -1,17 +1,16 @@
-import type { TwoFactorBackupable } from "@blazetrails/devise-two-factor";
+import type { Devise } from "@blazetrails/devise";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { isPostgres } from "../../config/database.js";
 import { ApplicationRecord } from "./application-record.js";
 
-export interface User extends Pick<TwoFactorBackupable, "generateOtpBackupCodesBang"> {
+export interface User extends Devise.Models.TwoFactorBackupable {
   otp_backup_codes: string[] | null;
-  invalidateOtpBackupCodeBang(code: string | null): Promise<boolean>;
 }
 
 export class User extends ApplicationRecord {
-  declare static otpBackupCodeLength: number;
-  declare static otpNumberOfBackupCodes: number;
+  declare static otpBackupCodeLength: Devise.Models.TwoFactorBackupable.ClassMethods["otpBackupCodeLength"];
+  declare static otpNumberOfBackupCodes: Devise.Models.TwoFactorBackupable.ClassMethods["otpNumberOfBackupCodes"];
 
   static {
     this.devise("twoFactorAuthenticatable", "twoFactorBackupable", "lockable", "validatable", {

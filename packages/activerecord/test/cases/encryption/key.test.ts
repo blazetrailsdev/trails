@@ -6,9 +6,9 @@ import type { KeyGenerator } from "../../../lib/encryption/key-generator.js";
 describe("ActiveRecord::Encryption::KeyTest", () => {
   it("A key can store a secret and public tags", () => {
     const key = new Key("the secret");
-    key.publicTags.set("key", "the key reference");
+    key.publicTags.set(Symbol.for("key"), "the key reference");
     expect(key.secret).toBe("the secret");
-    expect(key.publicTags.get("key")).toBe("the key reference");
+    expect(key.publicTags.get(Symbol.for("key"))).toBe("the key reference");
   });
 
   it(".derive_from instantiates a key with its secret derived from the passed password", () => {

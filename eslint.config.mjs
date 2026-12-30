@@ -1757,6 +1757,7 @@ export default defineConfig(
       "packages/warden/**/*.{ts,tsx,mts,cts}",
       "packages/zeitwerk/**/*.{ts,tsx,mts,cts}",
       "examples/conduit/app/{controllers,models}/**/*.ts",
+      "examples/devise-gallery/app/models/**/*.ts",
       "examples/twitter-clone/app/models/**/*.ts",
     ],
     rules: {
