@@ -436,6 +436,8 @@ describe("collectBaseDescendants", () => {
 export class SubStatics extends Statics {}
 export function read(l: any) { return l.join(); }
 export function names(l: any): any { const s = l.join(); return l.length > 1 ? s : read(l) || String(l); }
+export function selfs(l: any): any { if (l) { const n: any = n ?? "x"; return n; } return ""; }
+export function literals(l: any) { return l[0] ? 1 : l[1] ? \`a\` : l.length || 0; }
 export function same(l: any) { return l; }
 export function wraps(l: any) { const o: any = {}; o.l = l; return o; }
 export function merges(l: any) { const o: any = {}; Object.assign(o, { l }); return o; }
@@ -448,9 +450,19 @@ export function aliases(l: any) { const o: any = {}; const r = o; o.l = l; retur
 export function members(l: any) { const o: any = { i: {} }; o.i.l = l; return o.i; }
 export async function waits(l: any) { const o: any = {}; o.l = l; return await o; }
 export function indexes(l: any) { return arguments[0]; }
+import * as c from "./c.js";
+function String(l: any) { return l; }
+const reg = { has(l: any) { return l; } };
+export function some(l: any) { return l; }
+export function spaces(l: any) { return c.some(l); }
+export function holds(l: any) { return reg.has(l); }
+export function given(l: any, r: any) { return r.has(l); }
+export function strings(l: any) { return String(l); }
 export default class {
   static add(l: any) { l.push("a"); }
   static clear(k: any) { k.x = []; }
+  static has(l: any) { return l; }
+  static keeps(l: any) { return this.has(l); }
 }
 `;
     const sub = `import { Lists } from "./f.js";
@@ -681,6 +693,14 @@ export class Sub extends Lists {
         "a returned argument by index",
         `import * as c from "./c.js";\nc.indexes(Post.x).push("a");`,
       ],
+      ["a returned namespace call", `import * as c from "./c.js";\nc.spaces(Post.x).push("a");`],
+      ["a returned object's call", `import * as c from "./c.js";\nc.holds(Post.x).push("a");`],
+      [
+        "a returned argument's call",
+        `import * as c from "./c.js";\nc.given(Post.x, log).push("a");`,
+      ],
+      ["a returned shadowing call", `import * as c from "./c.js";\nc.strings(Post.x).push("a");`],
+      ["a returned static call", `import D from "./c.js";\nD.keeps(Post.x).push("a");`],
       ["an anonymous class's static method", `import D from "./c.js";\nD.add(Post.x);`],
       [
         "an anonymous class's static method's model",
@@ -844,6 +864,8 @@ export class Sub extends Lists {
         "a pushed chosen read",
         `import { names } from "./s.js";\nconst o: any[] = [];\no.push(names(Post.x));`,
       ],
+      ["a const read from itself", `import { selfs } from "./s.js";\nselfs(Post.x);`],
+      ["a pushed literal", `import { literals } from "./s.js";\nus.push(literals(Post.x));`],
       [
         "a tested static read",
         `import { Statics } from "./s.js";\nconst names: any[] = [];\nfor (const n of names) if (Statics.has(Post.x, n)) names.push(n);`,

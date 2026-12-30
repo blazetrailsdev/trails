@@ -747,9 +747,9 @@ export function mutatedArgument(node: ts.Node): ts.Expression | undefined {
 }
 
 const PRIMITIVE =
-  /^(String|Numeric|BigInt|NoSubstitutionTemplate)Literal$|^(True|False|Null)Keyword$|^(Prefix|Postfix)Unary|^(Template|TypeOf|Void|Delete)Expression$/;
-const PRIMITIVE_CALL =
-  /^(JSON\.stringify|String|Boolean|Number|Array\.isArray)$|\.(join|includes|indexOf|lastIndexOf|findIndex|some|every|has|toString)$/;
+  /^(String|BigInt)Literal$|^(True|False|Null)Keyword$|^(Prefix|Postfix)Unary|^(Template|TypeOf|Void|Delete)Expression$/;
+const PRIMITIVE_GLOBAL = /^(JSON\.stringify|String|Boolean|Number|Array\.isArray)$/;
+const PRIMITIVE_METHOD = /\.(join|includes|indexOf|lastIndexOf|findIndex|some|every|has|toString)$/;
 
 const heldKeys = bySource(() => new Map<ts.Node, string>());
 
@@ -802,6 +802,14 @@ function isChangedLater(
     return known;
   };
   const reading = new Set<ts.Node>();
+  const isBuiltIn = ({ expression, arguments: args }: ts.CallExpression): boolean => {
+    const root = nodesIn(expression).find(ts.isIdentifier);
+    if (!root || isMemberName(root)) return false;
+    const bound = bindingOf(root);
+    if (!bound) return PRIMITIVE_GLOBAL.test(expression.getText());
+    const isParameter = ownerOf(bound).kind === ts.SyntaxKind.Parameter;
+    return isParameter && PRIMITIVE_METHOD.test(expression.getText()) && !args.some(isHeld);
+  };
   const isPrimitive = (value: ts.Node): boolean => {
     const node = unwrapped(value as ts.Expression);
     const { whenTrue, whenFalse } = node as Partial<ts.ConditionalExpression>;
@@ -813,19 +821,19 @@ function isChangedLater(
       return operator !== "," && !ASSIGNMENT.test(operator);
     }
     if (ts.isIdentifier(node)) {
-      const { parent, initializer } = (bindingOf(node)?.parent ??
+      const { parent, initializer: value } = (bindingOf(node)?.parent ??
         {}) as Partial<ts.VariableDeclaration>;
-      return (
-        node.text === "undefined" ||
-        (parent !== undefined &&
-          initializer !== undefined &&
-          /^const\b/.test(parent.getText()) &&
-          isPrimitive(initializer))
-      );
+      const isConst = /^const\b/.test(parent?.getText() ?? "");
+      if (!value || !isConst || reading.has(value)) return node.text === "undefined";
+      reading.add(value);
+      const isKnown = isPrimitive(value);
+      reading.delete(value);
+      return isKnown;
     }
     if (ts.isCallExpression(node))
-      return PRIMITIVE_CALL.test(node.expression.getText()) || isComputed(node);
+      return functionsOf(node).length > 0 ? isComputed(node) : isBuiltIn(node);
     if (ts.isPropertyAccessExpression(node)) return node.name.text === "length";
+    if (ts.isNumericLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return true;
     return PRIMITIVE.test(ts.SyntaxKind[node.kind]);
   };
   const isComputed = (call: ts.Node): boolean => {
