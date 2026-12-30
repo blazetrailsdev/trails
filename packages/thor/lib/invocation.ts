@@ -24,12 +24,16 @@ export interface Invocation {
   _invocations: Invocations;
   /** @internal */
   _initializer: [unknown[], unknown, BaseConfig];
-  currentCommandChain: OmitThisParameter<typeof currentCommandChain>;
-  invoke: OmitThisParameter<typeof invoke>;
-  invokeCommand: OmitThisParameter<typeof invokeCommand>;
-  invokeTask: OmitThisParameter<typeof invokeCommand>;
-  invokeAll: OmitThisParameter<typeof invokeAll>;
-  invokeWithPadding: OmitThisParameter<typeof invokeWithPadding>;
+  currentCommandChain(): string[];
+  /** @returnsUnknown PERMANENT */
+  invoke(name?: unknown, ...args: unknown[]): Promise<unknown>;
+  /** @returnsUnknown PERMANENT */
+  invokeCommand(command: Command, ...args: unknown[]): Promise<unknown>;
+  /** @returnsUnknown PERMANENT */
+  invokeTask(command: Command, ...args: unknown[]): Promise<unknown>;
+  invokeAll(): Promise<unknown[]>;
+  /** @returnsUnknown PERMANENT */
+  invokeWithPadding(...args: unknown[]): Promise<unknown>;
   /** @internal */
   _sharedConfiguration: OmitThisParameter<typeof _sharedConfiguration>;
   /** @internal */

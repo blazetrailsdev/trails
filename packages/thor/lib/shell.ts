@@ -40,20 +40,20 @@ export interface Shell {
   /** @internal */
   _shell?: Basic | null;
   shell: Basic;
-  ask: OmitThisParameter<typeof ask>;
-  error: OmitThisParameter<typeof error>;
-  setColor: OmitThisParameter<typeof setColor>;
-  isYes: OmitThisParameter<typeof isYes>;
-  isNo: OmitThisParameter<typeof isNo>;
-  say: OmitThisParameter<typeof say>;
-  sayError: OmitThisParameter<typeof sayError>;
-  sayStatus: OmitThisParameter<typeof sayStatus>;
-  printInColumns: OmitThisParameter<typeof printInColumns>;
-  printTable: OmitThisParameter<typeof printTable>;
-  printWrapped: OmitThisParameter<typeof printWrapped>;
-  fileCollision: OmitThisParameter<typeof fileCollision>;
-  terminalWidth: OmitThisParameter<typeof terminalWidth>;
-  withPadding: OmitThisParameter<typeof withPadding>;
+  ask(...args: Parameters<Basic["ask"]>): ReturnType<Basic["ask"]>;
+  error(...args: Parameters<Basic["error"]>): void;
+  setColor(...args: Parameters<Basic["setColor"]>): string;
+  isYes(...args: Parameters<Basic["isYes"]>): ReturnType<Basic["isYes"]>;
+  isNo(...args: Parameters<Basic["isNo"]>): ReturnType<Basic["isNo"]>;
+  say(...args: Parameters<Basic["say"]>): void;
+  sayError(...args: Parameters<Basic["sayError"]>): void;
+  sayStatus(...args: Parameters<Basic["sayStatus"]>): void;
+  printInColumns(...args: Parameters<Basic["printInColumns"]>): void;
+  printTable(...args: Parameters<Basic["printTable"]>): void;
+  printWrapped(...args: Parameters<Basic["printWrapped"]>): void;
+  fileCollision(...args: Parameters<Basic["fileCollision"]>): ReturnType<Basic["fileCollision"]>;
+  terminalWidth(): number;
+  withPadding<T>(block: () => T): T;
 }
 
 const SHELL_DELEGATED_METHODS = [

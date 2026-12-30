@@ -102,7 +102,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
   args?: unknown[],
   localOptions?: unknown,
   config?: GeneratorConfig,
-) => Group) &
+) => Omit<Group, "options">) &
   GroupStatics) {
   /** @internal */
   declare static _sourcePaths?: string[];

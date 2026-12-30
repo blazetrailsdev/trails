@@ -12,6 +12,5 @@
   "state-machines-activemodel",
   "state-machines-activerecord",
   "state-machines-audit-trail",
-  "state-machines-diagram",
-  "thor"
+  "state-machines-diagram"
 ]

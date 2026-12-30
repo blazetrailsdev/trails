@@ -29,7 +29,6 @@ type ActionsGroup = {
 export class MyCounter extends Group {
   declare first: unknown;
   declare second: unknown;
-  declare options: Record<string, unknown>;
 
   static {
     include(this, Actions);
