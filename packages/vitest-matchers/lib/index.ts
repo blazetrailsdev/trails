@@ -59,7 +59,7 @@ type MaybeAsync<T, R> = 0 extends 1 & T
 type ProbeBlock = (probe: (...args: unknown[]) => unknown) => unknown;
 
 declare module "vitest" {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, unused-imports/no-unused-vars
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface Matchers<R, T> extends RubyMatchers<R, T> {}
 }
 
