@@ -366,7 +366,9 @@ describe("Flipper::Adapters::ActiveSupportCacheStore", () => {
       vi.spyOn(memoryAdapter, "import").mockRejectedValue(error);
       const delete_ = vi.spyOn(cache, "delete");
 
-      await expect(adapter.import(new Memory())).rejects.toThrow(error);
+      const import_ = adapter.import(new Memory());
+      await expect(import_).rejects.toThrow(error);
+      await expect(import_).rejects.toBe(error);
       expect(delete_).not.toHaveBeenCalled();
       expect(await cache.read("flipper/v1/feature/existing")).toEqualRuby(cachedFeature);
       expect(await cache.read("flipper/v1/features")).toEqualRuby(cachedFeatures);
