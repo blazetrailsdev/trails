@@ -210,6 +210,6 @@ export class DefaultResponseApp {
 
   /** @internal */
   private availableLogger(request: Request): Logger | BroadcastLogger | null {
-    return request.logger ?? (ActionView.Base.logger as Logger | BroadcastLogger | null);
+    return request.logger ?? ActionView.Base.logger;
   }
 }

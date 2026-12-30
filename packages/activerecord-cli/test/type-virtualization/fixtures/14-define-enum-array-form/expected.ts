@@ -1,12 +1,13 @@
 export class Conversation extends Base {
   declare isActive: () => boolean;
   declare activeBang: () => Promise<true | undefined>;
-  declare static active: () => import("@blazetrails/activerecord").Relation<Conversation>;
-  declare static notActive: () => import("@blazetrails/activerecord").Relation<Conversation>;
+  declare static active: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static notActive: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
   declare isArchived: () => boolean;
   declare archivedBang: () => Promise<true | undefined>;
-  declare static archived: () => import("@blazetrails/activerecord").Relation<Conversation>;
-  declare static notArchived: () => import("@blazetrails/activerecord").Relation<Conversation>;
+  declare static archived: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static notArchived: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare protected _isAConversation: void;
 
   static {
     this.attribute("status", "integer");
@@ -37,9 +38,9 @@ export interface Conversation {
 Conversation.enum("status", ["active", "archived"]);
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    active(this: import("@blazetrails/activerecord").Relation<Conversation, boolean> | import("@blazetrails/activerecord").CollectionProxy<Conversation>): import("@blazetrails/activerecord").Relation<Conversation>;
-    notActive(this: import("@blazetrails/activerecord").Relation<Conversation, boolean> | import("@blazetrails/activerecord").CollectionProxy<Conversation>): import("@blazetrails/activerecord").Relation<Conversation>;
-    archived(this: import("@blazetrails/activerecord").Relation<Conversation, boolean> | import("@blazetrails/activerecord").CollectionProxy<Conversation>): import("@blazetrails/activerecord").Relation<Conversation>;
-    notArchived(this: import("@blazetrails/activerecord").Relation<Conversation, boolean> | import("@blazetrails/activerecord").CollectionProxy<Conversation>): import("@blazetrails/activerecord").Relation<Conversation>;
+    active<__Record extends __Model, __Model extends Conversation>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    notActive<__Record extends __Model, __Model extends Conversation>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    archived<__Record extends __Model, __Model extends Conversation>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    notArchived<__Record extends __Model, __Model extends Conversation>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
   }
 }

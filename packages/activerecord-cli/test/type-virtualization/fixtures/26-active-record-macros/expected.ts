@@ -30,11 +30,11 @@ export class Account extends Base {
   declare entryableClass: typeof import("@blazetrails/activerecord").Base;
   declare entryableName: String & { readonly [query: `is${string}`]: () => boolean };
   declare buildEntryable: (...params: unknown[]) => import("@blazetrails/activerecord").Base;
-  declare static messages: () => import("@blazetrails/activerecord").Relation<Account>;
+  declare static messages: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
   declare isMessage: () => boolean;
   declare message: import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('entryable') in the controller, typed Preloaded<Account, 'entryable'>">;
   declare messageUuid: import("@blazetrails/activerecord").PrimaryKeyValue | null;
-  declare static accessNoticeMessages: () => import("@blazetrails/activerecord").Relation<Account>;
+  declare static accessNoticeMessages: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
   declare isAccessNoticeMessage: () => boolean;
   declare accessNoticeMessage: import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('entryable') in the controller, typed Preloaded<Account, 'entryable'>">;
   declare accessNoticeMessageUuid: import("@blazetrails/activerecord").PrimaryKeyValue | null;
@@ -43,6 +43,7 @@ export class Account extends Base {
   declare targetClass: typeof import("@blazetrails/activerecord").Base;
   declare targetName: String & { readonly [query: `is${string}`]: () => boolean };
   declare buildTarget: (...params: unknown[]) => import("@blazetrails/activerecord").Base;
+  declare protected _isAAccount: void;
 
   static {
     this.hasSecurePassword();
@@ -93,7 +94,7 @@ export interface Account {
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    messages(this: import("@blazetrails/activerecord").Relation<Account, boolean> | import("@blazetrails/activerecord").CollectionProxy<Account>): import("@blazetrails/activerecord").Relation<Account>;
-    accessNoticeMessages(this: import("@blazetrails/activerecord").Relation<Account, boolean> | import("@blazetrails/activerecord").CollectionProxy<Account>): import("@blazetrails/activerecord").Relation<Account>;
+    messages<__Record extends __Model, __Model extends Account>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    accessNoticeMessages<__Record extends __Model, __Model extends Account>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
   }
 }

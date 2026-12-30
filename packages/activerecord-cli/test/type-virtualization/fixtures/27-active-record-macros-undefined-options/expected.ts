@@ -22,10 +22,11 @@ export class Account extends Base {
   declare entryableClass: typeof import("@blazetrails/activerecord").Base;
   declare entryableName: String & { readonly [query: `is${string}`]: () => boolean };
   declare buildEntryable: (...params: unknown[]) => import("@blazetrails/activerecord").Base;
-  declare static messages: () => import("@blazetrails/activerecord").Relation<Account>;
+  declare static messages: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
   declare isMessage: () => boolean;
   declare message: import("@blazetrails/activerecord").Base | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/activerecord").Base | null, ".includes('entryable') in the controller, typed Preloaded<Account, 'entryable'>">;
   declare messageId: import("@blazetrails/activerecord").PrimaryKeyValue | null;
+  declare protected _isAAccount: void;
 
   static {
     this.hasSecurePassword("password", undefined);
@@ -56,6 +57,6 @@ export interface Account {
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    messages(this: import("@blazetrails/activerecord").Relation<Account, boolean> | import("@blazetrails/activerecord").CollectionProxy<Account>): import("@blazetrails/activerecord").Relation<Account>;
+    messages<__Record extends __Model, __Model extends Account>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
   }
 }

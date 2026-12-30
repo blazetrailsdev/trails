@@ -1,12 +1,13 @@
 export class Article extends Base {
   declare isDraftStatus: () => boolean;
   declare draftStatusBang: () => Promise<true | undefined>;
-  declare static draftStatus: () => import("@blazetrails/activerecord").Relation<Article>;
-  declare static notDraftStatus: () => import("@blazetrails/activerecord").Relation<Article>;
+  declare static draftStatus: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static notDraftStatus: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
   declare isPublishedStatus: () => boolean;
   declare publishedStatusBang: () => Promise<true | undefined>;
-  declare static publishedStatus: () => import("@blazetrails/activerecord").Relation<Article>;
-  declare static notPublishedStatus: () => import("@blazetrails/activerecord").Relation<Article>;
+  declare static publishedStatus: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static notPublishedStatus: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare protected _isAArticle: void;
 
   static {
     this.attribute("status", "integer");
@@ -37,9 +38,9 @@ export interface Article {
 Article.enum("status", { draft: 0, published: 1 }, { suffix: true });
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    draftStatus(this: import("@blazetrails/activerecord").Relation<Article, boolean> | import("@blazetrails/activerecord").CollectionProxy<Article>): import("@blazetrails/activerecord").Relation<Article>;
-    notDraftStatus(this: import("@blazetrails/activerecord").Relation<Article, boolean> | import("@blazetrails/activerecord").CollectionProxy<Article>): import("@blazetrails/activerecord").Relation<Article>;
-    publishedStatus(this: import("@blazetrails/activerecord").Relation<Article, boolean> | import("@blazetrails/activerecord").CollectionProxy<Article>): import("@blazetrails/activerecord").Relation<Article>;
-    notPublishedStatus(this: import("@blazetrails/activerecord").Relation<Article, boolean> | import("@blazetrails/activerecord").CollectionProxy<Article>): import("@blazetrails/activerecord").Relation<Article>;
+    draftStatus<__Record extends __Model, __Model extends Article>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    notDraftStatus<__Record extends __Model, __Model extends Article>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    publishedStatus<__Record extends __Model, __Model extends Article>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    notPublishedStatus<__Record extends __Model, __Model extends Article>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
   }
 }

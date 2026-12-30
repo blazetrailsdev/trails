@@ -7,6 +7,7 @@ import {
   type AssociationNotLoaded,
   type Preloaded,
 } from "@blazetrails/activerecord";
+import type { Float } from "@blazetrails/ruby-compat/numeric";
 class User extends Base {
   static {
     this.attribute("name", "string");
@@ -195,6 +196,40 @@ class Event extends Base {
     this.attribute("starts_on", "date");
     this.attribute("duration", "time");
     this.attribute("overloaded_float", "float");
+  }
+}
+
+abstract class ApplicationModel extends Base {
+  static shelf = "front";
+
+  static {
+    this.abstractClass = true;
+    this.scope("ordered", function (this: Relation<ApplicationModel>, direction = "asc") {
+      return this.order({ id: direction });
+    });
+  }
+}
+
+class Leaflet extends ApplicationModel {
+  static {
+    this.attribute("reason", "string");
+    this.belongsTo("author");
+    this.scope("recent", function (this: Relation<Leaflet>) {
+      return this.order({ id: "desc" });
+    });
+    this.scope("newest", function (this: Relation<Leaflet>) {
+      return this.order({ id: "desc" });
+    });
+    this.enum("state", { draft: 0, printed: 1 });
+  }
+}
+
+class Flyer extends Leaflet {
+  static {
+    this.attribute("venue", "string");
+    this.scope("newest", function (this: Relation<Flyer>) {
+      return this.order({ id: "desc" });
+    });
   }
 }
 
@@ -422,7 +457,60 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
 
   it("named scope becomes a typed class method", () => {
     expectTypeOf(Post.published()).toMatchTypeOf<Relation<Post>>();
-    expectTypeOf(Post.recent).toEqualTypeOf<(sinceDays: number) => Relation<Post>>();
+    expectTypeOf(Post.recent(7)).toEqualTypeOf<Relation<Post>>();
+    // @ts-expect-error the scope takes a number of days
+    Post.recent("7");
+  });
+
+  it("an inherited scope answers the subclass's relation", async () => {
+    expectTypeOf(Flyer.recent()).toEqualTypeOf<Relation<Flyer>>();
+    expectTypeOf(Flyer.all().recent()).toEqualTypeOf<Relation<Flyer>>();
+    expectTypeOf(Flyer.all().recent().where({ venue: "hall" })).toEqualTypeOf<Relation<Flyer>>();
+    expectTypeOf(Flyer.ordered("desc").recent().ordered()).toEqualTypeOf<Relation<Flyer>>();
+    const proxy = null as unknown as CollectionProxy<Flyer>;
+    expectTypeOf(proxy.recent()).toEqualTypeOf<Relation<Flyer>>();
+    const association = null as unknown as AssociationProxy<Flyer>;
+    expectTypeOf(association.recent()).toEqualTypeOf<Relation<Flyer>>();
+    const preloaded = Flyer.includes("author").recent();
+    expectTypeOf((await preloaded.firstBang()).author!.name).toEqualTypeOf<string>();
+    expectTypeOf(preloaded.new()).toEqualTypeOf<Flyer>();
+    expectTypeOf(Flyer.newest()).toEqualTypeOf<Relation<Flyer>>();
+    expectTypeOf(Leaflet.all().newest()).toEqualTypeOf<Relation<Leaflet>>();
+    // @ts-expect-error Label has no such scope
+    Label.all().ordered();
+  });
+
+  it("an inherited enum scope and its negation answer the subclass's relation", () => {
+    expectTypeOf(Flyer.printed()).toEqualTypeOf<Relation<Flyer>>();
+    expectTypeOf(Flyer.notPrinted()).toEqualTypeOf<Relation<Flyer>>();
+    expectTypeOf(Flyer.all().printed()).toEqualTypeOf<Relation<Flyer>>();
+    expectTypeOf(Flyer.where({ venue: "hall" }).notPrinted()).toEqualTypeOf<Relation<Flyer>>();
+  });
+
+  it("an abstract model and its subclass compile", () => {
+    expectTypeOf(new Leaflet().constructor).toEqualTypeOf<typeof Leaflet>();
+    expectTypeOf(Leaflet.ordered()).toEqualTypeOf<Relation<Leaflet>>();
+    expectTypeOf(ApplicationModel.ordered()).toEqualTypeOf<Relation<ApplicationModel>>();
+    const record: ApplicationModel = new Leaflet();
+    expectTypeOf(record.constructor.shelf).toEqualTypeOf<string>();
+    expectTypeOf(new record.constructor()).toEqualTypeOf<ApplicationModel>();
+    // @ts-expect-error an abstract class builds no record
+    void new ApplicationModel();
+  });
+
+  it("the marker that names a model's class is not a member of its records", () => {
+    // @ts-expect-error nothing defines it at run time
+    void new UiAction()._isAUiAction;
+  });
+
+  it("a float attribute is a Float, which is not a JS number", () => {
+    const e = new Event({});
+    e.overloaded_float = 1.5;
+    expectTypeOf(e.overloaded_float).toEqualTypeOf<Float>();
+    expectTypeOf(Number(e.overloaded_float)).toBeNumber();
+    expectTypeOf(+e.overloaded_float).toBeNumber();
+    // @ts-expect-error a boxed Float is never === a number
+    void (e.overloaded_float === 90);
   });
 
   it("a relation answers its model's own class methods", () => {
@@ -492,7 +580,7 @@ describe("generated attribute accessors", () => {
     >();
 
     e.overloaded_float = "1.1";
-    expectTypeOf(e.overloaded_float).toBeNumber();
+    expectTypeOf(e.overloaded_float).toEqualTypeOf<Float>();
   });
 });
 

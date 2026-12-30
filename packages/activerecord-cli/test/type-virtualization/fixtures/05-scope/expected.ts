@@ -1,6 +1,7 @@
 export class Post extends Base {
-  declare static published: () => import("@blazetrails/activerecord").Relation<Post>;
-  declare static recent: (limit: number) => import("@blazetrails/activerecord").Relation<Post>;
+  declare static published: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static recent: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, limit: number) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare protected _isAPost: void;
 
   static {
     this.scope("published", function (this: any) {
@@ -17,7 +18,7 @@ export interface Post {
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    published(this: import("@blazetrails/activerecord").Relation<Post, boolean> | import("@blazetrails/activerecord").CollectionProxy<Post>): import("@blazetrails/activerecord").Relation<Post>;
-    recent(this: import("@blazetrails/activerecord").Relation<Post, boolean> | import("@blazetrails/activerecord").CollectionProxy<Post>, limit: number): import("@blazetrails/activerecord").Relation<Post>;
+    published<__Record extends __Model, __Model extends Post>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    recent<__Record extends __Model, __Model extends Post>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }, limit: number): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
   }
 }

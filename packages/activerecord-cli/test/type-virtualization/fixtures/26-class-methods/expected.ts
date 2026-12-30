@@ -1,5 +1,6 @@
 export class UiAction extends Base {
-  declare static clicks: () => import("@blazetrails/activerecord").Relation<UiAction>;
+  declare static clicks: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare protected _isAUiAction: void;
 
   static {
     this.scope("clicks", function (this: any) {
@@ -29,12 +30,11 @@ export class UiAction extends Base {
 }
 export interface UiAction {
   constructor: typeof UiAction;
-  _isAUiAction(): void;
 }
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    clicks(this: import("@blazetrails/activerecord").Relation<UiAction, boolean> | import("@blazetrails/activerecord").CollectionProxy<UiAction>): import("@blazetrails/activerecord").Relation<UiAction>;
+    clicks<__Record extends __Model, __Model extends UiAction>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
   }
   interface RelationClassMethods {
     ofKind(this: { _take?: UiAction | null }, kind: string): ReturnType<typeof UiAction.ofKind>;

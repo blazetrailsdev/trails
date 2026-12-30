@@ -1,4 +1,4 @@
-import { camelize } from "@blazetrails/activesupport";
+import { camelize, type BroadcastLogger, type Logger } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { CONTENT_TYPE } from "@blazetrails/rack";
 import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
@@ -22,7 +22,7 @@ const BUILT_IN_ADAPTERS: Record<string, () => Promise<Record<string, unknown>>> 
 type RackResponse = [number, Record<string, string>, unknown[]];
 
 export class Configuration {
-  logger: unknown;
+  logger: Logger | BroadcastLogger | null = null;
   logTags: unknown[];
   connectionClass: () => unknown;
   workerPoolSize: number;

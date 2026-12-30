@@ -205,8 +205,9 @@ export function synthesizeDeclares(
     }
   }
   if (!info.existingMembers.has("constructor")) {
-    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}constructor: typeof ${info.name};`);
-    else out.push(`${INDENT}declare ["constructor"]: typeof ${info.name};`);
+    const type = constructorType(info);
+    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}constructor: ${type};`);
+    else out.push(`${INDENT}declare ["constructor"]: ${type};`);
   }
   const generated = machines.filter(
     (m) =>
@@ -230,12 +231,18 @@ export function synthesizeDeclares(
       renderClassMethod(info, name, m).split("\n"),
     );
   });
-  if (classMethodLines.length > 0) {
-    const nominal = `_isA${info.name}`;
-    if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${nominal}(): void;`);
-    else out.push(`${INDENT}declare ${nominal}: () => void;`);
+  if (classMethodLines.length + relationScopeLines.length > 0) {
+    out.push(`${INDENT}declare protected _isA${info.name}: void;`);
   }
   return { classLines: out, interfaceLines, heritage, relationScopeLines, classMethodLines };
+}
+
+function constructorType(info: ClassInfo): string {
+  const isAbstract = info.classDecl.modifiers?.some(
+    (m) => m.kind === ts.SyntaxKind.AbstractKeyword,
+  );
+  if (!isAbstract) return `typeof ${info.name}`;
+  return `(new (attributes?: any, block?: any) => ${info.name}) & Omit<typeof ${info.name}, never> & typeof ${AR_BASE}`;
 }
 
 interface DeclaredStateMachine extends StateMachineCall {
@@ -861,12 +868,7 @@ function renderStateMachineClassMethods(
     ),
     ...(machine.scopes ? ["with", "without"] : []).flatMap((kind) =>
       [...suffixes].map((suffix) =>
-        scopeLine(
-          info,
-          camelized(`${kind}_${suffix}`),
-          [`...states: (${state} | ${state}[])[]`],
-          "T",
-        ),
+        scopeLine(info, camelized(`${kind}_${suffix}`), [`...states: (${state} | ${state}[])[]`]),
       ),
     ),
   ];
@@ -1197,18 +1199,17 @@ function inferTypeParameters(
   return { pattern: `(${pattern})`, names };
 }
 
-function scopeLine(
-  info: ClassInfo,
-  name: string,
-  params: readonly string[],
-  chained = info.name,
-): RenderedLine {
-  const argList = params.join(", ");
-  const relation = `${AR_IMPORT}.Relation<${info.name}>`;
+function scopeLine(info: ClassInfo, name: string, params: readonly string[]): RenderedLine {
   const memberName = renderDeclaredMemberName(name);
+  const klass = `<__Model extends ${AR_BASE}>(${["this: { prototype: __Model }", ...params].join(", ")})`;
+  const relation = `<__Record extends __Model, __Model extends ${info.name}>(${["this: { _take?: __Record | null; model: new (...args: any[]) => __Model }", ...params].join(", ")})`;
   return {
-    ...line(`declare static ${memberName}: (${argList}) => ${relation};`, name, true),
-    relationScope: `${memberName}(${[`this: ${AR_IMPORT}.Relation<${info.name}, boolean> | ${AR_IMPORT}.CollectionProxy<${info.name}>`, ...params].join(", ")}): ${AR_IMPORT}.Relation<${chained}>;`,
+    ...line(
+      `declare static ${memberName}: ${klass} => ${AR_IMPORT}.Relation<__Model>;`,
+      name,
+      true,
+    ),
+    relationScope: `${memberName}${relation}: ${AR_IMPORT}.Relation<__Record, false, __Model>;`,
   };
 }
 

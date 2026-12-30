@@ -1,12 +1,13 @@
 export class Task extends Base {
   declare isTierLow: () => boolean;
   declare tierLowBang: () => Promise<true | undefined>;
-  declare static tierLow: () => import("@blazetrails/activerecord").Relation<Task>;
-  declare static notTierLow: () => import("@blazetrails/activerecord").Relation<Task>;
+  declare static tierLow: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static notTierLow: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
   declare isTierHigh: () => boolean;
   declare tierHighBang: () => Promise<true | undefined>;
-  declare static tierHigh: () => import("@blazetrails/activerecord").Relation<Task>;
-  declare static notTierHigh: () => import("@blazetrails/activerecord").Relation<Task>;
+  declare static tierHigh: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static notTierHigh: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare protected _isATask: void;
 
   static {
     this.attribute("status", "integer");
@@ -36,9 +37,9 @@ export interface Task {
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    tierLow(this: import("@blazetrails/activerecord").Relation<Task, boolean> | import("@blazetrails/activerecord").CollectionProxy<Task>): import("@blazetrails/activerecord").Relation<Task>;
-    notTierLow(this: import("@blazetrails/activerecord").Relation<Task, boolean> | import("@blazetrails/activerecord").CollectionProxy<Task>): import("@blazetrails/activerecord").Relation<Task>;
-    tierHigh(this: import("@blazetrails/activerecord").Relation<Task, boolean> | import("@blazetrails/activerecord").CollectionProxy<Task>): import("@blazetrails/activerecord").Relation<Task>;
-    notTierHigh(this: import("@blazetrails/activerecord").Relation<Task, boolean> | import("@blazetrails/activerecord").CollectionProxy<Task>): import("@blazetrails/activerecord").Relation<Task>;
+    tierLow<__Record extends __Model, __Model extends Task>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    notTierLow<__Record extends __Model, __Model extends Task>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    tierHigh<__Record extends __Model, __Model extends Task>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    notTierHigh<__Record extends __Model, __Model extends Task>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
   }
 }
