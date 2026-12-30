@@ -15,7 +15,8 @@ type LayoutMethod = (
   formats: readonly string[],
   keys: readonly string[],
 ) => LayoutValue;
-type LayoutOption = string | ((...args: never[]) => unknown) | boolean | null | undefined;
+export type LayoutOption<T = unknown> =
+  string | { call(this: T, controller: T): unknown }["call"] | boolean | null | undefined;
 
 export type Layouts = {
   constructor: LayoutsClass;

@@ -998,7 +998,7 @@ describe("dynamic default_strategies", () => {
   const wrapApp = (app: (e: Env) => unknown, blk: (e: Env) => unknown) => {
     const builder = new Builder(null, {}, (b) => {
       b.use(DynamicDefaultStrategies, block(blk));
-      b.run(app as never);
+      b.run(app);
     });
     return builder.toApp();
   };
@@ -1055,12 +1055,12 @@ describe("dynamic default_strategies", () => {
           config.failureApp = FAILURE_APP;
         }),
       );
-      b.run((async (e: Env) => {
+      b.run(async (e: Env) => {
         const w = e["warden"] as Proxy;
         await w.authenticate();
         await w.authenticate({ scope: "foo" });
         captures.push("complete");
-      }) as never);
+      });
     });
     await rbProcCall(builder.toApp(), env);
     expect(captures).toEqual(["one", "two", "one", "complete"]);
@@ -1091,7 +1091,7 @@ describe("dynamic default_strategies", () => {
           }),
         );
 
-        b.run(((e: Env) => (e["warden"] as Proxy).authenticateBang({ scope: "foo" })) as never);
+        b.run((e: Env) => (e["warden"] as Proxy).authenticateBang({ scope: "foo" }));
       });
 
       const env = envWithParams("/foo");
@@ -1117,7 +1117,7 @@ describe("dynamic default_strategies", () => {
             config.failureApp = FAILURE_APP;
           }),
         );
-        b.run((async (e: Env) => {
+        b.run(async (e: Env) => {
           const w = e["warden"] as Proxy;
           await w.authenticate();
           await w.authenticate({ scope: "foo" });
@@ -1126,7 +1126,7 @@ describe("dynamic default_strategies", () => {
           warden.push(w);
           captures.push("complete");
           return new Response("OK").finish();
-        }) as never);
+        });
       });
       const session: Env = (env["rack.session"] = {});
       await rbProcCall(builder.toApp(), env);

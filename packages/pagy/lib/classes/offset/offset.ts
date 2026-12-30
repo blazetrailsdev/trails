@@ -78,7 +78,7 @@ export class Offset extends Pagy {
   }
 
   get last(): number {
-    return this._last ?? (null as never);
+    return this._last ?? null;
   }
 
   get pages(): number {

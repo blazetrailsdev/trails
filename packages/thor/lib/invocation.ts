@@ -92,7 +92,7 @@ async function invoke(this: InvocationHost, name: unknown = null, ...args: unkno
   command = retrieved[1];
   if (!rtest(klass)) throw new RuntimeError(`Missing Thor class for invoke ${rbObjAsString(name)}`);
   if (!isModuleIncluded(klass as BaseClass, Base)) {
-    throw new RuntimeError(`Expected Thor class, got ${rbModToS(klass as never)}`);
+    throw new RuntimeError(`Expected Thor class, got ${rbModToS(klass as object)}`);
   }
 
   [args, opts, config] = this._parseInitializationOptions(args, opts, config);

@@ -11,7 +11,7 @@ describe("Enumerable#pluck sends each element []", () => {
   }
 
   it("reads through the element's own [] where it defines one", () => {
-    expect(pluck([new Row()] as never[], "id" as never)).toEqual([1]);
+    expect(pluck([new Row()], "id")).toEqual([1]);
     expect(pluck([new Row()] as never[], "id" as never, "name" as never)).toEqual([[1, "a"]]);
   });
 

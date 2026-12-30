@@ -55,7 +55,7 @@ describe("RakeTasksTest", () => {
     vi.spyOn(
       Configuration.prototype as unknown as Record<string, () => unknown>,
       "invalidTasks",
-    ).mockResolvedValue([{ key: "broken", errors: { fullMessages: ["is invalid"] } }] as never);
+    ).mockResolvedValue([{ key: "broken", errors: { fullMessages: ["is invalid"] } }]);
     vi.spyOn(
       Configuration.prototype as unknown as Record<string, () => unknown>,
       "isSkipRecurringTasks",

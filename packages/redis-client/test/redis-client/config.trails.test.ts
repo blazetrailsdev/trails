@@ -32,8 +32,8 @@ describe("Config keywords", () => {
 
 describe("Config coercions", () => {
   it("reads db as an Integer", () => {
-    expect(new Config({ db: "3" as never }).db).toBe(3);
-    expect(() => new Config({ db: "x" as never })).toThrow('db: must be an Integer, got: "x"');
+    expect(new Config({ db: "3" }).db).toBe(3);
+    expect(() => new Config({ db: "x" })).toThrow('db: must be an Integer, got: "x"');
   });
 
   it("takes no protocol but 2 and 3, and no driver it does not know", () => {

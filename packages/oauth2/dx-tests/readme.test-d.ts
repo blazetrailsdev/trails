@@ -18,3 +18,26 @@ describe("Client", () => {
     expectTypeOf(token.get("/me")).toEqualTypeOf<Promise<InstanceType<typeof OAuth2.Response>>>();
   });
 });
+
+describe("callbacks", () => {
+  it("types what extractAccessToken is given", () => {
+    new OAuth2.Client("id", "secret", {
+      extractAccessToken: (client, hash) => {
+        expectTypeOf(client).toEqualTypeOf<InstanceType<typeof OAuth2.Client>>();
+        // @ts-expect-error Ruby raises NoMethodError: undefined method 'fetchToken' for a Client
+        client.fetchToken();
+        return hash.access_token;
+      },
+    });
+  });
+
+  it("types what a parser is given", () => {
+    OAuth2.Response.registerParser("csv", "text/csv", (body, response) => {
+      expectTypeOf(response.status).toEqualTypeOf<number>();
+      return body.split(",");
+    });
+    OAuth2.Response.registerParser("raw", [], (body: string) => body);
+    // @ts-expect-error Ruby gives the parser a String body
+    OAuth2.Response.registerParser("bad", [], (body: number) => body);
+  });
+});

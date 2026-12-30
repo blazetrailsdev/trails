@@ -116,7 +116,7 @@ export const Behavior = {
     classAttribute.call(klass, "defaultArguments", { default: [] });
     classAttribute.call(klass, "destinationRoot");
     classAttribute.call(klass, "generatorClass");
-    extend(klass as never, ClassMethods);
+    extend(klass, ClassMethods);
   },
   runGenerator,
   generator,

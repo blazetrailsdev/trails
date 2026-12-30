@@ -4,7 +4,12 @@ import * as os from "os";
 import * as path from "path";
 import { promisify } from "util";
 import { describe, expect, it } from "vitest";
-import { countUnknown, lockfileLost, unknownExceedances } from "../lib/unknown-count.js";
+import {
+  countUnknown,
+  lockfileLost,
+  neverCallbackExceedances,
+  unknownExceedances,
+} from "../lib/unknown-count.js";
 
 const unknown = (text: string): string[] => countUnknown(text).unknown;
 
@@ -134,6 +139,145 @@ describe("unknownExceedances", () => {
     expect(unknownExceedances(new Map([["old", one]]), new Map([["new", one]]), renamed)).toEqual(
       [],
     );
+  });
+});
+
+const never = (text: string, files?: Map<string, string>): string[] =>
+  countUnknown(text, "dist/index.d.ts", files).neverCallbacks;
+
+describe("countUnknown's never callbacks", () => {
+  it("counts a callback written at the parameter, in each kind of member", () => {
+    expect(
+      never(`
+        export declare function a(block: (value: never) => unknown): void;
+        export declare function b(...blocks: ((...args: never[]) => unknown)[]): void;
+        export declare const c: (block?: ((x: string, y: never) => void) | string | null) => void;
+        export declare const Mod: { d(block: (value: never) => unknown): void; };
+        export declare class A {
+          constructor(block: (value: never) => unknown);
+          e(block: { call(value: never): unknown }["call"]): void;
+          static f(...args: [name: string, block: (value: never) => unknown]): void;
+          set g(block: (value: never) => unknown);
+        }
+        export interface I { h(block: (value: never) => unknown): void }
+      `),
+    ).toEqual(["a", "b", "c", "Mod.d", "A.new", "A#e", "A.f", "A#g", "I#h"]);
+  });
+
+  it("counts an option of an object parameter, one level down", () => {
+    expect(
+      never(`
+        interface Options { with: (value: never) => unknown }
+        export declare function a(options: { with: (value: never) => unknown }): void;
+        export declare function b(...args: [...names: string[], options?: Options]): void;
+        export declare function c(options: { nested: { with: (value: never) => unknown } }): void;
+      `),
+    ).toEqual(["a", "b"]);
+  });
+
+  it("counts an option written as a method", () => {
+    expect(
+      never(`
+        type CallbackObject = {
+          before?(controller: never): unknown;
+        };
+        export declare function a(options: { with(value: never): unknown }): void;
+        export declare function b(constraint: { call(...args: never[]): unknown }): void;
+        export declare function beforeAction(...filters: (string | CallbackObject)[]): void;
+      `),
+    ).toEqual(["a", "b", "beforeAction"]);
+  });
+
+  it("gives an alias its type arguments, and its defaults", () => {
+    expect(
+      never(`
+        type H<A extends unknown[]> = (...args: A) => unknown;
+        type Callback<A extends unknown[] = unknown[]> = { call(...args: A): unknown }["call"];
+        type Value<T = never> = (value: T) => unknown;
+        type Nested<A extends unknown[]> = Callback<A> | null;
+        interface Options<T> { with: Value<T> }
+        export declare function a(block: H<never[]>): void;
+        export declare function b(block: Callback<never[]>): void;
+        export declare function c(block: Callback<[user: never, id: string]>): void;
+        export declare function d(block: Value): void;
+        export declare function e(block: Nested<never[]>): void;
+        export declare function f(options: Options<never>): void;
+        export declare function g(block: H<[user: unknown]>): void;
+        export declare function h(block: Callback): void;
+        export declare function i(block: Value<string>): void;
+        export declare function j(options: Options<string>): void;
+      `),
+    ).toEqual(["a", "b", "c", "d", "e", "f"]);
+  });
+
+  it("follows an alias in the file, and through a relative import", () => {
+    const files = new Map([
+      ["dist/hooks.d.ts", "export type Hook = (...args: never[]) => unknown;"],
+      ["dist/barrel.d.ts", 'export { Hook } from "./hooks.js";'],
+    ]);
+    expect(
+      never(
+        `
+          import type { Hook as Imported } from "./barrel.js";
+          type Callback = (...args: never[]) => unknown;
+          type Options = Record<string, unknown>;
+          export declare function a(options?: Options | Callback): void;
+          export declare function b(block: Imported): void;
+        `,
+        files,
+      ),
+    ).toEqual(["a", "b"]);
+  });
+
+  it("does not count what an unannotated callback is not given", () => {
+    expect(
+      never(`
+        type Callback = (...args: never[]) => unknown;
+        export declare function constraint<F extends (...args: never[]) => unknown>(fn: F): F;
+        export declare function shadow<Callback>(fn: Callback): void;
+        export declare function construct(klass: abstract new (...args: never) => unknown): void;
+        export declare function self(block: (this: never) => unknown): void;
+        export declare function conditional<T>(x: T extends (x: never) => void ? T : string): void;
+        export declare function typed(block: (value: unknown) => unknown): void;
+        export declare function result(): (value: never) => unknown;
+        /** @internal */
+        export declare function internal(block: Callback): void;
+        declare function hidden(block: Callback): void;
+        export declare class A {
+          private a(block: Callback): void;
+          protected b(block: Callback): void;
+          /** @internal */
+          c(block: Callback): void;
+        }
+      `),
+    ).toEqual([]);
+  });
+});
+
+describe("neverCallbackExceedances", () => {
+  const user = `import { C } from "./c.js"; export declare function a(block: C): void;`;
+  const tree = (alias: string): Map<string, string> =>
+    new Map([
+      ["dist/a.d.ts", user],
+      ["dist/c.d.ts", `export type C = ${alias};`],
+    ]);
+
+  it("fails a file above its count, where only the alias it imports changed", () => {
+    const typed = tree("(value: string) => unknown");
+    const planted = tree("(value: never) => unknown");
+    expect(neverCallbackExceedances(typed, planted)).toEqual(["  dist/a.d.ts: 0 → 1 (a)"]);
+    expect(neverCallbackExceedances(planted, planted)).toEqual([]);
+    expect(neverCallbackExceedances(planted, typed)).toEqual([]);
+  });
+
+  it("compares a renamed file with the one it came from", () => {
+    const planted = tree("(value: never) => unknown");
+    const moved = new Map([
+      ["dist/b.d.ts", user],
+      ["dist/c.d.ts", planted.get("dist/c.d.ts")!],
+    ]);
+    const renamed = new Map([["dist/b.d.ts", "dist/a.d.ts"]]);
+    expect(neverCallbackExceedances(planted, moved, renamed)).toEqual([]);
   });
 });
 

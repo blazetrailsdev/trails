@@ -20,7 +20,7 @@ class Person extends Model {
 }
 
 describe("Error option value equality", () => {
-  const base = {} as never;
+  const base = {};
 
   it("compares two separately-constructed equal Ranges as equal", () => {
     const error = new ModelError(base, ":name", ":too_long", { count: new Range(5, 20) });

@@ -11,8 +11,8 @@ describe("ControllerMethod", () => {
     controller.responders(HttpCacheResponder, Unnamed);
 
     const responder = controller.responder as { prototype: object };
-    expect(isModuleIncluded(responder as never, HttpCacheResponder)).toBe(true);
-    expect(isModuleIncluded(responder as never, Unnamed)).toBe(true);
+    expect(isModuleIncluded(responder, HttpCacheResponder)).toBe(true);
+    expect(isModuleIncluded(responder, Unnamed)).toBe(true);
   });
 
   it("raises for a responder that is not a string, a symbol or a module", () => {

@@ -94,7 +94,7 @@ describe("ServerTimingTest", () => {
       await (env["action_dispatch.test"] as () => Promise<void>)();
       return [200, {}, ["ok"]];
     };
-    const app = new Lint(new ServerTiming(new Lint(stubApp as RackApp) as never) as never);
+    const app = new Lint(new ServerTiming(new Lint(stubApp as RackApp)));
 
     const t1 = rbFSend(
       app,

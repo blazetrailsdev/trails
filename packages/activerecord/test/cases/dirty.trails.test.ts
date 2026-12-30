@@ -54,7 +54,7 @@ describe("Dirty restore of an in-place mutation", () => {
     const boom = new Error("row write failed");
 
     await expect(
-      dirtyTouchRow.call(topic as never, ["updated_at"], null, () => Promise.reject(boom)),
+      dirtyTouchRow.call(topic, ["updated_at"], null, () => Promise.reject(boom)),
     ).rejects.toBe(boom);
 
     const internals = topic as unknown as {

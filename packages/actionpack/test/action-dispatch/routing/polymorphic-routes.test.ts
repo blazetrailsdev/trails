@@ -107,12 +107,12 @@ describe("polymorphicUrl/Path", () => {
   test("nil / empty array raises ArgumentError", () => {
     const host = makeHost();
     expect(() => polymorphicPath.call(host, null as never)).toThrow(/Nil location/);
-    expect(() => polymorphicPath.call(host, [null, undefined] as never)).toThrow(/Nil location/);
+    expect(() => polymorphicPath.call(host, [null, undefined])).toThrow(/Nil location/);
   });
 
   test("string parent in array is rejected", () => {
     const host = makeHost();
-    expect(() => polymorphicPath.call(host, ["admin", new Post(1)] as never)).toThrow(/symbols/);
+    expect(() => polymorphicPath.call(host, ["admin", new Post(1)])).toThrow(/symbols/);
   });
 
   test("polymorphic_mappings shortcut wins over RESTful dispatch", () => {

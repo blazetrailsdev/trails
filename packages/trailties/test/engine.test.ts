@@ -217,7 +217,7 @@ describe("Engine", () => {
       class MountedEngine extends Engine {}
       Engine.register(MountedEngine, fixtureRoot);
       const rack = async () => [200, {}, ["OK"]] as const;
-      MountedEngine.endpoint(rack as never);
+      MountedEngine.endpoint(rack);
       expect(MountedEngine.instance().endpoint()).toBe(rack);
     });
   });

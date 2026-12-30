@@ -255,7 +255,7 @@ describe("RailtieTest (trails-only)", () => {
     it("does not insert CheckPending otherwise", async () => {
       const { stack } = await mergedStack(false);
 
-      expect(stack.includes(Migration.CheckPending as never)).toBe(false);
+      expect(stack.includes(Migration.CheckPending)).toBe(false);
     });
   });
 });
@@ -380,7 +380,7 @@ describe("ActiveRecord::Railtie schema cache warm-up", () => {
     pools.mockReturnValue([pool] as never);
     const eachPool = vi.spyOn(Base.connectionHandler, "eachConnectionPool");
     eachPool.mockImplementation(((block: (yielded: unknown) => void) => block(pool)) as never);
-    const hooks: (() => unknown)[] = [...Trailtie.config.toPrepareBlocks] as never;
+    const hooks: (() => unknown)[] = [...Trailtie.config.toPrepareBlocks];
     try {
       resetLoadHooks();
       setEnv("TRAILS_ENV", "production");

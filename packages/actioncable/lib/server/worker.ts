@@ -137,6 +137,6 @@ export class Worker {
 
 include(Worker, Callbacks);
 
-threadMattrAccessor.call(Worker as never, "connection");
+threadMattrAccessor.call(Worker, "connection");
 Worker.defineCallbacks("work");
 include(Worker, ActiveRecordConnectionManagement);

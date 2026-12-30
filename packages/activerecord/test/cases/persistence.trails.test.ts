@@ -338,7 +338,7 @@ describe("PersistenceTest (trails)", () => {
       }
     }
     const company = await Company.first();
-    const asAbstract = company!.becomes(AbstractFirm as never);
+    const asAbstract = company!.becomes(AbstractFirm);
     expect(asAbstract).toBeInstanceOf(AbstractFirm);
     expect((asAbstract as unknown as { id: unknown }).id).toBe(company!.id);
   });

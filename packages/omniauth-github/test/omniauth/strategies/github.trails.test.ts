@@ -24,7 +24,7 @@ const secondary = { email: "secondary@example.com", primary: false, verified: tr
 const verified = { email: "octocat@example.com", primary: true, verified: true };
 
 describe("OmniAuth::Strategies::GitHub", () => {
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
 
   const provider = useProvider({
     tokenPath: "/login/oauth/access_token",
@@ -44,7 +44,7 @@ describe("OmniAuth::Strategies::GitHub", () => {
   });
 
   afterEach(() => {
-    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    OmniAuth.config().setRequestValidationPhase(validationPhase);
   });
 
   const mount = (options: Params = {}) =>

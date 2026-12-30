@@ -2,15 +2,20 @@ import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Warden } from "./namespaces.js";
+import type { Proxy } from "./proxy.js";
 
-type Callback = (...args: never[]) => unknown;
+type HookOptions = Options & { scope: string };
+type Callback<A extends unknown[] = unknown[]> = { call(...args: A): unknown }["call"];
+type UserCallback = Callback<[user: unknown, auth: Proxy, opts: HookOptions]>;
+type FailureCallback = Callback<[env: Record<string, unknown>, opts: Options]>;
+type RequestCallback = Callback<[auth: Proxy]>;
 type Options = Record<string, unknown>;
 type Filter = [Callback, Options];
 type Kind = "afterSetUser" | "beforeFailure" | "afterFailedFetch" | "beforeLogout" | "onRequest";
-type Registrar = (
-  options?: Options | Callback,
-  method?: "push" | "unshift" | Callback,
-  block?: Callback,
+type Registrar<C extends Callback> = (
+  options?: Options | C,
+  method?: "push" | "unshift" | C,
+  block?: C,
 ) => Filter[];
 
 export interface HooksHost {
@@ -24,13 +29,13 @@ export interface HooksHost {
   __beforeLogout?: Filter[];
   /** @internal */
   __onRequest?: Filter[];
-  afterSetUser: Registrar;
-  afterAuthentication: Registrar;
-  afterFetch: Registrar;
-  beforeFailure: Registrar;
-  afterFailedFetch: Registrar;
-  beforeLogout: Registrar;
-  onRequest: Registrar;
+  afterSetUser: Registrar<UserCallback>;
+  afterAuthentication: Registrar<UserCallback>;
+  afterFetch: Registrar<UserCallback>;
+  beforeFailure: Registrar<FailureCallback>;
+  afterFailedFetch: Registrar<UserCallback>;
+  beforeLogout: Registrar<UserCallback>;
+  onRequest: Registrar<RequestCallback>;
   _afterSetUser(): Filter[];
   _beforeFailure(): Filter[];
   _afterFailedFetch(): Filter[];
@@ -71,9 +76,9 @@ export const Hooks = {
 
   afterSetUser(
     this: HooksHost,
-    options?: Options | Callback,
-    method?: "push" | "unshift" | Callback,
-    block?: Callback,
+    options?: Options | UserCallback,
+    method?: "push" | "unshift" | UserCallback,
+    block?: UserCallback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
     else if (typeof method === "function") [method, block] = ["push", method];
@@ -102,9 +107,9 @@ export const Hooks = {
 
   afterAuthentication(
     this: HooksHost,
-    options?: Options | Callback,
-    method?: "push" | "unshift" | Callback,
-    block?: Callback,
+    options?: Options | UserCallback,
+    method?: "push" | "unshift" | UserCallback,
+    block?: UserCallback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
     else if (typeof method === "function") [method, block] = ["push", method];
@@ -115,9 +120,9 @@ export const Hooks = {
 
   afterFetch(
     this: HooksHost,
-    options?: Options | Callback,
-    method?: "push" | "unshift" | Callback,
-    block?: Callback,
+    options?: Options | UserCallback,
+    method?: "push" | "unshift" | UserCallback,
+    block?: UserCallback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
     else if (typeof method === "function") [method, block] = ["push", method];
@@ -128,9 +133,9 @@ export const Hooks = {
 
   beforeFailure(
     this: HooksHost,
-    options?: Options | Callback,
-    method?: "push" | "unshift" | Callback,
-    block?: Callback,
+    options?: Options | FailureCallback,
+    method?: "push" | "unshift" | FailureCallback,
+    block?: FailureCallback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
     else if (typeof method === "function") [method, block] = ["push", method];
@@ -151,9 +156,9 @@ export const Hooks = {
 
   afterFailedFetch(
     this: HooksHost,
-    options?: Options | Callback,
-    method?: "push" | "unshift" | Callback,
-    block?: Callback,
+    options?: Options | UserCallback,
+    method?: "push" | "unshift" | UserCallback,
+    block?: UserCallback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
     else if (typeof method === "function") [method, block] = ["push", method];
@@ -174,9 +179,9 @@ export const Hooks = {
 
   beforeLogout(
     this: HooksHost,
-    options?: Options | Callback,
-    method?: "push" | "unshift" | Callback,
-    block?: Callback,
+    options?: Options | UserCallback,
+    method?: "push" | "unshift" | UserCallback,
+    block?: UserCallback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
     else if (typeof method === "function") [method, block] = ["push", method];
@@ -197,9 +202,9 @@ export const Hooks = {
 
   onRequest(
     this: HooksHost,
-    options?: Options | Callback,
-    method?: "push" | "unshift" | Callback,
-    block?: Callback,
+    options?: Options | RequestCallback,
+    method?: "push" | "unshift" | RequestCallback,
+    block?: RequestCallback,
   ): Filter[] {
     if (typeof options === "function") [options, method, block] = [{}, "push", options];
     else if (typeof method === "function") [method, block] = ["push", method];
@@ -216,36 +221,56 @@ export const Hooks = {
     return Object.hasOwn(this, "__onRequest") ? this.__onRequest! : (this.__onRequest = []);
   },
 
-  prependAfterSetUser(this: HooksHost, options?: Options | Callback, block?: Callback): Filter[] {
+  prependAfterSetUser(
+    this: HooksHost,
+    options?: Options | UserCallback,
+    block?: UserCallback,
+  ): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.afterSetUser(options ?? {}, "unshift", block);
   },
 
   prependAfterAuthentication(
     this: HooksHost,
-    options?: Options | Callback,
-    block?: Callback,
+    options?: Options | UserCallback,
+    block?: UserCallback,
   ): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.afterAuthentication(options ?? {}, "unshift", block);
   },
 
-  prependAfterFetch(this: HooksHost, options?: Options | Callback, block?: Callback): Filter[] {
+  prependAfterFetch(
+    this: HooksHost,
+    options?: Options | UserCallback,
+    block?: UserCallback,
+  ): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.afterFetch(options ?? {}, "unshift", block);
   },
 
-  prependOnRequest(this: HooksHost, options?: Options | Callback, block?: Callback): Filter[] {
+  prependOnRequest(
+    this: HooksHost,
+    options?: Options | RequestCallback,
+    block?: RequestCallback,
+  ): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.onRequest(options ?? {}, "unshift", block);
   },
 
-  prependBeforeFailure(this: HooksHost, options?: Options | Callback, block?: Callback): Filter[] {
+  prependBeforeFailure(
+    this: HooksHost,
+    options?: Options | FailureCallback,
+    block?: FailureCallback,
+  ): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.beforeFailure(options ?? {}, "unshift", block);
   },
 
-  prependBeforeLogout(this: HooksHost, options?: Options | Callback, block?: Callback): Filter[] {
+  prependBeforeLogout(
+    this: HooksHost,
+    options?: Options | UserCallback,
+    block?: UserCallback,
+  ): Filter[] {
     if (typeof options === "function") [options, block] = [{}, options];
     return this.beforeLogout(options ?? {}, "unshift", block);
   },

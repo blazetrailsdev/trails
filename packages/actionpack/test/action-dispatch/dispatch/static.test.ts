@@ -337,7 +337,7 @@ for (const [testCase, publicPath] of [
       path: string,
       { index = "index", headers = {} }: { index?: string; headers?: Record<string, string> } = {},
     ): RackApp {
-      const lint = new Lint(new Static(new Lint(app) as never, path, { index, headers }) as never);
+      const lint = new Lint(new Static(new Lint(app), path, { index, headers }));
       return (env) => lint.call(env);
     }
 

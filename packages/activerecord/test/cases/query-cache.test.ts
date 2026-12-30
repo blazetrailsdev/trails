@@ -490,7 +490,7 @@ describe("QueryCacheTest", () => {
   });
 
   it("cache is ignored for locked relations", async () => {
-    const task = (await Task.find(1)) as never as { lockBang(): Promise<unknown> };
+    const task = (await Task.find(1)) as { lockBang(): Promise<unknown> };
 
     await Task.cache(async () => {
       await assertQueriesCount(2, async () => {
@@ -589,7 +589,7 @@ describe("QueryCacheTest", () => {
     await Task.cache(async () => {
       await Task.find(1);
 
-      await (Task as never as { resetColumnInformation(): Promise<void> }).resetColumnInformation();
+      await (Task as { resetColumnInformation(): Promise<void> }).resetColumnInformation();
 
       await assertNoQueries(async () => {
         await Task.find(1);
@@ -908,7 +908,7 @@ describe("QueryCacheExpiryTest", () => {
   });
 
   async function assertClears(times: number, fn: () => Promise<void>): Promise<void> {
-    const store = Base.connectionPool().queryCache as never as { clear(): void };
+    const store = Base.connectionPool().queryCache as { clear(): void };
     const real = store.clear.bind(store);
     let clears = 0;
     store.clear = () => {
@@ -956,7 +956,7 @@ describe("QueryCacheExpiryTest", () => {
   it("update", async () => {
     await Task.cache(async () => {
       await assertClears(1, async () => {
-        const task = (await Task.find(1)) as never as {
+        const task = (await Task.find(1)) as {
           starting: unknown;
           save(): Promise<unknown>;
         };
@@ -969,7 +969,7 @@ describe("QueryCacheExpiryTest", () => {
   it("destroy", async () => {
     await Task.cache(async () => {
       await assertClears(1, async () => {
-        await ((await Task.find(1)) as never as { destroy(): Promise<unknown> }).destroy();
+        await ((await Task.find(1)) as { destroy(): Promise<unknown> }).destroy();
       });
     });
   });
@@ -1024,7 +1024,7 @@ describe("QueryCacheExpiryTest", () => {
         const c = await Category.first();
         const p = await Post.first();
         await (
-          p as never as { categories: { concat(...c: unknown[]): Promise<unknown> } }
+          p as { categories: { concat(...c: unknown[]): Promise<unknown> } }
         ).categories.concat(c);
       });
     });
@@ -1033,7 +1033,7 @@ describe("QueryCacheExpiryTest", () => {
   it("cache is expired by habtm delete", async () => {
     await Base.cache(async () => {
       await assertClears(1, async () => {
-        const p = (await Post.find(1)) as never as {
+        const p = (await Post.find(1)) as {
           categories: { isAny(): Promise<boolean>; deleteAll(): Promise<unknown> };
         };
         assert(await p.categories.isAny());

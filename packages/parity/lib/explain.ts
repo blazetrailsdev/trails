@@ -392,8 +392,7 @@ export async function explainFinding([gate, pkg, file, name]: readonly string[],
   const site: Site = {
     pkg,
     tsFile: file.replace(/^(?:packages\/[^/]+\/)?lib\//, ""),
-    artifact: async (artifact) =>
-      JSON.parse(await fs.readFile(path.join(dir, artifact), "utf8")) as never,
+    artifact: async (artifact) => JSON.parse(await fs.readFile(path.join(dir, artifact), "utf8")),
   };
   const ported = (row: Row) => rubyMethodToTsIgnoringSkip(row.rubyName ?? "") ?? [];
   return Promise.all(

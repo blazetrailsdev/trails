@@ -17,6 +17,6 @@ export const ClassMethods = {
 export const PrivateReader = {
   ClassMethods,
   [included](base: object): void {
-    extend(base as never, ClassMethods);
+    extend(base, ClassMethods);
   },
 };

@@ -122,8 +122,10 @@ declare module "@blazetrails/ruby-compat/object" {
   }
 }
 
-type Block = (...args: never[]) => unknown;
-type Phase = Block | { call(env: Record<string, unknown>): unknown } | null;
+type Call = { call(env: Record<string, unknown>): unknown };
+export type Block = Call["call"];
+export type Phase = (Block & Call) | Call | null;
+type Hook = Phase | false;
 
 export class Configuration {
   declare static instance: () => Configuration;
@@ -170,15 +172,15 @@ export class Configuration {
   /** @internal */
   _onFailure: Phase = null;
   /** @internal */
-  _beforeCallbackPhase: Phase = null;
+  _beforeCallbackPhase: Hook = null;
   /** @internal */
-  _beforeOptionsPhase: Phase = null;
+  _beforeOptionsPhase: Hook = null;
   /** @internal */
-  _requestValidationPhase: Phase = null;
+  _requestValidationPhase: Hook = null;
   /** @internal */
-  _beforeRequestPhase: Phase = null;
+  _beforeRequestPhase: Hook = null;
   /** @internal */
-  _afterRequestPhase: Phase = null;
+  _afterRequestPhase: Hook = null;
   /** @internal */
   _maxRememberedSignIns: number = null!;
   /** @internal */
@@ -215,7 +217,7 @@ export class Configuration {
     }
   }
 
-  beforeCallbackPhase(block?: Block): Phase {
+  beforeCallbackPhase(block?: Block): Hook {
     if (block != null) {
       return (this._beforeCallbackPhase = block);
     } else {
@@ -223,7 +225,7 @@ export class Configuration {
     }
   }
 
-  beforeOptionsPhase(block?: Block): Phase {
+  beforeOptionsPhase(block?: Block): Hook {
     if (block != null) {
       return (this._beforeOptionsPhase = block);
     } else {
@@ -231,7 +233,7 @@ export class Configuration {
     }
   }
 
-  requestValidationPhase(block?: Block): Phase {
+  requestValidationPhase(block?: Block): Hook {
     if (block != null) {
       return (this._requestValidationPhase = block);
     } else {
@@ -239,7 +241,7 @@ export class Configuration {
     }
   }
 
-  beforeRequestPhase(block?: Block): Phase {
+  beforeRequestPhase(block?: Block): Hook {
     if (block != null) {
       return (this._beforeRequestPhase = block);
     } else {
@@ -247,7 +249,7 @@ export class Configuration {
     }
   }
 
-  afterRequestPhase(block?: Block): Phase {
+  afterRequestPhase(block?: Block): Hook {
     if (block != null) {
       return (this._afterRequestPhase = block);
     } else {
@@ -307,23 +309,23 @@ export class Configuration {
     this._onFailure = value;
   }
 
-  setBeforeCallbackPhase(value: Phase): void {
+  setBeforeCallbackPhase(value: Hook): void {
     this._beforeCallbackPhase = value;
   }
 
-  setBeforeOptionsPhase(value: Phase): void {
+  setBeforeOptionsPhase(value: Hook): void {
     this._beforeOptionsPhase = value;
   }
 
-  setBeforeRequestPhase(value: Phase): void {
+  setBeforeRequestPhase(value: Hook): void {
     this._beforeRequestPhase = value;
   }
 
-  setAfterRequestPhase(value: Phase): void {
+  setAfterRequestPhase(value: Hook): void {
     this._afterRequestPhase = value;
   }
 
-  setRequestValidationPhase(value: Phase): void {
+  setRequestValidationPhase(value: Hook): void {
     this._requestValidationPhase = value;
   }
 }

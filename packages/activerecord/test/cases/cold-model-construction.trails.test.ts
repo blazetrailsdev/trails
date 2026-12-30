@@ -65,7 +65,7 @@ describe("constructing a model whose table has not reflected", () => {
       static {
         this.defaultScope(function (this: { where(attrs: Record<string, unknown>): unknown }) {
           return this.where({ no_such_column: 1 });
-        } as never);
+        });
       }
     }
     await BadScopeLion.loadSchema();

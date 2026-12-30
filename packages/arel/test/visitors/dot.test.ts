@@ -77,7 +77,7 @@ describe("TestDot", () => {
 
   it("ActiveModel Attribute", () => {
     const node = ModelAttribute.withCastValue("LIMIT", 1, null);
-    expect(dot.accept(node as never, new Collectors.PlainString()).value).toMatch(
+    expect(dot.accept(node, new Collectors.PlainString()).value).toMatch(
       '[label="<f0>ActiveModel::Attribute::WithCastValue"]',
     );
   });
@@ -159,7 +159,7 @@ describe("TestDot", () => {
   });
 
   it("Arel Nodes With", () => {
-    const node = new Nodes.With(["query1", "query2", "query3"] as never);
+    const node = new Nodes.With(["query1", "query2", "query3"]);
 
     const out = dot.accept(node, new Collectors.PlainString()).value;
 

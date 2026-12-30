@@ -403,9 +403,9 @@ describe("AdapterTest", () => {
   });
 
   it("type_to_sql returns a String for unmapped types", async () => {
-    expect(
-      (connection as never as { typeToSql(t: string): string }).typeToSql("special_db_type"),
-    ).toBe("special_db_type");
+    expect((connection as { typeToSql(t: string): string }).typeToSql("special_db_type")).toBe(
+      "special_db_type",
+    );
   });
 
   it("inspect does not show secrets", () => {

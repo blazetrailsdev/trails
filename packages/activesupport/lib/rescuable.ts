@@ -1,5 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
+import { rbBlockGivenP, type Block } from "@blazetrails/ruby-compat/hash";
 import { rbObjMethod } from "@blazetrails/ruby-compat/method";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { rbInspect, rbModName } from "@blazetrails/ruby-compat/object";
@@ -11,9 +11,20 @@ import { Concern } from "./concern.js";
 import { extractOptionsBang } from "./core-ext/array/extract-options.js";
 import { safeConstantize } from "./inflector.js";
 
-type ErrorHandler = ((this: never, error: never) => unknown) | string;
+type HandlerBlock<T = unknown, E = unknown> = { call(this: T, error: E): unknown }["call"];
+type ErrorHandler<T = unknown, E = unknown> = HandlerBlock<T, E> | string;
 
 type ExceptionClass = (abstract new (...args: never) => unknown) | object;
+
+type Raised<K> = K extends abstract new (...args: never) => infer E ? E : Error;
+
+type RescueFromArgs<T, K extends unknown[]> = [
+  ...klasses: K,
+  handler:
+    | { with?: ErrorHandler<T, Raised<K[number]>> }
+    | HandlerBlock<T, Raised<K[number]>>
+    | Omit<Block<unknown>, never>,
+];
 
 interface RescuableClass {
   rescueHandlers: unknown[][];
@@ -28,18 +39,16 @@ export const ClassMethods = {
    * @inventedArm safeConstantize — PERMANENT
    * @inventedArm getOwnPropertyDescriptor — PERMANENT
    */
-  rescueFrom(
-    this: Pick<RescuableClass, "rescueHandlers">,
-    ...klasses: Array<
-      ExceptionClass | string | { with?: ErrorHandler } | Exclude<ErrorHandler, string>
-    >
+  rescueFrom<T, K extends (ExceptionClass | string)[]>(
+    this: Pick<RescuableClass, "rescueHandlers"> & { prototype?: T },
+    ...klasses: RescueFromArgs<T, K>
   ): void {
     const last = klasses[klasses.length - 1];
     const block =
       rbBlockGivenP(last) ||
       (typeof last === "function" &&
         Object.getOwnPropertyDescriptor(last, "prototype")?.writable !== false)
-        ? (klasses.pop() as Exclude<ErrorHandler, string>)
+        ? (klasses.pop() as HandlerBlock)
         : undefined;
     let { with: with_ = null } = extractOptionsBang(klasses) as {
       with?: ErrorHandler | false | null;

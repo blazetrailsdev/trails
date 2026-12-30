@@ -199,7 +199,7 @@ describe("ActionView::Base include ControllerHelper", () => {
 
   it("logger reads through to the controller's", () => {
     const view = new (Base.withEmptyTemplateCache())(null, {}, controller);
-    expect(logger.call(view as never)).toBe(controller.logger);
+    expect(logger.call(view)).toBe(controller.logger);
     expect((view as unknown as { logger: unknown }).logger).toBe(Base.logger);
   });
 

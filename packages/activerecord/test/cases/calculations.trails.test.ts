@@ -202,7 +202,7 @@ describe("typeFor", () => {
 
     expect(typeFor.call(rel, "credit_limit")).toBe(expected);
     expect(typeFor.call(rel, "accounts.credit_limit")).toBe(expected);
-    expect(typeFor.call(rel, Account.arelTable.get("credit_limit") as never)).toBe(expected);
+    expect(typeFor.call(rel, Account.arelTable.get("credit_limit"))).toBe(expected);
   });
 
   it("returns the model's own type for an enum attribute without unwrapping the subtype", async () => {

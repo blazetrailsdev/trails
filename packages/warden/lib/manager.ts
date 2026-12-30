@@ -14,7 +14,7 @@ import { SessionSerializer } from "./session-serializer.js";
 
 type Options = Record<string, unknown>;
 type RackApp = unknown;
-type SerializerBlock = (...args: never[]) => unknown;
+type SerializerBlock = { call(this: SessionSerializer, value: unknown): unknown }["call"];
 
 export class Manager {
   declare static _runCallbacks: Extended<typeof Hooks>["_runCallbacks"];

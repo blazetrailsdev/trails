@@ -209,7 +209,7 @@ describe("SQLite3::Database over the better-sqlite3 engine", () => {
     await other.executeBatch2("BEGIN IMMEDIATE");
     let release!: () => void;
     const wait = new Promise<void>((resolve) => (release = resolve));
-    db.busyHandler((() => wait) as never);
+    db.busyHandler(() => wait);
     const batch = db.executeBatch2(
       "INSERT INTO x VALUES (1); CREATE TEMP TABLE t (p, q); INSERT INTO temp.t VALUES (8, 9)",
     );

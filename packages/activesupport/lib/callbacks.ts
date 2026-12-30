@@ -1290,7 +1290,7 @@ export const Callbacks = {
 extend(Callbacks, Concern);
 
 Concern.included.call(Callbacks, null, function (this: AnyClass) {
-  extend(this as never, DescendantsTracker);
+  extend(this, DescendantsTracker);
   classAttribute.call(this, "__callbacks", {
     instanceWriter: false,
     instancePredicate: false,

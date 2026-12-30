@@ -106,7 +106,7 @@ describe("Dalli::Client#fetch_with_lock over an add-based vivify stub", () => {
     expect(await dc.get("k")).toBe("");
     expect(await dc.getMulti("k")).toEqual(new Map([["k", ""]]));
     expect(await dc.add("k", "v")).toBe(false);
-    await dc.append("k", Buffer.from([0xff]) as never);
+    await dc.append("k", Buffer.from([0xff]));
     const appended = await dc.getWithMetadata("k");
     expect(appended.lostRecache).toBe(false);
     expect(appended.value).toBeInstanceOf(Uint8Array);

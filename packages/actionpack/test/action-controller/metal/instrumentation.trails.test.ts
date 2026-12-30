@@ -257,7 +257,7 @@ describe("ActionController::API process_action chain (api.rb:139-143)", () => {
         throw new ParseError("bad param");
       }
     }
-    (WidgetsController as unknown as typeof Base).rescueFrom(ParseError, {
+    WidgetsController.rescueFrom(ParseError, {
       async with(this: API) {
         await this.head(400);
       },

@@ -86,7 +86,11 @@ export class Base extends AbstractController.Base {
   declare static aroundAction: typeof AbstractController.Callbacks.ClassMethods.aroundAction;
   declare static helper: (...args: unknown[]) => void;
   declare static defaultUrlOptions: Record<string, unknown>;
-  declare static layout: OmitThisParameter<typeof ActionView.Layouts.ClassMethods.layout>;
+  declare static layout: <T>(
+    this: { prototype: T },
+    layout: ActionView.LayoutOption<T>,
+    conditions?: Record<string, string | string[]>,
+  ) => void;
   declare static prependViewPath: OmitThisParameter<
     typeof ActionView.ViewPaths.ClassMethods.prependViewPath
   >;

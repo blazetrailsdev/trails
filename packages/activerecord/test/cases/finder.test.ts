@@ -1465,8 +1465,8 @@ describe("FinderTest", () => {
   });
 
   it("find with hash parameter", async () => {
-    await expect(Post.find({ foo: "bar" } as never)).rejects.toThrow(RecordNotFound);
-    await expect(Post.find({ foo: "bar", bar: "baz" } as never)).rejects.toThrow(RecordNotFound);
+    await expect(Post.find({ foo: "bar" })).rejects.toThrow(RecordNotFound);
+    await expect(Post.find({ foo: "bar", bar: "baz" })).rejects.toThrow(RecordNotFound);
   });
 
   // PERMANENT-SKIP: a Ruby Symbol is a JS string, so there is no symbol table to count (CLAUDE.md, "Ruby idioms that do not translate literally"; docs/porting/runtime-facts.md, "Runtime facts Node does not expose").
@@ -1487,7 +1487,7 @@ describe("FinderTest", () => {
 
   it("find an empty array", async () => {
     const emptyArray: unknown[] = [];
-    const result = await Topic.find(emptyArray as never);
+    const result = await Topic.find(emptyArray);
     expect(result).toEqual([]);
     expect(result).not.toBe(emptyArray);
   });

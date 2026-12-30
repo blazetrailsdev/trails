@@ -238,9 +238,9 @@ describe("Hash#key?", () => {
     const hash = new Map<string, unknown>([["offset", null]]);
     expect(hasKey(hash, "offset")).toBe(true);
     expect(hasKey(hash, "size")).toBe(false);
-    expect(eachKey(hash as never)).toEqual(["offset"]);
+    expect(eachKey(hash)).toEqual(["offset"]);
     const seen: string[] = [];
-    expect(eachKey(hash as never, (key) => seen.push(key))).toBe(hash);
+    expect(eachKey(hash, (key) => seen.push(key))).toBe(hash);
     expect(seen).toEqual(["offset"]);
   });
 });
@@ -1771,7 +1771,7 @@ describe("Hash#except on a plain object", () => {
 
 describe("a Symbol key of a Hash merged into a plain object", () => {
   const [a, b] = [Symbol.for("a"), Symbol.for("b")];
-  const other = () => new Hash<unknown, number>().set(a, 2).set(b, 3) as never;
+  const other = () => new Hash<unknown, number>().set(a, 2).set(b, 3);
 
   it("is stored by its name, as an object's keys are Strings", () => {
     expect(Object.entries(merge({ a: 1 }, other()))).toEqual([

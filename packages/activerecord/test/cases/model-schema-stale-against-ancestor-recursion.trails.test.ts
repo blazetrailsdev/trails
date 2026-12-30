@@ -41,7 +41,7 @@ describe("loadSchema — subclass left stale by an ancestor invalidation", () =>
 
     reloadSchemaFromCache.call(Base);
 
-    expect(() => loadSchema.call(Topic as never)).not.toThrow();
+    expect(() => loadSchema.call(Topic)).not.toThrow();
     expect(Topic.columnsHash()).toEqual({});
     expect((Topic as unknown as { _schemaLoaded?: boolean })._schemaLoaded).toBe(false);
   });

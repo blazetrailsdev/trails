@@ -282,7 +282,7 @@ export function reloadSchemaFromCache(
   recursive = true,
 ): void {
   this._finderNeedsTypeCondition = null;
-  modelSchemaReloadSchemaFromCache.call(this as never, recursive);
+  modelSchemaReloadSchemaFromCache.call(this, recursive);
 }
 
 export function initializeDup(this: Base, other: unknown): void {

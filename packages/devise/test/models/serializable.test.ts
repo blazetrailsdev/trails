@@ -29,7 +29,7 @@ describe("SerializableTest", () => {
 
   function fromJson(options: Record<string, unknown> | null = null): Record<string, unknown> {
     return (
-      ActiveSupportJSON.decode(JSON.stringify(user.asJson(options as never))) as {
+      ActiveSupportJSON.decode(JSON.stringify(user.asJson(options))) as {
         user: Record<string, unknown>;
       }
     ).user;

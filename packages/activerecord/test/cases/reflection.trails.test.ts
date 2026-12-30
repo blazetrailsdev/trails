@@ -264,7 +264,7 @@ describe("Reflection.create", () => {
     constSet(TopLevel, "Widget", Widget);
     DescendantsTracker.registerSubclass(Base, Widget);
 
-    expect(() => create("hasAndBelongsToMany" as never, "gadgets", null, {}, Widget)).toThrow(
+    expect(() => create("hasAndBelongsToMany", "gadgets", null, {}, Widget)).toThrow(
       new RuntimeError("Unsupported Macro: hasAndBelongsToMany"),
     );
   });

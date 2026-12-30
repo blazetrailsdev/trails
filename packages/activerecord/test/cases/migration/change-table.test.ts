@@ -355,7 +355,7 @@ describe("Migration", () => {
     it("remove index removes index with options", async () => {
       await withChangeTable(async (t, expect) => {
         expect("removeIndex", null, ["delete_me", "bar", { unique: true }]);
-        await t.removeIndex("bar", { unique: true } as never);
+        await t.removeIndex("bar", { unique: true });
       });
     });
 

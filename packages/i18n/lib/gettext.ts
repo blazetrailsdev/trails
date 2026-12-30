@@ -17,8 +17,12 @@ export const Gettext: Gettext = {
   PLURAL_SEPARATOR: "\u0001",
   CONTEXT_SEPARATOR: "\u0004",
 
-  pluralKeys(...args: string[]): never {
-    return (args.length === 0 ? _pluralKeys : (_pluralKeys[args[0]] ?? _pluralKeys.en)) as never;
+  pluralKeys(...args: string[]): Record<string, string[]> & string[] {
+    return (args.length === 0 ? _pluralKeys : (_pluralKeys[args[0]] ?? _pluralKeys.en)) as Record<
+      string,
+      string[]
+    > &
+      string[];
   },
 
   extractScope(msgid: unknown, separator: string): [string[], string | undefined] {

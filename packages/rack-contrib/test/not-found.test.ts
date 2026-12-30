@@ -8,7 +8,7 @@ describe("Rack::NotFound", () => {
   it("should render the file at the given path for all requests", async () => {
     const app = new Builder(null, {}, (b) => {
       b.use(Lint);
-      b.run(new NotFound(File.join(import.meta.dirname, "404.html")) as never);
+      b.run(new NotFound(File.join(import.meta.dirname, "404.html")));
     });
     const response = await new MockRequest(app).get("/");
     expect(response.body).toBe("Custom 404 page content");
@@ -20,7 +20,7 @@ describe("Rack::NotFound", () => {
   it("should render the default response body if no path specified", async () => {
     const app = new Builder(null, {}, (b) => {
       b.use(Lint);
-      b.run(new NotFound() as never);
+      b.run(new NotFound());
     });
     const response = await new MockRequest(app).get("/");
     expect(response.body).toBe("Not found\n");
@@ -32,7 +32,7 @@ describe("Rack::NotFound", () => {
   it("should accept an alternate content type", async () => {
     const app = new Builder(null, {}, (b) => {
       b.use(Lint);
-      b.run(new NotFound(null, "text/plain") as never);
+      b.run(new NotFound(null, "text/plain"));
     });
     const response = await new MockRequest(app).get("/");
     expect(response.body).toBe("Not found\n");
@@ -49,7 +49,7 @@ describe("Rack::NotFound", () => {
       f.close();
       const app = new Builder(null, {}, (b) => {
         b.use(Lint);
-        b.run(new NotFound(f.path()) as never);
+        b.run(new NotFound(f.path()));
       });
       const response = await new MockRequest(app).get("/");
       expect(response.headers["content-length"]).toBe("46");
