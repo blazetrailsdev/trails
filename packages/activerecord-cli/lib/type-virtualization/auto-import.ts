@@ -26,7 +26,7 @@ function constantPath(
   }
   if (root === undefined || !slashed(file).startsWith(`${slashed(root)}/`)) return undefined;
   const [, dir, path] =
-    /^(?:.*?\/)??app\/([^/]+)\/(?:concerns\/)?(.+?)\.[cm]?tsx?$/.exec(
+    /^(?:.*?\/)??app\/(?!app\/)([^/]+)\/(?:concerns\/)?(.+?)\.[cm]?tsx?$/.exec(
       slashed(file).slice(root.length + 1),
     ) ?? [];
   return dir === "assets" || dir === "javascript" ? undefined : path?.replace(/-/g, "_");

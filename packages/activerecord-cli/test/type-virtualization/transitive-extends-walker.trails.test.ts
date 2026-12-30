@@ -328,7 +328,7 @@ describe("collectBaseDescendants", () => {
       const name = path.join(dir, `app/models/${model}.ts`);
       fs.rmSync(dir, { recursive: true, force: true });
       return [tsc, editor].map(
-        (plugin) => pattern.exec(plugin.virtualize(name, files.get(name)!)!.ts)?.[1],
+        (plugin) => pattern.exec(plugin.virtualize(name, files.get(name)!)?.ts ?? "")?.[1],
       );
     }
     const SENT_AT = /get sent_at\(\): (.*);/;
@@ -360,6 +360,11 @@ describe("collectBaseDescendants", () => {
     test.each([
       ["a loop", `for (const model of [Post, User]) model.${list} = ["sent_at"];`],
       ["a const", `const model = Post;\nmodel.${list} = [];\nUser.${list} = [];`],
+      ["a condition", `(flag ? Post : User).${list} = [];`],
+      ["a set", `for (const m of new Set([Post, User])) m.${list} = [];`],
+      ["a pattern", `for (const { m } of [{ m: Post }, { m: User }]) m.${list} = [];`],
+      ["a filter", `[Post, User].filter(Boolean).forEach((m) => { m.${list} = []; });`],
+      ["a shared list", `User.${list} = Post.${list};\nUser.${list}.push("sent_at");`],
       ["a union", `export function f(k: typeof Post | typeof User) { k.${list} = []; }`],
       ["a type parameter", `export function f<T extends typeof Post>(k: T) { k.${list} = []; }`],
       ["an in-place change to an inherited list", `Post.${list}.push("sent_at");`],
@@ -387,6 +392,7 @@ describe("collectBaseDescendants", () => {
       const either = Array(2).fill(`${TWZ} | ${TIME}`);
       expect(user(`super.${list}.push("sent_at");`)).toEqual(either);
       expect(user(`this.${list}.push("sent_at");`)).toEqual(either);
+      expect(user(`this.${list} = super.${list}; this.${list}.push("sent_at");`)).toEqual(either);
       expect(user(`super.${list} = ["sent_at"];`)).toEqual([TWZ, TWZ]);
       expect(user(`this.${list} = []; this.${list}.push("sent_at");`)).toEqual([TWZ, TWZ]);
     });
@@ -405,6 +411,21 @@ describe("collectBaseDescendants", () => {
       expect(readers(app, "admin", SENT_AT)).toEqual(Array(2).fill(`${TWZ} | ${TIME}`));
       expect(readers(app, "post", SENT_AT)).toEqual(Array(2).fill(`${TWZ} | ${TIME}`));
       expect(readers(app, "user", SENT_AT)).toEqual(Array(2).fill(TIME));
+    });
+
+    test.each([
+      ['["sent_at"]', TIME],
+      ['["other_at"]', TWZ],
+      ["[]", TWZ],
+      ['["sent_at", ...string[]]', `${TWZ} | ${TIME}`],
+    ])("reads the list a package's declaration publishes as %s", (type, expected) => {
+      const app = {
+        "node_modules/engine/package.json": JSON.stringify({ types: "index.d.ts" }),
+        "node_modules/engine/index.d.ts": `import { Base } from "@blazetrails/activerecord";\nexport declare class EngineRecord extends Base {\n  static ${list}: ${type};\n}\n`,
+        "app/models/post.ts":
+          'import { EngineRecord } from "engine";\nexport class Post extends EngineRecord {}\n',
+      };
+      expect(readers(app, "post", SENT_AT)[0]).toBe(expected);
     });
 
     test("does not import a lone model from an unrelated namespace", () => {
@@ -426,52 +447,6 @@ describe("collectBaseDescendants", () => {
         ),
       ).toEqual(["./post.js", "./post.js"]);
     });
-  });
-
-  test("reads the list a package's declaration publishes as a tuple", () => {
-    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
-    const write = (file: string, text: string) => {
-      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-      fs.writeFileSync(path.join(dir, file), text);
-    };
-    const list = "skipTimeZoneConversionForAttributes";
-    const ar = "node_modules/@blazetrails/activerecord";
-    write(`${ar}/package.json`, JSON.stringify({ types: "dist/index.d.ts" }));
-    write(`${ar}/dist/base.d.ts`, `export declare class Base {\n  static ${list}: string[];\n}\n`);
-    write(`${ar}/dist/index.d.ts`, 'export { Base } from "./base.js";\n');
-    write("node_modules/engine/package.json", JSON.stringify({ types: "index.d.ts" }));
-    write(
-      "tsconfig.json",
-      JSON.stringify({ compilerOptions: { module: "nodenext", noEmit: true }, include: ["app"] }),
-    );
-    const source =
-      'import { EngineRecord } from "engine";\nexport class Post extends EngineRecord {}\n';
-    write("app/post.ts", source);
-    const TWZ = 'import("@blazetrails/activesupport").TimeWithZone';
-    const TIME = 'import("@blazetrails/date").Time';
-    for (const [type, expected] of [
-      ['["sent_at"]', TIME],
-      ['["other_at"]', TWZ],
-      ["[]", TWZ],
-      ['["sent_at", ...string[]]', `${TWZ} | ${TIME}`],
-    ]) {
-      write(
-        "node_modules/engine/index.d.ts",
-        `import { Base } from "@blazetrails/activerecord";\nexport declare class EngineRecord extends Base {\n  static ${list}: ${type};\n}\n`,
-      );
-      const { superKeys, ...collected } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
-      const plugin = createArModelsPlugin({
-        modelKeys: new Set(superKeys.keys()),
-        ...collected,
-        modelSuperKeys: superKeys,
-        schemaColumnsByTable: { posts: { sent_at: { type: "datetime", null: false } } },
-        timeZoneAwareAttributes: true,
-      });
-      expect(plugin.virtualize(path.join(dir, "app/post.ts"), source)!.ts).toContain(
-        `get sent_at(): ${expected};`,
-      );
-    }
-    fs.rmSync(dir, { recursive: true, force: true });
   });
 
   test("keeps a model Base that another framework package augments", () => {

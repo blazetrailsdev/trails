@@ -716,7 +716,7 @@ describe("virtualize — deltas", () => {
 
   test("skipTimeZoneConversionForAttributes ignores a variable that is only tested", () => {
     const src =
-      'export class Post extends Base {\n  static x = ["published_at"];\n}\nif (enabled && Post.x) log();\n';
+      'export class Post extends Base {\n  static x = ["published_at"];\n}\nif (enabled && Post.x) log();\nconst held = Post.x;\nlog(held);\n';
     const { text } = virtualize(
       src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
       "post.ts",
@@ -770,6 +770,21 @@ describe("virtualize — deltas", () => {
     ["a conditional Object.assign", "", "static { if (flag) Object.assign(this, { x: [] }); }"],
     ["a write through a loop", "", "}\nfor (const model of [Post]) model.x = [];\n{"],
     ["a write through a callback", "", "}\n[Post].forEach((model) => { model.x = []; });\n{"],
+    [
+      "a write through a type alias",
+      "type K = typeof Post;",
+      "}\nfunction f(k: K) { k.x = []; }\n{",
+    ],
+    [
+      "an Object.assign of a condition",
+      "",
+      "static { Object.assign(this, { ...(on && { x: [] }) }); }",
+    ],
+    [
+      "an Object.assign of a changed const",
+      "const attrs = {};\nattrs.x = [];",
+      "static { Object.assign(this, attrs); }",
+    ],
     [
       "an Object.assign of a const",
       'const attrs = { x: ["a"] };',

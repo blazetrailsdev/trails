@@ -143,6 +143,9 @@ describe("resolveAutoImports — a lone model", () => {
       'import type { Author } from "../author.js";',
     ]);
     expect(resolve("/app/test/models/post.test.ts", author)).toHaveLength(1);
+    expect(
+      resolve("/r/app/app/services/post.ts", "/r/app/app/models/author.ts", "/r"),
+    ).toHaveLength(1);
     expect(resolve("/app/app/models/post.ts", "/app/app/models/concerns/author.ts")).toHaveLength(
       1,
     );

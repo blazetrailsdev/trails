@@ -96,7 +96,9 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
         if (receiver.kind === ts.SyntaxKind.SuperKeyword) continue;
         for (const symbol of classSymbols(checker.getTypeAtLocation(receiver), project)) {
           const key = symKey(symbol, project);
-          if (classKeyFile(key) === sf.fileName) continue;
+          const named =
+            receiver.getText() === symbol.name || receiver.kind === ts.SyntaxKind.ThisKeyword;
+          if (classKeyFile(key) === sf.fileName && named) continue;
           skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
         }
       }
