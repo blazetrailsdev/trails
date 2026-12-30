@@ -45,6 +45,10 @@ describe("MyAdapter", () => {
 });
 ```
 
+"can import and export" fails for an adapter that does not define its own `import`:
+the default one needs `Synchronizer`, which is not ported yet. `Memory` defines its
+own.
+
 The function you pass runs before each test and must return an adapter with no
 features in it. Call `anAdapterThatStoresItsSyncVersion` only if your adapter keeps
 a sync version. `sharedAdapterTests`, in `test/shared-adapter-test.js`, is the port

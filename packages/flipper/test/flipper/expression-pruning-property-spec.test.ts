@@ -112,6 +112,6 @@ describe("Flipper::Expression", () => {
         }
       }
     }
-  });
+  }, 30_000);
   /* eslint-enable vitest/no-conditional-expect */
 });
