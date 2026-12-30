@@ -38,9 +38,9 @@ export class TestDatabases {
   }
 
   /**
-   * @inventedArm if — PERMANENT
-   * @inventedArm if — PERMANENT
-   * @inventedArm throw — PERMANENT
+   * @inventedArm if — CONVERGEABLE create-and-load-schema-drops-its-name-filter
+   * @inventedArm if — CONVERGEABLE create-and-load-schema-drops-its-name-filter
+   * @inventedArm throw — CONVERGEABLE create-and-load-schema-drops-its-name-filter
    */
   static async createAndLoadSchema(
     i: number,

@@ -155,7 +155,7 @@ export function* sqlStatements(sql: string, dialect: StructureSqlDialect): Gener
   let delimiter = ";";
   for (let at = 0; at < sql.length;) {
     const [head, tail] = [tokens.slice(0, 3), tokens.slice(-2)].map((t) =>
-      t.map((x) => x.value).join(" "),
+      t.map(({ kind, value }) => (/word|other/.test(kind) ? value : "")).join(" "),
     );
     const isTrigger = dialect === "sqlite" && /^CREATE (\w+ )?TRIGGER\b/i.test(head);
     if (sql.startsWith(delimiter, at) && !(isTrigger && !/^; END$/i.test(tail))) {
