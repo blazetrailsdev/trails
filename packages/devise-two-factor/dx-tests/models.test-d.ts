@@ -102,16 +102,21 @@ describe("devise-two-factor's models", () => {
     }[Exclude<keyof Included<M>, keyof Base>];
 
     expectTypeOf<
-      Differing<
-        Omit<devise.TwoFactorAuthenticatable, "consumed_timestep">,
-        Devise.Models.TwoFactorAuthenticatable
-      >
+      Differing<devise.TwoFactorAuthenticatable, Devise.Models.TwoFactorAuthenticatable>
     >().toBeNever();
     expectTypeOf<
-      Differing<
-        Omit<devise.TwoFactorBackupable, "otp_backup_codes">,
-        Devise.Models.TwoFactorBackupable
-      >
+      Differing<devise.TwoFactorBackupable, Devise.Models.TwoFactorBackupable>
     >().toBeNever();
+  });
+
+  it("types every accessor of each module", () => {
+    type Accessors<M extends object, Column extends keyof M> = {
+      -readonly [K in Exclude<keyof M, keyof Included<M> | Column>]: M[K];
+    };
+
+    expectTypeOf<Accessors<devise.TwoFactorAuthenticatable, "consumed_timestep">>().toEqualTypeOf<
+      Pick<Devise.Models.TwoFactorAuthenticatable, "otp_secret" | "otpAttempt">
+    >();
+    expectTypeOf<keyof Accessors<devise.TwoFactorBackupable, "otp_backup_codes">>().toBeNever();
   });
 });
