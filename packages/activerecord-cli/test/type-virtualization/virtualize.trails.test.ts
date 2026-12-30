@@ -245,7 +245,7 @@ describe("virtualize — state machines", () => {
       virtualize(model(body).replace("  static {", `  ${member}\n  static {`), "vehicle.ts").text;
     const declared = text(`declare static ${name}: () => Relation<Vehicle>;`);
     const count = (source: string): number =>
-      source.split(`${name}<__Record extends __Model, __Model extends Vehicle>(this:`).length - 1;
+      source.split(`${name}<__Relation extends { _take?: Vehicle | null;`).length - 1;
     expect(statics(declared).filter((n) => n === name)).toEqual([name]);
     expect(count(declared)).toBe(1);
     expect(count(text(`static ${name}() {}`))).toBe(0);

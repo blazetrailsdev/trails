@@ -1,13 +1,16 @@
 import * as ts from "./ts-ast.js";
-import { isCopied, valueFlow } from "./value-flow.js";
+import { isCopied, returnsOf, valueFlow } from "./value-flow.js";
 import { bySource } from "./by-source.js";
 import {
+  argumentsTo,
   bindingOf,
+  calledFunctions,
   declarationsOf,
   holderOf,
   importedNodes,
   isImported,
   ownerOf,
+  scopeOf,
   usersOf,
   type Link,
 } from "./module-links.js";
@@ -671,7 +674,8 @@ function isListValue(reference: ts.Node): boolean {
 /** @noRailsEquivalent PERMANENT */
 export const ASSIGNMENT = /^[^=!<>]*=$/;
 
-function isWritten(reference: ts.Node): boolean {
+/** @noRailsEquivalent PERMANENT */
+export function isWritten(reference: ts.Node): boolean {
   const node = wrapping(reference);
   const { parent } = node;
   return ts.isBinaryExpression(parent)
@@ -738,11 +742,8 @@ function heldKey(node: ts.Node | undefined): string | undefined {
   const bound = bindingOf(node);
   const owner = bound && ownerOf(bound);
   const isVariable = owner?.kind === ts.SyntaxKind.VariableDeclaration;
-  const isBlockScoped =
-    isVariable &&
-    !/^var\b/.test(owner.parent.getText()) &&
-    !ts.isSourceFile(owner.parent.parent.parent);
-  const isOwn = isBlockScoped || owner?.kind === ts.SyntaxKind.Parameter;
+  const isLocal = isVariable && !ts.isSourceFile(scopeOf(bound!));
+  const isOwn = isLocal || owner?.kind === ts.SyntaxKind.Parameter;
   const key = isOwn ? `${node.text}@${node.getSourceFile().fileName}:${bound!.pos}` : node.text;
   keys.set(node, key);
   return key;
@@ -768,12 +769,49 @@ function isChangedLater(
   const { parent: direct } = wrapping(list);
   const isVariable = direct.kind === ts.SyntaxKind.VariableDeclaration;
   const aliases = new Set([heldKey(isVariable ? (direct as ts.VariableDeclaration).name : holder)]);
-  const isHeld = (source: ts.Node): boolean =>
-    nodesIn(source).some((node) => {
-      if (node !== list && !(ts.isIdentifier(node) && held.has(heldKey(node)))) return false;
-      const isAlias = node === list || (aliases.has(heldKey(node)) && !isMemberName(node));
-      return !isAlias || !isRead(node) || isListValue(node);
+  const isHolding = (node: ts.Node): boolean => {
+    if (node !== list && !(ts.isIdentifier(node) && held.has(heldKey(node)))) return false;
+    if (ts.isPropertyAssignment(node.parent) && node.parent.name === node) return false;
+    const isAlias = node === list || (aliases.has(heldKey(node)) && !isMemberName(node));
+    return !isAlias || !isRead(node) || isListValue(node);
+  };
+  const functions = new Map<ts.Node, ts.FunctionDeclaration[]>();
+  const functionsOf = (call: ts.CallExpression): ts.FunctionDeclaration[] => {
+    const known = functions.get(call) ?? (importLink ? calledFunctions(call, importLink) : []);
+    functions.set(call, known);
+    return known;
+  };
+  const reading = new Set<ts.Node>();
+  const isComputed = (call: ts.Node): boolean => {
+    if (!ts.isCallExpression(call) || functionsOf(call).length === 0) return false;
+    return functionsOf(call).every((fn) => {
+      if (reading.has(fn)) return true;
+      reading.add(fn);
+      const isReturned = returnsOf(fn).some(isHeld);
+      reading.delete(fn);
+      return !isReturned;
     });
+  };
+  const isHeld = (source: ts.Node): boolean => {
+    if (source.kind === ts.SyntaxKind.HeritageClause || isComputed(source)) return false;
+    let isFound = isHolding(source);
+    source.forEachChild((child) => {
+      isFound ||= isHeld(child);
+    });
+    return isFound;
+  };
+  const isPassedHeld = (node: ts.Node): boolean => {
+    if (!ts.isCallExpression(node)) return isHeld(node);
+    return isHeld(node.expression) || node.arguments.some(isHeld);
+  };
+  const isOnlyCalled = (fn: ts.Node): boolean =>
+    nodes
+      .filter((node) => ts.isIdentifier(node) && node.text === lastName(fn))
+      .every((node) => {
+        if (node.parent === fn) return true;
+        const callee = wrapping(ts.isPropertyAccessExpression(node.parent) ? node.parent : node);
+        return ts.isCallExpression(callee.parent) && callee.parent.expression === callee;
+      });
   if (holder) hold(holder);
   for (let size = -1; size < held.size;) {
     size = held.size;
@@ -787,7 +825,7 @@ function isChangedLater(
       const { name, parameters } = node as Partial<ts.FunctionDeclaration>;
       const { parent } = wrapping(node);
       const called = `${lastName(node) ?? lastName(parent) ?? ""}()`;
-      const isArgument = ts.isCallExpression(parent) && isHeld(parent);
+      const isArgument = ts.isCallExpression(parent) && isPassedHeld(parent);
       const shift = Number(parameters?.[0]?.name.getText() === "this");
       parameters?.forEach(({ name: param, dotDotDotToken: rest }, i) => {
         const isPassed = (key: string | undefined): boolean => {
@@ -803,16 +841,27 @@ function isChangedLater(
       const isTaken = isShorthand
         ? isWritten(node.parent)
         : node.kind === ts.SyntaxKind.BindingElement;
-      if (isTaken && held.has(lastName(node)) && !(node as ts.BindingElement).propertyName)
+      const { parent: fn } = isTaken && !isShorthand ? ownerOf(name!) : node;
+      const isPassed = ts.isMethodDeclaration(fn) && isOnlyCalled(fn);
+      if (
+        isTaken &&
+        !isPassed &&
+        held.has(lastName(node)) &&
+        !(node as ts.BindingElement).propertyName
+      )
         hold(name!);
-      if (ts.isClassDeclaration(node) || ts.isSourceFile(node) || !isHeld(node)) continue;
+      if (ts.isClassDeclaration(node) || ts.isSourceFile(node) || !isPassedHeld(node)) continue;
       if (name && !ts.isPropertyAccessExpression(node)) hold(name);
       if (ts.isBinaryExpression(node) && isWritten(node.left)) hold(node.left);
-      if (node.kind === ts.SyntaxKind.ForOfStatement) hold((node as ts.ForOfStatement).initializer);
+      if (node.kind === ts.SyntaxKind.ForOfStatement) {
+        const { expression, initializer } = node as ts.ForOfStatement;
+        if (isHeld(expression)) hold(initializer);
+      }
       if (!ts.isCallExpression(node) && !ts.isNewExpression(node)) continue;
       const callee = node.expression as ts.PropertyAccessExpression;
       const args = [...(node.arguments ?? [])];
-      if (lastName(callee.expression) && args.some(isHeld)) hold(callee.expression);
+      const isKnown = ts.isCallExpression(node) && functionsOf(node).length > 0;
+      if (!isKnown && lastName(callee.expression) && args.some(isHeld)) hold(callee.expression);
       const names = [callee.expression, ...args].map(lastName);
       for (const name of names) if (name) held.add(`${name}()`);
       const method = lastName(callee);
@@ -902,7 +951,8 @@ function linkedNodes(
       }
     }
     const local = [...linked].flatMap(({ nodes }) => nodes);
-    return link ? [...local, ...importedNodes(node, link, renamed, withStatics)] : local;
+    if (!link) return local;
+    return [...new Set([...local, ...importedNodes(node, link, renamed, withStatics)])];
   };
 }
 
@@ -1071,9 +1121,11 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
 function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): SkipListWrite[] {
   const writes: SkipListWrite[] = [];
   const renamed: [string, string][] = [];
-  const linkedTo = linkedNodes(sourceFile, link, renamed);
+  const linkedIn = bySource((file) => linkedNodes(file, link, renamed));
+  const linkedTo = linkedIn(sourceFile);
   const flow = valueFlow(sourceFile);
-  const seen = [new Map<unknown, Set<string>>(), new Map<unknown, Set<string>>()];
+  const seenIn = bySource(() => [false, true].map(() => new Map<unknown, Set<string>>()));
+  const passed = new Set<string>();
   const crosses = (node: ts.Node, withStatics = false): boolean =>
     link !== undefined && importedNodes(node, link, [], withStatics).length > 0;
   const isChanged = (node: ts.Node, holder?: ts.Node): boolean =>
@@ -1089,10 +1141,19 @@ function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): Sk
     { mutated, statement, value }: Omit<SkipListWrite, "receiver">,
   ): void => {
     const receiver = unwrapped(expression);
+    const file = receiver.getSourceFile();
+    const flow = valueFlow(file);
     writes.push({ receiver, mutated, statement, value });
     if (isClassName(receiver, flow)) return;
     const isLinked = crosses(expression);
-    const { classes } = flow.reaching(expression, false, isLinked ? undefined : seen[+mutated]);
+    const seen = isLinked ? undefined : seenIn(file)[+mutated];
+    const { nodes, classes } = flow.reaching(expression, false, seen);
+    const names = link ? [receiver, ...nodes].filter(ts.isIdentifier) : [];
+    for (const bound of new Set(names.map(bindingOf))) {
+      const id = bound && `${file.fileName}:${bound.pos} ${mutated}`;
+      if (!id || passed.has(id) || !passed.add(id)) continue;
+      for (const arg of argumentsTo(bound, link!)) add(arg, { mutated });
+    }
     if (!isLinked && !classes.some(({ node }) => isUnknown(node))) {
       for (const { node, instance } of classes) {
         if (node === receiver || instance || isReadOnly(node)) continue;
@@ -1101,7 +1162,7 @@ function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): Sk
       return;
     }
     const ids = new Set<string>();
-    const linked = linkedTo(expression);
+    const linked = linkedIn(file)(expression);
     const others = otherArguments(receiver, linked, link);
     for (const node of linked) {
       if (others.has(node)) continue;

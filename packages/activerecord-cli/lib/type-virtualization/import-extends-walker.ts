@@ -11,11 +11,13 @@ import {
   writtenIn,
 } from "./walker.js";
 import {
+  assignmentsTo,
   bindingOf,
   boundTo,
   importsOf,
   isImported,
   isLoaded,
+  isLoadedValue,
   namespaceOf,
   ownerOf,
   type Link,
@@ -308,10 +310,19 @@ export function collectImportedBaseDescendants(
     const name = (taken ?? bound) as ast.Identifier | undefined;
     const linked = name && isImported(name) ? link(name) : undefined;
     if (linked) return names.get(`${linked.sourceFile.fileName}#${linked.name}`);
+    if (ast.isPropertyAccessExpression(receiver) && !ast.isIdentifier(receiver.expression))
+      return isLoadedValue(receiver.expression) ? names.get(`#${receiver.name.text}`) : undefined;
     const text = isThis ? staticClass(receiver)?.name?.text : receiver.getText();
     if (!text || !/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(text)) return undefined;
     const source = bound && boundTo(bound);
     if (source && !seen.has(bound)) return modelKey(source, seen.add(bound));
+    if (bound && !source && !seen.has(bound)) {
+      for (const { taken, value } of assignmentsTo(bound)) {
+        const isKnown = taken !== undefined && isLoadedValue(value);
+        const key = isKnown ? names.get(`#${taken}`) : modelKey(value, seen.add(bound));
+        if (key !== undefined) return key;
+      }
+    }
     const root = isThis ? undefined : nodesIn(receiver).find(ast.isIdentifier);
     const local = root && bindingOf(root);
     if (local && !/^(Class|Module)D/.test(ast.SyntaxKind[local.parent.kind])) {

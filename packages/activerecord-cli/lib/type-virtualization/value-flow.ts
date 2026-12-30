@@ -82,7 +82,8 @@ function writtenFrom(target: ts.Node): { value: ts.Node; nested: boolean } | und
   }
 }
 
-function returnsOf(fn: FunctionNode): ts.Node[] {
+/** @noRailsEquivalent PERMANENT */
+export function returnsOf(fn: FunctionNode): ts.Node[] {
   const { body, type } = fn;
   const values: ts.Node[] = type ? [type] : [];
   if (!body) return values;
