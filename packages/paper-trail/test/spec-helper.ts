@@ -9,7 +9,6 @@ import { fixtures } from "../../activerecord/test/support/use-fixtures.js";
 const configurations = Base.configurations();
 Trails.env = "test";
 
-await import("@blazetrails/actionpack/testing");
 await import("./dummy-app/config/environment.js");
 setTrailsRoot(TopLevel.Trails!.root()!.toString());
 

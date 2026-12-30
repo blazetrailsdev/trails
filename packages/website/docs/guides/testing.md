@@ -242,22 +242,27 @@ test case class sees them.
 
 ## Stubbing a Module
 
-Where a Rails test writes `RingoCore.stub(:render_pane_log, …)`, spy on the
+Where a Rails test writes `Weather.stub(:forecast, "sunny")`, spy on the
 module's namespace. The booted application reads the same module, so its
 controllers and models call the stub too:
 
 <!-- typecheck:skip -->
 
 ```ts
-import { it, vi } from "vitest";
-import * as ringoCore from "../../lib/ringo-core.ts";
+import { afterEach, it, vi } from "vitest";
+import * as weather from "../../services/weather.ts";
 
-it("shows the log", async () => {
-  const stub = vi.spyOn(ringoCore, "renderPaneLog").mockResolvedValue({ html: "log" });
+afterEach(() => vi.restoreAllMocks());
+
+it("shows the forecast", async () => {
+  vi.spyOn(weather, "forecast").mockReturnValue("sunny");
   // drive a request through the app
-  stub.mockRestore();
 });
 ```
+
+A call from inside the same module does not go through the namespace, so it
+still reaches the real function. A package Vitest loads from `node_modules`
+without transforming it cannot be spied on this way.
 
 `vi.mock` replaces a module only for files imported after it. It reaches the
 application in a generated app, where each test file imports `test-helper.ts`

@@ -35,6 +35,8 @@ export const loadPath: Record<string, () => Promise<unknown>> = {
   "action_mailer/queued_delivery": () => import("./queued-delivery.js"),
   "action_mailer/form_builder": () => import("./form-builder.js"),
   "action_mailer/test_case": () => import("@blazetrails/actionmailer/test-case"),
+  "action_mailer/test_case/clear_test_deliveries": () =>
+    import("@blazetrails/actionmailer/test-case/clear-test-deliveries"),
   "action_mailer/test_helper": () => import("@blazetrails/actionmailer/test-helper"),
 };
 

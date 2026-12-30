@@ -113,10 +113,16 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
         extends: true,
         test: {
           name: "setup-files",
+          globalSetup: ["test/global-setup.ts"],
           setupFiles: ["test/test-helper.ts"],
           include: ["spec/integration/*.test.ts"],
         },
       },`,
+    );
+    replace(
+      "test/test-helper.ts",
+      /^if \(env\.TRAILS_ENV == null\).*$/m,
+      '$&\nsetEnv("DATABASE_URL", `sqlite3:storage/test-${env.VITEST_POOL_ID}.sqlite3`);',
     );
     write("config/vite.json", JSON.stringify(VITE_JSON));
     write("app/javascript/entrypoints/application.js", 'console.log("pane");\n');
@@ -143,5 +149,7 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
     );
     expect(passed, output).toBe(true);
     expect(output).toMatch(/Tests +5 passed \(5\)/);
+    const log = File.read(File.join(app.root, "log/test.log"));
+    expect(log.match(/Building with Vite/g)).toHaveLength(1);
   });
 });

@@ -148,9 +148,11 @@ export class Trailtie extends BaseTrailtie {
       onLoad("action_dispatch_integration_test", function (this: new () => object) {
         included = (async () => {
           await ActionMailer.loadPath["action_mailer/test_helper"]();
-          await ActionMailer.loadPath["action_mailer/test_case"]();
+          const { ClearTestDeliveries } = (await ActionMailer.loadPath[
+            "action_mailer/test_case/clear_test_deliveries"
+          ]()) as typeof import("@blazetrails/actionmailer/test-case/clear-test-deliveries");
           include(this, ActionMailer.TestHelper);
-          include(this, ActionMailer.TestCase.ClearTestDeliveries);
+          include(this, ClearTestDeliveries);
         })();
         return included;
       });

@@ -458,7 +458,10 @@ export async function setup(): Promise<void> {
   await import("../config/environment.ts");
   await buildViews();
   const vite = TopLevel.ViteAssets?.instance();
-  if (vite?.config().autoBuild && !(await vite.isDevServerRunning())) await vite.builder().build();
+  if (vite?.config().autoBuild && !(await vite.isDevServerRunning())) {
+    const built = await vite.builder().build();
+    if (!built) throw new Error("The Vite build of the test assets failed.");
+  }
   await import("@blazetrails/trailties/testing/maintain-test-schema");
 }
 
