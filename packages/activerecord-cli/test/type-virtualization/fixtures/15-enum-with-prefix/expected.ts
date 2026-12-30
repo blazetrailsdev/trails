@@ -1,12 +1,12 @@
 export class Task extends Base {
   declare isStatusLow: () => boolean;
   declare statusLowBang: () => Promise<true | undefined>;
-  declare static statusLow: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
-  declare static notStatusLow: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static statusLow: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
+  declare static notStatusLow: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
   declare isStatusHigh: () => boolean;
   declare statusHighBang: () => Promise<true | undefined>;
-  declare static statusHigh: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
-  declare static notStatusHigh: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static statusHigh: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
+  declare static notStatusHigh: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
   declare protected _isATask: void;
 
   static {

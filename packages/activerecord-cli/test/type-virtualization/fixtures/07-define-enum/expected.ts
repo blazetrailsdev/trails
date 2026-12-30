@@ -1,12 +1,12 @@
 export class Article extends Base {
   declare isDraft: () => boolean;
   declare draftBang: () => Promise<true | undefined>;
-  declare static draft: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
-  declare static notDraft: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static draft: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
+  declare static notDraft: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
   declare isPublished: () => boolean;
   declare publishedBang: () => Promise<true | undefined>;
-  declare static published: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
-  declare static notPublished: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static published: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
+  declare static notPublished: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
   declare protected _isAArticle: void;
 
   static {

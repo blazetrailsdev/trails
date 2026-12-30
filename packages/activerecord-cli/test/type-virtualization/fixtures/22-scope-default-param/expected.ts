@@ -1,9 +1,9 @@
 export class Topic extends Base {
-  declare static withKwargs: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, approved?: boolean) => import("@blazetrails/activerecord").Relation<__Model>;
-  declare static limited: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, limit: number, offset?: number) => import("@blazetrails/activerecord").Relation<__Model>;
-  declare static named: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, name?: string) => import("@blazetrails/activerecord").Relation<__Model>;
-  declare static typedRest: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, ...ids: number[]) => import("@blazetrails/activerecord").Relation<__Model>;
-  declare static untypedRest: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, ...args: unknown[]) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static withKwargs: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, approved?: boolean): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, approved?: boolean): import("@blazetrails/activerecord").Relation<__Model> };
+  declare static limited: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, limit: number, offset?: number): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, limit: number, offset?: number): import("@blazetrails/activerecord").Relation<__Model> };
+  declare static named: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, name?: string): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, name?: string): import("@blazetrails/activerecord").Relation<__Model> };
+  declare static typedRest: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, ...ids: number[]): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, ...ids: number[]): import("@blazetrails/activerecord").Relation<__Model> };
+  declare static untypedRest: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, ...args: unknown[]): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, ...args: unknown[]): import("@blazetrails/activerecord").Relation<__Model> };
   declare protected _isATopic: void;
 
   static {

@@ -3,8 +3,8 @@ export class Message extends Base {
   declare isContent: () => Promise<boolean>;
   declare setContent: (body: unknown) => Promise<void>;
   declare richTextContent: import("@blazetrails/actiontext/rich-text.js").RichText | null | import("@blazetrails/activerecord").AssociationNotLoaded<import("@blazetrails/actiontext/rich-text.js").RichText | null, ".withRichTextContent() in the controller, typed Preloaded<Message, 'richTextContent'>">;
-  declare static withRichTextContent: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
-  declare static withRichTextContentAndEmbeds: <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }) => import("@blazetrails/activerecord").Relation<__Model>;
+  declare static withRichTextContent: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
+  declare static withRichTextContentAndEmbeds: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
   declare protected _isAMessage: void;
 
   static {

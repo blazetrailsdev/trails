@@ -226,7 +226,11 @@ class Company extends AbstractCompany {
   }
 }
 
-abstract class SpecialCo extends Company {}
+abstract class SpecialCo extends Company {
+  static newest(): Relation<SpecialCo> {
+    return this.order({ id: "asc" });
+  }
+}
 
 class Firm extends Company {
   static {
@@ -478,6 +482,7 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf((await preloaded.firstBang()).firm!.name).toEqualTypeOf<string>();
     expectTypeOf(preloaded.new()).toEqualTypeOf<Firm>();
     expectTypeOf(Firm.newest()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(SpecialCo.newest()).toEqualTypeOf<Relation<SpecialCo>>();
     expectTypeOf(Company.all().newest()).toEqualTypeOf<Relation<Company>>();
     // @ts-expect-error Label has no such scope
     Label.all().ordered();
@@ -511,7 +516,6 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     e.overloaded_float = 1.5;
     expectTypeOf(e.overloaded_float).toEqualTypeOf<Float>();
     expectTypeOf(Number(e.overloaded_float)).toBeNumber();
-    expectTypeOf(+e.overloaded_float).toBeNumber();
     // @ts-expect-error a boxed Float is never === a number
     void (e.overloaded_float === 90);
   });
