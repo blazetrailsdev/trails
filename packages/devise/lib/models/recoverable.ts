@@ -56,7 +56,10 @@ interface TokenGenerator {
 }
 
 export const ClassMethods = {
-  withResetPasswordToken(this: RecoverableClass, token: string): Promise<RecoverableRecord | null> {
+  withResetPasswordToken(
+    this: RecoverableClass,
+    token: string | null,
+  ): Promise<RecoverableRecord | null> {
     const resetPasswordToken = (Devise.tokenGenerator as TokenGenerator).digest(
       this,
       "reset_password_token",
@@ -225,7 +228,7 @@ declare module "../devise.js" {
         ): Promise<boolean | undefined>;
         sendResetPasswordInstructions(): Promise<string>;
         isResetPasswordPeriodValid(): boolean | null;
-        clearResetPasswordToken(): void;
+        clearResetPasswordToken(): void | Promise<void>;
         setResetPasswordToken(): Promise<string>;
         /** @returnsUnknown PERMANENT */
         sendResetPasswordInstructionsNotification(token: string): Promise<unknown>;
@@ -237,7 +240,7 @@ declare module "../devise.js" {
           RecoverableClass,
           "resetPasswordKeys" | "resetPasswordWithin" | "signInAfterResetPassword"
         > {
-          withResetPasswordToken<T>(this: ModelClass<T>, token: string): Promise<T | null>;
+          withResetPasswordToken<T>(this: ModelClass<T>, token: string | null): Promise<T | null>;
           sendResetPasswordInstructions<T>(this: ModelClass<T>, attributes?: unknown): Promise<T>;
           resetPasswordByToken<T>(
             this: ModelClass<T>,

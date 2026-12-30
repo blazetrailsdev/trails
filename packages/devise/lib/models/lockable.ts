@@ -72,9 +72,9 @@ export const ClassMethods = {
 
   async unlockAccessByToken(
     this: LockableClass,
-    unlockToken: string | false,
+    unlockToken: string | false | null,
   ): Promise<LockableRecord> {
-    const originalToken = unlockToken as string;
+    const originalToken = unlockToken as string | null;
     unlockToken = (Devise.tokenGenerator as TokenGenerator).digest(
       this,
       "unlock_token",
@@ -318,7 +318,7 @@ declare module "../devise.js" {
           | "isLockStrategyEnabled"
         > {
           sendUnlockInstructions<T>(this: ModelClass<T>, attributes?: unknown): Promise<T>;
-          unlockAccessByToken<T>(this: ModelClass<T>, unlockToken: string | false): Promise<T>;
+          unlockAccessByToken<T>(this: ModelClass<T>, unlockToken: string | null): Promise<T>;
         }
       }
     }

@@ -100,8 +100,8 @@ declare module "../devise.js" {
   namespace Devise {
     namespace Models {
       interface Validatable {
-        isPasswordRequired(): boolean;
-        isEmailRequired(): boolean;
+        isPasswordRequired(): boolean | Promise<boolean>;
+        isEmailRequired(): boolean | Promise<boolean>;
       }
 
       namespace Validatable {

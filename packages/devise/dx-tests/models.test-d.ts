@@ -22,6 +22,8 @@ interface User
 class User extends Base {
   declare static confirmByToken: Devise.Models.Confirmable.ClassMethods["confirmByToken"];
   declare static findForDatabaseAuthentication: Devise.Models.DatabaseAuthenticatable.ClassMethods["findForDatabaseAuthentication"];
+  declare static unlockAccessByToken: Devise.Models.Lockable.ClassMethods["unlockAccessByToken"];
+  declare static withResetPasswordToken: Devise.Models.Recoverable.ClassMethods["withResetPasswordToken"];
   declare static maximumAttempts: Devise.Models.Lockable.ClassMethods["maximumAttempts"];
 
   static {
@@ -38,7 +40,7 @@ class Admin extends User {
   override inactiveMessage(): string {
     return ":suspended";
   }
-  override isPasswordRequired(): boolean {
+  override async isPasswordRequired(): Promise<boolean> {
     return false;
   }
   override rememberableValue(): string {
@@ -47,7 +49,7 @@ class Admin extends User {
   override authenticatableSalt(): string | null {
     return null;
   }
-  override isValidPassword(_password: string | null): boolean {
+  override async isValidPassword(_password: string | null): Promise<boolean> {
     return true;
   }
   override deviseMailer(): typeof Admin {
@@ -85,6 +87,8 @@ describe("Devise::Models", () => {
     expectTypeOf(User.findForDatabaseAuthentication({ email: "a@b.c" })).toEqualTypeOf<
       Promise<User | null>
     >();
+    expectTypeOf(User.unlockAccessByToken(null)).toEqualTypeOf<Promise<User>>();
+    expectTypeOf(User.withResetPasswordToken(null)).toEqualTypeOf<Promise<User | null>>();
     expectTypeOf(User.maximumAttempts).toEqualTypeOf<number>();
   });
 

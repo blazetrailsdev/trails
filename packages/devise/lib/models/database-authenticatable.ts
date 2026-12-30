@@ -242,7 +242,7 @@ declare module "../devise.js" {
         set passwordConfirmation(value: string | null);
         skipEmailChangedNotificationBang(): void;
         skipPasswordChangeNotificationBang(): void;
-        isValidPassword(password: string | null): boolean;
+        isValidPassword(password: string | null): boolean | Promise<boolean>;
         cleanUpPasswords(): void;
         updateWithPassword(params: Params): Promise<boolean | undefined>;
         updateWithoutPassword(params: Params): Promise<boolean | undefined>;
