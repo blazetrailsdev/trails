@@ -1,4 +1,5 @@
 import { Base } from "@blazetrails/activerecord";
+import { assertRaises } from "@blazetrails/activesupport/testing/assertions";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
@@ -123,13 +124,11 @@ export class CreateCrossProductFlipperTables extends Migration.get(${migrationVe
 
   it("rejects table prefix that cannot name a migration", async () => {
     for (const prefix of ["CrossApp_", "cross-app_"]) {
-      const error = await t.runGenerator([`--table-prefix=${prefix}`], { debug: true }).then(
-        () => null,
-        (e: unknown) => e as Error,
+      const error = await assertRaises([ThorError], {}, () =>
+        t.runGenerator([`--table-prefix=${prefix}`], { debug: true }),
       );
-      expect(error).toBeInstanceOf(ThorError);
-      expect(error!.message).toMatch(/lowercase letters, numbers and underscores/);
-      expect(Dir.glob(File.join(t.destinationRoot, "db/migrate/*.ts"))).toEqual([]);
+      expect(error.message).toMatch(/lowercase letters, numbers and underscores/);
+      expect(Dir.glob(File.join(t.destinationRoot, "db/migrate/*.ts"))).toHaveLength(0);
     }
   });
 });

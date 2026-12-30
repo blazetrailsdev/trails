@@ -35,6 +35,7 @@ export class ActiveRecordGenerator extends Base {
     return Trails.RAILS_VERSION.MAJOR >= 5;
   }
 
+  /** @missingRailsArgs migration_template — PERMANENT */
   async createMigrationFile(): Promise<void> {
     const options = {
       migrationVersion: this.migrationVersion(),
