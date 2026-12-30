@@ -367,6 +367,13 @@ describe("Array#flatten", () => {
     expect(flatten([[target]])[0]).toBe(target);
   });
 
+  it("asks an element for to_ary once", () => {
+    const toAry = vi.fn(() => ["b"]);
+
+    expect(flatten(["a", { toAry }, ["c"]])).toEqual(["a", "b", "c"]);
+    expect(toAry).toHaveBeenCalledTimes(1);
+  });
+
   it("flattens every level and converts an element that answers to_ary", () => {
     const pair = { toAry: () => ["c", ["d"]] };
     expect(flatten(["a", [["b"], pair], null])).toEqual(["a", "b", "c", "d", null]);

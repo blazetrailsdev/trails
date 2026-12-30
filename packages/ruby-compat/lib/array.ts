@@ -1685,24 +1685,32 @@ export function rbFArray(val: unknown): unknown[] {
  * @noRailsEquivalent PERMANENT
  */
 export function flatten(ary: readonly unknown[]): unknown[] {
-  if (ary.every((elt) => rbCheckArrayType(elt) === null)) return [...ary];
+  let i: number;
+  let tmp: unknown[] | null = null;
+  for (i = 0; i < ary.length; i++) {
+    tmp = rbCheckArrayType(ary[i]);
+    if (tmp !== null) break;
+  }
+  const result = ary.slice(0, i);
+  if (tmp === null) return result;
 
-  const result: unknown[] = [];
   const memo = new Set<unknown>([ary]);
-  const walk = (level: readonly unknown[]): void => {
-    for (const elt of level) {
+  const walk = (level: readonly unknown[], start: number): void => {
+    for (let i = start; i < level.length; i++) {
+      const elt = level[i];
       const tmp = rbCheckArrayType(elt);
-      if (tmp === null) {
-        result.push(elt);
-        continue;
-      }
-      if (memo.has(tmp)) throw new ArgumentError("tried to flatten recursive array");
-      memo.add(tmp);
-      walk(tmp);
-      memo.delete(tmp);
+      if (tmp === null) result.push(elt);
+      else descend(tmp);
     }
   };
-  walk(ary);
+  const descend = (tmp: unknown[]): void => {
+    if (memo.has(tmp)) throw new ArgumentError("tried to flatten recursive array");
+    memo.add(tmp);
+    walk(tmp, 0);
+    memo.delete(tmp);
+  };
+  descend(tmp);
+  walk(ary, i + 1);
   return result;
 }
 
