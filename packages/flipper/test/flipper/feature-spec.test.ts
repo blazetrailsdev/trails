@@ -332,12 +332,12 @@ describe("Flipper::Feature", () => {
       await subject.enable(actor);
 
       const event = instrumenter.events.at(-1)!;
-      expect(event).not.toBeUndefined();
+      expect(event).not.toBeNil();
       expect(event.name).toEqual("feature_operation.flipper");
       expect(event.payload.feature_name).toEqual("search");
       expect(event.payload.operation).toEqual("enable");
       expect(event.payload.thing).toEqualRuby(actor);
-      expect(event.payload.result).not.toBeNull();
+      expect(event.payload.result).not.toBeNil();
     });
 
     it("always instruments flipper type instance for enable", async () => {
@@ -347,7 +347,7 @@ describe("Flipper::Feature", () => {
       await subject.enable(actor);
 
       const event = instrumenter.events.at(-1)!;
-      expect(event).not.toBeUndefined();
+      expect(event).not.toBeNil();
       expect(event.payload.thing).toEqualRuby(new Flipper.Types.Actor(actor));
     });
 
@@ -356,10 +356,10 @@ describe("Flipper::Feature", () => {
       await customFlipper.enable("search");
 
       const event = instrumenter.events.at(-1)!;
-      expect(event).not.toBeUndefined();
+      expect(event).not.toBeNil();
       expect(event.name).toEqual("feature_operation.flipper");
       expect(event.payload.feature).toEqualRuby(customFlipper.get("search"));
-      expect((event.payload.feature as Feature).adapter).toEqual(customFlipper.adapter);
+      expect((event.payload.feature as Feature).adapter).toEqualRuby(customFlipper.adapter);
     });
 
     it("is recorded for disable", async () => {
@@ -368,12 +368,12 @@ describe("Flipper::Feature", () => {
       await subject.disable(thing);
 
       const event = instrumenter.events.at(-1)!;
-      expect(event).not.toBeUndefined();
+      expect(event).not.toBeNil();
       expect(event.name).toEqual("feature_operation.flipper");
       expect(event.payload.feature_name).toEqual("search");
       expect(event.payload.operation).toEqual("disable");
       expect(event.payload.thing).toEqualRuby(thing);
-      expect(event.payload.result).not.toBeNull();
+      expect(event.payload.result).not.toBeNil();
     });
 
     const user = new Flipper.Actor("1");
@@ -400,7 +400,7 @@ describe("Flipper::Feature", () => {
         await subject.enable(thing);
 
         const event = instrumenter.events.at(-1)!;
-        expect(event).not.toBeUndefined();
+        expect(event).not.toBeNil();
         expect(event.payload.operation).toEqual("enable");
         expect(event.payload.thing).toEqualRuby(wrappedThing);
       });
@@ -412,7 +412,7 @@ describe("Flipper::Feature", () => {
       await subject.disable(actor);
 
       const event = instrumenter.events.at(-1)!;
-      expect(event).not.toBeUndefined();
+      expect(event).not.toBeNil();
       expect(event.payload.operation).toEqual("disable");
       expect(event.payload.thing).toEqualRuby(new Flipper.Types.Actor(actor));
     });
@@ -421,44 +421,44 @@ describe("Flipper::Feature", () => {
       await subject.add();
 
       const event = instrumenter.events.at(-1)!;
-      expect(event).not.toBeUndefined();
+      expect(event).not.toBeNil();
       expect(event.name).toEqual("feature_operation.flipper");
       expect(event.payload.feature_name).toEqual("search");
       expect(event.payload.operation).toEqual("add");
-      expect(event.payload.result).not.toBeNull();
+      expect(event.payload.result).not.toBeNil();
     });
 
     it("is recorded for exist?", async () => {
       await subject.isExist();
 
       const event = instrumenter.events.at(-1)!;
-      expect(event).not.toBeUndefined();
+      expect(event).not.toBeNil();
       expect(event.name).toEqual("feature_operation.flipper");
       expect(event.payload.feature_name).toEqual("search");
       expect(event.payload.operation).toEqual("exist?");
-      expect(event.payload.result).not.toBeNull();
+      expect(event.payload.result).not.toBeNil();
     });
 
     it("is recorded for remove", async () => {
       await subject.remove();
 
       const event = instrumenter.events.at(-1)!;
-      expect(event).not.toBeUndefined();
+      expect(event).not.toBeNil();
       expect(event.name).toEqual("feature_operation.flipper");
       expect(event.payload.feature_name).toEqual("search");
       expect(event.payload.operation).toEqual("remove");
-      expect(event.payload.result).not.toBeNull();
+      expect(event.payload.result).not.toBeNil();
     });
 
     it("is recorded for clear", async () => {
       await subject.clear();
 
       const event = instrumenter.events.at(-1)!;
-      expect(event).not.toBeUndefined();
+      expect(event).not.toBeNil();
       expect(event.name).toEqual("feature_operation.flipper");
       expect(event.payload.feature_name).toEqual("search");
       expect(event.payload.operation).toEqual("clear");
-      expect(event.payload.result).not.toBeNull();
+      expect(event.payload.result).not.toBeNil();
     });
 
     it("is recorded for enabled?", async () => {
@@ -466,11 +466,11 @@ describe("Flipper::Feature", () => {
       await subject.isEnabled(actor);
 
       const event = instrumenter.events.at(-1)!;
-      expect(event).not.toBeUndefined();
+      expect(event).not.toBeNil();
       expect(event.name).toEqual("feature_operation.flipper");
       expect(event.payload.feature_name).toEqual("search");
       expect(event.payload.operation).toEqual("enabled?");
-      expect(event.payload.actors).toEqual([actor]);
+      expect(event.payload.actors).toEqualRuby([actor]);
       expect(event.payload.result).toEqual(false);
     });
 
@@ -483,7 +483,7 @@ describe("Flipper::Feature", () => {
         await subject.isEnabled(thing);
 
         const event = instrumenter.events.at(-1)!;
-        expect(event).not.toBeUndefined();
+        expect(event).not.toBeNil();
         expect(event.payload.operation).toEqual("enabled?");
         expect(event.payload.actors).toEqualRuby(wrappedThing);
       });
@@ -861,7 +861,7 @@ describe("Flipper::Feature", () => {
         const expression = Flipper.property("plan").eq("basic");
         expect((await subject.gateValues()).expression).toBeNull();
         await subject.enableExpression(expression);
-        expect((await subject.gateValues()).expression).toEqual(expression.value);
+        expect((await subject.gateValues()).expression).toEqualRuby(expression.value);
         await subject.disableExpression();
         expect((await subject.gateValues()).expression).toBeNull();
       });
@@ -872,7 +872,7 @@ describe("Flipper::Feature", () => {
         const expression = Flipper.property("plan").eq("basic");
         expect((await subject.gateValues()).expression).toBeNull();
         await subject.enableExpression(expression.value);
-        expect((await subject.gateValues()).expression).toEqual(expression.value);
+        expect((await subject.gateValues()).expression).toEqualRuby(expression.value);
         await subject.disableExpression();
         expect((await subject.gateValues()).expression).toBeNull();
       });

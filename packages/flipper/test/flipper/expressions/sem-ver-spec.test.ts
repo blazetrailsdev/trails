@@ -2,6 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { ARRAY_METHOD_TABLE, sort } from "@blazetrails/ruby-compat/array";
 import { File } from "@blazetrails/ruby-compat/file";
 import { kernelSrand } from "@blazetrails/ruby-compat/kernel-rand";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../../../lib/flipper.js";
@@ -80,7 +81,7 @@ describe("Flipper::Expressions::SemVer", () => {
         "1.2.3+a..b",
         "vv1.2.3",
       ]) {
-        expect(describedClass.call(value)).toBeNull();
+        expect(describedClass.call(value), `expected ${rbInspect(value)} to be nil`).toBeNull();
       }
     });
   });
@@ -119,7 +120,7 @@ describe("Flipper::Expressions::SemVer", () => {
     });
 
     it("is not equal to strings", () => {
-      expect(version("1.0.0")).not.toEqual("1.0.0");
+      expect(version("1.0.0")).not.toEqualRuby("1.0.0");
     });
 
     it("raises when compared with a non version", () => {
@@ -140,7 +141,10 @@ describe("Flipper::Expressions::SemVer", () => {
         encode("2.1.0", "UTF-16LE"),
       ]) {
         const actor = new Flipper.Actor("User;1", { app_version: appVersion });
-        expect(await flipper.isEnabled("new_ui", actor)).toBe(false);
+        expect(
+          await flipper.isEnabled("new_ui", actor),
+          `expected ${rbInspect(appVersion)} to be false`,
+        ).toBe(false);
       }
     });
   });

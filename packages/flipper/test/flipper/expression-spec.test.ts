@@ -11,7 +11,7 @@ const describedClass = Flipper.Expression as {
 
 describe("Flipper::Expression", () => {
   describe("#build", () => {
-    it("raises UnknownFunction, a NameError, for an expression it does not know", async () => {
+    it("raises UnknownFunction, a NameError, for an expression it does not know", () => {
       let error: unknown;
       expect(() => {
         try {
@@ -30,7 +30,7 @@ describe("Flipper::Expression", () => {
     });
 
     for (const name of ["Integer", "Object", "Kernel", "Flipper::Expressions::Equal"]) {
-      it(`raises UnknownFunction for ${name}, which is not defined on Flipper::Expressions`, async () => {
+      it(`raises UnknownFunction for ${name}, which is not defined on Flipper::Expressions`, () => {
         let error: unknown;
         expect(() => {
           try {

@@ -186,7 +186,9 @@ describe("Flipper::Gates::Expression", () => {
           const checkContext = context(expression.value, {
             properties: { app_version: appVersion },
           });
-          expect(await subject.isOpen(checkContext)).toBe(true);
+          expect(await subject.isOpen(checkContext), `expected ${appVersion} to be enabled`).toBe(
+            true,
+          );
         }
       });
 
@@ -195,7 +197,9 @@ describe("Flipper::Gates::Expression", () => {
           const checkContext = context(expression.value, {
             properties: { app_version: appVersion },
           });
-          expect(await subject.isOpen(checkContext)).toBe(false);
+          expect(await subject.isOpen(checkContext), `expected ${appVersion} to be disabled`).toBe(
+            false,
+          );
         }
       });
 

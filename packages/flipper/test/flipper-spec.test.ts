@@ -235,7 +235,7 @@ describe("Flipper", () => {
     });
 
     it("delegates adapter to instance", () => {
-      expect(Flipper.adapter).toEqual(Flipper.instance.adapter);
+      expect(Flipper.adapter).toEqualRuby(Flipper.instance.adapter);
     });
 
     it("delegates adapter_stack to instance", () => {
@@ -267,7 +267,7 @@ describe("Flipper", () => {
     it("adds a group to the group_registry", () => {
       const registry = new Flipper.Registry<Group>();
       Flipper.groupsRegistry = registry;
-      const group = Flipper.register("admins", (actor) => actor.isAdmin());
+      const group = Flipper.register(":admins", (actor) => actor.isAdmin());
       expect(registry.get("admins")).toEqualRuby(group);
     });
 
@@ -293,7 +293,7 @@ describe("Flipper", () => {
       const previewFeatures = Flipper.register("preview_features", (actor) =>
         actor.isPreviewFeatures(),
       );
-      expect(Flipper.groups()).toEqual(new Set([admins, previewFeatures]));
+      expect(Flipper.groups()).toEqualRuby(new Set([admins, previewFeatures]));
     });
   });
 

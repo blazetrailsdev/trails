@@ -79,13 +79,12 @@ describe("Flipper::DSL", () => {
 
   describe("#preload", () => {
     const instrumenter = { instrument: () => null };
-    let dsl: DSL;
-    beforeEach(() => {
-      dsl = new describedClass(adapter, { instrumenter });
-    });
     const names = ["stats", "shiny"];
+    let dsl: DSL;
     let features: Feature[];
+
     beforeEach(async () => {
+      dsl = new describedClass(adapter, { instrumenter });
       features = await dsl.preload(names);
     });
 
@@ -105,7 +104,7 @@ describe("Flipper::DSL", () => {
 
     it("sets instrumenter", () => {
       for (const feature of features) {
-        expect(feature.instrumenter).toEqual(dsl.instrumenter);
+        expect(feature.instrumenter).toEqualRuby(dsl.instrumenter);
       }
     });
 
@@ -118,16 +117,15 @@ describe("Flipper::DSL", () => {
 
   describe("#preload_all", () => {
     const instrumenter = { instrument: () => null };
+    const names = ["stats", "shiny"];
     let dsl: DSL;
+    let features: Feature[];
+
     beforeEach(async () => {
       for (const name of names) {
         await adapter.add(subject.get(name));
       }
       dsl = new describedClass(adapter, { instrumenter });
-    });
-    const names = ["stats", "shiny"];
-    let features: Feature[];
-    beforeEach(async () => {
       features = await dsl.preloadAll();
     });
 
@@ -147,7 +145,7 @@ describe("Flipper::DSL", () => {
 
     it("sets instrumenter", () => {
       for (const feature of features) {
-        expect(feature.instrumenter).toEqual(dsl.instrumenter);
+        expect(feature.instrumenter).toEqualRuby(dsl.instrumenter);
       }
     });
 
@@ -196,7 +194,7 @@ describe("Flipper::DSL", () => {
   describe("#features", () => {
     describe("with no features enabled/disabled", () => {
       it("defaults to empty set", async () => {
-        expect(await subject.features()).toEqual(new Set());
+        expect(await subject.features()).toEqualRuby(new Set());
       });
     });
 
@@ -337,9 +335,9 @@ describe("Flipper::DSL", () => {
 
   describe("#add", () => {
     it("adds the feature", async () => {
-      expect(await subject.features()).toEqual(new Set());
+      expect(await subject.features()).toEqualRuby(new Set());
       await subject.add("stats");
-      expect(await subject.features()).toEqual(new Set([subject.get("stats")]));
+      expect(await subject.features()).toEqualRuby(new Set([subject.get("stats")]));
     });
   });
 
@@ -357,9 +355,9 @@ describe("Flipper::DSL", () => {
   describe("#remove", () => {
     it("removes the feature", async () => {
       await subject.adapter.add(subject.get("stats"));
-      expect(await subject.features()).toEqual(new Set([subject.get("stats")]));
+      expect(await subject.features()).toEqualRuby(new Set([subject.get("stats")]));
       await subject.remove("stats");
-      expect(await subject.features()).toEqual(new Set());
+      expect(await subject.features()).toEqualRuby(new Set());
     });
   });
 

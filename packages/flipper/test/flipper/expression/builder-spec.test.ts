@@ -32,7 +32,7 @@ describe("Flipper::Expression::Builder", () => {
     const converted = expression.any();
     expect(converted).toBeInstanceOf(Flipper.Expression);
     expect(converted.function).toBe(Flipper.Expressions.Any);
-    expect(converted.args).toEqual([expression]);
+    expect(converted.args).toEqualRuby([expression]);
   });
 
   it("can convert to All", () => {
@@ -93,8 +93,8 @@ describe("Flipper::Expression::Builder", () => {
         const expression = Flipper.any([first, second, third]);
 
         const result = expression.remove(second);
-        expect(expression.args).toEqual([first, second, third]);
-        expect(result.args).toEqual([first, third]);
+        expect(expression.args).toEqualRuby([first, second, third]);
+        expect(result.args).toEqualRuby([first, third]);
       });
 
       it("returns new instance with many expressions removed", () => {
@@ -104,8 +104,8 @@ describe("Flipper::Expression::Builder", () => {
         const expression = Flipper.any([first, second, third]);
 
         const result = expression.remove(second, third);
-        expect(expression.args).toEqual([first, second, third]);
-        expect(result.args).toEqual([first]);
+        expect(expression.args).toEqualRuby([first, second, third]);
+        expect(result.args).toEqualRuby([first]);
       });
 
       it("returns new instance with array of expressions removed", () => {
@@ -115,8 +115,8 @@ describe("Flipper::Expression::Builder", () => {
         const expression = Flipper.any([first, second, third]);
 
         const result = expression.remove([second, third]);
-        expect(expression.args).toEqual([first, second, third]);
-        expect(result.args).toEqual([first]);
+        expect(expression.args).toEqualRuby([first, second, third]);
+        expect(result.args).toEqualRuby([first]);
       });
 
       it("removes equal copies when given more than 16 expressions", () => {
@@ -235,8 +235,8 @@ describe("Flipper::Expression::Builder", () => {
         const expression = Flipper.all([first, second, third]);
 
         const result = expression.remove(second);
-        expect(expression.args).toEqual([first, second, third]);
-        expect(result.args).toEqual([first, third]);
+        expect(expression.args).toEqualRuby([first, second, third]);
+        expect(result.args).toEqualRuby([first, third]);
       });
 
       it("returns new instance with many expressions removed", () => {
@@ -246,8 +246,8 @@ describe("Flipper::Expression::Builder", () => {
         const expression = Flipper.all([first, second, third]);
 
         const result = expression.remove(second, third);
-        expect(expression.args).toEqual([first, second, third]);
-        expect(result.args).toEqual([first]);
+        expect(expression.args).toEqualRuby([first, second, third]);
+        expect(result.args).toEqualRuby([first]);
       });
 
       it("returns new instance with array of expressions removed", () => {
@@ -257,8 +257,8 @@ describe("Flipper::Expression::Builder", () => {
         const expression = Flipper.all([first, second, third]);
 
         const result = expression.remove([second, third]);
-        expect(expression.args).toEqual([first, second, third]);
-        expect(result.args).toEqual([first]);
+        expect(expression.args).toEqualRuby([first, second, third]);
+        expect(result.args).toEqualRuby([first]);
       });
     });
   });

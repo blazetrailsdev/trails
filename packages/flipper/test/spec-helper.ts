@@ -62,7 +62,7 @@ export function aDslFeature(newDsl: () => DSL, methodName: "feature" | "get"): v
   });
 
   it("sets instrumenter", () => {
-    expect(feature.instrumenter).toEqual(dsl.instrumenter);
+    expect(feature.instrumenter).toEqualRuby(dsl.instrumenter);
   });
 
   it("memoizes the feature", () => {
