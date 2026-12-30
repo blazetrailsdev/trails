@@ -39,9 +39,11 @@ export function skippedMethods(
     if (roleOf(rubyFile, levels) === "tests") return [];
     return methods
       .filter((m) => candidatesFor(m).length === 0)
-      .map(({ owner, singleton, name, line }) => {
-        return { name: `${owner}${singleton ? "." : "#"}${name}`, rubyFile, line };
-      });
+      .map((m) => ({
+        name: `${m.owner}${m.singleton ? "." : "#"}${m.name}`,
+        rubyFile,
+        line: m.line,
+      }));
   });
 }
 

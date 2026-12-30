@@ -258,16 +258,17 @@ class AppVisitor < Prism::Visitor
       @methods << { owner: @owners.join("::"), name: node.name.to_s, singleton:, action:, line: node.location.start_line, params: params_of(node.parameters) }
     end
     base = node.parameters&.requireds&.first if singleton && %i[included prepended extended inherited].include?(node.name)
-    @hooked << @owners.join("::") if base && node.name == :included
-    base ? with_hook(0, { base.slice => {} }, @declaring && node.name == :included) { with_paths({}) { super } } : without_macros { with_paths({}) { with_described(nil) { super } } }
+    is_included = node.name == :included
+    @hooked << @owners.join("::") if base && is_included
+    base ? with_hook(is_included ? 0 : @singleton, { base.slice => {}, **(node.name == :inherited ? { "self" => {} } : {}) }, @declaring && is_included) { with_paths({}) { super } } : without_macros { with_paths({}) { with_described(nil) { super } } }
   end
 
   def visit_call_node(node)
     args = node.arguments&.arguments || []
     receiver = node.receiver&.slice || "self"
-    return with_hook(0, @option_mergers.merge("self" => {})) { super } if %i[class_eval class_exec module_eval module_exec instance_eval instance_exec].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
+    return with_hook(@singleton, @option_mergers.merge("self" => {}, **receivers_of(node.block, {}))) { super } if %i[class_eval class_exec module_eval module_exec instance_eval instance_exec].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
 
-    mark_owner(node, args) if @owners.any? && @singleton.zero?
+    mark_owner(node, args) if @owners.any? && @singleton.zero? && (receiver == "self" || (@declaring && @option_mergers.key?(receiver)))
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name) && @option_mergers.key?(receiver)
     @filters.concat(defaults_of(node, args)) if node.name == :default
     @filters << valued(node, "", text(args.first)) if STREAMS.include?(node.name) && args.any?
@@ -281,7 +282,8 @@ class AppVisitor < Prism::Visitor
       return without_macros { visit_listed_call(node, args) { super } }
     end
     if @option_mergers.key?(receiver) && node.name == :with_options && node.block.is_a?(Prism::BlockNode)
-      return with_options(node.block, MacroCall.new(node, @option_mergers[receiver]).merged_options) { super }
+      options = MacroCall.new(node, @option_mergers[receiver]).merged_options
+      return with_hook(@singleton, @option_mergers.merge(receivers_of(node.block, options)), @declaring, @in_hook) { super }
     end
     visit_listed_call(node, args) { super }
   end
@@ -371,8 +373,7 @@ class AppVisitor < Prism::Visitor
       when :included
         return yield if node.block.nil?
 
-        base = node.block.parameters.parameters&.requireds&.first if node.block.is_a?(Prism::BlockNode) && node.block.parameters.is_a?(Prism::BlockParametersNode)
-        return with_hook(@singleton, @option_mergers.merge(base ? { base.slice => {} } : {})) { yield }
+        return with_hook(@singleton, @option_mergers.merge(receivers_of(node.block, @option_mergers["self"] || {}))) { yield }
       when :class_methods
         @singleton += 1
         seen = @methods.size
@@ -391,26 +392,22 @@ class AppVisitor < Prism::Visitor
     @methods << { owner: @owners.join("::"), name: name.unescaped, singleton: true, scope: true, line: node.location.start_line }
   end
 
-  def with_hook(singleton, option_mergers, declaring = @declaring)
+  def with_hook(singleton, option_mergers, declaring = @declaring, in_hook = true)
     saved = [@singleton, @option_mergers, @declaring, @in_hook]
-    @singleton, @option_mergers, @declaring, @in_hook = singleton, option_mergers, declaring, true
+    @singleton, @option_mergers, @declaring, @in_hook = singleton, option_mergers, declaring, in_hook
     yield
   ensure
     @singleton, @option_mergers, @declaring, @in_hook = saved
   end
 
-  def with_options(block, options)
-    saved = @option_mergers
+  def receivers_of(block, options)
     names =
-      case parameters = block.parameters
+      case parameters = block.is_a?(Prism::BlockNode) ? block.parameters : nil
       when nil then ["self"]
       when Prism::BlockParametersNode then [parameters.parameters&.requireds&.first&.slice]
       else %w[_1 it]
       end
-    @option_mergers = saved.merge(names.to_h { |name| [name, options] })
-    yield
-  ensure
-    @option_mergers = saved
+    names.to_h { |name| [name, options] }
   end
 
   def without_macros
@@ -795,7 +792,7 @@ class DatabaseReader
     return { name: "", primary:, migrationsPaths: [], dumps: [], given: [], erb: { name: name.line } } if name.is_a?(Erb)
 
     erb = config.slice(*KEYS).select { |_, value| value.is_a?(Erb) }.transform_values(&:line)
-    given = optional ? [] : config.slice(*KEYS).keys - erb.keys
+    given = optional ? [] : ["database", *config.slice(*KEYS).keys] - erb.keys
     config = config.except(*erb.keys)
     return if config["replica"] || !config.fetch("database_tasks", true)
 

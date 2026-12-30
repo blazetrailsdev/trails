@@ -97,11 +97,15 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
       "rails/app/models/concerns/shelved.rb":
         "module Shelved; extend ActiveSupport::Concern; included do |base|; base.belongs_to :shelf; base.class_exec { has_many :boxes }; other.has_many :pages; end; end",
       "rails/app/controllers/concerns/audited.rb":
-        "module Audited; def self.included(base); base.before_action :audit; other.before_action :stray; base.class_eval do; before_action :classic; end; base.module_eval { before_action :inner }; end; def self.inherited(k); k.before_action :late; k.has_many :odd; end; end",
+        "module Audited; def self.included(base); base.before_action :audit; other.before_action :stray; base.class_eval do; before_action :classic; end; base.module_eval { |k| k.before_action :inner }; end; def self.inherited(k); before_action :late; k.has_many :odd; end; end",
       "rails/app/controllers/a_controller.rb":
         "class AController; with_options(only: :show) { |c| c.before_action :opted }; end",
+      "rails/app/models/a.rb":
+        'class A < B; class << self; def inherited(k); k.table_name = "zz"; k.abstract_class = true; end; end; end',
     });
-    const rows = Object.values(await extractRuby(app)).flatMap(({ models = {}, filters = [] }) => [
+    const files = await extractRuby(app);
+    expect(files["app/models/a.rb"].owners!.A).not.toHaveProperty("table");
+    const rows = Object.values(files).flatMap(({ models = {}, filters = [] }) => [
       ...Object.values(models).flatMap((own) => own.map((r) => `${r.macro} ${r.name}`)),
       ...filters.map((f) => `${f.macro} ${f.name}`),
     ]);
@@ -111,7 +115,7 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
     await scaffold(app, []);
     await main(app, ["--json"]);
     const { models } = (JSON.parse(lines.at(-1)!) as Report).levels;
-    expect(models!.items.map((i) => i.status)).toEqual(Array(5).fill("matched"));
+    expect(models!.items.map((i) => i.status)).toEqual(Array(6).fill("matched"));
   });
 
   it("counts a class with no item of its own", async () => {

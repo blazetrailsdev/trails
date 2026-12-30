@@ -52,10 +52,7 @@ export async function mergeDatabases(
       return { ...row, key: isPrimary ? "primary" : row.name };
     });
   const isCertain = (key: string, decided: string) =>
-    rows.some(
-      (r) =>
-        r.key === key && (decided === "database" ? !(decided in r.erb) : r.given.includes(decided)),
-    );
+    rows.some((r) => r.key === key && r.given.includes(decided));
   for (const { name, key, migrationsPaths, dumps, erb } of rows) {
     for (const [decidedKey, line] of Object.entries(erb)) {
       if (isCertain(key, decidedKey)) continue;

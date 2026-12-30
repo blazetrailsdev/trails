@@ -276,10 +276,7 @@ export function isPorted(
     (t) =>
       candidates.includes(t.name) &&
       (t.side === "any" || t.side === side) &&
-      (t.owner === null ||
-        t.owner === owner ||
-        t.owner === seat ||
-        (isLone && owners.has(t.owner))),
+      (t.owner === null || [owner, seat].includes(t.owner) || (isLone && owners.has(t.owner))),
   );
 }
 
@@ -675,7 +672,7 @@ export async function main(app: App, args: string[]): Promise<number> {
   if (isReadinessRun && !isRubyRead) throw new ParityError("--readiness reads more than deps");
   let readiness: Readiness | undefined;
   let application: RubyFile | undefined;
-  let left: Pick<Report, "unread" | "skippedMethods"> = {};
+  const left: Pick<Report, "unread" | "skippedMethods"> = {};
   const results: FileResult[] = [];
   if (isRubyRead) {
     const rails = isReadinessRun ? await requireManifest(app) : await readManifest(app);
@@ -699,10 +696,8 @@ export async function main(app: App, args: string[]): Promise<number> {
       readiness = readReadiness(levels, rails!, ...(await readCalls(app, cache, rubyFiles)));
     }
     if (surfaces.includes("api") && only === undefined) {
-      left = {
-        unread: await unreadFiles(app, rubyFiles),
-        skippedMethods: skippedMethods(rubyFiles, levels),
-      };
+      left.unread = await unreadFiles(app, rubyFiles);
+      left.skippedMethods = skippedMethods(rubyFiles, levels);
     }
     await cache.save();
   }
