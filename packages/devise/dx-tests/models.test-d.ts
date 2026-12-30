@@ -1,4 +1,6 @@
 import { Base } from "@blazetrails/activerecord";
+import type { Included } from "@blazetrails/activesupport";
+import type * as devise from "@blazetrails/devise";
 import type { Devise } from "@blazetrails/devise";
 import "@blazetrails/devise/orm/active-record";
 import { describe, expectTypeOf, it } from "vitest";
@@ -39,6 +41,24 @@ class Admin extends User {
   override isPasswordRequired(): boolean {
     return false;
   }
+  override rememberableValue(): string {
+    return "value";
+  }
+  override authenticatableSalt(): string | null {
+    return null;
+  }
+  override isValidPassword(_password: string | null): boolean {
+    return true;
+  }
+  override deviseMailer(): unknown {
+    return null;
+  }
+  override async sendResetPasswordInstructions(): Promise<string> {
+    return "token";
+  }
+  override get timeoutIn(): null {
+    return null;
+  }
 }
 
 describe("Devise::Models", () => {
@@ -54,6 +74,7 @@ describe("Devise::Models", () => {
     expectTypeOf(user.isAccessLocked()).toEqualTypeOf<boolean>();
     expectTypeOf(user.lockAccessBang).toBeCallableWith({ sendInstructions: false });
     expectTypeOf(user.sendResetPasswordInstructions()).toEqualTypeOf<Promise<string>>();
+    expectTypeOf(user.deviseModules).toEqualTypeOf<string[]>();
     expectTypeOf(user.password).toEqualTypeOf<string | null>();
   });
 
@@ -64,5 +85,27 @@ describe("Devise::Models", () => {
       Promise<User | null>
     >();
     expectTypeOf(User.maximumAttempts).toEqualTypeOf<number>();
+  });
+
+  it("types every instance method of each module", () => {
+    type Methods<M extends object, Interface> =
+      Pick<Included<M>, Exclude<keyof Included<M>, keyof Base> & keyof Included<M>> extends Pick<
+        Interface,
+        Extract<Exclude<keyof Included<M>, keyof Base>, keyof Interface>
+      >
+        ? Exclude<keyof Included<M>, keyof Interface | keyof Base>
+        : "a signature differs";
+
+    expectTypeOf<
+      Methods<devise.DatabaseAuthenticatable, Devise.Models.DatabaseAuthenticatable>
+    >().toBeNever();
+    expectTypeOf<Methods<devise.Confirmable, Devise.Models.Confirmable>>().toBeNever();
+    expectTypeOf<Methods<devise.Lockable, Devise.Models.Lockable>>().toBeNever();
+    expectTypeOf<Methods<devise.Recoverable, Devise.Models.Recoverable>>().toBeNever();
+    expectTypeOf<Methods<devise.Rememberable, Devise.Models.Rememberable>>().toBeNever();
+    expectTypeOf<Methods<devise.Timeoutable, Devise.Models.Timeoutable>>().toBeNever();
+    expectTypeOf<Methods<devise.Trackable, Devise.Models.Trackable>>().toBeNever();
+    expectTypeOf<Methods<devise.Validatable, Devise.Models.Validatable>>().toBeNever();
+    expectTypeOf<Methods<devise.Authenticatable, Devise.Models.Authenticatable>>().toBeNever();
   });
 });

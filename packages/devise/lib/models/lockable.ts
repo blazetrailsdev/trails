@@ -1,20 +1,13 @@
 import type { Base } from "@blazetrails/activerecord";
-import {
-  Concern,
-  delegate,
-  extend,
-  type Duration,
-  type Included,
-} from "@blazetrails/activesupport";
+import { Concern, delegate, extend, type Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 import "../hooks/lockable.js";
-
-type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Overridden =
   | "isValidForAuthentication"
@@ -188,10 +181,10 @@ export class Lockable {
     return active != null && active !== false && !this.isAccessLocked();
   }
 
-  async inactiveMessage(this: LockableRecord): Promise<unknown> {
+  async inactiveMessage(this: LockableRecord): Promise<string> {
     return this.isAccessLocked()
       ? ":locked"
-      : await rbCallSuper(this, Lockable.prototype.inactiveMessage);
+      : ((await rbCallSuper(this, Lockable.prototype.inactiveMessage)) as string);
   }
 
   async isValidForAuthentication(this: LockableRecord, block?: () => unknown): Promise<unknown> {
@@ -223,9 +216,9 @@ export class Lockable {
     return await this.reload();
   }
 
-  async unauthenticatedMessage(this: LockableRecord): Promise<unknown> {
+  async unauthenticatedMessage(this: LockableRecord): Promise<string> {
     if (Devise.paranoid) {
-      return await rbCallSuper(this, Lockable.prototype.unauthenticatedMessage);
+      return (await rbCallSuper(this, Lockable.prototype.unauthenticatedMessage)) as string;
     } else if (
       this.isAccessLocked() ||
       (this.isLockStrategyEnabled("failedAttempts") && this.isAttemptsExceeded())
@@ -238,7 +231,7 @@ export class Lockable {
     ) {
       return ":last_attempt";
     } else {
-      return await rbCallSuper(this, Lockable.prototype.unauthenticatedMessage);
+      return (await rbCallSuper(this, Lockable.prototype.unauthenticatedMessage)) as string;
     }
   }
 
@@ -288,17 +281,24 @@ Devise.Models!.Lockable = Lockable;
 declare module "../devise.js" {
   namespace Devise {
     namespace Models {
-      interface Lockable extends Omit<
-        Included<import("./lockable.js").Lockable>,
-        | "isValidForAuthentication"
-        | "isActiveForAuthentication"
-        | "inactiveMessage"
-        | "unauthenticatedMessage"
-      > {
-        isValidForAuthentication(block?: () => unknown): unknown;
+      interface Lockable {
+        lockAccessBang(opts?: { sendInstructions?: boolean }): Promise<unknown>;
+        unlockAccessBang(): Promise<unknown>;
+        resetFailedAttemptsBang(): Promise<unknown>;
+        isAccessLocked(): boolean;
+        sendUnlockInstructions(): Promise<string>;
+        resendUnlockInstructions(): Promise<unknown>;
         isActiveForAuthentication(): unknown;
         inactiveMessage(): string | Promise<string>;
+        isValidForAuthentication(block?: () => unknown): unknown;
+        incrementFailedAttempts(): Promise<unknown>;
         unauthenticatedMessage(): string | Promise<string>;
+        isAttemptsExceeded(): boolean;
+        isLastAttempt(): boolean;
+        isLockExpired(): boolean;
+        ifAccessLocked(block: () => unknown): Promise<unknown>;
+        isLockStrategyEnabled(strategy: string): boolean;
+        isUnlockStrategyEnabled(strategy: string): boolean;
       }
 
       namespace Lockable {

@@ -1,4 +1,4 @@
-import { Concern, extend, type Duration, type Included } from "@blazetrails/activesupport";
+import { Concern, extend, type Duration } from "@blazetrails/activesupport";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
@@ -34,10 +34,10 @@ Devise.Models!.Timeoutable = Timeoutable;
 declare module "../devise.js" {
   namespace Devise {
     namespace Models {
-      interface Timeoutable
-        extends
-          Included<import("./timeoutable.js").Timeoutable>,
-          Pick<import("./timeoutable.js").Timeoutable, "timeoutIn"> {}
+      interface Timeoutable {
+        isTimedout(lastAccess: unknown): unknown;
+        get timeoutIn(): Duration | null;
+      }
 
       namespace Timeoutable {
         interface ClassMethods {

@@ -1,5 +1,4 @@
 import type { Base } from "@blazetrails/activerecord";
-import type { Included } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
@@ -74,10 +73,9 @@ Devise.Models!.Trackable = Trackable;
 declare module "../devise.js" {
   namespace Devise {
     namespace Models {
-      interface Trackable extends Omit<
-        Included<import("./trackable.js").Trackable>,
-        "extractIpFrom"
-      > {
+      interface Trackable {
+        updateTrackedFields(request: Request): void;
+        updateTrackedFieldsBang(request: Request): Promise<unknown>;
         extractIpFrom(request: Request): string | null;
       }
     }

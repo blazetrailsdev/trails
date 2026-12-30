@@ -6,7 +6,9 @@ import { constGet } from "@blazetrails/ruby-compat/variable";
 import { Devise } from "./namespaces.js";
 
 type ModuleObject = Record<string, unknown>;
-type AnyClass = abstract new (...args: never[]) => unknown;
+
+/** @noRailsEquivalent PERMANENT */
+export type ModelClass<T = unknown> = abstract new (...args: never[]) => T;
 
 interface DeviseModel {
   deviseModules: string[];
@@ -84,7 +86,7 @@ export class Models {
     }
   }
 
-  devise(this: AnyClass & DeviseModel, ...modules: (string | Record<string, unknown>)[]): void {
+  devise(this: ModelClass & DeviseModel, ...modules: (string | Record<string, unknown>)[]): void {
     const options = { ...extractOptionsBang(modules) } as Record<string, unknown>;
 
     const selectedModules = [...new Set(modules as string[])].sort(

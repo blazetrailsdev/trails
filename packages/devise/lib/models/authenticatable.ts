@@ -8,19 +8,17 @@ import {
   kernelArray,
   Tryable,
   withIndifferentAccess,
-  type Included,
 } from "@blazetrails/activesupport";
 import { toH } from "@blazetrails/ruby-compat/array";
 import { merge } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbInspect, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../models.js";
 import "../hooks/activatable.js";
 import "../hooks/csrf-cleaner.js";
 import type { ParameterFilter } from "../parameter-filter.js";
-
-type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Options = Record<string, unknown>;
 type Attributes = HashWithIndifferentAccess<unknown>;
@@ -305,21 +303,18 @@ Devise.Models!.Authenticatable = Authenticatable;
 declare module "../devise.js" {
   namespace Devise {
     namespace Models {
-      interface Authenticatable extends Omit<
-        Included<import("./authenticatable.js").Authenticatable>,
-        | "isValidForAuthentication"
-        | "isActiveForAuthentication"
-        | "inactiveMessage"
-        | "unauthenticatedMessage"
-        | "sendDeviseNotification"
-        | "serializableHash"
-        | "inspect"
-      > {
+      interface Authenticatable {
+        get deviseModules(): string[];
         isValidForAuthentication(block?: () => unknown): unknown;
+        unauthenticatedMessage(): string | Promise<string>;
         isActiveForAuthentication(): unknown;
         inactiveMessage(): string | Promise<string>;
-        unauthenticatedMessage(): string | Promise<string>;
+        authenticatableSalt(): string | null;
+        deviseMailer(): unknown;
         sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
+        downcaseKeys(): void;
+        stripWhitespace(): void;
+        applyToAttributeOrVariable(attr: string, method: "downcase" | "strip"): void;
       }
 
       namespace Authenticatable {

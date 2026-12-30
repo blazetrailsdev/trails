@@ -1,23 +1,16 @@
 import type { Base } from "@blazetrails/activerecord";
-import {
-  Concern,
-  extend,
-  presence,
-  type Duration,
-  type Included,
-} from "@blazetrails/activesupport";
+import { Concern, extend, presence, type Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { rbModName, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 import "../strategies/rememberable.js";
 import "../hooks/rememberable.js";
 import "../hooks/forgetable.js";
-
-type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Overridden =
   | "isValidForAuthentication"
@@ -189,11 +182,18 @@ Devise.Models!.Rememberable = Rememberable;
 declare module "../devise.js" {
   namespace Devise {
     namespace Models {
-      interface Rememberable
-        extends
-          Omit<Included<import("./rememberable.js").Rememberable>, "afterRemembered">,
-          Pick<import("./rememberable.js").Rememberable, "rememberMe"> {
+      interface Rememberable {
+        get rememberMe(): unknown;
+        set rememberMe(value: unknown);
+        rememberMeBang(): Promise<unknown>;
+        forgetMeBang(): Promise<unknown>;
+        rememberExpiresAt(): unknown;
+        extendRememberPeriod(): boolean;
+        rememberableValue(): string;
+        rememberableOptions(): Record<string, unknown>;
         afterRemembered(): void | Promise<void>;
+        isRememberMe(token: string, generatedAt: unknown): boolean;
+        timeFromJson(value: string): Time | null;
       }
 
       namespace Rememberable {

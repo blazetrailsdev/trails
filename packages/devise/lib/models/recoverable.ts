@@ -1,20 +1,13 @@
 import type { Base } from "@blazetrails/activerecord";
-import {
-  Concern,
-  extend,
-  isPresent,
-  type Duration,
-  type Included,
-} from "@blazetrails/activesupport";
+import { Concern, extend, isPresent, type Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
-
-type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Attributes = Record<string, unknown>;
 
@@ -222,7 +215,18 @@ Devise.Models!.Recoverable = Recoverable;
 declare module "../devise.js" {
   namespace Devise {
     namespace Models {
-      type Recoverable = Included<import("./recoverable.js").Recoverable>;
+      interface Recoverable {
+        resetPassword(
+          newPassword: string | null,
+          newPasswordConfirmation: string | null,
+        ): Promise<unknown>;
+        sendResetPasswordInstructions(): Promise<string>;
+        isResetPasswordPeriodValid(): unknown;
+        clearResetPasswordToken(): void;
+        setResetPasswordToken(): Promise<string>;
+        sendResetPasswordInstructionsNotification(token: string): Promise<unknown>;
+        isClearResetPasswordToken(): unknown;
+      }
 
       namespace Recoverable {
         interface ClassMethods extends Pick<

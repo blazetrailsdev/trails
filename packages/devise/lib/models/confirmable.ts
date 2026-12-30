@@ -7,17 +7,15 @@ import {
   isPresent,
   withIndifferentAccess,
   type Duration,
-  type Included,
 } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
-
-type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Attributes = Record<string, unknown>;
 type Callback = (callback: string, options: { if: string; on?: string }) => void;
@@ -254,10 +252,10 @@ export class Confirmable {
     );
   }
 
-  async inactiveMessage(this: ConfirmableRecord): Promise<unknown> {
+  async inactiveMessage(this: ConfirmableRecord): Promise<string> {
     return !this.isConfirmed()
       ? ":unconfirmed"
-      : await rbCallSuper(this, Confirmable.prototype.inactiveMessage);
+      : ((await rbCallSuper(this, Confirmable.prototype.inactiveMessage)) as string);
   }
 
   skipConfirmationBang(this: ConfirmableRecord): void {
@@ -424,18 +422,31 @@ Devise.Models!.Confirmable = Confirmable;
 declare module "../devise.js" {
   namespace Devise {
     namespace Models {
-      interface Confirmable extends Omit<
-        Included<import("./confirmable.js").Confirmable>,
-        | "isActiveForAuthentication"
-        | "inactiveMessage"
-        | "sendOnCreateConfirmationInstructions"
-        | "isConfirmationRequired"
-        | "afterConfirmation"
-      > {
+      interface Confirmable {
+        confirm(args?: { ensureValid?: boolean }): Promise<unknown>;
+        isConfirmed(): boolean;
+        isPendingReconfirmation(): boolean;
+        sendConfirmationInstructions(): Promise<void>;
+        sendReconfirmationInstructions(): Promise<void>;
+        resendConfirmationInstructions(): Promise<unknown>;
         isActiveForAuthentication(): unknown;
         inactiveMessage(): string | Promise<string>;
+        skipConfirmationBang(): void;
+        skipConfirmationNotificationBang(): void;
+        skipReconfirmationBang(): void;
+        skipReconfirmationInCallbackBang(): void;
         sendOnCreateConfirmationInstructions(): Promise<void>;
         isConfirmationRequired(): boolean;
+        isConfirmationPeriodValid(): unknown;
+        isConfirmationPeriodExpired(): unknown;
+        pendingAnyConfirmation(block: () => unknown): Promise<unknown>;
+        generateConfirmationToken(): unknown;
+        generateConfirmationTokenBang(): Promise<unknown>;
+        postponeEmailChangeUntilConfirmationAndRegenerateConfirmationToken(): void;
+        isPostponeEmailChange(): unknown;
+        isReconfirmationRequired(): unknown;
+        isSendConfirmationNotification(): boolean;
+        isSendEmailChangedNotification(): unknown;
         afterConfirmation(): void | Promise<void>;
       }
 

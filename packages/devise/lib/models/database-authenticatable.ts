@@ -1,12 +1,11 @@
 import type { Base } from "@blazetrails/activerecord";
-import { Concern, extend, isBlank, isPresent, type Included } from "@blazetrails/activesupport";
+import { Concern, extend, isBlank, isPresent } from "@blazetrails/activesupport";
 import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 import "../strategies/database-authenticatable.js";
-
-type ModelClass<T> = abstract new (...args: never[]) => T;
 
 type Params = Record<string, unknown> | Map<string, unknown>;
 
@@ -230,19 +229,26 @@ Devise.Models!.DatabaseAuthenticatable = DatabaseAuthenticatable;
 declare module "../devise.js" {
   namespace Devise {
     namespace Models {
-      interface DatabaseAuthenticatable
-        extends
-          Omit<
-            Included<import("./database-authenticatable.js").DatabaseAuthenticatable>,
-            "updateWithoutPassword" | "afterDatabaseAuthentication" | "passwordDigest"
-          >,
-          Pick<
-            import("./database-authenticatable.js").DatabaseAuthenticatable,
-            "currentPassword" | "password" | "passwordConfirmation"
-          > {
+      interface DatabaseAuthenticatable {
+        get currentPassword(): string | null;
+        get password(): string | null;
+        set password(newPassword: string | null);
+        get passwordConfirmation(): string | null;
+        set passwordConfirmation(value: string | null);
+        skipEmailChangedNotificationBang(): void;
+        skipPasswordChangeNotificationBang(): void;
+        isValidPassword(password: string | null): boolean;
+        cleanUpPasswords(): void;
+        updateWithPassword(params: Params): Promise<unknown>;
         updateWithoutPassword(params: Params): Promise<unknown>;
+        destroyWithPassword(currentPassword: string | null): Promise<unknown>;
         afterDatabaseAuthentication(): void | Promise<void>;
+        authenticatableSalt(): string | null;
+        sendEmailChangedNotification(): Promise<unknown>;
+        sendPasswordChangeNotification(): Promise<unknown>;
         passwordDigest(password: string): string;
+        isSendEmailChangedNotification(): unknown;
+        isSendPasswordChangeNotification(): unknown;
       }
 
       namespace DatabaseAuthenticatable {
