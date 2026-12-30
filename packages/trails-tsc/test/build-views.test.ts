@@ -1370,9 +1370,7 @@ describe("runCli", () => {
     await buildViews({ cwd });
     const read = (rel: string): string =>
       fs.readFileSync(path.join(cwd, ".trails/views", `${rel}.ts`), "utf8");
-    expect(read("layouts/application.html.tse")).toContain(
-      '"items": string[] | (View extends { "items": infer H } ? H : undefined)',
-    );
+    expect(read("layouts/application.html.tse")).toContain('"items": string[] | Helper<"items">');
     expect(read("layouts/posts.html.tse")).toContain('{ "items": number[] }');
     expect(read("layouts/admin/posts.html.tse")).toContain('{ "items": boolean[] }');
     expect(read("layouts/story-pages.html.tse")).toContain('{ "items": Date[] }');
@@ -1406,7 +1404,7 @@ describe("runCli", () => {
     for (const partial of ["_sidebar", "_item"]) {
       const shim = path.join(cwd, ".trails/views/shared", `${partial}.html.tse.ts`);
       expect(fs.readFileSync(shim, "utf8")).toMatch(
-        /\{ "title": string; "only": number \| undefined \}|\{ "only": number \| undefined; "title": string \}/,
+        /\{ "title": string; "only": number \| Helper<"only"> \}|\{ "only": number \| Helper<"only">; "title": string \}/,
       );
     }
   });

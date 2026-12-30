@@ -1018,8 +1018,7 @@ function bindCheckedTypes(
     const fields = [...merged].map(([name, types]) => {
       const everywhere = rendering.every((c) => members.get(c)?.has(name));
       const key = JSON.stringify(name);
-      const helper = `(View extends { ${key}: infer H } ? H : undefined)`;
-      return `${key}: ${[...types, ...(everywhere ? [] : [helper])].join(" | ")}`;
+      return `${key}: ${[...types, ...(everywhere ? [] : [`Helper<${key}>`])].join(" | ")}`;
     });
     view.assigns = fields.length > 0 ? `{ ${fields.join("; ")} }` : "{}";
   }
