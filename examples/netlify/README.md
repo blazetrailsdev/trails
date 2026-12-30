@@ -12,10 +12,12 @@ PostgreSQL. It has one controller (`PostsController`: `index`, and `create` insi
 3. Push. There is no database to create and no connection string to copy.
 
 To deploy this directory from the trails repository, set the project's base directory to `examples/netlify` and
-its build command to `pnpm -w build && pnpm run build && pnpm run db:migrate`, because the example uses the
-workspace's own packages. An application of its own depends on published `@blazetrails/*` packages, and
-`netlify.toml` is all it needs. It needs a release after `0.1.0-alpha0.20`: an earlier
-`@blazetrails/vite-plugin-trails` builds a bundle that boots only from the directory that holds it.
+change `command` in `netlify.toml` to `pnpm -w build && pnpm run build && pnpm run db:migrate`, because the
+example uses the workspace's own packages. A build command in Netlify's settings has no effect: `netlify.toml`
+overrides it. An application of its own depends on published `@blazetrails/*` packages, and
+`netlify.toml` is all it needs. It needs a release after `0.1.0-alpha0.21`: an earlier
+`@blazetrails/vite-plugin-trails` builds a bundle that boots only from the directory that holds it, and an
+earlier `@blazetrails/pg` cannot connect to Netlify Database.
 
 ## The database
 

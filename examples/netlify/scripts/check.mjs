@@ -20,7 +20,7 @@ process.stdout.write = (chunk, ...args) => {
 const { default: handler } = await import(join(task, "netlify/functions/trails.mjs"));
 
 async function request(path, expected, init = {}) {
-  const url = `https://check.netlify.app${path}`;
+  const url = `http://check.netlify.app${path}`;
   const proxied = {
     "client-ip": "192.0.2.1",
     "x-forwarded-for": "::ffff:192.0.2.1",
