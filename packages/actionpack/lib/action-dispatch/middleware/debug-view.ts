@@ -45,7 +45,7 @@ export class DebugView extends Base {
     return out.string();
   }
 
-  debugHeaders(headers: unknown): string {
+  debugHeaders(headers: Record<string, unknown> | null | undefined): string {
     if (isPresent(headers)) {
       return rbInspect(headers).replace(/,/g, ",\n");
     }
@@ -125,6 +125,7 @@ export interface DebugViewAssigns
     constructor: typeof Request;
     parameters: { controller?: string; action?: string };
   };
+  "@response": { headers: Record<string, unknown> };
   exceptionWrapper: ExceptionWrapper;
   exception: Error;
   showSourceIdx: ReturnType<ExceptionWrapper["sourceToShowId"]>;

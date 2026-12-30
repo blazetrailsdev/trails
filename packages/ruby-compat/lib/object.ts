@@ -2838,6 +2838,19 @@ export function rbObjInstanceVariables(obj: object): string[] {
  * @noRailsEquivalent PERMANENT — Ruby core `Kernel#instance_variable_get`
  * (`vendor/ruby/v3.3.11/object.c:2880`).
  */
+export function rbObjIvarGet<O extends object, IV extends keyof O & `@${string}`>(
+  obj: O,
+  iv: IV,
+): O[IV];
+/**
+ * @noRailsEquivalent PERMANENT — Ruby core `Kernel#instance_variable_get`
+ * (`vendor/ruby/v3.3.11/object.c:2880`).
+ */
+export function rbObjIvarGet(obj: object, iv: string): unknown;
+/**
+ * @noRailsEquivalent PERMANENT — Ruby core `Kernel#instance_variable_get`
+ * (`vendor/ruby/v3.3.11/object.c:2880`).
+ */
 export function rbObjIvarGet(obj: object, iv: string): unknown {
   const id = idForVar(obj, iv);
   const field = ivarField(obj, id);
