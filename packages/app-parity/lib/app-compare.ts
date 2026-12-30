@@ -691,7 +691,10 @@ export async function main(app: App, args: string[]): Promise<number> {
       const inflections = await readInflections(app, cache);
       results.push(...(await compareModels(app, rubyFiles, inflections, cache)));
     }
-    if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
+    if (surfaces.includes("schema")) {
+      const { inflector } = await readInflections(app, cache);
+      results.push(...(await compareSchema(app, rubyFiles, cache, inflector)));
+    }
     if (isReadinessRun) {
       readiness = readReadiness(levels, rails!, ...(await readCalls(app, cache, rubyFiles)));
     }

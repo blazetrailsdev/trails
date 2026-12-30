@@ -166,6 +166,16 @@ function arityOf(params: readonly RubyParam[] = []): { required: number; accepte
   };
 }
 
+function slotsOf(params: readonly RubyParam[] = []): { options: number; block: number } {
+  const has = (kind: RegExp) => params.some((p) => kind.test(p.kind));
+  if (has(/^rest$/)) return { options: -1, block: -1 };
+  const positional = params.filter((p) => p.kind === "req" || p.kind === "opt").length;
+  return {
+    options: has(/^key/) ? positional : -1,
+    block: has(/^block$/) ? positional + Number(has(/^key/)) : -1,
+  };
+}
+
 function braced(members: readonly string[]): string {
   return members.length > 0 ? `{\n${members.join("\n\n")}\n}` : "{}";
 }
@@ -456,17 +466,28 @@ class ScaffoldedFile {
     return found;
   }
 
-  private isOutgrown(method: RubyMethod): boolean {
-    const { accepted } = arityOf(method.params);
+  private hasOverride(method: RubyMethod, test: (override: RubyMethod) => boolean): boolean {
     return Object.values(this.code).some((info) =>
       info.methods.some(
         (m) =>
           m.name === method.name &&
           m.singleton === method.singleton &&
-          arityOf(m.params).required > accepted &&
+          test(m) &&
           this.overridden(m, info).includes(method),
       ),
     );
+  }
+
+  private isOutgrown(method: RubyMethod): boolean {
+    const { accepted } = arityOf(method.params);
+    return this.hasOverride(method, (m) => arityOf(m.params).required > accepted);
+  }
+
+  private isBlockAtOptions(method: RubyMethod): boolean {
+    const { block } = slotsOf(method.params);
+    const isAtOptions = ({ params }: RubyMethod) => slotsOf(params).options === block;
+    if (block === -1) return false;
+    return this.overridden(method).some(isAtOptions) || this.hasOverride(method, isAtOptions);
   }
 
   private inheritedKeywords(method: RubyMethod): { keys: string[]; required: string[] } {
@@ -528,7 +549,11 @@ class ScaffoldedFile {
       last.push(`{ ${bound} }: { ${type} }${isNeeded ? "" : " = {}"}`);
     }
     const block = params.find((p) => p.kind === "block");
-    if (block) last.push(`${local(block.name, "block")}?: (...args: unknown[]) => unknown`);
+    if (block) {
+      const type = "(...args: unknown[]) => unknown";
+      const written = this.isBlockAtOptions(method) ? `(${type}) | object` : type;
+      last.push(`${local(block.name, "block")}?: ${written}`);
+    }
     if (rest === null) {
       const added = this.isOutgrown(method) ? [`...${local("_rest", "_rest")}: unknown[]`] : [];
       return [...list, ...last, ...added].join(", ");

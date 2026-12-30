@@ -1483,6 +1483,58 @@ describe.runIf(hasRuby)("compareSchema", () => {
     expect(result.extra).toEqual([]);
   });
 
+  it("expands references and foreign keys with the app's inflections", async () => {
+    const files = {
+      "rails/config/initializers/inflections.rb": `ActiveSupport::Inflector.inflections(:en) do |inflect|
+  inflect.irregular "cactus", "cacti"
+end`,
+      "rails/db/schema.rb": `${RUBY}
+  create_table("cacti")
+  create_table("spines") { |t| t.references :cactus, foreign_key: true }
+  add_foreign_key "needles", "cacti"
+end`,
+      "port/db/schema.ts": `${TS}
+  await ctx.createTable("cacti", {}, (t) => {});
+  await ctx.createTable("spines", {}, (t) => { t.bigint("cactus_id"); t.index(["cactus_id"]); });
+  await ctx.addForeignKey("spines", "cacti");
+  await ctx.addForeignKey("needles", "cacti", { column: "cactus_id" });
+});`,
+    };
+    const lines = captured();
+    await withApp(files, {}, (app) => main(app, ["schema", "--json"]).then(() => {}));
+    const { items, files: compared } = (JSON.parse(lines[0]) as Report).levels.schema!;
+    expect(items.filter((i) => i.status !== "matched")).toEqual([]);
+    expect(items.map((i) => i.name)).toContain("spines foreign key → cacti");
+    expect(compared.flatMap((f) => f.extra)).toEqual([]);
+  });
+
+  it("matches an infinite or NaN default", async () => {
+    const rails = `create_table "a", id: false do |t|
+         t.float "f", default: ::Float::INFINITY
+         t.float "g", default: -::Float::INFINITY
+         t.float "n", default: ::Float::NAN
+         t.date "d", default: ::Float::INFINITY
+         t.date "e", default: -::Float::INFINITY
+         t.datetime "t", default: ::Float::INFINITY
+         t.datetime "u", default: -::Float::INFINITY
+         t.float "l", default: [::Float::INFINITY, 1.5], array: true
+       end`;
+    const port = `await ctx.createTable("a", { id: false }, (t) => {
+         t.float("f", { default: Infinity });
+         t.float("g", { default: -Infinity });
+         t.float("n", { default: NaN });
+         t.date("d", { default: Infinity });
+         t.date("e", { default: -Infinity });
+         t.datetime("t", { default: Infinity });
+         t.datetime("u", { default: -Infinity });
+         t.float("l", { default: [Infinity, 1.5], array: true });
+       });`;
+    expect(open(await compare(rails, port))).toEqual([]);
+    expect(open(await compare(rails, port.replace("-Infinity", "Infinity")))).toEqual([
+      'a.g: default: {"$code":"-Infinity"} → {"$code":"Infinity"}',
+    ]);
+  });
+
   it("reads a datetime of a schema older than 7.0 as having no precision", async () => {
     const rails = `create_table "a" do |t|
          t.datetime "x", precision: 6

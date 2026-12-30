@@ -157,7 +157,8 @@ pnpm trails-parity scaffold
   macros are written out, and those of any concern. A method keeps its Ruby parameters: keywords
   become a trailing options object, whose type also lists the keywords of the method it overrides
   if the two share none (a required keyword is typed as optional where the overridden method requires
-  others), a block the last parameter, and what follows a splat a comment,
+  others), a block the last parameter (typed `| object` where a method it overrides, or an override of it,
+  has its options object in that place), and what follows a splat a comment,
   since nothing can follow a rest parameter. A method takes `..._rest: unknown[]` if an override of it
   needs more arguments than it has parameters. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
@@ -578,7 +579,8 @@ change its meaning are ignored, since `pg_dump` adds its own.
 An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
 `Gemfile.lock` reads it. Reading `db/schema.ts` needs
 `@blazetrails/activerecord-cli` in the port, and a schema with foreign keys,
-`create_join_table` or `t.references` needs `@blazetrails/activesupport`.
+`create_join_table` or `t.references` needs `@blazetrails/activesupport`. The tables and columns
+these name follow the rules of `config/initializers/inflections.rb`.
 
 `deps` puts each gem in one of these groups:
 
