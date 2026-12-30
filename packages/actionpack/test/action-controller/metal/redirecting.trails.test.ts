@@ -15,9 +15,9 @@ describe("Redirecting#redirect_back_or_to", () => {
     request: { host: "example.com", referer: "http://evil.test/x" },
   });
 
-  it("defaults allow_other_host only when the keyword is absent", () => {
-    host.redirectBackOrTo("/fallback", { allowOtherHost: null } as never);
-    host.redirectBackOrTo("/fallback");
+  it("defaults allow_other_host only when the keyword is absent", async () => {
+    await host.redirectBackOrTo("/fallback", { allowOtherHost: null } as never);
+    await host.redirectBackOrTo("/fallback");
     expect(redirects).toEqual(["/fallback", "http://evil.test/x"]);
   });
 });
@@ -45,12 +45,12 @@ describe("Redirecting#redirect_to types", () => {
       await controller.redirectTo("/posts", { status: "see_another" });
       // @ts-expect-error a flash type the controller did not name
       await controller.redirectTo("/posts", { warning: "Careful" });
-      expectTypeOf(controller.redirectTo).returns.toEqualTypeOf<Promise<number>>();
+      expectTypeOf(controller.redirectTo).returns.toEqualTypeOf<number | Promise<number>>();
       const flash = controller as unknown as { redirectTo: typeof flashRedirectTo; flash: never };
       // @ts-expect-error a misspelled response option on Flash#redirect_to itself
       await flash.redirectTo("/posts", { statsu: "see_other" });
       const host = controller as unknown as RedirectingHost;
-      host.redirectTo("/posts", { notice: "Forwarded by redirect_back_or_to", status: 303 });
+      await host.redirectTo("/posts", { notice: "Forwarded by redirect_back_or_to", status: 303 });
     };
     expect(typed).toBeTypeOf("function");
   });

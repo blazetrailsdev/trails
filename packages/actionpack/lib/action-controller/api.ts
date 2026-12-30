@@ -76,7 +76,7 @@ export interface API
   redirectTo(
     options?: RedirectToOptions,
     responseOptions?: RedirectToResponseOptions,
-  ): Promise<number>;
+  ): number | Promise<number>;
   sendFile(path: string, options?: SendFileOptions): void;
   sendData(data: string | Uint8Array, options?: SendDataOptions): void | Promise<void>;
   viewAssigns(): Record<string, unknown>;

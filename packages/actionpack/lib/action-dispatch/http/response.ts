@@ -493,16 +493,24 @@ export class Response {
     }
   }
 
-  async setBody(body: unknown): Promise<void> {
+  /** @inventedArm if — PERMANENT */
+  setBody(body: unknown): void | Promise<void> {
+    let stream: Response["stream"] | ReturnType<Response["buildBuffer"]>;
     if (typeof body === "string" || body instanceof Uint8Array) {
-      this.stream = await this.buildBuffer(this, [body]);
+      stream = this.buildBuffer(this, [body]);
     } else if (rbObjRespondTo(body, "toPath")) {
-      this.stream = body as { toPath(): string };
+      stream = body as { toPath(): string };
     } else if (rbObjRespondTo(body, "toAry")) {
-      this.stream = await this.buildBuffer(this, body);
+      stream = this.buildBuffer(this, body);
     } else {
-      this.stream = body as Response["stream"];
+      stream = body as Response["stream"];
     }
+    if (stream instanceof Promise) {
+      return stream.then((stream) => {
+        this.stream = stream;
+      });
+    }
+    this.stream = stream;
   }
 
   get contentLength(): number | undefined {

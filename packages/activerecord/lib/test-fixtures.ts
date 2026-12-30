@@ -548,7 +548,12 @@ Concern.included.call(TestFixtures, null, function (this: TestCaseClass) {
     new Proxy(Object.create(Object.getPrototypeOf(this.prototype) as object) as object, {
       get(target, prop, receiver: TestFixtures) {
         const value = Reflect.get(target, prop, receiver);
-        if (value !== undefined || typeof prop === "symbol" || Reflect.has(target, prop)) {
+        if (
+          value !== undefined ||
+          typeof prop === "symbol" ||
+          prop.startsWith("_") ||
+          Reflect.has(target, prop)
+        ) {
           return value;
         }
         if (receiver.respondToMissing(prop) || respondToMissing.call(receiver, prop)) {

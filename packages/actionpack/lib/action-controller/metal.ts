@@ -319,13 +319,18 @@ export class Metal extends AbstractControllerBase {
     return this.response.mediaType;
   }
 
-  override async setResponseBody(body: unknown): Promise<void> {
+  override setResponseBody(body: unknown): void | Promise<void> {
     if (body != null && body !== false) {
       if (typeof body === "string" || body instanceof SafeBuffer) body = [String(body)];
-      await this.response.setBody(body);
-      await super.setResponseBody(body);
+      const assigned = this.response.setBody(body);
+      if (assigned instanceof Promise) {
+        return assigned.then(() => {
+          super.setResponseBody(body);
+        });
+      }
+      super.setResponseBody(body);
     } else {
-      await this.response.resetBodyBang();
+      return this.response.resetBodyBang();
     }
   }
 

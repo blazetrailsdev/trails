@@ -257,7 +257,8 @@ function isHoist(node: ts.Node): boolean {
   return node.kind === ClassStaticBlockDeclaration;
 }
 
-function isFunction(node: ts.Node): node is ts.FunctionDeclaration {
+/** @noRailsEquivalent PERMANENT */
+export function isFunction(node: ts.Node): node is ts.FunctionDeclaration {
   return (node as Partial<ts.FunctionDeclaration>).parameters !== undefined;
 }
 

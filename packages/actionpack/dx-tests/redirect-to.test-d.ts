@@ -15,12 +15,12 @@ describe("ActionController::Redirecting#redirect_to", () => {
   const controller = new PostsController();
 
   it("redirect_to answers a promise of the status", () => {
-    expectTypeOf(controller.create()).toEqualTypeOf<Promise<number>>();
+    expectTypeOf(controller.create()).toEqualTypeOf<number | Promise<number>>();
   });
 
   it("redirect_to accepts a url hash", () => {
     expectTypeOf(controller.redirectTo({ controller: "posts", action: "index" })).toEqualTypeOf<
-      Promise<number>
+      number | Promise<number>
     >();
   });
 

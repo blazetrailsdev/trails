@@ -22,26 +22,36 @@ export interface FlashClassHost extends HelpersClassMethods {
   addFlashTypes(...types: string[]): void;
 }
 
-export async function redirectTo<FlashType extends string = never>(
+/** @inventedArm if — PERMANENT */
+export function redirectTo<FlashType extends string = never>(
   this: { constructor: unknown; flash: Promise<FlashHash> },
   options: RedirectToOptions = {},
   responseOptionsAndFlash: RedirectToResponseOptionsAndFlash<FlashType> = {},
-): Promise<number> {
+): number | Promise<number> {
+  const assignments: ((flash: FlashHash) => unknown)[] = [];
   for (const flashType of (this.constructor as FlashClassHost)._flashTypes) {
     const type = (responseOptionsAndFlash as Record<string, unknown>)[flashType];
     delete (responseOptionsAndFlash as Record<string, unknown>)[flashType];
     if (type != null && type !== false) {
-      (await this.flash).set(flashType, type);
+      assignments.push((flash) => flash.set(flashType, type));
     }
   }
 
   const otherFlashes = responseOptionsAndFlash.flash;
   delete responseOptionsAndFlash.flash;
   if (otherFlashes != null && (otherFlashes as unknown) !== false) {
-    (await this.flash).update(otherFlashes);
+    assignments.push((flash) => flash.update(otherFlashes));
   }
 
-  return rbCallSuper(this, redirectTo, options, responseOptionsAndFlash) as Promise<number>;
+  if (assignments.length > 0) {
+    return this.flash.then((flash) => {
+      for (const assign of assignments) assign(flash);
+      return rbCallSuper(this, redirectTo, options, responseOptionsAndFlash) as
+        number | Promise<number>;
+    });
+  }
+  return rbCallSuper(this, redirectTo, options, responseOptionsAndFlash) as
+    number | Promise<number>;
 }
 
 export function addFlashTypes(this: FlashClassHost, ...types: string[]): void {

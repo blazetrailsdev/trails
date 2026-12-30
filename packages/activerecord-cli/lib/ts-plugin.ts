@@ -28,6 +28,7 @@ import {
   type InheritedStateMachines,
   type StateMachineClasses,
 } from "./type-virtualization/state-machines.js";
+import { includesOf } from "./type-virtualization/included-calls.js";
 import { readTimeZoneAwareAttributes } from "./type-virtualization/time-zone-aware-attributes.js";
 
 interface PluginCreateInfo {
@@ -202,19 +203,26 @@ export function appModelsPlugin(
   const urlHelpersCallers = new Set([...urlHelpersIncluded.keys()].map(classKeyFile));
   const parsed = (caches.stateMachines ??= new Map());
   for (const p of parsed.keys()) if (!files.has(p)) parsed.delete(p);
+  const modules = withTypeScript(typescript, () => includesOf(link));
+  const included = new Set(
+    [...modules.keys()].filter((key) => superKeys.has(key)).map(classKeyFile),
+  );
   const usesStateMachines =
-    skipListWrites.size > 0 || [...models].some((p) => INHERITED_DECLARATION.test(files.get(p)!));
+    included.size > 0 ||
+    skipListWrites.size > 0 ||
+    [...models].some((p) => INHERITED_DECLARATION.test(files.get(p)!));
   const classesOf = (p: string): StateMachineClasses | undefined => {
     const text = files.get(p);
     if (text === undefined) return undefined;
     let cached = parsed.get(p);
-    if (cached?.text !== text) {
+    if (cached?.text !== text || included.has(p)) {
       const classes = withTypeScript(typescript, () => {
         using retained = tsParser().createSourceFile(p, text);
         return stateMachineClasses(retained.sourceFile, link);
       });
       cached = { text, classes };
-      if (!/\binclude\(|skipTimeZoneConversionForAttributes/.test(text)) parsed.set(p, cached);
+      if (!included.has(p) && !/\binclude\(|skipTimeZoneConversionForAttributes/.test(text))
+        parsed.set(p, cached);
     }
     return cached.classes;
   };

@@ -132,7 +132,8 @@ function group<K, V>(groups: Map<K, V[]>, key: K, value: V): void {
   if (!groups.get(key)?.push(value)) groups.set(key, [value]);
 }
 
-function memo<K, V>(read: (key: K) => V): (key: K) => V {
+/** @noRailsEquivalent PERMANENT */
+export function memo<K, V>(read: (key: K) => V): (key: K) => V {
   const values = new Map<K, V>();
   return (key) => {
     if (!values.has(key)) values.set(key, read(key));

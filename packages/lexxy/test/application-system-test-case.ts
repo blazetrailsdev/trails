@@ -33,46 +33,16 @@ export class ApplicationSystemTestCase extends SystemTestCase {
   declare clearConsoleMessages: typeof ConsoleHelper.clearConsoleMessages;
   declare _consoleMessages?: LogEntry[];
   declare _consoleMessagesAllowed?: boolean;
-
-  postsUrl(): string {
-    return this.methodMissing("postsUrl") as string;
-  }
-
-  newPostPath(): string {
-    return this.methodMissing("newPostPath") as string;
-  }
-
-  newTrixPostPath(): string {
-    return this.methodMissing("newTrixPostPath") as string;
-  }
-
-  editTrixPostPath(post: unknown): string {
-    return this.methodMissing("editTrixPostPath", post) as string;
-  }
-
-  editPostPath(post: unknown): string {
-    return this.methodMissing("editPostPath", post) as string;
-  }
-
-  newTrixPostUrl(): string {
-    return this.methodMissing("newTrixPostUrl") as string;
-  }
-
-  editTrixPostUrl(post: unknown): string {
-    return this.methodMissing("editTrixPostUrl", post) as string;
-  }
-
-  newPostUrl(options: Record<string, unknown> = {}): string {
-    return this.methodMissing("newPostUrl", options) as string;
-  }
-
-  postUrl(post: unknown): string {
-    return this.methodMissing("postUrl", post) as string;
-  }
-
-  editPostUrl(post: unknown, options: Record<string, unknown> = {}): string {
-    return this.methodMissing("editPostUrl", post, options) as string;
-  }
+  declare postsUrl: () => string;
+  declare newPostPath: () => string;
+  declare newTrixPostPath: () => string;
+  declare editTrixPostPath: (post: unknown) => string;
+  declare editPostPath: (post: unknown) => string;
+  declare newTrixPostUrl: () => string;
+  declare editTrixPostUrl: (post: unknown) => string;
+  declare newPostUrl: (options?: Record<string, unknown>) => string;
+  declare postUrl: (post: unknown) => string;
+  declare editPostUrl: (post: unknown, options?: Record<string, unknown>) => string;
 }
 include(ApplicationSystemTestCase, ConsoleHelper);
 ApplicationSystemTestCase.drivenBy("playwright", { using: "chromium" });

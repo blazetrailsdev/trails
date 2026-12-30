@@ -26,9 +26,6 @@ export interface MessageScopes {
   withPresentation(): MessageScopes & Relation<Message>;
   withRichTextBody(): MessageScopes & Relation<Message>;
   search(query: string): MessageScopes & Relation<Message>;
-  lastPage(): Promise<Page>;
-  firstPage(): Promise<Page>;
-  pageUpdatedSince(time: unknown): Promise<Page>;
   lastPageOfMatches(size: number): Promise<Page>;
   isPaged(): Promise<boolean>;
   createWithAttachmentBang(attributes: Record<string, unknown>): Promise<Message>;
@@ -69,9 +66,6 @@ export class Message extends ApplicationRecord {
   >;
   declare static search: MessageScopes["search"];
   declare static withPresentation: MessageScopes["withPresentation"];
-  declare static firstPage: MessageScopes["firstPage"];
-  declare static lastPage: MessageScopes["lastPage"];
-  declare static pageUpdatedSince: MessageScopes["pageUpdatedSince"];
   declare static withRichTextBody: MessageScopes["withRichTextBody"];
   declare static matchTerms: (typeof SearchableClassMethods)["matchTerms"];
 

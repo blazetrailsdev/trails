@@ -545,27 +545,6 @@ Object.assign(Behavior, {
   documentRootElement,
 });
 
-export interface TestCase extends Behavior, TemplateAssertions, Assertions {}
-
-export class TestCase extends ActiveSupportTestCase {
-  static executorAroundEachRequest: boolean | null | undefined = null;
-}
-
-export declare namespace TestCase {
-  /** @internal */
-  let _controllerClass: ControllerClass | null | undefined;
-  let _isControllerClass: boolean;
-  const tests: BehaviorClassMethods["tests"];
-  let controllerClass: ControllerClass | null;
-  const determineDefaultControllerClass: BehaviorClassMethods["determineDefaultControllerClass"];
-  const determineConstantFromTestName: BehaviorClass["determineConstantFromTestName"];
-  let withRouting: typeof RoutingAssertionsClassMethods.withRouting;
-}
-
-ActionController.TestCase = TestCase;
-
-include(TestCase, Behavior);
-
 export class TestRequest extends AbstractTestRequest {
   /** @internal */
   private _customParamParsers: Record<string, (raw: string) => unknown> = {
@@ -834,3 +813,24 @@ export class TestSession extends SecureSessionHash {
 }
 
 Object.defineProperty(TestSession, "name", { value: "ActionController::TestSession" });
+
+export interface TestCase extends Behavior, TemplateAssertions, Assertions {}
+
+export class TestCase extends ActiveSupportTestCase {
+  static executorAroundEachRequest: boolean | null | undefined = null;
+}
+
+export declare namespace TestCase {
+  /** @internal */
+  let _controllerClass: ControllerClass | null | undefined;
+  let _isControllerClass: boolean;
+  const tests: BehaviorClassMethods["tests"];
+  let controllerClass: ControllerClass | null;
+  const determineDefaultControllerClass: BehaviorClassMethods["determineDefaultControllerClass"];
+  const determineConstantFromTestName: BehaviorClass["determineConstantFromTestName"];
+  let withRouting: typeof RoutingAssertionsClassMethods.withRouting;
+}
+
+ActionController.TestCase = TestCase;
+
+include(TestCase, Behavior);

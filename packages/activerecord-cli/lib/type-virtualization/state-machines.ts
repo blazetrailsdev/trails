@@ -201,7 +201,7 @@ export function inheritedStateMachines(
     const includedCalls = declaredBy(key)?.includedCalls ?? [];
     const own = {
       ...(includedCalls.length > 0 && { includedCalls }),
-      ...((flagged.has(key) || list?.constants) && {
+      ...((flagged.has(key) || list) && {
         skipTimeZoneConversionForAttributes: flagged.has(key) ? dynamicSkippedAttributes() : list,
       }),
     };

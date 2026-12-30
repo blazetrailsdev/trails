@@ -24,7 +24,7 @@ import {
   unresolvedReceipts,
   type IndexStory,
 } from "./stale-story-references.js";
-import { resolveTasksDir } from "./tasks/cli.js";
+import { resolveTasksDir } from "./tasks/resolve-tasks-dir.js";
 import parityConfig from "../parity.config.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -278,8 +278,8 @@ describe("stale story references", () => {
 
   beforeAll(async () => {
     try {
-      treeStories = await scan("loadStories over the tasks checkout", () =>
-        loadStories(resolveTasksDir(REPO_ROOT)),
+      treeStories = await scan("loadStories over the tasks checkout", async () =>
+        loadStories(await resolveTasksDir(REPO_ROOT)),
       );
       treeRefs = await scan("scanStoryReferences over the trails tree", () =>
         scanStoryReferences(REPO_ROOT),
@@ -489,5 +489,35 @@ describe("citations the base already holds", () => {
     expect(describeStale(ref, [{ id: SLUG, status: "done" }])).toBe(
       `x.ts:1 cites ${SLUG}, which is done`,
     );
+  });
+});
+
+describe("resolveTasksDir", () => {
+  let cwd: string;
+
+  beforeEach(async () => {
+    cwd = await mkdtemp(path.join(tmpdir(), "tasks-dir-"));
+    await mkdir(path.join(cwd, "tasks"));
+  });
+
+  afterEach(() => rm(cwd, { recursive: true, force: true }));
+
+  it("prefers $TASKS_DIR, then $RFCS_DIR, over the cwd's checkout", async () => {
+    await writeFile(path.join(cwd, "tasks", ".git"), "gitdir: elsewhere\n");
+    expect(await resolveTasksDir(cwd, { TASKS_DIR: "/a", RFCS_DIR: "/b" })).toBe("/a");
+    expect(await resolveTasksDir(cwd, { TASKS_DIR: " ", RFCS_DIR: "/b" })).toBe("/b");
+  });
+
+  it("uses <cwd>/tasks only when it has a .git entry, else the canonical clone", async () => {
+    expect(await resolveTasksDir(cwd, { HOME: "/home/x" })).toBe(
+      "/home/x/github/blazetrailsdev/tasks",
+    );
+    await writeFile(path.join(cwd, "tasks", ".git"), "gitdir: elsewhere\n");
+    expect(await resolveTasksDir(cwd, { HOME: "/home/x" })).toBe(path.join(cwd, "tasks"));
+  });
+
+  it("throws rather than guess a root path when $HOME is missing", async () => {
+    await expect(resolveTasksDir(cwd, {})).rejects.toThrow("set $TASKS_DIR or $HOME");
+    await expect(resolveTasksDir(cwd, { HOME: "" })).rejects.toThrow("set $TASKS_DIR or $HOME");
   });
 });
