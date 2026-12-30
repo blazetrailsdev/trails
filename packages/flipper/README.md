@@ -47,6 +47,25 @@ trails db:migrate
 `--table-prefix=cross_app_` to either generator. Both generators also need
 `@blazetrails/trailties` and `@blazetrails/thor`.
 
+## Caching reads
+
+`ActiveSupportCacheStore` keeps the wrapped adapter's reads in any
+`ActiveSupport` cache store. Install `@blazetrails/activesupport` with it:
+
+```ts
+import { MemoryStore } from "@blazetrails/activesupport";
+import { ActiveRecord } from "@blazetrails/flipper/adapters/active-record";
+import { ActiveSupportCacheStore } from "@blazetrails/flipper/adapters/active-support-cache-store";
+
+const cache = new MemoryStore();
+Flipper.configure((config) => {
+  config.adapter(() => new ActiveSupportCacheStore(new ActiveRecord(), cache, 300));
+});
+```
+
+A Ruby app and a trails app cannot read each other's cached values, so give each its
+own `prefix`.
+
 ## Testing an adapter
 
 An adapter you write can run the same tests as the built-in ones. They need
@@ -82,7 +101,7 @@ the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
-`Failsafe`, `DualWrite`, `OperationLogger` and `Sync` adapters, the JSON export, `Feature`, `DSL`,
+`Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, `Feature`, `DSL`,
 `Configuration`, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:active-record` and `flipper:update`

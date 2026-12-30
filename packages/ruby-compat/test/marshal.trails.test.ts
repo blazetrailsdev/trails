@@ -233,8 +233,8 @@ describe("Marshal.dump", () => {
     expect(() => Marshal.dump(() => {})).toThrow(
       new TypeError("no _dump_data is defined for class Proc"),
     );
-    expect(() => Marshal.dump([new Set()])).toThrow(
-      new TypeError("no _dump_data is defined for class Set"),
+    expect(() => Marshal.dump([new WeakSet()])).toThrow(
+      new TypeError("no _dump_data is defined for class WeakSet"),
     );
     class Tagged {
       [Symbol.toStringTag] = "Tagged";
@@ -644,5 +644,14 @@ describe("Marshal.load", () => {
     for (const data of ["\x04\bC:\x08Ary{\x00", "\x04\bC:\x08Aryi\x06", "\x04\bC:\x08Aryf\x061"]) {
       expect(() => Marshal.load(data)).toThrow(new ArgumentError("dump format error (user class)"));
     }
+  });
+
+  it("dumps a JS Set as a Ruby Set", () => {
+    const set = new Set(["a", "b"]);
+    expect(Marshal.dump(set)).toEqual(Marshal.dump(new RbSet(["a", "b"])));
+    const [first, second] = Marshal.load(Marshal.dump([set, set])) as RbSet<string>[];
+    expect(first).toBeInstanceOf(RbSet);
+    expect([...first]).toEqual(["a", "b"]);
+    expect(second).toBe(first);
   });
 });
