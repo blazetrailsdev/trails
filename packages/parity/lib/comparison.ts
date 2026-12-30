@@ -240,15 +240,8 @@ function rubyCommand(script: string, pkg: string | null, closure: readonly strin
 /** The per-package cache entries each Ruby extractor of a run reads, by script. */
 export async function extractionCaches(): Promise<Record<string, Record<string, string>>> {
   return {
-    "api-compare/extract-ruby-api.rb": await extractionCacheEnv("rails-api", {
-      dirs: libPathsFromConfig(parityConfig, ROOT_DIR),
-      entryFiles: libEntryFilesManifest(),
-      extraPaths: libExtraPathsManifest(),
-    }),
-    "test-compare/extract-ruby-tests.rb": await extractionCacheEnv("rails-tests", {
-      dirs: testPathsManifest(),
-      extraPaths: testExtraPathsManifest(),
-    }),
+    "api-compare/extract-ruby-api.rb": await extractionCacheEnv("rails-api"),
+    "test-compare/extract-ruby-tests.rb": await extractionCacheEnv("rails-tests"),
   };
 }
 

@@ -3453,7 +3453,7 @@ def run
 
   package_dirs.each do |pkg_name, pkg_dir|
     if (cached = EXTRACTION_CACHE.read(pkg_name))
-      record_package(manifest, pkg_name, cached)
+      manifest[:packages][pkg_name] = cached
       next
     end
 
@@ -3505,42 +3505,38 @@ def run
       f[:testCases].each { |tc| tc[:description] = renames.fetch(tc[:description], tc[:description]) }
     end
 
-    record_package(manifest, pkg_name, EXTRACTION_CACHE.write(pkg_name, {
+    manifest[:packages][pkg_name] = EXTRACTION_CACHE.write(pkg_name, {
       files: extractor.test_files,
       totalTests: extractor.test_files.sum { |f| f[:testCount] },
       unexpandedLoops: extractor.unexpanded_loops.uniq.sort,
-    }))
+    })
+  end
+
+  manifest[:packages].each do |pkg_name, package|
+    gated = package[:files].sum { |f| f[:testCases].count { |t| t[:gate] } }
+    suffix = gated.positive? ? " (#{gated} adapter/feature-gated)" : ""
+    puts "  #{pkg_name}: #{package[:files].length} files, #{package[:totalTests]} tests#{suffix}"
+
+    generated = package[:files].sum { |f| f[:testCases].count { |t| t[:style] == "define_method" } }
+    puts "  #{pkg_name}: #{generated} tests from define_method loops" if generated.positive?
+    listed = UNEXPANDED_LOOP_REASONS.fetch(pkg_name, {})
+    unlisted = package.delete(:unexpandedLoops).reject { |loc| listed.key?(loc) }
+    puts "  #{pkg_name}: #{listed.length} define_method loops listed as not expandable" if listed.any?
+    unless unlisted.empty?
+      puts "  #{pkg_name}: #{unlisted.length} define_method loops not statically expandable:"
+      unlisted.each { |loc| puts "    #{loc}" }
+    end
   end
 
   # Print summary
-  total = manifest[:packages].values.sum { |p| p["totalTests"] }
-  files = manifest[:packages].values.sum { |p| p["files"].length }
-  gated = manifest[:packages].values.sum { |p| p["files"].sum { |f| f["testCases"].count { |t| t["gate"] } } }
+  total = manifest[:packages].values.sum { |p| p[:totalTests] }
+  files = manifest[:packages].values.sum { |p| p[:files].length }
+  gated = manifest[:packages].values.sum { |p| p[:files].sum { |f| f[:testCases].count { |t| t[:gate] } } }
   puts "\nTotal: #{total} tests across #{files} files (#{gated} adapter/feature-gated)"
 
   output_path = File.join(OUTPUT_DIR, "rails-tests.json")
   File.write(output_path, JSON.pretty_generate(manifest))
   puts "Written to #{output_path}"
-end
-
-def record_package(manifest, pkg_name, package)
-  unexpanded_loops = package.delete("unexpandedLoops")
-  manifest[:packages][pkg_name] = package
-  test_cases = package["files"].flat_map { |f| f["testCases"] }
-
-  gated = test_cases.count { |t| t["gate"] }
-  suffix = gated.positive? ? " (#{gated} adapter/feature-gated)" : ""
-  puts "  #{pkg_name}: #{package["files"].length} files, #{package["totalTests"]} tests#{suffix}"
-
-  generated = test_cases.count { |t| t["style"] == "define_method" }
-  puts "  #{pkg_name}: #{generated} tests from define_method loops" if generated.positive?
-  listed = UNEXPANDED_LOOP_REASONS.fetch(pkg_name, {})
-  unlisted = unexpanded_loops.reject { |loc| listed.key?(loc) }
-  puts "  #{pkg_name}: #{listed.length} define_method loops listed as not expandable" if listed.any?
-  unless unlisted.empty?
-    puts "  #{pkg_name}: #{unlisted.length} define_method loops not statically expandable:"
-    unlisted.each { |loc| puts "    #{loc}" }
-  end
 end
 
 run if __FILE__ == $PROGRAM_NAME

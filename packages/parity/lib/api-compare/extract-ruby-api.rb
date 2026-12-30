@@ -65,7 +65,7 @@ def ruby_api_inputs
       )
     end
   end
-  inputs << File.expand_path("../vendored-sources.ts", __dir__) << __FILE__
+  inputs << File.expand_path("../vendored-sources.ts", __dir__) << File.expand_path("../extraction-cache.rb", __dir__) << __FILE__
 end
 
 # The package `parity.config.ts` files among `ruby_api_inputs`, relative to the
@@ -6484,11 +6484,11 @@ def run
 
   # Print summary
   manifest[:packages].each do |pkg, data|
-    class_count = data["classes"].length
-    module_count = data["modules"].length
-    all_methods = data["classes"].values.flat_map { |c| c["instanceMethods"] + c["classMethods"] } +
-                  data["modules"].values.flat_map { |m| m["instanceMethods"] + m["classMethods"] }
-    internal_count = all_methods.count { |m| m["internal"] }
+    class_count = data[:classes].length
+    module_count = data[:modules].length
+    all_methods = data[:classes].values.flat_map { |c| c[:instanceMethods] + c[:classMethods] } +
+                  data[:modules].values.flat_map { |m| m[:instanceMethods] + m[:classMethods] }
+    internal_count = all_methods.count { |m| m[:internal] }
     public_count = all_methods.length - internal_count
     puts "  #{pkg}: #{class_count} classes, #{module_count} modules, " \
          "#{public_count} public methods (#{internal_count} internal)"
@@ -6499,35 +6499,30 @@ def run
   puts "\nWritten to #{output_path}"
 end
 
-LINKED_FACTS = %w[hookMixins loadHookTargets superclassGuards].freeze
-
 def link_packages!(packages)
   # An `on_load` hook's include lands on classes in whichever package runs the
   # hook, so it is resolved once every package has been extracted.
-  hook_mixins = packages.values.flat_map { |data| data["hookMixins"] }
+  hook_mixins = packages.values.flat_map { |data| data.delete(:hookMixins) }
   packages.each_value do |data|
-    data["loadHookTargets"].each do |hook, fqns|
-      fqns.each do |fqn|
-        info = data["classes"][fqn] || data["modules"][fqn]
+    data.delete(:loadHookTargets).each do |hook, fqns|
+      fqns.map(&:to_sym).each do |fqn|
+        info = data[:classes][fqn] || data[:modules][fqn]
         next unless info
-        hook_mixins.select { |m| m["hook"] == hook }.each do |m|
-          (info["bootMixins"] ||= []) << m["statement"] unless info["bootMixins"]&.include?(m["statement"])
+        hook_mixins.select { |m| m[:hook] == hook.to_s }.each do |m|
+          (info[:bootMixins] ||= []) << m[:statement] unless info[:bootMixins]&.include?(m[:statement])
         end
       end
     end
   end
-
   resolve_superclass_guards!(packages.values)
-  packages.each_value { |data| LINKED_FACTS.each { |fact| data.delete(fact) } }
 end
 
 def resolve_superclass_guards!(packages)
-  all = packages.flat_map { |data| [data["modules"], data["classes"]] }.reduce({}, :merge)
-  extractor = ApiExtractor.new
+  all = packages.flat_map { |data| [data[:modules], data[:classes]] }.reduce({}, :merge).transform_keys(&:to_s)
   packages.each do |data|
-    data["superclassGuards"].each do |fqn, guard|
-      next if extractor.send(:lookup_ancestor, guard["defined"], guard["scope"], all)
-      data["classes"][fqn]["superclass"] = guard["else"]
+    data.delete(:superclassGuards).each do |fqn, guard|
+      next if ApiExtractor.new.send(:lookup_ancestor, guard[:defined], guard[:scope], all)
+      data[:classes][fqn][:superclass] = guard[:else]
     end
   end
 end

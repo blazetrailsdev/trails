@@ -4787,7 +4787,7 @@ export function depPackageOf(ts: ApiManifest, depKey: string): PackageInfo | und
   return ts.packages[depKey] ?? ts.depPackages?.[depKey];
 }
 
-/** What one package's members record under their names, for itself and each dependent. */
+/** What one package's members record under their names, for itself and each dependent (RFC 0126). */
 export interface MemberNames {
   params: Map<string, ParamInfo[][]>;
   /** The calls of every body of a name, by {@link tsBodyName}, and those its bodies negate, unmarked. */
@@ -5407,11 +5407,6 @@ function compareUnder(
         byKey.set(`${owner}#${m.name}`, m.inlinedFrom);
         tsInlinedMethodTagsByFile.set(file, byKey);
       }
-      // A relative path is not unique across packages — activemodel and
-      // activerecord both port attribute_methods.rb to attribute-methods.ts —
-      // so the file-keyed BODY maps below take this package's members only, or
-      // a dep's same-named body joins the union the call gates compare against.
-      // The by-NAME pools stay dep-wide (RFC 0126).
       if (m.callSeq !== undefined) {
         const byName = tsCallSeqByFileName.get(file) ?? new Map<string, string[][]>();
         byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.callSeq]);

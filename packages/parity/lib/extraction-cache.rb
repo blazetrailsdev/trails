@@ -26,7 +26,7 @@ class ExtractionCache
     body = JSON.generate({ ruby: RUBY_VERSION, refs: @refs, value: value })
     file = @entries[package]
     publish(file, body) if file
-    JSON.parse(body)["value"]
+    JSON.parse(body, symbolize_names: true)[:value]
   end
 
   private
@@ -37,13 +37,19 @@ class ExtractionCache
   end
 
   def entry_value(file)
-    entry = JSON.parse(File.read(file, encoding: "UTF-8"))
-    return unless entry["ruby"] == RUBY_VERSION
-    return unless entry["refs"].all? { |source, ref| locked_ref(source) == ref }
+    entry = JSON.parse(File.read(file, encoding: "UTF-8"), symbolize_names: true)
+    return unless entry.is_a?(Hash) && entry[:ruby] == RUBY_VERSION
+    return unless entry[:refs].all? { |source, ref| locked_ref(source.to_s) == ref }
 
-    File.utime(nil, nil, file)
-    entry["value"]
+    touch(file)
+    entry[:value]
   rescue JSON::ParserError, SystemCallError
+    nil
+  end
+
+  def touch(file)
+    File.utime(nil, nil, file)
+  rescue SystemCallError
     nil
   end
 

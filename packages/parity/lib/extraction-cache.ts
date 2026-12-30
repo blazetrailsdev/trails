@@ -1,19 +1,44 @@
 /**
  * The keys of the Ruby extractions' shared cache: one entry per compared package,
  * in the directory `shared-cache.ts` resolves. `extraction-cache.rb` reads and
- * writes the entries. An entry records what only its extraction knows it read, the
+ * writes the entries, never one that names a path of its own checkout: an extraction
+ * is given no path outside it. An entry records what only its extraction knows it read, the
  * Ruby version and other sources' pins, and is served while those still hold.
  */
-import { readFile } from "fs/promises";
+import { readFile, utimes } from "fs/promises";
 import * as path from "path";
-import { ROOT_DIR } from "./root.js";
+import { libPathsFromConfig } from "./config.js";
+import { ROOT_DIR, parityConfig } from "./root.js";
 import { entryPath, hashParts, sharedCacheDir } from "./shared-cache.js";
-import { VENDOR_DIR } from "./vendored.js";
+import {
+  VENDOR_DIR,
+  libEntryFilesManifest,
+  libExtraPathsManifest,
+  testExtraPathsManifest,
+  testPathsManifest,
+} from "./vendored.js";
+
+export const description = "keep this checkout's Ruby extraction entries from the next cache prune";
 
 const EXTRACTIONS = {
-  "rails-api": { script: "api-compare/extract-ruby-api.rb", force: "API_COMPARE_FORCE" },
-  "rails-tests": { script: "test-compare/extract-ruby-tests.rb", force: "TEST_COMPARE_FORCE" },
-} as const;
+  "rails-api": {
+    script: "api-compare/extract-ruby-api.rb",
+    force: "API_COMPARE_FORCE",
+    paths: (): ExtractionPaths => ({
+      dirs: libPathsFromConfig(parityConfig, ROOT_DIR),
+      entryFiles: libEntryFilesManifest(),
+      extraPaths: libExtraPathsManifest(),
+    }),
+  },
+  "rails-tests": {
+    script: "test-compare/extract-ruby-tests.rb",
+    force: "TEST_COMPARE_FORCE",
+    paths: (): ExtractionPaths => ({
+      dirs: testPathsManifest(),
+      extraPaths: testExtraPathsManifest(),
+    }),
+  },
+};
 
 /** The paths `parity.config.ts` gives each package's extraction. */
 export interface ExtractionPaths {
@@ -64,9 +89,8 @@ export function extractionEntries(
  */
 export async function extractionCacheEnv(
   extraction: keyof typeof EXTRACTIONS,
-  paths: ExtractionPaths,
 ): Promise<Record<string, string>> {
-  const { script, force } = EXTRACTIONS[extraction];
+  const { script, force, paths } = EXTRACTIONS[extraction];
   if (process.env[force] === "1") return {};
   const dir = await sharedCacheDir(ROOT_DIR, process.env.PARITY_CACHE_DIR);
   const lock = await readFile(path.join(VENDOR_DIR, "sources.lock.json"), "utf8").catch(() => null);
@@ -74,7 +98,9 @@ export async function extractionCacheEnv(
   const extractor = await Promise.all(
     [script, "extraction-cache.rb"].map((f) => readFile(path.join(import.meta.dirname, f), "utf8")),
   );
-  const entries = Object.entries(extractionEntries(extraction, paths, extractor, JSON.parse(lock)));
+  const entries = Object.entries(
+    extractionEntries(extraction, paths(), extractor, JSON.parse(lock)),
+  );
   return {
     EXTRACTION_CACHE_JSON: JSON.stringify({
       root: ROOT_DIR,
@@ -83,4 +109,14 @@ export async function extractionCacheEnv(
       ),
     }),
   };
+}
+
+/** Marks each entry this checkout reads as just read, so that a prune by age keeps it. */
+export async function main(): Promise<void> {
+  for (const extraction of ["rails-api", "rails-tests"] as const) {
+    const { EXTRACTION_CACHE_JSON: json = '{"entries":{}}' } = await extractionCacheEnv(extraction);
+    const { entries } = JSON.parse(json) as { entries: Record<string, string> };
+    const now = new Date();
+    await Promise.all(Object.values(entries).map((file) => utimes(file, now, now).catch(() => {})));
+  }
 }

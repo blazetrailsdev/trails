@@ -2831,33 +2831,21 @@ describe("suppressTaggedCalls", () => {
 });
 
 describe("memberNamesOf", () => {
-  const member = (name: string, over: Partial<MethodInfo>): MethodInfo =>
-    ({ name, visibility: "public", params: [], ...over }) as MethodInfo;
-  const named = (name: string): ParamInfo => ({ name, kind: "required" });
-  const info = {
-    classes: {
-      A: {
-        instanceMethods: [member("save", { params: [named("a")], calls: ["run", "!includes"] })],
-        classMethods: [member("save", { params: [named("b")], aliasParams: [named("c")] })],
-      },
-    },
-    modules: {
-      M: { instanceMethods: [member("save", { calls: ["walk"] })], classMethods: [] },
-    },
-    fileFunctions: {
-      "a.ts": [
-        member("save", { file: "test-helpers/a.ts", params: [named("d")], calls: ["help"] }),
-        member("hidden", { calls: ["run"] }),
-      ],
-    },
-  } as unknown as PackageInfo;
-
   it("unions the signatures and calls of a package's members under each name", () => {
+    const save = (params: string[], over: object) => ({ name: "save", params, ...over });
+    const info = {
+      classes: {
+        A: { instanceMethods: [save(["a"], { calls: ["run", "!hide"] })], classMethods: [] },
+      },
+      modules: { M: { instanceMethods: [], classMethods: [save(["b"], { aliasParams: ["c"] })] } },
+      fileFunctions: {
+        "a.ts": [save(["d"], { file: "test-helpers/a.ts", calls: ["help"] }), { name: "hidden" }],
+      },
+    } as unknown as PackageInfo;
     const names = memberNamesOf(info, (m) => m.name !== "hidden");
-    expect(names.params.get("save")).toEqual([[named("a")], [named("b")], [named("c")], []]);
-    expect([...names.calls.get("save")!].sort()).toEqual(["help", "run", "walk"]);
-    expect([...names.negatedCalls.get("save")!]).toEqual(["includes"]);
-    expect(names.calls.has("hidden")).toBe(false);
+    expect([...names.params]).toEqual([["save", [["a"], ["b"], ["c"]]]]);
+    expect([...names.calls]).toEqual([["save", new Set(["run", "help"])]]);
+    expect([...names.negatedCalls]).toEqual([["save", new Set(["hide"])]]);
   });
 });
 

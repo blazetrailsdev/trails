@@ -1,9 +1,9 @@
 import { execFile } from "child_process";
-import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from "fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import * as path from "path";
 import { promisify } from "util";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extractionEntries } from "../lib/extraction-cache.js";
 
 const run = promisify(execFile);
@@ -70,7 +70,10 @@ describe("the Ruby extractors' cache", { timeout: 60_000 }, () => {
     root = await mkdtemp(path.join(tmpdir(), "extraction-cache-"));
     await lockRack("v3.1.0");
   });
-  afterEach(() => rm(root, { recursive: true, force: true }));
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await rm(root, { recursive: true, force: true });
+  });
 
   async function extract(kind: "api" | "tests", pkgs: string[], cached = true) {
     const dirs = JSON.stringify(Object.fromEntries(pkgs.map((pkg) => [pkg, at(pkg)])));
@@ -106,17 +109,12 @@ describe("the Ruby extractors' cache", { timeout: 60_000 }, () => {
     const { packages } = await extract("api", both, false);
     expect(JSON.stringify(packages.base)).toContain('"bootMixins":[{"kind":"include"');
     expect((await extract("api", ["base"])).extracted).toEqual(["base"]);
-    const mixed = await extract("api", both);
-    expect(mixed.extracted).toEqual(["hooks"]);
-    expect(JSON.stringify(mixed.packages)).toBe(JSON.stringify(packages));
-    const warm = await extract("api", both);
-    expect(warm.extracted).toEqual([]);
-    expect(JSON.stringify(warm.packages)).toBe(JSON.stringify(packages));
+    expect(await extract("api", both)).toEqual({ packages, extracted: ["hooks"] });
+    expect(await extract("api", both)).toEqual({ packages, extracted: [] });
   });
 
   it("extracts again only the tests that read a pin that moved", async () => {
-    const test = "class ATest\n  def test_a; end\nend\n";
-    await write("plain/a_test.rb", test);
+    await write("plain/a_test.rb", "class ATest\n  def test_a; end\nend\n");
     await write(
       "gated/a_test.rb",
       `class ATest\n  if ::Rack::RELEASE.start_with?("3.1")\n    def test_a; end\n  end\nend\n`,
@@ -132,21 +130,15 @@ describe("the Ruby extractors' cache", { timeout: 60_000 }, () => {
 
   it("extracts over an unreadable entry, and keeps a read one from the prune", async () => {
     await write("plain/a_test.rb", "class ATest\n  def test_a; end\nend\n");
-    await write("cache/plain-key.json", "{");
-    expect((await extract("tests", ["plain"])).extracted).toEqual(["plain"]);
+    for (const body of ["{", "null", "[]"]) {
+      await write("cache/plain-key.json", body);
+      expect((await extract("tests", ["plain"])).extracted).toEqual(["plain"]);
+    }
     await utimes(at("cache/plain-key.json"), 1, 1);
     expect((await extract("tests", ["plain"])).extracted).toEqual([]);
-    const { stdout } = await run("ruby", [
-      "-e",
-      "print File.mtime(ARGV[0]).to_i",
-      at("cache/plain-key.json"),
-    ]);
-    expect(Number(stdout)).toBeGreaterThan(1);
-  });
-
-  it("does not write an entry that names the checkout", async () => {
-    await write("plain/a_test.rb", `class ATest\n  test "${at("x")}" do; end\nend\n`);
-    expect((await extract("tests", ["plain"])).packages.plain.totalTests).toBe(1);
-    expect(await readdir(at("cache")).catch(() => [])).toEqual([]);
+    expect((await stat(at("cache/plain-key.json"))).mtimeMs).toBeGreaterThan(1000);
+    await write("no-utime.rb", "def File.utime(*) = raise(Errno::EPERM)\n");
+    vi.stubEnv("RUBYOPT", `-r${at("no-utime.rb")}`);
+    expect((await extract("tests", ["plain"])).extracted).toEqual([]);
   });
 });

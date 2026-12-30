@@ -83,14 +83,15 @@ const RAILS_INPUTS = [
   join(DIR, "../vendored-sources.ts"),
   join(ROOT, "parity.config.ts"),
   ...packageParityConfigFiles(ROOT),
+  join(DIR, "../extraction-cache.rb"),
   join(DIR, "extract-ruby-api.rb"),
 ];
 
 /**
  * True when `output/rails-api.json` is already newer than every input the
  * Ruby extractor's mtime gate watches — i.e. this same worktree is warm and
- * Ruby would no-op. We check it before running Ruby so the common warm path
- * stays a few stats, not a multi-MB read+rewrite that bumps mtime.
+ * Ruby would no-op. We check it before touching the shared cache so the common
+ * warm path stays a few stats, not a multi-MB read+rewrite that bumps mtime.
  */
 export async function railsOutputFresh(
   railsOut: string,

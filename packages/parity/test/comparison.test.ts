@@ -26,6 +26,7 @@ const NOT_IN_COMMAND: Record<string, string> = {
     ...["pnpm install", "pnpm build", "pnpm vendor:fetch", "ruby 'print RUBY_DESCRIPTION'"],
     ...["Ruby extraction inputs", "Fetch origin/main and the merge base"],
     ...["Prune parity shared cache", "Stage parity outputs", "Parity stats", "parity-stats.ts"],
+    "node packages/parity/bin/parity.js extraction-cache:touch",
   ),
   ...because(
     "regenerates a file of a trails package from its vendored Ruby",

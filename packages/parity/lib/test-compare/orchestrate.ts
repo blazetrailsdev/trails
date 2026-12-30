@@ -24,10 +24,11 @@
  * `API_COMPARE_FORCE`: it overrides `--cached`, drops fetch's offline
  * fast-path, and bypasses the shared Rails-manifest cache.
  *
- * The Ruby extract is the dominant cost of a full run, and every worktree extracts
- * the same vendored sources, so each package's goes through the content-keyed
- * cross-worktree cache api-compare uses (`extraction-cache.ts`): the first worktree
- * to extract a package at a given pin pays for all of them.
+ * The Ruby extract is the dominant cost of a full run (~25s of ~31s), and every
+ * worktree extracts the same vendored Rails, so it goes through the same
+ * content-keyed cross-worktree cache api-compare uses
+ * (`packages/parity/lib/extraction-cache.ts`): the first worktree to extract a
+ * given `vendor/` + extractor pays for all of them.
  */
 import { execFile } from "node:child_process";
 import { access, readFile, stat } from "node:fs/promises";
@@ -73,10 +74,7 @@ async function runRubyExtract(): Promise<void> {
       TEST_EXTRA_PATHS_JSON: JSON.stringify(testExtraPathsManifest()),
       TEST_COMPARE_OUTPUT_DIR: OUTPUT_DIR,
       LOCKFILE_PATH: join(ROOT, "vendor/sources.lock.json"),
-      ...(await extractionCacheEnv("rails-tests", {
-        dirs: testPathsManifest(),
-        extraPaths: testExtraPathsManifest(),
-      })),
+      ...(await extractionCacheEnv("rails-tests")),
     },
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -87,19 +85,20 @@ async function runRubyExtract(): Promise<void> {
 /**
  * The test-compare analogue of api-compare's `RAILS_INPUTS`: the lockfile
  * (re-fetch), sources.ts and parity.config.ts (registry edits, whence `testPathsManifest()`), and
- * the extractor script (output-shape changes).
+ * the extractor script and its cache (output-shape changes).
  */
 const RAILS_INPUTS = [
   ...vendoredSourceFiles(parityConfig, ROOT),
   join(ROOT, "parity.config.ts"),
   join(DIR, "../vendored-sources.ts"),
+  join(DIR, "../extraction-cache.rb"),
   join(DIR, "extract-ruby-tests.rb"),
 ];
 
 /**
  * True when `output/rails-tests.json` is already newer than every input and holds
  * every package: this worktree is warm, so re-running Ruby would reproduce it byte
- * for byte. Checked before Ruby starts so the common warm path never pays a
+ * for byte. Checked before the shared cache so the common warm path never pays a
  * multi-MB rewrite. Unlike api-compare's extractor the Ruby side has no
  * mtime gate of its own, so this is the only thing standing between a warm run
  * and the ~25s subprocess.
