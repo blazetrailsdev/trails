@@ -160,7 +160,7 @@ const UNSCOPED_GATES: Readonly<Record<string, string>> = {
 
 const LINT_COUNTS = "parity:lint:counts";
 
-/** The count gates CI runs in its Preflight and lint jobs, each against the merge base. */
+/** The count gates CI runs in its Preflight and lint jobs. */
 const COUNT_GATES: readonly string[] = [
   "parity:api:sends",
   ...(isTrails(ROOT_DIR) ? ["parity:types:casts"] : []),
@@ -182,7 +182,7 @@ export interface Step {
 export interface Schedule {
   /** The steps of each unit a gate of its own failed last time. They run before every other, in the pool. */
   again: Step[][];
-  /** The steps that run in turn before any unit. */
+  /** The steps that run in turn before `units`. */
   first: Step[];
   /** Each other unit's own steps, in order, then the count gates and the `ruby-compat` checks. The lists run in the pool. */
   units: Step[][];

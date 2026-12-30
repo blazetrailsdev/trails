@@ -100,6 +100,10 @@ describe("readSources", () => {
     const edited = await FactsStore.open(cache);
     expect((await read(edited)).facts).toEqual((await read()).facts);
     expect(edited.parsed).toBe(1);
+    const [entry] = await fs.readdir(path.join(cache, "dead-ports"));
+    await fs.writeFile(path.join(cache, "dead-ports", entry), "{");
+    const damaged = await FactsStore.open(cache);
+    expect((await read(damaged)).facts).toEqual((await read()).facts);
   });
 });
 

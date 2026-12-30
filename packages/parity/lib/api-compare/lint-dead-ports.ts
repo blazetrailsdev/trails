@@ -368,8 +368,8 @@ export class FactsStore {
       dir: path.join(cacheDir, "dead-ports"),
       key: hashParts([source, ts.version]),
     };
-    const body = await readShared(cache.dir, "facts", cache.key);
-    return new FactsStore(cache, body === null ? {} : JSON.parse(body));
+    const held = readShared(cache.dir, "facts", cache.key).then((body) => JSON.parse(body ?? "{}"));
+    return new FactsStore(cache, await held.catch(() => ({})));
   }
 
   of(file: string): Promise<FileFacts> {

@@ -300,8 +300,8 @@ export interface GateStatus {
 
 /**
  * Runs `gates`, at most `jobs` at once, each once every gate it is `after` has
- * passed. The `inProcess` gates, which share a process, count as one. `ended` is
- * called in listed order, as soon as the ones before it have ended.
+ * passed, the `inProcess` ones one at a time. `ended` is called in listed order, as soon
+ * as the ones before it have ended.
  */
 export async function schedule(
   gates: readonly Gate[],
@@ -312,13 +312,8 @@ export async function schedule(
   const statuses = new Map<string, GateStatus>();
   const pending = new Set(gates);
   const running = new Map<string, Promise<void>>();
-  const small = new Set(gates.filter((g) => g.inProcess).map((g) => g.id));
-  const hasRoom = (gate: Gate): boolean => {
-    const ids = [...running.keys()];
-    const own = ids.filter((id) => !small.has(id)).length;
-    const shares = own < ids.length;
-    return (gate.inProcess && shares) || own + Number(shares) < jobs;
-  };
+  const hasRoom = (gate: Gate): boolean =>
+    running.size < jobs && !(gate.inProcess && gates.some((g) => g.inProcess && running.has(g.id)));
   let printed = 0;
   while (printed < gates.length) {
     for (const gate of pending) {

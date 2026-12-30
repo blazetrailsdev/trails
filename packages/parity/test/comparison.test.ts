@@ -227,16 +227,15 @@ describe("schedule", () => {
     expect(ended).toEqual(["a 1", "b 0", "c a", "d c", "e 0"]);
   });
 
-  it("counts the gates that share a process as one", async () => {
+  it("runs the gates that share a process one at a time", async () => {
     const small = ["s1", "s2", "s3"].map((id) => gate(id, "", "", { inProcess: true }));
-    let [running, peak] = [0, 0];
+    let running = 0;
     const run = async () => {
-      peak = Math.max(peak, ++running);
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      return --running && 0;
+      running++;
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      return --running;
     };
-    await schedule([...small, gate("a", "", ""), gate("b", "", "")], 2, run, async () => {});
-    expect(peak).toBe(small.length + 1);
+    await schedule(small, 4, run, async (_, { code }) => expect(code).toBe(0));
   });
 });
 
