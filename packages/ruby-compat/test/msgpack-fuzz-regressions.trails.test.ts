@@ -6,7 +6,7 @@ import { Hash } from "../lib/hash.js";
 import { IPAddr } from "../lib/ipaddr.js";
 import { NoMethodError } from "../lib/no-method-error.js";
 import { rbDbl2num, rbNumZeroP, rbPlus, toF } from "../lib/numeric.js";
-import { rbMethodCheck, rbModName } from "../lib/object.js";
+import { rbInspect, rbMethodCheck, rbModName } from "../lib/object.js";
 import { Pathname } from "../lib/pathname.js";
 import { Range } from "../lib/range.js";
 import { Rational, rational } from "../lib/rational.js";
@@ -14,6 +14,7 @@ import { rbEql, rbEqual } from "../lib/rb-equal.js";
 import { rbHash } from "../lib/rb-hash.js";
 import { Set as RbSet } from "../lib/set.js";
 import { rbStrDump } from "../lib/string/convert.js";
+import { num2int } from "../lib/string/support.js";
 import { stringSuperclass } from "../lib/string/method-table.js";
 import { constGet } from "../lib/variable.js";
 import { URI } from "../lib/uri/common.js";
@@ -96,6 +97,35 @@ describe("msgpack fuzz regressions", () => {
 
   it("BigDecimal._load refuses a null byte", () => {
     expect(() => BigDecimal._load("18:0.1e1\0")).toThrow("string contains null byte");
+  });
+
+  it("BigDecimal() overflows to Infinity and underflows to 0 past a 64-bit exponent", () => {
+    expect(new BigDecimal("-1e99999999999999999999").toString()).toBe("-Infinity");
+    expect(new BigDecimal("1e-99999999999999999999").toString()).toBe("0.0");
+    expect(new BigDecimal("-1e-99999999999999999999").toString()).toBe("-0.0");
+    expect(new BigDecimal("1e999999999999").toString()).toBe("0.1e1000000000000");
+  });
+
+  it("num2int names an Integer past 2**53 in full", () => {
+    expect(() => num2int(1680150660867018085n)).toThrow(
+      "integer 1680150660867018085 too big to convert to `int'",
+    );
+  });
+
+  it("rbPlus names false as MRI does, and BigDecimal() reads a d exponent", () => {
+    expect(() => rbPlus(false, 1)).toThrow("undefined method '+' for false");
+    expect(new BigDecimal("1.5d3").equals(new BigDecimal("1500"))).toBe(true);
+    expect(() => new BigDecimal("1d")).toThrow('invalid value for BigDecimal(): "1d"');
+  });
+
+  it("Rational() and Complex() read a Complex with a 0.0 imaginary part as nurat_convert and nucomp_convert do", () => {
+    const c = new Complex(1, rbDbl2num(0));
+    expect(rbInspect(rational(2.5, c))).toBe("(5/2)");
+    expect(rbInspect(rational(1, c))).toBe("(1.0+0.0i)");
+    expect(() => rational(c)).toThrow("can't convert 1+0.0i into Rational");
+    expect(rbInspect(complex(1, c))).toBe("(1+1i)");
+    expect(rbInspect(complex(c, 1))).toBe("(1+1i)");
+    expect(rbInspect(complex(c))).toBe("(1+0.0i)");
   });
 
   it("Complex#<=> orders two Complexes on the real axis", () => {

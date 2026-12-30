@@ -146,7 +146,7 @@ export class DataSource {
     }
 
     const validIdentifier = this.tryWithEncoding(
-      stringValue(identifier),
+      identifier,
       this.timezoneIdentifierEncoding(),
       (id) => this.findTimezoneIdentifier(id),
     );
@@ -187,16 +187,17 @@ export class DataSource {
   }
 
   /** @internal */
-  private findTimezoneIdentifier(identifier: string): string | null {
+  private findTimezoneIdentifier(identifier: string | Uint8Array): string | null {
+    identifier = stringValue(identifier);
     const result = rbAryBsearch(this.timezoneIdentifiers(), (i) => i >= identifier);
     return result === identifier ? result : null;
   }
 
   /** @internal */
-  private tryWithEncoding<T>(
-    string: string,
+  private tryWithEncoding<T, S extends string | Uint8Array>(
+    string: S,
     encoding: Encoding,
-    block: (string: string) => T | null,
+    block: (string: S) => T | null,
   ): T | null {
     const result = block(string);
     if (result != null) return result;

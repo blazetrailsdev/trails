@@ -1034,7 +1034,7 @@ function parse(value: string | number | bigint, mx = 0): Parsed | null {
     s = s.slice(1);
   }
   const m = s
-    .match(/^((?:\d(?:_?\d)*)?)(?:(?:\.(\d(?:_?\d)*))?(?:[eE]([+-]?\d(?:_?\d)*))?|_)$/)
+    .match(/^((?:\d(?:_?\d)*)?)(?:(?:\.(\d(?:_?\d)*))?(?:[eEdD]([+-]?\d(?:_?\d)*))?|_)$/)
     ?.map((part: string | undefined) => part?.replaceAll("_", ""));
   if (!m) return null;
   if (m[1] === "" && (m[2] ?? "") === "") return null;
@@ -1046,6 +1046,8 @@ function parse(value: string | number | bigint, mx = 0): Parsed | null {
   const prec = Math.max(maxPrec(intPart.length, fracPart.length), roomof(mx, BASE_FIG));
   if (digits === "") return { sign, digits: "", exp: 0, nonFinite: null, maxPrec: prec };
   const exp = intPart.length - (all.length - stripped.length) + (m[3] ? Number(m[3]) : 0);
+  if (exp >= 2 ** 63) return { sign, digits: "", exp: 0, nonFinite: "Infinity", maxPrec: 1 };
+  if (exp < -(2 ** 63)) return { sign, digits: "", exp: 0, nonFinite: null, maxPrec: prec };
   return { sign, digits, exp, nonFinite: null, maxPrec: prec };
 }
 

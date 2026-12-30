@@ -121,7 +121,7 @@ export function scan(bytes: Uint8Array): Spec[] {
     if ([3, 4, 5, 6, 7, 8, 10, 11, 12, 14, 17, 18, 127].includes(type)) {
       const start = found.length;
       const first = value();
-      if (type === 6 && first.t === "int" && Math.abs(Number(first.v)) > PLAIN_DATE_DAYS) {
+      if (type === 6 && Math.abs(seconds(first)) > PLAIN_DATE_DAYS) {
         note({ t: "date", y: String(PLAIN_DATE_YEARS + 1), m: "1", d: "1" });
       }
       if (type === 7 || type === 8) {
@@ -138,7 +138,9 @@ export function scan(bytes: Uint8Array): Spec[] {
       }
       if (type === 12 && first.t === "pathname") note(DIRECTORY_SET);
       if (type === 18 && first.t === "bool") value();
+
       members({ 4: 1, 10: 1, 11: 2, 127: 2 }[type] ?? 0);
+      if (type === 10 && found.slice(start).some(({ t }) => t === "pathname")) note(DIRECTORY_SET);
       return found[start] ?? NIL;
     }
     if (![-1, 0, 1, 2, 9, 13, 15, 16].includes(type)) {
@@ -150,7 +152,7 @@ export function scan(bytes: Uint8Array): Spec[] {
     if (type === 9 || type === 13 || type === 15 || type === 2 || type === 16) {
       note({ t: "str", enc: "UTF-8", bytes: hex(body) });
     }
-    return type === 15 ? { t: "pathname", v: "" } : NIL;
+    return type === 15 ? note({ t: "pathname", v: "" }) : NIL;
   };
   const value = (): Spec => {
     const head = take(1)[0];
@@ -320,7 +322,7 @@ export const BOUNDARIES: Boundary[] = [
   },
   {
     receipt: "PERMANENT vendor/ruby/v3.3.11/ext/pathname/pathname.c:1262",
-    note: "Set.new reads the directory a Pathname names, which a port reads asynchronously",
+    note: "Set.new and Pathname#zero? read the file a Pathname names, which a port reads asynchronously",
     trigger: (spec) => spec === DIRECTORY_SET,
     nondeterministic: true,
   },

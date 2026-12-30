@@ -9,23 +9,26 @@ import { classpaths, TopLevel } from "./classpath.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { FrozenError } from "./frozen-error.js";
 import { rbCheckToInt } from "./kernel-integer.js";
-import { numericPow, rbFloatTypeP, rbIntegerTypeP } from "./numeric.js";
+import { doCoerce, numericPow, rbFloatTypeP, rbIntegerTypeP } from "./numeric.js";
 import { rbModDefineMethod } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric } from "./numeric-class.js";
 import {
   rbBuiltinClassName,
+  rbCString,
   rbFSend,
   rbInspect,
   rbObjClass,
   rbObjClassname,
   rbObjIvarGet,
   rbObjIvarSet,
+  rbObjRespondTo,
   rtest,
 } from "./object.js";
 import { rbEqual } from "./rb-equal.js";
 import { rbHash } from "./rb-hash.js";
 import { stringInspect } from "./string/inspect.js";
 import { stringValue } from "./string/support.js";
+import { StandardError } from "./standard-error.js";
 import { TypeError } from "./type-error.js";
 
 /** Ruby core `ZeroDivisionError`, what `rb_num_zerodiv`
@@ -531,45 +534,113 @@ export function rational(
   numv: number | bigint | string | Rational | { toR(): Rational },
   denv?: number | bigint | string | Rational | { toR(): Rational },
 ): Rational {
-  if (numv == null || denv === null) throw new TypeError("can't convert nil into Rational");
-  if (isInexactComplex(numv) || isInexactComplex(denv)) {
-    if (denv === undefined) return (numv as { toR(): Rational }).toR();
-    const complex = isInexactComplex(numv)
-      ? numv
-      : (denv as { coerce(other: unknown): [Quo, Quo] }).coerce(nuratConvert(numv, false))[0];
-    const divisor = isInexactComplex(denv) ? denv : nuratConvert(denv, false);
-    return complex.quo(divisor) as Rational;
+  let a1: unknown = numv;
+  let a2: unknown = denv;
+
+  if (a1 == null || a2 === null) throw new TypeError("can't convert nil into Rational");
+
+  const { Complex } = TopLevel;
+  if (Complex !== undefined && a1 instanceof Complex) {
+    if (kExactZeroP(a1.imaginary)) a1 = a1.real;
   }
-  const a1 = nuratConvert(numv, denv === undefined);
-  if (denv === undefined || denv === 1 || denv === 1n) {
-    return a1 instanceof Rational ? a1 : new Rational(a1, 1);
+  if (Complex !== undefined && a2 instanceof Complex) {
+    if (kExactZeroP(a2.imaginary)) a2 = a2.real;
   }
-  const a2 = nuratConvert(denv, false);
-  if (a1 instanceof Rational) return a1.quo(a2);
-  if (a2 instanceof Rational) return new Rational(a1, 1).quo(a2);
-  return new Rational(a1, a2);
+
+  if (!rbIntegerTypeP(a1) && !(a1 instanceof Rational)) {
+    if (rbFloatTypeP(a1)) {
+      a1 = toRational(a1);
+    } else if (typeof a1 === "string" || a1 instanceof Uint8Array || a1 instanceof rbCString) {
+      a1 = stringToRStrict(a1);
+    } else if (!rbObjRespondTo(a1, "toR")) {
+      const tmp = rbCheckToInt(a1);
+      if (tmp !== null) a1 = tmp;
+    }
+  }
+
+  if (!rbIntegerTypeP(a2) && !(a2 instanceof Rational)) {
+    if (rbFloatTypeP(a2)) {
+      a2 = toRational(a2);
+    } else if (typeof a2 === "string" || a2 instanceof Uint8Array || a2 instanceof rbCString) {
+      a2 = stringToRStrict(a2);
+    } else if (a2 !== undefined && !rbObjRespondTo(a2, "toR")) {
+      const tmp = rbCheckToInt(a2);
+      if (tmp !== null) a2 = tmp;
+    }
+  }
+
+  if (a1 instanceof Rational) {
+    if (a2 === undefined || kExactOneP(a2)) return a1;
+  }
+
+  if (a2 === undefined) {
+    if (!rbIntegerTypeP(a1)) return toRational(a1);
+  } else {
+    if (!kNumericP(a1)) a1 = rbObjRespondTo(a1, "toR") ? toRational(a1) : null;
+    if (!kNumericP(a2)) a2 = rbObjRespondTo(a2, "toR") ? toRational(a2) : null;
+    if (kNumericP(a1) && kNumericP(a2) && (!rbIntegerTypeP(a1) || !rbIntegerTypeP(a2))) {
+      try {
+        a1 = toRational(a1);
+      } catch (error) {
+        if (!(error instanceof StandardError)) throw error;
+      }
+      return fDiv(a1, a2) as Rational;
+    }
+  }
+
+  return new Rational(nuratIntValue(a1), a2 === undefined ? 1 : nuratIntValue(a2));
 }
 
-interface Quo {
-  quo(other: unknown): unknown;
+/** `k_numeric_p` (`vendor/ruby/v3.3.11/rational.c:227`). */
+function kNumericP(x: unknown): boolean {
+  return rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof rbCNumeric;
 }
 
-/** A Complex `nurat_convert` (`vendor/ruby/v3.3.11/rational.c:2569-2577`) does not read as its real part. */
-function isInexactComplex(a: unknown): a is Quo {
-  if (TopLevel.Complex === undefined || !(a instanceof TopLevel.Complex)) return false;
-  return rbFloatTypeP(a.imaginary) || a.imaginary !== 0;
+/** `k_exact_zero_p` (`vendor/ruby/v3.3.11/rational.c:253`). */
+function kExactZeroP(x: unknown): boolean {
+  if (x instanceof Rational) return x.isZero();
+  return x === 0 || x === 0n || (!rbFloatTypeP(x) && rbEqual(x, 0));
 }
 
-/** One operand of `nurat_convert` (`vendor/ruby/v3.3.11/rational.c:2557`). */
-function nuratConvert(a: unknown, lone: boolean): number | bigint | Rational {
-  if (typeof a === "number" || typeof a === "bigint" || a instanceof Rational) return a;
-  if (typeof a === "string" || a instanceof Uint8Array) return stringToRStrict(a);
-  if (rbFloatTypeP(a)) return a.valueOf();
-  if (typeof (a as { toR?: unknown }).toR === "function") return (a as { toR(): Rational }).toR();
-  const tmp = rbCheckToInt(a);
-  if (tmp != null) return tmp;
-  if (lone) throw new TypeError(`can't convert ${rbBuiltinClassName(a)} into Rational`);
-  throw new TypeError("not an integer");
+/** `k_exact_one_p` (`vendor/ruby/v3.3.11/rational.c:254`). */
+function kExactOneP(x: unknown): boolean {
+  if (x instanceof Rational) return x.numerator === 1n && x.denominator === 1n;
+  return x === 1 || x === 1n || (!rbFloatTypeP(x) && rbEqual(x, 1));
+}
+
+/** `f_div` (`vendor/ruby/v3.3.11/rational.c:74`), for the operands `nurat_convert` leaves. */
+function fDiv(x: unknown, y: unknown): unknown {
+  if (y === 1 || y === 1n) return x;
+  const quo = (recv: unknown, other: unknown): unknown =>
+    (recv as { quo(other: unknown): unknown }).quo(other);
+  if (x instanceof Rational && !(y instanceof Rational) && !rbIntegerTypeP(y)) {
+    const [a, b] = doCoerce(x, y);
+    return quo(a, b);
+  }
+  return quo(x, y);
+}
+
+/** `to_rational` (`vendor/ruby/v3.3.11/rational.c:2551`). */
+function toRational(val: unknown): Rational {
+  if (val instanceof Rational) return val;
+  if (rbIntegerTypeP(val) || rbFloatTypeP(val)) return new Rational(val.valueOf(), 1);
+  if (!rbObjRespondTo(val, "toR")) {
+    throw new TypeError(`can't convert ${rbBuiltinClassName(val)} into Rational`);
+  }
+  const v = (val as { toR(): unknown }).toR();
+  if (!(v instanceof Rational)) {
+    const cname = rbObjClassname(val);
+    throw new TypeError(
+      `can't convert ${cname} to Rational (${cname}#to_r gives ${rbObjClassname(v)})`,
+    );
+  }
+  return v;
+}
+
+/** `nurat_int_value` (`vendor/ruby/v3.3.11/rational.c:448`), over `nurat_int_check` (`:439`). */
+function nuratIntValue(num: unknown): number | bigint {
+  if (!rbIntegerTypeP(num)) throw new TypeError("not an integer");
+  return num;
 }
 
 interface Cursor {
@@ -704,7 +775,9 @@ function parseRat(str: string): Rational | number | null {
 }
 
 /** @internal `vendor/ruby/v3.3.11/rational.c:2476` `string_to_r_strict`. */
-function stringToRStrict(self: string | Uint8Array): Rational | number {
+function stringToRStrict(
+  self: string | Uint8Array | InstanceType<typeof rbCString>,
+): Rational | number {
   const num = parseRat(stringValue(self));
   if (num == null) {
     throw new ArgumentError(

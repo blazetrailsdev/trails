@@ -250,6 +250,7 @@ export const Extensions = {
     packer.write(julianDay(date));
   },
 
+  /** @missingRailsArgs jd — PERMANENT */
   readDate(unpacker: Unpacker): Temporal.PlainDate {
     return Date.jd(rbMethodCheck(unpacker, "read").read() as number, Date.GREGORIAN);
   },

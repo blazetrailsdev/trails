@@ -15,7 +15,15 @@ import {
   toI,
 } from "./numeric.js";
 import { rbCNumeric } from "./numeric-class.js";
-import { rbCString, rbInspect, rbObjClass, rbObjClassname, rbObjRespondTo, toS } from "./object.js";
+import {
+  rbBuiltinClassName,
+  rbCString,
+  rbInspect,
+  rbObjClass,
+  rbObjClassname,
+  rbObjRespondTo,
+  toS,
+} from "./object.js";
 import { RangeError } from "./range-error.js";
 import { Rational, rational } from "./rational.js";
 import { rbEqual } from "./rb-equal.js";
@@ -158,7 +166,7 @@ export class Complex extends rbCNumeric {
 
   /** `rb_complex_div` (`vendor/ruby/v3.3.11/complex.c:1004`, `Complex#quo`), over `f_divide` (`:949`).
    * @noRailsEquivalent PERMANENT */
-  quo(other: unknown): unknown {
+  quo(other: unknown): Complex {
     if (other instanceof Complex) {
       const [areal, aimag, breal, bimag] = [this.real, this.imaginary, other.real, other.imaginary];
       const larger = numericMinus(fAbs(breal), fAbs(bimag));
@@ -174,7 +182,7 @@ export class Complex extends rbCNumeric {
     }
     if (kRealP(other)) return fComplexNew2(fQuo(this.real, other), fQuo(this.imaginary, other));
     const [a, b] = doCoerce(this, other);
-    return a instanceof Complex ? a.quo(b) : fQuo(a, b);
+    return (a instanceof Complex ? a.quo(b) : fQuo(a, b)) as Complex;
   }
 
   /** `nucomp_eqeq_p` (`vendor/ruby/v3.3.11/complex.c:1225`, `Complex#==`).
@@ -241,7 +249,11 @@ export class Complex extends rbCNumeric {
       throw new RangeError(`can't convert ${this.toS()} into Rational`);
     }
     if (this.real instanceof Rational) return this.real;
-    if (this.real instanceof rbCNumeric && "toR" in this.real) {
+    if (
+      !rbIntegerTypeP(this.real) &&
+      !rbFloatTypeP(this.real) &&
+      rbObjRespondTo(this.real, "toR")
+    ) {
       return (this.real as { toR(): Rational }).toR();
     }
     return new Rational((this.real as number).valueOf(), 1);
@@ -305,8 +317,8 @@ function fAbs(x: unknown): unknown {
   if (rbFloatTypeP(x)) return rbDbl2num(Math.abs(x.valueOf()));
   if (x instanceof Rational) return x.cmp(0) < 0 ? x.mul(-1) : x;
   if (typeof x === "bigint") return x < 0n ? -x : x;
-  if (x instanceof rbCNumeric && "abs" in x) return (x as { abs(): unknown }).abs();
-  return Math.abs(x as number);
+  if (typeof x === "number") return Math.abs(x);
+  return (x as { abs(): unknown }).abs();
 }
 
 /** `f_format` (`vendor/ruby/v3.3.11/complex.c:1594`). */
@@ -325,20 +337,64 @@ function fFormat(self: Complex, func: (x: unknown) => string): string {
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function complex(a1: unknown, a2: unknown = 0): Complex {
-  if (a1 == null || a2 == null) throw new TypeError("can't convert nil into Complex");
-  const isTString = (a: unknown): a is string | Uint8Array =>
-    typeof a === "string" || a instanceof Uint8Array || a instanceof rbCString;
-  if (isTString(a1)) a1 = stringToCStrict(a1);
-  if (isTString(a2)) a2 = stringToCStrict(a2);
-  if (a1 instanceof Complex && kExactZeroP(a1.imaginary)) a1 = a1.real;
-  if (a2 instanceof Complex && kExactZeroP(a2.imaginary)) a2 = a2.real;
-  if (a1 instanceof Complex && kExactZeroP(a2)) return a1;
-  if (a1 instanceof Complex || a2 instanceof Complex) {
-    const imag = a2 instanceof Complex ? a2.multiply(new Complex(0, 1)) : new Complex(0, a2);
-    return (a1 instanceof Complex ? a1 : new Complex(a1, 0)).plus(imag) as Complex;
+export function complex(a1: unknown, a2?: unknown): Complex {
+  if (a1 == null || a2 === null) throw new TypeError("can't convert nil into Complex");
+
+  if (typeof a1 === "string" || a1 instanceof Uint8Array || a1 instanceof rbCString) {
+    a1 = stringToCStrict(a1);
   }
-  return new Complex(nucompRealCheck(a1), nucompRealCheck(a2));
+
+  if (typeof a2 === "string" || a2 instanceof Uint8Array || a2 instanceof rbCString) {
+    a2 = stringToCStrict(a2);
+  }
+
+  if (a1 instanceof Complex) {
+    if (kExactZeroP(a1.imaginary)) a1 = a1.real;
+  }
+
+  if (a2 instanceof Complex) {
+    if (kExactZeroP(a2.imaginary)) a2 = a2.real;
+  }
+
+  if (a1 instanceof Complex) {
+    if (a2 === undefined || kExactZeroP(a2)) return a1;
+  }
+
+  if (a2 === undefined) {
+    if (!kNumericP(a1)) return toComplex(a1);
+  } else {
+    if (kNumericP(a1) && kNumericP(a2) && (!fRealP(a1) || !fRealP(a2))) {
+      return fAdd(a1, fMul(a2, new Complex(0, 1))) as Complex;
+    }
+  }
+
+  return new Complex(nucompRealCheck(a1), a2 === undefined ? 0 : nucompRealCheck(a2));
+}
+
+/** `k_numeric_p` (`vendor/ruby/v3.3.11/complex.c:377`). */
+function kNumericP(x: unknown): boolean {
+  return kRealP(x) || x instanceof Complex;
+}
+
+/** `f_real_p` (`vendor/ruby/v3.3.11/complex.c:245`). */
+function fRealP(x: unknown): boolean {
+  if (x instanceof Complex) return fZeroP(x.imaginary);
+  return kRealP(x);
+}
+
+/** `to_complex` (`vendor/ruby/v3.3.11/complex.c:2273`). */
+function toComplex(val: unknown): Complex {
+  if (!rbObjRespondTo(val, "toC")) {
+    throw new TypeError(`can't convert ${rbBuiltinClassName(val)} into Complex`);
+  }
+  const v = (val as { toC(): unknown }).toC();
+  if (!(v instanceof Complex)) {
+    const cname = rbObjClassname(val);
+    throw new TypeError(
+      `can't convert ${cname} to Complex (${cname}#to_c gives ${rbObjClassname(v)})`,
+    );
+  }
+  return v;
 }
 
 /** `f_complex_polar_real` (`vendor/ruby/v3.3.11/complex.c:645`). */
@@ -355,13 +411,14 @@ function fComplexPolarReal(x: unknown, y: unknown): Complex {
   return new Complex(numericMul(x, rbDbl2num(cos(arg))), numericMul(x, rbDbl2num(sin(arg))));
 }
 
-/** `k_exact_zero_p` (`vendor/ruby/v3.3.11/complex.c:347`). */
+/** `k_exact_zero_p` (`vendor/ruby/v3.3.11/complex.c:384`). */
 function kExactZeroP(x: unknown): boolean {
   return !rbFloatTypeP(x) && fZeroP(x);
 }
 
 /** `nucomp_real_check` (`vendor/ruby/v3.3.11/complex.c:428`). */
 function nucompRealCheck(num: unknown): unknown {
+  if (num instanceof Complex && fRealP(num)) num = num.real;
   if (!kRealP(num)) throw new TypeError("not a real");
   return num;
 }
@@ -382,7 +439,7 @@ function str2num(s: string): unknown {
 }
 
 /** `string_to_c_strict` (`vendor/ruby/v3.3.11/complex.c:2210`), over `read_comp` (`:2095`). */
-function stringToCStrict(self: string | Uint8Array): Complex {
+function stringToCStrict(self: string | Uint8Array | InstanceType<typeof rbCString>): Complex {
   const s = stringValue(self);
   if (s.includes("\0")) throw new ArgumentError("string contains null byte");
   const md = COMP.exec(s)?.groups;

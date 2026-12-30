@@ -1,3 +1,4 @@
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import type { Comparable } from "@blazetrails/ruby-compat/comparable";
 import type { Included } from "@blazetrails/ruby-compat/include";
 import { tzdataAbbreviation } from "./tzdata-abbreviations.js";
@@ -73,6 +74,7 @@ function divmod(a: number, b: number): [number, number] {
 }
 
 function utcOffsetArgument(zone: string | number | Rational | object): "UTC" | number {
+  if (zone instanceof Uint8Array) zone = stringValue(zone);
   if (typeof zone !== "string" && typeof zone !== "number") zone = numExact(zone).toF();
   if (typeof zone === "number") {
     if (!Number.isFinite(zone) || Math.abs(zone) >= 86400) {

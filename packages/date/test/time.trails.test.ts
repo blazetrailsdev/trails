@@ -562,6 +562,9 @@ describe("Time", () => {
     });
 
     it("raises for an offset of a day or more", () => {
+      const binary = (text: string) => new TextEncoder().encode(text) as never;
+      expect(Time.at(0, { in: binary("+01:00") }).utcOffset).toBe(3600);
+      expect(() => Time.at(0, { in: binary("") })).toThrow(/expected for utc_offset: $/);
       expect(() => Time.at(0, { in: 86400 })).toThrow("utc_offset out of range");
       expect(() => Time.at(0).getlocal(-86400)).toThrow("utc_offset out of range");
     });

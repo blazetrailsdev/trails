@@ -112,7 +112,8 @@ export class Range<T = unknown> {
    * `parity:api:extra` has no Ruby name to credit it against.
    */
   declare readonly begin: T | null;
-  /** @noRailsEquivalent PERMANENT — core Ruby `Range#end` (`vendor/ruby/v3.3.11/range.c:1195` `range_end`). */
+  /** Core Ruby `Range#end` (`vendor/ruby/v3.3.11/range.c:1195` `range_end`).
+   * @noRailsEquivalent PERMANENT */
   declare readonly end: T | null;
   /**
    * @noRailsEquivalent PERMANENT — core Ruby `Range#exclude_end?`

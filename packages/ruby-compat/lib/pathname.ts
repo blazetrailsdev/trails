@@ -32,12 +32,14 @@ export class Pathname {
     return this._path === other._path;
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:1516` `eql?`, which is `path_eq` */
+  /** `vendor/ruby/v3.3.11/ext/pathname/pathname.c:1516` `eql?`, which is `path_eq`.
+   * @noRailsEquivalent PERMANENT */
   eql(other: unknown): boolean {
     return this.equals(other);
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/pathname/pathname.c:200` `path_hash` */
+  /** `vendor/ruby/v3.3.11/ext/pathname/pathname.c:200` `path_hash`.
+   * @noRailsEquivalent PERMANENT */
   hash(): number {
     return rbHash(this._path);
   }

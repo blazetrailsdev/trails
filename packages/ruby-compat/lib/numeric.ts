@@ -854,9 +854,7 @@ export function rbPlus(v: unknown, i: unknown): unknown {
   }
   const plus = (v as { plus?: unknown } | null)?.plus;
   if (typeof plus === "function") return plus.call(v, i);
-  throw new NoMethodError(
-    `undefined method '+' for ${v == null ? "nil" : `an instance of ${rbObjClassname(v)}`}`,
-  );
+  throw new NoMethodError(`undefined method '+' for ${nameErrMesgReceiver(v)}`);
 }
 
 /**
