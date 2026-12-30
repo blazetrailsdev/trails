@@ -402,11 +402,14 @@ describe("activerecord-cli ts-plugin inputs", () => {
     const author = "/app/app/models/admin/author.ts";
     const user = "/app/app/models/admin/user.ts";
     const nested = "/app/app/models/admin/super/editor.ts";
+    const critic = "/shop/app/models/blog/super/critic.ts";
     const files = new Map([
       ["/app/app/models/author.ts", model('this.attribute("name", "string");')],
       [author, model('this.belongsTo("author");')],
       [nested, model('this.belongsTo("editor");', "Editor")],
       ["/app/app/models/admin/editor.ts", model("", "Editor")],
+      [critic, model('this.belongsTo("critic");', "Critic")],
+      ["/shop/app/models/blog/critic.ts", model("", "Critic")],
       [user, model('this.belongsTo("user");', "User")],
     ]);
     const plugin = appModelsPlugin(ts, files);
@@ -416,6 +419,9 @@ describe("activerecord-cli ts-plugin inputs", () => {
     expect(plugin.virtualize(user, files.get(user)!)!.ts).toContain("get user(): User | null |");
     expect(plugin.virtualize(nested, files.get(nested)!)!.ts).toContain(
       "get editor(): Editor | null |",
+    );
+    expect(plugin.virtualize(critic, files.get(critic)!)!.ts).toContain(
+      "get critic(): Critic | null |",
     );
   });
 

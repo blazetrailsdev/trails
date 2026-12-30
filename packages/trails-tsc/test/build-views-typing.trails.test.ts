@@ -11,20 +11,31 @@ const FILES: Record<string, string> = {
     'import { ApplicationController } from "./application-controller.js";',
     "export class TagsController extends ApplicationController {",
     "  declare tag: Tag;",
+    "  declare urlFor: Tag;",
     "  show(): void {}",
     "}",
   ].join("\n"),
   "app/controllers/application-controller.ts": "export class ApplicationController {}",
   "app/helpers/tags-helper.ts": [
     'import type { Base } from "@blazetrails/actionview";',
-    "export const TagsHelper = { shout(this: Base, s: string): string { return s; } };",
+    "export const TagsHelper = { shout };",
+    "function shout(this: Base, s: string): string;",
+    "function shout(this: Base, n: number, loud: boolean): string;",
+    "function shout(this: Base, s: unknown): string { return `${s}`; }",
   ].join("\n"),
   "app/views/layouts/application.html.tse":
-    '<% if (typeof tag === "function") { %><%= tag("meta") %><% } %><%= tag.nope %>',
+    '<% if (typeof tag === "function") { %><%= tag("meta") %><% } %><% if (typeof urlFor === "function") { %><%= urlFor("/") %><% } %><%= tag.nope %>',
   "app/views/tags/show.html.tse":
     '<%= tag.name %><%= this.tag.name %><%= this.shout("a") %><%= tag.nope %>',
   "app/views/tags/_tag.html.tse":
     '<%# locals: (tag:, wide: false) %><%! types: { tag: import("../../models/tag.ts").Tag; wide?: boolean } !%><%= tag.name %><%= tag.nope %>',
+  "app/views/tags/_opt.html.tse": "<%# locals: (opt:, tag:, wide: false) %><%= opt %>",
+  "app/views/tags/strict.html.tse": [
+    '<%= render({ partial: "tags/opt", collection: [1], locals: { tag: 2, wide: true } }) %>',
+    '<%= render({ partial: "tags/opt", collection: [1], as: "tag", locals: { opt: 2 } }) %>',
+    '<%= render({ partial: "tags/opt", collection: [1], locals: { wide: true } }) %>',
+    '<%= render({ partial: "tags/opt", collection: [1], as: "tag" }) %>',
+  ].join("\n"),
   "app/views/tags/index.html.tse": [
     '<%= render({ partial: "tags/tag", collection: [1] }) %>',
     '<%= render({ partial: "tags/tag", collection: [1], locals: { wide: true } }) %>',
@@ -102,6 +113,7 @@ describe("buildViews typing against actionview", () => {
 
   it("leaves a collection render's own local out of the partial's required locals", () => {
     expect(reported("index")).toHaveLength(2);
+    expect(reported("strict")).toHaveLength(2);
   });
 
   it("types the asset, select and form builder helpers of a resolved view", () => {

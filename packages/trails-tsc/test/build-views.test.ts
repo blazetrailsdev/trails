@@ -1177,6 +1177,12 @@ describe("runCli", () => {
     "const options: object = { action, locals: { foo: 1 } }; this.render(options as { locals: object });",
     "this.render(action, { locals: { foo: 1 } });",
     "const options: any = { action }; this.render(options);",
+    "const nullable = action as string | undefined; this.render(nullable, { locals: { foo: 1 } });",
+    "this.render(...([action] as unknown[]));",
+    "this.render({ action } as object);",
+    "this.render({ action } as {});",
+    "const f = <T extends object>(o: T) => this.render(o); f({ action });",
+    "this.render(action as string | { action: string }, { locals: {} } as { locals: object });",
   ])("keeps the any fallback for a template a controller render may feed: %s", async (render) => {
     const cwd = mkScratch();
     write(

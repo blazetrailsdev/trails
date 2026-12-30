@@ -26,10 +26,13 @@ export type DeriveLocalName<P extends string> = BeforeFirstDot<
 type CollectionAutoKeysFor<A extends string> = string extends A
   ? never
   : A | `${A}_counter` | `${A}_iteration`;
+type NamedLocalsExcept<T, Excluded> = {
+  [K in keyof T as string extends K ? never : Exclude<K, Excluded>]: T[K];
+};
 type CollectionLocals<
   P extends keyof TemplateRegistry,
   A extends string = DeriveLocalName<P>,
-> = Omit<TemplateLocals<TemplateRegistry[P]>, CollectionAutoKeysFor<A>>;
+> = NamedLocalsExcept<TemplateLocals<TemplateRegistry[P]>, CollectionAutoKeysFor<A>>;
 
 type RenderCollectionOptions<P extends string, A extends string = DeriveLocalName<P>> = {
   partial: P;

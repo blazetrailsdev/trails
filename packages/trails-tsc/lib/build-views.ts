@@ -92,7 +92,9 @@ export async function buildViews(opts: BuildViewsOptions = {}): Promise<BuildVie
   if (application && !application.isInitialized())
     await initializeForBuild(application).catch(named);
   if (application?.isInitialized()) {
-    await application.reloadRoutesUnlessLoaded();
+    await Promise.resolve()
+      .then(() => application.reloadRoutesUnlessLoaded())
+      .catch(named);
   } else if (application) {
     for (const ext of ["ts", "js"]) {
       const routes = path.join(cwd, `config/routes.${ext}`);
@@ -776,6 +778,7 @@ function bindCheckedTypes(
       );
   };
   const objectTypes = (type: ts.Type): ts.Type[] => {
+    if ((type.flags & ts.TypeFlags.Unknown) !== 0) return [type];
     const nonNull = checker.getNonNullableType(type);
     if (nonNull.isUnion()) return nonNull.types.flatMap(objectTypes);
     if (checker.isArrayType(nonNull)) {
@@ -783,25 +786,21 @@ function bindCheckedTypes(
     }
     return [nonNull];
   };
-  const passesTemplateLocals = (first: ts.Expression, second?: ts.Expression): boolean => {
-    const type = checker.getTypeAtLocation(first);
-    if ((type.flags & ts.TypeFlags.Any) !== 0) return true;
-    const options = checker.isTypeAssignableTo(type, checker.getStringType()) ? second : first;
-    if (options === undefined) return false;
-    return objectTypes(checker.getTypeAtLocation(options)).some((each) => {
-      if (
-        ((each.getProperty("partial")?.flags ?? ts.SymbolFlags.Optional) &
-          ts.SymbolFlags.Optional) ===
-        0
-      )
-        return false;
-      return (
-        (each.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 ||
-        each.getStringIndexType() !== undefined ||
-        each.getProperty("locals") !== undefined
-      );
-    });
-  };
+  const passesTemplateLocals = (...args: (ts.Expression | undefined)[]): boolean =>
+    args
+      .filter((arg) => arg !== undefined)
+      .flatMap((arg) => objectTypes(checker.getTypeAtLocation(arg)))
+      .some((each) => {
+        const partial = each.getProperty("partial");
+        if (partial && (partial.flags & ts.SymbolFlags.Optional) === 0) return false;
+        return (
+          (each.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 ||
+          (checker.isTypeAssignableTo(each, checker.getNonPrimitiveType()) &&
+            checker.getPropertiesOfType(checker.getApparentType(each)).length === 0) ||
+          each.getStringIndexType() !== undefined ||
+          each.getProperty("locals") !== undefined
+        );
+      });
   const renderedBy = new Map<ViewShim, Set<Controller>>();
   const renderedIn = new Map<ViewShim, Set<ViewShim>>();
   const sources: {

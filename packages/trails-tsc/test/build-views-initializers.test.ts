@@ -85,6 +85,15 @@ describe("buildViews initializers", () => {
     );
   });
 
+  it("names the routes file whose draw block reads a browser-only global", async () => {
+    const cwd = scratchApp();
+    fs.writeFileSync(path.join(cwd, "config/routes.js"), "location.host;\n");
+    const { app } = application(cwd, true);
+    const reloadRoutesUnlessLoaded = () => rbFLoad(path.join(cwd, "config/routes.js"));
+    seats.Trails = { application: { ...app, reloadRoutesUnlessLoaded } };
+    await expect(buildViews({ cwd })).rejects.toThrow("config/routes.js: location is not defined");
+  });
+
   it("loads config/initializers after the engine initializers by initializing the application", async () => {
     const cwd = scratchApp();
     global.TrailsTscBase = class {};

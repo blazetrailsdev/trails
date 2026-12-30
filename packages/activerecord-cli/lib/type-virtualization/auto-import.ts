@@ -48,6 +48,7 @@ export function selfNamedTargets(
     const modelDirectories = [...modelRegistry].map((key) =>
       directoryOf(slashed(classKeyFile(key))),
     );
+    if (/\/app\/models\/./u.test(root)) continue;
     if (modelDirectories.some((directory) => root.startsWith(`${directory}/`))) continue;
     const path = JSON.stringify(computeRelativeImport(fileName, classKeyFile(top)));
     const klass = `import(${path}).${defaultModels.has(top) ? "default" : info.name}`;
