@@ -80,10 +80,9 @@ describe("Flipper::Expression", () => {
       const pruned = expression.pruneEmptyGroups();
 
       if (expression.isAlwaysTrue()) {
-        expect(
-          values.every((value) => value === true),
-          `${failure} always_true? but not always true`,
-        ).toBe(true);
+        expect(values, `${failure} always_true? but not always true`).toSatisfy(
+          (values: unknown[]) => values.every((value) => value === true),
+        );
       }
 
       if (!expression.isEmptyGroups()) {

@@ -89,7 +89,9 @@ describe("Flipper::DSL", () => {
     });
 
     it("returns array of features", () => {
-      expect(features.every((feature) => feature instanceof Flipper.Feature)).toBe(true);
+      expect(features).toSatisfy((features: Feature[]) =>
+        features.every((feature) => feature instanceof Flipper.Feature),
+      );
     });
 
     it("sets names", () => {
@@ -130,7 +132,9 @@ describe("Flipper::DSL", () => {
     });
 
     it("returns array of features", () => {
-      expect(features.every((feature) => feature instanceof Flipper.Feature)).toBe(true);
+      expect(features).toSatisfy((features: Feature[]) =>
+        features.every((feature) => feature instanceof Flipper.Feature),
+      );
     });
 
     it("sets names", () => {

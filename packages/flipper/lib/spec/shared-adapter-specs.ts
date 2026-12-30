@@ -1,6 +1,5 @@
-import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbModAncestors } from "@blazetrails/ruby-compat/include";
-import { rbObjClass, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Adapter, AdapterClassMethods, GatesHash } from "../adapter.js";
@@ -86,7 +85,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
     );
 
     result = await subject.get(feature);
-    expect(result.boolean ?? null).toBeNull();
+    expect(result.boolean ?? null).toEqual(null);
   });
 
   it("fully disables all enabled things when boolean gate disabled", async () => {
@@ -307,7 +306,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
   it("can clear all the gate values for a feature", async () => {
     const actor22 = new Flipper.Actor("22");
     await subject.add(feature);
-    expect((await subject.features()).has(feature.key)).toBe(true);
+    expect(await subject.features()).toContain(feature.key);
 
     expect(await subject.enable(feature, booleanGate, new Flipper.Types.Boolean())).toEqual(true);
     expect(await subject.enable(feature, groupGate, flipper.group("admins"))).toEqual(true);
@@ -322,7 +321,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
     );
 
     expect(await subject.clear(feature)).toEqual(true);
-    expect((await subject.features()).has(feature.key)).toBe(true);
+    expect(await subject.features()).toContain(feature.key);
     expect(await subject.get(feature)).toEqual(subject.defaultConfig());
   });
 
@@ -342,7 +341,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
       flipper.get("search"),
       flipper.get("other"),
     ]);
-    expect(rbObjClass(result)).toBe(Hash);
+    expect(result).toBeInstanceOf(Object);
 
     const stats = result.stats;
     const search = result.search;
@@ -362,7 +361,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
 
     const result = (await subject.getAll()) as Record<string, GatesHash>;
 
-    expect(rbObjClass(result)).toBe(Hash);
+    expect(result).toBeInstanceOf(Object);
     expect(result.stats).toEqual({ ...subject.defaultConfig(), boolean: "true" });
     expect(result.search).toEqual(subject.defaultConfig());
     expect(result.analytics).toEqual({

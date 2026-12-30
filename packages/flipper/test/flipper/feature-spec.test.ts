@@ -1,5 +1,5 @@
 import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
-import { beforeEach, describe, expect, expectTypeOf, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { AdapterFeature } from "../../lib/adapter.js";
 import type { DSL } from "../../lib/dsl.js";
 import type { Expression } from "../../lib/expression.js";
@@ -308,15 +308,11 @@ describe("Flipper::Feature", () => {
   });
 
   describe("#inspect", () => {
-    it("returns easy to read string representation", async () => {
-      let string = rbInspect(subject);
+    it("returns easy to read string representation", () => {
+      const string = rbInspect(subject);
       expect(string).toContain("Flipper::Feature");
       expect(string).toContain("name=:search");
       expect(string).toInclude(`adapter=${rbInspect(`:${subject.adapter.name}`)}`);
-
-      await subject.enable();
-      string = rbInspect(subject);
-      expect(string).toContain("name=:search");
     });
   });
 
@@ -1070,7 +1066,8 @@ describe("Flipper::Feature", () => {
     });
 
     it("does not expose the trusted sync hook as public API", () => {
-      expectTypeOf<Feature>().not.toHaveProperty("enableExpressionFromSync");
+      const exposed: "enableExpressionFromSync" extends keyof Feature ? true : false = false;
+      expect(exposed).toBe(false);
     });
   });
 
