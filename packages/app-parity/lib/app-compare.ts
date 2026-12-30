@@ -687,13 +687,14 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (surfaces.includes("api") && (only === undefined || only === "routes")) {
       results.push(...(await compareRoutes(app, rubyFiles)));
     }
-    if (surfaces.includes("models")) {
+    if (surfaces.includes("models") || surfaces.includes("schema")) {
       const inflections = await readInflections(app, cache);
-      results.push(...(await compareModels(app, rubyFiles, inflections, cache)));
-    }
-    if (surfaces.includes("schema")) {
-      const { inflector } = await readInflections(app, cache);
-      results.push(...(await compareSchema(app, rubyFiles, cache, inflector)));
+      if (surfaces.includes("models")) {
+        results.push(...(await compareModels(app, rubyFiles, inflections, cache)));
+      }
+      if (surfaces.includes("schema")) {
+        results.push(...(await compareSchema(app, rubyFiles, cache, inflections.inflector)));
+      }
     }
     if (isReadinessRun) {
       readiness = readReadiness(levels, rails!, ...(await readCalls(app, cache, rubyFiles)));
