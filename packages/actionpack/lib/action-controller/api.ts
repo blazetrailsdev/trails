@@ -165,7 +165,6 @@ export class API extends Metal {
   /** @internal */
   declare static _setWrapperOptions: OmitThisParameter<typeof _setWrapperOptions>;
   declare static wrapParameters: OmitThisParameter<typeof wrapParameters>;
-  /** @internal */
   declare static rescueHandlers: unknown[][];
   declare static rescueFrom: typeof Rescuable.ClassMethods.rescueFrom;
 
