@@ -2,6 +2,7 @@ import { afterAll } from "vitest";
 import { ActiveRecord, Base } from "@blazetrails/activerecord";
 import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks.js";
 import { I18n, Logger, TopLevel, setTrailsRoot } from "@blazetrails/activesupport";
+import { OmniAuth } from "@blazetrails/omniauth";
 import { Dir } from "@blazetrails/ruby-compat";
 import { Trails } from "@blazetrails/trailties";
 
@@ -27,6 +28,8 @@ await DatabaseTasks.create(
 await Base.establishConnection();
 await import("@blazetrails/trailties/test-help");
 await import("./orm/active-record.js");
+
+OmniAuth.config().logger = new Logger(null);
 
 I18n.loadPath().push(...(await Dir.globAsync(`${import.meta.dirname}/support/locale/*.yml`)));
 await I18n.preloadTranslationFiles();
