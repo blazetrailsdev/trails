@@ -19,11 +19,10 @@ import "./dummy/app/controllers/authenticated-direct-uploads-controller.js";
 
 vite.config.root = File.expandPath("dummy", import.meta.dirname);
 vite.config.server.cors = false;
-await SystemTestCase.startApplication(
-  await import("vitest"),
-  await import("vite"),
-  await import("playwright"),
-);
+vite.vitest = await import("vitest");
+vite.createServer = (await import("vite")).createServer;
+vite.playwright = await import("playwright");
+await SystemTestCase.startApplication();
 vite.appHost = vite.url!.replace("127.0.0.1", "lexxy.localhost");
 
 export class ApplicationSystemTestCase extends SystemTestCase {

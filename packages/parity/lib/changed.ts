@@ -12,13 +12,15 @@
  * change to a shared package is compared against its callers in every
  * package; the scoped gate stack still runs only for the changed packages.
  * With `ruby-compat` changed it adds the other CI checks such a change can red in any package.
- * The count gates CI's Preflight job runs ({@link COUNT_GATES}) run in turn beside the units.
+ * The count gates CI runs outside the stack ({@link COUNT_GATES}) run in turn beside the units.
+ * A scoped run cannot tell a stale dead-port mark, so `--full` also runs that gate unscoped.
  * The gates that read the whole repo run first, and naming-shape, which needs a
  * whole Ruby manifest, last. CI's full job stays the backstop.
  *
  * Each run records, per unit, whether it passed and the objects of every input
- * it read. A later run skips a unit whose pass still holds. A change no gate can see
- * (`inert.ts`) runs no unit, and the objects are those of the tree without it.
+ * it read. A later run skips a unit whose pass still holds, and starts with the units a
+ * gate of their own failed: if one of those gates fails again, it ends there. A change
+ * no gate can see (`inert.ts`) runs no unit, and the objects are those of the tree without it.
  *
  * Off CI a stale `dist` is built once, before any unit starts. The whole output
  * is kept in {@link LOG}, and a failed run ends with `changed-summary.ts`.
@@ -156,12 +158,15 @@ const UNSCOPED_GATES: Readonly<Record<string, string>> = {
   ...(isTrails(ROOT_DIR) ? { legacy: "legacy-names" } : {}),
 };
 
-/** The count gates CI runs in its Preflight job, each over the whole tree. */
+const LINT_COUNTS = "parity:lint:counts";
+
+/** The count gates CI runs in its Preflight and lint jobs. */
 const COUNT_GATES: readonly string[] = [
   "parity:api:sends",
   ...(isTrails(ROOT_DIR) ? ["parity:types:casts"] : []),
   "parity:marks",
   "parity:import-cycles",
+  ...(isTrails(ROOT_DIR) ? [LINT_COUNTS] : []),
 ];
 
 export interface Step {
@@ -175,9 +180,11 @@ export interface Step {
 }
 
 export interface Schedule {
-  /** The steps that run in turn before any unit. */
+  /** The steps of each unit a gate of its own failed last time. They run before every other, in the pool. */
+  again: Step[][];
+  /** The steps that run in turn before `units`. */
   first: Step[];
-  /** Each unit's own steps, in order, then the count gates and the `ruby-compat` checks. The lists run in the pool. */
+  /** Each other unit's own steps, in order, then the count gates and the `ruby-compat` checks. The lists run in the pool. */
   units: Step[][];
   /** The steps that run in turn once every unit has ended. */
   last: Step[];
@@ -203,6 +210,10 @@ function parity(label: string, ...args: string[]): Step {
 
 const UNSCOPED_COMPARE = "parity:api (unscoped)";
 const BUILD: Step = { label: "build", cmd: "pnpm", args: ["build"] };
+
+function deadPorts(): Step {
+  return { ...parity("dead-ports (unscoped)", "parity:api:dead"), after: UNSCOPED_COMPARE };
+}
 
 function rubyCompatChecks(): Step[][] {
   const script = (label: string, file: string): Step => ({
@@ -232,15 +243,20 @@ function rubyCompatChecks(): Step[][] {
 /**
  * The gates that read the whole repo whatever the package run once, before the
  * units, and the count gates once beside them. A failure of one counts against
- * the first unit that runs, so the next run does not skip that unit.
+ * the first unit that runs, so the next run does not skip that unit. The units in
+ * `failing` are the schedule's `again`; `base` is what the ESLint counts are held to.
  */
-export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Set()): Schedule {
-  const out: Schedule = { first: [], units: [], last: [] };
+export function steps(
+  p: Plan,
+  full: boolean,
+  skip: ReadonlySet<string> = new Set(),
+  failing: ReadonlySet<string> = new Set(),
+  base = "origin/main",
+): Schedule {
+  const out: Schedule = { again: [], first: [], units: [], last: [] };
   const rubyCompat = full && isTrails(ROOT_DIR) && p.shared.includes("ruby-compat");
   if (rubyCompat) out.first.push(BUILD);
-  if (full) {
-    out.first.push({ ...parity(UNSCOPED_COMPARE, "api"), env: { API_COMPARE_FORCE: "1" } });
-  }
+  if (full) out.first.push(parity(UNSCOPED_COMPARE, "api"));
   const run = p.run.filter((pkg) => !skip.has(pkg));
   if (p.run.length + p.inert.length > 0) {
     for (const [label, gate] of Object.entries(UNSCOPED_GATES)) {
@@ -248,7 +264,7 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
     }
   }
   for (const pkg of run) {
-    out.units.push([
+    (failing.has(pkg) ? out.again : out.units).push([
       {
         ...parity(pkg, "comparison", "--package", pkg, "--no-repo-wide"),
         unit: pkg,
@@ -256,8 +272,12 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
       },
     ]);
   }
-  const count = (g: string) => ({ ...parity(g, g.slice("parity:".length)), unit: run[0] });
+  const count = (g: string) => ({
+    ...parity(g, g.slice("parity:".length), ...(g === LINT_COUNTS ? ["--base", base] : [])),
+    unit: run[0],
+  });
   if (p.live) out.units.push(COUNT_GATES.map(count));
+  if (full) out.units.push([deadPorts()]);
   if (rubyCompat) out.units.push(...rubyCompatChecks());
   if (p.run.length + p.skipped.length > 0) {
     out.last.push(parity("whole Ruby manifest", "api:ruby-extract"), {
@@ -269,7 +289,7 @@ export function steps(p: Plan, full: boolean, skip: ReadonlySet<string> = new Se
 }
 
 /**
- * How many lists of `schedule.units` share the cores, and which steps do not print as they
+ * How many lists of `schedule.again` and `schedule.units` share the cores, and which steps do not print as they
  * run. The count gates run one at a time beside the rest, so they take no share: a lone unit
  * keeps every core and prints as it runs.
  */
@@ -278,9 +298,10 @@ export function sharing(
   jobs: number,
 ): { lists: number; atOnce: number; held: ReadonlySet<Step> } {
   const counts = schedule.units.filter(([step]) => COUNT_GATES.includes(step.label));
-  const others = schedule.units.filter((list) => !counts.includes(list));
+  const lists = [...schedule.again, ...schedule.units];
+  const others = lists.filter((list) => !counts.includes(list));
   const atOnce = Math.min(jobs, others.length);
-  const held = atOnce > 1 ? schedule.units : atOnce === 1 ? counts : [];
+  const held = atOnce > 1 ? lists : atOnce === 1 ? counts : [];
   return { lists: others.length, atOnce, held: new Set(held.flat()) };
 }
 
@@ -297,7 +318,8 @@ export function poolSize(argv: readonly string[], env: string | undefined, cores
 
 /**
  * Runs `schedule`, its units at most `jobs` at a time, and answers the steps
- * that failed, in schedule order. A failed step stops none after it. `unitEnded`
+ * that failed, in schedule order. A failed step stops none after it, but the run ends with
+ * `schedule.again` where `failsAgain` holds of one that failed in it. `unitEnded`
  * is called with a unit's steps once the last of them has ended.
  */
 export async function runSchedule(
@@ -305,20 +327,28 @@ export async function runSchedule(
   jobs: number,
   run: (step: Step) => Promise<number>,
   unitEnded: (unit: readonly Step[]) => void = () => {},
+  failsAgain: (step: Step) => boolean = () => false,
 ): Promise<Step[]> {
   const failed = new Set<Step>();
   const inTurn = async (list: readonly Step[]): Promise<void> => {
     for (const step of list) if ((await run(step)) !== 0) failed.add(step);
   };
-  await inTurn(schedule.first);
-  await pool(schedule.units, jobs, async (unit) => {
-    await inTurn(unit);
-    unitEnded(unit);
-  });
-  await inTurn(schedule.last);
-  return [...schedule.first, ...schedule.units.flat(), ...schedule.last].filter((step) =>
-    failed.has(step),
-  );
+  const inPool = (units: readonly Step[][]): Promise<void> =>
+    pool(units, jobs, async (unit) => {
+      await inTurn(unit);
+      unitEnded(unit);
+    });
+  await inPool(schedule.again);
+  if (![...failed].some(failsAgain)) {
+    await inTurn(schedule.first);
+    await inPool(schedule.units);
+    await inTurn(schedule.last);
+  }
+  return stepsOf(schedule).filter((step) => failed.has(step));
+}
+
+function stepsOf({ again, first, units, last }: Schedule): Step[] {
+  return [...again.flat(), ...first, ...units.flat(), ...last];
 }
 
 function git(...args: string[]): string {
@@ -329,6 +359,8 @@ export interface UnitResult {
   /** The object id of each input the run read, "" where the tree had none. */
   inputs: Record<string, string>;
   passed: boolean;
+  /** The unit's own gates that failed. */
+  failedGates?: string[];
 }
 
 export interface Result {
@@ -435,6 +467,17 @@ export function passedUnits(
   );
 }
 
+/** The units of `run` a gate of their own failed the last time they ran; none under `force`. */
+export function failingUnits(run: readonly string[], result: Result, force: boolean): Set<string> {
+  if (force) return new Set();
+  return new Set(run.filter((u) => (result.units[u]?.failedGates ?? []).length > 0));
+}
+
+/** Whether a gate that failed for `unit` last time is one of `gates`, which failed now. */
+export function isFailingAgain(result: Result, unit: string, gates: readonly string[]): boolean {
+  return (result.units[unit]?.failedGates ?? []).some((gate) => gates.includes(gate));
+}
+
 /** Whether `entry` was recorded from the same inputs `tree` holds. */
 export function isCurrent(
   entry: UnitResult | undefined,
@@ -494,8 +537,7 @@ function enrolledPackages(): Set<string> {
 /** The command that reruns `step` alone. */
 export function rerunCommand(step: Step): string {
   if (step.cmd === "pnpm") return ["pnpm", ...step.args].join(" ");
-  const force = step.env?.API_COMPARE_FORCE === undefined ? [] : ["API_COMPARE_FORCE=1"];
-  return [...force, "pnpm exec parity", ...step.args.slice(1)].join(" ");
+  return ["pnpm exec parity", ...step.args.slice(1)].join(" ");
 }
 
 /**
@@ -637,7 +679,7 @@ export async function main(argv: string[]): Promise<number> {
     }
     inputs.set(unit, objectsAt(tree, unitInputs(unit, closure)));
   });
-  const schedule = steps(p, full, skip);
+  const schedule = steps(p, full, skip, failingUnits(units, result, force), base);
   const { lists, atOnce, held } = sharing(schedule, jobs);
   if (atOnce > 1) {
     emit(
@@ -652,7 +694,9 @@ export async function main(argv: string[]): Promise<number> {
   };
   const outputs = new Map<Step, Buffer[]>();
   const outputOf = (step: Step): Buffer => Buffer.concat(outputs.get(step) ?? []);
-  const pooled = new Set(schedule.units.flat());
+  const pooled = new Set([...schedule.again, ...schedule.units].flat());
+  const failedGates = (unit: string): string[] =>
+    gateFailures(gateDir(unit), unit).failures.map((f) => f.gate);
   const failedSteps = await runSchedule(
     schedule,
     jobs,
@@ -665,7 +709,9 @@ export async function main(argv: string[]): Promise<number> {
     (unit) => {
       if (atOnce > 1) for (const step of unit) emit(outputOf(step));
     },
+    ({ unit }) => unit !== undefined && isFailingAgain(result, unit, failedGates(unit)),
   );
+  const notRun = stepsOf(schedule).filter((step) => !outputs.has(step));
   if (atOnce === 1) for (const step of held) emit(outputOf(step));
   for (const step of failedSteps) {
     if (step.unit !== undefined) unitFailed.add(step.unit);
@@ -675,14 +721,22 @@ export async function main(argv: string[]): Promise<number> {
     rmSync(unitOutputDir(unit), { recursive: true, force: true });
   }
 
+  const unitsNotRun = new Set(notRun.flatMap((s) => (s.label === s.unit ? [s.unit] : [])));
   for (const [unit, objects] of inputs) {
+    if (unitsNotRun.has(unit)) continue;
     result.units[unit] = {
       inputs: objects,
       passed: !unitFailed.has(unit),
+      failedGates: unitFailed.has(unit) ? failedGates(unit) : [],
     };
   }
   writeFileSync(resultFile(), JSON.stringify(result));
 
+  if (notRun.length > 0) {
+    emit(
+      `\nparity:changed: ended early, ${notRun.length} step(s) not run: a gate that failed last time failed again\n`,
+    );
+  }
   if (failures.length > 0) {
     emit(`\n${renderSummary(failures, path.relative(ROOT_DIR, LOG))}\n`);
     return 1;

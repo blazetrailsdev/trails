@@ -348,6 +348,32 @@ export function staleArmReceipts(row: SkeletonRow): string[] {
   });
 }
 
+/**
+ * The receipts of `rows` that explain nothing in any pair of their declaration, `unusedOf`
+ * answering a row's own: one TS declaration can port two Ruby methods, and a receipt either
+ * pair needs is live. A row `unusedOf` answers undefined for carries no receipt.
+ */
+export function staleByDeclaration(
+  rows: readonly SkeletonRow[],
+  unusedOf: (row: SkeletonRow) => string[] | undefined,
+): string[] {
+  const unused = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    const own = unusedOf(row);
+    if (own === undefined) continue;
+    const declaration = `${row.package}/${row.receiptSite ?? row.tsFile} ${bodyNameOf(row)}`;
+    const left = receiptCounts(own);
+    const seen = unused.get(declaration) ?? left;
+    unused.set(
+      declaration,
+      new Map([...seen].map(([name, n]) => [name, Math.min(n, left.get(name) ?? 0)])),
+    );
+  }
+  return [...unused].flatMap(([declaration, left]) =>
+    [...left].flatMap(([name, n]) => Array<string>(n).fill(`${declaration}: ${name}`)),
+  );
+}
+
 /** The RFC 0113 cluster a `count` row belongs to; an `order` row is `arm-order`. */
 export function cluster(row: ArmMismatch): string {
   if (row.kind === "order") return "arm-order";

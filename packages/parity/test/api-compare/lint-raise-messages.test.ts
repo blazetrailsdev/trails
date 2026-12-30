@@ -128,13 +128,13 @@ describe("a @missingRailsRaise receipt on a skeleton row", () => {
   });
 
   it("is live where any Ruby method the declaration ports needs it", () => {
-    const receipt = { missingRailsRaises: ["KeyError"], raiseReceiptSite: "core.ts:3" };
+    const receipt = { missingRailsRaises: ["KeyError"], receiptSite: "core.ts:3" };
     const unowned = { ...row(raise("KeyError", "a"), []), ...receipt };
     const owned = { ...row([], []), ...receipt, tsOwner: "Core" };
     expect(staleReceipts([unowned, owned])).toEqual([]);
     expect(staleReceipts([owned, unowned])).toEqual([]);
     expect(staleReceipts([owned, owned])).toEqual(["activerecord/core.ts:3 find: KeyError"]);
-    expect(staleReceipts([unowned, { ...owned, raiseReceiptSite: "core.ts:9" }])).toEqual([
+    expect(staleReceipts([unowned, { ...owned, receiptSite: "core.ts:9" }])).toEqual([
       "activerecord/core.ts:9 find: KeyError",
     ]);
   });

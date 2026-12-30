@@ -1,12 +1,11 @@
-import { SystemTestCase } from "@blazetrails/actionpack/system-testing";
+import { SystemTestCase, vite } from "@blazetrails/actionpack/system-testing";
 import { expect } from "vitest";
 import "./test-helper.ts";
 
-await SystemTestCase.startApplication(
-  await import("vitest"),
-  await import("vite"),
-  await import("playwright"),
-);
+vite.vitest = await import("vitest");
+vite.createServer = (await import("vite")).createServer;
+vite.playwright = await import("playwright");
+await SystemTestCase.startApplication();
 
 /** Writebook's `ApplicationSystemTestCase`, with `SystemTestHelper` included. */
 export class ApplicationSystemTestCase extends SystemTestCase {

@@ -279,9 +279,9 @@ lint locally, and since RFC 0083 a plain gating run **regenerates
 (`lint-call-mismatches.ts:68-78`, via `run.sh` so the extraction manifests
 compare.ts reads are refreshed first) — so the bare command is enough. It opts
 out of that regeneration under `--no-regen`, `API_COMPARE_SKIP_REGEN=1`, or
-any CI value, and only then does it gate whatever artifact is on disk. Reach for
-`API_COMPARE_FORCE=1 pnpm parity:api --calls` beforehand when you need to
-bypass a warm cache (it under-reports vs CI): `compare.ts` computes the call
+any CI value, and only then does it gate whatever artifact is on disk. The
+regeneration extracts again only the packages whose recorded inputs changed;
+`API_COMPARE_FORCE=1` extracts every one. `compare.ts` computes the call
 sets, and writes `call-mismatches.json`, only under `--calls`, so a
 plain `pnpm parity:api` refreshes nothing this gate reads. (RFC 0084 folded the
 narrow RFC 0044 ratchet into this one and deleted its separate artifact,

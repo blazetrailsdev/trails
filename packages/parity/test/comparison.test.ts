@@ -226,6 +226,17 @@ describe("schedule", () => {
     expect(peak).toBe(2);
     expect(ended).toEqual(["a 1", "b 0", "c a", "d c", "e 0"]);
   });
+
+  it("runs the gates that share a process one at a time", async () => {
+    const small = ["s1", "s2", "s3"].map((id) => gate(id, "", "", { inProcess: true }));
+    let running = 0;
+    const run = async () => {
+      running++;
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      return --running;
+    };
+    await schedule(small, 4, run, async (_, { code }) => expect(code).toBe(0));
+  });
 });
 
 describe("annotations", () => {

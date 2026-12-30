@@ -125,6 +125,17 @@ describe("a cached extraction and its sibling declarations", () => {
     expect(extract().package).not.toEqual(entry.package);
   });
 
+  it("extracts again after a sibling moves a declaration the package reads", async () => {
+    const entry = await cache();
+    fs.rmSync(path.join(root, dep("target")));
+    write(dep("moved/target"), "export declare class Target { own(): void; }");
+    write(
+      dep("index"),
+      FILES["packages/dep/dist/index.d.ts"].replace("./target.js", "./moved/target.js"),
+    );
+    expect(await served(entry)).toBe(false);
+  });
+
   it.each([
     ["an unused class", "unused", "export declare class Unused { size(): string; }"],
     ["an augmented class nothing reads", "bystander", "export declare class Bystander {}"],

@@ -7,11 +7,10 @@ import { expect } from "vitest";
 import { loadFixtures } from "./test-helper.ts";
 
 vite.config.root = File.expandPath("..", import.meta.dirname);
-await SystemTestCase.startApplication(
-  await import("vitest"),
-  await import("vite"),
-  await import("playwright"),
-);
+vite.vitest = await import("vitest");
+vite.createServer = (await import("vite")).createServer;
+vite.playwright = await import("playwright");
+await SystemTestCase.startApplication();
 
 /** Chat's `ApplicationSystemTestCase`, with `SystemTestHelper` and `RichTextEditorHelper`. */
 export class ApplicationSystemTestCase extends SystemTestCase {

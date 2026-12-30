@@ -37,6 +37,8 @@ import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js"
 import { loadManifests } from "./manifests.js";
 import { scopeOf, scopedMarks, scopesOf } from "./scope.js";
 import { COMPARED_TS_FILES, walkTsFiles } from "./ts-file-walk.js";
+import { pool } from "../pool.js";
+import { fileHash, hashParts, readShared, sharedCacheDir, writeShared } from "../shared-cache.js";
 
 export const description = "gate the dead-port ratchet: ported bodies no caller reaches";
 
@@ -338,6 +340,73 @@ export function factsOf(source: string, fileName = "x.ts") {
   return facts;
 }
 
+const SET_FIELDS = [
+  ...(["values", "members", "roots"] as const),
+  ...(["reads", "writes", "strings", "bare", "setters"] as const),
+];
+
+/**
+ * The facts of each file of one run, parsed once per content. `held` is what earlier runs
+ * left for the same gate source, in any worktree; {@link save} replaces it with this
+ * tree's, when a file had to be parsed.
+ */
+export class FactsStore {
+  parsed = 0;
+  private readonly byFile = new Map<string, Promise<FileFacts>>();
+  private readonly current = new Map<string, FileFacts>();
+
+  private constructor(
+    private readonly cache: { dir: string; key: string } | null,
+    private readonly held: Record<string, FileFacts>,
+  ) {}
+
+  /** With no `cacheDir` nothing is read or saved. */
+  static async open(cacheDir: string | null): Promise<FactsStore> {
+    const source = await fileHash(fileURLToPath(import.meta.url));
+    if (cacheDir === null || source === null) return new FactsStore(null, {});
+    const cache = {
+      dir: path.join(cacheDir, "dead-ports"),
+      key: hashParts([source, ts.version]),
+    };
+    const held = readShared(cache.dir, "facts", cache.key).then((body) => JSON.parse(body ?? "{}"));
+    return new FactsStore(cache, await held.catch(() => ({})));
+  }
+
+  of(file: string): Promise<FileFacts> {
+    let facts = this.byFile.get(file);
+    if (facts === undefined) this.byFile.set(file, (facts = this.read(file)));
+    return facts;
+  }
+
+  private async read(file: string): Promise<FileFacts> {
+    const source = await readFile(file, "utf8");
+    const hash = hashParts([source]);
+    let facts = this.current.get(hash);
+    if (facts === undefined) {
+      if (Object.hasOwn(this.held, hash)) facts = revived(this.held[hash]);
+      else {
+        facts = factsOf(source, file);
+        this.parsed++;
+      }
+      this.current.set(hash, facts);
+    }
+    return facts;
+  }
+
+  async save(): Promise<void> {
+    if (this.cache === null || this.parsed === 0) return;
+    const body = JSON.stringify(Object.fromEntries(this.current), (_key, value: unknown) =>
+      value instanceof Set ? [...value] : value,
+    );
+    await writeShared(this.cache.dir, "facts", this.cache.key, body, path.basename(ROOT_DIR));
+  }
+}
+
+function revived(facts: FileFacts): FileFacts {
+  const sets = SET_FIELDS.map((field) => [field, new Set(facts[field])]);
+  return { ...facts, ...Object.fromEntries(sets) };
+}
+
 export type Users = Map<string, { file: string; use: Import }[]>;
 
 /**
@@ -501,30 +570,51 @@ const first = (name: string): string | undefined => rubyMethodToTsIgnoringSkip(n
 
 const SOURCES = {
   skipDirs: new Set(["node_modules", "dist", "test", "dx-tests"]),
+  skipDir: (name: string) => name.startsWith("tmp-"),
   includeFile: COMPARED_TS_FILES.includeFile,
 };
+
+const READS = 64;
+
+/**
+ * The facts of every source file under `roots`, and the text of every template. A test
+ * builds an app in a package's `tmp-*` directory and removes it: that is no package source.
+ */
+export async function readSources(roots: readonly string[], store: FactsStore) {
+  const embedded = { ...SOURCES, includeFile: (name: string) => /\.(?:tt|tse)$/.test(name) };
+  const [files, templates] = await Promise.all(
+    [SOURCES, embedded].map(async (population) =>
+      (await Promise.all(roots.map((root) => walkTsFiles(root, population)))).flat(),
+    ),
+  );
+  const facts = new Map<string, FileFacts | undefined>(files.map((file) => [file, undefined]));
+  await pool([...facts.keys()], READS, async (file) => {
+    facts.set(file, await store.of(file));
+  });
+  return {
+    facts: facts as Map<string, FileFacts>,
+    templates: await Promise.all(templates.map((file) => readFile(file, "utf8"))),
+  };
+}
 
 /** The findings of `packages`, over the source of every package, the advisory ones on request. */
 export async function deadPorts(
   packages: readonly string[],
   { ts, ruby }: { ts: ApiManifest; ruby: ApiManifest },
   advisory = false,
-  parsed: Map<string, FileFacts> = new Map(),
+  store?: FactsStore,
 ): Promise<Finding[]> {
   const roots = PACKAGE_TREES.map((tree) => path.join(ROOT_DIR, tree));
   const outside = Object.keys(ts.packages).map(packageRootDir);
   roots.push(...outside.filter((dir) => !roots.some((root) => dir.startsWith(root + path.sep))));
   roots.push(...Object.keys(ts.packages).map((pkg) => path.join(packageSrcDir(pkg), "test")));
-  const all = [...new Set(roots)];
-  const trees = all.map((root) => walkTsFiles(root, SOURCES));
-  const facts = new Map<string, FileFacts>();
+  const { facts, templates } = await readSources(
+    [...new Set(roots)],
+    store ?? (await FactsStore.open(null)),
+  );
   const users: Users = new Map();
-  for (const file of (await Promise.all(trees)).flat()) {
-    const read = parsed.get(file) ?? factsOf(await readFile(file, "utf8"), file);
-    parsed.set(file, read);
-    facts.set(file, read);
-    for (const use of read.imports) entry(users, use.imported, () => []).push({ file, use });
-  }
+  for (const [file, { imports }] of facts)
+    for (const use of imports) entry(users, use.imported, () => []).push({ file, use });
   const named = new Map<string, Map<string, RubyName>>();
   const rubyNames = new Map<string, Set<string>>();
   for (const [pkg, info] of Object.entries(ruby.packages)) {
@@ -536,9 +626,6 @@ export async function deadPorts(
         entry(rubyNames, `${pkg}:${rubyFileToTs(file ?? "", pkg)}`, () => new Set()).add("key");
   }
   const out: Finding[] = [];
-  const embedded = { ...SOURCES, includeFile: (name: string) => /\.(?:tt|tse)$/.test(name) };
-  const templateFiles = (await Promise.all(all.map((root) => walkTsFiles(root, embedded)))).flat();
-  const templates = await Promise.all(templateFiles.map((file) => readFile(file, "utf8")));
   const reached = memberReach(facts.values(), templates);
   for (const pkg of packages) {
     if (!ruby.packages[pkg] || !ts.packages[pkg]) continue;
@@ -590,14 +677,17 @@ const ofShape = (counts: Record<string, Partial<Counts>>, shape: Shape): Record<
  */
 export async function main(argv: string[]): Promise<number> {
   const scopes = scopesOf(argv);
-  if (scopes.length < 2) return judge(argv, scopeOf(argv), OUTPUT_DIR);
-  const parsed = new Map<string, FileFacts>();
+  const force = process.env.API_COMPARE_FORCE === "1";
+  const cacheDir = force ? null : await sharedCacheDir(ROOT_DIR, process.env.PARITY_CACHE_DIR);
+  const store = await FactsStore.open(cacheDir);
   let code = 0;
-  for (const scope of scopes) {
+  if (scopes.length < 2) code = await judge(argv, scopeOf(argv), OUTPUT_DIR, store);
+  for (const scope of scopes.length < 2 ? [] : scopes) {
     console.log(`--- ${scope} ---`);
     const dir = path.join(scopedOutputDir(scope), "api-compare");
-    code = Math.max(code, await judge(argv, scope, dir, parsed));
+    code = Math.max(code, await judge(argv, scope, dir, store));
   }
+  await store.save();
   return code;
 }
 
@@ -605,7 +695,7 @@ async function judge(
   argv: string[],
   scope: string | null,
   dir: string,
-  parsed?: Map<string, FileFacts>,
+  store: FactsStore,
 ): Promise<number> {
   for (const name of ["ts-api.json", "rails-api.json"]) {
     const artifact = path.join(dir, name);
@@ -617,7 +707,7 @@ async function judge(
   }
   const manifests = await loadManifests(dir);
   const packages = scope === null ? Object.keys(manifests.ts.packages) : [scope];
-  const findings = await deadPorts(packages, manifests, argv.includes("--report"), parsed);
+  const findings = await deadPorts(packages, manifests, argv.includes("--report"), store);
   const rowsOf = (pkg: string, shape: Finding["shape"]) =>
     findings
       .filter((f) => f.package === pkg && f.shape === shape)

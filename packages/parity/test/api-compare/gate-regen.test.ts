@@ -8,7 +8,6 @@ import {
   NO_REGEN_FLAG,
   REGEN_SKIP_ENV,
   artifactIsStale,
-  regenEnv,
   regenerateArtifact,
   shouldRegenerate,
   staleArtifactMessage,
@@ -52,18 +51,6 @@ describe("regenerateArtifact", () => {
     await expect(regenerateArtifact({ PATH: "" }, ["--calls"])).rejects.toThrow(
       /pnpm parity:api --calls|spawn/,
     );
-  });
-});
-
-describe("regenEnv", () => {
-  it("forces the regeneration, so the artifact the gate reads is never a partial one", () => {
-    expect(regenEnv({ PATH: "/usr/bin" })).toEqual({ PATH: "/usr/bin", API_COMPARE_FORCE: "1" });
-  });
-
-  it("keeps the caller's env otherwise, and does not mutate it", () => {
-    const env = { CI: "true" };
-    expect(regenEnv(env).CI).toBe("true");
-    expect(env).toEqual({ CI: "true" });
   });
 });
 

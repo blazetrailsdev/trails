@@ -19,6 +19,7 @@ import {
   type UnpairedWriter,
 } from "../../lib/api-compare/compare.js";
 import { staleReceipts } from "../../lib/api-compare/lint-raise-messages.js";
+import { staleArmReceipts, staleByDeclaration } from "../../lib/api-compare/report-arms.js";
 
 const PKG = "activemodel";
 
@@ -167,7 +168,7 @@ describe("compare.ts --calls over a get/set pair", () => {
     expect(arms.skeletons.find((s) => s.rubyName === "owner=")).toMatchObject({
       inventedArms: ["if"],
       missingRailsRaises: ["KeyError", "KeyError"],
-      raiseReceiptSite: "naming.ts:8",
+      receiptSite: "naming.ts:8",
     });
   });
 
@@ -191,11 +192,31 @@ describe("compare.ts --calls over a get/set pair", () => {
     );
     const rows = arms.skeletons.map((s) => ({ ...s, package: PKG }));
     expect(new Set(rows.map((r) => r.tsOwner ?? ""))).toEqual(new Set(["Naming", ""]));
-    expect(rows.map((r) => r.raiseReceiptSite)).toEqual(["naming.ts:3", "naming.ts:3"]);
+    expect(rows.map((r) => r.receiptSite)).toEqual(["naming.ts:3", "naming.ts:3"]);
     expect(staleReceipts(rows)).toEqual([]);
     expect(staleReceipts(rows.filter((r) => r.ruby.length === 0))).toEqual([
       "activemodel/naming.ts:3 lookup: KeyError",
     ]);
+  });
+
+  it("holds an arm receipt as live where one of its declaration's pairs invents the arm", () => {
+    const { arms } = compare(
+      [method("lookup", { skeleton: ["if"] })],
+      [method("lookup", { skeleton: ["if"], inventedArms: ["if"] })],
+      undefined,
+      [method("lookup")],
+    );
+    const rows = arms.skeletons.map((s) => ({ ...s, package: PKG }));
+    const stale = (of: typeof rows) =>
+      staleByDeclaration(of, (r) => r.inventedArms && staleArmReceipts(r));
+    expect(rows.map((r) => r.receiptSite)).toEqual(["naming.ts:3", "naming.ts:3"]);
+    expect(rows.map((r) => staleArmReceipts(r).length).sort()).toEqual([0, 1]);
+    expect(stale(rows)).toEqual([]);
+    expect(stale(rows.filter((r) => r.ruby.length > 0))).toEqual([
+      "activemodel/naming.ts:3 lookup: if",
+    ]);
+    const other = rows.map((r) => (r.ruby.length > 0 ? { ...r, receiptSite: "naming.ts:9" } : r));
+    expect(stale(other)).toEqual(["activemodel/naming.ts:9 lookup: if"]);
   });
 
   it("splices the getter a setter reads into both sides", () => {
