@@ -296,7 +296,7 @@ describe("buildViews", () => {
       "utf8",
     );
     expect(aug).toContain('"users/user"');
-    expect(aug).toMatch(/\(NoExtraKeys<\{[^}]+\}>\)\s*&\s*\(NoExtraKeys<\{[^}]+\}>\)/);
+    expect(aug).toMatch(/\(\{[^}]+\}\)\s*&\s*\(\{[^}]+\}\)/);
   });
 
   it("multi-format intersection augmentation satisfies tsc semantic check", async () => {
@@ -317,7 +317,6 @@ describe("buildViews", () => {
     const localsType = aug.match(/"users\/user":\s*(.+);/)?.[1];
     expect(localsType).toBeDefined();
     const registryStub = [
-      "export type NoExtraKeys<T> = T & { [K in Exclude<string, keyof T>]?: never };",
       "export type TemplateLocals<T> = T;",
       `export interface TemplateRegistry { "users/user": ${localsType}; }`,
     ].join("\n");
@@ -1180,6 +1179,8 @@ describe("runCli", () => {
     "const nullable = action as string | undefined; this.render(nullable, { locals: { foo: 1 } });",
     "this.render(...([action] as unknown[]));",
     "this.render({ action } as object);",
+    "this.render({ action, ...({ locals: { foo: 1 } } as object) });",
+    "this.render({ status: 404, ...{ action, ...({ locals: { foo: 1 } } as object) } });",
     "const f = <T extends object>(o: T) => this.render(o); f({ action });",
     "this.render(action as string | { action: string }, { locals: {} } as { locals: object });",
   ])("keeps the any fallback for a template a controller render may feed: %s", async (render) => {
@@ -1209,7 +1210,7 @@ describe("runCli", () => {
       [
         "export class PostsController {",
         "  render(..._args: unknown[]): void {}",
-        "  show(): void { this.render({ ...{ plain: 'x' }, status: 404 }); this.render({ partial: `posts/${this}`, locals: { foo: 1 } }); }",
+        "  show(): void { this.render({ ...{ plain: 'x' }, status: 404 }); this.render({ plain: 'x', ...(this ? { status: 404 } : {}) }); this.render({ partial: `posts/${this}`, locals: { foo: 1 } }); }",
         "}",
       ].join("\n"),
     );

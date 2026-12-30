@@ -27,11 +27,11 @@ export function localsParamType(ast: TseAst, locals: LocalEntry[]): string {
   const keyrest = locals.some((l) => l.rest);
   const keywords = locals.filter((l) => !l.rest);
   if (keywords.length === 0) {
-    return keyrest ? "Record<string, unknown>" : "NoExtraKeys<Record<string, never>>";
+    return keyrest ? "Record<string, unknown>" : "Record<string, never>";
   }
   const fields = keywords.map((l) => `${l.name}${l.defaultExpr ? "?" : ""}: unknown`);
   if (keyrest) return `{ ${fields.join("; ")}; [key: string]: unknown }`;
-  return `NoExtraKeys<{ ${fields.join("; ")} }>`;
+  return `{ ${fields.join("; ")} }`;
 }
 
 function destructureLines(locals: LocalEntry[]): string[] {
@@ -234,17 +234,10 @@ function emitNode(
   }
 }
 
-function buildPreamble(
-  needsNoExtraKeys: boolean,
-  withTopLevel: boolean,
-  withBlock: boolean,
-): string {
-  const actionviewImports = needsNoExtraKeys
-    ? "TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName, NoExtraKeys"
-    : "TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName";
+function buildPreamble(withTopLevel: boolean, withBlock: boolean): string {
   return [
     "/* virtualized from .tse — phase 2b trails-tsc plugin */",
-    `import type { ${actionviewImports} } from "@blazetrails/actionview";`,
+    `import type { TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName } from "@blazetrails/actionview";`,
     ...(withBlock
       ? [
           'import { block as __blockMark } from "@blazetrails/ruby-compat";',
@@ -336,13 +329,11 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   const locals =
     ast.localsSignature === null ? [] : parseLocalsSignature(ast.localsSignature, ast.localsLine);
   const localsType = localsParamType(ast, locals);
-  const needsNoExtraKeys = localsType.includes("NoExtraKeys");
   const emitted = emitNodes(ast.nodes, scope?.escapeIgnore === true);
   const body = emitted.map(([code]) => code);
 
   const header: string[] = [
     buildPreamble(
-      needsNoExtraKeys,
       scope !== undefined,
       body.some((code) => code.includes(`${BLOCK_MARK}(`)),
     ),

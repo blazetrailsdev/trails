@@ -30,8 +30,8 @@ export interface User {
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    withAttachedAvatar<__Record extends __Model, __Model extends User>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    withAttachedCoverPhoto<__Record extends __Model, __Model extends User>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    withAttachedHighlights<__Record extends __Model, __Model extends User>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    withAttachedAvatar<__Relation extends { _take?: User | null; model: abstract new (...args: any[]) => User }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    withAttachedCoverPhoto<__Relation extends { _take?: User | null; model: abstract new (...args: any[]) => User }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    withAttachedHighlights<__Relation extends { _take?: User | null; model: abstract new (...args: any[]) => User }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

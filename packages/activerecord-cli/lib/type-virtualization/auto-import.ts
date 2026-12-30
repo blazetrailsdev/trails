@@ -77,10 +77,16 @@ export function selfNamedTargets(
   fileName: string,
   modelRegistry: ReadonlySet<string>,
   defaultModels: ReadonlySet<string> = new Set(),
+  namespaces: Namespaces = {},
 ): Map<string, string> {
   const targets = new Map<string, string>();
   for (const info of classes) {
-    const top = topLevel([...modelRegistry].filter((key) => classKeyName(key) === info.name));
+    const named = [...modelRegistry].filter((key) => classKeyName(key) === info.name);
+    const pathOf = (key: string): string | undefined =>
+      constantPath(namespaces, classKeyFile(key), info.name);
+    const top =
+      named.find((key) => pathOf(key) === underscore(info.name)) ??
+      topLevel(named.filter((key) => pathOf(key) === undefined));
     if (top === undefined || classKeyFile(top) === fileName) continue;
     const root = directoryOf(slashed(classKeyFile(top)));
     const modelDirectories = [...modelRegistry].map((key) =>

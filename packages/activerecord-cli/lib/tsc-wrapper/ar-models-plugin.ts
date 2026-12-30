@@ -57,11 +57,15 @@ export function associationTargetsOf(
   inheritedStateMachines: ReadonlyMap<string, InheritedStateMachines> | undefined,
   modelRegistry: ReadonlySet<string>,
   defaultModels?: ReadonlySet<string>,
+  root?: string,
 ): Map<string, string> {
   using retained = ts.tsParser().createSourceFile(filePath, source);
   const classes = walk(retained.sourceFile, { isModelClass, inheritedStateMachines });
   if (constantTable === undefined) {
-    return selfNamedTargets(classes, filePath, modelRegistry, defaultModels);
+    return selfNamedTargets(classes, filePath, modelRegistry, defaultModels, {
+      constantTable,
+      root,
+    });
   }
   return constantTableTargets(
     constantTable,
@@ -126,6 +130,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         inheritedStateMachines,
         modelRegistry,
         defaultModels,
+        root,
       );
       const prependImports = resolveAutoImports(
         source,
