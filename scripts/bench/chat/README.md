@@ -123,6 +123,8 @@ Action Cable does. That splits every latency the same way for both apps, each as
   for each socket.
 - `post`: from sending the post to its response, which is sent after the broadcast.
 
+The run fails if the harness does not see every publish.
+
 `cable-hook.mjs` forces a full GC in the web process before each reading of the live heap,
 the first of them before the sockets open. Without it `memory_bytes_per_socket` also
 measured how far V8's heap had grown at boot: a process that started smaller read
@@ -164,6 +166,9 @@ fixed cost is shared by more recipients, so compare it between apps at one socke
 | 100     | rails  | 26 ms           | 3 ms                    | 28 ms                |
 | 300     | trails | 45 ms           | 7 ms                    | 35 ms                |
 | 300     | rails  | 29 ms           | 4 ms                    | 90 ms                |
+
+The stages do not add up to the delivery p50: the last one runs to the last socket, where the
+delivery p50 is over every socket, and medians do not add.
 
 At 100 sockets trails delivers later because its post request takes longer to reach the
 broadcast; its fan-out takes half the time of Rails'. By 300 sockets the fan-out outweighs the

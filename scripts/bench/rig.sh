@@ -104,7 +104,7 @@ for e in $9 $(tr '@,' '  ' <<<"$pass_env"); do export "$e"; done
 old_app=${2%:*} new_app=${2#*:} old_dir=~/trails-old
 [ "$old_app" = "$new_app" ] || old_dir=~/trails-new
 BENCH=$4 PASS=$pass OLD_APP=$old_app NEW_APP=$new_app CHALLENGE_DIR=~/tdsc \
-  OLD_DIR=$old_dir NEW_DIR=~/trails-new OUT=~/results/release/$3 ROUNDS=${ROUNDS:-$5} VUS=$6 DURATION=$7 BENCH_RELEASE=$8 \
+  OLD_DIR=$old_dir NEW_DIR=~/trails-new OUT=~/results/release/$3 ROUNDS=${ROUNDS:-$5} VUS=${VUS:-$6} DURATION=${DURATION:-$7} BENCH_RELEASE=$8 \
   bash ~/trails-new/scripts/bench/paired.sh
 REMOTE
     [ "$s" = 0 ] || status=$s

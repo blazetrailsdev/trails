@@ -206,6 +206,9 @@ if (failures.length === 0) {
   cpuAfter = await cpuUsec();
   redisCpuAfter = await cpuUsec(env.REDIS_CGROUP_DIR ?? "");
   publishes?.destroy();
+  if (publishes && publishedAt.size !== MESSAGES) {
+    failures.push(`${publishedAt.size} of ${MESSAGES} publishes were seen on Redis`);
+  }
 }
 for (const ws of sockets) ws.close();
 
