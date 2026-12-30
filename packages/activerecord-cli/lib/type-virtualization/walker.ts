@@ -854,11 +854,13 @@ function isChangedLater(
     });
     return isFound;
   };
+  const isStoring = (fn: ts.Node): boolean =>
+    nodesIn(fn).some((n) => ts.isBinaryExpression(n) && isWritten(n.left) && isHeld(n.right));
   const isPassedHeld = (node: ts.Node): boolean => {
     if (!ts.isCallExpression(node)) return isHeld(node);
     return isHeld(node.expression) || node.arguments.some(isHeld);
   };
-  const isOnlyGivenLiterals = (fn: ts.Node, param: ts.Node): boolean =>
+  const isOnlyGivenLiterals = (fn: ts.Node, param: ts.ParameterDeclaration): boolean =>
     nodes
       .filter((node) => ts.isIdentifier(node) && node.text === lastName(fn))
       .every((node) => {
@@ -866,11 +868,9 @@ function isChangedLater(
         const callee = wrapping(ts.isPropertyAccessExpression(node.parent) ? node.parent : node);
         const { parent: call } = callee;
         if (!ts.isCallExpression(call) || call.expression !== callee) return false;
-        const own = (fn as ts.MethodDeclaration).parameters;
-        const arg = call.arguments[own.indexOf(param as ts.ParameterDeclaration)];
-        const literal = arg && unwrapped(arg);
-        if (!literal || !ts.isObjectLiteralExpression(literal)) return false;
-        return literal.properties.every((property) => lastName(property) !== undefined);
+        const arg = call.arguments[(fn as ts.MethodDeclaration).parameters.indexOf(param)];
+        const { properties } = (arg ? unwrapped(arg) : {}) as Partial<ts.ObjectLiteralExpression>;
+        return properties?.every((property) => lastName(property) !== undefined) ?? false;
       });
   if (holder) hold(holder);
   for (let size = -1; size < held.size;) {
@@ -901,18 +901,12 @@ function isChangedLater(
       const isTaken = isShorthand
         ? isWritten(node.parent)
         : node.kind === ts.SyntaxKind.BindingElement;
-      const param = isTaken && !isShorthand ? node.parent.parent : undefined;
-      const isPassed =
-        param !== undefined &&
-        ts.isMethodDeclaration(param.parent) &&
-        isOnlyGivenLiterals(param.parent, param);
-      if (
-        isTaken &&
-        !isPassed &&
-        held.has(lastName(node)) &&
-        !(node as ts.BindingElement).propertyName
-      )
-        hold(name!);
+      const param =
+        isTaken && !isShorthand ? (node.parent.parent as ts.ParameterDeclaration) : null;
+      const taker = param?.parent;
+      const isPassed = taker && ts.isMethodDeclaration(taker) && isOnlyGivenLiterals(taker, param);
+      const { propertyName } = node as ts.BindingElement;
+      if (isTaken && !isPassed && held.has(lastName(node)) && !propertyName) hold(name!);
       if (ts.isClassDeclaration(node) || ts.isSourceFile(node) || !isPassedHeld(node)) continue;
       if (name && !ts.isPropertyAccessExpression(node)) hold(name);
       if (ts.isBinaryExpression(node) && isWritten(node.left)) hold(node.left);
@@ -923,8 +917,10 @@ function isChangedLater(
       if (!ts.isCallExpression(node) && !ts.isNewExpression(node)) continue;
       const callee = node.expression as ts.PropertyAccessExpression;
       const args = [...(node.arguments ?? [])];
-      const isKnown = ts.isCallExpression(node) && functionsOf(node).length > 0;
-      if (!isKnown && lastName(callee.expression) && args.some(isHeld)) hold(callee.expression);
+      const known = ts.isCallExpression(node) ? functionsOf(node) : [];
+      if (known.some(isStoring)) args.filter(ts.isIdentifier).forEach(hold);
+      if (known.length === 0 && lastName(callee.expression) && args.some(isHeld))
+        hold(callee.expression);
       const names = [callee.expression, ...args].map(lastName);
       for (const name of names) if (name) held.add(`${name}()`);
       const method = lastName(callee);

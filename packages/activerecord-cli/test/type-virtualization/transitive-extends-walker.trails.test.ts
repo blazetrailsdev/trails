@@ -431,6 +431,7 @@ describe("collectBaseDescendants", () => {
   static grows = (l: any) => { l.push("a"); };
   static fills = function (l: any) { l.push("a"); };
   static resets = (k: any) => { k.x = []; };
+  static stores(q: any, o: any) { o.l = q; }
   static digs({ a: { l } }: any) { l.push("a"); }
 }
 export class SubStatics extends Statics {}
@@ -438,10 +439,14 @@ export function read(l: any) { return l.join(); }
 export function names(l: any): any { const s = l.join(); return l.length > 1 ? s : read(l) || String(l); }
 export function selfs(l: any): any { if (l) { const n: any = n ?? "x"; return n; } return ""; }
 export function literals(l: any) { return l[0] ? 1 : l[1] ? \`a\` : l.length || 0; }
+export function stores(q: any, o: any) { o.l = q; }
 export function same(l: any) { return l; }
 export function wraps(l: any) { const o: any = {}; o.l = l; return o; }
 export function merges(l: any) { const o: any = {}; Object.assign(o, { l }); return o; }
 `;
+    const useStatics = `import { Statics, same, stores } from "./s.js";\n`;
+    const useStored = `${useStatics}const b: any = {};\n`;
+    const useC = `import * as c from "./c.js";\n`;
     const containers = `export function frozen(l: any) { const o: any = {}; o.l = l; return Object.freeze(o); }
 export function spreads(l: any) { const o: any = {}; o.l = l; return { ...o }; }
 export function chooses(l: any) { const o: any = {}; o.l = l; return l.length ? o : null; }
@@ -570,30 +575,15 @@ export class Sub extends Lists {
       ["a module's member", `{ const Post = (await load()).Post; Post.x = []; }`],
       ["a model taken later", `{ let Post; ({ Post } = await load()); Post.x = []; }`],
       ["a model renamed later", `let P;\n({ Post: P } = await load());\nP.x = [];`],
-      [
-        "a static method's model",
-        `import { Statics } from "./s.js";\nStatics.clear(Post);\nlog(User);`,
-      ],
-      [
-        "a static method's second model",
-        `import { Statics } from "./s.js";\nStatics.second(User, Post);`,
-      ],
-      [
-        "a static method's own call's model",
-        `import { Statics } from "./s.js";\nStatics.via(Post);`,
-      ],
-      [
-        "a static method's taken model",
-        `import { Statics } from "./s.js";\nStatics.taking({ k: Post, o: User });`,
-      ],
+      ["a static method's model", `${useStatics}Statics.clear(Post);\nlog(User);`],
+      ["a static method's second model", `${useStatics}Statics.second(User, Post);`],
+      ["a static method's own call's model", `${useStatics}Statics.via(Post);`],
+      ["a static method's taken model", `${useStatics}Statics.taking({ k: Post, o: User });`],
       [
         "a static method's model in a function",
-        `import { Statics } from "./s.js";\nfunction f(k: any) { Statics.clear(k); }\nf(Post);\nlog(User);`,
+        `${useStatics}function f(k: any) { Statics.clear(k); }\nf(Post);\nlog(User);`,
       ],
-      [
-        "a static method as a callback",
-        `import { Statics } from "./s.js";\n[Post].forEach(Statics.clear);\nlog(User);`,
-      ],
+      ["a static method as a callback", `${useStatics}[Post].forEach(Statics.clear);\nlog(User);`],
       [
         "an inherited static method's model",
         `import { SubStatics } from "./s.js";\nSubStatics.clear(Post);`,
@@ -613,44 +603,38 @@ export class Sub extends Lists {
         `class A { static add(l: any) { l.push("a"); } }\nclass B extends A { static up(l: any) { super.add(l); } }\nB.up(Post.x);`,
       ],
       ["an overriding static method", `import { Sub } from "./sub.js";\nSub.call(Post.x);`],
-      [
-        "a returned list",
-        `import { Statics } from "./s.js";\nconst s = Statics.same(Post.x);\ns.push("a");`,
-      ],
+      ["a returned list", `${useStatics}const s = Statics.same(Post.x);\ns.push("a");`],
       ["a function's returned list", `import { same } from "./s.js";\nsame(Post.x).push("a");`],
       [
         "a static method taking a list as a callback",
-        `import { Statics } from "./s.js";\n[{ l: Post.x }].forEach(Statics.takes);`,
+        `${useStatics}[{ l: Post.x }].forEach(Statics.takes);`,
       ],
       [
         "a loaded class's static method",
         `const { Statics: S } = await import("./s.js");\nS.clear(Post);\nlog(User);`,
       ],
-      ["a static arrow function", `import { Statics } from "./s.js";\nStatics.grows(Post.x);`],
-      ["a static function expression", `import { Statics } from "./s.js";\nStatics.fills(Post.x);`],
-      [
-        "a static arrow function's model",
-        `import { Statics } from "./s.js";\nStatics.resets(Post);\nlog(User);`,
-      ],
+      ["a static arrow function", `${useStatics}Statics.grows(Post.x);`],
+      ["a static function expression", `${useStatics}Statics.fills(Post.x);`],
+      ["a static arrow function's model", `${useStatics}Statics.resets(Post);\nlog(User);`],
       [
         "a taken list assigned to its object",
-        `import { Statics } from "./s.js";\nconst o: any = {};\no.l = Post.x;\nStatics.takes(o);`,
+        `${useStatics}const o: any = {};\no.l = Post.x;\nStatics.takes(o);`,
       ],
       [
         "a taken list merged into its object",
-        `import { Statics } from "./s.js";\nconst o: any = {};\nObject.assign(o, { l: Post.x });\nStatics.takes({ ...o });`,
+        `${useStatics}const o: any = {};\nObject.assign(o, { l: Post.x });\nStatics.takes({ ...o });`,
       ],
       [
         "a taken list in a built object",
-        `import { Statics } from "./s.js";\nconst mk = () => { const o: any = {}; o.l = Post.x; return o; };\nStatics.takes(mk());`,
+        `${useStatics}const mk = () => { const o: any = {}; o.l = Post.x; return o; };\nStatics.takes(mk());`,
       ],
       [
         "a taken list in an instance",
-        `import { Statics } from "./s.js";\nclass H { l: any; constructor() { this.l = Post.x; } }\nStatics.takes(new H());`,
+        `${useStatics}class H { l: any; constructor() { this.l = Post.x; } }\nStatics.takes(new H());`,
       ],
       [
         "a taken list a level down",
-        `import { Statics } from "./s.js";\nconst o: any = {};\no.l = Post.x;\nStatics.digs({ a: o });`,
+        `${useStatics}const o: any = {};\no.l = Post.x;\nStatics.digs({ a: o });`,
       ],
       ["a spread module", `{ const { Post } = { a: 1, ...(await load()) }; Post.x = []; }`],
       [
@@ -663,50 +647,50 @@ export class Sub extends Lists {
       ],
       [
         "a returned frozen object",
-        `import * as c from "./c.js";\nfor (const l of Object.values(c.frozen(Post.x)) as any[]) l.push("a");`,
+        `${useC}for (const l of Object.values(c.frozen(Post.x)) as any[]) l.push("a");`,
       ],
       [
         "a returned spread object",
-        `import * as c from "./c.js";\nfor (const l of Object.values(c.spreads(Post.x)) as any[]) l.push("a");`,
+        `${useC}for (const l of Object.values(c.spreads(Post.x)) as any[]) l.push("a");`,
       ],
       [
         "a returned chosen object",
-        `import * as c from "./c.js";\nfor (const l of Object.values(c.chooses(Post.x)) as any[]) l.push("a");`,
+        `${useC}for (const l of Object.values(c.chooses(Post.x)) as any[]) l.push("a");`,
       ],
       [
         "a returned nested object",
-        `import * as c from "./c.js";\nfor (const l of Object.values(c.nests(Post.x).o) as any[]) l.push("a");`,
+        `${useC}for (const l of Object.values(c.nests(Post.x).o) as any[]) l.push("a");`,
       ],
       [
         "a returned aliased object",
-        `import * as c from "./c.js";\nfor (const l of Object.values(c.aliases(Post.x)) as any[]) l.push("a");`,
+        `${useC}for (const l of Object.values(c.aliases(Post.x)) as any[]) l.push("a");`,
       ],
       [
         "a returned member object",
-        `import * as c from "./c.js";\nfor (const l of Object.values(c.members(Post.x)) as any[]) l.push("a");`,
+        `${useC}for (const l of Object.values(c.members(Post.x)) as any[]) l.push("a");`,
       ],
       [
         "a returned awaited object",
-        `import * as c from "./c.js";\nfor (const l of Object.values(await c.waits(Post.x)) as any[]) l.push("a");`,
+        `${useC}for (const l of Object.values(await c.waits(Post.x)) as any[]) l.push("a");`,
       ],
-      [
-        "a returned argument by index",
-        `import * as c from "./c.js";\nc.indexes(Post.x).push("a");`,
-      ],
-      ["a returned namespace call", `import * as c from "./c.js";\nc.spaces(Post.x).push("a");`],
-      ["a returned object's call", `import * as c from "./c.js";\nc.holds(Post.x).push("a");`],
-      [
-        "a returned argument's call",
-        `import * as c from "./c.js";\nc.given(Post.x, log).push("a");`,
-      ],
-      ["a returned shadowing call", `import * as c from "./c.js";\nc.strings(Post.x).push("a");`],
+      ["a returned argument by index", `${useC}c.indexes(Post.x).push("a");`],
+      ["a returned namespace call", `${useC}c.spaces(Post.x).push("a");`],
+      ["a returned object's call", `${useC}c.holds(Post.x).push("a");`],
+      ["a returned argument's call", `${useC}c.given(Post.x, log).push("a");`],
+      ["a returned shadowing call", `${useC}c.strings(Post.x).push("a");`],
       ["a returned static call", `import D from "./c.js";\nD.keeps(Post.x).push("a");`],
       ["an anonymous class's static method", `import D from "./c.js";\nD.add(Post.x);`],
       [
         "an anonymous class's static method's model",
         `import D from "./c.js";\nD.clear(Post);\nlog(User);`,
       ],
-      ["a hoisted var", `import { Statics } from "./s.js";\nStatics.hoists(Post.x);`],
+      [
+        "a stored list",
+        `${useStored}stores(Post.x, b);\nfor (const l of Object.values(b)) l.pop();`,
+      ],
+      ["a stored list by key", `${useStored}stores(Post.x, b);\nb[key].push("a");`],
+      ["a static's stored list", `${useStored}Statics.stores(Post.x, b);\nb[key].pop();`],
+      ["a hoisted var", `${useStatics}Statics.hoists(Post.x);`],
       ["a parenthesized type", `(k: Class<(Post)>) => { k.x = []; };`],
       ["an intersection", `(k: Class<Post & Foo>) => { k.x = []; };`],
       ["a constructor type", `(k: new () => Post) => { k.x = []; };`],
@@ -842,19 +826,16 @@ export class Sub extends Lists {
       ],
       [
         "a static method that writes no list",
-        `import { Statics } from "./s.js";\nStatics.logs(Post);\nStatics.second(Post, {});`,
+        `${useStatics}Statics.logs(Post);\nStatics.second(Post, {});`,
       ],
       [
         "an inherited static method that reads",
         `import { SubStatics } from "./s.js";\nSubStatics.read(Post.x);`,
       ],
-      [
-        "a pushed static read",
-        `import { Statics } from "./s.js";\nconst o: any[] = [];\no.push(Statics.read(Post.x));`,
-      ],
+      ["a pushed static read", `${useStatics}const o: any[] = [];\no.push(Statics.read(Post.x));`],
       [
         "a held static read",
-        `import { Statics } from "./s.js";\nconst o: any[] = [];\nconst s = Statics.read(Post.x);\no.push(s);`,
+        `${useStatics}const o: any[] = [];\nconst s = Statics.read(Post.x);\no.push(s);`,
       ],
       [
         "a pushed read",
@@ -865,16 +846,14 @@ export class Sub extends Lists {
         `import { names } from "./s.js";\nconst o: any[] = [];\no.push(names(Post.x));`,
       ],
       ["a const read from itself", `import { selfs } from "./s.js";\nselfs(Post.x);`],
+      ["a passed read", `${useStored}same(Post.x, b);\nb[key].push("a");`],
       ["a pushed literal", `import { literals } from "./s.js";\nus.push(literals(Post.x));`],
       [
         "a tested static read",
-        `import { Statics } from "./s.js";\nconst names: any[] = [];\nfor (const n of names) if (Statics.has(Post.x, n)) names.push(n);`,
+        `${useStatics}const names: any[] = [];\nfor (const n of names) if (Statics.has(Post.x, n)) names.push(n);`,
       ],
-      ["a var beside another's", `import { Statics } from "./s.js";\nStatics.holds(Post.x);`],
-      [
-        "a taken parameter beside another's",
-        `import { Statics } from "./s.js";\nStatics.keeps({ l: Post.x });`,
-      ],
+      ["a var beside another's", `${useStatics}Statics.holds(Post.x);`],
+      ["a taken parameter beside another's", `${useStatics}Statics.keeps({ l: Post.x });`],
     ])("%s changes no column", (_, write) => {
       const app = {
         ...models('\n  static x = ["a"];\n'),
