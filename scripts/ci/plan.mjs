@@ -72,12 +72,13 @@ export const TSE_COMPILER_RE = /^packages\/tse-compiler\//;
 export const UNIT_TESTS_RE =
   /^(\.github\/(dependabot|workflows\/(pages|upstream-drift))\.yml$|packages\/|examples\/[^/]+\/packages\/|scripts\/|parity\/|parity\.config\.ts$|eslint\/|eslint\.config\.mjs$|vendor\/((sources\.ts|sources\.lock\.json|sources\.test\.ts)$|[^/]+\/bump-ledger\/))/;
 /**
- * A PR's own example, guide and playground paths; the nightly adds their package
- * dependencies. A PR that changes a package's public types runs the step too: the
+ * A PR's own example, guide and playground paths, and browser-runtime, which is
+ * private and publishes its source, so it has no declarations to compare; the
+ * nightly adds their package dependencies. A PR that changes a package's public types runs the step too: the
  * `examples-on-types` step gate, with what `parity:types:unknown:ci` finds.
  */
 export const EXAMPLES_RE =
-  /^(examples\/|scripts\/(guides-typecheck\/|examples-typecheck\.sh$)|packages\/website\/(docs\/guides|playground)\/)/;
+  /^(examples\/|scripts\/(guides-typecheck\/|examples-typecheck\.sh$)|packages\/(website\/(docs\/guides|playground)|browser-runtime)\/)/;
 export const EXAMPLES_DEPS_RE =
   /^((packages|examples|scripts\/guides-typecheck)\/|scripts\/examples-typecheck\.sh$)/;
 export const WEBSITE_RE = /^(packages\/website\/|examples\/homepage\/)/;

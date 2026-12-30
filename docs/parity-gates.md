@@ -592,8 +592,8 @@ The "Examples type check" step of the `Build & Type Check` CI job runs
 `package.json` has a `typecheck` script, then the guides and the playground. On a PR it
 runs when:
 
-- the diff touches the examples, the guides, the playground or the checker
-  (`examples_affected`); or
+- the diff touches the examples, the guides, the playground, the checker or
+  `browser-runtime`, a private package that publishes its source (`examples_affected`); or
 - the published types of a package changed. `pnpm parity:types:unknown:ci` compares the
   emitted declarations and the `package.json` entry points with the base's
   (`changedTypes`, `packages/parity/lib/unknown-count.ts`). Only comments are left out: an

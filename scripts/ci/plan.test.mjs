@@ -948,6 +948,7 @@ describe("example and website gates on a pull request", () => {
     expect(typechecks(files, was, now, "push")).toBe(false);
     expect(typechecks(["examples/chat/app/x.ts"], was, was)).toBe(true);
     expect(typechecks(["packages/website/docs/x.ts"], was, now)).toBe(false);
+    expect(typechecks(["packages/browser-runtime/lib/generate.ts"], was, was)).toBe(true);
   });
 
   it("the nightly widens them to the packages they depend on", () => {

@@ -271,7 +271,8 @@ function gateRegex(name: string): RegExp {
  *  wakes that job on a website-only PR, which otherwise skips it. The
  *  step reuses the job's install and build instead of a job of its own.
  *  On a PR it fires on the step's own inputs only: examples/, the guides,
- *  the playground and the checker. A package-source change does not
+ *  the playground, the checker and browser-runtime, whose published
+ *  types are its source. Any other package-source change does not
  *  fire it; the nightly widens it to packages/ (EXAMPLES_DEPS_RE). The step
  *  also runs, under the plan's `examples-on-types`, when the job's
  *  parity:types:unknown:ci step finds a package's public types changed.
