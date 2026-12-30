@@ -162,7 +162,6 @@ export const Controller = {
     }
   },
 
-  /** @inventedArm if — PERMANENT */
   redirectTo(
     this: ControllerInstance,
     options: unknown = {},
@@ -171,19 +170,15 @@ export const Controller = {
     const fullPage = responseOptions.inertia?.fullPage;
     if (fullPage) this.validateFullPageRedirectStatusBang(responseOptions);
     const captured = this.captureInertiaSessionOptions(responseOptions);
-
-    const tap = async (result: unknown): Promise<unknown> => {
+    const redirected = (
+      captured instanceof Promise
+        ? captured.then(() => rbCallSuper(this, Controller.redirectTo, options, responseOptions))
+        : rbCallSuper(this, Controller.redirectTo, options, responseOptions)
+    ) as Promise<unknown>;
+    return redirected.then(async (result) => {
       if (fullPage && this.request.isInertia()) await this.convertRedirectToLocationResponseBang();
       return result;
-    };
-    if (captured instanceof Promise) {
-      return captured
-        .then(() => rbCallSuper(this, Controller.redirectTo, options, responseOptions))
-        .then(tap);
-    }
-    return (
-      rbCallSuper(this, Controller.redirectTo, options, responseOptions) as Promise<unknown>
-    ).then(tap);
+    });
   },
 
   inertiaMeta(this: ControllerInstance): MetaTagBuilder {
