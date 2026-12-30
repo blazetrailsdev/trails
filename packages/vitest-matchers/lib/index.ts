@@ -101,8 +101,12 @@ export const matchers = {
       return result(this, this.isNot, received, "to be empty, but it is a promise: await it first");
     const pass = rbObjRespondTo(received, "isEmpty") || respondsToEmpty(received);
     const empty: unknown = pass && isEmpty(received);
-    if (empty instanceof Promise)
+    if (empty instanceof Promise) {
+      this.task?.context.onTestFinished(async () => {
+        await Promise.allSettled([empty]);
+      });
       return empty.then((pass: boolean) => result(this, pass, received, "to be empty"));
+    }
     return result(this, empty as boolean, received, "to be empty");
   },
   toBeExactInstanceOf(this: MatcherState, received: unknown, cls: unknown) {

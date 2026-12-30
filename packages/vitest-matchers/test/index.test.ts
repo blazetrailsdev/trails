@@ -1,5 +1,5 @@
 import { stderr } from "@blazetrails/ruby-compat";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import type {} from "../lib/index.js";
 
 class Money {
@@ -48,6 +48,20 @@ describe("RubyMatchers", () => {
     await expect(new Relation(false)).not.toBeEmpty();
     await expect(expect(new Relation(false)).toBeEmpty()).rejects.toThrow("to be empty");
     await expect(expect(new Relation(true)).not.toBeEmpty()).rejects.toThrow("not to be empty");
+  });
+
+  it("keeps the test open until an unawaited empty? answers", () => {
+    let answered = false;
+    onTestFinished(() => expect(answered).toBe(true));
+    class Relation {
+      async isEmpty(): Promise<boolean> {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        answered = true;
+        return answered;
+      }
+    }
+    const assertion = expect(new Relation()).toBeEmpty();
+    expect(assertion).toBeInstanceOf(Promise);
   });
 
   it("fails on an unawaited promise, negated or not", () => {
