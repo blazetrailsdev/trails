@@ -82,7 +82,8 @@ function writtenFrom(target: ts.Node): { value: ts.Node; nested: boolean } | und
   }
 }
 
-function returnsOf(fn: FunctionNode): ts.Node[] {
+/** @noRailsEquivalent PERMANENT */
+export function returnsOf(fn: FunctionNode): ts.Node[] {
   const { body, type } = fn;
   const values: ts.Node[] = type ? [type] : [];
   if (!body) return values;
@@ -131,7 +132,8 @@ function group<K, V>(groups: Map<K, V[]>, key: K, value: V): void {
   if (!groups.get(key)?.push(value)) groups.set(key, [value]);
 }
 
-function memo<K, V>(read: (key: K) => V): (key: K) => V {
+/** @noRailsEquivalent PERMANENT */
+export function memo<K, V>(read: (key: K) => V): (key: K) => V {
   const values = new Map<K, V>();
   return (key) => {
     if (!values.has(key)) values.set(key, read(key));
@@ -220,6 +222,32 @@ export const valueFlow = bySource((sourceFile) => {
   const owners = new Map<ts.Node, ts.Node | undefined>();
   const isTaken = (node: ts.Node): boolean =>
     /^ObjectB/.test(ts.SyntaxKind[(node as Partial<ts.VariableDeclaration>).name?.kind ?? -1]);
+  const isPassedAlone = (use: ts.Node): boolean => {
+    const { parent: call } = use;
+    if (!ts.isCallExpression(call) || call.arguments.length !== 1) return false;
+    const isDropped = call.parent.kind === ts.SyntaxKind.ExpressionStatement;
+    return call.arguments[0] === use && ts.isIdentifier(call.expression) && isDropped;
+  };
+  const ownerOfParameter = (param: ts.ParameterDeclaration): ts.Node | undefined => {
+    const fn = param.parent as FunctionNode;
+    const { parent } = wrapping(fn);
+    const isConst =
+      parent.kind === ts.SyntaxKind.VariableDeclaration && /^const\b/.test(parent.parent.getText());
+    const { name, modifiers } = (ts.isFunctionDeclaration(fn) ? fn : parent) as ts.ClassDeclaration;
+    if (!name || !ts.isIdentifier(name) || bindingOf(name) !== name) return undefined;
+    const isExported = modifiers || /^export\b/.test(parent.parent?.parent?.getText() ?? "");
+    if (isExported || !(isConst || ts.isFunctionDeclaration(fn))) return undefined;
+    const own = fn.parameters.filter((p) => p.name.getText() !== "this");
+    const values = (bound.get(name) ?? []).flatMap((use) => {
+      const { parent: call } = wrapping(use);
+      if (use === name) return [];
+      if (!ts.isCallExpression(call) || unwrapped(call.expression) !== use) return [undefined];
+      const isSpread = call.arguments.some(({ kind }) => kind === ts.SyntaxKind.SpreadElement);
+      return [isSpread ? undefined : call.arguments[own.indexOf(param)]];
+    });
+    const [owner, ...others] = new Set(values.map((value) => value && ownerOf(value)));
+    return others.length > 0 ? undefined : owner;
+  };
   const ownerOf = (receiver: ts.Node): ts.Node | undefined => {
     let node: ts.Node = unwrapped(receiver as ts.Expression);
     if (ts.isNewExpression(node)) return ownerOfClass(classOf(node.expression));
@@ -235,16 +263,23 @@ export const valueFlow = bySource((sourceFile) => {
     if (!binding) return undefined;
     if (owners.has(binding)) return owners.get(binding);
     owners.set(binding, undefined);
-    const { initializer } = binding.parent as Partial<ts.VariableDeclaration>;
+    const { initializer, dotDotDotToken } = binding.parent as Partial<ts.ParameterDeclaration>;
     const uses = (bound.get(binding) ?? []).filter((name) => name !== binding);
-    const { VariableDeclaration, SpreadAssignment } = ts.SyntaxKind;
+    const { VariableDeclaration, SpreadAssignment, Parameter } = ts.SyntaxKind;
     const isVariable = binding.parent.kind === VariableDeclaration;
     let owner = classOf(binding) && ownerOfClass(classOf(binding));
-    if (!owner && isVariable && initializer && !uses.some(writtenFrom)) {
+    if (binding.parent.kind === Parameter && !initializer && !dotDotDotToken) {
+      if (!uses.some(writtenFrom))
+        owner = ownerOfParameter(binding.parent as ts.ParameterDeclaration);
+    } else if (!owner && isVariable && initializer && !uses.some(writtenFrom)) {
       const value = unwrapped(initializer);
-      const isHeld = uses.every(({ parent }) => isAccess(parent) || isTaken(parent));
+      const isHeld = uses.every(
+        (use) => isAccess(use.parent) || isTaken(use.parent) || isPassedAlone(use),
+      );
+      const isAssigned = /\bassign\(\s*this\b/.test(value.getText());
       if (!ts.isObjectLiteralExpression(value)) owner = ownerOf(value);
-      else if (isHeld && !value.properties.some((p) => p.kind === SpreadAssignment)) owner = value;
+      else if (isHeld && !isAssigned && !value.properties.some((p) => p.kind === SpreadAssignment))
+        owner = value;
     }
     owners.set(binding, owner);
     return owner;
@@ -547,12 +582,20 @@ export const valueFlow = bySource((sourceFile) => {
     return { nodes, classes };
   };
 
+  const callbacksOf = memo((arg: ts.Node): FunctionNode[] => {
+    const functions = functionsOf(arg);
+    if (!ts.isIdentifier(arg)) return functions;
+    return [...new Set([...functions, ...[...reaching(arg).nodes].filter(isFunction)])];
+  });
+  const unchanged: Seen = new Map();
   const isChangedLater = (list: ts.Node, holder?: ts.Node): boolean => {
     let changed = false;
-    const seen: Seen = new Map();
+    const marked: [item: unknown, step: string][] = [];
+    const isNew = (item: unknown, step: string): boolean =>
+      mark(unchanged, item, step) && marked.push([item, step]) > 0;
     const pending: [ts.Node, Kind][] = [];
     const holdKey = (key: Key | undefined, kind: Kind): void => {
-      if (key === undefined || !mark(seen, key, `key ${kind}`)) return;
+      if (key === undefined || !isNew(key, `key ${kind}`)) return;
       for (const name of usesOf(key)) {
         const { parent } = name;
         const element = parent as ts.BindingElement;
@@ -594,7 +637,7 @@ export const valueFlow = bySource((sourceFile) => {
       return isWritten || /^(Cond|Await|Call|Binary|Element)/.test(ts.SyntaxKind[node.kind]);
     };
     const holdCallbacks = (args: readonly ts.Node[]): void => {
-      for (const { parameters } of args.flatMap(functionsOf))
+      for (const { parameters } of args.flatMap(callbacksOf))
         for (const param of parameters) hold(param.name, "any");
     };
     const pass = (call: Called, arg: ts.Node, kind: Kind): void => {
@@ -698,8 +741,9 @@ export const valueFlow = bySource((sourceFile) => {
     if (holder) hold(holder, "list");
     else pending.push([list, "list"]);
     for (let next = pending.pop(); next && !changed; next = pending.pop()) {
-      if (mark(seen, ...next)) flow(...next);
+      if (isNew(...next)) flow(...next);
     }
+    if (changed) for (const [item, step] of marked) unchanged.get(item)!.delete(step);
     return changed;
   };
 
