@@ -905,6 +905,29 @@ function readDefinedList(
   return { value: propertyValue(value, "value") };
 }
 
+function reaches(
+  from: ts.Node,
+  name: string | undefined,
+  nodes: readonly ts.Node[],
+  link: Link | undefined,
+): boolean {
+  const reached = new Set([from]);
+  for (const node of reached) {
+    for (const used of namesIn(nodesIn(node)).filter((id) => !isBinding(id))) {
+      const target = (isImported(used) && link?.(used)?.name) || used.text;
+      if (target === name) return true;
+      for (const other of nodes) if (isDeclaring(other, target)) reached.add(other);
+    }
+  }
+  return false;
+}
+
+function isDeclaring(node: ts.Node, name: string): boolean {
+  const { FunctionDeclaration, MethodDeclaration, VariableDeclaration } = ts.SyntaxKind;
+  const kinds: ts.SyntaxKind[] = [FunctionDeclaration, MethodDeclaration, VariableDeclaration];
+  return kinds.includes(node.kind) && lastName(node) === name;
+}
+
 function otherArguments(
   receiver: ts.Node,
   nodes: readonly ts.Node[],
@@ -915,6 +938,9 @@ function otherArguments(
   if (parameter?.kind !== ts.SyntaxKind.Parameter) return others;
   const fn = parameter.parent as ts.FunctionExpression;
   const { ForOfStatement, SpreadElement } = ts.SyntaxKind;
+  const name = lastName(fn) ?? lastName(wrapping(fn).parent);
+  if (reaches(fn, name, nodes, link)) return others;
+  const defaults = namesIn(fn.parameters.flatMap(({ initializer: i }) => (i ? nodesIn(i) : [])));
   const isReassigned = nodesIn(fn).some(
     (node) =>
       lastName(node) === receiver.getText() &&
@@ -923,7 +949,6 @@ function otherArguments(
   if ((parameter as ts.ParameterDeclaration).dotDotDotToken || isReassigned) return others;
   const parameters = fn.parameters.filter(({ name }) => name.getText() !== "this");
   const index = parameters.indexOf(parameter as ts.ParameterDeclaration);
-  const name = lastName(fn) ?? lastName(wrapping(fn).parent);
   for (const call of nodes.filter(ts.isCallExpression)) {
     const callee = unwrapped(call.expression);
     const id = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
@@ -933,8 +958,11 @@ function otherArguments(
     if (target?.sourceFile !== fn.getSourceFile() || target.name !== name) continue;
     const spread = call.arguments.findIndex(({ kind }) => kind === SpreadElement);
     const passed = spread === -1 ? call.arguments : call.arguments.slice(0, spread);
-    for (const [i, arg] of passed.entries())
-      if (i !== index) for (const node of nodesIn(arg)) others.add(node);
+    for (const [i, arg] of passed.entries()) {
+      const own = new Set(parameters[i] && namesIn(nodesIn(parameters[i].name)).map(lastName));
+      if (i === index || defaults.some(({ text }) => own.has(text))) continue;
+      for (const node of nodesIn(arg)) others.add(node);
+    }
   }
   return others;
 }
@@ -984,13 +1012,15 @@ function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): Sk
       if (node.parent.kind === ts.SyntaxKind.TypeReference && !isConstructed(node.parent)) continue;
       const text = node.getText();
       const id = `${node.getSourceFile().fileName}#${text}`;
-      if (!/^[\w$.]+$/.test(text) || (!isThis && seen.has(id))) continue;
+      const isLoaded =
+        ts.isPropertyAccessExpression(node) && isImported(node.name as ts.Identifier);
+      if ((!isLoaded && !/^[\w$.]+$/.test(text)) || (!isThis && seen.has(id))) continue;
       seen.add(id);
       writes.push({ receiver: node, mutated });
     }
   };
-  const mentionsList = (source: ts.Node): boolean =>
-    link?.declares(source as ts.Expression, SKIP_LIST) === true ||
+  const mentionsList = (target: ts.Expression, source: ts.Node): boolean =>
+    link?.declares(source as ts.Expression, SKIP_LIST, unwrapped(target)) === true ||
     linkedTo(source).some((node) =>
       isSkipList(node)
         ? !isClassName(node.expression, variables)
@@ -1002,10 +1032,11 @@ function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): Sk
     if (ts.isCallExpression(node)) {
       const [target, ...sources] = node.arguments;
       if (!target) return;
+      const mentions = (source: ts.Node): boolean => mentionsList(target, source);
       const list =
         node.expression.getText() === "Object.assign"
-          ? readAssignedList(sources, mentionsList)
-          : readDefinedList(node, mentionsList);
+          ? readAssignedList(sources, mentions)
+          : readDefinedList(node, mentions);
       if (list) add(target, { mutated: false, statement: node.parent, value: list.value });
       return;
     }
@@ -1053,7 +1084,7 @@ function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): Sk
 
 /** @noRailsEquivalent PERMANENT */
 export const WRITES_SKIP_LIST = new RegExp(
-  `${SKIP_LIST}|\\b(Object\\.(assign|define)|Reflect\\.(set|define))|\\[[\\w$.]+\\]`,
+  `${SKIP_LIST}|\\b(Object\\.(assign|define)|Reflect\\.(set|define))|\\[[^[\\],"'\`]+\\]`,
 );
 
 /** @noRailsEquivalent PERMANENT */

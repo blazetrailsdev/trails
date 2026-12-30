@@ -791,6 +791,13 @@ function bindCheckedTypes(
     if (ts.isConditionalExpression(arg)) {
       return [...withSpreads(arg.whenTrue), ...withSpreads(arg.whenFalse)];
     }
+    if (ts.isBinaryExpression(arg)) {
+      const { left, right, operatorToken } = arg;
+      const { AmpersandAmpersandToken, BarBarToken, QuestionQuestionToken } = ts.SyntaxKind;
+      if (operatorToken.kind === AmpersandAmpersandToken) return withSpreads(right);
+      if ([BarBarToken, QuestionQuestionToken].some((kind) => kind === operatorToken.kind))
+        return [...withSpreads(left), ...withSpreads(right)];
+    }
     if (!ts.isObjectLiteralExpression(arg)) return [arg];
     if (arg.properties.length === 0) return [];
     const partial = checker.getTypeAtLocation(arg).getProperty("partial");

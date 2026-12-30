@@ -62,10 +62,7 @@ export function associationTargetsOf(
   using retained = ts.tsParser().createSourceFile(filePath, source);
   const classes = walk(retained.sourceFile, { isModelClass, inheritedStateMachines });
   if (constantTable === undefined) {
-    return selfNamedTargets(classes, filePath, modelRegistry, defaultModels, {
-      constantTable,
-      root,
-    });
+    return selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
   }
   return constantTableTargets(
     constantTable,

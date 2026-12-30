@@ -300,12 +300,29 @@ export function collectImportedBaseDescendants(
     const source = sources.find((s) => s.fileName === target.slice(0, hash));
     return source && { sourceFile: source.sourceFile, name: target.slice(hash + 1) };
   };
-  const declares = (source: ast.Expression): boolean =>
+  const modelKey = (receiver: ast.Node): string | undefined => {
+    const { fileName } = receiver.getSourceFile();
+    const isThis = receiver.kind === ast.SyntaxKind.ThisKeyword;
+    const bound = ast.isIdentifier(receiver) ? bindingOf(receiver) : undefined;
+    const { propertyName } = (bound?.parent ?? {}) as Partial<ast.BindingElement>;
+    const taken = ast.isPropertyAccessExpression(receiver) ? receiver.name : propertyName;
+    const name = (taken ?? bound) as ast.Identifier | undefined;
+    const linked = name && isImported(name) ? link(name) : undefined;
+    if (linked) return names.get(`${linked.sourceFile.fileName}#${linked.name}`);
+    const text = isThis ? staticClass(receiver)?.name?.text : receiver.getText();
+    if (!text || !/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(text)) return undefined;
+    const root = isThis ? undefined : nodesIn(receiver).find(ast.isIdentifier);
+    const owner = root && bindingOf(root)?.parent;
+    if (owner && !ast.isClassDeclaration(owner) && !ast.isModuleDeclaration(owner))
+      return undefined;
+    const [first, second] = text.split(".");
+    return names.get(parentOf(fileName, second ? [first, second] : [first]) ?? "");
+  };
+  const declares = (source: ast.Expression, _: string, target: ast.Expression): boolean =>
+    modelKey(target) !== undefined &&
     namesIn(nodesIn(source)).some((name) => {
-      const [specifier] = importsOf(name.getSourceFile()).get(name.text) ?? [];
-      return (
-        specifier !== undefined && !/^([.#]|@blazetrails\/)/u.test(specifier) && !bindingOf(name)
-      );
+      const [specifier = ""] = importsOf(name.getSourceFile()).get(name.text) ?? [];
+      return /^(?!@blazetrails\/)(@[\w-][\w.-]*\/)?[\w-]/u.test(specifier) && !bindingOf(name);
     });
   const link = Object.assign(findLinked, { sources, declares });
   const usesSkipList = sources.some(({ text }) => text.includes(SKIP_LIST));
@@ -314,21 +331,7 @@ export function collectImportedBaseDescendants(
     for (const { fileName: p, sourceFile } of writers) {
       const isRead = writtenIn(sourceFile);
       for (const { receiver, mutated } of readSkipListWrites(sourceFile, link)) {
-        const isThis = receiver.kind === ast.SyntaxKind.ThisKeyword;
-        const name = isThis ? staticClass(receiver)?.name?.text : receiver.getText();
-        if (!name || !/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(name)) continue;
-        const [first, second] = name.split(".");
-        const { fileName } = receiver.getSourceFile();
-        const root = isThis ? receiver : nodesIn(receiver).find(ast.isIdentifier);
-        const bound = root && ast.isIdentifier(root) ? bindingOf(root) : undefined;
-        const { propertyName } = (bound?.parent ?? {}) as Partial<ast.BindingElement>;
-        const taken = (propertyName ?? bound) as ast.Identifier | undefined;
-        const linked = taken && isImported(taken) ? link(taken) : undefined;
-        if (bound && !linked && !ast.isClassDeclaration(bound.parent) && !second) continue;
-        const target = linked
-          ? `${linked.sourceFile.fileName}#${linked.name}`
-          : parentOf(fileName, second ? [first, second] : [first]);
-        const key = names.get(target ?? "");
+        const key = modelKey(receiver);
         if (key === undefined || (key.startsWith(`${p}#`) && isRead(receiver))) continue;
         skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
       }

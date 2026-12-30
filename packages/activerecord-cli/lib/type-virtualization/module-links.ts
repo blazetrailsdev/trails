@@ -20,7 +20,7 @@ export interface Linked {
 export interface Link {
   (name: ts.Identifier): Linked | undefined;
   sources: readonly { fileName: string; text: string; sourceFile: ts.SourceFile }[];
-  declares(source: ts.Expression, name: string): boolean;
+  declares(source: ts.Expression, name: string, target: ts.Expression): boolean;
 }
 
 type Renames = [from: string, to: string][];
@@ -211,6 +211,24 @@ function unitAt(node: ts.Node): Unit[] {
   return units.filter(({ root }) => isWithin(node, root)).slice(0, 1);
 }
 
+function calledStatics(cls: ts.ClassDeclaration, name: ts.Node): Set<ts.ClassElement> {
+  const called = new Set([calledStatic(cls, name)].filter((method) => method !== undefined));
+  for (const method of called) {
+    for (const node of nodesIn(method)) {
+      const isThis = node.kind === ts.SyntaxKind.ThisKeyword;
+      if (!isThis && (!ts.isIdentifier(node) || holderOf(node))) continue;
+      const owners = isThis
+        ? [method.parent as ts.ClassDeclaration]
+        : declarationsOf({ sourceFile: node.getSourceFile(), name: lastName(node)! });
+      for (const owner of owners.filter(ts.isClassDeclaration)) {
+        const next = calledStatic(owner, node);
+        if (next) called.add(next);
+      }
+    }
+  }
+  return called;
+}
+
 function calledStatic(cls: ts.ClassDeclaration, name: ts.Node): ts.ClassElement | undefined {
   let used = holderOf(name) ? name.parent : name;
   while (isWrapped(used.parent)) used = used.parent;
@@ -262,10 +280,11 @@ export function importedNodes(
       if (target.name !== name.text) renamed.push([name.text, target.name]);
       const roots = declarationsOf(target);
       const cls = roots.find(ts.isClassDeclaration);
-      const method = cls && withStatics ? calledStatic(cls, name) : undefined;
-      for (const node of method ? nodesIn(method) : []) statics.add(node);
-      for (const other of unitsOf(target.sourceFile))
-        if (method && isWithin(other.root, method) && inStatics.add(other)) follow(other, false);
+      for (const method of cls && withStatics ? calledStatics(cls, name) : []) {
+        for (const node of nodesIn(method)) statics.add(node);
+        for (const other of unitsOf(target.sourceFile))
+          if (isWithin(other.root, method) && inStatics.add(other)) follow(other, false);
+      }
       if (cls) continue;
       for (const other of roots.flatMap(unitAt)) follow(other, false);
     }

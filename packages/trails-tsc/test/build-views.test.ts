@@ -1209,8 +1209,9 @@ describe("runCli", () => {
       "app/controllers/posts-controller.ts",
       [
         "export class PostsController {",
+        "  o?: { status: number };",
         "  render(..._args: unknown[]): void {}",
-        "  show(): void { this.render({ ...{ plain: 'x' }, status: 404 }); this.render({ plain: 'x', ...(this ? { status: 404 } : {}) }); this.render({ partial: `posts/${this}`, locals: { foo: 1 } }); }",
+        "  show(): void { this.render({ ...{ plain: 'x' }, status: 404 }); this.render({ plain: 'x', ...(this ? { status: 404 } : {}) }); this.render({ plain: 'x', ...(this.o ?? {}) }); this.render({ plain: 'x', ...(this.o || {}) }); this.render({ plain: 'x', ...(this.o && {}) }); this.render({ partial: `posts/${this}`, locals: { foo: 1 } }); }",
         "}",
       ].join("\n"),
     );
