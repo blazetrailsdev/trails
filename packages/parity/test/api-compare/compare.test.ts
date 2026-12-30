@@ -90,6 +90,7 @@ import {
   suppressTaggedCalls,
   tagsForOwner,
   recordTaggedCalls,
+  memberNamesOf,
   declarationOnlyInFile,
   misplacedClusterVerdict,
   rubyMethodToTsForFqn,
@@ -2829,6 +2830,37 @@ describe("suppressTaggedCalls", () => {
   });
 });
 
+describe("memberNamesOf", () => {
+  const member = (name: string, over: Partial<MethodInfo>): MethodInfo =>
+    ({ name, visibility: "public", params: [], ...over }) as MethodInfo;
+  const named = (name: string): ParamInfo => ({ name, kind: "required" });
+  const info = {
+    classes: {
+      A: {
+        instanceMethods: [member("save", { params: [named("a")], calls: ["run", "!includes"] })],
+        classMethods: [member("save", { params: [named("b")], aliasParams: [named("c")] })],
+      },
+    },
+    modules: {
+      M: { instanceMethods: [member("save", { calls: ["walk"] })], classMethods: [] },
+    },
+    fileFunctions: {
+      "a.ts": [
+        member("save", { file: "test-helpers/a.ts", params: [named("d")], calls: ["help"] }),
+        member("hidden", { calls: ["run"] }),
+      ],
+    },
+  } as unknown as PackageInfo;
+
+  it("unions the signatures and calls of a package's members under each name", () => {
+    const names = memberNamesOf(info, (m) => m.name !== "hidden");
+    expect(names.params.get("save")).toEqual([[named("a")], [named("b")], [named("c")], []]);
+    expect([...names.calls.get("save")!].sort()).toEqual(["help", "run", "walk"]);
+    expect([...names.negatedCalls.get("save")!]).toEqual(["includes"]);
+    expect(names.calls.has("hidden")).toBe(false);
+  });
+});
+
 describe("recordTaggedCalls", () => {
   it("records a tag on the package under comparison", () => {
     const byFileName = new Map<string, Map<string, Map<string, Map<string, string>>>>();
@@ -2838,28 +2870,6 @@ describe("recordTaggedCalls", () => {
     expect(byFileName.get("gem-version.ts")?.get("gemVersion")?.get("")?.get("new")).toBe(
       "PERMANENT",
     );
-  });
-
-  it("ignores a dep package's tag on a file whose basename collides with ours", () => {
-    const byFileName = new Map<string, Map<string, Map<string, Map<string, string>>>>();
-    // Every package ships a `gem-version.ts`; activesupport's tag must not
-    // land under actionpack's same-named file and read as stale there.
-    recordTaggedCalls(
-      byFileName,
-      "gem-version.ts",
-      "gemVersion",
-      "",
-      ["new"],
-      { new: "PERMANENT" },
-      "dep",
-    );
-    expect(byFileName.size).toBe(0);
-    expect(
-      staleCallTags(
-        byFileName,
-        new Map([[callTagKey("gem-version.ts", "*", "gemVersion"), new Set<string>()]]),
-      ),
-    ).toEqual([]);
   });
 });
 

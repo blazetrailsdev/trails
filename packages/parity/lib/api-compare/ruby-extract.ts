@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { importParityConfig, libPathsFromConfig, requireParityConfig } from "../config.js";
+import { extractionCacheEnv } from "../extraction-cache.js";
 import { OUTPUT_DIR } from "./config.js";
 import { vendoredTree } from "../vendored-sources.js";
 import { ROOT_DIR as ROOT } from "../root.js";
@@ -29,18 +30,24 @@ export async function runRubyExtract(cwd: string = ROOT, outputPath?: string): P
   const configRoot = dirname(configFile);
   const vendorDir = join(configRoot, "vendor");
   const tree = vendoredTree(config.sources, vendorDir);
+  const paths = {
+    dirs: libPathsFromConfig(config, configRoot),
+    entryFiles: tree.libEntryFilesManifest(),
+    extraPaths: tree.libExtraPathsManifest(),
+  };
   const { stdout, stderr } = await execFileAsync("ruby", [join(DIR, "extract-ruby-api.rb")], {
     env: {
       ...process.env,
-      LIB_PATHS_JSON: JSON.stringify(libPathsFromConfig(config, configRoot)),
-      LIB_ENTRY_FILES_JSON: JSON.stringify(tree.libEntryFilesManifest()),
-      LIB_EXTRA_PATHS_JSON: JSON.stringify(tree.libExtraPathsManifest()),
+      LIB_PATHS_JSON: JSON.stringify(paths.dirs),
+      LIB_ENTRY_FILES_JSON: JSON.stringify(paths.entryFiles),
+      LIB_EXTRA_PATHS_JSON: JSON.stringify(paths.extraPaths),
       PARITY_CONFIG_PATH: configFile,
       VENDOR_ROOT: vendorDir,
       API_COMPARE_OUTPUT_DIR: OUTPUT_DIR,
       ...(config.sources.length === 0
         ? {}
         : { LOCKFILE_PATH: join(configRoot, "vendor/sources.lock.json") }),
+      ...(configRoot === ROOT ? await extractionCacheEnv("rails-api", paths) : {}),
       ...(outputPath === undefined ? {} : { RUBY_API_OUTPUT_PATH: outputPath }),
     },
     maxBuffer: 64 * 1024 * 1024,

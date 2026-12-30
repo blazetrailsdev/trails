@@ -2951,13 +2951,7 @@ export function recordTaggedCalls(
   owner: string,
   calls: string[],
   reasons: Record<string, string> | undefined,
-  scope: "package" | "dep" = "package",
 ): void {
-  // Tags on a DEP package's members are never consulted here — only the
-  // package under comparison has pairs — and the map is keyed by the relative
-  // tsFile alone, so a dep tag on a same-basename file (every package ships a
-  // `gem-version.ts`) would land under this package's file and read as stale.
-  if (scope === "dep") return;
   const byName = byFileName.get(file) ?? new Map<string, Map<string, Map<string, string>>>();
   const byClass = byName.get(name) ?? new Map<string, Map<string, string>>();
   const tagged = byClass.get(owner) ?? new Map<string, string>();
@@ -4793,6 +4787,43 @@ export function depPackageOf(ts: ApiManifest, depKey: string): PackageInfo | und
   return ts.packages[depKey] ?? ts.depPackages?.[depKey];
 }
 
+/** What one package's members record under their names, for itself and each dependent. */
+export interface MemberNames {
+  params: Map<string, ParamInfo[][]>;
+  /** The calls of every body of a name, by {@link tsBodyName}, and those its bodies negate. */
+  calls: Map<string, Set<string>>;
+  negatedCalls: Map<string, Set<string>>;
+}
+
+export function memberNamesOf(
+  info: PackageInfo,
+  includes: (m: MethodInfo) => boolean,
+): MemberNames {
+  const names: MemberNames = { params: new Map(), calls: new Map(), negatedCalls: new Map() };
+  const entities = [...Object.values(info.classes), ...Object.values(info.modules)];
+  for (const m of [
+    ...entities.flatMap((entity) => [...entity.instanceMethods, ...entity.classMethods]),
+    ...Object.values(info.fileFunctions ?? {}).flat(),
+  ]) {
+    if (!includes(m)) continue;
+    if (!isTestHelperFile(m.file ?? "")) {
+      const params = names.params.get(m.name) ?? [];
+      params.push(m.params, ...(m.aliasParams ? [m.aliasParams] : []));
+      names.params.set(m.name, params);
+    }
+    if (m.calls === undefined) continue;
+    const bodyName = tsBodyName(m.name, m.writer === true);
+    const { calls, negated } = partitionNegatedCalls(m.calls);
+    const union = names.calls.get(bodyName) ?? new Set<string>();
+    for (const c of calls) union.add(c);
+    names.calls.set(bodyName, union);
+    const negatedUnion = names.negatedCalls.get(bodyName) ?? new Set<string>();
+    for (const c of negated) negatedUnion.add(c);
+    names.negatedCalls.set(bodyName, negatedUnion);
+  }
+  return names;
+}
+
 export function buildEntitiesByName(
   pkg: string,
   ts: ApiManifest,
@@ -5075,6 +5106,16 @@ function compareUnder(
   const results: PackageResult[] = [];
   const inlinedFromPairs: InlinedFromPair[] = [];
   const tsInlinedHookTags = inlinedHookTags(ts, ruby);
+  // See tsShouldIncludeInIndex for the inclusion semantics.
+  const tsShouldInclude = (m: MethodInfo) => tsShouldIncludeInIndex(m, mode);
+  const memberNames = new Map<string, MemberNames>();
+  const memberNamesFor = (key: string): MemberNames[] => {
+    const info = depPackageOf(ts, key);
+    if (!info) return [];
+    const names = memberNames.get(key) ?? memberNamesOf(info, tsShouldInclude);
+    memberNames.set(key, names);
+    return [names];
+  };
 
   for (const [pkg, rubyPkg] of Object.entries(ruby.packages)) {
     if (filterPkg && pkg !== filterPkg) continue;
@@ -5082,8 +5123,6 @@ function compareUnder(
     const tsPkg = ts.packages[pkg];
 
     // Build per-file method index from TS: file → Set<methodName>.
-    // See tsShouldIncludeInIndex for the inclusion semantics.
-    const tsShouldInclude = (m: MethodInfo) => tsShouldIncludeInIndex(m, mode);
     const tsMethodsByFile = new Map<string, Set<string>>();
 
     // Param side-map for the advisory arity check (tsMethodsByFile carries only
@@ -5100,7 +5139,7 @@ function compareUnder(
     // The package-only signature populations the calls-parity ported-with-args
     // gate reads — see TsPortedWithArgsMaps for what each one is scoped to.
     const portedWithArgsMaps = newTsPortedWithArgsMaps();
-    const tsParamsByNameInDeps = new Map<string, ParamInfo[][]>();
+    const deps = depKeysOf(pkg).flatMap(memberNamesFor);
     const {
       paramsByNameInPkg: tsParamsByNameInPkg,
       paramsByFileNameInPkg: tsParamsByFileNameInPkg,
@@ -5177,11 +5216,12 @@ function compareUnder(
     // Same call-sets unioned by NAME across this package and its deps. Consulted ONLY by the delegation-transparency
     // gate (see effectiveTsCalls), never as the primary population — the
     // per-file scoping above is what keeps same-named methods on unrelated
-    // classes from cross-satisfying.
-    const tsCallsByName = new Map<string, Set<string>>();
-    // Same population as tsCallsByName, but the calls the extractor saw NEGATED
-    // (`!xs.includes(y)`), with the marker prefix stripped.
-    const tsNegatedCallsByName = new Map<string, Set<string>>();
+    // classes from cross-satisfying. `negatedCalls` is the same population, but
+    // the calls the extractor saw NEGATED (`!xs.includes(y)`), with the marker
+    // prefix stripped.
+    const pooled = [...(tsPkg ? memberNamesFor(pkg) : []), ...deps];
+    const callsNamed = (name: string, kind: "calls" | "negatedCalls"): string[] =>
+      pooled.flatMap((names) => [...(names[kind].get(name) ?? [])]);
     // Per-file name → partitioned call-set, memoized: the same-file closure
     // (see effectiveTsCalls) walks it once per matched pair.
     type PartitionedCalls = ReturnType<typeof partitionNegatedCalls>;
@@ -5254,84 +5294,66 @@ function compareUnder(
       }
       return hosts;
     };
-    const recordTsParams = (
-      m: MethodInfo,
-      file = m.file ?? "",
-      scope: "package" | "dep" = "package",
-      owner = "",
-    ) => {
-      if (scope === "package") {
-        const owners = tsOwnersByFileName.get(file) ?? new Map<string, Set<string>>();
-        owners.set(m.name, (owners.get(m.name) ?? new Set<string>()).add(owner));
-        tsOwnersByFileName.set(file, owners);
-        if (m.file !== undefined && m.file !== file) {
-          const byName =
-            tsDeclFileByFileNameOwner.get(file) ?? new Map<string, Map<string, string>>();
-          const byOwner = byName.get(m.name) ?? new Map<string, string>();
-          byOwner.set(owner, m.file);
-          byName.set(m.name, byOwner);
-          tsDeclFileByFileNameOwner.set(file, byName);
-        }
-        if (m.aliasOf !== undefined) {
-          const aliasNames = tsAliasNamesByFileName.get(file) ?? new Set<string>();
-          aliasNames.add(m.name);
-          tsAliasNamesByFileName.set(file, aliasNames);
-        }
-        const admits =
-          tsAdmitsBooleanByFileName.get(file) ?? new Map<string, (boolean | undefined)[]>();
-        admits.set(m.name, [...(admits.get(m.name) ?? []), m.admitsBoolean]);
-        tsAdmitsBooleanByFileName.set(file, admits);
-        if (overridesColumnReader(m)) {
-          tsColumnReadersByFile.set(
-            file,
-            (tsColumnReadersByFile.get(file) ?? new Set<string>()).add(m.name),
-          );
-        }
-        const byShape = m.bodyless === true ? tsBodylessOwnersByFileName : tsBodiedOwnersByFileName;
-        const shapeOwners = byShape.get(file) ?? new Map<string, Set<string>>();
-        shapeOwners.set(m.name, (shapeOwners.get(m.name) ?? new Set<string>()).add(owner));
-        byShape.set(file, shapeOwners);
-        if (m.writer === true) {
-          const writerOwners = tsWriterOwnersByFileName.get(file) ?? new Map<string, Set<string>>();
-          writerOwners.set(m.name, (writerOwners.get(m.name) ?? new Set<string>()).add(owner));
-          tsWriterOwnersByFileName.set(file, writerOwners);
-        } else {
-          const readerOwners = tsReaderOwnersByFileName.get(file) ?? new Map<string, Set<string>>();
-          readerOwners.set(m.name, (readerOwners.get(m.name) ?? new Set<string>()).add(owner));
-          tsReaderOwnersByFileName.set(file, readerOwners);
-        }
+    const recordTsParams = (m: MethodInfo, file: string, owner = "") => {
+      const owners = tsOwnersByFileName.get(file) ?? new Map<string, Set<string>>();
+      owners.set(m.name, (owners.get(m.name) ?? new Set<string>()).add(owner));
+      tsOwnersByFileName.set(file, owners);
+      if (m.file !== undefined && m.file !== file) {
+        const byName =
+          tsDeclFileByFileNameOwner.get(file) ?? new Map<string, Map<string, string>>();
+        const byOwner = byName.get(m.name) ?? new Map<string, string>();
+        byOwner.set(owner, m.file);
+        byName.set(m.name, byOwner);
+        tsDeclFileByFileNameOwner.set(file, byName);
       }
-      if (scope === "package") {
-        const sigs = tsParamsByName.get(m.name) ?? [];
-        sigs.push(arityParams(m));
-        tsParamsByName.set(m.name, sigs);
-        recordTsPortedWithArgs(portedWithArgsMaps, m, file, owner);
+      if (m.aliasOf !== undefined) {
+        const aliasNames = tsAliasNamesByFileName.get(file) ?? new Set<string>();
+        aliasNames.add(m.name);
+        tsAliasNamesByFileName.set(file, aliasNames);
       }
-      if (scope === "dep" && !isTestHelperFile(file)) {
-        tsParamsByNameInDeps.set(m.name, [
-          ...(tsParamsByNameInDeps.get(m.name) ?? []),
-          m.params,
-          ...(m.aliasParams ? [m.aliasParams] : []),
-        ]);
+      const admits =
+        tsAdmitsBooleanByFileName.get(file) ?? new Map<string, (boolean | undefined)[]>();
+      admits.set(m.name, [...(admits.get(m.name) ?? []), m.admitsBoolean]);
+      tsAdmitsBooleanByFileName.set(file, admits);
+      if (overridesColumnReader(m)) {
+        tsColumnReadersByFile.set(
+          file,
+          (tsColumnReadersByFile.get(file) ?? new Set<string>()).add(m.name),
+        );
       }
-      if (scope === "package") {
-        const byName = tsBlockSigsByFileName.get(file) ?? new Map<string, ParamInfo[][]>();
-        const blockSigs = byName.get(m.name) ?? [];
-        blockSigs.push(m.params);
-        if (m.aliasParams) blockSigs.push(m.aliasParams);
-        if (isInternalGenerator(m)) blockSigs.push(GENERATOR_BLOCK);
-        byName.set(m.name, blockSigs);
-        tsBlockSigsByFileName.set(file, byName);
-        const byOwner = tsBlockSigsByFileOwnerName.get(file) ?? new Map<string, ParamInfo[][]>();
-        const ownerKey = `${owner}#${m.name}`;
-        byOwner.set(ownerKey, [
-          ...(byOwner.get(ownerKey) ?? []),
-          m.params,
-          ...(m.aliasParams ? [m.aliasParams] : []),
-          ...(isInternalGenerator(m) ? [GENERATOR_BLOCK] : []),
-        ]);
-        tsBlockSigsByFileOwnerName.set(file, byOwner);
+      const byShape = m.bodyless === true ? tsBodylessOwnersByFileName : tsBodiedOwnersByFileName;
+      const shapeOwners = byShape.get(file) ?? new Map<string, Set<string>>();
+      shapeOwners.set(m.name, (shapeOwners.get(m.name) ?? new Set<string>()).add(owner));
+      byShape.set(file, shapeOwners);
+      if (m.writer === true) {
+        const writerOwners = tsWriterOwnersByFileName.get(file) ?? new Map<string, Set<string>>();
+        writerOwners.set(m.name, (writerOwners.get(m.name) ?? new Set<string>()).add(owner));
+        tsWriterOwnersByFileName.set(file, writerOwners);
+      } else {
+        const readerOwners = tsReaderOwnersByFileName.get(file) ?? new Map<string, Set<string>>();
+        readerOwners.set(m.name, (readerOwners.get(m.name) ?? new Set<string>()).add(owner));
+        tsReaderOwnersByFileName.set(file, readerOwners);
       }
+      const sigs = tsParamsByName.get(m.name) ?? [];
+      sigs.push(arityParams(m));
+      tsParamsByName.set(m.name, sigs);
+      recordTsPortedWithArgs(portedWithArgsMaps, m, file, owner);
+      const byName = tsBlockSigsByFileName.get(file) ?? new Map<string, ParamInfo[][]>();
+      const blockSigs = byName.get(m.name) ?? [];
+      blockSigs.push(m.params);
+      if (m.aliasParams) blockSigs.push(m.aliasParams);
+      if (isInternalGenerator(m)) blockSigs.push(GENERATOR_BLOCK);
+      byName.set(m.name, blockSigs);
+      tsBlockSigsByFileName.set(file, byName);
+      const byOwner = tsBlockSigsByFileOwnerName.get(file) ?? new Map<string, ParamInfo[][]>();
+      const ownerKey = `${owner}#${m.name}`;
+      byOwner.set(ownerKey, [
+        ...(byOwner.get(ownerKey) ?? []),
+        m.params,
+        ...(m.aliasParams ? [m.aliasParams] : []),
+        ...(isInternalGenerator(m) ? [GENERATOR_BLOCK] : []),
+      ]);
+      tsBlockSigsByFileOwnerName.set(file, byOwner);
       const bodyName = tsBodyName(m.name, m.writer === true);
       if (m.missingRailsCalls !== undefined) {
         recordTaggedCalls(
@@ -5341,7 +5363,6 @@ function compareUnder(
           owner,
           m.missingRailsCalls,
           m.missingRailsCallReasons,
-          scope,
         );
       }
       if (m.missingRailsArgs !== undefined) {
@@ -5352,7 +5373,6 @@ function compareUnder(
           owner,
           m.missingRailsArgs,
           m.missingRailsArgsReasons,
-          scope,
         );
       }
       if (m.missingRailsNames !== undefined) {
@@ -5363,7 +5383,6 @@ function compareUnder(
           owner,
           m.missingRailsNames,
           undefined,
-          scope,
         );
       }
       for (const [receipts, byFileName] of [
@@ -5378,20 +5397,14 @@ function compareUnder(
           owner,
           [...new Set(receipts)],
           Object.fromEntries([...receiptCounts(receipts)].map(([token, n]) => [token, String(n)])),
-          scope,
         );
       }
       const declaredHere = m.file === undefined || m.file === file;
-      if (
-        m.inlinedFrom !== undefined &&
-        m.name === "constructor" &&
-        scope === "package" &&
-        declaredHere
-      ) {
+      if (m.inlinedFrom !== undefined && m.name === "constructor" && declaredHere) {
         const byOwner = tsInlinedFromByFileOwner.get(file) ?? new Map<string, InlinedFrom[]>();
         byOwner.set(owner, m.inlinedFrom);
         tsInlinedFromByFileOwner.set(file, byOwner);
-      } else if (m.inlinedFrom !== undefined && scope === "package" && declaredHere) {
+      } else if (m.inlinedFrom !== undefined && declaredHere) {
         const byKey = tsInlinedMethodTagsByFile.get(file) ?? new Map<string, InlinedFrom[]>();
         byKey.set(`${owner}#${m.name}`, m.inlinedFrom);
         tsInlinedMethodTagsByFile.set(file, byKey);
@@ -5401,12 +5414,12 @@ function compareUnder(
       // so the file-keyed BODY maps below take this package's members only, or
       // a dep's same-named body joins the union the call gates compare against.
       // The by-NAME pools stay dep-wide (RFC 0126).
-      if (m.callSeq !== undefined && scope === "package") {
+      if (m.callSeq !== undefined) {
         const byName = tsCallSeqByFileName.get(file) ?? new Map<string, string[][]>();
         byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.callSeq]);
         tsCallSeqByFileName.set(file, byName);
       }
-      if (m.callArgs !== undefined && scope === "package") {
+      if (m.callArgs !== undefined) {
         const byName = tsCallArgsByFileName.get(file) ?? new Map<string, CallSite[][]>();
         byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.callArgs]);
         tsCallArgsByFileName.set(file, byName);
@@ -5417,7 +5430,7 @@ function compareUnder(
         byOwner.set(bodyName, sets);
         tsCallArgsByFileNameOwner.set(file, byOwner);
       }
-      if (m.skeleton !== undefined && scope === "package") {
+      if (m.skeleton !== undefined) {
         const byName = tsSkeletonByFileName.get(file) ?? new Map<string, string[][]>();
         byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.skeleton]);
         tsSkeletonByFileName.set(file, byName);
@@ -5431,30 +5444,21 @@ function compareUnder(
         bodiesByName.set(bodyName, bodies);
         tsSkeletonBodiesByFileName.set(file, bodiesByName);
       }
-      if (m.localSkeleton !== undefined && scope === "package") {
+      if (m.localSkeleton !== undefined) {
         const byName = tsLocalSkeletonByFileName.get(file) ?? new Map<string, string[][]>();
         byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.localSkeleton]);
         tsLocalSkeletonByFileName.set(file, byName);
       }
       if (m.calls !== undefined) {
-        if (scope === "package") {
-          const byName = tsCallsByFileName.get(file) ?? new Map<string, string[][]>();
-          byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.calls]);
-          tsCallsByFileName.set(file, byName);
-          const byOwner =
-            tsCallsByFileNameOwner.get(file) ?? new Map<string, Map<string, string[][]>>();
-          const sets = byOwner.get(bodyName) ?? new Map<string, string[][]>();
-          sets.set(owner, [...(sets.get(owner) ?? []), m.calls]);
-          byOwner.set(bodyName, sets);
-          tsCallsByFileNameOwner.set(file, byOwner);
-        }
-        const { calls, negated } = partitionNegatedCalls(m.calls);
-        const union = tsCallsByName.get(bodyName) ?? new Set<string>();
-        for (const c of calls) union.add(c);
-        tsCallsByName.set(bodyName, union);
-        const negatedUnion = tsNegatedCallsByName.get(bodyName) ?? new Set<string>();
-        for (const c of negated) negatedUnion.add(c);
-        tsNegatedCallsByName.set(bodyName, negatedUnion);
+        const byName = tsCallsByFileName.get(file) ?? new Map<string, string[][]>();
+        byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.calls]);
+        tsCallsByFileName.set(file, byName);
+        const byOwner =
+          tsCallsByFileNameOwner.get(file) ?? new Map<string, Map<string, string[][]>>();
+        const sets = byOwner.get(bodyName) ?? new Map<string, string[][]>();
+        sets.set(owner, [...(sets.get(owner) ?? []), m.calls]);
+        byOwner.set(bodyName, sets);
+        tsCallsByFileNameOwner.set(file, byOwner);
       }
     };
 
@@ -5465,7 +5469,7 @@ function compareUnder(
         for (const m of [...cls.instanceMethods, ...cls.classMethods]) {
           if (tsShouldInclude(m)) {
             methods.add(m.name);
-            recordTsParams(m, file, "package", cls.name);
+            recordTsParams(m, file, cls.name);
           }
         }
         tsMethodsByFile.set(file, methods);
@@ -5493,19 +5497,6 @@ function compareUnder(
           }
           tsMethodsByFile.set(file, methods);
         }
-      }
-    }
-
-    for (const depKey of depKeysOf(pkg)) {
-      const depPkg = depPackageOf(ts, depKey);
-      if (!depPkg) continue;
-      for (const ent of [...Object.values(depPkg.classes), ...Object.values(depPkg.modules)]) {
-        for (const m of [...ent.instanceMethods, ...ent.classMethods]) {
-          if (tsShouldInclude(m)) recordTsParams(m, m.file ?? "", "dep", ent.name);
-        }
-      }
-      for (const fns of Object.values(depPkg.fileFunctions ?? {})) {
-        for (const fn of fns) if (tsShouldInclude(fn)) recordTsParams(fn, fn.file ?? "", "dep");
       }
     }
 
@@ -6368,7 +6359,7 @@ function compareUnder(
         const effective = effectiveTsCalls(
           bodyName,
           own.calls,
-          (n) => tsCallsByName.get(n),
+          (n) => callsNamed(n, "calls"),
           sameFileCalls,
           reached,
         );
@@ -6385,7 +6376,7 @@ function compareUnder(
           for (const c of sameFile.get(n)?.nativeForms ?? []) tsNativeForms.add(c);
         }
         if (isDelegatingWrapper(bodyName, own.calls)) {
-          for (const c of tsNegatedCallsByName.get(bodyName) ?? []) negatedTsCalls.add(c);
+          for (const c of callsNamed(bodyName, "negatedCalls")) negatedTsCalls.add(c);
         }
         for (const c of graphCalls.negated) negatedTsCalls.add(c);
         for (const c of graphCalls.nativeForms) tsNativeForms.add(c);
@@ -6698,7 +6689,7 @@ function compareUnder(
             (ts.newOf !== undefined ? inheritedConstructorSigs(ts.newOf, tsFile) : undefined) ??
               resolveCalleeSigs(
                 portedWithArgsSigs(tsFile, ts.name),
-                tsParamsByNameInDeps.get(ts.name),
+                deps.flatMap((names) => names.params.get(ts.name) ?? []),
                 ts.recv === undefined && tsClass !== undefined
                   ? (tsParamsByFileOwnerNameInPkg.get(tsFile)?.get(`${tsClass}#${ts.name}`) ?? [])
                   : [],

@@ -11,7 +11,7 @@ import { spawnSync, type SpawnSyncOptions } from "child_process";
 import { existsSync, readFileSync } from "fs";
 
 import { configOutputDir } from "./config.js";
-import { commandsOf } from "./comparison.js";
+import { commandsOf, extractionCaches } from "./comparison.js";
 import { ROOT_DIR, parityConfig } from "./root.js";
 import type { ApiManifest } from "./types.js";
 import {
@@ -380,7 +380,8 @@ async function ensureManifests(root: string, refresh: boolean): Promise<void> {
     if (refresh) await fs.rm(path.join(root, file), { force: true });
     else if ((await mtimeMs(root, file)) !== null) continue;
     console.error(`==> rails:find: building ${what} manifest (one-time)…`);
-    for (const command of commandsOf({ id: what, after: [], runs: [script] }, null, [])) {
+    const gate = { id: what, after: [], runs: [script] };
+    for (const command of commandsOf(gate, null, [], await extractionCaches())) {
       const env = { ...process.env, ...command.env };
       const options: SpawnSyncOptions = { cwd: root, env, stdio: ["ignore", 2, 2] };
       const result = spawnSync(command.cmd, command.args, options);

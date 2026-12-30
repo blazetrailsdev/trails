@@ -24,32 +24,25 @@
  * `API_COMPARE_FORCE`: it overrides `--cached`, drops fetch's offline
  * fast-path, and bypasses the shared Rails-manifest cache.
  *
- * The Ruby extract is the dominant cost of a full run (~25s of ~31s), and every
- * worktree extracts the same vendored Rails, so it goes through the same
- * content-keyed cross-worktree cache api-compare uses
- * (`packages/parity/lib/api-compare/shared-cache.ts`): the first worktree to extract a
- * given `vendor/` + extractor pays for all of them.
+ * The Ruby extract is the dominant cost of a full run, and every worktree extracts
+ * the same vendored sources, so each package's goes through the content-keyed
+ * cross-worktree cache api-compare uses (`extraction-cache.ts`): the first worktree
+ * to extract a package at a given pin pays for all of them.
  */
 import { execFile } from "node:child_process";
-import { access, mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { access, readFile, stat } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { vendoredSourceFiles } from "../config.js";
+import { extractionCacheEnv } from "../extraction-cache.js";
 import { runFetch } from "../vendor-fetch.js";
 import { SOURCES, testExtraPathsManifest, testPathsManifest, VENDOR_DIR } from "../vendored.js";
 import { loadTestLedger } from "../api-compare/bump-ledger.js";
 import { main as extractTsTests } from "./extract-ts-tests.js";
 import { main as runCompare } from "./compare.js";
-import {
-  sharedCacheDir,
-  hashParts,
-  fileHash,
-  readSharedFor,
-  publishShared,
-  pruneSharedCache,
-} from "@blazetrails/parity/shared-cache";
+import { pruneSharedCache } from "@blazetrails/parity/shared-cache";
 import { outputDir } from "../output-dir.js";
 import { ROOT_DIR as ROOT, parityConfig } from "../root.js";
 
@@ -80,6 +73,10 @@ async function runRubyExtract(): Promise<void> {
       TEST_EXTRA_PATHS_JSON: JSON.stringify(testExtraPathsManifest()),
       TEST_COMPARE_OUTPUT_DIR: OUTPUT_DIR,
       LOCKFILE_PATH: join(ROOT, "vendor/sources.lock.json"),
+      ...(await extractionCacheEnv("rails-tests", {
+        dirs: testPathsManifest(),
+        extraPaths: testExtraPathsManifest(),
+      })),
     },
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -90,8 +87,7 @@ async function runRubyExtract(): Promise<void> {
 /**
  * The test-compare analogue of api-compare's `RAILS_INPUTS`: the lockfile
  * (re-fetch), sources.ts and parity.config.ts (registry edits, whence `testPathsManifest()`), and
- * the extractor script (output-shape changes). The shared cache keys on their
- * CONTENT, so a key computed in one worktree matches another's.
+ * the extractor script (output-shape changes).
  */
 const RAILS_INPUTS = [
   ...vendoredSourceFiles(parityConfig, ROOT),
@@ -100,17 +96,10 @@ const RAILS_INPUTS = [
   join(DIR, "extract-ruby-tests.rb"),
 ];
 
-/** Content key for the Rails test manifest, or null if any input is missing. */
-async function railsCacheKey(): Promise<string | null> {
-  const inputs = await Promise.all(RAILS_INPUTS.map(fileHash));
-  if (inputs.some((h) => h === null)) return null;
-  return hashParts(inputs as string[]);
-}
-
 /**
  * True when `output/rails-tests.json` is already newer than every input and holds
  * every package: this worktree is warm, so re-running Ruby would reproduce it byte
- * for byte. Checked before the shared cache so the common warm path never pays a
+ * for byte. Checked before Ruby starts so the common warm path never pays a
  * multi-MB rewrite. Unlike api-compare's extractor the Ruby side has no
  * mtime gate of its own, so this is the only thing standing between a warm run
  * and the ~25s subprocess.
@@ -140,39 +129,17 @@ async function isWhole(
 }
 
 /**
- * Run the Ruby extractor, but first consult the cross-worktree shared cache.
- * A hit writes `output/rails-tests.json` directly and skips the subprocess; a
- * miss runs Ruby and publishes the result for sibling worktrees.
- * `TEST_COMPARE_FORCE=1` bypasses both layers, as `API_COMPARE_FORCE` does.
+ * Run the Ruby extractor unless this worktree's whole manifest is current. A
+ * package already extracted, here or in another worktree, is read from the shared
+ * cache (extraction-cache.ts). `TEST_COMPARE_FORCE=1` bypasses both, as
+ * `API_COMPARE_FORCE` does.
  */
-async function runRubyExtractShared(): Promise<void> {
-  const railsOut = join(OUTPUT_DIR, "rails-tests.json");
-  if (!force && (await railsOutputFresh(railsOut))) {
+export async function runRubyExtractShared(): Promise<void> {
+  if (!force && (await railsOutputFresh(join(OUTPUT_DIR, "rails-tests.json")))) {
     process.stdout.write("Rails test manifest is current; skipping Ruby extract\n");
     return;
   }
-
-  const sharedDir = force ? null : await sharedCacheDir(ROOT, process.env.PARITY_CACHE_DIR);
-  const key = sharedDir ? await railsCacheKey() : null;
-
-  if (sharedDir && key) {
-    const cached = await readSharedFor(sharedDir, "rails-tests", key, ROOT);
-    if (cached !== null) {
-      await mkdir(OUTPUT_DIR, { recursive: true });
-      await writeFile(railsOut, cached);
-      process.stdout.write("Rails test manifest served from shared cross-worktree cache\n");
-      return;
-    }
-  }
-
   await runRubyExtract();
-
-  if (sharedDir && key) {
-    const produced = await readFile(railsOut, "utf-8").catch(() => null);
-    if (produced !== null) {
-      await publishShared(sharedDir, "rails-tests", key, produced, basename(ROOT));
-    }
-  }
 }
 
 /**
