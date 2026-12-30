@@ -1715,6 +1715,7 @@ end`,
   inflect.irregular "cactus", "cacti"
   inflect.uncountable "garden"
   inflect.clear :uncountables
+  inflect.clear "plurals"
   inflect.uncountable "metadata_cache", "police", %w[ pollen ]
   inflect.uncountable(*%w[ moss ])
   inflect.plural(/\\A(o)x_eye\\z/i, '\\1xen_eye')
@@ -1769,6 +1770,7 @@ end`,
     expect(pluralOf("abcdefghijkl", "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)", "\\12")).toBe("a2");
     expect(pluralOf("ox", "x$", "\\&\\0$1\\\\")).toBe("oxx$1\\");
     expect(pluralOf("ox", "(?<end>x)$", "\\k<end>en")).toBe("oxen");
+    expect(pluralOf("xy", "(?<a>x)(y)", "\\2|\\1")).toBe("|");
   });
 
   it("names a model's own table with the app's inflections in the models level", async () => {

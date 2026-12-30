@@ -19,7 +19,8 @@ function ruleOf(rule: RubyRule): RegExp | null {
 }
 
 function replacementOf(replacement: string, rule: RegExp): string {
-  const groups = new RegExp(`${rule.source}|`, rule.flags).exec("")!.length - 1;
+  const found = new RegExp(`${rule.source}|`, rule.flags).exec("")!;
+  const groups = found.groups ? 0 : found.length - 1;
   return replacement.replace(
     /\$|\\(?:k<(\w+)>|([\d\\&`']))/g,
     (match, name?: string, escaped = "") => {

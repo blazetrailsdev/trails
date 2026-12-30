@@ -50,8 +50,8 @@ class InflectionVisitor < Prism::Visitor
     when :uncountable
       @rules << [node.name, *given.flat_map { |arg| words_of(arg) }.filter_map { |arg| literal_of(arg) }]
     when :clear
-      @acronyms.clear if (args & ["all", "acronyms"]).any? || args.empty?
-      scope = given.empty? ? "all" : args.first
+      scope = given.empty? ? "all" : (args.first if given.first.is_a?(Prism::SymbolNode))
+      @acronyms.clear if %w[all acronyms].include?(scope)
       @rules << [node.name, scope] if scope
     end
     super
