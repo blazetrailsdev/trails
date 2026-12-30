@@ -23,7 +23,7 @@ const { Memory, ActorLimit, Sync } = Flipper.Adapters;
 type App = RackApp | RackMiddleware;
 
 const newMemoizer = (app: (env: RackEnv) => unknown, opts?: MemoizerOptions) =>
-  new Memoizer(app as unknown as RackApp, opts);
+  new Memoizer(app, opts);
 
 function flipperMiddleware(
   context: () => { flipper: DSL; adapter: OperationLogger },

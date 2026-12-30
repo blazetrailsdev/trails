@@ -137,7 +137,7 @@ export class Engine extends TrailsEngine {
         });
 
         if (flipper.testHelp) {
-          const { TestHelp } = await import("./test-help.js");
+          const { TestHelp } = await import("@blazetrails/flipper/test-help");
           TestHelp.flipperConfigureNamedInstances();
         }
 
@@ -221,7 +221,7 @@ export class Engine extends TrailsEngine {
     );
 
     this.initializer("flipper.test", async (app: Application) => {
-      if (app.config.flipper.testHelp) await import("./test-help.js");
+      if (app.config.flipper.testHelp) await import("@blazetrails/flipper/test-help");
     });
   }
 

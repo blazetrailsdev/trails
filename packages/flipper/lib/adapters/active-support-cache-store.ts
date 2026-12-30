@@ -37,7 +37,7 @@ export class ActiveSupportCacheStore extends CacheBase<CacheStore> {
       ttl ??= null;
     } else {
       warn(
-        "DEPRECATION WARNING: The `expiresIn` kwarg is deprecated for " +
+        "DEPRECATION WARNING: The `expires_in` kwarg is deprecated for " +
           "Flipper::Adapters::ActiveSupportCacheStore and will be removed " +
           "in the next major version. Please pass in expires in as third " +
           "argument instead.",

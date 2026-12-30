@@ -28,7 +28,7 @@ describe("Flipper::Instrumentation::LogSubscriber", () => {
     logger.formatter = {
       call: (_severity: unknown, _datetime: unknown, _progname: unknown, msg: unknown) =>
         `${msg as string}\n`,
-    } as never;
+    };
     LogSubscriber.logger = logger;
   });
 

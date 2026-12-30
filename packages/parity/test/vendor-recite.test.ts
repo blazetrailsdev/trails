@@ -92,6 +92,19 @@ describe("vendor:recite", () => {
     expect(reciteText(notCitations, { rails: "v8.1.4.1" })).toBe(notCitations);
   });
 
+  it("leaves a quoted <source>/<version>/ string that names no file alone", () => {
+    const keys = `cache.read("flipper/v1/features"); cache.read("flipper/v1/feature/stats");`;
+    expect(reciteText(keys, { flipper: "v1.5.1" })).toBe(keys);
+    const interpolated = "cache.read(`flipper/v1/feature/${feature.key}`)";
+    expect(reciteText(interpolated, { flipper: "v1.5.1" })).toBe(interpolated);
+    expect(reciteText("`rails/v8.0.5.2/${file}`", { rails: "v8.1.4.1" })).toBe(
+      "`rails/v8.1.4.1/${file}`",
+    );
+    expect(reciteText("read `rails/v8.0.5.2/`", { rails: "v8.1.4.1" })).toBe(
+      "read `rails/v8.1.4.1/`",
+    );
+  });
+
   it("rewrites unversioned and stale citations and leaves versioned ones alone", async () => {
     const root = await fixtureTree();
     try {

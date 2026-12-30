@@ -109,7 +109,8 @@ A named instance configured with `cloud` raises `LoadError` when it is built, un
 
 With `FLIPPER_CLOUD_TOKEN` set, the engine raises the same `LoadError` at boot. It
 raises where Ruby requires `flipper/cloud`, so an app never runs on its local adapter
-while it is meant to sync.
+while it is meant to sync. The engine's `paths["config/routes.rb"]` mounts
+`flipper/cloud/routes`, so it comes with that file.
 
 ## `TestHelp` has no RSpec branch
 

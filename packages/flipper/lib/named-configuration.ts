@@ -221,13 +221,13 @@ export class NamedConfiguration extends Configuration {
     envValue: string | null,
   ): CloudCredentials[K] {
     if (Object.hasOwn(this._cloudOptions, key)) {
-      return this._cloudOptions[key] as CloudCredentials[K];
+      return this._cloudOptions[key];
     }
 
     const credentialValue = credentials[key];
     if (credentialValue != null) return credentialValue;
 
-    return envValue as CloudCredentials[K];
+    return envValue;
   }
 
   /** @internal */

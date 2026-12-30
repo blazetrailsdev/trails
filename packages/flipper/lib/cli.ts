@@ -157,7 +157,7 @@ export class CLI extends OptionParser {
         const values: unknown[] = [];
 
         c.on("-a id", "--actor=id", `${action} for an actor`, (id) => {
-          values.push(new Flipper.Actor(id as string));
+          values.push(new Flipper.Actor(id));
         });
         c.on("-g name", "--group=name", `${action} for a group`, (name) => {
           values.push(new Flipper.Types.Group(name as string));
@@ -357,46 +357,53 @@ export class CLI extends OptionParser {
     features = [...features];
     const padding = Math.max(...(features as Feature[]).map((f) => f.key.length));
 
-    const lines: string[] = [];
-    for (const feature of features) {
-      let summary: string;
-      switch (await feature.state()) {
-        case "on":
-          summary = this.colorize("⏺ enabled", [":GREEN"]);
-          break;
-        case "off":
-          summary = "⦸ disabled";
-          break;
-        default: {
-          const gates: string[] = [];
-          for (const gate of await feature.enabledGates()) {
-            switch (gate.name) {
-              case "actor":
-                gates.push(this.pluralize((await feature.actorsValue()).size, "actor", "actors"));
-                break;
-              case "group":
-                gates.push(this.pluralize((await feature.groupsValue()).size, "group", "groups"));
-                break;
-              case "percentage_of_actors":
-                gates.push(`${await feature.percentageOfActorsValue()}% of actors`);
-                break;
-              case "percentage_of_time":
-                gates.push(`${await feature.percentageOfTimeValue()}% of time`);
-                break;
-              case "expression":
-                gates.push("an expression");
-                break;
-            }
+    return (
+      await Promise.all(
+        (features as Feature[]).map(async (feature) => {
+          let summary: string;
+          switch (await feature.state()) {
+            case "on":
+              summary = this.colorize("⏺ enabled", [":GREEN"]);
+              break;
+            case "off":
+              summary = "⦸ disabled";
+              break;
+            default:
+              summary =
+                `${this.colorize("◯ enabled", [":YELLOW"])} for ` +
+                (
+                  await Promise.all(
+                    (await feature.enabledGates()).map(async (gate) => {
+                      switch (gate.name) {
+                        case "actor":
+                          return this.pluralize(
+                            (await feature.actorsValue()).size,
+                            "actor",
+                            "actors",
+                          );
+                        case "group":
+                          return this.pluralize(
+                            (await feature.groupsValue()).size,
+                            "group",
+                            "groups",
+                          );
+                        case "percentage_of_actors":
+                          return `${await feature.percentageOfActorsValue()}% of actors`;
+                        case "percentage_of_time":
+                          return `${await feature.percentageOfTimeValue()}% of time`;
+                        case "expression":
+                          return "an expression";
+                      }
+                      return null;
+                    }),
+                  )
+                ).join(", ");
           }
-          summary = `${this.colorize("◯ enabled", [":YELLOW"])} for ` + gates.join(", ");
-        }
-      }
 
-      lines.push(
-        this.colorize(feature.key.padEnd(padding), [":BOLD", ":WHITE"]) + ` is ${summary}`,
-      );
-    }
-    return lines.join("\n");
+          return this.colorize(feature.key.padEnd(padding), [":BOLD", ":WHITE"]) + ` is ${summary}`;
+        }),
+      )
+    ).join("\n");
   }
 
   async featureDetails(feature: Feature): Promise<string> {
@@ -412,18 +419,14 @@ export class CLI extends OptionParser {
         const lines = await Promise.all(
           (await feature.enabledGates()).map(async (gate) => {
             switch (gate.name) {
-              case "actor": {
-                const actorsValue = await feature.actorsValue();
-                return [this.pluralize(actorsValue.size, "actor", "actors")].concat(
-                  [...actorsValue].map((actor) => `- ${actor}`),
-                );
-              }
-              case "group": {
-                const groupsValue = await feature.groupsValue();
-                return [this.pluralize(groupsValue.size, "group", "groups")].concat(
-                  [...groupsValue].map((group) => `  - ${group}`),
-                );
-              }
+              case "actor":
+                return [
+                  this.pluralize((await feature.actorsValue()).size, "actor", "actors"),
+                ].concat([...(await feature.actorsValue())].map((actor) => `- ${actor}`));
+              case "group":
+                return [
+                  this.pluralize((await feature.groupsValue()).size, "group", "groups"),
+                ].concat([...(await feature.groupsValue())].map((group) => `  - ${group}`));
               case "percentage_of_actors":
                 return `${await feature.percentageOfActorsValue()}% of actors`;
               case "percentage_of_time":

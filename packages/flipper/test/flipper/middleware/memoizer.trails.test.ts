@@ -1,4 +1,3 @@
-import type { RackApp } from "@blazetrails/rack";
 import { Handler } from "@blazetrails/rackup";
 import { Queue } from "@blazetrails/ruby-compat/queue";
 import { expect, it } from "vitest";
@@ -37,7 +36,7 @@ it("keeps two overlapping requests' memos apart, without the running twice warni
     shutdown(): Promise<void>;
   };
   const output = await captureOutput(async () => {
-    const server = await Node.run(new Memoizer(app as unknown as RackApp), {
+    const server = await Node.run(new Memoizer(app), {
       Port: 0,
       Host: "127.0.0.1",
     });
