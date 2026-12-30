@@ -160,6 +160,14 @@ describe("buildViews initializers", () => {
     expect(codes[0]).toMatch(/^2339 Property 'reportsPath' does not exist/);
   });
 
+  it("builds an app that loads the Devise namespace without Devise", async () => {
+    const cwd = scratchApp();
+    global.TrailsTscBase = class {};
+    seats.Trails = { application: application(cwd, true).app };
+    seats.Devise = {};
+    await expect(buildViews({ cwd })).resolves.toMatchObject({ count: 1 });
+  });
+
   it("types the helpers each Devise mapping defines, with the mapping's model", async () => {
     const cwd = scratchApp();
     const write = (rel: string, body: string) => {
