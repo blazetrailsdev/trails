@@ -38,7 +38,56 @@ export const ERRNOS = (
   "ETXTBSY"
 ).split(" ");
 
-const EXTERNAL: Readonly<Record<string, readonly [name: string, module: string]>> = {
+const COMPAT = "@blazetrails/ruby-compat";
+
+const NESTED_ERRORS: Readonly<Record<string, string>> = {
+  [COMPAT]:
+    "IPAddr::AddressFamilyError IPAddr::Error IPAddr::InvalidAddressError " +
+    "IPAddr::InvalidPrefixError JSON::GeneratorError JSON::JSONError JSON::NestingError " +
+    "JSON::ParserError Net::OpenTimeout Net::ProtoAuthError Net::ProtoCommandError " +
+    "Net::ProtoFatalError Net::ProtoRetriableError Net::ProtoServerError Net::ProtoSyntaxError " +
+    "Net::ProtoUnknownError Net::ProtocolError Net::ReadTimeout Net::WriteTimeout " +
+    "OpenSSL::ASN1::ASN1Error OpenSSL::BNError OpenSSL::Cipher::CipherError OpenSSL::ConfigError " +
+    "OpenSSL::HMACError OpenSSL::KDF::KDFError OpenSSL::OpenSSLError " +
+    "OpenSSL::PKCS12::PKCS12Error OpenSSL::PKey::ECError OpenSSL::PKey::PKeyError OpenSSL::PKey::RSAError OpenSSL::SSL::SSLError " +
+    "OpenSSL::X509::CRLError OpenSSL::X509::CertificateError OpenSSL::X509::ExtensionError " +
+    "OpenSSL::X509::StoreError OpenURI::HTTPError OpenURI::HTTPRedirect " +
+    "OpenURI::TooManyRedirects OptionParser::AmbiguousOption OptionParser::InvalidArgument " +
+    "OptionParser::InvalidOption OptionParser::MissingArgument OptionParser::NeedlessArgument " +
+    "OptionParser::ParseError PStore::Error Resolv::ResolvError Resolv::ResolvTimeout " +
+    "Socket::ResolutionError SocketError Timeout::Error " +
+    "Zlib::BufError Zlib::Error " +
+    "Zlib::GzipFile::CRCError Zlib::GzipFile::Error Zlib::GzipFile::LengthError " +
+    "Zlib::GzipFile::NoFooter",
+  [`${COMPAT}/psych`]:
+    "Psych::AliasesNotEnabled Psych::AnchorNotDefined Psych::BadAlias Psych::DisallowedClass " +
+    "Psych::Exception Psych::SyntaxError",
+  [`${COMPAT}/yaml`]:
+    "YAML::AliasesNotEnabled YAML::AnchorNotDefined YAML::BadAlias YAML::DisallowedClass " +
+    "YAML::Exception YAML::SyntaxError",
+  [`${COMPAT}/tsort`]: "TSort::Cyclic",
+};
+
+const FLAT_ERRORS: Readonly<Record<string, string>> = {
+  [COMPAT]: "URI::BadURIError URI::Error URI::InvalidComponentError URI::InvalidURIError",
+  [`${COMPAT}/net/http`]: "Net::HTTPBadResponse Net::HTTPHeaderSyntaxError",
+  [`${COMPAT}/net/http/exceptions`]:
+    "Net::HTTPClientException Net::HTTPError Net::HTTPFatalError Net::HTTPRetriableError",
+};
+
+type Port = readonly [name: string, module: string];
+
+const portsOf = (errors: Readonly<Record<string, string>>, written: (name: string) => string) =>
+  Object.entries(errors).flatMap(([module, names]) =>
+    names.split(" ").map((name): [string, Port] => [name, [written(name), module]]),
+  );
+
+export const STDLIB_ERRORS: Readonly<Record<string, Port>> = Object.fromEntries([
+  ...portsOf(NESTED_ERRORS, (name) => name.replaceAll("::", ".")),
+  ...portsOf(FLAT_ERRORS, (name) => name.split("::").at(-1)!),
+]);
+
+const EXTERNAL: Readonly<Record<string, Port>> = {
   "ActiveRecord::Base": ["Base", "@blazetrails/activerecord"],
   "ActiveSupport::CurrentAttributes": ["CurrentAttributes", "@blazetrails/activesupport"],
   "ActiveModel::Model": ["Model", "@blazetrails/activemodel"],
@@ -51,9 +100,10 @@ const EXTERNAL: Readonly<Record<string, readonly [name: string, module: string]>
   ...Object.fromEntries(
     [...CORE_ERRORS, ...ERRNOS.map((name) => `Errno::${name}`)].map((name) => {
       const written = name.replace("Encoding::", "").replace("Math::", "Math").replace("::", ".");
-      return [name, [written, "@blazetrails/ruby-compat"] as const];
+      return [name, [written, COMPAT] as const];
     }),
   ),
+  ...STDLIB_ERRORS,
 };
 
 const AUGMENTED: Readonly<Record<string, string>> = {
@@ -89,12 +139,17 @@ const isConstant = (name: string): boolean => /^(::)?[A-Z]\w*(::[A-Z]\w*)*$/.tes
 
 const methodName = (name: string): string => rubyMethodToTs(name)?.[0] ?? snakeToCamel(name);
 
-const keysOf = (params: readonly RubyParam[] = []): string[] =>
-  params.filter((p) => /^key(req)?$/.test(p.kind)).map((p) => snakeToCamel(p.name!));
+const keysOf = (params: readonly RubyParam[] = [], kind = /^key(req)?$/): string[] =>
+  params.filter((p) => kind.test(p.kind)).map((p) => snakeToCamel(p.name!));
 
 function withInherited(own: string[], inherited: readonly string[]): string[] {
   const isShared = own.length === 0 || inherited.some((key) => own.includes(key));
   return isShared ? own : [...own, ...inherited];
+}
+
+function requiredWith(own: string[], inherited: readonly string[]): string[] {
+  const shared = own.filter((key) => inherited.includes(key));
+  return shared.length === inherited.length ? own : shared;
 }
 
 function braced(members: readonly string[]): string {
@@ -132,8 +187,9 @@ function homesOf(rubyFiles: Record<string, RubyFile>): Map<string, Home> {
   return homes;
 }
 
-function homeOf(constant: string, from: string, homes: Map<string, Home>) {
-  const nesting = constant.startsWith("::") ? [] : from.split("::");
+function homeOf(constant: string, from: string, homes: Map<string, Home>, isSuperclass = false) {
+  const enclosing = from.split("::").slice(0, isSuperclass ? -1 : undefined);
+  const nesting = constant.startsWith("::") ? [] : enclosing;
   return [...nesting.map((_, i) => nesting.slice(0, nesting.length - i)), []]
     .map((scope) => [...scope, constant.replace(/^::/, "")].join("::"))
     .filter((name) => name !== from)
@@ -206,8 +262,8 @@ class ScaffoldedFile {
     return `${space}.${name}`;
   }
 
-  private constant(constant: string, owner: string, line: number): string {
-    const home = homeOf(constant, owner, this.homes);
+  private constant(constant: string, owner: string, line: number, isSuperclass = false): string {
+    const home = homeOf(constant, owner, this.homes, isSuperclass);
     if (home?.file === this.rubyFile) {
       this.emit(home.owner);
       return home.name!;
@@ -377,7 +433,7 @@ class ScaffoldedFile {
       seen.push(owner);
       const superclass = info.owners?.[owner]?.superclass;
       if (superclass == null || !isConstant(superclass)) break;
-      const home = homeOf(superclass, owner, this.homes);
+      const home = homeOf(superclass, owner, this.homes, true);
       if (home === undefined) break;
       [owner, info] = [home.owner, this.code[home.file!]];
       const siblings = this.methodsOf(owner, method.singleton, info);
@@ -386,10 +442,15 @@ class ScaffoldedFile {
     return found;
   }
 
-  private inheritedKeywords(method: RubyMethod): string[] {
-    return this.overridden(method).reduceRight<string[]>((inherited, m) => {
-      return withInherited(keysOf(m.params), inherited);
-    }, []);
+  private inheritedKeywords(method: RubyMethod): { keys: string[]; required: string[] } {
+    const none = { keys: [] as string[], required: [] as string[] };
+    return this.overridden(method).reduceRight(
+      ({ keys, required }, { params }) => ({
+        keys: withInherited(keysOf(params), keys),
+        required: requiredWith(keysOf(params, /^keyreq$/), required),
+      }),
+      none,
+    );
   }
 
   private parameters(method: RubyMethod): string {
@@ -416,12 +477,17 @@ class ScaffoldedFile {
       .slice(end + 1)
       .filter(isPositional)
       .map(positional);
+    const inherited = this.inheritedKeywords(method);
+    const required = requiredWith(keysOf(params, /^keyreq$/), inherited.required);
     const keywords = params.filter(isKeyword).map(({ kind, name, default: value }) => {
       const key = snakeToCamel(name ?? "options");
       const bound = local(name, "options");
       if (kind === "keyrest") return { bound: `...${bound}`, type: "[key: string]: unknown" };
       const binding = key === bound ? key : `${key}: ${bound}`;
-      if (kind === "keyreq") return { bound: binding, type: `${key}: unknown` };
+      const isRequired = required.includes(key);
+      if (kind === "keyreq") {
+        return { bound: binding, type: `${key}${isRequired ? "" : "?"}: unknown` };
+      }
       const written = this.value(value, "", line, []);
       return { bound: `${binding} = ${written}`, type: `${key}?: unknown` };
     });
@@ -429,8 +495,8 @@ class ScaffoldedFile {
       const isNeeded = params.some((p) => p.kind === "keyreq");
       const bound = keywords.map((k) => k.bound).join(", ");
       const own = keysOf(params);
-      const inherited = withInherited(own, this.inheritedKeywords(method)).slice(own.length);
-      const types = [...keywords.map((k) => k.type), ...inherited.map((key) => `${key}?: unknown`)];
+      const added = withInherited(own, inherited.keys).slice(own.length);
+      const types = [...keywords.map((k) => k.type), ...added.map((key) => `${key}?: unknown`)];
       const type = types.join("; ");
       last.push(`{ ${bound} }: { ${type} }${isNeeded ? "" : " = {}"}`);
     }
@@ -486,10 +552,14 @@ class ScaffoldedFile {
     let parent = "";
     let superCall = "";
     if (superclass !== null && isConstant(superclass)) {
-      const base = this.constant(superclass, name, line);
-      const isHome = homeOf(superclass, name, this.homes) !== undefined;
+      const base = this.constant(superclass, name, line, true);
+      const isHome = homeOf(superclass, name, this.homes, true) !== undefined;
       parent = ` extends ${base}`;
-      const isLoose = isHome || /^(::)?(SystemExit|ZeroDivisionError)$/.test(superclass);
+      const external = superclass.replace(/^::/, "");
+      const isLoose =
+        isHome ||
+        /^(SystemExit|ZeroDivisionError)$/.test(external) ||
+        Object.hasOwn(STDLIB_ERRORS, external);
       superCall = isLoose
         ? `super(...([] as unknown as ConstructorParameters<typeof ${base}>));`
         : "super();";

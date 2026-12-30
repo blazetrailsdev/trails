@@ -47,6 +47,8 @@ class RouteVisitor < Prism::Visitor
 
   ACTIONS = %w[index create new edit show update destroy].freeze
   CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/
+  attr_reader :acronyms
+
   def names = @names.reject(&:empty?)
 
   def initialize(sources)
@@ -125,7 +127,7 @@ class RouteVisitor < Prism::Visitor
   def read_acronyms
     visitor = AcronymVisitor.new
     @sources["config/initializers/inflections.rb"]&.then { |source| Prism.parse(source).value.accept(visitor) }
-    visitor.acronyms.sort_by { |acronym| -acronym.length }
+    visitor.acronyms.grep(/\A\w+\z/).sort_by { |acronym| -acronym.length }
   end
 
   def actions_of(options) = options.slice("only", "except").then { |actions| actions.empty? ? @scope[:actions] : actions }
@@ -459,7 +461,7 @@ def ruby_of(template)
 end
 
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
-  next [file, RouteVisitor.new(JSON.parse(source)).names] if ARGV.first == "routes"
+  next [file, RouteVisitor.new(JSON.parse(source)).then { |drawn| { routes: drawn.names, acronyms: drawn.acronyms } }] if ARGV.first == "routes"
   visitor = CallVisitor.new
   root = Prism.parse(file.end_with?(".erb") ? ruby_of(source) : source).value
   root.accept(visitor)

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "../lib/app-compare.js";
 import { resolveApp, type App } from "../lib/load-config.js";
 import type { Report } from "../lib/report.js";
-import { CORE_ERRORS, ERRNOS, scaffold } from "../lib/scaffold.js";
+import { CORE_ERRORS, ERRNOS, STDLIB_ERRORS, scaffold } from "../lib/scaffold.js";
 
 const ROOT = path.join(import.meta.dirname, "../../..");
 const WRITEBOOK = path.join(ROOT, "vendor/writebook/v1.2.9");
@@ -413,6 +413,67 @@ if (!isA(Object.getPrototypeOf(Missing), compat.KeyError)) throw new Error("Miss
     expect(node).toMatchObject({ status: 0, stderr: "" });
   });
 
+  it.runIf(isBuilt)("imports the standard library errors that ruby-compat ports", async () => {
+    const names = Object.keys(STDLIB_ERRORS);
+    const errors = names.map((name) => {
+      const own = `My${name.replaceAll("::", "")}`;
+      return `class ${own} < ${name}; end\nclass ${own}Now < ${name}; def initialize(a) = super(a); end\n`;
+    });
+    await write({
+      "rails/lib/errors.rb": errors.join(""),
+      "rails/lib/unreachable.rb":
+        "class Unreachable < SocketError; end\nclass Expired < Timeout::ExitException; end",
+      "rails/lib/shop/socket_error.rb": "module Shop; class SocketError < ::SocketError; end; end",
+      "rails/lib/shop/closed.rb": "module Shop; class Closed < SocketError; end; end",
+    });
+    await scaffold(await appFor(), []);
+    expect(await read("lib/errors.ts")).not.toContain("TODO");
+    const unreachable = await read("lib/unreachable.ts");
+    expect(unreachable).toContain('import { SocketError } from "@blazetrails/ruby-compat";');
+    expect(unreachable.match(/TODO.*/g)).toEqual([
+      "TODO lib/unreachable.rb:2: Timeout::ExitException has no known port",
+    ]);
+    expect(await read("lib/shop/closed.ts")).toContain(
+      'import { SocketError } from "./socket-error.ts";',
+    );
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    const script = `const errors = await import("./lib/errors.ts");
+const { Closed } = await import("./lib/shop/closed.ts");
+for (const [name, [written, module]] of Object.entries(${JSON.stringify(STDLIB_ERRORS)})) {
+  const port = written.split(".").reduce((space, own) => space[own], await import(module));
+  const mine = errors["My" + name.replaceAll("::", "")];
+  if (!port || Object.getPrototypeOf(mine) !== port) throw new Error(name);
+}
+const { SocketError } = await import("@blazetrails/ruby-compat");
+if (Object.getPrototypeOf(Object.getPrototypeOf(Closed)) !== SocketError) throw new Error("Closed");
+const exported = new Set();
+const walk = (value, path) => {
+  if (value?.prototype instanceof Error) exported.add(path.join("::"));
+  if (path.length > 3 || !/object|function/.test(typeof value)) return;
+  for (const name of Object.getOwnPropertyNames(value ?? {})) {
+    if (/^[A-Z]/.test(name) && name !== "EXCEPTION_TYPE") walk(value[name], [...path, name]);
+  }
+};
+for (const module of ["", "/psych", "/tsort", "/yaml"]) {
+  walk({ ...(await import("@blazetrails/ruby-compat" + module)) }, []);
+}
+console.log([...exported].join("\\n"));`;
+    const node = spawnSync("node", ["--input-type=module", "-e", script], {
+      cwd,
+      encoding: "utf8",
+    });
+    expect(node).toMatchObject({ status: 0, stderr: "" });
+    const inRuby = `core = ObjectSpace.each_object(Class).to_a
+%w[ipaddr json net/http open-uri openssl optparse pstore resolv socket tsort yaml zlib].each { |lib| require lib }
+puts ARGV.select { |name| (error = Object.const_get(name, false) rescue next) <= Exception && !core.include?(error) }`;
+    const ported = spawnSync("ruby", ["-e", inRuby, ...node.stdout.trim().split("\n")], {
+      encoding: "utf8",
+    });
+    expect(ported.stdout.trim().split("\n").sort()).toEqual(names.sort());
+  });
+
   it.runIf(isBuilt)("writes overrides with other keywords that typecheck", async () => {
     await write({
       "rails/lib/memory.rb": `class Memory
@@ -420,6 +481,8 @@ if (!isA(Object.getPrototypeOf(Missing), compat.KeyError)) throw new Error("Miss
   def self.build(size: 1) = 1
   def find(id, lock: false) = 1
   def close(force: false) = 1
+  def open(force:) = 1
+  def lock(id:, force:) = 1
   if RUBY_VERSION > "3"
     def sync(source) = 1
   else
@@ -432,34 +495,61 @@ end`,
   def self.build(shared: true, **rest) = 1
   def find(id, lock: true, wait: 1) = 1
   def close(reason:) = 1
+  def open(reason:) = 1
+  def lock(id:, reason:) = 1
   def sync(source, lazy: false) = 1
 end
 class CloudMemory < SharedMemory
   def import(source, region: nil) = 1
+  def open(region:) = 1
+  def lock(region:) = 1
 end`,
     });
     await scaffold(await appFor(), []);
     const shared = await read("lib/shared-memory.ts");
     expect(
-      shared.match(/^ {2}(static )?(import|build|find|close|sync)\(.*(?=\): never)/gm),
+      shared.match(/^ {2}(static )?(import|build|find|close|open|lock|sync)\(.*(?=\): never)/gm),
     ).toEqual([
       "  static build({ shared = true, ...rest }: { shared?: unknown; [key: string]: unknown; size?: unknown } = {}",
       "  import(source: unknown, { recopy = false }: { recopy?: unknown; keepNewer?: unknown } = {}",
       "  find(id: unknown, { lock = true, wait = 1 }: { lock?: unknown; wait?: unknown } = {}",
       "  close({ reason }: { reason: unknown; force?: unknown }",
+      "  open({ reason }: { reason?: unknown; force?: unknown }",
+      "  lock({ id, reason }: { id: unknown; reason?: unknown }",
       "  sync(source: unknown, { lazy = false }: { lazy?: unknown; dryRun?: unknown } = {}",
       "  import(source: unknown, { region = null }: { region?: unknown; recopy?: unknown; keepNewer?: unknown } = {}",
+      "  open({ region }: { region: unknown; reason?: unknown; force?: unknown }",
+      "  lock({ region }: { region?: unknown; id?: unknown; reason?: unknown }",
     ]);
     const cwd = await link();
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
     expect(tsc).toMatchObject({ status: 0, stdout: "" });
   });
 
-  it("ends when a class holds one named as its superclass", async () => {
-    const ring =
-      "class Ring < Base; def turn(a: 1) = 1; class Base < Ring; def turn(b: 1) = 1; end; end";
-    await write({ "rails/lib/ring.rb": ring });
-    expect(await scaffold(await appFor(), [])).toBe(0);
+  it.runIf(isBuilt)("looks a superclass up outside its own class", async () => {
+    const ring = (name: string) =>
+      `class ${name} < Base; def turn(a: 1) = 1; class Base < ${name}; def turn(b: 1) = 1; end; end`;
+    await write({
+      "rails/lib/ring.rb": ring("Ring"),
+      "rails/lib/shop/ring.rb": `module Shop; ${ring("Ring")}; end`,
+      "rails/lib/shop/base.rb": "module Shop; class Base; def turn(c: 1) = 1; end; end",
+    });
+    await scaffold(await appFor(), []);
+    expect(await read("lib/ring.ts")).toMatch(
+      /declare const Base_: any;\n\nexport class Ring extends Base_ \{[^]*class Base extends Ring \{/,
+    );
+    expect(await read("lib/shop/ring.ts")).toMatch(
+      /import \* as Base_ from "\.\/base\.ts";\n\nexport class Ring extends Base_\.Base \{[^]*class Base extends Ring \{/,
+    );
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    const script = 'await import("./lib/shop/ring.ts");';
+    const node = spawnSync("node", ["--input-type=module", "-e", script], {
+      cwd,
+      encoding: "utf8",
+    });
+    expect(node).toMatchObject({ status: 0, stderr: "" });
   });
 
   it("keeps the files that exist and fills in the rest", async () => {
