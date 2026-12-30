@@ -159,11 +159,16 @@ a block that awaits something returns a promise, so:
 This holds wherever the call stands: in `<% const h = times(2, (i) => { %>`,
 after `yes &&` or a braceless `if`, on a receiver (`view.times`), and in an
 object argument (`f({ a: () => { %>`). The template awaits each such call, so
-`h` is the helper's answer and not a promise of it. Two blocks stay synchronous,
-and a promise written in one renders as `[object Promise]`:
+`h` is the helper's answer and not a promise of it. In a chain with `?.` before
+the call, what follows the call is read with `?.` too, so a helper that itself
+answers `null` gives `undefined` there and not a `TypeError`.
+
+Two blocks in a `<% %>` tag stay synchronous, and a promise written in one
+renders as `[object Promise]`:
 
 - the block of a method that reads its answer at once (`xs.some`, `map`,
   `filter`, `find`, `reduce`, `sort`, `replace`): awaiting would change the
-  answer;
-- a block inside a synchronous function (`(x) => times(1, () => { %>`), which
-  has nowhere to await.
+  answer. In a `<%= %>` tag such a block may await: each block that does not
+  still gives its answer, and one that does gives a promise of it;
+- a block inside a synchronous function, method, accessor, class field or
+  parameter default (`(x) => times(1, () => { %>`), which has nowhere to await.
