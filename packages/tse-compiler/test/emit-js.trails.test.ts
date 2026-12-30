@@ -538,6 +538,8 @@ describe("a block call inside a larger expression", () => {
   it.each([
     [`<% if (no)\n view.times(1, ${X}) %>`, ""],
     [`<% if (yes)\n view.times(1, ${X}) %>`, "x"],
+    [`<% const h = \`<\${new Foo().atimes(1, ${L})}>\` %><%= h %>`, "0<A>"],
+    [`<% if (yes) (yes ? times : done)(1, ${X}) %>`, "x"],
     [`<% if (no)\n times(1, ${X}) %>`, ""],
     [`<% while (no)\n view.times(1, ${X}) %>`, ""],
     [`<% for (const q of xs)\n atimes(1, ${X}) %>`, "xxx"],
@@ -548,12 +550,26 @@ describe("a block call inside a larger expression", () => {
     [`<% const g = function (x) { %>f<% } %><% view.times(1, ${X}) %>`, "x"],
     [`<% let q = 1\n /* c */ view.times(1, ${X}) %>`, "x"],
     [`<% let q = done()\n view.times(1, ${X}) %>`, "x"],
+    [`<% let q = xs!\n view.times(1, ${X}) %>`, "x"],
+    [`<% const r = /x/\n times(1, ${X}) %>`, "x"],
+    ['<% if (id({ class: "x" })) { %><%= later(1) %><% } %>', "1"],
+    ['<% const o = { class: "a" }\n if (yes) { %><%= later(1) %><% } %>', "1"],
+    ['<% const s = "a function"\n if (yes) { %><%= later(1) %><% } %>', "1"],
+    ['<% const s = "class"\n for (const q of xs) { %><%= later(q) %><% } %>', "123"],
+    ["<% class K {} if (yes) { %><%= later(1) %><% } %>", "1"],
+    ["<% switch (1) { case id(1): try { %><%= later(1) %><% } catch {} } %>", "1"],
+    ["<% switch (1) { case id(1): do { %><%= later(1) %><% } while (no) } %>", "1"],
+    [`<% atimes(1, () => { %><%= fail() %><% }).catch(() => done()) %>z`, "z"],
+    [`<% const h = await atimes(1, ${X}).then((x) => x + 1) %><%= h %>`, "xA1"],
+    [`<% const h = atimes(1, ${L}).then((x) => x + 1).finally(done).length %><%= h %>`, "02"],
   ])("keeps the statements of %s", async (src, html) => {
     expect(await run(src, locals)).toBe(html);
   });
 
   it.each([
     [`<% const h = none?.atimes(1, ${X}).length %><%= h %>`, "undefined"],
+    [`<% const h = none?.atimes(1, ${X}) /* c */ .length %><%= h %>`, "undefined"],
+    [`<% const h = none?.atimes(1, ${X}) // c\n .length %><%= h %>`, "undefined"],
     [`<% const h = none?.atimes(1, ${X}).foo.bar %><%= h %>`, "undefined"],
     [`<% const h = none?.a.atimes(1, ${X})[0] %><%= h %>`, "undefined"],
     [`<% const h = none?.atimes(1, ${X})!.length %><%= h %>`, "undefined"],
@@ -590,6 +606,9 @@ describe("a block call inside a larger expression", () => {
       `<% const o = { async m() { %><%= later(1) %><% return atimes(2, ${L}) } }; %><%= o.m() %>`,
       "101A",
     ],
+    ["<% class K { async m() { %><%= later(1) %><% } } %><%= new K().m() %>", "1undefined"],
+    ["<% class K { static async m() { if (yes) { %><%= later(1) %><% } } } %><% K.m() %>", "1"],
+    ["<% const o = { async m<T>(a: T) { %><%= later(a) %><% } }; %><% o.m(1) %>", "1"],
   ])("keeps the function of %s synchronous", async (src, html) => {
     expect(await run(src, locals)).toBe(html);
   });
@@ -599,6 +618,12 @@ describe("a block call inside a larger expression", () => {
     ["return id<Record<string, number>>(4)", "4"],
     ["return new Map<string, Array<number>>([]).size", "0"],
     ["return 1, 2 // c\n", "2"],
+    ['if (id({ class: "a" })) { return 5 } return 6', "5"],
+    ["switch (1) { case id(1): try { return 5 } catch {} }", "5"],
+    ["return 1 < 2, times(1, () => { %>x<% })", 'x"T"'],
+    ["return id<Record<string, number>>({ a: 1 }), times(1, () => { %>x<% });", 'x"T"'],
+    ["return times(1, () => { %>x<% }) + 'q', 3", "x3"],
+    ["return 1, times(1, () => { %>x<% }), 3 // c\n", "x3"],
     ["return 5;", "5"],
     ["return { a: [1, 2] }", '{"a":[1,2]}'],
     ["return xs\n .length\n", "3"],

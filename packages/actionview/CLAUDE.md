@@ -171,4 +171,5 @@ renders as `[object Promise]`:
   answer. In a `<%= %>` tag such a block may await: each block that does not
   still gives its answer, and one that does gives a promise of it;
 - a block inside a synchronous function, method, accessor, class field or
-  parameter default (`(x) => times(1, () => { %>`), which has nowhere to await.
+  parameter default (`(x) => times(1, () => { %>`), which has nowhere to await;
+  and in an `async` arrow or `async function`, which writes its own `await`.
