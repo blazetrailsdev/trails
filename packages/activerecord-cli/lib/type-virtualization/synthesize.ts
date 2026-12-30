@@ -1148,7 +1148,9 @@ function scopeReturn(info: ClassInfo, call: ScopeCall): string | undefined {
     if (!text?.includes(SCOPE_RELATION))
       return call.isAsync || !/^(undefined|null|false)$/.test(text ?? "null") ? text : undefined;
     const isPlain =
-      !text.includes("; (") && membersOf(text).every((name) => QUERY_METHODS.test(name));
+      /(^__Relation|__R : unknown\))$/.test(text) &&
+      !text.includes("; (") &&
+      membersOf(text).every((name) => QUERY_METHODS.test(name));
     if (!isRead || (isPlain && !call.isAsync)) return undefined;
     const holder = new RegExp(`${SCOPE_RELATION}(?: extends \\{ "([^"]+)":)?`, "g");
     return text.replace(holder, (found, name: string | undefined) => {
@@ -1256,7 +1258,7 @@ function scopeLine(
   const result = (relation: string): string =>
     returned === undefined
       ? relation
-      : `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? ${relation} : __Return extends null | undefined | void | false | ${AR_IMPORT}.Relation<any, any, any> ? ${relation} : __Return : never`;
+      : `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? ${relation} : __Return extends null | undefined | void | false | 0 | "" | ${AR_IMPORT}.Relation<any, any, any> ? ${relation} : __Return : never`;
   const memberName = renderDeclaredMemberName(name);
   const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_IMPORT}.Relation<__Class["prototype"]>`)}`;
   const relation = `<${["__Record extends __Model", `__Model extends ${info.name}`, ...types].join(", ")}>(${["this: { _take?: __Record | null; model: new (...args: any[]) => __Model }", ...params].join(", ")})`;

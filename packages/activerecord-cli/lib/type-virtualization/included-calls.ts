@@ -7,24 +7,21 @@ import {
   declarationsOf,
   importsOf,
   isImported,
-  usersOf,
   type Link,
   type Linked,
 } from "./module-links.js";
 import {
   isBinding,
-  isMemberName,
   isSkipList,
   lastName,
   namesIn,
   nodesIn,
   readCall,
   unwrapped,
-  wrapping,
   type RuntimeCall,
 } from "./walker.js";
 
-interface Hook extends Linked {
+interface Hook {
   key: string;
   receiver: string;
   expressions: ts.Expression[];
@@ -41,12 +38,6 @@ interface Include {
   module: ts.Expression;
   at: number;
   isCertain: boolean;
-}
-
-interface Includes {
-  modules: ReadonlyMap<string, readonly Include[]>;
-  followed: ReadonlyMap<ts.Node, Linked | undefined>;
-  isNamed: boolean;
 }
 
 function readInclude(node: ts.Node): { base: ts.Expression; modules: ts.Expression[] } | undefined {
@@ -100,8 +91,6 @@ const hooksIn = bySource((sourceFile) => {
       const { parameters, body } = hook as Partial<ts.MethodDeclaration>;
       const receiver = parameters?.find(({ name }) => name.getText() !== "this")?.name.getText();
       hooks.push({
-        sourceFile,
-        name,
         key: `${sourceFile.fileName}#${name}`,
         receiver: receiver ?? "",
         expressions: expressionsOf(body),
@@ -121,11 +110,8 @@ const hooksIn = bySource((sourceFile) => {
     const concern = extendedModule(callee.expression) ?? unwrapped(callee.expression);
     const block = args.at(-1);
     const { body } = (block ? unwrapped(block) : {}) as Partial<ts.FunctionExpression>;
-    const key = keyOf({ sourceFile, name: concern.getText() });
     hooks.push({
-      sourceFile,
-      name: key.slice(key.lastIndexOf("#") + 1),
-      key,
+      key: keyOf({ sourceFile, name: concern.getText() }),
       receiver: "this",
       expressions: expressionsOf(body),
     });
@@ -133,55 +119,13 @@ const hooksIn = bySource((sourceFile) => {
   return hooks;
 });
 
-function staticBlockOf(node: ts.Node): ts.Node | undefined {
-  const { parent } = node;
-  if (!parent?.parent) return undefined;
-  return ts.isClassStaticBlockDeclaration(parent.parent) ? parent : staticBlockOf(parent);
-}
-
-function isUse({ parent }: ts.Node): boolean {
-  const { QualifiedName, TypeQuery, TypeReference, ExportSpecifier } = ts.SyntaxKind;
-  if ([QualifiedName, TypeQuery, TypeReference, ExportSpecifier].includes(parent.kind)) return true;
-  return /^(PropertyAccess|ElementAccess|ExportAssignment)/.test(ts.SyntaxKind[parent.kind]);
-}
-
-function isFollowed({ sourceFile, name }: Linked, link: Link, seen = new Set<string>()): boolean {
-  const { followed, isNamed } = includesOf(link);
-  const key = `${sourceFile.fileName}#${name}`;
-  if (seen.has(key)) return true;
-  seen.add(key);
-  const source = link.sources.find(({ fileName }) => fileName === sourceFile.fileName);
-  if (!source || !isNamed) return false;
-  const module = { sourceFile: source.sourceFile, name };
-  const own = namesIn(nodesIn(source.sourceFile)).filter((n) => n.text === name && !isBinding(n));
-  return [...own, ...usersOf(module, link)].every((use) => {
-    const used = (isMemberName(use) ? use.parent : use) as ts.Expression;
-    const node = wrapping(used);
-    if (followed.has(used)) {
-      const includer = followed.get(used);
-      return !includer || isFollowed(includer, link, seen);
-    }
-    const { parent } = node;
-    if (!ts.isCallExpression(parent)) return isUse(node);
-    if (parent.expression.getText() !== "extend" || parent.arguments[0] !== node) return false;
-    const { parent: outer } = wrapping(parent);
-    const extended = outer as ts.VariableDeclaration;
-    if (outer.kind !== ts.SyntaxKind.VariableDeclaration)
-      return ts.isPropertyAccessExpression(outer) || ts.isExpressionStatement(outer);
-    const target = { sourceFile: outer.getSourceFile(), name: extended.name.getText() };
-    return isFollowed(target, link, seen);
-  });
-}
-
-const includesByLink = new WeakMap<Link, Includes>();
+const includesByLink = new WeakMap<Link, ReadonlyMap<string, readonly Include[]>>();
 
 /** @noRailsEquivalent PERMANENT */
-export function includesOf(link: Link): Includes {
+export function includesOf(link: Link): ReadonlyMap<string, readonly Include[]> {
   const cached = includesByLink.get(link);
   if (cached) return cached;
   const modules = new Map<string, Include[]>();
-  const followed = new Map<ts.Node, Linked | undefined>();
-  let isNamed = true;
   const targetOf = (base: ts.Expression): Linked | undefined => {
     const name = ts.isPropertyAccessExpression(base) ? base.name : base;
     if (!ts.isIdentifier(name)) return undefined;
@@ -191,31 +135,11 @@ export function includesOf(link: Link): Includes {
     return { sourceFile: scope, name: name.text };
   };
   for (const { text, sourceFile } of link.sources.filter(({ text }) => /\binclude\(/.test(text))) {
-    const hooks = hooksIn(sourceFile);
-    const imports = importsOf(sourceFile);
-    isNamed &&= !namesIn(nodesIn(sourceFile)).some((name) => {
-      const [specifier, exported] = imports.get(name.text) ?? [];
-      if (!specifier?.startsWith(".") || exported || isBinding(name)) return false;
-      return !isUse(name);
-    });
     const visit = (node: ts.Node): void => {
       node.forEachChild(visit);
       const include = text.startsWith("include", node.getStart()) ? readInclude(node) : undefined;
-      if (!include) return;
-      const { base } = include;
-      const follow = (includer?: Linked): void => {
-        for (const module of include.modules) followed.set(unwrapped(module), includer);
-      };
-      const isIn = (expressions: readonly ts.Expression[]): boolean =>
-        expressions.includes(node as ts.Expression);
-      const hook = hooks.find((h) => h.receiver === base.getText() && isIn(h.expressions));
-      if (hook) return follow(hook);
-      const block = base.kind === ts.SyntaxKind.ThisKeyword ? staticBlockOf(node) : undefined;
-      if (block) return isIn(expressionsOf(block)) ? follow() : undefined;
-      const target = targetOf(base);
+      const target = include && targetOf(include.base);
       if (!target) return;
-      const isClass = declarationsOf(target).some(ts.isClassDeclaration);
-      follow(isClass ? undefined : target);
       const { parent } = node;
       const isCertain = ts.isExpressionStatement(parent) && ts.isSourceFile(parent.parent);
       const isOwn = target.sourceFile.fileName === sourceFile.fileName;
@@ -226,9 +150,8 @@ export function includesOf(link: Link): Includes {
     };
     visit(sourceFile);
   }
-  const includes = { modules, followed, isNamed };
-  includesByLink.set(link, includes);
-  return includes;
+  includesByLink.set(link, modules);
+  return modules;
 }
 
 function exportedName(sourceFile: ts.SourceFile, name: string): string | undefined {
@@ -306,13 +229,38 @@ function readList(node: ts.Expression, receiver: string): ts.Expression | undefi
   return node.right;
 }
 
+function listsOf(key: string, link: Link): IncludedList[] {
+  const [fileName, name] = key.split(/#(?=[^#]*$)/);
+  const { sourceFile } = link.sources.find((source) => source.fileName === fileName) ?? {};
+  const declared = sourceFile ? declarationsOf({ sourceFile, name }) : [];
+  return declared
+    .filter(ts.isClassDeclaration)
+    .flatMap((cls) => readIncludedCalls(cls, link).lists);
+}
+
 /** @noRailsEquivalent PERMANENT */
-export function isIncludedList(node: ts.Node, link: Link | undefined): boolean {
-  return hooksIn(node.getSourceFile()).some(
-    ({ sourceFile, name, receiver, expressions }) =>
-      expressions.some((expression) => expression === node && readList(expression, receiver)) &&
-      (!link || isFollowed({ sourceFile, name }, link)),
-  );
+export function isIncludedList(value: ts.Node | undefined, key: string, link: Link): boolean {
+  const at = (node: ts.Node): string => `${node.getSourceFile().fileName}#${node.pos}`;
+  return !!value && listsOf(key, link).some((list) => list.value && at(list.value) === at(value));
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function skipListFlags(
+  writes: readonly { key: string; mutated: boolean; value?: ts.Node }[],
+  superKeys: ReadonlyMap<string, string>,
+  link: Link,
+): Map<string, boolean> {
+  const flags = new Map<string, boolean>();
+  for (const { key, mutated, value } of writes) {
+    if (!isIncludedList(value, key, link)) flags.set(key, mutated || flags.get(key) === true);
+    for (const model of superKeys.keys()) {
+      let above = superKeys.get(model);
+      while (above !== undefined && above !== key) above = superKeys.get(above);
+      if (above === undefined || listsOf(model, link).length === 0) continue;
+      if (!isIncludedList(value, model, link)) flags.set(model, flags.get(model) === true);
+    }
+  }
+  return flags;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -326,19 +274,19 @@ export function readIncludedCalls(
   const seen = new Set<string>();
   const includeAll = (key: string, from?: Omit<Include, "module">): void =>
     includesOf(link)
-      .modules.get(key)
-      ?.forEach(({ module, at, isCertain }) =>
-        include(module, from?.at ?? at, (from?.isCertain ?? true) && isCertain),
-      );
-  const include = (module: ts.Expression, at: number, isCertain = true): void => {
+      .get(key)
+      ?.forEach(({ module, at, isCertain }) => {
+        const isKnown = isCertain && (!from || (from.isCertain && at !== Infinity));
+        include(module, from?.at ?? at, isKnown);
+      });
+  const include = (module: ts.Expression, at: number, isCertain: boolean): void => {
     const linked = linkedModule(module, link);
     const key = linked && keyOf(linked);
+    const hooks = linked ? hooksIn(linked.sourceFile).filter((hook) => hook.key === key) : [];
     if (key === undefined || seen.has(key)) return;
     seen.add(key);
     includeAll(key, { at, isCertain });
-    for (const { receiver, expressions } of hooksIn(linked!.sourceFile).filter(
-      (hook) => hook.key === key,
-    )) {
+    for (const { receiver, expressions } of hooks) {
       for (const expression of expressions) {
         const nested = readInclude(expression);
         if (nested?.base.getText() === receiver)
@@ -354,9 +302,11 @@ export function readIncludedCalls(
     for (const expression of expressionsOf(body)) {
       const nested = readInclude(expression);
       if (nested?.base.kind === ts.SyntaxKind.ThisKeyword)
-        for (const module of nested.modules) include(module, expression.pos);
+        for (const module of nested.modules) include(module, expression.pos, true);
     }
   }
   includeAll(`${fileName}#${lastName(cls) ?? ""}`);
-  return { calls, lists };
+  const isExact =
+    lists.every(({ value }) => value) && lists.filter(({ at }) => at === Infinity).length < 2;
+  return { calls, lists: isExact ? lists : lists.map((list) => ({ ...list, value: undefined })) };
 }

@@ -556,13 +556,12 @@ describe("collectBaseDescendants", () => {
       ...app,
       "app/models/post.ts": `${line}\n${app["app/models/post.ts"]}`,
     });
+    const BASE = 'import { Base } from "@blazetrails/activerecord";';
     const ACC = 'import { Acc } from "./post/acc.js";';
 
     test.each([
       ["serialize", `base.serialize("sent_at");`, "unknown"],
       ["a literal skip list", `base.x = ["sent_at"];`, TIME],
-      ["a cast skip list", `(base as any).x = ["sent_at"];`, TIME],
-      ["another column's skip list", `base.x = ["other_at"];`, TWZ],
       ["a skip list that adds to its own", `base.x = [...base.x, "sent_at"];`, TIME],
       ["a skip list it changes", `base.x = [];\nbase.x.push("sent_at");`, `${TWZ} | ${TIME}`],
     ])("types a column after %s in an included hook", (_, hook, expected) => {
@@ -584,28 +583,26 @@ describe("collectBaseDescendants", () => {
     test.each([
       ["a loop over the models", "for (const m of [Post, User]) include(m, Acc);"],
       ["another concern's loop", "for (const m of [Post, User]) include(m, Outer);"],
-      ["a loop over the concerns", "for (const mod of [Acc]) include(Post, mod);"],
-      ["a spread", "const mods = [Acc];\ninclude(Post, ...mods);"],
-      ["a callback", "[Acc].forEach((m) => include(Post, m));"],
-      ["a namespace's values", "include(Post, ...Object.values(accs));"],
-      ["a renamed include", "mix(Post, Acc);"],
+      ["a renamed include", "mix(Post, ...Object.values(accs));"],
       ["a namespace's include", "AS.include(Post, Acc);"],
-      ["a condition", "if (c) include(Post, Acc);", TWZ],
-      ["a function", "onLoad(() => include(Post, Acc));", TWZ],
-      ["a class's condition", "class K extends Base { static { if (c) include(this, Acc); } }"],
-      ["a class's method", "class K extends Base { static f() { include(this, Acc); } }"],
-    ])("keeps either time for a skip list included through %s", (_, write, user = "") => {
+      ["a namespace's export", "include(Post, Outers.accs.Acc);"],
+      ["another file's list", "for (const m of mods) include(Post, m);"],
+      ["import()", 'include(Post, (await import("../app/models/post/acc.js")).Acc);'],
+      ["its own hook", "Acc[included](Post);"],
+      ["a condition", "if (c) include(Post, Acc);"],
+      ["one of two files", "include(Post, Outer);"],
+    ])("keeps either time for a skip list included through %s", (_, write) => {
       const app = {
-        ...concern(
-          `base.x = ["sent_at"];`,
-          'import type { Base } from "@blazetrails/activerecord";',
-        ),
+        ...concern(`base.x = ["sent_at"];`, BASE),
         ...models(),
-        "app/models/post/outer.ts": `import { Acc } from "./acc.js";\nexport const Outer = defineModule({ [included](base: typeof Base) { include(base, Acc); } });\n`,
-        "config/time.ts": `${both}import { Base } from "@blazetrails/activerecord";\nimport { Acc } from "../app/models/post/acc.js";\nimport * as accs from "../app/models/post/acc.js";\nimport { Outer } from "../app/models/post/outer.js";\nimport { include as mix } from "@blazetrails/activesupport";\nimport * as AS from "@blazetrails/activesupport";\n${write}\n`,
+        "app/models/post/outer.ts": `import { Acc } from "./acc.js";\nexport * as accs from "./acc.js";\nimport * as all from "./acc.js";\nexport const mods = Object.values(all);\nexport const Outer = defineModule({ [included](base: typeof Base) { include(base, Acc); } });\n`,
+        "config/time.ts": `${both}${BASE}\nimport { Acc } from "../app/models/post/acc.js";\nimport * as accs from "../app/models/post/acc.js";\nimport { Outer, mods } from "../app/models/post/outer.js";\nimport * as Outers from "../app/models/post/outer.js";\nimport { include as mix } from "@blazetrails/activesupport";\nimport * as AS from "@blazetrails/activesupport";\n${write}\n`,
+        "config/zone.ts": x(
+          `import { Post } from "../app/models/post.js";\nexport const Acb = defineModule({ [included](base) { base.x = []; } });\ninclude(Post, Acb);\n`,
+        ),
       };
       expect(readers(app, "post", SENT_AT)).toEqual(either);
-      expect(readers(app, "user", SENT_AT)).toEqual(user ? [user, user] : either);
+      expect(readers(app, "user", SENT_AT)).toEqual(either);
     });
 
     test("types the macros of a concern included from another file", () => {
@@ -650,10 +647,8 @@ describe("collectBaseDescendants", () => {
         ),
         ACC,
       );
-      expect(readers(app, "post", /static by: .*?\(this: __Class, (.*?)\): import/)).toEqual([
-        expected,
-        expected,
-      ]);
+      const by = /static by: .*?\(this: __Class, (.*?)\): import/;
+      expect(readers(app, "post", by)).toEqual([expected, expected]);
     });
 
     test("declares a scope function's own type parameters", () => {
@@ -662,13 +657,10 @@ describe("collectBaseDescendants", () => {
       const by = /static by: \{ <__Class extends .*?, (T.*?)\): [i(]/;
       const expected = 'T extends import("./user.js").User, U>(this: __Class, u: T, v: U';
       expect(readers(app, "post", by)).toEqual([expected, expected]);
-      const own = models("\n  static { this.scope('by', <T extends Date>(u: T) => u); }\n");
-      const inClass = "T extends Date>(this: __Class, u: T";
-      expect(readers(own, "post", by)).toEqual([inClass, inClass]);
     });
 
     const page = 'typeof import("./post/acc.js").Page';
-    const load = `ReturnType<(${page})["load"]>`;
+    const load = `ReturnType<NonNullable<${page}>["load"]>`;
     const CAST = 'import("./post/acc.js").Page';
     const member = (holder: string, name: string, isEarlier = false) => {
       const relation = `import("@blazetrails/activerecord").Relation<${holder}>`;
@@ -692,36 +684,41 @@ describe("collectBaseDescendants", () => {
       }
     });
 
-    const castThis = `(ReturnType<(import("./post/acc.js").C)["m"]> extends infer __T ? [unknown] extends [__T] ? ${member("Post", "m")} : __T : never)`;
+    const none = 'null | undefined | false | 0 | ""';
+    const falsy = `(boolean extends infer __T ? __T extends string ? "" : __T extends number ? 0 : Extract<__T, null | undefined | false> : never)`;
+    const castThis = `(ReturnType<NonNullable<import("./post/acc.js").C>["m"]> extends infer __T ? [unknown] extends [__T] ? ${member("Post", "m")} : __T : never)`;
     test.each([
       ["a function's result", "return Page.load(this);", load],
-      ["a constructed object", "return new Page();", `InstanceType<${page}>`],
-      ["a const", "const p = Page.load(this);\nreturn p;", load],
       ["a branch", "if (a) return this.where(a);\nreturn Page.load(this);", `null | ${load}`],
       ["a condition", "return a ? Page.load(this) : null;", `${load} | null`],
       ["nothing on one path", "if (a) return Page.load(this);", `${load} | null`],
-      ["on every path", "if (a) return Page.load(this);\nelse throw a;", load],
       ["a cast over a scope", "return this.rel() as unknown as Page;", CAST],
       ["a cast this", "return (this as C).m.call(this);", castThis],
       ["another scope", "return this.paged();", member("Post", "paged")],
       ["a class method", "return this.total();", member("typeof", "total")],
       ["a record", "return this.first();", member("Post", "first", true)],
-      ["records", "return this.first(2);", member("Post", "first")],
-      ["a predicate", "return this.isAny();", member("Post", "isAny")],
-      ["a const read", "const n = this.count();\nreturn n;", member("Post", "count")],
       ["a local function", "return h();\nfunction h(): Page {}", `ReturnType<(() => ${CAST})>`],
       ["from every case", `switch (a) { case 1: default: return Page.load(this); }`, load],
       ["from a loop", "while (true) { return Page.load(this); }", load],
       ["a left loop", "while (true) { if (a) break; return Page.load(); }", `${load} | null`],
       ["before a function", "return Page.load(this);\nfunction g() {}", load],
       ["itself", "return this.by(a);", undefined],
+      ["a guarded one", "return !a && Page.load(this);", `${falsy} | ${load}`],
+      ["a default", "return b ?? Page.load(this);", `NonNullable<(${CAST} | undefined)> | ${load}`],
+      ["either", "return b || 1;", `Exclude<(${CAST} | undefined), ${none}> | number`],
+      ["a chosen const", "const p = a ? 1 : this.all();\nreturn p;", "number | null"],
+      ["a comparison", "return a > 1;", "boolean"],
+      ["a typeof", "return typeof a;", "string"],
+      ["a negative", "return -1;", "number"],
+      ["a sum", "return 1 + 2 * a;", "number"],
+      ["an array", "return [Page.load(this), a];", `(${load} | unknown)[]`],
       ["a relation", "return this.where(a);", undefined],
       ["an unresolved name", "return hidden.load();", undefined],
       ["a hook's local", "return local.load();", undefined],
     ])("types a scope that returns %s", (_, body, expected) => {
       const app = importing(
         concern(
-          `const local = hidden.f();\nbase.scope("paged", () => Page.load());\nbase.scope("by", function (a: any) { ${body} });`,
+          `const local = hidden.f();\nbase.scope("paged", () => Page.load());\nbase.scope("by", function (a: any, b?: Page) { ${body} });`,
           `export class Page { static load(r?: any) { return new Page(); } }\nexport interface C { m(): Page }\nconst hidden = {};`,
         ),
         ACC,

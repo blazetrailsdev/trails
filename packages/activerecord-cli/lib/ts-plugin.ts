@@ -203,7 +203,7 @@ export function appModelsPlugin(
   const urlHelpersCallers = new Set([...urlHelpersIncluded.keys()].map(classKeyFile));
   const parsed = (caches.stateMachines ??= new Map());
   for (const p of parsed.keys()) if (!files.has(p)) parsed.delete(p);
-  const { modules } = withTypeScript(typescript, () => includesOf(link));
+  const modules = withTypeScript(typescript, () => includesOf(link));
   const included = new Set(
     [...modules.keys()].filter((key) => superKeys.has(key)).map(classKeyFile),
   );
