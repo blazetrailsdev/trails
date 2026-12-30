@@ -663,7 +663,7 @@ describe("activerecord-cli ts-plugin positions", () => {
       (item.childItems ?? []).every(within);
     expect(within(tree)).toBe(true);
     const klass = tree.childItems?.find((c) => c.text === "User");
-    expect(klass?.nameSpan?.start).toBe(userText.indexOf("User extends"));
+    expect(klass?.nameSpan?.start).toBe(userText.indexOf("User extends ApplicationRecord"));
     const all = { start: 0, length: userText.length };
     const { spans } = ls.getEncodedSyntacticClassifications(user, all);
     const starts = spans.filter((_, i) => i % 3 === 0);
@@ -754,7 +754,7 @@ describe("activerecord-cli ts-plugin positions", () => {
     );
     const [{ span, newText }] = details!.codeActions![0].changes[0].textChanges;
     expect(newText).toMatch(/^import \{ HashWithIndifferentAccess \} from "[^"]+";\n$/u);
-    expect(span).toEqual({ start: userText.indexOf("\nexport class User"), length: 0 });
+    expect(span).toEqual({ start: userText.indexOf("\n\n") + 1, length: 0 });
   });
 
   it("maps classifications, spans and comments to the source", () => {
@@ -807,7 +807,7 @@ describe("activerecord-cli ts-plugin positions", () => {
   });
 
   const followImport = {
-    span: { start: userText.indexOf("\nexport class User"), length: 0 },
+    span: { start: userText.indexOf("\n\n") + 1, length: 0 },
     newText: 'import { Follow } from "./follow.ts";\n',
   };
 
@@ -916,7 +916,7 @@ describe("activerecord-cli ts-plugin positions", () => {
         user,
         [
           {
-            span: { start: userText.indexOf("\nexport class User"), length: 0 },
+            span: { start: userText.indexOf("\n\n") + 1, length: 0 },
             newText: expect.stringMatching(/^import \{ HashWithIndifferentAccess \} from /u),
           },
           { span: { start: callee, length: 0 }, newText: rows },

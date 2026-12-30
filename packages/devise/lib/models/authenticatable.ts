@@ -13,12 +13,14 @@ import { toH } from "@blazetrails/ruby-compat/array";
 import { merge } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbInspect, rbModName, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../models.js";
 import "../hooks/activatable.js";
 import "../hooks/csrf-cleaner.js";
 import type { ParameterFilter } from "../parameter-filter.js";
 
+type MailerClass = abstract new (...args: never[]) => unknown;
 type Options = Record<string, unknown>;
 type Attributes = HashWithIndifferentAccess<unknown>;
 type Conditions = Options | Attributes;
@@ -202,6 +204,7 @@ export class Authenticatable {
     return [];
   }
 
+  /** @returnsUnknown PERMANENT */
   isValidForAuthentication(block?: () => unknown): unknown {
     return block !== undefined ? block() : true;
   }
@@ -210,7 +213,7 @@ export class Authenticatable {
     return ":invalid";
   }
 
-  isActiveForAuthentication(): unknown {
+  isActiveForAuthentication(): boolean {
     return true;
   }
 
@@ -244,11 +247,14 @@ export class Authenticatable {
   }
 
   /** @internal */
-  deviseMailer(): unknown {
-    return Devise.mailer;
+  deviseMailer(): MailerClass {
+    return Devise.mailer as MailerClass;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   async sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown> {
     const message = rbFSend(this.deviseMailer(), notification, this, ...args) as {
       deliverNow(): Promise<unknown>;
@@ -298,3 +304,71 @@ Concern.included.call(Authenticatable, null, function (this: AuthenticatableClas
 });
 
 Devise.Models!.Authenticatable = Authenticatable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface Authenticatable {
+        get deviseModules(): string[];
+        /** @returnsUnknown PERMANENT */
+        isValidForAuthentication(block?: () => unknown): unknown;
+        unauthenticatedMessage(): string | Promise<string>;
+        isActiveForAuthentication(): boolean | null | Promise<boolean | null>;
+        inactiveMessage(): string | Promise<string>;
+        authenticatableSalt(): string | null;
+        deviseMailer(): MailerClass;
+        /** @returnsUnknown PERMANENT */
+        sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
+        downcaseKeys(): void;
+        stripWhitespace(): void;
+        applyToAttributeOrVariable(attr: string, method: "downcase" | "strip"): void;
+      }
+
+      namespace Authenticatable {
+        interface ClassMethods extends Pick<
+          AuthenticatableClass,
+          | "deviseModules"
+          | "authenticationKeys"
+          | "requestKeys"
+          | "stripWhitespaceKeys"
+          | "caseInsensitiveKeys"
+          | "httpAuthenticatable"
+          | "paramsAuthenticatable"
+          | "skipSessionStorage"
+          | "httpAuthenticationKey"
+          | "deviseParameterFilter"
+        > {
+          serializeIntoSession(record: Base): unknown[];
+          serializeFromSession<T>(
+            this: ModelClass<T>,
+            key: unknown,
+            salt: unknown,
+          ): Promise<T | null>;
+          isParamsAuthenticatable(strategy: string): boolean;
+          isHttpAuthenticatable(strategy: string): boolean;
+          findForAuthentication<T>(
+            this: ModelClass<T>,
+            taintedConditions: Conditions,
+          ): Promise<T | null>;
+          findFirstByAuthConditions<T>(
+            this: ModelClass<T>,
+            taintedConditions: Conditions,
+            opts?: Options,
+          ): Promise<T | null>;
+          findOrInitializeWithErrorBy<T>(
+            this: ModelClass<T>,
+            attribute: string,
+            value: unknown,
+            error?: string,
+          ): Promise<T>;
+          findOrInitializeWithErrors<T>(
+            this: ModelClass<T>,
+            requiredAttributes: string[],
+            attributes: unknown,
+            error?: string,
+          ): Promise<T>;
+        }
+      }
+    }
+  }
+}

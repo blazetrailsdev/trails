@@ -5,6 +5,7 @@ import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 
@@ -26,7 +27,7 @@ type RecoverableRecord = Base &
     passwordConfirmation: string | null;
     reset_password_token: string | null;
     reset_password_sent_at: Time | null;
-    isDeviseRespondToAndWillSaveChangeToAttribute(attribute: string): unknown;
+    isDeviseRespondToAndWillSaveChangeToAttribute(attribute: string): boolean;
     sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
   };
 
@@ -55,7 +56,10 @@ interface TokenGenerator {
 }
 
 export const ClassMethods = {
-  withResetPasswordToken(this: RecoverableClass, token: string): Promise<RecoverableRecord | null> {
+  withResetPasswordToken(
+    this: RecoverableClass,
+    token: string | null,
+  ): Promise<RecoverableRecord | null> {
     const resetPasswordToken = (Devise.tokenGenerator as TokenGenerator).digest(
       this,
       "reset_password_token",
@@ -130,7 +134,7 @@ export class Recoverable {
     this: RecoverableRecord,
     newPassword: string | null,
     newPasswordConfirmation: string | null,
-  ): Promise<unknown> {
+  ): Promise<boolean | undefined> {
     if (isPresent(newPassword)) {
       this.password = newPassword;
       this.passwordConfirmation = newPasswordConfirmation;
@@ -148,7 +152,7 @@ export class Recoverable {
     return token;
   }
 
-  isResetPasswordPeriodValid(this: RecoverableRecord): unknown {
+  isResetPasswordPeriodValid(this: RecoverableRecord): boolean | null {
     return (
       this.reset_password_sent_at &&
       cmp(
@@ -180,7 +184,10 @@ export class Recoverable {
     return raw;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   sendResetPasswordInstructionsNotification(
     this: RecoverableRecord,
     token: string,
@@ -189,7 +196,7 @@ export class Recoverable {
   }
 
   /** @internal */
-  isClearResetPasswordToken(this: RecoverableRecord): unknown {
+  isClearResetPasswordToken(this: RecoverableRecord): boolean {
     const encryptedPasswordChanged =
       this.isDeviseRespondToAndWillSaveChangeToAttribute("encrypted_password");
     const authenticationKeysChanged = rbFArray(
@@ -210,3 +217,37 @@ Concern.included.call(Recoverable, null, function (this: RecoverableClass) {
 });
 
 Devise.Models!.Recoverable = Recoverable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface Recoverable {
+        resetPassword(
+          newPassword: string | null,
+          newPasswordConfirmation: string | null,
+        ): Promise<boolean | undefined>;
+        sendResetPasswordInstructions(): Promise<string>;
+        isResetPasswordPeriodValid(): boolean | null;
+        clearResetPasswordToken(): void | Promise<void>;
+        setResetPasswordToken(): Promise<string>;
+        /** @returnsUnknown PERMANENT */
+        sendResetPasswordInstructionsNotification(token: string): Promise<unknown>;
+        isClearResetPasswordToken(): boolean;
+      }
+
+      namespace Recoverable {
+        interface ClassMethods extends Pick<
+          RecoverableClass,
+          "resetPasswordKeys" | "resetPasswordWithin" | "signInAfterResetPassword"
+        > {
+          withResetPasswordToken<T>(this: ModelClass<T>, token: string | null): Promise<T | null>;
+          sendResetPasswordInstructions<T>(this: ModelClass<T>, attributes?: unknown): Promise<T>;
+          resetPasswordByToken<T>(
+            this: ModelClass<T>,
+            attributes?: Attributes | Map<string, unknown>,
+          ): Promise<T>;
+        }
+      }
+    }
+  }
+}

@@ -1,9 +1,23 @@
+import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, weeks } from "@blazetrails/activesupport";
+import type { Devise } from "../../../lib/index.js";
 
-interface Host {
-  devise(...modules: (string | Record<string, unknown>)[]): void;
+interface Host extends Pick<typeof Base, "devise"> {
   validatesLengthOf(attribute: string, options: Record<string, unknown>): void;
   validatesUniquenessOf(attribute: string, options: Record<string, unknown>): void;
+}
+
+export interface SharedAdmin
+  extends
+    Devise.Models.Authenticatable,
+    Devise.Models.DatabaseAuthenticatable,
+    Devise.Models.Registerable,
+    Devise.Models.Timeoutable,
+    Devise.Models.Recoverable,
+    Devise.Models.Lockable,
+    Devise.Models.Confirmable {
+  _bypassConfirmationPostpone?: boolean;
+  rawConfirmationToken(): string | null;
 }
 
 export const SharedAdmin = {

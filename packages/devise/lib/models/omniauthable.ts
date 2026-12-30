@@ -1,4 +1,4 @@
-import { Concern, extend } from "@blazetrails/activesupport";
+import { Concern, extend, type Included } from "@blazetrails/activesupport";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
@@ -24,3 +24,15 @@ extend(Omniauthable, Concern);
 Object.defineProperty(Omniauthable, "ClassMethods", { value: ClassMethods });
 
 Devise.Models!.Omniauthable = Omniauthable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      type Omniauthable = Included<import("./omniauthable.js").Omniauthable>;
+
+      namespace Omniauthable {
+        type ClassMethods = OmniauthableClass;
+      }
+    }
+  }
+}

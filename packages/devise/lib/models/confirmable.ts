@@ -13,6 +13,7 @@ import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { hashAset, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 
@@ -37,7 +38,7 @@ type ConfirmableRecord = Base &
     confirmed_at: Time | null;
     confirmation_sent_at: Time | null;
     deviseEmailInDatabase: string | null;
-    isDeviseWillSaveChangeToEmail(): unknown;
+    isDeviseWillSaveChangeToEmail(): boolean;
     deviseUnconfirmedEmailWillChangeBang(): unknown;
     sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
   };
@@ -181,7 +182,10 @@ export class Confirmable {
     return requiredMethods;
   }
 
-  confirm(this: ConfirmableRecord, args: { ensureValid?: boolean } = {}): Promise<unknown> {
+  confirm(
+    this: ConfirmableRecord,
+    args: { ensureValid?: boolean } = {},
+  ): Promise<boolean | undefined> {
     return this.pendingAnyConfirmation(async () => {
       if (this.isConfirmationPeriodExpired()) {
         this.errors.add("email", ":confirmation_period_expired", {
@@ -238,11 +242,11 @@ export class Confirmable {
     }
   }
 
-  resendConfirmationInstructions(this: ConfirmableRecord): Promise<unknown> {
+  resendConfirmationInstructions(this: ConfirmableRecord): Promise<void | false> {
     return this.pendingAnyConfirmation(() => this.sendConfirmationInstructions());
   }
 
-  async isActiveForAuthentication(this: ConfirmableRecord): Promise<unknown> {
+  async isActiveForAuthentication(this: ConfirmableRecord): Promise<boolean | null> {
     const active = await rbCallSuper(this, Confirmable.prototype.isActiveForAuthentication);
     return (
       active != null &&
@@ -251,10 +255,10 @@ export class Confirmable {
     );
   }
 
-  async inactiveMessage(this: ConfirmableRecord): Promise<unknown> {
+  async inactiveMessage(this: ConfirmableRecord): Promise<string> {
     return !this.isConfirmed()
       ? ":unconfirmed"
-      : await rbCallSuper(this, Confirmable.prototype.inactiveMessage);
+      : ((await rbCallSuper(this, Confirmable.prototype.inactiveMessage)) as string);
   }
 
   skipConfirmationBang(this: ConfirmableRecord): void {
@@ -285,7 +289,7 @@ export class Confirmable {
   }
 
   /** @internal */
-  isConfirmationPeriodValid(this: ConfirmableRecord): unknown {
+  isConfirmationPeriodValid(this: ConfirmableRecord): boolean | null {
     const allowUnconfirmedAccessFor = (this.constructor as unknown as ConfirmableClass)
       .allowUnconfirmedAccessFor;
     if (allowUnconfirmedAccessFor == null) return true;
@@ -298,7 +302,7 @@ export class Confirmable {
   }
 
   /** @internal */
-  isConfirmationPeriodExpired(this: ConfirmableRecord): unknown {
+  isConfirmationPeriodExpired(this: ConfirmableRecord): boolean | null {
     const confirmWithin = (this.constructor as unknown as ConfirmableClass).confirmWithin;
     return (
       confirmWithin &&
@@ -308,7 +312,10 @@ export class Confirmable {
   }
 
   /** @internal */
-  async pendingAnyConfirmation(this: ConfirmableRecord, block: () => unknown): Promise<unknown> {
+  async pendingAnyConfirmation<T>(
+    this: ConfirmableRecord,
+    block: () => T | Promise<T>,
+  ): Promise<T | false> {
     if (!this.isConfirmed() || this.isPendingReconfirmation()) {
       return await block();
     } else {
@@ -318,7 +325,7 @@ export class Confirmable {
   }
 
   /** @internal */
-  generateConfirmationToken(this: ConfirmableRecord): unknown {
+  generateConfirmationToken(this: ConfirmableRecord): string | Time {
     if (this.confirmation_token != null && !this.isConfirmationPeriodExpired()) {
       return (this._rawConfirmationToken = this.confirmation_token);
     } else {
@@ -328,11 +335,9 @@ export class Confirmable {
   }
 
   /** @internal */
-  async generateConfirmationTokenBang(this: ConfirmableRecord): Promise<unknown> {
+  async generateConfirmationTokenBang(this: ConfirmableRecord): Promise<boolean | undefined> {
     const generated = this.generateConfirmationToken();
-    return generated != null && generated !== false
-      ? await this.save({ validate: false })
-      : generated;
+    return generated != null ? await this.save({ validate: false }) : generated;
   }
 
   /** @internal */
@@ -348,7 +353,7 @@ export class Confirmable {
   }
 
   /** @internal */
-  isPostponeEmailChange(this: ConfirmableRecord): unknown {
+  isPostponeEmailChange(this: ConfirmableRecord): boolean {
     const postpone =
       (this.constructor as unknown as ConfirmableClass).reconfirmable &&
       this.isDeviseWillSaveChangeToEmail() &&
@@ -360,7 +365,7 @@ export class Confirmable {
   }
 
   /** @internal */
-  isReconfirmationRequired(this: ConfirmableRecord): unknown {
+  isReconfirmationRequired(this: ConfirmableRecord): boolean | undefined {
     return (
       (this.constructor as unknown as ConfirmableClass).reconfirmable &&
       this._reconfirmationRequired &&
@@ -376,14 +381,14 @@ export class Confirmable {
   }
 
   /** @internal */
-  isSendEmailChangedNotification(this: ConfirmableRecord): unknown {
+  isSendEmailChangedNotification(this: ConfirmableRecord): boolean | undefined {
     if ((this.constructor as unknown as ConfirmableClass).reconfirmable) {
       return (
         (this.constructor as unknown as ConfirmableClass).sendEmailChangedNotification &&
         this.isReconfirmationRequired()
       );
     } else {
-      return rbCallSuper(this, Confirmable.prototype.isSendEmailChangedNotification);
+      return rbCallSuper(this, Confirmable.prototype.isSendEmailChangedNotification) as boolean;
     }
   }
 
@@ -417,3 +422,51 @@ Concern.included.call(Confirmable, null, function (this: ConfirmableClass) {
 });
 
 Devise.Models!.Confirmable = Confirmable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface Confirmable {
+        confirm(args?: { ensureValid?: boolean }): Promise<boolean | undefined>;
+        isConfirmed(): boolean;
+        isPendingReconfirmation(): boolean;
+        sendConfirmationInstructions(): Promise<void>;
+        sendReconfirmationInstructions(): Promise<void>;
+        resendConfirmationInstructions(): Promise<void | false>;
+        isActiveForAuthentication(): boolean | null | Promise<boolean | null>;
+        inactiveMessage(): string | Promise<string>;
+        skipConfirmationBang(): void;
+        skipConfirmationNotificationBang(): void;
+        skipReconfirmationBang(): void;
+        skipReconfirmationInCallbackBang(): void;
+        sendOnCreateConfirmationInstructions(): Promise<void>;
+        isConfirmationRequired(): boolean;
+        isConfirmationPeriodValid(): boolean | null;
+        isConfirmationPeriodExpired(): boolean | null;
+        pendingAnyConfirmation<T>(block: () => T | Promise<T>): Promise<T | false>;
+        generateConfirmationToken(): string | Time;
+        generateConfirmationTokenBang(): Promise<boolean | undefined>;
+        postponeEmailChangeUntilConfirmationAndRegenerateConfirmationToken(): void;
+        isPostponeEmailChange(): boolean;
+        isReconfirmationRequired(): boolean | undefined;
+        isSendConfirmationNotification(): boolean;
+        isSendEmailChangedNotification(): boolean | undefined;
+        afterConfirmation(): void | Promise<void>;
+      }
+
+      namespace Confirmable {
+        interface ClassMethods extends Pick<
+          ConfirmableClass,
+          "allowUnconfirmedAccessFor" | "confirmationKeys" | "reconfirmable" | "confirmWithin"
+        > {
+          sendConfirmationInstructions<T>(this: ModelClass<T>, attributes?: unknown): Promise<T>;
+          confirmByToken<T>(this: ModelClass<T>, confirmationToken: string | null): Promise<T>;
+          findByUnconfirmedEmailWithErrors<T>(
+            this: ModelClass<T>,
+            attributes?: unknown,
+          ): Promise<T>;
+        }
+      }
+    }
+  }
+}

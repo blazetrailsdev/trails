@@ -4,7 +4,6 @@ import type { Range } from "@blazetrails/ruby-compat/range";
 import { ApplicationRecord } from "./application-record.ts";
 
 export class User extends ApplicationRecord {
-  declare static devise: (...modules: string[]) => void;
   declare static maximumAttempts: number;
   declare static passwordLength: Range;
   declare static timeoutIn: Duration;

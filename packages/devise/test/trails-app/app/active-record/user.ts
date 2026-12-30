@@ -1,49 +1,37 @@
 import { Base } from "@blazetrails/activerecord";
 import { mattrAccessor } from "@blazetrails/activesupport";
-import type { Time } from "@blazetrails/date";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import type { DeviseModel } from "../../../orm/active-record.js";
+import type { Devise } from "../../../../lib/index.js";
+import type { UserColumns } from "../../../orm/active-record.js";
 import { SharedUser } from "../../lib/shared-user.js";
 import { Shim } from "./shim.js";
 
-export interface User extends DeviseModel {
-  username: string | null;
-  facebook_token: string | null;
-  otherKey: unknown;
-  created_at: Time | null;
-}
+export interface User extends SharedUser, UserColumns {}
 
 export class User extends Base {
-  declare static authenticationKeys: string[];
-  declare static reconfirmable: boolean;
-  declare static maximumAttempts: number;
+  declare static authenticationKeys: Devise.Models.Authenticatable.ClassMethods["authenticationKeys"];
+  declare static reconfirmable: Devise.Models.Confirmable.ClassMethods["reconfirmable"];
+  declare static maximumAttempts: Devise.Models.Lockable.ClassMethods["maximumAttempts"];
   declare static toAdapter: () => {
     findFirst(options?: object): Promise<User | null>;
     findAll(options?: object): ReturnType<typeof Base.where>;
   };
-  declare static confirmByToken: (confirmationToken: string | null) => Promise<User>;
-  declare static sendConfirmationInstructions: (attributes?: object) => Promise<User>;
-  declare static findByUnconfirmedEmailWithErrors: (attributes?: object) => Promise<User>;
-  declare static unlockAccessByToken: (unlockToken: string) => Promise<User>;
-  declare static sendUnlockInstructions: (attributes?: object) => Promise<User>;
-  declare static sendResetPasswordInstructions: (attributes?: object) => Promise<User>;
-  declare static resetPasswordByToken: (attributes?: object) => Promise<User>;
-  declare static withResetPasswordToken: (token: string) => Promise<User | null>;
-  declare static serializeIntoCookie: (record: User) => unknown[];
-  declare static serializeFromCookie: (...args: unknown[]) => Promise<User | null>;
+  declare static confirmByToken: Devise.Models.Confirmable.ClassMethods["confirmByToken"];
+  declare static sendConfirmationInstructions: Devise.Models.Confirmable.ClassMethods["sendConfirmationInstructions"];
+  declare static findByUnconfirmedEmailWithErrors: Devise.Models.Confirmable.ClassMethods["findByUnconfirmedEmailWithErrors"];
+  declare static unlockAccessByToken: Devise.Models.Lockable.ClassMethods["unlockAccessByToken"];
+  declare static sendUnlockInstructions: Devise.Models.Lockable.ClassMethods["sendUnlockInstructions"];
+  declare static sendResetPasswordInstructions: Devise.Models.Recoverable.ClassMethods["sendResetPasswordInstructions"];
+  declare static resetPasswordByToken: Devise.Models.Recoverable.ClassMethods["resetPasswordByToken"];
+  declare static withResetPasswordToken: Devise.Models.Recoverable.ClassMethods["withResetPasswordToken"];
+  declare static serializeIntoCookie: Devise.Models.Rememberable.ClassMethods["serializeIntoCookie"];
+  declare static serializeFromCookie: Devise.Models.Rememberable.ClassMethods["serializeFromCookie"];
   declare static validationsPerformed: boolean | null;
-  declare static findForDatabaseAuthentication: (conditions: object) => Promise<User | null>;
-  declare static findForAuthentication: (taintedConditions: object) => Promise<User | null>;
-  declare static findFirstByAuthConditions: (
-    taintedConditions: object,
-    opts?: object,
-  ) => Promise<User | null>;
-  declare static findOrInitializeWithErrors: (
-    requiredAttributes: string[],
-    attributes: unknown,
-    error?: string,
-  ) => Promise<User>;
+  declare static findForDatabaseAuthentication: Devise.Models.DatabaseAuthenticatable.ClassMethods["findForDatabaseAuthentication"];
+  declare static findForAuthentication: Devise.Models.Authenticatable.ClassMethods["findForAuthentication"];
+  declare static findFirstByAuthConditions: Devise.Models.Authenticatable.ClassMethods["findFirstByAuthConditions"];
+  declare static findOrInitializeWithErrors: Devise.Models.Authenticatable.ClassMethods["findOrInitializeWithErrors"];
 
   static {
     include(this, Shim);
