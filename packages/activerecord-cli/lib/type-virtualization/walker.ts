@@ -541,7 +541,8 @@ export function accessName(node: ts.Node): string | undefined {
 
 const constantStrings = bySource(() => new Map<string, string | undefined>());
 
-function literalText(expression: ts.Expression): string | undefined {
+/** @noRailsEquivalent PERMANENT */
+export function literalText(expression: ts.Expression): string | undefined {
   const key = unwrapped(expression);
   if (ts.isStringLiteralLikeNode(key)) return key.text;
   if (!ts.isIdentifier(key)) return undefined;
@@ -598,6 +599,7 @@ export function isBinding(node: ts.Identifier): boolean {
   const { kind } = node.parent;
   return (
     (node.parent as Partial<ts.BindingElement>).name === node &&
+    !isMemberName(node) &&
     kind !== ts.SyntaxKind.ShorthandPropertyAssignment &&
     kind !== ts.SyntaxKind.ExportSpecifier
   );
@@ -845,7 +847,8 @@ function isConstructed(type: ts.Node): boolean {
   return isParent(/^(TypeReference|ConstructorType|ConstructSignature)$/);
 }
 
-function isLooseThis(node: ts.Node): boolean {
+function isUnknown(node: ts.Node): boolean {
+  if (node.kind === ts.SyntaxKind.TryStatement) return true;
   if (node.kind !== ts.SyntaxKind.ThisKeyword || enclosingMember(node)) return false;
   return !isAccess(node.parent) || isSkipList(node.parent);
 }
@@ -919,7 +922,7 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
     if (isClassName(receiver, flow)) return;
     const isLinked = crosses(expression);
     const { classes } = flow.reaching(expression, false, isLinked ? undefined : seen[+mutated]);
-    if (!isLinked && !classes.some(({ node }) => isLooseThis(node))) {
+    if (!isLinked && !classes.some(({ node }) => isUnknown(node))) {
       for (const { node, instance } of classes) {
         if (node === receiver || instance || isReadOnly(node)) continue;
         writes.push({ receiver: node, mutated });
