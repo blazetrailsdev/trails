@@ -41,6 +41,7 @@
   "peerDependencies": {
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/arel": "workspace:*",
     "@blazetrails/dalli": "workspace:*",
     "@blazetrails/rack-protection": "workspace:*",
     "@blazetrails/redis": "workspace:*",
@@ -53,6 +54,9 @@
       "optional": true
     },
     "@blazetrails/activesupport": {
+      "optional": true
+    },
+    "@blazetrails/arel": {
       "optional": true
     },
     "@blazetrails/dalli": {
@@ -77,6 +81,7 @@
   "devDependencies": {
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/arel": "workspace:*",
     "@blazetrails/dalli": "workspace:*",
     "@blazetrails/rack-protection": "workspace:*",
     "@blazetrails/redis": "workspace:*",

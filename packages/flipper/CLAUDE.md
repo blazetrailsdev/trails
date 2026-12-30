@@ -76,6 +76,12 @@ reader (`Flipper::Actor`) or a method (`Identifier`); `Types::Actor` takes both.
 `Adapters::Memoizable` forwards every missed name to its adapter through
 `methodMissingPrototype`, which keeps `then` silent.
 
+## The `value` column is read from an awaited schema cache (`value_not_text?`)
+
+`column_for_attribute` queries the table in Ruby. Here it reads the schema cache, so
+the adapter awaits `schemaCache.columnsHash` first. That call also raises for a
+missing table, as Ruby's does.
+
 ## The Mongo, Moneta, Sequel and Rollout adapters are not ported
 
 trails has no port of their client libraries. `adapters/mongo.rb`,

@@ -358,6 +358,7 @@ const LAZY_DIRS: Record<string, string[]> = {
     "testing/",
   ],
   kaminari: ["engine.ts", "generators/", "trailtie.ts"],
+  flipper: ["adapters/", "model/active-record.ts"],
   "ember-cli-trails": [
     "app/",
     "assets/",
@@ -441,7 +442,10 @@ const SUBPATH_EXPORT_TABLES: Record<string, string[]> = {
 };
 
 /** A directory whose files keep its segment in their table's name, where a basename alone collides with another table's. */
-const KEPT_SEGMENTS: Record<string, string[]> = { trailties: ["test-unit/", "trailties/"] };
+const KEPT_SEGMENTS: Record<string, string[]> = {
+  flipper: ["model/"],
+  trailties: ["test-unit/", "trailties/"],
+};
 
 /**
  * Of several Ruby classes one file pairs with the same TS class, the one the
