@@ -370,7 +370,7 @@ describe("Array#flatten", () => {
   it("answers a plain Array for an Array subclass, flat or nested", () => {
     class Sub extends Array<unknown> {}
 
-    for (const ary of [Sub.of(1, 2), Sub.of(1, [2])]) {
+    for (const ary of [new Sub(1, 2), new Sub(1, [2])]) {
       const result = flatten(ary);
       expect(result).toEqual([1, 2]);
       expect(result.constructor).toBe(Array);
