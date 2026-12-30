@@ -16,8 +16,8 @@ subpath (`@blazetrails/flipper/adapters/active-record`), never from
 defined?(Rails)`: only a booting trails app runs it.
 
 `Configuration#statsd=` requires the subscriber file, which needs activesupport. So it is
-`await config.setStatsd(client)`, and it finds the file on `$LOAD_PATH`, not through an
-`import()` a bundler would follow. In a bundle, import
+`await config.setStatsd(client)`, and it requires the file by its path in this package,
+not through an `import()` a bundler would follow. In a bundle, import
 `@blazetrails/flipper/instrumentation/statsd` and set `StatsdSubscriber.client`.
 
 ## An expression needs the root entry (`TopLevel.Flipper`)

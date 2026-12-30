@@ -1,11 +1,11 @@
 import "../constants.active-support-cache-store.generated.js";
-import type { CacheOptions, CacheStore } from "@blazetrails/activesupport";
+import { Duration, type CacheOptions, type CacheStore } from "@blazetrails/activesupport";
 import { warn } from "@blazetrails/ruby-compat/kernel-warn";
 import type { Adapter, AdapterFeature, AdapterGate, AdapterThing } from "../adapter.js";
 import { CacheBase } from "./cache-base.js";
 
 export interface ActiveSupportCacheStoreOptions {
-  expiresIn?: number | string | null;
+  expiresIn?: number | Duration | "none_provided" | null;
   raceConditionTtl?: number | null;
   writeThrough?: boolean;
   prefix?: string | null;
@@ -20,10 +20,10 @@ export class ActiveSupportCacheStore extends CacheBase<CacheStore> {
   constructor(
     adapter: Adapter,
     cache: CacheStore,
-    ttl: number | null | ActiveSupportCacheStoreOptions = null,
+    ttl: number | Duration | null | ActiveSupportCacheStoreOptions = null,
     options: ActiveSupportCacheStoreOptions = {},
   ) {
-    if (typeof ttl === "object" && ttl !== null) {
+    if (typeof ttl === "object" && ttl !== null && !(ttl instanceof Duration)) {
       options = ttl;
       ttl = null;
     }
@@ -42,7 +42,7 @@ export class ActiveSupportCacheStore extends CacheBase<CacheStore> {
           "in the next major version. Please pass in expires in as third " +
           "argument instead.",
       );
-      ttl = expiresIn as number | null;
+      ttl = expiresIn;
     }
     super(adapter, cache, ttl, { prefix });
     this.raceConditionTtl = raceConditionTtl;

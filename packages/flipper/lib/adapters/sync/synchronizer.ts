@@ -1,3 +1,4 @@
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { hashAref, hasKey, keys } from "@blazetrails/ruby-compat/hash";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -94,7 +95,7 @@ export class Synchronizer {
 
       return null;
     } catch (exception) {
-      if (!(exception instanceof StandardError)) throw exception;
+      if (exception instanceof Exception && !(exception instanceof StandardError)) throw exception;
       await this._instrumenter.instrument(
         "synchronizer_exception.flipper",
         { exception },

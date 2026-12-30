@@ -92,16 +92,13 @@ describe("vendor:recite", () => {
     expect(reciteText(notCitations, { rails: "v8.1.4.1" })).toBe(notCitations);
   });
 
-  it("leaves a quoted <source>/<version>/ string that names no file alone", () => {
-    const keys = `cache.read("flipper/v1/features"); cache.read("flipper/v1/feature/stats");`;
+  it("leaves flipper's cache keys alone, and no other quoted path", () => {
+    const keys = 'read("flipper/v1/features"); read(`flipper/v1/feature/${feature.key}`);';
     expect(reciteText(keys, { flipper: "v1.5.1" })).toBe(keys);
-    const interpolated = "cache.read(`flipper/v1/feature/${feature.key}`)";
-    expect(reciteText(interpolated, { flipper: "v1.5.1" })).toBe(interpolated);
-    expect(reciteText("`rails/v8.0.5.2/${file}`", { rails: "v8.1.4.1" })).toBe(
-      "`rails/v8.1.4.1/${file}`",
-    );
-    expect(reciteText("read `rails/v8.0.5.2/`", { rails: "v8.1.4.1" })).toBe(
-      "read `rails/v8.1.4.1/`",
+    const site = (rails: string, flipper: string) =>
+      `\`rails/${rails}/activerecord/lib\` "rails/${rails}/activerecord/Rakefile" "flipper/${flipper}/exe/flipper"`;
+    expect(reciteText(site("v8.0.5.2", "v1.4.0"), { rails: "v8.1.4.1", flipper: "v1.5.1" })).toBe(
+      site("v8.1.4.1", "v1.5.1"),
     );
   });
 

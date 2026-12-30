@@ -206,3 +206,14 @@ it("resets the features before each ActiveSupport::TestCase test", async () => {
   }
   expect(seen).toEqual([false, true, false, true]);
 });
+
+it("resets when the features cannot be read", async () => {
+  class Rejecting extends Flipper.Adapters.Memory {
+    override async features(): Promise<never> {
+      throw new TypeError("fetch failed");
+    }
+  }
+  Flipper.instance = Flipper.new(new Rejecting());
+  await TestHelp.flipperReset();
+  expect(Flipper.instance.adapter).not.toBeInstanceOf(Rejecting);
+});

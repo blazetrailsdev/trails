@@ -1,4 +1,5 @@
 import "../constants.cache-base.generated.js";
+import type { Duration } from "@blazetrails/activesupport";
 import { hashAref, hashAset, keys } from "@blazetrails/ruby-compat/hash";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Set } from "@blazetrails/ruby-compat/set";
@@ -46,7 +47,7 @@ export class CacheBase<Cache = unknown> {
 
   readonly adapter: Adapter;
   readonly cache: Cache;
-  readonly ttl: number | null;
+  readonly ttl: number | Duration | null;
   readonly featuresCacheKey: string;
   readonly getAllCacheKey: string;
 
@@ -55,14 +56,14 @@ export class CacheBase<Cache = unknown> {
   /** @internal */
   private _namespace: string;
 
-  get expiresIn(): number | null {
+  get expiresIn(): number | Duration | null {
     return this.ttl;
   }
 
   constructor(
     adapter: Adapter,
     cache: Cache,
-    ttl: number | null = 300,
+    ttl: number | Duration | null = 300,
     { prefix = null }: { prefix?: string | null } = {},
   ) {
     this.adapter = adapter;

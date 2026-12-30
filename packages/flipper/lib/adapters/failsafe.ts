@@ -1,4 +1,5 @@
 import "../constants.failsafe.generated.js";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { include } from "@blazetrails/ruby-compat/include";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -13,7 +14,7 @@ import {
 } from "../adapter.js";
 import type { SyncVersion } from "../sync-version.js";
 
-type ErrorClass = abstract new (...args: never[]) => Error;
+type ErrorClass = { [Symbol.hasInstance](error: unknown): boolean };
 
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include`; the class/interface merge surfaces the mixin. */
 export interface Failsafe extends Adapter {}
@@ -32,7 +33,15 @@ export class Failsafe {
 
   constructor(adapter: Adapter, options: { errors?: readonly ErrorClass[] } = {}) {
     this._adapter = adapter;
-    this._errors = Object.hasOwn(options, "errors") ? options.errors! : [StandardError];
+    this._errors = Object.hasOwn(options, "errors")
+      ? options.errors!
+      : [
+          {
+            [Symbol.hasInstance]: (error) =>
+              error instanceof Error &&
+              !(error instanceof Exception && !(error instanceof StandardError)),
+          },
+        ];
   }
 
   isReadOnly(): boolean {

@@ -68,16 +68,15 @@ const INLINED_FROM = new RegExp(
   "g",
 );
 const BARE_CITATION = new RegExp(
-  `(?<![\\w/.@-])(${SOURCE_NAMES})\\/(v?\\d[\\w.-]*|[0-9a-f]{40})\\/(?![\\w/-]+(?:\\$\\{[\\w.]+\\})?["'\`])`,
+  `(?<![\\w/.@-])(?!flipper\\/v1\\/)(${SOURCE_NAMES})\\/(v?\\d[\\w.-]*|[0-9a-f]{40})\\/`,
   "g",
 );
 
 /**
  * `text` with every citation naming its source's version in `versions`. An
  * `@inlinedFrom` citation, and any bare `<source>/<version>/` one, is resolved
- * with `vendor/` prepended and written back without it. A quoted
- * `<source>/<version>/` string that names no file (`"flipper/v1/features"`, a
- * cache key) is not a citation.
+ * with `vendor/` prepended and written back without it. `flipper/v1/` is
+ * the prefix of the flipper gem's cache keys (`cache_base.rb`), not a version.
  */
 export function reciteText(
   text: string,

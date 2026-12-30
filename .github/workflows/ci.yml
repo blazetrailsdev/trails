@@ -2240,6 +2240,9 @@ jobs:
         env:
           MEMCACHE_SERVERS: localhost:11211
           REDIS_URL: redis://localhost:6379/2
+      - run: pnpm vitest run packages/flipper/test/flipper/adapters/active-support-cache-store.trails.test.ts
+        env:
+          REDIS_URL: redis://localhost:6379/3
 
   redis-client-tests:
     name: Redis Client Tests

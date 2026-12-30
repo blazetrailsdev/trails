@@ -205,8 +205,8 @@ the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Configuration`, named instances, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:active-record` and `flipper:update`
-generators set up. Named instances, the other storage adapters, the UI and the API
-are not here yet.
+generators set up. The other storage adapters, Cloud, the UI and the API are not
+here yet.
 
 One package holds what upstream splits into 12 gems. It requires only
 `@blazetrails/ruby-compat`, `date` and `rack`. A part that needs another package,

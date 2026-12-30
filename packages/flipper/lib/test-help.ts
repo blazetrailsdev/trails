@@ -1,6 +1,7 @@
 import "./constants.test-help.generated.js";
 import { onLoad } from "@blazetrails/activesupport";
 import type { TestCase } from "@blazetrails/activesupport/test-case";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { include } from "@blazetrails/ruby-compat/include";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import type { Configuration } from "./configuration.js";
@@ -31,7 +32,7 @@ export const TestHelp = {
     try {
       for (const feature of await Flipper.features()) await feature.remove();
     } catch (e) {
-      if (!(e instanceof StandardError)) throw e;
+      if (e instanceof Exception && !(e instanceof StandardError)) throw e;
     }
 
     for (const named of this.pruneNamedTestAdapters(Flipper.configuration)) {

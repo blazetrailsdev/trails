@@ -1,12 +1,14 @@
-import { MemoryStore } from "@blazetrails/activesupport";
+import { MemoryStore, minutes } from "@blazetrails/activesupport";
+import { travel, travelBack } from "@blazetrails/activesupport/testing/time-helpers";
 import { RedisCacheStore } from "@blazetrails/activesupport/cache/redis-cache-store";
 import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { afterEach, expect, it } from "vitest";
 import { ActiveSupportCacheStore } from "../../../lib/adapters/active-support-cache-store.js";
 import { OperationLogger } from "../../../lib/adapters/operation-logger.js";
 import { Flipper } from "../../../lib/flipper.js";
+import { captureOutput } from "../../support/spec-helpers.js";
 
-const REDIS_URL = env["FLIPPER_TEST_REDIS_URL"];
+const REDIS_URL = env["REDIS_URL"];
 
 const stores = {
   MemoryStore: () => new MemoryStore(),
@@ -15,7 +17,10 @@ const stores = {
   RedisCacheStore: async () => await RedisCacheStore.new({ url: REDIS_URL }),
 };
 
+const clock = {};
+
 afterEach(() => {
+  travelBack.call(clock);
   Flipper.unregisterGroups();
 });
 
@@ -52,3 +57,22 @@ for (const [name, newStore] of Object.entries(stores)) {
     },
   );
 }
+
+it("takes a Duration as its ttl, in either place", async () => {
+  const cache = new MemoryStore();
+  const memory = new Flipper.Adapters.Memory();
+  const adapter = new ActiveSupportCacheStore(memory, cache, minutes(5));
+  expect(adapter.ttl).toEqual(minutes(5));
+  await adapter.features();
+  expect(await cache.read(adapter.featuresCacheKey)).toBeEmpty();
+
+  const output = await captureOutput(() => {
+    expect(new ActiveSupportCacheStore(memory, cache, { expiresIn: minutes(5) }).expiresIn).toEqual(
+      minutes(5),
+    );
+  });
+  expect(output).toMatch(/DEPRECATION WARNING/);
+
+  travel.call(clock, minutes(6));
+  expect(await cache.read(adapter.featuresCacheKey)).toBeNull();
+});

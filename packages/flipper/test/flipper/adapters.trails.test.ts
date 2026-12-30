@@ -3,17 +3,19 @@ import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { JSON as RubyJSON } from "@blazetrails/ruby-compat/json";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
+import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { describe, expect, it } from "vitest";
+import type { Adapter } from "../../lib/adapter.js";
 import { Failover } from "../../lib/adapters/failover.js";
 import { Failsafe } from "../../lib/adapters/failsafe.js";
 import { OperationLogger } from "../../lib/adapters/operation-logger.js";
 import { Flipper } from "../../lib/flipper.js";
 import { captureOutput } from "../support/spec-helpers.js";
 
-const { ActorLimit, Instrumented, Memoizable, Memory, Strict, Wrapper } = Flipper.Adapters;
+const { ActorLimit, Instrumented, Memoizable, Memory, Strict, Sync, Wrapper } = Flipper.Adapters;
 const { Actor, Boolean, Expression, PercentageOfTime } = Flipper.Gates;
 
 const search = { key: "search" };
@@ -315,15 +317,26 @@ describe("Strict", () => {
 
 describe("Failover and Failsafe", () => {
   class Rejecting extends Wrapper {
+    readonly error: Error;
+
+    constructor(adapter: Adapter, error: Error) {
+      super(adapter);
+      this.error = error;
+    }
+
     override async wrap(): Promise<unknown> {
       await Promise.resolve();
-      throw new IOError("storage is down");
+      throw this.error;
     }
   }
 
-  it("catches a rejected read, not only a thrown one", async () => {
+  it.each([
+    new IOError("storage is down"),
+    new Error("storage is down"),
+    new TypeError("storage is down"),
+  ])("catches a rejected read, not only a thrown one: %o", async (error) => {
     const secondary = new Memory({ search: { boolean: "true" } });
-    const failover = new Failover(new Rejecting(new Memory()), secondary);
+    const failover = new Failover(new Rejecting(new Memory(), error), secondary);
     expect([...(await failover.features())]).toEqual(["search"]);
     expect((await failover.get(search)).boolean).toBe("true");
     expect(Object.keys(await failover.getMulti([search]))).toEqual(["search"]);
@@ -331,11 +344,26 @@ describe("Failover and Failsafe", () => {
     expect(await failover.syncVersion()).toBeNull();
     await expect(failover.add(search)).rejects.toThrow("storage is down");
 
-    const failsafe = new Failsafe(new Rejecting(new Memory()));
+    const failsafe = new Failsafe(new Rejecting(new Memory(), error));
     expect([...(await failsafe.features())]).toEqual([]);
     expect(await failsafe.get(search)).toEqual({});
     expect(await failsafe.enable(search, actorGate, thing("1"))).toBe(false);
     await failsafe.setSyncVersion(new Flipper.SyncVersion("a", 1));
+
+    const sync = await Sync.new(new Memory(), new Rejecting(new Memory(), error));
+    expect([...(await sync.features())]).toEqual([]);
+  });
+
+  it("lets an error outside StandardError or its own list through", async () => {
+    const missing = new Rejecting(new Memory(), new NotImplementedError("not here"));
+    await expect(new Failsafe(missing).features()).rejects.toThrow(NotImplementedError);
+    await expect(new Failover(missing, new Memory()).features()).rejects.toThrow(
+      NotImplementedError,
+    );
+    await expect(Sync.new(new Memory(), missing)).rejects.toThrow(NotImplementedError);
+
+    const native = new Rejecting(new Memory(), new TypeError("fetch failed"));
+    await expect(new Failsafe(native, { errors: [IOError] }).features()).rejects.toThrow(TypeError);
   });
 });
 

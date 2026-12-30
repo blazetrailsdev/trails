@@ -15,7 +15,7 @@ import type { FlipperInstance } from "./setup-env.js";
 export type Preload = boolean | readonly string[] | null;
 
 export interface MemoizerOptions {
-  preload?: Preload | ((request: Request) => Preload | undefined);
+  preload?: Preload | ((request: Request) => Preload | undefined | Promise<Preload | undefined>);
   if?: ((request: Request) => unknown) | null;
   unless?: ((request: Request) => unknown) | null;
   envKey?: string;
@@ -44,7 +44,7 @@ export class Memoizer {
   async call(env: RackEnv): Promise<RackResponse> {
     const request = new Request(env);
 
-    if (this.isMemoize(request)) {
+    if (await this.isMemoize(request)) {
       return await this.memoizedCall(request);
     } else {
       return (await rbProcCall(this._app, env)) as RackResponse;
@@ -52,12 +52,12 @@ export class Memoizer {
   }
 
   /** @internal */
-  private isMemoize(request: Request): boolean {
+  private async isMemoize(request: Request): Promise<boolean> {
     if (this._opts.if) {
-      const result = rbProcCall(this._opts.if, request);
+      const result = await rbProcCall(this._opts.if, request);
       return result != null && result !== false;
     } else if (this._opts.unless) {
-      const result = rbProcCall(this._opts.unless, request);
+      const result = await rbProcCall(this._opts.unless, request);
       return !(result != null && result !== false);
     } else {
       return true;
@@ -86,7 +86,7 @@ export class Memoizer {
       if (!flipper.isPreload()) {
         preload = false;
       } else if (rbObjRespondTo(this._opts.preload, "call")) {
-        preload = rbProcCall(this._opts.preload, request) as Preload | undefined;
+        preload = (await rbProcCall(this._opts.preload, request)) as Preload | undefined;
       } else {
         preload = this._opts.preload as Preload | undefined;
       }

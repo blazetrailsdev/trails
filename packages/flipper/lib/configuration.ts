@@ -124,7 +124,9 @@ export class Configuration {
   }
 
   async setStatsd(client: StatsdClient | null): Promise<void> {
-    await rbFRequireFile("instrumentation/statsd");
+    await rbFRequireFile(
+      decodeURIComponent(new URL("instrumentation/statsd", import.meta.url).pathname),
+    );
     StatsdSubscriber.client = client;
   }
 

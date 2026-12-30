@@ -57,3 +57,21 @@ it("keeps two overlapping requests' memos apart, without the running twice warni
   expect(output).not.toMatch(/running twice/);
   expect(loggers.map((logger) => logger.count("get"))).toEqual([1, 1]);
 });
+
+it("awaits its callbacks", async () => {
+  Flipper.configure((config) => config.adapter(() => new Flipper.Adapters.Memory()));
+  const seen: boolean[] = [];
+  const app = async () => {
+    seen.push(Flipper.isMemoizing());
+    return [200, {}, []] as [number, object, string[]];
+  };
+  const env = { PATH_INFO: "/", REQUEST_METHOD: "GET" };
+  await new Memoizer(app, { if: async () => false }).call({ ...env });
+  await new Memoizer(app, { unless: async () => false }).call({ ...env });
+  expect(seen).toEqual([false, true]);
+
+  const logger = new OperationLogger(new Flipper.Adapters.Memory());
+  Flipper.instance = Flipper.new(logger);
+  await new Memoizer(app, { preload: async () => ["stats"] }).call({ ...env });
+  expect(logger.count("getMulti")).toBe(1);
+});

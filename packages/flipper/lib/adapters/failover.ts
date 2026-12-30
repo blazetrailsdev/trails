@@ -1,4 +1,5 @@
 import "../constants.failover.generated.js";
+import { Exception } from "@blazetrails/ruby-compat/exception";
 import { include } from "@blazetrails/ruby-compat/include";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import {
@@ -12,7 +13,7 @@ import {
 } from "../adapter.js";
 import type { SyncVersion } from "../sync-version.js";
 
-type ErrorClass = abstract new (...args: never[]) => Error;
+type ErrorClass = { [Symbol.hasInstance](error: unknown): boolean };
 
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include`; the class/interface merge surfaces the mixin. */
 export interface Failover extends Adapter {}
@@ -40,7 +41,15 @@ export class Failover {
     this.secondary = secondary;
 
     this._dualWrite = Object.hasOwn(options, "dualWrite") ? options.dualWrite! : false;
-    this._errors = Object.hasOwn(options, "errors") ? options.errors! : [StandardError];
+    this._errors = Object.hasOwn(options, "errors")
+      ? options.errors!
+      : [
+          {
+            [Symbol.hasInstance]: (error) =>
+              error instanceof Error &&
+              !(error instanceof Exception && !(error instanceof StandardError)),
+          },
+        ];
   }
 
   adapterStack(): string {
