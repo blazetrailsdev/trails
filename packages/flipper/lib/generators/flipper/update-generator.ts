@@ -20,14 +20,17 @@ export interface UpdateGenerator
     Included<typeof TablePrefix> {}
 
 export class UpdateGenerator extends Base {
-  static readonly TEMPLATES = File.join(__dir__, "templates/update");
-
   static {
     Object.defineProperty(this, "name", { value: "Flipper::Generators::UpdateGenerator" });
     include(this, ActiveRecordMigration.Migration);
     extend(this, ClassMethods);
     extend(this, ActiveRecordMigration.ClassMethods);
     include(this, TablePrefix);
+  }
+
+  static readonly TEMPLATES = File.join(__dir__, "templates/update");
+
+  static {
     this.sourcePaths().push(this.TEMPLATES);
     this.methodAdded("updateMigrationFiles");
   }
