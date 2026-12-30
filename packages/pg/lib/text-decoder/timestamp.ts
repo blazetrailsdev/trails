@@ -203,7 +203,6 @@ function timegm(
   min: number,
   sec: number,
 ): number {
-  if (year < 100 || year > 275759) return -1;
   const carry = Math.floor((mon - 3) / 12);
   const y = year + carry;
   const era = Math.floor(y / 400);

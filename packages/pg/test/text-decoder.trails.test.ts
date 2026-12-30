@@ -69,4 +69,15 @@ describe("PG::TextDecoder bodies", () => {
       expect(t.toI()).toBe(Date.UTC(year, mon - 1, day, 23, 59, 58) / 1000);
     }
   });
+
+  it("Timestamp decodes the years Date.UTC cannot, across PostgreSQL's timestamp range", () => {
+    const dec = new PG.TextDecoder.TimestampUtc();
+    for (const [string, epoch] of [
+      ["294276-12-31 00:00:00", 9224317929600],
+      ["0099-01-01 00:00:00", -59042995200],
+      ["0044-03-15 00:00:00 BC", -63517824000],
+    ] as const) {
+      expect((dec.decode(string) as { toI(): number }).toI()).toBe(epoch);
+    }
+  });
 });
