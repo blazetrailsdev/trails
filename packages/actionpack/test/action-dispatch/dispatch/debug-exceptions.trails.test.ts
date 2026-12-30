@@ -180,7 +180,7 @@ describe("DebugExceptions missing exact template page", () => {
     }
     defineConstants([[() => UserAccountsController, null, "UserAccountsController"]]);
     const app = async (): Promise<RackResponse> => {
-      throw new MissingExactTemplate("missing", UserAccountsController, "index");
+      throw new MissingExactTemplate("missing", UserAccountsController, "roomNotFound");
     };
     const [, , body] = await new DebugExceptions(app).call({
       REQUEST_METHOD: "GET",
@@ -189,8 +189,8 @@ describe("DebugExceptions missing exact template page", () => {
       HTTP_ACCEPT: "text/html",
     });
     const html = [...(body as Iterable<string>)].join("");
-    expect(html).toContain("<code>UserAccountsController#index</code>");
-    expect(html).toContain("<code>app/views/user-accounts/index.html.tse</code>");
+    expect(html).toContain("<code>UserAccountsController#roomNotFound</code>");
+    expect(html).toContain("<code>app/views/user-accounts/room-not-found.html.tse</code>");
     expect(html).toContain("<code>app/controllers/user-accounts-controller.ts</code>");
   });
 });
