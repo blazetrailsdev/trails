@@ -149,6 +149,16 @@ export class SqlCursor {
   }
 }
 
+function isInRoutineBody(c: SqlCursor): boolean {
+  if (!c.accept("CREATE")) return false;
+  c.accept("OR", "REPLACE");
+  if (!c.acceptAny("FUNCTION", "PROCEDURE")) return false;
+  c.until(["BEGIN ATOMIC"]);
+  if (!c.accept("BEGIN", "ATOMIC")) return false;
+  c.until(["END"]);
+  return c.isDone;
+}
+
 export function* sqlStatements(sql: string, dialect: StructureSqlDialect): Generator<SqlCursor> {
   let tokens: Token[] = [];
   let line = 1;
@@ -158,7 +168,11 @@ export function* sqlStatements(sql: string, dialect: StructureSqlDialect): Gener
       t.map(({ kind, value }) => (/word|other/.test(kind) ? value : "")).join(" "),
     );
     const isTrigger = dialect === "sqlite" && /^CREATE (\w+ )?TRIGGER\b/i.test(head);
-    if (sql.startsWith(delimiter, at) && !(isTrigger && !/^; END$/i.test(tail))) {
+    const isInBody = () =>
+      isTrigger
+        ? !/^; END$/i.test(tail)
+        : dialect === "postgresql" && isInRoutineBody(new SqlCursor(sql, tokens));
+    if (sql.startsWith(delimiter, at) && !isInBody()) {
       if (tokens.length > 0) yield new SqlCursor(sql, tokens);
       tokens = [];
       at += delimiter.length;
