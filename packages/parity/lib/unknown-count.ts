@@ -446,26 +446,36 @@ async function shippedPackages(root: string): Promise<string[]> {
   return names;
 }
 
-/** The text of each declaration file under the shipped packages' `dist/`, by repo-relative path. */
+/**
+ * What the shipped packages publish to a type checker, by repo-relative path: the
+ * text of each declaration file under `dist/` and `types/`, and the entry points
+ * of each `package.json`.
+ */
 async function declarations(
   root: string,
   packages: readonly string[],
 ): Promise<Map<string, string>> {
   const files = new Map<string, string>();
   for (const name of packages) {
-    const dist = path.join(root, "packages", name, "dist");
-    const entries = (await exists(dist)) ? await fs.readdir(dist, { recursive: true }) : [];
-    for (const entry of entries.sort()) {
-      if (!entry.endsWith(".d.ts")) continue;
-      const file = path.join(dist, entry);
-      files.set(path.relative(root, file), await fs.readFile(file, "utf8"));
+    const manifest = path.join(root, "packages", name, "package.json");
+    if (!(await exists(manifest))) continue;
+    const { types, exports, publishConfig } = JSON.parse(await fs.readFile(manifest, "utf8"));
+    files.set(path.relative(root, manifest), JSON.stringify({ types, exports, publishConfig }));
+    for (const directory of ["dist", "types"]) {
+      const dir = path.join(root, "packages", name, directory);
+      const entries = (await exists(dir)) ? await fs.readdir(dir, { recursive: true }) : [];
+      for (const entry of entries.sort()) {
+        if (!/\.d\.m?ts$/.test(entry)) continue;
+        const file = path.join(dir, entry);
+        files.set(path.relative(root, file), await fs.readFile(file, "utf8"));
+      }
     }
   }
   return files;
 }
 
 const BUILD_INPUT =
-  /^(?:packages\/[^/]+\/(?:lib\/.*\.[cm]?tsx?|tsconfig[^/]*\.json|package\.json)|tsconfig[^/]*\.json|package\.json|pnpm-lock\.yaml)$/;
+  /^(?:packages\/[^/]+\/(?:lib\/.*\.[cm]?tsx?|types\/.*\.d\.m?ts|wasm\/.*\.d\.mts\.append|tsconfig[^/]*\.json|package\.json)|tsconfig[^/]*\.json|package\.json|pnpm-lock\.yaml)$/;
 
 async function changedInputs(ref: string, cwd: string): Promise<string[]> {
   const diffed = await git(["diff", "--name-only", "--no-renames", ref], cwd);
@@ -571,6 +581,11 @@ async function buildAt(
       });
     }
   }
+  if (await git(["diff", "--name-only", ref, "--", "packages/libxml2-wasm"], cwd)) {
+    const wasm = path.join(tree, "packages/libxml2-wasm");
+    const { scripts } = JSON.parse(await fs.readFile(path.join(wasm, "package.json"), "utf8"));
+    await promisify(execFile)("sh", ["-c", scripts.build], { cwd: wasm });
+  }
   const tsc = path.join(cwd, "node_modules/.bin/tsc");
   const projects: string[] = [];
   for (const name of packages) {
@@ -641,28 +656,15 @@ export function neverCallbackExceedances(
   return rows;
 }
 
-function publicTypes(text: string, file: string): string {
-  const { transformed, dispose } = ts.transform(parse(text, file), [
-    (context) => (source) => {
-      const visit = (node: ts.Node): ts.Node | undefined => {
-        const isHidden =
-          (ts.isStatement(node) || ts.isClassElement(node) || ts.isTypeElement(node)) &&
-          (hasModifier(node, ts.SyntaxKind.PrivateKeyword) ||
-            ts.getJSDocTags(node).some((tag) => tag.tagName.text === "internal"));
-        return isHidden ? undefined : ts.visitEachChild(node, visit, context);
-      };
-      return ts.visitEachChild(source, visit, context);
-    },
-  ]);
-  const printed = ts.createPrinter({ removeComments: true }).printFile(transformed[0]);
-  dispose();
-  return printed;
+function withoutComments(text: string, file: string): string {
+  return ts.createPrinter({ removeComments: true }).printFile(parse(text, file));
 }
 
 /**
- * The declaration files whose public types are not the same in `base` and
- * `current`: comments, private members and what is tagged `@internal` do not
- * count.
+ * The files of {@link declarations} that are not the same in `base` and `current`,
+ * comments aside. An `@internal` declaration counts, since an app calls and
+ * overrides what Ruby has private. So does a private member, whose name is all a
+ * declaration file keeps of it: a first one makes its class nominal.
  */
 export function changedTypes(
   base: ReadonlyMap<string, string>,
@@ -670,7 +672,8 @@ export function changedTypes(
 ): string[] {
   return [...new Set([...base.keys(), ...current.keys()])].sort().filter((file) => {
     const [was, now] = [base.get(file) ?? "", current.get(file) ?? ""];
-    return was !== now && publicTypes(was, file) !== publicTypes(now, file);
+    if (was === now) return false;
+    return file.endsWith(".json") || withoutComments(was, file) !== withoutComments(now, file);
   });
 }
 
@@ -698,7 +701,10 @@ function list(files: ReadonlyMap<string, string>): string {
 
 export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promise<string> {
   const packages = await shippedPackages(cwd);
-  const current = await declarations(cwd, packages);
+  const published = await declarations(cwd, packages);
+  const counted = (files: ReadonlyMap<string, string>): Map<string, string> =>
+    new Map([...files].filter(([file]) => /^packages\/[^/]+\/dist\/.*\.d\.ts$/.test(file)));
+  const current = counted(published);
   if (current.size === 0) throw new Error("unknown-count gate: run `pnpm build` first");
   if (argv.includes("--list")) return list(current);
   const faults = [...current]
@@ -714,12 +720,14 @@ export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promis
   ).trim();
   const inputs = await changedInputs(ref, cwd);
   if (inputs.length === 0) return `unknown-count gate: OK (nothing built differs from ${baseRef})`;
-  const base = await declarationsAt(ref, packages, cwd);
+  const publishedAtBase = await declarationsAt(ref, packages, cwd);
+  const base = counted(publishedAtBase);
   const typesChanged = argv.indexOf("--types-changed");
   if (typesChanged >= 0) {
     const output = argv[typesChanged + 1];
     if (output === undefined) throw new Error("usage: --types-changed <file>");
-    if (changedTypes(base, current).length > 0) await fs.appendFile(output, "changed=true\n");
+    if (changedTypes(publishedAtBase, published).length > 0)
+      await fs.appendFile(output, "changed=true\n");
   }
   const renamed = await renamedFrom(ref, cwd);
   const never = neverCallbackExceedances(base, current, renamed);

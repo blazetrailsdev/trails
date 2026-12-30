@@ -303,18 +303,34 @@ describe("changedTypes", () => {
     expect(changed(now, new Map())).toEqual([file]);
   });
 
-  it("ignores a comment, a private member and an @internal declaration", () => {
+  it("ignores a comment", () => {
     const was = node("text(): string;");
-    const now = node(
-      "/** The text. */\ntext(): string;\nprivate cache;\n/** @internal */\nread(): number;",
-      "/** @internal */\nexport declare function outputNode(node: Node): void;",
-    );
+    const now = node("/** The text. */\ntext(): string;", "/** @internal */");
     now.set(file, `${now.get(file)}//# sourceMappingURL=node.d.ts.map`);
     expect(changed(was, now)).toEqual([]);
   });
 
-  it("does not ignore a protected member", () => {
-    expect(changed(node(""), node("protected read(): string;"))).toEqual([file]);
+  it("finds a change to an @internal member, which an app may call or override", () => {
+    const was = node("/** @internal */\nsendFile(path: string): void;");
+    const now = node("/** @internal */\nsendFile(root: string, path: string): void;");
+    expect(changed(was, now)).toEqual([file]);
+  });
+
+  it.each(["private constructor();", "private cache;", "#cache;", "protected read(): string;"])(
+    "finds an added `%s`",
+    (member) => {
+      expect(changed(node("x(): void;"), node(`${member}\nx(): void;`))).toEqual([file]);
+    },
+  );
+
+  it("finds a removed subpath and a changed .d.mts file", () => {
+    const manifest = (exports: object) =>
+      new Map([["packages/nokogiri/package.json", JSON.stringify({ exports })]]);
+    const [was, now] = [manifest({ ".": "a", "./xml": "b" }), manifest({ ".": "a" })];
+    expect(changed(was, now)).toEqual(["packages/nokogiri/package.json"]);
+    const mts = (type: string) =>
+      new Map([["packages/libxml2-wasm/dist/nodes.d.mts", `export declare const a: ${type};`]]);
+    expect(changed(mts("string"), mts("string | null"))).toHaveLength(1);
   });
 });
 

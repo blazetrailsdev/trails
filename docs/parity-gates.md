@@ -594,9 +594,13 @@ runs when:
 
 - the diff touches the examples, the guides, the playground or the checker
   (`examples_affected`); or
-- the public types of a package changed. `pnpm parity:types:unknown:ci` compares the emitted
-  declarations with the base's, without comments, `private` members and `@internal`
-  declarations (`changedTypes`, `packages/parity/lib/unknown-count.ts`).
+- the published types of a package changed. `pnpm parity:types:unknown:ci` compares the
+  emitted declarations and the `package.json` entry points with the base's
+  (`changedTypes`, `packages/parity/lib/unknown-count.ts`). Only comments are left out: an
+  app calls and overrides `@internal` members, and a `private` one can break it too.
+
+A change to what `trails-tsc`, `tsc-core` or `tse-compiler` emits for an app's own files
+changes no declaration, so only the nightly sees it.
 
 The nightly runs it after any change under `packages/`. An app is only an API consumer, so a
 type-only break in a package's published surface (an export, a declaration, a writer
