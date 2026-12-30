@@ -257,15 +257,15 @@ class AppVisitor < Prism::Visitor
       action = @in_class && !singleton && @visibility == :public && node.name != :initialize
       @methods << { owner: @owners.join("::"), name: node.name.to_s, singleton:, action:, line: node.location.start_line, params: params_of(node.parameters) }
     end
-    base = node.parameters&.requireds&.first if singleton && node.name == :included
-    @hooked << @owners.join("::") if base
-    base ? with_hook(0, { base.slice => {} }) { with_paths({}) { super } } : without_macros { with_paths({}) { with_described(nil) { super } } }
+    base = node.parameters&.requireds&.first if singleton && %i[included prepended extended inherited].include?(node.name)
+    @hooked << @owners.join("::") if base && node.name == :included
+    base ? with_hook(0, { base.slice => {} }, @declaring && node.name == :included) { with_paths({}) { super } } : without_macros { with_paths({}) { with_described(nil) { super } } }
   end
 
   def visit_call_node(node)
     args = node.arguments&.arguments || []
     receiver = node.receiver&.slice || "self"
-    return with_hook(0, @option_mergers.merge("self" => {})) { super } if %i[class_eval class_exec instance_eval].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
+    return with_hook(0, @option_mergers.merge("self" => {})) { super } if %i[class_eval class_exec module_eval module_exec instance_eval instance_exec].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
 
     mark_owner(node, args) if @owners.any? && @singleton.zero?
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name) && @option_mergers.key?(receiver)
@@ -391,12 +391,12 @@ class AppVisitor < Prism::Visitor
     @methods << { owner: @owners.join("::"), name: name.unescaped, singleton: true, scope: true, line: node.location.start_line }
   end
 
-  def with_hook(singleton, option_mergers)
-    saved = [@singleton, @option_mergers, @in_hook]
-    @singleton, @option_mergers, @in_hook = singleton, option_mergers, true
+  def with_hook(singleton, option_mergers, declaring = @declaring)
+    saved = [@singleton, @option_mergers, @declaring, @in_hook]
+    @singleton, @option_mergers, @declaring, @in_hook = singleton, option_mergers, declaring, true
     yield
   ensure
-    @singleton, @option_mergers, @in_hook = saved
+    @singleton, @option_mergers, @declaring, @in_hook = saved
   end
 
   def with_options(block, options)
