@@ -38,6 +38,20 @@ const FILES: Record<string, string> = {
     '<%= render({ partial: "tags/opt", collection: [1], locals: { wide: true } }) %>',
     '<%= render({ partial: "tags/opt", collection: [1], as: "tag" }) %>',
   ].join("\n"),
+  "app/views/tags/single.html.tse": [
+    '<%= render({ partial: "tags/opt", locals: { opt: 1, tag: 2 } }) %>',
+    '<%= render({ partial: "tags/opt", locals: { opt: 1, tag: 2, wide: true } }) %>',
+    '<%= render("tags/opt", { opt: 1, tag: 2, wide: true }) %>',
+    '<%= render({ partial: "tags/none" }) %><%= render("tags/none") %>',
+  ].join("\n"),
+  "app/views/tags/refused.html.tse": [
+    '<%= render({ partial: "tags/opt", locals: { opt: 1, tag: 2, zip: 1 } }) %>',
+    '<%= render({ partial: "tags/opt", locals: { opt: 1 } }) %>',
+    '<%= render("tags/opt", { opt: 1, tag: 2, zip: 1 }) %>',
+    '<%= render("tags/opt", { opt: 1 }) %>',
+    '<%= render({ partial: "tags/none", locals: { zip: 1 } }) %>',
+  ].join("\n"),
+  "app/views/tags/_none.html.tse": "<%# locals: () %>x",
   "app/views/tags/index.html.tse": [
     '<%= render({ partial: "tags/tag", collection: [1] }) %>',
     '<%= render({ partial: "tags/tag", collection: [1], locals: { wide: true } }) %>',
@@ -118,6 +132,11 @@ describe("buildViews typing against actionview", () => {
   it("leaves a collection render's own local out of the partial's required locals", () => {
     expect(reported("index")).toHaveLength(2);
     expect(reported("strict")).toHaveLength(2);
+  });
+
+  it("accepts a strict partial's declared locals and rejects an unknown or missing one", () => {
+    expect(reported("single")).toEqual([]);
+    expect(reported("refused")).toHaveLength(5);
   });
 
   it("types the asset, select and form builder helpers of a resolved view", () => {

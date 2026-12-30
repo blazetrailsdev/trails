@@ -18,7 +18,7 @@ export interface Post {
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    published<__Record extends __Model, __Model extends Post>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    recent<__Record extends __Model, __Model extends Post>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }, limit: number): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    published<__Relation extends { _take?: Post | null; model: abstract new (...args: any[]) => Post }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    recent<__Relation extends { _take?: Post | null; model: abstract new (...args: any[]) => Post }>(this: __Relation, limit: number): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

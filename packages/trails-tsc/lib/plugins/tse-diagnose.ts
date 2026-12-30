@@ -5,7 +5,6 @@ const DEFAULT_STUB = [
   "export type TemplateLocals<T> = T;",
   "export type DeriveLocalName<P> = string;",
   "export type RenderOptions<P, A> = { partial: P; locals?: object };",
-  "export type NoExtraKeys<T> = T & { [K in Exclude<string, keyof T>]?: never };",
   "export declare const TopLevel: {};",
   "export interface ConstantTable {}",
   "export interface ViewAssigns {}",

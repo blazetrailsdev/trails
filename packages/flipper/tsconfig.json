@@ -10,6 +10,8 @@
     { "path": "../activerecord" },
     { "path": "../arel" },
     { "path": "../date" },
-    { "path": "../ruby-compat" }
+    { "path": "../ruby-compat" },
+    { "path": "../thor" },
+    { "path": "../trailties" }
   ]
 }

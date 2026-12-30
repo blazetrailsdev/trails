@@ -60,10 +60,7 @@ export class Pundit {
   static readonly PolicyScopingNotPerformedError: typeof PolicyScopingNotPerformedError =
     PolicyScopingNotPerformedError;
 
-  /**
-   * @missingRailsArgs caller_locations — PERMANENT
-   * @noRailsEquivalent PERMANENT
-   */
+  /** @missingRailsArgs caller_locations — PERMANENT */
   static [included](base: abstract new (...args: never[]) => unknown): void {
     const location = rbFCallerLocations(2, 1)[0];
     warn(

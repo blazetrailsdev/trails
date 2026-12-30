@@ -1059,6 +1059,29 @@ describe("loadTimeZoneAwareAttributes", () => {
 });
 
 describe("trails-tsc --print-virtualized and the constant table", () => {
+  itIfCliBin("types Admin::Author#author as the app's own Author beside an engine's", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const root = writeApp(false);
+    try {
+      const nested = path.join(root, "app/models/admin/author.ts");
+      for (const file of ["", "../", "../../../engines/blog/app/models/blog/"]) {
+        const target = path.join(path.dirname(nested), file, "author.ts");
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(
+          target,
+          'import { Base } from "@blazetrails/activerecord";\nexport class Author extends Base {\n  static {\n    this.belongsTo("author");\n  }\n}\n',
+        );
+      }
+      const out = execFileSync("node", [CLI_BIN_PATH, "--print-virtualized", nested], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      expect(out).toContain('get author(): import("../author.js").Author | null |');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   itIfCliBin(
     "types Admin::Post#comments through .trails/autoload/main/constants.generated.d.ts",
     async () => {

@@ -1,0 +1,32 @@
+<%
+  const migrationClass = this.migrationClassName;
+  const featureTable = this.featureTableName();
+  const gateTable = this.gateTableName();
+  const featureIndex = this.featureIndexName();
+  const gateIndex = this.gateIndexName();
+  const returnType = this.isTypeScript() ? ": Promise<void>" : "";
+-%>
+import { Migration } from "@blazetrails/activerecord";
+
+export class <%= migrationClass %> extends Migration.get(<%= this.migrationVersion() %>) {
+  async up()<%= returnType %> {
+    await this.createTable("<%= featureTable %>", (t) => {
+      t.string("key", { null: false });
+      t.timestamps({ null: false });
+    });
+    await this.addIndex("<%= featureTable %>", "key", { unique: true<%= featureIndex ? `, name: "${featureIndex}"` : "" %> });
+
+    await this.createTable("<%= gateTable %>", (t) => {
+      t.string("feature_key", { null: false });
+      t.string("key", { null: false });
+      t.string("value");
+      t.timestamps({ null: false });
+    });
+    await this.addIndex("<%= gateTable %>", ["feature_key", "key", "value"], { unique: true<%= gateIndex ? `, name: "${gateIndex}"` : "" %> });
+  }
+
+  async down()<%= returnType %> {
+    await this.dropTable("<%= gateTable %>");
+    await this.dropTable("<%= featureTable %>");
+  }
+}

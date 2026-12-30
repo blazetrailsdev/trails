@@ -2608,6 +2608,12 @@ importers:
       '@blazetrails/sanitize':
         specifier: workspace:*
         version: link:../sanitize
+      '@blazetrails/thor':
+        specifier: workspace:*
+        version: link:../thor
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
       '@blazetrails/trailties':
         specifier: workspace:*
         version: link:../trailties
