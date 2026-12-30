@@ -50,7 +50,7 @@ export class ActiveRecord {
   }
 
   static readonly VALUE_TO_TEXT_WARNING = `        Your database needs to be migrated to use the latest Flipper features.
-        Run \`rails generate flipper:update\` and \`rails db:migrate\`.
+        Run \`trails generate flipper:update\` and \`trails db:migrate\`.
 `;
 
   static readonly SYNC_VERSION_GATE_KEY = "sync_version";
@@ -416,7 +416,7 @@ export class ActiveRecord {
     } catch (error) {
       if (!(error instanceof ActiveRecordError)) throw error;
       warn(
-        `${error.message}. You likely need to run \`rails g flipper:active_record\` and/or \`rails db:migrate\`.`,
+        `${error.message}. You likely need to run \`trails g flipper:active-record\` and/or \`trails db:migrate\`.`,
       );
       return null;
     }

@@ -5,6 +5,8 @@ import { ActiveRecord } from "../../../lib/adapters/active-record.js";
 import { Flipper } from "../../../lib/flipper.js";
 import { captureOutput } from "../../support/spec-helpers.js";
 
+const importedConfiguration = Flipper.configuration;
+
 async function createTables(prefix = "", valueType = "text"): Promise<void> {
   const connection = await Base.leaseConnection();
   await connection.createTable(`${prefix}flipper_features`, { force: true }, (t) => {
@@ -40,7 +42,7 @@ describe("ActiveRecord", () => {
     beforeEach(async () => await createTables());
 
     it("is the default adapter once its file is imported", async () => {
-      Flipper.configure((config) => config.adapter(() => new ActiveRecord()));
+      Flipper.configuration = importedConfiguration;
       await Flipper.enable("search");
       expect(Flipper.adapterStack()).toBe("memoizable -> active_record");
       expect(await ActiveRecord.Gate.pluck("feature_key", "key", "value")).toEqual([
@@ -164,7 +166,7 @@ describe("ActiveRecord", () => {
       await expect(adapter.features()).rejects.toThrow("flipper_features");
     });
     expect(output).toMatch(
-      /flipper_gates.*\. You likely need to run `rails g flipper:active_record` and\/or `rails db:migrate`\.\n$/s,
+      /flipper_gates.*\. You likely need to run `trails g flipper:active-record` and\/or `trails db:migrate`\.\n$/s,
     );
   });
 });
