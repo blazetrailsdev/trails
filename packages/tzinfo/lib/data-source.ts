@@ -77,8 +77,10 @@ export class DataSource {
     this.timezones = new Map();
   }
 
-  getTimezoneInfo(identifier: string): TimezoneInfo {
-    let result = this.timezones.get(identifier);
+  getTimezoneInfo(identifier: string | Uint8Array): TimezoneInfo {
+    let result = this.timezones.get(
+      identifier instanceof Uint8Array ? stringValue(identifier) : identifier,
+    );
     if (!result) {
       result = this.loadTimezoneInfo(identifier);
       this.timezones.set(result.identifier, result);
@@ -122,7 +124,7 @@ export class DataSource {
 
   /* eslint-disable unused-imports/no-unused-vars */
   /** @internal */
-  protected loadTimezoneInfo(identifier: string): TimezoneInfo {
+  protected loadTimezoneInfo(identifier: string | Uint8Array): TimezoneInfo {
     this.raiseInvalidDataSource("load_timezone_info");
   }
 

@@ -5,10 +5,12 @@ import { IPAddr } from "@blazetrails/ruby-compat/ipaddr";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { ZeroDivisionError, rational } from "@blazetrails/ruby-compat/rational";
+import { Struct } from "@blazetrails/ruby-compat/struct";
 
 import { MessagePack } from "../../lib/message-pack.js";
 import { Extensions, MissingClassError } from "../../lib/message-pack/extensions.js";
 import { Factory } from "@blazetrails/msgpack";
+import { Entry } from "../../lib/cache/entry.js";
 import { HashWithIndifferentAccess } from "../../lib/hash-with-indifferent-access.js";
 
 describe("MessagePackExtensionsTest", () => {
@@ -133,12 +135,23 @@ describe("MessagePackExtensionsTest", () => {
     expect([...dump(hwia)]).toEqual([199, 7, 17, 130, 161, 98, 1, 161, 49, 2]);
   });
 
+  it("packs a cache entry's whole expires_at as a float 64", () => {
+    const entry = new Entry("v", { expiresAt: 1_700_000_000 });
+    expect(MessagePack.CacheSerializer.dump(entry.pack()).slice(-9)).toEqual(
+      Uint8Array.of(0xcb, 0x41, 0xd9, 0x54, 0xfc, 0x40, 0, 0, 0),
+    );
+  });
+
   it("names and inspects an object it cannot serialize", () => {
     const unserializable = (object: unknown) => () => Extensions.raiseUnserializable(object);
     expect(unserializable(new IPAddr.Error("bad"))).toThrow(
       "Unsupported type IPAddr::Error for object #<IPAddr::Error: bad>",
     );
     expect(unserializable([1, "a"])).toThrow('Unsupported type Array for object [1, "a"]');
+    class Pair extends Struct.new("a", "b") {}
+    expect(unserializable(new Pair(1, "x"))).toThrow(
+      'Unsupported type Pair for object #<struct Pair a=1, b="x">',
+    );
   });
 
   it("raises Ruby's errors for a payload of the wrong types", () => {

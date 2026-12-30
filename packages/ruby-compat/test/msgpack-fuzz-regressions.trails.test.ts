@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pack, zip } from "../lib/array.js";
 import { BigDecimal } from "../lib/big-decimal.js";
+import { cmp } from "../lib/comparable.js";
 import { Complex, complex } from "../lib/complex.js";
 import { Hash } from "../lib/hash.js";
 import { IPAddr } from "../lib/ipaddr.js";
@@ -52,6 +53,20 @@ describe("msgpack fuzz regressions", () => {
     expect(second.get("a")).toBe(2);
   });
 
+  it("finds an ASCII binary String key by an equal String subclass instance, in either order", () => {
+    const binary = Uint8Array.of(97);
+    for (const [stored, equal] of [
+      [binary, new Name("a")],
+      [new Name("a"), binary],
+    ]) {
+      expect(rbEql(stored, equal)).toBe(true);
+      const hash = new Hash<unknown, number>();
+      hash.set(stored, 1).set(equal, 2);
+      expect(hash.size).toBe(1);
+      expect(hash.get(equal)).toBe(2);
+    }
+  });
+
   it("Range.new raises for ends that do not compare", () => {
     expect(() => new Range<unknown>(1, "a")).toThrow("bad value for range");
     expect(() => new Range<unknown>([], 1)).toThrow("bad value for range");
@@ -88,6 +103,22 @@ describe("msgpack fuzz regressions", () => {
     expect(() => complex([], 1)).toThrow("not a real");
   });
 
+  it("Complex() skips ASCII whitespace only", () => {
+    expect(complex("\v1\f").equals(new Complex(1, 0))).toBe(true);
+    for (const space of ["\u00a0", "\ufeff", "\u2003"]) {
+      expect(() => complex(`${space}1`)).toThrow("invalid value for convert()");
+      expect(() => rational(`${space}1`)).toThrow("invalid value for convert()");
+    }
+  });
+
+  it("Complex.polar and Complex.rect refuse what is not real", () => {
+    expect(Complex.polar(1, rbDbl2num(Math.PI)).real).toBe(-1);
+    expect(Complex.polar(3).inspect()).toBe("(3+0.0i)");
+    expect(Complex.rect(new Complex(1, 0), 2).inspect()).toBe("(1+2i)");
+    expect(() => Complex.rect(new Complex(1, 1))).toThrow("not a real");
+    expect(() => Complex.polar("1", 2)).toThrow("not a real");
+  });
+
   it("Set.new refuses a String", () => {
     expect(() => new RbSet("ab" as never)).toThrow("value must be enumerable");
     expect(() => new RbSet(Uint8Array.of(1))).toThrow("value must be enumerable");
@@ -104,6 +135,20 @@ describe("msgpack fuzz regressions", () => {
     expect(new BigDecimal("1e-99999999999999999999").toString()).toBe("0.0");
     expect(new BigDecimal("-1e-99999999999999999999").toString()).toBe("-0.0");
     expect(new BigDecimal("1e999999999999").toString()).toBe("0.1e1000000000000");
+  });
+
+  it("BigDecimal() draws the 64-bit exponent limit where VpCtoV does", () => {
+    const limits: [string, string, string][] = [
+      ["1e", "9223372036854775799", "9223372036854775800"],
+      ["100e", "9223372036854775797", "9223372036854775798"],
+      ["0.001e", "9223372036854775800", "9223372036854775801"],
+      ["1e", "-9223372036854775808", "-9223372036854775809"],
+      ["0.001e", "-9223372036854775806", "-9223372036854775807"],
+    ];
+    for (const [digits, finite, past] of limits) {
+      expect(new BigDecimal(digits + finite).toString()).toMatch(/^0\.1e/);
+      expect(new BigDecimal(digits + past).toString()).toMatch(/^(Infinity|0\.0)$/);
+    }
   });
 
   it("num2int names an Integer past 2**53 in full", () => {
@@ -134,6 +179,20 @@ describe("msgpack fuzz regressions", () => {
     expect(new Complex(1, 2).cmp(1)).toBeNull();
     expect(new Complex(1, 0).cmp(new Complex(1, 2))).toBeNull();
     expect(new Complex(1, 0).cmp("a")).toBeNull();
+  });
+
+  it("<=> coerces across Rational, BigDecimal, Complex and Float, and a NaN does not compare", () => {
+    const half = new Rational(1, 2);
+    const big = new BigDecimal("1.5");
+    const nan = new BigDecimal("NaN");
+    expect([cmp(half, big), cmp(big, half)]).toEqual([-1, 1]);
+    expect([cmp(half, new Complex(1, 0)), cmp(big, new Complex(1, 0))]).toEqual([-1, 1]);
+    expect([cmp(half, NaN), cmp(half, nan), cmp(big, NaN), cmp(nan, half)]).toEqual(
+      Array(4).fill(null),
+    );
+    expect(cmp(Infinity, new BigDecimal("Infinity"))).toBe(0);
+    expect(() => new Range<unknown>(half, NaN)).toThrow("bad value for range");
+    expect(new Range<unknown>(half, big).end).toBe(big);
   });
 
   it("BigDecimal() refuses a point with no digit after it", () => {

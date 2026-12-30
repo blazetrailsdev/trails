@@ -205,29 +205,29 @@ export function change(
 }
 
 export function compareWithCoercion(
-  date: Temporal.PlainDate,
-  other: Temporal.PlainDate | Date | Temporal.Instant | TimeWithZone,
-): number {
-  // boundary: a JS `Date` is one of trails' moment receivers, and this arm is
-  if (other instanceof Date || other instanceof Temporal.Instant || other instanceof TimeWithZone) {
-    const toDatetime = new RubyDate(date).toDatetime();
-    const instant =
-      other instanceof Temporal.Instant
-        ? other
-        : other instanceof TimeWithZone
-          ? other.utc().toZonedDateTime().toInstant()
-          : Temporal.Instant.fromEpochMilliseconds(other.getTime());
-    return Temporal.Instant.compare(toDatetime.toTime().toZonedDateTime().toInstant(), instant);
+  date: RubyDate | Temporal.PlainDate,
+  other: unknown,
+): number | null {
+  if (
+    other instanceof RubyTime ||
+    other instanceof TimeWithZone ||
+    // boundary: a JS `Date` and a `Temporal.Instant` are trails' other `Time` seats.
+    other instanceof Date ||
+    other instanceof Temporal.Instant
+  ) {
+    return (date instanceof RubyDate ? date : new RubyDate(date)).toDatetime().cmp(other);
   } else {
     return compareWithoutCoercion(date, other);
   }
 }
 
+const dateCmp = RubyDate.prototype.cmp;
+
 export function compareWithoutCoercion(
-  date: Temporal.PlainDate,
-  other: Temporal.PlainDate,
-): number {
-  return Temporal.PlainDate.compare(date, other);
+  date: RubyDate | Temporal.PlainDate,
+  other: unknown,
+): number | null {
+  return dateCmp.call(date instanceof RubyDate ? date : new RubyDate(date), other);
 }
 
 declare module "@blazetrails/date" {
@@ -262,6 +262,8 @@ declare module "@blazetrails/date" {
     plusWithoutDuration(other: number): Date;
     minusWithDuration(other: Duration | number | Date): Date | TimeWithZone | RubyTime | Rational;
     minusWithoutDuration(other: number | Date): Date | Rational;
+    compareWithCoercion(other: unknown): number | null;
+    compareWithoutCoercion(other: unknown): number | null;
   }
 }
 
@@ -293,6 +295,12 @@ for (const [name, value] of Object.entries({
   },
   middleOfDay(this: RubyDate): TimeWithZone | RubyTime {
     return middleOfDay(this.toDate());
+  },
+  compareWithoutCoercion(this: RubyDate, other: unknown): number | null {
+    return compareWithoutCoercion(this, other);
+  },
+  compareWithCoercion(this: RubyDate, other: unknown): number | null {
+    return compareWithCoercion(this, other);
   },
   plusWithDuration(this: RubyDate, other: Duration | number): RubyDate | TimeWithZone | RubyTime {
     if (other instanceof Duration) {
@@ -326,6 +334,7 @@ for (const [alias, name] of [
   ["plus", "plusWithDuration"],
   ["minusWithoutDuration", "minus"],
   ["minus", "minusWithDuration"],
+  ["cmp", "compareWithCoercion"],
 ] as const) {
   Object.defineProperty(RubyDate.prototype, alias, {
     value: Reflect.get(RubyDate.prototype, name),

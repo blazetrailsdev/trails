@@ -7,12 +7,7 @@ import { rbRegSearch, stringValue, strlen } from "./string/support.js";
  *
  * @noRailsEquivalent PERMANENT
  */
-export class RegexpError extends StandardError {
-  constructor(message?: string) {
-    super(message ?? new.target.name);
-    this.name = new.target.name;
-  }
-}
+export class RegexpError extends StandardError {}
 
 classpaths.set(RegexpError, { path: "RegexpError", permanent: true });
 TopLevel.RegexpError = RegexpError;
@@ -269,18 +264,26 @@ function _regStrWithTerm(
 /**
  * `rb_reg_expr_str` (`vendor/ruby/v3.3.11/re.c:367`) with the `/` that ends a
  * literal: it is escaped, and a control character that is not a space is `\xHH`.
+ * Given `resenc`, a source that needs any of that has its other non-ASCII
+ * characters written as `\u` escapes too.
  *
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-function _regExprStr(source: string): string {
+function _regExprStr(source: string, resenc: boolean = false): string {
+  // eslint-disable-next-line no-control-regex
+  if (!/[\0-\x1f\x7f/]/.test(source)) return source;
   return source.replace(
     // eslint-disable-next-line no-control-regex
-    /\\[^]|[\0-\x08\x0e-\x1f\x7f/]/g,
+    /\\[^]|[\0-\x08\x0e-\x1f\x7f/]|[^\0-\x7f]/gu,
     (c) => {
-      if (c.length > 1) return c;
+      if (c.startsWith("\\")) return c;
       if (c === "/") return "\\/";
-      return _hex(c.charCodeAt(0));
+      const code = c.codePointAt(0)!;
+      if (code < 0x80) return _hex(code);
+      if (!resenc) return c;
+      const hex = code.toString(16).toUpperCase();
+      return code > 0xffff ? `\\u{${hex}}` : `\\u${hex.padStart(4, "0")}`;
     },
   );
 }
@@ -321,22 +324,50 @@ const ONIG_ERRORS: [RegExp, string][] = [
   [/Unterminated character class/, "premature end of char-class"],
   [/Range out of order in character class/, "empty range in char class"],
   [/Nothing to repeat/, "target of repeat operator is not specified"],
+  [/numbers out of order in \{\} quantifier/, "upper is smaller than lower in repeat range"],
   [/\\ at end of pattern/, "too short escape sequence"],
 ];
+
+/**
+ * `fetch_name` (`vendor/ruby/v3.3.11/regparse.c:2773`) for a group's name: the
+ * text the error quotes, `""` for an empty name, or null where `src` opens no
+ * name or a valid one.
+ *
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _invalidGroupName(src: string): string | null {
+  if (src === "" || src[0] === "=" || src[0] === "!") return null;
+  if (src[0] === ">") return "";
+  const nameEnd = src.slice(1).search(/[>)]/) + 1;
+  if (/[\d-]/.test(src[0])) {
+    return nameEnd === 0 || nameEnd === src.length - 1 ? src : src.slice(0, nameEnd);
+  }
+  return src[nameEnd] === ">" ? null : src;
+}
 
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
  */
 function _onigErrorCodeToStr(source: string, error: SyntaxError): string {
-  for (const [group, letters, end] of source.matchAll(OPTION_GROUP)) {
+  for (const { 0: group, 1: letters, 2: end, index } of source.matchAll(OPTION_GROUP)) {
+    if (letters === "" && end === "<") {
+      const name = _invalidGroupName(source.slice(index + 3));
+      if (name === "") return "group name is empty";
+      if (name !== null) return `invalid group name <${name}>`;
+    }
     if (letters === undefined || (letters === "" && /[:=!>#~<('&@RP]/.test(end))) continue;
     if (end === "") return "end pattern in group";
     if (!/[:)]/.test(end) && group !== "") return "undefined group option";
   }
   let { message } = error;
   try {
-    new RegExp(source.replace(OPTION_GROUP, (g, _on, end) => (end === ":" ? "(?:" : g)));
+    new RegExp(
+      source
+        .replace(OPTION_GROUP, (g, _on, end) => (end === ":" ? "(?:" : g))
+        .replace(/\(\?<(?![=!])[^>]*>?/g, "("),
+    );
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     ({ message } = e);
@@ -378,7 +409,7 @@ export function rbRegInitStr(s: string | Uint8Array): RegExp {
       str instanceof Uint8Array
         ? Array.from(str, (c) => (c < 0x80 ? String.fromCharCode(c) : _hex(c))).join("")
         : str;
-    throw new RegexpError(`${_onigErrorCodeToStr(s, error)}: /${_regExprStr(desc)}/`);
+    throw new RegexpError(`${_onigErrorCodeToStr(s, error)}: /${_regExprStr(desc, true)}/`);
   }
 }
 

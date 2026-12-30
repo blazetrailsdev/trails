@@ -274,14 +274,22 @@ export function compare(datetime: DateTime, other: unknown): number | null {
                   ? Time.at(new Rational(BigInt(other.getTime()), 1000n)).toDatetime()
                   : new RubyDateTime(other);
       if (asDatetime === undefined) return null;
-      return datetime.cmp(asDatetime);
+      return RubyDate.prototype.cmp.call(datetime, asDatetime);
     } catch {
       return null;
     }
   } else {
-    return datetime.cmp(other);
+    return RubyDate.prototype.cmp.call(datetime, other);
   }
 }
+
+Object.defineProperty(RubyDateTime.prototype, "cmp", {
+  value(this: DateTime, other: unknown): number | null {
+    return compare(this, other);
+  },
+  writable: true,
+  configurable: true,
+});
 
 for (const seat of ["Temporal.PlainDateTime", "Temporal.ZonedDateTime"]) {
   Object.assign(TEMPORAL_METHOD_TABLE[seat], {

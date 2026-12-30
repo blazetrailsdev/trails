@@ -1,6 +1,6 @@
 import { ArgumentError } from "./argument-error.js";
 import { classpaths, TopLevel } from "./classpath.js";
-import { cmp } from "./comparable.js";
+import { cmp, rbNumCoerceCmp } from "./comparable.js";
 import { kernelInteger } from "./kernel-integer.js";
 import {
   doCoerce,
@@ -16,7 +16,7 @@ import {
 } from "./numeric.js";
 import { rbCNumeric } from "./numeric-class.js";
 import {
-  rbBuiltinClassName,
+  rbConvertType,
   rbCString,
   rbInspect,
   rbObjClass,
@@ -52,17 +52,13 @@ function fAdd(x: unknown, y: unknown): unknown {
   return rbPlus(x, y);
 }
 
-function fixnumOneP(x: unknown): boolean {
-  return x === 1 || x === 1n;
-}
-
 function fMul(x: unknown, y: unknown): unknown {
   if (rbIntegerTypeP(x)) {
     if (fixnumZeroP(y)) return 0;
     if (fixnumZeroP(x) && rbIntegerTypeP(y)) return 0;
-    if (fixnumOneP(x)) return y;
+    if (x === 1 || x === 1n) return y;
   }
-  if (fixnumOneP(y)) return x;
+  if (y === 1 || y === 1n) return x;
   return numericMul(x, y);
 }
 
@@ -73,10 +69,10 @@ function fZeroP(x: unknown): boolean {
   return rbEqual(x, 0);
 }
 
-function kRealP(x: unknown): boolean {
-  return (
-    rbIntegerTypeP(x) || rbFloatTypeP(x) || (x instanceof rbCNumeric && !(x instanceof Complex))
-  );
+/** `f_real_p` (`vendor/ruby/v3.3.11/complex.c:245`). */
+function fRealP(x: unknown): boolean {
+  if (x instanceof Complex) return fZeroP(x.imaginary);
+  return rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof rbCNumeric;
 }
 
 function fComplexNew2(x: unknown, y: unknown): Complex {
@@ -111,6 +107,35 @@ export class Complex extends rbCNumeric {
     super();
   }
 
+  /** `nucomp_s_polar` (`vendor/ruby/v3.3.11/complex.c:739`, `Complex.polar`), over
+   * `f_complex_polar_real` (`:645`).
+   * @noRailsEquivalent PERMANENT */
+  static polar(x: unknown, y: unknown = 0): Complex {
+    x = Complex.rect(x).real;
+    y = Complex.rect(y).real;
+    if (fZeroP(x) || fZeroP(y)) return new Complex(x, rbDbl2num(0));
+    if (rbFloatTypeP(y)) {
+      if (y.valueOf() === Math.PI) return new Complex(numericMul(x, -1), rbDbl2num(0));
+      if (y.valueOf() === Math.PI / 2) return new Complex(rbDbl2num(0), x);
+      if (y.valueOf() === Math.PI / 2 + Math.PI) {
+        return new Complex(rbDbl2num(0), numericMul(x, -1));
+      }
+    }
+    const arg = toF(y);
+    return new Complex(numericMul(x, rbDbl2num(cos(arg))), numericMul(x, rbDbl2num(sin(arg))));
+  }
+
+  /** `nucomp_s_new` (`vendor/ruby/v3.3.11/complex.c:493`, `Complex.rect`), over
+   * `nucomp_real_check` (`:428`).
+   * @noRailsEquivalent PERMANENT */
+  static rect(real: unknown, imag: unknown = 0): Complex {
+    const nucompRealCheck = (num: unknown): unknown => {
+      if (!fRealP(num)) throw new TypeError("not a real");
+      return num instanceof Complex ? num.real : num;
+    };
+    return new Complex(nucompRealCheck(real), nucompRealCheck(imag));
+  }
+
   /** `Complex#imag` (`vendor/ruby/v3.3.11/complex.c:2557`).
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Complex above. */
   get imag(): unknown {
@@ -125,7 +150,7 @@ export class Complex extends rbCNumeric {
       const imag = fAdd(this.imaginary, other.imaginary);
       return fComplexNew2(real, imag);
     }
-    if (kRealP(other)) return fComplexNew2(fAdd(this.real, other), this.imaginary);
+    if (fRealP(other)) return fComplexNew2(fAdd(this.real, other), this.imaginary);
     return numericPlus(this, other);
   }
 
@@ -137,7 +162,7 @@ export class Complex extends rbCNumeric {
       const imag = numericMinus(this.imaginary, other.imaginary);
       return fComplexNew2(real, imag);
     }
-    if (kRealP(other)) return fComplexNew2(numericMinus(this.real, other), this.imaginary);
+    if (fRealP(other)) return fComplexNew2(numericMinus(this.real, other), this.imaginary);
     const [a, b] = doCoerce(this, other);
     return numericMinus(a, b);
   }
@@ -159,7 +184,7 @@ export class Complex extends rbCNumeric {
       const imag = fAdd(safeMul(areal, bimag), safeMul(aimag, breal));
       return fComplexNew2(real, imag);
     }
-    if (kRealP(other)) return fComplexNew2(fMul(this.real, other), fMul(this.imaginary, other));
+    if (fRealP(other)) return fComplexNew2(fMul(this.real, other), fMul(this.imaginary, other));
     const [a, b] = doCoerce(this, other);
     return numericMul(a, b);
   }
@@ -167,6 +192,13 @@ export class Complex extends rbCNumeric {
   /** `rb_complex_div` (`vendor/ruby/v3.3.11/complex.c:1004`, `Complex#quo`), over `f_divide` (`:949`).
    * @noRailsEquivalent PERMANENT */
   quo(other: unknown): Complex {
+    const fQuo = (x: unknown, y: unknown): unknown => {
+      if (rbFloatTypeP(x) || rbFloatTypeP(y)) return rbDbl2num(toF(x) / toF(y));
+      const q = rational(x as number).quo(y as number);
+      if (q.denominator !== 1n) return q;
+      const num = Number(q.numerator);
+      return Number.isSafeInteger(num) ? num : q.numerator;
+    };
     if (other instanceof Complex) {
       const [areal, aimag, breal, bimag] = [this.real, this.imaginary, other.real, other.imaginary];
       const larger = numericMinus(fAbs(breal), fAbs(bimag));
@@ -180,7 +212,7 @@ export class Complex extends rbCNumeric {
       const x = fQuo(fAdd(fMul(areal, r), aimag), n);
       return fComplexNew2(x, fQuo(numericMinus(fMul(aimag, r), areal), n));
     }
-    if (kRealP(other)) return fComplexNew2(fQuo(this.real, other), fQuo(this.imaginary, other));
+    if (fRealP(other)) return fComplexNew2(fQuo(this.real, other), fQuo(this.imaginary, other));
     const [a, b] = doCoerce(this, other);
     return (a instanceof Complex ? a.quo(b) : fQuo(a, b)) as Complex;
   }
@@ -191,7 +223,7 @@ export class Complex extends rbCNumeric {
     if (other instanceof Complex) {
       return rbEqual(this.real, other.real) && rbEqual(this.imaginary, other.imaginary);
     }
-    if (kRealP(other)) return rbEqual(this.real, other) && fZeroP(this.imaginary);
+    if (fRealP(other)) return rbEqual(this.real, other) && fZeroP(this.imaginary);
     return rbEqual(other, this);
   }
 
@@ -211,10 +243,8 @@ export class Complex extends rbCNumeric {
   /** `nucomp_cmp` (`vendor/ruby/v3.3.11/complex.c:1272`, `Complex#<=>`).
    * @noRailsEquivalent PERMANENT */
   cmp(other: unknown): number | null {
-    if (!(other instanceof Complex) && !kRealP(other)) {
-      if (!rbObjRespondTo(other, "coerce")) return null;
-      const [a, b] = doCoerce(this, other);
-      return cmp(a, b);
+    if (!(other instanceof Complex) && !fRealP(other)) {
+      return rbNumCoerceCmp(this, other);
     }
     if (!fZeroP(this.imaginary)) return null;
     if (!(other instanceof Complex)) return cmp(this.real, other);
@@ -278,7 +308,7 @@ export class Complex extends rbCNumeric {
    * @noRailsEquivalent PERMANENT — Ruby core, part of the Complex above. */
   coerce(other: unknown): [unknown, unknown] {
     if (other instanceof Complex) return [other, this];
-    if (kRealP(other)) return [new Complex(other, 0), this];
+    if (fRealP(other)) return [new Complex(other, 0), this];
     throw new TypeError(`${rbObjClassname(other)} can't be coerced into Complex`);
   }
 }
@@ -301,15 +331,6 @@ function fSignbit(x: unknown): boolean {
 /** `f_tpositive_p` (`vendor/ruby/v3.3.11/complex.c:1588`). */
 function fTpositiveP(x: unknown): boolean {
   return !fSignbit(x);
-}
-
-/** `f_quo` (`vendor/ruby/v3.3.11/complex.c:294`), through `rb_rational_canonicalize`. */
-function fQuo(x: unknown, y: unknown): unknown {
-  if (rbFloatTypeP(x) || rbFloatTypeP(y)) return rbDbl2num(toF(x) / toF(y));
-  const q = rational(x as number).quo(y as number);
-  if (q.denominator !== 1n) return q;
-  const num = Number(q.numerator);
-  return Number.isSafeInteger(num) ? num : q.numerator;
 }
 
 /** `f_abs` (`vendor/ruby/v3.3.11/complex.c:162`), for the real parts a Complex holds. */
@@ -349,94 +370,41 @@ export function complex(a1: unknown, a2?: unknown): Complex {
   }
 
   if (a1 instanceof Complex) {
-    if (kExactZeroP(a1.imaginary)) a1 = a1.real;
+    if (!rbFloatTypeP(a1.imaginary) && fZeroP(a1.imaginary)) a1 = a1.real;
   }
 
   if (a2 instanceof Complex) {
-    if (kExactZeroP(a2.imaginary)) a2 = a2.real;
+    if (!rbFloatTypeP(a2.imaginary) && fZeroP(a2.imaginary)) a2 = a2.real;
   }
 
   if (a1 instanceof Complex) {
-    if (a2 === undefined || kExactZeroP(a2)) return a1;
+    if (a2 === undefined || (!rbFloatTypeP(a2) && fZeroP(a2))) return a1;
   }
 
   if (a2 === undefined) {
-    if (!kNumericP(a1)) return toComplex(a1);
+    if (a1 instanceof Complex && !fRealP(a1)) return a1;
+    if (!(a1 instanceof Complex) && !fRealP(a1))
+      return rbConvertType(a1, Complex, "Complex", "to_c");
   } else {
-    if (kNumericP(a1) && kNumericP(a2) && (!fRealP(a1) || !fRealP(a2))) {
+    if (
+      (a1 instanceof Complex || fRealP(a1)) &&
+      (a2 instanceof Complex || fRealP(a2)) &&
+      (!fRealP(a1) || !fRealP(a2))
+    ) {
       return fAdd(a1, fMul(a2, new Complex(0, 1))) as Complex;
     }
   }
 
-  return new Complex(nucompRealCheck(a1), a2 === undefined ? 0 : nucompRealCheck(a2));
-}
-
-/** `k_numeric_p` (`vendor/ruby/v3.3.11/complex.c:377`). */
-function kNumericP(x: unknown): boolean {
-  return kRealP(x) || x instanceof Complex;
-}
-
-/** `f_real_p` (`vendor/ruby/v3.3.11/complex.c:245`). */
-function fRealP(x: unknown): boolean {
-  if (x instanceof Complex) return fZeroP(x.imaginary);
-  return kRealP(x);
-}
-
-/** `to_complex` (`vendor/ruby/v3.3.11/complex.c:2273`). */
-function toComplex(val: unknown): Complex {
-  if (!rbObjRespondTo(val, "toC")) {
-    throw new TypeError(`can't convert ${rbBuiltinClassName(val)} into Complex`);
-  }
-  const v = (val as { toC(): unknown }).toC();
-  if (!(v instanceof Complex)) {
-    const cname = rbObjClassname(val);
-    throw new TypeError(
-      `can't convert ${cname} to Complex (${cname}#to_c gives ${rbObjClassname(v)})`,
-    );
-  }
-  return v;
-}
-
-/** `f_complex_polar_real` (`vendor/ruby/v3.3.11/complex.c:645`). */
-function fComplexPolarReal(x: unknown, y: unknown): Complex {
-  if (fZeroP(x) || fZeroP(y)) return new Complex(x, rbDbl2num(0));
-  if (rbFloatTypeP(y)) {
-    if (y.valueOf() === Math.PI) return new Complex(numericMul(x, -1), rbDbl2num(0));
-    if (y.valueOf() === Math.PI / 2) return new Complex(rbDbl2num(0), x);
-    if (y.valueOf() === Math.PI / 2 + Math.PI) {
-      return new Complex(rbDbl2num(0), numericMul(x, -1));
-    }
-  }
-  const arg = toF(y);
-  return new Complex(numericMul(x, rbDbl2num(cos(arg))), numericMul(x, rbDbl2num(sin(arg))));
-}
-
-/** `k_exact_zero_p` (`vendor/ruby/v3.3.11/complex.c:384`). */
-function kExactZeroP(x: unknown): boolean {
-  return !rbFloatTypeP(x) && fZeroP(x);
-}
-
-/** `nucomp_real_check` (`vendor/ruby/v3.3.11/complex.c:428`). */
-function nucompRealCheck(num: unknown): unknown {
-  if (num instanceof Complex && fRealP(num)) num = num.real;
-  if (!kRealP(num)) throw new TypeError("not a real");
-  return num;
+  return Complex.rect(a1, a2);
 }
 
 const DIGITS = "\\d+(?:_\\d+)*";
 const RAT_NOS = `(?:${DIGITS}(?:\\.${DIGITS})?|\\.${DIGITS})(?:e[-+]?${DIGITS})?(?:/${DIGITS})?`;
 const COMP = new RegExp(
-  `^\\s*(?:(?<unit>[-+]?)[ij]|(?<num>[-+]?${RAT_NOS})` +
-    `(?:(?<imag>[ij])|@(?<arg>[-+]?${RAT_NOS})|(?<num2>[-+](?:${RAT_NOS})?)[ij])?)\\s*$`,
+  `^[ \\t\\n\\v\\f\\r]*(?:(?<unit>[-+]?)[ij]|(?<num>[-+]?${RAT_NOS})` +
+    `(?:(?<imag>[ij])|@(?<arg>[-+]?${RAT_NOS})|(?<num2>[-+](?:${RAT_NOS})?)[ij])?)[ \\t\\n\\v\\f\\r]*$`,
   "i",
 );
-
-/** `str2num` (`vendor/ruby/v3.3.11/complex.c:2085`). */
-function str2num(s: string): unknown {
-  if (s.includes("/")) return rational(s);
-  if (/[.e]/i.test(s)) return rbDbl2num(Number(s.replaceAll("_", "")));
-  return kernelInteger(s, 10);
-}
 
 /** `string_to_c_strict` (`vendor/ruby/v3.3.11/complex.c:2210`), over `read_comp` (`:2095`). */
 function stringToCStrict(self: string | Uint8Array | InstanceType<typeof rbCString>): Complex {
@@ -448,12 +416,17 @@ function stringToCStrict(self: string | Uint8Array | InstanceType<typeof rbCStri
       `invalid value for convert(): ${typeof self === "string" ? stringInspect(self) : rbInspect(self)}`,
     );
   }
+  const str2num = (s: string): unknown => {
+    if (s.includes("/")) return rational(s);
+    if (/[.e]/i.test(s)) return rbDbl2num(Number(s.replaceAll("_", "")));
+    return kernelInteger(s, 10);
+  };
   const unit = (sign: string): number => (sign === "-" ? -1 : 1);
   if (md.num === undefined) return new Complex(0, unit(md.unit));
   const num = str2num(md.num);
   if (md.imag !== undefined) return new Complex(0, num);
   if (md.arg !== undefined) {
-    return fComplexPolarReal(num, str2num(md.arg));
+    return Complex.polar(num, str2num(md.arg));
   }
   if (md.num2 === undefined) return new Complex(num, 0);
   return new Complex(num, md.num2.length === 1 ? unit(md.num2) : str2num(md.num2));

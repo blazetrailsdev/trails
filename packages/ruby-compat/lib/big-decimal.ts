@@ -1,3 +1,4 @@
+import { rbNumCoerceCmp } from "./comparable.js";
 import { classpaths, TopLevel } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { FloatDomainError } from "./float-domain-error.js";
@@ -458,7 +459,8 @@ export class BigDecimal extends rbCNumeric {
       if (Number.isNaN(other)) return null;
       return this.compare(new BigDecimal(other));
     }
-    return null;
+    if (other instanceof Rational) return this.compare(this._divisor(other));
+    return rbNumCoerceCmp(this, other);
   }
 
   /**
@@ -1045,10 +1047,15 @@ function parse(value: string | number | bigint, mx = 0): Parsed | null {
   const digits = stripped.replace(/0+$/, "");
   const prec = Math.max(maxPrec(intPart.length, fracPart.length), roomof(mx, BASE_FIG));
   if (digits === "") return { sign, digits: "", exp: 0, nonFinite: null, maxPrec: prec };
-  const exp = intPart.length - (all.length - stripped.length) + (m[3] ? Number(m[3]) : 0);
-  if (exp >= 2 ** 63) return { sign, digits: "", exp: 0, nonFinite: "Infinity", maxPrec: 1 };
-  if (exp < -(2 ** 63)) return { sign, digits: "", exp: 0, nonFinite: null, maxPrec: prec };
-  return { sign, digits, exp, nonFinite: null, maxPrec: prec };
+  const e = BigInt(m[3] ?? 0);
+  const exp = e + BigInt(intPart.length - (all.length - stripped.length));
+  if (e + BigInt(intPart.replace(/^0+/, "").length) > 2n ** 63n - 8n) {
+    return { sign, digits: "", exp: 0, nonFinite: "Infinity", maxPrec: 1 };
+  }
+  if (e < -(2n ** 63n) || exp < -(2n ** 63n)) {
+    return { sign, digits: "", exp: 0, nonFinite: null, maxPrec: prec };
+  }
+  return { sign, digits, exp: Number(exp), nonFinite: null, maxPrec: prec };
 }
 
 const INTERPRET_LOOSELY_REGEX =

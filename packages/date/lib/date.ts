@@ -4,10 +4,11 @@ import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { constSet, include, type Included } from "@blazetrails/ruby-compat/include";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { cmp, Comparable } from "@blazetrails/ruby-compat/comparable";
+import { cmp, Comparable, rbCmpint, rbNumCoerceCmp } from "@blazetrails/ruby-compat/comparable";
 import { Rational, rational } from "@blazetrails/ruby-compat/rational";
 import {
   rbCDate,
+  rbCNumeric,
   rbModToS,
   rbSetClassPathString,
   TEMPORAL_METHOD_TABLE,
@@ -4402,7 +4403,7 @@ function checkNumeric(obj: unknown, field: string): asserts obj is number | bigi
 
 /** @internal */
 function cmpGen(self: Date, other: unknown): number | null {
-  if (kNumericP(other)) return self.ajd.cmp(other);
+  if (rbObjIsKindOf(other, rbCNumeric)) return rbCmpint(self.ajd.cmp(other), self.ajd, other);
   else if (other instanceof Date) return self.ajd.cmp(other.ajd);
   else if (other instanceof Temporal.PlainDate) return self.ajd.cmp(new Date(other).ajd);
   else if (
@@ -4410,7 +4411,7 @@ function cmpGen(self: Date, other: unknown): number | null {
     rbObjIsKindOf(other, rbCDate)
   )
     return self.ajd.cmp(new DateTime(other).ajd);
-  return null;
+  return rbNumCoerceCmp(self, other);
 }
 
 /** @internal */
@@ -6744,6 +6745,7 @@ function dLiteZero(_self: unknown, ...argv: unknown[]): number {
 }
 
 Object.assign(TEMPORAL_METHOD_TABLE["Temporal.PlainDate"], {
+  cmp: (self: Temporal.PlainDate, other: unknown) => new Date(self).cmp(other),
   marshalDump: (self: Temporal.PlainDate) => new Date(self).marshalDump(),
   iso8601: (self: Temporal.PlainDate) => new Date(self).iso8601(),
   xmlschema: (self: Temporal.PlainDate) => new Date(self).xmlschema(),
@@ -6764,6 +6766,8 @@ Object.assign(TEMPORAL_METHOD_TABLE.rbCDate, {
 
 for (const seat of ["Temporal.PlainDateTime", "Temporal.ZonedDateTime"]) {
   Object.assign(TEMPORAL_METHOD_TABLE[seat], {
+    cmp: (self: Temporal.PlainDateTime | Temporal.ZonedDateTime, other: unknown) =>
+      new DateTime(self).cmp(other),
     iso8601: (self: Temporal.PlainDateTime | Temporal.ZonedDateTime, n = 0) =>
       new DateTime(self).iso8601(n),
     xmlschema: (self: Temporal.PlainDateTime | Temporal.ZonedDateTime, n = 0) =>

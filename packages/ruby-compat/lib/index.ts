@@ -34,6 +34,7 @@ export {
 export { IOError } from "./io-error.js";
 export {
   cmp,
+  rbNumCoerceCmp,
   equals,
   greaterThan,
   greaterThanOrEqual,
@@ -121,6 +122,7 @@ export {
   rbSingletonClass,
   rbSetClassPathString,
   rbFSend,
+  rbConvertType,
   rbMethodCheck,
   rbCheckFuncall,
   toS,

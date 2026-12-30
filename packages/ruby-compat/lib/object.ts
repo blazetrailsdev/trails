@@ -1868,6 +1868,31 @@ export function conversionMismatch(
   );
 }
 
+/**
+ * `rb_convert_type` (`vendor/ruby/v3.3.11/object.c:3141`): `val` itself when it
+ * is a `type`, and otherwise what its `method` answers.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbConvertType<T>(
+  val: unknown,
+  type: abstract new (...args: never[]) => T,
+  tname: string,
+  method: string,
+): T {
+  if (val instanceof type) return val;
+  const v = rbCheckFuncall(
+    val,
+    method.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()),
+  );
+  if (v === undefined) {
+    throw new TypeError(`can't convert ${rbBuiltinClassName(val)} into ${tname}`);
+  }
+  if (!(v instanceof type)) return conversionMismatch(val, tname, method, v);
+  return v;
+}
+
 const RELOPS = new Map<string, (c: number) => boolean>([
   [">", (c) => c > 0],
   [">=", (c) => c >= 0],

@@ -69,4 +69,16 @@ describe("ActiveRecord::Encryption::MessagePackMessageSerializerTest (trails)", 
     const encrypted = cipher.encrypt("some text", { key, deterministic: true });
     expect([...serializer.dump(encrypted)]).toEqual(RAILS_ENCRYPTED);
   });
+
+  it("decrypts a message packed with String iv and at keys", () => {
+    const STRING_KEYED = [
+      204, 128, 130, 161, 112, 196, 9, 218, 45, 201, 69, 200, 1, 243, 156, 203, 161, 104, 130, 162,
+      105, 118, 196, 12, 86, 61, 58, 238, 105, 250, 248, 14, 90, 236, 222, 244, 162, 97, 116, 196,
+      16, 117, 139, 226, 38, 19, 225, 174, 180, 118, 0, 134, 195, 118, 213, 15, 27,
+    ];
+    const key = Buffer.from("a".repeat(32)).toString("base64");
+    expect(new Cipher().decrypt(serializer.load(Buffer.from(STRING_KEYED)), { key })).toBe(
+      "some text",
+    );
+  });
 });

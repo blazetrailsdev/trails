@@ -43,7 +43,7 @@ export class Timezone {
     return Timezone._defaultDst;
   }
 
-  static get(identifier: string): Timezone {
+  static get(identifier: string | Uint8Array): Timezone {
     return this.dataSource().getTimezoneInfo(identifier).createTimezone();
   }
 

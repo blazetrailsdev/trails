@@ -6,6 +6,7 @@
  */
 import { ArgumentError } from "./argument-error.js";
 import { classpaths, TopLevel } from "./classpath.js";
+import { rbNumCoerceCmp } from "./comparable.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { FrozenError } from "./frozen-error.js";
 import { rbCheckToInt } from "./kernel-integer.js";
@@ -14,6 +15,7 @@ import { rbModDefineMethod } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric } from "./numeric-class.js";
 import {
   rbBuiltinClassName,
+  rbConvertType,
   rbCString,
   rbFSend,
   rbInspect,
@@ -206,9 +208,10 @@ export class Rational extends rbCNumeric {
   cmp(other: unknown): number | null {
     if (other instanceof Number) other = other.valueOf();
     if (typeof other !== "number" && typeof other !== "bigint" && !(other instanceof Rational)) {
-      return null;
+      return rbNumCoerceCmp(this, other);
     }
     if (typeof other === "number" && !Number.isInteger(other)) {
+      if (Number.isNaN(other)) return null;
       const f = this.toF();
       return f === other ? 0 : f < other ? -1 : 1;
     }
@@ -541,15 +544,15 @@ export function rational(
 
   const { Complex } = TopLevel;
   if (Complex !== undefined && a1 instanceof Complex) {
-    if (kExactZeroP(a1.imaginary)) a1 = a1.real;
+    if (!rbFloatTypeP(a1.imaginary) && rbEqual(a1.imaginary, 0)) a1 = a1.real;
   }
   if (Complex !== undefined && a2 instanceof Complex) {
-    if (kExactZeroP(a2.imaginary)) a2 = a2.real;
+    if (!rbFloatTypeP(a2.imaginary) && rbEqual(a2.imaginary, 0)) a2 = a2.real;
   }
 
   if (!rbIntegerTypeP(a1) && !(a1 instanceof Rational)) {
     if (rbFloatTypeP(a1)) {
-      a1 = toRational(a1);
+      a1 = new Rational(a1.valueOf(), 1);
     } else if (typeof a1 === "string" || a1 instanceof Uint8Array || a1 instanceof rbCString) {
       a1 = stringToRStrict(a1);
     } else if (!rbObjRespondTo(a1, "toR")) {
@@ -560,7 +563,7 @@ export function rational(
 
   if (!rbIntegerTypeP(a2) && !(a2 instanceof Rational)) {
     if (rbFloatTypeP(a2)) {
-      a2 = toRational(a2);
+      a2 = new Rational(a2.valueOf(), 1);
     } else if (typeof a2 === "string" || a2 instanceof Uint8Array || a2 instanceof rbCString) {
       a2 = stringToRStrict(a2);
     } else if (a2 !== undefined && !rbObjRespondTo(a2, "toR")) {
@@ -570,77 +573,42 @@ export function rational(
   }
 
   if (a1 instanceof Rational) {
-    if (a2 === undefined || kExactOneP(a2)) return a1;
+    if (a2 === undefined || (!rbFloatTypeP(a2) && rbEqual(a2, 1))) return a1;
   }
 
   if (a2 === undefined) {
-    if (!rbIntegerTypeP(a1)) return toRational(a1);
+    if (!rbIntegerTypeP(a1)) return rbConvertType(a1, Rational, "Rational", "to_r");
   } else {
-    if (!kNumericP(a1)) a1 = rbObjRespondTo(a1, "toR") ? toRational(a1) : null;
-    if (!kNumericP(a2)) a2 = rbObjRespondTo(a2, "toR") ? toRational(a2) : null;
-    if (kNumericP(a1) && kNumericP(a2) && (!rbIntegerTypeP(a1) || !rbIntegerTypeP(a2))) {
+    if (!rbIntegerTypeP(a1) && !(a1 instanceof rbCNumeric))
+      a1 = rbObjRespondTo(a1, "toR") ? rbConvertType(a1, Rational, "Rational", "to_r") : null;
+    if (!rbIntegerTypeP(a2) && !(a2 instanceof rbCNumeric))
+      a2 = rbObjRespondTo(a2, "toR") ? rbConvertType(a2, Rational, "Rational", "to_r") : null;
+    if (
+      (rbIntegerTypeP(a1) || a1 instanceof rbCNumeric) &&
+      (rbIntegerTypeP(a2) || a2 instanceof rbCNumeric) &&
+      (!rbIntegerTypeP(a1) || !rbIntegerTypeP(a2))
+    ) {
       try {
-        a1 = toRational(a1);
+        a1 = rbConvertType(a1, Rational, "Rational", "to_r");
       } catch (error) {
         if (!(error instanceof StandardError)) throw error;
       }
-      return fDiv(a1, a2) as Rational;
+      if (a2 === 1 || a2 === 1n) return a1 as Rational;
+      if (a1 instanceof Rational && !(a2 instanceof Rational) && !rbIntegerTypeP(a2)) {
+        [a1, a2] = doCoerce(a1, a2);
+      }
+      return (a1 as { quo(other: unknown): Rational }).quo(a2);
     }
   }
 
-  return new Rational(nuratIntValue(a1), a2 === undefined ? 1 : nuratIntValue(a2));
-}
+  nuratIntCheck(a1);
 
-/** `k_numeric_p` (`vendor/ruby/v3.3.11/rational.c:227`). */
-function kNumericP(x: unknown): boolean {
-  return rbIntegerTypeP(x) || rbFloatTypeP(x) || x instanceof rbCNumeric;
-}
-
-/** `k_exact_zero_p` (`vendor/ruby/v3.3.11/rational.c:253`). */
-function kExactZeroP(x: unknown): boolean {
-  if (x instanceof Rational) return x.isZero();
-  return x === 0 || x === 0n || (!rbFloatTypeP(x) && rbEqual(x, 0));
-}
-
-/** `k_exact_one_p` (`vendor/ruby/v3.3.11/rational.c:254`). */
-function kExactOneP(x: unknown): boolean {
-  if (x instanceof Rational) return x.numerator === 1n && x.denominator === 1n;
-  return x === 1 || x === 1n || (!rbFloatTypeP(x) && rbEqual(x, 1));
-}
-
-/** `f_div` (`vendor/ruby/v3.3.11/rational.c:74`), for the operands `nurat_convert` leaves. */
-function fDiv(x: unknown, y: unknown): unknown {
-  if (y === 1 || y === 1n) return x;
-  const quo = (recv: unknown, other: unknown): unknown =>
-    (recv as { quo(other: unknown): unknown }).quo(other);
-  if (x instanceof Rational && !(y instanceof Rational) && !rbIntegerTypeP(y)) {
-    const [a, b] = doCoerce(x, y);
-    return quo(a, b);
+  if (a2 === undefined) {
+    a2 = 1;
   }
-  return quo(x, y);
-}
+  nuratIntCheck(a2);
 
-/** `to_rational` (`vendor/ruby/v3.3.11/rational.c:2551`). */
-function toRational(val: unknown): Rational {
-  if (val instanceof Rational) return val;
-  if (rbIntegerTypeP(val) || rbFloatTypeP(val)) return new Rational(val.valueOf(), 1);
-  if (!rbObjRespondTo(val, "toR")) {
-    throw new TypeError(`can't convert ${rbBuiltinClassName(val)} into Rational`);
-  }
-  const v = (val as { toR(): unknown }).toR();
-  if (!(v instanceof Rational)) {
-    const cname = rbObjClassname(val);
-    throw new TypeError(
-      `can't convert ${cname} to Rational (${cname}#to_r gives ${rbObjClassname(v)})`,
-    );
-  }
-  return v;
-}
-
-/** `nurat_int_value` (`vendor/ruby/v3.3.11/rational.c:448`), over `nurat_int_check` (`:439`). */
-function nuratIntValue(num: unknown): number | bigint {
-  if (!rbIntegerTypeP(num)) throw new TypeError("not an integer");
-  return num;
+  return new Rational(a1, a2);
 }
 
 interface Cursor {

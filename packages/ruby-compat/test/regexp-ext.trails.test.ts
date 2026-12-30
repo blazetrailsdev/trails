@@ -271,4 +271,21 @@ describe("rbRegSUnion", () => {
     expect(rbRegSUnion([]).source).toBe("(?!)");
     expect(rbRegSUnion().test("")).toBe(false);
   });
+
+  it("names what MRI refuses, and escapes the source as rb_reg_expr_str does", () => {
+    const cases: [string, string][] = [
+      ["(?<1a>x)", "invalid group name <1a>: /(?<1a>x)/"],
+      ["(?<a", "invalid group name <a>: /(?<a/"],
+      ["(?<>x)", "group name is empty: /(?<>x)/"],
+      ["(?<n)a>b)", "invalid group name <n)a>b)>: /(?<n)a>b)/"],
+      ["a{2,1}", "upper is smaller than lower in repeat range: /a{2,1}/"],
+      ["\u00e9(", "end pattern with unmatched parenthesis: /\u00e9(/"],
+      ["\u00e9/(", "end pattern with unmatched parenthesis: /\\u00E9\\/(/"],
+      ["\u{1f600}/(", "end pattern with unmatched parenthesis: /\\u{1F600}\\/(/"],
+    ];
+    for (const [pattern, message] of cases) {
+      expect(() => rbRegInitStr(pattern)).toThrow(new RegexpError(message));
+    }
+    expect(rbRegToS(new RegExp("\u00e9/"), "onig")).toBe("(?-mix:\u00e9\\/)");
+  });
 });

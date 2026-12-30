@@ -56,7 +56,7 @@ class TestTimezone extends Timezone {
   }
 }
 
-function getTimezone<T extends Timezone>(linkedTz: T, identifier: string): T {
+function getTimezone<T extends Timezone>(linkedTz: T, identifier: string | Uint8Array): T {
   expect(identifier).toBe(linkedTz.identifier);
   return linkedTz;
 }

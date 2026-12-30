@@ -1,6 +1,10 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { Rational } from "@blazetrails/ruby-compat/rational";
-import { Date as RubyDate, Time as RubyTime } from "@blazetrails/date";
+import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
+import { cmp } from "@blazetrails/ruby-compat/comparable";
+import { Range } from "@blazetrails/ruby-compat/range";
+import { Date as RubyDate, DateTime as RubyDateTime, Time as RubyTime } from "@blazetrails/date";
+import "../../lib/core-ext/date-time/calculations.js";
 import * as DateExt from "../../lib/core-ext/date/calculations.js";
 import { setZone } from "../../lib/time-zone-config.js";
 import { Duration } from "../../lib/duration.js";
@@ -147,5 +151,37 @@ describe("Date#plus and #minus with a Duration", () => {
     expect(today.plus(Duration.days(1))).toEqualRuby(new RubyDate(2005, 2, 22));
     expect(RubyDate.current().plus(Duration.days(1))).toEqualRuby(RubyDate.current().plus(1));
     expect(today.minus(Duration.days(1))).toEqualRuby(new RubyDate(2005, 2, 20));
+  });
+});
+
+describe("Date#<=> across Time and Duration", () => {
+  const time = RubyTime.utc(2020, 1, 2);
+  const twz = new TimeWithZone(time, TimeZone.find("UTC")!);
+
+  it("orders a Date or DateTime against a Time or TimeWithZone, in either order", () => {
+    for (const date of [RubyDate.civil(2020, 1, 1), new RubyDateTime(2020, 1, 1)]) {
+      for (const other of [time, twz]) {
+        expect([cmp(date, other), cmp(other, date)]).toEqual([-1, 1]);
+        expect(new Range<unknown>(date, other).end).toBe(other);
+      }
+    }
+    expect(new RubyDate(2020, 1, 1).cmp(time)).toBe(-1);
+  });
+
+  it("orders an infinite Float against a Duration", () => {
+    const duration = Duration.seconds(5);
+    expect([cmp(-Infinity, duration), cmp(Infinity, duration)]).toEqual([-1, 1]);
+    expect(new Range<unknown>(-Infinity, duration).end).toBe(duration);
+  });
+
+  it("Date#<=> compares a Numeric with its ajd and raises for a NaN", () => {
+    const date = new Temporal.PlainDate(2020, 1, 1);
+    expect(cmp(date, new Rational(1, 2))).toBe(1);
+    expect(cmp(date, new BigDecimal("Infinity"))).toBe(-1);
+    expect(cmp(-Infinity, date)).toBe(-1);
+    expect(() => cmp(date, NaN)).toThrow("comparison of Rational with NaN failed");
+    expect(() => cmp(date, new BigDecimal("NaN"))).toThrow(
+      "comparison of Rational with BigDecimal failed",
+    );
   });
 });

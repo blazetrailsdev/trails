@@ -206,10 +206,14 @@ export class TimeZone {
    * @inventedArm if — PERMANENT
    * @inventedArm create — PERMANENT
    */
-  constructor(name: string, utcOffset: number | null = null, tzinfo: Timezone | null = null) {
+  constructor(
+    name: string | Uint8Array,
+    utcOffset: number | null = null,
+    tzinfo: Timezone | null = null,
+  ) {
     if (!creating) return TimeZone.find(name) ?? TimeZone.create(name);
     creating = false;
-    this.name = name;
+    this.name = stringValue(name);
     this._utcOffset = utcOffset;
     this.tzinfo = tzinfo ?? TimeZone.findTzinfo(name);
   }
@@ -230,9 +234,7 @@ export class TimeZone {
       if (cached) return cached;
       let tz: TimeZone;
       try {
-        tz = TimeZone.create(
-          arg instanceof Uint8Array && arg.some((byte) => byte > 0x7f) ? (arg as never) : name,
-        );
+        tz = TimeZone.create(arg);
       } catch (error) {
         if (!(error instanceof InvalidTimezoneIdentifier)) throw error;
         return null;
@@ -256,12 +258,12 @@ export class TimeZone {
     throw new ArgumentError(`invalid argument to TimeZone[]: ${rbInspect(arg)}`);
   }
 
-  static findTzinfo(name: string): Timezone {
-    return Timezone.get(MAPPING[name] ?? name);
+  static findTzinfo(name: string | Uint8Array): Timezone {
+    return Timezone.get(MAPPING[stringValue(name)] ?? name);
   }
   static create<T extends typeof TimeZone>(
     this: T,
-    name: string,
+    name: string | Uint8Array,
     utcOffset: number | null = null,
     tzinfo: Timezone | null = null,
   ): InstanceType<T> {
