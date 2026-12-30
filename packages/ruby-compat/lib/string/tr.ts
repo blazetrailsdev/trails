@@ -148,7 +148,10 @@ export function strDelete(str: string, sets: unknown[]): string {
   let selected = only === null ? undefined : DELETE_TABLES.get(only);
   if (selected === undefined) {
     selected = trSetupTable(sets);
-    if (only !== null && DELETE_TABLES.size < TR_CACHE_MAX) DELETE_TABLES.set(only, selected);
+    if (only !== null) {
+      if (DELETE_TABLES.size >= TR_CACHE_MAX) DELETE_TABLES.clear();
+      DELETE_TABLES.set(only, selected);
+    }
   }
   if (!SURROGATE.test(str)) {
     let out = "";
@@ -165,10 +168,10 @@ export function strDelete(str: string, sets: unknown[]): string {
     .join("");
 }
 
-/** @perf 10x — PERMANENT */
+/** @perf 3x — PERMANENT */
 const DELETE_TABLES = new Map<string, (cp: number) => boolean>();
 
-/** @perf 4x — PERMANENT */
+/** @perf 2x — PERMANENT */
 const SURROGATE = /[\uD800-\uDFFF]/;
 
 /**

@@ -69,10 +69,6 @@ function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
 }
 
-function signOf(diff: bigint): number {
-  return diff < 0n ? -1 : diff > 0n ? 1 : 0;
-}
-
 const SECONDS_PER_DAY = 86400;
 
 type TimeLike = Time | DateTime;
@@ -428,7 +424,7 @@ export class TimeWithZone {
   }
 
   toF(): number {
-    return this._epochMs / 1000;
+    return this.utc().toF();
   }
 
   toR(): Rational {
@@ -622,10 +618,6 @@ export class TimeWithZone {
   }
 
   compareTo(other: unknown): number | null {
-    if (other instanceof TimeWithZone || other instanceof Time) return this.utc().compare(other);
-    if (other instanceof Temporal.Instant) {
-      return signOf(this._zoned.epochNanoseconds - other.epochNanoseconds);
-    }
     // boundary: a JS `Date` compares at its own millisecond granularity.
     if (other instanceof Date) {
       const thisMs = this._epochMs;
@@ -634,7 +626,7 @@ export class TimeWithZone {
       if (thisMs > otherMs) return 1;
       return 0;
     }
-    return null;
+    return this.utc().compare(other);
   }
 
   isBetween(min: unknown, max: unknown): boolean {

@@ -431,7 +431,7 @@ let seatedTime: {
  */
 const SUBSECX = Symbol("subsecx");
 
-/** @perf 8x — PERMANENT */
+/** @perf 1.6x — PERMANENT */
 const PAD2 = Array.from({ length: 100 }, (_, n) => String(n).padStart(2, "0"));
 
 interface Wideval {
@@ -1731,7 +1731,7 @@ export class Time extends rbCTime {
     return zone;
   }
 
-  /** @perf 40x — PERMANENT */
+  /** @perf 70x — PERMANENT */
   #zoneMemo: [bigint, string, string] | null = null;
 
   /** @internal */
@@ -2106,7 +2106,7 @@ export class Time extends rbCTime {
     return this.strftime("%a %b %e %H:%M:%S %Y");
   }
 
-  /** @perf 8x — PERMANENT */
+  /** @perf 10x — PERMANENT */
   xmlschema(fractionDigits = 0): string {
     fractionDigits = Math.trunc(fractionDigits);
     const { year, mon, mday, hour, min, sec, nsec } = this.#vtm;

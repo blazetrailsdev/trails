@@ -27,6 +27,17 @@ describe("TimeWithZone sub-millisecond precision", () => {
     expect(subMs().nsec).toBe(123456789);
   });
 
+  it("to f answers the digits below a millisecond", () => {
+    const time = Time.at(new Rational(1123456789n, 1_000_000_000n)).utc();
+    expect(new TimeWithZone(time, eastern).toF()).toBe(1.123456789);
+  });
+
+  it("compares a Temporal.Instant to the nanosecond", () => {
+    const instant = Temporal.Instant.from("2000-01-01T00:00:00.123456788Z");
+    expect(subMs().compareTo(instant)).toBe(1);
+    expect(subMs().compareTo(instant.add({ nanoseconds: 1 }))).toBe(0);
+  });
+
   it("strftime %N answers nine significant digits", () => {
     expect(subMs().strftime("%N")).toBe("123456789");
   });
