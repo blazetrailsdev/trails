@@ -85,12 +85,9 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
           exports.set(el.name.text, specifier === null ? local : [specifier, local]);
         }
       } else if (specifier !== null) exports.set(clause.name.text, [specifier, STAR]);
-    } else if (
-      typescript.isExportAssignment(statement) &&
-      statement.isExportEquals !== true &&
-      typescript.isIdentifier(statement.expression)
-    ) {
-      exports.set("default", statement.expression.text);
+    } else if (typescript.isExportAssignment(statement) && statement.isExportEquals !== true) {
+      const { expression } = statement;
+      exports.set("default", typescript.isIdentifier(expression) ? expression.text : "default");
     } else if (
       typescript.isClassDeclaration(statement) &&
       statement.name !== undefined &&

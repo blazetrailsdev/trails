@@ -1,4 +1,5 @@
-import { defineModule, extend, included } from "@blazetrails/activesupport";
+import { defineModule, extend, included, type TimeWithZone } from "@blazetrails/activesupport";
+import type { Time } from "@blazetrails/date";
 import type { Base, Relation } from "@blazetrails/activerecord";
 import { sql } from "@blazetrails/arel";
 import type { Message } from "../message.ts";
@@ -102,12 +103,12 @@ export const Pagination = defineModule({
         .firstPage();
     });
 
-    base.scope("pageCreatedSince", function (time: Date) {
+    base.scope("pageCreatedSince", function (time: Time | TimeWithZone) {
       return (
         this.where("created_at > ?", time) as unknown as { firstPage(): unknown }
       ).firstPage();
     });
-    base.scope("pageUpdatedSince", function (time: Date) {
+    base.scope("pageUpdatedSince", function (time: Time | TimeWithZone) {
       return Page.load(
         this.where("updated_at > ?", time).reorder(
           sql("+messages.created_at"),

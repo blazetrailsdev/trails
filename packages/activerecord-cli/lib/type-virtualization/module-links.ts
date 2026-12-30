@@ -1,6 +1,6 @@
 import * as ts from "./ts-ast.js";
 import { bySource } from "./by-source.js";
-import { isBinding, isMemberName, lastName, namesIn } from "./walker.js";
+import { isBinding, isMemberName, lastName, namesIn, nodesIn } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Linked {
@@ -105,6 +105,17 @@ function uses(user: Unit, declarer: Unit): boolean {
       isWithin(user.root, scope) &&
       user.names.some((name) => name.text === text && !isMemberName(name)),
   );
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function bindingOf(
+  name: ts.Identifier,
+): { binding: ts.Identifier; scope: ts.Node } | undefined {
+  return namesIn(nodesIn(name.getSourceFile()))
+    .filter((node) => node.text === name.text && isBinding(node))
+    .map((binding) => ({ binding, scope: scopeOf(binding) }))
+    .filter(({ scope }) => isWithin(name, scope))
+    .sort((a, b) => a.scope.end - a.scope.pos - (b.scope.end - b.scope.pos))[0];
 }
 
 /** @noRailsEquivalent PERMANENT */

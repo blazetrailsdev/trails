@@ -694,6 +694,7 @@ function renderCall(
     case "enum":
       return renderEnum(info, call);
     case "aliasAttribute":
+    case "serialize":
       return [];
     case "stateMachine":
       return renderStateMachine(info, call);
@@ -1120,7 +1121,35 @@ function renderAttached(info: ClassInfo, call: AttachedCall): RenderedLine[] {
 }
 
 function renderScope(info: ClassInfo, call: ScopeCall): RenderedLine[] {
-  return [scopeLine(info, call.name, call.paramsAfterThis)];
+  return [
+    scopeLine(info, call.name, call.paramsAfterThis, call.typeParameters, scopeReturn(info, call)),
+  ];
+}
+
+const RELATION_READERS =
+  /^(count|sum|average|minimum|maximum|pluck|pick|ids|isExists|findBy|first|last|take)$/;
+
+function scopeReturn(
+  info: ClassInfo,
+  call: ScopeCall,
+  seen: ReadonlySet<ScopeCall> = new Set(),
+): string | undefined {
+  if (seen.has(call)) return undefined;
+  const isScope = (c: RuntimeCall): c is ScopeCall => c.kind === "scope";
+  const types = call.returns?.map(({ type, method, isGiven }) => {
+    const scope = info.calls.filter(isScope).find(({ name }) => name === method);
+    if (scope && !scope.typeParameters) return scopeReturn(info, scope, new Set([...seen, call]));
+    if (scope || type || method === undefined) return type;
+    if (info.existingStaticMembers.has(method))
+      return `ReturnType<(typeof ${info.name})[${JSON.stringify(method)}]>`;
+    if (!RELATION_READERS.test(method) || info.classDecl.typeParameters) return undefined;
+    if (!isGiven && /^(first|last|take)$/.test(method)) return `Promise<${info.name} | null>`;
+    return `ReturnType<${AR_IMPORT}.Relation<${info.name}>["${method}"]>`;
+  });
+  if (!types?.some((type) => type)) return undefined;
+  if (call.isAsync)
+    return types.every((type) => type) ? `Promise<Awaited<${types.join(" | ")}>>` : undefined;
+  return [...new Set(types.map((type) => type ?? "null"))].join(" | ");
 }
 
 function renderClassMethod(info: ClassInfo, name: string, m: ts.MethodDeclaration): string {
@@ -1202,13 +1231,23 @@ function inferTypeParameters(
   return { pattern: `(${pattern})`, names };
 }
 
-function scopeLine(info: ClassInfo, name: string, params: readonly string[]): RenderedLine {
+function scopeLine(
+  info: ClassInfo,
+  name: string,
+  params: readonly string[],
+  types: readonly string[] = [],
+  returned?: string,
+): RenderedLine {
+  const result = (relation: string): string =>
+    returned === undefined
+      ? relation
+      : `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? ${relation} : __Return extends null | undefined | void | false | ${AR_IMPORT}.Relation<any, any, any> ? ${relation} : __Return : never`;
   const memberName = renderDeclaredMemberName(name);
-  const klass = `<__Class extends { prototype: ${AR_BASE} }>(${["this: __Class", ...params].join(", ")}): ${AR_IMPORT}.Relation<__Class["prototype"]>`;
-  const relation = `<__Record extends __Model, __Model extends ${info.name}>(${["this: { _take?: __Record | null; model: new (...args: any[]) => __Model }", ...params].join(", ")})`;
+  const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_IMPORT}.Relation<__Class["prototype"]>`)}`;
+  const relation = `<${["__Record extends __Model", `__Model extends ${info.name}`, ...types].join(", ")}>(${["this: { _take?: __Record | null; model: new (...args: any[]) => __Model }", ...params].join(", ")})`;
   return {
     ...line(`declare static ${memberName}: { ${klass}; ${klass} };`, name, true),
-    relationScope: `${memberName}${relation}: ${AR_IMPORT}.Relation<__Record, false, __Model>;`,
+    relationScope: `${memberName}${relation}: ${result(`${AR_IMPORT}.Relation<__Record, false, __Model>`)};`,
   };
 }
 

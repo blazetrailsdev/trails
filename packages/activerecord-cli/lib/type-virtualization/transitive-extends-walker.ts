@@ -10,6 +10,7 @@ import {
   writtenIn,
 } from "./walker.js";
 import type { Link, Linked } from "./module-links.js";
+import { includesOf } from "./included-calls.js";
 import {
   INHERITED_DECLARATION,
   inheritedStateMachines,
@@ -79,10 +80,12 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
     const isAlias = symbol && (symbol.flags & SymbolFlags.Alias) !== 0;
     const target = isAlias ? checker.getAliasedSymbol(symbol) : symbol;
     for (const handle of target?.declarations ?? []) {
-      const { name: declared } = (handle.resolve(project) ?? {}) as Partial<ts.ClassDeclaration>;
-      const fileName = declared?.getSourceFile().fileName;
+      const node = handle.resolve(project);
+      const { name: declared } = (node ?? {}) as Partial<ts.ClassDeclaration>;
+      const name = node && ts.isExportAssignment(node) ? "default" : declared?.text;
+      const fileName = node?.getSourceFile().fileName;
       const sourceFile = sources.find((sf) => sf.fileName === fileName);
-      if (sourceFile) return { sourceFile, name: declared!.text };
+      if (sourceFile && name !== undefined) return { sourceFile, name };
     }
     return undefined;
   };
@@ -175,8 +178,11 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     };
     for (const fileName of modelFiles) program.getSourceFile(fileName)!.forEachChild(nested);
 
-    const usesStateMachines = [...superKeys.keys()].some((key) =>
-      INHERITED_DECLARATION.test(program.getSourceFile(classKeyFile(key))?.text ?? ""),
+    const { modules } = includesOf(link);
+    const usesStateMachines = [...superKeys.keys()].some(
+      (key) =>
+        modules.has(key) ||
+        INHERITED_DECLARATION.test(program.getSourceFile(classKeyFile(key))?.text ?? ""),
     );
     return {
       modelRegistry,

@@ -1,8 +1,15 @@
 import * as ts from "./ts-ast.js";
 import { isCopied, valueFlow } from "./value-flow.js";
 import { bySource } from "./by-source.js";
-import { declarationsOf, importedNodes, isImported, usersOf, type Link } from "./module-links.js";
-import { readIncludedCalls } from "./included-calls.js";
+import {
+  bindingOf,
+  declarationsOf,
+  importedNodes,
+  isImported,
+  usersOf,
+  type Link,
+} from "./module-links.js";
+import { isIncludedList, readIncludedCalls, type IncludedList } from "./included-calls.js";
 import type { InheritedStateMachines } from "./state-machines.js";
 
 export type AssociationKind = "hasMany" | "hasAndBelongsToMany" | "belongsTo" | "hasOne";
@@ -62,6 +69,22 @@ export interface ScopeCall {
   kind: "scope";
   name: string;
   paramsAfterThis: string[];
+  typeParameters?: string[];
+  returns?: ScopeReturn[];
+  isAsync?: boolean;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface ScopeReturn {
+  type?: string;
+  method?: string;
+  isGiven?: boolean;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface SerializeCall {
+  kind: "serialize";
+  name: string;
 }
 
 export interface EnumCall {
@@ -121,6 +144,7 @@ export type RuntimeCall =
   | ScopeCall
   | EnumCall
   | AliasAttributeCall
+  | SerializeCall
   | StateMachineCall
   | AasmCall;
 
@@ -179,6 +203,7 @@ export interface ClassInfo {
   skipSchemaColumns: Set<string>;
   serializedColumns: Set<string>;
   includedCalls: readonly RuntimeCall[];
+  includedLists: IncludedList[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   mutatesInheritedList?: boolean;
   tableName?: string;
@@ -349,6 +374,7 @@ function buildClassInfo(
   sourceFile: ts.SourceFile,
   { inheritedStateMachines, link }: WalkOptions,
 ): ClassInfo {
+  const included = link && readIncludedCalls(cls, link);
   const info: ClassInfo = {
     name: cls.name!.text,
     classDecl: cls,
@@ -366,9 +392,11 @@ function buildClassInfo(
     dynamicTableName: false,
     skipSchemaColumns: parseSkipColumns(cls, sourceFile),
     serializedColumns: new Set(),
-    includedCalls: link
-      ? readIncludedCalls(cls, link)
-      : (inheritedStateMachines?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ?? []),
+    includedCalls:
+      included?.calls ??
+      inheritedStateMachines?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ??
+      [],
+    includedLists: included?.lists ?? [],
   };
 
   for (const member of cls.members) {
@@ -381,13 +409,14 @@ function buildClassInfo(
     if (ts.isClassStaticBlockDeclaration(member)) {
       for (const s of member.body.statements) {
         readStaticAssignment(s, info);
-        readSerializeCall(s, info);
         const call = readCall(s);
         if (call) info.calls.push(call);
       }
     }
   }
   if (!info.skip) info.calls.push(...info.includedCalls);
+  for (const call of info.calls)
+    if (call.kind === "serialize") info.serializedColumns.add(call.name);
 
   return info;
 }
@@ -505,6 +534,7 @@ function readSkipMember(member: ts.ClassElement, info: ClassInfo, link: Link | u
   const { name, modifiers } = member as Partial<ts.NamedMemberBase>;
   const has = (kind: ts.SyntaxKind): boolean => modifiers?.some((m) => m.kind === kind) ?? false;
   if (!isSkipListName(name) || !has(ts.SyntaxKind.StaticKeyword)) return;
+  info.includedLists = info.includedLists.filter(({ at }) => at > member.pos);
   let value: ts.Expression | undefined;
   if (ts.isPropertyDeclaration(member)) {
     value = member.initializer;
@@ -556,7 +586,8 @@ export function literalText(expression: ts.Expression): string | undefined {
   return strings.get(key.text);
 }
 
-function isSkipList(node: ts.Node): node is SkipListAccess {
+/** @noRailsEquivalent PERMANENT */
+export function isSkipList(node: ts.Node): node is SkipListAccess {
   return accessName(node) === SKIP_LIST;
 }
 
@@ -994,6 +1025,7 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
       assigned && target === node && write.operatorToken.kind === ts.SyntaxKind.EqualsToken
         ? write.right
         : undefined;
+    if (value && isIncludedList(write, link)) return;
     const mutated = !assigned || target !== wrapping(node);
     add(node.expression, { mutated, statement: write.parent, value });
   };
@@ -1042,11 +1074,24 @@ function readSkipAssignments(
   out: readonly ClassInfo[],
   link: Link | undefined,
 ): void {
-  if (!sourceFile.text.includes(SKIP_LIST)) return;
   const deferred = new Set<ClassInfo>();
+  const include = (info: ClassInfo, before = Infinity): void => {
+    for (const { at, value, receiver } of info.includedLists.filter(({ at }) => at <= before)) {
+      if (!deferred.has(info))
+        info.skipTimeZoneConversionForAttributes = readSkippedAttributes(
+          value,
+          info,
+          link,
+          receiver,
+        );
+      info.includedLists = info.includedLists.filter((list) => list.at !== at);
+    }
+  };
+  if (!sourceFile.text.includes(SKIP_LIST)) return out.forEach((info) => include(info));
   for (const { receiver, mutated, statement, value } of readSkipListWrites(sourceFile)) {
     const info = receiverClassInfo(out, receiver);
     if (!info) continue;
+    include(info, receiver.pos);
     if (mutated) {
       const own = info.skipTimeZoneConversionForAttributes;
       const inherited = receiver.kind === ts.SyntaxKind.SuperKeyword;
@@ -1068,6 +1113,7 @@ function readSkipAssignments(
         ? readSkippedAttributes(value, info, link)
         : dynamicSkippedAttributes();
   }
+  for (const info of out) include(info);
 }
 
 function receiverClassInfo(out: readonly ClassInfo[], receiver: ts.Node): ClassInfo | undefined {
@@ -1110,6 +1156,7 @@ function readSkippedAttributes(
   value: ts.Expression,
   info: ClassInfo,
   link: Link | undefined,
+  self = "this",
 ): SkippedAttributes {
   const out: SkippedAttributes = { names: [], ancestors: [], dynamic: false };
   const [parent] =
@@ -1169,9 +1216,9 @@ function readSkippedAttributes(
       out.dynamic = true;
       return;
     }
-    const receiver = list.expression;
+    const receiver = unwrapped(list.expression);
     const own = info.skipTimeZoneConversionForAttributes;
-    const isSelf = receiver.kind === ts.SyntaxKind.ThisKeyword || receiver.getText() === info.name;
+    const isSelf = [self, info.name].includes(receiver.getText());
     if (isSelf && own) {
       out.names.push(...own.names);
       out.ancestors.push(...own.ancestors);
@@ -1230,26 +1277,21 @@ function recordExistingMember(m: ts.ClassElement, info: ClassInfo): void {
   if (!isStatic && m.type) info.existingMemberTypes.set(name, m.type.getText());
 }
 
-function readSerializeCall(stmt: ts.Statement, info: ClassInfo): void {
-  if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression)) return;
-  const callee = stmt.expression.expression;
-  if (!ts.isPropertyAccessExpression(callee)) return;
-  if (callee.expression.kind !== ts.SyntaxKind.ThisKeyword) return;
-  if (callee.name.text !== "serialize") return;
-  const [nameArg] = stmt.expression.arguments;
-  if (nameArg && ts.isStringLiteralLikeNode(nameArg)) info.serializedColumns.add(nameArg.text);
+function readSerializeCall(call: ts.CallExpression): SerializeCall | null {
+  const [nameArg] = call.arguments;
+  if (!nameArg || !ts.isStringLiteralLikeNode(nameArg)) return null;
+  return { kind: "serialize", name: nameArg.text };
 }
 
-type TypeText = (type: ts.TypeNode) => string;
+type TypeText = (type: ts.Node) => string;
 
 /** @noRailsEquivalent PERMANENT */
 export function readCall(
-  stmt: ts.Statement,
+  node: ts.Node,
   receiver = "this",
   typeText: TypeText = (type) => type.getText(),
 ): RuntimeCall | null {
-  if (!ts.isExpressionStatement(stmt)) return null;
-  const call = stmt.expression;
+  const call = ts.isExpressionStatement(node) ? node.expression : node;
   if (!ts.isCallExpression(call)) return null;
   const callee = call.expression;
   if (!ts.isPropertyAccessExpression(callee)) return null;
@@ -1257,7 +1299,7 @@ export function readCall(
   if (method === "stateMachine" && isExtendOf(callee.expression, receiver)) {
     return readStateMachineCall(call, false);
   }
-  if (callee.expression.getText() !== receiver) return null;
+  if (unwrapped(callee.expression).getText() !== receiver) return null;
 
   switch (method) {
     case "attribute":
@@ -1290,6 +1332,8 @@ export function readCall(
       return readEnumCall(call);
     case "aliasAttribute":
       return readAliasAttributeCall(call);
+    case "serialize":
+      return readSerializeCall(call);
     case "stateMachine":
       return readStateMachineCall(call, true);
     case "aasm":
@@ -1436,13 +1480,126 @@ function readScopeCall(call: ts.CallExpression, typeText: TypeText): ScopeCall |
   if (!ts.isArrowFunction(fnArg) && !ts.isFunctionExpression(fnArg)) {
     return { kind: "scope", name: nameArg.text, paramsAfterThis: [] };
   }
-  const params = fnArg.parameters;
+  const { parameters: params, typeParameters } = fnArg;
+  const types = typeParameters?.map((parameter) => {
+    const text = typeText(parameter);
+    return text === "unknown" ? parameter.name.text : text;
+  });
+  const returns = readScopeReturns(fnArg, typeText);
+  const isAsync = fnArg.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.AsyncKeyword);
   const rest = params.length > 0 && params[0].name.getText() === "this" ? params.slice(1) : params;
   return {
     kind: "scope",
     name: nameArg.text,
     paramsAfterThis: rest.map((p) => renderScopeParam(p, typeText)),
+    ...(types && { typeParameters: types }),
+    ...(returns.some(({ type, method }) => type ?? method) && { returns }),
+    ...(isAsync && !fnArg.type && { isAsync }),
   };
+}
+
+function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[] {
+  const kinds = ts.SyntaxKind;
+  const reading = new Set<ts.Node>();
+  const known = (type: ts.Node): string | undefined => {
+    const text = typeText(type);
+    return /^(unknown|any)$/.test(text) ? undefined : text;
+  };
+  const wrap = (generic: string, type: string | undefined): string | undefined =>
+    type && `${generic}<${type}>`;
+  const typeOfName = (name: ts.Identifier): string | undefined => {
+    if (isUndefined(name)) return "undefined";
+    const { binding, scope } = bindingOf(name) ?? {};
+    if (!scope || ts.isSourceFile(scope)) return wrapTypeof(known(name));
+    const { kind, type, initializer, questionToken } = binding!.parent as ts.ParameterDeclaration &
+      ts.VariableDeclaration;
+    const isParameter = kind === kinds.Parameter;
+    if (type) return isParameter && questionToken ? undefined : known(type);
+    if (isParameter || !initializer || reading.has(initializer)) return undefined;
+    if (!/^const\b/.test(binding!.parent.parent.getText())) return undefined;
+    reading.add(initializer);
+    const read = typeOf(initializer);
+    reading.delete(initializer);
+    return read;
+  };
+  const wrapTypeof = (name: string | undefined): string | undefined => name && `(typeof ${name})`;
+  const typeOf = (node: ts.Expression): string | undefined => {
+    if (ts.isIdentifier(node)) return typeOfName(node);
+    if (ts.isStringLiteralLikeNode(node)) return "string";
+    if (ts.isNumericLiteral(node)) return "number";
+    if (ts.isPropertyAccessExpression(node)) {
+      const holder = node.questionDotToken ? undefined : typeOf(node.expression);
+      return holder && `(${holder})[${JSON.stringify(node.name.text)}]`;
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      if (node.questionDotToken) return undefined;
+      return wrap("ReturnType", typeOf(isApplied(callee) ? callee.expression : callee));
+    }
+    if (ts.isNewExpression(node)) return wrap("InstanceType", typeOf(node.expression));
+    const { expression: inner, type } = node as ts.AsExpression;
+    switch (node.kind) {
+      case kinds.NullKeyword:
+      case kinds.TrueKeyword:
+      case kinds.FalseKeyword:
+        return node.getText();
+      case kinds.TemplateExpression:
+        return "string";
+      case kinds.AsExpression:
+        return type.getText() === "const" ? typeOf(inner) : known(type);
+      case kinds.ParenthesizedExpression:
+      case kinds.SatisfiesExpression:
+        return typeOf(inner);
+      case kinds.NonNullExpression:
+        return wrap("NonNullable", typeOf(inner));
+      case kinds.AwaitExpression:
+        return wrap("Awaited", typeOf(inner));
+      default:
+        return undefined;
+    }
+  };
+  const methodOf = (node: ts.Expression): Pick<ScopeReturn, "method" | "isGiven"> => {
+    const call = unwrapped(node);
+    if (!ts.isCallExpression(call)) return {};
+    const callee = unwrapped(call.expression);
+    const method = isApplied(callee) ? unwrapped(callee.expression) : callee;
+    let root: ts.Expression = method;
+    while (ts.isCallExpression(root) || ts.isPropertyAccessExpression(root))
+      root = unwrapped(root.expression);
+    if (!ts.isPropertyAccessExpression(method) || root.kind !== kinds.ThisKeyword) return {};
+    return { method: method.name.text, isGiven: call.arguments.length > 0 };
+  };
+  const read = (node: ts.Expression): ScopeReturn[] => {
+    if (node.kind === kinds.ParenthesizedExpression)
+      return read((node as ts.ParenthesizedExpression).expression);
+    if (node.kind === kinds.ConditionalExpression) {
+      const { whenTrue, whenFalse } = node as ts.ConditionalExpression;
+      return [...read(whenTrue), ...read(whenFalse)];
+    }
+    if (ts.isBinaryExpression(node)) {
+      const { left, operatorToken, right } = node;
+      if (operatorToken.kind === kinds.AmpersandAmpersandToken) return [{}, ...read(right)];
+      if (/^(\|\||\?\?)$/.test(operatorToken.getText())) return [...read(left), ...read(right)];
+    }
+    return [{ type: typeOf(node), ...methodOf(node) }];
+  };
+  const type = fn.type && known(fn.type);
+  if (type) return [{ type }];
+  if (!ts.isBlock(fn.body)) return read(fn.body);
+  const returns: ScopeReturn[] = [];
+  const visit = (node: ts.Node): void => {
+    if ((node as Partial<ts.FunctionDeclaration>).parameters) return;
+    const { expression } = node as ts.ReturnStatement;
+    if (node.kind === kinds.ReturnStatement)
+      returns.push(...(expression ? read(expression) : [{}]));
+    else node.forEachChild(visit);
+  };
+  visit(fn.body);
+  return returns;
+}
+
+function isApplied(callee: ts.Expression): callee is ts.PropertyAccessExpression {
+  return ts.isPropertyAccessExpression(callee) && /^(call|apply)$/.test(callee.name.text);
 }
 
 function renderScopeParam(p: ts.ParameterDeclaration, typeText: TypeText): string {
@@ -1523,7 +1680,8 @@ function isExtendOf(node: ts.Expression, receiver: string): boolean {
     ts.isCallExpression(node) &&
     ts.isIdentifier(node.expression) &&
     node.expression.text === "extend" &&
-    node.arguments[0]?.getText() === receiver
+    node.arguments[0] !== undefined &&
+    unwrapped(node.arguments[0]).getText() === receiver
   );
 }
 
