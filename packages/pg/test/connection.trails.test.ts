@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
+import { getCACertificates, setDefaultCACertificates, TLSSocket } from "node:tls";
 import { describe, expect, it, vi } from "vitest";
 
 describe("PG.connect", () => {
@@ -178,5 +180,54 @@ describe("PG::Connection TLS server name", () => {
     expect(
       await clientHello({ host: "db.example.test", sslmode: "require", sslsni: "0" }),
     ).not.toContain("db.example.test");
+  });
+});
+
+describe("PG::Connection certificate name check", () => {
+  const ssl = (file: string) =>
+    readFileSync(new URL(`./support/ssl/${file}`, import.meta.url), "utf8");
+
+  async function isAccepted(options: Record<string, unknown>): Promise<boolean> {
+    const { PG } = await import("../lib/index.js");
+    let startup = false;
+    const server = createServer((socket) => {
+      socket.on("error", () => {});
+      socket.once("data", () => {
+        socket.write("S");
+        const secure = new TLSSocket(socket, {
+          isServer: true,
+          key: ssl("server.key"),
+          cert: ssl("server.crt"),
+        });
+        secure.on("error", () => {});
+        secure.once("data", () => {
+          startup = true;
+          secure.destroy();
+        });
+      });
+    });
+    const before = getCACertificates("default");
+    setDefaultCACertificates([ssl("server.crt")]);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = server.address() as AddressInfo;
+      await expect(
+        PG.connect({ hostaddr: "127.0.0.1", port, user: "u", dbname: "d", ...options }),
+      ).rejects.toThrow(PG.ConnectionBad);
+    } finally {
+      setDefaultCACertificates(before);
+      await new Promise((resolve) => server.close(resolve));
+    }
+    return startup;
+  }
+
+  it.each(["1", "0"])("verify-full checks the host with sslsni=%s", async (sslsni) => {
+    const sslmode = "verify-full";
+    expect(await isAccepted({ host: "db.example.test", sslmode, sslsni })).toBe(true);
+    expect(await isAccepted({ host: "other.example.test", sslmode, sslsni })).toBe(false);
+  });
+
+  it("verify-ca checks the chain alone", async () => {
+    expect(await isAccepted({ host: "other.example.test", sslmode: "verify-ca" })).toBe(true);
   });
 });
