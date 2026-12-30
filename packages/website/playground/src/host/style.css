@@ -172,9 +172,8 @@ header h1 .trails::after {
 #hint {
   display: flex;
   align-items: center;
-  align-self: center;
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 1000 auto;
+  min-width: 4.5rem;
   margin: 0;
   color: var(--muted);
   font-size: 13px;
@@ -205,8 +204,13 @@ header nav {
   display: flex;
   gap: 1rem;
 }
-#app-button {
+header nav,
+#share-app {
   flex: none;
+  white-space: nowrap;
+}
+#app-button {
+  flex: 0 1 auto;
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -307,6 +311,10 @@ header nav {
   padding: 0.3rem 0.75rem;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+}
+#appbar label,
+#appbar > button {
+  flex: none;
 }
 #appbar label {
   display: flex;
