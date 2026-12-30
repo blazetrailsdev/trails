@@ -108,6 +108,9 @@ exports[`reads a dump of postgresql 1`] = `
   "14 authors index (name) {"options":{"using":"gin","opclass":"gin_trgm_ops"}}",
   "14 unread: CREATE TRIGGER trg BEFORE INSERT ON public.authors FOR EACH ROW EXECUTE FUNCTION… {"options":{}}",
   "14 books foreign key → authors {"options":{"column":["author_id"],"primaryKey":"id","onUpdate":"nullify","onDelete":"cascade","deferrable":"immediate","validate":false}}",
+  "15 unread: CREATE FUNCTION public.sweep(a integer) RETURNS void LANGUAGE sql BEGIN ATOMIC D… {"options":{}}",
+  "20 unread: CREATE OR REPLACE PROCEDURE public.nothing() LANGUAGE sql BEGIN ATOMIC END {"options":{}}",
+  "20 extension hstore {"options":{}}",
 ]
 `;
 

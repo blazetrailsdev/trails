@@ -582,6 +582,46 @@ end`,
     expect(tsc).toMatchObject({ status: 0, stdout: "" });
   });
 
+  it.runIf(isBuilt)("writes options in the place of a block that typecheck", async () => {
+    await write({
+      "rails/lib/memory.rb": `class Memory
+  def run(&block) = 1
+  def self.build(id, &block) = 1
+  def each(&block) = 1
+  def close(force: false) = 1
+end
+class SharedMemory < Memory
+  def run(force: false, &block) = 1
+  def self.build(id, reason:, &block) = 1
+  def each(&block) = 1
+  def close(&block) = 1
+end
+class CloudMemory < Memory
+  def run(reason:) = 1
+end
+class ColdMemory < SharedMemory
+  def run(&block) = 1
+end`,
+    });
+    await scaffold(await appFor(), []);
+    const source = await read("lib/memory.ts");
+    expect(source.match(/^ {2}(static )?\w+\(.*(?=: never)/gm)).toEqual([
+      "  static build(id: unknown, block?: ((...args: unknown[]) => unknown) | object)",
+      "  run(block?: ((...args: unknown[]) => unknown) | object)",
+      "  each(block?: (...args: unknown[]) => unknown)",
+      "  close({ force = false }: { force?: unknown } = {})",
+      "  static build(id: unknown, { reason }: { reason: unknown }, block?: (...args: unknown[]) => unknown)",
+      "  run({ force = false }: { force?: unknown } = {}, block?: (...args: unknown[]) => unknown)",
+      "  each(block?: (...args: unknown[]) => unknown)",
+      "  close(block?: ((...args: unknown[]) => unknown) | object)",
+      "  run({ reason }: { reason: unknown })",
+      "  run(block?: ((...args: unknown[]) => unknown) | object)",
+    ]);
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+  });
+
   it.runIf(isBuilt)("looks a superclass up outside its own class", async () => {
     const ring = (name: string) =>
       `class ${name} < Base; def turn(a: 1) = 1; class Base < ${name}; def turn(b: 1) = 1; end; end`;

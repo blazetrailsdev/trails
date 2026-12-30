@@ -477,6 +477,7 @@ async function compareDump(
   schema: RubySchema,
   cache: ExtractCache,
   databases?: Databases,
+  appInflector?: Inflector,
 ): Promise<FileResult> {
   const tsFiles = schemaTsFiles(app, rubyFile, databases);
   const isPresent = await Promise.all(
@@ -499,10 +500,13 @@ async function compareDump(
   }
   const inflector =
     isInflected(schema.statements) || isInflected(port?.statements ?? [])
-      ? await load(loadActiveSupport(), "@blazetrails/activesupport").catch((error: unknown) => {
-          if (isDisabled) return UNINFLECTED;
-          throw error;
-        })
+      ? await load(loadActiveSupport(), "@blazetrails/activesupport").then(
+          (activeSupport) => appInflector ?? activeSupport,
+          (error: unknown) => {
+            if (isDisabled) return UNINFLECTED;
+            throw error;
+          },
+        )
       : UNINFLECTED;
   const isSql = /\.sql$/.test(rubyFile);
   const items = (definition: SchemaDefinition): SchemaItem[] =>
@@ -519,6 +523,7 @@ export async function compareSchema(
   app: SchemaApp,
   rubyFiles: Record<string, RubyFile>,
   cache: ExtractCache = new ExtractCache(),
+  inflector?: Inflector,
 ): Promise<FileResult[]> {
   const surface = "schema";
   const isDisabled = isSurfaceDisabled(surface, app.levels);
@@ -527,7 +532,7 @@ export async function compareSchema(
   for (const [rubyFile, { schema }] of Object.entries(rubyFiles)) {
     if (schema === undefined) continue;
     if (schema !== null) {
-      results.push(await compareDump(app, rubyFile, schema, cache, databases));
+      results.push(await compareDump(app, rubyFile, schema, cache, databases, inflector));
     } else if (!isDisabled) {
       if (File.basename(rubyFile) === "schema.rb") {
         throw new ParityError(`${rubyFile} has no ActiveRecord::Schema.define block`);
@@ -546,7 +551,7 @@ export async function compareSchema(
     if (dialect !== undefined) {
       const sql = await File.readAsync(File.join(app.rubyRoot, rubyFile));
       const schema = parseStructureSql(sql, dialect);
-      results.push(await compareDump(app, rubyFile, schema, cache, databases));
+      results.push(await compareDump(app, rubyFile, schema, cache, databases, inflector));
       continue;
     }
     const unsupported = `${rubyFile} is not read: set levels.schema.structureSqlDialect`;
