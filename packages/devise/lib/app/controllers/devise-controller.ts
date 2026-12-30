@@ -281,11 +281,12 @@ This may happen for two reasons:
 
 constSet(TopLevel, "DeviseController", DeviseController);
 
+type ReconfirmableColumns = Record<"unconfirmed_email", string | null>;
+
 /** @noRailsEquivalent PERMANENT */
-export interface DeviseResource extends Omit<Base, "constructor"> {
+export interface DeviseResource extends Omit<Base, "constructor">, ReconfirmableColumns {
   constructor: typeof Base;
   email: string;
-  unconfirmed_email: string | null;
   isPendingReconfirmation(): boolean;
 }
 

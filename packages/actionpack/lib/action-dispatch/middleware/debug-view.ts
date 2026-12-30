@@ -116,8 +116,7 @@ export class DebugView extends Base {
 
 ActionDispatch.DebugView = DebugView;
 
-/** @noRailsEquivalent PERMANENT */
-export interface DebugViewAssigns
+interface DebugViewAssigns
   extends
     Pick<DebugView, "debugParams" | "debugHeaders" | "debugHash" | "editorUrl" | "isParamsValid">,
     Pick<ExceptionWrapper, "traces" | "sourceExtracts"> {
