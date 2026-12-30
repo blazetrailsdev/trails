@@ -1687,7 +1687,7 @@ jobs:
       # lane can check.
       - uses: ./.github/actions/activestorage-media-binaries
         timeout-minutes: 10
-      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system' --shard=${{ matrix.shard }}/3
+      - run: pnpm vitest run packages/activerecord/ packages/solid-queue/ packages/solid-cable/ packages/solid-cache/ packages/geared-pagination/ packages/pagy/ packages/kaminari/ packages/orm-adapter/ packages/aasm/ packages/discard/ packages/devise/ packages/devise-invitable/ packages/devise-passwordless/ packages/devise-security/ packages/devise-two-factor/ packages/paper-trail/ packages/state-machines-activerecord/ packages/state-machines-audit-trail/ packages/strong-migrations/ packages/activestorage/ packages/actionmailbox/ packages/actiontext/ packages/lexxy/ packages/turbo/ --project '!system' --shard=${{ matrix.shard }}/4
         env:
           VITEST_SHARD_DURATIONS: sqlite3
           ARCONN: sqlite3_mem

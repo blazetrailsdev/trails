@@ -597,7 +597,7 @@ export const LANES = {
           c.out.sqlite_mem_affected === "true" ||
           c.label("run-sqlite-mem") ||
           c.release)),
-    shards: () => FULL,
+    shards: () => [1, 2, 3, 4],
   },
   "postgres-tests": {
     gate: "activerecord_affected",

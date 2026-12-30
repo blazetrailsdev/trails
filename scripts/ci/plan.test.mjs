@@ -107,16 +107,16 @@ describe("plan: SQL lanes", () => {
         "maria-prepared-tests[1,2,3]",
         "maria-tests[1,2,3]",
         "postgres-tests[1,2,3]",
-        "sqlite-mem-tests[1,2,3]",
+        "sqlite-mem-tests[1,2,3,4]",
         "sqlite-tests[1,2,3]",
       ]);
     }
     const pr = (labels, over) => running({ ...READY_PR, labels, changes: changes(over) });
-    expect(pr(["run-sqlite-mem"])).toContain("sqlite-mem-tests[1,2,3]");
-    expect(pr([], { sqlite_mem_affected: "true" })).toContain("sqlite-mem-tests[1,2,3]");
+    expect(pr(["run-sqlite-mem"])).toContain("sqlite-mem-tests[1,2,3,4]");
+    expect(pr([], { sqlite_mem_affected: "true" })).toContain("sqlite-mem-tests[1,2,3,4]");
     expect(pr(["run-mysql-prepared"])).toContain("maria-prepared-tests[1,2,3]");
     expect(pr(["run-bun"])).toContain("bun-tests[1,2,3]");
-    expect(pr([])).not.toContain("sqlite-mem-tests[1,2,3]");
+    expect(pr([])).not.toContain("sqlite-mem-tests[1,2,3,4]");
   });
 
   it("runs the prepared-statement lane on a PR that changes packages/mysql2", () => {
@@ -147,7 +147,7 @@ describe("plan: SQL lanes", () => {
       "bun-tests[1,2,3]",
       "maria-prepared-tests[1,2,3]",
       "maria-tests[1,2,3]",
-      "sqlite-mem-tests[1,2,3]",
+      "sqlite-mem-tests[1,2,3,4]",
     ]);
     expect(
       running({
