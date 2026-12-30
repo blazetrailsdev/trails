@@ -1540,8 +1540,12 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     if (operator === "+" && types.some((type) => type !== "number"))
       return types.includes("string") ? "string" : undefined;
     if (!/^([-+/%&|^]|\*\*?|<<|>>>?)$/.test(operator)) return undefined;
-    return types.includes("number") ? "number" : "number | bigint";
+    return types.includes("number") ? "number" : numeric(types[0] ?? types[1]);
   };
+  const numeric = (type = "unknown"): string =>
+    type === "number"
+      ? type
+      : `(NonNullable<${type}> extends infer __T ? __T extends number ? number : __T extends bigint ? bigint : number | bigint : never)`;
   const typeOfFunction = (node: ts.FunctionDeclaration | FunctionLiteral): string | undefined => {
     const type = node.type && !node.typeParameters ? known(node.type) : undefined;
     return type && `(() => ${type})`;
@@ -1559,6 +1563,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     if (ts.isIdentifier(node)) return typeOfName(node, isThrough);
     if (isFunctionLiteral(node)) return typeOfFunction(node);
     if (ts.isStringLiteralLikeNode(node)) return "string";
+    if (/^(Template|TypeOf)Expression$/.test(kinds[node.kind])) return "string";
+    if (/^(null|true|false)$/.test(node.getText())) return node.getText();
     if (ts.isNumericLiteral(node)) return "number";
     if (ts.isPropertyAccessExpression(node)) {
       const holder = node.questionDotToken ? undefined : typeOf(node.expression, isThrough);
@@ -1582,18 +1588,12 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     if (ts.isBinaryExpression(node)) return typeOfBinary(node, isThrough);
     const { expression: inner, type } = node as ts.AsExpression;
     switch (node.kind) {
-      case kinds.NullKeyword:
-      case kinds.TrueKeyword:
-      case kinds.FalseKeyword:
-        return node.getText();
-      case kinds.TemplateExpression:
-      case kinds.TypeOfExpression:
-        return "string";
       case kinds.ConditionalExpression:
         return combined(read(node), isThrough);
       case kinds.PrefixUnaryExpression:
         if (node.getText().startsWith("!")) return "boolean";
-        return /^(\+[^+]|-\s*[\d.]+$)/.test(node.getText()) ? "number" : "number | bigint";
+        if (/^\+[^+]/.test(node.getText())) return "number";
+        return numeric(typeOf((node as ts.PrefixUnaryExpression).operand));
       case kinds.ArrayLiteralExpression: {
         const types = (node as ts.ArrayLiteralExpression).elements.map((e) => typeOf(e, isThrough));
         return `(${types.map((type) => type ?? "unknown").join(" | ") || "unknown"})[]`;

@@ -1164,7 +1164,8 @@ function scopeReturn(info: ClassInfo, call: ScopeCall): string | undefined {
     if (!type || !through) return type ?? through;
     return `(${type} extends infer __T ? [unknown] extends [__T] ? ${through} : __T : never)`;
   });
-  const union = (none: string): string => [...new Set(types.map((t) => t ?? none))].join(" | ");
+  const union = (none: string): string =>
+    [...new Set(types.map((t) => t ?? none))].join(" | ") || "never";
   if (call.isAsync) return `Promise<Awaited<${union("unknown")}>>`;
   return types.some((type) => type) ? union("null") : undefined;
 }

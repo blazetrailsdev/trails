@@ -108,9 +108,7 @@ function uses(user: Unit, declarer: Unit): boolean {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function bindingOf(
-  name: ts.Identifier,
-): { binding: ts.Identifier; scope: ts.Node } | undefined {
+export function bindingOf(name: ts.Identifier) {
   return namesIn(nodesIn(name.getSourceFile()))
     .filter((node) => node.text === name.text && isBinding(node))
     .map((binding) => ({ binding, scope: scopeOf(binding) }))

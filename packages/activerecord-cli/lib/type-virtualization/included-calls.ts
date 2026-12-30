@@ -24,7 +24,7 @@ import {
 interface Hook {
   key: string;
   receiver: string;
-  expressions: ts.Expression[];
+  body: ts.Node | undefined;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -78,6 +78,15 @@ function expressionsOf(body: ts.Node | undefined): ts.Expression[] {
     .map(({ expression }) => unwrapped(expression));
 }
 
+function exitOf(node: ts.Node | undefined): number {
+  if (!node || /^(Return|Throw)/.test(ts.SyntaxKind[node.kind])) return node?.pos ?? Infinity;
+  const exits: number[] = [];
+  node.forEachChild((child) => {
+    if (!(child as Partial<ts.FunctionDeclaration>).parameters) exits.push(exitOf(child));
+  });
+  return Math.min(...exits);
+}
+
 const hooksIn = bySource((sourceFile) => {
   const hooks: Hook[] = [];
   const add = (name: string, module: ts.Expression): void => {
@@ -93,7 +102,7 @@ const hooksIn = bySource((sourceFile) => {
       hooks.push({
         key: `${sourceFile.fileName}#${name}`,
         receiver: receiver ?? "",
-        expressions: expressionsOf(body),
+        body,
       });
     }
   };
@@ -113,7 +122,7 @@ const hooksIn = bySource((sourceFile) => {
     hooks.push({
       key: keyOf({ sourceFile, name: concern.getText() }),
       receiver: "this",
-      expressions: expressionsOf(body),
+      body,
     });
   }
   return hooks;
@@ -286,13 +295,14 @@ export function readIncludedCalls(
     if (key === undefined || seen.has(key)) return;
     seen.add(key);
     includeAll(key, { at, isCertain });
-    for (const { receiver, expressions } of hooks) {
-      for (const expression of expressions) {
+    for (const { receiver, body } of hooks) {
+      for (const expression of expressionsOf(body)) {
         const nested = readInclude(expression);
+        const isReached = isCertain && expression.pos < exitOf(body);
         if (nested?.base.getText() === receiver)
-          for (const module of nested.modules) include(module, at, isCertain);
+          for (const module of nested.modules) include(module, at, isReached);
         const value = readList(expression, receiver);
-        if (value) lists.push({ at, receiver, value: isCertain ? value : undefined });
+        if (value) lists.push({ at, receiver, value: isReached ? value : undefined });
         const call = readCall(expression, receiver, (type) => qualifiedType(type, fileName));
         if (call) calls.push(call);
       }
