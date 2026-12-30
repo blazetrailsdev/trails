@@ -12,7 +12,8 @@ describe("EditPageTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("edit page", async () => {

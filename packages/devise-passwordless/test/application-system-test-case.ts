@@ -86,7 +86,8 @@ export function systemSession(): Session {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   return session;

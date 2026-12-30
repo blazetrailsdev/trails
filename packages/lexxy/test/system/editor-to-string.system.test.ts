@@ -24,11 +24,8 @@ describe("EditorValueMethodsTest", () => {
   });
 
   afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("Attachments return their placeholder strings", async () => {

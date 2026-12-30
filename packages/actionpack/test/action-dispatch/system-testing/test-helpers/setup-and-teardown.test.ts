@@ -52,19 +52,17 @@ describe("ActionDispatch::SystemTesting::TestHelpers::SetupAndTeardown", () => {
     expect(host._screenshotCounter).toBe(1);
   });
 
-  it("after_teardown closes the context and clears page", async () => {
+  it("after_teardown resets the sessions", async () => {
     const close = vi.fn().mockResolvedValue(undefined);
     const host = build({
       methodName: "test",
       isPassed: () => true,
       isSkipped: () => false,
       metadata: {},
-      _context: { close },
-      _page: { screenshot: vi.fn(), content: vi.fn() },
     });
+    vite.contexts.add({ close });
     await host.afterTeardown();
     expect(close).toHaveBeenCalled();
-    expect(host._context).toBeUndefined();
-    expect(host._page).toBeUndefined();
+    expect(vite.contexts.size).toBe(0);
   });
 });

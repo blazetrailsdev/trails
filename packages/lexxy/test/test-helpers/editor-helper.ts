@@ -20,8 +20,8 @@ export async function assertEditorPlainText(page: Page, value: string): Promise<
     await waitUntil(page, async () => (await findEditor(page).plainTextValue()) === value);
   } catch (error) {
     if (!(error instanceof Timeout.Error)) throw error;
-    expect(await findEditor(page).plainTextValue()).toBe(value);
   }
+  expect(await findEditor(page).plainTextValue()).toBe(value);
 }
 
 export type EditorHtml = ReturnType<typeof Nokogiri.HTML5.fragment>;
@@ -35,6 +35,7 @@ export async function assertEditorHtml(
   try {
     if (block) {
       await block(Nokogiri.HTML5.fragment(await findEditor(page).value()));
+      return;
     } else {
       await waitUntil(
         page,
@@ -43,8 +44,8 @@ export async function assertEditorHtml(
     }
   } catch (error) {
     if (!(error instanceof Timeout.Error)) throw error;
-    expect(normalizeHtml(await findEditor(page).value())).toBe(normalizeHtml(expected!));
   }
+  expect(normalizeHtml(await findEditor(page).value())).toBe(normalizeHtml(expected!));
 }
 
 export async function waitUntil(
@@ -148,7 +149,7 @@ export async function clickOnPrompt(page: Page, name: string): Promise<void> {
 }
 
 export async function waitForEditor(page: Page): Promise<void> {
-  await page.locator("lexxy-editor[connected]").waitFor();
+  await expect(page.locator("lexxy-editor[connected]").waitFor()).resolves.toBeUndefined();
   if (await hasCss(page, "lexxy-toolbar")) await page.locator("lexxy-toolbar[connected]").waitFor();
 }
 

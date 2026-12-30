@@ -5,12 +5,21 @@ import { vite } from "../server.js";
 import type { ScreenshotHelperHost } from "./screenshot-helper.js";
 
 export interface SetupAndTeardownHost extends ScreenshotHelperHost {
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  _context?: { close(): Promise<void> };
   takeFailedScreenshot(): Promise<void>;
+}
+
+async function resetSessionsBang(): Promise<void> {
+  const contexts = [...vite.contexts];
+  vite.contexts.clear();
+  for (const context of contexts) await context.close();
+  const expiresAt = performance.now() + 60_000;
+  while (vite.pendingRequests.size > 0) {
+    if (performance.now() > expiresAt) {
+      const uris = [...vite.pendingRequests].map(({ url }) => url);
+      throw new RuntimeError(`Requests did not finish in 60 seconds: ${rbInspect(uris)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
 }
 
 /** @internal */
@@ -25,18 +34,8 @@ export async function beforeTeardown(this: SetupAndTeardownHost): Promise<void> 
 /** @internal */
 export async function afterTeardown(this: SetupAndTeardownHost): Promise<void> {
   try {
-    await this._context?.close();
-    const expiresAt = performance.now() + 60_000;
-    while (vite.pendingRequests.size > 0) {
-      if (performance.now() > expiresAt) {
-        const uris = [...vite.pendingRequests].map(({ url }) => url);
-        throw new RuntimeError(`Requests did not finish in 60 seconds: ${rbInspect(uris)}`);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    await resetSessionsBang();
   } finally {
-    this._context = undefined;
-    this._page = undefined;
     await rbCallSuper(this, afterTeardown);
   }
 }

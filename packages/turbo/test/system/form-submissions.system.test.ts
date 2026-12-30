@@ -32,7 +32,8 @@ describe("FormSubmissionsTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("form submission [method=get]", async () => {

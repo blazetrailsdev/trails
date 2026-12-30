@@ -11,3 +11,7 @@ describe("test-help types the fixtures class methods on TestCase", () => {
     TestCase.skipTransactionalTestsForDatabase(1);
   });
 });
+
+it("hands a test its TestCase", ({ testCase }) => {
+  expectTypeOf(testCase).toEqualTypeOf<TestCase>();
+});

@@ -28,9 +28,7 @@ export class ApplicationSystemTestCase extends SystemTestCase {
   }
 
   async teardown(): Promise<void> {
-    for (const page of this.namedSessions.values()) await page.context().close();
     this.namedSessions.clear();
-    await this._context?.close();
     await (this as unknown as { afterTeardown(): Promise<unknown> }).afterTeardown();
   }
 
@@ -46,6 +44,7 @@ export class ApplicationSystemTestCase extends SystemTestCase {
         .newContext({
           viewport: { width: 1400, height: 1400 },
         });
+      vite.contexts.add(context);
       page = await context.newPage();
       this.namedSessions.set(name, page);
     }

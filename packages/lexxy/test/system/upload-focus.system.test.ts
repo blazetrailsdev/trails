@@ -30,11 +30,8 @@ describe("UploadFocusTest", () => {
   });
 
   afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("upload completion does not steal focus from title field", async () => {

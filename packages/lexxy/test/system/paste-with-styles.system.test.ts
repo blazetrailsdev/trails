@@ -19,11 +19,8 @@ describe("PastesWithStylesTest", () => {
   });
 
   afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("preserves non-canonical styles loaded from database", async () => {

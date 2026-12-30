@@ -76,5 +76,8 @@ describe("SystemTestCase driven by playwright", () => {
     await expect.poll(() => slowRequest).toBe("started");
     await test.afterTeardown();
     expect(slowRequest).toBe("finished");
+    expect(page.isClosed()).toBe(true);
+    expect(await test.page()).not.toBe(page);
+    await test.afterTeardown();
   }, 60_000);
 });

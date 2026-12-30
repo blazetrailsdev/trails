@@ -17,6 +17,7 @@ export const vite: {
   drivers: Record<string, (app: RackMiddleware | undefined) => Promise<unknown>>;
   currentDriver: string;
   pendingRequests: Set<{ url?: string }>;
+  contexts: Set<{ close(): Promise<void> }>;
 } = {
   app: undefined,
   appHost: undefined,
@@ -29,6 +30,7 @@ export const vite: {
   drivers: {},
   currentDriver: "rack_test",
   pendingRequests: new Set(),
+  contexts: new Set(),
 };
 
 export class Server {

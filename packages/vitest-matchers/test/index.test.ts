@@ -30,11 +30,14 @@ describe("RubyMatchers", () => {
     expect(new Map()).toBeEmpty();
     expect({}).toBeEmpty();
     expect({ a: 1 }).not.toBeEmpty();
-    expect(null).not.toBeEmpty();
-    expect(0).not.toBeEmpty();
-    expect(new (class {})()).not.toBeEmpty();
-    expect(new Date()).not.toBeEmpty();
     expect(Object.create(null)).toBeEmpty();
+  });
+
+  it("fails either way on a receiver without empty?", () => {
+    for (const x of [null, undefined, 0, new (class {})(), new Date()]) {
+      expect(() => expect(x).toBeEmpty()).toThrow("to respond to #empty?");
+      expect(() => expect(x).not.toBeEmpty()).toThrow("to respond to #empty?");
+    }
   });
 
   it("checks the exact class", () => {

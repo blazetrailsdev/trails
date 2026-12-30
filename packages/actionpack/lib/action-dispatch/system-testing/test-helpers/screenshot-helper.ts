@@ -6,6 +6,7 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { defineModule } from "@blazetrails/ruby-compat/include";
 import { rbModMethodDefined } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { vite } from "../server.js";
 
 declare module "vitest" {
@@ -43,10 +44,6 @@ Object.defineProperty(ScreenshotHelper, "screenshotDirectory", {
   writable: true,
 });
 
-function env(key: string): string | undefined {
-  return (globalThis as any).process?.env?.[key] as string | undefined;
-}
-
 export function takeScreenshot(
   this: ScreenshotHelperHost,
   { html = false, screenshot = null }: { html?: boolean; screenshot?: string | null } = {},
@@ -67,7 +64,7 @@ export async function takeFailedScreenshot(this: ScreenshotHelperHost): Promise<
 
 /** @internal */
 function htmlFromEnv(): boolean {
-  return env("TRAILS_SYSTEM_TESTING_SCREENSHOT_HTML") === "1";
+  return env.TRAILS_SYSTEM_TESTING_SCREENSHOT_HTML === "1";
 }
 
 /** @internal */
@@ -149,7 +146,7 @@ export async function saveImage(this: ScreenshotHelperHost): Promise<Buffer | un
 
 /** @internal */
 export function outputType(): string {
-  return env("TRAILS_SYSTEM_TESTING_SCREENSHOT") || "simple";
+  return env.TRAILS_SYSTEM_TESTING_SCREENSHOT || "simple";
 }
 
 /**

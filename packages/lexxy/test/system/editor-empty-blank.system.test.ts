@@ -29,11 +29,8 @@ describe("EditorValueMethodsTest", () => {
   });
 
   afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("An editor with an attachment is neither empty nor blank", async () => {
@@ -44,13 +41,11 @@ describe("EditorValueMethodsTest", () => {
     await waitUntil(
       page,
       async () => !(await findEditor(page).isEmpty()) && !(await findEditor(page).isBlank()),
-    ).catch(async (error: unknown) => {
+    ).catch((error: unknown) => {
       if (!(error instanceof Timeout.Error)) throw error;
-      // eslint-disable-next-line vitest/no-conditional-expect
-      expect(await findEditor(page).isEmpty()).toBeFalsy();
-      // eslint-disable-next-line vitest/no-conditional-expect
-      expect(await findEditor(page).isBlank()).toBeFalsy();
     });
+    expect(await findEditor(page).isEmpty()).toBeFalsy();
+    expect(await findEditor(page).isBlank()).toBeFalsy();
   }, 60_000);
 
   it("An editor with prompt content is neither empty nor blank", async () => {

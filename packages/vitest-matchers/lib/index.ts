@@ -89,8 +89,13 @@ export const matchers = {
     return result(this, delta >= n, act, `to be within ${delta} of ${exp}`);
   },
   toBeEmpty(this: MatcherState, received: object) {
-    const pass = rbObjRespondTo(received, "isEmpty") || respondsToEmpty(received);
-    return result(this, pass && isEmpty(received), received, "to be empty");
+    if (!rbObjRespondTo(received, "isEmpty") && !respondsToEmpty(received)) {
+      return {
+        pass: this.isNot,
+        message: () => `expected ${this.utils.printReceived(received)} to respond to #empty?`,
+      };
+    }
+    return result(this, isEmpty(received), received, "to be empty");
   },
   toBeExactInstanceOf(this: MatcherState, received: unknown, cls: unknown) {
     const pass = (received != null && received.constructor === cls) || rbObjClass(received) === cls;

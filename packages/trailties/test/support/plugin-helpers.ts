@@ -32,6 +32,15 @@ export class PluginHelpers {
     );
     await File.writeAsync(gemspecPath, gemspec);
 
+    const vitestConfigPath = `${pluginPath}/vitest.config.ts`;
+    if (await File.isExistAsync(vitestConfigPath)) {
+      const vitestConfig = (await File.readAsync(vitestConfigPath)).replace(
+        /^ +fileParallelism: false,$/m,
+        "    server: { deps: { external: [/\\/packages\\/[^/]+\\/dist\\//] } },\n$&",
+      );
+      await File.writeAsync(vitestConfigPath, vitestConfig);
+    }
+
     await linkFrameworkPackages(pluginPath);
     for (const name of [
       "node_modules/vitest",

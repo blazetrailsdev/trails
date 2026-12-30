@@ -394,16 +394,13 @@ async function exerciseParallelizationRegardlessOfMachineCoreCount(
 ): Promise<void> {
   const path = `${await t.appPath()}/vite.config.ts`;
   const config = await File.readAsync(path);
-  if (!config.includes("fileParallelism: false,")) {
-    throw new RuntimeError(`${path} does not set \`fileParallelism\``);
+  if (!config.includes("testTimeout: 0,")) {
+    throw new RuntimeError(`${path} does not set \`testTimeout\``);
   }
   const pool = parallelizeWith === "threads" ? "threads" : "forks";
   await File.writeAsync(
     path,
-    config.replace(
-      "fileParallelism: false,",
-      `fileParallelism: true,\n    maxWorkers: 2,\n    pool: "${pool}",`,
-    ),
+    config.replace("testTimeout: 0,", `testTimeout: 0,\n    maxWorkers: 2,\n    pool: "${pool}",`),
   );
   await t.addToEnvConfig(
     "test",
@@ -1411,6 +1408,7 @@ describe("AccountsTest", () => {
       "test/system/reset-session-before-rollback.test.ts",
       `import { ApplicationSystemTestCase } from "../application-system-test-case.ts";
 import { beforeEach, describe, it } from "vitest";
+import { vite } from "@blazetrails/actionpack/system-testing";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 
 class ResetSessionBeforeRollbackTest extends ApplicationSystemTestCase {
@@ -1419,17 +1417,16 @@ class ResetSessionBeforeRollbackTest extends ApplicationSystemTestCase {
     return super.teardownFixtures();
   }
 }
+beforeEach(() => {
+  vite.contexts.add({
+    async close() {
+      console.log("reset sessions");
+    },
+  });
+});
 registerSpecType(/^ResetSessionBeforeRollbackTest$/, ResetSessionBeforeRollbackTest);
 
 describe("ResetSessionBeforeRollbackTest", () => {
-  beforeEach(({ testCase }) => {
-    testCase._context = {
-      async close() {
-        console.log("reset sessions");
-      },
-    };
-  });
-
   it("dummy", () => {});
 });
 `,
@@ -1447,6 +1444,7 @@ describe("ResetSessionBeforeRollbackTest", () => {
       "test/system/reset-sessions-on-failed-system-test-screenshot.test.ts",
       `import { ApplicationSystemTestCase } from "../application-system-test-case.ts";
 import { beforeEach, describe, it } from "vitest";
+import { vite } from "@blazetrails/actionpack/system-testing";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 
 class ResetSessionsOnFailedSystemTestScreenshotTest extends ApplicationSystemTestCase {
@@ -1454,20 +1452,19 @@ class ResetSessionsOnFailedSystemTestScreenshotTest extends ApplicationSystemTes
     throw new Error("screenshot failed");
   }
 }
+beforeEach(() => {
+  vite.contexts.add({
+    async close() {
+      console.log("reset sessions called");
+    },
+  });
+});
 registerSpecType(
   /^ResetSessionsOnFailedSystemTestScreenshotTest$/,
   ResetSessionsOnFailedSystemTestScreenshotTest,
 );
 
 describe("ResetSessionsOnFailedSystemTestScreenshotTest", () => {
-  beforeEach(({ testCase }) => {
-    testCase._context = {
-      async close() {
-        console.log("reset sessions called");
-      },
-    };
-  });
-
   it("dummy", () => {});
 });
 `,

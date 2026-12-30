@@ -33,7 +33,8 @@ describe("AssertionsTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    t.assertions += expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("#assert_turbo_cable_stream_source treats the locator as :signed_stream_name filter", async () => {

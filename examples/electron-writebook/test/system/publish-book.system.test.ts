@@ -12,7 +12,8 @@ describe("PublishTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("create and publish a book", async () => {

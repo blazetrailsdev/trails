@@ -29,11 +29,8 @@ describe("SandboxTest", () => {
   });
 
   afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   for (const template of SandboxController.ALLOWED_TEMPLATES) {

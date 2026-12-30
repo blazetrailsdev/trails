@@ -20,11 +20,8 @@ describe("EmptyStatusTest", () => {
   });
 
   afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("don't flag as empty when there is only attachments", async () => {

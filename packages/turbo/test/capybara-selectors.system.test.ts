@@ -36,7 +36,8 @@ describe("Turbo::TurboCableStreamSourceSelectorTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    t.assertions += expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it(":turbo_cable_stream_source matches signed-stream-name as a locator", async () => {

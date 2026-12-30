@@ -13,7 +13,7 @@ type Page = {
   locator(selector: string): Locator;
   waitForFunction<A>(fn: (arg: A) => boolean, arg: A): Promise<unknown>;
 };
-type SystemTestHost = { page(): Promise<Page> };
+type SystemTestHost = { assertions: number; page(): Promise<Page> };
 type AttributeValue = boolean | string | RegExp | null;
 type TurboCableStreamSourceOptions = {
   connected?: AttributeValue;
@@ -133,6 +133,7 @@ async function assertSelector(
     options = locator;
     locator = null;
   }
+  host.assertions += 1;
   const page = await host.page();
   await page.waitForFunction(isSatisfied, {
     ...turboCableStreamSourceSelector(locator, options),

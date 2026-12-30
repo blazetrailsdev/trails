@@ -22,11 +22,8 @@ describe("MentionRoundTripTest", () => {
   });
 
   afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("mention attachment round-trips through edit, save, show, and re-edit", async () => {

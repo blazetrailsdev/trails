@@ -17,7 +17,8 @@ describe("BookCoverTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("upload a cover, and keep it when the book is edited without choosing another", async () => {
