@@ -280,28 +280,21 @@ describe("collectBaseDescendants", () => {
 
     function readers(app: Record<string, string>, model: string, pattern: RegExp) {
       const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
-      const files = new Map<string, string>();
-      const write = (file: string, text: string) => {
+      const files = new Map(
+        Object.entries(app).map(([file, text]) => [path.join(dir, file), text] as const),
+      );
+      const pkg = "node_modules/@blazetrails/activerecord";
+      const written = {
+        ...app,
+        [`${pkg}/package.json`]: '{ "types": "dist/index.d.ts" }',
+        [`${pkg}/dist/base.d.ts`]: `export declare class Base { static ${list}: string[]; }\n`,
+        [`${pkg}/dist/index.d.ts`]: 'export { Base } from "./base.js";\n',
+        "tsconfig.json":
+          '{ "compilerOptions": { "module": "nodenext", "noEmit": true }, "include": ["app", "config"] }',
+      };
+      for (const [file, text] of Object.entries(written)) {
         fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
         fs.writeFileSync(path.join(dir, file), text);
-      };
-      const pkg = "node_modules/@blazetrails/activerecord";
-      write(`${pkg}/package.json`, JSON.stringify({ types: "dist/index.d.ts" }));
-      write(
-        `${pkg}/dist/base.d.ts`,
-        `export declare class Base {\n  static ${list}: string[];\n}\n`,
-      );
-      write(`${pkg}/dist/index.d.ts`, 'export { Base } from "./base.js";\n');
-      write(
-        "tsconfig.json",
-        JSON.stringify({
-          compilerOptions: { module: "nodenext", noEmit: true },
-          include: ["app", "config"],
-        }),
-      );
-      for (const [file, text] of Object.entries(app)) {
-        write(file, text);
-        files.set(path.join(dir, file), text);
       }
       const { superKeys, ...collected } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
       const column = { type: "datetime", null: false };
@@ -358,62 +351,50 @@ describe("collectBaseDescendants", () => {
     });
 
     test.each([
-      ["a loop", `for (const model of [Post, User]) model.${list} = ["sent_at"];`],
-      ["a const", `const model = Post;\nmodel.${list} = [];\nUser.${list} = [];`],
-      ["a condition", `(flag ? Post : User).${list} = [];`],
-      ["a set", `for (const m of new Set([Post, User])) m.${list} = [];`],
-      ["a pattern", `for (const { m } of [{ m: Post }, { m: User }]) m.${list} = [];`],
-      ["a filter", `[Post, User].filter(Boolean).forEach((m) => { m.${list} = []; });`],
-      ["a cast", `(f("a") as typeof Post | typeof User).${list} = [];`],
-      ["a function", `function f() { return [Post, User]; }\nfor (const m of f()) m.${list} = [];`],
-      ["a push", `const a = [Post];\na.push(User);\nfor (const m of a) m.${list} = [];`],
-      ["an argument", `const f = (k: any) => { k.${list} = []; };\nf(Post);\nf(User);`],
-      ["a reassignment", `let m: any = Post;\nm = User;\nm.${list} = [];`],
+      ["a loop", `for (const model of [Post, User]) model.x = ["sent_at"];`],
+      ["a const", `const model = Post;\nmodel.x = [];\nUser.x = [];`],
+      ["a condition", `(flag ? Post : User).x = [];`],
+      ["a set", `for (const m of new Set([Post, User])) m.x = [];`],
+      ["a pattern", `for (const { m } of [{ m: Post }, { m: User }]) m.x = [];`],
+      ["a filter", `[Post, User].filter(Boolean).forEach((m) => { m.x = []; });`],
+      ["a cast", `(f("a") as typeof Post | typeof User).x = [];`],
+      ["a function", `function f() { return [Post, User]; }\nfor (const m of f()) m.x = [];`],
+      ["a push", `const a = [Post];\na.push(User);\nfor (const m of a) m.x = [];`],
+      ["an argument", `const f = (k: any) => { k.x = []; };\nf(Post);\nf(User);`],
+      ["a reassignment", `let m: any = Post;\nm = User;\nm.x = [];`],
+      ["an interface", `interface O { a: typeof Post | typeof User }\n(o: O) => (o.a.x = []);`],
+      ["a named callback", `function f(m: any) { m.x = []; }\n[Post, User].forEach(f);`],
+      ["a called function", `((k: any, o: any) => { k.x = o.x = []; })(Post, User);`],
+      ["a method", `const h = { f(k: any) { k.x = []; } };\nh.f(Post);\nh.f(User);`],
+      ["a default", `function f(k: any = Post, o: any = User) { k.x = o.x = []; }\nf();`],
+      ["a filled set", `const s = new Set();\ns.add(Post).add(User);\nfor (m of s) m.x = [];`],
+      ["a bare loop", `let m: any;\nfor (m of [Post, User]) m.x = [];`],
+      ["Array.from", `Array.from([Post, User], (m) => { m.x = []; });`],
+      ["a held condition", `(flag ? Post.x : User.x).push("sent_at");`],
+      ["a returned list", `const g = () => [Post.x, User.x];\ng()[0].push("sent_at");`],
+      ["a pattern assignment", `let l: any;\n({ x: l } = flag ? Post : User);\nl.push("sent_at");`],
+      ["a shared list", `User.x = Post.x;\nUser.x.push("sent_at");`],
+      ["a field", `class I { m = [Post, User]; f() { this.m[0].x = []; } }`],
       [
-        "an interface",
-        `interface O { a: typeof Post | typeof User }\nexport function f(o: O) { o.a.${list} = []; }`,
+        "a constructor",
+        `class I { constructor(k) { this.k = k; this.k.x = []; } }\nI.f(Post, User);`,
       ],
-      ["a named callback", `function f(m: any) { m.${list} = []; }\n[Post, User].forEach(f);`],
-      ["a called function", `((k: any, o: any) => { k.${list} = o.${list} = []; })(Post, User);`],
-      ["a method", `const h = { f(k: any) { k.${list} = []; } };\nh.f(Post);\nh.f(User);`],
-      [
-        "a default",
-        `function f(k: any = Post, o: any = User) { k.${list} = o.${list} = []; }\nf();`,
-      ],
-      [
-        "a filled set",
-        `const s = new Set<any>();\ns.add(Post).add(User);\nfor (const m of s) m.${list} = [];`,
-      ],
-      ["a bare loop", `let m: any;\nfor (m of [Post, User]) m.${list} = [];`],
-      ["Array.from", `Array.from([Post, User], (m) => { m.${list} = []; });`],
-      ["a held condition", `(flag ? Post.${list} : User.${list}).push("sent_at");`],
-      ["a returned list", `const g = () => [Post.${list}, User.${list}];\ng()[0].push("sent_at");`],
-      [
-        "a pattern assignment",
-        `let l: any;\n({ ${list}: l } = flag ? Post : User);\nl.push("sent_at");`,
-      ],
-      ["a shared list", `User.${list} = Post.${list};\nUser.${list}.push("sent_at");`],
-      ["a union", `export function f(k: typeof Post | typeof User) { k.${list} = []; }`],
-      [
-        "one cast",
-        `import { ApplicationRecord } from "../../app/models/application-record.js";\n(Post as typeof ApplicationRecord).${list} = [];`,
-      ],
-      [
-        "one of two loops",
-        `for (const m of [Post]) m.${list} = [];\nfor (const m of [User]) log(m);`,
-      ],
-      [
-        "one copy",
-        `let k: any = Post;\nk.${list} = [...User.${list}];\nPost.${list} = [...User.${list}];`,
-      ],
-      ["a type parameter", `export function f<T extends typeof Post>(k: T) { k.${list} = []; }`],
-      ["an in-place change to an inherited list", `Post.${list}.push("sent_at");`],
+      ["an import", `import { r } from "./r.js";\nf(r, Post, User);\nfor (m of r) m.x = [];`],
+      ["an import's field", `import { r } from "./r.js";\nr.m = f(Post, User);\nr.m.x = [];`],
+      ["a held row", `const a: any[] = [];\na.push(Post.x, User.x);\na[0].push("sent_at");`],
+      ["a list argument", `function f(l: any) { l.push("sent_at"); }\nf(Post.x);\nf(User.x);`],
+      ["a union", `export function f(k: typeof Post | typeof User) { k.x = []; }`],
+      ["one cast", `(Post as typeof ApplicationRecord).x = [];`],
+      ["one of two loops", `for (const m of [Post]) m.x = [];\nfor (const m of [User]) log(m);`],
+      ["one copy", `let k: any = Post;\nk.x = [...User.x];\nPost.x = [...User.x];`],
+      ["a type parameter", `export function f<T extends typeof Post>(k: T) { k.x = []; }`],
+      ["an in-place change to an inherited list", `Post.x.push("sent_at");`],
     ])("types each column %s can write as either time", (how, write) => {
       const app = {
         "app/models/application-record.ts": record(),
         "app/models/post.ts": model("Post"),
         "app/models/user.ts": model("User"),
-        "config/initializers/time.ts": `import { Post } from "../../app/models/post.js";\nimport { User } from "../../app/models/user.js";\n${write}\n`,
+        "config/initializers/time.ts": `import { ApplicationRecord } from "../../app/models/application-record.js";\nimport { Post } from "../../app/models/post.js";\nimport { User } from "../../app/models/user.js";\n${write.replace(/\bx\b/g, list)}\n`,
       };
       const either = Array(2).fill(`${TWZ} | ${TIME}`);
       expect(readers(app, "post", SENT_AT)).toEqual(either);
@@ -435,6 +416,15 @@ describe("collectBaseDescendants", () => {
       expect(user(`this.${list} = super.${list}; this.${list}.push("sent_at");`)).toEqual(either);
       expect(user(`super.${list} = ["sent_at"];`)).toEqual([TWZ, TWZ]);
       expect(user(`this.${list} = []; this.${list}.push("sent_at");`)).toEqual([TWZ, TWZ]);
+    });
+
+    test("a list that is only read changes no column", () => {
+      const app = {
+        "app/models/application-record.ts": record(),
+        "app/models/post.ts": model("Post"),
+        "config/time.ts": `import { Post } from "../app/models/post.js";\ndescribe("p", () => {\n  const a = [];\n  a.push("z");\n  expect(Post.${list}).toEqual(a);\n  expect(a).toEqual(Post.${list});\n});\n`,
+      };
+      expect(readers(app, "post", SENT_AT)).toEqual([TWZ, TWZ]);
     });
 
     test("types a column as either time after a write to Base in another file", () => {
@@ -474,18 +464,11 @@ describe("collectBaseDescendants", () => {
         "app/models/user.ts": model("User", '\n  static { this.hasMany("posts"); }\n'),
         "app/models/blog/post.ts": model("Post").replace("./", "../"),
       };
-      expect(readers(app, "user", /import type .* from "(.*post.*)"/)).toEqual([
-        undefined,
-        undefined,
-      ]);
+      const lone = /import type .* from "(.*post.*)"/;
+      expect(readers(app, "user", lone)).toEqual([undefined, undefined]);
       const { "app/models/blog/post.ts": _, ...rest } = app;
-      expect(
-        readers(
-          { ...rest, "app/models/post.ts": model("Post") },
-          "user",
-          /import type .* from "(.*post.*)"/,
-        ),
-      ).toEqual(["./post.js", "./post.js"]);
+      const top = { ...rest, "app/models/post.ts": model("Post") };
+      expect(readers(top, "user", lone)).toEqual(["./post.js", "./post.js"]);
     });
   });
 

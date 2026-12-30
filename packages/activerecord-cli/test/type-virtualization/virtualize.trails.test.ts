@@ -671,106 +671,66 @@ describe("virtualize — deltas", () => {
     expect(columnTypes(text)).toEqual(Array(3).fill(`${TWZ} | ${TIME}`));
   });
 
-  test.each([
-    ["used directly", 'const SKIPPED = ["published_at"];', "static x = SKIPPED;"],
-    ["cast to const", 'const SKIPPED = ["published_at"] as const;', "static x = [...SKIPPED];"],
-    ["exported", 'export const SKIPPED = ["published_at"];', "static x = [...SKIPPED];"],
-    ["through concat", 'const SKIPPED = ["published_at"];', "static x = super.x.concat(SKIPPED);"],
-    ["in a getter", 'const SKIPPED = ["published_at"];', "static get x() { return SKIPPED; }"],
-    ["in a static block", "", 'static { const SKIPPED = ["published_at"]; this.x = SKIPPED; }'],
-    [
-      "built from another const",
-      'const COLUMN = "published_at";\nconst SKIPPED = [COLUMN];',
-      "static x = [...SKIPPED];",
-    ],
-    ["holding one name", 'const COLUMN = "published_at";', "static x = [COLUMN];"],
-    ["passed to concat", 'const C = "published_at";', "static x = [].concat(C);"],
-    ["beside own names", 'const C = "published_at";', "static { this.x = [C, ...this.x]; }"],
-    [
-      "that is only read",
-      'const SKIPPED = ["published_at"];\nfor (const name of SKIPPED) SKIPPED.includes(name);\nif (SKIPPED.length > 0) log(SKIPPED[0]);',
-      "static x = SKIPPED;",
-    ],
-    [
-      "holding the parent's list",
-      "const INHERITED = Base.x;",
-      'static x = [...INHERITED, "published_at"];',
-    ],
-  ])("skipTimeZoneConversionForAttributes resolves a const %s", (_, before, member) => {
+  const P = 'const L = ["published_at"];\n';
+  const skipping = (before: string, member: string) => {
     const src = `${before}\nexport class Post extends Base {\n  ${member}\n}\n`;
-    const { text } = virtualize(
-      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
-      "post.ts",
-      datetimes,
-    );
-    expect(columnTypes(text)).toEqual([TWZ, TIME, TWZ]);
-  });
+    const list = src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes");
+    return columnTypes(virtualize(list, "post.ts", datetimes).text);
+  };
 
-  test("skipTimeZoneConversionForAttributes ignores a variable that is only tested", () => {
-    const src =
-      'export class Post extends Base {\n  static x = ["published_at"];\n}\nif (enabled && Post.x) log();\nconst held = Post.x;\nlog(held);\n';
-    const { text } = virtualize(
-      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
-      "post.ts",
-      datetimes,
-    );
-    expect(columnTypes(text)).toEqual([TWZ, TIME, TWZ]);
-  });
-
-  test("skipTimeZoneConversionForAttributes reads Object.assign onto the model", () => {
-    const list = "skipTimeZoneConversionForAttributes";
-    for (const member of [
-      `static { Object.assign(this, { ${list}: ["published_at"] }); }`,
-      `}\nObject.assign(Post, { ${list}: ["published_at"] });\n{`,
-    ]) {
-      const src = `export class Post extends Base {\n  ${member}\n}\n`;
-      expect(columnTypes(virtualize(src, "post.ts", datetimes).text)).toEqual([TWZ, TIME, TWZ]);
-    }
+  test.each([
+    ["a const used directly", 'const L = ["published_at"];', "static x = L;"],
+    ["a const cast to const", 'const L = ["published_at"] as const;', "static x = [...L];"],
+    ["a const exported", 'export const L = ["published_at"];', "static x = [...L];"],
+    ["a const through concat", 'const L = ["published_at"];', "static x = super.x.concat(L);"],
+    ["a const in a getter", 'const L = ["published_at"];', "static get x() { return L; }"],
+    ["a const in a static block", "", 'static { const L = ["published_at"]; this.x = L; }'],
+    ["a const of a const", 'const C = "published_at";\nconst L = [C];', "static x = [...L];"],
+    ["a const holding one name", 'const C = "published_at";', "static x = [C];"],
+    ["a const passed to concat", 'const C = "published_at";', "static x = [].concat(C);"],
+    ["a const by own names", 'const C = "published_at";', "static { this.x = [C, ...this.x]; }"],
+    ["a const read in a loop", `${P}for (const n of L) L.at(0);`, "static x = L;"],
+    ["a const only read", `${P}if (L.length > 0) log(L[0]);`, "static x = L;"],
+    ["the parent's list", "const L = Base.x;", 'static x = [...L, "published_at"];'],
+    ["a list only read", "", 'static x = ["published_at"];\n}\nif (on && Post.x) log(Post.x);\n{'],
+    ["a held list", "", 'static x = ["published_at"];\n}\nconst l = Post.x;\nf(l);\na.pop();\n{'],
+    ["an Object.assign", "", 'static { Object.assign(this, { x: ["published_at"] }); }'],
+    ["a later Object.assign", "", '}\nObject.assign(Post, { x: ["published_at"] });\n{'],
+  ])("skipTimeZoneConversionForAttributes resolves %s", (_, before, member) => {
+    expect(skipping(before, member)).toEqual([TWZ, TIME, TWZ]);
   });
 
   test.each([
-    ["a const changed in place", 'const LIST = ["a"];\nLIST.push("b");', "static x = LIST;"],
-    ["a const changed by index", 'const LIST = ["a"];\nLIST[0] = "b";', "static x = LIST;"],
-    ["a const passed on", 'const LIST = ["a"];\nextend(LIST);', "static x = LIST;"],
-    ["a const spelled twice", 'const LIST = ["a"];\nfunction f(LIST) {}', "static x = LIST;"],
-    [
-      "a const behind ??",
-      'const LIST = ["a"];\nconst m = LIST ?? [];\nm.push("b");',
-      "static x = LIST;",
-    ],
-    [
-      "a const returned",
-      'const LIST = ["a"];\nconst g = () => LIST;\ng().push("b");',
-      "static x = LIST;",
-    ],
-    ["a const passed in an object", 'const LIST = ["a"];\nnew Foo({ LIST });', "static x = LIST;"],
+    ["a const changed in place", 'const L = ["a"];\nL.push("b");', "static x = L;"],
+    ["a const changed by index", 'const L = ["a"];\nL[0] = "b";', "static x = L;"],
+    ["a const passed on", 'const L = ["a"];\nextend(L);', "static x = L;"],
+    ["a const spelled twice", 'const L = ["a"];\nfunction f(L) {}', "static x = L;"],
+    ["a const behind ??", 'const L = ["a"];\nconst m = L ?? [];\nm.push("b");', "static x = L;"],
+    ["a const returned", 'const L = ["a"];\nconst g = () => L;\ng().push("b");', "static x = L;"],
+    ["a const passed in an object", 'const L = ["a"];\nnew Foo({ L });', "static x = L;"],
     ["consts naming each other", "const A = [...B];\nconst B = [...A];", "static x = A;"],
     [
-      "a const another class changes",
-      'const L = ["a"];\nclass Other extends Base { static x = L; }\nOther.x.push("b");',
+      "a const on two classes",
+      'const L = ["a"];\nclass O extends Base { static x = L }\nO.x.pop();',
       "static x = L;",
     ],
-    ["a const with a changed length", 'const LIST = ["a"];\nLIST.length = 0;', "static x = LIST;"],
-    ["a const naming itself", "const LIST = LIST;", "static x = LIST;"],
-    ["a let", 'let LIST = ["a"];', "static x = LIST;"],
+    ["a const changed by name", 'const L = ["a"];\nL["push"]("b");', "static x = L;"],
+    ["a const changed by a pattern", 'const L = ["a"];\n[L[0]] = ["b"];', "static x = L;"],
+    ["a list changed by name", "", 'static x = [];\n}\nPost.x["push"]("b");\n{'],
+    ["a write that runs later", "", "}\nfunction f(k = Post) { k.x = []; }\nPost.x = [];\n{"],
+    ["a const with a changed length", 'const L = ["a"];\nL.length = 0;', "static x = L;"],
+    ["a const naming itself", "const L = L;", "static x = L;"],
+    ["a let", 'let L = ["a"];', "static x = L;"],
     ["a let element", 'let NAME = "a";', "static x = [NAME];"],
-    ["an import", 'import { LIST } from "./list.js";', "static x = [...LIST];"],
-    [
-      "its old list held in a const",
-      "",
-      'static x = ["a"];\n}\nconst OLD = Post.x;\nPost.x = [];\nPost.x = [...OLD];\n{',
-    ],
+    ["an import", 'import { L } from "./l.js";', "static x = [...L];"],
+    ["an old list", "", "static x = [];\n}\nconst O = Post.x;\nPost.x = [...O];\n{"],
     ["a held list", "", 'static x = [];\n}\nconst l = Post.x;\nl.push("b");\n{'],
     ["a pattern", "", 'static x = [];\n}\nconst { x: l } = Post;\nl.push("b");\n{'],
     ["a write through a call", "function f(k) { k.x = []; }", "}\nf(Post);\n{"],
     ["a conditional Object.assign", "", "static { if (flag) Object.assign(this, { x: [] }); }"],
-    ["a write through a loop", "", "}\nfor (const model of [Post]) model.x = [];\n{"],
-    ["a write through a callback", "", "}\n[Post].forEach((model) => { model.x = []; });\n{"],
-    [
-      "a write through a type alias",
-      "type K = typeof Post;",
-      "}\nfunction f(k: K) { k.x = []; }\n{",
-    ],
+    ["a write through a loop", "", "}\nfor (const m of [Post]) m.x = [];\n{"],
+    ["a write through a callback", "", "}\n[Post].forEach((m) => { m.x = []; });\n{"],
+    ["a write by type alias", "type K = typeof Post;", "}\nfunction f(k: K) { k.x = []; }\n{"],
     ["a conditional source", "", "static { Object.assign(this, on && { x: [] }); }"],
     ["a changed source", "const a = {};\na.x = [];", "static { Object.assign(this, a); }"],
     ["a const source", 'const a = { x: ["a"] };', "static { Object.assign(this, a); }"],
@@ -778,13 +738,7 @@ describe("virtualize — deltas", () => {
     ["a later spread", "", "static { Object.assign(this, { x: [], ...more }); }"],
     ["an Object.assign of a shorthand", "", "static { Object.assign(this, { x }); }"],
   ])("skipTimeZoneConversionForAttributes types %s as either time", (_, before, member) => {
-    const src = `${before}\nexport class Post extends Base {\n  ${member}\n}\n`;
-    const { text } = virtualize(
-      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
-      "post.ts",
-      datetimes,
-    );
-    expect(columnTypes(text)).toEqual(Array(3).fill(`${TWZ} | ${TIME}`));
+    expect(skipping(before, member)).toEqual(Array(3).fill(`${TWZ} | ${TIME}`));
   });
 
   test("schemaColumnsByTable skips user-authored declares", () => {

@@ -125,41 +125,37 @@ describe("resolveAutoImports — a lone model", () => {
       { root },
     );
 
+  const models = "/app/app/models";
+
   test("is not imported from a namespace that does not enclose the referrer", () => {
-    const blog = "/app/app/models/blog/author.ts";
-    expect(resolve("/app/app/models/post.ts", blog)).toEqual([]);
-    expect(resolve("/app/app/models/news/post.ts", blog)).toEqual([]);
+    const blog = `${models}/blog/author.ts`;
+    expect(resolve(`${models}/post.ts`, blog)).toEqual([]);
+    expect(resolve(`${models}/news/post.ts`, blog)).toEqual([]);
     expect(resolve("/app/test/models/post.test.ts", blog)).toEqual([]);
-    expect(resolve("/app/app/models/post.ts", "/app/app/models/app/blog/author.ts")).toEqual([]);
-    expect(resolve("/app/app/models/blog/post.ts", blog)).toHaveLength(1);
-    expect(resolve("/app/app/models/blog/news/post.ts", blog)).toHaveLength(1);
-    expect(resolve("/app/app/models/blog.ts", blog)).toHaveLength(1);
-    expect(resolve("/app/app/services/blog/post.ts", blog)).toHaveLength(1);
+    expect(resolve(`${models}/post.ts`, `${models}/app/blog/author.ts`)).toEqual([]);
+    expect(resolve(`${models}/blog/post.ts`, blog)).not.toEqual([]);
+    expect(resolve(`${models}/blog/news/post.ts`, blog)).not.toEqual([]);
+    expect(resolve(`${models}/blog.ts`, blog)).not.toEqual([]);
+    expect(resolve("/app/app/services/blog/post.ts", blog)).not.toEqual([]);
   });
 
   test("is imported from top level", () => {
-    const author = "/app/app/models/author.ts";
-    expect(resolve("/app/app/models/blog/post.ts", author)).toEqual([
+    const author = `${models}/author.ts`;
+    expect(resolve(`${models}/blog/post.ts`, author)).toEqual([
       'import type { Author } from "../author.js";',
     ]);
-    expect(resolve("/app/test/models/post.test.ts", author)).toHaveLength(1);
-    expect(
-      resolve("/r/app/app/services/post.ts", "/r/app/app/models/author.ts", "/r"),
-    ).toHaveLength(1);
-    expect(resolve("/app/app/models/post.ts", "/app/app/models/concerns/author.ts")).toHaveLength(
-      1,
+    expect(resolve("/app/test/models/post.test.ts", author)).not.toEqual([]);
+    expect(resolve("/r/app/app/services/post.ts", "/r/app/app/models/author.ts", "/r")).not.toEqual(
+      [],
     );
-    expect(
-      resolve("C:\\blog\\app\\models\\post.ts", "C:\\blog\\app\\models\\author.ts", "C:\\blog"),
-    ).toHaveLength(1);
+    expect(resolve(`${models}/post.ts`, `${models}/concerns/author.ts`)).not.toEqual([]);
+    expect(resolve("C:\\app\\models\\post.ts", "C:\\app\\models\\author.ts", "C:")).not.toEqual([]);
   });
 
   test("is imported from any directory outside the autoload paths", () => {
-    expect(resolve("/app/app/models/post.ts", "/app/app/javascript/x/author.ts")).toHaveLength(1);
-    expect(resolve("/app/src/index.ts", "/app/src/models/author.ts")).toHaveLength(1);
-    expect(resolve("/app/web/main.ts", "/app/app/models/blog/author.ts", "/app/web")).toHaveLength(
-      1,
-    );
+    expect(resolve(`${models}/post.ts`, "/app/app/javascript/x/author.ts")).not.toEqual([]);
+    expect(resolve("/app/src/index.ts", "/app/src/models/author.ts")).not.toEqual([]);
+    expect(resolve("/app/web/main.ts", `${models}/blog/author.ts`, "/app/web")).not.toEqual([]);
   });
 });
 

@@ -98,13 +98,9 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
     if (!text.includes(SKIP_LIST)) return [];
     using retained = ast.tsParser().createSourceFile(fileName, text);
     return readSkipListWrites(retained.sourceFile).flatMap(({ receiver, mutated }) => {
-      const name = /^([\w$]+)(?:\.([\w$]+))?$/u.exec(receiver.getText());
-      const parent: Parent | undefined = name?.[2]
-        ? [name[1], name[2]]
-        : name
-          ? [name[1]]
-          : undefined;
-      return parent && parent[0] !== "super" ? [[parent, mutated] as const] : [];
+      const name = receiver.getText();
+      if (!/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(name)) return [];
+      return [[name.split(".") as unknown as Parent, mutated] as const];
     });
   });
   return { classes, imports, exports, stars, skipListWrites };
