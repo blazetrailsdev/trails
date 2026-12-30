@@ -24,6 +24,18 @@ A promise is truthy, so a check without `await` reads as "on". TypeScript reject
 [`no-misused-promises`](https://typescript-eslint.io/rules/no-misused-promises/)
 lint rule in your app to catch both.
 
+## Storing flags in your database
+
+Import the ActiveRecord adapter once, before the first check. The import makes it the
+default store. Install `@blazetrails/activerecord` and `@blazetrails/arel` with it:
+
+```ts
+import "@blazetrails/flipper/adapters/active-record";
+```
+
+It reads and writes the `flipper_features` and `flipper_gates` tables of the Ruby gem.
+The generator that creates them is not ported yet.
+
 ## Testing an adapter
 
 An adapter you write can run the same tests as the built-in ones. They need
@@ -65,10 +77,11 @@ the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper` and `Strict` adapters, the JSON export, `Feature`, `DSL`,
 `Configuration`, `AdapterBuilder` and the `Flipper` module are here. You can
-create, enable and check flags in memory. Named instances, the storage adapters,
-the UI and the API are not here yet, so flags are lost when the process exits.
+create, enable and check flags, and store them in memory or, with the `ActiveRecord`
+adapter, in a database. Named instances, the other storage adapters, the UI and the API
+are not here yet.
 
 One package holds what upstream splits into 12 gems. It requires only
 `@blazetrails/ruby-compat`, `date` and `rack`. A part that needs another package,
-such as the ActiveRecord adapter, will have its own import path, and that package
-is an optional peer you install yourself.
+such as the ActiveRecord adapter, has its own import path, and that package is an
+optional peer you install yourself.

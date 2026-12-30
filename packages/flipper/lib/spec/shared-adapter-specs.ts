@@ -139,7 +139,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
 
     expect(await subject.disable(feature, groupGate, flipper.group("admins"))).toEqual(true);
     result = await subject.get(feature);
-    expect(result.groups).toEqual(new Set());
+    expect(rbEqual(result.groups, new Set())).toBe(true);
   });
 
   it("can enable, disable and get value for actor gate", async () => {
