@@ -1,5 +1,4 @@
 import "../../../constants.trails-plugin-plugin-generator.generated.js";
-import type { ThorClass } from "@blazetrails/thor";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined, rbObjDup } from "@blazetrails/ruby-compat/include";
 import { rbFBackquote } from "@blazetrails/ruby-compat/kernel-system";
@@ -585,8 +584,7 @@ export class PluginGenerator extends AppBase {
   }
 
   static banner(): string {
-    return `trails plugin new ${(this as unknown as ThorClass)
-      .arguments()
+    return `trails plugin new ${this.arguments()
       .map((a) => a.usage())
       .join(" ")} [options]`;
   }

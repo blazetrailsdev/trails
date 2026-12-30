@@ -69,13 +69,81 @@ export type ThorClass = typeof Thor & Omit<BaseClass, keyof typeof Thor>;
 
 type Host = Base & Invocation & Shell & ActionsHost;
 
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
+export interface Thor extends Base, Invocation, Shell {}
+
+/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
 export class Thor {
   static {
     if (!rtest(rbGvGet("$thor_runner"))) rbGvSet("$thor_runner", false);
   }
 
-  /** @noRailsEquivalent PERMANENT */
+  declare static attrReader: BaseClass["attrReader"];
+  declare static attrWriter: BaseClass["attrWriter"];
+  declare static attrAccessor: BaseClass["attrAccessor"];
+  declare static checkUnknownOptions: BaseClass["checkUnknownOptions"];
+  declare static checkDefaultTypeBang: BaseClass["checkDefaultTypeBang"];
+  declare static allowIncompatibleDefaultTypeBang: BaseClass["allowIncompatibleDefaultTypeBang"];
+  declare static checkDefaultType: BaseClass["checkDefaultType"];
+  declare static strictArgsPositionBang: BaseClass["strictArgsPositionBang"];
+  declare static strictArgsPosition: BaseClass["strictArgsPosition"];
+  declare static isStrictArgsPosition: BaseClass["isStrictArgsPosition"];
+  declare static argument: BaseClass["argument"];
+  declare static arguments: BaseClass["arguments"];
+  declare static classOptions: BaseClass["classOptions"];
+  declare static classOption: BaseClass["classOption"];
+  declare static classExclusive: BaseClass["classExclusive"];
+  declare static classAtLeastOne: BaseClass["classAtLeastOne"];
+  declare static classExclusiveOptionNames: BaseClass["classExclusiveOptionNames"];
+  declare static classAtLeastOneOptionNames: BaseClass["classAtLeastOneOptionNames"];
+  declare static removeArgument: BaseClass["removeArgument"];
+  declare static removeClassOption: BaseClass["removeClassOption"];
+  declare static group: BaseClass["group"];
+  declare static commands: BaseClass["commands"];
+  declare static tasks: BaseClass["commands"];
+  declare static allCommands: BaseClass["allCommands"];
+  declare static allTasks: BaseClass["allCommands"];
+  declare static removeCommand: BaseClass["removeCommand"];
+  declare static removeTask: BaseClass["removeCommand"];
+  declare static noCommands: BaseClass["noCommands"];
+  declare static noTasks: BaseClass["noCommands"];
+  declare static noCommandsContext: BaseClass["noCommandsContext"];
+  declare static isNoCommands: BaseClass["isNoCommands"];
+  declare static namespace: BaseClass["namespace"];
   declare static start: BaseClass["start"];
+  declare static publicCommand: BaseClass["publicCommand"];
+  declare static publicTask: BaseClass["publicCommand"];
+  declare static handleNoCommandError: BaseClass["handleNoCommandError"];
+  declare static handleNoTaskError: BaseClass["handleNoCommandError"];
+  declare static handleArgumentError: BaseClass["handleArgumentError"];
+  declare static isExitOnFailure: BaseClass["isExitOnFailure"];
+  /** @internal */
+  declare static classOptionsHelp: BaseClass["classOptionsHelp"];
+  /** @internal */
+  declare static printOptions: BaseClass["printOptions"];
+  /** @internal */
+  declare static isThorReservedWord: BaseClass["isThorReservedWord"];
+  /** @internal */
+  declare static buildOption: BaseClass["buildOption"];
+  /** @internal */
+  declare static buildOptions: BaseClass["buildOptions"];
+  /** @internal */
+  declare static findAndRefreshCommand: BaseClass["findAndRefreshCommand"];
+  /** @internal */
+  declare static findAndRefreshTask: BaseClass["findAndRefreshCommand"];
+  /** @internal */
+  declare static methodAdded: BaseClass["methodAdded"];
+  /** @internal */
+  declare static fromSuperclass: BaseClass["fromSuperclass"];
+  /** @internal */
+  declare static basename: BaseClass["basename"];
+  /** @internal */
+  declare static registerOptionsRelationFor: BaseClass["registerOptionsRelationFor"];
+  /** @internal */
+  declare static builtOptionNames: BaseClass["builtOptionNames"];
+  /** @internal */
+  declare static commandScopeMember: BaseClass["commandScopeMember"];
+  declare static prepareForInvocation: (typeof Invocation.ClassMethods)["prepareForInvocation"];
 
   static Group = Group;
 
@@ -743,14 +811,14 @@ export class Thor {
       })();
     }
 
-    (this as unknown as Host)._invocations =
+    this._invocations =
       (config.invocations as Host["_invocations"] | undefined) ||
       new Hash<unknown, string[]>((h, k) => {
         const v: string[] = [];
         h.set(k, v);
         return v;
       });
-    (this as unknown as Host)._initializer = [args, localOptions, config];
+    this._initializer = [args, localOptions, config];
 
     const klass = this.constructor as unknown as BaseClass;
     let parseOptions = klass.classOptions();
@@ -789,11 +857,9 @@ export class Thor {
       relations,
     );
 
-    (this as unknown as Host).options = opts.parse(arrayOptions);
+    this.options = opts.parse(arrayOptions);
     if (rtest(config.classOptions)) {
-      (this as unknown as Host).options = config.classOptions.merge(
-        (this as unknown as Host).options,
-      ) as Host["options"];
+      this.options = config.classOptions.merge(this.options) as Host["options"];
     }
 
     if (klass.isCheckUnknownOptions(config)) opts.checkUnknownBang();
@@ -803,11 +869,10 @@ export class Thor {
 
     const thorArgs = new Arguments(klass.arguments());
     for (const [k, v] of Object.entries(thorArgs.parse(toParse))) rbFSend(this, `${k}=`, v);
-    (this as unknown as Host)._args = thorArgs.remaining();
+    this._args = thorArgs.remaining();
 
-    (this as unknown as Host).shell = config.shell as Basic;
-    if (rbObjRespondTo((this as unknown as Host).shell, "base"))
-      (this as unknown as Host).shell.base ||= this as never;
+    this.shell = config.shell as Basic;
+    if (rbObjRespondTo(this.shell, "base")) this.shell.base ||= this as never;
 
     if (isModuleIncluded(new.target, Actions))
       (this as unknown as Host).destinationRoot = config.destinationRoot as string;
@@ -815,7 +880,7 @@ export class Thor {
 
   async help(command: string | null = null, subcommand: unknown = false): Promise<void> {
     const klass = this.constructor as ThorClass;
-    const shell = (this as unknown as Instance).shell;
+    const shell = this.shell;
     if (rtest(command)) {
       if (klass.subcommands().includes(command)) {
         await klass.subcommandClasses()[command].help(shell, true);

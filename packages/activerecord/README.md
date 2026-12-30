@@ -268,8 +268,9 @@ ar db:schema:dump                        # introspect into db/schema.ts
 ar models:dump --out app/models          # one class per table, belongsTo / hasMany from foreign keys
 ```
 
-`ar models:dump` also takes `--only`, `--ignore`, `--strip-prefix` and
-`--strip-suffix`. A table with no primary key is skipped with a comment.
+`ar models:dump` also takes `--only`, `--ignore`, `--strip-prefix`,
+`--strip-suffix` and `--inflections`. A table with no primary key is skipped
+with a comment.
 Against the root quickstart's app it printed (excerpt):
 
 ```ts

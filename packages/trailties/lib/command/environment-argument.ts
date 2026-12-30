@@ -3,7 +3,6 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { defineModule, included } from "@blazetrails/ruby-compat/include";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { requireApplicationBang } from "./actions.js";
-import type { ThorClass } from "@blazetrails/thor";
 import type { Base } from "./base.js";
 
 interface EnvironmentArgumentHost {
@@ -20,7 +19,7 @@ interface EnvironmentArgumentHost {
 export const EnvironmentArgument = defineModule(
   {
     [included](base: typeof Base): void {
-      (base as unknown as ThorClass).classOption("environment", {
+      base.classOption("environment", {
         aliases: "-e",
         type: "string",
         desc: `The environment to run \`${base.commandName()}\` in (e.g. test / development / production).`,

@@ -3,7 +3,6 @@ import { chomp } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import type { ThorClass } from "@blazetrails/thor";
 import { Base } from "../command/base.js";
 import { DevcontainerGenerator } from "../generators/trails/devcontainer/devcontainer-generator.js";
 import { Trails } from "../trails.js";
@@ -13,12 +12,11 @@ export class DevcontainerCommand extends Base {
   private _devcontainerOptions?: Record<string, unknown>;
 
   static {
-    const klass = this as unknown as ThorClass;
-    klass.desc(
+    this.desc(
       "devcontainer",
       "Generate a Dev Container setup based on current application configuration",
     );
-    klass.methodAdded("perform");
+    this.methodAdded("perform");
   }
 
   async perform(..._args: unknown[]): Promise<void> {

@@ -1,4 +1,3 @@
-import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { exit, stderr } from "@blazetrails/ruby-compat/process-adapter";
@@ -11,24 +10,23 @@ export class OpenapiCommand extends Base {
   >;
 
   static {
-    const klass = this as unknown as ThorClass;
-    klass.classOption("output", {
+    this.classOption("output", {
       type: "string",
       aliases: "-o",
       desc: "The document to write or compare against (default: tmp/openapi.json).",
     });
-    klass.classOption("check", {
+    this.classOption("check", {
       type: "boolean",
       default: false,
       desc: "Compare against the written document and exit non-zero on a difference.",
     });
-    klass.classOption("client", {
+    this.classOption("client", {
       type: "boolean",
       default: false,
       desc: "Also write typed fetch helpers to app/javascript/api.generated.ts.",
     });
-    klass.desc("openapi", "Write the OpenAPI document of the application's JSON routes");
-    klass.methodAdded("perform");
+    this.desc("openapi", "Write the OpenAPI document of the application's JSON routes");
+    this.methodAdded("perform");
   }
 
   /** @noRailsEquivalent PERMANENT */

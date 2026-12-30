@@ -5,7 +5,6 @@ import { rbFLoad } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { argv, rbArgv, stdin } from "@blazetrails/ruby-compat/process-adapter";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
-import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { isPresent } from "@blazetrails/activesupport";
 import { environment } from "../command.js";
@@ -34,19 +33,18 @@ export class RunnerCommand extends Base {
   declare expandEnvironmentName: (name: string) => string;
 
   static {
-    const klass = this as unknown as ThorClass;
-    klass.classOption("skip_executor", {
+    this.classOption("skip_executor", {
       type: "boolean",
       aliases: "-w",
       desc: "Don't wrap with Trails Executor",
       default: false,
     });
-    klass.noCommands(() => klass.methodAdded("help"));
-    klass.desc(
+    this.noCommands(() => this.methodAdded("help"));
+    this.desc(
       "runner [<'Some.js(code)'> | <filename.ts> | -]",
       "Run TypeScript code in the context of your application",
     );
-    klass.methodAdded("perform");
+    this.methodAdded("perform");
   }
 
   /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.1.4.1/railties/lib/rails/command/environment_argument.rb:15-25 */

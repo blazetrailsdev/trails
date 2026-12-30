@@ -1,16 +1,14 @@
 import "../constants.generate.generated.js";
 import { rbAryReplace } from "@blazetrails/ruby-compat/array";
 import { rbArgv } from "@blazetrails/ruby-compat/process-adapter";
-import type { ThorClass } from "@blazetrails/thor";
 import { Base } from "../command/base.js";
 import { Generators } from "../generators.js";
 import { root } from "../command.js";
 
 export class GenerateCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
-    klass.noCommands(() => klass.methodAdded("help"));
-    klass.methodAdded("perform");
+    this.noCommands(() => this.methodAdded("help"));
+    this.methodAdded("perform");
   }
 
   async help(): Promise<void> {

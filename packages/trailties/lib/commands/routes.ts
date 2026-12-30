@@ -6,7 +6,6 @@ import {
   type RoutesFormatter,
 } from "@blazetrails/actionpack";
 import { rbArgv } from "@blazetrails/ruby-compat/process-adapter";
-import type { ThorClass } from "@blazetrails/thor";
 import type { Command } from "@blazetrails/thor/command";
 import { invoke } from "../command.js";
 import { Base } from "../command/base.js";
@@ -14,25 +13,24 @@ import { Trails } from "../trails.js";
 
 export class RoutesCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
-    klass.classOption("controller", {
+    this.classOption("controller", {
       aliases: "-c",
       desc: "Filter by a specific controller, e.g. PostsController or Admin::PostsController.",
     });
-    klass.classOption("grep", { aliases: "-g", desc: "Grep routes by a specific pattern." });
-    klass.classOption("expanded", {
+    this.classOption("grep", { aliases: "-g", desc: "Grep routes by a specific pattern." });
+    this.classOption("expanded", {
       type: "boolean",
       aliases: "-E",
       desc: "Print routes expanded vertically with parts explained.",
     });
-    klass.classOption("unused", {
+    this.classOption("unused", {
       type: "boolean",
       aliases: "-u",
       desc: "Print unused routes.",
     });
-    klass.noCommands(() => klass.methodAdded("invokeCommand"));
-    klass.desc("routes", "List all the defined routes");
-    klass.methodAdded("perform");
+    this.noCommands(() => this.methodAdded("invokeCommand"));
+    this.desc("routes", "List all the defined routes");
+    this.methodAdded("perform");
   }
 
   /** @missingRailsArgs invoke — PERMANENT */

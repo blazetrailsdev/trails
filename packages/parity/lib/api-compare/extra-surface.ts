@@ -226,6 +226,11 @@ const AMBIENT_RAILTIE_MIXINS: Record<string, { includes: string[] }> = {
  *     `klass.include ActiveSupport::Callbacks` and `klass.extend ClassMethods`
  *     (testing/setup_and_teardown.rb:21-25), which is how `ActiveSupport::TestCase`
  *     answers `setup` / `teardown` and the callbacks class methods.
+ *   - `Thor::Base.included(base)` runs `base.extend ClassMethods` and includes
+ *     `Invocation` and `Shell` (thor/lib/thor/base.rb:117-122), and
+ *     `Thor::Invocation.included(base)` runs `base.extend ClassMethods`
+ *     (thor/lib/thor/invocation.rb:3-6), which is how `Thor` and `Thor::Group`
+ *     answer `class_option`, `start` and `prepare_for_invocation`.
  */
 /**
  * Mixins every Ruby object answers because Active Support includes them into
@@ -252,6 +257,12 @@ const HOOK_INJECTED_MIXINS: Record<string, { includes: string[] }> = {
       "ActiveSupport::Callbacks",
       "ActiveSupport::Testing::SetupAndTeardown::ClassMethods",
     ],
+  },
+  "Thor::Base": {
+    includes: ["Thor::Base::ClassMethods", "Thor::Invocation", "Thor::Shell"],
+  },
+  "Thor::Invocation": {
+    includes: ["Thor::Invocation::ClassMethods"],
   },
 };
 

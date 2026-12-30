@@ -487,7 +487,8 @@ function gateRegex(name: string): RegExp {
  *  package only it reaches, puts the five paths in ar_scope beside the
  *  downstream suites, and the core shards do not run. A core run includes
  *  them. sql-lanes.test.mjs fails when another activerecord test loads the
- *  web stack.
+ *  web stack. CLI_TESTS does the same for the activerecord test that loads
+ *  activerecord-cli: it is in ar_scope when that suite is.
  *
  *  sqlite_only (scripts/ci/sql-lanes.mjs)
  *  True when every changed package upstream of a SQL-lane suite is
@@ -627,6 +628,8 @@ const TRAILTIES_SUITES = [
   "turbo",
 ]
   .map((p) => `packages/${p}`)
+  .concat("packages/activerecord/test/cases/models-dump.trails.test.ts")
+  .sort()
   .join(" ");
 
 /**

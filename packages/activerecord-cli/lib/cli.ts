@@ -2,12 +2,11 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { include } from "@blazetrails/ruby-compat/include";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { getEnv, isBlank } from "@blazetrails/activesupport";
-import { Thor, type ThorClass } from "@blazetrails/thor";
+import { Thor } from "@blazetrails/thor";
 import { Actions } from "@blazetrails/thor/actions";
-import { HELP_MAPPINGS, type Base as ThorBase, type BaseConfig } from "@blazetrails/thor/base";
+import { HELP_MAPPINGS, type BaseConfig } from "@blazetrails/thor/base";
 import { Error as ThorError } from "@blazetrails/thor/error";
 import { Base as ShellBase } from "@blazetrails/thor/shell";
-import type { Basic } from "@blazetrails/thor/shell/basic";
 import { init, detectPackageManager } from "./init.js";
 import { generateManifest } from "./generate-manifest.js";
 import { generateMigration, migrationTimestamp, parseFields } from "./generate-migration.js";
@@ -41,14 +40,10 @@ const DRIVER_OPTION = {
 
 /** @noRailsEquivalent PERMANENT */
 export class Cli extends Thor {
-  declare options: ThorBase["options"];
   declare destinationRoot: string;
-  declare shell: Basic;
 
   static {
-    const klass = this as unknown as ThorClass;
-
-    klass.map({
+    this.map({
       "generate:manifest": "generateManifest",
       "generate:migration": "generateMigration",
       "generate:model": "generateModel",
@@ -69,24 +64,24 @@ export class Cli extends Thor {
       "db:prepare": "dbPrepare",
       "db:abort_if_pending_migrations": "dbAbortIfPendingMigrations",
     });
-    klass.stopOnUnknownOptionBang("typecheck", "modelsDump", "runner");
+    this.stopOnUnknownOptionBang("typecheck", "modelsDump", "runner");
 
-    klass.desc("new APP_NAME", "Create a new directory and scaffold a standalone AR project");
-    klass.longDesc(
+    this.desc("new APP_NAME", "Create a new directory and scaffold a standalone AR project");
+    this.longDesc(
       `Creates ./<app-name>/, writes package.json, tsconfig.json, .gitignore, and
 runs the same scaffolding as \`ar init\` inside the new directory. Does NOT
 run \`pnpm install\` or \`git init\` — prints the next-step commands instead.`,
       { wrap: false },
     );
-    klass.methodOption("driver", DRIVER_OPTION);
-    klass.methodOption("force", {
+    this.methodOption("driver", DRIVER_OPTION);
+    this.methodOption("force", {
       type: "boolean",
       desc: "Overwrite if the directory already exists.",
     });
-    klass.methodAdded("new");
+    this.methodAdded("new");
 
-    klass.desc("init", "Scaffold config/database.ts, db/, app/models/, and db.ts");
-    klass.longDesc(
+    this.desc("init", "Scaffold config/database.ts, db/, app/models/, and db.ts");
+    this.longDesc(
       `Run in an existing project root to add @blazetrails/activerecord to it — scaffold a standalone
 activerecord project. Writes (or updates) package.json, tsconfig.json, config/database.ts
 (TRAILS_ENV-keyed), db/migrate/, db/seeds.ts, app/models/, .trails/models/index.ts (the
@@ -96,15 +91,15 @@ are merged in (JSONC-aware); conflicting keys are preserved and reported as warn
 Existing scaffold files are skipped by default.`,
       { wrap: false },
     );
-    klass.methodOption("driver", DRIVER_OPTION);
-    klass.methodOption("force", {
+    this.methodOption("driver", DRIVER_OPTION);
+    this.methodOption("force", {
       type: "boolean",
       desc: "Overwrite all existing scaffold files, including tsconfig.json.",
     });
-    klass.methodAdded("init");
+    this.methodAdded("init");
 
-    klass.desc("generate:manifest", "Scan app/models/ and (re)write .trails/models/index.ts");
-    klass.longDesc(
+    this.desc("generate:manifest", "Scan app/models/ and (re)write .trails/models/index.ts");
+    this.longDesc(
       `Scans the models directory for exported classes that (transitively) extend
 \`Base\` and rewrites the registration manifest in stable alphabetical order.
 Idempotent: a second run is a no-op.
@@ -112,15 +107,15 @@ Idempotent: a second run is a no-op.
 The manifest is build output under .trails/ — gitignore it, don't commit it.`,
       { wrap: false },
     );
-    klass.methodOption("root", {
+    this.methodOption("root", {
       type: "string",
       desc: "Directory to scan (default: ./app/models)",
       lazyDefault: "",
     });
-    klass.methodAdded("generateManifest");
+    this.methodAdded("generateManifest");
 
-    klass.desc("generate:migration NAME [field:type ...]", "Emit db/migrate/<ts>_<snake_name>.ts");
-    klass.longDesc(
+    this.desc("generate:migration NAME [field:type ...]", "Emit db/migrate/<ts>_<snake_name>.ts");
+    this.longDesc(
       `Creates db/migrate/<YYYYMMDDHHMMSS>_<snake_name>.ts. The migration class name is the
 CamelCase form of <Name>. Name patterns trigger different templates:
   add_<cols>_to_<table>    → addColumn calls
@@ -129,169 +124,167 @@ CamelCase form of <Name>. Name patterns trigger different templates:
   anything else            → change() body with a TODO comment`,
       { wrap: false },
     );
-    klass.methodOption("force", {
+    this.methodOption("force", {
       type: "boolean",
       desc: "Overwrite if file already exists (default: refuse).",
     });
-    klass.methodOption("dry_run", {
+    this.methodOption("dry_run", {
       type: "boolean",
       desc: "Print the intended path without writing.",
     });
-    klass.methodAdded("generateMigration");
+    this.methodAdded("generateMigration");
 
-    klass.desc(
+    this.desc(
       "generate:model NAME [field:type ...]",
       "Emit app/models/<snake>.ts + a create migration",
     );
-    klass.longDesc(
+    this.longDesc(
       `Creates app/models/<snake_name>.ts (a Base subclass) and
 db/migrate/<YYYYMMDDHHMMSS>_create_<plural_snake>.ts.`,
       { wrap: false },
     );
-    klass.methodOption("force", {
+    this.methodOption("force", {
       type: "boolean",
       desc: "Overwrite if files already exist (default: refuse).",
     });
-    klass.methodOption("dry_run", {
+    this.methodOption("dry_run", {
       type: "boolean",
       desc: "Print the intended paths without writing.",
     });
-    klass.methodAdded("generateModel");
+    this.methodAdded("generateModel");
 
-    klass.desc(
+    this.desc(
       "destroy:migration NAME [field:type ...]",
       "Delete the matching db/migrate/*_<snake_name>.ts",
     );
-    klass.longDesc(
+    this.longDesc(
       `Finds db/migrate/*_<snake_name>.ts and deletes it. Errors if multiple match.
 Refuses when the file differs from the template.`,
       { wrap: false },
     );
-    klass.methodOption("force", { type: "boolean", desc: "Delete even if hand-modified." });
-    klass.methodOption("dry_run", { type: "boolean", desc: "Print without deleting." });
-    klass.methodAdded("destroyMigration");
+    this.methodOption("force", { type: "boolean", desc: "Delete even if hand-modified." });
+    this.methodOption("dry_run", { type: "boolean", desc: "Print without deleting." });
+    this.methodAdded("destroyMigration");
 
-    klass.desc(
+    this.desc(
       "destroy:model NAME [field:type ...]",
       "Delete app/models/<snake>.ts + its create migration",
     );
-    klass.longDesc(
+    this.longDesc(
       `Deletes app/models/<snake_name>.ts and the matching create migration, then
 re-runs generate:manifest. Refuses when a file differs from the template.`,
       { wrap: false },
     );
-    klass.methodOption("force", { type: "boolean", desc: "Delete even if hand-modified." });
-    klass.methodOption("dry_run", { type: "boolean", desc: "Print without deleting." });
-    klass.methodAdded("destroyModel");
+    this.methodOption("force", { type: "boolean", desc: "Delete even if hand-modified." });
+    this.methodOption("dry_run", { type: "boolean", desc: "Print without deleting." });
+    this.methodAdded("destroyModel");
 
-    klass.desc("typecheck [ARGS...]", "Type-check your models via trails-tsc");
-    klass.methodAdded("typecheck");
+    this.desc("typecheck [ARGS...]", "Type-check your models via trails-tsc");
+    this.methodAdded("typecheck");
 
-    klass.desc(
+    this.desc(
       "models:dump [ARGS...]",
       "Dump models from db/schema.ts (run ar db:schema:dump first)",
     );
-    klass.methodAdded("modelsDump");
+    this.methodAdded("modelsDump");
 
-    klass.desc("db:create", "Create the database for the current TRAILS_ENV");
-    klass.longDesc(
+    this.desc("db:create", "Create the database for the current TRAILS_ENV");
+    this.longDesc(
       `Loads config/database.ts, resolves the active environment (TRAILS_ENV →
 NODE_ENV → "development"), and creates each configured database.
 Pass --all to create databases for all environments, not just the current one.`,
       { wrap: false },
     );
-    klass.methodAdded("dbCreate");
+    this.methodAdded("dbCreate");
 
-    klass.desc("db:drop", "Drop the database for the current TRAILS_ENV");
-    klass.longDesc(
+    this.desc("db:drop", "Drop the database for the current TRAILS_ENV");
+    this.longDesc(
       `Loads config/database.ts, resolves the active environment (TRAILS_ENV →
 NODE_ENV → "development"), and drops each configured database.
 Production environments are protected unless DISABLE_DATABASE_ENVIRONMENT_CHECK is set.
 Pass --all to drop databases for all environments, not just the current one.`,
       { wrap: false },
     );
-    klass.methodAdded("dbDrop");
+    this.methodAdded("dbDrop");
 
-    klass.desc("db:migrate", "Run pending migrations");
-    klass.longDesc("Pass --version <v> to migrate to a specific version.");
-    klass.methodAdded("dbMigrate");
+    this.desc("db:migrate", "Run pending migrations");
+    this.longDesc("Pass --version <v> to migrate to a specific version.");
+    this.methodAdded("dbMigrate");
 
-    klass.desc("db:migrate:status", "Show up/down status for each migration");
-    klass.longDesc("Pass --all to show status for all configured databases.");
-    klass.methodAdded("dbMigrateStatus");
+    this.desc("db:migrate:status", "Show up/down status for each migration");
+    this.longDesc("Pass --all to show status for all configured databases.");
+    this.methodAdded("dbMigrateStatus");
 
-    klass.desc("db:version", "Print the current schema version");
-    klass.longDesc(
+    this.desc("db:version", "Print the current schema version");
+    this.longDesc(
       `Connects to the database for the current TRAILS_ENV and prints the highest
 applied migration version. Prints "Current version: 0" when no migrations have
 been run or the schema_migrations table does not yet exist.
 Pass --all for all configured databases, or --env <name> to override TRAILS_ENV.`,
       { wrap: false },
     );
-    klass.methodAdded("dbVersion");
+    this.methodAdded("dbVersion");
 
-    klass.desc("db:rollback", "Roll back the last migration");
-    klass.longDesc("Pass --step <n> to roll back N migrations (default: 1).");
-    klass.methodAdded("dbRollback");
+    this.desc("db:rollback", "Roll back the last migration");
+    this.longDesc("Pass --step <n> to roll back N migrations (default: 1).");
+    this.methodAdded("dbRollback");
 
-    klass.desc("db:schema:dump", "Dump the current database schema to db/schema.ts");
-    klass.methodAdded("dbSchemaDump");
+    this.desc("db:schema:dump", "Dump the current database schema to db/schema.ts");
+    this.methodAdded("dbSchemaDump");
 
-    klass.desc("db:schema:load", "Load db/schema.ts into the database");
-    klass.methodAdded("dbSchemaLoad");
+    this.desc("db:schema:load", "Load db/schema.ts into the database");
+    this.methodAdded("dbSchemaLoad");
 
-    klass.desc("db:seed", "Load db/seeds.ts");
-    klass.longDesc("Load db/seeds.ts (no-op if file is absent).");
-    klass.methodAdded("dbSeed");
+    this.desc("db:seed", "Load db/seeds.ts");
+    this.longDesc("Load db/seeds.ts (no-op if file is absent).");
+    this.methodAdded("dbSeed");
 
-    klass.desc("db:setup", "Create, load schema, and seed");
-    klass.longDesc(
-      "Equivalent to db:create + db:schema:load + db:seed for the current TRAILS_ENV.",
-    );
-    klass.methodAdded("dbSetup");
+    this.desc("db:setup", "Create, load schema, and seed");
+    this.longDesc("Equivalent to db:create + db:schema:load + db:seed for the current TRAILS_ENV.");
+    this.methodAdded("dbSetup");
 
-    klass.desc("db:reset", "Drop, then db:setup");
-    klass.longDesc(
+    this.desc("db:reset", "Drop, then db:setup");
+    this.longDesc(
       "Equivalent to db:drop + db:setup. Protected environments are checked before drop.",
     );
-    klass.methodAdded("dbReset");
+    this.methodAdded("dbReset");
 
-    klass.desc("db:prepare", "Idempotent setup (create if missing, migrate, seed)");
-    klass.longDesc(
+    this.desc("db:prepare", "Idempotent setup (create if missing, migrate, seed)");
+    this.longDesc(
       `Creates the database if it does not exist, runs pending migrations, and seeds
 if the database was freshly created. Safe to run on an already-setup database.`,
       { wrap: false },
     );
-    klass.methodAdded("dbPrepare");
+    this.methodAdded("dbPrepare");
 
-    klass.desc("db:abort_if_pending_migrations", "Exit non-zero if there are pending migrations");
-    klass.longDesc(
+    this.desc("db:abort_if_pending_migrations", "Exit non-zero if there are pending migrations");
+    this.longDesc(
       `Loads config/database.ts and the migration registry, then checks whether any
 migrations have not yet been applied. If pending migrations exist, prints the
 count and version list to stderr and exits 1. Exits 0 when all migrations are
 up to date. Suitable for use as a pre-deploy health check.`,
       { wrap: false },
     );
-    klass.methodAdded("dbAbortIfPendingMigrations");
+    this.methodAdded("dbAbortIfPendingMigrations");
 
-    klass.desc("console", "Launch a REPL with Base + models pre-loaded");
-    klass.longDesc(
+    this.desc("console", "Launch a REPL with Base + models pre-loaded");
+    this.longDesc(
       `REPL with Base + app/models pre-loaded. Prompt: "trails> ".
 Pass --env <name> to override TRAILS_ENV for this session.`,
       { wrap: false },
     );
-    klass.methodAdded("console");
+    this.methodAdded("console");
 
-    klass.desc(
+    this.desc(
       "runner SCRIPT [ARGS...]",
       "Run a script with models registered + connection established",
     );
-    klass.longDesc(
+    this.longDesc(
       `.trails/models/index.ts is imported (side-effect: models registered for AR queries).
 Remaining args: __ARGV__. Pass --env <name> to override TRAILS_ENV for this invocation.`,
       { wrap: false },
     );
-    klass.methodAdded("runner");
+    this.methodAdded("runner");
   }
 
   static isExitOnFailure(): boolean {
@@ -307,7 +300,7 @@ Remaining args: __ARGV__. Pass --env <name> to override TRAILS_ENV for this invo
       [command, args] = ["help", [command]];
     }
 
-    return (this as unknown as ThorClass).dispatch(command, [...args], null, config);
+    return this.dispatch(command, [...args], null, config);
   }
 
   async help(command: string | null = null, subcommand: unknown = false): Promise<void> {

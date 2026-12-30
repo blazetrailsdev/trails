@@ -1,5 +1,12 @@
 import { Base, type ForeignKeyDefinition } from "@blazetrails/activerecord";
-import { classify, pluralize, singularize, tableize, underscore } from "@blazetrails/activesupport";
+import {
+  camelize,
+  classify,
+  pluralize,
+  singularize,
+  tableize,
+  underscore,
+} from "@blazetrails/activesupport";
 
 export interface IntrospectedTable {
   name: string;
@@ -13,7 +20,6 @@ export interface GenerateModelsOptions {
   stripPrefix?: string;
   stripSuffix?: string;
   noHeader?: boolean;
-  now?: Temporal.Instant;
 }
 
 interface PendingAssoc {
@@ -69,7 +75,6 @@ export function generateModels(
   opts: GenerateModelsOptions = {},
 ): string {
   const { stripPrefix, stripSuffix, noHeader, sourceHint } = opts;
-  const now = opts.now ?? Temporal.Now.instant();
 
   const builtinIgnore = new Set([
     `${Base.tableNamePrefix}${Base.schemaMigrationsTableName}${Base.tableNameSuffix}`,
@@ -77,17 +82,18 @@ export function generateModels(
   ]);
   const hasNoPk = (pk: string | string[] | null): boolean =>
     pk === null || (Array.isArray(pk) && pk.length === 0);
-  const skipped: Array<{ name: string; reason: string }> = [];
+  const skipped: Array<IntrospectedTable & { reason: string }> = [];
   const kept: IntrospectedTable[] = [];
   for (const t of tables) {
     if (builtinIgnore.has(t.name)) continue;
     if (hasNoPk(t.primaryKey)) {
-      skipped.push({ name: t.name, reason: "no primary key (likely a view)" });
+      skipped.push({ ...t, reason: "no primary key (likely a view)" });
       continue;
     }
     kept.push(t);
   }
 
+  const skippedNames = new Set(skipped.map((s) => s.name));
   kept.sort((a, b) => a.name.localeCompare(b.name));
 
   const strip = (name: string): string => {
@@ -119,12 +125,21 @@ export function generateModels(
     });
   }
 
-  interface PendingHasMany {
-    toTable: string;
-    name: string;
+  const belongsTos: Array<{
+    fromCls: PlannedClass;
+    toCls: PlannedClass;
+    column: string;
+    belongsToName: string;
     opts: Record<string, string>;
+  }> = [];
+  const withoutAssociation: Array<{ fromTable: string; fk: ForeignKeyDefinition; reason: string }> =
+    [];
+
+  for (const t of skipped) {
+    for (const fk of t.foreignKeys) {
+      withoutAssociation.push({ fromTable: t.name, fk, reason: `${t.name} is skipped` });
+    }
   }
-  const hasManyByTable = new Map<string, PendingHasMany[]>();
 
   for (const t of kept) {
     const fromCls = classes.get(t.name);
@@ -139,67 +154,75 @@ export function generateModels(
         fromCls.leadingComments.push(
           `// TODO composite FK ${fk.name}: ${colStr} -> ${fk.toTable}.${pkStr}`,
         );
+        withoutAssociation.push({ fromTable: t.name, fk, reason: "composite foreign key" });
         continue;
       }
       const toCls = classes.get(toTableUnqual);
-      if (!toCls) continue;
+      if (!toCls) {
+        withoutAssociation.push({
+          fromTable: t.name,
+          fk,
+          reason: skippedNames.has(toTableUnqual)
+            ? `${toTableUnqual} is skipped`
+            : `${toTableUnqual} is not one of the dumped tables`,
+        });
+        continue;
+      }
 
-      const belongsToBase =
+      const belongsToBase = camelize(
         fk.column.endsWith("_id") && fk.column !== "_id"
           ? fk.column.slice(0, -3)
-          : underscore(singularize(toTableUnqual));
+          : underscore(singularize(toTableUnqual)),
+        false,
+      );
 
       let belongsToName = belongsToBase;
       if (fromCls.associations.some((a) => a.kind === "belongsTo" && a.name === belongsToName)) {
-        belongsToName = underscore(fk.column);
+        belongsToName = camelize(underscore(fk.column), false);
         let suffix = 2;
         while (
           fromCls.associations.some((a) => a.kind === "belongsTo" && a.name === belongsToName)
         ) {
-          belongsToName = `${underscore(fk.column)}_${suffix}`;
+          belongsToName = camelize(`${underscore(fk.column)}_${suffix}`, false);
           suffix += 1;
         }
       }
 
       const expectedForeignKey = `${underscore(belongsToName)}_id`;
-      const conventionalClassName = classify(belongsToName);
+      const conventionalClassName = camelize(belongsToName);
       const belongsToOpts: Record<string, string> = {};
       if (fk.column !== expectedForeignKey) belongsToOpts.foreignKey = fk.column;
       if (toCls.name !== conventionalClassName) belongsToOpts.className = toCls.name;
-
-      fromCls.associations.push({ kind: "belongsTo", name: belongsToName, opts: belongsToOpts });
-
-      const hasManyBaseName = pluralize(underscore(fromCls.name));
-
-      const existingHms = hasManyByTable.get(toTableUnqual) ?? [];
-      let hasManyName = hasManyBaseName;
-      if (existingHms.some((h) => h.name === hasManyName)) {
-        const rolePrefix = `${underscore(belongsToName)}_`;
-        hasManyName = `${rolePrefix}${hasManyBaseName}`;
-        let suffix = 2;
-        while (existingHms.some((h) => h.name === hasManyName)) {
-          hasManyName = `${rolePrefix}${hasManyBaseName}_${suffix}`;
-          suffix += 1;
-        }
+      const [targetKey, ...restOfKey] = [toCls.primaryKey].flat();
+      if (restOfKey.length > 0 || fk.primaryKey !== targetKey) {
+        belongsToOpts.primaryKey = String(fk.primaryKey);
       }
 
-      const hmConventionalClassName = classify(singularize(hasManyName));
-      const hmConventionalForeignKey = `${underscore(toCls.name)}_id`;
-      const hmOpts: Record<string, string> = {};
-      if (fk.column !== hmConventionalForeignKey) hmOpts.foreignKey = fk.column;
-      if (fromCls.name !== hmConventionalClassName) hmOpts.className = fromCls.name;
-
-      existingHms.push({ toTable: toTableUnqual, name: hasManyName, opts: hmOpts });
-      hasManyByTable.set(toTableUnqual, existingHms);
+      fromCls.associations.push({ kind: "belongsTo", name: belongsToName, opts: belongsToOpts });
+      belongsTos.push({ fromCls, toCls, column: fk.column, belongsToName, opts: belongsToOpts });
     }
   }
 
-  for (const [tableName, hms] of hasManyByTable) {
-    const cls = classes.get(tableName);
-    if (!cls) continue;
-    for (const hm of hms) {
-      cls.associations.push({ kind: "hasMany", name: hm.name, opts: hm.opts });
+  for (const { fromCls, toCls, column, belongsToName, opts } of belongsTos) {
+    const hasManyBaseName = pluralize(underscore(fromCls.name));
+    const roleName = `${underscore(belongsToName)}_${hasManyBaseName}`;
+
+    let hasManyName = camelize(hasManyBaseName, false);
+    if (toCls.associations.some((a) => a.name === hasManyName)) {
+      hasManyName = camelize(roleName, false);
+      let suffix = 2;
+      while (toCls.associations.some((a) => a.name === hasManyName)) {
+        hasManyName = camelize(`${roleName}_${suffix}`, false);
+        suffix += 1;
+      }
     }
+
+    const hmOpts: Record<string, string> = {};
+    if (column !== `${underscore(toCls.name)}_id`) hmOpts.foreignKey = column;
+    if (fromCls.name !== camelize(singularize(hasManyName))) hmOpts.className = fromCls.name;
+    if (opts.primaryKey !== undefined) hmOpts.primaryKey = opts.primaryKey;
+
+    toCls.associations.push({ kind: "hasMany", name: hasManyName, opts: hmOpts });
   }
 
   const out: string[] = [];
@@ -207,30 +230,26 @@ export function generateModels(
   if (!noHeader) {
     const fromClause = sourceHint ? ` from ${sourceHint}` : "";
     out.push(
-      `// GENERATED by trails-models-dump${fromClause} on ${now.toString({ smallestUnit: "millisecond", roundingMode: "trunc" })}.`,
+      `// GENERATED by trails-models-dump${fromClause}.`,
       "// Do not edit by hand — re-run trails-models-dump to regenerate.",
     );
     const total = kept.length;
-    const fkCount = kept.reduce((n, t) => n + t.foreignKeys.length, 0);
-    const assocCount =
-      2 *
-      kept.reduce(
-        (n, t) =>
-          n +
-          t.foreignKeys.filter(
-            (fk) =>
-              !Array.isArray(fk.column) &&
-              !fk.column.includes(",") &&
-              classes.has(unqualify(fk.toTable)),
-          ).length,
-        0,
-      );
+    const fkCount = [...kept, ...skipped].reduce((n, t) => n + t.foreignKeys.length, 0);
+    const usedFkCount = fkCount - withoutAssociation.length;
+    const assocCount = [...classes.values()].reduce((n, c) => n + c.associations.length, 0);
+    const fkClause = usedFkCount === fkCount ? `${fkCount}` : `${usedFkCount} of ${fkCount}`;
     out.push(`//`);
     out.push(
-      `// ${total} model${total === 1 ? "" : "s"}, ${assocCount} association${assocCount === 1 ? "" : "s"} from ${fkCount} foreign key${fkCount === 1 ? "" : "s"}.`,
+      `// ${total} model${total === 1 ? "" : "s"}, ${assocCount} association${assocCount === 1 ? "" : "s"} from ${fkClause} foreign key${fkCount === 1 ? "" : "s"}.`,
     );
     for (const s of skipped) {
       out.push(`// SKIPPED ${s.name}: ${s.reason}`);
+    }
+    withoutAssociation.sort((a, b) =>
+      `${a.fromTable}.${a.fk.column}`.localeCompare(`${b.fromTable}.${b.fk.column}`),
+    );
+    for (const { fromTable, fk, reason } of withoutAssociation) {
+      out.push(`// NO ASSOCIATION ${fromTable}.${fk.column} -> ${fk.toTable}: ${reason}`);
     }
     out.push("");
   }

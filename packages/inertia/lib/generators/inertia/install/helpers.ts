@@ -65,7 +65,10 @@ export async function updatePackageJson(
   File.write(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`);
 }
 
-export async function ask(this: HelpersHost, ...args: unknown[]): Promise<unknown> {
+export async function ask(
+  this: HelpersHost,
+  ...args: Parameters<Shell["ask"]>
+): ReturnType<Shell["ask"]> {
   if (!this.options.interactive) {
     this.sayError("Specify all options when running the generator non-interactively.", ":red");
     exit(1);
@@ -74,10 +77,13 @@ export async function ask(this: HelpersHost, ...args: unknown[]): Promise<unknow
   return rbCallSuper(this, ask, ...args);
 }
 
-export async function isYes(this: HelpersHost, ...args: unknown[]): Promise<unknown> {
+export async function isYes(
+  this: HelpersHost,
+  ...args: Parameters<Shell["isYes"]>
+): ReturnType<Shell["isYes"]> {
   if (!this.options.interactive) return false;
 
-  return rbCallSuper(this, isYes, ...args);
+  return rbCallSuper(this, isYes, ...args) as ReturnType<Shell["isYes"]>;
 }
 
 export const Helpers = defineModule({

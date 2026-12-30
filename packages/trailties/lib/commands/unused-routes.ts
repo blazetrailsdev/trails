@@ -18,7 +18,6 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { publicInstanceMethods } from "@blazetrails/ruby-compat/include";
 import { glob } from "@blazetrails/activesupport/glob";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
-import type { ThorClass } from "@blazetrails/thor";
 import { Base } from "../command/base.js";
 import { Trails } from "../trails.js";
 
@@ -92,14 +91,13 @@ export class RouteInfo {
 
 export class UnusedRoutesCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
     this.hideCommandBang();
-    klass.classOption("controller", {
+    this.classOption("controller", {
       aliases: "-c",
       desc: "Filter by a specific controller, e.g. PostsController or Admin::PostsController.",
     });
-    klass.classOption("grep", { aliases: "-g", desc: "Grep routes by a specific pattern." });
-    klass.methodAdded("perform");
+    this.classOption("grep", { aliases: "-g", desc: "Grep routes by a specific pattern." });
+    this.methodAdded("perform");
   }
 
   /** @internal */

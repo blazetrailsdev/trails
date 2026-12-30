@@ -1,15 +1,13 @@
 import "../constants.new.generated.js";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
-import type { ThorClass } from "@blazetrails/thor";
 import { invoke } from "../command.js";
 import { Base } from "../command/base.js";
 
 export class NewCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
     this.bin = "trails";
-    klass.noCommands(() => klass.methodAdded("help"));
-    klass.methodAdded("perform");
+    this.noCommands(() => this.methodAdded("help"));
+    this.methodAdded("perform");
   }
 
   async help(..._rest: unknown[]): Promise<void> {

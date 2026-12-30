@@ -12,7 +12,6 @@ import { env, rbArgv, stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import { APP_PATH } from "./app-path.js";
-import type { ThorClass } from "@blazetrails/thor";
 import type { Base } from "./command/base.js";
 import { Behavior, type ClassMethods } from "./command/behavior.js";
 
@@ -87,7 +86,7 @@ export async function invoke(
     const name = commandName.replaceAll("_", "-");
 
     await withArgv(args, async () => {
-      if (command && Object.hasOwn((command as unknown as ThorClass).allCommands(), name)) {
+      if (command && Object.hasOwn(command.allCommands(), name)) {
         await command.perform(name, args, config);
       } else {
         await invokeRake(fullNamespace, args, config);

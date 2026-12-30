@@ -1,17 +1,15 @@
 import "../../../../constants.db-system-change-change-command.generated.js";
-import type { ThorClass } from "@blazetrails/thor";
 import { Base } from "../../../../command/base.js";
 import { ChangeGenerator } from "../../../../generators/trails/db/system/change/change-generator.js";
 
 export class ChangeCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
-    klass.classOption("to", { desc: "The database system to switch to." });
-    klass.desc(
+    this.classOption("to", { desc: "The database system to switch to." });
+    this.desc(
       "change",
       "Change `config/database.yml` and your database gem to the target database",
     );
-    klass.methodAdded("perform");
+    this.methodAdded("perform");
   }
 
   /** @internal */
@@ -24,6 +22,6 @@ export class ChangeCommand extends Base {
   }
 
   async perform(..._args: unknown[]): Promise<void> {
-    await (ChangeGenerator as unknown as ThorClass).start(this._argv);
+    await ChangeGenerator.start(this._argv);
   }
 }

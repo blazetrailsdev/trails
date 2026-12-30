@@ -2,7 +2,6 @@ import "../constants.test.generated.js";
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
-import type { ThorClass } from "@blazetrails/thor";
 import { Base } from "../command/base.js";
 import { UnrecognizedCommandError, root } from "../command.js";
 import { RakeCommand } from "./rake.js";
@@ -11,39 +10,38 @@ import { Runner } from "../test-unit/runner.js";
 
 export class TestCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
-    klass.noCommands(() => klass.methodAdded("help"));
+    this.noCommands(() => this.methodAdded("help"));
 
-    klass.desc("test [PATHS...]", "Run tests except system tests");
-    klass.methodAdded("perform");
+    this.desc("test [PATHS...]", "Run tests except system tests");
+    this.methodAdded("perform");
 
-    klass.desc("models", "Run tests in test/models");
-    klass.methodAdded("models");
-    klass.desc("helpers", "Run tests in test/helpers");
-    klass.methodAdded("helpers");
-    klass.desc("channels", "Run tests in test/channels");
-    klass.methodAdded("channels");
-    klass.desc("controllers", "Run tests in test/controllers");
-    klass.methodAdded("controllers");
-    klass.desc("mailers", "Run tests in test/mailers");
-    klass.methodAdded("mailers");
-    klass.desc("integration", "Run tests in test/integration");
-    klass.methodAdded("integration");
-    klass.desc("jobs", "Run tests in test/jobs");
-    klass.methodAdded("jobs");
-    klass.desc("mailboxes", "Run tests in test/mailboxes");
-    klass.methodAdded("mailboxes");
+    this.desc("models", "Run tests in test/models");
+    this.methodAdded("models");
+    this.desc("helpers", "Run tests in test/helpers");
+    this.methodAdded("helpers");
+    this.desc("channels", "Run tests in test/channels");
+    this.methodAdded("channels");
+    this.desc("controllers", "Run tests in test/controllers");
+    this.methodAdded("controllers");
+    this.desc("mailers", "Run tests in test/mailers");
+    this.methodAdded("mailers");
+    this.desc("integration", "Run tests in test/integration");
+    this.methodAdded("integration");
+    this.desc("jobs", "Run tests in test/jobs");
+    this.methodAdded("jobs");
+    this.desc("mailboxes", "Run tests in test/mailboxes");
+    this.methodAdded("mailboxes");
 
-    klass.desc("all", "Run all tests, including system tests");
-    klass.methodAdded("all");
-    klass.desc("functionals", "Run tests in test/controllers, test/mailers, and test/functional");
-    klass.methodAdded("functionals");
-    klass.desc("units", "Run tests in test/models, test/helpers, and test/unit");
-    klass.methodAdded("units");
-    klass.desc("system", "Run system tests only");
-    klass.methodAdded("system");
-    klass.desc("generators", "Run tests in test/lib/generators");
-    klass.methodAdded("generators");
+    this.desc("all", "Run all tests, including system tests");
+    this.methodAdded("all");
+    this.desc("functionals", "Run tests in test/controllers, test/mailers, and test/functional");
+    this.methodAdded("functionals");
+    this.desc("units", "Run tests in test/models, test/helpers, and test/unit");
+    this.methodAdded("units");
+    this.desc("system", "Run system tests only");
+    this.methodAdded("system");
+    this.desc("generators", "Run tests in test/lib/generators");
+    this.methodAdded("generators");
   }
 
   static executable(...args: [string?]): string {

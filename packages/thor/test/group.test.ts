@@ -237,7 +237,6 @@ describe("Thor::Group", () => {
     it("can handle boolean options followed by arguments", async () => {
       const klass = class extends Group {
         declare name: string;
-        declare options: Record<string, unknown>;
 
         static {
           const klass = this as unknown as Klass;
@@ -262,7 +261,6 @@ describe("Thor::Group", () => {
       const klass = class extends Group {
         declare name: string;
         declare args: string[];
-        declare options: Record<string, unknown>;
 
         static {
           const klass = this as unknown as Klass;
