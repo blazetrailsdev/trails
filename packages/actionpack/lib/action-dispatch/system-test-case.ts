@@ -185,4 +185,25 @@ export class SystemTestCase extends TestCase {
 
 include(SystemTestCase, SetupAndTeardown);
 include(SystemTestCase, ScreenshotHelper);
+Object.setPrototypeOf(
+  SystemTestCase.prototype,
+  new Proxy(Object.create(Object.getPrototypeOf(SystemTestCase.prototype) as object) as object, {
+    get(target, prop, receiver: SystemTestCase) {
+      if (
+        typeof prop === "symbol" ||
+        Reflect.has(target, prop) ||
+        prop.startsWith("_") ||
+        !Object.hasOwn(receiver, "_urlHelpers") ||
+        !receiver["urlHelpers"]() ||
+        !receiver.respondToMissing(prop)
+      ) {
+        return Reflect.get(target, prop, receiver);
+      }
+      if (typeof Reflect.get(receiver["urlHelpers"]()!, prop) === "function") {
+        return (...args: unknown[]) => receiver.methodMissing(prop, ...args);
+      }
+      return receiver.methodMissing(prop);
+    },
+  }),
+);
 runLoadHooks("action_dispatch_system_test_case", SystemTestCase);

@@ -72,6 +72,7 @@ export { assertTemplate, TemplateAssertions } from "./template-assertions.js";
 export { LogSubscriber } from "./log-subscriber.js";
 export { StructuredEventSubscriber } from "./structured-event-subscriber.js";
 export { type HelpersPathControllerClass } from "./trailties/helpers.js";
+import { onLoad } from "@blazetrails/activesupport";
 import * as RailtiesHelpers from "./trailties/helpers.js";
 import { ActionController } from "../namespaces.js";
 export const Trailties = { Helpers: RailtiesHelpers };
@@ -79,3 +80,12 @@ export { helperAttr, helpersPath, setHelpersPath, modulesForHelpers } from "./me
 export { ParameterEncoding } from "./metal/parameter-encoding.js";
 export { DataStreaming } from "./metal/data-streaming.js";
 ActionController.Trailties = Trailties;
+
+export let TestCase: typeof ActionController.TestCase;
+export type TestCase = InstanceType<typeof ActionController.TestCase>;
+export let TestRequest: typeof ActionController.TestRequest;
+export type TestRequest = InstanceType<typeof ActionController.TestRequest>;
+onLoad("action_controller_test_case", () => {
+  TestCase = ActionController.TestCase;
+  TestRequest = ActionController.TestRequest;
+});

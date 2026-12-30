@@ -4,6 +4,9 @@ import { TestCase } from "@blazetrails/activesupport/test-case";
 import { include, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
+import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { RouteSet } from "../../lib/action-dispatch/routing/route-set.js";
+import { ActionDispatch } from "../../lib/namespaces.js";
 import { requirePlaywright } from "../../lib/action-dispatch/system-testing/driver.js";
 import { SystemTestCase } from "../../lib/action-dispatch/system-test-case.js";
 import { Server, vite } from "../../lib/action-dispatch/system-testing/server.js";
@@ -59,7 +62,7 @@ describe("SystemTestCase", () => {
         return "a post";
       },
     };
-    const superclass = Object.getPrototypeOf(SystemTestCase) as typeof TestCase;
+    const proto = Object.getPrototypeOf(SystemTestCase.prototype) as object;
     Object.setPrototypeOf(SystemTestCase.prototype, FixturesTest.prototype);
     include(FixturesTest, Fixtures);
     try {
@@ -70,7 +73,47 @@ describe("SystemTestCase", () => {
       expect(seen).toEqual([["one"]]);
       expect(() => test.methodMissing("nope")).toThrow(NoMethodError);
     } finally {
-      Object.setPrototypeOf(SystemTestCase.prototype, superclass.prototype);
+      Object.setPrototypeOf(SystemTestCase.prototype, proto);
+    }
+  });
+
+  it("answers a route helper of the test app by name (system_test_case.rb:191-201)", () => {
+    class PostsTest extends SystemTestCase {
+      declare postsPath: () => string;
+      declare editPostUrl: (post: unknown) => string;
+      declare nopePath?: () => string;
+      testPosts(): void {}
+    }
+    const routes = new RouteSet();
+    routes.draw(function () {
+      this.resources("posts");
+    });
+    const { testApp } = ActionDispatch;
+    ActionDispatch.testApp = { routes: () => routes };
+    try {
+      const test = new PostsTest("testPosts");
+      expect(test.postsPath()).toBe("/posts");
+      expect(test.editPostUrl(1)).toBe(new URL("/posts/1/edit", vite.url).href);
+      expect(rbObjRespondTo(test, "postsPath")).toBe(true);
+      expect(test.nopePath).toBeUndefined();
+      expect(PostsTest.prototype.postsPath).toBeUndefined();
+      expect(test).toBeInstanceOf(TestCase);
+    } finally {
+      ActionDispatch.testApp = testApp;
+    }
+  });
+
+  it("answers no name while there is no test app", () => {
+    const { testApp } = ActionDispatch;
+    ActionDispatch.testApp = null;
+    try {
+      const test = new (class extends SystemTestCase {
+        declare postsPath?: () => string;
+        testPosts(): void {}
+      })("testPosts");
+      expect(test.postsPath).toBeUndefined();
+    } finally {
+      ActionDispatch.testApp = testApp;
     }
   });
 

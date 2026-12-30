@@ -334,3 +334,6 @@ mechanism"; its cross-table rules and
   answers `respond_to?` for the session's names but has no trap.
   `IntegrationTest` splices the Proxy into its own prototype chain above the
   `Runner` link.
+- `action_dispatch/system_test_case.rb`: `SystemTestCase` splices the Proxy above
+  its own prototype. It answers a name `url_helpers` responds to, on a
+  constructed test only, so a read off the prototype builds no `url_helpers`.

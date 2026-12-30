@@ -114,15 +114,18 @@ export function sendData(
 export function redirectTo(
   this: InstrumentationHost,
   ...args: Parameters<typeof flashRedirectTo>
-): Promise<number> {
+): number | Promise<number> {
   return Notifications.instrument(
     "redirect_to.action_controller",
     { request: this.request },
-    async (payload) => {
-      const result = await (rbCallSuper(this, redirectTo, ...args) as Promise<number>);
-      payload.status = this.response.status;
-      payload.location = this.response.filteredLocation();
-      return result;
+    (payload) => {
+      const result = rbCallSuper(this, redirectTo, ...args) as number | Promise<number>;
+      const finish = (result: number): number => {
+        payload.status = this.response.status;
+        payload.location = this.response.filteredLocation();
+        return result;
+      };
+      return result instanceof Promise ? result.then(finish) : finish(result);
     },
   );
 }

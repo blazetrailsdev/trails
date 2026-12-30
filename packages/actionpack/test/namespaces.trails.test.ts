@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rbModName } from "@blazetrails/ruby-compat/object";
-import { ActionDispatch } from "../lib/namespaces.js";
+import { ActionController, ActionDispatch } from "../lib/namespaces.js";
+import * as ActionPack from "../lib/index.js";
 import "../lib/testing.js";
 
 describe("ActionDispatch autoload_under testing", () => {
@@ -9,6 +10,19 @@ describe("ActionDispatch autoload_under testing", () => {
       await ActionDispatch.loadPath[await ActionDispatch._autoloads![name]()]();
       expect(rbModName(ActionDispatch[name])).toBe(`ActionDispatch::${name}`);
     }
+  });
+});
+
+describe("ActionController autoload_at action_controller/test_case", () => {
+  it("is resolved by the testing entry, so a class can extend ActionController.TestCase", () => {
+    class PostsControllerTest extends ActionPack.ActionController.TestCase {}
+    expect(ActionPack.ActionController.TestCase).toBe(ActionController.TestCase);
+    expect(rbModName(ActionController.TestCase)).toBe("ActionController::TestCase");
+    expect(new PostsControllerTest("x")).toBeInstanceOf(ActionController.TestCase);
+    expect(ActionPack.ActionController.TestRequest).toBe(ActionController.TestRequest);
+    expect(rbModName(ActionPack.ActionController.TestRequest)).toBe(
+      "ActionController::TestRequest",
+    );
   });
 });
 
