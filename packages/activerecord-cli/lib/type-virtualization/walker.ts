@@ -1722,7 +1722,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     return types.includes("number") ? "number" : numeric(types[0] ?? types[1]);
   };
   const sum = ([left = "unknown", right = "unknown"]: (string | undefined)[]): string =>
-    `([${left}, ${right}] extends infer __P ? unknown extends (__P & unknown[])[number] ? string | number | bigint : __P extends [string, unknown] | [unknown, string] ? string : __P extends [number, number] ? number : __P extends [bigint, bigint] ? bigint : string | number | bigint : never)`;
+    `([${left}, ${right}] extends [infer __A, infer __B] ? true extends (unknown extends __A ? false : [__A] extends [string] ? true : false) | (unknown extends __B ? false : [__B] extends [string] ? true : false) ? string : unknown extends __A | __B ? string | number | bigint : [__A, __B] extends [number, number] ? number : [__A, __B] extends [bigint, bigint] ? bigint : string | number | bigint : never)`;
   const numeric = (type = "unknown"): string =>
     type === "number"
       ? type

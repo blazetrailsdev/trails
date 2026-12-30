@@ -831,7 +831,7 @@ describe("collectBaseDescendants", () => {
     const numeric = (type: string) =>
       `(NonNullable<${type}> extends infer __T ? __T extends number ? number : __T extends bigint ? bigint : number | bigint : never)`;
     const sum = (left: string, right: string) =>
-      `([${left}, ${right}] extends infer __P ? unknown extends (__P & unknown[])[number] ? string | number | bigint : __P extends [string, unknown] | [unknown, string] ? string : __P extends [number, number] ? number : __P extends [bigint, bigint] ? bigint : string | number | bigint : never)`;
+      `([${left}, ${right}] extends [infer __A, infer __B] ? true extends (unknown extends __A ? false : [__A] extends [string] ? true : false) | (unknown extends __B ? false : [__B] extends [string] ? true : false) ? string : unknown extends __A | __B ? string | number | bigint : [__A, __B] extends [number, number] ? number : [__A, __B] extends [bigint, bigint] ? bigint : string | number | bigint : never)`;
     const falsy = `(boolean extends infer __T ? __T extends string ? "" : __T extends number ? 0 : Extract<__T, null | undefined | false> : never)`;
     const castThis = `(ReturnType<NonNullable<import("./post/acc.js").C>["m"]> extends infer __T ? [unknown] extends [__T] ? ${member(POST, "m")} : __T : never)`;
     test.each([
@@ -859,6 +859,7 @@ describe("collectBaseDescendants", () => {
       ["a negative", "return -1;", "number"],
       ["an increment", "return a++;", numeric("unknown")],
       ["a sum", "return Page.load() + Page.load() + Page.load();", sum(sum(load, load), load)],
+      ["a sum with a string call", "return a + Page.load();", sum("unknown", load)],
       ["a sum with any", "return a + 1;", sum("unknown", "number")],
       ["a joined string", 'return Page.load() + "";', "string"],
       ["a difference", "return Page.load() - Page.load();", numeric(load)],
