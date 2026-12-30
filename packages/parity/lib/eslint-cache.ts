@@ -19,6 +19,7 @@ import { fileURLToPath } from "url";
 import { promisify } from "util";
 import { CACHE_MAX_AGE_MS, contentFingerprint, hashParts, sharedCacheDir } from "./shared-cache.js";
 import { ROOT_DIR, generatedManifestDir } from "./output-dir.js";
+import { STAGING_FILE } from "./write-json-manifest.js";
 
 const run = promisify(execFile);
 
@@ -65,7 +66,10 @@ async function filesIn(dir: string): Promise<string[]> {
   return entries.filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
 }
 
-/** The content key of `inputs` (git pathspecs, tracked or untracked) and the `generated` files. */
+/**
+ * The content key of `inputs` (git pathspecs, tracked or untracked) and the
+ * `generated` files, less the manifests another gate is still staging.
+ */
 export async function cacheKey(
   inputs: readonly string[],
   generated: readonly string[] = [],
@@ -88,7 +92,8 @@ export async function cacheKey(
       ),
     )
   ).filter((f) => f !== null);
-  const files = await contentFingerprint([...new Set([...present, ...generated])], ROOT_DIR);
+  const keyed = [...new Set([...present, ...generated])].filter((f) => !STAGING_FILE.test(f));
+  const files = await contentFingerprint(keyed, ROOT_DIR);
   const vendored = await fs.readdir(path.join(ROOT_DIR, "vendor/ruby")).catch(() => []);
   return hashParts([files, ...vendored.sort()]).slice(0, 16);
 }

@@ -5,13 +5,9 @@ import { Range } from "@blazetrails/ruby-compat/range";
 import { Admin } from "./trails-app/app/active-record/admin.js";
 import { User } from "./trails-app/app/active-record/user.js";
 
-interface DeviseHost {
-  devise(...modules: (string | Record<string, unknown>)[]): void;
-}
-
 export class Configurable extends User {
   static {
-    (this as unknown as DeviseHost).devise(
+    this.devise(
       "databaseAuthenticatable",
       "confirmable",
       "rememberable",
@@ -31,7 +27,7 @@ export class Configurable extends User {
 
 export class WithValidation extends Admin {
   static {
-    (this as unknown as DeviseHost).devise("databaseAuthenticatable", "validatable", {
+    this.devise("databaseAuthenticatable", "validatable", {
       passwordLength: new Range(2, 6),
     });
   }
@@ -52,15 +48,15 @@ export class UserWithVirtualAttributes extends User {
   declare emailConfirmation: string | null;
 
   static {
-    (this as unknown as DeviseHost).devise({ caseInsensitiveKeys: ["email", "emailConfirmation"] });
+    this.devise({ caseInsensitiveKeys: ["email", "emailConfirmation"] });
     this.validates("email", { presence: true, confirmation: { on: "create" } });
   }
 }
 
 export class Several extends Admin {
   static {
-    (this as unknown as DeviseHost).devise("validatable");
-    (this as unknown as DeviseHost).devise("lockable");
+    this.devise("validatable");
+    this.devise("lockable");
   }
 }
 

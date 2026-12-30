@@ -83,6 +83,9 @@ export const CHAT_DEPS_RE = /^(packages|examples\/chat)\//;
 export const GENERATORS_RE = /^(packages\/trailties\/|scripts\/generated-app-smoke\.sh$)/;
 export const GENERATED_APP_RE =
   /^(packages\/(trailties|inertia|vite-trails)\/|scripts\/generated-app-(smoke\.sh|inertia\.mjs)$)/;
+/** What decides the packages of a generated PostgreSQL app, and the test that lists them. */
+export const GENERATED_PACKAGES_RE =
+  /^packages\/trailties\/(lib\/generators\/((app-base|database)\.ts$|trails\/(app\/templates\/package\.json\.tt$|db\/system\/change\/))|test\/application\/bin-setup\.test\.ts$)/;
 export const COMPARISON_RE =
   /^(packages\/|examples\/chat\/|scripts\/(fixtures|schema)-compare\/|scripts\/generate-|vendor\/|parity\/|parity\.config\.ts$|docs\/ruby-ts-conventions\.md$)/;
 /** What the standalone parity job copies out and runs; the nightly adds the packages it packs. */
@@ -193,6 +196,7 @@ const GATE_NAMES = [
   "chat_affected",
   "generators_affected",
   "generated_app_affected",
+  "generated_packages_affected",
   "parity_package_affected",
 ];
 
@@ -356,6 +360,7 @@ function scopedGates(changed, additive, manifests, packageGates, deps = false) {
   setGate("chat_affected", deps ? CHAT_DEPS_RE : CHAT_RE);
   setGate("generators_affected", GENERATORS_RE);
   setGate("generated_app_affected", GENERATED_APP_RE);
+  setGate("generated_packages_affected", GENERATED_PACKAGES_RE, []);
   setGate(
     "comparison_affected",
     COMPARISON_RE,
@@ -537,10 +542,8 @@ export const LANES = {
   },
   "trailties-postgres-tests": {
     gate: "release",
-    run: (c) =>
-      weekly(c) ||
-      (nightly(c) && c.is("trailties_affected")) ||
-      (!c.docs && c.label("run-trailties-postgres")),
+    run: (c) => trailtiesPostgres(c) || generatedPackages(c),
+    matrix: (c) => ({ suite: trailtiesPostgres(c) ? ["multi-dbs", "rest"] : ["rest"] }),
   },
   "trailties-maria-tests": {
     gate: "release",
@@ -594,7 +597,7 @@ export const LANES = {
           c.out.sqlite_mem_affected === "true" ||
           c.label("run-sqlite-mem") ||
           c.release)),
-    shards: () => [1, 2],
+    shards: () => [1, 2, 3, 4],
   },
   "postgres-tests": {
     gate: "activerecord_affected",
@@ -664,6 +667,18 @@ function weekly(c) {
 /** A lane cut from pushes to main: the nightly runs it once its inputs changed. */
 function offPush(c) {
   return c.event !== "push";
+}
+
+function trailtiesPostgres(c) {
+  return (
+    weekly(c) ||
+    (nightly(c) && c.is("trailties_affected")) ||
+    (!c.docs && c.label("run-trailties-postgres"))
+  );
+}
+
+function generatedPackages(c) {
+  return c.pr && suitesOptIn(c) && !c.docs && c.is("generated_packages_affected");
 }
 
 function promiseShards(c) {

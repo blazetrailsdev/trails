@@ -5,6 +5,7 @@ import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import { rbModName, rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 import "../strategies/rememberable.js";
@@ -83,6 +84,7 @@ export class Rememberable {
   /** @internal */
   declare _rememberMe?: unknown;
 
+  /** @returnsUnknown PERMANENT */
   get rememberMe(): unknown {
     return this._rememberMe ?? null;
   }
@@ -95,7 +97,7 @@ export class Rememberable {
     return ["remember_created_at"];
   }
 
-  async rememberMeBang(this: RememberableRecord): Promise<unknown> {
+  async rememberMeBang(this: RememberableRecord): Promise<boolean | null | undefined> {
     if (rbObjRespondTo(this, "remember_token")) {
       this.remember_token ??= await (
         this.constructor as unknown as RememberableClass
@@ -105,7 +107,7 @@ export class Rememberable {
     return this.isChanged ? await this.save({ validate: false }) : null;
   }
 
-  async forgetMeBang(this: RememberableRecord): Promise<unknown> {
+  async forgetMeBang(this: RememberableRecord): Promise<boolean | null | undefined> {
     if (!this.isPersisted()) return null;
     if (rbObjRespondTo(this, "remember_token")) this.remember_token = null;
     if ((this.constructor as unknown as RememberableClass).expireAllRememberMeOnSignOut)
@@ -113,7 +115,7 @@ export class Rememberable {
     return await this.save({ validate: false });
   }
 
-  rememberExpiresAt(this: RememberableRecord): unknown {
+  rememberExpiresAt(this: RememberableRecord): ReturnType<Duration["fromNow"]> {
     return (this.constructor as unknown as RememberableClass).rememberFor.fromNow();
   }
 
@@ -177,3 +179,38 @@ extend(Rememberable, Concern);
 Object.defineProperty(Rememberable, "ClassMethods", { value: ClassMethods });
 
 Devise.Models!.Rememberable = Rememberable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface Rememberable {
+        /** @returnsUnknown PERMANENT */
+        get rememberMe(): unknown;
+        set rememberMe(value: unknown);
+        rememberMeBang(): Promise<boolean | null | undefined>;
+        forgetMeBang(): Promise<boolean | null | undefined>;
+        rememberExpiresAt(): ReturnType<Duration["fromNow"]>;
+        extendRememberPeriod(): boolean;
+        rememberableValue(): string;
+        rememberableOptions(): Record<string, unknown>;
+        afterRemembered(): void | Promise<void>;
+        isRememberMe(token: string, generatedAt: unknown): boolean;
+        timeFromJson(value: string): Time | null;
+      }
+
+      namespace Rememberable {
+        interface ClassMethods extends Pick<
+          RememberableClass,
+          | "rememberFor"
+          | "extendRememberPeriod"
+          | "rememberableOptions"
+          | "expireAllRememberMeOnSignOut"
+          | "rememberToken"
+        > {
+          serializeIntoCookie(record: Base): unknown[];
+          serializeFromCookie<T>(this: ModelClass<T>, ...args: unknown[]): Promise<T | null>;
+        }
+      }
+    }
+  }
+}

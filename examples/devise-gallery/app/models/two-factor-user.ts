@@ -3,7 +3,6 @@ import { ApplicationRecord } from "./application-record.ts";
 
 /** Never add `databaseAuthenticatable` here: a password alone would then sign in. */
 export class TwoFactorUser extends ApplicationRecord {
-  declare static devise: (...modules: (string | Record<string, unknown>)[]) => void;
   declare static generateOtpSecret: () => string;
   declare static maximumAttempts: number;
 

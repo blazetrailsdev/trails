@@ -245,6 +245,7 @@
     "packages/parity/test/bump-dry-run/stories.test.ts",
     "packages/parity/test/changed.test.ts",
     "packages/parity/test/commands.test.ts",
+    "packages/parity/test/gate-worker.test.ts",
     "packages/parity/test/import-cycles.test.ts",
     "packages/parity/test/inert.test.ts",
     "packages/parity/test/lint-rewritten-files.test.ts",

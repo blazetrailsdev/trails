@@ -1,11 +1,10 @@
 import "./test-helper<%= this.ext() %>";
-import { SystemTestCase } from "@blazetrails/actionpack/system-testing";
+import { SystemTestCase, vite } from "@blazetrails/actionpack/system-testing";
 
-await SystemTestCase.startApplication(
-  await import("vitest"),
-  await import("vite"),
-  await import("playwright"),
-);
+vite.vitest = await import("vitest");
+vite.createServer = (await import("vite")).createServer;
+vite.playwright = await import("playwright");
+await SystemTestCase.startApplication();
 
 export class ApplicationSystemTestCase extends SystemTestCase {
   static {

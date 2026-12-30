@@ -1,27 +1,24 @@
 import { Base } from "@blazetrails/activerecord";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import type { DeviseModel } from "../../../orm/active-record.js";
+import type { Devise } from "../../../../lib/index.js";
+import type { AdminColumns } from "../../../orm/active-record.js";
 import { SharedAdmin } from "../../lib/shared-admin.js";
 import { Shim } from "./shim.js";
 
-export interface Admin extends DeviseModel {
-  active: boolean | null;
-}
+export interface Admin extends SharedAdmin, AdminColumns {}
 
 export class Admin extends Base {
-  declare static reconfirmable: boolean;
+  declare static reconfirmable: Devise.Models.Confirmable.ClassMethods["reconfirmable"];
   declare static toAdapter: () => { findFirst(options?: object): Promise<Admin | null> };
-  declare static confirmByToken: (confirmationToken: string | null) => Promise<Admin>;
-  declare static sendConfirmationInstructions: (attributes?: object) => Promise<Admin>;
-  declare static findByUnconfirmedEmailWithErrors: (attributes?: object) => Promise<Admin>;
-  declare static unlockAccessByToken: (unlockToken: string) => Promise<Admin>;
-  declare static sendUnlockInstructions: (attributes?: object) => Promise<Admin>;
-  declare static sendResetPasswordInstructions: (attributes?: object) => Promise<Admin>;
-  declare static resetPasswordByToken: (attributes?: object) => Promise<Admin>;
-  declare static withResetPasswordToken: (token: string) => Promise<Admin | null>;
-  declare static serializeIntoCookie: (record: Admin) => unknown[];
-  declare static serializeFromCookie: (...args: unknown[]) => Promise<Admin | null>;
+  declare static confirmByToken: Devise.Models.Confirmable.ClassMethods["confirmByToken"];
+  declare static sendConfirmationInstructions: Devise.Models.Confirmable.ClassMethods["sendConfirmationInstructions"];
+  declare static findByUnconfirmedEmailWithErrors: Devise.Models.Confirmable.ClassMethods["findByUnconfirmedEmailWithErrors"];
+  declare static unlockAccessByToken: Devise.Models.Lockable.ClassMethods["unlockAccessByToken"];
+  declare static sendUnlockInstructions: Devise.Models.Lockable.ClassMethods["sendUnlockInstructions"];
+  declare static sendResetPasswordInstructions: Devise.Models.Recoverable.ClassMethods["sendResetPasswordInstructions"];
+  declare static resetPasswordByToken: Devise.Models.Recoverable.ClassMethods["resetPasswordByToken"];
+  declare static withResetPasswordToken: Devise.Models.Recoverable.ClassMethods["withResetPasswordToken"];
   static {
     include(this, Shim);
     include(this, SharedAdmin);

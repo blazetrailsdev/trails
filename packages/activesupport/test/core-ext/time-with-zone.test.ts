@@ -373,16 +373,16 @@ twz: !ruby/object:ActiveSupport::TimeWithZone
 
   it("compare with time", () => {
     const twz = maketwz();
-    expect(twz.compareTo(new Date(Date.UTC(1999, 11, 31, 23, 59, 59)))).toBe(1);
-    expect(twz.compareTo(new Date(Date.UTC(2000, 0, 1, 0, 0, 0)))).toBe(0);
-    expect(twz.compareTo(new Date(Date.UTC(2000, 0, 1, 0, 0, 1)))).toBe(-1);
+    expect(twz.compareTo(RubyTime.utc(1999, 12, 31, 23, 59, 59))).toBe(1);
+    expect(twz.compareTo(RubyTime.utc(2000, 1, 1, 0, 0, 0))).toBe(0);
+    expect(twz.compareTo(RubyTime.utc(2000, 1, 1, 0, 0, 1))).toBe(-1);
   });
 
   it("compare with datetime", () => {
     const twz = maketwz();
-    expect(twz.compareTo(new Date(Date.UTC(1999, 11, 31, 23, 59, 59)))).toBe(1);
-    expect(twz.compareTo(new Date(Date.UTC(2000, 0, 1, 0, 0, 0)))).toBe(0);
-    expect(twz.compareTo(new Date(Date.UTC(2000, 0, 1, 0, 0, 1)))).toBe(-1);
+    expect(twz.compareTo(DateTime.civil(1999, 12, 31, 23, 59, 59))).toBe(1);
+    expect(twz.compareTo(DateTime.civil(2000, 1, 1, 0, 0, 0))).toBe(0);
+    expect(twz.compareTo(DateTime.civil(2000, 1, 1, 0, 0, 1))).toBe(-1);
   });
 
   it("compare with time with zone", () => {

@@ -41,8 +41,7 @@ describe("OmniAuthConfigTest", () => {
     expect(config.strategyName).toBe("github");
   });
 
-  // BLOCKED: devise-test-app-initializer-omniauth-providers
-  it.skip("finds contrib strategies", () => {
+  it("finds contrib strategies", () => {
     const config = new Config("facebook", [{}]);
     expect(config.strategyClass()).toBe(
       (OmniAuth.Strategies as unknown as Record<string, unknown>)["Facebook"],

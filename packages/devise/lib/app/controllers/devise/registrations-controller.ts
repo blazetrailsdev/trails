@@ -19,7 +19,7 @@ type Resource = {
   unconfirmed_email: unknown;
 };
 type ResourceClass = {
-  newWithSession(hash: unknown, session: unknown): Resource;
+  newWithSession(hash: unknown, session: unknown): Resource | Promise<Resource>;
   toAdapter(): { getBang(id: unknown): Promise<Resource> };
   signInAfterChangePassword: boolean;
 };
@@ -125,8 +125,10 @@ export class RegistrationsController extends DeviseController {
   }
 
   /** @internal */
-  protected buildResource(hash: unknown = {}): void | Promise<void> {
-    this.setResource((this.resourceClass() as ResourceClass).newWithSession(hash, this.session));
+  protected async buildResource(hash: unknown = {}): Promise<void> {
+    this.setResource(
+      await (this.resourceClass() as ResourceClass).newWithSession(hash, this.session),
+    );
   }
 
   /** @internal */

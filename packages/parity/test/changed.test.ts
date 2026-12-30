@@ -6,8 +6,10 @@ import { renderAutoTightened } from "../lib/api-compare/unreviewed-ratchet.js";
 import { afterEach, describe, it, expect } from "vitest";
 import {
   changedPackages,
+  failingUnits,
   failuresOf,
   isCurrent,
+  isFailingAgain,
   objectsAt,
   passedUnits,
   plan,
@@ -30,9 +32,13 @@ import {
   type GateRun,
 } from "../lib/changed-summary.js";
 
-const flat = (s: Schedule): Step[] => [...s.first, ...s.units.flat(), ...s.last];
+const flat = (s: Schedule): Step[] => [...s.again.flat(), ...s.first, ...s.units.flat(), ...s.last];
 const LAST = ["whole Ruby manifest", "naming-shape"];
-const COUNTS = ["parity:api:sends", "parity:types:casts", "parity:marks", "parity:import-cycles"];
+const COUNTS = [
+  ...["parity:api:sends", "parity:types:casts", "parity:marks", "parity:import-cycles"],
+  "parity:lint:counts",
+];
+const DEAD_PORTS = "dead-ports (unscoped)";
 const labels = (s: Schedule): string[] => flat(s).map((step) => step.label);
 
 describe("changedPackages", () => {
@@ -131,7 +137,7 @@ describe("steps", () => {
   it("runs the repo-wide steps first, each unit's own steps in the pool, and the naming gate last", () => {
     const schedule = steps(plan(["packages/activemodel/lib/a.ts"], new Set(["activemodel"])), true);
     expect(schedule.first.map(rerunCommand)).toEqual([
-      "API_COMPARE_FORCE=1 pnpm exec parity api",
+      "pnpm exec parity api",
       "pnpm exec parity parity:api:reasons",
       "pnpm exec parity legacy-names",
     ]);
@@ -146,11 +152,11 @@ describe("steps", () => {
   });
 
   it("adds the CI checks a ruby-compat change can red under --full, and only then", () => {
-    const units = [["activemodel"], ["ruby-compat"], ["thor"], COUNTS];
+    const units = [["activemodel"], ["ruby-compat"], ["thor"], COUNTS, [DEAD_PORTS]];
     const schedule = steps(p, true);
     expect(schedule.first.slice(0, 2).map(rerunCommand)).toEqual([
       "pnpm build",
-      "API_COMPARE_FORCE=1 pnpm exec parity api",
+      "pnpm exec parity api",
     ]);
     const added = schedule.units.slice(units.length);
     expect(added.map((list) => list.map(rerunCommand))).toEqual([
@@ -166,11 +172,11 @@ describe("steps", () => {
     const ran = new Set(schedule.first.map((s) => s.label));
     for (const { after } of added.flat()) if (after !== undefined) expect(ran).toContain(after);
 
-    expect(steps(p, false).units).toHaveLength(units.length);
+    expect(steps(p, false).units).toHaveLength(units.length - 1);
     const other = plan(["packages/activesupport/lib/a.ts"], new Set(["activesupport"]));
     expect(labels(steps(other, true))).not.toContain("build");
     const alone = plan(["packages/ruby-compat/lib/b.ts"], new Set(["ruby-compat"]));
-    expect(steps(alone, true, new Set(["ruby-compat"])).units).toHaveLength(added.length + 1);
+    expect(steps(alone, true, new Set(["ruby-compat"])).units).toHaveLength(added.length + 2);
   });
 
   it("gives each unit its own output directory, and leaves the repo-wide gates out of it", () => {
@@ -181,9 +187,31 @@ describe("steps", () => {
     }
   });
 
+  it("holds the ESLint counts to the merge base, as the lint job holds them to main", () => {
+    const step = steps(p, false, new Set(), new Set(), "abc123").units.at(-1)!.at(-1)!;
+    expect(rerunCommand(step)).toBe("pnpm exec parity lint:counts --base abc123");
+  });
+
+  it("judges the dead-port marks on the whole tree under --full, once the unscoped compare ran", () => {
+    const schedule = steps(plan(["packages/thor/lib/c.ts"], new Set(["thor"])), true);
+    const step = flat(schedule).find((s) => s.label === DEAD_PORTS)!;
+    expect(rerunCommand(step)).toBe("pnpm exec parity parity:api:dead");
+    expect(schedule.first.map((s) => s.label)).toContain(step.after);
+    expect(labels(steps(p, false))).not.toContain(DEAD_PORTS);
+  });
+
+  it("puts the units a gate of their own failed last time before every other step", () => {
+    const schedule = steps(p, false, new Set(["thor"]), new Set(["ruby-compat", "thor"]));
+    expect(schedule.again.map((unit) => unit.map((s) => s.label))).toEqual([["ruby-compat"]]);
+    expect(schedule.units.flat().map((s) => s.label)).toEqual(["activemodel", ...COUNTS]);
+    expect(sharing(schedule, 4)).toMatchObject({ lists: 2, atOnce: 2 });
+  });
+
   it("runs the count gates of CI's Preflight job, a failure named and held against a unit", () => {
     const counts = steps(p, false).units.at(-1)!;
-    const reruns = ["api:sends", "types:casts", "marks", "import-cycles"];
+    const reruns = ["api:sends", "types:casts", "marks", "import-cycles"].concat(
+      "lint:counts --base origin/main",
+    );
     expect(counts.map(rerunCommand)).toEqual(reruns.map((gate) => `pnpm exec parity ${gate}`));
     expect(new Set(counts.map((s) => s.unit))).toEqual(new Set(["activemodel"]));
     const output = "send-count gate: 1 file(s) GREW\n  thor/lib/a.ts: 0 → 1\n";
@@ -225,6 +253,7 @@ describe("steps", () => {
 describe("runSchedule", () => {
   const step = (label: string): Step => ({ label, cmd: "", args: [] });
   const schedule: Schedule = {
+    again: [],
     first: [step("f1"), step("f2")],
     units: [[step("a"), step("a receipts")], [step("b")], [step("c")]],
     last: [step("l1"), step("l2")],
@@ -281,6 +310,34 @@ describe("runSchedule", () => {
     const { log, failed } = await record(3, ["l1", "a", "c", "f1"]);
     expect(failed).toEqual(["f1", "a", "c", "l1"]);
     expect(log).toHaveLength(2 * labels(schedule).length);
+  });
+
+  describe("with units that failed last time", () => {
+    const rerun: Schedule = { ...schedule, again: [[step("x")], [step("y")]] };
+
+    async function ran(failing: string[], again: string[]) {
+      const log: string[] = [];
+      const failed = await runSchedule(
+        rerun,
+        1,
+        async ({ label }) => {
+          log.push(label);
+          return failing.includes(label) ? 1 : 0;
+        },
+        undefined,
+        ({ label }) => again.includes(label),
+      );
+      return { log, failed: failed.map((s) => s.label) };
+    }
+
+    it("ends after them when a gate that failed last time fails again", async () => {
+      expect(await ran(["x"], ["x"])).toEqual({ log: ["x", "y"], failed: ["x"] });
+    });
+
+    it("runs each step once when they pass, or when another gate of theirs fails", async () => {
+      expect(await ran([], ["x"])).toEqual({ log: labels(rerun), failed: [] });
+      expect(await ran(["x", "a"], [])).toEqual({ log: labels(rerun), failed: ["x", "a"] });
+    });
   });
 });
 
@@ -377,6 +434,16 @@ describe("per-unit results", () => {
     };
     expect([...passedUnits(thor, result, "t", false, objects(tree))]).toEqual(["thor"]);
     expect([...passedUnits(thor, result, "t", true, objects(tree))]).toEqual([]);
+  });
+
+  it("reruns first only a unit with a failed gate of its own, and none under --force", () => {
+    const failed = { inputs: {}, passed: false };
+    const result = { units: { thor: { ...failed, failedGates: ["class-paths"] }, rake: failed } };
+    expect([...failingUnits(["rake", "thor"], result, false)]).toEqual(["thor"]);
+    expect([...failingUnits(["rake", "thor"], result, true)]).toEqual([]);
+    expect(isFailingAgain(result, "thor", ["arity", "class-paths"])).toBe(true);
+    expect(isFailingAgain(result, "thor", ["arity"])).toBe(false);
+    expect(isFailingAgain(result, "rake", ["arity"])).toBe(false);
   });
 
   it("reads the unit's dependencies, package files and every package config", () => {

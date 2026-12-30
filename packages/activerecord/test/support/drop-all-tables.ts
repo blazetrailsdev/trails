@@ -23,6 +23,10 @@ export async function recordBootLaidTables(adapter: DatabaseAdapter): Promise<vo
   _bootLaidTableNames = new Set(laid);
 }
 
+export function isBootLaidTablesRecorded(): boolean {
+  return _bootLaidTableNames !== null;
+}
+
 export async function purgeToCanonicalTables(
   adapter: DatabaseAdapter,
   alsoProtect: readonly string[] = [],

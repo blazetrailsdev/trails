@@ -726,10 +726,11 @@ function classSearchAncestor(cl: { prototype: object }, c: object): boolean {
       if (n === c || classSearchAncestor(n, c)) return true;
     }
   }
+  const reopenedC = reopened(c);
   for (let p: object | null = cl.prototype; p; p = Object.getPrototypeOf(p) as object | null) {
     if (Object.hasOwn(p, "constructor")) {
       const klass = (p as { constructor: object }).constructor;
-      if (klass === c || klass === reopened(c)) return true;
+      if (klass === c || klass === reopenedC) return true;
     }
     if (Object.hasOwn(p, includedModulesKey)) {
       if (((p as Record<symbol, unknown>)[includedModulesKey] as Set<object>).has(c)) return true;

@@ -1643,6 +1643,7 @@ export default defineConfig({
             "./packages/vitest-matchers/lib/setup.ts",
             "./packages/ruby-compat/test-setup/class-paths.ts",
             "./packages/flipper/test/support/fail-on-output.ts",
+            "./packages/flipper/test/spec-helper.ts",
           ],
         },
       },

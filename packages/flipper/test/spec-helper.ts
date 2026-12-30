@@ -1,5 +1,11 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
-import { expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
+import { Flipper } from "../lib/flipper.js";
+
+beforeEach(() => {
+  Flipper.unregisterGroups();
+  Flipper.configuration = null;
+});
 
 type PercentageClass = new (value: unknown) => { value: number | bigint };
 

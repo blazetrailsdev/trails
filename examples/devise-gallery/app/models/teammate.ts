@@ -5,7 +5,6 @@ import { ApplicationRecord } from "./application-record.ts";
 type SentInvitations = ReturnType<typeof Invitation.pending>;
 
 export class Teammate extends ApplicationRecord {
-  declare static devise: (...modules: string[]) => void;
   declare static inviteFor: Duration;
   declare static invitationLimit: number;
   declare static inviteBang: (

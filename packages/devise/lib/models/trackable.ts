@@ -55,7 +55,10 @@ export class Trackable {
     this.sign_in_count += 1;
   }
 
-  async updateTrackedFieldsBang(this: TrackableRecord, request: Request): Promise<unknown> {
+  async updateTrackedFieldsBang(
+    this: TrackableRecord,
+    request: Request,
+  ): Promise<boolean | null | undefined> {
     if (this.isNewRecord()) return null;
 
     this.updateTrackedFields(request);
@@ -69,3 +72,15 @@ export class Trackable {
 }
 
 Devise.Models!.Trackable = Trackable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface Trackable {
+        updateTrackedFields(request: Request): void;
+        updateTrackedFieldsBang(request: Request): Promise<boolean | null | undefined>;
+        extractIpFrom(request: Request): string | null;
+      }
+    }
+  }
+}

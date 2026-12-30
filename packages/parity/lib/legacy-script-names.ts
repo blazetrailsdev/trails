@@ -19,6 +19,7 @@
 
 import * as fs from "fs/promises";
 import * as path from "path";
+import { STAGING_FILE } from "./write-json-manifest.js";
 
 const SEP = ":";
 
@@ -91,8 +92,6 @@ export const SKIPPED_PATHS: readonly string[] = [
   path.join("scripts", "fixtures-compare", "output"),
   path.join("scripts", "schema-compare", "output"),
 ];
-
-const STAGING_FILE = /\.\d+\.tmp\.json$/;
 
 const TEXT_EXTENSIONS = new Set([
   ".ts",

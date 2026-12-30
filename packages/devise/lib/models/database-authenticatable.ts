@@ -2,6 +2,7 @@ import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend, isBlank, isPresent } from "@blazetrails/activesupport";
 import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
+import type { ModelClass } from "../models.js";
 import { Devise } from "../namespaces.js";
 import "../modules.js";
 import "../strategies/database-authenticatable.js";
@@ -24,8 +25,8 @@ type DatabaseAuthenticatableRecord = Base &
     encrypted_password: string | null;
     isValidPassword(password: string | null): boolean | Promise<boolean>;
     deviseEmailBeforeLastSave: unknown;
-    isDeviseSavedChangeToEmail(): unknown;
-    isDeviseSavedChangeToEncryptedPassword(): unknown;
+    isDeviseSavedChangeToEmail(): boolean;
+    isDeviseSavedChangeToEncryptedPassword(): boolean;
     sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
   };
 
@@ -120,7 +121,10 @@ export class DatabaseAuthenticatable {
     this.password = this.passwordConfirmation = null;
   }
 
-  async updateWithPassword(this: DatabaseAuthenticatableRecord, params: Params): Promise<unknown> {
+  async updateWithPassword(
+    this: DatabaseAuthenticatableRecord,
+    params: Params,
+  ): Promise<boolean | undefined> {
     const currentPassword = hashDelete(params, "currentPassword") as string | null;
 
     if (isBlank(hashAref(params, "password"))) {
@@ -147,7 +151,7 @@ export class DatabaseAuthenticatable {
   async updateWithoutPassword(
     this: DatabaseAuthenticatableRecord,
     params: Params,
-  ): Promise<unknown> {
+  ): Promise<boolean | undefined> {
     hashDelete(params, "password");
     hashDelete(params, "passwordConfirmation");
 
@@ -159,8 +163,8 @@ export class DatabaseAuthenticatable {
   async destroyWithPassword(
     this: DatabaseAuthenticatableRecord,
     currentPassword: string | null,
-  ): Promise<unknown> {
-    let result;
+  ): Promise<Base | false> {
+    let result: Base | false;
     if (await this.isValidPassword(currentPassword)) {
       result = await this.destroy();
     } else {
@@ -178,10 +182,12 @@ export class DatabaseAuthenticatable {
     return this.encrypted_password != null ? this.encrypted_password.slice(0, 29) : null;
   }
 
+  /** @returnsUnknown PERMANENT */
   sendEmailChangedNotification(this: DatabaseAuthenticatableRecord): Promise<unknown> {
     return this.sendDeviseNotification("emailChanged", { to: this.deviseEmailBeforeLastSave });
   }
 
+  /** @returnsUnknown PERMANENT */
   sendPasswordChangeNotification(this: DatabaseAuthenticatableRecord): Promise<unknown> {
     return this.sendDeviseNotification("passwordChange");
   }
@@ -195,7 +201,7 @@ export class DatabaseAuthenticatable {
   }
 
   /** @internal */
-  isSendEmailChangedNotification(this: DatabaseAuthenticatableRecord): unknown {
+  isSendEmailChangedNotification(this: DatabaseAuthenticatableRecord): boolean {
     return (
       (this.constructor as unknown as DatabaseAuthenticatableClass).sendEmailChangedNotification &&
       this.isDeviseSavedChangeToEmail() &&
@@ -204,7 +210,7 @@ export class DatabaseAuthenticatable {
   }
 
   /** @internal */
-  isSendPasswordChangeNotification(this: DatabaseAuthenticatableRecord): unknown {
+  isSendPasswordChangeNotification(this: DatabaseAuthenticatableRecord): boolean {
     return (
       (this.constructor as unknown as DatabaseAuthenticatableClass)
         .sendPasswordChangeNotification &&
@@ -224,3 +230,45 @@ Concern.included.call(DatabaseAuthenticatable, null, function (this: DatabaseAut
 });
 
 Devise.Models!.DatabaseAuthenticatable = DatabaseAuthenticatable;
+
+declare module "../devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface DatabaseAuthenticatable {
+        get currentPassword(): string | null;
+        get password(): string | null;
+        set password(newPassword: string | null);
+        get passwordConfirmation(): string | null;
+        set passwordConfirmation(value: string | null);
+        skipEmailChangedNotificationBang(): void;
+        skipPasswordChangeNotificationBang(): void;
+        isValidPassword(password: string | null): boolean | Promise<boolean>;
+        cleanUpPasswords(): void;
+        updateWithPassword(params: Params): Promise<boolean | undefined>;
+        updateWithoutPassword(params: Params): Promise<boolean | undefined>;
+        destroyWithPassword(currentPassword: string | null): Promise<Base | false>;
+        afterDatabaseAuthentication(): void | Promise<void>;
+        authenticatableSalt(): string | null;
+        /** @returnsUnknown PERMANENT */
+        sendEmailChangedNotification(): Promise<unknown>;
+        /** @returnsUnknown PERMANENT */
+        sendPasswordChangeNotification(): Promise<unknown>;
+        passwordDigest(password: string): string;
+        isSendEmailChangedNotification(): boolean | undefined;
+        isSendPasswordChangeNotification(): boolean;
+      }
+
+      namespace DatabaseAuthenticatable {
+        interface ClassMethods extends Pick<
+          DatabaseAuthenticatableClass,
+          "pepper" | "stretches" | "sendEmailChangedNotification" | "sendPasswordChangeNotification"
+        > {
+          findForDatabaseAuthentication<T>(
+            this: ModelClass<T>,
+            conditions: Params,
+          ): Promise<T | null>;
+        }
+      }
+    }
+  }
+}

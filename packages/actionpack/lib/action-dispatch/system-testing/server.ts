@@ -12,6 +12,7 @@ export const vite: {
   server: ViteDevServer | undefined;
   createServer: typeof createServer | undefined;
   playwright: Record<string, unknown> | undefined;
+  vitest: Pick<typeof import("vitest"), "afterAll" | "expect" | "inject"> | undefined;
   url: string | undefined;
   drivers: Record<string, (app: RackMiddleware | undefined) => Promise<unknown>>;
   currentDriver: string;
@@ -22,6 +23,7 @@ export const vite: {
   server: undefined,
   createServer: undefined,
   playwright: undefined,
+  vitest: undefined,
   url: undefined,
   drivers: {},
   currentDriver: "rack_test",

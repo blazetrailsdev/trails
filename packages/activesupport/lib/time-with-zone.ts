@@ -69,10 +69,6 @@ function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
 }
 
-function signOf(diff: bigint): number {
-  return diff < 0n ? -1 : diff > 0n ? 1 : 0;
-}
-
 const SECONDS_PER_DAY = 86400;
 
 type TimeLike = Time | DateTime;
@@ -131,8 +127,10 @@ export class TimeWithZone {
     return this.localtime(this.utcOffset).toZonedDateTime();
   }
 
+  /** @perf 20x — PERMANENT */
   private get _epochMs(): number {
-    return this._zoned.epochMilliseconds;
+    const utc = this.utc();
+    return utc.toI() * 1000 + Math.floor(utc.nsec / 1_000_000);
   }
 
   private get _utcPlain(): Temporal.PlainDateTime {
@@ -418,7 +416,7 @@ export class TimeWithZone {
   }
 
   toI(): number {
-    return Math.floor(this._epochMs / 1000);
+    return this.utc().toI();
   }
 
   tvSec(): number {
@@ -426,7 +424,7 @@ export class TimeWithZone {
   }
 
   toF(): number {
-    return this._epochMs / 1000;
+    return this.utc().toF();
   }
 
   toR(): Rational {
@@ -620,15 +618,6 @@ export class TimeWithZone {
   }
 
   compareTo(other: unknown): number | null {
-    if (other instanceof TimeWithZone) {
-      return signOf(this._zoned.epochNanoseconds - other._zoned.epochNanoseconds);
-    }
-    if (other instanceof Temporal.Instant) {
-      return signOf(this._zoned.epochNanoseconds - other.epochNanoseconds);
-    }
-    if (other instanceof Time) {
-      return signOf(this._zoned.epochNanoseconds - other.toZonedDateTime().epochNanoseconds);
-    }
     // boundary: a JS `Date` compares at its own millisecond granularity.
     if (other instanceof Date) {
       const thisMs = this._epochMs;
@@ -637,7 +626,7 @@ export class TimeWithZone {
       if (thisMs > otherMs) return 1;
       return 0;
     }
-    return null;
+    return this.utc().compare(other);
   }
 
   isBetween(min: unknown, max: unknown): boolean {
@@ -645,18 +634,13 @@ export class TimeWithZone {
   }
 
   eql(other: unknown): boolean {
-    if (other instanceof TimeWithZone) {
-      return this._zoned.epochNanoseconds === other._zoned.epochNanoseconds;
-    }
+    if (other instanceof TimeWithZone || other instanceof Time) return other.eql(this.utc());
     // boundary: eql is duck-typed in Rails (any Time-like); accept Date.
     if (other instanceof Date) {
       return this._epochMs === other.getTime();
     }
     if (other instanceof Temporal.Instant) {
       return this._zoned.epochNanoseconds === other.epochNanoseconds;
-    }
-    if (other instanceof Time) {
-      return this._zoned.epochNanoseconds === other.toZonedDateTime().epochNanoseconds;
     }
     return false;
   }

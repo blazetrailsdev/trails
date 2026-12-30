@@ -50,12 +50,9 @@ pnpm parity:api:calls   # the call-set ratchet (RFC 0047)
 
 The lint reads an artifact on disk and regenerates it first, so a plain
 gating run is enough — gating a stale artifact reports movement that never
-happened. `compare.ts` writes `call-mismatches.json` only under `--calls`,
-so if you need to force past a warm cache (it under-reports vs CI):
-
-```bash
-API_COMPARE_FORCE=1 pnpm parity:api --calls
-```
+happened. The regeneration extracts again only the packages whose recorded inputs
+changed; `API_COMPARE_FORCE=1` extracts every one. `compare.ts` writes
+`call-mismatches.json` only under `--calls`.
 
 **New mismatch?** The right fix is almost always to make the TS body call
 what Rails calls. Baselining is the fallback, and it costs a reviewed
@@ -603,19 +600,23 @@ a row, and never re-pin a body you did not re-read
 comparison gate stack (`pnpm parity:comparison --package <unit>`) scoped to each changed package (~20–30s each, a
 quarter of the cores' worth at once; `--jobs=<n>` sets it). When
 `ruby-compat` or `activesupport` changed, `--full` adds the unscoped
-`pnpm parity:api` compare; it does not run the gate stack unscoped. When `ruby-compat`
+`pnpm parity:api` compare and, on its manifests, the dead-port gate, which can tell a stale
+mark only on the whole tree; it does not run the rest of the gate stack unscoped. When `ruby-compat`
 changed, `--full` also runs the CI checks outside the stack that such a change can red:
 `parity:api:extra` and `parity:api:extra:gate` over every package,
 `parity:promises`, and, after a `pnpm build`, the [size and boot-graph
 checks](#package-size-and-boot-graph).
-The receipt audit and the naming-shape gate run with it, and so do the four count gates of CI's Preflight job,
+The receipt audit and the naming-shape gate run with it, and so do the count gates of CI's Preflight job,
 also when only a file outside the packages changed. `parity:api:sends` (literal-name `rbFSend` calls),
 `parity:types:casts` and `parity:marks` compare the whole tree with the merge base, and
-`parity:import-cycles` holds it to `parity/import-cycles-mark.json`. The other Preflight checks are
+`parity:import-cycles` holds it to `parity/import-cycles-mark.json`. `parity:lint:counts`, which CI's lint
+job runs, holds each changed file's ESLint counts to the merge base. The other Preflight checks are
 not run: `pnpm guards` covers the hand-kept lists, and the pre-push hook the typecheck. The pre-push hook
 stops a push whose tree fails `pnpm typecheck`; it does not need a `parity:changed` pass.
 CI's comparison job, which a draft PR runs too, decides. A rerun skips a unit whose
-recorded pass still holds; `--force` reruns every unit.
+recorded pass still holds, and starts with the units a gate of their own failed last
+time. When one of those gates fails again the run ends there and says how many steps did
+not run; another failure does not end it. `--force` reruns every unit, in the usual order.
 
 A failed run ends with each gate that failed, its first five failing rows and the
 command that reruns that gate with only the gates it reads

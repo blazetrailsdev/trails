@@ -17,3 +17,14 @@ describe("Typecast", () => {
     expectTypeOf(Flipper.Typecast.toSet(["a"])).toEqualTypeOf<Set<string>>();
   });
 });
+
+describe("isEnabled", () => {
+  it("answers a promise, which is a type error as a condition", async () => {
+    // @ts-expect-error TS2801: this condition will always return true since this Promise is always defined
+    if (Flipper.isEnabled("search")) return; // eslint-disable-line @typescript-eslint/no-misused-promises
+    // @ts-expect-error TS2801: this condition will always return true since this Promise is always defined
+    if (Flipper.feature("search").isEnabled()) return; // eslint-disable-line @typescript-eslint/no-misused-promises
+    if (await Flipper.isEnabled("search", new Flipper.Actor("User;1"))) return;
+    expectTypeOf(Flipper.isEnabled("search")).toEqualTypeOf<Promise<boolean>>();
+  });
+});

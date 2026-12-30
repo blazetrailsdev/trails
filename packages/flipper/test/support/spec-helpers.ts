@@ -1,5 +1,16 @@
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { stderr, stdout } from "@blazetrails/ruby-compat/process-adapter";
+import type { Adapter } from "../../lib/adapter.js";
+import type { DSL } from "../../lib/dsl.js";
+import { Flipper } from "../../lib/flipper.js";
+
+export function buildFlipper(adapter: Adapter = buildMemoryAdapter()): DSL {
+  return Flipper.new(adapter);
+}
+
+export function buildMemoryAdapter(): InstanceType<typeof Flipper.Adapters.Memory> {
+  return new Flipper.Adapters.Memory();
+}
 
 export async function silence<T>(block: () => T | Promise<T>): Promise<T> {
   const originalStderr = stderr.write;

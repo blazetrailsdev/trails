@@ -19,7 +19,12 @@
  * unanswered before the refusal still runs on the leg that sent it. A re-run
  * leg (attempt > 1) runs the batches it owned, the ones claimed with no owner
  * recorded, and any nobody claimed. About six batches a lane keep a run near
- * 45 calls on GITHUB_TOKEN's 1000-an-hour repository budget. One
+ * 45 calls on GITHUB_TOKEN's 1000-an-hour repository budget. When that budget
+ * or a secondary limit runs out, a leg waits up to two minutes in all and then
+ * counts as refused, which adds no calls: the write it gives up on is its last.
+ * A re-run leg that is still limited when it lists the refs fails instead: it
+ * cannot know which batches it owned, the other legs may not be re-running, and
+ * a static share would leave the rest of its batches unrun under a green job. One
  * vitest instance runs every batch a leg claims, so globalSetup and the
  * transform cache are paid once. The `ci` job deletes a run's refs once it
  * passes, and every run's refs once they are 30 days old.

@@ -547,7 +547,7 @@ export function modelColumns(
     if (table !== undefined) return table || undefined;
     if (superclass === null) return "";
     const scopes = name.split("::").map((_, i, names) => names.slice(0, -1 - i).join("::"));
-    const parent = (superclass.startsWith("::") ? [""] : [name, ...scopes])
+    const parent = (superclass.startsWith("::") ? [""] : scopes)
       .map((scope) => `${scope}::${superclass.replace(/^::/, "")}`.replace(/^::/, ""))
       .find((constant) => constant !== name && owners.has(constant));
     if (parent === undefined && !/^(::)?ActiveRecord::Base$/.test(superclass)) return undefined;

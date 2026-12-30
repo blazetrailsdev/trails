@@ -1,7 +1,12 @@
 import * as ts from "typescript/ast";
-import type { Project, Symbol } from "typescript/sync";
+import type { Project, Symbol, Type } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
-import { isActionMailerBaseFile, isActiveRecordBaseFile } from "./walker.js";
+import {
+  isActionMailerBaseFile,
+  isActiveRecordBaseFile,
+  SKIP_LIST,
+  readSkipListWrites,
+} from "./walker.js";
 import {
   INHERITED_DECLARATION,
   inheritedStateMachines,
@@ -52,6 +57,15 @@ function symKey(sym: Symbol, project: Project): string {
   return classKey("", sym.name);
 }
 
+function classSymbols(type: Type): Symbol[] {
+  if (type.isUnionType() || type.isIntersectionType()) {
+    return type.getTypes().flatMap((member) => classSymbols(member));
+  }
+  const symbol = type.getSymbol();
+  const { ClassDeclaration } = ts.SyntaxKind;
+  return symbol?.declarations.some(({ kind }) => kind === ClassDeclaration) ? [symbol] : [];
+}
+
 export function collectBaseDescendants(configPath: string): WalkerResult {
   const snapshot = tsApi().createSnapshot({ openProjects: [configPath] });
   try {
@@ -64,6 +78,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const memo = new Map<Symbol, boolean>();
     const mailerSuperKeys = new Map<string, string>();
     const mailerMemo = new Map<Symbol, boolean>();
+    const skipListWrites = new Map<string, boolean>();
     let constantTable: ConstantTableRows | undefined;
     let urlHelpersIncluded: UrlHelpersIncluded | undefined;
 
@@ -73,6 +88,19 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       if (sf && ROUTES_AUGMENTATION.test(fileName))
         urlHelpersIncluded = readUrlHelpersIncluded(sf, urlHelpersIncluded);
       if (!sf || sf.isDeclarationFile) continue;
+      const writes = (sf.text.includes(SKIP_LIST) ? readSkipListWrites(sf) : []).filter(
+        ({ receiver }) => receiver.kind !== ts.SyntaxKind.SuperKeyword,
+      );
+      const types = checker.getTypeAtLocation(writes.map(({ receiver }) => receiver));
+      for (const [i, { receiver, mutated }] of writes.entries()) {
+        for (const symbol of types[i] ? classSymbols(types[i]) : []) {
+          const key = symKey(symbol, project);
+          const named =
+            receiver.getText() === symbol.name || receiver.kind === ts.SyntaxKind.ThisKeyword;
+          if (!classKeyFile(key) || (classKeyFile(key) === sf.fileName && named)) continue;
+          skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
+        }
+      }
       const defaults = new Set<string>();
       const named = new Set<string>();
       sf.forEachChild((node) => {
@@ -126,11 +154,12 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       constantTable,
       urlHelpersIncluded,
       inheritedStateMachines: inheritedStateMachines(
-        usesStateMachines ? superKeys : new Map(),
+        usesStateMachines || skipListWrites.size > 0 ? superKeys : new Map(),
         (fileName) => {
           const sf = program.getSourceFile(fileName);
           return sf && stateMachineClasses(sf);
         },
+        skipListWrites,
       ),
     };
   } finally {

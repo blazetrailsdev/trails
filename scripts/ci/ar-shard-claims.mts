@@ -4,6 +4,8 @@ const QUEUE_AUTHOR = {
   email: "ci-queue@users.noreply.github.com",
   date: "2026-01-01T00:00:00Z",
 };
+/** What a leg may spend waiting out rate limits in all: its job times out at about 20 minutes. */
+const LIMIT_WAIT_MS = 120_000;
 
 export interface Leg {
   index: number;
@@ -27,14 +29,15 @@ export interface Claims {
 /**
  * The refs a leg of ar-shard-queue.mts claims batches with. A leg moves past
  * batch i only when another leg's claim on it exists, or when GitHub refused
- * this leg's ref write and i is in another leg's static split, which that leg
- * runs whether it is refused too or still claiming. So no batch is dropped,
- * though one may run twice.
+ * this leg's ref write (or limited it for longer than the leg can wait) and i
+ * is in another leg's static split, which that leg runs whether it is refused
+ * too or still claiming. So no batch is dropped, though one may run twice.
  */
 export function shardClaims({ index, count, queue, api, token }: Leg): Claims {
   let shared = token !== undefined;
   let target: string | null = null;
   let ambiguous = false;
+  let patience = LIMIT_WAIT_MS;
 
   async function request(method: string, path: string, body?: unknown): Promise<Response> {
     ambiguous = false;
@@ -58,10 +61,12 @@ export function shardClaims({ index, count, queue, api, token }: Leg): Claims {
               /secondary rate limit/i.test(await response.clone().text()))));
       if (response instanceof Response && !limited && status < 500) return response;
       if (method === "POST" && !limited) ambiguous = true;
-      if (attempt === 5)
+      if (attempt === 5) {
+        if (limited) return response;
         throw new Error(
           `${method} ${path}${body === undefined ? "" : ` ${JSON.stringify(body)}`} failed with ${status}${response instanceof Response ? `: ${await response.text()}` : ""}`,
         );
+      }
       const retryAfter = response instanceof Response ? response.headers.get("retry-after") : null;
       const reset = response instanceof Response ? response.headers.get("x-ratelimit-reset") : null;
       const wait = retryAfter
@@ -73,6 +78,10 @@ export function shardClaims({ index, count, queue, api, token }: Leg): Claims {
           : limited
             ? 60_000
             : 2000 * attempt;
+      if (limited) {
+        if (wait > patience) return response;
+        patience -= wait;
+      }
       await new Promise((resolve) => setTimeout(resolve, wait));
     }
   }
@@ -94,8 +103,7 @@ export function shardClaims({ index, count, queue, api, token }: Leg): Claims {
       committer: QUEUE_AUTHOR,
     });
     if (response.status === 201) target = ((await response.json()) as { sha: string }).sha;
-    else if (response.status === 403 || response.status === 404)
-      await refused("the queue commit", response);
+    else if ([403, 404, 429].includes(response.status)) await refused("the queue commit", response);
     else
       throw new Error(
         `creating the queue commit failed with ${response.status}: ${await response.text()}`,
@@ -112,7 +120,7 @@ export function shardClaims({ index, count, queue, api, token }: Leg): Claims {
         );
       return ambiguous;
     }
-    if (response.status === 403 || response.status === 404) {
+    if ([403, 404, 429].includes(response.status)) {
       await refused(ref, response);
       return ambiguous;
     }

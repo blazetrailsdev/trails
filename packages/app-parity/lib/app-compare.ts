@@ -482,8 +482,8 @@ export async function readCalls(
     /^config\/(routes(\.rb|\/)|initializers\/inflections\.rb$)/.test(file),
   );
   const all = JSON.stringify(Object.fromEntries(drawn));
-  const { all: routes } = await read<string[]>("routes", { all });
-  return [await read<CallFile>("calls", byFile), { columns, routes, inflector }];
+  const { all: drawnNames } = await read<Pick<Names, "routes" | "acronyms">>("routes", { all });
+  return [await read<CallFile>("calls", byFile), { columns, ...drawnNames, inflector }];
 }
 
 export async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {

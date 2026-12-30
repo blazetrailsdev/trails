@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ValueType } from "@blazetrails/activemodel";
 import { Base } from "../../lib/base.js";
 import { loadSchemaFromAdapter } from "../../lib/model-schema.js";
@@ -10,6 +10,9 @@ import { columnFor } from "../support/quoting-host.js";
 import { lookupCastType } from "../../lib/connection-adapters/abstract/quoting.js";
 import { adapterDouble, establishConnectionTo } from "../support/adapter-double.js";
 import { fixtures } from "../support/use-fixtures.js";
+import { Notifications } from "@blazetrails/activesupport";
+import { SQLCounter } from "../../lib/testing/query-assertions.js";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 
 class UuidType extends ValueType {
   override type(): string {
@@ -415,5 +418,108 @@ describe("ModelSchema.load_schema monitor waiter (trails)", () => {
     (Topic as unknown as { _schemaLoadPromise: Promise<void> })._schemaLoadPromise = held;
     await Topic.loadSchema();
     expect(Object.keys(Topic.columnsHash())).toContain("title");
+  });
+});
+
+describe("a schema load two flows want on one pinned connection (trails)", () => {
+  fixtures({});
+
+  it("is not awaited by the flow whose transaction holds the lock it needs", async () => {
+    class Cold extends Base {
+      static override tableName = "topics";
+    }
+    await Cold.connectionPool().schemaCache.clearDataSourceCacheBang("topics");
+
+    let opened!: () => void;
+    let queued!: () => void;
+    const transactionOpen = new Promise<void>((resolve) => (opened = resolve));
+    const loadQueued = new Promise<void>((resolve) => (queued = resolve));
+
+    const holder = new Thread(() =>
+      Base.transaction(async () => {
+        opened();
+        await loadQueued;
+        await Cold.loadSchema();
+        return Object.keys(Cold.columnsHash());
+      }),
+    );
+    const poller = new Thread(async () => {
+      await transactionOpen;
+      const load = Cold.loadSchema();
+      setTimeout(queued, 20);
+      await load;
+      return Object.keys(Cold.columnsHash());
+    });
+
+    const [held, polled] = await Promise.all([holder.value(), poller.value()]);
+    expect(held).toContain("title");
+    expect(polled).toEqual(held);
+  }, 5_000);
+
+  it("is awaited by a second caller in the same transaction, which runs no query of its own", async () => {
+    const schemaQueries = async (callers: number) => {
+      class Cold extends Base {
+        static override tableName = "topics";
+      }
+      await Cold.connectionPool().schemaCache.clearDataSourceCacheBang("topics");
+      const counter = new SQLCounter();
+      await Notifications.subscribed(counter, "sql.active_record", () =>
+        Base.transaction(() =>
+          Promise.all(Array.from({ length: callers }, () => Cold.loadSchema())),
+        ),
+      );
+      return counter.logAll.length - counter.log.length;
+    };
+
+    await schemaQueries(1);
+    const alone = await schemaQueries(1);
+    expect(alone).toBeGreaterThan(0);
+    expect(await schemaQueries(2)).toBe(alone);
+  });
+});
+
+describe("a synchronous schema load ahead of the primary key (trails)", () => {
+  fixtures({});
+  afterEach(() => vi.restoreAllMocks());
+
+  it("leaves the key for the awaited load to find", async () => {
+    class Cold extends Base {
+      static override tableName = "owners";
+    }
+    const { schemaCache } = Cold.connectionPool();
+    await schemaCache.clearDataSourceCacheBang("owners");
+    await schemaCache.columnsHash("owners");
+    expect(Object.keys(Cold.columnsHash())).toContain("owner_id");
+
+    await Cold.loadSchema();
+    expect(Cold.primaryKey).toBe("owner_id");
+  });
+
+  it("does not send a second caller away before the first load has the key", async () => {
+    class Cold extends Base {
+      static override tableName = "owners";
+    }
+    const { schemaCache } = Cold.connectionPool();
+    await schemaCache.clearDataSourceCacheBang("owners");
+
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const primaryKeys = schemaCache.primaryKeys.bind(schemaCache);
+    const reached = new Promise<void>((resolve) => {
+      vi.spyOn(schemaCache, "primaryKeys").mockImplementation(async (tableName) => {
+        resolve();
+        await released;
+        return await primaryKeys(tableName);
+      });
+    });
+
+    const first = Cold.loadSchema();
+    await reached;
+    expect(Object.keys(Cold.columnsHash())).toContain("owner_id");
+    const second = Cold.loadSchema().then(() => Cold.primaryKey);
+    setTimeout(release, 20);
+
+    expect(await second).toBe("owner_id");
+    await first;
   });
 });

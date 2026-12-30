@@ -8,8 +8,6 @@ import { requirePlaywright } from "../../lib/action-dispatch/system-testing/driv
 import { SystemTestCase } from "../../lib/action-dispatch/system-test-case.js";
 import { Server, vite } from "../../lib/action-dispatch/system-testing/server.js";
 
-vite.playwright ??= await import("playwright");
-
 const trails = TopLevel.Trails;
 TopLevel.Trails = {
   ...trails,
@@ -29,11 +27,10 @@ afterAll(() => {
   TopLevel.Trails = trails;
 });
 try {
-  await SystemTestCase.startApplication(
-    await import("vitest"),
-    await import("vite"),
-    await import("playwright"),
-  );
+  vite.vitest = await import("vitest");
+  vite.createServer = (await import("vite")).createServer;
+  vite.playwright = await import("playwright");
+  await SystemTestCase.startApplication();
 } finally {
   Server.silencePuma = false;
 }

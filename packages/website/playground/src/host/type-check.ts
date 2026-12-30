@@ -211,7 +211,15 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
           cls.name !== undefined && superKeys.has(`${path}#${cls.name.text}`);
         const { text: code, deltas } = modelTypes.virtualize(text, path, {
           isModelClass,
-          prependImports: modelTypes.resolveAutoImports(text, path, registry, { isModelClass }),
+          prependImports: modelTypes.resolveAutoImports(
+            text,
+            path,
+            registry,
+            { isModelClass },
+            undefined,
+            undefined,
+            { root: "" },
+          ),
           schemaColumnsByTable: columns,
         });
         model = { source: text, context, text: code, deltas };

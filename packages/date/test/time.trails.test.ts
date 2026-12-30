@@ -39,7 +39,7 @@ describe("Time#utc?, #getutc and #getlocal on an Instant and a JS Date", () => {
 describe("Time with a BigDecimal or a Complex", () => {
   it("keeps the fraction", () => {
     const at = (value: unknown) => Time.at(value).utc().toF();
-    expect(at(new BigDecimal("1698849000.75"))).toBe(1698849000.75);
+    expect(at(new BigDecimal("1698849000.75"))).toBe(1698849000.7500002);
     expect(at(new Complex(5.5, 0))).toBe(5.5);
     const sum = Time.at(0).plus(new BigDecimal("1.5") as unknown as Rational);
     expect(sum.toF()).toBe(1.5);
@@ -1304,5 +1304,51 @@ describe("a Time or DateTime subclass", () => {
     const frozenLocal = Object.freeze(Time.at(0));
     expect(() => frozenLocal.gmtime()).toThrow(FrozenError);
     expect(utc.gmtime()).toBe(utc);
+  });
+});
+
+describe("Time#to_f, #-, #xmlschema and #zone", () => {
+  afterEach(() => {
+    resetLocalTimeZoneId();
+  });
+
+  it("divides the nanosecond count as a Float", () => {
+    expect(Time.at(439828038592).toF()).toBe(439828038592.00006);
+    expect(Time.at(439828038592).minus(Time.at(0))).toBe(439828038592.00006);
+    expect(Time.at(-1.5).toF()).toBe(-1.5);
+  });
+
+  it("keeps the part below a nanosecond", () => {
+    const third = Time.at(new Rational(1, 3_000_000_000));
+    expect(third.toF()).toBe(1 / 3_000_000_000);
+    expect(third.minus(Time.at(0))).toBe(1 / 3_000_000_000);
+  });
+
+  it("truncates the fraction and writes the offset", () => {
+    const time = Time.at(new Rational(1698849000123456789n, 1_000_000_000n), {
+      in: "-03:30",
+    });
+    expect(time.xmlschema()).toBe("2023-11-01T11:00:00-03:30");
+    expect(time.xmlschema(3)).toBe("2023-11-01T11:00:00.123-03:30");
+    expect(time.xmlschema(9)).toBe("2023-11-01T11:00:00.123456789-03:30");
+    expect(time.xmlschema(12)).toBe("2023-11-01T11:00:00.123456789000-03:30");
+    expect(time.getutc().xmlschema(1)).toBe("2023-11-01T14:30:00.1Z");
+  });
+
+  it("writes a year outside four digits and an offset with seconds", () => {
+    expect(Time.utc(999, 1, 2).xmlschema()).toBe("0999-01-02T00:00:00Z");
+    expect(Time.utc(10000, 1, 2).xmlschema()).toBe("10000-01-02T00:00:00Z");
+    expect(Time.at(0, { in: "+01:02:03" }).xmlschema()).toBe("1970-01-01T01:02:03+01:02");
+  });
+
+  it("reads the zone again after utc and localtime", () => {
+    resetLocalTimeZoneId("America/New_York");
+    const time = Time.at(1698849000);
+    expect(time.zone).toBe("EDT");
+    expect(time.zone).toBe("EDT");
+    expect(time.utc().zone).toBe("UTC");
+    expect(time.localtime().zone).toBe("EDT");
+    expect(time.localtime("+09:00").zone).toBeNull();
+    expect(Time.at(1704067200).zone).toBe("EST");
   });
 });

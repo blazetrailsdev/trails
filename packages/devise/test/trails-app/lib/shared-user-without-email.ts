@@ -1,10 +1,21 @@
+import type { Base } from "@blazetrails/activerecord";
 import { Concern, extend } from "@blazetrails/activesupport";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import type { Devise } from "../../../lib/index.js";
 
-interface Host {
-  devise(...modules: (string | Record<string, unknown>)[]): void;
-}
+type Host = Pick<typeof Base, "devise">;
+
+export interface SharedUserWithoutEmail
+  extends
+    Devise.Models.Authenticatable,
+    Devise.Models.DatabaseAuthenticatable,
+    Devise.Models.Lockable,
+    Devise.Models.Recoverable,
+    Devise.Models.Registerable,
+    Devise.Models.Rememberable,
+    Devise.Models.Timeoutable,
+    Devise.Models.Trackable {}
 
 export const SharedUserWithoutEmail = {
   emailChanged(): never {

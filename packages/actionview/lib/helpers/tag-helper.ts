@@ -743,9 +743,10 @@ export class TagBuilder {
     } else {
       value = escape ? unwrappedHtmlEscape(value) : rbObjAsString(value);
     }
-    if (rbObjAsString(value).includes('"')) value = rbObjAsString(value).replaceAll('"', "&quot;");
+    value = rbObjAsString(value);
+    if ((value as string).includes('"')) value = (value as string).replaceAll('"', "&quot;");
 
-    return `${key}="${rbObjAsString(value)}"`;
+    return `${key}="${value as string}"`;
   }
 
   /** @internal */

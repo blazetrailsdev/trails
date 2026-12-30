@@ -35,15 +35,11 @@ export class FeatureCheckContext {
   }
 
   get groupResolver(): GroupResolver {
-    return this._feature
-      ? this._feature.groupResolver
-      : (TopLevel.Flipper as unknown as GroupResolver);
+    return this._feature ? this._feature.groupResolver : TopLevel.Flipper!;
   }
 
   get featureResolver(): FeatureResolver {
-    return this._feature
-      ? this._feature.featureResolver
-      : (TopLevel.Flipper as unknown as FeatureResolver);
+    return this._feature ? this._feature.featureResolver : TopLevel.Flipper!;
   }
 
   get instanceKey(): unknown {

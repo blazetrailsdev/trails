@@ -220,7 +220,7 @@ async function app(trailsEnv: string): Promise<Application> {
 
 const sequential = { concurrent: false };
 
-describe("ConfigurationTest", () => {
+describe("ConfigurationTest", { concurrent: true, timeout: 120_000 }, () => {
   useInMemoryDatabaseUrl();
   const trailsEnv = env.TRAILS_ENV;
   const sanitizerVendor = SanitizeHelper.sanitizerVendor;

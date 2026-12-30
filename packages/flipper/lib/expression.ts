@@ -15,6 +15,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { Struct } from "@blazetrails/ruby-compat/struct";
 import { constGet, rbModConstants } from "@blazetrails/ruby-compat/variable";
 import { Builder } from "./expression/builder.js";
@@ -77,7 +78,7 @@ export class Expression {
 
   /** @internal */
   private constructor(name: unknown, args: readonly (Expression | Constant)[] = []) {
-    this.name = rbObjAsString(name);
+    this.name = stringValue(rbObjAsString(name));
     const functionName = this.name;
     const { Expressions } = TopLevel.Flipper!;
     if (!rbModConstants(Expressions, false).includes(functionName)) {
