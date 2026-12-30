@@ -1,18 +1,23 @@
+import { Map } from "@blazetrails/ruby-compat/concurrent/map";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { AdapterBuilder, type AdapterCallable, type WrapperClass } from "./adapter-builder.js";
 import type { Adapter } from "./adapter.js";
 import { Memory } from "./adapters/memory.js";
 import type { DSL } from "./dsl.js";
+import type { NamedConfiguration } from "./named-configuration.js";
 
 export class Configuration {
   /** @internal */
   private _builder: AdapterBuilder;
   /** @internal */
-  private _default: () => DSL;
+  protected _default: () => DSL;
+  /** @internal */
+  private _namedConfigurations: Map<string, NamedConfiguration>;
 
   constructor(_options: object = {}) {
     this._builder = new AdapterBuilder((builder) => builder.store(Memory));
     this._default = () => TopLevel.Flipper!.new(this._builder.toAdapter());
+    this._namedConfigurations = new Map();
   }
 
   adapter(): Adapter;
@@ -56,6 +61,60 @@ export class Configuration {
     } else {
       return this._default();
     }
+  }
+
+  named(name: string): NamedConfiguration;
+  named(
+    name: string,
+    block: (named: NamedConfiguration) => Promise<unknown>,
+  ): Promise<NamedConfiguration>;
+  named(name: string, block: (named: NamedConfiguration) => unknown): NamedConfiguration;
+  named(
+    name: string,
+    block?: (named: NamedConfiguration) => unknown,
+  ): NamedConfiguration | Promise<NamedConfiguration> {
+    name = TopLevel.Flipper!.normalizeNamedInstanceName(name);
+    TopLevel.Flipper!.validateNamedInstanceNameBang(name);
+
+    const existing = this.namedConfiguration(name);
+    if (existing) {
+      const result = block?.(existing);
+      /** @inventedArm if — PERMANENT */
+      if (result instanceof Promise) return result.then(() => existing);
+      return existing;
+    }
+
+    const created = new TopLevel.Flipper!.NamedConfiguration(name);
+    const publish = (): NamedConfiguration | Promise<NamedConfiguration> => {
+      const published = this._namedConfigurations.putIfAbsent(name, created) ?? created;
+      if (block && published !== created) {
+        const result = block(published);
+        /** @inventedArm if — PERMANENT */
+        if (result instanceof Promise) return result.then(() => published);
+      }
+      return published;
+    };
+    const result = block?.(created);
+    /** @inventedArm if — PERMANENT */
+    if (result instanceof Promise) return result.then(publish);
+    return publish();
+  }
+
+  namedConfiguration(name: string): NamedConfiguration | null {
+    const found = this._namedConfigurations.get(name);
+    if (found) return found;
+
+    return (
+      this._namedConfigurations.get(TopLevel.Flipper!.normalizeNamedInstanceName(name)) ?? null
+    );
+  }
+
+  namedInstanceNames(): string[] {
+    return this._namedConfigurations.keys();
+  }
+
+  namedConfigurations(): NamedConfiguration[] {
+    return this._namedConfigurations.values();
   }
 
   /** @internal */

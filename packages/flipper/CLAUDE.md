@@ -88,6 +88,18 @@ reader (`Flipper::Actor`) or a method (`Identifier`); `Types::Actor` takes both.
 `Adapters::Memoizable` forwards every missed name to its adapter through
 `methodMissingPrototype`, which keeps `then` silent.
 
+`Flipper` itself answers the camelCase spelling of each configured name
+(`cross_app` is `Flipper.crossApp`), and the name keeps its Ruby spelling everywhere
+else: `Flipper.named("cross_app")`, `envKey`, the environment variables. A name whose
+camelCase spelling `Flipper` already answers is rejected, JS built-ins (`name`, `then`)
+included. An unconfigured name reads as `undefined`, where Ruby raises. If two names
+have one spelling (`app_2` and `app2`), `Flipper.app2` is the first one configured;
+`Flipper.named` tells them apart. `NamedProxy` forwards to the thread's DSL through
+`methodMissingPrototype`.
+
+A named instance configured with `cloud` raises `LoadError` when it is built, until
+`flipper/cloud` is ported.
+
 ## The `value` column is read from an awaited schema cache (`value_not_text?`)
 
 `column_for_attribute` queries the table in Ruby. Here it reads the schema cache, so

@@ -47,6 +47,33 @@ trails db:migrate
 `--table-prefix=cross_app_` to either generator. Both generators also need
 `@blazetrails/trailties` and `@blazetrails/thor`.
 
+## Named instances
+
+A second, isolated Flipper has its own adapter and groups:
+
+```ts
+import { Flipper } from "@blazetrails/flipper";
+import type { NamedProxy } from "@blazetrails/flipper/named-proxy";
+
+declare module "@blazetrails/flipper" {
+  namespace Flipper {
+    const crossApp: NamedProxy;
+  }
+}
+
+Flipper.configure((config) => {
+  config.named("cross_app", (crossApp) => {
+    crossApp.adapter(() => new Flipper.Adapters.Memory());
+  });
+});
+
+await Flipper.crossApp.enable("search");
+await Flipper.named("cross_app").isEnabled("search");
+```
+
+The name is snake case, as in Ruby, and `Flipper` answers its camelCase spelling. The
+`declare module` block is only for the type checker; `Flipper.named` needs none.
+
 ## Caching reads
 
 `ActiveSupportCacheStore` keeps the wrapped adapter's reads in any
@@ -54,6 +81,7 @@ trails db:migrate
 
 ```ts
 import { MemoryStore } from "@blazetrails/activesupport";
+import { Flipper } from "@blazetrails/flipper";
 import { ActiveRecord } from "@blazetrails/flipper/adapters/active-record";
 import { ActiveSupportCacheStore } from "@blazetrails/flipper/adapters/active-support-cache-store";
 
@@ -102,7 +130,7 @@ the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
 `Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, `Feature`, `DSL`,
-`Configuration`, `AdapterBuilder` and the `Flipper` module are here. You can
+`Configuration`, named instances, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:active-record` and `flipper:update`
 generators set up. Named instances, the other storage adapters, the UI and the API

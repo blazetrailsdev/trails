@@ -1,8 +1,20 @@
+import { Map } from "@blazetrails/ruby-compat/concurrent/map";
 import { Delegator } from "@blazetrails/ruby-compat/delegate";
 import { File } from "@blazetrails/ruby-compat/file";
 import { classModule, constSet, extend, type Extended } from "@blazetrails/ruby-compat/include";
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
-import { rbObjAsString, rbObjId, TopLevel } from "@blazetrails/ruby-compat/object";
+import { KERNEL_METHODS, PROTOCOL_PROBES } from "@blazetrails/ruby-compat/method-missing-proxy";
+import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import {
+  camelized,
+  nameErrMesgReceiver,
+  rbInspect,
+  rbObjAsString,
+  rbObjId,
+  rbObjRespondTo,
+  TopLevel,
+} from "@blazetrails/ruby-compat/object";
+import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Actor } from "./actor.js";
 import { AdapterBuilder } from "./adapter-builder.js";
@@ -66,6 +78,8 @@ import { Identifier } from "./identifier.js";
 import { Memory } from "./instrumenters/memory.js";
 import { Noop } from "./instrumenters/noop.js";
 import { METADATA } from "./metadata.js";
+import { NamedConfiguration } from "./named-configuration.js";
+import { NamedProxy } from "./named-proxy.js";
 import { Registry } from "./registry.js";
 import { SemVer as FlipperSemVer } from "./sem-ver.js";
 import { Gzip } from "./serializers/gzip.js";
@@ -128,6 +142,8 @@ export class Flipper {
     extend(this, Groups);
   }
 
+  static readonly NAMED_INSTANCE_NAME = /^[a-z_][a-z0-9_]*$/;
+
   static readonly InstrumentationNamespace = "flipper";
 
   static readonly RESERVED_KEY_PREFIX = "__flipper";
@@ -136,6 +152,8 @@ export class Flipper {
   private static _configuration: Configuration | null = null;
   /** @internal */
   private static _groupsRegistry: Registry<Group> | null = null;
+  /** @internal */
+  private static _namedInstanceProxies = new Map<string, NamedProxy>();
 
   static isReservedKey(key: unknown): boolean {
     return rbObjAsString(key).startsWith(this.RESERVED_KEY_PREFIX);
@@ -172,6 +190,87 @@ export class Flipper {
   static set instance(flipper: DSL | null) {
     if (flipper) this.claimInstanceOwner(flipper, Flipper);
     Thread.current().set("flipper_instance", flipper);
+  }
+
+  static named(name: string): NamedProxy {
+    name = this.normalizeNamedInstanceName(name);
+    this.namedConfiguration(name);
+    return this._namedInstanceProxies.computeIfAbsent(name, () => new NamedProxy(name));
+  }
+
+  /** @internal */
+  static namedConfiguration(name: string): NamedConfiguration {
+    const configured = this.findNamedConfiguration(name);
+    if (configured) return configured;
+
+    throw new NamedInstanceNotFound(
+      `Named instance ${rbInspect(stringToSym(this.normalizeNamedInstanceName(name)))} has not been configured`,
+    );
+  }
+
+  /** @internal */
+  static namedConfigurations(config: Configuration = this.configuration): NamedConfiguration[] {
+    return rbObjRespondTo(config, "namedConfigurations") ? config.namedConfigurations() : [];
+  }
+
+  /** @internal */
+  static namedInstance(name: string): DSL {
+    const configured = this.namedConfiguration(name);
+    let instances = Thread.current().get("__flipper_named_instances__") as globalThis.Map<
+      string,
+      { configuration: NamedConfiguration; version: number; instance: DSL }
+    > | null;
+    if (instances == null) {
+      instances = new globalThis.Map();
+      Thread.current().set("__flipper_named_instances__", instances);
+    }
+    const cached = instances.get(name);
+
+    if (cached && cached.configuration === configured && cached.version === configured.version) {
+      return cached.instance;
+    } else {
+      for (;;) {
+        const version = configured.version;
+        const instance = configured.default();
+        if (version !== configured.version) continue;
+
+        instances.set(name, { configuration: configured, version, instance });
+        return instance;
+      }
+    }
+  }
+
+  /** @internal */
+  static resetNamedInstances(): void {
+    Thread.current().set("__flipper_named_instances__", null);
+  }
+
+  /** @internal */
+  static normalizeNamedInstanceName(name: string): string {
+    if (typeof name !== "string") {
+      throw new InvalidNamedInstanceName("Named instance name must be a String or Symbol");
+    }
+
+    const normalized = isSymbol(name) ? symbolToS(name) : name;
+    if (!this.NAMED_INSTANCE_NAME.test(normalized)) {
+      throw new InvalidNamedInstanceName(
+        `Named instance ${rbInspect(name)} must use lowercase snake case`,
+      );
+    }
+
+    return normalized;
+  }
+
+  /** @internal */
+  static validateNamedInstanceNameBang(name: string): string {
+    const methodName = camelized(name);
+    if (methodName in this || KERNEL_METHODS.has(methodName) || PROTOCOL_PROBES.has(methodName)) {
+      throw new InvalidNamedInstanceName(
+        `Named instance ${rbInspect(stringToSym(name))} conflicts with an existing Flipper method`,
+      );
+    }
+
+    return name;
   }
 
   static async isEnabled(name: string, ...args: unknown[]): Promise<boolean> {
@@ -371,8 +470,40 @@ export class Flipper {
     this._groupsRegistry = registry;
   }
 
+  static respondToMissing(methodName: string, _includePrivate: boolean = false): boolean {
+    return this.namedAccessor(methodName) != null;
+  }
+
+  static methodMissing(methodName: string, ...args: unknown[]): NamedProxy {
+    const proxy = args.length === 0 ? this.namedAccessor(methodName) : null;
+    if (proxy) return proxy;
+    throw new NoMethodError(
+      `undefined method '${methodName}' for ${nameErrMesgReceiver(this)}`,
+      methodName,
+      args,
+      false,
+      { receiver: this },
+    );
+  }
+
   /** @internal */
-  private static claimInstanceOwner(instance: unknown, owner: InstanceOwner): boolean {
+  private static namedAccessor(methodName: string): NamedProxy | null {
+    const name = this.namedConfigurations().find(
+      ({ name }) => camelized(name) === methodName,
+    )?.name;
+    if (name == null || !this.findNamedConfiguration(name)) return null;
+
+    return this._namedInstanceProxies.get(name) ?? this.named(name);
+  }
+
+  /** @internal */
+  private static findNamedConfiguration(name: string): NamedConfiguration | null {
+    const config = this.configuration;
+    return rbObjRespondTo(config, "namedConfiguration") ? config.namedConfiguration(name) : null;
+  }
+
+  /** @internal */
+  static claimInstanceOwner(instance: unknown, owner: InstanceOwner): boolean {
     const dsl = this.unwrapFlipperDsl(instance);
     if (!dsl) return false;
 
@@ -469,6 +600,8 @@ export class Flipper {
   static readonly GateValues: typeof GateValues = GateValues;
   static readonly Groups: typeof Groups = Groups;
   static readonly Identifier: typeof Identifier = Identifier;
+  static readonly NamedConfiguration: typeof NamedConfiguration = NamedConfiguration;
+  static readonly NamedProxy: typeof NamedProxy = NamedProxy;
   static readonly Registry: typeof Registry = Registry;
   static readonly SemVer: typeof FlipperSemVer = FlipperSemVer;
   static readonly SyncVersion: typeof SyncVersion = SyncVersion;
@@ -478,6 +611,24 @@ export class Flipper {
   static isDeprecatedRubyVersion = isDeprecatedRubyVersion;
 }
 constSet(TopLevel, "Flipper", Flipper);
+
+Object.setPrototypeOf(
+  Flipper,
+  new Proxy(Object.create(Object.getPrototypeOf(Flipper) as object) as object, {
+    get(target, name, receiver: typeof Flipper) {
+      if (
+        typeof name === "symbol" ||
+        Reflect.has(target, name) ||
+        PROTOCOL_PROBES.has(name) ||
+        KERNEL_METHODS.has(name) ||
+        !receiver.respondToMissing(name)
+      ) {
+        return Reflect.get(target, name, receiver);
+      }
+      return receiver.methodMissing(name);
+    },
+  }),
+);
 
 const LIB = File.expandPath(decodeURIComponent(new URL(".", import.meta.url).pathname));
 if (!LOAD_PATH.includes(LIB)) LOAD_PATH.push(LIB);
