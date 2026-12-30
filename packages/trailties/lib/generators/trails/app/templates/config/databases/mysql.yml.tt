@@ -12,6 +12,9 @@ const defaults = {
 };
 <% if (!this.options.skipSolid) { -%>
 
+<% if (this.appName().length > 57) { -%>
+// prettier-ignore
+<% } -%>
 const primaryProduction = {
   ...defaults,
   database: "<%= this.appName() %>_production",
@@ -20,6 +23,9 @@ const primaryProduction = {
 };
 <% } -%>
 
+<% if (this.appName().length > (this.options.skipSolid ? 55 : 64)) { -%>
+// prettier-ignore
+<% } -%>
 export default {
   development: {
     ...defaults,

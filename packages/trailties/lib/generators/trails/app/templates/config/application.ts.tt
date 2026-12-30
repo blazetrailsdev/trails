@@ -21,6 +21,9 @@ export const <%= this.appConstBase() %> = constDefined(TopLevel, "<%= this.appCo
 
 export class Application extends Trails.Application {
   static {
+<% if (this.appConstBase().length > 64) { -%>
+    // prettier-ignore
+<% } -%>
     constSet(<%= this.appConstBase() %>, "Application", this);
     Trails.Application.register(this, import.meta.dirname);
 

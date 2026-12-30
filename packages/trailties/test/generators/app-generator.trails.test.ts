@@ -93,6 +93,33 @@ describe("AppGenerator (trails-only)", () => {
     }
   });
 
+  it("gives an app's and a plugin's bin/eslint RuboCop's --fail-level=E", async () => {
+    for (const [name, generatorClass] of [
+      ["app", AppGenerator],
+      ["bukkits", PluginGenerator],
+    ] as const) {
+      const root = File.join(tmpDir, name);
+      await new generatorClass([root], { skipInstall: true }).invokeAll();
+      const bin = path.join(root, "node_modules/.bin");
+      fs.mkdirSync(bin, { recursive: true });
+      const script = '#!/bin/sh\necho "$@"\n';
+      fs.writeFileSync(path.join(bin, "eslint"), `${script}exit $ESLINT_STATUS\n`, { mode: 0o755 });
+      fs.writeFileSync(path.join(bin, "prettier"), script, { mode: 0o755 });
+      const run = (status: number, ...args: string[]) =>
+        spawnSync(getProcessAdapter().execPath!(), ["bin/eslint", ...args, "a.ts"], {
+          cwd: root,
+          encoding: "utf8",
+          env: { PATH: env.PATH, ESLINT_STATUS: String(status) },
+        });
+      expect(run(1).status, name).toBe(1);
+      const offense = run(1, "--fail-level=E");
+      expect(offense.stdout, name).not.toContain("--fail-level");
+      expect(offense.stdout, name).toContain("--exit-on-fatal-error");
+      expect(offense.status, name).toBe(0);
+      expect(run(2, "--fail-level=E").status, name).toBe(2);
+    }
+  });
+
   it("adds image-processing to package.json unless Active Storage is skipped", async () => {
     const dependencies = async (name: string, options: object) => {
       await new AppGenerator(
