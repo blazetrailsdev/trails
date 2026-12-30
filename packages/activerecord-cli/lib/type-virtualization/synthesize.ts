@@ -20,6 +20,7 @@ import {
   type AliasAttributeCall,
   type StateMachineCall,
   type AasmCall,
+  SCOPE_RELATION,
 } from "./walker.js";
 import {
   ownStateMachines,
@@ -1126,30 +1127,44 @@ function renderScope(info: ClassInfo, call: ScopeCall): RenderedLine[] {
   ];
 }
 
-const RELATION_READERS =
-  /^(count|sum|average|minimum|maximum|pluck|pick|ids|isExists|findBy|first|last|take)$/;
+const QUERY_METHODS =
+  /^(all|distinct|eagerLoad|excluding|group|having|includes|inOrderOf|joins|left(Outer)?Joins|limit|lock|none|offset|order|preload|readonly|references|reorder|reverseOrder|rewhere|select|unscope|where|without)$/;
 
-function scopeReturn(
-  info: ClassInfo,
-  call: ScopeCall,
-  seen: ReadonlySet<ScopeCall> = new Set(),
-): string | undefined {
-  if (seen.has(call)) return undefined;
-  const isScope = (c: RuntimeCall): c is ScopeCall => c.kind === "scope";
-  const types = call.returns?.map(({ type, method, isGiven }) => {
-    const scope = info.calls.filter(isScope).find(({ name }) => name === method);
-    if (scope && !scope.typeParameters) return scopeReturn(info, scope, new Set([...seen, call]));
-    if (scope || type || method === undefined) return type;
-    if (info.existingStaticMembers.has(method))
-      return `ReturnType<(typeof ${info.name})[${JSON.stringify(method)}]>`;
-    if (!RELATION_READERS.test(method) || info.classDecl.typeParameters) return undefined;
-    if (!isGiven && /^(first|last|take)$/.test(method)) return `Promise<${info.name} | null>`;
-    return `ReturnType<${AR_IMPORT}.Relation<${info.name}>["${method}"]>`;
+function scopeReturn(info: ClassInfo, call: ScopeCall): string | undefined {
+  const membersOf = (text: string): string[] =>
+    [...text.matchAll(/ extends \{ "([^"]+)":/g)].map(([, name]) => name);
+  const reached = new Set<string>();
+  const reach = ({ returns = [] }: ScopeCall): void => {
+    const texts = returns.map(({ type = "", through = "" }) => type + through);
+    for (const name of texts.flatMap(membersOf)) {
+      if (reached.has(name)) continue;
+      reached.add(name);
+      for (const c of info.calls) if (c.kind === "scope" && c.name === name) reach(c);
+    }
+  };
+  reach(call);
+  const isRead = !reached.has(call.name) && !info.classDecl.typeParameters;
+  const render = (text: string | undefined): string | undefined => {
+    if (!text?.includes(SCOPE_RELATION))
+      return call.isAsync || !/^(undefined|null|false)$/.test(text ?? "null") ? text : undefined;
+    const isPlain =
+      !text.includes("; (") && membersOf(text).every((name) => QUERY_METHODS.test(name));
+    if (!isRead || (isPlain && !call.isAsync)) return undefined;
+    const holder = new RegExp(`${SCOPE_RELATION}(?: extends \\{ "([^"]+)":)?`, "g");
+    return text.replace(holder, (found, name: string | undefined) => {
+      const isOwn = name && info.existingStaticMembers.has(name) && !CLASS_METHODS.has(name);
+      const type = isOwn ? `(typeof ${info.name})` : `${AR_IMPORT}.Relation<${info.name}>`;
+      return found.replace(SCOPE_RELATION, type);
+    });
+  };
+  const types = (call.returns ?? []).map((returned) => {
+    const [type, through] = [render(returned.type), render(returned.through)];
+    if (!type || !through) return type ?? through;
+    return `(${type} extends infer __T ? [unknown] extends [__T] ? ${through} : __T : never)`;
   });
-  if (!types?.some((type) => type)) return undefined;
-  if (call.isAsync)
-    return types.every((type) => type) ? `Promise<Awaited<${types.join(" | ")}>>` : undefined;
-  return [...new Set(types.map((type) => type ?? "null"))].join(" | ");
+  const union = (none: string): string => [...new Set(types.map((t) => t ?? none))].join(" | ");
+  if (call.isAsync) return `Promise<Awaited<${union("unknown")}>>`;
+  return types.some((type) => type) ? union("null") : undefined;
 }
 
 function renderClassMethod(info: ClassInfo, name: string, m: ts.MethodDeclaration): string {

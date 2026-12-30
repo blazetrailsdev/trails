@@ -577,27 +577,42 @@ describe("collectBaseDescendants", () => {
       const sentAt = (body: string) => readers(app(body), "post", SENT_AT);
       expect(sentAt("\n  static { include(this, Acc); this.x = []; }\n")).toEqual([TWZ, TWZ]);
       expect(sentAt("\n  static { this.x = []; include(this, Acc); }\n")).toEqual([TIME, TIME]);
-      expect(sentAt("\n  static x = [];\n  static { include(this, Acc); }\n")).toEqual([
-        TIME,
-        TIME,
-      ]);
+      expect(sentAt("\n  static x = []; static { include(this, Acc); }\n")).toEqual([TIME, TIME]);
       expect(sentAt('\n  static { include(this, Acc); this.x.push("a"); }\n')).toEqual(either);
     });
 
-    test("an included hook's skip list is unread where the class it is included in is", () => {
+    test.each([
+      ["a loop over the models", "for (const m of [Post, User]) include(m, Acc);"],
+      ["another concern's loop", "for (const m of [Post, User]) include(m, Outer);"],
+      ["a loop over the concerns", "for (const mod of [Acc]) include(Post, mod);"],
+      ["a spread", "const mods = [Acc];\ninclude(Post, ...mods);"],
+      ["a callback", "[Acc].forEach((m) => include(Post, m));"],
+      ["a namespace's values", "include(Post, ...Object.values(accs));"],
+      ["a renamed include", "mix(Post, Acc);"],
+      ["a namespace's include", "AS.include(Post, Acc);"],
+      ["a condition", "if (c) include(Post, Acc);", TWZ],
+      ["a function", "onLoad(() => include(Post, Acc));", TWZ],
+      ["a class's condition", "class K extends Base { static { if (c) include(this, Acc); } }"],
+      ["a class's method", "class K extends Base { static f() { include(this, Acc); } }"],
+    ])("keeps either time for a skip list included through %s", (_, write, user = "") => {
       const app = {
-        ...concern(`base.x = ["sent_at"];`),
+        ...concern(
+          `base.x = ["sent_at"];`,
+          'import type { Base } from "@blazetrails/activerecord";',
+        ),
         ...models(),
-        "config/time.ts": `${both}import { Acc } from "../app/models/post/acc.js";\nfor (const m of [Post, User]) include(m, Acc);\n`,
+        "app/models/post/outer.ts": `import { Acc } from "./acc.js";\nexport const Outer = defineModule({ [included](base: typeof Base) { include(base, Acc); } });\n`,
+        "config/time.ts": `${both}import { Base } from "@blazetrails/activerecord";\nimport { Acc } from "../app/models/post/acc.js";\nimport * as accs from "../app/models/post/acc.js";\nimport { Outer } from "../app/models/post/outer.js";\nimport { include as mix } from "@blazetrails/activesupport";\nimport * as AS from "@blazetrails/activesupport";\n${write}\n`,
       };
       expect(readers(app, "post", SENT_AT)).toEqual(either);
+      expect(readers(app, "user", SENT_AT)).toEqual(user ? [user, user] : either);
     });
 
     test("types the macros of a concern included from another file", () => {
       const app = {
         ...concern(`base.hasMany("users");\nbase.x = ["sent_at"];`),
         ...models(),
-        "config/time.ts": `import { Post } from "../app/models/post.js";\nimport { Acc } from "../app/models/post/acc.js";\nonLoad(() => include(Post, Acc));\n`,
+        "config/time.ts": `import { Post } from "../app/models/post.js";\nimport { Acc } from "../app/models/post/acc.js";\ninclude(Post, Acc);\n`,
       };
       expect(readers(app, "post", USERS)).toEqual(["users", "users"]);
       expect(readers(app, "post", SENT_AT)).toEqual([TIME, TIME]);
@@ -605,43 +620,23 @@ describe("collectBaseDescendants", () => {
       expect(readers(app, "user", SENT_AT)).toEqual([TWZ, TWZ]);
     });
 
+    const own = "const concern = extend(Acc, Concern);\nconcern.included";
     test.each([
-      [
-        "a const that extends it",
-        `export const Acc = {};\nconst concern = extend(Acc, Concern);\nconcern.included(null, function () { this.hasMany("users"); });`,
-      ],
-      [
-        "an expression body",
-        `export const Acc = defineModule({ [included]: (base) => base.hasMany("users") });`,
-      ],
-      [
-        "a cast module",
-        `export const Acc = defineModule({ [included](base) { base.hasMany("users"); } }) as Y;`,
-      ],
-      [
-        "a satisfied literal",
-        `export const Acc = defineModule({ [included](base) { base.hasMany("users"); } } satisfies X);`,
-      ],
-      [
-        "a cast receiver",
-        `export const Acc = defineModule({ [included](base) { (base as any).hasMany("users"); } });`,
-      ],
-      [
-        "a default export",
-        `export default defineModule({ [included](base) { base.hasMany("users"); } });`,
-      ],
-    ])("types an included hook written with %s", (how, text) => {
-      const line = how === "a default export" ? 'import Acc from "./post/acc.js";' : ACC;
-      const app = importing({ ...concern(""), "app/models/post/acc.ts": `${text}\n` }, line);
+      ["a const", `const Acc = {};\n${own}(null, function () { this.USERS; });`],
+      ["an expression", "const Acc = defineModule({ [included]: (base) => base.USERS });"],
+      ["a cast module", "const Acc = defineModule({ [included](base) { base.USERS; } }) as Y;"],
+      ["satisfies", "const Acc = defineModule({ [included](base) { base.USERS; } } satisfies X);"],
+      ["a cast", "const Acc = defineModule({ [included](base) { (base as any).USERS; } });"],
+      ["a default export", "default defineModule({ [included](base) { base.USERS; } });"],
+    ])("types an included hook written with %s", (_, text) => {
+      const line = `import ${text.startsWith("default") ? "Acc" : "{ Acc }"} from "./post/acc.js";`;
+      const hook = `export ${text.replace("USERS", 'hasMany("users")')}\n`;
+      const app = importing({ ...concern(""), "app/models/post/acc.ts": hook }, line);
       expect(readers(app, "post", USERS)).toEqual(["users", "users"]);
     });
 
     test.each([
-      [
-        "a package's import type",
-        "o: import('pkg').A<User>",
-        'o: import("pkg").A<import("./user.js").User>',
-      ],
+      ["a package", "o: import('pkg').A<User>", 'o: import("pkg").A<import("./user.js").User>'],
       ["a relative import type", "o: import('../user.js').User", 'o: import("./user.js").User'],
       ["a typeof import type", "o: typeof import('./opt.js')", 'o: typeof import("./post/opt.js")'],
       ["an export clause", "o: Opt", 'o: import("./post/acc.js").Opt'],
@@ -672,35 +667,54 @@ describe("collectBaseDescendants", () => {
       expect(readers(own, "post", by)).toEqual([inClass, inClass]);
     });
 
-    test("types an async scope by the promise of what it returns", () => {
-      const by = /static by: .*?\): \((.*?)\) extends infer/;
+    const page = 'typeof import("./post/acc.js").Page';
+    const load = `ReturnType<(${page})["load"]>`;
+    const CAST = 'import("./post/acc.js").Page';
+    const member = (holder: string, name: string, isEarlier = false) => {
+      const relation = `import("@blazetrails/activerecord").Relation<${holder}>`;
+      const signature = isEarlier
+        ? "{ (...args: any): infer __R; (...args: any): any }"
+        : "(...args: any) => infer __R";
+      return `(${holder === "typeof" ? "(typeof Post)" : relation} extends { "${name}": ${signature} } ? __R : unknown)`;
+    };
+    test.each([
+      ["a value", "return new Page();", "PAGE"],
+      ["a value on one path", "if (a) return new Page();", "PAGE | undefined"],
+      ["a relation", "return this.where(a);", member("Post", "where")],
+    ])("types an async scope that returns %s by its promise", (_, body, expected) => {
+      const by = /static by: .*?\): \((.*?)\) extends infer __Return/;
+      const awaited = expected.replace("PAGE", `InstanceType<${page}>`);
       for (const annotation of ["", ": Promise<Hidden>"]) {
-        const hook = `base.scope("by", async function ()${annotation} { return new Page(); });`;
+        const hook = `base.scope("by", async function (a: any)${annotation} { ${body} });`;
         const app = importing(concern(hook, "export class Page {}\ninterface Hidden {}"), ACC);
-        const expected = `Promise<Awaited<InstanceType<${page}>>>`;
-        expect(readers(app, "post", by)).toEqual([expected, expected]);
+        const type = `Promise<Awaited<${awaited}>>`;
+        expect(readers(app, "post", by)).toEqual([type, type]);
       }
     });
 
-    const page = 'typeof import("./post/acc.js").Page';
-    const load = `ReturnType<(${page})["load"]>`;
+    const castThis = `(ReturnType<(import("./post/acc.js").C)["m"]> extends infer __T ? [unknown] extends [__T] ? ${member("Post", "m")} : __T : never)`;
     test.each([
       ["a function's result", "return Page.load(this);", load],
       ["a constructed object", "return new Page();", `InstanceType<${page}>`],
-      ["a cast", "return this.x() as Page;", 'import("./post/acc.js").Page'],
       ["a const", "const p = Page.load(this);\nreturn p;", load],
       ["a branch", "if (a) return this.where(a);\nreturn Page.load(this);", `null | ${load}`],
       ["a condition", "return a ? Page.load(this) : null;", `${load} | null`],
       ["nothing on one path", "if (a) return Page.load(this);", `${load} | null`],
       ["on every path", "if (a) return Page.load(this);\nelse throw a;", load],
-      ["another scope", "return (this.where(a) as any).paged();", load],
-      [
-        "a cast this",
-        "return (this as C).m.call(this);",
-        'ReturnType<(import("./post/acc.js").C)["m"]>',
-      ],
-      ["a class method", "return this.total();", 'ReturnType<(typeof Post)["total"]>'],
-      ["a record", "return this.where(a).first();", "Promise<Post | null>"],
+      ["a cast over a scope", "return this.rel() as unknown as Page;", CAST],
+      ["a cast this", "return (this as C).m.call(this);", castThis],
+      ["another scope", "return this.paged();", member("Post", "paged")],
+      ["a class method", "return this.total();", member("typeof", "total")],
+      ["a record", "return this.first();", member("Post", "first", true)],
+      ["records", "return this.first(2);", member("Post", "first")],
+      ["a predicate", "return this.isAny();", member("Post", "isAny")],
+      ["a const read", "const n = this.count();\nreturn n;", member("Post", "count")],
+      ["a local function", "return h();\nfunction h(): Page {}", `ReturnType<(() => ${CAST})>`],
+      ["from every case", `switch (a) { case 1: default: return Page.load(this); }`, load],
+      ["from a loop", "while (true) { return Page.load(this); }", load],
+      ["a left loop", "while (true) { if (a) break; return Page.load(); }", `${load} | null`],
+      ["before a function", "return Page.load(this);\nfunction g() {}", load],
+      ["itself", "return this.by(a);", undefined],
       ["a relation", "return this.where(a);", undefined],
       ["an unresolved name", "return hidden.load();", undefined],
       ["a hook's local", "return local.load();", undefined],
@@ -712,11 +726,9 @@ describe("collectBaseDescendants", () => {
         ),
         ACC,
       );
-      app["app/models/post.ts"] = app["app/models/post.ts"].replace(
-        "\n  static {",
-        "\n  static total() { return 1; }\n  static {",
-      );
-      const by = /static by: .*?\): \((.*?)\) extends infer/;
+      const post = "app/models/post.ts";
+      app[post] = app[post].replace("static {", "static total() { return 1; }\n  static {");
+      const by = /static by: .*?\): \((.*?)\) extends infer __Return/;
       expect(readers(app, "post", by)).toEqual([expected, expected]);
     });
 

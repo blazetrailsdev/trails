@@ -77,9 +77,11 @@ export interface ScopeCall {
 /** @noRailsEquivalent PERMANENT */
 export interface ScopeReturn {
   type?: string;
-  method?: string;
-  isGiven?: boolean;
+  through?: string;
 }
+
+/** @noRailsEquivalent PERMANENT */
+export const SCOPE_RELATION = "__Relation";
 
 /** @noRailsEquivalent PERMANENT */
 export interface SerializeCall {
@@ -1078,12 +1080,9 @@ function readSkipAssignments(
   const include = (info: ClassInfo, before = Infinity): void => {
     for (const { at, value, receiver } of info.includedLists.filter(({ at }) => at <= before)) {
       if (!deferred.has(info))
-        info.skipTimeZoneConversionForAttributes = readSkippedAttributes(
-          value,
-          info,
-          link,
-          receiver,
-        );
+        info.skipTimeZoneConversionForAttributes = value
+          ? readSkippedAttributes(value, info, link, receiver)
+          : dynamicSkippedAttributes();
       info.includedLists = info.includedLists.filter((list) => list.at !== at);
     }
   };
@@ -1488,15 +1487,15 @@ function readScopeCall(call: ts.CallExpression, typeText: TypeText): ScopeCall |
   const annotated = fnArg.type && typeText(fnArg.type);
   const type = isKnown(annotated) ? annotated : undefined;
   const returns = type ? [{ type }] : readScopeReturns(fnArg, typeText);
-  const isAsync = fnArg.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.AsyncKeyword);
+  const isAsync = !fnArg.asteriskToken && !type && /^async\b/.test(fnArg.getText());
   const rest = params.length > 0 && params[0].name.getText() === "this" ? params.slice(1) : params;
   return {
     kind: "scope",
     name: nameArg.text,
     paramsAfterThis: rest.map((p) => renderScopeParam(p, typeText)),
     ...(types && { typeParameters: types }),
-    ...(returns.some(({ type, method }) => type ?? method) && { returns }),
-    ...(isAsync && !type && { isAsync }),
+    ...((isAsync || returns.some(({ type }) => type)) && { returns }),
+    ...(isAsync && { isAsync }),
   };
 }
 
@@ -1509,34 +1508,59 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   };
   const wrap = (generic: string, type: string | undefined): string | undefined =>
     type && `${generic}<${type}>`;
-  const typeOfName = (name: ts.Identifier): string | undefined => {
+  const typeOfName = (name: ts.Identifier, isThrough: boolean): string | undefined => {
     if (isUndefined(name)) return "undefined";
     const { binding, scope } = bindingOf(name) ?? {};
-    if (!scope || ts.isSourceFile(scope)) return wrapTypeof(known(name));
-    const { kind, type, initializer, questionToken } = binding!.parent as ts.ParameterDeclaration &
-      ts.VariableDeclaration;
+    if (!scope || ts.isSourceFile(scope)) return known(name)?.replace(/^/, "typeof ");
+    const declaration = binding!.parent as ts.ParameterDeclaration & ts.VariableDeclaration;
+    const { kind, type, initializer, questionToken } = declaration;
     const isParameter = kind === kinds.Parameter;
+    if (ts.isFunctionDeclaration(declaration)) return typeOfFunction(declaration);
+    if (!isParameter && kind !== kinds.VariableDeclaration) return undefined;
     if (type) return isParameter && questionToken ? undefined : known(type);
     if (isParameter || !initializer || reading.has(initializer)) return undefined;
     if (!/^const\b/.test(binding!.parent.parent.getText())) return undefined;
     reading.add(initializer);
-    const read = typeOf(initializer);
+    const read = typeOf(initializer, isThrough);
     reading.delete(initializer);
     return read;
   };
-  const wrapTypeof = (name: string | undefined): string | undefined => name && `typeof ${name}`;
-  const typeOf = (node: ts.Expression): string | undefined => {
-    if (ts.isIdentifier(node)) return typeOfName(node);
+  const typeOfFunction = (node: ts.FunctionDeclaration | FunctionLiteral): string | undefined => {
+    const type = node.type && !node.typeParameters ? known(node.type) : undefined;
+    return type && `(() => ${type})`;
+  };
+  const member = (holder: string, name: ts.Identifier, type: string): string =>
+    `(${holder} extends { ${JSON.stringify(name.text)}: ${type} } ? __R : unknown)`;
+  const isEarlierOverload = (name: string, args: readonly ts.Expression[]): boolean => {
+    if (/^(first|last|take)$/.test(name)) return args.length === 0;
+    if (args.length !== 1) return false;
+    if (name === "select") return isFunctionLiteral(args[0]);
+    const isLiteral = ts.isStringLiteralLikeNode(args[0]) || ts.isNumericLiteral(args[0]);
+    return name === "find" && isLiteral;
+  };
+  const typeOf = (node: ts.Expression, isThrough = false): string | undefined => {
+    if (node.kind === kinds.ThisKeyword) return SCOPE_RELATION;
+    if (ts.isIdentifier(node)) return typeOfName(node, isThrough);
+    if (isFunctionLiteral(node)) return typeOfFunction(node);
     if (ts.isStringLiteralLikeNode(node)) return "string";
     if (ts.isNumericLiteral(node)) return "number";
     if (ts.isPropertyAccessExpression(node)) {
-      const holder = node.questionDotToken ? undefined : typeOf(node.expression);
+      const holder = node.questionDotToken ? undefined : typeOf(node.expression, isThrough);
+      if (holder?.includes(SCOPE_RELATION))
+        return member(holder, node.name as ts.Identifier, "infer __R");
       return holder && `(${holder})[${JSON.stringify(node.name.text)}]`;
     }
     if (ts.isCallExpression(node)) {
-      const callee = node.expression;
       if (node.questionDotToken) return undefined;
-      return wrap("ReturnType", typeOf(isApplied(callee) ? callee.expression : callee));
+      const callee = isApplied(node.expression) ? node.expression.expression : node.expression;
+      const type = typeOf(callee, isThrough);
+      if (!type?.includes(SCOPE_RELATION)) return wrap("ReturnType", type);
+      if (!ts.isPropertyAccessExpression(callee)) return undefined;
+      const { expression: holder, name } = callee;
+      const signature = isEarlierOverload(name.text, node.arguments)
+        ? "{ (...args: any): infer __R; (...args: any): any }"
+        : "(...args: any) => infer __R";
+      return member(typeOf(holder, isThrough)!, name as ts.Identifier, signature);
     }
     if (ts.isNewExpression(node)) return wrap("InstanceType", typeOf(node.expression));
     const { expression: inner, type } = node as ts.AsExpression;
@@ -1547,29 +1571,20 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         return node.getText();
       case kinds.TemplateExpression:
         return "string";
-      case kinds.AsExpression:
-        return type.getText() === "const" ? typeOf(inner) : known(type);
+      case kinds.AsExpression: {
+        const isConst = isThrough || type.getText() === "const";
+        return (isConst ? undefined : known(type)) ?? typeOf(inner, isThrough);
+      }
       case kinds.ParenthesizedExpression:
       case kinds.SatisfiesExpression:
-        return typeOf(inner);
+        return typeOf(inner, isThrough);
       case kinds.NonNullExpression:
-        return wrap("NonNullable", typeOf(inner));
+        return wrap("NonNullable", typeOf(inner, isThrough));
       case kinds.AwaitExpression:
-        return wrap("Awaited", typeOf(inner));
+        return wrap("Awaited", typeOf(inner, isThrough));
       default:
         return undefined;
     }
-  };
-  const methodOf = (node: ts.Expression): Pick<ScopeReturn, "method" | "isGiven"> => {
-    const call = unwrapped(node);
-    if (!ts.isCallExpression(call)) return {};
-    const callee = unwrapped(call.expression);
-    const method = isApplied(callee) ? unwrapped(callee.expression) : callee;
-    let root: ts.Expression = method;
-    while (ts.isCallExpression(root) || ts.isPropertyAccessExpression(root))
-      root = unwrapped(root.expression);
-    if (!ts.isPropertyAccessExpression(method) || root.kind !== kinds.ThisKeyword) return {};
-    return { method: method.name.text, isGiven: call.arguments.length > 0 };
   };
   const read = (node: ts.Expression): ScopeReturn[] => {
     if (node.kind === kinds.ParenthesizedExpression)
@@ -1580,10 +1595,14 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     }
     if (ts.isBinaryExpression(node)) {
       const { left, operatorToken, right } = node;
-      if (operatorToken.kind === kinds.AmpersandAmpersandToken) return [{}, ...read(right)];
+      if (operatorToken.kind === kinds.AmpersandAmpersandToken)
+        return [{ type: typeOf(left) }, ...read(right)];
       if (/^(\|\||\?\?)$/.test(operatorToken.getText())) return [...read(left), ...read(right)];
     }
-    return [{ type: typeOf(node), ...methodOf(node) }];
+    const type = typeOf(node);
+    const through = typeOf(node, true);
+    const isCast = node.kind === kinds.AsExpression && known((node as ts.AsExpression).type);
+    return [{ type, ...(!isCast && through !== type && { through }) }];
   };
   if (!ts.isBlock(fn.body)) return read(fn.body);
   const returns: ScopeReturn[] = [];
@@ -1591,11 +1610,11 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     if ((node as Partial<ts.FunctionDeclaration>).parameters) return;
     const { expression } = node as ts.ReturnStatement;
     if (node.kind === kinds.ReturnStatement)
-      returns.push(...(expression ? read(expression) : [{}]));
+      returns.push(...(expression ? read(expression) : [{ type: "undefined" }]));
     else node.forEachChild(visit);
   };
   visit(fn.body);
-  if (isFallenThrough(fn.body)) returns.push({});
+  if (isFallenThrough(fn.body)) returns.push({ type: "undefined" });
   return returns;
 }
 
@@ -1603,20 +1622,43 @@ function isKnown(type: string | undefined): boolean {
   return type !== undefined && !/^(unknown|any)$/.test(type);
 }
 
-function isFallenThrough(statement: ts.Node | undefined): boolean {
-  const { ReturnStatement, ThrowStatement, IfStatement, TryStatement } = ts.SyntaxKind;
-  if (!statement) return true;
-  if (ts.isBlock(statement)) return isFallenThrough(statement.statements.at(-1));
-  if (statement.kind === IfStatement) {
-    const { thenStatement, elseStatement } = statement as ts.IfStatement;
+function isLeft(root: ts.Node): boolean {
+  const visit = (node: ts.Node, isNested: boolean): boolean => {
+    if ((node as Partial<ts.FunctionDeclaration>).parameters) return false;
+    if (node.kind === ts.SyntaxKind.BreakStatement)
+      return !isNested || (node as ts.BreakStatement).label !== undefined;
+    const isTarget = node !== root && /^(For|While|Do|Switch)/.test(ts.SyntaxKind[node.kind]);
+    return node.forEachChild((child) => visit(child, isNested || isTarget) || undefined) ?? false;
+  };
+  return visit(root, false);
+}
+
+function isFallenThrough(node: ts.Node | undefined): boolean {
+  if (!node) return true;
+  const kinds = ts.SyntaxKind;
+  if (/^(Return|Throw|Break|Continue)/.test(kinds[node.kind])) return false;
+  const { statements } = node as Partial<ts.Block>;
+  if (statements) return statements.every(isFallenThrough);
+  if (node.kind === kinds.IfStatement) {
+    const { thenStatement, elseStatement } = node as ts.IfStatement;
     return isFallenThrough(thenStatement) || isFallenThrough(elseStatement);
   }
-  if (statement.kind === TryStatement) {
-    const { tryBlock, catchClause, finallyBlock } = statement as ts.TryStatement;
+  if (node.kind === kinds.TryStatement) {
+    const { tryBlock, catchClause, finallyBlock } = node as ts.TryStatement;
     if (finallyBlock && !isFallenThrough(finallyBlock)) return false;
     return isFallenThrough(tryBlock) || (!!catchClause && isFallenThrough(catchClause.block));
   }
-  return statement.kind !== ReturnStatement && statement.kind !== ThrowStatement;
+  if (isLeft(node)) return true;
+  const { expression, statement } = node as ts.WhileStatement;
+  if (node.kind === kinds.LabeledStatement) return isFallenThrough(statement);
+  if (node.kind === kinds.SwitchStatement) {
+    const { clauses } = (node as ts.SwitchStatement).caseBlock;
+    const isTotal = clauses.some(({ kind }) => kind === kinds.DefaultClause);
+    return !isTotal || isFallenThrough(clauses.at(-1));
+  }
+  if (node.kind === kinds.ForStatement) return !!(node as ts.ForStatement).condition;
+  const isLoop = node.kind === kinds.WhileStatement || node.kind === kinds.DoStatement;
+  return !isLoop || expression.kind !== kinds.TrueKeyword;
 }
 
 function isApplied(callee: ts.Expression): callee is ts.PropertyAccessExpression {
