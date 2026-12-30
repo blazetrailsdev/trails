@@ -61,12 +61,6 @@ export class SqlCursor {
     return this.#i >= this.tokens.length;
   }
 
-  get isColumn(): boolean {
-    const [token, next, inner] = this.tokens.slice(this.#i);
-    const isCall = next?.value === "(" && !/^\d+$/.test(inner?.value ?? "");
-    return token.kind === "name" || (token.kind === "word" && !isCall);
-  }
-
   #slice(from: number, to: number): string {
     return from < to ? this.sql.slice(this.tokens[from].start, this.tokens[to - 1].end) : "";
   }
@@ -131,8 +125,8 @@ export class SqlCursor {
     let depth = 0;
     for (const token of this.tokens.slice(this.#i + 1, close)) {
       const mark = token.kind === "other" ? token.value : "";
-      if (mark === "(") depth++;
-      if (mark === ")") depth--;
+      if (mark === "(" || mark === "[") depth++;
+      if (mark === ")" || mark === "]") depth--;
       if (mark === "," && depth === 0) parts.push([]);
       else parts.at(-1)!.push(token);
     }

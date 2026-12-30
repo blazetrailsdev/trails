@@ -120,11 +120,14 @@ function fromHex(hex: string): string {
 }
 
 function castDefault(value: string, type: string, { precision, scale }: Options): unknown {
+  const isDate = type === "date" || TIMES.includes(type);
+  if (isDate && /^-?infinity$/.test(value)) return { $code: value.replace("i", "I") };
   if (TIMES.includes(type)) return timeDefault(value, type);
   switch (type) {
     case "integer":
     case "bigint":
     case "float":
+      if (type !== "float" && /^false$/i.test(value)) return null;
       return Number({ true: 1, false: 0 }[value.toLowerCase()] ?? value);
     case "interval":
       return intervalDefault(value);

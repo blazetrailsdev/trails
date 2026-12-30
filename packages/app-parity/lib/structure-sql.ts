@@ -261,7 +261,9 @@ class StructureReader {
     const start = c.copy();
     let isExpression = false;
     const columns = c.group().map((part) => {
-      const { isColumn } = part;
+      const next = part.copy();
+      next.path();
+      const isColumn = !part.isAt("(") && (this.dialect === "mysql" || !next.isAt("("));
       const column = isColumn ? part.name() : "";
       if (part.isAt("(") && isColumn) lengths[column] = Number(part.groupText());
       const opclass = part.copy().path().at(-1)!;
