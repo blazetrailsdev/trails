@@ -5,6 +5,7 @@ import {
   purgeToCanonicalTables,
   resetTestTables,
 } from "../../support/drop-all-tables.js";
+import { activeLane } from "../../support/connection.js";
 import { provisionSecondDatabase } from "../../support/setup-second-pool.js";
 import { ARUnit2Model } from "../../models/arunit2-model.js";
 import type { AbstractAdapter as DatabaseAdapter } from "../../../lib/connection-adapters/abstract-adapter.js";
@@ -197,6 +198,27 @@ describe("dropAllTables (shared worker database)", () => {
     expect(tables).toContain("items");
     expect(tables).toContain("posts");
   });
+});
+
+async function letPostgresDropTheDatabase(): Promise<void> {
+  if (activeLane() !== "postgres") return;
+  await Base.connectionHandler.clearAllConnectionsBang("all");
+}
+
+describe("a second evaluation of the module in a booted worker", () => {
+  it("boots again, so the reset after it has a snapshot to protect", async () => {
+    await letPostgresDropTheDatabase();
+    vi.resetModules();
+    await import("../../support/test-setup-dy.js");
+    const { Base: SecondBase } = await import("../../../lib/base.js");
+    const second = await import("../../support/drop-all-tables.js");
+
+    expect(SecondBase).not.toBe(Base);
+    const connection = await SecondBase.leaseConnection();
+    await expect(second.resetTestTables(connection)).resolves.toBeUndefined();
+    expect(await listTables(connection)).toContain("articles");
+    await SecondBase.connectionHandler.clearAllConnectionsBang("all");
+  }, 60_000);
 });
 
 describe("purge-only pre-snapshot path", () => {

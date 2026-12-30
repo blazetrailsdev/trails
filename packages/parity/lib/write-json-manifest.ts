@@ -62,6 +62,8 @@ let openBatch: PendingWrite[] | null = null;
 // process); the .json extension keeps prettier's parser + config resolution
 // identical to the real target.
 let tempSeq = 0;
+/** Matches what `tempPathFor` names: a file another gate may rename away at any moment. */
+export const STAGING_FILE = /\.\d+\.tmp\.json$/;
 function tempPathFor(outPath: string): string {
   return `${outPath}.${(tempSeq += 1)}.tmp.json`;
 }

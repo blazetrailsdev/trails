@@ -11,6 +11,7 @@ import {
 import { isModuleIncluded, shadowsIncluded } from "@blazetrails/ruby-compat/include";
 import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { rbDeclareIvar, rbModName, toS, TopLevel } from "@blazetrails/ruby-compat/object";
+import { isMonOwned } from "@blazetrails/ruby-compat/monitor";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { NotImplementedError } from "./errors.js";
 import "./i18n.js";
@@ -443,9 +444,18 @@ export class Base extends Model {
   declare static readonly predicateBuilder: import("./relation/predicate-builder.js").PredicateBuilder;
 
   static async loadSchema(this: AbstractModel): Promise<void> {
-    const state = this as unknown as { _schemaLoadPromise?: Promise<void> };
+    if (ModelSchema.isSchemaLoaded.call(this) && Object.hasOwn(this, "_primaryKey")) return;
+    const state = this as unknown as {
+      _schemaLoadPromise?: Promise<void>;
+      _schemaLoadOwnedLock?: boolean;
+    };
+    const lock = this.isAbstractClass() ? null : this.connectionPool().activeConnection?.lock;
+    const ownsLock = lock != null && isMonOwned.call(lock);
     if (Object.hasOwn(this, "_schemaLoadPromise") && state._schemaLoadPromise) {
       const held = state._schemaLoadPromise;
+      if (ownsLock && !state._schemaLoadOwnedLock) {
+        return await ModelSchema.loadSchemaFromAdapter.call(this);
+      }
       try {
         return await held;
       } catch {
@@ -453,6 +463,7 @@ export class Base extends Model {
         return await this.loadSchema();
       }
     }
+    state._schemaLoadOwnedLock = ownsLock;
     const promise = (state._schemaLoadPromise = ModelSchema.loadSchemaFromAdapter.call(this));
     try {
       await promise;

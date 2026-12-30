@@ -9,8 +9,8 @@
       "reason": "Positional-argument checks in the schema statements and cold-schema handling of inOrderOf, arelColumn and serialized writes add 36,562 (trails#11988); the other 20,018 was on main already (5,276,776 at 5ea87e5c0d)"
     },
     "entries": {
-      "value": 1165,
-      "reason": "Rails 8.1 convergence: ActiveModel::Attributes::Normalization and ActiveRecord::Tasks::AbstractTasks ported"
+      "value": 1177,
+      "reason": "Files ported since the last raise, among them the association deprecation reporter (trails#11372), the default schema versions formatter (trails#11463), the filter attribute handler (trails#11466), the structured event subscriber (trails#11525) and job checkpoints (trails#11533)"
     }
   },
   "activemodel": {
@@ -23,8 +23,8 @@
       "reason": "ActiveModel::Error writes its Symbols as data in YAML and Marshal, and reads older payloads (RFC 0466)"
     },
     "entries": {
-      "value": 234,
-      "reason": "Rails 8.1.4.1 only: ActiveModel::SchematizedJson (has_json) removed (chat-account-settings-without-has-json)"
+      "value": 237,
+      "reason": "The ActiveModel namespace module, with its .d.ts and map (trails#11914)"
     }
   },
   "activesupport": {
@@ -118,8 +118,8 @@
       "reason": "59,496 over 18 PRs since trails#11938: flipper's expressions (trails#11973, trails#12001) add 22,134, ember-cli-trails (trails#11964) 15,720"
     },
     "entries": {
-      "value": 699,
-      "reason": "6 files of drift already on main (696 without this PR); PStore adds pstore.js, its source map and its declaration (trails#11793)"
+      "value": 705,
+      "reason": "gc (trails#11844) and openssl-pkcs12 (trails#11938), each with its .d.ts and map"
     }
   },
   "bundle:Base": {
