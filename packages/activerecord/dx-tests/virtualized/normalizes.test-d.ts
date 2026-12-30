@@ -1,6 +1,8 @@
 import { Base } from "@blazetrails/activerecord";
 import { describe, expectTypeOf, it } from "vitest";
 
+declare const flag: boolean;
+
 class User extends Base {
   static {
     this.attribute("email", "string");
@@ -14,6 +16,17 @@ class User extends Base {
         return email ?? "";
       },
     });
+    this.normalizes("email", { applyToNil: false, with: (email) => email.trim() });
+    this.normalizes("email", { with: (email) => email.trim(), applyToNil: false });
+    this.normalizes("email", {
+      applyToNil: flag,
+      with: (email) => {
+        expectTypeOf(email).toEqualTypeOf<string | null>();
+        return email;
+      },
+    });
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'strip' for nil
+    this.normalizes("email", { applyToNil: true, with: (email) => email.trim() });
     this.normalizes("email", "age", {
       with: (value) => {
         expectTypeOf(value).toEqualTypeOf<string | number>();

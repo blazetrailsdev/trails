@@ -12,11 +12,14 @@ type Normalizer<V> = { call(value: V): unknown }["call"];
 type AttributeValue<T, K> = K extends keyof T ? T[K] : unknown;
 type PresentValue<V> = unknown extends V ? unknown : NonNullable<V>;
 
-export type NormalizesArgs<T = unknown, K extends string = string> = [
+export type NormalizesArgs<T = unknown, K extends string = string, N extends boolean = false> = [
   ...names: K[],
-  options:
-    | { with: Normalizer<PresentValue<AttributeValue<T, K>>>; applyToNil?: false }
-    | { with: Normalizer<AttributeValue<T, K> | null>; applyToNil: boolean },
+  options: {
+    with: Normalizer<
+      true extends N ? AttributeValue<T, K> | null : PresentValue<AttributeValue<T, K>>
+    >;
+    applyToNil?: N;
+  },
 ];
 
 /** @internal */
@@ -111,9 +114,9 @@ NormalizedValueType.prototype.eql = NormalizedValueType.prototype.equals;
 include(NormalizedValueType, SerializeCastValue);
 
 export const ClassMethods = {
-  normalizes<T, K extends string>(
+  normalizes<T, K extends string, N extends boolean = false>(
     this: NormalizationClass & { prototype: T },
-    ...args: NormalizesArgs<T, K>
+    ...args: NormalizesArgs<T, K, N>
   ): void {
     const options = args[args.length - 1] as {
       with: (value: unknown) => unknown;

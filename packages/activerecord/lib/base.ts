@@ -295,9 +295,9 @@ export class Base extends Model {
   declare static beforeValidation: (typeof ValidationsCallbacks.ClassMethods)["beforeValidation"];
   declare static afterValidation: (typeof ValidationsCallbacks.ClassMethods)["afterValidation"];
 
-  declare static normalizes: <T, K extends string>(
+  declare static normalizes: <T, K extends string, N extends boolean = false>(
     this: { prototype: T },
-    ...args: NormalizesArgs<T, K>
+    ...args: NormalizesArgs<T, K, N>
   ) => void;
   declare static normalizeValueFor: (name: string, value: unknown) => unknown;
   declare static normalizedAttributes: Set<string>;
