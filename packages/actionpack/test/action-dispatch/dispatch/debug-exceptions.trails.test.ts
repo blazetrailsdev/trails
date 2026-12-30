@@ -173,14 +173,14 @@ describe("DebugExceptions names an exception by its Ruby class path", () => {
 
 describe("DebugExceptions missing exact template page", () => {
   it("names the controller and its path", async () => {
-    class PostsController {
+    class UserAccountsController {
       static controllerPath(): string {
-        return "posts";
+        return "user_accounts";
       }
     }
-    defineConstants([[() => PostsController, null, "PostsController"]]);
+    defineConstants([[() => UserAccountsController, null, "UserAccountsController"]]);
     const app = async (): Promise<RackResponse> => {
-      throw new MissingExactTemplate("missing", PostsController, "index");
+      throw new MissingExactTemplate("missing", UserAccountsController, "index");
     };
     const [, , body] = await new DebugExceptions(app).call({
       REQUEST_METHOD: "GET",
@@ -189,8 +189,8 @@ describe("DebugExceptions missing exact template page", () => {
       HTTP_ACCEPT: "text/html",
     });
     const html = [...(body as Iterable<string>)].join("");
-    expect(html).toContain("<code>PostsController#index</code>");
-    expect(html).toContain("<code>app/views/posts/index.html.tse</code>");
-    expect(html).toContain("<code>app/controllers/posts-controller.ts</code>");
+    expect(html).toContain("<code>UserAccountsController#index</code>");
+    expect(html).toContain("<code>app/views/user-accounts/index.html.tse</code>");
+    expect(html).toContain("<code>app/controllers/user-accounts-controller.ts</code>");
   });
 });

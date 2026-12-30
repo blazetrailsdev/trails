@@ -8,11 +8,6 @@ import { DeviseInvitable } from "./namespaces.js";
 type Options = Record<string, unknown>;
 
 declare module "@blazetrails/actionview" {
-  interface Base {
-    invitationPath(resourceOrScope: unknown, ...args: unknown[]): string;
-    acceptInvitationUrl(resourceOrScope: unknown, ...args: unknown[]): string;
-  }
-
   interface ViewAssigns {
     "devise/mailer/invitation-instructions": MailerAssigns & {
       resource: {

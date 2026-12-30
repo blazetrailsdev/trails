@@ -19,6 +19,7 @@ import { constGet, rbAutoloadLoad } from "@blazetrails/ruby-compat/variable";
 import { ScopedViews } from "../../controllers/scoped-views.js";
 import { DeviseHelper } from "../helpers/devise-helper.js";
 import type { Mapping } from "../../mapping.js";
+import type { ConfirmableRecord } from "../../models/confirmable.js";
 import type { LockableClass } from "../../models/lockable.js";
 import type { OmniauthableClass } from "../../models/omniauthable.js";
 import { Devise } from "../../namespaces.js";
@@ -281,10 +282,9 @@ This may happen for two reasons:
 
 constSet(TopLevel, "DeviseController", DeviseController);
 
-type ReconfirmableColumns = Record<"unconfirmed_email", string | null>;
-
 /** @noRailsEquivalent PERMANENT */
-export interface DeviseResource extends Omit<Base, "constructor">, ReconfirmableColumns {
+export interface DeviseResource
+  extends Omit<Base, "constructor">, Pick<ConfirmableRecord, "unconfirmed_email"> {
   constructor: typeof Base;
   email: string;
   isPendingReconfirmation(): boolean;
