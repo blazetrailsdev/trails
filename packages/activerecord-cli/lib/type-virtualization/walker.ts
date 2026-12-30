@@ -899,6 +899,7 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
   const renamed: [string, string][] = [];
   const linkedTo = linkedNodes(sourceFile, link, renamed);
   const flow = valueFlow(sourceFile);
+  const seen = [new Map<unknown, Set<string>>(), new Map<unknown, Set<string>>()];
   const crosses = (node: ts.Node): boolean =>
     link !== undefined && importedNodes(node, link, []).length > 0;
   const isChanged = (node: ts.Node, holder?: ts.Node): boolean =>
@@ -916,15 +917,16 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
     const receiver = unwrapped(expression);
     writes.push({ receiver, mutated, statement, value });
     if (isClassName(receiver, flow)) return;
-    const { classes } = flow.reaching(expression);
-    if (!crosses(expression) && !classes.some(({ node }) => isLooseThis(node))) {
+    const isLinked = crosses(expression);
+    const { classes } = flow.reaching(expression, false, isLinked ? undefined : seen[+mutated]);
+    if (!isLinked && !classes.some(({ node }) => isLooseThis(node))) {
       for (const { node, instance } of classes) {
         if (node === receiver || instance || isReadOnly(node)) continue;
         writes.push({ receiver: node, mutated });
       }
       return;
     }
-    const seen = new Set<string>();
+    const ids = new Set<string>();
     for (const node of linkedTo(expression)) {
       const isThis = node.kind === ts.SyntaxKind.ThisKeyword;
       if (!isThis && !ts.isPropertyAccessExpression(node) && !ts.isIdentifier(node)) continue;
@@ -932,8 +934,8 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
       if (node.parent.kind === ts.SyntaxKind.TypeReference && !isConstructed(node.parent)) continue;
       const text = node.getText();
       const id = `${node.getSourceFile().fileName}#${text}`;
-      if (!/^[\w$.]+$/.test(text) || (!isThis && seen.has(id))) continue;
-      seen.add(id);
+      if (!/^[\w$.]+$/.test(text) || (!isThis && ids.has(id))) continue;
+      ids.add(id);
       writes.push({ receiver: node, mutated });
     }
   };

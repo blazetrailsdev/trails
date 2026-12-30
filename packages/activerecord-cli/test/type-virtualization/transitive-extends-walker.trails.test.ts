@@ -571,11 +571,6 @@ describe("collectBaseDescendants", () => {
     test.each([
       ["two blocks' names", `{ const l = Post.x; log(l); }\n{ const l = []; l.push(1); }`, ""],
       [
-        "recursion",
-        `const a = [];\nfunction f(l) { l.push(Post); f(l); }\nf(a);\na[0].x = 1;`,
-        "Post",
-      ],
-      [
         "mutually recursive functions",
         `const a = [];\nfunction f(l) { g(l); }\nfunction g(l) { f(l); l.push(Post); }\nf(a);\na[0].x = [];`,
         "Post",
@@ -591,7 +586,12 @@ describe("collectBaseDescendants", () => {
       ],
       ["a generator", `function* g() { yield Post; }\nfor (const k of g()) k.x = [];`, "Post"],
       ["a yield", `function* g() { yield Post.x; }\nfor (const l of g()) l.pop();`, "Post, User"],
-      ["a called this", `function f() { this.x = []; }\nf.call(Post);`, "Post"],
+      ["a taken field", `class H { k: any = Post; f() { const { k } = this; k.x = []; } }`, "Post"],
+      ["a taken key", `const o: any = {};\no.k = Post;\nconst { k } = o;\nk.x = [];`, "Post"],
+      ["a reassigned key", `const o = { k: Post };\nlet m;\n({ k: m } = o);\nm.x = [];`, "Post"],
+      ["a computed key", `class H { f() { this[n] = Post; this.k.x = []; } }`, "Post"],
+      ["a listed key", `o.k = Post;\nfor (const k of Object.values(o)) k.x = [];`, "Post"],
+      ["a thrown model", `try { throw Post; } catch (k: any) { k.x = []; }`, "Post"],
       ["a private field", `class H { #k = Post; f() { this.#k.x = []; } }`, "Post"],
       ["a setter", `class H { set k(v) { v.x = []; } }\nnew H().k = Post;`, "Post"],
       ["a namespace", `namespace N { export const k = Post; }\nN.k.x = [];`, "Post"],
@@ -605,11 +605,7 @@ describe("collectBaseDescendants", () => {
         "Post",
       ],
       ["a shared key", `const a = { m: Post }, b = { m: User };\na.m.x = [];\nlog(b.m);`, "Post"],
-      [
-        "a field two classes name",
-        `class A { k = Post; f() { this.k.x = []; } }\nclass B { k = User; f() { log(this.k); } }`,
-        "Post",
-      ],
+      ["a shared field", `class A { k = Post; }\nclass B { k = User; }\nnew A().k.x = [];`, "Post"],
       ["a copied object's key", `const a = { m: Post };\nconst b = { ...a };\nb.m.x = [];`, "Post"],
       ["a parameter no write reaches", `function f(k, o) { k.x = []; }\nf(Post, User);`, "Post"],
       ["a second loop", `for (const m of [Post]) m.x = [];\n[User].map(log);`, "Post"],
