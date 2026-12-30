@@ -157,6 +157,37 @@ ${source}`,
     expect((await fork("never settles"))?.exitstatus()).toBe(13);
   });
 
+  it("reports the status of a fork that throws before its test starts", async () => {
+    const { fork } = await load(
+      `Object.defineProperty(process, "pid", { value: process.pid, configurable: false, writable: false });
+it("any", () => {});`,
+    );
+    expect((await fork("any"))?.exitstatus()).toBe(1);
+  });
+
+  it("keeps serving when a signal interrupts the parent", async () => {
+    const { fork } = await load(
+      `process.on("SIGUSR2", () => {});
+it("signals", async () => {
+  for (let i = 0; i < 20; i++) {
+    process.kill(process.ppid, "SIGUSR2");
+    await new Promise((resolve) => setTimeout(resolve, 7));
+  }
+});`,
+    );
+    expect((await fork("signals"))?.exitstatus()).toBe(0);
+    expect((await fork("signals"))?.exitstatus()).toBe(0);
+  });
+
+  it("emits beforeExit in a fork with nothing left to wait for", async () => {
+    const { fork } = await load(
+      `it("resumes", () => new Promise((resolve) => {
+  process.once("beforeExit", () => setTimeout(resolve, 10));
+}));`,
+    );
+    expect((await fork("resumes"))?.exitstatus()).toBe(0);
+  });
+
   it("does not end a fork that waits on a timer", async () => {
     const { fork } = await load(
       `it("sleeps", () => new Promise((resolve) => { setTimeout(resolve, 1500); }));`,

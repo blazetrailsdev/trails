@@ -618,10 +618,15 @@ forked it, so:
 - The child ends in `_exit`, however it ends, because Node's own exit joins its
   threads. It first runs its `exit` listeners, those registered while the parent
   loaded the file included, as a fresh process does; Rails' `exit!` (`:62`) skips
-  them. A child left with nothing to wait for exits 13, as Node does.
+  them. A child left with nothing to wait for emits `beforeExit`,
+  then exits 13 if that starts nothing, as Node does.
 - `Math.random`, Node's `randomUUID` and `randomInt` caches and `Kernel#rand` are
   reseeded, as MRI clears its generator after `fork`
   (`vendor/ruby/v3.3.11/thread.c:4719`).
+- A `worker_threads` Worker that has collected garbage never ends by itself in a
+  child: Node waits for the collector's tasks, whose thread is not there. A test
+  that awaits its `exit` event must call `terminate()`, which works, or run with
+  `NO_FORK=1`.
 
 A parent that dies once it has loaded the file fails its running tests with
 `SubprocessCrashed`; they are not run again.

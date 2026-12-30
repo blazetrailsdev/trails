@@ -18,6 +18,7 @@ const ffi = (await import("node:ffi")).default;
 process.emitWarning = emitWarning;
 
 const { functions: libc } = ffi.dlopen(null, {
+  __errno_location: { arguments: [], return: "pointer" },
   _exit: { arguments: ["i32"], return: "void" },
   fork: { arguments: [], return: "i32" },
   madvise: { arguments: ["pointer", "u64", "i32"], return: "i32" },
@@ -42,6 +43,15 @@ const IDLE_INTERVAL = 100;
 const IDLE_CHECKS = 3;
 const UNSETTLED = 13;
 const ENTROPY_BATCH = 1024;
+
+const errno = libc.__errno_location();
+
+function retry(call) {
+  let result;
+  do result = call();
+  while (result === -1 && ffi.getInt32(errno) === constants.errno.EINTR);
+  return result;
+}
 
 function check(name, result) {
   if (result < 0) throw new Error(`${name} failed`);
@@ -93,6 +103,8 @@ function fork() {
     const [reader, writer] = fds;
     const pid = check("fork", libc.fork());
     if (pid === 0) {
+      running.clear();
+      exitInChild();
       closeSync(writer);
       if (readSync(reader, Buffer.alloc(1)) === 0) libc._exit(1);
       closeSync(reader);
@@ -104,7 +116,10 @@ function fork() {
     closeSync(writer);
     if (copied) return pid;
     process.kill(pid, "SIGKILL");
-    check("waitpid", libc.waitpid(pid, Buffer.alloc(4), 0));
+    check(
+      "waitpid",
+      retry(() => libc.waitpid(pid, Buffer.alloc(4), 0)),
+    );
   }
   throw new Error("fork(2) left out a page of the heap");
 }
@@ -126,15 +141,26 @@ function exitInChild() {
     }
     exit(process.exitCode ?? args[0]);
   };
+}
 
+function exitWhenIdle() {
   const loop = ffi.getCurrentEventLoop();
   let idleFor = 0;
+  let announced = false;
   const idle = setInterval(() => {
     setImmediate(() => {
       idle.unref();
-      idleFor = libc.uv_loop_alive(loop) === 0 ? idleFor + 1 : 0;
+      const alive = libc.uv_loop_alive(loop) !== 0;
       idle.ref();
-      if (idleFor === IDLE_CHECKS) process.exit(process.exitCode ?? UNSETTLED);
+      if (alive) {
+        idleFor = 0;
+        announced = false;
+      } else if (++idleFor === IDLE_CHECKS) {
+        if (announced) process.exit(process.exitCode ?? UNSETTLED);
+        idleFor = 0;
+        announced = true;
+        process.emit("beforeExit", process.exitCode ?? 0);
+      }
     }).unref();
   }, IDLE_INTERVAL);
 }
@@ -157,7 +183,7 @@ function resumeInChild() {
   closeSync(REPLIES);
   const pid = Number(readlinkSync("/proc/self"));
   Object.defineProperty(process, "pid", { value: pid, enumerable: true, configurable: true });
-  exitInChild();
+  exitWhenIdle();
   reseedInChild();
 }
 
@@ -188,7 +214,12 @@ function forkForRequest() {
   for (;;) {
     pollfd.writeInt32LE(REQUESTS, 0);
     pollfd.writeInt32LE(POLLIN, 4);
-    if (check("poll", libc.poll(pollfd, 1n, running.size === 0 ? -1 : REAP_INTERVAL)) > 0) {
+    if (
+      check(
+        "poll",
+        retry(() => libc.poll(pollfd, 1n, running.size === 0 ? -1 : REAP_INTERVAL)),
+      ) > 0
+    ) {
       const read = readSync(REQUESTS, chunk);
       if (read === 0) {
         killRunning();
