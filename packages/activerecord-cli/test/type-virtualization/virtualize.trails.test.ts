@@ -671,6 +671,91 @@ describe("virtualize — deltas", () => {
     expect(columnTypes(text)).toEqual(Array(3).fill(`${TWZ} | ${TIME}`));
   });
 
+  test.each([
+    ["used directly", 'const SKIPPED = ["published_at"];', "static x = SKIPPED;"],
+    ["cast to const", 'const SKIPPED = ["published_at"] as const;', "static x = [...SKIPPED];"],
+    ["exported", 'export const SKIPPED = ["published_at"];', "static x = [...SKIPPED];"],
+    ["through concat", 'const SKIPPED = ["published_at"];', "static x = super.x.concat(SKIPPED);"],
+    ["in a getter", 'const SKIPPED = ["published_at"];', "static get x() { return SKIPPED; }"],
+    ["in a static block", "", 'static { const SKIPPED = ["published_at"]; this.x = SKIPPED; }'],
+    [
+      "built from another const",
+      'const COLUMN = "published_at";\nconst SKIPPED = [COLUMN];',
+      "static x = [...SKIPPED];",
+    ],
+    ["holding one name", 'const COLUMN = "published_at";', "static x = [COLUMN];"],
+    [
+      "holding one name for concat",
+      'const COLUMN = "published_at";',
+      "static x = [].concat(COLUMN);",
+    ],
+    [
+      "that is only read",
+      'const SKIPPED = ["published_at"];\nfor (const name of SKIPPED) SKIPPED.includes(name);',
+      "static x = SKIPPED;",
+    ],
+    [
+      "holding the parent's list",
+      "const INHERITED = Base.x;",
+      'static x = [...INHERITED, "published_at"];',
+    ],
+  ])("skipTimeZoneConversionForAttributes resolves a const %s", (_, before, member) => {
+    const src = `${before}\nexport class Post extends Base {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual([TWZ, TIME, TWZ]);
+  });
+
+  test("skipTimeZoneConversionForAttributes reads Object.assign onto the model", () => {
+    const list = "skipTimeZoneConversionForAttributes";
+    for (const member of [
+      `static { Object.assign(this, { ${list}: ["published_at"] }); }`,
+      `}\nObject.assign(Post, { ${list}: ["published_at"] });\n{`,
+    ]) {
+      const src = `export class Post extends Base {\n  ${member}\n}\n`;
+      expect(columnTypes(virtualize(src, "post.ts", datetimes).text)).toEqual([TWZ, TIME, TWZ]);
+    }
+  });
+
+  test.each([
+    ["a const changed in place", 'const LIST = ["a"];\nLIST.push("b");', "static x = LIST;"],
+    ["a const changed by index", 'const LIST = ["a"];\nLIST[0] = "b";', "static x = LIST;"],
+    ["a const passed on", 'const LIST = ["a"];\nextend(LIST);', "static x = LIST;"],
+    ["a const spelled twice", 'const LIST = ["a"];\nfunction f(LIST) {}', "static x = LIST;"],
+    ["a const naming itself", "const LIST = LIST;", "static x = LIST;"],
+    ["a let", 'let LIST = ["a"];', "static x = LIST;"],
+    ["a let element", 'let NAME = "a";', "static x = [NAME];"],
+    ["an import", 'import { LIST } from "./list.js";', "static x = [...LIST];"],
+    [
+      "its old list held in a const",
+      "",
+      'static x = ["a"];\n}\nconst OLD = Post.x;\nPost.x = [];\nPost.x = [...OLD];\n{',
+    ],
+    [
+      "a change through a variable",
+      "",
+      'static x = ["a"];\n}\nconst list = Post.x;\nlist.push("b");\n{',
+    ],
+    [
+      "a change through a destructured variable",
+      "",
+      'static x = ["a"];\n}\nconst { x: list } = Post;\nlist.push("b");\n{',
+    ],
+    ["a conditional Object.assign", "", "static { if (flag) Object.assign(this, { x: [] }); }"],
+    ["an Object.assign of a shorthand", "", "static { Object.assign(this, { x }); }"],
+  ])("skipTimeZoneConversionForAttributes types %s as either time", (_, before, member) => {
+    const src = `${before}\nexport class Post extends Base {\n  ${member}\n}\n`;
+    const { text } = virtualize(
+      src.replace(/\bx\b/g, "skipTimeZoneConversionForAttributes"),
+      "post.ts",
+      datetimes,
+    );
+    expect(columnTypes(text)).toEqual(Array(3).fill(`${TWZ} | ${TIME}`));
+  });
+
   test("schemaColumnsByTable skips user-authored declares", () => {
     const src =
       "export class Post extends Base {\n" +

@@ -113,6 +113,51 @@ describe("resolveAutoImports — same-named models", () => {
   });
 });
 
+describe("resolveAutoImports — a lone model", () => {
+  const resolve = (fileName: string, model: string, root = "/app"): string[] =>
+    resolveAutoImports(
+      SOURCE,
+      fileName,
+      new Set([`${model}#Author`]),
+      { isModelClass: () => true },
+      undefined,
+      undefined,
+      { root },
+    );
+
+  test("is not imported from a namespace that does not enclose the referrer", () => {
+    const blog = "/app/app/models/blog/author.ts";
+    expect(resolve("/app/app/models/post.ts", blog)).toEqual([]);
+    expect(resolve("/app/app/models/news/post.ts", blog)).toEqual([]);
+    expect(resolve("/app/test/models/post.test.ts", blog)).toEqual([]);
+    expect(resolve("/app/app/models/blog/post.ts", blog)).toHaveLength(1);
+    expect(resolve("/app/app/models/blog/news/post.ts", blog)).toHaveLength(1);
+    expect(resolve("/app/app/models/blog.ts", blog)).toHaveLength(1);
+    expect(resolve("/app/app/services/blog/post.ts", blog)).toHaveLength(1);
+  });
+
+  test("is imported from top level", () => {
+    const author = "/app/app/models/author.ts";
+    expect(resolve("/app/app/models/blog/post.ts", author)).toEqual([
+      'import type { Author } from "../author.js";',
+    ]);
+    expect(resolve("/app/test/models/post.test.ts", author)).toHaveLength(1);
+    expect(resolve("/app/app/models/post.ts", "/app/app/models/concerns/author.ts")).toHaveLength(
+      1,
+    );
+    expect(
+      resolve("C:\\blog\\app\\models\\post.ts", "C:\\blog\\app\\models\\author.ts", "C:\\blog"),
+    ).toHaveLength(1);
+  });
+
+  test("is imported from any directory outside the autoload paths", () => {
+    expect(resolve("/app/src/index.ts", "/app/src/models/author.ts")).toHaveLength(1);
+    expect(resolve("/app/web/main.ts", "/app/app/models/blog/author.ts", "/app/web")).toHaveLength(
+      1,
+    );
+  });
+});
+
 describe("resolveAutoImports — a polymorphic belongs_to", () => {
   const registry = new Set(["/app/models/admin/base.ts#Base"]);
   const resolve = (body: string): string[] =>

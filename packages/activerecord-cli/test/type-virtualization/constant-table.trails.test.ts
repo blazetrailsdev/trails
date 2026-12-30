@@ -115,6 +115,28 @@ describe("association targets through the constant table", () => {
     expect(editor).toMatch(/get author\(\): import\("\.\.\/user\.js"\)\.User \| null/);
   });
 
+  test("imports no lone model the table puts in an unrelated namespace", () => {
+    const dir = writeApp(true);
+    dirs.push(dir);
+    const file = path.join(dir, "app/models/user.ts");
+    fs.writeFileSync(
+      file,
+      'import { Base } from "@blazetrails/activerecord";\nexport class User extends Base {\n  static {\n    this.hasMany("posts");\n    this.hasMany("uploads");\n  }\n}\n',
+    );
+    const files = new Map<string, string>();
+    for (const relative of [
+      ...Object.values(MODELS).map(([file]) => file),
+      ".trails/autoload/main/constants.generated.d.ts",
+    ]) {
+      files.set(path.join(dir, relative), fs.readFileSync(path.join(dir, relative), "utf8"));
+    }
+    const editor = appModelsPlugin(ts5, files).virtualize(file, files.get(file)!)!.ts;
+    for (const text of [virtualize(dir, "app/models/user.ts"), editor]) {
+      expect(text).not.toContain("admin/post.js");
+      expect(text).toContain('import("./upload.js")');
+    }
+  });
+
   test("merges an engine's url helpers into a class its file does not export", () => {
     const dir = writeApp(false);
     dirs.push(dir);

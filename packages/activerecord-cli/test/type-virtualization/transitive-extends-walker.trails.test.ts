@@ -269,6 +269,172 @@ describe("collectBaseDescendants", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  describe("across an app's files", () => {
+    const list = "skipTimeZoneConversionForAttributes";
+    const TWZ = 'import("@blazetrails/activesupport").TimeWithZone';
+    const TIME = 'import("@blazetrails/date").Time';
+    const record = (body = "") =>
+      `import { Base } from "@blazetrails/activerecord";\nexport class ApplicationRecord extends Base {${body}}\n`;
+    const model = (name: string, body = "") =>
+      `import { ApplicationRecord } from "./application-record.js";\nexport class ${name} extends ApplicationRecord {${body}}\n`;
+
+    function readers(app: Record<string, string>, model: string, pattern: RegExp) {
+      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
+      const files = new Map<string, string>();
+      const write = (file: string, text: string) => {
+        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        fs.writeFileSync(path.join(dir, file), text);
+      };
+      const pkg = "node_modules/@blazetrails/activerecord";
+      write(`${pkg}/package.json`, JSON.stringify({ types: "dist/index.d.ts" }));
+      write(
+        `${pkg}/dist/base.d.ts`,
+        `export declare class Base {\n  static ${list}: string[];\n}\n`,
+      );
+      write(`${pkg}/dist/index.d.ts`, 'export { Base } from "./base.js";\n');
+      write(
+        "tsconfig.json",
+        JSON.stringify({
+          compilerOptions: { module: "nodenext", noEmit: true },
+          include: ["app", "config"],
+        }),
+      );
+      for (const [file, text] of Object.entries(app)) {
+        write(file, text);
+        files.set(path.join(dir, file), text);
+      }
+      const { superKeys, ...collected } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
+      const column = { type: "datetime", null: false };
+      const tsc = createArModelsPlugin({
+        modelKeys: new Set(superKeys.keys()),
+        ...collected,
+        modelSuperKeys: superKeys,
+        schemaColumnsByTable: { posts: { sent_at: column }, users: { sent_at: column } },
+        timeZoneAwareAttributes: true,
+        root: dir,
+      });
+      const table = (name: string) =>
+        `  await ctx.createTable("${name}", {}, (t) => {\n    t.datetime("sent_at", { null: false });\n  });\n`;
+      const editor = appModelsPlugin(
+        ts5,
+        files,
+        {
+          path: "/schema.ts",
+          text: `export default async function (ctx) {\n${table("posts")}${table("users")}}\n`,
+        },
+        undefined,
+        { timeZoneAwareAttributes: true, root: dir },
+      );
+      const name = path.join(dir, `app/models/${model}.ts`);
+      fs.rmSync(dir, { recursive: true, force: true });
+      return [tsc, editor].map(
+        (plugin) => pattern.exec(plugin.virtualize(name, files.get(name)!)!.ts)?.[1],
+      );
+    }
+    const SENT_AT = /get sent_at\(\): (.*);/;
+
+    test.each([
+      ["an assignment", "Post", `Post.${list} = ["sent_at"];`],
+      ["an assignment to the parent", "ApplicationRecord", `ApplicationRecord.${list} = [];`],
+      ["an in-place change", "Post", `Post.${list}.push("sent_at");`],
+      ["an Object.assign", "Post", `Object.assign(Post, { ${list}: ["sent_at"] });`],
+      ["a variable", "Post", `const held = Post.${list};\nheld.push("sent_at");`],
+      ["a write in a function", "Post", `export function f() { Post.${list} = []; }`],
+    ])("types a column as either time after %s in another file", (_, name, write) => {
+      const file = name === "Post" ? "post" : "application-record";
+      const app = {
+        "app/models/application-record.ts": record(),
+        "app/models/post.ts": model(
+          "Post",
+          `\n  static ${list} = [];\n`.repeat(+(name === "Post")),
+        ),
+        "app/models/user.ts": model("User"),
+        "config/initializers/time.ts": `import { ${name} } from "../../app/models/${file}.js";\n${write}\n`,
+      };
+      expect(readers(app, "post", SENT_AT)).toEqual(Array(2).fill(`${TWZ} | ${TIME}`));
+      expect(readers(app, "user", SENT_AT)).toEqual(
+        Array(2).fill(name === "Post" ? TWZ : `${TWZ} | ${TIME}`),
+      );
+    });
+
+    test("types a column as either time after a write to Base in another file", () => {
+      const app = {
+        "app/models/application-record.ts": record(),
+        "app/models/post.ts": model("Post"),
+        "app/models/user.ts": model("User", `\n  static ${list} = ["sent_at"];\n`),
+        "config/initializers/time.ts": `import { Base } from "@blazetrails/activerecord";\nBase.${list} = ["sent_at"];\n`,
+      };
+      expect(readers(app, "post", SENT_AT)).toEqual(Array(2).fill(`${TWZ} | ${TIME}`));
+      expect(readers(app, "user", SENT_AT)).toEqual(Array(2).fill(TIME));
+    });
+
+    test("does not import a lone model from an unrelated namespace", () => {
+      const app = {
+        "app/models/application-record.ts": record(),
+        "app/models/user.ts": model("User", '\n  static { this.hasMany("posts"); }\n'),
+        "app/models/blog/post.ts": model("Post").replace("./", "../"),
+      };
+      expect(readers(app, "user", /import type .* from "(.*post.*)"/)).toEqual([
+        undefined,
+        undefined,
+      ]);
+      const { "app/models/blog/post.ts": _, ...rest } = app;
+      expect(
+        readers(
+          { ...rest, "app/models/post.ts": model("Post") },
+          "user",
+          /import type .* from "(.*post.*)"/,
+        ),
+      ).toEqual(["./post.js", "./post.js"]);
+    });
+  });
+
+  test("reads the list a package's declaration publishes as a tuple", () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
+    const write = (file: string, text: string) => {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    };
+    const list = "skipTimeZoneConversionForAttributes";
+    const ar = "node_modules/@blazetrails/activerecord";
+    write(`${ar}/package.json`, JSON.stringify({ types: "dist/index.d.ts" }));
+    write(`${ar}/dist/base.d.ts`, `export declare class Base {\n  static ${list}: string[];\n}\n`);
+    write(`${ar}/dist/index.d.ts`, 'export { Base } from "./base.js";\n');
+    write("node_modules/engine/package.json", JSON.stringify({ types: "index.d.ts" }));
+    write(
+      "tsconfig.json",
+      JSON.stringify({ compilerOptions: { module: "nodenext", noEmit: true }, include: ["app"] }),
+    );
+    const source =
+      'import { EngineRecord } from "engine";\nexport class Post extends EngineRecord {}\n';
+    write("app/post.ts", source);
+    const TWZ = 'import("@blazetrails/activesupport").TimeWithZone';
+    const TIME = 'import("@blazetrails/date").Time';
+    for (const [type, expected] of [
+      ['["sent_at"]', TIME],
+      ['["other_at"]', TWZ],
+      ["[]", TWZ],
+      ['["sent_at", ...string[]]', `${TWZ} | ${TIME}`],
+    ]) {
+      write(
+        "node_modules/engine/index.d.ts",
+        `import { Base } from "@blazetrails/activerecord";\nexport declare class EngineRecord extends Base {\n  static ${list}: ${type};\n}\n`,
+      );
+      const { superKeys, ...collected } = collectBaseDescendants(path.join(dir, "tsconfig.json"));
+      const plugin = createArModelsPlugin({
+        modelKeys: new Set(superKeys.keys()),
+        ...collected,
+        modelSuperKeys: superKeys,
+        schemaColumnsByTable: { posts: { sent_at: { type: "datetime", null: false } } },
+        timeZoneAwareAttributes: true,
+      });
+      expect(plugin.virtualize(path.join(dir, "app/post.ts"), source)!.ts).toContain(
+        `get sent_at(): ${expected};`,
+      );
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
   test("keeps a model Base that another framework package augments", () => {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
     const write = (file: string, text: string) => {

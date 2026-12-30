@@ -80,6 +80,7 @@ export function createArTrailsProgram(
     tableNamePrefixes: opts.tableNamePrefixes,
     constantTable,
     urlHelpersIncluded,
+    root: configPath.slice(0, configPath.lastIndexOf("/")),
   });
   const plugins = [withFixtureSets(plugin, opts.fixtureFiles ?? [], modelRegistry)];
 
@@ -302,6 +303,7 @@ export function createArSolutionBuilder(
             timeZoneAwareAttributes: opts.timeZoneAwareAttributes,
             constantTable,
             urlHelpersIncluded,
+            root: configDir,
           }),
           opts.fixtureFilesByAppRoot?.get(configDir) ?? [],
           modelRegistry,

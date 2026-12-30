@@ -1,10 +1,12 @@
 import type * as ts from "./ts-ast.js";
 import {
   ANY_STATE_MACHINE,
+  dynamicSkippedAttributes,
   walk,
   type AasmCall,
   type AssociationCall,
   type ClassInfo,
+  type SkippedAttributes,
   type StateMachineCall,
   type WrittenStateMachine,
 } from "./walker.js";
@@ -15,6 +17,7 @@ export interface InheritedStateMachines {
   aasm?: readonly AasmCall[];
   reflections?: readonly Reflection[];
   ancestors?: readonly SkippingAncestor[];
+  skipTimeZoneConversionForAttributes?: SkippedAttributes;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -112,21 +115,38 @@ export function stateMachineClasses(sf: ts.SourceFile): StateMachineClasses {
 export function inheritedStateMachines(
   superKeys: ReadonlyMap<string, string>,
   classesOf: (fileName: string) => StateMachineClasses | undefined,
+  skipListWrites: ReadonlySet<string> = new Set(),
 ): Map<string, InheritedStateMachines> {
   const files = new Map<string, StateMachineClasses | undefined>();
   const chains = new Map<string, InheritedStateMachines>();
+  const rewritten = (key: string): Pick<InheritedStateMachines, "ancestors"> => ({
+    ancestors: [
+      {
+        name: key.slice(key.lastIndexOf("#") + 1),
+        skipTimeZoneConversionForAttributes: dynamicSkippedAttributes(),
+      },
+    ],
+  });
   const ownOf = (key: string): InheritedStateMachines | undefined => {
     const hash = key.lastIndexOf("#");
     const file = key.slice(0, hash);
     if (!files.has(file)) files.set(file, classesOf(file));
-    return files.get(file)?.get(key.slice(hash + 1));
+    const own = files.get(file)?.get(key.slice(hash + 1));
+    return skipListWrites.has(key)
+      ? { machines: [], staticMembers: [], ...own, ...rewritten(key) }
+      : own;
   };
   const chainOf = (key: string): InheritedStateMachines => {
     const cached = chains.get(key);
     if (cached) return cached;
-    const none: InheritedStateMachines = { machines: [], staticMembers: [] };
-    chains.set(key, none);
     const superKey = superKeys.get(key);
+    const root = superKey !== undefined && skipListWrites.has(superKey) && !superKeys.has(superKey);
+    const none: InheritedStateMachines = {
+      machines: [],
+      staticMembers: [],
+      ...(root && rewritten(superKey)),
+    };
+    chains.set(key, none);
     if (superKey === undefined || !superKeys.has(superKey)) return none;
     const above = chainOf(superKey);
     const own = ownOf(superKey) ?? none;
@@ -148,10 +168,13 @@ export function inheritedStateMachines(
     const skips = [...(ownOf(key)?.ancestors ?? []), ...ancestors].some(
       (klass) => klass.skipTimeZoneConversionForAttributes,
     );
+    const own = skipListWrites.has(key) && {
+      skipTimeZoneConversionForAttributes: dynamicSkippedAttributes(),
+    };
     if (chain.machines.length + (chain.aasm?.length ?? 0) > 0)
-      inherited.set(key, { ...chain, reflections });
+      inherited.set(key, { ...chain, reflections, ...own });
     else if (reflections.length > 0 || skips)
-      inherited.set(key, { machines: [], staticMembers: [], reflections, ancestors });
+      inherited.set(key, { machines: [], staticMembers: [], reflections, ancestors, ...own });
   }
   return inherited;
 }

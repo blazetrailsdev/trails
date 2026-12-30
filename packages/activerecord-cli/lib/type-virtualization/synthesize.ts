@@ -484,8 +484,9 @@ function createTimeZoneConversionAttribute(
   opts: SynthesizeOptions,
 ): boolean | undefined {
   if (!opts.timeZoneAwareAttributes) return opts.timeZoneAwareAttributes;
+  const elsewhere = opts.inheritedStateMachines?.skipTimeZoneConversionForAttributes;
   const skipped = skipTimeZoneConversionForAttributes([
-    info,
+    elsewhere ? { name: info.name, skipTimeZoneConversionForAttributes: elsewhere } : info,
     ...(opts.inheritedStateMachines?.ancestors ?? []),
   ]);
   return skipped && !skipped.has(name);

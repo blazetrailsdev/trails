@@ -1,4 +1,6 @@
 import type ts from "typescript-5";
+import * as ast from "./ts-ast.js";
+import { SKIP_LIST, skipListReceivers } from "./walker.js";
 
 type Ref = readonly [specifier: string, name: string];
 type Parent = readonly [local: string, member?: string];
@@ -7,6 +9,7 @@ interface Module {
   imports: ReadonlyMap<string, Ref>;
   exports: ReadonlyMap<string, Ref | string>;
   stars: readonly string[];
+  skipListReceivers: readonly Parent[];
 }
 const SCRIPT = /\.[cm]?tsx?$/u;
 
@@ -91,7 +94,17 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
     }
     visit(statement, true);
   }
-  return { classes, imports, exports, stars };
+  const receivers = ast.withTypeScript(typescript, () => {
+    if (!text.includes(SKIP_LIST)) return [];
+    using retained = ast.tsParser().createSourceFile(fileName, text);
+    return skipListReceivers(retained.sourceFile).flatMap((receiver): Parent[] => {
+      if (ast.isIdentifier(receiver)) return [[receiver.text]];
+      return ast.isPropertyAccessExpression(receiver) && ast.isIdentifier(receiver.expression)
+        ? [[receiver.expression.text, receiver.name.text]]
+        : [];
+    });
+  });
+  return { classes, imports, exports, stars, skipListReceivers: receivers };
 }
 
 function locate(
@@ -171,6 +184,7 @@ export interface ImportWalkerResult {
   defaultModels: Set<string>;
   modelFiles: Set<string>;
   mailerKeys: Set<string>;
+  skipListWrites: Set<string>;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -241,5 +255,12 @@ export function collectImportedBaseDescendants(
   for (const [key, parent] of byName) {
     if (ambiguous.has(parent)) superKeys.set(key, ACTIVE_RECORD_BASE);
   }
-  return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys };
+  const skipListWrites = new Set<string>();
+  for (const [p, { skipListReceivers }] of modules) {
+    for (const receiver of skipListReceivers) {
+      const key = names.get(parentOf(p, receiver) ?? "");
+      if (key !== undefined && !key.startsWith(`${p}#`)) skipListWrites.add(key);
+    }
+  }
+  return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys, skipListWrites };
 }

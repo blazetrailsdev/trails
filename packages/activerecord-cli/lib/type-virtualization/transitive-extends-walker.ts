@@ -1,7 +1,12 @@
 import * as ts from "typescript/ast";
 import type { Project, Symbol } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
-import { isActionMailerBaseFile, isActiveRecordBaseFile } from "./walker.js";
+import {
+  isActionMailerBaseFile,
+  isActiveRecordBaseFile,
+  SKIP_LIST,
+  skipListReceivers,
+} from "./walker.js";
 import {
   INHERITED_DECLARATION,
   inheritedStateMachines,
@@ -64,6 +69,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const memo = new Map<Symbol, boolean>();
     const mailerSuperKeys = new Map<string, string>();
     const mailerMemo = new Map<Symbol, boolean>();
+    const skipListWrites = new Set<string>();
     let constantTable: ConstantTableRows | undefined;
     let urlHelpersIncluded: UrlHelpersIncluded | undefined;
 
@@ -73,6 +79,14 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       if (sf && ROUTES_AUGMENTATION.test(fileName))
         urlHelpersIncluded = readUrlHelpersIncluded(sf, urlHelpersIncluded);
       if (!sf || sf.isDeclarationFile) continue;
+      for (const receiver of sf.text.includes(SKIP_LIST) ? skipListReceivers(sf) : []) {
+        const type = checker.getTypeAtLocation(receiver);
+        for (const member of type.isIntersectionType() ? type.getTypes() : [type]) {
+          const symbol = member.getSymbol();
+          const key = symbol && symKey(symbol, project);
+          if (key && classKeyFile(key) !== sf.fileName) skipListWrites.add(key);
+        }
+      }
       const defaults = new Set<string>();
       const named = new Set<string>();
       sf.forEachChild((node) => {
@@ -126,11 +140,12 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       constantTable,
       urlHelpersIncluded,
       inheritedStateMachines: inheritedStateMachines(
-        usesStateMachines ? superKeys : new Map(),
+        usesStateMachines || skipListWrites.size > 0 ? superKeys : new Map(),
         (fileName) => {
           const sf = program.getSourceFile(fileName);
           return sf && stateMachineClasses(sf);
         },
+        skipListWrites,
       ),
     };
   } finally {

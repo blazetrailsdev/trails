@@ -1,24 +1,61 @@
 import * as ts from "./ts-ast.js";
+import { underscore } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { walk, type ClassInfo, type WalkOptions } from "./walker.js";
+import type { ConstantTableRows } from "./constant-table.js";
 import { resolveAssociationTarget } from "./resolve-target.js";
 import { classKeyFile, classKeyName, shortestClassKey } from "./transitive-extends-walker.js";
+
+export interface Namespaces {
+  constantTable?: ConstantTableRows;
+  root?: string;
+}
+
+const slashed = (file: string): string => file.replace(/\\/g, "/");
+
+const directoryOf = (file: string): string => file.slice(0, Math.max(file.lastIndexOf("/"), 0));
+
+function constantPath(
+  { constantTable = new Map(), root }: Namespaces,
+  file: string,
+  exportName?: string,
+): string | undefined {
+  for (const [cpath, row] of constantTable) {
+    if (row?.fileName !== file) continue;
+    if (exportName === undefined || row.exportName === exportName) return underscore(cpath);
+  }
+  if (root === undefined || !slashed(file).startsWith(`${slashed(root)}/`)) return undefined;
+  return /^(?:.*\/)?app\/[^/]+\/(?:concerns\/)?(.+?)\.[cm]?tsx?$/
+    .exec(slashed(file).slice(root.length + 1))?.[1]
+    .replace(/-/g, "_");
+}
 
 function computeType(
   modelRegistry: ReadonlySet<string>,
   fileName: string,
   typeName: string,
+  namespaces: Namespaces,
 ): string | undefined {
-  const named = [...modelRegistry].filter((key) => classKeyName(key) === typeName);
-  if (named.length < 2) return named[0];
-  const slashed = (file: string): string => file.replace(/\\/g, "/");
-  const directoryOf = (file: string): string => file.slice(0, file.lastIndexOf("/"));
+  const autoloaded = new Map<string, string>();
+  const named: string[] = [];
+  for (const key of modelRegistry) {
+    if (classKeyName(key) !== typeName) continue;
+    const path = constantPath(namespaces, classKeyFile(key), typeName);
+    if (path === undefined) named.push(key);
+    else autoloaded.set(key, directoryOf(path));
+  }
   let namespace = slashed(fileName).replace(/\.[cm]?tsx?$/, "");
   while (namespace.includes("/")) {
     const found = named.filter((key) => directoryOf(slashed(classKeyFile(key))) === namespace);
     if (found.length > 0) return shortestClassKey(found);
     namespace = directoryOf(namespace);
   }
+  for (let path = constantPath(namespaces, fileName) ?? ""; ; path = directoryOf(path)) {
+    const found = [...autoloaded.keys()].filter((key) => autoloaded.get(key) === path);
+    if (found.length > 0) return shortestClassKey(found);
+    if (path === "") break;
+  }
+  if (named.length < 2) return named[0];
   const topLevel = named.filter((key) => {
     const root = `${directoryOf(slashed(classKeyFile(key)))}/`;
     return named.every((other) => slashed(classKeyFile(other)).startsWith(root));
@@ -33,6 +70,7 @@ export function resolveAutoImports(
   options: WalkOptions,
   defaultModels: ReadonlySet<string> = new Set(),
   associationTargets?: ReadonlyMap<string, string>,
+  namespaces: Namespaces = {},
 ): string[] {
   using retained = ts.tsParser().createSourceFile(fileName, originalText);
   const sf = retained.sourceFile;
@@ -48,7 +86,7 @@ export function resolveAutoImports(
 
   for (const name of neededNames) {
     if (inScope.has(name)) continue;
-    const key = computeType(modelRegistry, fileName, name);
+    const key = computeType(modelRegistry, fileName, name, namespaces);
     if (key === undefined) continue;
     const relativePath = computeRelativeImport(fileName, classKeyFile(key));
     const binding = defaultModels.has(key) ? name : `{ ${name} }`;
