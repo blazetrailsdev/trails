@@ -9,7 +9,6 @@ import { rbFSend } from "@blazetrails/ruby-compat/object";
 import { Trails } from "@blazetrails/trailties";
 
 Trails.env = "test";
-await import("@blazetrails/actionpack/testing");
 await import("./dummy/config/environment.js");
 Trails.logger = new Logger(null);
 await import("./dummy/app/controllers/assigns-controller.js");

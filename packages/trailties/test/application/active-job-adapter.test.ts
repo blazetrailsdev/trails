@@ -104,10 +104,12 @@ describe("ApplicationTests::ActiveJobAdapterTest", { timeout: 240_000 }, () => {
       import "../test-helper.ts";
       import { describe, expect, it } from "vitest";
       import { ActionMailer } from "@blazetrails/actionmailer";
+      import "@blazetrails/actionmailer/test-case";
       import { IntegrationTest, TestCase as ControllerTestCase } from "@blazetrails/actionpack/testing";
       import { SystemTestCase } from "@blazetrails/actionpack/system-testing";
       import { TestCase as ViewTestCase } from "@blazetrails/actionview/test-case";
       import { ActiveJob } from "@blazetrails/activejob";
+      import "@blazetrails/activejob/test-case";
       import { TestCase } from "@blazetrails/activesupport/test-case";
       import { assertNothingRaised, assertRaises } from "@blazetrails/activesupport/testing/assertions";
       import { ArgumentError, constSet, TopLevel } from "@blazetrails/ruby-compat";
