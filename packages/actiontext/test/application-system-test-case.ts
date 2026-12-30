@@ -15,9 +15,6 @@ await SystemTestCase.startApplication();
 
 export class ApplicationSystemTestCase extends SystemTestCase {
   declare fillInRichTextarea: (typeof SystemTestHelper)["fillInRichTextarea"];
-
-  newMessageUrl(): string {
-    return new URL("messages/new", vite.url).href;
-  }
+  declare newMessageUrl: () => string;
 }
 ApplicationSystemTestCase.drivenBy("playwright", { using: "chromium" });

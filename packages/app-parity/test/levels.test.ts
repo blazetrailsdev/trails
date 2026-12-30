@@ -101,7 +101,7 @@ describe("levels", () => {
   it("reads surfaces and floors as aliases", () => {
     const levels = resolveLevels({}, ["api", "tests"], { tests: 90 });
     expect(LEVELS.filter((l) => levels[l].disabled)).toEqual(["schema", "gems"]);
-    expect(levels.gems.disabled).toEqual({ reason: "0263 surfaces" });
+    expect(levels.gems.disabled).toEqual({ reason: "not in surfaces" });
     expect(levels.tests.floor).toBe(90);
     expect(resolveLevels({}, ["deps"], { deps: 50 }).gems).toMatchObject({ floor: 50 });
     expect(resolveLevels({ tests: { floor: 95 } }, undefined, { tests: 90 }).tests.floor).toBe(95);
@@ -112,7 +112,7 @@ describe("levels", () => {
 
   it("rejects a floor on a level that is not counted", () => {
     expect(() => resolveLevels({}, ["api"], { tests: 90 })).toThrow(
-      "the tests level has a floor, but is disabled (0263 surfaces)",
+      "the tests level has a floor, but is disabled (not in surfaces)",
     );
     expect(() => resolveLevels({}, ["tests"], { api: 90 })).toThrow("surfaces leaves api out");
     expect(() => resolveLevels({}, ["api"], { models: 90 })).toThrow("surfaces leaves models out");

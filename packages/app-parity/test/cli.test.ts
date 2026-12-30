@@ -215,7 +215,7 @@ describe("trails-parity", () => {
         await main(app, ["models", "--missing"]);
         expect(lines.splice(0).join("\n")).not.toContain("~");
         await main({ ...app, surfaces: ["api", "tests"] }, []);
-        expect(lines).toContain("app models: 0/0 (n/a), 0/0 files ported, 0 excluded");
+        expect(lines).toContain("app models: 1/1 (100.0%), 1/1 files ported, 0 excluded");
       });
     },
   );
@@ -283,6 +283,7 @@ describe("trails-parity", () => {
         "  other: 1/2 (50.0%), 0 excluded",
         "app other: 0/1 (0.0%), 0/1 files ported, 0 excluded",
         "app overall: 3/5 (60.0%), 0 excluded, strict 60.0%",
+        "app unread files: 2 (db 1, engines/a/lib 1)",
       ]);
     });
   });

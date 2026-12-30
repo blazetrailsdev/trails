@@ -31,7 +31,8 @@
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {
-    "build": "tsc"
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) })\" && trails-tsc-views build-templates dist/generators"
   },
   "dependencies": {
     "@blazetrails/date": "workspace:*",
@@ -46,6 +47,7 @@
     "@blazetrails/rack-protection": "workspace:*",
     "@blazetrails/redis": "workspace:*",
     "@blazetrails/sanitize": "workspace:*",
+    "@blazetrails/thor": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "vitest": "^5.0.0"
   },
@@ -71,6 +73,9 @@
     "@blazetrails/sanitize": {
       "optional": true
     },
+    "@blazetrails/thor": {
+      "optional": true
+    },
     "@blazetrails/trailties": {
       "optional": true
     },
@@ -86,6 +91,8 @@
     "@blazetrails/rack-protection": "workspace:*",
     "@blazetrails/redis": "workspace:*",
     "@blazetrails/sanitize": "workspace:*",
+    "@blazetrails/thor": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
     "@types/node": "26.6.12"

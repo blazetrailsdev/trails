@@ -9,6 +9,7 @@ export interface DatabaseRow {
   adapter?: string;
   migrationsPaths: string[];
   dumps: string[];
+  given: string[];
   erb: Record<string, number>;
 }
 
@@ -52,10 +53,11 @@ export async function mergeDatabases(
       const isPrimary = row.primary && !Object.hasOwn(databases, row.name);
       return { ...row, key: isPrimary ? "primary" : row.name };
     });
-  const isCertain = (key: string) => rows.some((r) => r.key === key && !("database" in r.erb));
+  const isCertain = (key: string, decided: string) =>
+    rows.some((r) => r.key === key && r.given.includes(decided));
   for (const { name, key, adapter, migrationsPaths, dumps, erb } of rows) {
     for (const [decidedKey, line] of Object.entries(erb)) {
-      if (decidedKey === "database" && isCertain(key)) continue;
+      if (isCertain(key, decidedKey)) continue;
       const whole = {
         name: "the name of a database",
         database: `whether there is a database ${name}`,

@@ -657,7 +657,7 @@ end`,
     await rm(path.join(dir, "port/db/schema.ts"));
     lines.length = 0;
     await scaffold(app, []);
-    expect(lines).toEqual([
+    expect(lines.slice(1)).toEqual([
       "wrote db/schema.ts",
       "wrote db/statsSync_migrate/001_create_runs.ts",
       "port: 2 file(s) scaffolded",

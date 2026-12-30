@@ -66,8 +66,8 @@ interface ControllerInstance extends Omit<ControllerHost, "cookies"> {
   renderPrecognition(errors: Errors): Promise<void>;
   inertiaConditionalGetVariant(): unknown;
   validateFullPageRedirectStatusBang(responseOptions: RedirectOptions): void;
-  captureInertiaSessionOptions(options: RedirectOptions): Promise<void>;
-  convertRedirectToLocationResponseBang(): Promise<void>;
+  captureInertiaSessionOptions(options: RedirectOptions): void | Promise<void>;
+  convertRedirectToLocationResponseBang(): void | Promise<void>;
 }
 
 interface ControllerClassHost extends Omit<typeof ActionController.Base, "prototype"> {
@@ -162,17 +162,28 @@ export const Controller = {
     }
   },
 
-  async redirectTo(
+  redirectTo(
     this: ControllerInstance,
     options: unknown = {},
     responseOptions: RedirectOptions = {},
-  ): Promise<unknown> {
+  ): unknown {
     const fullPage = responseOptions.inertia?.fullPage;
     if (fullPage) this.validateFullPageRedirectStatusBang(responseOptions);
-    await this.captureInertiaSessionOptions(responseOptions);
-
-    const result = await rbCallSuper(this, Controller.redirectTo, options, responseOptions);
-    if (fullPage && this.request.isInertia()) await this.convertRedirectToLocationResponseBang();
+    const captured = this.captureInertiaSessionOptions(responseOptions);
+    const result =
+      captured instanceof Promise
+        ? captured.then(() => rbCallSuper(this, Controller.redirectTo, options, responseOptions))
+        : rbCallSuper(this, Controller.redirectTo, options, responseOptions);
+    if (fullPage && this.request.isInertia()) {
+      if (result instanceof Promise) {
+        return result.then(async (result: unknown) => {
+          await this.convertRedirectToLocationResponseBang();
+          return result;
+        });
+      }
+      const converted = this.convertRedirectToLocationResponseBang();
+      if (converted instanceof Promise) return converted.then(() => result);
+    }
     return result;
   },
 
@@ -299,31 +310,34 @@ export const Controller = {
   },
 
   /** @internal */
-  async captureInertiaSessionOptions(
+  captureInertiaSessionOptions(
     this: ControllerInstance,
     options: RedirectOptions,
-  ): Promise<void> {
+  ): void | Promise<void> {
     const inertia = options.inertia;
     if (!rtest(inertia)) return;
+    if (!rtest(inertia.errors) && !inertia.clearHistory && !inertia.preserveFragment) return;
 
-    const inertiaErrors = inertia.errors;
-    if (rtest(inertiaErrors)) {
-      if (isPlainObject(inertiaErrors)) {
-        await this.session.set("inertia_errors", inertiaErrors);
-      } else if (rbObjRespondTo(inertiaErrors, "toHash")) {
-        await this.session.set("inertia_errors", (inertiaErrors as { toHash(): Props }).toHash());
-      } else {
-        InertiaRails.deprecator().warn(
-          "Object passed to `inertia: { errors: ... }` must respond to `to_hash`. Pass a hash-like object instead.",
-        );
-        await this.session.set("inertia_errors", inertiaErrors);
+    return (async () => {
+      const inertiaErrors = inertia.errors;
+      if (rtest(inertiaErrors)) {
+        if (isPlainObject(inertiaErrors)) {
+          await this.session.set("inertia_errors", inertiaErrors);
+        } else if (rbObjRespondTo(inertiaErrors, "toHash")) {
+          await this.session.set("inertia_errors", (inertiaErrors as { toHash(): Props }).toHash());
+        } else {
+          InertiaRails.deprecator().warn(
+            "Object passed to `inertia: { errors: ... }` must respond to `to_hash`. Pass a hash-like object instead.",
+          );
+          await this.session.set("inertia_errors", inertiaErrors);
+        }
       }
-    }
 
-    if (inertia.clearHistory) {
-      await this.session.set("inertia_clear_history", inertia.clearHistory);
-    }
-    if (inertia.preserveFragment) await this.session.set("inertia_preserve_fragment", true);
+      if (inertia.clearHistory) {
+        await this.session.set("inertia_clear_history", inertia.clearHistory);
+      }
+      if (inertia.preserveFragment) await this.session.set("inertia_preserve_fragment", true);
+    })();
   },
 
   /** @internal */
@@ -344,10 +358,10 @@ export const Controller = {
   },
 
   /** @internal */
-  async convertRedirectToLocationResponseBang(this: ControllerInstance): Promise<void> {
+  convertRedirectToLocationResponseBang(this: ControllerInstance): void | Promise<void> {
     this.headers.set("X-Inertia-Location", this.headers.delete("Location") as string);
     this.status = 409;
-    await this.setResponseBody("");
+    return this.setResponseBody("");
   },
 };
 

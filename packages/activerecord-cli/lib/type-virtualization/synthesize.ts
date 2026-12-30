@@ -20,6 +20,7 @@ import {
   type AliasAttributeCall,
   type StateMachineCall,
   type AasmCall,
+  SCOPE_RELATION,
 } from "./walker.js";
 import {
   ownStateMachines,
@@ -694,6 +695,7 @@ function renderCall(
     case "enum":
       return renderEnum(info, call);
     case "aliasAttribute":
+    case "serialize":
       return [];
     case "stateMachine":
       return renderStateMachine(info, call);
@@ -1120,7 +1122,52 @@ function renderAttached(info: ClassInfo, call: AttachedCall): RenderedLine[] {
 }
 
 function renderScope(info: ClassInfo, call: ScopeCall): RenderedLine[] {
-  return [scopeLine(info, call.name, call.paramsAfterThis)];
+  return [
+    scopeLine(info, call.name, call.paramsAfterThis, call.typeParameters, scopeReturn(info, call)),
+  ];
+}
+
+const QUERY_METHODS =
+  /^(all|distinct|eagerLoad|excluding|group|having|includes|inOrderOf|joins|left(Outer)?Joins|limit|lock|none|offset|order|preload|readonly|references|reorder|reverseOrder|rewhere|select|unscope|where|without)$/;
+
+function scopeReturn(info: ClassInfo, call: ScopeCall): string | undefined {
+  const membersOf = (text: string): string[] =>
+    [...text.matchAll(/ extends \{ "([^"]+)":/g)].map(([, name]) => name);
+  const reached = new Set<string>();
+  const reach = ({ returns = [] }: ScopeCall): void => {
+    const texts = returns.map(({ type = "", through = "" }) => type + through);
+    for (const name of texts.flatMap(membersOf)) {
+      if (reached.has(name)) continue;
+      reached.add(name);
+      for (const c of info.calls) if (c.kind === "scope" && c.name === name) reach(c);
+    }
+  };
+  reach(call);
+  const isRead = !reached.has(call.name) && !info.classDecl.typeParameters;
+  const render = (text: string | undefined): string | undefined => {
+    if (!text?.includes(SCOPE_RELATION))
+      return call.isAsync || !/^(undefined|null|false)$/.test(text ?? "null") ? text : undefined;
+    const isPlain =
+      /(^__Relation|__R : unknown\))$/.test(text) &&
+      !text.includes("; (") &&
+      membersOf(text).every((name) => QUERY_METHODS.test(name));
+    if (!isRead || (isPlain && !call.isAsync)) return undefined;
+    const holder = new RegExp(`${SCOPE_RELATION}(?: extends \\{ "([^"]+)":)?`, "g");
+    return text.replace(holder, (found, name: string | undefined) => {
+      const isOwn = name && info.existingStaticMembers.has(name) && !CLASS_METHODS.has(name);
+      const type = isOwn ? `(typeof ${info.name})` : `${AR_IMPORT}.Relation<${info.name}>`;
+      return found.replace(SCOPE_RELATION, type);
+    });
+  };
+  const types = (call.returns ?? []).map((returned) => {
+    const [type, through] = [render(returned.type), render(returned.through)];
+    if (!type || !through) return type ?? through;
+    return `(${type} extends infer __T ? [unknown] extends [__T] ? ${through} : __T : never)`;
+  });
+  const union = (none: string): string =>
+    [...new Set(types.map((t) => t ?? none))].join(" | ") || "never";
+  if (call.isAsync) return `Promise<Awaited<${union("unknown")}>>`;
+  return types.some((type) => type) ? union("null") : undefined;
 }
 
 function renderClassMethod(info: ClassInfo, name: string, m: ts.MethodDeclaration): string {
@@ -1202,13 +1249,24 @@ function inferTypeParameters(
   return { pattern: `(${pattern})`, names };
 }
 
-function scopeLine(info: ClassInfo, name: string, params: readonly string[]): RenderedLine {
+function scopeLine(
+  info: ClassInfo,
+  name: string,
+  params: readonly string[],
+  types: readonly string[] = [],
+  returned?: string,
+): RenderedLine {
+  const result = (relation: string): string =>
+    returned === undefined
+      ? relation
+      : `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? ${relation} : __Return extends null | undefined | void | false | 0 | "" | ${AR_IMPORT}.Relation<any, any, any> ? ${relation} : __Return : never`;
   const memberName = renderDeclaredMemberName(name);
-  const klass = `<__Class extends { prototype: ${AR_BASE} }>(${["this: __Class", ...params].join(", ")}): ${AR_IMPORT}.Relation<__Class["prototype"]>`;
-  const relation = `<__Record extends __Model, __Model extends ${info.name}>(${["this: { _take?: __Record | null; model: new (...args: any[]) => __Model }", ...params].join(", ")})`;
+  const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_IMPORT}.Relation<__Class["prototype"]>`)}`;
+  const model = `InstanceType<__Relation["model"]>`;
+  const relation = `<${[`__Relation extends { _take?: ${info.name} | null; model: abstract new (...args: any[]) => ${info.name} }`, ...types].join(", ")}>(${["this: __Relation", ...params].join(", ")})`;
   return {
     ...line(`declare static ${memberName}: { ${klass}; ${klass} };`, name, true),
-    relationScope: `${memberName}${relation}: ${AR_IMPORT}.Relation<__Record, false, __Model>;`,
+    relationScope: `${memberName}${relation}: ${result(`${AR_IMPORT}.Relation<Extract<__Relation["_take"], ${model}>, false, ${model}>`)};`,
   };
 }
 

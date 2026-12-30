@@ -27,11 +27,11 @@ export function localsParamType(ast: TseAst, locals: LocalEntry[]): string {
   const keyrest = locals.some((l) => l.rest);
   const keywords = locals.filter((l) => !l.rest);
   if (keywords.length === 0) {
-    return keyrest ? "Record<string, unknown>" : "NoExtraKeys<Record<string, never>>";
+    return keyrest ? "Record<string, unknown>" : "Record<string, never>";
   }
   const fields = keywords.map((l) => `${l.name}${l.defaultExpr ? "?" : ""}: unknown`);
   if (keyrest) return `{ ${fields.join("; ")}; [key: string]: unknown }`;
-  return `NoExtraKeys<{ ${fields.join("; ")} }>`;
+  return `{ ${fields.join("; ")} }`;
 }
 
 function destructureLines(locals: LocalEntry[]): string[] {
@@ -54,16 +54,18 @@ type EmittedLine = [code: string, node: TseAst["nodes"][number], source?: TseAst
 
 function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] {
   const lines: EmittedLine[] = [];
-  for (const { node, source, bufRef, awaits, prefix, suffix, result } of emitSteps(
+  for (const { node, source, bufRef, awaits, prefix, suffix, result, raw } of emitSteps(
     nodes,
     "context.outputBuffer",
     true,
   )) {
+    const append = `${bufRef}.${raw === true || escapeIgnore ? "safeExprAppend" : "append"}`;
     if (node.kind === "blockExpr") {
-      lines.push([`  ${prefix ?? `${bufRef}.append(`}${node.value.trim()}`, node, source]);
+      lines.push([`  ${prefix ?? `${append}(`}${node.value.trim()}`, node, source]);
     } else if (suffix !== undefined) {
-      const append = result === undefined ? "" : ` ${bufRef}.append(${result}); }`;
-      lines.push([`  ${node.value.trim().replace(/;\s*$/, "")}${suffix}${append}`, node, source]);
+      const appended = result === undefined ? "" : ` ${append}(${result}); }`;
+      const close = node.value.trim().replace(/;\s*$/, "");
+      lines.push([`  ${close}${suffix}${appended}`, node, source]);
     } else {
       lines.push([emitNode(node, bufRef, awaits, escapeIgnore), node, source]);
     }
@@ -234,17 +236,10 @@ function emitNode(
   }
 }
 
-function buildPreamble(
-  needsNoExtraKeys: boolean,
-  withTopLevel: boolean,
-  withBlock: boolean,
-): string {
-  const actionviewImports = needsNoExtraKeys
-    ? "TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName, NoExtraKeys"
-    : "TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName";
+function buildPreamble(withTopLevel: boolean, withBlock: boolean): string {
   return [
     "/* virtualized from .tse — phase 2b trails-tsc plugin */",
-    `import type { ${actionviewImports} } from "@blazetrails/actionview";`,
+    `import type { TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName } from "@blazetrails/actionview";`,
     ...(withBlock
       ? [
           'import { block as __blockMark } from "@blazetrails/ruby-compat";',
@@ -336,13 +331,11 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   const locals =
     ast.localsSignature === null ? [] : parseLocalsSignature(ast.localsSignature, ast.localsLine);
   const localsType = localsParamType(ast, locals);
-  const needsNoExtraKeys = localsType.includes("NoExtraKeys");
   const emitted = emitNodes(ast.nodes, scope?.escapeIgnore === true);
   const body = emitted.map(([code]) => code);
 
   const header: string[] = [
     buildPreamble(
-      needsNoExtraKeys,
       scope !== undefined,
       body.some((code) => code.includes(`${BLOCK_MARK}(`)),
     ),

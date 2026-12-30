@@ -28,12 +28,26 @@ describe("PG::Result", () => {
       () => res.values(),
       () => res.fields(),
       () => res.getvalue(0, 0),
+      () => res.getvalue(-1, 0),
+      () => res.ftype(-1),
+      () => res.ftype(null as never),
+      () => res.fmod(-1),
       () => res.get(0),
+      () => res.get(null as never),
       () => res.resultStatus(),
     ]) {
       expect(read).toThrow(new PG.Error("result has been cleared"));
     }
     expect(res.inspect()).toMatch(/cleared/);
+  });
+
+  it("ftype, fmod and getvalue truncate a Float index, as NUM2INT does", () => {
+    const res = new PG.Result(native);
+    expect(res.ftype(0.5)).toBe(23);
+    expect(res.fmod(0.5)).toBe(-1);
+    expect(res.getvalue(1.5, 0.5)).toBe("2");
+    expect(() => res.ftype(1.5)).toThrow("invalid field number 1");
+    expect(() => res.ftype(null as never)).toThrow("no implicit conversion from nil to integer");
   });
 
   it("keeps one TextEncoder and TextDecoder module object", () => {

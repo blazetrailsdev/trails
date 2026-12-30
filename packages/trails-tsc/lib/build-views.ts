@@ -786,9 +786,29 @@ function bindCheckedTypes(
     }
     return [nonNull];
   };
+  const withSpreads = (arg: ts.Expression): ts.Expression[] => {
+    if (ts.isParenthesizedExpression(arg)) return withSpreads(arg.expression);
+    if (ts.isConditionalExpression(arg)) {
+      return [...withSpreads(arg.whenTrue), ...withSpreads(arg.whenFalse)];
+    }
+    if (ts.isBinaryExpression(arg)) {
+      const { left, right, operatorToken } = arg;
+      const { AmpersandAmpersandToken, BarBarToken, QuestionQuestionToken } = ts.SyntaxKind;
+      if (operatorToken.kind === AmpersandAmpersandToken) return withSpreads(right);
+      if ([BarBarToken, QuestionQuestionToken].some((kind) => kind === operatorToken.kind))
+        return [...withSpreads(left), ...withSpreads(right)];
+    }
+    if (!ts.isObjectLiteralExpression(arg)) return [arg];
+    if (arg.properties.length === 0) return [];
+    const partial = checker.getTypeAtLocation(arg).getProperty("partial");
+    if (partial && (partial.flags & ts.SymbolFlags.Optional) === 0) return [arg];
+    const spreads = arg.properties.filter(ts.isSpreadAssignment);
+    return [arg, ...spreads.flatMap((spread) => withSpreads(spread.expression))];
+  };
   const passesTemplateLocals = (...args: (ts.Expression | undefined)[]): boolean =>
     args
       .filter((arg) => arg !== undefined)
+      .flatMap((arg) => withSpreads(arg))
       .flatMap((arg) => objectTypes(checker.getTypeAtLocation(arg)))
       .some((each) => {
         const partial = each.getProperty("partial");

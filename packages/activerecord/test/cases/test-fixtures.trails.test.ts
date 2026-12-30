@@ -167,6 +167,20 @@ describe("TestFixtures#method_missing", () => {
     expect(test.developers).toBeUndefined();
   });
 
+  it("reads an unset ivar as nil, never through respond_to_missing?", () => {
+    const k = Object.getPrototypeOf(instance).constructor as new (name: string) => Instance;
+    const seen: string[] = [];
+    const test = new (class extends k {
+      respondToMissing(name: string): boolean {
+        seen.push(name);
+        return true;
+      }
+    })("a test") as Instance & { _app?: unknown };
+    seen.length = 0;
+    expect(test._app).toBeUndefined();
+    expect(seen).toEqual([]);
+  });
+
   it("raises for a fixture the set does not have", () => {
     expect(() => instance.topics("missing")).toThrow(
       "No fixture named 'missing' found for fixture set 'topics'",

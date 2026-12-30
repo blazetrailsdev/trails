@@ -1,6 +1,7 @@
 import type { FileResult, ItemResult, Kind } from "./app-compare.js";
 import { DEFAULT_SURFACES, SURFACES, type Surface } from "./config.js";
 import type { GemResult } from "./deps.js";
+import type { RailsVersion } from "./rails-version.js";
 import type { Readiness } from "./readiness.js";
 import {
   LEVELS,
@@ -17,6 +18,7 @@ import {
   type ResolvedLevels,
   type Sublevel,
 } from "./levels.js";
+import type { SkippedMethod } from "./unread.js";
 
 export interface ReportItem extends ItemResult {
   level: Level;
@@ -62,11 +64,14 @@ const HEADED: readonly (Kind | undefined)[] = [
 export interface Report {
   schemaVersion: 1;
   name: string;
+  rails?: RailsVersion;
   surfaces: { [S in Surface]?: Totals };
   levels: { [L in Level]?: LevelReport };
   overall: Totals;
   deps?: GemResult[];
   readiness?: Readiness;
+  unread?: string[];
+  skippedMethods?: SkippedMethod[];
 }
 
 function pct(matched: number, total: number): number | null {
@@ -250,7 +255,7 @@ export function overallLine({ name, overall }: Report): string {
 function kindCounts(items: readonly ReportItem[]): string {
   const counts = [...new Set(items.map((i) => i.kind))].map((kind) => {
     const { matched, total } = totalsOf(items.filter((i) => i.kind === kind));
-    return `${kind}s ${matched}/${total}`;
+    return `${kind === "class" ? "classes" : `${kind ?? "method"}s`} ${matched}/${total}`;
   });
   return counts.length > 1 ? ` (${counts.join(", ")})` : "";
 }

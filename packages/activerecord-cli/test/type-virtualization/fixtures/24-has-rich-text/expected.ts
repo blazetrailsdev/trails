@@ -17,7 +17,7 @@ export interface Message {
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    withRichTextContent<__Record extends __Model, __Model extends Message>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    withRichTextContentAndEmbeds<__Record extends __Model, __Model extends Message>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    withRichTextContent<__Relation extends { _take?: Message | null; model: abstract new (...args: any[]) => Message }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    withRichTextContentAndEmbeds<__Relation extends { _take?: Message | null; model: abstract new (...args: any[]) => Message }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

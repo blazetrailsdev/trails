@@ -35,8 +35,8 @@ const execFileAsync = promisify(execFile);
 // collected the tooling test suites under scripts/ into the "other" project,
 // but for a long stretch no CI job invoked them — every `pnpm vitest run` in
 // ci.yml passes explicit path filters, and only scripts/guides-typecheck and
-// scripts/tasks were listed. ~40 test files were local-only signal, and
-// nothing failed to tell us so.
+// the tasks CLI suite (since moved to the tasks repo) were listed. ~40 test
+// files were local-only signal, and nothing failed to tell us so.
 //
 // This test walks the tooling test files on disk and asserts each one is
 // covered by some `pnpm vitest run` filter in ci.yml, or is on KNOWN_UNRUN
@@ -286,11 +286,11 @@ function gateRegex(name: string): RegExp {
  *  leaf packages (arel/activemodel/activesupport/i18n) and the
  *  scripts/guides-typecheck self-test. Rack is excluded here — it
  *  runs in the leaf-tests job.
- *  scripts/tasks/ and scripts/guides-typecheck/ also ride on this gate
- *  since they're bundled into the same vitest invocation as the leaf
- *  packages (ci.yml:604) — and both are carved out of the infra sweep
- *  (INFRA_CARVEOUT_RE), so this clause is what keeps their self-tests
- *  running on a subtree-only change.
+ *  scripts/tasks/ and scripts/guides-typecheck/ also ride on this gate:
+ *  both are carved out of the infra sweep (INFRA_CARVEOUT_RE), so this
+ *  clause is what keeps their tests running on a subtree-only change.
+ *  The scripts/tasks/ tests are scripts/tasks-shim.test.ts and
+ *  scripts/stale-story-references.test.ts; the CLI's are in the tasks repo.
  *  packages/parity/lib/pipeline/ rides on it too: the query-runner integration tests
  *  spawn dump.ts/ar_dump.ts against the fixtures, so a change to either
  *  the runners or the fixtures has to re-run them. (Their other input,
@@ -1077,11 +1077,11 @@ describe("CI runs every tooling test suite", () => {
       await diffRepo({ ".github/workflows/ci.yml": registration }),
     );
     const suite = await runGate(
-      `${files}\nscripts/tasks/cli.test.ts`,
+      `${files}\nscripts/papers/cli.test.ts`,
       await diffRepo({
         ".github/workflows/ci.yml": registration.replace(
           "          scripts/strip-asany.test.ts\n",
-          "          scripts/strip-asany.test.ts\n          scripts/tasks/cli.test.ts\n",
+          "          scripts/strip-asany.test.ts\n          scripts/papers/cli.test.ts\n",
         ),
       }),
     );

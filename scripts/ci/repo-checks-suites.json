@@ -325,7 +325,6 @@
     "scripts/start-worktree.test.ts",
     "scripts/strip-asany.test.ts",
     "scripts/tasks-shim.test.ts",
-    "scripts/tasks/cli.test.ts",
     "scripts/test-deps/esm-deferred-read-premise.test.ts",
     "scripts/test-deps/rails-test-deps.test.ts",
     "scripts/typescript-prerelease-pin.test.ts",

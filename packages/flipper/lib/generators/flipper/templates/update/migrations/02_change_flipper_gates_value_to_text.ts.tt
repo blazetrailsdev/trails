@@ -1,0 +1,25 @@
+<%
+  const migrationClass = this.migrationClassName;
+  const gateTable = this.gateTableName();
+  const gateIndex = this.gateIndexName();
+  const returnType = this.isTypeScript() ? ": Promise<void>" : "";
+-%>
+import { Migration } from "@blazetrails/activerecord";
+
+export class <%= migrationClass %> extends Migration.get(<%= this.migrationVersion() %>) {
+  async up()<%= returnType %> {
+    // Ensure this incremental update migration is idempotent
+    if (!(await this.columnExists("<%= gateTable %>", "value", "string"))) return;
+
+    const gateIndex = (await this.indexes("<%= gateTable %>")).find(
+      (index) => String(index.columns) === "feature_key,key,value",
+    );
+    if (gateIndex) await this.removeIndex("<%= gateTable %>", undefined, { name: gateIndex.name });
+    await this.changeColumn("<%= gateTable %>", "value", "text");
+    await this.addIndex("<%= gateTable %>", ["feature_key", "key", "value"], { unique: true, length: { value: 255 }<%= gateIndex ? `, name: "${gateIndex}"` : "" %> });
+  }
+
+  async down()<%= returnType %> {
+    await this.changeColumn("<%= gateTable %>", "value", "string");
+  }
+}

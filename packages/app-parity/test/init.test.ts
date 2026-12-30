@@ -2,7 +2,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AppParityConfig } from "../lib/config.js";
 import { init } from "../lib/init.js";
+
+type Loaded = { default: AppParityConfig };
 
 let dir: string;
 let port: string;
@@ -46,11 +49,33 @@ export default defineParityConfig({
     expect(lines).toEqual([expect.stringMatching(/^wrote .*: api, models, tests, schema, deps$/)]);
   });
 
-  it("turns tests on for spec/ and schema on for structure.sql", async () => {
+  it("turns tests on for spec/ and keeps the schema level for structure.sql", async () => {
     await railsApp("app/", "spec/", "db/structure.sql");
     await init(port, ["--rails=../rails"]);
-    expect(await config()).toContain('surfaces: ["api", "tests", "schema"],');
+    expect(await config()).toContain('surfaces: ["api", "tests", "schema"],\n});');
     expect(lines.slice(1)).toEqual(["  no Gemfile.lock found: the deps surface is off"]);
+  });
+
+  it("claims engines, packs and worker directories", async () => {
+    await railsApp(
+      ...["app/workers/a.rb", "app/sidekiq/b.rb", "app/policies/c.rb", "db/migrate/1_a.rb"],
+      ...["engines/pay/app/models/d.rb", "engines/pay/lib/pay.rb", "engines/pay/spec/d_spec.rb"],
+      ...["packs/shop/app/services/e.rb", "engines/bare/lib/bare.rb"],
+    );
+    await init(port, ["--rails", "../rails"]);
+    const loaded = (await import(path.join(port, "parity.config.ts"))) as Loaded;
+    const { surfaces, levels } = loaded.default;
+    const jobs = "app/jobs/** app/mailers/** app/channels/** app/sidekiq/** app/workers/**";
+    expect(surfaces).toEqual(["api", "models", "tests", "schema"]);
+    expect(levels).toEqual({
+      models: { paths: ["app/models/**", "engines/*/app/models/**"] },
+      jobs: { paths: jobs.split(" ") },
+      tests: { paths: ["test/**", "spec/**", "engines/*/spec/**"] },
+      other: { paths: ["engines/*/lib/**", "packs/*/app/services/**"] },
+    });
+    expect(lines.at(-1)).toBe(
+      "  counted in the other level: app/policies, packs/shop/app/services",
+    );
   });
 
   it("keeps an edited config unless it is forced", async () => {

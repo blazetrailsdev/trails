@@ -199,7 +199,7 @@ class AppVisitor < Prism::Visitor
 
   def extracted
     fold_class_methods
-    concerns = @models.select { |owner, _| @owned[owner][:concern] }
+    concerns = @models.select { |owner, _| @owned[owner][:concern] || @hooked.include?(owner) }
     macros = @model_file ? { models: @models } : { models: {}, concerns: }
     { methods: @methods, tests: @tests, filters: @filters, permits: @permits, **macros, owners: @owned }
   end
@@ -216,6 +216,9 @@ class AppVisitor < Prism::Visitor
     @macros = macros
     @owners = []
     @owned = {}
+    @hooked = []
+    @borrowed = false
+    @test_defs = {}
     @singleton = 0
     @in_class = false
     @visibility = :public
@@ -248,30 +251,40 @@ class AppVisitor < Prism::Visitor
   def visit_def_node(node)
     singleton = !node.receiver.nil? || @singleton.positive?
     if @test_file && !singleton && node.name.to_s.start_with?("test_")
-      add_test(node.name.to_s.delete_prefix("test_").tr("_", " "), node)
+      key = [@owners.join("::"), @described, node.name]
+      @tests.delete(@test_defs[key])
+      @test_defs[key] = add_test(node.name.to_s.delete_prefix("test_").tr("_", " "), node).last
     else
       action = @in_class && !singleton && @visibility == :public && node.name != :initialize
       @methods << { owner: @owners.join("::"), name: node.name.to_s, singleton:, action:, line: node.location.start_line, params: params_of(node.parameters) }
     end
-    without_macros { with_paths({}) { with_described(nil) { super } } }
+    base = node.parameters&.requireds&.first if singleton && %i[included prepended extended inherited].include?(node.name)
+    is_included = node.name == :included
+    @hooked << @owners.join("::") if base && is_included
+    base ? with_hook(is_included ? 0 : @singleton, { base.slice => {}, **(node.name == :inherited ? { "self" => {} } : {}) }, @declaring && is_included) { with_paths({}) { super } } : without_macros { with_paths({}) { with_described(nil) { super } } }
   end
 
   def visit_call_node(node)
     args = node.arguments&.arguments || []
-    mark_owner(node, args) if @owners.any? && @singleton.zero?
-    @filters.concat(filters_of(node, args)) if @macros.include?(node.name)
+    receiver = node.receiver&.slice || "self"
+    return with_hook(@singleton, @option_mergers.merge("self" => {}, **receivers_of(node.block, {})), borrowed: @borrowed || !@declaring) { super } if %i[class_eval class_exec module_eval module_exec instance_eval instance_exec].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
+
+    mark_owner(node, args) if @owners.any? && @singleton.zero? && owner?(receiver)
+    @filters.concat(filters_of(node, args)) if @macros.include?(node.name) && @option_mergers.key?(receiver)
     @filters.concat(defaults_of(node, args)) if node.name == :default
     @filters << valued(node, "", text(args.first)) if STREAMS.include?(node.name) && args.any?
     @permits.concat(permits_of(node, args)) if %i[permit expect].include?(node.name)
-    inherited = @option_mergers[node.receiver&.slice || "self"] if @declaring && @singleton.zero?
+    inherited = @option_mergers[receiver] if @declaring && @singleton.zero?
     if inherited && MacroCall.match?(node.name)
       rows = MacroCall.new(node, inherited).rows
       rows.each { |row| row[:hook] = true } if @in_hook && node.name == :include
       @models[@owners.join("::")].concat(rows)
+      add_scope(node, args.first) if node.receiver && node.name == :scope && args.first.is_a?(Prism::SymbolNode)
       return without_macros { visit_listed_call(node, args) { super } }
     end
-    if inherited && node.name == :with_options && node.block.is_a?(Prism::BlockNode)
-      return with_options(node.block, MacroCall.new(node, inherited).merged_options) { super }
+    if @option_mergers.key?(receiver) && node.name == :with_options && node.block.is_a?(Prism::BlockNode)
+      options = MacroCall.new(node, @option_mergers[receiver]).merged_options
+      return with_hook(@singleton, @option_mergers.merge(receivers_of(node.block, options)), @declaring, @in_hook) { super }
     end
     visit_listed_call(node, args) { super }
   end
@@ -357,16 +370,11 @@ class AppVisitor < Prism::Visitor
         block = node.block if node.block.is_a?(Prism::BlockNode)
         add_example(node, args.empty? ? code(block.body) : title(args.take(1))) if @test_file && @described && (block || args.any?)
       when :scope
-        if first.is_a?(Prism::SymbolNode) && @level != "routes"
-          @methods << { owner: @owners.join("::"), name: first.unescaped, singleton: true, scope: true, line: node.location.start_line }
-        end
+        add_scope(node, first) if first.is_a?(Prism::SymbolNode) && @level != "routes"
       when :included
-        begin
-          @in_hook = !node.block.nil?
-          return yield
-        ensure
-          @in_hook = false
-        end
+        return yield if node.block.nil?
+
+        return with_hook(@singleton, @option_mergers.merge(receivers_of(node.block, @option_mergers["self"] || {}))) { yield }
       when :class_methods
         @singleton += 1
         seen = @methods.size
@@ -381,18 +389,26 @@ class AppVisitor < Prism::Visitor
     yield
   end
 
-  def with_options(block, options)
-    saved = @option_mergers
+  def add_scope(node, name)
+    @methods << { owner: @owners.join("::"), name: name.unescaped, singleton: true, scope: true, line: node.location.start_line }
+  end
+
+  def with_hook(singleton, option_mergers, declaring = @declaring, in_hook = true, borrowed: @borrowed)
+    saved = [@singleton, @option_mergers, @declaring, @in_hook, @borrowed]
+    @singleton, @option_mergers, @declaring, @in_hook, @borrowed = singleton, option_mergers, declaring, in_hook, borrowed
+    yield
+  ensure
+    @singleton, @option_mergers, @declaring, @in_hook, @borrowed = saved
+  end
+
+  def receivers_of(block, options)
     names =
-      case parameters = block.parameters
+      case parameters = block.is_a?(Prism::BlockNode) ? block.parameters : nil
       when nil then ["self"]
       when Prism::BlockParametersNode then [parameters.parameters&.requireds&.first&.slice]
       else %w[_1 it]
       end
-    @option_mergers = saved.merge(names.to_h { |name| [name, options] })
-    yield
-  ensure
-    @option_mergers = saved
+    names.to_h { |name| [name, options] }
   end
 
   def without_macros
@@ -413,7 +429,8 @@ class AppVisitor < Prism::Visitor
 
   def with_owner(node, in_class, superclass = nil)
     @owners.push(node.constant_path.slice)
-    @owned[@owners.join("::")] ||= { class: in_class, superclass:, abstract: false, line: node.location.start_line }
+    @owned[@owners.join("::")] ||= { class: in_class, superclass:, abstract: false, line: node.location.start_line, namespace: true }
+    @owned[@owners.join("::")][:namespace] &&= superclass.nil? && namespace?(node.body, in_class)
     saved = [@singleton, @in_class, @declaring]
     @singleton = 0
     @in_class = in_class
@@ -424,6 +441,24 @@ class AppVisitor < Prism::Visitor
   ensure
     @singleton, @in_class, @declaring = saved
     @owners.pop
+  end
+
+  def namespace?(body, in_class)
+    held = in_class ? [Prism::ClassNode, Prism::ModuleNode] : [Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode]
+    body.is_a?(Prism::StatementsNode) && body.body.all? { |node| held.include?(node.class) || (node.is_a?(Prism::CallNode) && node.receiver.nil? && declares_constants?(node)) }
+  end
+
+  def declares_constants?(node)
+    return node.arguments&.slice == "ActiveSupport::Autoload" if node.name == :extend
+    return namespace?(node.block.body, false) if node.name == :eager_autoload && node.block.is_a?(Prism::BlockNode)
+
+    %i[autoload private_constant].include?(node.name)
+  end
+
+  def owner?(receiver)
+    return !@borrowed if receiver == "self"
+
+    (@declaring && @option_mergers.key?(receiver)) || [@owners.last, @owners.join("::")].include?(receiver.delete_prefix("::"))
   end
 
   def mark_owner(node, args)
@@ -479,7 +514,7 @@ class AppVisitor < Prism::Visitor
     scalar(node) || "…"
   end
 
-  def valued(node, name, value) = { macro: node.name.to_s, name:, value:, conditions: {}, line: node.location.start_line }
+  def valued(node, name, value) = { macro: node.name.to_s, name:, value:, conditions: {}, line: node.location.start_line, owner: @owners.join("::") }
 
   def defaults_of(node, args)
     pairs = args.grep(Prism::KeywordHashNode) + args.grep(Prism::HashNode)
@@ -501,7 +536,7 @@ class AppVisitor < Prism::Visitor
         all[key] = scalars(pair.value)
       end
     end
-    names.map { |name| { macro: node.name.to_s, name:, conditions:, line: node.location.start_line } }
+    names.map { |name| { macro: node.name.to_s, name:, conditions:, line: node.location.start_line, owner: @owners.join("::") } }
   end
 
   def callback(arg)
@@ -761,18 +796,19 @@ class DatabaseReader
   end
 
   def database(name, config, primary, optional)
-    return { name: "", primary:, migrationsPaths: [], dumps: [], erb: { name: name.line } } if name.is_a?(Erb)
+    return { name: "", primary:, migrationsPaths: [], dumps: [], given: [], erb: { name: name.line } } if name.is_a?(Erb)
 
     erb = config.slice(*KEYS).select { |_, value| value.is_a?(Erb) }.transform_values(&:line)
+    given = optional ? [] : ["database", *config.slice(*KEYS).keys] - erb.keys
     config = config.except(*erb.keys)
     return if config["replica"] || !config.fetch("database_tasks", true)
 
-    return { name:, primary:, migrationsPaths: [], dumps: [], erb: { **erb, database: optional } } if optional
+    return { name:, primary:, migrationsPaths: [], dumps: [], given:, erb: { **erb, database: optional } } if optional
 
     paths = erb.key?("migrations_paths") ? [] : Array(config["migrations_paths"] || "db/migrate")
     dumps = erb.key?("schema_dump") ? [] : dumps(name, config, primary)
     adapter = [config["url"].to_s[/\A(?!jdbc:|https?:)\w+/], config["adapter"]].grep(String).first
-    { name:, primary:, adapter:, migrationsPaths: paths.map { |path| Pathname(path.to_s).cleanpath.to_s }, dumps:, erb: }.compact
+    { name:, primary:, adapter:, migrationsPaths: paths.map { |path| Pathname(path.to_s).cleanpath.to_s }, dumps:, given:, erb: }.compact
   end
 
   def dumps(name, config, primary)
@@ -791,11 +827,12 @@ class ConfigVisitor < Prism::Visitor
   APPENDS = %i[<< push concat unshift prepend].freeze
   APPLICATION = /\A(::)?Rails\.application\z|(\A|::)Application\z|\A(self|app)\z/
 
-  def extracted = { methods: [], tests: [], settings: @settings }
+  def extracted = { methods: [], tests: [], settings: @settings, loadDefaults: @load_defaults }
 
   def initialize
     super
     @settings = []
+    @load_defaults = nil
     @paths = {}
   end
 
@@ -819,6 +856,10 @@ class ConfigVisitor < Prism::Visitor
       add(node, [node.receiver, node.name.to_s.delete_suffix("=")], MacroCall.new(node).value)
     elsif APPENDS.include?(node.name) || node.name == :[]=
       add(node, [node.receiver])
+    elsif node.name == :load_defaults && path_of(node.receiver) == []
+      version = node.arguments&.arguments&.first
+      is_number = version.is_a?(Prism::FloatNode) || version.is_a?(Prism::IntegerNode)
+      @load_defaults = is_number ? version.slice : version.is_a?(Prism::StringNode) ? version.unescaped : MacroCall::NON_LITERAL
     end
     super
   end

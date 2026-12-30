@@ -18,6 +18,15 @@
     },
     {
       "path": "../activesupport"
+    },
+    {
+      "path": "../activerecord"
+    },
+    {
+      "path": "../thor"
+    },
+    {
+      "path": "../trailties"
     }
   ]
 }

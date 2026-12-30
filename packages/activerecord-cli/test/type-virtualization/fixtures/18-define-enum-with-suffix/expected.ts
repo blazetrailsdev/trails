@@ -38,9 +38,9 @@ export interface Article {
 Article.enum("status", { draft: 0, published: 1 }, { suffix: true });
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    draftStatus<__Record extends __Model, __Model extends Article>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    notDraftStatus<__Record extends __Model, __Model extends Article>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    publishedStatus<__Record extends __Model, __Model extends Article>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    notPublishedStatus<__Record extends __Model, __Model extends Article>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    draftStatus<__Relation extends { _take?: Article | null; model: abstract new (...args: any[]) => Article }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    notDraftStatus<__Relation extends { _take?: Article | null; model: abstract new (...args: any[]) => Article }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    publishedStatus<__Relation extends { _take?: Article | null; model: abstract new (...args: any[]) => Article }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    notPublishedStatus<__Relation extends { _take?: Article | null; model: abstract new (...args: any[]) => Article }>(this: __Relation): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

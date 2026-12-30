@@ -359,6 +359,7 @@ function handlePrintVirtualized(args: string[]): void {
     inheritedStateMachines,
     modelRegistry,
     defaultModels,
+    configPath && path.dirname(configPath),
   );
   const { text: virtualized } = virtualize(text, fileName, {
     isModelClass,

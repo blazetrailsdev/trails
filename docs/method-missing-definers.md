@@ -35,7 +35,7 @@ Class-specific rules live in the owning package's `CLAUDE.md`, under
 | `rails/engine/lazy_route_set.rb`                      | Proxy (module chain)  |
 | `rails/railtie/configuration.rb`                      | Proxy                 |
 | `abstract_controller/collector.rb`                    | Proxy (proto chain)   |
-| `action_dispatch/system_test_case.rb`                 | named method, no trap |
+| `action_dispatch/system_test_case.rb`                 | Proxy (proto chain)   |
 | `action_controller/metal/mime_responds.rb`            | Proxy (proto chain)   |
 | `action_dispatch/http/mime_type.rb`                   | Proxy (proto chain)   |
 | `action_dispatch/testing/assertions/routing.rb`       | Proxy (proto chain)   |

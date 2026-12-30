@@ -1,8 +1,18 @@
 import * as ts from "./ts-ast.js";
 import { isCopied, valueFlow } from "./value-flow.js";
 import { bySource } from "./by-source.js";
-import { declarationsOf, importedNodes, isImported, usersOf, type Link } from "./module-links.js";
-import { readIncludedCalls } from "./included-calls.js";
+import {
+  bindingOf,
+  declarationsOf,
+  holderOf,
+  importedNodes,
+  isImported,
+  ownerOf,
+  scopeOf,
+  usersOf,
+  type Link,
+} from "./module-links.js";
+import { isIncludedList, readIncludedCalls, type IncludedList } from "./included-calls.js";
 import type { InheritedStateMachines } from "./state-machines.js";
 
 export type AssociationKind = "hasMany" | "hasAndBelongsToMany" | "belongsTo" | "hasOne";
@@ -62,6 +72,24 @@ export interface ScopeCall {
   kind: "scope";
   name: string;
   paramsAfterThis: string[];
+  typeParameters?: string[];
+  returns?: ScopeReturn[];
+  isAsync?: boolean;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface ScopeReturn {
+  type?: string;
+  through?: string;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export const SCOPE_RELATION = "__Relation";
+
+/** @noRailsEquivalent PERMANENT */
+export interface SerializeCall {
+  kind: "serialize";
+  name: string;
 }
 
 export interface EnumCall {
@@ -121,6 +149,7 @@ export type RuntimeCall =
   | ScopeCall
   | EnumCall
   | AliasAttributeCall
+  | SerializeCall
   | StateMachineCall
   | AasmCall;
 
@@ -179,6 +208,7 @@ export interface ClassInfo {
   skipSchemaColumns: Set<string>;
   serializedColumns: Set<string>;
   includedCalls: readonly RuntimeCall[];
+  includedLists: IncludedList[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   mutatesInheritedList?: boolean;
   tableName?: string;
@@ -349,6 +379,7 @@ function buildClassInfo(
   sourceFile: ts.SourceFile,
   { inheritedStateMachines, link }: WalkOptions,
 ): ClassInfo {
+  const included = link && readIncludedCalls(cls, link);
   const info: ClassInfo = {
     name: cls.name!.text,
     classDecl: cls,
@@ -366,9 +397,11 @@ function buildClassInfo(
     dynamicTableName: false,
     skipSchemaColumns: parseSkipColumns(cls, sourceFile),
     serializedColumns: new Set(),
-    includedCalls: link
-      ? readIncludedCalls(cls, link)
-      : (inheritedStateMachines?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ?? []),
+    includedCalls:
+      included?.calls ??
+      inheritedStateMachines?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ??
+      [],
+    includedLists: included?.lists ?? [],
   };
 
   for (const member of cls.members) {
@@ -381,13 +414,14 @@ function buildClassInfo(
     if (ts.isClassStaticBlockDeclaration(member)) {
       for (const s of member.body.statements) {
         readStaticAssignment(s, info);
-        readSerializeCall(s, info);
         const call = readCall(s);
         if (call) info.calls.push(call);
       }
     }
   }
   if (!info.skip) info.calls.push(...info.includedCalls);
+  for (const call of info.calls)
+    if (call.kind === "serialize") info.serializedColumns.add(call.name);
 
   return info;
 }
@@ -505,6 +539,7 @@ function readSkipMember(member: ts.ClassElement, info: ClassInfo, link: Link | u
   const { name, modifiers } = member as Partial<ts.NamedMemberBase>;
   const has = (kind: ts.SyntaxKind): boolean => modifiers?.some((m) => m.kind === kind) ?? false;
   if (!isSkipListName(name) || !has(ts.SyntaxKind.StaticKeyword)) return;
+  info.includedLists = info.includedLists.filter(({ at }) => at > member.pos);
   let value: ts.Expression | undefined;
   if (ts.isPropertyDeclaration(member)) {
     value = member.initializer;
@@ -540,11 +575,28 @@ export function accessName(node: ts.Node): string | undefined {
 }
 
 const constantStrings = bySource(() => new Map<string, string | undefined>());
+let importLink: Link | undefined;
+
+function withLink<T>(link: Link | undefined, read: () => T): T {
+  const previous = importLink;
+  importLink = link;
+  try {
+    return read();
+  } finally {
+    importLink = previous;
+  }
+}
 
 /** @noRailsEquivalent PERMANENT */
 export function literalText(expression: ts.Expression): string | undefined {
   const key = unwrapped(expression);
   if (ts.isStringLiteralLikeNode(key)) return key.text;
+  const member = ts.isPropertyAccessExpression(key) ? key.name : key;
+  if (importLink && ts.isIdentifier(member) && isImported(member)) {
+    const bound = importedBinding(member, importLink);
+    const value = bound && constantDeclaration(valueFlow(bound.getSourceFile()).uses(bound))?.value;
+    return value && ts.isStringLiteralLikeNode(value) ? value.text : undefined;
+  }
   if (!ts.isIdentifier(key)) return undefined;
   const strings = constantStrings(key.getSourceFile());
   if (!strings.has(key.text)) {
@@ -556,7 +608,8 @@ export function literalText(expression: ts.Expression): string | undefined {
   return strings.get(key.text);
 }
 
-function isSkipList(node: ts.Node): node is SkipListAccess {
+/** @noRailsEquivalent PERMANENT */
+export function isSkipList(node: ts.Node): node is SkipListAccess {
   return accessName(node) === SKIP_LIST;
 }
 
@@ -692,10 +745,32 @@ export function mutatedArgument(node: ts.Node): ts.Expression | undefined {
   if (!ts.isCallExpression(node)) return undefined;
   const { expression: callee, arguments: args } = node;
   const text = callee.getText();
-  if (/^(Object\.(assign|defineProperty)|Reflect\.(set|\w+Property))$/.test(text)) return args[0];
+  if (/^(Object\.(assign|defineProperty|defineProperties)|Reflect\.(set|\w+Property))$/.test(text))
+    return args[0];
   if (!ts.isPropertyAccessExpression(callee) || !/^(call|apply|bind)$/.test(callee.name.text))
     return undefined;
   return ARRAY_MUTATORS.has(lastName(callee.expression) ?? "") ? args[0] : undefined;
+}
+
+const heldKeys = bySource(() => new Map<ts.Node, string>());
+
+function heldKey(node: ts.Node | undefined): string | undefined {
+  if (!node || !ts.isIdentifier(node) || isMemberName(node)) return lastName(node);
+  if (holderOf(node) && !isBinding(node)) return node.text;
+  const keys = heldKeys(node.getSourceFile());
+  const known = keys.get(node);
+  if (known !== undefined) return known;
+  const bound = bindingOf(node);
+  const owner = bound && ownerOf(bound);
+  const isVariable = owner?.kind === ts.SyntaxKind.VariableDeclaration;
+  const isBlockScoped =
+    isVariable &&
+    !/^var\b/.test(owner.parent.getText()) &&
+    !ts.isSourceFile(owner.parent.parent.parent);
+  const isOwn = isBlockScoped || owner?.kind === ts.SyntaxKind.Parameter;
+  const key = isOwn ? `${node.text}@${node.getSourceFile().fileName}:${bound!.pos}` : node.text;
+  keys.set(node, key);
+  return key;
 }
 
 function isChangedLater(
@@ -707,15 +782,21 @@ function isChangedLater(
   const held = new Set<string | undefined>();
   const hold = (target: ts.Node): void => {
     const names = ts.isPropertyAccessExpression(target) ? [target.name] : nodesIn(target);
-    for (const name of names.filter(ts.isIdentifier)) held.add(name.text);
+    for (const name of names.filter(ts.isIdentifier)) {
+      held.add(heldKey(name));
+      const { kind, modifiers } = name.parent as Partial<ts.ParameterDeclaration>;
+      const isProperty = kind === ts.SyntaxKind.Parameter && modifiers?.length;
+      if (isProperty || (kind as ts.SyntaxKind) === ts.SyntaxKind.ShorthandPropertyAssignment)
+        held.add(name.text);
+    }
   };
   const { parent: direct } = wrapping(list);
   const isVariable = direct.kind === ts.SyntaxKind.VariableDeclaration;
-  const aliases = new Set([lastName(isVariable ? direct : holder)]);
+  const aliases = new Set([heldKey(isVariable ? (direct as ts.VariableDeclaration).name : holder)]);
   const isHeld = (source: ts.Node): boolean =>
     nodesIn(source).some((node) => {
-      if (node !== list && !(ts.isIdentifier(node) && held.has(node.text))) return false;
-      const isAlias = node === list || (aliases.has(lastName(node)) && !isMemberName(node));
+      if (node !== list && !(ts.isIdentifier(node) && held.has(heldKey(node)))) return false;
+      const isAlias = node === list || (aliases.has(heldKey(node)) && !isMemberName(node));
       return !isAlias || !isRead(node) || isListValue(node);
     });
   if (holder) hold(holder);
@@ -740,9 +821,15 @@ function isChangedLater(
           return at === 0 || (at > 0 && rest !== undefined);
         };
         const isAny = isArgument || held.has(called);
-        if (!isAny && !rest && [...aliases].some(isPassed)) aliases.add(lastName(param));
+        if (!isAny && !rest && [...aliases].some(isPassed)) aliases.add(heldKey(param));
         if (isAny || [...held].some(isPassed)) hold(param);
       });
+      const isShorthand = node.kind === ts.SyntaxKind.ShorthandPropertyAssignment;
+      const isTaken = isShorthand
+        ? isWritten(node.parent)
+        : node.kind === ts.SyntaxKind.BindingElement;
+      if (isTaken && held.has(lastName(node)) && !(node as ts.BindingElement).propertyName)
+        hold(name!);
       if (ts.isClassDeclaration(node) || ts.isSourceFile(node) || !isHeld(node)) continue;
       if (name && !ts.isPropertyAccessExpression(node)) hold(name);
       if (ts.isBinaryExpression(node) && isWritten(node.left)) hold(node.left);
@@ -760,7 +847,7 @@ function isChangedLater(
         for (const i of passed) {
           held.add(`${method}()${i}`);
           const arg = unwrapped(args[i]);
-          if (arg === list || (ts.isIdentifier(arg) && aliases.has(arg.text)))
+          if (arg === list || (ts.isIdentifier(arg) && aliases.has(heldKey(arg))))
             aliases.add(`${method}()${i}`);
         }
       } else if (method) held.add(`${method}()`);
@@ -785,11 +872,15 @@ function constantDeclaration(
   return { value: unwrapped(declaration.initializer), uses };
 }
 
+function importedBinding(name: ts.Identifier, link: Link): ts.Identifier | undefined {
+  const target = link(name);
+  const names = target ? namesIn(declarationsOf(target).flatMap(nodesIn)) : [];
+  return names.find((n) => isBinding(n) && n.text === target?.name);
+}
+
 function readConstant(name: ts.Identifier, link: Link | undefined): ts.Expression | undefined {
   if (isImported(name)) {
-    const target = link?.(name);
-    const names = target ? namesIn(declarationsOf(target).flatMap(nodesIn)) : [];
-    const bound = names.find((n) => isBinding(n) && n.text === target?.name);
+    const bound = link && importedBinding(name, link);
     return bound && readConstant(bound, link);
   }
   const { value, uses } = constantDeclaration(valueFlow(name.getSourceFile()).uses(name)) ?? {};
@@ -807,7 +898,7 @@ function linkedNodes(
   sourceFile: ts.SourceFile,
   link?: Link,
   renamed: [string, string][] = [],
-): (node: ts.Node) => readonly ts.Node[] {
+): (node: ts.Node, withStatics?: boolean) => readonly ts.Node[] {
   const imports = sourceFile.statements.filter(ts.isImportDeclaration).flatMap(nodesIn);
   const imported = new Set(namesIn(imports).map(({ text }) => text));
   const isShared = (name: ts.Identifier): boolean =>
@@ -823,7 +914,7 @@ function linkedNodes(
     declared.push(...namesIn(nodes).filter(isShared));
     return { statement, nodes, names, declared: declared.flatMap((name) => name?.text ?? []) };
   });
-  return (node) => {
+  return (node, withStatics = false) => {
     const linked = new Set(
       statements.filter(({ statement: { pos, end } }) => pos <= node.pos && node.end <= end),
     );
@@ -836,7 +927,7 @@ function linkedNodes(
       }
     }
     const local = [...linked].flatMap(({ nodes }) => nodes);
-    return link ? [...local, ...importedNodes(node, link, renamed)] : local;
+    return link ? [...local, ...importedNodes(node, link, renamed, withStatics)] : local;
   };
 }
 
@@ -881,13 +972,112 @@ function readAssignedList(
   return list || sources.some(mentionsList) ? {} : undefined;
 }
 
-function readDefinedList(call: ts.CallExpression): { value?: ts.Expression } | undefined {
+function readDefinedList(
+  call: ts.CallExpression,
+  mentionsList: (source: ts.Node) => boolean,
+): { value?: ts.Expression } | undefined {
   const [, key, value, receiver] = call.arguments;
   const callee = call.expression.getText();
+  if (callee === "Object.defineProperties" && key) {
+    const list = readAssignedList([key], mentionsList);
+    return list && { value: propertyValue(list.value, "value") };
+  }
   if (!key || literalText(key) !== SKIP_LIST) return undefined;
   if (callee === "Reflect.set") return { value: receiver ? undefined : value };
   if (!/^(Object|Reflect)\.defineProperty$/.test(callee)) return undefined;
   return { value: propertyValue(value, "value") };
+}
+
+function takenAs(id: ts.Identifier): ts.Identifier {
+  const bound = holderOf(id) || isMemberName(id) ? undefined : bindingOf(id);
+  const { propertyName = bound } = (bound?.parent ?? {}) as Partial<ts.BindingElement>;
+  const taken = propertyName as ts.Identifier | undefined;
+  return taken && isImported(taken) ? taken : id;
+}
+
+function isValue(id: ts.Identifier): boolean {
+  if (id.parent.kind === ts.SyntaxKind.BindingElement) return false;
+  if (isBinding(id) || (isMemberName(id) && !isImported(id))) return false;
+  const used = wrapping(holderOf(id) ? id.parent : id).parent;
+  if (/^(Import|Export)/.test(ts.SyntaxKind[used.kind])) return false;
+  return (
+    !ts.isCallExpression(used) || unwrapped(used.expression) !== (holderOf(id) ? id.parent : id)
+  );
+}
+
+function reaches(
+  from: ts.Node,
+  name: string | undefined,
+  nodes: readonly ts.Node[],
+  link: Link | undefined,
+): boolean {
+  const targetOf = (used: ts.Identifier): string => {
+    const id = takenAs(used);
+    return (isImported(id) && link?.(id)?.name) || id.text;
+  };
+  const names = nodes.filter(ts.isIdentifier);
+  if (names.some((id) => targetOf(id) === name && isValue(id))) return true;
+  const reached = new Set([from]);
+  for (const node of reached) {
+    for (const used of nodesIn(node).filter(ts.isIdentifier)) {
+      if (isBinding(used)) continue;
+      const target = targetOf(used);
+      if (target === name) return true;
+      for (const other of nodes) if (isDeclaring(other, target)) reached.add(other);
+    }
+  }
+  return false;
+}
+
+function isDeclaring(node: ts.Node, name: string): boolean {
+  return /^(Function|Method|Variable|Class|Property)(Decl|Assign)/.test(ts.SyntaxKind[node.kind])
+    ? lastName(node) === name
+    : ts.isBinaryExpression(node) && isWritten(node.left) && lastName(node.left) === name;
+}
+
+function assignedNames(root: ts.Node): (string | undefined)[] {
+  const targets = nodesIn(root).flatMap((node) => {
+    if (ts.isBinaryExpression(node)) return isWritten(node.left) ? nodesIn(node.left) : [];
+    const isLoop = /^For(Of|In)/.test(ts.SyntaxKind[node.kind]);
+    return isLoop ? nodesIn((node as ts.ForOfStatement).initializer) : [];
+  });
+  return targets.filter(({ parent }) => !isAccess(parent)).map(lastName);
+}
+
+function otherArguments(
+  receiver: ts.Node,
+  nodes: readonly ts.Node[],
+  link: Link | undefined,
+): Set<ts.Node> {
+  const others = new Set<ts.Node>();
+  const parameter = ts.isIdentifier(receiver) ? bindingOf(receiver)?.parent : undefined;
+  if (parameter?.kind !== ts.SyntaxKind.Parameter) return others;
+  const fn = parameter.parent as ts.FunctionExpression;
+  const { SpreadElement } = ts.SyntaxKind;
+  const name = lastName(fn) ?? lastName(wrapping(fn).parent);
+  if (reaches(fn, name, nodes, link)) return others;
+  const defaults = namesIn(fn.parameters.flatMap(({ initializer: i }) => (i ? nodesIn(i) : [])));
+  const isReassigned = assignedNames(fn).includes(receiver.getText());
+  if ((parameter as ts.ParameterDeclaration).dotDotDotToken || isReassigned) return others;
+  const parameters = fn.parameters.filter(({ name }) => name.getText() !== "this");
+  const index = parameters.indexOf(parameter as ts.ParameterDeclaration);
+  for (const call of nodes.filter(ts.isCallExpression)) {
+    const callee = unwrapped(call.expression);
+    const used = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+    if (!ts.isIdentifier(used) || (used !== callee && !isImported(used))) continue;
+    const id = takenAs(used);
+    const local = { sourceFile: id.getSourceFile(), name: id.text };
+    const target = isImported(id) ? link?.(id) : local;
+    if (target?.sourceFile !== fn.getSourceFile() || target.name !== name) continue;
+    const spread = call.arguments.findIndex(({ kind }) => kind === SpreadElement);
+    const passed = spread === -1 ? call.arguments : call.arguments.slice(0, spread);
+    for (const [i, arg] of passed.entries()) {
+      const own = new Set(parameters[i] && namesIn(nodesIn(parameters[i].name)).map(lastName));
+      if (i === index || defaults.some(({ text }) => own.has(text))) continue;
+      for (const node of nodesIn(arg)) others.add(node);
+    }
+  }
+  return others;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -900,16 +1090,20 @@ export interface SkipListWrite {
 
 /** @noRailsEquivalent PERMANENT */
 export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): SkipListWrite[] {
+  return withLink(link, () => skipListWritesIn(sourceFile, link));
+}
+
+function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): SkipListWrite[] {
   const writes: SkipListWrite[] = [];
   const renamed: [string, string][] = [];
   const linkedTo = linkedNodes(sourceFile, link, renamed);
   const flow = valueFlow(sourceFile);
   const seen = [new Map<unknown, Set<string>>(), new Map<unknown, Set<string>>()];
-  const crosses = (node: ts.Node): boolean =>
-    link !== undefined && importedNodes(node, link, []).length > 0;
+  const crosses = (node: ts.Node, withStatics = false): boolean =>
+    link !== undefined && importedNodes(node, link, [], withStatics).length > 0;
   const isChanged = (node: ts.Node, holder?: ts.Node): boolean =>
-    crosses(node)
-      ? isChangedLater(node, linkedTo(node), renamed, holder)
+    crosses(node, true)
+      ? isChangedLater(node, linkedTo(node, true), renamed, holder)
       : flow.isChangedLater(node, holder);
   const isReadOnly = (node: ts.Node): boolean => {
     const { parent } = node;
@@ -927,24 +1121,30 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
     if (!isLinked && !classes.some(({ node }) => isUnknown(node))) {
       for (const { node, instance } of classes) {
         if (node === receiver || instance || isReadOnly(node)) continue;
-        writes.push({ receiver: node, mutated });
+        writes.push({ receiver: node, mutated, value });
       }
       return;
     }
     const ids = new Set<string>();
-    for (const node of linkedTo(expression)) {
+    const linked = linkedTo(expression);
+    const others = otherArguments(receiver, linked, link);
+    for (const node of linked) {
+      if (others.has(node)) continue;
       const isThis = node.kind === ts.SyntaxKind.ThisKeyword;
       if (!isThis && !ts.isPropertyAccessExpression(node) && !ts.isIdentifier(node)) continue;
       if (node === receiver || isMemberName(node) || isReadOnly(node)) continue;
       if (node.parent.kind === ts.SyntaxKind.TypeReference && !isConstructed(node.parent)) continue;
       const text = node.getText();
       const id = `${node.getSourceFile().fileName}#${text}`;
-      if (!/^[\w$.]+$/.test(text) || (!isThis && ids.has(id))) continue;
+      const isLoaded =
+        ts.isPropertyAccessExpression(node) && isImported(node.name as ts.Identifier);
+      if ((!isLoaded && !/^[\w$.]+$/.test(text)) || (!isThis && ids.has(id))) continue;
       ids.add(id);
-      writes.push({ receiver: node, mutated });
+      writes.push({ receiver: node, mutated, value });
     }
   };
-  const mentionsList = (source: ts.Node): boolean =>
+  const mentionsList = (target: ts.Expression, source: ts.Node): boolean =>
+    link?.declares(source as ts.Expression, SKIP_LIST, unwrapped(target)) === true ||
     (crosses(source) ? linkedTo(source) : [...flow.reaching(source, true).nodes]).some((node) =>
       isSkipList(node)
         ? !isClassName(node.expression, flow)
@@ -956,10 +1156,11 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
     if (ts.isCallExpression(node)) {
       const [target, ...sources] = node.arguments;
       if (!target) return;
+      const mentions = (source: ts.Node): boolean => mentionsList(target, source);
       const list =
         node.expression.getText() === "Object.assign"
-          ? readAssignedList(sources, mentionsList)
-          : readDefinedList(node);
+          ? readAssignedList(sources, mentions)
+          : readDefinedList(node, mentions);
       if (list) add(target, { mutated: false, statement: node.parent, value: list.value });
       return;
     }
@@ -1002,7 +1203,9 @@ export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): Skip
 }
 
 /** @noRailsEquivalent PERMANENT */
-export const WRITES_SKIP_LIST = new RegExp(`${SKIP_LIST}|\\bObject\\.assign\\b`);
+export const WRITES_SKIP_LIST = new RegExp(
+  `${SKIP_LIST}|\\b(Object\\.(assign|define)|Reflect\\.(set|define))|\\[[^[\\],"'\`]+\\]`,
+);
 
 /** @noRailsEquivalent PERMANENT */
 export function writtenIn(sourceFile: ts.SourceFile): (receiver: ts.Node) => boolean {
@@ -1020,21 +1223,24 @@ function constantKey(sourceFile: ts.SourceFile, name: string): string {
 
 /** @noRailsEquivalent PERMANENT */
 export function readChangedConstants(constants: ReadonlySet<string>, link: Link): string[] {
-  return [...constants].filter((key) => {
+  const isChanged = (key: string): boolean => {
     const hash = key.lastIndexOf("#");
     const declared = link.sources.find(({ fileName }) => fileName === key.slice(0, hash));
     if (!declared) return false;
     const target = { sourceFile: declared.sourceFile, name: key.slice(hash + 1) };
     return usersOf(target, link).some((name) => {
       const sourceFile = name.getSourceFile();
-      const node = isMemberName(name) ? name.parent : name;
+      const node = holderOf(name) ? name.parent : name;
+      const { name: holder } = node as Partial<ts.BindingElement>;
+      const isTaken = node.kind === ts.SyntaxKind.BindingElement;
       if (isListValue(node))
         return readSkipListWrites(sourceFile, link).some(({ mutated }) => mutated);
       const renamed: [string, string][] = [];
-      const linked = linkedNodes(sourceFile, link, renamed)(node);
-      return !isRead(node) && isChangedLater(node, linked, renamed);
+      const linked = linkedNodes(sourceFile, link, renamed)(node, true);
+      return !isRead(node) && isChangedLater(node, linked, renamed, isTaken ? holder : undefined);
     });
-  });
+  };
+  return withLink(link, () => [...constants].filter(isChanged));
 }
 
 function readSkipAssignments(
@@ -1042,11 +1248,22 @@ function readSkipAssignments(
   out: readonly ClassInfo[],
   link: Link | undefined,
 ): void {
-  if (!sourceFile.text.includes(SKIP_LIST)) return;
   const deferred = new Set<ClassInfo>();
+  const include = (info: ClassInfo, before = Infinity): void => {
+    for (const { at, value, receiver } of info.includedLists.filter(({ at }) => at <= before)) {
+      if (!deferred.has(info))
+        info.skipTimeZoneConversionForAttributes = value
+          ? readSkippedAttributes(value, info, link, receiver)
+          : dynamicSkippedAttributes();
+      info.includedLists = info.includedLists.filter((list) => list.at !== at);
+    }
+  };
+  if (!sourceFile.text.includes(SKIP_LIST)) return out.forEach((info) => include(info));
   for (const { receiver, mutated, statement, value } of readSkipListWrites(sourceFile)) {
     const info = receiverClassInfo(out, receiver);
     if (!info) continue;
+    if (link && isIncludedList(value, constantKey(sourceFile, info.name), link)) continue;
+    include(info, receiver.pos);
     if (mutated) {
       const own = info.skipTimeZoneConversionForAttributes;
       const inherited = receiver.kind === ts.SyntaxKind.SuperKeyword;
@@ -1068,6 +1285,7 @@ function readSkipAssignments(
         ? readSkippedAttributes(value, info, link)
         : dynamicSkippedAttributes();
   }
+  for (const info of out) include(info);
 }
 
 function receiverClassInfo(out: readonly ClassInfo[], receiver: ts.Node): ClassInfo | undefined {
@@ -1110,6 +1328,7 @@ function readSkippedAttributes(
   value: ts.Expression,
   info: ClassInfo,
   link: Link | undefined,
+  self = "this",
 ): SkippedAttributes {
   const out: SkippedAttributes = { names: [], ancestors: [], dynamic: false };
   const [parent] =
@@ -1125,7 +1344,8 @@ function readSkippedAttributes(
   ): void => {
     const el = unwrapped(value);
     const member = ts.isPropertyAccessExpression(el) ? el.name : el;
-    const name = ts.isIdentifier(member) && isImported(member) ? member : el;
+    const isLinked = ts.isIdentifier(member) && isImported(member) && link?.(member);
+    const name = isLinked ? member : el;
     if (!ts.isIdentifier(name)) return read(el);
     const id = constantKey(name.getSourceFile(), name.text);
     const constant = constants.has(id) ? undefined : readConstant(name, link);
@@ -1169,9 +1389,9 @@ function readSkippedAttributes(
       out.dynamic = true;
       return;
     }
-    const receiver = list.expression;
+    const receiver = unwrapped(list.expression);
     const own = info.skipTimeZoneConversionForAttributes;
-    const isSelf = receiver.kind === ts.SyntaxKind.ThisKeyword || receiver.getText() === info.name;
+    const isSelf = [self, info.name].includes(receiver.getText());
     if (isSelf && own) {
       out.names.push(...own.names);
       out.ancestors.push(...own.ancestors);
@@ -1230,26 +1450,21 @@ function recordExistingMember(m: ts.ClassElement, info: ClassInfo): void {
   if (!isStatic && m.type) info.existingMemberTypes.set(name, m.type.getText());
 }
 
-function readSerializeCall(stmt: ts.Statement, info: ClassInfo): void {
-  if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression)) return;
-  const callee = stmt.expression.expression;
-  if (!ts.isPropertyAccessExpression(callee)) return;
-  if (callee.expression.kind !== ts.SyntaxKind.ThisKeyword) return;
-  if (callee.name.text !== "serialize") return;
-  const [nameArg] = stmt.expression.arguments;
-  if (nameArg && ts.isStringLiteralLikeNode(nameArg)) info.serializedColumns.add(nameArg.text);
+function readSerializeCall(call: ts.CallExpression): SerializeCall | null {
+  const [nameArg] = call.arguments;
+  if (!nameArg || !ts.isStringLiteralLikeNode(nameArg)) return null;
+  return { kind: "serialize", name: nameArg.text };
 }
 
-type TypeText = (type: ts.TypeNode) => string;
+type TypeText = (type: ts.Node) => string;
 
 /** @noRailsEquivalent PERMANENT */
 export function readCall(
-  stmt: ts.Statement,
+  node: ts.Node,
   receiver = "this",
   typeText: TypeText = (type) => type.getText(),
 ): RuntimeCall | null {
-  if (!ts.isExpressionStatement(stmt)) return null;
-  const call = stmt.expression;
+  const call = ts.isExpressionStatement(node) ? node.expression : node;
   if (!ts.isCallExpression(call)) return null;
   const callee = call.expression;
   if (!ts.isPropertyAccessExpression(callee)) return null;
@@ -1257,7 +1472,7 @@ export function readCall(
   if (method === "stateMachine" && isExtendOf(callee.expression, receiver)) {
     return readStateMachineCall(call, false);
   }
-  if (callee.expression.getText() !== receiver) return null;
+  if (unwrapped(callee.expression).getText() !== receiver) return null;
 
   switch (method) {
     case "attribute":
@@ -1290,6 +1505,8 @@ export function readCall(
       return readEnumCall(call);
     case "aliasAttribute":
       return readAliasAttributeCall(call);
+    case "serialize":
+      return readSerializeCall(call);
     case "stateMachine":
       return readStateMachineCall(call, true);
     case "aasm":
@@ -1436,13 +1653,239 @@ function readScopeCall(call: ts.CallExpression, typeText: TypeText): ScopeCall |
   if (!ts.isArrowFunction(fnArg) && !ts.isFunctionExpression(fnArg)) {
     return { kind: "scope", name: nameArg.text, paramsAfterThis: [] };
   }
-  const params = fnArg.parameters;
+  const { parameters: params, typeParameters } = fnArg;
+  const types = typeParameters?.map((p) => typeText(p).replace(/^unknown$/, p.name.text));
+  const annotated = fnArg.type && typeText(fnArg.type);
+  const type = isKnown(annotated) ? annotated : undefined;
+  const returns = type ? [{ type }] : readScopeReturns(fnArg, typeText);
+  const isAsync = !fnArg.asteriskToken && !type && /^async\b/.test(fnArg.getText());
   const rest = params.length > 0 && params[0].name.getText() === "this" ? params.slice(1) : params;
   return {
     kind: "scope",
     name: nameArg.text,
     paramsAfterThis: rest.map((p) => renderScopeParam(p, typeText)),
+    ...(types && { typeParameters: types }),
+    ...((isAsync || returns.some(({ type }) => type)) && { returns }),
+    ...(isAsync && { isAsync }),
   };
+}
+
+function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[] {
+  const kinds = ts.SyntaxKind;
+  const reading = new Set<ts.Node>();
+  const typesRead = [
+    new Map<ts.Node, string | undefined>(),
+    new Map<ts.Node, string | undefined>(),
+  ];
+  const known = (type: ts.Node): string | undefined =>
+    isKnown(typeText(type)) ? typeText(type) : undefined;
+  const wrap = (generic: string, type: string | undefined): string | undefined =>
+    type && `${generic}<${type}>`;
+  const typeOfName = (name: ts.Identifier, isThrough: boolean): string | undefined => {
+    if (isUndefined(name)) return "undefined";
+    const binding = bindingOf(name);
+    if (!binding || ts.isSourceFile(scopeOf(binding))) return known(name)?.replace(/^/, "typeof ");
+    const declaration = binding.parent as ts.ParameterDeclaration & ts.VariableDeclaration;
+    const { kind, type, questionToken } = declaration;
+    if (ts.isFunctionDeclaration(declaration)) return typeOfFunction(declaration);
+    if (kind !== kinds.Parameter && kind !== kinds.VariableDeclaration) return undefined;
+    const text = type && known(type);
+    if (type) return text && questionToken ? `(${text} | undefined)` : text;
+    return combined(readConst(name) ?? [{}], isThrough);
+  };
+  const readConst = (name: ts.Identifier): ScopeReturn[] | undefined => {
+    const binding = bindingOf(name);
+    const { kind, type, initializer } = (binding?.parent ?? {}) as Partial<ts.VariableDeclaration>;
+    if (kind !== kinds.VariableDeclaration || ts.isSourceFile(scopeOf(binding!)) || type)
+      return undefined;
+    if (!initializer || reading.has(initializer)) return undefined;
+    if (!/^const\b/.test(binding!.parent.parent.getText())) return undefined;
+    reading.add(initializer);
+    const returns = read(initializer);
+    reading.delete(initializer);
+    return returns;
+  };
+  const combined = (returns: ScopeReturn[], isThrough: boolean): string | undefined => {
+    const types = returns.map(({ type, through }) => (isThrough ? (through ?? type) : type));
+    if (types.length === 1) return types[0];
+    return types.every((type) => type) ? `(${types.join(" | ")})` : undefined;
+  };
+  const typeOfBinary = (node: ts.BinaryExpression, isThrough: boolean): string | undefined => {
+    const operator = node.operatorToken.getText();
+    if (/^(&&|\|\||\?\?)$/.test(operator)) return combined(read(node), isThrough);
+    if (/^([<>]=?|[=!]==?|in|instanceof)$/.test(operator)) return "boolean";
+    const types = [typeOf(node.left), typeOf(node.right, isThrough)];
+    if (/^[,=]$/.test(operator)) return types[1];
+    if (operator === "+" && types.some((type) => type !== "number"))
+      return types.includes("string") ? "string" : sum(types);
+    if (!/^([-+/%&|^]|\*\*?|<<|>>>?)$/.test(operator)) return undefined;
+    return types.includes("number") ? "number" : numeric(types[0] ?? types[1]);
+  };
+  const sum = ([left = "unknown", right = "unknown"]: (string | undefined)[]): string =>
+    `([${left}, ${right}] extends [infer __A, infer __B] ? true extends (unknown extends __A ? false : [__A] extends [string] ? true : false) | (unknown extends __B ? false : [__B] extends [string] ? true : false) ? string : unknown extends __A | __B ? string | number | bigint : [__A, __B] extends [number, number] ? number : [__A, __B] extends [bigint, bigint] ? bigint : string | number | bigint : never)`;
+  const numeric = (type = "unknown"): string =>
+    type === "number"
+      ? type
+      : `(NonNullable<${type}> extends infer __T ? __T extends number ? number : __T extends bigint ? bigint : number | bigint : never)`;
+  const typeOfFunction = (node: ts.FunctionDeclaration | FunctionLiteral): string | undefined => {
+    const type = node.type && !node.typeParameters ? known(node.type) : undefined;
+    return type && `(() => ${type})`;
+  };
+  const member = (holder: string, name: ts.Identifier, type: string): string =>
+    `(${holder} extends { ${JSON.stringify(name.text)}: ${type} } ? __R : unknown)`;
+  const isEarlierOverload = (name: string, args: readonly ts.Expression[]): boolean => {
+    if (/^(first|last|take)$/.test(name)) return args.length === 0;
+    const [arg] = args;
+    if (args.length !== 1 || name === "select") return !!arg && isFunctionLiteral(arg);
+    return name === "find" && (ts.isStringLiteralLikeNode(arg) || ts.isNumericLiteral(arg));
+  };
+  const typeOf = (node: ts.Expression, isThrough = false): string | undefined => {
+    const types = typesRead[+isThrough];
+    if (!types.has(node)) types.set(node, readType(node, isThrough));
+    return types.get(node);
+  };
+  const readType = (node: ts.Expression, isThrough: boolean): string | undefined => {
+    if (node.kind === kinds.ThisKeyword) return SCOPE_RELATION;
+    if (ts.isIdentifier(node)) return typeOfName(node, isThrough);
+    if (isFunctionLiteral(node)) return typeOfFunction(node);
+    if (ts.isStringLiteralLikeNode(node)) return "string";
+    if (/^(Template|TypeOf)Expression$/.test(kinds[node.kind])) return "string";
+    if (/^(null|true|false)$/.test(node.getText())) return node.getText();
+    if (ts.isNumericLiteral(node)) return "number";
+    if (ts.isPropertyAccessExpression(node)) {
+      const holder = node.questionDotToken ? undefined : typeOf(node.expression, isThrough);
+      if (holder?.includes(SCOPE_RELATION))
+        return member(holder, node.name as ts.Identifier, "infer __R");
+      return holder && `NonNullable<${holder}>[${JSON.stringify(node.name.text)}]`;
+    }
+    if (ts.isCallExpression(node)) {
+      if (node.questionDotToken) return undefined;
+      const callee = isApplied(node.expression) ? node.expression.expression : node.expression;
+      const type = typeOf(callee, isThrough);
+      if (!type?.includes(SCOPE_RELATION)) return wrap("ReturnType", type);
+      if (!ts.isPropertyAccessExpression(callee)) return undefined;
+      const { expression: holder, name } = callee;
+      const signature = isEarlierOverload(name.text, node.arguments)
+        ? "{ (...args: any): infer __R; (...args: any): any }"
+        : "(...args: any) => infer __R";
+      return member(typeOf(holder, isThrough)!, name as ts.Identifier, signature);
+    }
+    if (ts.isNewExpression(node)) return wrap("InstanceType", typeOf(node.expression));
+    if (ts.isBinaryExpression(node)) return typeOfBinary(node, isThrough);
+    const { expression: inner, type } = node as ts.AsExpression;
+    switch (node.kind) {
+      case kinds.ConditionalExpression:
+        return combined(read(node), isThrough);
+      case kinds.PostfixUnaryExpression:
+      case kinds.PrefixUnaryExpression:
+        if (node.getText().startsWith("!")) return "boolean";
+        if (/^\+[^+]/.test(node.getText())) return "number";
+        return numeric(typeOf((node as ts.PrefixUnaryExpression).operand));
+      case kinds.ArrayLiteralExpression: {
+        const types = (node as ts.ArrayLiteralExpression).elements.map((e) => typeOf(e, isThrough));
+        return `(${types.map((type) => type ?? "unknown").join(" | ") || "unknown"})[]`;
+      }
+      case kinds.AsExpression: {
+        const isConst = isThrough || type.getText() === "const";
+        return (isConst ? undefined : known(type)) ?? typeOf(inner, isThrough);
+      }
+      case kinds.ParenthesizedExpression:
+      case kinds.SatisfiesExpression:
+        return typeOf(inner, isThrough);
+      case kinds.NonNullExpression:
+        return wrap("NonNullable", typeOf(inner, isThrough));
+      case kinds.AwaitExpression:
+        return wrap("Awaited", typeOf(inner, isThrough));
+      default:
+        return undefined;
+    }
+  };
+  const read = (node: ts.Expression): ScopeReturn[] => {
+    if (node.kind === kinds.ParenthesizedExpression)
+      return read((node as ts.ParenthesizedExpression).expression);
+    if (node.kind === kinds.ConditionalExpression) {
+      const { whenTrue, whenFalse } = node as ts.ConditionalExpression;
+      return [...read(whenTrue), ...read(whenFalse)];
+    }
+    if (ts.isBinaryExpression(node)) {
+      const { left, operatorToken, right } = node;
+      const narrow = {
+        "&&": (type: string) =>
+          `(${type} extends infer __T ? __T extends string ? "" : __T extends number ? 0 : Extract<__T, null | undefined | false> : never)`,
+        "||": (type: string) => `Exclude<${type}, null | undefined | false | 0 | "">`,
+        "??": (type: string) => `NonNullable<${type}>`,
+      }[operatorToken.getText()];
+      if (narrow) {
+        const kept = read(left).map((arm) =>
+          Object.fromEntries(Object.entries(arm).map(([key, type]) => [key, type && narrow(type)])),
+        );
+        return [...kept, ...read(right)];
+      }
+    }
+    const declared = ts.isIdentifier(node) ? readConst(node) : undefined;
+    if (declared) return declared;
+    const type = typeOf(node);
+    const through = typeOf(node, true);
+    const isCast = node.kind === kinds.AsExpression && known((node as ts.AsExpression).type);
+    return [{ type, ...(!isCast && through !== type && { through }) }];
+  };
+  if (!ts.isBlock(fn.body)) return read(fn.body);
+  const returns: ScopeReturn[] = [];
+  const visit = (node: ts.Node): void => {
+    if ((node as Partial<ts.FunctionDeclaration>).parameters) return;
+    const { expression } = node as ts.ReturnStatement;
+    if (node.kind === kinds.ReturnStatement)
+      returns.push(...(expression ? read(expression) : [{ type: "undefined" }]));
+    else node.forEachChild(visit);
+  };
+  visit(fn.body);
+  if (isFallenThrough(fn.body)) returns.push({ type: "undefined" });
+  return returns;
+}
+
+function isKnown(type: string | undefined): boolean {
+  return type !== undefined && !/^(unknown|any)$/.test(type);
+}
+
+function isLeft(root: ts.Node): boolean {
+  const visit = (node: ts.Node, isNested: boolean): boolean => {
+    if ((node as Partial<ts.FunctionDeclaration>).parameters) return false;
+    if (node.kind === ts.SyntaxKind.BreakStatement)
+      return !isNested || (node as ts.BreakStatement).label !== undefined;
+    const isTarget = node !== root && /^(For|While|Do|Switch)/.test(ts.SyntaxKind[node.kind]);
+    return node.forEachChild((child) => visit(child, isNested || isTarget) || undefined) ?? false;
+  };
+  return visit(root, false);
+}
+
+function isFallenThrough(node: ts.Node | undefined): boolean {
+  if (!node) return true;
+  const kinds = ts.SyntaxKind;
+  if (/^(Return|Throw|Break|Continue)/.test(kinds[node.kind])) return false;
+  const { statements } = node as Partial<ts.Block>;
+  if (statements) return statements.every(isFallenThrough);
+  if (node.kind === kinds.IfStatement) {
+    const { thenStatement, elseStatement } = node as ts.IfStatement;
+    return isFallenThrough(thenStatement) || isFallenThrough(elseStatement);
+  }
+  if (node.kind === kinds.TryStatement) {
+    const { tryBlock, catchClause, finallyBlock } = node as ts.TryStatement;
+    if (finallyBlock && !isFallenThrough(finallyBlock)) return false;
+    return isFallenThrough(tryBlock) || (!!catchClause && isFallenThrough(catchClause.block));
+  }
+  if (isLeft(node)) return true;
+  if (node.kind === kinds.SwitchStatement) {
+    const { clauses } = (node as ts.SwitchStatement).caseBlock;
+    const isTotal = clauses.some(({ kind }) => kind === kinds.DefaultClause);
+    return !isTotal || isFallenThrough(clauses.at(-1));
+  }
+  if (node.kind === kinds.ForStatement) return !!(node as ts.ForStatement).condition;
+  const isLoop = node.kind === kinds.WhileStatement || node.kind === kinds.DoStatement;
+  return !isLoop || (node as ts.WhileStatement).expression.kind !== kinds.TrueKeyword;
+}
+
+function isApplied(callee: ts.Expression): callee is ts.PropertyAccessExpression {
+  return ts.isPropertyAccessExpression(callee) && /^(call|apply)$/.test(callee.name.text);
 }
 
 function renderScopeParam(p: ts.ParameterDeclaration, typeText: TypeText): string {
@@ -1523,7 +1966,8 @@ function isExtendOf(node: ts.Expression, receiver: string): boolean {
     ts.isCallExpression(node) &&
     ts.isIdentifier(node.expression) &&
     node.expression.text === "extend" &&
-    node.arguments[0]?.getText() === receiver
+    node.arguments[0] !== undefined &&
+    unwrapped(node.arguments[0]).getText() === receiver
   );
 }
 

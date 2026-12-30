@@ -1669,7 +1669,7 @@ export async function loadConcernHooks(
     if (libDir === undefined) continue;
     for (const rubyFile of rubyFilesOf(rubyPkg)) {
       let source: string | undefined;
-      for (const dir of [libDir, ...(extraPaths[pkg] ?? [])]) {
+      for (const dir of [libDir, ...(extraPaths[pkg] ?? []).map((p) => p.split("/./")[0])]) {
         try {
           source = await fsp.readFile(path.join(dir, rubyFile), "utf-8");
           break;

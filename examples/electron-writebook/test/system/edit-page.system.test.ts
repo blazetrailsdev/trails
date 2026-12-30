@@ -18,8 +18,7 @@ describe("EditPageTest", () => {
   it("edit page", async () => {
     const page = await t.page();
     await page.goto(
-      t.url(
-        "editBookPageUrl",
+      t.editBookPageUrl(
         await fixture("books", "handbook"),
         await fixture("leaves", "welcome_page"),
       ),

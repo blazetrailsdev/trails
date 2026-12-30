@@ -251,7 +251,7 @@ export function resolveLevels(
     const config = levels[level] ?? {};
     checkLevel(`levels.${level}`, level, config);
     const disabled =
-      config.disabled ?? (enabled.has(level) ? undefined : { reason: "0263 surfaces" });
+      config.disabled ?? (enabled.has(level) ? undefined : { reason: "not in surfaces" });
     const given = [config.floor, levelFloors[level]].filter((f) => f !== undefined);
     const floor = given.length > 0 ? Math.max(...given) : undefined;
     if (disabled && floor !== undefined) {

@@ -35,6 +35,8 @@ export const Concurrent = { name: "Concurrent" } as {
   globalIoExecutor: () => CachedThreadPool;
 };
 
+const NULL = Object.freeze({});
+
 /**
  * concurrent-ruby's `Concurrent::Map` (not vendored): on MRI, `MriMapBackend`
  * over `NonConcurrentMapBackend` (`concurrent/collection/map/mri_map_backend.rb`,
@@ -70,12 +72,17 @@ export class Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   get(key: K): V | undefined {
-    if (this.backend.has(key)) {
-      return this.backend.get(key);
-    } else if (this.defaultProc) {
+    let value: unknown = this.backend.get(key);
+    if (value != null && value !== false) {
+      return value as V;
+    } else if (
+      this.defaultProc &&
+      value == null &&
+      (value = this.backend.fetch(key, NULL)) === NULL
+    ) {
       return this.defaultProc(key);
     } else {
-      return undefined;
+      return value as V | undefined;
     }
   }
 
@@ -97,8 +104,9 @@ export class Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   fetchOrStore(key: K, defaultValue: V | Block<V>): V {
-    if (this.backend.has(key)) {
-      return this.backend.get(key)!;
+    const storedValue = this.backend.fetch(key, NULL);
+    if (storedValue !== NULL) {
+      return storedValue as V;
     } else {
       const value = rbBlockGivenP(defaultValue)
         ? (defaultValue as unknown as (key: K) => V)(key)
@@ -116,8 +124,9 @@ export class Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   computeIfAbsent(key: K, block: () => V): V {
-    if (this.backend.has(key)) {
-      return this.backend.get(key)!;
+    const storedValue = this.backend.fetch(key, NULL);
+    if (storedValue !== NULL) {
+      return storedValue as V;
     } else {
       const value = block();
       this.backend.set(key, value);
@@ -211,14 +220,18 @@ export class Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   computeIfPresent(key: K, block: (storedValue: V) => V | null): V | null {
-    if (!this.backend.has(key)) return null;
-    const newValue = block(this.backend.get(key)!);
-    if (newValue == null) {
-      this.backend.delete(key);
-      return null;
+    const storedValue = this.backend.fetch(key, NULL);
+    if (storedValue !== NULL) {
+      const newValue = block(storedValue as V);
+      if (newValue == null) {
+        this.backend.delete(key);
+        return null;
+      } else {
+        this.backend.set(key, newValue);
+        return newValue;
+      }
     }
-    this.backend.set(key, newValue);
-    return newValue;
+    return null;
   }
 
   /**
@@ -227,10 +240,7 @@ export class Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   delete(key: K): V | null {
-    if (!this.backend.has(key)) return null;
-    const value = this.backend.get(key)!;
-    this.backend.delete(key);
-    return value;
+    return (this.backend.delete(key) as V | undefined) ?? null;
   }
 
   /**

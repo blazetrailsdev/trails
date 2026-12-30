@@ -57,11 +57,12 @@ export function associationTargetsOf(
   inheritedStateMachines: ReadonlyMap<string, InheritedStateMachines> | undefined,
   modelRegistry: ReadonlySet<string>,
   defaultModels?: ReadonlySet<string>,
+  root?: string,
 ): Map<string, string> {
   using retained = ts.tsParser().createSourceFile(filePath, source);
   const classes = walk(retained.sourceFile, { isModelClass, inheritedStateMachines });
   if (constantTable === undefined) {
-    return selfNamedTargets(classes, filePath, modelRegistry, defaultModels);
+    return selfNamedTargets(classes, filePath, modelRegistry, defaultModels, { root });
   }
   return constantTableTargets(
     constantTable,
@@ -94,6 +95,11 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
   const files = new Set(modelFiles);
   if (modelFiles === undefined) for (const key of modelKeys) files.add(classKeyFile(key));
   const mailerFiles = new Set([...mailerKeys].map(classKeyFile));
+  const includedFiles = new Set(
+    [...(inheritedStateMachines ?? [])]
+      .filter(([, { includedCalls }]) => includedCalls)
+      .map(([key]) => classKeyFile(key)),
+  );
   const hasSchemaColumns =
     (schemaColumnsByTable && Object.keys(schemaColumnsByTable).length > 0) ||
     (schemaScopes?.size ?? 0) > 0;
@@ -105,7 +111,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     if (mailerFiles.has(filePath)) return true;
     if (urlHelpersInterfaces(urlHelpersIncluded, filePath).length > 0) return true;
     if (!files.has(filePath)) return false;
-    return hasSchemaColumns || STATIC_BLOCK_PATTERN.test(text);
+    return hasSchemaColumns || includedFiles.has(filePath) || STATIC_BLOCK_PATTERN.test(text);
   }
 
   return {
@@ -126,6 +132,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         inheritedStateMachines,
         modelRegistry,
         defaultModels,
+        root,
       );
       const prependImports = resolveAutoImports(
         source,

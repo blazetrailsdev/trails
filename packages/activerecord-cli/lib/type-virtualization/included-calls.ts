@@ -1,113 +1,323 @@
 import * as ts from "./ts-ast.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { computeRelativeImport } from "./auto-import.js";
-import { declarationsOf, importsOf, isImported, type Link, type Linked } from "./module-links.js";
-import { isBinding, lastName, namesIn, nodesIn, readCall, type RuntimeCall } from "./walker.js";
+import { bySource } from "./by-source.js";
+import {
+  bindingOf,
+  declarationsOf,
+  importsOf,
+  isImported,
+  scopeOf,
+  type Link,
+  type Linked,
+} from "./module-links.js";
+import {
+  isBinding,
+  isSkipList,
+  lastName,
+  namesIn,
+  nodesIn,
+  readCall,
+  unwrapped,
+  type RuntimeCall,
+} from "./walker.js";
 
-type Hook = Pick<ts.MethodDeclaration, "body"> & { receiver: string };
+interface Hook {
+  key: string;
+  receiver: string;
+  body: ts.Node | undefined;
+}
 
-function includedModules(
-  statements: readonly ts.Statement[],
-  receiver: string,
-): (readonly ts.Expression[])[] {
-  return statements.map((statement) => {
-    if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression))
-      return [];
-    const { expression, arguments: args } = statement.expression;
-    const [base, ...modules] = args;
-    return expression.getText() === "include" && base?.getText() === receiver ? modules : [];
-  });
+/** @noRailsEquivalent PERMANENT */
+export interface IncludedList {
+  at: number;
+  receiver: string;
+  value?: ts.Expression;
+}
+
+interface Include {
+  module: ts.Expression;
+  at: number;
+  isCertain: boolean;
+}
+
+function readInclude(node: ts.Node): { base: ts.Expression; modules: ts.Expression[] } | undefined {
+  if (!ts.isCallExpression(node) || node.expression.getText() !== "include") return undefined;
+  const [base, ...modules] = node.arguments;
+  return base && { base: unwrapped(base), modules };
+}
+
+function extendedModule(node: ts.Expression): ts.Expression | undefined {
+  const call = unwrapped(node);
+  if (!ts.isCallExpression(call) || call.expression.getText() !== "extend") return undefined;
+  return call.arguments[0] && unwrapped(call.arguments[0]);
+}
+
+function keyOf({ sourceFile, name }: Linked): string {
+  for (const statement of declarationsOf({ sourceFile, name }).filter(ts.isVariableStatement)) {
+    for (const { name: declared, initializer } of statement.declarationList.declarations) {
+      const module = declared.getText() === name && initializer && extendedModule(initializer);
+      if (module && ts.isIdentifier(module) && !isImported(module))
+        return `${sourceFile.fileName}#${module.text}`;
+    }
+  }
+  return `${sourceFile.fileName}#${name}`;
 }
 
 function linkedModule(module: ts.Expression, link: Link): Linked | undefined {
-  const name = ts.isPropertyAccessExpression(module) ? module.name : module;
+  const node = unwrapped(module);
+  const name = ts.isPropertyAccessExpression(node) ? node.name : node;
   if (!ts.isIdentifier(name)) return undefined;
   return isImported(name) ? link(name) : { sourceFile: name.getSourceFile(), name: name.text };
 }
 
-function hooksOf(module: Linked): Hook[] {
-  const hooks: Hook[] = [];
-  for (const statement of declarationsOf(module).filter(ts.isVariableStatement)) {
-    for (const { name, initializer } of statement.declarationList.declarations) {
-      if (name.getText() !== module.name || !initializer) continue;
-      const literal = ts.isCallExpression(initializer) ? initializer.arguments[0] : initializer;
-      if (!literal || !ts.isObjectLiteralExpression(literal)) continue;
-      for (const property of literal.properties) {
-        if ((property as Partial<ts.PropertyAssignment>).name?.getText() !== "[included]") continue;
-        const hook = ts.isPropertyAssignment(property) ? property.initializer : property;
-        const { parameters, body } = hook as ts.MethodDeclaration;
-        hooks.push({ body, receiver: parameters?.[0]?.name.getText() ?? "" });
-      }
-    }
-  }
-  for (const statement of module.sourceFile.statements) {
-    if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression))
-      continue;
-    const { expression: callee, arguments: args } = statement.expression;
-    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== "included") continue;
-    const concern = ts.isCallExpression(callee.expression)
-      ? callee.expression.arguments[0]
-      : callee.expression;
-    if (concern?.getText() !== module.name) continue;
-    const { body } = (args.at(-1) ?? {}) as Partial<ts.FunctionExpression>;
-    hooks.push({ body, receiver: "this" });
-  }
-  return hooks;
+function expressionsOf(body: ts.Node | undefined): ts.Expression[] {
+  if (!body) return [];
+  if (!ts.isBlock(body)) return [unwrapped(body as ts.Expression)];
+  return body.statements
+    .filter(ts.isExpressionStatement)
+    .map(({ expression }) => unwrapped(expression));
 }
 
-function qualifiedType(type: ts.TypeNode, fileName: string): string {
+function exitOf(node: ts.Node | undefined): number {
+  if (!node || /^(Return|Throw)/.test(ts.SyntaxKind[node.kind])) return node?.pos ?? Infinity;
+  const exits: number[] = [];
+  node.forEachChild((child) => {
+    if (!(child as Partial<ts.FunctionDeclaration>).parameters) exits.push(exitOf(child));
+  });
+  return Math.min(...exits);
+}
+
+const hooksIn = bySource((sourceFile) => {
+  const hooks: Hook[] = [];
+  const add = (name: string, module: ts.Expression): void => {
+    let literal = unwrapped(module);
+    while (ts.isCallExpression(literal) && literal.arguments[0])
+      literal = unwrapped(literal.arguments[0]);
+    if (!ts.isObjectLiteralExpression(literal)) return;
+    for (const property of literal.properties) {
+      if ((property as Partial<ts.PropertyAssignment>).name?.getText() !== "[included]") continue;
+      const hook = ts.isPropertyAssignment(property) ? unwrapped(property.initializer) : property;
+      const { parameters, body } = hook as Partial<ts.MethodDeclaration>;
+      const receiver = parameters?.find(({ name }) => name.getText() !== "this")?.name.getText();
+      hooks.push({
+        key: `${sourceFile.fileName}#${name}`,
+        receiver: receiver ?? "",
+        body,
+      });
+    }
+  };
+  for (const statement of sourceFile.statements) {
+    if (ts.isExportAssignment(statement)) add("default", statement.expression);
+    if (ts.isVariableStatement(statement)) {
+      for (const { name, initializer } of statement.declarationList.declarations)
+        if (initializer) add(name.getText(), initializer);
+    }
+    const call = ts.isExpressionStatement(statement) && unwrapped(statement.expression);
+    if (!call || !ts.isCallExpression(call)) continue;
+    const { expression: callee, arguments: args } = call;
+    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== "included") continue;
+    const concern = extendedModule(callee.expression) ?? unwrapped(callee.expression);
+    const block = args.at(-1);
+    const { body } = (block ? unwrapped(block) : {}) as Partial<ts.FunctionExpression>;
+    hooks.push({
+      key: keyOf({ sourceFile, name: concern.getText() }),
+      receiver: "this",
+      body,
+    });
+  }
+  return hooks;
+});
+
+const includesByLink = new WeakMap<Link, ReadonlyMap<string, readonly Include[]>>();
+
+/** @noRailsEquivalent PERMANENT */
+export function includesOf(link: Link): ReadonlyMap<string, readonly Include[]> {
+  const cached = includesByLink.get(link);
+  if (cached) return cached;
+  const modules = new Map<string, Include[]>();
+  const targetOf = (base: ts.Expression): Linked | undefined => {
+    const name = ts.isPropertyAccessExpression(base) ? base.name : base;
+    if (!ts.isIdentifier(name)) return undefined;
+    if (isImported(name)) return link(name);
+    const binding = bindingOf(name);
+    if (name !== base || !binding || !ts.isSourceFile(scopeOf(binding))) return undefined;
+    return { sourceFile: name.getSourceFile(), name: name.text };
+  };
+  for (const { text, sourceFile } of link.sources.filter(({ text }) => /\binclude\(/.test(text))) {
+    const visit = (node: ts.Node): void => {
+      node.forEachChild(visit);
+      const include = text.startsWith("include", node.getStart()) ? readInclude(node) : undefined;
+      const target = include && targetOf(include.base);
+      if (!target) return;
+      const { parent } = node;
+      const isCertain = ts.isExpressionStatement(parent) && ts.isSourceFile(parent.parent);
+      const isOwn = target.sourceFile.fileName === sourceFile.fileName;
+      const at = isOwn && isCertain ? node.pos : Infinity;
+      const added = include.modules.map((module) => ({ module, at, isCertain }));
+      const key = keyOf(target);
+      modules.set(key, [...(modules.get(key) ?? []), ...added]);
+    };
+    visit(sourceFile);
+  }
+  includesByLink.set(link, modules);
+  return modules;
+}
+
+function exportedName(sourceFile: ts.SourceFile, name: string): string | undefined {
+  for (const declared of declarationsOf({ sourceFile, name })) {
+    const { modifiers } = declared as Partial<ts.ClassDeclaration>;
+    const words = modifiers?.map((modifier) => modifier.getText()) ?? [];
+    if (words.includes("default")) return "default";
+    if (words.includes("export")) return name;
+  }
+  for (const statement of sourceFile.statements) {
+    if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
+      if (statement.expression.getText() === name) return "default";
+    }
+    if (!ts.isExportDeclaration(statement) || statement.moduleSpecifier) continue;
+    const { elements = [] } = (statement.exportClause ?? {}) as Partial<ts.NamedExports>;
+    const element = elements.find(
+      (element) => (element.propertyName ?? element.name).text === name,
+    );
+    if (element && ts.isIdentifier(element.name)) return element.name.text;
+  }
+  return undefined;
+}
+
+function isImportQualifier(name: ts.Node): boolean {
+  let node = name;
+  while (node.parent.kind === ts.SyntaxKind.QualifiedName) node = node.parent;
+  return ts.isImportTypeNode(node.parent) && node.parent.qualifier === node;
+}
+
+function qualifiedType(type: ts.Node, fileName: string): string {
   const sourceFile = type.getSourceFile();
   let text = type.getText();
   if (sourceFile.fileName === fileName) return text;
   const imports = importsOf(sourceFile);
-  if (/\bimport\(/.test(text)) return "unknown";
-  const names = namesIn(nodesIn(type)).reverse();
+  const nodes = nodesIn(type);
+  const names = namesIn(nodes);
   const own = names.filter(({ parent }) => parent.kind === ts.SyntaxKind.TypeParameter);
+  for (let node = type; node; node = node.parent) {
+    const { typeParameters } = node as Partial<ts.FunctionDeclaration>;
+    own.push(...(typeParameters?.map(({ name }) => name) ?? []));
+  }
+  const rebased = (from: string): string =>
+    /^[./]/.test(from)
+      ? computeRelativeImport(fileName, File.expandPath(from, File.dirname(sourceFile.fileName)))
+      : from;
+  const edits: [node: ts.Node, text: string][] = [];
+  for (const node of nodes.filter(ts.isImportTypeNode)) {
+    const literal = ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined;
+    if (!literal || !ts.isStringLiteralLikeNode(literal)) return "unknown";
+    edits.push([literal, JSON.stringify(rebased(literal.text))]);
+  }
   for (const name of names) {
-    if (isBinding(name) || own.some(({ text }) => text === name.text)) continue;
-    const [declared] = declarationsOf({ sourceFile, name: name.text });
-    if (!declared && !imports.has(name.text)) continue;
-    const { modifiers } = (declared ?? {}) as Partial<ts.ClassDeclaration>;
-    const words = modifiers?.map((modifier) => modifier.getText()) ?? [];
-    const local = words.includes("default") ? "default" : name.text;
+    if (isBinding(name) || isImportQualifier(name)) continue;
+    if (own.some(({ text }) => text === name.text)) continue;
+    const isDeclared = declarationsOf({ sourceFile, name: name.text }).length > 0;
+    if (!isDeclared && !imports.has(name.text)) continue;
+    const local = exportedName(sourceFile, name.text);
     const [from, exported] =
-      imports.get(name.text) ?? (words.includes("export") ? [sourceFile.fileName, local] : []);
+      imports.get(name.text) ?? (local === undefined ? [] : [sourceFile.fileName, local]);
     if (!from) return "unknown";
-    const file = File.expandPath(from, File.dirname(sourceFile.fileName));
-    const specifier = /^[./]/.test(from) ? computeRelativeImport(fileName, file) : from;
-    const at = name.getStart() - type.getStart();
-    const qualified = `import(${JSON.stringify(specifier)})${exported ? `.${exported}` : ""}`;
-    text = text.slice(0, at) + qualified + text.slice(at + name.text.length);
+    edits.push([name, `import(${JSON.stringify(rebased(from))})${exported ? `.${exported}` : ""}`]);
+  }
+  for (const [node, edited] of edits.sort(([a], [b]) => b.pos - a.pos)) {
+    const at = node.getStart() - type.getStart();
+    text = text.slice(0, at) + edited + text.slice(node.end - type.getStart());
   }
   return text;
 }
 
+function readList(node: ts.Expression, receiver: string): ts.Expression | undefined {
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken)
+    return undefined;
+  const list = unwrapped(node.left);
+  if (!isSkipList(list) || unwrapped(list.expression).getText() !== receiver) return undefined;
+  return node.right;
+}
+
+function listsOf(key: string, link: Link): IncludedList[] {
+  const [fileName, name] = key.split(/#(?=[^#]*$)/);
+  const { sourceFile } = link.sources.find((source) => source.fileName === fileName) ?? {};
+  const declared = sourceFile ? declarationsOf({ sourceFile, name }) : [];
+  return declared
+    .filter(ts.isClassDeclaration)
+    .flatMap((cls) => readIncludedCalls(cls, link).lists);
+}
+
 /** @noRailsEquivalent PERMANENT */
-export function readIncludedCalls(cls: ts.ClassDeclaration, link: Link): RuntimeCall[] {
+export function isIncludedList(value: ts.Node | undefined, key: string, link: Link): boolean {
+  const at = (node: ts.Node): string => `${node.getSourceFile().fileName}#${node.pos}`;
+  return !!value && listsOf(key, link).some((list) => list.value && at(list.value) === at(value));
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function skipListFlags(
+  writes: readonly { key: string; mutated: boolean; value?: ts.Node }[],
+  superKeys: ReadonlyMap<string, string>,
+  link: Link,
+): Map<string, boolean> {
+  const flags = new Map<string, boolean>();
+  for (const { key, mutated, value } of writes) {
+    if (!isIncludedList(value, key, link)) flags.set(key, mutated || flags.get(key) === true);
+    for (const model of superKeys.keys()) {
+      let above = superKeys.get(model);
+      while (above !== undefined && above !== key) above = superKeys.get(above);
+      if (above === undefined || listsOf(model, link).length === 0) continue;
+      if (!isIncludedList(value, model, link)) flags.set(model, flags.get(model) === true);
+    }
+  }
+  return flags;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function readIncludedCalls(
+  cls: ts.ClassDeclaration,
+  link: Link,
+): { calls: RuntimeCall[]; lists: IncludedList[] } {
   const calls: RuntimeCall[] = [];
-  const { fileName, statements } = cls.getSourceFile();
+  const lists: IncludedList[] = [];
+  const { fileName } = cls.getSourceFile();
   const seen = new Set<string>();
-  const includeAll = (statements: readonly ts.Statement[], receiver: string): void =>
-    includedModules(statements, receiver).flat().forEach(include);
-  const include = (module: ts.Expression): void => {
+  const includeAll = (key: string, from?: Omit<Include, "module">): void =>
+    includesOf(link)
+      .get(key)
+      ?.forEach(({ module, at, isCertain }) => {
+        const isKnown = isCertain && (!from || (from.isCertain && at !== Infinity));
+        include(module, from?.at ?? at, isKnown);
+      });
+  const include = (module: ts.Expression, at: number, isCertain: boolean): void => {
     const linked = linkedModule(module, link);
-    if (!linked) return;
-    const id = `${linked.sourceFile.fileName}#${linked.name}`;
-    if (seen.has(id)) return;
-    seen.add(id);
-    includeAll(linked.sourceFile.statements, linked.name);
-    for (const { body, receiver } of hooksOf(linked)) {
-      const statements = body?.statements ?? [];
-      const modules = includedModules(statements, receiver);
-      for (const [i, statement] of statements.entries()) {
-        modules[i].forEach(include);
-        const call = readCall(statement, receiver, (type) => qualifiedType(type, fileName));
+    const key = linked && keyOf(linked);
+    const hooks = linked ? hooksIn(linked.sourceFile).filter((hook) => hook.key === key) : [];
+    if (key === undefined || seen.has(key)) return;
+    seen.add(key);
+    includeAll(key, { at, isCertain });
+    for (const { receiver, body } of hooks) {
+      for (const expression of expressionsOf(body)) {
+        const nested = readInclude(expression);
+        const isReached = isCertain && expression.pos < exitOf(body);
+        if (nested?.base.getText() === receiver)
+          for (const module of nested.modules) include(module, at, isReached);
+        const value = readList(expression, receiver);
+        if (value) lists.push({ at, receiver, value: isReached ? value : undefined });
+        const call = readCall(expression, receiver, (type) => qualifiedType(type, fileName));
         if (call) calls.push(call);
       }
     }
   };
-  for (const { body } of cls.members.filter(ts.isClassStaticBlockDeclaration))
-    includeAll(body.statements, "this");
-  includeAll(statements, lastName(cls) ?? "");
-  return calls;
+  for (const { body } of cls.members.filter(ts.isClassStaticBlockDeclaration)) {
+    for (const expression of expressionsOf(body)) {
+      const nested = readInclude(expression);
+      if (nested?.base.kind === ts.SyntaxKind.ThisKeyword)
+        for (const module of nested.modules) include(module, expression.pos, true);
+    }
+  }
+  includeAll(`${fileName}#${lastName(cls) ?? ""}`);
+  const isExact =
+    lists.every(({ value }) => value) && lists.filter(({ at }) => at === Infinity).length < 2;
+  return { calls, lists: isExact ? lists : lists.map((list) => ({ ...list, value: undefined })) };
 }
