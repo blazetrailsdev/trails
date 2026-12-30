@@ -170,18 +170,16 @@ function camelize(term: string, acronyms: readonly string[]): string {
 }
 
 export function underscore(constant: string, acronyms: readonly string[] = []): string {
-  const acronym = new RegExp(
-    `(?:(?<=([A-Za-z\\d]))|\\b)(${acronyms.join("|")})(?=\\b|[^a-z])`,
+  const acronymRegex = acronyms.join("|") || "(?=a)b";
+  const acronymsUnderscoreRegex = new RegExp(
+    `(?:(?<=([A-Za-z\\d]))|\\b)(${acronymRegex})(?=\\b|[^a-z])`,
     "g",
   );
-  const path = constant.replaceAll("::", "/");
-  const word =
-    acronyms.length === 0
-      ? path
-      : path.replace(acronym, (_, before: string | undefined, found: string) => {
-          return `${before === undefined ? "" : "_"}${found.toLowerCase()}`;
-        });
-  return word
+  return constant
+    .replaceAll("::", "/")
+    .replace(acronymsUnderscoreRegex, (_, before: string | undefined, acronym: string) => {
+      return `${before === undefined ? "" : "_"}${acronym.toLowerCase()}`;
+    })
     .replace(/(?<=[A-Z])(?=[A-Z][a-z])|(?<=[a-z\d])(?=[A-Z])/g, "_")
     .replaceAll("/", "_")
     .toLowerCase();
