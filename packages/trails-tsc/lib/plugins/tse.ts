@@ -480,7 +480,7 @@ export function virtualizeHandler(
 function scopeTypes(scope: TseScope, localsKnown: boolean): string[] {
   return [
     `type View = ${scope.view};`,
-    "type Helper<K extends string> = K extends keyof View ? View[K] : undefined;",
+    "type Helper<K extends string> = K extends keyof View ? Bare<View[K]> : undefined;",
     `type Assigns = ${scope.assigns ?? "{}"};`,
     "type Assigned = ([keyof Assigns & keyof View] extends [never] ? View : { [K in Exclude<keyof View, keyof Assigns>]: OmitThisParameter<View[K]> }) & Assigns;",
     `type ObjectLocals = ${scope.locals ?? "{}"};`,

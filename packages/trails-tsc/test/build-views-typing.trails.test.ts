@@ -8,12 +8,13 @@ const FILES: Record<string, string> = {
   "app/models/tag.ts": 'export class Tag { name = ""; }',
   "app/controllers/tags-controller.ts": [
     'import type { Tag } from "../models/tag.js";',
-    "export class TagsController {",
+    'import { ApplicationController } from "./application-controller.js";',
+    "export class TagsController extends ApplicationController {",
     "  declare tag: Tag;",
     "  show(): void {}",
     "}",
   ].join("\n"),
-  "app/controllers/posts-controller.ts": "export class PostsController {}",
+  "app/controllers/application-controller.ts": "export class ApplicationController {}",
   "app/helpers/tags-helper.ts": [
     'import type { Base } from "@blazetrails/actionview";',
     "export const TagsHelper = { shout(this: Base, s: string): string { return s; } };",
@@ -89,7 +90,9 @@ describe("buildViews typing against actionview", () => {
   });
 
   it("keeps the helper in a layout shared with a controller that has no such assign", () => {
-    expect(reported("application")).toEqual([expect.stringContaining("ElementTagBuilder")]);
+    expect(reported("application")).toEqual([
+      "application: Property 'nope' does not exist on type 'Function | Tag'.",
+    ]);
   });
 
   it("types a partial's locals from an app model its types block imports", () => {
