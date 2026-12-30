@@ -173,7 +173,7 @@ header h1 .trails::after {
   display: flex;
   align-items: center;
   flex: 0 1000 auto;
-  min-width: 0;
+  min-width: 4.5rem;
   margin: 0;
   color: var(--muted);
   font-size: 13px;
@@ -204,8 +204,13 @@ header nav {
   display: flex;
   gap: 1rem;
 }
-#app-button {
+header nav,
+#share-app {
   flex: none;
+  white-space: nowrap;
+}
+#app-button {
+  flex: 0 1 auto;
   display: flex;
   align-items: center;
   gap: 0.4rem;
