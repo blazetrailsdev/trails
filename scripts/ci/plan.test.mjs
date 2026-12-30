@@ -926,7 +926,6 @@ describe("example and website gates on a pull request", () => {
     expect(at(["examples/twitter-clone/app/x.ts"]).chat_affected).toBe("false");
   });
 
-  /** Whether "Examples type check" runs, when the base's declarations are `was` and the PR's `now`. */
   const typechecks = (files, was, now, event = "pull_request") => {
     const { steps } = plan({ event, draft: true, changes: at(files, event) }).lanes[
       "build-and-typecheck"

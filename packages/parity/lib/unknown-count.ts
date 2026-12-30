@@ -641,10 +641,6 @@ export function neverCallbackExceedances(
   return rows;
 }
 
-/**
- * One declaration file without what an app cannot use: comments, private
- * members, and what is tagged `@internal`.
- */
 function publicTypes(text: string, file: string): string {
   const { transformed, dispose } = ts.transform(parse(text, file), [
     (context) => (source) => {
@@ -663,7 +659,11 @@ function publicTypes(text: string, file: string): string {
   return printed;
 }
 
-/** The declaration files whose public types are not the same in `base` and `current`. */
+/**
+ * The declaration files whose public types are not the same in `base` and
+ * `current`: comments, private members and what is tagged `@internal` do not
+ * count.
+ */
 export function changedTypes(
   base: ReadonlyMap<string, string>,
   current: ReadonlyMap<string, string>,

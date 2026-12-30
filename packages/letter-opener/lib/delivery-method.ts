@@ -3,6 +3,7 @@ import type { Message as MailMessage } from "@blazetrails/mail";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Digest } from "@blazetrails/ruby-compat/digest";
 import { File } from "@blazetrails/ruby-compat/file";
+import { toS } from "@blazetrails/ruby-compat/object";
 import type { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { trTrans } from "@blazetrails/ruby-compat/string/tr";
@@ -40,10 +41,9 @@ export class DeliveryMethod {
 
   async deliverBang(mail: MailMessage): Promise<unknown> {
     this.validateMailBang(mail);
-    const now = Time.now().toF();
     const location = File.join(
       this.settings.location!,
-      `${trTrans(Number.isInteger(now) ? `${now}.0` : String(now), ".", "_", false)}_${Digest.SHA1.hexdigest(mail.encoded()).slice(0, 7)}`,
+      `${trTrans(toS(new Number(Time.now().toF())), ".", "_", false)}_${Digest.SHA1.hexdigest(mail.encoded()).slice(0, 7)}`,
     );
 
     const messages = await Message.renderedMessages(mail, {
