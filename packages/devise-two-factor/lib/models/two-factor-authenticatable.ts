@@ -19,6 +19,7 @@ type TwoFactorAuthenticatableRecord = TwoFactorAuthenticatable & {
 interface TwoFactorAuthenticatableClass {
   otpSecretLength: number;
   otpAllowedDrift: number;
+  otpSecretEncryptionKey: string | null;
   otpEncryptedAttributeOptions: Record<string, unknown> | null;
   splattableEncryptedAttrOptions(): Record<string, unknown>;
   encrypts(...args: unknown[]): void;
@@ -51,7 +52,7 @@ export class TwoFactorAuthenticatable {
   static readonly [classModule] = true;
   declare static ClassMethods: typeof ClassMethods;
 
-  declare otpAttempt: unknown;
+  declare otpAttempt: string | null;
   /** @noRailsEquivalent PERMANENT */
   declare consumed_timestep: number | null;
 
@@ -148,3 +149,39 @@ Concern.included.call(
 );
 
 Devise.Models!.TwoFactorAuthenticatable = TwoFactorAuthenticatable;
+
+declare module "@blazetrails/devise/devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface TwoFactorAuthenticatable extends DatabaseAuthenticatable {
+        get otpAttempt(): string | null;
+        set otpAttempt(value: string | null);
+        get otp_secret(): string | null;
+        set otp_secret(value: string | null);
+        legacyOtpSecret(): string | null;
+        validateAndConsumeOtpBang(
+          code: string | null,
+          options?: { otpSecret?: string | null },
+        ): Promise<boolean>;
+        otp(otpSecret?: string | null): TOTP;
+        currentOtp(): string;
+        otpProvisioningUri(account: string, options?: OtpOptions): string;
+        cleanUpPasswords(): void;
+        consumeOtpBang(otp: TOTP, timestamp: number): Promise<boolean>;
+      }
+
+      namespace TwoFactorAuthenticatable {
+        interface ClassMethods extends Pick<
+          TwoFactorAuthenticatableClass,
+          | "otpSecretLength"
+          | "otpAllowedDrift"
+          | "otpEncryptedAttributeOptions"
+          | "otpSecretEncryptionKey"
+          | "splattableEncryptedAttrOptions"
+        > {
+          generateOtpSecret(otpSecretLength?: number): string;
+        }
+      }
+    }
+  }
+}

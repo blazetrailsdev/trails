@@ -82,3 +82,21 @@ extend(TwoFactorBackupable, Concern);
 Object.defineProperty(TwoFactorBackupable, "ClassMethods", { value: ClassMethods });
 
 Devise.Models!.TwoFactorBackupable = TwoFactorBackupable;
+
+declare module "@blazetrails/devise/devise.js" {
+  namespace Devise {
+    namespace Models {
+      interface TwoFactorBackupable {
+        generateOtpBackupCodesBang(): string[];
+        invalidateOtpBackupCodeBang(code: string | null): Promise<boolean>;
+      }
+
+      namespace TwoFactorBackupable {
+        type ClassMethods = Pick<
+          TwoFactorBackupableClass,
+          "otpBackupCodeLength" | "otpNumberOfBackupCodes" | "pepper"
+        >;
+      }
+    }
+  }
+}
