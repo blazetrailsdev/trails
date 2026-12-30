@@ -141,14 +141,8 @@ export class SystemTestCase extends TestCase {
       session.catch(() => sessions.delete(name));
     }
     const { browser, options } = await session;
-    const context = await browser.newContext(options);
-    const close = context.close.bind(context);
-    context.close = async (options) => {
-      await close(options);
-      await Server.waitForPendingRequests();
-    };
-    this._context = context;
-    return (this._page = await context.newPage());
+    this._context = await browser.newContext(options);
+    return (this._page = await this._context.newPage());
   }
 
   /** @internal */

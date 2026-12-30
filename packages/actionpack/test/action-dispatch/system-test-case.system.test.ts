@@ -73,9 +73,9 @@ describe("SystemTestCase driven by playwright", () => {
     const test = new PostsTest("testVisitingThePosts");
     const page = await test.page();
     await page.goto(new URL("posts", vite.url).href);
-    await page.evaluate(() => void fetch("/slow").catch(() => {}));
+    await page.evaluate(() => void (new Image().src = "/slow"));
     await expect.poll(() => slowRequest).toBe("started");
-    await test._context!.close();
+    await test.afterTeardown();
     expect(slowRequest).toBe("finished");
   }, 60_000);
 });

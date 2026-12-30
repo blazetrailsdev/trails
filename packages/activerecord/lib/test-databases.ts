@@ -46,16 +46,17 @@ export class TestDatabases {
     setEnv("VERBOSE", "false");
 
     try {
-      let dbConfigs = Base.configurations().configsFor({ envName, includeHidden: true });
-      if (name != null) {
-        dbConfigs = dbConfigs.filter((dbConfig) => dbConfig.name === name);
-        if (dbConfigs.length === 0) {
+      const configurations = Base.configurations();
+      const dbConfigs =
+        name == null
+          ? configurations.configsFor({ envName, includeHidden: true })
+          : [configurations.configsFor({ envName, name, includeHidden: true })];
+      for (const dbConfig of dbConfigs) {
+        if (dbConfig == null) {
           throw new AdapterNotSpecified(
             `The \`${name}\` database is not configured for the \`${envName}\` environment.`,
           );
         }
-      }
-      for (const dbConfig of dbConfigs) {
         dbConfig._database = `${dbConfig.database}_${i}`;
 
         if (dbConfig.databaseTasks()) {
