@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { include } from "@blazetrails/activesupport";
+import { rbClearMethodCache } from "@blazetrails/ruby-compat/include";
 import { Dirty } from "../lib/dirty.js";
 import { JSON as SerializersJSON } from "../lib/serializers/json.js";
 import { Model } from "../lib/index.js";
@@ -78,6 +79,22 @@ describe("Serialization — trails-only coverage", () => {
 
     const p = new Person({ name: "Bob" });
     expect(p.serializableHash()).toEqual({ name: "OVERRIDE:Bob" });
+  });
+
+  it("read_attribute_for_serialization sees a reader redefined as a method after the first serialization", () => {
+    const tag = new Tag({ name: "rails" });
+    expect(tag.serializableHash()).toEqual({ name: "rails" });
+
+    class Label extends Tag {}
+    const label = new Label({ name: "rails" });
+    expect(label.serializableHash()).toEqual({ name: "rails" });
+    Object.defineProperty(Label.prototype, "name", {
+      configurable: true,
+      value: () => "redefined",
+    });
+    rbClearMethodCache();
+    expect(label.serializableHash()).toEqual({ name: "redefined" });
+    expect(tag.serializableHash()).toEqual({ name: "rails" });
   });
 
   it("read_attribute_for_serialization invokes a method reader (send), not the attributes hash", () => {

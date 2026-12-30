@@ -18,18 +18,10 @@ export class CGI {
    * (`vendor/ruby/v3.3.11/lib/cgi/util.rb:14`).
    */
   static escape(string: string): string {
-    if (typeof string === "string" && string.isWellFormed()) {
-      if (!UNSAFE.test(string)) return string.includes(" ") ? string.replaceAll(" ", "+") : string;
-      let escaped = "";
-      for (const byte of UTF8.encode(string)) escaped += ESCAPED[byte];
-      return escaped;
-    }
+    if (typeof string === "string" && !UNSAFE.test(string)) return string.replaceAll(" ", "+");
     let buffer = "";
-    for (const byte of bytes(string)) buffer += String.fromCharCode(byte);
-    buffer = buffer.replace(/[^ a-zA-Z0-9_.\-~]+/g, (m) =>
-      [...m].map((c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`).join(""),
-    );
-    return buffer.replace(/ /g, "+");
+    for (const byte of bytes(string)) buffer += ESCAPED[byte];
+    return buffer;
   }
 
   /**
@@ -213,9 +205,6 @@ CGI.Cookie = Cookie;
 
 /** @perf 6x — PERMANENT */
 const UNSAFE = /[^ a-zA-Z0-9_.\-~]/;
-
-/** @perf 6x — PERMANENT */
-const UTF8 = new TextEncoder();
 
 /** @perf 6x — PERMANENT */
 const ESCAPED = Array.from({ length: 256 }, (_, byte) => {

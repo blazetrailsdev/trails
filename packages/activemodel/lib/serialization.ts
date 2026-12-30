@@ -78,33 +78,10 @@ export function serializableHash(
       hashAset(
         result,
         assocName,
-        items.map((a) => {
-          if (
-            typeof (a as { serializableHash?: unknown } | null)?.serializableHash !== "function" &&
-            !rbObjRespondTo(a, "serializableHash")
-          ) {
-            throw new NoMethodError(
-              `undefined method 'serializableHash' for an instance of ${(a as object).constructor.name}`,
-            );
-          }
-          return (a as { serializableHash(o: SerializeOptions): unknown }).serializableHash(opts);
-        }),
+        items.map((a) => rbFSend(a, "serializableHash", opts)),
       );
     } else {
-      if (
-        typeof (records as { serializableHash?: unknown } | null)?.serializableHash !==
-          "function" &&
-        !rbObjRespondTo(records, "serializableHash")
-      ) {
-        throw new NoMethodError(
-          `undefined method 'serializableHash' for an instance of ${(records as object).constructor.name}`,
-        );
-      }
-      hashAset(
-        result,
-        assocName,
-        (records as { serializableHash(o: SerializeOptions): unknown }).serializableHash(opts),
-      );
+      hashAset(result, assocName, rbFSend(records, "serializableHash", opts));
     }
   });
 
@@ -143,34 +120,30 @@ export function readAttributeForSerialization(this: SerializationRecord, key: st
     _attributes?: { isKey?(name: string): boolean };
     attribute?(name: string): unknown;
   };
-  const proto = Object.getPrototypeOf(this) as object | null;
-  let memo = proto === null ? undefined : _shadowedReaders.get(proto);
-  if (proto !== null && (memo === undefined || memo.serial !== methodCacheSerial)) {
+  const proto = Object.getPrototypeOf(this) as object;
+  let memo = _shadowedReaders.get(proto);
+  if (memo?.serial !== methodCacheSerial) {
     _shadowedReaders.set(proto, (memo = { serial: methodCacheSerial, keys: new Map() }));
   }
-  let shadowed = memo?.keys.get(key);
+  let shadowed = memo.keys.get(key);
   if (shadowed === undefined) {
     shadowed = false;
-    if (proto !== null && key in proto && !(key in Object.prototype)) {
+    if (key in proto && !(key in Object.prototype)) {
       let link = proto;
       while (!Object.hasOwn(link, key)) link = Object.getPrototypeOf(link) as object;
       shadowed = typeof Object.getOwnPropertyDescriptor(link, key)!.value === "function";
     }
-    memo?.keys.set(key, shadowed);
+    memo.keys.set(key, shadowed);
   }
-  if (shadowed && !Object.hasOwn(this, key)) {
-    if (record._attributes?.isKey?.(key)) {
-      const { owner } = rbModInstanceMethod(this.constructor as never, key);
-      const ancestors = rbModAncestors(this.constructor as never);
-      const generated = ancestors
-        .filter((klass) => Object.hasOwn(klass, "_generatedAttributeMethods"))
-        .map(
-          (klass) => (klass as { _generatedAttributeMethods: object })._generatedAttributeMethods,
-        )
-        .find((mod) => isPlainObject(mod) && Object.hasOwn(mod, `${key}=`));
-      if (generated && ancestors.indexOf(generated) < ancestors.indexOf(owner)) {
-        return record.attribute!(key);
-      }
+  if (shadowed && !Object.hasOwn(this, key) && record._attributes?.isKey?.(key)) {
+    const { owner } = rbModInstanceMethod(this.constructor as never, key);
+    const ancestors = rbModAncestors(this.constructor as never);
+    const generated = ancestors
+      .filter((klass) => Object.hasOwn(klass, "_generatedAttributeMethods"))
+      .map((klass) => (klass as { _generatedAttributeMethods: object })._generatedAttributeMethods)
+      .find((mod) => isPlainObject(mod) && Object.hasOwn(mod, `${key}=`));
+    if (generated && ancestors.indexOf(generated) < ancestors.indexOf(owner)) {
+      return record.attribute!(key);
     }
   }
   return rbFSend(this, key);
@@ -249,7 +222,7 @@ async function preloadIncludes(
       );
   for (const [name, opts] of entries) {
     const records = await resolveIncludeAsync(record, name);
-    if (opts.include == null || (opts.include as unknown) === false) continue;
+    if (opts?.include == null || (opts.include as unknown) === false) continue;
     const children = isSerializableCollection(records)
       ? (rbCheckArrayType(records) ?? [])
       : records != null && typeof records === "object"
