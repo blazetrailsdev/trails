@@ -1201,7 +1201,7 @@ function inferTypeParameters(
 
 function scopeLine(info: ClassInfo, name: string, params: readonly string[]): RenderedLine {
   const memberName = renderDeclaredMemberName(name);
-  const klass = `<__Model extends ${AR_BASE}>(${["this: { prototype: __Model }", ...params].join(", ")}): ${AR_IMPORT}.Relation<__Model>`;
+  const klass = `<__Class extends { prototype: ${AR_BASE} }>(${["this: __Class", ...params].join(", ")}): ${AR_IMPORT}.Relation<__Class["prototype"]>`;
   const relation = `<__Record extends __Model, __Model extends ${info.name}>(${["this: { _take?: __Record | null; model: new (...args: any[]) => __Model }", ...params].join(", ")})`;
   return {
     ...line(`declare static ${memberName}: { ${klass}; ${klass} };`, name, true),

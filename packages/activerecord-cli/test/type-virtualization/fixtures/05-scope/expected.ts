@@ -1,6 +1,6 @@
 export class Post extends Base {
-  declare static published: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }): import("@blazetrails/activerecord").Relation<__Model> };
-  declare static recent: { <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, limit: number): import("@blazetrails/activerecord").Relation<__Model>; <__Model extends import("@blazetrails/activerecord").Base>(this: { prototype: __Model }, limit: number): import("@blazetrails/activerecord").Relation<__Model> };
+  declare static published: { <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]>; <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class): import("@blazetrails/activerecord").Relation<__Class["prototype"]> };
+  declare static recent: { <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class, limit: number): import("@blazetrails/activerecord").Relation<__Class["prototype"]>; <__Class extends { prototype: import("@blazetrails/activerecord").Base }>(this: __Class, limit: number): import("@blazetrails/activerecord").Relation<__Class["prototype"]> };
   declare protected _isAPost: void;
 
   static {

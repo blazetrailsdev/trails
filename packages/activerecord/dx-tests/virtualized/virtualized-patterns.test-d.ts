@@ -491,6 +491,7 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
   it("an inherited enum scope and its negation answer the subclass's relation", () => {
     expectTypeOf(Firm.suspended()).toEqualTypeOf<Relation<Firm>>();
     expectTypeOf(Firm.notSuspended()).toEqualTypeOf<Relation<Firm>>();
+    void [Firm, SpecialCo].map((klass) => [klass.newest(), klass.suspended()]);
     expectTypeOf(Firm.all().suspended()).toEqualTypeOf<Relation<Firm>>();
   });
 
