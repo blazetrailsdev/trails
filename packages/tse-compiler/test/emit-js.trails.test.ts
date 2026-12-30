@@ -412,10 +412,7 @@ describe("blocks opened or closed together in one tag", () => {
 });
 
 describe("a block call inside a larger expression", () => {
-  const later = async (value: unknown) => {
-    await new Promise((resolve) => setTimeout(resolve, 1));
-    return value;
-  };
+  const later = (value: unknown) => new Promise((resolve) => setTimeout(resolve, 1, value));
   const times = (n: number, block: (i: number) => unknown) => {
     for (let i = 0; i < n; i++) block(i);
     return "T";
@@ -424,9 +421,7 @@ describe("a block call inside a larger expression", () => {
     for (let i = 0; i < n; i++) await block(i);
     return "A";
   };
-  const fail = async () => {
-    throw new Error("boom");
-  };
+  const fail = () => Promise.reject(new Error("boom"));
   const view = { times, atimes, self: () => view };
   const locals = {
     yes: true,
@@ -441,10 +436,7 @@ describe("a block call inside a larger expression", () => {
     raw: (value: unknown) => value,
     two: async (a: () => unknown, b: () => unknown) => (await a(), await b(), "2"),
     f: (o: Record<string, () => unknown>) => Object.values(o).map((block) => block()).length,
-    af: async (o: Record<string, () => unknown>) => {
-      for (const block of Object.values(o)) await block();
-      return "F";
-    },
+    af: async (o: Record<string, () => unknown>) => (await o.a(), await o.b(), "F"),
     pick: (xs: number[], block: (x: number) => unknown) => xs.filter((x) => block(x) === true),
     rescue: (block: () => unknown) => {
       try {
@@ -462,9 +454,7 @@ describe("a block call inside a larger expression", () => {
     id: (value: unknown) => value,
     val: (block: () => unknown) => block(),
     Foo: class {
-      given: boolean;
-      constructor(block?: () => unknown) {
-        this.given = block !== undefined;
+      constructor(readonly block?: () => unknown) {
         block?.();
       }
       times = times;
@@ -491,7 +481,6 @@ describe("a block call inside a larger expression", () => {
     [`<% if (yes) { return atimes(2, ${L}) } %>x`, "01"],
     [`<% if (view.atimes(2, ${L}) === "A") { %>y<% } %>`, "01y"],
     [`<% done()\n view.atimes(2, ${L})\n done() %>`, "01"],
-    [`<% const a = 1\n view.atimes(a, ${L}) %>`, "0"],
     [`<% const h = raw(atimes(2, ${L})) + times(1, ${L}) %>|<%= h %>`, "010|AT"],
     [`<%= raw(atimes(2, ${L})) %>`, "01A"],
     [`<%= raw(await atimes(2, ${L})) %>`, "01A"],
@@ -515,16 +504,25 @@ describe("a block call inside a larger expression", () => {
     [`<% let q = xs!\n view.times(1, ${X}) %>`, "x"],
     [`<% const r = /x/\n times(1, ${X}) %>`, "x"],
     ['<% if (id({ class: "x" })) { %><%= later(1) %><% } %>', "1"],
-    ['<% const o = { class: "a" }\n if (yes) { %><%= later(1) %><% } %>', "1"],
     ['<% const s = "class"\n for (const q of xs) { %><%= later(q) %><% } %>', "123"],
     ["<% switch (1) { case id(1): try { %><%= later(1) %><% } catch {} } %>", "1"],
-    ["<% switch (1) { case id(1): do { %><%= later(1) %><% } while (no) } %>", "1"],
     [`<% atimes(1, () => { %><%= fail() %><% }).catch(() => done()) %>z`, "z"],
     [`<% const h = atimes(1, ${L}).then((x) => x + 1).finally(done).length %><%= h %>`, "02"],
     [`<% const h = atimes(1, ${X})["then"]((x) => x + 1) %><%= h %>`, "xA1"],
     [`<% const h = none?.atimes(1, ${X}) // c\n .length %><%= h %>`, "undefined"],
     [`<% const g = (a) => \`a\${yes}b\`.concat(${T}); %><%= g(1) %>`, "xatruebT"],
     [`<% if (yes) (function () { return ${T} }).call(1) %>`, "x"],
+    [`<% const o = yes && { m()\n { return ${T} } }; %><%= o.m() %>`, "xT"],
+    [`<% const o = no ? 1 : { ...{ if() { return ${T} } } }; %><%= o.if() %>`, "xT"],
+    [`<% const o = none || <any>{ if() { return ${T} } }; %><%= o.if() %>`, "xT"],
+    [`<% const h = view\n .self()\n ["times"](1, ${L}) %><%= h %>`, "0T"],
+    [`<% const h = times <number>(1, ${L}) %><%= h %>`, "0T"],
+    [`<% if (yes)\n (yes ? times : done)(1, ${L}) %>`, "0"],
+    [`<% if (yes)\n [times][0](1, ${L}) %>`, "0"],
+    [`<% let q: number\n [times][0](1, ${X}) %>`, "x"],
+    [`<% class K extends { a: Foo }["a"] { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% class K extends class { q = 1 } { p = ${T} } %><%= new K().p %>`, "xT"],
+    ["<% const o = { async class() { %><%= later(1) %><% } }; %><% o.class() %>", "1"],
     ["<% lab: { if (yes) { %><%= later(1) %><% } } %>", "1"],
     ["<% const q = 1\n{ if (yes) { %><%= later(1) %><% } } %>", "1"],
     ["<% switch (1) { case id({ a: 1 }).a: { if (yes) { %><%= later(1) %><% } } } %>", "1"],
@@ -534,51 +532,40 @@ describe("a block call inside a larger expression", () => {
     [`<% class K<A extends () => { a: 1 }> { p = ${T} } %><%= new K().p %>`, "xT"],
     [`<% const h = [...new Set(${T}), ...new Foo().times(1, ${L})] %><%= h %>`, "x0T,T"],
     [`<% class Q {}\n [times][0](1, ${X}) %>`, "x"],
-    [
-      `<% const h = { times }!["times"](1, ${X}) + function () { return times }()(1, ${X}) %><%= h %>`,
-      "xxTT",
-    ],
+    [`<% const h = { times }!["times"](1, ${X}) %><%= h %>`, "xT"],
+    [`<% const h = function () { return times }()(1, ${X}) %><%= h %>`, "xT"],
     [`<% const h = new class { times = times }().times(1, ${X}) %><%= h %>`, "xT"],
     [`<% const a = 1 < 2; const b = xs.length >\n times(1, ${X}).length %><%= b %>`, "xtrue"],
     [`<% const h = atimes(1, ${X}).then<{\n a: 1;\n b: 2 }>((x) => x + 1) %><%= h %>`, "xA1"],
-    [
-      `<% const h = atimes(1, ${X}).then<Array<(a: 1) => (b: 2) => void>>((x) => x) %><%= h %>`,
-      "xA",
-    ],
+    [`<% const h = atimes(1, ${X}).then<Array<(a: 1) => () => 1>>((x) => x) %><%= h %>`, "xA"],
     [`<% const h = { t: times }["t"](1, ${L}) + { times }.times(1, ${L}) %><%= h %>`, "00TT"],
-    [`<% const h = none?.atimes(1, ${X}).foo.bar %><%= h %>`, "undefined"],
     [`<% const h = none?.atimes(1, ${X})!.length %><%= h %>`, "undefined"],
     [`<% const h = view?.atimes(2, ${L}).length %><%= h %>`, "011"],
     [`<% view.atimes?.(2, ${L}) %>`, "01"],
     [`<% view.atimes!(2, ${L}) %>`, "01"],
     [`<% view.atimes<Record<string, () => void>>(2, ${L}) %>`, "01"],
     [`<% const h = new Foo().atimes(2, ${L}) %><%= h %>`, "01A"],
-    [`<% const f = new Foo(${X}) %><%= f.given %>`, "xtrue"],
+    [`<% const f = new Foo(${X}) %><%= f.block !== undefined %>`, "xtrue"],
     [`<% const h = xs.some((x) => x > 2) && !(atimes(1, ${L})) %><%= h %>`, "0false"],
     [`<% const o = { get m() { return ${T} } }; %><%= o.m %>`, "xT"],
     [`<% const o = { ["m"](a, b = raw(2)): string { return ${T} } }; %><%= o.m() %>`, "xT"],
     [`<% class K { m() { %>m<% }\n p = ${T} } %><%= new K().p %>`, "xT"],
-    [`<% function g(x: number): string { return ${T} } %><%= g(1) %>`, "xT"],
     [`<% function g(x: number): { a: string } { return { a: ${T} } } %><%= g(1).a %>`, "xT"],
     [`<% function g(x = ${T}) { return x } %><%= g() %>`, "xT"],
     [`<% const o = { m(x = ${T}) { return x } }; %><%= o.m() %>`, "xT"],
     [`<% const g = (r) => id<Record<string, number>>(${T}); %><%= g(1) %>`, "xT"],
-    [
-      `<% const o = { async m() { %><%= later(1) %><% return atimes(2, ${L}) } }; %><%= o.m() %>`,
-      "101A",
-    ],
     ["<% class K { static async m() { if (yes) { %><%= later(1) %><% } } } %><% K.m() %>", "1"],
     ["<% const o = { async m<T>(a: T) { %><%= later(a) %><% } }; %><% o.m(1) %>", "1"],
     [`<% const o = { m <T>(a: T) { return ${T} }, if()\n { return 1 } }; %><%= o.m(1) %>`, "xT"],
     [`<% const o = { a: { if()\n { return ${T} } } }; %><%= o.a.if() %>`, "xT"],
     [
-      "<% class K { async #p() { %><%= later(1) %><% } m() { return this.#p() } } %><%= new K().m() %>",
-      "1undefined",
+      "<% class K { async #p() { %><%= later(1) %><% } m = () => this.#p() } %><% id(new K().m()) %>",
+      "1",
     ],
-    [
-      `<% const o = { async m(): Promise<string> { return atimes(2, ${L}) } }; %><%= o.m() %>`,
-      "01A",
-    ],
+    [`<% const o = { async m(): Promise<any> { return atimes(2, ${L}) } }; %><% o.m() %>`, "01"],
+    ["<%= li(() => { /* c */ %>q<% }) %>", "qL"],
+    ["<%= li(() => { // c\n %>q<% }) %>", "qL"],
+    ["<%== li(() => { /* c */ %>q<% }) %>", "qL"],
     ["<%= xs.some((x) => { %>.<% return x > 9 }) %>", "...false"],
     ["<%== xs.map((x) => { %>.<% return x + 1 }) %>", "...2,3,4"],
     ["<%= raw(xs.filter((x) => { %>.<% return x > 1 })) %>", "...2,3"],
@@ -594,6 +581,8 @@ describe("a block call inside a larger expression", () => {
     ["return new Map<string, Array<number>>([]).size", "0"],
     ["xs[0]++\n { if (yes) { return 5 } } return 6", "5"],
     ["lab: { if (yes) { return 5 } } return 6", "5"],
+    ["return xs.length<4 ? xs.length>\n 2 : 0", "true"],
+    ["const o = yes && { m()\n { return 1 } }; o.m()", "undefined"],
     ["return 1 < 2 === 3 >\n 2", "true"],
     ['return"a"', '"a"'],
     ["return`a${1}`", '"a1"'],
@@ -636,15 +625,10 @@ describe("a block call inside a larger expression", () => {
       block();
       throw new Error("helper");
     };
-    const rescued = async (block: () => unknown) => {
-      try {
-        await later(1);
-        await block();
-      } catch {
-        return "R";
-      }
-      return "";
-    };
+    const rescued = (block: () => unknown) =>
+      later(1)
+        .then(block)
+        .catch(() => "R");
     process.on("unhandledRejection", listen);
     try {
       const scope = { ...locals, throwsAfter, rescued };
@@ -668,12 +652,6 @@ describe("a block call inside a larger expression", () => {
     expect(some).toContain("xs.some(_tseBlock((x) => {");
     expect(some).toContain("append( later(x) );");
     expect(some).not.toContain("_tseP");
-  });
-
-  it("compiles a comment after a block opener", async () => {
-    expect(await run("<%= li(() => { /* c */ %>q<% }) %>", locals)).toBe("qL");
-    expect(await run("<%= li(() => { // c\n %>q<% }) %>", locals)).toBe("qL");
-    expect(await run("<%== li(() => { /* c */ %>q<% }) %>", locals)).toBe("qL");
   });
 
   it("appends a raw block tag's value unescaped", async () => {

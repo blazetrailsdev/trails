@@ -163,7 +163,7 @@ object argument (`f({ a: () => { %>`). The template awaits each such call, so
 the call, what follows the call is read with `?.` too, so a helper that itself
 answers `null` gives `undefined` there and not a `TypeError`.
 
-Two blocks in a `<% %>` tag stay synchronous, and a promise written in one
+These blocks in a `<% %>` tag stay synchronous, and a promise written in one
 renders as `[object Promise]`:
 
 - the block of a method that reads its answer at once (`xs.some`, `map`,
@@ -172,4 +172,10 @@ renders as `[object Promise]`:
   still gives its answer, and one that does gives a promise of it;
 - a block inside a synchronous function, method, accessor, class field or
   parameter default (`(x) => times(1, () => { %>`), which has nowhere to await;
-  and in an `async` arrow or `async function`, which writes its own `await`.
+  and in an `async` arrow or `async function`, which writes its own `await`;
+- the block of a call on a function or class written in place
+  (`function () { … }()(1, () => { %>`, `new class { … }().times(1, () => { %>`),
+  and of a call whose line starts with `(`, `[` or a template literal where the
+  line before is a declaration or a type with no `;` (`let q: number`): the
+  compiler leaves these calls as written. Assign the receiver to a `const`, or
+  end the line with `;`.

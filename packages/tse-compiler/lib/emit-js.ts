@@ -435,10 +435,7 @@ function maskedCode(value: string, mask: boolean[], comments: boolean[]): string
 
 function statementEnds(value: string, mask: boolean[], comments: boolean[]): number[] {
   const ends: number[] = [];
-  const text = value
-    .split("")
-    .map((ch, i) => (comments[i] ? " " : ch))
-    .join("");
+  const text = withoutComments(value);
   const code = maskedCode(value, mask, comments);
   let depth = 0;
   for (let i = 0; i < value.length; i++) {
@@ -626,22 +623,28 @@ function enclosing(code: string, opened: Map<number, number>): number {
   return at;
 }
 
-function isMembers(code: string, opened: Map<number, number>, brace: number): boolean {
-  if (code[brace] !== "{") return false;
+function isObject(code: string, opened: Map<number, number>, brace: number): boolean {
   const head = code.slice(0, brace);
-  if (OPERAND_NEXT_RE.test(head) || isClassBody(code, brace)) return true;
-  return /[\w$§\]]\s*:\s*$/.test(head) && isMembers(code, opened, enclosing(head, opened));
+  if (code[brace] !== "{" || isOperandNext(head, opened)) return code[brace] === "{";
+  return /[\w$§\]]\s*:\s*$/.test(head) && isObject(code, opened, enclosing(head, opened));
 }
 
 const CONTROL_RE = /(?<![\w$.])(?:if|for|for\s+await|while|switch|catch|with)\s*$/;
 
-function typeArgumentsStart(text: string, close: number, word = /[\w$]$/): number | null {
+const DECLARED_TYPES = [/[\w$*§\]]\s*$/, /^;/] as const;
+
+function typeArgumentsStart(
+  text: string,
+  close: number,
+  word: RegExp = /[\w$]\s*$/,
+  stop: RegExp = /^(?:;|&&|\|\||=(?!>)|\?)/,
+): number | null {
   let depth = 0;
   let nested = 0;
   for (let i = close; i >= 0; i--) {
     if (/[)\]}]/.test(text[i])) nested++;
     if (/[([{]/.test(text[i]) && nested-- === 0) return null;
-    if (nested === 0 && (text[i] === ";" || /^(?:&&|\|\||==)/.test(text.slice(i)))) return null;
+    if (nested === 0 && stop.test(text.slice(i, i + 2))) return null;
     if (text[i] === ">" && text[i - 1] !== "=") depth++;
     if (text[i] !== "<" || --depth > 0) continue;
     return nested === 0 && word.test(text.slice(0, i)) ? i : null;
@@ -649,20 +652,46 @@ function typeArgumentsStart(text: string, close: number, word = /[\w$]$/): numbe
   return null;
 }
 
-const OPERAND_NEXT_RE = /(?:[=(,[?]|(?<![\w$.])return)\s*$/;
+const OPERAND_KEYWORD_RE =
+  /(?<![\w$.])(?:return|typeof|instanceof|in|of|delete|void|throw|case|yield|await|extends)$/;
 
-function isClassBody(code: string, brace: number): boolean {
-  for (const { index } of code.slice(0, brace).matchAll(/(?<![\w$.])class(?![\w$]|\s*[:,=])/g)) {
-    let depth = 0;
-    let at = index;
-    for (; at < brace && depth >= 0; at++) {
-      if (/[(<[]/.test(code[at]) || (depth > 0 && code[at] === "{")) depth++;
-      else if (/[)\]}]/.test(code[at]) || (code[at] === ">" && code[at - 1] !== "=")) depth--;
-      else if (/[;{]/.test(code[at]) && depth === 0) break;
+function isOperandNext(code: string, opened: Map<number, number>): boolean {
+  const head = code.trimEnd();
+  if (head.endsWith(":")) {
+    let colons = 0;
+    for (let at = head.length - 2; at >= 0 && !/[;([{]/.test(head[at]); at--) {
+      at = opened.get(at) ?? at;
+      if (head[at] === ":") colons++;
+      if (head[at] !== "?" || /[.?:]/.test(head[at + 1]) || head[at - 1] === "?") continue;
+      if (colons-- === 0) return true;
     }
-    if (at === brace && depth === 0) return true;
+    return false;
   }
-  return false;
+  if (head.endsWith(">") && !head.endsWith("=>")) {
+    const cast = typeArgumentsStart(head, head.length - 1, /$/, /^(?:;|&&|\|\|)/);
+    return cast === null || isOperandNext(head.slice(0, cast), opened);
+  }
+  return /[^>{]$/.test(head) && (CONTINUES_AFTER_RE.test(head) || OPERAND_KEYWORD_RE.test(head));
+}
+
+function classStart(code: string, opened: Map<number, number>, brace: number): number | null {
+  let depth = 0;
+  for (let at = brace - 1; at >= 0; at--) {
+    const open = opened.get(at);
+    if (code[at] === "}" && depth === 0 && !isOperandNext(code.slice(0, open), opened)) {
+      const inner = open === undefined ? null : classStart(code, opened, open);
+      if (inner === null || !/(?<![\w$.])extends\s*$/.test(code.slice(0, inner))) return null;
+      at = inner;
+      continue;
+    }
+    if (open !== undefined) at = open;
+    else if (/[([{]/.test(code[at]) || (depth === 0 && /[;=]/.test(code[at]))) return null;
+    else if (code[at] === ">" && code[at - 1] !== "=") depth++;
+    else if (code[at] === "<" && --depth < 0) return null;
+    const isClass = depth === 0 && /^class(?![\w$]|\s*[:,=(])/.test(code.slice(at, brace));
+    if (isClass && !/[\w$.]/.test(code[at - 1] ?? "")) return at;
+  }
+  return null;
 }
 
 function opensFunction(
@@ -671,7 +700,7 @@ function opensFunction(
   brace: number,
 ): "sync" | "async" | null {
   const head = code.slice(0, brace).trimEnd();
-  if (head.endsWith("=>") || isClassBody(code, brace)) return "sync";
+  if (head.endsWith("=>") || classStart(code, opened, brace) !== null) return "sync";
   let close = head.length - 1;
   if (head[close] !== ")") {
     for (; close >= 0 && !/[;=?]/.test(head[close]); close--) {
@@ -685,10 +714,13 @@ function opensFunction(
   }
   let name = head.slice(0, opened.get(close) ?? 0).trimEnd();
   if (name.endsWith(">"))
-    name = name.slice(0, typeArgumentsStart(name, name.length - 1, /[\w$*§\]]\s*$/) ?? 0).trimEnd();
+    name = name
+      .slice(0, typeArgumentsStart(name, name.length - 1, ...DECLARED_TYPES) ?? 0)
+      .trimEnd();
   if (/(?<![\w$.])function\s*\*?\s*[\w$]*$/.test(name)) return "sync";
   if (!/[\w$\]§]$/.test(name)) return null;
-  const isMember = isMembers(code, opened, enclosing(name, opened));
+  const outer = enclosing(name, opened);
+  const isMember = isObject(code, opened, outer) || classStart(code, opened, outer) !== null;
   const isStatement = CONTROL_RE.test(name) || /(?<![\w$.])case\s[^;:{}]*$/.test(name);
   if (!isMember && (isStatement || code.slice(head.length, brace).includes("\n"))) return null;
   return /(?<![\w$.])async\s*\*?\s*(?:#?[\w$]+|§+|\[[^\]]*\])$/.test(name) ? "async" : "sync";
@@ -734,6 +766,9 @@ const NOT_CALLEE_RE =
 const ANSWER_READER_RE =
   /\.\s*(?:map|flatMap|filter|some|every|find|findIndex|findLast|findLastIndex|reduce|reduceRight|sort|toSorted|from|replace|replaceAll)\s*(?:<[^()]*>\s*)?(?:\?\.|!)?\s*$/;
 
+const ENDS_AT_LINE_RE =
+  /(?<![\w$.])(?:(?:let|var)\s(?:[^\n;]*,)?[^\n;=()]*|const\s[^\n;=()]*:[^\n;=()]*|(?:as|satisfies)\s[^\n;()]*|type\s[^\n;]*|(?:break|continue)[^\n;]*)$/;
+
 interface Callee {
   start: number;
   optional: boolean;
@@ -763,17 +798,19 @@ function callee(text: string, opened: Map<number, number>, paren: number): Calle
     if (group !== undefined) {
       const [isCall, isIndex] = [head.endsWith(")"), head.endsWith("]")];
       const before = text.slice(0, group).trimEnd();
-      const takesTypes = before.endsWith(">") && typeArgumentsStart(before, before.length - 1);
-      const follows = /(?:[\w$)\]§]!?|\?\.)$/.test(before) || typeof takesTypes === "number";
+      const types = before.endsWith(">") && typeArgumentsStart(before, before.length - 1) !== null;
+      const follows = /(?:[\w$)\]§]!?|\?\.)$/.test(before) || types;
       const brace = opened.get(before.replace(/!$/, "").length - 1);
       const isBroken = text.slice(before.length, group).includes("\n");
-      const indexes =
-        isIndex && brace !== undefined && !isBroken && OPERAND_NEXT_RE.test(text.slice(0, brace));
-      if (/\}!?$/.test(before) ? !isBroken && !indexes : isBroken && follows) return null;
+      const isEnded =
+        isBroken && (types || ENDS_AT_LINE_RE.test(text.slice(0, brace ?? before.length)));
+      const indexes = isIndex && brace !== undefined && !isEnded && isObject(text, opened, brace);
+      if (/\}!?$/.test(before) && !isBroken && !indexes) return null;
       head = text.slice(0, group);
       if (isCall && CONTROL_RE.test(before)) return null;
       const isHeader = CONTROL_RE.test(before.slice(0, opened.get(before.length - 1) ?? 0));
       if ((follows || indexes) && !isHeader && !NOT_CALLEE_RE.test(before)) {
+        if (isEnded) return null;
         head = before;
         constructed ||= isCall;
         continue;
