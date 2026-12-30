@@ -19,8 +19,6 @@ export class Admin extends Base {
   declare static sendResetPasswordInstructions: Devise.Models.Recoverable.ClassMethods["sendResetPasswordInstructions"];
   declare static resetPasswordByToken: Devise.Models.Recoverable.ClassMethods["resetPasswordByToken"];
   declare static withResetPasswordToken: Devise.Models.Recoverable.ClassMethods["withResetPasswordToken"];
-  declare static serializeIntoCookie: Devise.Models.Rememberable.ClassMethods["serializeIntoCookie"];
-  declare static serializeFromCookie: Devise.Models.Rememberable.ClassMethods["serializeFromCookie"];
   static {
     include(this, Shim);
     include(this, SharedAdmin);
