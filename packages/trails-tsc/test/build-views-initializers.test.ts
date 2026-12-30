@@ -57,6 +57,7 @@ function application(cwd: string, initialized: boolean, helperNames: string[] = 
 describe("buildViews initializers", () => {
   afterEach(() => {
     delete seats.Trails;
+    delete seats.Devise;
     delete global.TrailsTscBase;
     delete global.TrailsTscAudit;
   });
@@ -157,6 +158,92 @@ describe("buildViews initializers", () => {
       .map((d) => `${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`);
     expect(codes).toHaveLength(1);
     expect(codes[0]).toMatch(/^2339 Property 'reportsPath' does not exist/);
+  });
+
+  it("types the helpers each Devise mapping defines, with the mapping's model", async () => {
+    const cwd = scratchApp();
+    const write = (rel: string, body: string) => {
+      fs.mkdirSync(path.dirname(path.join(cwd, rel)), { recursive: true });
+      fs.writeFileSync(path.join(cwd, rel), body);
+    };
+    write(
+      "node_modules/@blazetrails/actionview/package.json",
+      '{ "name": "@blazetrails/actionview", "types": "index.d.ts" }',
+    );
+    write(
+      "node_modules/@blazetrails/actionview/index.d.ts",
+      "export interface TemplateRegistry {}\nexport type TemplateLocals<T> = T;\nexport type DeriveLocalName<P> = string;\nexport type RenderOptions<P, A> = { partial: P; locals?: object };\nexport declare class Base { render(...args: unknown[]): string; }\nexport declare const TopLevel: {};\nexport interface ConstantTable {}\nexport interface ViewAssigns {}\nexport type ControllerDelegate = never;",
+    );
+    write(
+      "node_modules/@blazetrails/actionpack/package.json",
+      '{ "name": "@blazetrails/actionpack", "types": "index.d.ts" }',
+    );
+    write(
+      "node_modules/@blazetrails/actionpack/index.d.ts",
+      "export declare namespace ActionController { class Base {} class API {} }",
+    );
+    write("app/models/blog/two-factor-user.ts", "export class TwoFactorUser { handle = 'ada'; }\n");
+    const uses = `const user = await this.currentTwoFactorUser();
+      const handle: string | undefined = user?.handle;
+      const signedIn: boolean = await this.isTwoFactorUserSignedIn();
+      const session: Record<string, unknown> | null = await this.twoFactorUserSession();
+      const gem: unknown = await this.currentGemUser();
+      user.handle;`;
+    write(
+      "app/views/audits/show.html.tse",
+      `<% ${uses} %><%= this.authenticateTwoFactorUserBang() %>`,
+    );
+    write(
+      "app/controllers/plans-controller.ts",
+      `import { ActionController } from "@blazetrails/actionpack";
+      export class PlansController extends ActionController.Base {
+        async show() { await this.authenticateTwoFactorUserBang({ force: true }); ${uses} }
+      }`,
+    );
+    write(
+      "app/mailers/plan-mailer.ts",
+      'import { Base } from "@blazetrails/actionmailer";\nexport class PlanMailer extends Base {}\n',
+    );
+    write("app/views/plan-mailer/notice.html.tse", "notice");
+    global.TrailsTscBase = class {};
+    const { app } = application(cwd, true);
+    const files = { [path.join(cwd, "app/models/blog/two-factor-user.ts")]: "Blog::TwoFactorUser" };
+    seats.Trails = {
+      application: { ...app, autoloaders: { main: { allExpectedCpaths: async () => files } } },
+    };
+    seats.Devise = {
+      mappings: {
+        two_factor_user: { name: "two_factor_user", className: "::Blog::TwoFactorUser" },
+        gem_user: { name: "gem_user", className: "GemUser" },
+      },
+    };
+
+    await buildViews({ cwd });
+
+    const shim = (rel: string) => path.join(cwd, `.trails/views/${rel}.html.tse.ts`);
+    expect(fs.readFileSync(shim("plan-mailer/notice"), "utf8")).not.toContain("TwoFactorUser");
+    const controller = path.join(cwd, "app/controllers/plans-controller.ts");
+    const program = ts.createProgram(
+      [shim("audits/show"), controller, path.join(cwd, ".trails/routes-augmentation.d.ts")],
+      {
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
+        types: [],
+        moduleResolution: ts.ModuleResolutionKind.Bundler,
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ESNext,
+      },
+    );
+    const errors = (file: string) =>
+      ts
+        .getPreEmitDiagnostics(program, program.getSourceFile(file))
+        .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+    expect(errors(controller)).toEqual(["'user' is possibly 'null'."]);
+    expect(errors(shim("audits/show"))).toEqual([
+      "'user' is possibly 'null'.",
+      expect.stringMatching(/^Property 'authenticateTwoFactorUserBang' does not exist/),
+    ]);
   });
 
   it("scopes an isolated engine's route helpers to its namespace and the mounted proxy", async () => {

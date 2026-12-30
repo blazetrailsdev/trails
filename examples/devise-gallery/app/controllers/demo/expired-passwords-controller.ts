@@ -9,7 +9,7 @@ export class ExpiredPasswordsController extends ApplicationController {
   /** devise-security notes an expired password in the session at sign-in, so this does too. */
   async create(): Promise<void> {
     await (await this.currentAdmin())!.expirePasswordBang();
-    const session = await this.adminSession();
+    const session = (await this.adminSession())!;
     session.password_expired = true;
     await this.redirectTo(this.adminRootPath());
   }
