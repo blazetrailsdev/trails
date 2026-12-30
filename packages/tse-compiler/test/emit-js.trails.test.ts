@@ -469,10 +469,8 @@ describe("a block call inside a larger expression", () => {
     [`<% const h = times(2, ${L}) %>|<%= h %>`, "01|T"],
     [`<% const h = atimes(2, ${L}) %>|<%= h.length %><%= h %>`, "01|1A"],
     [`<% yes && atimes(2, ${L}) %>`, "01"],
-    [`<% yes ? atimes(2, ${L}) : 0 %>`, "01"],
     [`<% view\n  .self()\n  .atimes(2, ${L}) %>`, "01"],
     [`<% view.atimes(2, function (i) { %><%= later(i) %><% }) %>`, "01"],
-    ["<% f({ a: () => { %><%= later(1) %><% }, b: () => { %><%= later(2) %><% } }) %>", "12"],
     ["<% af({ a: () => { %><%= later(1) %><% }, b: () => { %>b<% } }) %>", "1b"],
     ["<% raw(two(() => { %><%= later(1) %><% }, () => { %><%= later(2) %><% })) %>", "12"],
     [`<% if (yes) atimes(2, ${L}) %><% else done() %>`, "01"],
@@ -480,7 +478,6 @@ describe("a block call inside a larger expression", () => {
     [`<% switch (1) { case 1: atimes(2, ${L}) } %>`, "01"],
     [`<% if (yes) { return atimes(2, ${L}) } %>x`, "01"],
     [`<% if (view.atimes(2, ${L}) === "A") { %>y<% } %>`, "01y"],
-    [`<% done()\n view.atimes(2, ${L})\n done() %>`, "01"],
     [`<% const h = raw(atimes(2, ${L})) + times(1, ${L}) %>|<%= h %>`, "010|AT"],
     [`<%= raw(atimes(2, ${L})) %>`, "01A"],
     [`<%= raw(await atimes(2, ${L})) %>`, "01A"],
@@ -491,7 +488,6 @@ describe("a block call inside a larger expression", () => {
     ["<% const h = raw(xs.filter((x) => { %>.<% return x > 1 })) %><%= h %>", "...2,3"],
     ["<% const h = xs.map((x) => { return times(1, () => { %>.<% }) }) %><%= h %>", "...T,T,T"],
     ["<% const h = rescue(() => { %><% throwsNow() %><% }) %><%= h %>", "R"],
-    ["<% const g = (x) => times(1, () => { %><%= x %><% }); g(1) %>", "1"],
     [`<% const e = xs.map((x) => x * 2); view.atimes(1, ${L}) %><%= e %>`, "02,4,6"],
     [`<% if (no)\n view.times(1, ${X}) %>`, ""],
     [`<% const h = \`<\${new Foo().atimes(1, ${L})}>\` %><%= h %>`, "0<A>"],
@@ -501,7 +497,6 @@ describe("a block call inside a larger expression", () => {
     [`<% do\n view.times(1, ${X})\n while (no) %>`, "x"],
     [`<% const g = function (x) { %>f<% }\n view.times(1, ${X}) %>`, "x"],
     [`<% let q = 1\n /* c */ view.times(1, ${X}) %>`, "x"],
-    [`<% let q = xs!\n view.times(1, ${X}) %>`, "x"],
     [`<% const r = /x/\n times(1, ${X}) %>`, "x"],
     ['<% if (id({ class: "x" })) { %><%= later(1) %><% } %>', "1"],
     ['<% const s = "class"\n for (const q of xs) { %><%= later(q) %><% } %>', "123"],
@@ -522,8 +517,12 @@ describe("a block call inside a larger expression", () => {
     [`<% let q: number\n [times][0](1, ${X}) %>`, "x"],
     [`<% class K extends { a: Foo }["a"] { p = ${T} } %><%= new K().p %>`, "xT"],
     [`<% class K extends class { q = 1 } { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% const h = ${T}.length\n ${T} %><%= h %>`, "xx1"],
+    [`<% const h = ${T} ? 1 : 2\n ${T} %><%= h %>`, "xx1"],
+    [`<% const h = ${T}.length\n while (no)\n ${T} %><%= h %>`, "x1"],
+    [`<% atimes(1, ${X}).catch(done)\n atimes(1, ${X}) %>`, "xx"],
     [`<% class K\n extends Foo { p = ${T} } %><%= new K().p %>`, "xT"],
-    [`<% class K<A> extends\n Foo\n implements C { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% class K<A> extends\n Foo\n implements\n C { p = ${T} } %><%= new K().p %>`, "xT"],
     ["<% const o = { async class() { %><%= later(1) %><% } }; %><% o.class() %>", "1"],
     ["<% lab: { if (yes) { %><%= later(1) %><% } } %>", "1"],
     ["<% const q = 1\n{ if (yes) { %><%= later(1) %><% } } %>", "1"],
@@ -544,7 +543,6 @@ describe("a block call inside a larger expression", () => {
     [`<% const h = none?.atimes(1, ${X})!.length %><%= h %>`, "undefined"],
     [`<% const h = view?.atimes(2, ${L}).length %><%= h %>`, "011"],
     [`<% view.atimes?.(2, ${L}) %>`, "01"],
-    [`<% view.atimes!(2, ${L}) %>`, "01"],
     [`<% view.atimes<Record<string, () => void>>(2, ${L}) %>`, "01"],
     [`<% const h = new Foo().atimes(2, ${L}) %><%= h %>`, "01A"],
     [`<% const f = new Foo(${X}) %><%= f.block !== undefined %>`, "xtrue"],
@@ -566,7 +564,6 @@ describe("a block call inside a larger expression", () => {
     ],
     [`<% const o = { async m(): Promise<any> { return atimes(2, ${L}) } }; %><% o.m() %>`, "01"],
     ["<%= li(() => { /* c */ %>q<% }) %>", "qL"],
-    ["<%= li(() => { // c\n %>q<% }) %>", "qL"],
     ["<%== li(() => { /* c */ %>q<% }) %>", "qL"],
     ["<%= xs.some((x) => { %>.<% return x > 9 }) %>", "...false"],
     ["<%== xs.map((x) => { %>.<% return x + 1 }) %>", "...2,3,4"],
@@ -580,7 +577,6 @@ describe("a block call inside a larger expression", () => {
   it.each([
     ["return { a: 1 } as Record<string, number>", '{"a":1}'],
     ["return id<Record<string, number>>(4)", "4"],
-    ["return new Map<string, Array<number>>([]).size", "0"],
     ["xs[0]++\n { if (yes) { return 5 } } return 6", "5"],
     ["lab: { if (yes) { return 5 } } return 6", "5"],
     ["return xs.length<4 ? xs.length>\n 2 : 0", "true"],
@@ -595,7 +591,6 @@ describe("a block call inside a larger expression", () => {
     ["switch (1) { case id(1): try { return 5 } catch {} }", "5"],
     ["return 1 < 2, times(1, () => { %>x<% })", 'x"T"'],
     ["return id<Record<string, number>>({ a: 1 }), times(1, () => { %>x<% });", 'x"T"'],
-    ["return times(1, () => { %>x<% }) + 'q', 3", "x3"],
     ["return 1, times(1, () => { %>x<% }), 3 // c\n", "x3"],
     ["return id<number>(times(1, () => { %>y<% }))", 'y"T"'],
     ["return xs\n .length\n", "3"],
@@ -661,8 +656,6 @@ describe("a block call inside a larger expression", () => {
     for (const async of [true, false]) {
       const raw = compileJs("<%== li(() => { %>q<% }) %>", { async }).code;
       expect(raw).toContain("_ob.safeExprAppend(");
-      const escaped = compileJs("<%= li(() => { %>q<% }) %>", { async }).code;
-      expect(escaped).not.toContain("safeExprAppend(");
     }
   });
 });

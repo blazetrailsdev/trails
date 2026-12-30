@@ -422,7 +422,7 @@ function awaitedCall(
 }
 
 const CONTINUES_AFTER_RE =
-  /(?:^|[^+])\+$|(?:^|[^-])-$|(?:^|[^\w$)\]])!$|[*/%&|^=<>~?:,.([{]$|(?<![\w$.])extends$/;
+  /(?:^|[^+])\+$|(?:^|[^-])-$|(?:^|[^\w$)\]])!$|[*/%&|^=<>~?:,.([{]$|(?<![\w$.])(?:extends|implements)$/;
 const CONTINUES_BEFORE_RE =
   /^(?:[*/%&|^=<>?:,.()[\]{}`]|\+(?!\+)|-(?!-)|!=|(?:in|instanceof|extends|implements)\b)/;
 
@@ -444,7 +444,7 @@ function statementEnds(value: string, mask: boolean[], comments: boolean[]): num
     if (!mask[i]) continue;
     const ch = value[i];
     if (ch === "(" || ch === "[" || ch === "{") depth++;
-    else if (ch === ")" || ch === "]" || ch === "}") depth--;
+    else if (ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
     if (depth !== 0) continue;
     if (ch === ";") ends.push(i);
     if (ch !== "\n") continue;
@@ -536,8 +536,10 @@ function splitBlocks(node: TseNode): TseNode[] {
   if (node.kind === "text") return [node];
   if (node.kind !== "code") return splitBlockExpr(node);
   const { value } = node;
-  const { mask, closed, opened, code } = scanned(value);
+  const { mask, comments, closed, opened, code } = scanned(value);
   const text = withoutComments(value);
+  const ends = new Set(statementEnds(value, mask, comments));
+  let hasClosed = false;
   const cuts = [0];
   const cut = (at: number): void => {
     if (text.slice(cuts[cuts.length - 1], at).trim() !== "" && text.slice(at).trim() !== "") {
@@ -557,9 +559,13 @@ function splitBlocks(node: TseNode): TseNode[] {
         if (isBlock && STATEMENT_AFTER_BRACE_RE.test(text.slice(close + 1))) cut(close + 1);
       } else if (isBlock) cut(i + 1);
     } else if (/[)\]}]/.test(ch)) {
+      hasClosed = true;
       if (ch === "}") cut(i);
       const length = statementAfterClose(text.slice(i + 1), ch === "}");
       if (length !== -1) cut(i + 1 + length);
+    } else if (ch === "\n" && hasClosed && ends.has(i)) {
+      hasClosed = false;
+      cut(i);
     }
   }
   return cuts.map((start, i) => ({
