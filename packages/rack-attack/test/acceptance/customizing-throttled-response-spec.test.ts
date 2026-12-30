@@ -1,4 +1,5 @@
 import { get, lastResponse } from "../spec-helper.js";
+import { withinSamePeriod } from "../support/freeze-time-helper.js";
 import { MemoryStore } from "@blazetrails/activesupport";
 import { silenceWarnings } from "@blazetrails/activesupport/core-ext/kernel/reporting";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -14,20 +15,22 @@ describe("Customizing throttled response", () => {
   });
 
   it("can be customized", async () => {
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+    await withinSamePeriod(async () => {
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-    expect(lastResponse().status).toEqual(200);
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-    expect(lastResponse().status).toEqual(429);
+      expect(lastResponse().status).toEqual(429);
 
-    Attack.throttledResponder = (_req) => [503, {}, ["Throttled"]];
+      Attack.throttledResponder = (_req) => [503, {}, ["Throttled"]];
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-    expect(lastResponse().status).toEqual(503);
-    expect(lastResponse().body).toEqual("Throttled");
+      expect(lastResponse().status).toEqual(503);
+      expect(lastResponse().body).toEqual("Throttled");
+    });
   });
 
   it("exposes match data", async () => {
@@ -45,36 +48,40 @@ describe("Customizing throttled response", () => {
       return [429, {}, ["Throttled"]];
     };
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+    await withinSamePeriod(async () => {
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-    expect(matched).toEqual("by ip");
-    expect(matchType).toEqual("throttle");
-    expect(matchData!.period).toEqual(60);
-    expect(matchData!.limit).toEqual(1);
-    expect(matchData!.count).toEqual(2);
-    expect(matchDiscriminator).toEqual("1.2.3.4");
+      expect(matched).toEqual("by ip");
+      expect(matchType).toEqual("throttle");
+      expect(matchData!.period).toEqual(60);
+      expect(matchData!.limit).toEqual(1);
+      expect(matchData!.count).toEqual(2);
+      expect(matchDiscriminator).toEqual("1.2.3.4");
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
-    expect(matchData!.count).toEqual(3);
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      expect(matchData!.count).toEqual(3);
+    });
   });
 
   it("supports old style", async () => {
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+    await withinSamePeriod(async () => {
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-    expect(lastResponse().status).toEqual(200);
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-    expect(lastResponse().status).toEqual(429);
+      expect(lastResponse().status).toEqual(429);
 
-    silenceWarnings(() => {
-      Attack.throttledResponse = (_req) => [503, {}, ["Throttled"]];
+      silenceWarnings(() => {
+        Attack.throttledResponse = (_req) => [503, {}, ["Throttled"]];
+      });
+
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+
+      expect(lastResponse().status).toEqual(503);
+      expect(lastResponse().body).toEqual("Throttled");
     });
-
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
-
-    expect(lastResponse().status).toEqual(503);
-    expect(lastResponse().body).toEqual("Throttled");
   });
 });

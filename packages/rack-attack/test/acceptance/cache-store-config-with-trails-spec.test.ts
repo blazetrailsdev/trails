@@ -1,4 +1,5 @@
 import { get, lastResponse } from "../spec-helper.js";
+import { withinSamePeriod } from "../support/freeze-time-helper.js";
 import { MemoryStore } from "@blazetrails/activesupport";
 import { TopLevel } from "@blazetrails/ruby-compat";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -32,13 +33,15 @@ describe("Cache store config with Rails", () => {
 
   it("works when Rails.cache is set", async () => {
     await stubConst({ cache: new MemoryStore() }, async () => {
-      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      await withinSamePeriod(async () => {
+        await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-      expect(lastResponse().status).toEqual(200);
+        expect(lastResponse().status).toEqual(200);
 
-      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+        await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-      expect(lastResponse().status).toEqual(429);
+        expect(lastResponse().status).toEqual(429);
+      });
     });
   });
 });

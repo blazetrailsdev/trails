@@ -1,5 +1,6 @@
 import { get, lastResponse } from "./spec-helper.js";
 import { MemoryStore } from "@blazetrails/activesupport";
+import { freezeTime } from "@blazetrails/activesupport/testing/time-helpers";
 import { Time } from "@blazetrails/date";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -17,6 +18,7 @@ describe("Rack::Attack.Fail2Ban", () => {
     `rack::attack:${Math.floor(Time.now().toI() / findtime)}:fail2ban:count:1.2.3.4`;
 
   beforeEach(async () => {
+    freezeTime();
     cache = await Attack.cache();
     findtime = 60;
     bantime = 60;

@@ -1,5 +1,5 @@
 import { get, lastResponse } from "../spec-helper.js";
-import { freeze, timeTravel } from "../support/freeze-time-helper.js";
+import { freeze, timeTravel, withinSamePeriod } from "../support/freeze-time-helper.js";
 import { MemoryStore, Notifications } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -19,19 +19,21 @@ describe("#throttle", () => {
   it("allows one request per minute by IP", async () => {
     Attack.throttle("by ip", { limit: 1, period: 60 }, (request) => request.ip);
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+    await withinSamePeriod(async () => {
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-    expect(lastResponse().status).toEqual(200);
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-    expect(lastResponse().status).toEqual(429);
-    expect(lastResponse().headers["retry-after"] ?? null).toBeNull();
-    expect(lastResponse().body).toEqual("Retry later\n");
+      expect(lastResponse().status).toEqual(429);
+      expect(lastResponse().headers["retry-after"] ?? null).toBeNull();
+      expect(lastResponse().body).toEqual("Retry later\n");
 
-    await get("/", {}, { REMOTE_ADDR: "5.6.7.8" });
+      await get("/", {}, { REMOTE_ADDR: "5.6.7.8" });
 
-    expect(lastResponse().status).toEqual(200);
+      expect(lastResponse().status).toEqual(200);
+    });
 
     await timeTravel(60, async () => {
       await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
@@ -67,20 +69,22 @@ describe("#throttle", () => {
 
     Attack.throttle("by ip", { limit: limitProc, period: 60 }, (request) => request.ip);
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
-    expect(lastResponse().status).toEqual(200);
+    await withinSamePeriod(async () => {
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
-    expect(lastResponse().status).toEqual(429);
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      expect(lastResponse().status).toEqual(429);
 
-    await get("/", {}, { REMOTE_ADDR: "5.6.7.8", "X-APIKey": "private-secret" });
-    expect(lastResponse().status).toEqual(200);
+      await get("/", {}, { REMOTE_ADDR: "5.6.7.8", "X-APIKey": "private-secret" });
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/", {}, { REMOTE_ADDR: "5.6.7.8", "X-APIKey": "private-secret" });
-    expect(lastResponse().status).toEqual(200);
+      await get("/", {}, { REMOTE_ADDR: "5.6.7.8", "X-APIKey": "private-secret" });
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/", {}, { REMOTE_ADDR: "5.6.7.8", "X-APIKey": "private-secret" });
-    expect(lastResponse().status).toEqual(429);
+      await get("/", {}, { REMOTE_ADDR: "5.6.7.8", "X-APIKey": "private-secret" });
+      expect(lastResponse().status).toEqual(429);
+    });
   });
 
   it("supports period to be dynamic", async () => {
@@ -136,27 +140,29 @@ describe("#throttle", () => {
       },
     );
 
-    await get("/", {}, { REMOTE_ADDR: "5.6.7.8" });
+    await withinSamePeriod(async () => {
+      await get("/", {}, { REMOTE_ADDR: "5.6.7.8" });
 
-    expect(lastResponse().status).toEqual(200);
-    expect(notifications.length === 0).toBeTruthy();
+      expect(lastResponse().status).toEqual(200);
+      expect(notifications.length === 0).toBeTruthy();
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-    expect(lastResponse().status).toEqual(200);
-    expect(notifications.length === 0).toBeTruthy();
+      expect(lastResponse().status).toEqual(200);
+      expect(notifications.length === 0).toBeTruthy();
 
-    await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
+      await get("/", {}, { REMOTE_ADDR: "1.2.3.4" });
 
-    expect(lastResponse().status).toEqual(429);
+      expect(lastResponse().status).toEqual(429);
 
-    expect(notifications.length).toEqual(1);
-    const notification = notifications.pop()!;
-    expect(notification.request.env["rack.attack.matched"]).toEqual("by ip");
-    expect(notification.request.env["rack.attack.match_type"]).toEqual("throttle");
-    expect(notification.request.env["rack.attack.match_data"].period).toEqual(60);
-    expect(notification.request.env["rack.attack.match_data"].limit).toEqual(1);
-    expect(notification.request.env["rack.attack.match_data"].count).toEqual(2);
-    expect(notification.request.env["rack.attack.match_discriminator"]).toEqual("1.2.3.4");
+      expect(notifications.length).toEqual(1);
+      const notification = notifications.pop()!;
+      expect(notification.request.env["rack.attack.matched"]).toEqual("by ip");
+      expect(notification.request.env["rack.attack.match_type"]).toEqual("throttle");
+      expect(notification.request.env["rack.attack.match_data"].period).toEqual(60);
+      expect(notification.request.env["rack.attack.match_data"].limit).toEqual(1);
+      expect(notification.request.env["rack.attack.match_data"].count).toEqual(2);
+      expect(notification.request.env["rack.attack.match_discriminator"]).toEqual("1.2.3.4");
+    });
   });
 });

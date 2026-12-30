@@ -1,5 +1,5 @@
 import { get, lastResponse } from "../spec-helper.js";
-import { timeTravel } from "../support/freeze-time-helper.js";
+import { timeTravel, withinSamePeriod } from "../support/freeze-time-helper.js";
 import { MemoryStore } from "@blazetrails/activesupport";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -30,28 +30,32 @@ describe("allow2ban", () => {
   });
 
   it("forbids all access after reaching maxretry limit", async () => {
-    await get("/scarce-resource");
-    expect(lastResponse().status).toEqual(200);
+    await withinSamePeriod(async () => {
+      await get("/scarce-resource");
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/scarce-resource");
-    expect(lastResponse().status).toEqual(200);
+      await get("/scarce-resource");
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/scarce-resource");
-    expect(lastResponse().status).toEqual(403);
+      await get("/scarce-resource");
+      expect(lastResponse().status).toEqual(403);
 
-    await get("/");
-    expect(lastResponse().status).toEqual(403);
+      await get("/");
+      expect(lastResponse().status).toEqual(403);
+    });
   });
 
   it("restores access after bantime elapsed", async () => {
-    await get("/scarce-resource");
-    expect(lastResponse().status).toEqual(200);
+    await withinSamePeriod(async () => {
+      await get("/scarce-resource");
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/scarce-resource");
-    expect(lastResponse().status).toEqual(200);
+      await get("/scarce-resource");
+      expect(lastResponse().status).toEqual(200);
 
-    await get("/");
-    expect(lastResponse().status).toEqual(403);
+      await get("/");
+      expect(lastResponse().status).toEqual(403);
+    });
 
     await timeTravel(60, async () => {
       await get("/");

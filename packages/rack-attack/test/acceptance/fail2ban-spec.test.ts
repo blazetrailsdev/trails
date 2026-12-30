@@ -1,5 +1,5 @@
 import { get, lastResponse } from "../spec-helper.js";
-import { timeTravel } from "../support/freeze-time-helper.js";
+import { timeTravel, withinSamePeriod } from "../support/freeze-time-helper.js";
 import { MemoryStore, Notifications } from "@blazetrails/activesupport";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -42,25 +42,29 @@ describe("fail2ban", () => {
   });
 
   it("forbids all access after reaching maxretry limit", async () => {
-    await get("/private-place");
-    expect(lastResponse().status).toEqual(403);
+    await withinSamePeriod(async () => {
+      await get("/private-place");
+      expect(lastResponse().status).toEqual(403);
 
-    await get("/private-place");
-    expect(lastResponse().status).toEqual(403);
+      await get("/private-place");
+      expect(lastResponse().status).toEqual(403);
 
-    await get("/");
-    expect(lastResponse().status).toEqual(403);
+      await get("/");
+      expect(lastResponse().status).toEqual(403);
+    });
   });
 
   it("restores access after bantime elapsed", async () => {
-    await get("/private-place");
-    expect(lastResponse().status).toEqual(403);
+    await withinSamePeriod(async () => {
+      await get("/private-place");
+      expect(lastResponse().status).toEqual(403);
 
-    await get("/private-place");
-    expect(lastResponse().status).toEqual(403);
+      await get("/private-place");
+      expect(lastResponse().status).toEqual(403);
 
-    await get("/");
-    expect(lastResponse().status).toEqual(403);
+      await get("/");
+      expect(lastResponse().status).toEqual(403);
+    });
 
     await timeTravel(60, async () => {
       await get("/");
@@ -90,39 +94,41 @@ describe("fail2ban", () => {
       },
     );
 
-    await get("/");
+    await withinSamePeriod(async () => {
+      await get("/");
 
-    expect(lastResponse().status).toEqual(200);
-    expect(notifications.length === 0).toBeTruthy();
+      expect(lastResponse().status).toEqual(200);
+      expect(notifications.length === 0).toBeTruthy();
 
-    await get("/private-place");
+      await get("/private-place");
 
-    let notification: Payload;
-    expect(lastResponse().status).toEqual(403);
-    expect(notifications.length).toEqual(1);
-    notification = notifications.pop()!;
-    expect(notification.request.env["rack.attack.matched"]).toEqual("fail2ban pentesters");
-    expect(notification.request.env["rack.attack.match_type"]).toEqual("blocklist");
+      let notification: Payload;
+      expect(lastResponse().status).toEqual(403);
+      expect(notifications.length).toEqual(1);
+      notification = notifications.pop()!;
+      expect(notification.request.env["rack.attack.matched"]).toEqual("fail2ban pentesters");
+      expect(notification.request.env["rack.attack.match_type"]).toEqual("blocklist");
 
-    await get("/");
+      await get("/");
 
-    expect(lastResponse().status).toEqual(200);
-    expect(notifications.length === 0).toBeTruthy();
+      expect(lastResponse().status).toEqual(200);
+      expect(notifications.length === 0).toBeTruthy();
 
-    await get("/private-place");
+      await get("/private-place");
 
-    expect(lastResponse().status).toEqual(403);
-    expect(notifications.length).toEqual(1);
-    notification = notifications.pop()!;
-    expect(notification.request.env["rack.attack.matched"]).toEqual("fail2ban pentesters");
-    expect(notification.request.env["rack.attack.match_type"]).toEqual("blocklist");
+      expect(lastResponse().status).toEqual(403);
+      expect(notifications.length).toEqual(1);
+      notification = notifications.pop()!;
+      expect(notification.request.env["rack.attack.matched"]).toEqual("fail2ban pentesters");
+      expect(notification.request.env["rack.attack.match_type"]).toEqual("blocklist");
 
-    await get("/");
+      await get("/");
 
-    expect(lastResponse().status).toEqual(403);
-    expect(notifications.length).toEqual(1);
-    notification = notifications.pop()!;
-    expect(notification.request.env["rack.attack.matched"]).toEqual("fail2ban pentesters");
-    expect(notification.request.env["rack.attack.match_type"]).toEqual("blocklist");
+      expect(lastResponse().status).toEqual(403);
+      expect(notifications.length).toEqual(1);
+      notification = notifications.pop()!;
+      expect(notification.request.env["rack.attack.matched"]).toEqual("fail2ban pentesters");
+      expect(notification.request.env["rack.attack.match_type"]).toEqual("blocklist");
+    });
   });
 });
