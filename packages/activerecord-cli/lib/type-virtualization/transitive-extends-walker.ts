@@ -1,5 +1,5 @@
 import * as ts from "typescript/ast";
-import { SymbolFlags, type Project, type Symbol, type Type } from "typescript/sync";
+import type { Project, Symbol, Type } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
 import {
   isActionMailerBaseFile,
@@ -62,7 +62,8 @@ function classSymbols(type: Type): Symbol[] {
     return type.getTypes().flatMap((member) => classSymbols(member));
   }
   const symbol = type.getSymbol();
-  return symbol && symbol.flags & SymbolFlags.Class ? [symbol] : [];
+  const { ClassDeclaration } = ts.SyntaxKind;
+  return symbol?.declarations.some(({ kind }) => kind === ClassDeclaration) ? [symbol] : [];
 }
 
 export function collectBaseDescendants(configPath: string): WalkerResult {
