@@ -4,7 +4,7 @@ export type TseNode =
   | { kind: "text"; value: string; srcLine: number }
   | { kind: "code"; value: string; srcLine: number; srcCol?: number; continues?: boolean }
   | { kind: "expr"; value: string; srcLine: number; srcCol?: number }
-  | { kind: "blockExpr"; value: string; srcLine: number; srcCol?: number }
+  | { kind: "blockExpr"; value: string; srcLine: number; srcCol?: number; raw?: boolean }
   | { kind: "rawExpr"; value: string; srcLine: number; srcCol?: number };
 
 export interface TseAst {
@@ -57,6 +57,7 @@ export function parse(
         value: tok.value,
         srcLine: tok.srcLine,
         srcCol: tok.srcCol,
+        ...(tok.raw === true && { raw: true }),
       });
     }
   }
