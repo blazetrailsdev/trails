@@ -672,15 +672,27 @@ describe("collectBaseDescendants", () => {
       expect(readers(own, "post", by)).toEqual([inClass, inClass]);
     });
 
+    test("types an async scope by the promise of what it returns", () => {
+      const by = /static by: .*?\): \((.*?)\) extends infer/;
+      for (const annotation of ["", ": Promise<Hidden>"]) {
+        const hook = `base.scope("by", async function ()${annotation} { return new Page(); });`;
+        const app = importing(concern(hook, "export class Page {}\ninterface Hidden {}"), ACC);
+        const expected = `Promise<Awaited<InstanceType<${page}>>>`;
+        expect(readers(app, "post", by)).toEqual([expected, expected]);
+      }
+    });
+
     const page = 'typeof import("./post/acc.js").Page';
-    const load = `ReturnType<((${page}))["load"]>`;
+    const load = `ReturnType<(${page})["load"]>`;
     test.each([
       ["a function's result", "return Page.load(this);", load],
-      ["a constructed object", "return new Page();", `InstanceType<(${page})>`],
+      ["a constructed object", "return new Page();", `InstanceType<${page}>`],
       ["a cast", "return this.x() as Page;", 'import("./post/acc.js").Page'],
       ["a const", "const p = Page.load(this);\nreturn p;", load],
       ["a branch", "if (a) return this.where(a);\nreturn Page.load(this);", `null | ${load}`],
       ["a condition", "return a ? Page.load(this) : null;", `${load} | null`],
+      ["nothing on one path", "if (a) return Page.load(this);", `${load} | null`],
+      ["on every path", "if (a) return Page.load(this);\nelse throw a;", load],
       ["another scope", "return (this.where(a) as any).paged();", load],
       [
         "a cast this",

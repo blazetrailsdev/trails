@@ -1485,7 +1485,9 @@ function readScopeCall(call: ts.CallExpression, typeText: TypeText): ScopeCall |
     const text = typeText(parameter);
     return text === "unknown" ? parameter.name.text : text;
   });
-  const returns = readScopeReturns(fnArg, typeText);
+  const annotated = fnArg.type && typeText(fnArg.type);
+  const type = isKnown(annotated) ? annotated : undefined;
+  const returns = type ? [{ type }] : readScopeReturns(fnArg, typeText);
   const isAsync = fnArg.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.AsyncKeyword);
   const rest = params.length > 0 && params[0].name.getText() === "this" ? params.slice(1) : params;
   return {
@@ -1494,7 +1496,7 @@ function readScopeCall(call: ts.CallExpression, typeText: TypeText): ScopeCall |
     paramsAfterThis: rest.map((p) => renderScopeParam(p, typeText)),
     ...(types && { typeParameters: types }),
     ...(returns.some(({ type, method }) => type ?? method) && { returns }),
-    ...(isAsync && !fnArg.type && { isAsync }),
+    ...(isAsync && !type && { isAsync }),
   };
 }
 
@@ -1503,7 +1505,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   const reading = new Set<ts.Node>();
   const known = (type: ts.Node): string | undefined => {
     const text = typeText(type);
-    return /^(unknown|any)$/.test(text) ? undefined : text;
+    return isKnown(text) ? text : undefined;
   };
   const wrap = (generic: string, type: string | undefined): string | undefined =>
     type && `${generic}<${type}>`;
@@ -1522,7 +1524,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     reading.delete(initializer);
     return read;
   };
-  const wrapTypeof = (name: string | undefined): string | undefined => name && `(typeof ${name})`;
+  const wrapTypeof = (name: string | undefined): string | undefined => name && `typeof ${name}`;
   const typeOf = (node: ts.Expression): string | undefined => {
     if (ts.isIdentifier(node)) return typeOfName(node);
     if (ts.isStringLiteralLikeNode(node)) return "string";
@@ -1583,8 +1585,6 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     }
     return [{ type: typeOf(node), ...methodOf(node) }];
   };
-  const type = fn.type && known(fn.type);
-  if (type) return [{ type }];
   if (!ts.isBlock(fn.body)) return read(fn.body);
   const returns: ScopeReturn[] = [];
   const visit = (node: ts.Node): void => {
@@ -1595,7 +1595,28 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     else node.forEachChild(visit);
   };
   visit(fn.body);
+  if (isFallenThrough(fn.body)) returns.push({});
   return returns;
+}
+
+function isKnown(type: string | undefined): boolean {
+  return type !== undefined && !/^(unknown|any)$/.test(type);
+}
+
+function isFallenThrough(statement: ts.Node | undefined): boolean {
+  const { ReturnStatement, ThrowStatement, IfStatement, TryStatement } = ts.SyntaxKind;
+  if (!statement) return true;
+  if (ts.isBlock(statement)) return isFallenThrough(statement.statements.at(-1));
+  if (statement.kind === IfStatement) {
+    const { thenStatement, elseStatement } = statement as ts.IfStatement;
+    return isFallenThrough(thenStatement) || isFallenThrough(elseStatement);
+  }
+  if (statement.kind === TryStatement) {
+    const { tryBlock, catchClause, finallyBlock } = statement as ts.TryStatement;
+    if (finallyBlock && !isFallenThrough(finallyBlock)) return false;
+    return isFallenThrough(tryBlock) || (!!catchClause && isFallenThrough(catchClause.block));
+  }
+  return statement.kind !== ReturnStatement && statement.kind !== ThrowStatement;
 }
 
 function isApplied(callee: ts.Expression): callee is ts.PropertyAccessExpression {
