@@ -9,7 +9,7 @@ import { StrongMigrations, connectionClass } from "./test-helper.js";
 
 async function columnLines(): Promise<string[]> {
   const io = new StringIO();
-  await SchemaDumper.dump(connectionClass(), io as never);
+  await SchemaDumper.dump(connectionClass(), io);
   const users = io.string().split('createTable("users"')[1].split("\n  });")[0];
   return users.split("\n").filter((line) => /^ +t\.\w+\("/.test(line) && !/t\.index/.test(line));
 }

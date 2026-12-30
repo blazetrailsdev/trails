@@ -39,7 +39,7 @@ export function makeApplication({
 }
 
 export function useOpenRequestPhase(): void {
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
   let allowedRequestMethods: string[];
 
   beforeEach(() => {
@@ -52,7 +52,7 @@ export function useOpenRequestPhase(): void {
 
   afterEach(() => {
     const config = OmniAuth.config();
-    config.setRequestValidationPhase(validationPhase as never);
+    config.setRequestValidationPhase(validationPhase);
     config.allowedRequestMethods = allowedRequestMethods;
   });
 }

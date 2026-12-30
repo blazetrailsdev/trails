@@ -562,7 +562,7 @@ describe("Time", () => {
     });
 
     it("raises for an offset of a day or more", () => {
-      const binary = (text: string) => new TextEncoder().encode(text) as never;
+      const binary = (text: string) => new TextEncoder().encode(text);
       expect(Time.at(0, { in: binary("+01:00") }).utcOffset).toBe(3600);
       expect(() => Time.at(0, { in: binary("") })).toThrow(/expected for utc_offset: $/);
       expect(() => Time.at(0, { in: 86400 })).toThrow("utc_offset out of range");
@@ -1150,7 +1150,7 @@ describe("Time.at num_exact_fail", () => {
     expect(() => Time.at(1, null, "nanosecond", { in: 172800 })).toThrow(
       "can't convert NilClass into an exact number",
     );
-    expect(() => Time.at(1, 0, "nanosecond", { in: {} as never })).toThrow(
+    expect(() => Time.at(1, 0, "nanosecond", { in: {} })).toThrow(
       "can't convert Hash into an exact number",
     );
   });

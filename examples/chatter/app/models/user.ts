@@ -9,7 +9,7 @@ export class User extends ApplicationRecord {
     this.hasMany("messages", { dependent: "destroy" });
     this.hasOneAttached("avatar");
 
-    this.normalizes("email_address", { with: (e: string) => e.trim().toLowerCase() });
+    this.normalizes("email_address", { with: (e) => e.trim().toLowerCase() });
     this.validates("email_address", {
       presence: true,
       uniqueness: true,

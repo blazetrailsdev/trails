@@ -25,17 +25,14 @@ describe("generated relation methods — answered by the miss path", () => {
     defineClassMethod(Post, "somethingGenerated", () => "generated-result");
     Post.generateRelationMethod("somethingGenerated");
 
-    const carrier = relationClassFor.call(Relation, Post as never).prototype as Record<
-      string,
-      unknown
-    >;
+    const carrier = relationClassFor.call(Relation, Post).prototype as Record<string, unknown>;
     expect(Object.hasOwn(carrier, "somethingGenerated")).toBe(false);
     const rel = Post.all() as unknown as { somethingGenerated: () => string };
     expect(rel.somethingGenerated()).toBe("generated-result");
   });
 
   it("reports the base Relation class name (per-model carrier stays anonymous)", () => {
-    const carrier = relationClassFor.call(Relation, Post as never);
+    const carrier = relationClassFor.call(Relation, Post);
     expect(carrier.name).toBe("ActiveRecord::Relation");
     expect((Post.limit(2) as unknown as { constructor: { name: string } }).constructor.name).toBe(
       "ActiveRecord::Relation",
@@ -44,8 +41,8 @@ describe("generated relation methods — answered by the miss path", () => {
 
   it("gives distinct models distinct carriers (no cross-model leakage)", () => {
     defineClassMethod(Post, "postOnly", () => "post");
-    expect(relationClassFor.call(Relation, Post as never)).not.toBe(
-      relationClassFor.call(Relation, Comment as never),
+    expect(relationClassFor.call(Relation, Post)).not.toBe(
+      relationClassFor.call(Relation, Comment),
     );
     expect(rbObjRespondTo(Comment.all(), "postOnly")).toBe(false);
   });
@@ -66,13 +63,13 @@ describe("generated relation methods — answered by the miss path", () => {
   });
 
   it("each carrier reports its base delegate class name (per-model subclass stays anonymous)", () => {
-    expect(relationClassFor.call(AssociationRelation, Post as never).name).toBe(
+    expect(relationClassFor.call(AssociationRelation, Post).name).toBe(
       "ActiveRecord::AssociationRelation",
     );
-    expect(relationClassFor.call(DisableJoinsAssociationRelation, Post as never).name).toBe(
+    expect(relationClassFor.call(DisableJoinsAssociationRelation, Post).name).toBe(
       "ActiveRecord::DisableJoinsAssociationRelation",
     );
-    expect(relationClassFor.call(CollectionProxy, Post as never).name).toBe(
+    expect(relationClassFor.call(CollectionProxy, Post).name).toBe(
       "ActiveRecord::Associations::CollectionProxy",
     );
   });
@@ -250,9 +247,9 @@ describe("DelegateCache#inherited is deferred to a subclass's first relation_del
   it("gives a subclass delegate classes of its own", () => {
     class SubPost extends Post {}
 
-    const delegate = relationClassFor.call(Relation, SubPost as never);
-    expect(delegate).not.toBe(relationClassFor.call(Relation, Post as never));
-    expect(relationClassFor.call(Relation, SubPost as never)).toBe(delegate);
+    const delegate = relationClassFor.call(Relation, SubPost);
+    expect(delegate).not.toBe(relationClassFor.call(Relation, Post));
+    expect(relationClassFor.call(Relation, SubPost)).toBe(delegate);
     expect(Object.getPrototypeOf(delegate)).toBe(Relation);
   });
 });
@@ -491,9 +488,7 @@ describe("Delegation#encodeWith", () => {
     const { NoMethodError } = await import("@blazetrails/ruby-compat");
     const posts = await Post.all().load();
     const coder = new Psych.Coder(null);
-    expect(() => Delegation.prototype.encodeWith.call(posts as never, coder)).toThrow(
-      NoMethodError,
-    );
+    expect(() => Delegation.prototype.encodeWith.call(posts, coder)).toThrow(NoMethodError);
     expect(Psych.dump(posts)).toMatch(/^---\n- !ruby\/object:Post\n/);
   });
 });

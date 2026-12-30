@@ -244,7 +244,7 @@ describe("ActionDispatch::Routing::Mapper::Mapping#app", () => {
     const routes = new RouteSet();
     expect(() =>
       routes.draw(function () {
-        this.get("/posts", { to: "posts#index", constraints: 1 as never });
+        this.get("/posts", { to: "posts#index", constraints: 1 });
       }),
     ).toThrow("Invalid constraint: 1 must respond to :call or :matches?");
   });
@@ -544,7 +544,7 @@ describe("ActionDispatch::Routing::RouteSet::CustomUrlHelper", () => {
       this.get("/books/:id", { to: "books#show", as: "book" });
       this.resolve("Leaf", {}, async function (this: unknown) {
         return (this as Host).routeFor("book", await Promise.resolve(7));
-      } as never);
+      });
     });
     const view = viewOf(routes);
 

@@ -59,7 +59,7 @@ export type RedirectToOptions =
   | unknown[]
   | UrlForHashOptions
   | Parameters
-  | ((this: never) => RedirectToOptions)
+  | { call(this: unknown): RedirectToOptions }["call"]
   | null;
 
 export interface RedirectToResponseOptions {

@@ -81,7 +81,7 @@ describe("ModelConfig", () => {
           () =>
             class extends ApplicationRecord {
               static {
-                this.hasPaperTrail({ versions: { readMyMind: true, validate: true } as never });
+                this.hasPaperTrail({ versions: { readMyMind: true, validate: true } });
               }
             },
         ).toThrow(/Unknown key: :readMyMind. Valid keys are: .*:className,/);

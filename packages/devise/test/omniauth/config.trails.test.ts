@@ -53,7 +53,7 @@ describe("Devise.omniauth", () => {
 describe("OmniAuth.config.on_failure", () => {
   it("passes the request to the failure action", async () => {
     const app = vi.fn(async (_env: unknown) => [200, {}, []]);
-    vi.spyOn(OmniauthCallbacksController, "action").mockReturnValueOnce(app as never);
+    vi.spyOn(OmniauthCallbacksController, "action").mockReturnValueOnce(app);
     const env = { PATH_INFO: "/admin_area/auth/facebook/callback" };
     await rbProcCall(OmniAuth.config().onFailure(), env);
     expect(app).toHaveBeenCalledWith(env);

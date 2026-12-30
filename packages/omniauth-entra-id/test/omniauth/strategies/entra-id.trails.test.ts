@@ -23,7 +23,7 @@ const TENANT = "11111111-2222-3333-4444-555555555555";
 const now = () => Math.floor(Date.now() / 1000);
 
 describe("OmniAuth::Strategies::EntraId", () => {
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
   let app: ReturnType<typeof vi.fn>;
   let claims: Params;
   let accessToken: string;
@@ -106,7 +106,7 @@ describe("OmniAuth::Strategies::EntraId", () => {
   });
 
   afterEach(() => {
-    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    OmniAuth.config().setRequestValidationPhase(validationPhase);
   });
 
   it("resolves from its provider name", () => {

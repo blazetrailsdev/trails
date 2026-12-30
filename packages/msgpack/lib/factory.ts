@@ -21,14 +21,17 @@ import { RangeError } from "@blazetrails/ruby-compat/range-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { MessagePack } from "./namespaces.js";
 import { MSGPACK_EXT_RECURSIVE, Packer } from "./packer.js";
-import type { PackerExtRegistry, PackerProc } from "./packer.js";
+import type { ClassInstance, PackerExtRegistry, PackerProc } from "./packer.js";
 import { Unpacker } from "./unpacker.js";
 import type { UnpackerExtRegistry, UnpackerProc } from "./unpacker.js";
 
-export type RegisterTypeOptions = {
-  packer?: unknown;
-  unpacker?: unknown;
-  recursive?: boolean | null;
+type TypeCallable<A extends unknown[]> =
+  string | { call(...args: A): unknown } | { call(...args: A): unknown }["call"] | false | null;
+
+export type RegisterTypeOptions<K = unknown, R extends boolean | null | undefined = undefined> = {
+  packer?: TypeCallable<[obj: ClassInstance<K>, packer: Packer]>;
+  unpacker?: TypeCallable<[data: R extends true ? Unpacker : Uint8Array]>;
+  recursive?: R;
   oversizedIntegerExtension?: boolean | null;
   optimizedSymbolsParsing?: boolean | null;
 };
@@ -50,10 +53,13 @@ export class Factory {
   private optimizedSymbolExtType = false;
   private readonly symbolExtType = 0;
 
-  registerType(
+  registerType<K, R extends boolean | null | undefined = undefined>(
     type: number,
-    klass: unknown,
-    options: RegisterTypeOptions | null = { packer: "toMsgpackExt", unpacker: "fromMsgpackExt" },
+    klass: K,
+    options: RegisterTypeOptions<K, R> | null = {
+      packer: "toMsgpackExt",
+      unpacker: "fromMsgpackExt",
+    },
   ): null {
     if (Object.isFrozen(this)) throw new FrozenError("can't modify frozen MessagePack::Factory");
 
@@ -247,10 +253,10 @@ export class Factory {
     return [new Map(this.pkrg), new Map(this.ukrg)];
   }
 
-  private registerTypeInternal(
+  private registerTypeInternal<K, R extends boolean | null | undefined>(
     extType: number,
-    extModule: unknown,
-    options: RegisterTypeOptions | null,
+    extModule: K,
+    options: RegisterTypeOptions<K, R> | null,
   ): null {
     if (!Number.isInteger(extType)) {
       throw new TypeError(`wrong argument type ${rbObjClassname(extType)} (expected Integer)`);

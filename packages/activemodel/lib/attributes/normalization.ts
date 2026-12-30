@@ -8,9 +8,15 @@ import { SerializeCastValue } from "../type/serialize-cast-value.js";
 import { ValueType } from "../type/value.js";
 import { Callbacks } from "../validations/callbacks.js";
 
-export type NormalizesArgs = [
-  ...names: string[],
-  options: { with: (value: never) => unknown; applyToNil?: boolean },
+type Normalizer<V> = { call(value: V): unknown }["call"];
+type AttributeValue<T, K> = K extends keyof T ? T[K] : unknown;
+type PresentValue<V> = unknown extends V ? unknown : NonNullable<V>;
+
+export type NormalizesArgs<T = unknown, K extends string = string> = [
+  ...names: K[],
+  options:
+    | { with: Normalizer<PresentValue<AttributeValue<T, K>>>; applyToNil?: false }
+    | { with: Normalizer<AttributeValue<T, K> | null>; applyToNil: boolean },
 ];
 
 /** @internal */
@@ -105,7 +111,10 @@ NormalizedValueType.prototype.eql = NormalizedValueType.prototype.equals;
 include(NormalizedValueType, SerializeCastValue);
 
 export const ClassMethods = {
-  normalizes(this: NormalizationClass, ...args: NormalizesArgs): void {
+  normalizes<T, K extends string>(
+    this: NormalizationClass & { prototype: T },
+    ...args: NormalizesArgs<T, K>
+  ): void {
     const options = args[args.length - 1] as {
       with: (value: unknown) => unknown;
       applyToNil?: boolean;

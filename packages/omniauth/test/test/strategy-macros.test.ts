@@ -16,11 +16,11 @@ describe("OmniAuth::Test::StrategyMacros", () => {
       b.freezeApp();
       b.use(Cookie, { secret: SecureRandom.hex(32) });
       b.use(Developer);
-      b.run((_env: Env) => Promise.resolve([200, {}, ["Not Found"]]) as never);
+      b.run((_env: Env) => Promise.resolve([200, {}, ["Not Found"]]));
     }).toApp();
 
   function group(): StrategyMacrosHost & typeof StrategyMacros & { session: Session } {
-    const session = new Session(app() as never);
+    const session = new Session(app());
     return { ...StrategyMacros, it, session, lastRequest: () => session.lastRequest() };
   }
 

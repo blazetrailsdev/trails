@@ -789,7 +789,7 @@ describe("Errors read as data", () => {
     const options = { value: Symbol.for("draft"), other: ":)" };
     const error = new Errors({}).add("title", ":inclusion", options);
     expect((Psych.unsafeLoad(Psych.dump(error)) as ActiveModelError).options).toEqual(options);
-    const marshalled = new Errors(null as never).add("title", ":inclusion", options);
+    const marshalled = new Errors(null).add("title", ":inclusion", options);
     expect((Marshal.load(Marshal.dump(marshalled)) as ActiveModelError).options).toEqual(options);
   });
 

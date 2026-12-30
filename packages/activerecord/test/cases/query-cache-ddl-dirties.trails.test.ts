@@ -15,7 +15,7 @@ describe("QueryCache DDL dirties (trails)", () => {
   });
 
   it("DDL inside a cache block clears the query cache", async () => {
-    const conn = (await Post.leaseConnection()) as never as {
+    const conn = (await Post.leaseConnection()) as {
       _queryCache: { clear(): void };
       addColumn(t: string, c: string, ty: string): Promise<void>;
       removeColumn(t: string, c: string): Promise<void>;
@@ -44,7 +44,7 @@ describe("QueryCache DDL dirties (trails)", () => {
   it.skipIf(!isSqliteRun())(
     "sqlite removeIndex and createVirtualTable dirty the query cache",
     async () => {
-      const conn = (await Post.leaseConnection()) as never as {
+      const conn = (await Post.leaseConnection()) as {
         _queryCache: { clear(): void };
         addIndex(t: string, c: string, o?: Record<string, unknown>): Promise<void>;
         removeIndex(t: string, o: Record<string, unknown>): Promise<void>;
@@ -92,7 +92,7 @@ describe("QueryCache DDL dirties (trails)", () => {
   it.skipIf(!isSqliteRun())(
     "sqlite change_column's table rebuild dirties the query cache",
     async () => {
-      const conn = (await Post.leaseConnection()) as never as {
+      const conn = (await Post.leaseConnection()) as {
         _queryCache: { clear(): void };
         changeColumn(t: string, c: string, ty: string): Promise<void>;
       };

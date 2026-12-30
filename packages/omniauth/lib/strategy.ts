@@ -127,7 +127,7 @@ export const Strategy = {
   response: undefined as unknown,
 
   inspect(this: StrategyHost): string {
-    return `#<${rbModToS(this.constructor as never)}>`;
+    return `#<${rbModToS(this.constructor)}>`;
   },
 
   log(this: StrategyHost, level: string, message: string): unknown {
@@ -374,7 +374,7 @@ export const Strategy = {
       const e = exception as Error;
       this.log(
         "error",
-        `Authentication failure! ${messageKey}: ${rbModToS(e.constructor as never)}, ${e.message}`,
+        `Authentication failure! ${messageKey}: ${rbModToS(e.constructor)}, ${e.message}`,
       );
     } else {
       this.log("error", `Authentication failure! ${messageKey} encountered.`);

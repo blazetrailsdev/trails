@@ -7,7 +7,7 @@ describe("toParam on a Symbol", () => {
     expect(toParam(Symbol.for("b"))).toBe("b");
     expect(toParam([Symbol.for("a"), "b"])).toBe("a/b");
     expect(toParam([":a", "b"])).toBe(":a/b");
-    expect(toQuery(new Hash().set(Symbol.for("k"), Symbol.for("v")) as never)).toBe("k=v");
+    expect(toQuery(new Hash().set(Symbol.for("k"), Symbol.for("v")))).toBe("k=v");
   });
 });
 

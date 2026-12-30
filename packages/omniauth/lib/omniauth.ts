@@ -122,8 +122,8 @@ declare module "@blazetrails/ruby-compat/object" {
   }
 }
 
-type Block = (...args: never[]) => unknown;
-type Phase = Block | { call(env: Record<string, unknown>): unknown } | null;
+export type Block = { call(env: Record<string, unknown>): unknown }["call"];
+export type Phase = Block | { call(env: Record<string, unknown>): unknown } | null;
 
 export class Configuration {
   declare static instance: () => Configuration;

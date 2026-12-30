@@ -52,7 +52,7 @@ describe("Rack::Callbacks", () => {
 
     const app = new Lint(
       new Builder(null, {}, (b) => {
-        b.run(callbackApp as never);
+        b.run(callbackApp);
       }).toApp(),
     );
 

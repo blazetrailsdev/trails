@@ -30,7 +30,7 @@ describe("ActionView::Template::Inline", () => {
   });
 
   it("builds the finalizer from the method name and container alone", () => {
-    const mod = { _compiledMethods: new Map([["_m", (() => "") as never]]) };
+    const mod = { _compiledMethods: new Map([["_m", () => ""]]) };
     const finalizer = Inline.Finalizer("_m", mod);
     expect(finalizer.length).toBe(0);
     finalizer();

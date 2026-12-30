@@ -64,11 +64,11 @@ export const ActiveRecordRelationMethods = {
     if (c.groupValues.length > 0 && !c.isEagerLoading)
       return (this._totalCount = await this.countGroups(c));
 
-    const count: unknown = await c.count(columnName as never);
+    const count: unknown = await c.count(columnName);
     if (count instanceof Hash) {
       this._totalCount = count.size;
     } else if (rbObjRespondTo(count, "count")) {
-      this._totalCount = (await (count as AnyRelation).count(columnName as never)) as number;
+      this._totalCount = (await (count as AnyRelation).count(columnName)) as number;
     } else {
       this._totalCount = count as number;
     }

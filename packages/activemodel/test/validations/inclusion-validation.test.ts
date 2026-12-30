@@ -66,10 +66,7 @@ describe("InclusionValidationTest", () => {
       await t(Duration.months(3).until(dateTimeCurrent() as never)).isValid(),
       (v) => v,
     );
-    assertPredicate(
-      await t(Duration.weeks(37).since(dateTimeCurrent() as never)).isInvalid(),
-      (v) => v,
-    );
+    assertPredicate(await t(Duration.weeks(37).since(dateTimeCurrent())).isInvalid(), (v) => v);
     assertPredicate(await t(rangeBegin).isValid(), (v) => v);
     assertPredicate(await t(rangeEnd).isValid(), (v) => v);
   });

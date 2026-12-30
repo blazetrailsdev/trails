@@ -80,11 +80,11 @@ describe("ServerTest", () => {
     }) as never);
 
     vi.spyOn(Trails, "root").mockReturnValue(new Pathname(Dir.mktmpdir()));
-    vi.spyOn(Builder, "parseFile").mockImplementation((async () => {
+    vi.spyOn(Builder, "parseFile").mockImplementation(async () => {
       const app = await Trails.initializeBang();
       await app.loadServer();
       return app;
-    }) as never);
+    });
     await ServerCommand.perform("server", ["-b", "localhost"], {});
 
     const primary = new StringIO(output.join("\n"));

@@ -29,7 +29,9 @@ import { MessagePack } from "./namespaces.js";
 
 export const MSGPACK_EXT_RECURSIVE = 0b0001;
 
-export type PackerProc = (obj: never, packer?: Packer) => unknown;
+export type PackerProc<T = unknown> = { call(obj: T, packer?: Packer): unknown }["call"];
+
+export type ClassInstance<K> = K extends abstract new (...args: never) => infer I ? I : unknown;
 
 export type PackerExtType = [number, PackerProc | null, number];
 
@@ -80,11 +82,11 @@ export class Packer<Io = unknown> {
     return this.compatibilityMode;
   }
 
-  registerType(
+  registerType<K>(
     type: number,
-    klass: unknown,
+    klass: K,
     methodName: string | null = null,
-    block?: PackerProc,
+    block?: PackerProc<ClassInstance<K>>,
   ): null {
     if (
       typeof klass !== "function" &&
@@ -98,7 +100,7 @@ export class Packer<Io = unknown> {
     return this.registerTypeInternal(
       type,
       klass,
-      block || ((obj: unknown) => rbFSend(obj, methodName)),
+      (block as PackerProc | undefined) || ((obj: unknown) => rbFSend(obj, methodName)),
     );
   }
 
@@ -575,14 +577,14 @@ export class Packer<Io = unknown> {
 
       let payload: Uint8Array;
       try {
-        proc(v as never, this);
+        proc(v, this);
         payload = this.buffer.toStr();
       } finally {
         this.buffer.chunks = parentBuffer;
       }
       this.writeExt(extType, payload);
     } else {
-      const payload = proc(v as never) as string | Uint8Array;
+      const payload = proc(v) as string | Uint8Array;
       this.writeExt(extType, payload);
     }
 

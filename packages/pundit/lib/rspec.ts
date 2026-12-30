@@ -8,7 +8,7 @@ import { beforeEach, describe, expect } from "vitest";
 import { newPolicy } from "./context.js";
 import type { PolicyClass } from "./policy-finder.js";
 
-type Description = string | ((user: never, record: never) => string);
+type Description = string | { call(user: unknown, record: unknown): string }["call"];
 
 interface ExampleMetadata {
   permissions: string[];
@@ -121,7 +121,7 @@ export class Matchers {
 
   static description(user: unknown, record: unknown): string | null {
     if (typeof Matchers._description === "function") {
-      return Matchers._description(user as never, record as never);
+      return Matchers._description(user, record);
     }
 
     return Matchers._description;

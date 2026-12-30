@@ -156,7 +156,7 @@ const PASSING = new Set(["match", "lossy_input", "int_float", "encoding", "symbo
 function classify(spec: Spec, input: Wire[], ts: Outcome, rb: Outcome, hits: Set<number>): string {
   const status = classifyOutcome(ts, rb);
   if (status === "match") return status;
-  const args = input.map(decode) as never[];
+  const args = input.map(decode);
   const gap = (spec.permanent ?? []).findIndex((p) => p.match(args, ts, rb));
   if (gap >= 0) {
     hits.add(gap);

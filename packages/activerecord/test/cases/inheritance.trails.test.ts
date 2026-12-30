@@ -154,11 +154,11 @@ describe("subclass_from_attributes with permitted parameters", () => {
   it("converts parameters with to_h before reading the inheritance column", () => {
     const params = new ProtectedParams({ type: "Client" }).permitBang();
 
-    expect(Company.subclassFromAttributes(params as never)).toBe(Client);
+    expect(Company.subclassFromAttributes(params)).toBe(Client);
   });
 
   it("reads the inheritance column from a Map", () => {
-    expect(Company.subclassFromAttributes(new Map([["type", "Client"]]) as never)).toBe(Client);
+    expect(Company.subclassFromAttributes(new Map([["type", "Client"]]))).toBe(Client);
   });
 });
 

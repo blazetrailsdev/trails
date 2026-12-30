@@ -15,3 +15,26 @@ describe("Loader", () => {
     loader.pushDir(1);
   });
 });
+
+describe("load callbacks", () => {
+  const loader = new Loader();
+
+  it("types the value and path of a named constant", () => {
+    loader.onLoad("User", (value, abspath) => {
+      expectTypeOf(value).toEqualTypeOf<unknown>();
+      expectTypeOf(abspath).toEqualTypeOf<string>();
+    });
+    loader.onLoad("User", (klass: { boot(): void }) => klass.boot());
+    // @ts-expect-error the second argument is a String
+    loader.onUnload("User", (_value, abspath) => abspath.toFixed());
+  });
+
+  it("adds the constant path where every constant is watched", () => {
+    loader.onLoad((cpath, value, abspath) => {
+      expectTypeOf(cpath).toEqualTypeOf<string>();
+      expectTypeOf(value).toEqualTypeOf<unknown>();
+      expectTypeOf(abspath).toEqualTypeOf<string>();
+    });
+    loader.onUnload(":ANY", (cpath) => expectTypeOf(cpath).toEqualTypeOf<string>());
+  });
+});

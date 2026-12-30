@@ -264,8 +264,8 @@ describe("Rack::Session::Abstract::Persisted#call", () => {
 describe("Rack::Session::Abstract::SessionHash with a Symbol key", () => {
   it("reads and writes by its name", async () => {
     const session = new SessionHash(stubStore(), stubRequest());
-    expect(await session.get(Symbol.for("foo") as never)).toBe(":bar");
-    await session.set(Symbol.for("cart") as never, 2);
+    expect(await session.get(Symbol.for("foo"))).toBe(":bar");
+    await session.set(Symbol.for("cart"), 2);
     expect(await session.get("cart")).toBe(2);
   });
 });

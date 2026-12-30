@@ -35,6 +35,7 @@ describe("rescueFrom with a plain function as its block", () => {
       [ErrorA, "handler"],
       [ErrorB, "handler"],
     ]);
+    // @ts-expect-error Ruby raises ArgumentError: Need a handler
     expect(() => Host.rescueFrom(ErrorA, ErrorB)).toThrow(/Need a handler/);
   });
 });

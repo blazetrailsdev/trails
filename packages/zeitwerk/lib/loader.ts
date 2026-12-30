@@ -56,8 +56,10 @@ export interface Loader
     Included<typeof RealModName>,
     Included<typeof Callbacks>,
     Included<typeof Helpers>,
-    Included<typeof Config>,
+    Omit<Included<typeof Config>, "onLoad" | "onUnload">,
     Included<typeof EagerLoad> {
+  onLoad: (typeof Config)["onLoad"];
+  onUnload: (typeof Config)["onUnload"];
   tag: string;
   nsfile: string | null;
   /**

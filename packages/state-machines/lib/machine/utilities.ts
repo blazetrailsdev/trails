@@ -112,7 +112,7 @@ export const Utilities = {
         ? name
         : typeof definedIn !== "function" && Object.hasOwn(definedIn, "toString")
           ? String(definedIn)
-          : rbModToS(definedIn as never);
+          : rbModToS(definedIn);
     const location = this.conflictingMethodLocation(scope, method, definedIn);
     const locationLabel = location !== null ? ` at ${location[0]}:${location[1]}` : "";
 

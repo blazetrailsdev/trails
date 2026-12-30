@@ -41,7 +41,7 @@ class Host extends AppBase {
   inApp = false;
   mode: "plain" | "full" | "mountable" = "plain";
   getBuilderClass() {
-    return PluginBuilder as never;
+    return PluginBuilder;
   }
   name() {
     return "blog-admin";

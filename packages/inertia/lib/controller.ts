@@ -100,7 +100,7 @@ export const ClassMethods = {
         Devtools.recorder(this.request)?.shareDeclared(data, source);
       }
       if (block) this._inertiaShared.push(block);
-    }, options as never);
+    }, options);
   },
 
   inertiaConfig(this: ControllerClassHost, attrs: ConfigurationOptions): Configuration {

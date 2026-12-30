@@ -58,9 +58,9 @@ export class Middleware {
 
   inspect(): string {
     if (typeof this.klass === "function" || isModuleObject(this.klass)) {
-      return rbModToS(this.klass as never);
+      return rbModToS(this.klass);
     } else {
-      return rbModToS((this.klass as object).constructor as never);
+      return rbModToS((this.klass as object).constructor);
     }
   }
 

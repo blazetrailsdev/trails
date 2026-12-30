@@ -71,7 +71,7 @@ describe("Serializers", { meta: { versioning: true } }, () => {
       post_ids: [
         [1, 2],
         [3, null],
-      ] as never,
+      ],
     });
     await user.update({ post_ids: [] });
     expect(((await (await user.versions.last())!.reify()) as PostgresUser).post_ids).toEqual([

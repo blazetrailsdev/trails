@@ -65,7 +65,7 @@ describe("sign-ins", () => {
   ];
   let strategy: SignInHost;
   let session: Session;
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
 
   beforeEach(() => {
     strategy = new SignInStrategy(app) as SignInHost;
@@ -75,7 +75,7 @@ describe("sign-ins", () => {
   });
 
   afterEach(() => {
-    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    OmniAuth.config().setRequestValidationPhase(validationPhase);
     vi.restoreAllMocks();
   });
 

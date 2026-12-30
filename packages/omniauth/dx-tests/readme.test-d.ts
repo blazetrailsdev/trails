@@ -20,3 +20,15 @@ describe("OmniAuth", () => {
     > | null>();
   });
 });
+
+describe("Configuration", () => {
+  it("types the env its phase blocks are given", () => {
+    const config = OmniAuth.config();
+    config.onFailure((env) => expectTypeOf(env).toEqualTypeOf<Record<string, unknown>>());
+    config.beforeRequestPhase((env) => env["omniauth.strategy"]);
+    config.beforeCallbackPhase((env: { "omniauth.origin": string }) => env["omniauth.origin"]);
+    // @ts-expect-error Ruby's env is a Hash with String keys, not an Array
+    config.beforeOptionsPhase((env: string[]) => env.length);
+    config.setRequestValidationPhase(config.requestValidationPhase());
+  });
+});

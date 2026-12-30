@@ -28,7 +28,7 @@ export async function captureLog(block: () => unknown): Promise<string> {
   const io = new StringIO();
   const original = [Trails.logger, ActionController.Base.logger] as const;
   try {
-    Trails.logger = ActionController.Base.logger = new Logger(io, { level: Logger.DEBUG }) as never;
+    Trails.logger = ActionController.Base.logger = new Logger(io, { level: Logger.DEBUG });
     await block();
     return io.string();
   } finally {

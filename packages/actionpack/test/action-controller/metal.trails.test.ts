@@ -46,7 +46,7 @@ describe("ActionController::Metal#set_response!", () => {
   it("raises from response=, which cannot wait", async () => {
     const { controller } = await assigned();
 
-    expect(() => (controller.response = [200, {}, []] as never)).toThrow(
+    expect(() => (controller.response = [200, {}, []])).toThrow(
       "response= cannot wait for a body whose close is async",
     );
   });

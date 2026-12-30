@@ -6,9 +6,7 @@ import { StructuredEventSubscriber } from "../lib/structured-event-subscriber.js
 describe("ActiveJob::StructuredEventSubscriber", () => {
   it("leaves a job of an anonymous class out of enqueued_classes", () => {
     const subscriber = new StructuredEventSubscriber();
-    const emitEvent = vi
-      .spyOn(subscriber, "emitEvent")
-      .mockImplementation(() => undefined as never);
+    const emitEvent = vi.spyOn(subscriber, "emitEvent").mockImplementation(() => undefined);
     const jobs = [new (class extends Base {})()];
 
     subscriber.enqueueAll(

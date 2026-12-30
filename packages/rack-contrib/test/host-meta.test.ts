@@ -20,7 +20,7 @@ describe("Rack::HostMeta", () => {
           type: "application/x-schema+json",
         });
       });
-      b.run(new NotFound(File.join(import.meta.dirname, "404.html")) as never);
+      b.run(new NotFound(File.join(import.meta.dirname, "404.html")));
     });
     response = await new MockRequest(app).get("/host-meta");
   });

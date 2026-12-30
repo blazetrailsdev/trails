@@ -104,7 +104,7 @@ describe("OAuth2::Response", () => {
         ).parsed() as Mash;
 
       it("has num keys", () => {
-        expect(keys(parsed() as never).length).toBe(6);
+        expect(keys(parsed()).length).toBe(6);
       });
 
       it("parses string", () => {
@@ -160,7 +160,7 @@ describe("OAuth2::Response", () => {
         ).parsed() as Mash;
 
       it("has num keys", () => {
-        expect(keys(parsed() as never).length).toBe(6);
+        expect(keys(parsed()).length).toBe(6);
       });
 
       it("parses string", () => {

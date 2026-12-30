@@ -129,7 +129,7 @@ describe("OAuth2::Strategy::AuthCode", () => {
     });
 
     it("does not create an error instance", async () => {
-      const initialize = vi.spyOn(OAuth2.Error.prototype as never, "errorMessage");
+      const initialize = vi.spyOn(OAuth2.Error.prototype, "errorMessage");
 
       await subject.getToken(code);
 

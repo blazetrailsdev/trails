@@ -5616,7 +5616,7 @@ describe("TestCallableConstraintValidation", () => {
     expect(() => {
       new RouteSet().draw(function () {
         const ok = () => [200, { "Content-Type": "text/plain" }, []];
-        this.get("/test", { to: ok as never, constraints: new (class {})() as never });
+        this.get("/test", { to: ok, constraints: new (class {})() });
       });
     }).toThrow(ArgumentError);
   });

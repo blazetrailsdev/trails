@@ -89,7 +89,7 @@ describe("share signaling", () => {
       setAlarm: async (at: number) => void (alarm = at),
       getAlarm: async () => alarm,
     };
-    const share = new Share({ storage }, { SHARE_TTL_MS: "1000" } as never);
+    const share = new Share({ storage }, { SHARE_TTL_MS: "1000" });
     const request = (path: string, init: RequestInit = {}) =>
       share.fetch(new Request(`http://share.test/shares/share-0003${path}`, init));
     await request("", { method: "PUT", headers: HOST });
@@ -119,7 +119,7 @@ describe("share signaling", () => {
   });
 
   it("admits the listed origins and each share's origin under a wildcard entry", async () => {
-    const env = { ALLOWED_ORIGINS: "https://play.test, https://*.share.test" } as never;
+    const env = { ALLOWED_ORIGINS: "https://play.test, https://*.share.test" };
     const status = async (origin?: string) => {
       const headers: Record<string, string> = origin ? { origin } : {};
       const request = new Request("https://signal.test/shares/x", { method: "OPTIONS", headers });
@@ -148,7 +148,7 @@ describe("share signaling", () => {
       const env = {
         SHARE_DOMAIN: "share.test",
         PLAYGROUND_URL: "https://play.test/playground/",
-      } as never;
+      };
       const at = (path: string, method = "GET") =>
         worker.fetch(new Request(`https://share-0001.share.test${path}`, { method }), env);
       expect(await (await at("/playground/share.html?share=1")).text()).toBe("build");

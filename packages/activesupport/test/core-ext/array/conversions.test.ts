@@ -51,7 +51,7 @@ describe("ToSentenceTest", () => {
   });
 
   it("one non string element", () => {
-    expect(toSentence([1] as never)).toBe("1");
+    expect(toSentence([1])).toBe("1");
   });
 
   it("does not modify given hash", () => {
@@ -61,7 +61,7 @@ describe("ToSentenceTest", () => {
   });
 
   it("with blank elements", () => {
-    expect(toSentence([null, "one", "", "two", "three"] as never)).toBe(", one, , two, and three");
+    expect(toSentence([null, "one", "", "two", "three"])).toBe(", one, , two, and three");
   });
 
   it("with invalid options", () => {
@@ -81,11 +81,9 @@ describe("ToSentenceTest", () => {
   });
 
   it("always returns string", () => {
-    expect(Object(toSentence([new SafeBuffer("one")] as never))).toBeInstanceOf(String);
-    expect(Object(toSentence([new SafeBuffer("one"), "two"] as never))).toBeInstanceOf(String);
-    expect(Object(toSentence([new SafeBuffer("one"), "two", "three"] as never))).toBeInstanceOf(
-      String,
-    );
+    expect(Object(toSentence([new SafeBuffer("one")]))).toBeInstanceOf(String);
+    expect(Object(toSentence([new SafeBuffer("one"), "two"]))).toBeInstanceOf(String);
+    expect(Object(toSentence([new SafeBuffer("one"), "two", "three"]))).toBeInstanceOf(String);
   });
 
   it("returns no frozen string", () => {

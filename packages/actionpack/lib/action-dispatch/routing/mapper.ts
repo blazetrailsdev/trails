@@ -60,10 +60,12 @@ export type MountableApp =
 
 type TrailsApp = MountableApp & { railtieName(): string; routes(): RouteSet };
 
+type ConstraintCall = {
+  call(requestOrParams: Request & Record<string, unknown>, request: Request): unknown;
+};
+
 export type CallableConstraint =
-  | ((...args: never[]) => unknown)
-  | { matches(req: Request): unknown }
-  | { call(...args: never[]): unknown };
+  ConstraintCall["call"] | { matches(req: Request): unknown } | ConstraintCall;
 
 export interface RouteOptions {
   name?: string | null | false;

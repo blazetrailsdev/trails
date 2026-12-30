@@ -50,7 +50,7 @@ describe("CollectionRenderer over an ActiveRecord::Relation", () => {
       new (Base.withEmptyTemplateCache())(lc, {}, null),
       {
         partial: "posts/post",
-        collection: relation as never,
+        collection: relation,
       },
     );
 
@@ -67,7 +67,7 @@ describe("CollectionRenderer over an ActiveRecord::Relation", () => {
       .order("id");
     await new Renderer(lc).renderPartial(buildView(lc), {
       partial: "posts/post",
-      collection: relation as never,
+      collection: relation,
       cached: (item: unknown) => {
         const post = item as Post;
         seen.push(commentsLoaded(post));

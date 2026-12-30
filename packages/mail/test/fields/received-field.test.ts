@@ -29,9 +29,7 @@ describe("Mail::ReceivedField", () => {
     expect(t.info()).toEqual(
       "from localhost (localhost [127.0.0.1]) by xxx.xxxxx.com (Postfix) with ESMTP id 50FD3A96F for <xxxx@xxxx.com>",
     );
-    expect(t.dateTime()!.equals(DateTime.parse("10 May 2005 17:26:50 +0000 (GMT)") as never)).toBe(
-      true,
-    );
+    expect(t.dateTime()!.equals(DateTime.parse("10 May 2005 17:26:50 +0000 (GMT)"))).toBe(true);
   });
   it("should provide an encoded value", () => {
     const t = new ReceivedField(

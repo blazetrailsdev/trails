@@ -83,8 +83,8 @@ export function cacheStoreVersionBehavior(host: CacheStoreVersionBehaviorHost): 
     const value = SecureRandom.hex();
 
     await cache.write(m1v1, value);
-    expect(await cache.read(m1v1 as never)).toBe(value);
-    expect(await cache.read(m1v2 as never)).toBeNull();
+    expect(await cache.read(m1v1)).toBe(value);
+    expect(await cache.read(m1v2)).toBeNull();
   });
 
   it("reading and writing with model supporting cache version using nested key", async () => {
@@ -95,9 +95,9 @@ export function cacheStoreVersionBehavior(host: CacheStoreVersionBehaviorHost): 
 
     const value = SecureRandom.hex();
 
-    await cache.write(["something", m1v1] as never, value);
-    expect(await cache.read(["something", m1v1] as never)).toBe(value);
-    expect(await cache.read(["something", m1v2] as never)).toBeNull();
+    await cache.write(["something", m1v1], value);
+    expect(await cache.read(["something", m1v1])).toBe(value);
+    expect(await cache.read(["something", m1v2])).toBeNull();
   });
 
   it("fetching with model supporting cache version", async () => {
@@ -123,7 +123,7 @@ export function cacheStoreVersionBehavior(host: CacheStoreVersionBehaviorHost): 
     const value = SecureRandom.hex();
 
     await cache.write(m1v1, value);
-    expect(await cache.isExist(m1v1 as never)).toBeTruthy();
+    expect(await cache.isExist(m1v1)).toBeTruthy();
     expect(await cache.fetch(m1v2 as never)).toBeFalsy();
   });
 

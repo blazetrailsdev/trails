@@ -592,7 +592,7 @@ describe("attributesForCreate (trails)", () => {
   it("keeps a nil composite primary key member", async () => {
     await CpkBook.loadSchema();
     const book = new CpkBook({ author_id: 1, title: "The Rails Way" });
-    expect(attributesForCreate.call(book as never, book.attributeNames())).toContain("id");
+    expect(attributesForCreate.call(book, book.attributeNames())).toContain("id");
   });
 
   it("inserts a nil composite primary key member on create", async () => {
@@ -612,9 +612,7 @@ describe("attributesForCreate (trails)", () => {
   it("drops the primary key of a scalar-keyed record with no id", async () => {
     await Minivan.loadSchema();
     const minivan = new Minivan({ name: "cool.car" });
-    expect(attributesForCreate.call(minivan as never, minivan.attributeNames())).not.toContain(
-      "minivan_id",
-    );
+    expect(attributesForCreate.call(minivan, minivan.attributeNames())).not.toContain("minivan_id");
   });
 });
 

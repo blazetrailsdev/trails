@@ -36,7 +36,7 @@ export class SpecHelpers {
         builder.run(app as never);
       });
     } else if (lint) {
-      return (this._app = new Lint(new Builder(null, {}, block).toApp() as never));
+      return (this._app = new Lint(new Builder(null, {}, block).toApp()));
     } else {
       return (this._app = new Builder(null, {}, block).toApp());
     }

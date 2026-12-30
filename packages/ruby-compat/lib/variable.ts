@@ -310,7 +310,7 @@ export function rbConstWarnIfDeprecated(klass: object, id: string): void {
     if (klass === Object) {
       warn(`constant ::${id} is deprecated`, { category: ":deprecated" });
     } else {
-      warn(`constant ${rbModToS(klass as never)}::${id} is deprecated`, {
+      warn(`constant ${rbModToS(klass)}::${id} is deprecated`, {
         category: ":deprecated",
       });
     }

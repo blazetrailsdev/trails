@@ -139,15 +139,15 @@ export const PropsResolverOptionalInTests = {
 
 /** @missingRailsCall deep_symbolize_keys — PERMANENT */
 export const Assertions = {
-  validateWithBlock(
+  validateWithBlock<F extends Field>(
     inertia: TestResponse | null,
-    field: Field,
-    block: (actual: never) => unknown,
+    field: F,
+    block: { call(actual: TestResponse[F] | undefined): unknown }["call"],
   ): Result {
     const actual = inertia?.[field];
     const negated = `expected ${field} block to return false`;
 
-    if (rtest(block(actual as never))) {
+    if (rtest(block(actual))) {
       return { passed: true, negatedMessage: negated };
     } else {
       return {

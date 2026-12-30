@@ -45,3 +45,18 @@ describe("JWT.decode", () => {
     JWT.decode({ token: "a.b.c" }, "secret");
   });
 });
+
+describe("a jwks loader", () => {
+  it("types the options it is called with", () => {
+    JWT.decode("a.b.c", null, true, {
+      algorithms: ["RS512"],
+      jwks: async (options) => {
+        expectTypeOf(options.kid).toEqualTypeOf<string | null | undefined>();
+        expectTypeOf(options.kidNotFound).toEqualTypeOf<boolean | undefined>();
+        // @ts-expect-error options[:invalidate] is a boolean, or nil
+        options.invalidate?.toFixed();
+        return { keys: [] };
+      },
+    });
+  });
+});

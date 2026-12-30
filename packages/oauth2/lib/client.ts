@@ -59,11 +59,13 @@ export type AccessTokenOptions = Record<string, unknown>;
 export type RequestBlock = (req: ConnectionRequest) => unknown;
 
 /** @noRailsEquivalent PERMANENT */
-export type ExtractAccessToken = (client: Client, hash: never) => unknown;
+export type ExtractAccessToken = {
+  call(client: Client, hash: Params): unknown;
+}["call"];
 
 /** @noRailsEquivalent PERMANENT */
 export interface AccessTokenClass {
-  fromHash(client: Client, hash: never): unknown;
+  fromHash(client: Client, hash: object): unknown;
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -586,7 +588,7 @@ export class Client {
     const accessToken = accessTokenClass.fromHash(
       this,
       // eslint-disable-next-line blazetrails/ruby-compat-native-required -- either side may be a Hash or Mash (Map), which merge dispatches
-      merge(response.parsed() as Params, accessTokenOpts) as never,
+      merge(response.parsed() as Params, accessTokenOpts),
     );
     if (rbObjRespondTo(accessToken, "response=")) {
       (accessToken as { response: Response }).response = response;

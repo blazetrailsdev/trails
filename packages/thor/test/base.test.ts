@@ -250,9 +250,7 @@ describe("Thor::Base", () => {
         ["Foo", [...Object.values((B as unknown as AnyClass).classOptions() as object)]],
       ]);
 
-      const content = await capture(":stdout", () =>
-        myCounter.classOptionsHelp(shellNew(), hash as never),
-      );
+      const content = await capture(":stdout", () => myCounter.classOptionsHelp(shellNew(), hash));
       expect(content).toMatch(/Foo options:/);
       expect(content).toMatch(/--last-name=LAST_NAME/);
     });
