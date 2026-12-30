@@ -434,12 +434,25 @@ const SUBSECX = Symbol("subsecx");
 /** @perf 8x — PERMANENT */
 const PAD2 = Array.from({ length: 100 }, (_, n) => String(n).padStart(2, "0"));
 
-/** @perf 12x — PERMANENT */
-const unmagnifyToFloat = (w: bigint): number => {
-  const c = w / 1_000_000_000n;
-  if (c * 1_000_000_000n === w) return Number(c);
-  return Number(w) / 1_000_000_000;
-};
+interface Wideval {
+  epochNs: bigint;
+  subnano: Rational;
+}
+
+function wsub(wx: Wideval, wy: Wideval): Wideval {
+  if (wx.subnano.isZero() && wy.subnano.isZero()) {
+    return { epochNs: wx.epochNs - wy.epochNs, subnano: NO_SUBNANO };
+  }
+  return { epochNs: wx.epochNs - wy.epochNs, subnano: wx.subnano.add(wy.subnano.mul(-1)) };
+}
+
+function rbTimeUnmagnifyToFloat(w: Wideval): number {
+  if (!w.subnano.isZero()) {
+    return new Rational(w.epochNs, 1).add(w.subnano).quo(TIME_SCALE).toF();
+  } else {
+    return Number(w.epochNs) / TIME_SCALE;
+  }
+}
 
 /** @noRailsEquivalent PERMANENT */
 export class Timezone {
@@ -541,7 +554,7 @@ function rbStrftimeAlloc(
   format: string,
   time: Time,
   vtm: StrftimeVtm,
-  timew: { epochNs: bigint; subnano: Rational },
+  timew: Wideval,
   gmt: boolean,
 ): string | null {
   const ts = timew2timespecExact(timew);
@@ -554,7 +567,7 @@ function rbStrftimeAlloc(
 }
 
 /** `timew2timespec_exact` (`vendor/ruby/v3.3.11/time.c:1973-1989`). */
-function timew2timespecExact(timew: { epochNs: bigint; subnano: Rational }): Timespec | null {
+function timew2timespecExact(timew: Wideval): Timespec | null {
   let tvSec = timew.epochNs / 1_000_000_000n;
   let subsecx = timew.epochNs % 1_000_000_000n;
   if (subsecx < 0n) {
@@ -620,6 +633,11 @@ export class Time extends rbCTime {
   /** @internal */
   get #epochNs(): bigint {
     return (this.#epochNsMemo ??= this.#instantMemo!.epochNanoseconds);
+  }
+
+  /** @internal */
+  get #timew(): Wideval {
+    return { epochNs: this.#epochNs, subnano: this.#subnano };
   }
 
   /** @internal */
@@ -1749,10 +1767,8 @@ export class Time extends rbCTime {
     return this.toI();
   }
 
-  /** @perf 12x — PERMANENT */
   toF(): number {
-    if (this.#subnano.isZero()) return unmagnifyToFloat(this.#epochNs);
-    return this.toR().toF();
+    return rbTimeUnmagnifyToFloat(this.#timew);
   }
 
   toR(): Rational {
@@ -1820,13 +1836,7 @@ export class Time extends rbCTime {
       rbWarning("strftime called with empty format string");
       return "";
     }
-    const str = rbStrftimeAlloc(
-      format,
-      this,
-      new TimeVtm(this),
-      { epochNs: this.#epochNs, subnano: this.#subnano },
-      this.#tzmodeUtc,
-    );
+    const str = rbStrftimeAlloc(format, this, new TimeVtm(this), this.#timew, this.#tzmodeUtc);
     if (str == null) throw new ArgumentError(`invalid format: ${format}`);
     return str;
   }
@@ -1896,14 +1906,7 @@ export class Time extends rbCTime {
   minus(offset: number | bigint | Rational | Time): Time | number;
   minus(offset: unknown): Time | number {
     if (offset instanceof Time) {
-      if (this.#subnano.isZero() && offset.#subnano.isZero()) {
-        return unmagnifyToFloat(this.#epochNs - offset.#epochNs);
-      }
-      return new Rational(this.#epochNs - offset.#epochNs, 1)
-        .add(this.#subnano)
-        .add(offset.#subnano.mul(-1))
-        .quo(1_000_000_000)
-        .toF();
+      return rbTimeUnmagnifyToFloat(wsub(this.#timew, offset.#timew));
     }
     return this.#timeAdd(offset as number | bigint | Rational, -1);
   }
@@ -2108,13 +2111,7 @@ export class Time extends rbCTime {
     fractionDigits = Math.trunc(fractionDigits);
     const { year, mon, mday, hour, min, sec, nsec } = this.#vtm;
     const offset = this.#utcOffset;
-    if (
-      typeof year === "number" &&
-      year >= 1000 &&
-      year <= 9999 &&
-      fractionDigits <= 9 &&
-      offset % 60 === 0
-    ) {
+    if (year >= 1000 && year <= 9999 && fractionDigits <= 9 && offset % 60 === 0) {
       let s = `${year}-${PAD2[mon]}-${PAD2[mday]}T${PAD2[hour]}:${PAD2[min]}:${PAD2[sec]}`;
       if (fractionDigits > 0) s += `.${String(nsec).padStart(9, "0").slice(0, fractionDigits)}`;
       if (this.isUtc()) return `${s}Z`;

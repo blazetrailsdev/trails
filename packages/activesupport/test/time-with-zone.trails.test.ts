@@ -4,6 +4,7 @@ import { TimeZone } from "../lib/values/time-zone.js";
 import { Timezone } from "@blazetrails/tzinfo";
 import { DateTime, Time } from "@blazetrails/date";
 import { DATE_FORMATS } from "../lib/core-ext/time/conversions.js";
+import { Rational } from "@blazetrails/ruby-compat/rational";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { rbObjClass, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -259,5 +260,19 @@ describe("TimeWithZone method_missing in the prototype chain", () => {
     expect(() => (twz as unknown as { noSuchThing(): unknown }).noSuchThing()).toThrow(
       /undefined method/,
     );
+  });
+});
+
+describe("TimeWithZone compared below a nanosecond", () => {
+  it("tells apart two times that share a nanosecond", () => {
+    const utc = TimeZone.find("UTC")!;
+    const time = Time.at(new Rational(1, 3_000_000_000)).utc();
+    const later = new TimeWithZone(time, utc);
+    const earlier = new TimeWithZone(Time.at(0).utc(), utc);
+    expect(later.eql(earlier)).toBe(false);
+    expect(later.eql(time)).toBe(true);
+    expect(later.compareTo(earlier)).toBe(1);
+    expect(earlier.compareTo(time)).toBe(-1);
+    expect(later.toI()).toBe(0);
   });
 });

@@ -622,11 +622,10 @@ export class TimeWithZone {
   }
 
   compareTo(other: unknown): number | null {
-    if (other instanceof TimeWithZone) return this.utc().compare(other.utc());
+    if (other instanceof TimeWithZone || other instanceof Time) return this.utc().compare(other);
     if (other instanceof Temporal.Instant) {
       return signOf(this._zoned.epochNanoseconds - other.epochNanoseconds);
     }
-    if (other instanceof Time) return this.utc().compare(other);
     // boundary: a JS `Date` compares at its own millisecond granularity.
     if (other instanceof Date) {
       const thisMs = this._epochMs;
@@ -643,7 +642,7 @@ export class TimeWithZone {
   }
 
   eql(other: unknown): boolean {
-    if (other instanceof TimeWithZone) return this.utc().compare(other.utc()) === 0;
+    if (other instanceof TimeWithZone || other instanceof Time) return other.eql(this.utc());
     // boundary: eql is duck-typed in Rails (any Time-like); accept Date.
     if (other instanceof Date) {
       return this._epochMs === other.getTime();
@@ -651,7 +650,6 @@ export class TimeWithZone {
     if (other instanceof Temporal.Instant) {
       return this._zoned.epochNanoseconds === other.epochNanoseconds;
     }
-    if (other instanceof Time) return this.utc().compare(other) === 0;
     return false;
   }
 

@@ -16,4 +16,13 @@ describe("trTrans", () => {
       expect(() => trTrans("x", "z-a", "b", false)).toThrow('invalid range "z-a"');
     }
   });
+
+  it("translates a string with and without surrogates alike", () => {
+    expect(trTrans("a\u{1F600}bca", "a-b", "xy", false)).toBe("x\u{1F600}ycx");
+    expect(trTrans("a\u00E9\u{1F600}a", "a\u00E9", "\u{1F601}z", false)).toBe(
+      "\u{1F601}z\u{1F600}\u{1F601}",
+    );
+    expect(trTrans("a\u00E9a", "a\u00E9", "\u{1F601}z", false)).toBe("\u{1F601}z\u{1F601}");
+    expect(trTrans("hello", "a", "b", false)).toBe("hello");
+  });
 });

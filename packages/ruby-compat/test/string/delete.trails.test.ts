@@ -30,4 +30,11 @@ describe("stringDelete", () => {
     expect(stringDelete("he\\llo", "\\\\")).toBe("hello");
     expect(stringDelete("a-b", "a\\-b")).toBe("");
   });
+
+  it("deletes from a string with and without surrogates alike", () => {
+    expect(stringDelete("a\u{1F600}ba", "a")).toBe("\u{1F600}b");
+    expect(stringDelete("abca", "a")).toBe("bc");
+    expect(stringDelete("a\u{1F600}b", "\u{1F600}")).toBe("ab");
+    expect(stringDelete("ab", "\u{1F600}")).toBe("ab");
+  });
 });
