@@ -740,26 +740,22 @@ export function flunk(msg: string | (() => string) | null = null): true {
 export function assertPredicate<T>(
   actual: T,
   predicate: (value: T) => unknown,
-  message?: string,
+  msg: string | (() => string) | null = null,
 ): void {
+  msg = message(msg, null, () => `Expected ${rbInspect(actual)} to satisfy the predicate`);
   const result = predicate(actual);
-  assert(
-    result != null && result !== false,
-    message ?? (() => `Expected ${rbInspect(actual)} to satisfy the predicate`),
-  );
+  assert(result != null && result !== false, msg);
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function assertNotPredicate<T>(
   actual: T,
   predicate: (value: T) => unknown,
-  message?: string,
+  msg: string | (() => string) | null = null,
 ): void {
+  msg = message(msg, null, () => `Expected ${rbInspect(actual)} to not satisfy the predicate`);
   const result = predicate(actual);
-  assert(
-    result == null || result === false,
-    message ?? (() => `Expected ${rbInspect(actual)} to not satisfy the predicate`),
-  );
+  assert(result == null || result === false, msg);
 }
 
 export function assertRespondTo(
@@ -943,18 +939,26 @@ function isEmptyCollection(actual: unknown): unknown {
   return isEmpty(actual as object);
 }
 
-export function assertSame(exp: unknown, act: unknown, msg?: string): void {
-  assert(
-    Object.is(exp, act),
-    msg ?? (() => `Expected ${rbInspect(act)} to be the same as ${rbInspect(exp)}`),
-  );
+export function assertSame(
+  exp: unknown,
+  act: unknown,
+  msg: string | (() => string) | null = null,
+): void {
+  msg = message(msg, null, () => `Expected ${rbInspect(act)} to be the same as ${rbInspect(exp)}`);
+  assert(Object.is(exp, act), msg);
 }
 
-export function assertNotSame(exp: unknown, act: unknown, msg?: string): void {
-  assert(
-    !Object.is(exp, act),
-    msg ?? (() => `Expected ${rbInspect(act)} to not be the same as ${rbInspect(exp)}`),
+export function assertNotSame(
+  exp: unknown,
+  act: unknown,
+  msg: string | (() => string) | null = null,
+): void {
+  msg = message(
+    msg,
+    null,
+    () => `Expected ${rbInspect(act)} to not be the same as ${rbInspect(exp)}`,
   );
+  assert(!Object.is(exp, act), msg);
 }
 
 export function assertOperator(

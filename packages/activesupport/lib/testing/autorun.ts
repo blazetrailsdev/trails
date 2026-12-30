@@ -159,6 +159,117 @@ type TestTask = TestContext["task"];
 const testFns = shared.testFns;
 const getTestFn = (task: TestTask): (() => unknown) =>
   testFns.get(task) ?? TestRunner.getTestFn(task);
+async function runSetupMethods(context: TestContext): Promise<void> {
+  _takeAssertions();
+  const klass = describe(context.task.suite);
+  const testName = `test_${context.task.name.replace(/\s+/g, "_")}`;
+  const defined = rbModMethodDefined(klass, testName);
+  if (defined) throw new RuntimeError(`${testName} is already defined in ${rbModToS(klass)}`);
+  const testCase = (context.testCase = new klass(testName));
+  const suites = [];
+  for (let suite = context.task.suite; suite !== undefined; suite = suite.suite) suites.push(suite);
+  if (!suites.includes(context.task.file)) suites.push(context.task.file);
+  suites.forEach(captureHooks);
+  if (isModuleIncluded(klass, Isolation)) {
+    const body = getTestFn(context.task);
+    const isolated = async (): Promise<void> => {
+      try {
+        await body();
+      } finally {
+        testCase.assertions += (expect.getState().assertionCalls ?? 0) + _takeAssertions();
+      }
+    };
+    iseqLocationSetup(isolated, context.task.file.filepath, context.task.location?.line ?? 0);
+    Object.defineProperty(testCase, testName, { value: isolated, configurable: true });
+    testFns.set(context.task, async () => {
+      const result = await testCase.run();
+      if (env["ISOLATION_TEST"] != null || !result.failure) return;
+      if (result.failure instanceof Skip) context.skip(result.failure.message);
+      throw result.failure instanceof UnexpectedError ? result.failure.error : result.failure;
+    });
+    return;
+  }
+  captured.set(testCase, { from: context.task.result?.errors?.length ?? 0, at: -1, count: 0 });
+  const run = getTestFn(context.task);
+  if (!capturing.has(run)) {
+    const captureExceptions = async (): Promise<void> => {
+      try {
+        await run();
+      } catch (exception) {
+        const e = sanitize(context.testCase, exception);
+        if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
+          const body = captured.get(context.testCase)!;
+          body.at = context.task.result?.errors?.length ?? 0;
+          body.count = Array.isArray(e) ? e.length : 1;
+          context.testCase.failures.push(
+            e instanceof Assertion ? e : new UnexpectedError(e as Error),
+          );
+        }
+        throw e;
+      }
+    };
+    capturing.add(captureExceptions);
+    testFns.set(context.task, captureExceptions);
+  }
+  const test = getTestFn(context.task);
+  iseqLocationSetup(test, context.task.file.filepath, context.task.location?.line ?? 0);
+  Object.defineProperty(testCase, testName, { value: test, configurable: true });
+  if (isModuleIncluded(klass, ExecutorTestHelper)) {
+    executions.set(testCase, await TopLevel.Trails!.application!.executor.runBang());
+  }
+  try {
+    for (const hook of Test.SETUP_METHODS) await rbFSend(testCase, hook);
+  } catch (exception) {
+    const e = sanitize(testCase, exception);
+    if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
+      const body = captured.get(testCase)!;
+      body.at = body.from;
+      body.count = 1;
+      testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e as Error));
+    }
+    throw e;
+  }
+}
+
+async function runTeardownMethods(context: TestContext): Promise<void> {
+  const testCase = context.testCase;
+  if (testCase === undefined || isModuleIncluded(testCase.constructor, Isolation)) return;
+  const task = context.task as {
+    mode?: string;
+    result?: { state?: string; errors?: unknown[] };
+  };
+  testCase.assertions += (expect.getState().assertionCalls ?? 0) + _takeAssertions();
+  (context.task.meta as { assertions?: number }).assertions = testCase.assertions;
+  const { from, at, count } = captured.get(testCase) ?? { from: 0, at: -1, count: 0 };
+  (task.result?.errors ?? []).forEach((e, i) => {
+    if (i < from || (i >= at && i < at + count)) return;
+    const raisedInHooks = raised.get(testCase) ?? [];
+    const j = raisedInHooks.findIndex((r) =>
+      r instanceof Object
+        ? (r as Error).message === (e as Error | null)?.message &&
+          (r as Error).name === (e as Error | null)?.name
+        : String(r) === (e as Error | null)?.message,
+    );
+    if (j !== -1) e = raisedInHooks.splice(j, 1)[0];
+    testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e as Error));
+  });
+  if (task.mode === "skip" || task.mode === "todo" || task.result?.state === "skip") {
+    testCase.failures.push(new Skip());
+  }
+  const failures = testCase.failures.length;
+  try {
+    for (const hook of Test.TEARDOWN_METHODS) {
+      await testCase.captureExceptions(() => rbFSend(testCase, hook));
+    }
+  } finally {
+    const execution = executions.get(testCase);
+    if (execution !== undefined && TopLevel.Trails!.application!.executor.active()) {
+      await execution.completeBang();
+    }
+    executions.delete(testCase);
+  }
+  if (testCase.failures.length > failures) throw testCase.failures[failures];
+}
 
 if ("__vitest_worker__" in globalThis) {
   Object.assign(TestRunner.prototype, { runTask: (task: TestTask) => getTestFn(task)() });
@@ -170,118 +281,8 @@ if ("__vitest_worker__" in globalThis) {
     on(name, ...hooks);
   };
 
-  beforeEach(async (context: TestContext) => {
-    _takeAssertions();
-    const klass = describe(context.task.suite);
-    const testName = `test_${context.task.name.replace(/\s+/g, "_")}`;
-    const defined = rbModMethodDefined(klass, testName);
-    if (defined) throw new RuntimeError(`${testName} is already defined in ${rbModToS(klass)}`);
-    const testCase = (context.testCase = new klass(testName));
-    const suites = [];
-    for (let suite = context.task.suite; suite !== undefined; suite = suite.suite)
-      suites.push(suite);
-    if (!suites.includes(context.task.file)) suites.push(context.task.file);
-    suites.forEach(captureHooks);
-    if (isModuleIncluded(klass, Isolation)) {
-      const body = getTestFn(context.task);
-      const isolated = async (): Promise<void> => {
-        try {
-          await body();
-        } finally {
-          testCase.assertions = (expect.getState().assertionCalls ?? 0) + _takeAssertions();
-        }
-      };
-      iseqLocationSetup(isolated, context.task.file.filepath, context.task.location?.line ?? 0);
-      Object.defineProperty(testCase, testName, { value: isolated, configurable: true });
-      testFns.set(context.task, async () => {
-        const result = await testCase.run();
-        if (env["ISOLATION_TEST"] != null || !result.failure) return;
-        if (result.failure instanceof Skip) context.skip(result.failure.message);
-        throw result.failure instanceof UnexpectedError ? result.failure.error : result.failure;
-      });
-      return;
-    }
-    captured.set(testCase, { from: context.task.result?.errors?.length ?? 0, at: -1, count: 0 });
-    const run = getTestFn(context.task);
-    if (!capturing.has(run)) {
-      const captureExceptions = async (): Promise<void> => {
-        try {
-          await run();
-        } catch (exception) {
-          const e = sanitize(context.testCase, exception);
-          if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
-            const body = captured.get(context.testCase)!;
-            body.at = context.task.result?.errors?.length ?? 0;
-            body.count = Array.isArray(e) ? e.length : 1;
-            context.testCase.failures.push(
-              e instanceof Assertion ? e : new UnexpectedError(e as Error),
-            );
-          }
-          throw e;
-        }
-      };
-      capturing.add(captureExceptions);
-      testFns.set(context.task, captureExceptions);
-    }
-    const test = getTestFn(context.task);
-    iseqLocationSetup(test, context.task.file.filepath, context.task.location?.line ?? 0);
-    Object.defineProperty(testCase, testName, { value: test, configurable: true });
-    if (isModuleIncluded(klass, ExecutorTestHelper)) {
-      executions.set(testCase, await TopLevel.Trails!.application!.executor.runBang());
-    }
-    try {
-      for (const hook of Test.SETUP_METHODS) await rbFSend(testCase, hook);
-    } catch (exception) {
-      const e = sanitize(testCase, exception);
-      if ((e as { code?: unknown } | null)?.code !== "VITEST_PENDING") {
-        const body = captured.get(testCase)!;
-        body.at = body.from;
-        body.count = 1;
-        testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e as Error));
-      }
-      throw e;
-    }
-  });
-
-  afterEach(async (context: TestContext) => {
-    const testCase = context.testCase;
-    if (testCase === undefined || isModuleIncluded(testCase.constructor, Isolation)) return;
-    const task = context.task as {
-      mode?: string;
-      result?: { state?: string; errors?: unknown[] };
-    };
-    testCase.assertions = (expect.getState().assertionCalls ?? 0) + _takeAssertions();
-    (context.task.meta as { assertions?: number }).assertions = testCase.assertions;
-    const { from, at, count } = captured.get(testCase) ?? { from: 0, at: -1, count: 0 };
-    (task.result?.errors ?? []).forEach((e, i) => {
-      if (i < from || (i >= at && i < at + count)) return;
-      const raisedInHooks = raised.get(testCase) ?? [];
-      const j = raisedInHooks.findIndex((r) =>
-        r instanceof Object
-          ? (r as Error).message === (e as Error | null)?.message &&
-            (r as Error).name === (e as Error | null)?.name
-          : String(r) === (e as Error | null)?.message,
-      );
-      if (j !== -1) e = raisedInHooks.splice(j, 1)[0];
-      testCase.failures.push(e instanceof Assertion ? e : new UnexpectedError(e as Error));
-    });
-    if (task.mode === "skip" || task.mode === "todo" || task.result?.state === "skip") {
-      testCase.failures.push(new Skip());
-    }
-    const failures = testCase.failures.length;
-    try {
-      for (const hook of Test.TEARDOWN_METHODS) {
-        await testCase.captureExceptions(() => rbFSend(testCase, hook));
-      }
-    } finally {
-      const execution = executions.get(testCase);
-      if (execution !== undefined && TopLevel.Trails!.application!.executor.active()) {
-        await execution.completeBang();
-      }
-      executions.delete(testCase);
-    }
-    if (testCase.failures.length > failures) throw testCase.failures[failures];
-  });
+  beforeEach(runSetupMethods);
+  afterEach(runTeardownMethods);
 
   collector.on = on;
 
