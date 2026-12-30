@@ -8,7 +8,6 @@ import "../lib/index.js";
 const configurations = Base.configurations();
 Trails.env = "test";
 
-await import("@blazetrails/actionpack/testing");
 await import("./fake-gem.js");
 await import("./fake-app/trails-app.js");
 Trails.logger = new Logger(null);

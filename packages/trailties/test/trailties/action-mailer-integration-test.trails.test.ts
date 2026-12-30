@@ -25,7 +25,7 @@ describe("action_mailer.base with IntegrationTest loaded before boot", () => {
   });
 
   it("includes the mailer test modules without evaluating ActionMailer::TestCase", async () => {
-    expect(Object.getOwnPropertyDescriptor(ActionMailer, "TestCase")?.value).toBeUndefined();
+    expect(ActionMailer.TestCase).toBeUndefined();
     const { TestCase: MailerTestCase } = await import("@blazetrails/actionmailer/test-case");
     const modules = includedModules(IntegrationTest);
     expect(modules).toContain(ActionMailer.TestHelper);
