@@ -14,6 +14,7 @@ import {
   ActiveSupportJSON,
   Logger as ActiveSupportLogger,
   type BacktraceCleaner,
+  type BroadcastLogger,
 } from "@blazetrails/activesupport";
 import { Base } from "@blazetrails/actionview";
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
@@ -145,7 +146,7 @@ export class DebugExceptions {
   }
 
   /** @internal */
-  logArray(logger: ActiveSupportLogger, lines: string[], request: Request): void {
+  logArray(logger: ActiveSupportLogger | BroadcastLogger, lines: string[], request: Request): void {
     if (lines.length === 0) return;
 
     const level = request.getHeader("action_dispatch.debug_exception_log_level") as number | null;
@@ -161,12 +162,8 @@ export class DebugExceptions {
   }
 
   /** @internal */
-  logger(request: Request): ActiveSupportLogger | null {
-    return (
-      (request.logger as ActiveSupportLogger | null | undefined) ??
-      (Base.logger as ActiveSupportLogger | null) ??
-      this.stderrLogger()
-    );
+  logger(request: Request): ActiveSupportLogger | BroadcastLogger | null {
+    return request.logger ?? Base.logger ?? this.stderrLogger();
   }
 
   /** @internal */

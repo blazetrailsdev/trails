@@ -235,6 +235,22 @@ describe("virtualize — state machines", () => {
     ]);
   });
 
+  test.each([
+    ["a scope", `this.scope("ordered", function (by: string) { return this; });`, "ordered"],
+    ["an enum scope", `this.enum("status", ["active"]);`, "notActive"],
+    ["an attachment's scope", `this.hasOneAttached("avatar");`, "withAttachedAvatar"],
+    ["a machine's scope", machine(`"status", (m) => { m.event("e"); }`), "withStatus"],
+  ])("%s stays on relations beside a hand-declared static", (_, body, name) => {
+    const text = (member: string): string =>
+      virtualize(model(body).replace("  static {", `  ${member}\n  static {`), "vehicle.ts").text;
+    const declared = text(`declare static ${name}: () => Relation<Vehicle>;`);
+    const count = (source: string): number =>
+      source.split(`${name}<__Record extends __Model, __Model extends Vehicle>(this:`).length - 1;
+    expect(statics(declared).filter((n) => n === name)).toEqual([name]);
+    expect(count(declared)).toBe(1);
+    expect(count(text(`static ${name}() {}`))).toBe(0);
+  });
+
   test("a reopen of a machine known only by its line adds no scope", () => {
     const { text } = virtualize(car(reopen), "car.ts", {
       baseNames: ["Vehicle"],

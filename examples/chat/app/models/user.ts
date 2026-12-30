@@ -41,7 +41,7 @@ export interface UserScopes {
   withoutBots(): UserRelation;
 }
 
-export type UserRelation = Relation<User> & UserScopes;
+export type UserRelation = UserScopes & Relation<User>;
 
 export interface User
   extends
@@ -62,8 +62,8 @@ export class User extends ApplicationRecord {
   declare role: "member" | "administrator" | "bot";
   declare status: "active" | "deactivated" | "banned";
   declare avatar: One;
-  declare memberships: CollectionProxy<Membership> & MembershipScopes;
-  declare rooms: CollectionProxy<Room> & RoomScopes;
+  declare memberships: MembershipScopes & CollectionProxy<Membership>;
+  declare rooms: RoomScopes & CollectionProxy<Room>;
   declare reachableMessages: CollectionProxy<Message>;
   declare messages: CollectionProxy<Message>;
   declare pushSubscriptions: CollectionProxy<Subscription>;

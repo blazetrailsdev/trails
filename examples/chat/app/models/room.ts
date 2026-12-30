@@ -19,7 +19,7 @@ export interface RoomScopes {
   original(): Promise<Room | null>;
 }
 
-export type RoomRelation = Relation<Room> & RoomScopes;
+export type RoomRelation = RoomScopes & Relation<Room>;
 
 export interface MembershipsExtension {
   grantTo(users: User | User[] | Relation<User>): Promise<unknown>;
@@ -37,10 +37,10 @@ export class Room extends ApplicationRecord {
   declare name: string | null;
   declare type: string;
   declare creator_id: number;
-  declare memberships: CollectionProxy<Membership> & MembershipScopes & MembershipsExtension;
+  declare memberships: MembershipScopes & CollectionProxy<Membership> & MembershipsExtension;
   declare users: CollectionProxy<User>;
   declare readonly userIds: Promise<number[]>;
-  declare messages: CollectionProxy<Message> & MessageScopes;
+  declare messages: MessageScopes & CollectionProxy<Message>;
   declare creator: Promise<User>;
 
   declare static opens: () => RoomRelation;

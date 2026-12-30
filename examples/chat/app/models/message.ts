@@ -22,10 +22,10 @@ import type { User } from "./user.ts";
 
 /** The scopes and class methods a relation of messages answers, as Ruby's relation delegation gives them. */
 export interface MessageScopes {
-  ordered(): Relation<Message> & MessageScopes;
-  withPresentation(): Relation<Message> & MessageScopes;
-  withRichTextBody(): Relation<Message> & MessageScopes;
-  search(query: string): Relation<Message> & MessageScopes;
+  ordered(): MessageScopes & Relation<Message>;
+  withPresentation(): MessageScopes & Relation<Message>;
+  withRichTextBody(): MessageScopes & Relation<Message>;
+  search(query: string): MessageScopes & Relation<Message>;
   lastPage(): Promise<Page>;
   firstPage(): Promise<Page>;
   pageUpdatedSince(time: unknown): Promise<Page>;

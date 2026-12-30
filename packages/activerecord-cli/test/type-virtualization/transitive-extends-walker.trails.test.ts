@@ -545,6 +545,23 @@ describe("collectBaseDescendants", () => {
       );
     });
 
+    test("a hook's scope stays on relations beside a hand-declared static", () => {
+      const app = models(
+        "\n  declare static ordered: () => Kept;\n  static { include(this, Ordered); }\n",
+      );
+      app["app/models/post.ts"] += `import { Ordered } from "./ordered.js";\n`;
+      const files = {
+        ...app,
+        "app/models/ordered.ts": `export const Ordered = defineModule({\n  [included](base) {\n    base.scope("ordered", function () { return this; });\n  },\n});\n`,
+      };
+      expect(readers(files, "post", /declare static ordered: (.*);/)).toEqual(
+        Array(2).fill("() => Kept"),
+      );
+      expect(readers(files, "post", /( ordered<__Record extends __Model, )/)).toEqual(
+        Array(2).fill(" ordered<__Record extends __Model, "),
+      );
+    });
+
     test("a change to an inherited list reaches the parent and an assignment does not", () => {
       const app = (write: string) => ({
         "app/models/application-record.ts": record(),
@@ -630,6 +647,36 @@ describe("collectBaseDescendants", () => {
       ["a rest parameter", `function f(...ks) { for (const k of ks) k.x = []; }\nf(Post);`, "Post"],
       ["a callback", `const f = (g) => g(Post);\nf((k) => { k.x = []; });\nlog(User);`, "Post"],
       ["a taken method", `const { f } = { f(k) { k.x = []; } };\nf(Post);\nlog(User);`, "Post"],
+      [
+        "a taken callback beside a list",
+        `import { run } from "./run.js";\nconst { f } = { f: (k) => { k.push("a"); } };\nrun(Post.x, f);`,
+        "Post, User",
+      ],
+      [
+        "a taken function beside a list",
+        `import { run } from "./run.js";\nfunction g() {\n  const { h: f } = { h: function (k) { k.push("a"); } };\n  run(Post.x, f);\n}`,
+        "Post, User",
+      ],
+      [
+        "a taken callback that reads",
+        `import { run } from "./run.js";\nconst { f } = { f: (k) => { k.join(); } };\nrun(Post.x, f);`,
+        "",
+      ],
+      [
+        "a passed object's key",
+        `const o: any = { k: Post };\nlog(o);\no.k.x = [];\nclass B { k: any = User; g() { log(this.k); } }`,
+        "Post",
+      ],
+      [
+        "a passed instance's field",
+        `class A { k: any = Post; }\nfunction f(h: any) { h.k.x = []; }\nf(new A());\nclass B { k: any = User; g() { log(this.k); } }`,
+        "Post",
+      ],
+      [
+        "a passed unknown's field",
+        `class A { k: any = Post; }\nfunction f(h: any) { h.k.x = []; }\nf(new A());\nf(load());\nclass B { k: any = User; g() { log(this.k); } }`,
+        "Post, User",
+      ],
       ["a returned argument", `const id = (k) => k;\nid(Post).x = [];\nlog(User);`, "Post"],
     ])("types only the columns %s can write as either time", (_, write, written) => {
       const app = {

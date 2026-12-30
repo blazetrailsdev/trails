@@ -168,6 +168,7 @@ export interface ClassInfo {
   calls: RuntimeCall[];
   existingMembers: Set<string>;
   existingStaticMembers: Set<string>;
+  definedStaticMembers: Set<string>;
   classMethods: Map<string, ts.MethodDeclaration[]>;
   existingMemberTypes: Map<string, string>;
   existingStateMachines: Map<string, WrittenStateMachine>;
@@ -356,6 +357,7 @@ function buildClassInfo(
     calls: [],
     existingMembers: new Set(),
     existingStaticMembers: new Set(),
+    definedStaticMembers: new Set(),
     classMethods: new Map(),
     existingMemberTypes: new Map(),
     existingStateMachines: new Map(),
@@ -1217,6 +1219,8 @@ function recordExistingMember(m: ts.ClassElement, info: ClassInfo): void {
   const isStatic = modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword) ?? false;
   if (isStatic) info.existingStaticMembers.add(name);
   else info.existingMembers.add(name);
+  if (isStatic && (!ts.isPropertyDeclaration(m) || m.initializer))
+    info.definedStaticMembers.add(name);
   const isPublic = !modifiers?.some(
     (mod) =>
       mod.kind === ts.SyntaxKind.PrivateKeyword || mod.kind === ts.SyntaxKind.ProtectedKeyword,

@@ -88,10 +88,8 @@ export function synthesizeDeclares(
   );
   const attributeTypes = new Map<string, NonNullable<RenderedLine["attribute"]>>();
   const declaredNames = new Set(info.existingMembers);
-  const declaredStaticNames = new Set([
-    ...info.existingStaticMembers,
-    ...(opts.inheritedStateMachines?.staticMembers ?? []),
-  ]);
+  const inheritedStaticNames = new Set(opts.inheritedStateMachines?.staticMembers);
+  const declaredStaticNames = new Set([...info.existingStaticMembers, ...inheritedStaticNames]);
   const emit = (l: RenderedLine): void => {
     (l.isStatic ? declaredStaticNames : declaredNames).add(l.declaredName);
     if (l.attribute?.attributeMethods && info.serializedColumns.has(l.declaredName)) {
@@ -107,7 +105,6 @@ export function synthesizeDeclares(
       l = attributeLine(memberName, "string | null", l.declaredName, "string | number | null");
     }
     if (l.attribute) attributeTypes.set(l.declaredName, l.attribute);
-    if (l.relationScope) relationScopeLines.push(l.relationScope);
     if (mergeAttributeInterface && l.attribute) {
       interfaceLines.push(
         `${INDENT}get ${l.attribute.memberName}(): ${l.attribute.readerType};`,
@@ -124,6 +121,12 @@ export function synthesizeDeclares(
       if (mergeAttributeInterface) interfaceLines.push(`${INDENT}${member}${signature};`);
       else out.push(`${INDENT}declare ${member}: ${signature.replace(/\): /, ") => ")};`);
     }
+  };
+  const relationScopes = new Set(info.definedStaticMembers);
+  const generateRelationMethod = ({ declaredName, relationScope }: RenderedLine): void => {
+    if (!relationScope || relationScopes.has(declaredName)) return;
+    relationScopes.add(declaredName);
+    relationScopeLines.push(relationScope);
   };
   const aliases = opts.classNameAliases;
   const targets = opts.associationTargets;
@@ -154,6 +157,7 @@ export function synthesizeDeclares(
       (name) => createTimeZoneConversionAttribute(name, info, opts),
       opts.schemaColumnsByTable,
     )) {
+      generateRelationMethod(line);
       const emitted = line.isStatic ? declaredStaticNames : synthesizedInstanceNames;
       if (emitted.has(line.declaredName)) continue;
       if (!line.skipIfPresent || !memberPresent(info, line)) {
@@ -164,11 +168,13 @@ export function synthesizeDeclares(
   }
   for (const machine of machines) {
     for (const line of renderStateMachineClassMethods(info, machine, opts.superName)) {
+      if (!inheritedStaticNames.has(line.declaredName)) generateRelationMethod(line);
       if (!declaredStaticNames.has(line.declaredName)) emit(line);
     }
   }
   const aasmMachines = aasmMachinesOf(info, opts.inheritedStateMachines?.aasm);
   for (const line of aasmMachines.flatMap((machine) => renderAasmClassMethods(info, machine))) {
+    if (!inheritedStaticNames.has(line.declaredName)) generateRelationMethod(line);
     if (!declaredStaticNames.has(line.declaredName)) emit(line);
   }
   for (const line of renderSchemaColumnDeclares(info, synthesizedInstanceNames, opts)) {
