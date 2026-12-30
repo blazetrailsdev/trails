@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ValueType } from "@blazetrails/activemodel";
 import { Base } from "../../lib/base.js";
 import { loadSchemaFromAdapter } from "../../lib/model-schema.js";
@@ -475,5 +475,51 @@ describe("a schema load two flows want on one pinned connection (trails)", () =>
     const alone = await schemaQueries(1);
     expect(alone).toBeGreaterThan(0);
     expect(await schemaQueries(2)).toBe(alone);
+  });
+});
+
+describe("a synchronous schema load ahead of the primary key (trails)", () => {
+  fixtures({});
+  afterEach(() => vi.restoreAllMocks());
+
+  it("leaves the key for the awaited load to find", async () => {
+    class Cold extends Base {
+      static override tableName = "owners";
+    }
+    const { schemaCache } = Cold.connectionPool();
+    await schemaCache.clearDataSourceCacheBang("owners");
+    await schemaCache.columnsHash("owners");
+    expect(Object.keys(Cold.columnsHash())).toContain("owner_id");
+
+    await Cold.loadSchema();
+    expect(Cold.primaryKey).toBe("owner_id");
+  });
+
+  it("does not send a second caller away before the first load has the key", async () => {
+    class Cold extends Base {
+      static override tableName = "owners";
+    }
+    const { schemaCache } = Cold.connectionPool();
+    await schemaCache.clearDataSourceCacheBang("owners");
+
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const primaryKeys = schemaCache.primaryKeys.bind(schemaCache);
+    const reached = new Promise<void>((resolve) => {
+      vi.spyOn(schemaCache, "primaryKeys").mockImplementation(async (tableName) => {
+        resolve();
+        await released;
+        return await primaryKeys(tableName);
+      });
+    });
+
+    const first = Cold.loadSchema();
+    await reached;
+    expect(Object.keys(Cold.columnsHash())).toContain("owner_id");
+    const second = Cold.loadSchema().then(() => Cold.primaryKey);
+    setTimeout(release, 20);
+
+    expect(await second).toBe("owner_id");
+    await first;
   });
 });

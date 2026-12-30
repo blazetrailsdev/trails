@@ -444,7 +444,7 @@ export class Base extends Model {
   declare static readonly predicateBuilder: import("./relation/predicate-builder.js").PredicateBuilder;
 
   static async loadSchema(this: AbstractModel): Promise<void> {
-    if (ModelSchema.isSchemaLoaded.call(this)) return;
+    if (ModelSchema.isSchemaLoaded.call(this) && Object.hasOwn(this, "_primaryKey")) return;
     const state = this as unknown as {
       _schemaLoadPromise?: Promise<void>;
       _schemaLoadOwnedLock?: boolean;
