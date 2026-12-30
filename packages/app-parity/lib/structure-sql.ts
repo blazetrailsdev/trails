@@ -31,13 +31,7 @@ const SHADOW = /_(data|idx|content|docsize|config|segments|segdir|stat|node|pare
 const SESSION =
   /^(SET|USE|BEGIN|COMMIT|START|LOCK|UNLOCK|PRAGMA|DROP|COMMENT ON|SELECT pg_catalog\.set_config)\b/i;
 
-const ACTIONS: Record<string, string | undefined> = {
-  CASCADE: "cascade",
-  RESTRICT: "restrict",
-  "SET NULL": "nullify",
-  "SET DEFAULT": "default",
-  "NO ACTION": undefined,
-};
+const ACTIONS: Options = { CASCADE: "cascade", RESTRICT: "restrict", "SET NULL": "nullify" };
 
 const OF_COLUMN = ["NOT", "NULL", "DEFAULT", "PRIMARY", "UNIQUE", "CHECK", "REFERENCES"];
 OF_COLUMN.push("CONSTRAINT", "COLLATE", "GENERATED", "AS", "AUTO_INCREMENT", "COMMENT");
@@ -210,11 +204,8 @@ class StructureReader {
       c.accept("REFERENCES");
       const toTable = c.name();
       const keys = c.isAt("(") ? c.group().map((part) => part.name()) : ["id"];
-      const options = {
-        column: columns.length === 1 ? columns[0] : columns,
-        ...(keys.join() === "id" ? {} : { primary_key: keys.length === 1 ? keys[0] : keys }),
-        ...this.#constraintOptions(c),
-      };
+      const key = keys.join() === "id" ? {} : { primary_key: keys.length === 1 ? keys[0] : keys };
+      const options = { column: columns, ...key, ...this.#constraintOptions(c) };
       const args = [table.name, toTable, options];
       this.#statements.push({ call: "add_foreign_key", args, line });
     } else if (this.dialect === "postgresql" && c.accept("UNIQUE")) {
@@ -241,7 +232,7 @@ class StructureReader {
     while (!c.isDone) {
       if (c.accept("ON")) {
         const event = c.accept("DELETE") ? "on_delete" : c.accept("UPDATE") && "on_update";
-        const action = c.acceptAny(...Object.keys(ACTIONS)) ?? "";
+        const action = c.acceptAny(...Object.keys(ACTIONS), "NO ACTION") ?? "";
         const isDefault = this.dialect === "mysql" && action === "RESTRICT";
         if (event && !isDefault) options[event] = ACTIONS[action];
       } else if (c.accept("DEFERRABLE")) options.deferrable = "immediate";
@@ -270,13 +261,11 @@ class StructureReader {
     const start = c.copy();
     let isExpression = false;
     const columns = c.group().map((part) => {
-      const isColumn = part.isName && !part.isCall;
+      const { isColumn } = part;
       const column = isColumn ? part.name() : "";
       if (part.isAt("(") && isColumn) lengths[column] = Number(part.groupText());
-      if (this.dialect === "postgresql" && part.isName && !part.isAt("DESC")) {
-        const opclass = part.copy().path().at(-1)!;
-        if (/_ops(_\w+)?$/.test(opclass)) opclasses[column] = part.path().at(-1)!;
-      }
+      const opclass = part.copy().path().at(-1)!;
+      if (/_ops(_\w+)?$/.test(opclass)) opclasses[column] = part.path().at(-1)!;
       part.accept("ASC");
       const order = part.rest();
       if (/^(DESC|NULLS \w+|DESC NULLS \w+)$/i.test(order)) {

@@ -10,22 +10,21 @@ import { imagePath } from "../../lib/action-dispatch/system-testing/test-helpers
 
 const trails = TopLevel.Trails;
 let slowRequest = "";
+const answerSlowly = async () => {
+  slowRequest = "started";
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  slowRequest = "finished";
+  return 200;
+};
 TopLevel.Trails = {
   ...trails,
   root: () => new Pathname(Dir.pwd()),
   application: {
-    call: async (env: Record<string, unknown>) => {
-      if (env.PATH_INFO === "/slow") {
-        slowRequest = "started";
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        slowRequest = "finished";
-      }
-      return [
-        200,
-        { "content-type": "text/html" },
-        ['<h1>Posts</h1><label>Title <input name="title" value="Hello"></label>'],
-      ];
-    },
+    call: async ({ PATH_INFO }: Record<string, unknown>) => [
+      PATH_INFO === "/slow" ? await answerSlowly() : 200,
+      { "content-type": "text/html" },
+      ['<h1>Posts</h1><label>Title <input name="title" value="Hello"></label>'],
+    ],
   },
 } as unknown as typeof TopLevel.Trails;
 afterAll(() => {

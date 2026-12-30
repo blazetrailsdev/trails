@@ -12,10 +12,8 @@ const POSTGRESQL: Record<string, string> = {
   numeric: "decimal",
   smallint: "integer",
   bytea: "binary",
-  "bit varying": "bit_varying",
-  "timestamp without time zone": "datetime",
+  timestamp: "datetime",
   "timestamp with time zone": "timestamptz",
-  "time without time zone": "time",
 };
 
 const MYSQL: Record<string, string> = { varchar: "string", char: "string", varbinary: "binary" };
@@ -34,11 +32,12 @@ function postgresqlType(sqlType: string, enums: ReadonlySet<string>): ColumnType
     /^([\w."]+(?: varying| precision)?)(?:\(([\d,]+)\))?( with(?:out)? time zone)?(\[\])*$/;
   const [, name = "", args = "", zone = "", array] = read.exec(sqlType) ?? [];
   if (name === "") return [sqlType, {}];
-  const base = name.replace(/^public\./, "").replaceAll('"', "") + zone;
+  const zoned = zone === " without time zone" ? "" : zone;
+  const base = name.replace(/^public\./, "").replaceAll('"', "") + zoned;
   const isArray = array === undefined ? {} : { array: true };
   if (enums.has(base)) return ["enum", { enum_type: base, ...isArray }];
   const numbers = args === "" ? [] : args.split(",").map(Number);
-  const unqualified = base.split(".").at(-1)!;
+  const unqualified = base.split(".").at(-1)!.replace(" ", "_");
   const type = Object.hasOwn(POSTGRESQL, base) ? POSTGRESQL[base] : unqualified;
   const [first] = numbers;
   const options: Options = { ...isArray };
@@ -71,24 +70,17 @@ function mysqlType(sqlType: string): ColumnType {
   return [type, { limit: MYSQL_LIMITS[name], ...unsigned }];
 }
 
-const SQLITE: [RegExp, string][] = [
-  [/^bigint\b/i, "bigint"],
-  [/^json/i, "json"],
-  [/decimal|numeric|number/i, "decimal"],
-  [/double|float/i, "float"],
-  [/datetime|timestamp/i, "datetime"],
-  [/time/i, "time"],
-  [/date/i, "date"],
-  [/int/i, "integer"],
-  [/text|clob/i, "text"],
-  [/binary|blob/i, "binary"],
-  [/char/i, "string"],
-  [/boolean/i, "boolean"],
-];
+const SQLITE = {
+  ...{ "^bigint": "bigint", "^json": "json", "decimal|numeric|number": "decimal" },
+  ...{ "double|float": "float", "datetime|timestamp": "datetime", time: "time", date: "date" },
+  ...{ int: "integer", "text|clob": "text", "binary|blob": "binary", char: "string" },
+  boolean: "boolean",
+};
 
 function sqliteType(sqlType: string): ColumnType {
   const numbers = [...sqlType.matchAll(/(?<=\([\d\s,]*)\d+(?=[\d\s,]*\))/g)].map(Number);
-  const type = SQLITE.find(([pattern]) => pattern.test(sqlType))?.[1] ?? sqlType;
+  const type =
+    Object.entries(SQLITE).find(([p]) => new RegExp(p, "i").test(sqlType))?.[1] ?? sqlType;
   const [first] = numbers;
   if (type === "decimal") return [type, decimal(numbers)];
   if (type === "datetime") return [type, { precision: first ?? null }];
@@ -105,12 +97,39 @@ export function columnType(
   return dialect === "mysql" ? mysqlType(sqlType) : sqliteType(sqlType);
 }
 
+const TIMES = ["datetime", "time", "timestamp", "timestamptz"];
+
+function timeDefault(value: string, type: string): string | null {
+  if (value.startsWith("0000")) return null;
+  const text = `${type === "time" ? "2000-01-01 " : ""}${value}`;
+  const time = Date.parse(/:.*[+-]\d\d/.test(text) ? text : `${text}Z`);
+  return Number.isNaN(time) ? value : new Date(time).toISOString().slice(0, 19).replace("T", " ");
+}
+
+function intervalDefault(value: string): string {
+  const part = (count = "", unit: string) => (Number(count) ? `${Number(count)}${unit}` : "");
+  const [, sign, ...clock] = /(-?)(\d+):(\d+):([\d.]+)/.exec(value) ?? [];
+  const days = ["y", "m", "d"].map((unit) => new RegExp(`(-?\\d+) ${unit}`).exec(value)?.[1]);
+  const date = days.map((count, i) => part(count, "YMD"[i])).join("");
+  const time = clock.map((count, i) => part(`${sign}${count}`, "HMS"[i])).join("");
+  return time === "" && date !== "" ? `P${date}` : `P${date}T${time || "0S"}`;
+}
+
+function fromHex(hex: string): string {
+  return hex.replace(/../g, (byte) => String.fromCharCode(parseInt(byte, 16)));
+}
+
 function castDefault(value: string, type: string, { precision, scale }: Options): unknown {
+  if (TIMES.includes(type)) return timeDefault(value, type);
   switch (type) {
     case "integer":
     case "bigint":
     case "float":
-      return Number(value);
+      return Number({ true: 1, false: 0 }[value.toLowerCase()] ?? value);
+    case "interval":
+      return intervalDefault(value);
+    case "binary":
+      return value.startsWith("\\x") ? fromHex(value.slice(2)) : value;
     case "decimal": {
       const [whole, fraction = ""] = value.split(".");
       if (precision !== undefined && scale === undefined) return whole;
@@ -148,8 +167,9 @@ function literal(expression: string, dialect: StructureSqlDialect): string | und
   }
   const [, single, double, bare, hex] =
     /^'([^|]*)'$|^"([^|]*)"$|^(-?\d+(?:\.\d*)?|true|false)$|x'(.*)'/i.exec(expression) ?? [];
-  const bytes = hex?.replace(/../g, (byte) => String.fromCharCode(parseInt(byte, 16)));
-  return single?.replaceAll("''", "'") ?? double?.replaceAll('""', '"') ?? bare ?? bytes;
+  return (
+    single?.replaceAll("''", "'") ?? double?.replaceAll('""', '"') ?? bare ?? (hex && fromHex(hex))
+  );
 }
 
 export function defaultValue(
@@ -166,6 +186,6 @@ export function defaultValue(
   if (options.array !== true) return castDefault(value, type, options);
   const elements = value.slice(1, -1).matchAll(/"((?:[^"\\]|\\.)*)"|([^,]+)/g);
   return [...elements].map(([, string, bare]) =>
-    castDefault(string?.replace(/\\(.)/g, "$1") ?? bare, type, options),
+    bare === "NULL" ? null : castDefault(string?.replace(/\\(.)/g, "$1") ?? bare, type, options),
   );
 }

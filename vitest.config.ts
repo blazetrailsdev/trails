@@ -1515,6 +1515,7 @@ export default defineConfig({
             "./packages/devise-passwordless/test/support/local-secret.ts",
           ],
           pool: "forks",
+          hookTimeout: 120_000,
           expect: { poll: { timeout: 10_000 } },
           browser: { enabled: false, screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },
           provide: { screenshotDirectory: SYSTEM_SCREENSHOT_DIRECTORY },

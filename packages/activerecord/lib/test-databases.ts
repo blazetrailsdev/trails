@@ -3,6 +3,7 @@ import { ActiveSupport, getEnv } from "@blazetrails/activesupport";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Base } from "./base.js";
 import { DEFAULT_ENV } from "./connection-handling.js";
+import { AdapterNotSpecified } from "./errors.js";
 import { DatabaseTasks } from "./tasks/database-tasks.js";
 
 export class TestDatabases {
@@ -36,6 +37,11 @@ export class TestDatabases {
     }
   }
 
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   * @inventedArm throw — PERMANENT
+   */
   static async createAndLoadSchema(
     i: number,
     { envName, name }: { envName: string; name?: string },
@@ -44,8 +50,14 @@ export class TestDatabases {
     setEnv("VERBOSE", "false");
 
     try {
-      const dbConfigs = Base.configurations().configsFor({ envName, includeHidden: true });
-      for (const dbConfig of name == null ? dbConfigs : [dbConfigs.find((c) => c.name === name)!]) {
+      let dbConfigs = Base.configurations().configsFor({ envName, includeHidden: true });
+      if (name != null) {
+        const dbConfig = Base.configurations().configsFor({ envName, name, includeHidden: true });
+        const message = `The \`${name}\` database is not configured for the \`${envName}\` environment.`;
+        if (dbConfig == null) throw new AdapterNotSpecified(message);
+        dbConfigs = [dbConfig];
+      }
+      for (const dbConfig of dbConfigs) {
         dbConfig._database = `${dbConfig.database}_${i}`;
 
         if (dbConfig.databaseTasks()) {

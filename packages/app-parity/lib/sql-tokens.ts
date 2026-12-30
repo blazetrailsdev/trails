@@ -15,7 +15,7 @@ const REST = String.raw`(?<word>[A-Za-z_\u0080-\uffff][\w$\u0080-\uffff]*)|\d+(?
 const TOKENS: Record<StructureSqlDialect, string> = {
   postgresql: [
     COMMON,
-    String.raw`^\\[^\n]*`,
+    String.raw`(?<close>^\\[^\n]*)`,
     String.raw`[eE]'(?<string>(?:[^'\\]|\\[^]|'')*)'`,
     String.raw`\$(?<tag>\w*)\$[^]*?\$\k<tag>\$`,
     String.raw`'(?<quoted>(?:[^']|'')*)'|"(?<name>(?:[^"]|"")*)"`,
@@ -61,14 +61,10 @@ export class SqlCursor {
     return this.#i >= this.tokens.length;
   }
 
-  get isName(): boolean {
-    const kind = this.tokens[this.#i]?.kind;
-    return kind !== undefined && kind !== "other";
-  }
-
-  get isCall(): boolean {
+  get isColumn(): boolean {
     const [token, next, inner] = this.tokens.slice(this.#i);
-    return token?.kind === "word" && next?.value === "(" && !/^\d+$/.test(inner?.value ?? "");
+    const isCall = next?.value === "(" && !/^\d+$/.test(inner?.value ?? "");
+    return token.kind === "name" || (token.kind === "word" && !isCall);
   }
 
   #slice(from: number, to: number): string {
@@ -81,10 +77,8 @@ export class SqlCursor {
 
   isAt(words: string): boolean {
     return words.split(" ").every((word, i) => {
-      const token = this.tokens[this.#i + i];
-      return (
-        token !== undefined && /word|other/.test(token.kind) && token.value.toUpperCase() === word
-      );
+      const { kind, value } = this.tokens[this.#i + i] ?? {};
+      return /word|other/.test(kind ?? "") && value?.toUpperCase() === word;
     });
   }
 
@@ -156,9 +150,7 @@ export class SqlCursor {
   }
 
   rest(): string {
-    const text = this.#slice(this.#i, this.tokens.length);
-    this.#i = this.tokens.length;
-    return text;
+    return this.until([]);
   }
 }
 
@@ -179,12 +171,10 @@ export function* sqlStatements(sql: string, dialect: StructureSqlDialect): Gener
     }
     const pattern = new RegExp(TOKENS[dialect], "my");
     pattern.lastIndex = at;
-    const found = pattern.exec(sql)!;
-    const [text] = found;
-    const { space, open, close, word, ...groups } = found.groups!;
+    const { 0: text, groups: found } = pattern.exec(sql)!;
+    const { space, open, close, word, ...groups } = found!;
     if (groups.delimiter) delimiter = groups.delimiter;
-    const isPsql = dialect === "postgresql" && text.startsWith("\\");
-    if (!(space || open || close || groups.delimiter || isPsql)) {
+    if (!(space || open || close || groups.delimiter)) {
       const name = groups.name ?? groups.tick ?? groups.bracket;
       const quote = groups.quoted?.replaceAll("''", "'");
       const string = quote ?? (groups.string && unescapeString(groups.string));

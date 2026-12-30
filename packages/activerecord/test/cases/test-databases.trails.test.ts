@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { getEnv } from "@blazetrails/activesupport";
 import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { TestDatabases } from "../../lib/test-databases.js";
-import { Base } from "../../lib/index.js";
+import { AdapterNotSpecified, Base } from "../../lib/index.js";
 import { DatabaseConfigurations } from "../../lib/database-configurations.js";
 import { DatabaseTasks } from "../../lib/tasks/database-tasks.js";
 import * as connectionHandling from "../../lib/connection-handling.js";
@@ -56,27 +56,18 @@ describe("TestDatabases.createAndLoadSchema", () => {
   });
 
   it("rebuilds only the named database", async () => {
-    const mockReconstructFromSchema = vi
-      .spyOn(DatabaseTasks, "reconstructFromSchema")
-      .mockResolvedValue(undefined);
+    const rebuild = vi.spyOn(DatabaseTasks, "reconstructFromSchema").mockResolvedValue(undefined);
     vi.spyOn(connectionHandling, "establishConnection").mockResolvedValue(undefined as never);
-    Base.configurations({
-      arunit: {
-        primary: { adapter: "sqlite3", database: "test/db/primary.sqlite3" },
-        hub: { adapter: "sqlite3", database: "test/db/hub.sqlite3" },
-      },
-    });
-    const databaseOf = (name: string) =>
-      Base.configurations().configsFor({ envName: "arunit", name })!.database;
+    const [primary, hub] = ["primary", "hub"].map((database) => ({ adapter: "sqlite3", database }));
+    Base.configurations({ arunit: { primary, hub } });
 
     await TestDatabases.createAndLoadSchema(3, { envName: "arunit", name: "primary" });
 
-    const rebuilt = mockReconstructFromSchema.mock.calls.map(([dbConfig]) => dbConfig.name);
-    expect(rebuilt).toEqual(["primary"]);
-    expect(databaseOf("primary")).toBe("test/db/primary.sqlite3_3");
-    expect(databaseOf("hub")).toBe("test/db/hub.sqlite3");
+    expect(rebuild.mock.calls.map(([dbConfig]) => dbConfig.name)).toEqual(["primary"]);
+    const databases = Base.configurations().configsFor({ envName: "arunit" });
+    expect(databases.map(({ database }) => database)).toEqual(["primary_3", "hub"]);
     const misspelt = TestDatabases.createAndLoadSchema(3, { envName: "arunit", name: "hbu" });
-    await expect(misspelt).rejects.toThrow(TypeError);
+    await expect(misspelt).rejects.toThrow(AdapterNotSpecified);
   });
 
   it("restores VERBOSE and re-establishes connection after schema load failure", async () => {

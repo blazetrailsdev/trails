@@ -454,6 +454,7 @@ function dialectOf(adapter = ""): StructureSqlDialect | undefined {
 }
 
 const NESTED = String.raw`((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)`;
+const GROUP = new RegExp(String.raw`\(${NESTED}\)`, "g");
 const WHOLE = new RegExp(String.raw`(?<=Constraint )\(${NESTED}\)$`);
 const TERM = new RegExp(
   String.raw`(?<=^|Constraint |\(|\bAND |\bOR )\(${NESTED}\)(?=$|\)| AND | OR )`,
@@ -465,7 +466,7 @@ function withoutRedundantParens(check: string): string {
     .replace(WHOLE, "$1")
     .replace(/(?<!\w)\(([^\s()]+|\w+\([^()]*\)|ARRAY\[[^()]*\])\)(?=::)/g, "$1")
     .replace(TERM, (_, inner) =>
-      /\bOR\b/i.test(inner) ? `(${withoutRedundantParens(inner)})` : inner,
+      /\bOR\b/i.test(inner.replace(GROUP, "")) ? `(${withoutRedundantParens(inner)})` : inner,
     );
   return kept === check ? kept : withoutRedundantParens(kept);
 }
@@ -548,7 +549,7 @@ export async function compareSchema(
       results.push(await compareDump(app, rubyFile, schema, cache, databases));
       continue;
     }
-    const unsupported = `${rubyFile} is not read: ${DATABASE_YML} names no known adapter for it, so set levels.schema.structureSqlDialect`;
+    const unsupported = `${rubyFile} is not read: set levels.schema.structureSqlDialect`;
     results.push({ rubyFile, tsFile: null, surface, items: [], extra: [], unsupported });
   }
   const compared = migrations
