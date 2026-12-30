@@ -264,8 +264,10 @@ class AppVisitor < Prism::Visitor
 
   def visit_call_node(node)
     args = node.arguments&.arguments || []
-    mark_owner(node, args) if @owners.any? && @singleton.zero?
     receiver = node.receiver&.slice || "self"
+    return with_hook(0, @option_mergers.merge("self" => {})) { super } if node.name == :class_eval && receiver != "self" && @option_mergers.key?(receiver)
+
+    mark_owner(node, args) if @owners.any? && @singleton.zero?
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name) && @option_mergers.key?(receiver)
     @filters.concat(defaults_of(node, args)) if node.name == :default
     @filters << valued(node, "", text(args.first)) if STREAMS.include?(node.name) && args.any?
@@ -278,8 +280,8 @@ class AppVisitor < Prism::Visitor
       add_scope(node, args.first) if node.receiver && node.name == :scope && args.first.is_a?(Prism::SymbolNode)
       return without_macros { visit_listed_call(node, args) { super } }
     end
-    if inherited && node.name == :with_options && node.block.is_a?(Prism::BlockNode)
-      return with_options(node.block, MacroCall.new(node, inherited).merged_options) { super }
+    if @option_mergers.key?(receiver) && node.name == :with_options && node.block.is_a?(Prism::BlockNode)
+      return with_options(node.block, MacroCall.new(node, @option_mergers[receiver]).merged_options) { super }
     end
     visit_listed_call(node, args) { super }
   end
@@ -445,7 +447,7 @@ class AppVisitor < Prism::Visitor
 
   def namespace?(body, in_class)
     held = in_class ? [Prism::ClassNode, Prism::ModuleNode] : [Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode]
-    body.is_a?(Prism::StatementsNode) && body.body.all? { |node| held.include?(node.class) }
+    body.is_a?(Prism::StatementsNode) && body.body.all? { |node| held.include?(node.class) || (node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[autoload private_constant].include?(node.name)) }
   end
 
   def mark_owner(node, args)

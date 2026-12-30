@@ -4,7 +4,7 @@
   "better_errors": { "reason": "development tooling for Ruby processes" },
   "bigdecimal": {
     "use": "@blazetrails/ruby-compat",
-    "reason": "standard library; no sqrt or power"
+    "reason": "standard library; no sqrt, power, floor, ceil or truncate"
   },
   "binding_of_caller": { "reason": "development tooling for Ruby processes" },
   "bootsnap": { "reason": "caches Ruby compilation" },
@@ -29,7 +29,10 @@
   "logger": { "use": "@blazetrails/ruby-compat", "reason": "standard library; no log rotation" },
   "minitest": { "use": "vitest", "reason": "test framework" },
   "mocha": { "use": "vitest", "reason": "test doubles" },
-  "net-http": { "use": "@blazetrails/ruby-compat", "reason": "standard library; no post_form" },
+  "net-http": {
+    "use": "@blazetrails/ruby-compat",
+    "reason": "standard library; no Net::HTTP.post or post_form, and no put, patch or delete"
+  },
   "ostruct": { "reason": "Ruby standard library; a JS object is open already" },
   "pp": { "use": "@blazetrails/ruby-compat", "reason": "standard library; no Kernel#pp" },
   "propshaft": { "use": "@blazetrails/vite-trails", "reason": "Vite serves assets" },

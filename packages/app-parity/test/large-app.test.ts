@@ -95,9 +95,11 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
       "rails/app/models/concerns/priced.rb":
         "module Priced; def self.included(base); base.has_many :prices; base.scope :sold, -> { }; other.has_many :pages; has_many :leaves; end; end",
       "rails/app/models/concerns/shelved.rb":
-        "module Shelved; extend ActiveSupport::Concern; included do |base|; base.belongs_to :shelf; has_many :boxes; other.has_many :pages; end; end",
+        "module Shelved; extend ActiveSupport::Concern; included do |base|; base.belongs_to :shelf; base.class_eval { has_many :boxes }; other.has_many :pages; end; end",
       "rails/app/controllers/concerns/audited.rb":
-        "module Audited; def self.included(base); base.before_action :audit; other.before_action :stray; end; end",
+        "module Audited; def self.included(base); base.before_action :audit; other.before_action :stray; base.class_eval do; before_action :classic; end; end; end",
+      "rails/app/controllers/a_controller.rb":
+        "class AController; with_options(only: :show) { |c| c.before_action :opted }; end",
     });
     const files = await extractRuby(app);
     const rows = Object.values(files).flatMap(({ models = {}, filters = [] }) => [
@@ -105,7 +107,7 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
       ...filters.map((f) => `${f.macro} ${f.name}`),
     ]);
     expect(rows.sort().join(", ")).toBe(
-      "before_action :audit, belongs_to shelf, has_many boxes, has_many prices, scope sold",
+      "before_action :audit, before_action :classic, before_action :opted, belongs_to shelf, has_many boxes, has_many prices, scope sold",
     );
     await scaffold(app, []);
     await main(app, ["--json"]);
@@ -117,7 +119,7 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
     const ruby = `class Novel < Book; end
 class Missing < Book; end
 module Library; class Kind; end; class Lost < StandardError; end; end
-module Names; LIST = [].freeze; end
+module Names; autoload :G, "g"; LIST = [].freeze; private_constant :LIST; end
 class Shape; end
 class Poem < Book; belongs_to :author; end
 class Shelf; def books = []; end`;
@@ -141,6 +143,8 @@ export class Shelf { books() {} }`;
     ]);
     await main(app, ["--missing"]);
     expect(lines).toContainEqual(expect.stringContaining("classes 4/5"));
+    await main(app, ["api", "--missing"]);
+    expect(lines).toContainEqual(expect.stringContaining("- Poem ("));
   });
 
   it("reads a class held in a static member", async () => {

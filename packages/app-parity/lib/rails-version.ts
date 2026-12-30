@@ -1,4 +1,4 @@
-import { parseRuby } from "./app-compare.js";
+import { parseRuby, type RubyFile } from "./app-compare.js";
 import { loadGemRegistry, parseLockfile } from "./deps.js";
 import type { App } from "./load-config.js";
 import { NON_LITERAL } from "./models.js";
@@ -11,7 +11,7 @@ export interface RailsVersion {
   loadDefaults?: string | null;
 }
 
-const APPLICATION = "config/application.rb";
+export const APPLICATION = "config/application.rb";
 
 export const FRAMEWORK_DEFAULTS = /(^|\/)config\/initializers\/new_framework_defaults_[^/]*\.rb$/;
 
@@ -22,10 +22,10 @@ function compareMinor(a: string, b: string): number {
   return major - other || minor - otherMinor;
 }
 
-export async function readRails({
-  rubyRoot,
-  levels,
-}: Pick<App, "rubyRoot" | "levels">): Promise<RailsVersion> {
+export async function readRails(
+  { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,
+  extracted?: RubyFile,
+): Promise<RailsVersion> {
   const read = async (name: string): Promise<string | undefined> => {
     const file = File.join(rubyRoot, name);
     return (await File.isFileAsync(file)) ? File.readAsync(file) : undefined;
@@ -36,10 +36,13 @@ export async function readRails({
   const source = await read(APPLICATION);
   if (source === undefined) return { app, ported };
   try {
-    const parsed = await parseRuby(levels, { [APPLICATION]: ["config", source] });
-    return { app, ported, loadDefaults: parsed[APPLICATION].loadDefaults ?? null };
+    const { [APPLICATION]: parsed } = extracted
+      ? { [APPLICATION]: extracted }
+      : await parseRuby(levels, { [APPLICATION]: ["config", source] });
+    return { app, ported, loadDefaults: parsed.loadDefaults ?? null };
   } catch (error) {
     if (!(error instanceof ParityError)) throw error;
+    console.error(`${APPLICATION} is not read: ${error.message}`);
     return { app, ported, loadDefaults: NON_LITERAL };
   }
 }
@@ -66,6 +69,6 @@ export async function railsLines(
   return [line, ...rest];
 }
 
-export async function printRails(app: App): Promise<void> {
-  for (const line of await railsLines(app, await readRails(app))) console.log(line);
+export async function printRails(app: App, extracted?: RubyFile): Promise<void> {
+  for (const line of await railsLines(app, await readRails(app, extracted))) console.log(line);
 }

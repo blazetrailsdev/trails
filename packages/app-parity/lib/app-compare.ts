@@ -9,14 +9,14 @@ import { compareGems, gemItems, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { scoreLocalGems } from "./gem-compare.js";
 import { appInflector, type InflectionCall } from "./inflections.js";
-import { jobFilterKind, jobItems, jobKind, linkMailerViews } from "./jobs.js";
+import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
 import { LEVELS, SURFACE_LEVELS, configuredGlobs, globOf } from "./levels.js";
 import { isSpec, isSurfaceDisabled, levelOf, roleOf } from "./levels.js";
 import type { FloorsConfig, Level, ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { compareModels } from "./models.js";
 import { ParityError } from "./parity-error.js";
-import { railsLines, readRails } from "./rails-version.js";
+import { APPLICATION, railsLines, readRails } from "./rails-version.js";
 import { readReadiness, readinessLines } from "./readiness.js";
 import type { CallFile, Inflections, Names, RailsManifest, Readiness } from "./readiness.js";
 import {
@@ -304,25 +304,16 @@ function tsTests(source: string, file: string): TsTest[] {
     }));
 }
 
-type RubyFilters = NonNullable<RubyFile["filters"]>;
-
-function countedFilters(rubyFile: string, info: RubyFile, levels: ResolvedLevels): RubyFilters {
-  const level = levelOf(rubyFile, levels);
-  const macros = [...FILTER_MACROS, ...(levels.controllers.filters ?? [])];
-  return (info.filters ?? []).filter((f) => {
-    if (level === "jobs") return jobFilterKind(rubyFile, f) !== undefined;
-    return level === "controllers" && macros.includes(f.macro);
-  });
-}
-
 function classItems(
   { owners = {}, models = {} }: RubyFile,
   members: readonly { owner?: string }[],
   { declared, exported }: TsPort,
+  isModelsRun: boolean,
 ): ItemResult[] {
   const rubyOwners = Object.keys(owners);
   const counted = new Set(members.map((m) => m.owner));
-  for (const [owner, rows] of Object.entries(models)) if (rows.length > 0) counted.add(owner);
+  const declaring = isModelsRun ? Object.keys(models).filter((o) => models[o].length > 0) : [];
+  for (const owner of declaring) counted.add(owner);
   const rest = rubyOwners.filter((owner) => !counted.has(owner) && !owners[owner].namespace);
   const taken = new Set(
     rubyOwners.filter((o) => counted.has(o)).map((o) => exportedName(o, rubyOwners, exported)),
@@ -337,11 +328,10 @@ function classItems(
   });
 }
 
-function controllerItems(
-  { permits = [] }: RubyFile,
-  filters: RubyFilters,
-  port: TsFilters,
-): ItemResult[] {
+function controllerItems(info: RubyFile, port: TsFilters, levels: ResolvedLevels): ItemResult[] {
+  const { permits = [] } = info;
+  const macros = [...FILTER_MACROS, ...(levels.controllers.filters ?? [])];
+  const filters = (info.filters ?? []).filter((f) => macros.includes(f.macro));
   const matched = matchFilters(filters, port.filters);
   const permitted = matchPermits(permits, port.permits);
   const item = (name: string, line: number, kind: Kind, isMatched: boolean): ItemResult => {
@@ -365,6 +355,7 @@ export async function compareApp(
   app: Pick<App, "tsRoot" | "levels">,
   rubyFiles: Record<string, RubyFile>,
   cache: ExtractCache = new ExtractCache(),
+  isModelsRun = true,
 ): Promise<FileResult[]> {
   const results: FileResult[] = [];
   for (const [rubyFile, info] of Object.entries(rubyFiles)) {
@@ -400,13 +391,15 @@ export async function compareApp(
     const source = await readIfExists(File.join(app.tsRoot, tsFile));
     let port: TsPort = { members: [], declared: [], exported: [], filters: [], permits: [] };
     if (source !== null) {
-      const sf = ts.createSourceFile(tsFile, source, ts.ScriptTarget.ESNext, false);
-      port = await cache.fetchTs(tsFile, source, () => ({
-        members: tsDeclaredMembers(source, tsFile),
-        declared: declaredNames(sf),
-        exported: [...exportedNames(sf), ...staticClasses(sf).keys()],
-        ...tsFilters(source, tsFile, filterMacros(app.levels)),
-      }));
+      port = await cache.fetchTs(tsFile, source, () => {
+        const sf = ts.createSourceFile(tsFile, source, ts.ScriptTarget.ESNext, false);
+        return {
+          members: tsDeclaredMembers(source, tsFile),
+          declared: declaredNames(sf),
+          exported: [...exportedNames(sf), ...staticClasses(sf).keys()],
+          ...tsFilters(source, tsFile, filterMacros(app.levels)),
+        };
+      });
     }
     const rubyOwners = Object.keys(info.owners ?? {});
     const items = methods.map((m): ItemResult => ({
@@ -415,10 +408,12 @@ export async function compareApp(
       ...kindOf(level, m, rubyFile),
       status: isPorted(m, port.members, port.declared, rubyOwners) ? "matched" : "missing",
     }));
-    const filters = countedFilters(rubyFile, info, app.levels);
-    if (level === "controllers") items.push(...controllerItems(info, filters, port));
-    if (level === "jobs") items.push(...jobItems(rubyFile, filters, port.filters));
-    items.push(...classItems(info, [...methods, ...filters], port));
+    const macros: ItemResult[] = [];
+    if (level === "controllers") macros.push(...controllerItems(info, port, app.levels));
+    if (level === "jobs") macros.push(...jobItems(rubyFile, info.filters ?? [], port.filters));
+    const lines = new Set(macros.map((item) => item.line));
+    const filters = (info.filters ?? []).filter((f) => lines.has(f.line));
+    items.push(...macros, ...classItems(info, [...methods, ...filters], port, isModelsRun));
     if (items.length === 0) continue;
     results.push({
       rubyFile,
@@ -679,14 +674,17 @@ export async function main(app: App, args: string[]): Promise<number> {
   const isReadinessRun = args.includes("--readiness");
   if (isReadinessRun && !isRubyRead) throw new ParityError("--readiness reads more than deps");
   let readiness: Readiness | undefined;
+  let application: RubyFile | undefined;
   let left: Pick<Report, "unread" | "skippedMethods"> = {};
   const results: FileResult[] = [];
   if (isRubyRead) {
     const rails = isReadinessRun ? await requireManifest(app) : await readManifest(app);
     const cache = await openCache(app);
     const rubyFiles = await extractRuby(app, cache);
-    results.push(...(await compareApp(app, rubyFiles, cache)), ...(await compareTemplates(app)));
+    results.push(...(await compareApp(app, rubyFiles, cache, surfaces.includes("models"))));
+    results.push(...(await compareTemplates(app)));
     linkMailerViews(results);
+    application = rubyFiles[APPLICATION];
     results.push(...(await compareSettings(app, rubyFiles, cache, rails?.entities)));
     if (surfaces.includes("api") && (only === undefined || only === "routes")) {
       results.push(...(await compareRoutes(app, rubyFiles)));
@@ -713,7 +711,7 @@ export async function main(app: App, args: string[]): Promise<number> {
     ? await scoreLocalGems(app, await compareGems(app.rubyRoot, app, await readManifest(app)))
     : undefined;
   if (gems) results.push(gemItems(gems));
-  const rails = await readRails(app);
+  const rails = await readRails(app, application);
   const report = { ...buildReport(name, levels, surfaces, results), rails };
   for (const { level, glob } of configuredGlobs(levels)) {
     const isMatched = (await globFiles(app.rubyRoot, globOf(glob))).length > 0;
