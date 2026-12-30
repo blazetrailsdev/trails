@@ -1,7 +1,6 @@
 import "../constants.boot.generated.js";
 import { isPresent } from "@blazetrails/activesupport";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
-import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { environment } from "../command.js";
 import { Base } from "../command/base.js";
@@ -20,10 +19,9 @@ export class BootCommand extends Base {
   declare options: ThorOptions<Record<string, unknown> & { environment?: string }>;
 
   static {
-    const klass = this as unknown as ThorClass;
     include(this, EnvironmentArgument);
-    klass.desc("boot", "Boot the application and exit");
-    klass.methodAdded("perform");
+    this.desc("boot", "Boot the application and exit");
+    this.methodAdded("perform");
   }
 
   /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.1.4.1/railties/lib/rails/command/environment_argument.rb:15-25 */

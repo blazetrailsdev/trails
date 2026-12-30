@@ -1,5 +1,4 @@
 import type { Base as ActiveRecordBase } from "@blazetrails/activerecord";
-import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
@@ -34,28 +33,27 @@ export class BuildCommand extends Base {
   >;
 
   static {
-    const klass = this as unknown as ThorClass;
-    klass.classOption("check", {
+    this.classOption("check", {
       type: "boolean",
       default: true,
       desc: "Type-check the application after building.",
     });
-    klass.classOption("watch", {
+    this.classOption("watch", {
       type: "boolean",
       default: false,
       desc: "Rebuild the views and re-check on change.",
     });
-    klass.classOption("openapi", {
+    this.classOption("openapi", {
       type: "string",
       lazyDefault: "write",
       enum: ["write", "check"],
       desc: "Write the OpenAPI document after the check; --openapi=check compares it.",
     });
-    klass.desc(
+    this.desc(
       "build",
       "Precompile the views, write the autoload manifests to .trails and type-check",
     );
-    klass.methodAdded("perform");
+    this.methodAdded("perform");
   }
 
   /** @noRailsEquivalent PERMANENT */

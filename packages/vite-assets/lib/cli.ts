@@ -69,15 +69,14 @@ export class CLI extends Thor {
   }
 
   static {
-    const klass = this as unknown as typeof CLI & ThorClass;
-    klass.register("build", Build, { aliases: ["b"] });
-    klass.register("clobber", Clobber, { aliases: ["clean", "clear"] });
-    klass.register("dev", Dev, { aliases: ["d", "serve"] });
-    klass.register("install", Install);
-    klass.register("ssr", SSR);
-    klass.register("version", Version, { aliases: ["v", "-v", "--version", "info"] });
-    klass.register("upgrade", Upgrade, { aliases: ["update"] });
-    klass.register("upgrade_packages", UpgradePackages, { aliases: ["update_packages"] });
+    this.register("build", Build, { aliases: ["b"] });
+    this.register("clobber", Clobber, { aliases: ["clean", "clear"] });
+    this.register("dev", Dev, { aliases: ["d", "serve"] });
+    this.register("install", Install);
+    this.register("ssr", SSR);
+    this.register("version", Version, { aliases: ["v", "-v", "--version", "info"] });
+    this.register("upgrade", Upgrade, { aliases: ["update"] });
+    this.register("upgrade_packages", UpgradePackages, { aliases: ["update_packages"] });
   }
 
   static isExitOnFailure(): boolean {

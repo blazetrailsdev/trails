@@ -2,7 +2,6 @@ import "../constants.initializers.generated.js";
 import { isPresent } from "@blazetrails/activesupport";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbModName } from "@blazetrails/ruby-compat/object";
-import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { Trails } from "../trails.js";
 import { environment } from "../command.js";
@@ -22,13 +21,12 @@ export class InitializersCommand extends Base {
   declare options: ThorOptions<Record<string, unknown> & { environment?: string }>;
 
   static {
-    const klass = this as unknown as ThorClass;
     include(this, EnvironmentArgument);
-    klass.desc(
+    this.desc(
       "initializers",
       "Print out all defined initializers in the order they are invoked by Trails.",
     );
-    klass.methodAdded("perform");
+    this.methodAdded("perform");
   }
 
   /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.1.4.1/railties/lib/rails/command/environment_argument.rb:15-25 */

@@ -13,7 +13,6 @@ import { LoadError } from "@blazetrails/ruby-compat/load-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { abort } from "@blazetrails/ruby-compat/process-adapter";
-import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { environment } from "../command.js";
 import { APP_PATH } from "../app-path.js";
@@ -138,25 +137,24 @@ export class DbconsoleCommand extends Base {
   declare options: ThorOptions<Record<string, unknown> & DBConsoleOptions>;
 
   static {
-    const klass = this as unknown as ThorClass;
     include(this, EnvironmentArgument);
-    klass.classOption("includePassword", {
+    this.classOption("includePassword", {
       aliases: "-p",
       type: "boolean",
       desc: "Automatically provide the password from database.yml",
     });
-    klass.classOption("mode", {
+    this.classOption("mode", {
       enum: ["html", "list", "line", "column"],
       type: "string",
       desc: "Automatically put the sqlite3 database in the specified mode",
     });
-    klass.classOption("header", { type: "boolean" });
-    klass.classOption("database", {
+    this.classOption("header", { type: "boolean" });
+    this.classOption("database", {
       aliases: "--db",
       type: "string",
       desc: "Specify the database to use.",
     });
-    klass.methodAdded("perform");
+    this.methodAdded("perform");
   }
 
   /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.1.4.1/railties/lib/rails/command/environment_argument.rb:15-25 */

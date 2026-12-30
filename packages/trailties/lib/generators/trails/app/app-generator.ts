@@ -1,5 +1,4 @@
 import "../../../constants.trails-app-app-generator.generated.js";
-import type { ThorClass } from "@blazetrails/thor";
 import { File } from "@blazetrails/ruby-compat/file";
 import { included } from "@blazetrails/ruby-compat/include";
 import { STDOUT } from "@blazetrails/ruby-compat/io";
@@ -677,8 +676,7 @@ export class AppGenerator extends AppBase {
   }
 
   static banner(): string {
-    return `trails new ${(this as unknown as ThorClass)
-      .arguments()
+    return `trails new ${this.arguments()
       .map((a) => a.usage())
       .join(" ")} [options]`;
   }

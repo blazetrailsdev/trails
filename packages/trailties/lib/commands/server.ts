@@ -19,7 +19,6 @@ import {
   type ServerOptions as RackupServerOptions,
 } from "@blazetrails/rackup";
 import { demodulize, isPresent, underscore } from "@blazetrails/activesupport";
-import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import * as Command from "../command.js";
 import { APP_PATH } from "../app-path.js";
@@ -184,69 +183,68 @@ export class ServerCommand extends Base {
   _userSuppliedOptions?: string[];
 
   static {
-    const klass = this as unknown as ThorClass;
     include(this, EnvironmentArgument);
 
-    klass.classOption("port", {
+    this.classOption("port", {
       aliases: "-p",
       type: "numeric",
       desc: "Run Trails on the specified port - defaults to 3000.",
       banner: "port",
     });
-    klass.classOption("binding", {
+    this.classOption("binding", {
       aliases: "-b",
       type: "string",
       desc: "Bind Trails to the specified IP - defaults to 'localhost' in development and '0.0.0.0' in other environments'.",
       banner: "IP",
     });
-    klass.classOption("config", {
+    this.classOption("config", {
       aliases: "-c",
       type: "string",
       default: "config.ts",
       desc: "Use a custom rackup configuration.",
       banner: "file",
     });
-    klass.classOption("daemon", {
+    this.classOption("daemon", {
       aliases: "-d",
       type: "boolean",
       default: false,
       desc: "Run server as a Daemon.",
     });
-    klass.classOption("using", {
+    this.classOption("using", {
       aliases: "-u",
       type: "string",
       desc: "Specify the Rack server used to run the application (thin/puma/webrick).",
       banner: "name",
     });
-    klass.classOption("pid", {
+    this.classOption("pid", {
       aliases: "-P",
       type: "string",
       desc: `Specify the PID file. Defaults to ${this.DEFAULT_PIDFILE} in development.`,
     });
-    klass.classOption("devCaching", {
+    this.classOption("devCaching", {
       aliases: "-C",
       type: "boolean",
       default: null,
       desc: "Specify whether to perform caching in development.",
     });
-    klass.classOption("restart", { type: "boolean", default: null, hide: true });
-    klass.classOption("earlyHints", {
+    this.classOption("restart", { type: "boolean", default: null, hide: true });
+    this.classOption("earlyHints", {
       type: "boolean",
       default: null,
       desc: "Enable HTTP/2 early hints.",
     });
-    klass.classOption("logToStdout", {
+    this.classOption("logToStdout", {
       type: "boolean",
       default: null,
       optional: true,
       desc: "Whether to log to stdout. Enabled by default in development when not daemonized.",
     });
 
-    klass.desc("server", "Start the Trails server");
-    klass.methodAdded("perform");
-    klass.noCommands(() => {
-      klass.methodAdded("serverOptions");
-      klass.methodAdded("environment");
+    this.desc("server", "Start the Trails server");
+    this.methodAdded("perform");
+    this.noCommands(() => {
+      this.methodAdded("serverOptions");
+      this.methodAdded("environment");
     });
   }
 
@@ -334,7 +332,7 @@ export class ServerCommand extends Base {
       }
 
       const userSuppliedOptions: string[] = [];
-      const classOptions = (this.constructor as unknown as ThorClass).classOptions();
+      const classOptions = (this.constructor as typeof ServerCommand).classOptions();
       for (const option of Object.values(classOptions)) {
         if (
           option.aliases.some((name) => userFlag[name]) ||

@@ -5,7 +5,6 @@ import { TopLevel, rbModName } from "@blazetrails/ruby-compat/object";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { chomp } from "@blazetrails/ruby-compat/string/chomp";
 import { underscore } from "@blazetrails/activesupport";
-import type { ThorClass } from "@blazetrails/thor";
 import * as ThorActions from "@blazetrails/thor/actions";
 import { Base } from "../../command/base.js";
 import { Trails } from "../../trails.js";
@@ -18,29 +17,28 @@ export class UpdateCommand extends Base {
   >;
 
   static {
-    const klass = this as unknown as ThorClass;
     include(this, ThorActions.Actions);
     this.addRuntimeOptionsBang();
 
-    klass.desc(
+    this.desc(
       "update",
       "Update configs and some other initially generated files (or use just update:configs or update:bin)",
     );
-    klass.methodAdded("perform");
-    klass.desc("configs", "Update config files in the application config/ directory", {
+    this.methodAdded("perform");
+    this.desc("configs", "Update config files in the application config/ directory", {
       hide: true,
     });
-    klass.methodAdded("configs");
-    klass.desc("bin", "Add or update executables in the application bin/ directory", {
+    this.methodAdded("configs");
+    this.desc("bin", "Add or update executables in the application bin/ directory", {
       hide: true,
     });
-    klass.methodAdded("bin");
-    klass.desc("public_directory", "Add or update files in the application public/ directory", {
+    this.methodAdded("bin");
+    this.desc("public_directory", "Add or update files in the application public/ directory", {
       hide: true,
     });
-    klass.methodAdded("publicDirectory");
-    klass.desc("active-storage", "Run the active-storage:update command", { hide: true });
-    klass.methodAdded("activeStorage");
+    this.methodAdded("publicDirectory");
+    this.desc("active-storage", "Run the active-storage:update command", { hide: true });
+    this.methodAdded("activeStorage");
   }
 
   /** @internal */

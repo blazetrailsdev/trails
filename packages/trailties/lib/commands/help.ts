@@ -1,15 +1,13 @@
 import "../constants.help.generated.js";
-import type { ThorClass } from "@blazetrails/thor";
 import { Base } from "../command/base.js";
 import { printingCommands } from "../command.js";
 
 export class HelpCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
     this.hideCommandBang();
 
-    klass.methodAdded("help");
-    klass.methodAdded("helpExtended");
+    this.methodAdded("help");
+    this.methodAdded("helpExtended");
   }
 
   async help(..._args: unknown[]): Promise<void> {

@@ -7,7 +7,7 @@ import { rbClearMethodCache } from "@blazetrails/ruby-compat/method-cache";
 import { kebabCase, rbModName, rbObjAsString as toS } from "@blazetrails/ruby-compat/object";
 import { TSE } from "@blazetrails/ruby-compat/tse";
 import { rbFBinding } from "@blazetrails/ruby-compat/variable";
-import { Thor, type ThorClass } from "@blazetrails/thor";
+import { Thor } from "@blazetrails/thor";
 import type { Basic } from "@blazetrails/thor/shell/basic";
 import type { Command as ThorCommand } from "@blazetrails/thor/command";
 import type { Base as ThorBase, BaseConfig } from "@blazetrails/thor/base";
@@ -15,12 +15,6 @@ import { Error as ThorError } from "@blazetrails/thor/error";
 import type { Shell } from "@blazetrails/thor/shell";
 import { Command, HELP_MAPPINGS, hiddenCommands } from "../command.js";
 import { Actions } from "./actions.js";
-
-declare module "@blazetrails/thor" {
-  interface Thor {
-    invokeCommand(command: ThorCommand, ...args: unknown[]): Promise<unknown>;
-  }
-}
 
 const __dir__ = import.meta.dirname;
 
@@ -42,8 +36,7 @@ export class Base extends Thor {
 
   static {
     classAttribute.call(this, "bin", { instanceAccessor: false, default: "bin/trails" });
-    const klass = this as unknown as ThorClass;
-    klass.noCommands(() => {
+    this.noCommands(() => {
       this.methodAdded("executable");
       this.methodAdded("invokeCommand");
     });
@@ -69,12 +62,7 @@ export class Base extends Thor {
     options: Record<string, unknown> = {},
   ): void | Promise<string | null> {
     if (usage != null) {
-      return (Thor as unknown as ThorClass).desc.call(
-        this as unknown as ThorClass,
-        usage,
-        description,
-        options,
-      );
+      return Thor.desc.call(this, usage, description, options);
     } else {
       return this.classUsage();
     }
@@ -85,14 +73,13 @@ export class Base extends Thor {
    * @inventedArm if — PERMANENT
    */
   static namespace(name: string | null = null): string {
-    const thor = Thor as unknown as ThorClass;
     if (name != null) {
       DescendantsTracker.registerSubclass(Object.getPrototypeOf(this), this);
-      return thor.namespace.call(this as unknown as ThorClass, name);
+      return Thor.namespace.call(this, name);
     } else {
       if (!Object.hasOwn(this, "_namespace") || this._namespace == null) {
-        this._namespace = thor.namespace
-          .call(this as unknown as ThorClass)
+        this._namespace = Thor.namespace
+          .call(this)
           .replace(/_command$/, "")
           .replace(/:command:/, ":")
           .replaceAll("_", "-");
@@ -103,7 +90,7 @@ export class Base extends Thor {
 
   static methodAdded(meth: string): void {
     DescendantsTracker.registerSubclass(Object.getPrototypeOf(this), this);
-    (Thor as unknown as ThorClass).methodAdded.call(this as unknown as ThorClass, meth);
+    Thor.methodAdded.call(this, meth);
   }
 
   static hideCommandBang(): void {
@@ -122,11 +109,11 @@ export class Base extends Thor {
       if (rbObjMethod(this.prototype, "help").arity() === 0) args.length = 0;
     }
 
-    await (this as unknown as ThorClass).dispatch(command, [...args], null, config);
+    await this.dispatch(command, [...args], null, config);
   }
 
   static printingCommands(): [string, string | null][] | Promise<[string, string | null][]> {
-    return Object.entries((this as unknown as ThorClass).commands())
+    return Object.entries(this.commands())
       .filter(([, command]) => !command.isHidden())
       .map(([name, command]) => [this.namespacedName(name), command.description]);
   }
@@ -148,7 +135,7 @@ export class Base extends Thor {
   }
 
   static async help(shell: Basic, ...rest: unknown[]): Promise<void> {
-    await (Thor as unknown as ThorClass).help.call(this as unknown as ThorClass, shell, ...rest);
+    await Thor.help.call(this, shell, ...rest);
     if ((await this.classUsage()) != null) shell.say(await this.classUsage());
   }
 
@@ -196,7 +183,6 @@ export class Base extends Thor {
 
   /** @internal */
   static createCommand(meth: string): boolean {
-    const klass = this as unknown as ThorClass & { _usage?: unknown; _desc?: unknown };
     if (meth === "perform") {
       Object.defineProperty(this.prototype, this.commandName(), {
         value: (this.prototype as unknown as Record<string, unknown>)[meth],
@@ -204,13 +190,13 @@ export class Base extends Thor {
         configurable: true,
       });
       rbClearMethodCache();
-      klass.methodAdded(this.commandName());
+      this.methodAdded(this.commandName());
       return true;
     } else {
-      if (!Object.hasOwn(this, "_usage") || klass._usage == null) klass._usage = kebabCase(meth);
-      if (!Object.hasOwn(this, "_desc") || klass._desc == null) klass._desc = "";
+      if (!Object.hasOwn(this, "_usage") || this._usage == null) this._usage = kebabCase(meth);
+      if (!Object.hasOwn(this, "_desc") || this._desc == null) this._desc = "";
 
-      return (Thor as unknown as ThorClass).createCommand.call(klass, meth);
+      return Thor.createCommand.call(this, meth);
     }
   }
 

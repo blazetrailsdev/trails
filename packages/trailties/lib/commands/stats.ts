@@ -1,15 +1,13 @@
 import "../constants.stats.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
-import type { ThorClass } from "@blazetrails/thor";
 import { CodeStatistics, type DirectoryPair } from "../code-statistics.js";
 import { Base } from "../command/base.js";
 import { applicationRoot } from "../command.js";
 
 export class StatsCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
-    klass.desc("stats", "Report code statistics (KLOCs, etc) from the application or engine");
-    klass.methodAdded("perform");
+    this.desc("stats", "Report code statistics (KLOCs, etc) from the application or engine");
+    this.methodAdded("perform");
   }
 
   async perform(): Promise<void> {

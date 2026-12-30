@@ -1,13 +1,11 @@
 import "../constants.gem-help.generated.js";
-import type { ThorClass } from "@blazetrails/thor";
 import { Base } from "../command/base.js";
 
 export class GemHelpCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
     this.hideCommandBang();
 
-    klass.methodAdded("perform");
+    this.methodAdded("perform");
   }
 
   async perform(): Promise<void> {

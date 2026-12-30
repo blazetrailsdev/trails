@@ -1,59 +1,57 @@
-import type { Hash } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { SystemExit } from "@blazetrails/ruby-compat/process-adapter";
 import { SolidQueue } from "./solid-queue.js";
 import { camelize } from "@blazetrails/activesupport";
-import { Thor, type ThorClass } from "@blazetrails/thor";
+import { Thor } from "@blazetrails/thor";
 import { Configuration } from "./configuration.js";
 import { Supervisor } from "./supervisor.js";
 
 export class Cli extends Thor {
   static {
-    const klass = this as unknown as ThorClass;
-    klass.classOption("config_file", {
+    this.classOption("config_file", {
       type: "string",
       aliases: "-c",
       desc: `Path to config file (default: ${Configuration.DEFAULT_CONFIG_FILE_PATH}).`,
       banner: "SOLID_QUEUE_CONFIG",
     });
 
-    klass.classOption("mode", {
+    this.classOption("mode", {
       type: "string",
       enum: ["fork", "async"],
       desc: "Whether to fork processes for workers and dispatchers (fork) or to run these in the same process as the supervisor (async) (default: fork).",
       banner: "SOLID_QUEUE_SUPERVISOR_MODE",
     });
 
-    klass.classOption("recurring_schedule_file", {
+    this.classOption("recurring_schedule_file", {
       type: "string",
       desc: `Path to recurring schedule definition (default: ${Configuration.DEFAULT_RECURRING_SCHEDULE_FILE_PATH}).`,
       banner: "SOLID_QUEUE_RECURRING_SCHEDULE",
     });
 
-    klass.classOption("skip_recurring", {
+    this.classOption("skip_recurring", {
       type: "boolean",
       desc: "Whether to skip recurring tasks scheduling",
       banner: "SOLID_QUEUE_SKIP_RECURRING",
     });
 
-    klass.classOption("only_recurring", {
+    this.classOption("only_recurring", {
       type: "boolean",
       desc: "Whether to run only the scheduler process for recurring tasks",
       banner: "SOLID_QUEUE_ONLY_RECURRING",
     });
 
-    klass.desc(
+    this.desc(
       "start",
       "Starts Solid Queue supervisor to dispatch and perform enqueued jobs. Default command.",
     );
-    klass.defaultCommand("start");
-    klass.methodAdded("start");
+    this.defaultCommand("start");
+    this.methodAdded("start");
 
-    klass.desc(
+    this.desc(
       "check",
       "Validates the Solid Queue configuration for the current Rails env without starting anything. Exits non-zero on errors.",
     );
-    klass.methodAdded("check");
+    this.methodAdded("check");
   }
 
   static isExitOnFailure(): boolean {
@@ -61,14 +59,14 @@ export class Cli extends Thor {
   }
 
   async start(): Promise<void> {
-    const options = (this as unknown as { options: Hash<string, unknown> }).options;
+    const options = this.options;
     await Supervisor.start(
       Object.fromEntries(options.toA().map(([key, value]) => [camelize(key, false), value])),
     );
   }
 
   async check(): Promise<void> {
-    const options = (this as unknown as { options: Hash<string, unknown> }).options;
+    const options = this.options;
     const configuration = new Configuration(
       Object.fromEntries(options.toA().map(([key, value]) => [camelize(key, false), value])),
     );

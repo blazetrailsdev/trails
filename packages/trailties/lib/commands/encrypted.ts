@@ -4,7 +4,6 @@ import { InvalidContentError, type EncryptedConfiguration } from "@blazetrails/a
 import { MissingKeyError } from "@blazetrails/activesupport/encrypted-file";
 import { InvalidMessage } from "@blazetrails/activesupport/message-encryptor";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
-import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { Base } from "../command/base.js";
 import { Editor } from "../command/helpers/editor.js";
@@ -24,21 +23,20 @@ export class EncryptedCommand extends Base {
   private _encryptedConfiguration: EncryptedConfiguration | undefined;
 
   static {
-    const klass = this as unknown as ThorClass;
     include(this, Editor);
 
-    klass.classOption("key", {
+    this.classOption("key", {
       aliases: "-k",
       type: "string",
       default: "config/master.key",
       desc: "The Trails.root relative path to the encryption key",
     });
 
-    klass.desc("edit", "Open the decrypted file in `$VISUAL` or `$EDITOR` for editing");
-    klass.methodAdded("edit");
+    this.desc("edit", "Open the decrypted file in `$VISUAL` or `$EDITOR` for editing");
+    this.methodAdded("edit");
 
-    klass.desc("show", "Show the decrypted contents of the file");
-    klass.methodAdded("show");
+    this.desc("show", "Show the decrypted contents of the file");
+    this.methodAdded("show");
   }
 
   async edit(..._args: unknown[]): Promise<void> {

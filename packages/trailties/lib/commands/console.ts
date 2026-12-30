@@ -4,7 +4,6 @@ import { include, rbClassNewInstance, type Included } from "@blazetrails/ruby-co
 import { STDOUT } from "@blazetrails/ruby-compat/io";
 import { rbArgv } from "@blazetrails/ruby-compat/process-adapter";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
-import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { environment } from "../command.js";
 import { Base } from "../command/base.js";
@@ -114,16 +113,15 @@ export class ConsoleCommand extends Base {
   declare options: ThorOptions<Record<string, unknown> & ConsoleOptions>;
 
   static {
-    const klass = this as unknown as ThorClass;
     include(this, EnvironmentArgument);
-    klass.classOption("sandbox", {
+    this.classOption("sandbox", {
       aliases: "-s",
       type: "boolean",
       default: null,
       desc: "Rollback database modifications on exit.",
     });
-    klass.desc("console", "Start the Trails console");
-    klass.methodAdded("perform");
+    this.desc("console", "Start the Trails console");
+    this.methodAdded("perform");
   }
 
   /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.1.4.1/railties/lib/rails/command/environment_argument.rb:15-25 */

@@ -13,7 +13,6 @@ import { exit } from "@blazetrails/ruby-compat/process-adapter";
 import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
-import type { ThorClass } from "@blazetrails/thor";
 import type { ThorOptions } from "@blazetrails/thor/core-ext/hash-with-indifferent-access";
 import { environment } from "../command.js";
 import { Base } from "../command/base.js";
@@ -54,32 +53,31 @@ export class CredentialsCommand extends Base {
   private _credentials: EncryptedConfiguration | undefined;
 
   static {
-    const klass = this as unknown as ThorClass;
     include(this, Editor);
     include(this, EnvironmentArgument);
     include(this, Diffing);
 
-    klass.desc("edit", "Open the decrypted credentials in `$VISUAL` or `$EDITOR` for editing");
-    klass.methodAdded("edit");
+    this.desc("edit", "Open the decrypted credentials in `$VISUAL` or `$EDITOR` for editing");
+    this.methodAdded("edit");
 
-    klass.desc("show", "Show the decrypted credentials");
-    klass.methodAdded("show");
+    this.desc("show", "Show the decrypted credentials");
+    this.methodAdded("show");
 
-    klass.desc("diff", "Enroll/disenroll in decrypted diffs of credentials using git");
-    klass.option("enroll", {
+    this.desc("diff", "Enroll/disenroll in decrypted diffs of credentials using git");
+    this.option("enroll", {
       type: "boolean",
       default: false,
       desc: "Enroll project in credentials file diffing with `git diff`",
     });
-    klass.option("disenroll", {
+    this.option("disenroll", {
       type: "boolean",
       default: false,
       desc: "Disenroll project from credentials file diffing",
     });
-    klass.methodAdded("diff");
+    this.methodAdded("diff");
 
-    klass.desc("fetch PATH", "Fetch a value in the decrypted credentials");
-    klass.methodAdded("fetch");
+    this.desc("fetch PATH", "Fetch a value in the decrypted credentials");
+    this.methodAdded("fetch");
   }
 
   /** @inlinedFrom Rails::Command::EnvironmentArgument#initialize rails/v8.1.4.1/railties/lib/rails/command/environment_argument.rb:15-25 */

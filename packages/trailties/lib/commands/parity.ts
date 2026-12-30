@@ -1,4 +1,3 @@
-import type { ThorClass } from "@blazetrails/thor";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { env, exit, stderr } from "@blazetrails/ruby-compat/process-adapter";
@@ -7,12 +6,11 @@ import { Base } from "../command/base.js";
 /** @noRailsEquivalent PERMANENT */
 export class ParityCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
-    klass.desc(
+    this.desc(
       "parity [init] [scaffold] [plan] [api] [tests] [models] [schema] [deps]",
       "Compare this port with the Rails application its parity.config.ts names",
     );
-    klass.methodAdded("perform");
+    this.methodAdded("perform");
   }
 
   /** @noRailsEquivalent PERMANENT */

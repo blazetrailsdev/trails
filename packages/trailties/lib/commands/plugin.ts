@@ -1,28 +1,26 @@
 import "../constants.plugin.generated.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { exit } from "@blazetrails/ruby-compat/process-adapter";
-import type { ThorClass } from "@blazetrails/thor";
 import { Base } from "../command/base.js";
 import { PluginGenerator } from "../generators/trails/plugin/plugin-generator.js";
 
 export class PluginCommand extends Base {
   static {
-    const klass = this as unknown as ThorClass;
     this.hideCommandBang();
 
     this.bin = "trails";
 
-    klass.methodAdded("help");
+    this.methodAdded("help");
 
-    klass.classOption("rc", {
+    this.classOption("rc", {
       type: "string",
       default: File.join("~", ".trailsrc"),
       desc: "Initialize the plugin command with previous defaults. Uses .trailsrc in your home directory by default.",
     });
 
-    klass.classOption("noRc", { desc: "Skip evaluating .trailsrc." });
+    this.classOption("noRc", { desc: "Skip evaluating .trailsrc." });
 
-    klass.methodAdded("perform");
+    this.methodAdded("perform");
   }
 
   async help(): Promise<void> {
@@ -61,6 +59,6 @@ export class PluginCommand extends Base {
 
   /** @internal */
   private async runPluginGenerator(pluginArgs: string[]): Promise<void> {
-    await (PluginGenerator as unknown as ThorClass).start(pluginArgs);
+    await PluginGenerator.start(pluginArgs);
   }
 }
