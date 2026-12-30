@@ -1183,7 +1183,17 @@ describe("Time#utc_offset in a named zone, from the cached offset interval", () 
   });
 
   it("treats a lowercase utc zone as UTC", () => {
+    expect(Time.at(0, { in: "utc" }).isUtc()).toBe(true);
+    expect(Time.at(0).getlocal("Utc").isUtc()).toBe(true);
     expect(Time.at(0, { in: new Timezone("utc") }).isUtc()).toBe(true);
+  });
+
+  it("treats a negative zero offset as UTC", () => {
+    for (const zone of ["-00:00", "-0000", "-00", "-00:00:00"]) {
+      expect(Time.at(0, { in: zone }).inspect()).toBe("1970-01-01 00:00:00 UTC");
+      expect(Time.at(0).getlocal(zone).isUtc()).toBe(true);
+    }
+    expect(Time.at(0, { in: "+00:00" }).inspect()).toBe("1970-01-01 00:00:00 +0000");
   });
 });
 

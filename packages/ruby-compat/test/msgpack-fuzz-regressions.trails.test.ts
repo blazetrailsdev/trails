@@ -38,7 +38,23 @@ describe("msgpack fuzz regressions", () => {
       expect(hash.get(equal)).toBe(2);
     }
     expect(rbEql(new Complex(1, 2), new Complex(rbDbl2num(1), 2))).toBe(false);
+    expect([rbEql(new Rational(1, 1), 1), rbEql(1, new Rational(1, 1))]).toEqual([false, false]);
+    expect([rbEql(new Complex(1, 0), 1), rbEql(1, new Complex(1, 0))]).toEqual([false, false]);
     expect(rbEql(new Pathname("a"), new Pathname("a/"))).toBe(false);
+  });
+
+  it("finds a Rational, Complex or Pathname Set member by eql?", () => {
+    for (const member of [
+      () => new Rational(1, 2),
+      () => new Complex(1, 2),
+      () => new Pathname("a/b"),
+    ]) {
+      const set = new RbSet([member(), member()]);
+      expect(set.size).toBe(1);
+      expect(set.has(member())).toBe(true);
+    }
+    expect(new RbSet<unknown>([new Pathname("a"), new Pathname("a/"), "a"]).size).toBe(3);
+    expect(new RbSet<unknown>([new Rational(1, 1), 1]).size).toBe(2);
   });
 
   it("finds a String key by a String subclass instance, in either order", () => {
@@ -179,6 +195,15 @@ describe("msgpack fuzz regressions", () => {
     expect(new Complex(1, 2).cmp(1)).toBeNull();
     expect(new Complex(1, 0).cmp(new Complex(1, 2))).toBeNull();
     expect(new Complex(1, 0).cmp("a")).toBeNull();
+  });
+
+  it("Complex#infinite? orders a Complex against an infinite Float", () => {
+    expect(new Complex(1, 2).isInfinite()).toBeNull();
+    expect(new Complex(NaN, 1).isInfinite()).toBeNull();
+    expect(new Complex(-Infinity, 1).isInfinite()).toBe(1);
+    expect(new Complex(1, new BigDecimal("Infinity")).isInfinite()).toBe(1);
+    expect([cmp(Infinity, new Complex(1, 2)), cmp(-Infinity, new Complex(1, 2))]).toEqual([1, -1]);
+    expect(new Range<unknown>(-Infinity, new Complex(1, 2)).begin).toBe(-Infinity);
   });
 
   it("<=> coerces across Rational, BigDecimal, Complex and Float, and a NaN does not compare", () => {

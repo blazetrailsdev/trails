@@ -16,12 +16,14 @@ import {
 } from "./numeric.js";
 import { rbCNumeric } from "./numeric-class.js";
 import {
+  rbCheckFuncall,
   rbConvertType,
   rbCString,
   rbInspect,
   rbObjClass,
   rbObjClassname,
   rbObjRespondTo,
+  rtest,
   toS,
 } from "./object.js";
 import { RangeError } from "./range-error.js";
@@ -33,20 +35,16 @@ import { stringInspect } from "./string/inspect.js";
 import { stringValue } from "./string/support.js";
 import { TypeError } from "./type-error.js";
 
-function fixnumZeroP(x: unknown): boolean {
-  return x === 0 || x === 0n;
-}
-
 function fAdd(x: unknown, y: unknown): unknown {
   if (rbIntegerTypeP(x)) {
-    if (fixnumZeroP(x)) return y;
-    if (fixnumZeroP(y)) return x;
+    if (x === 0 || x === 0n) return y;
+    if (y === 0 || y === 0n) return x;
     return numericPlus(x, y);
   } else if (rbFloatTypeP(x)) {
-    if (fixnumZeroP(y)) return x;
+    if (y === 0 || y === 0n) return x;
     return numericPlus(x, y);
   } else if (x instanceof Rational) {
-    if (fixnumZeroP(y)) return x;
+    if (y === 0 || y === 0n) return x;
     return numericPlus(x, y);
   }
   return rbPlus(x, y);
@@ -54,8 +52,8 @@ function fAdd(x: unknown, y: unknown): unknown {
 
 function fMul(x: unknown, y: unknown): unknown {
   if (rbIntegerTypeP(x)) {
-    if (fixnumZeroP(y)) return 0;
-    if (fixnumZeroP(x) && rbIntegerTypeP(y)) return 0;
+    if (y === 0 || y === 0n) return 0;
+    if ((x === 0 || x === 0n) && rbIntegerTypeP(y)) return 0;
     if (x === 1 || x === 1n) return y;
   }
   if (y === 1 || y === 1n) return x;
@@ -64,7 +62,7 @@ function fMul(x: unknown, y: unknown): unknown {
 
 function fZeroP(x: unknown): boolean {
   if (rbFloatTypeP(x)) return x.valueOf() === 0;
-  if (rbIntegerTypeP(x)) return fixnumZeroP(x);
+  if (rbIntegerTypeP(x)) return x === 0 || x === 0n;
   if (x instanceof Rational) return x.numerator === 0n;
   return rbEqual(x, 0);
 }
@@ -111,7 +109,8 @@ export class Complex extends rbCNumeric {
    * `f_complex_polar_real` (`:645`).
    * @noRailsEquivalent PERMANENT */
   static polar(x: unknown, y: unknown = 0): Complex {
-    ({ real: x, imaginary: y } = Complex.rect(x, y));
+    x = nucompRealCheck(x);
+    y = nucompRealCheck(y);
     if (fZeroP(x) || fZeroP(y)) return new Complex(x, rbDbl2num(0));
     if (rbFloatTypeP(y)) {
       if (y.valueOf() === Math.PI) return new Complex(numericMul(x, -1), rbDbl2num(0));
@@ -124,14 +123,9 @@ export class Complex extends rbCNumeric {
     return new Complex(numericMul(x, rbDbl2num(cos(arg))), numericMul(x, rbDbl2num(sin(arg))));
   }
 
-  /** `nucomp_s_new` (`vendor/ruby/v3.3.11/complex.c:493`, `Complex.rect`), over
-   * `nucomp_real_check` (`:428`).
+  /** `nucomp_s_new` (`vendor/ruby/v3.3.11/complex.c:493`, `Complex.rect`).
    * @noRailsEquivalent PERMANENT */
   static rect(real: unknown, imag: unknown = 0): Complex {
-    const nucompRealCheck = (num: unknown): unknown => {
-      if (!fRealP(num)) throw new TypeError("not a real");
-      return num instanceof Complex ? num.real : num;
-    };
     return new Complex(nucompRealCheck(real), nucompRealCheck(imag));
   }
 
@@ -191,13 +185,6 @@ export class Complex extends rbCNumeric {
   /** `rb_complex_div` (`vendor/ruby/v3.3.11/complex.c:1004`, `Complex#quo`), over `f_divide` (`:949`).
    * @noRailsEquivalent PERMANENT */
   quo(other: unknown): Complex {
-    const fQuo = (x: unknown, y: unknown): unknown => {
-      if (rbFloatTypeP(x) || rbFloatTypeP(y)) return rbDbl2num(toF(x) / toF(y));
-      const q = rational(x as number).quo(y as number);
-      if (q.denominator !== 1n) return q;
-      const num = Number(q.numerator);
-      return Number.isSafeInteger(num) ? num : q.numerator;
-    };
     if (other instanceof Complex) {
       const [areal, aimag, breal, bimag] = [this.real, this.imaginary, other.real, other.imaginary];
       const larger = numericMinus(fAbs(breal), fAbs(bimag));
@@ -260,6 +247,15 @@ export class Complex extends rbCNumeric {
    * @noRailsEquivalent PERMANENT */
   isReal(): boolean {
     return false;
+  }
+
+  /** `rb_complex_infinite_p` (`vendor/ruby/v3.3.11/complex.c:1693`, `Complex#infinite?`).
+   * @noRailsEquivalent PERMANENT */
+  isInfinite(): 1 | null {
+    const infinite = [this.real, this.imaginary].some((x) =>
+      rbFloatTypeP(x) ? Math.abs(x.valueOf()) === Infinity : rtest(rbCheckFuncall(x, "isInfinite")),
+    );
+    return infinite ? 1 : null;
   }
 
   /** `nucomp_to_i` (`vendor/ruby/v3.3.11/complex.c:1799`, `Complex#to_i`).
@@ -330,6 +326,21 @@ function fSignbit(x: unknown): boolean {
 /** `f_tpositive_p` (`vendor/ruby/v3.3.11/complex.c:1588`). */
 function fTpositiveP(x: unknown): boolean {
   return !fSignbit(x);
+}
+
+/** `f_quo` (`vendor/ruby/v3.3.11/complex.c:294`), through `rb_rational_canonicalize`. */
+function fQuo(x: unknown, y: unknown): unknown {
+  if (rbFloatTypeP(x) || rbFloatTypeP(y)) return rbDbl2num(toF(x) / toF(y));
+  const q = rational(x as number).quo(y as number);
+  if (q.denominator !== 1n) return q;
+  const num = Number(q.numerator);
+  return Number.isSafeInteger(num) ? num : q.numerator;
+}
+
+/** `nucomp_real_check` (`vendor/ruby/v3.3.11/complex.c:428`). */
+function nucompRealCheck(num: unknown): unknown {
+  if (!fRealP(num)) throw new TypeError("not a real");
+  return num instanceof Complex ? num.real : num;
 }
 
 /** `f_abs` (`vendor/ruby/v3.3.11/complex.c:162`), for the real parts a Complex holds. */

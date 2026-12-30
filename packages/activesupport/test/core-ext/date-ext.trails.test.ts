@@ -180,6 +180,9 @@ describe("Date#<=> across Time and Duration", () => {
     expect(cmp(date, new BigDecimal("Infinity"))).toBe(-1);
     expect(cmp(-Infinity, date)).toBe(-1);
     expect(() => cmp(date, NaN)).toThrow("comparison of Rational with NaN failed");
+    expect(() => cmp(new RubyDateTime(2020, 1, 1, 12), NaN)).toThrow(
+      "comparison of Integer with NaN failed",
+    );
     expect(() => cmp(date, new BigDecimal("NaN"))).toThrow(
       "comparison of Rational with BigDecimal failed",
     );

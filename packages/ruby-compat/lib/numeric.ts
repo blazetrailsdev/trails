@@ -592,9 +592,6 @@ const BIGLEN_LIMIT = 32n * 1024n * 1024n;
 
 const fixnumP = (n: bigint): boolean => n >= FIXNUM_MIN && n <= FIXNUM_MAX;
 
-/** `FIT_SQRT_LONG` (`vendor/ruby/v3.3.11/numeric.c:4042`). */
-const fitSqrtLong = (n: bigint): boolean => n < SQRT_LONG_MAX && n >= -SQRT_LONG_MAX;
-
 /** `fix_pow` (`vendor/ruby/v3.3.11/numeric.c:4521`), for an Integer exponent. */
 function fixPow(a: bigint, b: bigint): unknown {
   if (fixnumP(b)) {
@@ -637,7 +634,7 @@ function intPow(x: bigint, y: bigint): unknown {
   y &= ~1n;
   do {
     while (y % 2n === 0n) {
-      if (!fitSqrtLong(x)) return intPowBignum(x, y, z, neg);
+      if (x >= SQRT_LONG_MAX || x < -SQRT_LONG_MAX) return intPowBignum(x, y, z, neg);
       x = x * x;
       y >>= 1n;
     }

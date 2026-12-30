@@ -4403,8 +4403,10 @@ function checkNumeric(obj: unknown, field: string): asserts obj is number | bigi
 
 /** @internal */
 function cmpGen(self: Date, other: unknown): number | null {
-  if (rbObjIsKindOf(other, rbCNumeric)) return rbCmpint(self.ajd.cmp(other), self.ajd, other);
-  else if (other instanceof Date) return self.ajd.cmp(other.ajd);
+  if (rbObjIsKindOf(other, rbCNumeric)) {
+    const ajd = self.ajd;
+    return rbCmpint(ajd.cmp(other), ajd.denominator === 1n ? ajd.numerator : ajd, other);
+  } else if (other instanceof Date) return self.ajd.cmp(other.ajd);
   else if (other instanceof Temporal.PlainDate) return self.ajd.cmp(new Date(other).ajd);
   else if (
     (other instanceof Temporal.PlainDateTime || other instanceof Temporal.ZonedDateTime) &&

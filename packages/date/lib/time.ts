@@ -82,7 +82,7 @@ function utcOffsetArgument(zone: string | number | Rational | object): "UTC" | n
     }
     return zone;
   }
-  if (zone === "UTC" || zone === "Z") return "UTC";
+  if (/^utc$/i.test(zone) || zone === "Z") return "UTC";
   const offset = /^([+-])(\d{2})(?::(\d{2})(?::(\d{2}))?|(\d{2})(\d{2})?)?$/.exec(zone);
   if (offset) {
     const [, sign, hour, colonMin, colonSec, compactMin, compactSec] = offset;
@@ -91,7 +91,8 @@ function utcOffsetArgument(zone: string | number | Rational | object): "UTC" | n
     if (Number(min) < 60) {
       const seconds = Number(hour) * 3600 + Number(min) * 60 + Number(sec);
       if (seconds >= 86400) throw new ArgumentError("utc_offset out of range");
-      return sign === "-" ? -seconds : seconds;
+      if (sign === "-") return seconds === 0 ? "UTC" : -seconds;
+      return seconds;
     }
   }
   if (/^[A-IK-Y]$/.test(zone)) {
