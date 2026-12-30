@@ -152,4 +152,30 @@ a block that awaits something returns a promise, so:
   `aaLbLb`. A helper that takes such a block has to be `async` and await it.
 - When a helper throws after it has yielded, its error is the one raised, and an
   error from its block is dropped.
-- A block that awaits nothing runs to its end inside the helper, in order.
+- A block that awaits nothing runs to its end inside the helper, in order. In a
+  `<% %>` tag the helper gets the value the block returns, not a promise, and an
+  error the block raises.
+
+This holds wherever the call stands: in `<% const h = times(2, (i) => { %>`,
+after `yes &&` or a braceless `if`, on a receiver (`view.times`), and in an
+object argument (`f({ a: () => { %>`). The template awaits each such call, so
+`h` is the helper's answer and not a promise of it. In a chain with `?.` before
+the call, what follows the call is read with `?.` too, so a helper that itself
+answers `null` gives `undefined` there and not a `TypeError`.
+
+These blocks in a `<% %>` tag stay synchronous, and a promise written in one
+renders as `[object Promise]`:
+
+- the block of a method that reads its answer at once (`xs.some`, `map`,
+  `filter`, `find`, `reduce`, `sort`, `replace`): awaiting would change the
+  answer. In a `<%= %>` tag such a block may await: each block that does not
+  still gives its answer, and one that does gives a promise of it;
+- a block inside a synchronous function, method, accessor, class field or
+  parameter default (`(x) => times(1, () => { %>`), which has nowhere to await;
+  and in an `async` arrow or `async function`, which writes its own `await`;
+- the block of a call on a function or class written in place
+  (`function () { … }()(1, () => { %>`, `new class { … }().times(1, () => { %>`),
+  and of a call whose line starts with `(`, `[` or a template literal where the
+  line before is a declaration or a type with no `;` (`let q: number`): the
+  compiler leaves these calls as written. Assign the receiver to a `const`, or
+  end the line with `;`.

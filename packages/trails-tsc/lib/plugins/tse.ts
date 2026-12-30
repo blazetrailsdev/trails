@@ -54,16 +54,18 @@ type EmittedLine = [code: string, node: TseAst["nodes"][number], source?: TseAst
 
 function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] {
   const lines: EmittedLine[] = [];
-  for (const { node, source, bufRef, awaits, prefix, suffix, result } of emitSteps(
+  for (const { node, source, bufRef, awaits, prefix, suffix, result, raw } of emitSteps(
     nodes,
     "context.outputBuffer",
     true,
   )) {
+    const append = `${bufRef}.${raw === true || escapeIgnore ? "safeExprAppend" : "append"}`;
     if (node.kind === "blockExpr") {
-      lines.push([`  ${prefix ?? `${bufRef}.append(`}${node.value.trim()}`, node, source]);
+      lines.push([`  ${prefix ?? `${append}(`}${node.value.trim()}`, node, source]);
     } else if (suffix !== undefined) {
-      const append = result === undefined ? "" : ` ${bufRef}.append(${result}); }`;
-      lines.push([`  ${node.value.trim().replace(/;\s*$/, "")}${suffix}${append}`, node, source]);
+      const appended = result === undefined ? "" : ` ${append}(${result}); }`;
+      const close = node.value.trim().replace(/;\s*$/, "");
+      lines.push([`  ${close}${suffix}${appended}`, node, source]);
     } else {
       lines.push([emitNode(node, bufRef, awaits, escapeIgnore), node, source]);
     }

@@ -1,4 +1,5 @@
 import { block, rbBlockGivenP } from "@blazetrails/ruby-compat";
+import ts from "typescript-5";
 import { describe, expect, it } from "vitest";
 import { BLOCK_MARK, compileJs } from "../lib/emit-js.js";
 import { TseSyntaxError } from "../lib/lexer.js";
@@ -9,7 +10,10 @@ const code = (src: string) => compileJs(src, { async: true }).code;
 
 async function run(src: string, locals: Record<string, unknown>): Promise<string> {
   const scope: Record<string, unknown> = { [BLOCK_MARK]: block, ...locals };
-  const body = code(src).replace(/^export default /m, "return ");
+  const { outputText } = ts.transpileModule(code(src), {
+    compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+  });
+  const body = outputText.replace(/^export default /m, "return ");
   const names = Object.keys(scope);
   const render = new Function(...names, body)(...names.map((n) => scope[n])) as (
     context: unknown,
@@ -404,6 +408,255 @@ describe("blocks opened or closed together in one tag", () => {
     ["<% ((o) => o.a())({ a: () => { %>y<% }, b: 1 }) %>", "y"],
   ])("%s", async (src, html) => {
     expect(await run(`${src}END`, locals)).toBe(`${html}END`);
+  });
+});
+
+describe("a block call inside a larger expression", () => {
+  const later = (value: unknown) => new Promise((resolve) => setTimeout(resolve, 1, value));
+  const times = (n: number, block: (i: number) => unknown) => {
+    for (let i = 0; i < n; i++) block(i);
+    return "T";
+  };
+  const atimes = async (n: number, block: (i: number) => unknown) => {
+    for (let i = 0; i < n; i++) await block(i);
+    return "A";
+  };
+  const fail = () => Promise.reject(new Error("boom"));
+  const view = { times, atimes, self: () => view };
+  const locals = {
+    yes: true,
+    no: false,
+    xs: [1, 2, 3],
+    later,
+    times,
+    atimes,
+    fail,
+    view,
+    li: async (block: () => unknown) => (await block(), "L"),
+    raw: (value: unknown) => value,
+    two: async (a: () => unknown, b: () => unknown) => (await a(), await b(), "2"),
+    f: (o: Record<string, () => unknown>) => Object.values(o).map((block) => block()).length,
+    af: async (o: Record<string, () => unknown>) => (await o.a(), await o.b(), "F"),
+    pick: (xs: number[], block: (x: number) => unknown) => xs.filter((x) => block(x) === true),
+    rescue: (block: () => unknown) => {
+      try {
+        block();
+      } catch {
+        return "R";
+      }
+      return "";
+    },
+    throwsNow: () => {
+      throw new Error("now");
+    },
+    done: () => {},
+    none: null,
+    id: (value: unknown) => value,
+    val: (block: () => unknown) => block(),
+    Foo: class {
+      constructor(readonly block?: () => unknown) {
+        block?.();
+      }
+      times = times;
+      atimes = atimes;
+    },
+  };
+  const X = "() => { %>x<% }";
+  const T = `times(1, ${X})`;
+  const L = "(i) => { %><%= later(i) %><% }";
+
+  it.each([
+    [`<% const h = times(2, ${L}) %>|<%= h %>`, "01|T"],
+    [`<% const h = atimes(2, ${L}) %>|<%= h.length %><%= h %>`, "01|1A"],
+    [`<% yes && atimes(2, ${L}) %>`, "01"],
+    [`<% view\n  .self()\n  .atimes(2, ${L}) %>`, "01"],
+    [`<% view.atimes(2, function (i) { %><%= later(i) %><% }) %>`, "01"],
+    ["<% af({ a: () => { %><%= later(1) %><% }, b: () => { %>b<% } }) %>", "1b"],
+    ["<% raw(two(() => { %><%= later(1) %><% }, () => { %><%= later(2) %><% })) %>", "12"],
+    [`<% if (yes) atimes(2, ${L}) %><% else done() %>`, "01"],
+    [`<% if (yes) xs.forEach(${L}) %>`, "123"],
+    [`<% switch (1) { case 1: atimes(2, ${L}) } %>`, "01"],
+    [`<% if (yes) { return atimes(2, ${L}) } %>x`, "01"],
+    [`<% if (view.atimes(2, ${L}) === "A") { %>y<% } %>`, "01y"],
+    [`<% const h = raw(atimes(2, ${L})) + times(1, ${L}) %>|<%= h %>`, "010|AT"],
+    [`<%= raw(atimes(2, ${L})) %>`, "01A"],
+    [`<%= raw(await atimes(2, ${L})) %>`, "01A"],
+    [`<%= li(() => { %><% const h = atimes(2, ${L}) %><%= h %><% }) %>`, "01AL"],
+    [`<% atimes(2, (j) => { %>(<% const h = view.atimes(2, ${L}) %>)<% }) %>`, "(01)(01)"],
+    ["<% const h = xs.some((x) => { %>.<% return x > 1 }) %><%= h %>", "..true"],
+    [`<% const e = "😀😀"; /* ( */ const h = raw(atimes(2, ${L})) %><%= e + h %>`, "01😀😀A"],
+    ["<% const h = raw(xs.filter((x) => { %>.<% return x > 1 })) %><%= h %>", "...2,3"],
+    ["<% const h = xs.map((x) => { return times(1, () => { %>.<% }) }) %><%= h %>", "...T,T,T"],
+    ["<% const h = rescue(() => { %><% throwsNow() %><% }) %><%= h %>", "R"],
+    [`<% const e = xs.map((x) => x * 2); view.atimes(1, ${L}) %><%= e %>`, "02,4,6"],
+    [`<% if (no)\n view.times(1, ${X}) %>`, ""],
+    [`<% const h = \`<\${new Foo().atimes(1, ${L})}>\` %><%= h %>`, "0<A>"],
+    [`<% if (yes) (yes ? times : done)(1, ${X}) %>`, "x"],
+    [`<% for (const q of xs)\n // c\n if (q > 1)\n atimes(1, ${X}) %>`, "xx"],
+    [`<% if (yes)\n done()\n else\n view.times(1, ${X}) %>`, ""],
+    [`<% do\n view.times(1, ${X})\n while (no) %>`, "x"],
+    [`<% const g = function (x) { %>f<% }\n view.times(1, ${X}) %>`, "x"],
+    [`<% let q = 1\n /* c */ view.times(1, ${X}) %>`, "x"],
+    [`<% const r = /x/\n times(1, ${X}) %>`, "x"],
+    ['<% if (id({ class: "x" })) { %><%= later(1) %><% } %>', "1"],
+    ['<% const s = "class"\n for (const q of xs) { %><%= later(q) %><% } %>', "123"],
+    ["<% switch (1) { case id(1): try { %><%= later(1) %><% } catch {} } %>", "1"],
+    [`<% atimes(1, () => { %><%= fail() %><% }).catch(() => done()) %>z`, "z"],
+    [`<% const h = atimes(1, ${L}).then((x) => x + 1).finally(done).length %><%= h %>`, "02"],
+    [`<% const h = atimes(1, ${X})["then"]((x) => x + 1) %><%= h %>`, "xA1"],
+    [`<% const h = none?.atimes(1, ${X}) // c\n .length %><%= h %>`, "undefined"],
+    [`<% const g = (a) => \`a\${yes}b\`.concat(${T}); %><%= g(1) %>`, "xatruebT"],
+    [`<% if (yes) (function () { return ${T} }).call(1) %>`, "x"],
+    [`<% const o = yes && { m()\n { return ${T} } }; %><%= o.m() %>`, "xT"],
+    [`<% const o = no ? 1 : { ...{ if() { return ${T} } } }; %><%= o.if() %>`, "xT"],
+    [`<% const o = none || <any>{ if() { return ${T} } }; %><%= o.if() %>`, "xT"],
+    [`<% const h = view\n .self()\n ["times"](1, ${L}) %><%= h %>`, "0T"],
+    [`<% const h = times <number>(1, ${L}) %><%= h %>`, "0T"],
+    [`<% if (yes)\n (yes ? times : done)(1, ${L}) %>`, "0"],
+    [`<% if (yes)\n [times][0](1, ${L}) %>`, "0"],
+    [`<% let q: number\n [times][0](1, ${X}) %>`, "x"],
+    [`<% class K extends { a: Foo }["a"] { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% class K extends class { q = 1 } { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% const h = ${T}.length\n ${T} %><%= h %>`, "xx1"],
+    [`<% const h = ${T} ? 1 : 2\n ${T} %><%= h %>`, "xx1"],
+    [`<% const h = ${T}.length\n while (no)\n ${T} %><%= h %>`, "x1"],
+    [`<% atimes(1, ${X}).catch(done)\n atimes(1, ${X}) %>`, "xx"],
+    [`<% class K\n extends Foo { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% class K<A> extends\n Foo\n implements\n C { p = ${T} } %><%= new K().p %>`, "xT"],
+    ["<% const o = { async class() { %><%= later(1) %><% } }; %><% o.class() %>", "1"],
+    ["<% lab: { if (yes) { %><%= later(1) %><% } } %>", "1"],
+    ["<% const q = 1\n{ if (yes) { %><%= later(1) %><% } } %>", "1"],
+    ["<% switch (1) { case id({ a: 1 }).a: { if (yes) { %><%= later(1) %><% } } } %>", "1"],
+    [`<% const g = function* <T>(a: T) { yield ${T} }; %><%= [...g(1)] %>`, "xT"],
+    [`<% class K<T extends { a: { b: 1 } }> { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% class K extends id({ a: { b: Foo } }).a.b { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% class K<A extends () => { a: 1 }> { p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% const h = [...new Set(${T}), ...new Foo().times(1, ${L})] %><%= h %>`, "x0T,T"],
+    [`<% class Q {}\n [times][0](1, ${X}) %>`, "x"],
+    [`<% const h = { times }!["times"](1, ${X}) %><%= h %>`, "xT"],
+    [`<% const h = function () { return times }()(1, ${X}) %><%= h %>`, "xT"],
+    [`<% const h = new class { times = times }().times(1, ${X}) %><%= h %>`, "xT"],
+    [`<% const a = 1 < 2; const b = xs.length >\n times(1, ${X}).length %><%= b %>`, "xtrue"],
+    [`<% const h = atimes(1, ${X}).then<{\n a: 1;\n b: 2 }>((x) => x + 1) %><%= h %>`, "xA1"],
+    [`<% const h = atimes(1, ${X}).then<Array<(a: 1) => () => 1>>((x) => x) %><%= h %>`, "xA"],
+    [`<% const h = { t: times }["t"](1, ${L}) + { times }.times(1, ${L}) %><%= h %>`, "00TT"],
+    [`<% const h = none?.atimes(1, ${X})!.length %><%= h %>`, "undefined"],
+    [`<% const h = view?.atimes(2, ${L}).length %><%= h %>`, "011"],
+    [`<% view.atimes?.(2, ${L}) %>`, "01"],
+    [`<% view.atimes<Record<string, () => void>>(2, ${L}) %>`, "01"],
+    [`<% const h = new Foo().atimes(2, ${L}) %><%= h %>`, "01A"],
+    [`<% const f = new Foo(${X}) %><%= f.block !== undefined %>`, "xtrue"],
+    [`<% const h = xs.some((x) => x > 2) && !(atimes(1, ${L})) %><%= h %>`, "0false"],
+    [`<% const o = { get m() { return ${T} } }; %><%= o.m %>`, "xT"],
+    [`<% const o = { ["m"](a, b = raw(2)): string { return ${T} } }; %><%= o.m() %>`, "xT"],
+    [`<% class K { m() { %>m<% }\n p = ${T} } %><%= new K().p %>`, "xT"],
+    [`<% function g(x: number): { a: string } { return { a: ${T} } } %><%= g(1).a %>`, "xT"],
+    [`<% function g(x = ${T}) { return x } %><%= g() %>`, "xT"],
+    [`<% const o = { m(x = ${T}) { return x } }; %><%= o.m() %>`, "xT"],
+    [`<% const g = (r) => id<Record<string, number>>(${T}); %><%= g(1) %>`, "xT"],
+    ["<% class K { static async m() { if (yes) { %><%= later(1) %><% } } } %><% K.m() %>", "1"],
+    ["<% const o = { async m<T>(a: T) { %><%= later(a) %><% } }; %><% o.m(1) %>", "1"],
+    [`<% const o = { m <T>(a: T) { return ${T} }, if()\n { return 1 } }; %><%= o.m(1) %>`, "xT"],
+    [`<% const o = { a: { if()\n { return ${T} } } }; %><%= o.a.if() %>`, "xT"],
+    [
+      "<% class K { async #p() { %><%= later(1) %><% } m = () => this.#p() } %><% id(new K().m()) %>",
+      "1",
+    ],
+    [`<% const o = { async m(): Promise<any> { return atimes(2, ${L}) } }; %><% o.m() %>`, "01"],
+    ["<%= li(() => { /* c */ %>q<% }) %>", "qL"],
+    ["<%== li(() => { /* c */ %>q<% }) %>", "qL"],
+    ["<%= xs.some((x) => { %>.<% return x > 9 }) %>", "...false"],
+    ["<%== xs.map((x) => { %>.<% return x + 1 }) %>", "...2,3,4"],
+    ["<%= raw(xs.filter((x) => { %>.<% return x > 1 })) %>", "...2,3"],
+    ["<% yes && done(yes ? times(1, () => { %>x<% }) : (y) => y) %>", "x"],
+    ["<% const h = 1 < 2 && 3 > (times(1, () => { %>x<% }), 2) %><%= h %>", "xtrue"],
+  ])("%s", async (src, html) => {
+    expect(await run(src, locals)).toBe(html);
+  });
+
+  it.each([
+    ["return { a: 1 } as Record<string, number>", '{"a":1}'],
+    ["return id<Record<string, number>>(4)", "4"],
+    ["xs[0]++\n { if (yes) { return 5 } } return 6", "5"],
+    ["lab: { if (yes) { return 5 } } return 6", "5"],
+    ["return xs.length<4 ? xs.length>\n 2 : 0", "true"],
+    ["const o = yes && { m()\n { return 1 } }; o.m()", "undefined"],
+    ["return 1 < 2 === 3 >\n 2", "true"],
+    ['return"a"', '"a"'],
+    ["return`a${1}`", '"a1"'],
+    ['return/a/.test("a")', "true"],
+    ["if (no) return xs as Array<number>\n return 4", "4"],
+    ["const t = function <T>(a: T) { return 1 }; t(1)", "undefined"],
+    ['if (id({ class: "a" })) { return 5 } return 6', "5"],
+    ["switch (1) { case id(1): try { return 5 } catch {} }", "5"],
+    ["return 1 < 2, times(1, () => { %>x<% })", 'x"T"'],
+    ["return id<Record<string, number>>({ a: 1 }), times(1, () => { %>x<% });", 'x"T"'],
+    ["return 1, times(1, () => { %>x<% }), 3 // c\n", "x3"],
+    ["return id<number>(times(1, () => { %>y<% }))", 'y"T"'],
+    ["return xs\n .length\n", "3"],
+    ["if (no) return 1\n return 2", "2"],
+    ['const t = { ["f"]() { return 1 } }; t.f()', "undefined"],
+  ])("answers a block that ends in %s", async (body, answer) => {
+    const src = `<% const h = val(() => { %>x<% ${body} }) %><%= JSON.stringify(h) %>`;
+    expect(await run(src, locals)).toBe(`x${answer}`);
+  });
+
+  it("raises a block's error through a synchronous helper", async () => {
+    for (const src of [
+      "<%= raw(await times(1, () => { %><%= fail() %><% })) %>",
+      "<%= no || await times(1, () => { %><%= fail() %><% }) %>",
+      "<% const h = times(1, () => { %><%= fail() %><% }) %>",
+      "<% yes && view.times(1, () => { %><%= fail() %><% }) %>",
+      "<% const h = times(1, () => { %><% throwsNow() %><% }) %>",
+    ]) {
+      await expect(run(src, locals)).rejects.toThrow(/boom|now/);
+    }
+  });
+
+  it("leaves no rejection unhandled when the helper throws or rescues", async () => {
+    const unhandled: unknown[] = [];
+    const listen = (error: unknown) => void unhandled.push(error);
+    type Listen = (event: "unhandledRejection", listener: typeof listen) => void;
+    const { process } = globalThis as unknown as { process: { on: Listen; off: Listen } };
+    const throwsAfter = (block: () => unknown) => {
+      block();
+      throw new Error("helper");
+    };
+    const rescued = (block: () => unknown) =>
+      later(1)
+        .then(block)
+        .catch(() => "R");
+    process.on("unhandledRejection", listen);
+    try {
+      const scope = { ...locals, throwsAfter, rescued };
+      const src = "<% const h = throwsAfter(() => { %><%= fail() %><% }) %>";
+      await expect(run(src, scope)).rejects.toThrow("helper");
+      const handled =
+        "<% const h = rescued(() => { %><%= fail() %><% }) %><%= h %><% const t = times(1, () => { %>x<% }) %>";
+      expect(await run(handled, scope)).toBe("Rx");
+      const retried =
+        "<% try { %><% const h = throwsAfter(() => { %><%= fail() %><% }) %><% } catch { } const t = times(1, () => { %>x<% }) %>";
+      expect(await run(retried, scope)).toBe("x");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", listen);
+    }
+  });
+
+  it("keeps an Array predicate's block synchronous", () => {
+    const some = code("<% const h = xs.some((x) => { %><%= later(x) %><% return x > 1 }) %>");
+    expect(some).toContain("xs.some(_tseBlock((x) => {");
+    expect(some).toContain("append( later(x) );");
+    expect(some).not.toContain("_tseP");
+  });
+
+  it("appends a raw block tag's value unescaped", async () => {
+    expect(await run("<%== li(() => { %>q<% }) %>END", locals)).toBe("qLEND");
+    for (const async of [true, false]) {
+      const raw = compileJs("<%== li(() => { %>q<% }) %>", { async }).code;
+      expect(raw).toContain("_ob.safeExprAppend(");
+    }
   });
 });
 
