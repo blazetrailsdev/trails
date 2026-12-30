@@ -758,28 +758,32 @@ function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAt
       ?.types ?? [];
   const superclass =
     parent && ts.isExpressionWithTypeArguments(parent) ? parent.expression.getText() : undefined;
-  let held = false;
-  const resolve = (el: ts.Expression): ts.Expression => {
-    const seen = new Set<string>();
-    for (el = unwrapped(el); ts.isIdentifier(el) && !seen.has(el.text);) {
-      seen.add(el.text);
-      const value = readConstant(el);
-      if (!value) return el;
-      held = true;
-      el = value;
+  const constants = new Set<string>();
+  const readValue = (value: ts.Expression, read: (value: ts.Expression) => void): void => {
+    const el = unwrapped(value);
+    if (!ts.isIdentifier(el)) return read(el);
+    const constant = constants.has(el.text) ? undefined : readConstant(el);
+    if (!constant) {
+      out.dynamic = true;
+      return;
     }
-    return el;
+    constants.add(el.text);
+    readValue(constant, read);
+    constants.delete(el.text);
   };
-  const readElement = (element: ts.Expression): void => {
-    const el = resolve(element);
+  const readElement = (el: ts.Expression): void => {
     if (ts.isStringLiteralLikeNode(el)) out.names.push(el.text);
-    else if (el.kind === ts.SyntaxKind.SpreadElement) readList((el as ts.SpreadElement).expression);
+    else if (el.kind === ts.SyntaxKind.SpreadElement)
+      readValue((el as ts.SpreadElement).expression, readList);
     else out.dynamic = true;
   };
+  const readArgument = (arg: ts.Expression): void => {
+    if (ts.isStringLiteralLikeNode(arg)) out.names.push(arg.text);
+    else readList(arg);
+  };
   const readList = (list: ts.Expression): void => {
-    list = resolve(list);
     if (ts.isArrayLiteralExpression(list)) {
-      list.elements.forEach(readElement);
+      for (const el of list.elements) readValue(el, readElement);
       return;
     }
     if (
@@ -787,12 +791,8 @@ function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAt
       ts.isPropertyAccessExpression(list.expression) &&
       list.expression.name.text === "concat"
     ) {
-      readList(list.expression.expression);
-      for (const argument of list.arguments) {
-        const arg = resolve(argument);
-        if (ts.isStringLiteralLikeNode(arg)) out.names.push(arg.text);
-        else readList(arg);
-      }
+      readValue(list.expression.expression, readList);
+      for (const arg of list.arguments) readValue(arg, readArgument);
       return;
     }
     if (!isSkipList(list)) {
@@ -805,7 +805,7 @@ function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAt
     if (isSelf && own) {
       out.names.push(...own.names);
       out.ancestors.push(...own.ancestors);
-      out.dynamic ||= own.dynamic || held;
+      out.dynamic ||= own.dynamic || constants.size > 0;
     } else if (
       isSelf ||
       receiver.kind === ts.SyntaxKind.SuperKeyword ||
@@ -814,7 +814,7 @@ function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAt
       out.ancestors.push(SUPERCLASS);
     } else out.ancestors.push(receiver.getText());
   };
-  readList(value);
+  readValue(value, readList);
   return out;
 }
 

@@ -690,6 +690,11 @@ describe("virtualize — deltas", () => {
       "static x = [].concat(COLUMN);",
     ],
     [
+      "beside the model's own list",
+      'const COLUMN = "published_at";',
+      "static x = []; static { this.x = [COLUMN, ...this.x]; }",
+    ],
+    [
       "that is only read",
       'const SKIPPED = ["published_at"];\nfor (const name of SKIPPED) SKIPPED.includes(name);',
       "static x = SKIPPED;",
@@ -725,6 +730,7 @@ describe("virtualize — deltas", () => {
     ["a const changed by index", 'const LIST = ["a"];\nLIST[0] = "b";', "static x = LIST;"],
     ["a const passed on", 'const LIST = ["a"];\nextend(LIST);', "static x = LIST;"],
     ["a const spelled twice", 'const LIST = ["a"];\nfunction f(LIST) {}', "static x = LIST;"],
+    ["consts naming each other", "const A = [...B];\nconst B = [...A];", "static x = A;"],
     ["a const naming itself", "const LIST = LIST;", "static x = LIST;"],
     ["a let", 'let LIST = ["a"];', "static x = LIST;"],
     ["a let element", 'let NAME = "a";', "static x = [NAME];"],
