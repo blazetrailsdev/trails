@@ -839,10 +839,9 @@ function isChangedLater(
     const { whenTrue, whenFalse } = node as Partial<ts.ConditionalExpression>;
     if (whenTrue && whenFalse) return [whenTrue, whenFalse].every((v) => isPrimitive(v, reached));
     if (ts.isBinaryExpression(node)) {
-      const { left, right, operatorToken } = node;
-      const operator = operatorToken.getText();
+      const operator = node.operatorToken.getText();
       if (/^(\|\||&&|\?\?)$/.test(operator))
-        return [left, right].every((v) => isPrimitive(v, reached));
+        return [node.left, node.right].every((v) => isPrimitive(v, reached));
       return operator !== "," && !ASSIGNMENT.test(operator);
     }
     if (ts.isIdentifier(node)) {
@@ -860,43 +859,44 @@ function isChangedLater(
     if (ts.isNumericLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return true;
     return PRIMITIVE.test(ts.SyntaxKind[node.kind]);
   };
-  const isStoredBy = (functions: readonly ts.Node[]): boolean => {
-    const reached = new Set(functions);
+  const isStoredBy = (called: ts.Node): boolean => {
+    const { ForOfStatement, TaggedTemplateExpression, VariableDeclarationList } = ts.SyntaxKind;
+    const reached = new Set([called]);
     for (const fn of reached) {
       for (const node of nodesIn(fn)) {
         if (ts.isBinaryExpression(node) && isWritten(node.left) && isMentioned(node.right))
           return true;
+        if (ts.isIdentifier(node) && node.text === "arguments") return true;
+        const { initializer: target, expression } = node as ts.ForOfStatement;
+        const isLoop = node.kind === ForOfStatement && target.kind !== VariableDeclarationList;
+        if (isLoop && isMentioned(expression)) return true;
+        if (node.kind === TaggedTemplateExpression && isMentioned(node)) return true;
         if (!ts.isCallExpression(node) && !ts.isNewExpression(node)) continue;
         if (!node.arguments?.some(isMentioned)) continue;
         const call = node as ts.CallExpression;
         const isGlobal = PRIMITIVE_GLOBAL.test(call.expression.getText()) && isBuiltIn(call);
         if (functionsOf(call).length === 0 && !isGlobal) return true;
-        for (const called of functionsOf(call)) reached.add(called);
+        for (const fn of functionsOf(call)) reached.add(fn);
       }
     }
     return false;
   };
-  const storing = new Map<unknown, boolean | number>();
-  const isStoring = (functions: readonly ts.Node[]): boolean => {
-    const known = storing.get(functions);
-    if (known === true || known === held.size) return known === true;
-    const { size } = held;
-    const isStored = isStoredBy(functions);
-    storing.set(functions, isStored || size);
-    return isStored;
-  };
-  const isReadOnly = memo((functions: readonly ts.FunctionDeclaration[]): boolean => {
-    const reached = new Set<ts.Node>(functions);
+  let isStoring = memo(isStoredBy);
+  const isReadOnly = memo((called: ts.Node): boolean => {
+    const reached = new Set([called]);
     for (const item of reached) {
       const values = isFunction(item) ? returnsOf(item).filter((v) => v !== item.type) : [item];
       if (!values.every((value) => isPrimitive(value, reached))) return false;
     }
-    return functions.length > 0;
+    return true;
   });
-  const isComputed = (call: ts.Node): boolean =>
-    ts.isCallExpression(call) && isReadOnly(functionsOf(call)) && !isStoring(functionsOf(call));
+  const isComputed = (call: ts.Node): boolean => {
+    const known = ts.isCallExpression(call) ? functionsOf(call) : [];
+    return known.length > 0 && known.every((fn) => isReadOnly(fn) && !isStoring(fn));
+  };
   const isHeld = (source: ts.Node): boolean => {
     if (source.kind === ts.SyntaxKind.HeritageClause || isComputed(source)) return false;
+    if (ts.isPropertyAccessExpression(source) && source.name.text === "length") return false;
     let isFound = isHolding(source);
     source.forEachChild((child) => {
       isFound ||= isHeld(child);
@@ -908,7 +908,7 @@ function isChangedLater(
     return nodesIn(fn).some((node) => {
       if (!ts.isBinaryExpression(node) || !isWritten(node.left))
         return held.has(key) && node === fn.parameters[i];
-      return isMentioned(node.right) && namesIn(nodesIn(node.left)).some((n) => heldKey(n) === key);
+      return isHeld(node.right) && namesIn(nodesIn(node.left)).some((n) => heldKey(n) === key);
     });
   };
   const isPassedHeld = (node: ts.Node): boolean => {
@@ -930,6 +930,7 @@ function isChangedLater(
   if (holder) hold(holder);
   for (let size = -1; size < held.size;) {
     size = held.size;
+    isStoring = memo(isStoredBy);
     for (const [local, name] of renamed) {
       for (const key of held) {
         if (key === local || key?.startsWith(`${local}()`))
@@ -974,11 +975,12 @@ function isChangedLater(
       const args = [...(node.arguments ?? [])];
       const known = ts.isCallExpression(node) ? functionsOf(node) : [];
       args.forEach((arg, i) => {
-        if (ts.isIdentifier(arg) && args.some(isHeld) && known.some((fn) => isGiven(fn, i)))
-          hold(arg);
+        const name = unwrapped(arg);
+        if (ts.isIdentifier(name) && args.some(isHeld) && known.some((fn) => isGiven(fn, i)))
+          hold(name);
       });
       if (
-        (known.length === 0 || isStoring(known)) &&
+        (known.length === 0 || known.some(isStoring)) &&
         lastName(callee.expression) &&
         args.some(isHeld)
       )

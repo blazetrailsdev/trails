@@ -445,11 +445,14 @@ export function names(l: any): any { const s = l.join(); return l.length > 1 ? s
 export function selfs(l: any): any { if (l) { const n: any = n ?? "x"; return n; } return ""; }
 export function literals(l: any) { return l[0] ? 1 : l[1] ? \`a\` : l.length || 0; }
 export function stores(q: any, o: any) { o.l = q; }
+export function sums(q: any, o: any) { const t: any = {}; t.l = q; o.n = read(q); o.s = t.l.length; }
 ${chain}export function same(l: any) { return l; }
 export function wraps(l: any) { const o: any = {}; o.l = l; return o; }
 export function merges(l: any) { const o: any = {}; Object.assign(o, { l }); return o; }
 `;
-    const useStatics = `import { Statics, SubStatics, merges, names, read, same, stores, wraps } from "./s.js";\n`;
+    const mods = `const mods = await Promise.all([load()]);\n`;
+    const adder = `class A { static add(l: any) { l.push("a"); } }\n`;
+    const useStatics = `import { Statics, SubStatics, merges, names, read, sums, same, stores, wraps } from "./s.js";\n`;
     const useStored = `${useStatics}const b: any = {};\n`;
     const useC = `import * as c from "./c.js";\n`;
     const eachIn = (made: string) =>
@@ -463,17 +466,19 @@ export function members(l: any) { const o: any = { i: {} }; o.i.l = l; return o.
 export async function waits(l: any) { const o: any = {}; o.l = l; return await o; }
 export function indexes(l: any) { return arguments[0]; }
 import * as c from "./c.js";
-function String(l: any) { return l; }
-const reg = { has(l: any) { return l; } };
+function String(l: any) { return l; } const reg = { has(l: any) { return l; } };
 export function some(l: any) { return l; }
 export function asks(l: any, r: any) { r.keep(l); return r.has("a"); }
 let kept: any;
 export function keeps(l: any) { kept = l; }
-export function keptList() { return kept; }
+const tag = (_: any, l: any) => { W.k = l; }; export function keptList() { return kept; }
 export class W {
   static k: any;
   static add(l: any) { this.k = l; }
   static put(l: any) { this.k.push(l); }
+  static index(l: any) { this.k = arguments[0]; }
+  static loop(l: any) { for (this.k of [l]) log(1); }
+  static tag(l: any) { tag\`\${l}\`; }
   static get() { return this.k; }
   static fill() { this.k.push("a"); }
 }
@@ -571,14 +576,8 @@ export class Sub extends Lists {
       ["a static method's this", `import { Lists } from "./f.js";\nLists.via(Post.x);`],
       ["a static method's class", `import { Lists } from "./f.js";\nLists.named(Post.x);`],
       ["one parameter of two", `import { clearSecond } from "./f.js";\nclearSecond(User, Post);`],
-      [
-        "a loop over held modules",
-        `const mods = await Promise.all([load()]);\nfor (const { Post } of mods) Post.x = [];`,
-      ],
-      [
-        "a held module's callback",
-        `const mods = await Promise.all([load()]);\nmods.forEach(({ Post }) => { Post.x = []; });`,
-      ],
+      ["a loop over held modules", `${mods}for (const { Post } of mods) Post.x = [];`],
+      ["a held module's callback", `${mods}mods.forEach(({ Post }) => { Post.x = []; });`],
       [
         "a loop in a then",
         `Promise.all([load()]).then((ms) => { for (const { Post } of ms) Post.x = []; });`,
@@ -608,14 +607,11 @@ export class Sub extends Lists {
         "a local class's inherited static method",
         `import { Lists } from "./f.js";\nclass Own extends Lists {}\nOwn.add(Post.x);`,
       ],
-      [
-        "a file's own inherited static method",
-        `class A { static add(l: any) { l.push("a"); } }\nclass B extends A {}\nB.add(Post.x);`,
-      ],
+      ["a file's own inherited static method", `${adder}class B extends A {}\nB.add(Post.x);`],
       ["super in a static method", `import { Sub } from "./sub.js";\nSub.up(Post.x);`],
       [
         "super in a file's own static method",
-        `class A { static add(l: any) { l.push("a"); } }\nclass B extends A { static up(l: any) { super.add(l); } }\nB.up(Post.x);`,
+        `${adder}class B extends A { static up(l: any) { super.add(l); } }\nB.up(Post.x);`,
       ],
       ["an overriding static method", `import { Sub } from "./sub.js";\nSub.call(Post.x);`],
       ["a returned list", `${useStatics}const s = Statics.same(Post.x);\ns.push("a");`],
@@ -683,6 +679,10 @@ export class Sub extends Lists {
         `import { W } from "./c.js";\nexport function go() { W.add(Post.x); W.get().push("a"); }`,
       ],
       ["a list a module keeps", `${useC}c.keeps(Post.x);\nc.keptList().push("a");`],
+      ["a list kept by index", `${useC}c.W.index(Post.x);\nc.W.get().push("a");`],
+      ["a list kept by a loop", `${useC}c.W.loop(Post.x);\nc.W.get().push("a");`],
+      ["a list kept by a tag", `${useC}c.W.tag(Post.x);\nc.W.get().push("a");`],
+      ["a list stored on a cast object", `${useStored}stores(Post.x, b as any);\nb[key].pop();`],
       ["a kept list's reader", `${useC}c.asks(Post.x, log).push("a");`],
       ["a hoisted var", `${useStatics}Statics.hoists(Post.x);`],
       ["a parenthesized type", `(k: Class<(Post)>) => { k.x = []; };`],
@@ -834,6 +834,7 @@ export class Sub extends Lists {
       ],
       ["a pushed chosen read", `${useStatics}const o: any[] = [];\no.push(names(Post.x));`],
       ["a const read from itself", `import { selfs } from "./s.js";\nselfs(Post.x);`],
+      ["a passed read's result", `${useStored}sums(Post.x, b);\nb[key].push("a");`],
       ["a passed read", `${useStored}same(Post.x, b);\nb[key].push("a");`],
       ["a pushed chain of calls", `import { v0 } from "./s.js";\nus.push(v0(Post.x));`],
       ["a pushed literal", `import { literals } from "./s.js";\nus.push(literals(Post.x));`],
@@ -946,20 +947,17 @@ export class Sub extends Lists {
     });
 
     test("a hook's scope stays on relations beside a hand-declared static", () => {
-      const app = models(
-        "\n  declare static ordered: () => Kept;\n  static { include(this, Ordered); }\n",
-      );
-      app["app/models/post.ts"] += `import { Ordered } from "./ordered.js";\n`;
-      const files = {
-        ...app,
+      const body =
+        "\n  declare static ordered: () => Kept;\n  static { include(this, Ordered); }\n";
+      const app = {
+        ...models(body),
         "app/models/ordered.ts": `export const Ordered = defineModule({\n  [included](base) {\n    base.scope("ordered", function () { return this; });\n  },\n});\n`,
       };
-      expect(readers(files, "post", /declare static ordered: (.*);/)).toEqual(
-        Array(2).fill("() => Kept"),
-      );
-      expect(readers(files, "post", /( ordered<__Relation extends )/)).toEqual(
-        Array(2).fill(" ordered<__Relation extends "),
-      );
+      app["app/models/post.ts"] += `import { Ordered } from "./ordered.js";\n`;
+      const kept = "declare static ordered: () => Kept;";
+      expect(readers(app, "post", /(declare static ordered: .*;)/)).toEqual([kept, kept]);
+      const scope = " ordered<__Relation extends ";
+      expect(readers(app, "post", /( ordered<__Relation extends )/)).toEqual([scope, scope]);
     });
 
     const INCLUDE = "\n  static {\n    include(this, Acc);\n  }\n";
