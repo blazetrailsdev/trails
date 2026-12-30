@@ -122,7 +122,8 @@ pnpm trails-parity scaffold
 - Each class or module of `app/` and `lib/` with no trails file gets one. A model's
   macros are written out, and those of any concern. A method keeps its Ruby parameters: keywords
   become a trailing options object, whose type also lists the keywords of the method it overrides
-  if the two share none, a block the last parameter, and what follows a splat a comment,
+  if the two share none (a required keyword is typed as optional where the overridden method requires
+  others), a block the last parameter, and what follows a splat a comment,
   since nothing can follow a rest parameter. Each method throws `NotImplementedError("<ruby file>:<line>")`,
   as does each lambda, condition or constant a macro is given.
 - A concern is written with `extend(Taggable, Concern)`, and includes its own dependencies after it
@@ -446,7 +447,8 @@ not assign, when its class does. The columns of `db/schema.rb`, what an `enum`, 
 `config/routes.rb` are known methods, with the files it draws and the concerns it uses;
 helpers that a gem's macro adds are not. Nor is the helper of an engine mounted without
 `as:`, whose name is set in the engine.
-Plural names need `@blazetrails/activesupport` in the port. An
+Plural names need `@blazetrails/activesupport` in the port. The names of tables, associations
+and mounted apps follow the acronyms of `config/initializers/inflections.rb`. An
 excluded file or level is not read.
 
 The package ships the manifest, built at its release for the Rails version that release

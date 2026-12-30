@@ -377,6 +377,9 @@ describe("the model macros of a port", () => {
       "Own::Note": owner("ApplicationRecord"),
       Computed: owner("ApplicationRecord", { table: "" }),
       "Computed::Post": owner("ApplicationRecord"),
+      Base: owner("Tag"),
+      Shelf: owner("Base"),
+      "Shelf::Base": owner("ApplicationRecord"),
       Metadata: owner(null),
       Entry: owner("Struct.new(:a)"),
       Sluggable: owner(null, { class: false }),
@@ -391,7 +394,7 @@ describe("the model macros of a port", () => {
     );
     const found = Object.keys(owners).map((name) => [...columnsOf(name)].join(" "));
     expect(found.join()).toBe(
-      `${all},id title,id title,id label,id label,id b,id c,id d,id e,${all},id f,${all},${all},,${all},${all}`,
+      `${all},id title,id title,id label,id label,id b,id c,id d,id e,${all},id f,${all},${all},id label,id label,${all},,${all},${all}`,
     );
   });
 

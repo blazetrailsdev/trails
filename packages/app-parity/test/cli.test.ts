@@ -1679,6 +1679,33 @@ end`,
     expect(named(models, "undefined")).toEqual(["Room.owner_nickname: 1", "owner.name: 1"]);
   });
 
+  it("reads tables and associations with the app's acronyms", async () => {
+    const { models } = await readinessOf({
+      "rails/config/initializers/inflections.rb": `ActiveSupport::Inflector.inflections(:en) do |inflect|
+  inflect.acronym "GraphQL"
+  inflect.acronym "API"
+end`,
+      "rails/db/schema.rb": `ActiveRecord::Schema[8.1].define(version: 1) do
+  create_table("graphql_tokens") { |t| t.string "secret" }
+  create_table("admin_api_keys") { |t| t.string "digest" }
+  create_table("graph_ql_schemas") { |t| t.string "body" }
+end`,
+      "rails/app/models/graphql_token.rb": model(
+        "GraphQLToken",
+        "belongs_to :api; def a = [secret, secret_changed?, api.graphql_tokens.load_async]",
+      ),
+      "rails/app/models/admin/api_key.rb": model("Admin::APIKey", "def a = [digest, nope]"),
+      "rails/app/models/graphql_schema.rb": model("GraphQLSchema", "def a = body"),
+      "rails/app/models/api.rb": model(
+        "API",
+        "has_many :graphql_tokens; def a = graphql_tokens.first.secret",
+      ),
+    });
+    expect(named(models, "unported")).toEqual(["ActiveRecord::Relation#load_async: 1"]);
+    expect(named(models, "unresolved")).toEqual([]);
+    expect(named(models, "undefined")).toEqual(["Admin::APIKey.nope: 1", "GraphQLSchema.body: 1"]);
+  });
+
   it("resolves what an attachment or rich text macro defines", async () => {
     const { models } = await readinessOf({
       "rails/app/models/room.rb": `class Room < ActiveRecord::Base
@@ -1902,7 +1929,12 @@ end`,
     expect(controllers.unresolved).toEqual([]);
     const found = controllers.undefined.map(({ name }) => /(\w+)_path/.exec(name)![1]);
     expect(found.sort().join(" ")).toBe(unknown);
-    const names = { columns: {}, routes: ["root", "[rooms]"], inflector: UNINFLECTED };
+    const names = {
+      columns: {},
+      routes: ["root", "[rooms]"],
+      acronyms: [],
+      inflector: UNINFLECTED,
+    };
     const uninflected = new Resolver({}, {}, names);
     const type = { name: "ActionDispatch::Routing::UrlFor", side: "instance" } as const;
     expect(uninflected.find(type, "root_path")).toEqual({});

@@ -68,6 +68,7 @@ export interface CallFile {
 export interface Names {
   columns: Readonly<Record<string, ReadonlySet<string>>>;
   routes: readonly string[];
+  acronyms: readonly string[];
   inflector: Inflector;
 }
 
@@ -160,14 +161,31 @@ function own<T>(table: Readonly<Record<string, T>> | undefined, key: string): T 
   return table && Object.hasOwn(table, key) ? table[key] : undefined;
 }
 
-const camelize = (word: string): string =>
-  word.replace(/(?:^|_)([a-z\d])/g, (_, c: string) => c.toUpperCase());
+function camelize(term: string, acronyms: readonly string[]): string {
+  return term.replace(/_([A-Za-z\d]*)|^[a-z\d]*/g, (match, tail?: string) => {
+    const word = tail ?? match;
+    const acronym = acronyms.find((a) => a.toLowerCase() === word);
+    return acronym ?? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  });
+}
 
-export const underscore = (constant: string): string =>
-  constant
-    .replaceAll("::", "_")
-    .replace(/([A-Z]+)(?=[A-Z][a-z])|([a-z\d])(?=[A-Z])/g, "$1$2_")
+export function underscore(constant: string, acronyms: readonly string[] = []): string {
+  const acronym = new RegExp(
+    `(?:(?<=([A-Za-z\\d]))|\\b)(${acronyms.join("|")})(?=\\b|[^a-z])`,
+    "g",
+  );
+  const path = constant.replaceAll("::", "/");
+  const word =
+    acronyms.length === 0
+      ? path
+      : path.replace(acronym, (_, before: string | undefined, found: string) => {
+          return `${before === undefined ? "" : "_"}${found.toLowerCase()}`;
+        });
+  return word
+    .replace(/(?<=[A-Z])(?=[A-Z][a-z])|(?<=[a-z\d])(?=[A-Z])/g, "_")
+    .replaceAll("/", "_")
     .toLowerCase();
+}
 
 const isRelation = (type: Type): boolean => type.name === RELATION || type.name === COLLECTION;
 const nativeOf = (type: Type): string =>
@@ -187,7 +205,12 @@ export class Resolver {
   constructor(
     private readonly rails: RailsManifest["entities"],
     private readonly calls: Readonly<Record<string, CallFile>>,
-    private readonly names: Names = { columns: {}, routes: [], inflector: UNINFLECTED },
+    private readonly names: Names = {
+      columns: {},
+      routes: [],
+      acronyms: [],
+      inflector: UNINFLECTED,
+    },
   ) {
     const { singularize } = names.inflector;
     for (const [file, { entities, returns }] of Object.entries(calls)) {
@@ -316,23 +339,27 @@ export class Resolver {
   }
 
   #columns(fqn: string): ReadonlySet<string> | undefined {
-    const { columns, inflector } = this.names;
+    const { columns, acronyms, inflector } = this.names;
     const table = own(this.#app, fqn)?.table;
     if (!this.#isA(fqn, "ActiveRecord::Base")) return undefined;
     if (table !== undefined) return own(columns, table);
-    const named = [fqn, fqn.split("::").at(-1)!].map((n) => inflector.pluralize(underscore(n)));
+    const named = [fqn, fqn.split("::").at(-1)!].map((constant) =>
+      inflector.pluralize(underscore(constant, acronyms)),
+    );
     return named.map((name) => own(columns, name)).find((found) => found !== undefined);
   }
 
   #association(fqn: string, name: string, side?: "instance", seen: string[] = []): Type | null {
-    const { singularize } = this.names.inflector;
+    const { acronyms, inflector } = this.names;
+    const { singularize } = inflector;
     const association = this.find({ name: fqn, side: "instance" }, name)?.association;
     const key = `${fqn} ${name}`;
     if (association === undefined || association.dynamic || seen.includes(key)) return null;
     const { macro, through, source } = association;
     const isMany = /many/.test(macro);
     const given = association.class_name ?? association.source_type;
-    let model = this.constant(given ?? camelize(isMany ? singularize(name) : name), fqn);
+    const word = isMany ? singularize(name) : name;
+    let model = this.constant(given ?? camelize(word, acronyms), fqn);
     if (through !== undefined && given === undefined) {
       const path = [...seen, key];
       const via = this.#association(fqn, through, "instance", path);
