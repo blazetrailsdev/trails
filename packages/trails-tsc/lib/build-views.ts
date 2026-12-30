@@ -2063,14 +2063,15 @@ interface DeviseMapping {
 }
 
 async function deviseMappings(): Promise<DeviseMapping[]> {
-  const { Devise } = TopLevel as { Devise?: { mappings: Record<string, DeviseMapping> } };
+  const { Devise } = TopLevel as {
+    Devise?: { mappings: Record<string, Pick<DeviseMapping, "name" | "className">> };
+  };
   const app = application();
   if (Devise === undefined || app === undefined) return [];
   const files = new Map(
-    Object.entries(await app.autoloaders.main.allExpectedCpaths()).map(([file, cpath]) => [
-      cpath,
-      file,
-    ]),
+    Object.entries(await app.autoloaders.main.allExpectedCpaths())
+      .filter(([file]) => /\.[jt]s$/u.test(file))
+      .map(([file, cpath]) => [cpath, file]),
   );
   return Object.values(Devise.mappings).map(({ name, className }) => ({
     name,

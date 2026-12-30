@@ -182,6 +182,7 @@ describe("buildViews initializers", () => {
       "node_modules/@blazetrails/actionpack/index.d.ts",
       "export declare namespace ActionController { class Base {} class API {} }",
     );
+    write("package.json", '{ "type": "module" }');
     write("app/models/blog/two-factor-user.ts", "export class TwoFactorUser { handle = 'ada'; }\n");
     const uses = `const user = await this.currentTwoFactorUser();
       const handle: string | undefined = user?.handle;
@@ -207,7 +208,10 @@ describe("buildViews initializers", () => {
     write("app/views/plan-mailer/notice.html.tse", "notice");
     global.TrailsTscBase = class {};
     const { app } = application(cwd, true);
-    const files = { [path.join(cwd, "app/models/blog/two-factor-user.ts")]: "Blog::TwoFactorUser" };
+    const files = {
+      [path.join(cwd, "app/models/blog/two-factor-user.ts")]: "Blog::TwoFactorUser",
+      [path.join(cwd, "app/models/blog/two-factor-user")]: "Blog::TwoFactorUser",
+    };
     seats.Trails = {
       application: { ...app, autoloaders: { main: { allExpectedCpaths: async () => files } } },
     };
@@ -230,8 +234,8 @@ describe("buildViews initializers", () => {
         noEmit: true,
         skipLibCheck: true,
         types: [],
-        moduleResolution: ts.ModuleResolutionKind.Bundler,
-        module: ts.ModuleKind.ESNext,
+        moduleResolution: ts.ModuleResolutionKind.Node16,
+        module: ts.ModuleKind.Node16,
         target: ts.ScriptTarget.ESNext,
       },
     );
