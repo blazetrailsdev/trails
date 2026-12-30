@@ -77,15 +77,21 @@ export class Group {
   declare static removeClassOption: BaseClass["removeClassOption"];
   declare static group: BaseClass["group"];
   declare static commands: BaseClass["commands"];
+  declare static tasks: BaseClass["commands"];
   declare static allCommands: BaseClass["allCommands"];
+  declare static allTasks: BaseClass["allCommands"];
   declare static removeCommand: BaseClass["removeCommand"];
+  declare static removeTask: BaseClass["removeCommand"];
   declare static noCommands: BaseClass["noCommands"];
+  declare static noTasks: BaseClass["noCommands"];
   declare static noCommandsContext: BaseClass["noCommandsContext"];
   declare static isNoCommands: BaseClass["isNoCommands"];
   declare static namespace: BaseClass["namespace"];
   declare static start: BaseClass["start"];
   declare static publicCommand: BaseClass["publicCommand"];
+  declare static publicTask: BaseClass["publicCommand"];
   declare static handleNoCommandError: BaseClass["handleNoCommandError"];
+  declare static handleNoTaskError: BaseClass["handleNoCommandError"];
   declare static isExitOnFailure: BaseClass["isExitOnFailure"];
   /** @internal */
   declare static printOptions: BaseClass["printOptions"];
@@ -97,6 +103,8 @@ export class Group {
   declare static buildOptions: BaseClass["buildOptions"];
   /** @internal */
   declare static findAndRefreshCommand: BaseClass["findAndRefreshCommand"];
+  /** @internal */
+  declare static findAndRefreshTask: BaseClass["findAndRefreshCommand"];
   /** @internal */
   declare static methodAdded: BaseClass["methodAdded"];
   /** @internal */

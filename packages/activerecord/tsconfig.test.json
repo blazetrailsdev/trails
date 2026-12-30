@@ -11,6 +11,9 @@
       "path": "./tsconfig.json"
     },
     {
+      "path": "../activerecord-cli"
+    },
+    {
       "path": "../arel/tsconfig.test.json"
     },
     {
