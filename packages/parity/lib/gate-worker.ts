@@ -1,8 +1,3 @@
-/**
- * The process that runs the `inProcess` gates of one `parity comparison` stack, in turn.
- * Loading the modules is most of what such a gate costs, so they share one load. The
- * parent sends each gate's module and arguments, and gets back its exit code and output.
- */
 import { fork } from "child_process";
 import { fileURLToPath, pathToFileURL } from "url";
 import { format } from "util";
@@ -20,7 +15,11 @@ export interface Answer {
 
 type Reply = Answer & Pick<Request, "id">;
 
-/** The parent's end. The process starts with the first gate, in `cwd` and the environment of that moment. */
+/**
+ * The process that runs the `inProcess` gates of one `parity comparison` stack in turn, so
+ * they share one load of the modules, most of what each costs. It starts with the first
+ * gate, in `cwd` and the environment of that moment.
+ */
 export function gateWorker(cwd: string): {
   run(module: string, argv: string[]): Promise<Answer>;
   close(): void;

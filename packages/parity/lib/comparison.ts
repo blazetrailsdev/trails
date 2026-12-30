@@ -362,7 +362,6 @@ async function runGate(id: string, commands: readonly Command[], log: string): P
   }
 }
 
-/** Runs an `inProcess` gate's one command in `worker`. */
 async function runSmallGate(
   worker: ReturnType<typeof gateWorker>,
   [{ args }]: readonly Command[],

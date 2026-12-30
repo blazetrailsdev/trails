@@ -574,7 +574,6 @@ const SOURCES = {
   includeFile: COMPARED_TS_FILES.includeFile,
 };
 
-/** Files open at once. */
 const READS = 64;
 
 /**
