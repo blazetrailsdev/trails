@@ -4,15 +4,8 @@ import { filterMap } from "@blazetrails/ruby-compat/enumerable";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbGetKwargs, rbScanArgs } from "@blazetrails/ruby-compat/keyword-splat";
 import { toS } from "@blazetrails/ruby-compat/object";
-import { Rational } from "@blazetrails/ruby-compat/rational";
 import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
-import {
-  classAttribute,
-  currentTimeInstant,
-  included,
-  indexWith,
-  type TimeWithZone,
-} from "@blazetrails/activesupport";
+import { classAttribute, included, indexWith, type TimeWithZone } from "@blazetrails/activesupport";
 import { reloadSchemaFromCache as attributesReloadSchemaFromCache } from "./attributes.js";
 
 export interface TouchOptions {
@@ -102,8 +95,7 @@ export function allTimestampAttributesInModel(this: TimestampHost): readonly str
 
 export function currentTimeFromProperTimezone(this: TimestampHost): Promise<RubyTime> {
   return this.withConnection((c) => {
-    const now = RubyTime.at(new Rational(currentTimeInstant().epochNanoseconds, 1_000_000_000n));
-    return c.defaultTimezone === "utc" ? now.getutc() : now.getlocal();
+    return c.defaultTimezone === "utc" ? RubyTime.now().utc() : RubyTime.now();
   });
 }
 

@@ -78,8 +78,14 @@ interface CmpSpelling {
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` — the `<=>` send it is defined over
  * (`vendor/ruby/v3.3.11/compar.c:315`), which Rails inherits rather than defines.
+ * @perf 4x — PERMANENT
  */
 export function cmp(a: unknown, b: unknown): number | null {
+  if (typeof a === "number" && typeof b === "number") {
+    if (Number.isNaN(a) || Number.isNaN(b)) return null;
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  if (typeof a === "string" && typeof b === "string") return rbStrCmp(a, b);
   if (a === null || a === undefined) {
     return b === null || b === undefined ? 0 : null;
   }
@@ -100,23 +106,17 @@ export function cmp(a: unknown, b: unknown): number | null {
   if (b instanceof Number) b = b.valueOf();
   if (isComparable(a)) return a.compareTo(b) ?? null;
   if (isCmpSpelling(a)) return a.cmp(b) ?? null;
-  if (
-    rbObjClass(a) === reopened(rbCTime) &&
-    typeof (a as { compare?: unknown }).compare === "function"
-  ) {
+  const time = typeof a === "object" && rbObjClass(a) === reopened(rbCTime);
+  if (time && typeof (a as { compare?: unknown }).compare === "function") {
     return (a as { compare(o: unknown): number | null }).compare(b) ?? null;
   }
-  if (rbObjClass(a) === reopened(rbCTime) && rbObjClass(b) === reopened(rbCTime)) {
+  if (time && rbObjClass(b) === reopened(rbCTime)) {
     const x = (a as { epochNanoseconds?: bigint }).epochNanoseconds;
     const y = (b as { epochNanoseconds?: bigint }).epochNanoseconds;
     if (x !== undefined && y !== undefined) return x < y ? -1 : x > y ? 1 : 0;
   }
   // `time_cmp`'s `rb_invcmp` arm (vendor/ruby/v3.3.11/time.c:3951) for a non-Time `other`.
-  if (
-    rbObjClass(a) === reopened(rbCTime) &&
-    rbObjClass(b) !== reopened(rbCTime) &&
-    (isComparable(b) || isCmpSpelling(b))
-  ) {
+  if (time && rbObjClass(b) !== reopened(rbCTime) && (isComparable(b) || isCmpSpelling(b))) {
     const c = isComparable(b) ? b.compareTo(a) : b.cmp(a);
     return c == null ? null : -c;
   }
