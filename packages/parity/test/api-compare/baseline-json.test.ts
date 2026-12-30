@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import * as prettier from "prettier";
 import parityConfig from "../../../../parity.config.js";
 import * as fs from "fs/promises";
 import * as os from "os";
@@ -23,6 +24,7 @@ import {
   reportNonCanonicalBaselines,
   serializeBaseline,
 } from "../../lib/api-compare/baseline-json.js";
+import { ROOT_DIR } from "../../lib/api-compare/config.js";
 import { BASELINE_DIRS, MARK_DIRS } from "../../lib/api-compare/lint-call-mismatches.js";
 
 describe("serializeBaseline", () => {
@@ -185,8 +187,8 @@ describe("readPackageMarks / writePackageMarks", () => {
     ...parityConfig,
     marks: {
       ...parityConfig.marks,
-      "packages/arel/parity": [...parityConfig.marks["packages/arel/parity"]!, "probe"],
-      "packages/rack/parity": [...parityConfig.marks["packages/rack/parity"]!, "probe"],
+      "packages/arel/parity": [...parityConfig.marks["packages/arel/parity"], "probe"],
+      "packages/rack/parity": [...parityConfig.marks["packages/rack/parity"], "probe"],
     },
   };
 
@@ -210,6 +212,39 @@ describe("readPackageMarks / writePackageMarks", () => {
       await writePackageMarks("probe", { arel: 2, rack: 1 }, probeConfig, undefined, root);
       await writePackageMarks("probe", { arel: 1 }, probeConfig, ["arel", "rack"], root);
       expect(await readPackageMarks("probe", isCount, probeConfig, root)).toEqual({ arel: 1 });
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("writes only the files whose marks change, in a form prettier leaves alone", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "package-marks-"));
+    const file = (dir: string) => path.join(root, dir, "parity/probe-mark.json");
+    const isStable = async (text: string) =>
+      expect(await prettier.format(text, { ...style, parser: "json" })).toBe(text);
+    const style = await prettier.resolveConfig(path.join(ROOT_DIR, "package.json"));
+    try {
+      const keys = ["abstractcontroller", "actioncontroller"];
+      const marks = { arel: 2, rack: 0, [keys[0]]: 1, [keys[1]]: { total: 1, byFile: {} } };
+      const config = {
+        ...probeConfig,
+        marks: { ...probeConfig.marks, "packages/actionpack/parity": ["probe"] },
+      };
+      await writePackageMarks<unknown>("probe", marks, config, undefined, root);
+      await isStable(await fs.readFile(file("packages/arel"), "utf-8"));
+      await isStable(await fs.readFile(file("packages/actionpack"), "utf-8"));
+
+      const [arel, rack] = ['{ "arel": 2 }\n', '{ "rack": 0 }\n'];
+      await isStable(arel);
+      await fs.writeFile(file("packages/arel"), arel);
+      await fs.writeFile(file("packages/rack"), rack);
+      await writePackageMarks<unknown>("probe", marks, config, undefined, root);
+      expect(await fs.readFile(file("packages/arel"), "utf-8")).toBe(arel);
+      await writePackageMarks<unknown>("probe", { ...marks, arel: 1 }, config, undefined, root);
+      expect(await fs.readFile(file("packages/rack"), "utf-8")).toBe(rack);
+      const narrowed = await fs.readFile(file("packages/arel"), "utf-8");
+      expect(JSON.parse(narrowed)).toEqual({ arel: 1 });
+      await isStable(narrowed);
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }

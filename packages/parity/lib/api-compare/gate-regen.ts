@@ -46,34 +46,15 @@ export function shouldRegenerate(argv: string[], env: Record<string, string | un
 }
 
 /**
- * The env the regeneration child runs with: the caller's, plus the force
- * marker. Separate from the spawn so the contract is testable without a real
- * `pnpm` on PATH.
- */
-export function regenEnv(
-  env: Record<string, string | undefined>,
-): Record<string, string | undefined> {
-  return { ...env, API_COMPARE_FORCE: "1" };
-}
-
-/**
  * Run `pnpm parity:api <extraArgs>` to rewrite the artifact the gates read.
  *
  * `extraArgs` is the compare scope. It defaults to the artifact's, the only one
  * compare.ts writes: a plain `pnpm parity:api` computes no call sets at all, so
  * passing [] would regenerate nothing the gate can read.
  *
- * The regeneration is FORCED (RFC 0106). A cached regeneration is a PARTIAL
- * one: `extract-ts-api.ts` serves any package whose own fingerprint and
- * recorded read-set still validate, so the artifact the gate then reads mixes
- * freshly-extracted packages with entries an earlier tree produced. Measured on
- * PR #6647: a plain gate reported nine NEW mismatches in files the branch never
- * touched — each in a package a sibling PR had just moved on `main` — while
- * HIDING the one real row the branch introduced (`errors.ts copy! deep_dup`),
- * which only surfaced in CI. Forced, the same tree reported exactly that row
- * and none of the nine. Rows off a partly-cached artifact are unfalsifiable, so
- * the gate pays the full extraction rather than print them; two of those
- * phantoms became filed-and-closed stories before the artifact was suspected.
+ * It reads the extraction cache, whose entries record every file and resolution they were
+ * extracted from, so an entry an earlier tree produced is served only where it still
+ * describes this one. A caller that sets `API_COMPARE_FORCE` still forces it.
  */
 export function regenerateArtifact(
   env: Record<string, string | undefined>,
@@ -83,7 +64,7 @@ export function regenerateArtifact(
   return new Promise((resolve, reject) => {
     const child = spawn("node", [PARITY_BIN, ...args], {
       cwd: ROOT_DIR,
-      env: regenEnv(env),
+      env,
       stdio: "inherit",
     });
     child.on("error", reject);
@@ -97,7 +78,7 @@ export function regenerateArtifact(
 /**
  * Whether `artifactPath` predates the sources it describes.
  *
- * The companion to the forced regeneration above, for the runs that skip it —
+ * The companion to the regeneration above, for the runs that skip it —
  * `--no-regen`, API_COMPARE_SKIP_REGEN=1, or CI. Those gate whatever is on
  * disk, and an artifact older than a compared source describes a tree that no
  * longer exists: its rows are neither reproducible nor falsifiable. It is derived

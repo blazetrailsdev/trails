@@ -1,10 +1,15 @@
-import { describe, expect, it } from "vitest";
+import * as fs from "fs/promises";
+import * as os from "os";
+import * as path from "path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ClassInfo, MethodInfo, PackageInfo } from "@blazetrails/parity/types";
 import {
+  FactsStore,
   countsOf,
   dualSpellings,
   factsOf,
   memberReach,
+  readSources,
   rubyNamesByTsFile,
   unreadPrivates,
   unreferenced,
@@ -43,6 +48,60 @@ function dead(file: string, sources: Record<string, string>): string[] {
     (fn) => `${fn.exported ? "uncalled" : "unwired"} ${fn.name}`,
   );
 }
+
+describe("readSources", () => {
+  let root: string;
+  beforeEach(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), "dead-ports-"));
+  });
+  afterEach(() => fs.rm(root, { recursive: true, force: true }));
+
+  const write = async (rel: string, text: string): Promise<string> => {
+    const file = path.join(root, "packages", rel);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, text);
+    return file;
+  };
+  const read = async (store?: FactsStore) =>
+    readSources([path.join(root, "packages")], store ?? (await FactsStore.open(null)));
+
+  it("does not take an app built in a package's tmp-* directory as a port's user", async () => {
+    const port = await write("a/lib/a.ts", "export function quote() {}");
+    const app = "a/tmp-scaffold-build-x/blog";
+    await write(`${app}/b.ts`, 'import { quote } from "../../lib/a.js";\nquote();');
+    await write(`${app}/c.html.tse`, "<%= quote() %>");
+    const { facts, templates } = await read();
+    expect([...facts.keys()]).toEqual([port]);
+    expect(templates).toEqual([]);
+    const { functions } = facts.get(port)!;
+    expect(unreferenced(port, functions, facts, new Map())).toEqual(functions);
+  });
+
+  it("fails on a source it cannot read", async () => {
+    await write("a/lib/a.ts", "");
+    await fs.symlink("gone.ts", path.join(root, "packages/a/lib/b.ts"));
+    await expect(read()).rejects.toThrow("ENOENT");
+  });
+
+  it("parses only the files whose content changed, to the same facts", async () => {
+    const cache = path.join(root, "cache");
+    await write("a/lib/a.ts", 'export function a() { this.b(`x${c}y_z`, ":d"); }');
+    await write("a/lib/b.ts", 'import { a } from "./a.js";\na.call(new Set());');
+    const cold = await FactsStore.open(cache);
+    const { facts } = await read(cold);
+    expect(cold.parsed).toBe(2);
+    await cold.save();
+
+    const warm = await FactsStore.open(cache);
+    expect((await read(warm)).facts).toEqual(facts);
+    expect(warm.parsed).toBe(0);
+
+    await write("a/lib/b.ts", "a();");
+    const edited = await FactsStore.open(cache);
+    expect((await read(edited)).facts).toEqual((await read()).facts);
+    expect(edited.parsed).toBe(1);
+  });
+});
 
 describe("parity:api:dead, functions", () => {
   const wired =

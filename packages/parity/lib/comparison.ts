@@ -14,6 +14,7 @@ import { mkdir, open, readFile, readdir, rm, writeFile } from "fs/promises";
 import { availableParallelism } from "os";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import { gateWorker } from "./gate-worker.js";
 import { gateFailures, type GateFailure } from "./changed-summary.js";
 import { configOutputDir, isTrails, libPathsFromConfig, packageRegisterDir } from "./config.js";
 import { rubyFileToTs, rubyMethodToTsIgnoringSkip } from "./conventions.js";
@@ -53,6 +54,8 @@ export interface Gate {
   repoWide?: true;
   perRun?: true;
   always?: true;
+  /** Run by {@link gateWorker}: a small gate, whose `main` answers its exit code. */
+  inProcess?: true;
   packages?: readonly string[];
 }
 
@@ -74,6 +77,7 @@ export const gate = (id: string, after: string, runs: string | string[], as?: Pa
 const WHOLE = { in: "whole" } as const;
 const SCOPED = { in: "scoped" } as const;
 const TRAILS_WHOLE = { in: "whole", trails: true } as const;
+const SMALL = { inProcess: true } as const;
 const JSDOC_CONFIG = "--config packages/parity/eslint/rails-private-jsdoc.config.mjs";
 const SCOPED_POST_COMPARE =
   "extra-surface.ts lint-call-args.ts lint-extra-surface-ratchet.ts " +
@@ -85,11 +89,11 @@ export const GATES: readonly Gate[] = [
   gate("ruby-api", "", "api-compare/extract-ruby-api.rb"),
   gate("ruby-tests", "", "test-compare/extract-ruby-tests.rb"),
   gate("compare", "ts-api ruby-api", [COMPARE, `${COMPARE} --privates`, `${COMPARE} --calls`]),
-  gate("body-pins", "compare", "api-compare/lint-body-pins.ts [pkg]"),
+  gate("body-pins", "compare", "api-compare/lint-body-pins.ts [pkg]", SMALL),
   gate("bump-ledger", "compare", "api-compare/lint-bump-ledger.ts", WHOLE),
   gate("post-compare", "compare", POST_COMPARE, WHOLE),
   gate("post-compare", "compare", `${POST_COMPARE} [pkg] ${SCOPED_POST_COMPARE}`, SCOPED),
-  gate("call-mismatches", "compare", "api-compare/lint-call-mismatches.ts --no-regen [pkg]"),
+  gate("call-mismatches", "compare", "api-compare/lint-call-mismatches.ts --no-regen [pkg]", SMALL),
   gate(
     "receipts",
     "compare",
@@ -97,17 +101,17 @@ export const GATES: readonly Gate[] = [
     TRAILS_WHOLE,
   ),
   gate("receipts", "compare", `${AUDIT} [pkg]`, { in: "scoped", packages: AUDITED }),
-  gate("ruby-compat", "compare", "api-compare/lint-ruby-compat-calls.ts --no-regen [pkg]"),
-  gate("arms-report", "compare", "api-compare/report-arms.ts --report [pkg=]"),
-  gate("arm-throws", "compare", "api-compare/lint-arm-throws.ts [pkg]"),
-  gate("raise-messages", "compare", "api-compare/lint-raise-messages.ts [pkg]"),
-  gate("params", "compare", "api-compare/lint-param-names.ts [pkg]"),
-  gate("blocks", "compare", "api-compare/lint-block-params.ts [pkg]"),
-  gate("arity", "compare", "api-compare/lint-arity.ts [pkg]"),
-  gate("predicates", "compare", "api-compare/lint-predicate-kinds.ts [pkg]"),
-  gate("parents", "compare", "api-compare/lint-ambiguous-parents.ts [pkg]"),
+  gate("ruby-compat", "compare", "api-compare/lint-ruby-compat-calls.ts --no-regen [pkg]", SMALL),
+  gate("arms-report", "compare", "api-compare/report-arms.ts --report [pkg=]", SMALL),
+  gate("arm-throws", "compare", "api-compare/lint-arm-throws.ts [pkg]", SMALL),
+  gate("raise-messages", "compare", "api-compare/lint-raise-messages.ts [pkg]", SMALL),
+  gate("params", "compare", "api-compare/lint-param-names.ts [pkg]", SMALL),
+  gate("blocks", "compare", "api-compare/lint-block-params.ts [pkg]", SMALL),
+  gate("arity", "compare", "api-compare/lint-arity.ts [pkg]", SMALL),
+  gate("predicates", "compare", "api-compare/lint-predicate-kinds.ts [pkg]", SMALL),
+  gate("parents", "compare", "api-compare/lint-ambiguous-parents.ts [pkg]", SMALL),
   gate("dead-ports", "ts-api ruby-api", "api-compare/lint-dead-ports.ts [pkg]", { perRun: true }),
-  gate("visibility", "ts-api ruby-api", "api-compare/lint-visibility.ts [pkg]"),
+  gate("visibility", "ts-api ruby-api", "api-compare/lint-visibility.ts [pkg]", SMALL),
   gate("class-paths", "compare", "api-compare/class-paths.ts --check [pkg]"),
   gate("deprecated", "", `${PRIVATES} --check-deprecated`, TRAILS_WHOLE),
   gate("privates-manifest", "ruby-api deprecated", `${PRIVATES} [pkg]`),
@@ -296,8 +300,8 @@ export interface GateStatus {
 
 /**
  * Runs `gates`, at most `jobs` at once, each once every gate it is `after` has
- * passed. `ended` is called in listed order, as soon as the ones before it have
- * ended.
+ * passed. The `inProcess` gates, which share a process, count as one. `ended` is
+ * called in listed order, as soon as the ones before it have ended.
  */
 export async function schedule(
   gates: readonly Gate[],
@@ -308,6 +312,13 @@ export async function schedule(
   const statuses = new Map<string, GateStatus>();
   const pending = new Set(gates);
   const running = new Map<string, Promise<void>>();
+  const small = new Set(gates.filter((g) => g.inProcess).map((g) => g.id));
+  const hasRoom = (gate: Gate): boolean => {
+    const ids = [...running.keys()];
+    const own = ids.filter((id) => !small.has(id)).length;
+    const shares = own < ids.length;
+    return (gate.inProcess && shares) || own + Number(shares) < jobs;
+  };
   let printed = 0;
   while (printed < gates.length) {
     for (const gate of pending) {
@@ -315,7 +326,7 @@ export async function schedule(
       if (failed !== undefined && gate.always === undefined) {
         pending.delete(gate);
         statuses.set(gate.id, { code: 1, skipped: failed, seconds: 0 });
-      } else if (running.size < jobs && gate.after.every((dep) => statuses.has(dep))) {
+      } else if (hasRoom(gate) && gate.after.every((dep) => statuses.has(dep))) {
         pending.delete(gate);
         const start = performance.now();
         running.set(
@@ -349,6 +360,18 @@ async function runGate(id: string, commands: readonly Command[], log: string): P
   } finally {
     await out.close();
   }
+}
+
+/** Runs an `inProcess` gate's one command in `worker`. */
+async function runSmallGate(
+  worker: ReturnType<typeof gateWorker>,
+  [{ args }]: readonly Command[],
+  log: string,
+): Promise<number> {
+  const [, , module, ...argv] = args;
+  const { code, output } = await worker.run(module, argv);
+  await writeFile(log, output);
+  return code;
 }
 
 const SOURCE = /([^\s("'`:]+\.(?:ts|mts|mjs|rb|json|md|yml))(?::(\d+))?(.*)/;
@@ -463,21 +486,31 @@ async function runStack(
   await writeFile(path.join(dir, "spec.json"), JSON.stringify(gates));
   const closure = pkg === null ? [] : await mixinClosure(pkg);
   const onActions = process.env.GITHUB_ACTIONS === "true";
-  await schedule(
-    gates,
-    jobs,
-    (g) => runGate(g.id, commandsOf(g, pkg, closure), path.join(dir, `${g.id}.log`)),
-    async (gate, status) => {
-      await writeFile(path.join(dir, `${gate.id}.status`), JSON.stringify(status));
-      const body =
-        status.skipped === undefined
-          ? await readFile(path.join(dir, `${gate.id}.log`), "utf8")
-          : `${gate.id} did not run because ${status.skipped} failed\n`;
-      const result = `${gate.id}: exit ${status.code} in ${status.seconds.toFixed(1)}s`;
-      process.stdout.write(`${onActions ? "::group::" : "\n== "}${gate.id}\n${body}\n${result}\n`);
-      if (onActions) console.log("::endgroup::");
-    },
-  );
+  const worker = gateWorker(ROOT_DIR);
+  try {
+    await schedule(
+      gates,
+      jobs,
+      (g) => {
+        const [commands, log] = [commandsOf(g, pkg, closure), path.join(dir, `${g.id}.log`)];
+        return g.inProcess ? runSmallGate(worker, commands, log) : runGate(g.id, commands, log);
+      },
+      async (gate, status) => {
+        await writeFile(path.join(dir, `${gate.id}.status`), JSON.stringify(status));
+        const body =
+          status.skipped === undefined
+            ? await readFile(path.join(dir, `${gate.id}.log`), "utf8")
+            : `${gate.id} did not run because ${status.skipped} failed\n`;
+        const result = `${gate.id}: exit ${status.code} in ${status.seconds.toFixed(1)}s`;
+        process.stdout.write(
+          `${onActions ? "::group::" : "\n== "}${gate.id}\n${body}\n${result}\n`,
+        );
+        if (onActions) console.log("::endgroup::");
+      },
+    );
+  } finally {
+    worker.close();
+  }
   const { failures } = gateFailures(dir, pkgs.join(" --package ") || null, true);
   for (const failure of failures) {
     if (onActions) for (const line of await annotations(failure, pkg)) console.log(line);

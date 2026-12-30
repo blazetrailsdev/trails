@@ -24,6 +24,8 @@ import { TOOLING_PACKAGES } from "../tooling-packages.js";
 export interface TsFilePopulation {
   /** Directory *names* pruned during traversal, at any depth. */
   readonly skipDirs: ReadonlySet<string>;
+  /** Pruned like `skipDirs`, for names no fixed set can hold. Read by {@link walkTsFiles} only. */
+  readonly skipDir?: (name: string) => boolean;
   /** Whether a file's basename belongs to this population. */
   readonly includeFile: (name: string) => boolean;
 }
@@ -128,7 +130,7 @@ export async function walkTsFiles(dir: string, population: TsFilePopulation): Pr
     for (const entry of entries) {
       const fullPath = path.join(current, entry.name);
       if (entry.isDirectory() || (entry.isSymbolicLink() && (await isDirectory(fullPath)))) {
-        if (population.skipDirs.has(entry.name)) continue;
+        if (population.skipDirs.has(entry.name) || population.skipDir?.(entry.name)) continue;
         for (const nested of await walk(fullPath, chain)) results.push(nested);
       } else if (population.includeFile(entry.name)) {
         results.push(fullPath);

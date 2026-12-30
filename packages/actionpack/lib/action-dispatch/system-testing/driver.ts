@@ -20,7 +20,9 @@ export interface DriverOptions {
 export async function requirePlaywright(): Promise<Record<string, unknown>> {
   if (vite.playwright) return vite.playwright;
   throw new Error(
-    "Playwright is required for system tests. Pass it to SystemTestCase.startApplication.",
+    "Playwright is required for system tests. Before SystemTestCase.startApplication(), import the " +
+      "playwright package and assign the module to `vite.playwright`, with `vite` from " +
+      "@blazetrails/actionpack/system-testing.",
   );
 }
 

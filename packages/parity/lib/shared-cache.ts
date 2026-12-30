@@ -20,7 +20,7 @@ import { createHash } from "crypto";
 
 export const CACHE_VERSION = 3;
 
-const CACHE_SUBDIRS = ["class-paths", "constant-seats"];
+const CACHE_SUBDIRS = ["class-paths", "constant-seats", "dead-ports"];
 
 /**
  * The pre-rename directory name. `api-compare-cache` claimed one of the two
@@ -605,7 +605,7 @@ export interface PruneResult {
  * Evict from the shared cache anchored at `rootDir`:
  *
  *   1. Entry files (and crashed-writer `.tmp-` fragments) in the current
- *      `v${CACHE_VERSION}` dir and its `class-paths` and `constant-seats` whose mtime is older than `maxAgeMs` — orphaned
+ *      `v${CACHE_VERSION}` dir and its {@link CACHE_SUBDIRS} whose mtime is older than `maxAgeMs` — orphaned
  *      content keys and partial writes (see CACHE_MAX_AGE_MS).
  *   2. The pre-rename `api-compare-cache` tree, wholesale — the rename to
  *      `parity-cache` moved the parent, so nothing else would ever reclaim it.

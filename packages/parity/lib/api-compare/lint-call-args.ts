@@ -32,10 +32,8 @@
  * `pnpm parity:api --calls` (see gate-regen.ts): gating a stale artifact is
  * what makes a sibling PR's deleted method surface as a STALE row on a branch
  * that never touched it. CI opts out — it runs the extraction step separately
- * and must not pay for it twice. The regeneration is FORCED (RFC 0106) — a
- * cached one is a PARTIAL one, and a partly-cached artifact both invents rows
- * and hides real ones — and when it is opted out of, the gate REFUSES to run
- * against an artifact older than the compared sources.
+ * and must not pay for it twice. When it is opted out of, the gate REFUSES to
+ * run against an artifact older than the compared sources.
  *
  * Usage: no flag gates (CI); `--write` reseeds; `--report` groups read-only;
  * `--no-regen` gates the artifact already on disk.

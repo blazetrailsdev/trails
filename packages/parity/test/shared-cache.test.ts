@@ -136,10 +136,10 @@ describe("pruneSharedCache", () => {
     expect(await pruneSharedCache(root)).toEqual(EMPTY);
   });
 
-  it("removes stale entries of the class-paths and constant-seats subdirectories", async () => {
+  it("removes stale entries of the class-paths, constant-seats and dead-ports subdirectories", async () => {
     const root = mkRoot();
     const now = 100 * DAY;
-    const files = ["class-paths", "constant-seats"].flatMap((sub) => {
+    const files = ["class-paths", "constant-seats", "dead-ports"].flatMap((sub) => {
       const dir = path.join(currentDir(root), sub);
       fs.mkdirSync(dir, { recursive: true });
       return [15, 1].map((age) => {
@@ -150,8 +150,9 @@ describe("pruneSharedCache", () => {
       });
     });
     const result = await pruneSharedCache(root, { now, maxAgeMs: 14 * DAY });
-    expect(result).toEqual({ ...EMPTY, removedEntries: 2 });
+    expect(result).toEqual({ ...EMPTY, removedEntries: 3 });
     expect(files.filter((f) => fs.existsSync(f)).map((f) => path.basename(f))).toEqual([
+      "node-1.json",
       "node-1.json",
       "node-1.json",
     ]);

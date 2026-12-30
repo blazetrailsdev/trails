@@ -26,7 +26,12 @@ import { bodyNameOf } from "./include-graph.js";
 import { receiptCounts } from "./invented-arm-tags.js";
 import { exceedances, staleMarks, tightened } from "./lint-ambiguous-parents.js";
 import { TAG } from "./missing-rails-raise-tags.js";
-import { spliceHelperSkeletons, type SkeletonArtifact, type SkeletonRow } from "./report-arms.js";
+import {
+  spliceHelperSkeletons,
+  staleByDeclaration,
+  type SkeletonArtifact,
+  type SkeletonRow,
+} from "./report-arms.js";
 import { staleMarkFailure } from "./param-name-mark.js";
 import { scopedMarks, scopeOf } from "./scope.js";
 
@@ -134,27 +139,14 @@ export function compareRaises(
   };
 }
 
-/**
- * The receipts that explain no differing raise in any pair of their declaration: one TS
- * declaration can port two Ruby methods, and a receipt either pair needs is live.
- */
+/** The receipts that explain no differing raise in any pair of their declaration. */
 export function staleReceipts(
   rows: readonly SkeletonRow[],
   terms: (text: string) => string = TRAILS_TERMS,
 ): string[] {
-  const unused = new Map<string, Map<string, number>>();
-  for (const row of rows) {
-    if (row.missingRailsRaises === undefined) continue;
-    const declaration = `${row.package}/${row.raiseReceiptSite ?? row.tsFile} ${bodyNameOf(row)}`;
-    const left = receiptCounts(compareRaises(row, terms).stale);
-    const seen = unused.get(declaration) ?? left;
-    unused.set(
-      declaration,
-      new Map([...seen].map(([name, n]) => [name, Math.min(n, left.get(name) ?? 0)])),
-    );
-  }
-  return [...unused].flatMap(([declaration, left]) =>
-    [...left].flatMap(([name, n]) => Array<string>(n).fill(`${declaration}: ${name}`)),
+  return staleByDeclaration(
+    rows,
+    (row) => row.missingRailsRaises && compareRaises(row, terms).stale,
   );
 }
 

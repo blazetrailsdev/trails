@@ -21,6 +21,7 @@
  */
 import * as fs from "fs/promises";
 import * as path from "path";
+import { isDeepStrictEqual } from "util";
 import {
   packageDir,
   packageRegisterDir,
@@ -180,7 +181,8 @@ export async function readPackageMarks<V>(
  * Writes each key of `marks` into its package's `<gate>-mark.json`. A key in
  * `governed` that `marks` no longer holds is retired; every other key is kept,
  * so a scoped `--tighten` leaves every other package's mark as it was. A file
- * left with no key is removed. The caller's only-shrink check runs before it.
+ * whose marks do not change is not written, since prettier has more than one form
+ * for the same marks. A file left with no key is removed. The caller's only-shrink check runs before it.
  */
 export async function writePackageMarks<V>(
   gate: string,
@@ -197,8 +199,10 @@ export async function writePackageMarks<V>(
     byFile.set(file, rows);
   }
   for (const [file, rows] of byFile) {
-    const next: Record<string, V> = { ...(await readMarkFile<V>(file)), ...rows };
+    const held = await readMarkFile<V>(file);
+    const next: Record<string, V> = { ...held, ...rows };
     for (const key of governed) if (!Object.hasOwn(marks, key)) delete next[key];
+    if (Object.keys(held).length > 0 && isDeepStrictEqual(next, held)) continue;
     if (Object.keys(next).length === 0) {
       await fs.rm(file, { force: true });
       continue;

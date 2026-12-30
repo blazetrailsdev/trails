@@ -2057,9 +2057,9 @@ export interface CallSkeleton {
   inventedArms?: string[];
   /** The TS declaration's `@missingRailsRaise` receipts, sorted. */
   missingRailsRaises?: string[];
-  /** The `file:line` of the declaration those receipts are written on: `tsOwner` differs
-   *  between the pairs of one top-level function. */
-  raiseReceiptSite?: string;
+  /** The `file:line` of the declaration those two kinds of receipt are written on: `tsOwner`
+   *  differs between the pairs of one top-level function. */
+  receiptSite?: string;
 }
 
 /**
@@ -6501,8 +6501,8 @@ function compareUnder(
           const inventedArms = receiptsOf(tsInventedArmTagsByFileName, armTagsUsed);
           const missingRailsRaises = receiptsOf(tsMissingRaiseTagsByFileName, raiseTagsUsed);
           const bodies = tsSkeletonBodiesByFileName.get(skeletonFile)?.get(bodyName);
-          const raiseReceiptSite =
-            missingRailsRaises &&
+          const receiptSite =
+            (inventedArms || missingRailsRaises) &&
             [...(bodies ?? [])].find(([, body]) => body.skeleton === tsSkeletons[0])?.[0];
           callSkeletons.push({
             rubyFile,
@@ -6528,7 +6528,8 @@ function compareUnder(
               tsOwnNameDelegate,
             ),
             ...(inventedArms ? { inventedArms } : {}),
-            ...(missingRailsRaises ? { missingRailsRaises, raiseReceiptSite } : {}),
+            ...(missingRailsRaises ? { missingRailsRaises } : {}),
+            ...(receiptSite ? { receiptSite } : {}),
           });
         } else if (rubySkeleton !== undefined) {
           refuse(`${tsClass ?? tsFile} holds ${tsSkeletons?.length ?? 0} bodies for the accessor`);

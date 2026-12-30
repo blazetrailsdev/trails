@@ -35,7 +35,12 @@ import { OUTPUT_DIR } from "./config.js";
 import { unreadableArtifactMessage } from "./gate-regen.js";
 import { bodyNameOf } from "./include-graph.js";
 import { scopeMismatch, scopeOf, scopedMarks } from "./scope.js";
-import { compareArms, staleArmReceipts, type SkeletonArtifact } from "./report-arms.js";
+import {
+  compareArms,
+  staleArmReceipts,
+  staleByDeclaration,
+  type SkeletonArtifact,
+} from "./report-arms.js";
 import { TAG as INVENTED_ARM_TAG } from "./invented-arm-tags.js";
 import { staleMarkFailure } from "./param-name-mark.js";
 import { loadLedgerScope, renderSkipped, skipLedgered } from "./bump-ledger.js";
@@ -99,9 +104,7 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   const staleReceipts = [
-    ...artifact.skeletons.flatMap((s) =>
-      staleArmReceipts(s).map((token) => `${s.package}/${s.tsFile} ${bodyNameOf(s)}: ${token}`),
-    ),
+    ...staleByDeclaration(artifact.skeletons, (s) => s.inventedArms && staleArmReceipts(s)),
     ...(artifact.uncomparedArmTags ?? []).map(
       (t) => `${t.package}/${t.tsFile} ${bodyNameOf(t)}: ${t.call} (declaration not compared)`,
     ),
