@@ -4,7 +4,7 @@ import { parseDocument, type YAMLMap, type YAMLSeq } from "yaml";
 import { SOURCES } from "../../vendor/sources.js";
 import { getFs } from "@blazetrails/ruby-compat/fs-adapter";
 import { type IndexStory, loadStories } from "../stale-story-references.js";
-import { resolveTasksDir } from "../tasks/cli.js";
+import { resolveTasksDir } from "../tasks/resolve-tasks-dir.js";
 import { COUPLED_PINS, declaredRanges } from "./coupled-pins.js";
 import { manifests, readRoot, ROOT } from "./workspace.js";
 
@@ -54,7 +54,7 @@ describe("the npm entry of .github/dependabot.yml", () => {
   let rfcs: string[];
 
   beforeAll(async () => {
-    const tasks = resolveTasksDir(ROOT);
+    const tasks = await resolveTasksDir(ROOT);
     ignores = ignoresOf(await readRoot(".github/dependabot.yml"));
     stories = await loadStories(tasks);
     rfcs = await getFs().readdir!(`${tasks}/rfcs`);
