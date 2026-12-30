@@ -12,6 +12,7 @@ import {
   type HashWithIndifferentAccess,
 } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
+import type { ModelClass } from "@blazetrails/devise/models";
 import { toH } from "@blazetrails/ruby-compat/array";
 import { hashDelete, keys } from "@blazetrails/ruby-compat/hash";
 import {
@@ -48,6 +49,8 @@ type Attributes = Options | HashWithIndifferentAccess<unknown>;
 type MaybePromise<T> = T | Promise<T>;
 type InvitableBlock = (invitable: InvitableRecord) => unknown;
 
+type InviterModel = Base & DeviseInvitable.Inviter;
+
 type Overridden =
   | "reload"
   | "isValidPassword"
@@ -76,7 +79,7 @@ export type InvitableRecord = Omit<InviterRecord, "constructor"> &
     deviseMailer(): unknown;
     isConfirmationRequired(): boolean;
     skipReconfirmationBang(): void;
-    isActiveForAuthentication(): Promise<unknown>;
+    isActiveForAuthentication(): Promise<boolean>;
     downcaseKeys(): void;
     stripWhitespace(): void;
     sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
@@ -160,11 +163,11 @@ export class Invitable {
   declare static noActiveInvitation: () => Relation<Base>;
 
   /** @internal */
-  declare _skipInvitation?: unknown;
+  declare _skipInvitation?: boolean | null;
   /** @internal */
-  declare _completingInvite?: unknown;
+  declare _completingInvite?: boolean | null;
   /** @internal */
-  declare _registeringDirectly?: unknown;
+  declare _registeringDirectly?: boolean | null;
   /** @internal */
   declare _currentInvitation?: Invitation | null;
   /** @internal */
@@ -182,27 +185,27 @@ export class Invitable {
     return [];
   }
 
-  get skipInvitation(): unknown {
+  get skipInvitation(): boolean | null {
     return this._skipInvitation ?? null;
   }
 
-  set skipInvitation(value: unknown) {
+  set skipInvitation(value: boolean | null) {
     this._skipInvitation = value;
   }
 
-  get completingInvite(): unknown {
+  get completingInvite(): boolean | null {
     return this._completingInvite ?? null;
   }
 
-  set completingInvite(value: unknown) {
+  set completingInvite(value: boolean | null) {
     this._completingInvite = value;
   }
 
-  get registeringDirectly(): unknown {
+  get registeringDirectly(): boolean | null {
     return this._registeringDirectly ?? null;
   }
 
-  set registeringDirectly(value: unknown) {
+  set registeringDirectly(value: boolean | null) {
     this._registeringDirectly = value;
   }
 
@@ -339,7 +342,7 @@ export class Invitable {
     currentInvitation.invitation_token = null;
   }
 
-  async acceptInvitationBang(this: InvitableRecord): Promise<unknown> {
+  async acceptInvitationBang(this: InvitableRecord): Promise<boolean | null> {
     if (!(await this.currentInvitation)?.isPending()) return null;
 
     this._acceptedInvitationForProvisionedResource = await this.isResourcePreviouslyProvisioned();
@@ -368,7 +371,7 @@ export class Invitable {
     });
     if (!rtest(saved)) await this.rollbackAcceptedInvitation(previousConfirmedAt);
     this._acceptingInvitation = false;
-    return saved;
+    return saved as boolean;
   }
 
   async rollbackAcceptedInvitation(
@@ -419,6 +422,7 @@ export class Invitable {
     return (await this.isInvitationAccepted()) || !(await this.isInvitedToSignUp());
   }
 
+  /** @returnsUnknown PERMANENT */
   async inviteBang(
     this: InvitableRecord,
     invitedBy: InviterRecord | null = null,
@@ -478,48 +482,48 @@ export class Invitable {
     });
   }
 
-  async isValidInvitation(this: InvitableRecord): Promise<unknown> {
+  async isValidInvitation(this: InvitableRecord): Promise<boolean | undefined> {
     return (await this.currentInvitation)?.isPending() && (await this.isInvitationPeriodValid());
   }
 
-  async isValidPassword(this: InvitableRecord, password: string | null): Promise<unknown> {
+  async isValidPassword(this: InvitableRecord, password: string | null): Promise<boolean | null> {
     if (!(!this.isAcceptingInvitation() && (await this.isBlockFromInvitation()))) {
-      return await rbCallSuper(this, Invitable.prototype.isValidPassword, password);
+      return (await rbCallSuper(this, Invitable.prototype.isValidPassword, password)) as boolean;
     }
     return null;
   }
 
-  async isActiveForAuthentication(this: InvitableRecord): Promise<unknown> {
+  async isActiveForAuthentication(this: InvitableRecord): Promise<boolean> {
     const active = await rbCallSuper(this, Invitable.prototype.isActiveForAuthentication);
     return rtest(active) && !(await this.isBlockFromInvitation());
   }
 
-  async inactiveMessage(this: InvitableRecord): Promise<unknown> {
+  async inactiveMessage(this: InvitableRecord): Promise<string> {
     return (await this.isBlockFromInvitation())
       ? ":invited"
-      : await rbCallSuper(this, Invitable.prototype.inactiveMessage);
+      : ((await rbCallSuper(this, Invitable.prototype.inactiveMessage)) as string);
   }
 
-  isSendPasswordChangeNotification(this: InvitableRecord): unknown {
+  isSendPasswordChangeNotification(this: InvitableRecord): boolean {
     return (
       rtest(rbCallSuper(this, Invitable.prototype.isSendPasswordChangeNotification)) &&
       !this.isAcceptingInvitation()
     );
   }
 
-  async isPasswordRequired(this: InvitableRecord): Promise<unknown> {
+  async isPasswordRequired(this: InvitableRecord): Promise<boolean> {
     return (
       (this.isAcceptingInvitation() &&
         !(await this.isResourcePreviouslyProvisioned()) &&
         (this.constructor as unknown as InvitableClass).requirePasswordOnAccepting) ||
-      (await rbCallSuper(this, Invitable.prototype.isPasswordRequired))
+      ((await rbCallSuper(this, Invitable.prototype.isPasswordRequired)) as boolean)
     );
   }
 
-  async unauthenticatedMessage(this: InvitableRecord): Promise<unknown> {
+  async unauthenticatedMessage(this: InvitableRecord): Promise<string> {
     return (await this.isBlockFromInvitation())
       ? ":invited"
-      : await rbCallSuper(this, Invitable.prototype.unauthenticatedMessage);
+      : ((await rbCallSuper(this, Invitable.prototype.unauthenticatedMessage)) as string);
   }
 
   async clearResetPasswordToken(this: InvitableRecord): Promise<void> {
@@ -538,6 +542,7 @@ export class Invitable {
     }
   }
 
+  /** @returnsUnknown PERMANENT */
   async deliverInvitation(this: InvitableRecord, options: Options = {}): Promise<unknown> {
     return await InvitationDelivery.call((await this.currentInvitation)!, {
       resource: this,
@@ -572,7 +577,7 @@ export class Invitable {
     return this.isPersisted() && !(await this.isInvitationPending());
   }
 
-  async revokeInvitationBang(this: InvitableRecord): Promise<unknown> {
+  async revokeInvitationBang(this: InvitableRecord): Promise<Base | false | null> {
     const invitation = await this.currentInvitation;
     if (!invitation?.isPending()) return null;
 
@@ -590,7 +595,10 @@ export class Invitable {
     return (association as unknown as { _isLoaded(): boolean })._isLoaded();
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   async enqueueInvitationDelivery(this: InvitableRecord, options: Options): Promise<unknown> {
     return await InvitationDelivery.enqueue((await this.currentInvitation)!, {
       resource: this,
@@ -627,7 +635,7 @@ export class Invitable {
   }
 
   /** @internal */
-  async isInvitationPeriodValid(this: InvitableRecord): Promise<unknown> {
+  async isInvitationPeriodValid(this: InvitableRecord): Promise<boolean | undefined> {
     return (await this.currentInvitation)?.isInvitationPeriodValid(
       (this.constructor as unknown as InvitableClass).inviteFor,
     );
@@ -645,10 +653,9 @@ export class Invitable {
   }
 
   /** @internal */
-  async generateInvitationTokenBang(this: InvitableRecord): Promise<unknown> {
-    return (
-      (await this.generateInvitationToken()) && (await (await this.currentInvitation)!.saveBang())
-    );
+  async generateInvitationTokenBang(this: InvitableRecord): Promise<boolean | undefined> {
+    return ((await this.generateInvitationToken()) &&
+      (await (await this.currentInvitation)!.saveBang())) as boolean | undefined;
   }
 
   /** @internal */
@@ -671,7 +678,10 @@ export class Invitable {
     return this.acceptanceToken!;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   async sendInvitationNotificationNow(
     this: InvitableRecord,
     token: string,
@@ -794,7 +804,7 @@ export const ClassMethods = {
     block?: InvitableBlock,
   ): Promise<[InvitableRecord, unknown]> {
     const inviteKeyArray = this.inviteKeyFields();
-    const skipInvitation = hashDelete(attributes, "skipInvitation");
+    const skipInvitation = hashDelete(attributes, "skipInvitation") as boolean | null;
     const attributesHash: Options = {};
     for (const k of inviteKeyArray) {
       let attribute = hashDelete(attributes, k);
@@ -1180,3 +1190,151 @@ Concern.included.call(Invitable, null, function (this: typeof Base & InvitableCl
 });
 
 Devise.Models!.Invitable = Invitable;
+
+declare module "@blazetrails/devise/devise" {
+  namespace Devise {
+    namespace Models {
+      interface Invitable extends DeviseInvitable.Inviter {
+        get skipInvitation(): boolean | null;
+        set skipInvitation(value: boolean | null);
+        get completingInvite(): boolean | null;
+        set completingInvite(value: boolean | null);
+        get registeringDirectly(): boolean | null;
+        set registeringDirectly(value: boolean | null);
+        get invitedByForNextInvitation(): InviterModel | null;
+        set invitedByForNextInvitation(value: InviterModel | null);
+        get deviseInvitations(): InvitationsProxy;
+        get pendingInvitations(): InvitationsProxy;
+        get acceptanceToken(): string | null;
+        get currentInvitation(): MaybePromise<Invitation | null>;
+        get invitationToken(): MaybePromise<string | null>;
+        setInvitationToken(value: string | null): Promise<void>;
+        get rawInvitationToken(): string | null;
+        get invitationCreatedAt(): MaybePromise<Time | null>;
+        setInvitationCreatedAt(value: unknown): Promise<void>;
+        get invitationSentAt(): MaybePromise<Time | null>;
+        setInvitationSentAt(value: unknown): Promise<void>;
+        get invitationAcceptedAt(): MaybePromise<Time | null>;
+        setInvitationAcceptedAt(value: unknown): Promise<void>;
+        get invitedBy(): MaybePromise<InviterModel | null>;
+        setInvitedBy(value: InviterModel | null): Promise<void>;
+        /** @returnsUnknown PERMANENT */
+        get invitedById(): unknown;
+        get invitedByType(): MaybePromise<string | null>;
+        acceptInvitation(): Promise<void>;
+        acceptInvitationBang(): Promise<boolean | null>;
+        rollbackAcceptedInvitation(previousConfirmedAt?: Time | null): Promise<void>;
+        isCreatedByInvite(): Promise<boolean>;
+        isResourcePreviouslyProvisioned(): Promise<boolean>;
+        isAcceptedInvitationForProvisionedResource(): boolean;
+        isInvitationPending(): Promise<boolean>;
+        isInvitedToSignUp(): Promise<boolean>;
+        isAcceptingInvitation(): boolean;
+        isInvitationAccepted(): Promise<boolean>;
+        isAcceptedOrNotInvited(): Promise<boolean>;
+        /** @returnsUnknown PERMANENT */
+        inviteBang(
+          invitedBy?: InviterModel | null,
+          options?: Options,
+          block?: (invitable: this) => unknown,
+        ): Promise<unknown>;
+        isValidInvitation(): Promise<boolean | undefined>;
+        isValidPassword(password: string | null): boolean | null | Promise<boolean | null>;
+        isActiveForAuthentication(): boolean | null | Promise<boolean | null>;
+        inactiveMessage(): string | Promise<string>;
+        isSendPasswordChangeNotification(): boolean;
+        isPasswordRequired(): boolean | Promise<boolean>;
+        unauthenticatedMessage(): string | Promise<string>;
+        clearResetPasswordToken(): void | Promise<void>;
+        clearErrorsOnValidKeys(): void;
+        /** @returnsUnknown PERMANENT */
+        deliverInvitation(options?: Options): Promise<unknown>;
+        get encryptedInvitationToken(): MaybePromise<string | null>;
+        isConfirmationRequiredForInvited(): boolean;
+        invitationDueAt(): Promise<Time | null>;
+        addTakenError(key: string): void;
+        isInvitationTaken(): Promise<boolean>;
+        revokeInvitationBang(): Promise<Base | false | null>;
+        isDeviseInvitableAssociationLoaded(association: InvitationsProxy): boolean;
+        /** @returnsUnknown PERMANENT */
+        enqueueInvitationDelivery(options: Options): Promise<unknown>;
+        assignInvitationAttribute(attribute: string, value: unknown): Promise<void>;
+        isBlockFromInvitation(): Promise<boolean>;
+        resetDeviseInvitationAssociations(): void;
+        isInvitationPeriodValid(): Promise<boolean | undefined>;
+        generateInvitationToken(): Promise<string>;
+        generateInvitationTokenBang(): Promise<boolean | undefined>;
+        generateAcceptanceToken(): Promise<string>;
+        prepareInvitationDelivery(): Promise<string>;
+        /** @returnsUnknown PERMANENT */
+        sendInvitationNotificationNow(token: string, options: Options): Promise<unknown>;
+        isNewRecordAndRespondsTo(method: string): boolean;
+        buildDeviseInvitation(invitedBy: InviterModel | null): Promise<Invitation>;
+        resolveOtherInvitationsAfterAcceptanceBang(time: Time): Promise<void>;
+        supersedeOtherInvitationsBang(time: Time): Promise<void>;
+        preserveOtherInvitationsBang(): Promise<void>;
+        resolveInvitationsAfterRegistrationBang(): Promise<void>;
+      }
+
+      namespace Invitable {
+        interface ClassMethods extends Pick<
+          InvitableClass,
+          | "inviteFor"
+          | "validateOnInvite"
+          | "invitationLimit"
+          | "inviteKey"
+          | "resendInvitation"
+          | "requirePasswordOnAccepting"
+          | "createResourceOnInvitation"
+          | "storeInviteKeysUntilDelivery"
+          | "deliverInvitationLater"
+          | "supersedeOtherInvitationsOnAccept"
+          | "inviteKeyFields"
+          | "pendingInvitationsFor"
+          | "normalizedInviteKeys"
+          | "invitationAndKeyFromToken"
+          | "legacyInvitationAndKey"
+          | "ensureUniqueInviteKeyMatchBang"
+          | "randomPassword"
+        > {
+          invitedByClassName: string | null;
+          invitedByForeignKey: string | null;
+          invitedByCounterCache: string | null;
+          allowInsecureSignInAfterAccept: boolean;
+          deviseInvitableBaseClass(): ModelClass<Base>;
+          inviteBang<T>(
+            this: ModelClass<T>,
+            attributes?: Attributes,
+            invitedBy?: InviterModel | null,
+            options?: Options,
+            block?: (invitable: T) => unknown,
+          ): Promise<T>;
+          /** @returnsUnknown PERMANENT */
+          inviteMailBang<T>(
+            this: ModelClass<T>,
+            attributes?: Attributes,
+            invitedBy?: InviterModel | null,
+            options?: Options,
+            block?: (invitable: T) => unknown,
+          ): Promise<unknown>;
+          acceptInvitationBang<T>(this: ModelClass<T>, attributes?: Attributes): Promise<T>;
+          findByInvitationToken<T>(
+            this: ModelClass<T>,
+            originalToken: string | null,
+            onlyValid: boolean,
+          ): Promise<T | null>;
+          beforeInvitationCreated(...args: unknown[]): void;
+          afterInvitationCreated(...args: unknown[]): void;
+          beforeInvitationAccepted(...args: unknown[]): void;
+          afterInvitationAccepted(...args: unknown[]): void;
+          setInvitedByClassName(value: unknown): void;
+          setInvitedByForeignKey(value: unknown): void;
+          createdByInvite<T extends Base>(this: ModelClass<T>): Relation<T>;
+          invitationNotAccepted<T extends Base>(this: ModelClass<T>): Relation<T>;
+          invitationAccepted<T extends Base>(this: ModelClass<T>): Relation<T>;
+          noActiveInvitation<T extends Base>(this: ModelClass<T>): Relation<T>;
+        }
+      }
+    }
+  }
+}

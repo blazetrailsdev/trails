@@ -1,7 +1,8 @@
-import type { Base } from "@blazetrails/activerecord";
+import type { Base, Relation as ActiveRecordRelation } from "@blazetrails/activerecord";
 import { Concern, TopLevel, extend, seconds, type Duration } from "@blazetrails/activesupport";
 import { Time } from "@blazetrails/date";
 import { Devise } from "@blazetrails/devise";
+import type { ModelClass } from "@blazetrails/devise/models";
 import { cmp } from "@blazetrails/ruby-compat/comparable";
 import { classModule, constDefined, rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
@@ -64,7 +65,7 @@ export class Expirable {
   static readonly [classModule] = true;
   declare static ClassMethods: typeof ClassMethods;
 
-  async updateLastActivityBang(this: ExpirableRecord): Promise<unknown> {
+  async updateLastActivityBang(this: ExpirableRecord): Promise<boolean | undefined> {
     if (rbObjRespondTo(this, "updateColumn")) {
       return await this.updateColumn("last_activity_at", Time.now().utc());
     } else if (constDefined(TopLevel, "Mongoid")) {
@@ -87,19 +88,22 @@ export class Expirable {
     return false;
   }
 
-  async expireBang(this: ExpirableRecord, at: Time = Time.now().utc()): Promise<unknown> {
+  async expireBang(
+    this: ExpirableRecord,
+    at: Time = Time.now().utc(),
+  ): Promise<boolean | undefined> {
     this.expired_at = at;
     return await this.save({ validate: false });
   }
 
-  async isActiveForAuthentication(this: ExpirableRecord): Promise<unknown> {
+  async isActiveForAuthentication(this: ExpirableRecord): Promise<boolean> {
     const active = await rbCallSuper(this, Expirable.prototype.isActiveForAuthentication);
     return active != null && active !== false && !this.isExpired();
   }
 
-  async inactiveMessage(this: ExpirableRecord): Promise<unknown> {
+  async inactiveMessage(this: ExpirableRecord): Promise<string> {
     return !this.isExpired()
-      ? await rbCallSuper(this, Expirable.prototype.inactiveMessage)
+      ? ((await rbCallSuper(this, Expirable.prototype.inactiveMessage)) as string)
       : ":expired";
   }
 }
@@ -108,3 +112,29 @@ extend(Expirable, Concern);
 Object.defineProperty(Expirable, "ClassMethods", { value: ClassMethods });
 
 Devise.Models!.Expirable = Expirable;
+
+declare module "@blazetrails/devise/devise" {
+  namespace Devise {
+    namespace Models {
+      interface Expirable {
+        updateLastActivityBang(): Promise<boolean | undefined>;
+        isExpired(): boolean;
+        expireBang(at?: Time): Promise<boolean | undefined>;
+        isActiveForAuthentication(): boolean | null | Promise<boolean | null>;
+        inactiveMessage(): string | Promise<string>;
+      }
+
+      namespace Expirable {
+        interface ClassMethods extends Pick<ExpirableClass, "expireAfter" | "deleteExpiredAfter"> {
+          markExpired(): Promise<void>;
+          expiredFor<T extends Base>(
+            this: ModelClass<T>,
+            time?: Duration | number,
+          ): ActiveRecordRelation<T>;
+          deleteAllExpiredFor(time: Duration | number): Promise<number>;
+          deleteAllExpired(): Promise<number>;
+        }
+      }
+    }
+  }
+}

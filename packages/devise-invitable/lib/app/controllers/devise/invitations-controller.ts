@@ -5,7 +5,7 @@ import { rbFSend, rbObjRespondTo, rbProcCall, rtest } from "@blazetrails/ruby-co
 import { block as rbBlock } from "@blazetrails/ruby-compat/hash";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { rbProcArity } from "@blazetrails/ruby-compat/method";
-import type { Helpers } from "../../../controllers/helpers.js";
+import type {} from "../../../controllers/helpers.js";
 import type { InviterRecord } from "../../../inviter.js";
 import type { InvitableClass, InvitableRecord } from "../../../models.js";
 
@@ -27,9 +27,6 @@ declare module "@blazetrails/devise/namespaces" {
     InvitationsController?: typeof InvitationsController;
   }
 }
-
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface InvitationsController extends Helpers {}
 
 export class InvitationsController extends DeviseController {
   static {
@@ -172,7 +169,7 @@ export class InvitationsController extends DeviseController {
     }
     if (resource == null) {
       if (this.isFlashingFormat()) await this.setFlashMessage("alert", "invitation_token_invalid");
-      await this.redirectTo(this.invalidTokenPathFor(this.resourceName()) as string);
+      await this.redirectTo(await this.invalidTokenPathFor(this.resourceName()));
     }
   }
 

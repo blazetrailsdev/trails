@@ -1,4 +1,4 @@
-import { Concern, extend } from "@blazetrails/activesupport";
+import { Concern, extend, type Included } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import "../devise-security.js";
@@ -17,3 +17,13 @@ export class SecurityQuestionable {
 extend(SecurityQuestionable, Concern);
 
 Devise.Models!.SecurityQuestionable = SecurityQuestionable;
+
+declare module "@blazetrails/devise/devise" {
+  namespace Devise {
+    namespace Models {
+      type SecurityQuestionable = Included<
+        import("@blazetrails/devise-security").SecurityQuestionable
+      >;
+    }
+  }
+}

@@ -3,13 +3,17 @@ import { Concern, extend } from "@blazetrails/activesupport";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
 import type { Parameters } from "@blazetrails/actionpack";
+import type {} from "../controllers/helpers.js";
 
 type Host = ActionController.Base & {
   resourceClass(): {
-    findOrInitializeWithErrorBy(attribute: string, value: unknown, error: string): Promise<unknown>;
+    findOrInitializeWithErrorBy(
+      attribute: string,
+      value: unknown,
+      error: string,
+    ): Promise<{ security_question_answer: string | null }>;
   };
   resourceName(): string;
-  isValidSecurityQuestionAnswer(resource: unknown, answer: unknown): boolean;
 };
 
 export class ControllerSecurityQuestion {

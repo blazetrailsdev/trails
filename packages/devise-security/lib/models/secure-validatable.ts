@@ -22,7 +22,7 @@ type SecureValidatableRecord = Base &
     password_salt?: string | null;
     password_saltWas?: string | null;
     encrypted_passwordWas: string | null;
-    isValidPassword(password: string | null): boolean | Promise<boolean>;
+    isValidPassword(password: string | null): boolean | null | Promise<boolean | null>;
     isWillSaveChangeToEncrypted_password(): unknown;
   };
 
@@ -209,6 +209,7 @@ export class SecureValidatable {
     return (this.constructor as unknown as SecureValidatableClass).allowPasswordsEqualToEmail;
   }
 
+  /** @returnsUnknown PERMANENT */
   get emailValidation(): unknown {
     return (this.constructor as unknown as SecureValidatableClass).emailValidation;
   }
@@ -229,3 +230,36 @@ export class SecureValidatable {
 include(SecureValidatable, Compatibility);
 
 Devise.Models!.SecureValidatable = SecureValidatable;
+
+declare module "@blazetrails/devise/devise" {
+  namespace Devise {
+    namespace Models {
+      interface SecureValidatable extends Compatibility {
+        currentEqualPasswordValidation(): Promise<void>;
+        emailNotEqualPasswordValidation(): void;
+        isPasswordRequired(): boolean | Promise<boolean>;
+        isEmailRequired(): boolean | Promise<boolean>;
+        get allowPasswordsEqualToEmail(): boolean;
+        /** @returnsUnknown PERMANENT */
+        get emailValidation(): unknown;
+        get passwordComplexity(): Record<string, number>;
+        get passwordComplexityValidator(): string | ValidatorClass;
+        get passwordLength(): Range<number>;
+      }
+
+      namespace SecureValidatable {
+        type ClassMethods = Pick<
+          SecureValidatableClass,
+          | "allowPasswordsEqualToEmail"
+          | "emailValidation"
+          | "passwordComplexity"
+          | "passwordComplexityValidator"
+          | "passwordLength"
+          | "isUniquenessValidationOfLogin"
+          | "loginAttribute"
+          | "isDeviseValidationEnabled"
+        >;
+      }
+    }
+  }
+}

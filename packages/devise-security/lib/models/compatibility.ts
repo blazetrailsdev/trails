@@ -21,3 +21,13 @@ extend(Compatibility, Concern);
 include(Compatibility, ActiveRecordPatch);
 
 Devise.Models!.Compatibility = Compatibility;
+
+declare module "@blazetrails/devise/devise" {
+  namespace Devise {
+    namespace Models {
+      interface Compatibility {
+        updateAttributeWithoutValidatonsOrCallbacks(name: string, value: unknown): Promise<boolean>;
+      }
+    }
+  }
+}

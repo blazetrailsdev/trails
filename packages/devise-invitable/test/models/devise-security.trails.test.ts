@@ -44,10 +44,9 @@ describe("Invitable with devise-security", () => {
   it("rejects a wrong current password in update_with_password", async () => {
     const user = await createUser();
     extend(user, DatabaseAuthenticatablePatch);
-    const { updateWithPassword } = user as unknown as DatabaseAuthenticatablePatch;
 
     expect(
-      await updateWithPassword.call(user as never, {
+      await user.updateWithPassword({
         currentPassword: "wrong",
         password: "987654321",
         passwordConfirmation: "987654321",
