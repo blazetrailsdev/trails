@@ -240,6 +240,11 @@ describe("DispatcherTest", () => {
         expect(await ScheduledExecution.count()).toBe(0);
         expect(await ReadyExecution.count()).toBe(3);
       });
+      await waitWhileWithTimeout(
+        5,
+        async () =>
+          !interruptibleSleep.mock.calls.some(([time]) => time === dispatcher.pollingInterval),
+      );
     } finally {
       await dispatcher.stop();
     }
