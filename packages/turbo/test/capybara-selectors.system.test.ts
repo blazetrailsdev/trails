@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "@blazetrails/actionview/test-case.js";
+import { teardownSystemTest } from "../../actionpack/test/support/teardown-system-test.js";
 import { ApplicationSystemTestCase } from "./application-system-test-case.js";
 import { Message } from "./dummy/app/models/message.js";
 import { StreamsChannel } from "../lib/app/channels/turbo/streams-channel.js";
@@ -35,10 +36,7 @@ describe("Turbo::TurboCableStreamSourceSelectorTest", () => {
     (view as unknown as { setup(): void }).setup();
   });
 
-  afterEach(async () => {
-    t.assertions += expect.getState().assertionCalls;
-    await t.afterTeardown();
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it(":turbo_cable_stream_source matches signed-stream-name as a locator", async () => {
     const message = new Message({ id: 1 });

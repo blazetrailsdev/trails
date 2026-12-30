@@ -14,6 +14,12 @@ export class ApplicationSystemTestCase extends SystemTestCase {
   declare editBookUrl: (book: unknown) => string;
   declare editBookPageUrl: (book: unknown, page: unknown) => string;
 
+  async teardown(): Promise<void> {
+    this.assertions = expect.getState().assertionCalls;
+    await this.afterTeardown();
+    if (this.failures.length > 0) throw this.failures[0];
+  }
+
   /** Writebook's `SystemTestHelper#sign_in`. */
   async signIn(emailAddress: string, password = "secret123456"): Promise<void> {
     const page = await this.page();

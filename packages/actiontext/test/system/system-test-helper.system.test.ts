@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { fixturesAll } from "../test-helper.js";
 
@@ -16,10 +17,7 @@ describe("ActionText::SystemTestHelperTest", () => {
     await (await t.page()).goto(t.newMessageUrl());
   });
 
-  afterEach(async () => {
-    t.assertions = expect.getState().assertionCalls;
-    await t.afterTeardown();
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("filling in a rich-text area by ID", async () => {
     await expect

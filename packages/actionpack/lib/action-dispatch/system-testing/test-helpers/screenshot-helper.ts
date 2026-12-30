@@ -146,7 +146,11 @@ export async function saveImage(this: ScreenshotHelperHost): Promise<Buffer | un
 
 /** @internal */
 export function outputType(): string {
-  return env.TRAILS_SYSTEM_TESTING_SCREENSHOT || "simple";
+  let outputType = env.TRAILS_SYSTEM_TESTING_SCREENSHOT ?? env.CAPYBARA_INLINE_SCREENSHOT;
+
+  outputType ??= "simple";
+
+  return outputType;
 }
 
 /**

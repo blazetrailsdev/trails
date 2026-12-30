@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import {
   findEditor,
   assertEditorHtml,
@@ -21,10 +22,7 @@ describe("OrderedListNumberingTest", () => {
     page = await t.page();
   });
 
-  afterEach(async () => {
-    t.assertions = expect.getState().assertionCalls;
-    await t.afterTeardown();
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("ordered list numbering offset round-trips through edit, save, show, and re-edit", async () => {
     await page.goto(t.editPostUrl(await fx.posts("hello_world")));

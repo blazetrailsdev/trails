@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { vite } from "../../../actionpack/lib/action-dispatch/system-testing/server.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { app } from "../test-helper.js";
@@ -31,10 +32,7 @@ describe("FormSubmissionsTest", () => {
     app.reloadRoutesUnlessLoaded();
   });
 
-  afterEach(async () => {
-    t.assertions = expect.getState().assertionCalls;
-    await t.afterTeardown();
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("form submission [method=get]", async () => {
     const article = await Article.createBang({ body: "My article" });

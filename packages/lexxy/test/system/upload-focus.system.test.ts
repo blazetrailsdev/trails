@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import {
   assertImageFigureAttachment,
@@ -29,10 +30,7 @@ describe("UploadFocusTest", () => {
     await waitForEditor(page);
   });
 
-  afterEach(async () => {
-    t.assertions = expect.getState().assertionCalls;
-    await t.afterTeardown();
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("upload completion does not steal focus from title field", async () => {
     await page.evaluate(() => {

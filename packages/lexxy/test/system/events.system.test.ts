@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import {
   assertImageFigureAttachment,
@@ -22,10 +23,7 @@ describe("EventsTest", () => {
     page = await t.page();
   });
 
-  afterEach(async () => {
-    t.assertions = expect.getState().assertionCalls;
-    await t.afterTeardown();
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("use lexxy:file-accept to allow valid attachments", async () => {
     await page.goto(t.editPostUrl(await fx.posts("empty"), { attachment_type: "image/png" }));

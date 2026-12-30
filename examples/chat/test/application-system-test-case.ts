@@ -29,7 +29,9 @@ export class ApplicationSystemTestCase extends SystemTestCase {
 
   async teardown(): Promise<void> {
     this.namedSessions.clear();
-    await (this as unknown as { afterTeardown(): Promise<unknown> }).afterTeardown();
+    this.assertions = expect.getState().assertionCalls;
+    await this.afterTeardown();
+    if (this.failures.length > 0) throw this.failures[0];
   }
 
   /** Capybara's `using_session(name)`: a second browser, with its own cookies. */

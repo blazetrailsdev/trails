@@ -9,9 +9,8 @@ export interface SetupAndTeardownHost extends ScreenshotHelperHost {
 }
 
 async function resetSessionsBang(): Promise<void> {
-  const contexts = [...vite.contexts];
+  const closed = await Promise.allSettled([...vite.contexts].map((context) => context.close()));
   vite.contexts.clear();
-  for (const context of contexts) await context.close();
   const expiresAt = performance.now() + 60_000;
   while (vite.pendingRequests.size > 0) {
     if (performance.now() > expiresAt) {
@@ -20,6 +19,7 @@ async function resetSessionsBang(): Promise<void> {
     }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
+  for (const result of closed) if (result.status === "rejected") throw result.reason;
 }
 
 /** @internal */

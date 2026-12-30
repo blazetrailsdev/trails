@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { Nokogiri } from "@blazetrails/nokogiri";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import {
   findEditor,
@@ -26,10 +27,7 @@ describe("ActionTextLoadTest", () => {
     page = await t.page();
   });
 
-  afterEach(async () => {
-    t.assertions = expect.getState().assertionCalls;
-    await t.afterTeardown();
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("works when no rich text record", async () => {
     await page.goto(t.editPostUrl(await fx.posts("empty")));

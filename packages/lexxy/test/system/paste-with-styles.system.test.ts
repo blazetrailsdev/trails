@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { findEditor } from "../test-helpers/editor-helper.js";
 import { assertEqualHtml } from "../test-helpers/html-helper.js";
 import type { Post } from "../dummy/app/models/post.js";
@@ -18,10 +19,7 @@ describe("PastesWithStylesTest", () => {
     page = await t.page();
   });
 
-  afterEach(async () => {
-    t.assertions = expect.getState().assertionCalls;
-    await t.afterTeardown();
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("preserves non-canonical styles loaded from database", async () => {
     const post = (await fx.posts("empty")) as Post;
