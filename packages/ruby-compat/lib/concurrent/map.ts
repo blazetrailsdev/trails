@@ -72,12 +72,17 @@ export class Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   get(key: K): V | undefined {
-    if (this.backend.has(key)) {
-      return this.backend.get(key);
-    } else if (this.defaultProc) {
+    let value: unknown = this.backend.get(key);
+    if (value != null && value !== false) {
+      return value as V;
+    } else if (
+      this.defaultProc &&
+      value == null &&
+      (value = this.backend.fetch(key, NULL)) === NULL
+    ) {
       return this.defaultProc(key);
     } else {
-      return undefined;
+      return value as V | undefined;
     }
   }
 
@@ -216,14 +221,20 @@ export class Map<K, V> {
    */
   computeIfPresent(key: K, block: (storedValue: V) => V | null): V | null {
     const storedValue = this.backend.fetch(key, NULL);
-    if (storedValue === NULL) return null;
-    const newValue = block(storedValue as V);
+    if (storedValue !== NULL) {
+      return this.storeComputedValue(key, block(storedValue as V));
+    }
+    return null;
+  }
+
+  private storeComputedValue(key: K, newValue: V | null): V | null {
     if (newValue == null) {
       this.backend.delete(key);
       return null;
+    } else {
+      this.backend.set(key, newValue);
+      return newValue;
     }
-    this.backend.set(key, newValue);
-    return newValue;
   }
 
   /**
@@ -232,10 +243,7 @@ export class Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   delete(key: K): V | null {
-    if (!this.backend.has(key)) return null;
-    const value = this.backend.get(key)!;
-    this.backend.delete(key);
-    return value;
+    return (this.backend.delete(key) as V | undefined) ?? null;
   }
 
   /**

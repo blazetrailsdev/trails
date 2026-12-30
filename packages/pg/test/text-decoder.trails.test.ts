@@ -57,6 +57,9 @@ describe("PG::TextDecoder bodies", () => {
       [2024, 3, 1],
       [2399, 12, 28],
       [2400, 3, 1],
+      [2024, 0, 15],
+      [2024, 13, 1],
+      [2024, 99, 99],
       [9999, 12, 31],
     ]) {
       const pad = (n: number, width: number) => String(n).padStart(width, "0");

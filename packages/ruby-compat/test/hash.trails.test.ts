@@ -1,8 +1,9 @@
 import { ArgumentError } from "../lib/argument-error.js";
 import { Enumerator } from "../lib/enumerator.js";
 import { NoMethodError } from "../lib/no-method-error.js";
+import { stderr } from "../lib/process-adapter.js";
 import { TypeError } from "../lib/type-error.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   hashClear,
   Hash,
@@ -1398,6 +1399,23 @@ describe("Hash#fetch arity", () => {
     expect(() => fetchAny({}, "k", 1, 2)).toThrow(
       "wrong number of arguments (given 3, expected 1..2)",
     );
+  });
+
+  it("warns that a block supersedes the default", () => {
+    const write = vi.spyOn(stderr, "write").mockReturnValue(true);
+    try {
+      const blk = block((k: string) => `${k}!`);
+      expect(fetchAny({ k: 1 }, "k", 2, blk)).toBe(1);
+      expect(new Hash([["k", 1]]).fetch("j", 2, blk)).toBe("j!");
+      expect(write).toHaveBeenCalledTimes(2);
+      for (const [line] of write.mock.calls) {
+        expect(line).toMatch(/warning: block supersedes default value argument\n$/);
+      }
+      new Hash([["k", 1]]).fetch("j", 2);
+      expect(write).toHaveBeenCalledTimes(2);
+    } finally {
+      write.mockRestore();
+    }
   });
 
   it("lets a block supersede the default", () => {

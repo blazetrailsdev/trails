@@ -204,16 +204,13 @@ function timegm(
   sec: number,
 ): number {
   if (year < 100 || year > 275759) return -1;
-  if (mon >= 1 && mon <= 12 && day >= 1 && day <= 28 && hour < 24 && min < 60 && sec < 60) {
-    const y = mon <= 2 ? year - 1 : year;
-    const era = Math.floor(y / 400);
-    const yoe = y - era * 400;
-    const doy = Math.floor((153 * (mon > 2 ? mon - 3 : mon + 9) + 2) / 5) + day - 1;
-    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
-    return (era * 146097 + doe - 719468) * 86400 + hour * 3600 + min * 60 + sec;
-  }
-  const ms = globalThis.Date.UTC(year, mon - 1, day, hour, min, sec);
-  return Number.isNaN(ms) ? -1 : ms / 1000;
+  const carry = Math.floor((mon - 3) / 12);
+  const y = year + carry;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (mon - 3 - carry * 12) + 2) / 5) + day - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return (era * 146097 + doe - 719468) * 86400 + hour * 3600 + min * 60 + sec;
 }
 
 export class TimestampUtc extends Timestamp {
