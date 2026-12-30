@@ -20,6 +20,7 @@ import "../hooks/activatable.js";
 import "../hooks/csrf-cleaner.js";
 import type { ParameterFilter } from "../parameter-filter.js";
 
+type MailerClass = abstract new (...args: never[]) => unknown;
 type Options = Record<string, unknown>;
 type Attributes = HashWithIndifferentAccess<unknown>;
 type Conditions = Options | Attributes;
@@ -203,6 +204,7 @@ export class Authenticatable {
     return [];
   }
 
+  /** @returnsUnknown PERMANENT */
   isValidForAuthentication(block?: () => unknown): unknown {
     return block !== undefined ? block() : true;
   }
@@ -211,7 +213,7 @@ export class Authenticatable {
     return ":invalid";
   }
 
-  isActiveForAuthentication(): unknown {
+  isActiveForAuthentication(): boolean {
     return true;
   }
 
@@ -245,11 +247,14 @@ export class Authenticatable {
   }
 
   /** @internal */
-  deviseMailer(): unknown {
-    return Devise.mailer;
+  deviseMailer(): MailerClass {
+    return Devise.mailer as MailerClass;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   async sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown> {
     const message = rbFSend(this.deviseMailer(), notification, this, ...args) as {
       deliverNow(): Promise<unknown>;
@@ -305,12 +310,14 @@ declare module "../devise.js" {
     namespace Models {
       interface Authenticatable {
         get deviseModules(): string[];
+        /** @returnsUnknown PERMANENT */
         isValidForAuthentication(block?: () => unknown): unknown;
         unauthenticatedMessage(): string | Promise<string>;
-        isActiveForAuthentication(): unknown;
+        isActiveForAuthentication(): boolean | null | Promise<boolean | null>;
         inactiveMessage(): string | Promise<string>;
         authenticatableSalt(): string | null;
-        deviseMailer(): unknown;
+        deviseMailer(): MailerClass;
+        /** @returnsUnknown PERMANENT */
         sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
         downcaseKeys(): void;
         stripWhitespace(): void;

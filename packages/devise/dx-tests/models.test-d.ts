@@ -75,6 +75,7 @@ describe("Devise::Models", () => {
     expectTypeOf(user.lockAccessBang).toBeCallableWith({ sendInstructions: false });
     expectTypeOf(user.sendResetPasswordInstructions()).toEqualTypeOf<Promise<string>>();
     expectTypeOf(user.deviseModules).toEqualTypeOf<string[]>();
+    expectTypeOf(user.ifAccessLocked(() => "token")).toEqualTypeOf<Promise<string | false>>();
     expectTypeOf(user.password).toEqualTypeOf<string | null>();
   });
 
@@ -99,8 +100,12 @@ describe("Devise::Models", () => {
     expectTypeOf<
       Methods<devise.DatabaseAuthenticatable, Devise.Models.DatabaseAuthenticatable>
     >().toBeNever();
-    expectTypeOf<Methods<devise.Confirmable, Devise.Models.Confirmable>>().toBeNever();
-    expectTypeOf<Methods<devise.Lockable, Devise.Models.Lockable>>().toBeNever();
+    expectTypeOf<
+      Methods<Omit<devise.Confirmable, "pendingAnyConfirmation">, Devise.Models.Confirmable>
+    >().toBeNever();
+    expectTypeOf<
+      Methods<Omit<devise.Lockable, "ifAccessLocked">, Devise.Models.Lockable>
+    >().toBeNever();
     expectTypeOf<Methods<devise.Recoverable, Devise.Models.Recoverable>>().toBeNever();
     expectTypeOf<Methods<devise.Rememberable, Devise.Models.Rememberable>>().toBeNever();
     expectTypeOf<Methods<devise.Timeoutable, Devise.Models.Timeoutable>>().toBeNever();

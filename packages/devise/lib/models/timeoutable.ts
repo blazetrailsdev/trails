@@ -17,7 +17,7 @@ export class Timeoutable {
     return [];
   }
 
-  isTimedout(lastAccess: unknown): unknown {
+  isTimedout(lastAccess: ReturnType<Duration["ago"]> | null): boolean | null {
     return this.timeoutIn != null && lastAccess && cmp(lastAccess, this.timeoutIn.ago())! <= 0;
   }
 
@@ -35,7 +35,7 @@ declare module "../devise.js" {
   namespace Devise {
     namespace Models {
       interface Timeoutable {
-        isTimedout(lastAccess: unknown): unknown;
+        isTimedout(lastAccess: ReturnType<Duration["ago"]> | null): boolean | null;
         get timeoutIn(): Duration | null;
       }
 

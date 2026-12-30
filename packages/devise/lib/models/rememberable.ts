@@ -84,6 +84,7 @@ export class Rememberable {
   /** @internal */
   declare _rememberMe?: unknown;
 
+  /** @returnsUnknown PERMANENT */
   get rememberMe(): unknown {
     return this._rememberMe ?? null;
   }
@@ -96,7 +97,7 @@ export class Rememberable {
     return ["remember_created_at"];
   }
 
-  async rememberMeBang(this: RememberableRecord): Promise<unknown> {
+  async rememberMeBang(this: RememberableRecord): Promise<boolean | null | undefined> {
     if (rbObjRespondTo(this, "remember_token")) {
       this.remember_token ??= await (
         this.constructor as unknown as RememberableClass
@@ -106,7 +107,7 @@ export class Rememberable {
     return this.isChanged ? await this.save({ validate: false }) : null;
   }
 
-  async forgetMeBang(this: RememberableRecord): Promise<unknown> {
+  async forgetMeBang(this: RememberableRecord): Promise<boolean | null | undefined> {
     if (!this.isPersisted()) return null;
     if (rbObjRespondTo(this, "remember_token")) this.remember_token = null;
     if ((this.constructor as unknown as RememberableClass).expireAllRememberMeOnSignOut)
@@ -114,7 +115,7 @@ export class Rememberable {
     return await this.save({ validate: false });
   }
 
-  rememberExpiresAt(this: RememberableRecord): unknown {
+  rememberExpiresAt(this: RememberableRecord): ReturnType<Duration["fromNow"]> {
     return (this.constructor as unknown as RememberableClass).rememberFor.fromNow();
   }
 
@@ -183,11 +184,12 @@ declare module "../devise.js" {
   namespace Devise {
     namespace Models {
       interface Rememberable {
+        /** @returnsUnknown PERMANENT */
         get rememberMe(): unknown;
         set rememberMe(value: unknown);
-        rememberMeBang(): Promise<unknown>;
-        forgetMeBang(): Promise<unknown>;
-        rememberExpiresAt(): unknown;
+        rememberMeBang(): Promise<boolean | null | undefined>;
+        forgetMeBang(): Promise<boolean | null | undefined>;
+        rememberExpiresAt(): ReturnType<Duration["fromNow"]>;
         extendRememberPeriod(): boolean;
         rememberableValue(): string;
         rememberableOptions(): Record<string, unknown>;

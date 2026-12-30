@@ -128,7 +128,7 @@ export class Lockable {
   async lockAccessBang(
     this: LockableRecord,
     opts: { sendInstructions?: boolean } = {},
-  ): Promise<unknown> {
+  ): Promise<string | boolean | undefined> {
     this.locked_at = Time.now().utc();
 
     if (
@@ -141,14 +141,14 @@ export class Lockable {
     }
   }
 
-  async unlockAccessBang(this: LockableRecord): Promise<unknown> {
+  async unlockAccessBang(this: LockableRecord): Promise<boolean | undefined> {
     this.locked_at = null;
     if (rbObjRespondTo(this, "failed_attempts=")) this.failed_attempts = 0;
     if (rbObjRespondTo(this, "unlock_token=")) this.unlock_token = null;
     return await this.save({ validate: false });
   }
 
-  async resetFailedAttemptsBang(this: LockableRecord): Promise<unknown> {
+  async resetFailedAttemptsBang(this: LockableRecord): Promise<boolean | null | undefined> {
     if (rbObjRespondTo(this, "failed_attempts") && Math.trunc(this.failed_attempts ?? 0) !== 0) {
       this.failed_attempts = 0;
       return await this.save({ validate: false });
@@ -172,11 +172,11 @@ export class Lockable {
     return raw;
   }
 
-  resendUnlockInstructions(this: LockableRecord): Promise<unknown> {
+  resendUnlockInstructions(this: LockableRecord): Promise<string | false> {
     return this.ifAccessLocked(() => this.sendUnlockInstructions());
   }
 
-  async isActiveForAuthentication(this: LockableRecord): Promise<unknown> {
+  async isActiveForAuthentication(this: LockableRecord): Promise<boolean> {
     const active = await rbCallSuper(this, Lockable.prototype.isActiveForAuthentication);
     return active != null && active !== false && !this.isAccessLocked();
   }
@@ -187,6 +187,7 @@ export class Lockable {
       : ((await rbCallSuper(this, Lockable.prototype.inactiveMessage)) as string);
   }
 
+  /** @returnsUnknown PERMANENT */
   async isValidForAuthentication(this: LockableRecord, block?: () => unknown): Promise<unknown> {
     if (!(this.isPersisted() && this.isLockStrategyEnabled("failedAttempts"))) {
       return await rbCallSuper(this, Lockable.prototype.isValidForAuthentication, block);
@@ -208,7 +209,7 @@ export class Lockable {
     }
   }
 
-  async incrementFailedAttempts(this: LockableRecord): Promise<unknown> {
+  async incrementFailedAttempts(this: LockableRecord): Promise<Base> {
     await (this.constructor as unknown as LockableClass).incrementCounter(
       "failed_attempts",
       this.id,
@@ -260,7 +261,7 @@ export class Lockable {
   }
 
   /** @internal */
-  async ifAccessLocked(this: LockableRecord, block: () => unknown): Promise<unknown> {
+  async ifAccessLocked<T>(this: LockableRecord, block: () => T | Promise<T>): Promise<T | false> {
     if (this.isAccessLocked()) {
       return await block();
     } else {
@@ -282,21 +283,24 @@ declare module "../devise.js" {
   namespace Devise {
     namespace Models {
       interface Lockable {
-        lockAccessBang(opts?: { sendInstructions?: boolean }): Promise<unknown>;
-        unlockAccessBang(): Promise<unknown>;
-        resetFailedAttemptsBang(): Promise<unknown>;
+        lockAccessBang(opts?: {
+          sendInstructions?: boolean;
+        }): Promise<string | boolean | undefined>;
+        unlockAccessBang(): Promise<boolean | undefined>;
+        resetFailedAttemptsBang(): Promise<boolean | null | undefined>;
         isAccessLocked(): boolean;
         sendUnlockInstructions(): Promise<string>;
-        resendUnlockInstructions(): Promise<unknown>;
-        isActiveForAuthentication(): unknown;
+        resendUnlockInstructions(): Promise<string | false>;
+        isActiveForAuthentication(): boolean | null | Promise<boolean | null>;
         inactiveMessage(): string | Promise<string>;
+        /** @returnsUnknown PERMANENT */
         isValidForAuthentication(block?: () => unknown): unknown;
-        incrementFailedAttempts(): Promise<unknown>;
+        incrementFailedAttempts(): Promise<Base>;
         unauthenticatedMessage(): string | Promise<string>;
         isAttemptsExceeded(): boolean;
         isLastAttempt(): boolean;
         isLockExpired(): boolean;
-        ifAccessLocked(block: () => unknown): Promise<unknown>;
+        ifAccessLocked<T>(block: () => T | Promise<T>): Promise<T | false>;
         isLockStrategyEnabled(strategy: string): boolean;
         isUnlockStrategyEnabled(strategy: string): boolean;
       }

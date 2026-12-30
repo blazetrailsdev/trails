@@ -27,7 +27,7 @@ type RecoverableRecord = Base &
     passwordConfirmation: string | null;
     reset_password_token: string | null;
     reset_password_sent_at: Time | null;
-    isDeviseRespondToAndWillSaveChangeToAttribute(attribute: string): unknown;
+    isDeviseRespondToAndWillSaveChangeToAttribute(attribute: string): boolean;
     sendDeviseNotification(notification: string, ...args: unknown[]): Promise<unknown>;
   };
 
@@ -131,7 +131,7 @@ export class Recoverable {
     this: RecoverableRecord,
     newPassword: string | null,
     newPasswordConfirmation: string | null,
-  ): Promise<unknown> {
+  ): Promise<boolean | undefined> {
     if (isPresent(newPassword)) {
       this.password = newPassword;
       this.passwordConfirmation = newPasswordConfirmation;
@@ -149,7 +149,7 @@ export class Recoverable {
     return token;
   }
 
-  isResetPasswordPeriodValid(this: RecoverableRecord): unknown {
+  isResetPasswordPeriodValid(this: RecoverableRecord): boolean | null {
     return (
       this.reset_password_sent_at &&
       cmp(
@@ -181,7 +181,10 @@ export class Recoverable {
     return raw;
   }
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   sendResetPasswordInstructionsNotification(
     this: RecoverableRecord,
     token: string,
@@ -190,7 +193,7 @@ export class Recoverable {
   }
 
   /** @internal */
-  isClearResetPasswordToken(this: RecoverableRecord): unknown {
+  isClearResetPasswordToken(this: RecoverableRecord): boolean {
     const encryptedPasswordChanged =
       this.isDeviseRespondToAndWillSaveChangeToAttribute("encrypted_password");
     const authenticationKeysChanged = rbFArray(
@@ -219,13 +222,14 @@ declare module "../devise.js" {
         resetPassword(
           newPassword: string | null,
           newPasswordConfirmation: string | null,
-        ): Promise<unknown>;
+        ): Promise<boolean | undefined>;
         sendResetPasswordInstructions(): Promise<string>;
-        isResetPasswordPeriodValid(): unknown;
+        isResetPasswordPeriodValid(): boolean | null;
         clearResetPasswordToken(): void;
         setResetPasswordToken(): Promise<string>;
+        /** @returnsUnknown PERMANENT */
         sendResetPasswordInstructionsNotification(token: string): Promise<unknown>;
-        isClearResetPasswordToken(): unknown;
+        isClearResetPasswordToken(): boolean;
       }
 
       namespace Recoverable {
