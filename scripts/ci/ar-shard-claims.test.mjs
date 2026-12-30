@@ -215,4 +215,16 @@ describe("shardClaims", () => {
     const ranAgain = await run(again, 1, await again.rerunBatches());
     expect(ranAgain).toEqual(expect.arrayContaining(second));
   });
+
+  it.each(LIMITS)("fails a rerun that %s keeps from its batches", async (_name, limit) => {
+    vi.useFakeTimers();
+    const start = Date.now();
+    const reply = (status, body = {}, headers = {}) =>
+      new globalThis.Response(JSON.stringify(body), { status, headers });
+    vi.stubGlobal("fetch", async () => limit(reply));
+    const rerun = expect(leg(2).rerunBatches()).rejects.toThrow(/listing .*owner\/ failed with 4/);
+    await vi.runAllTimersAsync();
+    await rerun;
+    expect(Date.now() - start).toBeLessThanOrEqual(120_000);
+  });
 });

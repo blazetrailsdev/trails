@@ -10,6 +10,8 @@ import { columnFor } from "../support/quoting-host.js";
 import { lookupCastType } from "../../lib/connection-adapters/abstract/quoting.js";
 import { adapterDouble, establishConnectionTo } from "../support/adapter-double.js";
 import { fixtures } from "../support/use-fixtures.js";
+import { Notifications } from "@blazetrails/activesupport";
+import { SQLCounter } from "../../lib/testing/query-assertions.js";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 
 class UuidType extends ValueType {
@@ -453,4 +455,25 @@ describe("a schema load two flows want on one pinned connection (trails)", () =>
     expect(held).toContain("title");
     expect(polled).toEqual(held);
   }, 5_000);
+
+  it("is awaited by a second caller in the same transaction, which runs no query of its own", async () => {
+    const schemaQueries = async (callers: number) => {
+      class Cold extends Base {
+        static override tableName = "topics";
+      }
+      await Cold.connectionPool().schemaCache.clearDataSourceCacheBang("topics");
+      const counter = new SQLCounter();
+      await Notifications.subscribed(counter, "sql.active_record", () =>
+        Base.transaction(() =>
+          Promise.all(Array.from({ length: callers }, () => Cold.loadSchema())),
+        ),
+      );
+      return counter.logAll.length - counter.log.length;
+    };
+
+    await schemaQueries(1);
+    const alone = await schemaQueries(1);
+    expect(alone).toBeGreaterThan(0);
+    expect(await schemaQueries(2)).toBe(alone);
+  });
 });

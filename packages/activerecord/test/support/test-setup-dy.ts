@@ -106,13 +106,15 @@ if (dyBoot.__arDyBootDbConfig !== undefined && isBootLaidTablesRecorded()) {
     );
   }
 
-  await recordBootLaidTables(await Base.leaseConnection());
-
   const { provisionSecondDatabase } = await import("./setup-second-pool.js");
   await provisionSecondDatabase();
 
   const { captureWritingPoolBaseline } = await import("../cases/helper.js");
   captureWritingPoolBaseline();
-  dyBoot.__arDyBootDbConfig = Base.connectionDbConfig();
+
+  const bootConn = await Base.leaseConnection();
+  const bootDbConfig = Base.connectionDbConfig();
+  await recordBootLaidTables(bootConn);
+  dyBoot.__arDyBootDbConfig = bootDbConfig;
 }
 dyBoot.__arDyPreviousFile = dyBoot.__vitest_worker__?.filepath;
