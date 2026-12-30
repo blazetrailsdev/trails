@@ -14,23 +14,23 @@ export const JOB_MACROS: Readonly<Record<Sublevel, readonly string[]>> = {
   channels: ["periodically", ...callbacks("before after on", "subscribe unsubscribe")],
 };
 
+export function jobFilterKind(rubyFile: string, { macro, value }: Filter): Kind | undefined {
+  const sublevel = sublevelOf("jobs", rubyFile)!;
+  if (macro === "default") return sublevel === "mailers" ? "default" : undefined;
+  if (value !== undefined) return sublevel === "channels" ? "stream" : undefined;
+  return JOB_MACROS[sublevel].includes(macro) ? "declaration" : undefined;
+}
+
 export function jobItems(
   rubyFile: string,
   filters: readonly (Filter & { line: number })[],
   port: readonly Filter[],
 ): ItemResult[] {
-  const sublevel = sublevelOf("jobs", rubyFile)!;
-  const kindOf = ({ macro, value }: Filter): Kind | undefined => {
-    if (macro === "default") return sublevel === "mailers" ? "default" : undefined;
-    if (value !== undefined) return sublevel === "channels" ? "stream" : undefined;
-    return JOB_MACROS[sublevel].includes(macro) ? "declaration" : undefined;
-  };
-  const own = filters.filter((f) => kindOf(f) !== undefined);
-  const matched = matchFilters(own, port);
-  return own.map((f, i) => ({
+  const matched = matchFilters(filters, port);
+  return filters.map((f, i) => ({
     name: filterName(f),
     line: f.line,
-    kind: kindOf(f),
+    kind: jobFilterKind(rubyFile, f),
     status: matched[i] ? "matched" : "missing",
   }));
 }

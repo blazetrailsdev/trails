@@ -5,6 +5,7 @@ import { isSurfaceDisabled, levelOf, type Level } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
 import { portOrder } from "./plan.js";
+import { printRails } from "./rails-version.js";
 import { Resolver, type CallFile, type RailsManifest } from "./readiness.js";
 import { buildReport } from "./report.js";
 import { isLeftOut } from "./scaffold.js";
@@ -237,6 +238,7 @@ export async function planGems(app: App, args: readonly string[]): Promise<numbe
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
+  await printRails(app);
   const { steps, unused } = await readGemOrder(app, args.includes("--fetch"));
   const size = `${steps.flat().length} gems in ${steps.length} steps`;
   console.log(`${app.name} gem order: ${size}, ${unused.length} possibly unused`);

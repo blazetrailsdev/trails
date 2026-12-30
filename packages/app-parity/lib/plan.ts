@@ -9,6 +9,7 @@ import { rubyFileToTs } from "./conventions.js";
 import { levelOf } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
+import { printRails } from "./rails-version.js";
 import { Resolver, readReadiness } from "./readiness.js";
 import { isLeftOut, scaffoldFiles } from "./scaffold.js";
 import { File } from "./sibling.js";
@@ -73,6 +74,7 @@ export async function plan(app: App, args: readonly string[]): Promise<number> {
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
+  await printRails(app);
   const { rails, steps } = await readPlan(app);
   const size = `${steps.flat().length} models in ${steps.length} steps`;
   console.log(`${app.name} port order: ${size}, against Rails ${rails}`);

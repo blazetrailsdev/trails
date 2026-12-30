@@ -9,13 +9,14 @@ import { compareGems, gemItems, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { scoreLocalGems } from "./gem-compare.js";
 import { appInflector, type InflectionCall } from "./inflections.js";
-import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
+import { jobFilterKind, jobItems, jobKind, linkMailerViews } from "./jobs.js";
 import { LEVELS, SURFACE_LEVELS, configuredGlobs, globOf } from "./levels.js";
 import { isSpec, isSurfaceDisabled, levelOf, roleOf } from "./levels.js";
 import type { FloorsConfig, Level, ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
 import { compareModels } from "./models.js";
 import { ParityError } from "./parity-error.js";
+import { railsLines, readRails } from "./rails-version.js";
 import { readReadiness, readinessLines } from "./readiness.js";
 import type { CallFile, Inflections, Names, RailsManifest, Readiness } from "./readiness.js";
 import {
@@ -36,8 +37,10 @@ import type { RubyMigration } from "./scaffold-schema.js";
 import { UNINFLECTED, compareSchema, schemaItems, type RubySchema } from "./schema.js";
 import { compareSettings, type RubySetting } from "./settings.js";
 import { Dir, File, Open3, globFiles, loadActiveSupport } from "./sibling.js";
+import { exportedNames, seatOf, staticClasses } from "./static-classes.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
+import { skippedMethods, unreadFiles, unreadLines } from "./unread.js";
 import { compareTemplates } from "./views.js";
 import { raiseFloors } from "./write-floors.js";
 
@@ -54,6 +57,7 @@ export interface RubyOwner {
   superclass: string | null;
   line: number;
   concern?: boolean;
+  namespace?: boolean;
   table?: string;
 }
 
@@ -89,25 +93,27 @@ export interface RubyFile {
   methods: RubyMethod[];
   tests: RubyTest[];
   shared?: SharedExamples[];
-  filters?: (Filter & { line: number })[];
+  filters?: (Filter & { line: number; owner?: string })[];
   permits?: { name: string; line: number }[];
   schema?: RubySchema | null;
   models?: Record<string, RubyMacro[]>;
   concerns?: Record<string, RubyMacro[]>;
   owners?: Record<string, RubyOwner>;
   settings?: RubySetting[];
+  loadDefaults?: string | null;
   migration?: RubyMigration | null;
   environments?: Record<string, DatabaseRow[]> | string;
   databases?: Databases;
   routes?: RubyRoute[];
 }
 
-type TsPort = TsFilters & { members: TsMember[]; declared: string[] };
+type TsPort = TsFilters & { members: TsMember[]; declared: string[]; exported: string[] };
 export type Kind =
   | "action"
   | "filter"
   | "permitted key"
   | "method"
+  | "class"
   | "macro"
   | "option"
   | "setting"
@@ -236,6 +242,7 @@ export function tsDeclaredMembers(source: string, fileName: string): TsMember[] 
       }
     }
   }
+  for (const [path, { members: own }] of staticClasses(sf)) addClassLike(path, own);
   const visit = (node: ts.Node): void => {
     if (
       ts.isCallExpression(node) &&
@@ -260,14 +267,19 @@ export function isPorted(
 ): boolean {
   const candidates = candidatesFor(m);
   const side = m.singleton || /(^|::)ClassMethods$/.test(m.owner) ? "static" : "instance";
-  const owners = new Set(members.flatMap((t) => (t.owner === null ? [] : [t.owner])));
+  const named = [...new Set(members.flatMap((t) => (t.owner === null ? [] : [t.owner])))];
+  const owners = new Set(named.filter((name) => !name.includes("::")));
+  const seat = seatOf(m.owner, rubyOwners, [...owners, ...declared], named);
   const owner = exportedName(m.owner, rubyOwners, [...owners, ...declared]);
   const isLone = !owners.has(owner) && !declared.includes(owner) && owners.size === 1;
   return members.some(
     (t) =>
       candidates.includes(t.name) &&
       (t.side === "any" || t.side === side) &&
-      (t.owner === null || t.owner === owner || isLone),
+      (t.owner === null ||
+        t.owner === owner ||
+        t.owner === seat ||
+        (isLone && owners.has(t.owner))),
   );
 }
 
@@ -292,10 +304,44 @@ function tsTests(source: string, file: string): TsTest[] {
     }));
 }
 
-function controllerItems(info: RubyFile, port: TsFilters, levels: ResolvedLevels): ItemResult[] {
-  const { permits = [] } = info;
+type RubyFilters = NonNullable<RubyFile["filters"]>;
+
+function countedFilters(rubyFile: string, info: RubyFile, levels: ResolvedLevels): RubyFilters {
+  const level = levelOf(rubyFile, levels);
   const macros = [...FILTER_MACROS, ...(levels.controllers.filters ?? [])];
-  const filters = (info.filters ?? []).filter((f) => macros.includes(f.macro));
+  return (info.filters ?? []).filter((f) => {
+    if (level === "jobs") return jobFilterKind(rubyFile, f) !== undefined;
+    return level === "controllers" && macros.includes(f.macro);
+  });
+}
+
+function classItems(
+  { owners = {}, models = {} }: RubyFile,
+  members: readonly { owner?: string }[],
+  { declared, exported }: TsPort,
+): ItemResult[] {
+  const rubyOwners = Object.keys(owners);
+  const counted = new Set(members.map((m) => m.owner));
+  for (const [owner, rows] of Object.entries(models)) if (rows.length > 0) counted.add(owner);
+  const rest = rubyOwners.filter((owner) => !counted.has(owner) && !owners[owner].namespace);
+  const taken = new Set(
+    rubyOwners.filter((o) => counted.has(o)).map((o) => exportedName(o, rubyOwners, exported)),
+  );
+  return rest.map((owner) => {
+    const name = exportedName(owner, rubyOwners, exported);
+    const isExported = exported.includes(name) && !taken.has(name);
+    const isSeated = seatOf(owner, rubyOwners, declared, exported) !== undefined;
+    if (!isSeated) taken.add(name);
+    const status = isSeated || isExported ? "matched" : "missing";
+    return { name: owner, line: owners[owner].line, kind: "class", status };
+  });
+}
+
+function controllerItems(
+  { permits = [] }: RubyFile,
+  filters: RubyFilters,
+  port: TsFilters,
+): ItemResult[] {
   const matched = matchFilters(filters, port.filters);
   const permitted = matchPermits(permits, port.permits);
   const item = (name: string, line: number, kind: Kind, isMatched: boolean): ItemResult => {
@@ -352,11 +398,13 @@ export async function compareApp(
     const level = levelOf(rubyFile, app.levels);
     const tsFile = rubyFileToTs(rubyFile);
     const source = await readIfExists(File.join(app.tsRoot, tsFile));
-    let port: TsPort = { members: [], declared: [], filters: [], permits: [] };
+    let port: TsPort = { members: [], declared: [], exported: [], filters: [], permits: [] };
     if (source !== null) {
+      const sf = ts.createSourceFile(tsFile, source, ts.ScriptTarget.ESNext, false);
       port = await cache.fetchTs(tsFile, source, () => ({
         members: tsDeclaredMembers(source, tsFile),
-        declared: declaredNames(ts.createSourceFile(tsFile, source, ts.ScriptTarget.ESNext, false)),
+        declared: declaredNames(sf),
+        exported: [...exportedNames(sf), ...staticClasses(sf).keys()],
         ...tsFilters(source, tsFile, filterMacros(app.levels)),
       }));
     }
@@ -367,8 +415,10 @@ export async function compareApp(
       ...kindOf(level, m, rubyFile),
       status: isPorted(m, port.members, port.declared, rubyOwners) ? "matched" : "missing",
     }));
-    if (level === "controllers") items.push(...controllerItems(info, port, app.levels));
-    if (level === "jobs") items.push(...jobItems(rubyFile, info.filters ?? [], port.filters));
+    const filters = countedFilters(rubyFile, info, app.levels);
+    if (level === "controllers") items.push(...controllerItems(info, filters, port));
+    if (level === "jobs") items.push(...jobItems(rubyFile, filters, port.filters));
+    items.push(...classItems(info, [...methods, ...filters], port));
     if (items.length === 0) continue;
     results.push({
       rubyFile,
@@ -629,6 +679,7 @@ export async function main(app: App, args: string[]): Promise<number> {
   const isReadinessRun = args.includes("--readiness");
   if (isReadinessRun && !isRubyRead) throw new ParityError("--readiness reads more than deps");
   let readiness: Readiness | undefined;
+  let left: Pick<Report, "unread" | "skippedMethods"> = {};
   const results: FileResult[] = [];
   if (isRubyRead) {
     const rails = isReadinessRun ? await requireManifest(app) : await readManifest(app);
@@ -648,6 +699,12 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (isReadinessRun) {
       readiness = readReadiness(levels, rails!, ...(await readCalls(app, cache, rubyFiles)));
     }
+    if (surfaces.includes("api") && only === undefined) {
+      left = {
+        unread: await unreadFiles(app, rubyFiles),
+        skippedMethods: skippedMethods(rubyFiles, levels),
+      };
+    }
     await cache.save();
   }
   const isGemsRun = surfaces.includes("deps") && (only === undefined || only === "gems");
@@ -656,7 +713,8 @@ export async function main(app: App, args: string[]): Promise<number> {
     ? await scoreLocalGems(app, await compareGems(app.rubyRoot, app, await readManifest(app)))
     : undefined;
   if (gems) results.push(gemItems(gems));
-  const report = buildReport(name, levels, surfaces, results);
+  const rails = await readRails(app);
+  const report = { ...buildReport(name, levels, surfaces, results), rails };
   for (const { level, glob } of configuredGlobs(levels)) {
     const isMatched = (await globFiles(app.rubyRoot, globOf(glob))).length > 0;
     if (!isMatched) report.levels[level]?.unmatched.push(glob);
@@ -669,12 +727,14 @@ export async function main(app: App, args: string[]): Promise<number> {
   }
   if (readiness) report.readiness = readiness;
   if (gems) report.deps = gems;
+  Object.assign(report, left);
   if (args.includes("--json")) {
     console.log(JSON.stringify(report, null, 2));
     return 0;
   }
   const entries = Object.entries(report.levels) as [Level, LevelReport][];
   const isDetailed = only !== undefined || args.includes("--missing");
+  for (const line of await railsLines(app, rails)) console.log(line);
   if (only === undefined) for (const line of surfaceLines(report, levels)) console.log(line);
   for (const [level, result] of entries) {
     if (level === "gems" && report.deps) {
@@ -688,6 +748,7 @@ export async function main(app: App, args: string[]): Promise<number> {
   }
   if (only === undefined && isRubyRead) console.log(overallLine(report));
   if (readiness) console.log(readinessLines(name, readiness, isDetailed).join("\n"));
+  for (const line of unreadLines(name, left, isDetailed)) console.log(line);
   const checks = entries.map(([level, { score }]) => {
     const surface = level === "gems" ? "deps" : SURFACES.find((s) => s === level);
     const isOverridden = surface && surface !== "models" && floors[surface] !== undefined;

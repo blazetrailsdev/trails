@@ -106,16 +106,17 @@ export function matchTests(
         .map((t) => normalize(t.name)),
     );
   const [nested, flat] = [namesOf(true), namesOf(false)];
-  const titled = (isPending: boolean): [full: Set<string>, title: Set<string>] => {
-    const own = port.filter((t) => t.isPending === isPending);
-    const rest = own.filter((t) => !nested.has(fullName(t)));
-    return [new Set(own.map(fullName)), new Set(rest.map((t) => t.title))];
-  };
-  const [titles, pending] = [titled(false), titled(true)];
+  const keyOf = (isOwnNested: boolean, name: string): string => `${isOwnNested} ${name}`;
+  const byName = new Map<string, TsTest[]>();
+  for (const t of [...port.filter((p) => !p.isPending), ...port.filter((p) => p.isPending)]) {
+    const isOwnNested = nested.has(fullName(t));
+    const key = keyOf(isOwnNested, isOwnNested ? fullName(t) : t.title);
+    byName.set(key, [...(byName.get(key) ?? []), t]);
+  }
   const statuses = tests.map(({ name, interpolated, isNested }): ItemResult["status"] => {
-    const side = isNested ? 0 : 1;
-    if (!interpolated && titles[side].has(normalize(name))) return "matched";
-    return !interpolated && pending[side].has(normalize(name)) ? "skipped" : "missing";
+    if (interpolated) return "missing";
+    const ported = byName.get(keyOf(isNested ?? false, normalize(name)))?.shift();
+    return ported === undefined ? "missing" : ported.isPending ? "skipped" : "matched";
   });
   const patterns = tests.flatMap(({ name, interpolated, isNested, path = [name] }, i) => {
     if (!interpolated) return [];

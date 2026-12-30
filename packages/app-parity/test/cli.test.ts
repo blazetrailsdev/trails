@@ -283,6 +283,7 @@ describe("trails-parity", () => {
         "  other: 1/2 (50.0%), 0 excluded",
         "app other: 0/1 (0.0%), 0/1 files ported, 0 excluded",
         "app overall: 3/5 (60.0%), 0 excluded, strict 60.0%",
+        "app unread files: 2 (db 1, engines/a/lib 1)",
       ]);
     });
   });

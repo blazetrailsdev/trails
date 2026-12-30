@@ -18,6 +18,7 @@ import type { App } from "./load-config.js";
 import { CODE_KEYS, LAMBDA, NON_LITERAL } from "./models.js";
 import { ParityError } from "./parity-error.js";
 import { keyOf, renderMigration, renderSchema } from "./scaffold-schema.js";
+import { printRails } from "./rails-version.js";
 import { isOptions, missingMigrations, schemaTsFiles } from "./schema.js";
 import { File, getFs, getPath } from "./sibling.js";
 
@@ -768,6 +769,7 @@ export async function scaffold(app: App, args: readonly string[]): Promise<numbe
   if (!(await File.isDirectoryAsync(app.rubyRoot))) {
     throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
   }
+  await printRails(app);
   const rubyFiles = await extractRuby(app);
   const files = {
     ...(await scaffoldFiles(app, rubyFiles)),
