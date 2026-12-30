@@ -1,5 +1,6 @@
 import { ParityError } from "./parity-error.js";
 import { File } from "./sibling.js";
+import { STRUCTURE_SQL_DIALECTS, type StructureSqlDialect } from "./sql-tokens.js";
 
 type NoKeys = Record<never, never>;
 
@@ -16,7 +17,11 @@ export const NAME_JOINS = ["nested", "leaf"] as const;
 export type NameJoin = (typeof NAME_JOINS)[number];
 
 export interface LevelRegistry {
-  schema: { databases?: Readonly<Record<string, string>>; migrations?: boolean };
+  schema: {
+    databases?: Readonly<Record<string, string>>;
+    migrations?: boolean;
+    structureSqlDialect?: StructureSqlDialect;
+  };
   models: { macros?: Readonly<Record<string, readonly string[]>> };
   controllers: { filters?: readonly string[] };
   routes: NoKeys;
@@ -40,7 +45,7 @@ type LevelTable = {
 export const LEVEL_TABLE: LevelTable = {
   schema: {
     paths: ["db/*schema.rb", "db/*structure.sql", "db/*migrate/**"],
-    keys: ["databases", "migrations"],
+    keys: ["databases", "migrations", "structureSqlDialect"],
   },
   models: { paths: ["app/models/**"], keys: ["macros"] },
   controllers: { paths: ["app/controllers/**"], keys: ["filters"] },
@@ -163,6 +168,10 @@ function checkLevel(at: string, level: Level, config: LevelsConfig[Level]): void
     throw new ParityError(`${at}.nameJoin must be one of ${NAME_JOINS.join(", ")}`);
   }
   if (typeof migrations !== "boolean") throw new ParityError(`${at}.migrations must be a boolean`);
+  const { structureSqlDialect = "sqlite" } = config as Record<string, unknown>;
+  if (!STRUCTURE_SQL_DIALECTS.some((d) => d === structureSqlDialect)) {
+    throw new ParityError(`${at}.structureSqlDialect must be ${STRUCTURE_SQL_DIALECTS.join("|")}`);
+  }
   const { localPackages = {} } = config as Record<string, unknown>;
   if (!isObject(localPackages) || Object.values(localPackages).some((p) => typeof p !== "string")) {
     throw new ParityError(`${at}.localPackages must map a gem to a package directory`);

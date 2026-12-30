@@ -12,6 +12,8 @@ import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
 import { File, globFiles, loadActiveSupport } from "./sibling.js";
 import { loadSchemaTsParser, schemaTsParserSource } from "./sibling.js";
+import type { StructureSqlDialect } from "./sql-tokens.js";
+import { parseStructureSql } from "./structure-sql.js";
 
 export type RubySchema = SchemaDefinition;
 
@@ -445,6 +447,12 @@ function parseDefinition(
   }
 }
 
+function dialectOf(adapter = ""): StructureSqlDialect | undefined {
+  if (/^postg/.test(adapter)) return "postgresql";
+  if (/^(mysql|trilogy)/.test(adapter)) return "mysql";
+  return adapter.startsWith("sqlite") ? "sqlite" : undefined;
+}
+
 async function compareDump(
   app: SchemaApp,
   rubyFile: string,
@@ -478,10 +486,14 @@ async function compareDump(
           throw error;
         })
       : UNINFLECTED;
-  const compared = compareItems(
-    schemaItems({ ...schema, schemaVersion }, inflector),
-    port ? schemaItems(port, inflector) : [],
-  );
+  const isSql = /\.sql$/.test(rubyFile);
+  const items = (definition: SchemaDefinition): SchemaItem[] =>
+    schemaItems(definition, inflector).map((item) => {
+      if (!isSql || !/\b(c|addC)heckConstraint /.test(item.name)) return item;
+      return { ...item, name: item.name.replace(/[()]/g, "") };
+    });
+  const compared = compareItems(items({ ...schema, schemaVersion }), port ? items(port) : []);
+  if (isSql) compared.extra = compared.extra.filter((name) => name !== "extension plpgsql");
   return { rubyFile, tsFile: port && tsFile, surface, ...compared };
 }
 
@@ -511,7 +523,15 @@ export async function compareSchema(
   const isDump = (f: string) => /structure\.sql$/.test(f) || dumpDatabase(f, databases);
   for (const rubyFile of files.filter((f) => /\.sql$/.test(f) && isDump(f))) {
     if (Object.hasOwn(rubyFiles, rubyFile.replace(/structure\.sql$/, "schema.rb"))) continue;
-    const unsupported = `schema surface unsupported (${File.basename(rubyFile)})`;
+    const { adapter } = dumpDatabase(rubyFile, databases) ?? {};
+    const dialect = app.levels.schema.structureSqlDialect ?? dialectOf(adapter);
+    if (dialect !== undefined) {
+      const sql = await File.readAsync(File.join(app.rubyRoot, rubyFile));
+      const schema = parseStructureSql(sql, dialect);
+      results.push(await compareDump(app, rubyFile, schema, cache, databases));
+      continue;
+    }
+    const unsupported = `${rubyFile} is not read: ${DATABASE_YML} names no known adapter for it, so set levels.schema.structureSqlDialect`;
     results.push({ rubyFile, tsFile: null, surface, items: [], extra: [], unsupported });
   }
   const compared = migrations

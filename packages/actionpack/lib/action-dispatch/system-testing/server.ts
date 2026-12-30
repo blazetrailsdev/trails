@@ -16,6 +16,7 @@ export const vite: {
   url: string | undefined;
   drivers: Record<string, (app: RackMiddleware | undefined) => Promise<unknown>>;
   currentDriver: string;
+  pendingRequests: Set<{ url?: string }>;
 } = {
   app: undefined,
   appHost: undefined,
@@ -27,10 +28,23 @@ export const vite: {
   url: undefined,
   drivers: {},
   currentDriver: "rack_test",
+  pendingRequests: new Set(),
 };
 
 export class Server {
   static silencePuma = false;
+
+  /** @noRailsEquivalent PERMANENT */
+  static async waitForPendingRequests(): Promise<void> {
+    const expiresAt = performance.now() + 60_000;
+    while (vite.pendingRequests.size > 0) {
+      if (performance.now() > expiresAt) {
+        const urls = [...vite.pendingRequests].map(({ url }) => url).join(", ");
+        throw new Error(`Requests did not finish in 60 seconds: ${urls}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  }
 
   async run(): Promise<void> {
     await this.setup();
@@ -74,7 +88,11 @@ export class Server {
               });
               return () => {
                 server.middlewares.use((req, res, next) => {
-                  new node(vite.app!).service(req, res).catch(next);
+                  vite.pendingRequests.add(req);
+                  new node(vite.app!)
+                    .service(req, res)
+                    .finally(() => vite.pendingRequests.delete(req))
+                    .catch(next);
                 });
               };
             },

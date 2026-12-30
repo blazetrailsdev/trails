@@ -55,6 +55,32 @@ describe("TestDatabases.createAndLoadSchema", () => {
     expect(mockEstablishConnection.mock.contexts).toContain(Base);
   });
 
+  it("rebuilds only the named database", async () => {
+    const mockReconstructFromSchema = vi
+      .spyOn(DatabaseTasks, "reconstructFromSchema")
+      .mockResolvedValue(undefined);
+    vi.spyOn(connectionHandling, "establishConnection").mockResolvedValue(undefined as never);
+    Base.configurations({
+      arunit: {
+        primary: { adapter: "sqlite3", database: "test/db/primary.sqlite3" },
+        hub: { adapter: "sqlite3", database: "test/db/hub.sqlite3" },
+      },
+    });
+    const databaseOf = (name: string) =>
+      Base.configurations().configsFor({ envName: "arunit", name })!.database;
+
+    await TestDatabases.createAndLoadSchema(3, { envName: "arunit", name: "primary" });
+
+    expect(mockReconstructFromSchema.mock.calls.map(([dbConfig]) => dbConfig.name)).toEqual([
+      "primary",
+    ]);
+    expect(databaseOf("primary")).toBe("test/db/primary.sqlite3_3");
+    expect(databaseOf("hub")).toBe("test/db/hub.sqlite3");
+    await expect(
+      TestDatabases.createAndLoadSchema(3, { envName: "arunit", name: "hbu" }),
+    ).rejects.toThrow("The `hbu` database is not configured for the `arunit` environment.");
+  });
+
   it("restores VERBOSE and re-establishes connection after schema load failure", async () => {
     const error = new Error("schema load failed");
     vi.spyOn(DatabaseTasks, "reconstructFromSchema").mockRejectedValue(error);

@@ -17,10 +17,8 @@ export async function detectLayout(rubyRoot: string): Promise<AppLayout> {
   if ((await isDir("app")) || (await isDir("lib"))) surfaces.push("api");
   if (await isDir("app/models")) surfaces.push("models");
   if ((await isDir("test")) || (await isDir("spec"))) surfaces.push("tests");
-  if (await isFile("db/schema.rb")) {
+  if ((await isFile("db/schema.rb")) || (await isFile("db/structure.sql"))) {
     surfaces.push("schema");
-  } else if (await isFile("db/structure.sql")) {
-    notes.push("db/structure.sql found: the schema surface reads only db/schema.rb, so it is off");
   }
   if (await isFile("Gemfile.lock")) {
     surfaces.push("deps");

@@ -50,12 +50,18 @@ shows. The runtime has no CLI and bundles no driver. You add a driver yourself:
 With no trailties and no CLI: connect, migrate, define a model, query. This
 script ran as shown, on Node 24 with `better-sqlite3`:
 
+<!-- typecheck:setup
+interface Article {
+  published: boolean;
+}
+-->
+
 ```ts
 import { Base, Migration } from "@blazetrails/activerecord";
 
 await Base.establishConnection({ adapter: "sqlite3", database: "tmp/standalone.sqlite3" });
 
-class CreateArticles extends Migration {
+class CreateArticles extends Migration.get(8.1) {
   async change(): Promise<void> {
     await this.createTable("articles", { force: true }, (t) => {
       t.string("title");
@@ -112,6 +118,13 @@ post = Post.create!(title: "Hello", author: current_user)
 post.update!(status: :archived)
 ```
 
+<!-- typecheck:setup
+import { Base as Record } from "@blazetrails/activerecord";
+declare class Author extends Record {}
+declare class Comment extends Record {}
+declare const currentUser: Author;
+-->
+
 ```ts
 import { Base } from "@blazetrails/activerecord";
 
@@ -160,6 +173,16 @@ table is the authoritative naming reference (`save!` â†’ `saveBang`, `valid?` â†
 `post.comments` is an `AssociationProxy<Comment>`. It is chainable like a
 relation, awaitable to its records, and iterable once loaded:
 
+<!-- typecheck:setup
+import { Base, type AssociationProxy } from "@blazetrails/activerecord";
+declare class Comment extends Base {
+  body: string;
+}
+declare class Post extends Base {
+  comments: AssociationProxy<Comment>;
+}
+-->
+
 ```ts
 const post = await Post.find(1);
 await post.comments.where({ flagged: false }).order("created_at"); // a query
@@ -206,6 +229,14 @@ synchronously. trails cannot, so the reader returns the loaded or preloaded
 record synchronously, and a `Promise` that runs the query when it is not
 loaded. `await post.author` therefore always works:
 
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+declare class Author extends Base {}
+declare class Post extends Base {
+  author: Author | null | Promise<Author | null>;
+}
+-->
+
 ```ts
 const post = await Post.find(1);
 const author = await post.author; // queries, or returns the loaded record
@@ -227,6 +258,13 @@ chain, including the database-backed `UniquenessValidator` and
 `save()` and `saveBang()` run the same chain.
 
 ### 4. Transactions
+
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+declare class Post extends Base {}
+declare const post: Post;
+declare const comment: Base;
+-->
 
 ```ts
 await Post.transaction(async () => {
@@ -272,6 +310,10 @@ ar models:dump --out app/models          # one class per table, belongsTo / hasM
 `--strip-suffix`. A table with no primary key is skipped with a comment.
 Against the root quickstart's app it printed (excerpt):
 
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+-->
+
 ```ts
 // 4 models, 2 associations from 1 foreign key.
 // SKIPPED posts_tags: no primary key (likely a view)
@@ -307,6 +349,10 @@ A URL config maps the `sqlite:`, `postgres:` and `mysql:` schemes onto those
 names (`ActiveRecord.protocolAdapters`). Register your own adapter with
 `ConnectionAdapters.register(name, className, path, loader)` (see
 [`lib/connection-adapters.ts`](lib/connection-adapters.ts)).
+
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+-->
 
 ```ts
 await Base.establishConnection({ adapter: "postgresql", url: process.env.DATABASE_URL });

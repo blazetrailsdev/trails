@@ -46,14 +46,11 @@ export default defineParityConfig({
     expect(lines).toEqual([expect.stringMatching(/^wrote .*: api, models, tests, schema, deps$/)]);
   });
 
-  it("turns tests on for spec/ and schema off for structure.sql", async () => {
+  it("turns tests on for spec/ and schema on for structure.sql", async () => {
     await railsApp("app/", "spec/", "db/structure.sql");
     await init(port, ["--rails=../rails"]);
-    expect(await config()).toContain('surfaces: ["api", "tests"],');
-    expect(lines.slice(1)).toEqual([
-      expect.stringContaining("db/structure.sql found: the schema surface"),
-      "  no Gemfile.lock found: the deps surface is off",
-    ]);
+    expect(await config()).toContain('surfaces: ["api", "tests", "schema"],');
+    expect(lines.slice(1)).toEqual(["  no Gemfile.lock found: the deps surface is off"]);
   });
 
   it("keeps an edited config unless it is forced", async () => {

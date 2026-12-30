@@ -1226,8 +1226,10 @@ end`,
     },
   );
 
-  it.runIf(hasRuby)("names structure.sql as unsupported", async () => {
+  it.runIf(hasRuby)("compares structure.sql, once its dialect is known", async () => {
     const lines = captured();
+    const unread =
+      "db/structure.sql is not read: config/database.yml names no known adapter for it, so set levels.schema.structureSqlDialect";
     const dir = await mkdtemp(path.join(tmpdir(), "app-parity-"));
     try {
       await mkdir(path.join(dir, "db"));
@@ -1236,17 +1238,36 @@ end`,
       expect(lines).toEqual([
         "port surfaces:",
         "  schema: 0/0 (n/a), 0 excluded",
-        "port schema: schema surface unsupported (structure.sql)",
+        `port schema: ${unread}`,
         "port overall: 0/0 (n/a), 0 excluded, strict n/a",
       ]);
       await write(dir, { "db/migrate/1_create_books.rb": "" });
       await main({ ...(await app()), rubyRoot: dir }, ["schema", "--level", "schema"]);
       expect(lines.slice(4)).toEqual([
-        "port schema: 0/1 (0.0%), 0/1 files ported, 0 excluded, schema surface unsupported (structure.sql)",
+        `port schema: 0/1 (0.0%), 0/1 files ported, 0 excluded, ${unread}`,
         "  migrations: 0/1",
         "  db/migrate/1_create_books.rb → (no TS file): 0/1",
         "      - 1_create_books.rb (db/migrate/1_create_books.rb:1)",
       ]);
+      const tsRoot = path.join(dir, "port");
+      await write(dir, {
+        "config/database.yml": "production:\n  url: postgres://db/books\n",
+        "port/db/schema.ts": `await Schema.get(8).define({ version: 0 }, async (ctx) => {
+          await ctx.enableExtension("plpgsql");
+          await ctx.createTable("books", { id: false }, (t) => { t.bigint("id", { limit: 8 }); });
+        });`,
+      });
+      for (const structureSqlDialect of [undefined, "sqlite"] as const) {
+        const levels = resolveLevels({ schema: { structureSqlDialect, migrations: false } });
+        const app = { rubyRoot: dir, tsRoot, levels };
+        const [result] = await compareSchema(app, await extractRuby(app));
+        const { items, extra, unsupported } = result;
+        expect([items.filter((i) => i.status !== "matched"), extra, unsupported]).toEqual([
+          [expect.objectContaining({ name: "books.id", detail: "limit: none → 8" })],
+          [],
+          undefined,
+        ]);
+      }
     } finally {
       await rm(dir, { recursive: true });
     }

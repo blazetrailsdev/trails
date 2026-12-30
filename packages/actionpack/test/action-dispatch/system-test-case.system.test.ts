@@ -9,15 +9,23 @@ import { vite } from "../../lib/action-dispatch/system-testing/server.js";
 import { imagePath } from "../../lib/action-dispatch/system-testing/test-helpers/screenshot-helper.js";
 
 const trails = TopLevel.Trails;
+let slowRequest = "";
 TopLevel.Trails = {
   ...trails,
   root: () => new Pathname(Dir.pwd()),
   application: {
-    call: async () => [
-      200,
-      { "content-type": "text/html" },
-      ['<h1>Posts</h1><label>Title <input name="title" value="Hello"></label>'],
-    ],
+    call: async (env: Record<string, unknown>) => {
+      if (env.PATH_INFO === "/slow") {
+        slowRequest = "started";
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        slowRequest = "finished";
+      }
+      return [
+        200,
+        { "content-type": "text/html" },
+        ['<h1>Posts</h1><label>Title <input name="title" value="Hello"></label>'],
+      ];
+    },
   },
 } as unknown as typeof TopLevel.Trails;
 afterAll(() => {
@@ -59,5 +67,15 @@ describe("SystemTestCase driven by playwright", () => {
     const path = imagePath.call(test);
     expect(path).toContain(`${inject("screenshotDirectory")}/failures_`);
     expect((await getFs().stat!(path)).size).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("waits for the requests of a closed page", async () => {
+    const test = new PostsTest("testVisitingThePosts");
+    const page = await test.page();
+    await page.goto(new URL("posts", vite.url).href);
+    await page.evaluate(() => void fetch("/slow").catch(() => {}));
+    await expect.poll(() => slowRequest).toBe("started");
+    await test._context!.close();
+    expect(slowRequest).toBe("finished");
   }, 60_000);
 });
