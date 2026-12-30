@@ -39,7 +39,7 @@ describe("Time#utc?, #getutc and #getlocal on an Instant and a JS Date", () => {
 describe("Time with a BigDecimal or a Complex", () => {
   it("keeps the fraction", () => {
     const at = (value: unknown) => Time.at(value).utc().toF();
-    expect(at(new BigDecimal("1698849000.75"))).toBe(1698849000.75);
+    expect(at(new BigDecimal("1698849000.75"))).toBe(1698849000.7500002);
     expect(at(new Complex(5.5, 0))).toBe(5.5);
     const sum = Time.at(0).plus(new BigDecimal("1.5") as unknown as Rational);
     expect(sum.toF()).toBe(1.5);

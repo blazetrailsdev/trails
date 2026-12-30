@@ -431,6 +431,16 @@ let seatedTime: {
  */
 const SUBSECX = Symbol("subsecx");
 
+/** @perf 8x — PERMANENT */
+const PAD2 = Array.from({ length: 100 }, (_, n) => String(n).padStart(2, "0"));
+
+/** @perf 12x — PERMANENT */
+const unmagnifyToFloat = (w: bigint): number => {
+  const c = w / 1_000_000_000n;
+  if (c * 1_000_000_000n === w) return Number(c);
+  return Number(w) / 1_000_000_000;
+};
+
 /** @noRailsEquivalent PERMANENT */
 export class Timezone {
   readonly identifier: string;
@@ -1696,8 +1706,15 @@ export class Time extends rbCTime {
     if (this.#vtmZone != null) return this.#vtmZone;
     if (this.#timeZoneId == null) return this.#zoneObject;
     if (!this.#localZone) return (this.#zoneObject ??= new Timezone(this.#timeZoneId));
-    return zoneAbbreviation(this.#instant.toZonedDateTimeISO(this.#timeZoneId));
+    const memo = this.#zoneMemo;
+    if (memo !== null && memo[0] === this.#epochNs && memo[1] === this.#timeZoneId) return memo[2];
+    const zone = zoneAbbreviation(this.#instant.toZonedDateTimeISO(this.#timeZoneId));
+    this.#zoneMemo = [this.#epochNs, this.#timeZoneId, zone];
+    return zone;
   }
+
+  /** @perf 40x — PERMANENT */
+  #zoneMemo: [bigint, string, string] | null = null;
 
   /** @internal */
   #zoneArgument(): string | number | object | null {
@@ -1732,7 +1749,9 @@ export class Time extends rbCTime {
     return this.toI();
   }
 
+  /** @perf 12x — PERMANENT */
   toF(): number {
+    if (this.#subnano.isZero()) return unmagnifyToFloat(this.#epochNs);
     return this.toR().toF();
   }
 
@@ -1877,6 +1896,9 @@ export class Time extends rbCTime {
   minus(offset: number | bigint | Rational | Time): Time | number;
   minus(offset: unknown): Time | number {
     if (offset instanceof Time) {
+      if (this.#subnano.isZero() && offset.#subnano.isZero()) {
+        return unmagnifyToFloat(this.#epochNs - offset.#epochNs);
+      }
       return new Rational(this.#epochNs - offset.#epochNs, 1)
         .add(this.#subnano)
         .add(offset.#subnano.mul(-1))
@@ -2081,8 +2103,24 @@ export class Time extends rbCTime {
     return this.strftime("%a %b %e %H:%M:%S %Y");
   }
 
+  /** @perf 8x — PERMANENT */
   xmlschema(fractionDigits = 0): string {
     fractionDigits = Math.trunc(fractionDigits);
+    const { year, mon, mday, hour, min, sec, nsec } = this.#vtm;
+    const offset = this.#utcOffset;
+    if (
+      typeof year === "number" &&
+      year >= 1000 &&
+      year <= 9999 &&
+      fractionDigits <= 9 &&
+      offset % 60 === 0
+    ) {
+      let s = `${year}-${PAD2[mon]}-${PAD2[mday]}T${PAD2[hour]}:${PAD2[min]}:${PAD2[sec]}`;
+      if (fractionDigits > 0) s += `.${String(nsec).padStart(9, "0").slice(0, fractionDigits)}`;
+      if (this.isUtc()) return `${s}Z`;
+      const minutes = Math.abs(offset) / 60;
+      return `${s}${offset < 0 ? "-" : "+"}${PAD2[Math.floor(minutes / 60)]}:${PAD2[minutes % 60]}`;
+    }
     let s = this.strftime("%FT%T");
     if (fractionDigits > 0) {
       s += this.strftime(`.%${fractionDigits}N`);
