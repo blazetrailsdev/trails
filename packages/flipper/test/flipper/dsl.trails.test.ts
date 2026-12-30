@@ -111,6 +111,8 @@ describe("AdapterBuilder", () => {
     });
     expect(builder.toAdapter().adapterStack()).toBe("strict -> memoizable -> memory");
     expect(builder.buildStore()).toBe(store);
+    builder.store({ call: () => store });
+    expect(builder.buildStore()).toBe(store);
     const handler = () => null;
     builder.use(Strict, null, handler);
     const { adapter } = builder.toAdapter().adapter!;

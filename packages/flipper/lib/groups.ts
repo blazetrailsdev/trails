@@ -1,4 +1,5 @@
 import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { DuplicateGroup } from "./errors.js";
 import { Registry } from "./registry.js";
 import { Group } from "./types/group.js";
@@ -10,14 +11,17 @@ interface GroupsHost {
 export const Groups = {
   register(this: GroupsHost, name: string, block?: ConstructorParameters<typeof Group>[1]): Group {
     try {
-      const group = new Group(name, block);
+      const group = new Group(isSymbol(name) ? symbolToS(name) : name, block);
       this.groupsRegistry.add(group.name, group);
       return group;
     } catch (e) {
       if (!(e instanceof Registry.DuplicateKey)) throw e;
-      throw new DuplicateGroup(`Group ${rbInspect(`:${name}`)} has already been registered`, {
-        cause: e,
-      });
+      throw new DuplicateGroup(
+        `Group ${rbInspect(stringToSym(name))} has already been registered`,
+        {
+          cause: e,
+        },
+      );
     }
   },
 

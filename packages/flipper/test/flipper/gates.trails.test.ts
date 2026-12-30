@@ -1,7 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { File } from "@blazetrails/ruby-compat/file";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
 import { captureOutput } from "../support/spec-helpers.js";
 
@@ -130,13 +130,8 @@ describe("Gates::Group", () => {
   });
 
   it("wraps a Symbol by its name", () => {
-    const wrap = vi.spyOn(Types.Group, "wrap").mockReturnValue(null);
-    try {
-      new Gates.Group().wrap(":admins");
-      expect(wrap).toHaveBeenCalledWith("admins");
-    } finally {
-      wrap.mockRestore();
-    }
+    const group = Flipper.register("admins");
+    expect(new Gates.Group().wrap(":admins")).toBe(group);
   });
 });
 

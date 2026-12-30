@@ -8,7 +8,6 @@ import {
   TopLevel,
 } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
-import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import type { Adapter, AdapterThing } from "./adapter.js";
 import { Strict } from "./adapters/strict.js";
 import { GateNotFound, ReservedKeyError } from "./errors.js";
@@ -89,11 +88,13 @@ export class Feature {
     this.instanceKey = options.instanceKey ?? null;
   }
 
-  async enable(thing: unknown = true): Promise<boolean> {
+  async enable(thing?: unknown): Promise<boolean> {
+    if (arguments.length === 0) thing = true;
     return await this.enableThing(thing, { validateExpression: true });
   }
 
-  async disable(thing: unknown = false): Promise<boolean> {
+  async disable(thing?: unknown): Promise<boolean> {
+    if (arguments.length === 0) thing = false;
     this.ensureNotReservedBang();
     return await this.instrument("disable", {}, async (payload) => {
       const gate = this.gateFor(thing);
@@ -264,8 +265,9 @@ export class Feature {
   declare groups: Feature["enabledGroups"];
 
   async disabledGroups(): Promise<Set<Group>> {
+    const groups = this.groupResolver.groups();
     const enabledGroups = await this.enabledGroups();
-    return new Set([...this.groupResolver.groups()].filter((group) => !enabledGroups.has(group)));
+    return new Set([...groups].filter((group) => !enabledGroups.has(group)));
   }
 
   async expression(): Promise<Expression | Constant | null> {
@@ -332,7 +334,7 @@ export class Feature {
       `name=${rbInspect(`:${this.name}`)}`,
       `adapter=${rbInspect(`:${this.adapter.name}`)}`,
     ];
-    return `#<${rbModName(this.constructor)}:${rbObjId(this)} ${attributes.join(", ")}>`;
+    return `#<${rbModName(this.constructor) ?? ""}:${rbObjId(this)} ${attributes.join(", ")}>`;
   }
 
   get gates(): readonly Gate[] {
@@ -356,9 +358,7 @@ export class Feature {
   /** @internal */
   private wrapFor(gate: Gate, thing: unknown): AdapterThing {
     return (
-      gate.name === "group"
-        ? Group.wrap(isSymbol(thing) ? symbolToS(thing) : thing, this.groupResolver)
-        : gate.wrap(thing)
+      gate.name === "group" ? Group.wrap(thing, this.groupResolver) : gate.wrap(thing)
     ) as AdapterThing;
   }
 

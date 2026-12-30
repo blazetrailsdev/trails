@@ -14,6 +14,10 @@ if (await Flipper.isEnabled("search", currentUser)) {
 await Flipper.enableActor("search", currentUser);
 ```
 
+`enable` and `disable` take a boolean, an actor, a group (`":admins"`), a percentage or
+an expression. A plain object there is an expression, so pass a plain-object actor
+(`{ flipperId: "User;1" }`) to `enableActor` or `disableActor`.
+
 A promise is truthy, so a check without `await` reads as "on". TypeScript rejects
 `if (Flipper.isEnabled("search"))`, but it accepts
 `if (!Flipper.isEnabled("search"))`, whose body then never runs. Turn on the

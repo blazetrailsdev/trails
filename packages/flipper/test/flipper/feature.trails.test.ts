@@ -109,8 +109,52 @@ describe("Feature", () => {
       await expect(reserved[write]()).rejects.toThrow(Flipper.ReservedKeyError);
     }
     await expect(build().enable("nope")).rejects.toThrow(new Flipper.GateNotFound("nope"));
+    const anonymous = new (class extends Flipper.Feature {})("search", buildMemoryAdapter());
+    expect(anonymous.inspect()).toMatch(/^#<:\d+ name=:search, /);
     expect(build().gate("constructor")).toBeNull();
     expect(build().inspect()).toMatch(/^#<Flipper::Feature:\d+ name=:search, adapter=:memory>$/);
+  });
+
+  it("raises for an explicit undefined or null, and does not take it as every actor", async () => {
+    const feature = build();
+    const dsl = Flipper.new(feature.adapter);
+    for (const missing of [undefined, null]) {
+      const error = new Flipper.GateNotFound(null);
+      await expect(feature.enable(missing)).rejects.toThrow(error);
+      await expect(dsl.enable("search", missing)).rejects.toThrow(error);
+      expect(await feature.isOff()).toBe(true);
+      await feature.enable();
+      await expect(feature.disable(missing)).rejects.toThrow(error);
+      await expect(dsl.disable("search", missing)).rejects.toThrow(error);
+      expect(await feature.isOn()).toBe(true);
+      await feature.disable();
+    }
+  });
+
+  it("reads a group's Symbol and its name as one group", async () => {
+    const group = Flipper.register(":admins", () => true);
+    expect(group.name).toBe("admins");
+    expect(() => Flipper.register("admins")).toThrow("Group :admins has already been registered");
+    const feature = build();
+    for (const enable of [
+      () => feature.enable(":admins"),
+      () => feature.enableGroup(":admins"),
+      () => feature.enableGroup("admins"),
+    ]) {
+      await enable();
+      expect(await feature.groupsValue()).toEqual(new Set(["admins"]));
+      expect(await feature.isEnabled(user)).toBe(true);
+      await feature.disableGroup(":admins");
+      expect(await feature.groupsValue()).toEqual(new Set());
+    }
+  });
+
+  it("takes a plain object as an expression in enable, and as an actor in enableActor", async () => {
+    const feature = build();
+    const actor = { flipperId: "User;1" };
+    await expect(feature.enable(actor)).rejects.toThrow(Flipper.Expression.UnknownFunction);
+    await feature.enableActor(actor);
+    expect(await feature.isEnabled(actor)).toBe(true);
   });
 
   it("creates a feature with add, and not with enable, in strict mode", async () => {

@@ -1,5 +1,5 @@
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { AdapterBuilder, type WrapperClass } from "./adapter-builder.js";
+import { AdapterBuilder, type AdapterCallable, type WrapperClass } from "./adapter-builder.js";
 import type { Adapter } from "./adapter.js";
 import { Memory } from "./adapters/memory.js";
 import type { DSL } from "./dsl.js";
@@ -16,8 +16,8 @@ export class Configuration {
   }
 
   adapter(): Adapter;
-  adapter(block: () => Adapter): () => Adapter;
-  adapter(block?: () => Adapter): Adapter | (() => Adapter) {
+  adapter(block: () => Adapter): AdapterCallable;
+  adapter(block?: () => Adapter): Adapter | AdapterCallable {
     if (block) {
       const result = this._builder.store(block);
       this.changedBang();

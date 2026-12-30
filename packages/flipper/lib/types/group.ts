@@ -1,6 +1,7 @@
 import { rbIseqMinMaxArity, rbIseqParameters } from "@blazetrails/ruby-compat/method";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { isSymbol, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Type } from "../type.js";
 
 export interface GroupResolver {
@@ -17,7 +18,9 @@ export class Group extends Type<string> {
     resolver: GroupResolver = TopLevel.Flipper!,
   ): T {
     if (groupOrName instanceof this) return groupOrName;
-    return resolver.group(groupOrName as string) as T;
+    return resolver.group(
+      isSymbol(groupOrName) ? symbolToS(groupOrName) : (groupOrName as string),
+    ) as T;
   }
 
   readonly name: string;

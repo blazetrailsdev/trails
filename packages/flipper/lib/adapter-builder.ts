@@ -8,11 +8,13 @@ export type WrapperClass<A extends unknown[] = never[]> = new (
   ...args: A
 ) => Adapter;
 
+export type AdapterCallable = (() => Adapter) | { call(): Adapter };
+
 export class AdapterBuilder {
   /** @internal */
   private _stack: ((adapter: Adapter) => Adapter)[];
   /** @internal */
-  private _store!: () => Adapter;
+  private _store!: AdapterCallable;
 
   constructor(block?: (this: AdapterBuilder, builder: AdapterBuilder) => unknown) {
     this._stack = [];
@@ -35,11 +37,11 @@ export class AdapterBuilder {
     return this._stack;
   }
 
-  store(adapter: () => Adapter): () => Adapter;
-  store<A extends unknown[]>(adapter: AdapterClass<A>, ...args: A): () => Adapter;
-  store(adapter: (() => Adapter) | AdapterClass, ...args: unknown[]): () => Adapter {
+  store(adapter: AdapterCallable): AdapterCallable;
+  store<A extends unknown[]>(adapter: AdapterClass<A>, ...args: A): AdapterCallable;
+  store(adapter: AdapterCallable | AdapterClass, ...args: unknown[]): AdapterCallable {
     return (this._store = rbObjRespondTo(adapter, "call")
-      ? (adapter as () => Adapter)
+      ? (adapter as AdapterCallable)
       : () => new (adapter as AdapterClass<unknown[]>)(...args));
   }
 
@@ -48,7 +50,7 @@ export class AdapterBuilder {
   }
 
   buildStore(): Adapter {
-    return this._store();
+    return (this._store as { call(): Adapter }).call();
   }
 
   wrap(adapter: Adapter): Adapter {
