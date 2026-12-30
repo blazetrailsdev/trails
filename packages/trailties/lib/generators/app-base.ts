@@ -34,7 +34,6 @@ export type AppBaseOptions = GeneratorOptions & {
   database?: DatabaseName;
   template?: string;
   api?: boolean;
-  dummyPath?: string;
   update?: boolean;
   devcontainer?: boolean;
   dev?: boolean;
@@ -598,11 +597,7 @@ ${requireStatements.join("\n")}`;
    * @noRailsEquivalent PERMANENT
    */
   protected usingViteAssets(): boolean {
-    return (
-      !this.skipAssetPipeline() &&
-      !this.javascriptPackageEntry() &&
-      this.options.dummyPath === undefined
-    );
+    return !this.skipAssetPipeline() && !this.javascriptPackageEntry();
   }
 
   /** @internal */

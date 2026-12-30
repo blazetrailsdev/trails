@@ -83,6 +83,49 @@ describe("PluginGeneratorTest", () => {
     expect(names).toContain("@blazetrails/vite-plugin-trails");
   });
 
+  it("depends on every framework the dummy application loads", () => {
+    const generator = t.generator([destinationRoot], { mountable: true }) as PluginGenerator;
+    expect(generator["trailsPackages"]()).toContain("@blazetrails/trails");
+  });
+
+  it("the dummy application serves its stylesheet through the plugin's vite", async () => {
+    for (const flag of ["--mountable", "--full"]) {
+      const app = File.join(tmpRoot, `assets${flag}`);
+      await t.runGenerator([app, flag]);
+      const { dependencies, devDependencies } = JSON.parse(
+        await File.readAsync(File.join(app, "package.json")),
+      );
+      expect(dependencies).toHaveProperty("@blazetrails/vite-trails");
+      expect(devDependencies).toHaveProperty("vite-plugin-ruby");
+      const { all } = JSON.parse(
+        await File.readAsync(File.join(app, "test/dummy/config/vite.json")),
+      );
+      expect(all.packageManager).toBe("pnpm");
+      expect(File.isExist(File.join(app, "test/dummy/pnpm-workspace.yaml"))).toBe(false);
+      expect(await File.readAsync(File.join(app, "test/dummy/vite.config.ts"))).toContain(
+        "RubyPlugin()",
+      );
+      expect(await File.readAsync(File.join(app, ".gitignore"))).toContain(
+        "/test/dummy/public/vite*",
+      );
+    }
+  });
+
+  it("--skip-asset-pipeline leaves vite out of the plugin and its dummy application", async () => {
+    await t.runGenerator([destinationRoot, "--mountable", "--skip-asset-pipeline"]);
+    await t.assertFile("package.json", (content: string) => {
+      expect(content).not.toMatch(/"(@blazetrails\/)?vite(-|")/);
+    });
+    t.assertNoFile("test/dummy/config/vite.json");
+    t.assertNoFile("test/dummy/bin/vite");
+    await t.assertFile("test/dummy/vite.config.ts", (content: string) => {
+      expect(content).not.toContain("RubyPlugin");
+    });
+    await t.assertFile(".gitignore", (content: string) => {
+      expect(content).not.toContain("public/vite*");
+    });
+  });
+
   it("dev option depends on the gemspec packages through the checkout", async () => {
     const generator = t.generator([destinationRoot], { dev: true }) as PluginGenerator;
     const installCommands: string[] = [];
