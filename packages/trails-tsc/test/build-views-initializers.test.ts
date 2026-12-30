@@ -184,6 +184,7 @@ describe("buildViews initializers", () => {
     );
     write("package.json", '{ "type": "module" }');
     write("app/models/blog/two-factor-user.ts", "export class TwoFactorUser { handle = 'ada'; }\n");
+    write("engine/app/models/blog/two-factor-user.ts", "export class TwoFactorUser {}\n");
     const uses = `const user = await this.currentTwoFactorUser();
       const handle: string | undefined = user?.handle;
       const signedIn: boolean = await this.isTwoFactorUserSignedIn();
@@ -211,6 +212,7 @@ describe("buildViews initializers", () => {
     const files = {
       [path.join(cwd, "app/models/blog/two-factor-user.ts")]: "Blog::TwoFactorUser",
       [path.join(cwd, "app/models/blog/two-factor-user")]: "Blog::TwoFactorUser",
+      [path.join(cwd, "engine/app/models/blog/two-factor-user.ts")]: "Blog::TwoFactorUser",
     };
     seats.Trails = {
       application: { ...app, autoloaders: { main: { allExpectedCpaths: async () => files } } },

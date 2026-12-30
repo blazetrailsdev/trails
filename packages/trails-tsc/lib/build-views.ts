@@ -2071,6 +2071,7 @@ async function deviseMappings(): Promise<DeviseMapping[]> {
   const files = new Map(
     Object.entries(await app.autoloaders.main.allExpectedCpaths())
       .filter(([file]) => /\.[jt]s$/u.test(file))
+      .reverse()
       .map(([file, cpath]) => [cpath, file]),
   );
   return Object.values(Devise.mappings).map(({ name, className }) => ({
