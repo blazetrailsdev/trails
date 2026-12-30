@@ -1205,10 +1205,11 @@ function inferTypeParameters(
 function scopeLine(info: ClassInfo, name: string, params: readonly string[]): RenderedLine {
   const memberName = renderDeclaredMemberName(name);
   const klass = `<__Class extends { prototype: ${AR_BASE} }>(${["this: __Class", ...params].join(", ")}): ${AR_IMPORT}.Relation<__Class["prototype"]>`;
-  const relation = `<__Record extends __Model, __Model extends ${info.name}>(${["this: { _take?: __Record | null; model: new (...args: any[]) => __Model }", ...params].join(", ")})`;
+  const model = `InstanceType<__Relation["model"]>`;
+  const relation = `<__Relation extends { _take?: ${info.name} | null; model: abstract new (...args: any[]) => ${info.name} }>(${["this: __Relation", ...params].join(", ")})`;
   return {
     ...line(`declare static ${memberName}: { ${klass}; ${klass} };`, name, true),
-    relationScope: `${memberName}${relation}: ${AR_IMPORT}.Relation<__Record, false, __Model>;`,
+    relationScope: `${memberName}${relation}: ${AR_IMPORT}.Relation<Extract<__Relation["_take"], ${model}>, false, ${model}>;`,
   };
 }
 

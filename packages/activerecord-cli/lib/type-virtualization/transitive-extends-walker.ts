@@ -4,12 +4,14 @@ import { tsApi } from "./ts-api.js";
 import {
   isActionMailerBaseFile,
   isActiveRecordBaseFile,
+  lastName,
   readSkipListWrites,
   SKIP_LIST,
+  unwrapped,
   WRITES_SKIP_LIST,
   writtenIn,
 } from "./walker.js";
-import type { Link, Linked } from "./module-links.js";
+import { holderOf, isImported, namespaceOf, type Link, type Linked } from "./module-links.js";
 import {
   INHERITED_DECLARATION,
   inheritedStateMachines,
@@ -71,23 +73,42 @@ function classSymbols(type: Type): Symbol[] {
 
 function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
   const { checker } = project;
+  const { SourceFile } = ts.SyntaxKind;
   const link = (name: ts.Identifier): Linked | undefined => {
-    const symbol =
-      name.parent.kind === ts.SyntaxKind.ShorthandPropertyAssignment
+    const holder = holderOf(name);
+    const from = holder && namespaceOf(name);
+    if (holder && !from) return undefined;
+    const loaded = from && ts.isStringLiteral(from) ? checker.getSymbolAtLocation(from) : undefined;
+    const module = loaded
+      ? checker.getTypeOfSymbol(loaded)
+      : holder && checker.getTypeAtLocation(holder);
+    const isModule = module?.getSymbol()?.declarations.some(({ kind }) => kind === SourceFile);
+    if (holder && !isModule) return undefined;
+    const symbol = module
+      ? checker.getPropertyOfType(module, name.text)
+      : name.parent.kind === ts.SyntaxKind.ShorthandPropertyAssignment
         ? checker.getShorthandAssignmentValueSymbol(name.parent)
         : checker.getSymbolAtLocation(name);
     const isAlias = symbol && (symbol.flags & SymbolFlags.Alias) !== 0;
     const target = isAlias ? checker.getAliasedSymbol(symbol) : symbol;
     for (const handle of target?.declarations ?? []) {
-      const { name: declared } = (handle.resolve(project) ?? {}) as Partial<ts.ClassDeclaration>;
-      const fileName = declared?.getSourceFile().fileName;
+      const node = handle.resolve(project);
+      const exported = node && ts.isExportAssignment(node) ? unwrapped(node.expression) : undefined;
+      if (exported && ts.isIdentifier(exported) && isImported(exported)) return link(exported);
+      const { name: declared } = (node ?? {}) as Partial<ts.ClassDeclaration>;
+      const fileName = node?.getSourceFile().fileName;
       const sourceFile = sources.find((sf) => sf.fileName === fileName);
-      if (sourceFile) return { sourceFile, name: declared!.text };
+      const local = exported ? (lastName(exported) ?? "default") : declared?.text;
+      if (sourceFile && local !== undefined) return { sourceFile, name: local };
     }
     return undefined;
   };
+  const declares = (source: ts.Expression, name: string): boolean => {
+    const type = checker.getTypeAtLocation(source);
+    return type !== undefined && checker.getPropertyOfType(type, name) !== undefined;
+  };
   const read = (sf: ts.SourceFile) => ({ fileName: sf.fileName, text: sf.text, sourceFile: sf });
-  return Object.assign(link, { sources: sources.map(read) });
+  return Object.assign(link, { sources: sources.map(read), declares });
 }
 
 export function collectBaseDescendants(configPath: string): WalkerResult {

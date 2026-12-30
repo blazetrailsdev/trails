@@ -30,10 +30,10 @@ export interface Topic {
 
 declare module "@blazetrails/activerecord" {
   interface RelationScopes<T extends import("@blazetrails/activerecord").Base> {
-    withKwargs<__Record extends __Model, __Model extends Topic>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }, approved?: boolean): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    limited<__Record extends __Model, __Model extends Topic>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }, limit: number, offset?: number): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    named<__Record extends __Model, __Model extends Topic>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }, name?: string): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    typedRest<__Record extends __Model, __Model extends Topic>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }, ...ids: number[]): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
-    untypedRest<__Record extends __Model, __Model extends Topic>(this: { _take?: __Record | null; model: new (...args: any[]) => __Model }, ...args: unknown[]): import("@blazetrails/activerecord").Relation<__Record, false, __Model>;
+    withKwargs<__Relation extends { _take?: Topic | null; model: abstract new (...args: any[]) => Topic }>(this: __Relation, approved?: boolean): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    limited<__Relation extends { _take?: Topic | null; model: abstract new (...args: any[]) => Topic }>(this: __Relation, limit: number, offset?: number): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    named<__Relation extends { _take?: Topic | null; model: abstract new (...args: any[]) => Topic }>(this: __Relation, name?: string): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    typedRest<__Relation extends { _take?: Topic | null; model: abstract new (...args: any[]) => Topic }>(this: __Relation, ...ids: number[]): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
+    untypedRest<__Relation extends { _take?: Topic | null; model: abstract new (...args: any[]) => Topic }>(this: __Relation, ...args: unknown[]): import("@blazetrails/activerecord").Relation<Extract<__Relation["_take"], InstanceType<__Relation["model"]>>, false, InstanceType<__Relation["model"]>>;
   }
 }

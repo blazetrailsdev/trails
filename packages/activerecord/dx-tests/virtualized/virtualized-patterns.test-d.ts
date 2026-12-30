@@ -499,6 +499,20 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(Firm.all().suspended()).toEqualTypeOf<Relation<Firm>>();
   });
 
+  it("a scope on one of several relations answers the relation of their union", async () => {
+    const relations = [Firm.all(), SpecialCo.all()].map((rel) => {
+      void rel.suspended();
+      return rel.newest();
+    });
+    expectTypeOf(await relations[0]!.firstBang()).toEqualTypeOf<Firm | SpecialCo>();
+    const proxy = null as unknown as CollectionProxy<Firm> | CollectionProxy<SpecialCo>;
+    expectTypeOf(await proxy.newest().firstBang()).toEqualTypeOf<Firm | SpecialCo>();
+    const association = null as unknown as AssociationProxy<Firm> | AssociationProxy<SpecialCo>;
+    expectTypeOf(await association.newest().firstBang()).toEqualTypeOf<Firm | SpecialCo>();
+    // @ts-expect-error Label has no such scope
+    void [Firm.all(), Label.all()].map((rel) => rel.newest());
+  });
+
   it("an abstract model and its subclass compile", () => {
     expectTypeOf(new Company().constructor).toEqualTypeOf<typeof Company>();
     expectTypeOf(Company.ordered()).toEqualTypeOf<Relation<Company>>();
