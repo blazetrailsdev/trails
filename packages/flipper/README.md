@@ -45,9 +45,10 @@ describe("MyAdapter", () => {
 });
 ```
 
-"can import and export" fails for an adapter that does not define its own `import`:
-the default one needs `Synchronizer`, which is not ported yet. `Memory` defines its
-own.
+Two examples fail for an adapter that does not define its own `import`: "can import
+and export", and "imports a source with an older sync version from the same scope"
+in `anAdapterThatStoresItsSyncVersion`. The default `import` needs `Synchronizer`,
+which is not ported yet. `Memory` defines its own.
 
 The function you pass runs before each test and must return an adapter with no
 features in it. Call `anAdapterThatStoresItsSyncVersion` only if your adapter keeps
