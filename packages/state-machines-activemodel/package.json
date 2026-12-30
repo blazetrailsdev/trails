@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/state-machines-activemodel",
-  "version": "0.1.0-alpha0.20",
+  "version": "0.1.0-alpha0.21",
   "description": "State machines for Active Model classes, mirroring the state_machines-activemodel gem",
   "license": "MIT",
   "repository": {

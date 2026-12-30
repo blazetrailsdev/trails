@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/omniauth-auth0",
-  "version": "0.1.0-alpha0.20",
+  "version": "0.1.0-alpha0.21",
   "description": "Auth0 sign-in strategy for OmniAuth, mirroring Ruby's omniauth-auth0",
   "license": "MIT",
   "repository": {
