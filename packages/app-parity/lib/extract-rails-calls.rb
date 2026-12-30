@@ -21,24 +21,51 @@ module Literals
   def list_of(node) = (node.is_a?(Prism::ArrayNode) ? node.elements : [node]).filter_map { |value| text_of(value) }
 end
 
-class AcronymVisitor < Prism::Visitor
+class InflectionVisitor < Prism::Visitor
   include Literals
 
-  def acronyms = @acronyms.values
+  FILE = "config/initializers/inflections.rb"
+  attr_reader :rules
+
+  def self.read(source) = new.tap { |visitor| Prism.parse(source).value.accept(visitor) if source }
+
+  def acronyms = @acronyms.values.grep(/\A\w+\z/).sort_by { |acronym| -acronym.length }
 
   def initialize
     super
     @acronyms = {}
+    @rules = []
   end
 
   def visit_call_node(node)
-    args = (node.arguments&.arguments || []).map { |arg| text_of(arg) }
+    given = (node.arguments&.arguments || []).flat_map { |arg| arg.is_a?(Prism::SplatNode) ? words_of(arg.expression) : [arg] }
+    args = given.map { |arg| literal_of(arg) }
     case node.name
     when :inflections then return unless [[], ["en"]].include?(args)
     when :acronym then args.first&.then { |word| @acronyms[word.downcase] = word }
-    when :clear then @acronyms.clear if (args & ["all", "acronyms"]).any? || args.empty?
+    when :irregular then @rules << [node.name, *args] if args.size == 2 && args.all?(/./)
+    when :plural, :singular
+      rule = regexp_of(given.first) || args.first
+      @rules << [node.name, rule, args.last] if args.size == 2 && rule && args.last
+    when :uncountable
+      @rules << [node.name, *given.flat_map { |arg| words_of(arg) }.filter_map { |arg| literal_of(arg) }]
+    when :clear
+      scope = given.empty? ? "all" : (args.first if given.first.is_a?(Prism::SymbolNode))
+      @acronyms.clear if %w[all acronyms].include?(scope)
+      @rules << [node.name, scope] if scope
     end
     super
+  end
+
+  private
+
+  def words_of(node) = node.is_a?(Prism::ArrayNode) ? node.elements : [node]
+  def literal_of(node) = (node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode))
+
+  def regexp_of(node)
+    return unless node.is_a?(Prism::RegularExpressionNode)
+
+    { "$regexp" => [node.unescaped, { i: node.ignore_case?, m: node.multi_line?, x: node.extended? }.select { |_, on| on }.keys.join] }
   end
 end
 
@@ -47,7 +74,6 @@ class RouteVisitor < Prism::Visitor
 
   ACTIONS = %w[index create new edit show update destroy].freeze
   CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/
-  attr_reader :acronyms
 
   def names = @names.reject(&:empty?)
 
@@ -57,7 +83,7 @@ class RouteVisitor < Prism::Visitor
     @concerns = {}
     @scope = { depth: 0 }
     @sources = sources
-    @acronyms = read_acronyms
+    @acronyms = InflectionVisitor.read(sources[InflectionVisitor::FILE]).acronyms
     draw("config/routes.rb")
   end
 
@@ -122,12 +148,6 @@ class RouteVisitor < Prism::Visitor
     word = app.delete_prefix("::").gsub("::", "/")
     word = word.gsub(/(?:(?<=([A-Za-z\d]))|\b)(#{@acronyms.join("|")})(?=\b|[^a-z])/) { "#{$1 && "_"}#{$2.downcase}" } if @acronyms.any?
     word.gsub(/(?<=[A-Z])(?=[A-Z][a-z])|(?<=[a-z\d])(?=[A-Z])/, "_").tr("/", "_").downcase
-  end
-
-  def read_acronyms
-    visitor = AcronymVisitor.new
-    @sources["config/initializers/inflections.rb"]&.then { |source| Prism.parse(source).value.accept(visitor) }
-    visitor.acronyms.grep(/\A\w+\z/).sort_by { |acronym| -acronym.length }
   end
 
   def actions_of(options) = options.slice("only", "except").then { |actions| actions.empty? ? @scope[:actions] : actions }
@@ -461,7 +481,8 @@ def ruby_of(template)
 end
 
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
-  next [file, RouteVisitor.new(JSON.parse(source)).then { |drawn| { routes: drawn.names, acronyms: drawn.acronyms } }] if ARGV.first == "routes"
+  next [file, RouteVisitor.new(JSON.parse(source)).names] if ARGV.first == "routes"
+  next [file, InflectionVisitor.read(source).then { |read| { acronyms: read.acronyms, rules: read.rules } }] if ARGV.first == "inflections"
   visitor = CallVisitor.new
   root = Prism.parse(file.end_with?(".erb") ? ruby_of(source) : source).value
   root.accept(visitor)

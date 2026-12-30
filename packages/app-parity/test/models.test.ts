@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { extractRuby, type RubyMacro } from "../lib/app-compare.js";
+import { extractRuby, readInflections, type RubyMacro } from "../lib/app-compare.js";
 import { snakeToCamel } from "../lib/conventions.js";
 import { resolveLevels } from "../lib/levels.js";
 import {
@@ -390,7 +390,13 @@ describe("the model macros of a port", () => {
     const all = "id title label a b c d e f";
     const columnsOf = modelColumns(
       { "db/schema.rb": { methods, tests: [], owners, schema } },
-      { singularize: (word) => word.replace(/s$/, ""), pluralize: (word) => `${word}s` },
+      {
+        acronyms: [],
+        inflector: {
+          singularize: (word) => word.replace(/s$/, ""),
+          pluralize: (word) => `${word}s`,
+        },
+      },
     );
     const found = Object.keys(owners).map((name) => [...columnsOf(name)].join(" "));
     expect(found.join()).toBe(
@@ -605,7 +611,8 @@ describe("the model macros of a port", () => {
 
   it.runIf(hasRuby && existsSync(WRITEBOOK))("finds writebook's unported macros", async () => {
     const rubyFiles = await extractRuby({ rubyRoot: WRITEBOOK, levels: resolveLevels() });
-    const results = await compareModels({ tsRoot: PORT }, rubyFiles);
+    const inflections = await readInflections({ rubyRoot: WRITEBOOK });
+    const results = await compareModels({ tsRoot: PORT }, rubyFiles, inflections);
     const open = results.flatMap((r) => r.items).filter((i) => i.status !== "matched");
     expect(open.map((i) => i.name)).toEqual([]);
     expect(results.flatMap((r) => r.extra)).toEqual([]);

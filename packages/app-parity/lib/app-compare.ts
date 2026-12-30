@@ -8,6 +8,7 @@ import type { DatabaseRow, Databases } from "./databases.js";
 import { compareGems, gemItems, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { scoreLocalGems } from "./gem-compare.js";
+import { appInflector, type InflectionCall } from "./inflections.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
 import { LEVELS, SURFACE_LEVELS, configuredGlobs, globOf } from "./levels.js";
 import { isSpec, isSurfaceDisabled, levelOf, roleOf } from "./levels.js";
@@ -16,7 +17,7 @@ import type { App } from "./load-config.js";
 import { compareModels } from "./models.js";
 import { ParityError } from "./parity-error.js";
 import { readReadiness, readinessLines } from "./readiness.js";
-import type { CallFile, Names, RailsManifest, Readiness } from "./readiness.js";
+import type { CallFile, Inflections, Names, RailsManifest, Readiness } from "./readiness.js";
 import {
   buildReport,
   drilldown,
@@ -456,6 +457,35 @@ export async function openCache(app: App): Promise<ExtractCache> {
   return ExtractCache.open(app, versions);
 }
 
+function extractCalls<T>(
+  side: "calls" | "inflections" | "routes",
+  byFile: Record<string, string>,
+  cache: ExtractCache,
+): Promise<Record<string, T>> {
+  const script = File.join(import.meta.dirname, "extract-rails-calls.rb");
+  return cache.fetch(side, byFile, async (missed) =>
+    JSON.parse(await runRuby("ruby", "load ARGV.shift", [script, side], JSON.stringify(missed))),
+  );
+}
+
+const INFLECTIONS = "config/initializers/inflections.rb";
+
+export async function readInflections(
+  { rubyRoot }: Pick<App, "rubyRoot">,
+  cache: ExtractCache = new ExtractCache(),
+): Promise<Inflections> {
+  const source = await readIfExists(File.join(rubyRoot, INFLECTIONS));
+  type Read = { acronyms: string[]; rules: InflectionCall[] };
+  const byFile: Record<string, string> = source === null ? {} : { [INFLECTIONS]: source };
+  const read = await extractCalls<Read>("inflections", byFile, cache);
+  const { acronyms, rules } = read[INFLECTIONS] ?? { acronyms: [], rules: [] };
+  const inflector = await loadActiveSupport().then(
+    (activeSupport) => appInflector(activeSupport, rules),
+    () => UNINFLECTED,
+  );
+  return { acronyms, inflector };
+}
+
 export async function readCalls(
   { rubyRoot }: App,
   cache: ExtractCache,
@@ -468,22 +498,18 @@ export async function readCalls(
       if (table !== undefined) (columns[table] ??= new Set(["id"])).add(column);
     }
   }
-  const inflector = await loadActiveSupport().catch(() => UNINFLECTED);
   const glob = "{app/**/*.{rb,erb,jbuilder,builder,ruby},{lib,test,config}/**/*.rb}";
   const files = (await Dir.globAsync(glob, 0, { base: rubyRoot })).sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
-  const script = File.join(import.meta.dirname, "extract-rails-calls.rb");
-  const read = <T>(side: string, byFile: Record<string, string>): Promise<Record<string, T>> =>
-    cache.fetch(side, byFile, async (missed) =>
-      JSON.parse(await runRuby("ruby", "load ARGV.shift", [script, side], JSON.stringify(missed))),
-    );
   const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
-  const drawn = Object.entries(byFile).filter(([file]) =>
-    /^config\/(routes(\.rb|\/)|initializers\/inflections\.rb$)/.test(file),
+  const drawn = Object.entries(byFile).filter(
+    ([file]) => file === INFLECTIONS || /^config\/routes(\.rb|\/)/.test(file),
   );
   const all = JSON.stringify(Object.fromEntries(drawn));
-  const { all: drawnNames } = await read<Pick<Names, "routes" | "acronyms">>("routes", { all });
-  return [await read<CallFile>("calls", byFile), { columns, ...drawnNames, inflector }];
+  const { all: routes } = await extractCalls<string[]>("routes", { all }, cache);
+  const inflections = await readInflections({ rubyRoot }, cache);
+  const calls = await extractCalls<CallFile>("calls", byFile, cache);
+  return [calls, { columns, routes, ...inflections }];
 }
 
 export async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
@@ -614,7 +640,10 @@ export async function main(app: App, args: string[]): Promise<number> {
     if (surfaces.includes("api") && (only === undefined || only === "routes")) {
       results.push(...(await compareRoutes(app, rubyFiles)));
     }
-    if (surfaces.includes("models")) results.push(...(await compareModels(app, rubyFiles, cache)));
+    if (surfaces.includes("models")) {
+      const inflections = await readInflections(app, cache);
+      results.push(...(await compareModels(app, rubyFiles, inflections, cache)));
+    }
     if (surfaces.includes("schema")) results.push(...(await compareSchema(app, rubyFiles, cache)));
     if (isReadinessRun) {
       readiness = readReadiness(levels, rails!, ...(await readCalls(app, cache, rubyFiles)));
