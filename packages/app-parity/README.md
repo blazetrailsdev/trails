@@ -451,7 +451,8 @@ helpers that a gem's macro adds are not. Nor is the helper of an engine mounted 
 Plural names need `@blazetrails/activesupport` in the port. The names of tables, associations
 and mounted apps follow the acronyms of `config/initializers/inflections.rb`, and those of
 tables, associations and route helpers its `plural`, `singular`, `irregular` and `uncountable`
-rules. A rule that is not written with literals is not read. An
+rules. A rule that is not written with literals, or whose RegExp has no JavaScript form
+(`/(?i)gizmo$/`), is not read. An
 excluded file or level is not read.
 
 The package ships the manifest, built at its release for the Rails version that release

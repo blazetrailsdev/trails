@@ -8,6 +8,7 @@ import { pluralize } from "@blazetrails/activesupport";
 import { env, setEnv } from "@blazetrails/ruby-compat";
 import { compareApp, extractRuby, main, type FileResult } from "../lib/app-compare.js";
 import { ExtractCache, cacheFile } from "../lib/extract-cache.js";
+import { appInflector } from "../lib/inflections.js";
 import { resolveLevels } from "../lib/levels.js";
 import type { FloorsConfig, LevelsConfig, ResolvedLevels } from "../lib/levels.js";
 import { UNINFLECTED, compareSchema } from "../lib/schema.js";
@@ -21,6 +22,7 @@ import {
 import { plan, portOrder, readPlan } from "../lib/plan.js";
 import { Resolver, type LevelUses, type RailsManifest } from "../lib/readiness.js";
 import { buildReport, type LevelReport, type Report } from "../lib/report.js";
+import { loadActiveSupport } from "../lib/sibling.js";
 import { raiseFloors } from "../lib/write-floors.js";
 
 const PACKAGE = path.join(import.meta.dirname, "..");
@@ -1719,6 +1721,10 @@ end`,
   inflect.singular(/\\A(o)xen_eye\\z/i, '\\1x_eye')
   inflect.plural "police", "police_force"
   inflect.irregular name, "names"
+  inflect.irregular GARDEN, "plots"
+  inflect.plural(/garden$/, PLOTS)
+  inflect.uncountable GARDEN
+  %i[plurals humans].each { |scope| inflect.clear scope }
 end
 ActiveSupport::Inflector.inflections(:fr) { |inflect| inflect.uncountable "garden" }`,
       "rails/config/routes.rb":
@@ -1751,6 +1757,18 @@ end`,
     expect(named(models, "undefined")).toEqual(["Admin::Pollen.nope: 1"]);
     expect(named(controllers, "undefined")).toEqual(["CactiController.cactuses_path: 1"]);
     expect([pluralize("cactus"), pluralize("moss")]).toEqual(["cactus", "mosses"]);
+  });
+
+  it("reads the backreferences of an inflection as Ruby does", async () => {
+    const activeSupport = await loadActiveSupport();
+    const pluralOf = (word: string, source: string, replacement: string) =>
+      appInflector(activeSupport, [["plural", { $regexp: [source, "i"] }, replacement]]).pluralize(
+        word,
+      );
+    expect(pluralOf("ox", "^(ox)$", "\\1\\2en")).toBe("oxen");
+    expect(pluralOf("abcdefghijkl", "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)", "\\12")).toBe("a2");
+    expect(pluralOf("ox", "x$", "\\&\\0$1\\\\")).toBe("oxx$1\\");
+    expect(pluralOf("ox", "(?<end>x)$", "\\k<end>en")).toBe("oxen");
   });
 
   it("names a model's own table with the app's inflections in the models level", async () => {

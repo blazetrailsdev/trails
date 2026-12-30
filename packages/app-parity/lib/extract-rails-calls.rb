@@ -38,8 +38,8 @@ class InflectionVisitor < Prism::Visitor
   end
 
   def visit_call_node(node)
-    given = node.arguments&.arguments || []
-    args = given.map { |arg| text_of(arg) }
+    given = (node.arguments&.arguments || []).flat_map { |arg| arg.is_a?(Prism::SplatNode) ? words_of(arg.expression) : [arg] }
+    args = given.map { |arg| literal_of(arg) }
     case node.name
     when :inflections then return unless [[], ["en"]].include?(args)
     when :acronym then args.first&.then { |word| @acronyms[word.downcase] = word }
@@ -48,15 +48,19 @@ class InflectionVisitor < Prism::Visitor
       rule = regexp_of(given.first) || args.first
       @rules << [node.name, rule, args.last] if args.size == 2 && rule && args.last
     when :uncountable
-      @rules << [node.name, *given.flat_map { |arg| list_of(arg.is_a?(Prism::SplatNode) ? arg.expression : arg) }]
+      @rules << [node.name, *given.flat_map { |arg| words_of(arg) }.filter_map { |arg| literal_of(arg) }]
     when :clear
       @acronyms.clear if (args & ["all", "acronyms"]).any? || args.empty?
-      @rules << [node.name, args.first || "all"]
+      scope = given.empty? ? "all" : args.first
+      @rules << [node.name, scope] if scope
     end
     super
   end
 
   private
+
+  def words_of(node) = node.is_a?(Prism::ArrayNode) ? node.elements : [node]
+  def literal_of(node) = (node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode))
 
   def regexp_of(node)
     return unless node.is_a?(Prism::RegularExpressionNode)

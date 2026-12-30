@@ -18,12 +18,19 @@ function ruleOf(rule: RubyRule): RegExp | null {
   return source === undefined ? null : new RegExp(source, flags);
 }
 
-function replacementOf(replacement: string): string {
-  return replacement.replace(/\$|\\([\d\\])/g, (match, escaped?: string) => {
-    if (match === "$") return "$$";
-    if (escaped === "\\") return "\\";
-    return escaped === "0" ? "$&" : `$${escaped}`;
-  });
+function replacementOf(replacement: string, rule: RegExp): string {
+  const groups = new RegExp(`${rule.source}|`, rule.flags).exec("")!.length - 1;
+  return replacement.replace(
+    /\$|\\(?:k<(\w+)>|([\d\\&`']))/g,
+    (match, name?: string, escaped = "") => {
+      if (match === "$") return "$$";
+      if (name !== undefined) return `$<${name}>`;
+      if (escaped === "\\") return "\\";
+      if (/[&`']/.test(escaped)) return `$${escaped}`;
+      if (escaped === "0") return "$&";
+      return Number(escaped) > groups ? "" : `$0${escaped}`;
+    },
+  );
 }
 
 export function appInflector(
@@ -40,7 +47,7 @@ export function appInflector(
       const [rule, replacement] = args as [RubyRule, string];
       if (typeof rule === "string") inflect.uncountables.delete(rule);
       const written = ruleOf(rule);
-      if (written !== null) inflect[macro](written, replacementOf(replacement));
+      if (written !== null) inflect[macro](written, replacementOf(replacement, written));
     }
   }
   const { plurals, singulars, uncountables } = inflect;
