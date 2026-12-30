@@ -72,7 +72,7 @@ export function rstructGet(st: StructInstance, k: number): unknown {
  */
 export function rbStructInitialize(self: StructInstance, values: unknown[]): void {
   const klass = self.constructor as { keywordInit?(): boolean | null };
-  const members = (self as unknown as { [MEMBERS]: readonly string[] })[MEMBERS];
+  const members = (self as StructInstance & { [MEMBERS]: readonly string[] })[MEMBERS];
   const n = members.length;
   const argc = values.length;
   const ptr: unknown[] = new Array(n).fill(null);
