@@ -206,6 +206,19 @@ ci_app() {
     echo "export const  unformatted = 1" > lib/unformatted.ts
     if bin/eslint lib/unformatted.ts; then echo "bin/eslint passed an unformatted file" >&2; exit 1; fi
     rm lib/unformatted.ts
+    echo 'console.log(undefinedName as any);' > lib/offense.ts
+    if bin/eslint lib/offense.ts; then echo "bin/eslint passed an offense" >&2; exit 1; fi
+    bin/eslint --fix --fail-level=E --quiet lib/offense.ts
+    echo 'export const = ;' > lib/offense.ts
+    if bin/eslint --fix --fail-level=E --quiet lib/offense.ts; then echo "bin/eslint passed a file that does not parse" >&2; exit 1; fi
+    rm lib/offense.ts
+    for flags in --skip-test "--api --skip-test" --devcontainer "--devcontainer --database=postgresql" "--devcontainer --database=mysql"; do
+      name="formatted$(tr -d ' =' <<<"$flags")"
+      rm -rf "${WORK:?}/$name"
+      # shellcheck disable=SC2086
+      (cd "$WORK" && node "$ROOT/packages/trailties/bin/trails.js" new "$name" $flags --skip-install --skip-git >/dev/null)
+      (cd "$WORK/$name" && "$OLDPWD/node_modules/.bin/prettier" --check .)
+    done
     bin/trails test test/controllers/{passwords,sessions}-controller.test.ts
   fi
 }

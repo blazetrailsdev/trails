@@ -4,10 +4,16 @@ import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // explicit eslint config increases performance slightly while avoiding config confusion.
-const args = process.argv.slice(2);
+const failLevel = "--fail-level=E";
+const args = process.argv.slice(2).filter((arg) => arg !== failLevel);
+const fatalOnly = process.argv.includes(failLevel);
 const { status } = spawnSync(
   join(root, "node_modules", ".bin", "eslint"),
-  ["--config", join(root, "eslint.config.mjs"), ...args],
+  [
+    ...["--config", join(root, "eslint.config.mjs")],
+    ...(fatalOnly ? ["--exit-on-fatal-error"] : []),
+    ...args,
+  ],
   { stdio: "inherit" },
 );
 if (status === null) process.exit(1);
@@ -22,4 +28,4 @@ const prettier = spawnSync(
   ],
   { stdio: "inherit" },
 );
-process.exit(status || (prettier.status ?? 1));
+process.exit((fatalOnly && status === 1 ? 0 : status) || (prettier.status ?? 1));

@@ -262,10 +262,14 @@ export class DevcontainerGenerator extends Base {
   private systemTestConfiguration(): string {
     return `    if (process.env.CAPYBARA_SERVER_PORT) {
       this.servedBy({ host: "trails-app", port: process.env.CAPYBARA_SERVER_PORT });
-      this.drivenBy("selenium", { using: "headless_chrome", screenSize: [1400, 1400], options: {
-        browser: "remote",
-        url: \`http://\${process.env.SELENIUM_HOST}:4444\`
-      } });
+      this.drivenBy("selenium", {
+        using: "headless_chrome",
+        screenSize: [1400, 1400],
+        options: {
+          browser: "remote",
+          url: \`http://\${process.env.SELENIUM_HOST}:4444\`,
+        },
+      });
     } else {
       this.drivenBy("selenium", { using: "headless_chrome", screenSize: [1400, 1400] });
     }`;

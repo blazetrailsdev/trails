@@ -7,7 +7,9 @@ await CI.run(undefined, undefined, async function () {
 <% if (!this.options.skipEslint) { -%>
   await this.step("Style: TypeScript", "bin/eslint");
 <% } -%>
+<% if (this.usingNode() || !this.options.skipTest) { -%>
 
+<% } -%>
 <% if (this.usingNode()) { -%>
   await this.step("Security: <%= this.packageManager %> vulnerability audit", "<%= this.packageManager %> audit");
 <% } -%>
@@ -17,8 +19,8 @@ await CI.run(undefined, undefined, async function () {
   await this.step("Tests: Seeds", "env TRAILS_ENV=test bin/trails db:seed:replant");
 <% } -%>
 <% } -%>
-
 <% if (!this.options.skipTest) { -%>
+
   // Optional: Run system tests
   // await this.step("Tests: System", "bin/trails test:system");
 <% } -%>
