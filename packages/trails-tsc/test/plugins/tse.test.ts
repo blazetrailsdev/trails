@@ -169,7 +169,17 @@ describe("virtualizeTse", () => {
 
   it("closes a blockExpr on a })) closer as compileJs does", () => {
     const out = virtualizeTse("<%= f(g((x) => { %>y<% })) %>");
-    expect(out).toContain("return _tseP; }))); if ");
+    expect(out).toMatch(/return _tseP; \}\)\), w: .* _ob\.append\(_tseR\); \}$/m);
+  });
+
+  it("appends a raw or escape-ignored blockExpr unescaped as compileJs does", () => {
+    const scope = { view: "object" };
+    const src = "= li(() => { %>q<% }) %>";
+    expect(virtualizeTse(`<%=${src}`)).toContain("_ob.safeExprAppend(_tseR); }");
+    expect(virtualizeTse(`<%${src}`, { ...scope, escapeIgnore: true })).toContain(
+      "_ob.safeExprAppend(_tseR); }",
+    );
+    expect(virtualizeTse(`<%${src}`)).toContain("_ob.append(_tseR); }");
   });
 
   it("rejects a function-form blockExpr as compileJs does", () => {

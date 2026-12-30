@@ -136,26 +136,6 @@ function isLoneForEachStatement(value: string): boolean {
   );
 }
 
-const AWAITABLE_CALL_RE =
-  /^(?:await\s+)?(?!(?:if|for|while|switch|return|const|let|var|await|new|function|typeof|void)\b)[\w$]+\(/;
-
-function isLoneCallWithBlock(value: string): boolean {
-  const code = value.trim();
-  if (!ARROW_BLOCK_RE.test(code) || !AWAITABLE_CALL_RE.test(code)) return false;
-  const mask = codeMask(code);
-  const lastArrow = code.lastIndexOf("=>");
-  let depth = 0;
-  for (let i = 0; i < code.length; i++) {
-    if (!mask[i]) continue;
-    const ch = code[i];
-    if (ch === "(" || ch === "[" || ch === "{") depth++;
-    else if (ch === ")" || ch === "]" || ch === "}") depth--;
-    if (depth <= 0 && i >= code.indexOf("(")) return false;
-    if (i === lastArrow && depth !== 1) return false;
-  }
-  return depth === 2;
-}
-
 export const FUNCTION_BLOCK_RE = /(?:=>|\bfunction\b[^{]*)\s*\{\s*$/;
 
 const REGEX_PRECEDING_KEYWORD_RE =
@@ -325,6 +305,8 @@ export const AWAITED_VALUE = "_tseV";
 
 const IS_THENABLE = `typeof ${AWAITED_VALUE}?.then === "function"`;
 
+const SETTLE_CALL = `_tseO--, _tseW = typeof _tseT?.then === "function" || _tseC.size === 0 ? null : globalThis.Promise.all(_tseC), _tseC.clear()`;
+
 /** @noRailsEquivalent PERMANENT */
 export const INSERTIONS: readonly string[] = [
   `let ${AWAITED_VALUE} = Object();`,
@@ -335,15 +317,30 @@ export const INSERTIONS: readonly string[] = [
   `${BLOCK_MARK}(`,
   "await ",
   "async ",
+  " const _tseC = new globalThis.Set(); let _tseO = 0, _tseT = Object(), _tseW = Object();",
+  "({ v: await ({ o: (_tseO++, void globalThis.Promise.allSettled(_tseC), _tseC.clear()), v: _tseT = ",
+  `, w: (${SETTLE_CALL}) }).v, w: await _tseW }).v`,
+  "(_tseO++, void globalThis.Promise.allSettled(_tseC), _tseC.clear(), _tseT = ",
+  `, ${SETTLE_CALL}, typeof _tseT?.then === "function" ? _tseT = await _tseT : _tseW !== null && await _tseW, _tseT)`,
+  `let _tseA = Object()._, _tseD = 0; const _tseP = (async () => { let ${AWAITED_VALUE} = Object();`,
+  "} catch (_tseE) { _tseD = 2; _tseA = _tseE; throw _tseE; } finally { _tseD ||= 1; } })(); if (_tseD === 2) { void _tseP.catch(() => {}); throw _tseA; } if (_tseD === 1) return _tseA; if (_tseO > 0) { _tseC.add(_tseP); void globalThis.Promise.resolve().then(() => { if (_tseC.has(_tseP)) _tseP.catch(() => {}); }); } return _tseP; ",
+  "_tseA = ",
 ];
 
 const [DECLARE_VALUE, ASSIGN_VALUE, AWAIT_VALUE, OPEN_CALL, OPEN_BODY] = INSERTIONS;
+const [
+  DECLARE_CALLS,
+  OPEN_AWAITED_CALL,
+  CLOSE_AWAITED_CALL,
+  OPEN_THENABLE_CALL,
+  CLOSE_THENABLE_CALL,
+  OPEN_BLOCK,
+  CLOSE_BLOCK,
+  ASSIGN_ANSWER,
+] = INSERTIONS.slice(8);
 const CLOSE_BODY =
   "} catch (_tseE) { _tseF++; throw _tseE; } finally { _tseN--; } })(); _tseB.add(_tseP); return _tseP; ";
-const awaitCall = (unfinished: string): string =>
-  `; if (typeof _tseR?.then === "function") _tseR = await _tseR; else if (${unfinished} > 0) await globalThis.Promise.all(_tseB); } catch (_tseE) { void globalThis.Promise.allSettled(_tseB); throw _tseE; }`;
-const AWAIT_CALL = awaitCall("_tseN + _tseF");
-const AWAIT_SETTLED_CALL = awaitCall("_tseN");
+const AWAIT_CALL = `; if (typeof _tseR?.then === "function") _tseR = await _tseR; else if (_tseN + _tseF > 0) await globalThis.Promise.all(_tseB); } catch (_tseE) { void globalThis.Promise.allSettled(_tseB); throw _tseE; }`;
 
 /** @noRailsEquivalent PERMANENT */
 export function awaitedValue(expr: string, awaits: Awaits): string {
@@ -366,6 +363,7 @@ export interface EmitStep {
   prefix?: string;
   suffix?: string;
   result?: string;
+  raw?: boolean;
 }
 
 const STATEMENT_CALL_RE =
@@ -460,14 +458,14 @@ function awaitedBlockHelper(value: string): string | null {
   return asyncBlock(m[2] === undefined ? `${m[1]}await ${value.slice(m[1].length)}` : value);
 }
 
-function forEachOpen(value: string, index: number, awaits: Awaits): string {
+function forEachOpen(value: string, index: number, awaits: Awaits, declare: string): string {
   const queue = `_tseQ${index}`;
   const seed = `${queue} = (async () => {})()`;
   if (awaits !== "thenable") {
-    return `{ let ${seed}; await ${value.trimStart()} ${queue} = (async () => { await ${queue};`;
+    return `{ let ${seed}; await ${value.trimStart()} ${queue} = (async () => { await ${queue};${declare}`;
   }
   const pending = `_tseN${index}`;
-  return `{ let ${seed}, ${pending} = 0; ${ASSIGN_VALUE}${value.trimStart()} ${queue} = (async (_tseP = ${queue}) => { ${DECLARE_VALUE} if (${pending}++ > 0) await _tseP; try {`;
+  return `{ let ${seed}, ${pending} = 0; ${ASSIGN_VALUE}${value.trimStart()} ${queue} = (async (_tseP = ${queue}) => { ${DECLARE_VALUE}${declare} if (${pending}++ > 0) await _tseP; try {`;
 }
 
 function forEachClose(value: string, index: number, awaits: Awaits): string {
@@ -510,8 +508,8 @@ function closedBrackets(value: string, mask: boolean[]): Map<number, number> {
 }
 
 function splitBlocks(node: TseNode): TseNode[] {
-  if (node.kind === "expr" || node.kind === "blockExpr") return splitBlockExpr(node);
-  if (node.kind !== "code") return [node];
+  if (node.kind === "text") return [node];
+  if (node.kind !== "code") return splitBlockExpr(node);
   const { value } = node;
   const mask = codeMask(value);
   const text = withoutComments(value);
@@ -555,12 +553,16 @@ function slicedNode<T extends TseNode>(node: T, start: number, end?: number): T 
   };
 }
 
-function splitBlockExpr(node: TseNode): TseNode[] {
+function splitBlockExpr(node: Exclude<TseNode, { kind: "text" }>): TseNode[] {
   const { value } = node;
   const open = openBraces(value).find((at) => FUNCTION_BLOCK_RE.test(value.slice(0, at + 1)));
-  if (open === undefined || withoutComments(value.slice(open + 1)).trim() === "") return [node];
-  const rest: TseNode = { ...slicedNode(node, open + 1), kind: "code" };
-  return [{ ...slicedNode(node, 0, open + 1), kind: "blockExpr" }, ...splitBlocks(rest)];
+  if (open === undefined) return [node];
+  const after = value.slice(open + 1);
+  if (node.kind === "blockExpr" && after.trim() === "") return [node];
+  const raw = node.kind === "rawExpr" || (node.kind === "blockExpr" && node.raw);
+  const opener: TseNode = { ...slicedNode(node, 0, open + 1), kind: "blockExpr", raw };
+  if (withoutComments(after).trim() === "") return [opener];
+  return [opener, ...splitBlocks({ ...slicedNode(node, open + 1), kind: "code" })];
 }
 
 function takesBlock(value: string): boolean {
@@ -612,15 +614,110 @@ function withoutAwait(value: string): string {
   return call;
 }
 
-function blockCallIsAwaited(value: string): boolean {
+const NOT_CALLEE_RE =
+  /^(?:if|for|while|switch|catch|with|function|return|typeof|void|delete|throw|new|await|async|yield|case|do|else|in|of|instanceof|import|super)$/;
+
+const ANSWER_READER_RE =
+  /\.\s*(?:map|flatMap|filter|some|every|find|findIndex|findLast|findLastIndex|reduce|reduceRight|sort|toSorted|from|replace|replaceAll)\s*$/;
+
+function calleeStart(text: string, opened: Map<number, number>, paren: number): number | null {
+  let at = paren;
+  for (;;) {
+    const end = text.slice(0, at).trimEnd().length;
+    const group = opened.get(end - 1);
+    if (group !== undefined && text[end - 1] !== "}") {
+      at = group;
+      const before = /([\w$]*|[)\]])(?:\?\.)?\s*$/.exec(text.slice(0, at))![1];
+      if (before !== "" && !NOT_CALLEE_RE.test(before)) continue;
+    } else {
+      const word = /[\w$]+$/.exec(text.slice(0, end));
+      if (word === null) return null;
+      at = word.index;
+      if (NOT_CALLEE_RE.test(word[0]) && !/\.\s*$/.test(text.slice(0, at))) return null;
+    }
+    const dot = /[?!]?\.\s*$/.exec(text.slice(0, at));
+    if (dot === null) break;
+    at = dot.index;
+  }
+  return /(?<![\w$.])new\s*$/.test(text.slice(0, at)) ? null : at;
+}
+
+interface BlockCalls {
+  starts: Map<number, number>;
+  readers: Set<number>;
+  awaited: boolean;
+  concise: boolean;
+}
+
+function blockCalls(value: string): BlockCalls {
+  const mask = codeMask(value);
+  const text = [...withoutComments(value)].map((ch, i) => (mask[i] || ch === "\n" ? ch : " "));
+  const closed = closedBrackets(value, mask);
+  const opened = new Map([...closed].map(([open, close]) => [close, open]));
+  const calls: BlockCalls = {
+    starts: new Map(),
+    readers: new Set(),
+    awaited: false,
+    concise: false,
+  };
+  const code = text.join("");
+  let level = "";
+  const isConcise = (): boolean => /=>/.test(level.slice(level.search(/[^,;]*$/)));
+  for (let i = 0; i < value.length - 1; i++) {
+    const close = closed.get(i);
+    if (close !== undefined) {
+      level += "()";
+      i = close;
+    } else if (mask[i] && /[([{]/.test(value[i])) {
+      if (isConcise()) calls.concise = true;
+      const start = value[i] === "(" ? calleeStart(code, opened, i) : null;
+      if (start !== null && ANSWER_READER_RE.test(code.slice(0, i))) calls.readers.add(i);
+      else if (start !== null && !calls.concise) {
+        calls.starts.set(i, start);
+        calls.awaited ||= /(?<![\w$.])await\s*$/.test(code.slice(0, start));
+      }
+      level = "";
+    } else level += code[i];
+  }
+  level = level.replace(/=>\s*$/, "");
+  if (isConcise() || /(?<![\w$])function\s*\*/.test(level)) calls.concise = true;
+  return calls;
+}
+
+const METHOD_BODY_RE = /(?<![\w$.])(?!(?:if|for|while|switch|catch|with)\b)[\w$]+\s*\([^()]*\)\s*$/;
+
+function assignedAnswers(value: string): string {
   const mask = codeMask(value);
   const text = withoutComments(value);
   const closed = closedBrackets(value, mask);
+  let out = "";
   for (let i = 0; i < value.length; i++) {
-    if (!mask[i] || value[i] !== "(" || closed.has(i)) continue;
-    if (/(?<![\w$.])await\s+[\w$.?]+\s*$/.test(text.slice(0, i))) return true;
+    const close = closed.get(i);
+    const isFunction = (): boolean =>
+      FUNCTION_BLOCK_RE.test(text.slice(0, i + 1)) || METHOD_BODY_RE.test(text.slice(0, i));
+    if (close !== undefined && value[i] === "{" && isFunction()) {
+      out += value.slice(i, close + 1);
+      i = close;
+      continue;
+    }
+    const answer =
+      mask[i] && !/[\w$.]/.test(value[i - 1] ?? "")
+        ? /^return(?![\w$])[^\S\n]*(?=[^\s;}:])/.exec(text.slice(i))
+        : null;
+    if (answer === null) out += value[i];
+    else {
+      out += `return ${ASSIGN_ANSWER}`;
+      i += "return".length - 1;
+    }
   }
-  return false;
+  return out;
+}
+
+interface Bracket {
+  before: string;
+  after: string;
+  takesBlock: boolean;
+  block: "awaited" | "sync" | null;
 }
 
 export function* emitSteps(
@@ -628,79 +725,167 @@ export function* emitSteps(
   bufvar: string,
   async: boolean | undefined,
 ): Generator<EmitStep> {
+  const split = nodes.flatMap(splitBlocks);
+  const steps = [...stepsOf(split, bufvar, async, "")];
+  const usesCalls = steps.some(({ node }) =>
+    [OPEN_AWAITED_CALL, OPEN_THENABLE_CALL].some((open) => node.value.includes(open)),
+  );
+  if (!usesCalls) return yield* steps;
+  const node: TseNode = { kind: "code", value: DECLARE_CALLS.trimStart(), srcLine: 0 };
+  yield { node, bufRef: "_ob", awaits: false };
+  yield* stepsOf(split, bufvar, async, DECLARE_CALLS);
+}
+
+function* stepsOf(
+  nodes: TseNode[],
+  bufvar: string,
+  async: boolean | undefined,
+  declare: string,
+): Generator<EmitStep> {
   const innerDepths: number[] = [];
-  const innerNodes: TseNode[] = [];
+  const innerNodes: Extract<TseNode, { kind: "blockExpr" }>[] = [];
   const innerCallParens: number[] = [];
   const innerAwaits: Awaits[] = [];
-  const innerSettled: boolean[] = [];
+  const innerBrackets: (number | null)[] = [];
   let braceDepth = 0;
   const functionDepths: number[] = [];
-  const thenableDepths: number[] = [];
+  const bodies: { depth: number; scope: string }[] = [];
   const forEachs: { depth: number; awaits: Awaits }[] = [];
   const markedDepths: number[] = [];
-  const callDepths: number[] = [];
-  const closeBelow = (depths: number[]): void => {
-    while (depths.length > 0 && braceDepth < depths[depths.length - 1]) depths.pop();
+  const brackets: Bracket[] = [];
+  const scope = (): string => [innerDepths, forEachs, functionDepths].map((s) => s.length).join();
+  const awaitsHere = (): Awaits =>
+    async === true &&
+    functionDepths.length === 0 &&
+    innerAwaits.every((a) => a) &&
+    (innerDepths.length > 0 || bodies.length > 0 ? "thenable" : true);
+  const closeFunctions = (): void => {
+    while (functionDepths.length > 0 && braceDepth < functionDepths.at(-1)!) functionDepths.pop();
+    while (bodies.length > 0 && braceDepth < bodies.at(-1)!.depth) bodies.pop();
+  };
+  const bracketed = (value: string, awaits: Awaits = false, calls?: BlockCalls): string => {
+    const mask = codeMask(value);
+    const starts = new Set(calls?.starts.values());
+    const [open, close] =
+      awaits === "thenable"
+        ? [OPEN_THENABLE_CALL, CLOSE_THENABLE_CALL]
+        : [OPEN_AWAITED_CALL, CLOSE_AWAITED_CALL];
+    let out = "";
+    for (let i = 0; i < value.length; i++) {
+      if (starts.has(i)) out += open;
+      if (mask[i] && /[)\]}]/.test(value[i])) {
+        const bracket = brackets.pop();
+        out += `${bracket?.before ?? ""}${value[i]}${bracket?.after ?? ""}`;
+        continue;
+      }
+      out += value[i];
+      if (!mask[i] || !/[([{]/.test(value[i])) continue;
+      const isCall = calls?.starts.has(i) === true;
+      const callee = /(?:([\w$]+)|[)\]])\s*$/.exec(value.slice(0, i));
+      brackets.push({
+        before: "",
+        after: isCall ? close : "",
+        takesBlock: value[i] === "(" && callee !== null && callee[1] !== "forEach",
+        block: isCall ? "awaited" : calls?.readers.has(i) ? "sync" : null,
+      });
+    }
+    return out;
+  };
+  const awaitedBlock = (
+    value: string,
+    awaits: Awaits,
+    calls: BlockCalls,
+  ): [value: string, awaited: boolean] => {
+    const opened = bracketed(value, awaits, calls);
+    const body = brackets.at(-1)!;
+    const call = brackets
+      .slice(0, -1)
+      .reverse()
+      .find((bracket) => bracket.block !== null);
+    const awaited = !calls.concise && call?.block === "awaited";
+    const marks = ARROW_BLOCK_RE.test(value) && brackets.at(-2)?.takesBlock === true;
+    Object.assign(body, {
+      before: awaited ? CLOSE_BLOCK : "",
+      after: marks ? ")" : "",
+      block: "sync",
+    });
+    const block = marks ? markedBlock(opened) : opened;
+    return [awaited ? `${block} ${OPEN_BLOCK}${declare} try {` : block, awaited];
   };
   const awaitedCode = (node: TseNode, awaits: Awaits): TseNode => {
     if (node.kind !== "code") return node;
-    const closes = withoutComments(node.value).trimStart().startsWith("}");
+    const original = node.value;
+    const closes = withoutComments(original).trimStart().startsWith("}");
     const forEach = forEachs[forEachs.length - 1];
     const closesForEach = closes && braceDepth === forEach?.depth;
-    const closesCall = closes && braceDepth === callDepths[callDepths.length - 1];
-    if (closes && braceDepth === markedDepths[markedDepths.length - 1]) {
+    const closesMark = closes && braceDepth === markedDepths[markedDepths.length - 1];
+    if (closesMark) {
       markedDepths.pop();
       const brace = withoutComments(node.value).indexOf("}") + 1;
       node = { ...node, value: `${node.value.slice(0, brace)})${node.value.slice(brace)}` };
     }
-    braceDepth += netBraceDepth(node.value);
-    closeBelow(functionDepths);
-    closeBelow(thenableDepths);
+    if (closes) {
+      braceDepth--;
+      closeFunctions();
+      braceDepth++;
+      awaits = awaitsHere();
+    }
+    braceDepth += netBraceDepth(original);
+    closeFunctions();
+    const count = (): void => {
+      if (brackets.length > 0) bracketed(original);
+    };
     if (closesForEach) {
+      count();
       forEachs.pop();
       return { ...node, value: forEachClose(node.value, forEachs.length, forEach.awaits) };
     }
-    if (closesCall) {
-      callDepths.pop();
-      const close = withoutComments(node.value).trim().replace(/\s*;$/, "");
-      return { ...node, value: `${CLOSE_BODY}${close}${AWAIT_CALL} }` };
-    }
+    if (bodies.at(-1)?.scope === scope()) node = { ...node, value: assignedAnswers(node.value) };
     const [leading, last] = awaitedStatements(node.value, awaits);
-    const withLast = (value: string): TseNode =>
-      leading + value === node.value ? node : { ...node, value: leading + value };
+    const withLast = (value: string): TseNode => ({ ...node, value: leading + value });
+    const value = last.trimEnd();
+    if (!FUNCTION_BLOCK_RE.test(value)) {
+      if (brackets.length === 0) return withLast(last);
+      if (!closesMark) return { ...node, value: bracketed(leading + last) };
+      count();
+      return withLast(last);
+    }
     const marked = (value: string): string => {
       if (!takesBlock(value)) return value;
       markedDepths.push(braceDepth);
       return markedBlock(value);
     };
-    const value = last.trimEnd();
-    if (!FUNCTION_BLOCK_RE.test(value)) return withLast(last);
     if (awaits !== false) {
       const helper = awaitedBlockHelper(last);
-      if (helper !== null) return withLast(marked(helper));
-      if (isLoneForEachStatement(value)) {
-        forEachs.push({ depth: braceDepth, awaits });
-        return withLast(forEachOpen(value, forEachs.length - 1, awaits));
+      if (helper !== null) {
+        count();
+        return withLast(marked(helper) + declare);
       }
-      if (isLoneCallWithBlock(value)) {
-        thenableDepths.push(braceDepth);
-        callDepths.push(braceDepth);
-        const indent = /^\s*/.exec(last)![0];
-        const call = marked(withoutAwait(value.slice(indent.length)));
-        return withLast(`${indent}${OPEN_CALL}${call}${OPEN_BODY}`);
+      if (isLoneForEachStatement(value)) {
+        count();
+        forEachs.push({ depth: braceDepth, awaits });
+        return withLast(forEachOpen(value, forEachs.length - 1, awaits, declare));
       }
     }
+    const calls = blockCalls(value);
+    if (awaits === false) calls.starts.clear();
+    if (!closesMark && (brackets.length > 0 || calls.starts.size > 0)) {
+      const isStatement =
+        calls.starts.size > 0 && Math.min(...calls.starts.values()) === value.search(/\S/);
+      const separator = isStatement && /[^;\s]\s*$/.test(leading) ? ";" : "";
+      const [block, awaited] = awaitedBlock(value, awaits, calls);
+      if (awaited) bodies.push({ depth: braceDepth, scope: scope() });
+      else functionDepths.push(braceDepth);
+      return withLast(separator + block);
+    }
+    count();
     functionDepths.push(...openFunctionDepths(value).map((depth) => braceDepth - depth));
     return withLast(marked(last));
   };
-  for (const node of nodes.flatMap(splitBlocks)) {
+  for (const node of nodes) {
     const insideBlock = innerDepths.length > 0;
     const bufRef = insideBlock ? bufvar : "_ob";
-    const awaits: Awaits =
-      async === true &&
-      functionDepths.length === 0 &&
-      innerAwaits.every((a) => a) &&
-      (insideBlock || thenableDepths.length > 0 ? "thenable" : true);
+    const awaits = awaitsHere();
     if (node.kind === "blockExpr") {
       const trimmed = node.value.trim();
       if (!ARROW_BLOCK_RE.test(trimmed)) {
@@ -709,31 +894,48 @@ export function* emitSteps(
           node,
         );
       }
+      const base = brackets.length;
+      const opener = awaits ? withoutAwait(node.value).trimEnd() : node.value;
+      const calls = blockCalls(opener);
+      const wraps = awaits !== false && (calls.starts.size > 1 || calls.awaited);
+      const [wrapped, awaited] = wraps ? awaitedBlock(opener, awaits, calls) : ["", false];
+      if (!awaited) brackets.length = base;
       innerDepths.push(0);
       innerNodes.push(node);
       innerAwaits.push(awaits);
-      const block = markedBlock(awaits ? withoutAwait(node.value) : node.value);
-      innerCallParens.push(netUnclosedParens(block));
-      innerSettled.push(blockCallIsAwaited(block));
-      const value = awaits ? `${block.trimEnd()}${OPEN_BODY}` : block;
+      innerBrackets.push(awaited ? base : null);
+      if (awaited) bodies.push({ depth: braceDepth, scope: scope() });
+      const block = markedBlock(opener);
+      innerCallParens.push(netUnclosedParens(awaited ? opener : block));
+      const value = awaited ? wrapped : awaits ? `${block}${OPEN_BODY}${declare}` : block;
       const prefix = awaits ? OPEN_CALL : undefined;
-      yield { node: { ...node, value }, source: node, bufRef, awaits, prefix };
+      yield { node: { ...node, value }, source: node, bufRef, awaits, prefix, raw: node.raw };
     } else if (node.kind === "code" && insideBlock) {
       const innerDepth = innerDepths[innerDepths.length - 1];
       if (BLOCK_CLOSE_RE.test(node.value) && innerDepth === 0) {
         innerDepths.pop();
-        innerNodes.pop();
-        const settled = innerSettled.pop()!;
+        const { raw } = innerNodes.pop()!;
+        const base = innerBrackets.pop()!;
         const closingParens = (node.value.match(/\)/g) ?? []).length;
         const callParens = ")".repeat(Math.max(0, innerCallParens.pop()! - closingParens));
         if (innerAwaits.pop()!) {
+          const close = node.value.trim();
+          let value = `${CLOSE_BODY}${close}`;
+          let suffix = `${callParens}${AWAIT_CALL}`;
+          if (base !== null) {
+            value = bracketed(close.replace(/;\s*$/, "") + callParens);
+            suffix = AWAIT_CALL;
+            brackets.length = base;
+            bodies.pop();
+          }
           yield {
-            node: { ...node, value: `${CLOSE_BODY}${node.value.trim()}` },
+            node: { ...node, value },
             source: node,
             bufRef: innerDepths.length > 0 ? bufvar : "_ob",
             awaits: false,
-            suffix: `${callParens}${settled ? AWAIT_SETTLED_CALL : AWAIT_CALL}`,
+            suffix,
             result: "_tseR",
+            raw,
           };
         } else {
           yield { node, bufRef, awaits: false, suffix: `${callParens});` };
@@ -757,7 +959,8 @@ export function* emitSteps(
 function emit(ast: TseAst, options: EmitJsOptions): { code: string; mappings: LineMapping[] } {
   const exprAppend = options.escapeIgnore === true ? "safeExprAppend" : "append";
   const bufvar = options.bufvar ?? "context.outputBuffer";
-  const insertCmd = (bufRef: string): string => options.insertCmd ?? `${bufRef}.${exprAppend}`;
+  const insertCmd = (bufRef: string, raw?: boolean): string =>
+    options.insertCmd ?? `${bufRef}.${raw === true ? "safeExprAppend" : exprAppend}`;
   let code = "";
   const lineMappings: LineMapping[] = [];
   let genLine = 0;
@@ -784,15 +987,15 @@ function emit(ast: TseAst, options: EmitJsOptions): { code: string; mappings: Li
   push(`export default ${options.async ? "async " : ""}function render(context, localAssigns) {`);
   push(`const _ob = ${bufvar};`);
   if (options.preamble) push(options.preamble);
-  for (const { node, bufRef, awaits, prefix, suffix, result } of emitSteps(
+  for (const { node, bufRef, awaits, prefix, suffix, result, raw } of emitSteps(
     ast.nodes,
     bufvar,
     options.async,
   )) {
     if (node.kind === "blockExpr") {
-      push(`${prefix ?? `${insertCmd(bufRef)}(`}${node.value}`, node.srcLine);
+      push(`${prefix ?? `${insertCmd(bufRef, raw)}(`}${node.value}`, node.srcLine);
     } else if (suffix !== undefined) {
-      const append = result === undefined ? "" : ` ${insertCmd(bufRef)}(${result}); }`;
+      const append = result === undefined ? "" : ` ${insertCmd(bufRef, raw)}(${result}); }`;
       push(`${node.value.replace(/;\s*$/, "")}${suffix}${append}`, node.srcLine);
     } else {
       push(emitNode(node, exprAppend, bufRef, awaits, options), node.srcLine);

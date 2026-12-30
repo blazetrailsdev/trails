@@ -152,4 +152,18 @@ a block that awaits something returns a promise, so:
   `aaLbLb`. A helper that takes such a block has to be `async` and await it.
 - When a helper throws after it has yielded, its error is the one raised, and an
   error from its block is dropped.
-- A block that awaits nothing runs to its end inside the helper, in order.
+- A block that awaits nothing runs to its end inside the helper, in order. In a
+  `<% %>` tag the helper gets the value the block returns, not a promise, and an
+  error the block raises.
+
+This holds wherever the call stands: in `<% const h = times(2, (i) => { %>`,
+after `yes &&` or a braceless `if`, on a receiver (`view.times`), and in an
+object argument (`f({ a: () => { %>`). The template awaits each such call, so
+`h` is the helper's answer and not a promise of it. Two blocks stay synchronous,
+and a promise written in one renders as `[object Promise]`:
+
+- the block of a method that reads its answer at once (`xs.some`, `map`,
+  `filter`, `find`, `reduce`, `sort`, `replace`): awaiting would change the
+  answer;
+- a block inside a synchronous function (`(x) => times(1, () => { %>`), which
+  has nowhere to await.

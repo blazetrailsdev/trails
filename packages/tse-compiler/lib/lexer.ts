@@ -7,6 +7,7 @@ export interface Token {
   value: string;
   srcLine: number;
   srcCol?: number;
+  raw?: boolean;
 }
 export class TseSyntaxError extends SyntaxError {
   /** @noRailsEquivalent PERMANENT */
@@ -90,7 +91,9 @@ export function tokenize(
       let rspace: string | undefined = m[5];
       const baseKind = KIND[m[2] ?? ""] ?? "code";
       const kind: TokenKind =
-        baseKind === "expr" && BLOCK_EXPR_RE.test(m[3] ?? "") ? "blockExpr" : baseKind;
+        (baseKind === "expr" || baseKind === "rawExpr") && BLOCK_EXPR_RE.test(m[3] ?? "")
+          ? "blockExpr"
+          : baseKind;
       const isExpression = baseKind === "expr" || baseKind === "rawExpr";
       let lspace: string | undefined;
       if (!isExpression) {
@@ -120,6 +123,7 @@ export function tokenize(
         value: erb ? m[3].replaceAll("%%>", "%>") : m[3],
         srcLine: line(m.index),
         srcCol: m.index + 2 + (m[2]?.length ?? 0) - starts[line(m.index)],
+        ...(kind === "blockExpr" && baseKind === "rawExpr" && { raw: true }),
       });
       if (isExpression && tailch !== undefined) rspace = undefined;
       if (!trimmed && rspace !== undefined) {
@@ -175,13 +179,16 @@ function tokenizeExplicitTrim(source: string): Token[] {
     const tagOffset = m.index + indent.length;
     const baseKind = KIND[m[4] ?? ""] ?? "code";
     const kind: TokenKind =
-      baseKind === "expr" && BLOCK_EXPR_RE.test(m[5]) ? "blockExpr" : baseKind;
+      (baseKind === "expr" || baseKind === "rawExpr") && BLOCK_EXPR_RE.test(m[5])
+        ? "blockExpr"
+        : baseKind;
     flush();
     tokens.push({
       kind,
       value: m[5].replaceAll("%%>", "%>"),
       srcLine: line(tagOffset),
       srcCol: tagOffset + 2 + (m[3]?.length ?? 0) + (m[4]?.length ?? 0) - starts[line(tagOffset)],
+      ...(kind === "blockExpr" && baseKind === "rawExpr" && { raw: true }),
     });
     if (m[7] !== undefined && m[6] === undefined) {
       bufStartOffset = last - m[7].length;
