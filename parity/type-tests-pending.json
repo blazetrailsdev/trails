@@ -4,7 +4,6 @@
   "activerecord-cli",
   "activestorage",
   "devise-i18n",
-  "devise-passwordless",
   "discard",
   "ember-cli-trails",
   "lexxy",
