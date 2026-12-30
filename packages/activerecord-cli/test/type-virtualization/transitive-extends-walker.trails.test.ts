@@ -574,6 +574,78 @@ describe("collectBaseDescendants", () => {
         `describe("p", () => {\n  it("a", () => { const l = Post.x; log(l); });\n  it("b", () => { const l = []; l.push(1); });\n});`,
         "",
       ],
+      [
+        "a recursive function",
+        `const a = [];\nfunction f(l, n) { if (n) f(l, n - 1); else l.push(Post); }\nf(a, 3);\na[0].x = [];`,
+        "Post",
+      ],
+      [
+        "mutually recursive functions",
+        `const a = [];\nfunction f(l) { g(l); }\nfunction g(l) { f(l); l.push(Post); }\nf(a);\na[0].x = [];`,
+        "Post",
+      ],
+      [
+        "a parameter property",
+        `class H { constructor(private k: any) {} f() { this.k.x = []; } }\nnew H(Post);`,
+        "Post",
+      ],
+      [
+        "a parameter property's list",
+        `class H { constructor(private l: any) {} f() { this.l.push(1); } }\nnew H(Post.x);`,
+        "Post, User",
+      ],
+      [
+        "a typed parameter property",
+        `class H { constructor(private readonly k: typeof Post) {} f() { this.k.x = []; } }`,
+        "Post",
+      ],
+      [
+        "a class expression",
+        `const H = class { constructor(k) { k.x = []; } };\nnew H(Post);`,
+        "Post",
+      ],
+      [
+        "an inherited constructor",
+        `class A { constructor(k) { k.x = []; } }\nclass B extends A {}\nnew B(Post);`,
+        "Post",
+      ],
+      ["a generator", `function* g() { yield Post; }\nfor (const k of g()) k.x = [];`, "Post"],
+      [
+        "a generator's list",
+        `function* g() { yield Post.x; }\nfor (const l of g()) l.push(1);`,
+        "Post, User",
+      ],
+      ["a private field", `class H { #k = Post; f() { this.#k.x = []; } }`, "Post"],
+      ["a setter", `class H { set k(v) { v.x = []; } }\nnew H().k = Post;`, "Post"],
+      ["a namespace", `namespace N { export const k = Post; }\nN.k.x = [];`, "Post"],
+      ["a tagged template", `function t(s, k) { k.x = []; }\nt\`\${Post}\`;`, "Post"],
+      ["an assigned default", `let k: any;\n({ k = Post } = {});\nk.x = [];`, "Post"],
+      [
+        "a class of an instance type",
+        `function f(k: Class<InstanceType<typeof Post>>) { k.x = []; }`,
+        "Post",
+      ],
+      [
+        "an instance's constructor",
+        `function f(r: Post) { (r.constructor as any).x = []; }`,
+        "Post",
+      ],
+      [
+        "a method two classes name",
+        `class A { f(k) { k.x = []; } }\nclass B { f(k) { log(k); } }\nnew A().f(Post);\nnew B().f(User);`,
+        "Post",
+      ],
+      [
+        "a key two objects name",
+        `const a = { m: Post };\nconst b = { m: User };\na.m.x = [];\nlog(b.m);`,
+        "Post",
+      ],
+      [
+        "a field two classes name",
+        `class A { k = Post; f() { this.k.x = []; } }\nclass B { k = User; f() { log(this.k); } }`,
+        "Post",
+      ],
+      ["a copied object's key", `const a = { m: Post };\nconst b = { ...a };\nb.m.x = [];`, "Post"],
       ["a parameter no write reaches", `function f(k, o) { k.x = []; }\nf(Post, User);`, "Post"],
       [
         "a second loop",
@@ -609,7 +681,7 @@ describe("collectBaseDescendants", () => {
         "config/initializers/time.ts": `import { Post } from "../../app/models/post.js";\nimport { User } from "../../app/models/user.js";\n${write.replace(/\bx\b/g, list)}\n`,
       };
       for (const name of ["Post", "User"]) {
-        const type = name === written ? `${TWZ} | ${TIME}` : TWZ;
+        const type = written.includes(name) ? `${TWZ} | ${TIME}` : TWZ;
         expect(readers(app, name.toLowerCase(), SENT_AT)).toEqual([type, type]);
       }
     });

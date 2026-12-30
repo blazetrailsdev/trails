@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { Notifications, type SafeBuffer } from "@blazetrails/activesupport";
+import { Logger, Notifications, type SafeBuffer } from "@blazetrails/activesupport";
 import { Base } from "../../lib/base.js";
 import { StreamingBuffer } from "../../lib/buffers.js";
 import { Body, StreamingTemplateRenderer } from "../../lib/renderer/streaming-template-renderer.js";
@@ -280,9 +280,9 @@ describe("StreamingTemplateRenderer", () => {
         })
         .mockReturnValueOnce(null);
 
-      const fatal = vi.fn();
       const oldLogger = Base.logger;
-      Base.logger = { isDebug: () => false, fatal } as never;
+      Base.logger = new Logger(null);
+      const fatal = vi.spyOn(Base.logger, "fatal");
       try {
         const renderer = new StreamingTemplateRenderer(lc);
         const chunks = await collectChunks(
@@ -348,9 +348,9 @@ describe("StreamingTemplateRenderer", () => {
         throw new TemplateBoom("oops");
       });
 
-      const fatal = vi.fn();
       const oldLogger = Base.logger;
-      Base.logger = { isDebug: () => false, fatal } as never;
+      Base.logger = new Logger(null);
+      const fatal = vi.spyOn(Base.logger, "fatal");
       try {
         await collectChunks(body);
       } finally {
