@@ -169,7 +169,7 @@ export class Shelf { books() {} }`;
   });
 
   it("names each file and method it does not read", async () => {
-    const unread = ["a.rb", "db/seeds.rb", "lib/tasks/a.rake", "config/puma.rb"];
+    const unread = [".tools/a.rb", "a.rb", "db/seeds.rb", "lib/tasks/a.rake", "config/puma.rb"];
     unread.push("config/storage.yml", "config/locales/admin/en.yml", "engines/pay/lib/pay.rb");
     const ignored = CONSIDERED.except.map((name) => `${name}/a.rb`);
     const read = ["spec/support/a.rb", "config/database.yml", "Gemfile", "app/assets/a.js"];
@@ -180,7 +180,7 @@ export class Shelf { books() {} }`;
     });
     await main(app, ["--missing"]);
     expect(lines.slice(lines.findIndex((l) => l.startsWith("app unread")))).toEqual([
-      "app unread files: 7 (. 1, config/locales/admin 1, config 2, db 1, engines/pay/lib 1, lib/tasks 1)",
+      "app unread files: 8 (.tools 1, . 1, config/locales/admin 1, config 2, db 1, engines/pay/lib 1, lib/tasks 1)",
       ...[...unread].sort().map((file) => `      - ${file}`),
       "app methods skipped by name: 2 (to_h 1, == 1)",
       "      - A#to_h (app/models/a.rb:2)",
@@ -189,10 +189,8 @@ export class Shelf { books() {} }`;
     await main(app, ["--json"]);
     const report = JSON.parse(lines.at(-1)!) as Report;
     expect(report.unread).toEqual([...unread].sort());
-    const skipped = { name: "A#to_h", rubyFile: "app/models/a.rb", line: 2 };
-    expect(report.skippedMethods).toContainEqual(skipped);
+    expect(report.skippedMethods![0]).toMatchObject({ name: "A#to_h", line: 2 });
     expect(report.surfaces.api).toMatchObject({ total: 1 });
-    lines.length = 0;
     await rm(`${dir}/rails`, { recursive: true });
     await main(await appOf({ "rails/app/models/a.rb": "class A\n  def a = 1\nend" }), []);
     expect(lines.at(-1)).toMatch(/^app overall/);

@@ -20,14 +20,12 @@ export async function unreadFiles(
   { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,
   rubyFiles: Readonly<Record<string, RubyFile>>,
 ): Promise<string[]> {
-  const entries = (await Dir.childrenAsync(rubyRoot)).filter(
-    (entry) => !entry.startsWith(".") && !CONSIDERED.except.includes(entry),
-  );
+  const entries = (await Dir.childrenAsync(rubyRoot)).filter((e) => !CONSIDERED.except.includes(e));
   const globs = CONSIDERED.globs.flatMap((glob) =>
     glob.startsWith("**/") ? [glob.slice(3), ...entries.map((e) => `${e}/${glob}`)] : [glob],
   );
   const found = await Promise.all(globs.map((glob) => globFiles(rubyRoot, glob)));
-  const { databases } = rubyFiles[DATABASE_YML] ?? {};
+  const databases = rubyFiles[DATABASE_YML]?.databases;
   return [...new Set(found.flat())]
     .filter((f) => !Object.hasOwn(rubyFiles, f) && schemaLevelOf(f, levels, databases) === "other")
     .sort();
