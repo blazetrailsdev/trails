@@ -11,10 +11,9 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import * as typescript from "typescript-5";
+import * as ts from "typescript/ast";
 import { outputDir } from "../packages/parity/lib/output-dir.js";
-
-const ts_api = typescript;
+import { parseSource } from "../packages/parity/lib/parse-source.js";
 
 interface TestCase {
   path: string;
@@ -35,27 +34,27 @@ interface TestRange {
  * Use TypeScript AST to find the exact line range of an `it()` or `it.skip()` call
  * starting at the given line.
  */
-function findTestRange(sourceFile: typescript.SourceFile, targetLine: number): TestRange | null {
+function findTestRange(sourceFile: ts.SourceFile, targetLine: number): TestRange | null {
   let result: TestRange | null = null;
 
-  function visit(node: typescript.Node) {
+  function visit(node: ts.Node) {
     if (result) return;
 
     const { line: nodeLine } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
     const nodeStartLine = nodeLine + 1; // 1-indexed
 
-    if (nodeStartLine === targetLine && ts_api.isCallExpression(node)) {
+    if (nodeStartLine === targetLine && ts.isCallExpression(node)) {
       // Check if this is it() / it.skip() / test() / test.skip()
       const expr = node.expression;
       let isTest = false;
-      if (ts_api.isIdentifier(expr) && (expr.text === "it" || expr.text === "test")) {
+      if (ts.isIdentifier(expr) && (expr.text === "it" || expr.text === "test")) {
         isTest = true;
       }
       if (
-        ts_api.isPropertyAccessExpression(expr) &&
-        ts_api.isIdentifier(expr.expression) &&
+        ts.isPropertyAccessExpression(expr) &&
+        ts.isIdentifier(expr.expression) &&
         (expr.expression.text === "it" || expr.expression.text === "test") &&
-        ts_api.isIdentifier(expr.name) &&
+        ts.isIdentifier(expr.name) &&
         expr.name.text === "skip"
       ) {
         isTest = true;
@@ -68,7 +67,7 @@ function findTestRange(sourceFile: typescript.SourceFile, targetLine: number): T
       }
     }
 
-    ts_api.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
 
   visit(sourceFile);
@@ -148,7 +147,7 @@ for (const [absFile, tests] of byFile) {
 
   // Parse the file with TypeScript
   const content = fs.readFileSync(absFile, "utf-8");
-  const sourceFile = ts_api.createSourceFile(absFile, content, ts_api.ScriptTarget.Latest, true);
+  const sourceFile = parseSource(absFile, content);
 
   // Find ranges for each test to remove
   const ranges: TestRange[] = [];
@@ -187,37 +186,34 @@ for (const [absFile, tests] of byFile) {
   let changed = true;
   while (changed) {
     changed = false;
-    const sf = ts_api.createSourceFile(absFile, modified, ts_api.ScriptTarget.Latest, true);
+    const sf = parseSource(absFile, modified);
 
-    function findEmptyDescribe(node: typescript.Node): TestRange | null {
-      if (ts_api.isCallExpression(node)) {
+    function findEmptyDescribe(node: ts.Node): TestRange | null {
+      if (ts.isCallExpression(node)) {
         const expr = node.expression;
         const isDescribe =
-          (ts_api.isIdentifier(expr) && expr.text === "describe") ||
-          (ts_api.isPropertyAccessExpression(expr) &&
-            ts_api.isIdentifier(expr.expression) &&
+          (ts.isIdentifier(expr) && expr.text === "describe") ||
+          (ts.isPropertyAccessExpression(expr) &&
+            ts.isIdentifier(expr.expression) &&
             expr.expression.text === "describe");
 
         if (isDescribe && node.arguments.length >= 2) {
           const callback = node.arguments[1];
-          if (ts_api.isArrowFunction(callback) || ts_api.isFunctionExpression(callback)) {
+          if (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) {
             const body = callback.body;
-            if (ts_api.isBlock(body)) {
+            if (ts.isBlock(body)) {
               // Check if body contains only empty statements, beforeEach/afterEach, or other non-test code
               const hasTests = body.statements.some((stmt) => {
-                if (!ts_api.isExpressionStatement(stmt)) return false;
+                if (!ts.isExpressionStatement(stmt)) return false;
                 const expr = stmt.expression;
-                if (!ts_api.isCallExpression(expr)) return false;
+                if (!ts.isCallExpression(expr)) return false;
                 const callee = expr.expression;
-                if (ts_api.isIdentifier(callee)) {
+                if (ts.isIdentifier(callee)) {
                   return (
                     callee.text === "it" || callee.text === "test" || callee.text === "describe"
                   );
                 }
-                if (
-                  ts_api.isPropertyAccessExpression(callee) &&
-                  ts_api.isIdentifier(callee.expression)
-                ) {
+                if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)) {
                   return (
                     callee.expression.text === "it" ||
                     callee.expression.text === "test" ||
@@ -238,7 +234,7 @@ for (const [absFile, tests] of byFile) {
       }
 
       let found: TestRange | null = null;
-      ts_api.forEachChild(node, (child) => {
+      node.forEachChild((child) => {
         if (!found) found = findEmptyDescribe(child);
       });
       return found;

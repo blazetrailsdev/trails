@@ -25,7 +25,8 @@ import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { build, type Metafile } from "esbuild";
-import ts from "typescript-5";
+import * as ts from "typescript/ast";
+import { parseSource } from "../../packages/parity/lib/parse-source.js";
 import { AUDITED_PACKAGES, REPO_ROOT } from "./side-effects.js";
 
 const BASELINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json");
@@ -60,13 +61,13 @@ function topLevelImports(source: string): string[] {
     if (
       ts.isCallExpression(node) &&
       node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      ts.isStringLiteralLike(node.arguments[0])
+      ts.isStringLiteralLikeNode(node.arguments[0])
     ) {
       found.push(node.arguments[0].text);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
-  visit(ts.createSourceFile("module.js", source, ts.ScriptTarget.Latest));
+  visit(parseSource("module.js", source));
   return found;
 }
 

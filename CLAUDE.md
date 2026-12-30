@@ -284,8 +284,10 @@ as convergence classes.
   show, never to narrate a line.
 - Prefer small, focused modules. No empty stubs, placeholder interfaces or files.
 - The compiler is TypeScript 7.1. A bare `typescript` import is only a version
-  string: package code uses `typescript/*`; `scripts/` and `trails-tsc` use the
-  `typescript-5` alias; a lint rule that reads the checker uses `typescript-6`.
+  string: package code uses `typescript/*`, and a tool that parses uses
+  `packages/parity/lib/parse-source.ts`. `trails-tsc` and the tools not yet ported
+  use the `typescript-5` alias; a lint rule that reads the checker uses
+  `typescript-6`.
 
 **Test**
 

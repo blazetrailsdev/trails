@@ -16,7 +16,9 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript-5";
+import { ScriptTarget } from "typescript/ast";
+import { flattenDiagnosticMessage, ModuleKind } from "typescript/sync";
+import { tsApi } from "../../packages/parity/lib/parse-source.js";
 import { publishedPackages, REPO_ROOT } from "../type-tests/type-tests.js";
 import { extractBlocks, remapDiagnostics, type Block } from "./check.js";
 
@@ -64,15 +66,15 @@ export function readmeFaults(
  * so a block that does not parse stays out of it.
  */
 export function syntaxErrors({ file, startLine, code }: Block): string[] {
-  const { diagnostics = [] } = ts.transpileModule(code, {
+  const { diagnostics = [] } = tsApi().transpileModule(code, {
     reportDiagnostics: true,
-    compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+    compilerOptions: { target: ScriptTarget.ESNext, module: ModuleKind.ESNext },
   });
-  return diagnostics.map(({ start = 0, code: number, messageText }) => {
-    const before = code.slice(0, start).split("\n");
+  return diagnostics.map((diagnostic) => {
+    const before = code.slice(0, diagnostic.pos).split("\n");
     const at = `${startLine + before.length - 1}:${before.at(-1)!.length + 1}`;
-    const message = ts.flattenDiagnosticMessageText(messageText, "\n");
-    return `${path.relative(REPO_ROOT, file)}:${at}: error TS${number}: ${message}`;
+    const message = flattenDiagnosticMessage(diagnostic, "\n");
+    return `${path.relative(REPO_ROOT, file)}:${at}: error TS${diagnostic.code}: ${message}`;
   });
 }
 

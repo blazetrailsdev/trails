@@ -22,7 +22,8 @@
  * Constraints: no `node:` specifiers, no `process` references.
  */
 
-import ts from "typescript-5";
+import * as ts from "typescript/ast";
+import { parseSource } from "../packages/parity/lib/parse-source.js";
 
 export interface SignatureEntry {
   name: string;
@@ -36,7 +37,7 @@ export interface Drift {
 }
 
 function parse(fileName: string, source: string): ts.SourceFile {
-  return ts.createSourceFile(fileName, source, ts.ScriptTarget.ESNext, true);
+  return parseSource(fileName, source);
 }
 
 /**
@@ -60,7 +61,7 @@ function typeText(node: ts.TypeNode | undefined): string | null {
  * A parameter typed only by inference (`columnName = "id"`) has no annotation to
  * compare, so its type is `null` — a wildcard the declared side always matches.
  */
-function signatureOf(node: ts.SignatureDeclarationBase): string {
+function signatureOf(node: ts.MethodDeclaration | ts.MethodSignatureDeclaration): string {
   const typeParams = node.typeParameters?.length
     ? `<${node.typeParameters.map((p) => p.getText().replace(/\s+/g, "")).join(",")}>`
     : "";
@@ -81,13 +82,13 @@ function signatureOf(node: ts.SignatureDeclarationBase): string {
 
 /**
  * A trailing Ruby kwargs pattern, `{ ifExists, ...options }`, compares as its
- * `**options` rest, `options`: typescript-5 rejects an optional destructured
+ * `**options` rest, `options`: TypeScript rejects an optional destructured
  * parameter with no initializer in an interface (TS2339), so the declaration
  * names it plainly, and its explicit keys are left to the type literal.
  */
 function kwargsNameText(name: ts.BindingName): string {
   if (ts.isObjectBindingPattern(name)) {
-    const rest = name.elements.find((e) => e.dotDotDotToken && ts.isIdentifier(e.name));
+    const rest = name.elements.find((e) => e.dotDotDotToken && e.name && ts.isIdentifier(e.name));
     if (rest) return (rest.name as ts.Identifier).text;
   }
   return bindingNameText(name);
@@ -96,7 +97,7 @@ function kwargsNameText(name: ts.BindingName): string {
 function bindingNameText(name: ts.BindingName): string {
   if (ts.isIdentifier(name)) return name.text;
   const elements = name.elements.map((e) => {
-    if (ts.isOmittedExpression(e)) return "";
+    if (!e.name) return "";
     const property = e.propertyName ? `${e.propertyName.getText()}: ` : "";
     return `${e.dotDotDotToken ? "..." : ""}${property}${bindingNameText(e.name)}`;
   });
@@ -113,7 +114,9 @@ const WILDCARD = "*";
  * property type. `get schemaCreation(): T` on the mixin is `readonly
  * schemaCreation: T` on the interface, so both sides normalize to `: T`.
  */
-function propertySignatureOf(node: ts.GetAccessorDeclaration | ts.PropertySignature): string {
+function propertySignatureOf(
+  node: ts.GetAccessorDeclaration | ts.PropertySignatureDeclaration,
+): string {
   return `: ${typeText(node.type) ?? ""}`;
 }
 
@@ -121,7 +124,7 @@ function isPublicInstanceMember(
   member: ts.ClassElement,
 ): member is ts.MethodDeclaration | ts.GetAccessorDeclaration {
   if (!ts.isMethodDeclaration(member) && !ts.isGetAccessorDeclaration(member)) return false;
-  const modifiers = ts.getModifiers(member) ?? [];
+  const modifiers = member.getModifiers() ?? [];
   return !modifiers.some(
     (m) =>
       m.kind === ts.SyntaxKind.PrivateKeyword ||
@@ -178,9 +181,9 @@ export function interfaceSignatures(
     if (!ts.isInterfaceDeclaration(statement) || statement.name.text !== interfaceName) continue;
     for (const member of statement.members) {
       if (isWaived(source, member)) continue;
-      if (ts.isMethodSignature(member)) {
+      if (ts.isMethodSignatureDeclaration(member)) {
         entries.push({ name: member.name.getText(), signature: signatureOf(member) });
-      } else if (ts.isPropertySignature(member)) {
+      } else if (ts.isPropertySignatureDeclaration(member)) {
         entries.push({ name: member.name.getText(), signature: propertySignatureOf(member) });
       }
     }
@@ -203,8 +206,10 @@ export function requiredInterfaceMethodNames(
   for (const statement of parse(fileName, source).statements) {
     if (!ts.isInterfaceDeclaration(statement) || statement.name.text !== interfaceName) continue;
     for (const member of statement.members) {
-      if (!ts.isMethodSignature(member) && !ts.isPropertySignature(member)) continue;
-      if (member.questionToken || isWaived(source, member)) continue;
+      if (!ts.isMethodSignatureDeclaration(member) && !ts.isPropertySignatureDeclaration(member))
+        continue;
+      if (member.postfixToken?.kind === ts.SyntaxKind.QuestionToken || isWaived(source, member))
+        continue;
       names.push(member.name.getText());
     }
   }

@@ -38,7 +38,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
 import path from "node:path";
-import ts from "typescript-5";
+import * as ts from "typescript/ast";
+import { parseSource } from "../packages/parity/lib/parse-source.js";
 
 const NODE_BUILTINS = new Set(builtinModules.filter((m) => !m.startsWith("_")));
 
@@ -57,11 +58,11 @@ export interface ModuleSpecifier {
  * with the kind that decides whether a bundler resolves it.
  */
 export function moduleSpecifiers(source: string): ModuleSpecifier[] {
-  const sourceFile = ts.createSourceFile("module.js", source, ts.ScriptTarget.ESNext, true);
+  const sourceFile = parseSource("module.js", source);
   const specifiers: ModuleSpecifier[] = [];
 
   const record = (node: ts.Node | undefined, kind: SpecifierKind): void => {
-    if (node && ts.isStringLiteralLike(node)) specifiers.push({ specifier: node.text, kind });
+    if (node && ts.isStringLiteralLikeNode(node)) specifiers.push({ specifier: node.text, kind });
   };
 
   const visit = (node: ts.Node): void => {
@@ -77,10 +78,10 @@ export function moduleSpecifiers(source: string): ModuleSpecifier[] {
         record(node.arguments[0], "dynamic");
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
 
-  ts.forEachChild(sourceFile, visit);
+  sourceFile.forEachChild(visit);
   return specifiers;
 }
 

@@ -33,7 +33,8 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript-5";
+import * as ts from "typescript/ast";
+import { parseSource } from "../../packages/parity/lib/parse-source.js";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -66,15 +67,18 @@ function isPureName(name: ts.PropertyName | ts.BindingName): boolean {
 }
 
 function isPureClass(node: ts.ClassLikeDeclaration): boolean {
-  if (ts.canHaveDecorators(node) && ts.getDecorators(node)?.length) return false;
+  if (node.modifiers?.some(ts.isDecorator)) return false;
   for (const clause of node.heritageClauses ?? []) {
     if (clause.token !== ts.SyntaxKind.ExtendsKeyword) continue;
-    for (const type of clause.types) if (!isPureExpression(type.expression)) return false;
+    for (const type of clause.types)
+      if (!ts.isExpressionWithTypeArguments(type) || !isPureExpression(type.expression))
+        return false;
   }
   for (const member of node.members) {
     if (ts.isClassStaticBlockDeclaration(member)) return false;
-    if (ts.canHaveDecorators(member) && ts.getDecorators(member)?.length) return false;
-    if (member.name && !isPureName(member.name)) return false;
+    if (ts.canHaveDecorators(member) && member.modifiers?.some(ts.isDecorator)) return false;
+    const name = ts.getNameOfDeclaration(member);
+    if (name && ts.isPropertyName(name) && !isPureName(name)) return false;
     const isStatic = ts.getCombinedModifierFlags(member) & ts.ModifierFlags.Static;
     if (isStatic && ts.isPropertyDeclaration(member) && member.initializer) {
       if (!isPureExpression(member.initializer)) return false;
@@ -107,7 +111,7 @@ export function isPureExpression(expr: ts.Expression): boolean {
     ts.isAsExpression(expr) ||
     ts.isSatisfiesExpression(expr) ||
     ts.isNonNullExpression(expr) ||
-    ts.isTypeAssertionExpression(expr) ||
+    ts.isTypeAssertion(expr) ||
     ts.isSpreadElement(expr) ||
     ts.isTypeOfExpression(expr) ||
     ts.isVoidExpression(expr)
@@ -163,7 +167,7 @@ export function isPureExpression(expr: ts.Expression): boolean {
 function isAmbient(node: ts.Statement): boolean {
   return (
     ts.canHaveModifiers(node) &&
-    (ts.getModifiers(node) ?? []).some((m) => m.kind === ts.SyntaxKind.DeclareKeyword)
+    (node.getModifiers() ?? []).some((m) => m.kind === ts.SyntaxKind.DeclareKeyword)
   );
 }
 
@@ -212,7 +216,7 @@ function isTypeOnlyModule(stmt: ts.ModuleDeclaration): boolean {
 }
 
 export function hasModuleSideEffects(source: string, fileName = "module.ts"): boolean {
-  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false);
+  const sf = parseSource(fileName, source);
   return !sf.statements.every(isPureStatement);
 }
 

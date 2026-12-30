@@ -31,7 +31,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import ts from "typescript-5";
+import * as ts from "typescript/ast";
+import { parseSource } from "../packages/parity/lib/parse-source.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -58,13 +59,7 @@ export interface CastSpan {
  * position. Does not mutate anything.
  */
 export function findCandidateCasts(text: string): CastSpan[] {
-  const source = ts.createSourceFile(
-    "strip-asany-input.ts",
-    text,
-    ts.ScriptTarget.Latest,
-    /* setParentNodes */ true,
-    ts.ScriptKind.TS,
-  );
+  const source = parseSource("strip-asany-input.ts", text);
   const spans: CastSpan[] = [];
 
   const visit = (node: ts.Node): void => {
@@ -99,7 +94,7 @@ export function findCandidateCasts(text: string): CastSpan[] {
         }
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
 
