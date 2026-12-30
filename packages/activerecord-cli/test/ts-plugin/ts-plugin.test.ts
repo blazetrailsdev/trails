@@ -413,6 +413,7 @@ describe("activerecord-cli ts-plugin inputs", () => {
       modelKeys,
       modelRegistry: modelKeys,
       schemaColumnsByTable: parseSchemaTs(schema.text, schema.path),
+      inheritedStateMachines: ts5.stateMachines,
     });
     expect(ts5.models.size).toBe(11);
     for (const file of ts5.models) {

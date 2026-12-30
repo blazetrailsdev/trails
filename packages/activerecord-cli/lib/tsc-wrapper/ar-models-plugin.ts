@@ -57,7 +57,7 @@ export function constantTableAssociationTargets(
   return constantTableTargets(
     constantTable,
     filePath,
-    walk(retained.sourceFile, { isModelClass }),
+    walk(retained.sourceFile, { isModelClass, inheritedStateMachines }),
     computeRelativeImport,
     (file, name) => modelKeys.has(classKey(file, name)),
     (file, name) => inheritedStateMachines?.get(classKey(file, name))?.reflections,
@@ -120,7 +120,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         source,
         filePath,
         modelRegistry,
-        { isModelClass },
+        { isModelClass, inheritedStateMachines },
         defaultModels,
         associationTargets,
         { constantTable, root },

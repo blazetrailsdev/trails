@@ -158,6 +158,8 @@ export function appModelsPlugin(
     modelFiles: models,
     mailerKeys,
     skipListWrites,
+    link,
+    changedConstants,
   } = collectImportedBaseDescendants(typescript, files, caches.extends);
   if (
     schema !== undefined &&
@@ -208,12 +210,16 @@ export function appModelsPlugin(
     if (text === undefined) return undefined;
     let cached = parsed.get(p);
     if (cached?.text !== text) {
+      let isLinked = false;
       const classes = withTypeScript(typescript, () => {
         using retained = tsParser().createSourceFile(p, text);
-        return stateMachineClasses(retained.sourceFile);
+        return stateMachineClasses(retained.sourceFile, (name) => {
+          isLinked = true;
+          return link(name);
+        });
       });
       cached = { text, classes };
-      parsed.set(p, cached);
+      if (!isLinked) parsed.set(p, cached);
     }
     return cached.classes;
   };
@@ -221,6 +227,7 @@ export function appModelsPlugin(
     usesStateMachines ? superKeys : new Map(),
     classesOf,
     skipListWrites,
+    changedConstants,
   );
   const mailers = new Set([...mailerKeys].map(classKeyFile));
   const arModels = createArModelsPlugin({

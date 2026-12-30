@@ -8,15 +8,13 @@ import {
 import { ModelName } from "@blazetrails/activemodel";
 import type { Base } from "@blazetrails/activerecord";
 import type { Book } from "./book.ts";
-import type { Edit } from "./edit.ts";
-import type { Leaf } from "./leaf.ts";
+import type { Page } from "./page.ts";
+import type { Picture } from "./picture.ts";
+import type { Section } from "./section.ts";
 
 export const TYPES = ["Page", "Section", "Picture"];
 
 export interface Leafable extends Base {
-  leaf: Promise<Leaf | null>;
-  book: Promise<Book | null>;
-  edit: Promise<Edit | null>;
   title: string | PromiseLike<string>;
   owningBook(): Promise<Book | null>;
   searchableContent(): Promise<string | SafeBuffer | null>;
@@ -44,7 +42,7 @@ export const Leafable = defineModule({
     delegate.call(base.prototype, "title", { to: "leaf" });
   },
 
-  async owningBook(this: Leafable): Promise<Book | null> {
+  async owningBook(this: Page | Section | Picture): Promise<Book | null> {
     return (await this.book) ?? (await (await (await this.edit)?.leaf)?.book) ?? null;
   },
 

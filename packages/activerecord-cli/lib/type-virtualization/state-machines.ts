@@ -1,4 +1,5 @@
 import type * as ts from "./ts-ast.js";
+import type { Link } from "./module-links.js";
 import {
   ANY_STATE_MACHINE,
   dynamicSkippedAttributes,
@@ -6,6 +7,7 @@ import {
   type AasmCall,
   type AssociationCall,
   type ClassInfo,
+  type RuntimeCall,
   type SkippedAttributes,
   type StateMachineCall,
   type WrittenStateMachine,
@@ -18,6 +20,7 @@ export interface InheritedStateMachines {
   reflections?: readonly Reflection[];
   ancestors?: readonly SkippingAncestor[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
+  includedCalls?: readonly RuntimeCall[];
 }
 
 type SkipListKeys = "skipTimeZoneConversionForAttributes" | "mutatesInheritedList";
@@ -91,17 +94,18 @@ export function isAssociationCall(call: ClassInfo["calls"][number]): call is Ass
 
 /** @noRailsEquivalent PERMANENT */
 export const INHERITED_DECLARATION =
-  /stateMachine|aasm|through|skipTimeZoneConversionForAttributes/;
+  /stateMachine|aasm|through|\binclude\(|skipTimeZoneConversionForAttributes/;
 
 export type StateMachineClasses = ReadonlyMap<string, InheritedStateMachines>;
 
-export function stateMachineClasses(sf: ts.SourceFile): StateMachineClasses {
+export function stateMachineClasses(sf: ts.SourceFile, link?: Link): StateMachineClasses {
   const classes = new Map<string, InheritedStateMachines>();
-  for (const info of walk(sf, { isModelClass: () => true })) {
+  for (const info of walk(sf, { isModelClass: () => true, link })) {
     if (classes.has(info.name)) continue;
     const { fileName } = sf;
     const declared = {
       ...inheritStateMachines(undefined, info),
+      includedCalls: info.includedCalls,
       reflections: info.calls
         .filter(isAssociationCall)
         .map((call) => ({ fileName, className: info.name, call })),
@@ -118,6 +122,7 @@ export function inheritedStateMachines(
   superKeys: ReadonlyMap<string, string>,
   classesOf: (fileName: string) => StateMachineClasses | undefined,
   skipListWrites: ReadonlyMap<string, boolean> = new Map(),
+  changedConstants: (constants: ReadonlySet<string>) => Iterable<string> = () => [],
 ): Map<string, InheritedStateMachines> {
   const files = new Map<string, StateMachineClasses | undefined>();
   const chains = new Map<string, InheritedStateMachines>();
@@ -136,15 +141,24 @@ export function inheritedStateMachines(
     if (!files.has(file)) files.set(file, classesOf(file));
     return files.get(file)?.get(key.slice(hash + 1));
   };
+  const listOf = (key: string): SkippedAttributes | undefined =>
+    declaredBy(key)?.ancestors?.[0].skipTimeZoneConversionForAttributes;
+  const constants = new Set([...superKeys.keys()].flatMap((key) => listOf(key)?.constants ?? []));
+  const changed = new Set(constants.size > 0 ? changedConstants(constants) : []);
   const flagOwner = (key: string | undefined): void => {
     for (; key !== undefined; key = superKeys.get(key)) {
       flagged.add(key);
-      if (declaredBy(key)?.ancestors?.[0].skipTimeZoneConversionForAttributes) return;
+      const list = listOf(key);
+      for (const constant of list?.shares ?? []) changed.add(constant);
+      if (list) return;
     }
   };
   for (const [key, mutated] of skipListWrites) if (mutated) flagOwner(key);
   for (const [key, superKey] of superKeys) {
     if (declaredBy(key)?.ancestors?.[0].mutatesInheritedList) flagOwner(superKey);
+  }
+  for (const key of superKeys.keys()) {
+    if (listOf(key)?.constants?.some((constant) => changed.has(constant))) flagged.add(key);
   }
   const ownOf = (key: string): InheritedStateMachines | undefined => {
     const own = declaredBy(key);
@@ -182,12 +196,17 @@ export function inheritedStateMachines(
     const skips = [...(ownOf(key)?.ancestors ?? []), ...ancestors].some(
       (klass) => klass.skipTimeZoneConversionForAttributes,
     );
-    const own = flagged.has(key) && {
-      skipTimeZoneConversionForAttributes: dynamicSkippedAttributes(),
+    const list = listOf(key);
+    const includedCalls = declaredBy(key)?.includedCalls ?? [];
+    const own = {
+      ...(includedCalls.length > 0 && { includedCalls }),
+      ...((flagged.has(key) || list?.constants) && {
+        skipTimeZoneConversionForAttributes: flagged.has(key) ? dynamicSkippedAttributes() : list,
+      }),
     };
     if (chain.machines.length + (chain.aasm?.length ?? 0) > 0)
       inherited.set(key, { ...chain, reflections, ...own });
-    else if (reflections.length > 0 || skips)
+    else if (reflections.length > 0 || includedCalls.length > 0 || skips)
       inherited.set(key, { machines: [], staticMembers: [], reflections, ancestors, ...own });
   }
   return inherited;

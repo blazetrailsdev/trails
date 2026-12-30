@@ -1,12 +1,17 @@
 import * as ts from "typescript/ast";
-import type { Project, Symbol, Type } from "typescript/sync";
+import { SymbolFlags, type Project, type Symbol, type Type } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
 import {
   isActionMailerBaseFile,
   isActiveRecordBaseFile,
-  SKIP_LIST,
+  mentionsConstants,
+  readChangedConstants,
   readSkipListWrites,
+  SKIP_LIST,
+  WRITES_SKIP_LIST,
+  writtenIn,
 } from "./walker.js";
+import type { Link } from "./module-links.js";
 import {
   INHERITED_DECLARATION,
   inheritedStateMachines,
@@ -66,6 +71,23 @@ function classSymbols(type: Type): Symbol[] {
   return symbol?.declarations.some(({ kind }) => kind === ClassDeclaration) ? [symbol] : [];
 }
 
+function linkIn(project: Project): Link {
+  const { checker } = project;
+  return (name) => {
+    const symbol = checker.getSymbolAtLocation(name);
+    const isAlias = symbol && (symbol.flags & SymbolFlags.Alias) !== 0;
+    const target = isAlias ? checker.getAliasedSymbol(symbol) : symbol;
+    for (const handle of target?.declarations ?? []) {
+      const { name: declared } = (handle.resolve(project) ?? {}) as Partial<ts.ClassDeclaration>;
+      const sourceFile = declared?.getSourceFile();
+      if (!sourceFile || sourceFile.isDeclarationFile) continue;
+      if (sourceFile.fileName.includes("/node_modules/")) continue;
+      return { sourceFile, name: declared!.text };
+    }
+    return undefined;
+  };
+}
+
 export function collectBaseDescendants(configPath: string): WalkerResult {
   const snapshot = tsApi().createSnapshot({ openProjects: [configPath] });
   try {
@@ -79,6 +101,12 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const mailerSuperKeys = new Map<string, string>();
     const mailerMemo = new Map<Symbol, boolean>();
     const skipListWrites = new Map<string, boolean>();
+    const link = linkIn(project);
+    const sources = program
+      .getSourceFileNames()
+      .map((fileName) => program.getSourceFile(fileName))
+      .filter((sf) => sf !== undefined && !sf.isDeclarationFile);
+    const usesSkipList = sources.some((sf) => sf!.text.includes(SKIP_LIST));
     let constantTable: ConstantTableRows | undefined;
     let urlHelpersIncluded: UrlHelpersIncluded | undefined;
 
@@ -88,16 +116,18 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       if (sf && ROUTES_AUGMENTATION.test(fileName))
         urlHelpersIncluded = readUrlHelpersIncluded(sf, urlHelpersIncluded);
       if (!sf || sf.isDeclarationFile) continue;
-      const writes = (sf.text.includes(SKIP_LIST) ? readSkipListWrites(sf) : []).filter(
-        ({ receiver }) => receiver.kind !== ts.SyntaxKind.SuperKeyword,
-      );
+      const writes = (
+        usesSkipList && WRITES_SKIP_LIST.test(sf.text) ? readSkipListWrites(sf, link) : []
+      ).filter(({ receiver }) => receiver.kind !== ts.SyntaxKind.SuperKeyword);
+      const isRead = writtenIn(sf);
       const types = checker.getTypeAtLocation(writes.map(({ receiver }) => receiver));
       for (const [i, { receiver, mutated }] of writes.entries()) {
         for (const symbol of types[i] ? classSymbols(types[i]) : []) {
           const key = symKey(symbol, project);
           const named =
             receiver.getText() === symbol.name || receiver.kind === ts.SyntaxKind.ThisKeyword;
-          if (!classKeyFile(key) || (classKeyFile(key) === sf.fileName && named)) continue;
+          const isOwn = classKeyFile(key) === sf.fileName && named;
+          if (!classKeyFile(key) || (isOwn && isRead(receiver))) continue;
           skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
         }
       }
@@ -157,9 +187,18 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
         usesStateMachines || skipListWrites.size > 0 ? superKeys : new Map(),
         (fileName) => {
           const sf = program.getSourceFile(fileName);
-          return sf && stateMachineClasses(sf);
+          return sf && stateMachineClasses(sf, link);
         },
         skipListWrites,
+        (constants) => {
+          const mentions = mentionsConstants(
+            constants,
+            sources.map((sf) => sf!.text),
+          );
+          return sources
+            .filter((sf) => mentions(sf!.text))
+            .flatMap((sf) => readChangedConstants(sf!, constants, link));
+        },
       ),
     };
   } finally {

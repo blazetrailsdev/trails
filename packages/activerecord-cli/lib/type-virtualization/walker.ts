@@ -1,4 +1,7 @@
 import * as ts from "./ts-ast.js";
+import { declarationsOf, importedNodes, isImported, type Link } from "./module-links.js";
+import { readIncludedCalls } from "./included-calls.js";
+import type { InheritedStateMachines } from "./state-machines.js";
 
 export type AssociationKind = "hasMany" | "hasAndBelongsToMany" | "belongsTo" | "hasOne";
 
@@ -137,6 +140,8 @@ export interface SkippedAttributes {
   names: string[];
   ancestors: string[];
   dynamic: boolean;
+  constants?: string[];
+  shares?: string[];
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -171,6 +176,7 @@ export interface ClassInfo {
   dynamicTableName: boolean;
   skipSchemaColumns: Set<string>;
   serializedColumns: Set<string>;
+  includedCalls: readonly RuntimeCall[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
   mutatesInheritedList?: boolean;
   tableName?: string;
@@ -181,6 +187,8 @@ export const ANY_STATE_MACHINE = "*";
 
 export interface WalkOptions {
   isModelClass: (cls: ts.ClassDeclaration) => boolean;
+  inheritedStateMachines?: ReadonlyMap<string, InheritedStateMachines>;
+  link?: Link;
 }
 
 export function walk(sourceFile: ts.SourceFile, opts: WalkOptions): ClassInfo[] {
@@ -189,7 +197,7 @@ export function walk(sourceFile: ts.SourceFile, opts: WalkOptions): ClassInfo[] 
   const isModel = opts.isModelClass;
   const visit = (node: ts.Node): void => {
     if (ts.isClassDeclaration(node) && node.name && isModel(node)) {
-      out.push(buildClassInfo(node, sourceFile));
+      out.push(buildClassInfo(node, sourceFile, opts));
     }
     node.forEachChild(visit);
   };
@@ -216,7 +224,7 @@ export function walk(sourceFile: ts.SourceFile, opts: WalkOptions): ClassInfo[] 
   visitModelEnum(sourceFile);
 
   recordMergedInterfaceMembers(sourceFile, out);
-  readSkipAssignments(sourceFile, out);
+  readSkipAssignments(sourceFile, out, opts.link);
 
   return out;
 }
@@ -334,7 +342,11 @@ function resolveLexicalClassInfo(
   return out.find((c) => c.name === name);
 }
 
-function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): ClassInfo {
+function buildClassInfo(
+  cls: ts.ClassDeclaration,
+  sourceFile: ts.SourceFile,
+  { inheritedStateMachines, link }: WalkOptions,
+): ClassInfo {
   const info: ClassInfo = {
     name: cls.name!.text,
     classDecl: cls,
@@ -352,10 +364,13 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
     dynamicTableName: false,
     skipSchemaColumns: parseSkipColumns(cls, sourceFile),
     serializedColumns: new Set(),
+    includedCalls: link
+      ? readIncludedCalls(cls, link)
+      : (inheritedStateMachines?.get(constantKey(sourceFile, cls.name!.text))?.includedCalls ?? []),
   };
 
   for (const member of cls.members) {
-    readSkipMember(member, info);
+    readSkipMember(member, info, link);
     if (info.skip) {
       readSkippedMember(member, info);
       continue;
@@ -365,11 +380,12 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
       for (const s of member.body.statements) {
         readStaticAssignment(s, info);
         readSerializeCall(s, info);
-        const call = readThisCall(s);
+        const call = readCall(s);
         if (call) info.calls.push(call);
       }
     }
   }
+  if (!info.skip) info.calls.push(...info.includedCalls);
 
   return info;
 }
@@ -377,7 +393,7 @@ function buildClassInfo(cls: ts.ClassDeclaration, sourceFile: ts.SourceFile): Cl
 function readSkippedMember(member: ts.ClassElement, info: ClassInfo): void {
   if (!ts.isClassStaticBlockDeclaration(member)) return;
   for (const s of member.body.statements) {
-    const call = readThisCall(s);
+    const call = readCall(s);
     if (call?.kind === "stateMachine" || call?.kind === "aasm") info.calls.push(call);
   }
 }
@@ -468,10 +484,9 @@ export function dynamicSkippedAttributes(): SkippedAttributes {
 
 function isSkipListName(name: ts.Node | undefined): boolean {
   const computed = name?.kind === ts.SyntaxKind.ComputedPropertyName;
-  const key = computed ? (name as ts.ComputedPropertyName).expression : name;
-  if (!key || !(ts.isStringLiteralLikeNode(key) || (!computed && ts.isIdentifier(key))))
-    return false;
-  return key.text === SKIP_LIST;
+  if (computed) return literalText((name as ts.ComputedPropertyName).expression) === SKIP_LIST;
+  if (!name || !(ts.isStringLiteralLikeNode(name) || ts.isIdentifier(name))) return false;
+  return name.text === SKIP_LIST;
 }
 
 function readDeclaredList(type: ts.TypeNode | undefined): SkippedAttributes | undefined {
@@ -484,7 +499,7 @@ function readDeclaredList(type: ts.TypeNode | undefined): SkippedAttributes | un
   return { names, ancestors: [], dynamic: false };
 }
 
-function readSkipMember(member: ts.ClassElement, info: ClassInfo): void {
+function readSkipMember(member: ts.ClassElement, info: ClassInfo, link: Link | undefined): void {
   const { name, modifiers } = member as Partial<ts.NamedMemberBase>;
   const has = (kind: ts.SyntaxKind): boolean => modifiers?.some((m) => m.kind === kind) ?? false;
   if (!isSkipListName(name) || !has(ts.SyntaxKind.StaticKeyword)) return;
@@ -504,7 +519,7 @@ function readSkipMember(member: ts.ClassElement, info: ClassInfo): void {
     }
   } else return;
   info.skipTimeZoneConversionForAttributes = value
-    ? readSkippedAttributes(value, info)
+    ? readSkippedAttributes(value, info, link)
     : dynamicSkippedAttributes();
 }
 
@@ -517,7 +532,23 @@ function isAccess(node: ts.Node): node is SkipListAccess {
 function accessName(node: ts.Node): string | undefined {
   if (ts.isPropertyAccessExpression(node)) return node.name.text;
   const key = (node as Partial<ts.ElementAccessExpression>).argumentExpression;
-  return key && ts.isStringLiteralLikeNode(key) ? key.text : undefined;
+  return key && literalText(key);
+}
+
+const constantStrings = new WeakMap<ts.SourceFile, Map<string, string | undefined>>();
+
+function literalText(expression: ts.Expression): string | undefined {
+  const key = unwrapped(expression);
+  if (ts.isStringLiteralLikeNode(key)) return key.text;
+  if (!ts.isIdentifier(key)) return undefined;
+  const sourceFile = key.getSourceFile();
+  const strings = constantStrings.get(sourceFile) ?? new Map<string, string | undefined>();
+  constantStrings.set(sourceFile, strings);
+  if (!strings.has(key.text)) {
+    const value = constantDeclaration(key)?.value;
+    strings.set(key.text, value && ts.isStringLiteralLikeNode(value) ? value.text : undefined);
+  }
+  return strings.get(key.text);
 }
 
 function isSkipList(node: ts.Node): node is SkipListAccess {
@@ -546,7 +577,8 @@ function wrapping(node: ts.Node): ts.Node {
   return node;
 }
 
-function isMemberName(node: ts.Node): boolean {
+/** @noRailsEquivalent PERMANENT */
+export function isMemberName(node: ts.Node): boolean {
   const { parent } = node;
   const { name, propertyName, right } = parent as Partial<ts.BindingElement & ts.QualifiedName>;
   if (parent.kind === ts.SyntaxKind.BindingElement) return propertyName === node;
@@ -554,7 +586,8 @@ function isMemberName(node: ts.Node): boolean {
   return name === node && /^(Prop|Method|[GS]etA|EnumM)/.test(ts.SyntaxKind[parent.kind]);
 }
 
-function isBinding(node: ts.Identifier): boolean {
+/** @noRailsEquivalent PERMANENT */
+export function isBinding(node: ts.Identifier): boolean {
   const { kind } = node.parent;
   return (
     (node.parent as Partial<ts.BindingElement>).name === node &&
@@ -563,7 +596,8 @@ function isBinding(node: ts.Identifier): boolean {
   );
 }
 
-function nodesIn(root: ts.Node): ts.Node[] {
+/** @noRailsEquivalent PERMANENT */
+export function nodesIn(root: ts.Node): ts.Node[] {
   const nodes: ts.Node[] = [];
   const visit = (node: ts.Node): void => {
     if (node.kind === ts.SyntaxKind.HeritageClause) return;
@@ -574,7 +608,8 @@ function nodesIn(root: ts.Node): ts.Node[] {
   return nodes;
 }
 
-function namesIn(nodes: readonly ts.Node[]): ts.Identifier[] {
+/** @noRailsEquivalent PERMANENT */
+export function namesIn(nodes: readonly ts.Node[]): ts.Identifier[] {
   return nodes.filter(ts.isIdentifier).filter((node) => !isMemberName(node));
 }
 
@@ -635,12 +670,29 @@ function isMutation(node: ts.Node): node is SkipListAccess {
   return isAccess(node) && !isKept && isWritten(node);
 }
 
-function lastName(node: ts.Node | undefined): string | undefined {
+/** @noRailsEquivalent PERMANENT */
+export function lastName(node: ts.Node | undefined): string | undefined {
   const { name, text } = (node ?? {}) as { name?: { text?: string }; text?: string };
   return name?.text ?? text;
 }
 
-function isChangedLater(list: ts.Node, nodes: readonly ts.Node[], holder?: ts.Node): boolean {
+function mutatedArgument(node: ts.Node): ts.Expression | undefined {
+  if (!ts.isCallExpression(node)) return undefined;
+  const { expression: callee, arguments: args } = node;
+  const text = callee.getText();
+  if (/^(Object\.(assign|definePropert(y|ies))|Reflect\.(set|\w+Property))$/.test(text))
+    return args[0];
+  if (!ts.isPropertyAccessExpression(callee) || !/^(call|apply|bind)$/.test(callee.name.text))
+    return undefined;
+  return ARRAY_MUTATORS.has(lastName(callee.expression) ?? "") ? args[0] : undefined;
+}
+
+function isChangedLater(
+  list: ts.Node,
+  nodes: readonly ts.Node[],
+  renamed: ReadonlyMap<string, string>,
+  holder?: ts.Node,
+): boolean {
   const held = new Set<string | undefined>();
   const hold = (target: ts.Node): void => {
     const names = ts.isPropertyAccessExpression(target) ? [target.name] : nodesIn(target);
@@ -648,21 +700,37 @@ function isChangedLater(list: ts.Node, nodes: readonly ts.Node[], holder?: ts.No
   };
   const { parent: direct } = wrapping(list);
   const isVariable = direct.kind === ts.SyntaxKind.VariableDeclaration;
-  const alias = lastName(isVariable ? direct : holder);
+  const aliases = new Set([lastName(isVariable ? direct : holder)]);
   const isHeld = (source: ts.Node): boolean =>
     nodesIn(source).some((node) => {
       if (node !== list && !(ts.isIdentifier(node) && held.has(node.text))) return false;
-      return !(node === list || lastName(node) === alias) || !isRead(node) || isListValue(node);
+      return !(node === list || aliases.has(lastName(node))) || !isRead(node) || isListValue(node);
     });
   if (holder) hold(holder);
   for (let size = -1; size < held.size;) {
     size = held.size;
+    for (const [local, name] of renamed) {
+      for (const key of held) {
+        if (key === local || key?.startsWith(`${local}()`))
+          held.add(name + key.slice(local.length));
+      }
+    }
     for (const node of nodes) {
       const { name, parameters } = node as Partial<ts.FunctionDeclaration>;
       const { parent } = wrapping(node);
       const called = `${lastName(node) ?? lastName(parent) ?? ""}()`;
       const isArgument = ts.isCallExpression(parent) && isHeld(parent);
-      if (parameters && (isArgument || held.has(called))) parameters.forEach((p) => hold(p.name));
+      const shift = Number(parameters?.[0]?.name.getText() === "this");
+      parameters?.forEach((p, i) => {
+        const isPassed = (key: string | undefined): boolean => {
+          if (!key?.startsWith(called) || key === called) return false;
+          const at = Number(key.slice(called.length)) - i + shift;
+          return at === 0 || (at > 0 && p.dotDotDotToken !== undefined);
+        };
+        const isAny = isArgument || held.has(called);
+        if (!isAny && [...aliases].some(isPassed)) aliases.add(lastName(p.name));
+        if (isAny || [...held].some(isPassed)) hold(p.name);
+      });
       if (ts.isClassDeclaration(node) || ts.isSourceFile(node) || !isHeld(node)) continue;
       if (name && !ts.isPropertyAccessExpression(node)) hold(name);
       if (ts.isBinaryExpression(node) && isWritten(node.left)) hold(node.left);
@@ -671,14 +739,30 @@ function isChangedLater(list: ts.Node, nodes: readonly ts.Node[], holder?: ts.No
       const callee = node.expression as ts.PropertyAccessExpression;
       const args = [...(node.arguments ?? [])];
       if (lastName(callee.expression) && args.some(isHeld)) hold(callee.expression);
-      const names = [callee, callee.expression, ...args].map(lastName);
+      const names = [callee.expression, ...args].map(lastName);
       for (const name of names) if (name) held.add(`${name}()`);
+      const method = lastName(callee);
+      const passed = args.flatMap((arg, i) => (isHeld(arg) ? i : []));
+      const isSpread = args.some((arg) => arg.kind === ts.SyntaxKind.SpreadElement);
+      if (method && passed.length > 0 && !isSpread) {
+        for (const i of passed) {
+          held.add(`${method}()${i}`);
+          const arg = unwrapped(args[i]);
+          if (arg === list || (ts.isIdentifier(arg) && aliases.has(arg.text)))
+            aliases.add(`${method}()${i}`);
+        }
+      } else if (method) held.add(`${method}()`);
     }
   }
-  return nodes.some((node) => isMutation(node) && isHeld(node.expression));
+  return nodes.some((node) => {
+    const mutated = isMutation(node) ? node.expression : mutatedArgument(node);
+    return mutated !== undefined && isHeld(mutated);
+  });
 }
 
-function readConstant(name: ts.Identifier): ts.Expression | undefined {
+function constantDeclaration(
+  name: ts.Identifier,
+): { value: ts.Expression; uses: ts.Identifier[] } | undefined {
   const references = namesIn(nodesIn(name.getSourceFile())).filter((n) => n.text === name.text);
   const [bound, ...others] = references.filter(isBinding);
   const declaration = bound?.parent as ts.VariableDeclaration | undefined;
@@ -686,9 +770,19 @@ function readConstant(name: ts.Identifier): ts.Expression | undefined {
     return undefined;
   if (!declaration.initializer) return undefined;
   if (!/^const\b/.test(declaration.parent.getText())) return undefined;
-  const value = unwrapped(declaration.initializer);
-  if (ts.isStringLiteralLikeNode(value)) return value;
   const uses = references.filter((node) => !isBinding(node));
+  return { value: unwrapped(declaration.initializer), uses };
+}
+
+function readConstant(name: ts.Identifier, link: Link | undefined): ts.Expression | undefined {
+  if (isImported(name)) {
+    const target = link?.(name);
+    const names = target ? namesIn(declarationsOf(target).flatMap(nodesIn)) : [];
+    const bound = names.find((n) => isBinding(n) && n.text === target?.name);
+    return bound && readConstant(bound, link);
+  }
+  const { value, uses } = constantDeclaration(name) ?? {};
+  if (!value || !uses || ts.isStringLiteralLikeNode(value)) return value;
   const lists = uses.filter(isListValue).length;
   const shared =
     lists > 1 ||
@@ -698,7 +792,11 @@ function readConstant(name: ts.Identifier): ts.Expression | undefined {
   return !shared && uses.every(isRead) ? value : undefined;
 }
 
-function linkedNodes(sourceFile: ts.SourceFile): (node: ts.Node) => readonly ts.Node[] {
+function linkedNodes(
+  sourceFile: ts.SourceFile,
+  link?: Link,
+  renamed = new Map<string, string>(),
+): (node: ts.Node) => readonly ts.Node[] {
   const imports = sourceFile.statements.filter(ts.isImportDeclaration).flatMap(nodesIn);
   const imported = new Set(namesIn(imports).map(({ text }) => text));
   const isShared = (name: ts.Identifier): boolean =>
@@ -726,13 +824,32 @@ function linkedNodes(sourceFile: ts.SourceFile): (node: ts.Node) => readonly ts.
         if (isLinked && !ts.isImportDeclaration(to.statement)) linked.add(to);
       }
     }
-    return [...linked].flatMap(({ nodes }) => nodes);
+    const local = [...linked].flatMap(({ nodes }) => nodes);
+    return link ? [...local, ...importedNodes(node, link, renamed)] : local;
   };
+}
+
+function isConstructed(type: ts.Node): boolean {
+  const { UnionType, IntersectionType, ParenthesizedType } = ts.SyntaxKind;
+  const { TypeReference, ConstructorType, ConstructSignature } = ts.SyntaxKind;
+  let { parent } = type;
+  while ([UnionType, IntersectionType, ParenthesizedType].includes(parent.kind)) {
+    parent = parent.parent;
+  }
+  return [TypeReference, ConstructorType, ConstructSignature].includes(parent.kind);
 }
 
 function isClassName(receiver: ts.Node, variables: ReadonlySet<string>): boolean {
   const { ThisKeyword, SuperKeyword } = ts.SyntaxKind;
-  if (receiver.kind === ThisKeyword || receiver.kind === SuperKeyword) return true;
+  if (receiver.kind === SuperKeyword) return true;
+  if (receiver.kind === ThisKeyword) {
+    let member = receiver;
+    while (!ts.isSourceFile(member) && !ts.isClassDeclaration(member.parent)) {
+      if (ts.isFunctionDeclaration(member) || ts.isFunctionExpression(member)) return false;
+      member = member.parent;
+    }
+    return !ts.isSourceFile(member);
+  }
   const names = receiver.getText().split(".");
   const isPath = names.every((name) => /^[\w$]+$/.test(name)) && names[0] !== "this";
   return isPath && !variables.has(names[0]) && /^[A-Z]/.test(names.at(-1)!);
@@ -753,6 +870,17 @@ function readAssignedList(
   return list || sources.some(mentionsList) ? {} : undefined;
 }
 
+function readDefinedList({
+  expression,
+  arguments: [, key, value, receiver],
+}: ts.CallExpression): { value?: ts.Expression } | undefined {
+  const callee = expression.getText();
+  if (!key || literalText(key) !== SKIP_LIST) return undefined;
+  if (callee === "Reflect.set") return { value: receiver ? undefined : value };
+  if (!/^(Object|Reflect)\.defineProperty$/.test(callee)) return undefined;
+  return { value: propertyValue(value, "value") };
+}
+
 /** @noRailsEquivalent PERMANENT */
 export interface SkipListWrite {
   receiver: ts.Node;
@@ -762,9 +890,10 @@ export interface SkipListWrite {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
+export function readSkipListWrites(sourceFile: ts.SourceFile, link?: Link): SkipListWrite[] {
   const writes: SkipListWrite[] = [];
-  const linkedTo = linkedNodes(sourceFile);
+  const renamed = new Map<string, string>();
+  const linkedTo = linkedNodes(sourceFile, link, renamed);
   const variables = new Set(
     namesIn(nodesIn(sourceFile))
       .filter(isBinding)
@@ -787,13 +916,11 @@ export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
       const isThis = node.kind === ts.SyntaxKind.ThisKeyword;
       if (!isThis && !ts.isPropertyAccessExpression(node) && !ts.isIdentifier(node)) continue;
       if (node === receiver || isMemberName(node) || isReadOnly(node)) continue;
-      const { parent: use } = node;
-      const type = use.parent?.kind === ts.SyntaxKind.UnionType ? use.parent : use;
-      const { TypeReference } = ts.SyntaxKind;
-      if (use.kind === TypeReference && type.parent.kind !== TypeReference) continue;
+      if (node.parent.kind === ts.SyntaxKind.TypeReference && !isConstructed(node.parent)) continue;
       const text = node.getText();
-      if (!/^[\w$.]+$/.test(text) || (!isThis && seen.has(text))) continue;
-      seen.add(text);
+      const id = `${node.getSourceFile().fileName}#${text}`;
+      if (!/^[\w$.]+$/.test(text) || (!isThis && seen.has(id))) continue;
+      seen.add(id);
       writes.push({ receiver: node, mutated });
     }
   };
@@ -808,8 +935,11 @@ export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
     node.forEachChild(visit);
     if (ts.isCallExpression(node)) {
       const [target, ...sources] = node.arguments;
-      if (!target || node.expression.getText() !== "Object.assign") return;
-      const list = readAssignedList(sources, mentionsList);
+      if (!target) return;
+      const list =
+        node.expression.getText() === "Object.assign"
+          ? readAssignedList(sources, mentionsList)
+          : readDefinedList(node);
       if (list) add(target, { mutated: false, statement: node.parent, value: list.value });
       return;
     }
@@ -820,7 +950,8 @@ export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
       const { name, propertyName, initializer } = node as ts.BindingElement;
       const holder = node.kind === ts.SyntaxKind.BindingElement ? name : (initializer ?? name);
       const taken =
-        isSkipListName(propertyName ?? name) && isChangedLater(node, linkedTo(node), holder);
+        isSkipListName(propertyName ?? name) &&
+        isChangedLater(node, linkedTo(node), renamed, holder);
       if (taken) add(node as ts.Expression, { mutated: true });
       return;
     }
@@ -839,7 +970,7 @@ export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
       ASSIGNMENT.test(write.operatorToken.getText());
     const access = unwrapped(target as ts.Expression);
     const called = ts.isCallExpression(write) && write.expression === target && isMutation(access);
-    const kept = isRead(node) ? isListValue(node) : isChangedLater(node, linkedTo(node));
+    const kept = isRead(node) ? isListValue(node) : isChangedLater(node, linkedTo(node), renamed);
     if (!assigned && !called && !kept) return;
     const value =
       assigned && target === node && write.operatorToken.kind === ts.SyntaxKind.EqualsToken
@@ -852,7 +983,62 @@ export function readSkipListWrites(sourceFile: ts.SourceFile): SkipListWrite[] {
   return writes;
 }
 
-function readSkipAssignments(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
+/** @noRailsEquivalent PERMANENT */
+export const WRITES_SKIP_LIST = new RegExp(`${SKIP_LIST}|\\bObject\\.assign\\(`);
+
+/** @noRailsEquivalent PERMANENT */
+export function writtenIn(sourceFile: ts.SourceFile): (receiver: ts.Node) => boolean {
+  let written: Set<number> | undefined;
+  return (receiver) => {
+    if (receiver.getSourceFile() !== sourceFile) return false;
+    written ??= new Set(readSkipListWrites(sourceFile).map(({ receiver: { pos } }) => pos));
+    return written.has(receiver.pos);
+  };
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function mentionsConstants(
+  constants: ReadonlySet<string>,
+  texts: readonly string[],
+): (text: string) => boolean {
+  const names = [...constants].map((key) => key.slice(key.lastIndexOf("#") + 1));
+  const either = names.map((name) => name.replaceAll("$", "\\$")).join("|");
+  const rename = new RegExp(`\\b(${either})\\s+as\\b|\\bexport\\s+default\\s+(${either})\\b`);
+  const isRenamed = texts.some((text) => rename.test(text));
+  return (text) => isRenamed || names.some((name) => text.includes(name));
+}
+
+function constantKey(sourceFile: ts.SourceFile, name: string): string {
+  return `${sourceFile.fileName}#${name}`;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function readChangedConstants(
+  sourceFile: ts.SourceFile,
+  constants: ReadonlySet<string>,
+  link: Link,
+): string[] {
+  const renamed = new Map<string, string>();
+  const linkedTo = linkedNodes(sourceFile, link, renamed);
+  return nodesIn(sourceFile)
+    .filter(ts.isIdentifier)
+    .flatMap((name) => {
+      const target = isBinding(name) || !isImported(name) ? undefined : link(name);
+      const key = target && constantKey(target.sourceFile, target.name);
+      if (!key || !constants.has(key)) return [];
+      const node = isMemberName(name) ? name.parent : name;
+      const isChanged = isListValue(node)
+        ? readSkipListWrites(sourceFile, link).some(({ mutated }) => mutated)
+        : !isRead(node) && isChangedLater(node, linkedTo(node), renamed);
+      return isChanged ? key : [];
+    });
+}
+
+function readSkipAssignments(
+  sourceFile: ts.SourceFile,
+  out: readonly ClassInfo[],
+  link: Link | undefined,
+): void {
   if (!sourceFile.text.includes(SKIP_LIST)) return;
   const deferred = new Set<ClassInfo>();
   for (const { receiver, mutated, statement, value } of readSkipListWrites(sourceFile)) {
@@ -876,7 +1062,7 @@ function readSkipAssignments(sourceFile: ts.SourceFile, out: readonly ClassInfo[
         (ts.isClassStaticBlockDeclaration(block.parent) && block.parent.parent === info.classDecl));
     info.skipTimeZoneConversionForAttributes =
       value && unconditional && !deferred.has(info)
-        ? readSkippedAttributes(value, info)
+        ? readSkippedAttributes(value, info, link)
         : dynamicSkippedAttributes();
   }
 }
@@ -886,7 +1072,13 @@ function receiverClassInfo(out: readonly ClassInfo[], receiver: ts.Node): ClassI
   if (receiver.kind !== ts.SyntaxKind.ThisKeyword && receiver.kind !== ts.SyntaxKind.SuperKeyword) {
     return undefined;
   }
-  let member: ts.Node = receiver;
+  const cls = staticClass(receiver);
+  return cls && out.find((info) => info.classDecl === cls);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function staticClass(receiver: ts.Node): ts.ClassDeclaration | undefined {
+  let member = receiver;
   while (!ts.isClassDeclaration(member.parent)) {
     member = member.parent;
     if (
@@ -902,10 +1094,14 @@ function receiverClassInfo(out: readonly ClassInfo[], receiver: ts.Node): ClassI
     (member as Partial<ts.NamedMemberBase>).modifiers?.some(
       (m) => m.kind === ts.SyntaxKind.StaticKeyword,
     );
-  return isStatic ? out.find((info) => info.classDecl === member.parent) : undefined;
+  return isStatic ? member.parent : undefined;
 }
 
-function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAttributes {
+function readSkippedAttributes(
+  value: ts.Expression,
+  info: ClassInfo,
+  link: Link | undefined,
+): SkippedAttributes {
   const out: SkippedAttributes = { names: [], ancestors: [], dynamic: false };
   const [parent] =
     info.classDecl.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)
@@ -913,17 +1109,28 @@ function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAt
   const superclass =
     parent && ts.isExpressionWithTypeArguments(parent) ? parent.expression.getText() : undefined;
   const constants = new Set<string>();
-  const readValue = (value: ts.Expression, read: (value: ts.Expression) => void): void => {
+  const readValue = (
+    value: ts.Expression,
+    read: (value: ts.Expression) => void,
+    isShared = false,
+  ): void => {
     const el = unwrapped(value);
-    if (!ts.isIdentifier(el)) return read(el);
-    const constant = constants.has(el.text) ? undefined : readConstant(el);
+    const member = ts.isPropertyAccessExpression(el) ? el.name : el;
+    const name = ts.isIdentifier(member) && isImported(member) ? member : el;
+    if (!ts.isIdentifier(name)) return read(el);
+    const id = constantKey(name.getSourceFile(), name.text);
+    const constant = constants.has(id) ? undefined : readConstant(name, link);
     if (!constant) {
       out.dynamic = true;
       return;
     }
-    constants.add(el.text);
-    readValue(constant, read);
-    constants.delete(el.text);
+    const { parent } = wrapping(constant);
+    const key = constantKey(parent.getSourceFile(), lastName(parent)!);
+    (out.constants ??= []).push(key);
+    if (isShared) (out.shares ??= []).push(key);
+    constants.add(id);
+    readValue(constant, read, isShared);
+    constants.delete(id);
   };
   const readElement = (el: ts.Expression): void => {
     if (ts.isStringLiteralLikeNode(el)) out.names.push(el.text);
@@ -959,6 +1166,7 @@ function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAt
     if (isSelf && own) {
       out.names.push(...own.names);
       out.ancestors.push(...own.ancestors);
+      if (own.constants) (out.constants ??= []).push(...own.constants);
       out.dynamic ||= own.dynamic || constants.size > 0;
     } else if (
       isSelf ||
@@ -968,7 +1176,7 @@ function readSkippedAttributes(value: ts.Expression, info: ClassInfo): SkippedAt
       out.ancestors.push(SUPERCLASS);
     } else out.ancestors.push(receiver.getText());
   };
-  readValue(value, readList);
+  readValue(value, readList, true);
   return out;
 }
 
@@ -1023,17 +1231,22 @@ function readSerializeCall(stmt: ts.Statement, info: ClassInfo): void {
   if (nameArg && ts.isStringLiteralLikeNode(nameArg)) info.serializedColumns.add(nameArg.text);
 }
 
-function readThisCall(stmt: ts.Statement): RuntimeCall | null {
+/** @noRailsEquivalent PERMANENT */
+export function readCall(
+  stmt: ts.Statement,
+  receiver = "this",
+  typeText = (type: ts.TypeNode): string => type.getText(),
+): RuntimeCall | null {
   if (!ts.isExpressionStatement(stmt)) return null;
   const call = stmt.expression;
   if (!ts.isCallExpression(call)) return null;
   const callee = call.expression;
   if (!ts.isPropertyAccessExpression(callee)) return null;
   const method = callee.name.text;
-  if (method === "stateMachine" && isExtendOfThis(callee.expression)) {
+  if (method === "stateMachine" && isExtendOf(callee.expression, receiver)) {
     return readStateMachineCall(call, false);
   }
-  if (callee.expression.kind !== ts.SyntaxKind.ThisKeyword) return null;
+  if (callee.expression.getText() !== receiver) return null;
 
   switch (method) {
     case "attribute":
@@ -1061,7 +1274,7 @@ function readThisCall(stmt: ts.Statement): RuntimeCall | null {
     case "acceptsNestedAttributesFor":
       return readNestedAttributesCall(call);
     case "scope":
-      return readScopeCall(call);
+      return readScopeCall(call, typeText);
     case "enum":
       return readEnumCall(call);
     case "aliasAttribute":
@@ -1205,7 +1418,10 @@ function readNestedAttributesCall(call: ts.CallExpression): NestedAttributesCall
   return { kind: "acceptsNestedAttributesFor", names: readStringLiterals([...call.arguments]) };
 }
 
-function readScopeCall(call: ts.CallExpression): ScopeCall | null {
+function readScopeCall(
+  call: ts.CallExpression,
+  typeText: (type: ts.TypeNode) => string,
+): ScopeCall | null {
   const [nameArg, fnArg] = call.arguments;
   if (!nameArg || !ts.isStringLiteralLikeNode(nameArg)) return null;
   if (!fnArg) return { kind: "scope", name: nameArg.text, paramsAfterThis: [] };
@@ -1217,15 +1433,19 @@ function readScopeCall(call: ts.CallExpression): ScopeCall | null {
   return {
     kind: "scope",
     name: nameArg.text,
-    paramsAfterThis: rest.map(renderScopeParam),
+    paramsAfterThis: rest.map((p) => renderScopeParam(p, typeText)),
   };
 }
 
-function renderScopeParam(p: ts.ParameterDeclaration): string {
+function renderScopeParam(
+  p: ts.ParameterDeclaration,
+  typeText: (type: ts.TypeNode) => string,
+): string {
   const name = p.name.getText();
-  if (p.dotDotDotToken) return `...${name}: ${p.type ? p.type.getText() : "unknown[]"}`;
+  const type = p.type && typeText(p.type);
+  if (p.dotDotDotToken) return `...${name}: ${!type || type === "unknown" ? "unknown[]" : type}`;
   const optional = p.questionToken != null || p.initializer != null ? "?" : "";
-  if (p.type) return `${name}${optional}: ${p.type.getText()}`;
+  if (type) return `${name}${optional}: ${type}`;
   if (!p.initializer) return `${name}: unknown`;
   return `${name}${optional}: ${inferLiteralType(p.initializer)}`;
 }
@@ -1293,12 +1513,12 @@ function readEnumValues(node: ts.Expression): string[] | null {
   return null;
 }
 
-function isExtendOfThis(node: ts.Expression): boolean {
+function isExtendOf(node: ts.Expression, receiver: string): boolean {
   return (
     ts.isCallExpression(node) &&
     ts.isIdentifier(node.expression) &&
     node.expression.text === "extend" &&
-    node.arguments[0]?.kind === ts.SyntaxKind.ThisKeyword
+    node.arguments[0]?.getText() === receiver
   );
 }
 
