@@ -1,6 +1,7 @@
 import * as ts from "./ts-ast.js";
 import { bySource } from "./by-source.js";
 import {
+  isAccess,
   isBinding,
   isMemberName,
   isWritten,
@@ -112,7 +113,7 @@ const assignments = bySource((sourceFile) =>
     .flatMap(({ left, right }) =>
       nodesIn(left)
         .filter(ts.isIdentifier)
-        .filter((name) => holderOf(name) === undefined)
+        .filter((name) => !isAccess(name.parent))
         .map((name) => ({ name, value: right })),
     ),
 );

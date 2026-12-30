@@ -703,6 +703,10 @@ export class Sub extends Lists {
       ["a shadowing module", `import * as m from "./f.js";\nfunction f(m: R) { m.Post.x = []; }`],
       ["a shadowing const", `{ const Post: any = {}; Post.x = []; }`],
       [
+        "an object holding a loaded module",
+        `{ let reg; reg = { Post: { x: ["a"] } }; reg.m = await load(); const { Post } = reg; Post.x = []; }`,
+      ],
+      [
         "a typed shadow",
         `const reg = { m: { Post: { x: ["a"] } } };\nfunction f({ Post }: typeof reg.m) { Post.x = []; }`,
       ],
