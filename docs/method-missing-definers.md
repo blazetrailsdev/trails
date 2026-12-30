@@ -66,4 +66,5 @@ Class-specific rules live in the owning package's `CLAUDE.md`, under
 | `state_machines/state_context.rb`                     | Proxy (proto chain)   |
 | `aasm/dsl_helper.rb`                                  | Proxy (proto chain)   |
 | `flipper/adapters/memoizable.rb`                      | Proxy (proto chain)   |
+| `flipper/adapters/http/redacted_debug_output.rb`      | Proxy (proto chain)   |
 | `flipper/types/actor.rb`                              | Proxy (proto chain)   |

@@ -1066,6 +1066,15 @@ export function runtime(): "node" | "bun" {
 }
 
 /**
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function runtimeVersion(): string {
+  const { process: proc, Bun } = globalThis as { process?: NodeProcessLike; Bun?: BunLike };
+  return proc?.versions?.bun ?? proc?.versions?.node ?? Bun?.version ?? "";
+}
+
+/**
  * `getattr` / `setattr` / `set_noecho` (`vendor/ruby/v3.3.11/ext/io/console/console.c:252-291`)
  * on the terminal behind fd 0. Node exposes termios only through
  * `setRawMode`, which also clears `ICANON`, `ISIG` and `ICRNL` where

@@ -82,6 +82,18 @@ reader (`Flipper::Actor`) or a method (`Identifier`); `Types::Actor` takes both.
 the adapter awaits `schemaCache.columnsHash` first. That call also raises for a
 missing table, as Ruby's does.
 
+## The HTTP client names its own host (`client-language`)
+
+Upstream sends `client-language: ruby`, the Ruby version and `RUBY_ENGINE`. The port
+sends `typescript`, the version of the JS runtime and `node` or `bun`, so that the
+server is not told it is talking to Ruby (RFC 0407, Open question 5).
+
+## `RedactedDebugOutput#<<` is `write`
+
+`Net::HTTP` writes its debug output with `<<` in Ruby and with `write` in ruby-compat
+(`HttpDebugOutput`). So `write` is the method that redacts, where Ruby's `write` would
+go through `method_missing` unredacted.
+
 ## The Mongo, Moneta, Sequel and Rollout adapters are not ported
 
 trails has no port of their client libraries. `adapters/mongo.rb`,
