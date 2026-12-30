@@ -1,12 +1,6 @@
 import * as ts from "./ts-ast.js";
-import {
-  bySource,
-  declarationsOf,
-  importedNodes,
-  isImported,
-  usersOf,
-  type Link,
-} from "./module-links.js";
+import { bySource } from "./by-source.js";
+import { declarationsOf, importedNodes, isImported, usersOf, type Link } from "./module-links.js";
 import { readIncludedCalls } from "./included-calls.js";
 import type { InheritedStateMachines } from "./state-machines.js";
 

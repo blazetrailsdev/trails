@@ -60,15 +60,19 @@ function qualifiedType(type: ts.TypeNode, fileName: string): string {
   let text = type.getText();
   if (sourceFile.fileName === fileName) return text;
   const imports = importsOf(sourceFile);
-  const names = namesIn(nodesIn(type)).filter((name) => !isBinding(name));
-  for (const name of names.reverse()) {
+  if (/\bimport\(\s*["'`]\./.test(text)) return "unknown";
+  const names = namesIn(nodesIn(type)).reverse();
+  const { TypeParameter, ImportType } = ts.SyntaxKind;
+  const own = names.filter(({ parent }) => parent.kind === TypeParameter).map(({ text }) => text);
+  for (const name of names) {
+    if (isBinding(name) || own.includes(name.text) || name.parent.kind === ImportType) continue;
     const [declared] = declarationsOf({ sourceFile, name: name.text });
     if (!declared && !imports.has(name.text)) continue;
     const { modifiers } = (declared ?? {}) as Partial<ts.ClassDeclaration>;
     const words = modifiers?.map((modifier) => modifier.getText()) ?? [];
-    const own = words.includes("default") ? "default" : name.text;
+    const local = words.includes("default") ? "default" : name.text;
     const [from, exported] =
-      imports.get(name.text) ?? (words.includes("export") ? [sourceFile.fileName, own] : []);
+      imports.get(name.text) ?? (words.includes("export") ? [sourceFile.fileName, local] : []);
     if (!from) return "unknown";
     const file = File.expandPath(from, File.dirname(sourceFile.fileName));
     const specifier = /^[./]/.test(from) ? computeRelativeImport(fileName, file) : from;

@@ -1,4 +1,5 @@
 import * as ts from "./ts-ast.js";
+import { bySource } from "./by-source.js";
 import { isBinding, isMemberName, lastName, namesIn } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
@@ -14,16 +15,6 @@ export interface Link {
 }
 
 type Renames = [from: string, to: string][];
-
-/** @noRailsEquivalent PERMANENT */
-export function bySource<T>(read: (sourceFile: ts.SourceFile) => T) {
-  const cache = new WeakMap<ts.SourceFile, { value: T }>();
-  return (sourceFile: ts.SourceFile): T => {
-    const cached = cache.get(sourceFile) ?? { value: read(sourceFile) };
-    cache.set(sourceFile, cached);
-    return cached.value;
-  };
-}
 
 /** @noRailsEquivalent PERMANENT */
 export const importsOf = bySource((sourceFile) => {

@@ -521,7 +521,7 @@ describe("collectBaseDescendants", () => {
       ["defineModule", "base", "defineModule({\n  [included](base) {\n", "},\n});"],
       ["Concern", "this", "{};\nextend(Accessable, Concern).included(null, function () {\n", "});"],
     ])("types what a concern's included hook declares with %s", (_, base, open, close) => {
-      const params = `user: User, at: Local, by: By[], m: users.User, d: D, o: Opt, cb: (User: User) => void, n = 1, ...rest: Local[]`;
+      const params = `user: User, at: Local, by: By[], m: users.User, d: D, o: Opt, cb: (User: User) => void, i: import("../user.js").User, p: import("pkg").User, g: <User>(a: User) => User, n = 1, ...rest: Local[]`;
       const app = {
         ...models("\n  static {\n    include(this, Accessable);\n  }\n"),
         "app/models/post/ordered.ts": `export const Ordered = defineModule({\n  [included](base: typeof Base): void {\n    base.scope("ordered", function () { return this; });\n  },\n});\n`,
@@ -538,7 +538,7 @@ describe("collectBaseDescendants", () => {
       const [user, by] = ['import("./user.js")', 'import("./post/accessable.js")'];
       expect(find(/declare static by: \((.*)\) =>/)).toEqual(
         twice(
-          `user: ${user}.User, at: unknown, by: ${by}.By[], m: ${user}.User, d: ${user}.default, o: ${by}.default, cb: (User: ${user}.User) => void, n?: number, ...rest: unknown[]`,
+          `user: ${user}.User, at: unknown, by: ${by}.By[], m: ${user}.User, d: ${user}.default, o: ${by}.default, cb: (User: ${user}.User) => void, i: unknown, p: import("pkg").User, g: <User>(a: User) => User, n?: number, ...rest: unknown[]`,
         ),
       );
     });
