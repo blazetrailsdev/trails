@@ -1,11 +1,8 @@
 import { asJson, indexWith, isBlank, isPlainObject } from "@blazetrails/activesupport";
 import { rbCheckArrayType } from "@blazetrails/ruby-compat/array";
 import { hashAset } from "@blazetrails/ruby-compat/hash";
-import {
-  methodCacheSerial,
-  rbModAncestors,
-  rbModInstanceMethod,
-} from "@blazetrails/ruby-compat/include";
+import { rbModAncestors, rbModInstanceMethod } from "@blazetrails/ruby-compat/include";
+import { _cacheThrough, methodCacheSerial } from "@blazetrails/ruby-compat/method-cache";
 import { camelized, rbFSend, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 import { NoMethodError, RuntimeError } from "./attribute-assignment.js";
@@ -81,20 +78,19 @@ export function serializableHash(
         (items as Serialization[]).map((a) => {
           if (typeof a?.serializableHash !== "function") {
             throw new NoMethodError(
-              `undefined method 'serializableHash' for an instance of ${a.constructor.name}`,
+              `undefined method 'serializableHash' for ${a == null ? "nil" : `an instance of ${a.constructor.name}`}`,
             );
           }
           return a.serializableHash(opts);
         }),
       );
     } else {
-      const record = records as Serialization;
-      if (typeof record.serializableHash !== "function") {
+      if (typeof (records as Serialization).serializableHash !== "function") {
         throw new NoMethodError(
-          `undefined method 'serializableHash' for an instance of ${record.constructor.name}`,
+          `undefined method 'serializableHash' for an instance of ${(records as object).constructor.name}`,
         );
       }
-      hashAset(result, assocName, record.serializableHash(opts));
+      hashAset(result, assocName, (records as Serialization).serializableHash(opts));
     }
   });
 
@@ -127,16 +123,17 @@ export interface SerializeOptions {
 /** @perf 25% — PERMANENT */
 const _shadowedReaders = new WeakMap<object, { serial: number; keys: Map<string, boolean> }>();
 
-/** @perf 25% — PERMANENT */
 export function readAttributeForSerialization(this: SerializationRecord, key: string): unknown {
   const record = this as {
     _attributes?: { isKey?(name: string): boolean };
     attribute?(name: string): unknown;
   };
-  const proto = Object.getPrototypeOf(this) as object;
+  const proto = Object.getPrototypeOf(this) as object | null;
+  if (proto === null) return rbFSend(this, key);
   let memo = _shadowedReaders.get(proto);
   if (memo?.serial !== methodCacheSerial) {
     _shadowedReaders.set(proto, (memo = { serial: methodCacheSerial, keys: new Map() }));
+    _cacheThrough(proto);
   }
   let shadowed = memo.keys.get(key);
   if (shadowed === undefined) {
