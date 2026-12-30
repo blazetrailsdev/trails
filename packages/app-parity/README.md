@@ -350,6 +350,8 @@ attribute's, may have their trails spelling, as may all of them in an app with n
 `levels.models.macros` adds the macros of a gem or of the app, by their Ruby names, each
 with the option keys to compare; other keys are ignored:
 
+<!-- typecheck:skip -->
+
 ```ts
 levels: { models: { macros: { acts_as_list: ["scope", "column"], acts_as_paranoid: [] } } },
 ```
@@ -394,6 +396,8 @@ mailers and channels are actions, and each mailer action is listed with the view
 renders, which the `views` level counts. `levels.jobs.mailers` (or `jobs`, or
 `channels`) takes `disabled: { reason }`, which excludes that sub-level's items:
 
+<!-- typecheck:skip -->
+
 ```ts
 levels: { jobs: { mailers: { disabled: { reason: "mail is sent by another service" } } } },
 ```
@@ -413,6 +417,8 @@ rest as Minitest. The others read every test file one way.
 `test/models/book_test.rb` has tests too. An example is named by the titles of its groups
 and its own, joined with spaces, and matches the `it` whose `describe` titles and own title
 join to the same name. `levels.tests.nameJoin: "leaf"` compares only the example's own title:
+
+<!-- typecheck:skip -->
 
 ```ts
 levels: { tests: { framework: "rspec", nameJoin: "leaf" } },
@@ -458,6 +464,8 @@ names the Rails method, apart from one the port has not set. The manifest knows
 
 `levels.config.exclude` also takes `{ setting, reason }`, for a setting that means nothing
 in the port. It excludes that setting in every file:
+
+<!-- typecheck:skip -->
 
 ```ts
 levels: {
@@ -520,7 +528,7 @@ Items are found the same way in every level:
 | `api`    | each `def` and `scope` under `app/` and `lib/`  | the member of that name in the file it ports to |
 | `models` | each macro an `app/models/` class body calls    | the same call in the class it ports to          |
 | `tests`  | each `test "…"`, `def test_*` and RSpec example | the `it` / `test` title in the file it ports to |
-| `schema` | each statement and column of a `schema.rb`      | the same one in its `schema.ts`                 |
+| `schema` | each statement and column of a dump             | the same one in its `schema.ts`                 |
 |          | each migration                                  | the migration of that version                   |
 | `deps`   | each gem the `Gemfile` names                    | the `@blazetrails/*` package that ports it      |
 
@@ -557,8 +565,16 @@ Dumps and migrations that only the port has are listed with `+`. Of a dump, its 
 and each table, column, index, foreign key, extension and other statement. One
 that both sides have with different options is listed with them, such as
 `users.role [null: false → true]`, and counts as not ported. Order, comments and
-the names of indexes and constraints are not compared. An app that keeps
-`db/structure.sql` instead is told that the dump is unsupported; its migrations count.
+the names of indexes and constraints are not compared.
+
+An app that keeps `db/structure.sql` instead has it parsed, without a database, and
+compared with the port's `db/schema.ts` in the same way. The dialect is the `adapter` or
+`url` of that database in `config/database.yml`; `levels.schema.structureSqlDialect`
+(`"postgresql"`, `"mysql"` or `"sqlite"`) overrides it. A statement the parser does not
+read, such as a function, a trigger or a view, is listed as `unread: CREATE FUNCTION …` and
+counts as not ported, and so is the collation of an index column, which `schema.rb` cannot hold. Parentheses in a check constraint that do not
+change its meaning are ignored, since `pg_dump` adds its own.
+
 An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
 `Gemfile.lock` reads it. Reading `db/schema.ts` needs
 `@blazetrails/activerecord-cli` in the port, and a schema with foreign keys,

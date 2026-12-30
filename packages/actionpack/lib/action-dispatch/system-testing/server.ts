@@ -16,6 +16,7 @@ export const vite: {
   url: string | undefined;
   drivers: Record<string, (app: RackMiddleware | undefined) => Promise<unknown>>;
   currentDriver: string;
+  pendingRequests: Set<{ url?: string }>;
 } = {
   app: undefined,
   appHost: undefined,
@@ -27,6 +28,7 @@ export const vite: {
   url: undefined,
   drivers: {},
   currentDriver: "rack_test",
+  pendingRequests: new Set(),
 };
 
 export class Server {
@@ -74,7 +76,11 @@ export class Server {
               });
               return () => {
                 server.middlewares.use((req, res, next) => {
-                  new node(vite.app!).service(req, res).catch(next);
+                  vite.pendingRequests.add(req);
+                  new node(vite.app!)
+                    .service(req, res)
+                    .finally(() => vite.pendingRequests.delete(req))
+                    .catch(next);
                 });
               };
             },

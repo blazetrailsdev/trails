@@ -6,6 +6,7 @@ export const DATABASE_YML = "config/database.yml";
 export interface DatabaseRow {
   name: string;
   primary: boolean;
+  adapter?: string;
   migrationsPaths: string[];
   dumps: string[];
   given: string[];
@@ -14,6 +15,7 @@ export interface DatabaseRow {
 
 export interface Database {
   name: string;
+  adapter?: string;
   migrationsPaths: string[];
   dumps: string[];
 }
@@ -53,7 +55,7 @@ export async function mergeDatabases(
     });
   const isCertain = (key: string, decided: string) =>
     rows.some((r) => r.key === key && r.given.includes(decided));
-  for (const { name, key, migrationsPaths, dumps, erb } of rows) {
+  for (const { name, key, adapter, migrationsPaths, dumps, erb } of rows) {
     for (const [decidedKey, line] of Object.entries(erb)) {
       if (isCertain(key, decidedKey)) continue;
       const whole = {
@@ -67,6 +69,7 @@ export async function mergeDatabases(
     const known = merged.get(key);
     merged.set(key, {
       name: key,
+      adapter: known?.adapter ?? adapter,
       migrationsPaths: [...new Set([...(known?.migrationsPaths ?? []), ...migrationsPaths])],
       dumps: [...new Set([...(known?.dumps ?? []), ...dumps])],
     });

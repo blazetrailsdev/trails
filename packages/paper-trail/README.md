@@ -4,7 +4,19 @@ Records a version each time a model is created, updated, destroyed or touched, s
 you can see who changed what and go back. It is the port of the Ruby
 [paper_trail](https://github.com/paper-trail-gem/paper_trail) gem 17.0.1.
 
+<!-- typecheck:setup
+import "@blazetrails/paper-trail";
+import { Base } from "@blazetrails/activerecord";
+declare class ApplicationRecord extends Base {}
+interface Article {
+  title: string;
+}
+-->
+
 ```ts
+import type { PaperTrailModel } from "@blazetrails/paper-trail";
+
+interface Article extends PaperTrailModel {}
 class Article extends ApplicationRecord {
   static {
     this.hasPaperTrail();
@@ -14,10 +26,10 @@ class Article extends ApplicationRecord {
 const article = await Article.create({ title: "First" });
 await article.update({ title: "Second" });
 
-const version = await article.versions.last();
+const version = (await article.versions.last())!;
 version.event; // "update"
 await version.changeset(); // { title: ["First", "Second"], … }
-const before = await version.reify();
+const before = (await version.reify()) as Article;
 before.title; // "First"
 await before.save(); // puts it back
 ```
@@ -47,22 +59,30 @@ The `object` column holds YAML, and `reify` and `changeset` raise
 `Psych::DisallowedClass` for a class that is not permitted, as in Rails. Permit the
 ones a row holds in `config/application.ts`:
 
+<!-- typecheck:setup
+import "@blazetrails/trailties/all";
+-->
+
 ```ts
+import { Trails } from "@blazetrails/trailties";
 import { Value } from "@blazetrails/activerecord/type/time.js";
 import { TimeWithZone, TimeZone } from "@blazetrails/activesupport";
 import { Date, Time } from "@blazetrails/date";
 import { BigDecimal } from "@blazetrails/ruby-compat/big-decimal";
 
-// in the Application class's static block:
-this.config.activeRecord.yamlColumnPermittedClasses = [
-  Value,
-  TimeWithZone,
-  TimeZone,
-  BigDecimal,
-  Date,
-  Symbol,
-  Time,
-];
+export class Application extends Trails.Application {
+  static {
+    this.config.activeRecord.yamlColumnPermittedClasses = [
+      Value,
+      TimeWithZone,
+      TimeZone,
+      BigDecimal,
+      Date,
+      Symbol,
+      Time,
+    ];
+  }
+}
 ```
 
 `--with-changes` adds the `object_changes` column, which `changeset()` and the
@@ -87,21 +107,34 @@ model yet, call `await PaperTrail.Version.loadSchema()` first.
 
 ## Options
 
+<!-- typecheck:setup
+import "@blazetrails/paper-trail";
+import { Base } from "@blazetrails/activerecord";
+declare class ApplicationRecord extends Base {}
+-->
+
 ```ts
-this.hasPaperTrail({
-  on: ["create", "update", "destroy", "touch"],
-  only: ["title", "body"],
-  ignore: ["viewCount"],
-  skip: ["file"],
-  if: (article) => article.published,
-  limit: 10,
-  meta: {
-    author_id: ":authorId",
-    source: "import",
-    word_count: (article) => article.body.split(" ").length,
-  },
-  versions: { className: "ArticleVersion" },
-});
+class Article extends ApplicationRecord {
+  declare published: boolean;
+  declare body: string;
+
+  static {
+    this.hasPaperTrail({
+      on: ["create", "update", "destroy", "touch"],
+      only: ["title", "body"],
+      ignore: ["viewCount"],
+      skip: ["file"],
+      if: (article: Article) => article.published,
+      limit: 10,
+      meta: {
+        author_id: ":authorId",
+        source: "import",
+        word_count: (article: Article) => article.body.split(" ").length,
+      },
+      versions: { className: "ArticleVersion" },
+    });
+  }
+}
 ```
 
 In `meta`, `":authorId"` calls the record's `authorId`, and a string with no colon
@@ -110,6 +143,11 @@ is stored as it is. Each key of `meta` is a column of the versions table.
 ## Who did it
 
 In a controller:
+
+<!-- typecheck:setup
+import "@blazetrails/paper-trail/frameworks/trails.js";
+import { ActionController } from "@blazetrails/actionpack";
+-->
 
 ```ts
 export class ApplicationController extends ActionController.Base {
@@ -126,6 +164,10 @@ versioning off for a controller.
 
 In a job, or anywhere else:
 
+<!-- typecheck:setup
+import { PaperTrail } from "@blazetrails/paper-trail";
+-->
+
 ```ts
 PaperTrail.request().whodunnit = "import job";
 ```
@@ -133,6 +175,12 @@ PaperTrail.request().whodunnit = "import job";
 Trails clears this when the request or the job ends, so the next one starts empty.
 
 To set it for some code only, pass a block:
+
+<!-- typecheck:setup
+import { PaperTrail } from "@blazetrails/paper-trail";
+import type { Base } from "@blazetrails/activerecord";
+declare const article: Base;
+-->
 
 ```ts
 await PaperTrail.request({ whodunnit: "importer" }, async () => {
@@ -149,6 +197,11 @@ see each other's settings.
 If the app does not load `@blazetrails/trailties`, nothing clears the settings
 between requests, just as in Ruby without request_store's middleware. Wrap each
 request or job in an `ActiveSupport` executor that does it:
+
+<!-- typecheck:setup
+import { Executor, IsolatedExecutionState } from "@blazetrails/activesupport";
+declare const executor: typeof Executor;
+-->
 
 ```ts
 executor.toComplete(() => IsolatedExecutionState.delete("paper_trail"));
@@ -168,6 +221,10 @@ Versions are stored as YAML in `text` columns. On PostgreSQL, change `object` an
 
 To write JSON to `text` columns instead:
 
+<!-- typecheck:setup
+import { PaperTrail } from "@blazetrails/paper-trail";
+-->
+
 ```ts
 PaperTrail.serializer = PaperTrail.Serializers.JSON;
 ```
@@ -176,6 +233,13 @@ PaperTrail.serializer = PaperTrail.Serializers.JSON;
 
 `@blazetrails/paper-trail/vitest` turns versioning off before each test, clears
 `whodunnit`, and adds three matchers. Import it in your setup file.
+
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+import { describe, expect, it } from "vitest";
+declare class Article extends Base {}
+declare const article: Article;
+-->
 
 ```ts
 import { describeWithVersioning, withVersioning } from "@blazetrails/paper-trail/vitest";

@@ -143,6 +143,8 @@ describe("levels", () => {
       [{ views: { extensions: { ".erb": "tse" } } }, "levels.views.extensions must map"],
       [{ models: { macros: { "acts as": [] } } }, "levels.models.macros must map"],
       [{ schema: { databases: { a: "b.ts" } } }, "levels.schema.databases must map"],
+      // @ts-expect-error -- unknown dialect
+      [{ schema: { structureSqlDialect: "db2" } }, "levels.schema.structureSqlDialect must be"],
       // @ts-expect-error -- not a boolean
       [{ schema: { migrations: "no" } }, "levels.schema.migrations must be a boolean"],
       // @ts-expect-error -- not a string

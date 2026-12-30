@@ -55,12 +55,8 @@ export async function detectLayout(rubyRoot: string): Promise<AppLayout> {
   if ((await isDir("app")) || (await isDir("lib")) || paths.other) surfaces.push("api");
   if ((await isDir("app/models")) || paths.models) surfaces.push("models");
   if ((await isDir("test")) || (await isDir("spec")) || paths.tests) surfaces.push("tests");
-  const isRubyDump = await isFile("db/schema.rb");
-  const isSqlDump = !isRubyDump && (await isFile("db/structure.sql"));
-  if (isRubyDump || isSqlDump || (await isDir("db/migrate"))) surfaces.push("schema");
-  if (isSqlDump) {
-    notes.push("db/structure.sql found: the dump itself is not compared yet, the migrations are");
-  }
+  const isDump = (await isFile("db/schema.rb")) || (await isFile("db/structure.sql"));
+  if (isDump || (await isDir("db/migrate"))) surfaces.push("schema");
   if (await isFile("Gemfile.lock")) {
     surfaces.push("deps");
   } else {

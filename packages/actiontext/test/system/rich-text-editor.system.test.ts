@@ -14,7 +14,8 @@ describe("ActionText::RichTextEditorTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    t.assertions = expect.getState().assertionCalls;
+    await t.afterTeardown();
   });
 
   it("attaches and uploads image file", async () => {

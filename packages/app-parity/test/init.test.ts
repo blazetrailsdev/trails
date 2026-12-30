@@ -53,10 +53,7 @@ export default defineParityConfig({
     await railsApp("app/", "spec/", "db/structure.sql");
     await init(port, ["--rails=../rails"]);
     expect(await config()).toContain('surfaces: ["api", "tests", "schema"],\n});');
-    expect(lines.slice(1)).toEqual([
-      "  db/structure.sql found: the dump itself is not compared yet, the migrations are",
-      "  no Gemfile.lock found: the deps surface is off",
-    ]);
+    expect(lines.slice(1)).toEqual(["  no Gemfile.lock found: the deps surface is off"]);
   });
 
   it("claims engines, packs and worker directories", async () => {

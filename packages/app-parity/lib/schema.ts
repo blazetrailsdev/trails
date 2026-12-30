@@ -12,6 +12,8 @@ import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
 import { File, globFiles, loadActiveSupport } from "./sibling.js";
 import { loadSchemaTsParser, schemaTsParserSource } from "./sibling.js";
+import type { StructureSqlDialect } from "./sql-tokens.js";
+import { parseStructureSql } from "./structure-sql.js";
 
 export type RubySchema = SchemaDefinition;
 
@@ -445,6 +447,30 @@ function parseDefinition(
   }
 }
 
+function dialectOf(adapter = ""): StructureSqlDialect | undefined {
+  if (/^postg/.test(adapter)) return "postgresql";
+  if (/^(mysql|trilogy)/.test(adapter)) return "mysql";
+  return adapter.startsWith("sqlite") ? "sqlite" : undefined;
+}
+
+const NESTED = String.raw`((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)`;
+const GROUP = new RegExp(String.raw`\(${NESTED}\)`, "g");
+const WHOLE = new RegExp(String.raw`(?<=Constraint )\(${NESTED}\)$`);
+const TERM = new RegExp(
+  String.raw`(?<=^|Constraint |\(|\bAND |\bOR )\(${NESTED}\)(?=$|\)| AND | OR )`,
+  "gi",
+);
+
+function withoutRedundantParens(check: string): string {
+  const kept = check
+    .replace(WHOLE, "$1")
+    .replace(/(?<!\w)\(([^\s()]+|\w+\([^()]*\)|ARRAY\[[^()]*\])\)(?=::)/g, "$1")
+    .replace(TERM, (_, inner) =>
+      /\bOR\b/i.test(inner.replace(GROUP, "")) ? `(${withoutRedundantParens(inner)})` : inner,
+    );
+  return kept === check ? kept : withoutRedundantParens(kept);
+}
+
 async function compareDump(
   app: SchemaApp,
   rubyFile: string,
@@ -478,10 +504,14 @@ async function compareDump(
           throw error;
         })
       : UNINFLECTED;
-  const compared = compareItems(
-    schemaItems({ ...schema, schemaVersion }, inflector),
-    port ? schemaItems(port, inflector) : [],
-  );
+  const isSql = /\.sql$/.test(rubyFile);
+  const items = (definition: SchemaDefinition): SchemaItem[] =>
+    schemaItems(definition, inflector).map((item) => {
+      if (!isSql || !/\b(c|addC)heckConstraint /.test(item.name)) return item;
+      return { ...item, name: withoutRedundantParens(item.name) };
+    });
+  const compared = compareItems(items({ ...schema, schemaVersion }), port ? items(port) : []);
+  if (isSql) compared.extra = compared.extra.filter((name) => name !== "extension plpgsql");
   return { rubyFile, tsFile: port && tsFile, surface, ...compared };
 }
 
@@ -511,7 +541,15 @@ export async function compareSchema(
   const isDump = (f: string) => /structure\.sql$/.test(f) || dumpDatabase(f, databases);
   for (const rubyFile of files.filter((f) => /\.sql$/.test(f) && isDump(f))) {
     if (Object.hasOwn(rubyFiles, rubyFile.replace(/structure\.sql$/, "schema.rb"))) continue;
-    const unsupported = `schema surface unsupported (${File.basename(rubyFile)})`;
+    const { adapter } = dumpDatabase(rubyFile, databases) ?? {};
+    const dialect = app.levels.schema.structureSqlDialect ?? dialectOf(adapter);
+    if (dialect !== undefined) {
+      const sql = await File.readAsync(File.join(app.rubyRoot, rubyFile));
+      const schema = parseStructureSql(sql, dialect);
+      results.push(await compareDump(app, rubyFile, schema, cache, databases));
+      continue;
+    }
+    const unsupported = `${rubyFile} is not read: set levels.schema.structureSqlDialect`;
     results.push({ rubyFile, tsFile: null, surface, items: [], extra: [], unsupported });
   }
   const compared = migrations

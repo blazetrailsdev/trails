@@ -9,12 +9,19 @@ import { vite } from "../../lib/action-dispatch/system-testing/server.js";
 import { imagePath } from "../../lib/action-dispatch/system-testing/test-helpers/screenshot-helper.js";
 
 const trails = TopLevel.Trails;
+let slowRequest = "";
+const answerSlowly = async () => {
+  slowRequest = "started";
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  slowRequest = "finished";
+  return 200;
+};
 TopLevel.Trails = {
   ...trails,
   root: () => new Pathname(Dir.pwd()),
   application: {
-    call: async () => [
-      200,
+    call: async ({ PATH_INFO }: Record<string, unknown>) => [
+      PATH_INFO === "/slow" ? await answerSlowly() : 200,
       { "content-type": "text/html" },
       ['<h1>Posts</h1><label>Title <input name="title" value="Hello"></label>'],
     ],
@@ -59,5 +66,15 @@ describe("SystemTestCase driven by playwright", () => {
     const path = imagePath.call(test);
     expect(path).toContain(`${inject("screenshotDirectory")}/failures_`);
     expect((await getFs().stat!(path)).size).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("waits for the requests of a closed page", async () => {
+    const test = new PostsTest("testVisitingThePosts");
+    const page = await test.page();
+    await page.goto(new URL("posts", vite.url).href);
+    await page.evaluate(() => void (new Image().src = "/slow"));
+    await expect.poll(() => slowRequest).toBe("started");
+    await test.afterTeardown();
+    expect(slowRequest).toBe("finished");
   }, 60_000);
 });

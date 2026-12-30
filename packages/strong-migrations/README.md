@@ -99,6 +99,11 @@ feature, so they do nothing until trails has it.
 
 Active Record caches database columns at runtime, so if you drop a column, it can cause exceptions until your app reboots.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class RemoveSomeColumnFromUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -111,6 +116,11 @@ export class RemoveSomeColumnFromUsers extends Migration.get(8.1) {
 
 1. Tell Active Record to ignore the column from its cache
 
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+declare class ApplicationRecord extends Base {}
+-->
+
 ```ts
 export class User extends ApplicationRecord {
   static {
@@ -121,6 +131,11 @@ export class User extends ApplicationRecord {
 
 2. Deploy the code
 3. Write a migration to remove the column (wrap in `safetyAssured` block)
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class RemoveSomeColumnFromUsers extends Migration.get(8.1) {
@@ -140,6 +155,11 @@ export class RemoveSomeColumnFromUsers extends Migration.get(8.1) {
 #### Bad
 
 Changing the type of a column causes the entire table to be rewritten. During this time, reads and writes are blocked in Postgres, and writes are blocked in MySQL and MariaDB.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class ChangeSomeColumnType extends Migration.get(8.1) {
@@ -187,6 +207,11 @@ A safer approach is to:
 
 Renaming a column that's in use will cause errors in your application.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class RenameSomeColumn extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -211,6 +236,11 @@ A safer approach is to:
 #### Bad
 
 Renaming a table that's in use will cause errors in your application.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class RenameUsersToCustomers extends Migration.get(8.1) {
@@ -237,6 +267,11 @@ A safer approach is to:
 
 The `force` option can drop an existing table.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class CreateUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -250,6 +285,11 @@ export class CreateUsers extends Migration.get(8.1) {
 #### Good
 
 Create tables without the `force` option.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class CreateUsers extends Migration.get(8.1) {
@@ -268,6 +308,11 @@ If you intend to drop an existing table, run `dropTable` first.
 #### Bad
 
 Adding an auto-incrementing column (`serial`/`bigserial` in Postgres and `AUTO_INCREMENT` in MySQL and MariaDB) causes the entire table to be rewritten. During this time, reads and writes are blocked in Postgres, and writes are blocked in MySQL and MariaDB.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddIdToCitiesUsers extends Migration.get(8.1) {
@@ -288,6 +333,11 @@ Create a new table and migrate the data with the same steps as [renaming a table
 #### Bad
 
 Adding a stored generated column causes the entire table to be rewritten. During this time, reads and writes are blocked in Postgres, and writes are blocked in MySQL and MariaDB.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddSomeColumnToUsers extends Migration.get(8.1) {
@@ -313,6 +363,11 @@ Made safe by [`safeByDefault`](#safe-by-default) on Postgres.
 
 Adding a foreign key blocks writes on both tables.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddForeignKeyOnUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -322,6 +377,11 @@ export class AddForeignKeyOnUsers extends Migration.get(8.1) {
 ```
 
 or
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddReferenceToUsers extends Migration.get(8.1) {
@@ -335,6 +395,11 @@ export class AddReferenceToUsers extends Migration.get(8.1) {
 
 Add the foreign key without validating existing rows:
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddForeignKeyOnUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -344,6 +409,11 @@ export class AddForeignKeyOnUsers extends Migration.get(8.1) {
 ```
 
 Then validate them in a separate migration.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class ValidateForeignKeyOnUsers extends Migration.get(8.1) {
@@ -356,6 +426,11 @@ export class ValidateForeignKeyOnUsers extends Migration.get(8.1) {
 #### Good - MySQL and MariaDB
 
 If you are 100% sure all rows are valid and migrations do not use a connection pooler, you can add the foreign key without validating existing rows:
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddForeignKeyOnUsers extends Migration.get(8.1) {
@@ -384,6 +459,11 @@ Made safe by [`safeByDefault`](#safe-by-default) on Postgres.
 
 Adding a check constraint blocks reads and writes in Postgres and blocks writes in MySQL and MariaDB while every row is checked.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddCheckConstraint extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -396,6 +476,11 @@ export class AddCheckConstraint extends Migration.get(8.1) {
 
 Add the check constraint without validating existing rows:
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddCheckConstraint extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -405,6 +490,11 @@ export class AddCheckConstraint extends Migration.get(8.1) {
 ```
 
 Then validate them in a separate migration.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class ValidateCheckConstraint extends Migration.get(8.1) {
@@ -421,6 +511,11 @@ There is no known safe way to do this (check constraints can be added with `NOT 
 ### Executing SQL directly
 
 The package can't ensure safety for raw SQL statements. Make really sure that what you're doing is safe, then use:
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class ExecuteSQL extends Migration.get(8.1) {
@@ -440,6 +535,12 @@ Note: this package does not detect dangerous backfills.
 
 Active Record creates a transaction around each migration, and backfilling in the same transaction that alters a table keeps the table locked for the [duration of the backfill](https://wework.github.io/data/2015/11/05/add-columns-with-default-values-to-large-tables-in-rails-postgres/).
 
+<!-- typecheck:setup
+import { Base, Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+declare class User extends Base {}
+-->
+
 ```ts
 export class AddSomeColumnToUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -454,6 +555,12 @@ Also, running a single query to update data can cause issues for large tables.
 #### Good
 
 There are three keys to backfilling safely: batching, throttling, and running it outside a transaction. Use the Trails console or a separate migration with `static { this.disableDdlTransactionBang(); }`.
+
+<!-- typecheck:setup
+import { Base, Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+declare class User extends Base {}
+-->
 
 ```ts
 export class BackfillSomeColumn extends Migration.get(8.1) {
@@ -482,6 +589,11 @@ Made safe by [`safeByDefault`](#safe-by-default).
 
 In Postgres, adding an index non-concurrently blocks writes.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddSomeIndexToUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -493,6 +605,11 @@ export class AddSomeIndexToUsers extends Migration.get(8.1) {
 #### Good
 
 Add indexes concurrently.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddSomeIndexToUsers extends Migration.get(8.1) {
@@ -522,6 +639,11 @@ Made safe by [`safeByDefault`](#safe-by-default).
 
 Trails adds an index non-concurrently to references by default, which blocks writes in Postgres.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddReferenceToUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -533,6 +655,11 @@ export class AddReferenceToUsers extends Migration.get(8.1) {
 #### Good
 
 Make sure the index is added concurrently.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddReferenceToUsers extends Migration.get(8.1) {
@@ -552,6 +679,11 @@ export class AddReferenceToUsers extends Migration.get(8.1) {
 
 In Postgres, adding a unique constraint creates a unique index, which blocks reads and writes.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddUniqueConstraint extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -563,6 +695,11 @@ export class AddUniqueConstraint extends Migration.get(8.1) {
 #### Good
 
 Create a unique index concurrently, then use it for the constraint.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddUniqueConstraint extends Migration.get(8.1) {
@@ -589,6 +726,11 @@ export class AddUniqueConstraint extends Migration.get(8.1) {
 
 In Postgres, adding an exclusion constraint blocks reads and writes while every row is checked.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddExclusionConstraint extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -607,6 +749,11 @@ There is no known safe way to do this (exclusion constraints cannot be marked `N
 
 In Postgres, there's no equality operator for the `json` column type, which can cause errors for existing `SELECT DISTINCT` queries in your application.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddPropertiesToUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -618,6 +765,11 @@ export class AddPropertiesToUsers extends Migration.get(8.1) {
 #### Good
 
 Use `jsonb` instead.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddPropertiesToUsers extends Migration.get(8.1) {
@@ -633,6 +785,11 @@ export class AddPropertiesToUsers extends Migration.get(8.1) {
 
 Adding a column with a volatile default value to an existing table causes the entire table to be rewritten. During this time, reads and writes are blocked.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddSomeColumnToUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -644,6 +801,11 @@ export class AddSomeColumnToUsers extends Migration.get(8.1) {
 #### Good
 
 Instead, add the column without a default value, then change the default.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddSomeColumnToUsers extends Migration.get(8.1) {
@@ -668,6 +830,11 @@ Made safe by [`safeByDefault`](#safe-by-default).
 
 In Postgres, setting `NOT NULL` on an existing column blocks reads and writes while every row is checked.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class SetSomeColumnNotNull extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -679,6 +846,11 @@ export class SetSomeColumnNotNull extends Migration.get(8.1) {
 #### Good
 
 Instead, add a check constraint.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class SetSomeColumnNotNull extends Migration.get(8.1) {
@@ -692,6 +864,11 @@ export class SetSomeColumnNotNull extends Migration.get(8.1) {
 ```
 
 Then validate it in a separate migration. Once the check constraint is validated, you can safely set `NOT NULL` on the column and drop the check constraint.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class ValidateSomeColumnNotNull extends Migration.get(8.1) {
@@ -717,6 +894,11 @@ export class ValidateSomeColumnNotNull extends Migration.get(8.1) {
 
 Renaming an enum value that's in use will cause errors in your application.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class RenameDoneToCompleted extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -733,6 +915,11 @@ A safer approach is to:
 2. Update application code to handle both values and write the new value
 3. Backfill data from the old value to the new value
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddCompletedToStatus extends Migration.get(8.1) {
   async up(): Promise<void> {
@@ -748,6 +935,11 @@ Removing enum values is not supported in Postgres (without creating a new enum).
 #### Bad
 
 Renaming a schema that's in use will cause errors in your application.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class RenameUsersToCustomers extends Migration.get(8.1) {
@@ -776,6 +968,11 @@ A safer approach is to:
 
 In MySQL and MariaDB, using the `COPY` algorithm blocks writes.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddSomeIndexToUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -787,6 +984,11 @@ export class AddSomeIndexToUsers extends Migration.get(8.1) {
 #### Good
 
 Use the default algorithm.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddSomeIndexToUsers extends Migration.get(8.1) {
@@ -802,6 +1004,11 @@ export class AddSomeIndexToUsers extends Migration.get(8.1) {
 
 In MySQL and MariaDB, adding a column with an expression default value to an existing table causes the entire table to be rewritten. During this time, writes are blocked.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddSomeColumnToUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -813,6 +1020,11 @@ export class AddSomeColumnToUsers extends Migration.get(8.1) {
 #### Good
 
 Instead, add the column without a default value, then change the default.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddSomeColumnToUsers extends Migration.get(8.1) {
@@ -837,6 +1049,11 @@ Then [backfill the data](#backfilling-data).
 
 Adding a non-unique index with more than three columns rarely improves performance.
 
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
+
 ```ts
 export class AddSomeIndexToUsers extends Migration.get(8.1) {
   async change(): Promise<void> {
@@ -848,6 +1065,11 @@ export class AddSomeIndexToUsers extends Migration.get(8.1) {
 #### Good
 
 Instead, start an index with columns that narrow down the results the most.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class AddSomeIndexToUsers extends Migration.get(8.1) {
@@ -862,6 +1084,11 @@ For Postgres, be sure to add them concurrently.
 ## Assuring safety
 
 Wrap a step in `safetyAssured` once you are sure it is safe. The block must be `async`.
+
+<!-- typecheck:setup
+import { Migration } from "@blazetrails/activerecord";
+import "@blazetrails/strong-migrations";
+-->
 
 ```ts
 export class MySafeMigration extends Migration.get(8.1) {
@@ -886,11 +1113,19 @@ stopping them:
 - adding a check constraint
 - setting `NOT NULL` on an existing column
 
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
+
 ```ts
 StrongMigrations.safeByDefault = true;
 ```
 
 ## Custom checks
+
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
 
 ```ts
 StrongMigrations.addCheck(function (method, args) {
@@ -904,6 +1139,10 @@ Use `function`, not an arrow function: `this` is the migration. The check can be
 `removeColumn` always needs `safetyAssured`, so a custom check cannot see it.
 
 ## Turning checks on and off
+
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
 
 ```ts
 StrongMigrations.enableCheck("removeIndex");
@@ -922,6 +1161,10 @@ StrongMigrations.errorMessages.addColumnDefault = "Your custom instructions";
 
 ## Existing migrations
 
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
+
 ```ts
 StrongMigrations.startAfter = 20260101000000;
 ```
@@ -933,6 +1176,10 @@ current time.
 
 A migration that waits for a lock makes every later query on that table wait behind it, so
 set a short lock timeout and a long statement timeout.
+
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
 
 ```ts
 import { hours, seconds } from "@blazetrails/activesupport";
@@ -952,6 +1199,10 @@ ALTER ROLE myuser SET statement_timeout = '1h';
 
 ### Retries
 
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
+
 ```ts
 StrongMigrations.lockTimeoutRetries = 3;
 StrongMigrations.lockTimeoutRetryDelay = 10;
@@ -966,6 +1217,10 @@ in the gem too.
 A lock timeout while an index is being added concurrently leaves an invalid index behind,
 and running the migration again then fails. To remove it first:
 
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
+
 ```ts
 StrongMigrations.removeInvalidIndexes = true;
 ```
@@ -975,12 +1230,20 @@ StrongMigrations.removeInvalidIndexes = true;
 If production runs another database version than development, name it so that the right
 checks run. It is ignored outside the development and test environments.
 
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
+
 ```ts
 StrongMigrations.targetVersion = 16;
 StrongMigrations.targetVersion = { primary: 16, catalog: 18 };
 ```
 
 ## Analyzing tables
+
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
 
 ```ts
 StrongMigrations.autoAnalyze = true;
@@ -989,6 +1252,10 @@ StrongMigrations.autoAnalyze = true;
 Runs `ANALYZE` on a table after an index is added to it.
 
 ## Column order in the schema file
+
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
 
 ```ts
 StrongMigrations.alphabetizeSchema = true;
@@ -1003,6 +1270,10 @@ with the order migrations ran in. To do it once, run
 The gem has no SQLite adapter, and neither does the port. Each migration prints
 `Unsupported adapter: SQLite`, and only the checks that do not depend on the database run.
 To turn everything off, including the warning:
+
+<!-- typecheck:setup
+import { StrongMigrations } from "@blazetrails/strong-migrations";
+-->
 
 ```ts
 StrongMigrations.skipDatabase("primary");

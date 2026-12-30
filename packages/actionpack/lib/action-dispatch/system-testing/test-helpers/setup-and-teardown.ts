@@ -1,4 +1,7 @@
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { vite } from "../server.js";
 import type { ScreenshotHelperHost } from "./screenshot-helper.js";
 
 export interface SetupAndTeardownHost extends ScreenshotHelperHost {
@@ -23,6 +26,14 @@ export async function beforeTeardown(this: SetupAndTeardownHost): Promise<void> 
 export async function afterTeardown(this: SetupAndTeardownHost): Promise<void> {
   try {
     await this._context?.close();
+    const expiresAt = performance.now() + 60_000;
+    while (vite.pendingRequests.size > 0) {
+      if (performance.now() > expiresAt) {
+        const uris = [...vite.pendingRequests].map(({ url }) => url);
+        throw new RuntimeError(`Requests did not finish in 60 seconds: ${rbInspect(uris)}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
   } finally {
     this._context = undefined;
     this._page = undefined;

@@ -7,12 +7,28 @@ plain policy classes.
 
 A policy's predicates return promises, and **a promise is always true**:
 
-```ts
-if (!policy(post).isEdit()) return; // WRONG: never returns, so everyone may edit
-if (!(await policy(post).isEdit())) return; // right
+<!-- typecheck:setup
+import { ActionController } from "@blazetrails/actionpack";
+import { Base } from "@blazetrails/activerecord";
+import { Authorization } from "@blazetrails/pundit";
+import type { Included } from "@blazetrails/ruby-compat/include";
+declare class Post extends Base {}
+interface ApplicationController extends Included<typeof Authorization> {}
+declare class ApplicationController extends ActionController.Base {}
+-->
 
-this.authorize(post); // WRONG: the action carries on before the answer is known
-await this.authorize(post); // right
+```ts
+class PostsController extends ApplicationController {
+  async edit(): Promise<void> {
+    const post = await Post.find(1);
+
+    if (!this.policy(post).isEdit()) return; // WRONG: never returns, so everyone may edit
+    if (!(await this.policy(post).isEdit())) return; // right
+
+    this.authorize(post); // WRONG: the action carries on before the answer is known
+    await this.authorize(post); // right
+  }
+}
 ```
 
 Three checks catch a missing `await`, and a new app has all of them:
@@ -51,8 +67,17 @@ export class ApplicationController extends ActionController.Base {
 
 To answer 403 instead of 500 in production:
 
+<!-- typecheck:setup
+import { Trails } from "@blazetrails/trailties";
+-->
+
 ```ts
-this.config.actionDispatch.rescueResponses["Pundit::NotAuthorizedError"] = ":forbidden";
+// config/application.ts
+export class Application extends Trails.Application {
+  static {
+    this.config.actionDispatch.rescueResponses["Pundit::NotAuthorizedError"] = ":forbidden";
+  }
+}
 ```
 
 ### The user must not be a promise
@@ -61,18 +86,33 @@ this.config.actionDispatch.rescueResponses["Pundit::NotAuthorizedError"] = ":for
 `currentUser()` is async, as Devise's is, load the user before the action and
 return it:
 
+<!-- typecheck:setup
+import { ActionController } from "@blazetrails/actionpack";
+import type { Base } from "@blazetrails/activerecord";
+import { Authorization } from "@blazetrails/pundit";
+import { include } from "@blazetrails/ruby-compat/include";
+declare class User extends Base {}
+export interface ApplicationController {
+  currentUser(): Promise<User | null>;
+}
+-->
+
 ```ts
-static {
-  include(this, Authorization);
-  this.beforeAction(":_loadUser");
-}
+export class ApplicationController extends ActionController.Base {
+  declare _user: User | null;
 
-async _loadUser() {
-  this._user = await this.currentUser();
-}
+  static {
+    include(this, Authorization);
+    this.beforeAction(":_loadUser");
+  }
 
-punditUser() {
-  return this._user;
+  async _loadUser() {
+    this._user = await this.currentUser();
+  }
+
+  punditUser() {
+    return this._user;
+  }
 }
 ```
 
@@ -80,6 +120,25 @@ A policy given a promise as its user or record raises a `TypeError`, because
 `this.user != null` would otherwise be true for a visitor who is not signed in.
 
 ## Policies
+
+<!-- typecheck:setup
+import { Base, type Relation } from "@blazetrails/activerecord";
+declare class User extends Base {}
+declare class Post extends Base {
+  author: User | null | Promise<User | null>;
+}
+declare class Scope {
+  constructor(user: unknown, scope: unknown);
+  protected readonly scope: unknown;
+  resolve(): unknown;
+}
+declare class ApplicationPolicy {
+  constructor(user: unknown, record: unknown);
+  readonly user: unknown;
+  readonly record: unknown;
+  static Scope: typeof Scope;
+}
+-->
 
 ```ts
 export class PostPolicy extends ApplicationPolicy {
@@ -131,6 +190,18 @@ With no query, `authorize` asks for `is` plus the action's name: the action
 `policy(record)` knows only that the policy answers `is…` predicates. Name the
 class to reach anything else:
 
+<!-- typecheck:setup
+import { Base } from "@blazetrails/activerecord";
+import { Authorization } from "@blazetrails/pundit";
+import type { Included } from "@blazetrails/ruby-compat/include";
+declare class Post extends Base {}
+declare class PostPolicy {
+  readonly user: Base | null;
+}
+declare const post: Post;
+declare const policy: Included<typeof Authorization>["policy"];
+-->
+
 ```ts
 policy<PostPolicy>(post).user;
 ```
@@ -147,6 +218,16 @@ an action cannot be called:
 `verifyPolicyScoped`.
 
 ## Testing policies
+
+<!-- typecheck:setup
+import { describe, expect, it } from "vitest";
+import { Base } from "@blazetrails/activerecord";
+declare class PostPolicy {
+  constructor(user: Base | null, record: Base);
+}
+declare const stranger: Base;
+declare const post: Base;
+-->
 
 ```ts
 import { permissions } from "@blazetrails/pundit/testing/rspec";
