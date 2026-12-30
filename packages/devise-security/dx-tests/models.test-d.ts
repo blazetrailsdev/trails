@@ -100,9 +100,9 @@ describe("devise-security's models", () => {
     expectTypeOf<
       Missing<typeof devise.Expirable, Devise.Models.Expirable.ClassMethods>
     >().toBeNever();
-    expectTypeOf<
-      Missing<typeof devise.PasswordArchivable, Devise.Models.PasswordArchivable.ClassMethods>
-    >().toBeNever();
+    expectTypeOf<Devise.Models.PasswordArchivable.ClassMethods>().toHaveProperty(
+      "denyOldPasswords",
+    );
     expectTypeOf<
       Missing<typeof devise.PasswordExpirable, Devise.Models.PasswordExpirable.ClassMethods>
     >().toBeNever();

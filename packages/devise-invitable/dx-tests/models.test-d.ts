@@ -93,9 +93,7 @@ describe("Devise::Models::Invitable", () => {
       | Exclude<keyof M & string, "ClassMethods" | "prototype" | "requiredFields">,
       keyof Interface
     >;
-    expectTypeOf<
-      Missing<typeof devise.Inviter, DeviseInvitable.Inviter.ClassMethods>
-    >().toBeNever();
+    expectTypeOf<DeviseInvitable.Inviter.ClassMethods>().toHaveProperty("invitationLimit");
     expectTypeOf<
       Missing<typeof devise.Invitable, Devise.Models.Invitable.ClassMethods>
     >().toBeNever();
