@@ -1,15 +1,19 @@
 import { FrozenError } from "@blazetrails/ruby-compat/frozen-error";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { JSON as RubyJSON } from "@blazetrails/ruby-compat/json";
 import { KeyError } from "@blazetrails/ruby-compat/key-error";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { describe, expect, it } from "vitest";
+import { Failover } from "../../lib/adapters/failover.js";
+import { Failsafe } from "../../lib/adapters/failsafe.js";
+import { OperationLogger } from "../../lib/adapters/operation-logger.js";
 import { Flipper } from "../../lib/flipper.js";
 import { captureOutput } from "../support/spec-helpers.js";
 
-const { Memoizable, Memory, Strict, Wrapper } = Flipper.Adapters;
+const { ActorLimit, Instrumented, Memoizable, Memory, Strict, Wrapper } = Flipper.Adapters;
 const { Actor, Boolean, Expression, PercentageOfTime } = Flipper.Gates;
 
 const search = { key: "search" };
@@ -306,5 +310,139 @@ describe("Strict", () => {
     await expect(Strict.adding("search", () => strict.get(search))).rejects.toThrow(
       Strict.NotFound,
     );
+  });
+});
+
+describe("Failover and Failsafe", () => {
+  class Rejecting extends Wrapper {
+    override async wrap(): Promise<unknown> {
+      await Promise.resolve();
+      throw new IOError("storage is down");
+    }
+  }
+
+  it("catches a rejected read, not only a thrown one", async () => {
+    const secondary = new Memory({ search: { boolean: "true" } });
+    const failover = new Failover(new Rejecting(new Memory()), secondary);
+    expect([...(await failover.features())]).toEqual(["search"]);
+    expect((await failover.get(search)).boolean).toBe("true");
+    expect(Object.keys(await failover.getMulti([search]))).toEqual(["search"]);
+    expect(Object.keys(await failover.getAll())).toEqual(["search"]);
+    expect(await failover.syncVersion()).toBeNull();
+    await expect(failover.add(search)).rejects.toThrow("storage is down");
+
+    const failsafe = new Failsafe(new Rejecting(new Memory()));
+    expect([...(await failsafe.features())]).toEqual([]);
+    expect(await failsafe.get(search)).toEqual({});
+    expect(await failsafe.enable(search, actorGate, thing("1"))).toBe(false);
+    await failsafe.setSyncVersion(new Flipper.SyncVersion("a", 1));
+  });
+});
+
+describe("Instrumented", () => {
+  it("instruments every operation with the adapter's name and the result", async () => {
+    const instrumenter = new Flipper.Instrumenters.Memory();
+    const memory = new Memory();
+    const adapter = new Instrumented(memory, { instrumenter });
+    const feature = new Flipper.Feature("search", adapter);
+    const version = new Flipper.SyncVersion("a", 1);
+    const group = { feature_name: "search" };
+    const gate = { ...group, gate_name: "actor", thing_value: "1" };
+
+    await adapter.add(feature);
+    await adapter.enable(feature, actorGate, thing("1"));
+    await adapter.disable(feature, actorGate, thing("1"));
+    await adapter.get(feature);
+    await adapter.getMulti([feature]);
+    await adapter.getAll();
+    await adapter.features();
+    await adapter.setSyncVersion(version);
+    await adapter.syncVersion();
+    await adapter.import(new Memory());
+    await adapter.export();
+    await adapter.clear(feature);
+    await adapter.remove(feature);
+
+    const { events } = instrumenter;
+    expect(new Set(events.map((event) => event.name))).toEqual(
+      new Set(["adapter_operation.flipper"]),
+    );
+    expect(events.map(({ payload: { adapter_name, result, ...rest } }) => rest)).toEqual([
+      { operation: "add", ...group },
+      { operation: "enable", ...gate },
+      { operation: "disable", ...gate },
+      { operation: "get", ...group },
+      { operation: "get_multi", feature_names: ["search"] },
+      { operation: "get_all" },
+      { operation: "features" },
+      { operation: "set_sync_version", version },
+      { operation: "sync_version" },
+      { operation: "import" },
+      { operation: "export", format: "json", version: 1 },
+      { operation: "clear", ...group },
+      { operation: "remove", ...group },
+    ]);
+    expect(events.every(({ payload }) => payload.adapter_name === "memory")).toBe(true);
+    expect(events[8].payload.result).toBe(version);
+    expect(adapter.adapterStack()).toBe("instrumented");
+  });
+});
+
+describe("OperationLogger", () => {
+  it("records each operation's arguments and keywords, and inspects itself", async () => {
+    const logger = new OperationLogger(new Memory());
+    const feature = new Flipper.Feature("search", logger);
+    await logger.add(feature);
+    await logger.getAll({ cacheBust: true });
+    expect(logger.count()).toBe(2);
+    expect(logger.last("add")!.args).toEqual([feature]);
+    expect(logger.last("getAll")!.kwargs).toEqual({ cacheBust: true });
+    expect(logger.last("remove")).toBeNull();
+    expect(logger.type("add").length).toBe(1);
+    logger.reset();
+    expect(logger.inspect()).toMatch(
+      /^#<Flipper::Adapters::OperationLogger:0x[0-9a-f]+ @name=:operation_logger, @operations=\[\], @adapter=#<Flipper::Adapters::Memory/,
+    );
+  });
+});
+
+describe("ActorLimit", () => {
+  it("scopes sync mode to the async call chain", async () => {
+    const flipper = Flipper.new(new ActorLimit(new Memory(), 0));
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    const syncing = ActorLimit.withSyncMode(async () => {
+      await finished;
+      return await flipper.enableActor("search", new Flipper.Actor("User;1"));
+    });
+    await expect(flipper.enableActor("search", new Flipper.Actor("User;2"))).rejects.toThrow(
+      ActorLimit.LimitExceeded,
+    );
+    finish();
+    expect(await syncing).toBe(true);
+  });
+});
+
+describe("Sync", () => {
+  it("runs the synchronizer it is given, and imports what was exported", async () => {
+    let calls = 0;
+    const adapter = await Flipper.Adapters.Sync.new(new Memory(), new Memory(), {
+      synchronizer: () => calls++,
+    });
+    expect(calls).toBe(1);
+    await adapter.getAll();
+    expect(calls).toBe(2);
+  });
+
+  it("round-trips a feature set through Flipper.import and Flipper.export", async () => {
+    await Flipper.enableActor("search", new Flipper.Actor("User;1"));
+    await Flipper.enable("stats");
+    const exported = await Flipper.export();
+    const all = await Flipper.adapter.getAll();
+
+    Flipper.configuration = null;
+    Flipper.configure((config) => config.use(Strict, "raise"));
+    expect(await Flipper.import(exported)).toBe(true);
+    expect(await Flipper.adapter.getAll()).toEqualRuby(all);
   });
 });

@@ -48,7 +48,19 @@ sets a copy of its caller's set there, the rule in
 [docs/porting/promises.md](../../docs/porting/promises.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork).
 
 `Strict.adding` and `Strict.withSyncMode` do the same: a check in another chain
-stays strict while one feature is added.
+stays strict while one feature is added. `ActorLimit.withSyncMode` does it too.
+
+## `Sync` is built with an awaited `new`
+
+`Sync#initialize` syncs once before it returns. So it is `await Sync.new(local, remote)`,
+the rule in
+[docs/porting/promises.md](../../docs/porting/promises.md#every-promise-has-an-owner-async-initialize-is-an-awaited-static-new-rfc-0234).
+A `config.adapter` block is synchronous: build the adapter first and return it from
+the block.
+
+`IntervalSynchronizer` starts `@last_sync_at` at 0 in Ruby, where the monotonic clock
+counts from boot, so the first call always syncs. In JS it counts from the start of the
+process, so the port starts one interval before 0.
 
 ## A read in flight does not refill the memo (`Memoizable`)
 

@@ -68,11 +68,6 @@ describe("MyAdapter", () => {
 });
 ```
 
-Two examples fail for an adapter that does not define its own `import`: "can import
-and export", and "imports a source with an older sync version from the same scope"
-in `anAdapterThatStoresItsSyncVersion`. The default `import` needs `Synchronizer`,
-which is not ported yet. `Memory` defines its own.
-
 The function you pass runs before each test and must return an adapter with no
 features in it. Call `anAdapterThatStoresItsSyncVersion` only if your adapter keeps
 a sync version. `sharedAdapterTests`, in `test/shared-adapter-test.js`, is the port
@@ -86,7 +81,8 @@ metadata, the error classes, the `Memory` and `Noop` instrumenters, `Typecast`,
 the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
-`Memoizable`, `Wrapper` and `Strict` adapters, the JSON export, `Feature`, `DSL`,
+`Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
+`Failsafe`, `DualWrite`, `OperationLogger` and `Sync` adapters, the JSON export, `Feature`, `DSL`,
 `Configuration`, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:active-record` and `flipper:update`

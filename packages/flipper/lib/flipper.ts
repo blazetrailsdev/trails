@@ -7,10 +7,12 @@ import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Actor } from "./actor.js";
 import { AdapterBuilder } from "./adapter-builder.js";
 import { Adapter, type AdapterSource } from "./adapter.js";
+import { ActorLimit } from "./adapters/actor-limit.js";
+import { Instrumented } from "./adapters/instrumented.js";
 import { Memoizable } from "./adapters/memoizable.js";
 import { Memory as MemoryAdapter } from "./adapters/memory.js";
 import { Strict } from "./adapters/strict.js";
-import { FeatureSynchronizer } from "./adapters/sync/feature-synchronizer.js";
+import { Sync } from "./adapters/sync.js";
 import { Wrapper } from "./adapters/wrapper.js";
 import { Configuration } from "./configuration.js";
 import { DSL, type DSLOptions, type InstanceOwner } from "./dsl.js";
@@ -429,10 +431,12 @@ export class Flipper {
   };
   /** @noRailsEquivalent PERMANENT */
   static readonly Adapters = {
+    ActorLimit,
+    Instrumented,
     Memoizable,
     Memory: MemoryAdapter,
     Strict,
-    Sync: { FeatureSynchronizer },
+    Sync,
     Wrapper,
   };
   /** @noRailsEquivalent PERMANENT */
