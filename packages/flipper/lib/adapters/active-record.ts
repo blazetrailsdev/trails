@@ -394,7 +394,7 @@ export class ActiveRecord {
           result[gate.key] = values ? Typecast.fromJson(values[0]) : null;
           break;
         case "set":
-          result[gate.key] = values ? new globalThis.Set(values) : new Set();
+          result[gate.key] = values ? new Set(values) : new Set();
           break;
         default:
           this.unsupportedDataType(gate.dataType);

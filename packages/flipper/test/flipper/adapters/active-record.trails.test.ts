@@ -72,6 +72,8 @@ describe("ActiveRecord", () => {
         percentage_of_time: "25",
       };
       expect(await adapter.get(feature)).toEqualRuby(gates);
+      const { groups, actors } = await adapter.get(feature);
+      expect((groups as object).constructor).toBe((actors as object).constructor);
       expect(await adapter.getMulti([feature, flipper.feature("other")])).toEqualRuby({
         search: gates,
         other: adapter.defaultConfig(),
