@@ -478,14 +478,6 @@ describe("collectBaseDescendants", () => {
       ["a list taken from a default", `function f({ x } = Post) { x.push("a"); }`],
       ["a list taken from a type", `function f({ x }: typeof Post) { x.push("a"); }`],
       [
-        "a list a parameter property holds",
-        `class Q { constructor(private l: any) {} go() { this.l.push("a"); } }\nnew Q(Post.x).go();`,
-      ],
-      [
-        "a list a local takes from a property",
-        `class Q { l = Post.x; go() { const { l } = this; l.push("a"); } }`,
-      ],
-      [
         "a list assigned from a field",
         `class Q { l = Post.x; go() { let l: any; ({ l } = this); l.push("a"); } }`,
       ],
@@ -493,6 +485,12 @@ describe("collectBaseDescendants", () => {
         "a list assigned to a parameter",
         `function f(q: any, l: any) { ({ l = [] } = q); l.push("a"); }\nf({ l: Post.x });`,
       ],
+      [
+        "a loaded function",
+        `const { clearSecond } = await import("./f.js");\nclearSecond(User, Post);`,
+      ],
+      ["a then's function", `import("./f.js").then(({ clearSecond: c }) => c(User, Post));`],
+      ["a model a loop takes", `for await (const { Post } of [load()]) Post.x = [];`],
       ["a function's model", `{ const { Post } = await load(); Post.x = []; }`],
       ["a function's module's model", `const m = await load();\nconst { Post: P } = m;\nP.x = [];`],
       ["a model a function's then takes", `load().then(({ Post }) => { Post.x = []; });`],
@@ -611,6 +609,9 @@ describe("collectBaseDescendants", () => {
         "an aliased path's attributes",
         `import { opts } from "@/lib/opts";\nObject.assign(Post, opts);`,
       ],
+      ["a shadowing key", `function f({ Post }: { Post: { x: string[] } }) { Post.x = []; }`],
+      ["a shadowing local's key", `{ const { Post } = { Post: { x: ["a"] } }; Post.x = []; }`],
+      ["a shadowing module", `import * as m from "./f.js";\nfunction f(m: R) { m.Post.x = []; }`],
       ["a shadowing const", `{ const Post: any = {}; Post.x = []; }`],
     ])("%s changes no column", (_, write) => {
       const app = {

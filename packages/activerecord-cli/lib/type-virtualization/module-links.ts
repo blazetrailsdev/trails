@@ -66,7 +66,7 @@ export function holderOf(name: ts.Node): ts.Expression | undefined {
 function sourceOf(declaration: ts.Node): ts.Expression | undefined {
   const { type, initializer } = declaration as Partial<ts.VariableDeclaration>;
   const { exprName, isTypeOf } = (type ?? {}) as Partial<ts.TypeQueryNode & ts.ImportTypeNode>;
-  if (exprName) return exprName as ts.Expression;
+  if (exprName) return exprName;
   if (isTypeOf) return type as ts.Node as ts.Expression;
   if (declaration.kind === ts.SyntaxKind.BindingElement)
     return elementOf(declaration as ts.BindingElement);
@@ -102,6 +102,18 @@ export function ownerOf(name: ts.Node): ts.Node {
   let owner = name.parent;
   while (/^(Binding|ObjectB|ArrayB)/.test(ts.SyntaxKind[owner.kind])) owner = owner.parent;
   return owner;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function isLoaded(name: ts.Identifier): boolean {
+  const owner = ownerOf(name);
+  const source = sourceOf(owner);
+  const bound = source && ts.isIdentifier(source) ? bindingOf(source) : undefined;
+  if (bound) return bound.pos < name.pos && isLoaded(bound);
+  const isLoop = /^for( await|[^)]* of await)\b/.test(owner.parent.parent?.getText() ?? "");
+  const { kind, initializer } = owner as ts.ParameterDeclaration;
+  const isThen = kind === ts.SyntaxKind.Parameter && source !== undefined && !initializer;
+  return isLoop || isThen || source?.kind === ts.SyntaxKind.AwaitExpression;
 }
 
 /** @noRailsEquivalent PERMANENT */

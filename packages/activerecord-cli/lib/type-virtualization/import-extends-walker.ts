@@ -15,6 +15,7 @@ import {
   boundTo,
   importsOf,
   isImported,
+  isLoaded,
   namespaceOf,
   ownerOf,
   type Link,
@@ -97,9 +98,11 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
         }
       } else if (specifier !== null) exports.set(clause.name.text, [specifier, STAR]);
     } else if (typescript.isExportAssignment(statement) && statement.isExportEquals !== true) {
-      const read = () => unwrapped(statement.expression as never) as unknown as ts.Node;
-      const value = ast.withTypeScript(typescript, read);
-      exports.set("default", typescript.isIdentifier(value) ? value.text : "default");
+      const local = ast.withTypeScript(typescript, () => {
+        const value = unwrapped(statement.expression as never);
+        return ast.isIdentifier(value) ? value.text : "default";
+      });
+      exports.set("default", local);
     } else if (
       typescript.isClassDeclaration(statement) &&
       statement.name !== undefined &&
@@ -314,7 +317,9 @@ export function collectImportedBaseDescendants(
     if (local && !/^(Class|Module)D/.test(ast.SyntaxKind[local.parent.kind])) {
       const { type } = ownerOf(local) as Partial<ast.VariableDeclaration>;
       const isMember = taken || local.parent.kind === ast.SyntaxKind.BindingElement;
-      if (!name || !isMember || type?.getText() === "any" || isImported(name)) return undefined;
+      const isShadow = importsOf(local.getSourceFile()).has(local.text) && !isLoaded(local);
+      const isOpaque = isShadow || type?.getText() === "any";
+      if (!name || !isMember || isOpaque || isImported(name)) return undefined;
       return names.get(`#${name.text}`);
     }
     const [first, second] = text.split(".");

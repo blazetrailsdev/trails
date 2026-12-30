@@ -738,8 +738,8 @@ function heldKey(node: ts.Node | undefined): string | undefined {
   const isVariable = owner?.kind === ts.SyntaxKind.VariableDeclaration;
   const isBlockScoped =
     isVariable &&
-    !/^var\b/.test(owner!.parent.getText()) &&
-    !ts.isSourceFile(owner!.parent.parent.parent);
+    !/^var\b/.test(owner.parent.getText()) &&
+    !ts.isSourceFile(owner.parent.parent.parent);
   const isOwn = isBlockScoped || owner?.kind === ts.SyntaxKind.Parameter;
   const key = isOwn ? `${node.text}@${node.getSourceFile().fileName}:${bound!.pos}` : node.text;
   keys.set(node, key);
@@ -961,7 +961,15 @@ function readDefinedList(
   return { value: propertyValue(value, "value") };
 }
 
+function takenAs(id: ts.Identifier): ts.Identifier {
+  const bound = holderOf(id) || isMemberName(id) ? undefined : bindingOf(id);
+  const { propertyName = bound } = (bound?.parent ?? {}) as Partial<ts.BindingElement>;
+  const taken = propertyName as ts.Identifier | undefined;
+  return taken && isImported(taken) ? taken : id;
+}
+
 function isValue(id: ts.Identifier): boolean {
+  if (id.parent.kind === ts.SyntaxKind.BindingElement) return false;
   if (isBinding(id) || (isMemberName(id) && !isImported(id))) return false;
   const used = wrapping(holderOf(id) ? id.parent : id).parent;
   if (/^(Import|Export)/.test(ts.SyntaxKind[used.kind])) return false;
@@ -976,7 +984,10 @@ function reaches(
   nodes: readonly ts.Node[],
   link: Link | undefined,
 ): boolean {
-  const targetOf = (id: ts.Identifier): string => (isImported(id) && link?.(id)?.name) || id.text;
+  const targetOf = (used: ts.Identifier): string => {
+    const id = takenAs(used);
+    return (isImported(id) && link?.(id)?.name) || id.text;
+  };
   const names = nodes.filter(ts.isIdentifier);
   if (names.some((id) => targetOf(id) === name && isValue(id))) return true;
   const reached = new Set([from]);
@@ -1025,8 +1036,9 @@ function otherArguments(
   const index = parameters.indexOf(parameter as ts.ParameterDeclaration);
   for (const call of nodes.filter(ts.isCallExpression)) {
     const callee = unwrapped(call.expression);
-    const id = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
-    if (!ts.isIdentifier(id) || (id !== callee && !isImported(id))) continue;
+    const used = ts.isPropertyAccessExpression(callee) ? callee.name : callee;
+    if (!ts.isIdentifier(used) || (used !== callee && !isImported(used))) continue;
+    const id = takenAs(used);
     const local = { sourceFile: id.getSourceFile(), name: id.text };
     const target = isImported(id) ? link?.(id) : local;
     if (target?.sourceFile !== fn.getSourceFile() || target.name !== name) continue;
