@@ -1,5 +1,5 @@
 import * as ts from "typescript/ast";
-import type { Project, Symbol, Type } from "typescript/sync";
+import { SymbolFlags, type Project, type Symbol, type Type } from "typescript/sync";
 import { tsApi } from "./ts-api.js";
 import {
   isActionMailerBaseFile,
@@ -62,7 +62,7 @@ function classSymbols(type: Type): Symbol[] {
     return type.getTypes().flatMap((member) => classSymbols(member));
   }
   const symbol = type.getSymbol();
-  return symbol ? [symbol] : [];
+  return symbol && symbol.flags & SymbolFlags.Class ? [symbol] : [];
 }
 
 export function collectBaseDescendants(configPath: string): WalkerResult {
@@ -87,10 +87,12 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       if (sf && ROUTES_AUGMENTATION.test(fileName))
         urlHelpersIncluded = readUrlHelpersIncluded(sf, urlHelpersIncluded);
       if (!sf || sf.isDeclarationFile) continue;
-      for (const write of sf.text.includes(SKIP_LIST) ? readSkipListWrites(sf) : []) {
-        const { receiver, mutated } = write;
-        if (receiver.kind === ts.SyntaxKind.SuperKeyword) continue;
-        for (const symbol of classSymbols(checker.getTypeAtLocation(receiver))) {
+      const writes = (sf.text.includes(SKIP_LIST) ? readSkipListWrites(sf) : []).filter(
+        ({ receiver }) => receiver.kind !== ts.SyntaxKind.SuperKeyword,
+      );
+      const types = checker.getTypeAtLocation(writes.map(({ receiver }) => receiver));
+      for (const [i, { receiver, mutated }] of writes.entries()) {
+        for (const symbol of types[i] ? classSymbols(types[i]) : []) {
           const key = symKey(symbol, project);
           const named =
             receiver.getText() === symbol.name || receiver.kind === ts.SyntaxKind.ThisKeyword;

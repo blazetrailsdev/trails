@@ -373,8 +373,28 @@ describe("collectBaseDescendants", () => {
         "an interface",
         `interface O { a: typeof Post | typeof User }\nexport function f(o: O) { o.a.${list} = []; }`,
       ],
+      ["a named callback", `function f(m: any) { m.${list} = []; }\n[Post, User].forEach(f);`],
+      ["a called function", `((k: any, o: any) => { k.${list} = o.${list} = []; })(Post, User);`],
+      ["a method", `const h = { f(k: any) { k.${list} = []; } };\nh.f(Post);\nh.f(User);`],
+      [
+        "a default",
+        `function f(k: any = Post, o: any = User) { k.${list} = o.${list} = []; }\nf();`,
+      ],
+      [
+        "a filled set",
+        `const s = new Set<any>();\ns.add(Post).add(User);\nfor (const m of s) m.${list} = [];`,
+      ],
+      ["a bare loop", `let m: any;\nfor (m of [Post, User]) m.${list} = [];`],
+      ["Array.from", `Array.from([Post, User], (m) => { m.${list} = []; });`],
+      ["a held condition", `(flag ? Post.${list} : User.${list}).push("sent_at");`],
+      ["a returned list", `const g = () => [Post.${list}, User.${list}];\ng()[0].push("sent_at");`],
+      [
+        "a pattern assignment",
+        `let l: any;\n({ ${list}: l } = flag ? Post : User);\nl.push("sent_at");`,
+      ],
       ["a shared list", `User.${list} = Post.${list};\nUser.${list}.push("sent_at");`],
       ["a union", `export function f(k: typeof Post | typeof User) { k.${list} = []; }`],
+      ["one cast", `(Post as typeof ApplicationRecord).${list} = [];`],
       [
         "one of two loops",
         `for (const m of [Post]) m.${list} = [];\nfor (const m of [User]) log(m);`,

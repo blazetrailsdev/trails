@@ -688,7 +688,7 @@ describe("virtualize — deltas", () => {
     ["beside own names", 'const C = "published_at";', "static { this.x = [C, ...this.x]; }"],
     [
       "that is only read",
-      'const SKIPPED = ["published_at"];\nfunction f(SKIPPED) { SKIPPED.pop(); }\nfor (const name of SKIPPED) SKIPPED.includes(name);\nif (SKIPPED.length > 0) log(SKIPPED[0]);',
+      'const SKIPPED = ["published_at"];\nfor (const name of SKIPPED) SKIPPED.includes(name);\nif (SKIPPED.length > 0) log(SKIPPED[0]);',
       "static x = SKIPPED;",
     ],
     [
@@ -732,6 +732,17 @@ describe("virtualize — deltas", () => {
     ["a const changed in place", 'const LIST = ["a"];\nLIST.push("b");', "static x = LIST;"],
     ["a const changed by index", 'const LIST = ["a"];\nLIST[0] = "b";', "static x = LIST;"],
     ["a const passed on", 'const LIST = ["a"];\nextend(LIST);', "static x = LIST;"],
+    ["a const spelled twice", 'const LIST = ["a"];\nfunction f(LIST) {}', "static x = LIST;"],
+    [
+      "a const behind ??",
+      'const LIST = ["a"];\nconst m = LIST ?? [];\nm.push("b");',
+      "static x = LIST;",
+    ],
+    [
+      "a const returned",
+      'const LIST = ["a"];\nconst g = () => LIST;\ng().push("b");',
+      "static x = LIST;",
+    ],
     ["a const passed in an object", 'const LIST = ["a"];\nnew Foo({ LIST });', "static x = LIST;"],
     ["consts naming each other", "const A = [...B];\nconst B = [...A];", "static x = A;"],
     [
