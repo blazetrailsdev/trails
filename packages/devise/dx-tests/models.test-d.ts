@@ -50,8 +50,8 @@ class Admin extends User {
   override isValidPassword(_password: string | null): boolean {
     return true;
   }
-  override deviseMailer(): unknown {
-    return null;
+  override deviseMailer(): typeof Admin {
+    return Admin;
   }
   override async sendResetPasswordInstructions(): Promise<string> {
     return "token";
