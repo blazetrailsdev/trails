@@ -199,35 +199,35 @@ class Event extends Base {
   }
 }
 
-abstract class ApplicationModel extends Base {
-  static shelf = "front";
+abstract class AbstractCompany extends Base {
+  static sequence = "companies_nonstd_seq";
 
   static {
     this.abstractClass = true;
-    this.scope("ordered", function (this: Relation<ApplicationModel>, direction = "asc") {
+    this.scope("ordered", function (this: Relation<AbstractCompany>, direction = "asc") {
       return this.order({ id: direction });
     });
   }
 }
 
-class Leaflet extends ApplicationModel {
+class Company extends AbstractCompany {
   static {
-    this.attribute("reason", "string");
-    this.belongsTo("author");
-    this.scope("recent", function (this: Relation<Leaflet>) {
+    this.attribute("name", "string");
+    this.belongsTo("firm");
+    this.scope("ofFirstFirm", function (this: Relation<Company>) {
+      return this.where({ id: 1 });
+    });
+    this.scope("newest", function (this: Relation<Company>) {
       return this.order({ id: "desc" });
     });
-    this.scope("newest", function (this: Relation<Leaflet>) {
-      return this.order({ id: "desc" });
-    });
-    this.enum("state", { draft: 0, printed: 1 });
+    this.enum("status", { active: 0, suspended: 1 });
   }
 }
 
-class Flyer extends Leaflet {
+class Firm extends Company {
   static {
-    this.attribute("venue", "string");
-    this.scope("newest", function (this: Relation<Flyer>) {
+    this.attribute("firm_name", "string");
+    this.scope("newest", function (this: Relation<Firm>) {
       return this.order({ id: "desc" });
     });
   }
@@ -463,39 +463,43 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
   });
 
   it("an inherited scope answers the subclass's relation", async () => {
-    expectTypeOf(Flyer.recent()).toEqualTypeOf<Relation<Flyer>>();
-    expectTypeOf(Flyer.all().recent()).toEqualTypeOf<Relation<Flyer>>();
-    expectTypeOf(Flyer.all().recent().where({ venue: "hall" })).toEqualTypeOf<Relation<Flyer>>();
-    expectTypeOf(Flyer.ordered("desc").recent().ordered()).toEqualTypeOf<Relation<Flyer>>();
-    const proxy = null as unknown as CollectionProxy<Flyer>;
-    expectTypeOf(proxy.recent()).toEqualTypeOf<Relation<Flyer>>();
-    const association = null as unknown as AssociationProxy<Flyer>;
-    expectTypeOf(association.recent()).toEqualTypeOf<Relation<Flyer>>();
-    const preloaded = Flyer.includes("author").recent();
-    expectTypeOf((await preloaded.firstBang()).author!.name).toEqualTypeOf<string>();
-    expectTypeOf(preloaded.new()).toEqualTypeOf<Flyer>();
-    expectTypeOf(Flyer.newest()).toEqualTypeOf<Relation<Flyer>>();
-    expectTypeOf(Leaflet.all().newest()).toEqualTypeOf<Relation<Leaflet>>();
+    expectTypeOf(Firm.ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(Firm.all().ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(Firm.all().ofFirstFirm().where({ firm_name: "37signals" })).toEqualTypeOf<
+      Relation<Firm>
+    >();
+    expectTypeOf(Firm.ordered("desc").ofFirstFirm().ordered()).toEqualTypeOf<Relation<Firm>>();
+    const proxy = null as unknown as CollectionProxy<Firm>;
+    expectTypeOf(proxy.ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
+    const association = null as unknown as AssociationProxy<Firm>;
+    expectTypeOf(association.ofFirstFirm()).toEqualTypeOf<Relation<Firm>>();
+    const preloaded = Firm.includes("firm").ofFirstFirm();
+    expectTypeOf((await preloaded.firstBang()).firm!.name).toEqualTypeOf<string>();
+    expectTypeOf(preloaded.new()).toEqualTypeOf<Firm>();
+    expectTypeOf(Firm.newest()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(Company.all().newest()).toEqualTypeOf<Relation<Company>>();
     // @ts-expect-error Label has no such scope
     Label.all().ordered();
   });
 
   it("an inherited enum scope and its negation answer the subclass's relation", () => {
-    expectTypeOf(Flyer.printed()).toEqualTypeOf<Relation<Flyer>>();
-    expectTypeOf(Flyer.notPrinted()).toEqualTypeOf<Relation<Flyer>>();
-    expectTypeOf(Flyer.all().printed()).toEqualTypeOf<Relation<Flyer>>();
-    expectTypeOf(Flyer.where({ venue: "hall" }).notPrinted()).toEqualTypeOf<Relation<Flyer>>();
+    expectTypeOf(Firm.suspended()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(Firm.notSuspended()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(Firm.all().suspended()).toEqualTypeOf<Relation<Firm>>();
+    expectTypeOf(Firm.where({ firm_name: "37signals" }).notSuspended()).toEqualTypeOf<
+      Relation<Firm>
+    >();
   });
 
   it("an abstract model and its subclass compile", () => {
-    expectTypeOf(new Leaflet().constructor).toEqualTypeOf<typeof Leaflet>();
-    expectTypeOf(Leaflet.ordered()).toEqualTypeOf<Relation<Leaflet>>();
-    expectTypeOf(ApplicationModel.ordered()).toEqualTypeOf<Relation<ApplicationModel>>();
-    const record: ApplicationModel = new Leaflet();
-    expectTypeOf(record.constructor.shelf).toEqualTypeOf<string>();
-    expectTypeOf(new record.constructor()).toEqualTypeOf<ApplicationModel>();
+    expectTypeOf(new Company().constructor).toEqualTypeOf<typeof Company>();
+    expectTypeOf(Company.ordered()).toEqualTypeOf<Relation<Company>>();
+    expectTypeOf(AbstractCompany.ordered()).toEqualTypeOf<Relation<AbstractCompany>>();
+    const record: AbstractCompany = new Company();
+    expectTypeOf(record.constructor.sequence).toEqualTypeOf<string>();
+    expectTypeOf(new record.constructor()).toEqualTypeOf<AbstractCompany>();
     // @ts-expect-error an abstract class builds no record
-    void new ApplicationModel();
+    void new AbstractCompany();
   });
 
   it("the marker that names a model's class is not a member of its records", () => {
