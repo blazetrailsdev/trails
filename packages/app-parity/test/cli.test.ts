@@ -4,6 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { pluralize } from "@blazetrails/activesupport";
 import { env, setEnv } from "@blazetrails/ruby-compat";
 import { compareApp, extractRuby, main, type FileResult } from "../lib/app-compare.js";
 import { ExtractCache, cacheFile } from "../lib/extract-cache.js";
@@ -1704,6 +1705,80 @@ end`,
     expect(named(models, "unported")).toEqual(["ActiveRecord::Relation#load_async: 1"]);
     expect(named(models, "unresolved")).toEqual([]);
     expect(named(models, "undefined")).toEqual(["Admin::APIKey.nope: 1", "GraphQLSchema.body: 1"]);
+  });
+
+  it("reads tables, associations and routes with the app's other inflections", async () => {
+    const files = {
+      "rails/config/initializers/inflections.rb": `ActiveSupport::Inflector.inflections(:en) do |inflect|
+  inflect.irregular "cactus", "cacti"
+  inflect.uncountable "metadata_cache", %w[ pollen ]
+  inflect.uncountable(*%w[ moss ])
+  inflect.plural(/\\A(o)x_eye\\z/i, '\\1xen_eye')
+  inflect.singular(/\\A(o)xen_eye\\z/i, '\\1x_eye')
+  inflect.plural "police", "police_force"
+  inflect.irregular name, "names"
+end
+ActiveSupport::Inflector.inflections(:fr) { |inflect| inflect.uncountable "garden" }`,
+      "rails/config/routes.rb":
+        "Rails.application.routes.draw { resources :metadata_cache, :cacti }",
+      "rails/db/schema.rb": `ActiveRecord::Schema[8.1].define(version: 1) do
+  create_table("cacti") { |t| t.string "spine" }
+  create_table("metadata_cache") { |t| t.string "digest" }
+  create_table("admin_pollen") { |t| t.string "grain" }
+  create_table("pollen") { |t| t.string "none" }
+  create_table("moss") { |t| t.string "green" }
+  create_table("oxen_eye") { |t| t.string "petal" }
+  create_table("police_force") { |t| t.string "badge" }
+  create_table("gardens") { |t| t.string "name" }
+end`,
+      "rails/app/models/cactus.rb": model("Cactus", "belongs_to :garden; def a = spine"),
+      "rails/app/models/metadata_cache.rb": model("MetadataCache", "def a = digest"),
+      "rails/app/models/admin/pollen.rb": model("Admin::Pollen", "def a = [grain, nope]"),
+      "rails/app/models/moss.rb": model("Moss", "def a = green"),
+      "rails/app/models/ox_eye.rb": model("OxEye", "def a = petal"),
+      "rails/app/models/police.rb": model("Police", "def a = badge"),
+      "rails/app/models/garden.rb": model(
+        "Garden",
+        "has_many :cacti; has_many :metadata_cache; has_many :oxen_eye; def a = [name, cactus_ids, cacti.first.spine, metadata_cache.first.digest, oxen_eye.first.petal]",
+      ),
+      "rails/app/controllers/cacti_controller.rb":
+        "class CactiController < ActionController::Base\n  def a = [cactus_path, cacti_path, metadata_cache_path, metadata_cache_index_path, cactuses_path]\nend",
+    };
+    const { models, controllers } = await readinessOf(files);
+    expect(named(models, "unresolved")).toEqual([]);
+    expect(named(models, "undefined")).toEqual(["Admin::Pollen.nope: 1"]);
+    expect(named(controllers, "undefined")).toEqual(["CactiController.cactuses_path: 1"]);
+    expect([pluralize("cactus"), pluralize("moss")]).toEqual(["cactus", "mosses"]);
+  });
+
+  it("names a model's own table with the app's inflections in the models level", async () => {
+    const table = (name: string, column: string) =>
+      `create_table("${name}") { |t| t.string "${column}" }`;
+    const port = (name: string) =>
+      `export class ${name} extends Base { static { this.attribute("secretKey", "string"); } }`;
+    const lines = captured();
+    const files = {
+      "rails/config/initializers/inflections.rb": `ActiveSupport::Inflector.inflections(:en) do |inflect|
+  inflect.acronym "GraphQL"
+  inflect.uncountable "moss"
+end`,
+      "rails/db/schema.rb": `ActiveRecord::Schema[8.1].define(version: 1) do
+  ${table("graphql_tokens", "digest")}; ${table("moss", "digest")}; ${table("others", "secret_key")}
+end`,
+      "rails/app/models/graphql_token.rb": model("GraphQLToken", "attribute :secret_key, :string"),
+      "rails/app/models/moss.rb": model("Moss", "attribute :secret_key, :string"),
+      "rails/app/models/other.rb": model("Other", "attribute :secret_key, :string"),
+      "port/app/models/graphql-token.ts": port("GraphQLToken"),
+      "port/app/models/moss.ts": port("Moss"),
+      "port/app/models/other.ts": port("Other"),
+    };
+    await withManifest(files, (app) => main(app, ["--json"]));
+    const { items } = (JSON.parse(lines[0]) as Report).levels.models!;
+    expect(items.map(({ name, status }) => [name, status])).toEqual([
+      ["GraphQLToken attribute secret_key", "matched"],
+      ["Moss attribute secret_key", "matched"],
+      ["Other attribute secret_key", "missing"],
+    ]);
   });
 
   it("resolves what an attachment or rich text macro defines", async () => {
