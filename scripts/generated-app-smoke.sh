@@ -54,7 +54,7 @@ pnpm trails generate model Author name:string
 pnpm trails generate model Book title:string author:references
 node -e '
 const fs=require("fs"),f="app/models/author.ts";
-const s=fs.readFileSync(f,"utf8").replace(/(class Author extends \w+ \{\n)/, "$1  static {\n    this.hasMany(\"books\");\n  }\n");
+const s=fs.readFileSync(f,"utf8").replace(/(class Author extends \w+ \{)\}/, "$1\n  static {\n    this.hasMany(\"books\");\n  }\n}");
 if(!s.includes("hasMany"))throw new Error("could not add hasMany to "+f);
 fs.writeFileSync(f,s);'
 pnpm trails db:migrate
