@@ -265,7 +265,7 @@ class AppVisitor < Prism::Visitor
   def visit_call_node(node)
     args = node.arguments&.arguments || []
     receiver = node.receiver&.slice || "self"
-    return with_hook(0, @option_mergers.merge("self" => {})) { super } if %i[class_eval class_exec].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
+    return with_hook(0, @option_mergers.merge("self" => {})) { super } if %i[class_eval class_exec instance_eval].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
 
     mark_owner(node, args) if @owners.any? && @singleton.zero?
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name) && @option_mergers.key?(receiver)

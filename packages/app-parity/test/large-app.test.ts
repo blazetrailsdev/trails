@@ -97,7 +97,7 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
       "rails/app/models/concerns/shelved.rb":
         "module Shelved; extend ActiveSupport::Concern; included do |base|; base.belongs_to :shelf; base.class_exec { has_many :boxes }; other.has_many :pages; end; end",
       "rails/app/controllers/concerns/audited.rb":
-        "module Audited; def self.included(base); base.before_action :audit; other.before_action :stray; base.class_eval do; before_action :classic; end; end; end",
+        "module Audited; def self.included(base); base.before_action :audit; other.before_action :stray; base.class_eval do; before_action :classic; end; base.instance_eval { before_action :inner }; end; end",
       "rails/app/controllers/a_controller.rb":
         "class AController; with_options(only: :show) { |c| c.before_action :opted }; end",
     });
@@ -106,7 +106,7 @@ class PageTest < ActiveSupport::TestCase; def test_lends = 3; end`,
       ...filters.map((f) => `${f.macro} ${f.name}`),
     ]);
     expect(rows.sort().join(", ")).toBe(
-      "before_action :audit, before_action :classic, before_action :opted, belongs_to shelf, has_many boxes, has_many prices, scope sold",
+      "before_action :audit, before_action :classic, before_action :inner, before_action :opted, belongs_to shelf, has_many boxes, has_many prices, scope sold",
     );
     await scaffold(app, []);
     await main(app, ["--json"]);
