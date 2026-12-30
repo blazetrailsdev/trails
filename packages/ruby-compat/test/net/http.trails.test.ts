@@ -665,6 +665,8 @@ describe("Net::HTTP surface rack-proxy reaches", () => {
     expect(req.get("constructor")).toBeNull();
     req.addField("constructor", "a");
     expect(req.get("constructor")).toBe("a");
+    const res = new Net.HTTPResponse("1.1", "200", "OK");
+    expect(() => res.addField("constructor", "a")).not.toThrow();
   });
 
   it("set_debug_output receives the connection and wire traffic", async () => {

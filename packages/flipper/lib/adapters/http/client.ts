@@ -19,10 +19,7 @@ import { RedactedDebugOutput } from "./redacted-debug-output.js";
 type HTTPResponse = InstanceType<typeof Net.HTTPResponse>;
 type HTTPMethod = typeof HTTP.Get | typeof HTTP.Post | typeof HTTP.Delete;
 type Body = string | Uint8Array | null;
-
-type Framework = "Sinatra" | "Hanami" | "Sidekiq" | "GoodJob";
-type Frameworks = { [F in Framework]?: { VERSION: string } } & { Trails?: { version(): string } };
-
+type Frameworks = Partial<Record<string, { VERSION: string; version(): string }>>;
 export type ClientOptions = {
   url: string | URIHTTP;
   headers?: Record<string, string> | null;
@@ -50,7 +47,6 @@ export class Client {
     sidekiq: () => (TopLevel as Frameworks).Sidekiq?.VERSION,
     good_job: () => (TopLevel as Frameworks).GoodJob?.VERSION,
   };
-
   readonly uri: URIHTTP;
   readonly headers: Record<string, string>;
   readonly basicAuthUsername: string | null;

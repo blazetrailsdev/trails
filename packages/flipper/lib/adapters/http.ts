@@ -36,19 +36,16 @@ type GatesByKey = Record<string, ApiGate[] | null>;
 
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Ruby `include`; the class/interface merge surfaces the mixin. */
 export interface Http extends Adapter {}
-
 export class Http {
   declare static defaultConfig: AdapterClassMethods["defaultConfig"];
   static readonly Client: typeof Client = Client;
   static readonly Error: typeof Error = Error;
   static readonly RedactedDebugOutput: typeof RedactedDebugOutput = RedactedDebugOutput;
-
   static {
     include(this, Adapter);
   }
 
   readonly client: Client;
-
   private _lastGetAllEtag: string | null;
   private _lastGetAllResult: Record<string, GatesHash> | null;
   private _lastGetAllResponse: HTTPResponse | null;
@@ -239,7 +236,10 @@ export class Http {
   /** @internal */
   private syncVersionScope(options: ClientOptions): string {
     const headers = sort(
-      Object.entries(options.headers ?? {}).map(([key, value]) => [key.toLowerCase(), `${value}`]),
+      Object.entries(options.headers ?? {}).map(([key, value]) => [
+        key.toLowerCase(),
+        rbObjAsString(value),
+      ]),
     );
     return Digest.SHA256.hexdigest(rbInspect([rbObjAsString(options.url), headers])).slice(0, 16);
   }

@@ -87,7 +87,7 @@ export class HTTPResponse {
   /** @noRailsEquivalent PERMANENT */
   ignoreEof = true;
   private _uri: URIHTTP | null = null;
-  private readonly _header: Record<string, string[]> = {};
+  private readonly _header: Record<string, string[]> = Object.create(null);
   private _body: Uint8Array | ReadAdapter | { append(str: Uint8Array): unknown } | null = null;
   private _read = false;
   private _socket: BufferedIO | null = null;
