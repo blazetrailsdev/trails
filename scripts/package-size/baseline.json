@@ -115,7 +115,7 @@
     },
     "unpacked": {
       "value": 6183900,
-      "reason": "nurat_convert, nucomp_convert, <=> coercion, Regexp.new's errors and eql? for the msgpack fuzz finds add 43,918 (trails#12064); the other 19,525 was on main already"
+      "reason": "nurat_convert, nucomp_convert, <=> coercion, Regexp.new's errors and eql? for the msgpack fuzz finds add 57,490, 47,321 of it within this value (trails#12064); the other 16,122 was on main already"
     },
     "entries": {
       "value": 705,
@@ -125,7 +125,7 @@
   "bundle:Base": {
     "minified": {
       "value": 2935272,
-      "reason": "The msgpack fuzz fixes add 9,336: Rational() and Complex() conversion, <=> coercion and Regexp.new's errors (trails#12064); the other 19,934 was on main already. Measured as the chunks that load with the entry under --splitting"
+      "reason": "The msgpack fuzz fixes add 10,824, 9,336 of it within this value: Rational() and Complex() conversion, <=> coercion and Regexp.new's errors (trails#12064); the other 19,934 was on main already. Measured as the chunks that load with the entry under --splitting"
     },
     "gzip": {
       "value": 811965,
