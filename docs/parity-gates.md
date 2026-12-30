@@ -542,9 +542,10 @@ receipt of another shape fails, as does one on a member that is not `unknown`.
 The same command counts, per declaration file, the exported functions and public members that
 take a callback with a parameter typed `never`: directly, as in
 `(block: (user: never) => unknown)`, or as an option of an object parameter, as in
-`{ with: (value: never) => unknown }`. It fails when a file has more than at the merge base.
+`{ with: (value: never) => unknown }` or `{ with(value: never): unknown }`. It fails when a file has more than at the merge base.
 TypeScript gives an unannotated callback there a `never` parameter, on which no method can be
-called. Aliases are followed within the file and through relative imports. `@internal`, private
+called. Aliases are followed within the file and through relative imports, with their type arguments;
+an alias from another package or behind `export *` is not, nor is an option of an option. `@internal`, private
 and protected members, type-parameter constraints, constructor types, conditional types and
 `this: never` do not count.
 

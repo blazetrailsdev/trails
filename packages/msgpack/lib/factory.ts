@@ -26,10 +26,12 @@ import { Unpacker } from "./unpacker.js";
 import type { UnpackerExtRegistry, UnpackerProc } from "./unpacker.js";
 
 type TypeCallable<A extends unknown[]> =
-  string | { call(...args: A): unknown } | { call(...args: A): unknown }["call"] | false | null;
+  string | Method | { call(...args: A): unknown }["call"] | null;
 
 export type RegisterTypeOptions<K = unknown, R extends boolean | null | undefined = undefined> = {
-  packer?: TypeCallable<[obj: ClassInstance<K>, packer: Packer]>;
+  packer?: TypeCallable<
+    R extends true ? [obj: ClassInstance<K>, packer: Packer] : [obj: ClassInstance<K>]
+  >;
   unpacker?: TypeCallable<[data: R extends true ? Unpacker : Uint8Array]>;
   recursive?: R;
   oversizedIntegerExtension?: boolean | null;
@@ -65,7 +67,7 @@ export class Factory {
 
     if (options != null) {
       options = { ...options };
-      const packer = options.packer;
+      const packer: unknown = options.packer;
       switch (true) {
         case packer == null || typeof packer === "function":
           break;
@@ -86,7 +88,7 @@ export class Factory {
           );
       }
 
-      const unpacker = options.unpacker;
+      const unpacker: unknown = options.unpacker;
       switch (true) {
         case unpacker == null || typeof unpacker === "function":
           break;
@@ -294,7 +296,7 @@ export class Factory {
     }
 
     if (extModule === rbCSymbol) {
-      if (options == null || (options.packer != null && options.packer !== false)) {
+      if (options == null || (options.packer != null && (options.packer as unknown) !== false)) {
         this.hasSymbolExtType = true;
       }
       if (

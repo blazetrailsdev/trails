@@ -52,14 +52,14 @@ export class PathRelativeRedirectError extends UnsafeRedirectError {
 const ILLEGAL_HEADER_VALUE_REGEX = /[\x00-\x08\x0A-\x1F]/;
 const SCHEME_OR_PROTOCOL_RELATIVE_RE = /^([a-z][a-z\d\-+.]*:|\/\/).*/i;
 
-export type RedirectToOptions =
+export type RedirectToOptions<T = unknown> =
   | string
   | symbol
   | ToModel
   | unknown[]
   | UrlForHashOptions
   | Parameters
-  | { call(this: unknown): RedirectToOptions }["call"]
+  | { call(this: T, controller: T): RedirectToOptions<T> }["call"]
   | null;
 
 export interface RedirectToResponseOptions {

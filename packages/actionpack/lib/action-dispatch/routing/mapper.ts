@@ -65,7 +65,7 @@ type ConstraintCall = {
 };
 
 export type CallableConstraint =
-  ConstraintCall["call"] | { matches(req: Request): unknown } | ConstraintCall;
+  (ConstraintCall["call"] & ConstraintCall) | { matches(req: Request): unknown } | ConstraintCall;
 
 export interface RouteOptions {
   name?: string | null | false;

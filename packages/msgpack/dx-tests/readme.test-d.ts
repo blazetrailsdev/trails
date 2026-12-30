@@ -34,6 +34,15 @@ describe("Factory#registerType", () => {
     factory.registerType(3, Point, { packer: (point) => point.z });
   });
 
+  it("gives a type that is not recursive no packer, and takes no call object or false", () => {
+    // @ts-expect-error Ruby passes the packer only where recursive: true
+    factory.registerType(5, Point, { packer: (point, packer) => packer.write(point.x) });
+    // @ts-expect-error Ruby raises TypeError: expected :packer argument to be a callable object
+    factory.registerType(6, Point, { packer: { call: (point: Point) => String(point.x) } });
+    // @ts-expect-error Ruby raises NameError for false
+    factory.registerType(7, Point, { unpacker: false });
+  });
+
   it("gives a recursive type the packer and the unpacker", () => {
     factory.registerType(4, Point, {
       recursive: true,

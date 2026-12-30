@@ -725,7 +725,7 @@ export function hashAset<T>(hash: object, key: unknown, val: T): T | Promise<T> 
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`).
  */
 export function deleteIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T> {
-  if (hash instanceof Hash) return hash.deleteIf(block as never) as never;
+  if (hash instanceof Hash) return hash.deleteIf(block);
   for (const key of Object.keys(hash)) {
     const rejected = block(key, hash[key]);
     if (rejected != null && rejected !== false) delete hash[key];
@@ -741,7 +741,7 @@ export function deleteIf<T>(hash: Record<string, T>, block: PairBlock<T>): Recor
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#keep_if` (`vendor/ruby/v3.3.11/hash.c:2844`).
  */
 export function keepIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T> {
-  if (hash instanceof Hash) return hash.keepIf(block as never) as never;
+  if (hash instanceof Hash) return hash.keepIf(block);
   for (const key of Object.keys(hash)) {
     const kept = block(key, hash[key]);
     if (kept == null || kept === false) delete hash[key];

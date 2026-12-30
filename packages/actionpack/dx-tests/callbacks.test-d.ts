@@ -18,7 +18,11 @@ class PostsController extends ActionController.Base {
     await this.render({
       partial: "post",
       collection: [],
-      cached: (post: { id: number }) => post.id,
+      cached: (post) => {
+        expectTypeOf(post).toEqualTypeOf<unknown>();
+        // @ts-expect-error Ruby does not know the class of the item, so it is annotated
+        return post.id;
+      },
       layout: (lookupContext, formats, keys) => {
         expectTypeOf(formats).toEqualTypeOf<readonly string[]>();
         // @ts-expect-error Ruby raises NoMethodError: undefined method 'findLayout' for a LookupContext
@@ -26,9 +30,24 @@ class PostsController extends ActionController.Base {
         return null;
       },
     });
+    await this.render({ partial: "post", cached: (post: { id: number }) => post.id });
+  }
+
+  async create() {
+    await this.redirectTo((controller) => {
+      expectTypeOf(controller.isAdmin).toEqualTypeOf<boolean>();
+      return controller.isAdmin ? "/admin" : "/";
+    });
+    await this.redirectTo(function () {
+      return this.isAdmin ? "/admin" : "/";
+    });
     await this.redirectTo(function (this: PostsController) {
       return this.isAdmin ? "/admin" : "/";
     });
+    await this.redirectBackOrTo((controller) => (controller.isAdmin ? "/admin" : "/"));
+    await this.redirectBack({ fallbackLocation: (controller) => String(controller.isAdmin) });
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'administrator?' for a PostsController
+    await this.redirectTo((controller) => controller.isAdministrator);
   }
 }
 
@@ -59,6 +78,20 @@ describe("a route constraint", () => {
         },
       });
       this.get("/c", { to: "c#show", constraints: (request: Request) => request.ssl });
+      this.get("/e", { to: "e#show", constraints: { call: (request) => request.ssl } });
+      this.get("/f", {
+        to: "f#show",
+        constraints: {
+          call(params, request) {
+            return params.id === "1" && request.ssl;
+          },
+        },
+      });
+      this.get("/g", {
+        to: "g#show",
+        // @ts-expect-error Ruby raises NoMethodError: undefined method 'secure?' for a Request
+        constraints: { call: (request) => request.isSecure() },
+      });
       this.get("/d", {
         to: "d#show",
         // @ts-expect-error Ruby raises NoMethodError: undefined method 'secure?' for a Request

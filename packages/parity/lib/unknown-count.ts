@@ -155,19 +155,24 @@ function isThis(parameter: ts.ParameterDeclaration): boolean {
   return ts.isIdentifier(parameter.name) && parameter.name.text === "this";
 }
 
+type Bindings = ReadonlyMap<string, { type: ts.TypeNode; bindings: Bindings }>;
+
 function takesNeverCallback(
-  type: ts.TypeNode | undefined,
+  type: ts.TypeNode | ts.InterfaceDeclaration | undefined,
   files: ReadonlyMap<string, string>,
+  bindings: Bindings = new Map(),
   isOption = false,
   seen: ReadonlySet<ts.Node> = new Set(),
 ): boolean {
   const within = (node: ts.TypeNode | undefined, option = isOption): boolean =>
-    takesNeverCallback(node, files, option, seen);
-  const isNever = (node: ts.TypeNode | undefined): boolean => {
+    takesNeverCallback(node, files, bindings, option, seen);
+  const isNever = (node: ts.TypeNode | undefined, scope = bindings): boolean => {
     if (node === undefined) return false;
-    if (ts.isParenthesizedTypeNode(node)) return isNever(node.type);
+    if (ts.isParenthesizedTypeNode(node)) return isNever(node.type, scope);
     if (node.kind === ts.SyntaxKind.NeverKeyword) return true;
     if (!ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) return false;
+    const bound = scope.get(node.typeName.text);
+    if (bound) return isNever(bound.type, bound.bindings);
     const alias = declaredType(node.typeName.text, node, files);
     return (
       !!alias && ts.isTypeAliasDeclaration(alias) && alias.type.kind === ts.SyntaxKind.NeverKeyword
@@ -183,20 +188,39 @@ function takesNeverCallback(
       ? node.typeArguments?.[0]
       : undefined;
   };
+  const restHasNever = (node: ts.TypeNode | undefined, scope = bindings): boolean => {
+    if (node === undefined) return false;
+    if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
+      const bound = scope.get(node.typeName.text);
+      if (bound) return restHasNever(bound.type, bound.bindings);
+    }
+    if (!ts.isTupleTypeNode(node)) return isNever(elementOf(node), scope);
+    return node.elements.some((element) => {
+      if (ts.isRestTypeNode(element)) return restHasNever(element.type, scope);
+      if (ts.isNamedTupleMember(element)) {
+        return element.dotDotDotToken
+          ? restHasNever(element.type, scope)
+          : isNever(element.type, scope);
+      }
+      return isNever(ts.isOptionalTypeNode(element) ? element.type : element, scope);
+    });
+  };
   const hasNever = ({ parameters }: ts.SignatureDeclarationBase): boolean =>
     parameters.some(
       (parameter) =>
         !isThis(parameter) &&
-        (isNever(parameter.type) ||
-          (!!parameter.dotDotDotToken && isNever(elementOf(parameter.type)))),
+        (parameter.dotDotDotToken ? restHasNever(parameter.type) : isNever(parameter.type)),
     );
   const options = (members: readonly ts.TypeElement[]): boolean =>
     members.some((member) => {
       if (ts.isCallSignatureDeclaration(member)) return hasNever(member);
-      return !isOption && ts.isPropertySignature(member) && within(member.type, true);
+      if (isOption) return false;
+      if (ts.isMethodSignature(member)) return hasNever(member);
+      return ts.isPropertySignature(member) && within(member.type, true);
     });
 
-  if (type === undefined || seen.has(type)) return false;
+  if (type === undefined) return false;
+  if (ts.isInterfaceDeclaration(type)) return options(type.members);
   if (ts.isFunctionTypeNode(type)) return hasNever(type);
   if (ts.isParenthesizedTypeNode(type) || ts.isTypeOperatorNode(type)) return within(type.type);
   if (ts.isNamedTupleMember(type) || ts.isRestTypeNode(type) || ts.isOptionalTypeNode(type)) {
@@ -221,11 +245,20 @@ function takesNeverCallback(
     );
   }
   if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return false;
+  const bound = bindings.get(type.typeName.text);
+  if (bound) return takesNeverCallback(bound.type, files, bound.bindings, isOption, seen);
   if (elementOf(type)) return within(elementOf(type));
   const alias = declaredType(type.typeName.text, type, files);
   if (alias === undefined || seen.has(alias)) return false;
-  if (ts.isInterfaceDeclaration(alias)) return options(alias.members);
-  return takesNeverCallback(alias.type, files, isOption, new Set([...seen, alias]));
+  const args = new Map<string, { type: ts.TypeNode; bindings: Bindings }>();
+  alias.typeParameters?.forEach((parameter, i) => {
+    const written = type.typeArguments?.[i];
+    const argument = written ?? parameter.default;
+    if (argument)
+      args.set(parameter.name.text, { type: argument, bindings: written ? bindings : args });
+  });
+  const target = ts.isInterfaceDeclaration(alias) ? alias : alias.type;
+  return takesNeverCallback(target, files, args, isOption, new Set([...seen, alias]));
 }
 
 function isInternal(node: ts.Node): boolean {

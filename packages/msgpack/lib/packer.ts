@@ -31,7 +31,11 @@ export const MSGPACK_EXT_RECURSIVE = 0b0001;
 
 export type PackerProc<T = unknown> = { call(obj: T, packer?: Packer): unknown }["call"];
 
-export type ClassInstance<K> = K extends abstract new (...args: never) => infer I ? I : unknown;
+export type ClassInstance<K> = K extends abstract new (...args: never) => infer I
+  ? object extends I
+    ? unknown
+    : I
+  : unknown;
 
 export type PackerExtType = [number, PackerProc | null, number];
 

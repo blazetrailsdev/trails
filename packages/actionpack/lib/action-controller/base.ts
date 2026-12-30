@@ -54,7 +54,6 @@ import {
 } from "./metal/flash.js";
 import type {
   _computeRedirectToLocation,
-  redirectBack,
   redirectBackOrTo,
   urlFrom,
   RedirectToOptions,
@@ -371,11 +370,18 @@ export interface Base
   polymorphicUrl(recordOrHashOrArray: PolymorphicArg, options?: PolymorphicOptions): string;
   polymorphicPath(recordOrHashOrArray: PolymorphicArg, options?: PolymorphicOptions): string;
   redirectTo<FlashType extends string = never>(
-    options?: RedirectToOptions,
+    options?: RedirectToOptions<this>,
     responseOptionsAndFlash?: RedirectToResponseOptionsAndFlash<FlashType>,
   ): number | Promise<number>;
-  redirectBack: OmitThisParameter<typeof redirectBack>;
-  redirectBackOrTo: OmitThisParameter<typeof redirectBackOrTo>;
+  redirectBack(
+    options: Record<"fallbackLocation", RedirectToOptions<this>> & {
+      allowOtherHost?: boolean;
+    } & Record<string, unknown>,
+  ): number | Promise<number>;
+  redirectBackOrTo(
+    fallbackLocation: RedirectToOptions<this>,
+    options?: Parameters<typeof redirectBackOrTo>[1],
+  ): number | Promise<number>;
   urlFrom: OmitThisParameter<typeof urlFrom>;
   _computeRedirectToLocation: typeof _computeRedirectToLocation;
   allowForgeryProtection: boolean;

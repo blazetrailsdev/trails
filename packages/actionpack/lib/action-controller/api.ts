@@ -74,8 +74,17 @@ export interface API
     Included<typeof DataStreaming> {
   render: OmitThisParameter<typeof render>;
   redirectTo(
-    options?: RedirectToOptions,
+    options?: RedirectToOptions<this>,
     responseOptions?: RedirectToResponseOptions,
+  ): number | Promise<number>;
+  redirectBack(
+    options: Record<"fallbackLocation", RedirectToOptions<this>> & {
+      allowOtherHost?: boolean;
+    } & Record<string, unknown>,
+  ): number | Promise<number>;
+  redirectBackOrTo(
+    fallbackLocation: RedirectToOptions<this>,
+    options?: Parameters<typeof Redirecting.redirectBackOrTo>[1],
   ): number | Promise<number>;
   sendFile(path: string, options?: SendFileOptions): void;
   sendData(data: string | Uint8Array, options?: SendDataOptions): void | Promise<void>;

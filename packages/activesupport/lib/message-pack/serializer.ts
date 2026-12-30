@@ -16,7 +16,7 @@ export interface Serializer {
   load(dumped: Uint8Array | string): unknown;
   isSignature(dumped: Uint8Array | string): boolean;
   messagePackFactory: Factory;
-  registerType(...args: Parameters<Factory["registerType"]>): void;
+  registerType: Factory["registerType"];
   warmup(): void;
 }
 

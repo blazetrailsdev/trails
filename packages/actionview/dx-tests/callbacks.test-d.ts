@@ -25,6 +25,15 @@ describe("assertDom", () => {
       "li",
       block((selected: { length: number }) => selected.length),
     );
+    test.assertDom(
+      "li",
+      block((selected) => selected.size),
+    );
+    test.assertDom(
+      "li",
+      // @ts-expect-error Ruby raises NoMethodError: undefined method 'nope' for a NodeSet
+      block((selected) => selected.nope()),
+    );
     // @ts-expect-error a block is passed with block(), as Ruby's & is
     test.assertDom("li", () => 1);
   });

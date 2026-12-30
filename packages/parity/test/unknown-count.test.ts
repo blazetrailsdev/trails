@@ -175,6 +175,41 @@ describe("countUnknown's never callbacks", () => {
     ).toEqual(["a", "b"]);
   });
 
+  it("counts an option written as a method", () => {
+    expect(
+      never(`
+        type CallbackObject = {
+          before?(controller: never): unknown;
+        };
+        export declare function a(options: { with(value: never): unknown }): void;
+        export declare function b(constraint: { call(...args: never[]): unknown }): void;
+        export declare function beforeAction(...filters: (string | CallbackObject)[]): void;
+      `),
+    ).toEqual(["a", "b", "beforeAction"]);
+  });
+
+  it("gives an alias its type arguments, and its defaults", () => {
+    expect(
+      never(`
+        type H<A extends unknown[]> = (...args: A) => unknown;
+        type Callback<A extends unknown[] = unknown[]> = { call(...args: A): unknown }["call"];
+        type Value<T = never> = (value: T) => unknown;
+        type Nested<A extends unknown[]> = Callback<A> | null;
+        interface Options<T> { with: Value<T> }
+        export declare function a(block: H<never[]>): void;
+        export declare function b(block: Callback<never[]>): void;
+        export declare function c(block: Callback<[user: never, id: string]>): void;
+        export declare function d(block: Value): void;
+        export declare function e(block: Nested<never[]>): void;
+        export declare function f(options: Options<never>): void;
+        export declare function g(block: H<[user: unknown]>): void;
+        export declare function h(block: Callback): void;
+        export declare function i(block: Value<string>): void;
+        export declare function j(options: Options<string>): void;
+      `),
+    ).toEqual(["a", "b", "c", "d", "e", "f"]);
+  });
+
   it("follows an alias in the file, and through a relative import", () => {
     const files = new Map([
       ["dist/hooks.d.ts", "export type Hook = (...args: never[]) => unknown;"],
