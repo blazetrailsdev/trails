@@ -364,8 +364,25 @@ describe("collectBaseDescendants", () => {
       ["a set", `for (const m of new Set([Post, User])) m.${list} = [];`],
       ["a pattern", `for (const { m } of [{ m: Post }, { m: User }]) m.${list} = [];`],
       ["a filter", `[Post, User].filter(Boolean).forEach((m) => { m.${list} = []; });`],
+      ["a cast", `(f("a") as typeof Post | typeof User).${list} = [];`],
+      ["a function", `function f() { return [Post, User]; }\nfor (const m of f()) m.${list} = [];`],
+      ["a push", `const a = [Post];\na.push(User);\nfor (const m of a) m.${list} = [];`],
+      ["an argument", `const f = (k: any) => { k.${list} = []; };\nf(Post);\nf(User);`],
+      ["a reassignment", `let m: any = Post;\nm = User;\nm.${list} = [];`],
+      [
+        "an interface",
+        `interface O { a: typeof Post | typeof User }\nexport function f(o: O) { o.a.${list} = []; }`,
+      ],
       ["a shared list", `User.${list} = Post.${list};\nUser.${list}.push("sent_at");`],
       ["a union", `export function f(k: typeof Post | typeof User) { k.${list} = []; }`],
+      [
+        "one of two loops",
+        `for (const m of [Post]) m.${list} = [];\nfor (const m of [User]) log(m);`,
+      ],
+      [
+        "one copy",
+        `let k: any = Post;\nk.${list} = [...User.${list}];\nPost.${list} = [...User.${list}];`,
+      ],
       ["a type parameter", `export function f<T extends typeof Post>(k: T) { k.${list} = []; }`],
       ["an in-place change to an inherited list", `Post.${list}.push("sent_at");`],
     ])("types each column %s can write as either time", (how, write) => {
@@ -378,7 +395,7 @@ describe("collectBaseDescendants", () => {
       const either = Array(2).fill(`${TWZ} | ${TIME}`);
       expect(readers(app, "post", SENT_AT)).toEqual(either);
       expect(readers(app, "user", SENT_AT)).toEqual(
-        how === "a type parameter" ? [TWZ, TWZ] : either,
+        /one |type param/.test(how) ? [TWZ, TWZ] : either,
       );
     });
 

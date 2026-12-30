@@ -123,13 +123,9 @@ describe("association targets through the constant table", () => {
       file,
       'import { Base } from "@blazetrails/activerecord";\nexport class User extends Base {\n  static {\n    this.hasMany("posts");\n    this.hasMany("uploads");\n  }\n}\n',
     );
-    const files = new Map<string, string>();
-    for (const relative of [
-      ...Object.values(MODELS).map(([file]) => file),
-      ".trails/autoload/main/constants.generated.d.ts",
-    ]) {
-      files.set(path.join(dir, relative), fs.readFileSync(path.join(dir, relative), "utf8"));
-    }
+    const table = path.join(dir, ".trails/autoload/main/constants.generated.d.ts");
+    const names = [...Object.values(MODELS).map(([model]) => path.join(dir, model)), table];
+    const files = new Map(names.map((name) => [name, fs.readFileSync(name, "utf8")]));
     const editor = appModelsPlugin(ts5, files).virtualize(file, files.get(file)!)!.ts;
     for (const text of [virtualize(dir, "app/models/user.ts"), editor]) {
       expect(text).not.toContain("admin/post.js");

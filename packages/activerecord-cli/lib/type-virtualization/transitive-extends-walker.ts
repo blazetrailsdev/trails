@@ -57,14 +57,10 @@ function symKey(sym: Symbol, project: Project): string {
   return classKey("", sym.name);
 }
 
-function classSymbols(type: Type, project: Project): Symbol[] {
+function classSymbols(type: Type): Symbol[] {
   if (type.isUnionType() || type.isIntersectionType()) {
-    return type.getTypes().flatMap((member) => classSymbols(member, project));
+    return type.getTypes().flatMap((member) => classSymbols(member));
   }
-  const constraint = type.isTypeParameter()
-    ? project.checker.getBaseConstraintOfType(type)
-    : undefined;
-  if (constraint) return classSymbols(constraint, project);
   const symbol = type.getSymbol();
   return symbol ? [symbol] : [];
 }
@@ -94,11 +90,11 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
       for (const write of sf.text.includes(SKIP_LIST) ? readSkipListWrites(sf) : []) {
         const { receiver, mutated } = write;
         if (receiver.kind === ts.SyntaxKind.SuperKeyword) continue;
-        for (const symbol of classSymbols(checker.getTypeAtLocation(receiver), project)) {
+        for (const symbol of classSymbols(checker.getTypeAtLocation(receiver))) {
           const key = symKey(symbol, project);
           const named =
             receiver.getText() === symbol.name || receiver.kind === ts.SyntaxKind.ThisKeyword;
-          if (classKeyFile(key) === sf.fileName && named) continue;
+          if (!classKeyFile(key) || (classKeyFile(key) === sf.fileName && named)) continue;
           skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
         }
       }
