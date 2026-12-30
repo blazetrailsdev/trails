@@ -186,19 +186,21 @@ export class Result {
   }
 
   ftype(index: number): number {
+    const result = this._pgresultGet();
     const i = rbNum2Int(index);
     if (i < 0 || i >= this.nfields()) {
       throw new ArgumentError(`invalid field number ${i}`);
     }
-    return this._pgresultGet().fields[i].dataTypeID;
+    return result.fields[i].dataTypeID;
   }
 
   fmod(columnNumber: number): number {
+    const result = this._pgresultGet();
     const fnumber = rbNum2Int(columnNumber);
     if (fnumber < 0 || fnumber >= this.nfields()) {
       throw new ArgumentError(`Column number is out of range: ${fnumber}`);
     }
-    return this._pgresultGet().fields[fnumber].dataTypeModifier;
+    return result.fields[fnumber].dataTypeModifier;
   }
 
   ftable(columnNumber: number): number {
@@ -218,6 +220,7 @@ export class Result {
   }
 
   getvalue(tupNum: number, fieldNum: number): unknown {
+    this._pgresultGet();
     const i = rbNum2Int(tupNum);
     const j = rbNum2Int(fieldNum);
     if (i < 0 || i >= this.ntuples()) {
@@ -254,6 +257,7 @@ export class Result {
   }
 
   get(index: number): Record<string, unknown> {
+    this._pgresultGet();
     const tupleNum = rbNum2Int(index);
     const numTuples = this.ntuples();
     if (tupleNum < 0 || tupleNum >= numTuples) {

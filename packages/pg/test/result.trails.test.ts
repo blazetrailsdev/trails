@@ -28,7 +28,12 @@ describe("PG::Result", () => {
       () => res.values(),
       () => res.fields(),
       () => res.getvalue(0, 0),
+      () => res.getvalue(-1, 0),
+      () => res.ftype(-1),
+      () => res.ftype(null as never),
+      () => res.fmod(-1),
       () => res.get(0),
+      () => res.get(null as never),
       () => res.resultStatus(),
     ]) {
       expect(read).toThrow(new PG.Error("result has been cleared"));
