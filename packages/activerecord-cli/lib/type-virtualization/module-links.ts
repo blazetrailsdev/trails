@@ -8,33 +8,44 @@ export interface Linked {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export type Link = (name: ts.Identifier) => Linked | undefined;
-
-const importsBySource = new WeakMap<ts.SourceFile, Map<string, boolean>>();
-
-function importsOf(sourceFile: ts.SourceFile): Map<string, boolean> {
-  let imports = importsBySource.get(sourceFile);
-  if (imports) return imports;
-  imports = new Map();
-  for (const statement of sourceFile.statements) {
-    if (!ts.isImportDeclaration(statement)) continue;
-    const { name, namedBindings } = statement.importClause ?? {};
-    if (name) imports.set(name.text, false);
-    if (namedBindings && ts.isNamespaceImport(namedBindings)) {
-      imports.set(namedBindings.name.text, true);
-    } else if (namedBindings && ts.isNamedImports(namedBindings)) {
-      for (const el of namedBindings.elements) imports.set(el.name.text, false);
-    }
-  }
-  importsBySource.set(sourceFile, imports);
-  return imports;
+export interface Link {
+  (name: ts.Identifier): Linked | undefined;
+  sources: readonly { fileName: string; text: string; sourceFile: ts.SourceFile }[];
 }
+
+type Renames = [from: string, to: string][];
+
+/** @noRailsEquivalent PERMANENT */
+export function bySource<T>(read: (sourceFile: ts.SourceFile) => T) {
+  const cache = new WeakMap<ts.SourceFile, { value: T }>();
+  return (sourceFile: ts.SourceFile): T => {
+    const cached = cache.get(sourceFile) ?? { value: read(sourceFile) };
+    cache.set(sourceFile, cached);
+    return cached.value;
+  };
+}
+
+/** @noRailsEquivalent PERMANENT */
+export const importsOf = bySource((sourceFile) => {
+  const imports = new Map<string, readonly [specifier: string, exported?: string]>();
+  for (const { moduleSpecifier, importClause } of sourceFile.statements.filter(
+    ts.isImportDeclaration,
+  )) {
+    const { name, namedBindings: named } = importClause ?? {};
+    const specifier = moduleSpecifier.getText().slice(1, -1);
+    if (name) imports.set(name.text, [specifier, "default"]);
+    if (named && ts.isNamespaceImport(named)) imports.set(named.name.text, [specifier]);
+    for (const el of named && ts.isNamedImports(named) ? named.elements : [])
+      imports.set(el.name.text, [specifier, (el.propertyName ?? el.name).text]);
+  }
+  return imports;
+});
 
 /** @noRailsEquivalent PERMANENT */
 export function isImported(name: ts.Identifier): boolean {
   const imports = importsOf(name.getSourceFile());
-  if (!isMemberName(name)) return imports.get(name.text) === false;
-  return imports.get(name.parent.getText().slice(0, -name.text.length - 1)) === true;
+  if (!isMemberName(name)) return imports.get(name.text)?.[1] !== undefined;
+  return imports.get(name.parent.getText().slice(0, -name.text.length - 1))?.length === 1;
 }
 
 interface Unit {
@@ -62,11 +73,7 @@ function isFunction(node: ts.Node): node is ts.FunctionDeclaration {
   return (node as Partial<ts.FunctionDeclaration>).parameters !== undefined;
 }
 
-const unitsBySource = new WeakMap<ts.SourceFile, Unit[]>();
-
-function unitsOf(sourceFile: ts.SourceFile): Unit[] {
-  const cached = unitsBySource.get(sourceFile);
-  if (cached) return cached;
+const unitsOf = bySource((sourceFile) => {
   const units: Unit[] = [];
   const open = (root: ts.Node): void => {
     const nodes: ts.Node[] = [];
@@ -95,9 +102,8 @@ function unitsOf(sourceFile: ts.SourceFile): Unit[] {
   for (const statement of sourceFile.statements) {
     if (!ts.isImportDeclaration(statement)) open(statement);
   }
-  unitsBySource.set(sourceFile, units);
   return units;
-}
+});
 
 function isWithin(node: ts.Node, scope: ts.Node): boolean {
   return ts.isSourceFile(scope) || (scope.pos <= node.pos && node.end <= scope.end);
@@ -120,27 +126,70 @@ export function declarationsOf({ sourceFile, name }: Linked): ts.Node[] {
     .map(({ root }) => root);
 }
 
+const usersByLink = new WeakMap<Link, Map<string, ts.Identifier[]>>();
+
 /** @noRailsEquivalent PERMANENT */
-export function importedNodes(start: ts.Node, link: Link, renamed: Map<string, string>): ts.Node[] {
-  const from = start.getSourceFile();
-  const linked = new Set(
-    unitsOf(from)
-      .filter(({ root }) => isWithin(start, root))
-      .slice(0, 1),
-  );
+export function usersOf({ sourceFile, name }: Linked, link: Link): ts.Identifier[] {
+  const byTarget = usersByLink.get(link) ?? new Map<string, ts.Identifier[]>();
+  usersByLink.set(link, byTarget);
+  const key = `${sourceFile.fileName}#${name}`;
+  const cached = byTarget.get(key);
+  if (cached) return cached;
+  const text = name.replaceAll("$", "\\$");
+  const rename = new RegExp(`\\b${text}\\s+as\\b|\\bdefault\\s+(\\w+\\s+)*${text}\\b`);
+  const isRenamed = link.sources.some((source) => rename.test(source.text));
+  const users = link.sources
+    .filter((source) => isRenamed || source.text.includes(name))
+    .flatMap((source) => unitsOf(source.sourceFile).flatMap(({ names }) => names))
+    .filter((user) => (isRenamed || user.text === name) && isImported(user))
+    .filter((user) => {
+      const target = link(user);
+      return target?.name === name && target.sourceFile.fileName === sourceFile.fileName;
+    });
+  byTarget.set(key, users);
+  return users;
+}
+
+function unitAt(node: ts.Node): Unit[] {
+  const units = unitsOf(node.getSourceFile());
+  return units.filter(({ root }) => isWithin(node, root)).slice(0, 1);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function importedNodes(start: ts.Node, link: Link, renamed: Renames): ts.Node[] {
+  const linked = new Set(unitAt(start));
+  const callers = new Set(linked);
+  const follow = (unit: Unit, isUp: boolean): void => {
+    if (isUp && !callers.has(unit)) linked.delete(unit);
+    if (isUp) callers.add(unit);
+    linked.add(unit);
+  };
   for (const unit of linked) {
-    const units = unitsOf(unit.root.getSourceFile());
-    for (const other of units) if (uses(unit, other) || uses(other, unit)) linked.add(other);
+    const hasThis = unit.nodes.some(({ kind }) => kind === ts.SyntaxKind.ThisKeyword);
+    for (const other of unitsOf(unit.root.getSourceFile())) {
+      const isUsed = uses(unit, other);
+      const isAround = isWithin(unit.root, other.root) && (isUsed || hasThis);
+      const isUp = isAround || uses(other, unit) || (isUsed && !other.nodes.some(isFunction));
+      if (isUsed || isUp) follow(other, callers.has(unit) && isUp);
+    }
+    if (callers.has(unit) && !ts.isClassDeclaration(unit.root)) {
+      for (const { text, scope } of unit.declared.filter(({ scope }) => ts.isSourceFile(scope))) {
+        for (const user of usersOf({ sourceFile: scope.getSourceFile(), name: text }, link)) {
+          if (user.text !== text) renamed.push([text, user.text]);
+          for (const caller of unitAt(user)) follow(caller, true);
+        }
+      }
+    }
     for (const name of unit.names) {
       const target = isImported(name) ? link(name) : undefined;
       if (!target) continue;
-      if (target.name !== name.text) renamed.set(name.text, target.name);
+      if (target.name !== name.text) renamed.push([name.text, target.name]);
       const roots = declarationsOf(target);
       if (roots.some(ts.isClassDeclaration)) continue;
-      for (const other of unitsOf(target.sourceFile)) {
-        if (roots.includes(other.root)) linked.add(other);
-      }
+      for (const other of roots.flatMap(unitAt)) follow(other, false);
     }
   }
-  return [...linked].flatMap(({ root, nodes }) => (root.getSourceFile() === from ? [] : nodes));
+  return [...linked]
+    .filter(({ root }) => root.getSourceFile() !== start.getSourceFile())
+    .flatMap(({ nodes }) => nodes);
 }

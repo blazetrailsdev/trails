@@ -433,6 +433,11 @@ describe("collectBaseDescendants", () => {
       ["imported attributes", `import { attrs } from "./f.js";\nObject.assign(Post, attrs);`],
       ["returned attributes", `import { get } from "./f.js";\nObject.assign(Post, get());`],
       ["typed attributes", `import type { A } from "./f.js";\n(a: A) => Object.assign(Post, a);`],
+      ["cast attributes", `import { attrs } from "./f.js";\nObject.assign<any, any>(Post, attrs);`],
+      ["an assigning function", `import { clear } from "./f.js";\nclear(Post);\nlog(User);`],
+      ["an assigning this", `import { empty } from "./f.js";\nempty.call(Post);\nlog(User);`],
+      ["a list's own function", `import { list } from "./f.js";\nlist().push("sent_at");`],
+      ["a list's own const", `import { kept } from "./f.js";\nkept.x.push("sent_at");`],
       ["a parenthesized type", `(k: Class<(Post)>) => { k.x = []; };`],
       ["an intersection", `(k: Class<Post & Foo>) => { k.x = []; };`],
       ["a constructor type", `(k: new () => Post) => { k.x = []; };`],
@@ -446,7 +451,7 @@ describe("collectBaseDescendants", () => {
       const app = {
         ...models('\n  static x = ["a"];\n', '\n  static x = ["a"];\n'),
         "config/f.ts": x(
-          `import { Post } from "../app/models/post.js";\nimport { User } from "../app/models/user.js";\nexport const MODELS = [Post];\nexport const others = [User];\nexport type K = typeof Post;\nexport function models() { return [Post]; }\nexport function add(l: any) { l.push("sent_at"); }\nexport default function byDefault(l: any) { l.push("sent_at"); }\nexport function second(a: any, l: any) { a.join(); l.push("sent_at"); }\nexport function through(l: any) { add(l); }\nexport interface A { x: string[] }\nexport const attrs = { x: ["sent_at"] };\nexport function get() { return { x: ["sent_at"] }; }\n`,
+          `import { Post } from "../app/models/post.js";\nimport { User } from "../app/models/user.js";\nexport const MODELS = [Post];\nexport const others = [User];\nexport type K = typeof Post;\nexport function models() { return [Post]; }\nexport function clear(k: any) { k.x = []; }\nexport function empty(this: any) { this.x = []; }\nexport function list() { return Post.x; }\nexport const kept = { x: Post.x };\nexport function add(l: any) { l.push("sent_at"); }\nexport default function byDefault(l: any) { l.push("sent_at"); }\nexport function second(a: any, l: any) { a.join(); l.push("sent_at"); }\nexport function through(l: any) { add(l); }\nexport interface A { x: string[] }\nexport const attrs = { x: ["sent_at"] };\nexport function get() { return { x: ["sent_at"] }; }\n`,
         ),
         "config/time.ts": both + x(write) + "\n",
       };
@@ -476,13 +481,17 @@ describe("collectBaseDescendants", () => {
       ["changes", `LIST.push("sent_at");`, `${TWZ} | ${TIME}`],
       ["renames and changes", `const l = LIST;\nl.length = 0;`, `${TWZ} | ${TIME}`],
       ["passes on and changes", `((l) => l.push("sent_at"))(LIST);`, `${TWZ} | ${TIME}`],
+      ["changes through a namespace", `ls.LIST.push("sent_at");`, `${TWZ} | ${TIME}`],
+      ["hands to a third that changes it", `export const held = { LIST };`, `${TWZ} | ${TIME}`],
       ["reads", `for (const n of LIST) log(n, LIST.length);`, TWZ],
     ])("a const list another file %s", (_, use, expected) => {
-      const lists = `export const LIST = ["a"];\n`;
-      const using = (from: string) => `import { LIST } from "${from}";\n${use}\n`;
+      const lists = `export const LIST = ["a"];\nexport default LIST;\n`;
+      const other = { "config/a.ts": `import { held as h } from "./time.js";\nh.LIST.pop();\n` };
+      const using = (from: string) =>
+        `import { LIST } from "${from}";\nimport * as ls from "${from}";\n${use}\n`;
       const own = models("\n  static x = LIST;\n");
       own["app/models/post.ts"] += lists;
-      const app = { ...own, "config/time.ts": using("../app/models/post.js") };
+      const app = { ...own, ...other, "config/time.ts": using("../app/models/post.js") };
       expect(readers(app, "post", SENT_AT)).toEqual([expected, expected]);
 
       const shared = models("\n  static x = LIST;\n", "\n  static x = [...LIST];\n");
@@ -490,6 +499,7 @@ describe("collectBaseDescendants", () => {
         shared[`app/models/${file}.ts`] += `import { LIST } from "../../config/lists.js";\n`;
       const imported = {
         ...shared,
+        ...other,
         "config/lists.ts": lists,
         "config/time.ts": using("./lists.js"),
       };
@@ -508,35 +518,27 @@ describe("collectBaseDescendants", () => {
     });
 
     test.each([
-      [
-        "defineModule",
-        `export const Accessable = defineModule({\n  [included](base: typeof Base): void {\n    include(base, Ordered);\n    BODY\n  },\n});\n`,
-        "base",
-      ],
-      [
-        "Concern",
-        `export const Accessable = {};\nextend(Accessable, Concern).included(null, function (this: typeof Base) {\n  include(this, Ordered);\n  BODY\n});\n`,
-        "this",
-      ],
-    ])("types what a concern's included hook declares with %s", (_, concern, receiver) => {
-      const body = `R.hasMany("users", { dependent: "destroy" });\n    R.scope("by", function (user: User, at: Local, by: By[], n = 1, ...rest: Local[]) { return this; });`;
+      ["defineModule", "base", "defineModule({\n  [included](base) {\n", "},\n});"],
+      ["Concern", "this", "{};\nextend(Accessable, Concern).included(null, function () {\n", "});"],
+    ])("types what a concern's included hook declares with %s", (_, base, open, close) => {
+      const params = `user: User, at: Local, by: By[], m: users.User, d: D, o: Opt, cb: (User: User) => void, n = 1, ...rest: Local[]`;
       const app = {
         ...models("\n  static {\n    include(this, Accessable);\n  }\n"),
         "app/models/post/ordered.ts": `export const Ordered = defineModule({\n  [included](base: typeof Base): void {\n    base.scope("ordered", function () { return this; });\n  },\n});\n`,
-        "app/models/post/accessable.ts": `import type { User } from "../user.js";\nimport { Ordered } from "./ordered.js";\ninterface Local {}\nexport interface By {}\n${concern.replace("BODY", body.replaceAll("R.", `${receiver}.`))}`,
+        "app/models/post/accessable.ts": `import type { User } from "../user.js";\nimport type * as users from "../user.js";\nimport type D from "../user.js";\nimport { Ordered } from "./ordered.js";\ninterface Local {}\nexport interface By {}\nexport default class Opt {}\nexport const Accessable = ${open}include(${base}, Ordered);\n${base}.hasMany("users", { dependent: "destroy" });\n${base}.scope("by", function (${params}) { return this; });\n${close}\n`,
       };
       app["app/models/post.ts"] =
         `import { Accessable } from "./post/accessable.js";\n${app["app/models/post.ts"]}`;
       const find = (pattern: RegExp) => readers(app, "post", pattern);
       const twice = (text: string) => [text, text];
-      expect(find(/declare users: (.*);/)).toEqual(
-        twice('import("@blazetrails/activerecord").AssociationProxy<User>'),
-      );
+      const proxy = 'import("@blazetrails/activerecord").AssociationProxy<User>';
+      expect(find(/declare users: (.*);/)).toEqual(twice(proxy));
       expect(find(/import type { (User) } from "\.\/user\.js"/)).toEqual(twice("User"));
       expect(find(/declare static ordered: \((.*?)\) =>/)).toEqual(twice(""));
+      const [user, by] = ['import("./user.js")', 'import("./post/accessable.js")'];
       expect(find(/declare static by: \((.*)\) =>/)).toEqual(
         twice(
-          'user: import("./user.js").User, at: unknown, by: import("./post/accessable.js").By[], n?: number, ...rest: unknown[]',
+          `user: ${user}.User, at: unknown, by: ${by}.By[], m: ${user}.User, d: ${user}.default, o: ${by}.default, cb: (User: ${user}.User) => void, n?: number, ...rest: unknown[]`,
         ),
       );
     });

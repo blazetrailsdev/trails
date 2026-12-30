@@ -2,15 +2,13 @@ import type ts from "typescript-5";
 import * as ast from "./ts-ast.js";
 import {
   isMemberName,
-  readChangedConstants,
-  mentionsConstants,
   readSkipListWrites,
   SKIP_LIST,
   staticClass,
   WRITES_SKIP_LIST,
   writtenIn,
 } from "./walker.js";
-import type { Link } from "./module-links.js";
+import type { Link, Linked } from "./module-links.js";
 
 type Ref = readonly [specifier: string, name: string];
 type Parent = readonly [local: string, member?: string];
@@ -106,10 +104,9 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
         ? statement.declarationList.declarations.map((declaration) => declaration.name)
         : [name];
       const isDefault = has(statement as ts.ClassDeclaration, typescript.SyntaxKind.DefaultKeyword);
-      for (const local of declared) {
-        if (!local || !typescript.isIdentifier(local)) continue;
-        exports.set(isDefault ? "default" : local.text, local.text);
-      }
+      for (const local of declared)
+        if (local && typescript.isIdentifier(local))
+          exports.set(isDefault ? "default" : local.text, local.text);
     }
     visit(statement, true);
   }
@@ -198,7 +195,6 @@ export interface ImportWalkerResult {
   mailerKeys: Set<string>;
   skipListWrites: Map<string, boolean>;
   link: Link;
-  changedConstants: (constants: ReadonlySet<string>) => string[];
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -270,28 +266,29 @@ export function collectImportedBaseDescendants(
     if (ambiguous.has(parent)) superKeys.set(key, ACTIVE_RECORD_BASE);
   }
   const skipListWrites = new Map<string, boolean>();
-  const sourceFileOf = (p: string): ast.SourceFile => {
-    const cached = cache.get(p)!;
-    return (cached.sourceFile ??= ast.tsParser().createSourceFile(p, cached.text).sourceFile);
-  };
-  const link: Link = (name) => {
+  const sources = [...modules.keys()].map((fileName) => {
+    const cached = cache.get(fileName)!;
+    const { text } = cached;
+    const parse = () => ast.tsParser().createSourceFile(fileName, text).sourceFile;
+    return Object.defineProperty({ fileName, text } as Link["sources"][number], "sourceFile", {
+      get: () => (cached.sourceFile ??= parse()),
+    });
+  });
+  const findLinked = (name: ast.Identifier): Linked | undefined => {
     const { fileName } = name.getSourceFile();
     const path = isMemberName(name) ? name.parent.getText().split(".") : [name.text];
     const target = parentOf(fileName, path as [string, string?]) ?? "";
     const hash = target.lastIndexOf("#");
-    const file = target.slice(0, hash);
-    if (!modules.has(file)) return undefined;
-    return { sourceFile: sourceFileOf(file), name: target.slice(hash + 1) };
+    const source = sources.find((s) => s.fileName === target.slice(0, hash));
+    return source && { sourceFile: source.sourceFile, name: target.slice(hash + 1) };
   };
-  const sources = [...modules.keys()];
-  const textOf = (p: string): string => files.get(p)!;
-  const writers = sources.some((p) => textOf(p).includes(SKIP_LIST))
-    ? sources.filter((p) => WRITES_SKIP_LIST.test(textOf(p)))
-    : [];
+  const link = Object.assign(findLinked, { sources });
+  const usesSkipList = sources.some(({ text }) => text.includes(SKIP_LIST));
+  const writers = usesSkipList ? sources.filter(({ text }) => WRITES_SKIP_LIST.test(text)) : [];
   ast.withTypeScript(typescript, () => {
-    for (const p of writers) {
-      const isRead = writtenIn(sourceFileOf(p));
-      for (const { receiver, mutated } of readSkipListWrites(sourceFileOf(p), link)) {
+    for (const { fileName: p, sourceFile } of writers) {
+      const isRead = writtenIn(sourceFile);
+      for (const { receiver, mutated } of readSkipListWrites(sourceFile, link)) {
         const isThis = receiver.kind === ast.SyntaxKind.ThisKeyword;
         const name = isThis ? staticClass(receiver)?.name?.text : receiver.getText();
         if (!name || !/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(name)) continue;
@@ -303,21 +300,5 @@ export function collectImportedBaseDescendants(
       }
     }
   });
-  const changedConstants = (constants: ReadonlySet<string>): string[] =>
-    ast.withTypeScript(typescript, () => {
-      const mentions = mentionsConstants(constants, [...modules.keys()].map(textOf));
-      return sources
-        .filter((p) => mentions(textOf(p)))
-        .flatMap((p) => readChangedConstants(sourceFileOf(p), constants, link));
-    });
-  return {
-    superKeys,
-    modelRegistry,
-    defaultModels,
-    modelFiles,
-    mailerKeys,
-    skipListWrites,
-    link,
-    changedConstants,
-  };
+  return { superKeys, modelRegistry, defaultModels, modelFiles, mailerKeys, skipListWrites, link };
 }

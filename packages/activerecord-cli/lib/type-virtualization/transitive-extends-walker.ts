@@ -4,14 +4,12 @@ import { tsApi } from "./ts-api.js";
 import {
   isActionMailerBaseFile,
   isActiveRecordBaseFile,
-  mentionsConstants,
-  readChangedConstants,
   readSkipListWrites,
   SKIP_LIST,
   WRITES_SKIP_LIST,
   writtenIn,
 } from "./walker.js";
-import type { Link } from "./module-links.js";
+import type { Link, Linked } from "./module-links.js";
 import {
   INHERITED_DECLARATION,
   inheritedStateMachines,
@@ -71,21 +69,25 @@ function classSymbols(type: Type): Symbol[] {
   return symbol?.declarations.some(({ kind }) => kind === ClassDeclaration) ? [symbol] : [];
 }
 
-function linkIn(project: Project): Link {
+function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
   const { checker } = project;
-  return (name) => {
-    const symbol = checker.getSymbolAtLocation(name);
+  const link = (name: ts.Identifier): Linked | undefined => {
+    const symbol =
+      name.parent.kind === ts.SyntaxKind.ShorthandPropertyAssignment
+        ? checker.getShorthandAssignmentValueSymbol(name.parent)
+        : checker.getSymbolAtLocation(name);
     const isAlias = symbol && (symbol.flags & SymbolFlags.Alias) !== 0;
     const target = isAlias ? checker.getAliasedSymbol(symbol) : symbol;
     for (const handle of target?.declarations ?? []) {
       const { name: declared } = (handle.resolve(project) ?? {}) as Partial<ts.ClassDeclaration>;
-      const sourceFile = declared?.getSourceFile();
-      if (!sourceFile || sourceFile.isDeclarationFile) continue;
-      if (sourceFile.fileName.includes("/node_modules/")) continue;
-      return { sourceFile, name: declared!.text };
+      const fileName = declared?.getSourceFile().fileName;
+      const sourceFile = sources.find((sf) => sf.fileName === fileName);
+      if (sourceFile) return { sourceFile, name: declared!.text };
     }
     return undefined;
   };
+  const read = (sf: ts.SourceFile) => ({ fileName: sf.fileName, text: sf.text, sourceFile: sf });
+  return Object.assign(link, { sources: sources.map(read) });
 }
 
 export function collectBaseDescendants(configPath: string): WalkerResult {
@@ -101,12 +103,13 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const mailerSuperKeys = new Map<string, string>();
     const mailerMemo = new Map<Symbol, boolean>();
     const skipListWrites = new Map<string, boolean>();
-    const link = linkIn(project);
     const sources = program
       .getSourceFileNames()
       .map((fileName) => program.getSourceFile(fileName))
-      .filter((sf) => sf !== undefined && !sf.isDeclarationFile);
-    const usesSkipList = sources.some((sf) => sf!.text.includes(SKIP_LIST));
+      .filter((sf) => sf !== undefined)
+      .filter((sf) => !sf.isDeclarationFile && !sf.fileName.includes("/node_modules/"));
+    const link = linkIn(project, sources);
+    const usesSkipList = sources.some((sf) => sf.text.includes(SKIP_LIST));
     let constantTable: ConstantTableRows | undefined;
     let urlHelpersIncluded: UrlHelpersIncluded | undefined;
 
@@ -190,15 +193,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
           return sf && stateMachineClasses(sf, link);
         },
         skipListWrites,
-        (constants) => {
-          const mentions = mentionsConstants(
-            constants,
-            sources.map((sf) => sf!.text),
-          );
-          return sources
-            .filter((sf) => mentions(sf!.text))
-            .flatMap((sf) => readChangedConstants(sf!, constants, link));
-        },
+        link,
       ),
     };
   } finally {

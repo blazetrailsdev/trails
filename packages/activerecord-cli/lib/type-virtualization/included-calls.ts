@@ -1,8 +1,8 @@
 import * as ts from "./ts-ast.js";
 import { File } from "@blazetrails/ruby-compat/file";
 import { computeRelativeImport } from "./auto-import.js";
-import { declarationsOf, isImported, type Link, type Linked } from "./module-links.js";
-import { lastName, namesIn, nodesIn, readCall, type RuntimeCall } from "./walker.js";
+import { declarationsOf, importsOf, isImported, type Link, type Linked } from "./module-links.js";
+import { isBinding, lastName, namesIn, nodesIn, readCall, type RuntimeCall } from "./walker.js";
 
 type Hook = Pick<ts.MethodDeclaration, "body"> & { receiver: string };
 
@@ -22,21 +22,15 @@ function includedModules(
 function linkedModule(module: ts.Expression, link: Link): Linked | undefined {
   const name = ts.isPropertyAccessExpression(module) ? module.name : module;
   if (!ts.isIdentifier(name)) return undefined;
-  if (isImported(name)) return link(name);
-  return { sourceFile: module.getSourceFile(), name: name.text };
+  return isImported(name) ? link(name) : { sourceFile: name.getSourceFile(), name: name.text };
 }
 
 function hooksOf(module: Linked): Hook[] {
   const hooks: Hook[] = [];
-  for (const statement of declarationsOf(module)) {
-    if (!ts.isVariableStatement(statement)) continue;
+  for (const statement of declarationsOf(module).filter(ts.isVariableStatement)) {
     for (const { name, initializer } of statement.declarationList.declarations) {
       if (name.getText() !== module.name || !initializer) continue;
-      const literal =
-        ts.isCallExpression(initializer) &&
-        /^(defineModule|extend)$/.test(initializer.expression.getText())
-          ? initializer.arguments[0]
-          : initializer;
+      const literal = ts.isCallExpression(initializer) ? initializer.arguments[0] : initializer;
       if (!literal || !ts.isObjectLiteralExpression(literal)) continue;
       for (const property of literal.properties) {
         if ((property as Partial<ts.PropertyAssignment>).name?.getText() !== "[included]") continue;
@@ -65,28 +59,21 @@ function qualifiedType(type: ts.TypeNode, fileName: string): string {
   const sourceFile = type.getSourceFile();
   let text = type.getText();
   if (sourceFile.fileName === fileName) return text;
-  const imports = new Map<string, readonly [specifier: string, name: string]>();
-  for (const { moduleSpecifier, importClause } of sourceFile.statements.filter(
-    ts.isImportDeclaration,
-  )) {
-    const named = importClause?.namedBindings;
-    for (const el of named && ts.isNamedImports(named) ? named.elements : []) {
-      const specifier = moduleSpecifier.getText().slice(1, -1);
-      imports.set(el.name.text, [specifier, (el.propertyName ?? el.name).text]);
-    }
-  }
-  for (const name of namesIn(nodesIn(type)).reverse()) {
+  const imports = importsOf(sourceFile);
+  const names = namesIn(nodesIn(type)).filter((name) => !isBinding(name));
+  for (const name of names.reverse()) {
     const [declared] = declarationsOf({ sourceFile, name: name.text });
-    if (!declared && !isImported(name)) continue;
+    if (!declared && !imports.has(name.text)) continue;
     const { modifiers } = (declared ?? {}) as Partial<ts.ClassDeclaration>;
-    const isExported = modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
-    const own = isExported ? ([sourceFile.fileName, name.text] as const) : undefined;
-    const [from, exported] = imports.get(name.text) ?? own ?? [];
+    const words = modifiers?.map((modifier) => modifier.getText()) ?? [];
+    const own = words.includes("default") ? "default" : name.text;
+    const [from, exported] =
+      imports.get(name.text) ?? (words.includes("export") ? [sourceFile.fileName, own] : []);
     if (!from) return "unknown";
     const file = File.expandPath(from, File.dirname(sourceFile.fileName));
     const specifier = /^[./]/.test(from) ? computeRelativeImport(fileName, file) : from;
     const at = name.getStart() - type.getStart();
-    const qualified = `import(${JSON.stringify(specifier)}).${exported}`;
+    const qualified = `import(${JSON.stringify(specifier)})${exported ? `.${exported}` : ""}`;
     text = text.slice(0, at) + qualified + text.slice(at + name.text.length);
   }
   return text;

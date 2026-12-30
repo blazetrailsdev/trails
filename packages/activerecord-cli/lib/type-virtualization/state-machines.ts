@@ -3,6 +3,7 @@ import type { Link } from "./module-links.js";
 import {
   ANY_STATE_MACHINE,
   dynamicSkippedAttributes,
+  readChangedConstants,
   walk,
   type AasmCall,
   type AssociationCall,
@@ -122,7 +123,7 @@ export function inheritedStateMachines(
   superKeys: ReadonlyMap<string, string>,
   classesOf: (fileName: string) => StateMachineClasses | undefined,
   skipListWrites: ReadonlyMap<string, boolean> = new Map(),
-  changedConstants: (constants: ReadonlySet<string>) => Iterable<string> = () => [],
+  link?: Link,
 ): Map<string, InheritedStateMachines> {
   const files = new Map<string, StateMachineClasses | undefined>();
   const chains = new Map<string, InheritedStateMachines>();
@@ -144,7 +145,7 @@ export function inheritedStateMachines(
   const listOf = (key: string): SkippedAttributes | undefined =>
     declaredBy(key)?.ancestors?.[0].skipTimeZoneConversionForAttributes;
   const constants = new Set([...superKeys.keys()].flatMap((key) => listOf(key)?.constants ?? []));
-  const changed = new Set(constants.size > 0 ? changedConstants(constants) : []);
+  const changed = new Set(link ? readChangedConstants(constants, link) : []);
   const flagOwner = (key: string | undefined): void => {
     for (; key !== undefined; key = superKeys.get(key)) {
       flagged.add(key);
