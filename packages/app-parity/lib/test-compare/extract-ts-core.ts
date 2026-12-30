@@ -179,6 +179,10 @@ export const REQUIRED_TEST_MODULES: Record<string, string> = {
     "packages/devise-two-factor/lib/spec-helpers/two-factor-authenticatable-shared-examples.ts",
   twoFactorBackupable:
     "packages/devise-two-factor/lib/spec-helpers/two-factor-backupable-shared-examples.ts",
+  aDslFeature: "packages/flipper/test/spec-helper.ts",
+  aFlipperAdapter: "packages/flipper/lib/spec/shared-adapter-specs.ts",
+  anAdapterThatStoresItsSyncVersion: "packages/flipper/lib/spec/shared-adapter-specs.ts",
+  sharedAdapterTests: "packages/flipper/lib/test/shared-adapter-test.ts",
 };
 
 /**

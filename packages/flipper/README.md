@@ -24,6 +24,37 @@ A promise is truthy, so a check without `await` reads as "on". TypeScript reject
 [`no-misused-promises`](https://typescript-eslint.io/rules/no-misused-promises/)
 lint rule in your app to catch both.
 
+## Testing an adapter
+
+An adapter you write can run the same tests as the built-in ones. They need
+`vitest`, which nothing else in the package loads:
+
+```ts
+import { describe } from "vitest";
+import {
+  aFlipperAdapter,
+  anAdapterThatStoresItsSyncVersion,
+} from "@blazetrails/flipper/spec/shared-adapter-specs.js";
+import { Memory } from "@blazetrails/flipper/adapters/memory.js";
+
+class MyAdapter extends Memory {}
+
+describe("MyAdapter", () => {
+  aFlipperAdapter(() => new MyAdapter());
+  anAdapterThatStoresItsSyncVersion(() => new MyAdapter());
+});
+```
+
+Two examples fail for an adapter that does not define its own `import`: "can import
+and export", and "imports a source with an older sync version from the same scope"
+in `anAdapterThatStoresItsSyncVersion`. The default `import` needs `Synchronizer`,
+which is not ported yet. `Memory` defines its own.
+
+The function you pass runs before each test and must return an adapter with no
+features in it. Call `anAdapterThatStoresItsSyncVersion` only if your adapter keeps
+a sync version. `sharedAdapterTests`, in `test/shared-adapter-test.js`, is the port
+of upstream's Minitest version.
+
 ## Status
 
 The port of the [flipper](https://github.com/flippercloud/flipper) gem 1.5.1,

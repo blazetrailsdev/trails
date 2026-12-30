@@ -62,6 +62,49 @@ describe("a test case that includes a lib module of tests", () => {
     expect(await extractRuby("include ActiveModel::Lint")).toEqual([]);
   });
 
+  const extractPrepended = async (module: string) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "lib-test-modules-"));
+    try {
+      await fs.mkdir(path.join(dir, "lib/flipper/test"), { recursive: true });
+      await fs.mkdir(path.join(dir, "test/adapters"), { recursive: true });
+      await fs.writeFile(path.join(dir, "lib/flipper.rb"), "module Flipper\nend\n");
+      await fs.writeFile(
+        path.join(dir, "lib/flipper/test/shared_adapter_test.rb"),
+        `module Flipper
+  module Test
+    module SharedAdapterTests
+      def test_can_enable
+        assert @feature.enable
+      end
+    end
+  end
+end
+`,
+      );
+      const testFile = path.join(dir, "test/adapters/memory_test.rb");
+      await fs.writeFile(testFile, `class MemoryTest < MiniTest::Test\n  prepend ${module}\nend\n`);
+      const driver = `
+        require_relative ${JSON.stringify(RUBY_SCRIPT)}
+        require "json"
+        ex = TestExtractor.new
+        ex.process_file(${JSON.stringify(testFile)}, ${JSON.stringify(path.join(dir, "test"))})
+        puts JSON.generate(ex.test_files.flat_map { |f| f[:testCases] }.map { |tc| tc[:description] })
+      `;
+      const { stdout } = await promisify(execFile)("ruby", ["-e", driver], { encoding: "utf-8" });
+      return JSON.parse(stdout) as string[];
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("emits the tests of a prepended lib module from its own file", async () => {
+    expect(await extractPrepended("Flipper::Test::SharedAdapterTests")).toEqual(["can enable"]);
+  });
+
+  it("leaves a prepended module outside the enrollment set alone", async () => {
+    expect(await extractPrepended("Flipper::Test::Other")).toEqual([]);
+  });
+
   const LINT_TS = `
     export function model(input) { assertRespondTo(input, "toModel"); return input.toModel(); }
     export namespace Tests {
