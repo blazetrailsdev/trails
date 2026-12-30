@@ -346,15 +346,18 @@ PARALLEL_WORKERS=15 bin/trails test
 With `pool: "forks"`, `bin/trails test` gives each worker its own database,
 named after the test database with the worker's number added. Set
 `config.activeSupport.parallelizeTestDatabases = false` to manage the
-databases yourself: `createAndLoadSchema` with a `name` gives a worker its own
-copy of that database alone, and the others keep theirs. Call it in a Vitest
-setup file, after the one that boots the app:
+databases yourself, for example to give each worker its own copy of one database
+while the others stay shared. Do it in a Vitest setup file, after the one that
+boots the app:
 
 ```ts
-import { TestDatabases } from "@blazetrails/activerecord/test-databases";
+import { Base } from "@blazetrails/activerecord";
+import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks";
 
-const worker = Number(process.env.VITEST_POOL_ID);
-await TestDatabases.createAndLoadSchema(worker, { envName: "test", name: "primary" });
+const dbConfig = Base.configurations().configsFor({ envName: "test", name: "primary" })!;
+dbConfig._database = `${dbConfig.database}_${process.env.VITEST_POOL_ID}`;
+await DatabaseTasks.reconstructFromSchema(dbConfig);
+await Base.establishConnection();
 ```
 
 With `pool: "threads"`, the workers share one database, as
