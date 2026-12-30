@@ -51,7 +51,33 @@ export type ExtSpec =
 export type EnvelopeSpec =
   | { t: "packed"; bytes: string }
   | { t: "entry"; v: Spec; expiresAt: Spec; version: Spec; threshold: string }
-  | { t: "message"; p: Spec; h: [string, Spec][]; keys?: "sym" };
+  | { t: "message"; p: Spec; h: [string, Spec][] }
+  | StreamSpec;
+
+export const STREAM_FACTORIES = ["native", "extensions", "fallback", "error", "timestamp"] as const;
+
+export const STREAM_OPTIONS = ["symbolize_keys", "freeze", "allow_unknown_ext"] as const;
+
+export const STREAM_READS = [
+  "read",
+  "skip",
+  "skip_nil",
+  "read_array_header",
+  "read_map_header",
+  "full_unpack",
+  "each",
+  "reset",
+] as const;
+
+export type StreamOp = ["feed", string] | [(typeof STREAM_READS)[number]];
+
+export type StreamSpec = {
+  t: "stream";
+  factory: (typeof STREAM_FACTORIES)[number];
+  opts: (typeof STREAM_OPTIONS)[number][];
+  io?: string[];
+  ops: StreamOp[];
+};
 
 export type Spec = NativeSpec | ExtSpec | EnvelopeSpec;
 
@@ -66,6 +92,7 @@ export const SURFACES = [
   "cache",
   "coder",
   "encryption",
+  "stream",
 ] as const;
 
 export type Surface = (typeof SURFACES)[number];

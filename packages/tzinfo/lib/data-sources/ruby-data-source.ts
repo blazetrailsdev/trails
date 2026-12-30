@@ -109,7 +109,7 @@ export class RubyDataSource extends DataSource {
   }
 
   /** @internal */
-  protected override loadTimezoneInfo(identifier: string): TimezoneInfo {
+  protected override loadTimezoneInfo(identifier: string | Uint8Array): TimezoneInfo {
     const validIdentifier = this.validateTimezoneIdentifier(identifier);
     const splitIdentifier = validIdentifier
       .replace(/-/g, "__m__")

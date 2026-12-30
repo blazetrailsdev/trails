@@ -21,6 +21,7 @@ import {
   rbDbl2num,
   toF,
   rbFloatTypeP,
+  rbNumZeroP,
   type Float,
 } from "@blazetrails/ruby-compat/numeric";
 import {
@@ -144,8 +145,7 @@ export class Duration {
     const given = (Object.keys(parts) as (keyof DurationParts)[]).filter(
       (part) => PARTS.includes(part) && parts[part] !== undefined,
     );
-    this._partKeys =
-      Number(value) === 0 ? given : given.filter((part) => Number(this.parts[part]) !== 0);
+    this._partKeys = rbEqual(value, 0) ? given : given.filter((part) => !rbNumZeroP(parts[part]));
     this._variable = variable ?? this._partKeys.some((part) => VARIABLE_PARTS.includes(part));
   }
 

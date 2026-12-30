@@ -1,6 +1,6 @@
 import {
-  float,
   hex,
+  int,
   some,
   str,
   sym,
@@ -20,23 +20,31 @@ export interface Boundary {
 
 const NIL: Spec = { t: "nil" };
 
-const BOM = "\ufeff";
-
 const JULIAN_REFORM = 15821015;
 
 const PLAIN_DATE_YEARS = 271800;
 
+const PLAIN_DATE_DAYS = 97_000_000;
+
 const INTEGER_LIKE = /^(?:0|[1-9]\d*)$/;
 
+const ONIGMO_ONLY = [
+  /\(\?[mix-]*[)adu]/,
+  /\(\?[>#~('&@RP]/,
+  /\(\?<(?![=!])(?!\p{ID_Start}\p{ID_Continue}*>)/u,
+  /[*+?}][*+{]/,
+  /(?:(?<!\\)[$^]|\\[bB])[*+?{]/,
+  /\\x(?![0-9a-fA-F])/,
+  /\\[CM](?!-)/,
+  /\\[1-9]/,
+  /\{,/,
+  /\[\^?\]/,
+  /\[(?:\\[^]|[^\]\\])*(?:\[|&&)/,
+
+  /\\(?:[AGHKRXZghzkpP]|[^\0-\x7f])/,
+];
+
 const INSTANT_SECONDS = 8_640_000_000_000;
-
-const RECURSIVE_TYPES = [3, 4, 5, 6, 7, 8, 10, 11, 12, 14, 17, 18];
-
-const UNSUPPORTED: Partial<Record<Surface, readonly string[]>> = {
-  fallback: ["ParityUnserializable"],
-  cache: ["ParityUnserializable"],
-  coder: ["ParityUnserializable"],
-};
 
 function decoded(bytes: string): string {
   return new TextDecoder("utf-8", { ignoreBOM: true }).decode(Buffer.from(bytes, "hex"));
@@ -44,20 +52,6 @@ function decoded(bytes: string): string {
 
 function isLossy(bytes: string): boolean {
   return !Buffer.from(decoded(bytes)).equals(Buffer.from(bytes, "hex"));
-}
-
-function text(spec: Spec): string | null {
-  switch (spec.t) {
-    case "str":
-      return spec.enc === "ASCII-8BIT" ? null : decoded(spec.bytes);
-    case "sym":
-      return decoded(spec.bytes);
-    case "safebuffer":
-    case "object":
-      return spec.v;
-    default:
-      return null;
-  }
 }
 
 function keyText(key: Spec, bareSymbols: boolean): string | null {
@@ -84,53 +78,188 @@ function ordered(pairs: Pair[]): Pair[] {
   });
 }
 
-function identity(_key: string, v: unknown): unknown {
-  const spec = v as Spec | null;
-  if (typeof spec !== "object" || spec === null) return v;
-  if (spec.t === "float") return { t: "float", v: String(Number(spec.v) + 0) };
-  if (spec.t === "duration") return { t: "duration", value: spec.value };
-  if (spec.t === "safebuffer") return { t: "str", bytes: hex(spec.v) };
-  if (spec.t === "str" || spec.t === "bin") {
-    const bytes = spec.bytes.repeat(Number(spec.times ?? 1));
-    const binary = spec.t === "bin" || spec.enc === "ASCII-8BIT";
-    return {
-      t: binary && Buffer.from(bytes, "hex").some((byte) => byte > 0x7f) ? "bin" : "str",
-      bytes,
-    };
-  }
-  return v;
-}
-
-function repeats(spec: Spec, matches: (spec: Spec) => boolean): boolean[] {
-  const members =
-    spec.t === "set" ? spec.v : spec.t === "map" || spec.t === "hwia" ? spec.v.map(([k]) => k) : [];
-  const seen = new Map<string, boolean>();
-  return members.map((member) => {
-    const key = JSON.stringify(member, identity);
-    const matched = seen.get(key);
-    seen.set(key, matched === true || some(member, matches));
-    return matched !== undefined && seen.get(key)!;
-  });
-}
-
-function repeated(
-  matches: (spec: Spec) => boolean,
-): Required<Pick<Boundary, "trigger" | "replace">> {
-  return {
-    trigger: (spec) => repeats(spec, matches).includes(true),
-    replace: (spec) => {
-      const again = repeats(spec, matches);
-      const renamed = (member: Spec, i: number) => (again[i] ? str(`repeat ${i}`) : member);
-      if (spec.t === "set") return { ...spec, v: spec.v.map(renamed) };
-      if (spec.t !== "map" && spec.t !== "hwia") return spec;
-      return { ...spec, v: spec.v.map(([k, v], i): Pair => [renamed(k, i), v]) };
-    },
-  };
-}
-
 const isAscii = (spec: Spec): boolean => spec.t === "str" && spec.enc === "US-ASCII";
 
 const asUtf8 = (spec: Spec): Spec => (isAscii(spec) ? ({ ...spec, enc: "UTF-8" } as Spec) : spec);
+
+const DIRECTORY_SET: Spec = { t: "set", v: [] };
+
+export function scan(bytes: Uint8Array, unregistered = false): Spec[] {
+  const buffer = Buffer.from(bytes);
+  const found: Spec[] = [];
+  let at = 0;
+  const take = (length: number): Buffer => {
+    if (at + length > buffer.length) throw new RangeError("end of payload");
+    return buffer.subarray(at, (at += length));
+  };
+  const size = (width: number): number => take(width).readUIntBE(0, width);
+  const note = (spec: Spec): Spec => {
+    found.push(spec);
+    return spec;
+  };
+  const text = (length: number): Spec => note({ t: "str", enc: "UTF-8", bytes: hex(take(length)) });
+  const rational = (): void => {
+    const numerator = value();
+    if (numerator.t !== "int" || numerator.v !== "0") value();
+  };
+  const members = (count: number): Spec => {
+    for (let i = 0; i < count; i++) value();
+    return NIL;
+  };
+  const seconds = (spec: Spec): number =>
+    spec.t === "int" || spec.t === "float" ? Number(spec.v) : 0;
+  const pairs = (count: number): Spec => {
+    const v: Pair[] = [];
+    note({ t: "map", v });
+    for (let i = 0; i < count; i++) {
+      const key = value();
+      if (key.t === "bin") note({ t: "sym", bytes: key.bytes });
+      v.push([key, NIL]);
+      value();
+    }
+    return NIL;
+  };
+  const ext = (length: number): Spec => {
+    const type = take(1).readInt8(0);
+    if ([3, 4, 5, 6, 7, 8, 10, 11, 12, 14, 17, 18, 127].includes(type)) {
+      if (unregistered) {
+        take(length);
+        return NIL;
+      }
+      const start = found.length;
+      const first = value();
+      if (type === 6 && Math.abs(seconds(first)) > PLAIN_DATE_DAYS) {
+        note({ t: "date", y: String(PLAIN_DATE_YEARS + 1), m: "1", d: "1" });
+      }
+      if (type === 7 || type === 8) {
+        const sec = seconds(first) + seconds(value()) / 1e9;
+        note({ t: "time", sec: String(sec), nsec: "0", off: "0" });
+        note({ t: "time", sec: "0", nsec: "0", off: String(seconds(value())) });
+        const zone = type === 8 ? value() : NIL;
+        if (zone.t === "str") {
+          note({ t: "twz", sec: "0", nsec: "0", zone: decoded(zone.bytes) });
+        }
+      }
+      if (type === 3 && !(first.t === "int" && first.v === "0")) value();
+      if (type === 5) {
+        members(3);
+        rational();
+        rational();
+      }
+      if (type === 12 && first.t === "pathname") note(DIRECTORY_SET);
+      if (type === 18 && first.t === "bool") value();
+
+      members({ 4: 1, 10: 1, 11: 2, 127: 2 }[type] ?? 0);
+      if (type === 10 && found.slice(start).some(({ t }) => t === "pathname")) note(DIRECTORY_SET);
+      return found[start] ?? NIL;
+    }
+    if (![-1, 0, 1, 2, 9, 13, 15, 16].includes(type)) {
+      return note({ t: "sym", bytes: hex(buffer.subarray(at)) });
+    }
+    const body = take(length);
+    if (type === 0) return note({ t: "sym", bytes: hex(body) });
+    if (type === 9) note({ t: "timezone", name: decoded(hex(body)) });
+    if (type === 16) note({ t: "regexp", source: decoded(hex(body)), opts: "" });
+    if (type === 9 || type === 13 || type === 15 || type === 2 || type === 16) {
+      note({ t: "str", enc: "UTF-8", bytes: hex(body) });
+    }
+    return type === 15 ? note({ t: "pathname", v: "" }) : NIL;
+  };
+  const value = (): Spec => {
+    const head = take(1)[0];
+    if (head < 0x80) return int(head);
+    if (head < 0x90) return pairs(head & 0x0f);
+    if (head < 0xa0) return members(head & 0x0f);
+    if (head < 0xc0) return text(head & 0x1f);
+    if (head >= 0xe0) return int(head - 0x100);
+    switch (head) {
+      case 0xc2:
+        return { t: "bool", v: "false" };
+      case 0xc4:
+      case 0xc5:
+      case 0xc6:
+        return { t: "bin", bytes: hex(take(size(1 << (head - 0xc4)))) };
+      case 0xc7:
+      case 0xc8:
+      case 0xc9:
+        return ext(size(1 << (head - 0xc7)));
+      case 0xca:
+        return { t: "float", v: String(take(4).readFloatBE()) };
+      case 0xcb: {
+        const bits = take(8).readBigUInt64BE();
+        const [exponent, fraction] = [(bits >> 52n) & 0x7ffn, bits & ((1n << 52n) - 1n)];
+        if (exponent === 0x7ffn && fraction !== 0n && fraction >> 51n === 0n) {
+          note({ t: "float", v: "SNaN" });
+        }
+        return { t: "float", v: String(buffer.readDoubleBE(at - 8)) };
+      }
+      case 0xcc:
+      case 0xcd:
+      case 0xce:
+        return int(size(1 << (head - 0xcc)));
+      case 0xcf:
+        return int(take(8).readBigUInt64BE());
+      case 0xd0:
+        return int(take(1).readInt8());
+      case 0xd1:
+        return int(take(2).readInt16BE());
+      case 0xd2:
+        return int(take(4).readInt32BE());
+      case 0xd3:
+        return int(take(8).readBigInt64BE());
+      case 0xd4:
+      case 0xd5:
+      case 0xd6:
+      case 0xd7:
+      case 0xd8:
+        return ext(1 << (head - 0xd4));
+      case 0xd9:
+      case 0xda:
+      case 0xdb:
+        return text(size(1 << (head - 0xd9)));
+      case 0xdc:
+      case 0xdd:
+        return members(size(head === 0xdc ? 2 : 4));
+      case 0xde:
+      case 0xdf:
+        return pairs(size(head === 0xde ? 2 : 4));
+      default:
+        return NIL;
+    }
+  };
+  try {
+    while (at < buffer.length) value();
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+  }
+  return found;
+}
+
+function scanned(node: Spec): Spec[] {
+  if (node.t === "packed") return scan(Buffer.from(node.bytes, "hex"));
+  if (node.t !== "stream") return [];
+  const unregistered = node.factory === "native" || node.factory === "timestamp";
+  if (node.io) {
+    const bytes = Buffer.from(node.io.join(""), "hex");
+    if (node.ops.length < 2) return scan(bytes, unregistered);
+    return Array.from(bytes, (_byte, at) => scan(bytes.subarray(at), unregistered)).flat();
+  }
+  const fed = [""];
+  for (const [op, bytes] of node.ops) {
+    if (op === "reset") fed.push("");
+    else fed[fed.length - 1] += bytes ?? "";
+  }
+  return fed.flatMap((bytes) => scan(Buffer.from(bytes, "hex"), unregistered));
+}
+
+const triggers = (
+  { trigger }: Boundary,
+  node: Spec,
+  surface: Surface,
+  indifferent: boolean,
+): boolean =>
+  trigger(node, surface, indifferent) ||
+  scanned(node).some((spec) => trigger(spec, surface, false));
 
 export const BOUNDARIES: Boundary[] = [
   {
@@ -141,7 +270,7 @@ export const BOUNDARIES: Boundary[] = [
         ? isLossy(spec.bytes)
         : spec.t === "sym"
           ? isLossy(spec.bytes)
-          : spec.t === "packed" && /^A[1-9]/.test(spec.bytes) && isLossy(spec.bytes.slice(2)),
+          : false,
   },
   {
     receipt: 'PERMANENT docs/porting/strings.md "A String has no encoding tag either"',
@@ -152,9 +281,16 @@ export const BOUNDARIES: Boundary[] = [
       spec.t === "entry" ? { ...spec, v: asUtf8(spec.v), version: asUtf8(spec.version) } : spec,
   },
   {
-    receipt: "CONVERGEABLE msgpack-unpacker-strips-a-byte-order-mark",
-    note: "the unpacker's TextDecoder drops a leading U+FEFF",
-    trigger: (spec) => (text(spec) ?? "").startsWith(BOM),
+    receipt: 'PERMANENT docs/porting/strings.md "A String has no encoding tag either"',
+    note: "TimeZone[] keeps the encoding of the first name asked for, and a packed zone's is binary",
+    trigger: (spec) => {
+      if (spec.t !== "packed" && spec.t !== "stream") return false;
+      const specs = scanned(spec);
+      return specs.some(
+        (zone) => zone.t === "timezone" && specs.some((v) => v.t === "twz" && v.zone === zone.name),
+      );
+    },
+    nondeterministic: true,
   },
   {
     receipt: 'PERMANENT packages/msgpack/CLAUDE.md "The unpacker is its own read loop"',
@@ -164,8 +300,8 @@ export const BOUNDARIES: Boundary[] = [
     replace: (spec) => (spec.t === "map" ? { ...spec, v: ordered(spec.v) } : spec),
   },
   {
-    receipt: "CONVERGEABLE hwia-packs-integer-like-keys-out-of-order",
-    note: "HashWithIndifferentAccess#toH is a plain object, which moves integer-like keys first",
+    receipt: 'PERMANENT packages/msgpack/CLAUDE.md "The unpacker is its own read loop"',
+    note: "a HashWithIndifferentAccess is loaded from that plain object",
     trigger: (spec, _surface, indifferent) =>
       (spec.t === "hwia" || (spec.t === "map" && indifferent)) && reorders(spec.v, true),
     replace: (spec) =>
@@ -174,23 +310,20 @@ export const BOUNDARIES: Boundary[] = [
   {
     receipt: "PERMANENT packages/ruby-compat/lib/regexp.ts rbRegToS",
     note: "a JS RegExp has no x flag",
-    trigger: (spec) => spec.t === "regexp" && spec.opts.includes("x"),
-  },
-  {
-    receipt: "CONVERGEABLE regexp-to-s-unwraps-a-whole-pattern-option-group",
-    note: "Regexp#to_s merges an option group that spans the pattern, and an empty JS source is (?:)",
     trigger: (spec) =>
-      spec.t === "regexp" && (spec.source === "" || /^\(\?[mix-]*:/.test(spec.source)),
+      spec.t === "regexp" && (spec.opts.includes("x") || /\(\?[mi]*x[mix-]*[:)]/.test(spec.source)),
   },
   {
-    receipt: "CONVERGEABLE unserializable-object-error-names-and-inspects-as-rails",
-    note: "raise_unserializable prints the class path and inspect",
-    trigger: (spec, surface) =>
-      spec.t === "object"
-        ? surface === "error" ||
-          surface === "serializer" ||
-          (UNSUPPORTED[surface]?.includes(spec.class) ?? false)
-        : spec.t === "ext" && surface !== "native" && surface !== "extensions",
+    receipt: "PERMANENT packages/ruby-compat/lib/regexp.ts rbRegInitStr",
+    note: "a JS RegExp compiles JS's grammar and not Onigmo's",
+    trigger: (spec) =>
+      spec.t === "regexp" && ONIGMO_ONLY.some((syntax) => syntax.test(spec.source)),
+  },
+  {
+    receipt: "PERMANENT https://tc39.es/ecma262/#sec-numerictorawbytes",
+    note: "a JS engine may quiet a signaling NaN",
+    trigger: (spec) => spec.t === "float" && spec.v === "SNaN",
+    nondeterministic: true,
   },
   {
     receipt: "PERMANENT docs/porting/dates.md",
@@ -207,19 +340,15 @@ export const BOUNDARIES: Boundary[] = [
       (spec.t === "time" || spec.t === "twz") && Math.abs(Number(spec.sec)) > INSTANT_SECONDS,
   },
   {
-    receipt: "CONVERGEABLE rational-and-complex-have-no-eql",
-    note: "equal Rationals and equal Complexes stay two Set members",
-    ...repeated(({ t }) => t === "rational" || t === "complex"),
+    receipt: "PERMANENT https://tc39.es/ecma262/#sec-ecmascript-language-types-number-type",
+    note: "a Time's utc_offset is a JS number, and a fraction of a second is exact in MRI",
+    trigger: (spec) => spec.t === "time" && !Number.isInteger(Number(spec.off)),
   },
   {
-    receipt: "CONVERGEABLE pathname-has-no-eql-or-hash",
-    note: "equal Pathnames stay two Set members or Hash keys",
-    ...repeated(({ t }) => t === "pathname"),
-  },
-  {
-    receipt: "CONVERGEABLE string-subclass-key-finds-the-equal-string",
-    note: "a SafeBuffer and an equal String stay two Set members or Hash keys",
-    ...repeated(({ t }) => t === "safebuffer"),
+    receipt: "PERMANENT vendor/ruby/v3.3.11/ext/pathname/pathname.c:1262",
+    note: "Set.new and Pathname#zero? read the file a Pathname names, which a port reads asynchronously",
+    trigger: (spec) => spec === DIRECTORY_SET,
+    nondeterministic: true,
   },
   {
     receipt: "PERMANENT vendor/ruby/v3.3.11/hash.c:405",
@@ -230,51 +359,9 @@ export const BOUNDARIES: Boundary[] = [
     nondeterministic: true,
   },
   {
-    receipt: "CONVERGEABLE range-new-raises-bad-value-for-range",
-    note: "new Range accepts endpoints that <=> cannot compare",
-    trigger: (spec) =>
-      spec.t === "range" &&
-      spec.begin.t !== "nil" &&
-      spec.end.t !== "nil" &&
-      ([spec.begin, spec.end].some((v) => v.t === "float" && v.v === "NaN") ||
-        (spec.begin.t !== spec.end.t &&
-          ![spec.begin, spec.end].every(({ t }) => ["int", "float", "rational"].includes(t)))),
-    replace: (spec) => (spec.t === "range" ? { t: "array", v: [spec.begin, spec.end] } : spec),
-  },
-  {
-    receipt: "CONVERGEABLE cache-entry-expires-at-unboxes-a-whole-float",
-    note: "Entry#expires_at packs a whole number of seconds as an Integer",
-    trigger: (spec) =>
-      spec.t === "entry" &&
-      spec.expiresAt.t === "float" &&
-      Number.isInteger(Number(spec.expiresAt.v)),
-    replace: (spec) => (spec.t === "entry" ? { ...spec, expiresAt: float("0.5") } : spec),
-  },
-  {
-    receipt: "CONVERGEABLE encryption-message-header-keys-are-symbols",
-    note: "Properties keys are Symbols in Rails and pack as ext 0; trails packs Strings",
-    trigger: (spec) => spec.t === "message" && spec.h.length > 0 && spec.keys === undefined,
-    replace: (spec) => (spec.t === "message" ? { ...spec, keys: "sym" } : NIL),
-  },
-  {
     receipt: "PERMANENT https://tc39.es/ecma262/#sec-escaperegexppattern",
     note: "a JS RegExp's source escapes a line terminator",
     trigger: (spec) => spec.t === "regexp" && /[\n\r\u2028\u2029]/.test(spec.source),
-  },
-  {
-    receipt: "CONVERGEABLE empty-recursive-ext-raises-no-method-error",
-    note: "an empty payload reaches a recursive unpacker as a String, and read on it is a JS TypeError",
-    trigger: (spec, surface) =>
-      spec.t === "packed" &&
-      (surface === "extensions" || surface === "error" || surface === "fallback") &&
-      (RECURSIVE_TYPES.some((type) => spec.bytes === `C700${hex(Uint8Array.of(type))}`) ||
-        (surface === "fallback" && spec.bytes === "C7007F")),
-  },
-  {
-    receipt: "CONVERGEABLE uri-parse-keeps-an-empty-userinfo",
-    note: "an empty userinfo is nil in Ruby",
-    trigger: (spec) => spec.t === "uri" && /^[^/?#]*\/\/@/.test(spec.v),
-    replace: (spec) => (spec.t === "uri" ? { ...spec, v: spec.v.replace("//@", "//") } : spec),
   },
 ];
 
@@ -328,7 +415,7 @@ export function boundariesOf({ surface, spec }: Case): Boundary[] {
   const found = new Set<Boundary>();
   const visit = (node: Spec, indifferent: boolean): Spec => {
     for (const boundary of BOUNDARIES) {
-      if (boundary.trigger(node, surface, indifferent)) found.add(boundary);
+      if (triggers(boundary, node, surface, indifferent)) found.add(boundary);
     }
     return mapChildren(node, visit, indifferent);
   };
@@ -338,8 +425,10 @@ export function boundariesOf({ surface, spec }: Case): Boundary[] {
 
 export function withoutBoundaries({ surface, spec }: Case): Case {
   const reduce = (node: Spec, indifferent: boolean): Spec => {
-    for (const { trigger, replace } of BOUNDARIES) {
-      if (trigger(node, surface, indifferent)) node = replace ? replace(node) : NIL;
+    for (const boundary of BOUNDARIES) {
+      if (!triggers(boundary, node, surface, indifferent)) continue;
+      if (node.t === "stream") node = { ...node, io: undefined, ops: [] };
+      else node = boundary.replace && node.t !== "packed" ? boundary.replace(node) : NIL;
     }
     return mapChildren(node, reduce, indifferent);
   };

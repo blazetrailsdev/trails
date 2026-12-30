@@ -13,7 +13,7 @@ describe("ActiveRecord::Encryption::MessagePackMessageSerializerTest", () => {
 
   it("serializes messages", () => {
     const message = new Message({ payload: "some payload" });
-    message.headers.set("key_1", "1");
+    message.headers.set(Symbol.for("key_1"), "1");
 
     const deserialized = serializer.load(serializer.dump(message));
     expect(message.equals(deserialized)).toBe(true);
@@ -21,10 +21,10 @@ describe("ActiveRecord::Encryption::MessagePackMessageSerializerTest", () => {
 
   it("serializes messages with nested messages in their headers", () => {
     const message = new Message({ payload: "some payload" });
-    message.headers.set("key_1", "1");
+    message.headers.set(Symbol.for("key_1"), "1");
     const nested = new Message({ payload: "some other secret payload" });
-    nested.headers.set("some_header", "some other value");
-    message.headers.set("other_message", nested);
+    nested.headers.set(Symbol.for("some_header"), "some other value");
+    message.headers.set(Symbol.for("other_message"), nested);
 
     const deserialized = serializer.load(serializer.dump(message));
     expect(message.equals(deserialized)).toBe(true);
@@ -48,13 +48,13 @@ describe("ActiveRecord::Encryption::MessagePackMessageSerializerTest", () => {
 
   it("raises Decryption when trying to parse message with more than one nested message", () => {
     const message = new Message({ payload: "some payload" });
-    message.headers.set("key_1", "1");
+    message.headers.set(Symbol.for("key_1"), "1");
     const nested = new Message({ payload: "some other secret payload" });
-    nested.headers.set("some_header", "some other value");
+    nested.headers.set(Symbol.for("some_header"), "some other value");
     const deepNested = new Message({ payload: "yet some other secret payload" });
-    deepNested.headers.set("some_header", "yet some other value");
-    nested.headers.set("yet_another_message", deepNested);
-    message.headers.set("other_message", nested);
+    deepNested.headers.set(Symbol.for("some_header"), "yet some other value");
+    nested.headers.set(Symbol.for("yet_another_message"), deepNested);
+    message.headers.set(Symbol.for("other_message"), nested);
 
     expect(() => serializer.load(serializer.dump(message))).toThrow(Decryption);
   });

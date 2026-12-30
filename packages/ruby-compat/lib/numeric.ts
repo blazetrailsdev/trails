@@ -8,10 +8,17 @@ import { NilClass } from "./nil-class.js";
 import { NoMethodError } from "./no-method-error.js";
 import { rbModDefineMethod } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric } from "./numeric-class.js";
-import { rbBuiltinClassName, rbInspect, rbObjClassname, toS } from "./object.js";
+import {
+  nameErrMesgReceiver,
+  rbBuiltinClassName,
+  rbInspect,
+  rbObjClassname,
+  toS,
+} from "./object.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { cos, sin } from "./s-sin.js";
 import { StandardError } from "./standard-error.js";
+import { rbStrPlus } from "./string/method-table.js";
 import { TypeError } from "./type-error.js";
 import { strNew } from "./string/bytes.js";
 import { rbStrToF, rbStrToI } from "./string/convert.js";
@@ -326,8 +333,9 @@ export function numericMul(x: unknown, y: unknown): unknown {
     }
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) * y.valueOf());
     if (y instanceof Rational) return y.mul(x);
+    if (y instanceof Complex && fixnumP(BigInt(x))) return y.multiply(x);
   } else if (typeof x === "object" && x instanceof rbCNumeric && "mult" in x) {
-    if (!(y instanceof Complex)) return (x as { mult(y: unknown): unknown }).mult(y);
+    return (x as { mult(y: unknown): unknown }).mult(y);
   } else if (x instanceof Complex) {
     return x.multiply(y);
   } else {
@@ -362,9 +370,7 @@ export function numericMinus(x: unknown, y: unknown): unknown {
     if (y instanceof Rational)
       return new Rational(x, 1).add(new Rational(-y.numerator, y.denominator));
   } else if (typeof x === "object" && x instanceof rbCNumeric && "minus" in x) {
-    if (x instanceof Complex || !(y instanceof Complex)) {
-      return (x as { minus(y: unknown): unknown }).minus(y);
-    }
+    return (x as { minus(y: unknown): unknown }).minus(y);
   } else {
     throw new NoMethodError(`undefined method '-' for an instance of ${rbObjClassname(x)}`);
   }
@@ -585,9 +591,6 @@ const BIGLEN_LIMIT = 32n * 1024n * 1024n;
 
 const fixnumP = (n: bigint): boolean => n >= FIXNUM_MIN && n <= FIXNUM_MAX;
 
-/** `FIT_SQRT_LONG` (`vendor/ruby/v3.3.11/numeric.c:4042`). */
-const fitSqrtLong = (n: bigint): boolean => n < SQRT_LONG_MAX && n >= -SQRT_LONG_MAX;
-
 /** `fix_pow` (`vendor/ruby/v3.3.11/numeric.c:4521`), for an Integer exponent. */
 function fixPow(a: bigint, b: bigint): unknown {
   if (fixnumP(b)) {
@@ -630,7 +633,7 @@ function intPow(x: bigint, y: bigint): unknown {
   y &= ~1n;
   do {
     while (y % 2n === 0n) {
-      if (!fitSqrtLong(x)) return intPowBignum(x, y, z, neg);
+      if (x >= SQRT_LONG_MAX || x < -SQRT_LONG_MAX) return intPowBignum(x, y, z, neg);
       x = x * x;
       y >>= 1n;
     }
@@ -678,6 +681,23 @@ function rbBigPow(x: bigint, y: bigint): unknown {
 }
 
 /**
+ * Ruby's `num.zero?` send, dispatched on the receiver's class: `Integer#zero?`
+ * (`vendor/ruby/v3.3.11/numeric.rb:263`), `Float#zero?` (`numeric.rb:349`), else the receiver's own
+ * `isZero` (`num_zero_p`, `vendor/ruby/v3.3.11/numeric.c:828`).
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbNumZeroP(num: unknown): boolean {
+  if (typeof num === "number" || typeof num === "bigint") return num == 0;
+  if (num instanceof Number) return num.valueOf() === 0;
+  if (typeof (num as { isZero?: unknown } | null)?.isZero === "function") {
+    return (num as { isZero(): boolean }).isZero();
+  }
+  throw new NoMethodError(`undefined method 'zero?' for ${nameErrMesgReceiver(num)}`);
+}
+
+/**
  * `fix_plus` (`vendor/ruby/v3.3.11/numeric.c:3942`), `rb_float_plus` (`numeric.c:1176`),
  * `rb_rational_plus` (`vendor/ruby/v3.3.11/rational.c:724`), else `rb_num_coerce_bin`.
  * @nativeForm none
@@ -700,9 +720,7 @@ export function numericPlus(x: unknown, y: unknown): unknown {
     if (rbFloatTypeP(y)) return rbDbl2num(Number(x) + y.valueOf());
     if (y instanceof Complex) return y.plus(x);
   } else if (typeof x === "object" && x instanceof rbCNumeric && "plus" in x) {
-    if (x instanceof Complex || !(y instanceof Complex)) {
-      return (x as { plus(y: unknown): unknown }).plus(y);
-    }
+    return (x as { plus(y: unknown): unknown }).plus(y);
   }
   const coerce = (y as { coerce?: unknown } | null)?.coerce;
   if (typeof coerce !== "function") {
@@ -815,6 +833,7 @@ function rbNumCoerceBit(x: unknown, y: unknown): unknown {
  */
 export function rbPlus(v: unknown, i: unknown): unknown {
   if (rbIntegerTypeP(v) || rbFloatTypeP(v) || v instanceof Rational) return numericPlus(v, i);
+  if (v instanceof Uint8Array) return rbStrPlus(v, i);
   if (typeof v === "string") {
     if (typeof i !== "string") {
       throw new TypeError(`no implicit conversion of ${rbBuiltinClassName(i)} into String`);
@@ -829,9 +848,7 @@ export function rbPlus(v: unknown, i: unknown): unknown {
   }
   const plus = (v as { plus?: unknown } | null)?.plus;
   if (typeof plus === "function") return plus.call(v, i);
-  throw new NoMethodError(
-    `undefined method '+' for ${v == null ? "nil" : `an instance of ${rbObjClassname(v)}`}`,
-  );
+  throw new NoMethodError(`undefined method '+' for ${nameErrMesgReceiver(v)}`);
 }
 
 /**

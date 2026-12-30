@@ -91,6 +91,7 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
     if (b instanceof Uint8Array) {
       return a.length === b.length && a.every((byte, i) => byte === b[i]);
     }
+    if (b instanceof rbCString) return equalOrEql(b, a, eql);
     if (eql || !rbObjRespondTo(b, "toStr")) return false;
     return equalOrEql(b, a, eql);
   }

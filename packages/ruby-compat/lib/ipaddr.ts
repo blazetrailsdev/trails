@@ -1,8 +1,10 @@
+import { classpaths } from "./classpath.js";
 import { ArgumentError } from "./argument-error.js";
 import { Range } from "./range.js";
 import { FloatDomainError } from "./float-domain-error.js";
 import { NoMethodError } from "./no-method-error.js";
 import { rbObjClone } from "./include.js";
+import { rbCString } from "./object.js";
 
 const AF_UNSPEC = 0;
 const AF_INET = 2;
@@ -333,6 +335,7 @@ export class IPAddr {
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:593` */
   constructor(addr: unknown = "::", family: number = AF_UNSPEC) {
     this._maskAddr = null;
+    if (addr instanceof rbCString) addr = String(addr);
     if (typeof addr !== "string") {
       switch (family) {
         case AF_INET:
@@ -478,4 +481,13 @@ export namespace IPAddr {
   export class AddressFamilyError extends Error {}
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/ipaddr.rb:100` */
   export class InvalidPrefixError extends InvalidAddressError {}
+}
+
+for (const [name, klass] of Object.entries({
+  Error: IPAddr.Error,
+  InvalidAddressError: IPAddr.InvalidAddressError,
+  AddressFamilyError: IPAddr.AddressFamilyError,
+  InvalidPrefixError: IPAddr.InvalidPrefixError,
+})) {
+  classpaths.set(klass, { path: `IPAddr::${name}`, permanent: true });
 }

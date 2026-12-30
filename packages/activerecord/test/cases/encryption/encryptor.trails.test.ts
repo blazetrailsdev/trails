@@ -59,7 +59,7 @@ describe("ActiveRecord::Encryption::EncryptorTest (trails)", () => {
 
     const serializer = new MessageSerializer();
     const message = serializer.load(encrypted);
-    expect(message.headers.get("c")).toBe(true);
+    expect(message.headers.get(Symbol.for("c"))).toBe(true);
 
     const decrypted = enc.decrypt(encrypted, { keyProvider: new KeyProvider(new Key(key)) });
     expect(decrypted).toBe(originalText);

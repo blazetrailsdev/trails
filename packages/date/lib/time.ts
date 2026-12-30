@@ -1,3 +1,4 @@
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import type { Comparable } from "@blazetrails/ruby-compat/comparable";
 import type { Included } from "@blazetrails/ruby-compat/include";
 import { tzdataAbbreviation } from "./tzdata-abbreviations.js";
@@ -72,19 +73,16 @@ function divmod(a: number, b: number): [number, number] {
   return [q, a - q * b];
 }
 
-function isZoneIdentifier(zone: string): boolean {
-  return !/^([+-]|[A-IK-Z]$)/.test(zone);
-}
-
 function utcOffsetArgument(zone: string | number | Rational | object): "UTC" | number {
-  if (typeof zone === "object") zone = numExact(zone).toF();
+  if (zone instanceof Uint8Array) zone = stringValue(zone);
+  if (typeof zone !== "string" && typeof zone !== "number") zone = numExact(zone).toF();
   if (typeof zone === "number") {
     if (!Number.isFinite(zone) || Math.abs(zone) >= 86400) {
       throw new ArgumentError("utc_offset out of range");
     }
     return zone;
   }
-  if (zone === "UTC" || zone === "Z") return "UTC";
+  if (/^utc$/i.test(zone) || zone === "Z") return "UTC";
   const offset = /^([+-])(\d{2})(?::(\d{2})(?::(\d{2}))?|(\d{2})(\d{2})?)?$/.exec(zone);
   if (offset) {
     const [, sign, hour, colonMin, colonSec, compactMin, compactSec] = offset;
@@ -93,7 +91,8 @@ function utcOffsetArgument(zone: string | number | Rational | object): "UTC" | n
     if (Number(min) < 60) {
       const seconds = Number(hour) * 3600 + Number(min) * 60 + Number(sec);
       if (seconds >= 86400) throw new ArgumentError("utc_offset out of range");
-      return sign === "-" ? -seconds : seconds;
+      if (sign === "-") return seconds === 0 ? "UTC" : -seconds;
+      return seconds;
     }
   }
   if (/^[A-IK-Y]$/.test(zone)) {
@@ -101,6 +100,7 @@ function utcOffsetArgument(zone: string | number | Rational | object): "UTC" | n
     const hours = code <= 73 ? code - 64 : code <= 77 ? code - 65 : 77 - code;
     return hours * 3600;
   }
+  if (zone.includes("\0")) throw new ArgumentError("string contains null byte");
   throw new ArgumentError(
     `"+HH:MM", "-HH:MM", "UTC" or "A".."I","K".."Z" expected for utc_offset: ${zone}`,
   );
@@ -467,7 +467,7 @@ export class Timezone {
   }
 
   utcToLocal(time: Time): Time {
-    return time.getlocal(this.identifier);
+    return time.getlocal(this);
   }
 
   abbr(time: Time): string {
@@ -820,17 +820,17 @@ export class Time extends rbCTime {
     unit: string | TimeAtOptions = "microsecond",
     options: TimeAtOptions = {},
   ): Time {
-    if (isTimeNewOptions(subsec)) {
+    if (arguments.length < 3 && isTimeNewOptions(subsec)) {
       options = subsec;
       subsec = false;
-    } else if (isTimeNewOptions(unit)) {
+    } else if (arguments.length < 4 && isTimeNewOptions(unit)) {
       options = unit;
       unit = "microsecond";
     }
     const { in: zone = null } = options;
     let t: Time;
 
-    if (subsec != null && subsec !== false) {
+    if (subsec !== false) {
       const scale = getScale(unit as string);
       const timew = numExact(time)
         .mul(1_000_000_000)
@@ -1558,12 +1558,7 @@ export class Time extends rbCTime {
       this.#epochNsMemo = utcEpochNanoseconds(d, nsec);
       if (this.#zoneTimelocal(zoneArgument)) return;
     }
-    const zoneObject =
-      zoneArgument instanceof Timezone
-        ? zoneArgument.identifier
-        : zone == null && typeof zoneArgument === "string" && isZoneIdentifier(zoneArgument)
-          ? zoneArgument
-          : null;
+    const zoneObject = zoneArgument instanceof Timezone ? zoneArgument.identifier : null;
     const utcOffset =
       zoneObject ?? (zoneArgument == null ? nowTimeZoneId() : utcOffsetArgument(zoneArgument));
     this.#timeZoneId = typeof utcOffset === "number" ? null : utcOffset;
@@ -2025,27 +2020,28 @@ export class Time extends rbCTime {
       );
     }
     this.#timeModify();
-    if (utcOffset instanceof Timezone) utcOffset = utcOffset.identifier;
-    const zone = utcOffset;
-    if (maybeTzobjP(zone)) {
-      const t = Time.#zoneLocaltime(zone, this);
-      if (t) return this.initializeCopy(t);
-    }
-    if (
-      (typeof utcOffset === "string" && !isZoneIdentifier(utcOffset)) ||
-      (typeof utcOffset === "object" && utcOffset !== null)
-    ) {
+    if (utcOffset instanceof Timezone) {
       return this.initializeCopy(
         Time.#atInstant(
           this.#epochNsMemo ?? this.#instantMemo!,
-          utcOffsetArgument(typeof utcOffset === "string" ? utcOffset : numExact(utcOffset)),
+          utcOffset.identifier,
           undefined,
           this.#subnano,
         ),
       );
     }
+    const zone = utcOffset;
+    if (maybeTzobjP(zone)) {
+      const t = Time.#zoneLocaltime(zone, this);
+      if (t) return this.initializeCopy(t);
+    }
     return this.initializeCopy(
-      Time.#atInstant(this.#epochNsMemo ?? this.#instantMemo!, utcOffset, undefined, this.#subnano),
+      Time.#atInstant(
+        this.#epochNsMemo ?? this.#instantMemo!,
+        utcOffsetArgument(utcOffset),
+        undefined,
+        this.#subnano,
+      ),
     );
   }
 

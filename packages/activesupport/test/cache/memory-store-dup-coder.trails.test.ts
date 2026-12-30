@@ -1,3 +1,4 @@
+import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { describe, expect, it } from "vitest";
@@ -31,7 +32,7 @@ describe("DupCoder", () => {
   it("preserves expiresAt and version", async () => {
     const entry = new Entry({ a: 1 }, { expiresAt: 1234, version: "v1" });
     const loaded = DupCoder.load(DupCoder.dump(entry));
-    expect(loaded.expiresAt).toBe(1234);
+    expect(loaded.expiresAt).toEqual(rbDbl2num(1234));
     expect(loaded.version).toBe("v1");
     expect(loaded.value).toEqual({ a: 1 });
   });
@@ -111,5 +112,10 @@ describe("MemoryStore with Ruby Symbols and Hashes", () => {
     const read = (await store.read("k")) as HashWithIndifferentAccess<unknown>;
     expect(read).toBeInstanceOf(HashWithIndifferentAccess);
     expect((read.get(Symbol.for("x")) as HashWithIndifferentAccess<unknown>).get("y")).toBe(a);
+  });
+
+  it("keeps a whole expires_at a Float, as Entry#initialize does", () => {
+    expect(new Entry("v", { expiresAt: 1234 }).expiresAt).toEqual(rbDbl2num(1234));
+    expect(rbInspect(new Entry("v", { expiresAt: 1234 }).expiresAt)).toBe("1234.0");
   });
 });

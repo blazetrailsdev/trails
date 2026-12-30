@@ -5,6 +5,8 @@ import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-er
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { TopLevel, rbModName } from "@blazetrails/ruby-compat/object";
 import { rbAryBsearch } from "@blazetrails/ruby-compat/array";
+import { encode } from "@blazetrails/ruby-compat/string/encode";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { rbRequireLoaded } from "@blazetrails/ruby-compat/load";
 import { InvalidCountryCode } from "./country.js";
 import type { CountryInfo } from "./data-sources/country-info.js";
@@ -75,8 +77,10 @@ export class DataSource {
     this.timezones = new Map();
   }
 
-  getTimezoneInfo(identifier: string): TimezoneInfo {
-    let result = this.timezones.get(identifier);
+  getTimezoneInfo(identifier: string | Uint8Array): TimezoneInfo {
+    let result = this.timezones.get(
+      identifier instanceof Uint8Array ? stringValue(identifier) : identifier,
+    );
     if (!result) {
       result = this.loadTimezoneInfo(identifier);
       this.timezones.set(result.identifier, result);
@@ -120,7 +124,7 @@ export class DataSource {
 
   /* eslint-disable unused-imports/no-unused-vars */
   /** @internal */
-  protected loadTimezoneInfo(identifier: string): TimezoneInfo {
+  protected loadTimezoneInfo(identifier: string | Uint8Array): TimezoneInfo {
     this.raiseInvalidDataSource("load_timezone_info");
   }
 
@@ -137,7 +141,7 @@ export class DataSource {
 
   /** @internal */
   protected validateTimezoneIdentifier(identifier: unknown): string {
-    if (typeof identifier !== "string") {
+    if (typeof identifier !== "string" && !(identifier instanceof Uint8Array)) {
       throw new InvalidTimezoneIdentifier(
         `Invalid identifier: ${identifier == null ? "nil" : String(identifier)}`,
       );
@@ -150,7 +154,9 @@ export class DataSource {
     );
     if (validIdentifier) return validIdentifier;
 
-    throw new InvalidTimezoneIdentifier(`Invalid identifier: ${identifier}`);
+    throw new InvalidTimezoneIdentifier(
+      `Invalid identifier: ${encode(identifier, Encoding.UTF_8)}`,
+    );
   }
 
   /** @internal */
@@ -183,16 +189,17 @@ export class DataSource {
   }
 
   /** @internal */
-  private findTimezoneIdentifier(identifier: string): string | null {
+  private findTimezoneIdentifier(identifier: string | Uint8Array): string | null {
+    identifier = stringValue(identifier);
     const result = rbAryBsearch(this.timezoneIdentifiers(), (i) => i >= identifier);
     return result === identifier ? result : null;
   }
 
   /** @internal */
-  private tryWithEncoding<T>(
-    string: string,
+  private tryWithEncoding<T, S extends string | Uint8Array>(
+    string: S,
     encoding: Encoding,
-    block: (string: string) => T | null,
+    block: (string: S) => T | null,
   ): T | null {
     const result = block(string);
     if (result != null) return result;

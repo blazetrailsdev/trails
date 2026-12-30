@@ -1510,6 +1510,10 @@
       "module": "variable.js",
       "scc": 2
     },
+    "rbConvertType": {
+      "module": "object.js",
+      "scc": 0
+    },
     "rbCProc": {
       "module": "object.js",
       "scc": 0
@@ -1682,6 +1686,10 @@
       "module": "thread.js",
       "scc": 0
     },
+    "rbMethodCheck": {
+      "module": "object.js",
+      "scc": 0
+    },
     "rbMethodName": {
       "module": "symbol.js",
       "scc": null
@@ -1760,6 +1768,14 @@
     },
     "rbNum2Int": {
       "module": "kernel-integer.js",
+      "scc": 0
+    },
+    "rbNumCoerceCmp": {
+      "module": "comparable.js",
+      "scc": 0
+    },
+    "rbNumZeroP": {
+      "module": "numeric.js",
       "scc": 0
     },
     "rbObjAsString": {
@@ -2008,6 +2024,10 @@
     },
     "reduce": {
       "module": "enumerable.js",
+      "scc": 0
+    },
+    "RegexpError": {
+      "module": "regexp.js",
       "scc": 0
     },
     "regexpEscape": {

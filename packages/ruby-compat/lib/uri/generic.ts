@@ -329,9 +329,9 @@ export class Generic {
   private splitUserinfo(ui: string | null): [string | null, string | null] {
     if (ui == null) return [null, null];
     const i = ui.indexOf(":");
-    const [user, password] = i < 0 ? [ui, undefined] : [ui.slice(0, i), ui.slice(i + 1)];
+    const [user, password] = i < 0 ? [ui, null] : [ui.slice(0, i), ui.slice(i + 1)];
 
-    return [user, password ?? null];
+    return [ui === "" ? null : user, password];
   }
 
   /**

@@ -34,6 +34,17 @@ HashWithIndifferentAccesses hold every ext type but 127, whose objects raise on
 most surfaces; family 127 puts them in containers itself. The `array` and `map`
 families hold native types only, because they also run without the extensions.
 
+Two families send bytes and not values:
+
+- **corrupt** loads a payload with bytes changed, inserted, removed or cut off, on
+  every surface but the encryption one;
+- **stream** feeds a payload, whole or corrupted, to an `Unpacker` in chunks, and
+  reads it with the calls in `STREAM_READS`.
+
+A payload has no spec to look for a boundary in, so `boundaries.ts` scans its
+bytes for the values it holds (`scan`), and a payload that holds one is not
+compared further.
+
 An iteration depends only on the seed and its number, so `--seed` and the printed
 iteration repeat a finding. The run exits 1 on any unexplained divergence, and
 prints it shrunk.
@@ -72,9 +83,11 @@ The two sides exchange a recipe for a value and not the value (`value-spec.ts`).
   makes a boxed `Number`.
 - A map is a list of pairs, because a JS object moves integer-like keys.
 - An encryption `message` is described by the names its accessors read
-  (`headers.iv`), so a header trails cannot read is a divergence. `"keys":"sym"`
-  gives trails the `":iv"` spelling and compares only the header values. Only the
-  boundary writes it, and no corpus case has it.
+  (`headers.iv`), so a header trails cannot read is a divergence.
+- A `packed` spec is bytes to load, not a value to build. A `stream` spec is the
+  same for an `Unpacker`: the chunks it is fed, or an `io` that answers them, and
+  the calls made on it. Its result is the list of what each call answered or
+  raised.
 
 ## Measured limits
 
@@ -83,4 +96,4 @@ The two sides exchange a recipe for a value and not the value (`value-spec.ts`).
 - **Compressed cache entries** are compared inflated: Ruby's zlib and Node's write
   different deflate streams for the same bytes.
 - **Error names**: "undefined method" is compared with the method name in
-  camelCase. An error class with no path in trails is compared by its last name.
+  camelCase.

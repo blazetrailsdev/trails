@@ -5,39 +5,39 @@ import { EncryptedContentIntegrity, ForbiddenClass } from "../../../lib/encrypti
 describe("ActiveRecord::EncryptionPropertiesTest", () => {
   it("behaves like a hash", () => {
     const props = new Properties();
-    props.set("key_1", "value 1");
-    props.set("key_2", "value 2");
-    expect(props.get("key_1")).toBe("value 1");
-    expect(props.get("key_2")).toBe("value 2");
+    props.set(Symbol.for("key_1"), "value 1");
+    props.set(Symbol.for("key_2"), "value 2");
+    expect(props.get(Symbol.for("key_1"))).toBe("value 1");
+    expect(props.get(Symbol.for("key_2"))).toBe("value 2");
   });
 
   it("defines custom accessors for some default properties", () => {
     const authTag = "some auth tag";
     const props = new Properties();
-    props.set("at", authTag);
+    props.set(Symbol.for("at"), authTag);
     expect(props.authTag).toBe(authTag);
-    expect(props.get("at")).toBe(authTag);
+    expect(props.get(Symbol.for("at"))).toBe(authTag);
   });
 
   it("raises EncryptedContentIntegrity when trying to override properties", () => {
     const props = new Properties();
-    props.set("key_1", "value 1");
-    expect(() => props.set("key_1", "value 1")).toThrow(EncryptedContentIntegrity);
+    props.set(Symbol.for("key_1"), "value 1");
+    expect(() => props.set(Symbol.for("key_1"), "value 1")).toThrow(EncryptedContentIntegrity);
   });
 
   it("add will add all the properties passed", () => {
     const props = new Properties();
     props.add({ key_1: "value 1", key_2: "value 2" });
-    expect(props.get("key_1")).toBe("value 1");
-    expect(props.get("key_2")).toBe("value 2");
+    expect(props.get(Symbol.for("key_1"))).toBe("value 1");
+    expect(props.get(Symbol.for("key_2"))).toBe("value 2");
   });
 
   it("validate allowed types on creation", () => {
-    expect(() => new Properties({ a: {} as any })).toThrow(ForbiddenClass);
+    expect(() => new Properties({ a: {} })).toThrow(ForbiddenClass);
   });
 
   it("validate allowed_types setting headers", () => {
     const props = new Properties();
-    expect(() => props.set("a", {} as any)).toThrow(ForbiddenClass);
+    expect(() => props.set(Symbol.for("a"), {})).toThrow(ForbiddenClass);
   });
 });
