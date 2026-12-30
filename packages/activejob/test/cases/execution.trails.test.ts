@@ -77,6 +77,17 @@ describe("ActiveJob::Execution", () => {
     expect(await GuardedJob.set({ queue: "low" }).performNow()).toBe(false);
   });
 
+  it("answers null from perform_now when an around_perform callback never yields", async () => {
+    class SkippedJob extends Base {
+      perform(): string {
+        return "performed";
+      }
+    }
+    SkippedJob.aroundPerform(() => {});
+    expect(await SkippedJob.performNow()).toBeNull();
+    expect(await SkippedJob.set({ queue: "low" }).performNow()).toBeNull();
+  });
+
   it("runs execute inside the ActiveJob::Callbacks execute chain", async () => {
     expect(ActiveJob.Callbacks).toBe(Callbacks);
     class ExecutedJob extends Base {

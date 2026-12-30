@@ -21,9 +21,9 @@ export class ConfiguredJob<T extends Pick<Execution, "perform"> = Execution> {
 
   async performNow(
     ...args: Parameters<T["perform"]>
-  ): Promise<Awaited<ReturnType<T["perform"]>> | Error | false> {
+  ): Promise<Awaited<ReturnType<T["perform"]>> | Error | false | null> {
     return (await new this._jobClass(...args).set(this._options).performNow()) as
-      Awaited<ReturnType<T["perform"]>> | Error | false;
+      Awaited<ReturnType<T["perform"]>> | Error | false | null;
   }
 
   async performLater(

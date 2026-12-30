@@ -142,13 +142,15 @@ describe("ConfiguredJob", () => {
 });
 
 describe("performNow", () => {
-  it("answers what perform does, the exception a handler rescued, or false where a callback halted", () => {
-    expectTypeOf(GuestsCleanupJob.performNow("a")).toEqualTypeOf<Promise<number | Error | false>>();
+  it("answers what perform does, the exception a handler rescued, false where a callback halted, or null where one never yielded", () => {
+    expectTypeOf(GuestsCleanupJob.performNow("a")).toEqualTypeOf<
+      Promise<number | Error | false | null>
+    >();
     expectTypeOf(GuestsCleanupJob.performNow(new GuestsCleanupJob("a"))).toEqualTypeOf<
-      Promise<number | Error | false>
+      Promise<number | Error | false | null>
     >();
     expectTypeOf(InvitationJob.set({ queue: "low" }).performNow("a")).toEqualTypeOf<
-      Promise<string | Error | false>
+      Promise<string | Error | false | null>
     >();
   });
 
