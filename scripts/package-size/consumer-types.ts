@@ -139,7 +139,6 @@ type Resolution = ReturnType<ReturnType<typeof resolver>["resolveModuleName"]>["
 
 const resolutions = new Map<string, Resolution>();
 
-/** Each answer is a request to the compiler, and many files name the same relative module. */
 function resolve(specifier: string, file: string): Resolution {
   const dir = path.dirname(file);
   const key = /^\.\.?\//.test(specifier) ? path.resolve(dir, specifier) : `${dir}\0${specifier}`;
@@ -151,7 +150,6 @@ function resolve(specifier: string, file: string): Resolution {
   return resolutions.get(key);
 }
 
-/** The modules `text` names: its imports in source order, then those it augments. */
 function importedModules(file: string, text: string): string[] {
   const { imports, moduleAugmentations } = parseSource(file, text);
   return [...[...imports].sort((a, b) => a.pos - b.pos), ...moduleAugmentations]

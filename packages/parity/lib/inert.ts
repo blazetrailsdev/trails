@@ -89,7 +89,6 @@ function listPositions(node: ts.Node, out: Set<number>): Set<number> {
   return out;
 }
 
-/** The AST of `text`, or null when it does not parse: only a program lists parse errors. */
 function parsedSource(file: string, text: string): ts.SourceFile | null {
   const snapshot = tsApi().createSnapshot({
     fileSystem: createFileSystemLayer([[file, text]]),
