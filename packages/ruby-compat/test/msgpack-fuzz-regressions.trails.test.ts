@@ -54,6 +54,9 @@ describe("msgpack fuzz regressions", () => {
   it("Range.new raises for ends that do not compare", () => {
     expect(() => new Range<unknown>(1, "a")).toThrow("bad value for range");
     expect(() => new Range<unknown>([], 1)).toThrow("bad value for range");
+    expect(() => new Range(0, NaN)).toThrow("bad value for range");
+    expect(new Range(null, 1).end).toBe(1);
+    expect(new Range("a", null).begin).toBe("a");
     expect(new Range<unknown>(null, null).excludeEnd).toBe(false);
   });
 
