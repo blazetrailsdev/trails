@@ -539,6 +539,21 @@ know the type, as for a decoded payload, write `@returnsUnknown PERMANENT` in th
 JSDoc. `@returnsUnknown CONVERGEABLE <story-id>` names the story that will type it. A
 receipt of another shape fails, as does one on a member that is not `unknown`.
 
+The same command counts, per declaration file, the exported functions and public members that
+take a callback with a parameter typed `never`: directly, as in
+`(block: (user: never) => unknown)`, or as an option of an object parameter, as in
+`{ with: (value: never) => unknown }`. It fails when a file has more than at the merge base.
+TypeScript gives an unannotated callback there a `never` parameter, on which no method can be
+called. Aliases are followed within the file and through relative imports. `@internal`, private
+and protected members, type-parameter constraints, constructor types, conditional types and
+`this: never` do not count.
+
+When it fails, give the callback's parameter the type the vendored Ruby yields. There is no
+receipt: a value Ruby itself does not know is `unknown`. To let an app annotate a narrower
+type than the declared one, write the callback as a method,
+`{ call(user: unknown, auth: Proxy): unknown }["call"]`, whose parameters TypeScript compares
+both ways.
+
 ## A measurement that predates the tree
 
 `parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` extracted from other
@@ -611,7 +626,8 @@ The receipt audit and the naming-shape gate run with it, and so do the count gat
 also when only a file outside the packages changed. `parity:api:sends` (literal-name `rbFSend` calls),
 `parity:types:casts` and `parity:marks` compare the whole tree with the merge base, and
 `parity:import-cycles` holds it to `parity/import-cycles-mark.json`. `parity:lint:counts`, which CI's lint
-job runs, holds each changed file's ESLint counts to the merge base. The other Preflight checks are
+job runs, holds each changed file's ESLint counts to the merge base; `no-double-cast` there counts
+`as unknown as` and a cast to `never`, `never[]` or `Record<K, never>` in a package's `lib/`. The other Preflight checks are
 not run: `pnpm guards` covers the hand-kept lists, and the pre-push hook the typecheck. The pre-push hook
 stops a push whose tree fails `pnpm typecheck`; it does not need a `parity:changed` pass.
 CI's comparison job, which a draft PR runs too, decides. A rerun skips a unit whose

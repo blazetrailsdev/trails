@@ -15,6 +15,12 @@
  * A member with `@returnsUnknown PERMANENT` in its JSDoc, a value Ruby itself
  * does not know, or `@returnsUnknown CONVERGEABLE <story-id>` is not counted.
  *
+ * It counts one more thing per file: the exported functions and public members
+ * that take a callback with a parameter typed `never`, itself or as an option of
+ * an object parameter. TypeScript gives an unannotated callback there a `never`
+ * parameter, on which nothing can be called. A callback whose value Ruby does
+ * not know takes `unknown`, so this count has no receipt.
+ *
  * `--list` prints the count per package, highest share first, and gates nothing.
  *
  * Hard rules: no node:* imports, no process.*, async fs only, no third-party
@@ -42,6 +48,8 @@ export interface UnknownCount {
   members: number;
   /** Those typed bare `unknown`, a receipted one left out. */
   unknown: string[];
+  /** Exported functions and public members taking a callback with a `never` parameter. */
+  neverCallbacks: string[];
   /** Receipts of the wrong shape, or on a member that is not `unknown`. */
   faults: string[];
 }
@@ -87,9 +95,180 @@ function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
   return ts.canHaveModifiers(node) && !!ts.getModifiers(node)?.some((m) => m.kind === kind);
 }
 
-/** The {@link UnknownCount} of one declaration file. Overloads of a name count once. */
-export function countUnknown(text: string, file = "index.d.ts"): UnknownCount {
+const sources = new Map<string, ts.SourceFile>();
+
+/** The parsed `text`; an unchanged file is the same in both trees, so it is parsed once. */
+function parse(text: string, file: string): ts.SourceFile {
+  const parsed = sources.get(file);
+  if (parsed?.text === text) return parsed;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, true);
+  sources.set(file, source);
+  return source;
+}
+
+type Declared = ts.TypeAliasDeclaration | ts.InterfaceDeclaration;
+
+/** The alias or interface `name` refers to at `node`, through relative imports of `files`. */
+function declaredType(
+  name: string,
+  node: ts.Node,
+  files: ReadonlyMap<string, string>,
+  hops = 4,
+): Declared | undefined {
+  for (let owner = node.parent; owner !== undefined; owner = owner.parent) {
+    const { typeParameters } = owner as { typeParameters?: readonly ts.TypeParameterDeclaration[] };
+    if (typeParameters?.some((parameter) => parameter.name.text === name)) return undefined;
+  }
+  const source = node.getSourceFile();
+  for (const statement of source.statements) {
+    if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) {
+      if (statement.name.text === name) return statement;
+    }
+  }
+  if (hops === 0) return undefined;
+  for (const statement of source.statements) {
+    let specifiers: readonly (ts.ImportSpecifier | ts.ExportSpecifier)[] = [];
+    if (ts.isImportDeclaration(statement)) {
+      const bindings = statement.importClause?.namedBindings;
+      if (bindings && ts.isNamedImports(bindings)) specifiers = bindings.elements;
+    } else if (ts.isExportDeclaration(statement)) {
+      const clause = statement.exportClause;
+      if (clause && ts.isNamedExports(clause)) specifiers = clause.elements;
+    } else continue;
+    const from = statement.moduleSpecifier;
+    if (!from || !ts.isStringLiteral(from) || !from.text.startsWith(".")) continue;
+    const found = specifiers.find((specifier) => specifier.name.text === name);
+    if (!found) continue;
+    const target = path.join(path.dirname(source.fileName), from.text.replace(/\.js$/, ".d.ts"));
+    const text = files.get(target);
+    if (text === undefined) return undefined;
+    const imported = parse(text, target);
+    return declaredType(
+      (found.propertyName ?? found.name).text,
+      imported.endOfFileToken,
+      files,
+      hops - 1,
+    );
+  }
+  return undefined;
+}
+
+function isThis(parameter: ts.ParameterDeclaration): boolean {
+  return ts.isIdentifier(parameter.name) && parameter.name.text === "this";
+}
+
+/**
+ * Whether a parameter of `type` takes a callback one of whose own parameters is
+ * `never`. A construct signature, a conditional type and a type parameter's
+ * constraint are not looked into: none is what an unannotated callback is given.
+ */
+function takesNeverCallback(
+  type: ts.TypeNode | undefined,
+  files: ReadonlyMap<string, string>,
+  isOption = false,
+  seen: ReadonlySet<ts.Node> = new Set(),
+): boolean {
+  const within = (node: ts.TypeNode | undefined, option = isOption): boolean =>
+    takesNeverCallback(node, files, option, seen);
+  const isNever = (node: ts.TypeNode | undefined): boolean => {
+    if (node === undefined) return false;
+    if (ts.isParenthesizedTypeNode(node)) return isNever(node.type);
+    if (node.kind === ts.SyntaxKind.NeverKeyword) return true;
+    if (!ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) return false;
+    const alias = declaredType(node.typeName.text, node, files);
+    return (
+      !!alias && ts.isTypeAliasDeclaration(alias) && alias.type.kind === ts.SyntaxKind.NeverKeyword
+    );
+  };
+  const elementOf = (node: ts.TypeNode | undefined): ts.TypeNode | undefined => {
+    if (node === undefined) return undefined;
+    if (ts.isTypeOperatorNode(node)) return elementOf(node.type);
+    if (ts.isArrayTypeNode(node)) return node.elementType;
+    return ts.isTypeReferenceNode(node) &&
+      ts.isIdentifier(node.typeName) &&
+      /^(?:Readonly)?Array$/.test(node.typeName.text)
+      ? node.typeArguments?.[0]
+      : undefined;
+  };
+  const hasNever = ({ parameters }: ts.SignatureDeclarationBase): boolean =>
+    parameters.some(
+      (parameter) =>
+        !isThis(parameter) &&
+        (isNever(parameter.type) ||
+          (!!parameter.dotDotDotToken && isNever(elementOf(parameter.type)))),
+    );
+  const options = (members: readonly ts.TypeElement[]): boolean =>
+    members.some((member) => {
+      if (ts.isCallSignatureDeclaration(member)) return hasNever(member);
+      return !isOption && ts.isPropertySignature(member) && within(member.type, true);
+    });
+
+  if (type === undefined || seen.has(type)) return false;
+  if (ts.isFunctionTypeNode(type)) return hasNever(type);
+  if (ts.isParenthesizedTypeNode(type) || ts.isTypeOperatorNode(type)) return within(type.type);
+  if (ts.isNamedTupleMember(type) || ts.isRestTypeNode(type) || ts.isOptionalTypeNode(type)) {
+    return within(type.type);
+  }
+  if (ts.isUnionTypeNode(type) || ts.isIntersectionTypeNode(type)) {
+    return type.types.some((arm) => within(arm));
+  }
+  if (ts.isArrayTypeNode(type)) return within(type.elementType);
+  if (ts.isTupleTypeNode(type)) return type.elements.some((element) => within(element));
+  if (ts.isTypeLiteralNode(type)) return options(type.members);
+  if (ts.isIndexedAccessTypeNode(type)) {
+    const { objectType, indexType } = type;
+    if (!ts.isTypeLiteralNode(objectType) || !ts.isLiteralTypeNode(indexType)) return false;
+    const { literal } = indexType;
+    return objectType.members.some(
+      (member) =>
+        ts.isStringLiteral(literal) &&
+        ts.isMethodSignature(member) &&
+        member.name.getText() === literal.text &&
+        hasNever(member),
+    );
+  }
+  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return false;
+  if (elementOf(type)) return within(elementOf(type));
+  const alias = declaredType(type.typeName.text, type, files);
+  if (alias === undefined || seen.has(alias)) return false;
+  if (ts.isInterfaceDeclaration(alias)) return options(alias.members);
+  return takesNeverCallback(alias.type, files, isOption, new Set([...seen, alias]));
+}
+
+function isInternal(node: ts.Node): boolean {
+  for (let owner: ts.Node | undefined = node; owner !== undefined; owner = owner.parent) {
+    if (ts.getJSDocTags(owner).some((tag) => tag.tagName.text === "internal")) return true;
+  }
+  return false;
+}
+
+/**
+ * The {@link UnknownCount} of one declaration file. Overloads of a name count
+ * once. `files` holds the declarations a relative import resolves in.
+ */
+export function countUnknown(
+  text: string,
+  file = "index.d.ts",
+  files: ReadonlyMap<string, string> = new Map(),
+): UnknownCount {
+  const source = parse(text, file);
+  const neverCallbacks = new Set<string>();
+  /** Counts `name` when the function `node` is, or is typed as, takes a `never` callback. */
+  const addCallable = (name: string, node: ts.Node, type?: ts.TypeNode): void => {
+    if (type && ts.isParenthesizedTypeNode(type)) return addCallable(name, node, type.type);
+    if (type && ts.isTypeLiteralNode(type)) {
+      const signatures = type.members.filter(ts.isCallSignatureDeclaration);
+      for (const signature of signatures) addCallable(name, signature);
+      return;
+    }
+    const { parameters } = (type ?? node) as { parameters?: readonly ts.ParameterDeclaration[] };
+    if (!parameters || (type && !ts.isFunctionTypeNode(type))) return;
+    if (hasModifier(node, ts.SyntaxKind.PrivateKeyword)) return;
+    if (hasModifier(node, ts.SyntaxKind.ProtectedKeyword) || isInternal(node)) return;
+    const takes = (parameter: ts.ParameterDeclaration): boolean =>
+      !isThis(parameter) && takesNeverCallback(parameter.type, files);
+    if (parameters.some(takes)) neverCallbacks.add(name);
+  };
   const members = new Map<string, Member>();
   const add = (name: string, isUnknown: boolean, node: ts.Node): void => {
     const member = members.get(name) ?? { isUnknown: false, receipts: [] };
@@ -112,11 +291,15 @@ export function countUnknown(text: string, file = "index.d.ts"): UnknownCount {
    */
   const addValue = (name: string, type: ts.TypeNode | undefined, node: ts.Node): void => {
     const literals = objectTypes(type);
+    if (type) addCallable(name, node, type);
     if (literals.length === 0) add(name, valueIsUnknown(type), node);
     for (const { members: nodes } of literals) {
       for (const member of nodes) {
         if (!member.name) continue;
         const memberName = `${name}.${member.name.getText(source)}`;
+        if (ts.isMethodSignature(member) || ts.isSetAccessorDeclaration(member)) {
+          addCallable(memberName, member);
+        }
         if (ts.isMethodSignature(member) || ts.isGetAccessorDeclaration(member)) {
           add(memberName, isBareUnknown(member.type), member);
         } else if (ts.isPropertySignature(member)) {
@@ -133,9 +316,15 @@ export function countUnknown(text: string, file = "index.d.ts"): UnknownCount {
   ): void => {
     for (const node of nodes) {
       if (hasModifier(node, ts.SyntaxKind.PrivateKeyword)) continue;
+      if (ts.isConstructorDeclaration(node)) addCallable(`${owner}.new`, node);
       if (!node.name || ts.isPrivateIdentifier(node.name)) continue;
       const isStatic = hasModifier(node, ts.SyntaxKind.StaticKeyword);
       const name = `${owner}${isStatic ? "." : "#"}${node.name.getText(source)}`;
+      if (ts.isPropertyDeclaration(node) || ts.isPropertySignature(node)) {
+        if (!isClass && node.type) addCallable(name, node, node.type);
+      } else {
+        addCallable(name, node);
+      }
       if (
         ts.isMethodDeclaration(node) ||
         ts.isMethodSignature(node) ||
@@ -155,7 +344,10 @@ export function countUnknown(text: string, file = "index.d.ts"): UnknownCount {
     for (const node of statements) {
       if (ts.isFunctionDeclaration(node)) {
         const name = node.name?.text ?? "default";
-        if (isShipped(node, name)) add(`${scope}${name}`, isBareUnknown(node.type), node);
+        if (isShipped(node, name)) {
+          add(`${scope}${name}`, isBareUnknown(node.type), node);
+          addCallable(`${scope}${name}`, node);
+        }
       } else if (ts.isVariableStatement(node)) {
         for (const declaration of node.declarationList.declarations) {
           const name = declaration.name.getText(source);
@@ -178,7 +370,12 @@ export function countUnknown(text: string, file = "index.d.ts"): UnknownCount {
   };
   visit(source.statements, "", false);
 
-  const count: UnknownCount = { members: members.size, unknown: [], faults: [] };
+  const count: UnknownCount = {
+    members: members.size,
+    unknown: [],
+    neverCallbacks: [...neverCallbacks],
+    faults: [],
+  };
   for (const [name, { isUnknown, receipts }] of members) {
     if (isUnknown && receipts.length === 0) count.unknown.push(name);
     for (const receipt of receipts) {
@@ -395,6 +592,25 @@ export function unknownExceedances(
   return rows;
 }
 
+/** The files of `current` with more members taking a `never` callback than in `base`. */
+export function neverCallbackExceedances(
+  base: ReadonlyMap<string, string>,
+  current: ReadonlyMap<string, string>,
+  renamed: ReadonlyMap<string, string> = new Map(),
+): string[] {
+  const rows: string[] = [];
+  for (const [file, text] of current) {
+    const now = countUnknown(text, file, current).neverCallbacks;
+    if (now.length === 0) continue;
+    const from = base.has(file) ? file : (renamed.get(file) ?? file);
+    const then = countUnknown(base.get(from) ?? "", from, base).neverCallbacks;
+    if (now.length <= then.length) continue;
+    const added = now.filter((name) => !then.includes(name));
+    rows.push(`  ${file}: ${then.length} → ${now.length} (${added.join(", ")})`);
+  }
+  return rows;
+}
+
 function list(files: ReadonlyMap<string, string>): string {
   const packages = new Map<string, { members: number; unknown: number }>();
   for (const [file, text] of files) {
@@ -436,7 +652,17 @@ export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promis
   const inputs = await changedInputs(ref, cwd);
   if (inputs.length === 0) return `unknown-count gate: OK (nothing built differs from ${baseRef})`;
   const base = await declarationsAt(ref, packages, cwd);
-  const grew = unknownExceedances(base, current, await renamedFrom(ref, cwd));
+  const renamed = await renamedFrom(ref, cwd);
+  const never = neverCallbackExceedances(base, current, renamed);
+  if (never.length > 0) {
+    throw new Error(
+      `unknown-count gate: ${never.length} declaration file(s) with more members taking a ` +
+        `callback with a \`never\` parameter than at ${baseRef} (${ref.slice(0, 10)}):\n` +
+        `${never.join("\n")}\nGive the callback's parameter the type the Ruby method yields, or ` +
+        `\`unknown\` where Ruby does not know it.`,
+    );
+  }
+  const grew = unknownExceedances(base, current, renamed);
   if (grew.length > 0) {
     throw new Error(
       `unknown-count gate: ${grew.length} declaration file(s) with more members typed bare ` +
