@@ -6,7 +6,7 @@ import { classModule, constDefined } from "@blazetrails/ruby-compat/include";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 
 type PatchedRecord = {
-  updateColumn(name: string, value: unknown): Promise<unknown>;
+  updateColumn(name: string, value: unknown): Promise<boolean>;
 };
 
 export class NotPersistedError extends ActiveRecordError {}
@@ -19,7 +19,7 @@ export class ActiveRecordPatch {
     this: PatchedRecord,
     name: string,
     value: unknown,
-  ): Promise<unknown> {
+  ): Promise<boolean> {
     return await this.updateColumn(name, value);
   }
 }

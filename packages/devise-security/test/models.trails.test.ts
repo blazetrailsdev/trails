@@ -51,11 +51,7 @@ describe("Devise::Models::PasswordExpirable#password_too_old?", () => {
 describe("Devise::Models::Expirable::ClassMethods", () => {
   useDatabaseCleaner();
 
-  const expired = User as unknown as {
-    deleteExpiredAfter: unknown;
-    expiredFor(time?: unknown): { count(): Promise<number> };
-    deleteAllExpired(): Promise<number>;
-  };
+  const expired = User as typeof User & Devise.Models.Expirable.ClassMethods;
 
   async function createExpiredUser(): Promise<void> {
     const user = await User.create({
@@ -67,12 +63,12 @@ describe("Devise::Models::Expirable::ClassMethods", () => {
   }
 
   afterEach(() => {
-    delete (User as { deleteExpiredAfter?: unknown }).deleteExpiredAfter;
+    delete (User as Partial<typeof expired>).deleteExpiredAfter;
   });
 
   it.each([null, false, true])("raises and deletes nothing for a %s threshold", async (time) => {
     await createExpiredUser();
-    expired.deleteExpiredAfter = time;
+    expired.deleteExpiredAfter = time as never;
     await expect(expired.deleteAllExpired()).rejects.toThrow(
       new NoMethodError(`undefined method 'seconds' for ${rbInspect(time)}`),
     );
@@ -90,14 +86,14 @@ describe("Devise::Models::Expirable::ClassMethods", () => {
 describe("Devise::Models::PasswordExpirable scopes", () => {
   useDatabaseCleaner();
 
-  const scopes = User as unknown as Record<string, () => { count(): Promise<number> }>;
+  const scopes = User as typeof User & Devise.Models.PasswordExpirable.ClassMethods;
   const { expirePasswordAfter } = Devise;
 
   afterEach(() => {
     Devise.expirePasswordAfter = expirePasswordAfter;
   });
 
-  describe.each(["withExpiredPassword", "withoutExpiredPassword"])("%s", (scope) => {
+  describe.each(["withExpiredPassword", "withoutExpiredPassword"] as const)("%s", (scope) => {
     it.each([true, false, null])("raises when expire_password_after is %s", (time) => {
       Devise.expirePasswordAfter = time as never;
       expect(() => scopes[scope]()).toThrow(
@@ -132,7 +128,7 @@ describe("Devise::Models::PasswordArchivable#max_old_passwords", () => {
     [false, 0],
   ])("reads deny_old_passwords %j as %i", (value, expected) => {
     Devise.denyOldPasswords = value as never;
-    const user = new User() as unknown as { maxOldPasswords(): number };
+    const user = new User();
     expect(user.maxOldPasswords()).toBe(expected);
   });
 });

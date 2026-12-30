@@ -1,5 +1,13 @@
 import type { ActionController } from "@blazetrails/actionpack";
-import { Concern, I18n, Tryable, camelize, extend, isPresent } from "@blazetrails/activesupport";
+import {
+  Concern,
+  I18n,
+  Tryable,
+  camelize,
+  extend,
+  isPresent,
+  type Extended,
+} from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
 import { flatten } from "@blazetrails/ruby-compat/array";
 import { hashAref, hashAset } from "@blazetrails/ruby-compat/hash";
@@ -8,6 +16,29 @@ import { rbFSend, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object"
 import { DeviseSecurity } from "../namespaces.js";
 
 type SecurityQuestionable = { security_question_answer: string | null };
+
+declare module "@blazetrails/actionpack" {
+  namespace ActionController {
+    interface Base {
+      /** @returnsUnknown PERMANENT */
+      isValidCaptchaOrSecurityQuestion(
+        resource: SecurityQuestionable,
+        params: Record<string, unknown>,
+      ): Promise<unknown>;
+      /** @returnsUnknown PERMANENT */
+      isValidCaptchaIfDefined(captcha: unknown): Promise<unknown>;
+      isValidSecurityQuestionAnswer(resource: SecurityQuestionable, answer: unknown): boolean;
+      changePasswordRequiredPathFor(resourceOrScope?: unknown): string;
+      paranoidVerificationCodePathFor(resourceOrScope?: unknown): string;
+      isIgnorePasswordExpire(): boolean;
+      isIgnoreParanoidVerificationCode(): boolean;
+    }
+
+    namespace Base {
+      const initRecoverPasswordCaptcha: Extended<typeof ClassMethods>["initRecoverPasswordCaptcha"];
+    }
+  }
+}
 
 type Host = ActionController.Base &
   Helpers & {
@@ -40,6 +71,7 @@ export class Helpers {
   declare static ClassMethods: typeof ClassMethods;
   static RecoverPasswordCaptcha = RecoverPasswordCaptcha;
 
+  /** @returnsUnknown PERMANENT */
   async isValidCaptchaOrSecurityQuestion(
     this: Host,
     resource: SecurityQuestionable,
@@ -51,6 +83,7 @@ export class Helpers {
       : this.isValidSecurityQuestionAnswer(resource, hashAref(params, "security_question_answer"));
   }
 
+  /** @returnsUnknown PERMANENT */
   async isValidCaptchaIfDefined(this: Host, captcha: unknown): Promise<unknown> {
     const recaptcha = rbObjRespondTo(this, "verifyRecaptcha") && (await this.verifyRecaptcha!());
     return rtest(recaptcha)

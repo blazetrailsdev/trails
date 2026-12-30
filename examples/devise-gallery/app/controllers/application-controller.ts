@@ -23,11 +23,11 @@ export class ApplicationController extends ActionController.Base {
    * An expired password or a pending verification code holds back the strict account's page and
    * no other. devise-security checks every signed-in account on every page otherwise.
    */
-  protected isIgnorePasswordExpire(): boolean {
+  override isIgnorePasswordExpire(): boolean {
     return true;
   }
 
-  protected isIgnoreParanoidVerificationCode(): boolean {
+  override isIgnoreParanoidVerificationCode(): boolean {
     return true;
   }
 

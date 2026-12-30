@@ -203,7 +203,7 @@ describe("SeparateInvitationsTest", () => {
     expect(second.superseded_at).toBeNull();
     expect(second.invitation_token).not.toBeNull();
 
-    const foundUser = (await User.findByInvitationToken(secondToken, true)) as unknown as User;
+    const foundUser = (await User.findByInvitationToken(secondToken, true))!;
     expect(stringifyKeys((await foundUser.currentInvitation)!.invitationData!)).toEqual({
       organization_id: 2,
     });
@@ -259,10 +259,7 @@ describe("SeparateInvitationsTest", () => {
     expect(stringifyKeys(invited.invitationDataBeforeCreation!)).toEqual(expectedData);
     expect((await find(invitation.id)).invitationData).toBeNull();
 
-    const foundUser = (await User.findByInvitationToken(
-      invited.rawInvitationToken,
-      true,
-    )) as unknown as User;
+    const foundUser = (await User.findByInvitationToken(invited.rawInvitationToken, true))!;
 
     expect(stringifyKeys((await foundUser.currentInvitation)!.invitationData!)).toEqual(
       expectedData,

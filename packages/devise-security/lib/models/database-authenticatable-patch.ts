@@ -5,7 +5,7 @@ import { hashAref, hashDelete } from "@blazetrails/ruby-compat/hash";
 import { classModule } from "@blazetrails/ruby-compat/include";
 
 type DatabaseAuthenticatableRecord = Base & {
-  isValidPassword(password: string | null): boolean | Promise<boolean>;
+  isValidPassword(password: string | null): boolean | null | Promise<boolean | null>;
   cleanUpPasswords(): void;
 };
 
@@ -23,7 +23,7 @@ export class DatabaseAuthenticatablePatch {
     this: DatabaseAuthenticatableRecord,
     params: Record<string, unknown>,
     ...options: unknown[]
-  ): Promise<unknown> {
+  ): Promise<boolean | undefined> {
     const currentPassword = hashDelete(params, "currentPassword") as string | null;
     const validPassword = await this.isValidPassword(currentPassword);
 
@@ -55,3 +55,16 @@ export class DatabaseAuthenticatablePatch {
 }
 
 Devise.Models!.DatabaseAuthenticatablePatch = DatabaseAuthenticatablePatch;
+
+declare module "@blazetrails/devise/devise" {
+  namespace Devise {
+    namespace Models {
+      interface DatabaseAuthenticatablePatch {
+        updateWithPassword(
+          params: Record<string, unknown>,
+          ...options: unknown[]
+        ): Promise<boolean | undefined>;
+      }
+    }
+  }
+}

@@ -13,12 +13,12 @@ export class StrictAccountController extends ApplicationController {
   }
 
   /** The one page that an expired password holds back. */
-  protected override isIgnorePasswordExpire(): boolean {
+  override isIgnorePasswordExpire(): boolean {
     return false;
   }
 
   /** The same, for a pending verification code. */
-  protected override isIgnoreParanoidVerificationCode(): boolean {
+  override isIgnoreParanoidVerificationCode(): boolean {
     return false;
   }
 }

@@ -20,7 +20,7 @@ describe("TestSecureValidatable", () => {
   }
 
   class EmailNotRequiredUser extends User {
-    protected isEmailRequired(): boolean {
+    override isEmailRequired(): boolean {
       return false;
     }
   }

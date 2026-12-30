@@ -24,7 +24,7 @@ export class SessionLimitable {
   async updateUniqueSessionIdBang(
     this: SessionLimitableRecord,
     uniqueSessionId: string,
-  ): Promise<unknown> {
+  ): Promise<boolean> {
     if (!this.isPersisted()) {
       throw new Compatibility.NotPersistedError("cannot update a new record");
     }
@@ -49,3 +49,14 @@ extend(SessionLimitable, Concern);
 include(SessionLimitable, Compatibility);
 
 Devise.Models!.SessionLimitable = SessionLimitable;
+
+declare module "@blazetrails/devise/devise" {
+  namespace Devise {
+    namespace Models {
+      interface SessionLimitable extends Compatibility {
+        updateUniqueSessionIdBang(uniqueSessionId: string): Promise<boolean>;
+        isSkipSessionLimitable(): boolean;
+      }
+    }
+  }
+}
