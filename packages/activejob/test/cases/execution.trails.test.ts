@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { NotImplementedError, constSet, rbModRemoveConst } from "@blazetrails/ruby-compat";
+import {
+  NotImplementedError,
+  constSet,
+  kernelThrow,
+  rbModRemoveConst,
+} from "@blazetrails/ruby-compat";
 import { Base } from "../../lib/base.js";
 import { Callbacks } from "../../lib/callbacks.js";
 import { ActiveJob } from "../../lib/namespaces.js";
@@ -55,6 +60,32 @@ describe("ActiveJob::Execution", () => {
       }
     }
     expect(await EchoJob.performNow("hi")).toBe("hi");
+  });
+
+  it("answers the rescued exception, or false when halted, from the class-level perform_now", async () => {
+    class GuardedJob extends Base {
+      perform(): string {
+        throw new OtherError("boom");
+      }
+    }
+    GuardedJob.rescueFrom(OtherError, { with: () => null });
+    expect(await GuardedJob.performNow()).toBeInstanceOf(OtherError);
+    expect(await GuardedJob.set({ queue: "low" }).performNow()).toBeInstanceOf(OtherError);
+
+    GuardedJob.beforePerform(() => kernelThrow(":abort"));
+    expect(await GuardedJob.performNow()).toBe(false);
+    expect(await GuardedJob.set({ queue: "low" }).performNow()).toBe(false);
+  });
+
+  it("answers null from perform_now when an around_perform callback never yields", async () => {
+    class SkippedJob extends Base {
+      perform(): string {
+        return "performed";
+      }
+    }
+    SkippedJob.aroundPerform(() => {});
+    expect(await SkippedJob.performNow()).toBeNull();
+    expect(await SkippedJob.set({ queue: "low" }).performNow()).toBeNull();
   });
 
   it("runs execute inside the ActiveJob::Callbacks execute chain", async () => {

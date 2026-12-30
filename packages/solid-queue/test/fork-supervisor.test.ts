@@ -413,6 +413,7 @@ describe("ForkSupervisorTest", { timeout: 60_000 }, () => {
   it("fail orphaned executions by releasing their concurrency locks", async () => {
     const result = await JobResult.createBang({ queue_name: "default", status: "seq: " });
     for (let i = 0; i < 4; i++) {
+      // @ts-expect-error perform requires a name
       await ThrottledUpdateResultJob.set({ queue: "new_queue" }).performLater(result);
     }
     const process = await Process.register({ kind: "Worker", pid: 42, name: "worker-123" });

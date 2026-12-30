@@ -769,7 +769,7 @@ describe.skipIf(!isAdapterIs("test"))("EnqueuedJobsTest", () => {
   it("assert enqueued with supports matcher procs", async ({ testCase: t }: HelperContext) => {
     const facets = {
       job: HelloJob,
-      args: ["Rails"],
+      args: ["Rails"] as [string],
       at: Date.tomorrow().noon(),
       queue: "important",
     };
@@ -793,6 +793,7 @@ describe.skipIf(!isAdapterIs("test"))("EnqueuedJobsTest", () => {
     const args = [{ argument1: [now] }];
 
     await t.assertEnqueuedWith({ job: MultipleKwargsJob, args }, () =>
+      // @ts-expect-error perform requires argument2
       MultipleKwargsJob.performLater({ argument1: [now] }),
     );
   });
@@ -802,6 +803,7 @@ describe.skipIf(!isAdapterIs("test"))("EnqueuedJobsTest", () => {
     const args = [{ argument1: [now] }];
 
     await t.assertEnqueuedWith({ job: MultipleKwargsJob, args }, () =>
+      // @ts-expect-error perform requires argument2
       MultipleKwargsJob.performLater({ argument1: [now] }),
     );
   });
@@ -811,6 +813,7 @@ describe.skipIf(!isAdapterIs("test"))("EnqueuedJobsTest", () => {
     const args = [{ argument1: [now] }];
 
     await t.assertEnqueuedWith({ job: MultipleKwargsJob, args }, () =>
+      // @ts-expect-error perform requires argument2
       MultipleKwargsJob.performLater({ argument1: [now] }),
     );
   });
@@ -826,6 +829,7 @@ describe.skipIf(!isAdapterIs("test"))("EnqueuedJobsTest", () => {
     const args = [{ argument1: [timeWithZone, time, dateTime] }];
 
     await t.assertEnqueuedWith({ job: MultipleKwargsJob, args }, () =>
+      // @ts-expect-error perform requires argument2
       MultipleKwargsJob.performLater({ argument1: [timeWithZone, time, dateTime] }),
     );
   });
@@ -2274,7 +2278,7 @@ describe.runIf(isAdapterIs("test"))("PerformedJobsTest", () => {
   it("assert performed with supports matcher procs", async ({ testCase: t }: HelperContext) => {
     const facets = {
       job: HelloJob,
-      args: ["Rails"],
+      args: ["Rails"] as [string],
       at: Date.tomorrow().noon(),
       queue: "important",
     };

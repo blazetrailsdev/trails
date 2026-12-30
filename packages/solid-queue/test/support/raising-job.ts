@@ -20,7 +20,7 @@ export class RaisingJob extends ApplicationJob {
     this.discardOn(DiscardableError);
   }
 
-  perform(raising: unknown, identifier: string, failCount = 1): void {
+  perform(raising: unknown, identifier: string | number, failCount = 1): void {
     if (Array.isArray(raising)) raising = raising.shift();
 
     if (raising != null && raising !== false && this.executions! <= failCount) {
