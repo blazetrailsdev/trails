@@ -4,6 +4,7 @@ import { TimeZone } from "../lib/values/time-zone.js";
 import { Timezone } from "@blazetrails/tzinfo";
 import { DateTime, Time } from "@blazetrails/date";
 import { DATE_FORMATS } from "../lib/core-ext/time/conversions.js";
+import { Rational } from "@blazetrails/ruby-compat/rational";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { rbObjClass, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
@@ -24,6 +25,17 @@ describe("TimeWithZone sub-millisecond precision", () => {
 
   it("nsec answers the full nanoseconds", () => {
     expect(subMs().nsec).toBe(123456789);
+  });
+
+  it("to f answers the digits below a millisecond", () => {
+    const time = Time.at(new Rational(1123456789n, 1_000_000_000n)).utc();
+    expect(new TimeWithZone(time, eastern).toF()).toBe(1.123456789);
+  });
+
+  it("compares a Temporal.Instant to the nanosecond", () => {
+    const instant = Temporal.Instant.from("2000-01-01T00:00:00.123456788Z");
+    expect(subMs().compareTo(instant)).toBe(1);
+    expect(subMs().compareTo(instant.add({ nanoseconds: 1 }))).toBe(0);
   });
 
   it("strftime %N answers nine significant digits", () => {
@@ -259,5 +271,19 @@ describe("TimeWithZone method_missing in the prototype chain", () => {
     expect(() => (twz as unknown as { noSuchThing(): unknown }).noSuchThing()).toThrow(
       /undefined method/,
     );
+  });
+});
+
+describe("TimeWithZone compared below a nanosecond", () => {
+  it("tells apart two times that share a nanosecond", () => {
+    const utc = TimeZone.find("UTC")!;
+    const time = Time.at(new Rational(1, 3_000_000_000)).utc();
+    const later = new TimeWithZone(time, utc);
+    const earlier = new TimeWithZone(Time.at(0).utc(), utc);
+    expect(later.eql(earlier)).toBe(false);
+    expect(later.eql(time)).toBe(true);
+    expect(later.compareTo(earlier)).toBe(1);
+    expect(earlier.compareTo(time)).toBe(-1);
+    expect(later.toI()).toBe(0);
   });
 });

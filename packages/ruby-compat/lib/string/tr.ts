@@ -102,6 +102,17 @@ export function trTrans(str: string, src: unknown, repl: unknown, sflag: boolean
   if (str.length === 0) return str;
   if (replStr.length === 0) return strDelete(str, [src]);
   const { trans, members, last, cflag } = _trCompile(srcStr, replStr);
+  if (!sflag && !cflag && !SURROGATE.test(str)) {
+    let out = "";
+    let start = 0;
+    for (let i = 0; i < str.length; i++) {
+      const r = trans.get(str.charCodeAt(i));
+      if (r === undefined) continue;
+      out += str.slice(start, i) + String.fromCodePoint(r);
+      start = i + 1;
+    }
+    return start === 0 ? str : out + str.slice(start);
+  }
   const hash = cflag && [...members].some((c) => c >= 256);
   let out = "";
   let save = -1;
@@ -133,11 +144,35 @@ export function trTrans(str: string, src: unknown, repl: unknown, sflag: boolean
  */
 export function strDelete(str: string, sets: unknown[]): string {
   if (sets.length < 1) rbErrorArity(sets.length, 1, Infinity);
-  const selected = trSetupTable(sets);
+  const only = sets.length === 1 && typeof sets[0] === "string" ? sets[0] : null;
+  let selected = only === null ? undefined : DELETE_TABLES.get(only);
+  if (selected === undefined) {
+    selected = trSetupTable(sets);
+    if (only !== null) {
+      if (DELETE_TABLES.size >= TR_CACHE_MAX) DELETE_TABLES.clear();
+      DELETE_TABLES.set(only, selected);
+    }
+  }
+  if (!SURROGATE.test(str)) {
+    let out = "";
+    let start = 0;
+    for (let i = 0; i < str.length; i++) {
+      if (!selected(str.charCodeAt(i))) continue;
+      out += str.slice(start, i);
+      start = i + 1;
+    }
+    return start === 0 ? str : out + str.slice(start);
+  }
   return Array.from(str)
     .filter((c) => !selected(c.codePointAt(0)!))
     .join("");
 }
+
+/** @perf 3x — PERMANENT */
+const DELETE_TABLES = new Map<string, (cp: number) => boolean>();
+
+/** @perf 2x — PERMANENT */
+const SURROGATE = /[\uD800-\uDFFF]/;
 
 /**
  * `rb_str_squeeze_bang` (`vendor/ruby/v3.3.11/string.c:8424`): each run of one
