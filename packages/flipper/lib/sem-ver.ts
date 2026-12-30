@@ -1,4 +1,5 @@
 import { cmp, Comparable } from "@blazetrails/ruby-compat/comparable";
+import { isAny } from "@blazetrails/ruby-compat/enumerable";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbIntegerTypeP, toI } from "@blazetrails/ruby-compat/numeric";
 import { isValidEncoding, rbObjEncoding } from "@blazetrails/ruby-compat/string/force-encoding";
@@ -82,8 +83,8 @@ export class SemVer {
 
   toString(): string {
     let string = `${this.major}.${this.minor}.${this.patch}`;
-    if (this.prerelease.length > 0) string += `-${this.prerelease.join(".")}`;
-    if (this.build.length > 0) string += `+${this.build.join(".")}`;
+    if (isAny(this.prerelease)) string += `-${this.prerelease.join(".")}`;
+    if (isAny(this.build)) string += `+${this.build.join(".")}`;
     return string;
   }
 

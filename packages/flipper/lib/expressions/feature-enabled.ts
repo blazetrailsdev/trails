@@ -45,7 +45,7 @@ export class FeatureEnabled {
         const actor = context.actor;
         const featureResolver = Object.hasOwn(context, "featureResolver")
           ? context.featureResolver!
-          : (TopLevel.Flipper as unknown as FeatureResolver);
+          : TopLevel.Flipper!;
         if (rtest(actor)) {
           return await featureResolver.isEnabled(featureName as string, actor);
         } else {
