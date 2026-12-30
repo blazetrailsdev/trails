@@ -1,6 +1,14 @@
 import * as ts from "./ts-ast.js";
 import { bySource } from "./by-source.js";
-import { isBinding, isMemberName, lastName, namesIn } from "./walker.js";
+import {
+  isBinding,
+  isMemberName,
+  isWrapped,
+  lastName,
+  namesIn,
+  nodesIn,
+  unwrapped,
+} from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
 export interface Linked {
@@ -12,6 +20,7 @@ export interface Linked {
 export interface Link {
   (name: ts.Identifier): Linked | undefined;
   sources: readonly { fileName: string; text: string; sourceFile: ts.SourceFile }[];
+  declares(source: ts.Expression, name: string): boolean;
 }
 
 type Renames = [from: string, to: string][];
@@ -33,9 +42,62 @@ export const importsOf = bySource((sourceFile) => {
 
 /** @noRailsEquivalent PERMANENT */
 export function isImported(name: ts.Identifier): boolean {
-  const imports = importsOf(name.getSourceFile());
-  if (!isMemberName(name)) return imports.get(name.text)?.[1] !== undefined;
-  return imports.get(name.parent.getText().slice(0, -name.text.length - 1))?.length === 1;
+  if (holderOf(name)) return namespaceOf(name) !== undefined;
+  if (isMemberName(name) || bindingOf(name)) return false;
+  return importsOf(name.getSourceFile()).get(name.text)?.[1] !== undefined;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function holderOf(name: ts.Node): ts.Expression | undefined {
+  const { parent } = name;
+  const { argumentExpression } = parent as Partial<ts.ElementAccessExpression>;
+  if (ts.isPropertyAccessExpression(parent) ? parent.name === name : argumentExpression === name)
+    return unwrapped((parent as ts.PropertyAccessExpression).expression);
+  if (parent.kind === ts.SyntaxKind.QualifiedName) {
+    const { left, right } = parent as ts.QualifiedName;
+    return right === name ? (left as ts.Identifier) : undefined;
+  }
+  if (parent.kind !== ts.SyntaxKind.BindingElement) return undefined;
+  const { propertyName, name: bound } = parent as ts.BindingElement;
+  const declaration = parent.parent.parent as ts.VariableDeclaration;
+  if ((propertyName ?? bound) !== name || !declaration.initializer) return undefined;
+  if (declaration.kind !== ts.SyntaxKind.VariableDeclaration) return undefined;
+  return unwrapped(declaration.initializer);
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function namespaceOf(name: ts.Node): ts.Identifier | ts.StringLiteral | undefined {
+  let holder: ts.Expression | undefined = holderOf(name);
+  if (holder && ts.isIdentifier(holder)) {
+    const bound = bindingOf(holder);
+    if (!bound) return importsOf(holder.getSourceFile()).has(holder.text) ? holder : undefined;
+    const { name: declared, initializer } = bound.parent as Partial<ts.VariableDeclaration>;
+    holder = declared === bound && initializer ? unwrapped(initializer) : undefined;
+  }
+  if (holder?.kind !== ts.SyntaxKind.AwaitExpression) return undefined;
+  const loaded = unwrapped((holder as ts.AwaitExpression).expression);
+  if (!ts.isCallExpression(loaded)) return undefined;
+  const [specifier] = loaded.arguments;
+  const isImport = loaded.expression.kind === ts.SyntaxKind.ImportKeyword;
+  return isImport && specifier && ts.isStringLiteral(specifier) ? specifier : undefined;
+}
+
+const bindingsOf = bySource((sourceFile) => {
+  const bindings = new Map<string, { name: ts.Identifier; scope: ts.Node }[]>();
+  const statements = sourceFile.statements.filter((s) => !ts.isImportDeclaration(s));
+  for (const name of namesIn(statements.flatMap(nodesIn)).filter(isBinding)) {
+    const named = bindings.get(name.text) ?? [];
+    bindings.set(name.text, [...named, { name, scope: scopeOf(name) }]);
+  }
+  return bindings;
+});
+
+/** @noRailsEquivalent PERMANENT */
+export function bindingOf(name: ts.Identifier): ts.Identifier | undefined {
+  const around = bindingsOf(name.getSourceFile())
+    .get(name.text)
+    ?.filter(({ scope }) => isWithin(name, scope));
+  return around?.sort((a, b) => (isWithin(b.scope, a.scope) ? 1 : -1))[0]?.name;
 }
 
 interface Unit {
@@ -77,16 +139,20 @@ const unitsOf = bySource((sourceFile) => {
     const declared = namesIn(nodes)
       .filter(isBinding)
       .map((name) => ({ text: name.text, scope: scopeOf(name) }));
+    if (ts.isExportAssignment(root)) declared.push({ text: "default", scope: root.parent });
     if (root.kind === ts.SyntaxKind.ReturnStatement) {
       let fn = root.parent;
       while (!isFunction(fn) && !ts.isSourceFile(fn)) fn = fn.parent;
       const named = lastName(fn) === undefined ? fn.parent : fn;
       const text = named && lastName(named);
-      if (text !== undefined) declared.push({ text, scope: scopeOf(named) });
+      if (text !== undefined && !(fn.parent && ts.isClassDeclaration(fn.parent)))
+        declared.push({ text, scope: scopeOf(named) });
     }
     const names = nodes
-      .filter(ts.isIdentifier)
-      .filter((name) => (isMemberName(name) ? isImported(name) : !isBinding(name)));
+      .filter((node) => ts.isIdentifier(node) || ts.isStringLiteral(node))
+      .map((node) => node as ts.Identifier)
+      .filter((name) => (holderOf(name) ? isImported(name) : ts.isIdentifier(name)))
+      .filter((name) => holderOf(name) !== undefined || (!isMemberName(name) && !isBinding(name)));
     units.push({ root, nodes, names, declared });
   };
   for (const statement of sourceFile.statements) {
@@ -103,7 +169,7 @@ function uses(user: Unit, declarer: Unit): boolean {
   return declarer.declared.some(
     ({ text, scope }) =>
       isWithin(user.root, scope) &&
-      user.names.some((name) => name.text === text && !isMemberName(name)),
+      user.names.some((name) => name.text === text && !holderOf(name)),
   );
 }
 
@@ -126,8 +192,8 @@ export function usersOf({ sourceFile, name }: Linked, link: Link): ts.Identifier
   const cached = byTarget.get(key);
   if (cached) return cached;
   const text = `(?<![\\w$])${name.replaceAll("$", "\\$")}(?![\\w$])`;
-  const rename = new RegExp(`${text}\\s+as\\b|\\bdefault\\s+(\\w+\\s+)*${text}`);
-  const isRenamed = link.sources.some((source) => rename.test(source.text));
+  const rename = new RegExp(`${text}\\s+as\\b|\\bdefault\\s[\\s(]*(\\w+\\s+)*${text}`);
+  const isRenamed = name === "default" || link.sources.some((source) => rename.test(source.text));
   const users = link.sources
     .filter((source) => isRenamed || source.text.includes(name))
     .flatMap((source) => unitsOf(source.sourceFile).flatMap(({ names }) => names))
@@ -145,8 +211,28 @@ function unitAt(node: ts.Node): Unit[] {
   return units.filter(({ root }) => isWithin(node, root)).slice(0, 1);
 }
 
+function calledStatic(cls: ts.ClassDeclaration, name: ts.Node): ts.ClassElement | undefined {
+  let used = holderOf(name) ? name.parent : name;
+  while (isWrapped(used.parent)) used = used.parent;
+  const { parent: access } = used;
+  if (!ts.isPropertyAccessExpression(access) || !ts.isCallExpression(access.parent))
+    return undefined;
+  return cls.members.find((member) => {
+    const { modifiers } = member as Partial<ts.MethodDeclaration>;
+    const isStatic = modifiers?.some(({ kind }) => kind === ts.SyntaxKind.StaticKeyword);
+    return isStatic && lastName(member) === access.name.text;
+  });
+}
+
 /** @noRailsEquivalent PERMANENT */
-export function importedNodes(start: ts.Node, link: Link, renamed: Renames): ts.Node[] {
+export function importedNodes(
+  start: ts.Node,
+  link: Link,
+  renamed: Renames,
+  withStatics: boolean,
+): ts.Node[] {
+  const statics = new Set<ts.Node>();
+  const inStatics = new Set<Unit>();
   const linked = new Set(unitAt(start));
   const callers = new Set(linked);
   const follow = (unit: Unit, isUp: boolean): void => {
@@ -156,6 +242,7 @@ export function importedNodes(start: ts.Node, link: Link, renamed: Renames): ts.
   for (const unit of linked) {
     const hasThis = unit.nodes.some(({ kind }) => kind === ts.SyntaxKind.ThisKeyword);
     for (const other of unitsOf(unit.root.getSourceFile())) {
+      if (inStatics.has(unit) && ts.isClassDeclaration(other.root)) continue;
       const isUsed = uses(unit, other);
       const isAround = isWithin(unit.root, other.root) && (isUsed || hasThis);
       const isUp = isAround || uses(other, unit) || (isUsed && !other.nodes.some(isFunction));
@@ -174,11 +261,17 @@ export function importedNodes(start: ts.Node, link: Link, renamed: Renames): ts.
       if (!target) continue;
       if (target.name !== name.text) renamed.push([name.text, target.name]);
       const roots = declarationsOf(target);
-      if (roots.some(ts.isClassDeclaration)) continue;
+      const cls = roots.find(ts.isClassDeclaration);
+      const method = cls && withStatics ? calledStatic(cls, name) : undefined;
+      for (const node of method ? nodesIn(method) : []) statics.add(node);
+      for (const other of unitsOf(target.sourceFile))
+        if (method && isWithin(other.root, method) && inStatics.add(other)) follow(other, false);
+      if (cls) continue;
       for (const other of roots.flatMap(unitAt)) follow(other, false);
     }
   }
-  return [...linked]
-    .filter(({ root }) => root.getSourceFile() !== start.getSourceFile())
-    .flatMap(({ nodes }) => nodes);
+  const nodes = [...linked].flatMap(({ nodes }) => nodes);
+  return [...new Set([...nodes, ...statics])].filter(
+    (node) => node.getSourceFile() !== start.getSourceFile(),
+  );
 }

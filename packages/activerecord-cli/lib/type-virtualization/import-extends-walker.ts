@@ -1,14 +1,22 @@
 import type ts from "typescript-5";
 import * as ast from "./ts-ast.js";
 import {
-  isMemberName,
+  namesIn,
+  nodesIn,
   readSkipListWrites,
   SKIP_LIST,
   staticClass,
   WRITES_SKIP_LIST,
   writtenIn,
 } from "./walker.js";
-import type { Link, Linked } from "./module-links.js";
+import {
+  bindingOf,
+  importsOf,
+  isImported,
+  namespaceOf,
+  type Link,
+  type Linked,
+} from "./module-links.js";
 
 type Ref = readonly [specifier: string, name: string];
 type Parent = readonly [local: string, member?: string];
@@ -85,12 +93,17 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
           exports.set(el.name.text, specifier === null ? local : [specifier, local]);
         }
       } else if (specifier !== null) exports.set(clause.name.text, [specifier, STAR]);
-    } else if (
-      typescript.isExportAssignment(statement) &&
-      statement.isExportEquals !== true &&
-      typescript.isIdentifier(statement.expression)
-    ) {
-      exports.set("default", statement.expression.text);
+    } else if (typescript.isExportAssignment(statement) && statement.isExportEquals !== true) {
+      let value = statement.expression;
+      while (
+        typescript.isParenthesizedExpression(value) ||
+        typescript.isAsExpression(value) ||
+        typescript.isSatisfiesExpression(value) ||
+        typescript.isNonNullExpression(value)
+      ) {
+        value = value.expression;
+      }
+      exports.set("default", typescript.isIdentifier(value) ? value.text : "default");
     } else if (
       typescript.isClassDeclaration(statement) &&
       statement.name !== undefined &&
@@ -133,7 +146,7 @@ function locate(
 function parentsOf(
   files: ReadonlyMap<string, string>,
   modules: ReadonlyMap<string, Module>,
-): (path: string, parent: Parent) => string | undefined {
+): (path: string, parent: Parent, specifier?: string) => string | undefined {
   const exported = (path: string, name: string, seen: Set<string>): string | undefined => {
     const id = `${path}#${name}`;
     const mod = modules.get(path);
@@ -172,8 +185,11 @@ function parentsOf(
     if (ref === undefined) return `${path}#${local}`;
     return referenced(path, ref, ref[1] === "default" || ref[1] === STAR ? local : ref[1], seen);
   };
-  return (path, [local, member]) => {
-    const target = bound(path, local, new Set());
+  return (path, [local, member], specifier) => {
+    const target =
+      specifier === undefined
+        ? bound(path, local, new Set())
+        : referenced(path, [specifier, STAR], undefined, new Set());
     if (member === undefined || target === undefined) return target;
     if (FRAMEWORK_NAMESPACE.test(target))
       return member === "Base" ? target.replace(/#.*$/u, "#Base") : undefined;
@@ -276,13 +292,22 @@ export function collectImportedBaseDescendants(
   });
   const findLinked = (name: ast.Identifier): Linked | undefined => {
     const { fileName } = name.getSourceFile();
-    const path = isMemberName(name) ? name.parent.getText().split(".") : [name.text];
-    const target = parentOf(fileName, path as [string, string?]) ?? "";
+    const from = namespaceOf(name);
+    const specifier = from && ast.isStringLiteral(from) ? from.text : undefined;
+    const path = from ? ([from.text, name.text] as const) : ([name.text] as const);
+    const target = parentOf(fileName, path, specifier) ?? "";
     const hash = target.lastIndexOf("#");
     const source = sources.find((s) => s.fileName === target.slice(0, hash));
     return source && { sourceFile: source.sourceFile, name: target.slice(hash + 1) };
   };
-  const link = Object.assign(findLinked, { sources });
+  const declares = (source: ast.Expression): boolean =>
+    namesIn(nodesIn(source)).some((name) => {
+      const [specifier] = importsOf(name.getSourceFile()).get(name.text) ?? [];
+      return (
+        specifier !== undefined && !/^([.#]|@blazetrails\/)/u.test(specifier) && !bindingOf(name)
+      );
+    });
+  const link = Object.assign(findLinked, { sources, declares });
   const usesSkipList = sources.some(({ text }) => text.includes(SKIP_LIST));
   const writers = usesSkipList ? sources.filter(({ text }) => WRITES_SKIP_LIST.test(text)) : [];
   ast.withTypeScript(typescript, () => {
@@ -294,7 +319,14 @@ export function collectImportedBaseDescendants(
         if (!name || !/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(name)) continue;
         const [first, second] = name.split(".");
         const { fileName } = receiver.getSourceFile();
-        const key = names.get(parentOf(fileName, second ? [first, second] : [first]) ?? "");
+        const root = isThis ? receiver : nodesIn(receiver).find(ast.isIdentifier);
+        const bound = root && ast.isIdentifier(root) ? bindingOf(root) : undefined;
+        const linked = bound && isImported(bound) ? link(bound) : undefined;
+        if (bound && !linked && !ast.isClassDeclaration(bound.parent) && !second) continue;
+        const target = linked
+          ? `${linked.sourceFile.fileName}#${linked.name}`
+          : parentOf(fileName, second ? [first, second] : [first]);
+        const key = names.get(target ?? "");
         if (key === undefined || (key.startsWith(`${p}#`) && isRead(receiver))) continue;
         skipListWrites.set(key, mutated || skipListWrites.get(key) === true);
       }

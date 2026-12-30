@@ -440,6 +440,13 @@ describe("collectBaseDescendants", () => {
       ["an assigning this", `import { empty } from "./f.js";\nempty.call(Post);\nlog(User);`],
       ["a list's own function", `import { list } from "./f.js";\nlist().push("sent_at");`],
       ["a list's own const", `import { kept } from "./f.js";\nkept.x.push("sent_at");`],
+      ["defineProperties", `Object.defineProperties(Post, { x: { value: ["sent_at"] } });`],
+      ["an imported key", `import { K } from "./f.js";\nPost[K] = ["sent_at"];`],
+      ["a namespace's key", `import * as f from "./f.js";\nReflect.set(Post, f.K, []);`],
+      ["a package's attributes", `import { attrs } from "engine";\nObject.assign(Post, attrs);`],
+      ["a loaded model", `const { Post: P } = await import("../app/models/post.js");\nP.x = [];`],
+      ["a static method", `import { Lists } from "./f.js";\nLists.add(Post.x);`],
+      ["one parameter of two", `import { clearSecond } from "./f.js";\nclearSecond(User, Post);`],
       ["a parenthesized type", `(k: Class<(Post)>) => { k.x = []; };`],
       ["an intersection", `(k: Class<Post & Foo>) => { k.x = []; };`],
       ["a constructor type", `(k: new () => Post) => { k.x = []; };`],
@@ -453,8 +460,10 @@ describe("collectBaseDescendants", () => {
       const app = {
         ...models('\n  static x = ["a"];\n', '\n  static x = ["a"];\n'),
         "config/f.ts": x(
-          `import { Post } from "../app/models/post.js";\nimport { User } from "../app/models/user.js";\nexport const MODELS = [Post];\nexport const others = [User];\nexport type K = typeof Post;\nexport function models() { return [Post]; }\nexport function clear(k: any) { k.x = []; }\nexport function empty(this: any) { this.x = []; }\nexport function list() { return Post.x; }\nexport const kept = { x: Post.x };\nexport function add(l: any) { l.push("sent_at"); }\nexport default function byDefault(l: any) { l.push("sent_at"); }\nexport function second(a: any, l: any) { a.join(); l.push("sent_at"); }\nexport function through(l: any) { add(l); }\nexport interface A { x: string[] }\nexport const attrs = { x: ["sent_at"] };\nexport function get() { return { x: ["sent_at"] }; }\n`,
+          `import { Post } from "../app/models/post.js";\nimport { User } from "../app/models/user.js";\nexport const MODELS = [Post];\nexport const others = [User];\nexport type K = typeof Post;\nexport function models() { return [Post]; }\nexport function clear(k: any) { k.x = []; }\nexport function empty(this: any) { this.x = []; }\nexport function list() { return Post.x; }\nexport const kept = { x: Post.x };\nexport function add(l: any) { l.push("sent_at"); }\nexport default function byDefault(l: any) { l.push("sent_at"); }\nexport function second(a: any, l: any) { a.join(); l.push("sent_at"); }\nexport function through(l: any) { add(l); }\nexport interface A { x: string[] }\nexport const K = "x";\nexport class Lists { static add(l: any) { l.push("a"); } }\nexport function clearSecond(a: any, k: any) { k.x = []; log(a); }\nexport const attrs = { x: ["sent_at"] };\nexport function get() { return { x: ["sent_at"] }; }\n`,
         ),
+        "node_modules/engine/package.json": '{ "types": "index.d.ts" }',
+        "node_modules/engine/index.d.ts": x("export declare const attrs: { x: string[] };\n"),
         "config/time.ts": both + x(write) + "\n",
       };
       expect(readers(app, "post", SENT_AT)).toEqual(either);
@@ -468,11 +477,14 @@ describe("collectBaseDescendants", () => {
       ["a copy", `Object.assign([], Post.x);\n[].push.apply([], [...Post.x]);`],
       ["another key", `Reflect.set(Post, "tableName", "posts");\nconst K = "y";\nPost[K] = [];`],
       ["an instance", `(k: Post & Foo) => { k.x = []; };`],
+      ["a static method that reads", `import { Lists } from "./f.js";\nLists.read(Post.x);`],
+      ["a shadowing parameter", `function f(Post: any) { Post.x = []; }`],
+      ["a shadowing const", `{ const Post: any = {}; Post.x = []; }`],
     ])("%s changes no column", (_, write) => {
       const app = {
         ...models('\n  static x = ["a"];\n'),
         "config/f.ts": x(
-          `export function read(l: any) { return l.join(); }\nexport function copy(l: any, out: any) { for (const n of l) out.push(n); }\nexport const attrs = { recordTimestamps: false };\nexport const other = { x: ["sent_at"] };\n`,
+          `export function read(l: any) { return l.join(); }\nexport class Lists { static read(l: any) { return l.join(); } static add(l: any) { l.push("a"); } }\nexport function copy(l: any, out: any) { for (const n of l) out.push(n); }\nexport const attrs = { recordTimestamps: false };\nexport const other = { x: ["sent_at"] };\n`,
         ),
         "config/time.ts": both + x(write) + "\n",
       };
@@ -484,16 +496,31 @@ describe("collectBaseDescendants", () => {
       ["renames and changes", `const l = LIST;\nl.length = 0;`, `${TWZ} | ${TIME}`],
       ["passes on and changes", `((l) => l.push("sent_at"))(LIST);`, `${TWZ} | ${TIME}`],
       ["changes through a namespace", `ls.$LIST.push("sent_at");`, `${TWZ} | ${TIME}`],
+      ["takes from a namespace", `const { $LIST: l } = ls;\nl.push("a");`, `${TWZ} | ${TIME}`],
+      ["reaches by key", `ls["$LIST"].push("a");`, `${TWZ} | ${TIME}`],
+      ["reaches through a barrel", `lists.$LIST.push("a");`, `${TWZ} | ${TIME}`],
+      ["loads", `const { $LIST } = await import(FROM);\n$LIST.push("a");`, `${TWZ} | ${TIME}`],
+      ["loads whole", `const l = await import(FROM);\nl.$LIST.push("a");`, `${TWZ} | ${TIME}`],
+      ["takes by default", `D.push("a");`, `${TWZ} | ${TIME}`],
+      ["shadows", `function f(LIST: string[]) { LIST.push("a"); }`, TWZ],
+      ["shadows in a block", `{ const LIST: string[] = []; LIST.push("a"); }`, TWZ],
       ["hands to a third that changes it", `export const held = { LIST };`, `${TWZ} | ${TIME}`],
       ["reads", `for (const n of LIST) log(n, LIST.length);`, TWZ],
     ])("a const list another file %s", (_, use, expected) => {
-      const lists = `export const $LIST = ["a"];\nexport default $LIST;\n`;
-      const other = { "config/a.ts": `import { held as h } from "./time.js";\nh.LIST.pop();\n` };
+      const lists = `export const $LIST = ["a"];\nexport default ($LIST) as string[];\n`;
       const using = (from: string) =>
-        `import { $LIST as LIST } from "${from}";\nimport * as ls from "${from}";\n${use}\n`;
+        `import D, { $LIST as LIST } from "${from}";\nimport * as ls from "${from}";\nimport { lists } from "./barrel.js";\n${use.replace("FROM", `"${from}"`)}\n`;
+      const other = (from: string) => ({
+        "config/a.ts": `import { held as h } from "./time.js";\nh.LIST.pop();\n`,
+        "config/barrel.ts": `export * as lists from "${from}";\n`,
+      });
       const own = models("\n  static x = $LIST;\n");
       own["app/models/post.ts"] += lists;
-      const app = { ...own, ...other, "config/time.ts": using("../app/models/post.js") };
+      const app = {
+        ...own,
+        ...other("../app/models/post.js"),
+        "config/time.ts": using("../app/models/post.js"),
+      };
       expect(readers(app, "post", SENT_AT)).toEqual([expected, expected]);
 
       const shared = models("\n  static x = $LIST;\n", "\n  static x = [...$LIST];\n");
@@ -501,7 +528,7 @@ describe("collectBaseDescendants", () => {
         shared[`app/models/${file}.ts`] += `import { $LIST } from "../../config/lists.js";\n`;
       const imported = {
         ...shared,
-        ...other,
+        ...other("./lists.js"),
         "config/lists.ts": lists,
         "config/time.ts": using("./lists.js"),
       };
@@ -523,7 +550,7 @@ describe("collectBaseDescendants", () => {
       ["defineModule", "base", "defineModule({\n  [included](base) {\n", "},\n});"],
       ["Concern", "this", "{};\nextend(Accessable, Concern).included(null, function () {\n", "});"],
     ])("types what a concern's included hook declares with %s", (_, base, open, close) => {
-      const params = `user: User, at: Local, by: By[], m: users.User, d: D, o: Opt, cb: (User: User) => void, i: import("pkg").User.Id, g: <User>(a: User) => User, n = 1, ...rest: Local[]`;
+      const params = `user: User, at: Local, by: By[], m: users.User, d: D, o: Opt, cb: (User: User) => void, i: unknown, g: <User>(a: User) => User, n = 1, ...rest: Local[]`;
       const app = {
         ...models("\n  static {\n    include(this, Accessable);\n  }\n"),
         "app/models/post/ordered.ts": `export const Ordered = defineModule({\n  [included](base: typeof Base): void {\n    base.scope("ordered", function () { return this; });\n  },\n});\n`,
