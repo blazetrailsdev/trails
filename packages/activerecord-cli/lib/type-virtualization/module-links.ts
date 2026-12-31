@@ -454,8 +454,9 @@ const defaultNames = bySource((sourceFile) => {
     const { name, members } = node as Partial<ts.ClassDeclaration>;
     if (name || !(members || isFunction(node))) continue;
     const { pos } = node;
-    const named = { kind: ts.SyntaxKind.Identifier, text: "default", parent: node, pos, end: pos };
-    names.set(node, { ...named, getSourceFile: () => sourceFile } as unknown as ts.Identifier);
+    const at = { pos, end: pos, getSourceFile: () => sourceFile };
+    const named = { kind: ts.SyntaxKind.Identifier, text: "default", parent: node, ...at };
+    names.set(node, named as Partial<ts.Identifier> as ts.Identifier);
   }
   return names;
 });
@@ -492,7 +493,7 @@ function declaredAs(target: Linked): ts.Identifier | undefined {
 export function memberOf(access: ts.Node): ts.Identifier | undefined {
   const { name, argumentExpression: key } = access as ts.PropertyAccessExpression &
     ts.ElementAccessExpression;
-  return (name ?? (ts.isStringLiteral(key) ? key : undefined)) as ts.Identifier | undefined;
+  return name ?? (ts.isStringLiteral(key) ? key : undefined);
 }
 
 const neighborsOf = bySource((sourceFile) => {

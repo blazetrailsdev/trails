@@ -544,7 +544,7 @@ function flowOver(
       if (self.kind === ts.SyntaxKind.SuperKeyword) return true;
       const name = accessName(callee) ?? "";
       const isKnown = selves.length > 2 || selves.some((s) => s.method === method);
-      const known = isKnown ? selves : [...selves, { name, method: method as ts.Node }];
+      const known = isKnown ? selves : [...selves, { name, method }];
       const cls = classOf(self);
       if (self.kind === ts.SyntaxKind.ThisKeyword) selves = known;
       if (!cls || !ts.isClassDeclaration(cls)) return true;
