@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import net, { type AddressInfo } from "node:net";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppGenerator } from "@blazetrails/trailties/generators";
@@ -32,34 +33,6 @@ describe("SolidQueue::InstallGeneratorTest", () => {
     ).invokeAll();
     app = path.join(root, "my-app");
     await InstallGenerator.start([], { destinationRoot: app });
-  }, 60_000);
-
-  afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
-
-  it("copies the install templates", () => {
-    for (const file of [
-      "config/queue.yml",
-      "config/recurring.yml",
-      "db/queue_schema.ts",
-      "lib/tasks/clear-solid-queue-finished-jobs.ts",
-      "bin/jobs",
-    ]) {
-      expect(fs.existsSync(path.join(app, file))).toBe(true);
-    }
-    expect(fs.statSync(path.join(app, "bin/jobs")).mode & 0o111).not.toBe(0);
-    const binJobs = fs.readFileSync(path.join(app, "bin/jobs"), "utf8");
-    expect(binJobs).toContain("await Cli.start(rbArgv());");
-    expect(binJobs).not.toContain("app/jobs");
-  });
-
-  it("configures the adapter and database in production", () => {
-    const production = fs.readFileSync(path.join(app, "config/environments/production.ts"), "utf8");
-    expect(production).toContain('  this.config.activeJob.queueAdapter = "solid_queue";\n');
-    expect(production).toContain("this.config.solidQueue.connectsTo = {");
-    expect(production).not.toContain("resque");
-  });
-
-  it("bin/jobs loads job classes after the boot and forwards its arguments", async () => {
     fs.mkdirSync(path.join(app, "node_modules/@blazetrails"), { recursive: true });
     fs.symlinkSync(packageDir, path.join(app, "node_modules/@blazetrails/solid-queue"));
     fs.writeFileSync(
@@ -90,6 +63,36 @@ export class LimitedJob extends Base {
 await import("./db/queue_schema.ts");
 `,
     );
+    const schema = run(app, ["load-schema.ts"]);
+    expect(await schema.exited).toBe(0);
+  }, 60_000);
+
+  afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  it("copies the install templates", () => {
+    for (const file of [
+      "config/queue.yml",
+      "config/recurring.yml",
+      "db/queue_schema.ts",
+      "lib/tasks/clear-solid-queue-finished-jobs.ts",
+      "bin/jobs",
+    ]) {
+      expect(fs.existsSync(path.join(app, file))).toBe(true);
+    }
+    expect(fs.statSync(path.join(app, "bin/jobs")).mode & 0o111).not.toBe(0);
+    const binJobs = fs.readFileSync(path.join(app, "bin/jobs"), "utf8");
+    expect(binJobs).toContain("await Cli.start(rbArgv());");
+    expect(binJobs).not.toContain("app/jobs");
+  });
+
+  it("configures the adapter and database in production", () => {
+    const production = fs.readFileSync(path.join(app, "config/environments/production.ts"), "utf8");
+    expect(production).toContain('  this.config.activeJob.queueAdapter = "solid_queue";\n');
+    expect(production).toContain("this.config.solidQueue.connectsTo = {");
+    expect(production).not.toContain("resque");
+  });
+
+  it("bin/jobs loads job classes after the boot and forwards its arguments", async () => {
     fs.writeFileSync(
       path.join(app, "queues.ts"),
       `import "./config/environment.ts";
@@ -107,9 +110,6 @@ process.exit(0);
     - queues: forwarded
 `,
     );
-    const schema = run(app, ["load-schema.ts"]);
-    expect(await schema.exited).toBe(0);
-
     fs.writeFileSync(
       path.join(app, "recurring.ts"),
       `import "./config/environment.ts";
@@ -153,5 +153,38 @@ process.exit(0);
     expect(jobs.output()).not.toContain("limitsConcurrency is not a function");
     expect(exitCode, jobs.output()).toBeNull();
     expect(queues, failedProbe).toBe("forwarded");
+  }, 60_000);
+
+  it("bin/jobs exits once its supervisor has shut down with a connection open", async () => {
+    const server = net.createServer().listen(0, "127.0.0.1");
+    await new Promise((resolve) => server.once("listening", resolve));
+    const connected = new Promise<net.Socket>((resolve) => server.once("connection", resolve));
+    const environment = path.join(app, "config/environment.ts");
+    const source = fs.readFileSync(environment, "utf8");
+    fs.appendFileSync(
+      environment,
+      `const { connect } = await import("node:net");
+connect(${(server.address() as AddressInfo).port}, "127.0.0.1");
+const { SolidQueue } = await import("@blazetrails/solid-queue");
+SolidQueue.onStart(() => console.log("supervisor started"));
+`,
+    );
+    const jobs = run(app, ["bin/jobs", "--mode", "async", "--skip-recurring"]);
+    try {
+      await expect.poll(jobs.output, { timeout: 30_000 }).toContain("supervisor started");
+      const socket = await connected;
+      expect(socket.destroyed).toBe(false);
+      jobs.child.kill("SIGTERM");
+      const status = await Promise.race([
+        jobs.exited,
+        new Promise((resolve) => setTimeout(resolve, 15_000, "still running")),
+      ]);
+      expect(status, jobs.output()).toBe(0);
+    } finally {
+      jobs.child.kill("SIGKILL");
+      await jobs.exited;
+      server.close();
+      fs.writeFileSync(environment, source);
+    }
   }, 60_000);
 });
