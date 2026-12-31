@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
+import { StatsdSubscriber } from "../../lib/instrumentation/statsd-subscriber.js";
+import { Statsd } from "../support/statsd.js";
 
 const { Memory } = Flipper.Adapters;
 
@@ -34,6 +36,23 @@ describe("Flipper::Configuration", () => {
       expect(subject.default()).not.toBe(instance);
       subject.default(() => instance);
       expect(subject.default()).toBe(instance);
+    });
+  });
+
+  describe("#statsd", () => {
+    const statsd = new Statsd();
+
+    afterEach(() => {
+      StatsdSubscriber.client = null;
+    });
+
+    it("returns nil by default", () => {
+      expect(subject.statsd).toBeNull();
+    });
+
+    it("can be set", async () => {
+      await subject.setStatsd(statsd);
+      expect(subject.statsd).toBe(statsd);
     });
   });
 });

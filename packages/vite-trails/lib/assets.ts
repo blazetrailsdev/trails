@@ -7,6 +7,7 @@ import { ViteAssets } from "@blazetrails/vite-assets";
 import { ViteTrails } from "./vite-trails.js";
 
 const ASSETS_DIR = "app/assets";
+const SCRIPT = /\.[cm]?[jt]sx?$/;
 
 let digestedPaths: ReadonlyMap<string, string> = new Map();
 
@@ -25,7 +26,10 @@ export class Assets {
       const source = Utils.cleanPathInfo(Utils.unescapePath(request.pathInfo));
       const config = ViteAssets.config();
       if (File.isFile(config.root.join(`${ASSETS_DIR}${source}`).toString())) {
-        const location = await ViteAssets.instance().manifest().pathFor(`/${ASSETS_DIR}${source}`);
+        const { scripts, stylesheets } = await ViteAssets.instance()
+          .manifest()
+          .resolveEntries([`/${ASSETS_DIR}${source}`]);
+        const location = (!SCRIPT.test(source) && stylesheets[0]) || scripts[0];
         return [302, { location, "cache-control": "no-store" }, []];
       }
     }
@@ -36,13 +40,13 @@ export class Assets {
     const config = ViteAssets.config();
     const assetsDir = `${config.root.join(ASSETS_DIR).toString()}/`;
     const paths = new Map<string, string>();
-    for (const [name, { file }] of Object.entries(
+    for (const [name, { file, css }] of Object.entries(
       await ViteAssets.instance().manifest().refresh(),
     )) {
       const path = File.expandPath(name, config.viteRootDir().toString());
       if (!path.startsWith(assetsDir)) continue;
       const logicalPath = path.slice(assetsDir.length).replace(/^[^/]+\//, "");
-      paths.set(logicalPath, file);
+      paths.set(logicalPath, (!SCRIPT.test(name) && css?.[0]) || file);
     }
     digestedPaths = paths;
   }

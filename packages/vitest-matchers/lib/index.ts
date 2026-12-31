@@ -7,13 +7,13 @@ import type { ExpectStatic } from "vitest";
 
 type MatcherState = ReturnType<ExpectStatic["getState"]>;
 
-export interface RubyMatchers<R = unknown> {
+export interface RubyMatchers<R = unknown, T = unknown> {
   toEqualRuby(exp: unknown): R;
   toBeRubyTruthy(): R;
   toBeRubyFalsy(): R;
   toBeNil(): R;
   toBeWithinDelta(exp: number, delta?: number): R;
-  toBeEmpty(): R;
+  toBeEmpty(): MaybeAsync<T, R>;
   toBeExactInstanceOf(cls: unknown): R;
   toBeTypeOfAnd(type: "number", predicate: "nonzero"): R;
   toBeTypeOfAnd(type: "string", predicate: "nonempty"): R;
@@ -48,11 +48,19 @@ const COMPARISON_METHODS = {
   ">=": "greaterThanOrEqual",
 } as const;
 
+type MaybeAsync<T, R> = 0 extends 1 & T
+  ? R
+  : T extends { isEmpty(): infer E }
+    ? Promise<boolean> extends E
+      ? Promise<R>
+      : R
+    : R;
+
 type ProbeBlock = (probe: (...args: unknown[]) => unknown) => unknown;
 
 declare module "vitest" {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, unused-imports/no-unused-vars
-  interface Matchers<R, T> extends RubyMatchers<R> {}
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface Matchers<R, T> extends RubyMatchers<R, T> {}
 }
 
 function result(
@@ -89,13 +97,24 @@ export const matchers = {
     return result(this, delta >= n, act, `to be within ${delta} of ${exp}`);
   },
   toBeEmpty(this: MatcherState, received: object) {
+    if (received instanceof Promise)
+      return result(this, this.isNot, received, "to be empty, but it is a promise: await it first");
     if (!rbObjRespondTo(received, "isEmpty") && !respondsToEmpty(received)) {
       return {
         pass: this.isNot,
         message: () => `expected ${this.utils.printReceived(received)} to respond to #empty?`,
       };
     }
-    return result(this, isEmpty(received), received, "to be empty");
+    const empty: unknown = isEmpty(received);
+    if (empty instanceof Promise) {
+      if (!("assertion" in this))
+        throw new TypeError(
+          "toBeEmpty can't be an asymmetric matcher for an async isEmpty: await expect(x).toBeEmpty()",
+        );
+      holdTestOpen(this, empty);
+      return empty.then((pass: boolean) => result(this, pass, received, "to be empty"));
+    }
+    return result(this, empty as boolean, received, "to be empty");
   },
   toBeExactInstanceOf(this: MatcherState, received: unknown, cls: unknown) {
     const pass = (received != null && received.constructor === cls) || rbObjClass(received) === cls;
@@ -260,6 +279,16 @@ export const matchers = {
     );
   },
 };
+
+function holdTestOpen(state: MatcherState, promise: Promise<unknown>): void {
+  try {
+    state.task?.context.onTestFinished(async () => {
+      await Promise.allSettled([promise]);
+    });
+  } catch {
+    return;
+  }
+}
 
 function argMatches(expected: unknown, actual: unknown): boolean {
   if (expected instanceof RegExp) return typeof actual === "string" && expected.test(actual);

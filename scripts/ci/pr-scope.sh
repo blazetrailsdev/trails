@@ -8,6 +8,7 @@ PROMISE_ALL_RE='^(eslint/|packages/parity/eslint/|eslint\.config\.mjs$|package\.
 
 SATELLITES='activestorage:activestorage:dependencies,peerDependencies,devDependencies
 actioncable:actioncable:dependencies,peerDependencies,devDependencies
+actioncable:flipper:dependencies
 actioncable:rack-attack:dependencies,peerDependencies,devDependencies
 actioncable:redis:dependencies,peerDependencies,devDependencies
 actioncable:redis-client:dependencies,peerDependencies,devDependencies
@@ -161,6 +162,7 @@ if [ "${1:-}" = --self-test ]; then
   expect "packages/tsc-core/lib/a.ts" sat_lanes ""
   expect "packages/pg/lib/a.ts" sat_lanes "actioncable"
   expect "packages/rack-attack/lib/a.ts" sat_lanes "actioncable"
+  expect "packages/flipper/lib/a.ts" sat_lanes "actioncable"
   expect $'packages/actioncable/lib/a.ts\npackages/rack-attack/lib/a.ts' sat_lanes "actioncable compat"
   expect "packages/image-processing/lib/a.ts" sat_lanes "activestorage"
   expect "packages/browser-runtime/lib/a.ts" sat_lanes "compat"

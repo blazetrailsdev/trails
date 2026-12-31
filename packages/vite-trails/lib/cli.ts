@@ -85,28 +85,28 @@ async function setupContentSecurityPolicy(this: InstallHost, cspFile: Pathname):
   await this.injectLineAfter(
     cspFile,
     "scriptSrc",
-    `    // You may need to enable this in production as well depending on your setup.
+    `// You may need to enable this in production as well depending on your setup.
 //    ...(Trails.env.isTest() && { scriptSrc: ["'self'", "blob:"] }),
 `,
   );
   await this.injectLineAfter(
     cspFile,
     "connectSrc",
-    `    // Allow @vite/client to hot reload changes in development
+    `// Allow @vite/client to hot reload changes in development
 //    ...(Trails.env.isDevelopment() && { connectSrc: ["'self'", \`ws://\${ViteAssets.config().hostWithPort}\`] }),
 `,
   );
   await this.injectLineAfter(
     cspFile,
     "scriptSrc",
-    `    // Allow @vite/client to hot reload javascript changes in development
+    `// Allow @vite/client to hot reload javascript changes in development
 //    ...(Trails.env.isDevelopment() && { scriptSrc: ["'self'", "'unsafe-eval'", \`http://\${ViteAssets.config().hostWithPort}\`] }),
 `,
   );
   await this.injectLineAfter(
     cspFile,
     "styleSrc",
-    `    // Allow @vite/client to hot reload style changes in development
+    `// Allow @vite/client to hot reload style changes in development
 //    ...(Trails.env.isDevelopment() && { styleSrc: ["'self'", "'unsafe-inline'"] }),
 `,
   );

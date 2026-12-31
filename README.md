@@ -179,8 +179,7 @@ table.
 // app/models/post.ts (generated)
 import { ApplicationRecord } from "./application-record.ts";
 
-export class Post extends ApplicationRecord {
-}
+export class Post extends ApplicationRecord {}
 ```
 
 ```ts
@@ -321,7 +320,10 @@ export class PostsController extends ApplicationController {
   // PATCH/PUT /posts/1
   async update(): Promise<void> {
     if (await this.post.update(this._postParams())) {
-      await this.redirectTo(this.post, { notice: "Post was successfully updated.", status: ":see_other" });
+      await this.redirectTo(this.post, {
+        notice: "Post was successfully updated.",
+        status: ":see_other",
+      });
     } else {
       await this.render("edit", { status: ":unprocessable_entity" });
     }
@@ -330,7 +332,10 @@ export class PostsController extends ApplicationController {
   // DELETE /posts/1
   async destroy(): Promise<void> {
     await this.post.destroyBang();
-    await this.redirectTo(this.postsPath(), { notice: "Post was successfully destroyed.", status: ":see_other" });
+    await this.redirectTo(this.postsPath(), {
+      notice: "Post was successfully destroyed.",
+      status: ":see_other",
+    });
   }
 
   // Use callbacks to share common setup or constraints between actions.

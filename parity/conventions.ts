@@ -671,6 +671,14 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   },
   {
     reason:
+      'PERMANENT: docs/porting/out-of-scope.md, "Trails installs published versions only ' +
+      '(`--edge`, `--main`, `--master`)": no generated app points at a branch of the repository.',
+    names: ["edge_branch", "github"],
+    rubyFiles: ["generators/app_base.rb"],
+    packages: ["trailties"],
+  },
+  {
+    reason:
       "PERMANENT: `ParserExtractor` ports its `if defined?(Prism)` arm " +
       "(source_annotation_extractor.rb:25-33) over the TypeScript scanner; " +
       "`Parser < Ripper` with `comments` / `on_comment` (:35-47) is the " +

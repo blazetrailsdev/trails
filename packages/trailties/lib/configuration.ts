@@ -143,7 +143,9 @@ export class Generators {
         (file) => File.isExist(file) && /\.[cm]?[jt]s$/.test(file),
       );
       if (parsableFiles.length !== 0) {
-        await rbFSystem("bin/eslint", "--fix", "--quiet", ...parsableFiles, { exception: true });
+        await rbFSystem("bin/eslint", "--fix", "--fail-level=E", "--quiet", ...parsableFiles, {
+          exception: true,
+        });
       }
     });
   }

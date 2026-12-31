@@ -138,7 +138,8 @@ dependencies, not ports.
   `app/assets` that no entrypoint names (`lib/assets.ts`): `stylesheetLinkTag`,
   `imageTag` and the other asset helpers resolve it through Vite's manifest or
   the dev server, and `config/trails-vite.json` lists the directories. An app
-  made with `--skip-javascript` has no Vite and so none of this.
+  made with `--skip-javascript` depends on both packages too, for its
+  stylesheets; one made with `--skip-asset-pipeline` as well has neither.
 - dry-cli is not ported. `bin/vite` (`ViteRuby::CLI`) is built on
   `@blazetrails/thor`, with the gem's command class names and `call`
   bodies unchanged and one receipt on the base class and option DSL.
@@ -265,3 +266,21 @@ those three alone.
 - `DataSource.set("zoneinfo")` raises `NotImplementedError`.
 - A `tc_data_source.rb` test that needs a `ZoneinfoDataSource` is parked as
   `it.skip` under a `PERMANENT-SKIP:` line citing this section.
+
+## Trails installs published versions only (`--edge`, `--main`, `--master`)
+
+`rails new --edge`, `--main` and `--master` write a Gemfile that points at a
+branch of the Rails repository
+(`vendor/rails/v8.1.4.1/railties/lib/rails/generators/app_base.rb:470-481`).
+Bundler finds each gem inside that repository and loads its source. A
+`@blazetrails/*` package cannot be installed that way: the repository commits no
+`dist`, its packages depend on each other through `workspace:*`, and npm has no
+specifier for a directory of a repository. trails does not publish packages from
+`main` either. So `trails new` and `trails plugin new` refuse the three flags before they write a
+file, and the error names `--dev`, which runs a local checkout.
+
+- `edge_branch`, `GemfileEntry.github` and the "Bundle edge Rails instead"
+  comment have no port. `rails_prerelease?` reads `--dev` alone.
+- The four tests of the flags in `app_generator_test.rb` are parked as
+  `it.skip` under a `PERMANENT-SKIP:` line citing this section.
+- Ruled by the operator on 2026-12-30 (RFC 0468).

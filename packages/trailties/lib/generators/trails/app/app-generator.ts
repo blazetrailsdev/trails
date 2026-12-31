@@ -195,6 +195,8 @@ export class AppBuilder {
   /** @internal */
   declare private readonly usingNode: () => boolean;
   /** @internal */
+  declare private readonly usingViteAssets: () => boolean;
+  /** @internal */
   declare private readonly dependsOnSystemTest: () => boolean;
   /** @internal */
   declare private readonly appName: () => string;
@@ -295,7 +297,10 @@ export class AppBuilder {
     }
   }
 
-  /** @inventedArm if — PERMANENT */
+  /**
+   * @inventedArm if — PERMANENT
+   * @inventedArm if — PERMANENT
+   */
   async bin(): Promise<void> {
     const isInProcess = this.options.devServer === "in-process";
     const excludePattern = rbRegSUnion(
@@ -305,6 +310,7 @@ export class AppBuilder {
         this.skipBrakeman() ? /brakeman/ : null,
         this.skipBundlerAudit() ? /bundler-audit/ : null,
         isInProcess ? /\/bin\/dev\.tt$/ : null,
+        !this.usingViteAssets() ? /\/bin\/vite\.tt$/ : null,
       ].filter((p) => p != null),
     );
     await this.directory(
@@ -337,6 +343,7 @@ export class AppBuilder {
       if (!(this.options.update || this.skipActionCable())) await this.template("cable.ts");
       await this.template("ci.ts");
       await this.template("puma.ts");
+      if (!this.options.update && this.usingViteAssets()) await this.template("vite.json");
       if (!(this.options.update || this.skipActiveStorage())) await this.template("storage.ts");
 
       await this.directory("environments");

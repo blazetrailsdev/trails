@@ -6,7 +6,10 @@ import type { ApplicationController } from "../application-controller.ts";
 
 /** Rails' `class_methods do ... end` block. */
 export const ClassMethods = {
-  allowUnauthenticatedAccess(this: typeof ApplicationController, options: Record<string, unknown> = {}): void {
+  allowUnauthenticatedAccess(
+    this: typeof ApplicationController,
+    options: Record<string, unknown> = {},
+  ): void {
     this.skipBeforeAction(":requireAuthentication", options);
   },
 };

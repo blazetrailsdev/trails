@@ -23,9 +23,11 @@ jobs:
 
       - name: Lint code for consistent style
         run: bin/eslint --format stylish
-
 <% } -%>
 <% if (!this.options.skipTest) { -%>
+<% if (!this.skipEslint()) { -%>
+
+<% } -%>
   test:
     runs-on: ubuntu-latest
 

@@ -107,8 +107,13 @@ export class AuthenticationGenerator extends Base {
         entries.map((entry) => entry.replace("type ", "")),
       );
       const missing = names.filter((name) => !present.includes(name.replace("type ", "")));
-      if (missing.length > 0)
-        await this.prependFile(file, `import { ${missing.join(", ")} } from "${path}";\n`);
+      if (missing.length > 0) {
+        const line = `import { ${missing.join(", ")} } from "${path}";\n`;
+        await this.prependFile(
+          file,
+          line.length > 101 ? `import {\n  ${missing.join(",\n  ")},\n} from "${path}";\n` : line,
+        );
+      }
     }
   }
 
@@ -153,4 +158,4 @@ const IMPORTS: [names: string[], path: string][] = [
 ];
 const INCLUDED_SURFACE = `export interface ApplicationController extends Included<typeof Authentication> {}\n\n`;
 const INCLUDE_AUTHENTICATION = `  static {\n    include(this, Authentication);\n  }\n`;
-const ALLOW_UNAUTHENTICATED_ACCESS = `\n  declare static allowUnauthenticatedAccess: Extended<typeof AuthenticationMethods>["allowUnauthenticatedAccess"];\n`;
+const ALLOW_UNAUTHENTICATED_ACCESS = `\n  declare static allowUnauthenticatedAccess: Extended<\n    typeof AuthenticationMethods\n  >["allowUnauthenticatedAccess"];\n`;

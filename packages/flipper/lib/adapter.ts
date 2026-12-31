@@ -24,18 +24,6 @@ export type GatesHash = Record<string, unknown>;
 export type FeaturesHash = Record<string, GatesHash> | Map<string, GatesHash>;
 export type AdapterSource = Adapter | { readonly adapter: Adapter };
 
-interface WithSync {
-  Adapters: {
-    Sync: {
-      Synchronizer: new (
-        local: Adapter,
-        remote: Adapter,
-        options: { raise: boolean; keepNewer: boolean },
-      ) => { call(): Promise<unknown> };
-    };
-  };
-}
-
 const ClassMethods = {
   defaultConfig(): GatesHash {
     return {
@@ -107,7 +95,7 @@ export class Adapter {
   }
 
   async import(source: AdapterSource): Promise<boolean> {
-    const { Synchronizer } = (TopLevel.Flipper as typeof TopLevel.Flipper & WithSync).Adapters.Sync;
+    const { Synchronizer } = TopLevel.Flipper!.Adapters.Sync;
     await new Synchronizer(
       this,
       (this.constructor as typeof this.constructor & AdapterClassMethods).from(source),

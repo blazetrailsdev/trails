@@ -92,6 +92,16 @@ describe("vendor:recite", () => {
     expect(reciteText(notCitations, { rails: "v8.1.4.1" })).toBe(notCitations);
   });
 
+  it("leaves flipper's cache keys alone, and no other quoted path", () => {
+    const keys = 'read("flipper/v1/features"); read(`flipper/v1/feature/${feature.key}`);';
+    expect(reciteText(keys, { flipper: "v1.5.1" })).toBe(keys);
+    const site = (rails: string, flipper: string) =>
+      `\`rails/${rails}/activerecord/lib\` "rails/${rails}/activerecord/Rakefile" "flipper/${flipper}/exe/flipper"`;
+    expect(reciteText(site("v8.0.5.2", "v1.4.0"), { rails: "v8.1.4.1", flipper: "v1.5.1" })).toBe(
+      site("v8.1.4.1", "v1.5.1"),
+    );
+  });
+
   it("rewrites unversioned and stale citations and leaves versioned ones alone", async () => {
     const root = await fixtureTree();
     try {

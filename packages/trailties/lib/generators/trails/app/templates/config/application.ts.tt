@@ -12,12 +12,18 @@ import { Trails } from "@blazetrails/trailties";
 // you've limited to :test, :development, or :production.
 await Bundler.require(...Trails.groups());
 
+<% if (this.appConstBase().length > 28) { -%>
+// prettier-ignore
+<% } -%>
 export const <%= this.appConstBase() %> = constDefined(TopLevel, "<%= this.appConstBase() %>")
   ? (constGet(TopLevel, "<%= this.appConstBase() %>") as object)
   : constSet(TopLevel, "<%= this.appConstBase() %>", {});
 
 export class Application extends Trails.Application {
   static {
+<% if (this.appConstBase().length > 64) { -%>
+    // prettier-ignore
+<% } -%>
     constSet(<%= this.appConstBase() %>, "Application", this);
     Trails.Application.register(this, import.meta.dirname);
 

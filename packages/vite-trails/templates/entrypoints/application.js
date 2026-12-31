@@ -3,7 +3,7 @@
 //
 //    <%= await viteClientTag() %>
 //    <%= await viteJavascriptTag('application') %>
-console.log('Vite ⚡️ Trails')
+console.log("Vite ⚡️ Trails");
 
 // If using a TypeScript entrypoint file:
 //     <%= await viteTypescriptTag('application') %>
@@ -11,7 +11,7 @@ console.log('Vite ⚡️ Trails')
 // If you want to use .jsx or .tsx, add the extension:
 //     <%= await viteJavascriptTag('application.jsx') %>
 
-console.log('Visit the guide for more information: ', 'https://vite-ruby.netlify.app/guide/rails')
+console.log("Visit the guide for more information: ", "https://vite-ruby.netlify.app/guide/rails");
 
 // Example: Load Trails libraries in Vite.
 //

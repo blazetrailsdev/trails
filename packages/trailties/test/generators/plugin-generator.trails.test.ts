@@ -83,8 +83,8 @@ describe("PluginGeneratorTest", () => {
     expect(names).toContain("@blazetrails/vite-plugin-trails");
   });
 
-  it("edge option depends on the gemspec packages through github", async () => {
-    const generator = t.generator([destinationRoot], { edge: true }) as PluginGenerator;
+  it("dev option depends on the gemspec packages through the checkout", async () => {
+    const generator = t.generator([destinationRoot], { dev: true }) as PluginGenerator;
     const installCommands: string[] = [];
     generator.installCommand = async (command: string) => {
       installCommands.push(command);
@@ -104,6 +104,6 @@ describe("PluginGeneratorTest", () => {
     const specs = Object.entries(dependencies)
       .filter(([name]) => name.startsWith("@blazetrails/"))
       .map(([, spec]) => spec);
-    for (const spec of specs) expect(spec).toMatch(/blazetrailsdev\/trails/);
+    for (const spec of specs) expect(spec).toMatch(/^file:/);
   }, 120_000);
 });

@@ -330,6 +330,13 @@ export class InstallGenerator extends Base {
 
   /** @noRailsEquivalent PERMANENT */
   async excludePagesFromServer(): Promise<void> {
+    const eslintConfig = this.filePath("eslint.config.mjs");
+    const ignores = `    ignores: ["${this.jsDestinationPath()}/**"],\n`;
+    if (File.isExist(eslintConfig) && !(await File.readAsync(eslintConfig)).includes(ignores)) {
+      await this.insertIntoFile(eslintConfig, ignores, {
+        after: /^ {4}files: \["\*\*\/\*\.ts"\],\n/m,
+      });
+    }
     const path = this.filePath("tsconfig.json");
     const source = await File.readAsync(path);
     if (source.includes(`"${this.jsDestinationPath()}"`)) return;

@@ -13,7 +13,14 @@ const vite = new URL("../node_modules/.bin/vite", import.meta.url).pathname;
 const template = new URL("../templates/config/trails-vite.json", import.meta.url).pathname;
 
 const FILES = {
-  "vite.config.mjs": `import RubyPlugin from "vite-plugin-ruby";\nexport default { plugins: [RubyPlugin()] };\n`,
+  "vite.config.mjs": `import { fileURLToPath } from "node:url";
+import RubyPlugin from "vite-plugin-ruby";
+const application = fileURLToPath(new URL("app/assets/stylesheets/application.css", import.meta.url));
+export default {
+  plugins: [RubyPlugin()],
+  build: { rollupOptions: { input: { application } } },
+};
+`,
   "app/javascript/entrypoints/application.js": "export const hello = 1;\n",
   "app/assets/stylesheets/application.css": "body { color: rebeccapurple; }\n",
   "app/assets/images/mark.svg": `<svg xmlns="http://www.w3.org/2000/svg"/>\n`,
