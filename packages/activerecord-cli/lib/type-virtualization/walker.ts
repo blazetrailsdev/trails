@@ -446,10 +446,16 @@ function buildClassInfo(
 }
 
 function readSkippedMember(member: ts.ClassElement, info: ClassInfo): void {
-  if (!ts.isClassStaticBlockDeclaration(member)) return;
+  if (!ts.isClassStaticBlockDeclaration(member)) {
+    const { modifiers } = member as Partial<ts.NamedMemberBase>;
+    const name = lastName(member);
+    if (name !== undefined && modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword))
+      info.existingStaticMembers.add(name);
+    return;
+  }
   for (const s of member.body.statements) {
     const call = readCall(s);
-    if (call?.kind === "stateMachine" || call?.kind === "macro") info.calls.push(call);
+    if (call && /^(stateMachine|macro|scope)$/.test(call.kind)) info.calls.push(call);
   }
 }
 

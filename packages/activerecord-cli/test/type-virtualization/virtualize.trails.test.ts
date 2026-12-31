@@ -2255,10 +2255,16 @@ describe("virtualize — aasm", () => {
   });
 
   test.each([
-    ["a method", "static on() {}\n  static {}"],
-    ["a scope", `static { this.scope("on", (rel) => rel); }`],
-  ])("creates no scope over %s of the superclass", (_name, body) => {
-    const parent = `export class Job extends Base {\n  ${body}\n}\n`;
+    ["a method", "static on() {}\n  static {}", ""],
+    ["a scope", `static { this.scope("on", (rel) => rel); }`, ""],
+    ["a method, though skipped,", "static on(id: number) {}", "/** @trails-typegen skip */\n"],
+    [
+      "a scope, though skipped,",
+      `static { this.scope("on", (rel) => rel); }`,
+      "/** @trails-typegen skip */\n",
+    ],
+  ])("creates no scope over %s of the superclass", (_name, body, marker) => {
+    const parent = `${marker}export class Job extends Base {\n  ${body}\n}\n`;
     const child = model(`this.aasm((a) => { a.state("on", "off"); });`, "", "NightJob", "Job");
     const own = ["aasm", "STATE_ON", "STATE_OFF", "off"];
     const together = virtualize(parent + child, "job.ts", { baseNames: ["Base", "Job"] }).text;
