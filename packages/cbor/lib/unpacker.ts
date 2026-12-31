@@ -93,9 +93,14 @@ function rbIntegerUnpack(bytes: Uint8Array): bigint {
 }
 
 function hashFromPairs(pairs: [unknown, unknown][]): object {
-  if (pairs.every(([key]) => typeof key === "string" && key !== "__proto__")) {
-    return Object.fromEntries(pairs as [string, unknown][]);
+  const object: Record<string, unknown> = {};
+  let i = 0;
+  for (; i < pairs.length; i++) {
+    const key = pairs[i][0];
+    if (typeof key !== "string" || key === "__proto__") break;
+    object[key] = pairs[i][1];
   }
+  if (i === pairs.length) return object;
   const hash = new Hash<unknown, unknown>();
   for (const [key, value] of pairs) hash.set(key, value);
   return hash;
@@ -409,6 +414,12 @@ export class Unpacker {
     if (length <= this.buffer.topReadableSize()) {
       const willFreeze = this.isReadingMapKey();
       const asSymbol = willFreeze && textflag && this.keysAsSymbols;
+      const text = textflag && !asSymbol ? this.buffer._readTopAsAscii(Number(length)) : null;
+      if (text != null) {
+        this.lastString = null;
+        this.readingRawRemaining = 0;
+        return this.objectComplete(text);
+      }
       const string = this.buffer.readTopAsString(Number(length), willFreeze, asSymbol);
       if (asSymbol) {
         this.objectComplete(string);
@@ -676,7 +687,9 @@ export class Unpacker {
                 if ((typeof this.lastObject === "string") !== (top.count === 1)) {
                   return PRIMITIVE_INVALID_BYTE;
                 }
-                (top.object as Uint8Array[]).push(this.lastString!);
+                (top.object as Uint8Array[]).push(
+                  this.lastString ?? new TextEncoder().encode(this.lastObject as string),
+                );
                 continue read;
             }
             const count = --top.count;

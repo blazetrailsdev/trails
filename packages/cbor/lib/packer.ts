@@ -4,7 +4,7 @@ import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { num2uint, num2ulong } from "@blazetrails/ruby-compat/numeric";
 import { rbFSend, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { num2long } from "@blazetrails/ruby-compat/string/support";
-import { Buffer } from "./buffer.js";
+import { _isShortAscii, Buffer } from "./buffer.js";
 import { CBOR } from "./namespaces.js";
 import type { Simple } from "./simple.js";
 import type { Tagged } from "./tagged.js";
@@ -30,7 +30,8 @@ const IB_FLOAT4 = IB_PRIM + 26;
 const IB_FLOAT8 = IB_PRIM + 27;
 
 const utf8 = new TextEncoder();
-const castbuf = new DataView(new ArrayBuffer(8));
+const castmem = new Uint8Array(8);
+const castbuf = new DataView(castmem.buffer);
 
 export class Packer {
   readonly buffer: Buffer;
@@ -158,7 +159,7 @@ export class Packer {
 
   private writeInitialByte(ib: number): void {
     this.buffer.ensureWritable(1);
-    this.buffer.write(Uint8Array.of(ib));
+    this.buffer.write1(ib);
   }
 
   private encoderWriteHead(ib: number, n: number | bigint): void {
@@ -168,25 +169,22 @@ export class Packer {
     }
     if (n < 24) {
       this.buffer.ensureWritable(1);
-      this.buffer.write(Uint8Array.of(ib + Number(n)));
+      this.buffer.write1(ib + Number(n));
     } else if (n < 256) {
       this.buffer.ensureWritable(3);
-      this.buffer.write(Uint8Array.of(ib + 24, Number(n)));
+      this.buffer.write2(ib + 24, Number(n));
     } else if (n < 65536) {
       this.buffer.ensureWritable(3);
-      this.buffer.write(Uint8Array.of(ib + 25, Number(n) >> 8, Number(n)));
+      castbuf.setUint16(0, Number(n));
+      this.buffer.writeByteAndData(ib + 25, castmem, 2);
     } else if (n < 0x100000000) {
-      const bytes = new Uint8Array(5);
-      bytes[0] = ib + 26;
-      new DataView(bytes.buffer).setUint32(1, Number(n));
       this.buffer.ensureWritable(5);
-      this.buffer.write(bytes);
+      castbuf.setUint32(0, Number(n));
+      this.buffer.writeByteAndData(ib + 26, castmem, 4);
     } else {
-      const bytes = new Uint8Array(9);
-      bytes[0] = ib + 27;
-      new DataView(bytes.buffer).setBigUint64(1, BigInt(n));
       this.buffer.ensureWritable(9);
-      this.buffer.write(bytes);
+      castbuf.setBigUint64(0, BigInt(n));
+      this.buffer.writeByteAndData(ib + 27, castmem, 8);
     }
   }
 
@@ -265,11 +263,12 @@ export class Packer {
           }
         }
         this.buffer.ensureWritable(3);
-        this.buffer.write(Uint8Array.of(IB_FLOAT2, s16 >> 8, s16));
+        castbuf.setUint16(0, s16);
+        this.buffer.writeByteAndData(IB_FLOAT2, castmem, 2);
         return;
       }
       this.buffer.ensureWritable(5);
-      this.buffer.write(Uint8Array.of(IB_FLOAT4, b32 >>> 24, b32 >>> 16, b32 >>> 8, b32));
+      this.buffer.writeByteAndData(IB_FLOAT4, castmem, 4);
     } else {
       castbuf.setFloat64(0, v);
       const hi = castbuf.getUint32(0);
@@ -286,11 +285,8 @@ export class Packer {
           );
         }
       } else {
-        const bytes = new Uint8Array(9);
-        bytes[0] = IB_FLOAT8;
-        bytes.set(new Uint8Array(castbuf.buffer), 1);
         this.buffer.ensureWritable(9);
-        this.buffer.write(bytes);
+        this.buffer.writeByteAndData(IB_FLOAT8, castmem, 8);
       }
     }
   }
@@ -301,6 +297,11 @@ export class Packer {
    */
   writeStringValue(v: string | Uint8Array): void {
     const mt = typeof v === "string" ? IB_TEXT : IB_BYTES;
+    if (typeof v === "string" && _isShortAscii(v)) {
+      this.encoderWriteHead(mt, v.length);
+      this.buffer._appendAscii(v);
+      return;
+    }
     const bytes = typeof v === "string" ? utf8.encode(v) : v;
     this.encoderWriteHead(mt, bytes.length);
     this.buffer.write(bytes);

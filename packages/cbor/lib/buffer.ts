@@ -16,6 +16,16 @@ const MSGPACK_BUFFER_IO_BUFFER_SIZE_DEFAULT = 32 * 1024;
 const MSGPACK_BUFFER_IO_BUFFER_SIZE_MINIMUM = 1024;
 const MSGPACK_RMEM_PAGE_SIZE = 4 * 1024;
 
+interface Chunk {
+  mem: Uint8Array;
+  first: number;
+  last: number;
+  mappedString: boolean;
+}
+
+const castBlock = new Uint8Array(8);
+const castBlockView = new DataView(castBlock.buffer);
+const utf8 = new TextEncoder();
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 function CHECK_STRING_TYPE(value: unknown): void {
@@ -63,6 +73,29 @@ export function concat(string: Uint8Array[]): Uint8Array {
   return all;
 }
 
+/** @perf 3x — PERMANENT */
+const SHORT_ASCII_MAXIMUM = 64;
+
+/**
+ * @internal
+ * @perf 3.8x — PERMANENT
+ */
+export function _isShortAscii(string: string): boolean {
+  if (string.length > SHORT_ASCII_MAXIMUM) {
+    return false;
+  }
+  for (let i = 0; i < string.length; i++) {
+    if (string.charCodeAt(i) > 0x7f) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function chunkString(chunk: Chunk): Uint8Array {
+  return chunk.mem.subarray(chunk.first, chunk.last);
+}
+
 function getPartialReadMethod(io: unknown): string {
   if (io != null && rbObjRespondTo(io, "readpartial")) {
     return "readpartial";
@@ -86,14 +119,12 @@ export class Buffer {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  chunks: Uint8Array[] = [];
+  chunks: Chunk[] = [];
   private _io: unknown = null;
   private ioPartialReadMethod = "read";
   private ioWriteAllMethod = "write";
   private writeReferenceThreshold: number | bigint = MSGPACK_BUFFER_STRING_WRITE_REFERENCE_DEFAULT;
   private readReferenceThreshold: number | bigint = MSGPACK_BUFFER_STRING_READ_REFERENCE_DEFAULT;
-  private tailMem: ArrayBufferLike | null = null;
-  private mappedString = new WeakSet<ArrayBufferLike>();
   private ioBufferSize: number | bigint = MSGPACK_BUFFER_IO_BUFFER_SIZE_DEFAULT;
 
   constructor(...args: unknown[]) {
@@ -180,7 +211,7 @@ export class Buffer {
   }
 
   size(): number {
-    return this.chunks.reduce((size, chunk) => size + chunk.length, 0);
+    return this.chunks.reduce((size, chunk) => size + (chunk.last - chunk.first), 0);
   }
 
   isEmpty(): boolean {
@@ -319,16 +350,16 @@ export class Buffer {
       return new Uint8Array(0);
     }
     if (this.chunks.length === 1) {
-      return new Uint8Array(this.chunks[0]);
+      return new Uint8Array(chunkString(this.chunks[0]));
     }
-    return concat(this.chunks);
+    return concat(this.chunks.map(chunkString));
   }
 
   toA(): Uint8Array[] {
     if (this.chunks.length === 0) {
       return [this.toString()];
     }
-    return this.chunks.map((chunk) => new Uint8Array(chunk));
+    return this.chunks.map((chunk) => new Uint8Array(chunkString(chunk)));
   }
 
   /**
@@ -360,19 +391,19 @@ export class Buffer {
       return 0;
     }
 
-    let s = this.chunks[0];
+    let s = chunkString(this.chunks[0]);
     rbFSend(io, writeMethod, s);
     let sz = s.length;
 
     if (consume) {
       while (this.shiftChunk()) {
-        s = this.chunks[0];
+        s = chunkString(this.chunks[0]);
         rbFSend(io, writeMethod, s);
         sz += s.length;
       }
       return sz;
     } else {
-      for (s of this.chunks.slice(1)) {
+      for (s of this.chunks.slice(1).map(chunkString)) {
         rbFSend(io, writeMethod, s);
         sz += s.length;
       }
@@ -399,7 +430,7 @@ export class Buffer {
   }
 
   private appendString(string: string | Uint8Array): number {
-    const bytes = typeof string === "string" ? new TextEncoder().encode(string) : string;
+    const bytes = typeof string === "string" ? utf8.encode(string) : string;
     const length = bytes.length;
 
     if (length > this.writeReferenceThreshold) {
@@ -421,10 +452,12 @@ export class Buffer {
   }
 
   private appendReference(string: Uint8Array): void {
-    const mappedString = new Uint8Array(string);
-
-    this.chunks.push(mappedString);
-    this.mappedString.add(mappedString.buffer);
+    this.chunks.push({
+      mem: new Uint8Array(string),
+      first: 0,
+      last: string.length,
+      mappedString: true,
+    });
   }
 
   private writableSize(): number {
@@ -432,10 +465,7 @@ export class Buffer {
       return 0;
     }
     const tail = this.chunks[this.chunks.length - 1];
-    if (tail.buffer !== this.tailMem) {
-      return 0;
-    }
-    return tail.buffer.byteLength - (tail.byteOffset + tail.length);
+    return tail.mem.length - tail.last;
   }
 
   /**
@@ -446,6 +476,75 @@ export class Buffer {
     if (this.writableSize() < require) {
       this.expand(null, require, true);
     }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  write1(byte: number): void {
+    const tail = this.chunks[this.chunks.length - 1];
+    tail.mem[tail.last++] = byte;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  write2(byte1: number, byte2: number): void {
+    const tail = this.chunks[this.chunks.length - 1];
+    tail.mem[tail.last++] = byte1;
+    tail.mem[tail.last++] = byte2;
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  writeByteAndData(byte: number, data: Uint8Array, length: number): void {
+    const tail = this.chunks[this.chunks.length - 1];
+    tail.mem[tail.last++] = byte;
+    for (let i = 0; i < length; i++) {
+      tail.mem[tail.last++] = data[i];
+    }
+  }
+
+  /**
+   * @internal
+   * @perf 3.8x — PERMANENT
+   */
+  _appendAscii(string: string): void {
+    if (string.length > this.writableSize()) {
+      this.bufferAppend(utf8.encode(string));
+      return;
+    }
+    const tail = this.chunks[this.chunks.length - 1];
+    for (let i = 0; i < string.length; i++) {
+      tail.mem[tail.last++] = string.charCodeAt(i);
+    }
+  }
+
+  /**
+   * @internal
+   * @perf 3x — PERMANENT
+   */
+  _readTopAsAscii(length: number): string | null {
+    if (length > SHORT_ASCII_MAXIMUM) {
+      return null;
+    }
+    if (length === 0) {
+      return "";
+    }
+    const { mem, first } = this.chunks[0];
+    let string = "";
+    for (let i = first; i < first + length; i++) {
+      if (mem[i] > 0x7f) {
+        return null;
+      }
+      string += String.fromCharCode(mem[i]);
+    }
+    this.consumed(length);
+    return string;
   }
 
   private bufferAppend(data: Uint8Array): void {
@@ -463,12 +562,8 @@ export class Buffer {
 
     if (length <= this.writableSize()) {
       const tail = this.chunks[this.chunks.length - 1];
-      new Uint8Array(tail.buffer, tail.byteOffset + tail.length, length).set(data);
-      this.chunks[this.chunks.length - 1] = new Uint8Array(
-        tail.buffer,
-        tail.byteOffset,
-        tail.length + length,
-      );
+      tail.mem.set(data, tail.last);
+      tail.last += length;
       return;
     }
 
@@ -500,38 +595,26 @@ export class Buffer {
         if (data != null) {
           const tail = this.chunks[this.chunks.length - 1];
           const tailAvail = this.writableSize();
-          new Uint8Array(tail.buffer, tail.byteOffset + tail.length, length).set(data);
-          this.chunks[this.chunks.length - 1] = new Uint8Array(
-            tail.buffer,
-            tail.byteOffset,
-            tail.length + tailAvail,
-          );
+          tail.mem.set(data, tail.last);
+          tail.last += tailAvail;
         }
         return;
       }
     }
 
-    if (data != null) {
+    const tail = this.chunks.length === 0 ? null : this.chunks[this.chunks.length - 1];
+
+    if (data != null && tail != null) {
       const tailAvail = this.writableSize();
-      if (tailAvail > 0) {
-        const tail = this.chunks[this.chunks.length - 1];
-        new Uint8Array(tail.buffer, tail.byteOffset + tail.length, tailAvail).set(
-          data.subarray(0, tailAvail),
-        );
-        this.chunks[this.chunks.length - 1] = new Uint8Array(
-          tail.buffer,
-          tail.byteOffset,
-          tail.length + tailAvail,
-        );
-      }
+      tail.mem.set(data.subarray(0, tailAvail), tail.last);
+      tail.last += tailAvail;
       data = data.subarray(tailAvail);
       length -= tailAvail;
     }
 
-    const tail = this.chunks.length === 0 ? null : this.chunks[this.chunks.length - 1];
-    const capacity = tail == null ? 0 : tail.byteOffset + tail.length;
+    const capacity = tail == null ? 0 : tail.last;
 
-    if (tail == null || this.mappedString.has(tail.buffer) || capacity <= MSGPACK_RMEM_PAGE_SIZE) {
+    if (tail == null || tail.mappedString || capacity <= MSGPACK_RMEM_PAGE_SIZE) {
       const mem = this.chunkMalloc(length);
       let last = 0;
       if (data != null) {
@@ -539,20 +622,22 @@ export class Buffer {
         last += length;
       }
 
-      this.chunks.push(mem.subarray(0, last));
-      this.tailMem = mem.buffer;
+      this.chunks.push({ mem, first: 0, last, mappedString: false });
     } else {
-      const tailFilled = tail.byteOffset + tail.length;
-      const first = new Uint8Array(tail.buffer, 0, tailFilled);
-      const mem = this.chunkRealloc(first, tailFilled + length, capacity);
+      const tailFilled = tail.last;
+      const mem = this.chunkRealloc(
+        tail.mem.subarray(0, tailFilled),
+        tailFilled + length,
+        capacity,
+      );
       let last = tailFilled;
       if (data != null) {
         mem.set(data, last);
         last += length;
       }
 
-      this.chunks[this.chunks.length - 1] = mem.subarray(tail.byteOffset, last);
-      this.tailMem = mem.buffer;
+      tail.mem = mem;
+      tail.last = last;
     }
   }
 
@@ -622,7 +707,7 @@ export class Buffer {
    * @noRailsEquivalent PERMANENT
    */
   topReadableSize(): number {
-    return this.chunks.length === 0 ? 0 : this.chunks[0].length;
+    return this.chunks.length === 0 ? 0 : this.chunks[0].last - this.chunks[0].first;
   }
 
   private shiftChunk(): boolean {
@@ -634,8 +719,9 @@ export class Buffer {
     if (this.chunks.length === 0) {
       return;
     }
-    this.chunks[0] = this.chunks[0].subarray(length);
-    if (this.chunks[0].length === 0) {
+    const head = this.chunks[0];
+    head.first += length;
+    if (head.first === head.last) {
       this.shiftChunk();
     }
   }
@@ -647,10 +733,10 @@ export class Buffer {
     if (
       length <= avail &&
       string.length === 0 &&
-      this.mappedString.has(this.chunks[0].buffer) &&
+      this.chunks[0].mappedString &&
       length >= this.readReferenceThreshold
     ) {
-      string.push(this.chunks[0].subarray(0, length));
+      string.push(chunkString(this.chunks[0]).subarray(0, length));
       this.consumed(length);
       return length;
     }
@@ -659,12 +745,12 @@ export class Buffer {
 
     while (true) {
       if (length <= avail) {
-        if (length > 0) string.push(this.chunks[0].subarray(0, length));
+        if (length > 0) string.push(chunkString(this.chunks[0]).subarray(0, length));
         this.consumed(length);
         return lengthOrig;
       }
 
-      if (avail > 0) string.push(this.chunks[0]);
+      if (avail > 0) string.push(chunkString(this.chunks[0]));
       length -= avail;
 
       if (!this.shiftChunk()) {
@@ -699,17 +785,14 @@ export class Buffer {
    * @noRailsEquivalent PERMANENT
    */
   readTopAsString(length: number, willBeFrozen: boolean, asSymbol: boolean): Uint8Array | symbol {
-    if (
-      !willBeFrozen &&
-      this.mappedString.has(this.chunks[0].buffer) &&
-      length >= this.readReferenceThreshold
-    ) {
-      const result = this.chunks[0].subarray(0, length);
+    if (!willBeFrozen && this.chunks[0].mappedString && length >= this.readReferenceThreshold) {
+      const result = chunkString(this.chunks[0]).subarray(0, length);
       this.consumed(length);
       return result;
     }
 
-    const string = this.chunks[0].slice(0, length);
+    const head = this.chunks[0];
+    const string = head.mem.slice(head.first, head.first + length);
     const result = asSymbol ? rbStrIntern(string) : string;
     this.consumed(length);
     return result;
@@ -720,16 +803,13 @@ export class Buffer {
    * @noRailsEquivalent PERMANENT
    */
   readCastBlock(n: number): DataView | null {
-    if (this.topReadableSize() < n) {
-      if (!this.ensureReadable(n)) {
-        return null;
-      }
-      const cb = this.readAll(n);
-      return new DataView(cb.buffer, cb.byteOffset, n);
+    if (!this.ensureReadable(n)) {
+      return null;
     }
-    const head = this.chunks[0];
-    this.consumed(n);
-    return new DataView(head.buffer, head.byteOffset, n);
+    for (let i = 0; i < n; i++) {
+      castBlock[i] = this.readByte();
+    }
+    return castBlockView;
   }
 
   /**
@@ -743,7 +823,7 @@ export class Buffer {
       }
       this.feedFromIo();
     }
-    const r = this.chunks[0][0];
+    const r = this.chunks[0].mem[this.chunks[0].first];
     this.consumed(1);
     return r;
   }

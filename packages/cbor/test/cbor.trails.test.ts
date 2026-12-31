@@ -268,6 +268,26 @@ describe("CBOR", () => {
   });
 });
 
+describe("CBOR text of every length", () => {
+  it("encodes and decodes ASCII and other text across chunks and as pieces", () => {
+    for (const char of ["a", "\u007f", "\u0080", "\u00e9", "\u20ac", "\u{1f600}"]) {
+      for (const length of [0, 1, 23, 24, 63, 64, 65, 255, 256, 4090, 4097]) {
+        const text = "a".repeat(length) + char;
+        const utf8 = new TextEncoder().encode(text);
+        const values = Array.from({ length: 80 }, () => text);
+        const encoded = CBOR.encode(values);
+        expect(CBOR.decode(encoded)).toEqual(values);
+        expect(hex(encoded).endsWith(hex(utf8))).toBe(true);
+        const io = new StringIO(new Uint8Array(0));
+        CBOR.dump(values, io);
+        expect(hex(io.string())).toBe(hex(encoded));
+      }
+    }
+    expect(CBOR.decode(bytes("7f6161" + "62c3a9" + "6162" + "ff"))).toBe("aéb");
+    expect(CBOR.decode(bytes("7f61c361a9ff"))).toBe("é");
+  });
+});
+
 describe("CBOR::Buffer with a negative count", () => {
   const abc = () => {
     const buffer = new CBOR.Buffer();
