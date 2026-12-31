@@ -156,8 +156,8 @@ This may happen for two reasons:
   }
 
   /** @internal */
-  protected setResource(newResource: unknown): void {
-    rbObjIvarSet(this, `@${this.resourceName()}`, newResource);
+  protected setResource(newResource: unknown): unknown {
+    return rbObjIvarSet(this, `@${this.resourceName()}`, newResource);
   }
 
   /** @internal */

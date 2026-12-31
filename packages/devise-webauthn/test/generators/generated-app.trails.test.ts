@@ -57,7 +57,7 @@ export class SignInTest extends IntegrationTest {
 }
 
 describe("SignInTest", () => {
-  it<{ testCase: SignInTest }>("a passkey, then a second factor", async ({ testCase: t }) => {
+  it<{ testCase: SignInTest }>("a second factor, then a passkey", async ({ testCase: t }) => {
     const user = await User.createBang({ email: "ada@example.com", password: "correct horse" });
     const password = { user: { email: "ada@example.com", password: "correct horse" } };
     const client = new FakeClient("https://yourapp.com");
@@ -82,15 +82,25 @@ describe("SignInTest", () => {
     await t.post("/users/sign-in", { params: password });
     expect(t.response.location).toContain("/users/two_factor_authentication/new");
     expect(await t.isSignedIn()).toBe(false);
-
-    await t.resetBang();
-    const assertion = client.get({
-      challenge: await t.options("/users/passkey_authentication_options"),
-      userVerified: true,
-      userHandle: WebAuthn.configuration().encoder.decode((await user.reload()).webauthn_id),
+    const userHandle = WebAuthn.configuration().encoder.decode((await user.reload()).webauthn_id);
+    const secondFactor = client.get({
+      challenge: await t.options("/users/security_key_authentication_options"),
+      userHandle,
       signCount: 1,
     });
-    await t.post("/users/sign-in", { params: { publicKeyCredential: JSON.stringify(assertion) } });
+    await t.post("/users/two_factor_authentication", {
+      params: { publicKeyCredential: JSON.stringify(secondFactor) },
+    });
+    expect(await t.isSignedIn()).toBe(true);
+
+    await t.resetBang();
+    const passkey = client.get({
+      challenge: await t.options("/users/passkey_authentication_options"),
+      userVerified: true,
+      userHandle,
+      signCount: 2,
+    });
+    await t.post("/users/sign-in", { params: { publicKeyCredential: JSON.stringify(passkey) } });
     expect(await t.isSignedIn()).toBe(true);
   });
 });

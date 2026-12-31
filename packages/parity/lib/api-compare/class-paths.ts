@@ -813,14 +813,7 @@ async function tabledRows(dir: string): Promise<Map<string, string>> {
  * `tag_helper.rb:92`) is seated by the package that defines it, not here.
  */
 async function dependencyDefinitions(dir: string, ruby: Manifest): Promise<Set<string>> {
-  const manifest = JSON.parse(
-    await fs.readFile(path.join(packageDirPath(dir), "package.json"), "utf8"),
-  ) as { dependencies?: Record<string, string> };
-  const deps = new Set(
-    Object.keys(manifest.dependencies ?? {})
-      .filter((name) => name.startsWith("@blazetrails/"))
-      .map((name) => name.slice("@blazetrails/".length)),
-  );
+  const deps = await workspaceDependencies(dir);
   const out = new Set<string>();
   for (const [pkg, rubyPkg] of Object.entries(ruby.packages)) {
     if (!deps.has(PACKAGE_DIR_OVERRIDES[pkg] ?? pkg)) continue;
@@ -834,6 +827,27 @@ async function dependencyDefinitions(dir: string, ruby: Manifest): Promise<Set<s
     for (const fqn of await tabledPaths(path.join(packageDirPath(dep), "lib"))) out.add(fqn);
   }
   return out;
+}
+
+async function workspaceDependencies(dir: string): Promise<Set<string>> {
+  const manifest = JSON.parse(
+    await fs.readFile(path.join(packageDirPath(dir), "package.json"), "utf8"),
+  ) as { dependencies?: Record<string, string> };
+  return new Set(
+    Object.keys(manifest.dependencies ?? {})
+      .filter((name) => name.startsWith("@blazetrails/"))
+      .map((name) => name.slice("@blazetrails/".length)),
+  );
+}
+
+/** True when a workspace dependency of `dir` seats `fqn` from the same `file`, so `dir`'s copy shadows it. */
+async function shadowsDependency(dir: string, file: string, fqn: string): Promise<boolean> {
+  for (const dep of await workspaceDependencies(dir)) {
+    for (const [key, seated] of await tabledRows(dep)) {
+      if (seated === fqn && splitKey(key)[0] === file) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -1806,7 +1820,7 @@ function rubyConstantNames(): Promise<{ topLevel: Set<string>; known: Set<string
   return constantNames;
 }
 
-async function rubyAnswered(dir: string): Promise<(key: string, fqn: string) => boolean> {
+export async function rubyAnswered(dir: string): Promise<(key: string, fqn: string) => boolean> {
   const ruby = await readJson<Manifest>("rails-api.json").catch(() => null);
   const { topLevel, known } = await rubyConstantNames();
   const reopened = new Map<string, string>();
@@ -1829,7 +1843,10 @@ async function rubyAnswered(dir: string): Promise<(key: string, fqn: string) => 
     for (const [fqn, info] of Object.entries(rubyPkg.classes ?? {})) {
       if (!info.file || !fqn.includes("::") || !reopenedFrom.has(fqn)) continue;
       defined.add(`${tsFile(info.file)}::${renameTokens(fqn).split("::").at(-1)}`);
-      redefined.add(`${tsFile(info.file)}::${renameTokens(fqn)}`);
+      const file = tsFile(info.file);
+      if (await shadowsDependency(dir, file, renameTokens(fqn))) {
+        redefined.add(`${file}::${renameTokens(fqn)}`);
+      }
     }
     for (const [file, constants] of Object.entries(rubyPkg.fileConstants ?? {})) {
       for (const name of Object.keys(constants)) assigned.add(`${tsFile(file)}::${name}`);

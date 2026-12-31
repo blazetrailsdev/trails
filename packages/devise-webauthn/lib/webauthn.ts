@@ -54,4 +54,4 @@ mattrAccessor.call(Webauthn, "challengeStore", { default: "session" });
 
 Devise.Webauthn.Test.autoload("AuthenticatorHelpers", "devise/webauthn/test/authenticator_helpers");
 Devise.Webauthn.Test.loadPath["devise/webauthn/test/authenticator_helpers"] = () =>
-  import("./webauthn/test/authenticator-helpers.js");
+  import("@blazetrails/devise-webauthn/webauthn/test/authenticator-helpers");

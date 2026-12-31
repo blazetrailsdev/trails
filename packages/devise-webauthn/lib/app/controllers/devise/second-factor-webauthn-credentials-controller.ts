@@ -51,7 +51,7 @@ export class SecondFactorWebauthnCredentialsController extends DeviseController 
         });
       }
       if (securityKey.isPersisted() && !this.isNavigationalFormat()) {
-        this.head(":created");
+        await this.head(":created");
       } else {
         await this.respondWithNavigational(
           securityKey,

@@ -79,6 +79,20 @@ const [credential, stored] = await relyingParty.verifyAuthentication(
 );
 ```
 
+## Pages in another site's frame
+
+A response from a page in another site's frame is accepted, as in the gem. Set
+`verifyCrossOrigin` to refuse it unless `allowedTopOrigins` names the outer site:
+
+```ts
+import { WebAuthn } from "@blazetrails/webauthn";
+
+WebAuthn.configure((config) => {
+  config.verifyCrossOrigin = true;
+  config.allowedTopOrigins = ["https://partner.example.com"];
+});
+```
+
 ## In tests
 
 `FakeClient` answers as a browser and its authenticator would. It holds private

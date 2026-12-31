@@ -18,6 +18,7 @@ import {
   PASSWORD,
   randomChallenge,
   requestTest,
+  type RequestTest,
   translate,
 } from "./support/request-test.js";
 
@@ -67,8 +68,8 @@ describe("sign-in security", () => {
     });
   }
 
-  async function isSignedIn(): Promise<boolean> {
-    return (await spec.t.sessionValue("warden.user.account.key")) != null;
+  async function isSignedIn(t = spec.t): Promise<boolean> {
+    return (await t.sessionValue("warden.user.account.key")) != null;
   }
 
   async function signInWithPassword(): Promise<void> {
@@ -82,7 +83,7 @@ describe("sign-in security", () => {
     factor: "first_factor" | "second_factor";
     failure: string;
     begin(): Promise<string>;
-    finish(credential: unknown): Promise<void>;
+    finish(credential: unknown, t?: RequestTest): Promise<void>;
   }
 
   const ceremonies: Record<string, Ceremony> = {
@@ -94,8 +95,7 @@ describe("sign-in security", () => {
         await t.post(t.accountPasskeyAuthenticationOptionsPath(), { as: ":json" });
         return t.json()["challenge"] as string;
       },
-      async finish(publicKeyCredential) {
-        const { t } = spec;
+      async finish(publicKeyCredential, t = spec.t) {
         await t.post(t.accountSessionPath(), { params: { publicKeyCredential } });
       },
     },
@@ -108,8 +108,7 @@ describe("sign-in security", () => {
         await t.post(t.accountSecurityKeyAuthenticationOptionsPath(), { as: ":json" });
         return t.json()["challenge"] as string;
       },
-      async finish(publicKeyCredential) {
-        const { t } = spec;
+      async finish(publicKeyCredential, t = spec.t) {
         await t.post(t.accountTwoFactorAuthenticationPath(), { params: { publicKeyCredential } });
       },
     },
@@ -240,18 +239,17 @@ describe("sign-in security", () => {
       useCache(new MemoryStore());
       const params = JSON.stringify(assertion(await ceremony.begin(), { signCount: 0 }));
       await credential.updateBang({ sign_count: 0 });
-      const purpose =
-        ceremony.factor === "first_factor" ? "passkeyAuthentication" : "twoFactorAuthentication";
-      const request = { params: { publicKeyCredential: params } } as never;
+      const { t } = spec;
+      const cookies = Object.entries(t.cookies.toHash() as Record<string, string>);
+      const sessions = [t.openSession(), t.openSession()];
+      for (const session of sessions) {
+        for (const [name, value] of cookies) session.cookies.set(name, value);
+      }
 
-      const consumed = await Promise.all([
-        new Cache!(request).consume(purpose),
-        new Cache!(request).consume(purpose),
-      ]);
-      expect(consumed.filter((challenge) => challenge != null)).toHaveLength(1);
+      await Promise.all(sessions.map((session) => ceremony.finish(params, session)));
 
-      await ceremony.finish(params);
-      expect(await isSignedIn()).toBe(false);
+      const signedIn = await Promise.all(sessions.map((session) => isSignedIn(session)));
+      expect(signedIn.filter(Boolean)).toHaveLength(1);
     });
 
     it("refuses the request that loses the race to delete a :cache challenge", async () => {

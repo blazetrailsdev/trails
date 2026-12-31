@@ -1,11 +1,10 @@
 import type { ActionDispatch } from "@blazetrails/actionpack";
-import { I18n, Tryable, camelize, isPresent } from "@blazetrails/activesupport";
+import { ActiveSupportJSON, I18n, Tryable, camelize, isPresent } from "@blazetrails/activesupport";
 import "@blazetrails/devise";
 import { Authenticatable } from "@blazetrails/devise/strategies/authenticatable.js";
 import type { Mapping } from "@blazetrails/devise/mapping.js";
 import { Response } from "@blazetrails/rack";
 import { constSet, include } from "@blazetrails/ruby-compat/include";
-import { JSON } from "@blazetrails/ruby-compat/json";
 import { rbFSend, rbObjRespondTo, rtest } from "@blazetrails/ruby-compat/object";
 import { Trails } from "@blazetrails/trailties";
 import { Strategies } from "@blazetrails/warden";
@@ -115,7 +114,9 @@ export class DatabaseAuthenticatable extends Authenticatable {
   private twoFactorRequiredResponse(token: string): unknown {
     const body: Record<string, unknown> = { error: this.twoFactorRequiredMessage() };
     if (!this.isTwoFactorTokenStoredInSession(this.scope!)) body.twoFactorToken = token;
-    return new Response(JSON.generate(body), 401, { "content-type": "application/json" }).finish();
+    return new Response(ActiveSupportJSON.encode(body), 401, {
+      "content-type": "application/json",
+    }).finish();
   }
 
   /** @internal */

@@ -54,17 +54,22 @@ describe("Devise::Webauthn::WebauthnCredentialModelGenerator", () => {
     });
 
     it("create migration for creating webauthn credentials", async () => {
-      await t.assertMigration("db/migrate/create_webauthn_credentials.ts", (migration: string) => {
-        t.assertInstanceMethod("change", migration, (methodBody: string) => {
-          expect(methodBody).toMatch(/t\.references\("user", { null: false, foreignKey: true }\)/);
-          expect(methodBody).toMatch(
-            /t\.boolean\("discoverable", { null: false, default: false }\);$/m,
-          );
-          expect(methodBody).toMatch(
-            /t\.boolean\("uv_initialized", { null: false, default: false }\);$/m,
-          );
-        });
-      });
+      await t.assertMigration(
+        "db/migrate/create_webauthn_credentials.ts",
+        async (migration: string) => {
+          await t.assertInstanceMethod("change", migration, (methodBody: string) => {
+            expect(methodBody).toMatch(
+              /t\.references\("user", { null: false, foreignKey: true }\)/,
+            );
+            expect(methodBody).toMatch(
+              /t\.boolean\("discoverable", { null: false, default: false }\);$/m,
+            );
+            expect(methodBody).toMatch(
+              /t\.boolean\("uv_initialized", { null: false, default: false }\);$/m,
+            );
+          });
+        },
+      );
     });
 
     it("injects validations into the Passkey model", async () => {
@@ -93,11 +98,16 @@ describe("Devise::Webauthn::WebauthnCredentialModelGenerator", () => {
     });
 
     it("create migration for creating webauthn credentials with correct association", async () => {
-      await t.assertMigration("db/migrate/create_webauthn_credentials.ts", (migration: string) => {
-        t.assertInstanceMethod("change", migration, (methodBody: string) => {
-          expect(methodBody).toMatch(/t\.references\("admin", { null: false, foreignKey: true }\)/);
-        });
-      });
+      await t.assertMigration(
+        "db/migrate/create_webauthn_credentials.ts",
+        async (migration: string) => {
+          await t.assertInstanceMethod("change", migration, (methodBody: string) => {
+            expect(methodBody).toMatch(
+              /t\.references\("admin", { null: false, foreignKey: true }\)/,
+            );
+          });
+        },
+      );
     });
   });
 });

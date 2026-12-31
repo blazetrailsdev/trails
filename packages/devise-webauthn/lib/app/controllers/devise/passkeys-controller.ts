@@ -51,7 +51,7 @@ export class PasskeysController extends DeviseController {
         });
       }
       if (passkey.isPersisted() && !this.isNavigationalFormat()) {
-        this.head(":created");
+        await this.head(":created");
       } else {
         await this.respondWithNavigational(
           passkey,

@@ -17,6 +17,13 @@
       "default": "./dist/webauthn.js"
     },
     "./webauthn.js": "./app/assets/javascript/devise/webauthn.js",
+    "./webauthn/test/authenticator-helpers": {
+      "types": "./dist/webauthn/test/authenticator-helpers.d.ts",
+      "default": "./dist/webauthn/test/authenticator-helpers.js"
+    },
+    "./webauthn/test/authenticator-helpers.js": null,
+    "./constants.authenticator-helpers.generated": null,
+    "./constants.authenticator-helpers.generated.js": null,
     "./*.js": {
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"

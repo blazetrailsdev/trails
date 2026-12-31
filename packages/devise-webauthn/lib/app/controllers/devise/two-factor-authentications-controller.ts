@@ -64,12 +64,12 @@ export class TwoFactorAuthenticationsController extends DeviseController {
   }
 
   /** @internal */
-  protected override async setResource(newResource?: unknown): Promise<void> {
+  protected override async setResource(newResource?: unknown): Promise<unknown> {
     if (newResource != null && typeof newResource !== "function")
       return super.setResource(newResource);
-    this._resource = await (this.resourceClass() as { find(id: unknown): Promise<unknown> }).find(
-      (await this.twoFactorSignInAttemptFor(this.resourceName()))!["id"],
-    );
+    return (this._resource = await (
+      this.resourceClass() as { find(id: unknown): Promise<unknown> }
+    ).find((await this.twoFactorSignInAttemptFor(this.resourceName()))!["id"]));
   }
 }
 

@@ -213,6 +213,53 @@ describe("collectClassPaths on an excluded Ruby file", () => {
   });
 });
 
+describe("rubyAnswered on a class a dependency defines", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  const fqn = "Devise::Strategies::DatabaseAuthenticatable";
+  const answered = async (rubyFile: string, tsFile: string) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "class-paths-"));
+    try {
+      await fs.mkdir(path.join(dir, "api-compare"));
+      await fs.writeFile(
+        path.join(dir, "api-compare/rails-api.json"),
+        JSON.stringify({
+          packages: {
+            "devise-webauthn": {
+              classes: { [fqn]: { name: "DatabaseAuthenticatable", file: rubyFile } },
+              modules: {},
+            },
+          },
+        }),
+      );
+      vi.stubEnv("PARITY_OUTPUT_DIR", dir);
+      vi.resetModules();
+      const { rubyAnswered } = await import("../../lib/api-compare/class-paths.js");
+      return (await rubyAnswered("devise-webauthn"))(`${tsFile}::DatabaseAuthenticatable`, fqn);
+    } finally {
+      await fs.rm(dir, { recursive: true });
+    }
+  };
+
+  it("answers one the package replaces at the dependency's own path", async () => {
+    const file = "strategies/database_authenticatable.rb";
+    expect(await answered(file, "strategies/database-authenticatable.ts")).toBe(true);
+  });
+
+  it("does not answer one trails puts in another file", async () => {
+    const file = "strategies/database_authenticatable.rb";
+    expect(await answered(file, "models/database-authenticatable.ts")).toBe(false);
+  });
+
+  it("does not answer one the package reopens in a file of its own", async () => {
+    const file = "models/passkey_authenticatable.rb";
+    expect(await answered(file, "models/passkey-authenticatable.ts")).toBe(false);
+  });
+});
+
 describe("splitKey", () => {
   it("splits at the last separator", () => {
     expect(splitKey("a/b.ts::Owner.Inner")).toEqual(["a/b.ts", "Owner.Inner"]);

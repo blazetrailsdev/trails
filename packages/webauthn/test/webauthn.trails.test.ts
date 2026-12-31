@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { CBOR } from "@blazetrails/cbor";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { STRING_METHOD_TABLE } from "@blazetrails/ruby-compat";
 import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
@@ -37,6 +38,7 @@ import {
   TopOriginVerificationError,
   TypeVerificationError,
 } from "../lib/index.js";
+import { JSONSerializer } from "../lib/json-serializer.js";
 import { U2fMigrator } from "../lib/u2f-migrator.js";
 import { createEcKey, createRootCertificate, finderFor, issueCertificate } from "./spec-helper.js";
 import { seeds } from "./support/seeds.js";
@@ -569,6 +571,24 @@ describe("the entry points", () => {
     expect(Object.keys(webauthn)).not.toEqual(
       expect.arrayContaining([expect.stringMatching(/^(Fake|U2f)/)]),
     );
+  });
+
+  it("sends as_json to a String that answers it, and drops an attribute it answers nil for", () => {
+    const asJson = vi.fn(({ string }: { string: string }) =>
+      string === "id" ? null : `${string}!`,
+    );
+    STRING_METHOD_TABLE.asJson = asJson as never;
+    try {
+      const host = Object.assign(Object.create(JSONSerializer), {
+        attributes: () => ["type", "id"],
+        type: "public-key",
+        id: "id",
+      }) as { asJson(): unknown };
+      expect(host.asJson()).toEqual({ type: "public-key!" });
+      expect(asJson).toHaveBeenCalledTimes(2);
+    } finally {
+      delete STRING_METHOD_TABLE.asJson;
+    }
   });
 
   it("raises ArgumentError for bad base64, as the gem's encoder does", () => {

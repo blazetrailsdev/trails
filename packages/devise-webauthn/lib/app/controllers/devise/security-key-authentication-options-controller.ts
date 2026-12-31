@@ -44,16 +44,16 @@ export class SecurityKeyAuthenticationOptionsController extends DeviseController
   }
 
   /** @internal */
-  protected override async setResource(newResource?: unknown): Promise<void> {
+  protected override async setResource(newResource?: unknown): Promise<unknown> {
     if (newResource != null && typeof newResource !== "function")
       return super.setResource(newResource);
     const signInAttempt = await this.twoFactorSignInAttemptFor(this.resourceName());
     if (isBlank(signInAttempt))
       kernelThrow("warden", { scope: this.resourceName(), message: ":sign_in_not_initiated" });
 
-    this._resource = await (this.resourceClass() as { find(id: unknown): Promise<Resource> }).find(
-      signInAttempt!["id"],
-    );
+    return (this._resource = await (
+      this.resourceClass() as { find(id: unknown): Promise<Resource> }
+    ).find(signInAttempt!["id"]));
   }
 }
 

@@ -169,8 +169,20 @@ origin: add `"android:apk-key-hash:…"` to `config.allowedOrigins`, and set `co
 ## Pages inside another site's frame
 
 A browser lets a frame from another site use a passkey only if the page around it allows
-`publickey-credentials-get`. The response then says so, and `@blazetrails/webauthn` refuses
-it unless its [top origin](../webauthn/README.md) settings accept the outer site.
+`publickey-credentials-get`. The response then says so, but `@blazetrails/webauthn` accepts it
+all the same: **the outer site is not checked by default**, as in the gem. To check it, turn
+that on and name the sites that may frame your pages:
+
+```ts
+import { WebAuthn } from "@blazetrails/webauthn";
+
+WebAuthn.configure((config) => {
+  config.verifyCrossOrigin = true;
+  config.allowedTopOrigins = ["https://partner.example.com"];
+});
+```
+
+A response from a frame on any other site then fails verification.
 
 ## Views and controllers
 
@@ -231,7 +243,7 @@ document.addEventListener("webauthn:prompt:error", (event) => {
 ## Testing
 
 `@blazetrails/webauthn/fake-client.js` answers options without a browser. In Chromium,
-`@blazetrails/devise-webauthn/webauthn/test/authenticator-helpers.js` adds a virtual
+`@blazetrails/devise-webauthn/webauthn/test/authenticator-helpers` adds a virtual
 authenticator to a Playwright page, and needs `playwright-core`.
 
 ## Coming from Rails

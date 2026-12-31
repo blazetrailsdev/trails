@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ParameterFilter } from "@blazetrails/activesupport";
 import { Trails } from "@blazetrails/trailties";
 import { WebAuthn } from "@blazetrails/webauthn";
@@ -125,6 +125,7 @@ describe("a database written by the Rails gems", () => {
   const { allowedOrigins, rpId } = WebAuthn.configuration();
 
   afterEach(() => {
+    vi.restoreAllMocks();
     const configuration = WebAuthn.configuration();
     configuration.allowedOrigins = allowedOrigins;
     configuration.rpId = rpId;
@@ -157,19 +158,11 @@ describe("a database written by the Rails gems", () => {
         params: { account: { email: user.email, password: PASSWORD } },
       });
       const { Session } = Devise.Webauthn.ChallengeStores;
-      const original = Session!.prototype.consume;
-      Session!.prototype.consume = async function (this: never, purpose) {
-        await original.call(this, purpose);
-        return ceremony.sign_in_challenge;
-      };
-      try {
-        await t.post(t.accountSecurityKeyAuthenticationOptionsPath());
-        await t.post(t.accountTwoFactorAuthenticationPath(), {
-          params: { publicKeyCredential: JSON.stringify(ceremony.sign_in) },
-        });
-      } finally {
-        Session!.prototype.consume = original;
-      }
+      vi.spyOn(Session!.prototype, "consume").mockResolvedValue(ceremony.sign_in_challenge);
+      await t.post(t.accountSecurityKeyAuthenticationOptionsPath());
+      await t.post(t.accountTwoFactorAuthenticationPath(), {
+        params: { publicKeyCredential: JSON.stringify(ceremony.sign_in) },
+      });
 
       expect(await t.currentAccount()).toEqual(user);
       expect((await credential.reload()).attributes).toMatchObject({ ...row, sign_count: 7 });
