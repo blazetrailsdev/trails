@@ -1099,7 +1099,7 @@ class RoutesVisitor < Prism::Visitor
   def names(node)
     return [] if node.nil?
 
-    [*(node.name if node.class.name.end_with?("ParameterNode"))].compact + node.compact_child_nodes.flat_map { |child| names(child) }
+    [*(node.name if node.class.name.end_with?("ParameterNode") && node.respond_to?(:name))].compact + node.compact_child_nodes.flat_map { |child| names(child) }
   end
 
   def call(node)

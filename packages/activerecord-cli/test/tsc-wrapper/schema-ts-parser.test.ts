@@ -279,6 +279,7 @@ describe("parseSchemaDefinition", () => {
         await ctx.createTable("users", { id: false }, (t) => {
           t.integer("role", { default: -1, null: false });
           t.datetime("at", { default: () => "now()", precision: null });
+          t.jsonb("j", { default: { ["__proto__"]: 1 } });
           t.index(["role"], { name: "i", order: { role: "desc" }, unique: true });
         });
         await ctx.addForeignKey("users", "books", { column: COLUMN });
@@ -295,6 +296,7 @@ describe("parseSchemaDefinition", () => {
           body: [
             { call: "integer", args: ["role", { default: -1, null: false }] },
             { call: "datetime", args: ["at", { default: { $lambda: "now()" }, precision: null }] },
+            { call: "jsonb", args: ["j", { default: { ["__proto__"]: 1 } }] },
             {
               call: "index",
               args: [["role"], { name: "i", order: { role: "desc" }, unique: true }],

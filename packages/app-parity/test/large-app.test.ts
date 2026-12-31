@@ -298,7 +298,7 @@ DSL.task("top");
         "rails/config/routes.rb": `Rails.application.routes.draw do
   with_options(to: "a#w") { |o| o.get "w1"; o.get "w2"; r.get "no" }
   LIST.each { |page| get page; page.get "p"; Other.get "a" }
-  LIST.each { |a, (b, *c), d = 1, e: 2| b.get "b"; c.get "c"; d.get "d"; e.get "e"; f.get "no" }
+  LIST.each { |a, (b, *c), d = 1, e: 2, **nil| b.get "b"; c.get "c"; d.get "d"; e.get "e"; f.get "no" }
   LIST.each(&->(m) { m.get "a" })
   if ADMIN then def draw_all(r) = r.get("a") end
 end`,

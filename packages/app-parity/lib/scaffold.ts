@@ -859,6 +859,7 @@ class ScaffoldedFile {
     const above = superCall === "" ? [] : this.ancestry.fieldsOf(owner);
     const [{ line }] = given;
     const todo = `  // TODO ${this.rubyFile}:${line}: a superclass has its own initialize: pass its fields to super\n`;
+    const lead = above === null ? todo : "";
     const inherited = new Map(
       (above ?? []).map(([from, field]) => {
         const key = snakeToCamel(field.name);
@@ -871,12 +872,8 @@ class ScaffoldedFile {
     const type = `{ ${params.map((f) => f.type).join("; ")} }`;
     const initial = params.every((f) => f.isOptional) ? " = {}" : "";
     const parent = passed.length > 0 ? `super({ ${passed.join(", ")} });` : superCall;
-    const lead = parent === "" ? "" : `    ${parent}\n`;
-    const assigned = lead + fields.map((f) => f.assigned).join("");
-    return [
-      declared,
-      `${above === null ? todo : ""}  constructor(${pattern}: ${type}${initial}) {\n${assigned}  }`,
-    ];
+    const assigned = (parent && `    ${parent}\n`) + fields.map((f) => f.assigned).join("");
+    return [declared, `${lead}  constructor(${pattern}: ${type}${initial}) {\n${assigned}  }`];
   }
 
   private enumFor(owner: string, values: NonNullable<RubyOwner["values"]>): string {
