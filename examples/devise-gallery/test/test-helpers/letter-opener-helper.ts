@@ -1,8 +1,8 @@
-import { ActionMailer } from "@blazetrails/actionmailer";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { Trails } from "@blazetrails/trailties";
 
 export interface OpenedMessage {
   subject: string;
@@ -13,7 +13,7 @@ export interface OpenedMessage {
 }
 
 function location(): string {
-  return String(ActionMailer.Base.letterOpenerSettings!.location);
+  return Trails.application.config.actionMailer.letterOpenerSettings!.location!.toString();
 }
 
 /** Removes the messages of earlier tests, so that `lastMessage` can only find a new one. */

@@ -3,8 +3,11 @@ import {
   type ParallelExecutor,
 } from "@blazetrails/activesupport/testing/parallelize-executor";
 import { Parallelization } from "@blazetrails/activesupport/testing/parallelization";
-import "@blazetrails/activerecord/test-databases";
+import { ActiveSupport } from "@blazetrails/activesupport";
+import { Base } from "@blazetrails/activerecord";
+import { TestDatabases } from "@blazetrails/activerecord/test-databases";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { Trails } from "../trails.js";
 import { TestParser } from "./test-parser.js";
 
 const WITH: Record<string, string> = { forks: "processes", threads: "threads" };
@@ -21,6 +24,20 @@ interface TestProject {
     projects: Project[];
     state: { getPaths(): string[] };
   };
+}
+
+async function createDatabases(workerCount: number): Promise<void> {
+  if (!ActiveSupport.parallelizeTestDatabases) return;
+  const envName = Trails.env.toString();
+  const dbConfigs = Base.configurations().configsFor({ envName, includeHidden: true });
+  const databases = dbConfigs.map((dbConfig) => dbConfig.database);
+  for (let i = 0; i < workerCount; i++) {
+    await TestDatabases.createAndLoadSchema(i, { envName });
+    dbConfigs.forEach((dbConfig, index) => {
+      dbConfig._database = databases[index]!;
+    });
+  }
+  await Base.establishConnection();
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -42,7 +59,10 @@ export async function parallelize({ vitest }: TestProject): Promise<void> {
     size,
     async start() {
       await import("../testing/maintain-test-schema.js");
-      if (parallelizeWith === "processes") await new Parallelization(size).beforeFork();
+      if (parallelizeWith === "processes") {
+        await createDatabases(size);
+        await new Parallelization(size).beforeFork();
+      }
       for (const project of projects) project.config.maxWorkers = size;
       setEnv("TRAILS_TEST_PARALLELIZE_WITH", parallelizeWith);
     },

@@ -306,10 +306,10 @@ export function setResponseBody(this: LiveControllerHost, body: unknown): void |
   const assigned = rbCallSuper(this, setResponseBody, body);
   if (assigned instanceof Promise) {
     return assigned.then(() => {
-      if (this.response) return this.response.close() as void;
+      if (this.response) return this.response.close() as void | Promise<void>;
     });
   }
-  if (this.response) return this.response.close() as void;
+  if (this.response) return this.response.close() as void | Promise<void>;
 }
 
 export interface SendStreamOptions {

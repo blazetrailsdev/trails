@@ -110,7 +110,7 @@ export class TestCase extends Minitest.Test {
     return this.testOrder;
   }
 
-  static parallelizeBeforeFork(block: (workerCount: number) => unknown): void {
+  static parallelizeBeforeFork(block: () => unknown): void {
     Parallelization.beforeForkHook(block);
   }
 

@@ -2,13 +2,13 @@ type Hook = (number: number) => unknown;
 
 /** @internal */
 export class Parallelization {
-  private static _beforeForkHooks: Hook[] = [];
+  private static _beforeForkHooks: (() => unknown)[] = [];
 
-  static beforeForkHook(blk: Hook): void {
+  static beforeForkHook(blk: () => unknown): void {
     this._beforeForkHooks.push(blk);
   }
 
-  static get beforeForkHooks(): Hook[] {
+  static get beforeForkHooks(): (() => unknown)[] {
     return this._beforeForkHooks;
   }
 
@@ -39,7 +39,7 @@ export class Parallelization {
   }
 
   async beforeFork(): Promise<void> {
-    for (const hook of Parallelization.beforeForkHooks) await hook(this._workerCount);
+    for (const hook of Parallelization.beforeForkHooks) await hook();
   }
 
   get size(): number {
