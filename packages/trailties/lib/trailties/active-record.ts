@@ -421,6 +421,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
           .catch((error: unknown) => {
             if (!(error instanceof ArgumentError)) throw error;
             warn(error);
+            warmPools.add(pool);
             return false;
           });
         if (!isExisting) return;

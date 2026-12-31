@@ -611,7 +611,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         }
         entrypoints = assets
           .filter(({ file }) => !built.has(file))
-          .map(({ file }) => [`load-path/${file}`, file]);
+          .map(({ logicalPath, file }) => [`load-path//${logicalPath}`, file]);
       }
       const enginePaths = env.TRAILS_ENGINE_ASSETS === undefined ? [] : loadPaths();
       const fs = hasViteRuby

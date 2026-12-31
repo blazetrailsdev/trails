@@ -53,5 +53,8 @@ describe("a booted app against an unhealthy database", () => {
     expect(warn).toHaveBeenCalledWith(
       "Failed to load the schema cache because of ArgumentError: No database file specified. Missing argument: database",
     );
+    await Trails.application!.executor.wrap(async () => {});
+    await Trails.application!.executor.wrap(async () => {});
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

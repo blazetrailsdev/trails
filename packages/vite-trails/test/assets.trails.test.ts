@@ -263,6 +263,8 @@ describe("ViteTrails::Assets", () => {
         const name = File.basename(path);
         expect(await read(view().pathToStylesheet(name))).toContain(".asset");
       }
+      for (const name of ["manifest", "manifest-assets", "manifest-load-path"])
+        expect(await read(`/vite/.vite/${name}.json`)).not.toContain(root.toString());
     } finally {
       for (const file of Object.keys(files)) await FileUtils.rmRfAsync(file);
     }
