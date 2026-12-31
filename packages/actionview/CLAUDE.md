@@ -194,10 +194,7 @@ b = g()`) interleave as two blocks of one helper do;
 
 What a condition or loop header starts (`if (g()) {`) is waited for before the
 next output, at the end of the next statement or of the `try` block that holds
-it, and whatever is left at the end of the render. A `return` of an object or
-array literal that spans tags (`return { a: g(), m() { %>`) is waited for at the
-end of its function or of the render, so a `try` around it does not catch that
-error.
+it, and whatever is left at the end of the render.
 
 A scope waits only for the blocks it started, which it knows from the async
 context (`getAsyncContext`). A platform without `AsyncLocalStorage` cannot tell

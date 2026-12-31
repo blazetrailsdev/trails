@@ -1645,11 +1645,12 @@ export function* emitSteps(
     ? `${PENDING_RUNTIME} ${track}${declare.trimStart()} try {`
     : `${track}${declare.trimStart()}`;
   yield { node: { kind: "code", value, srcLine: 0 }, bufRef: "_ob", awaits: false };
-  const scoped = waits ? split.map(scopedPiece) : split;
+  const scoped = waits ? markedReturns(split).map(scopedPiece) : split;
+  const returns = new Set<string>();
   const suspend = suspensions();
   for (const step of stepsOf(scoped, bufvar, async, declare, waits)) {
     const source = (step.source as Piece | undefined)?.written ?? step.source;
-    const node = { ...step.node, value: answered(step.node.value) };
+    const node = { ...step.node, value: answered(step.node.value, returns) };
     yield waits ? suspend({ ...step, node, source }) : { ...step, node, source };
   }
   if (!waits) return;
@@ -1657,14 +1658,62 @@ export function* emitSteps(
   yield { node: last as TseNode, bufRef: "_ob", awaits: false };
 }
 
-function answered(value: string): string {
-  return value.replaceAll(ANSWER[0], OPEN_ANSWER).replaceAll(ANSWER[1], CLOSE_ANSWER);
+function answered(value: string, returns: Set<string>): string {
+  return value
+    .replaceAll(ANSWER[0], OPEN_ANSWER)
+    .replaceAll(ANSWER[1], CLOSE_ANSWER)
+    .replace(RETURN_MARK_RE, (_, end: string | undefined, id: string) => {
+      if (end === undefined) returns.add(id);
+      return end === undefined ? OPEN_RETURN : returns.has(id) ? CLOSE_RETURN : "";
+    });
+}
+
+const RETURN_MARK_RE = /\/\*_tse(End)?Return(\d+)\*\//g;
+
+function markedReturns(nodes: Piece[]): Piece[] {
+  const marks = nodes.map(() => new Map<number, string>());
+  const open: { index: number; at: number; depth: number }[] = [];
+  let id = 0;
+  for (const [index, { kind, literal, value, prior }] of nodes.entries()) {
+    if (kind !== "code" || literal) continue;
+    const { mask, code, whole, groups } = scanned(value, prior);
+    let depth = unclosed(prior).length;
+    for (let i = 0; i < value.length; i++) {
+      if (!mask[i]) continue;
+      if (/[([{]/.test(value[i])) depth++;
+      else if (/[)\]}]/.test(value[i])) {
+        depth--;
+        while (depth < (open.at(-1)?.depth ?? 0)) open.pop();
+        const end = depth === open.at(-1)?.depth ? statementEnd(value, i + 1, prior) : null;
+        if (end === null) continue;
+        const from = open.pop()!;
+        marks[from.index].set(from.at, `/*_tseReturn${id}*/`);
+        marks[index].set(value[end] === ";" ? end + 1 : end, `/*_tseEndReturn${id++}*/`);
+      } else if (/^return(?![\w$]|\s*:)/.test(code.slice(i, i + 80))) {
+        if (/[\w$.]/.test(value[i - 1] ?? "") || statementEnd(value, i, prior) !== null) continue;
+        const outer = openBraces(value.slice(0, i), prior);
+        const isInner = outer.some((at) => opensFunction(whole, groups, prior.length + at));
+        const isLiteral = [...code.slice(i)].some((ch, at) => {
+          const bracket = prior.length + i + at;
+          if (ch === "{") return isObject(whole, groups, bracket);
+          return ch === "[" && isValueNext(whole.slice(0, bracket), groups);
+        });
+        if (!isInner && isLiteral) open.push({ index, at: i, depth });
+      }
+    }
+  }
+  return nodes.map((node, index) => {
+    if (node.kind === "text" || marks[index].size === 0) return node;
+    const chars = [...node.value.split(""), ""];
+    const value = chars.map((ch, i) => (marks[index].get(i) ?? "") + ch).join("");
+    return { ...node, value, written: node };
+  });
 }
 
 function scopedPiece(node: Piece): Piece {
   if (node.kind === "text" || node.literal) return node;
   const value = scopedFunctions(node.value, node.prior);
-  return value === node.value ? node : { ...node, value, written: node };
+  return value === node.value ? node : { ...node, value, written: node.written ?? node };
 }
 
 function scopedFunctions(value: string, prior: string): string {
@@ -2131,6 +2180,12 @@ function* stepsOf(
       if (brackets.length > 0) bracketed(original, node.prior);
       forEachs.pop();
       return { ...node, value: forEachClose(node.value, forEachs.length, forEach.awaits) };
+    }
+    if (awaits === false) {
+      node = {
+        ...node,
+        value: node.value.replace(RETURN_MARK_RE, (mark, end) => (end ? mark : "")),
+      };
     }
     const isBody = bodies.at(-1)?.scope === scope();
     const [answer, isOpen] = isBody ? assignedAnswers(node.value, node.prior) : [node.value, false];

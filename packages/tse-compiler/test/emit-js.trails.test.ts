@@ -1162,6 +1162,24 @@ describe("a block inside a synchronous function", () => {
       "<% FS try { const o = { a: g(), m() { %>x<% } }; now() } catch (e) { %><%= e.message %><% } %>z",
       "boomz",
     ],
+    [
+      "<% FS const h = async () => { try { return { a: g(), m() { %>x<% } } } catch { %>c<% } }; await h() %>z",
+      "cz",
+    ],
+    [
+      "<% FS const h = async () => { try { if (yes) return [g(), () => { %>x<% }, () => { %>y<% }]; else done() } catch { %>c<% } }; await h() %>z",
+      "cz",
+    ],
+    [
+      "<% G const h = async () => { return { a: g(), async m() { %>x<% return { b: g(), n() { %>y<% } } } } }; const o = await h(); const q = await o.m(); q.n() %>z",
+      "0x0yz",
+    ],
+    ["<% G const f = () => { return { a: 1, m() { %>x<% } } }; f().m(); g() %>z", "x0z"],
+    [
+      "<% G const h = val(() => { %><%= id(1) %><% return { a: g(), m() { %>x<% return 4 } } }) %>|<% const o = await h; %><%= o.m() %>z",
+      "10|x4z",
+    ],
+    ["<% FS try { return { a: g(), m() { %>x<% } } } catch { %>c<% } %>z", "cz"],
     ["<% G class K { a = [g(), () => { %>x<% }] } const k = new K(); k.a[1]() %>z", "0xz"],
   ])("%s", async (src, html) => {
     const code = src
