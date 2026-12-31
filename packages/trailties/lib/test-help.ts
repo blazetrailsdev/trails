@@ -3,6 +3,7 @@ import { TestCase } from "@blazetrails/activesupport/test-case";
 import "@blazetrails/activesupport/testing/autorun";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { Parallelization } from "@blazetrails/activesupport/testing/parallelization";
+import { Worker } from "@blazetrails/activesupport/testing/parallelization/worker";
 import { TestDatabases } from "@blazetrails/activerecord/test-databases";
 import { TestFixtures, type ClassMethods } from "@blazetrails/activerecord/test-fixtures";
 import { QueryAssertions } from "@blazetrails/activerecord/testing/query-assertions";
@@ -54,22 +55,18 @@ if (env.ENGINE_ROOT != null) setEngineRoot(env.ENGINE_ROOT);
 
 /** @inventedArm if — PERMANENT */
 if (env.TRAILS_TEST_PARALLELIZE_WITH === "processes") {
-  const number = (TestCase.parallelWorkerId = Number(env.VITEST_POOL_ID) - 1);
-  let called = 0;
-  const afterFork = async (): Promise<void> => {
-    while (called < Parallelization.afterForkHooks.length) {
-      await Parallelization.afterForkHooks[called++](number);
-    }
-  };
-  await afterFork();
-  beforeAll(afterFork, 0);
+  const number = Number(env.VITEST_POOL_ID) - 1;
+  const worker = new Worker(number);
+  await worker.afterFork();
+  const called = Parallelization.afterForkHooks.length;
+  beforeAll(async () => {
+    for (const cb of Parallelization.afterForkHooks.slice(called)) await cb(number);
+  }, 0);
   (
     globalThis as typeof globalThis & {
       __vitest_worker__: { onCleanup(listener: () => Promise<void>): void };
     }
-  ).__vitest_worker__.onCleanup(async () => {
-    for (const cb of Parallelization.runCleanupHooks) await cb(number);
-  });
+  ).__vitest_worker__.onCleanup(() => worker.runCleanup());
 }
 
 await import("./testing/maintain-test-schema.js");

@@ -824,14 +824,10 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   },
   {
     reason:
-      "ActiveSupport::Testing::Parallelization::Server and ::Worker " +
-      "(testing/parallelization/server.rb, worker.rb) are the two halves of the " +
-      "fork-based parallel runner skipped against parallelization.rb above: the " +
-      "Server is a DRb-published queue of test jobs, the Worker is the forked " +
-      "child that pops from it, re-runs the setup hooks and reports back over " +
-      "DRb. vitest owns process/worker parallelism and work distribution in " +
-      "trails, so neither half has an object to hang off. Scoped to the two " +
-      "files.",
+      "ActiveSupport::Testing::Parallelization::Server " +
+      "(testing/parallelization/server.rb) is a DRb-published queue of test " +
+      "jobs. vitest owns work distribution in trails, so it has no object to " +
+      "hang off. Scoped to server.rb.",
     names: [
       "initialize",
       "record",
@@ -841,15 +837,28 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "active_workers?",
       "interrupt",
       "shutdown",
+    ],
+    rubyFiles: ["testing/parallelization/server.rb"],
+  },
+  {
+    reason:
+      "ActiveSupport::Testing::Parallelization::Worker " +
+      "(testing/parallelization/worker.rb) forks a child that pops jobs off the " +
+      "DRb queue and reports back over it. vitest starts the workers and " +
+      "distributes the tests in trails, so the fork, the job loop and the " +
+      "process title have no port, and `initialize` takes no DRb `url`. `after_fork` and `run_cleanup` are ported on " +
+      "Worker, are called by packages/trailties/lib/test-help.ts, and are NOT " +
+      "skipped. Scoped to worker.rb.",
+    names: [
+      "initialize",
+      "start",
       "work_from_queue",
       "perform_job",
       "safe_record",
-      "after_fork",
-      "run_cleanup",
       "add_setup_exception",
       "set_process_title",
     ],
-    rubyFiles: ["testing/parallelization/server.rb", "testing/parallelization/worker.rb"],
+    rubyFiles: ["testing/parallelization/worker.rb"],
   },
   {
     reason:
@@ -857,10 +866,10 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "forks OS processes, hands each one a DRb queue and re-runs the setup " +
       "hooks in the child. vitest owns process/worker parallelism in trails — " +
       "the pool and the work distribution are its config, not something the " +
-      "port reimplements — so there is no worker pool for `shutdown` to wait " +
-      "on. The hook lists are ported. Scoped to parallelization.rb so " +
-      "`shutdown` stays expected everywhere else.",
-    names: ["shutdown"],
+      "port reimplements — so there is no worker pool for `start` and " +
+      "`shutdown` to fork and wait on. The hook lists and `before_fork` are " +
+      "ported. Scoped to parallelization.rb so both stay expected everywhere else.",
+    names: ["start", "shutdown"],
     rubyFiles: ["testing/parallelization.rb"],
   },
   {

@@ -60,4 +60,17 @@ describe("the message of an assertion that fails on an unloaded relation", () =>
       "Expected #<ActiveRecord::Associations::CollectionProxy [#<",
     );
   });
+
+  it("shows the built records of a new owner, which need no query", async () => {
+    const author = new Author();
+    const post = author.posts.build({ title: "Built" });
+    const inspected = `#<ActiveRecord::Associations::CollectionProxy [${post.inspect()}]>`;
+    expect(() => assertNil(author.posts)).toThrow(`Expected ${inspected} to be nil.`);
+
+    const other = new Author();
+    const built = other.posts.build({ title: "Built" });
+    expect(await other.posts.inspect()).toBe(
+      `#<ActiveRecord::Associations::CollectionProxy [${built.inspect()}]>`,
+    );
+  });
 });

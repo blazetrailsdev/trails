@@ -38,6 +38,7 @@ async function createDatabases(workerCount: number): Promise<void> {
     });
   }
   await Base.establishConnection();
+  await Base.connectionHandler.clearAllConnectionsBang();
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -60,8 +61,8 @@ export async function parallelize({ vitest }: TestProject): Promise<void> {
     async start() {
       await import("../testing/maintain-test-schema.js");
       if (parallelizeWith === "processes") {
-        await createDatabases(size);
         await new Parallelization(size).beforeFork();
+        await createDatabases(size);
       }
       for (const project of projects) project.config.maxWorkers = size;
       setEnv("TRAILS_TEST_PARALLELIZE_WITH", parallelizeWith);

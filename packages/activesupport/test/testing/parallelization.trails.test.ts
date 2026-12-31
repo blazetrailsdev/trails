@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "../../lib/test-case.js";
 import { Parallelization } from "../../lib/testing/parallelization.js";
+import { Worker } from "../../lib/testing/parallelization/worker.js";
 
 describe("TestCase's parallelize hooks", () => {
   const lists = [
@@ -35,5 +36,27 @@ describe("TestCase's parallelize hooks", () => {
     TestCase.parallelizeBeforeFork(() => ran.push("second"));
     await new Parallelization(2).beforeFork();
     expect(ran).toEqual(["first", "second"]);
+  });
+
+  it("run in the worker with its number (worker.rb after_fork, run_cleanup)", async () => {
+    const original = TestCase.parallelWorkerId;
+    const ran: [string, number][] = [];
+    TestCase.parallelizeSetup(async (worker) => {
+      await Promise.resolve();
+      ran.push(["setup", worker]);
+    });
+    TestCase.parallelizeTeardown((worker) => ran.push(["teardown", worker]));
+    try {
+      const worker = new Worker(3);
+      await worker.afterFork();
+      expect(TestCase.parallelWorkerId).toBe(3);
+      await worker.runCleanup();
+    } finally {
+      TestCase.parallelWorkerId = original;
+    }
+    expect(ran).toEqual([
+      ["setup", 3],
+      ["teardown", 3],
+    ]);
   });
 });

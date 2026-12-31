@@ -387,7 +387,7 @@ worker keeps its process, and they run once. They do not run when the tests are
 not parallel, or with `pool: "threads"`.
 
 `TestCase.parallelizeBeforeFork` registers a block that runs once, before the
-workers start. Call it in `test/global-setup.ts`, before `parallelize`.
+worker databases are built and the workers start. Call it in `test/global-setup.ts`, before `parallelize`.
 
 Set `config.activeSupport.parallelizeTestDatabases = false` to manage the
 databases yourself, for example to give each worker its own copy of one database

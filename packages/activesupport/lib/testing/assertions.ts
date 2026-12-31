@@ -580,12 +580,14 @@ export async function assertChanges<T>(
   const retval = await _assertNothingRaisedOrWarn("assert_changes", block);
 
   if (from !== UNTRACKED) {
+    const matched = caseEqual(from, before);
+    const [expected, got] = matched ? [] : [await muPpAsync(from), await muPpAsync(before)];
     const richMessage = () => {
-      let error = `Expected change from ${rbInspect(from)}, got ${rbInspect(before)}`;
+      let error = `Expected change from ${expected}, got ${got}`;
       if (message) error = `${message}.\n${error}`;
       return error;
     };
-    assert(caseEqual(from, before), richMessage);
+    assert(matched, richMessage);
   }
 
   const after = await rbProcCall(exp);
@@ -595,19 +597,21 @@ export async function assertChanges<T>(
       ? _callableToSourceString(expression)
       : expression;
     let error = `\`${codeString}\` didn't change`;
-    if (Object.is(before, to)) error = `${error}. It was already ${rbInspect(to)}.`;
+    if (Object.is(before, to)) error = `${error}. It was already ${muPp(to)}.`;
     if (message) error = `${message}.\n${error}`;
     return error;
   };
   refuteEqual(before, after, richMessage);
 
   if (to !== UNTRACKED) {
+    const matched = caseEqual(to, after);
+    const [expected, got] = matched ? [] : [await muPpAsync(to), await muPpAsync(after)];
     const richMessage = () => {
-      let error = `Expected change to ${rbInspect(to)}, got ${rbInspect(after)}\n`;
+      let error = `Expected change to ${expected}, got ${got}\n`;
       if (message) error = `${message}.\n${error}`;
       return error;
     };
-    assert(caseEqual(to, after), richMessage);
+    assert(matched, richMessage);
   }
 
   return retval;
@@ -627,12 +631,14 @@ export async function assertNoChanges<T>(
   const retval = await _assertNothingRaisedOrWarn("assert_no_changes", block);
 
   if (from !== UNTRACKED) {
+    const matched = caseEqual(from, before);
+    const [expected, got] = matched ? [] : [await muPpAsync(from), await muPpAsync(before)];
     const richMessage = () => {
-      let error = `Expected initial value of ${rbInspect(from)}, got ${rbInspect(before)}`;
+      let error = `Expected initial value of ${expected}, got ${got}`;
       if (message) error = `${message}.\n${error}`;
       return error;
     };
-    assert(caseEqual(from, before), richMessage);
+    assert(matched, richMessage);
   }
 
   const after = await rbProcCall(exp);

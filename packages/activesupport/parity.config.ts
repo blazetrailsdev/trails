@@ -17,17 +17,7 @@ export default {
       reason: "PERMANENT: JRuby-only; it drives Java's javax.xml DOM, which has no Node runtime.",
     },
     {
-      pattern: "testing/parallelization.rb",
-      package: "activesupport",
-      reason: 'PERMANENT: forks worker processes and talks to them over DRb; vitest owns worker scheduling — docs/porting/runtime-facts.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
-    },
-    {
       pattern: "testing/parallelization/server.rb",
-      package: "activesupport",
-      reason: 'PERMANENT: forks worker processes and talks to them over DRb; vitest owns worker scheduling — docs/porting/runtime-facts.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
-    },
-    {
-      pattern: "testing/parallelization/worker.rb",
       package: "activesupport",
       reason: 'PERMANENT: forks worker processes and talks to them over DRb; vitest owns worker scheduling — docs/porting/runtime-facts.md \u00a7 "Runtime facts Node does not expose", the `fork` bullet (RFC 0246 Open question 2, ruled by the operator on 2026-11-19).',
     },
