@@ -277,6 +277,8 @@ describe("registered packages", () => {
       [`(m) => { m.state("on"); }`, "on"],
       [`(m) => { m.state("off"); }`, "off"],
       ["define", "unread"],
+      ["{}", "unread"],
+      ["{ namespace: undefined }", "unread"],
     ]) {
       files[job] = files[job].replace(/this\.machine\(.*\);/, () => `this.machine(${block});`);
       versions[job] = ++edits;
@@ -284,7 +286,7 @@ describe("registered packages", () => {
       const snapshot = host.getScriptSnapshot(nightJob)!;
       expect(snapshot.getText(0, snapshot.getLength())).toContain(`declare ${name}: string;`);
     }
-    expect(seen.size).toBe(3);
+    expect(seen.size).toBe(5);
   });
 
   test("type a model in the editor", () => {

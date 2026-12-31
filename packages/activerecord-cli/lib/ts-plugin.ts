@@ -153,6 +153,7 @@ interface Caches {
 function stateMachinesKey(stateMachines: AppModelsPlugin["stateMachines"] = new Map()): string {
   return JSON.stringify([...stateMachines], (_key, value: unknown) => {
     if (typeof value === "function") return { block: (value as MacroBlock)() };
+    if (value === undefined) return { undefined: true };
     return typeof value === "symbol" ? { symbol: value.description } : value;
   });
 }
