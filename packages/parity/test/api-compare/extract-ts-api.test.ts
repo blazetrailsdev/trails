@@ -9494,6 +9494,37 @@ describe("extractClass — the fields a tagged constructor assigns", () => {
       `),
     ).toEqual(["_step"]);
   });
+
+  it("leaves out what a static new writes to another object", () => {
+    expect(
+      assigned(`
+        protected constructor() { super(); }
+        /** @inlinedFrom ${TAG} */
+        static async new(options: any) {
+          let obj;
+          obj = new Foo();
+          options._step = 0;
+          this._made = 1;
+          obj._seat = 1;
+          return obj;
+        }
+      `),
+    ).toEqual(["_seat"]);
+  });
+
+  it("leaves out what a nested class or function writes to its own this", () => {
+    expect(
+      assigned(`
+        /** @inlinedFrom ${TAG} */
+        constructor() {
+          class In { go() { this._step = 0; } }
+          function f(this: any) { this._other = 1; }
+          const o = { set() { this._third = 1; } };
+          [1].forEach(() => { this._seat = 1; });
+        }
+      `),
+    ).toEqual(["_seat"]);
+  });
 });
 
 describe("extractClass — @inlinedFrom on a static async new", () => {

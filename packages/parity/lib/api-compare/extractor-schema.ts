@@ -96,6 +96,7 @@ export const EXTRACTOR_OUTPUT_FIELDS = [
   "missingRailsCallReasons",
   "missingRailsArgsReasons",
   "recv",
+  "installedParams",
   "writer",
   "reExportedFrom",
   "bodyless",

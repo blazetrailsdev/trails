@@ -10930,11 +10930,6 @@ function memberVisibility(member: ts.ClassElement): "public" | "private" | "prot
   return "public";
 }
 
-/**
- * The visibility of a constructor parameter property — a parameter carrying an
- * accessibility modifier or `readonly`, which TypeScript turns into a field of
- * the class. `undefined` for an ordinary parameter, which declares nothing.
- */
 function constructorAssignedFields(node: ts.ClassLikeDeclaration): string[] {
   const names = new Set<string>();
   for (const member of node.members) {
@@ -10948,20 +10943,46 @@ function constructorAssignedFields(node: ts.ClassLikeDeclaration): string[] {
           names.add(param.name.text);
         }
       }
-      collectAssignedFields(member, false, names);
+      collectAssignedFields(member, undefined, names);
     } else if (ts.isMethodDeclaration(member) && isStatic && getMemberName(member) === "new") {
-      collectAssignedFields(member, true, names);
+      collectAssignedFields(member, node, names);
     }
   }
   return [...names].sort();
 }
 
-function collectAssignedFields(body: ts.Node, inStaticNew: boolean, names: Set<string>): void {
+function rebindsThis(node: ts.Node): boolean {
+  return ts.isClassLike(node) || (ts.isFunctionLike(node) && !ts.isArrowFunction(node));
+}
+
+function constructsInstance(expr: ts.Expression, klass: ts.ClassLikeDeclaration): boolean {
+  if (ts.isNewExpression(expr)) {
+    const callee = unwrapArg(expr.expression);
+    return (
+      callee.kind === ts.SyntaxKind.ThisKeyword ||
+      (ts.isIdentifier(callee) && callee.text === klass.name?.text)
+    );
+  }
+  return (
+    ts.isCallExpression(expr) &&
+    ts.isPropertyAccessExpression(expr.expression) &&
+    expr.expression.name.text === "new" &&
+    expr.expression.expression.kind === ts.SyntaxKind.SuperKeyword
+  );
+}
+
+function collectAssignedFields(
+  body: ts.ConstructorDeclaration | ts.MethodDeclaration,
+  staticNewOf: ts.ClassLikeDeclaration | undefined,
+  names: Set<string>,
+): void {
   const holders = new Set<string>();
   const isInstance = (node: ts.Expression): boolean => {
     const expr = unwrapArg(node);
-    if (expr.kind === ts.SyntaxKind.ThisKeyword) return !inStaticNew;
-    return ts.isIdentifier(expr) && (inStaticNew || holders.has(expr.text));
+    if (ts.isIdentifier(expr)) return holders.has(expr.text);
+    return staticNewOf === undefined
+      ? expr.kind === ts.SyntaxKind.ThisKeyword
+      : constructsInstance(expr, staticNewOf);
   };
   const target = (left: ts.Expression): void => {
     const expr = unwrapArg(left);
@@ -10979,6 +11000,7 @@ function collectAssignedFields(body: ts.Node, inStaticNew: boolean, names: Set<s
     }
   };
   const visit = (node: ts.Node): void => {
+    if (rebindsThis(node)) return;
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       if (isInstance(node.initializer)) holders.add(node.name.text);
     } else if (
@@ -10986,7 +11008,9 @@ function collectAssignedFields(body: ts.Node, inStaticNew: boolean, names: Set<s
       node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
       node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
     ) {
-      target(node.left);
+      const left = unwrapArg(node.left);
+      if (ts.isIdentifier(left) && isInstance(node.right)) holders.add(left.text);
+      target(left);
     } else if (ts.isCallExpression(node) && IVAR_SETTERS.has(node.expression.getText())) {
       const [recv, name] = node.arguments;
       if (name !== undefined && ts.isStringLiteralLike(name) && isInstance(recv)) {
@@ -10995,7 +11019,7 @@ function collectAssignedFields(body: ts.Node, inStaticNew: boolean, names: Set<s
     }
     ts.forEachChild(node, visit);
   };
-  visit(body);
+  ts.forEachChild(body, visit);
 }
 
 function ivarSymbolName(expr: ts.Expression): string | undefined {
@@ -11019,6 +11043,11 @@ function ivarSymbolName(expr: ts.Expression): string | undefined {
     : undefined;
 }
 
+/**
+ * The visibility of a constructor parameter property — a parameter carrying an
+ * accessibility modifier or `readonly`, which TypeScript turns into a field of
+ * the class. `undefined` for an ordinary parameter, which declares nothing.
+ */
 function parameterPropertyVisibility(
   param: ts.ParameterDeclaration,
 ): "public" | "private" | "protected" | undefined {

@@ -2,7 +2,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { byteslice } from "@blazetrails/ruby-compat/string/byte-methods";
+import { byteslice, rbStrBytesize as bytesize } from "@blazetrails/ruby-compat/string/byte-methods";
 import { constGet } from "@blazetrails/ruby-compat/variable";
 
 type Chunk = Uint8Array;
@@ -113,10 +113,9 @@ export const Reader = {
       return null;
     }
 
-    const bytesize = this._buffer.length;
-    if (bytesize > length) {
+    if (bytesize(this._buffer) > length) {
       chunk = byteslice(this._buffer, 0, length)!;
-      this._buffer = byteslice(this._buffer, length, bytesize);
+      this._buffer = byteslice(this._buffer, length, bytesize(this._buffer));
     } else {
       chunk = this._buffer;
       this._buffer = null;
