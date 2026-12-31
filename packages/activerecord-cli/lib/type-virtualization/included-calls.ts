@@ -3,19 +3,26 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { computeRelativeImport } from "./auto-import.js";
 import { bySource } from "./by-source.js";
 import {
+  assignmentsTo,
   bindingOf,
   declarationsOf,
   holderOf,
   importsOf,
   isImported,
+  ownerOf,
   scopeOf,
   usersOf,
   type Link,
   type Linked,
 } from "./module-links.js";
 import {
+  accessName,
+  isAccess,
   isBinding,
+  isMemberName,
   isSkipList,
+  isWrapped,
+  isWritten,
   lastName,
   namesIn,
   nodesIn,
@@ -288,13 +295,43 @@ const includersIn = bySource((link: Link) => {
   return includers;
 });
 
+function isHeldRequire(node: ts.Identifier | ts.StringLiteral): boolean {
+  if (node.text !== "require") return false;
+  const { parent } = node;
+  const isModule = /^(module|globalThis)$/.test(holderOf(node)?.getText() ?? "");
+  if (ts.SyntaxKind[parent.kind] === "ImportSpecifier")
+    return (parent as ts.ImportSpecifier).propertyName === node;
+  if (!isModule) {
+    if (!ts.isIdentifier(node) || isMemberName(node) || isBinding(node)) return false;
+    const { propertyName } = parent as Partial<ts.ExportSpecifier>;
+    if (propertyName && propertyName !== node) return false;
+  }
+  if (isModule && parent.kind === ts.SyntaxKind.BindingElement)
+    return !!(parent as ts.BindingElement).propertyName;
+  const binding = isModule ? undefined : bindingOf(node as ts.Identifier);
+  if (binding) {
+    const { initializer } = ownerOf(binding) as Partial<ts.VariableDeclaration>;
+    const values = [initializer, ...assignmentsTo(binding).map(({ value }) => value)];
+    if (!values.some((value) => /\bcreateRequire\(|^module$/.test(value?.getText() ?? "")))
+      return false;
+  }
+  const use = wrapping(isModule ? parent : node);
+  const { expression } = use.parent as Partial<ts.CallExpression>;
+  if (ts.isCallExpression(use.parent) && expression === use)
+    return isWrapped(use) || !/^(require|[\w$]+\.require)$/.test(use.getText());
+  if (isAccess(use.parent) && expression === use)
+    return /^(bind|call|apply)$/.test(accessName(use.parent) ?? "");
+  return !isWritten(use) && !/^Type(Of|Query)/.test(ts.SyntaxKind[use.parent.kind]);
+}
+
 const loadedModules = bySource((link: Link) =>
   link.sources
-    .filter(({ text }) => /\b(import|require)\s*\(|\bcreateRequire\b|\*\s*as\b|["']#/.test(text))
+    .filter(({ text }) => /\bimport\s*\(|\b(require|createRequire)\b|\*\s*as\b|["']#/.test(text))
     .flatMap(({ sourceFile }) => nodesIn(sourceFile))
     .flatMap((node): { module?: ts.Expression; clause?: string }[] => {
       if (ts.SyntaxKind[node.kind] === "ExternalModuleReference")
         return [{ module: (node as ts.ExternalModuleReference).expression }];
+      if ((ts.isIdentifier(node) || ts.isStringLiteral(node)) && isHeldRequire(node)) return [{}];
       if ((ts.isIdentifier(node) || ts.isStringLiteral(node)) && node.text === "createRequire") {
         const { parent } = ts.isPropertyAccessExpression(node.parent) ? node.parent : node;
         return /^([\w$.]*\bcreateRequire\(|createRequire$)/.test(parent.getText()) ? [] : [{}];
