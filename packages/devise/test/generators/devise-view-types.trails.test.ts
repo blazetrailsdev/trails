@@ -194,6 +194,46 @@ export class PagesController extends ApplicationController {
       write("app/views/posts/show.html.tse", view);
       write("app/views/pages/show.html.tse", "<%= await this.currentBlogger() %>\n");
 
+      write(
+        "app/controllers/drafts-controller.ts",
+        `import type { Admin } from "../models/admin.js";
+import { BlogsController } from "./blogs-controller.js";
+export class DraftsController extends BlogsController {
+  override async currentBlogger(): Promise<Admin> {
+    return (await super.currentBlogger("admin")) as Admin;
+  }
+}
+`,
+      );
+      write("app/views/drafts/show.html.tse", "<%= (await this.currentBlogger()).adminName %>\n");
+      write(
+        "app/controllers/magazines-controller.ts",
+        `import { include } from "@blazetrails/ruby-compat/include";
+import { ApplicationController } from "./application-controller.js";
+import { Editing } from "./concerns/editing.js";
+export class MagazinesController extends ApplicationController {
+  static {
+    this.deviseGroup("editor", { contains: ["user"] });
+    include(this, Editing);
+  }
+  async show() {
+    return (await this.currentEditor())!.adminName;
+  }
+}
+`,
+      );
+      write(
+        "app/controllers/zines-controller.ts",
+        `import { include } from "@blazetrails/ruby-compat/include";
+import { Editing } from "./concerns/editing.js";
+import { MagazinesController } from "./magazines-controller.js";
+export class ZinesController extends MagazinesController {
+  static {
+    include(this, Editing);
+  }
+}
+`,
+      );
       write("app/views/posts/index.html.tse", "<%= (await this.currentEditor())!.userName %>\n");
       write(
         "lib/base-controller.ts",

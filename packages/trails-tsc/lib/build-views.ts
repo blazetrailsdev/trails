@@ -1107,9 +1107,21 @@ function controllerMembers(
   }
   const macros = classMacros(checker, klass);
   const groups = macros.filter(({ name }) => name === "deviseGroup");
-  for (const { args } of groups.sort((a, b) => b.depth - a.depth)) {
+  for (const { args, klass: declaring } of groups.sort((a, b) => b.depth - a.depth)) {
+    const nearer = new Set<ts.Node>();
+    for (let k: typeof klass | undefined = klass; k && k !== declaring;) {
+      nearer.add(k);
+      k = superclassOf(checker, k);
+    }
     for (const [helper, [params, result]] of deviseGroupMembers(args, mappings)) {
-      if (!helper.startsWith("authenticate")) members.set(helper, `(${params}) => ${result}`);
+      if (helper.startsWith("authenticate")) continue;
+      const override = instance.getProperty(helper);
+      members.set(
+        helper,
+        override?.declarations?.some((d) => nearer.has(d.parent))
+          ? typeText(checker.getTypeOfSymbolAtLocation(override, klass))
+          : `(${params}) => ${result}`,
+      );
     }
   }
   for (const { name, args } of macros) {
@@ -2139,36 +2151,32 @@ function deviseGroups(
   mappings: readonly DeviseMapping[],
 ): DeviseGroup[] {
   const checker = program.getTypeChecker();
-  const groups = new Map<ts.ClassDeclaration, Map<string, string>>();
+  const classes = new Set<ts.ClassDeclaration>();
   for (const controller of controllers) {
-    const controllerKlass = controllerClass(program, controller);
-    if (controllerKlass === undefined) continue;
-    for (const { name, args, klass } of classMacros(checker, controllerKlass)) {
-      if (name !== "deviseGroup") continue;
-      const own = klass.members.map((m) => m.name && ts.isIdentifier(m.name) && m.name.text);
-      const members = groups.get(klass) ?? new Map<string, string>();
-      groups.set(klass, members);
-      for (const [helper, [params, result]] of deviseGroupMembers(args, mappings)) {
-        members.set(
+    let klass = controllerClass(program, controller);
+    while (klass && !classes.has(klass)) {
+      classes.add(klass);
+      klass = superclassOf(checker, klass);
+    }
+  }
+  return [...classes].flatMap((klass) => {
+    if (klass.name === undefined) return [];
+    const own = klass.members.map((m) => m.name && ts.isIdentifier(m.name) && m.name.text);
+    const members = new Map(
+      classMacros(checker, klass)
+        .filter(({ name, depth }) => name === "deviseGroup" && depth === 0)
+        .flatMap(({ args }) => deviseGroupMembers(args, mappings))
+        .map(([helper, [params, result]]) => [
           helper,
           own.includes(helper)
             ? `${helper}: (${params}) => ${result};`
             : `${helper}(${params}): ${result};`,
-        );
-      }
-    }
-  }
-  return [...groups].flatMap(([klass, members]) =>
-    klass.name === undefined
-      ? []
-      : [
-          {
-            file: klass.getSourceFile().fileName,
-            name: klass.name.text,
-            members: [...members.values()],
-          },
-        ],
-  );
+        ]),
+    );
+    if (members.size === 0) return [];
+    const file = klass.getSourceFile().fileName;
+    return [{ file, name: klass.name.text, members: [...members.values()] }];
+  });
 }
 
 function deviseGroupMembers(
