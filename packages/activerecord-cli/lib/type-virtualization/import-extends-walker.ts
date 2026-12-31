@@ -367,11 +367,8 @@ export function collectImportedBaseDescendants(
   const declares: Link["declares"] = (source, _, targets) =>
     namesIn(nodesIn(source)).some((name) => {
       const [specifier = ""] = importsOf(name.getSourceFile()).get(name.text) ?? [];
-      return (
-        /^(?!@blazetrails\/)(@[\w-][\w.-]*\/)?[\w-]/u.test(specifier) &&
-        !bindingOf(name) &&
-        !aliased(files, paths, specifier)
-      );
+      const isOwn = aliased(files, paths, specifier) ?? bindingOf(name);
+      return !isOwn && /^(?!@blazetrails\/)(@[\w-][\w.-]*\/)?[\w-]/u.test(specifier);
     }) && targets().some((target) => modelKey(target) !== undefined);
   const link = Object.assign(findLinked, { sources, declares });
   const usesSkipList = sources.some(({ text }) => text.includes(SKIP_LIST));

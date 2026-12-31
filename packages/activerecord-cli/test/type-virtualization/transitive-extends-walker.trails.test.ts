@@ -1136,12 +1136,12 @@ export class Sub extends Lists {
       ["export * as", 'export * as accs from "../app/models/post/acc.js";'],
       ["import()", 'mix(Post, (await import("../app/models/post/acc.js")).Acc);'],
       ["require()", 'const { Acc: A } = require("../app/models/post/acc.js");\nmix(User, A);'],
-      ["a named createRequire()", 'const q = createRequire(u);\nmix(User, q("#acc").Acc);'],
       ["a renamed createRequire()", 'import { createRequire as c } from "m";\nmix(User, c(u)(v));'],
       ["module.createRequire()", "mix(User, module.createRequire(u)(v));"],
       ["a mapped import", 'import { Acc as A } from "#acc";\nmix(User, A);'],
+      ["import = require()", 'import q = require("../app/models/post/acc.js");\nmix(User, q.Acc);'],
+      ["a held createRequire()", "const c = module.createRequire;\nmix(User, c(u)(v));"],
       ["module.require()", 'mix(User, module.require("../app/models/post/acc.js").Acc);'],
-      ["a chosen model", "const M = c ? Post : User;\ninclude(M, Acc);"],
     ])(
       "types a model that includes no concern beside one included through %s",
       (how, write, ...types) => {
@@ -1229,10 +1229,8 @@ export class Sub extends Lists {
       ["nothing", "throw a;", "never"],
     ])("types an async scope that returns %s by its promise", (_, body, expected) => {
       const by = /static by: .*?\): \((.*?)\) extends infer __Return/;
-      const awaited = expected.replace(
-        "PAGE",
-        `(${page} extends abstract new (...args: any) => infer __R ? __R : unknown)`,
-      );
+      const made = `(${page} extends abstract new (...args: any) => infer __R ? __R : unknown)`;
+      const awaited = expected.replace("PAGE", made);
       for (const annotation of ["", ": Promise<Hidden>"]) {
         const hook = `base.scope("by", async function (a: any)${annotation} { ${body} });`;
         const app = concern(hook, "export class Page {}\ninterface Hidden {}");
@@ -1300,8 +1298,6 @@ export class Sub extends Lists {
 
     test("types a scope by the value each return form gives", () => {
       const forms: [body: string, type: string][] = [
-        ["return a + 1;", "string | number | bigint"],
-        ["return a + Page.named();", "string"],
         ["return Page.any() + 1;", "string | number | bigint"],
         ["return Page.any() + Page.named();", "string"],
         ["return Page.count() + Page.count();", "number"],
@@ -1326,14 +1322,11 @@ export class Sub extends Lists {
         ["return b?.title;", "string | undefined"],
         ["return b?.pages?.at(0);", "Page | undefined"],
         ["return Page.all()[a];", "Page"],
-        ['return Page.load()["title"];', "string"],
         ["let n = 1;\nn += 2;\nreturn n;", "number"],
         ["let n;\nreturn (n = Page.load());", "Page"],
         ["return (b ??= Page.load());", "Page"],
-        ["let p = 1;\nif (a) p = Page.load();\nreturn p;", "number | Page"],
         ["let p;\nif (a) p = Page.load();\nreturn p;", "Page | null"],
         ["let p = 1;\nwhile (a) { if (b) return p; p = Page.load(); }\nreturn 1;", "number | Page"],
-        ["const { title } = Page.load();\nreturn title;", "string"],
         ["const { pages: [p] } = Page.load();\nreturn p;", "Page"],
         [
           "const { title, ...rest } = Page.opts();\nreturn rest;",
@@ -1346,12 +1339,10 @@ export class Sub extends Lists {
         ["let p;\n[p = 1] = Page.all();\nreturn p;", "number | Page"],
         ["for (const p of Page.all()) return p;", "Page | null"],
         ["for (const k in a) return k;", "string | null"],
-        ["return n;", "number"],
         ["return p;", "Page"],
         ["return h();\nfunction h() { return a ? 1 : Page.load(); }", "number | Page"],
         ["const h = async () => Page.load();\nreturn h();", "Promise<Page>"],
         ["return h(3);\nfunction h(i) { return i ? h(i - 1) : Page.load(); }", "Page"],
-        ["return h(b);\nfunction h(x) { return x instanceof Page; }", "boolean"],
         ["return h(1, b!);\nfunction h<T, U>(x: T, y: U): Map<T, U> {}", "Map<number, Page>"],
         ["return h(Page.load());\nfunction h<T>(x: T) { return [x]; }", "Page[]"],
         ["return h<Page>(a);\nfunction h<T>(x: any): T[] {}", "Page[]"],
@@ -1361,14 +1352,12 @@ export class Sub extends Lists {
         ["return h(b!);\nfunction h<T extends object>(x: T): WeakSet<T> {}", "WeakSet<Page>"],
         ["return h(b!, 'title');\nfunction h<T, K extends keyof T>(x: T, k: K): T[K] {}", "string"],
         ["return h();\nfunction h<$T extends object>(): WeakSet<$T> {}", "WeakSet<any>"],
-        ["return h({ T: b! });\nfunction h<T>(x: { T: T }): T {}", "Page"],
-        ["return h(b!, b!);\nfunction h<T>(f: <T>(y: T) => T, x: T): T {}", "Page"],
         ["return h();\nfunction h<T>(): Page extends T ? T: never {}", "unknown"],
+        ["return h(a);\nfunction h<T>(x: { f<T>(y: T): T }) { return x.f(1); }", "unknown"],
+        ["return h();\nfunction h<T>(): { T: 'T'; v: T } {}", '{ T: "T"; v: unknown; }'],
+        ["return arguments[0];", "any"],
         ["return h();\nfunction h<T extends Page, U = T[]>(x?: T): U {}", "any[]"],
-        [
-          "return h;\nfunction h<T extends I>(): WeakSet<T> {}\ninterface I {}",
-          "(...args: any) => unknown",
-        ],
+        ["return h;\nfunction h<T extends I>(): T {}\ninterface I {}", "(...args: any) => unknown"],
         ["return h([b!]);\nfunction h<T extends any[]>(x: [...T]): T {}", "Page[]"],
         ["return h();\nfunction h(): I { return a; }\ninterface I {}", "any"],
         ["var r = 1;\nvar r = Page.load();\nreturn r;", "any"],

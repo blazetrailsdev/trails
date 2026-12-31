@@ -195,10 +195,15 @@ function isImportQualifier(name: ts.Node): boolean {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function qualifiedType(type: ts.Node, fileName: string): string {
+export function qualifiedType(
+  type: ts.Node,
+  fileName: string,
+  rename?: (name: ts.Identifier) => string | undefined,
+): string {
   const sourceFile = type.getSourceFile();
   let text = type.getText();
-  if (sourceFile.fileName === fileName) return text;
+  const isSame = sourceFile.fileName === fileName;
+  if (isSame && !rename) return text;
   const imports = importsOf(sourceFile);
   const nodes = nodesIn(type);
   const names = namesIn(nodes);
@@ -212,13 +217,15 @@ export function qualifiedType(type: ts.Node, fileName: string): string {
       ? computeRelativeImport(fileName, File.expandPath(from, File.dirname(sourceFile.fileName)))
       : from;
   const edits: [node: ts.Node, text: string][] = [];
-  for (const node of nodes.filter(ts.isImportTypeNode)) {
+  for (const node of isSame ? [] : nodes.filter(ts.isImportTypeNode)) {
     const literal = ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined;
     if (!literal || !ts.isStringLiteralLikeNode(literal)) return "unknown";
     edits.push([literal, JSON.stringify(rebased(literal.text))]);
   }
   for (const name of names) {
-    if (isBinding(name) || isImportQualifier(name)) continue;
+    const renamed = rename?.(name);
+    if (renamed) edits.push([name, renamed]);
+    if (renamed || isSame || isBinding(name) || isImportQualifier(name)) continue;
     if (own.some(({ text }) => text === name.text)) continue;
     const isDeclared = declarationsOf({ sourceFile, name: name.text }).length > 0;
     if (!isDeclared && !imports.has(name.text)) continue;
@@ -286,8 +293,12 @@ const loadedModules = bySource((link: Link) =>
     .filter(({ text }) => /\b(import|require)\s*\(|\bcreateRequire\b|\*\s*as\b|["']#/.test(text))
     .flatMap(({ sourceFile }) => nodesIn(sourceFile))
     .flatMap((node): { module?: ts.Expression; clause?: string }[] => {
-      if (/^(ImportSpecifier|BindingElement)$/.test(ts.SyntaxKind[node.kind]))
-        return /^createRequire\s*(as\b|:)/.test(node.getText()) ? [{}] : [];
+      if (ts.SyntaxKind[node.kind] === "ExternalModuleReference")
+        return [{ module: (node as ts.ExternalModuleReference).expression }];
+      if ((ts.isIdentifier(node) || ts.isStringLiteral(node)) && node.text === "createRequire") {
+        const { parent } = ts.isPropertyAccessExpression(node.parent) ? node.parent : node;
+        return /^([\w$.]*\bcreateRequire\(|createRequire$)/.test(parent.getText()) ? [] : [{}];
+      }
       if (ts.isCallExpression(node)) {
         const callee = node.expression.getText();
         const isOwn = /^(require\b|[\w$.]*\bcreateRequire\()/.test(node.parent.getText());
@@ -428,7 +439,9 @@ export function readIncludedCalls(
           for (const module of nested.modules) include(module, at, isReached);
         const value = readList(expression, receiver);
         if (value) lists.push({ at, receiver, value: isReached ? value : undefined });
-        const call = readCall(expression, receiver, (type) => qualifiedType(type, fileName));
+        const call = readCall(expression, receiver, (type, rename) =>
+          qualifiedType(type, fileName, rename),
+        );
         if (call) calls.push(call);
       }
     }
