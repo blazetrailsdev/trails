@@ -11,6 +11,7 @@ import { ViteTrails } from "./vite-trails.js";
 
 const LOAD_PATH = ".vite/manifest-load-path.json";
 const SCRIPT = /\.[cm]?[jt]sx?$/;
+const ENTRYPOINT = /\.(?:[jt]sx?|css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/;
 
 let digestedPaths: ReadonlyMap<string, string> = new Map();
 
@@ -37,11 +38,14 @@ export class Assets {
       const logicalPath = source.slice((directory ?? "").length + 1);
       for (const base of Assets.paths) {
         for (const dir of (await Dir.globAsync("*", 0, { base })).sort()) {
-          const file = new Pathname(File.join(base, dir, logicalPath));
-          if (!(await File.isFileAsync(file.toString()))) continue;
-          const { scripts, stylesheets } = await ViteAssets.instance()
+          const file = File.join(base, dir, logicalPath);
+          if (!(await File.isFileAsync(file))) continue;
+          const viteAssets = ViteAssets.instance();
+          const isBuilt = ENTRYPOINT.test(file) && !(await viteAssets.isDevServerRunning());
+          const path = new Pathname(isBuilt ? await File.realpathAsync(file) : file);
+          const { scripts, stylesheets } = await viteAssets
             .manifest()
-            .resolveEntries([`/${file.relativePathFrom(root)}`]);
+            .resolveEntries([`/${path.relativePathFrom(root)}`]);
           const location = (!SCRIPT.test(source) && stylesheets[0]) || scripts[0];
           return [302, { location, "cache-control": "no-store" }, []];
         }

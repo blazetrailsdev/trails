@@ -238,6 +238,43 @@ describe("ViteTrails::Assets", () => {
     vi.restoreAllMocks();
   }, 60_000);
 
+  it("serves stylesheets and images reached through a symlink", async () => {
+    const shared = `${root}-engine/shared`;
+    const links = [
+      `${mainApp}/stylesheets/linked.css`,
+      `${mainApp}/images/linked.svg`,
+      `${mainApp}/images/linked`,
+      `${mainApp}/themes`,
+    ];
+    await FileUtils.mkdirPAsync(`${shared}/deep`);
+    await File.writeAsync(`${shared}/deep/y.css`, ".deep { color: red; }\n");
+    await File.writeAsync(`${shared}/x.css`, ".linked { color: red; }\n");
+    await File.writeAsync(`${shared}/x.svg`, `<svg xmlns="http://www.w3.org/2000/svg" id="x"/>\n`);
+    await FileUtils.lnSAsync(`${shared}/x.css`, links[0]);
+    await FileUtils.lnSAsync(`${shared}/x.svg`, links[1]);
+    for (const link of links.slice(2)) await FileUtils.lnSAsync(shared, link);
+    try {
+      await buildAssets();
+      expect(await read(view().pathToStylesheet("linked"))).toContain(".linked");
+      expect(await read(view().pathToImage("linked.svg"))).toContain('id="x"');
+      expect(await read(view().pathToImage("linked/x.svg"))).toContain('id="x"');
+      expect(await read(view().pathToStylesheet("deep/y"))).toContain(".deep");
+
+      await viteAssetsIn("development");
+      for (const [path, content] of [
+        ["/stylesheets/linked.css", ".linked"],
+        ["/images/linked.svg", 'id="x"'],
+        ["/images/linked/x.svg", 'id="x"'],
+        ["/stylesheets/deep/y.css", ".deep"],
+      ]) {
+        const [, headers] = await new Assets(() => [404, {}, []]).call(MockRequest.envFor(path));
+        expect(await read((headers as Record<string, string>).location)).toContain(content);
+      }
+    } finally {
+      for (const link of links) await FileUtils.rmRfAsync(link);
+    }
+  }, 60_000);
+
   it("digests an .html file of the application, which vite-plugin-ruby cannot build", async () => {
     const page = "<p>own</p>\n";
     await File.writeAsync(`${mainApp}/images/own.html`, page);

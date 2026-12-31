@@ -80,7 +80,6 @@ const ENGINE_PATHS = [
   "app/helpers",
   "app/views",
 ];
-const ENGINE_ASSETS = "*/**/*";
 const SCRIPT = /\.[jt]sx?$/;
 const HTML = /\.html$/;
 const TEMPLATE_OWNERS = [
@@ -115,6 +114,11 @@ async function applicationRoot(viteRoot: string): Promise<string> {
 }
 
 /** @noRailsEquivalent PERMANENT */
+function isEntrypoint(file: string): boolean {
+  return isCSSRequest(file) || SCRIPT.test(file);
+}
+
+/** @noRailsEquivalent PERMANENT */
 interface LoadPathAsset {
   directory: string;
   logicalPath: string;
@@ -128,19 +132,31 @@ function loadPaths(json = env.TRAILS_ENGINE_ASSETS): string[] {
 }
 
 /** @noRailsEquivalent PERMANENT */
+async function filesIn(base: string): Promise<string[]> {
+  const files: string[] = [];
+  for (const name of (await Dir.globAsync("*", 0, { base })).sort()) {
+    const path = getPath().join(base, name);
+    if (await File.isFileAsync(path)) files.push(name);
+    else for (const file of await filesIn(path)) files.push(`${name}/${file}`);
+  }
+  return files;
+}
+
+/** @noRailsEquivalent PERMANENT */
 async function loadPathAssets(): Promise<LoadPathAsset[]> {
   const assets = new Map<string, LoadPathAsset>();
   for (const base of loadPaths()) {
-    const files = (await Dir.globAsync(ENGINE_ASSETS, 0, { base }))
-      .map((name) => {
-        const at = name.indexOf("/");
-        const file = getPath().join(base, name);
-        return { directory: name.slice(0, at), logicalPath: name.slice(at + 1), file };
-      })
-      .sort((a, b) => (a.directory < b.directory ? -1 : a.directory > b.directory ? 1 : 0));
-    for (const asset of files) {
-      if (!assets.has(asset.logicalPath) && (await File.isFileAsync(asset.file)))
-        assets.set(asset.logicalPath, asset);
+    for (const directory of (await Dir.globAsync("*", 0, { base })).sort()) {
+      const dir = getPath().join(base, directory);
+      if (!(await File.isDirectoryAsync(dir))) continue;
+      for (const logicalPath of await filesIn(dir)) {
+        if (!assets.has(logicalPath))
+          assets.set(logicalPath, {
+            directory,
+            logicalPath,
+            file: getPath().join(dir, logicalPath),
+          });
+      }
     }
   }
   return [...assets.values()];
@@ -615,9 +631,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
               viteRuby: { entrypoints },
               build: {
                 rolldownOptions: {
-                  input: Object.fromEntries(
-                    entrypoints.filter(([, file]) => isCSSRequest(file) || SCRIPT.test(file)),
-                  ),
+                  input: Object.fromEntries(entrypoints.filter(([, file]) => isEntrypoint(file))),
                 },
               },
             }
@@ -805,7 +819,8 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         const manifest: Record<string, { file: string; src: string }> = {};
         const loadPath: Record<string, string> = {};
         for (const { logicalPath, file } of assets) {
-          const src = normalizePath(getPath().relative!(root, file));
+          const id = isEntrypoint(file) ? await File.realpathAsync(file) : file;
+          const src = normalizePath(getPath().relative!(root, id));
           loadPath[logicalPath] = src;
           if (!HTML.test(file)) continue;
           const source = await getFs().readFile(file);

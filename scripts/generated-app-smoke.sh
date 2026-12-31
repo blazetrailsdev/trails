@@ -91,10 +91,12 @@ check_development() {
   "$@" >"$DEV_LOG" 2>&1 &
   DEV_SERVER=$!
   trap 'cat "$DEV_LOG"; kill "$DEV_SERVER" 2>/dev/null || true' EXIT
-  for _ in $(seq 240); do
+  # ViteAssets keeps its "dev server is not running" answer while it is asked more
+  # than once a second (`dev_server_meta`'s `ensure`, vite_ruby.rb), so poll slower.
+  for _ in $(seq 60); do
     html="$(curl -fs "http://localhost:$DEV_PORT/pages/home" || true)"
     [[ "$html" == *"/vite-dev/entrypoints/application.js"* ]] && break
-    sleep 0.5
+    sleep 2
   done
   [[ "$html" == *"Pages#home"* ]]
   [[ "$html" == *"/vite-dev/@vite/client"* ]]
