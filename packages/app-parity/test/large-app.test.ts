@@ -387,7 +387,11 @@ end`,
   const entities = {
     "ActiveRecord::Base": of({ where, load: ["r.rb:2", "unported"] }),
     "ActionController::Base": of({ params: where }),
-    "ActionView::Base": of({ link_to: where }),
+    "ActionView::Base": {
+      ...of({ link_to: where }),
+      includes: ["ActionDispatch::Routing::UrlFor"],
+    },
+    "ActionDispatch::Routing::UrlFor": none,
     "ActiveSupport::TestCase": of({ travel_to: where }),
   };
   const manifest = JSON.stringify({ version: "v1", entities });
@@ -419,7 +423,7 @@ end`,
       a, b
     X
   ), c: 1)
-  def c = Book.late
+  def c = go *T.must(LIST), T.absurd(z), &T.must(z)
 end`;
     const point = `class Point < T::Struct
   const(
@@ -441,9 +445,10 @@ class Color < T::Enum; enums do Red = new("r") end; end`;
     expect(found.map((use) => `${use.name} ${use.sites}`).sort()).toEqual([
       "Book.[] app/models/book.rb:12",
       "Book.fresh app/models/point.rb:6",
-      "Book.late app/models/book.rb:17",
+      "Book.go app/models/book.rb:17",
       "Book.owner app/models/book.rb:7",
       "Book.where.nme app/models/book.rb:11",
+      "Book.z app/models/book.rb:17",
       "Book::Bar.go app/models/book.rb:12",
       "owner.update app/models/book.rb:7",
       "x.plus app/models/point.rb:7",
@@ -453,30 +458,29 @@ class Color < T::Enum; enums do Red = new("r") end; end`;
       "BooksController#show ApplicationRecord Book#rename Book#a Book#b Book#c Point#sum Color",
     );
 
+    await cp(path.join(FIXTURES, "large/rails"), `${dir}/rails`, { recursive: true });
+    await main((await readinessOf({})).app, ["--readiness", "--missing", "--all"]);
+    expect(lines.join("\n")).not.toMatch(/\bT(::|\.)|\bsig\b|\benums\b/);
+
     const own = "module T; def self.must(x) = x; end\nclass Shelf; sig; def a = T.must(1); end";
-    for (const file of ["app/models/shelf.rb", "packs/pay/app/models/shelf.rb"]) {
-      await rm(`${dir}/rails`, { recursive: true });
-      const kept = await readinessOf(
-        { [`rails/${file}`]: own },
-        { models: { paths: ["**/app/models/**"] } },
-      );
-      expect(namesOf(kept.levels.models!)).toContain("Shelf.sig");
-    }
+    const packs = { models: { paths: ["**/app/models/**"] } };
+    const kept = await readinessOf({ "rails/packs/pay/app/models/shelf.rb": own }, packs);
+    expect(namesOf(kept.levels.models!)).toContain("Shelf.sig");
   });
 
   it("counts calls to the gems trails covers apart from those with no port", async () => {
     const { levels } = await readinessOf({
       "rails/Gemfile.lock":
-        "GEM\n  specs:\n    acme-core (1.0)\n    acme-kit (1.0)\n      acme-core\n    turbo-rails (2.0)\n    widget (1.0)\n\nDEPENDENCIES\n  acme-kit\n  widget\n",
+        "GEM\n  specs:\n    acme-core (1.0)\n    acme-kit (1.0)\n      acme-core\n    activesupport (8.1)\n      concurrent-ruby\n    concurrent-ruby (1.3)\n    turbo-rails (2.0)\n    widget (1.0)\n\nDEPENDENCIES\n  activesupport\n  acme-kit\n  widget\n",
       "rails/app/models/widget.rb": "module Widget; end",
       "rails/app/models/c.rb":
-        "class C\n  def a = I18n.t(:a)\n  def b = I18n.with_locale(:a)\n  def c = AcmeKit::Client.go\n  def d = Pay.x; def f = Web::Thing.x; def g = Turbo::X.y\n  def e = Widget.x\nend",
+        "class C\n  def a = I18n.t(:a)\n  def b = I18n.with_locale(:a)\n  def c = AcmeKit::Client.go\n  def d = Pay.x; def f = Web::Thing.x; def g = Turbo::X.y; def h = Concurrent::Map.new_one\n  def e = Widget.x\nend",
     });
     const { coveredGems, unportedGems } = levels.models!;
     const listed = [coveredGems, unportedGems].map((uses) => uses.map((u) => `${u.name} ${u.at}`));
     expect(listed).toEqual([
       ["I18n.t i18n", "I18n.with_locale i18n", "Turbo::X.y turbo-rails"],
-      ["AcmeKit::Client.go acme-kit"],
+      ["AcmeKit::Client.go acme-kit", "Concurrent::Map.new_one concurrent-ruby"],
     ]);
     expect(namesOf(levels.models!)).toEqual(["Pay.x", "Web::Thing.x", "Widget.x"]);
   });
@@ -487,15 +491,22 @@ class Color < T::Enum; enums do Red = new("r") end; end`;
         "class Pay::Bill < ApplicationRecord\n  def a = Pay::Bill.where(a: 1).nme\nend",
       "rails/packs/pay/app/controllers/pay/bills_controller.rb":
         "module Pay; class BillsController < ActionController::Base; def a = params; end; end",
-      "rails/packs/pay/app/views/pay/bills/show.html.erb": "<%= link_to 1, 2 %>",
+      "rails/packs/pay/app/views/pay/bills/show.html.erb": "<%= link_to bills_path, page_path %>",
+      "rails/packs/pay/config/routes.rb": "resources :bills\ndraw :more",
+      "rails/packs/pay/config/routes/more.rb": "resources :pages",
       "rails/spec/models/a_spec.rb": "travel_to 1",
     };
-    const paths = (level: string) => ({ paths: [`**/app/${level}/**`] });
-    const config = Object.fromEntries(["models", "controllers", "views"].map((l) => [l, paths(l)]));
+    const paths = (level: string) => ({
+      paths: [`**/{app,config}/${level}/**`, `**/config/${level}.rb`],
+    });
+    const config = Object.fromEntries(
+      ["models", "controllers", "views", "routes"].map((l) => [l, paths(l)]),
+    );
     const { app, levels } = await readinessOf(files, config);
     const calls = Object.entries(levels).map(([level, uses]) => `${level} ${uses.calls}`);
-    expect(calls).toEqual(["models 1", "controllers 1", "views 1", "tests 1"]);
+    expect(calls).toEqual(["models 1", "controllers 1", "routes 0", "views 1", "tests 1"]);
     expect(namesOf(levels.models!)).toEqual(["Pay::Bill.where.nme"]);
+    expect(namesOf(levels.views!)).toEqual([]);
     const cache = await openCache(app);
     await readCalls(app, cache, await extractRuby(app, cache));
     expect(cache.parsed).toEqual([]);
@@ -514,14 +525,7 @@ class Color < T::Enum; enums do Red = new("r") end; end`;
         .filter((l) => /^ {6}([ ?]|- Active)/.test(l));
     };
     const short = await show();
-    expect(
-      Math.max(
-        ...lines
-          .join("\n")
-          .split("\n")
-          .map((l) => l.length),
-      ),
-    ).toBeLessThan(500);
+    expect(lines.join("\n")).not.toMatch(/.{500}/);
     expect(short.slice(0, 7)).toEqual([
       "      - ActiveRecord::Base.load (r.rb:2): 60",
       ...[2, 3, 4, 5, 6].map((line) => `          app/models/book.rb:${line}`),

@@ -6,7 +6,7 @@ class Sorbet < Prism::Visitor
   MIXIN = /\A(?:::)?T::(?:Sig|Helpers|Generic)\b/
   HELPERS = %i[abstract! interface! final! sealed! requires_ancestor mixes_in_class_methods].freeze
   TYPES = %i[type_member type_template type_alias].freeze
-  WRAPPERS = %i[must let cast unsafe bind].freeze
+  WRAPPERS = %i[must let cast unsafe bind absurd reveal_type assert_type!].freeze
   BASES = { "Struct" => :struct, "ImmutableStruct" => :struct, "InexactStruct" => :struct, "Enum" => :enum }.freeze
   SPACED = %r{\G[ \t]+[-+*&%/<?:(\[]}n
   ATOM = /::(?:Self|\w*Variable\w*Read|Constant\w*|String|Symbol|Integer|Float|True|False|Nil)Node\z/
@@ -69,11 +69,14 @@ class Sorbet < Prism::Visitor
   end
 
   def unwrap(node, args)
-    blank(node.location.start_offset, node.message_loc.end_offset)
-    blank_arguments(args.drop(1), args)
     at = node.location
-    if node.opening_loc && args.first.class.name.match?(ATOM) && !node.slice.include?("\n") && !@blanked.index(SPACED, at.end_offset)
-      @blanked[at.start_offset...at.end_offset] = args.first.slice.b.rjust(at.length)
+    blank(at.start_offset, node.opening_loc&.end_offset || node.message_loc.end_offset)
+    blank_arguments(args.drop(1), args)
+    if node.opening_loc
+      @blanked[at.start_offset] = "("
+      is_bare = args.first.class.name.match?(ATOM) && !node.slice.include?("\n") && !@blanked.index(SPACED, at.end_offset)
+      is_bare &&= !@blanked[0, at.start_offset].end_with?("*", "&", "-")
+      @blanked[at.start_offset...at.end_offset] = args.first.slice.b.rjust(at.length) if is_bare
     end
     visit(args.first)
   end

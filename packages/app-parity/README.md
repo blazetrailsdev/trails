@@ -86,7 +86,7 @@ frequent names of each kind in each level, and the lines of one test file stop a
 take too, prints everything, and `--json` always has everything.
 
 An app that uses [Sorbet](https://sorbet.org) is read as if its annotations were not there: `sig`, `extend T::Sig`,
-`abstract!`, `type_member` and the like are no calls, `T.must(x)`, `T.let(x, …)`, `T.cast`, `T.unsafe` and `T.bind` are `x`,
+`abstract!`, `type_member` and the like are no calls, `T.must(x)`, `T.let(x, …)`, `T.cast`, `T.unsafe`, `T.bind`, `T.absurd`, `T.reveal_type` and `T.assert_type!` are `x`,
 the `const` and `prop` of a `T::Struct` are readers, and a `T::Enum` is a class with constants. An app
 that defines a top-level `T` or a `sig` method of its own, in any file, is read as written throughout.
 
@@ -523,7 +523,7 @@ of calls and where they are. With `--level` or `--missing` it also lists:
 The files of the `schema` level are not read for readiness: their calls are the schema itself, which that level compares.
 
 The `app/` of an engine that a level's `paths` claim is read as the app's own: its models are records, its controllers have
-`params`, and its views have the helpers.
+`params`, and its views have the helpers. Its `config/routes.rb` defines route helpers when the `paths` of `routes` claim it.
 
 A receiver is known when it is `self`, a constant, a literal, or a chain from one that
 returns a relation, a record, a request object, or what `Rails.logger`, `Rails.env`,

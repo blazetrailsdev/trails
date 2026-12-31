@@ -593,7 +593,7 @@ export async function readCalls(
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
   const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
   const drawn = Object.entries(byFile).filter(
-    ([file]) => file === INFLECTIONS || /^config\/routes(\.rb|\/)/.test(file),
+    ([file]) => file === INFLECTIONS || roleOf(file, levels) === "routes",
   );
   const all = JSON.stringify(Object.fromEntries(drawn));
   const { all: routes } = await extractCalls<string[]>("routes", { all }, cache);

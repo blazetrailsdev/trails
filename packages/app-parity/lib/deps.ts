@@ -212,8 +212,10 @@ export async function readGemOwners(rubyRoot: string, levels: App["levels"]): Pr
   const locked = (await File.isFileAsync(lock)) ? await File.readAsync(lock) : "";
   const { localPackages = {}, exclude } = levels.gems;
   const own = [...Object.keys(localPackages), ...exclude.flatMap(({ gem }) => gem ?? [])];
-  const rows = classifyGems(parseLockfile(locked), registry).map(({ gem, status }) => {
-    return { gem, isCovered: status !== "no port" || own.includes(gem) };
+  const isListed = (gem: string) =>
+    Object.hasOwn(registry.ported, gem) || notNeededFor(gem, registry.notNeeded) !== undefined;
+  const rows = classifyGems(parseLockfile(locked), registry).map(({ gem }) => {
+    return { gem, isCovered: isListed(gem) || own.includes(gem) };
   });
   const known = [...Object.keys(registry.ported), ...Object.keys(registry.notNeeded)];
   const covered = known.map((gem) => ({ gem, isCovered: true }));

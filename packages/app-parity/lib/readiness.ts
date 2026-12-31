@@ -153,15 +153,15 @@ const RECORD_RETURNS =
 const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
 
 const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
-  ["**/app/controllers/**", "ApplicationController", "ActionController::Base"],
-  ["**/app/models/**", "ApplicationRecord", "ActiveRecord::Base"],
-  ["**/app/jobs/**", "ApplicationJob", "ActiveJob::Base"],
-  ["**/app/mailers/**", "ApplicationMailer", "ActionMailer::Base"],
-  ["**/app/channels/**", "ApplicationCable::Channel", "ActionCable::Channel::Base"],
-  ["**/app/{views,helpers}/**", VIEW],
-  ["**/config/{routes.rb,routes/**}", "ActionDispatch::Routing::Mapper", URL_FOR],
-  ["**/config/{environments,initializers}/**", "Rails::Application"],
-  ["{,*/*/,*/*/*/}{test,spec}/**", "ActiveSupport::TestCase"],
+  ["app/controllers/**", "ApplicationController", "ActionController::Base"],
+  ["app/models/**", "ApplicationRecord", "ActiveRecord::Base"],
+  ["app/jobs/**", "ApplicationJob", "ActiveJob::Base"],
+  ["app/mailers/**", "ApplicationMailer", "ActionMailer::Base"],
+  ["app/channels/**", "ApplicationCable::Channel", "ActionCable::Channel::Base"],
+  ["app/{views,helpers}/**", VIEW],
+  ["config/{routes.rb,routes/**}", "ActionDispatch::Routing::Mapper", URL_FOR],
+  ["config/{environments,initializers}/**", "Rails::Application"],
+  ["{test,spec}/**", "ActiveSupport::TestCase"],
 ];
 
 const ATTRIBUTE_METHOD =
@@ -490,7 +490,7 @@ export class Resolver {
   }
 
   #hosts(file: string): string[] {
-    const hosts = HOSTS.find(([glob]) => isPathMatch(glob, file))?.slice(1) ?? [];
+    const hosts = HOSTS.find(([glob]) => isPathMatch(`**/${glob}`, file))?.slice(1) ?? [];
     return hosts.includes(VIEW) ? [...this.#helpers, ...hosts] : hosts;
   }
 

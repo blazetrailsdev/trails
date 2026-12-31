@@ -85,7 +85,7 @@ class RouteVisitor < Prism::Visitor
     @scope = { depth: 0 }
     @sources = sources
     @acronyms = InflectionVisitor.read(sources[InflectionVisitor::FILE]).acronyms
-    draw("config/routes.rb")
+    sources.keys.grep(%r{(\A|/)config/routes\.rb\z}).each { |file| draw(@routes = file) }
   end
 
   def draw(file) = @sources[file]&.then { |source| visit(Prism.parse(source).value) }
@@ -112,7 +112,7 @@ class RouteVisitor < Prism::Visitor
       return nested { scope(prefixes, shallow, options) { visit(node.block) } }
     when :collection, :member, :new then return on(node.name.to_s) { visit(node.block) }
     when :nested then return nested { visit(node.block) }
-    when :draw then named.each { |name| draw("config/routes/#{name}.rb") }
+    when :draw then named.each { |name| draw("#{@routes.delete_suffix(".rb")}/#{name}.rb") }
     when :direct then @names.concat(named.first(1))
     when :root then route(name_of(options, "root"), "root")
     when :mount
