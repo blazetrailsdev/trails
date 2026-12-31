@@ -166,6 +166,7 @@ import { Editing } from "./concerns/editing.js";
 export class PostsController extends BlogsController {
   static {
     include(this, Editing);
+    this.deviseGroup("editor", { contains: ["user"] });
   }
   async edit() {
     const editor: string = await this.currentEditor();
@@ -193,6 +194,34 @@ export class PagesController extends ApplicationController {
       write("app/views/posts/show.html.tse", view);
       write("app/views/pages/show.html.tse", "<%= await this.currentBlogger() %>\n");
 
+      write("app/views/posts/index.html.tse", "<%= (await this.currentEditor())!.userName %>\n");
+      write(
+        "lib/base-controller.ts",
+        `import { ActionController } from "@blazetrails/actionpack";
+export class BaseController extends ActionController.API {
+  static {
+    this.deviseGroup("reader", { contains: ["user"] });
+  }
+}
+`,
+      );
+      write(
+        "app/controllers/feeds-controller.ts",
+        `import { BaseController } from "../../lib/base-controller.js";
+export class FeedsController extends BaseController {
+  static {
+    this.deviseGroup("author", { contains: ["admin"] });
+  }
+  async show() {
+    return (await this.currentReader())!.userName;
+  }
+  currentAuthor(): string {
+    return "replaced by devise_group";
+  }
+}
+`,
+      );
+
       const errors = (await typeErrors())
         .split("\n")
         .filter((line) => line.includes("error TS"))
@@ -203,10 +232,11 @@ export class PagesController extends ApplicationController {
         );
       expect(errors.sort()).toEqual([
         "app/controllers/blogs-controller.ts TS2322: Type 'Admin | User | null' is not assignable to type 'number'.",
+        "app/controllers/feeds-controller.ts TS2300: Duplicate identifier 'currentAuthor'.",
         expect.stringMatching(
           /^app\/controllers\/pages-controller\.ts TS2339: .*'currentBlogger'/u,
         ),
-        "app/controllers/posts-controller.ts TS2322: Type 'Admin | null' is not assignable to type 'string'.",
+        "app/controllers/posts-controller.ts TS2322: Type 'User | null' is not assignable to type 'string'.",
         "views/blogs/show.html.tse.ts TS2322: Type 'Admin | User | null' is not assignable to type 'number'.",
         "views/layouts/application.html.tse.ts TS2722: Cannot invoke an object which is possibly 'undefined'.",
         expect.stringMatching(/^views\/pages\/show\.html\.tse\.ts TS2339: .*'currentBlogger'/u),

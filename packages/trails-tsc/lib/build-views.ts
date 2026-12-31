@@ -1105,20 +1105,15 @@ function controllerMembers(
     if (type.getCallSignatures().length > 0) continue;
     members.set(prop.name, typeText(type));
   }
-  for (const { name, args } of classMacros(checker, klass)) {
-    if (name === "deviseGroup") {
-      for (const [helper, [params, result]] of deviseGroupMembers(args, mappings)) {
-        if (helper.startsWith("authenticate") || members.has(helper)) continue;
-        const own = instance.getProperty(helper);
-        members.set(
-          helper,
-          own
-            ? typeText(checker.getTypeOfSymbolAtLocation(own, klass))
-            : `(${params}) => ${result}`,
-        );
-      }
-      continue;
+  const macros = classMacros(checker, klass);
+  const groups = macros.filter(({ name }) => name === "deviseGroup");
+  for (const { args } of groups.sort((a, b) => b.depth - a.depth)) {
+    for (const [helper, [params, result]] of deviseGroupMembers(args, mappings)) {
+      if (!helper.startsWith("authenticate")) members.set(helper, `(${params}) => ${result}`);
     }
+  }
+  for (const { name, args } of macros) {
+    if (name === "deviseGroup") continue;
     for (const arg of args.flatMap(stringLiterals)) {
       const member = name === "helperMethod" && instance.getProperty(arg);
       if (member) members.set(arg, typeText(checker.getTypeOfSymbolAtLocation(member, klass)));
@@ -1231,12 +1226,14 @@ interface ClassMacro {
   name: string;
   args: readonly ts.Expression[];
   depth: number;
+  klass: ts.ClassDeclaration;
 }
 
 function classMacros(checker: ts.TypeChecker, klass: ts.ClassDeclaration): ClassMacro[] {
   const macros: ClassMacro[] = [];
   const scanned = new Set<ts.Node>();
   let depth = 0;
+  let declaring = klass;
   const macro = (node: ts.Node, isSelf: (receiver?: ts.Expression) => boolean): void => {
     if (ts.isFunctionLike(node)) return;
     if (ts.isCallExpression(node)) {
@@ -1249,7 +1246,7 @@ function classMacros(checker: ts.TypeChecker, klass: ts.ClassDeclaration): Class
       const args = viaCall ? node.arguments.slice(1) : node.arguments;
       const macroName = viaCall ? receiver.text : name;
       if (CLASS_MACROS.includes(macroName) && isSelf(self)) {
-        macros.push({ name: macroName, args, depth });
+        macros.push({ name: macroName, args, depth, klass: declaring });
       } else if (name === "include" && isSelf(node.arguments[0])) {
         for (const arg of node.arguments.slice(1)) {
           const included = sourceDeclaration(checker, arg);
@@ -1295,6 +1292,7 @@ function classMacros(checker: ts.TypeChecker, klass: ts.ClassDeclaration): Class
   const scanClass = (declaration: ts.ClassDeclaration): void => {
     if (scanned.has(declaration)) return;
     scanned.add(declaration);
+    declaring = declaration;
     const inClass = resolvesTo(declaration, true);
     for (const member of declaration.members) {
       if (ts.isClassStaticBlockDeclaration(member)) {
@@ -2141,21 +2139,36 @@ function deviseGroups(
   mappings: readonly DeviseMapping[],
 ): DeviseGroup[] {
   const checker = program.getTypeChecker();
-  return controllers.flatMap((controller) => {
-    const klass = controllerClass(program, controller);
-    if (klass === undefined) return [];
-    const own = klass.members.map((m) => m.name && ts.isIdentifier(m.name) && m.name.text);
-    const members = new Map(
-      classMacros(checker, klass)
-        .filter(({ name, depth }) => name === "deviseGroup" && depth === 0)
-        .flatMap(({ args }) => deviseGroupMembers(args, mappings))
-        .filter(([helper]) => !own.includes(helper)),
-    );
-    if (members.size === 0) return [];
-    const { file, name } = controller;
-    const signatures = [...members].map(([m, [params, result]]) => `${m}(${params}): ${result};`);
-    return [{ file, name, members: signatures }];
-  });
+  const groups = new Map<ts.ClassDeclaration, Map<string, string>>();
+  for (const controller of controllers) {
+    const controllerKlass = controllerClass(program, controller);
+    if (controllerKlass === undefined) continue;
+    for (const { name, args, klass } of classMacros(checker, controllerKlass)) {
+      if (name !== "deviseGroup") continue;
+      const own = klass.members.map((m) => m.name && ts.isIdentifier(m.name) && m.name.text);
+      const members = groups.get(klass) ?? new Map<string, string>();
+      groups.set(klass, members);
+      for (const [helper, [params, result]] of deviseGroupMembers(args, mappings)) {
+        members.set(
+          helper,
+          own.includes(helper)
+            ? `${helper}: (${params}) => ${result};`
+            : `${helper}(${params}): ${result};`,
+        );
+      }
+    }
+  }
+  return [...groups].flatMap(([klass, members]) =>
+    klass.name === undefined
+      ? []
+      : [
+          {
+            file: klass.getSourceFile().fileName,
+            name: klass.name.text,
+            members: [...members.values()],
+          },
+        ],
+  );
 }
 
 function deviseGroupMembers(

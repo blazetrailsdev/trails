@@ -199,9 +199,9 @@ path and the settled shape splits it the same way:
   database does not exist yet (`database_exists?`) is skipped and stays cold,
   so booting for `db:create` does not connect and, for SQLite, create the file
   the task is about to create. The executor warms it once the database exists.
-  In test, `trailties/test-help` runs the executor once the test schema is
+  Ruled by the operator on 2026-11-25. Since 2026-12-31, and outside that
+  ruling, `trailties/test-help` runs the executor once the test schema is
   maintained, so an app's test files start warm too.
-  Ruled by the operator on 2026-11-25.
 - **Synchronous readers peek.** `SchemaCache#getCachedColumnsHash`,
   `#getCachedDataSourceExists`, `#getCachedPrimaryKeys`, `#setColumns` and
   `SchemaReflection#loadedCache` read or seed the memo maps and never query.

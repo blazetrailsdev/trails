@@ -51,6 +51,9 @@ declare module "@blazetrails/actionpack" {
     namespace Base {
       const deviseGroup: Extended<typeof ClassMethods>["deviseGroup"];
     }
+    namespace API {
+      const deviseGroup: Extended<typeof ClassMethods>["deviseGroup"];
+    }
   }
 }
 
