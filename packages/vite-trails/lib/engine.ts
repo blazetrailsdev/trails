@@ -70,7 +70,7 @@ export class Engine extends TrailsEngine {
               .map(String)
               .filter((path) => File.isDirectory(path)),
       );
-      ViteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify({ mainApp, paths: Assets.paths });
+      ViteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify({ paths: Assets.paths });
     });
 
     /** @noRailsEquivalent PERMANENT */

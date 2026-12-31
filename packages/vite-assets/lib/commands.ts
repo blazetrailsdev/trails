@@ -1,4 +1,3 @@
-import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { STDOUT as $stdout } from "@blazetrails/ruby-compat/io";
@@ -100,15 +99,10 @@ Make sure \`bundle exec vite install\` has run successfully before running depen
       $stdout.puts(`vite_ruby: ${TopLevel.ViteAssets!.VERSION}`);
       for (const [framework, library] of await TopLevel.ViteAssets!.frameworkLibraries()) {
         $stdout.puts(`${library.name}: ${library.version}`);
-        const frameworkPackage = File.join(
-          Dir.pwd(),
-          "node_modules",
+        const spec = await TopLevel.ViteAssets!.loadedSpec(
           TopLevel.ViteAssets!.FRAMEWORK_PACKAGES[framework] ?? framework,
-          "package.json",
         );
-        $stdout.puts(
-          `${framework}: ${(await File.isExistAsync(frameworkPackage)) ? (JSON.parse(await File.readAsync(frameworkPackage)) as { version: string }).version : ""}`,
-        );
+        $stdout.puts(`${framework}: ${spec?.version ?? ""}`);
       }
 
       $stdout.puts(`ruby: ${await rbFBackquote("ruby --version")}`);

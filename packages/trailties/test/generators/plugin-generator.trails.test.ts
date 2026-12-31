@@ -2,6 +2,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+import { spawnSync } from "node:child_process";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { env, getProcessAdapter, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { capture } from "@blazetrails/activesupport/testing/stream";
@@ -137,6 +138,46 @@ describe("PluginGeneratorTest", () => {
       );
     }
   });
+
+  it("the dummy application loads its adapter and vite-trails in production", async () => {
+    const root = Dir.mktmpdir(["plugin-production-", ""], File.join(import.meta.dirname, "../.."));
+    try {
+      const app = File.join(root, "bukkits");
+      await t.runGenerator([app, "--mountable"]);
+      const { dependencies, devDependencies } = JSON.parse(
+        await File.readAsync(File.join(app, "package.json")),
+      );
+      await FileUtils.mkdirPAsync(File.join(app, "node_modules/@blazetrails"));
+      for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
+        if (!name.startsWith("@blazetrails/")) continue;
+        const dir = name.slice("@blazetrails/".length);
+        const target = File.join(import.meta.dirname, "../../..", dir);
+        await FileUtils.lnSAsync(File.expandPath(target), File.join(app, "node_modules", name));
+      }
+      const boot = `const { TopLevel } = await import("@blazetrails/ruby-compat/object");
+await import("./test/dummy/config/environment.ts");
+const { Trails } = await import("@blazetrails/trailties");
+const { SQLite3, ViteTrails } = TopLevel;
+const loaded = [SQLite3, ViteTrails].map((constant) => constant !== undefined);
+console.log(JSON.stringify([String(Trails.env), Trails.application.isInitialized(), ...loaded]));
+`;
+      await File.writeAsync(File.join(app, "boot.ts"), boot);
+      const run = spawnSync(getProcessAdapter().execPath!(), ["boot.ts"], {
+        cwd: app,
+        encoding: "utf8",
+        env: { PATH: "", TRAILS_ENV: "production", SECRET_KEY_BASE_DUMMY: "1" },
+      });
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      expect(JSON.parse(run.stdout.trim().split("\n").at(-1)!)).toEqual([
+        "production",
+        true,
+        true,
+        true,
+      ]);
+    } finally {
+      await FileUtils.rmRfAsync(root);
+    }
+  }, 120_000);
 
   it("--skip-gemspec lists every package under dependencies", async () => {
     await t.runGenerator([destinationRoot, "--mountable", "--skip-gemspec"]);

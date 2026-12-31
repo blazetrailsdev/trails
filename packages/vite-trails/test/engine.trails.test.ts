@@ -80,11 +80,11 @@ describe("ViteTrails::Engine", () => {
       const mainApp = `${root}/app/assets`;
       const paths = [mainApp, `${root}/last/app/assets`, `${root}/first/app/assets`];
       expect(Assets.paths).toEqual(paths);
-      expect(JSON.parse(viteAssets.env()["TRAILS_ENGINE_ASSETS"])).toEqual({ mainApp, paths });
+      expect(JSON.parse(viteAssets.env()["TRAILS_ENGINE_ASSETS"])).toEqual({ paths });
       await initializer.run(app);
       const watched = viteAssets.config().watchedPaths();
-      expect(watched.filter((path) => path === "last/app/assets/**/*")).toHaveLength(1);
-      expect(watched).not.toContain("app/assets/**/*");
+      expect(watched.filter((path) => path === "last/app/assets/**{,/*/**}/*")).toHaveLength(1);
+      expect(watched.filter((path) => path === "app/assets/**{,/*/**}/*")).toHaveLength(1);
       expect(viteAssets.config().watchAdditionalPaths).toEqual([]);
 
       await initializer.run(appWith([{ instance: () => first }, ":main_app", ":all"]));

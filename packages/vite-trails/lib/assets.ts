@@ -1,5 +1,7 @@
 import type { RackEnv, RackResponse } from "@blazetrails/rack";
 import { Request, Utils } from "@blazetrails/rack";
+import { ASSET_PUBLIC_DIRECTORIES } from "@blazetrails/actionview";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
@@ -7,9 +9,9 @@ import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { ViteAssets } from "@blazetrails/vite-assets";
 import { ViteTrails } from "./vite-trails.js";
 
-const ASSETS_DIR = "app/assets";
-const ASSET = /^.*\/app\/assets\/([^/]+\/.+)$/;
+const LOAD_PATH = ".vite/manifest-load-path.json";
 const SCRIPT = /\.[cm]?[jt]sx?$/;
+const ENTRYPOINT = /\.(?:[jt]sx?|css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/;
 
 let digestedPaths: ReadonlyMap<string, string> = new Map();
 
@@ -29,42 +31,42 @@ export class Assets {
     const request = new Request(env);
     if (request.isGet() || request.isHead()) {
       const source = Utils.cleanPathInfo(Utils.unescapePath(request.pathInfo));
+      const directory = Object.values(ASSET_PUBLIC_DIRECTORIES).find((directory) =>
+        source.startsWith(`${directory}/`),
+      );
       const { root } = ViteAssets.config();
-      const file = Assets.paths
-        .map((path) => new Pathname(`${path}${source}`))
-        .find((path) => File.isFile(path.toString()));
-      if (file !== undefined) {
-        const { scripts, stylesheets } = await ViteAssets.instance()
-          .manifest()
-          .resolveEntries([`/${file.relativePathFrom(root)}`]);
-        const location = (!SCRIPT.test(source) && stylesheets[0]) || scripts[0];
-        return [302, { location, "cache-control": "no-store" }, []];
+      const logicalPath = source.slice((directory ?? "").length + 1);
+      for (const base of Assets.paths) {
+        for (const dir of (await Dir.globAsync("*", 0, { base })).sort()) {
+          const file = File.join(base, dir, logicalPath);
+          if (!(await File.isFileAsync(file))) continue;
+          const viteAssets = ViteAssets.instance();
+          const isBuilt = ENTRYPOINT.test(file) && !(await viteAssets.isDevServerRunning());
+          const path = new Pathname(isBuilt ? await File.realpathAsync(file) : file);
+          const { scripts, stylesheets } = await viteAssets
+            .manifest()
+            .resolveEntries([`/${path.relativePathFrom(root)}`]);
+          const location = (!SCRIPT.test(source) && stylesheets[0]) || scripts[0];
+          return [302, { location, "cache-control": "no-store" }, []];
+        }
       }
     }
     return rbProcCall(this.app, env) as Promise<RackResponse>;
   }
 
   static async loadDigestedPaths(): Promise<void> {
-    const config = ViteAssets.config();
-    const assetsDir = `${config.root.join(ASSETS_DIR).toString()}/`;
-    const paths = new Map<string, string>();
-    const enginePaths = new Map<string, string>();
-    for (const [name, { file, css }] of Object.entries(
-      await ViteAssets.instance().manifest().refresh(),
-    )) {
-      const path = File.expandPath(name, config.viteRootDir().toString());
-      const asset = ASSET.exec(path)?.[1];
-      if (asset === undefined) continue;
-      (path.startsWith(assetsDir) ? paths : enginePaths).set(
-        asset,
-        (!SCRIPT.test(name) && css?.[0]) || file,
-      );
-    }
+    const manifest = await ViteAssets.instance().manifest().refresh();
+    const path = ViteAssets.config().buildOutputDir().join(LOAD_PATH).toString();
+    const loadPath = (await File.isExistAsync(path))
+      ? (JSON.parse(await File.readAsync(path)) as Record<string, string>)
+      : {};
     digestedPaths = new Map(
-      [
-        ...enginePaths,
-        ...[...paths].map(([asset, file]) => [asset, enginePaths.get(asset) ?? file] as const),
-      ].map(([asset, file]) => [asset.replace(/^[^/]+\//, ""), file]),
+      Object.entries(loadPath)
+        .filter(([, name]) => Object.hasOwn(manifest, name))
+        .map(([logicalPath, name]) => {
+          const { file, css } = manifest[name];
+          return [logicalPath, (!SCRIPT.test(name) && css?.[0]) || file];
+        }),
     );
   }
 }

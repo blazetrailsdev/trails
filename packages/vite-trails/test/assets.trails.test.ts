@@ -68,7 +68,7 @@ afterAll(async () => {
 const viteAssetsIn = async (mode: string) => {
   const viteAssets = ViteAssets.reloadWith({ root: root.toString(), mode, viteBinPath: vite });
   await viteAssets.prewarmConfig();
-  viteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify({ mainApp, paths: Assets.paths });
+  viteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify({ paths: Assets.paths });
   return viteAssets;
 };
 const view = () =>
@@ -87,7 +87,7 @@ const buildAssets = async () => {
       ...process.env,
       RAILS_ENV: "production",
       NODE_ENV: "production",
-      TRAILS_ENGINE_ASSETS: JSON.stringify({ mainApp, paths: Assets.paths }),
+      TRAILS_ENGINE_ASSETS: JSON.stringify({ paths: Assets.paths }),
     },
   });
   expect(build.status, build.stderr).toBe(0);
@@ -161,5 +161,199 @@ describe("ViteTrails::Assets", () => {
     } finally {
       Assets.paths = [mainApp, engineAssets.toString()];
     }
+  }, 60_000);
+
+  it("serves an engine whose assets are in another directory once the application is compiled", async () => {
+    const moved = `${root}-engine/frontend`;
+    await FileUtils.mkdirPAsync(`${moved}/stylesheets/moved`);
+    await File.writeAsync(`${moved}/stylesheets/moved/application.css`, ".moved { color: red; }\n");
+    Assets.paths = [mainApp, moved];
+    try {
+      await buildAssets();
+      Assets.paths = [];
+      await Assets.loadDigestedPaths();
+      const stylesheet = view().pathToStylesheet("moved/application");
+      expect(stylesheet).toMatch(/^\/vite\/assets\/application-[\w-]+\.css$/);
+      expect(await read(stylesheet)).toContain(".moved");
+    } finally {
+      Assets.paths = [mainApp, engineAssets.toString()];
+    }
+  }, 60_000);
+
+  it.each([
+    ["the application", "icons", "images", true],
+    ["the application", "images", "icons", true],
+    ["the engine", "icons", "images", false],
+    ["the engine", "images", "icons", false],
+  ])(
+    "serves the file of %s, in %s, over the same name in %s",
+    async (_first, own, other, isMainAppFirst) => {
+      const [first, last] = isMainAppFirst
+        ? [mainApp, engineAssets.toString()]
+        : [engineAssets.toString(), mainApp];
+      const name = `${own}-${isMainAppFirst}.svg`;
+      const files = [
+        [`${first}/${own}/${name}`, "first"],
+        [`${last}/${other}/${name}`, "last"],
+      ];
+      for (const [file, id] of files) {
+        await FileUtils.mkdirPAsync(File.dirname(file));
+        await File.writeAsync(file, `<svg xmlns="http://www.w3.org/2000/svg" id="${id}"/>\n`);
+      }
+      Assets.paths = [first, last];
+      try {
+        await buildAssets();
+        expect(await read(view().pathToImage(name))).toContain('id="first"');
+
+        await viteAssetsIn("development");
+        const [, headers] = await new Assets(() => [404, {}, []]).call(
+          MockRequest.envFor(`/images/${name}`),
+        );
+        expect(await read((headers as Record<string, string>).location)).toContain('id="first"');
+      } finally {
+        Assets.paths = [mainApp, engineAssets.toString()];
+        for (const [file] of files) await FileUtils.rmRfAsync(file);
+      }
+    },
+    60_000,
+  );
+
+  it("serves the application's file in a directory vite.json does not list, with and without the dev server", async () => {
+    const [own, other] = [`${mainApp}/audio/both.txt`, engineAssets.join("audio/both.txt")];
+    await FileUtils.mkdirPAsync(File.dirname(own));
+    await File.writeAsync(own, "application\n");
+    await File.writeAsync(other.toString(), "engine\n");
+    const call = async () => {
+      const [, headers] = await new Assets(() => [404, {}, []]).call(
+        MockRequest.envFor("/audios/both.txt"),
+      );
+      return (headers as Record<string, string>).location;
+    };
+    await buildAssets();
+    expect(await read(view().pathToAudio("both.txt"))).toBe("application\n");
+    await viteAssetsIn("development");
+    expect(await read(await call())).toBe("application\n");
+    vi.spyOn(ViteAssets.instance(), "isDevServerRunning").mockResolvedValue(true);
+    expect(new URL(await call(), "http://localhost").pathname).toBe(`/vite-dev/@fs${own}`);
+    vi.restoreAllMocks();
+  }, 60_000);
+
+  it("keeps an entrypoint of the application that has the directory and name of an asset", async () => {
+    const own = ["stylesheets", "builds"].map(
+      (dir) => `app/javascript/assets/${dir}/theme-${dir}.css`,
+    );
+    const files = {
+      [root.join(own[0]).toString()]: ".entrypoint { color: red; }\n",
+      [root.join(own[1]).toString()]: ".entrypoint { color: blue; }\n",
+      [engineAssets.join("stylesheets/theme-stylesheets.css").toString()]:
+        ".asset { color: red; }\n",
+      [`${mainApp}/builds/theme-builds.css`]: ".asset { color: blue; }\n",
+    };
+    for (const [file, content] of Object.entries(files)) {
+      await FileUtils.mkdirPAsync(File.dirname(file));
+      await File.writeAsync(file, content);
+    }
+    try {
+      await buildAssets();
+      for (const path of own) {
+        const { stylesheets, scripts } = await ViteAssets.instance()
+          .manifest()
+          .resolveEntries([`/${path}`]);
+        expect(await read(stylesheets[0] ?? scripts[0])).toContain(".entrypoint");
+        const name = File.basename(path);
+        expect(await read(view().pathToStylesheet(name))).toContain(".asset");
+      }
+      for (const name of ["manifest", "manifest-assets", "manifest-load-path"])
+        expect(await read(`/vite/.vite/${name}.json`)).not.toContain(root.toString());
+    } finally {
+      for (const file of Object.keys(files)) await FileUtils.rmRfAsync(file);
+    }
+  }, 60_000);
+
+  it("serves stylesheets and images reached through a symlink", async () => {
+    const shared = `${root}-engine/shared`;
+    const links = [
+      `${mainApp}/stylesheets/linked.css`,
+      `${mainApp}/images/linked.svg`,
+      `${mainApp}/images/linked`,
+      `${mainApp}/themes`,
+    ];
+    await FileUtils.mkdirPAsync(`${shared}/deep`);
+    await File.writeAsync(`${shared}/deep/y.css`, ".deep { color: red; }\n");
+    await File.writeAsync(`${shared}/x.css`, ".linked { color: red; }\n");
+    await File.writeAsync(`${shared}/x.svg`, `<svg xmlns="http://www.w3.org/2000/svg" id="x"/>\n`);
+    await FileUtils.lnSAsync(`${shared}/x.css`, links[0]);
+    await FileUtils.lnSAsync(`${shared}/x.svg`, links[1]);
+    for (const link of links.slice(2)) await FileUtils.lnSAsync(shared, link);
+    try {
+      await buildAssets();
+      expect(await read(view().pathToStylesheet("linked"))).toContain(".linked");
+      expect(await read(view().pathToImage("linked.svg"))).toContain('id="x"');
+      expect(await read(view().pathToImage("linked/x.svg"))).toContain('id="x"');
+      expect(await read(view().pathToStylesheet("deep/y"))).toContain(".deep");
+
+      await viteAssetsIn("development");
+      for (const [path, content] of [
+        ["/stylesheets/linked.css", ".linked"],
+        ["/images/linked.svg", 'id="x"'],
+        ["/images/linked/x.svg", 'id="x"'],
+        ["/stylesheets/deep/y.css", ".deep"],
+      ]) {
+        const [, headers] = await new Assets(() => [404, {}, []]).call(MockRequest.envFor(path));
+        expect(await read((headers as Record<string, string>).location)).toContain(content);
+      }
+
+      await File.writeAsync(`${shared}/deep/y.css`, ".edited { color: red; }\n");
+      await viteAssetsIn("development");
+      const [, headers] = await new Assets(() => [404, {}, []]).call(
+        MockRequest.envFor("/stylesheets/deep/y.css"),
+      );
+      expect(await read((headers as Record<string, string>).location)).toContain(".edited");
+    } finally {
+      for (const link of links) await FileUtils.rmRfAsync(link);
+    }
+  }, 60_000);
+
+  it("digests an .html file of the application, which vite-plugin-ruby cannot build", async () => {
+    const page = "<p>own</p>\n";
+    await File.writeAsync(`${mainApp}/images/own.html`, page);
+    try {
+      await buildAssets();
+      const path = view().pathToImage("own.html");
+      expect(path).toMatch(/^\/vite\/assets\/own-[\w-]+\.html$/);
+      expect(await read(path)).toBe(page);
+    } finally {
+      await FileUtils.rmRfAsync(`${mainApp}/images/own.html`);
+    }
+  }, 60_000);
+
+  it("digests an .html file of an engine as any other asset", async () => {
+    const page = "<p>bukkits</p>\n";
+    await FileUtils.mkdirPAsync(engineAssets.join("pages/bukkits").toString());
+    await File.writeAsync(engineAssets.join("pages/bukkits/help.html").toString(), page);
+    await buildAssets();
+    const path = view().pathToImage("bukkits/help.html");
+    expect(path).toMatch(/^\/vite\/assets\/help-[\w-]+\.html$/);
+    expect(await read(path)).toBe(page);
+
+    await viteAssetsIn("development");
+    const [, headers] = await new Assets(() => [404, {}, []]).call(
+      MockRequest.envFor("/images/bukkits/help.html"),
+    );
+    expect(await read((headers as Record<string, string>).location)).toBe(page);
+  }, 60_000);
+
+  it("digests the application's own assets in a build that does not know the engines", async () => {
+    const build = spawnSync(vite, ["build", "--config", "vite.config.mjs"], {
+      cwd: root.toString(),
+      encoding: "utf8",
+      env: { ...process.env, RAILS_ENV: "production", NODE_ENV: "production" },
+    });
+    expect(build.status, build.stderr).toBe(0);
+    await viteAssetsIn("production");
+    await Assets.loadDigestedPaths();
+    expect(await read(view().pathToStylesheet("application"))).toContain("body");
+    expect(await read(view().pathToImage("mark.svg"))).toContain("<svg");
+    expect(view().pathToImage("bukkits/mark.svg")).toBe("/images/bukkits/mark.svg");
   }, 60_000);
 });
