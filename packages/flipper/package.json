@@ -88,6 +88,7 @@
     }
   },
   "devDependencies": {
+    "@blazetrails/actionpack": "workspace:*",
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activesupport": "workspace:*",
     "@blazetrails/arel": "workspace:*",
@@ -101,7 +102,9 @@
     "@blazetrails/trails-tsc": "workspace:*",
     "@blazetrails/trailties": "workspace:*",
     "@blazetrails/vitest-matchers": "workspace:*",
-    "@types/node": "26.6.12"
+    "@types/node": "26.6.12",
+    "playwright": "^1.66.1",
+    "vite": "^8.4.6"
   },
   "engines": {
     "node": ">=26"

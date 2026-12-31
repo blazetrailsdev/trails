@@ -119,8 +119,12 @@ export class Basic {
     this.stderr().flush();
   }
 
-  sayStatus(status: unknown, message: unknown, logStatus: unknown = true): void {
-    if (rtest(this.isQuiet()) || logStatus === false) return;
+  sayStatus(
+    status: unknown,
+    message: unknown,
+    logStatus: unknown = true,
+  ): ReturnType<Basic["stdout"]> | null {
+    if (rtest(this.isQuiet()) || logStatus === false) return null;
     const spaces = "  ".repeat(this.padding + 1);
     status = (isSymbol(status) ? symbolToS(status) : toS(status)).padStart(12);
     const margin = " ".repeat((status as string).length) + spaces;
@@ -132,7 +136,7 @@ export class Basic {
     const buffer = `${status}${spaces}${message}\n`;
 
     print.call(this.stdout(), buffer);
-    this.stdout().flush();
+    return this.stdout().flush();
   }
 
   async isYes(statement: unknown, color: unknown = null): Promise<boolean> {

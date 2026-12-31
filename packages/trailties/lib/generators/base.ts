@@ -91,6 +91,7 @@ export interface Base extends Invocation {
   template(source: string, ...args: unknown[]): Promise<unknown>;
   removeFile(path: string, ...args: unknown[]): Promise<unknown>;
   removeDir(path: string, ...args: unknown[]): Promise<unknown>;
+  action: OmitThisParameter<typeof ThorActions.Actions.action>;
   capture: OmitThisParameter<typeof ThorActions.Actions.capture>;
   concat: OmitThisParameter<typeof ThorActions.Actions.concat>;
 }

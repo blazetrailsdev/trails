@@ -112,6 +112,14 @@ raises where Ruby requires `flipper/cloud`, so an app never runs on its local ad
 while it is meant to sync. The engine's `paths["config/routes.rb"]` mounts
 `flipper/cloud/routes`, so it comes with that file.
 
+## `flipper:setup` loads the Active Record adapter itself (`Flipper::Adapters::ActiveRecord`)
+
+Upstream asks `defined?(Flipper::Adapters::ActiveRecord)`, which is true once Bundler has
+required the `flipper-active_record` gem. Here the adapter is a file of this package that
+the app has not imported yet: the initializer this generator writes is what imports it. So
+`setup-generator.ts` imports the adapter when `ActiveRecord::Railtie` is defined, and then
+asks what upstream asks.
+
 ## `TestHelp` has no RSpec branch
 
 trails has no RSpec. `test_help.rb`'s ActiveSupport branch is ported: it hooks

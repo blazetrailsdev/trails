@@ -263,6 +263,7 @@ const ALL_ON = {
   actioncable_affected: "true",
   trailties_affected: "true",
   ember_affected: "true",
+  system_affected: "true",
   trails_tsc_affected: "true",
   tse_compiler_affected: "true",
   unit_tests_affected: "true",
@@ -741,6 +742,17 @@ describe("gates: the changes job's outputs", () => {
     expect(lanes["sqlite-tests"].run).toBe(true);
   });
 
+  it("runs flipper's memcached, generator and system tests on a flipper-only change", () => {
+    const out = at(["packages/flipper/lib/adapters/dalli.ts"]);
+    const changes = { ...planInput(out), sat_lanes: "actioncable" };
+    const { lanes } = plan({ event: "pull_request", draft: false, changes });
+    for (const lane of ["actioncable-redis-tests", "unit-tests", "system-tests"]) {
+      expect(lanes[lane].run, lane).toBe(true);
+    }
+    expect(out.unit_packages.split(" ")).toContain("packages/flipper");
+    expect(lanes["trailties-tests"].run).toBe(false);
+  });
+
   it("hands plan() the gates without the changed-file lists", () => {
     const files = Array.from({ length: 5000 }, (_, i) => `packages/jwt/lib/f${i}.ts`);
     const out = at(files);
@@ -854,6 +866,7 @@ describe("graph-derived package gates", () => {
     actionview_affected: [],
     trailties_affected: [],
     ember_affected: [],
+    system_affected: [],
     rack_affected: [],
     actioncable_affected: ["bcrypt"],
   };
@@ -863,6 +876,7 @@ describe("graph-derived package gates", () => {
     actionview_affected: "actionview autolink activesupport date vitest-matchers",
     trailties_affected:
       "trailties actioncable actionmailer actionpack actionview activerecord arel activejob activemodel bcrypt activesupport globalid rack rack-cache date did-you-mean thor trails-tsc tsc-core vitest-matchers",
+    system_affected: "flipper",
     ember_affected:
       "ember-cli-trails actionpack actionview activesupport nokogiri rack rackup rake ruby-compat trailties vitest-matchers",
     rack_affected:

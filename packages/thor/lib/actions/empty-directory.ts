@@ -4,11 +4,12 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { rbFSend, rbObjRespondTo, rtest, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import type { ActionsHost } from "../actions.js";
+import type { Basic } from "../shell/basic.js";
 
 export type EmptyDirectoryBase = Pick<
   ActionsHost,
-  "options" | "shell" | "destinationRoot" | "relativeToOriginalDestinationRoot"
->;
+  "shell" | "destinationRoot" | "relativeToOriginalDestinationRoot"
+> & { options: { pretend?: unknown; force?: unknown; skip?: unknown } };
 
 type Block = () => unknown;
 
@@ -109,8 +110,8 @@ export class EmptyDirectory {
   }
 
   /** @internal */
-  protected onFileClashBehavior(): void {
-    this.sayStatus("file_clash", ":red");
+  protected onFileClashBehavior(): ReturnType<Basic["sayStatus"]> {
+    return this.sayStatus("file_clash", ":red");
   }
 
   /** @internal */
@@ -119,9 +120,10 @@ export class EmptyDirectory {
   }
 
   /** @internal */
-  protected sayStatus(status: string, color: unknown): void {
+  protected sayStatus(status: string, color: unknown): ReturnType<Basic["sayStatus"]> {
     if (rtest(this.config["verbose"])) {
-      this.base.shell.sayStatus(status, this.relativeDestination, color);
+      return this.base.shell.sayStatus(status, this.relativeDestination, color);
     }
+    return null;
   }
 }

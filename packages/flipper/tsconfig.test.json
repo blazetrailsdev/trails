@@ -11,6 +11,12 @@
       "path": "./tsconfig.json"
     },
     {
+      "path": "../actionpack"
+    },
+    {
+      "path": "../actionpack/tsconfig.test.json"
+    },
+    {
       "path": "../date"
     },
     {
@@ -33,6 +39,9 @@
     },
     {
       "path": "../trailties"
+    },
+    {
+      "path": "../trailties/tsconfig.test.json"
     }
   ]
 }

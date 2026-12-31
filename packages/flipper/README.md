@@ -24,6 +24,17 @@ A promise is truthy, so a check without `await` reads as "on". TypeScript reject
 [`no-misused-promises`](https://typescript-eslint.io/rules/no-misused-promises/)
 lint rule in your app to catch both.
 
+## Setting up a trails app
+
+```sh
+trails generate flipper:setup
+trails db:migrate
+```
+
+`flipper:setup` writes `config/initializers/flipper.ts`. If the app uses Active Record,
+the initializer imports the ActiveRecord adapter, and the generator adds the migration
+for its tables. It needs `@blazetrails/trailties` and `@blazetrails/thor`.
+
 ## Storing flags in your database
 
 Import the ActiveRecord adapter once, before the first check. The import makes it the
@@ -46,6 +57,22 @@ trails db:migrate
 `cross_app_flipper_features` and `cross_app_flipper_gates`, pass
 `--table-prefix=cross_app_` to either generator. Both generators also need
 `@blazetrails/trailties` and `@blazetrails/thor`.
+
+## Caching flags in memcached
+
+The Dalli adapter keeps what it reads from another adapter in memcached. Install
+`@blazetrails/dalli` with it:
+
+```ts
+import { Client } from "@blazetrails/dalli";
+import { Flipper } from "@blazetrails/flipper";
+import { Dalli } from "@blazetrails/flipper/adapters/dalli";
+
+const cache = new Client("localhost:11211");
+Flipper.configure((config) => {
+  config.use(Dalli, cache, 300); // seconds; 0, the default, never expires
+});
+```
 
 ## Reading flags over HTTP
 
@@ -224,11 +251,11 @@ the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
-`Failsafe`, `DualWrite`, `OperationLogger`, `Sync`, `Http` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, the engine, `TestHelp`, the `flipper` command, `Feature`, `DSL`,
+`Failsafe`, `DualWrite`, `OperationLogger`, `Sync`, `Http`, `Dalli` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, the engine, `TestHelp`, the `flipper` command, `Feature`, `DSL`,
 `Configuration`, named instances, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
-adapter, in a database that the `flipper:active-record` and `flipper:update`
-generators set up. The other storage adapters, Cloud, the UI and the API are not
+adapter, in a database that the `flipper:setup`,
+`flipper:active-record` and `flipper:update` generators set up. The other storage adapters, Cloud, the UI and the API are not
 here yet.
 
 One package holds what upstream splits into 12 gems. It requires only

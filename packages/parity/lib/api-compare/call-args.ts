@@ -298,8 +298,9 @@ function normalizeLiteralArg(
  */
 const KEBAB_IDENTIFIER = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
 
-/** A colon-separated task name, which a `rails_command` String names in the
- *  spelling a user types: `active_storage:update` is `active-storage:update`. */
+/** A colon-separated task or generator name, which a `rails_command` or Thor `invoke`
+ *  String names in the spelling a user types: `active_storage:update` is
+ *  `active-storage:update`. */
 const TASK_NAME = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)+$/;
 
 /** The TS arguments, with each kebab-case string standing at a positional
@@ -307,7 +308,7 @@ const TASK_NAME = /^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)+$/;
  *  (`Rails.root.join('tmp', 'letter_opener')`), respelled as the Ruby name.
  *  `Array#join` takes one argument, so its separator still compares exactly. */
 function kebabSpellings(callName: string, rubyRaw: string[], tsRaw: string[]): string[] {
-  const namesTask = callName === "rails_command";
+  const namesTask = callName === "rails_command" || callName === "invoke";
   const readsString = namesTask || (callName === "join" && rubyRaw.length > 1);
   const spelling = namesTask ? TASK_NAME : KEBAB_IDENTIFIER;
   return tsRaw.map((tsArg, i) => {
