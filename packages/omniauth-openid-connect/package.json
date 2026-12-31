@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/omniauth-openid-connect",
-  "version": "0.1.0-alpha0.21",
+  "version": "0.1.0-alpha0.22",
   "description": "OpenID Connect sign-in strategy for OmniAuth, mirroring Ruby's omniauth_openid_connect over npm oauth4webapi and @blazetrails/jwt",
   "license": "MIT",
   "repository": {
