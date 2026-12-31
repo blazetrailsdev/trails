@@ -329,7 +329,6 @@ export function inlinedFromFindings(
         mirrored.find((entity) => entity.fqn.split("::").pop() === short) ??
         (classes.length === 1 && declared.length === 1 ? classes[0] : undefined);
       const ancestry = counterpart && withTsSuperclass(counterpart, klass, name, rubyClasses);
-      // compare.ts pairs a constructor with a module only as its includer's.
       const includer =
         ancestry && paired !== undefined && modules.has(ancestry.fqn)
           ? { ...ancestry, info: includerOf(ancestry.info, ancestry.fqn) }

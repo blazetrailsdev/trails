@@ -5231,7 +5231,6 @@ function compareUnder(
     // where it differs from the entity's own file — see `declFileFor`.
     const tsDeclFileByFileNameOwner = new Map<string, Map<string, Map<string, string>>>();
     const tsDeclSiteByTagKey = new Map<string, string>();
-    // The same index, of the file each member a host mixes in is declared in.
     const tsMixedInFromByFileNameOwner = new Map<string, Map<string, Map<string, string>>>();
     // The same population split by the SEAT each owner declares the name on
     // (file → name → owners), so `resolveTsOwner` can pair a Ruby
@@ -5490,7 +5489,6 @@ function compareUnder(
         byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.localSkeleton]);
         tsLocalSkeletonByFileName.set(file, byName);
       }
-      // A tagged constructor that calls nothing still has a cited body to answer for.
       const calls =
         m.calls ??
         (m.inlinedFrom !== undefined && m.name === "constructor" && declaredHere ? [] : undefined);
@@ -6208,7 +6206,6 @@ function compareUnder(
       };
 
       const guardedOnly = new Map<string, { owner: string; tags: InlinedFrom[] }>();
-      // Module FQN → the tagged constructor beside it that ports its includer.
       const includerConstructors = new Map<string, string>();
       const inlinedSegmentsFor = (
         rubyName: string,

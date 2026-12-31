@@ -3152,9 +3152,6 @@ class ApiExtractor
       line: @current_line,
       notes: notes,
     }
-    # A block-less `define_method` takes its signature from a Proc or method
-    # object the walker cannot read (`Kernel.instance_method(:respond_to?)`,
-    # attribute_methods.rb:531), so the empty param list is a placeholder.
     entry[:signatureUnknown] = true if notes == "define_method" && body.nil?
     record_body_facts(entry, body, params_node, fqn) if body
     collect_assigned_ivars(body, @in_sclass ? (target[:classIvars] ||= Set.new) : (target[:ivars] ||= Set.new)) if body

@@ -207,10 +207,8 @@ const rubyCompatBindings = new WeakMap<ts.SourceFile, ReadonlyMap<string, string
 
 const activeSupportBindings = new WeakMap<ts.SourceFile, ReadonlyMap<string, string>>();
 
-/** The calls that write an ivar named by a string, on their first argument. */
 const IVAR_SETTERS = new Set(["rbObjIvarSet", "rbIvarSet", "Reflect.set"]);
 
-/** The modules that export ruby-compat's `include` and `extend`. */
 const MIXIN_SPECIFIERS: ReadonlySet<string> = new Set([
   "@blazetrails/activesupport",
   "@blazetrails/ruby-compat",
@@ -3666,7 +3664,6 @@ export function paramsOfCallableRef(
   return paramsOfSignatures(signatures);
 }
 
-/** The parameters of a property's method declaration, of its widest overload. */
 function widestMethodParams(prop: ts.Symbol): ParamInfo[] | undefined {
   const overloads = (prop.declarations ?? []).filter(ts.isMethodDeclaration);
   if (overloads.length === 0) return undefined;
@@ -6911,9 +6908,6 @@ function extractInterface(
                 instanceMethods.push({
                   name: propName,
                   visibility: propVisibility,
-                  // `Included<>` retypes a `this`-typed member as
-                  // `(...args: A) => R`, whose one parameter is the mapped
-                  // type's; the method it was read from names its own.
                   params: widestMethodParams(prop) ?? paramsOfSignatures(signatures),
                   line: 0,
                   file,
@@ -8959,12 +8953,6 @@ function recordCallSite(
   call.arguments?.forEach(visit);
 }
 
-/**
- * The parameters of the signature `call` resolves to, when an installed package
- * declares it. A workspace package is a symlink the program reads at its real
- * path, so its callee is left to the manifest's own signatures, and TypeScript's
- * lib files declare JavaScript's methods, not a port's.
- */
 function installedCalleeParams(
   call: ts.CallExpression | ts.NewExpression,
 ): ParamInfo[] | undefined {
@@ -10947,14 +10935,6 @@ function memberVisibility(member: ts.ClassElement): "public" | "private" | "prot
  * accessibility modifier or `readonly`, which TypeScript turns into a field of
  * the class. `undefined` for an ordinary parameter, which declares nothing.
  */
-/**
- * The instance fields a class with a tagged constructor or `static new` leaves
- * assigned: what either body writes, the initialized fields and the parameter
- * properties. The writes are the spellings trails has for `@x = …`:
- * `this.x = …`, also through a local holding `this` or, in a `static new`, the
- * instance; `this[_xIvar] = …` for a `Symbol("@x")`; and `rbObjIvarSet`,
- * `rbIvarSet` or `Reflect.set` on `this`.
- */
 function constructorAssignedFields(node: ts.ClassLikeDeclaration): string[] {
   const names = new Set<string>();
   for (const member of node.members) {
@@ -11018,10 +10998,6 @@ function collectAssignedFields(body: ts.Node, inStaticNew: boolean, names: Set<s
   visit(body);
 }
 
-/**
- * `x` for a constant holding `Symbol("@x")`, an ivar kept off the public type.
- * Another package's `.d.ts` has only `const _xIvar: unique symbol` to read.
- */
 function ivarSymbolName(expr: ts.Expression): string | undefined {
   const name = ts.isPropertyAccessExpression(expr) ? expr.name : expr;
   let symbol = currentChecker?.getSymbolAtLocation(name);
