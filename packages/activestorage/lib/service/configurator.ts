@@ -18,12 +18,15 @@ const services: Record<string, () => Promise<unknown>> = {
 
 /** @internal */
 export class Configurator {
-  readonly configurations: Record<string, Record<string, unknown>>;
+  readonly configurations: Record<string, Record<string, unknown> | null | undefined>;
 
   /** @noRailsEquivalent PERMANENT */
-  static async load(configurations: Record<string, Record<string, unknown>>): Promise<void> {
-    for (const { service } of Object.values(configurations)) {
-      const className = String(service);
+  static async load(
+    configurations: Record<string, Record<string, unknown> | null | undefined>,
+  ): Promise<void> {
+    for (const config of Object.values(configurations)) {
+      if (config == null) continue;
+      const className = String(config.service);
       if (!Object.hasOwn(services, camelize(className))) continue;
       const load = services[camelize(className)];
       loadErrors.delete(className);
@@ -39,12 +42,12 @@ export class Configurator {
 
   static build(
     serviceName: string,
-    configurations: Record<string, Record<string, unknown>>,
+    configurations: Record<string, Record<string, unknown> | null | undefined>,
   ): Service {
     return new this(configurations).build(serviceName);
   }
 
-  constructor(configurations: Record<string, Record<string, unknown>>) {
+  constructor(configurations: Record<string, Record<string, unknown> | null | undefined>) {
     this.configurations = configurations;
   }
 

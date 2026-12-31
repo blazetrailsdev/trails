@@ -70,7 +70,7 @@ export interface ActiveStorageConfig extends OrderedOptions {
   streamingChunkMaxSize?: number;
   queues?: InheritableOptions;
   precompileAssets?: boolean;
-  serviceConfigurations?: Record<string, Record<string, unknown>>;
+  serviceConfigurations?: Record<string, Record<string, unknown> | null | undefined>;
   service?: string | null;
   multipleFileFieldIncludeHidden?: boolean | null;
 }
@@ -304,7 +304,7 @@ export class Engine extends TrailsEngine {
       if (!(await File.isExistAsync(configFile)))
         configFile = resolveTsThenJs(File.join(TopLevel.Trails!.root()!, "config/storage.ts"));
       const configFileExist = await File.isExistAsync(configFile);
-      const mod: { default?: Record<string, Record<string, unknown>> } | null =
+      const mod: { default?: Record<string, Record<string, unknown> | null | undefined> } | null =
         configFileExist && app.config.activeStorage.serviceConfigurations == null
           ? await loadIseqEval(configFile)
           : null;

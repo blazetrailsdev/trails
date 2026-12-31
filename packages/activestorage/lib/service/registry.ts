@@ -7,12 +7,12 @@ import { Configurator } from "./configurator.js";
 /** @internal */
 export class Registry {
   /** @internal */
-  private configurations: Record<string, Record<string, unknown>>;
+  private configurations: Record<string, Record<string, unknown> | null | undefined>;
   /** @internal */
   private services: Record<string, Service>;
   private _configurator: Configurator | undefined;
 
-  constructor(configurations: Record<string, Record<string, unknown>>) {
+  constructor(configurations: Record<string, Record<string, unknown> | null | undefined>) {
     this.configurations = configurations;
     this.services = {};
   }
