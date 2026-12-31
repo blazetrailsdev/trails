@@ -304,9 +304,9 @@ describe("rbEqual over an element whose equals is async", () => {
   const element = () => ({ __proto__: { equals: async () => false } });
 
   it("raises instead of reading the promise as true", () => {
-    expect(() => rbEqual([element()], [1])).toThrow("== answered a promise for an Array element");
+    expect(() => rbEqual([element()], [1])).toThrow("== answered a promise for an element");
     expect(() => rbEqual({ a: element() }, { a: 1 })).toThrow(
-      "== answered a promise for a Hash value",
+      "== answered a promise for an element",
     );
   });
 });

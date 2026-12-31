@@ -168,12 +168,28 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
   if (Array.isArray(a)) {
     if (!eql && !Array.isArray(b)) {
       if (!rbObjRespondTo(b, "toAry")) return false;
-      return answered(rbEqual(b, a), "#to_ary receiver");
+      const result: unknown = rbEqual(b, a);
+      /** @inventedArm if — PERMANENT */
+      if (result instanceof Promise) {
+        throw new TypeError("== answered a promise for #to_ary receiver: await its equals", {
+          cause: new Thread(() => result),
+        });
+      }
+      return result as boolean;
     }
     return (
       Array.isArray(b) &&
       a.length === b.length &&
-      a.every((element, i) => answered(equalOrEql(element, b[i], eql), "an Array element"))
+      a.every((element, i) => {
+        const result: unknown = equalOrEql(element, b[i], eql);
+        /** @inventedArm if — PERMANENT */
+        if (result instanceof Promise) {
+          throw new TypeError("== answered a promise for an element: await its equals", {
+            cause: new Thread(() => result),
+          });
+        }
+        return result as boolean;
+      })
     );
   }
   /* boundary: a JS Date is one of the values a ported `==` is handed, and
@@ -188,15 +204,6 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
      Ruby value, so the arm reads whichever the operand is. */
   if (isHash(a)) return rbHashEqual(a, b, eql);
   return false;
-}
-
-function answered(result: unknown, receiver: string): boolean {
-  if (result instanceof Promise) {
-    throw new TypeError(`== answered a promise for ${receiver}: await its equals`, {
-      cause: new Thread(() => result),
-    });
-  }
-  return result as boolean;
 }
 
 /** @perf 70ns — PERMANENT */
@@ -247,7 +254,7 @@ export function rbHashEqual(a: unknown, b: unknown, eql: boolean): boolean {
      (`eql_i`'s `data->eql ? rb_eql : rb_equal`, `hash.c:3724`). */
   return entriesA.every(([key, value]) => {
     const found = entriesB.find(([otherKey]) => rbEql(key, otherKey));
-    return found !== undefined && answered(equalOrEql(value, found[1], eql), "a Hash value");
+    return found !== undefined && equalOrEql([value], [found[1]], eql);
   });
 }
 
