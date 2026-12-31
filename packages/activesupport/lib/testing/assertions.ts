@@ -37,6 +37,7 @@ import { SignalException } from "@blazetrails/ruby-compat/signal-exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbStrRespondTo } from "@blazetrails/ruby-compat/string/method-table";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
+import { Thread } from "@blazetrails/ruby-compat/thread";
 import { verbose } from "@blazetrails/ruby-compat/verbose";
 import { _testCaseIdentity, taggedLogger } from "./tagged-logging.js";
 import * as MinitestAssertions from "./assertions.js";
@@ -436,7 +437,9 @@ export const UNTRACKED: unique symbol = Symbol("UNTRACKED");
 
 type Expression<T> = () => T | Promise<T>;
 
-type AsyncEquals = { equals(other: unknown): Promise<unknown> };
+type AsyncEquals =
+  | { equals(other: unknown): Promise<unknown> }
+  | { records(): Promise<unknown>; equals(other: unknown): unknown };
 type NotAny<T> = 0 extends 1 & T ? never : T;
 
 export function assertNot(object: unknown, message?: string | (() => string) | null): true {
@@ -599,7 +602,10 @@ export async function assertChanges<T>(
 
   const after = await rbProcCall(exp);
 
-  const already = isFalsy(await equal(before, to)) ? null : await muPpAsync(to);
+  const already =
+    isFalsy(await equal(before, after)) || isFalsy(await equal(before, to))
+      ? null
+      : await muPpAsync(to);
   const richMessage = () => {
     const codeString = rbObjRespondTo(expression, "call")
       ? _callableToSourceString(expression)
@@ -653,13 +659,17 @@ export async function assertNoChanges<T>(
 
   const after = await rbProcCall(exp);
 
+  const inspects = isFalsy(await equal(before, after))
+    ? await awaitInspects(before, after)
+    : undefined;
   const richMessage = () => {
     const codeString = rbObjRespondTo(expression, "call")
       ? _callableToSourceString(expression)
       : expression;
     let error = `\`${codeString}\` changed.`;
     if (message) error = `${message}.\n${error}`;
-    if (Minitest.VERSION > "6") error = `${error}\n${MinitestAssertions.diff(before, after)}`;
+    if (Minitest.VERSION > "6")
+      error = `${error}\n${MinitestAssertions.diff(withInspects(before, inspects), withInspects(after, inspects))}`;
     return error;
   };
 
@@ -971,7 +981,17 @@ function respondsToInclude(collection: unknown): boolean {
 
 function collectionIncludes(collection: unknown, obj: unknown): boolean | Promise<boolean> {
   if (typeof collection === "string") return collection.includes(obj as string);
-  if (Array.isArray(collection)) return collection.some((element) => rbEqual([element], [obj]));
+  if (Array.isArray(collection)) {
+    return collection.some((element) => {
+      const result: unknown = rbEqual(element, obj);
+      if (result instanceof Promise) {
+        throw new TypeError("== answered a promise for an Array element: await its equals", {
+          cause: new Thread(() => result),
+        });
+      }
+      return !isFalsy(result);
+    });
+  }
   const target = collection as {
     include?(obj: unknown): boolean;
     isInclude?(obj: unknown): boolean | Promise<boolean>;
@@ -1213,7 +1233,7 @@ function isRecords(obj: unknown): obj is AsyncEquals {
 function equal(exp: unknown, act: unknown): unknown {
   if (Array.isArray(exp) && isRecords(act)) return equal(act, exp);
   const result: unknown = rbEqual(exp, act);
-  return isRecords(exp) ? Promise.resolve(result) : result;
+  return isRecords(exp) || isRecords(act) ? Promise.resolve(result) : result;
 }
 
 export function assertEqual<T extends AsyncEquals>(
@@ -1222,7 +1242,7 @@ export function assertEqual<T extends AsyncEquals>(
   msg?: string | (() => string) | null,
 ): Promise<true>;
 export function assertEqual<T extends AsyncEquals>(
-  exp: readonly unknown[],
+  exp: unknown,
   act: NotAny<T>,
   msg?: string | (() => string) | null,
 ): Promise<true>;
@@ -1283,7 +1303,7 @@ export function assertNotEqual<T extends AsyncEquals>(
   msg?: string | (() => string) | null,
 ): Promise<true>;
 export function assertNotEqual<T extends AsyncEquals>(
-  exp: readonly unknown[],
+  exp: unknown,
   act: NotAny<T>,
   msg?: string | (() => string) | null,
 ): Promise<true>;

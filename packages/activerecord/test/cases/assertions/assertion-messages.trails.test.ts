@@ -11,6 +11,7 @@ import {
   assertNotIncludes,
   assertPredicate,
   assertSame,
+  Minitest,
 } from "@blazetrails/activesupport/testing/assertions";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
@@ -128,6 +129,11 @@ describe("an assertion that compares a relation", () => {
     await assertNotEqual(relation(), []);
     await assertNotEqual([], relation());
     await assertNotEqual(relation(), null);
+    const unequal: Promise<true> = assertEqual(5, relation());
+    await expect(unequal).rejects.toThrow(post.inspect());
+    const refuted: Promise<true> = assertNotEqual(5, relation());
+    await refuted;
+    await expect(assertEqual(null, relation())).rejects.toThrow(post.inspect());
 
     await expect(assertEqual(relation(), [])).rejects.toThrow(post.inspect());
     await expect(assertEqual([], relation())).rejects.toThrow(post.inspect());
@@ -153,7 +159,52 @@ describe("an assertion that compares a relation", () => {
     const relation = () => Post.where({ id: post.id });
     expect(() => assertEqual([relation()], [[]])).toThrow(TypeError);
     expect(() => assertIncludes([relation()], [])).toThrow(TypeError);
+    assertIncludes([1, relation()] as unknown[], relation());
+    expect(() => assertIncludes([1, relation()] as unknown[], Post.all())).toThrow("to include");
     expect(() => assertEqual({ posts: relation() }, { posts: [] })).toThrow(TypeError);
+  });
+
+  it("compares before with to: only once the value did not change", async () => {
+    const strict = (value: number) => ({
+      equals(other: { value: number }) {
+        if (typeof other !== "object") throw new TypeError("foreign operand");
+        return other.value === value;
+      },
+      value,
+    });
+    let value = strict(1);
+    await assertChanges(
+      () => value,
+      null,
+      {},
+      () => {
+        value = strict(2);
+      },
+    );
+  });
+
+  it("shows the nested records in the diff of assertNoChanges", async () => {
+    const post = (await Post.first())!;
+    const version = Minitest.VERSION;
+    Minitest.VERSION = "6.0.6";
+    try {
+      for (const before of [[Post.where({ id: post.id })], null]) {
+        let value: unknown = before;
+        const after = before === null ? [Post.where({ id: post.id })] : [];
+        await expect(
+          assertNoChanges(
+            () => value,
+            null,
+            {},
+            () => {
+              value = after;
+            },
+          ),
+        ).rejects.toThrow(post.inspect());
+      }
+    } finally {
+      Minitest.VERSION = version;
+    }
   });
 
   it("awaits from: and to: in assertChanges and assertNoChanges", async () => {

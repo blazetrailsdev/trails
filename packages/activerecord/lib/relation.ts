@@ -1634,20 +1634,21 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
     return this.where(args).deleteAll();
   }
 
-  async equals(other: unknown): Promise<boolean | undefined> {
+  equals(other: unknown): boolean | undefined | Promise<boolean | undefined> {
     if (
       other instanceof Associations.CollectionProxy ||
       other instanceof ActiveRecord.AssociationRelation
     ) {
-      return this.equals(await other.records());
+      return other.records().then((records) => this.equals(records));
     }
     if (other instanceof Relation) {
       return other.toSql() === this.toSql();
     }
     if (Array.isArray(other)) {
-      const records = await this.records();
-      if (records.length !== other.length) return false;
-      return records.every((rec, i) => rec.equals(other[i]));
+      return this.records().then(
+        (records) =>
+          records.length === other.length && records.every((rec, i) => rec.equals(other[i])),
+      );
     }
     return undefined;
   }

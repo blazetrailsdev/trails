@@ -4,7 +4,9 @@ import { constSet } from "@blazetrails/ruby-compat/include";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { fixtures } from "../../../support/use-fixtures.js";
 import { Preloader } from "../../../../lib/associations/preloader.js";
+import { Batch } from "../../../../lib/associations/preloader/batch.js";
 import { Author } from "../../../models/author.js";
+import { Post } from "../../../models/post.js";
 import { LoaderQuery } from "../../../../lib/associations/preloader/association.js";
 
 constSet(TopLevel, "Author", Author);
@@ -33,7 +35,7 @@ describe("Preloader::Association::LoaderQuery", () => {
   });
 
   describe("with a real scope", () => {
-    const { authors } = fixtures(["authors", "posts"]);
+    const { authors, self } = fixtures(["authors", "posts"]);
 
     it("compares two separately built equal scopes as equal", async () => {
       const loaderFor = async () =>
@@ -57,6 +59,30 @@ describe("Preloader::Association::LoaderQuery", () => {
       }).loaders();
       const grouped = groupBy(loaders, (loader) => loader.loaderQuery());
       expect([...grouped.values()].map((similar) => similar.length)).toEqual([2, 1]);
+    });
+
+    it("compares the relations of two CTEs by their SQL", async () => {
+      const cte = (id: number) => Post.with({ cte: Post.where({ id }) });
+      const query = (id: number) => new LoaderQuery(cte(id), "author_id");
+      expect(query(1).eql(query(1))).toBe(true);
+      expect(query(1).eql(query(2))).toBe(false);
+
+      const preload = async (ids: [number, number]) => {
+        const records = [await Author.find(1), await Author.find(1)];
+        const preloaders = ids.map(
+          (id, i) =>
+            new Preloader({
+              records: [records[i]],
+              associations: ["posts"],
+              scope: cte(id),
+              associateByDefault: false,
+            }),
+        );
+        const sql = await self().captureSql({}, () => new Batch(preloaders).call());
+        return sql.length;
+      };
+      expect(await preload([1, 1])).toBe(1);
+      expect(await preload([1, 2])).toBe(2);
     });
   });
 });
