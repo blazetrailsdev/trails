@@ -21,6 +21,11 @@
  * parameter, on which nothing can be called. A callback whose value Ruby does
  * not know takes `unknown`, so this count has no receipt.
  *
+ * `--types-changed <file>` appends `changed=true` to the file when the public
+ * types of a package differ from the base ref's ({@link changedTypes}). CI runs
+ * the examples type check on it, so a package PR that breaks an example fails
+ * before it merges.
+ *
  * `--list` prints the count per package, highest share first, and gates nothing.
  *
  * Hard rules: no node:* imports, no process.*, async fs only, no third-party
@@ -441,26 +446,36 @@ async function shippedPackages(root: string): Promise<string[]> {
   return names;
 }
 
-/** The text of each declaration file under the shipped packages' `dist/`, by repo-relative path. */
+/**
+ * What the shipped packages publish to a type checker, by repo-relative path: the
+ * text of each declaration file under `dist/` and `types/`, and the entry points
+ * of each `package.json`.
+ */
 async function declarations(
   root: string,
   packages: readonly string[],
 ): Promise<Map<string, string>> {
   const files = new Map<string, string>();
   for (const name of packages) {
-    const dist = path.join(root, "packages", name, "dist");
-    const entries = (await exists(dist)) ? await fs.readdir(dist, { recursive: true }) : [];
-    for (const entry of entries.sort()) {
-      if (!entry.endsWith(".d.ts")) continue;
-      const file = path.join(dist, entry);
-      files.set(path.relative(root, file), await fs.readFile(file, "utf8"));
+    const manifest = path.join(root, "packages", name, "package.json");
+    if (!(await exists(manifest))) continue;
+    const { types, exports, publishConfig } = JSON.parse(await fs.readFile(manifest, "utf8"));
+    files.set(path.relative(root, manifest), JSON.stringify({ types, exports, publishConfig }));
+    for (const directory of ["dist", "types"]) {
+      const dir = path.join(root, "packages", name, directory);
+      const entries = (await exists(dir)) ? await fs.readdir(dir, { recursive: true }) : [];
+      for (const entry of entries.sort()) {
+        if (!/\.d\.m?ts$/.test(entry)) continue;
+        const file = path.join(dir, entry);
+        files.set(path.relative(root, file), await fs.readFile(file, "utf8"));
+      }
     }
   }
   return files;
 }
 
 const BUILD_INPUT =
-  /^(?:packages\/[^/]+\/(?:lib\/.*\.[cm]?tsx?|tsconfig[^/]*\.json|package\.json)|tsconfig[^/]*\.json|package\.json|pnpm-lock\.yaml)$/;
+  /^(?:packages\/[^/]+\/(?:lib\/.*\.[cm]?tsx?|types\/.*\.d\.m?ts|wasm\/.*\.d\.mts\.append|tsconfig[^/]*\.json|package\.json)|tsconfig[^/]*\.json|package\.json|pnpm-lock\.yaml)$/;
 
 async function changedInputs(ref: string, cwd: string): Promise<string[]> {
   const diffed = await git(["diff", "--name-only", "--no-renames", ref], cwd);
@@ -566,6 +581,11 @@ async function buildAt(
       });
     }
   }
+  if (await git(["diff", "--name-only", ref, "--", "packages/libxml2-wasm"], cwd)) {
+    const wasm = path.join(tree, "packages/libxml2-wasm");
+    const { scripts } = JSON.parse(await fs.readFile(path.join(wasm, "package.json"), "utf8"));
+    await promisify(execFile)("sh", ["-c", scripts.build], { cwd: wasm });
+  }
   const tsc = path.join(cwd, "node_modules/.bin/tsc");
   const projects: string[] = [];
   for (const name of packages) {
@@ -636,6 +656,27 @@ export function neverCallbackExceedances(
   return rows;
 }
 
+function withoutComments(text: string, file: string): string {
+  return ts.createPrinter({ removeComments: true }).printFile(parse(text, file));
+}
+
+/**
+ * The files of {@link declarations} that are not the same in `base` and `current`,
+ * comments aside. An `@internal` declaration counts, since an app calls and
+ * overrides what Ruby has private. So does a private member, whose name is all a
+ * declaration file keeps of it: a first one makes its class nominal.
+ */
+export function changedTypes(
+  base: ReadonlyMap<string, string>,
+  current: ReadonlyMap<string, string>,
+): string[] {
+  return [...new Set([...base.keys(), ...current.keys()])].sort().filter((file) => {
+    const [was, now] = [base.get(file) ?? "", current.get(file) ?? ""];
+    if (was === now) return false;
+    return file.endsWith(".json") || withoutComments(was, file) !== withoutComments(now, file);
+  });
+}
+
 function list(files: ReadonlyMap<string, string>): string {
   const packages = new Map<string, { members: number; unknown: number }>();
   for (const [file, text] of files) {
@@ -660,7 +701,10 @@ function list(files: ReadonlyMap<string, string>): string {
 
 export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promise<string> {
   const packages = await shippedPackages(cwd);
-  const current = await declarations(cwd, packages);
+  const published = await declarations(cwd, packages);
+  const counted = (files: ReadonlyMap<string, string>): Map<string, string> =>
+    new Map([...files].filter(([file]) => /^packages\/[^/]+\/dist\/.*\.d\.ts$/.test(file)));
+  const current = counted(published);
   if (current.size === 0) throw new Error("unknown-count gate: run `pnpm build` first");
   if (argv.includes("--list")) return list(current);
   const faults = [...current]
@@ -676,7 +720,15 @@ export async function main(argv: readonly string[] = [], cwd = ROOT_DIR): Promis
   ).trim();
   const inputs = await changedInputs(ref, cwd);
   if (inputs.length === 0) return `unknown-count gate: OK (nothing built differs from ${baseRef})`;
-  const base = await declarationsAt(ref, packages, cwd);
+  const publishedAtBase = await declarationsAt(ref, packages, cwd);
+  const base = counted(publishedAtBase);
+  const typesChanged = argv.indexOf("--types-changed");
+  if (typesChanged >= 0) {
+    const output = argv[typesChanged + 1];
+    if (output === undefined) throw new Error("usage: --types-changed <file>");
+    if (changedTypes(publishedAtBase, published).length > 0)
+      await fs.appendFile(output, "changed=true\n");
+  }
   const renamed = await renamedFrom(ref, cwd);
   const never = neverCallbackExceedances(base, current, renamed);
   if (never.length > 0) {

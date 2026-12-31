@@ -263,13 +263,14 @@ jobs:
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['dx-types']
         run: pnpm readmes:typecheck
       - if: ${{ github.event_name == 'pull_request' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck }}
-        run: pnpm parity:types:unknown:ci
+        id: types
+        run: pnpm parity:types:unknown:ci --types-changed "$GITHUB_OUTPUT"
       # RFC 0192: boot-graph per-package loaded/shipped table on the
       # serverless-lambda example; fails on a ruby-compat rise or a stale scc-map.
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
         run: pnpm tsx scripts/boot-graph/measure.mts
       - name: Examples type check
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples || (fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps['examples-on-types'] && steps.types.outputs.changed == 'true')) }}
         run: pnpm examples:typecheck
       - name: Devise gallery tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' && fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.examples }}
