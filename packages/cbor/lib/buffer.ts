@@ -3,7 +3,8 @@ import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbFSend, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { stringValue } from "@blazetrails/ruby-compat/string/support";
+import { num2long, stringValue } from "@blazetrails/ruby-compat/string/support";
+import { RangeError } from "@blazetrails/ruby-compat/range-error";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { CBOR } from "./namespaces.js";
 
@@ -48,6 +49,33 @@ function long2num(length: number | bigint): number {
 }
 
 /** @internal */
+export function rbUll2inum(n: bigint): number | bigint {
+  return n <= BigInt(Number.MAX_SAFE_INTEGER) && n >= BigInt(Number.MIN_SAFE_INTEGER)
+    ? Number(n)
+    : n;
+}
+
+/** @internal */
+export function num2ulong(n: unknown): bigint {
+  if (n == null) throw new TypeError("no implicit conversion of nil into Integer");
+  if (typeof n === "number" && Number.isInteger(n)) n = BigInt(n);
+  if (typeof n === "bigint") {
+    if (n > 0xffff_ffff_ffff_ffffn) {
+      throw new RangeError("bignum too big to convert into `unsigned long'");
+    }
+    if (n < -0x8000_0000_0000_0000n) {
+      throw new RangeError("bignum out of range of unsigned long");
+    }
+    return n;
+  }
+  return BigInt(num2long(n));
+}
+
+function fix2ulong(n: number): number | bigint {
+  return n < 0 ? BigInt.asUintN(64, BigInt(n)) : n;
+}
+
+/** @internal */
 export function concat(string: Uint8Array[]): Uint8Array {
   const all = new Uint8Array(string.reduce((size, chunk) => size + chunk.length, 0));
   let offset = 0;
@@ -85,11 +113,11 @@ export class Buffer {
   private _io: unknown = null;
   private ioPartialReadMethod = "read";
   private ioWriteAllMethod = "write";
-  private writeReferenceThreshold = MSGPACK_BUFFER_STRING_WRITE_REFERENCE_DEFAULT;
-  private readReferenceThreshold = MSGPACK_BUFFER_STRING_READ_REFERENCE_DEFAULT;
+  private writeReferenceThreshold: number | bigint = MSGPACK_BUFFER_STRING_WRITE_REFERENCE_DEFAULT;
+  private readReferenceThreshold: number | bigint = MSGPACK_BUFFER_STRING_READ_REFERENCE_DEFAULT;
   private tailMem: ArrayBufferLike | null = null;
   private mappedString = new WeakSet<ArrayBufferLike>();
-  private ioBufferSize = MSGPACK_BUFFER_IO_BUFFER_SIZE_DEFAULT;
+  private ioBufferSize: number | bigint = MSGPACK_BUFFER_IO_BUFFER_SIZE_DEFAULT;
 
   constructor(...args: unknown[]) {
     let io: unknown = null;
@@ -129,17 +157,17 @@ export class Buffer {
     if (options != null) {
       let v = (options as { readReferenceThreshold?: number | null }).readReferenceThreshold;
       if (v != null) {
-        this.readReferenceThreshold = Math.max(v, MSGPACK_BUFFER_STRING_READ_REFERENCE_MINIMUM);
+        this.setReadReferenceThreshold(rbUll2inum(BigInt.asUintN(64, num2ulong(v))));
       }
 
       v = (options as { writeReferenceThreshold?: number | null }).writeReferenceThreshold;
       if (v != null) {
-        this.setWriteReferenceThreshold(v);
+        this.setWriteReferenceThreshold(rbUll2inum(BigInt.asUintN(64, num2ulong(v))));
       }
 
       v = (options as { ioBufferSize?: number | null }).ioBufferSize;
       if (v != null) {
-        this.ioBufferSize = Math.max(v, MSGPACK_BUFFER_IO_BUFFER_SIZE_MINIMUM);
+        this.setIoBufferSize(rbUll2inum(BigInt.asUintN(64, num2ulong(v))));
       }
     }
   }
@@ -148,8 +176,25 @@ export class Buffer {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  setWriteReferenceThreshold(length: number): void {
-    this.writeReferenceThreshold = Math.max(length, MSGPACK_BUFFER_STRING_WRITE_REFERENCE_MINIMUM);
+  setWriteReferenceThreshold(length: number | bigint): void {
+    if (length < MSGPACK_BUFFER_STRING_WRITE_REFERENCE_MINIMUM) {
+      length = MSGPACK_BUFFER_STRING_WRITE_REFERENCE_MINIMUM;
+    }
+    this.writeReferenceThreshold = length;
+  }
+
+  private setReadReferenceThreshold(length: number | bigint): void {
+    if (length < MSGPACK_BUFFER_STRING_READ_REFERENCE_MINIMUM) {
+      length = MSGPACK_BUFFER_STRING_READ_REFERENCE_MINIMUM;
+    }
+    this.readReferenceThreshold = length;
+  }
+
+  private setIoBufferSize(length: number | bigint): void {
+    if (length < MSGPACK_BUFFER_IO_BUFFER_SIZE_MINIMUM) {
+      length = MSGPACK_BUFFER_IO_BUFFER_SIZE_MINIMUM;
+    }
+    this.ioBufferSize = length;
   }
 
   clear(): null {
@@ -185,7 +230,8 @@ export class Buffer {
     return this;
   }
 
-  skip(n: number): number {
+  skip(sn: number): number {
+    const n = fix2ulong(sn);
     if (n === 0) {
       return 0;
     }
@@ -193,7 +239,8 @@ export class Buffer {
     return this.readUntilEof(null, n);
   }
 
-  skipAll(n: number): this {
+  skipAll(sn: number): this {
+    const n = fix2ulong(sn);
     if (n === 0) {
       return this;
     }
@@ -207,14 +254,15 @@ export class Buffer {
     return this;
   }
 
-  readAll(n?: number, buffer: string | Uint8Array | null = null): Uint8Array {
+  readAll(sn?: number, buffer: string | Uint8Array | null = null): Uint8Array {
     if (buffer != null) {
       CHECK_STRING_TYPE(buffer);
     }
 
-    if (n === undefined) {
+    if (sn === undefined) {
       return this.bufferReadAll(buffer);
     }
+    const n = fix2ulong(sn);
 
     if (n === 0) {
       return new Uint8Array(0);
@@ -230,14 +278,15 @@ export class Buffer {
     return concat(string);
   }
 
-  read(n?: number, buffer: string | Uint8Array | null = null): Uint8Array | null {
+  read(sn?: number, buffer: string | Uint8Array | null = null): Uint8Array | null {
     if (buffer != null) {
       CHECK_STRING_TYPE(buffer);
     }
 
-    if (n === undefined) {
+    if (sn === undefined) {
       return this.bufferReadAll(buffer);
     }
+    const n = fix2ulong(sn);
 
     if (n === 0) {
       return new Uint8Array(0);
@@ -309,7 +358,7 @@ export class Buffer {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  ensureReadable(require: number): boolean {
+  ensureReadable(require: number | bigint): boolean {
     if (this.topReadableSize() < require) {
       let sz = this.size();
       if (sz < require) {
@@ -355,7 +404,7 @@ export class Buffer {
   }
 
   private feedFromIo(): number {
-    let ioBuffer = rbFSend(this._io, this.ioPartialReadMethod, this.ioBufferSize) as
+    let ioBuffer = rbFSend(this._io, this.ioPartialReadMethod, long2num(this.ioBufferSize)) as
       string | Uint8Array | null;
     if (ioBuffer == null) {
       throw new EOFError("IO reached end of file");
@@ -530,7 +579,7 @@ export class Buffer {
     }
   }
 
-  private readUntilEof(out: Uint8Array[] | null, max: number): number {
+  private readUntilEof(out: Uint8Array[] | null, max: number | bigint): number {
     if (this._io != null) {
       let sz = 0;
       try {
@@ -559,7 +608,7 @@ export class Buffer {
             if (max <= rl) {
               break;
             } else {
-              max -= rl;
+              max = typeof max === "bigint" ? max - BigInt(rl) : max - rl;
             }
           }
         }
@@ -722,7 +771,7 @@ export class Buffer {
     return r;
   }
 
-  private bufferSkip(length: number): number {
+  private bufferSkip(length: number | bigint): number {
     if (length === 0) {
       return 0;
     }
@@ -749,15 +798,17 @@ export class Buffer {
     return rl;
   }
 
-  private skipFromIo(length: number): number {
-    const ret = rbFSend(this._io, this.ioPartialReadMethod, length) as string | Uint8Array | null;
+  private skipFromIo(length: number | bigint): number {
+    const ret = rbFSend(this._io, this.ioPartialReadMethod, long2num(length)) as
+      string | Uint8Array | null;
     if (ret == null) {
       return 0;
     }
     return ret.length;
   }
 
-  private skipNonblock(length: number): number {
+  private skipNonblock(length: number | bigint): number {
+    if (typeof length === "bigint") length = Number.MAX_SAFE_INTEGER;
     const lengthOrig = length;
 
     while (true) {

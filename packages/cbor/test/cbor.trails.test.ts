@@ -256,6 +256,54 @@ describe("CBOR", () => {
   });
 });
 
+describe("CBOR::Buffer with a negative count", () => {
+  const abc = () => {
+    const buffer = new CBOR.Buffer();
+    buffer.write("abc");
+    return buffer;
+  };
+  const defg = (options = {}) => new CBOR.Buffer(new StringIO("defg".repeat(400)), options);
+
+  it("reads and skips all there is", () => {
+    const read = abc();
+    expect(hex(read.read(-1))).toBe("616263");
+    expect(read.isEmpty()).toBe(true);
+    const skip = abc();
+    expect(skip.skip(-5)).toBe(3);
+    expect(skip.isEmpty()).toBe(true);
+  });
+
+  it("raises EOFError from read_all and skip_all, and keeps the bytes", () => {
+    const buffer = abc();
+    expect(() => buffer.readAll(-1)).toThrow(new EOFError("end of buffer reached"));
+    expect(() => buffer.skipAll(-1)).toThrow(new EOFError("end of buffer reached"));
+    expect(hex(buffer.toString())).toBe("616263");
+  });
+
+  it("hands an io the count less what was buffered", () => {
+    for (const method of ["read", "skip"] as const) {
+      expect(() => defg()[method](-1)).toThrow(new ArgumentError("negative length -1 given"));
+      const buffer = defg({ ioBufferSize: 1024 });
+      buffer.readAll(1);
+      expect(() => buffer[method](-1)).toThrow(new ArgumentError("negative length -1024 given"));
+      expect(buffer.size()).toBe(0);
+    }
+    for (const method of ["readAll", "skipAll"] as const) {
+      const buffer = defg();
+      expect(() => buffer[method](-1)).toThrow(EOFError);
+      expect(buffer.size()).toBe(1600);
+    }
+  });
+
+  it("reads a negative option as an unsigned long", () => {
+    expect(() => defg({ ioBufferSize: -1 }).read()).toThrow(
+      new ArgumentError("negative length -1 given"),
+    );
+    expect(hex(defg({ readReferenceThreshold: -1 }).readAll(2))).toBe("6465");
+    expect(() => defg({ ioBufferSize: 2 ** 64 })).toThrow(RangeError);
+  });
+});
+
 describe("CBOR::Buffer#to_a", () => {
   it("answers copies", () => {
     const buffer = new CBOR.Buffer();

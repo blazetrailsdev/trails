@@ -63,8 +63,8 @@ encodes by defining `toCbor(packer)`.
 - **Invalid UTF-8 in a text string** decodes with U+FFFD in place of the bad
   bytes, because a JS string holds no invalid bytes. The gem keeps the bytes.
   With `symbolizeKeys`, such a key is the symbol of its bytes read as Latin-1.
-- **A signaling NaN of four or eight bytes** (`fa7f81ffff`) comes back quiet,
-  as V8 may set the quiet bit of any NaN. The gem keeps the payload.
+- **A signaling NaN** (`f97c01`, `fa7f81ffff`) may come back quiet, as V8 may set
+  the quiet bit of any NaN at any time. The gem keeps the payload.
 - **Integer-like string keys** (`"1"`) of a plain object come first, in number
   order, which is how a JS object orders its keys. To encode them in another
   order, pass a `Map` or a `Hash`.

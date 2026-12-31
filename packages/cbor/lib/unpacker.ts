@@ -8,7 +8,7 @@ import { rbFSend, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compa
 import { rbRegInitStr } from "@blazetrails/ruby-compat/regexp";
 import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { URI } from "@blazetrails/ruby-compat/uri";
-import { Buffer, concat } from "./buffer.js";
+import { Buffer, concat, rbUll2inum } from "./buffer.js";
 import { MalformedFormatError, StackError, TypeError, UnpackError } from "./error.js";
 import { CBOR } from "./namespaces.js";
 import { Simple } from "./simple.js";
@@ -84,12 +84,6 @@ interface StackEntry {
 
 const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 const castbuf = new DataView(new ArrayBuffer(8));
-
-function rbUll2inum(n: bigint): number | bigint {
-  return n <= BigInt(Number.MAX_SAFE_INTEGER) && n >= BigInt(Number.MIN_SAFE_INTEGER)
-    ? Number(n)
-    : n;
-}
 
 function rbIntegerUnpack(bytes: Uint8Array): bigint {
   if (bytes.length === 0) return 0n;

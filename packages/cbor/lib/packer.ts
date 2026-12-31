@@ -5,7 +5,7 @@ import { rbFSend, rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { RangeError } from "@blazetrails/ruby-compat/range-error";
 import { num2long } from "@blazetrails/ruby-compat/string/support";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { Buffer } from "./buffer.js";
+import { Buffer, num2ulong } from "./buffer.js";
 import { CBOR } from "./namespaces.js";
 import type { Simple } from "./simple.js";
 import type { Tagged } from "./tagged.js";
@@ -42,21 +42,6 @@ function num2uint(n: unknown): number {
     );
   }
   return num >>> 0;
-}
-
-function num2ulong(n: unknown): bigint {
-  if (n == null) throw new TypeError("no implicit conversion of nil into Integer");
-  if (typeof n === "number" && Number.isInteger(n)) n = BigInt(n);
-  if (typeof n === "bigint") {
-    if (n > 0xffff_ffff_ffff_ffffn) {
-      throw new RangeError("bignum too big to convert into `unsigned long'");
-    }
-    if (n < -0x8000_0000_0000_0000n) {
-      throw new RangeError("bignum out of range of unsigned long");
-    }
-    return n;
-  }
-  return BigInt(num2long(n));
 }
 
 export class Packer {
