@@ -1617,7 +1617,11 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   const uniqueName = (t: ts.Node): string =>
     `__T${generics.includes(t) ? generics.indexOf(t) : generics.push(t) - 1}`;
   const known = (type: ts.Node): Text => {
+    const isLocal = (name: ts.Identifier): boolean =>
+      !!bindingOf(name) && !ts.isSourceFile(scopeOf(bindingOf(name)!));
+    const queries = nodesIn(type).filter(({ kind }) => kind === kinds.TypeQuery);
     if (namesIn(nodesIn(type)).some(({ text }) => ownTypes.includes(text))) return undefined;
+    if (namesIn(queries.flatMap(nodesIn)).some(isLocal)) return undefined;
     const text = typeText(type, (name) => {
       if (name.parent === type && type.kind === kinds.TypeParameter) return uniqueName(type);
       const found = ts.isTypeReferenceNode(name.parent) ? parameterOf(name) : undefined;
@@ -1862,7 +1866,10 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const constraints = generics.map(({ constraint }) => constraint && known(constraint));
     const type = returnedBy(fn, isThrough);
     if (names.length === 0 || !type) return type;
-    if (generics.some((t, i) => t.constraint && !constraints[i])) return undefined;
+    const isUnread = (constraint: Text, i: number): boolean =>
+      !!generics[i].constraint &&
+      (!constraint || names.slice(i + 1).some((n) => constraint.includes(n)));
+    if (constraints.some(isUnread)) return undefined;
     const { typeArguments: given, arguments: args } = call;
     const inferred = new Set<string>();
     const infer = (name: string): string => {
