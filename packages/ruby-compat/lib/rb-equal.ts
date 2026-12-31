@@ -168,19 +168,12 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
   if (Array.isArray(a)) {
     if (!eql && !Array.isArray(b)) {
       if (!rbObjRespondTo(b, "toAry")) return false;
-      const result: unknown = rbEqual(b, a);
-      /** @inventedArm if — PERMANENT */
-      if (result instanceof Promise) {
-        throw new TypeError("== answered a promise for #to_ary receiver: await its equals", {
-          cause: new Thread(() => result),
-        });
-      }
-      return result as boolean;
+      return answered(rbEqual(b, a), "#to_ary receiver");
     }
     return (
       Array.isArray(b) &&
       a.length === b.length &&
-      a.every((element, i) => equalOrEql(element, b[i], eql))
+      a.every((element, i) => answered(equalOrEql(element, b[i], eql), "an Array element"))
     );
   }
   /* boundary: a JS Date is one of the values a ported `==` is handed, and
@@ -195,6 +188,18 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
      Ruby value, so the arm reads whichever the operand is. */
   if (isHash(a)) return rbHashEqual(a, b, eql);
   return false;
+}
+
+/* `rb_equal` (`vendor/ruby/v3.3.11/object.c:147`) reads the answer with
+   `RBOOL(RTEST(result))`. A promise would read as true, so a comparison that
+   cannot await one raises. */
+function answered(result: unknown, receiver: string): boolean {
+  if (result instanceof Promise) {
+    throw new TypeError(`== answered a promise for ${receiver}: await its equals`, {
+      cause: new Thread(() => result),
+    });
+  }
+  return result as boolean;
 }
 
 /** @perf 70ns — PERMANENT */
@@ -245,7 +250,7 @@ export function rbHashEqual(a: unknown, b: unknown, eql: boolean): boolean {
      (`eql_i`'s `data->eql ? rb_eql : rb_equal`, `hash.c:3724`). */
   return entriesA.every(([key, value]) => {
     const found = entriesB.find(([otherKey]) => rbEql(key, otherKey));
-    return found !== undefined && equalOrEql(value, found[1], eql);
+    return found !== undefined && answered(equalOrEql(value, found[1], eql), "a Hash value");
   });
 }
 
