@@ -5,7 +5,6 @@ import { constDefined } from "@blazetrails/ruby-compat/include";
 import { rtest, TopLevel } from "@blazetrails/ruby-compat/object";
 import { env as ENV } from "@blazetrails/ruby-compat/process-adapter";
 import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
-import type { ActionsHost } from "@blazetrails/thor/actions";
 import { InjectIntoFile } from "@blazetrails/thor/actions/inject-into-file";
 import { Trails } from "@blazetrails/trailties";
 import { Base } from "@blazetrails/trailties/generators";
@@ -78,11 +77,11 @@ https://www.flippercloud.io/docs/guides/migration
   private async configureWithDotenv(): Promise<string | null> {
     for (const file of [".env.development", ".env.local", ".env"]) {
       if (!(await this.isExists(file))) continue;
-      await this.appendToFile(
+      const appended = await this.appendToFile(
         file,
         `\nFLIPPER_CLOUD_TOKEN=${(this.options as SetupOptions).token}\n`,
       );
-      return file;
+      if (rtest(appended)) return file;
     }
     return null;
   }
@@ -97,9 +96,8 @@ https://www.flippercloud.io/docs/guides/migration
     }
 
     const content = `flipper:\n  cloud_token: ${(this.options as SetupOptions).token}\n`;
-    const base = this as unknown as ActionsHost;
-    await base.action(
-      new InjectIntoEncryptedFile(base, await Trails.application!.credentials(), content, {
+    await this.action(
+      new InjectIntoEncryptedFile(this, await Trails.application!.credentials(), content, {
         after: /(?![\s\S])/,
       }),
     );

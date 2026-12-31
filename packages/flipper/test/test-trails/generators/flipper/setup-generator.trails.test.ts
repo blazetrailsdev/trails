@@ -1,9 +1,45 @@
+import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
 import { File } from "@blazetrails/ruby-compat/file";
+import { Application, Trails } from "@blazetrails/trailties";
+import "@blazetrails/trailties/generators";
+import { TestCase } from "@blazetrails/trailties/generators/test-case";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   generatedApp,
   type GeneratedApp,
 } from "../../../../../trailties/test/support/generated-app.js";
+
+import "../../../../lib/flipper.js";
+import { SetupGenerator } from "../../../../lib/generators/flipper/setup-generator.js";
+
+class SetupGeneratorRevokeApp extends Application {}
+class SetupGeneratorRevokeTest extends TestCase {}
+SetupGeneratorRevokeTest.tests(SetupGenerator);
+SetupGeneratorRevokeTest.destination(
+  File.expandPath("../../../../tmp/setup-generator-revoke", import.meta.dirname),
+);
+registerSpecType(/^SetupGeneratorRevokeTest$/, SetupGeneratorRevokeTest);
+
+describe("SetupGeneratorRevokeTest", () => {
+  it("removes the token from the first dotenv file that holds it", async (context) => {
+    const t = context.testCase as TestCase;
+    Trails.application = SetupGeneratorRevokeApp.instance();
+    await Trails.application.loadGenerators();
+    t.prepareDestination();
+    try {
+      File.write(File.join(t.destinationRoot, ".env"), "A=1\n");
+      await t.runGenerator(["--token", "abc123"]);
+      await t.assertFile(".env", /^FLIPPER_CLOUD_TOKEN=abc123$/m);
+
+      File.write(File.join(t.destinationRoot, ".env.development"), "B=1\n");
+      await t.runGenerator(["--token", "abc123"], { behavior: "revoke" });
+      await t.assertFile(".env.development", "B=1\n");
+      await t.assertFile(".env", "A=1\n");
+    } finally {
+      t.rmRf(t.destinationRoot);
+    }
+  });
+});
 
 describe("flipper:setup in a generated app", { timeout: 300_000 }, () => {
   let app: GeneratedApp;

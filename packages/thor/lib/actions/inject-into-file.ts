@@ -77,7 +77,7 @@ export class InjectIntoFile extends EmptyDirectory {
     this._errorOnNoChange = fetch(this.config, "errorOnNoChange", false);
   }
 
-  override async invokeBang(): Promise<void> {
+  override async invokeBang(): Promise<unknown> {
     const content = (
       this.behavior === "after"
         ? rbPlus("\\0", await this.replacement)
@@ -94,19 +94,20 @@ export class InjectIntoFile extends EmptyDirectory {
           ),
         )
       ) {
-        this.sayStatus("invoke");
+        return this.sayStatus("invoke");
       } else if (rtest(this._errorOnNoChange)) {
         throw new Error(`The content of ${this.destination} did not change`);
       } else if (await this.isReplacementPresent()) {
-        this.sayStatus("unchanged", { color: ":blue" });
+        return this.sayStatus("unchanged", { color: ":blue" });
       } else {
-        this.sayStatus("unchanged", { warning: WARNINGS.unchangedNoFlag, color: ":red" });
+        return this.sayStatus("unchanged", { warning: WARNINGS.unchangedNoFlag, color: ":red" });
       }
     } else {
       if (!rtest(this.isPretend())) {
         throw new Error(`The file ${this.destination} does not appear to exist`);
       }
     }
+    return null;
   }
 
   override async revokeBang(): Promise<unknown> {
@@ -135,7 +136,7 @@ export class InjectIntoFile extends EmptyDirectory {
   protected override sayStatus(
     behavior: string,
     { warning = null, color = null }: { warning?: string | null; color?: string | null } = {},
-  ): void {
+  ): unknown {
     let status: string;
     if (behavior === "invoke") {
       if (rbEqual(this.flag, /^/)) {
@@ -153,7 +154,7 @@ export class InjectIntoFile extends EmptyDirectory {
       status = "subtract";
     }
 
-    super.sayStatus(status, rtest(color) ? color : this.config["verbose"]);
+    return super.sayStatus(status, rtest(color) ? color : this.config["verbose"]);
   }
 
   /** @internal */

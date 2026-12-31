@@ -7,8 +7,8 @@ import type { ActionsHost } from "../actions.js";
 
 export type EmptyDirectoryBase = Pick<
   ActionsHost,
-  "options" | "shell" | "destinationRoot" | "relativeToOriginalDestinationRoot"
->;
+  "shell" | "destinationRoot" | "relativeToOriginalDestinationRoot"
+> & { options: { pretend?: unknown; force?: unknown; skip?: unknown } };
 
 type Block = () => unknown;
 
@@ -119,9 +119,10 @@ export class EmptyDirectory {
   }
 
   /** @internal */
-  protected sayStatus(status: string, color: unknown): void {
+  protected sayStatus(status: string, color: unknown): unknown {
     if (rtest(this.config["verbose"])) {
-      this.base.shell.sayStatus(status, this.relativeDestination, color);
+      return this.base.shell.sayStatus(status, this.relativeDestination, color);
     }
+    return null;
   }
 }

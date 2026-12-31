@@ -46,7 +46,7 @@ Trails.application!.configure(function () {
 Flipper.configure((config) => {
   // Configure other adapters that you want to use here:
   // See http://flippercloud.io/docs/adapters
-  // config.use(ActiveSupportCacheStore, Trails.cache, minutes(5));
+  // config.use(ActiveSupportCacheStore, Trails.cache, { expiresIn: minutes(5) });
 });
 
 // Register a group that can be used for enabling features.

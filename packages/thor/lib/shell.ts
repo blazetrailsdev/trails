@@ -47,7 +47,7 @@ export interface Shell {
   isNo(...args: Parameters<Basic["isNo"]>): ReturnType<Basic["isNo"]>;
   say(...args: Parameters<Basic["say"]>): void;
   sayError(...args: Parameters<Basic["sayError"]>): void;
-  sayStatus(...args: Parameters<Basic["sayStatus"]>): void;
+  sayStatus(...args: Parameters<Basic["sayStatus"]>): unknown;
   printInColumns(...args: Parameters<Basic["printInColumns"]>): void;
   printTable(...args: Parameters<Basic["printTable"]>): void;
   printWrapped(...args: Parameters<Basic["printWrapped"]>): void;
@@ -108,7 +108,7 @@ function sayError(this: Shell, ...args: Parameters<Basic["sayError"]>): void {
   return this.shell.sayError(...args);
 }
 
-function sayStatus(this: Shell, ...args: Parameters<Basic["sayStatus"]>): void {
+function sayStatus(this: Shell, ...args: Parameters<Basic["sayStatus"]>): unknown {
   return this.shell.sayStatus(...args);
 }
 
