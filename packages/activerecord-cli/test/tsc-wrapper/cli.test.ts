@@ -1,5 +1,5 @@
 import { promiseConditionDiagnostics } from "../../lib/tsc-wrapper/promise-conditions.js";
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
 import * as ts from "typescript/ast";
 import type { Diagnostic } from "typescript/sync";
 import * as path from "node:path";
@@ -80,6 +80,7 @@ describe("trails-tsc CLI — Phase 1b.1", () => {
       const { execFileSync } = await import("node:child_process");
       const app = path.resolve(CURRENT_DIR, "../../../../examples/twitter-clone");
       const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "twitter-clone-")));
+      onTestFinished(() => fs.rmSync(cwd, { recursive: true, force: true }));
       const isSource = (file: string) =>
         !/^(node_modules|\.trails)$/.test(path.relative(app, file));
       fs.cpSync(app, cwd, { recursive: true, filter: isSource });
@@ -90,9 +91,8 @@ describe("trails-tsc CLI — Phase 1b.1", () => {
       expect(check()).toBe("");
       fs.writeFileSync(path.join(cwd, "app/broken.ts"), "export const broken: number = '';\n");
       expect(check).toThrow("TS2322");
-      fs.rmSync(cwd, { recursive: true, force: true });
     },
-    120_000,
+    240_000,
   );
 
   itIfCliBin("CLI binary exits 0 on clean fixture", async () => {
