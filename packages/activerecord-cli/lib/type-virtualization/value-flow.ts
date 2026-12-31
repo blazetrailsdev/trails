@@ -12,15 +12,15 @@ import {
   literalText,
   mutatedArgument,
   nodesIn,
+  staticClass,
   unwrapped,
   wrapping,
 } from "./walker.js";
 import {
   defaultName,
-  ancestorsOf,
+  calledStatics,
   exportOf,
   importedBinding,
-  staticNamed,
   importedNodes,
   memberOf,
   type Link,
@@ -259,6 +259,11 @@ function flowOver(
     return owner ? `.${name}@${ids.get(owner)}${sealed.has(owner) ? "!" : ""}` : `.${name}`;
   };
   const argumentsKey = (fn: ts.Node): string => memberKey("arguments", fn).slice(1);
+  const calledFrom = memo((self: ts.Expression): ReadonlySet<ts.Node> | undefined => {
+    const cls = classOf(self);
+    const name = ts.isPropertyAccessExpression(self) ? self.name : self;
+    return cls && ts.isClassDeclaration(cls) ? calledStatics(cls, name, link!) : undefined;
+  });
   const classOf = (name: ts.Node | undefined): ClassNode | undefined => {
     const node = resolved(name)?.parent ?? name;
     const value = (node as Partial<ts.VariableDeclaration> | undefined)?.initializer ?? node;
@@ -309,7 +314,11 @@ function flowOver(
   };
   const ownerOf = (receiver: ts.Node): ts.Node | undefined => {
     let node: ts.Node = unwrapped(receiver as ts.Expression);
-    if (ts.isNewExpression(node)) return ownerOfClass(classOf(node.expression));
+    if (ts.isNewExpression(node)) {
+      const { expression } = node;
+      const isBuiltIn = /^(Weak)?(Map|Set)$/.test(expression.getText()) && !resolved(expression);
+      return isBuiltIn ? node : ownerOfClass(classOf(expression));
+    }
     if (node.kind === ts.SyntaxKind.ThisKeyword || node.kind === ts.SyntaxKind.SuperKeyword) {
       while (!ts.isSourceFile(node) && !isClassNode(node.parent)) {
         node = node.parent;
@@ -332,8 +341,9 @@ function flowOver(
         owner = ownerOfParameter(binding.parent as ts.ParameterDeclaration);
     } else if (!owner && isVariable && initializer && !uses.some(writtenFrom)) {
       const value = unwrapped(initializer);
+      const isImport = ({ parent }: ts.Node): boolean => /^Import/.test(ts.SyntaxKind[parent.kind]);
       const isHeld = uses.every(
-        (use) => isAccess(use.parent) || isTaken(use.parent) || isPassedAlone(use),
+        (use) => isAccess(use.parent) || isTaken(use.parent) || isPassedAlone(use) || isImport(use),
       );
       const isAssigned = /\bassign\(\s*this\b/.test(value.getText());
       if (!ts.isObjectLiteralExpression(value)) owner = ownerOf(value);
@@ -493,6 +503,14 @@ function flowOver(
       return [...own, ...usesOf(keyOf(parent.left)).flatMap((use) => callsOf(useNode(use), seen))];
     }
     if (isAccess(parent) && isElement(node)) return own;
+    if (parent.kind === ts.SyntaxKind.ReturnStatement || ts.isArrowFunction(parent)) {
+      let outer: ts.Node = parent;
+      while (!isFunction(outer) && !ts.isSourceFile(outer)) outer = outer.parent;
+      const calls = isFunction(outer) ? callsOf(outer, seen) : [];
+      own.push(
+        ...calls.flatMap(({ call, callback }) => (callback || !call ? [] : callsOf(call, seen))),
+      );
+    }
     const { name, initializer } = parent as Partial<ts.PropertyDeclaration>;
     const isInitial = initializer === node;
     if (isInitial) own.push(...named(name));
@@ -530,29 +548,23 @@ function flowOver(
   const reaching = (value: ts.Node, deep = false, seen: Seen = new Map()): Reached => {
     const nodes = new Set<ts.Node>();
     const classes: Reached["classes"] = [];
-    let selves: { name: string; method: ts.Node }[] = [];
+    let origin: ts.Node | undefined;
     const isSeen = (item: unknown, deep: boolean, step: string): boolean => {
-      const at = selves.map(({ name, method }) => memberKey(name, method)).join("");
+      const at = origin ? memberKey("", origin) : "";
       return !(mark(seen, item, step + at) || (deep && mark(seen, item, `${step} deep${at}`)));
     };
     const isSelf = (call: Called, fn: ts.Node): boolean => {
       const callee = unwrapped(call.expression);
       const { parent: holder } = wrapping(fn);
       const method = ts.isPropertyDeclaration(holder) ? holder : fn;
+      const called = origin ?? method;
+      if (!staticClass(fn)) origin = undefined;
       if (!link || !isAccess(callee) || !ts.isClassDeclaration(method.parent)) return true;
       const self = unwrapped(callee.expression);
-      if (self.kind === ts.SyntaxKind.SuperKeyword) return true;
-      const name = accessName(callee) ?? "";
-      const isKnown = selves.length > 2 || selves.some((s) => s.method === method);
-      const known = isKnown ? selves : [...selves, { name, method }];
-      const cls = classOf(self);
-      if (self.kind === ts.SyntaxKind.ThisKeyword) selves = known;
-      if (!cls || !ts.isClassDeclaration(cls)) return true;
-      const line = ancestorsOf(cls, link);
-      return known.every(({ name, method }) => {
-        const found = staticNamed(line, name);
-        return !found || found === method;
-      });
+      const isOwn = /^(This|Super)K/.test(ts.SyntaxKind[self.kind]);
+      origin = isOwn && accessName(callee) !== undefined ? called : undefined;
+      const reached = isOwn ? undefined : calledFrom(self);
+      return !reached?.size || reached.has(called);
     };
     const visitAll = (values: readonly (ts.Node | undefined)[], deep: boolean): void => {
       for (const node of values) if (node) visit(node, deep);
@@ -566,7 +578,7 @@ function flowOver(
       const fn = param.parent as FunctionNode;
       const own = fn.parameters.filter((p) => p.name.getText() !== "this");
       const at = own.indexOf(param);
-      const outer = selves;
+      const outer = origin;
       for (const { call, callback } of referencesTo(fn)) {
         if (!call) classes.push({ node: fn, instance: false });
         if (!call || !isSelf(call, fn)) continue;
@@ -579,16 +591,25 @@ function flowOver(
         } else if (isSpread || param.dotDotDotToken || fn.kind === ts.SyntaxKind.Constructor)
           visitAll(args, true);
         else visitAll([args[at] && takenFrom(args[at], key)], deep);
-        selves = outer;
+        origin = outer;
       }
-      selves = outer;
+      origin = outer;
+    };
+    const pushExports = (holder: ts.Node, name: string | undefined): void => {
+      if (!hasModules || name === undefined) return;
+      for (const module of modulesOf(holder)) {
+        const node = exportOf(module, name, link!);
+        if (node) classes.push({ node, instance: false });
+      }
     };
     const visitDeclared = (name: ts.Node, deep: boolean): void => {
       let node = name.parent;
       const { propertyName, parent: pattern } = node as ts.BindingElement;
       if (/^ObjectB/.test(ts.SyntaxKind[pattern?.kind])) {
         const { initializer: source } = pattern.parent as ts.VariableDeclaration;
-        follow(memberKey(textOf(propertyName ?? name), source && ownerOf(source)), deep);
+        const key = textOf(propertyName ?? name);
+        if (source) pushExports(source, key);
+        follow(memberKey(key, source && ownerOf(source)), deep);
       }
       for (; isPattern(node); node = node.parent)
         visitAll([(node as Partial<ts.BindingElement>).initializer], deep);
@@ -672,11 +693,9 @@ function flowOver(
       }
       if (isAccess(node)) {
         if (ts.isPropertyAccessExpression(node)) classes.push({ node, instance: false });
-        const name = hasModules && !resolved(node) ? accessName(node) : undefined;
-        for (const module of name === undefined ? [] : modulesOf(node.expression)) {
-          const exported = exportOf(module, name!, link!);
-          if (exported) classes.push({ node: exported, instance: false });
-        }
+        const direct = resolved(node);
+        if (direct) classes.push({ node: direct, instance: false });
+        else pushExports(node.expression, accessName(node));
         if (accessName(node) === "constructor" && !classed.has(node)) {
           classed.add(node);
           const held = reaching(node.expression).classes.map((c) => ({ ...c, instance: false }));
@@ -784,10 +803,16 @@ function flowOver(
       const functions = calledIn(call);
       for (const fn of functions) {
         const { parameters } = fn;
-        holdKey(argumentsKey(fn), "box");
         const own = parameters.filter((p) => p.name.getText() !== "this");
         const at = args.indexOf(arg);
         const isSpread = arg.kind === ts.SyntaxKind.SpreadElement;
+        for (const name of usesOf(argumentsKey(fn))) {
+          const { parent: use } = name;
+          const { argumentExpression: index } = use as Partial<ts.ElementAccessExpression>;
+          const isAt = index?.kind === ts.SyntaxKind.NumericLiteral && !isSpread;
+          if (isAt && +index.getText() === at) pending.push([use, kind]);
+          else if (!isAt && accessName(use) !== "length") pending.push([name, "box"]);
+        }
         for (const param of isSpread ? own.slice(at) : [own[at] ?? own.at(-1)]) {
           if (param?.dotDotDotToken) hold(param.name, "box");
           else if (param && (isSpread || own[at])) hold(param.name, kind);
@@ -817,6 +842,9 @@ function flowOver(
       if (fn.kind === ts.SyntaxKind.GetAccessor) holdKey(keyOf(fn.name), kind);
       for (const { call, callback } of callsOf(fn))
         if (call) pending.push([call, callback ? "any" : kind]);
+      const { modifiers } = fn as Partial<ts.FunctionDeclaration>;
+      const isAsync = modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword);
+      if (isAsync && kind !== "box") returned(fn, "box");
     };
     const flow = (node: ts.Node, kind: Kind): void => {
       const { parent } = node;

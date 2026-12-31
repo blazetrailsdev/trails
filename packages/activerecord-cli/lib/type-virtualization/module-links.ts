@@ -360,8 +360,7 @@ function classNamed(expression: ts.Node, link: Link): ts.ClassDeclaration | unde
   return target && declarationsOf(target).find(ts.isClassDeclaration);
 }
 
-/** @noRailsEquivalent PERMANENT */
-export function ancestorsOf(cls: ts.ClassDeclaration, link: Link): Set<ts.ClassDeclaration> {
+function ancestorsOf(cls: ts.ClassDeclaration, link: Link): Set<ts.ClassDeclaration> {
   const ancestors = new Set([cls]);
   for (const { heritageClauses } of ancestors) {
     const clause = heritageClauses?.find(({ token }) => token === ts.SyntaxKind.ExtendsKeyword);
@@ -383,8 +382,7 @@ function functionOf(member: ts.Node | undefined): ts.FunctionDeclaration | undef
   return fn && isFunction(fn) ? fn : undefined;
 }
 
-/** @noRailsEquivalent PERMANENT */
-export function staticNamed(
+function staticNamed(
   classes: Iterable<ts.ClassDeclaration>,
   name: string,
 ): ts.ClassElement | undefined {
@@ -393,7 +391,8 @@ export function staticNamed(
     .find((member) => isStatic(member) && lastName(member) === name);
 }
 
-function calledStatics(cls: ts.ClassDeclaration, name: ts.Node, link: Link): Set<ts.ClassElement> {
+/** @noRailsEquivalent PERMANENT */
+export function calledStatics(cls: ts.ClassDeclaration, name: ts.Node, link: Link): Set<ts.Node> {
   const called: { method: ts.ClassElement; self: ts.ClassDeclaration }[] = [];
   const call = (self: ts.ClassDeclaration, node: ts.Node, isSuper = false): void => {
     const access = wrapping(holderOf(node) ? node.parent : node).parent;
@@ -499,28 +498,29 @@ export function memberOf(access: ts.Node): ts.Identifier | undefined {
 const neighborsOf = bySource((sourceFile) => {
   const units = unitsOf(sourceFile);
   return memo((unit: Unit) => {
-    const hasThis = unit.nodes.some(({ kind }) => kind === ts.SyntaxKind.ThisKeyword);
+    const hasThis = ({ nodes }: Unit): boolean =>
+      nodes.some(({ kind }) => kind === ts.SyntaxKind.ThisKeyword);
     return units.flatMap((other) => {
       const isUsed = uses(unit, other);
-      const isAround = isWithin(unit.root, other.root) && (isUsed || hasThis);
+      const isAround = isWithin(unit.root, other.root) && (isUsed || hasThis(unit));
       const isUp = isAround || uses(other, unit) || (isUsed && !other.nodes.some(isFunction));
-      return isUsed || isUp ? [{ other, isUp }] : [];
+      const isInner = isWithin(other.root, unit.root) && !ts.isClassDeclaration(unit.root);
+      return isUsed || isUp || (isInner && hasThis(other)) ? [{ other, isUp }] : [];
     });
   });
 });
 
 const reachedBy = bySource((link: Link) =>
   memo((unit: Unit) => {
-    const statics = new Set<ts.ClassElement>();
+    const statics = new Set<ts.Node>();
     const units: Unit[] = [];
     for (const name of unit.names) {
       const owner = classNamed(holderOf(name) ? name.parent : name, link);
       for (const method of owner ? calledStatics(owner, name, link) : []) statics.add(method);
-      if (owner && ts.isNewExpression(name.parent)) {
-        const members = [...ancestorsOf(owner, link)].flatMap(({ members }) => members);
-        const constructor = members.find(({ kind }) => kind === ts.SyntaxKind.Constructor);
-        if (constructor) statics.add(constructor);
-      }
+      const isNew = ts.isNewExpression(name.parent);
+      const isHeld = !isAccess(wrapping(holderOf(name) ? name.parent : name).parent);
+      for (const { members } of owner && isHeld ? ancestorsOf(owner, link) : [])
+        for (const member of members) if (isStatic(member) !== isNew) statics.add(member);
       const target = isImported(name) ? link(name) : undefined;
       const roots = target ? declarationsOf(target) : [];
       if (!roots.some(ts.isClassDeclaration)) units.push(...roots.flatMap(unitAt));
@@ -563,7 +563,7 @@ function nodesFrom(
   isWhole: boolean,
   known: Map<string, ReadonlySet<ts.Node>>,
 ): ReadonlySet<ts.Node> {
-  const statics = new Set<ts.ClassElement>();
+  const statics = new Set<ts.Node>();
   const inStatics = new Set<Unit>();
   const file = start.root.getSourceFile();
   const linked = new Set([start, ...(isWhole ? unitsOf(file) : [])]);
