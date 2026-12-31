@@ -1,5 +1,5 @@
 import { type Included, include } from "@blazetrails/ruby-compat/include";
-import { rbDeclareIvar, rbInspect as inspect } from "@blazetrails/ruby-compat/object";
+import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { NoMethodError } from "../attribute-assignment.js";
@@ -65,7 +65,8 @@ export class ValueType<T = unknown> {
   }
 
   typeCastForSchema(value: unknown): unknown {
-    if (typeof value === "bigint" || value instanceof Uint8Array) return inspect(value);
+    if (typeof value === "bigint") return `${value}n`;
+    if (value instanceof Uint8Array) return `new Uint8Array([${value.join(", ")}])`;
     return JSON.stringify(value);
   }
 
