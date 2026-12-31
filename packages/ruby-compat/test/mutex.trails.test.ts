@@ -261,4 +261,18 @@ describe("Mutex", () => {
     await expect(sleeper.value()).rejects.toThrow("interrupted");
     expect(mutex.tryLock()).toBe(true);
   });
+
+  it("raises when another fiber of the same thread locks it inside the block", async () => {
+    const mutex = new Mutex();
+    await expect(
+      mutex.synchronize(async () => {
+        await Promise.resolve();
+        await new Fiber(async () => await mutex.synchronize(() => {})).resume();
+      }),
+    ).rejects.toThrow(
+      new ThreadError("deadlock; lock already owned by another fiber belonging to the same thread"),
+    );
+    expect(mutex.tryLock()).toBe(true);
+    mutex.unlock();
+  });
 });

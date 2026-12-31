@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Socket } from "node:net";
+import { getProcessAdapter } from "@blazetrails/ruby-compat/process-adapter";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Client } from "../../../lib/adapters/http/client.js";
 import { Submitter } from "../../../lib/cloud/telemetry/submitter.js";
 import { type CloudConfiguration, Telemetry } from "../../../lib/cloud/telemetry.js";
@@ -18,11 +20,13 @@ let url: string;
 let posts: { headers: IncomingHttpHeaders; metrics: Record<string, unknown>[] }[];
 let status: number;
 let headers: Record<string, string>;
+let hang: boolean;
 
 beforeEach(async () => {
   posts = [];
   status = 200;
   headers = {};
+  hang = false;
   server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -31,14 +35,19 @@ beforeEach(async () => {
         enabled_metrics: Record<string, unknown>[];
       };
       posts.push({ headers: req.headers, metrics: body.enabled_metrics });
-      res.writeHead(status, headers).end("{}");
+      if (!hang) res.writeHead(status, headers).end("{}");
     });
+  });
+  server.on("connect", (_req, socket: Socket) => {
+    socket.write("HTTP/1.1 200 OK\r\n\r\n");
+    server.emit("connection", socket);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   url = `http://127.0.0.1:${(server.address() as { port: number }).port}/adapter`;
 });
 
 afterEach(async () => {
+  server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
 });
 
@@ -52,7 +61,12 @@ function cloudConfiguration(logs: string[] = []): CloudConfiguration {
   };
 }
 
-async function run(body: string, signal?: NodeJS.Signals): Promise<[string, unknown, number]> {
+async function run(
+  body: string,
+  signal?: NodeJS.Signals,
+  env: Record<string, string> = {},
+  to = url,
+): Promise<[string, unknown, number]> {
   const script = `
     import ${lib("flipper.ts")};
     import { exit } from "@blazetrails/ruby-compat/process-adapter";
@@ -60,7 +74,7 @@ async function run(body: string, signal?: NodeJS.Signals): Promise<[string, unkn
     import { Telemetry } from ${lib("cloud/telemetry.ts")};
     const telemetry = new Telemetry({
       endpointKey: () => ["url", "asdf"],
-      httpClient: () => new Client({ url: ${JSON.stringify(url)}, headers: { "flipper-cloud-token": "asdf" } }),
+      httpClient: () => new Client({ url: ${JSON.stringify(to)}, headers: { "flipper-cloud-token": "asdf" } }),
       log: (message, { level } = {}) => level === "error" && console.log(message),
       instrument: () => null,
     });
@@ -70,14 +84,11 @@ async function run(body: string, signal?: NodeJS.Signals): Promise<[string, unkn
     ${body}
     console.log("up");
   `;
-  const child = spawn(process.execPath, [
-    "--import",
-    "tsx",
-    "--no-warnings",
-    "--input-type=module",
-    "-e",
-    script,
-  ]);
+  const child = spawn(
+    process.execPath,
+    ["--import", "tsx", "--no-warnings", "--input-type=module", "-e", script],
+    { env: { ...process.env, ...env } },
+  );
   let out = "";
   let up = 0;
   child.stdout.on("data", (chunk: Buffer) => {
@@ -126,6 +137,65 @@ describe("Flipper::Cloud::Telemetry", () => {
     expect([out, code]).toEqual(["up\n", 0]);
     expect(posts.map(({ metrics }) => metrics[0].value)).toEqual([2]);
   }, 60_000);
+
+  it("posts at exit through the proxy the client uses", async () => {
+    const proxy = { http_proxy: new URL(url).origin, no_proxy: "other.test" };
+    const [out, code] = await run("", undefined, proxy, "http://flipper.invalid/adapter");
+    expect([out, code]).toEqual(["up\n", 0]);
+    expect(posts.map(({ metrics }) => metrics[0].value)).toEqual([2]);
+  }, 60_000);
+
+  it("logs a post the server rejects at exit", async () => {
+    status = 500;
+    const [out, code] = await run("");
+    expect(out).toMatch(/action=stop error=.*Unexpected response code=500 request_id=/);
+    expect(code).toBe(0);
+  }, 60_000);
+
+  it("logs metrics it cannot encode at exit", async () => {
+    const [out, code] = await run(
+      'telemetry.metricStorage.increment({ asJson() { throw new Error("boom"); } });',
+    );
+    expect(out).toMatch(/action=to_body request_id=.* error=.*boom/);
+    expect([code, posts]).toEqual([0, []]);
+  }, 60_000);
+
+  it("waits no longer than the shutdown timeout for a server that does not answer", async () => {
+    hang = true;
+    const [out, code, elapsed] = await run("telemetry.shutdownTimeout = 1;");
+    expect(out).toMatch(/action=stop error=.*ETIMEDOUT/);
+    expect(code).toBe(0);
+    expect(elapsed).toBeLessThan(5_000);
+  }, 60_000);
+
+  it("posts the batches still queued in the pool at exit", async () => {
+    status = 500;
+    const [, code] = await run(`
+      telemetry.postToPool();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await record();
+      telemetry.postToPool();
+      await record();
+    `);
+    expect(code).toBe(0);
+    const totals = posts.map(({ metrics }) =>
+      metrics.reduce((sum, { value }) => sum + (value as number), 0),
+    );
+    expect(totals).toEqual([2, 2]);
+  }, 60_000);
+
+  it("does not start an executable that is not node or bun", () => {
+    const adapter = getProcessAdapter() as { execPath(): string };
+    const execPath = vi.spyOn(adapter, "execPath").mockReturnValue("/opt/app/server");
+    try {
+      const client = new Client({ url });
+      expect(() => client.postSync("/telemetry", new Uint8Array(1), 1)).toThrow(
+        '"/opt/app/server" is not node or bun',
+      );
+    } finally {
+      execPath.mockRestore();
+    }
+  });
 
   it("does not hold the process open while it waits to retry", async () => {
     status = 500;
@@ -181,7 +251,7 @@ describe("Flipper::Cloud::Telemetry", () => {
     const telemetry = Telemetry.instanceFor(configuration);
     const instrumenter = new Telemetry.Instrumenter(
       { ...configuration, telemetry },
-      { instrument: async (_name, payload, block) => await block(payload) },
+      { instrument: async (_name, payload, block) => await block!(payload) },
     );
     const { pool } = telemetry;
     Object.assign(telemetry, { _pid: -1 });

@@ -31,7 +31,7 @@ describe("Flipper::Adapters::OperationLogger", () => {
     const output = subject.inspect();
     expect(output).toMatch(/OperationLogger/);
     expect(output).toMatch(/operation_logger/);
-    expect(output).toMatch(/@type="?:?features/);
+    expect(output).toMatch(/@type="features"/);
     expect(output).toMatch(/@adapter=#<Flipper::Adapters::Memory/);
   });
 

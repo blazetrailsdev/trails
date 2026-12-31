@@ -148,13 +148,20 @@ server is not told it is talking to Ruby (RFC 0407, Open question 5). The Rails 
 ## Telemetry posts at exit from a child process (`Telemetry#initialize`'s `at_exit`)
 
 `at_exit { stop }` blocks the exit in Ruby until the last metrics are posted. A Node
-exit hook cannot wait for a promise, and `stop` is async. So the hook drains the storage
-and hands the metrics to `Submitter#callSync` and `Client#postSync`, which post them
-from a short `spawnSync` child, for at most `shutdownTimeout` seconds. The request goes
-through the child's stdin, so the token is in no argument list. It is one attempt with
-no retry. A post that is in flight or waiting to retry when the process calls `exit` is
-lost: an app that shuts down in its own code should `await telemetry.stop()` first. As
-in Ruby, a stopped telemetry posts nothing.
+exit hook cannot wait for a promise, and `stop` is async. So the hook takes the stored
+metrics and the batches still queued in the pool, and hands them to `Submitter#callSync`
+and `Client#postSync`, which post them once from a `spawnSync` child. The child is
+killed after `shutdownTimeout` seconds. The request goes through its stdin, so the token
+is in no argument list. An error or a status `Submitter#submit` would raise for is
+logged, with no retry. A post that is in flight or waiting to retry when the process
+calls `exit` is lost: an app that shuts down in its own code should `await
+telemetry.stop()` first. As in Ruby, a stopped telemetry posts nothing.
+
+The child posts with `fetch`, so `postSync` picks its proxy by
+`URI::Generic#find_proxy`'s rules, from `http_proxy` for https too, as `Net::HTTP` does.
+It does not resolve the host name, so a `no_proxy` address range does not match one. An
+executable that is not `node` or `bun` (a single-executable build, Electron) could start
+the app again when run with `-e`, so there the hook logs an error and posts nothing.
 
 The pool's worker does not hold the process open while it waits to retry
 (`holdsProcess = false`).

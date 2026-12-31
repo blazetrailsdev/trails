@@ -62,7 +62,9 @@ export class Submitter {
     const client = this.cloudConfiguration.httpClient();
     client.addHeader("schema-version", Submitter.SCHEMA_VERSION);
     client.addHeader("content-encoding", Submitter.GZIP_ENCODING);
-    client.postSync(Submitter.PATH, body, timeout);
+    const response = client.postSync(Submitter.PATH, body, timeout);
+    const code = toI(response.code) as number;
+    if (code < 200 || code === 429 || code >= 500) throw new Error(this.requestId, response);
   }
 
   /** @internal */
@@ -79,15 +81,16 @@ export class Submitter {
 
       return Typecast.toGzip(json);
     } catch (exception) {
+      const instrumented = this.cloudConfiguration.instrument(
+        `telemetry_error.${TopLevel.Flipper!.InstrumentationNamespace}`,
+        { exception, request_id: this.requestId },
+      );
+      this.cloudConfiguration.log(
+        `action=to_body request_id=${this.requestId} error=${rbInspect(exception)}`,
+        { level: "error" },
+      );
       return (async () => {
-        await this.cloudConfiguration.instrument(
-          `telemetry_error.${TopLevel.Flipper!.InstrumentationNamespace}`,
-          { exception, request_id: this.requestId },
-        );
-        this.cloudConfiguration.log(
-          `action=to_body request_id=${this.requestId} error=${rbInspect(exception)}`,
-          { level: "error" },
-        );
+        await instrumented;
         return null;
       })();
     }

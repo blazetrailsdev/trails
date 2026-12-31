@@ -16,7 +16,7 @@ export class Instrumenter {
   async instrument<T>(
     name: string,
     payload: Record<string, unknown> = {},
-    block: (payload: Record<string, unknown>) => T | Promise<T>,
+    block?: (payload: Record<string, unknown>) => T | Promise<T>,
   ): Promise<T | null | void> {
     const returnValue = await this.instrumenter.instrument(name, payload, block);
     await this._cloudConfiguration.telemetry.record(name, payload);

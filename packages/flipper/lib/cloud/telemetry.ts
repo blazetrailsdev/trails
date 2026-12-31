@@ -1,7 +1,7 @@
 import "../constants.telemetry.generated.js";
 import { Map } from "@blazetrails/ruby-compat/concurrent/map";
 import { TimerTask } from "@blazetrails/ruby-compat/concurrent/timer-task";
-import type { Hash } from "@blazetrails/ruby-compat/hash";
+import { Hash } from "@blazetrails/ruby-compat/hash";
 import { Mutex } from "@blazetrails/ruby-compat/mutex";
 import type { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { toF } from "@blazetrails/ruby-compat/numeric";
@@ -70,6 +70,8 @@ export class Telemetry {
   /** @internal */
   private _pool!: FixedThreadPool;
   /** @internal */
+  private _queued = new Set<Drained>();
+  /** @internal */
   private _timer!: TimerTask;
   /** @internal */
   private _interval!: number;
@@ -106,8 +108,14 @@ export class Telemetry {
     this.startBang();
     atExit(() => {
       this.info("action=stop");
-      if (this._pool.isShuttingdown() || this._pool.isShutdown()) return;
-      const drained = this._metricStorage.drain();
+      if (this._pool.isShutdown()) return;
+      if (!this._pool.isShuttingdown()) this._queued.add(this._metricStorage.drain());
+      const drained: Drained = new Hash();
+      for (const batch of this._queued) {
+        for (const [metric, value] of batch) {
+          drained.set(metric, (drained.get(metric) ?? 0) + value);
+        }
+      }
       if (drained.size === 0) return;
       try {
         new Submitter(this.cloudConfiguration).callSync(drained, this._shutdownTimeout);
@@ -154,6 +162,7 @@ export class Telemetry {
     this.info("action=start");
 
     this._metricStorage = new MetricStorage();
+    this._queued = new Set();
 
     this._pool = new FixedThreadPool(1, {
       maxQueue: 20,
@@ -216,7 +225,13 @@ export class Telemetry {
       const drained = this._metricStorage.drain();
       if (drained.size === 0) return;
       this.debug(`action=post_to_pool metrics=${drained.size}`);
-      this._pool.post(async () => await this.postToCloud(drained));
+      const queued = this._queued;
+      queued.add(drained);
+      const posted = this._pool.post(async () => {
+        queued.delete(drained);
+        await this.postToCloud(drained);
+      });
+      if (!posted) queued.delete(drained);
     } catch (error) {
       this.error(`action=post_to_pool error=${rbInspect(error)}`);
     }
