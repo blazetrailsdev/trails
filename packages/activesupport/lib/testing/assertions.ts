@@ -38,6 +38,7 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbStrRespondTo } from "@blazetrails/ruby-compat/string/method-table";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
 import { Thread } from "@blazetrails/ruby-compat/thread";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { verbose } from "@blazetrails/ruby-compat/verbose";
 import { _testCaseIdentity, taggedLogger } from "./tagged-logging.js";
 import * as MinitestAssertions from "./assertions.js";
@@ -669,7 +670,7 @@ export async function assertNoChanges<T>(
     let error = `\`${codeString}\` changed.`;
     if (message) error = `${message}.\n${error}`;
     if (Minitest.VERSION > "6")
-      error = `${error}\n${MinitestAssertions.diff(withInspects(before, inspects), withInspects(after, inspects))}`;
+      error = `${error}\n${MinitestAssertions.diff(before, after, inspects)}`;
     return error;
   };
 
@@ -1048,12 +1049,12 @@ export function assertOperator(
   return assert(rbFSend(o1, op, o2), msg);
 }
 
-export function diff(exp: unknown, act: unknown): string {
+export function diff(exp: unknown, act: unknown, inspects?: Map<unknown, string>): string {
   let result = "";
 
-  const [expect, butwas] = thingsToDiff(exp, act);
+  const [expect, butwas] = thingsToDiff(exp, act, inspects);
 
-  if (expect == null) return `Expected: ${muPp(exp)}\n  Actual: ${muPp(act)}`;
+  if (expect == null) return `Expected: ${muPp(exp, inspects)}\n  Actual: ${muPp(act, inspects)}`;
 
   Tempfile.create("expect", undefined, (a) => {
     a.puts(expect);
@@ -1081,9 +1082,13 @@ export function diff(exp: unknown, act: unknown): string {
   return result;
 }
 
-function thingsToDiff(exp: unknown, act: unknown): [string, string] | [null, null] {
-  const expect = muPpForDiff(exp);
-  const butwas = muPpForDiff(act);
+function thingsToDiff(
+  exp: unknown,
+  act: unknown,
+  inspects?: Map<unknown, string>,
+): [string, string] | [null, null] {
+  const expect = muPpForDiff(exp, inspects);
+  const butwas = muPpForDiff(act, inspects);
 
   const [e1, e2] = [expect.includes("\n"), expect.includes("\\n")];
   const [b1, b2] = [butwas.includes("\n"), butwas.includes("\\n")];
@@ -1180,17 +1185,16 @@ function withInspects(
   return hash;
 }
 
-function muPp(obj: unknown): string {
-  return rbInspect(withInspects(obj));
-}
-
-async function muPpAsync(obj: unknown): Promise<string> {
-  const inspects = await awaitInspects(obj);
+function muPp(obj: unknown, inspects?: Map<unknown, string>): string {
   return rbInspect(withInspects(obj, inspects));
 }
 
-function muPpForDiff(obj: unknown): string {
-  const str = muPp(obj);
+async function muPpAsync(obj: unknown): Promise<string> {
+  return muPp(obj, await awaitInspects(obj));
+}
+
+function muPpForDiff(obj: unknown, inspects?: Map<unknown, string>): string {
+  const str = muPp(obj, inspects);
 
   const single = /(?<!\\|^)\\n/m.test(str);
   const double = /(?<=\\|^)\\n/m.test(str);
@@ -1258,7 +1262,7 @@ export function assertEqual(
       const inspects = isFalsy(result) ? await awaitInspects(exp, act) : undefined;
       return assert(
         result,
-        message(msg, E, () => diff(withInspects(exp, inspects), withInspects(act, inspects))),
+        message(msg, E, () => diff(exp, act, inspects)),
       );
     });
   }

@@ -158,7 +158,9 @@ describe("an assertion that compares a relation", () => {
     const post = (await Post.first())!;
     const relation = () => Post.where({ id: post.id });
     expect(() => assertEqual([relation()], [[]])).toThrow(TypeError);
-    expect(() => assertIncludes([relation()], [])).toThrow(TypeError);
+    expect(() => assertIncludes([relation()], [])).toThrow(
+      "== answered a promise for an Array element",
+    );
     assertIncludes([1, relation()] as unknown[], relation());
     expect(() => assertIncludes([1, relation()] as unknown[], Post.all())).toThrow("to include");
     expect(() => assertEqual({ posts: relation() }, { posts: [] })).toThrow(TypeError);
