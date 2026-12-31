@@ -3733,11 +3733,12 @@ class ApiExtractor
   def codegen_def_forms(body, name_local)
     template = codegen_template(body, name_local)
     return [] unless template
-    forms = []
+    forms = {}
     template.scan(/\bdef\s+(\w*)#{SENTINEL}(\w*[?!]?)(=?)[ \t]*(\(?)/) do |prefix, suffix, writer, paren|
-      forms << [prefix, suffix, writer == "=" ? :writer : :reader, paren == "("]
+      form = [prefix, suffix, writer == "=" ? :writer : :reader]
+      forms[form] ||= paren == "("
     end
-    forms.uniq
+    forms.map { |form, takes_params| [*form, takes_params] }
   end
 
   # The `def`s a class_eval string template generates for one member, keyed by

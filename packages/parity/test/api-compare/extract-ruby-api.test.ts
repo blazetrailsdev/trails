@@ -3395,6 +3395,22 @@ describe(
       expect(m["ActiveSupport::TimeWithZone"].map((x) => x.name)).toEqual(["year", "mon", "wday"]);
     });
 
+    it("records one method for a template that names its def again in a comment", () => {
+      const m = metaMethods(`
+      class Shelf
+        %w(push pop).each do |name|
+          class_eval <<-CODE, __FILE__, __LINE__ + 1
+            # def #{name} *books
+            def #{name}(book)
+              @books.#{name}(book)
+            end
+          CODE
+        end
+      end
+    `);
+      expect(m["Shelf"].map((x) => x.name)).toEqual(["push", "pop"]);
+    });
+
     it("records the parameters of a class_eval heredoc def with an interpolated name", () => {
       const m = metaMethods(`
       module ActionController
