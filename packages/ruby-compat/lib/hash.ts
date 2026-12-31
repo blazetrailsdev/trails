@@ -395,7 +395,11 @@ export function update<T, H extends Map<string, T>>(
   hash: H,
   ...others: (Record<string, T> | Map<string, T> | ToHash | ConflictBlock<T>)[]
 ): H;
-/** @noRailsEquivalent PERMANENT — Ruby core `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028`). */
+/**
+ * Ruby core `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
 export function update<K, V, H extends Map<K, V>>(hash: H, ...others: unknown[]): H;
 /**
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#update` (`vendor/ruby/v3.3.11/hash.c:4028`).
@@ -731,9 +735,17 @@ export function hashAset<T>(hash: object, key: unknown, val: T): T | Promise<T> 
  * @noRailsEquivalent PERMANENT — Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`).
  */
 export function deleteIf<K, V>(hash: Hash<K, V>, block: (key: K, value: V) => unknown): Hash<K, V>;
-/** @noRailsEquivalent PERMANENT — Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`). */
+/**
+ * Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
 export function deleteIf<T>(hash: Record<string, T>, block: PairBlock<T>): Record<string, T>;
-/** @noRailsEquivalent PERMANENT — Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`). */
+/**
+ * Ruby core `Hash#delete_if` (`vendor/ruby/v3.3.11/hash.c:2564`).
+ *
+ * @noRailsEquivalent PERMANENT
+ */
 export function deleteIf<T>(
   hash: Record<string, T> | Hash<string, T>,
   block: PairBlock<T>,
