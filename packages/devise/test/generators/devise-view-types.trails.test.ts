@@ -3,10 +3,14 @@ import { buildViews } from "@blazetrails/trails-tsc";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { loadIseqEval } from "@blazetrails/ruby-compat/load";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { Trails } from "@blazetrails/trailties";
 import { TestCase } from "@blazetrails/trailties/generators/test-case";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ViewsGenerator } from "../../lib/generators/devise/views-generator.js";
+import { Devise } from "../../lib/index.js";
 
 const PACKAGE = File.expandPath("../..", import.meta.dirname);
 const VIEW = "app/views/devise/registrations/edit.html.tse";
@@ -21,51 +25,168 @@ beforeAll(async () => {
 });
 
 describe("the generated devise views", () => {
-  it("type-check in an app that declares nothing for them", { timeout: 240_000 }, async () => {
-    const app = Dir.mktmpdir("devise-views", FileUtils.mkdirP(File.join(PACKAGE, "tmp"))[0]);
-    try {
-      ViewsGeneratorTest.destination(app);
-      const t = new ViewsGeneratorTest("generates");
-      await t.runGenerator();
-      expect(File.isExist(File.join(app, VIEW))).toBe(true);
-      File.write(File.join(app, "package.json"), '{ "type": "module" }');
-      FileUtils.mkdirP(File.join(app, "lib"));
-      File.write(File.join(app, "lib/devise.ts"), 'import "@blazetrails/devise";\n');
-      File.write(
-        File.join(app, "tsconfig.json"),
-        JSON.stringify({
-          compilerOptions: {
-            target: "ES2022",
-            lib: ["ES2022", "ESNext.Temporal"],
-            module: "Node16",
-            strict: true,
-            noEmit: true,
-            skipLibCheck: true,
-            allowArbitraryExtensions: true,
-            rewriteRelativeImportExtensions: true,
-            types: ["node"],
-          },
-          include: ["lib", ".trails/**/*"],
-        }),
+  let app: string;
+
+  const write = (rel: string, body: string) => {
+    FileUtils.mkdirP(File.dirname(File.join(app, rel)));
+    File.write(File.join(app, rel), body);
+  };
+  const generate = async (args: string[] = []) => {
+    ViewsGeneratorTest.destination(app);
+    await new ViewsGeneratorTest("generates").runGenerator(args);
+  };
+  const typeErrors = async () => {
+    await buildViews({ cwd: app, types: true });
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", app, "--pretty", "false"], {
+      cwd: PACKAGE,
+      encoding: "utf8",
+    });
+    return tsc.stdout;
+  };
+  const deviseFor = (...names: string[]) => {
+    for (const model of ["User", "Admin"]) constSet(TopLevel, model, class {});
+    for (const name of names) Devise.addMapping(name, {});
+    const files = {
+      [File.join(app, "app/models/user.ts")]: "User",
+      [File.join(app, "app/models/admin.ts")]: "Admin",
+    };
+    Trails.application = {
+      config: { root: app },
+      isInitialized: () => true,
+      reloadRoutesUnlessLoaded: async () => true,
+      routes: () => ({
+        namedRoutes: { helperNames: () => [] },
+        mountedHelpers: () => class {},
+      }),
+      railties: () => [],
+      autoloaders: { main: { allExpectedCpaths: async () => files } },
+    } as never;
+    for (const model of ["User", "Admin"]) {
+      write(
+        `app/models/${model.toLowerCase()}.ts`,
+        `import { Base } from "@blazetrails/activerecord";\nexport class ${model} extends Base {\n  declare ${model.toLowerCase()}Name: string;\n}\n`,
       );
-      FileUtils.mkdirP(File.join(app, "node_modules/@blazetrails"));
-      FileUtils.lnS(PACKAGE, File.join(app, "node_modules/@blazetrails/devise"));
-
-      const typeErrors = async () => {
-        await buildViews({ cwd: app, types: true });
-        const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", app, "--pretty", "false"], {
-          cwd: PACKAGE,
-          encoding: "utf8",
-        });
-        return tsc.stdout;
-      };
-      expect(await typeErrors()).toBe("");
-
-      const view = File.read(File.join(app, VIEW));
-      File.write(File.join(app, VIEW), `${view}<%= this.noSuchHelper %>\n`);
-      expect(await typeErrors()).toMatch(/noSuchHelper/);
-    } finally {
-      FileUtils.rmRf(app);
     }
+  };
+
+  beforeEach(() => {
+    app = Dir.mktmpdir("devise-views", FileUtils.mkdirP(File.join(PACKAGE, "tmp"))[0]);
+    write("package.json", '{ "type": "module" }');
+    write("lib/devise.ts", 'import "@blazetrails/devise";\n');
+    write(
+      "tsconfig.json",
+      JSON.stringify({
+        compilerOptions: {
+          target: "ES2022",
+          lib: ["ES2022", "ESNext.Temporal"],
+          module: "Node16",
+          strict: true,
+          noEmit: true,
+          skipLibCheck: true,
+          allowArbitraryExtensions: true,
+          rewriteRelativeImportExtensions: true,
+          types: ["node"],
+        },
+        include: ["lib", "app", ".trails/**/*"],
+      }),
+    );
+    FileUtils.mkdirP(File.join(app, "node_modules/@blazetrails"));
+    FileUtils.lnS(PACKAGE, File.join(app, "node_modules/@blazetrails/devise"));
   });
+
+  afterEach(() => {
+    for (const name of Object.keys(Devise.mappings)) delete Devise.mappings[name];
+    for (const model of ["User", "Admin"]) Reflect.deleteProperty(TopLevel, model);
+    Trails.application = null;
+    FileUtils.rmRf(app);
+  });
+
+  it("type-check in an app that declares nothing for them", { timeout: 240_000 }, async () => {
+    await generate();
+    expect(File.isExist(File.join(app, VIEW))).toBe(true);
+    expect(await typeErrors()).toBe("");
+
+    const view = File.read(File.join(app, VIEW));
+    File.write(File.join(app, VIEW), `${view}<%= this.noSuchHelper %>\n`);
+    expect(await typeErrors()).toMatch(/noSuchHelper/);
+  });
+
+  it("type-check when copied to a mapping's scope", { timeout: 240_000 }, async () => {
+    deviseFor("users");
+    await generate(["users"]);
+    expect(File.isExist(File.join(app, "app/views/users/sessions/new.html.tse"))).toBe(true);
+    expect(File.isExist(File.join(app, "app/views/devise"))).toBe(false);
+    expect(await typeErrors()).toBe("");
+  });
+
+  it(
+    "type a devise_group's helpers on its controller and views",
+    { timeout: 240_000 },
+    async () => {
+      deviseFor("users", "admins");
+      write(
+        "app/controllers/blogs-controller.ts",
+        `import { ActionController } from "@blazetrails/actionpack";
+export class BlogsController extends ActionController.Base {
+  static {
+    this.deviseGroup("blogger", { contains: ["user", "admin"] });
+  }
+  async show() {
+    await this.authenticateBloggerBang("admin", { force: true });
+    const signedIn: boolean = await this.isBloggerSignedIn();
+    const blogger = await this.currentBlogger("admin");
+    const names = (await this.currentBloggers()).map((b) => ("userName" in b ? b.userName : b.adminName));
+    const wrong: number = blogger;
+    return [signedIn, names, wrong];
+  }
+}
+`,
+      );
+      write(
+        "app/controllers/posts-controller.ts",
+        `import { BlogsController } from "./blogs-controller.js";
+export class PostsController extends BlogsController {
+  async show() {
+    return [await this.isBloggerSignedIn()];
+  }
+}
+`,
+      );
+      write(
+        "app/controllers/pages-controller.ts",
+        `import { ActionController } from "@blazetrails/actionpack";
+export class PagesController extends ActionController.Base {
+  async show() {
+    return this.currentBlogger();
+  }
+}
+`,
+      );
+      const view = `<% const blogger = await this.currentBlogger(); const signedIn: boolean = await this.isBloggerSignedIn(); %>
+<% const count: number = (await this.currentBloggers()).length; const wrong: number = blogger; %>
+<%= signedIn %><%= count %><%= wrong %>
+`;
+      write("app/views/blogs/show.html.tse", view);
+      write("app/views/posts/show.html.tse", view);
+      write("app/views/pages/show.html.tse", "<%= await this.currentBlogger() %>\n");
+
+      const errors = (await typeErrors())
+        .split("\n")
+        .filter((line) => line.includes("error TS"))
+        .map((line) =>
+          line
+            .replace(/^.*?((?:app|views)\/[^(]*)\([^)]*\): error /u, "$1 ")
+            .replace("User | Admin", "Admin | User"),
+        );
+      expect(errors.sort()).toEqual([
+        "app/controllers/blogs-controller.ts TS2322: Type 'Admin | User | null' is not assignable to type 'number'.",
+        expect.stringMatching(
+          /^app\/controllers\/pages-controller\.ts TS2339: .*'currentBlogger'/u,
+        ),
+        "views/blogs/show.html.tse.ts TS2322: Type 'Admin | User | null' is not assignable to type 'number'.",
+        expect.stringMatching(/^views\/pages\/show\.html\.tse\.ts TS2339: .*'currentBlogger'/u),
+        "views/posts/show.html.tse.ts TS2322: Type 'Admin | User | null' is not assignable to type 'number'.",
+      ]);
+    },
+  );
 });

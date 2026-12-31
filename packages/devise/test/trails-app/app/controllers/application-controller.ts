@@ -11,9 +11,7 @@ export class ApplicationController extends ActionController.Base {
     this.beforeAction(":authenticateUserBang", { if: ":isDeviseController" });
     this.respondTo(...Mime.SET.symbols);
 
-    (
-      this as unknown as { deviseGroup(name: string, opts: { contains: string[] }): void }
-    ).deviseGroup("commenter", { contains: ["user", "admin"] });
+    this.deviseGroup("commenter", { contains: ["user", "admin"] });
   }
 
   override get defaultUrlOptions(): Record<string, unknown> {
