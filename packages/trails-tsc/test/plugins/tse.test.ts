@@ -1,3 +1,4 @@
+import ts from "typescript-5";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -169,6 +170,17 @@ describe("virtualizeTse", () => {
   it("closes a blockExpr on a })) closer as compileJs does", () => {
     const out = virtualizeTse("<%= f(g((x) => { %>y<% })) %>");
     expect(out).toMatch(/return _tseP; \}\)\), w: .* _ob\.append\(_tseR\); \}$/m);
+  });
+
+  it.each([
+    "<% const o = { k: 1 } %><%= o.k %>",
+    "<%= f({ a: () => { %>x<% } }) %>",
+    "<%= f({ a: () => { %>x<% }, b: () => { %>y<% } }) %>",
+    "<%= two(() => { %>x<% }, () => { %>y<% }).length %>",
+    "<%= `a${f(() => { %>x<% })} b` %>",
+  ])("closes an output tag where its brackets close: %s", (src) => {
+    const { diagnostics } = ts.transpileModule(virtualizeTse(src), { reportDiagnostics: true });
+    expect(diagnostics).toEqual([]);
   });
 
   it("appends a raw or escape-ignored blockExpr unescaped as compileJs does", () => {
