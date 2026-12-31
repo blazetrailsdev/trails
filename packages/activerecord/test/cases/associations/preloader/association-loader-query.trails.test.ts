@@ -62,27 +62,34 @@ describe("Preloader::Association::LoaderQuery", () => {
     });
 
     it("compares the relations of two CTEs by their SQL", async () => {
-      const cte = (id: number) => Post.with({ cte: Post.where({ id }) });
-      const query = (id: number) => new LoaderQuery(cte(id), "author_id");
+      const query = (id: number) =>
+        new LoaderQuery(Post.with({ cte: Post.where({ id }) }), "author_id");
       expect(query(1).eql(query(1))).toBe(true);
       expect(query(1).eql(query(2))).toBe(false);
+    });
 
-      const preload = async (ids: [number, number]) => {
+    it("preloads each scope that holds its own relation in a CTE with its own query", async () => {
+      const author = await Author.find(1);
+      const shared = Post.where({ id: 1 });
+      const preload = async (ctes: [unknown, unknown]) => {
         const records = [await Author.find(1), await Author.find(1)];
-        const preloaders = ids.map(
-          (id, i) =>
+        const preloaders = ctes.map(
+          (cte, i) =>
             new Preloader({
               records: [records[i]],
               associations: ["posts"],
-              scope: cte(id),
+              scope: Post.with({ cte }),
               associateByDefault: false,
             }),
         );
         const sql = await self().captureSql({}, () => new Batch(preloaders).call());
         return sql.length;
       };
-      expect(await preload([1, 1])).toBe(1);
-      expect(await preload([1, 2])).toBe(2);
+      expect(await preload([shared, shared])).toBe(1);
+      expect(await preload([Post.where({ id: 1 }), Post.where({ id: 1 })])).toBe(2);
+      expect(await preload([Post.where({ id: 1 }), Post.where({ id: 2 })])).toBe(2);
+      const nested = () => author.posts.where({ id: 1 });
+      expect(await preload([nested(), nested()])).toBe(2);
     });
   });
 });

@@ -13,6 +13,7 @@ import {
   assertSame,
   Minitest,
 } from "@blazetrails/activesupport/testing/assertions";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
 import { fixtures } from "../../support/use-fixtures.js";
@@ -158,9 +159,7 @@ describe("an assertion that compares a relation", () => {
     const post = (await Post.first())!;
     const relation = () => Post.where({ id: post.id });
     expect(() => assertEqual([relation()], [[]])).toThrow(TypeError);
-    expect(() => assertIncludes([relation()], [])).toThrow(
-      "== answered a promise for an Array element",
-    );
+    expect(() => assertIncludes([relation()], [])).toThrow(TypeError);
     assertIncludes([1, relation()] as unknown[], relation());
     expect(() => assertIncludes([1, relation()] as unknown[], Post.all())).toThrow("to include");
     expect(() => assertEqual({ posts: relation() }, { posts: [] })).toThrow(TypeError);

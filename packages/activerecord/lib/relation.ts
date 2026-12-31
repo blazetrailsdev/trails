@@ -12,6 +12,7 @@ import { rbEnsure } from "@blazetrails/ruby-compat/ensure";
 import { hashDelete } from "@blazetrails/ruby-compat/hash";
 import { isModuleIncluded } from "@blazetrails/ruby-compat/include";
 import { rtest } from "@blazetrails/ruby-compat/object";
+import { rbObjHash } from "@blazetrails/ruby-compat/rb-hash";
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Enumerable, type Each } from "@blazetrails/ruby-compat/enumerable";
@@ -1632,6 +1633,11 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
 
   async deleteBy(args: Record<string, unknown> = {}): Promise<number> {
     return this.where(args).deleteAll();
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  hash(): number {
+    return rbObjHash(this);
   }
 
   equals(other: unknown): boolean | undefined | Promise<boolean | undefined> {

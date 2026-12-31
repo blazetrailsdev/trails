@@ -2,6 +2,7 @@ import { rbCDate, rbCString, rbObjClass, rbObjIsProc, rbObjRespondTo, rtest } fr
 import { isModuleObject } from "./classpath.js";
 import { rbRegEqual } from "./regexp.js";
 import { Thread } from "./thread.js";
+import { TypeError } from "./type-error.js";
 import { temporalTag, widenPlainDate } from "./temporal-tag.js";
 
 /**
