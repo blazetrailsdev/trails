@@ -7,15 +7,15 @@ import { normalizeRailsKind } from "@blazetrails/app-parity/test-compare/asserti
 
 const RUBY_SCRIPT = path.join(__dirname, "../../lib/test-compare/extract-ruby-tests.rb");
 
-function extractRuby<T>(src: string, collect: string): T {
+function extractRuby<T>(src: string, collect: string, file = "spec_foo.rb"): T {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spec-forms-rb-"));
   try {
-    fs.writeFileSync(path.join(dir, "spec_foo.rb"), src);
+    fs.writeFileSync(path.join(dir, file), src);
     const driver = `
       require_relative ${JSON.stringify(RUBY_SCRIPT)}
       require "json"
       ex = TestExtractor.new
-      ex.process_file(File.join(${JSON.stringify(dir)}, "spec_foo.rb"), ${JSON.stringify(dir)})
+      ex.process_file(File.join(${JSON.stringify(dir)}, ${JSON.stringify(file)}), ${JSON.stringify(dir)})
       cases = ex.test_files.flat_map { |f| f[:testCases] }
       puts JSON.generate(${collect})
     `;
@@ -504,5 +504,17 @@ describe("shared examples shipped outside the test directory", () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("Ruby extractor RSpec helpers", () => {
+  it("does not count a def test_* of spec_helper.rb", () => {
+    const src = "def test_certificate\n  1\nend\n";
+    expect(extractRuby<string[]>(src, "cases.map { |tc| tc[:path] }", "spec_helper.rb")).toEqual(
+      [],
+    );
+    expect(extractRuby<string[]>(src, "cases.map { |tc| tc[:path] }", "foo_test.rb")).toEqual([
+      "certificate",
+    ]);
   });
 });

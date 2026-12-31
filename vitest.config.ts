@@ -582,6 +582,27 @@ const alias = {
   "@blazetrails/vitest-matchers": path.resolve(__dirname, "packages/vitest-matchers/lib/index.ts"),
   "@blazetrails/date": path.resolve(__dirname, "packages/date/lib/index.ts"),
   "@blazetrails/cbor": path.resolve(__dirname, "packages/cbor/lib/index.ts"),
+  "@blazetrails/android-key-attestation": path.resolve(
+    __dirname,
+    "packages/android-key-attestation/lib/index.ts",
+  ),
+  "@blazetrails/tpm-key-attestation/bin-data": path.resolve(
+    __dirname,
+    "packages/tpm-key-attestation/lib/bin-data.ts",
+  ),
+  "@blazetrails/tpm-key-attestation/openssl/signature-algorithm": path.resolve(
+    __dirname,
+    "packages/tpm-key-attestation/lib/openssl/signature-algorithm.ts",
+  ),
+  "@blazetrails/tpm-key-attestation": path.resolve(
+    __dirname,
+    "packages/tpm-key-attestation/lib/index.ts",
+  ),
+  "@blazetrails/webauthn/fake-client": path.resolve(
+    __dirname,
+    "packages/webauthn/lib/fake-client.ts",
+  ),
+  "@blazetrails/webauthn": path.resolve(__dirname, "packages/webauthn/lib/index.ts"),
   "@blazetrails/msgpack": path.resolve(__dirname, "packages/msgpack/lib/index.ts"),
   "@blazetrails/pg": path.resolve(__dirname, "packages/pg/lib/index.ts"),
   "@blazetrails/mysql2": path.resolve(__dirname, "packages/mysql2/lib/index.ts"),
@@ -1120,6 +1141,7 @@ const REDIS_CLIENT_SERVER_TESTS = [
 
 const RUNTIME_PACKAGES = [
   "addressable",
+  "android-key-attestation",
   "app-parity",
   "autolink",
   "bcrypt",
@@ -1187,6 +1209,7 @@ const RUNTIME_PACKAGES = [
   "rqrcode",
   "rqrcode-core",
   "sanitize",
+  "tpm-key-attestation",
   "trails-tsc",
   "tsc-core",
   "tse-compiler",
@@ -1194,6 +1217,7 @@ const RUNTIME_PACKAGES = [
   "vitest-matchers",
   "warden",
   "web-push",
+  "webauthn",
 ];
 const RUNTIME_GLOB = `packages/{${RUNTIME_PACKAGES.join(",")}}`;
 

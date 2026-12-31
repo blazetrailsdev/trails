@@ -73,7 +73,9 @@ async function readText(path: string): Promise<string | null> {
 export function detectLicense(text: string): string {
   if (/2-clause BSDL|same terms as Ruby/.test(text)) return "BSD-2-Clause OR Ruby";
   const found: string[] = [];
-  if (/Permission is hereby granted, free of charge/.test(text)) found.push("MIT");
+  if (/Permission is hereby granted, free of charge|opensource\.org\/licenses\/MIT\b/.test(text)) {
+    found.push("MIT");
+  }
   if (/Permission to use, copy, modify, and\/or distribute this software/.test(text)) {
     found.push("ISC");
   }

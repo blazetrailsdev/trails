@@ -1,0 +1,48 @@
+{
+  "name": "@blazetrails/android-key-attestation",
+  "version": "0.1.0-alpha0.21",
+  "description": "Android key attestation statements, mirroring Ruby's android_key_attestation gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/android-key-attestation"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/android-key-attestation#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:certificates",
+    "build:certificates": "cp lib/google-hardware-attestation-root.pem dist/"
+  },
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "android_key_attestation",
+      "ref": "v0.3.0",
+      "sha": "402b4019db8488e6924076da163560ec9ae359cb"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

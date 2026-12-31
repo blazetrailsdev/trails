@@ -573,6 +573,75 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    // RFC 0480 is the authority for this pin and the four below: none of the
+    // gems is in Rails' Gemfile.lock.
+    name: "webauthn",
+    origin: { type: "git", url: "https://github.com/cedarcode/webauthn-ruby.git", ref: "v3.5.2" },
+    packages: [
+      {
+        name: "webauthn",
+        libPath: "lib/webauthn",
+        libEntryFile: "lib/webauthn.rb",
+        extraLibPaths: ["lib/cose"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "cose",
+    origin: { type: "git", url: "https://github.com/cedarcode/cose-ruby.git", ref: "v1.4.0" },
+    packages: [
+      {
+        // The keys and signature algorithms, ported in `packages/webauthn/lib/cose`.
+        name: "cose",
+        libPath: "lib/cose",
+        libEntryFile: "lib/cose.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "android_key_attestation",
+    origin: {
+      type: "git",
+      url: "https://github.com/bdewater/android_key_attestation.git",
+      ref: "v0.3.0",
+    },
+    packages: [
+      {
+        name: "android-key-attestation",
+        libPath: "lib/android_key_attestation",
+        libEntryFile: "lib/android_key_attestation.rb",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
+    name: "tpm-key_attestation",
+    origin: {
+      type: "git",
+      url: "https://github.com/cedarcode/tpm-key_attestation.git",
+      ref: "v0.14.3",
+    },
+    packages: [{ name: "tpm-key-attestation", libPath: "lib/tpm", testPath: "spec" }],
+  },
+  {
+    name: "openssl-signature_algorithm",
+    origin: {
+      type: "git",
+      url: "https://github.com/cedarcode/openssl-signature_algorithm.git",
+      ref: "v1.3.0",
+    },
+    packages: [
+      {
+        // Ported in `packages/tpm-key-attestation/lib/openssl`.
+        name: "openssl-signature-algorithm",
+        libPath: "lib/openssl",
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "mysql2",
     origin: {
       type: "git",

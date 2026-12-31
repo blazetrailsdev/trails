@@ -61,7 +61,7 @@ describe("OpenSSL::SSL::SSLContext", () => {
 
 describe("OpenSSL::X509::Name", () => {
   it("parse encodes C as a PrintableString and CN as a UTF8String", () => {
-    const der = OpenSSL.X509.Name.parse("/C=US/CN=x")._toDer();
+    const der = OpenSSL.X509.Name.parse("/C=US/CN=x").toDer();
     expect([...der.slice(11, 13)]).toEqual([0x13, 2]);
     expect(der.at(-3)).toBe(0x0c);
   });
@@ -74,7 +74,7 @@ describe("OpenSSL::X509::ExtensionFactory", () => {
   it("authorityKeyIdentifier needs the issuer's key identifier only for keyid:always", () => {
     const factory = new OpenSSL.X509.ExtensionFactory();
     factory.issuerCertificate = new OpenSSL.X509.Certificate();
-    expect(Buffer.from(aki(factory, "keyid")._toDer()).toString("hex")).toBe(
+    expect(Buffer.from(aki(factory, "keyid").toDer()).toString("hex")).toBe(
       "30090603551d2304023000",
     );
     expect(() => aki(factory, "keyid:always", true)).toThrow(
@@ -90,13 +90,13 @@ describe("OpenSSL::X509::ExtensionFactory", () => {
     cert.publicKey = new OpenSSL.PKey.RSA(2048).publicKey;
     factory.subjectCertificate = factory.issuerCertificate = cert;
     cert.addExtension(factory.createExtension("subjectKeyIdentifier", "hash"));
-    expect(Buffer.from(aki(factory, "keyid")._toDer()).toString("hex")).toBe(
+    expect(Buffer.from(aki(factory, "keyid").toDer()).toString("hex")).toBe(
       "30090603551d2304023000",
     );
-    expect(aki(factory, "keyid:always")._toDer()).toHaveLength(33);
+    expect(aki(factory, "keyid:always").toDer()).toHaveLength(33);
     for (const subject of [null, new OpenSSL.X509.Certificate()]) {
       factory.subjectCertificate = subject;
-      expect(aki(factory, "keyid")._toDer()).toHaveLength(33);
+      expect(aki(factory, "keyid").toDer()).toHaveLength(33);
     }
   });
 
@@ -123,7 +123,7 @@ describe("OpenSSL::SSL::SSLSocket", () => {
       cert.addExtension(new OpenSSL.X509.ExtensionFactory().createExtension("subjectAltName", san));
     }
     cert.sign(key, OpenSSL.Digest.SHA256);
-    return cert._der!;
+    return cert.toDer();
   }
 
   function fakeIo(der: Uint8Array | null, seen: { session?: Uint8Array | null } = {}) {

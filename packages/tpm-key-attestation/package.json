@@ -1,0 +1,61 @@
+{
+  "name": "@blazetrails/tpm-key-attestation",
+  "version": "0.1.0-alpha0.21",
+  "description": "TPM key attestation, mirroring Ruby's tpm-key_attestation gem",
+  "license": "MIT AND Apache-2.0",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/tpm-key-attestation"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/tpm-key-attestation#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./bin-data": {
+      "types": "./dist/bin-data.d.ts",
+      "default": "./dist/bin-data.js"
+    },
+    "./openssl/signature-algorithm": {
+      "types": "./dist/openssl/signature-algorithm.d.ts",
+      "default": "./dist/openssl/signature-algorithm.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:certificates",
+    "build:certificates": "cp -R lib/certificates dist/"
+  },
+  "dependencies": {
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "openssl-signature_algorithm",
+      "ref": "v1.3.0",
+      "sha": "323447bf039c769462b25c89d0df0e9e10dcc5a0"
+    },
+    {
+      "source": "tpm-key_attestation",
+      "ref": "v0.14.3",
+      "sha": "6820e5d5d35ccd5a58ec59b04f7133a7a4ba5c0f"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

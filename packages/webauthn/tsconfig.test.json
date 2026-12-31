@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-test",
+    "rootDir": ".",
+    "lib": ["ES2022", "DOM", "ESNext.Iterator", "ESNext.Temporal", "ESNext.TypedArrays"],
+    "types": ["node"]
+  },
+  "include": ["test"],
+  "references": [
+    {
+      "path": "./tsconfig.json"
+    }
+  ]
+}

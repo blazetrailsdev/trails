@@ -9,6 +9,9 @@ packages/mini-magick/test/fixtures/** binary
 # Byte-for-byte copies of vendor/rails/v8.1.4.1/activestorage/test/fixtures/files.
 packages/activestorage/test/fixtures/files/** binary
 
+# Byte-for-byte copies of vendor/tpm-key_attestation/v0.14.3/lib/tpm/certificates: the TPM vendors' root certificates.
+packages/tpm-key-attestation/lib/certificates/** binary
+
 # Byte-for-byte copies of vendor/redis/v6.1.1/test/support/ssl: the RedisMock TLS server's certificates.
 packages/redis/test/support/ssl/** binary
 

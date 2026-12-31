@@ -244,6 +244,15 @@
         "addressable@2.10.0"
       ]
     },
+    "@blazetrails/android-key-attestation": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "android_key_attestation@v0.3.0"
+      ]
+    },
     "@blazetrails/app-parity": {
       "license": "MIT",
       "dependencies": [
@@ -1517,6 +1526,16 @@
         "thor@v1.5.0"
       ]
     },
+    "@blazetrails/tpm-key-attestation": {
+      "license": "MIT AND Apache-2.0",
+      "dependencies": [
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "tpm-key_attestation@v0.14.3",
+        "openssl-signature_algorithm@v1.3.0"
+      ]
+    },
     "@blazetrails/trails": {
       "license": "MIT",
       "dependencies": [
@@ -1723,6 +1742,19 @@
       ],
       "upstreams": [
         "web-push@v3.1.0"
+      ]
+    },
+    "@blazetrails/webauthn": {
+      "license": "MIT",
+      "dependencies": [
+        "@blazetrails/android-key-attestation",
+        "@blazetrails/cbor",
+        "@blazetrails/ruby-compat",
+        "@blazetrails/tpm-key-attestation"
+      ],
+      "upstreams": [
+        "webauthn@v3.5.2",
+        "cose@v1.4.0"
       ]
     },
     "@blazetrails/zeitwerk": {

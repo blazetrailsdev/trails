@@ -262,8 +262,10 @@ class TestExtractor
     @quote_styles = build_quote_styles(source)
     @spec_file = source.scrub.match?(/^\s*describe\b/)
     # RSpec's own expectation syntax, which Minitest::Spec does not have. RSpec
-    # never runs a `def test_*`: in such a file it is a helper of the examples.
-    @rspec_file = @spec_file && source.scrub.match?(/\bexpect\b.*\)\.(?:to|not_to|to_not)\b/)
+    # never runs a `def test_*`: in such a file it is a helper of the examples,
+    # and `spec_helper.rb` holds helpers only.
+    @rspec_file = File.basename(filepath) == "spec_helper.rb" ||
+      (@spec_file && source.scrub.match?(/\bexpect\b.*\)\.(?:to|not_to|to_not)\b/))
     @probatio = source.scrub.match?(/^group\s.+\sdo$/)
     @gate_stack = []
     @file_adapter_gate = dir_adapter_gate(rel_path)

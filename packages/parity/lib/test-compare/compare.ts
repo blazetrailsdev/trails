@@ -355,6 +355,11 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "bcrypt" ||
     pkg === "msgpack" ||
     pkg === "cbor" ||
+    pkg === "webauthn" ||
+    pkg === "cose" ||
+    pkg === "android-key-attestation" ||
+    pkg === "tpm-key-attestation" ||
+    pkg === "openssl-signature-algorithm" ||
     pkg === "pg" ||
     pkg === "mysql2" ||
     pkg === "useragent" ||
@@ -374,11 +379,17 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
       if (rest.startsWith("test/")) rest = rest.slice("test/".length);
     }
     if (
-      (pkg === "warden" || pkg === "hashie" || pkg === "omniauth") &&
+      (pkg === "warden" ||
+        pkg === "hashie" ||
+        pkg === "omniauth" ||
+        pkg === "webauthn" ||
+        pkg === "cose") &&
       rest.startsWith(`${pkg}/`)
     ) {
       rest = rest.slice(`${pkg}/`.length);
     }
+    if (pkg === "tpm-key-attestation") rest = rest.replace(/^tpm\//, "");
+    if (pkg === "openssl-signature-algorithm") rest = rest.replace(/^openssl\//, "");
     if (pkg === "oauth2") rest = rest.replace(/^oauth2\//, "");
     if (pkg === "snaky-hash") rest = rest.replace(/^snaky_hash\//, "");
     if (pkg === "auth-sanitizer") rest = rest.replace(/^auth\/(sanitizer\/)?/, "");

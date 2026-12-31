@@ -1,0 +1,10 @@
+{
+  "tpm-key-attestation": {
+    "total": 0,
+    "byFile": {}
+  },
+  "openssl-signature-algorithm": {
+    "total": 0,
+    "byFile": {}
+  }
+}

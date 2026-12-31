@@ -1,0 +1,59 @@
+{
+  "name": "@blazetrails/webauthn",
+  "version": "0.1.0-alpha0.21",
+  "description": "WebAuthn relying party for passkeys and security keys, mirroring Ruby's webauthn gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/webauthn"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/webauthn#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./fake-client": {
+      "types": "./dist/fake-client.d.ts",
+      "default": "./dist/fake-client.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/android-key-attestation": "workspace:*",
+    "@blazetrails/cbor": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/tpm-key-attestation": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "cose",
+      "ref": "v1.4.0",
+      "sha": "7ce3a5087a57b6212de5b8cda45ba7810dbda324"
+    },
+    {
+      "source": "webauthn",
+      "ref": "v3.5.2",
+      "sha": "8a2b1d8229d8d1243922ce8cebfd9604145d8df7"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

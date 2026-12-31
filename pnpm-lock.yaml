@@ -1778,6 +1778,16 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/android-key-attestation:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/app-parity:
     dependencies:
       '@blazetrails/actionpack':
@@ -4778,6 +4788,16 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/tpm-key-attestation:
+    dependencies:
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/trails:
     dependencies:
       '@blazetrails/actioncable':
@@ -5288,6 +5308,25 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/webauthn:
+    dependencies:
+      '@blazetrails/android-key-attestation':
+        specifier: workspace:*
+        version: link:../android-key-attestation
+      '@blazetrails/cbor':
+        specifier: workspace:*
+        version: link:../cbor
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/tpm-key-attestation':
+        specifier: workspace:*
+        version: link:../tpm-key-attestation
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/website:
     dependencies:
       '@blazetrails/actioncable':
@@ -5472,6 +5511,9 @@ importers:
       '@blazetrails/addressable':
         specifier: workspace:*
         version: link:../../packages/addressable
+      '@blazetrails/android-key-attestation':
+        specifier: workspace:*
+        version: link:../../packages/android-key-attestation
       '@blazetrails/app-parity':
         specifier: workspace:*
         version: link:../../packages/app-parity
@@ -5784,6 +5826,9 @@ importers:
       '@blazetrails/thor':
         specifier: workspace:*
         version: link:../../packages/thor
+      '@blazetrails/tpm-key-attestation':
+        specifier: workspace:*
+        version: link:../../packages/tpm-key-attestation
       '@blazetrails/trails':
         specifier: workspace:*
         version: link:../../packages/trails
@@ -5829,6 +5874,9 @@ importers:
       '@blazetrails/web-push':
         specifier: workspace:*
         version: link:../../packages/web-push
+      '@blazetrails/webauthn':
+        specifier: workspace:*
+        version: link:../../packages/webauthn
       '@blazetrails/zeitwerk':
         specifier: workspace:*
         version: link:../../packages/zeitwerk

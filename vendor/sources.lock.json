@@ -8,6 +8,10 @@
       "ref": "addressable-2.10.0",
       "sha": "a12466a0e52fe28a721564b5c51f83a092a7719f"
     },
+    "android_key_attestation": {
+      "ref": "v0.3.0",
+      "sha": "402b4019db8488e6924076da163560ec9ae359cb"
+    },
     "auth-sanitizer": {
       "ref": "v0.2.7",
       "sha": "598061e7eb43f3016365b38718411c2c67cd73e8"
@@ -39,6 +43,10 @@
     "connection_pool": {
       "ref": "v3.0.3",
       "sha": "fef7eab683a861f4d3d2a09644e6c6af1344f86f"
+    },
+    "cose": {
+      "ref": "v1.4.0",
+      "sha": "7ce3a5087a57b6212de5b8cda45ba7810dbda324"
     },
     "crass": {
       "ref": "v1.0.10",
@@ -328,6 +336,10 @@
       "ref": "v2.5.0",
       "sha": "3368bd4ed17dc819b24dca1a3718f302a0773c02"
     },
+    "openssl-signature_algorithm": {
+      "ref": "v1.3.0",
+      "sha": "323447bf039c769462b25c89d0df0e9e10dcc5a0"
+    },
     "orm_adapter": {
       "ref": "v0.5.0",
       "sha": "93a6383012c81df718f424af50feca5478aa10c2"
@@ -564,6 +576,10 @@
       "ref": "v1.5.0",
       "sha": "6a680f2f929cc24d61b81197e113066aa18c8fbb"
     },
+    "tpm-key_attestation": {
+      "ref": "v0.14.3",
+      "sha": "6820e5d5d35ccd5a58ec59b04f7133a7a4ba5c0f"
+    },
     "turbo-rails": {
       "ref": "v2.0.23",
       "sha": "435135b26a4b62e49d2f55bb4b1fd419e3bfb228"
@@ -591,6 +607,10 @@
     "web-push": {
       "ref": "v3.1.0",
       "sha": "36cac0ebda049b4179a198aa0e97a1d4615ba2f1"
+    },
+    "webauthn": {
+      "ref": "v3.5.2",
+      "sha": "8a2b1d8229d8d1243922ce8cebfd9604145d8df7"
     },
     "webfinger": {
       "ref": "v2.1.3",

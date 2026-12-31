@@ -123,6 +123,9 @@ describe("papers", () => {
 describe("licenses", () => {
   it("detects upstream license text", () => {
     expect(detectLicense(MIT)).toBe("MIT");
+    expect(detectLicense("under the [MIT License](https://opensource.org/licenses/MIT).")).toBe(
+      "MIT",
+    );
     expect(detectLicense("under either the terms of the\n2-clause BSDL")).toBe(
       "BSD-2-Clause OR Ruby",
     );

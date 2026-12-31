@@ -1080,6 +1080,9 @@ jobs:
           packages/mini-magick
           packages/mini-mime
           packages/cbor
+          packages/android-key-attestation
+          packages/tpm-key-attestation
+          packages/webauthn
           packages/msgpack
           packages/net-smtp
           packages/nokogiri
@@ -1537,6 +1540,9 @@ jobs:
           packages/mini-magick
           packages/mini-mime
           packages/cbor
+          packages/android-key-attestation
+          packages/tpm-key-attestation
+          packages/webauthn
           packages/msgpack
           packages/net-smtp
           packages/nokogiri
