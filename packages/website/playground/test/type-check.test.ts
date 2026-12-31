@@ -122,9 +122,9 @@ describe("what the booted app and its tsconfig.json give the checker", () => {
 
   it("gives a mailer's views and layouts only the _url helpers", async () => {
     const mailer =
-      'import { Base } from "@blazetrails/actionmailer";\nexport class HelloMailer extends Base { static { this.layout("mail"); } }\n';
+      'import { Base } from "@blazetrails/actionmailer";\nexport class HelloMailer extends Base { static { this.layout("mail"); this.layout("admin/mail"); } }\n';
     const text = "<%= this.postUrl() %><%= this.postPath() %><%= this.currentUser() %>";
-    for (const view of ["hello-mailer/hello", "layouts/mail"]) {
+    for (const view of ["hello-mailer/hello", "layouts/mail", "layouts/admin/mail"]) {
       const problems = await check({
         "/app/mailers/hello-mailer.ts": mailer,
         [`/app/views/${view}.html.tse`]: text,
@@ -134,7 +134,10 @@ describe("what the booted app and its tsconfig.json give the checker", () => {
         "currentUser",
       ]);
     }
-    expect(await check({ "/app/views/posts/show.html.tse": text })).toEqual([]);
+    for (const view of ["posts/show", "layouts/other/mail"]) {
+      const files = { "/app/mailers/hello-mailer.ts": mailer };
+      expect(await check({ ...files, [`/app/views/${view}.html.tse`]: text })).toEqual([]);
+    }
   });
 
   it("knows Temporal only when the app's lib names it", async () => {

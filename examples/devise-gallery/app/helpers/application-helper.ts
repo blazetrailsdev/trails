@@ -18,10 +18,10 @@ interface DeviseHelpers {
 }
 
 export const ApplicationHelper = {
-  /** A Devise setting: a length of time, a number of seconds, or neither. */
+  /** A Devise setting: a length of time, a number of seconds, or nothing. Zero is never, too. */
   inWords(setting: Duration | number | boolean | null): string {
-    if (setting instanceof Duration) return setting.inspect();
-    return typeof setting === "number" ? seconds(setting).inspect() : "never";
+    const length = typeof setting === "number" ? seconds(setting) : setting;
+    return length instanceof Duration && length.toI() !== 0 ? length.inspect() : "never";
   },
 
   /** Links a file of this app, given from its root, to its source. */

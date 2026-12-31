@@ -217,8 +217,9 @@ function viewScope(files: Record<string, string>, path: string): TseScope {
   const dir = path.slice(VIEWS.length).split("/").slice(0, -1).join("/");
   const basename = path.split("/").at(-1)!.split(".")[0];
   const isLayout = dir.startsWith("layouts");
+  const layout = `${dir}/${basename}`.slice("layouts/".length);
   const mailer = `${MAILERS}${dir}.ts`;
-  const isMailerView = isLayout ? mailerLayouts(files).has(basename) : mailer in files;
+  const isMailerView = isLayout ? mailerLayouts(files).has(layout) : mailer in files;
   const view = [
     'import("@blazetrails/actionview").Base',
     `import(${JSON.stringify(ROUTES.replace(".d.ts", ".js"))}).${isMailerView ? "Mailer" : ""}ViewHelpers`,
