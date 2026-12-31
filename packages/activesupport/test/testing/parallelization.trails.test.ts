@@ -40,7 +40,7 @@ describe("TestCase's parallelize hooks", () => {
 
   it("run in the worker with its number (worker.rb after_fork, run_cleanup)", async () => {
     const original = TestCase.parallelWorkerId;
-    const ran: [string, number][] = [];
+    const ran: [string, number | undefined][] = [];
     TestCase.parallelizeSetup(async (worker) => {
       await Promise.resolve();
       ran.push(["setup", worker]);

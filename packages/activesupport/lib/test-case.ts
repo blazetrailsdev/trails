@@ -118,7 +118,7 @@ export class TestCase extends Minitest.Test {
     Parallelization.afterForkHook(block);
   }
 
-  static parallelizeTeardown(block: (worker: number) => unknown): void {
+  static parallelizeTeardown(block: (worker?: number) => unknown): void {
     Parallelization.runCleanupHook(block);
   }
 

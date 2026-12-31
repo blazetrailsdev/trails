@@ -866,10 +866,12 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "forks OS processes, hands each one a DRb queue and re-runs the setup " +
       "hooks in the child. vitest owns process/worker parallelism in trails — " +
       "the pool and the work distribution are its config, not something the " +
-      "port reimplements — so there is no worker pool for `start` and " +
-      "`shutdown` to fork and wait on. The hook lists and `before_fork` are " +
-      "ported. Scoped to parallelization.rb so both stay expected everywhere else.",
-    names: ["start", "shutdown"],
+      "port reimplements — so there is no worker pool for `start` to " +
+      "fork. The hook lists, `before_fork` and the cleanup hooks of `shutdown` " +
+      "are ported, are called by packages/trailties/lib/test-unit/parallelize.ts, " +
+      "and are NOT skipped. Scoped to parallelization.rb so `start` stays " +
+      "expected everywhere else.",
+    names: ["start"],
     rubyFiles: ["testing/parallelization.rb"],
   },
   {

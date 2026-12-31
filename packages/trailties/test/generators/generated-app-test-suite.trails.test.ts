@@ -90,6 +90,16 @@ ParallelTestCase.parallelizeTeardown((worker) => {
 });
 `;
 
+const GLOBAL_SETUP = `  const { TestCase } = await import("@blazetrails/activesupport/test-case");
+  const { File } = await import("@blazetrails/ruby-compat/file");
+  TestCase.parallelizeBeforeFork(() => {
+    File.write("tmp/before-fork", String(File.isExist("storage/test.sqlite3_0")));
+  });
+  TestCase.parallelizeTeardown((worker) => {
+    File.write("tmp/parent-teardown", String(worker));
+  });
+  $&`;
+
 const testFile = (imports: string, body: string) => `import "../test-helper.ts";
 import { expect, it, vi } from "vitest";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
@@ -184,6 +194,7 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
       "test/test-helper.ts",
       `${File.read(File.join(app.root, "test/test-helper.ts"))}${PARALLELIZE}`,
     );
+    replace("test/global-setup.ts", /^ +await parallelize\(project\);/m, GLOBAL_SETUP);
     write("config/database.ts", DATABASE);
     write("db/schema.ts", schema("posts"));
     write("db/animals_schema.ts", schema("dogs"));
@@ -234,6 +245,8 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
     for (const worker of [0, 1]) {
       expect(File.isExist(File.join(app.root, `tmp/teardown-${worker}`))).toBe(true);
     }
+    expect(File.read(File.join(app.root, "tmp/before-fork"))).toBe("false");
+    expect(File.read(File.join(app.root, "tmp/parent-teardown"))).toBe("undefined");
     expect(output).toMatch(/6 runs, \d+ assertions, 0 failures, 0 errors, 0 skips/);
   });
 });

@@ -1,4 +1,5 @@
 type Hook = (number: number) => unknown;
+type CleanupHook = (number?: number) => unknown;
 
 /** @internal */
 export class Parallelization {
@@ -22,13 +23,13 @@ export class Parallelization {
     return this._afterForkHooks;
   }
 
-  private static _runCleanupHooks: Hook[] = [];
+  private static _runCleanupHooks: CleanupHook[] = [];
 
-  static runCleanupHook(blk: Hook): void {
+  static runCleanupHook(blk: CleanupHook): void {
     this._runCleanupHooks.push(blk);
   }
 
-  static get runCleanupHooks(): Hook[] {
+  static get runCleanupHooks(): CleanupHook[] {
     return this._runCleanupHooks;
   }
 
@@ -44,5 +45,9 @@ export class Parallelization {
 
   get size(): number {
     return this._workerCount;
+  }
+
+  async shutdown(): Promise<void> {
+    for (const hook of Parallelization.runCleanupHooks) await hook();
   }
 }

@@ -56,21 +56,25 @@ export async function parallelize({ vitest }: TestProject): Promise<void> {
     env.PARALLEL_WORKERS != null ? Number.parseInt(env.PARALLEL_WORKERS) || 0 : maxWorkers;
   const parallelizeWith = WITH[config.pool] ?? config.pool;
 
-  const executor = (size: number): ParallelExecutor => ({
-    size,
-    async start() {
-      await import("../testing/maintain-test-schema.js");
-      if (parallelizeWith === "processes") {
-        await new Parallelization(size).beforeFork();
-        await createDatabases(size);
-      }
-      for (const project of projects) project.config.maxWorkers = size;
-      setEnv("TRAILS_TEST_PARALLELIZE_WITH", parallelizeWith);
-    },
-    shutdown() {
-      setEnv("TRAILS_TEST_PARALLELIZE_WITH", undefined);
-    },
-  });
+  const executor = (size: number): ParallelExecutor => {
+    const parallelization = new Parallelization(size);
+    return {
+      size,
+      async start() {
+        await import("../testing/maintain-test-schema.js");
+        if (parallelizeWith === "processes") {
+          await parallelization.beforeFork();
+          await createDatabases(size);
+        }
+        for (const project of projects) project.config.maxWorkers = size;
+        setEnv("TRAILS_TEST_PARALLELIZE_WITH", parallelizeWith);
+      },
+      async shutdown() {
+        setEnv("TRAILS_TEST_PARALLELIZE_WITH", undefined);
+        if (parallelizeWith === "processes") await parallelization.shutdown();
+      },
+    };
+  };
 
   await TestParser.requireParser();
   for (const project of projects) project.config.maxWorkers = 1;
