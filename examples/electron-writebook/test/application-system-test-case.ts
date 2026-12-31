@@ -15,6 +15,7 @@ export class ApplicationSystemTestCase extends SystemTestCase {
   declare editBookPageUrl: (book: unknown, page: unknown) => string;
 
   async teardown(): Promise<void> {
+    Object.defineProperty(this, this.name, { value: () => {}, configurable: true });
     this.assertions = expect.getState().assertionCalls;
     await this.afterTeardown();
     if (this.failures.length > 0) throw this.failures[0];

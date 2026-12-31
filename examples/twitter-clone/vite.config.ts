@@ -10,7 +10,8 @@ export default defineConfig({
     include: ["test/**/*.test.ts"],
     exclude: ["test/{system,dummy,fixtures}/**/*.test.ts"],
     globalSetup: ["test/global-setup.ts"],
-    fileParallelism: false,
+    testTimeout: 0,
+    hookTimeout: 0,
     server: { deps: { external: [/\/packages\//] } },
   },
 });

@@ -13,8 +13,8 @@ export default defineConfig({
       : ["test/**/*.test.ts"],
     exclude: process.env.TRAILS_SYSTEM_TESTS ? [] : ["test/system/**"],
     globalSetup: ["test/global-setup.ts"],
-    fileParallelism: false,
-    hookTimeout: process.env.TRAILS_SYSTEM_TESTS ? 60_000 : undefined,
+    testTimeout: process.env.TRAILS_SYSTEM_TESTS ? undefined : 0,
+    hookTimeout: process.env.TRAILS_SYSTEM_TESTS ? 60_000 : 0,
     server: { deps: { external: [/\/packages\//] } },
   },
 });

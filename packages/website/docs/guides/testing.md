@@ -381,7 +381,8 @@ again. No other pool is supported.
 
 Running `vitest` directly, as the generated `test` script does, works the same
 way. To run the files one at a time whatever their number, set
-`fileParallelism: false` or pass `--no-file-parallelism`.
+`fileParallelism: false` or pass `--no-file-parallelism`; `PARALLEL_WORKERS`
+overrides both.
 
 ## Continuous Integration
 
