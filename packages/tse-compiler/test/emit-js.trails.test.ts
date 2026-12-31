@@ -1180,6 +1180,28 @@ describe("a block inside a synchronous function", () => {
       "10|x4z",
     ],
     ["<% FS try { return { a: g(), m() { %>x<% } } } catch { %>c<% } %>z", "cz"],
+    [
+      "<% G const h = async () => { for await (const f of [() => { %>i<% return 4 }]) { f() } }; await h(); g() %>z",
+      "i0z",
+    ],
+    ["<% G if (no) return { m() { %><% } } ; else g() %>z", "0z"],
+    ["<% G if (no) return { m() { %><% } } /* c */\n; else g() %>z", "0z"],
+    [
+      "<% G const h = async (x, a) => { const y = [await x++, await a.n--, await <any>later(1), await 5..toFixed(1), await 1.5.toFixed(0), await <Promise<number>>later(2)]; return [...y, x, a.n] }; const v = await h(1, { n: 2 }) %><%= v %>z",
+      "1,2,1,5.0,2,2,2,1z",
+    ],
+    [
+      "<% G async function* h() { const s = `<${yield 'a'}|${yield `b${1}`}>`; yield s } const i = h(); const r = [await i.next(), await i.next(3), await i.next(4)].map((x) => x.value) %><%= r %>z",
+      "a,b1,<3|4>z",
+    ],
+    [
+      "<% FS async function* q() { { await using a = { [Symbol.asyncDispose]: () => later(1) }; yield 1 } yield 2 } const i = q(); await i.next(); const p = i.next(); try { g() } catch { %>c<% } const r = await p %><%= r.value %>z",
+      "c2z",
+    ],
+    [
+      "<% FS const h = async () => { try { return li(() => { g(); %>x<% }) } catch { %>c<% } }; await h() %>z",
+      "cz",
+    ],
     ["<% G class K { a = [g(), () => { %>x<% }] } const k = new K(); k.a[1]() %>z", "0xz"],
   ])("%s", async (src, html) => {
     const code = src
@@ -1207,6 +1229,28 @@ describe("a block inside a synchronous function", () => {
   ])("returns the value of %s", async (fn, html) => {
     const src = `<% const g = ${fn}; const h = g() %>|<%= JSON.stringify(h) %>`;
     expect(await run(src, locals)).toBe(html);
+  });
+
+  it("tells suspended blocks apart on a platform with only AsyncContext", async () => {
+    const create = () => {
+      const store = getAsyncContext().create<unknown>();
+      const run = (scope: unknown, block: () => unknown) => store.run(scope, block);
+      return { getStore: () => store.getStore(), run };
+    };
+    const scope = { ...locals, [CONTEXT]: () => ({ create }) };
+    const slow = "const g = () => atimes(1, () => { %><%= failLater() %><% });";
+    for (const [src, html] of [
+      [
+        `<% ${slow} times(2, (i) => { if (i) { try { const h = await g() } catch { %>c<% } } else { %><%= later(1) %>b<%= later(2, 40) %>d<% } }) %>z`,
+        "1bc2dz",
+      ],
+      [
+        `<% ${G} const h = async () => { %>x<% g(); await later(1); return 3 } %><%= h() %>z`,
+        "x03z",
+      ],
+    ]) {
+      expect(await run(src, scope)).toBe(html);
+    }
   });
 
   it("raises the block's error from the render, and leaves none unhandled", async () => {

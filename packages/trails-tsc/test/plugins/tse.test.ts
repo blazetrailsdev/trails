@@ -462,6 +462,15 @@ describe("virtualizeTse", () => {
       expect(at("await contentFor(", '"s"')).toMatch(/^"s"/);
       expect(at("h.nope", "nope", waits)).toMatch(/^nope %>/);
       expect(at("k.nope2", "nope2", waits)).toMatch(/^nope2 }/);
+      const G = "<% const g = () => { times(1, () => { %><%= foo(1) %><% }) };\n";
+      for (const body of [
+        "const h = async () => { await later(1); await later(2); a.nope } %>",
+        "const h = async () => { return await later(1) + a.nope } %>",
+        "async function* h() { for await (const x of [1]) { yield x; a.nope } } %>",
+        "async function* h() { const r = yield; const s = [yield 1, yield]; return r, a.nope } %>",
+      ]) {
+        expect(at("a.nope", "a.nope", G + body)).toBe(body.slice(body.indexOf("a.nope")));
+      }
     });
 
     it("maps a yielded section to its column inside the tag", () => {

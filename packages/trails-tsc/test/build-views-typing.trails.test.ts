@@ -96,6 +96,9 @@ const FILES: Record<string, string> = {
     "const stop: { exit(): never; is(v: unknown): asserts v is string } = null as any; const m: string | null = await later<string | null>('m'); if (!m) stop.exit(); m.length;",
     "async function f(n: string | null, u: unknown) { if (!n) stop.exit(); n.length; stop.is(u); u.length; const xs: number[] = await list(); return xs }",
     "async function* e(n: number) { for await (const x of [later(n)]) yield x.toFixed(); const q: string = await later('q'); yield q; return n } for await (const s of e(1)) { s.length }",
+    "async function sw(n: 'a' | 'b'): Promise<string> { switch (n) { case 'a': return 'a'; case 'b': return 'b' } } async function st(): Promise<string> { stop.exit() } void [sw, st];",
+    "async function mt(n: 'a' | 'b'): Promise<string> { %>x<% switch (n) { case 'a': return 'a'; case 'b': return 'b' } } void mt; const take = (n: number) => n;",
+    "async function* y() { const r: number = yield 'a'; take(yield 'a'); for await (const x of [r]) take(yield x) } void y; async function* z(): AsyncGenerator<number, void, 'p' | 'q'> { const r: 'p' | 'q' = yield 1; void r } void z;",
     "(await f('n', await h())).push(1); (await k()).length.nope %>",
   ].join("\n"),
   "app/views/tags/answers.html.tse": [

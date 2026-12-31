@@ -197,6 +197,10 @@ next output, at the end of the next statement or of the `try` block that holds
 it, and whatever is left at the end of the render.
 
 A scope waits only for the blocks it started, which it knows from the async
-context (`getAsyncContext`). A platform without `AsyncLocalStorage` cannot tell
-two scopes apart while both are suspended: there one may wait for the other's
-block and get its error. All output still arrives before the render ends.
+context (`getAsyncContext`).
+A platform with neither `AsyncLocalStorage` nor `AsyncContext` cannot tell two
+scopes apart while both are suspended: there one may wait for the other's block
+and get its error. With `AsyncContext` alone, an `async` function that the
+template defines has the scope of its caller, which may raise the error of a
+block that the function would catch. All output still arrives before the render
+ends.
