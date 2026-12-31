@@ -225,3 +225,21 @@ describe("CBOR", () => {
     );
   });
 });
+
+describe("CBOR::Buffer#flush", () => {
+  it("drops each chunk as the io takes it", () => {
+    const written: number[] = [];
+    const io = {
+      write(s: Uint8Array) {
+        if (written.length === 1) throw new Error("full");
+        written.push(s.length);
+      },
+    };
+    const buffer = new CBOR.Buffer();
+    buffer.write("a".repeat(600 * 1024));
+    buffer.write("b".repeat(700 * 1024));
+    expect(() => buffer.writeTo(io)).toThrow("full");
+    expect(written).toEqual([600 * 1024]);
+    expect(buffer.size()).toBe(700 * 1024);
+  });
+});

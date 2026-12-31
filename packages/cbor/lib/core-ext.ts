@@ -52,13 +52,14 @@ rbModDefineMethod(rbCFalseClass, "toCbor", function (this: false, io: unknown = 
 
 rbModDefineMethod(rbCInteger, "toCbor", function (this: number | bigint, io: unknown = null) {
   if (!isPacker(io)) return delegateToPack(this, io);
-  io.writeIntegerValue(this);
+  if (Number.isSafeInteger(this)) io.writeFixnumValue(this as number);
+  else io.writeBignumValue(BigInt(this));
   return io;
 });
 
 rbModDefineMethod(rbCFloat, "toCbor", function (this: number, io: unknown = null) {
   if (!isPacker(io)) return delegateToPack(this, io);
-  io.writeDouble(this);
+  io.writeFloatValue(this);
   return io;
 });
 

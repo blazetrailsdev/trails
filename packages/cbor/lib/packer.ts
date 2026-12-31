@@ -99,8 +99,8 @@ export class Packer {
       this.writeTrue();
     } else if (obj === false) {
       this.writeFalse();
-    } else if (typeof obj === "bigint" || (typeof obj === "number" && Number.isInteger(obj))) {
-      this.writeIntegerValue(obj);
+    } else if (Number.isSafeInteger(obj)) {
+      this.writeFixnumValue(obj as number);
     } else if (typeof obj === "symbol") {
       this.writeSymbolValue(obj);
     } else if (typeof obj === "string" || obj instanceof Uint8Array) {
@@ -109,10 +109,12 @@ export class Packer {
       this.writeArrayValue(obj);
     } else if (obj instanceof Map || rbObjIsKindOf(obj, Hash)) {
       this.writeHashValue(obj);
+    } else if (typeof obj === "bigint" || Number.isInteger(obj)) {
+      this.writeBignumValue(BigInt(obj as number | bigint));
     } else if (typeof obj === "number" || obj instanceof Number) {
-      this.writeDouble(obj as number);
+      this.writeFloatValue(obj as number);
     } else {
-      rbFSend(obj, this.toMsgpackMethod, this);
+      this.writeOtherValue(obj);
     }
     return this;
   }
@@ -224,19 +226,25 @@ export class Packer {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  writeIntegerValue(v: number | bigint): void {
-    if (Number.isSafeInteger(v)) {
-      if ((v as number) >= 0) {
-        this.encoderWriteHead(IB_UNSIGNED, v);
-      } else {
-        this.encoderWriteHead(IB_NEGATIVE, -1 - (v as number));
-      }
-    } else {
-      this.writeBignumValue(BigInt(v));
-    }
+  writeFixnumValue(v: number): void {
+    this.writeLong(v);
   }
 
-  private writeBignumValue(v: bigint): void {
+  private writeLong(v: number): void {
+    this.writeLongLong64(v);
+  }
+
+  private writeLongLong64(v: number): void {
+    const mt = v < 0 ? IB_NEGATIVE : IB_UNSIGNED;
+    const ui = v < 0 ? -1 - v : v;
+    this.encoderWriteHead(mt, ui);
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  writeBignumValue(v: bigint): void {
     let ib = IB_UNSIGNED;
     if (v < 0n) {
       v = ~v;
@@ -263,14 +271,31 @@ export class Packer {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  writeDouble(d: number): void {
-    const v = Number(d);
+  writeFloatValue(v: number): void {
+    this.writeDouble(Number(v));
+  }
+
+  private writeDouble(v: number): void {
     const fv = Math.fround(v);
     if (fv === v) {
       castbuf.setFloat32(0, fv);
       const b32 = castbuf.getUint32(0);
-      const s16 = this.halfFromFloat(b32);
-      if (s16 != null) {
+      float32: if ((b32 & 0x1fff) === 0) {
+        let s16 = (b32 >>> 16) & 0x8000;
+        const exp = (b32 >>> 23) & 0xff;
+        const mant = b32 & 0x7fffff;
+        if (exp !== 0 || mant !== 0) {
+          if (exp >= 113 && exp <= 142) {
+            s16 += ((exp - 112) << 10) + (mant >> 13);
+          } else if (exp >= 103 && exp < 113) {
+            if (mant & ((1 << (126 - exp)) - 1)) break float32;
+            s16 += (mant + 0x800000) >> (126 - exp);
+          } else if (exp === 255 && mant === 0) {
+            s16 += 0x7c00;
+          } else {
+            break float32;
+          }
+        }
         this.buffer.ensureWritable(3);
         this.buffer.write(Uint8Array.of(IB_FLOAT2, s16 >> 8, s16));
         return;
@@ -300,26 +325,6 @@ export class Packer {
         this.buffer.write(bytes);
       }
     }
-  }
-
-  private halfFromFloat(b32: number): number | null {
-    if ((b32 & 0x1fff) !== 0) return null;
-    let s16 = (b32 >>> 16) & 0x8000;
-    const exp = (b32 >>> 23) & 0xff;
-    const mant = b32 & 0x7fffff;
-    if (exp === 0 && mant === 0) {
-      return s16;
-    } else if (exp >= 113 && exp <= 142) {
-      s16 += ((exp - 112) << 10) + (mant >> 13);
-    } else if (exp >= 103 && exp < 113) {
-      if (mant & ((1 << (126 - exp)) - 1)) return null;
-      s16 += (mant + 0x800000) >> (126 - exp);
-    } else if (exp === 255 && mant === 0) {
-      s16 += 0x7c00;
-    } else {
-      return null;
-    }
-    return s16;
   }
 
   /**
@@ -361,6 +366,10 @@ export class Packer {
       this.write(key);
       this.write(value);
     }
+  }
+
+  private writeOtherValue(v: unknown): void {
+    rbFSend(v, this.toMsgpackMethod, this);
   }
 
   /**

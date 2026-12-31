@@ -36,6 +36,7 @@ const MT_TEXT = 3;
 const MT_ARRAY = 4;
 const MT_MAP = 5;
 const MT_TAG = 6;
+const MT_PRIM = 7;
 
 const AI_1 = 24;
 const AI_2 = 25;
@@ -76,17 +77,7 @@ interface StackEntry {
 }
 
 const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
-const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const castbuf = new DataView(new ArrayBuffer(8));
-
-function rbStrIntern(bytes: Uint8Array): symbol {
-  try {
-    return Symbol.for(strictUtf8.decode(bytes));
-  } catch (error) {
-    if (!(error instanceof globalThis.TypeError)) throw error;
-    return Symbol.for(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
-  }
-}
 
 function rbUll2inum(n: bigint): number | bigint {
   return n <= BigInt(Number.MAX_SAFE_INTEGER) && n >= BigInt(Number.MIN_SAFE_INTEGER)
@@ -340,14 +331,18 @@ export class Unpacker {
     }
   }
 
+  private readHeadByte(): number {
+    const r = this.buffer.readByte();
+    if (r === -1) {
+      return PRIMITIVE_EOF;
+    }
+    return (this.headByte = r);
+  }
+
   private getHeadByte(): number {
     let b = this.headByte;
     if (b === HEAD_BYTE_REQUIRED) {
-      const r = this.buffer.readByte();
-      if (r === -1) {
-        return PRIMITIVE_EOF;
-      }
-      b = this.headByte = r;
+      b = this.readHeadByte();
     }
     return b;
   }
@@ -367,12 +362,7 @@ export class Unpacker {
     return this.objectComplete(textflag ? utf8.decode(str) : str);
   }
 
-  private stackPush(
-    type: number,
-    count: number,
-    object: unknown,
-    tag: number | bigint = 0,
-  ): number {
+  private stackPushTag(type: number, count: number, object: unknown, tag: number | bigint): number {
     this.resetHeadByte();
 
     if (MSGPACK_UNPACKER_STACK_CAPACITY - this.stack.length <= 0) {
@@ -381,6 +371,10 @@ export class Unpacker {
 
     this.stack.push({ count, type, object, key: null, tag });
     return PRIMITIVE_CONTAINER_START;
+  }
+
+  private stackPush(type: number, count: number, object: unknown): number {
+    return this.stackPushTag(type, count, object, 0);
   }
 
   private stackPop(): number {
@@ -423,11 +417,13 @@ export class Unpacker {
 
     const length = this.readingRawRemaining;
     if (length <= this.buffer.topReadableSize()) {
-      const string = this.buffer.readAll(Number(length));
-      if (this.isReadingMapKey() && textflag && this.keysAsSymbols) {
-        this.objectComplete(rbStrIntern(string));
+      const willFreeze = this.isReadingMapKey();
+      const asSymbol = willFreeze && textflag && this.keysAsSymbols;
+      const string = this.buffer.readTopAsString(Number(length), willFreeze, asSymbol);
+      if (asSymbol) {
+        this.objectComplete(string);
       } else {
-        this.objectCompleteString(string, textflag);
+        this.objectCompleteString(string as Uint8Array, textflag);
       }
 
       this.readingRawRemaining = 0;
@@ -469,97 +465,119 @@ export class Unpacker {
       return ib;
     }
 
-    const mt = ib >> 5;
     const ai = ib & 0x1f;
-
-    if (ai > AI_8) {
-      if (ai !== AI_INDEF) return PRIMITIVE_INVALID_BYTE;
-      switch (mt) {
-        case MT_UNSIGNED:
-        case MT_NEGATIVE:
-        case MT_TAG:
-          return PRIMITIVE_INVALID_BYTE;
-        case MT_BYTES:
-        case MT_TEXT:
-          return this.stackPush(STACK_TYPE_STRING_INDEF, mt === MT_TEXT ? 1 : 0, []);
-        case MT_ARRAY:
-          return this.stackPush(STACK_TYPE_ARRAY_INDEF, 0, []);
-        case MT_MAP:
-          return this.stackPush(STACK_TYPE_MAP_KEY_INDEF, 0, {});
-        default:
-          return PRIMITIVE_BREAK;
-      }
-    }
-
+    const textflag = ib >> 5 === MT_TEXT;
     this.val = ai;
-    if (ai >= AI_1 && !this.readVal(ai)) {
-      return PRIMITIVE_EOF;
-    }
-    const val = this.val;
 
-    switch (mt) {
-      case MT_UNSIGNED:
-        return this.objectComplete(val);
-      case MT_NEGATIVE:
-        return this.objectComplete(val < Number.MAX_SAFE_INTEGER ? -1 - val : ~BigInt(val));
-      case MT_BYTES:
-      case MT_TEXT:
-        if (val === 0) {
-          return this.objectCompleteString(new Uint8Array(0), mt === MT_TEXT);
+    switch (Math.max(ib >> 2, (ib >> 5) * 8 + 5)) {
+      case MT_UNSIGNED * 8 + 5:
+        return this.objectComplete(ai);
+      case MT_UNSIGNED * 8 + 6:
+        if (!this.readVal(ai)) return PRIMITIVE_EOF;
+        return this.objectComplete(this.val);
+      case MT_NEGATIVE * 8 + 5:
+        return this.objectComplete(~ai);
+      case MT_NEGATIVE * 8 + 6:
+        if (!this.readVal(ai)) return PRIMITIVE_EOF;
+        return this.objectComplete(
+          this.val < Number.MAX_SAFE_INTEGER ? -1 - Number(this.val) : ~BigInt(this.val),
+        );
+      case MT_BYTES * 8 + 6:
+      case MT_TEXT * 8 + 6:
+      case MT_BYTES * 8 + 5:
+      case MT_TEXT * 8 + 5:
+        if (ai >= AI_1 && !this.readVal(ai)) return PRIMITIVE_EOF;
+        if (this.val === 0) {
+          return this.objectCompleteString(new Uint8Array(0), textflag);
         }
-        this.readingRawRemaining = val;
-        return this.readRawBodyBegin(mt === MT_TEXT);
-      case MT_ARRAY:
-        if (val === 0) {
+        this.readingRawRemaining = this.val;
+        return this.readRawBodyBegin(textflag);
+      case MT_ARRAY * 8 + 6:
+      case MT_ARRAY * 8 + 5:
+        if (ai >= AI_1 && !this.readVal(ai)) return PRIMITIVE_EOF;
+        if (this.val === 0) {
           return this.objectComplete([]);
         }
-        return this.stackPush(STACK_TYPE_ARRAY, Number(val), []);
-      case MT_MAP:
-        if (val === 0) {
+        return this.stackPush(STACK_TYPE_ARRAY, Number(this.val), []);
+      case MT_MAP * 8 + 6:
+      case MT_MAP * 8 + 5:
+        if (ai >= AI_1 && !this.readVal(ai)) return PRIMITIVE_EOF;
+        if (this.val === 0) {
           return this.objectComplete({});
         }
         return this.stackPush(
           STACK_TYPE_MAP_KEY,
-          typeof val === "bigint" ? Number(BigInt.asUintN(64, val * 2n)) : val * 2,
+          Number(BigInt.asUintN(64, BigInt(this.val) * 2n)),
           {},
         );
-      case MT_TAG:
-        return this.stackPush(STACK_TYPE_TAG, 1, null, val);
+      case MT_TAG * 8 + 6:
+      case MT_TAG * 8 + 5:
+        if (ai >= AI_1 && !this.readVal(ai)) return PRIMITIVE_EOF;
+        return this.stackPushTag(STACK_TYPE_TAG, 1, null, this.val);
+      case MT_PRIM * 8 + 5:
+        switch (ai) {
+          case VAL_NIL:
+            return this.objectComplete(null);
+          case VAL_FALSE:
+            return this.objectComplete(false);
+          case VAL_TRUE:
+            return this.objectComplete(true);
+        }
+        return this.objectComplete(new Simple(ai));
+      case MT_PRIM * 8 + 6: {
+        if (!this.readVal(ai)) return PRIMITIVE_EOF;
+        const val = Number(this.val);
+        switch (ai) {
+          case AI_2: {
+            const exp = (val >> 10) & 0x1f;
+            const mant = val & 0x3ff;
+            let res: number;
+            if (exp === 0) res = mant * 2 ** -24;
+            else if (exp !== 31) res = (mant + 1024) * 2 ** (exp - 25);
+            else {
+              if (mant === 0) res = Infinity;
+              else {
+                castbuf.setUint32(0, ((val & 0x8000) << 16) | 0x7ff00000 | (mant << 10));
+                castbuf.setUint32(4, 0);
+                return this.objectComplete(castbuf.getFloat64(0));
+              }
+            }
+            return this.objectComplete(rbDbl2num(val & 0x8000 ? -res : res));
+          }
+          case AI_4: {
+            castbuf.setUint32(0, val);
+            const f = castbuf.getFloat32(0);
+            if (!Number.isNaN(f)) {
+              return this.objectComplete(rbDbl2num(f));
+            } else {
+              const mant = val & 0x7fffff;
+              castbuf.setUint32(0, (val & 0x80000000) | 0x7ff00000 | (mant >> 3));
+              castbuf.setUint32(4, mant << 29);
+              return this.objectComplete(castbuf.getFloat64(0));
+            }
+          }
+          case AI_8:
+            castbuf.setBigUint64(0, BigInt(this.val));
+            return this.objectComplete(rbDbl2num(castbuf.getFloat64(0)));
+          default:
+            return this.objectComplete(new Simple(val));
+        }
+      }
+      case MT_BYTES * 8 + 7:
+      case MT_TEXT * 8 + 7:
+        if (ai === AI_INDEF) return this.stackPush(STACK_TYPE_STRING_INDEF, textflag ? 1 : 0, []);
+        break;
+      case MT_ARRAY * 8 + 7:
+        if (ai === AI_INDEF) return this.stackPush(STACK_TYPE_ARRAY_INDEF, 0, []);
+        break;
+      case MT_MAP * 8 + 7:
+        if (ai === AI_INDEF) return this.stackPush(STACK_TYPE_MAP_KEY_INDEF, 0, {});
+        break;
+      case MT_PRIM * 8 + 7:
+        if (ai === AI_INDEF) return PRIMITIVE_BREAK;
+        break;
     }
-
-    switch (ai) {
-      case VAL_NIL:
-        return this.objectComplete(null);
-      case VAL_FALSE:
-        return this.objectComplete(false);
-      case VAL_TRUE:
-        return this.objectComplete(true);
-      case AI_2:
-        return this.objectComplete(this.floatFromHalf(val));
-      case AI_4:
-        castbuf.setUint32(0, val);
-        return this.objectComplete(rbDbl2num(castbuf.getFloat32(0)));
-      case AI_8:
-        castbuf.setBigUint64(0, BigInt(val));
-        return this.objectComplete(rbDbl2num(castbuf.getFloat64(0)));
-      default:
-        return this.objectComplete(new Simple(val));
-    }
-  }
-
-  private floatFromHalf(val: number): number {
-    const exp = (val >> 10) & 0x1f;
-    const mant = val & 0x3ff;
-    let res: number;
-    if (exp === 0) res = mant * 2 ** -24;
-    else if (exp !== 31) res = (mant + 1024) * 2 ** (exp - 25);
-    else if (mant === 0) res = Infinity;
-    else {
-      castbuf.setUint32(0, ((val & 0x8000) << 16) | 0x7ff00000 | (mant << 10));
-      castbuf.setUint32(4, 0);
-      return castbuf.getFloat64(0);
-    }
-    return rbDbl2num(val & 0x8000 ? -res : res);
+    return PRIMITIVE_INVALID_BYTE;
   }
 
   private readContainerHeader(ib: number): number {
@@ -603,7 +621,7 @@ export class Unpacker {
   }
 
   private unpackerRead(targetStackDepth: number): number {
-    while (true) {
+    read: while (true) {
       let r = this.readPrimitive();
       if (r < 0) {
         return r;
@@ -624,64 +642,57 @@ export class Unpacker {
         if (top.type <= STACK_TYPE_MAP_VALUE_INDEF && r === PRIMITIVE_BREAK) {
           return PRIMITIVE_INVALID_BYTE;
         }
-        let complete = false;
-        switch (top.type) {
-          case STACK_TYPE_ARRAY:
-            (top.object as unknown[]).push(this.lastObject);
-            complete = --top.count === 0;
-            break;
-          case STACK_TYPE_MAP_KEY:
-            top.key = this.lastObject;
-            top.type = STACK_TYPE_MAP_VALUE;
-            complete = --top.count === 0;
-            break;
-          case STACK_TYPE_MAP_VALUE:
-            top.object = rbHashAset(top.object as object, top.key, this.lastObject);
-            top.type = STACK_TYPE_MAP_KEY;
-            complete = --top.count === 0;
-            break;
-          case STACK_TYPE_TAG:
-            top.object = this.processTag(top.tag, this.lastObject);
-            complete = true;
-            break;
-          case STACK_TYPE_ARRAY_INDEF:
-            if (r === PRIMITIVE_BREAK) {
-              complete = true;
-              break;
+        done: {
+          complete: {
+            switch (top.type) {
+              case STACK_TYPE_ARRAY:
+                (top.object as unknown[]).push(this.lastObject);
+                break;
+              case STACK_TYPE_MAP_KEY:
+                top.key = this.lastObject;
+                top.type = STACK_TYPE_MAP_VALUE;
+                break;
+              case STACK_TYPE_MAP_VALUE:
+                top.object = rbHashAset(top.object as object, top.key, this.lastObject);
+                top.type = STACK_TYPE_MAP_KEY;
+                break;
+              case STACK_TYPE_TAG:
+                this.objectComplete(this.processTag(top.tag, this.lastObject));
+                break done;
+              case STACK_TYPE_ARRAY_INDEF:
+                if (r === PRIMITIVE_BREAK) break complete;
+                (top.object as unknown[]).push(this.lastObject);
+                continue read;
+              case STACK_TYPE_MAP_KEY_INDEF:
+                if (r === PRIMITIVE_BREAK) break complete;
+                top.key = this.lastObject;
+                top.type = STACK_TYPE_MAP_VALUE_INDEF;
+                continue read;
+              case STACK_TYPE_MAP_VALUE_INDEF:
+                top.object = rbHashAset(top.object as object, top.key, this.lastObject);
+                top.type = STACK_TYPE_MAP_KEY_INDEF;
+                continue read;
+              case STACK_TYPE_STRING_INDEF:
+                if (r === PRIMITIVE_BREAK) {
+                  this.objectCompleteString(concat(top.object as Uint8Array[]), top.count === 1);
+                  break done;
+                }
+                if (
+                  typeof this.lastObject !== "string" &&
+                  !(this.lastObject instanceof Uint8Array)
+                ) {
+                  return PRIMITIVE_INVALID_BYTE;
+                }
+                if ((typeof this.lastObject === "string") !== (top.count === 1)) {
+                  return PRIMITIVE_INVALID_BYTE;
+                }
+                (top.object as Uint8Array[]).push(this.lastString!);
+                continue read;
             }
-            (top.object as unknown[]).push(this.lastObject);
-            break;
-          case STACK_TYPE_MAP_KEY_INDEF:
-            if (r === PRIMITIVE_BREAK) {
-              complete = true;
-              break;
-            }
-            top.key = this.lastObject;
-            top.type = STACK_TYPE_MAP_VALUE_INDEF;
-            break;
-          case STACK_TYPE_MAP_VALUE_INDEF:
-            top.object = rbHashAset(top.object as object, top.key, this.lastObject);
-            top.type = STACK_TYPE_MAP_KEY_INDEF;
-            break;
-          case STACK_TYPE_STRING_INDEF:
-            if (r === PRIMITIVE_BREAK) {
-              complete = true;
-              break;
-            }
-            if (typeof this.lastObject !== "string" && !(this.lastObject instanceof Uint8Array)) {
-              return PRIMITIVE_INVALID_BYTE;
-            }
-            if ((typeof this.lastObject === "string") !== (top.count === 1)) {
-              return PRIMITIVE_INVALID_BYTE;
-            }
-            (top.object as Uint8Array[]).push(this.lastString!);
-            break;
-        }
-        if (!complete) break;
+            const count = --top.count;
 
-        if (top.type === STACK_TYPE_STRING_INDEF) {
-          this.objectCompleteString(concat(top.object as Uint8Array[]), top.count === 1);
-        } else {
+            if (count !== 0) continue read;
+          }
           this.objectComplete(top.object);
         }
         if (this.stackPop() <= targetStackDepth) {

@@ -15,6 +15,8 @@ const MSGPACK_BUFFER_IO_BUFFER_SIZE_DEFAULT = 32 * 1024;
 const MSGPACK_BUFFER_IO_BUFFER_SIZE_MINIMUM = 1024;
 const MSGPACK_RMEM_PAGE_SIZE = 4 * 1024;
 
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
 function CHECK_STRING_TYPE(value: unknown): void {
   if (typeof value !== "string" && !(value instanceof Uint8Array)) {
     throw new TypeError("instance of String needed");
@@ -30,6 +32,15 @@ function toBytes(string: string | Uint8Array): Uint8Array {
     bytes[i] = string.charCodeAt(i);
   }
   return bytes;
+}
+
+function rbStrIntern(bytes: Uint8Array): symbol {
+  try {
+    return Symbol.for(strictUtf8.decode(bytes));
+  } catch (error) {
+    if (!(error instanceof globalThis.TypeError)) throw error;
+    return Symbol.for(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+  }
 }
 
 function long2num(length: number | bigint): number {
@@ -303,15 +314,17 @@ export class Buffer {
    * @noRailsEquivalent PERMANENT
    */
   ensureReadable(require: number): boolean {
-    let sz = this.size();
-    if (sz < require) {
-      if (this._io == null) {
-        return false;
+    if (this.topReadableSize() < require) {
+      let sz = this.size();
+      if (sz < require) {
+        if (this._io == null) {
+          return false;
+        }
+        do {
+          const rl = this.feedFromIo();
+          sz += rl;
+        } while (sz < require);
       }
-      do {
-        const rl = this.feedFromIo();
-        sz += rl;
-      } while (sz < require);
     }
     return true;
   }
@@ -321,19 +334,28 @@ export class Buffer {
    * @noRailsEquivalent PERMANENT
    */
   flushToIo(io: unknown, writeMethod: string, consume: boolean): number {
-    if (this.size() === 0) {
+    if (this.topReadableSize() === 0) {
       return 0;
     }
 
-    let sz = 0;
-    for (const s of this.chunks) {
-      rbFSend(io, writeMethod, s);
-      sz += s.length;
-    }
+    let s = this.chunks[0];
+    rbFSend(io, writeMethod, s);
+    let sz = s.length;
+
     if (consume) {
-      this.chunks = [];
+      while (this.shiftChunk()) {
+        s = this.chunks[0];
+        rbFSend(io, writeMethod, s);
+        sz += s.length;
+      }
+      return sz;
+    } else {
+      for (s of this.chunks.slice(1)) {
+        rbFSend(io, writeMethod, s);
+        sz += s.length;
+      }
+      return sz;
     }
-    return sz;
   }
 
   private feedFromIo(): number {
@@ -349,7 +371,7 @@ export class Buffer {
       throw new EOFError("IO reached end of file");
     }
 
-    this.appendImpl(ioBuffer, len, false);
+    this.appendNonblock(ioBuffer);
 
     return len;
   }
@@ -406,6 +428,10 @@ export class Buffer {
 
   private bufferAppend(data: Uint8Array): void {
     this.appendImpl(data, data.length, true);
+  }
+
+  private appendNonblock(data: Uint8Array): void {
+    this.appendImpl(data, data.length, false);
   }
 
   private appendImpl(data: Uint8Array, length: number, flushToIo: boolean): void {
@@ -644,6 +670,27 @@ export class Buffer {
     } else {
       return 0;
     }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  readTopAsString(length: number, willBeFrozen: boolean, asSymbol: boolean): Uint8Array | symbol {
+    if (
+      !willBeFrozen &&
+      this.mappedString.has(this.chunks[0].buffer) &&
+      length >= this.readReferenceThreshold
+    ) {
+      const result = this.chunks[0].subarray(0, length);
+      this.consumed(length);
+      return result;
+    }
+
+    const string = this.chunks[0].slice(0, length);
+    const result = asSymbol ? rbStrIntern(string) : string;
+    this.consumed(length);
+    return result;
   }
 
   /**
