@@ -1,3 +1,4 @@
+import { Set } from "@blazetrails/ruby-compat/set";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { GatesHash } from "../../../../lib/adapter.js";
 import { Flipper } from "../../../../lib/flipper.js";

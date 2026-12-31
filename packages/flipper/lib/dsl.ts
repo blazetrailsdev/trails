@@ -9,6 +9,7 @@ import {
   rbObjRespondTo,
   TopLevel,
 } from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 import type { Adapter, AdapterSource } from "./adapter.js";
 import { Memoizable } from "./adapters/memoizable.js";
 import { InvalidConfigurationValue } from "./errors.js";

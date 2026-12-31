@@ -8,6 +8,7 @@ import {
   TopLevel,
 } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { Set } from "@blazetrails/ruby-compat/set";
 import type { Adapter, AdapterThing } from "./adapter.js";
 import { Strict } from "./adapters/strict.js";
 import { GateNotFound, ReservedKeyError } from "./errors.js";
@@ -266,8 +267,7 @@ export class Feature {
 
   async disabledGroups(): Promise<Set<Group>> {
     const groups = this.groupResolver.groups();
-    const enabledGroups = await this.enabledGroups();
-    return new Set([...groups].filter((group) => !enabledGroups.has(group)));
+    return groups.difference(await this.enabledGroups());
   }
 
   async expression(): Promise<Expression | Constant | null> {

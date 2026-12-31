@@ -1,4 +1,5 @@
 import { rbModName } from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Feature } from "../../../../lib/feature.js";
 import { Flipper } from "../../../../lib/flipper.js";

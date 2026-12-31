@@ -14,6 +14,7 @@ import {
   rbObjRespondTo,
   TopLevel,
 } from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { Actor } from "./actor.js";

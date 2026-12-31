@@ -2,6 +2,7 @@ import { block, eachPair, fetch, Hash, hashAset, hashClear } from "@blazetrails/
 import { include } from "@blazetrails/ruby-compat/include";
 import { methodMissingPrototype } from "@blazetrails/ruby-compat/method-missing-proxy";
 import { rbFSend } from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 import {
   Adapter,
   type AdapterClassMethods,
@@ -51,7 +52,7 @@ export class Memoizable {
   }
 
   /** @inventedArm if — PERMANENT */
-  async features(): Promise<Set<string>> {
+  async features(): Promise<globalThis.Set<string>> {
     if (this.isMemoizing()) {
       return await fetch(
         this.cache,

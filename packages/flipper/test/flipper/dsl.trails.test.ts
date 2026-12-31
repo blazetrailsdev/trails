@@ -1,6 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { SimpleDelegator } from "@blazetrails/ruby-compat/delegate";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { describe, expect, it } from "vitest";
 import type { DSL as FlipperDSL, InstanceOwner } from "../../lib/dsl.js";

@@ -1,5 +1,6 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
 

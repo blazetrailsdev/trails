@@ -1,3 +1,4 @@
+import { Set } from "@blazetrails/ruby-compat/set";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../../../../lib/flipper.js";
 

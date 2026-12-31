@@ -1,5 +1,6 @@
 import { rbGetKwargs } from "@blazetrails/ruby-compat/keyword-splat";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import type { Set } from "@blazetrails/ruby-compat/set";
 import type { FeatureResolver } from "./expressions/feature-enabled.js";
 import type { GateValues } from "./gate-values.js";
 import type { Actor } from "./types/actor.js";

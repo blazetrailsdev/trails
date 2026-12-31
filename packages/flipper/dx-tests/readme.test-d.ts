@@ -1,4 +1,5 @@
 import { Flipper } from "@blazetrails/flipper";
+import type { Set } from "@blazetrails/ruby-compat/set";
 import { describe, expectTypeOf, it } from "vitest";
 import type { DSL } from "@blazetrails/flipper/dsl";
 import type { NamedProxy } from "@blazetrails/flipper/named-proxy";

@@ -7,6 +7,7 @@ import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-er
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { describe, expect, it } from "vitest";
 import type { Adapter } from "../../lib/adapter.js";
 import { Failover } from "../../lib/adapters/failover.js";
@@ -77,6 +78,24 @@ describe("Memory", () => {
     expect(await memory.get(search)).toEqualRuby({ ...memory.defaultConfig(), boolean: "true" });
     const gate = { key: "x", dataType: "nope" };
     await expect(memory.enable(search, gate, thing(1))).rejects.toThrow(RuntimeError);
+  });
+
+  it("keeps one class for a set gate through writes and imports", async () => {
+    const memory = new Memory();
+    const actors = async () => (await memory.get(search)).actors!.constructor;
+    const klass = memory.defaultConfig().actors!.constructor;
+    await memory.add(search);
+    expect(await actors()).toBe(klass);
+    await memory.enable(search, actorGate, thing("1"));
+    expect(await actors()).toBe(klass);
+    await memory.disable(search, actorGate, thing("1"));
+    expect(await actors()).toBe(klass);
+    for (const value of [["1"], new globalThis.Set(["1"])]) {
+      await memory.import(new Memory({ search: { actors: value } }));
+      expect(await actors()).toBe(klass);
+      await memory.enable(search, actorGate, thing("2"));
+      expect(await actors()).toBe(klass);
+    }
   });
 
   it("raises NoMethodError for a set gate whose stored value is not a Set", async () => {

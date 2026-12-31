@@ -1,5 +1,6 @@
 /* eslint-disable prefer-rest-params */
 import { rbInspect, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { describe, expect, it, vi } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
 

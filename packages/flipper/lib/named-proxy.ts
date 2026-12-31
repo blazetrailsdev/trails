@@ -9,6 +9,7 @@ import {
   rbObjRespondTo,
   TopLevel,
 } from "@blazetrails/ruby-compat/object";
+import type { Set } from "@blazetrails/ruby-compat/set";
 import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import type { DSL } from "./dsl.js";
 import type { NamedConfiguration } from "./named-configuration.js";
