@@ -1273,7 +1273,11 @@ export class File extends IO {
 
   /**
    * `vendor/ruby/v3.3.11/file.c:5301` `rb_file_flock`, which answers `0` once the lock
-   * is held. A backend with no advisory locking has no `flockSync`, and there
+   * is held. Node has no `flock(2)`, so its backend runs `flock`, `perl` or BSD `lockf` on
+   * the descriptor; the lock belongs to the open file, so the kernel frees it when
+   * the file is closed or this process dies. `lockf` spins while it waits and unlocks
+   * only after a command it ran, so it is asked again until it has the lock, and has
+   * no shared lock. A backend with no advisory locking has no `flockSync`, and there
    * the stream is left unlocked, which is what an unlockable file already behaves
    * like.
    *

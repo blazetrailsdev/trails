@@ -253,13 +253,6 @@ interface FlockProgram {
 const PERL_FLOCK =
   'open($f, "<&=", 3) && flock($f, shift) && exit 0; exit 75 if $!{EWOULDBLOCK}; warn "$!\\n"; exit 2;';
 
-/**
- * The programs that take `flock(2)` (`vendor/ruby/v3.3.11/file.c:5212`) on the
- * descriptor they are given as fd 3. The lock belongs to the open file, so it
- * outlives the program, and the kernel frees it when this process closes the file or
- * dies. BSD `lockf` has no shared lock, spins while it waits, and unlocks only after
- * a command it ran, so it is asked again until it has the lock.
- */
 const FLOCK_PROGRAMS: FlockProgram[] = [
   {
     command: "flock",

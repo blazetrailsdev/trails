@@ -3,9 +3,11 @@ import { once } from "node:events";
 import {
   accessSync,
   chmodSync,
+  closeSync,
   constants,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   rmSync,
   symlinkSync,
@@ -13,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { File } from "../lib/file.js";
 import { PStore } from "../lib/pstore.js";
@@ -33,9 +36,12 @@ function which(program: string): string | null {
 
 const flock = which("flock");
 const perl = which("perl");
+const probe = openSync(fileURLToPath(import.meta.url), "r");
 const lockf =
-  spawnSync("/usr/bin/lockf", ["-s", "-t", "0", "3"], { stdio: ["ignore", "ignore", "ignore", 1] })
-    .status === 0;
+  spawnSync("/usr/bin/lockf", ["-s", "-t", "0", "3"], {
+    stdio: ["ignore", "ignore", "ignore", probe],
+  }).status === 0;
+closeSync(probe);
 
 const routes: { route: string; program: string | null; missing: boolean }[] = [
   { route: "flock", program: flock, missing: flock === null },
