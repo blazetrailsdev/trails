@@ -123,7 +123,8 @@ const UNSCOPED_RE =
 export const PACKAGE_GATES = {
   actionpack_affected: ["actionpack"],
   actionview_affected: ["actionview", "autolink"],
-  trailties_affected: ["trailties", "thor", "flipper"],
+  trailties_affected: ["trailties", "thor"],
+  system_affected: ["flipper"],
   ember_affected: ["ember-cli-trails"],
   rack_affected: [
     "rack",
@@ -192,6 +193,7 @@ const GATE_NAMES = [
   "rack_affected",
   "actioncable_affected",
   "trailties_affected",
+  "system_affected",
   "ember_affected",
   "trails_tsc_affected",
   "tse_compiler_affected",
@@ -468,7 +470,10 @@ export const LANES = {
     run: (c) =>
       suitesOptIn(c) &&
       !c.docs &&
-      (c.is("actionpack_affected") || c.is("trailties_affected") || c.ar),
+      (c.is("actionpack_affected") ||
+        c.is("trailties_affected") ||
+        c.is("system_affected") ||
+        c.ar),
   },
   "ember-tests": {
     gate: "ember_affected",

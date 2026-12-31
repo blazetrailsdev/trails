@@ -96,6 +96,7 @@ jobs:
       actioncable_affected: ${{ steps.filter.outputs.actioncable_affected }}
       trailties_affected: ${{ steps.filter.outputs.trailties_affected }}
       ember_affected: ${{ steps.filter.outputs.ember_affected }}
+      system_affected: ${{ steps.filter.outputs.system_affected }}
       trails_tsc_affected: ${{ steps.filter.outputs.trails_tsc_affected }}
       tse_compiler_affected: ${{ steps.filter.outputs.tse_compiler_affected }}
       unit_tests_affected: ${{ steps.filter.outputs.unit_tests_affected }}
