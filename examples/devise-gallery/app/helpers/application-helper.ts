@@ -1,4 +1,4 @@
-import type { Duration } from "@blazetrails/activesupport";
+import { Duration, seconds } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
 
 const REPOSITORY = "https://github.com/blazetrailsdev/trails/blob/main";
@@ -18,9 +18,10 @@ interface DeviseHelpers {
 }
 
 export const ApplicationHelper = {
-  /** A Devise setting that this app gives as a length of time: "30 minutes". */
+  /** A Devise setting: a length of time, a number of seconds, or neither. */
   inWords(setting: Duration | number | boolean | null): string {
-    return (setting as Duration).inspect();
+    if (setting instanceof Duration) return setting.inspect();
+    return typeof setting === "number" ? seconds(setting).inspect() : "never";
   },
 
   /** Links a file of this app, given from its root, to its source. */

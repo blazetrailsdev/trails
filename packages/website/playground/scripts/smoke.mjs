@@ -1775,7 +1775,6 @@ export const SmokeMail = {
     engine,
     dist,
     running,
-    typeChecked,
     consoleMessages,
     requestedUrls,
     source,

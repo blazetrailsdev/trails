@@ -15,10 +15,10 @@ class OmniauthCallbacksController extends ActionController.Base {
 describe("Devise::Controllers::Helpers", () => {
   it("types the redirecting helpers of every controller", () => {
     expectTypeOf<OmniauthCallbacksController["signInAndRedirect"]>().returns.toEqualTypeOf<
-      Promise<unknown>
+      Promise<number>
     >();
     expectTypeOf<OmniauthCallbacksController["signOutAndRedirect"]>().returns.toEqualTypeOf<
-      Promise<unknown>
+      Promise<number>
     >();
   });
 });

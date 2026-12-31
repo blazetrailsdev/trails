@@ -27,6 +27,11 @@ export type TypeProblem = {
 
 const TSCONFIG = "/tsconfig.json";
 
+(ts as unknown as { libMap: Map<string, string> }).libMap.set(
+  "esnext.temporal",
+  "lib.esnext.temporal.d.ts",
+);
+
 type FileSystemEntries = { files: readonly string[]; directories: readonly string[] };
 
 /** `tsc`'s own `include` / `exclude` matcher, which `ts.sys.readDirectory` calls; TypeScript exports it untyped. */
@@ -94,15 +99,16 @@ const IMPORT_META = "/lib/import-meta.d.ts";
 const IMPORT_META_TEXT =
   "interface ImportMeta { readonly dirname: string; readonly filename: string }";
 
-const TEMPORAL = "/lib/lib.esnext.temporal.d.ts";
-
 const ROUTES = "/lib/routes.d.ts";
 
 /** What only the booted app knows about its types. */
 export type BootedTypes = {
   helperNames: readonly string[];
-  /** Each `deviseFor` mapping, with the app file its model is in, if the app has one. */
-  deviseMappings: readonly { name: string; className: string; file?: string }[];
+  /**
+   * Each `deviseFor` mapping: its name as its helpers spell it, by the app's own
+   * inflections, and the app file its model is in, if the app has one.
+   */
+  deviseMappings: readonly { name: string; session: string; className: string; file?: string }[];
 };
 
 const NOTHING_BOOTED: BootedTypes = { helperNames: [], deviseMappings: [] };
@@ -114,31 +120,33 @@ const camelize = (name: string): string =>
 /**
  * trails-tsc's `emitRoutesAugmentation`: the booted app's
  * `routes.named_routes.helper_names`, and the helpers Devise defines for each
- * mapping, typed on every controller and, as `ViewHelpers`, in every view.
+ * mapping, typed on every controller and, as `ViewHelpers`, in its views. A
+ * mailer's views have only the `_url` helpers.
  */
 function routesAugmentation({ helperNames, deviseMappings }: BootedTypes): string {
+  const route = (name: string) => `${name}(...args: unknown[]): string;`;
+  const inMailerViews = helperNames.filter((name) => name.endsWith("Url")).map(route);
   const inViews = [
-    ...helperNames.map((name) => `${name}(...args: unknown[]): string;`),
-    ...deviseMappings.flatMap(({ name: scope, className, file }) => {
-      const name = camelize(scope);
+    ...helperNames.map(route),
+    ...deviseMappings.flatMap(({ name, session, className, file }) => {
       const model = file
         ? `import(${JSON.stringify(file)}).${className.split("::").at(-1)} | null`
         : "unknown";
       return [
         `is${name}SignedIn(): Promise<boolean>;`,
         `current${name}(): Promise<${model}>;`,
-        `${name[0].toLowerCase()}${name.slice(1)}Session(): Promise<Record<string, unknown> | null>;`,
+        `${session}(): Promise<Record<string, unknown> | null>;`,
       ];
     }),
   ].join(" ");
   const members = [
     inViews,
     ...deviseMappings.map(
-      ({ name }) =>
-        `authenticate${camelize(name)}Bang(opts?: Record<string, unknown>): Promise<unknown>;`,
+      ({ name }) => `authenticate${name}Bang(opts?: Record<string, unknown>): Promise<unknown>;`,
     ),
   ].join(" ");
   return `export interface ViewHelpers { ${inViews} }
+export interface MailerViewHelpers { ${inMailerViews.join(" ")} }
 declare module "@blazetrails/actionpack" {
   namespace ActionController {
     interface Base { ${members} }
@@ -161,13 +169,7 @@ function languageService(): ts.LanguageService {
   service ??= ts.createLanguageService(
     {
       getCompilationSettings: () => config.options,
-      getScriptFileNames: () => [
-        ...config.fileNames,
-        ...views.keys(),
-        IMPORT_META,
-        TEMPORAL,
-        ROUTES,
-      ],
+      getScriptFileNames: () => [...config.fileNames, ...views.keys(), IMPORT_META, ROUTES],
       getScriptVersion: (path) => String(versions.get(path) ?? 0),
       getScriptSnapshot: (path) => {
         const text = read(path);
@@ -193,36 +195,52 @@ function languageService(): ts.LanguageService {
 const views = new Map<string, { source: string; scope: string; mappings: readonly Mapping[] }>();
 
 const VIEWS = "/app/views/";
+const MAILERS = "/app/mailers/";
+
+function mailerLayouts(files: Record<string, string>): Set<string> {
+  const layouts = Object.entries(files)
+    .filter(([path]) => path.startsWith(MAILERS) && path.endsWith(".ts"))
+    .flatMap(([path, text]) => [
+      path.slice(MAILERS.length, -".ts".length),
+      ...[...text.matchAll(/\.layout\(\s*["'](?:layouts\/)?([^"']+)["']/gu)].map(
+        ([, name]) => name,
+      ),
+    ]);
+  return new Set(layouts);
+}
 
 function viewScope(files: Record<string, string>, path: string): TseScope {
   const constant = (file: string, suffix: string) =>
     `(typeof import(${JSON.stringify(file)}))[${JSON.stringify(
       camelize(file.split("/").at(-1)!.slice(0, -".ts".length)) + suffix,
     )}]`;
+  const dir = path.slice(VIEWS.length).split("/").slice(0, -1).join("/");
+  const basename = path.split("/").at(-1)!.split(".")[0];
+  const isLayout = dir.startsWith("layouts");
+  const mailer = `${MAILERS}${dir}.ts`;
+  const isMailerView = isLayout ? mailerLayouts(files).has(basename) : mailer in files;
   const view = [
     'import("@blazetrails/actionview").Base',
-    `import(${JSON.stringify(ROUTES.replace(".d.ts", ".js"))}).ViewHelpers`,
+    `import(${JSON.stringify(ROUTES.replace(".d.ts", ".js"))}).${isMailerView ? "Mailer" : ""}ViewHelpers`,
     'Record<"alert" | "notice", unknown>',
   ];
   for (const file of Object.keys(files)) {
     if (/^\/app\/helpers\/.+-helper\.ts$/u.test(file)) view.push(constant(file, ""));
   }
-  const dir = path.slice(VIEWS.length).split("/").slice(0, -1).join("/");
-  const isLayout = dir.startsWith("layouts");
-  const own = `/app/controllers/${dir}-controller.ts`;
+  const own = isMailerView ? mailer : `/app/controllers/${dir}-controller.ts`;
   const controller = [
     ...(isLayout ? [] : [own]),
-    "/app/controllers/application-controller.ts",
+    ...(isMailerView ? [] : ["/app/controllers/application-controller.ts"]),
   ].find((file) => file in files);
   if (controller) {
     const instance = `InstanceType<${constant(controller, "")}>`;
     view.push(
-      `Omit<${instance}, keyof import("@blazetrails/actionpack").ActionController.Base>`,
+      `Omit<${instance}, keyof import(${isMailerView ? '"@blazetrails/actionmailer").Base' : '"@blazetrails/actionpack").ActionController.Base'}>`,
       `Pick<${instance}, Extract<import("@blazetrails/actionview").ControllerDelegate | "request", keyof ${instance}>>`,
     );
   }
   if (!isLayout && controller !== own) {
-    const keys = [`${dir}/${path.split("/").at(-1)!.split(".")[0]}`, dir];
+    const keys = [`${dir}/${basename}`, dir];
     view.push(
       keys.reduceRight(
         (rest, key) =>
@@ -236,7 +254,6 @@ function viewScope(files: Record<string, string>, path: string): TseScope {
 
 const SCHEMA = "/db/schema.ts";
 const MODELS = "/app/models/";
-const MAILERS = "/app/mailers/";
 
 /** Each model and mailer, as `trails-tsc` checks it: a model's attribute, association and scope declarations written in from `db/schema.ts`, and a mailer's actions as class methods. */
 const models = new Map<
@@ -285,7 +302,7 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
         });
         model = { source: text, context, text: code, deltas };
       } catch (e) {
-        const error = `trails-tsc could not read this model: ${e instanceof Error ? e.message : String(e)}`;
+        const error = `trails-tsc could not read this file: ${e instanceof Error ? e.message : String(e)}`;
         model = { source: text, context, text, deltas: [], error };
       }
       models.set(path, model);

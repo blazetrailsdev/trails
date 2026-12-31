@@ -79,7 +79,7 @@
     <% } else if (lockedOut != null) { %>
       <%= buttonTo("Let the lock run out", demoExpiredLockPath()) %>
       <p>
-        A lock ends by itself after <%= inWords(User.unlockIn) %>. This ends the
+        A lock ends by itself after <%= User.unlockIn.inspect() %>. This ends the
         one on <%= lockedOut.email %> now, so you can sign in without the emailed link.
       </p>
     <% } else { %>

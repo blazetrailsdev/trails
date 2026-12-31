@@ -18,7 +18,7 @@
     <li><code>sessionLimitable</code> keeps one session: a new sign-in ends the one before.</li>
     <li>
       <code>expirable</code> refuses an account that nobody has used for
-      <%= inWords(Admin.expireAfter) %>.
+      <%= Admin.expireAfter.inspect() %>.
     </li>
     <li>
       <code>securityQuestionable</code> asks for the answer to a security question, and a captcha,

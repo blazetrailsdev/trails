@@ -1,4 +1,4 @@
-import type { Duration } from "@blazetrails/activesupport";
+import { seconds } from "@blazetrails/activesupport";
 import { ApplicationController } from "../application-controller.ts";
 import { Teammate } from "../../models/teammate.ts";
 
@@ -12,7 +12,7 @@ export class AgedInvitationsController extends ApplicationController {
     const teammate = (await this.currentTeammate())!;
     const invitation = await teammate.sentInvitations.pending().find(this.params.get("id"));
     const invitee = (await invitation.invitable) as unknown as Teammate;
-    const sentAt = (Teammate.inviteFor as Duration).ago();
+    const sentAt = seconds(Number(Teammate.inviteFor)).ago();
     await invitation.updateBang({ invitation_created_at: sentAt, invitation_sent_at: sentAt });
     await this.redirectTo(this.teammateRootPath(), {
       notice: `The invitation to ${invitee.email} has expired. Its link is now refused.`,
