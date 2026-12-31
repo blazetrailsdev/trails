@@ -15,21 +15,24 @@
   "files": ["app", "config", "db", "lib", "MIT-LICENSE", "Rakefile.ts", "README.md"],
 <% } -%>
 <%
-  const entries = [];
+  const entries = this.packageEntries();
   if (!this.trailsPrerelease() && !this.options.skipGemspec) {
-    for (const pkg of this.trailsPackages()) {
-      entries.push(`${JSON.stringify(pkg)}: ${JSON.stringify([this.trailsVersionSpecifier()].flat().join(" "))}`);
-    }
+    const version = [this.trailsVersionSpecifier()].flat().join(" ");
+    entries.unshift(
+      ...this.trailsPackages().map((name) => ({
+        name,
+        toString: () => `${JSON.stringify(name)}: ${JSON.stringify(version)}`,
+      })),
+    );
   }
-  entries.push(...this.packageEntries().map(String));
-  const devDependencies = this.options.skipGemspec
-    ? []
-    : ["@blazetrails/trails-tsc", this.database.trailsPackage].concat(
-        [this.databasePackageEntry(), this.assetPipelinePackageEntry()].flat().map((entry) => entry?.name),
-      );
+  const devDependencies = [
+    "@blazetrails/trails-tsc",
+    this.database.trailsPackage,
+    ...[this.databasePackageEntry() ?? [], this.assetPipelinePackageEntry() ?? []].flat().map(({ name }) => name),
+  ];
   const packages = (development) =>
     entries
-      .filter((entry) => devDependencies.some((name) => entry.startsWith(`"${name}":`)) === development)
+      .filter(({ name }) => (!this.options.skipGemspec && devDependencies.includes(name)) === development)
       .map((entry) => `    ${entry}`);
 -%>
   "dependencies": {

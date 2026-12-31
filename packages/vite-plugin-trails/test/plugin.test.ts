@@ -1,3 +1,4 @@
+import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { describe, it, expect, vi } from "vitest";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
@@ -147,6 +148,24 @@ return load;`) as () => (() => Promise<unknown>)[];
       expect((await plugin.config({ root }, serve)).server).toBeUndefined();
     } finally {
       await rm(dir, { recursive: true });
+    }
+  });
+
+  it("warns when a client build does not know the engines", async () => {
+    const plugin = trailsPlugin() as unknown as {
+      config(config: object, env: object): Promise<unknown>;
+    };
+    const root = join(import.meta.dirname, "../../trailties/test/fixtures/boot-app");
+    const build = { command: "build", mode: "production" };
+    const warn = vi.fn();
+    try {
+      await plugin.config.call({ warn }, { root, viteRuby: {} }, build);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("bin/vite build"));
+      setEnv("TRAILS_ENGINE_ASSETS", "[]");
+      await plugin.config.call({ warn }, { root, viteRuby: {} }, build);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      setEnv("TRAILS_ENGINE_ASSETS", null);
     }
   });
 

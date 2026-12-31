@@ -6,6 +6,7 @@ import { Runtime } from "@blazetrails/rack";
 import { EnvironmentInquirer } from "@blazetrails/activesupport";
 import { ViteAssets } from "@blazetrails/vite-assets";
 import { Assets } from "../lib/assets.js";
+import "../lib/config.js";
 import { Engine } from "../lib/engine.js";
 
 describe("ViteTrails::Engine", () => {
@@ -57,6 +58,7 @@ describe("ViteTrails::Engine", () => {
       const app = engine("app");
       app.orderedRailties = () => [[engine("first"), engine("bare"), engine("last"), app]];
       const viteAssets = ViteAssets.reloadWith({ root, skipCompatibilityCheck: true });
+      await viteAssets.prewarmConfig();
 
       const initializer = (Engine.instance() as Engine).initializers.find(
         ({ name }) => name === "vite_trails.engine_assets",
@@ -66,7 +68,10 @@ describe("ViteTrails::Engine", () => {
       const paths = [`${root}/last/app/assets`, `${root}/first/app/assets`];
       expect(Assets.enginePaths).toEqual(paths);
       expect(JSON.parse(viteAssets.env()["TRAILS_ENGINE_ASSETS"])).toEqual(paths);
-      expect(viteAssets.config().watchedPaths()).toContain("last/app/assets/**/*");
+      await initializer.run(app);
+      const watched = viteAssets.config().watchedPaths();
+      expect(watched.filter((path) => path === "last/app/assets/**/*")).toHaveLength(1);
+      expect(viteAssets.config().watchAdditionalPaths).toEqual([]);
     } finally {
       Assets.enginePaths = [];
       ViteAssets.reloadWith();

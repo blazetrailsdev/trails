@@ -80,7 +80,8 @@ const ENGINE_PATHS = [
   "app/helpers",
   "app/views",
 ];
-const ENGINE_ASSETS = "{fonts,icons,images,stylesheets}/**/*";
+const ENGINE_ASSETS = "*/**/*";
+const SCRIPT = /\.[jt]sx?$/;
 const TEMPLATE_OWNERS = [
   [`${TRAILTIES}/trails`, "."],
   ["@blazetrails/actionpack", "action-dispatch/middleware"],
@@ -554,8 +555,10 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         .some((plugin) => plugin && "name" in plugin && /^vitest(:project)?$/.test(plugin.name));
       const testRoot = (config as { test?: { root?: string } }).test?.root;
       const hasViteRuby = "viteRuby" in config;
-      const assets =
-        hasViteRuby && command === "build" && !config.build?.ssr ? await engineAssets() : [];
+      const isClientBuild = hasViteRuby && command === "build" && !config.build?.ssr;
+      if (isClientBuild && env.TRAILS_ENGINE_ASSETS === undefined)
+        this.warn("The build leaves out the assets of engines: run it with `bin/vite build`");
+      const assets = isClientBuild ? await engineAssets() : [];
       const fs = hasViteRuby ? { allow: [searchForWorkspaceRoot(config.root ?? ".")] } : {};
       const base = {
         ...autoload.config(config),
@@ -566,7 +569,9 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
               viteRuby: { entrypoints: assets },
               build: {
                 rolldownOptions: {
-                  input: Object.fromEntries(assets.filter(([, file]) => isCSSRequest(file))),
+                  input: Object.fromEntries(
+                    assets.filter(([, file]) => isCSSRequest(file) || SCRIPT.test(file)),
+                  ),
                 },
               },
             }

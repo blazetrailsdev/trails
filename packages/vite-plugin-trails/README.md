@@ -21,6 +21,14 @@ graph, which is what vitest needs to boot the application. Two options do more:
 - `target` makes `vite build` build the application, for `"node"`,
   `"cloudflare-worker"` or `"serverless-lambda"`.
 
+The client build includes the `app/assets` of every engine when `bin/vite build` or
+`trails assets:precompile` runs it, because they boot the application, which knows
+its engines. A bare `vite build` leaves them out and warns.
+
+The dev server serves files in the workspace the application belongs to. For an
+engine linked from outside it, add the engine's directory to `server.fs.allow` in
+`vite.config.ts`.
+
 The `"cloudflare-worker"` and `"serverless-lambda"` bundles have no file system,
 so the build puts the locale files in them: the `config/locales` of the
 application and its engines, and every `.js` or `.ts` file that a trailtie's

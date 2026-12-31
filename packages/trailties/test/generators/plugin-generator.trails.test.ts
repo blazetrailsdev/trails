@@ -122,7 +122,7 @@ describe("PluginGeneratorTest", () => {
       expect(dependencies).toHaveProperty(["@blazetrails/trails"]);
       const dummyTsconfig = await File.readAsync(File.join(app, "test/dummy/tsconfig.json"));
       expect(dummyTsconfig).toContain('"noEmit": true');
-      expect(dummyTsconfig).not.toContain("rootDir");
+      expect(dummyTsconfig).not.toMatch(/rootDir|"test"/);
       const { all } = JSON.parse(
         await File.readAsync(File.join(app, "test/dummy/config/vite.json")),
       );

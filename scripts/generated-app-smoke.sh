@@ -190,7 +190,7 @@ for flag in --mountable --full; do
     if [ "$flag" = --mountable ]; then
       bin/trails generate controller Home index
       echo ".engine-only { color: red }" >> app/assets/stylesheets/engine-mountable/application.css
-      bin/trails build --no-check
+      bin/trails build
     fi
     cd test/dummy
     bin/trails generate controller Pages home

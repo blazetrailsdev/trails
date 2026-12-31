@@ -10,6 +10,7 @@ export default tseslint.config(
       "<%= this.dummyPath() %>/log/",
       "<%= this.dummyPath() %>/public/",
       "<%= this.dummyPath() %>/storage/",
+      "<%= this.dummyPath() %>/test/",
       "<%= this.dummyPath() %>/tmp/",
 <% } -%>
       "node_modules/",

@@ -4,7 +4,7 @@ import { MockRequest } from "@blazetrails/rack";
 import { File, FileUtils, Pathname, setEnv } from "@blazetrails/ruby-compat";
 import { include } from "@blazetrails/ruby-compat/include";
 import { ViteAssets } from "@blazetrails/vite-assets";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AssetHelper, Assets } from "../lib/assets.js";
 
 setEnv("VITE_RUBY_SKIP_COMPATIBILITY_CHECK", "true");
@@ -31,6 +31,7 @@ export default {
 const ENGINE_FILES = {
   "stylesheets/application.css": ".shadowed { color: red; }\n",
   "stylesheets/bukkits/application.css": ".bukkits { color: red; }\n",
+  "audio/bukkits/ping.txt": "ping\n",
   "images/bukkits/mark.svg": `<svg xmlns="http://www.w3.org/2000/svg" id="bukkits"/>\n`,
 };
 
@@ -71,6 +72,7 @@ const view = () =>
   Object.create(View.prototype) as {
     pathToStylesheet(source: string): string;
     pathToImage(source: string): string;
+    pathToAudio(source: string): string;
   };
 
 describe("ViteTrails::Assets", () => {
@@ -99,6 +101,9 @@ describe("ViteTrails::Assets", () => {
     const read = (path: string) => File.readAsync(root.join(`public${path}`).toString());
     expect(await read(view().pathToStylesheet("bukkits/application"))).toContain(".bukkits");
     expect(await read(view().pathToImage("bukkits/mark.svg"))).toContain('id="bukkits"');
+    const audio = view().pathToAudio("bukkits/ping.txt");
+    expect(audio).toMatch(/^\/vite\/assets\/ping-[\w-]+\.txt$/);
+    expect(await read(audio)).toBe("ping\n");
     expect(await read(stylesheet)).not.toContain(".shadowed");
 
     expect(view().pathToImage("missing.svg")).toBe("/images/missing.svg");
@@ -122,6 +127,12 @@ describe("ViteTrails::Assets", () => {
       expect(location).toMatch(output);
       expect(File.isExist(root.join(`public${location}`).toString())).toBe(true);
     }
+    vi.spyOn(ViteAssets.instance(), "isDevServerRunning").mockResolvedValue(true);
+    const [, headers] = await request("/stylesheets/bukkits/application.css");
+    const { location } = headers as Record<string, string>;
+    expect(new URL(location, "http://localhost").pathname).toBe(
+      `/vite-dev/@fs${engineAssets}/stylesheets/bukkits/application.css`,
+    );
     for (const path of ["/images/missing.svg", "/images", "/../config/vite.json", "/"])
       expect((await request(path))[0]).toBe(404);
   }, 60_000);
