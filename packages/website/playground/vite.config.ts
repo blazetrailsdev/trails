@@ -53,6 +53,7 @@ const EDITOR_ONLY = [
   "/src/host/type-check.worker.ts",
   "/activerecord-cli/",
   "/dist/model-macros.js",
+  "/trails/model-macros.mjs",
 ];
 
 const STARTER_SOURCES: [string, string][] = [

@@ -8,7 +8,6 @@ import {
 } from "@blazetrails/activesupport";
 import type { ClassMethods as AttachedClassMethods } from "@blazetrails/activestorage/attached/model";
 import type { One } from "@blazetrails/activestorage/attached/one";
-import type { Blob } from "@blazetrails/activestorage/app/models/active-storage/blob";
 import { Mail, type Message } from "@blazetrails/mail";
 import { ActionMailbox } from "../../../action-mailbox.js";
 import { Incineratable } from "./inbound-email/incineratable.js";
@@ -28,7 +27,7 @@ export class InboundEmail extends Record {
     options?: { [k: string]: unknown },
   ) => Promise<InboundEmail | null>;
 
-  declare rawEmail: Pick<Blob, "download"> & One;
+  declare rawEmail: One;
   declare status: string;
   declare updated_at: TimeWithZone;
   declare statusPreviouslyChanged: () => boolean;
@@ -45,7 +44,7 @@ export class InboundEmail extends Record {
   declare failedBang: () => Promise<unknown>;
 
   private _mail?: Message;
-  private _source?: Uint8Array;
+  private _source?: Uint8Array | null;
 
   static {
     (this as unknown as Extended<typeof AttachedClassMethods>).hasOneAttached("rawEmail", {
@@ -58,7 +57,7 @@ export class InboundEmail extends Record {
     return (this._mail ??= Mail.fromSource(await this.source()));
   }
 
-  async source(): Promise<Uint8Array> {
+  async source(): Promise<Uint8Array | null> {
     if (this._source == null) {
       await this.rawEmail.load();
       await (

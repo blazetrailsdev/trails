@@ -38,7 +38,7 @@ async function rawEmailOf(inboundEmail: InboundEmail): Promise<Uint8Array> {
   await (
     await inboundEmail.rawEmail.attachment
   )?.blob;
-  return await inboundEmail.rawEmail.download();
+  return (await inboundEmail.rawEmail.download())!;
 }
 
 const TOKEN = "7VwW7k6Ak7zcTwoSoNm7aTtbk1g67MKAnsYLfUB7PdszbgR5Xi";

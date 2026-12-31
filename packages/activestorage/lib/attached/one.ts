@@ -24,9 +24,16 @@ type OwnMember =
   | "isAttached"
   | "loadedAttachment";
 
+type NilSafe<A extends unknown[], R> = (...args: A) => R | null;
+
 type AllowNil<T> = {
-  [K in keyof T]: T[K] extends (...args: infer A) => infer R
-    ? (...args: A) => R | null
+  [K in keyof T]: T[K] extends {
+    (...args: infer A1): infer R1;
+    (...args: infer A2): infer R2;
+    (...args: infer A3): infer R3;
+    (...args: infer A4): infer R4;
+  }
+    ? NilSafe<A1, R1> & NilSafe<A2, R2> & NilSafe<A3, R3> & NilSafe<A4, R4>
     : T[K] | null;
 };
 

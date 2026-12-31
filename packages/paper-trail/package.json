@@ -31,6 +31,9 @@
       "default": "./dist/*.js"
     }
   },
+  "trails": {
+    "modelMacros": "./dist/model-macros.js"
+  },
   "files": [
     "dist",
     "NOTICE",

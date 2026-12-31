@@ -30,11 +30,6 @@ export interface AssociationCall {
   options: RecordLiteral;
 }
 
-export interface RichTextCall {
-  kind: "hasRichText";
-  name: string;
-}
-
 export interface SecurePasswordCall {
   kind: "hasSecurePassword";
   attribute: string;
@@ -134,7 +129,6 @@ export interface AasmCall {
 export type RuntimeCall =
   | AttributeCall
   | AssociationCall
-  | RichTextCall
   | SecurePasswordCall
   | SecureTokenCall
   | StoreAccessorCall
@@ -1394,8 +1388,6 @@ export function readCall(
     case "belongsTo":
     case "hasOne":
       return readAssociationCall(method, call);
-    case "hasRichText":
-      return readRichTextCall(call);
     case "hasSecurePassword":
       return readSecurePasswordCall(call);
     case "hasSecureToken":
@@ -1455,12 +1447,6 @@ function readAssociationCall(
     name: nameArg.text,
     options: readRecordLiteral(optsArg),
   };
-}
-
-function readRichTextCall(call: ts.CallExpression): RichTextCall | null {
-  const [nameArg] = call.arguments;
-  if (!nameArg || !ts.isStringLiteralLikeNode(nameArg)) return null;
-  return { kind: "hasRichText", name: nameArg.text };
 }
 
 function readAttributeName(arg: ts.Expression | undefined, byDefault: string): string | null {

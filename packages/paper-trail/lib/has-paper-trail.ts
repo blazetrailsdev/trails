@@ -43,10 +43,14 @@ export type VersionsProxy = CollectionProxy<VersionRecord> &
   VersionClass & { readonly [index: number]: VersionRecord | undefined };
 
 /** @noRailsEquivalent PERMANENT */
-export interface PaperTrailModel {
+export interface PaperTrailInstance {
   readonly paperTrail: RecordTrail;
   paperTrailOptions: PaperTrailOptions;
   paperTrailEvent: string | null;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export interface PaperTrailModel extends PaperTrailInstance {
   version: VersionRecord | null;
   versions: VersionsProxy;
 }
