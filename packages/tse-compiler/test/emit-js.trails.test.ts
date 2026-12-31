@@ -10,9 +10,11 @@ const code = (src: string) => compileJs(src, { async: true }).code;
 
 async function run(src: string, locals: Record<string, unknown>): Promise<string> {
   const scope: Record<string, unknown> = { [BLOCK_MARK]: block, ...locals };
-  const { outputText } = ts.transpileModule(code(src), {
+  const { outputText, diagnostics } = ts.transpileModule(code(src), {
     compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+    reportDiagnostics: true,
   });
+  expect(diagnostics?.map(({ messageText }) => messageText)).toEqual([]);
   const body = outputText.replace(/^export default /m, "return ");
   const names = Object.keys(scope);
   const render = new Function(...names, body)(...names.map((n) => scope[n])) as (
@@ -610,7 +612,24 @@ describe("a block call inside a larger expression", () => {
     ],
     [`<% let q: (typeof xs)[0]\n [times][0](1, ${X}) %>`, "x"],
     [`<% const h = xs.length < 2 | id(3) >\n ${T}.length %><%= h %>`, "x1"],
-    ["<% if (xs.length < 2 | xs.length >\n 2) { %>b<% } %>", "b"],
+    ["<% if (xs.length < 2 | id(3) >\n 5) { %>b<% } %>c", "c"],
+    [`<% const o = { k: function () { return times }()(1, ${L}) }; %><%= o.k %>`, "0T"],
+    [`<%= { k: function () { return times }()(1, ${L}) }.k %>`, "0T"],
+    [`<% const o = { a: ${T}, k: new Foo().times(1, ${L}) }; %><%= o.k %>`, "x0T"],
+    [`<% const h = no ? (1) : function () { return times }()(1, ${L}); %><%= h %>`, "0T"],
+    ...["if (H)", "for (const q of H)"].flatMap((header) =>
+      ["\n", " "].flatMap((space) =>
+        ["[times][0]", "(yes ? times : done)"].map((body): [string, string] => [
+          `<% ${header.replace("H", T)}${space}${body}(1, ${L}) %>`,
+          "x0",
+        ]),
+      ),
+    ),
+    [`<% if (!${T})\n [times][0](1, ${L}) %>`, "x"],
+    [`<%= times(":(".length && 1, ${X}) %>`, "xT"],
+    [`<%= view.times(1 /* one) */, ${X}) %>`, "xT"],
+    [`<%= times(/\\)/.test(")") ? 1 : 0, ${X}) %>`, "xT"],
+    [`<%= times(":(".length && 1, () => { %>x<% } %>`, "xT"],
     [`<% const h = id<string | number>(${T}) %><%= h %>`, "xT"],
     [
       `<% class K extends class extends class { r = 1 } { q = 1 } { p = ${T} } %><%= new K().p %>`,
@@ -624,6 +643,10 @@ describe("a block call inside a larger expression", () => {
     [`<%= 1 + times(1, ${L}) %>`, "01T"],
     [`<%= \`a\${times(1, ${L})} b\` %>`, "0aT b"],
     [`<%= times(1, ${X}); done() %>z`, "xTz"],
+    [`<%= \`a\${times(1, ${L})} b\` + li(${L}) %>`, "0undefinedaT bL"],
+    [`<%= yes ? times(1, ${L}) : new class { times = times }().times(1, ${L}) %>`, "0T"],
+    [`<%= yes ? times(1, ${L}) : [\`a\${1}\`, ${T}] %>`, "0T"],
+    [`<% const h = yes ? times(1, ${L}) : new class { a = 1 }() %><%= h %>`, "0T"],
     [`<%= ((a) => (yes ? ${T} : ${T}))(1) %>`, "xT"],
     ["<% yes && done(yes ? times(1, () => { %>x<% }) : (y) => y) %>", "x"],
     ["<% const h = 1 < 2 && 3 > (times(1, () => { %>x<% }), 2) %><%= h %>", "xtrue"],
@@ -721,6 +744,8 @@ describe("a block call inside a larger expression", () => {
     [`<% const o = { h: ${T}, k: 1 } %><%= o.h %>`, /k: 1\s+\}; _ob/],
     ["<%= f({ a: () => { %>x<% } }) %>", /safeAppend\("x"\);\s+\}\s+\}\)\);/],
     ["<%= two(() => { %>x<% }, () => { %>y<% }) %>", /safeAppend\("y"\);\s+\}\)\)\);/],
+    [`<%= times(":(".length && 1, ${X}) %>`, /safeAppend\("x"\);\s+\}\)\s+\)\);/],
+    [`<%= view.times(1 /* one) */, ${X}) %>`, /safeAppend\("x"\);\s+\}\)\s+\)\);/],
   ])("parses in a synchronous compile: %s", (src, expected) => {
     const { code } = compileJs(src, { async: false });
     const { diagnostics } = ts.transpileModule(code, { reportDiagnostics: true });

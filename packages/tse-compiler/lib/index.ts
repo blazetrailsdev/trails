@@ -12,7 +12,6 @@ export {
   INSERTIONS,
   FUNCTION_BLOCK_RE,
   netBraceDepth,
-  netUnclosedParens,
   YIELD_EXPR_RE,
   type Awaits,
   type EmitJsOptions,

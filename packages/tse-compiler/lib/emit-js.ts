@@ -299,15 +299,6 @@ export function awaitFlowReads(
   return out;
 }
 
-export function netUnclosedParens(code: string): number {
-  let depth = 0;
-  for (const ch of code) {
-    if (ch === "(") depth++;
-    else if (ch === ")") depth--;
-  }
-  return Math.max(0, depth);
-}
-
 /** @noRailsEquivalent PERMANENT */
 export type Awaits = boolean | "thenable";
 
@@ -700,6 +691,7 @@ function pieces(nodes: TseNode[]): Piece[] {
       const isClose = BLOCK_CLOSE_RE.test(value);
       const isEnd =
         tag !== undefined &&
+        !(piece.literal && piece.continues) &&
         (rest === "" || (isClose && /^\(+$/.test(rest) && !split[i + 1]?.value.startsWith("}")));
       if (tag !== undefined && unclosed(start).length === tag.depth && /^\s*\}/.test(code)) {
         tag.isLast &&= isEnd && isClose;
@@ -766,9 +758,12 @@ function enclosing(code: string, opened: Map<number, number>): number {
 }
 
 function isObject(code: string, opened: Map<number, number>, brace: number): boolean {
-  const head = code.slice(0, brace);
-  if (code[brace] !== "{" || isOperandNext(head, opened)) return code[brace] === "{";
-  return /[\w$§\]]\s*:\s*$/.test(head) && isObject(code, opened, enclosing(head, opened));
+  return code[brace] === "{" && isValueNext(code.slice(0, brace), opened);
+}
+
+function isValueNext(head: string, opened: Map<number, number>): boolean {
+  if (isOperandNext(head, opened)) return true;
+  return /[\w$§\]]\s*:\s*$/.test(head) && isObject(head, opened, enclosing(head, opened));
 }
 
 const CONTROL_RE = /(?<![\w$.])(?:if|for|for\s+await|while|switch|catch|with)\s*$/;
@@ -955,8 +950,10 @@ function callee(
   text: string,
   opened: Map<number, number>,
   paren: number,
-  prior: string,
+  whole: string,
+  groups: Map<number, number>,
 ): Callee | null {
+  const offset = whole.length - text.length;
   let head = text.slice(0, paren).trimEnd();
   let optional = false;
   let constructed = false;
@@ -987,7 +984,7 @@ function callee(
       const isEnded =
         isBroken && ENDS_AT_LINE_RE.test(condensed(text.slice(0, brace ?? before.length)));
       const start = brace === undefined ? null : functionStart(text, opened, brace);
-      if (start !== null && isOperandNext(prior + text.slice(0, start), openings(prior))) {
+      if (start !== null && isValueNext(whole.slice(0, offset + start), groups)) {
         constructed ||= isCall;
         head = text.slice(0, start);
         break;
@@ -996,7 +993,7 @@ function callee(
       if (/\}!?$/.test(before) && !isBroken && !indexes) return null;
       head = text.slice(0, group);
       if (isCall && CONTROL_RE.test(before)) return null;
-      const isHeader = CONTROL_RE.test(before.slice(0, opened.get(before.length - 1) ?? 0));
+      const isHeader = closesHeader(whole, groups, offset + before.length - 1);
       if ((follows || indexes) && !isHeader && !NOT_CALLEE_RE.test(before)) {
         if (isEnded) break;
         if (isBroken && types) return null;
@@ -1074,7 +1071,8 @@ function blockCalls(value: string, prior: string): BlockCalls {
       ) {
         calls.sync = true;
       }
-      const called = value[i] === "(" && !calls.sync ? callee(code, opened, i, prior) : null;
+      const called =
+        value[i] === "(" && !calls.sync ? callee(code, opened, i, whole, groups) : null;
       if (called !== null) {
         calls.callees.set(i, called);
         calls.awaited ||= /(?<![\w$.])await\s*$/.test(code.slice(0, called.start));
@@ -1089,7 +1087,8 @@ function blockCalls(value: string, prior: string): BlockCalls {
   return calls;
 }
 
-const PARAMETERS_END_RE = /^(?:\s*=>|[^\S\n]*\{|\s*:\s*[\w$[][^?;(){}=]*(?:=>|\{))/;
+const PARAMETERS_END_RE =
+  /^(?:\s*=>|[^\S\n]*\{|\s*:\s*(?!(?:new|class|function|async|await)(?![\w$]))[\w$[][^?;(){}=]*(?:=>|\{))/;
 
 function inParameters(value: string, nodes: TseNode[], index: number): boolean {
   const mask = codeMask(value);
@@ -1103,12 +1102,12 @@ function inParameters(value: string, nodes: TseNode[], index: number): boolean {
   for (let at = index + 1; at < nodes.length; at++) {
     const node = nodes[at];
     if (node.kind === "text") continue;
-    const nodeMask = codeMask(node.value);
+    const { mask: nodeMask, code } = scanned(node.value);
     for (let i = 0; i < node.value.length; i++) {
       if (!nodeMask[i]) continue;
       if (/[([{]/.test(node.value[i])) open.push(false);
       else if (/[)\]}]/.test(node.value[i])) {
-        if (open.pop() && PARAMETERS_END_RE.test(node.value.slice(i + 1))) return true;
+        if (open.pop() && PARAMETERS_END_RE.test(code.slice(i + 1))) return true;
         if (open.length === 0) return false;
       }
     }
@@ -1204,7 +1203,6 @@ function* stepsOf(
   declare: string,
 ): Generator<EmitStep> {
   const innerNodes: Extract<Piece, { kind: "blockExpr" }>[] = [];
-  const innerCallParens: number[] = [];
   const innerAwaits: Awaits[] = [];
   const innerBrackets: (number | null)[] = [];
   let braceDepth = 0;
@@ -1441,7 +1439,6 @@ function* stepsOf(
       if (awaited) bodies.push({ depth: braceDepth, scope: scope() });
       else if (!isLast) pushFunctions(opener, node.prior);
       const block = markedBlock(opener);
-      innerCallParens.push(netUnclosedParens(awaited ? opener : block));
       const value = isTracked ? wrapped : awaits ? `${block}${OPEN_BODY}${declare}` : block;
       const prefix = awaits ? OPEN_CALL : undefined;
       yield { node: { ...node, value }, source: node, bufRef, awaits, prefix, raw: node.raw };
@@ -1454,9 +1451,7 @@ function* stepsOf(
         const last = isLast ? node : awaitedCode(closed, awaits, index);
         const { raw } = innerNodes.pop()!;
         const base = innerBrackets.pop()!;
-        const closingParens = (node.value.match(/\)/g) ?? []).length;
-        const missing = Math.max(0, innerCallParens.pop()! - closingParens);
-        const callParens = isLast ? ")".repeat(missing) : "";
+        const callParens = isLast ? ")".repeat(unclosed + (base === null ? 1 : 0)) : "";
         if (innerAwaits.pop()!) {
           let value = isLast ? `${CLOSE_BODY}${close}` : last.value;
           let suffix = `${callParens}${AWAIT_CALL}`;
