@@ -729,6 +729,10 @@ export class TestRequest extends AbstractTestRequest {
 
 ActionController.TestRequest = TestRequest;
 
+export interface LiveTestResponse {
+  get body(): string;
+}
+
 export class LiveTestResponse extends LiveResponse {
   get isSuccess(): boolean {
     return this.isSuccessful;

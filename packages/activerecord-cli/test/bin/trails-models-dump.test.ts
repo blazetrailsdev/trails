@@ -1,11 +1,21 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  readFileSync,
+  writeFileSync,
+  existsSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { classify, Inflections } from "@blazetrails/activesupport";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
+import { scanModels } from "../../lib/generate-manifest.js";
+import { generateModel } from "../../lib/generate-model.js";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(SCRIPT_DIR, "../../../..");
@@ -363,6 +373,55 @@ describe("ar models:dump", () => {
     expect(readFileSync(nested, "utf8")).toMatch(/export class Author extends Base/);
   });
 
+  describe("--out with a directory", () => {
+    const dumpTo = async (out: string, ...args: string[]) =>
+      runDumpInProcess(["--schema", writeSchema(SIMPLE_SCHEMA), "--out", out, ...args]);
+
+    it("writes one file per model where ar generate:model would, and the manifest finds them", async () => {
+      const models = join(tmp, "app", "models");
+      const { code, stdout, stderr } = await dumpTo(`${models}/`);
+      expect(code, `stderr: ${stderr}`).toBe(0);
+      expect(readdirSync(models).sort()).toEqual(["author.ts", "book.ts"]);
+      expect(readFileSync(join(models, "book.ts"), "utf8")).toBe(
+        'import { Base } from "@blazetrails/activerecord";\n\n' +
+          'export class Book extends Base {\n  static {\n    this.belongsTo("author");\n  }\n}\n',
+      );
+      expect(stdout).toContain(`wrote ${join(models, "author.ts")}`);
+      expect(stdout).toContain("2 models, 2 associations from 1 foreign key.");
+      expect((await scanModels(models)).map((m) => m.className)).toEqual(["Author", "Book"]);
+    });
+
+    it("names the file of a model of two words as ar generate:model does", async () => {
+      const models = join(tmp, "app", "models");
+      const schemaPath = writeSchema(`
+        export default async function defineSchema(ctx) {
+          await ctx.createTable("book_reviews", { force: "cascade" }, (t) => {});
+        }
+      `);
+      const { code } = await runDumpInProcess(["--schema", schemaPath, "--out", `${models}/`]);
+      expect(code).toBe(0);
+      const { modelPath } = await generateModel(tmp, "BookReview", [], "1", {
+        force: true,
+        dryRun: true,
+      });
+      expect(existsSync(modelPath)).toBe(true);
+    });
+
+    it("skips a file that exists, and overwrites it with --force", async () => {
+      const book = join(tmp, "book.ts");
+      writeFileSync(book, "export {};\n");
+      const skipped = await dumpTo(tmp);
+      expect(skipped.code).toBe(0);
+      expect(skipped.stdout).toContain(`skipped ${book}`);
+      expect(readFileSync(book, "utf8")).toBe("export {};\n");
+      expect(existsSync(join(tmp, "author.ts"))).toBe(true);
+
+      const forced = await dumpTo(tmp, "--force");
+      expect(forced.stdout).toContain(`wrote ${book}`);
+      expect(readFileSync(book, "utf8")).toContain("export class Book");
+    });
+  });
+
   it("names the schema file relative to the working directory, and repeats byte for byte", async () => {
     writeSchema(SIMPLE_SCHEMA);
     const dump = () => withCwd(tmp, () => runDumpInProcess(["--schema", join(tmp, "schema.ts")]));
@@ -419,7 +478,7 @@ describe("ar models:dump", () => {
         await ctx.createTable("isbn_codes", {}, (t) => {});
         await ctx.createTable("hooves", {}, (t) => {});
         await ctx.createTable("software", {}, (t) => {
-          t.bigint("isbn_code_id");
+          t.bigint("isbn_code_id", { null: false });
         });
         await ctx.addForeignKey("software", "isbn_codes", { column: "isbn_code_id" });
       }

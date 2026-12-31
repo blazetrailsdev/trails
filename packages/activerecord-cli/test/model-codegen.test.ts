@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { generateModels, unqualify } from "../lib/model-codegen.js";
-import type { IntrospectedTable } from "../lib/model-codegen.js";
+import { generateModelFiles, generateModels, unqualify } from "../lib/model-codegen.js";
+import type { IntrospectedIndex, IntrospectedTable } from "../lib/model-codegen.js";
 import { Base, ForeignKeyDefinition } from "@blazetrails/activerecord";
 
 function table(
@@ -8,7 +8,8 @@ function table(
   opts: {
     primaryKey?: string | string[] | null;
     foreignKeys?: ForeignKeyDefinition[];
-    columns?: { name: string; type: string }[];
+    columns?: IntrospectedTable["columns"];
+    indexes?: IntrospectedIndex[];
   } = {},
 ): IntrospectedTable {
   const primaryKey: string | string[] | null =
@@ -18,6 +19,7 @@ function table(
     primaryKey,
     foreignKeys: opts.foreignKeys ?? [],
     columns: opts.columns ?? [],
+    indexes: opts.indexes ?? [],
   };
 }
 
@@ -490,5 +492,91 @@ export class Review extends Base {
 }
 `;
     expect(out).toBe(expected);
+  });
+
+  function profiles(opts: Parameters<typeof table>[1]): string {
+    return generateModels(
+      [
+        table("authors"),
+        table("profiles", { foreignKeys: [fk("profiles", "authors", "author_id")], ...opts }),
+      ],
+      { noHeader: true },
+    );
+  }
+
+  it("gives hasOne for a foreign key with a unique index of its own", () => {
+    const out = profiles({ indexes: [{ columns: ["author_id"], unique: true }] });
+    expect(out).toContain('this.hasOne("profile");');
+    expect(out).toContain('this.belongsTo("author");');
+    expect(out).not.toContain("hasMany");
+  });
+
+  it("gives hasMany for a partial, a composite or a plain index", () => {
+    for (const index of [
+      { columns: ["author_id"], unique: true, where: "active" },
+      { columns: ["author_id", "kind"], unique: true },
+      { columns: ["author_id"], unique: false },
+    ]) {
+      const out = profiles({ indexes: [index] });
+      expect(out).toContain('this.hasMany("profiles");');
+      expect(out).not.toContain("hasOne");
+    }
+  });
+
+  it("gives hasOne for a primary key that is also the foreign key", () => {
+    const out = profiles({ primaryKey: "author_id" });
+    expect(out).toContain('this.hasOne("profile");');
+    expect(profiles({ primaryKey: ["author_id", "kind"] })).toContain('this.hasMany("profiles");');
+  });
+
+  it("names a second hasOne for its role, with the class it reads", () => {
+    const out = generateModels(
+      [
+        table("authors"),
+        table("profiles", {
+          foreignKeys: [
+            fk("profiles", "authors", "author_id"),
+            fk("profiles", "authors", "editor_id"),
+          ],
+          indexes: [
+            { columns: ["author_id"], unique: true },
+            { columns: ["editor_id"], unique: true },
+          ],
+        }),
+      ],
+      { noHeader: true },
+    );
+    expect(out).toContain('this.hasOne("profile");');
+    expect(out).toContain(
+      'this.hasOne("editorProfile", { className: "Profile", foreignKey: "editor_id" });',
+    );
+  });
+
+  it("gives optional: true for a nullable foreign key only", () => {
+    const nullable = profiles({ columns: [{ name: "author_id", type: "bigint", null: true }] });
+    expect(nullable).toContain('this.belongsTo("author", { optional: true });');
+    const required = profiles({ columns: [{ name: "author_id", type: "bigint", null: false }] });
+    expect(required).toContain('this.belongsTo("author");');
+  });
+
+  it("renders each model as a file of its own, with its import and no header", () => {
+    const { models, notes } = generateModelFiles([
+      table("authors"),
+      table("books", { foreignKeys: [fk("books", "authors", "author_id")] }),
+      table("logs", { primaryKey: null }),
+    ]);
+    expect(models.map((m) => m.className)).toEqual(["Author", "Book"]);
+    expect(models[1].source).toBe(`import { Base } from "@blazetrails/activerecord";
+
+export class Book extends Base {
+  static {
+    this.belongsTo("author");
+  }
+}
+`);
+    expect(notes).toEqual([
+      "2 models, 2 associations from 1 foreign key.",
+      "SKIPPED logs: no primary key (likely a view)",
+    ]);
   });
 });

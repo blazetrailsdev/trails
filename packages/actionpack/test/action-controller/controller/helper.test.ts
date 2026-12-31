@@ -108,7 +108,7 @@ const LocalAbcHelper = {
 };
 
 function body(response: RackResponse): string {
-  return (response.at(-1) as unknown as Response).body;
+  return (response.at(-1) as unknown as Response).body as string;
 }
 
 describe("HelperPathsTest", () => {

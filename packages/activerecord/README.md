@@ -303,13 +303,15 @@ Point a connection at the database, then:
 
 ```sh
 ar db:schema:dump                        # introspect into db/schema.ts
-ar models:dump --out app/models          # one class per table, belongsTo / hasMany from foreign keys
+ar models:dump --out app/models/         # one file per table, associations from foreign keys
 ```
 
-`ar models:dump` also takes `--only`, `--ignore`, `--strip-prefix`,
+Without `--out` it prints one module with every model. When there is a Rails app to
+port, use `trails-parity scaffold` instead: its models declare more than a schema can.
+`ar models:dump` also takes `--force`, `--only`, `--ignore`, `--strip-prefix`,
 `--strip-suffix` and `--inflections`. A table with no primary key is skipped
 with a comment.
-Against the root quickstart's app it printed (excerpt):
+Against the root quickstart's app `ar models:dump` printed (excerpt):
 
 <!-- typecheck:setup
 import { Base } from "@blazetrails/activerecord";

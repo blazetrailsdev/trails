@@ -138,7 +138,7 @@ export class BodyCapture {
             part instanceof Uint8Array ? [...part] : [...new TextEncoder().encode(String(part))],
           ),
         )
-      : response.body;
+      : (response.body as string);
   }
 
   /**

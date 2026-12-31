@@ -4,7 +4,8 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
 
-import { generateModels } from "../model-codegen.js";
+import { normalizeSnakeName } from "../generate-migration.js";
+import { generateModelFiles, generateModels, type IntrospectedTable } from "../model-codegen.js";
 
 import { parseSchemaForModels } from "../tsc-wrapper/schema-ts-model-parser.js";
 
@@ -18,6 +19,7 @@ interface Args {
   stripSuffix?: string;
   noHeader: boolean;
   format: boolean;
+  force: boolean;
 }
 
 function usage(stream: NodeJS.WriteStream): void {
@@ -25,7 +27,9 @@ function usage(stream: NodeJS.WriteStream): void {
     "Usage: ar models:dump [--schema <path>] [--out <path>]\n" +
       "                     [--ignore t1,t2] [--only t1,t2]\n" +
       "                     [--strip-prefix <str>] [--strip-suffix <str>]\n" +
-      "                     [--inflections <path>] [--no-header] [--format]\n",
+      "                     [--inflections <path>] [--no-header] [--format]\n" +
+      "       ar models:dump --out <directory>/ [--force]\n" +
+      "                     one file per model; a file that exists is skipped without --force\n",
   );
 }
 
@@ -40,7 +44,8 @@ function parseArgs(argv: readonly string[]): Args | number {
     stripSuffix?: string;
     noHeader: boolean;
     format: boolean;
-  } = { ignore: [], only: [], noHeader: false, format: false };
+    force: boolean;
+  } = { ignore: [], only: [], noHeader: false, format: false, force: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const readValue = (flag: string): string | number => {
@@ -108,6 +113,8 @@ function parseArgs(argv: readonly string[]): Args | number {
       out.noHeader = true;
     } else if (a === "--format") {
       out.format = true;
+    } else if (a === "--force") {
+      out.force = true;
     } else if (a === "-h" || a === "--help") {
       usage(process.stdout);
       return 0;
@@ -187,6 +194,10 @@ export async function run(argv: readonly string[]): Promise<number> {
     return 1;
   }
 
+  if (args.outPath && (args.outPath.endsWith("/") || File.isDirectory(args.outPath))) {
+    return await writeModelFiles(File.expandPath(args.outPath), introspected, args);
+  }
+
   let output = generateModels(introspected, {
     sourceHint,
     stripPrefix: args.stripPrefix,
@@ -206,6 +217,33 @@ export async function run(argv: readonly string[]): Promise<number> {
   } else {
     process.stdout.write(output);
   }
+  return 0;
+}
+
+async function writeModelFiles(
+  directory: string,
+  tables: IntrospectedTable[],
+  args: Args,
+): Promise<number> {
+  const { models, notes } = generateModelFiles(tables, {
+    stripPrefix: args.stripPrefix,
+    stripSuffix: args.stripSuffix,
+  });
+  if (File.isExist(directory) && !File.isDirectory(directory)) {
+    process.stderr.write(`ar models:dump: --out is not a directory: ${directory}\n`);
+    return 1;
+  }
+  FileUtils.mkdirP(directory);
+  for (const { className, source } of models) {
+    const path = File.join(directory, `${normalizeSnakeName(className)}.ts`);
+    if (!args.force && File.isExist(path)) {
+      process.stdout.write(`ar models:dump: skipped ${path} (it exists; --force overwrites it)\n`);
+      continue;
+    }
+    File.write(path, args.format ? await maybePrettierFormat(source) : source);
+    process.stdout.write(`ar models:dump: wrote ${path}\n`);
+  }
+  for (const note of notes) process.stdout.write(`ar models:dump: ${note}\n`);
   return 0;
 }
 

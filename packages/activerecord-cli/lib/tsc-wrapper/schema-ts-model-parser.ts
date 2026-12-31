@@ -3,7 +3,7 @@ import { tsApi } from "../type-virtualization/ts-api.js";
 import { singularize } from "@blazetrails/activesupport";
 import { getCrypto } from "@blazetrails/ruby-compat/crypto-adapter";
 import { ForeignKeyDefinition, type ReferentialAction } from "@blazetrails/activerecord";
-import type { IntrospectedTable } from "../model-codegen.js";
+import type { IntrospectedIndex, IntrospectedTable } from "../model-codegen.js";
 import {
   type DumpColumnSchema,
   strLiteral,
@@ -20,7 +20,7 @@ function isFalse(node: ts.Expression | undefined): boolean {
 /** @internal */
 function primaryKeyFor(opts: ts.ObjectLiteralExpression | undefined): {
   primaryKey: string | string[] | null;
-  idColumn: { name: string; type: string } | null;
+  idColumn: { name: string; type: string; null: boolean } | null;
 } {
   const pkVal = opts && objPropValue(opts, "primaryKey");
   if (pkVal && ts.isArrayLiteralExpression(pkVal)) {
@@ -31,21 +31,21 @@ function primaryKeyFor(opts: ts.ObjectLiteralExpression | undefined): {
   }
   const pk = synthesizePk(opts);
   if (!pk) return { primaryKey: null, idColumn: null };
-  return { primaryKey: pk.name, idColumn: { name: pk.name, type: pk.col.type } };
+  return { primaryKey: pk.name, idColumn: { name: pk.name, type: pk.col.type, null: pk.col.null } };
 }
 
 /** @internal */
 function buildColumns(
-  idColumn: { name: string; type: string } | null,
+  idColumn: { name: string; type: string; null: boolean } | null,
   arrowBody: ts.Block | undefined,
-): { name: string; type: string }[] {
-  const columns: { name: string; type: string }[] = [];
+): { name: string; type: string; null: boolean }[] {
+  const columns: { name: string; type: string; null: boolean }[] = [];
   if (idColumn) columns.push(idColumn);
   if (arrowBody) {
     const table: Record<string, DumpColumnSchema> = Object.create(null);
     walkBody(arrowBody, table);
     for (const [name, col] of Object.entries(table)) {
-      columns.push({ name, type: col.type });
+      columns.push({ name, type: col.type, null: col.null });
     }
   }
   return columns;
@@ -97,6 +97,52 @@ function parseAddForeignKey(call: ts.CallExpression): ForeignKeyDefinition | und
 }
 
 /** @internal */
+function parseIndex(method: string, args: readonly ts.Expression[]): IntrospectedIndex | undefined {
+  const [columnNode, optsNode] = args;
+  if (!columnNode) return undefined;
+  const elements = ts.isArrayLiteralExpression(columnNode) ? columnNode.elements : [columnNode];
+  const columns = elements.map((el) => strLiteral(el)).filter((c): c is string => c !== undefined);
+  if (columns.length !== elements.length) return undefined;
+
+  const opts = optsNode && ts.isObjectLiteralExpression(optsNode) ? optsNode : undefined;
+  const unique =
+    method.endsWith("niqueConstraint") ||
+    (opts !== undefined && objPropValue(opts, "unique")?.kind === ts.SyntaxKind.TrueKeyword);
+  const where = opts && objPropValue(opts, "where");
+  return { columns, unique, ...(where ? { where: strLiteral(where) ?? "" } : {}) };
+}
+
+/** @internal */
+function buildIndexes(arrowBody: ts.Block | undefined): IntrospectedIndex[] {
+  const indexes: IntrospectedIndex[] = [];
+  for (const stmt of arrowBody?.statements ?? []) {
+    if (!ts.isExpressionStatement(stmt) || !ts.isCallExpression(stmt.expression)) continue;
+    const { expression, arguments: args } = stmt.expression;
+    if (!ts.isPropertyAccessExpression(expression)) continue;
+    const method = expression.name.text;
+    if (method !== "index" && method !== "uniqueConstraint") continue;
+    const index = parseIndex(method, args);
+    if (index) indexes.push(index);
+  }
+  return indexes;
+}
+
+/** @internal */
+function visitIndexes(node: ts.Node, byTable: Map<string, IntrospectedIndex[]>): void {
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    ["addIndex", "addUniqueConstraint"].includes(node.expression.name.text)
+  ) {
+    const [tableNode, ...args] = node.arguments;
+    const table = strLiteral(tableNode);
+    const index = parseIndex(node.expression.name.text, args);
+    if (table && index) byTable.set(table, [...(byTable.get(table) ?? []), index]);
+  }
+  node.forEachChild((child) => visitIndexes(child, byTable));
+}
+
+/** @internal */
 function visitForeignKeys(node: ts.Node, byTable: Map<string, ForeignKeyDefinition[]>): void {
   if (
     ts.isCallExpression(node) &&
@@ -118,6 +164,7 @@ function visitTables(
   node: ts.Node,
   tables: IntrospectedTable[],
   byTable: Map<string, ForeignKeyDefinition[]>,
+  indexesByTable: Map<string, IntrospectedIndex[]>,
 ): void {
   if (
     ts.isCallExpression(node) &&
@@ -133,10 +180,11 @@ function visitTables(
         primaryKey,
         foreignKeys: byTable.get(name) ?? [],
         columns: buildColumns(idColumn, arrowBody),
+        indexes: [...buildIndexes(arrowBody), ...(indexesByTable.get(name) ?? [])],
       });
     }
   }
-  node.forEachChild((child) => visitTables(child, tables, byTable));
+  node.forEachChild((child) => visitTables(child, tables, byTable, indexesByTable));
 }
 
 export function parseSchemaForModels(source: string, filePath: string): IntrospectedTable[] {
@@ -144,7 +192,9 @@ export function parseSchemaForModels(source: string, filePath: string): Introspe
   const { sourceFile } = retained;
   const byTable = new Map<string, ForeignKeyDefinition[]>();
   visitForeignKeys(sourceFile, byTable);
+  const indexesByTable = new Map<string, IntrospectedIndex[]>();
+  visitIndexes(sourceFile, indexesByTable);
   const tables: IntrospectedTable[] = [];
-  visitTables(sourceFile, tables, byTable);
+  visitTables(sourceFile, tables, byTable, indexesByTable);
   return tables;
 }

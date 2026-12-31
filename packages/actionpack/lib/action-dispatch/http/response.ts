@@ -260,7 +260,7 @@ export class RackBody {
     return this._response.abort();
   }
 
-  get body(): string {
+  get body(): Response["body"] {
     return this._response.body;
   }
 
@@ -479,7 +479,7 @@ export class Response {
     if (v === true) this.charset = false;
   }
 
-  get body(): string {
+  get body(): string | Response["stream"] {
     if (rbObjRespondTo(this.stream, "toAry")) {
       return aryJoin(
         (this.stream as { toAry(): unknown[] })
@@ -489,7 +489,7 @@ export class Response {
     } else if (rbObjRespondTo(this.stream, "body")) {
       return (this.stream as { body: string }).body;
     } else {
-      return this.stream as never;
+      return this.stream;
     }
   }
 

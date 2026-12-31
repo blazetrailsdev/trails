@@ -323,7 +323,7 @@ describe("ResponseTest", () => {
         return a;
       },
     });
-    response.setHeader("X-Foo", response.body);
+    response.setHeader("X-Foo", response.body as string);
 
     assertEqual(1, eachCounter, "#each was not called once");
 

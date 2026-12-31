@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { Concern, extend, include } from "@blazetrails/activesupport";
+import {
+  Concern,
+  extend,
+  include,
+  NotificationEvent,
+  Notifications,
+} from "@blazetrails/activesupport";
 import { ControllerRuntime, logProcessAction } from "../../../lib/trailties/controller-runtime.js";
 import * as RuntimeRegistry from "../../../lib/runtime-registry.js";
 
@@ -187,6 +193,63 @@ describe("ControllerRuntimeTest", () => {
 
       expect(result).toBe(6.0);
       expect(controller.dbRuntime).toBe(4.0);
+    });
+  });
+
+  describe("cleanupViewRuntime over overlapping queries", () => {
+    const now = (): number => performance.now();
+    const query = (start: number, finish: number): void =>
+      Notifications.publishEvent(
+        new NotificationEvent("sql.active_record", start / 1_000.0, finish / 1_000.0, "", {
+          name: "User Load",
+        }),
+      );
+    const spin = (ms: number): void => {
+      const until = now() + ms;
+      while (now() < until);
+    };
+
+    it("subtracts overlapping queries once", () => {
+      const controller = new FakeController();
+      controller.logger = { isInfo: () => true };
+
+      const result = controller.cleanupViewRuntime(() => {
+        const start = now();
+        spin(5);
+        for (let i = 0; i < 4; i++) query(start, start + 4);
+        return 10.0;
+      });
+
+      expect(result).toBeCloseTo(6.0, 5);
+      expect(controller.dbRuntime).toBeCloseTo(4.0, 5);
+    });
+
+    it("subtracts only the part of a query that ran inside the block", () => {
+      const controller = new FakeController();
+      controller.logger = { isInfo: () => true };
+      const start = now() - 1_000;
+
+      const result = controller.cleanupViewRuntime(() => {
+        spin(2);
+        query(start, now());
+        return 500.0;
+      });
+
+      expect(result).toBeGreaterThan(300);
+      expect(controller.dbRuntime).toBeGreaterThan(1_000);
+    });
+
+    it("is never negative", () => {
+      const controller = new FakeController();
+      controller.logger = { isInfo: () => true };
+
+      const result = controller.cleanupViewRuntime(() => {
+        spin(2);
+        query(now() - 1_000, now());
+        return 0.5;
+      });
+
+      expect(result).toBe(0.0);
     });
   });
 

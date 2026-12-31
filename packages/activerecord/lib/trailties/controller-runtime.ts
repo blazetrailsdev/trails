@@ -55,7 +55,7 @@ export function cleanupViewRuntime<T>(this: ControllerRuntimeHost, block: () => 
       const queriesRt = runtimeStats.sqlRuntime - runtimeStats.asyncSqlRuntime;
       const dbRtAfterRender = runtimeStats.resetRuntimes();
       this.dbRuntime = (this.dbRuntime ?? 0) + dbRtAfterRender;
-      return elapsed - queriesRt;
+      return Math.max(elapsed - queriesRt, 0.0);
     };
     if (typeof (runtime as PromiseLike<number> | null)?.then === "function") {
       return Promise.resolve(runtime as PromiseLike<number>).then(subtractQueries) as T;
