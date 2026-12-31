@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${1:-$(mktemp -d)}"
 VENDOR="$WORK/vendor"
 APP="$WORK/smoke"
-rm -rf "$VENDOR" "$APP" "$WORK/in-process" "$WORK/ci"
+rm -rf "$VENDOR" "$APP" "$WORK/in-process" "$WORK/ci" "$WORK/no-javascript"
 mkdir -p "$VENDOR"
 
 mapfile -t PKGS < <(cd "$ROOT" && node -e '
@@ -54,7 +54,7 @@ pnpm trails generate model Author name:string
 pnpm trails generate model Book title:string author:references
 node -e '
 const fs=require("fs"),f="app/models/author.ts";
-const s=fs.readFileSync(f,"utf8").replace(/(class Author extends \w+ \{\n)/, "$1  static {\n    this.hasMany(\"books\");\n  }\n");
+const s=fs.readFileSync(f,"utf8").replace(/(class Author extends \w+ \{)\}/, "$1\n  static {\n    this.hasMany(\"books\");\n  }\n}");
 if(!s.includes("hasMany"))throw new Error("could not add hasMany to "+f);
 fs.writeFileSync(f,s);'
 pnpm trails db:migrate
@@ -116,7 +116,8 @@ check_development() {
 check_stylesheet() {
   href="$(grep -o '<link[^>]*rel="stylesheet"[^>]*>' <<<"$2" | grep -o 'href="[^"]*"' | head -1 | cut -d'"' -f2)"
   [ -n "$href" ] || { echo "the layout links no stylesheet" >&2; exit 1; }
-  curl -fsS -o /dev/null "http://localhost:$1$href"
+  curl -fsSL -o /dev/null -w '%{content_type}' -H "Accept: text/css,*/*;q=0.1" "http://localhost:$1$href" |
+    grep -q "^text/css"
 }
 DEV_PORT=3916
 pnpm trails vite:install
@@ -140,6 +141,39 @@ grep -q "Booting Node" "$WORK/bin-dev.log"
   [ "$DEV_STATUS" = 0 ]
 )
 
+(
+  cd "$WORK"
+  node "$ROOT/packages/trailties/bin/trails.js" new no-javascript --skip-javascript \
+    --skip-install --skip-git --skip-system-test --skip-ci >/dev/null
+  cd no-javascript
+  grep -q "bin/trails assets:precompile$" Dockerfile
+  install_app
+  pnpm trails generate controller Pages home
+  pnpm trails db:prepare
+  pnpm trails build
+  check_page() {
+    local html=""
+    bin/trails server -p "$DEV_PORT" &
+    SERVER=$!
+    trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+    for _ in $(seq 240); do
+      html="$(curl -fs "http://localhost:$DEV_PORT/pages/home" || true)"
+      [ -z "$html" ] || break
+      sleep 0.5
+    done
+    [[ "$html" == *"Pages#home"* && "$html" != *"<script"* ]]
+    check_stylesheet "$DEV_PORT" "$html"
+    kill "$SERVER"
+    wait "$SERVER" || true
+    trap - EXIT
+  }
+  check_page
+  export TRAILS_ENV=production SECRET_KEY_BASE_DUMMY=1
+  bin/trails assets:precompile
+  bin/trails db:prepare
+  check_page
+)
+
 # The commands .github/workflows/ci.yml runs, in an app with system tests.
 ci_app() {
   local database="$1"
@@ -154,6 +188,7 @@ ci_app() {
   pnpm trails generate integration-test Flow
   pnpm trails generate mailer Notice welcome
   pnpm trails generate controller Pages home
+  pnpm trails generate scaffold OrganizationSubscriptionInvoiceAdjustment title:string --system-tests=true
   grep -q "bin/trails db:test:prepare test$" .github/workflows/ci.yml
   grep -q "bin/trails db:test:prepare test:system$" .github/workflows/ci.yml
   export TRAILS_ENV=test
@@ -167,7 +202,23 @@ ci_app() {
     pnpm trails db:migrate
     sed -i 's|^  // this.root(.*|  this.root("pages#home");|' config/routes.ts
     pnpm trails build
-    pnpm exec eslint .
+    bin/eslint .
+    echo "export const  unformatted = 1" > lib/unformatted.ts
+    if bin/eslint lib/unformatted.ts; then echo "bin/eslint passed an unformatted file" >&2; exit 1; fi
+    rm lib/unformatted.ts
+    echo 'console.log(undefinedName as any);' > lib/offense.ts
+    if bin/eslint lib/offense.ts; then echo "bin/eslint passed an offense" >&2; exit 1; fi
+    bin/eslint --fix --fail-level=E --quiet lib/offense.ts
+    echo 'export const = ;' > lib/offense.ts
+    if bin/eslint --fix --fail-level=E --quiet lib/offense.ts; then echo "bin/eslint passed a file that does not parse" >&2; exit 1; fi
+    rm lib/offense.ts
+    for flags in --skip-test "--api --skip-test" --devcontainer "--devcontainer --database=postgresql" "--devcontainer --database=mysql"; do
+      name="formatted$(tr -d ' =' <<<"$flags")"
+      rm -rf "${WORK:?}/$name"
+      # shellcheck disable=SC2086
+      (cd "$WORK" && node "$ROOT/packages/trailties/bin/trails.js" new "$name" $flags --skip-install --skip-git >/dev/null)
+      (cd "$WORK/$name" && "$OLDPWD/node_modules/.bin/prettier" --check .)
+    done
     bin/trails test test/controllers/{passwords,sessions}-controller.test.ts
   fi
 }

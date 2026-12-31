@@ -569,6 +569,21 @@ Ruled by the operator on 2026-11-19.
   (`web-console-railtie-and-app-generator-entry`); RFC 0248 neither ports nor
   waits for them.
 
+## A new app formats what `trails generate` writes (`apply_rubocop_autocorrect_after_generate!`)
+
+Rails ships the call commented out
+(`vendor/rails/v8.1.4.1/railties/lib/rails/generators/rails/app/templates/config/environments/development.rb.tt:92`),
+and its templates pass the generated RuboCop config as written. The generated
+`bin/eslint` also runs Prettier, which breaks any line over 100 columns. Whether
+a generated line fits depends on the resource's name, so no template is right for
+every name. So `config/environments/development.ts` makes the call unless the app
+skips ESLint. A developer who does not want it deletes the line.
+
+`bin/eslint` takes RuboCop's `--fail-level=E`, which the callback passes as Rails
+does (`vendor/rails/v8.1.4.1/railties/lib/rails/configuration.rb:138`): an offense
+that cannot be corrected does not fail `trails generate`, and a file that does not
+parse does.
+
 ## Ruby version managers are not ported (`version_manager_ruby_version`)
 
 `AppBase#version_manager_ruby_version` reads rbenv's `RBENV_VERSION`, rvm's

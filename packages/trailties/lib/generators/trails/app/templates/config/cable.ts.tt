@@ -8,6 +8,9 @@ export default {
   production: {
     adapter: "redis",
     url: process.env.REDIS_URL ?? "redis://localhost:6379/1",
+<% if (this.appName().length > 67) { -%>
+    // prettier-ignore
+<% } -%>
     channelPrefix: "<%= this.appName() %>_production",
   },
 };

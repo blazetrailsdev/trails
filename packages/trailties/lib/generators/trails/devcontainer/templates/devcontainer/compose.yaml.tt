@@ -7,7 +7,7 @@ services:
       dockerfile: .devcontainer/Dockerfile
 
     volumes:
-    - ../../<%= this.appFolder() %>:/workspaces/<%= this.appFolder() %>:cached
+      - ../../<%= this.appFolder() %>:/workspaces/<%= this.appFolder() %>:cached
 
     # Overrides default command so things don't shut down after the process ends.
     command: sleep infinity
@@ -20,7 +20,7 @@ services:
 <% if (this.dependencies().length > 0) { -%>
     depends_on:
 <% for (const dependency of this.dependencies()) { -%>
-    - <%= dependency %>
+      - <%= dependency %>
 <% } -%>
 <% } -%>
 <% if (this.options.systemTest) { -%>
@@ -29,17 +29,20 @@ services:
     image: selenium/standalone-chromium
     restart: unless-stopped
 <% } -%>
-
 <% if (this.options.redis) { -%>
+
   redis:
     image: valkey/valkey:8
     restart: unless-stopped
     volumes:
-    - redis-data:/data
-
+      - redis-data:/data
 <% } -%>
-  <%= this.devcontainerDbServiceYaml({ indentation: 4 }) ?? "" %>
+<% if (this.database.service) { -%>
+
+  <%= this.devcontainerDbServiceYaml({ indentation: 2 }).trimEnd().replace(/^ *- /gm, "  $&").replaceAll("\n", "\n  ").replaceAll("'", '"') %>
+<% } -%>
 <% if (this.volumes().length > 0) { -%>
+
 volumes:
 <% for (const volume of this.volumes()) { -%>
   <%= volume %>:

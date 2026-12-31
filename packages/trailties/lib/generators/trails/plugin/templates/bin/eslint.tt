@@ -4,8 +4,17 @@ import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // explicit eslint config increases performance slightly while avoiding config confusion.
-const result = spawnSync(join(root, "node_modules", ".bin", "eslint"), ["--config", join(root, "eslint.config.js"), ...process.argv.slice(2)], {
-  stdio: "inherit",
-});
+const failLevel = "--fail-level=E";
+const args = process.argv.slice(2).filter((arg) => arg !== failLevel);
+const fatalOnly = process.argv.includes(failLevel);
+const result = spawnSync(
+  join(root, "node_modules", ".bin", "eslint"),
+  [
+    ...["--config", join(root, "eslint.config.js")],
+    ...(fatalOnly ? ["--exit-on-fatal-error"] : []),
+    ...args,
+  ],
+  { stdio: "inherit" },
+);
 if (result.error) console.error(result.error);
-process.exit(result.status ?? 1);
+process.exit(fatalOnly && result.status === 1 ? 0 : (result.status ?? 1));

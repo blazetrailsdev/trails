@@ -163,7 +163,7 @@ grep -qF "InvalidAuthenticityToken" "$WORK/body" || fail "422 without a token is
 expect_status 404 "$BASE/nope"
 stop_server
 
-sed -i 's/^export class Post extends ApplicationRecord {$/&\n  static {\n    this.validates("title", { presence: true });\n  }\n/' app/models/post.ts
+sed -i 's/^export class Post extends ApplicationRecord {}$/export class Post extends ApplicationRecord {\n  static {\n    this.validates("title", { presence: true });\n  }\n}/' app/models/post.ts
 start_server
 expect_status 422 --data-urlencode "authenticity_token=$(token /posts/new)" \
   --data-urlencode "post[title]=" "$BASE/posts"

@@ -1,7 +1,12 @@
 .trails/
+db/*schema.ts
+db/migrate/*.*.{js,ts}
 dist/
 log/
 node_modules/
+pnpm-lock.yaml
 public/assets/
+public/vite*/
 storage/
+test/fixtures/**/*.yml
 tmp/

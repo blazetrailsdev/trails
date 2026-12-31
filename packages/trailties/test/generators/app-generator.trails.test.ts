@@ -12,6 +12,7 @@ import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { env, getProcessAdapter, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { AppBuilder, AppGenerator } from "../../lib/generators/trails/app/app-generator.js";
+import { PluginGenerator } from "../../lib/generators/trails/plugin/plugin-generator.js";
 import { TopLevel } from "@blazetrails/activesupport";
 import { Generators } from "../../lib/generators.js";
 import { RAILS_VERSION, VERSION } from "../../lib/gem-version.js";
@@ -70,6 +71,55 @@ describe("AppGenerator (trails-only)", () => {
     expect(await File.isDirectory(root)).toBe(true);
   });
 
+  it("formats what `trails generate` writes unless ESLint is skipped", async () => {
+    for (const [name, options, formats] of [
+      ["linted", {}, true],
+      ["unlinted", { skipEslint: true }, false],
+    ] as const) {
+      await new AppGenerator(
+        [name],
+        { skipInstall: true, ...options },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+      const development = await File.readAsync(
+        File.join(tmpDir, name, "config/environments/development.ts"),
+      );
+      expect(
+        development.includes(
+          "\n  this.config.generators().applyEslintAutocorrectAfterGenerateBang();\n",
+        ),
+        name,
+      ).toBe(formats);
+    }
+  });
+
+  it("gives an app's and a plugin's bin/eslint RuboCop's --fail-level=E", async () => {
+    for (const [name, generatorClass] of [
+      ["app", AppGenerator],
+      ["bukkits", PluginGenerator],
+    ] as const) {
+      const root = File.join(tmpDir, name);
+      await new generatorClass([root], { skipInstall: true }).invokeAll();
+      const bin = path.join(root, "node_modules/.bin");
+      fs.mkdirSync(bin, { recursive: true });
+      const script = '#!/bin/sh\necho "$@"\n';
+      fs.writeFileSync(path.join(bin, "eslint"), `${script}exit $ESLINT_STATUS\n`, { mode: 0o755 });
+      fs.writeFileSync(path.join(bin, "prettier"), script, { mode: 0o755 });
+      const run = (status: number, ...args: string[]) =>
+        spawnSync(getProcessAdapter().execPath!(), ["bin/eslint", ...args, "a.ts"], {
+          cwd: root,
+          encoding: "utf8",
+          env: { PATH: env.PATH, ESLINT_STATUS: String(status) },
+        });
+      expect(run(1).status, name).toBe(1);
+      const offense = run(1, "--fail-level=E");
+      expect(offense.stdout, name).not.toContain("--fail-level");
+      expect(offense.stdout, name).toContain("--exit-on-fatal-error");
+      expect(offense.status, name).toBe(0);
+      expect(run(2, "--fail-level=E").status, name).toBe(2);
+    }
+  });
+
   it("adds image-processing to package.json unless Active Storage is skipped", async () => {
     const dependencies = async (name: string, options: object) => {
       await new AppGenerator(
@@ -122,7 +172,8 @@ describe("AppGenerator (trails-only)", () => {
   it("builds the Vite test assets in the global setup of an app with vite-trails", async () => {
     for (const [name, options, built] of [
       ["with-vite", {}, true],
-      ["without-javascript", { skipJavascript: true }, false],
+      ["without-javascript", { skipJavascript: true }, true],
+      ["without-either", { skipJavascript: true, skipAssetPipeline: true }, false],
     ] as const) {
       await new AppGenerator(
         [name],
@@ -134,15 +185,70 @@ describe("AppGenerator (trails-only)", () => {
     }
   });
 
-  it("links vite-plugin-trails as it links trails under dev, edge and main", async () => {
-    for (const option of ["dev", "edge", "main"]) {
-      const generator = new AppGenerator([option], { [option]: true }, { destinationRoot: tmpDir });
-      const [plugin, trails] = ["vite-plugin-trails", "trails"].map((name) =>
-        generator["packageEntries"]().find((e) => e.name === `@blazetrails/${name}`)!,
+  it("gives an app without JavaScript vite-trails for its stylesheets", async () => {
+    for (const [name, options, wired] of [
+      ["with-vite", {}, false],
+      ["without-javascript", { skipJavascript: true }, true],
+      ["esbuild", { javascript: "esbuild" }, true],
+      ["without-either", { skipJavascript: true, skipAssetPipeline: true }, false],
+      ["api", { api: true }, false],
+      ["dummy", { skipJavascript: true, dummyPath: "test/dummy" }, false],
+    ] as const) {
+      const app = File.join(tmpDir, name);
+      await new AppGenerator(
+        [name],
+        { skipInstall: true, ...options },
+        { destinationRoot: tmpDir },
+      ).invokeAll();
+      const { dependencies, devDependencies } = JSON.parse(
+        await File.readAsync(File.join(app, "package.json")),
       );
-      expect(Object.keys(plugin.options)).not.toEqual([]);
-      expect(Object.keys(plugin.options)).toEqual(Object.keys(trails.options));
+      expect(Object.hasOwn(dependencies, "@blazetrails/vite-trails"), name).toBe(
+        wired || name === "with-vite",
+      );
+      expect(Object.hasOwn(devDependencies, "vite-plugin-ruby"), name).toBe(wired);
+      expect(File.isExist(File.join(app, "config/vite.json")), name).toBe(wired);
+      expect(File.isExist(File.join(app, "bin/vite")), name).toBe(wired);
+      const viteConfig = await File.readAsync(File.join(app, "vite.config.ts"));
+      expect(viteConfig.includes("RubyPlugin(),"), name).toBe(wired);
+      expect(viteConfig.includes("rollupOptions"), name).toBe(!wired);
     }
+    expect(
+      JSON.parse(await File.readAsync(File.join(tmpDir, "without-javascript/config/vite.json"))),
+    ).toEqual(
+      JSON.parse(
+        (
+          await File.readAsync(
+            File.join(
+              import.meta.dirname,
+              "../../../vite-trails/templates/config/trails-vite.json",
+            ),
+          )
+        ).replace("app/frontend", "app/javascript"),
+      ),
+    );
+  });
+
+  it("gives each Dockerfile step that boots the app a dummy secret", async () => {
+    await new AppGenerator(
+      ["my-app"],
+      { skipInstall: true },
+      { destinationRoot: tmpDir },
+    ).invokeAll();
+    const boots = (await File.readAsync(File.join(tmpDir, "my-app/Dockerfile")))
+      .split("\n")
+      .filter((line) => /run build|trails build|assets:precompile/.test(line));
+    expect(boots).toHaveLength(3);
+    for (const line of boots) expect(line).toContain("SECRET_KEY_BASE_DUMMY=1 ");
+  });
+
+  it("links vite-plugin-trails as it links trails under dev", async () => {
+    const generator = new AppGenerator(["dev"], { dev: true }, { destinationRoot: tmpDir });
+    const [plugin, trails] = ["vite-plugin-trails", "trails"].map((name) =>
+      generator["packageEntries"]().find((e) => e.name === `@blazetrails/${name}`)!,
+    );
+    expect(Object.keys(plugin.options)).not.toEqual([]);
+    expect(Object.keys(plugin.options)).toEqual(Object.keys(trails.options));
   });
 
   it("writes the dependency ranges the workspace's own manifests declare", async () => {
@@ -403,7 +509,7 @@ describe("AppGenerator (trails-only)", () => {
       { destinationRoot: tmpDir },
     ).invokeAll();
     const dockerfile = await File.readAsync(File.join(tmpDir, "my-app/Dockerfile"));
-    expect(dockerfile).toContain("cd dist && ../node_modules/.bin/trails build --no-check");
+    expect(dockerfile).toContain("../node_modules/.bin/trails build --no-check");
     expect(dockerfile).toContain("RUN pnpm prune --prod");
     expect(dockerfile).toContain("COPY --from=build /app/dist /app\n");
     expect(dockerfile).toContain("COPY --from=build /app/node_modules /app/node_modules\n");
@@ -609,15 +715,17 @@ describe("AppGenerator (trails-only)", () => {
     expect(new Set(entries.map(([, specifier]) => specifier))).toEqual(new Set([version]));
   });
 
-  it("--main without pnpm writes the bare branch specifier", () => {
-    const generator = new AppGenerator(
-      ["my-app"],
-      { main: true, packageManager: "npm" },
-      { destinationRoot: tmpDir },
-    );
-    expect(String(generator.trailsPackageEntry()[0])).toBe(
-      '"@blazetrails/trails": "github:blazetrailsdev/trails#main"',
-    );
+  it("refuses --edge, --main and --master before it writes a file", async () => {
+    for (const generatorClass of [AppGenerator, PluginGenerator]) {
+      for (const flag of ["--edge", "--main", "--master"]) {
+        const root = File.join(tmpDir, `${generatorClass.name}${flag}`);
+        await expect(
+          generatorClass.start([root, flag, "--skip-install"], { debug: true }),
+          flag,
+        ).rejects.toThrow(/published versions only.*use --dev/);
+        expect(File.isExist(root), flag).toBe(false);
+      }
+    }
   });
 
   it("--dev points every @blazetrails package at the local checkout", async () => {

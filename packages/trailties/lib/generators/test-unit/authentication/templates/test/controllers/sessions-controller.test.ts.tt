@@ -22,15 +22,23 @@ describe("SessionsControllerTest", () => {
     t.assertResponse(":success");
   });
 
-  it<{ testCase: SessionsControllerTest }>("create with valid credentials", async ({ testCase: t }) => {
-    await t.post(t.sessionPath(), { params: { email_address: t["@user"].email_address, password: "password" } });
+  it<{ testCase: SessionsControllerTest }>("create with valid credentials", async ({
+    testCase: t,
+  }) => {
+    await t.post(t.sessionPath(), {
+      params: { email_address: t["@user"].email_address, password: "password" },
+    });
 
     t.assertRedirectedTo(t.rootPath());
     expect(t.cookies.get("session_id")).toBeTruthy();
   });
 
-  it<{ testCase: SessionsControllerTest }>("create with invalid credentials", async ({ testCase: t }) => {
-    await t.post(t.sessionPath(), { params: { email_address: t["@user"].email_address, password: "wrong" } });
+  it<{ testCase: SessionsControllerTest }>("create with invalid credentials", async ({
+    testCase: t,
+  }) => {
+    await t.post(t.sessionPath(), {
+      params: { email_address: t["@user"].email_address, password: "wrong" },
+    });
 
     t.assertRedirectedTo(t.newSessionPath());
     expect(t.cookies.get("session_id")).toBeUndefined();
