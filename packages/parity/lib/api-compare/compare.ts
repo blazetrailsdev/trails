@@ -6232,8 +6232,8 @@ function compareUnder(
       const taggedOwnerOf = (fqn: string, tsFile: string): string | undefined => {
         const owner = resolveOwner("initialize", "constructor", tsFile, fqn, "instance").tsClass;
         const tags = owner && tsInlinedFromByFileOwner.get(tsFile)?.get(owner);
-        const klass = rubyPkg.classes[fqn] as unknown as ClassInfo | undefined;
-        if (!owner || !tags || klass === undefined) return owner;
+        if (!owner || !tags || !Object.hasOwn(rubyPkg.classes, fqn)) return owner;
+        const klass = rubyPkg.classes[fqn];
         const claims = claimsTaggedConstructor(fqn, owner, tags, () => {
           const { ancestors, inherited } = ancestryOf(klass, fqn);
           return new Set([...ancestors.prepended, ...ancestors.included, ...inherited]);
