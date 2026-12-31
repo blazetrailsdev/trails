@@ -131,6 +131,11 @@ check_page() {
   done
   [[ "$html" == *"Pages#home"* && "$html" != *"<script"* ]]
   check_stylesheet "$DEV_PORT" "$html"
+  for page in "$@"; do
+    html="$(curl -fsS "http://localhost:$DEV_PORT/$page")"
+    check_stylesheet "$DEV_PORT" "$html"
+    curl -fsSL "http://localhost:$DEV_PORT$href" | grep -q "engine-only"
+  done
   kill "$SERVER"
   wait "$SERVER" || true
   trap - EXIT
@@ -180,13 +185,34 @@ for flag in --mountable --full; do
     node "$ROOT/packages/trailties/bin/trails.js" plugin new "engine_${flag#--}" "$flag" \
       --skip-install --skip-git >/dev/null
     cd "engine_${flag#--}"
+    git init -q
     install_app
+    if [ "$flag" = --mountable ]; then
+      bin/trails generate controller Home index
+      echo ".engine-only { color: red }" >> app/assets/stylesheets/engine-mountable/application.css
+      bin/trails build --no-check
+    fi
     cd test/dummy
     bin/trails generate controller Pages home
-    bin/trails build --no-check
-    check_page
+    bin/trails build
+    if [ "$flag" = --full ]; then check_page; else check_page engine_mountable/home/index; fi
+    [ -z "$(git ls-files --others --exclude-standard dist)" ]
+    cd ../..
+    bin/eslint .
+    bin/trails test
   )
 done
+
+(
+  cd "$WORK/no-javascript"
+  mkdir engines
+  tar -C "$WORK" --exclude=node_modules --exclude=.git --exclude=engine_mountable/test -cf - engine_mountable | tar -xf - -C engines
+  sed -i 's|^import "@blazetrails/trailties/all";$|&\nimport "../engines/engine_mountable/lib/engine-mountable.ts";|' config/application.ts
+  sed -i 's|^import { Trails } .*|&\nimport { Engine } from "../engines/engine_mountable/lib/engine-mountable/engine.ts";|; s|^  this.get("up".*|&\n  this.mount(Engine, undefined, { at: "/engine_mountable" });|' config/routes.ts
+  export TRAILS_ENV=production SECRET_KEY_BASE_DUMMY=1
+  bin/trails assets:precompile
+  check_page engine_mountable/home/index
+)
 
 # The commands .github/workflows/ci.yml runs, in an app with system tests.
 ci_app() {
@@ -249,6 +275,7 @@ boot_inertia() {
   pnpm trails generate inertia:install --framework "$framework" --typescript --no-interactive --force "$@"
   pnpm trails generate inertia:scaffold Note body:string
   pnpm trails db:migrate
+  bin/eslint .
   pnpm check
   PORT="$DEV_PORT" BROWSER_FLAGS="$*" BROWSER_CHECK="$ROOT/scripts/generated-app-inertia.mjs" \
     check_development "inertia-$framework" bin/dev

@@ -140,7 +140,7 @@ export class Generators {
   applyEslintAutocorrectAfterGenerateBang(): void {
     this.afterGenerate(async (files) => {
       const parsableFiles = files.filter(
-        (file) => File.isExist(file) && /\.[cm]?[jt]s$/.test(file),
+        (file) => File.isExist(file) && /\.([cm]?[jt]sx?|css|vue)$/.test(file),
       );
       if (parsableFiles.length !== 0) {
         await rbFSystem("bin/eslint", "--fix", "--fail-level=E", "--quiet", ...parsableFiles, {

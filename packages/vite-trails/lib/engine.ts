@@ -2,6 +2,7 @@ import { ActionController } from "@blazetrails/actionpack";
 import { onLoad, TopLevel } from "@blazetrails/activesupport";
 import { File } from "@blazetrails/ruby-compat/file";
 import { constDefined, include, type Included } from "@blazetrails/ruby-compat/include";
+import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { Runtime } from "@blazetrails/rack";
 import type { Application } from "@blazetrails/trailties";
 import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
@@ -52,6 +53,21 @@ export class Engine extends TrailsEngine {
     });
 
     /** @noRailsEquivalent PERMANENT */
+    this.initializer("vite_trails.engine_assets", async (app: Application) => {
+      const { root, watchAdditionalPaths } = await ViteAssets.prewarmConfig();
+      const engines = [...app.orderedRailties()]
+        .reverse()
+        .flat()
+        .reverse()
+        .filter((railtie) => railtie instanceof TrailsEngine && railtie !== app);
+      Assets.enginePaths = (engines as TrailsEngine[])
+        .map((engine) => File.join(engine.root()!, "app/assets"))
+        .filter((path) => File.isDirectory(path));
+      ViteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify(Assets.enginePaths);
+      for (const path of Assets.enginePaths)
+        watchAdditionalPaths.push(`${new Pathname(path).relativePathFrom(root)}/**/*`);
+    });
+
     this.initializer("vite_trails.assets", async (app: Application) => {
       if (ViteAssets.config().autoBuild || TopLevel.Trails!.env.isLocal())
         app.middleware.insertBefore(Runtime, Assets);

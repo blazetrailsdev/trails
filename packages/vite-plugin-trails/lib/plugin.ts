@@ -1,8 +1,10 @@
 import {
   createFilter,
   createRunnableDevEnvironment,
+  isCSSRequest,
   mergeConfig,
   normalizePath,
+  searchForWorkspaceRoot,
   type BuildEnvironmentOptions,
   type Plugin,
   type Rollup,
@@ -15,6 +17,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { getFs, getPath } from "@blazetrails/ruby-compat/fs-adapter";
 import { setLoadImporter } from "@blazetrails/ruby-compat/load";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import type { RackApp, RackMiddleware } from "@blazetrails/rack";
 import type { Engine } from "@blazetrails/trailties/engine";
@@ -77,6 +80,7 @@ const ENGINE_PATHS = [
   "app/helpers",
   "app/views",
 ];
+const ENGINE_ASSETS = "{fonts,icons,images,stylesheets}/**/*";
 const TEMPLATE_OWNERS = [
   [`${TRAILTIES}/trails`, "."],
   ["@blazetrails/actionpack", "action-dispatch/middleware"],
@@ -106,6 +110,18 @@ async function applicationDir(viteRoot: string): Promise<string | null> {
 async function applicationRoot(viteRoot: string): Promise<string> {
   const dir = await applicationDir(viteRoot);
   return dir === null ? getPath().resolve(viteRoot) : File.realpathAsync(dir);
+}
+
+/** @noRailsEquivalent PERMANENT */
+async function engineAssets(): Promise<[name: string, file: string][]> {
+  const files = new Map<string, string>();
+  for (const base of JSON.parse(env.TRAILS_ENGINE_ASSETS ?? "[]") as string[]) {
+    for (const name of await Dir.globAsync(ENGINE_ASSETS, 0, { base })) {
+      const file = getPath().join(base, name);
+      if (!files.has(name) && (await File.isFileAsync(file))) files.set(name, file);
+    }
+  }
+  return [...files].map(([name, file]) => [`engines/${name}`, file]);
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -537,9 +553,24 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         .flat()
         .some((plugin) => plugin && "name" in plugin && /^vitest(:project)?$/.test(plugin.name));
       const testRoot = (config as { test?: { root?: string } }).test?.root;
+      const hasViteRuby = "viteRuby" in config;
+      const assets =
+        hasViteRuby && command === "build" && !config.build?.ssr ? await engineAssets() : [];
+      const fs = hasViteRuby ? { allow: [searchForWorkspaceRoot(config.root ?? ".")] } : {};
       const base = {
         ...autoload.config(config),
         ...(isVitest && testRoot != null ? { root: testRoot } : {}),
+        ...(hasViteRuby && !isVitest ? { server: { fs } } : {}),
+        ...(assets.length > 0
+          ? {
+              viteRuby: { entrypoints: assets },
+              build: {
+                rolldownOptions: {
+                  input: Object.fromEntries(assets.filter(([, file]) => isCSSRequest(file))),
+                },
+              },
+            }
+          : {}),
       };
       isBuilding = options.target !== undefined && command === "build" && !config.build?.ssr;
       if (isBuilding) {
@@ -599,7 +630,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
           },
         },
         server: {
-          fs: { deny: [...VITE_DENY, "*.key", ...unserved] },
+          fs: { ...fs, deny: [...VITE_DENY, "*.key", ...unserved] },
           watch: {
             ignored: [
               (file: string) => unwatched.some((dir) => file === dir || file.startsWith(`${dir}/`)),

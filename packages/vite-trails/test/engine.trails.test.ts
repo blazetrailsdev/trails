@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Logger, TopLevel } from "@blazetrails/activesupport";
-import { constDefined, Dir, File, FileUtils } from "@blazetrails/ruby-compat";
+import { constDefined, Dir, File, FileUtils, Pathname } from "@blazetrails/ruby-compat";
+import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { Runtime } from "@blazetrails/rack";
 import { EnvironmentInquirer } from "@blazetrails/activesupport";
 import { ViteAssets } from "@blazetrails/vite-assets";
@@ -37,6 +38,35 @@ describe("ViteTrails::Engine", () => {
         expect(load).toHaveBeenCalledTimes(serves ? 0 : 1);
       },
     );
+  });
+
+  it("finds the assets of every engine, the last loaded first", async () => {
+    const root = File.realpath(Dir.mktmpdir());
+    try {
+      for (const dir of ["app", "first/app/assets", "last/app/assets", "bare"])
+        FileUtils.mkdirP(File.join(root, dir));
+      const engine = (name: string) =>
+        Object.create(TrailsEngine.prototype, {
+          root: { value: () => new Pathname(File.join(root, name)) },
+        });
+      const app = engine("app");
+      app.orderedRailties = () => [[engine("first"), engine("bare"), engine("last"), app]];
+      const viteAssets = ViteAssets.reloadWith({ root, skipCompatibilityCheck: true });
+
+      const initializer = (Engine.instance() as Engine).initializers.find(
+        ({ name }) => name === "vite_trails.engine_assets",
+      )!;
+      await initializer.run(app);
+
+      const paths = [`${root}/last/app/assets`, `${root}/first/app/assets`];
+      expect(Assets.enginePaths).toEqual(paths);
+      expect(JSON.parse(viteAssets.env()["TRAILS_ENGINE_ASSETS"])).toEqual(paths);
+      expect(viteAssets.config().watchedPaths()).toContain("last/app/assets/**/*");
+    } finally {
+      Assets.enginePaths = [];
+      ViteAssets.reloadWith();
+      FileUtils.rmRf(root);
+    }
   });
 
   it("leaves the source directory vite.json names out of the load paths, and no other", async () => {

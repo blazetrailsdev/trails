@@ -12,7 +12,7 @@ import { YAML } from "@blazetrails/ruby-compat/yaml";
 import { chmod } from "@blazetrails/thor/actions/file-manipulation";
 import { insertIntoFile } from "@blazetrails/thor/actions/inject-into-file";
 import type { Shell } from "@blazetrails/thor/shell";
-import { Base, type GeneratorOptions } from "@blazetrails/trailties/generators";
+import { Base, Generators, type GeneratorOptions } from "@blazetrails/trailties/generators";
 import { Helpers } from "./helpers.js";
 import { JSPackageManager } from "./js-package-manager.js";
 
@@ -124,10 +124,17 @@ export class InstallGenerator extends Base {
   /** @internal */
   private _framework?: string;
 
+  /** @noRailsEquivalent PERMANENT */
+  async template(source: string, ...args: unknown[]): Promise<string> {
+    return Generators.addGeneratedFile((await super.template(source, ...args)) as string);
+  }
+
   async install(): Promise<void> {
     this.say("Installing Inertia's Trails adapter");
 
     if (!(await this.isRubyViteInstalled())) this.installVite();
+
+    Generators.addGeneratedFile(this.viteConfigPath()!);
 
     if (await this.isTypescript()) await this.installTypescript();
 
@@ -188,6 +195,7 @@ export class InstallGenerator extends Base {
     this.say(`Copying ${inertiaEntrypoint} entrypoint`);
     const entrypointPath = this.jsFilePath(`entrypoints/${inertiaEntrypoint}`);
     await this.copyFile(`${framework}/${inertiaEntrypoint}`, entrypointPath);
+    Generators.addGeneratedFile(entrypointPath);
     if (!(await this.isSvelte())) {
       await this.insertIntoFile(
         entrypointPath,
@@ -199,6 +207,7 @@ export class InstallGenerator extends Base {
     if (await this.isSvelte()) {
       this.say("Copying svelte.config.js");
       await this.copyFile("svelte/svelte.config.js", this.filePath("svelte.config.js"));
+      Generators.addGeneratedFile(this.filePath("svelte.config.js"));
     }
 
     this.say("Copying InertiaController");
@@ -401,6 +410,7 @@ export class InstallGenerator extends Base {
       after: "plugins: [",
     });
     await this.copyFile("tailwind/application.css", this.jsFilePath("entrypoints/application.css"));
+    Generators.addGeneratedFile(this.jsFilePath("entrypoints/application.css"));
 
     if (await this.applicationLayout().isExist()) {
       this.say("Adding Tailwind CSS to the application layout");

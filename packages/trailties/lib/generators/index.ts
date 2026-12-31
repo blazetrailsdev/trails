@@ -9,6 +9,7 @@ export type { ControllerGeneratorOptions } from "./trails/controller/controller-
 export { ResourceGenerator } from "./trails/resource/resource-generator.js";
 export { ScaffoldGenerator } from "./trails/scaffold/scaffold-generator.js";
 export { Base, Error } from "./base.js";
+export { Generators } from "../generators.js";
 export type { GeneratorClass } from "../generators.js";
 export type { GeneratorConfig, GeneratorOptions } from "./base.js";
 export { NamedBase } from "./named-base.js";

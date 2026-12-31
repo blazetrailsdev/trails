@@ -11,8 +11,13 @@
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
     "types": ["node"],
+<% if (this.options.dummyApp) { -%>
+    "noEmit": true,
+    "noUncheckedSideEffectImports": false,
+<% } else { -%>
     "rootDir": ".",
     "outDir": "dist",
+<% } -%>
     "plugins": [
       {
         "name": "@blazetrails/trails-tsc/ts-plugin",

@@ -137,7 +137,10 @@ dependencies, not ports.
 - `@blazetrails/vite-trails` also does propshaft's part for a file under
   `app/assets` that no entrypoint names (`lib/assets.ts`): `stylesheetLinkTag`,
   `imageTag` and the other asset helpers resolve it through Vite's manifest or
-  the dev server, and `config/trails-vite.json` lists the directories. An app
+  the dev server, and `config/trails-vite.json` lists the directories. The
+  `app/assets` of every engine is served the same way: `vite_trails.engine_assets`
+  hands the directories to the Vite build, where `trailsPlugin` adds their files
+  as inputs, and an application's own file wins over an engine's. An app
   made with `--skip-javascript` depends on both packages too, for its
   stylesheets; one made with `--skip-asset-pipeline` as well has neither.
 - dry-cli is not ported. `bin/vite` (`ViteRuby::CLI`) is built on
