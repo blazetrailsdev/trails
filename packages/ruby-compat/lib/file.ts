@@ -252,6 +252,7 @@ export class File extends IO {
    * `vendor/ruby/v3.3.11/file.c:7839` — `File::LOCK_SH`, the shared-lock
    * operation `File#flock` takes (`file.c:5192`).
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_SH`.
    */
   static readonly LOCK_SH = 1;
@@ -260,6 +261,7 @@ export class File extends IO {
    * `vendor/ruby/v3.3.11/file.c:7841` — `File::LOCK_EX`, the exclusive-lock operation
    * `File#flock` takes (`file.c:5198`).
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_EX`.
    */
   static readonly LOCK_EX = 2;
@@ -268,6 +270,7 @@ export class File extends IO {
    * `vendor/ruby/v3.3.11/file.c:7843` — `File::LOCK_UN`, the release operation
    * `File#flock` takes (`file.c:5204`).
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_UN`.
    */
   static readonly LOCK_UN = 8;
@@ -276,6 +279,7 @@ export class File extends IO {
    * `vendor/ruby/v3.3.11/file.c:7845` — `File::LOCK_NB`, which makes `File#flock`
    * answer `false` rather than wait (`file.c:5201`).
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_NB`.
    */
   static readonly LOCK_NB = 4;
@@ -1281,6 +1285,7 @@ export class File extends IO {
    * the stream is left unlocked, which is what an unlockable file already behaves
    * like.
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File#flock`
    * (`vendor/ruby/v3.3.11/file.c:5301`).
    */
@@ -1295,6 +1300,7 @@ export class File extends IO {
    * {@link File#flock} over the backend's async `flock`, falling back to its
    * `flockSync`.
    *
+   * @internal
    * @noRailsEquivalent PERMANENT — Ruby core `File#flock`
    * (`vendor/ruby/v3.3.11/file.c:5301`).
    */

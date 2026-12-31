@@ -80,7 +80,15 @@ export interface FsAdapter {
   rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void;
   rmdirSync(path: string): void;
   renameSync(src: string, dest: string): void;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   flockSync?(fd: number, operation: FlockOperation): boolean | void;
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
   flock?(fd: number, operation: FlockOperation): Promise<boolean | void>;
   statSync(path: string): FsStatResult;
   fstatSync?(fd: number): FsStatResult;
