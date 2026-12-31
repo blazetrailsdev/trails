@@ -150,11 +150,7 @@ function locate(
 /** @noRailsEquivalent PERMANENT */
 export type Paths = Readonly<Record<string, readonly string[]>>;
 
-function aliased(
-  files: ReadonlyMap<string, string>,
-  paths: Paths,
-  specifier: string,
-): string | undefined {
+function aliased(files: ReadonlyMap<string, string>, paths: Paths, specifier: string) {
   const matched = Object.keys(paths).flatMap((pattern) => {
     const [prefix, suffix = ""] = pattern.split("*");
     const taken = specifier.slice(prefix.length, specifier.length - suffix.length);
@@ -163,9 +159,7 @@ function aliased(
     return isWild || pattern === specifier ? [{ to: paths[pattern], taken, rank }] : [];
   });
   const [{ to, taken } = { to: [], taken: "" }] = matched.sort((a, b) => b.rank - a.rank);
-  return to
-    .map((path) => locate(files, "/", path.replace("*", () => taken).slice(1)))
-    .find((path) => path !== undefined);
+  return to.flatMap((path) => locate(files, "/", path.replace("*", () => taken).slice(1)) ?? [])[0];
 }
 
 function parentsOf(

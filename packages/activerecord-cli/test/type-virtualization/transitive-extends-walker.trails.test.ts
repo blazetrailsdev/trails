@@ -1134,18 +1134,12 @@ export class Sub extends Lists {
       ["a renamed include", "mix(Post, Acc);"],
       ["import * as", 'import * as accs from "../app/models/post/acc.js";\nlog(accs);'],
       ["export * as", 'export * as accs from "../app/models/post/acc.js";'],
-      [
-        "import()",
-        'include(Post, (await import("../app/models/post/acc.js")).Acc);',
-        TIME,
-        `${TWZ} | ${TIME}`,
-      ],
+      ["import()", 'mix(Post, (await import("../app/models/post/acc.js")).Acc);'],
       ["require()", 'const { Acc: A } = require("../app/models/post/acc.js");\nmix(User, A);'],
-      [
-        "createRequire()",
-        'const A = createRequire(u)("../app/models/post/acc.js");\nmix(User, A);',
-      ],
       ["a named createRequire()", 'const q = createRequire(u);\nmix(User, q("#acc").Acc);'],
+      ["a renamed createRequire()", 'import { createRequire as c } from "m";\nmix(User, c(u)(v));'],
+      ["module.createRequire()", "mix(User, module.createRequire(u)(v));"],
+      ["a mapped import", 'import { Acc as A } from "#acc";\nmix(User, A);'],
       ["module.require()", 'mix(User, module.require("../app/models/post/acc.js").Acc);'],
       ["a chosen model", "const M = c ? Post : User;\ninclude(M, Acc);"],
     ])(
@@ -1290,6 +1284,7 @@ export class Sub extends Lists {
       ["an unresolved name", "return hidden.load();", "any"],
       ["a looped record", "for (const p of this.where(a)) return p;", `${iterated} | null`],
       ["a kept condition", "const q = a.b;\nreturn q && this.where(a);", undefined],
+      ["a caught error", "try { a(); } catch (e) { return e; }", "any | null"],
       ["a class's instance", "class L { run() {} }\nreturn new L();", "any"],
       ["a hook's local", "return local.load();", "any"],
     ])("types a scope that returns %s", (_, body, expected) => {
@@ -1357,10 +1352,7 @@ export class Sub extends Lists {
         ["const h = async () => Page.load();\nreturn h();", "Promise<Page>"],
         ["return h(3);\nfunction h(i) { return i ? h(i - 1) : Page.load(); }", "Page"],
         ["return h(b);\nfunction h(x) { return x instanceof Page; }", "boolean"],
-        [
-          "return h(1, Page.load());\nfunction h<T, U>(x: T, y: U): Map<T, U> {}",
-          "Map<number, Page>",
-        ],
+        ["return h(1, b!);\nfunction h<T, U>(x: T, y: U): Map<T, U> {}", "Map<number, Page>"],
         ["return h(Page.load());\nfunction h<T>(x: T) { return [x]; }", "Page[]"],
         ["return h<Page>(a);\nfunction h<T>(x: any): T[] {}", "Page[]"],
         ["return h(1, Page.load());\nfunction h<T>(...xs: T[]): Set<T> {}", "Set<number | Page>"],
@@ -1370,6 +1362,13 @@ export class Sub extends Lists {
         ["return h(b!, 'title');\nfunction h<T, K extends keyof T>(x: T, k: K): T[K] {}", "string"],
         ["return h();\nfunction h<$T extends object>(): WeakSet<$T> {}", "WeakSet<any>"],
         ["return h({ T: b! });\nfunction h<T>(x: { T: T }): T {}", "Page"],
+        ["return h(b!, b!);\nfunction h<T>(f: <T>(y: T) => T, x: T): T {}", "Page"],
+        ["return h();\nfunction h<T>(): Page extends T ? T: never {}", "unknown"],
+        ["return h();\nfunction h<T extends Page, U = T[]>(x?: T): U {}", "any[]"],
+        [
+          "return h;\nfunction h<T extends I>(): WeakSet<T> {}\ninterface I {}",
+          "(...args: any) => unknown",
+        ],
         ["return h([b!]);\nfunction h<T extends any[]>(x: [...T]): T {}", "Page[]"],
         ["return h();\nfunction h(): I { return a; }\ninterface I {}", "any"],
         ["var r = 1;\nvar r = Page.load();\nreturn r;", "any"],
@@ -1413,23 +1412,16 @@ export class Sub extends Lists {
       fs.mkdirSync(path.join(dir, "post"));
       fs.writeFileSync(path.join(dir, "post/acc.ts"), acc);
       for (const texts of emitted) {
-        const types = texts.map((type, i) => `declare const s${i}: ${type};\n`);
-        fs.writeFileSync(main, types.join(""));
-        const program = ts5.createProgram([main], {
-          target: ts5.ScriptTarget.ES2022,
-          strict: true,
-          types: [],
-        });
+        fs.writeFileSync(main, texts.map((type, i) => `declare const s${i}: ${type};\n`).join(""));
+        const options = { target: ts5.ScriptTarget.ES2022, strict: true, types: [] };
+        const program = ts5.createProgram([main], options);
         const checker = program.getTypeChecker();
         const source = program.getSourceFile(main)!;
         expect(program.getSemanticDiagnostics(source).map((d) => d.messageText)).toEqual([]);
         const read = source.statements.map((statement) => {
           const [{ name }] = (statement as ts5.VariableStatement).declarationList.declarations;
-          return checker.typeToString(
-            checker.getTypeAtLocation(name),
-            undefined,
-            ts5.TypeFormatFlags.NoTruncation,
-          );
+          const type = checker.getTypeAtLocation(name);
+          return checker.typeToString(type, undefined, ts5.TypeFormatFlags.NoTruncation);
         });
         expect(Object.fromEntries(forms.map(([body], i) => [body, read[i]]))).toEqual(
           Object.fromEntries(forms),

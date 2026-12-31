@@ -283,22 +283,25 @@ const includersIn = bySource((link: Link) => {
 
 const loadedModules = bySource((link: Link) =>
   link.sources
-    .filter(({ text }) => /\b(import|require|createRequire)\s*\(|\*\s*as\b/.test(text))
+    .filter(({ text }) => /\b(import|require)\s*\(|\bcreateRequire\b|\*\s*as\b|["']#/.test(text))
     .flatMap(({ sourceFile }) => nodesIn(sourceFile))
-    .flatMap((node): (ts.Expression | undefined)[] => {
+    .flatMap((node): { module?: ts.Expression; clause?: string }[] => {
+      if (/^(ImportSpecifier|BindingElement)$/.test(ts.SyntaxKind[node.kind]))
+        return /^createRequire\s*(as\b|:)/.test(node.getText()) ? [{}] : [];
       if (ts.isCallExpression(node)) {
         const callee = node.expression.getText();
-        const isOwn = /^(require\b|createRequire\()/.test(node.parent.getText());
-        if (callee === "createRequire") return isOwn ? [] : [undefined];
-        const isLoad = /^(import|require)$|^createRequire\(|\.require$/.test(callee);
-        return isLoad ? [node.arguments[0]] : [];
+        const isOwn = /^(require\b|[\w$.]*\bcreateRequire\()/.test(node.parent.getText());
+        if (/\bcreateRequire$/.test(callee)) return isOwn ? [] : [{}];
+        const isLoad = /^(import|require)$|\bcreateRequire\(|\.require$/.test(callee);
+        return isLoad ? [{ module: node.arguments[0] }] : [];
       }
-      if (!/^Namespace(Im|Ex)port$/.test(ts.SyntaxKind[node.kind])) return [];
-      const { parent } = node as ts.NamespaceExport;
-      const { moduleSpecifier } = (
-        ts.isExportDeclaration(parent) ? parent : parent.parent
-      ) as ts.ImportDeclaration;
-      return [moduleSpecifier];
+      if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return [];
+      const [clause, module] = [node.getText(), node.moduleSpecifier];
+      const isMapped = /^["']#/.test(module?.getText() ?? "");
+      if ((isMapped ? /\*/ : /\*\s*as\b/).test(clause)) return [{ module }];
+      return isMapped
+        ? [{ module, clause: clause.replace(/^import\s+(?=[\w$])/, "default ") }]
+        : [];
     }),
 );
 
@@ -322,9 +325,7 @@ function isResolved(
   if (!hooksIn(sourceFile).some((hook) => hook.key === key)) return false;
   const declared = sourceFile.statements
     .filter(ts.isVariableStatement)
-    .flatMap(({ declarationList }) =>
-      declarationList.declarations.map(({ name }) => name.getText()),
-    )
+    .flatMap(({ declarationList: { declarations } }) => declarations.map((d) => d.name.getText()))
     .filter((name) => keyOf({ sourceFile, name }) === key);
   const names = new Set([key.slice(hash + 1), ...declared]);
   const isOwn = (name: string): boolean => names.has(name);
@@ -352,17 +353,18 @@ function isResolved(
   const exported = new Set([...names, "default"]);
   for (const name of exported)
     for (const [from, to] of renamedExports(link)) if (from === name) exported.add(to);
-  const isLoaded = (module: ts.Expression | undefined): boolean =>
+  const nameIn = (texts: Iterable<string>): RegExp =>
+    new RegExp(`(?<![\\w$])(${[...texts].join("|").replaceAll("$", "\\$")})(?![\\w$])`);
+  const isLoaded = ({ module, clause }: { module?: ts.Expression; clause?: string }): boolean =>
     !module ||
     !ts.isStringLiteral(module) ||
     [...exported].some((text) => {
       const target = link({ text }, module);
-      const isRequired = /^(?!import\b|export\b)/.test(module.parent.getText());
-      return target ? keyOf(target) === key : isRequired && /^[^a-z]/.test(module.text);
+      if (clause !== undefined) return !target && nameIn([text]).test(clause);
+      const isImport = /^(import|export)\b/.test(module.parent.getText());
+      return target ? keyOf(target) === key : (isImport ? /^#/ : /^[^a-z]/).test(module.text);
     });
-  const inHeritage = new RegExp(
-    `\\bextends\\b[^{;]*(?<![\\w$])(${[...exported].join("|").replaceAll("$", "\\$")})\\b`,
-  );
+  const inHeritage = new RegExp(`\\bextends\\b[^{;]*${nameIn(exported).source}`);
   return (
     !loadedModules(link).some(isLoaded) && !link.sources.some(({ text }) => inHeritage.test(text))
   );

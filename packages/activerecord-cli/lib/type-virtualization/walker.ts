@@ -1709,6 +1709,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       if (initializer)
         return isParameter && /^(null|undefined)$/.test(byDefault ?? "") ? undefined : byDefault;
       const loop = parent.parent.parent;
+      if (parent.parent.kind === kinds.CatchClause) return undefined;
       return isParameter
         ? undefined
         : /^For(Of|In)/.test(kinds[loop.kind])
@@ -1806,8 +1807,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     return isAsync(node) ? `Promise<Awaited<${returned ?? "unknown"}>>` : returned;
   };
   const typeOfFunction = (node: ts.Node, isThrough: boolean): string => {
-    const generics =
-      (node as ts.FunctionDeclaration).typeParameters?.map((t) => known(t) ?? t.name.text) ?? [];
+    const generics = (node as ts.FunctionDeclaration).typeParameters?.map(known) ?? [];
+    if (!generics.every((text) => text)) return "((...args: any) => unknown)";
     const open = generics.length > 0 ? `<${generics.join(", ")}>` : "";
     return `(${open}(...args: any) => ${returnedBy(node, isThrough) ?? "unknown"})`;
   };
@@ -1840,35 +1841,39 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     fn: ts.FunctionDeclaration,
     call: ts.CallExpression,
     isThrough: boolean,
-  ): string | undefined => {
-    const names = fn.typeParameters?.map(({ name }) => name.text);
-    const constraints = fn.typeParameters?.map(({ constraint }) => constraint && known(constraint));
+  ): Text => {
+    const generics = [...(fn.typeParameters ?? [])];
+    const names = generics.map(({ name }) => name.text);
+    const constraints = generics.map(({ constraint }) => constraint && known(constraint));
     const type = returnedBy(fn, isThrough);
-    if (!names || !constraints || !type) return type;
-    if (fn.typeParameters!.some((t, i) => t.constraint && !constraints[i])) return undefined;
+    if (names.length === 0 || !type) return type;
+    const isOwn = (node: ts.Node): boolean =>
+      node.kind === kinds.TypeParameter &&
+      names.includes((node as ts.TypeParameterDeclaration).name.text);
+    const isShadowed = type.includes("(<") || (fn.type && nodesIn(fn.type).some(isOwn));
+    if (isShadowed || generics.some((t, i) => t.constraint && !constraints[i])) return undefined;
     const { typeArguments: given, arguments: args } = call;
     const inferred = new Set<string>();
-    const named = (name: string): RegExp =>
-      new RegExp(
-        `(?<![\\w$"]|(?<!\\.\\.)\\.)${name.replaceAll("$", "\\$")}(?![\\w$"(]|\\??:)`,
-        "g",
-      );
-    const pattern = (text: string): string =>
-      /[\w$)\]]\[[^\]]|\[[\w$]+ in /.test(text)
-        ? "unknown"
-        : names.reduce((found, name) => {
-            if (named(name).test(found)) inferred.add(name);
-            return found.replace(named(name), () => `(infer ${name})`);
-          }, text);
+    const infer = (name: string): string => {
+      inferred.add(name);
+      return `(infer ${name})`;
+    };
+    const named = (name: string): RegExp => {
+      const text = name.replaceAll("$", "\\$");
+      const key = `(?<=[{;,([\\n]\\s*(readonly\\s+)?${text})\\??:`;
+      return new RegExp(`(?<![\\w$"]|(?<!\\.\\.)\\.)${text}(?![\\w$"(]|${key})`, "g");
+    };
+    const pattern = ({ type, dotDotDotToken }: ts.ParameterDeclaration): string => {
+      const isOpaque = ({ kind }: ts.Node): boolean =>
+        /^(TypeParameter|IndexedAccess|Conditional)/.test(kinds[kind]);
+      const text = (type && !nodesIn(type).some(isOpaque) && known(type)) || "unknown";
+      const open = names.reduce((t, name) => t.replace(named(name), () => infer(name)), text);
+      return `${dotDotDotToken ? "..." : ""}${open}`;
+    };
     const parameters = fn.parameters
       .filter(({ name }) => name.getText() !== "this")
       .slice(0, args.length);
-    const patterns = given
-      ? names.slice(0, given.length).map(pattern)
-      : parameters.map(
-          (p) =>
-            `${p.dotDotDotToken ? "..." : ""}${pattern((p.type && known(p.type)) ?? "unknown")}`,
-        );
+    const patterns = given ? names.slice(0, given.length).map(infer) : parameters.map(pattern);
     const isRest = parameters.at(-1)?.dotDotDotToken;
     const passed = given ?? (isRest ? args : args.slice(0, parameters.length));
     const types = passed.map((arg, i) => {
@@ -1878,14 +1883,13 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       if (literal !== undefined) return JSON.stringify(literal);
       return widen(typeOf(arg as ts.Expression, isThrough)) ?? "unknown";
     });
-    const checked = names.reduceRight((text, name, i) => {
-      const isChecked = constraints[i] && inferred.has(name);
-      return isChecked ? `([${name}] extends [${constraints[i]}] ? ${text} : unknown)` : text;
+    const returned = names.reduceRight((text, name, i) => {
+      const { constraint, defaultType } = generics[i];
+      const d = defaultType ?? (generics[i] as { default?: ts.TypeNode }).default;
+      const byDefault = (d && known(d)) ?? (constraint ? "any" : "unknown");
+      if (!inferred.has(name)) return text.replace(named(name), () => `(${byDefault})`);
+      return constraint ? `([${name}] extends [${constraints[i]}] ? ${text} : unknown)` : text;
     }, type);
-    const returned = names.reduce((text, name, i) => {
-      const { constraint } = fn.typeParameters![i];
-      return inferred.has(name) ? text : text.replace(named(name), constraint ? "any" : "unknown");
-    }, checked);
     return `([${types.join(", ")}] extends [${patterns.join(", ")}] ? ${returned} : unknown)`;
   };
   const typeOfObject = (node: ts.ObjectLiteralExpression, isThrough: boolean): Text => {
