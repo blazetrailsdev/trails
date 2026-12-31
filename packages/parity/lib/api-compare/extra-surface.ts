@@ -2675,17 +2675,22 @@ function buildPackageReport(
 
   // TS file -> names the file declares WITH a body. A bare `interface` signature
   // declares the name but ports nothing, so it is deliberately absent here —
-  // see `inlinedModuleMembers`.
+  // see `inlinedModuleMembers`. So is a member a class mixes in, whose body is
+  // in the module's file.
   const bodiedByTsFile = new Map<string, Set<string>>();
-  const addBodied = (file: string | undefined, ms: MethodInfo[]): void => {
+  const addBodied = (file: string | undefined, ms: MethodInfo[], mixesIn = false): void => {
     if (!file) return;
     const names = bodiedByTsFile.get(file) ?? new Set<string>();
-    for (const m of ms) if (m.bodyless !== true && m.ivar !== true) names.add(m.name);
+    for (const m of ms) {
+      if (m.bodyless === true || m.ivar === true) continue;
+      if (mixesIn && m.declaredIn !== undefined && m.declaredIn !== file) continue;
+      names.add(m.name);
+    }
     bodiedByTsFile.set(file, names);
   };
   for (const c of Object.values(tsPkg.classes)) {
     if (c.reExportedFrom) continue;
-    addBodied(c.file, [...c.instanceMethods, ...c.classMethods]);
+    addBodied(c.file, [...c.instanceMethods, ...c.classMethods], true);
   }
   for (const m of Object.values(tsPkg.modules)) {
     if (m.reExportedFrom) continue;

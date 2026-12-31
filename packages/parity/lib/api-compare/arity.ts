@@ -340,13 +340,18 @@ function rangesOverlap(r: Arity, t: Arity): boolean {
  *  faithfully-spelled TS signature is pure noise, so these pairs are dropped from
  *  the check AND from the `compared` denominator (see compare.ts `checkArity`).
  *
+ *  `define_method(:x, Kernel.instance_method(:y))` has no block to read a
+ *  signature off, so it is the same placeholder (`signatureUnknown`).
+ *
  *  A RESOLVED alias is checked normally, and resolution is read from the
  *  `aliasResolved` flag rather than from a non-empty param list: an alias to a
  *  genuinely zero-arg method resolves to `params: []`, which is shape-identical
  *  to a target that was never found. Keying on emptiness would drop that real,
  *  checkable pair and mask a TS side that later grew a spurious extra parameter. */
-export function isForwardingRubyEntry(ruby: Pick<MethodInfo, "notes" | "aliasResolved">): boolean {
-  if (ruby.notes === "delegate") return true;
+export function isForwardingRubyEntry(
+  ruby: Pick<MethodInfo, "notes" | "aliasResolved" | "signatureUnknown">,
+): boolean {
+  if (ruby.notes === "delegate" || ruby.signatureUnknown === true) return true;
   return ruby.notes === "alias" && !ruby.aliasResolved;
 }
 

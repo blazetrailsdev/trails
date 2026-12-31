@@ -27,6 +27,7 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
   function rubyField(
     fixtures: Record<string, string>,
     field: string,
+    kind: "classes" | "modules" = "classes",
   ): Record<string, string[] | undefined> {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "calls-rb-"));
     try {
@@ -45,7 +46,7 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
         end
         ex.send(:finish_forwarded_class_eval_macros)
         out = {}
-        ex.classes.each do |fqn, info|
+        ex.${kind}.each do |fqn, info|
           (info[:instanceMethods] + info[:classMethods]).each do |m|
             out["#{fqn}##{m[:name]}"] = m[${JSON.stringify(field)}.to_sym]
           end
@@ -1078,6 +1079,69 @@ describe("Ruby extractor body call capture", { timeout: RUBY_SUBPROCESS_TIMEOUT_
       `,
     });
     expect(s["Foo#initialize"]).toEqual(["try", "ref:load", "rescue"]);
+  });
+
+  it("marks a class_eval def with parameters whose template does not parse", () => {
+    const fixtures = {
+      "shelf.rb": `
+        class Shelf
+          %i(push pop).each do |method|
+            class_eval(<<~RUBY, __FILE__, __LINE__ + 1)
+              def #{method}(*args)
+                @books.#{method}(*args)
+              end
+              ruby2_keywords :#{method} if respond_to?(:ruby2_keywords, true)
+            RUBY
+          end
+          %i(size count).each do |method|
+            class_eval(<<~RUBY, __FILE__, __LINE__ + 1)
+              def #{method}
+                @books.#{method}
+              end
+              public :#{method} if true
+            RUBY
+          end
+        end
+      `,
+    };
+    const unknown = rubyField(fixtures, "signatureUnknown");
+    const marked = Object.keys(unknown).filter((name) => unknown[name]);
+    expect(marked.sort()).toEqual(["Shelf#pop", "Shelf#push"]);
+  });
+
+  it("marks a define_method given a method object, whose signature it cannot read", () => {
+    const fixtures = {
+      "shelf.rb": `
+        class Shelf
+          define_method(:locate, Kernel.instance_method(:respond_to?))
+          define_method(:count) { 1 }
+        end
+      `,
+    };
+    const unknown = rubyField(fixtures, "signatureUnknown");
+    expect(unknown["Shelf#locate"]).toBe(true);
+    expect(unknown["Shelf#count"]).toBeNull();
+  });
+
+  it("records the ivars a module's initialize assigns, and no class's", () => {
+    const fixtures = {
+      "steps.rb": `
+        module Steps
+          def initialize
+            super
+            @step = 0
+            @done ||= false
+          end
+        end
+        class Task
+          include Steps
+          def initialize; @name = 1; end
+        end
+      `,
+    };
+    const assigned = rubyField(fixtures, "assignedIvars", "modules");
+    expect(assigned["Steps#initialize"]).toEqual(["done", "step"]);
+    expect(rubyField(fixtures, "assignedIvars")["Task#initialize"]).toBeNull();
   });
 
   // A `define_method(name) { … }` body IS the method body and is right there in
@@ -3329,6 +3393,22 @@ describe(
       end
     `);
       expect(m["ActiveSupport::TimeWithZone"].map((x) => x.name)).toEqual(["year", "mon", "wday"]);
+    });
+
+    it("records one method for a template that names its def again in a comment", () => {
+      const m = metaMethods(`
+      class Shelf
+        %w(push pop).each do |name|
+          class_eval <<-CODE, __FILE__, __LINE__ + 1
+            # def #{name} *books
+            def #{name}(book)
+              @books.#{name}(book)
+            end
+          CODE
+        end
+      end
+    `);
+      expect(m["Shelf"].map((x) => x.name)).toEqual(["push", "pop"]);
     });
 
     it("records the parameters of a class_eval heredoc def with an interpolated name", () => {

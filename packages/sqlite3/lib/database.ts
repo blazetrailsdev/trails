@@ -371,7 +371,6 @@ export class Database<E extends EngineDatabase = EngineDatabase> {
     });
   }
 
-  /** @missingRailsCall get_int_pragma — PERMANENT */
   busyTimeout(milliseconds: unknown): unknown {
     return this.setBusyTimeout(milliseconds);
   }

@@ -215,6 +215,12 @@ only then calls `super`, which lands in `API#initialize` because
 constructor(attributes = null) { … }
 ```
 
+The call gates hold a tagged constructor to the calls of each cited body and to
+the ivars it assigns: a dropped `@step = 0` is reported as `@step → _step`. Where
+only a module includes the cited one (`def self.included(base)` runs
+`base.include Steps`), the constructor in that module's file ports its includer
+and is compared as such.
+
 `@inlinedFrom` names the Ruby body a segment of a constructor came from:
 
 - **Where.** On a class constructor's JSDoc, on a `static async new` that

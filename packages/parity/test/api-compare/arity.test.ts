@@ -356,6 +356,11 @@ describe("isForwardingRubyEntry", () => {
     expect(isForwardingRubyEntry(entry)).toBe(false);
   });
 
+  it("skips a define_method whose signature belongs to a method object", () => {
+    expect(isForwardingRubyEntry({ notes: "define_method", signatureUnknown: true })).toBe(true);
+    expect(isForwardingRubyEntry({ notes: "define_method" })).toBe(false);
+  });
+
   it("checks a plain method and other extractor notes", () => {
     expect(isForwardingRubyEntry({})).toBe(false);
     expect(isForwardingRubyEntry({ notes: "scope" })).toBe(false);

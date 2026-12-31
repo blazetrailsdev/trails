@@ -48,13 +48,27 @@ trails reports.
 
 **Config.** `parity.config.ts` exports `defineParityConfig({ ... })`: `sources`
 names the gem's repository, ref and paths, `packages` the port, and `conventions`
-the names Ruby and TypeScript spell differently. `parity vendor:fetch` clones the
+the names Ruby and TypeScript spell differently. Give its `tokenRenames` the row
+`rb: "js"`: the file names a test expects are compared under that extension, and
+without the row they read as `fake_env.undefined`. `parity vendor:fetch` clones the
 gem into `vendor/` and writes `vendor/sources.lock.json`; commit the lockfile and
-ignore the clone, `parity/output/` and `parity/eslint/rails-*.json`. Seed the
+ignore the clone, `parity/output/` and `parity/eslint/rails-*.json`. Ignore the
+clone as `vendor/*` with `!vendor/sources.lock.json`: `vendor/*/` does not match a
+clone that a worktree links from another checkout, and `parity staged` then stops
+with `EISDIR`. Seed the
 registers under `parity/` once: each gate that lacks its mark names the file,
 `import-cycles` starts from `{ "edges": [] }`, and once `origin/main` holds a first
 commit, `tsc --build`, `parity api` and `parity class-paths --record` write the
 constant tables, and `constant-residue.json` if it has a row. After that they only shrink.
+
+**Assertion receipts.** `parity/assertion-receipts.ts` holds the Ruby assertions
+the port cannot make because JavaScript has no value to assert on. `parity test`
+reads it if it is there. It exports one record, named for the package in camelCase,
+from `<package>:<test file> › <describe> › <test>` to a list of
+`AssertionReceipt` (`@blazetrails/parity/types`):
+the `kind` and `value` of the Ruby assertion, the kind it counts `as` (`null` drops
+it), and the `reason`. `packages/connection-pool/parity/assertion-receipts.ts` is an
+example.
 
 **Hooks.** Copy the four files in [Git hooks](#git-hooks), and give lint-staged
 `"*": "parity control-bytes"`.
@@ -87,6 +101,10 @@ pin its `typescript` peer to 6 as `standalone.pnpmfile.cjs` does.
 - run: pnpm exec parity control-bytes
 - run: pnpm exec parity marks
 ```
+
+A job that only lints has no manifests, so the rules that read them report nothing.
+There, run `pnpm exec parity comparison --only=privates-manifest` after
+`parity vendor:fetch` and before eslint.
 
 `parity explain <gate> <package> <ts file> <name>` says where a finding is in Ruby
 and here, whether a mark or baseline row already holds it, and how to fix it. The

@@ -203,6 +203,10 @@ import {
   inheritedModules,
   moduleAncestors,
   sameFileInitializeModules,
+  includerOf,
+  claimsTaggedConstructor,
+  moduleOfTaggedConstructor,
+  unassignedIvars,
   inlinedHookBody,
   taggedBodies,
   uncomparedInlinedFinding,
@@ -3088,7 +3092,9 @@ export function staleCallTags(
  *  every file reaching it (a barrel, maybe under an alias), and only one pair
  *  compares it: a view whose `tsDeclFile` has its own record defers to it, a
  *  pair compared through a view covers that record, and each uncompared
- *  declaration is reported once. */
+ *  declaration is reported once. `include` seats one declaration on every host
+ *  in the module's own file too, so a tag whose declaration site
+ *  (`declSiteByTagKey`) was compared under another owner is covered. */
 export function uncomparedCallTags(
   tagsByFileName: Map<string, Map<string, Map<string, Map<string, string>>>>,
   used: Map<string, Set<string>>,
@@ -3096,8 +3102,10 @@ export function uncomparedCallTags(
     string,
     ReadonlyMap<string, ReadonlyMap<string, string>>
   > = new Map(),
+  declSiteByTagKey: ReadonlyMap<string, string> = new Map(),
 ): StaleCallTag[] {
   const compared = new Set<string>();
+  const comparedSites = new Set<string>();
   const candidates = new Map<string, StaleCallTag[]>();
   for (const [tsFile, byName] of tagsByFileName) {
     for (const [bodyName, byClass] of byName) {
@@ -3112,6 +3120,8 @@ export function uncomparedCallTags(
         const view = tsDeclFile === undefined ? undefined : callTagKey(tsDeclFile, "", bodyName);
         if (hit !== undefined) {
           compared.add(view ?? callTagKey(tsFile, tsClass, bodyName));
+          const site = declSiteByTagKey.get(callTagKey(tsFile, tsClass, bodyName));
+          if (site !== undefined) comparedSites.add(site);
           continue;
         }
         if (tsDeclFile !== undefined && tagsByFileName.get(tsDeclFile)?.has(bodyName)) continue;
@@ -3131,9 +3141,16 @@ export function uncomparedCallTags(
       }
     }
   }
+  const siteCompared = (t: StaleCallTag): boolean => {
+    const site = declSiteByTagKey.get(callTagKey(t.tsFile, t.tsClass, bodyNameOf(t)));
+    return site !== undefined && comparedSites.has(site);
+  };
   const out = [...candidates]
     .filter(
-      ([key, [t]]) => !compared.has(key) && !compared.has(callTagKey(t.tsFile, "", bodyNameOf(t))),
+      ([key, [t]]) =>
+        !compared.has(key) &&
+        !compared.has(callTagKey(t.tsFile, "", bodyNameOf(t))) &&
+        !siteCompared(t),
     )
     .flatMap(([, tags]) => tags);
   return out.sort((a, b) =>
@@ -3884,6 +3901,24 @@ export function includeCreditPairsAnOverride(
   rubyName: string,
 ): boolean {
   return mixinFile !== undefined && mirrorRubyNames?.has(rubyName) === true;
+}
+
+/**
+ * Whether an include-credited pair lands on the member the includer got from
+ * the mixin's own mirror. That body is compared in the mixin's bucket, against
+ * the module's own owner; here it would be read as a member of the includer.
+ */
+export function includeCreditPairsACopy(
+  mixinFile: string | undefined,
+  tsDeclFile: string | undefined,
+  pkg: string,
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): boolean {
+  return (
+    mixinFile !== undefined &&
+    tsDeclFile !== undefined &&
+    tsDeclFile === rubyFileToTs(mixinFile, pkg, true, conventions)
+  );
 }
 
 /**
@@ -5188,6 +5223,7 @@ function compareUnder(
       Map<string, Map<string, Map<string, string>>>
     >();
     const tsInlinedFromByFileOwner = new Map<string, Map<string, InlinedFrom[]>>();
+    const tsAssignedIvarsByFileOwner = new Map<string, Map<string, string[]>>();
     const tsInlinedMethodTagsByFile = new Map<string, Map<string, InlinedFrom[]>>();
     const inlinedTagsCompared = new Set<string>();
     // (file → name → every class declaring it), `resolveTsOwner`'s population.
@@ -5195,6 +5231,8 @@ function compareUnder(
     // (file → name → owner → the file the member is DECLARED in), recorded only
     // where it differs from the entity's own file — see `declFileFor`.
     const tsDeclFileByFileNameOwner = new Map<string, Map<string, Map<string, string>>>();
+    const tsDeclSiteByTagKey = new Map<string, string>();
+    const tsMixedInFromByFileNameOwner = new Map<string, Map<string, Map<string, string>>>();
     // The same population split by the SEAT each owner declares the name on
     // (file → name → owners), so `resolveTsOwner` can pair a Ruby
     // `X::ClassMethods` owner with the static declaration and the bare `X`
@@ -5296,13 +5334,16 @@ function compareUnder(
       const owners = tsOwnersByFileName.get(file) ?? new Map<string, Set<string>>();
       owners.set(m.name, (owners.get(m.name) ?? new Set<string>()).add(owner));
       tsOwnersByFileName.set(file, owners);
-      if (m.file !== undefined && m.file !== file) {
-        const byName =
-          tsDeclFileByFileNameOwner.get(file) ?? new Map<string, Map<string, string>>();
+      for (const [index, declFile] of [
+        [tsDeclFileByFileNameOwner, m.file],
+        [tsMixedInFromByFileNameOwner, m.declaredIn],
+      ] as const) {
+        if (declFile === undefined || declFile === file) continue;
+        const byName = index.get(file) ?? new Map<string, Map<string, string>>();
         const byOwner = byName.get(m.name) ?? new Map<string, string>();
-        byOwner.set(owner, m.file);
+        byOwner.set(owner, declFile);
         byName.set(m.name, byOwner);
-        tsDeclFileByFileNameOwner.set(file, byName);
+        index.set(file, byName);
       }
       if (m.aliasOf !== undefined) {
         const aliasNames = tsAliasNamesByFileName.get(file) ?? new Set<string>();
@@ -5353,6 +5394,10 @@ function compareUnder(
       ]);
       tsBlockSigsByFileOwnerName.set(file, byOwner);
       const bodyName = tsBodyName(m.name, m.writer === true);
+      if (m.line !== undefined && m.line > 0) {
+        const declFile = m.declaredIn ?? m.file ?? file;
+        tsDeclSiteByTagKey.set(callTagKey(file, owner, bodyName), `${declFile}:${m.line}`);
+      }
       if (m.missingRailsCalls !== undefined) {
         recordTaggedCalls(
           tsMissingCallTagsByFileName,
@@ -5402,6 +5447,9 @@ function compareUnder(
         const byOwner = tsInlinedFromByFileOwner.get(file) ?? new Map<string, InlinedFrom[]>();
         byOwner.set(owner, m.inlinedFrom);
         tsInlinedFromByFileOwner.set(file, byOwner);
+        const assigned = tsAssignedIvarsByFileOwner.get(file) ?? new Map<string, string[]>();
+        assigned.set(owner, m.assignedIvars ?? []);
+        tsAssignedIvarsByFileOwner.set(file, assigned);
       } else if (m.inlinedFrom !== undefined && declaredHere) {
         const byKey = tsInlinedMethodTagsByFile.get(file) ?? new Map<string, InlinedFrom[]>();
         byKey.set(`${owner}#${m.name}`, m.inlinedFrom);
@@ -5442,14 +5490,17 @@ function compareUnder(
         byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.localSkeleton]);
         tsLocalSkeletonByFileName.set(file, byName);
       }
-      if (m.calls !== undefined) {
+      const calls =
+        m.calls ??
+        (m.inlinedFrom !== undefined && m.name === "constructor" && declaredHere ? [] : undefined);
+      if (calls !== undefined) {
         const byName = tsCallsByFileName.get(file) ?? new Map<string, string[][]>();
-        byName.set(bodyName, [...(byName.get(bodyName) ?? []), m.calls]);
+        byName.set(bodyName, [...(byName.get(bodyName) ?? []), calls]);
         tsCallsByFileName.set(file, byName);
         const byOwner =
           tsCallsByFileNameOwner.get(file) ?? new Map<string, Map<string, string[][]>>();
         const sets = byOwner.get(bodyName) ?? new Map<string, string[][]>();
-        sets.set(owner, [...(sets.get(owner) ?? []), m.calls]);
+        sets.set(owner, [...(sets.get(owner) ?? []), calls]);
         byOwner.set(bodyName, sets);
         tsCallsByFileNameOwner.set(file, byOwner);
       }
@@ -6072,6 +6123,11 @@ function compareUnder(
         tsOwners: ReadonlySet<string> | undefined;
       } => {
         const declared = tsOwnersByFileName.get(tsFile)?.get(tsName);
+        const seated =
+          tsName === "constructor" && rubyName === "initialize"
+            ? includerConstructors.get(rubyModule)
+            : undefined;
+        if (seated !== undefined) return { tsClass: seated, ambiguous: false, tsOwners: declared };
         const bodied = ownersWithBodies(
           declared,
           tsBodylessOwnersByFileName.get(tsFile)?.get(tsName),
@@ -6151,6 +6207,39 @@ function compareUnder(
       };
 
       const guardedOnly = new Map<string, { owner: string; tags: InlinedFrom[] }>();
+      const includerConstructors = new Map<string, string>();
+      const ancestryOf = (klass: ClassInfo, fqn: string) => {
+        const resolve = (incName: string, contextFqn: string) =>
+          resolveModuleName(incName, contextFqn, moduleFqnByShort);
+        const classFqnByShort = new Map<string, string[]>();
+        for (const name of Object.keys(rubyPkg.classes)) {
+          const short = name.split("::").pop()!;
+          classFqnByShort.set(short, [...(classFqnByShort.get(short) ?? []), name]);
+        }
+        const inherited = inheritedModules(
+          klass,
+          fqn,
+          rubyPkg.classes,
+          rubyPkg.modules,
+          resolve,
+          (name, ctx) => resolveModuleName(name, ctx, classFqnByShort),
+        );
+        return {
+          inherited,
+          ancestors: moduleAncestors(klass, fqn, rubyPkg.modules, resolve, inherited),
+        };
+      };
+      const taggedOwnerOf = (fqn: string, tsFile: string): string | undefined => {
+        const owner = resolveOwner("initialize", "constructor", tsFile, fqn, "instance").tsClass;
+        const tags = owner && tsInlinedFromByFileOwner.get(tsFile)?.get(owner);
+        if (!owner || !tags || !Object.hasOwn(rubyPkg.classes, fqn)) return owner;
+        const klass = rubyPkg.classes[fqn];
+        const claims = claimsTaggedConstructor(fqn, owner, tags, () => {
+          const { ancestors, inherited } = ancestryOf(klass, fqn);
+          return new Set([...ancestors.prepended, ...ancestors.included, ...inherited]);
+        });
+        return claims ? owner : undefined;
+      };
       const inlinedSegmentsFor = (
         rubyName: string,
         tsName: string,
@@ -6192,39 +6281,20 @@ function compareUnder(
             `${pkg}/${tsFile} ${guardedTags.owner}#constructor`,
           ).map((m) => m.body);
         }
-        const klass = rubyPkg.classes[rubyModule] as unknown as ClassInfo | undefined;
+        const klass =
+          (rubyPkg.classes[rubyModule] as unknown as ClassInfo | undefined) ??
+          (includerConstructors.has(rubyModule)
+            ? includerOf(rubyPkg.modules[rubyModule], rubyModule)
+            : undefined);
         if (!klass) return [];
         const initializeOf = (fqn: string) =>
           (rubyPkg.modules[fqn] as unknown as ClassInfo | undefined)?.instanceMethods.find(
             (m) => m.name === "initialize",
           );
-        const resolve = (incName: string, contextFqn: string) =>
-          resolveModuleName(incName, contextFqn, moduleFqnByShort);
-        const classFqnByShort = new Map<string, string[]>();
-        for (const fqn of Object.keys(rubyPkg.classes)) {
-          const short = fqn.split("::").pop()!;
-          classFqnByShort.set(short, [...(classFqnByShort.get(short) ?? []), fqn]);
-        }
-        const ancestors = moduleAncestors(
-          klass,
-          rubyModule,
-          rubyPkg.modules,
-          resolve,
-          inheritedModules(
-            klass,
-            rubyModule,
-            rubyPkg.classes,
-            rubyPkg.modules,
-            resolve,
-            (name, ctx) => resolveModuleName(name, ctx, classFqnByShort),
-          ),
-        );
+        const { ancestors } = ancestryOf(klass, rubyModule);
         const sameFile = sameFileInitializeModules(klass, ancestors, rubyPkg.modules);
         const byOwner = tsInlinedFromByFileOwner.get(tsFile);
-        const resolved =
-          byOwner === undefined
-            ? undefined
-            : resolveOwner(rubyName, tsName, tsFile, rubyModule, level).tsClass;
+        const resolved = byOwner === undefined ? undefined : taggedOwnerOf(rubyModule, tsFile);
         const tsClass =
           resolved !== undefined && portsSiblingClass(resolved, rubyModule, rubyPkg.classes)
             ? undefined
@@ -6402,6 +6472,15 @@ function compareUnder(
           rubyOwned?.calls ?? rubyCalls,
           conventions,
         );
+        if (tsName === "constructor" && tsClass !== undefined) {
+          missing.push(
+            ...unassignedIvars(
+              segments,
+              tsAssignedIvarsByFileOwner.get(tsFile)?.get(tsClass),
+              conventions,
+            ),
+          );
+        }
         missing.push(
           ...missingSelfPredicates(
             rubyName,
@@ -6679,7 +6758,8 @@ function compareUnder(
             ruby,
             ts,
             rubyName,
-            (ts.newOf !== undefined ? inheritedConstructorSigs(ts.newOf, tsFile) : undefined) ??
+            (ts.installedParams !== undefined ? [ts.installedParams] : undefined) ??
+              (ts.newOf !== undefined ? inheritedConstructorSigs(ts.newOf, tsFile) : undefined) ??
               resolveCalleeSigs(
                 portedWithArgsSigs(tsFile, ts.name),
                 deps.flatMap((names) => names.params.get(ts.name) ?? []),
@@ -6978,6 +7058,22 @@ function compareUnder(
         ),
       ]);
 
+      for (const [owner, tags] of tsInlinedFromByFileOwner.get(expectedTs) ?? []) {
+        if (tags.every((tag) => tag.guarded === true)) continue;
+        const claimed = items.some(
+          ({ fqn }) =>
+            Object.hasOwn(rubyPkg.classes, fqn) && taggedOwnerOf(fqn, expectedTs) === owner,
+        );
+        const fqn = moduleOfTaggedConstructor(
+          owner,
+          tags,
+          items,
+          rubyPkg.modules,
+          (incName, contextFqn) => resolveModuleName(incName, contextFqn, moduleFqnByShort),
+        );
+        if (!claimed && fqn !== undefined) includerConstructors.set(fqn, owner);
+      }
+
       const neutralClaims = new Set<string>();
       const copyHookClaims = new Set<string>();
       for (const [
@@ -7267,6 +7363,17 @@ function compareUnder(
                   rubyNamesByMirrorTs.get(credit.compared.tsFile),
                   rubyName,
                 ) ||
+                  includeCreditPairsACopy(
+                    mixinFile,
+                    declFileFor(
+                      tsMixedInFromByFileNameOwner,
+                      credit.compared.tsFile,
+                      credit.compared.tsName,
+                      undefined,
+                    ),
+                    pkg,
+                    conventions,
+                  ) ||
                   writerPairedWithReader(
                     rubyName,
                     credit.compared.tsName,
@@ -7376,8 +7483,7 @@ function compareUnder(
             tsInlinedFromByFileOwner.get(expectedTs),
             inlinedTagsCompared,
             expectedTs,
-            (rubyModule) =>
-              resolveOwner("initialize", "constructor", expectedTs, rubyModule, "instance").tsClass,
+            (rubyModule) => taggedOwnerOf(rubyModule, expectedTs),
           )
         ) {
           continue;
@@ -7395,6 +7501,11 @@ function compareUnder(
         )?.fqn;
         if (fqn === undefined) continue;
         guardedOnly.set(`${expectedTs} ${fqn}`, { owner, tags });
+        checkCalls("initialize", "constructor", expectedTs, fqn, "instance");
+        checkCallArgs("initialize", "constructor", expectedTs, fqn, "instance");
+      }
+      for (const [fqn, owner] of includerConstructors) {
+        if (inlinedTagsCompared.has(`${expectedTs} ${owner}`)) continue;
         checkCalls("initialize", "constructor", expectedTs, fqn, "instance");
         checkCallArgs("initialize", "constructor", expectedTs, fqn, "instance");
       }
@@ -7687,6 +7798,7 @@ function compareUnder(
           tsMissingCallTagsByFileName,
           callTagsUsed,
           tsDeclFileByFileNameOwner,
+          tsDeclSiteByTagKey,
         ),
         suppressed: suppressedCalls,
         skeletons: callSkeletons,
@@ -7695,11 +7807,13 @@ function compareUnder(
           tsInventedArmTagsByFileName,
           armTagsUsed,
           tsDeclFileByFileNameOwner,
+          tsDeclSiteByTagKey,
         ),
         uncomparedRaiseTags: uncomparedCallTags(
           tsMissingRaiseTagsByFileName,
           raiseTagsUsed,
           tsDeclFileByFileNameOwner,
+          tsDeclSiteByTagKey,
         ),
       },
       callArgs: {
@@ -7716,6 +7830,7 @@ function compareUnder(
           tsMissingArgTagsByFileName,
           argTagsUsed,
           tsDeclFileByFileNameOwner,
+          tsDeclSiteByTagKey,
         ),
         suppressed: suppressedArgCalls,
         staleNameTags: staleCallTags(

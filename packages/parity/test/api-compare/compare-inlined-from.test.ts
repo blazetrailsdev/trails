@@ -345,6 +345,200 @@ describe("compare.ts --calls over a constructor carrying @inlinedFrom", () => {
   });
 });
 
+describe("compare.ts --calls over a module's includer that no Rails class is", () => {
+  const argv = process.argv;
+  const STEPS_FILE = "activemodel/lib/active_model/steps.rb";
+  const steps = tag({ module: "Steps", file: STEPS_FILE, firstLine: 2, lastLine: 5 });
+
+  beforeEach(() => {
+    output.dir = fs.mkdtempSync(path.join(os.tmpdir(), "compare-includer-"));
+    process.argv = ["node", "compare-under-test", "--calls", "--package", PKG];
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    process.argv = argv;
+    vi.restoreAllMocks();
+    fs.rmSync(output.dir, { recursive: true, force: true });
+  });
+
+  const span = (firstLine: number, endLine: number): Partial<MethodInfo> => ({
+    vendorFile: `${RAILS}/${STEPS_FILE}`,
+    line: firstLine,
+    endLine,
+  });
+  const BESIDE = {
+    Late: entity("Late", "steps.rb", [
+      method("initialize", ["announce_step", "super"], span(8, 10)),
+    ]),
+    "Steps::ClassMethods": entity("Steps::ClassMethods", "steps.rb", [
+      method("new", ["announce_step", "super"], span(12, 14)),
+    ]),
+  };
+
+  function stepped({
+    calls = ["resetStep", "super"],
+    assignedIvars = ["_step"],
+    hookIncludes = ["Steps"],
+    ownInitialize = false,
+    nestedError = false,
+    beside = [],
+  }: {
+    calls?: string[] | null;
+    assignedIvars?: string[];
+    hookIncludes?: string[];
+    ownInitialize?: boolean;
+    nestedError?: boolean;
+    beside?: InlinedFrom[];
+  } = {}) {
+    const write = (name: string, packages: unknown) =>
+      fs.writeFileSync(path.join(output.dir, name), JSON.stringify({ packages }));
+    const own = method("initialize", ["announce_step", "super"], {
+      vendorFile: `${RAILS}/activemodel/lib/active_model/stepped_task.rb`,
+      line: 3,
+      endLine: 5,
+    });
+    write("rails-api.json", {
+      [PKG]: {
+        classes: nestedError
+          ? {
+              "SteppedTask::Error": {
+                ...entity("SteppedTask::Error", "stepped_task.rb", []),
+                superclass: "StandardError",
+              },
+            }
+          : {},
+        modules: {
+          Steps: entity("Steps", "steps.rb", [
+            method("initialize", ["reset_step", "super"], {
+              vendorFile: `${RAILS}/${STEPS_FILE}`,
+              line: 2,
+              endLine: 5,
+              assignedIvars: ["step"],
+            }),
+            method("reset_step", [], { params: PARAMS }),
+          ]),
+          ...(beside.length > 0 ? BESIDE : {}),
+          SteppedTask: {
+            ...entity("SteppedTask", "stepped_task.rb", [
+              ...(ownInitialize ? [own] : []),
+              method("announce_step", [], { params: PARAMS }),
+            ]),
+            includedHookMixins: [{ kind: "include", names: hookIncludes }],
+          },
+        },
+      },
+    });
+    const at = (file: string, methods: MethodInfo[]) =>
+      methods.map((m, index) => ({ ...m, file, line: 3 + index * 5 }));
+    write("ts-api.json", {
+      [PKG]: {
+        classes: {
+          "stepped-task.ts:Base": entity(
+            "Base",
+            "stepped-task.ts",
+            at("stepped-task.ts", [
+              method("constructor", calls ?? [], {
+                inlinedFrom: [...beside, steps],
+                assignedIvars,
+                ...(calls === null ? { calls: undefined, callArgs: undefined } : {}),
+              }),
+            ]),
+          ),
+        },
+        modules: {
+          "stepped-task.ts:SteppedTask": entity(
+            "SteppedTask",
+            "stepped-task.ts",
+            at("stepped-task.ts", [method("announceStep", [], { params: PARAMS })]),
+          ),
+          "steps.ts:Steps": entity(
+            "Steps",
+            "steps.ts",
+            at("steps.ts", [method("resetStep", [], { params: PARAMS })]),
+          ),
+        },
+      },
+    });
+    main();
+    const read = (name: string) =>
+      JSON.parse(fs.readFileSync(path.join(output.dir, name), "utf-8"));
+    const file = (rubyFile: string) =>
+      read("api-comparison.json").results[0].files.find(
+        (row: { rubyFile: string }) => row.rubyFile === rubyFile,
+      );
+    return {
+      missing: read("call-mismatches.json").mismatches.flatMap(
+        (row: { missing: string[] }) => row.missing,
+      ),
+      pairs: read("inlined-from-pairs.json"),
+      steps: file("steps.rb"),
+    };
+  }
+
+  it("credits the module's initialize and pairs the constructor with the including module", () => {
+    const { missing, pairs, steps: row } = stepped();
+    expect(missing).toEqual([]);
+    expect(row).toMatchObject({ matched: 2, missing: 0, moves: [] });
+    expect(JSON.stringify(pairs)).toContain(
+      '"tsFile":"stepped-task.ts","owner":"Base","rubyModule":"SteppedTask"',
+    );
+  });
+
+  it("reports a field the module's initialize assigns and the constructor does not", () => {
+    expect(stepped({ assignedIvars: [] }).missing).toEqual(["@step → _step"]);
+  });
+
+  it("compares a constructor that was left empty", () => {
+    expect(stepped({ calls: null, assignedIvars: [] }).missing).toEqual([
+      "reset_step → resetStep|_resetStep",
+      "@step → _step",
+    ]);
+  });
+
+  it("reports a call the module's initialize makes and the constructor does not", () => {
+    expect(stepped({ calls: ["super"] }).missing).toEqual(["reset_step → resetStep|_resetStep"]);
+  });
+
+  it("compares the including module's own initialize in the same chain", () => {
+    expect(stepped({ ownInitialize: true }).missing).toEqual([
+      "announce_step → announceStep|_announceStep",
+    ]);
+  });
+
+  it.each([
+    ["a guarded tag", { module: "Late", firstLine: 8, lastLine: 10, guarded: true as const }],
+    ["a new tag", { module: "Steps::ClassMethods", hook: "new", firstLine: 12, lastLine: 14 }],
+  ])("pairs the constructor past %s beside the initialize tag", (_kind, extra) => {
+    const { pairs, missing } = stepped({
+      beside: [tag({ file: STEPS_FILE, ...extra })],
+      assignedIvars: [],
+    });
+    expect(pairs.pairs ?? pairs).toEqual([
+      expect.objectContaining({ owner: "Base", rubyModule: "SteppedTask" }),
+    ]);
+    expect(missing).toEqual(["announce_step → announceStep|_announceStep", "@step → _step"]);
+  });
+
+  it("pairs the constructor with the module and not with a class nested in it", () => {
+    const { pairs, steps: row, missing } = stepped({ nestedError: true, assignedIvars: [] });
+    expect(row).toMatchObject({ matched: 2, missing: 0 });
+    expect(pairs.pairs ?? pairs).toEqual([
+      expect.objectContaining({ owner: "Base", rubyModule: "SteppedTask" }),
+    ]);
+    expect(missing).toEqual(["@step → _step"]);
+    expect(() => stepped({ nestedError: true, hookIncludes: ["Ladders"] })).toThrow(
+      /^@inlinedFrom was never compared/,
+    );
+  });
+
+  it("throws on a tag whose module the including module does not include", () => {
+    expect(() => stepped({ hookIncludes: ["Ladders"] })).toThrow(
+      /^@inlinedFrom was never compared, no Rails `initialize` paired: activemodel\/stepped-task.ts Base#constructor/,
+    );
+  });
+});
+
 describe("inlinedFromTags on a constructor", () => {
   const ctorOf = (body: string, head = "") => {
     const file = ts.createSourceFile(

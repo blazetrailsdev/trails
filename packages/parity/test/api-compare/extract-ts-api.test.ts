@@ -129,17 +129,19 @@ function extractWithBase(source: string, baseFile: string): ClassInfo {
 }
 
 describe("extractClass — an ivar", () => {
-  it("marks a private `_name` data field, and no method, callable or public field", () => {
+  it("marks a private or internal `_name` data field, and no method, callable or public field", () => {
     const cls = extractFromSource(`class Foo {
       private _version: string | null = null;
       private _hook: () => void = () => {};
       private _create(): void {}
       _open = 1;
+      /** @internal */
+      _shut = 1;
       private plain = 1;
       private static _shared = 1;
     }`);
     const marked = [...cls.instanceMethods, ...cls.classMethods].filter((m) => m.ivar);
-    expect(marked.map((m) => m.name)).toEqual(["_version"]);
+    expect(marked.map((m) => m.name)).toEqual(["_version", "_shut"]);
   });
 });
 
@@ -3748,10 +3750,24 @@ describe("extractClass — internal tagging", () => {
  * needs program-wide TypeChecker state across multiple files.
  */
 function extractFromFiles(srcDir: string, files: Record<string, string>): PackageInfo {
-  // Synthesize an `@blazetrails/activesupport` stub so the include()
-  // detection's bare-specifier check succeeds in the virtual program.
+  // Stub the packages whose `include` / `extend` the detection reads, so its
+  // bare-specifier check succeeds in the virtual program.
   const ASC_PATH = "/_node_modules/@blazetrails/activesupport.ts";
+  const STUBS: Record<string, string> = {
+    "@blazetrails/activesupport": ASC_PATH,
+    "@blazetrails/ruby-compat": "/_node_modules/@blazetrails/ruby-compat/index.ts",
+    "@blazetrails/ruby-compat/include": "/_node_modules/@blazetrails/ruby-compat/include.ts",
+    signpost: "/node_modules/signpost/index.d.ts",
+  };
+  const MIXINS = `export function include(klass: any, mod: any): void {}
+export function extend(klass: any, mod: any): void {}`;
   const all: Record<string, string> = {
+    [STUBS["@blazetrails/ruby-compat"]]: MIXINS,
+    [STUBS["@blazetrails/ruby-compat/include"]]: MIXINS,
+    [STUBS.signpost]: `export declare class Signpost {
+  point(progname?: string, block?: () => string): boolean;
+  aim(target: string | undefined, block: () => string): boolean;
+}`,
     [ASC_PATH]: `export function include(klass: any, mod: any): void {}
 export function extend(klass: any, mod: any): void {}
 export function classAttribute(this: any, ...attrs: any[]): void {}`,
@@ -3774,8 +3790,9 @@ export function classAttribute(this: any, ...attrs: any[]): void {}`,
     readFile: (name) => all[name],
     resolveModuleNames: (moduleNames, containingFile) =>
       moduleNames.map((m) => {
-        if (m === "@blazetrails/activesupport") {
-          return { resolvedFileName: ASC_PATH, extension: ts.Extension.Ts };
+        if (Object.hasOwn(STUBS, m)) {
+          const extension = STUBS[m].endsWith(".d.ts") ? ts.Extension.Dts : ts.Extension.Ts;
+          return { resolvedFileName: STUBS[m], extension };
         }
         if (m.startsWith("./") || m.startsWith("../")) {
           const dir = path.posix.dirname(containingFile);
@@ -4331,6 +4348,113 @@ describe("extractFromProgram — include() detection", () => {
       `,
     });
     expect(info.classes["node-expression.ts:NodeExpression"].extends).toContain("Predications");
+  });
+});
+
+describe("extractFromProgram — where include() and extend() come from", () => {
+  const shelf = (imported: string, call = "include(Shelf, Enumerable); extend(Shelf, Lookup);") =>
+    classOf(
+      extractFromFiles("/p", {
+        "local.ts": `
+          export function include(klass: any, mod: any): void {}
+          export function extend(klass: any, mod: any): void {}
+        `,
+        "shelf.ts": `
+          ${imported}
+          export const Enumerable = { isAny(): boolean { return true; } };
+          export const Lookup = { locate(): void {} };
+          export class Shelf {}
+          ${call}
+        `,
+      }),
+      "Shelf",
+    );
+
+  it.each([
+    "@blazetrails/activesupport",
+    "@blazetrails/ruby-compat",
+    "@blazetrails/ruby-compat/include",
+  ])("records both when they are imported from %s", (specifier) => {
+    const klass = shelf(`import { extend, include } from "${specifier}";`);
+    expect(klass.instanceMethods.map((m) => m.name)).toEqual(["isAny"]);
+    expect(klass.extends).toEqual(["Enumerable", "Lookup"]);
+  });
+
+  it("follows an import alias", () => {
+    const klass = shelf(
+      `import { include as includeMixin } from "@blazetrails/ruby-compat/include";`,
+      "includeMixin(Shelf, Enumerable);",
+    );
+    expect(klass.instanceMethods.map((m) => m.name)).toEqual(["isAny"]);
+  });
+
+  it.each([
+    `import { extend, include } from "./local.js";`,
+    `declare const include: any, extend: any;`,
+  ])("leaves a function of that name from anywhere else unread: %s", (declared) => {
+    const klass = shelf(declared);
+    expect(klass.instanceMethods).toEqual([]);
+    expect(klass.extends).toEqual([]);
+  });
+});
+
+describe("extractFromProgram — a mixed-in member of an interface", () => {
+  it("carries the parameters of the method it is read from, of the widest overload", () => {
+    const info = extractFromFiles("/p", {
+      "drawer.ts": `
+        type Bound<M> = {
+          [K in keyof M]: M[K] extends (this: never, ...args: infer A) => infer R ? (...args: A) => R : never;
+        };
+        export const Labels = { label(this: object, text: string): void {} };
+        export class Slots {
+          slot(name: string): void;
+          slot(name: string, block: () => void): void;
+          slot(name: string, block?: () => void): void {}
+        }
+        export interface Drawer extends Bound<typeof Labels>, Slots {}
+      `,
+    });
+    const members = info.modules["drawer.ts:Drawer"].instanceMethods;
+    expect(members.map((m) => [m.name, m.params.map((p) => p.name)])).toEqual([
+      ["label", ["this", "text"]],
+      ["slot", ["name", "block"]],
+    ]);
+  });
+});
+
+describe("extractFromProgram — a call into an installed package", () => {
+  const sites = (body: string) =>
+    classOf(
+      extractFromFiles("/p", {
+        "hiker.ts": `
+          import { Signpost } from "signpost";
+          class Compass { point(progname?: string, block?: () => string): void {} }
+          export class Hiker {
+            constructor(private signpost: Signpost, private compass: Compass) {}
+            walk() { ${body} }
+          }
+        `,
+      }),
+      "Hiker",
+    ).instanceMethods.find((m) => m.name === "walk")!.callArgs!;
+
+  it("records the callee's parameters from its .d.ts on a site that pads with a nil", () => {
+    const [point, aim] = sites(
+      `this.signpost.point(undefined, () => "north"); this.signpost.aim(undefined, () => "north");`,
+    );
+    expect(point.installedParams?.map((p) => [p.name, p.kind])).toEqual([
+      ["progname", "optional"],
+      ["block", "optional"],
+    ]);
+    expect(aim.installedParams?.map((p) => p.kind)).toEqual(["required", "required"]);
+  });
+
+  it("records none without a nil, or for a callee of the port's own", () => {
+    expect(
+      sites(`this.signpost.point("a"); this.compass.point(undefined, () => "north");`).map(
+        (s) => s.installedParams,
+      ),
+    ).toEqual([undefined, undefined]);
   });
 });
 
@@ -9304,6 +9428,116 @@ describe("extractClass — @inlinedFrom on a constructor", () => {
       undefined,
       ["ActiveModel::API"],
     ]);
+  });
+});
+
+describe("extractClass — the fields a tagged constructor assigns", () => {
+  const TAG = "Steps#initialize ladder/v1.0.0/lib/steps.rb:2-5";
+  const assigned = (members: string) =>
+    extractFromSource(`class Foo { ${members} }`).instanceMethods.find(
+      (m) => m.name === "constructor",
+    )!.assignedIvars;
+
+  it("lists its assignments, the initialized fields and the parameter properties", () => {
+    expect(
+      assigned(`
+        _count = 0;
+        static _shared = 1;
+        declare _step: number;
+        /** @inlinedFrom ${TAG} */
+        constructor(readonly name: string, other: any) {
+          this._step = 0;
+          this._cache ??= {};
+          [this._first, other.second] = [1, 2];
+          if (name) this._named = true;
+        }
+      `),
+    ).toEqual(["_cache", "_count", "_first", "_named", "_step", "name"]);
+  });
+
+  it("follows a local holding the instance, an ivar setter and an ivar symbol", () => {
+    const info = extractFromFiles("/p", {
+      "ivars.ts": `
+        export const _routesIvar = Symbol("@_routes");
+        export declare const _ladderIvar: unique symbol;
+      `,
+      "base.ts": `
+        import { _ladderIvar, _routesIvar } from "./ivars.js";
+        declare const rbObjIvarSet: any;
+        export class Base {
+          /** @inlinedFrom ${TAG} */
+          constructor() {
+            const ivars = this as Record<string, unknown>;
+            ivars._step = 0;
+            (this as any)[_routesIvar] = null;
+            (this as any)[_ladderIvar] = null;
+            rbObjIvarSet(this, "@seat", null);
+            Reflect.set(this, "_attributes", {});
+          }
+        }
+      `,
+    });
+    const ctor = classOf(info, "Base").instanceMethods.find((m) => m.name === "constructor")!;
+    expect(ctor.assignedIvars).toEqual(["_attributes", "_routes", "_step", "ladder", "seat"]);
+  });
+
+  it("records nothing for a constructor without a tag", () => {
+    expect(assigned("constructor() { this._step = 0; }")).toBeUndefined();
+  });
+
+  it("reads the instance a static new builds", () => {
+    expect(
+      assigned(`
+        protected constructor() { super(); }
+        /** @inlinedFrom ${TAG} */
+        static async new() { const obj = new this(); obj._step = await 0; return obj; }
+      `),
+    ).toEqual(["_step"]);
+  });
+
+  it.each([
+    ["rbClassNewInstance(this, 1)", ["_step"]],
+    ["await super.new.call(this, 1)", ["_step"]],
+    ["rbClassNewInstance(Other, 1)", []],
+  ])("reads the object a static new builds with %s", (built, fields) => {
+    expect(
+      assigned(`
+        protected constructor() { super(); }
+        /** @inlinedFrom ${TAG} */
+        static async new() { const obj = ${built}; obj._step = 0; return obj; }
+      `),
+    ).toEqual(fields);
+  });
+
+  it("leaves out what a static new writes to another object", () => {
+    expect(
+      assigned(`
+        protected constructor() { super(); }
+        /** @inlinedFrom ${TAG} */
+        static async new(options: any) {
+          let obj;
+          obj = new Foo();
+          options._step = 0;
+          this._made = 1;
+          obj._seat = 1;
+          return obj;
+        }
+      `),
+    ).toEqual(["_seat"]);
+  });
+
+  it("leaves out what a nested class or function writes to its own this", () => {
+    expect(
+      assigned(`
+        /** @inlinedFrom ${TAG} */
+        constructor() {
+          class In { go() { this._step = 0; } }
+          function f(this: any) { this._other = 1; }
+          const o = { set() { this._third = 1; } };
+          [1].forEach(() => { this._seat = 1; });
+        }
+      `),
+    ).toEqual(["_seat"]);
   });
 });
 

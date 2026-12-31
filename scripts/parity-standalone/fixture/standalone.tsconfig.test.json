@@ -5,6 +5,6 @@
     "rootDir": ".",
     "types": ["@blazetrails/vitest-matchers"]
   },
-  "include": ["test"],
+  "include": ["test", "parity/assertion-receipts.ts"],
   "references": [{ "path": "./tsconfig.json" }]
 }
