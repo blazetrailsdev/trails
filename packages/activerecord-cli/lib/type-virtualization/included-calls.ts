@@ -302,8 +302,15 @@ function isHeldRequire(node: ts.Identifier | ts.StringLiteral): boolean {
   if (ts.SyntaxKind[parent.kind] === "ImportSpecifier") return false;
   if (!isModule) {
     if (!ts.isIdentifier(node) || isMemberName(node) || isBinding(node)) return false;
-    const { propertyName } = parent as Partial<ts.ExportSpecifier>;
+    const { propertyName, label, left } = parent as Partial<
+      ts.ExportSpecifier & ts.LabeledStatement & ts.QualifiedName
+    >;
     if (propertyName && propertyName !== node) return false;
+    if (label === node || (parent.kind === ts.SyntaxKind.QualifiedName && left === node))
+      return false;
+    const clause = parent.parent?.parent as ts.Node | undefined;
+    if (clause && ts.isExportDeclaration(clause) && clause.moduleSpecifier) return false;
+    if (!bindingOf(node) && importsOf(node.getSourceFile()).has("require")) return false;
   }
   if (isModule && parent.kind === ts.SyntaxKind.BindingElement)
     return !!(parent as ts.BindingElement).propertyName;
@@ -323,7 +330,13 @@ function isHeldRequire(node: ts.Identifier | ts.StringLiteral): boolean {
   if (isAccess(use.parent) && expression === use)
     return /^(bind|call|apply)$/.test(accessName(use.parent) ?? "");
   const { initializer, name } = use.parent as Partial<ts.VariableDeclaration>;
-  if (initializer === use && ts.SyntaxKind[name!.kind] === "ObjectBindingPattern") return false;
+  const isPicked =
+    ts.isBinaryExpression(use.parent) &&
+    use.parent.right === use &&
+    ts.isObjectLiteralExpression(use.parent.left);
+  const isTarget = /^For/.test(ts.SyntaxKind[use.parent.kind]);
+  const isPattern = isTarget || name?.kind === ts.SyntaxKind.ObjectBindingPattern;
+  if (isPicked || (initializer === use && isPattern)) return false;
   return !isWritten(use) && !/^Type(Of|Query)/.test(ts.SyntaxKind[use.parent.kind]);
 }
 

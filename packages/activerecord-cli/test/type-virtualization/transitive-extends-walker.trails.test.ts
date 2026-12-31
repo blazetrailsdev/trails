@@ -1304,6 +1304,27 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       ["an ambient const", "declare const require: any;\nconst r = require;\nmix(User, r(v).Acc);"],
       ["an ambient function", "declare function require(id: string): any;\nf(require);"],
       ["a module's require", 'include(Post, Acc);\nimport { require as r } from "x";', TIME, TWZ],
+      [
+        "an imported require",
+        'include(Post, Acc);\nimport { require } from "x";\nf(require);',
+        TIME,
+        TWZ,
+      ],
+      [
+        "a default require",
+        'include(Post, Acc);\nimport require from "x";\nf(require);',
+        TIME,
+        TWZ,
+      ],
+      ["a re-exported require", 'include(Post, Acc);\nexport { require } from "x";', TIME, TWZ],
+      ["an assigned resolve", "include(Post, Acc);\n({ resolve } = require);", TIME, TWZ],
+      [
+        "a label and a type",
+        "include(Post, Acc);\nrequire: for (;;) break require;\nlet t: require.X;",
+        TIME,
+        TWZ,
+      ],
+      ["a loop target", "include(Post, Acc);\nfor (require in o) f();", TIME, TWZ],
       ["a taken resolve", "include(Post, Acc);\nconst { resolve } = require;", TIME, TWZ],
       ["a held module.require", "const r = module.require;\nmix(User, r(v).Acc);"],
       ["a require taken from module", "const { require: r } = module;\nmix(User, r(v).Acc);"],
@@ -1590,7 +1611,10 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ],
         ["class L { n = 1; a() { return () => this.n; } }\nreturn new L().a()();", "number"],
         ["class L { b?: Page; a() { return this.b; } }\nreturn new L().a();", "Page | undefined"],
-        ["class L { a = 1; b(): typeof this.a { return this.a; } }\nreturn new L().b();", "number"],
+        [
+          "class L { a = 1; b(): typeof this.a { return this.a; } }\nreturn new L().b();",
+          "unknown",
+        ],
         ["class L { a = this; b() { return this; } }\nreturn new L().a;", "unknown"],
         ["class L { static a; static { this.a = this.b; } }\nreturn L.a;", "unknown"],
         ["class L { *a() {} async b() { return 1; } }\nreturn new L().b();", "Promise<number>"],
@@ -1603,7 +1627,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ["return new Outer().o();", "number"],
         [
           "class L extends Page { a = 1; }\nreturn h(new L());\nfunction h<T extends Page>(v: T): Set<T> {}",
-          "Set<Page & { a: number; }>",
+          "Set<{ a: number; } & Page>",
         ],
         ["class L extends a.K { a = 1; }\nreturn new L().a;", "any"],
         ["class L { a = 1; }\nconst l = new L();\nreturn [l, l.a];", "(number | { a: number; })[]"],
@@ -1662,6 +1686,39 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ],
         ["const self = this;\nclass L { rel = self; o = 1; }\nreturn new L().o;", "number"],
         ["const self = this;\nclass L { rel = self; }\nreturn new L().o;", "unknown"],
+        ["class L { a: any = 1; }\nreturn new L().a;", "any"],
+        ["class L { static a?: any; }\nreturn L.a;", "any"],
+        ["class L { constructor(public q: any) {} }\nreturn new L().q;", "any"],
+        ["class L { e(): any { return 1; } }\nreturn new L().e();", "any"],
+        ["class L { get e(): any { return 1; } }\nreturn new L().e;", "any"],
+        ["class L { set e(v: any) {} }\nreturn new L().e;", "any"],
+        ["class L { d(): Hidden { return {}; } }\nreturn new L().d();", "unknown"],
+        ["class L { get d(): Hidden[] { return []; } }\nreturn new L().d;", "unknown"],
+        [
+          "class L { get v() { return 1; } private set v(q) {} }\nreturn new L();",
+          "{ v: number; }",
+        ],
+        ["class L extends Box<Page> { a = 1; }\nreturn new L().v;", "Page"],
+        [
+          "class L extends Box<Page> { a = 1; b() { return this.v; } }\nreturn new L().b();",
+          "Page",
+        ],
+        ["class L extends Box<Page> {}\nreturn new L().v;", "Page"],
+        ["class L extends Box<Hidden> { a = 1; }\nreturn new L();", "any"],
+        ["class L extends Array<Page> { a = 1; }\nreturn new L()[0];", "Page"],
+        [
+          "class L extends Map<string, Page> { a = 1; }\nreturn new L().get('');",
+          "Page | undefined",
+        ],
+        ["class K<T> { v!: T; }\nclass L extends K<Page> { a = 1; }\nreturn new L().v;", "Page"],
+        [
+          "class L extends Sec { run() { return 2; } }\nreturn h(new L());\nfunction h<T extends Sec>(v: T): T {}",
+          "{ run: (...args: any) => number; } & Sec",
+        ],
+        ["class L extends Sec { run() { return 2; } }\nreturn new L().run();", "number"],
+        ["class L extends Sec { page() { return new Big(); } }\nreturn new L().page();", "Big"],
+        ["class L extends Sec { run() { return ''; } }\nreturn new L().run();", "string"],
+        ["class L extends Sec { run(): any { return ''; } }\nreturn new L().run();", "any"],
         ["class L<T = Page> { v!: T; }\nreturn new L();", "{ v: Page; }"],
         ["class L<T> { v!: T; }\nreturn new L<Page>().v;", "Page"],
         ["class L<T, U = T[]> { v!: U; }\nreturn new L<Page>().v;", "Page[]"],
@@ -1747,7 +1804,10 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
   static maybe(): string | 0 | null { return null; }
   static some(): { n?: number } { return {}; }
   static opts() { return { title: "", n: 1 }; }
-}\n`;
+}
+export class Big extends Page { big = 1; }
+export class Box<T> { v!: T; }
+export class Sec { private s = 1; run(): number { return this.s; } page(): Page { return new Page(); } }\n`;
       const app: Record<string, string> = concern(
         `interface Local {}\nclass Outer { o() { return 1; } }\n${scopes.join("\n")}`,
         `interface Hidden {}\nclass Spaced { a = 1; }\nnamespace Spaced { export const z = 1; }\n${acc}import { wrap } from "./wrap.js";`,
