@@ -419,6 +419,8 @@ describe("ar models:dump", () => {
       const forced = await dumpTo(tmp, "--force");
       expect(forced.stdout).toContain(`wrote ${book}`);
       expect(readFileSync(book, "utf8")).toContain("export class Book");
+
+      expect((await dumpTo(`${book}/`)).stderr).toContain("--out is not a directory");
     });
   });
 

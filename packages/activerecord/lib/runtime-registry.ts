@@ -7,31 +7,6 @@ type Interval = [start: number, finish: number];
 
 const MAX_INTERVALS = 1_000;
 
-/** @internal */
-function addInterval(intervals: Interval[], start: number, finish: number): number {
-  if (finish <= start) return 0.0;
-
-  let last = intervals.length;
-  while (last > 0 && intervals[last - 1][0] > finish) last -= 1;
-
-  const merged: Interval = [start, finish];
-  let added = finish - start;
-  let first = last;
-  while (first > 0 && intervals[first - 1][1] >= start) {
-    first -= 1;
-    const [otherStart, otherFinish] = intervals[first];
-    added -= Math.min(finish, otherFinish) - Math.max(start, otherStart);
-    merged[0] = Math.min(merged[0], otherStart);
-    merged[1] = Math.max(merged[1], otherFinish);
-  }
-  intervals.splice(first, last - first, merged);
-
-  if (intervals.length > MAX_INTERVALS) {
-    intervals.splice(0, 2, [intervals[0][0], intervals[1][1]]);
-  }
-  return Math.max(added, 0.0);
-}
-
 export class Stats {
   sqlRuntime!: number;
   asyncSqlRuntime!: number;
@@ -69,6 +44,30 @@ export class Stats {
     finish: number,
     lockWait: number,
   ): { runtime: number; lockWait: number } {
+    const addInterval = (intervals: Interval[], start: number, finish: number): number => {
+      if (finish <= start) return 0.0;
+
+      let last = intervals.length;
+      while (last > 0 && intervals[last - 1][0] > finish) last -= 1;
+
+      const merged: Interval = [start, finish];
+      let added = finish - start;
+      let first = last;
+      while (first > 0 && intervals[first - 1][1] >= start) {
+        first -= 1;
+        const [otherStart, otherFinish] = intervals[first];
+        added -= Math.min(finish, otherFinish) - Math.max(start, otherStart);
+        merged[0] = Math.min(merged[0], otherStart);
+        merged[1] = Math.max(merged[1], otherFinish);
+      }
+      intervals.splice(first, last - first, merged);
+
+      if (intervals.length > MAX_INTERVALS) {
+        intervals.splice(0, 2, [intervals[0][0], intervals[1][1]]);
+      }
+      return Math.max(added, 0.0);
+    };
+
     return {
       runtime: addInterval(this.#queried, start, finish),
       lockWait: addInterval(
