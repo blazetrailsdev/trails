@@ -681,6 +681,17 @@ describe("a block call inside a larger expression", () => {
     [`<% if (yes) { lab: { done() } /["]/.test('a'); times(1, ${L}) } %>z`, "0z"],
     [`<% { lab: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
     [`<% val(() => { lab: { %>a<% } /["]/.test('a'); ${T} }) %>z`, "axz"],
+    [`<%= \`\${${T}}\${{ a: { k: 1 } / 2, b: ${T} }.b}\` %>`, "xxTT"],
+    [`<% const h = \`\${{ a: { k: 1 } / 2, b: times(1, ${L}) }.b}\` %><%= h %>`, "0T"],
+    [`<%= \`\${${T}}\` / 2 + ${T} %>`, "xxNaNT"],
+    [`<% const h = \`\${${T}}\` / 2 + ${T} %><%= h %>`, "xxNaNT"],
+    [`<%= { b: ${T}, default: { k: 1 } / 2, c: ${T} }.c %>`, "xxT"],
+    [`<% const o = { b: 1, default: { k: 1 } / 2, c: ${T} } %><%= o.c %>`, "xT"],
+    [`<% if (yes) { done()\n lab: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
+    [`<% if (yes) { a: b: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
+    [`<% const h = no ? 1 : yes ?\n xs : { k: 1 } / 2; ${T} %><%= h %>`, "x1,2,3"],
+    [`<% switch (1) { default: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
+    [`<% if (yes) { %>a<% done()\n lab: { done() } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
     [`<%= \`a\${times(1, ${L})} b\` + li(${L}) %>`, "0undefinedaT bL"],
     [`<%= yes ? times(1, ${L}) : new class { times = times }().times(1, ${L}) %>`, "0T"],
     [`<%= yes ? times(1, ${L}) : [\`a\${1}\`, ${T}] %>`, "0T"],
@@ -795,6 +806,14 @@ describe("a block call inside a larger expression", () => {
     const { diagnostics } = ts.transpileModule(code, { reportDiagnostics: true });
     expect(diagnostics).toEqual([]);
     expect(code).toMatch(expected);
+  });
+
+  it.each([
+    `<% const h = \`\${${T}}b\${{ a: { k: 1 } / contentFor("s") }.a}\` %>`,
+    `<% const h = \`\${${T}}b\${{ k: 1 } / contentFor("s")}\` %>`,
+    '<%= { a: { k: 1 } / contentFor("s") }.a %>',
+  ])("awaits a flow read after a divided object: %s", (src) => {
+    expect(code(src)).toContain('/ (await contentFor("s"))');
   });
 
   it("appends a raw block tag's value unescaped", async () => {
