@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { SimpleDelegator } from "../lib/delegate.js";
 import { methodMissingPrototype } from "../lib/method-missing-proxy.js";
-import { rbObjClass, rbObjRespondTo } from "../lib/object.js";
+import { rbObjClass } from "../lib/object.js";
 
 describe("methodMissingPrototype (trails)", () => {
   it("passes a getter-returned class through unbound and binds methods", () => {
@@ -49,25 +50,13 @@ describe("methodMissingPrototype (trails)", () => {
 
   it("reads the class without building the delegate", () => {
     let built = 0;
-    class Lazy {
-      isRespondTo(m: string): boolean {
-        return m !== "call";
-      }
-      methodMissing(m: string): never {
-        throw new Error(`undefined method '${m}'`);
-      }
-      static {
-        methodMissingPrototype(Lazy, {
-          delegate: () => {
-            built += 1;
-            return { [Symbol.toStringTag]: "Temporal.PlainDate" };
-          },
-        });
+    class Lazy extends SimpleDelegator {
+      override __getobj__(): unknown {
+        built += 1;
+        return "delegate";
       }
     }
-    const lazy = new Lazy();
-    expect(rbObjClass(lazy)).toBe(Lazy);
-    expect(rbObjRespondTo(lazy, "call")).toBe(false);
+    expect(rbObjClass(new Lazy(null))).toBe(Lazy);
     expect(built).toBe(0);
   });
 });

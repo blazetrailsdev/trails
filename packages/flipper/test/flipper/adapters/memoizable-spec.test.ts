@@ -1,6 +1,6 @@
-import { hashAref } from "@blazetrails/ruby-compat/hash";
+import { fetch, hashAref } from "@blazetrails/ruby-compat/hash";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { FeaturesHash, GatesHash } from "../../../lib/adapter.js";
+import type { FeaturesHash } from "../../../lib/adapter.js";
 import { OperationLogger } from "../../../lib/adapters/operation-logger.js";
 import type { DSL } from "../../../lib/dsl.js";
 import { Flipper } from "../../../lib/flipper.js";
@@ -12,7 +12,6 @@ import {
 const { Memory, Memoizable } = Flipper.Adapters;
 const describedClass = Memoizable;
 
-const gatesOf = (features: FeaturesHash, key: string) => hashAref(features, key) as GatesHash;
 const keysOf = (features: FeaturesHash) => [...(features as Map<string, unknown>).keys()];
 
 describe("Flipper::Adapters::Memoizable", () => {
@@ -166,13 +165,13 @@ describe("Flipper::Adapters::Memoizable", () => {
         await subject.getAll();
 
         await subject.enable(feature, gate, new Flipper.Types.Boolean());
-        expect(gatesOf(await subject.getAll(), feature.key).boolean).toEqual("true");
+        expect(fetch(await subject.getAll(), feature.key).boolean).toEqual("true");
 
         await subject.disable(feature, gate, new Flipper.Types.Boolean());
-        expect(gatesOf(await subject.getAll(), feature.key).boolean ?? null).toBeNull();
+        expect(fetch(await subject.getAll(), feature.key).boolean ?? null).toBeNull();
 
         await subject.clear(feature);
-        expect(hashAref(await subject.getAll(), feature.key)).toEqual(subject.defaultConfig());
+        expect(fetch(await subject.getAll(), feature.key)).toEqual(subject.defaultConfig());
       });
 
       it("returns default_config for unknown feature keys", async () => {

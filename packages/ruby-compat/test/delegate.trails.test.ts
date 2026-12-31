@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DelegateClass, Delegator, SimpleDelegator } from "../lib/delegate.js";
-import { rbObjRespondTo } from "../lib/object.js";
+import { rbInspect, rbObjRespondTo } from "../lib/object.js";
 import { include, rbGetAllocFunc } from "../lib/include.js";
 
 describe("DelegateClass (trails)", () => {
@@ -48,6 +48,13 @@ describe("DelegateClass (trails)", () => {
     const before = Object.hasOwn(Wrapper.prototype, "greet");
     include(Wrapper, Greeting);
     expect([before, Object.hasOwn(Wrapper.prototype, "greet")]).toEqual([false, true]);
+  });
+
+  it("inspects a delegator as its delegate", () => {
+    for (const obj of [Temporal.PlainDate.from("2026-01-02"), "a", ["a"], null]) {
+      expect(rbInspect(new SimpleDelegator(obj))).toBe(rbInspect(obj));
+      expect(rbInspect(new (DelegateClass(Array))(obj))).toBe(rbInspect(obj));
+    }
   });
 
   it("answers toString from the delegate, as Delegator#to_s reaches method_missing", () => {

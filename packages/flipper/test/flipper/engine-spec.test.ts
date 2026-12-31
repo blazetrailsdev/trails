@@ -8,7 +8,7 @@ import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { stringToSym } from "@blazetrails/ruby-compat/symbol";
 import { Application, Trails } from "@blazetrails/trailties";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Adapter, GatesHash } from "../../lib/adapter.js";
+import type { Adapter } from "../../lib/adapter.js";
 import type { ActorLimit } from "../../lib/adapters/actor-limit.js";
 import type { Strict } from "../../lib/adapters/strict.js";
 import "../../lib/engine.js";
@@ -26,13 +26,11 @@ type Endpoint = (env: RackEnv) => Promise<RackResponse>;
 const wrapped = <T extends Adapter>(adapter: Adapter) =>
   (adapter as Adapter & { adapter: T }).adapter;
 
-interface EngineContext {
-  config: () => FlipperOptions;
-  subject: () => Promise<Application>;
-  initializer: (block: () => unknown) => void;
-}
-
-function configStrict({ config, subject, initializer }: EngineContext): void {
+function configStrict(
+  config: () => FlipperOptions,
+  subject: () => Promise<unknown>,
+  initializer: (block: () => unknown) => void,
+): void {
   const adapter = () => wrapped<Strict>(Flipper.adapter);
 
   it("can set strict=true from ENV", async () => {
@@ -59,7 +57,9 @@ function configStrict({ config, subject, initializer }: EngineContext): void {
 
   for (const value of [true, "raise", "warn"]) {
     it(`can set strict=${value === true ? value : rbInspect(stringToSym(value as string))} in initializer`, async () => {
-      initializer(() => config().update({ strict: value }));
+      initializer(() => {
+        config().strict = value;
+      });
       await subject();
       expect(adapter()).toBeInstanceOf(Flipper.Adapters.Strict);
       expect(adapter().handler).toBe(value);
@@ -67,7 +67,9 @@ function configStrict({ config, subject, initializer }: EngineContext): void {
   }
 
   it("can set strict=false in initializer", async () => {
-    initializer(() => config().update({ strict: false }));
+    initializer(() => {
+      config().strict = false;
+    });
     await subject();
     expect(config().strict).toEqual(false);
     expect(adapter()).not.toBeInstanceOf(Flipper.Adapters.Strict);
@@ -104,8 +106,7 @@ describe("Flipper::Engine", () => {
   let _application: Application | null;
   let trailsEnv: string;
   let savedEnv: Record<string, string | undefined>;
-  let autoloadPaths: typeof Dependencies.autoloadPaths;
-  let autoloadOncePaths: typeof Dependencies.autoloadOncePaths;
+  let paths: [typeof Dependencies.autoloadPaths, typeof Dependencies.autoloadOncePaths];
 
   function application(): Application {
     if (_application) return _application;
@@ -125,10 +126,9 @@ describe("Flipper::Engine", () => {
     trailsEnv = Trails.env.toString();
     Trails.env = "development";
     Trails.application = null;
-    autoloadPaths = Dependencies.autoloadPaths;
-    autoloadOncePaths = Dependencies.autoloadOncePaths;
-    Dependencies.autoloadPaths = [...autoloadPaths];
-    Dependencies.autoloadOncePaths = [...autoloadOncePaths];
+    paths = [Dependencies.autoloadPaths, Dependencies.autoloadOncePaths];
+    Dependencies.autoloadPaths = [...paths[0]];
+    Dependencies.autoloadOncePaths = [...paths[1]];
   });
 
   afterEach(() => {
@@ -137,8 +137,7 @@ describe("Flipper::Engine", () => {
     }
     Trails.env = trailsEnv;
     Trails.application = null;
-    Dependencies.autoloadPaths = autoloadPaths;
-    Dependencies.autoloadOncePaths = autoloadOncePaths;
+    [Dependencies.autoloadPaths, Dependencies.autoloadOncePaths] = paths;
   });
 
   const config = (): FlipperOptions => application().config.flipper;
@@ -148,6 +147,8 @@ describe("Flipper::Engine", () => {
   const middlewareOf = (app: Application) => [
     ...(app.middleware as unknown as Iterable<Middleware>),
   ];
+
+  const klassesOf = (app: Application) => middlewareOf(app).map((m) => m.klass);
 
   const crossAppEntry = (middleware: Middleware[], klass: unknown) =>
     middleware.find(
@@ -166,7 +167,7 @@ describe("Flipper::Engine", () => {
     );
 
   describe("cloudless", () => {
-    configStrict({ config, subject, initializer });
+    configStrict(config, subject, initializer);
 
     it("can set env_key from ENV", async () => {
       setEnv("FLIPPER_ENV_KEY", "flopper");
@@ -218,26 +219,24 @@ describe("Flipper::Engine", () => {
     });
 
     it("uses Memoizer middleware if config.memoize = true", async () => {
-      initializer(() => config().update({ memoize: true }));
-      expect(middlewareOf(await subject()).map((m) => m.klass)).toContain(
-        Flipper.Middleware.Memoizer,
-      );
+      initializer(() => {
+        config().memoize = true;
+      });
+      expect(klassesOf(await subject())).toContain(Flipper.Middleware.Memoizer);
     });
 
     it("does not use Memoizer middleware if config.memoize = false", async () => {
-      initializer(() => config().update({ memoize: false }));
-      expect(middlewareOf(await subject()).map((m) => m.klass)).not.toContain(
-        Flipper.Middleware.Memoizer,
-      );
+      initializer(() => {
+        config().memoize = false;
+      });
+      expect(klassesOf(await subject())).not.toContain(Flipper.Middleware.Memoizer);
     });
 
     it("passes config to memoizer", async () => {
-      initializer(() => {
-        config().update({ envKey: "my_flipper", preload: ["stats", "search"] });
-      });
+      initializer(() => config().update({ envKey: "my_flipper", preload: ["stats", "search"] }));
 
       const app = await subject();
-      expect(middlewareOf(app).map((m) => m.klass)).toContain(Flipper.Middleware.Memoizer);
+      expect(klassesOf(app)).toContain(Flipper.Middleware.Memoizer);
       const middleware = middlewareOf(app).find((m) => m.klass === Flipper.Middleware.Memoizer)!;
       expect(middleware.args[0]).toEqual({
         envKey: config().envKey,
@@ -285,11 +284,8 @@ describe("Flipper::Engine", () => {
     });
 
     function buildRackApp(endpoint: Endpoint): Endpoint {
-      const middleware = middlewareOf(application()).filter((entry) =>
-        ([Flipper.Middleware.SetupEnv, Flipper.Middleware.Memoizer] as unknown[]).includes(
-          entry.klass,
-        ),
-      );
+      const klasses: unknown[] = [Flipper.Middleware.SetupEnv, Flipper.Middleware.Memoizer];
+      const middleware = middlewareOf(application()).filter(({ klass }) => klasses.includes(klass));
       const rackApp = middleware
         .reverse()
         .reduce<ReturnType<Middleware["build"]>>((app, entry) => entry.build(app), endpoint);
@@ -300,9 +296,7 @@ describe("Flipper::Engine", () => {
       class AdapterClass extends Flipper.Adapters.Memory {
         getAllCalls = 0;
 
-        override async getAll(
-          kwargs?: Record<string, unknown>,
-        ): Promise<Record<string, GatesHash>> {
+        override async getAll(kwargs?: Record<string, unknown>) {
           this.getAllCalls += 1;
           return await super.getAll(kwargs);
         }
@@ -389,10 +383,7 @@ describe("Flipper::Engine", () => {
       });
 
       await expect(subject()).rejects.toThrow(
-        expect.objectContaining({
-          constructor: Flipper.InvalidConfigurationValue,
-          message: expect.stringMatching(/environment keys must be unique/),
-        }),
+        new Flipper.InvalidConfigurationValue("Flipper Rack environment keys must be unique"),
       );
     });
 
@@ -402,10 +393,7 @@ describe("Flipper::Engine", () => {
       beforeEach(() => {
         require.mockClear();
         vi.doMock("@blazetrails/flipper/test-help", require);
-      });
-
-      afterEach(() => {
-        vi.doUnmock("@blazetrails/flipper/test-help");
+        return () => vi.doUnmock("@blazetrails/flipper/test-help");
       });
 
       it("is loaded if TRAILS_ENV=test", async () => {
@@ -423,7 +411,9 @@ describe("Flipper::Engine", () => {
       });
 
       it("is loaded if config.flipper.test_help = true", async () => {
-        initializer(() => config().update({ testHelp: true }));
+        initializer(() => {
+          config().testHelp = true;
+        });
         await subject();
         expect(require).toHaveBeenCalled();
       });
@@ -436,7 +426,9 @@ describe("Flipper::Engine", () => {
 
       it("is not loaded if config.flipper.test_help = false", async () => {
         Trails.env = "true";
-        initializer(() => config().update({ testHelp: false }));
+        initializer(() => {
+          config().testHelp = false;
+        });
         await subject();
         expect(require).not.toHaveBeenCalled();
       });
@@ -461,12 +453,16 @@ describe("Flipper::Engine", () => {
     });
 
     it("can be set from an initializer", async () => {
-      initializer(() => config().update({ actorLimit: 99 }));
+      initializer(() => {
+        config().actorLimit = 99;
+      });
       expect((await adapter()).limit).toEqual(99);
     });
 
     it("can be disabled from an initializer", async () => {
-      initializer(() => config().update({ actorLimit: false }));
+      initializer(() => {
+        config().actorLimit = false;
+      });
       expect(await adapter()).not.toBeInstanceOf(Flipper.Adapters.ActorLimit);
     });
   });
