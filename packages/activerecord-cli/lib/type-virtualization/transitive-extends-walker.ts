@@ -76,15 +76,17 @@ function classSymbols(type: Type): Symbol[] {
 function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
   const { checker } = project;
   const { SourceFile } = ts.SyntaxKind;
+  const moduleAt = (from: ts.Node): Type | undefined => {
+    const loaded = ts.isStringLiteral(from) ? checker.getSymbolAtLocation(from) : undefined;
+    return loaded ? checker.getTypeOfSymbol(loaded) : checker.getTypeAtLocation(from);
+  };
   const link = (named: Pick<ts.Identifier, "text">, within?: ts.Node): Linked | undefined => {
     const name = named as ts.Identifier;
     const holder = within ?? holderOf(name);
     const from = within ?? (holder && namespaceOf(name));
     if (holder && !from) return undefined;
-    const loaded = from && ts.isStringLiteral(from) ? checker.getSymbolAtLocation(from) : undefined;
-    const module = loaded
-      ? checker.getTypeOfSymbol(loaded)
-      : holder && checker.getTypeAtLocation(holder);
+    const isSpecifier = from && ts.isStringLiteral(from) && checker.getSymbolAtLocation(from);
+    const module = isSpecifier ? moduleAt(from) : holder && checker.getTypeAtLocation(holder);
     const isModule = module?.getSymbol()?.declarations.some(({ kind }) => kind === SourceFile);
     if (holder && !isModule) return undefined;
     const isShorthand = name.parent?.kind === ts.SyntaxKind.ShorthandPropertyAssignment;
@@ -102,7 +104,8 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
       const { name: declared } = (node ?? {}) as Partial<ts.ClassDeclaration>;
       const fileName = node?.getSourceFile().fileName;
       const sourceFile = sources.find((sf) => sf.fileName === fileName);
-      const isAnonymous = exported || (node && ts.isClassDeclaration(node) && !declared);
+      const isDefault = node && (ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node));
+      const isAnonymous = exported || (isDefault && !declared);
       const local = lastName(exported) ?? (isAnonymous ? "default" : declared?.text);
       if (sourceFile && local !== undefined) return { sourceFile, name: local };
     }
@@ -113,7 +116,11 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
     return type !== undefined && checker.getPropertyOfType(type, name) !== undefined;
   };
   const read = (sf: ts.SourceFile) => ({ fileName: sf.fileName, text: sf.text, sourceFile: sf });
-  return Object.assign(link, { sources: sources.map(read), declares });
+  const exported = (from: ts.Node): string[] => {
+    const module = moduleAt(from);
+    return module ? checker.getPropertiesOfType(module).map(({ name }) => name) : [];
+  };
+  return Object.assign(link, { sources: sources.map(read), declares, exported });
 }
 
 export function collectBaseDescendants(configPath: string, macros?: ModelMacros): WalkerResult {

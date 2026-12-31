@@ -1,6 +1,6 @@
 import type ts5 from "typescript-5";
 import * as ts from "./ts-ast.js";
-import { flowFrom, isCopied, valueFlow } from "./value-flow.js";
+import { flowFrom, isCopied, valueFlow, writtenFrom } from "./value-flow.js";
 import { bySource } from "./by-source.js";
 import {
   bindingOf,
@@ -21,6 +21,7 @@ import {
   type IncludedList,
 } from "./included-calls.js";
 import { readMacroCall, type MacroCall } from "./model-macros.js";
+import { AR_BASE, isBaseType } from "./resolve-target.js";
 import type { InheritedStateMachines } from "./state-machines.js";
 
 export type AssociationKind = "hasMany" | "hasAndBelongsToMany" | "belongsTo" | "hasOne";
@@ -82,6 +83,7 @@ export interface ScopeReturn {
   isFalsy?: boolean;
 }
 
+const AR_RELATION = `import("@blazetrails/activerecord").Relation`;
 /** @noRailsEquivalent PERMANENT */
 export const SCOPE_RELATION = "__Relation";
 
@@ -1117,16 +1119,16 @@ function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): Sk
       target = target.parent;
     }
     const write = target.parent;
-    const assigned =
-      ts.isBinaryExpression(write) &&
-      write.left === target &&
-      ASSIGNMENT.test(write.operatorToken.getText());
+    const assigned = writtenFrom(target) !== undefined;
     const access = unwrapped(target as ts.Expression);
     const called = ts.isCallExpression(write) && write.expression === target && isMutation(access);
     const kept = isRead(node) ? isListValue(node) : isChanged(node);
     if (!assigned && !called && !kept) return;
     const value =
-      assigned && target === node && write.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      ts.isBinaryExpression(write) &&
+      write.left === target &&
+      target === node &&
+      write.operatorToken.kind === ts.SyntaxKind.EqualsToken
         ? write.right
         : undefined;
     const mutated = !assigned || target !== wrapping(node);
@@ -1636,6 +1638,10 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   const taken = (pattern: string, type: Text): Text =>
     type && `(${type} extends ${pattern} ? __R : unknown)`;
   const returnOf = (type: Text): Text => taken("(...args: any) => infer __R", type);
+  const relationOf = (klass: Text, returned: Text): Text =>
+    returned && klass
+      ? `(${returned} extends infer __R ? __R extends ${AR_RELATION}<any, infer __G extends boolean, any> ? ${isBaseType('InstanceType<__R["model"]>')} extends true ? ${klass} extends { prototype: infer __P extends ${AR_BASE} } ? ${AR_RELATION}<__P, __G> : __R : __R : __R : never)`
+      : returned;
   const wrap = (generic: string, type: string | undefined): string | undefined =>
     type && `${generic}<${type}>`;
   const typeOfName = (name: ts.Identifier, isThrough: boolean): string | undefined => {
@@ -2000,6 +2006,9 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     if (node.kind === kinds.VoidExpression) return "undefined";
     if (node.kind === kinds.DeleteExpression) return "boolean";
     if (isAccess(node)) {
+      const member = (node as Partial<ts.PropertyAccessExpression>).name;
+      const klass = member && isImported(member as ts.Identifier) ? known(node) : undefined;
+      if (klass) return `typeof ${klass}`;
       const holder = holderType(node as ts.PropertyAccessExpression, isThrough);
       const { argumentExpression: key } = node as ts.Node as ts.ElementAccessExpression;
       const name = accessName(node);
@@ -2015,8 +2024,11 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         return `Promise<Awaited<${typeOf(arg, isThrough) ?? "unknown"}>>`;
       const type = holderType(node as ts.Node as ts.PropertyAccessExpression, isThrough, callee);
       const name = accessName(callee);
-      if (!type?.includes(SCOPE_RELATION) || name === undefined) return returnOf(type);
-      const holder = holderType(callee as ts.PropertyAccessExpression, isThrough)!;
+      const holder = name && holderType(callee as ts.PropertyAccessExpression, isThrough);
+      if (!type?.includes(SCOPE_RELATION) || !holder) {
+        const from = isAccess(callee) ? kinds[unwrapped(callee.expression).kind] : "Call";
+        return relationOf(/^(Call|This)/.test(from) ? undefined : holder, returnOf(type));
+      }
       const signature = isEarlierOverload(name, node.arguments)
         ? "{ (...args: any): infer __R; (...args: any): any }"
         : "(...args: any) => infer __R";
