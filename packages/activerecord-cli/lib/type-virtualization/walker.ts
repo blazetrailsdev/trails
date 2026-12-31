@@ -1,6 +1,6 @@
 import type ts5 from "typescript-5";
 import * as ts from "./ts-ast.js";
-import { flowFrom, isCopied, valueFlow } from "./value-flow.js";
+import { flowFrom, isCopied, valueFlow, writtenFrom } from "./value-flow.js";
 import { bySource } from "./by-source.js";
 import {
   bindingOf,
@@ -1118,16 +1118,16 @@ function skipListWritesIn(sourceFile: ts.SourceFile, link: Link | undefined): Sk
       target = target.parent;
     }
     const write = target.parent;
-    const assigned =
-      ts.isBinaryExpression(write) &&
-      write.left === target &&
-      ASSIGNMENT.test(write.operatorToken.getText());
+    const assigned = writtenFrom(target) !== undefined;
     const access = unwrapped(target as ts.Expression);
     const called = ts.isCallExpression(write) && write.expression === target && isMutation(access);
     const kept = isRead(node) ? isListValue(node) : isChanged(node);
     if (!assigned && !called && !kept) return;
     const value =
-      assigned && target === node && write.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      ts.isBinaryExpression(write) &&
+      write.left === target &&
+      target === node &&
+      write.operatorToken.kind === ts.SyntaxKind.EqualsToken
         ? write.right
         : undefined;
     const mutated = !assigned || target !== wrapping(node);

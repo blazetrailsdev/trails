@@ -804,6 +804,187 @@ export class Sub extends Lists {
       expect(readers(app, "user", SENT_AT)).toEqual([TWZ, TWZ]);
     });
 
+    const linkedFiles = {
+      "svc.ts": `export class Svc { constructor(private k: any) {} run() { this.k.x = []; } }
+export class Reader { constructor(private k: any) {} run() { this.k.join(); } go() { this.k.push(1); } }
+export class Sub extends Svc { constructor(a: any, k: any) { super(k); log(a); } }`,
+      "reg.ts": `let kept: any;
+export let reg: any;
+export function keeps(l: any) { kept = l; }
+export function keptList() { return kept; }
+export function setReg(l: any) { reg = l; }`,
+      "mix.ts": `const Mix = (B: any) => class extends B { static add(l: any) { this.k = l; } static get() { return this.k; } };
+export class s extends Mix(Object) {}`,
+      "ds.ts": `export class Dp { static a(k: any) { const self = this; self.b(k); } static b(k: any) { log(k); } static n(k: any) { (this as any)[name](k); } }
+export class Ds extends Dp { static b(k: any) { k.x = []; } }`,
+      "fns.ts": `export async function curry(l: any) { return () => l; }
+export function f(l: any) { return [() => l]; }
+export function named(l: any) { return { g: () => l }; }
+export function write(k: any) { ({ v: k.x } = { v: [] } as any); }
+export function each(k: any) { [k.x] = [[]]; }
+export function second(a: any, b: any, o: any) { const [, q] = arguments as any; o.l = q; }
+export namespace N {
+  export function clear(k: any) { k.x = []; }
+  export function logs(k: any) { log(k); }
+  export namespace M { export function push(l: any) { l.push("a"); } }
+}`,
+      "inst.ts": `export class S { f(k: any) { k.x = []; } g(k: any) { log(k); } h = (k: any) => { this.f(k); }; }
+export class T extends S {}
+export class R { f(k: any) { log(k); } }
+export class W { static f(k: any) { k.x = []; } static g(k: any) { log(k); } }`,
+      "store.ts": `class S { l: any; add(k: any) { this.l = k; } rd() { this.l.join(); } go() { this.l.push("a"); } }
+export const s = new S();`,
+      "clear.ts": `export default function (k: any) { k.x = []; }`,
+      "again.ts": `import f from "./clear.js"; export const q = f;`,
+      "barrel.ts": `export * from "../app/models/post.js";`,
+    };
+    const linkedApp = (write: string, others: Record<string, string>) => {
+      const files = Object.entries({ ...linkedFiles, ...others });
+      return {
+        ...models('\n  static x = ["a"];\n', '\n  static x = ["a"];\n'),
+        ...Object.fromEntries(files.map(([file, text]) => [`config/${file}`, x(`${text}\n`)])),
+        "config/time.ts": both + x(`${write}\nlog(User);\n`),
+      };
+    };
+    const third = (text: string) => ({ "third.ts": text });
+    const MODELS = `import * as ms from "../app/models/post.js";\n`;
+
+    test.each<[string, string, Record<string, string>?]>([
+      ["a parameter property", `import { Svc } from "./svc.js";\nnew Svc(Post).run();`],
+      [
+        "a parameter property super sets",
+        `import { Sub } from "./svc.js";\nnew Sub(1, Post).run();`,
+      ],
+      [
+        "a list a third file changes",
+        `import { keeps } from "./reg.js";\nkeeps(Post.x);`,
+        third(`import { keptList } from "./reg.js";\nkeptList().push(1);`),
+      ],
+      [
+        "a model a third file changes",
+        `import { keeps } from "./reg.js";\nkeeps(Post);`,
+        third(`import { keptList } from "./reg.js";\nkeptList().x = [];`),
+      ],
+      [
+        "an exported let a third file changes",
+        `import { setReg } from "./reg.js";\nsetReg(Post.x);`,
+        third(`import { reg } from "./reg.js";\nreg.push(1);`),
+      ],
+      [
+        "an exported instance a third file changes",
+        `import { s } from "./store.js";\ns.add(Post.x);`,
+        third(`import { s } from "./store.js";\ns.go();`),
+      ],
+      [
+        "a model a mixin's static keeps",
+        `import { s } from "./mix.js";\ns.add(Post);\ns.get().x = [];`,
+      ],
+      [
+        "a list a mixin's static keeps",
+        `import { s } from "./mix.js";\ns.add(Post.x);\ns.get().push("a");`,
+      ],
+      ["a static called through a held this", `import { Ds } from "./ds.js";\nDs.a(Post);`],
+      ["a static called by a computed key", `import { Ds } from "./ds.js";\nDs.n(Post);`],
+      [
+        "an async function's function",
+        `import { curry } from "./fns.js";\ncurry(Post.x).then((f: any) => { f().push("a"); });`,
+      ],
+      [
+        "a function a pattern takes",
+        `import { f } from "./fns.js";\nconst [g] = f(Post.x);\ng().push("a");`,
+      ],
+      [
+        "a function an object pattern takes",
+        `import { named } from "./fns.js";\nconst { g } = named(Post.x);\ng().push("a");`,
+      ],
+      [
+        "functions a loop calls",
+        `import { f } from "./fns.js";\nfor (const g of f(Post.x)) g().push("a");`,
+      ],
+      [
+        "functions forEach calls",
+        `import { f } from "./fns.js";\nf(Post.x).forEach((g: any) => g().push("a"));`,
+      ],
+      [
+        "functions map calls",
+        `import { f } from "./fns.js";\nf(Post.x).map((g: any) => g())[0].push("a");`,
+      ],
+      ["an instance method", `import { S } from "./inst.js";\nnew S().f(Post);\nnew S().g(User);`],
+      [
+        "a held instance's method",
+        `import { S } from "./inst.js";\nconst s = new S();\ns.f(Post);\ns.g(User);`,
+      ],
+      ["an inherited instance method", `import { T } from "./inst.js";\nnew T().f(Post);`],
+      ["an instance's arrow function", `import { S } from "./inst.js";\nnew S().h(Post);`],
+      [
+        "a typed instance's method",
+        `import { S } from "./inst.js";\nexport function go(s: S) { s.f(Post); }`,
+      ],
+      [
+        "a class held in a local",
+        `import { W } from "./inst.js";\nconst K = W;\nK.f(Post);\nK.g(User);`,
+      ],
+      ["a function exported again", `import { q } from "./again.js";\nq(Post);`],
+      ["an anonymous default function", `import f from "./clear.js";\nf(Post);`],
+      ["a namespace's function", `import { N } from "./fns.js";\nN.clear(Post);\nN.logs(User);`],
+      ["a nested namespace's function", `import { N } from "./fns.js";\nN.M.push(Post.x);`],
+      ["a module's values", `${MODELS}for (const k of Object.values(ms) as any[]) k.x = [];`],
+      [
+        "a barrel's entries",
+        `import * as ms from "./barrel.js";\nfor (const [, k] of Object.entries(ms) as any[]) k.x = [];`,
+      ],
+      ["a function's assignment pattern", `import { write } from "./fns.js";\nwrite(Post);`],
+      ["a function's array pattern", `import { each } from "./fns.js";\neach(Post);`],
+      [
+        "a model a parameter pattern takes",
+        `${MODELS}function g({ Post: P }: any) { P.x = []; }\ng(ms);`,
+      ],
+      [
+        "a model an assignment pattern takes",
+        `${MODELS}const m: any = ms;\nlet P: any;\n({ Post: P } = m);\nP.x = [];`,
+      ],
+      [
+        "the argument a pattern takes",
+        `import { second } from "./fns.js";\nconst b: any = {};\nsecond(User.x, Post.x, b);\nb.l.push("a");`,
+      ],
+    ])("follows %s in a linked file to the one model it writes", (_, write, others = {}) => {
+      const app = linkedApp(write, others);
+      expect(readers(app, "post", SENT_AT)).toEqual(either);
+      expect(readers(app, "user", SENT_AT)).toEqual([TWZ, TWZ]);
+    });
+
+    test.each<[string, string, Record<string, string>?]>([
+      ["a constructor", `import { Reader } from "./svc.js";\nnew Reader(Post.x).run();`],
+      [
+        "a third file",
+        `import { keeps } from "./reg.js";\nkeeps(Post.x);`,
+        third(`import { keptList } from "./reg.js";\nkeptList().join();`),
+      ],
+      [
+        "a third file's import",
+        `import { setReg } from "./reg.js";\nsetReg(Post.x);`,
+        third(`import { reg } from "./reg.js";\nreg.join();`),
+      ],
+      ["an exported instance", `import * as e from "./store.js";\ne.s.add(Post.x);\ne.s.rd();`],
+      [
+        "a then",
+        `import { curry } from "./fns.js";\ncurry(Post.x).then((f: any) => { f().join(); });`,
+      ],
+      ["a loop", `import { f } from "./fns.js";\nfor (const g of f(Post.x)) g().join();`],
+      ["another class's method", `import { R } from "./inst.js";\nnew R().f(Post);`],
+      ["the base of an overriding class", `import { Dp } from "./ds.js";\nDp.a(Post);`],
+      [
+        "a loop over a module's values",
+        `${MODELS}for (const k of Object.values(ms) as any[]) k.x.join();`,
+      ],
+      [
+        "a pattern over other arguments",
+        `import { second } from "./fns.js";\nconst b: any = {};\nsecond(Post.x, 1, b);\nb.l.push("a");`,
+      ],
+    ])("%s in a linked file that only reads changes no column", (_, write, others = {}) => {
+      expect(readers(linkedApp(write, others), "post", SENT_AT)).toEqual([TWZ, TWZ]);
+    });
+
     test.each([
       ["a default", `export function f(a: any, k: any = a) { k.x = []; }`],
       ["recursion", `export function f(ARGS) { k.x = []; if (a) f(null, a); }`],

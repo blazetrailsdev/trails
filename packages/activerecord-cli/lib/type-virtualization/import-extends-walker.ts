@@ -120,7 +120,7 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
         ? statement.declarationList.declarations.map((declaration) => declaration.name)
         : [name];
       const isDefault = has(statement as ts.ClassDeclaration, typescript.SyntaxKind.DefaultKeyword);
-      if (isDefault && typescript.isClassDeclaration(statement)) exports.set("default", "default");
+      if (isDefault) exports.set("default", "default");
       for (const local of declared)
         if (local && typescript.isIdentifier(local))
           exports.set(isDefault ? "default" : local.text, local.text);
@@ -370,7 +370,19 @@ export function collectImportedBaseDescendants(
       const isOwn = aliased(files, paths, specifier) ?? bindingOf(name);
       return !isOwn && /^(?!@blazetrails\/)(@[\w-][\w.-]*\/)?[\w-]/u.test(specifier);
     }) && targets().some((target) => modelKey(target) !== undefined);
-  const link = Object.assign(findLinked, { sources, declares });
+  const exportsIn = (path: string, seen = new Set<string>()): string[] => {
+    const { exports, stars } = modules.get(path) ?? { exports: new Map(), stars: [] };
+    if (seen.has(path)) return [];
+    seen.add(path);
+    const starred = stars.map((specifier) => parentOf(path, [STAR], specifier) ?? "");
+    return [...exports.keys(), ...starred.flatMap((key) => exportsIn(key.slice(0, -2), seen))];
+  };
+  const exported = (from: ast.Node): string[] => {
+    const specifier = ast.isStringLiteral(from) ? from.text : undefined;
+    const target = parentOf(from.getSourceFile().fileName, [lastName(from)!], specifier);
+    return target?.endsWith(`#${STAR}`) ? exportsIn(target.slice(0, -2)) : [];
+  };
+  const link = Object.assign(findLinked, { sources, declares, exported });
   const usesSkipList = sources.some(({ text }) => text.includes(SKIP_LIST));
   const writers = usesSkipList ? sources.filter(({ text }) => WRITES_SKIP_LIST.test(text)) : [];
   const skipListWrites = ast.withTypeScript(typescript, () => {
