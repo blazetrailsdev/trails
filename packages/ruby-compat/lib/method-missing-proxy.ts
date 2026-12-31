@@ -126,7 +126,9 @@ function isMethod(delegate: object, prop: string | symbol): boolean {
  * is read off it, so a reader returns its value; any other name returns a
  * function calling `receiver.methodMissing`. A read off a prototype (an own
  * `constructor`, or the trap itself) and an `_`-prefixed name, trails' private spelling, are not
- * dispatched, as `respondsTo` above answers neither.
+ * dispatched, as `respondsTo` above answers neither. `Symbol.toStringTag` is not dispatched
+ * either: `rbObjClass` reads it, and `rb_class_of` (`vendor/ruby/v3.3.11/include/ruby/internal/globals.h:172`)
+ * never reaches `method_missing`.
  *
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
@@ -148,6 +150,7 @@ export function methodMissingPrototype<
         Reflect.has(target, prop) ||
         (receiver as unknown) === proxy ||
         Object.hasOwn(receiver, "constructor") ||
+        prop === Symbol.toStringTag ||
         (typeof prop === "string" && prop.startsWith("_"))
       ) {
         return Reflect.get(target, prop, receiver);
