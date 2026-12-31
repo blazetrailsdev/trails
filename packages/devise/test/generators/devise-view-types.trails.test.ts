@@ -136,6 +136,20 @@ describe("the generated devise views", () => {
       deviseFor("users");
       await generate(["users"]);
       await generateControllers("users");
+      const sessions = File.join(app, "app/controllers/users/sessions-controller.ts");
+      File.write(
+        sessions,
+        File.read(sessions).replace(
+          "DeviseSessionsController {",
+          `DeviseSessionsController {
+  protected override deviseMapping() { return super.deviseMapping(); }
+  protected override resource() { return super.resource(); }`,
+        ),
+      );
+      write(
+        "app/views/users/omniauth-callbacks/failure.html.tse",
+        "<%= this.resource().email %><%= this.resourceName() %><%= this.deviseMapping().name %>\n",
+      );
       expect(File.isExist(File.join(app, "app/controllers/users/sessions-controller.ts"))).toBe(
         true,
       );

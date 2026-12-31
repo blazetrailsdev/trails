@@ -269,7 +269,7 @@ async function compileViews(
     ];
     const plugins = await modelsPlugins(cwd);
     let program = createVirtualizedProgram({
-      rootNames: roots,
+      rootNames: controllers.map((c) => c.file),
       options: EMIT_OPTIONS,
       plugins,
       host,
@@ -1028,6 +1028,7 @@ function bindCheckedTypes(
   const members = new Map<Controller, Map<string, string>>();
   const layouts = new Map<Controller, Set<string> | "every">();
   const existing = new Set(views.flatMap((v) => (v.layout === undefined ? [] : [v.layout])));
+  const viewAssigns = controllers[0] && viewAssignsType(program, controllers[0].file);
   for (const controller of new Set([
     ...controllers,
     ...views.flatMap((v) => (v.controller ? [v.controller] : [])),
@@ -1037,7 +1038,7 @@ function bindCheckedTypes(
     members.set(
       controller,
       new Map([
-        ...packagedAssigns(program, klass, typeText),
+        ...packagedAssigns(checker, viewAssigns, klass, typeText),
         ...controllerMembers(checker, klass, typeText, mappings),
       ]),
     );
@@ -1108,16 +1109,11 @@ function controllerClass(
     );
 }
 
-function packagedAssigns(
-  program: ts.Program,
-  klass: ts.ClassDeclaration,
-  typeText: (type: ts.Type) => string,
-): Map<string, string> {
+function viewAssignsType(program: ts.Program, from: string): ts.Type | undefined {
   const checker = program.getTypeChecker();
-  const members = new Map<string, string>();
   const { resolvedModule } = ts.resolveModuleName(
     "@blazetrails/actionview",
-    klass.getSourceFile().fileName,
+    from,
     EMIT_OPTIONS,
     ts.sys,
   );
@@ -1130,23 +1126,36 @@ function packagedAssigns(
       ? checker.getAliasedSymbol(exported)
       : exported;
   const declaration = aliased?.declarations?.[0];
-  if (declaration === undefined) return members;
-  const viewAssigns = checker.getTypeAtLocation(declaration);
+  return declaration && checker.getTypeAtLocation(declaration);
+}
+
+function packagedAssigns(
+  checker: ts.TypeChecker,
+  viewAssigns: ts.Type | undefined,
+  klass: ts.ClassDeclaration,
+  typeText: (type: ts.Type) => string,
+): Map<string, string> {
+  const members = new Map<string, string>();
   const instance = checker.getDeclaredTypeOfSymbol(checker.getSymbolAtLocation(klass.name!)!);
   for (let type: ts.Type | undefined = instance; type?.isClassOrInterface();) {
     const file = type.symbol.valueDeclaration?.getSourceFile().fileName;
     const prefix = file && /^.*\/app\/controllers\/(.+)-controller\.d\.ts$/u.exec(file)?.[1];
-    const assigns = prefix && viewAssigns.getProperty(prefix);
+    const assigns = prefix && viewAssigns?.getProperty(prefix);
     if (assigns) {
       const entry = `import("@blazetrails/actionview").ViewAssigns[${JSON.stringify(prefix)}]`;
       for (const { name } of checker.getTypeOfSymbolAtLocation(assigns, klass).getProperties()) {
         const own = instance.getProperty(name);
-        members.set(
-          name,
-          own?.declarations?.some((d) => !d.getSourceFile().isDeclarationFile)
-            ? typeText(checker.getTypeOfSymbolAtLocation(own, klass))
-            : `${entry}[${JSON.stringify(name)}]`,
-        );
+        const inherited = type.getProperty(name);
+        const ownType = own && checker.getTypeOfSymbolAtLocation(own, klass);
+        const overridden =
+          ownType !== undefined &&
+          own!.declarations?.some((d) => !d.getSourceFile().isDeclarationFile) === true &&
+          (inherited === undefined ||
+            !checker.isTypeAssignableTo(
+              checker.getTypeOfSymbolAtLocation(inherited, klass),
+              ownType,
+            ));
+        members.set(name, overridden ? typeText(ownType) : `${entry}[${JSON.stringify(name)}]`);
       }
       return members;
     }
