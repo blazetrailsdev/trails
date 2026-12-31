@@ -1007,14 +1007,8 @@ describe("a block inside a synchronous function", () => {
       "<% G const h = [id(1), await function () { return 4 }(), await new class { a = 5 }().a] %><%= h %>z",
       "1,4,5z",
     ],
-    [
-      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; try { await lcall(g) } catch { %>c<% } %>z",
-      "cz",
-    ],
-    [
-      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; try { return await lcall(g) } catch { %>c<% } %>z",
-      "cz",
-    ],
+    ["<% FS try { await lcall(g) } catch { %>c<% } %>z", "cz"],
+    ["<% FS try { return await lcall(g) } catch { %>c<% } %>z", "cz"],
     [
       "<% const g = async () => { const h = times(1, (i) => { %><%= i %><% }); times(1, (i) => { %>x<% }); %>a<% }; const p = g() %>b",
       "0xab",
@@ -1027,78 +1021,57 @@ describe("a block inside a synchronous function", () => {
       "<% const o = { async *g() { if (yes) { yield 1; times(1, L) } } }; for await (const x of o.g()) { %>(<%= x %>)<% } %>z",
       "(1)0z",
     ],
-    [
-      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; try { if (g()) { done() } } catch { %>c<% } %>z",
-      "cz",
-    ],
-    [
-      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; try { if (await lcall(g)) { done() } } catch { %>c<% } %>z",
-      "cz",
-    ],
-    [
-      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; for (const x of [1, 2]) { try { switch (g()) { } } catch { %>c<% } } %>z",
-      "ccz",
-    ],
-    [
-      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; try { %>a<% if (g()) { %>b<% } %><% } catch { %>c<% } %>z",
-      "acz",
-    ],
+    ["<% FS try { if (g()) { done() } } catch { %>c<% } %>z", "cz"],
+    ["<% FS try { if (await lcall(g)) { done() } } catch { %>c<% } %>z", "cz"],
+    ["<% FS for (const x of [1, 2]) { try { switch (g()) { } } catch { %>c<% } } %>z", "ccz"],
+    ["<% FS try { %>a<% if (g()) { %>b<% } %><% } catch { %>c<% } %>z", "acz"],
     ["<% G function as(v: unknown): asserts v { g() } as(1); %>z", "0z"],
     ["<% G const h = [id(1), await id`a${id(2)}`.length] %><%= h %>z", "1,2z"],
     [
-      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; const h = async () => { try { const v = await g() } catch { %>c<% } }; await h() %>z",
+      "<% FS const h = async () => { try { const v = await g() } catch { %>c<% } }; await h() %>z",
       "cz",
     ],
     [
-      "<% const g = () => atimes(1, () => { %><%= failLater() %><% }); const h = async () => { try { const v = [g(), await later(1, 5)] } catch { %>c<% } }; const p = h(); await p %>z",
+      "<% FL const h = async () => { try { const v = [g(), await later(1, 5)] } catch { %>c<% } }; const p = h(); await p %>z",
       "cz",
     ],
     [
-      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; const h = async () => { try { const v = await g() } catch { %>c<% } }; const p = h() %>a<%= later(1) %>b<%= later(2, 60) %><% await p %>z",
+      "<% FS const h = async () => { try { const v = await g() } catch { %>c<% } }; const p = h() %>a<%= later(1) %>b<%= later(2, 60) %><% await p %>z",
       "a1bc2z",
     ],
     [
-      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; const o = { async m(n) { try { if (g()) { } } catch { %>c<% } return [this === o, arguments.length] } }; %><%= await o.m(1) %><% %>z",
+      "<% FS const o = { async m(n) { try { if (g()) { } } catch { %>c<% } return [this === o, arguments.length] } }; %><%= await o.m(1) %><% %>z",
       "ctrue,1z",
     ],
+    ["<% G const o = { async m() { %>x<% g(); return 3 } } %><%= o.m() %><% %>z", "x03z"],
+    ["<% G const o = { async m() { %>x<% g(); return 3 } }; await o.m() %>z", "x0z"],
     [
-      "<% const g = () => { times(1, L) }; const o = { async m() { %>x<% g(); return 3 } } %><%= o.m() %><% %>z",
+      "<% G const o = { async m() { %>x<% g(); return 3 } } %><%= await Promise.all([o.m()]) %><% %>z",
       "x03z",
     ],
+    ["<% G class K { async m() { %>x<% g(); return 3 } } %><%= new K().m() %><% %>z", "x03z"],
     [
-      "<% const g = () => { times(1, L) }; const o = { async m() { %>x<% g(); return 3 } }; await o.m() %>z",
-      "x0z",
-    ],
-    [
-      "<% const g = () => { times(1, L) }; const o = { async m() { %>x<% g(); return 3 } } %><%= await Promise.all([o.m()]) %><% %>z",
-      "x03z",
-    ],
-    [
-      "<% const g = () => { times(1, L) }; class K { async m() { %>x<% g(); return 3 } } %><%= new K().m() %><% %>z",
-      "x03z",
-    ],
-    [
-      "<% const g = () => atimes(1, () => { %><%= failLater() %><% }); const o = { async m() { try { const v = await g() } catch { %>c<% } } }; const p = o.m() %>a<%= later(1) %>b<%= later(2, 60) %><% await p %>z",
+      "<% FL const o = { async m() { try { const v = await g() } catch { %>c<% } } }; const p = o.m() %>a<%= later(1) %>b<%= later(2, 60) %><% await p %>z",
       "a1bc2z",
     ],
     [
-      "<% const g = () => { times(1, L) }; await Promise.all([1, 2].map(async (x) => { %>(<% g() %><%= x %>)<% })) %>z",
+      "<% G await Promise.all([1, 2].map(async (x) => { %>(<% g() %><%= x %>)<% })) %>z",
       "((01)02)z",
     ],
     [
-      "<% const g = () => { times(1, L) }; const h = await Promise.all([1].map(async (x) => { %>(<% g(); return x %><% })) %>z",
+      "<% G const h = await Promise.all([1].map(async (x) => { %>(<% g(); return x %><% })) %>z",
       "(0z",
     ],
     [
-      "<% const g = () => { times(1, L) }; const k = async () => { await Promise.all(Array.from([1], async (x) => { %>(<% g() %>)<% })) }; await k() %>z",
+      "<% G const k = async () => { await Promise.all(Array.from([1], async (x) => { %>(<% g() %>)<% })) }; await k() %>z",
       "(0)z",
     ],
     [
-      "<% const g = () => { times(1, L) }; %><%= await Promise.all([1].map(async (x) => { %>(<% g() %>)<% return x })) %><% %>z",
+      "<% G %><%= await Promise.all([1].map(async (x) => { %>(<% g() %>)<% return x })) %><% %>z",
       "(0)1z",
     ],
     [
-      "<% const g = () => atimes(1, () => { %><%= failLater() %><% }); await Promise.all([1, 2].map(async (x) => { try { const v = await g() } catch { %>c<% } %>k<% })) %>z",
+      "<% FL await Promise.all([1, 2].map(async (x) => { try { const v = await g() } catch { %>c<% } %>k<% })) %>z",
       "ckckz",
     ],
     ["<% G const o = { a: times(1, L), async m() { %>x<% } }; await o.m() %>z", "0xz"],
@@ -1118,10 +1091,19 @@ describe("a block inside a synchronous function", () => {
       "<% G lab: for (const x of xs) { if (x == 2) continue lab; g() } let i = 0; do g(); while (++i < 2) %>z",
       "0000z",
     ],
+    ["<% G if (g(), yes) return; %>z", "0"],
+    ["<% G switch (g()) { default: return } %>z", "0"],
+    ["<% G if (times(1, L)) { g(); return 3 } %>z", "00"],
+    ["<% G for (const x of xs.map((q) => { %>q<% return q })) { g(); return } %>z", "qqq0"],
+    [
+      "<% FS const h = async () => { if (times(1, L)) { g(); return 3 } }; try { await h() } catch { %>c<% } %>z",
+      "0cz",
+    ],
   ])("%s", async (src, html) => {
     const code = src
       .replace(/\bH(?= )/, "const g = (x) => li(() => { %>[<%= later(x) %>]<% });")
       .replace(/\bJ(?= )/, "const g = () => { times(1, (i) => { %><%= later(i) %>b<% }) };")
+      .replace(/\bFS(?= )/, "const g = () => { times(1, () => { %><%= failLater() %><% }) };")
       .replace(/\bFL(?= )/, "const g = () => atimes(1, () => { %><%= failLater() %><% });")
       .replace(/\bG(?= )/, G)
       .replace(/([( ])L\)/g, (_, before) => `${before}${L})`)
@@ -1153,6 +1135,12 @@ describe("a block inside a synchronous function", () => {
         `<% const g = () => { atimes(1, ${F}) }; g() %>z`,
         `<% const g = () => { times(1, ${F}); return 1 }; const h = g() %>z`,
         `<% const o = { get m() { times(1, ${F}); return 1 } }; const h = o.m %>z`,
+        ...[
+          "if (g(), yes) return",
+          "switch (g()) { default: return }",
+          `if (times(1, ${L})) { g(); return 3 }`,
+          "if (yes) { const o = { a: g(), m() { %>x<% } }; return }",
+        ].map((code) => `<% const g = () => { times(1, ${F}) }; ${code} %>z`),
         `<% const g = () => { try { val(() => { %>a<%= id(1) %><% now() }) } catch { } times(1, ${F}) }; g() %>z`,
       ]) {
         await expect(run(src, locals)).rejects.toThrow("boom");

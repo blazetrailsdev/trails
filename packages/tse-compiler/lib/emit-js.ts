@@ -373,7 +373,7 @@ const PENDING_RUNTIME = [
   "const _tseX = (scope = 0, value = Object(), own = Object(null), quiet = false) => { const taken = _tseL.filter((entry = Object()) => entry.start > scope && (_tseShared || scope < 0 || entry.scope === scope)); _tseL = _tseL.filter((entry = Object()) => !taken.includes(entry)); const waits = taken.filter((entry = Object()) => !entry.helped).map((entry = Object()) => (quiet || entry.site !== 0 || (entry.owned && _tseI(value)) ? entry.block.catch(() => {}) : entry.block)); if (_tseI(own)) waits.push(own); if (waits.length === 0) return null; if (_tseI(value)) waits.push(value); const all = globalThis.Promise.all(waits); all.catch(() => {}); return all; };",
 ].join(" ");
 
-const WAIT_FOR_ALL = "while ((_tseW = _tseX(-1)) !== null) await _tseW;";
+const WAIT_FOR_ALL = "} finally { while ((_tseW = _tseX(-1)) !== null) await _tseW; }";
 
 const AWAIT_PENDING = `_tseW !== null && await _tseW`;
 
@@ -418,7 +418,7 @@ export const INSERTIONS: readonly string[] = [
   `const _tseZ = _tseM(); let _tseA = Object()._, _tseD = 0; const _tseP = _tseRun(_tseZ, async () => { let ${AWAITED_VALUE} = Object();`,
   "} catch (_tseE) { _tseD = 2; _tseA = _tseE; throw _tseE; } finally { _tseD ||= 1; } }); if (_tseD === 2) { void _tseP.catch(() => {}); throw _tseA; } if (_tseD === 1) return _tseA; if (_tseO > 0) { _tseC.add(_tseP); void globalThis.Promise.resolve().then(() => { if (_tseC.has(_tseP)) _tseP.catch(() => {}); }); } return _tseP; ",
   ` return _tseStore.run(_tseM(), async () => { let ${AWAITED_VALUE} = Object();`,
-  "; _tseW = _tseX(_tseS); if (_tseW !== null) await _tseW; }); ",
+  "} finally { _tseW = _tseX(_tseS); if (_tseW !== null) await _tseW; } }); ",
   ...SITES.map((site) => `, s: ${site} }).v`),
   ...SITES.map(
     (site) =>
@@ -1428,7 +1428,6 @@ function waitedStatements(value: string, prior: string, effects: Set<string>): s
     if (/^(?:const|let|var|using)(?![\w$])/.test(rest))
       return insert(last, WAIT_STATEMENT.trimEnd());
     if (/^return(?![\w$])/.test(rest)) {
-      if (rest === "return") return;
       insert(at, OPEN_RETURN);
       return insert(last, CLOSE_RETURN);
     }
@@ -1584,7 +1583,7 @@ export function* emitSteps(
   const waits = uses(OPEN_SYNC_CALL);
   if (!waits && !uses(OPEN_AWAITED_CALL, OPEN_THENABLE_CALL)) return yield* steps;
   const declare = waits ? `${DECLARE_CALLS}${DECLARE_MARK}` : DECLARE_CALLS;
-  const value = waits ? `${PENDING_RUNTIME}${declare}` : declare.trimStart();
+  const value = waits ? `${PENDING_RUNTIME}${declare} try {` : declare.trimStart();
   yield { node: { kind: "code", value, srcLine: 0 }, bufRef: "_ob", awaits: false };
   yield* stepsOf(split, bufvar, async, declare, waits);
   if (!waits) return;
@@ -1634,7 +1633,9 @@ function* stepsOf(
     if (!async || opened === undefined || openFunctions(value, prior).at(-1)?.awaits !== true)
       return "";
     opened.isScoped = waits && opened.yields !== true;
-    return `${opened.isScoped ? OPEN_SCOPED_FUNCTION : ` ${DECLARE_VALUE}`}${declare}`;
+    return opened.isScoped
+      ? `${OPEN_SCOPED_FUNCTION}${declare} try {`
+      : ` ${DECLARE_VALUE}${declare}`;
   };
   const trackFunctions = (value: string, prior: string, awaited: boolean): void => {
     pushFunctions(value, prior);
