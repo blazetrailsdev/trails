@@ -190,9 +190,6 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
   return false;
 }
 
-/* `rb_equal` (`vendor/ruby/v3.3.11/object.c:147`) reads the answer with
-   `RBOOL(RTEST(result))`. A promise would read as true, so a comparison that
-   cannot await one raises. */
 function answered(result: unknown, receiver: string): boolean {
   if (result instanceof Promise) {
     throw new TypeError(`== answered a promise for ${receiver}: await its equals`, {

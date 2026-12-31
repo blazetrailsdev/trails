@@ -4,9 +4,9 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
+import { isModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Exception } from "@blazetrails/ruby-compat/exception";
-import { isModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { hashAref, keys } from "@blazetrails/ruby-compat/hash";
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { Marshal } from "@blazetrails/ruby-compat/marshal";
@@ -586,9 +586,9 @@ export async function assertChanges<T>(
 
   if (from !== UNTRACKED) {
     const matched = await caseEqual(from, before);
-    const [expected, got] = !isFalsy(matched)
-      ? []
-      : [await muPpAsync(from), await muPpAsync(before)];
+    const [expected, got] = isFalsy(matched)
+      ? [await muPpAsync(from), await muPpAsync(before)]
+      : [];
     const richMessage = () => {
       let error = `Expected change from ${expected}, got ${got}`;
       if (message) error = `${message}.\n${error}`;
@@ -599,10 +599,7 @@ export async function assertChanges<T>(
 
   const after = await rbProcCall(exp);
 
-  const already =
-    to !== UNTRACKED && !isFalsy(await equal(before, after)) && !isFalsy(await equal(before, to))
-      ? await muPpAsync(to)
-      : null;
+  const already = isFalsy(await equal(before, to)) ? null : await muPpAsync(to);
   const richMessage = () => {
     const codeString = rbObjRespondTo(expression, "call")
       ? _callableToSourceString(expression)
@@ -616,7 +613,7 @@ export async function assertChanges<T>(
 
   if (to !== UNTRACKED) {
     const matched = await caseEqual(to, after);
-    const [expected, got] = !isFalsy(matched) ? [] : [await muPpAsync(to), await muPpAsync(after)];
+    const [expected, got] = isFalsy(matched) ? [await muPpAsync(to), await muPpAsync(after)] : [];
     const richMessage = () => {
       let error = `Expected change to ${expected}, got ${got}\n`;
       if (message) error = `${message}.\n${error}`;
@@ -643,9 +640,9 @@ export async function assertNoChanges<T>(
 
   if (from !== UNTRACKED) {
     const matched = await caseEqual(from, before);
-    const [expected, got] = !isFalsy(matched)
-      ? []
-      : [await muPpAsync(from), await muPpAsync(before)];
+    const [expected, got] = isFalsy(matched)
+      ? [await muPpAsync(from), await muPpAsync(before)]
+      : [];
     const richMessage = () => {
       let error = `Expected initial value of ${expected}, got ${got}`;
       if (message) error = `${message}.\n${error}`;
