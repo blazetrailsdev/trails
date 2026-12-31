@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/android-key-attestation",
-  "version": "0.1.0-alpha0.21",
+  "version": "0.1.0-alpha0.22",
   "description": "Android key attestation statements, mirroring Ruby's android_key_attestation gem",
   "license": "MIT",
   "repository": {
