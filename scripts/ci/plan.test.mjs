@@ -741,6 +741,15 @@ describe("gates: the changes job's outputs", () => {
     expect(lanes["sqlite-tests"].run).toBe(true);
   });
 
+  it("runs flipper's memcached, generator and system tests on a flipper-only change", () => {
+    const out = at(["packages/flipper/lib/adapters/dalli.ts"]);
+    const changes = { ...planInput(out), sat_lanes: "actioncable" };
+    const { lanes } = plan({ event: "pull_request", draft: false, changes });
+    for (const lane of ["actioncable-redis-tests", "trailties-tests", "system-tests"]) {
+      expect(lanes[lane].run, lane).toBe(true);
+    }
+  });
+
   it("hands plan() the gates without the changed-file lists", () => {
     const files = Array.from({ length: 5000 }, (_, i) => `packages/jwt/lib/f${i}.ts`);
     const out = at(files);

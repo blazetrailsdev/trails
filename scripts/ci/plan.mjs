@@ -123,7 +123,7 @@ const UNSCOPED_RE =
 export const PACKAGE_GATES = {
   actionpack_affected: ["actionpack"],
   actionview_affected: ["actionview", "autolink"],
-  trailties_affected: ["trailties", "thor"],
+  trailties_affected: ["trailties", "thor", "flipper"],
   ember_affected: ["ember-cli-trails"],
   rack_affected: [
     "rack",
@@ -147,6 +147,7 @@ export const PACKAGE_GATES = {
     "rack-attack",
     "activesupport",
     "dalli",
+    "flipper",
   ],
 };
 

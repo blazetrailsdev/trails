@@ -98,7 +98,7 @@ https://www.flippercloud.io/docs/guides/migration
     const content = `flipper:\n  cloud_token: ${(this.options as SetupOptions).token}\n`;
     await this.action(
       new InjectIntoEncryptedFile(this, await Trails.application!.credentials(), content, {
-        after: /(?![\s\S])/,
+        after: /$/,
       }),
     );
   }

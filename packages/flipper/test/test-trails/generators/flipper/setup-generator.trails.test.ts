@@ -1,9 +1,12 @@
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Application, Trails } from "@blazetrails/trailties";
 import "@blazetrails/trailties/generators";
 import { TestCase } from "@blazetrails/trailties/generators/test-case";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   generatedApp,
   type GeneratedApp,
@@ -12,32 +15,51 @@ import {
 import "../../../../lib/flipper.js";
 import { SetupGenerator } from "../../../../lib/generators/flipper/setup-generator.js";
 
-class SetupGeneratorRevokeApp extends Application {}
-class SetupGeneratorRevokeTest extends TestCase {}
-SetupGeneratorRevokeTest.tests(SetupGenerator);
-SetupGeneratorRevokeTest.destination(
-  File.expandPath("../../../../tmp/setup-generator-revoke", import.meta.dirname),
+class SetupGeneratorTrailsApp extends Application {}
+class SetupGeneratorTrailsTest extends TestCase {}
+SetupGeneratorTrailsTest.tests(SetupGenerator);
+SetupGeneratorTrailsTest.destination(
+  File.expandPath("../../../../tmp/setup-generator-trails", import.meta.dirname),
 );
-registerSpecType(/^SetupGeneratorRevokeTest$/, SetupGeneratorRevokeTest);
+registerSpecType(/^SetupGeneratorTrailsTest$/, SetupGeneratorTrailsTest);
 
-describe("SetupGeneratorRevokeTest", () => {
-  it("removes the token from the first dotenv file that holds it", async (context) => {
-    const t = context.testCase as TestCase;
-    Trails.application = SetupGeneratorRevokeApp.instance();
+describe("SetupGeneratorTrailsTest", () => {
+  let t: TestCase;
+
+  beforeEach(async (context) => {
+    t = context.testCase as TestCase;
+    Trails.application = SetupGeneratorTrailsApp.instance();
     await Trails.application.loadGenerators();
     t.prepareDestination();
-    try {
-      File.write(File.join(t.destinationRoot, ".env"), "A=1\n");
-      await t.runGenerator(["--token", "abc123"]);
-      await t.assertFile(".env", /^FLIPPER_CLOUD_TOKEN=abc123$/m);
+  });
 
-      File.write(File.join(t.destinationRoot, ".env.development"), "B=1\n");
-      await t.runGenerator(["--token", "abc123"], { behavior: "revoke" });
-      await t.assertFile(".env.development", "B=1\n");
-      await t.assertFile(".env", "A=1\n");
-    } finally {
-      t.rmRf(t.destinationRoot);
-    }
+  afterEach(() => t.rmRf(t.destinationRoot));
+
+  it("removes the token from the first dotenv file that holds it", async () => {
+    File.write(File.join(t.destinationRoot, ".env"), "A=1\n");
+    await t.runGenerator(["--token", "abc123"]);
+    await t.assertFile(".env", /^FLIPPER_CLOUD_TOKEN=abc123$/m);
+
+    File.write(File.join(t.destinationRoot, ".env.development"), "B=1\n");
+    await t.runGenerator(["--token", "abc123"], { behavior: "revoke" });
+    await t.assertFile(".env.development", "B=1\n");
+    await t.assertFile(".env", "A=1\n");
+  });
+
+  it("reports that it appends the token to the credentials", async () => {
+    await Dir.chdir(t.destinationRoot, async () => {
+      FileUtils.mkdirP("config");
+      setEnv("TRAILS_MASTER_KEY", "a".repeat(32));
+      try {
+        Trails.application = class CredentialsStatusApp extends Application {}.instance();
+        await (await Trails.application.credentials()).write("");
+        expect(await t.runGenerator(["--token", "abc123"])).toMatch(
+          /append {2}config\/credentials\.yml\.enc/,
+        );
+      } finally {
+        setEnv("TRAILS_MASTER_KEY", null);
+      }
+    });
   });
 });
 
