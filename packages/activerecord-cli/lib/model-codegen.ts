@@ -241,8 +241,11 @@ function planModels(
   }
 
   for (const { fromCls, toCls, column, unique, belongsToName, opts } of belongsTos) {
+    const { columns } = kept.find((t) => t.name === toCls.tableName)!;
     const isTaken = (name: string): boolean =>
-      Base.isDangerousAttributeMethod(name) || toCls.associations.some((a) => a.name === name);
+      Base.isDangerousAttributeMethod(name) ||
+      columns.some((c) => camelize(c.name, false) === name) ||
+      toCls.associations.some((a) => a.name === name);
     const inverseBaseName = unique ? underscore(fromCls.name) : pluralize(underscore(fromCls.name));
     const roleName = `${underscore(belongsToName)}_${inverseBaseName}`;
 

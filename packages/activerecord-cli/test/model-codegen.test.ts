@@ -495,13 +495,10 @@ export class Review extends Base {
   });
 
   function profiles(opts: Parameters<typeof table>[1]): string {
-    return generateModels(
-      [
-        table("authors"),
-        table("profiles", { foreignKeys: [fk("profiles", "authors", "author_id")], ...opts }),
-      ],
-      { noHeader: true },
-    );
+    return generateModels([
+      table("authors"),
+      table("profiles", { foreignKeys: [fk("profiles", "authors", "author_id")], ...opts }),
+    ]);
   }
 
   it("gives hasOne for a foreign key with a unique index of its own", () => {
@@ -530,22 +527,13 @@ export class Review extends Base {
   });
 
   it("names a second hasOne for its role, with the class it reads", () => {
-    const out = generateModels(
-      [
-        table("authors"),
-        table("profiles", {
-          foreignKeys: [
-            fk("profiles", "authors", "author_id"),
-            fk("profiles", "authors", "editor_id"),
-          ],
-          indexes: [
-            { columns: ["author_id"], unique: true },
-            { columns: ["editor_id"], unique: true },
-          ],
-        }),
+    const out = profiles({
+      foreignKeys: [fk("profiles", "authors", "author_id"), fk("profiles", "authors", "editor_id")],
+      indexes: [
+        { columns: ["author_id"], unique: true },
+        { columns: ["editor_id"], unique: true },
       ],
-      { noHeader: true },
-    );
+    });
     expect(out).toContain('this.hasOne("profile");');
     expect(out).toContain(
       'this.hasOne("editorProfile", { className: "Profile", foreignKey: "editor_id" });',
@@ -561,6 +549,17 @@ export class Review extends Base {
       }),
     ]);
     expect(out).toContain('this.hasOne("orderTransaction", { className: "Transaction" });');
+  });
+
+  it("names an association for its role where the table has a column of its name", () => {
+    const out = generateModels([
+      table("users", { columns: [{ name: "home_page", type: "json", null: true }] }),
+      table("home_pages", {
+        foreignKeys: [fk("home_pages", "users", "user_id")],
+        indexes: [{ columns: ["user_id"], unique: true }],
+      }),
+    ]);
+    expect(out).toContain('this.hasOne("userHomePage", { className: "HomePage" });');
   });
 
   it("gives optional: true for a nullable foreign key only", () => {
