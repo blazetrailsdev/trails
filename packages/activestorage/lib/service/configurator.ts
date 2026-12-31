@@ -21,9 +21,12 @@ export class Configurator {
   readonly configurations: Record<string, Record<string, unknown>>;
 
   /** @noRailsEquivalent PERMANENT */
-  static async load(configurations: Record<string, Record<string, unknown>>): Promise<void> {
-    for (const { service } of Object.values(configurations)) {
-      const className = String(service);
+  static async load(
+    configurations: Record<string, Record<string, unknown> | null | undefined>,
+  ): Promise<void> {
+    for (const config of Object.values(configurations)) {
+      if (config == null) continue;
+      const className = String(config.service);
       if (!Object.hasOwn(services, camelize(className))) continue;
       const load = services[camelize(className)];
       loadErrors.delete(className);
