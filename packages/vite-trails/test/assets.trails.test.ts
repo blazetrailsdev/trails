@@ -270,6 +270,13 @@ describe("ViteTrails::Assets", () => {
         const [, headers] = await new Assets(() => [404, {}, []]).call(MockRequest.envFor(path));
         expect(await read((headers as Record<string, string>).location)).toContain(content);
       }
+
+      await File.writeAsync(`${shared}/deep/y.css`, ".edited { color: red; }\n");
+      await viteAssetsIn("development");
+      const [, headers] = await new Assets(() => [404, {}, []]).call(
+        MockRequest.envFor("/stylesheets/deep/y.css"),
+      );
+      expect(await read((headers as Record<string, string>).location)).toContain(".edited");
     } finally {
       for (const link of links) await FileUtils.rmRfAsync(link);
     }

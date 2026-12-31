@@ -37,7 +37,9 @@ const EngineAssets = {
     return Object.freeze([
       ...new Set([
         ...paths,
-        ...Assets.paths.map((path) => `${new Pathname(path).relativePathFrom(this.root)}/**/*`),
+        ...Assets.paths.map(
+          (path) => `${new Pathname(path).relativePathFrom(this.root)}/**{,/*/**}/*`,
+        ),
         "config/{application,environments/*}.{js,ts}",
       ]),
     ]);
