@@ -1650,8 +1650,8 @@ const ASN1_MASK_CANON = [0x0c, 0x13, 0x14, 0x16, 0x1a, 0x1c, 0x1e];
 
 /** The types `d2i_X509_NAME` reads for an entry (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509name.c:169`). */
 const NAME_ENTRY_TYPES = [
-  0x03, 0x07, 0x08, 0x09, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x12, 0x13, 0x14, 0x16, 0x1c, 0x1d, 0x1e,
-  0x30,
+  0x03, 0x07, 0x08, 0x09, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x12, 0x13, 0x14, 0x16, 0x1c, 0x1d,
+  0x1e,
 ];
 
 /** `DEFAULT_OBJECT_TYPE` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509name.c:553`), `V_ASN1_UTF8STRING`. */
@@ -2365,13 +2365,42 @@ function _derToNameValues(der: Uint8Array): [string, Uint8Array, number][] {
     .flatMap((rdn) => _derSeq(rdn.value))
     .map((attr) => {
       const [oid, entry] = _derSeq(attr.value);
+      if (entry.tag === 0x10) throw new NameError("d2i_X509_NAME");
+      if (entry.tag === 0x30) return [_derToOid(oid.value), entry.raw, 0x10];
       return [_derToOid(oid.value), entry.value, entry.tag];
     });
+}
+
+function _nameValueData(value: Uint8Array, type: number): Uint8Array {
+  if (type !== 0x03) return value;
+  const data = value.slice(1);
+  if (data.length > 0) data[data.length - 1] &= 0xff << value[0];
+  return data;
+}
+
+function _nameValueToDer(value: Uint8Array, type: number): Uint8Array {
+  if (type === 0x10) return value;
+  if (type !== 0x03) return _der(type, value);
+  const last = value.at(-1) ?? 1;
+  return _der(type, Uint8Array.of(31 - Math.clz32(last & -last)), value);
+}
+
+function _nameEntry(
+  oid: string,
+  value: Uint8Array,
+  type: number,
+): [string, string | Uint8Array, number] {
+  if (type === ASN1.UTF8STRING) return [oid, _decodeUtf8(value), type];
+  return [oid, value.every((byte) => byte < 0x80) ? _byteString(value) : value, type];
 }
 
 function _isNameValue(value: Uint8Array, type: number): boolean {
   if (!NAME_ENTRY_TYPES.includes(type)) return false;
   try {
+    if (type === 0x10) {
+      const element = _derRead(value, 0);
+      return element.tag === 0x30 && element.end === value.length;
+    }
     _asn1StringToText(value, type);
     return true;
   } catch {
@@ -2383,9 +2412,10 @@ function _derToNameEntries(der: Uint8Array): [string, string | Uint8Array, numbe
   const seq = ASN1.decode(der);
   if (!(seq instanceof ASN1.Sequence)) throw new NameError("d2i_X509_NAME");
   return _derToNameValues(der).map(([oid, value, type]) => {
-    if (!_isNameValue(value, type)) throw new NameError("d2i_X509_NAME");
-    if (type === ASN1.UTF8STRING) return [oid, _decodeUtf8(value), type];
-    return [oid, value.every((byte) => byte < 0x80) ? _byteString(value) : value, type];
+    if (!_isNameValue(value, type) || (type === 0x03 && !(value[0] <= 7))) {
+      throw new NameError("d2i_X509_NAME");
+    }
+    return _nameEntry(oid, _nameValueData(value, type), type);
   });
 }
 
@@ -2476,7 +2506,12 @@ function _nameEq(a: Name, b: Name): boolean {
                 .replace(/[ \t\n\v\f\r]+/g, " ")
                 .replace(/[A-Z]+/g, (s) => s.toLowerCase()),
             ]
-          : [oid, _byteString(value), type],
+          : [
+              oid,
+              _byteString(_nameValueData(value, type)),
+              type,
+              type === 0x03 && value.length > 1 ? value[0] : 0,
+            ],
       ),
     );
   return canon(a) === canon(b);
@@ -2508,10 +2543,10 @@ export class Name {
     if (Array.isArray(arg)) {
       this._entries = arg.map(([oid, value, type]) => {
         type ??= OBJECT_TYPE_TEMPLATE[oid] ?? DEFAULT_OBJECT_TYPE;
-        if (!_isNameValue(typeof value === "string" ? _utf8(value) : value, type)) {
-          throw new NameError("X509_NAME_add_entry_by_txt");
-        }
-        return [oid, value, type];
+        let bytes = typeof value === "string" ? _utf8(value) : value;
+        if (!_isNameValue(bytes, type)) throw new NameError("X509_NAME_add_entry_by_txt");
+        while (type === 0x03 && bytes.at(-1) === 0) bytes = bytes.subarray(0, -1);
+        return _nameEntry(oid, bytes, type);
       });
       return;
     }
@@ -2554,7 +2589,9 @@ export class Name {
         )
         .join("");
     const values = _derToNameValues(this.toDer());
-    return this._entries.map(([key], at) => `/${key}=${escape(values[at][1])}`).join("");
+    return this._entries
+      .map(([key], at) => `/${key}=${escape(_nameValueData(values[at][1], values[at][2]))}`)
+      .join("");
   }
 
   /**
@@ -2598,7 +2635,11 @@ export class Name {
         if (oid === undefined) throw new ArgumentError(`invalid field name: ${key}`);
         return _der(
           0x31,
-          _der(0x30, _derOid(oid), _der(type, typeof value === "string" ? _utf8(value) : value)),
+          _der(
+            0x30,
+            _derOid(oid),
+            _nameValueToDer(typeof value === "string" ? _utf8(value) : value, type),
+          ),
         );
       }),
     );

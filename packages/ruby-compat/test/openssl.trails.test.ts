@@ -123,6 +123,29 @@ describe("OpenSSL::X509::Name", () => {
     expect(copy.equals(name)).toBe(true);
   });
 
+  it("reads a BIT STRING without its unused-bits byte, as to_a does", () => {
+    expect(named(0x03, 0, 0x61).toA()).toEqual([["CN", "a", 3]]);
+    expect(named(0x03, 3, 0x61).toA()).toEqual([["CN", "`", 3]]);
+    expect(named(0x03, 7, 0xff).equals(named(0x03, 7, 0x80))).toBe(true);
+    expect(named(0x03, 0, 0x60).equals(named(0x03, 5, 0x60))).toBe(false);
+    expect(() => named(0x03)).toThrow(OpenSSL.X509.NameError);
+    expect(() => named(0x03, 8, 0x61)).toThrow(OpenSSL.X509.NameError);
+  });
+
+  it("writes a BIT STRING with its unused-bits byte", () => {
+    const der = (value: string) => [...new OpenSSL.X509.Name([["CN", value, 3]]).toDer()];
+    expect(der("abcd").slice(-7)).toEqual([0x03, 5, 2, 0x61, 0x62, 0x63, 0x64]);
+    expect(der("ab\0\0").slice(-5)).toEqual([0x03, 3, 1, 0x61, 0x62]);
+    expect(der("\0").slice(-3)).toEqual([0x03, 1, 0]);
+  });
+
+  it("reads a SEQUENCE as the whole element, of type 16", () => {
+    const name = named(0x30, 0x02, 1, 5);
+    expect(name.toA()).toEqual([["CN", "0\x03\x02\x01\x05", 16]]);
+    expect(new OpenSSL.X509.Name(name.toA()).toDer()).toEqual(name.toDer());
+    expect(() => named(0x10, 0x30, 0)).toThrow(OpenSSL.X509.NameError);
+  });
+
   it("new encodes text as UTF-8 for every string type", () => {
     expect([...new OpenSSL.X509.Name([["CN", "é", 0x14]]).toDer()].slice(-4)).toEqual([
       0x14, 2, 0xc3, 0xa9,
