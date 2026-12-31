@@ -92,6 +92,7 @@ export const EXTRACTOR_OUTPUT_FIELDS = [
   "inventedArms",
   "missingRailsRaises",
   "inlinedFrom",
+  "assignedIvars",
   "missingRailsCallReasons",
   "missingRailsArgsReasons",
   "recv",

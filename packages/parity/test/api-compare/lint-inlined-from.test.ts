@@ -475,6 +475,46 @@ describe("inlinedFromFindings", () => {
   });
 });
 
+describe("inlinedFromFindings on a constructor compare.ts paired with a module", () => {
+  const STEPS = tag("Steps#initialize", `${AR}/steps.rb:2-5`);
+  const modules = {
+    Ladder: entity("ladder.rb", [def("initialize", `${AR}/ladder.rb`, 2, 5)]),
+    Steps: entity("steps.rb", [def("initialize", `${AR}/steps.rb`, 2, 5)]),
+    SteppedTask: {
+      ...entity("stepped_task.rb"),
+      includedHookMixins: [{ kind: "include", names: ["Steps"] }],
+    },
+  };
+  const stepped = {
+    packages: { activerecord: { classes: {}, modules } },
+  } as unknown as ApiManifest;
+  const found = (inlinedFrom: InlinedFrom[]) => {
+    const ctor = { ...def("constructor", "", 1, 1), file: "stepped-task.ts", inlinedFrom };
+    const ts = {
+      packages: {
+        activerecord: { classes: { Base: entity("stepped-task.ts", [ctor]) }, modules: {} },
+      },
+    } as unknown as ApiManifest;
+    const pair = { package: "activerecord", tsFile: "stepped-task.ts", owner: "Base" };
+    return inlinedFromFindings(
+      stepped,
+      ts,
+      ["activerecord"],
+      [{ ...pair, rubyModule: "SteppedTask" }],
+    ).map((f) => `${f.hook} ${f.message}`);
+  };
+
+  it("reads the module's `included` hook as its includer's ancestors", () => {
+    expect(found([STEPS])).toEqual([]);
+  });
+
+  it("flags a tag naming a module the includer does not reach", () => {
+    expect(found([STEPS, tag("Ladder#initialize", `${AR}/ladder.rb:2-5`)])).toEqual([
+      "Ladder#initialize names a module SteppedTask does not include or prepend",
+    ]);
+  });
+});
+
 describe("inlinedFromFindings on a Ruby superclass from another gem", () => {
   const AD = `${RAILS}/actionpack/lib/action_dispatch`;
   const store = {

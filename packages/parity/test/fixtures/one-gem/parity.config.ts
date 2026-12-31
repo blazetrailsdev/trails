@@ -26,7 +26,7 @@ export default defineParityConfig({
   conventions: {
     pathSegmentAliases: {},
     rubyFileTsOverrideGroups: [],
-    tokenRenames: { erb: "tse" },
+    tokenRenames: { erb: "tse", rb: "js" },
     tsClassRenames: {},
     phraseRenames: {},
     rubyOnlyClasses: [],

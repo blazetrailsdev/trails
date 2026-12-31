@@ -1150,6 +1150,10 @@ class ApiExtractor
       @in_sclass ? (target[:classIvars] ||= Set.new) : (target[:ivars] ||= Set.new),
       target[:classIvars] ||= Set.new,
     )
+    if name == "initialize" && @modules[fqn] && !@in_sclass
+      collect_assigned_ivars(node[3], assigned = Set.new)
+      method_info[:assignedIvars] = assigned.sort unless assigned.empty?
+    end
     record_included_hook_mixins(target, node[3], find_params(node)) if @in_sclass && name == "included"
     if INLINED_HOOKS.include?(name) || (@modules[fqn] && !@in_sclass)
       @def_end_lines ||= DefEndLines.new(@source).tap(&:parse).ends
@@ -3148,6 +3152,10 @@ class ApiExtractor
       line: @current_line,
       notes: notes,
     }
+    # A block-less `define_method` takes its signature from a Proc or method
+    # object the walker cannot read (`Kernel.instance_method(:respond_to?)`,
+    # attribute_methods.rb:531), so the empty param list is a placeholder.
+    entry[:signatureUnknown] = true if notes == "define_method" && body.nil?
     record_body_facts(entry, body, params_node, fqn) if body
     collect_assigned_ivars(body, @in_sclass ? (target[:classIvars] ||= Set.new) : (target[:ivars] ||= Set.new)) if body
     # Same as process_alias_method: the alias inherits the target's arity, so
@@ -3588,7 +3596,7 @@ class ApiExtractor
       members.each do |member|
         base = "#{member}#{suffix}"
         defs = codegen_template_defs(template, base)
-        forms.each do |prefix_in_def, suffix_in_def, form|
+        forms.each do |prefix_in_def, suffix_in_def, form, takes_params|
           name = "#{prefix_in_def}#{base}#{suffix_in_def}"
           method_name = form == :writer ? "#{name}=" : name
           generated = defs[method_name]
@@ -3606,6 +3614,7 @@ class ApiExtractor
             line: @current_line,
             notes: "class_eval",
           }
+          entry[:signatureUnknown] = true if generated.nil? && form == :reader && takes_params
           record_body_facts(entry, generated[:body], generated[:params], fqn) if generated
           target[:instanceMethods] << entry
         end
@@ -3715,7 +3724,8 @@ class ApiExtractor
   # interpolated `name_local`, as [literal_suffix, :reader|:writer] pairs:
   # `def #{name_local}` is ["", :reader], `def #{name_local}=` is ["", :writer]
   # and `def #{name_local}_polymorphic_url` (polymorphic_routes.rb:158) is
-  # ["_polymorphic_url", :reader]. Reconstructs the template, replacing each
+  # ["_polymorphic_url", :reader]. The last element says whether the `def` opens
+  # a parameter list. Reconstructs the template, replacing each
   # `#{name_local}` with a sentinel, then scans for `def <sentinel>` occurrences.
   # The sentinel is NUL (never present in Ruby source), so the `\s+` in the scan
   # can't ambiguously consume it the way a whitespace marker could.
@@ -3724,8 +3734,8 @@ class ApiExtractor
     template = codegen_template(body, name_local)
     return [] unless template
     forms = []
-    template.scan(/\bdef\s+(\w*)#{SENTINEL}(\w*[?!]?)(=?)/) do |prefix, suffix, writer|
-      forms << [prefix, suffix, writer == "=" ? :writer : :reader]
+    template.scan(/\bdef\s+(\w*)#{SENTINEL}(\w*[?!]?)(=?)[ \t]*(\(?)/) do |prefix, suffix, writer, paren|
+      forms << [prefix, suffix, writer == "=" ? :writer : :reader, paren == "("]
     end
     forms.uniq
   end

@@ -5,6 +5,11 @@ import type {
   InlinedFrom,
   MethodInfo,
 } from "@blazetrails/parity/types";
+import {
+  snakeToCamel,
+  type Conventions,
+  TRAILS_CONVENTIONS,
+} from "@blazetrails/parity/conventions";
 import { TAG } from "./inlined-from-tags.js";
 
 /** The Ruby call-set facts of one body, as compare.ts's call gate reads them. */
@@ -134,6 +139,51 @@ export function moduleAncestors(
   walk(ordered(klass, klassFqn, "prepend"), ancestors.prepended);
   walk(ordered(klass, klassFqn, "include"), ancestors.included);
   return ancestors;
+}
+
+/**
+ * The class a module's `Base` stands for: one that includes `fqn` and nothing
+ * else. `SteppedTask.included` runs `base.include(Steps)`, so no recorded class
+ * includes `Steps`, and the constructor beside the module ports the includer.
+ */
+export function includerOf(mod: ClassInfo, fqn: string): ClassInfo {
+  return {
+    ...mod,
+    includes: [`::${fqn}`],
+    extends: [],
+    prepends: undefined,
+    mixinOrder: undefined,
+    bootMixins: undefined,
+    includedHookMixins: undefined,
+    superclass: undefined,
+    instanceMethods: [],
+    classMethods: [],
+  };
+}
+
+/**
+ * The module of a Ruby file that explains a constructor's tags: every cited
+ * module is among the ancestors {@link includerOf} gives its includer.
+ * Undefined when none does, or when several do and none is named `owner`.
+ */
+export function moduleOfTaggedConstructor(
+  owner: string,
+  tags: readonly InlinedFrom[],
+  mirrored: readonly { fqn: string; info: ClassInfo }[],
+  modules: Record<string, unknown>,
+  resolve: (incName: string, contextFqn: string) => string,
+): string | undefined {
+  const explains = mirrored
+    .filter(({ fqn, info }) => {
+      if (!Object.hasOwn(modules, fqn)) return false;
+      const ancestors = moduleAncestors(includerOf(info, fqn), fqn, modules, resolve);
+      const held = [...ancestors.prepended, ...ancestors.included];
+      return tags.every((tag) => held.includes(tag.module));
+    })
+    .map(({ fqn }) => fqn);
+  if (explains.length < 2) return explains[0];
+  const named = explains.filter((fqn) => shortName(fqn) === shortName(owner));
+  return named.length === 1 ? named[0] : undefined;
 }
 
 /**
@@ -445,6 +495,25 @@ export function inlinedRubyBody(segments: readonly MethodInfo[]): RubyBody {
     receiverNames,
     stringEvals,
   };
+}
+
+/**
+ * The ivars the chain's module bodies assign that the tagged constructor does
+ * not, as `@ivar → _ivar` rows. No call names an assignment, so a dropped
+ * `@step = 0` leaves every call gate silent.
+ */
+export function unassignedIvars(
+  segments: readonly MethodInfo[],
+  assigned: readonly string[] | undefined,
+  conventions: Conventions = TRAILS_CONVENTIONS,
+): string[] {
+  if (assigned === undefined) return [];
+  const bare = (name: string): string => name.replace(/^[#_]+/, "");
+  const fields = new Set(assigned.map(bare));
+  const ivars = new Set(segments.flatMap((segment) => segment.assignedIvars ?? []));
+  return [...ivars]
+    .filter((ivar) => !fields.has(bare(snakeToCamel(ivar, conventions))))
+    .map((ivar) => `@${ivar} → _${bare(snakeToCamel(ivar, conventions))}`);
 }
 
 /** The call sites of a chain, in chain order, with each consumed `super` dropped. */

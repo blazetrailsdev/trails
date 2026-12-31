@@ -18,6 +18,7 @@
     "packages/parity/test/api-compare/compare-arity-pool.test.ts",
     "packages/parity/test/api-compare/compare-guessed-mirror.test.ts",
     "packages/parity/test/api-compare/compare-inlined-from.test.ts",
+    "packages/parity/test/api-compare/compare-installed-callee.test.ts",
     "packages/parity/test/api-compare/compare-module-singleton.test.ts",
     "packages/parity/test/api-compare/config-root.test.ts",
     "packages/parity/test/api-compare/config.test.ts",

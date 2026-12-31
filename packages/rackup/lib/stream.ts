@@ -113,9 +113,10 @@ export const Reader = {
       return null;
     }
 
-    if (this._buffer.length > length) {
+    const bytesize = this._buffer.length;
+    if (bytesize > length) {
       chunk = byteslice(this._buffer, 0, length)!;
-      this._buffer = byteslice(this._buffer, length, this._buffer.length);
+      this._buffer = byteslice(this._buffer, length, bytesize);
     } else {
       chunk = this._buffer;
       this._buffer = null;

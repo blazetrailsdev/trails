@@ -304,10 +304,6 @@ export class Response {
     this._body = value;
   }
 
-  includes(key: string): boolean {
-    return key in this.headers;
-  }
-
   redirect(target: string, status = 302): void {
     this.status = status;
     this.setHeader("location", target);

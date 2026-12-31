@@ -48,6 +48,7 @@ import { sourceDigest, sourceDigestPath } from "./build-freshness.js";
 import { unreadableArtifactsMessage } from "./gate-regen.js";
 import {
   INLINED_FROM_PAIRS_FILE,
+  includerOf,
   inheritedModules,
   moduleAncestors,
   shortName,
@@ -328,7 +329,12 @@ export function inlinedFromFindings(
         mirrored.find((entity) => entity.fqn.split("::").pop() === short) ??
         (classes.length === 1 && declared.length === 1 ? classes[0] : undefined);
       const ancestry = counterpart && withTsSuperclass(counterpart, klass, name, rubyClasses);
-      const reached = ancestry && reachedHooks(ancestry, modules, rubyClasses);
+      // compare.ts pairs a constructor with a module only as its includer's.
+      const includer =
+        ancestry && paired !== undefined && modules.has(ancestry.fqn)
+          ? { ...ancestry, info: includerOf(ancestry.info, ancestry.fqn) }
+          : ancestry;
+      const reached = includer && reachedHooks(includer, modules, rubyClasses);
       let member: string | undefined;
       const report = (hook: string, message: string, fix?: InlinedFromFinding["fix"]) =>
         findings.push({

@@ -93,6 +93,13 @@ export interface CallSite {
    * constructor the class inherits rather than any `constructor` in scope.
    */
   newOf?: string;
+  /**
+   * TS side only, on a site that passes a `nil`: the parameters of the callee
+   * where it is declared in an installed package (`node_modules`), read from its
+   * `.d.ts`. No manifest holds that package, so the call-args gate has no other
+   * signature to tell inert padding from a value by.
+   */
+  installedParams?: ParamInfo[];
 }
 
 export interface ParamInfo {
@@ -292,6 +299,11 @@ export interface MethodInfo {
   /** TS-side only (RFC 0188, RFC 0197): the Ruby bodies a constructor or
    *  method names as inlined into it, via `@inlinedFrom`, in written order. */
   inlinedFrom?: InlinedFrom[];
+  /** The instance state the body itself assigns, sorted. Ruby side: the ivars of
+   *  a module's `initialize`, without the `@`. TS side: the fields a constructor
+   *  carrying `inlinedFrom` sets, with their class's initialized fields and
+   *  parameter properties. See inlined-bodies.ts `unassignedIvars`. */
+  assignedIvars?: string[];
   /** TS-side only (RFC 0234 § Design 2(a)): a `static new` whose body
    *  `foldStaticNewIntoConstructor` handed to its non-public constructor. */
   foldedIntoConstructor?: boolean;
@@ -342,7 +354,7 @@ export interface MethodInfo {
    */
   bodyless?: boolean;
   /**
-   * TS-side only: a private, non-callable `_name` instance field, which is how
+   * TS-side only: a private or `@internal`, non-callable `_name` instance field, which is how
    * TS spells the ivar `@name`. It holds state and ports no method, so
    * extra-surface.ts#inlinedModuleMembers does not count it as a body.
    */
@@ -404,6 +416,13 @@ export interface MethodInfo {
    * `resolve_aliases!` and arity.ts `isForwardingRubyEntry`.
    */
   aliasResolved?: boolean;
+  /**
+   * Ruby-side only, `notes: "define_method"` or `"class_eval"` entries: the call
+   * passed a Proc or a method object in place of a block, or the evaluated string
+   * did not parse, so `params: []` is a placeholder. See arity.ts
+   * `isForwardingRubyEntry`.
+   */
+  signatureUnknown?: boolean;
   /**
    * Ruby-side only, on a module's `classMethods`: recorded inside the module's
    * `included do … end` block, so ActiveSupport::Concern defines it on the

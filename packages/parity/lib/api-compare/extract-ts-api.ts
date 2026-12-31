@@ -207,6 +207,16 @@ const rubyCompatBindings = new WeakMap<ts.SourceFile, ReadonlyMap<string, string
 
 const activeSupportBindings = new WeakMap<ts.SourceFile, ReadonlyMap<string, string>>();
 
+/** The calls that write an ivar named by a string, on their first argument. */
+const IVAR_SETTERS = new Set(["rbObjIvarSet", "rbIvarSet", "Reflect.set"]);
+
+/** The modules that export ruby-compat's `include` and `extend`. */
+const MIXIN_SPECIFIERS: ReadonlySet<string> = new Set([
+  "@blazetrails/activesupport",
+  "@blazetrails/ruby-compat",
+  "@blazetrails/ruby-compat/include",
+]);
+
 interface CacheEntry {
   schemaVersion: string;
   fingerprint: string;
@@ -2294,8 +2304,8 @@ export function extractFromProgram(
     }
   }
 
-  // Include-detection pass: every `include(Host, Mod)` call (from
-  // `@blazetrails/activesupport`) is recorded as `Host.extends += Mod`,
+  // Include-detection pass: every `include(Host, Mod)` call (imported from
+  // {@link MIXIN_SPECIFIERS}) is recorded as `Host.extends += Mod`,
   // so compare.ts's existing `getInherited` walker folds Mod's methods
   // into Host's TS surface. Without this the host class's file looks
   // empty of the mixed-in methods even when Rails reports them as part
@@ -2309,24 +2319,7 @@ export function extractFromProgram(
     if (sourceFile.fileName.endsWith(".test.ts")) continue;
     if (sourceFile.fileName.endsWith(".d.ts")) continue;
 
-    let importsInclude = false;
-    ts.forEachChild(sourceFile, (n) => {
-      if (
-        !ts.isImportDeclaration(n) ||
-        !ts.isStringLiteral(n.moduleSpecifier) ||
-        n.moduleSpecifier.text !== "@blazetrails/activesupport" ||
-        !n.importClause?.namedBindings ||
-        !ts.isNamedImports(n.importClause.namedBindings)
-      ) {
-        return;
-      }
-      for (const el of n.importClause.namedBindings.elements) {
-        if ((el.propertyName ?? el.name).text === "include") importsInclude = true;
-      }
-    });
-    if (!importsInclude) continue;
-
-    forEachCallNamed(sourceFile, "include", (call) => {
+    forEachMixinCall(sourceFile, "include", (call) => {
       if (call.arguments.length < 2) return;
       const [hostArg, modArg0] = call.arguments;
       if (!ts.isIdentifier(hostArg)) return;
@@ -2475,24 +2468,7 @@ export function extractFromProgram(
     if (sourceFile.fileName.endsWith(".test.ts")) continue;
     if (sourceFile.fileName.endsWith(".d.ts")) continue;
 
-    let importsExtend = false;
-    ts.forEachChild(sourceFile, (n) => {
-      if (
-        !ts.isImportDeclaration(n) ||
-        !ts.isStringLiteral(n.moduleSpecifier) ||
-        n.moduleSpecifier.text !== "@blazetrails/activesupport" ||
-        !n.importClause?.namedBindings ||
-        !ts.isNamedImports(n.importClause.namedBindings)
-      ) {
-        return;
-      }
-      for (const el of n.importClause.namedBindings.elements) {
-        if ((el.propertyName ?? el.name).text === "extend") importsExtend = true;
-      }
-    });
-    if (!importsExtend) continue;
-
-    forEachCallNamed(sourceFile, "extend", (call) => {
+    forEachMixinCall(sourceFile, "extend", (call) => {
       if (call.arguments.length < 2) return;
       const [hostArg, modArg] = call.arguments;
       if (!ts.isIdentifier(hostArg)) return;
@@ -2686,24 +2662,40 @@ export function loopedIncludeModules(
 }
 
 /**
- * Recursively visit every `name(...)` call expression under `root` where the
- * callee is a bare identifier equal to `name`. Used by the include/extend
- * detection passes so calls nested inside a module-level helper function
- * (not just top-level expression statements) are still attributed to the host
- * class — see the include-detection pass for the abstract-adapter.ts case.
+ * Recursively visit every call of the `include` / `extend` that `sourceFile`
+ * imports from {@link MIXIN_SPECIFIERS}, under the local name it binds. Calls nested inside a
+ * module-level helper function (not just top-level expression statements) are
+ * still attributed to the host class: see the include-detection pass for the
+ * abstract-adapter.ts case.
  */
-function forEachCallNamed(
-  root: ts.Node,
-  name: string,
+function forEachMixinCall(
+  sourceFile: ts.SourceFile,
+  name: "include" | "extend",
   visit: (call: ts.CallExpression) => void,
 ): void {
+  const locals = new Set<string>();
+  for (const node of sourceFile.statements) {
+    if (
+      !ts.isImportDeclaration(node) ||
+      !ts.isStringLiteral(node.moduleSpecifier) ||
+      !MIXIN_SPECIFIERS.has(node.moduleSpecifier.text) ||
+      !node.importClause?.namedBindings ||
+      !ts.isNamedImports(node.importClause.namedBindings)
+    ) {
+      continue;
+    }
+    for (const el of node.importClause.namedBindings.elements) {
+      if ((el.propertyName ?? el.name).text === name) locals.add(el.name.text);
+    }
+  }
+  if (locals.size === 0) return;
   const walk = (n: ts.Node): void => {
-    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === name) {
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && locals.has(n.expression.text)) {
       visit(n);
     }
     ts.forEachChild(n, walk);
   };
-  ts.forEachChild(root, walk);
+  ts.forEachChild(sourceFile, walk);
 }
 
 /**
@@ -3672,6 +3664,15 @@ export function paramsOfCallableRef(
   const signatures = checker.getTypeAtLocation(expr).getCallSignatures();
   if (signatures.length === 0) return null;
   return paramsOfSignatures(signatures);
+}
+
+/** The parameters of a property's method declaration, of its widest overload. */
+function widestMethodParams(prop: ts.Symbol): ParamInfo[] | undefined {
+  const overloads = (prop.declarations ?? []).filter(ts.isMethodDeclaration);
+  if (overloads.length === 0) return undefined;
+  return extractParameters(
+    overloads.reduce((a, b) => (b.parameters.length > a.parameters.length ? b : a)).parameters,
+  );
 }
 
 /**
@@ -6380,7 +6381,15 @@ export function foldStaticNewIntoConstructor(
     ctor.skeleton,
     (t) => t.startsWith("new:") || t === "ref:rbClassNewInstance",
   );
-  for (const key of ["inlinedFrom", "calls", "callSeq", "callArgs", "skeleton"] as const) {
+  if (staticNew.assignedIvars !== undefined) ctor.assignedIvars = staticNew.assignedIvars;
+  for (const key of [
+    "inlinedFrom",
+    "assignedIvars",
+    "calls",
+    "callSeq",
+    "callArgs",
+    "skeleton",
+  ] as const) {
     delete staticNew[key];
   }
   staticNew.foldedIntoConstructor = true;
@@ -6541,7 +6550,9 @@ export function extractClass(
       ...(memberMissingRailsArgsReasons !== undefined
         ? { missingRailsArgsReasons: memberMissingRailsArgsReasons }
         : {}),
-      ...(inlinedFrom !== undefined ? { inlinedFrom } : {}),
+      ...(inlinedFrom !== undefined
+        ? { inlinedFrom, assignedIvars: constructorAssignedFields(node) }
+        : {}),
     };
     const isStatic = hasModifier(member, ts.SyntaxKind.StaticKeyword);
     const line = member.getSourceFile().getLineAndCharacterOfPosition(member.getStart()).line + 1;
@@ -6728,7 +6739,7 @@ export function extractClass(
         ...tagged,
         ...(aliasParams ? { aliasParams } : {}),
         ...(valueAdmitsBoolean !== undefined ? { admitsBoolean: valueAdmitsBoolean } : {}),
-        ...(visibility === "private" &&
+        ...((visibility === "private" || internal) &&
         !isStatic &&
         memberName.startsWith("_") &&
         checker.getNonNullableType(checker.getTypeAtLocation(member)).getCallSignatures().length ===
@@ -6900,7 +6911,10 @@ function extractInterface(
                 instanceMethods.push({
                   name: propName,
                   visibility: propVisibility,
-                  params: paramsOfSignatures(signatures),
+                  // `Included<>` retypes a `this`-typed member as
+                  // `(...args: A) => R`, whose one parameter is the mapped
+                  // type's; the method it was read from names its own.
+                  params: widestMethodParams(prop) ?? paramsOfSignatures(signatures),
                   line: 0,
                   file,
                   bodyless: true,
@@ -8767,9 +8781,7 @@ function thrownMessages(
     ts.isPropertyAccessExpression(thrown.expression) &&
     /^([A-Z]\w*\.)*[A-Z]\w*$/.test(thrown.expression.expression.getText());
   if (!built && !ts.isNewExpression(thrown)) return [];
-  const callee = built
-    ? (thrown.expression as ts.PropertyAccessExpression).expression
-    : thrown.expression;
+  const callee = built ? thrown.expression.expression : thrown.expression;
   const cls = callee.getText().split(".").at(-1);
   return [...(thrown.arguments ?? []), ...more].flatMap((arg) => {
     const parts = (messageParts(arg) ?? []).map((part) => part ?? "\0");
@@ -8929,6 +8941,7 @@ function recordCallSite(
         : ts.isPropertyAccessExpression(callee)
           ? callee.name.text
           : undefined;
+    const installedParams = args.includes("nil") ? installedCalleeParams(call) : undefined;
     sites.push({
       name,
       args,
@@ -8939,10 +8952,27 @@ function recordCallSite(
         : {}),
       ...(rubyCompat !== undefined ? { rubyCompat } : {}),
       ...(activeSupport !== undefined ? { activeSupport } : {}),
+      ...(installedParams !== undefined ? { installedParams } : {}),
     });
   }
 
   call.arguments?.forEach(visit);
+}
+
+/**
+ * The parameters of the signature `call` resolves to, when an installed package
+ * declares it. A workspace package is a symlink the program reads at its real
+ * path, so its callee is left to the manifest's own signatures, and TypeScript's
+ * lib files declare JavaScript's methods, not a port's.
+ */
+function installedCalleeParams(
+  call: ts.CallExpression | ts.NewExpression,
+): ParamInfo[] | undefined {
+  const declaration = currentChecker?.getResolvedSignature(call)?.declaration;
+  if (declaration === undefined || !ts.isFunctionLike(declaration)) return undefined;
+  const file = declaration.getSourceFile().fileName;
+  if (!file.includes("/node_modules/") || /\/lib\.[^/]*\.d\.ts$/.test(file)) return undefined;
+  return extractParameters(declaration.parameters);
 }
 
 /**
@@ -10917,6 +10947,102 @@ function memberVisibility(member: ts.ClassElement): "public" | "private" | "prot
  * accessibility modifier or `readonly`, which TypeScript turns into a field of
  * the class. `undefined` for an ordinary parameter, which declares nothing.
  */
+/**
+ * The instance fields a class with a tagged constructor or `static new` leaves
+ * assigned: what either body writes, the initialized fields and the parameter
+ * properties. The writes are the spellings trails has for `@x = …`:
+ * `this.x = …`, also through a local holding `this` or, in a `static new`, the
+ * instance; `this[_xIvar] = …` for a `Symbol("@x")`; and `rbObjIvarSet`,
+ * `rbIvarSet` or `Reflect.set` on `this`.
+ */
+function constructorAssignedFields(node: ts.ClassLikeDeclaration): string[] {
+  const names = new Set<string>();
+  for (const member of node.members) {
+    const isStatic = hasModifier(member, ts.SyntaxKind.StaticKeyword);
+    if (ts.isPropertyDeclaration(member)) {
+      const name = getMemberName(member);
+      if (name && member.initializer !== undefined && !isStatic) names.add(name);
+    } else if (ts.isConstructorDeclaration(member)) {
+      for (const param of member.parameters) {
+        if (ts.isIdentifier(param.name) && parameterPropertyVisibility(param) !== undefined) {
+          names.add(param.name.text);
+        }
+      }
+      collectAssignedFields(member, false, names);
+    } else if (ts.isMethodDeclaration(member) && isStatic && getMemberName(member) === "new") {
+      collectAssignedFields(member, true, names);
+    }
+  }
+  return [...names].sort();
+}
+
+function collectAssignedFields(body: ts.Node, inStaticNew: boolean, names: Set<string>): void {
+  const holders = new Set<string>();
+  const isInstance = (node: ts.Expression): boolean => {
+    const expr = unwrapArg(node);
+    if (expr.kind === ts.SyntaxKind.ThisKeyword) return !inStaticNew;
+    return ts.isIdentifier(expr) && (inStaticNew || holders.has(expr.text));
+  };
+  const target = (left: ts.Expression): void => {
+    const expr = unwrapArg(left);
+    if (ts.isPropertyAccessExpression(expr)) {
+      if (isInstance(expr.expression)) names.add(expr.name.text);
+    } else if (ts.isElementAccessExpression(expr)) {
+      const name = ivarSymbolName(expr.argumentExpression);
+      if (name !== undefined && isInstance(expr.expression)) names.add(name);
+    } else if (ts.isArrayLiteralExpression(expr)) {
+      expr.elements.forEach(target);
+    } else if (ts.isObjectLiteralExpression(expr)) {
+      for (const prop of expr.properties) {
+        if (ts.isPropertyAssignment(prop)) target(prop.initializer);
+      }
+    }
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      if (isInstance(node.initializer)) holders.add(node.name.text);
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+      node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+    ) {
+      target(node.left);
+    } else if (ts.isCallExpression(node) && IVAR_SETTERS.has(node.expression.getText())) {
+      const [recv, name] = node.arguments;
+      if (name !== undefined && ts.isStringLiteralLike(name) && isInstance(recv)) {
+        names.add(name.text.replace(/^@/, ""));
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(body);
+}
+
+/**
+ * `x` for a constant holding `Symbol("@x")`, an ivar kept off the public type.
+ * Another package's `.d.ts` has only `const _xIvar: unique symbol` to read.
+ */
+function ivarSymbolName(expr: ts.Expression): string | undefined {
+  const name = ts.isPropertyAccessExpression(expr) ? expr.name : expr;
+  let symbol = currentChecker?.getSymbolAtLocation(name);
+  if (symbol !== undefined && symbol.flags & ts.SymbolFlags.Alias) {
+    symbol = currentChecker!.getAliasedSymbol(symbol);
+  }
+  const decl = symbol?.valueDeclaration;
+  if (decl === undefined || !ts.isVariableDeclaration(decl)) return undefined;
+  const init = decl.initializer;
+  if (init === undefined && decl.type?.getText() === "unique symbol") {
+    return /^_?(\w+)Ivar$/.exec(decl.name.getText())?.[1];
+  }
+  if (init === undefined || !ts.isCallExpression(init) || init.expression.getText() !== "Symbol") {
+    return undefined;
+  }
+  const [description] = init.arguments;
+  return description !== undefined && ts.isStringLiteralLike(description)
+    ? /^@(\w+)$/.exec(description.text)?.[1]
+    : undefined;
+}
+
 function parameterPropertyVisibility(
   param: ts.ParameterDeclaration,
 ): "public" | "private" | "protected" | undefined {
