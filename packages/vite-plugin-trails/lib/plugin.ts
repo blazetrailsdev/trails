@@ -131,12 +131,16 @@ function loadPaths(json = env.TRAILS_ENGINE_ASSETS): string[] {
 }
 
 /** @noRailsEquivalent PERMANENT */
-async function filesIn(base: string): Promise<string[]> {
+async function filesIn(base: string, ancestors: string[] = []): Promise<string[]> {
+  if (!(await File.isDirectoryAsync(base))) return [];
+  const real = await File.realpathAsync(base);
+  if (ancestors.includes(real)) return [];
   const files: string[] = [];
   for (const name of (await Dir.globAsync("*", 0, { base })).sort()) {
     const path = getPath().join(base, name);
     if (await File.isFileAsync(path)) files.push(name);
-    else for (const file of await filesIn(path)) files.push(`${name}/${file}`);
+    else
+      for (const file of await filesIn(path, [...ancestors, real])) files.push(`${name}/${file}`);
   }
   return files;
 }
@@ -597,7 +601,9 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       const hasViteRuby = "viteRuby" in config;
       const isClientBuild = hasViteRuby && command === "build" && !config.build?.ssr;
       if (isClientBuild && env.TRAILS_ENGINE_ASSETS === undefined)
-        this.warn("The build leaves out the assets of engines: run it with `bin/vite build`");
+        this.warn(
+          "The build has only the application's own app/assets, not the engines' or a directory the application configures: run it with `bin/vite build`",
+        );
       let entrypoints: [name: string, file: string][] = [];
       if (isClientBuild) {
         assets = await loadPathAssets();

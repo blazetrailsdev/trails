@@ -45,7 +45,7 @@ describe("ViteTrails::Engine", () => {
     const { Application } = await import("@blazetrails/trailties");
     const root = File.realpath(Dir.mktmpdir());
     try {
-      for (const dir of ["app", "first/app/assets", "last/app/assets", "bare"])
+      for (const dir of ["app/app/assets", "first/app/assets", "last/app/assets", "bare"])
         FileUtils.mkdirP(File.join(root, dir));
       const engine = (name: string) =>
         Object.create(TrailsEngine.prototype, {
@@ -77,14 +77,11 @@ describe("ViteTrails::Engine", () => {
       )!;
       await initializer.run(app);
 
-      const mainApp = `${root}/app/assets`;
+      const mainApp = `${root}/app/app/assets`;
       const paths = [mainApp, `${root}/last/app/assets`, `${root}/first/app/assets`];
       expect(Assets.paths).toEqual(paths);
       expect(JSON.parse(viteAssets.env()["TRAILS_ENGINE_ASSETS"])).toEqual({ paths });
       await initializer.run(app);
-      const watched = viteAssets.config().watchedPaths();
-      expect(watched.filter((path) => path === "last/app/assets/**{,/*/**}/*")).toHaveLength(1);
-      expect(watched.filter((path) => path === "app/assets/**{,/*/**}/*")).toHaveLength(1);
       expect(viteAssets.config().watchAdditionalPaths).toEqual([]);
 
       await initializer.run(appWith([{ instance: () => first }, ":main_app", ":all"]));

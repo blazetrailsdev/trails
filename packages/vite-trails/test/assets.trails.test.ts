@@ -7,6 +7,7 @@ import { ViteAssets } from "@blazetrails/vite-assets";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AssetHelper, Assets } from "../lib/assets.js";
 import "../lib/config.js";
+import { Engine } from "../lib/engine.js";
 
 setEnv("VITE_RUBY_SKIP_COMPATIBILITY_CHECK", "true");
 
@@ -269,6 +270,130 @@ describe("ViteTrails::Assets", () => {
       for (const file of Object.keys(files)) await FileUtils.rmRfAsync(file);
     }
   }, 60_000);
+
+  describe("the application's own app/assets paths", () => {
+    const serve = async (path: string) => {
+      const [, headers] = await new Assets(() => [404, {}, []]).call(MockRequest.envFor(path));
+      return read((headers as Record<string, string>).location);
+    };
+    const withPaths = async (paths: string[], block: () => Promise<void>) => {
+      const { Application } = await import("@blazetrails/trailties");
+      await import("@blazetrails/trailties/trailties/action-controller");
+      const app = class extends Application {
+        static {
+          Application.register(this);
+          this.config.setRoot(root.toString());
+          this.config.paths().set("app/assets", paths);
+        }
+      };
+      await viteAssetsIn("production");
+      try {
+        await (Engine.instance() as Engine).initializers
+          .find(({ name }) => name === "vite_trails.engine_assets")!
+          .run(app.instance());
+        await block();
+      } finally {
+        Assets.paths = [mainApp, engineAssets.toString()];
+        await FileUtils.rmRfAsync(root.join("frontend").toString());
+      }
+    };
+    const write = async (path: string, content: string) => {
+      await FileUtils.mkdirPAsync(File.dirname(root.join(path).toString()));
+      await File.writeAsync(root.join(path).toString(), content);
+    };
+
+    it("serves a file of the directory the application moves them to", async () => {
+      await write("frontend/stylesheets/own.css", ".own { color: red; }\n");
+      await withPaths(["frontend/"], async () => {
+        expect(Assets.paths).toContain(root.join("frontend").toString());
+        await buildAssets();
+        const stylesheet = view().pathToStylesheet("own");
+        expect(stylesheet).toMatch(/^\/vite\/assets\/own-[\w-]+\.css$/);
+        expect(await read(stylesheet)).toContain(".own");
+        expect(view().pathToImage("mark.svg")).toBe("/images/mark.svg");
+
+        await viteAssetsIn("development");
+        expect(await serve("/stylesheets/own.css")).toContain(".own");
+      });
+    }, 60_000);
+
+    it("serves the files of a second directory, the first one winning for the same name", async () => {
+      const svg = (id: string) => `<svg xmlns="http://www.w3.org/2000/svg" id="${id}"/>\n`;
+      await write("frontend/images/mark.svg", svg("second"));
+      await write("frontend/images/second.svg", svg("second"));
+      await withPaths(["app/assets", "frontend"], async () => {
+        await buildAssets();
+        expect(await read(view().pathToImage("second.svg"))).toContain('id="second"');
+        expect(await read(view().pathToImage("mark.svg"))).not.toContain('id="second"');
+
+        await viteAssetsIn("development");
+        expect(await serve("/images/second.svg")).toContain('id="second"');
+        expect(await serve("/images/mark.svg")).not.toContain('id="second"');
+      });
+    }, 60_000);
+  });
+
+  it("rebuilds once a file behind a symlink inside a linked directory is edited", async () => {
+    const [outer, inner] = [`${root}-engine/outer`, `${root}-engine/inner`];
+    await FileUtils.mkdirPAsync(outer);
+    await FileUtils.mkdirPAsync(`${inner}/deep`);
+    await File.writeAsync(`${inner}/deep/z.css`, ".before { color: red; }\n");
+    await FileUtils.lnSAsync(inner, `${outer}/inner`);
+    await FileUtils.lnSAsync(outer, `${mainApp}/outer`);
+    const serve = async () => {
+      await viteAssetsIn("development");
+      const [, headers] = await new Assets(() => [404, {}, []]).call(
+        MockRequest.envFor("/stylesheets/inner/deep/z.css"),
+      );
+      return read((headers as Record<string, string>).location);
+    };
+    try {
+      expect(await serve()).toContain(".before");
+      await File.writeAsync(`${inner}/deep/z.css`, ".after { color: red; }\n");
+      expect(await serve()).toContain(".after");
+    } finally {
+      await FileUtils.rmRfAsync(`${mainApp}/outer`);
+    }
+  }, 60_000);
+
+  it("stops at a symlink back to a directory above it", async () => {
+    const links = [`${mainApp}/images/back`, `${mainApp}/images/again`];
+    for (const link of links) await FileUtils.lnSAsync(`${mainApp}/images`, link);
+    try {
+      await buildAssets();
+      expect(await read(view().pathToImage("mark.svg"))).toContain("<svg");
+      expect(view().pathToImage("back/mark.svg")).toBe("/images/back/mark.svg");
+      const builder = (await viteAssetsIn("development")).builder();
+      expect(await builder.watchedFilesDigest()).toMatch(/^[0-9a-f]{40}$/);
+    } finally {
+      for (const link of links) await FileUtils.rmRfAsync(link);
+    }
+  }, 60_000);
+
+  it("counts each file under a load path once in the digest", async () => {
+    const files = ["images/i/p/q/f.svg", "images/[a]{b,c}*?.svg", "images/a\\b.svg"].map(
+      (path) => `${mainApp}/${path}`,
+    );
+    for (const file of files) {
+      await FileUtils.mkdirPAsync(File.dirname(file));
+      await File.writeAsync(file, `<svg xmlns="http://www.w3.org/2000/svg"/>\n`);
+    }
+    try {
+      const builder = (await viteAssetsIn("development")).builder();
+      const digested = vi.spyOn(
+        builder as unknown as { fileDigest(file: string): Promise<string | null> },
+        "fileDigest",
+      );
+      await builder.watchedFilesDigest();
+      const counted = digested.mock.calls.map(([file]) => File.expandPath(file));
+      const engineFile = engineAssets.join("audio/bukkits/ping.txt").toString();
+      for (const file of [...files, `${mainApp}/images/mark.svg`, engineFile])
+        expect(counted.filter((path) => path === file)).toEqual([file]);
+    } finally {
+      vi.restoreAllMocks();
+      for (const file of files) await FileUtils.rmRfAsync(file);
+    }
+  });
 
   it("serves stylesheets and images reached through a symlink", async () => {
     const shared = `${root}-engine/shared`;
