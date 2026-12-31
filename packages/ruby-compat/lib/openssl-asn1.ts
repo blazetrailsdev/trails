@@ -133,9 +133,10 @@ function _encodeInteger(value: BN | bigint | number): Uint8Array {
 
 /**
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:729
  */
-function _encodeOid(value: string): Uint8Array {
+export function _encodeOid(value: string): Uint8Array {
   const dotted = Object.hasOwn(OIDS, value) ? OIDS[value] : value;
   if (!/^\d+(\.\d+)+$/.test(dotted)) throw new ASN1Error(`invalid OBJECT ID ${value}`);
   const arcs = dotted.split(".").map((a) => BigInt(a));
@@ -155,9 +156,10 @@ function _encodeOid(value: string): Uint8Array {
 
 /**
  * @internal
+ * @nativeForm none
  * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:1331
  */
-function _decodeOid(bytes: Uint8Array): string {
+export function _decodeDottedOid(bytes: Uint8Array): string {
   const arcs: bigint[] = [];
   let v = 0n;
   for (const b of bytes) {
@@ -169,7 +171,15 @@ function _decodeOid(bytes: Uint8Array): string {
   }
   const first = arcs.shift()!;
   const head = first < 80n ? [first / 40n, first % 40n] : [2n, first - 80n];
-  const dotted = [...head, ...arcs].join(".");
+  return [...head, ...arcs].join(".");
+}
+
+/**
+ * @internal
+ * @noRailsEquivalent PERMANENT
+ */
+function _decodeOid(bytes: Uint8Array): string {
+  const dotted = _decodeDottedOid(bytes);
   const sn = Object.entries(OIDS).find(([, oid]) => oid === dotted);
   return sn ? sn[0] : dotted;
 }

@@ -13,7 +13,7 @@ import { stringValueCStr } from "./string/support.js";
 import { stringSplit } from "./string/split.js";
 import { getHttpAsync, type HttpSslOptions } from "./http-adapter.js";
 import { warn } from "./kernel-warn.js";
-import { ASN1, ASN1Data } from "./openssl-asn1.js";
+import { ASN1, ASN1Data, _decodeDottedOid, _encodeOid } from "./openssl-asn1.js";
 import { BN, BNError } from "./openssl-bn.js";
 import { KDF } from "./openssl-kdf.js";
 import { PKCS12Error, _d2iPkcs12, _pbeFor, _pkcs12Create, _pkcs12Parse } from "./openssl-pkcs12.js";
@@ -1003,16 +1003,7 @@ function _derSeq(contents: Uint8Array): { tag: number; value: Uint8Array; raw: U
 }
 
 function _derToOid(value: Uint8Array): string {
-  const arcs = [Math.floor(value[0] / 40), value[0] % 40];
-  let arc = 0;
-  for (const byte of value.subarray(1)) {
-    arc = arc * 128 + (byte & 0x7f);
-    if (!(byte & 0x80)) {
-      arcs.push(arc);
-      arc = 0;
-    }
-  }
-  return _shortName(arcs.join("."));
+  return _shortName(_decodeDottedOid(value));
 }
 
 /**
@@ -1546,14 +1537,7 @@ function _derInteger(value: number | bigint): Uint8Array {
 }
 
 function _derOid(oid: string): Uint8Array {
-  const [a, b, ...rest] = oid.split(".").map(Number);
-  const bytes = [a * 40 + b];
-  for (const arc of rest) {
-    const chunk = [arc & 0x7f];
-    for (let n = arc >>> 7; n > 0; n >>>= 7) chunk.unshift((n & 0x7f) | 0x80);
-    bytes.push(...chunk);
-  }
-  return _der(0x06, Uint8Array.from(bytes));
+  return _der(0x06, _encodeOid(oid));
 }
 
 const _utf8 = (s: string) => new TextEncoder().encode(s);
@@ -2603,9 +2587,14 @@ export class Name {
             : String.fromCharCode(b),
         )
         .join("");
-    const values = _derToNameValues(this.toDer());
-    return this._entries
-      .map(([key], at) => `/${key}=${escape(_nameValueData(values[at][1], values[at][2]))}`)
+    return _derToRdns(this.toDer())
+      .filter((rdn) => rdn.length > 0)
+      .map((rdn) => {
+        const attrs = rdn.map(
+          ([key, value, type]) => `${key}=${escape(_nameValueData(value, type))}`,
+        );
+        return `/${attrs.join("+")}`;
+      })
       .join("");
   }
 

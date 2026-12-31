@@ -169,6 +169,26 @@ describe("OpenSSL::X509::Name", () => {
     expect(() => name(...tlv(0x30, rdn))).toThrow(OpenSSL.X509.NameError);
   });
 
+  it("to_s joins the attributes of one RDN with a plus sign", () => {
+    const der = tlv(0x30, tlv(0x31, cn("a"), cn("b")), tlv(0x31, cn("c")));
+    expect(name(...der).toString()).toBe("/CN=a+CN=b/CN=c");
+  });
+
+  it("keeps an OID with an arc above 2**53, or a second arc above 39", () => {
+    const typed = (oid: string) =>
+      new OpenSSL.X509.Name(new OpenSSL.X509.Name([[oid, "a"]]).toDer());
+    for (const oid of [
+      "2.999.1",
+      "2.48.1",
+      "2.25.9007199254740993",
+      "2.25.170141183460469231731687303715884105729",
+    ]) {
+      expect(typed(oid).toA()[0][0]).toBe(oid);
+    }
+    const uuid = typed("2.25.170141183460469231731687303715884105729");
+    expect(uuid.equals(typed("2.25.170141183460469231731687303715884105730"))).toBe(false);
+  });
+
   it("== compares each RDN as a set", () => {
     const one = name(...tlv(0x30, tlv(0x31, cn("a"), cn("b"))));
     const two = name(...tlv(0x30, tlv(0x31, cn("a")), tlv(0x31, cn("b"))));
