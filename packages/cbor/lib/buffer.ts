@@ -2,9 +2,9 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { num2ulong, rbBigNorm } from "@blazetrails/ruby-compat/numeric";
 import { rbFSend, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import { num2long, stringValue } from "@blazetrails/ruby-compat/string/support";
-import { RangeError } from "@blazetrails/ruby-compat/range-error";
+import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { CBOR } from "./namespaces.js";
 
@@ -46,29 +46,6 @@ function rbStrIntern(bytes: Uint8Array): symbol {
 
 function long2num(length: number | bigint): number {
   return Number(BigInt.asIntN(64, BigInt(length)));
-}
-
-/** @internal */
-export function rbUll2inum(n: bigint): number | bigint {
-  return n <= BigInt(Number.MAX_SAFE_INTEGER) && n >= BigInt(Number.MIN_SAFE_INTEGER)
-    ? Number(n)
-    : n;
-}
-
-/** @internal */
-export function num2ulong(n: unknown): bigint {
-  if (n == null) throw new TypeError("no implicit conversion of nil into Integer");
-  if (typeof n === "number" && Number.isInteger(n)) n = BigInt(n);
-  if (typeof n === "bigint") {
-    if (n > 0xffff_ffff_ffff_ffffn) {
-      throw new RangeError("bignum too big to convert into `unsigned long'");
-    }
-    if (n < -0x8000_0000_0000_0000n) {
-      throw new RangeError("bignum out of range of unsigned long");
-    }
-    return n;
-  }
-  return BigInt(num2long(n));
 }
 
 function fix2ulong(n: number): number | bigint {
@@ -157,17 +134,17 @@ export class Buffer {
     if (options != null) {
       let v = (options as { readReferenceThreshold?: number | null }).readReferenceThreshold;
       if (v != null) {
-        this.setReadReferenceThreshold(rbUll2inum(BigInt.asUintN(64, num2ulong(v))));
+        this.setReadReferenceThreshold(rbBigNorm(num2ulong(v)));
       }
 
       v = (options as { writeReferenceThreshold?: number | null }).writeReferenceThreshold;
       if (v != null) {
-        this.setWriteReferenceThreshold(rbUll2inum(BigInt.asUintN(64, num2ulong(v))));
+        this.setWriteReferenceThreshold(rbBigNorm(num2ulong(v)));
       }
 
       v = (options as { ioBufferSize?: number | null }).ioBufferSize;
       if (v != null) {
-        this.setIoBufferSize(rbUll2inum(BigInt.asUintN(64, num2ulong(v))));
+        this.setIoBufferSize(rbBigNorm(num2ulong(v)));
       }
     }
   }

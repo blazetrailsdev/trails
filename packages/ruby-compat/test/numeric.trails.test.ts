@@ -5,6 +5,7 @@ import { Complex } from "../lib/complex.js";
 import { FloatDomainError } from "../lib/float-domain-error.js";
 import { NoMethodError } from "../lib/no-method-error.js";
 import { NameError } from "../lib/name-error.js";
+import { RangeError } from "../lib/range-error.js";
 import { TypeError } from "../lib/type-error.js";
 import { ArgumentError } from "../lib/argument-error.js";
 import {
@@ -17,6 +18,8 @@ import {
   isFinite,
   isNan,
   isReal,
+  num2uint,
+  num2ulong,
   numStep,
   numericAbs,
   numericDiv,
@@ -531,5 +534,50 @@ describe("isReal", () => {
     }
     expect(isReal(new Complex(1, 0))).toBe(false);
     expect(() => isReal("1")).toThrow(NoMethodError);
+  });
+});
+
+describe("num2ulong and num2uint", () => {
+  it("wrap a negative value and truncate a Float", () => {
+    expect(num2ulong(-1)).toBe(2n ** 64n - 1n);
+    expect(num2ulong(-(2n ** 63n))).toBe(2n ** 63n);
+    expect(num2ulong(rbDbl2num(2 ** 63))).toBe(2n ** 63n);
+    expect(num2ulong({ toInt: () => 2n ** 64n - 1n })).toBe(2n ** 64n - 1n);
+    expect(num2uint(2 ** 32 - 1)).toBe(2 ** 32 - 1);
+    expect(num2uint(-1)).toBe(2 ** 32 - 1);
+    expect(num2uint(-(2 ** 31))).toBe(2 ** 31);
+    expect(num2uint(1.9)).toBe(1);
+    expect(num2uint(-0.5)).toBe(0);
+    expect(num2uint(-1.5)).toBe(2 ** 32 - 1);
+  });
+
+  it("raise MRI's errors", () => {
+    for (const convert of [num2ulong, num2uint]) {
+      for (const [value, error] of [
+        [2n ** 64n, new RangeError("bignum too big to convert into `unsigned long'")],
+        [-(2n ** 64n), new RangeError("bignum too big to convert into `unsigned long'")],
+        [-(2n ** 64n) + 1n, new RangeError("bignum out of range of unsigned long")],
+        [-(2n ** 63n) - 1n, new RangeError("bignum out of range of unsigned long")],
+        [rbDbl2num(1e30), new RangeError("float 1e+30 out of range of integer")],
+        [rbDbl2num(-(2 ** 64)), new RangeError("float -1.844674407e+19 out of range of integer")],
+        [NaN, new RangeError("float NaN out of range of integer")],
+        [Infinity, new RangeError("float Inf out of range of integer")],
+        [null, new TypeError("no implicit conversion of nil into Integer")],
+        ["x", new TypeError("no implicit conversion of String into Integer")],
+      ] as const) {
+        expect(() => convert(value)).toThrow(error);
+      }
+    }
+    for (const [value, size] of [
+      [2n ** 64n - 1n, "18446744073709551615 too big"],
+      [2n ** 63n, "9223372036854775808 too big"],
+      [2 ** 32, "4294967296 too big"],
+      [-(2 ** 31) - 1, "-2147483649 too small"],
+      [-(2n ** 63n), "-9223372036854775808 too small"],
+    ] as const) {
+      expect(() => num2uint(value)).toThrow(
+        new RangeError(`integer ${size} to convert to \`unsigned int'`),
+      );
+    }
   });
 });

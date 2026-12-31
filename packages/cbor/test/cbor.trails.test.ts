@@ -77,6 +77,18 @@ describe("CBOR.encode", () => {
     );
   });
 
+  it("converts a header's count as NUM2UINT does", () => {
+    const header = (n: unknown) => hex(new CBOR.Packer().writeArrayHeader(n as number).toString());
+    expect(header(-1)).toBe("9affffffff");
+    for (const [n, message] of [
+      [2n ** 64n, "bignum too big to convert into `unsigned long'"],
+      [2n ** 63n, "integer 9223372036854775808 too big to convert to `unsigned int'"],
+      [-(2n ** 63n) - 1n, "bignum out of range of unsigned long"],
+    ] as const) {
+      expect(() => header(n)).toThrow(new RangeError(message));
+    }
+  });
+
   it("writes to an io and answers nil", () => {
     const io = new StringIO(new Uint8Array(0));
     expect(CBOR.encode([1], io)).toBe(null);
@@ -300,6 +312,11 @@ describe("CBOR::Buffer with a negative count", () => {
       new ArgumentError("negative length -1 given"),
     );
     expect(hex(defg({ readReferenceThreshold: -1 }).readAll(2))).toBe("6465");
+    const buffer = defg({ ioBufferSize: 1024 });
+    buffer.readAll(1);
+    expect(buffer.size()).toBe(1023);
+    expect(buffer.skip(1100)).toBe(1100);
+    expect(buffer.size()).toBe(0);
     expect(() => defg({ ioBufferSize: 2 ** 64 })).toThrow(RangeError);
   });
 });

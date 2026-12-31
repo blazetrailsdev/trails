@@ -3,12 +3,12 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
+import { rbBigNorm, rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { rbFSend, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbRegInitStr } from "@blazetrails/ruby-compat/regexp";
 import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { URI } from "@blazetrails/ruby-compat/uri";
-import { Buffer, concat, rbUll2inum } from "./buffer.js";
+import { Buffer, concat } from "./buffer.js";
 import { MalformedFormatError, StackError, TypeError, UnpackError } from "./error.js";
 import { CBOR } from "./namespaces.js";
 import { Simple } from "./simple.js";
@@ -393,7 +393,7 @@ export class Unpacker {
       if (n === 0) {
         return PRIMITIVE_EOF;
       }
-      length = typeof length === "bigint" ? rbUll2inum(length - BigInt(n)) : length - n;
+      length = typeof length === "bigint" ? rbBigNorm(length - BigInt(n)) : length - n;
       this.readingRawRemaining = length;
     } while (length > 0);
 
@@ -440,7 +440,7 @@ export class Unpacker {
         this.val = cb.getUint32(0);
         break;
       default:
-        this.val = rbUll2inum(cb.getBigUint64(0));
+        this.val = rbBigNorm(cb.getBigUint64(0));
     }
     return true;
   }
@@ -604,7 +604,7 @@ export class Unpacker {
       case TAG_BIGNUM: {
         if (!(v instanceof Uint8Array)) break;
         const res = rbIntegerUnpack(v);
-        return rbUll2inum(tag === TAG_BIGNUM ? res : ~res);
+        return rbBigNorm(tag === TAG_BIGNUM ? res : ~res);
       }
     }
     return new Tagged(tag, v);

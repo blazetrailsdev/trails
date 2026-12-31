@@ -1,11 +1,10 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { num2uint, num2ulong } from "@blazetrails/ruby-compat/numeric";
 import { rbFSend, rbObjClassname } from "@blazetrails/ruby-compat/object";
-import { RangeError } from "@blazetrails/ruby-compat/range-error";
 import { num2long } from "@blazetrails/ruby-compat/string/support";
-import { TypeError } from "@blazetrails/ruby-compat/type-error";
-import { Buffer, num2ulong } from "./buffer.js";
+import { Buffer } from "./buffer.js";
 import { CBOR } from "./namespaces.js";
 import type { Simple } from "./simple.js";
 import type { Tagged } from "./tagged.js";
@@ -32,17 +31,6 @@ const IB_FLOAT8 = IB_PRIM + 27;
 
 const utf8 = new TextEncoder();
 const castbuf = new DataView(new ArrayBuffer(8));
-
-function num2uint(n: unknown): number {
-  if (n == null) throw new TypeError("no implicit conversion of nil into Integer");
-  const num = num2long(n);
-  if (num > 0xffffffff || num < -0x80000000) {
-    throw new RangeError(
-      `integer ${typeof n === "bigint" ? n : num} too ${num < 0 ? "small" : "big"} to convert to \`unsigned int'`,
-    );
-  }
-  return num >>> 0;
-}
 
 export class Packer {
   readonly buffer: Buffer;
