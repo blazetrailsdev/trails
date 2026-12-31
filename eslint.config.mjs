@@ -1717,7 +1717,7 @@ export default defineConfig(
       "packages/image-processing/**/*.{ts,tsx,mts,cts}",
       "packages/jbuilder/**/*.{ts,tsx,mts,cts}",
       "packages/jwt/**/*.{ts,tsx,mts,cts}",
-      "packages/libxml-ruby/**/*.{ts,tsx,mts,cts}",
+      "packages/libxml/**/*.{ts,tsx,mts,cts}",
       "packages/listen/**/*.{ts,tsx,mts,cts}",
       "packages/mail/**/*.{ts,tsx,mts,cts}",
       "packages/mini-magick/**/*.{ts,tsx,mts,cts}",

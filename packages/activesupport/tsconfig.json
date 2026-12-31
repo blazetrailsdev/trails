@@ -15,7 +15,7 @@
     { "path": "../date" },
     { "path": "../tzinfo" },
     { "path": "../i18n" },
-    { "path": "../libxml-ruby" },
+    { "path": "../libxml" },
     { "path": "../listen" },
     { "path": "../msgpack" },
     { "path": "../nokogiri" },

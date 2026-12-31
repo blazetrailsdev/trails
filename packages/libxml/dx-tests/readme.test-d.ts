@@ -1,4 +1,4 @@
-import { XML } from "@blazetrails/libxml-ruby";
+import { XML } from "@blazetrails/libxml";
 import { describe, expectTypeOf, it } from "vitest";
 
 describe("XML", () => {

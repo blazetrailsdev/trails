@@ -31,7 +31,7 @@
   "jwt",
   "kaminari",
   "letter-opener",
-  "libxml-ruby",
+  "libxml",
   "listen",
   "lograge",
   "mail",

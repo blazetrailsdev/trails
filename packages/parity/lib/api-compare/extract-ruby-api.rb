@@ -6370,7 +6370,7 @@ end
 
 C_EXT_DIRS = {
   "pg" => { dir: "ext", files: { "pg_errors.c" => "exceptions.rb" } },
-  "libxml-ruby" => { dir: "ext/libxml", files: {}, superclasses_only: true },
+  "libxml" => { dir: "ext/libxml", files: {}, superclasses_only: true },
 }.freeze
 
 def run

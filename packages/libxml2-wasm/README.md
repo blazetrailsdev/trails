@@ -1,7 +1,7 @@
 # @blazetrails/libxml2-wasm
 
 [libxml2-wasm](https://github.com/jameslan/libxml2-wasm) 0.7.2, rebuilt with
-the libxml2 exports that `@blazetrails/nokogiri` and `@blazetrails/libxml-ruby`
+the libxml2 exports that `@blazetrails/nokogiri` and `@blazetrails/libxml`
 call and upstream does not export:
 
 - `htmlCreateFileParserCtxt`

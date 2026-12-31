@@ -28,7 +28,7 @@
     "@blazetrails/ember-cli-trails": "workspace:*",
     "@blazetrails/letter-opener": "workspace:*",
     "@blazetrails/lograge": "workspace:*",
-    "@blazetrails/libxml-ruby": "workspace:*",
+    "@blazetrails/libxml": "workspace:*",
     "@blazetrails/libxml2-wasm": "workspace:*",
     "@blazetrails/listen": "workspace:*",
     "@blazetrails/et-orbi": "workspace:*",

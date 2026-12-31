@@ -730,7 +730,7 @@
         "lexxy@v0.9.24"
       ]
     },
-    "@blazetrails/libxml-ruby": {
+    "@blazetrails/libxml": {
       "license": "MIT",
       "dependencies": [
         "@blazetrails/nokogiri",
