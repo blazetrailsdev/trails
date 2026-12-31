@@ -16,7 +16,12 @@ import { Tagged } from "./tagged.js";
 
 export interface UnpackerOptions {
   symbolizeKeys?: boolean | null;
-  reconstructFromTags?: unknown;
+  reconstructFromTags?:
+    | readonly number[]
+    | ReadonlySet<number>
+    | ReadonlyMap<number, unknown>
+    | { isInclude(tag: number): unknown }
+    | null;
 }
 
 const PRIMITIVE_BREAK = 2;
@@ -176,6 +181,7 @@ export class Unpacker {
     }
   }
 
+  /** @returnsUnknown PERMANENT */
   read(): unknown {
     const r = this.unpackerRead(0);
     if (r < 0) {
@@ -185,6 +191,7 @@ export class Unpacker {
     return this.lastObject;
   }
 
+  /** @returnsUnknown PERMANENT */
   unpack(): unknown {
     return this.read();
   }
@@ -278,7 +285,10 @@ export class Unpacker {
     return null;
   }
 
-  private isIncludeTag(tags: unknown, tag: number): boolean {
+  private isIncludeTag(
+    tags: NonNullable<UnpackerOptions["reconstructFromTags"]>,
+    tag: number,
+  ): boolean {
     const v = Array.isArray(tags)
       ? tags.includes(tag)
       : tags instanceof Set || tags instanceof Map

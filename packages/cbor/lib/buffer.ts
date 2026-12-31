@@ -265,6 +265,7 @@ export class Buffer {
     }
   }
 
+  /** @returnsUnknown PERMANENT */
   get io(): unknown {
     return this._io;
   }
@@ -276,6 +277,7 @@ export class Buffer {
     return this;
   }
 
+  /** @returnsUnknown PERMANENT */
   close(): unknown {
     if (this._io != null) {
       return (this._io as { close(): unknown }).close();

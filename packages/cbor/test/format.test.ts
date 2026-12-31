@@ -488,7 +488,7 @@ describe("MessagePack", () => {
     checkDecode(
       bin("\xd8\x20\x78\x13http://www.ietf.org"),
       new CBOR.Tagged(32, "http://www.ietf.org"),
-      { reconstructFromTags: 4711 },
+      { reconstructFromTags: 4711 as never },
     );
   });
 

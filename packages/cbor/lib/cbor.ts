@@ -108,16 +108,19 @@ export function pack(...argv: unknown[]): Uint8Array | null {
   return messagePackPack(argv);
 }
 
+/** @returnsUnknown PERMANENT */
 export function decode(arg: unknown, options?: UnpackerOptions | ":keysAsSymbols" | null): unknown;
 export function decode(...argv: unknown[]): unknown {
   return messagePackUnpack(argv);
 }
 
+/** @returnsUnknown PERMANENT */
 export function load(arg: unknown, options?: UnpackerOptions | ":keysAsSymbols" | null): unknown;
 export function load(...argv: unknown[]): unknown {
   return messagePackUnpack(argv);
 }
 
+/** @returnsUnknown PERMANENT */
 export function unpack(arg: unknown, options?: UnpackerOptions | ":keysAsSymbols" | null): unknown;
 export function unpack(...argv: unknown[]): unknown {
   return messagePackUnpack(argv);
