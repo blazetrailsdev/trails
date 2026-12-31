@@ -85,7 +85,7 @@ export class Node {
 
   constructor(xnode: XmlNode) {
     const LibXml2 = Nokogiri.LibXml2!;
-    const ptr = (xnode as unknown as { _nodePtr: number })._nodePtr;
+    const ptr = (xnode as XmlNode & { _nodePtr: number })._nodePtr;
     for (const ref of managed.get(ptr) ?? []) {
       const node = ref.deref();
       if (node != null) return node;
@@ -115,7 +115,7 @@ export class Node {
   copy(deep: boolean | null): Node | null {
     const LibXml2 = Nokogiri.LibXml2!;
     const recursive = deep == null || deep === false ? 0 : 1;
-    const xnode = (this._xnode as unknown as { _nodePtr: number })._nodePtr;
+    const xnode = (this._xnode as XmlNode & { _nodePtr: number })._nodePtr;
 
     const xcopy = LibXml2.xmlCopyNode(xnode, recursive);
 
@@ -126,7 +126,7 @@ export class Node {
   get first(): Node | null {
     const LibXml2 = Nokogiri.LibXml2!;
     const xchild = LibXml2.XmlTreeCommonStruct.children(
-      (this._xnode as unknown as { _nodePtr: number })._nodePtr,
+      (this._xnode as XmlNode & { _nodePtr: number })._nodePtr,
     );
     if (xchild) return new Node(LibXml2.createNode(xchild));
     else return null;
@@ -135,7 +135,7 @@ export class Node {
   get last(): Node | null {
     const LibXml2 = Nokogiri.LibXml2!;
     const xlast = LibXml2.XmlTreeCommonStruct.last(
-      (this._xnode as unknown as { _nodePtr: number })._nodePtr,
+      (this._xnode as XmlNode & { _nodePtr: number })._nodePtr,
     );
     if (xlast) return new Node(LibXml2.createNode(xlast));
     else return null;
@@ -144,7 +144,7 @@ export class Node {
   get parent(): Node | Document | null {
     const LibXml2 = Nokogiri.LibXml2!;
     const xparent = LibXml2.XmlTreeCommonStruct.parent(
-      (this._xnode as unknown as { _nodePtr: number })._nodePtr,
+      (this._xnode as XmlNode & { _nodePtr: number })._nodePtr,
     );
     if (!xparent) return null;
     if (
@@ -159,10 +159,10 @@ export class Node {
   /** @noRailsEquivalent CONVERGEABLE libxml-ruby-libxml2-wasm-node-c-functions */
   append(obj: unknown): this {
     const LibXml2 = Nokogiri.LibXml2!;
-    const xnode = (this._xnode as unknown as { _nodePtr: number })._nodePtr;
+    const xnode = (this._xnode as XmlNode & { _nodePtr: number })._nodePtr;
 
     if (obj instanceof Node) {
-      const xtarget = (obj._xnode as unknown as { _nodePtr: number })._nodePtr;
+      const xtarget = (obj._xnode as XmlNode & { _nodePtr: number })._nodePtr;
       const xtargetDoc = LibXml2.XmlTreeCommonStruct.doc(xtarget);
       if (xtargetDoc !== 0 && xtargetDoc !== LibXml2.XmlTreeCommonStruct.doc(xnode)) {
         throw new Error(
@@ -196,7 +196,7 @@ export class Node {
   /** @noRailsEquivalent CONVERGEABLE libxml-ruby-libxml2-wasm-node-c-functions */
   get baseUri(): string | null {
     const LibXml2 = Nokogiri.LibXml2!;
-    const xnode = (this._xnode as unknown as { _nodePtr: number })._nodePtr;
+    const xnode = (this._xnode as XmlNode & { _nodePtr: number })._nodePtr;
     const xdoc = LibXml2.XmlTreeCommonStruct.doc(xnode);
     if (xdoc === 0) return null;
 
@@ -230,7 +230,7 @@ export class Node {
   get doc(): Document | null {
     const LibXml2 = Nokogiri.LibXml2!;
     const xdoc = LibXml2.XmlTreeCommonStruct.doc(
-      (this._xnode as unknown as { _nodePtr: number })._nodePtr,
+      (this._xnode as XmlNode & { _nodePtr: number })._nodePtr,
     );
     if (xdoc === 0) return null;
     return registry.get(LibXml2.XmlDocument.getInstance(xdoc)) ?? null;
@@ -258,8 +258,8 @@ export class Node {
         );
       }
       return (
-        (this._xnode as unknown as { _nodePtr: number })._nodePtr ===
-        (other._xnode as unknown as { _nodePtr: number })._nodePtr
+        (this._xnode as XmlNode & { _nodePtr: number })._nodePtr ===
+        (other._xnode as XmlNode & { _nodePtr: number })._nodePtr
       );
     }
   }
@@ -303,7 +303,7 @@ export class Node {
       "UTF-8",
       (indent ? XML_SAVE_FORMAT : 0) | (libxml2Globals.xmlSaveNoEmptyTags ? XML_SAVE_NO_EMPTY : 0),
     );
-    LibXml2.xmlSaveTree(output, (this._xnode as unknown as { _nodePtr: number })._nodePtr);
+    LibXml2.xmlSaveTree(output, (this._xnode as XmlNode & { _nodePtr: number })._nodePtr);
     LibXml2.xmlSaveClose(output);
     return handler.result;
   }
@@ -329,7 +329,7 @@ export class Node {
       .replace(/"/g, "&quot;")
       .replace(/\r/g, "&#13;");
     Nokogiri.LibXml2!.xmlNodeSetContent(
-      (this._xnode as unknown as { _nodePtr: number })._nodePtr,
+      (this._xnode as XmlNode & { _nodePtr: number })._nodePtr,
       encodedContent,
     );
   }

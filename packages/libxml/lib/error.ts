@@ -2,6 +2,7 @@ import { STDERR } from "@blazetrails/ruby-compat/io";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { sprintf } from "@blazetrails/ruby-compat/kernel-format";
+import type { Node } from "./node.js";
 
 export type ErrorHandler = (error: Error) => void;
 
@@ -99,8 +100,8 @@ export class Error extends StandardError {
   str3: string | null = null;
   int1: number | null = null;
   int2: number | null = null;
-  ctxt: unknown = null;
-  node: unknown = null;
+  ctxt: null = null;
+  node: Node | null = null;
 
   private static _handler: ErrorHandler | null = null;
 

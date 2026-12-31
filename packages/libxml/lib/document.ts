@@ -55,7 +55,7 @@ export class Document {
   }
 
   get nodeType(): number {
-    const xdoc = this._xdoc as unknown as { _ptr: number };
+    const xdoc = this._xdoc as XmlDocument & { _ptr: number };
     return Nokogiri.LibXml2!.XmlTreeCommonStruct.type(xdoc._ptr);
   }
 
