@@ -454,6 +454,7 @@ export function merges(l: any) { const o: any = {}; Object.assign(o, { l }); ret
     const adder = `class A { static add(l: any) { l.push("a"); } }\n`;
     const useStatics = `import { Statics, SubStatics, merges, names, read, sums, same, stores, wraps } from "./s.js";\n`;
     const useStored = `${useStatics}const b: any = {};\n`;
+    const useAttrs = `import { attrs } from "engine";\n`;
     const useC = `import * as c from "./c.js";\n`;
     const eachIn = (made: string) =>
       `${useC}for (const l of Object.values(${made}) as any[]) l.push("a");`;
@@ -481,6 +482,36 @@ export class W {
   static tag(l: any) { tag\`\${l}\`; }
   static get() { return this.k; }
   static fill() { this.k.push("a"); }
+  static r(z: any) { return z.join(); }
+  static reads(q: any, o: any) { o.n = this.r(q); }
+  static has(l: any): any { return l.length; }
+  static passes(l: any) { return this.has(l); }
+  static run(k: any) { this.hook(k); }
+  static hook(k: any) { log(k); }
+}
+export const store: any = { add(l: any) { this.k = l; }, get() { return this.k; }, read(l: any) { l.join(); } };
+class I { k: any; add(l: any) { this.k = l; } get() { return this.k; } } class H { static k: any; static add(l: any) { this.k = l; } static get() { return this.k; } }
+export const one = new I(); export const obj = { W: H }; export const M = H;
+export const E = class { static k: any; static add(l: any) { this.k = l; } static get() { return this.k; } };
+export function curry(l: any) { return () => l; } export function picks(l: any) { return l ? [() => l] : null; } export class Holder { constructor(private l: any) {} get() { return this.l; } } export async function defers(l: any) { return l; }
+export function counts(l: any, o: any) { o.l = [arguments.length, arguments[1]]; }
+export class Dp { static a(k: any) { this.b(k); } static b(k: any) { log(k); } static c(k: any) { this.d(k); } static d(k: any) { this.e(k); } static e(k: any) { k.x = []; } }
+export class Ds extends Dp { static b(k: any) { this.c(k); } }
+export class Kept extends W { static has(l: any) { return l; } static hook(k: any) { k.x = []; } }
+export class K { constructor(l: any, o: any) { o.l = l; } }
+export function late(q: any, o: any) { const t = o; t.l = q; }
+export function assigns(q: any, o: any) { Object.assign(o, { l: q }); }
+export function rests(...a: any[]) { a[1].l = a[0]; }
+export function taken({ l: q, o }: any) { o.l = q; }
+export function byIndex(q: any, o: any) { o.l = arguments[0]; }
+export function ofIndex(q: any, o: any) { arguments[1].l = q; }
+export function loops(q: any, o: any) { for (o.l of [q]) log(1); }
+export function computes(q: any, o: any) {
+  const t: any = {};
+  t.l = q;
+  o.a = [q == null, !q, !!q, typeof q, q ? "on" : "off", "n: " + q, \`\${q}\`, q && 1];
+  o.b = t.l.join();
+  o.c = t.l.includes("a");
 }
 export function spaces(l: any) { return c.some(l); }
 export function holds(l: any) { return reg.has(l); }
@@ -493,6 +524,13 @@ export default class {
   static keeps(l: any) { return this.has(l); }
 }
 `;
+    const exported = [
+      ...containers.matchAll(/export (?:class|async function|function|const) (\w+)/g),
+    ];
+    const named = (text: string) => {
+      const used = exported.flatMap(([, n]) => (RegExp(`\\b${n}\\b`).test(text) ? n : []));
+      return `import { ${used} } from "./c.js";\nconst b: any = { errors: [] };\n${text}`;
+    };
     const sub = `import { Lists } from "./f.js";
 export class Sub extends Lists {
   static up(l: any) { super.add(l); }
@@ -600,6 +638,20 @@ export class Sub extends Lists {
         "a static method's model in a function",
         `${useStatics}function f(k: any) { Statics.clear(k); }\nf(Post);\nlog(User);`,
       ],
+      ["a static method's alias", `${useStatics}const c = Statics.clear;\nc(Post);\nlog(User);`],
+      ["a taken static method", `${useStatics}const { clear } = Statics;\nclear(Post);`],
+      ["a static method by key", `${useStatics}Statics["clear"](Post);\nlog(User);`],
+      ["a static alias's list", `${useStatics}const c = Statics.grows;\nc(Post.x);`],
+      ["a taken static method's list", `${useStatics}const { grows } = Statics;\ngrows(Post.x);`],
+      ["a static method by key's list", `${useStatics}Statics["grows"](Post.x);`],
+      ["an heir's model", `import { Kept, W } from "./c.js";\nKept.run(Post);\nW.run(User);`],
+      [
+        "a module passed as any",
+        `import * as ms from FROM;\nfunction g(m: any) { m.Post.x = []; }\ng(ms);\nlog(User);`,
+      ],
+      ["a module held as any", `let m: any;\nm = await import(FROM);\nm.Post.x = [];`],
+      ["attributes in a loop", `${useAttrs}for (const m of [Post]) Object.assign(m, attrs);`],
+      ["attributes passed on", `${useAttrs}((k: any) => Object.assign(k, attrs))(Post);`],
       ["a static method as a callback", `${useStatics}[Post].forEach(Statics.clear);\nlog(User);`],
       ["an inherited static method's model", `${useStatics}SubStatics.clear(Post);`],
       ["an inherited static method", `import { Sub } from "./sub.js";\nSub.add(Post.x);`],
@@ -678,6 +730,41 @@ export class Sub extends Lists {
         "a named class's list",
         `import { W } from "./c.js";\nexport function go() { W.add(Post.x); W.get().push("a"); }`,
       ],
+      ...["store", "one", "obj.W", "M", "E"].flatMap((s) => [
+        [`a list ${s} keeps`, named(`${s}.add(Post.x);\n${s}.get().push("a");`)],
+        [`a list ${s} keeps in a module`, `${useC}c.${s}.add(Post.x);\nc.${s}.get().push("a");`],
+      ]),
+      ["a returned function's list", named(`curry(Post.x)().push("a");`)],
+      ["a chosen function's list", named(`picks(Post.x)![0]().push("a");`)],
+      ["a new namespaced class's list", `${useC}new c.Holder(Post.x).get().push("a");`],
+      ["a list beside a hole", `(([, l]: any) => l.push("a"))([1, Post.x]);`],
+      ["an async list", named(`defers(Post.x).catch(log).finally(log).then((l) => l.push("a"));`)],
+      ["an overridden middle method's model", named(`Ds.a(Post);\nDp.a(User);`)],
+      ["a module held as an any const", `const m: any = await import(FROM);\nm.Post.x = [];`],
+      ["a module loaded as any", `import(FROM).then((m: any) => { m.Post.x = []; });`],
+      ["a module cast to any", `((await import(FROM)) as any).Post.x = [];`],
+      [
+        "a model taken from any",
+        `import * as ms from FROM;\nfunction g(m: any) { const { Post: P } = m; P.x = []; }\ng(ms);`,
+      ],
+      ["a named class's list at the top", named(`W.add(Post.x);\nW.get().push("a");`)],
+      ["a named class's filled list", named(`W.add(Post.x);\nW.fill();`)],
+      ["a named class's field", named(`W.add(Post.x);\nW.k.push("a");`)],
+      ["a named function's kept list", named(`keeps(Post.x);\nkeptList().push("a");`)],
+      ["a kept list in a function", named(`() => { keeps(Post.x); keptList().push("a"); };`)],
+      ["an alias's stored list", named(`late(Post.x, b);\nb[key].push("a");`)],
+      ["an assigned stored list", named(`assigns(Post.x, b);\nb[key].push("a");`)],
+      ["a rest argument's stored list", named(`rests(Post.x, b);\nb[key].push("a");`)],
+      ["a taken stored list", named(`taken({ l: Post.x, o: b });\nb[key].push("a");`)],
+      ["a constructor's stored list", named(`new K(Post.x, b);\nb[key].push("a");`)],
+      ["a list stored by index", named(`byIndex(Post.x, b);\nb[key].push("a");`)],
+      ["a list stored on an index", named(`ofIndex(Post.x, b);\nb[key].push("a");`)],
+      ["a list a loop stores", named(`loops(Post.x, b);\nb[key].push("a");`)],
+      [
+        "a list stored on a member",
+        named(`class S { s: any = {}; go() { late(Post.x, this.s); this.s[key].push("a"); } }`),
+      ],
+      ["an overriding method's list", named(`Kept.passes(Post.x).push("a");`)],
       ["a list a module keeps", `${useC}c.keeps(Post.x);\nc.keptList().push("a");`],
       ["a list kept by index", `${useC}c.W.index(Post.x);\nc.W.get().push("a");`],
       ["a list kept by a loop", `${useC}c.W.loop(Post.x);\nc.W.get().push("a");`],
@@ -776,6 +863,15 @@ export class Sub extends Lists {
         "a shadowed namespace",
         `import * as ms from "../app/models/post.js";\nfunction f(ms: any) { ms.Post.x = []; }`,
       ],
+      [
+        "an unpassed module",
+        `import * as ms from "../app/models/post.js";\n(m: any) => { m.Post.x = []; };`,
+      ],
+      ["a method an heir overrides", `import { W } from "./c.js";\nW.run(Post);`],
+      [
+        "a package's attributes on a passed object",
+        `import { attrs } from "engine";\nfunction f(o: any) { Object.assign(o, attrs); log(Post); }\nf({});`,
+      ],
       ["a member of a parameter", `function f(c: any) { c.Post.x = []; }`],
       [
         "a package's attributes on a parameter",
@@ -835,6 +931,14 @@ export class Sub extends Lists {
       ["a pushed chosen read", `${useStatics}const o: any[] = [];\no.push(names(Post.x));`],
       ["a const read from itself", `import { selfs } from "./s.js";\nselfs(Post.x);`],
       ["a passed read's result", `${useStored}sums(Post.x, b);\nb[key].push("a");`],
+      ["a list a method reads", named(`store.read(Post.x);\nstore.get().push("a");`)],
+      ["a copied async list", named(`(await defers(Post.x)).map(String).push("a");`)],
+      ["a hole beside a read", named(`const [, l] = await defers(Post.x);\nlog(l);`)],
+      ["a deferred read", named(`defers(Post.x).then((l: any) => l.join());`)],
+      ["a function that counts its arguments", named(`counts(Post.x, b);\nb.l[key].push("a");`)],
+      ["a value a static computes", named(`W.reads(Post.x, b);\nb[key].push("a");`)],
+      ["values a function computes", named(`computes(Post.x, b);\nb[key].push("a");`)],
+      ["a named class that only reads", named(`W.r(Post.x);\nW.get().push("a");`)],
       ["a passed read", `${useStored}same(Post.x, b);\nb[key].push("a");`],
       ["a pushed chain of calls", `import { v0 } from "./s.js";\nus.push(v0(Post.x));`],
       ["a pushed literal", `import { literals } from "./s.js";\nus.push(literals(Post.x));`],
@@ -852,8 +956,9 @@ export class Sub extends Lists {
         ),
         "node_modules/engine/package.json": '{ "types": "index.d.ts" }',
         "config/s.ts": x(statics),
+        "config/c.ts": x(containers),
         "node_modules/engine/index.d.ts": x(
-          "export declare const opts: { a: 1 };\nexport declare function pick(name: string): { a: 1 };\n",
+          "export declare const opts: { a: 1 };\nexport declare const attrs: { x: string[] };\nexport declare function pick(name: string): { a: 1 };\n",
         ),
         "config/time.ts": both + x(write) + "\n",
       };
