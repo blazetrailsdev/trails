@@ -1139,7 +1139,7 @@ export class Connection {
         resolve();
       });
     });
-    const rbPgresult = engine!.emptyResult(result);
+    const rbPgresult = engine!.emptyResult(result as Error | null);
     if (rbPgresult.resultStatus() === PG.PGRES_FATAL_ERROR) throw engine!.pgError(this, result);
     /** @inventedArm if — PERMANENT */
     if (type === "S") this.prepared.delete(stmt);

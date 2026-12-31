@@ -64,7 +64,9 @@ export class Trailtie extends BaseTrailtie {
     this.initializer("active_job.custom_serializers", (app) => {
       this.config.afterInitialize(() => {
         const customSerializers = app.config.activeJob.customSerializers;
-        Serializers.addSerializers(customSerializers as never);
+        Serializers.addSerializers(
+          customSerializers as Parameters<typeof Serializers.addSerializers>[0],
+        );
       });
     });
 

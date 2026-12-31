@@ -41,8 +41,9 @@ type BlobHost = {
 };
 
 type HelperHost = { helper(...mods: object[]): void };
+type Renderer = Parameters<typeof Content.withRenderer>[0];
 type AroundActionHost = {
-  aroundAction(block: (controller: unknown, action: () => unknown) => unknown): void;
+  aroundAction(block: (controller: Renderer, action: () => unknown) => unknown): void;
 };
 
 export class Engine extends TrailsEngine {
@@ -156,9 +157,7 @@ export class Engine extends TrailsEngine {
     this.initializer("action_text.renderer", () => {
       for (const base of ["action_controller_base", "action_mailer"]) {
         onLoad(base, function (this: AroundActionHost) {
-          this.aroundAction((controller, action) =>
-            Content.withRenderer(controller as never, action),
-          );
+          this.aroundAction((controller, action) => Content.withRenderer(controller, action));
         });
       }
     });

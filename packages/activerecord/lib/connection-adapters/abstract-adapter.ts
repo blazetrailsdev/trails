@@ -1001,10 +1001,7 @@ export class AbstractAdapter<RawResult = unknown> implements Quoting {
   static readonly MAX_JITTER = new Range(0.0, 1.0);
 
   get maxJitter(): number {
-    return clamp.call(
-      toF(this._config.poolJitter ?? 0.2) as never,
-      AbstractAdapter.MAX_JITTER,
-    ) as number;
+    return clamp.call(toF(this._config.poolJitter ?? 0.2), AbstractAdapter.MAX_JITTER) as number;
   }
 
   isReplica(): boolean {

@@ -97,8 +97,8 @@ export interface HostAuthorizationOptions {
   responseApp?: (env: RackEnv) => Promise<RackResponse>;
 }
 
-type RackApp =
-  ((env: RackEnv) => Promise<RackResponse>) | { call(env: RackEnv): Promise<RackResponse> };
+type CallableApp = { call(env: RackEnv): Promise<RackResponse> };
+type RackApp = (CallableApp["call"] & CallableApp) | CallableApp;
 
 export class HostAuthorization {
   static ALLOWED_HOSTS_IN_DEVELOPMENT: (string | RegExp | IPAddr)[] = [

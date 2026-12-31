@@ -9,7 +9,7 @@ import { NoMethodError, RuntimeError } from "./attribute-assignment.js";
 
 export interface SerializationRecord {
   attributes?: Record<string, unknown>;
-  constructor: { name: string };
+
   readAttributeForSerialization(key: string): unknown;
   attributeNamesForSerialization(): string[];
   serializableAttributes(attributeNames: readonly string[]): Record<string, unknown>;
@@ -146,7 +146,7 @@ export function readAttributeForSerialization(this: SerializationRecord, key: st
     memo.keys.set(key, shadowed);
   }
   if (shadowed && !Object.hasOwn(this, key) && record._attributes?.isKey?.(key)) {
-    const { owner } = rbModInstanceMethod(this.constructor as never, key);
+    const { owner } = rbModInstanceMethod(this.constructor, key);
     const ancestors = rbModAncestors(this.constructor);
     const generated = ancestors
       .filter((klass) => Object.hasOwn(klass, "_generatedAttributeMethods"))

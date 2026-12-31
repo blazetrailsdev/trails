@@ -292,10 +292,10 @@ export abstract class AppBase extends Base {
   protected builder(): object {
     if (this._builder === undefined) {
       const builderClass = (
-        this as unknown as { getBuilderClass(): new (generator: never) => object }
+        this as unknown as { getBuilderClass(): new (generator: object) => object }
       ).getBuilderClass();
       include(builderClass, Trails.ActionMethods);
-      const builder = new builderClass(this as never) as { generator?: unknown; options?: unknown };
+      const builder = new builderClass(this) as { generator?: unknown; options?: unknown };
       /** @inventedArm if — PERMANENT */
       if (!(builderClass.prototype instanceof Trails.ActionMethods)) {
         builder.generator = this;

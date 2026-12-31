@@ -28,8 +28,8 @@ export interface HSTSOptions {
   preload?: boolean;
 }
 
-type RackApp =
-  ((env: RackEnv) => Promise<RackResponse>) | { call(env: RackEnv): Promise<RackResponse> };
+type CallableApp = { call(env: RackEnv): Promise<RackResponse> };
+type RackApp = (CallableApp["call"] & CallableApp) | CallableApp;
 
 const HSTS_EXPIRES_IN = 63072000;
 const PERMANENT_REDIRECT_REQUEST_METHODS = ["GET", "HEAD"];

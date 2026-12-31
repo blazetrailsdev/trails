@@ -1156,7 +1156,7 @@ export class Client {
   }
 
   /** @internal */
-  options(sql: string, queryOptions: QueryOptions): Record<string, unknown> {
+  options(sql: string, queryOptions: QueryOptions): mysql.QueryOptions {
     this.INVALID_DATE = undefined;
     const typeCast = this.typeCast(queryOptions);
     const rowsAsArray = queryOptions.as === "array";
@@ -1266,7 +1266,7 @@ export class Client {
   async prepare(sql: string): Promise<Statement> {
     this.requireConnected();
     const stmt = await this.connection
-      .prepare(this.options(sql, this.queryOptions) as never)
+      .prepare(this.options(sql, this.queryOptions))
       .catch((e: unknown) => this.raiseMysql2Error(e));
     return new Statement(this, sql, stmt as unknown as ConstructorParameters<typeof Statement>[2]);
   }

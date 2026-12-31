@@ -229,8 +229,11 @@ export class AssociationScope {
   }
 
   /** @internal */
-  private join(table: unknown, constraint: unknown): Nodes.Join {
-    return new Nodes.LeadingJoin(table as never, new Nodes.On(constraint));
+  private join(
+    table: ConstructorParameters<typeof Nodes.LeadingJoin>[0],
+    constraint: unknown,
+  ): Nodes.Join {
+    return new Nodes.LeadingJoin(table, new Nodes.On(constraint));
   }
 }
 

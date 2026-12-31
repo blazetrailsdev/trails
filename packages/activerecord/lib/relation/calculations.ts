@@ -630,9 +630,9 @@ export interface CalculationMethods<G extends boolean = boolean> {
 function inQueryConnection<F extends (this: CalculationRelation, ...args: never[]) => Promise<any>>(
   fn: F,
 ): F {
-  return function (this: CalculationRelation, ...args: unknown[]) {
+  return function (this: CalculationRelation, ...args: never[]) {
     const modelClass = (this as { _model?: unknown })._model as typeof Base;
-    return modelClass.withConnection(() => fn.apply(this, args as never[]));
+    return modelClass.withConnection(() => fn.apply(this, args));
   } as unknown as F;
 }
 

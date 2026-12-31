@@ -488,7 +488,7 @@ export class Group {
     this._args = thorArgs.remaining();
 
     this.shell = config.shell as Basic;
-    if (rbObjRespondTo(this.shell, "base")) this.shell.base ||= this as never;
+    if (rbObjRespondTo(this.shell, "base")) this.shell.base ||= this;
 
     if (isModuleIncluded(new.target, Actions))
       (this as unknown as Host).destinationRoot = config.destinationRoot as string;

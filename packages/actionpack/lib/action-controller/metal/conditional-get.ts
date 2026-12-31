@@ -140,7 +140,9 @@ export function mustUnderstand(this: ConditionalGetHost): void {
   this.response.cacheControl.noStore = true;
 }
 
-export type Etagger = (this: unknown, options: Record<string, unknown>) => unknown;
+export type Etagger = {
+  etagger(this: unknown, options: Record<string, unknown>): unknown;
+}["etagger"];
 
 export const ClassMethods = {
   etag(this: { etaggers: Etagger[] }, etagger: Etagger): void {

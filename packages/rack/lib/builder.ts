@@ -9,7 +9,8 @@ import { rbProcCall, TopLevel } from "@blazetrails/ruby-compat/object";
 import { URLMap } from "./urlmap.js";
 import { Rack } from "./namespaces.js";
 
-type RackApp = { call(env: Record<string, any>): any } | ((env: Record<string, any>) => any);
+type CallableApp = { call(env: Record<string, any>): any };
+type RackApp = CallableApp | (CallableApp["call"] & CallableApp);
 type MiddlewareFactory = new (app: RackApp, ...args: any[]) => RackApp;
 
 export const BUILDER_TOPLEVEL_BINDING = (builder: Builder): Binding => rbFBinding(builder);

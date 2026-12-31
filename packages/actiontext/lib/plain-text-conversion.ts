@@ -52,7 +52,7 @@ export const PlainTextConversion = {
     if (rbObjRespondTo(this, this.plainTextMethodForNode(node))) {
       return (this as unknown as Record<string, PlainTextMethod>)[
         this.plainTextMethodForNode(node)
-      ](node as never, childValues);
+      ](node, childValues);
     } else {
       return this.plainTextForChildValues(childValues);
     }
@@ -176,7 +176,7 @@ export const PlainTextConversion = {
   BottomUpReducer,
 };
 
-type PlainTextMethod = (node: never, childValues: string[]) => string;
+type PlainTextMethod = (node: PlainTextNode, childValues: string[]) => string;
 
 for (const element of ["script", "style"]) {
   (PlainTextConversion as Record<string, unknown>)[`plainTextFor${camelize(element)}Node`] =

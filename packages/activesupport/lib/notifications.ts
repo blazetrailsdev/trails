@@ -1,4 +1,3 @@
-import { Time } from "@blazetrails/date";
 import { Event, Instrumenter } from "./notifications/instrumenter.js";
 import type { EventPayload, NotificationHandle } from "./notifications/instrumenter.js";
 import { Fanout } from "./notifications/fanout.js";
@@ -14,16 +13,7 @@ export type NotificationSubscriber = FanoutSubscriber;
 
 export type { NotificationHandle };
 
-export type NotificationCallback =
-  | CallableListener
-  | ((event: Event) => void)
-  | ((
-      name: string,
-      start: Time | number,
-      finish: Time | number,
-      id: string,
-      payload: EventPayload,
-    ) => void);
+export type NotificationCallback = CallableListener;
 
 type FanoutListener = Parameters<Fanout["subscribe"]>[1];
 
@@ -46,14 +36,6 @@ export class Notifications {
     );
   }
 
-  static subscribe(
-    pattern: string | RegExp | null | undefined,
-    callback: (event: Event) => void,
-  ): NotificationSubscriber;
-  static subscribe(
-    pattern: string | RegExp | null | undefined,
-    callback: NotificationCallback | EventedListener,
-  ): NotificationSubscriber;
   static subscribe(
     pattern: string | RegExp | null | undefined,
     callback: NotificationCallback | EventedListener,

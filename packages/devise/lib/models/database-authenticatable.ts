@@ -22,6 +22,7 @@ type Overridden =
 
 type DatabaseAuthenticatableRecord = Base &
   Omit<DatabaseAuthenticatable, Overridden> & {
+    constructor: DatabaseAuthenticatableClass;
     encrypted_password: string | null;
     isValidPassword(password: string | null): boolean | null | Promise<boolean | null>;
     deviseEmailBeforeLastSave: unknown;
@@ -114,7 +115,7 @@ export class DatabaseAuthenticatable {
 
   /** @missingRailsName class — PERMANENT */
   isValidPassword(this: DatabaseAuthenticatableRecord, password: string | null): boolean {
-    return Devise.Encryptor!.compare(this.constructor as never, this.encrypted_password, password);
+    return Devise.Encryptor!.compare(this.constructor, this.encrypted_password, password);
   }
 
   cleanUpPasswords(): void {

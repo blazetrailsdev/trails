@@ -938,7 +938,7 @@ export const DatabaseStatements = {
   ): Promise<Result> {
     await this.databaseVersion;
     if (this.supportsInsertReturning() && pk == null) {
-      const tableRef = extractTableRefFromInsertSql.call(this as never, sql);
+      const tableRef = extractTableRefFromInsertSql.call(this, sql);
       if (tableRef) pk = await this.primaryKey(tableRef);
     }
     [sql, binds] = this.sqlForInsert(sql, pk, binds, returning);
@@ -1351,10 +1351,7 @@ export function arelFromRelation(relation: unknown): unknown {
 }
 
 /** @internal */
-export function extractTableRefFromInsertSql(
-  this: DatabaseStatementsHost,
-  sql: string,
-): string | null {
+export function extractTableRefFromInsertSql(this: unknown, sql: string): string | null {
   const match = sql.match(/into\s("[-A-Za-z0-9_."[\]\s]+"|[A-Za-z0-9_.[\]"]+)\s*/im);
   if (!match) return null;
   return match[1].replace(/"/g, "").trim();

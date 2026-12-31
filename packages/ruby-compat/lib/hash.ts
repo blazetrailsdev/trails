@@ -2126,10 +2126,10 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   transformKeys(
-    hash2: object | ((key: NoInfer<K>) => NoInfer<K>),
+    hash2: object | ((key: NoInfer<K>) => NoInfer<K>) | undefined,
     block?: (key: NoInfer<K>) => NoInfer<K>,
   ): Hash<K, V> {
-    if (typeof hash2 === "function") [hash2, block] = [undefined as never, hash2 as typeof block];
+    if (typeof hash2 === "function") [hash2, block] = [undefined, hash2 as typeof block];
     const trans =
       hash2 === undefined
         ? undefined
@@ -2160,10 +2160,10 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   transformKeysBang(
-    hash2: object | ((key: NoInfer<K>) => NoInfer<K>),
+    hash2: object | ((key: NoInfer<K>) => NoInfer<K>) | undefined,
     block?: (key: NoInfer<K>) => NoInfer<K>,
   ): this {
-    if (typeof hash2 === "function") [hash2, block] = [undefined as never, hash2 as typeof block];
+    if (typeof hash2 === "function") [hash2, block] = [undefined, hash2 as typeof block];
     const trans =
       hash2 === undefined
         ? undefined

@@ -120,12 +120,12 @@ export interface Database<E extends EngineDatabase = EngineDatabase> extends Omi
 export class Database<E extends EngineDatabase = EngineDatabase> {
   static readonly FunctionProxy = FunctionProxy;
 
-  static open<D extends Database>(
-    this: new (...args: never[]) => D,
+  static open<D extends Database, A extends unknown[]>(
+    this: new (...args: A) => D,
     ...args: unknown[]
   ): D | unknown {
     const block = rbBlockGivenP(args.at(-1)) ? (args.pop() as (database: D) => unknown) : undefined;
-    const database = new this(...(args as never[]));
+    const database = new this(...(args as A));
 
     if (block) {
       return rbEnsure(

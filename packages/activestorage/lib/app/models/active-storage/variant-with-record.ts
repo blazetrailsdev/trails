@@ -75,7 +75,7 @@ export class VariantWithRecord {
 
   async download(block?: (chunk: Uint8Array) => unknown): Promise<Uint8Array | void | null> {
     const image = (await this.image) as (One & Pick<Blob, "download">) | null;
-    return (await image?.download(block as never)) ?? null;
+    return (await image?.download(block)) ?? null;
   }
 
   /** @internal */

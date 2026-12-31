@@ -469,6 +469,7 @@ export class Blob extends Record {
 
   async download(): Promise<Uint8Array>;
   async download(block: (chunk: Uint8Array) => unknown): Promise<void>;
+  async download(block?: (chunk: Uint8Array) => unknown): Promise<Uint8Array | void>;
   async download(block?: (chunk: Uint8Array) => unknown): Promise<Uint8Array | void> {
     return await this.service.download(this.key, block);
   }

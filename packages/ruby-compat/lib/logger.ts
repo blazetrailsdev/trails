@@ -4,12 +4,12 @@ import { Formatter } from "./logger/formatter.js";
 import { LogDevice } from "./logger/log-device.js";
 import { Severity } from "./logger/severity.js";
 
+type CallableFormatter = {
+  call(severity: string, datetime: unknown, progname: unknown, msg: unknown): string;
+};
+
 /** @noRailsEquivalent PERMANENT */
-export type LoggerFormatter =
-  | {
-      bivarianceHack(severity: string, datetime: unknown, progname: unknown, msg: unknown): string;
-    }["bivarianceHack"]
-  | { call(severity: string, datetime: unknown, progname: unknown, msg: unknown): string };
+export type LoggerFormatter = (CallableFormatter["call"] & CallableFormatter) | CallableFormatter;
 
 /** @noRailsEquivalent PERMANENT */
 export type Logdev = { write(message: string): unknown } | string | null;

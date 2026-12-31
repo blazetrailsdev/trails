@@ -5,7 +5,7 @@ import { Proxy } from "./proxy.js";
 Manager.afterSetUser(
   { except: "fetch" },
   async (
-    record: { rememberMe?: unknown } | null,
+    record: Parameters<Proxy["rememberMe"]>[0] | null,
     warden: WardenProxy,
     options: Record<string, unknown>,
   ) => {
@@ -16,7 +16,7 @@ Manager.afterSetUser(
       rtest(record!.rememberMe) &&
       (await warden.isAuthenticated(scope))
     ) {
-      await new Proxy(warden).rememberMe(record as never);
+      await new Proxy(warden).rememberMe(record!);
     }
   },
 );

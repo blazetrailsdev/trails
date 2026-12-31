@@ -14,3 +14,20 @@ describe("I18n", () => {
     I18n.withLocale(1, () => 1);
   });
 });
+
+describe("Config#exceptionHandler", () => {
+  it("types what a callable handler is given", () => {
+    const config = new I18n.Config();
+    config.exceptionHandler = {
+      call: (exception, locale) => `${exception.message} ${String(locale)}`,
+    };
+    config.exceptionHandler = (exception) => exception.message;
+    config.exceptionHandler = class {
+      static call(exception: Error) {
+        return exception.message;
+      }
+    };
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'msg' for an ArgumentError
+    config.exceptionHandler = { call: (exception) => exception.msg };
+  });
+});
