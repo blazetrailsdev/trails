@@ -39,6 +39,18 @@ describe("SolidQueue::Supervisor::Pidfile", () => {
     expect(fs.existsSync(pidfile)).toBe(false);
   });
 
+  it("leaves the pidfile when the process exits with exit!", () => {
+    const { stdout, stderr, status } = run(
+      pidfile,
+      `const { exitBang } = await import("@blazetrails/ruby-compat/process-adapter");
+exitBang();`,
+    );
+
+    expect(stdout.trim(), stderr).toBe("true");
+    expect(status).toBe(1);
+    expect(fs.existsSync(pidfile)).toBe(true);
+  });
+
   it("leaves the pidfile when another process set it up", () => {
     const { stdout, stderr, status } = run(pidfile, "pidfile.pid = 0;");
 

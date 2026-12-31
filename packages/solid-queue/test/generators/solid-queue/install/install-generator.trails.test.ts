@@ -166,12 +166,12 @@ process.exit(0);
       `const { connect } = await import("node:net");
 connect(${(server.address() as AddressInfo).port}, "127.0.0.1");
 const { SolidQueue } = await import("@blazetrails/solid-queue");
-SolidQueue.onStart(() => console.log("supervisor started"));
+SolidQueue.onWorkerStart(() => console.log("worker started"));
 `,
     );
-    const jobs = run(app, ["bin/jobs", "--mode", "async", "--skip-recurring"]);
+    const jobs = run(app, ["bin/jobs", "--skip-recurring"]);
     try {
-      await expect.poll(jobs.output, { timeout: 30_000 }).toContain("supervisor started");
+      await expect.poll(jobs.output, { timeout: 30_000 }).toContain("worker started");
       const socket = await connected;
       expect(socket.destroyed).toBe(false);
       jobs.child.kill("SIGTERM");
