@@ -8,12 +8,12 @@ no npm dependency.
 ```ts
 import { CBOR } from "@blazetrails/cbor";
 
-CBOR.encode([1, 2, 33.5, 4]); // Uint8Array 84 01 02 f9 50 30 04
+const bytes = CBOR.encode([1, 2, 33.5, 4]); // Uint8Array 84 01 02 f9 50 30 04
 CBOR.decode(bytes);
 CBOR.decode(bytes, { symbolizeKeys: true });
 
 const unpacker = new CBOR.Unpacker();
-unpacker.feedEach(chunk, (obj) => {});
+unpacker.feedEach(bytes, (obj) => {});
 ```
 
 `decode` takes one whole object and raises `CBOR.MalformedFormatError` where
