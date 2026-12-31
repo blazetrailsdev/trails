@@ -57,6 +57,18 @@ describe("Bundler.require", () => {
     expect(seen.bundled).toEqual(["dep", "dev"]);
   });
 
+  it("requires the devDependencies a plugin lists under bundler in every environment", async () => {
+    const root = await app({
+      dependencies: { "@blazetrails/dep": "*" },
+      devDependencies: { "@blazetrails/dev": "*" },
+      bundler: { default: ["@blazetrails/dev"] },
+    });
+    const seen = globalThis as { bundled?: string[] };
+    seen.bundled = [];
+    await Dir.chdir(root, () => Bundler.require("default", "production"));
+    expect(seen.bundled).toEqual(["dep", "dev"]);
+  });
+
   it("leaves out the toolchain and a package that is not installed", async () => {
     const root = await app({
       devDependencies: {

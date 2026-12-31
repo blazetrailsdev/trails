@@ -1,6 +1,18 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { cp, mkdir, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { connect, createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -313,6 +325,62 @@ describe("trails server with vite-plugin-ruby", () => {
     expect(await server.code).toBe(0);
     expect(await readdir(join(root, "tmp"))).not.toContain("vite-ruby-development.json");
   }, 120_000);
+
+  it.each([
+    ["trails server", "{ server: true }"],
+    ["bin/vite dev", ""],
+  ])(
+    "%s serves the assets of an engine linked from outside the workspace, and no other file of it",
+    async (command, options) => {
+      const vitePort = await freePort();
+      const engine = await realpath(await mkdtemp(join(tmpdir(), "trails-engine-")));
+      try {
+        await mkdir(join(engine, "lib"));
+        await mkdir(join(engine, "app/assets/stylesheets"), { recursive: true });
+        await writeFile(join(engine, "lib/secret.css"), ".secret {}\n");
+        await writeFile(join(engine, "app/assets/stylesheets/bukkits.css"), ".bukkits {}\n");
+        const files = viteApp(options);
+        await app(options, {
+          ...files,
+          "package.json": JSON.stringify({ dependencies: { "@blazetrails/vite-trails": "*" } }),
+          "config/vite.json": files["config/vite.json"].replace("3036", String(vitePort)),
+          "config/application.ts": files["config/application.ts"].replace(
+            "export class",
+            `import { Engine } from "@blazetrails/trailties/engine";
+class Bukkits extends Engine {
+  static {
+    Engine.register(this, ${JSON.stringify(`file://${engine}/lib/engine.js`)});
+  }
+}
+export class`,
+          ),
+        });
+        let origin = `http://127.0.0.1:${vitePort}`;
+        let output = () => "";
+        if (command === "trails server") {
+          const served = await serve();
+          origin = served.origin;
+          output = () => served.server.output;
+        } else {
+          const exe = join(pkg, "../vite-assets/dist/exe/vite.js");
+          const vite = run([exe, "dev"], {
+            VITE_RUBY_HOST: "127.0.0.1",
+            VITE_RUBY_VITE_BIN_PATH: join(pkg, "node_modules/.bin/vite"),
+            VITE_RUBY_SKIP_COMPATIBILITY_CHECK: "true",
+          });
+          output = () => vite.output;
+          await until(() => /ready in/.test(vite.output), 60_000);
+        }
+        const status = async (file: string) =>
+          (await fetch(`${origin}/vite-dev/@fs${engine}/${file}?direct`)).status;
+        expect(await status("app/assets/stylesheets/bukkits.css"), output()).toBe(200);
+        expect(await status("lib/secret.css")).toBe(403);
+      } finally {
+        await rm(engine, { recursive: true });
+      }
+    },
+    120_000,
+  );
 
   it("serves client assets on a port the system chose", async () => {
     await app("{ server: true }", viteApp("{ server: true }"));

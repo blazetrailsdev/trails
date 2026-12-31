@@ -416,7 +416,7 @@ To keep using the current cache store, you can turn off cache versioning entirel
         await pool.schemaReflection.loadAllBang(pool);
         warmPools.add(pool);
       } catch (error) {
-        if (!(error instanceof ActiveRecordError)) throw error;
+        if (!(error instanceof ActiveRecordError || error instanceof ArgumentError)) throw error;
         console.warn(
           `Failed to load the schema cache because of ${error.constructor.name}: ${error.message}`,
         );

@@ -24,6 +24,13 @@ export const Config = {
 
 /** @noRailsEquivalent PERMANENT */
 const EngineAssets = {
+  knownManifestPaths(this: ViteAssetsConfig): Pathname[] {
+    return [
+      ...(rbCallSuper(this, EngineAssets.knownManifestPaths) as Pathname[]),
+      this.buildOutputDir().join(".vite/manifest-html.json"),
+    ];
+  },
+
   watchedPaths(this: ViteAssetsConfig): readonly string[] {
     const paths = rbCallSuper(this, EngineAssets.watchedPaths) as readonly string[];
     const enginePaths = Assets.paths

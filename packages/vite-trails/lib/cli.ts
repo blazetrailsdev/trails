@@ -204,6 +204,7 @@ const Install = defineModule(
 export const CLI = { Build, Install };
 
 prepend(ViteAssetsCLI.Build, CLI.Build);
+prepend(ViteAssetsCLI.Dev, CLI.Build);
 prepend(ViteAssetsCLI.Install, CLI.Install);
 
 ViteTrails.CLI = CLI;

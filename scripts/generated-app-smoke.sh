@@ -198,6 +198,13 @@ for flag in --mountable --full; do
     bin/trails generate controller Pages home
     bin/trails build
     if [ "$flag" = --full ]; then check_page; else check_page engine_mountable/home/index; fi
+    if [ "$flag" = --mountable ]; then
+      (
+        export TRAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 DATABASE_URL=sqlite3:storage/production.sqlite3
+        bin/trails assets:precompile
+        check_page engine_mountable/home/index
+      )
+    fi
     [ -z "$(git ls-files --others --exclude-standard dist)" ]
     cd ../..
     bin/eslint .

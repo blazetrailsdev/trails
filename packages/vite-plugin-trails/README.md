@@ -25,9 +25,9 @@ The client build includes the `app/assets` of every engine when `bin/vite build`
 `trails assets:precompile` runs it, because they boot the application, which knows
 its engines. A bare `vite build` leaves them out and warns.
 
-The dev server serves files in the workspace the application belongs to. For an
-engine linked from outside it, add the engine's directory to `server.fs.allow` in
-`vite.config.ts`.
+The dev server serves files in the workspace the application belongs to, and the
+`app/assets` of every engine, linked from outside it or not. `bin/vite dev` and
+`trails server` boot the application, which knows its engines; a bare `vite` does not.
 
 The `"cloudflare-worker"` and `"serverless-lambda"` bundles have no file system,
 so the build puts the locale files in them: the `config/locales` of the
