@@ -1582,6 +1582,8 @@ function readScopeCall(call: ts.CallExpression, typeText: TypeText): ScopeCall |
   };
 }
 
+type Text = string | undefined;
+
 function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[] {
   const kinds = ts.SyntaxKind;
   const reading = new Set<ts.Node>();
@@ -1590,12 +1592,16 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     new Map<ts.Node, string | undefined>(),
     new Map<ts.Node, string | undefined>(),
   ];
-  const known = (type: ts.Node): string | undefined =>
-    isKnown(typeText(type)) ? typeText(type) : undefined;
-  const taken = (pattern: string, type: string | undefined): string | undefined =>
+  const ownTypes = nodesIn(fn)
+    .filter((node) => /^(Interface|TypeAlias|Class|Enum)Decl/.test(kinds[node.kind]))
+    .map((node) => (node as ts.InterfaceDeclaration).name.text);
+  const known = (type: ts.Node): string | undefined => {
+    const isOwn = namesIn(nodesIn(type)).some(({ text }) => ownTypes.includes(text));
+    return !isOwn && isKnown(typeText(type)) ? typeText(type) : undefined;
+  };
+  const taken = (pattern: string, type: Text): Text =>
     type && `(${type} extends ${pattern} ? __R : unknown)`;
-  const returnOf = (type: string | undefined): string | undefined =>
-    taken("(...args: any) => infer __R", type);
+  const returnOf = (type: Text): Text => taken("(...args: any) => infer __R", type);
   const wrap = (generic: string, type: string | undefined): string | undefined =>
     type && `${generic}<${type}>`;
   const typeOfName = (name: ts.Identifier, isThrough: boolean): string | undefined => {
@@ -1664,6 +1670,9 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const owner = ownerOf(binding) as ts.VariableDeclaration | ts.ParameterDeclaration;
     if (owner.kind !== kinds.Parameter && owner.kind !== kinds.VariableDeclaration)
       return undefined;
+    const isSame = (other: ts.Identifier): boolean =>
+      other.text === name.text && isBinding(other) && scopeOf(other) === scopeOf(binding);
+    if (namesIn(nodesIn(scopeOf(binding))).filter(isSame).length > 1) return undefined;
     const isTyped = owner.name === binding && owner.type;
     return (isTyped ? [binding] : writesBefore(name, binding)).flatMap((target) => {
       if (reading.has(target)) return repeated();
@@ -1697,7 +1706,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       if (annotated) return text && questionToken ? `(${text} | undefined)` : text;
       const isParameter = parent.kind === kinds.Parameter;
       const byDefault = initializer && widen(typeOf(initializer, isThrough));
-      if (initializer) return isParameter && isUnset(byDefault) ? undefined : byDefault;
+      if (initializer)
+        return isParameter && /^(null|undefined)$/.test(byDefault ?? "") ? undefined : byDefault;
       const loop = parent.parent.parent;
       return isParameter
         ? undefined
@@ -1746,16 +1756,11 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     loop.kind === kinds.ForInStatement
       ? "string"
       : iterated(typeOf((loop as ts.ForOfStatement).expression));
-  const defaulted = (
-    type: string | undefined,
-    value: ts.Expression | undefined,
-    isThrough: boolean,
-  ): string | undefined => {
+  const defaulted = (type: Text, value: ts.Expression | undefined, isThrough: boolean): Text => {
     const byDefault = value && typeOf(value, isThrough);
     if (!value || !type) return type;
     return byDefault && `(Exclude<${type}, undefined> | ${byDefault})`;
   };
-  const isUnset = (type = ""): boolean => /^(null|undefined)$/.test(type);
   const widen = (type: string | undefined): string | undefined =>
     type?.replace(/^(true|false)$/, "boolean");
   const textOfName = (name: ts.Node | undefined): string | undefined => {
@@ -1787,9 +1792,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       ? type
       : `(NonNullable<${type}> extends infer __T ? __T extends number ? number : __T extends bigint ? bigint : number | bigint : never)`;
   const isAsync = (node: ts.Node): boolean =>
-    ((node as ts.MethodDeclaration).modifiers ?? []).some(
-      ({ kind }) => kind === kinds.AsyncKeyword,
-    );
+    !!(node as ts.MethodDeclaration).modifiers?.some((m) => m.kind === kinds.AsyncKeyword);
   const returnedBy = (node: ts.Node, isThrough: boolean): string | undefined => {
     const { type, asteriskToken } = node as ts.FunctionDeclaration;
     if (type?.kind === kinds.TypePredicate)
@@ -1803,7 +1806,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     return isAsync(node) ? `Promise<Awaited<${returned ?? "unknown"}>>` : returned;
   };
   const typeOfFunction = (node: ts.Node, isThrough: boolean): string => {
-    const generics = (node as ts.FunctionDeclaration).typeParameters?.map((t) => typeText(t)) ?? [];
+    const generics =
+      (node as ts.FunctionDeclaration).typeParameters?.map((t) => known(t) ?? t.name.text) ?? [];
     const open = generics.length > 0 ? `<${generics.join(", ")}>` : "";
     return `(${open}(...args: any) => ${returnedBy(node, isThrough) ?? "unknown"})`;
   };
@@ -1841,10 +1845,14 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const constraints = fn.typeParameters?.map(({ constraint }) => constraint && known(constraint));
     const type = returnedBy(fn, isThrough);
     if (!names || !constraints || !type) return type;
+    if (fn.typeParameters!.some((t, i) => t.constraint && !constraints[i])) return undefined;
     const { typeArguments: given, arguments: args } = call;
     const inferred = new Set<string>();
     const named = (name: string): RegExp =>
-      new RegExp(`(?<![\\w$."])${name.replaceAll("$", "\\$")}(?![\\w$"])`, "g");
+      new RegExp(
+        `(?<![\\w$"]|(?<!\\.\\.)\\.)${name.replaceAll("$", "\\$")}(?![\\w$"(]|\\??:)`,
+        "g",
+      );
     const pattern = (text: string): string =>
       /[\w$)\]]\[[^\]]|\[[\w$]+ in /.test(text)
         ? "unknown"
@@ -1864,7 +1872,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const isRest = parameters.at(-1)?.dotDotDotToken;
     const passed = given ?? (isRest ? args : args.slice(0, parameters.length));
     const types = passed.map((arg, i) => {
-      if (given) return typeText(arg);
+      if (given) return known(arg) ?? "unknown";
       const isBound = constraints[names.indexOf(parameters[i]?.type?.getText() ?? "")];
       const literal = isBound ? literalText(arg as ts.Expression) : undefined;
       if (literal !== undefined) return JSON.stringify(literal);
@@ -1880,10 +1888,7 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     }, checked);
     return `([${types.join(", ")}] extends [${patterns.join(", ")}] ? ${returned} : unknown)`;
   };
-  const typeOfObject = (
-    node: ts.ObjectLiteralExpression,
-    isThrough: boolean,
-  ): string | undefined => {
+  const typeOfObject = (node: ts.ObjectLiteralExpression, isThrough: boolean): Text => {
     let whole = "";
     let own = new Map<string, string>();
     const close = (): void => {

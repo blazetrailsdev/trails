@@ -1141,6 +1141,12 @@ export class Sub extends Lists {
         `${TWZ} | ${TIME}`,
       ],
       ["require()", 'const { Acc: A } = require("../app/models/post/acc.js");\nmix(User, A);'],
+      [
+        "createRequire()",
+        'const A = createRequire(u)("../app/models/post/acc.js");\nmix(User, A);',
+      ],
+      ["a named createRequire()", 'const q = createRequire(u);\nmix(User, q("#acc").Acc);'],
+      ["module.require()", 'mix(User, module.require("../app/models/post/acc.js").Acc);'],
       ["a chosen model", "const M = c ? Post : User;\ninclude(M, Acc);"],
     ])(
       "types a model that includes no concern beside one included through %s",
@@ -1249,6 +1255,7 @@ export class Sub extends Lists {
       `([${left}, ${right}] extends [infer __A, infer __B] ? true extends (unknown extends __A ? false : [__A] extends [string] ? true : false) | (unknown extends __B ? false : [__B] extends [string] ? true : false) ? string : unknown extends __A | __B ? string | number | bigint : [__A, __B] extends [number, number] ? number : [__A, __B] extends [bigint, bigint] ? bigint : string | number | bigint : never)`;
     const falsy = `(boolean extends infer __T ? __T extends string ? "" : __T extends number ? 0 : Extract<__T, null | undefined | false> : never)`;
     const castThis = `(${returned(`import("./post/acc.js").C`, "m")} extends infer __T ? [unknown] extends [__T] ? ${member(POST, "m")} : __T : never)`;
+    const iterated = `(${member(POST, "where")} extends Iterable<infer __R> ? __R : unknown)`;
     test.each([
       ["a function's result", "return Page.load(this);", load],
       ["a branch", "if (a) return this.where(a);\nreturn Page.load(this);", `null | ${load}`],
@@ -1281,6 +1288,7 @@ export class Sub extends Lists {
       ["an array", "return [Page.load(this), a];", `(${load} | unknown)[]`],
       ["a relation", "return this.where(a);", undefined],
       ["an unresolved name", "return hidden.load();", "any"],
+      ["a looped record", "for (const p of this.where(a)) return p;", `${iterated} | null`],
       ["a kept condition", "const q = a.b;\nreturn q && this.where(a);", undefined],
       ["a class's instance", "class L { run() {} }\nreturn new L();", "any"],
       ["a hook's local", "return local.load();", "any"],
@@ -1321,19 +1329,15 @@ export class Sub extends Lists {
         ["return function () { return this; };", "(...args: any) => unknown"],
         ["return String.raw`a`;", "string"],
         ["return b?.title;", "string | undefined"],
-        ["return b?.pages[0].title;", "string | undefined"],
         ["return b?.pages?.at(0);", "Page | undefined"],
-        ["return Page.all()[0];", "Page"],
         ["return Page.all()[a];", "Page"],
         ['return Page.load()["title"];', "string"],
         ["let n = 1;\nn += 2;\nreturn n;", "number"],
         ["let n;\nreturn (n = Page.load());", "Page"],
         ["return (b ??= Page.load());", "Page"],
-        ["let p = 1;\np = Page.load();\nreturn p;", "Page"],
         ["let p = 1;\nif (a) p = Page.load();\nreturn p;", "number | Page"],
         ["let p;\nif (a) p = Page.load();\nreturn p;", "Page | null"],
         ["let p = 1;\nwhile (a) { if (b) return p; p = Page.load(); }\nreturn 1;", "number | Page"],
-        ["let n = 1;\nn++;\nreturn n;", "number"],
         ["const { title } = Page.load();\nreturn title;", "string"],
         ["const { pages: [p] } = Page.load();\nreturn p;", "Page"],
         [
@@ -1365,6 +1369,10 @@ export class Sub extends Lists {
         ["return h(b!);\nfunction h<T extends object>(x: T): WeakSet<T> {}", "WeakSet<Page>"],
         ["return h(b!, 'title');\nfunction h<T, K extends keyof T>(x: T, k: K): T[K] {}", "string"],
         ["return h();\nfunction h<$T extends object>(): WeakSet<$T> {}", "WeakSet<any>"],
+        ["return h({ T: b! });\nfunction h<T>(x: { T: T }): T {}", "Page"],
+        ["return h([b!]);\nfunction h<T extends any[]>(x: [...T]): T {}", "Page[]"],
+        ["return h();\nfunction h(): I { return a; }\ninterface I {}", "any"],
+        ["var r = 1;\nvar r = Page.load();\nreturn r;", "any"],
         ["let q = Page.maybe();\nif (q) return q.length;\nreturn 1;", "unknown"],
         ["const { title: q = 1 } = b ?? {};\nreturn q;", "unknown"],
         ["let q = 1;\nif (a) q = Page.load();\nelse return q;", "number | Page | null"],

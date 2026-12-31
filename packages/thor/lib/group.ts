@@ -129,7 +129,7 @@ export class Group<GroupOptions = Base["options"]> {
   /** @internal */
   static _invocationBlocks?: Map<unknown, InvocationBlock>;
 
-  static desc(this: GroupClass, description: string): unknown;
+  static desc(this: GroupClass, description: string): void;
   static desc(
     this: GroupClass,
     description?: string | null,

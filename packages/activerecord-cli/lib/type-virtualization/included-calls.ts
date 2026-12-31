@@ -283,11 +283,16 @@ const includersIn = bySource((link: Link) => {
 
 const loadedModules = bySource((link: Link) =>
   link.sources
-    .filter(({ text }) => /\b(import|require)\s*\(|\*\s*as\b/.test(text))
+    .filter(({ text }) => /\b(import|require|createRequire)\s*\(|\*\s*as\b/.test(text))
     .flatMap(({ sourceFile }) => nodesIn(sourceFile))
     .flatMap((node): (ts.Expression | undefined)[] => {
-      if (ts.isCallExpression(node))
-        return /^(import|require)$/.test(node.expression.getText()) ? [node.arguments[0]] : [];
+      if (ts.isCallExpression(node)) {
+        const callee = node.expression.getText();
+        const isOwn = /^(require\b|createRequire\()/.test(node.parent.getText());
+        if (callee === "createRequire") return isOwn ? [] : [undefined];
+        const isLoad = /^(import|require)$|^createRequire\(|\.require$/.test(callee);
+        return isLoad ? [node.arguments[0]] : [];
+      }
       if (!/^Namespace(Im|Ex)port$/.test(ts.SyntaxKind[node.kind])) return [];
       const { parent } = node as ts.NamespaceExport;
       const { moduleSpecifier } = (
@@ -352,7 +357,7 @@ function isResolved(
     !ts.isStringLiteral(module) ||
     [...exported].some((text) => {
       const target = link({ text }, module);
-      const isRequired = /^require\b/.test(module.parent.getText());
+      const isRequired = /^(?!import\b|export\b)/.test(module.parent.getText());
       return target ? keyOf(target) === key : isRequired && /^[^a-z]/.test(module.text);
     });
   const inHeritage = new RegExp(

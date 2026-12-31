@@ -317,12 +317,8 @@ export function init(modules: { typescript: typeof ts }): {
       const aliases = (): Paths => {
         const { baseUrl, pathsBasePath, paths = {} } = host.getCompilationSettings?.() ?? {};
         const base = baseUrl ?? (pathsBasePath as string | undefined) ?? cwd;
-        return Object.fromEntries(
-          Object.entries(paths).map(([k, to]) => [
-            k,
-            to.map((path) => File.expandPath(path, base)),
-          ]),
-        );
+        const expand = (path: string): string => File.expandPath(path, base);
+        return Object.fromEntries(Object.entries(paths).map(([k, to]) => [k, to.map(expand)]));
       };
       const fixturesDir = `${cwd}/test/fixtures`;
       const fixturePaths = (): string[] =>
