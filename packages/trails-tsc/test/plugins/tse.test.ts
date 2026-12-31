@@ -12,6 +12,13 @@ import * as RubyCompat from "@blazetrails/ruby-compat";
 import { diagnose } from "../../lib/plugins/tse-diagnose.js";
 
 describe("virtualizeTse", () => {
+  it("awaits a flow read after a divided object in a template literal", () => {
+    const out = virtualizeTse(
+      '<% const h = `${times(1, () => { %>x<% })}b${{ k: 1 } / contentFor("s")}` %>',
+    );
+    expect(out).toContain('(await contentFor("s"))');
+  });
+
   it("defaults to Record<string, unknown> when no locals declared", () => {
     const ts = virtualizeTse("<p>hi</p>");
     expect(ts).toContain("localAssigns: Record<string, unknown>");

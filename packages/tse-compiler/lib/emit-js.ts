@@ -233,8 +233,8 @@ function uncommented(code: string, comments: boolean[]): string {
 
 function startsStatement(head: string, bracket: string, whole: string): boolean {
   if (bracket === "(") return CONTROL_RE.test(head);
-  if (isValueNext(whole, openings(whole))) return false;
-  return BLOCK_OPEN_RE.test(head) || DECLARATION_RE.test(head);
+  const isStatement = BLOCK_OPEN_RE.test(head) || DECLARATION_RE.test(head);
+  return isStatement && !isValueNext(whole, openings(whole));
 }
 
 function isRegexStart(
@@ -549,10 +549,10 @@ function statementAfterClose(after: string, brace: boolean): number {
 }
 
 const BLOCK_OPEN_RE =
-  /(?:^|[;{}]|\)|=>|(?<![\w$.])(?:else|do|try|catch|finally|(?:default|case\b[^;{}]*?)\s*:))\s*$/;
+  /(?:^|[;{}]|\)|=>|(?<![\w$.])(?:else|do|try|catch|finally|(?:default|case\b(?:[^;{}]|\{[^;{}]*\})*?)\s*:))\s*$/;
 
 const DECLARATION_RE =
-  /(?:(?<![\w$.])(?:class|enum|interface|namespace)\s[^;{}()]*|\)\s*:\s*[\w$][^;{}()=?,]*|(?:^|[;{}]|(?:[\w$)\]"'`]|\+\+|--)\s*\n)\s*(?:[\w$]+\s*:\s*)+|[\w$)\]"'`]\s*\n)\s*$/;
+  /(?:(?<![\w$.])(?:class|enum|interface|namespace)\s[^;{}()]*|\)\s*:\s*[\w$][^;{}()=?,]*|(?:^|[;{})]|(?<![\w$.])(?:else|do)\s|(?:[\w$\]"'`]|\+\+|--)\s*\n)\s*(?:[\w$]+\s*:\s*)+|[\w$)\]"'`]\s*\n)\s*$/;
 
 function closedBrackets(value: string, mask?: boolean[]): Map<number, number> {
   const closed = new Map<number, number>();
