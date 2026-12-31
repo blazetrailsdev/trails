@@ -246,6 +246,11 @@ defineConstants([
   [() => m44, "Renderers", "ActionController::Renderers"],
   [() => m44, "All", "ActionController::Renderers::All"],
   [() => m44, "ClassMethods", "ActionController::Renderers::ClassMethods"],
+  [
+    () => m44,
+    "DeprecatedEscapeJsonResponses",
+    "ActionController::Renderers::DeprecatedEscapeJsonResponses",
+  ],
   [() => m45, "Rendering", "ActionController::Rendering"],
   [() => m45, "ClassMethods", "ActionController::Rendering::ClassMethods"],
   [() => m46, "RequestForgeryProtection", "ActionController::RequestForgeryProtection"],

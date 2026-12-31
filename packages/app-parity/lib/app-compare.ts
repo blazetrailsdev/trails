@@ -5,16 +5,16 @@ import { declaredNames, type Filter, type TsFilters } from "./controllers.js";
 import { exportedName, rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { DATABASE_YML, isSchemaFile, mergeDatabases, migrationsDatabase } from "./databases.js";
 import type { DatabaseRow, Databases } from "./databases.js";
-import { compareGems, gemItems, reportGems } from "./deps.js";
+import { compareGems, gemItems, readGemOwners, reportGems } from "./deps.js";
 import { ExtractCache, filterMacros } from "./extract-cache.js";
 import { scoreLocalGems } from "./gem-compare.js";
 import { appInflector, type InflectionCall } from "./inflections.js";
 import { jobItems, jobKind, linkMailerViews } from "./jobs.js";
 import { LEVELS, SURFACE_LEVELS, configuredGlobs, globOf } from "./levels.js";
 import { isSpec, isSurfaceDisabled, levelOf, roleOf } from "./levels.js";
-import type { FloorsConfig, Level, ResolvedLevels } from "./levels.js";
+import type { FloorsConfig, Level, LevelMacros, ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
-import { compareModels } from "./models.js";
+import { compareMacros, compareModels, tsMacros, type TsMacro } from "./models.js";
 import { ParityError } from "./parity-error.js";
 import { APPLICATION, railsLines, readRails } from "./rails-version.js";
 import { readReadiness, readinessLines } from "./readiness.js";
@@ -36,7 +36,7 @@ import { joinSpecs, matchTests, type RubyTest, type SharedExamples, type TsTest 
 import type { RubyMigration } from "./scaffold-schema.js";
 import { UNINFLECTED, compareSchema, schemaItems, type RubySchema } from "./schema.js";
 import { compareSettings, type RubySetting } from "./settings.js";
-import { Dir, File, Open3, globFiles, loadActiveSupport } from "./sibling.js";
+import { File, Open3, globFiles, loadActiveSupport } from "./sibling.js";
 import { exportedNames, seatOf, staticClasses } from "./static-classes.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
@@ -45,7 +45,7 @@ import { compareTemplates } from "./views.js";
 import { raiseFloors } from "./write-floors.js";
 
 const VALUE_OPTIONS = ["--level", "--surface", ...SURFACES.map((s) => `--min-${s}`)];
-const OPTIONS = ["--json", "--missing", "--readiness", "--write-floors", ...VALUE_OPTIONS];
+const OPTIONS = ["--all", "--json", "--missing", "--readiness", "--write-floors", ...VALUE_OPTIONS];
 
 type Floors = { [S in Surface]?: number };
 
@@ -98,6 +98,7 @@ export interface RubyFile {
   schema?: RubySchema | null;
   models?: Record<string, RubyMacro[]>;
   concerns?: Record<string, RubyMacro[]>;
+  macros?: Record<string, RubyMacro[]>;
   owners?: Record<string, RubyOwner>;
   settings?: RubySetting[];
   loadDefaults?: string | null;
@@ -107,7 +108,12 @@ export interface RubyFile {
   routes?: RubyRoute[];
 }
 
-type TsPort = TsFilters & { members: TsMember[]; declared: string[]; exported: string[] };
+type TsPort = TsFilters & {
+  members: TsMember[];
+  declared: string[];
+  exported: string[];
+  macros: TsMacro[];
+};
 export type Kind =
   | "action"
   | "filter"
@@ -340,6 +346,13 @@ function controllerItems(info: RubyFile, port: TsFilters, levels: ResolvedLevels
   ];
 }
 
+function calledMacros({ macros = {} }: RubyFile, listed: LevelMacros): typeof macros {
+  const rows = Object.entries(macros).map(([owner, calls]) => {
+    return [owner, calls.filter(({ macro }) => Object.hasOwn(listed, macro))] as const;
+  });
+  return Object.fromEntries(rows.filter(([, calls]) => calls.length > 0));
+}
+
 function kindOf(level: Level, m: RubyMethod, rubyFile: string): { kind?: Kind } {
   if (level === "jobs") return { kind: jobKind(rubyFile, m.owner, m.name, m.action) };
   if (level === "views")
@@ -386,7 +399,9 @@ export async function compareApp(
     const level = levelOf(rubyFile, app.levels);
     const tsFile = rubyFileToTs(rubyFile);
     const source = await readIfExists(File.join(app.tsRoot, tsFile));
-    let port: TsPort = { members: [], declared: [], exported: [], filters: [], permits: [] };
+    const { macros: listed = {} } = level === "jobs" || level === "other" ? app.levels[level] : {};
+    const names = { declared: [], exported: [] };
+    let port: TsPort = { members: [], ...names, filters: [], permits: [], macros: [] };
     if (source !== null) {
       port = await cache.fetchTs(tsFile, source, () => {
         const sf = ts.createSourceFile(tsFile, source, ts.ScriptTarget.ESNext, false);
@@ -395,6 +410,7 @@ export async function compareApp(
           declared: declaredNames(sf),
           exported: [...exportedNames(sf), ...staticClasses(sf).keys()],
           ...tsFilters(source, tsFile, filterMacros(app.levels)),
+          macros: tsMacros(source, tsFile, listed),
         };
       });
     }
@@ -410,14 +426,21 @@ export async function compareApp(
     if (level === "jobs") macros.push(...jobItems(rubyFile, info.filters ?? [], port.filters));
     const lines = new Set(macros.map((item) => item.line));
     const filters = (info.filters ?? []).filter((f) => lines.has(f.line));
-    items.push(...macros, ...classItems(info, [...methods, ...filters], port, isModelsRun));
-    if (items.length === 0) continue;
+    const called = calledMacros(info, listed);
+    const spelled = Object.keys(listed).map((macro) => snakeToCamel(macro));
+    const written = port.macros.filter(({ macro }) => spelled.includes(macro));
+    const context = { appMacros: listed, owners: info.owners, declared: port.declared };
+    const compared = compareMacros(called, written, context);
+    macros.push(...compared.items);
+    const counted = [...methods, ...filters, ...Object.keys(called).map((owner) => ({ owner }))];
+    items.push(...macros, ...classItems(info, counted, port, isModelsRun));
+    if (items.length === 0 && compared.extra.length === 0) continue;
     results.push({
       rubyFile,
       tsFile: source === null ? null : tsFile,
       surface: "api",
       items,
-      extra: [],
+      extra: compared.extra,
     });
   }
   return results;
@@ -431,12 +454,32 @@ const RUBY_CHECK = [
 const RUBY_GLOB =
   "{{app,lib,test,spec}/**/*,db/*schema,config/{application,routes,{environments,initializers,routes}/**/*}}.rb";
 
+const OWN_SORBET = /^(?:(?:class|module)\s+T\b(?!::)|T\s*=[^=~]|\s*def\s+(?:self\.)?sig\b)/m;
+
+async function claimedFiles(rubyRoot: string, levels: ResolvedLevels, base = RUBY_GLOB) {
+  const claims = configuredGlobs(levels).filter((c) => base === RUBY_GLOB || c.level !== "schema");
+  const globs = [base, ...claims.map(({ glob }) => globOf(glob))];
+  const found = await Promise.all(globs.map((glob) => globFiles(rubyRoot, glob)));
+  return [...new Set(found.flat())];
+}
+
+async function isSorbetApp(rubyRoot: string, levels: ResolvedLevels): Promise<boolean> {
+  const files = (await claimedFiles(rubyRoot, levels)).filter((f) => f.endsWith(".rb"));
+  const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
+  return !sources.some((source) => OWN_SORBET.test(source));
+}
+
 export async function parseRuby(
   levels: ResolvedLevels,
   files: Readonly<Record<string, readonly [level: string, source: string]>>,
   ruby = "ruby",
+  isSorbet = true,
 ): Promise<Record<string, RubyFile>> {
-  const macros = { filters: filterMacros(levels), models: Object.keys(levels.models.macros ?? {}) };
+  const [models, jobs, other] = [levels.models, levels.jobs, levels.other].map(({ macros }) =>
+    Object.keys(macros ?? {}),
+  );
+  const sorbet = isSorbet ? ["sorbet"] : [];
+  const macros = { filters: filterMacros(levels), models, levels: [...jobs, ...other], sorbet };
   const args = [File.join(import.meta.dirname, "extract-ruby-app.rb"), JSON.stringify(macros)];
   return JSON.parse(await runRuby(ruby, "load ARGV.shift", args, JSON.stringify(files)));
 }
@@ -446,24 +489,24 @@ export async function extractRuby(
   cache: ExtractCache = new ExtractCache(),
   ruby = "ruby",
 ): Promise<Record<string, RubyFile>> {
+  const isSorbet = await isSorbetApp(rubyRoot, levels);
   const read = async (side: string, files: string[], levelFor: (file: string) => string) => {
     const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
     const parse = (missed: Record<string, string>): Promise<Record<string, RubyFile>> => {
       const given = Object.entries(missed).map(([f, source]) => [f, [levelFor(f), source]]);
-      return parseRuby(levels, Object.fromEntries(given), ruby);
+      return parseRuby(levels, Object.fromEntries(given), ruby, isSorbet);
     };
-    return cache.fetch(side, Object.fromEntries(files.map((f, i) => [f, sources[i]])), parse);
+    const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
+    return cache.fetch(isSorbet ? side : `${side} own T`, byFile, parse);
   };
   const configured = await globFiles(rubyRoot, DATABASE_YML);
   const config = await read("databases", configured, () => "databases");
   const { environments } = config[DATABASE_YML] ?? {};
   const databases = await mergeDatabases(rubyRoot, environments, levels.schema);
-  const globs = [RUBY_GLOB, ...configuredGlobs(levels).map(({ glob }) => globOf(glob))];
-  const found = await Promise.all(globs.map((glob) => globFiles(rubyRoot, glob)));
   const named = (databases?.configs ?? []).flatMap((database) => database.dumps);
   const present = await Promise.all(named.map((f) => globFiles(rubyRoot, f)));
   const dumps = present.flat().filter((f) => /\.rb$/.test(f));
-  const files = [...new Set(found.flat())]
+  const files = (await claimedFiles(rubyRoot, levels))
     .filter((f) => !dumps.includes(f) && !migrationsDatabase(f, databases))
     .filter((f) => {
       if (roleOf(f, levels) !== "schema") return /\.rb$/.test(f);
@@ -503,10 +546,12 @@ function extractCalls<T>(
   side: "calls" | "inflections" | "routes",
   byFile: Record<string, string>,
   cache: ExtractCache,
+  isSorbet = false,
 ): Promise<Record<string, T>> {
-  const script = File.join(import.meta.dirname, "extract-rails-calls.rb");
-  return cache.fetch(side, byFile, async (missed) =>
-    JSON.parse(await runRuby("ruby", "load ARGV.shift", [script, side], JSON.stringify(missed))),
+  const args = [File.join(import.meta.dirname, "extract-rails-calls.rb"), side];
+  if (isSorbet) args.push("sorbet");
+  return cache.fetch(args.slice(1).join(" "), byFile, async (missed) =>
+    JSON.parse(await runRuby("ruby", "load ARGV.shift", args, JSON.stringify(missed))),
   );
 }
 
@@ -528,8 +573,10 @@ export async function readInflections(
   return { acronyms, inflector };
 }
 
+const CALLS_GLOB = "{app/**/*.{rb,erb,jbuilder,builder,ruby},{lib,test,spec,config}/**/*.rb}";
+
 export async function readCalls(
-  { rubyRoot }: App,
+  { rubyRoot, levels }: App,
   cache: ExtractCache,
   rubyFiles: Readonly<Record<string, RubyFile>>,
 ): Promise<[Record<string, CallFile>, Names]> {
@@ -540,18 +587,21 @@ export async function readCalls(
       if (table !== undefined) (columns[table] ??= new Set(["id"])).add(column);
     }
   }
-  const glob = "{app/**/*.{rb,erb,jbuilder,builder,ruby},{lib,test,config}/**/*.rb}";
-  const files = (await Dir.globAsync(glob, 0, { base: rubyRoot })).sort();
+  const files = (await claimedFiles(rubyRoot, levels, CALLS_GLOB))
+    .filter((f) => /\.(rb|erb|jbuilder|builder|ruby)$/.test(f))
+    .sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
   const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
   const drawn = Object.entries(byFile).filter(
-    ([file]) => file === INFLECTIONS || /^config\/routes(\.rb|\/)/.test(file),
+    ([file]) => file === INFLECTIONS || roleOf(file, levels) === "routes",
   );
   const all = JSON.stringify(Object.fromEntries(drawn));
   const { all: routes } = await extractCalls<string[]>("routes", { all }, cache);
   const inflections = await readInflections({ rubyRoot }, cache);
-  const calls = await extractCalls<CallFile>("calls", byFile, cache);
-  return [calls, { columns, routes, ...inflections }];
+  const isSorbet = await isSorbetApp(rubyRoot, levels);
+  const calls = await extractCalls<CallFile>("calls", byFile, cache, isSorbet);
+  const gemOf = await readGemOwners(rubyRoot, levels);
+  return [calls, { columns, routes, gemOf, ...inflections }];
 }
 
 export async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {
@@ -671,18 +721,17 @@ export async function main(app: App, args: string[]): Promise<number> {
   const isReadinessRun = args.includes("--readiness");
   if (isReadinessRun && !isRubyRead) throw new ParityError("--readiness reads more than deps");
   let readiness: Readiness | undefined;
-  let application: RubyFile | undefined;
+  let rubyFiles: Record<string, RubyFile> = {};
   const left: Pick<Report, "unread" | "skippedMethods"> = {};
   const results: FileResult[] = [];
   if (isRubyRead) {
     const rails = isReadinessRun ? await requireManifest(app) : await readManifest(app);
     const cache = await openCache(app);
-    const rubyFiles = await extractRuby(app, cache);
+    rubyFiles = await extractRuby(app, cache);
     const isModelsRun = app.surfaces?.includes("models") ?? true;
     results.push(...(await compareApp(app, rubyFiles, cache, isModelsRun)));
     results.push(...(await compareTemplates(app)));
     linkMailerViews(results);
-    application = rubyFiles[APPLICATION];
     results.push(...(await compareSettings(app, rubyFiles, cache, rails?.entities)));
     if (surfaces.includes("api") && (only === undefined || only === "routes")) {
       results.push(...(await compareRoutes(app, rubyFiles)));
@@ -711,11 +760,21 @@ export async function main(app: App, args: string[]): Promise<number> {
     ? await scoreLocalGems(app, await compareGems(app.rubyRoot, app, await readManifest(app)))
     : undefined;
   if (gems) results.push(gemItems(gems));
-  const rails = await readRails(app, application);
+  const rails = await readRails(app, rubyFiles[APPLICATION]);
   const report = { ...buildReport(name, levels, surfaces, results), rails };
   for (const { level, glob } of configuredGlobs(levels)) {
     const isMatched = (await globFiles(app.rubyRoot, globOf(glob))).length > 0;
     if (!isMatched) report.levels[level]?.unmatched.push(glob);
+  }
+  const read = Object.entries(rubyFiles).map(([f, info]) => [levelOf(f, levels), info] as const);
+  for (const level of isRubyRead ? (["models", "jobs", "other"] as const) : []) {
+    const files = read.filter(([own]) => own === level);
+    const rows = files.flatMap(([, { models, macros }]) =>
+      Object.values((level === "models" ? models : macros) ?? {}).flat(),
+    );
+    const listed = Object.keys(levels[level].macros ?? {});
+    const uncalled = listed.filter((name) => !rows.some(({ macro }) => macro === name));
+    report.levels[level]?.uncalled.push(...uncalled);
   }
   if (only !== undefined) {
     const level = report.levels[only];
@@ -732,6 +791,7 @@ export async function main(app: App, args: string[]): Promise<number> {
   }
   const entries = Object.entries(report.levels) as [Level, LevelReport][];
   const isDetailed = only !== undefined || args.includes("--missing");
+  const isAll = args.includes("--all");
   for (const line of await railsLines(app, rails)) console.log(line);
   if (only === undefined) for (const line of surfaceLines(report, levels)) console.log(line);
   for (const [level, result] of entries) {
@@ -741,12 +801,12 @@ export async function main(app: App, args: string[]): Promise<number> {
     for (const line of sublevelLines(result)) console.log(line);
     for (const line of unusedLines(result)) console.log(line);
     if (isDetailed && level !== "gems") {
-      for (const line of drilldown(result, only === undefined)) console.log(line);
+      for (const line of drilldown(result, only === undefined, isAll)) console.log(line);
     }
   }
   if (only === undefined && isRubyRead) console.log(overallLine(report));
-  if (readiness) console.log(readinessLines(name, readiness, isDetailed).join("\n"));
-  for (const line of unreadLines(name, left, isDetailed)) console.log(line);
+  if (readiness) console.log(readinessLines(name, readiness, isDetailed, isAll).join("\n"));
+  for (const line of unreadLines(name, left, isDetailed, isAll)) console.log(line);
   const checks = entries.map(([level, { score }]) => {
     const surface = level === "gems" ? "deps" : SURFACES.find((s) => s === level);
     const isOverridden = surface && surface !== "models" && floors[surface] !== undefined;

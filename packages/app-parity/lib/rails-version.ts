@@ -1,5 +1,5 @@
 import { parseRuby, type RubyFile } from "./app-compare.js";
-import { loadGemRegistry, parseLockfile } from "./deps.js";
+import { compareMinor, loadGemRegistry, parseLockfile } from "./deps.js";
 import type { App } from "./load-config.js";
 import { NON_LITERAL } from "./models.js";
 import { ParityError } from "./parity-error.js";
@@ -14,11 +14,6 @@ export interface RailsVersion {
 export const APPLICATION = "config/application.rb";
 
 export const FRAMEWORK_DEFAULTS = /(^|\/)config\/initializers\/new_framework_defaults_[^/]*\.rb$/;
-
-function compareMinor(a: string, b: string): number {
-  const [[major, minor = 0], [other, otherMinor = 0]] = [a, b].map((v) => v.split(".").map(Number));
-  return major - other || minor - otherMinor;
-}
 
 export async function readRails(
   { rubyRoot, levels }: Pick<App, "rubyRoot" | "levels">,

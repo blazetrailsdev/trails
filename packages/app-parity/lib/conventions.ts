@@ -283,3 +283,5 @@ function rubyMethodToTsWithoutUnderscore(
 
   return [camelize(name)];
 }
+
+export const plain = (name: string): string => name.replace(/[-_:]/g, "").toLowerCase();

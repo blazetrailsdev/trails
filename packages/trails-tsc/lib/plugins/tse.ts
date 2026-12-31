@@ -12,6 +12,7 @@ import {
   LocalsSignatureError,
   YIELD_EXPR_RE,
   type Awaits,
+  type EmitStep,
   type TseAst,
   type LocalEntry,
   type LineMapping,
@@ -210,7 +211,7 @@ function embeddedYields(value: string): string {
 }
 
 function emitNode(
-  node: TseAst["nodes"][number],
+  node: EmitStep["node"],
   bufRef: string,
   awaits: Awaits,
   escapeIgnore: boolean,
@@ -223,7 +224,7 @@ function emitNode(
     case "code": {
       const t = node.value.trimEnd();
       const needsSemi = !(node.continues || t.endsWith(";") || t.endsWith("{") || t.endsWith("}"));
-      return `  ${awaits ? awaitFlowReads(node.value) : node.value}${needsSemi ? ";" : ""}`;
+      return `  ${awaits ? awaitFlowReads(node.value, node.prior) : node.value}${needsSemi ? ";" : ""}`;
     }
     case "expr":
       return `  ${bufRef}.${escapeIgnore ? "safeExprAppend" : "append"}(${value(contextYield(node.value))});`;

@@ -1,7 +1,14 @@
-import { expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
+import * as ts from "typescript-5";
+import { expect, it, onTestFinished } from "vitest";
+import { extractFromProgram } from "../../lib/api-compare/extract-ts-api.js";
 import { buildRailsManifest, gemScores } from "../../lib/api-compare/readiness-manifest.js";
 import { parityConfig } from "../../lib/root.js";
-import type { ApiManifest } from "../../lib/types.js";
+import { rubyMethodToTs } from "../../lib/conventions.js";
+import type { ApiManifest, ClassInfo } from "../../lib/types.js";
 import { gemOf } from "../../lib/vendored-sources.js";
 
 it("joins each Rails method with its line and whether it is ported", () => {
@@ -69,3 +76,40 @@ it("scores two gems of one package apart, each by its own name", () => {
     snaky_hash: { total: 5, missing: 0, excluded: [] },
   });
 });
+
+const RUBY = path.join(import.meta.dirname, "../../lib/api-compare/extract-ruby-api.rb");
+
+it("reads an accessor an included hook delegates as ported, on the class and the instance", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "manifest-"));
+  onTestFinished(() => rmSync(dir, { recursive: true }));
+  const each =
+    "singleton_class.delegate :a_b, :a_b=, to: :config; delegate :a_b, :a_b=, to: :config";
+  const hook = `included do; ${each}; ${each.replaceAll("a_b", "lost")}; end`;
+  writeFileSync(path.join(dir, "x.rb"), `module X; ${hook}; end`);
+  const calls = ["base", "base.prototype"].map(
+    (on) => `delegate.call(${on}, "aB=", "aB", { to: "config" });`,
+  );
+  const source = `export class X { static [included](base: any) { ${calls.join(" ")} } }`;
+  writeFileSync(path.join(dir, "x.ts"), source);
+  const script = `require "json"; require ARGV[0]; ex = ApiExtractor.new
+    ex.process_file(File.join(ARGV[1], "x.rb"), ARGV[1]); puts JSON.generate(ex.modules)`;
+  const found = execFileSync("ruby", ["-e", script, RUBY, dir], { encoding: "utf8" });
+  const modules = JSON.parse(found) as Record<string, ClassInfo>;
+  const program = ts.createProgram([path.join(dir, "x.ts")], { noLib: true, noResolve: true });
+  const [port] = Object.values(extractFromProgram(program, dir).classes);
+  const missingMethods = (["instance", "class"] as const).flatMap((level) => {
+    const own = port[`${level}Methods`].map((m) => `${m.name}${m.writer ? "=" : ""}`);
+    const rows = modules.X[`${level}Methods`].filter(({ name }) => {
+      return !own.includes(rubyMethodToTs(name)![0] + (name.endsWith("=") ? "=" : ""));
+    });
+    return rows.map(({ name }) => ({ level, rubyName: name }));
+  });
+  const files = [{ rubyFile: "x.rb", missingMethods }];
+  const results = [{ package: "lib", totalMethods: 8, missing: 4, excludedFiles: [], files }];
+  const ruby = { packages: { lib: { classes: {}, modules } } } as unknown as ApiManifest;
+  const { X } = buildRailsManifest(ruby, { results }, { lib: "/r/s/v8" }, "/r", "s/").entities;
+  for (const seat of [X.instance, X.included]) {
+    const statuses = Object.entries(seat).map(([name, [, status]]) => `${name} ${status}`);
+    expect(statuses).toEqual(["a_b ported", "a_b= ported", "lost unported", "lost= unported"]);
+  }
+}, 30_000);
