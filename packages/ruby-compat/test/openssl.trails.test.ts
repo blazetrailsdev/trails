@@ -146,6 +146,38 @@ describe("OpenSSL::X509::Name", () => {
     expect(() => named(0x10, 0x30, 0)).toThrow(OpenSSL.X509.NameError);
   });
 
+  const tlv = (tag: number, ...parts: (number | number[])[]) => {
+    const value = parts.flat();
+    return [tag, value.length, ...value];
+  };
+  const name = (...bytes: number[]) => new OpenSSL.X509.Name(Uint8Array.from(bytes));
+  const oid = tlv(0x06, 0x55, 0x04, 0x03);
+  const cn = (value: string) => tlv(0x30, oid, tlv(0x0c, value.charCodeAt(0)));
+
+  it.each([
+    ["a third element", tlv(0x31, tlv(0x30, oid, tlv(0x0c, 0x61), tlv(0x0c, 0x61)))],
+    ["no value", tlv(0x31, tlv(0x30, oid))],
+    ["an RDN that is a SEQUENCE", tlv(0x30, cn("a"))],
+    ["an attribute that is a SET", tlv(0x31, tlv(0x31, oid, tlv(0x0c, 0x61)))],
+    [
+      "an OCTET STRING for its OID",
+      tlv(0x31, tlv(0x30, tlv(0x04, 0x55, 0x04, 0x03), tlv(0x0c, 0x61))),
+    ],
+    ["an unended OID", tlv(0x31, tlv(0x30, tlv(0x06, 0x55, 0x84), tlv(0x0c, 0x61)))],
+    ["a padded OID", tlv(0x31, tlv(0x30, tlv(0x06, 0x55, 0x80, 0x04), tlv(0x0c, 0x61)))],
+  ])("refuses a name with %s", (_, rdn) => {
+    expect(() => name(...tlv(0x30, rdn))).toThrow(OpenSSL.X509.NameError);
+  });
+
+  it("== compares each RDN as a set", () => {
+    const one = name(...tlv(0x30, tlv(0x31, cn("a"), cn("b"))));
+    const two = name(...tlv(0x30, tlv(0x31, cn("a")), tlv(0x31, cn("b"))));
+    expect(one.equals(two)).toBe(false);
+    expect(one.equals(name(...tlv(0x30, tlv(0x31, cn("b"), cn("a")))))).toBe(true);
+    expect(two.equals(name(...tlv(0x30, tlv(0x31, cn("b")), tlv(0x31, cn("a")))))).toBe(false);
+    expect(two.equals(name(...two.toDer()))).toBe(true);
+  });
+
   it("new encodes text as UTF-8 for every string type", () => {
     expect([...new OpenSSL.X509.Name([["CN", "é", 0x14]]).toDer()].slice(-4)).toEqual([
       0x14, 2, 0xc3, 0xa9,

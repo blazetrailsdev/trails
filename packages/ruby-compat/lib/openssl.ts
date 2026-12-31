@@ -2360,15 +2360,26 @@ function _decodeUtf8(bytes: Uint8Array): string {
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
 }
 
-function _derToNameValues(der: Uint8Array): [string, Uint8Array, number][] {
-  return _derSeq(_derRead(der, 0).value)
-    .flatMap((rdn) => _derSeq(rdn.value))
-    .map((attr) => {
-      const [oid, entry] = _derSeq(attr.value);
-      if (entry.tag === 0x10) throw new NameError("d2i_X509_NAME");
+function _derToRdns(der: Uint8Array): [string, Uint8Array, number][][] {
+  return _derSeq(_derRead(der, 0).value).map((rdn) => {
+    if (rdn.tag !== 0x31) throw new NameError("d2i_X509_NAME");
+    return _derSeq(rdn.value).map((attr) => {
+      const [oid, entry, ...rest] = attr.tag === 0x30 ? _derSeq(attr.value) : [];
+      if (oid?.tag !== 0x06 || entry === undefined || entry.tag === 0x10 || rest.length > 0) {
+        throw new NameError("d2i_X509_NAME");
+      }
+      const arcStart = (at: number) => at === 0 || oid.value[at - 1] < 0x80;
+      if (!arcStart(oid.value.length) || oid.value.some((b, at) => b === 0x80 && arcStart(at))) {
+        throw new NameError("d2i_X509_NAME");
+      }
       if (entry.tag === 0x30) return [_derToOid(oid.value), entry.raw, 0x10];
       return [_derToOid(oid.value), entry.value, entry.tag];
     });
+  });
+}
+
+function _derToNameValues(der: Uint8Array): [string, Uint8Array, number][] {
+  return _derToRdns(der).flat();
 }
 
 function _nameValueData(value: Uint8Array, type: number): Uint8Array {
@@ -2495,26 +2506,30 @@ function _checkCa(x: Certificate, fields: { tag: number; value: Uint8Array }[]):
 }
 
 function _nameEq(a: Name, b: Name): boolean {
-  const canon = (name: Name) =>
+  const canon = ([oid, value, type]: [string, Uint8Array, number]) =>
     JSON.stringify(
-      _derToNameValues(name.toDer()).map(([oid, value, type]) =>
-        ASN1_MASK_CANON.includes(type)
-          ? [
-              oid,
-              _asn1StringToText(value, type)
-                .replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, "")
-                .replace(/[ \t\n\v\f\r]+/g, " ")
-                .replace(/[A-Z]+/g, (s) => s.toLowerCase()),
-            ]
-          : [
-              oid,
-              _byteString(_nameValueData(value, type)),
-              type,
-              type === 0x03 && value.length > 1 ? value[0] : 0,
-            ],
-      ),
+      ASN1_MASK_CANON.includes(type)
+        ? [
+            oid,
+            _asn1StringToText(value, type)
+              .replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, "")
+              .replace(/[ \t\n\v\f\r]+/g, " ")
+              .replace(/[A-Z]+/g, (s) => s.toLowerCase()),
+          ]
+        : [
+            oid,
+            _byteString(_nameValueData(value, type)),
+            type,
+            type === 0x03 && value.length > 1 ? value[0] : 0,
+          ],
     );
-  return canon(a) === canon(b);
+  const rdns = (name: Name) =>
+    JSON.stringify(
+      _derToRdns(name.toDer())
+        .filter((rdn) => rdn.length > 0)
+        .map((rdn) => rdn.map(canon).sort()),
+    );
+  return rdns(a) === rdns(b);
 }
 
 /**
