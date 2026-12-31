@@ -413,8 +413,8 @@ function valuesIn(node: ts.Node, link: Link, seen = new Set<ts.Node>()): ts.Node
         const isOwn = (n: ts.Identifier): boolean => scopeOf(n).parent === held && n.text === key;
         return names.filter(isOwn).map(({ parent }) => parent);
       }
-      const { properties } = held as Partial<ts.ObjectLiteralExpression>;
-      if (properties) return properties.filter((property) => lastName(property) === key);
+      if (ts.isObjectLiteralExpression(held))
+        return held.properties.filter((property) => lastName(property) === key);
       const around = isSelf(held) ? memberAround(held) : undefined;
       const isStaticHeld = around ? isStatic(around) : isClass(held);
       const cls = (around?.parent ?? held) as ClassNode;
@@ -494,8 +494,7 @@ function instanceClasses(values: readonly ts.Node[], link: Link): ClassNode[] {
 }
 
 function isUnread(value: ts.Node, link: Link): boolean {
-  if (ts.isNewExpression(value))
-    return valuesOf(link)(value.expression).some((v) => isSelf(v) || isUnread(v, link));
+  if (ts.isNewExpression(value)) return !valuesOf(link)(value.expression).every(isClass);
   if (isSelf(value)) return memberAround(value) === undefined;
   if (ts.isIdentifier(value)) return isImported(value);
   return /^(Param|Bind|Var|Prop|Get|Call|Await|Yield|Elem)/.test(ts.SyntaxKind[value.kind]);
@@ -560,18 +559,15 @@ interface Holder {
 }
 
 const isUsed = bySource((link: Link) =>
-  guarded(
-    ({ name }: ClassNode): boolean => {
-      if (!name || !ts.isSourceFile(scopeOf(name))) return true;
-      const sourceFile = name.getSourceFile();
-      const own = unitsOf(sourceFile).flatMap(({ names }) => names);
-      const isOwn = (n: ts.Identifier): boolean => n !== name && bindingOf(n) === name;
-      return [...own.filter(isOwn), ...usersOf({ sourceFile, name: name.text }, link)].some(
-        ({ parent }) => !/^(Import|Export)S|^TypeRef/.test(ts.SyntaxKind[parent.kind]),
-      );
-    },
-    () => false,
-  ),
+  memo(({ name }: ClassNode): boolean => {
+    if (!name || !ts.isSourceFile(scopeOf(name))) return true;
+    const sourceFile = name.getSourceFile();
+    const own = unitsOf(sourceFile).flatMap(({ names }) => names);
+    const isOwn = (n: ts.Identifier): boolean => n !== name && bindingOf(n) === name;
+    return [...own.filter(isOwn), ...usersOf({ sourceFile, name: name.text }, link)].some(
+      ({ parent }) => !/^(Import|Export)S|^TypeRef/.test(ts.SyntaxKind[parent.kind]),
+    );
+  }),
 );
 
 function holdersOf(used: ts.Node, isStaticMember: boolean, link: Link): (Holder | undefined)[] {
@@ -589,11 +585,18 @@ function holdersOf(used: ts.Node, isStaticMember: boolean, link: Link): (Holder 
   return values.some((v) => isUnread(v, link)) ? [...named, undefined] : named;
 }
 
+const heirsOf = bySource((link: Link) =>
+  memo((owner: ClassNode): ClassNode[] => {
+    const files = link.sources.filter(({ text }) => /\bextends\b/.test(text));
+    const classes = files.flatMap((file) => membersOf(file.sourceFile).classes);
+    return [owner, ...classes.filter((cls) => cls !== owner && ancestorsOf(cls, link).has(owner))];
+  }),
+);
+
 function canReach(member: ts.ClassElement, holder: Holder, link: Link): boolean {
-  const owner = member.parent as ClassNode;
-  const isHeir = !holder.isMade && (isStatic(member) || isUsed(link)(owner));
-  const classes = isHeir ? [holder.from, owner] : [holder.from];
-  return classes.some((cls) => isReached(member, holder, cls, link));
+  const isHeir = (cls: ClassNode): boolean => isStatic(member) || isUsed(link)(cls);
+  const heirs = holder.isMade ? [] : heirsOf(link)(member.parent as ClassNode).filter(isHeir);
+  return [holder.from, ...heirs].some((cls) => isReached(member, holder, cls, link));
 }
 
 function isReached(member: ts.ClassElement, holder: Holder, cls: ClassNode, link: Link): boolean {
@@ -603,8 +606,14 @@ function isReached(member: ts.ClassElement, holder: Holder, cls: ClassNode, link
   return nearest(classes, lastName(member), isStatic(member)).includes(member);
 }
 
+function isInOneFile(a: ts.Node, b: ts.Node): boolean {
+  return a.getSourceFile().fileName === b.getSourceFile().fileName;
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function isCallable(callee: ts.Node, member: ts.ClassElement, link: Link): boolean {
+  const { expression: held } = callee as ts.PropertyAccessExpression;
+  if (isInOneFile(callee, member) && !isSelf(unwrapped(held))) return true;
   const holders = holdersOf(callee, isStatic(member), link);
   return holders.length === 0 || holders.some((held) => !held || canReach(member, held, link));
 }
@@ -616,7 +625,7 @@ export const isRunBy = bySource((link: Link) =>
       const classes = classesNamed(made, link);
       const name = lastName(member);
       if (classes.length === 0 || !isMethod(member) || isStatic(member)) return true;
-      if (/^(toString|valueOf|toJSON|then)$/.test(name!)) return true;
+      if (isInOneFile(made, member)) return true;
       const isRun = (holder?: Holder): boolean =>
         classes.some((from) => isReached(member, { from, isSuper: false, ...holder }, from, link));
       return accessesOf(name!, link).some((used) =>
@@ -676,13 +685,17 @@ export function calledStatics(cls: ClassNode, name: ts.Node, link: Link): Set<ts
 const membersOf = bySource((sourceFile) => {
   const members = new Map<string, ts.Node[]>();
   const news: ts.NewExpression[] = [];
+  const classes: ClassNode[] = [];
   for (const node of sourceFile.statements.flatMap(nodesIn)) {
     if (ts.isNewExpression(node)) news.push(node);
+    if (isClass(node)) classes.push(node);
     const { name } = node as Partial<ts.NamedMemberBase>;
-    const text = isComputed(node) ? "" : name || !holderOf(node) ? undefined : lastName(node);
+    const isKeyed = isAccess(node) && !name;
+    const own = isKeyed ? accessName(node) : name || !holderOf(node) ? undefined : lastName(node);
+    const text = isComputed(node) ? "" : own;
     if (text !== undefined) members.set(text, [...(members.get(text) ?? []), node]);
   }
-  return { members, news };
+  return { members, news, classes };
 });
 
 function accessesOf(name: string, link: Link): ts.Node[] {

@@ -2021,7 +2021,13 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
       const type = holderType(node as ts.Node as ts.PropertyAccessExpression, isThrough, callee);
       const name = accessName(callee);
       const holder = name && holderType(callee as ts.PropertyAccessExpression, isThrough);
-      if (!type?.includes(SCOPE_RELATION) || !holder) return relationOf(holder, returnOf(type));
+      if (!type?.includes(SCOPE_RELATION) || !holder) {
+        const { expression: named } = callee as ts.PropertyAccessExpression;
+        const isMember =
+          ts.isPropertyAccessExpression(named) && isImported(named.name as ts.Identifier);
+        const klass = isMember ? known(named)?.replace(/^/, "typeof ") : undefined;
+        return relationOf(klass ?? holder, returnOf(type));
+      }
       const signature = isEarlierOverload(name, node.arguments)
         ? "{ (...args: any): infer __R; (...args: any): any }"
         : "(...args: any) => infer __R";

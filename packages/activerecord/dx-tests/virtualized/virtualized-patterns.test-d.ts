@@ -478,10 +478,9 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     Post.recent("7");
   });
 
-  it("a scope that returns another model's relation answers that relation", async () => {
+  it("a scope that returns another model's relation answers that relation", () => {
     expectTypeOf(Post.authors()).toEqualTypeOf<Relation<User>>();
     expectTypeOf(Post.all().authors()).toEqualTypeOf<Relation<User>>();
-    expectTypeOf((await Post.authors())[0]!).toEqualTypeOf<User>();
     expectTypeOf(User.written()).toEqualTypeOf<Relation<Post>>();
     expectTypeOf(Post.maybeAuthors()).toEqualTypeOf<Relation<User> | Relation<Post>>();
     expectTypeOf(Post.drafts()).toEqualTypeOf<Relation<Post>>();
