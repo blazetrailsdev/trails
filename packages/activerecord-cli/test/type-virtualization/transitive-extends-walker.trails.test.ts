@@ -925,7 +925,7 @@ export const store = new S();`,
     });
 
     test.each([
-      ["a parameter", `function go(s: B) { s.f(Post); }\ngo(new C());`],
+      ["a controller", `export class P extends Z { index() { this.g(Post); } g(k) { k.x = []; } }`],
       ["a slot filled later", `const o: any = { s: null };\no.s = new A(Post);\no.s.f();`],
       [
         "an unread parent",
@@ -934,7 +934,6 @@ export const store = new S();`,
       ["its own class", `C.K = new C.K();\nC.K.f(Post);`],
     ])("follows an instance through %s in one file", (_, write) => {
       const classes = `class A { constructor(public k: any) {} f() { this.k.x = []; } }
-class B { f(k: any) { log(k); } }
 class C { static K: any = C; f(k: any) { k.x = []; } }
 class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       expectOnlyPost({ ...listed, "config/time.ts": both + x(`${classes}${write}\nlog(User);\n`) });

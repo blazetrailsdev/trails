@@ -626,7 +626,8 @@ export function isCallable(callee: ts.Node, member: ts.ClassElement, link: Link)
   const { expression: held } = callee as ts.PropertyAccessExpression;
   if (isInOneFile(callee, member) && (!isSelf(unwrapped(held)) || isStatic(member))) return true;
   const heirs = heirsOf(link)(member.parent as ClassNode);
-  if (isInOneFile(callee, member)) return heirs.some(isUsed(link));
+  const own = memberAround(callee)?.parent;
+  if (isInOneFile(callee, member)) return heirs.some((cls) => cls === own || isUsed(link)(cls));
   const holders = holdersOf(callee, isStatic(member), link);
   return holders.length === 0 || holders.some((held) => !held || canReach(member, held, link));
 }
