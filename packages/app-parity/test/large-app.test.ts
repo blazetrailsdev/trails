@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -250,9 +250,187 @@ export function shelve(book: unknown) { return book; }`,
       "class Extended missing",
     ]);
     expect(unread).toEqual(["engines/lend/lib/tasks/lend.rake"]);
+    await rm(`${dir}/port`, { recursive: true });
     expect(await scaffold(app, [])).toBe(0);
-    expect(lines.at(-1)).toBe("app: 0 file(s) scaffolded");
+    await main(app, ["--json"]);
+    const written = (JSON.parse(lines.at(-1)!) as Report).levels.other!.items;
+    const tasks = written.filter((i) => i.kind === "task");
+    expect(tasks.filter((i) => i.status === "matched")).toHaveLength(9);
+    expect(tasks.filter((i) => i.status === "unresolved")).toHaveLength(tasks.length - 9);
   });
+
+  it("writes each rake task with its description, arguments and prerequisites", async () => {
+    const app = await appOf({
+      "rails/lib/tasks/books.rake": `namespace :book_club do
+  desc "Imports the books"
+  task :import_all, [:file_name, :dry] => [:environment, "db:schema_dump"] do |t| go end
+  task(:purge, :before) { go }
+  desc TEXT
+  task list: :environment
+  namespace(:x) { multitask({ both: %w[a b], order_only: :c }) { go } }
+  task all: [:list, *REST]
+end
+task NAME => :a
+self.task :top
+Other.task :not`,
+    });
+    await scaffold(app, []);
+    const source = await readFile(`${dir}/port/lib/tasks/books.rake.ts`, "utf8");
+    expect(source.slice(source.indexOf("\n\n") + 2)).toBe(`DSL.namespace("book-club", () => {
+  DSL.desc("Imports the books");
+  DSL.task("import-all", new Map<unknown, unknown>([[["fileName", "dry"], ["environment", "db:schema-dump"]]]), block(() => { throw new NotImplementedError("lib/tasks/books.rake:3"); }));
+  DSL.task("purge", ["before"], block(() => { throw new NotImplementedError("lib/tasks/books.rake:4"); }));
+  // TODO lib/tasks/books.rake:6: the description is no literal
+  DSL.task({ list: "environment" });
+  DSL.namespace("x", () => {
+    DSL.multitask({ both: ["a", "b"], orderOnly: "c" }, block(() => { throw new NotImplementedError("lib/tasks/books.rake:7"); }));
+  });
+  // TODO lib/tasks/books.rake:8: an argument or prerequisite is no literal
+  DSL.task({ all: "list" });
+});
+DSL.task("top");
+`);
+  });
+
+  it("reads a routing call on a block parameter, and a rake call on self", async () => {
+    const read = await extractRuby(
+      await appOf({
+        "rails/config/routes.rb": `Rails.application.routes.draw do
+  with_options(to: "a#w") { |o| o.get "w1"; o.get "w2"; r.get "no" }
+  LIST.each { |page| get page; page.get "p"; Other.get "a" }
+  LIST.each { |a, (b, *c), d = 1, e: 2, **nil| b.get "b"; c.get "c"; d.get "d"; e.get "e"; f.get "no" }
+  LIST.each(&->(m) { m.get "a" }); LIST.each { _1.get "a"; _2.get "b" }; LIST.each { it.get "a" }
+  if ADMIN then def draw_all(r) = r.get("a") end
+end`,
+        "rails/lib/tasks/a.rake":
+          "self.namespace(:a) { self.task :b; self.multitask :c; Other.task :d }",
+      }),
+    );
+    const { routes } = read["config/routes.rb"];
+    expect(routes!.map((r) => `${r.draws} ${r.inside}`).join()).toBe("2 2,2 2,4 4,1 1,2 2,1 1");
+    expect(read["lib/tasks/a.rake"].tasks!.map((t) => t.name)).toEqual(["a:b", "a:c"]);
+  });
+
+  it("counts a listed built-in job macro once, and still compares its options", async () => {
+    const files = {
+      "rails/app/jobs/a_job.rb": "class AJob\n  queue_as :low\n  def perform = 1\nend",
+      "port/app/jobs/a-job.ts":
+        'export class AJob { static { this.queueAs("low"); } perform() {} }',
+      "rails/app/jobs/b_job.rb": "class BJob\n  discard_on Gone, wait: 1\nend",
+      "port/app/jobs/b-job.ts":
+        "export class BJob { static { this.discardOn(Gone, { wait: 2 }); } }",
+    };
+    const statuses = async (jobs: LevelsConfig["jobs"]) =>
+      (await itemsOf(await appOf(files, { jobs }))).map((i) => `${i.name} ${i.status}`).join();
+    expect(await statuses({})).toBe(
+      "AJob#perform matched,queue_as :low matched,discard_on Gone, wait: [1] missing",
+    );
+    expect(await statuses({ macros: { queue_as: [], discard_on: ["wait"] } })).toBe(
+      "AJob#perform matched,AJob queue_as low matched,BJob discard_on Gone matched,BJob discard_on Gone wait mismatched",
+    );
+  });
+
+  it("reads Sorbet's generic constructors and the fields of an inherited struct", async () => {
+    const { app, levels } = await readinessOf({
+      "rails/app/models/line.rb": `class Line < T::Struct
+  const :size, Integer
+end`,
+      "rails/app/models/long_line.rb": `class LongLine < Line
+  const :width, Integer
+  def a = width.zork
+  def b = T::Array[Integer].new.zork
+  def c = T::Hash[
+    String, T::Array[Integer]
+  ].new.zork
+  def d = [T::Set[Integer].new, *T::Array[Integer].new].zork
+  def e(*) = puts(*T::Array[Integer].new.zork, &T::Set[Integer].new)
+  def f = puts *T::Hash[String, Integer].new.zork
+end
+class Plain < Other
+  const :width, Integer
+end`,
+    });
+    const found = [...levels.models!.unresolved, ...levels.models!.undefined];
+    expect(found.map((use) => `${use.name} ${use.sites}`).sort()).toEqual([
+      "Array.new.zork app/models/long_line.rb:4,app/models/long_line.rb:9",
+      "Array.zork app/models/long_line.rb:8",
+      "Hash.new.zork app/models/long_line.rb:7,app/models/long_line.rb:10",
+      "Plain.const app/models/long_line.rb:13",
+      "width.zork app/models/long_line.rb:3",
+    ]);
+    expect(JSON.stringify(levels)).not.toContain("T::");
+    const items = (await itemsOf(app)).map((i) => i.name).join(" ");
+    expect(items).toBe(
+      "ApplicationRecord Line LongLine#a LongLine#b LongLine#c LongLine#d LongLine#e LongLine#f Plain",
+    );
+  });
+
+  it("gives test helpers to test files only", async () => {
+    const engines = ["vendor/engines/pay/spec/c", "lib/engines/pay/test/d"];
+    const rails = ["lib/spec/tool", "app/services/test/tool2", "test/a", "spec/models/b"]
+      .concat(engines)
+      .map((file) => [`rails/${file}.rb`, "travel_to 1"]);
+    const paths = { other: { paths: ["vendor/**"] } };
+    const { levels } = await readinessOf(Object.fromEntries(rails), paths);
+    const uses = Object.values(levels).flatMap((l) => [...l.unresolved, ...l.undefined]);
+    expect(uses.flatMap((use) => use.sites).sort()).toEqual([
+      "app/services/test/tool2.rb:1",
+      "lib/spec/tool.rb:1",
+    ]);
+    expect(Object.values(levels).reduce((n, l) => n + l.calls, 0)).toBe(4);
+  });
+
+  it("imports each constant trails exports", async () => {
+    await cp(path.join(FIXTURES, "large/rails"), `${dir}/rails`, { recursive: true });
+    const own =
+      "class Own < T::InexactStruct; const :a, Integer; def initialize(a) = super(a:); end; class Under < Own; const :b, Integer; end; module Lines; end; class Report; include Lines; end";
+    await scaffold(await appOf({ "rails/app/models/own.rb": own }), []);
+    const models = await readFile(`${dir}/port/app/models/own.ts`, "utf8");
+    expect(models).not.toContain("lograge");
+    expect(models).toContain(
+      "  // TODO app/models/own.rb:1: a superclass has its own initialize: pass its fields to super\n",
+    );
+    const source = await readFile(`${dir}/port/lib/harbour/ports.ts`, "utf8");
+    expect(source.match(/TODO.*/g)).toEqual([
+      "TODO lib/harbour/ports.rb:7: Loofah::Unknown is not exported by its port",
+      "TODO lib/harbour/ports.rb:8: Acme::Thing has no known port",
+    ]);
+    const crate = await readFile(`${dir}/port/app/models/crate.ts`, "utf8");
+    expect(crate).toMatch(/\{ AASM \} from "\S+\/aasm";/);
+    expect(crate).toMatch(/type \{\} from "\S+\/activemodel";/);
+    expect(crate).toMatch(/\{ Serialization \} from "\S+\/activemodel\/serialization";/);
+    expect(crate).toMatch(/\{ Model \} from "\S+\/discard";/);
+    const line = await readFile(`${dir}/port/app/models/duty-line.ts`, "utf8");
+    expect(line).toContain("super({ position, label, crates, tariff, cleared });");
+  });
+
+  it.runIf(isBuilt)(
+    "names only constants their package exports",
+    async () => {
+      const file = path.join(ROOT, "packages/app-parity/lib/ported-constants.json");
+      const script = `import { constSet, TopLevel } from "@blazetrails/ruby-compat";
+import { ActionController } from "@blazetrails/actionpack";
+import { Base } from "@blazetrails/activerecord";
+import table from "${file}" with { type: "json" };
+constSet(TopLevel, "ApplicationController", ActionController.Base);
+constSet(TopLevel, "ApplicationRecord", Base);
+const wrong = [];
+for (const [name, constants] of Object.entries(table)) {
+  for (const [constant, port] of Object.entries(constants)) {
+    const [subpath, path] = port.split("#");
+    const module = await import(name + subpath);
+    if (path.split(".").reduce((space, key) => space?.[key], module) == null) wrong.push(constant);
+  }
+}
+process.stdout.write(JSON.stringify(wrong), () => process.exit(0));`;
+      await mkdir(path.join(dir, "node_modules"));
+      await symlink(path.join(ROOT, "packages"), path.join(dir, "node_modules/@blazetrails"));
+      await writeFile(path.join(dir, "check.mjs"), script);
+      const { stdout } = spawnSync("node", ["check.mjs"], { cwd: dir, encoding: "utf8" });
+      expect(stdout).toMatch(/\[\]$/);
+    },
+    60_000,
+  );
 
   it("starts with the gap between the app's Rails version and the ported one", async () => {
     const heading = async (version: string, body: string, ...more: string[]) => {

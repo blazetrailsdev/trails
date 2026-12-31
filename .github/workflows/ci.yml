@@ -246,6 +246,9 @@ jobs:
         run: pnpm build
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
         run: pnpm typecheck
+      # RFC 0478: the constants trails-parity scaffold imports, read from the build above.
+      - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck
+        run: pnpm tsx scripts/ported-constants.ts --check
       # RFC 0100: package-size / bundle-size budget (~30s on the build above)
       # and the minified-bundle runtime smoke for the sideEffects arrays.
       - if: fromJSON(needs.plan.outputs.lanes)['build-and-typecheck'].steps.typecheck

@@ -12,9 +12,9 @@ import {
   type RubyParam,
   type RubyType,
 } from "./app-compare.js";
-import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
+import { plain, rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { DATABASE_YML, schemaLevelOf } from "./databases.js";
-import { parseLockfile, type Lockfile } from "./deps.js";
+import { loadGemRegistry, parseLockfile, type Lockfile } from "./deps.js";
 import { disabledFor, isPathMatch, levelOf, roleOf, type ResolvedLevels } from "./levels.js";
 import { jsRegexp } from "./js-regexp.js";
 import type { App } from "./load-config.js";
@@ -25,6 +25,7 @@ import { APPLICATION, printRails } from "./rails-version.js";
 import { isOptions, missingMigrations, schemaTsFiles } from "./schema.js";
 import { File, getFs, getPath } from "./sibling.js";
 import { exportedNames, seatOf, staticClasses } from "./static-classes.js";
+import type { RakeTask } from "./tasks.js";
 
 export const CORE_ERRORS = (
   "ArgumentError ClosedQueueError EOFError EncodingError Exception FiberError " +
@@ -93,15 +94,6 @@ export const STDLIB_ERRORS: Readonly<Record<string, Port>> = Object.fromEntries(
 ]);
 
 const EXTERNAL: Readonly<Record<string, Port>> = {
-  "ActiveRecord::Base": ["Base", "@blazetrails/activerecord"],
-  "ActiveSupport::CurrentAttributes": ["CurrentAttributes", "@blazetrails/activesupport"],
-  "ActiveModel::Model": ["Model", "@blazetrails/activemodel"],
-  "ActionController::Base": ["ActionController.Base", "@blazetrails/actionpack"],
-  "ActionController::API": ["ActionController.API", "@blazetrails/actionpack"],
-  "ActionMailer::Base": ["Base", "@blazetrails/actionmailer"],
-  "ActiveJob::Base": ["Base", "@blazetrails/activejob"],
-  "ActionCable::Channel::Base": ["Base", "@blazetrails/actioncable/channel/base"],
-  "ActionCable::Connection::Base": ["Base", "@blazetrails/actioncable/connection/base"],
   ...Object.fromEntries(
     [...CORE_ERRORS, ...ERRNOS.map((name) => `Errno::${name}`)].map((name) => {
       const written = name.replace("Encoding::", "").replace("Math::", "Math").replace("::", ".");
@@ -110,6 +102,39 @@ const EXTERNAL: Readonly<Record<string, Port>> = {
   ),
   ...STDLIB_ERRORS,
 };
+
+interface Ports {
+  constants: Readonly<Record<string, Port>>;
+  roots: ReadonlySet<string>;
+  isGem(constant: string): boolean;
+}
+
+async function loadPorts(): Promise<Ports> {
+  const file = File.join(import.meta.dirname, "ported-constants.json");
+  const table = JSON.parse(await File.readAsync(file)) as Record<string, Record<string, string>>;
+  const rows = Object.entries(table).flatMap(([name, constants]) =>
+    Object.entries(constants).map(([constant, port]): [string, Port] => {
+      const [subpath, written] = port.split("#");
+      return [constant, [written, `${name}${subpath}`]];
+    }),
+  );
+  const { ported } = await loadGemRegistry();
+  const spaces = rows.map(([constant]) => constant.split("::")[0]);
+  const gems = new Set([...spaces, ...Object.keys(ported)].map(plain));
+  return {
+    constants: { ...Object.fromEntries(rows), ...EXTERNAL },
+    roots: new Set(rows.map(([, [, module]]) => module).filter((m) => Object.hasOwn(table, m))),
+    isGem: (constant) => gems.has(plain(constant.split("::")[0])),
+  };
+}
+
+const BASES = /^Acti(ve|on)\w+::(Channel::|Connection::)?(Base|API|CurrentAttributes)$/;
+
+const takesNothing = (constant: string): boolean =>
+  BASES.test(constant) ||
+  (Object.hasOwn(EXTERNAL, constant) &&
+    !Object.hasOwn(STDLIB_ERRORS, constant) &&
+    !/^(SystemExit|ZeroDivisionError)$/.test(constant));
 
 const AUGMENTED: Readonly<Record<string, string>> = {
   has_one_attached: "@blazetrails/activestorage",
@@ -130,9 +155,6 @@ const HOSTS: readonly (readonly [macro: RegExp, host: string])[] = [
   [/_(un)?subscribe$/, "ActionCable::Channel::Base"],
 ];
 
-const isExternal = ({ macro, name }: RubyMacro): boolean =>
-  macro === "include" && Object.hasOwn(EXTERNAL, name.replace(/^::/, ""));
-
 const ASSOCIATION = /^(has_(many|one|and_belongs_to_many)|belongs_to|delegated_type)$/;
 
 const RESERVED =
@@ -143,6 +165,9 @@ const shortName = (constant: string): string => constant.split("::").at(-1)!;
 const outerName = (constant: string): string => constant.split("::").slice(0, -1).join("::");
 
 const isConstant = (name: string): boolean => /^(::)?[A-Z]\w*(::[A-Z]\w*)*$/.test(name);
+
+const taskName = (name: string): string =>
+  JSON.stringify(/^[\w:^-]+$/.test(name) ? name.replaceAll("_", "-") : name);
 
 const methodName = (name: string): string => rubyMethodToTs(name)?.[0] ?? snakeToCamel(name);
 
@@ -268,6 +293,18 @@ class Ancestry {
     return inherited !== undefined && own.required > inherited.accepted;
   }
 
+  fieldsOf(owner: string): [owner: string, field: RubyField][] | null {
+    const structs = this.#ancestors(owner).filter((name) => this.#owner(name)!.fields);
+    const isBuilt = structs.every((name) => {
+      const { methods } = this.code[this.#homes.get(name)!.file];
+      return !methods.some((m) => m.owner === name && m.name === "initialize" && !m.singleton);
+    });
+    if (!isBuilt) return null;
+    return structs.reverse().flatMap((name) => {
+      return this.#owner(name)!.fields!.map((field): [string, RubyField] => [name, field]);
+    });
+  }
+
   #owner(name: string): RubyOwner | undefined {
     const home = this.#homes.get(name);
     return home && this.code[home.file].owners?.[name];
@@ -332,6 +369,7 @@ class ScaffoldedFile {
     private readonly homes: Map<string, Home>,
     private readonly ancestry: Ancestry,
     private readonly overrides: Map<string, [RubyMethod, RubyMethod[]][]>,
+    private readonly ports: Ports,
     private readonly appMacros: object = {},
   ) {
     const info = (this.info = code[rubyFile]);
@@ -344,6 +382,8 @@ class ScaffoldedFile {
   render(): string {
     for (const [name] of this.#names) this.emit(name);
     this.#blocks.push(...this.functions(this.methodsOf("", false)));
+    const tasks = (this.info.tasks ?? []).filter(({ name }) => name !== null);
+    if (tasks.length > 0) this.#blocks.push(this.tasks(tasks).join("\n"));
     const imports = [...this.#imports]
       .sort(([a], [b]) => Number(a.startsWith(".")) - Number(b.startsWith(".")) || (a < b ? -1 : 1))
       .flatMap(([module, names]) => {
@@ -373,6 +413,57 @@ class ScaffoldedFile {
     else if (owner.class) {
       blocks.push(`export class ${this.#names.get(name)}${this.classBody(name, owner)}`);
     } else blocks.push(this.moduleFor(name));
+  }
+
+  private tasks(tasks: readonly RakeTask[], depth = 0): string[] {
+    if (tasks.length === 0) return [];
+    const [task] = tasks;
+    const space = task.spaces[depth];
+    if (space === undefined) return [...this.task(task), ...this.tasks(tasks.slice(1), depth)];
+    const end = tasks.findIndex(({ spaces }) => spaces[depth] !== space);
+    const within = tasks.slice(0, end === -1 ? undefined : end);
+    const body = this.tasks(within, depth + 1).map((line) => `  ${line}`);
+    const open = `${this.use("DSL", "@blazetrails/rake")}.namespace(${taskName(space!)}, () => {`;
+    return [open, ...body, "});", ...this.tasks(tasks.slice(within.length), depth)];
+  }
+
+  private task({ line, task, multi, desc, ...given }: RakeTask): string[] {
+    const dsl = this.use("DSL", "@blazetrails/rake");
+    const todo = `// TODO ${this.rubyFile}:${line}:`;
+    const lists = [given.args, given.prerequisites, given.order_only];
+    const [args, needs, orderOnly] = lists.map((names) => names.filter((n) => n !== null));
+    const listOf = (names: string[]) =>
+      names.length === 1 ? taskName(names[0]) : `[${names.map(taskName).join(", ")}]`;
+    const name = taskName(task!);
+    const names =
+      args.length > 0 ? `[${args.map((arg) => JSON.stringify(snakeToCamel(arg))).join(", ")}]` : "";
+    const written = [name];
+    if (needs.length + orderOnly.length > 0) {
+      const needed = listOf(needs);
+      const last = orderOnly.length > 0 ? `, orderOnly: ${listOf(orderOnly)}` : "";
+      const pair = last.replace(/orderOnly: (.*)/, '["orderOnly", $1]');
+      if (names) written.push(`new Map<unknown, unknown>([[${names}, ${needed}]${pair}])`);
+      else written[0] = `{ ${keyOf(JSON.parse(name) as string)}: ${needed}${last} }`;
+    } else if (names) written.push(names);
+    if (given.block) {
+      const block = this.use("block", "@blazetrails/ruby-compat/hash");
+      written.push(`${block}(() => { ${this.raise(line)} })`);
+    }
+    return [
+      ...(lists.flat().includes(null) ? [`${todo} an argument or prerequisite is no literal`] : []),
+      ...(desc === false ? [`${todo} the description is no literal`] : []),
+      ...(desc ? [`${dsl}.desc(${JSON.stringify(desc)});`] : []),
+      `${dsl}.${multi ? "multitask" : "task"}(${written.join(", ")});`,
+    ];
+  }
+
+  private includedPort = (name: string, owner: string): Port | undefined =>
+    homeOf(name, owner, this.homes) ? undefined : this.portOf(name);
+
+  private portOf(constant: string): Port | undefined {
+    const external = constant.replace(/^::/, "");
+    const { constants } = this.ports;
+    return Object.hasOwn(constants, external) ? constants[external] : undefined;
   }
 
   private use(written: string, module: string): string {
@@ -405,14 +496,17 @@ class ScaffoldedFile {
     }
     if (home) return this.use(home.name!, this.pathTo(home.file!));
     const external = constant.replace(/^::/, "");
-    if (Object.hasOwn(EXTERNAL, external)) return this.use(...EXTERNAL[external]);
+    const port = this.portOf(external);
+    if (port) return this.use(...port);
     const name = this.#sources.has(shortName(constant)) || this.#own.has(shortName(constant));
     let local = name ? external.replaceAll("::", "") : shortName(constant);
     while (this.#own.has(local) || this.#sources.get(local)) local += "_";
     if (this.#sources.get(local) !== "") {
       this.#sources.set(local, "");
+      const isGem = this.ports.isGem(external);
+      const reason = isGem ? "is not exported by its port" : "has no known port";
       this.#unknown.push(
-        `// TODO ${this.rubyFile}:${line}: ${external} has no known port\ndeclare const ${local}: any;`,
+        `// TODO ${this.rubyFile}:${line}: ${external} ${reason}\ndeclare const ${local}: any;`,
       );
     }
     return local;
@@ -508,7 +602,10 @@ class ScaffoldedFile {
       this.#imports.set(AUGMENTED[macro], new Set());
     }
     if (macro === "include") {
-      const isDeferred = isExternal(row) && host !== "this";
+      const [, module = ""] = this.includedPort(row.name, owner) ?? [];
+      const root = module.split("/").slice(0, 2).join("/");
+      if (this.ports.roots.has(root)) this.#imports.set(root, this.#imports.get(root) ?? new Set());
+      const isDeferred = module !== "" && host !== "this";
       const mixin = this.use(isDeferred ? "Concern" : "include", "@blazetrails/activesupport");
       if (!isDeferred) return `${mixin}(${host}, ${name});`;
       return `${mixin}.appendFeatures.call(${name} as object, ${host} as object);`;
@@ -557,7 +654,7 @@ class ScaffoldedFile {
 
   private typeOfBase(rows: readonly RubyMacro[]): string {
     const host = HOSTS.find(([macro]) => rows.some((row) => macro.test(row.macro)))?.[1];
-    const [name, module] = EXTERNAL[host ?? "ActiveRecord::Base"];
+    const [name, module] = this.portOf(host ?? "ActiveRecord::Base")!;
     return this.use(`type ${name}`, module);
   }
 
@@ -730,35 +827,51 @@ class ScaffoldedFile {
     return name.includes(".") ? `InstanceType<typeof ${written}>` : written;
   }
 
-  private struct(owner: string, given: readonly RubyField[]): string[] {
+  private struct(owner: string, given: readonly RubyField[], superCall: string): string[] {
     const methods = this.named(this.methodsOf(owner, false)).map(([name]) => name);
     const isBuilt = !methods.includes("constructor");
-    const fields = [...new Map(given.map((f) => [snakeToCamel(f.name), f]))].map(([key, field]) => {
+    const written = (key: string, field: RubyField, from = owner) => {
       const { type, line, readonly } = field;
       const isNilable = type !== null && typeof type === "object" && "any" in type;
       const isNull = isNilable && type.any.includes("null");
       const value = Object.hasOwn(field, "default") ? field.default : isNull ? null : undefined;
-      const read = this.typeOf(type, owner);
-      const written = value === null && !isNull && read !== "unknown" ? `${read} | null` : read;
+      const read = this.typeOf(type, from);
+      const typed = value === null && !isNull && read !== "unknown" ? `${read} | null` : read;
       const seat = methods.includes(key) ? `_${key}` : key;
       const bound = RESERVED.test(key) ? `${key}_` : key;
       const initial = value === undefined ? "" : ` = ${this.value(value, "values", line, [])}`;
       return {
         isOptional: value !== undefined,
-        type: `${key}${value === undefined ? "" : "?"}: ${written}`,
-        declared: `  ${readonly ? "readonly " : ""}${seat}${isBuilt ? "" : "!"}: ${written};`,
-        bound: `${key}${bound === key ? "" : `: ${bound}`}${initial}`,
+        type: `${key}${value === undefined ? "" : "?"}: ${typed}`,
+        declared: `  ${readonly ? "readonly " : ""}${seat}${isBuilt ? "" : "!"}: ${typed};`,
+        passed: `${key}${bound === key ? "" : `: ${bound}`}`,
+        bound: `${key}${bound === key ? "" : `: ${bound}`}${from === owner ? initial : ""}`,
         assigned: `    this.${seat} = ${bound};\n`,
       };
-    });
+    };
+    const own = new Map(given.map((f) => [snakeToCamel(f.name), f]));
+    const fields = [...own].map(([key, field]) => written(key, field));
     if (fields.length === 0) return [];
     const declared = fields.map((f) => f.declared).join("\n");
     if (!isBuilt) return [declared];
-    const pattern = `{ ${fields.map((f) => f.bound).join(", ")} }`;
-    const type = `{ ${fields.map((f) => f.type).join("; ")} }`;
-    const initial = fields.every((f) => f.isOptional) ? " = {}" : "";
-    const assigned = fields.map((f) => f.assigned).join("");
-    return [declared, `  constructor(${pattern}: ${type}${initial}) {\n${assigned}  }`];
+    const above = superCall === "" ? [] : this.ancestry.fieldsOf(owner);
+    const [{ line }] = given;
+    const todo = `  // TODO ${this.rubyFile}:${line}: a superclass has its own initialize: pass its fields to super\n`;
+    const lead = above === null ? todo : "";
+    const inherited = new Map(
+      (above ?? []).map(([from, field]) => {
+        const key = snakeToCamel(field.name);
+        return [key, written(key, own.get(key) ?? field, own.has(key) ? owner : from)];
+      }),
+    );
+    const passed = [...inherited.values()].map((f) => f.passed);
+    const params = [...inherited].flatMap(([key, f]) => (own.has(key) ? [] : [f])).concat(fields);
+    const pattern = `{ ${params.map((f) => f.bound).join(", ")} }`;
+    const type = `{ ${params.map((f) => f.type).join("; ")} }`;
+    const initial = params.every((f) => f.isOptional) ? " = {}" : "";
+    const parent = passed.length > 0 ? `super({ ${passed.join(", ")} });` : superCall;
+    const assigned = (parent && `    ${parent}\n`) + fields.map((f) => f.assigned).join("");
+    return [declared, `${lead}  constructor(${pattern}: ${type}${initial}) {\n${assigned}  }`];
   }
 
   private enumFor(owner: string, values: NonNullable<RubyOwner["values"]>): string {
@@ -790,10 +903,7 @@ class ScaffoldedFile {
       const isHome = homeOf(superclass, name, this.homes, true) !== undefined;
       parent = ` extends ${base}`;
       const external = superclass.replace(/^::/, "");
-      const isLoose =
-        isHome ||
-        /^(SystemExit|ZeroDivisionError)$/.test(external) ||
-        Object.hasOwn(STDLIB_ERRORS, external);
+      const isLoose = isHome || (this.portOf(external) && !takesNothing(external));
       superCall = isLoose
         ? `super(...([] as unknown as ConstructorParameters<typeof ${base}>));`
         : "super();";
@@ -814,7 +924,7 @@ class ScaffoldedFile {
     const members = [
       ...nested,
       ...(macros.length > 0 ? [`  static {${body}\n  }`] : []),
-      ...this.struct(name, fields ?? []),
+      ...this.struct(name, fields ?? [], superCall),
       ...this.members(this.methodsOf(name, true), "static ", ""),
       ...this.members(this.methodsOf(name, false), "", "", superCall),
     ];
@@ -835,7 +945,8 @@ class ScaffoldedFile {
     const shorthand = statics === "ClassMethods" ? statics : `ClassMethods: ${statics}`;
     if (isExtended) members.unshift(`  ${shorthand},`);
     const mixins = this.macros(rows.filter(isDependency), name, module, true);
-    if (this.info.owners?.[name]?.concern || included.length > 0 || rows.some(isExternal)) {
+    const isPorted = rows.some((r) => r.macro === "include" && this.includedPort(r.name, name));
+    if (this.info.owners?.[name]?.concern || included.length > 0 || isPorted) {
       const extend = this.use("extend", "@blazetrails/activesupport");
       const concern = `${extend}(${module}, ${this.use("Concern", "@blazetrails/activesupport")})`;
       const body = this.macros(included, name, "this", true).map((m) => `\n  ${m}`);
@@ -958,7 +1069,7 @@ export async function scaffoldFiles(
   const code: Record<string, RubyFile> = {};
   for (const [rubyFile, info] of Object.entries(rubyFiles)) {
     const role = roleOf(rubyFile, levels);
-    if (role === "schema" || role === "config" || /\.rake$/.test(rubyFile)) continue;
+    if (role === "schema" || role === "config") continue;
     if (info.schema !== undefined || info.databases !== undefined) continue;
     const isTest = role === "tests";
     const targets = isTest ? rubyTestFileToTs(rubyFile, rubyFiles) : [rubyFileToTs(rubyFile)];
@@ -973,7 +1084,10 @@ export async function scaffoldFiles(
     if (isTest && info.tests.length > 0) files[targets[0]] = testFile(info);
   }
   const ancestry = new Ancestry(code);
-  planned = planned.filter((f) => ownersOf(code[f]).length + code[f].methods.length > 0);
+  planned = planned.filter((f) => {
+    const { methods, tasks = [] } = code[f];
+    return ownersOf(code[f]).length + methods.length > 0 || tasks.some((t) => t.name !== null);
+  });
   const names = new Map<string, Map<string, string>>();
   for (const file of planned.length > 0 ? ported : []) {
     names.set(file, await portedNames(app, file, code[file]));
@@ -982,8 +1096,10 @@ export async function scaffoldFiles(
     return names.get(file) ?? exportNames(info, ancestry.statics);
   });
   const overrides = new Map<string, [RubyMethod, RubyMethod[]][]>();
+  const ports = await loadPorts();
+  const { macros } = levels.models;
   const stubs = planned.map((rubyFile) => {
-    return new ScaffoldedFile(rubyFile, code, homes, ancestry, overrides, levels.models.macros);
+    return new ScaffoldedFile(rubyFile, code, homes, ancestry, overrides, ports, macros);
   });
   for (const info of stubs.length > 0 ? Object.values(code) : []) {
     for (const method of info.methods) {

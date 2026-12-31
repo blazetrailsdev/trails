@@ -49,6 +49,8 @@ export abstract class SchemaDumper {
   protected connection: DatabaseAdapter;
   protected _options!: Record<string, unknown>;
   private _tableName?: string;
+  /** @noRailsEquivalent PERMANENT */
+  protected _isRange = false;
   private _version!: number | null | undefined;
   private _ignoreTables!: (string | RegExp)[];
 
@@ -130,12 +132,14 @@ export abstract class SchemaDumper {
   }
 
   async dump<S extends IO | StringIO>(stream: S): Promise<S> {
+    const body = new StringIO();
+    await this.schemas(body);
+    await this.extensions(body);
+    await this.types(body);
+    await this.tables(body);
+    await this.virtualTables(body);
     await this.header(stream);
-    await this.schemas(stream);
-    await this.extensions(stream);
-    await this.types(stream);
-    await this.tables(stream);
-    await this.virtualTables(stream);
+    stream.print(body.string());
     this.trailer(stream);
     return stream;
   }
@@ -187,7 +191,7 @@ export abstract class SchemaDumper {
         "//",
         "// It's strongly recommended that you check this file into your version control system.",
         "",
-        `import { Schema } from "@blazetrails/activerecord";`,
+        `import { ${this._isRange ? "Range, " : ""}Schema } from "@blazetrails/activerecord";`,
         ...(adapterType === null
           ? []
           : [

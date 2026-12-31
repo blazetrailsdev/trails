@@ -165,6 +165,8 @@ const RECORD_RETURNS =
   /^(new|build|create(_or_find_by)?|sole|find(_sole)?(_by)?|(find|first)_or_(create|initialize)(_by)?|take|first|second|third|fourth|fifth|forty_two|(third_to_|second_to_)?last)!?$/;
 const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
 
+const TEST_DIR = /^(?:.*\bengines\/[^/]+\/)?(?:(?!(?:app|lib)\/)[^/]+\/)*?(?:test|spec)\//;
+
 const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
   ["*.rake", RAKE],
   ["app/controllers/**", "ApplicationController", "ActionController::Base"],
@@ -175,7 +177,6 @@ const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
   ["app/{views,helpers}/**", VIEW],
   ["config/{routes.rb,routes/**}", "ActionDispatch::Routing::Mapper", URL_FOR],
   ["config/{environments,initializers}/**", "Rails::Application"],
-  ["{test,spec}/**", "ActiveSupport::TestCase"],
 ];
 
 const ATTRIBUTE_METHOD =
@@ -509,7 +510,8 @@ export class Resolver {
   }
 
   #hosts(file: string): string[] {
-    const hosts = HOSTS.find(([glob]) => isPathMatch(`**/${glob}`, file))?.slice(1) ?? [];
+    const known = HOSTS.find(([glob]) => isPathMatch(`**/${glob}`, file))?.slice(1);
+    const hosts = known ?? (TEST_DIR.test(file) ? ["ActiveSupport::TestCase"] : []);
     return hosts.includes(VIEW) ? [...this.#helpers, ...hosts] : hosts;
   }
 

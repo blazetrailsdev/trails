@@ -14,12 +14,12 @@ export class FloatType extends ValueType<number> {
   }
 
   typeCastForSchema(value: unknown): unknown {
-    if ((rbFloatTypeP(value) || value instanceof BigDecimal) && isNan(value)) return "::Float::NAN";
+    if ((rbFloatTypeP(value) || value instanceof BigDecimal) && isNan(value)) return "NaN";
     switch (value) {
       case Infinity:
-        return "::Float::INFINITY";
+        return "Infinity";
       case -Infinity:
-        return "-::Float::INFINITY";
+        return "-Infinity";
       default:
         return super.typeCastForSchema(value);
     }

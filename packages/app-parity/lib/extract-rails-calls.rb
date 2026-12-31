@@ -487,12 +487,22 @@ def ruby_of(template)
   end.join
 end
 
+def superclasses(node, owners = [])
+  is_class = node.is_a?(Prism::ClassNode)
+  owners += [node.constant_path.slice] if is_class || node.is_a?(Prism::ModuleNode)
+  superclass = is_class && (Sorbet.own_base_of(node) == :struct || node.superclass&.slice)
+  found = superclass ? { owners.join("::") => superclass } : {}
+  node.compact_child_nodes.reduce(found) { |all, child| all.merge(superclasses(child, owners)) }
+end
+
+Sorbet.structs = ARGV.drop(2)
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
   next [file, RouteVisitor.new(JSON.parse(source)).names] if ARGV.first == "routes"
   next [file, InflectionVisitor.read(source).then { |read| { acronyms: read.acronyms, rules: read.rules } }] if ARGV.first == "inflections"
+  next [file, superclasses(Prism.parse(source).value)] if ARGV.first == "structs"
   visitor = CallVisitor.new
   source = ruby_of(source) if file.end_with?(".erb")
-  root = Prism.parse(ARGV.last == "sorbet" ? Sorbet.strip(source) : source).value
+  root = Prism.parse(ARGV[1] == "sorbet" ? Sorbet.strip(source) : source).value
   root.accept(visitor)
   [file, visitor.extracted]
 end

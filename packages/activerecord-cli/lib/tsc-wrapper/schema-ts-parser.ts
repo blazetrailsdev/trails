@@ -243,7 +243,7 @@ function literalValue(node: ts.Expression, sourceFile: ts.SourceFile): unknown {
     return Object.fromEntries(
       node.properties.map((prop) => {
         if (!ts.isPropertyAssignment(prop)) return ["$code", prop.getText(sourceFile)];
-        const name = ts.isIdentifier(prop.name) ? prop.name.text : strLiteral(prop.name);
+        const name = strLiteral((prop.name as ts.ComputedPropertyName).expression ?? prop.name);
         return [name ?? prop.name.getText(sourceFile), literalValue(prop.initializer, sourceFile)];
       }),
     );

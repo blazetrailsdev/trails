@@ -309,7 +309,9 @@ describe("SchemaDumper types its dump against the connected adapter", () => {
   fixtures({}, { useTransactionalTests: false });
 
   afterEach(async () => {
-    await (await Base.leaseConnection()).dropTable("json_data_type", { ifExists: true });
+    await (
+      await Base.leaseConnection()
+    ).dropTable("json_data_type", "infinity_defaults", { ifExists: true });
   });
 
   it.skipIf(adapterType !== "postgres")(
@@ -338,6 +340,46 @@ describe("SchemaDumper types its dump against the connected adapter", () => {
         await rm(storage, { recursive: true, force: true });
       }
       expect((await connection.columns("json_data_type")).map((c) => c.sqlType)).toContain("jsonb");
+    },
+  );
+
+  it.skipIf(adapterType !== "postgres")(
+    "a PostgreSQL dump gives back infinite, range, null and hash defaults when it is loaded",
+    { timeout: FULL_DUMP_TIMEOUT_MS },
+    async () => {
+      const connection = (await Base.leaseConnection()) as PostgreSQLAdapter;
+      await connection.execute(`CREATE TABLE infinity_defaults (
+        id bigserial PRIMARY KEY,
+        float_inf float DEFAULT 'infinity', float_neg_inf float DEFAULT '-infinity', float_nan float DEFAULT 'NaN',
+        decimal_inf numeric DEFAULT 'infinity', decimal_nan numeric DEFAULT 'NaN',
+        date_inf date DEFAULT 'infinity', date_neg_inf date DEFAULT '-infinity',
+        end_of_time timestamp(6) DEFAULT 'infinity', beginning_of_time timestamp(6) DEFAULT '-infinity',
+        ints int4range DEFAULT '[1,10)', open_ints int4range DEFAULT '[1,)', open_nums numrange DEFAULT '[1.5,)', open_dates daterange DEFAULT '(,2024-01-01)', nums numrange DEFAULT '(,)',
+        dates daterange DEFAULT '[2024-01-01,infinity)', times tsrange DEFAULT '[2024-01-01 00:00:00,2025-01-01 00:00:00)',
+        nullable_ints integer[] DEFAULT '{1,NULL}', escaped text DEFAULT E'a\\u001b#{b}', spans interval[] DEFAULT '{1 day,NULL}',
+        payload jsonb DEFAULT '{"a": [9007199254740993, {"b": null}], "__proto__": {"c": 1}}',
+        whole float DEFAULT 1.0, ascii bytea DEFAULT 'a\\\\x41"', noted text DEFAULT 'new Range(',
+        big bigint DEFAULT 9007199254740993, bytes bytea DEFAULT '\\x1b00ff41'
+      )`);
+      const defaults = () =>
+        connection.selectRows(
+          "SELECT column_name, column_default FROM information_schema.columns WHERE table_name = 'infinity_defaults' ORDER BY ordinal_position",
+        );
+      const before = await defaults();
+      const output = await dumpTableSchema("infinity_defaults");
+      expect(output).toContain('import { Range, Schema } from "@blazetrails/activerecord";');
+      expect(output).toContain('t.float("whole", { default: 1.0 });');
+      expect(output).toContain('t.int4range("ints", { default: new Range(1, 10, true) });');
+
+      await connection.dropTable("infinity_defaults");
+      const storage = await mkdtemp(join(tmpdir(), "trails-schema-dumper-"));
+      try {
+        await writeFile(join(storage, "schema.ts"), output);
+        await rbFLoad(join(storage, "schema.ts"));
+      } finally {
+        await rm(storage, { recursive: true, force: true });
+      }
+      expect(await defaults()).toEqual(before);
     },
   );
 

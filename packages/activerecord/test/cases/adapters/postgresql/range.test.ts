@@ -968,8 +968,8 @@ describeIfPg("PostgreSQLAdapter", () => {
 
     it("type cast for schema with integer subtype", () => {
       const type = new RangeType(new Integer(), "int4range");
-      expect(type.typeCastForSchema(new Range(1, 10, true))).toEqual("1...10");
-      expect(type.typeCastForSchema(new Range(1, 10))).toEqual("1..10");
+      expect(type.typeCastForSchema(new Range(1, 10, true))).toEqual("new Range(1, 10, true)");
+      expect(type.typeCastForSchema(new Range(1, 10))).toEqual("new Range(1, 10)");
     });
 
     it("type cast for schema with date subtype", () => {
@@ -982,27 +982,27 @@ describeIfPg("PostgreSQLAdapter", () => {
             true,
           ),
         ),
-      ).toEqual('"2024-01-01"..."2025-01-01"');
+      ).toEqual('new Range("2024-01-01", "2025-01-01", true)');
     });
 
     it("type cast for schema with timestamp subtype", () => {
       const type = new RangeType(new Timestamp(), "tsrange");
       expect(
         type.typeCastForSchema(new Range(RubyTime.utc(2024, 1, 1), RubyTime.utc(2025, 1, 1), true)),
-      ).toEqual('"2024-01-01 00:00:00"..."2025-01-01 00:00:00"');
+      ).toEqual('new Range("2024-01-01 00:00:00", "2025-01-01 00:00:00", true)');
     });
 
     it("type cast for schema with infinity", () => {
       const type = new RangeType(new Float(), "numrange");
       expect(type.typeCastForSchema(new Range(-Infinity, Infinity))).toEqual(
-        "-::Float::INFINITY..::Float::INFINITY",
+        "new Range(-Infinity, Infinity)",
       );
     });
 
     it("type cast for schema with nil bounds", () => {
       const type = new RangeType(new Integer(), "int4range");
-      expect(type.typeCastForSchema(new Range(null, 10))).toEqual("nil..10");
-      expect(type.typeCastForSchema(new Range(1, null))).toEqual("1..nil");
+      expect(type.typeCastForSchema(new Range(null, 10))).toEqual("new Range(null, 10)");
+      expect(type.typeCastForSchema(new Range(1, null))).toEqual("new Range(1, null)");
     });
 
     it("type cast for schema with infinity date range", () => {
@@ -1011,22 +1011,22 @@ describeIfPg("PostgreSQLAdapter", () => {
         type.typeCastForSchema(
           new Range<unknown>(-Infinity, Temporal.PlainDate.from("2025-01-01"), true),
         ),
-      ).toEqual('-::Float::INFINITY..."2025-01-01"');
+      ).toEqual('new Range(null, "2025-01-01", true)');
       expect(
         type.typeCastForSchema(
           new Range<unknown>(Temporal.PlainDate.from("2024-01-01"), Infinity, true),
         ),
-      ).toEqual('"2024-01-01"...::Float::INFINITY');
+      ).toEqual('new Range("2024-01-01", null, true)');
     });
 
     it("type cast for schema with nil date range", () => {
       const type = new RangeType(new OidDate(), "daterange");
       expect(
         type.typeCastForSchema(new Range(null, Temporal.PlainDate.from("2025-01-01"), true)),
-      ).toEqual('nil..."2025-01-01"');
+      ).toEqual('new Range(null, "2025-01-01", true)');
       expect(
         type.typeCastForSchema(new Range(Temporal.PlainDate.from("2024-01-01"), null, true)),
-      ).toEqual('"2024-01-01"...nil');
+      ).toEqual('new Range("2024-01-01", null, true)');
     });
 
     // PERMANENT-SKIP: RubyVM::InstructionSequence.compile checks that the literal parses as Ruby; Node has no Ruby parser.

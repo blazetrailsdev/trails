@@ -18,12 +18,14 @@ export function jobItems(
   rubyFile: string,
   filters: readonly (Filter & { line: number })[],
   port: readonly Filter[],
+  listed: object = {},
 ): ItemResult[] {
   const sublevel = sublevelOf("jobs", rubyFile)!;
   const kindOf = ({ macro, value }: Filter): Kind | undefined => {
     if (macro === "default") return sublevel === "mailers" ? "default" : undefined;
     if (value !== undefined) return sublevel === "channels" ? "stream" : undefined;
-    return JOB_MACROS[sublevel].includes(macro) ? "declaration" : undefined;
+    const isOwn = JOB_MACROS[sublevel].includes(macro) && !Object.hasOwn(listed, macro);
+    return isOwn ? "declaration" : undefined;
   };
   const own = filters.filter((f) => kindOf(f) !== undefined);
   const matched = matchFilters(own, port);

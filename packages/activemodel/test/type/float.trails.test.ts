@@ -23,10 +23,10 @@ describe("FloatType (trails)", () => {
     expect(() => type.cast({ a: 1 })).toThrow("undefined method 'to_f'");
   });
 
-  it("type_cast_for_schema answers ::Float::NAN for any value answering nan?", () => {
+  it("type_cast_for_schema answers NaN for any value answering nan?", () => {
     const type = new Types.FloatType();
-    expect(type.typeCastForSchema(new BigDecimal("NaN"))).toBe("::Float::NAN");
-    expect(type.typeCastForSchema(-Infinity)).toBe("-::Float::INFINITY");
+    expect(type.typeCastForSchema(new BigDecimal("NaN"))).toBe("NaN");
+    expect(type.typeCastForSchema(-Infinity)).toBe("-Infinity");
   });
 
   it("tracks a float attribute change through the model", () => {
@@ -107,11 +107,12 @@ describe("FloatType (trails)", () => {
     expect(Number.isNaN(type.serialize("NaN"))).toBe(true);
   });
 
-  it("typeCastForSchema dumps the float specials as Ruby constants", () => {
+  it("typeCastForSchema dumps the float specials as TypeScript", () => {
     const type = new Types.FloatType();
-    expect(type.typeCastForSchema(NaN)).toBe("::Float::NAN");
-    expect(type.typeCastForSchema(Infinity)).toBe("::Float::INFINITY");
-    expect(type.typeCastForSchema(-Infinity)).toBe("-::Float::INFINITY");
+    expect(type.typeCastForSchema(NaN)).toBe("NaN");
+    expect(type.typeCastForSchema(Infinity)).toBe("Infinity");
+    expect(type.typeCastForSchema(-Infinity)).toBe("-Infinity");
+    expect(type.typeCastForSchema(-0)).toBe("-0.0");
   });
 
   it("a whole-valued float attribute interpolates as a Float", () => {

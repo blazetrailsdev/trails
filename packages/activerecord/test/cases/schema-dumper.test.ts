@@ -1169,12 +1169,12 @@ describe("SchemaDumperDefaultsTest", () => {
         t.date("date_with_pos_inf_default", { default: Infinity });
       });
       const output = await dumpTableSchema("infinity_defaults");
-      expect(output).toMatch(/t\.float\("float_with_inf_default",.*default: ::Float::INFINITY/);
-      expect(output).toMatch(/t\.float\("float_with_nan_default",.*default: ::Float::NAN/);
-      expect(output).toMatch(/t\.datetime\("beginning_of_time",.*default: -::Float::INFINITY/);
-      expect(output).toMatch(/t\.datetime\("end_of_time",.*default: ::Float::INFINITY/);
-      expect(output).toMatch(/t\.date\("date_with_neg_inf_default",.*default: -::Float::INFINITY/);
-      expect(output).toMatch(/t\.date\("date_with_pos_inf_default",.*default: ::Float::INFINITY/);
+      expect(output).toMatch(/t\.float\("float_with_inf_default",.*default: Infinity/);
+      expect(output).toMatch(/t\.float\("float_with_nan_default",.*default: NaN/);
+      expect(output).toMatch(/t\.datetime\("beginning_of_time",.*default: -Infinity/);
+      expect(output).toMatch(/t\.datetime\("end_of_time",.*default: Infinity/);
+      expect(output).toMatch(/t\.date\("date_with_neg_inf_default",.*default: -Infinity/);
+      expect(output).toMatch(/t\.date\("date_with_pos_inf_default",.*default: Infinity/);
     },
   );
 });
