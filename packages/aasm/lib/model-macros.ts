@@ -61,6 +61,7 @@ export function aasm(
     [...names].map((name) => JSON.stringify(name)).join(" | ") || "never";
   return [
     {
+      unlessDefined: true,
       interfaces: [...shapes.values()]
         .filter(({ states, events }) => states.size + events.size > 0)
         .map(({ namespace, states, events }) => ({
@@ -73,6 +74,7 @@ export function aasm(
       ],
     },
     ...states.map(({ name, methodName, createScopes }) => ({
+      unlessDefined: true,
       members: [
         {
           name: `STATE_${methodName.toUpperCase()}`,

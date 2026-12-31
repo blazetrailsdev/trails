@@ -32,6 +32,7 @@ export interface MacroMembers {
   members?: readonly { name: string; type: string; static?: boolean; readonly?: boolean }[];
   scopes?: readonly string[];
   imports?: readonly string[];
+  unlessDefined?: boolean;
 }
 
 type MacroArguments = readonly (MacroArgument | MacroBlock)[];

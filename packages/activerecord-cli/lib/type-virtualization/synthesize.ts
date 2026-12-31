@@ -171,7 +171,7 @@ export function synthesizeDeclares(
       continue;
     }
     for (const line of lines) {
-      if (call.kind === "macro" && line.isStatic && writtenStaticNames.has(line.declaredName)) {
+      if (line.unlessDefined && writtenStaticNames.has(line.declaredName)) {
         continue;
       }
       generateRelationMethod(line);
@@ -651,6 +651,7 @@ interface RenderedLine {
     attributeMethods?: boolean;
   };
   relationScope?: string;
+  unlessDefined?: boolean;
 }
 
 function renderCall(
@@ -1038,7 +1039,10 @@ function renderNestedAttributes(call: NestedAttributesCall): RenderedLine[] {
   );
 }
 
-function renderMacro(info: ClassInfo, { members = [], scopes = [] }: MacroMembers): RenderedLine[] {
+function renderMacro(
+  info: ClassInfo,
+  { members = [], scopes = [], unlessDefined }: MacroMembers,
+): RenderedLine[] {
   return [
     ...members.map(({ name, type, static: isStatic = false, readonly = false }) =>
       line(
@@ -1048,7 +1052,7 @@ function renderMacro(info: ClassInfo, { members = [], scopes = [] }: MacroMember
       ),
     ),
     ...scopes.filter((name) => !CLASS_METHODS.has(name)).map((name) => scopeLine(info, name, [])),
-  ];
+  ].map((l) => (l.isStatic ? { ...l, unlessDefined } : l));
 }
 
 function renderScope(info: ClassInfo, call: ScopeCall): RenderedLine[] {

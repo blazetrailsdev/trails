@@ -2238,6 +2238,19 @@ describe("virtualize — aasm", () => {
     ).toEqual(["aasm", "STATE_FIND_BY", "STATE_INSERT_ALL", "STATE_OFF", "off"]);
   });
 
+  test("leaves another macro's scope over the superclass's", () => {
+    const text = virtualize(
+      model(`this.scope("withRichTextBody", (rel, id: number) => rel);`, "", "Post") +
+        model(`this.hasRichText("body");`, "", "Draft", "Post"),
+      "post.ts",
+      { baseNames: ["Base", "Post"] },
+    ).text;
+    expect(statics(text.slice(text.indexOf("class Draft")))).toEqual([
+      "withRichTextBody",
+      "withRichTextBodyAndEmbeds",
+    ]);
+  });
+
   test("creates scopes again once a reopened machine asks for them", () => {
     const text = textOf(
       `this.aasm({ createScopes: false }, (a) => { a.state("on"); });` +

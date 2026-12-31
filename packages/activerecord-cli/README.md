@@ -352,8 +352,10 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
 - `members` are declared on its instances, or on the class with `static: true`. `readonly: true` makes one read-only.
   A member the model declares itself is left to the model.
 - `scopes` names scopes that take no arguments, declared on the class and its
-  relations. One named like a class method of `Base`, or like a scope or static member
-  that the model or a superclass writes, is left out.
+  relations. One named like a class method of `Base` is left out.
+- `unlessDefined: true` also leaves out a scope or static member when the model or a
+  superclass writes a `scope` or static member of that name, for a macro that checks
+  `respondTo` first, as `aasm` does.
 - `imports` names packages whose declarations the types need, such as one that
   augments another's module.
 
