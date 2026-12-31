@@ -657,6 +657,8 @@ describe("a block call inside a larger expression", () => {
       `<% if (yes) { %>a<% } /[({]/.exec('(')?.forEach(() => { %>m<% }); times(1, ${L}) %>z`,
       "am0z",
     ],
+    [`<% try { done() } catch { done() } /[({]/.test('a'); times(1, ${L}) %>z`, "0z"],
+    [`<% try { throwsNow() } catch { %>b<% } /["]/.test('a'); times(1, ${L}) %>z`, "b0z"],
     [`<% function g() { done() }\n /[)}]/.test('a'); ${T} %>z`, "xz"],
     [`<% class K { a = ${T} } /["]/.test('a'); ${T} %>z`, "xz"],
     [`<% val(() => { %>k<% if (yes) { done() } /[)}]/.test('a'); ${T} }) %>z`, "kxz"],

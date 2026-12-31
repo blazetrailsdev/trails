@@ -196,7 +196,7 @@ function codeMask(
       const end = code.indexOf("*/", i + 2);
       const after = end === -1 ? code.length : end + 2;
       while (i < after) comments[i++] = true;
-    } else if (ch === "/" && isRegexStart(uncommented(code, comments), i, prev, group)) {
+    } else if (ch === "/" && isRegexStart(code, i, prev, comments, group)) {
       let inClass = false;
       i++;
       while (i < code.length && (code[i] !== "/" || inClass)) {
@@ -223,6 +223,7 @@ function codeMask(
 }
 
 function uncommented(code: string, comments: boolean[]): string {
+  if (comments.length === 0) return code;
   return code
     .split("")
     .map((ch, i) => (comments[i] && ch !== "\n" ? " " : ch))
@@ -235,9 +236,18 @@ function startsStatement(code: string, open: number): boolean {
   return BLOCK_OPEN_RE.test(head) || DECLARATION_RE.test(head);
 }
 
-function isRegexStart(code: string, i: number, prev: string, group?: number): boolean {
+function isRegexStart(
+  code: string,
+  i: number,
+  prev: string,
+  comments: boolean[],
+  group?: number,
+): boolean {
   if (prev === "") return true;
-  if (/[)}]/.test(prev)) return group !== undefined && startsStatement(code, group);
+  if (/[)}]/.test(prev))
+    return (
+      group !== undefined && startsStatement(uncommented(code.slice(0, group + 1), comments), group)
+    );
   if (prev === "+" || prev === "-") {
     const before = code.slice(0, i).trimEnd();
     return before[before.length - 2] !== prev;
@@ -529,7 +539,7 @@ function statementAfterClose(after: string, brace: boolean): number {
 }
 
 const BLOCK_OPEN_RE =
-  /(?:^|[;{}]|\)|=>|(?<![\w$.])(?:else|do|try|finally|(?:default|case\b[^;{}]*?)\s*:))\s*$/;
+  /(?:^|[;{}]|\)|=>|(?<![\w$.])(?:else|do|try|catch|finally|(?:default|case\b[^;{}]*?)\s*:))\s*$/;
 
 const DECLARATION_RE =
   /(?:(?<![\w$.])(?:class|enum|interface|namespace)\s[^;{}()]*|\)\s*:\s*[\w$][^;{}()=?,]*|(?:^|[;}])\s*[\w$]+\s*:|[\w$)\]"'`]\s*\n)\s*$/;
