@@ -110,8 +110,8 @@ export class EmptyDirectory {
   }
 
   /** @internal */
-  protected onFileClashBehavior(): void {
-    this.sayStatus("file_clash", ":red");
+  protected onFileClashBehavior(): ReturnType<Basic["sayStatus"]> {
+    return this.sayStatus("file_clash", ":red");
   }
 
   /** @internal */
