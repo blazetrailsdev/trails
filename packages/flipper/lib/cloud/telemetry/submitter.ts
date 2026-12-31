@@ -57,8 +57,16 @@ export class Submitter {
 
   /** @noRailsEquivalent PERMANENT */
   callSync(drained: Hash<Metric, number>, timeout: number): void {
+    const rescue = (instrumented: unknown): void => {
+      Promise.resolve(instrumented).catch((error: unknown) => {
+        this.cloudConfiguration.log(`action=post_to_cloud error=${rbInspect(error)}`, {
+          level: "error",
+        });
+      });
+    };
     const body = this.toBody(drained);
-    if (body == null || body instanceof Promise) return;
+    if (body instanceof Promise) return rescue(body);
+    if (body == null) return;
     try {
       const client = this.cloudConfiguration.httpClient();
       client.addHeader("schema-version", Submitter.SCHEMA_VERSION);
@@ -67,9 +75,11 @@ export class Submitter {
       const code = toI(response.code) as number;
       if (code < 200 || code === 429 || code >= 500) throw new Error(this.requestId, response);
     } catch (error) {
-      this.cloudConfiguration.instrument(
-        `telemetry_retry.${TopLevel.Flipper!.InstrumentationNamespace}`,
-        { attempts_remaining: 0, exception: error },
+      rescue(
+        this.cloudConfiguration.instrument(
+          `telemetry_retry.${TopLevel.Flipper!.InstrumentationNamespace}`,
+          { attempts_remaining: 0, exception: error },
+        ),
       );
       this.cloudConfiguration.log(
         `action=post_to_cloud attempts_remaining=0 error=${rbInspect(error)}`,

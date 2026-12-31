@@ -54,6 +54,9 @@ fetch(url, {
   await response.arrayBuffer();
   fs.writeSync(1, "\\n" + JSON.stringify([String(response.status), response.statusText]) + "\\n");
   require("process").exit();
+}).catch(({ message, cause }) => {
+  fs.writeSync(2, [message, cause?.code, cause?.message].filter(Boolean).join(": "));
+  require("process").exit(1);
 });
 `;
 

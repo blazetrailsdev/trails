@@ -177,6 +177,34 @@ describe("Flipper::Cloud::Telemetry", () => {
     expect([code, posts]).toEqual([0, []]);
   }, 60_000);
 
+  it("logs a subscriber that raises at exit and keeps the exit code", async () => {
+    status = 500;
+    const raising = `telemetry.cloudConfiguration.instrument = async () => { throw new Error("sub"); };`;
+    const results = await Promise.all([
+      run(raising),
+      run(
+        `${raising} telemetry.metricStorage.increment({ asJson() { throw new Error("boom"); } });`,
+      ),
+    ]);
+    for (const [out, code] of results) {
+      expect(out).toMatch(/action=post_to_cloud error=.*sub/);
+      expect(code).toBe(0);
+    }
+  }, 60_000);
+
+  it("logs why the post failed at exit, whatever a preload does with rejections", async () => {
+    const preload = "data:text/javascript,process.on(%22unhandledRejection%22,()=>{})";
+    const [out, code] = await run(
+      "",
+      undefined,
+      { NODE_OPTIONS: `--import=${preload}` },
+      "http://127.0.0.1:1/adapter",
+    );
+    expect(out).toMatch(/attempts_remaining=0 error=#<RuntimeError: fetch failed: .+>/);
+    expect(out).not.toContain("triggerUncaughtException");
+    expect(code).toBe(0);
+  }, 60_000);
+
   it("waits no longer than the shutdown timeout for a server that does not answer", async () => {
     hang = true;
     const [out, code, elapsed] = await run("telemetry.shutdownTimeout = 1;");
