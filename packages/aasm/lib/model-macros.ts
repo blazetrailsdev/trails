@@ -8,14 +8,6 @@ interface Options {
   readonly createScopes?: unknown;
 }
 
-interface Machine {
-  readonly namespace?: string;
-  readonly createScopes: boolean;
-  readonly unread: boolean;
-  readonly states: readonly string[];
-  readonly events: readonly string[];
-}
-
 /** @noRailsEquivalent PERMANENT */
 export function aasm(
   args: Args,
@@ -24,70 +16,72 @@ export function aasm(
     inheritedCalls,
   }: { readonly calls: readonly Args[]; readonly inheritedCalls: readonly Args[] },
 ) {
-  if (args !== calls[0]) return {};
+  if (args !== calls[0]) return [];
 
-  const inherited = new Map<string, Machine>();
-  const own = new Map<string, Machine>();
+  const configs = new Map<string, { namespace: unknown; createScopes: boolean }>();
+  const shapes = new Map<
+    string,
+    { namespace?: string; states: Set<string>; events: Set<string> }
+  >();
+  const states: { name: string; methodName: string; createScopes: boolean }[] = [];
   for (const call of [...inheritedCalls, ...calls]) {
     const rest = [...call];
-    const name = typeof rest[0] === "string" ? (rest.shift() as string) : "default";
-    const options = (
-      typeof rest[0] === "object" && !Array.isArray(rest[0]) ? (rest.shift() ?? {}) : {}
-    ) as Options;
-    const block = typeof rest[0] === "function" ? (rest[0] as Block)() : [];
-    const namespace = options.namespace === true ? name : options.namespace || undefined;
-    const isNamespaceRead = namespace === undefined || typeof namespace === "string";
-    const above = own.get(name) ?? inherited.get(name);
-    const names = (method: string, given: (args: Args) => Args): string[] =>
-      block
-        .filter((called) => called.name === method)
-        .flatMap((called) => given(called.args).flat(Infinity))
-        .filter((arg) => typeof arg === "string");
-    (inheritedCalls.includes(call) ? inherited : own).set(name, {
-      namespace: (isNamespaceRead ? namespace : undefined) ?? above?.namespace,
-      createScopes: options.createScopes !== false && above?.createScopes !== false,
-      unread:
-        !isNamespaceRead ||
-        (rest.length > 0 && typeof rest[0] !== "function") ||
-        above?.unread === true,
-      states: [...new Set([...(own.get(name)?.states ?? []), ...names("state", (all) => all)])],
-      events: [
-        ...new Set([...(own.get(name)?.events ?? []), ...names("event", (all) => all.slice(0, 1))]),
-      ],
-    });
+    const machineName = typeof rest[0] === "string" ? (rest.shift() as string) : "default";
+    const config = configs.get(machineName) ?? { namespace: false, createScopes: true };
+    configs.set(machineName, config);
+    if (typeof rest[0] === "object" || rest[0] === undefined) {
+      const options = (rest.shift() ?? {}) as Options;
+      if ("namespace" in options) config.namespace = options.namespace;
+      if ("createScopes" in options) config.createScopes = Boolean(options.createScopes);
+    } else if (typeof rest[0] !== "function") {
+      config.namespace = rest[0];
+    }
+    if (config.namespace === true) config.namespace = machineName;
+    if (inheritedCalls.includes(call) || typeof config.namespace === "symbol") continue;
+
+    const namespace = typeof config.namespace === "string" ? config.namespace : undefined;
+    const key = JSON.stringify([machineName, namespace]);
+    const shape = shapes.get(key) ?? { namespace, states: new Set(), events: new Set() };
+    shapes.set(key, shape);
+    for (const { name: method, args } of typeof rest[0] === "function"
+      ? (rest[0] as Block)()
+      : []) {
+      const given = method === "state" ? args : method === "event" ? args.slice(0, 1) : [];
+      for (const name of given.flat(Infinity)) {
+        if (typeof name !== "string") continue;
+        shape[method === "state" ? "states" : "events"].add(name);
+        if (method !== "state") continue;
+        const methodName = namespace === undefined ? name : `${namespace}_${name}`;
+        states.push({ name, methodName, createScopes: config.createScopes });
+      }
+    }
   }
 
-  const machines = [...own.values()].filter(({ unread }) => !unread);
-  const states = machines.flatMap(({ namespace, createScopes, states }) =>
-    states.map((state) => ({
-      state,
-      createScopes,
-      methodName: namespace === undefined ? state : `${namespace}_${state}`,
+  const union = (names: ReadonlySet<string>): string =>
+    [...names].map((name) => JSON.stringify(name)).join(" | ") || "never";
+  return [
+    {
+      interfaces: [...shapes.values()]
+        .filter(({ states, events }) => states.size + events.size > 0)
+        .map(({ namespace, states, events }) => ({
+          from: "@blazetrails/aasm",
+          name: "AASMMethods",
+          typeArgument: `{ ${namespace === undefined ? "" : `namespace: ${JSON.stringify(namespace)}; `}state: ${union(states)}; event: ${union(events)} }`,
+        })),
+      members: [
+        { name: "aasm", type: `import("@blazetrails/aasm").AASMClass["aasm"]`, static: true },
+      ],
+    },
+    ...states.map(({ name, methodName, createScopes }) => ({
+      members: [
+        {
+          name: `STATE_${methodName.toUpperCase()}`,
+          type: JSON.stringify(name),
+          static: true,
+          readonly: true,
+        },
+      ],
+      scopes: createScopes ? [camelized(methodName), camelized(name)] : [],
     })),
-  );
-  const union = (names: readonly string[]): string =>
-    names.map((name) => JSON.stringify(name)).join(" | ") || "never";
-  return {
-    interfaces: machines
-      .filter(({ states, events }) => states.length + events.length > 0)
-      .map(({ namespace, states, events }) => ({
-        from: "@blazetrails/aasm",
-        name: "AASMMethods",
-        typeArgument: `{ ${namespace === undefined ? "" : `namespace: ${JSON.stringify(namespace)}; `}state: ${union(states)}; event: ${union(events)} }`,
-      })),
-    members: [
-      { name: "aasm", type: `import("@blazetrails/aasm").AASMClass["aasm"]`, static: true },
-      ...states.map(({ state, methodName }) => ({
-        name: `STATE_${methodName.toUpperCase()}`,
-        type: JSON.stringify(state),
-        static: true,
-        readonly: true,
-      })),
-    ],
-    scopes: states
-      .filter(({ createScopes }) => createScopes)
-      .flatMap(({ state, methodName }) =>
-        [...new Set([methodName, state])].map((name) => camelized(name)),
-      ),
-  };
+  ];
 }

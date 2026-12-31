@@ -152,6 +152,7 @@ export function synthesizeDeclares(
   }));
   const writtenStaticNames = new Set([
     ...inheritedStaticNames,
+    ...(opts.inheritedStateMachines?.writtenStatics ?? []),
     ...rendered.flatMap(({ call, lines }) =>
       call.kind === "macro" ? [] : lines.filter((l) => l.isStatic).map((l) => l.declaredName),
     ),
@@ -247,7 +248,7 @@ export function synthesizeDeclares(
   }
   const macros = info.calls
     .filter((call) => call.kind === "macro")
-    .map((call) => membersOf(call, info, inheritedMacros, opts.modelMacros));
+    .flatMap((call) => membersOf(call, info, inheritedMacros, opts.modelMacros));
   return {
     classLines: out,
     interfaceLines,
@@ -255,16 +256,16 @@ export function synthesizeDeclares(
     relationScopeLines,
     classMethodLines,
     macros: {
-      interfaces: macros.flatMap(({ interfaces }) =>
+      interfaces: macros.flatMap(({ interfaces = [] }) =>
         interfaces.flatMap(({ from, name, typeArgument }) => {
           if (typeArgument === undefined) return [{ from, name, heritage: (type) => type }];
-          if (info.extendsType(name.slice(name.lastIndexOf(".") + 1))) return [];
+          if (info.extendsType(name.slice(name.lastIndexOf(".") + 1), from)) return [];
           const heritage = (type: string): string =>
             omitting(`${type}<${typeArgument}>`, declaredNames, opts.superName);
           return [{ from, name, heritage }];
         }),
       ),
-      imports: macros.flatMap(({ imports }) => imports),
+      imports: macros.flatMap(({ imports = [] }) => imports),
     },
   };
 }
@@ -693,7 +694,9 @@ function renderCall(
     case "stateMachine":
       return renderStateMachine(info, call);
     case "macro":
-      return renderMacro(info, membersOf(call, info, inheritedMacros, modelMacros));
+      return membersOf(call, info, inheritedMacros, modelMacros).flatMap((added) =>
+        renderMacro(info, added),
+      );
   }
 }
 
@@ -1035,10 +1038,7 @@ function renderNestedAttributes(call: NestedAttributesCall): RenderedLine[] {
   );
 }
 
-function renderMacro(
-  info: ClassInfo,
-  { members, scopes }: Pick<Required<MacroMembers>, "members" | "scopes">,
-): RenderedLine[] {
+function renderMacro(info: ClassInfo, { members = [], scopes = [] }: MacroMembers): RenderedLine[] {
   return [
     ...members.map(({ name, type, static: isStatic = false, readonly = false }) =>
       line(

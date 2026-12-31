@@ -348,16 +348,19 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
   interface that computes its members from one, such as
   `AASMMethods<{ state: "on"; event: "flip" }>`. Members the model or its
   superclass has are then left out, and the interface is not added to a model that
-  extends it by hand.
+  extends the one from that package by hand.
 - `members` are declared on its instances, or on the class with `static: true`. `readonly: true` makes one read-only.
   A member the model declares itself is left to the model.
 - `scopes` names scopes that take no arguments, declared on the class and its
-  relations. A scope named like a class method of `Base` is left out.
+  relations. One named like a class method of `Base`, or like a scope or static member
+  that the model or a superclass writes, is left out.
 - `imports` names packages whose declarations the types need, such as one that
   augments another's module.
 
-Strings, numbers, booleans, `null`, arrays and options objects are read from the
-source. Anything else, such as a variable, arrives as the symbol
+A macro can also return a list of these, which are declared in order.
+
+Strings, numbers, booleans, `null`, `undefined`, arrays and options objects are read
+from the source. Anything else, such as a variable, arrives as the symbol
 `Symbol.for("@blazetrails/unknown-argument")`, so leave out what depends on it.
 
 A block, which is a function written as an argument of the call, arrives as a

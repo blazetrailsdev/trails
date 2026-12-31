@@ -16,6 +16,7 @@ export type MacroArgument =
   | number
   | boolean
   | null
+  | undefined
   | typeof UNKNOWN
   | readonly MacroArgument[]
   | { readonly [option: string]: MacroArgument };
@@ -42,7 +43,10 @@ export interface MacroModel {
   readonly inheritedCalls: readonly MacroArguments[];
 }
 
-export type ModelMacro = (args: MacroArguments, model: MacroModel) => MacroMembers;
+export type ModelMacro = (
+  args: MacroArguments,
+  model: MacroModel,
+) => MacroMembers | readonly MacroMembers[];
 
 export type ModelMacros = ReadonlyMap<string, readonly ModelMacro[]>;
 
@@ -72,17 +76,11 @@ export function membersOf(
   { name: className, calls }: Pick<ClassInfo, "name" | "calls">,
   inherited: readonly MacroCall[] | undefined,
   macros: ModelMacros | undefined,
-): Required<MacroMembers> {
+): MacroMembers[] {
   const argsOf = (among: readonly RuntimeCall[] = []): MacroArguments[] =>
     among.flatMap((c) => (c.kind === "macro" && c.name === call.name ? [c.args] : []));
   const model = { className, calls: argsOf(calls), inheritedCalls: argsOf(inherited) };
-  const found = (macros?.get(call.name) ?? []).map((macro) => macro(call.args, model));
-  return {
-    interfaces: found.flatMap(({ interfaces = [] }) => interfaces),
-    members: found.flatMap(({ members = [] }) => members),
-    scopes: found.flatMap(({ scopes = [] }) => scopes),
-    imports: found.flatMap(({ imports = [] }) => imports),
-  };
+  return (macros?.get(call.name) ?? []).flatMap((macro) => macro(call.args, model));
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -113,6 +111,7 @@ function readArgument(expression: ts.Expression): MacroArgument {
   if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
   if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
   if (node.kind === ts.SyntaxKind.NullKeyword) return null;
+  if (isUndefined(node)) return undefined;
   if (ts.isArrayLiteralExpression(node)) return node.elements.map(readArgument);
   if (!ts.isObjectLiteralExpression(node)) return UNKNOWN;
   const options: Record<string, MacroArgument> = {};
@@ -120,7 +119,6 @@ function readArgument(expression: ts.Expression): MacroArgument {
     const { name } = property as Partial<ts.PropertyAssignment>;
     if (!name) return UNKNOWN;
     if (!ts.isIdentifier(name) && !ts.isStringLiteralLikeNode(name)) return UNKNOWN;
-    if (isUndefined((property as Partial<ts.PropertyAssignment>).initializer)) continue;
     options[name.text] = ts.isPropertyAssignment(property)
       ? readArgument(property.initializer)
       : UNKNOWN;

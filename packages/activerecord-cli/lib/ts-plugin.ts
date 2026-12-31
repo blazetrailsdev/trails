@@ -22,6 +22,7 @@ import {
   ROUTES_AUGMENTATION,
   type UrlHelpersIncluded,
 } from "./type-virtualization/url-helpers-included.js";
+import type { MacroBlock } from "./type-virtualization/model-macros.js";
 import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
 import {
   declaresInherited,
@@ -147,6 +148,13 @@ interface Caches {
   constantTables?: Map<string, { text: string; rows: ConstantTableRows }>;
   urlHelpers?: { text: string; included: UrlHelpersIncluded };
   modelMacros?: Parameters<typeof registeredMacros>[1];
+}
+
+function stateMachinesKey(stateMachines: AppModelsPlugin["stateMachines"] = new Map()): string {
+  return JSON.stringify([...stateMachines], (_key, value: unknown) => {
+    if (typeof value === "function") return { block: (value as MacroBlock)() };
+    return typeof value === "symbol" ? { symbol: value.description } : value;
+  });
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -427,7 +435,7 @@ export function init(modules: { typescript: typeof ts }): {
         const versioned = (paths: readonly string[]): string =>
           paths.map((f) => `${f}@${origGetVersion(f)}`).join(",");
         const tables = host.getScriptFileNames().filter((f) => isInput(f) && !isSource(f));
-        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${JSON.stringify([...(plugin?.stateMachines ?? [])])}:${plugin?.macros.join(",")}`;
+        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${stateMachinesKey(plugin?.stateMachines)}:${plugin?.macros.join(",")}`;
         current = { key, plugin, version };
         return current;
       };

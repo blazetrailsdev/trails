@@ -188,7 +188,7 @@ export interface ClassInfo {
   classMethods: Map<string, ts.MethodDeclaration[]>;
   existingMemberTypes: Map<string, string>;
   existingStateMachines: Map<string, WrittenStateMachine>;
-  extendsType: (typeName: string) => boolean;
+  extendsType: (typeName: string, from: string) => boolean;
   skip: boolean;
   noSchema: boolean;
   abstract: boolean;
@@ -278,8 +278,9 @@ function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly C
             info.existingStateMachines.set(line.name, line);
           }
           const { extendsType } = info;
-          info.extendsType = (typeName) =>
-            extendsType(typeName) || referencesTo(sourceFile, typeName)(clause).length > 0;
+          info.extendsType = (typeName, from) =>
+            extendsType(typeName, from) ||
+            referencesTo(sourceFile, typeName, from)(clause).length > 0;
         }
         for (const m of node.members) {
           const name = (m as Partial<ts.NamedMemberBase>).name;
@@ -304,18 +305,26 @@ type TypeReference = ts.ExpressionWithTypeArguments | ts.TypeReferenceNode;
 function referencesTo(
   sourceFile: ts.SourceFile,
   typeName: string,
+  from?: string,
 ): (node: ts.Node) => TypeReference[] {
+  const isFrom = (specifier: ts.Node): boolean =>
+    from === undefined || `${lastName(specifier)}/`.startsWith(`${from}/`);
+  const foreign = new Set<string>();
   const locals = new Set([typeName]);
   const declared = new Map<string, ts.Node>();
   for (const stmt of sourceFile.statements) {
     if (ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) {
       declared.set(stmt.name.text, stmt);
+      if (from !== undefined) foreign.add(stmt.name.text);
     }
     if (!ts.isImportDeclaration(stmt)) continue;
     const named = stmt.importClause?.namedBindings;
-    if (!named || !ts.isNamedImports(named)) continue;
+    if (!named) continue;
+    if (ts.isNamespaceImport(named) && !isFrom(stmt.moduleSpecifier)) foreign.add(named.name.text);
+    if (!ts.isNamedImports(named)) continue;
     for (const el of named.elements) {
-      if (el.propertyName?.text === typeName) locals.add(el.name.text);
+      if (!isFrom(stmt.moduleSpecifier)) foreign.add(el.name.text);
+      else if (el.propertyName?.text === typeName) locals.add(el.name.text);
     }
   }
 
@@ -331,8 +340,10 @@ function referencesTo(
           ? node.typeName
           : undefined;
       if (reference) {
-        const name = reference.getText().replace(/^.*\./s, "");
-        if (locals.has(name)) references.push(node as TypeReference);
+        const text = reference.getText();
+        const name = text.replace(/^.*\./s, "");
+        const isForeign = foreign.has(text.replace(/\..*$/s, ""));
+        if (locals.has(name) && !isForeign) references.push(node as TypeReference);
         const target = declared.get(name);
         if (target) visit(target);
       }
@@ -2394,8 +2405,8 @@ function addRequirements(
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function isUndefined(node: ts.Node | undefined): boolean {
-  return node !== undefined && ts.isIdentifier(node) && node.text === "undefined";
+export function isUndefined(node: ts.Expression): boolean {
+  return ts.isIdentifier(node) && node.text === "undefined";
 }
 
 function propertyValue(node: ts.Expression | undefined, key: string): ts.Expression | undefined {
