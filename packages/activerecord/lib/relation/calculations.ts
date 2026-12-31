@@ -412,7 +412,7 @@ export async function pluck(
   if (this.isNullRelation()) return [];
 
   if (this.loaded && isAllAttributes.call(this, columnNames)) {
-    return enumerablePluck(await this.records(), ...columnNames);
+    return enumerablePluck(await this.records(), ...(columnNames as (keyof Base)[]));
   }
 
   if (hasInclude.call(this, columnNames[0] ?? null)) {
@@ -459,7 +459,7 @@ export async function pick(
   >
 ): Promise<unknown> {
   if (this.loaded && isAllAttributes.call(this, columnNames)) {
-    return enumerablePick(await this.records(), ...columnNames);
+    return enumerablePick(await this.records(), ...(columnNames as (keyof Base)[]));
   }
 
   return this.limit(1)

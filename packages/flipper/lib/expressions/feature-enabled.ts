@@ -18,6 +18,7 @@ interface FeatureEnabledContext {
 export class FeatureEnabled {
   static readonly EVALUATING_KEY = "flipper_evaluating_features";
 
+  static call(featureName: unknown, kwargs: { context: FeatureEnabledContext }): Promise<boolean>;
   /** @inventedArm forkLocal — PERMANENT */
   static async call(
     featureName: unknown,

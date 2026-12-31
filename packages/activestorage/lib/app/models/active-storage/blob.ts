@@ -148,8 +148,10 @@ export class Blob extends Record {
     this: T,
     id: string,
     { purpose = "blob_id" }: { record?: unknown; purpose?: string } = {},
-  ): Promise<InstanceType<T>> {
-    return super.findSignedBang.call(this, id, { purpose: purpose }) as Promise<InstanceType<T>>;
+  ): Promise<InstanceType<T> | null> {
+    return super.findSignedBang.call(this, id, {
+      purpose: purpose,
+    }) as Promise<InstanceType<T> | null>;
   }
 
   /** @internal */

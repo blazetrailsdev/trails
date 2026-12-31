@@ -43,20 +43,19 @@ export class MemCacheStore extends Store implements CacheStore {
     prepend(this, LocalCache);
   }
 
-  /** @missingRailsArgs new — PERMANENT */
   static buildMemCache(...addresses: unknown[]): MemCacheClient {
     addresses = addresses.flat();
     const options = extractOptionsBang(addresses) as StoreOptions;
-    const servers = addresses.filter((address) => address != null).length === 0 ? null : addresses;
+    if (addresses.filter((address) => address != null).length === 0) addresses = null as never;
     const poolOptions = this.retrievePoolOptions(options);
 
     if (poolOptions) {
       return new ConnectionPool(
         poolOptions,
-        () => new Client(servers, { ...options, threadsafe: false }),
+        () => new Client(addresses, { ...options, threadsafe: false }),
       );
     } else {
-      return new Client(servers, options);
+      return new Client(addresses, options);
     }
   }
 

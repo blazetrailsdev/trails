@@ -36,7 +36,7 @@ export class CreateOne {
   async unfurl(): Promise<void> {
     await ActiveStorage.Blob!.ensureSchemaLoaded();
     await Attachment.ensureSchemaLoaded();
-    this._blob = await this.findOrBuildBlob();
+    this._blob = (await this.findOrBuildBlob())!;
     await this._blob.identifyWithoutSaving();
   }
 
@@ -121,7 +121,7 @@ export class CreateOne {
   }
 
   /** @internal */
-  private async findOrBuildBlob(): Promise<Blob> {
+  private async findOrBuildBlob(): Promise<Blob | null> {
     const attachable = this.attachable;
     if (attachable instanceof ActiveStorage.Blob!) {
       return attachable;
