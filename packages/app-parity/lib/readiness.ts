@@ -161,7 +161,7 @@ const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
   ["**/app/{views,helpers}/**", VIEW],
   ["**/config/{routes.rb,routes/**}", "ActionDispatch::Routing::Mapper", URL_FOR],
   ["**/config/{environments,initializers}/**", "Rails::Application"],
-  ["{,*/*/}{test,spec}/**", "ActiveSupport::TestCase"],
+  ["{,*/*/,*/*/*/}{test,spec}/**", "ActiveSupport::TestCase"],
 ];
 
 const ATTRIBUTE_METHOD =

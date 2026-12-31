@@ -221,33 +221,6 @@ function homeOf(constant: string, from: string, homes: Map<string, Home>, isSupe
     .find(({ file }) => file !== undefined);
 }
 
-function methodsIn({ methods }: RubyFile, owner: string, singleton: boolean): RubyMethod[] {
-  return methods.filter((m) => m.owner === owner && m.singleton === singleton && !m.scope);
-}
-
-function overriddenBy(
-  method: RubyMethod,
-  info: RubyFile,
-  code: Readonly<Record<string, RubyFile>>,
-  homes: Map<string, Home>,
-): RubyMethod[] {
-  const found: RubyMethod[] = [];
-  if (method.owner === "" || (method.name === "initialize" && !method.singleton)) return found;
-  const seen: string[] = [];
-  let { owner } = method;
-  while (!seen.includes(owner)) {
-    seen.push(owner);
-    const superclass = info.owners?.[owner]?.superclass;
-    if (superclass == null || !isConstant(superclass)) break;
-    const home = homeOf(superclass, owner, homes, true);
-    if (home === undefined) break;
-    [owner, info] = [home.owner, code[home.file!]];
-    const siblings = methodsIn(info, owner, method.singleton);
-    found.push(...siblings.filter((m) => m.name === method.name).slice(-1));
-  }
-  return found;
-}
-
 class ScaffoldedFile {
   readonly #imports = new Map<string, Set<string>>();
   readonly #sources = new Map<string, string>();
@@ -476,8 +449,22 @@ class ScaffoldedFile {
     return this.use(`type ${name}`, module);
   }
 
-  private overridden(method: RubyMethod): RubyMethod[] {
-    return overriddenBy(method, this.info, this.code, this.homes);
+  overridden(method: RubyMethod, info = this.info): RubyMethod[] {
+    const found: RubyMethod[] = [];
+    if (method.owner === "" || (method.name === "initialize" && !method.singleton)) return found;
+    const seen: string[] = [];
+    let { owner } = method;
+    while (!seen.includes(owner)) {
+      seen.push(owner);
+      const superclass = info.owners?.[owner]?.superclass;
+      if (superclass == null || !isConstant(superclass)) break;
+      const home = homeOf(superclass, owner, this.homes, true);
+      if (home === undefined) break;
+      [owner, info] = [home.owner, this.code[home.file!]];
+      const siblings = this.methodsOf(owner, method.singleton, info);
+      found.push(...siblings.filter((m) => m.name === method.name).slice(-1));
+    }
+    return found;
   }
 
   private hasOverride(method: RubyMethod, test: (override: RubyMethod) => boolean): boolean {
@@ -606,8 +593,8 @@ class ScaffoldedFile {
     });
   }
 
-  private methodsOf(owner: string, singleton: boolean): RubyMethod[] {
-    return methodsIn(this.info, owner, singleton);
+  private methodsOf(owner: string, singleton: boolean, { methods } = this.info): RubyMethod[] {
+    return methods.filter((m) => m.owner === owner && m.singleton === singleton && !m.scope);
   }
 
   private classFor(name: string, { superclass, abstract, line }: RubyOwner): string {
@@ -772,17 +759,17 @@ export async function scaffoldFiles(
   }
   const homes = homesOf(code);
   const overrides = new Map<string, [RubyMethod, RubyMethod[]][]>();
-  for (const info of Object.values(code)) {
+  const stubs = planned.map((rubyFile) => {
+    return new ScaffoldedFile(rubyFile, code, homes, overrides, levels.models.macros);
+  });
+  for (const info of stubs.length > 0 ? Object.values(code) : []) {
     for (const method of info.methods) {
-      const overridden = overriddenBy(method, info, code, homes);
-      if (overridden.length === 0) continue;
-      overrides.set(method.name, [...(overrides.get(method.name) ?? []), [method, overridden]]);
+      const row: [RubyMethod, RubyMethod[]] = [method, stubs[0].overridden(method, info)];
+      if (row[1].length > 0)
+        overrides.set(method.name, [...(overrides.get(method.name) ?? []), row]);
     }
   }
-  for (const rubyFile of planned) {
-    const file = new ScaffoldedFile(rubyFile, code, homes, overrides, levels.models.macros);
-    files[rubyFileToTs(rubyFile)] = file.render();
-  }
+  for (const [i, rubyFile] of planned.entries()) files[rubyFileToTs(rubyFile)] = stubs[i].render();
   const { databases } = rubyFiles[DATABASE_YML] ?? {};
   const gems = await readGems(rubyRoot);
   for (const [rubyFile, { schema }] of Object.entries(rubyFiles)) {

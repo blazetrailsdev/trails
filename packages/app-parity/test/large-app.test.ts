@@ -366,6 +366,8 @@ end`,
       "rails/app/serializers/b_serializer.rb": "class BSerializer\n  attributes :id, :title\nend",
       "port/app/serializers/b-serializer.ts":
         'export class BSerializer { static { this.attributes("id"); this.attributes("isbn"); } }',
+      "rails/app/helpers/c_helper.rb": "module CHelper; end",
+      "port/app/helpers/c-helper.ts": 'export class CHelper { static { this.attributes("id"); } }',
     };
     const app = await appOf(files, { jobs: { macros }, other: { macros: { attributes: [] } } });
     await main(app, ["--missing"]);
@@ -376,7 +378,7 @@ end`,
       "      + BSerializer attributes isbn",
     ]);
     const plain = (await itemsOf({ ...app, levels: resolveLevels() })).map((i) => i.name);
-    expect(plain).toEqual(["AJob#perform", "BSerializer"]);
+    expect(plain).toEqual(["CHelper", "AJob#perform", "BSerializer"]);
   });
 
   const where = ["r.rb:1", "ported"];
@@ -412,10 +414,19 @@ end`,
     void
   end
   def a = Book.where(a: 1).nme
+  def b = T.unsafe(Book)::Bar.go(T.must(Book)[0], b: T.must(
+    T.let(<<~X, String)
+      a, b
+    X
+  ), c: 1)
+  def c = Book.late
 end`;
     const point = `class Point < T::Struct
-  const :x, Integer, default: 1
-  prop :y, T.nilable(Integer)
+  const(
+    :x,
+    Integer,
+  )
+  prop :y, T.nilable(Integer), factory: -> { T.must(Book).fresh }
   def sum = x.plus(y)
 end
 class Color < T::Enum; enums do Red = new("r") end; end`;
@@ -428,14 +439,18 @@ class Color < T::Enum; enums do Red = new("r") end; end`;
     const { app, levels } = await readinessOf(files);
     const found = [...levels.models!.unresolved, ...levels.models!.undefined];
     expect(found.map((use) => `${use.name} ${use.sites}`).sort()).toEqual([
+      "Book.[] app/models/book.rb:12",
+      "Book.fresh app/models/point.rb:6",
+      "Book.late app/models/book.rb:17",
       "Book.owner app/models/book.rb:7",
       "Book.where.nme app/models/book.rb:11",
+      "Book::Bar.go app/models/book.rb:12",
       "owner.update app/models/book.rb:7",
-      "x.plus app/models/point.rb:4",
+      "x.plus app/models/point.rb:7",
     ]);
     expect(levels.controllers).toMatchObject({ calls: 1, undefined: [] });
     expect((await itemsOf(app)).map((i) => i.name).join(" ")).toBe(
-      "BooksController#show ApplicationRecord Book#rename Book#a Point#sum Color",
+      "BooksController#show ApplicationRecord Book#rename Book#a Book#b Book#c Point#sum Color",
     );
 
     const own = "module T; def self.must(x) = x; end\nclass Shelf; sig; def a = T.must(1); end";
@@ -446,18 +461,18 @@ class Color < T::Enum; enums do Red = new("r") end; end`;
   it("counts calls to the gems trails covers apart from those with no port", async () => {
     const { levels } = await readinessOf({
       "rails/Gemfile.lock":
-        "GEM\n  specs:\n    acme-kit (1.0)\n    widget (1.0)\n\nDEPENDENCIES\n  acme-kit\n  widget\n",
+        "GEM\n  specs:\n    acme-kit (1.0)\n    turbo-rails (2.0)\n    widget (1.0)\n\nDEPENDENCIES\n  acme-kit\n  widget\n",
       "rails/app/models/widget.rb": "module Widget; end",
       "rails/app/models/c.rb":
-        "class C\n  def a = I18n.t(:a)\n  def b = I18n.with_locale(:a)\n  def c = AcmeKit::Client.go\n  def d = Pay.x\n  def e = Widget.x\nend",
+        "class C\n  def a = I18n.t(:a)\n  def b = I18n.with_locale(:a)\n  def c = AcmeKit::Client.go\n  def d = Pay.x; def f = Web::Thing.x; def g = Turbo::X.y\n  def e = Widget.x\nend",
     });
     const { coveredGems, unportedGems } = levels.models!;
     const listed = [coveredGems, unportedGems].map((uses) => uses.map((u) => `${u.name} ${u.at}`));
     expect(listed).toEqual([
-      ["I18n.t i18n", "I18n.with_locale i18n"],
+      ["I18n.t i18n", "I18n.with_locale i18n", "Turbo::X.y turbo-rails"],
       ["AcmeKit::Client.go acme-kit"],
     ]);
-    expect(namesOf(levels.models!)).toEqual(["Pay.x", "Widget.x"]);
+    expect(namesOf(levels.models!)).toEqual(["Pay.x", "Web::Thing.x", "Widget.x"]);
   });
 
   it("reads the files a level's paths claim, an engine's as the app's", async () => {
@@ -493,6 +508,14 @@ class Color < T::Enum; enums do Red = new("r") end; end`;
         .filter((l) => /^ {6}([ ?]|- Active)/.test(l));
     };
     const short = await show();
+    expect(
+      Math.max(
+        ...lines
+          .join("\n")
+          .split("\n")
+          .map((l) => l.length),
+      ),
+    ).toBeLessThan(500);
     expect(short.slice(0, 7)).toEqual([
       "      - ActiveRecord::Base.load (r.rb:2): 60",
       ...[2, 3, 4, 5, 6].map((line) => `          app/models/book.rb:${line}`),

@@ -1,12 +1,6 @@
 import { readCalls, requireManifest, runRuby } from "./app-compare.js";
-import {
-  compareGems,
-  gemItems,
-  parseLockfile,
-  plain,
-  type GemResult,
-  type LockedGem,
-} from "./deps.js";
+import { plain } from "./conventions.js";
+import { compareGems, gemItems, parseLockfile, type GemResult, type LockedGem } from "./deps.js";
 import { cacheFile } from "./extract-cache.js";
 import { isSurfaceDisabled, levelOf, type Level } from "./levels.js";
 import type { App } from "./load-config.js";

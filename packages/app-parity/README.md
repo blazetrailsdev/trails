@@ -88,7 +88,7 @@ take too, prints everything, and `--json` always has everything.
 An app that uses [Sorbet](https://sorbet.org) is read as if its annotations were not there: `sig`, `extend T::Sig`,
 `abstract!`, `type_member` and the like are no calls, `T.must(x)`, `T.let(x, …)`, `T.cast`, `T.unsafe` and `T.bind` are `x`,
 the `const` and `prop` of a `T::Struct` are readers, and a `T::Enum` is a class with constants. An app
-that defines a `T` or a `sig` of its own is read as written.
+that defines a top-level `T` or a `sig` method of its own, in any file, is read as written throughout.
 
 The `schema` level also counts the dumps and migrations that `config/database.yml` names
 elsewhere (see [Items](#items)).
@@ -516,7 +516,11 @@ of calls and where they are. With `--level` or `--missing` it also lists:
 
 - `coveredGems` and `unportedGems`: the receiver is a constant of a gem, such as `I18n.t` or `Stripe::Charge.create`. The
   first are the gems trails covers, the second those with no port. The count says who the calls go to and nothing about whether a
-  port has the method: [`gem <dir>`](#scoring-a-gem-port) says that. A constant the app defines is the app's.
+  port has the method: [`gem <dir>`](#scoring-a-gem-port) says that. A constant the app defines is the app's. A gem
+  of `Gemfile.lock` named `turbo-rails` or `concurrent-ruby` has the constant `Turbo` or `Concurrent`. A constant that shares
+  only its first word with a gem of `Gemfile.lock` counts for that gem when the gem has no port, and stays unresolved otherwise.
+
+The files of the `schema` level are not read for readiness: their calls are the schema itself, which that level compares.
 
 The `app/` of an engine that a level's `paths` claim is read as the app's own: its models are records, its controllers have
 `params`, and its views have the helpers.

@@ -1,4 +1,5 @@
 import type { FileResult } from "./app-compare.js";
+import { plain } from "./conventions.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
 import type { GemScore, RailsManifest } from "./readiness.js";
@@ -205,8 +206,6 @@ export interface GemOwner {
 
 export type GemOwners = (constant: string, isExact?: boolean) => GemOwner | undefined;
 
-export const plain = (name: string): string => name.replace(/[-_:]/g, "").toLowerCase();
-
 export async function readGemOwners({
   rubyRoot,
   levels,
@@ -221,13 +220,11 @@ export async function readGemOwners({
   });
   const known = [...Object.keys(registry.ported), ...Object.keys(registry.notNeeded)];
   const covered = known.map((gem) => ({ gem, isCovered: true }));
-  const named = new Map<string, GemOwner>();
-  const prefixed = new Map<string, GemOwner>();
-  for (const owner of [...covered, ...rows.sort((a, b) => +b.isCovered - +a.isCovered)]) {
-    const [namespace, ...rest] = owner.gem.split("-");
-    if (!named.has(plain(owner.gem))) named.set(plain(owner.gem), owner);
-    if (rest.length > 0 && !prefixed.has(plain(namespace))) prefixed.set(plain(namespace), owner);
-  }
+  const suffixed = rows.map((row) => [plain(row.gem.replace(/-(rails|ruby)$/, "")), row] as const);
+  const owners = [...rows, ...covered].map((owner) => [plain(owner.gem), owner] as const);
+  const named = new Map<string, GemOwner>([...suffixed, ...owners]);
+  const unported = rows.filter(({ gem, isCovered }) => !isCovered && gem.includes("-"));
+  const prefixed = new Map(unported.map((owner) => [plain(owner.gem.split("-")[0]), owner]));
   const frameworks = new Set(
     Object.keys(registry.ported)
       .filter((gem) => registry.ported[gem].framework)
