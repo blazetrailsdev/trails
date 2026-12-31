@@ -1192,6 +1192,8 @@ function inferTypeParameters(
   return { pattern: `(${pattern})`, names };
 }
 
+const CALLED_CLASS = /\? (typeof [^?]+?) extends \{ prototype: infer __P/g;
+
 function scopeLine(
   info: ClassInfo,
   name: string,
@@ -1201,7 +1203,19 @@ function scopeLine(
 ): RenderedLine {
   const result = (relation: string): string => {
     if (returned === undefined) return relation;
-    const isOwn = `[__Other, ${info.name}] extends [${info.name}, __Other] ? true : ${isBaseType("__Other")}`;
+    const isOther = (klasses: readonly string[]): string =>
+      klasses
+        .map(
+          (klass) =>
+            `(${klass} extends { prototype: infer __P } ? [__Other, __P] extends [__P, __Other] ? true : false : false) extends true ? false : `,
+        )
+        .join("");
+    const called = [...new Set([...returned.matchAll(CALLED_CLASS)].map(([, klass]) => klass))];
+    const others = called.filter(
+      (klass) => !/\bdefault$/.test(klass) && klass.split(/[ .]/).at(-1) !== info.name,
+    );
+    const defaults = called.filter((klass) => /\bdefault$/.test(klass));
+    const isOwn = `0 extends 1 & __Other ? true : ${isOther(others)}[__Other, ${info.name}] extends [${info.name}, __Other] ? true : ${isOther(defaults)}${isBaseType("__Other")}`;
     const own = `__Return extends ${AR_RELATION}<any, any, any> ? InstanceType<__Return["model"]> extends infer __Other ? ${isOwn} : never : false`;
     return `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? any : __Return extends null | undefined | void | false | 0 | "" ? ${relation} : (${own}) extends true ? ${relation} : __Return : never`;
   };
