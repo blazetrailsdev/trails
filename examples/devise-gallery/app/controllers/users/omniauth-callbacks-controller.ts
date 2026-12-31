@@ -4,8 +4,6 @@ import { User } from "../../models/user.ts";
 
 /** Has a method for each provider, which OmniAuth calls once the visitor is back. */
 export class OmniauthCallbacksController extends DeviseOmniauthCallbacksController {
-  declare signInAndRedirect: (user: User, options: { event: string }) => Promise<void>;
-
   static {
     this.skipForgeryProtection({ only: ["failure"] });
   }

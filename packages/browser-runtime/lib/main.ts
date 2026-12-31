@@ -738,6 +738,24 @@ function inspect(value: unknown): string {
   }
 }
 
+async function deviseMappings(
+  application: NonNullable<typeof import("@blazetrails/trailties").Trails.application>,
+): Promise<{ name: string; className: string; file?: string }[]> {
+  const { TopLevel } = await import("@blazetrails/activesupport");
+  const { Devise } = TopLevel as {
+    Devise?: { mappings: Record<string, { name: string; className: string }> };
+  };
+  if (!Devise) return [];
+  const cpaths = Object.entries(await application.autoloaders.main.allExpectedCpaths());
+  return Object.values(Devise.mappings).map(({ name, className }) => ({
+    name,
+    className,
+    file: cpaths.find(
+      ([path, cpath]) => path.endsWith(".ts") && cpath === className.replace(/^::/, ""),
+    )?.[0],
+  }));
+}
+
 const consoleScope: Record<string, unknown> = {};
 
 async function evaluate(code: string): Promise<unknown> {
@@ -826,7 +844,13 @@ await serially(async () => {
     if (signIn && (await signInAs(signIn))) await image.signedIn(imageDb);
     guestAccounts = await image.guestSignIns(imageDb);
     status("Running");
-    post({ type: "booted", helperNames: application.routes().namedRoutes.helperNames() });
+    post({
+      type: "booted",
+      types: {
+        helperNames: application.routes().namedRoutes.helperNames(),
+        deviseMappings: await deviseMappings(application),
+      },
+    });
   } catch (e) {
     bootError = e;
     bootFailed(e);

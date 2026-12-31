@@ -106,7 +106,7 @@ describe("InvitationsTest", () => {
     expect(await flash("notice")).toBe(`An invitation email has been sent to ${EMAIL}.`);
     expect(t.response.location).toBe("http://www.example.com/invitations");
     expect(await listed()).toEqual([[EMAIL, "pending"]]);
-    expect(await remaining()).toBe(Teammate.invitationLimit - 1);
+    expect(await remaining()).toBe(Teammate.invitationLimit! - 1);
     await signOut();
 
     await signIn(EMAIL, PASSWORD);
@@ -168,7 +168,7 @@ describe("InvitationsTest", () => {
     const second = await invitationLink();
     expect(second).not.toBe(first);
     expect(await listed()).toEqual([[EMAIL, "pending"]]);
-    expect(await remaining()).toBe(Teammate.invitationLimit - 2);
+    expect(await remaining()).toBe(Teammate.invitationLimit! - 2);
     await signOut();
 
     await t.get(first);
@@ -195,7 +195,7 @@ describe("InvitationsTest", () => {
     expect(await flash("alert")).toBe("Email is invalid");
     expect(await flash("notice")).toBeUndefined();
     expect(await listed()).toEqual([[EMAIL, "pending"]]);
-    expect(await remaining()).toBe(Teammate.invitationLimit - 1);
+    expect(await remaining()).toBe(Teammate.invitationLimit! - 1);
     await signOut();
 
     await t.get(link);
@@ -204,7 +204,7 @@ describe("InvitationsTest", () => {
 
   it("refuses an invitation past the limit, and a resend", async () => {
     await signIn();
-    for (let i = 0; i < Teammate.invitationLimit; i++) await invite(`guest-${i}@example.com`);
+    for (let i = 0; i < Teammate.invitationLimit!; i++) await invite(`guest-${i}@example.com`);
     expect(await remaining()).toBe(0);
     await clearMessages();
 
@@ -214,7 +214,7 @@ describe("InvitationsTest", () => {
     expect(await flash("alert")).toBe("No invitations remaining");
     expect(await Teammate.findBy({ email: EMAIL })).toBeNull();
     expect(await allMessages()).toEqual([]);
-    expect(await listed()).toHaveLength(Teammate.invitationLimit);
+    expect(await listed()).toHaveLength(Teammate.invitationLimit!);
   });
 
   it("refuses an address that is not one, or is already invited", async () => {
@@ -228,7 +228,7 @@ describe("InvitationsTest", () => {
     expect(t.response.status).toBe(422);
     expect(t.response.body).toContain("Email has already been taken");
     expect(await allMessages()).toHaveLength(1);
-    expect(await remaining()).toBe(Teammate.invitationLimit - 1);
+    expect(await remaining()).toBe(Teammate.invitationLimit! - 1);
   });
 
   it("ages an invitation, whose link is then refused until it is resent", async () => {
@@ -296,7 +296,7 @@ describe("InvitationsTest", () => {
     expect(await allMessages()).toEqual([]);
     await signIn();
     expect(await flash("notice")).toBe("Signed in successfully.");
-    expect(await remaining()).toBe(Teammate.invitationLimit);
+    expect(await remaining()).toBe(Teammate.invitationLimit!);
     expect(await listed()).toEqual([[EMAIL, "pending"]]);
   });
 

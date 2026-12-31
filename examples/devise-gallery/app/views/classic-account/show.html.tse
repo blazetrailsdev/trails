@@ -13,7 +13,7 @@
       <code>lockable</code> locks the account after <%= User.maximumAttempts %> wrong passwords.
     </li>
     <li>
-      <code>timeoutable</code> signs you out after <%= User.timeoutIn.inspect() %>
+      <code>timeoutable</code> signs you out after <%= inWords(User.timeoutIn) %>
       without a click.
     </li>
     <li><code>trackable</code> counts sign-ins, and records when and from where.</li>
@@ -79,7 +79,7 @@
     <% } else if (lockedOut != null) { %>
       <%= buttonTo("Let the lock run out", demoExpiredLockPath()) %>
       <p>
-        A lock ends by itself after <%= User.unlockIn.inspect() %>. This ends the
+        A lock ends by itself after <%= inWords(User.unlockIn) %>. This ends the
         one on <%= lockedOut.email %> now, so you can sign in without the emailed link.
       </p>
     <% } else { %>

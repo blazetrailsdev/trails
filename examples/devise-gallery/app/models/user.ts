@@ -1,19 +1,23 @@
-import type { Duration } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
-import type { Range } from "@blazetrails/ruby-compat/range";
 import { ApplicationRecord } from "./application-record.ts";
 
-export class User extends ApplicationRecord {
-  declare static maximumAttempts: number;
-  declare static passwordLength: Range;
-  declare static timeoutIn: Duration;
-  declare static unlockIn: Duration;
-  declare static findForDatabaseAuthentication: (
-    conditions: Record<string, unknown>,
-  ) => Promise<User | null>;
+export interface User
+  extends
+    Devise.Models.DatabaseAuthenticatable,
+    Devise.Models.Recoverable,
+    Devise.Models.Rememberable,
+    Devise.Models.Validatable,
+    Devise.Models.Confirmable,
+    Devise.Models.Lockable,
+    Devise.Models.Timeoutable,
+    Devise.Models.Trackable {}
 
-  declare isAccessLocked: () => boolean;
-  declare skipConfirmationBang: () => void;
+export class User extends ApplicationRecord {
+  declare static findForDatabaseAuthentication: Devise.Models.DatabaseAuthenticatable.ClassMethods["findForDatabaseAuthentication"];
+  declare static maximumAttempts: Devise.Models.Lockable.ClassMethods["maximumAttempts"];
+  declare static passwordLength: Devise.Models.Validatable.ClassMethods["passwordLength"];
+  declare static timeoutIn: Devise.Models.Timeoutable.ClassMethods["timeoutIn"];
+  declare static unlockIn: Devise.Models.Lockable.ClassMethods["unlockIn"];
 
   static {
     this.devise(

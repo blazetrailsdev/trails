@@ -12,13 +12,13 @@
     </li>
     <li>
       <code>passwordExpirable</code> asks for a new password after
-      <%= Admin.expirePasswordAfter.inspect() %>.
+      <%= inWords(Admin.expirePasswordAfter) %>.
     </li>
     <li><code>passwordArchivable</code> remembers earlier passwords, and refuses them.</li>
     <li><code>sessionLimitable</code> keeps one session: a new sign-in ends the one before.</li>
     <li>
       <code>expirable</code> refuses an account that nobody has used for
-      <%= Admin.expireAfter.inspect() %>.
+      <%= inWords(Admin.expireAfter) %>.
     </li>
     <li>
       <code>securityQuestionable</code> asks for the answer to a security question, and a captcha,

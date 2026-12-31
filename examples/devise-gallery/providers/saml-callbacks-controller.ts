@@ -4,8 +4,6 @@ import { User } from "../app/models/user.ts";
 type Auth = { provider: string; uid: string | null; info: { email: string | null } };
 
 export class OmniauthCallbacksController extends DeviseOmniauthCallbacksController {
-  declare signInAndRedirect: (user: User, options: { event: string }) => Promise<void>;
-
   static {
     this.skipForgeryProtection({ only: ["failure", "saml"] });
   }

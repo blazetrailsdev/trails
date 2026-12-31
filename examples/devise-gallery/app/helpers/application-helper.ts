@@ -1,3 +1,4 @@
+import type { Duration } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
 
 const REPOSITORY = "https://github.com/blazetrailsdev/trails/blob/main";
@@ -17,6 +18,11 @@ interface DeviseHelpers {
 }
 
 export const ApplicationHelper = {
+  /** A Devise setting that this app gives as a length of time: "30 minutes". */
+  inWords(setting: Duration | number | boolean | null): string {
+    return (setting as Duration).inspect();
+  },
+
   /** Links a file of this app, given from its root, to its source. */
   linkToSource(this: { linkTo(name: string, url: string): unknown }, path: string): unknown {
     return this.linkTo(path, `${SOURCE}/${path}`);

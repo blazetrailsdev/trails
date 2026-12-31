@@ -1,19 +1,26 @@
-import type { Duration } from "@blazetrails/activesupport";
-import type { Range } from "@blazetrails/ruby-compat/range";
+import type { Devise } from "@blazetrails/devise";
+import type {} from "@blazetrails/devise-security";
 import { ApplicationRecord } from "./application-record.ts";
 
-export class Admin extends ApplicationRecord {
-  declare static expireAfter: Duration;
-  declare static expirePasswordAfter: Duration;
-  declare static maximumAttempts: number;
-  declare static passwordArchivingCount: number;
-  declare static passwordComplexity: Record<string, number>;
-  declare static passwordLength: Range;
+export interface Admin
+  extends
+    Devise.Models.DatabaseAuthenticatable,
+    Devise.Models.Recoverable,
+    Devise.Models.Lockable,
+    Devise.Models.SecureValidatable,
+    Devise.Models.PasswordExpirable,
+    Devise.Models.PasswordArchivable,
+    Devise.Models.SessionLimitable,
+    Devise.Models.Expirable,
+    Devise.Models.ParanoidVerification {}
 
-  declare expirePasswordBang: () => Promise<unknown>;
-  declare generateParanoidCode: () => Promise<unknown>;
-  declare isNeedParanoidVerification: () => boolean;
-  declare updateUniqueSessionIdBang: (uniqueSessionId: string) => Promise<unknown>;
+export class Admin extends ApplicationRecord {
+  declare static expireAfter: Devise.Models.Expirable.ClassMethods["expireAfter"];
+  declare static expirePasswordAfter: Devise.Models.PasswordExpirable.ClassMethods["expirePasswordAfter"];
+  declare static maximumAttempts: Devise.Models.Lockable.ClassMethods["maximumAttempts"];
+  declare static passwordArchivingCount: Devise.Models.PasswordArchivable.ClassMethods["passwordArchivingCount"];
+  declare static passwordComplexity: Devise.Models.SecureValidatable.ClassMethods["passwordComplexity"];
+  declare static passwordLength: Devise.Models.SecureValidatable.ClassMethods["passwordLength"];
 
   static {
     this.devise(

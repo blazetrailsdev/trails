@@ -41,6 +41,8 @@ declare module "@blazetrails/actionpack" {
       isFlashingFormat(): boolean;
       signIn(resourceOrScope: unknown, ...args: unknown[]): Promise<unknown>;
       signOut(resourceOrScope?: unknown): Promise<boolean>;
+      signInAndRedirect(resourceOrScope: unknown, ...args: unknown[]): Promise<unknown>;
+      signOutAndRedirect(resourceOrScope: unknown): Promise<unknown>;
       isSignedIn(scope?: string | null): Promise<boolean>;
       signedInRootPath(resourceOrScope: unknown): string;
       expireDataAfterSignInBang(): Promise<void>;

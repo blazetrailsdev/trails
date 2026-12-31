@@ -94,16 +94,51 @@ const IMPORT_META = "/lib/import-meta.d.ts";
 const IMPORT_META_TEXT =
   "interface ImportMeta { readonly dirname: string; readonly filename: string }";
 
+const TEMPORAL = "/lib/lib.esnext.temporal.d.ts";
+
 const ROUTES = "/lib/routes.d.ts";
-let routesText = routesAugmentation([]);
+
+/** What only the booted app knows about its types. */
+export type BootedTypes = {
+  helperNames: readonly string[];
+  /** Each `deviseFor` mapping, with the app file its model is in, if the app has one. */
+  deviseMappings: readonly { name: string; className: string; file?: string }[];
+};
+
+const NOTHING_BOOTED: BootedTypes = { helperNames: [], deviseMappings: [] };
+let routesText = routesAugmentation(NOTHING_BOOTED);
+
+const camelize = (name: string): string =>
+  name.replace(/(?:^|[-_])(.)/gu, (_, c: string) => c.toUpperCase());
 
 /**
  * trails-tsc's `emitRoutesAugmentation`: the booted app's
- * `routes.named_routes.helper_names`, typed on every controller.
+ * `routes.named_routes.helper_names`, and the helpers Devise defines for each
+ * mapping, typed on every controller and, as `ViewHelpers`, in every view.
  */
-function routesAugmentation(helperNames: readonly string[]): string {
-  const members = helperNames.map((name) => `${name}(...args: unknown[]): string;`).join(" ");
-  return `export {};
+function routesAugmentation({ helperNames, deviseMappings }: BootedTypes): string {
+  const inViews = [
+    ...helperNames.map((name) => `${name}(...args: unknown[]): string;`),
+    ...deviseMappings.flatMap(({ name: scope, className, file }) => {
+      const name = camelize(scope);
+      const model = file
+        ? `import(${JSON.stringify(file)}).${className.split("::").at(-1)} | null`
+        : "unknown";
+      return [
+        `is${name}SignedIn(): Promise<boolean>;`,
+        `current${name}(): Promise<${model}>;`,
+        `${name[0].toLowerCase()}${name.slice(1)}Session(): Promise<Record<string, unknown> | null>;`,
+      ];
+    }),
+  ].join(" ");
+  const members = [
+    inViews,
+    ...deviseMappings.map(
+      ({ name }) =>
+        `authenticate${camelize(name)}Bang(opts?: Record<string, unknown>): Promise<unknown>;`,
+    ),
+  ].join(" ");
+  return `export interface ViewHelpers { ${inViews} }
 declare module "@blazetrails/actionpack" {
   namespace ActionController {
     interface Base { ${members} }
@@ -126,7 +161,13 @@ function languageService(): ts.LanguageService {
   service ??= ts.createLanguageService(
     {
       getCompilationSettings: () => config.options,
-      getScriptFileNames: () => [...config.fileNames, ...views.keys(), IMPORT_META, ROUTES],
+      getScriptFileNames: () => [
+        ...config.fileNames,
+        ...views.keys(),
+        IMPORT_META,
+        TEMPORAL,
+        ROUTES,
+      ],
       getScriptVersion: (path) => String(versions.get(path) ?? 0),
       getScriptSnapshot: (path) => {
         const text = read(path);
@@ -156,23 +197,38 @@ const VIEWS = "/app/views/";
 function viewScope(files: Record<string, string>, path: string): TseScope {
   const constant = (file: string, suffix: string) =>
     `(typeof import(${JSON.stringify(file)}))[${JSON.stringify(
-      file
-        .split("/")
-        .at(-1)!
-        .slice(0, -".ts".length)
-        .replace(/(?:^|-)(.)/gu, (_, c: string) => c.toUpperCase()) + suffix,
+      camelize(file.split("/").at(-1)!.slice(0, -".ts".length)) + suffix,
     )}]`;
-  const view = ['import("@blazetrails/actionview").Base'];
+  const view = [
+    'import("@blazetrails/actionview").Base',
+    `import(${JSON.stringify(ROUTES.replace(".d.ts", ".js"))}).ViewHelpers`,
+    'Record<"alert" | "notice", unknown>',
+  ];
   for (const file of Object.keys(files)) {
     if (/^\/app\/helpers\/.+-helper\.ts$/u.test(file)) view.push(constant(file, ""));
   }
   const dir = path.slice(VIEWS.length).split("/").slice(0, -1).join("/");
-  const controller = [...(dir.startsWith("layouts") ? [] : [dir]), "application"]
-    .map((name) => `/app/controllers/${name}-controller.ts`)
-    .find((file) => file in files);
+  const isLayout = dir.startsWith("layouts");
+  const own = `/app/controllers/${dir}-controller.ts`;
+  const controller = [
+    ...(isLayout ? [] : [own]),
+    "/app/controllers/application-controller.ts",
+  ].find((file) => file in files);
   if (controller) {
+    const instance = `InstanceType<${constant(controller, "")}>`;
     view.push(
-      `Omit<InstanceType<${constant(controller, "")}>, keyof import("@blazetrails/actionpack").ActionController.Base>`,
+      `Omit<${instance}, keyof import("@blazetrails/actionpack").ActionController.Base>`,
+      `Pick<${instance}, Extract<import("@blazetrails/actionview").ControllerDelegate | "request", keyof ${instance}>>`,
+    );
+  }
+  if (!isLayout && controller !== own) {
+    const keys = [`${dir}/${path.split("/").at(-1)!.split(".")[0]}`, dir];
+    view.push(
+      keys.reduceRight(
+        (rest, key) =>
+          `(import("@blazetrails/actionview").ViewAssigns extends { ${JSON.stringify(key)}: infer A } ? A : ${rest})`,
+        "unknown",
+      ),
     );
   }
   return { view: view.join(" & "), resolved: false };
@@ -180,8 +236,9 @@ function viewScope(files: Record<string, string>, path: string): TseScope {
 
 const SCHEMA = "/db/schema.ts";
 const MODELS = "/app/models/";
+const MAILERS = "/app/mailers/";
 
-/** Each model, as `trails-tsc` checks it: its attribute, association and scope declarations written in from `db/schema.ts`. */
+/** Each model and mailer, as `trails-tsc` checks it: a model's attribute, association and scope declarations written in from `db/schema.ts`, and a mailer's actions as class methods. */
 const models = new Map<
   string,
   { source: string; context: string; text: string; deltas: readonly LineDelta[]; error?: string }
@@ -192,15 +249,16 @@ const modules: Parameters<typeof modelTypes.collectImportedBaseDescendants>[2] =
 function virtualizeModels(files: Record<string, string>, out: Record<string, string>): void {
   const sources = new Map<string, string>();
   for (const [path, text] of Object.entries(files)) {
-    if (path.startsWith(MODELS) && path.endsWith(".ts")) sources.set(path, text);
+    if ([MODELS, MAILERS].some((dir) => path.startsWith(dir)) && path.endsWith(".ts"))
+      sources.set(path, text);
   }
-  const { superKeys, modelRegistry: registry } = modelTypes.collectImportedBaseDescendants(
-    ts,
-    sources,
-    modules,
-  );
+  const {
+    superKeys,
+    modelRegistry: registry,
+    mailerKeys,
+  } = modelTypes.collectImportedBaseDescendants(ts, sources, modules);
   const schema = files[SCHEMA] ?? "";
-  const context = `${schema}\0${[...superKeys.keys()].join("\0")}\0${[...registry].join("\0")}`;
+  const context = [schema, ...superKeys.keys(), ...registry, ...mailerKeys].join("\0");
   let columns: ReturnType<typeof modelTypes.parseSchemaTs> | undefined;
   for (const [path, text] of sources) {
     let model = models.get(path);
@@ -209,8 +267,11 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
         columns ??= schema ? modelTypes.parseSchemaTs(schema, SCHEMA) : {};
         const isModelClass = (cls: { name?: { text: string } }): boolean =>
           cls.name !== undefined && superKeys.has(`${path}#${cls.name.text}`);
+        const isMailerClass = (cls: { name?: { text: string } }): boolean =>
+          cls.name !== undefined && mailerKeys.has(`${path}#${cls.name.text}`);
         const { text: code, deltas } = modelTypes.virtualize(text, path, {
           isModelClass,
+          isMailerClass,
           prependImports: modelTypes.resolveAutoImports(
             text,
             path,
@@ -267,9 +328,9 @@ function virtualize(files: Record<string, string>): Record<string, string> {
 export async function typeProblems(
   declarationFiles: Record<string, string>,
   files: Record<string, string>,
-  helperNames: readonly string[] = [],
+  booted: BootedTypes = NOTHING_BOOTED,
 ): Promise<TypeProblem[]> {
-  const routes = routesAugmentation(helperNames);
+  const routes = routesAugmentation(booted);
   if (routes !== routesText) {
     routesText = routes;
     versions.set(ROUTES, (versions.get(ROUTES) ?? 0) + 1);
