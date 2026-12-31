@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/tpm-key-attestation",
-  "version": "0.1.0-alpha0.21",
+  "version": "0.1.0-alpha0.22",
   "description": "TPM key attestation, mirroring Ruby's tpm-key_attestation gem",
   "license": "MIT AND Apache-2.0",
   "repository": {
