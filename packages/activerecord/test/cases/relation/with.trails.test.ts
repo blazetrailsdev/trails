@@ -109,7 +109,11 @@ describeIfSupports(
       const cte = (id: number) => withCte(Post.where({ id }));
 
       expect(cte(1).or(cte(1)).toSql()).toContain("WITH");
-      for (const other of [cte(2), withCte(author.posts.where({ id: 2 })), withCte(author.posts)]) {
+      for (const other of [
+        cte(2),
+        withCte(author.posts.where({ id: 2 })),
+        withCte(Object(author.posts)),
+      ]) {
         expect(() => cte(1).or(other)).toThrow(
           "Relation passed to #or must be structurally compatible. Incompatible values: [:with]",
         );
