@@ -205,7 +205,40 @@ describe("OpenSSL::X509::Name", () => {
   });
 });
 
+describe("OpenSSL::X509::Extension", () => {
+  it.each([
+    ["an unterminated OID", [0x30, 5, 6, 3, 0x81, 0x82, 0x83], "0......"],
+    ["a padded OID", [0x30, 5, 6, 3, 0x2a, 0x80, 4], "0...*.."],
+    ["an empty OID", [0x30, 2, 6, 0], "0..."],
+    ["an element that is not an OID", [0x30, 3, 4, 1, 0x61], "0...a"],
+    ["no SEQUENCE", [4, 1, 0x61], "..a"],
+  ])("value prints the bytes of an extendedKeyUsage with %s", (_, bytes, printed) => {
+    const extension = new OpenSSL.X509.Extension("extendedKeyUsage", Uint8Array.from(bytes));
+    expect(extension.value).toBe(printed);
+  });
+});
+
 describe("OpenSSL::X509::Certificate", () => {
+  it("refuses an extension with a padded OID", () => {
+    const key = OpenSSL.PKey.EC.generate("prime256v1");
+    const cert = new OpenSSL.X509.Certificate();
+    cert.version = 2;
+    cert.serial = 1;
+    cert.subject = cert.issuer = OpenSSL.X509.Name.parse("/CN=x");
+    cert.notBefore = cert.notAfter = new Date(0);
+    cert.publicKey = key;
+    cert.addExtension(new OpenSSL.X509.Extension("1.2.3.4", Uint8Array.of(4, 0)));
+    cert.sign(key, "SHA256");
+    const der = cert.toDer();
+    expect(new OpenSSL.X509.Certificate(der).extensions[0].oid).toBe("1.2.3.4");
+    const at = der.findIndex(
+      (_, i) => der[i] === 6 && der[i + 1] === 3 && der[i + 2] === 0x2a && der[i + 3] === 3,
+    );
+    const padded = Uint8Array.from(der);
+    padded[at + 3] = 0x80;
+    expect(() => new OpenSSL.X509.Certificate(padded)).toThrow(OpenSSL.X509.CertificateError);
+  });
+
   it("public_key raises when there is no key it can read", () => {
     expect(() => new OpenSSL.X509.Certificate().publicKey).toThrow(
       new OpenSSL.X509.CertificateError("decode error"),

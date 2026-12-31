@@ -110,12 +110,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1272667,
-      "reason": "OpenSSL's certificate readers, Ed25519 keys and native signature verification for the webauthn port (RFC 0480) add 14,099; drift already on main at 0a8e7500e3 is left out of the value"
+      "value": 1272828,
+      "reason": "OpenSSL's certificate readers, Ed25519 keys and native signature verification for the webauthn port (RFC 0480) add 14,260; drift already on main at 0a8e7500e3 is left out of the value"
     },
     "unpacked": {
-      "value": 6262156,
-      "reason": "OpenSSL's certificate readers, Ed25519 keys and native signature verification for the webauthn port (RFC 0480) add 78,256; drift already on main at 0a8e7500e3 is left out of the value"
+      "value": 6262939,
+      "reason": "OpenSSL's certificate readers, Ed25519 keys and native signature verification for the webauthn port (RFC 0480) add 79,039; drift already on main at 0a8e7500e3 is left out of the value"
     },
     "entries": {
       "value": 705,
@@ -128,8 +128,8 @@
       "reason": "The msgpack fuzz fixes add 10,824, 9,336 of it within this value: Rational() and Complex() conversion, <=> coercion and Regexp.new's errors (trails#12064); the other 19,934 was on main already. Measured as the chunks that load with the entry under --splitting"
     },
     "gzip": {
-      "value": 816761,
-      "reason": "OpenSSL's certificate readers, Ed25519 keys and native signature verification for the webauthn port (RFC 0480) add 4,796; drift already on main at 0a8e7500e3 is left out of the value. Measured as the chunks that load with the entry under --splitting"
+      "value": 816788,
+      "reason": "OpenSSL's certificate readers, Ed25519 keys and native signature verification for the webauthn port (RFC 0480) add 4,823; drift already on main at 0a8e7500e3 is left out of the value. Measured as the chunks that load with the entry under --splitting"
     }
   }
 }

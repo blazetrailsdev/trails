@@ -1003,6 +1003,14 @@ function _derSeq(contents: Uint8Array): { tag: number; value: Uint8Array; raw: U
 }
 
 function _derToOid(value: Uint8Array): string {
+  const arcStart = (at: number) => at === 0 || value[at - 1] < 0x80;
+  if (
+    !arcStart(value.length) ||
+    value.length === 0 ||
+    value.some((b, at) => b === 0x80 && arcStart(at))
+  ) {
+    throw new ArgumentError("invalid object encoding");
+  }
   return _shortName(_decodeDottedOid(value));
 }
 
@@ -2352,10 +2360,6 @@ function _derToRdns(der: Uint8Array): [string, Uint8Array, number][][] {
       if (oid?.tag !== 0x06 || entry === undefined || entry.tag === 0x10 || rest.length > 0) {
         throw new NameError("d2i_X509_NAME");
       }
-      const arcStart = (at: number) => at === 0 || oid.value[at - 1] < 0x80;
-      if (!arcStart(oid.value.length) || oid.value.some((b, at) => b === 0x80 && arcStart(at))) {
-        throw new NameError("d2i_X509_NAME");
-      }
       if (entry.tag === 0x30) return [_derToOid(oid.value), entry.raw, 0x10];
       return [_derToOid(oid.value), entry.value, entry.tag];
     });
@@ -2693,14 +2697,14 @@ export class Extension {
    * @noRailsEquivalent PERMANENT
    */
   get value(): string {
-    if (!Object.hasOwn(OIDS, this.oid)) {
-      return Array.from(this._value, (byte) =>
+    const print = () =>
+      Array.from(this._value, (byte) =>
         byte > 0x7e || (byte < 0x20 && byte !== 0x0a && byte !== 0x0d)
           ? "."
           : String.fromCharCode(byte),
       ).join("");
-    }
-    const { value } = _derRead(this._value, 0);
+    if (!Object.hasOwn(OIDS, this.oid)) return print();
+    const { tag, value } = _derRead(this._value, 0);
     switch (this.oid) {
       case "basicConstraints": {
         const fields = _derSeq(value);
@@ -2715,10 +2719,17 @@ export class Extension {
           (_, at) => ((value[1 + (at >> 3)] ?? 0) & (0x80 >> (at & 7))) !== 0,
         ).join(", ");
       case "extendedKeyUsage":
-        return _derSeq(value)
-          .map((usage) => _derToOid(usage.value))
-          .map((name) => EXTENDED_KEY_USAGE_LONG_NAMES[name] ?? name)
-          .join(", ");
+        try {
+          const usages = _derSeq(value);
+          if (tag !== 0x30 || usages.some((usage) => usage.tag !== 0x06)) return print();
+          return usages
+            .map((usage) => _derToOid(usage.value))
+            .map((name) => EXTENDED_KEY_USAGE_LONG_NAMES[name] ?? name)
+            .join(", ");
+        } catch (e) {
+          if (!(e instanceof ArgumentError)) throw e;
+          return print();
+        }
       case "subjectKeyIdentifier":
         return Array.from(value, (byte) => byte.toString(16).padStart(2, "0").toUpperCase()).join(
           ":",
