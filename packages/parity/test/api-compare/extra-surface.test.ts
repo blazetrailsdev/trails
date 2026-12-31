@@ -3966,21 +3966,24 @@ describe("@noRailsEquivalent — extractor to report", () => {
       expect(score(seat(tagged), ["Ladders"]).extras).toEqual(["Base", "constructor"]);
     });
 
-    it("leaves a folded ClassMethods module out of the modules that explain the tag", () => {
-      const folded = {
-        "SteppedTask::ClassMethods": rubyClass({
-          name: "ClassMethods",
-          file: "stepped_task.rb",
-          instance: [method("announce_all")],
-          includes: ["Steps"],
-        }),
-      };
-      expect(score(seat(tagged), ["Steps"], {}, {}, folded).extras).toEqual([]);
-      expect(score(seat(tagged), ["Ladders"], {}, {}, folded).extras).toEqual([
-        "Base",
-        "constructor",
-      ]);
-    });
+    it.each(["stepped_task.rb", "elsewhere.rb"])(
+      "leaves a folded ClassMethods module homed in %s out of the modules that explain the tag",
+      (file) => {
+        const folded = {
+          "SteppedTask::ClassMethods": rubyClass({
+            name: "ClassMethods",
+            file,
+            instance: [{ ...method("announce_all"), file: "stepped_task.rb" }],
+            includes: ["Steps"],
+          }),
+        };
+        expect(score(seat(tagged), ["Steps"], {}, {}, folded).extras).toEqual([]);
+        expect(score(seat(tagged), ["Ladders"], {}, {}, folded).extras).toEqual([
+          "Base",
+          "constructor",
+        ]);
+      },
+    );
 
     describe("beside a Ruby class of the file", () => {
       const runner = (includes: string[], file = "stepped_task.rb") => ({

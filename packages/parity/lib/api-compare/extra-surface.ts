@@ -113,6 +113,7 @@ import {
   TS_PARENT_ALIASES,
   buildEntitiesByName,
   resolveEntityByDeclaringFile,
+  collectRubyEntities,
   resolveModuleName,
   resolveTsOwner,
   rubyClassClaims,
@@ -2741,6 +2742,7 @@ function buildPackageReport(
   const tsEntitiesByFile = new Map<string, ClassInfo[]>();
   for (const e of tsEntities) if (e.file) pushTo(tsEntitiesByFile, e.file, e);
   const includeGraph = buildIncludeGraph(tsEntities);
+  const compared = new Set(collectRubyEntities(rubyPkg).map((e) => e.fqn));
   const tsFileFunctions = tsPkg.fileFunctions ?? {};
   const tsFileConstants = tsPkg.fileConstants ?? {};
   const tsInternalConstants = tsPkg.fileInternalConstants ?? {};
@@ -3026,7 +3028,7 @@ function buildPackageReport(
             rubyPkg.fileHashKeys?.[rubyFile] ?? [],
             scopedAllowed,
           );
-    const mirrored = (rubyFiles.get(rubyFile ?? "") ?? []).filter((e) => e.nameOnly !== true);
+    const mirrored = (rubyFiles.get(rubyFile ?? "") ?? []).filter((e) => compared.has(e.fqn));
     const includers = moduleIncluderClasses(
       expectedTs,
       tsEntitiesByFile.get(expectedTs) ?? [],
