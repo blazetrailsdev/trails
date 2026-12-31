@@ -57,6 +57,22 @@ describe("the Node HTTP adapter", () => {
     server.close();
   });
 
+  it("connects where the connection was accepted while the event loop was blocked past the timeout", async () => {
+    const http = await getHttpAsync();
+    const server = createServer((socket) => void socket.on("error", () => {}));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    for (let i = 0; i < 20; i++) {
+      const connecting = http.connectSocket!({ host: "127.0.0.1", port, timeout: 0.05 });
+      setImmediate(() => {
+        const until = performance.now() + 100;
+        while (performance.now() < until);
+      });
+      (await connecting).destroy();
+    }
+    server.close();
+  });
+
   it("creates a server with no request listener", async () => {
     const http = await getHttpAsync();
     const server = http.createServer();

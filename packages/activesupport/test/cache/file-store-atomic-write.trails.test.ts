@@ -3,6 +3,13 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
+import {
+  fsAdapterConfig,
+  getFs,
+  getPath,
+  registerFsAdapter,
+  type FsStatResult,
+} from "@blazetrails/ruby-compat/fs-adapter";
 import { FileStore } from "../../lib/cache/file-store.js";
 import { MemoryStore } from "../../lib/cache/memory-store.js";
 
@@ -38,6 +45,30 @@ describe("FileStore atomic write and inspect", () => {
       expect(await store.increment("counter")).toBe(2);
       expect(await store.decrement("counter")).toBe(1);
     });
+  });
+
+  it("increments where the filesystem reports no inode", async () => {
+    const fs = getFs();
+    const anonymous = (stat: FsStatResult) => Object.assign(stat, { ino: undefined });
+    registerFsAdapter(
+      "no-inode",
+      {
+        ...fs,
+        fstatSync: (fd) => anonymous(fs.fstatSync!(fd)),
+        stat: async (path) => anonymous(await fs.stat!(path)),
+      },
+      getPath(),
+    );
+    const adapter = fsAdapterConfig.adapter;
+    fsAdapterConfig.adapter = "no-inode";
+    try {
+      await withStore(async (store) => {
+        expect(await store.increment("counter")).toBe(1);
+        expect(await store.increment("counter")).toBe(2);
+      });
+    } finally {
+      fsAdapterConfig.adapter = adapter;
+    }
   });
 
   it("serialises concurrent in-process increments through lock_file", async () => {

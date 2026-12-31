@@ -249,9 +249,8 @@ export class File extends IO {
   }
 
   /**
-   * `vendor/ruby/v3.3.11/file.c:7839` — `File::LOCK_SH`. No backend has a
-   * shared lock, so `flock` takes the exclusive one: readers queue for it, and
-   * its lock file needs a writable directory.
+   * `vendor/ruby/v3.3.11/file.c:7839` — `File::LOCK_SH`, the shared-lock
+   * operation `File#flock` takes (`file.c:5192`).
    *
    * @noRailsEquivalent PERMANENT — Ruby core `File::LOCK_SH`.
    */
@@ -1274,19 +1273,17 @@ export class File extends IO {
 
   /**
    * `vendor/ruby/v3.3.11/file.c:5301` `rb_file_flock`, which answers `0` once the lock
-   * is held. A backend with no advisory locking — node's `fs` exposes no
-   * `flock(2)` — has no `flockSync`, and there the stream is left unlocked,
-   * which is what an unlockable file already behaves like.
+   * is held. A backend with no advisory locking has no `flockSync`, and there
+   * the stream is left unlocked, which is what an unlockable file already behaves
+   * like.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `File#flock`
    * (`vendor/ruby/v3.3.11/file.c:5301`).
    */
   flock(operation: number): number | false {
-    const locked = getFs().flockSync?.(
-      this.fd,
-      operation === File.LOCK_UN ? "un" : operation & File.LOCK_NB ? "exnb" : "ex",
-    );
-    if (locked === false) return false;
+    const op = operation & File.LOCK_UN ? "un" : operation & File.LOCK_SH ? "sh" : "ex";
+    const nb = op !== "un" && operation & File.LOCK_NB;
+    if (getFs().flockSync?.(this.fd, nb ? `${op}nb` : op) === false) return false;
     return 0;
   }
 
@@ -1299,13 +1296,14 @@ export class File extends IO {
    */
   async flockAsync(operation: number): Promise<number | false> {
     const fs = getFs();
-    const op = operation === File.LOCK_UN ? "un" : operation & File.LOCK_NB ? "exnb" : "ex";
+    const op = operation & File.LOCK_UN ? "un" : operation & File.LOCK_SH ? "sh" : "ex";
+    const nb = op !== "un" && operation & File.LOCK_NB;
     if (fs.flock) {
-      if ((await fs.flock(this.fd, op)) === false) return false;
+      if ((await fs.flock(this.fd, nb ? `${op}nb` : op)) === false) return false;
       return 0;
     }
-    if (op !== "ex") return fs.flockSync?.(this.fd, op) === false ? false : 0;
-    while (fs.flockSync?.(this.fd, "exnb") === false) {
+    if (op === "un" || nb) return this.flock(operation);
+    while (fs.flockSync?.(this.fd, `${op}nb`) === false) {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     return 0;

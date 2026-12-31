@@ -186,11 +186,15 @@ export class FileStore extends Store implements CacheStore {
     }
   }
 
+  /** @inventedArm if — CONVERGEABLE file-store-lock-file-rechecks-a-replaced-entry */
   protected async lockFile<T>(fileName: string, block: () => Promise<T>): Promise<T> {
     if (await File.isExistAsync(fileName)) {
       return await File.openAsync(fileName, "r+", async (f) => {
         try {
           await f.flockAsync(File.LOCK_EX);
+          if (f.stat().ino != null && !(await File.isIdenticalAsync(f, fileName))) {
+            return await this.lockFile(fileName, block);
+          }
           return await block();
         } finally {
           await f.flockAsync(File.LOCK_UN);

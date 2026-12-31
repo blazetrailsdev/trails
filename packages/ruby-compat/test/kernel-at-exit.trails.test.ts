@@ -31,12 +31,35 @@ async function killed(signal: NodeJS.Signals, body: string): Promise<[string, un
 }
 
 describe("Kernel#at_exit", () => {
-  it.each(["SIGHUP", "SIGINT", "SIGTERM"] as const)(
+  it.each(["SIGHUP", "SIGINT", "SIGQUIT", "SIGTERM", "SIGALRM", "SIGUSR2"] as const)(
     "runs before the process dies of an untrapped %s",
     async (signal) => {
       expect(await killed(signal, `atExit(() => console.log("end"));`)).toEqual(["end\n", signal]);
     },
   );
+
+  it.each([
+    ["before", (hook: string, trap: string) => `${trap} ${hook}`],
+    ["after", (hook: string, trap: string) => `${hook} ${trap}`],
+  ])("does not run when SYSTEM_DEFAULT is trapped %s it is registered", async (_, body) => {
+    const script = body(
+      `ObjectSpace.defineFinalizer(obj, () => console.log("finalizer"));
+       atExit(() => console.log("end"));`,
+      `trap("TERM", "SYSTEM_DEFAULT");`,
+    );
+
+    expect(await killed("SIGTERM", script)).toEqual(["", "SIGTERM"]);
+  });
+
+  it("runs when DEFAULT is trapped after SYSTEM_DEFAULT", async () => {
+    const body = `
+      atExit(() => console.log("end"));
+      trap("TERM", "SYSTEM_DEFAULT");
+      trap("TERM", "DEFAULT");
+    `;
+
+    expect((await killed("SIGTERM", body))[0]).toBe("end\n");
+  });
 
   it("runs once when a trap exits", async () => {
     const body = `atExit(() => console.log("end")); trap("TERM", () => exit());`;

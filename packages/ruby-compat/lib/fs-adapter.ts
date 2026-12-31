@@ -60,6 +60,8 @@ export interface FsConstants {
   O_TRUNC: number;
 }
 
+type FlockOperation = "ex" | "exnb" | "sh" | "shnb" | "un";
+
 export interface FsAdapter {
   constants: FsConstants;
   readFileSync(path: string, encoding: "utf-8" | "utf8" | "latin1"): string;
@@ -78,8 +80,8 @@ export interface FsAdapter {
   rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void;
   rmdirSync(path: string): void;
   renameSync(src: string, dest: string): void;
-  flockSync?(fd: number, operation: "ex" | "exnb" | "un"): boolean | void;
-  flock?(fd: number, operation: "ex" | "exnb" | "un"): Promise<boolean | void>;
+  flockSync?(fd: number, operation: FlockOperation): boolean | void;
+  flock?(fd: number, operation: FlockOperation): Promise<boolean | void>;
   statSync(path: string): FsStatResult;
   fstatSync?(fd: number): FsStatResult;
   lstatSync(path: string): FsStatResult;
@@ -210,6 +212,7 @@ interface FlockableFs {
 }
 
 const LOCK_RETRY_MS = 5;
+const PROGRAM_RETRY_MS = 100;
 let sleepBuffer: Int32Array | null = null;
 
 const flockPaths = new Map<number, string>();
@@ -220,11 +223,171 @@ interface FlockableAsyncFs {
   unlink(path: string): Promise<void>;
 }
 
+interface FlockChildProcess {
+  spawnSync(command: string, args: string[], options: unknown): FlockExit;
+  spawn(
+    command: string,
+    args: string[],
+    options: unknown,
+  ): {
+    stderr: { on(event: "data", listener: (chunk: unknown) => void): void } | null;
+    on(event: "error", listener: (error: Error) => void): void;
+    on(event: "close", listener: (status: number | null, signal: string | null) => void): void;
+  };
+}
+
+interface FlockExit {
+  status: number | null;
+  signal: string | null;
+  stderr: unknown;
+  error?: Error;
+}
+
+interface FlockProgram {
+  command: string;
+  args(operation: FlockOperation): string[];
+  isHeld(status: number | null, stderr: string): boolean;
+  isUsage?(status: number | null): boolean;
+}
+
+const PERL_FLOCK =
+  'open($f, "<&=", 3) && flock($f, shift) && exit 0; exit 75 if $!{EWOULDBLOCK}; warn "$!\\n"; exit 2;';
+
+/**
+ * The programs that take `flock(2)` (`vendor/ruby/v3.3.11/file.c:5212`) on the
+ * descriptor they are given as fd 3. The lock belongs to the open file, so it
+ * outlives the program, and the kernel frees it when this process closes the file or
+ * dies. BSD `lockf` has no shared lock, spins while it waits, and unlocks only after
+ * a command it ran, so it is asked again until it has the lock.
+ */
+const FLOCK_PROGRAMS: FlockProgram[] = [
+  {
+    command: "flock",
+    args: (operation) =>
+      ({ ex: ["-x"], exnb: ["-n", "-x"], sh: ["-s"], shnb: ["-n", "-s"], un: ["-u"] })[
+        operation
+      ].concat("3"),
+    isHeld: (status, stderr) => status === 1 && !/^flock:/m.test(stderr),
+  },
+  {
+    command: "perl",
+    args: (operation) => [
+      "-e",
+      PERL_FLOCK,
+      String({ sh: 1, ex: 2, shnb: 5, exnb: 6, un: 8 }[operation]),
+    ],
+    isHeld: (status) => status === 75,
+  },
+  {
+    command: "/usr/bin/lockf",
+    args: (operation) =>
+      operation === "un" ? ["-s", "-t", "0", "/dev/fd/3", "/usr/bin/true"] : ["-s", "-t", "0", "3"],
+    isHeld: (status) => status === 75,
+    isUsage: (status) => status === 64,
+  },
+];
+
+const NO_PROGRAM = new Set([
+  "ENOENT",
+  "EACCES",
+  "EPERM",
+  "ERR_ACCESS_DENIED",
+  "ERR_METHOD_NOT_IMPLEMENTED",
+]);
+
+let flockProgram: FlockProgram | null | undefined;
+
+function flockAnswer(
+  program: FlockProgram,
+  operation: FlockOperation,
+  { status, signal, stderr, error }: FlockExit,
+): boolean | null {
+  if (
+    flockProgram !== program &&
+    (NO_PROGRAM.has((error as { code?: string } | undefined)?.code ?? "") ||
+      program.isUsage?.(status))
+  ) {
+    return null;
+  }
+  if (error) throw error;
+  flockProgram = program;
+  if (status === 0) return true;
+  const message = String(stderr).trim();
+  if (program.isHeld(status, message)) return operation === "un";
+  throw new Error(`${program.command}: ${message || (signal ?? `exit status ${status}`)}`);
+}
+
+function sleepSync(ms: number): void {
+  try {
+    sleepBuffer ??= new Int32Array(new SharedArrayBuffer(4));
+    Atomics.wait(sleepBuffer, 0, 0, ms);
+  } catch {
+    const until = Date.now() + ms;
+    while (Date.now() < until) continue;
+  }
+}
+
 function withFlock<T extends FlockableFs>(
   nodeFs: T,
   nodeAsyncFs: FlockableAsyncFs,
+  childProcess: () => FlockChildProcess | undefined,
 ): Partial<FsAdapter> {
-  const flock = async (fd: number, operation: "ex" | "exnb" | "un"): Promise<boolean | void> => {
+  const flockPrograms = (): FlockProgram[] => {
+    if (flockProgram !== undefined) return flockProgram === null ? [] : [flockProgram];
+    return nodeProcess()?.platform === "win32" || childProcess() == null ? [] : FLOCK_PROGRAMS;
+  };
+
+  const spawnOptions = (fd: number) => ({
+    stdio: ["ignore", "ignore", "pipe", fd],
+    detached: true,
+    encoding: "utf8",
+  });
+
+  const useLockFile = (): void => {
+    if (flockProgram !== undefined) return;
+    flockProgram = null;
+    console.warn(
+      "warning: no flock, perl or lockf program can lock a file here, so File#flock creates a .lock file beside it. A process killed while it holds the lock leaves that file behind, and later lockers wait for it.",
+    );
+  };
+
+  const run = (program: FlockProgram, fd: number, operation: FlockOperation): Promise<FlockExit> =>
+    new Promise((resolve) => {
+      let stderr = "";
+      const fail = (error: Error) => resolve({ status: null, signal: null, stderr, error });
+      try {
+        const child = childProcess()!.spawn(
+          program.command,
+          program.args(operation),
+          spawnOptions(fd),
+        );
+        child.stderr?.on("data", (chunk) => (stderr += String(chunk)));
+        child.on("error", fail);
+        child.on("close", (status, signal) => resolve({ status, signal, stderr }));
+      } catch (error) {
+        fail(error as Error);
+      }
+    });
+
+  const runSync = (program: FlockProgram, fd: number, operation: FlockOperation): FlockExit => {
+    try {
+      return childProcess()!.spawnSync(program.command, program.args(operation), spawnOptions(fd));
+    } catch (error) {
+      return { status: null, signal: null, stderr: "", error: error as Error };
+    }
+  };
+
+  const flock = async (fd: number, operation: FlockOperation): Promise<boolean | void> => {
+    for (const program of flockPrograms()) {
+      for (;;) {
+        const locked = flockAnswer(program, operation, await run(program, fd, operation));
+        if (locked === null) break;
+        if (locked || operation.endsWith("nb")) return locked;
+        await new Promise((resolve) => setTimeout(resolve, PROGRAM_RETRY_MS));
+      }
+    }
+    useLockFile();
+
     if (operation === "un") {
       const lockPath = flockHeld.get(fd);
       if (lockPath == null) return;
@@ -243,13 +406,23 @@ function withFlock<T extends FlockableFs>(
         return true;
       } catch (error) {
         if ((error as { code?: string }).code !== "EEXIST") throw error;
-        if (operation === "exnb") return false;
+        if (operation.endsWith("nb")) return false;
         await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
       }
     }
   };
 
-  const flockSync = (fd: number, operation: "ex" | "exnb" | "un"): boolean | void => {
+  const flockSync = (fd: number, operation: FlockOperation): boolean | void => {
+    for (const program of flockPrograms()) {
+      for (;;) {
+        const locked = flockAnswer(program, operation, runSync(program, fd, operation));
+        if (locked === null) break;
+        if (locked || operation.endsWith("nb")) return locked;
+        sleepSync(PROGRAM_RETRY_MS);
+      }
+    }
+    useLockFile();
+
     if (operation === "un") {
       const lockPath = flockHeld.get(fd);
       if (lockPath == null) return;
@@ -272,14 +445,8 @@ function withFlock<T extends FlockableFs>(
         return true;
       } catch (error) {
         if ((error as { code?: string }).code !== "EEXIST") throw error;
-        if (operation === "exnb") return false;
-        try {
-          sleepBuffer ??= new Int32Array(new SharedArrayBuffer(4));
-          if (Atomics.wait(sleepBuffer, 0, 0, LOCK_RETRY_MS) !== "timed-out") continue;
-        } catch {
-          const until = Date.now() + LOCK_RETRY_MS;
-          while (Date.now() < until) continue;
-        }
+        if (operation.endsWith("nb")) return false;
+        sleepSync(LOCK_RETRY_MS);
       }
     }
   };
@@ -303,6 +470,7 @@ function withFlock<T extends FlockableFs>(
 /** @noRailsEquivalent PERMANENT */
 interface NodeProcess {
   versions?: { node?: string };
+  platform?: string;
   cwd(): string;
   geteuid?(): number;
   getgid?(): number;
@@ -525,7 +693,11 @@ function tryAutoRegisterNode(): boolean {
       lchown: (p: string, uid: number, gid: number) => fsPromises.lchown(p, uid, gid),
       utimes: (p: string, atime: Date, mtime: Date) => fsPromises.utimes(p, atime, mtime),
       readlink: (p: string) => fsPromises.readlink(p),
-      ...withFlock(nodeFs as unknown as FlockableFs, fsPromises),
+      ...withFlock(
+        nodeFs as unknown as FlockableFs,
+        fsPromises,
+        () => req("node:child_process") as FlockChildProcess | undefined,
+      ),
     }) as FsAdapter;
     const nodePath = req("node:path") as Required<
       Omit<PathAdapter, "pathToFileURL" | "fileURLToPath">
