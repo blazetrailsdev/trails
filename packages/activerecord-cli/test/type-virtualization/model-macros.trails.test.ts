@@ -67,10 +67,10 @@ describe("a registered class macro", () => {
       seen.push(...args);
       return {};
     };
-    generated(model(`this.audited("a", 1, true, null, ["b"], { "c-d": false }, { ...rest });`), {
+    generated(model(`this.audited("a", -1, true, null, ["b"], { "c-d": false }, { ...rest });`), {
       audited,
     });
-    expect(seen.slice(0, 7)).toEqual(["a", 1, true, null, ["b"], { "c-d": false }, UNKNOWN]);
+    expect(seen.slice(0, 7)).toEqual(["a", -1, true, null, ["b"], { "c-d": false }, UNKNOWN]);
   });
 
   test("combines what several packages register under one name", () => {
@@ -156,6 +156,17 @@ describe("registered packages", () => {
     expect(() => registeredMacros(app)).toThrow(
       `trails.modelMacros of ${path.join(app, "node_modules/own/package.json")} could not be loaded: no macros`,
     );
+  });
+
+  test("are found once they are built", () => {
+    const { app } = writeApp();
+    const macros = path.join(app, "node_modules/own/macros.js");
+    const source = fs.readFileSync(macros, "utf8");
+    const loaded: Parameters<typeof registeredMacros>[1] = new Map();
+    fs.rmSync(macros);
+    expect(registeredMacros(app, loaded).has("hasOwn")).toBe(false);
+    fs.writeFileSync(macros, source);
+    expect(registeredMacros(app, loaded).has("hasOwn")).toBe(true);
   });
 
   test("type a model in the editor", () => {

@@ -29,7 +29,7 @@ function nearest(dir: string, file: string): string | undefined {
   }
 }
 
-function load(manifest: string): Registration {
+function load(manifest: string): Registration | undefined {
   const entry = readManifest(manifest)?.trails?.modelMacros;
   if (entry === undefined) return null;
   const require = createRequire(manifest);
@@ -37,7 +37,7 @@ function load(manifest: string): Registration {
   try {
     resolved = require.resolve(entry);
   } catch {
-    return null;
+    return undefined;
   }
   try {
     return require(resolved) as Registration;
@@ -60,9 +60,9 @@ export function registeredMacros(
     const found = nearest(path.dirname(app), path.join("node_modules", name, "package.json"));
     if (found === undefined) continue;
     const manifest = fs.realpathSync(found);
-    let registration = loaded.get(manifest);
-    if (registration === undefined) loaded.set(manifest, (registration = load(manifest)));
-    if (registration !== null) modules.push(registration);
+    const registration = loaded.has(manifest) ? loaded.get(manifest) : load(manifest);
+    if (registration !== undefined) loaded.set(manifest, registration);
+    if (registration != null) modules.push(registration);
   }
   return modelMacros(modules);
 }

@@ -357,7 +357,8 @@ source. Anything else, such as a variable, arrives as the symbol
 `Symbol.for("@blazetrails/unknown-argument")`, so leave out what depends on it. The packages read are those in the
 app's `package.json`. Several may register the same macro, and what they return
 is combined. The module is loaded with `require`, so it cannot use top-level
-`await`.
+`await`. A module that is not there, as in a workspace package you have not built,
+is skipped without a message.
 
 ## Architecture / design choices
 

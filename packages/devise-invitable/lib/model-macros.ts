@@ -1,4 +1,4 @@
-import { membersOf } from "@blazetrails/devise/model-macros.js";
+import { membersOf } from "@blazetrails/devise/macro-members.js";
 
 /** @noRailsEquivalent PERMANENT */
 export const CLASS_METHODS = {
