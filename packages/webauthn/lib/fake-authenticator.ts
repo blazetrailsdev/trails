@@ -104,12 +104,13 @@ export class FakeAuthenticator {
     const credentialOptions = this.credentials.get(rpId);
 
     if (credentialOptions) {
-      const ids = [...credentialOptions.keys()];
-      const allowed = allowCredentials ?? ids;
-      const credentialId = ids.find((id) => allowed.some((other) => rbEqual(id, other)));
+      const allowedCredentials = (allowCredentials ??= [...credentialOptions.keys()]);
+      const credentialId = [...credentialOptions.keys()].find((id) =>
+        allowedCredentials.some((other) => rbEqual(id, other)),
+      );
       if (credentialId === undefined) {
         throw new RuntimeError(
-          `No matching credentials (allowed=${rbInspect(allowed)}) ` +
+          `No matching credentials (allowed=${rbInspect(allowCredentials)}) ` +
             `found for RP ${rpId} among credentials=${rbInspect(credentialOptions)}`,
         );
       }

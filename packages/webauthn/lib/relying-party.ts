@@ -66,9 +66,7 @@ export class RootCertificateFinderNotSupportedError extends Error {}
 
 export class RelyingParty {
   static readonly DEFAULT_ALGORITHMS: readonly string[] = Object.freeze(
-    ["ES256", RelyingParty.ifPssSupported("PS256"), "RS256"].filter(
-      (algorithm) => algorithm != null,
-    ),
+    ["ES256", "PS256", "RS256"].filter((algorithm) => algorithm != null),
   );
 
   static ifPssSupported(algorithm: string): string | null {
@@ -187,8 +185,9 @@ export class RelyingParty {
   ): PublicKeyCredentialWithAttestation {
     const webauthnCredential = Credential.fromCreate(rawCredential, { relyingParty: this });
 
-    webauthnCredential.verify(challenge, { userPresence, userVerification });
-    return webauthnCredential;
+    return (
+      webauthnCredential.verify(challenge, { userPresence, userVerification }) && webauthnCredential
+    );
   }
 
   optionsForAuthentication(keywordArguments: RequestOptionsArguments = {}): RequestOptions {
@@ -221,13 +220,14 @@ export class RelyingParty {
 
     const storedCredential = block ? await block(webauthnCredential) : null;
 
-    webauthnCredential.verify(challenge, {
-      publicKey: publicKey ?? storedCredential!.publicKey,
-      signCount: signCount ?? storedCredential!.signCount,
-      userPresence,
-      userVerification,
-    });
-    return block ? [webauthnCredential, storedCredential!] : webauthnCredential;
+    return (
+      webauthnCredential.verify(challenge, {
+        publicKey: publicKey ?? storedCredential!.publicKey,
+        signCount: signCount ?? storedCredential!.signCount,
+        userPresence,
+        userVerification,
+      }) && (block ? [webauthnCredential, storedCredential!] : webauthnCredential)
+    );
   }
 
   get origin(): string | null {

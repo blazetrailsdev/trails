@@ -9,13 +9,23 @@ root [CLAUDE.md](../../CLAUDE.md).
 gem, for a service Google shut down. RFC 0480 leaves it out (Non-goals).
 `AttestationStatement.from("android-safetynet", …)` raises
 `FormatNotSupportedError`, as an unknown format does. Its unported-files rows
-and its 8 skipped examples are permanent.
+and the skipped examples that need it are permanent.
 
 ## Of `cose`, only public keys and signature algorithms are ported
 
 WebAuthn never makes or reads the rest: `COSE::Sign1`, `Mac0`, `Encrypt0` and
 their like, `Algorithm::HMAC` and `Key::Symmetric`. `COSE.Key.deserialize` raises `UnknownKeyType`
 for a symmetric key.
+
+## An expected origin is a list, never a String (`valid_origin?`)
+
+`AuthenticatorResponse#verify` takes `expected_origin` from its caller. The gem
+answers `expected_origin.include?(client_data.origin)`, which on a String is a
+substring test: `"https://example.com"` would accept `https://example.co`.
+`verify` here is typed to an array or a `Set`, and `isValidOrigin` is false for
+a String (RFC 0480, story `webauthn-attestation-response`).
+`RelyingParty#allowed_origins=` still wraps a String in an array, as the gem
+does.
 
 ## Signature checks are synchronous
 
