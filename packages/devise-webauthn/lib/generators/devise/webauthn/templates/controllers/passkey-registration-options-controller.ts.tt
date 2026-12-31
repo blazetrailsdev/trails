@@ -1,0 +1,9 @@
+import { PasskeyRegistrationOptionsController as DevisePasskeyRegistrationOptionsController } from "@blazetrails/devise-webauthn/app/controllers/devise/passkey-registration-options-controller.js";
+
+/** <%= this._scopePrefix %>PasskeyRegistrationOptionsController */
+export class PasskeyRegistrationOptionsController extends DevisePasskeyRegistrationOptionsController {
+  // POST /resource/passkey_registration_options
+  // async create() {
+  //   return await super.create();
+  // }
+}

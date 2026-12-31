@@ -55,7 +55,7 @@ export class Matcher {
     const whenState = this.introspector.state(stateName);
     if (whenState === undefined) {
       throw new StateMachinesIntrospectorError(
-        `${rbModToS(this.subject.constructor as new () => object)} does not define state: ${stateName}`,
+        `${rbModToS(this.subject.constructor)} does not define state: ${stateName}`,
       );
     }
     this.subject[this.introspector.stateMachineAttribute()] = whenState.value();

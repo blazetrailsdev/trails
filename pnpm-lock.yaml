@@ -2448,6 +2448,85 @@ importers:
         specifier: workspace:*
         version: link:../vitest-matchers
 
+  packages/devise-webauthn:
+    dependencies:
+      '@blazetrails/actionpack':
+        specifier: workspace:*
+        version: link:../actionpack
+      '@blazetrails/actionview':
+        specifier: workspace:*
+        version: link:../actionview
+      '@blazetrails/activemodel':
+        specifier: workspace:*
+        version: link:../activemodel
+      '@blazetrails/activerecord':
+        specifier: workspace:*
+        version: link:../activerecord
+      '@blazetrails/activesupport':
+        specifier: workspace:*
+        version: link:../activesupport
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/devise':
+        specifier: workspace:*
+        version: link:../devise
+      '@blazetrails/rack':
+        specifier: workspace:*
+        version: link:../rack
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+      '@blazetrails/thor':
+        specifier: workspace:*
+        version: link:../thor
+      '@blazetrails/trailties':
+        specifier: workspace:*
+        version: link:../trailties
+      '@blazetrails/warden':
+        specifier: workspace:*
+        version: link:../warden
+      '@blazetrails/webauthn':
+        specifier: workspace:*
+        version: link:../webauthn
+      playwright-core:
+        specifier: ^1.66.1
+        version: 1.66.1
+    devDependencies:
+      '@blazetrails/actionmailer':
+        specifier: workspace:*
+        version: link:../actionmailer
+      '@blazetrails/cbor':
+        specifier: workspace:*
+        version: link:../cbor
+      '@blazetrails/nokogiri':
+        specifier: workspace:*
+        version: link:../nokogiri
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:../rack-test
+      '@blazetrails/redis':
+        specifier: workspace:*
+        version: link:../redis
+      '@blazetrails/trails-tsc':
+        specifier: workspace:*
+        version: link:../trails-tsc
+      '@blazetrails/vite-plugin-trails':
+        specifier: workspace:*
+        version: link:../vite-plugin-trails
+      '@blazetrails/vitest-matchers':
+        specifier: workspace:*
+        version: link:../vitest-matchers
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      playwright:
+        specifier: ^1.66.1
+        version: 1.66.1
+      vite:
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
+
   packages/did-you-mean:
     dependencies:
       '@blazetrails/ruby-compat':
@@ -5583,6 +5662,9 @@ importers:
       '@blazetrails/devise-two-factor':
         specifier: workspace:*
         version: link:../../packages/devise-two-factor
+      '@blazetrails/devise-webauthn':
+        specifier: workspace:*
+        version: link:../../packages/devise-webauthn
       '@blazetrails/did-you-mean':
         specifier: workspace:*
         version: link:../../packages/did-you-mean

@@ -1,0 +1,5 @@
+<%= await securityKeyCreationFormFor(resourceName(), (form) => { %>
+  <%= form.label("name", "Security Key name") %>
+  <%= form.textField("name", { required: true }) %>
+  <%= form.submit("Create Security Key") %>
+<% }) %>

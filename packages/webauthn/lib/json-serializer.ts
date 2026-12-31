@@ -32,7 +32,7 @@ export const JSONSerializer = {
       if (typeof value === "function") value = value.call(self);
 
       if (rbObjRespondTo(value, "asJson")) {
-        value = (value as { asJson(): unknown }).asJson();
+        value = (value as { asJson?(): unknown }).asJson?.() ?? value;
       }
 
       if (value != null && value !== false) {

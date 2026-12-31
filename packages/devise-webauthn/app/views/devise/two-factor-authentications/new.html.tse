@@ -1,0 +1,3 @@
+<%= await loginWithSecurityKeyFormFor(resourceName(), (form) => { %>
+  <%= form.submit("Use security key") %>
+<% }) %>

@@ -1,0 +1,92 @@
+{
+  "name": "@blazetrails/devise-webauthn",
+  "version": "0.1.0-alpha0.22",
+  "description": "Passkeys and WebAuthn two-factor sign-in for Devise, mirroring the devise-webauthn gem",
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/devise-webauthn"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/devise-webauthn#readme",
+  "type": "module",
+  "main": "dist/webauthn.js",
+  "types": "dist/webauthn.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/webauthn.d.ts",
+      "default": "./dist/webauthn.js"
+    },
+    "./webauthn.js": "./app/assets/javascript/devise/webauthn.js",
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "trails": {
+    "modelMacros": "./dist/model-macros.js"
+  },
+  "files": [
+    "dist",
+    ".trails",
+    "app",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc && pnpm build:templates",
+    "build:templates": "rm -rf dist/app/views dist/.trails .trails && trails-tsc-views build --views app/views --in-place && node -e \"require('fs').cpSync('lib/generators', 'dist/generators', { recursive: true, filter: (source) => !/\\\\.ts$/.test(source) }); require('fs').cpSync('lib/config/locales', 'dist/config/locales', { recursive: true })\" && trails-tsc-views build-templates dist/generators"
+  },
+  "dependencies": {
+    "@blazetrails/actionpack": "workspace:*",
+    "@blazetrails/actionview": "workspace:*",
+    "@blazetrails/activemodel": "workspace:*",
+    "@blazetrails/activerecord": "workspace:*",
+    "@blazetrails/activesupport": "workspace:*",
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/devise": "workspace:*",
+    "@blazetrails/rack": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*",
+    "@blazetrails/thor": "workspace:*",
+    "@blazetrails/trailties": "workspace:*",
+    "@blazetrails/warden": "workspace:*",
+    "@blazetrails/webauthn": "workspace:*"
+  },
+  "devDependencies": {
+    "@blazetrails/actionmailer": "workspace:*",
+    "@blazetrails/cbor": "workspace:*",
+    "@blazetrails/nokogiri": "workspace:*",
+    "@blazetrails/rack-test": "workspace:*",
+    "@blazetrails/redis": "workspace:*",
+    "@blazetrails/trails-tsc": "workspace:*",
+    "@blazetrails/vite-plugin-trails": "workspace:*",
+    "@blazetrails/vitest-matchers": "workspace:*",
+    "@types/node": "26.6.12",
+    "playwright": "^1.66.1",
+    "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "devise-webauthn",
+      "ref": "v0.6.0",
+      "sha": "aecb5ec57e14ba5c9e67c48015fbf52e0c6beb00"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "playwright-core": "^1.66.1"
+  },
+  "peerDependenciesMeta": {
+    "playwright-core": {
+      "optional": true
+    }
+  }
+}

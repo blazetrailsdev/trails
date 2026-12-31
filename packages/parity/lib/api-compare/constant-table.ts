@@ -178,6 +178,11 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
     collapse: ["generators/devise-security", "validators"],
     siblings: true,
   },
+  "devise-webauthn": {
+    root: "Devise",
+    collapse: ["app/controllers/devise", "generators/devise"],
+    siblings: true,
+  },
   "devise-two-factor": {
     root: "Devise",
     collapse: ["generators/devise-two-factor"],

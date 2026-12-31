@@ -301,7 +301,7 @@ export class Proxy {
 
     for (const name of strategies ?? args) {
       const strategy = this._fetchStrategy(name as string, scope);
-      if (!(strategy && !strategy.isPerformed() && strategy.isValid())) continue;
+      if (!(strategy && !strategy.isPerformed() && (await strategy.isValid()))) continue;
       kernelCatch("warden", () => {
         return this._updateWinningStrategy(strategy, scope);
       });

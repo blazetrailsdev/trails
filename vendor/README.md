@@ -365,6 +365,11 @@ The RSpec shared examples it ships in `lib/devise_two_factor/spec_helpers/` are 
 `extraTestPaths` entry, so `parity:test` credits them to the two specs that use
 them.
 
+## `vendor/devise-webauthn/` — the devise-webauthn anchor
+
+RFC 0480 ports `devise-webauthn` (**0.6.0**) to `packages/devise-webauthn`, less its
+importmap set-up. Its other runtime dependency is `webauthn`, above.
+
 ## `vendor/redis-client/` — the redis-client anchor
 
 RFC 0408 ports `redis-client` (**0.32.0**), the client under `redis` 6.1.1, to

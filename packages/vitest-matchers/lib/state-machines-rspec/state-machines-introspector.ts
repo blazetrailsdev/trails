@@ -84,7 +84,7 @@ export class StateMachinesIntrospector {
     const machine = klass.stateMachines.get(this.stateMachineName);
     if (machine == null) {
       throw new StateMachinesIntrospectorError(
-        `${rbModToS(this.subject.constructor as new () => object)} does not have a state machine defined on ${this.stateMachineName}`,
+        `${rbModToS(this.subject.constructor)} does not have a state machine defined on ${this.stateMachineName}`,
       );
     }
     return machine;

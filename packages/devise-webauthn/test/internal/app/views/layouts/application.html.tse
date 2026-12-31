@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title><%= contentFor("title") || "Dummy" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <%= csrfMetaTags() %>
+    <%= cspMetaTag() %>
+
+    <%= yield("head") %>
+
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+
+    <%= javascriptIncludeTag("/app/javascript/application.js", { type: "module" }) %>
+  </head>
+
+  <body>
+    <% const notices = await flash; %>
+    <%= notices.get("alert") ? tag().div(notices.get("alert"), { style: "color:red" }) : null %>
+    <%= notices.get("notice") ? tag().div(notices.get("notice"), { style: "color:green" }) : null %>
+    <%= yield %>
+  </body>
+</html>

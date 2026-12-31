@@ -1,0 +1,32 @@
+import { PasskeysController as DevisePasskeysController } from "@blazetrails/devise-webauthn/app/controllers/devise/passkeys-controller.js";
+
+/** <%= this._scopePrefix %>PasskeysController */
+export class PasskeysController extends DevisePasskeysController {
+  // GET /resource/passkeys/new
+  // async new() {
+  //   return await super.new();
+  // }
+
+  // POST /resource/passkeys
+  // async create() {
+  //   return await super.create();
+  // }
+
+  // DELETE /resource/passkeys/:id
+  // async destroy() {
+  //   return await super.destroy();
+  // }
+
+  // protected
+
+  // Verifies the passkey coming in the params and saves it to the database.
+  // async verifyAndSavePasskey(publicKeyCredential) {
+  //   return await super.verifyAndSavePasskey(publicKeyCredential);
+  // }
+
+  // The default url to be used after creating a passkey. You can overwrite
+  // this method in your own PasskeysController.
+  // afterUpdatePath() {
+  //   return super.afterUpdatePath();
+  // }
+}
