@@ -313,27 +313,6 @@ export function rbBigNorm(x: bigint): number | bigint {
   return Number.isSafeInteger(Number(x)) ? Number(x) : x;
 }
 
-/** `rb_num2ulong_internal` (`vendor/ruby/v3.3.11/numeric.c:3163`), with its `wrap_p`. */
-function num2ulongInternal(val: unknown): [number: bigint, wrap: boolean] {
-  if (val == null) throw new TypeError("no implicit conversion of nil into Integer");
-  if (rbIntegerTypeP(val)) {
-    const x = BigInt(val);
-    if (x >= 2n ** 64n || x <= -(2n ** 64n)) {
-      throw new RangeError("bignum too big to convert into `unsigned long'");
-    }
-    if (x < -(2n ** 63n)) throw new RangeError("bignum out of range of unsigned long");
-    return [BigInt.asUintN(64, x), x < 0n];
-  }
-  if (rbFloatTypeP(val)) {
-    const d = val.valueOf();
-    if (d < 2 ** 64 && -(2 ** 63) <= d) {
-      return [BigInt.asUintN(64, BigInt(Math.trunc(d))), d <= -1];
-    }
-    return [BigInt(num2long(d)), false];
-  }
-  return num2ulongInternal(rbToInt(val));
-}
-
 /**
  * `NUM2ULONG` (`vendor/ruby/v3.3.11/numeric.c:3204` `rb_num2ulong`): a negative
  * value wraps, so the result is always from 0 to 2**64-1.
@@ -341,7 +320,18 @@ function num2ulongInternal(val: unknown): [number: bigint, wrap: boolean] {
  * @noRailsEquivalent PERMANENT
  */
 export function num2ulong(val: unknown): bigint {
-  return num2ulongInternal(val)[0];
+  if (val == null) throw new TypeError("no implicit conversion of nil into Integer");
+  if (rbFloatTypeP(val)) {
+    const d = val.valueOf();
+    if (d < 2 ** 64 && -(2 ** 63) <= d) return BigInt.asUintN(64, BigInt(Math.trunc(d)));
+    return BigInt(num2long(d));
+  }
+  const x = BigInt(rbToInt(val));
+  if (x >= 2n ** 64n || x <= -(2n ** 64n)) {
+    throw new RangeError("bignum too big to convert into `unsigned long'");
+  }
+  if (x < -(2n ** 63n)) throw new RangeError("bignum out of range of unsigned long");
+  return BigInt.asUintN(64, x);
 }
 
 /**
@@ -351,7 +341,9 @@ export function num2ulong(val: unknown): bigint {
  * @noRailsEquivalent PERMANENT
  */
 export function num2uint(val: unknown): number {
-  const [num, wrap] = num2ulongInternal(val);
+  if (val != null && !rbFloatTypeP(val)) val = rbToInt(val);
+  const num = num2ulong(val);
+  const wrap = Number(val) <= -1;
   const long = wrap ? BigInt.asIntN(64, num) : num;
   if (long < -(2n ** 31n) || long > 0xffffffffn) {
     throw new RangeError(
