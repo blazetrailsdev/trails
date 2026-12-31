@@ -83,15 +83,28 @@ describe("PluginGeneratorTest", () => {
     expect(names).toContain("@blazetrails/vite-plugin-trails");
   });
 
-  it("depends on every framework the dummy application loads", () => {
+  it("depends on every framework the dummy application loads", async () => {
     const generator = t.generator([destinationRoot], { mountable: true }) as PluginGenerator;
-    expect(generator["trailsPackages"]()).toContain("@blazetrails/trails");
+    await t.runGenerator([destinationRoot, "--mountable"]);
+    const plugin = JSON.parse(await File.readAsync(File.join(destinationRoot, "package.json")));
+    const trails = JSON.parse(
+      await File.readAsync(File.join(import.meta.dirname, "../../../trails/package.json")),
+    );
+    const installed = Object.keys({
+      ...plugin.dependencies,
+      ...("@blazetrails/trails" in plugin.dependencies ? trails.dependencies : {}),
+    });
+    const loaded = Object.entries(generator["requiredRailties"]())
+      .filter(([, required]) => required)
+      .map(([railtie]) => railtie.split("/").slice(0, 2).join("/"));
+    expect(loaded).toContain("@blazetrails/activestorage");
+    expect(installed).toEqual(expect.arrayContaining(loaded));
   });
 
   it("the dummy application serves its stylesheet through the plugin's vite", async () => {
-    for (const flag of ["--mountable", "--full"]) {
-      const app = File.join(tmpRoot, `assets${flag}`);
-      await t.runGenerator([app, flag]);
+    for (const flags of [["--mountable"], ["--full"], ["--mountable", "--no-skip-javascript"]]) {
+      const app = File.join(tmpRoot, `assets${flags.join("").replaceAll("-", "_")}`);
+      await t.runGenerator([app, ...flags]);
       const { dependencies, devDependencies } = JSON.parse(
         await File.readAsync(File.join(app, "package.json")),
       );
@@ -101,6 +114,7 @@ describe("PluginGeneratorTest", () => {
         await File.readAsync(File.join(app, "test/dummy/config/vite.json")),
       );
       expect(all.packageManager).toBe("pnpm");
+      expect(File.isExist(File.join(app, "test/dummy/bin/vite"))).toBe(true);
       expect(File.isExist(File.join(app, "test/dummy/pnpm-workspace.yaml"))).toBe(false);
       expect(await File.readAsync(File.join(app, "test/dummy/vite.config.ts"))).toContain(
         "RubyPlugin()",

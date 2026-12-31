@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${1:-$(mktemp -d)}"
 VENDOR="$WORK/vendor"
 APP="$WORK/smoke"
-rm -rf "$VENDOR" "$APP" "$WORK/in-process" "$WORK/ci" "$WORK/no-javascript" "$WORK/engine"
+rm -rf "$VENDOR" "$APP" "$WORK/in-process" "$WORK/ci" "$WORK/no-javascript" "$WORK/engine_mountable" "$WORK/engine_full"
 mkdir -p "$VENDOR"
 
 mapfile -t PKGS < <(cd "$ROOT" && node -e '
@@ -174,17 +174,19 @@ grep -q "Booting Node" "$WORK/bin-dev.log"
   check_page
 )
 
-(
-  cd "$WORK"
-  node "$ROOT/packages/trailties/bin/trails.js" plugin new engine --mountable \
-    --skip-install --skip-git >/dev/null
-  cd engine
-  install_app
-  cd test/dummy
-  bin/trails generate controller Pages home
-  bin/trails build --no-check
-  check_page
-)
+for flag in --mountable --full; do
+  (
+    cd "$WORK"
+    node "$ROOT/packages/trailties/bin/trails.js" plugin new "engine_${flag#--}" "$flag" \
+      --skip-install --skip-git >/dev/null
+    cd "engine_${flag#--}"
+    install_app
+    cd test/dummy
+    bin/trails generate controller Pages home
+    bin/trails build --no-check
+    check_page
+  )
+done
 
 # The commands .github/workflows/ci.yml runs, in an app with system tests.
 ci_app() {
