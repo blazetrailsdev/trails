@@ -67,10 +67,10 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
   });
 
   it("returns correct default values for gates if none are enabled", async () => {
-    expect(await adapter.get(feature)).toEqual(
-      (adapter.constructor as AdapterClass).defaultConfig(),
-    );
-    expect(await adapter.get(feature)).toEqual(adapter.defaultConfig());
+    expect(
+      rbEqual(await adapter.get(feature), (adapter.constructor as AdapterClass).defaultConfig()),
+    ).toBe(true);
+    expect(rbEqual(await adapter.get(feature), adapter.defaultConfig())).toBe(true);
   });
 
   it("can enable disable and get value for boolean gate", async () => {
@@ -98,7 +98,7 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
     expect(await adapter.disable(feature, booleanGate, new Flipper.Types.Boolean(false))).toEqual(
       true,
     );
-    expect(await adapter.get(feature)).toEqual(adapter.defaultConfig());
+    expect(rbEqual(await adapter.get(feature), adapter.defaultConfig())).toBe(true);
   });
 
   it("can enable disable and get value for expression gate", async () => {
@@ -293,7 +293,7 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
 
     expect(await adapter.remove(feature)).toEqual(true);
 
-    expect(await adapter.get(feature)).toEqual(adapter.defaultConfig());
+    expect(rbEqual(await adapter.get(feature), adapter.defaultConfig())).toBe(true);
   });
 
   it("can clear all the gate values for a feature", async () => {
@@ -315,7 +315,7 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
 
     expect(await adapter.clear(feature)).toEqual(true);
     expect(await adapter.features()).toContain(feature.key);
-    expect(await adapter.get(feature)).toEqual(adapter.defaultConfig());
+    expect(rbEqual(await adapter.get(feature), adapter.defaultConfig())).toBe(true);
   });
 
   it("does not complain clearing a feature that does not exist in adapter", async () => {
@@ -339,9 +339,9 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
     const stats = result.stats;
     const search = result.search;
     const other = result.other;
-    expect(stats).toEqual({ ...adapter.defaultConfig(), boolean: "true" });
-    expect(search).toEqual(adapter.defaultConfig());
-    expect(other).toEqual(adapter.defaultConfig());
+    expect(rbEqual(stats, { ...adapter.defaultConfig(), boolean: "true" })).toBe(true);
+    expect(rbEqual(search, adapter.defaultConfig())).toBe(true);
+    expect(rbEqual(other, adapter.defaultConfig())).toBe(true);
   });
 
   it("can get all features", async () => {
@@ -355,12 +355,14 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
     const result = (await adapter.getAll()) as Record<string, GatesHash>;
 
     expect(result).toBeInstanceOf(Object);
-    expect(result.stats).toEqual({ ...adapter.defaultConfig(), boolean: "true" });
-    expect(result.search).toEqual(adapter.defaultConfig());
-    expect(result.analytics).toEqual({
-      ...adapter.defaultConfig(),
-      expression: { Equal: [{ Property: ["plan"] }, "pro"] },
-    });
+    expect(rbEqual(result.stats, { ...adapter.defaultConfig(), boolean: "true" })).toBe(true);
+    expect(rbEqual(result.search, adapter.defaultConfig())).toBe(true);
+    expect(
+      rbEqual(result.analytics, {
+        ...adapter.defaultConfig(),
+        expression: { Equal: [{ Property: ["plan"] }, "pro"] },
+      }),
+    ).toBe(true);
   });
 
   it("includes explicitly disabled features when getting all features", async () => {
@@ -418,7 +420,9 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
     expect(await adapter.enable(feature, booleanGate, new Flipper.Types.Boolean(true))).toEqual(
       true,
     );
-    expect(await adapter.get(feature)).toEqual({ ...adapter.defaultConfig(), boolean: "true" });
+    expect(
+      rbEqual(await adapter.get(feature), { ...adapter.defaultConfig(), boolean: "true" }),
+    ).toBe(true);
   });
 
   it("can import and export", async () => {

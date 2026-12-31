@@ -68,10 +68,10 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
   });
 
   it("returns correct default values for the gates if none are enabled", async () => {
-    expect(await subject.get(feature)).toEqual(
-      (subject.constructor as AdapterClass).defaultConfig(),
-    );
-    expect(await subject.get(feature)).toEqual(subject.defaultConfig());
+    expect(
+      rbEqual(await subject.get(feature), (subject.constructor as AdapterClass).defaultConfig()),
+    ).toBe(true);
+    expect(rbEqual(await subject.get(feature), subject.defaultConfig())).toBe(true);
   });
 
   it("can enable, disable and get value for boolean gate", async () => {
@@ -105,7 +105,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
     expect(await subject.disable(feature, booleanGate, new Flipper.Types.Boolean(false))).toEqual(
       true,
     );
-    expect(await subject.get(feature)).toEqual(subject.defaultConfig());
+    expect(rbEqual(await subject.get(feature), subject.defaultConfig())).toBe(true);
   });
 
   it("can enable, disable and get value for expression gate", async () => {
@@ -300,7 +300,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
 
     expect(await subject.remove(feature)).toEqual(true);
 
-    expect(await subject.get(feature)).toEqual(subject.defaultConfig());
+    expect(rbEqual(await subject.get(feature), subject.defaultConfig())).toBe(true);
   });
 
   it("can clear all the gate values for a feature", async () => {
@@ -322,7 +322,7 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
 
     expect(await subject.clear(feature)).toEqual(true);
     expect(await subject.features()).toContain(feature.key);
-    expect(await subject.get(feature)).toEqual(subject.defaultConfig());
+    expect(rbEqual(await subject.get(feature), subject.defaultConfig())).toBe(true);
   });
 
   it("does not complain clearing a feature that does not exist in adapter", async () => {
@@ -346,9 +346,9 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
     const stats = result.stats;
     const search = result.search;
     const other = result.other;
-    expect(stats).toEqual({ ...subject.defaultConfig(), boolean: "true" });
-    expect(search).toEqual(subject.defaultConfig());
-    expect(other).toEqual(subject.defaultConfig());
+    expect(rbEqual(stats, { ...subject.defaultConfig(), boolean: "true" })).toBe(true);
+    expect(rbEqual(search, subject.defaultConfig())).toBe(true);
+    expect(rbEqual(other, subject.defaultConfig())).toBe(true);
   });
 
   it("can get all features", async () => {
@@ -362,12 +362,14 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
     const result = (await subject.getAll()) as Record<string, GatesHash>;
 
     expect(result).toBeInstanceOf(Object);
-    expect(result.stats).toEqual({ ...subject.defaultConfig(), boolean: "true" });
-    expect(result.search).toEqual(subject.defaultConfig());
-    expect(result.analytics).toEqual({
-      ...subject.defaultConfig(),
-      expression: { Equal: [{ Property: ["plan"] }, "pro"] },
-    });
+    expect(rbEqual(result.stats, { ...subject.defaultConfig(), boolean: "true" })).toBe(true);
+    expect(rbEqual(result.search, subject.defaultConfig())).toBe(true);
+    expect(
+      rbEqual(result.analytics, {
+        ...subject.defaultConfig(),
+        expression: { Equal: [{ Property: ["plan"] }, "pro"] },
+      }),
+    ).toBe(true);
   });
 
   it("includes explicitly disabled features when getting all features", async () => {
@@ -418,7 +420,9 @@ export function aFlipperAdapter(newSubject: () => Adapter | Promise<Adapter>): v
     await subject.enable(feature, groupGate, flipper.group("admins"));
     await subject.enable(feature, actorGate, new Flipper.Types.Actor(actor));
     await subject.enable(feature, booleanGate, new Flipper.Types.Boolean(true));
-    expect(await subject.get(feature)).toEqual({ ...subject.defaultConfig(), boolean: "true" });
+    expect(
+      rbEqual(await subject.get(feature), { ...subject.defaultConfig(), boolean: "true" }),
+    ).toBe(true);
   });
 
   it("can import and export", async () => {

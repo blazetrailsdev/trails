@@ -1,3 +1,4 @@
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { Set } from "@blazetrails/ruby-compat/set";
 import { beforeEach, expect, it } from "vitest";
 import type { Adapter } from "../../lib/adapter.js";
@@ -27,12 +28,9 @@ export function anAdapterThatProtectsItsFeatureList(
       () => subject.disable(feature, boolean, new Flipper.Types.Boolean(false)),
       () => subject.clear(feature),
     ]) {
-      await expect(write()).rejects.toThrow(
-        expect.objectContaining({
-          name: "ArgumentError",
-          message: expect.stringMatching(/"flipper_features" is reserved/),
-        }),
-      );
+      const raised = expect(write()).rejects;
+      await raised.toThrow(ArgumentError);
+      await raised.toThrow(/"flipper_features" is reserved/);
     }
 
     expect(await subject.features()).toEqualRuby(new Set(["search"]));
