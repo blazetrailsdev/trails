@@ -83,6 +83,7 @@ interface StackEntry {
 }
 
 const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
+const utf8Encoder = new TextEncoder();
 const castbuf = new DataView(new ArrayBuffer(8));
 
 function rbIntegerUnpack(bytes: Uint8Array): bigint {
@@ -688,7 +689,7 @@ export class Unpacker {
                   return PRIMITIVE_INVALID_BYTE;
                 }
                 (top.object as Uint8Array[]).push(
-                  this.lastString ?? new TextEncoder().encode(this.lastObject as string),
+                  this.lastString ?? utf8Encoder.encode(this.lastObject as string),
                 );
                 continue read;
             }
