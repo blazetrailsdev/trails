@@ -15,6 +15,10 @@ export class ReviewsController extends ApplicationController {
     if (!this.authorize()) return;
     await this.render({ plain: "secret" });
   }
+
+  create(): void {
+    this.redirectTo("/reviews", { notice: "Created" });
+  }
 }
 `;
 
@@ -51,6 +55,7 @@ describe("a generated app rejects a promise nothing waits for", { timeout: 300_0
       expect(passed).toBe(false);
       expect(output).toMatch(/9:5 .*no-floating-promises/);
       expect(output).toMatch(/10:10 .*no-misused-promises/);
+      expect(output).toMatch(/15:5 .*no-floating-promises/);
     } finally {
       FileUtils.rm(File.join(app, "app/controllers/reviews-controller.ts"));
     }

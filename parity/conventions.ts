@@ -824,14 +824,10 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
   },
   {
     reason:
-      "ActiveSupport::Testing::Parallelization::Server and ::Worker " +
-      "(testing/parallelization/server.rb, worker.rb) are the two halves of the " +
-      "fork-based parallel runner skipped against parallelization.rb above: the " +
-      "Server is a DRb-published queue of test jobs, the Worker is the forked " +
-      "child that pops from it, re-runs the setup hooks and reports back over " +
-      "DRb. vitest owns process/worker parallelism and work distribution in " +
-      "trails, so neither half has an object to hang off. Scoped to the two " +
-      "files.",
+      "ActiveSupport::Testing::Parallelization::Server " +
+      "(testing/parallelization/server.rb) is a DRb-published queue of test " +
+      "jobs. vitest owns work distribution in trails, so it has no object to " +
+      "hang off. Scoped to server.rb.",
     names: [
       "initialize",
       "record",
@@ -841,45 +837,53 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "active_workers?",
       "interrupt",
       "shutdown",
+    ],
+    rubyFiles: ["testing/parallelization/server.rb"],
+  },
+  {
+    reason:
+      "ActiveSupport::Testing::Parallelization::Worker " +
+      "(testing/parallelization/worker.rb) forks a child that pops jobs off the " +
+      "DRb queue and reports back over it. vitest starts the workers and " +
+      "distributes the tests in trails, so the fork, the job loop and the " +
+      "process title have no port, and `initialize` takes no DRb `url`. `after_fork` and `run_cleanup` are ported on " +
+      "Worker, are called by packages/trailties/lib/test-help.ts, and are NOT " +
+      "skipped. Scoped to worker.rb.",
+    names: [
+      "initialize",
+      "start",
       "work_from_queue",
       "perform_job",
       "safe_record",
-      "after_fork",
-      "run_cleanup",
       "add_setup_exception",
       "set_process_title",
     ],
-    rubyFiles: ["testing/parallelization/server.rb", "testing/parallelization/worker.rb"],
+    rubyFiles: ["testing/parallelization/worker.rb"],
   },
   {
     reason:
       "ActiveSupport::Testing::Parallelization (testing/parallelization.rb) " +
       "forks OS processes, hands each one a DRb queue and re-runs the setup " +
       "hooks in the child. vitest owns process/worker parallelism in trails — " +
-      "the pool, the work distribution and the per-worker setup are all its " +
-      "config, not something the port reimplements — so there is no trails " +
-      "object for `size` / `shutdown` / the fork hooks to hang off. Scoped to " +
-      "parallelization.rb so `size`, `shutdown` and `initialize` stay expected " +
-      "everywhere else.",
-    names: [
-      "after_fork_hooks",
-      "run_cleanup_hooks",
-      "initialize",
-      "size",
-      "shutdown",
-      "after_fork_hook",
-      "run_cleanup_hook",
-    ],
+      "the pool and the work distribution are its config, not something the " +
+      "port reimplements — so there is no worker pool for `start` to " +
+      "fork. The hook lists, `before_fork` and the cleanup hooks of `shutdown` " +
+      "are ported, are called by packages/trailties/lib/test-unit/parallelize.ts, " +
+      "and are NOT skipped. Scoped to parallelization.rb so `start` stays " +
+      "expected everywhere else.",
+    names: ["start"],
     rubyFiles: ["testing/parallelization.rb"],
   },
   {
     reason:
       "The minitest runner plumbing on ActiveSupport::TestCase " +
-      "(test_case.rb): `parallelize` / `parallelize_setup` / `parallelize_teardown` configure " +
-      "the fork-based parallel runner (see the parallelization.rb group), " +
-      "and `method_name` is the `alias_method :method_name, :name` onto " +
-      "Minitest::Test#name. vitest is the runner in trails: it owns worker " +
-      "parallelism, so none of these has a port to point at. `test_order` / " +
+      "(test_case.rb). `parallelize` is ported as a function, not a TestCase class " +
+      "method: vitest starts its workers from the main process, so an app calls " +
+      "`parallelize` of packages/trailties/lib/test-unit/parallelize.ts from its " +
+      "test/global-setup.ts. `parallelize_before_fork`, `parallelize_setup` and " +
+      "`parallelize_teardown` are ported on TestCase and are NOT skipped. " +
+      "`method_name` is the `alias_method :method_name, :name` onto " +
+      "Minitest::Test#name. `test_order` / " +
       "`test_order=` are NOT skipped: they read and write the " +
       "`ActiveSupport.test_order` global (test_case.rb:34-46, " +
       "active_support.rb:100), a value seat that is portable whoever runs " +
@@ -890,7 +894,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "assert_difference, assert_changes, assert_deprecated, stub_const, the " +
       "TimeHelpers travel/freeze family) are NOT skipped: they are portable and " +
       "still counted against testing/assertions.rb and its siblings.",
-    names: ["method_name", "parallelize", "parallelize_setup", "parallelize_teardown"],
+    names: ["method_name", "parallelize"],
     rubyFiles: ["test_case.rb"],
   },
   {

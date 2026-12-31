@@ -139,7 +139,7 @@ export class Test {
   assert(test: unknown, msg: string | (() => string) | null = null): true {
     this.assertions += 1;
     if (test == null || test === false) {
-      msg ||= `Expected ${rbInspect(test)} to be truthy.`;
+      msg ||= `Expected ${muPp(test)} to be truthy.`;
       if (typeof msg === "function") msg = msg();
       throw new Assertion(msg);
     }
@@ -435,7 +435,7 @@ export const UNTRACKED: unique symbol = Symbol("UNTRACKED");
 type Expression<T> = () => T | Promise<T>;
 
 export function assertNot(object: unknown, message?: string | (() => string) | null): true {
-  message ||= () => `Expected ${rbInspect(object)} to be nil or false`;
+  message ||= () => `Expected ${muPp(object)} to be nil or false`;
   return assert(!(object != null && object !== false), message);
 }
 
@@ -580,12 +580,14 @@ export async function assertChanges<T>(
   const retval = await _assertNothingRaisedOrWarn("assert_changes", block);
 
   if (from !== UNTRACKED) {
+    const matched = caseEqual(from, before);
+    const [expected, got] = matched ? [] : [await muPpAsync(from), await muPpAsync(before)];
     const richMessage = () => {
-      let error = `Expected change from ${rbInspect(from)}, got ${rbInspect(before)}`;
+      let error = `Expected change from ${expected}, got ${got}`;
       if (message) error = `${message}.\n${error}`;
       return error;
     };
-    assert(caseEqual(from, before), richMessage);
+    assert(matched, richMessage);
   }
 
   const after = await rbProcCall(exp);
@@ -595,19 +597,21 @@ export async function assertChanges<T>(
       ? _callableToSourceString(expression)
       : expression;
     let error = `\`${codeString}\` didn't change`;
-    if (Object.is(before, to)) error = `${error}. It was already ${rbInspect(to)}.`;
+    if (Object.is(before, to)) error = `${error}. It was already ${muPp(to)}.`;
     if (message) error = `${message}.\n${error}`;
     return error;
   };
   refuteEqual(before, after, richMessage);
 
   if (to !== UNTRACKED) {
+    const matched = caseEqual(to, after);
+    const [expected, got] = matched ? [] : [await muPpAsync(to), await muPpAsync(after)];
     const richMessage = () => {
-      let error = `Expected change to ${rbInspect(to)}, got ${rbInspect(after)}\n`;
+      let error = `Expected change to ${expected}, got ${got}\n`;
       if (message) error = `${message}.\n${error}`;
       return error;
     };
-    assert(caseEqual(to, after), richMessage);
+    assert(matched, richMessage);
   }
 
   return retval;
@@ -627,12 +631,14 @@ export async function assertNoChanges<T>(
   const retval = await _assertNothingRaisedOrWarn("assert_no_changes", block);
 
   if (from !== UNTRACKED) {
+    const matched = caseEqual(from, before);
+    const [expected, got] = matched ? [] : [await muPpAsync(from), await muPpAsync(before)];
     const richMessage = () => {
-      let error = `Expected initial value of ${rbInspect(from)}, got ${rbInspect(before)}`;
+      let error = `Expected initial value of ${expected}, got ${got}`;
       if (message) error = `${message}.\n${error}`;
       return error;
     };
-    assert(caseEqual(from, before), richMessage);
+    assert(matched, richMessage);
   }
 
   const after = await rbProcCall(exp);
@@ -723,7 +729,7 @@ export function _addAssertions(n: number): void {
 export function assert(value: unknown, message: string | (() => string) | null = null): true {
   _assertions += 1;
   if (value == null || value === false) {
-    message ||= `Expected ${rbInspect(value)} to be truthy.`;
+    message ||= `Expected ${muPp(value)} to be truthy.`;
     if (typeof message === "function") message = message();
     throw new Assertion(message);
   }
@@ -742,7 +748,7 @@ export function assertPredicate<T>(
   predicate: (value: T) => unknown,
   msg: string | (() => string) | null = null,
 ): void {
-  msg = message(msg, null, () => `Expected ${rbInspect(actual)} to satisfy the predicate`);
+  msg = message(msg, null, () => `Expected ${muPp(actual)} to satisfy the predicate`);
   const result = predicate(actual);
   assert(result != null && result !== false, msg);
 }
@@ -753,7 +759,7 @@ export function assertNotPredicate<T>(
   predicate: (value: T) => unknown,
   msg: string | (() => string) | null = null,
 ): void {
-  msg = message(msg, null, () => `Expected ${rbInspect(actual)} to not satisfy the predicate`);
+  msg = message(msg, null, () => `Expected ${muPp(actual)} to not satisfy the predicate`);
   const result = predicate(actual);
   assert(result == null || result === false, msg);
 }
@@ -767,7 +773,7 @@ export function assertRespondTo(
   msg = message(
     msg,
     null,
-    () => `Expected ${rbInspect(obj)} (${rbObjClassname(obj)}) to respond to #${meth}`,
+    () => `Expected ${muPp(obj)} (${rbObjClassname(obj)}) to respond to #${meth}`,
   );
   assert(respondsTo(Object(obj), meth, includeAll), msg);
 }
@@ -778,7 +784,7 @@ export function assertNotRespondTo(
   msg: string | (() => string) | null = null,
   { includeAll = false }: { includeAll?: boolean } = {},
 ): void {
-  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to not respond to ${meth}`);
+  msg = message(msg, null, () => `Expected ${muPp(obj)} to not respond to ${meth}`);
   refute(respondsTo(Object(obj), meth, includeAll), msg);
 }
 
@@ -828,10 +834,18 @@ export function assertEmpty(
   obj: unknown,
   msg: string | (() => string) | null = null,
 ): void | Promise<void> {
-  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to be empty`);
   assertRespondTo(obj, "isEmpty");
   const empty = isEmptyCollection(obj);
-  if (empty instanceof Promise) return empty.then((result) => void assert(result, msg));
+  if (empty instanceof Promise) {
+    return empty.then(async (result) => {
+      const inspected = isFalsy(result) ? await muPpAsync(obj) : "";
+      assert(
+        result,
+        message(msg, null, () => `Expected ${inspected} to be empty`),
+      );
+    });
+  }
+  msg = message(msg, null, () => `Expected ${muPp(obj)} to be empty`);
   assert(empty, msg);
 }
 
@@ -844,10 +858,18 @@ export function assertNotEmpty(
   obj: unknown,
   msg: string | (() => string) | null = null,
 ): void | Promise<void> {
-  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to not be empty`);
   assertRespondTo(obj, "isEmpty");
   const empty = isEmptyCollection(obj);
-  if (empty instanceof Promise) return empty.then((result) => void refute(result, msg));
+  if (empty instanceof Promise) {
+    return empty.then(async (result) => {
+      const inspected = isFalsy(result) ? "" : await muPpAsync(obj);
+      refute(
+        result,
+        message(msg, null, () => `Expected ${inspected} to not be empty`),
+      );
+    });
+  }
+  msg = message(msg, null, () => `Expected ${muPp(obj)} to not be empty`);
   refute(empty, msg);
 }
 
@@ -867,15 +889,24 @@ export function assertIncludes(
   obj: unknown,
   msg: string | (() => string) | null = null,
 ): void | Promise<void> {
-  msg = message(msg, null, () => `Expected ${rbInspect(collection)} to include ${rbInspect(obj)}`);
   assert(
     respondsToInclude(collection),
-    () => `Expected ${rbInspect(collection)} to respond to include?`,
+    () => `Expected ${muPp(collection)} to respond to include?`,
   );
   const included = collectionIncludes(collection, obj);
-  return included instanceof Promise
-    ? included.then((result) => void assert(result, msg))
-    : void assert(included, msg);
+  if (included instanceof Promise) {
+    return included.then(async (result) => {
+      const [inspected, member] = isFalsy(result)
+        ? [await muPpAsync(collection), await muPpAsync(obj)]
+        : [];
+      assert(
+        result,
+        message(msg, null, () => `Expected ${inspected} to include ${member}`),
+      );
+    });
+  }
+  msg = message(msg, null, () => `Expected ${muPp(collection)} to include ${muPp(obj)}`);
+  assert(included, msg);
 }
 
 export function assertNotIncludes(
@@ -893,19 +924,24 @@ export function assertNotIncludes(
   obj: unknown,
   msg: string | (() => string) | null = null,
 ): void | Promise<void> {
-  msg = message(
-    msg,
-    null,
-    () => `Expected ${rbInspect(collection)} to not include ${rbInspect(obj)}`,
-  );
   assert(
     respondsToInclude(collection),
-    () => `Expected ${rbInspect(collection)} to respond to include?`,
+    () => `Expected ${muPp(collection)} to respond to include?`,
   );
   const included = collectionIncludes(collection, obj);
-  return included instanceof Promise
-    ? included.then((result) => void assertNot(result, msg))
-    : void assertNot(included, msg);
+  if (included instanceof Promise) {
+    return included.then(async (result) => {
+      const [inspected, member] = isFalsy(result)
+        ? []
+        : [await muPpAsync(collection), await muPpAsync(obj)];
+      assertNot(
+        result,
+        message(msg, null, () => `Expected ${inspected} to not include ${member}`),
+      );
+    });
+  }
+  msg = message(msg, null, () => `Expected ${muPp(collection)} to not include ${muPp(obj)}`);
+  assertNot(included, msg);
 }
 
 function respondsToInclude(collection: unknown): boolean {
@@ -944,7 +980,7 @@ export function assertSame(
   act: unknown,
   msg: string | (() => string) | null = null,
 ): void {
-  msg = message(msg, null, () => `Expected ${rbInspect(act)} to be the same as ${rbInspect(exp)}`);
+  msg = message(msg, null, () => `Expected ${muPp(act)} to be the same as ${muPp(exp)}`);
 
   if (exp == null)
     refuteNil(
@@ -960,11 +996,7 @@ export function assertNotSame(
   act: unknown,
   msg: string | (() => string) | null = null,
 ): void {
-  msg = message(
-    msg,
-    null,
-    () => `Expected ${rbInspect(act)} to not be the same as ${rbInspect(exp)}`,
-  );
+  msg = message(msg, null, () => `Expected ${muPp(act)} to not be the same as ${muPp(exp)}`);
   assert(!Object.is(exp, act), msg);
 }
 
@@ -975,10 +1007,10 @@ export function assertOperator(
   msg: string | (() => string) | null = null,
 ): true {
   if (o2 === undefined) {
-    msg = message(msg, null, () => `Expected ${rbInspect(o1)} to be ${op}`);
+    msg = message(msg, null, () => `Expected ${muPp(o1)} to be ${op}`);
     return assert(rbFSend(o1, op), msg);
   }
-  msg = message(msg, null, () => `Expected ${rbInspect(o1)} to be ${op} ${rbInspect(o2)}`);
+  msg = message(msg, null, () => `Expected ${muPp(o1)} to be ${op} ${muPp(o2)}`);
   return assert(rbFSend(o1, op, o2), msg);
 }
 
@@ -987,7 +1019,7 @@ export function diff(exp: unknown, act: unknown): string {
 
   const [expect, butwas] = thingsToDiff(exp, act);
 
-  if (expect == null) return `Expected: ${rbInspect(exp)}\n  Actual: ${rbInspect(act)}`;
+  if (expect == null) return `Expected: ${muPp(exp)}\n  Actual: ${muPp(act)}`;
 
   Tempfile.create("expect", undefined, (a) => {
     a.puts(expect);
@@ -1047,8 +1079,24 @@ function assertionsDiff(): string | null {
   return _diff;
 }
 
+function isFalsy(value: unknown): boolean {
+  return value == null || value === false;
+}
+
+function isInspectAsync(obj: unknown): obj is { inspect(): Promise<string> } {
+  return (obj as { _isRecordsSynchronous?: boolean } | null)?._isRecordsSynchronous === false;
+}
+
+function muPp(obj: unknown): string {
+  return isInspectAsync(obj) ? rbAnyToS(obj) : rbInspect(obj);
+}
+
+async function muPpAsync(obj: unknown): Promise<string> {
+  return isInspectAsync(obj) ? await obj.inspect() : muPp(obj);
+}
+
 function muPpForDiff(obj: unknown): string {
-  const str = rbInspect(obj);
+  const str = muPp(obj);
 
   const single = /(?<!\\|^)\\n/m.test(str);
   const double = /(?<=\\|^)\\n/m.test(str);
@@ -1076,7 +1124,7 @@ export function message(
 }
 
 function refute(test: unknown, msg: string | (() => string) | null = null): true {
-  msg ||= message(null, null, () => `Expected ${rbInspect(test)} to not be truthy`);
+  msg ||= message(null, null, () => `Expected ${muPp(test)} to not be truthy`);
   return assert(test == null || test === false, msg);
 }
 
@@ -1102,7 +1150,7 @@ export function assertEqual(
 }
 
 function refuteEqual(exp: unknown, act: unknown, msg: string | (() => string) | null = null): true {
-  msg = message(msg, null, () => `Expected ${rbInspect(act)} to not be equal to ${rbInspect(exp)}`);
+  msg = message(msg, null, () => `Expected ${muPp(act)} to not be equal to ${muPp(exp)}`);
   return refute(rbEqual(exp, act), msg);
 }
 
@@ -1116,12 +1164,12 @@ export function assertNotEqual(
 
 /** @noRailsEquivalent PERMANENT */
 export function assertNil(obj: unknown, msg: string | (() => string) | null = null): true {
-  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to be nil`);
+  msg = message(msg, null, () => `Expected ${muPp(obj)} to be nil`);
   return assert(obj == null || (obj as { isNil?: () => boolean }).isNil?.(), msg);
 }
 
 function refuteNil(obj: unknown, msg: string | (() => string) | null = null): true {
-  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to not be nil`);
+  msg = message(msg, null, () => `Expected ${muPp(obj)} to not be nil`);
   return refute(obj == null || (obj as { isNil?: () => boolean }).isNil?.(), msg);
 }
 
@@ -1137,8 +1185,7 @@ export function assertInstanceOf(
   msg = message(
     msg,
     null,
-    () =>
-      `Expected ${rbInspect(obj)} to be an instance of ${rbModToS(cls)}, not ${rbObjClassname(obj)}`,
+    () => `Expected ${muPp(obj)} to be an instance of ${rbModToS(cls)}, not ${rbObjClassname(obj)}`,
   );
 
   return assert(rbObjClass(obj) === cls, msg);
@@ -1152,7 +1199,7 @@ export function assertKindOf(
   msg = message(
     msg,
     null,
-    () => `Expected ${rbInspect(obj)} to be a kind of ${rbModToS(cls)}, not ${rbObjClassname(obj)}`,
+    () => `Expected ${muPp(obj)} to be a kind of ${rbModToS(cls)}, not ${rbObjClassname(obj)}`,
   );
 
   return assert(Object(obj) instanceof cls, msg);
@@ -1163,7 +1210,7 @@ export function assertNotKindOf(
   obj: unknown,
   msg: string | (() => string) | null = null,
 ): true {
-  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to not be a kind of ${rbModToS(cls)}`);
+  msg = message(msg, null, () => `Expected ${muPp(obj)} to not be a kind of ${rbModToS(cls)}`);
 
   return assertNot(Object(obj) instanceof cls, msg);
 }
@@ -1173,10 +1220,10 @@ export function assertMatch(
   obj: string,
   msg: string | (() => string) | null = null,
 ): RegExpExecArray | null {
-  msg = message(msg, null, () => `Expected ${rbInspect(matcher)} to match ${rbInspect(obj)}`);
+  msg = message(msg, null, () => `Expected ${muPp(matcher)} to match ${muPp(obj)}`);
   assert(
     typeof matcher === "string" || matcher instanceof RegExp,
-    () => `Expected ${rbInspect(matcher)} (${rbObjClassname(matcher)}) to respond to #=~`,
+    () => `Expected ${muPp(matcher)} (${rbObjClassname(matcher)}) to respond to #=~`,
   );
   if (typeof matcher === "string") matcher = new RegExp(regexpEscape(matcher));
   const lastMatch = matcher.exec(obj);
@@ -1190,7 +1237,7 @@ function refuteMatch(
   obj: string,
   msg: string | (() => string) | null = null,
 ): true {
-  msg = message(msg, null, () => `Expected ${rbInspect(matcher)} to not match ${rbInspect(obj)}`);
+  msg = message(msg, null, () => `Expected ${muPp(matcher)} to not match ${muPp(obj)}`);
   if (typeof matcher === "string") matcher = new RegExp(regexpEscape(matcher));
   return refute(matcher.exec(obj), msg);
 }
@@ -1232,11 +1279,7 @@ function refuteInstanceOf(
   obj: unknown,
   msg: string | (() => string) | null = null,
 ): true {
-  msg = message(
-    msg,
-    null,
-    () => `Expected ${rbInspect(obj)} to not be an instance of ${rbModToS(cls)}`,
-  );
+  msg = message(msg, null, () => `Expected ${muPp(obj)} to not be an instance of ${rbModToS(cls)}`);
   return refute(rbObjClass(obj) === cls, msg);
 }
 
@@ -1249,10 +1292,10 @@ function refuteOperator(
   msg: string | (() => string) | null = null,
 ): true {
   if (o2 === undefined) {
-    msg = message(msg, null, () => `Expected ${rbInspect(o1)} to not be ${op}`);
+    msg = message(msg, null, () => `Expected ${muPp(o1)} to not be ${op}`);
     return refute(rbFSend(o1, op), msg);
   }
-  msg = message(msg, null, () => `Expected ${rbInspect(o1)} to not be ${op} ${rbInspect(o2)}`);
+  msg = message(msg, null, () => `Expected ${muPp(o1)} to not be ${op} ${muPp(o2)}`);
   return refute(rbFSend(o1, op, o2), msg);
 }
 

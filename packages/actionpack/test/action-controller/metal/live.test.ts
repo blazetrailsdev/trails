@@ -73,7 +73,7 @@ describe("ActionController::Live::Buffer", () => {
   it("write after close raises (matches Rails IOError-on-closed-stream)", async () => {
     const buf = new Buffer(await makeResponse());
     await buf.close();
-    await expect(buf.write("x")).rejects.toThrow(IOError);
+    expect(() => buf.write("x")).toThrow(IOError);
   });
 
   it("close commits the underlying response", async () => {
@@ -108,14 +108,14 @@ describe("ActionController::Live::Buffer", () => {
   it("write after abort raises ClientDisconnected by default", async () => {
     const buf = new Buffer(await makeResponse());
     buf.abort();
-    await expect(buf.write("x")).rejects.toThrow(ClientDisconnected);
+    expect(() => buf.write("x")).toThrow(ClientDisconnected);
   });
 
   it("ignoreDisconnect=true silently swallows writes after abort", async () => {
     const buf = new Buffer(await makeResponse());
     buf.ignoreDisconnect = true;
     buf.abort();
-    await expect(buf.write("x")).resolves.toBe(1);
+    expect(buf.write("x")).toBe(1);
   });
 
   it("onError + callOnError fires the registered callback", async () => {

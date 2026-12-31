@@ -351,4 +351,5 @@ await t.get(links[0]);
 
 The test environment sets `LAUNCHY_DRY_RUN`, so no test opens a browser, and `BROWSER`,
 because on Linux the dry run needs a command to print. It writes
-its messages to a directory of its worker under `tmp/letter-opener-test`; call `clearMessages()` before each test.
+its messages under `tmp/letter-opener-test`, where `parallelizeSetup` in
+`test/test-helper.ts` gives each parallel worker its own directory; call `clearMessages()` before each test.

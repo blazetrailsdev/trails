@@ -93,7 +93,11 @@ describe("Thread::SizedQueue", () => {
     const q = new SizedQueue<number>(1);
     expect(q.max).toBe(1);
     let pushedTwo = false;
-    const pushes = [q.push(1), q.push(2).then(() => (pushedTwo = true)), q.push(3)];
+    const pushes = [
+      q.push(1),
+      Promise.resolve(q.push(2)).then(() => (pushedTwo = true)),
+      q.push(3),
+    ];
     await tick();
     expect(pushedTwo).toBe(false);
     expect(await q.pop()).toBe(1);

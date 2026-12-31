@@ -180,6 +180,28 @@ describe("SQLite3::Database over the node-sqlite engine", () => {
     await waiter.close();
   });
 
+  it("reads totalChanges on a new connection through the busy handler", async () => {
+    const path = `${getOs().tmpdir()}/engine-busy-total-${Date.now()}-${Math.random()}.sqlite3`;
+    paths.push(path);
+    const holder = new SQLite3.Database(path, { engine });
+    await holder.executeBatch2("CREATE TABLE t (a); BEGIN EXCLUSIVE;");
+    const waiter = new SQLite3.Database(path, { engine });
+    waiter.setBusyHandlerTimeout(1000);
+    const commit = new Promise((resolve) => setTimeout(resolve, 20)).then(() =>
+      holder.executeBatch2("COMMIT"),
+    );
+    expect(await waiter.totalChanges()).toBe(0);
+    await commit;
+    await waiter.close();
+
+    await holder.executeBatch2("BEGIN EXCLUSIVE");
+    const failing = new SQLite3.Database(path, { engine });
+    expect(() => failing.totalChanges()).toThrow(SQLite3.BusyException);
+    await holder.executeBatch2("ROLLBACK");
+    await holder.close();
+    await failing.close();
+  });
+
   it("binds a named parameter by its exact name, and rejects a prefix of another", async () => {
     const db = new SQLite3.Database(":memory:", { engine });
     const stmt = await db.prepare("SELECT :idx AS v");

@@ -65,7 +65,7 @@ export class Buffer extends ResponseBuffer<Queue<string | null>> {
     this.ignoreDisconnect = false;
   }
 
-  override async write(string: string | Uint8Array): Promise<number> {
+  override write(string: string | Uint8Array): number | Promise<number> {
     if (!this._response!.committed) {
       if (this._response!.headers.get("Cache-Control") === undefined) {
         this._response!.headers.set("Cache-Control", "no-cache");
@@ -73,25 +73,33 @@ export class Buffer extends ResponseBuffer<Queue<string | null>> {
       this._response!.deleteHeader("Content-Length");
     }
 
-    try {
-      await super.write(string);
-    } catch (e) {
+    const rescue = (e: unknown): number => {
       if (!(e instanceof ClosedQueueError)) throw e;
       if (this.isConnected) throw new IOError("closed stream");
-    }
+      return 0;
+    };
+    const written = (): number => {
+      if (!this.isConnected) {
+        this._buf.clear();
 
-    if (!this.isConnected) {
-      this._buf.clear();
-
-      if (!this.ignoreDisconnect) {
-        throw new ClientDisconnected("client disconnected");
+        if (!this.ignoreDisconnect) {
+          throw new ClientDisconnected("client disconnected");
+        }
       }
-    }
 
-    return rbStrBytesize(string);
+      return rbStrBytesize(string);
+    };
+
+    let pushed: number | Promise<number>;
+    try {
+      pushed = super.write(string);
+    } catch (e) {
+      pushed = rescue(e);
+    }
+    return pushed instanceof Promise ? pushed.catch(rescue).then(written) : written();
   }
 
-  writeln(string: string): Promise<number> {
+  writeln(string: string): number | Promise<number> {
     return this.write(string.endsWith("\n") ? string : `${string}\n`);
   }
 
@@ -225,10 +233,13 @@ export class Response extends DispatchResponse {
   }
 
   /** @internal */
-  async buildBuffer(response: DispatchResponse, body: Iterable<string>): Promise<Buffer> {
+  buildBuffer(response: DispatchResponse, body: Iterable<string>): Buffer | Promise<Buffer> {
     const buf = new Buffer(response);
-    for (const part of body) await buf.write(part);
-    return buf;
+    let written: unknown;
+    for (const part of body) {
+      written = written instanceof Promise ? written.then(() => buf.write(part)) : buf.write(part);
+    }
+    return written instanceof Promise ? written.then(() => buf) : buf;
   }
 }
 
@@ -291,9 +302,14 @@ export async function process(this: LiveControllerHost, name: string): Promise<v
   if (errorSet) throw error;
 }
 
-export async function setResponseBody(this: LiveControllerHost, body: unknown): Promise<void> {
-  await rbCallSuper(this, setResponseBody, body);
-  if (this.response) await this.response.close();
+export function setResponseBody(this: LiveControllerHost, body: unknown): void | Promise<void> {
+  const assigned = rbCallSuper(this, setResponseBody, body);
+  if (assigned instanceof Promise) {
+    return assigned.then(() => {
+      if (this.response) return this.response.close() as void | Promise<void>;
+    });
+  }
+  if (this.response) return this.response.close() as void | Promise<void>;
 }
 
 export interface SendStreamOptions {

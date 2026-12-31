@@ -16,7 +16,7 @@ Trails.application.configure(function () {
 
   this.config.actionMailer.deliveryMethod = "letterOpener";
   this.config.actionMailer.letterOpenerSettings = {
-    location: Trails.root()!.join("tmp", "letter-opener-test", env.VITEST_POOL_ID ?? "1"),
+    location: Trails.root()!.join("tmp", "letter-opener-test"),
   };
   this.config.actionMailer.defaultUrlOptions = { host: "www.example.com" };
   this.config.activeSupport.deprecation = "stderr";

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestCase } from "../lib/test-case.js";
+import { Parallelization } from "../lib/testing/parallelization.js";
 
 describe("ParallelizationTest", () => {
   let originalWorkerId: number | null;
@@ -38,9 +39,22 @@ describe("ParallelizationTest", () => {
   // PERMANENT-SKIP: `Parallelization` forks its workers and the test kills one by pid; Node's `child_process.fork` starts a fresh process rather than copying the parent (docs/porting/runtime-facts.md, "Runtime facts Node does not expose", the `fork` bullet).
   it.skip("shutdown handles dead workers gracefully");
 
-  // PERMANENT-SKIP: `Parallelization` is not ported, so it starts no DRb service (docs/porting/runtime-facts.md, "Runtime facts Node does not expose", the `fork` bullet).
+  // PERMANENT-SKIP: `Parallelization` forks no worker, so it starts no DRb service (docs/porting/runtime-facts.md, "Runtime facts Node does not expose", the `fork` bullet).
   it.skip("shutdown stops the DRb service started in initialize");
 
-  // PERMANENT-SKIP: `Parallelization` is not ported, so it has no cleanup hooks (docs/porting/runtime-facts.md, "Runtime facts Node does not expose", the `fork` bullet).
-  it.skip("shutdown calls run_cleanup_hooks");
+  it("shutdown calls run_cleanup_hooks", async () => {
+    let called = false;
+    Parallelization.runCleanupHook(() => {
+      called = true;
+    });
+
+    try {
+      const parallelization = new Parallelization(1);
+      await parallelization.shutdown();
+
+      expect(called).toBeTruthy();
+    } finally {
+      Parallelization.runCleanupHooks.pop();
+    }
+  });
 });
