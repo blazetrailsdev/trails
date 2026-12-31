@@ -867,6 +867,10 @@ describe("a block inside a synchronous function", () => {
     now: () => {
       throw new Error("now");
     },
+    tt: (block: (i: number) => unknown) => {
+      block(0);
+      throw new Error("now");
+    },
     fail: () => Promise.reject(new Error("boom")),
     li: async (block: () => unknown) => (await block(), "L"),
     rescue: async (block: () => unknown) => {
@@ -951,6 +955,33 @@ describe("a block inside a synchronous function", () => {
       "[0]4z",
     ],
     ["<% G function v(a: number): void; function v(a: any) { return id(a) } g(); v(1) %>z", "0z"],
+    ["<% H %><%= await g(3) %>z", "[3]Lz"],
+    ["<% H const h = await g(3) %><%= h %>z", "[3]Lz"],
+    ["<% H if (await g(3)) { %>y<% } %>z", "[3]yz"],
+    ["<% H const q = await Promise.all([g(1), g(2)]) %><%= q %>z", "[[12]]L,Lz"],
+    ["<% H const o = { a: g(1), b: await g(2) } %><%= o.b %>z", "[[12]]Lz"],
+    ["<% J const h = [g(), await later(1, 8)] %>z", "0bz"],
+    ["<% J id(g(), await later(1, 8)) %>z", "0bz"],
+    ["<% J if (g() || await later(1, 8)) { } %>z", "0bz"],
+    ["<% J const o = { a: g(), b: await later(2, 8) } %>z", "0bz"],
+    [
+      "<% J const h = `${g()}${await later(1)}`, k = g() ? 1 : await id<number>(3) %><%= k %>z",
+      "0b0b3z",
+    ],
+    ["<% const g = () => { tt(L) }; try { g() } catch { %>c<% } %>z", "0cz"],
+    ["<% const g = () => { try { tt(L) } catch { } }; g() %>z", "0z"],
+    [
+      "<% async function* g() { %>a<% yield 1; %>b<% yield 2 } for await (const x of g()) { %>(<%= x %>)<% } %>z",
+      "a(1)b(2)z",
+    ],
+    [
+      "<% const o = { async *g() { times(1, L); yield 1 } }; for await (const x of o.g()) { %>(<%= x %>)<% } %>z",
+      "0(1)z",
+    ],
+    [
+      "<% const o = { async *g() { yield 1 } }; for await (const x of o.g()) { %>(<%= x %>)<% } %>z",
+      "(1)z",
+    ],
     ["<% G declare function dd(a: number): void; g() %>z", "0z"],
     [
       "<% G const q = xs as (number | string)[], r = xs satisfies (number)[]; g() %><%= q.length %>",
@@ -965,8 +996,10 @@ describe("a block inside a synchronous function", () => {
     ],
   ])("%s", async (src, html) => {
     const code = src
+      .replace(/\bH(?= )/, "const g = (x) => li(() => { %>[<%= later(x) %>]<% });")
+      .replace(/\bJ(?= )/, "const g = () => { times(1, (i) => { %><%= later(i) %>b<% }) };")
       .replace(/\bG(?= )/, G)
-      .replace(/, L\)/g, `, ${L})`)
+      .replace(/([( ])L\)/g, (_, before) => `${before}${L})`)
       .replace(/, W\)/g, `, ${W})`);
     expect(await run(code, locals)).toBe(html);
   });
@@ -1012,6 +1045,8 @@ describe("a block inside a synchronous function", () => {
           `<% const g = async () => { await later(1); times(1, ${F}) }; try { await g() } catch { %>c<% } %>z`,
           "cz",
         ],
+        [`<% const g = () => { try { tt(${F}) } catch { } }; g() %>z`, "z"],
+        [`<% const g = () => atimes(1, ${F}); await Promise.allSettled([g()]) %>z`, "z"],
         [`<% const g = () => { times(1, ${F}) }; try { g() } catch { %>c<% } %>z`, "cz"],
         [`<% const g = () => { times(1, ${F}); now() }; try { g() } catch { %>c<% } %>z`, "cz"],
       ]) {

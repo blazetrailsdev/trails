@@ -185,9 +185,12 @@ b = g()`) interleave as two blocks of one helper do;
 - the block's error is raised at the end of that statement. A `try` around the
   statement catches it; a `try` inside the function cannot;
 - a helper that returns a promise keeps its block's error in that promise. When
-  the function returns the promise, only a statement that is the handled call
-  itself (`g().catch(done)`) counts as handling it. After `const p = g()`, or in
-  `await Promise.allSettled([g()])`, the error is raised.
+  the function returns the promise, only a statement that is one call can handle
+  it: `g().catch(done)`, `await Promise.allSettled([g()])`. A statement that
+  keeps the value (`const p = g()`, `const q = await Promise.allSettled([g()])`)
+  raises the error;
+- when a helper throws after it has yielded, the block's output is still waited
+  for, and its error is dropped.
 
 What a condition or loop header starts (`if (g()) {`) is waited for before the
 next output or at the end of the next statement, and whatever is left at the end
