@@ -4506,7 +4506,7 @@
 {"package":"activerecord","rubyFile":"type/hash_lookup_type_map.rb","rubyName":"perform_fetch","digest":"8d242baf0e41f6df","ref":"v8.1.4.1"},
 {"package":"activerecord","rubyFile":"type/hash_lookup_type_map.rb","rubyName":"register_type","digest":"5987790db3fb18e8","ref":"v8.1.4.1"},
 {"package":"activerecord","rubyFile":"type/internal/timezone.rb","rubyName":"default_timezone","digest":"c7428e338b5c19c6","ref":"v8.0.2"},
-{"package":"activerecord","rubyFile":"type/internal/timezone.rb","rubyName":"initialize","digest":"3981a40beb0af5df","ref":"v8.0.2","tsFiles":["type/date.ts"]},
+{"package":"activerecord","rubyFile":"type/internal/timezone.rb","rubyName":"initialize","digest":"3981a40beb0af5df","ref":"v8.0.2","tsFiles":["type/time.ts"]},
 {"package":"activerecord","rubyFile":"type/internal/timezone.rb","rubyName":"is_utc?","digest":"1f69164dbe5a8437","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"type/json.rb","rubyName":"accessor","digest":"c44a5ab08cd2d7ef","ref":"v8.0.2"},
 {"package":"activerecord","rubyFile":"type/json.rb","rubyName":"changed_in_place?","digest":"f9256512edba186d","ref":"v8.0.2"},

@@ -200,19 +200,21 @@ function serializeHash(argument: AnyHash): Record<string, unknown> {
 
 /** @internal */
 async function deserializeHash(serializedHash: AnyHash): Promise<unknown> {
-  const hash = transformValues(serializedHash, (v) => v) as AnyHash;
-  let result: AnyHash | ReturnType<typeof transformSymbolKeys> = hash;
-  for (const key of eachKey(hash)) {
-    const v = hashAref(hash, key);
-    hashAset(hash, key, await deserializeArgument(v));
+  let result: AnyHash | ReturnType<typeof transformSymbolKeys> = transformValues(
+    serializedHash,
+    (v) => v,
+  );
+  for (const key of eachKey(serializedHash)) {
+    const v = hashAref(serializedHash, key);
+    hashAset(result, key, await deserializeArgument(v));
   }
   let symbolKeys: unknown;
-  if (rtest(hashDelete(hash, WITH_INDIFFERENT_ACCESS_KEY))) {
-    result = withIndifferentAccess(hash as Record<string, unknown>);
-  } else if (rtest((symbolKeys = hashDelete(hash, SYMBOL_KEYS_KEY)))) {
-    result = transformSymbolKeys(hash, symbolKeys as string[]);
-  } else if (rtest((symbolKeys = hashDelete(hash, RUBY2_KEYWORDS_KEY)))) {
-    result = transformSymbolKeys(hash, symbolKeys as string[]);
+  if (rtest(hashDelete(result, WITH_INDIFFERENT_ACCESS_KEY))) {
+    result = withIndifferentAccess(result as Record<string, unknown>);
+  } else if (rtest((symbolKeys = hashDelete(result, SYMBOL_KEYS_KEY)))) {
+    result = transformSymbolKeys(result as AnyHash, symbolKeys as string[]);
+  } else if (rtest((symbolKeys = hashDelete(result, RUBY2_KEYWORDS_KEY)))) {
+    result = transformSymbolKeys(result as AnyHash, symbolKeys as string[]);
     result = rbHashSRuby2KeywordsHash(result);
   }
   return result;

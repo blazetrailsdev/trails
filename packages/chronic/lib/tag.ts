@@ -10,8 +10,8 @@ export class Tag<T = unknown> {
   /** @internal */
   now?: RubyTime;
 
-  constructor(type: T, options: Record<string, unknown> = {}) {
-    this.type = type;
+  constructor(type: T | string, options: Record<string, unknown> = {}) {
+    this.type = type as T;
     this.options = options;
   }
 

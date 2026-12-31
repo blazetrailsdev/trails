@@ -193,7 +193,7 @@ export class GeneratedAttributeMethods {
   }
 }
 
-export interface AttributeMethodsHost extends ThisParameterType<typeof loadSchema> {
+export type AttributeMethodsHost = ThisParameterType<typeof loadSchema> & {
   name: string;
   /** @internal */
   _attributeMethodsGenerated?: boolean;
@@ -216,7 +216,7 @@ export interface AttributeMethodsHost extends ThisParameterType<typeof loadSchem
     attrName: string,
     options: { owner: CodeGenerator; as: string; override?: boolean },
   ): void;
-}
+};
 
 const __FILE__ = import.meta.url;
 const __LINE__ = 0;

@@ -1548,7 +1548,9 @@ export class Hash<K, V> extends Map<K, V> {
    * @noRailsEquivalent PERMANENT
    */
   toJSON(state: unknown): this | Record<string, V>;
+  /** @noRailsEquivalent PERMANENT */
   toJSON(): Record<string, V>;
+  /** @noRailsEquivalent PERMANENT */
   toJSON(state?: unknown): this | Record<string, V> {
     if ((state as { [generatorState]?: true } | null)?.[generatorState]) return this;
     const result = Object.create(null) as Record<string, V>;

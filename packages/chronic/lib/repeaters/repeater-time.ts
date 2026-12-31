@@ -35,8 +35,7 @@ export class Tick {
   }
 }
 
-export class RepeaterTime extends Repeater<Tick | string> {
-  declare type: Tick;
+export class RepeaterTime extends Repeater<Tick> {
   static Tick = Tick;
 
   /** @internal */
