@@ -283,11 +283,11 @@ const includersIn = bySource((link: Link) => {
 
 const loadedModules = bySource((link: Link) =>
   link.sources
-    .filter(({ text }) => /\bimport\s*\(|\*\s*as\b/.test(text))
+    .filter(({ text }) => /\b(import|require)\s*\(|\*\s*as\b/.test(text))
     .flatMap(({ sourceFile }) => nodesIn(sourceFile))
     .flatMap((node): (ts.Expression | undefined)[] => {
       if (ts.isCallExpression(node))
-        return node.expression.kind === ts.SyntaxKind.ImportKeyword ? [node.arguments[0]] : [];
+        return /^(import|require)$/.test(node.expression.getText()) ? [node.arguments[0]] : [];
       if (!/^Namespace(Im|Ex)port$/.test(ts.SyntaxKind[node.kind])) return [];
       const { parent } = node as ts.NamespaceExport;
       const { moduleSpecifier } = (
@@ -352,7 +352,8 @@ function isResolved(
     !ts.isStringLiteral(module) ||
     [...exported].some((text) => {
       const target = link({ text }, module);
-      return !!target && keyOf(target) === key;
+      const isRequired = /^require\b/.test(module.parent.getText());
+      return target ? keyOf(target) === key : isRequired && /^[^a-z]/.test(module.text);
     });
   const inHeritage = new RegExp(
     `\\bextends\\b[^{;]*(?<![\\w$])(${[...exported].join("|").replaceAll("$", "\\$")})\\b`,

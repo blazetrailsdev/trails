@@ -59,7 +59,7 @@ describe("Thor", () => {
 describe("Thor.Group", () => {
   it("has the class macros of a command class", () => {
     expectTypeOf(Counter.start(["3"])).toEqualTypeOf<Promise<unknown>>();
-    expectTypeOf(Counter.desc()).toEqualTypeOf<string | null>();
+    expectTypeOf(Counter.desc()).toEqualTypeOf<string | null | Promise<string | null>>();
     // @ts-expect-error method_option is a macro of Thor, not of Thor::Group
     Counter.methodOption("force");
   });

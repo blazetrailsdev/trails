@@ -1156,7 +1156,8 @@ function scopeReturn(info: ClassInfo, call: ScopeCall): string | undefined {
     });
   };
   const types = (call.returns ?? []).map((returned) => {
-    if (!returned.type && !returned.through) return call.isAsync ? undefined : "any";
+    if (!returned.type && !returned.through)
+      return call.isAsync || returned.isFalsy ? undefined : "any";
     const [type, through] = [render(returned.type), render(returned.through)];
     if (!type || !through) return type ?? through;
     return `(${type} extends infer __T ? [unknown] extends [__T] ? ${through} : __T : never)`;

@@ -388,7 +388,7 @@ export class Group<GroupOptions = Base["options"]> {
   declare static selfTask: typeof Group.selfCommand;
 
   /** @internal */
-  static baseclass(this: GroupClass): unknown {
+  static baseclass(this: GroupClass): GroupClass {
     return Group;
   }
 

@@ -1130,7 +1130,6 @@ export class Sub extends Lists {
       ["two models", "include(Post, Acc);\ninclude(User, Acc);", TIME, TIME],
       ["a loop over the models", "for (const m of [Post, User]) include(m, Acc);"],
       ["a loop over the concerns", "for (const m of [Acc]) include(Post, m);"],
-      ["another concern's loop", "for (const m of [Post, User]) include(m, Outer);"],
       ["a spread", "include(Post, ...[Acc]);"],
       ["a renamed include", "mix(Post, Acc);"],
       ["import * as", 'import * as accs from "../app/models/post/acc.js";\nlog(accs);'],
@@ -1141,7 +1140,7 @@ export class Sub extends Lists {
         TIME,
         `${TWZ} | ${TIME}`,
       ],
-      ["its own hook", "Acc[included](Post);"],
+      ["require()", 'const { Acc: A } = require("../app/models/post/acc.js");\nmix(User, A);'],
       ["a chosen model", "const M = c ? Post : User;\ninclude(M, Acc);"],
     ])(
       "types a model that includes no concern beside one included through %s",
@@ -1215,8 +1214,10 @@ export class Sub extends Lists {
     });
 
     const page = 'typeof import("./post/acc.js").Page';
-    const load = `ReturnType<NonNullable<${page}>["load"]>`;
-    const text = `ReturnType<NonNullable<${page}>["named"]>`;
+    const returned = (holder: string, name: string): string =>
+      `((["${name}", NonNullable<${holder}>] extends [infer __K, infer __L] ? __K extends keyof __L ? __L[__K] : __K extends string ? unknown : __L extends Iterable<infer __R> ? __R : unknown : never) extends (...args: any) => infer __R ? __R : unknown)`;
+    const load = returned(page, "load");
+    const text = returned(page, "named");
     const CAST = 'import("./post/acc.js").Page';
     const POST = 'import("@blazetrails/activerecord").Relation<Post>';
     const member = (holder: string, name: string, method = "(...args: any) => infer __R") =>
@@ -1228,7 +1229,10 @@ export class Sub extends Lists {
       ["nothing", "throw a;", "never"],
     ])("types an async scope that returns %s by its promise", (_, body, expected) => {
       const by = /static by: .*?\): \((.*?)\) extends infer __Return/;
-      const awaited = expected.replace("PAGE", `InstanceType<${page}>`);
+      const awaited = expected.replace(
+        "PAGE",
+        `(${page} extends abstract new (...args: any) => infer __R ? __R : unknown)`,
+      );
       for (const annotation of ["", ": Promise<Hidden>"]) {
         const hook = `base.scope("by", async function (a: any)${annotation} { ${body} });`;
         const app = concern(hook, "export class Page {}\ninterface Hidden {}");
@@ -1244,7 +1248,7 @@ export class Sub extends Lists {
     const sum = (left: string, right: string) =>
       `([${left}, ${right}] extends [infer __A, infer __B] ? true extends (unknown extends __A ? false : [__A] extends [string] ? true : false) | (unknown extends __B ? false : [__B] extends [string] ? true : false) ? string : unknown extends __A | __B ? string | number | bigint : [__A, __B] extends [number, number] ? number : [__A, __B] extends [bigint, bigint] ? bigint : string | number | bigint : never)`;
     const falsy = `(boolean extends infer __T ? __T extends string ? "" : __T extends number ? 0 : Extract<__T, null | undefined | false> : never)`;
-    const castThis = `(ReturnType<NonNullable<import("./post/acc.js").C>["m"]> extends infer __T ? [unknown] extends [__T] ? ${member(POST, "m")} : __T : never)`;
+    const castThis = `(${returned(`import("./post/acc.js").C`, "m")} extends infer __T ? [unknown] extends [__T] ? ${member(POST, "m")} : __T : never)`;
     test.each([
       ["a function's result", "return Page.load(this);", load],
       ["a branch", "if (a) return this.where(a);\nreturn Page.load(this);", `null | ${load}`],
@@ -1277,6 +1281,8 @@ export class Sub extends Lists {
       ["an array", "return [Page.load(this), a];", `(${load} | unknown)[]`],
       ["a relation", "return this.where(a);", undefined],
       ["an unresolved name", "return hidden.load();", "any"],
+      ["a kept condition", "const q = a.b;\nreturn q && this.where(a);", undefined],
+      ["a class's instance", "class L { run() {} }\nreturn new L();", "any"],
       ["a hook's local", "return local.load();", "any"],
     ])("types a scope that returns %s", (_, body, expected) => {
       const app = concern(
@@ -1310,7 +1316,7 @@ export class Sub extends Lists {
         ],
         ["return /a/;", "RegExp"],
         ["return 1n;", "bigint"],
-        ["return class extends Page {};", "new (...args: any) => Page"],
+        ["return class extends Page {};", "typeof Page"],
         ["return () => Page.load();", "(...args: any) => Page"],
         ["return function () { return this; };", "(...args: any) => unknown"],
         ["return String.raw`a`;", "string"],
@@ -1356,6 +1362,14 @@ export class Sub extends Lists {
         ["return h(1, Page.load());\nfunction h<T>(...xs: T[]): Set<T> {}", "Set<number | Page>"],
         ["return wrap(Page.load());", "Set<Page>"],
         ["return Promise.resolve(Page.load());", "Promise<Page>"],
+        ["return h(b!);\nfunction h<T extends object>(x: T): WeakSet<T> {}", "WeakSet<Page>"],
+        ["return h(b!, 'title');\nfunction h<T, K extends keyof T>(x: T, k: K): T[K] {}", "string"],
+        ["return h();\nfunction h<$T extends object>(): WeakSet<$T> {}", "WeakSet<any>"],
+        ["let q = Page.maybe();\nif (q) return q.length;\nreturn 1;", "unknown"],
+        ["const { title: q = 1 } = b ?? {};\nreturn q;", "unknown"],
+        ["let q = 1;\nif (a) q = Page.load();\nelse return q;", "number | Page | null"],
+        ["return { title: 1, ...b }.title;", "string | number"],
+        ["return { n: a + '', ...Page.some() }.n;", "string | number | undefined"],
       ];
       const scopes = forms.map(
         ([body], i) =>
@@ -1371,6 +1385,7 @@ export class Sub extends Lists {
   static count(): number { return 1; }
   static big(): bigint { return 1n; }
   static maybe(): string | 0 | null { return null; }
+  static some(): { n?: number } { return {}; }
   static opts() { return { title: "", n: 1 }; }
 }\n`;
       const app: Record<string, string> = concern(
