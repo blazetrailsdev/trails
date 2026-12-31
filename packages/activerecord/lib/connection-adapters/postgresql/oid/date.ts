@@ -28,8 +28,8 @@ export class Date extends DateType {
   }
 
   override typeCastForSchema(value: unknown): unknown {
-    if (value === DateInfinity) return "::Float::INFINITY";
-    if (value === DateNegativeInfinity) return "-::Float::INFINITY";
+    if (value === DateInfinity) return "Infinity";
+    if (value === DateNegativeInfinity) return "-Infinity";
     return super.typeCastForSchema(value);
   }
 }

@@ -32,7 +32,7 @@ describe("PostgreSQL OID types take Rails' control flow", () => {
     expect(type.castValue(3600)).toBe(3600);
     expect(type.serialize("P1D")).toBe("P1D");
     expect(type.serialize(true)).toBe(true);
-    expect(type.typeCastForSchema(null)).toBe("nil");
+    expect(type.typeCastForSchema(null)).toBe("null");
     expect(type.typeCastForSchema('a"b')).toBe('"a\\"b"');
   });
 

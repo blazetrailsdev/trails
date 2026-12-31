@@ -487,12 +487,43 @@ def ruby_of(template)
   end.join
 end
 
+class StructVisitor < Prism::Visitor
+  attr_reader :classes
+
+  def initialize
+    super
+    @classes = {}
+    @owners = []
+  end
+
+  def visit_module_node(node) = owned(node) { super }
+
+  def visit_class_node(node)
+    owned(node) do
+      superclass = Sorbet.own_base_of(node) == :struct ? true : node.superclass&.slice
+      @classes[@owners.join("::")] = superclass if superclass
+      super
+    end
+  end
+
+  private
+
+  def owned(node)
+    @owners.push(node.constant_path.slice)
+    yield
+  ensure
+    @owners.pop
+  end
+end
+
+Sorbet.structs = ARGV.drop(2)
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
   next [file, RouteVisitor.new(JSON.parse(source)).names] if ARGV.first == "routes"
   next [file, InflectionVisitor.read(source).then { |read| { acronyms: read.acronyms, rules: read.rules } }] if ARGV.first == "inflections"
+  next [file, StructVisitor.new.tap { |visitor| Prism.parse(source).value.accept(visitor) }.classes] if ARGV.first == "structs"
   visitor = CallVisitor.new
   source = ruby_of(source) if file.end_with?(".erb")
-  root = Prism.parse(ARGV.last == "sorbet" ? Sorbet.strip(source) : source).value
+  root = Prism.parse(ARGV[1] == "sorbet" ? Sorbet.strip(source) : source).value
   root.accept(visitor)
   [file, visitor.extracted]
 end

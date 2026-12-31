@@ -65,7 +65,8 @@ export class ValueType<T = unknown> {
   }
 
   typeCastForSchema(value: unknown): unknown {
-    return inspect(value);
+    if (typeof value === "bigint" || value instanceof Uint8Array) return inspect(value);
+    return JSON.stringify(value);
   }
 
   isBinary(): boolean {

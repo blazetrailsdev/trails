@@ -1,6 +1,27 @@
 import type { AssertionReceipt } from "../../parity/lib/test-compare/assertion-receipts.js";
 
+const dumpedRange = (test: string, ...rows: (readonly [line: number, dumped: string])[]) => ({
+  [`activerecord:adapters/postgresql/range_test.rb › PostgresqlRangeTest › type cast for schema with ${test}`]:
+    rows.map(([line, dumped]) => ({
+      kind: "assert_equal",
+      value: `s:${dumped}`,
+      as: "assert_equal",
+      reason: `adapters/postgresql/range_test.rb:${line} asserts the Ruby literal \`${dumped}\` — the dump is a TypeScript file, which has no range literal`,
+    })),
+});
+
 export const activerecord: Record<string, AssertionReceipt[]> = {
+  ...dumpedRange("date subtype", [666, '"2024-01-01"..."2025-01-01"']),
+  ...dumpedRange(
+    "infinity date range",
+    [699, '-::Float::INFINITY..."2025-01-01"'],
+    [701, '"2024-01-01"...::Float::INFINITY'],
+  ),
+  ...dumpedRange("infinity", [682, "-::Float::INFINITY..::Float::INFINITY"]),
+  ...dumpedRange("integer subtype", [658, "1...10"], [659, "1..10"]),
+  ...dumpedRange("nil bounds", [691, "nil..10"], [692, "1..nil"]),
+  ...dumpedRange("nil date range", [709, 'nil..."2025-01-01"'], [711, '"2024-01-01"...nil']),
+  ...dumpedRange("timestamp subtype", [674, '"2024-01-01 00:00:00"..."2025-01-01 00:00:00"']),
   "activerecord:adapters/sqlite3/sqlite3_adapter_test.rb › SQLite3AdapterTest › schema dump with multiline expression index":
     [
       {

@@ -87,7 +87,8 @@ take too, prints everything, and `--json` always has everything.
 
 An app that uses [Sorbet](https://sorbet.org) is read as if its annotations were not there: `sig`, `extend T::Sig`,
 `abstract!`, `type_member` and the like are no calls, `T.must(x)`, `T.let(x, …)`, `T.cast`, `T.unsafe`, `T.bind`, `T.absurd`, `T.reveal_type` and `T.assert_type!` are `x`,
-the `const` and `prop` of a `T::Struct` are readers, and a `T::Enum` is a class with constants. [`scaffold`](#scaffold) writes
+`T::Array[X]` is `Array` (and so for `Hash`, `Set` and the like), the `const` and `prop` of a `T::Struct`, or of a class that descends from
+one of the app, are readers, and a `T::Enum` is a class with constants. [`scaffold`](#scaffold) writes
 both as TypeScript. An app
 that defines a top-level `T` or a `sig` method of its own, in any file, is read as written throughout.
 
@@ -186,9 +187,11 @@ pnpm trails-parity scaffold
   field that is nilable or has a default is optional, and a default that is not a literal throws when it is needed. A `T::Enum`
   is a `const` object of its values and a type of the same name. A type that is not a scalar, a class of the app, or a
   `T.nilable`, `T.any`, `T::Array` or `T::Hash` of those is `unknown`. A field whose reader the class writes itself
-  is kept in `_name`. Signatures of methods are not translated, and the fields of a class that inherits from the app's own
-  `T::InexactStruct` are not written: add those yourself.
-- The tasks of a `.rake` file are not written. Port them yourself.
+  is kept in `_name`. A class that descends from a struct of the app takes the inherited fields too and passes them to `super`.
+  Signatures of methods are not translated.
+- A `.rake` file becomes a `.rake.ts` file, which imports `@blazetrails/rake`. Each task is written in its namespaces with its
+  description, arguments and prerequisites, in the Ruby order. Names are in kebab-case, arguments in camelCase, and the block
+  throws as a method does. A task whose name is not a literal is not written.
 - The port's dump of each database (`db/schema.ts`, `db/queue_schema.ts`) is written from
   the Rails one.
 - Each migration the port has no version of is written at the path the `schema` level pairs
@@ -200,8 +203,9 @@ pnpm trails-parity scaffold
 
 An option such as `types: Leafable::TYPES` throws as soon as its model is loaded, so
 port those first. So does a regexp JavaScript cannot express, such as one with `(?>`,
-`[[:alpha:]]` or a backreference. A superclass or included module that is neither in the app nor
-known to trails throws too: it is declared as `any` under a `TODO` comment. The block of an
+`[[:alpha:]]` or a backreference. A superclass or included module is imported from
+the package that ports it. One that is neither in the app nor exported by trails throws too: it is declared as `any` under a
+`TODO` comment, which says whether its gem has a port. The block of an
 association or attachment is left empty under one. Constants, `attr_*`, the filters of a
 controller class, templates and macros that the report does not count are not written. Files
 that `exclude` or `disabled` names are left out.
@@ -529,7 +533,7 @@ of calls and where they are. With `--level` or `--missing` it also lists:
   on it. It is usually a local of a partial or a method a gem adds.
 
 - `coveredGems` and `unportedGems`: the receiver is a constant of a gem, such as `I18n.t` or `Stripe::Charge.create`. The
-  first are the gems trails covers, the second those with no port. The count says who the calls go to and nothing about whether a
+  first are the gems trails covers, with those in `levels.gems.exclude` and `levels.gems.localPackages`, the second those with no port. The count says who the calls go to and nothing about whether a
   port has the method: [`gem <dir>`](#scoring-a-gem-port) says that. A constant the app defines is the app's. A gem
   of `Gemfile.lock` named `turbo-rails` or `concurrent-ruby` has the constant `Turbo` or `Concurrent`. A constant that shares
   only its first word with a gem of `Gemfile.lock` counts for that gem when the gem has no port, and stays unresolved otherwise.

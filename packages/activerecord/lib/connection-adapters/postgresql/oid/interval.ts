@@ -2,7 +2,6 @@ import "../../../constants.postgresql-oid-interval.generated.js";
 import { ConnectionAdapters } from "../../../namespaces.js";
 import { ValueType } from "@blazetrails/activemodel";
 import { Duration } from "@blazetrails/activesupport";
-import { rbInspect } from "@blazetrails/ruby-compat/object";
 
 export class Interval extends ValueType<Duration> {
   override type(): string {
@@ -35,7 +34,7 @@ export class Interval extends ValueType<Duration> {
   }
 
   override typeCastForSchema(value: unknown): string {
-    return rbInspect(this.serialize(value));
+    return JSON.stringify(this.serialize(value));
   }
 }
 

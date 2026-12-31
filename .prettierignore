@@ -36,6 +36,8 @@ examples/*/parity/call-mismatches-exclude/
 packages/msgpack/parity/corpus/
 # One pin per line (body-pins.ts#serializeShard), which Prettier would expand.
 packages/*/parity/body-pins.json
+# One Rails package per line, then the gems (scripts/ported-constants.ts).
+packages/app-parity/lib/ported-constants.json
 # One ledger row per line (bump-ledger.ts#serializeLedger).
 vendor/*/bump-ledger/*.json
 vendor/*/bump-ledger/pairs/*.json

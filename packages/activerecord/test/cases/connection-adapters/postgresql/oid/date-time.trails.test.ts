@@ -83,8 +83,8 @@ describe("PostgreSQL::OID::DateTime", () => {
   });
 
   it("type_cast_for_schema renders infinity sentinels", () => {
-    expect(type.typeCastForSchema(DateInfinity)).toBe("::Float::INFINITY");
-    expect(type.typeCastForSchema(DateNegativeInfinity)).toBe("-::Float::INFINITY");
+    expect(type.typeCastForSchema(DateInfinity)).toBe("Infinity");
+    expect(type.typeCastForSchema(DateNegativeInfinity)).toBe("-Infinity");
   });
 
   it("rejects BC timestamps with out-of-range components", () => {

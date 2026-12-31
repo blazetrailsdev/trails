@@ -28,8 +28,8 @@ describe("PostgreSQL::OID::Date", () => {
   });
 
   it("type_cast_for_schema renders the infinity sentinels", () => {
-    expect(type.typeCastForSchema(DateInfinity)).toBe("::Float::INFINITY");
-    expect(type.typeCastForSchema(DateNegativeInfinity)).toBe("-::Float::INFINITY");
+    expect(type.typeCastForSchema(DateInfinity)).toBe("Infinity");
+    expect(type.typeCastForSchema(DateNegativeInfinity)).toBe("-Infinity");
   });
 
   it("cast_value is the Rails-named hook cast delegates to", () => {

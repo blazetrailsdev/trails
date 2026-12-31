@@ -385,7 +385,9 @@ describe.runIf(hasRuby)("trails-parity scaffold", () => {
     });
     await scaffold(await appFor(), []);
     expect(await read("lib/errors.ts")).not.toContain("TODO");
-    expect(await read("lib/encoding-error.ts")).toMatch(/TODO.*Racc::ParseError has no known port/);
+    expect(await read("lib/encoding-error.ts")).toContain(
+      'import { ParseError } from "@blazetrails/ruby-compat/racc/parser";',
+    );
     expect(await read("lib/shop/missing.ts")).toContain(
       'import { KeyError } from "./key-error.ts";',
     );
@@ -431,7 +433,7 @@ if (!isA(Object.getPrototypeOf(Missing), compat.KeyError)) throw new Error("Miss
     const unreachable = await read("lib/unreachable.ts");
     expect(unreachable).toContain('import { SocketError } from "@blazetrails/ruby-compat";');
     expect(unreachable.match(/TODO.*/g)).toEqual([
-      "TODO lib/unreachable.rb:2: Timeout::ExitException has no known port",
+      "TODO lib/unreachable.rb:2: Timeout::ExitException is not exported by its port",
     ]);
     expect(await read("lib/shop/closed.ts")).toContain(
       'import { SocketError } from "./socket-error.ts";',

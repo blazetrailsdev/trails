@@ -454,7 +454,8 @@ export async function compareApp(
     items.unshift(...taskItems(info.tasks ?? [], port.tasks));
     const macros: ItemResult[] = [];
     if (level === "controllers") macros.push(...controllerItems(info, port, app.levels));
-    if (level === "jobs") macros.push(...jobItems(rubyFile, info.filters ?? [], port.filters));
+    if (level === "jobs")
+      macros.push(...jobItems(rubyFile, info.filters ?? [], port.filters, listed));
     const lines = new Set(macros.map((item) => item.line));
     const filters = (info.filters ?? []).filter((f) => lines.has(f.line));
     const called = calledMacros(info, listed);
@@ -497,22 +498,40 @@ async function claimedFiles(rubyRoot: string, levels: ResolvedLevels, base = RUB
   return [...new Set(found.flat())];
 }
 
-async function isSorbetApp(rubyRoot: string, levels: ResolvedLevels): Promise<boolean> {
+async function sorbetStructs(
+  rubyRoot: string,
+  levels: ResolvedLevels,
+  cache: ExtractCache,
+): Promise<string[] | null> {
   const files = (await claimedFiles(rubyRoot, levels)).filter((f) => f.endsWith(".rb"));
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
-  return !sources.some((source) => OWN_SORBET.test(source));
+  if (sources.some((source) => OWN_SORBET.test(source))) return null;
+  if (!sources.some((source) => /\bT::\w*Struct\b/.test(source))) return [];
+  const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
+  const read = await extractCalls<Record<string, string | true>>("structs", byFile, cache);
+  const classes = new Map(Object.values(read).flatMap((found) => Object.entries(found)));
+  const isStruct = (name: string, seen: readonly string[] = []): boolean => {
+    const superclass = classes.get(name);
+    if (typeof superclass !== "string" || seen.includes(name)) return superclass === true;
+    const nesting = superclass.startsWith("::") ? [] : name.split("::").slice(0, -1);
+    const parent = [...nesting.map((_, i) => nesting.slice(0, nesting.length - i)), []]
+      .map((scope) => [...scope, superclass.replace(/^::/, "")].join("::"))
+      .find((constant) => classes.has(constant));
+    return parent !== undefined && isStruct(parent, [...seen, name]);
+  };
+  return [...classes.keys()].filter((name) => classes.get(name) !== true && isStruct(name)).sort();
 }
 
 export async function parseRuby(
   levels: ResolvedLevels,
   files: Readonly<Record<string, readonly [level: string, source: string]>>,
   ruby = "ruby",
-  isSorbet = true,
+  structs: readonly string[] | null = [],
 ): Promise<Record<string, RubyFile>> {
   const [models, jobs, other] = [levels.models, levels.jobs, levels.other].map(({ macros }) =>
     Object.keys(macros ?? {}),
   );
-  const sorbet = isSorbet ? ["sorbet"] : [];
+  const sorbet = structs ? ["sorbet", ...structs] : [];
   const macros = { filters: filterMacros(levels), models, levels: [...jobs, ...other], sorbet };
   const args = [File.join(import.meta.dirname, "extract-ruby-app.rb"), JSON.stringify(macros)];
   return JSON.parse(await runRuby(ruby, "load ARGV.shift", args, JSON.stringify(files)));
@@ -523,15 +542,15 @@ export async function extractRuby(
   cache: ExtractCache = new ExtractCache(),
   ruby = "ruby",
 ): Promise<Record<string, RubyFile>> {
-  const isSorbet = await isSorbetApp(rubyRoot, levels);
+  const structs = await sorbetStructs(rubyRoot, levels, cache);
   const read = async (side: string, files: string[], levelFor: (file: string) => string) => {
     const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
     const parse = (missed: Record<string, string>): Promise<Record<string, RubyFile>> => {
       const given = Object.entries(missed).map(([f, source]) => [f, [levelFor(f), source]]);
-      return parseRuby(levels, Object.fromEntries(given), ruby, isSorbet);
+      return parseRuby(levels, Object.fromEntries(given), ruby, structs);
     };
     const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
-    return cache.fetch(isSorbet ? side : `${side} own T`, byFile, parse);
+    return cache.fetch([side, ...(structs ?? ["own T"])].join(" "), byFile, parse);
   };
   const configured = await globFiles(rubyRoot, DATABASE_YML);
   const config = await read("databases", configured, () => "databases");
@@ -577,13 +596,13 @@ export async function openCache(app: App): Promise<ExtractCache> {
 }
 
 function extractCalls<T>(
-  side: "calls" | "inflections" | "routes",
+  side: "calls" | "inflections" | "routes" | "structs",
   byFile: Record<string, string>,
   cache: ExtractCache,
-  isSorbet = false,
+  structs: readonly string[] | null = null,
 ): Promise<Record<string, T>> {
   const args = [File.join(import.meta.dirname, "extract-rails-calls.rb"), side];
-  if (isSorbet) args.push("sorbet");
+  if (structs) args.push("sorbet", ...structs);
   return cache.fetch(args.slice(1).join(" "), byFile, async (missed) =>
     JSON.parse(await runRuby("ruby", "load ARGV.shift", args, JSON.stringify(missed))),
   );
@@ -634,8 +653,8 @@ export async function readCalls(
   const all = JSON.stringify(Object.fromEntries(drawn));
   const { all: routes } = await extractCalls<string[]>("routes", { all }, cache);
   const inflections = await readInflections({ rubyRoot }, cache);
-  const isSorbet = await isSorbetApp(rubyRoot, levels);
-  const calls = await extractCalls<CallFile>("calls", byFile, cache, isSorbet);
+  const structs = await sorbetStructs(rubyRoot, levels, cache);
+  const calls = await extractCalls<CallFile>("calls", byFile, cache, structs);
   const gemOf = await readGemOwners(rubyRoot, levels);
   const unread = structures.flatMap(unreadTables);
   return [calls, { columns, unread, routes, gemOf, ...inflections }];

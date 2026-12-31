@@ -7,6 +7,14 @@ export interface RakeTask {
   name: string | null;
   line: number;
   source: string;
+  spaces: (string | null)[];
+  task: string | null;
+  multi: boolean;
+  block: boolean;
+  desc: string | false | null;
+  args: (string | null)[];
+  prerequisites: (string | null)[];
+  order_only: (string | null)[];
 }
 
 const DEFINES = /^(task|multitask|defineTask)$/;

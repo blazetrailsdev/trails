@@ -7,7 +7,7 @@
 # .rake file defines, and the databases config/database.yml names. Read by
 # app-compare.ts and scaffold.ts.
 #
-# Usage: ruby extract-ruby-app.rb '{"filters":[],"models":[],"levels":[],"sorbet":[]}' < {"<path>":["<level>","<source>"]}
+# Usage: ruby extract-ruby-app.rb '{"filters":[],"models":[],"levels":[],"sorbet":["sorbet","<struct class>"]}' < {"<path>":["<level>","<source>"]}
 require "json"
 require "pathname"
 require "prism"
@@ -621,8 +621,10 @@ class RakeVisitor < AppVisitor
   def visit_call_node(node)
     first = node.arguments&.arguments&.first
     is_defined = node.name == :define_task && node.receiver&.slice&.match?(/\A(?:::)?Rake::(?:Multi)?Task\z/)
-    return super if @in_def || (node.receiver && !is_defined)
+    return super if @in_def || !(is_defined || node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
 
+    @desc = literal(first) || false if first && node.name == :desc
+    @desc = nil if %i[file file_create directory].include?(node.name)
     add_task(node, first) if first && (is_defined || TASKS.include?(node.name))
     return super unless node.name == :namespace && node.block.is_a?(Prism::BlockNode)
 
@@ -637,12 +639,23 @@ class RakeVisitor < AppVisitor
   private
 
   def add_task(node, first)
-    pair = first.elements.first if first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode)
-    first = pair.key if pair.is_a?(Prism::AssocNode)
+    *rest, last = node.arguments.arguments.drop(1)
+    hash = [first, last].find { |arg| arg.is_a?(Prism::KeywordHashNode) || arg.is_a?(Prism::HashNode) }
+    rest << last if last && last != hash
+    order_only, given = (hash&.elements || []).grep(Prism::AssocNode).partition { |pair| pair.key.slice.match?(/\A:?order_only:?\z/) }.map(&:first)
+    named = given&.key
+    first, named = named, nil if first == hash && given
     path = [*@spaces, literal(first)]
     name = path.join(":") unless path.include?(nil)
-    @tasks << { name:, line: node.location.start_line, source: node.slice.lines.first.strip }
+    @tasks << {
+      name:, line: node.location.start_line, source: node.slice.lines.first.strip, spaces: @spaces.dup, task: path.last,
+      multi: node.name == :multitask || node.receiver&.slice.to_s.end_with?("MultiTask"), block: !node.block.nil?, desc: @desc,
+      args: names(named ? [named] : rest), prerequisites: names([given&.value].compact), order_only: names([order_only&.value].compact)
+    }
+    @desc = nil
   end
+
+  def names(nodes) = nodes.flat_map { |node| node.is_a?(Prism::ArrayNode) ? names(node.elements) : [literal(node)] }
 end
 
 # Reads a schema.rb as the calls its `define` block makes, arguments as
@@ -1064,8 +1077,24 @@ class RoutesVisitor < Prism::Visitor
 
   def own_call?(node) = node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
 
-  def draws(node) = (own_call?(node) && node.arguments && DRAWS.include?(node.name) ? 1 : 0) + inside(node)
-  def inside(node) = node.compact_child_nodes.sum { |child| draws(child) }
+  def on_param?(node)
+    receiver = node.receiver if node.is_a?(Prism::CallNode)
+    receiver.is_a?(Prism::ItLocalVariableReadNode) || (receiver.is_a?(Prism::LocalVariableReadNode) && @params.include?(receiver.name))
+  end
+
+  def draws(node) = ((own_call?(node) || on_param?(node)) && node.arguments && DRAWS.include?(node.name) ? 1 : 0) + inside(node)
+  def inside(node) = with_params(node) { node.compact_child_nodes.sum { |child| draws(child) } }
+
+  def with_params(node)
+    saved = @params ||= []
+    given = node.parameters if node.is_a?(Prism::BlockNode)
+    @params = [] if node.is_a?(Prism::DefNode)
+    @params += (given.parameters&.requireds || []).grep(Prism::RequiredParameterNode).map(&:name) if given.is_a?(Prism::BlockParametersNode)
+    @params += [:_1] if given.is_a?(Prism::NumberedParametersNode)
+    yield
+  ensure
+    @params = saved
+  end
 
   def call(node)
     is_plain = own_call?(node) && !node.block.is_a?(Prism::BlockNode)
@@ -1073,7 +1102,7 @@ class RoutesVisitor < Prism::Visitor
     read = { line: node.location.start_line, source: node.slice.lines.first.strip, args: [], **counts }
     return read if !own_call?(node) || node.block.is_a?(Prism::BlockArgumentNode)
 
-    block = { body: calls(node.block.body) } if node.block
+    block = { body: with_params(node.block) { calls(node.block.body) } } if node.block
     { **read, call: node.name, args: values(node.arguments&.arguments), **block.to_h }
   end
 
@@ -1105,7 +1134,7 @@ class SorbetData < Prism::Visitor
     "T::Boolean" => "boolean", "TrueClass" => "boolean", "FalseClass" => "boolean", "NilClass" => "null"
   }.freeze
 
-  def self.read(source) = source.match?(/\bT::\w*(?:Struct|Enum)\b/) ? new.tap { |data| Prism.parse(source).value.accept(data) }.data : {}
+  def self.read(source) = source.match?(/\bT::\w*(?:Struct|Enum)\b/) || Sorbet.structs.any? ? new.tap { |data| Prism.parse(source).value.accept(data) }.data : {}
 
   attr_reader :data
 
@@ -1118,7 +1147,7 @@ class SorbetData < Prism::Visitor
 
   def visit_def_node(_node) = nil
   def visit_module_node(node) = with_owner(node, nil) { super }
-  def visit_class_node(node) = with_owner(node, Sorbet.base_of(node)) { super }
+  def visit_class_node(node) = with_owner(node, Sorbet.base_of(node, @owners)) { super }
 
   def visit_call_node(node)
     return super unless @own && node.receiver.nil?
@@ -1182,6 +1211,7 @@ class SorbetData < Prism::Visitor
 end
 
 macros = JSON.parse(ARGV.fetch(0)).transform_values { |names| names.map(&:to_sym) }
+Sorbet.structs = macros["sorbet"].drop(1).map(&:to_s)
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, (level, source)|
   next [file, DatabaseReader.new(source).extracted] if level == "databases"
 

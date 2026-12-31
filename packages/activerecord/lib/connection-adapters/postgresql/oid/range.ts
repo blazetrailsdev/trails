@@ -35,10 +35,13 @@ export class RangeType extends ValueType<Range<unknown>> {
 
   override typeCastForSchema(value: unknown): string {
     const range = value as Range<unknown>;
-    const from = this.boundForSchema(range.begin);
-    const to = this.boundForSchema(range.end);
-    const op = range.excludeEnd ? "..." : "..";
-    return `${from}${op}${to}`;
+    const bounds = [this.boundForSchema(range.begin), this.boundForSchema(range.end)];
+    const isQuoted = bounds.some((bound) => bound.startsWith('"'));
+    const [from, to] = bounds.map((bound) =>
+      isQuoted && /^-?Infinity$/.test(bound) ? "null" : bound,
+    );
+    const op = range.excludeEnd ? ", true" : "";
+    return `new Range(${from}, ${to}${op})`;
   }
 
   castValue(value: unknown): Range<unknown> | null {
@@ -86,11 +89,11 @@ export class RangeType extends ValueType<Range<unknown>> {
 
   private boundForSchema(bound: unknown): string {
     if (bound == null) {
-      return "nil";
+      return "null";
     } else if (rbEqual(Infinity, bound)) {
-      return "::Float::INFINITY";
+      return "Infinity";
     } else if (rbEqual(-Infinity, bound)) {
-      return "-::Float::INFINITY";
+      return "-Infinity";
     } else {
       return rbObjAsString(this.subtype.typeCastForSchema(bound));
     }
