@@ -7,7 +7,6 @@ import { DECLARED_ONLY } from "./declared-only.ts";
 const PACKAGES_DIR = fileURLToPath(new URL("../../../../packages/", import.meta.url));
 const TS_LIB_DIR = fileURLToPath(new URL("../../node_modules/typescript-5/lib/", import.meta.url));
 
-/** `Temporal`'s types, which the framework's own declarations name and TypeScript 5 does not have. */
 const TEMPORAL_LIB = fileURLToPath(
   new URL("../../../../node_modules/typescript-6/lib/lib.esnext.temporal.d.ts", import.meta.url),
 );
