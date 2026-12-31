@@ -3897,6 +3897,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
       source: string,
       hookIncludes = ["Steps"],
       beside: Record<string, ClassInfo> = {},
+      files: Record<string, string> = {},
     ) {
       const ruby: ApiManifest = {
         source: "ruby",
@@ -3935,7 +3936,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
         {
           source: "typescript",
           generatedAt: "",
-          packages: { activemodel: extract({ "stepped-task.ts": source }) },
+          packages: { activemodel: extract({ "stepped-task.ts": source, ...files }) },
         },
         { filterPkg: null, excludeGlobs: [], novelOnly: false, topN: 50 },
       );
@@ -3985,6 +3986,23 @@ describe("@noRailsEquivalent — extractor to report", () => {
 
       it("is not extra when that class has a TS class of its own", () => {
         expect(score(`${seat(tagged)} ${port}`, ["Steps"], runner(["Steps"])).extras).toEqual([]);
+      });
+
+      it("is not extra when the file re-exports the TS class of that class", () => {
+        const source = `${seat(tagged)} export { Runner } from "./runner.js";`;
+        const files = {
+          "runner.ts": "export class Runner { constructor() { this.rewind(); } rewind(): void {} }",
+        };
+        expect(score(source, ["Steps"], runner(["Steps"]), files).extras).not.toContain("Base");
+      });
+
+      it("is extra when the TS class implements that class beside another constructor", () => {
+        const source = `
+          ${seat(tagged).replace("class Base", "class Base implements Runner")}
+          export class Ladder { constructor() { announce(); } }
+        `;
+        expect(score(source, ["Steps"], runner(["Steps"])).extras).toContain("Base");
+        expect(score(source, ["Steps"], runner([])).extras).not.toContain("Base");
       });
 
       it("is not extra when that class does not include the cited module", () => {
