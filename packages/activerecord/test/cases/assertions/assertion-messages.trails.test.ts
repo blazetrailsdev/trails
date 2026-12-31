@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertChanges,
   assertEmpty,
+  assertEqual,
   assertIncludes,
+  assertNoChanges,
+  assertNotEqual,
   assertNil,
   assertNotEmpty,
   assertNotIncludes,
   assertPredicate,
   assertSame,
+  Minitest,
 } from "@blazetrails/activesupport/testing/assertions";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Author } from "../../models/author.js";
 import { Post } from "../../models/post.js";
 import { fixtures } from "../../support/use-fixtures.js";
@@ -71,6 +77,169 @@ describe("the message of an assertion that fails on an unloaded relation", () =>
     const built = other.posts.build({ title: "Built" });
     expect(await other.posts.inspect()).toBe(
       `#<ActiveRecord::Associations::CollectionProxy [${built.inspect()}]>`,
+    );
+  });
+});
+
+describe("the message of an assertion that fails on a relation inside a container", () => {
+  const { self } = fixtures(["authors", "posts"]);
+
+  it("starts no query and shows no promise when the assertion is synchronous", async () => {
+    const recursive: unknown[] = [Post.all()];
+    recursive.push(recursive);
+    const sql = await self().captureSql({}, async () => {
+      for (const [failing, message] of [
+        [() => assertNil([Post.all()]), /^Expected \[#<[\w:]+:0x\w+>\] to be nil\.$/],
+        [() => assertNil(recursive), /^Expected \[#<[\w:]+:0x\w+>, \[\.\.\.\]\] to be nil\.$/],
+        [
+          () => assertNil(new Set([Post.all()])),
+          /^Expected #<Set: \{#<[\w:]+:0x\w+>\}> to be nil\.$/,
+        ],
+        [() => assertNil(new Map([["posts", [Post.all()]]])), /^Expected \{"posts"=>\[#<[\w:]+:0x/],
+        [() => assertEqual({ posts: Post.all() }, {}), /"posts"=>#<[\w:]+:0x/],
+      ] as [() => void, RegExp][]) {
+        expect(failing).toThrow(message);
+        expect(failing).not.toThrow("[object Promise]");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(sql).toEqual([]);
+  });
+
+  it("shows the nested records when the assertion awaits its answer", async () => {
+    const post = (await Post.first())!;
+    const nested = Post.where({ id: post.id });
+    await expect(assertIncludes(Post.where({ id: -1 }), [nested])).rejects.toThrow(
+      `Expected #<ActiveRecord::Relation []> to include [#<ActiveRecord::Relation [${post.inspect()}]>].`,
+    );
+  });
+});
+
+describe("an assertion that compares a relation", () => {
+  fixtures(["authors", "posts"]);
+
+  it("awaits the comparison in assertEqual and assertNotEqual", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const same = relation();
+
+    await assertEqual(relation(), [post]);
+    await assertEqual([post], relation());
+    await assertEqual(relation(), relation());
+    await assertEqual(same, same).then((result) => expect(result).toBe(true));
+    await assertNotEqual(relation(), []);
+    await assertNotEqual([], relation());
+    await assertNotEqual(relation(), null);
+    const unequal: Promise<true> = assertEqual(5, relation());
+    await expect(unequal).rejects.toThrow(post.inspect());
+    const refuted: Promise<true> = assertNotEqual(5, relation());
+    await refuted;
+    await expect(assertEqual(null, relation())).rejects.toThrow(post.inspect());
+
+    await expect(assertEqual(relation(), [])).rejects.toThrow(post.inspect());
+    await expect(assertEqual([], relation())).rejects.toThrow(post.inspect());
+    await expect(assertEqual(relation(), 1, "custom")).rejects.toThrow(/^custom\.\n/);
+    await expect(assertNotEqual(relation(), [post])).rejects.toThrow(
+      `Expected [${post.inspect()}] to not be equal to ${RELATION}`,
+    );
+    await expect(assertEqual(relation(), Post.where({ id: [post.id] }).limit(1))).rejects.toThrow(
+      "No visible difference in the Post::ActiveRecord_Relation#inspect output.",
+    );
+  });
+
+  it("compares the records of an association", async () => {
+    const author = (await Author.first())!;
+    const posts = await author.posts;
+    await assertEqual(author.posts, posts);
+    await assertEqual(posts, author.posts);
+    await expect(assertEqual(author.posts, [])).rejects.toThrow("CollectionProxy");
+  });
+
+  it("raises where a nested comparison cannot be awaited", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    expect(() => assertEqual([relation()], [[]])).toThrow(TypeError);
+    expect(() => assertIncludes([relation()], [])).toThrow(TypeError);
+    assertIncludes([1, relation()] as unknown[], relation());
+    expect(() => assertIncludes([1, relation()] as unknown[], Post.all())).toThrow("to include");
+    expect(() => assertEqual({ posts: relation() }, { posts: [] })).toThrow(TypeError);
+  });
+
+  it("compares before with to: only once the value did not change", async () => {
+    const strict = (value: number) => ({
+      equals(other: { value: number }) {
+        if (typeof other !== "object") throw new TypeError("foreign operand");
+        return other.value === value;
+      },
+      value,
+    });
+    let value = strict(1);
+    await assertChanges(
+      () => value,
+      null,
+      {},
+      () => {
+        value = strict(2);
+      },
+    );
+  });
+
+  it("shows the nested records in the diff of assertNoChanges", async () => {
+    const post = (await Post.first())!;
+    const version = Minitest.VERSION;
+    Minitest.VERSION = "6.0.6";
+    try {
+      for (const before of [[Post.where({ id: post.id })], null]) {
+        let value: unknown = before;
+        const after = before === null ? [Post.where({ id: post.id })] : [];
+        await expect(
+          assertNoChanges(
+            () => value,
+            null,
+            {},
+            () => {
+              value = after;
+            },
+          ),
+        ).rejects.toThrow(post.inspect());
+      }
+    } finally {
+      Minitest.VERSION = version;
+    }
+  });
+
+  it("awaits from: and to: in assertChanges and assertNoChanges", async () => {
+    const post = (await Post.first())!;
+    const relation = () => Post.where({ id: post.id });
+    const inspected = `#<ActiveRecord::Relation [${post.inspect()}]>`;
+    let value: unknown;
+    const run = (assertion: typeof assertChanges, from: unknown, to: unknown, options: object) => {
+      value = from;
+      return assertion(
+        () => value,
+        null,
+        options,
+        () => {
+          value = to;
+        },
+      );
+    };
+
+    await run(assertChanges, [post], [], { from: relation() });
+    await run(assertChanges, [], [post], { to: relation() });
+    await run(assertNoChanges, [post], [post], { from: relation() });
+
+    await expect(run(assertChanges, [], [post], { from: relation() })).rejects.toThrow(
+      `Expected change from ${inspected}, got []`,
+    );
+    await expect(run(assertChanges, [post], [], { to: relation() })).rejects.toThrow(
+      `Expected change to ${inspected}, got []`,
+    );
+    await expect(run(assertChanges, [post], [post], { to: relation() })).rejects.toThrow(
+      `didn't change. It was already ${inspected}.`,
+    );
+    await expect(run(assertNoChanges, [], [], { from: relation() })).rejects.toThrow(
+      `Expected initial value of ${inspected}, got []`,
     );
   });
 });

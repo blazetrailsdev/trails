@@ -24,16 +24,24 @@ export const Config = {
 
 /** @noRailsEquivalent PERMANENT */
 const EngineAssets = {
+  knownManifestPaths(this: ViteAssetsConfig): Pathname[] {
+    return [
+      ...(rbCallSuper(this, EngineAssets.knownManifestPaths) as Pathname[]),
+      this.buildOutputDir().join(".vite/manifest-html.json"),
+    ];
+  },
+
   watchedPaths(this: ViteAssetsConfig): readonly string[] {
     const paths = rbCallSuper(this, EngineAssets.watchedPaths) as readonly string[];
-    const enginePaths = Assets.paths
-      .map((path) => new Pathname(path).relativePathFrom(this.root).toString())
-      .filter((path) => path !== "app/assets");
-    if (enginePaths.length === 0) return paths;
+    if (Assets.paths.length === 0) return paths;
     return Object.freeze([
-      ...paths,
-      ...enginePaths.map((path) => `${path}/**/*`),
-      "config/{application,environments/*}.{js,ts}",
+      ...new Set([
+        ...paths,
+        ...Assets.paths.map(
+          (path) => `${new Pathname(path).relativePathFrom(this.root)}/**{,/*/**}/*`,
+        ),
+        "config/{application,environments/*}.{js,ts}",
+      ]),
     ]);
   },
 };

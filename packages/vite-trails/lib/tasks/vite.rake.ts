@@ -1,15 +1,9 @@
 import { DSL, Task } from "@blazetrails/rake";
-import { Dir } from "@blazetrails/ruby-compat/dir";
-import { File } from "@blazetrails/ruby-compat/file";
 import { block } from "@blazetrails/ruby-compat/hash";
 import { ViteAssets } from "@blazetrails/vite-assets";
 
 await ViteAssets.installTasks();
-if (
-  await File.isExistAsync(
-    File.join(Dir.pwd(), "node_modules", ViteAssets.FRAMEWORK_PACKAGES["trails"], "package.json"),
-  )
-)
+if ((await ViteAssets.loadedSpec(ViteAssets.FRAMEWORK_PACKAGES["trails"])) !== null)
   (await Task.get("vite:verify-install")).enhance(["environment"]);
 
 DSL.namespace("vite", () => {

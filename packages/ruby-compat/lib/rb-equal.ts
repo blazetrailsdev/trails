@@ -2,6 +2,7 @@ import { rbCDate, rbCString, rbObjClass, rbObjIsProc, rbObjRespondTo, rtest } fr
 import { isModuleObject } from "./classpath.js";
 import { rbRegEqual } from "./regexp.js";
 import { Thread } from "./thread.js";
+import { TypeError } from "./type-error.js";
 import { temporalTag, widenPlainDate } from "./temporal-tag.js";
 
 /**
@@ -180,7 +181,16 @@ function equalOrEql(a: unknown, b: unknown, eql: boolean): boolean {
     return (
       Array.isArray(b) &&
       a.length === b.length &&
-      a.every((element, i) => equalOrEql(element, b[i], eql))
+      a.every((element, i) => {
+        const result: unknown = equalOrEql(element, b[i], eql);
+        /** @inventedArm if — PERMANENT */
+        if (result instanceof Promise) {
+          throw new TypeError("== answered a promise for an Array element: await its equals", {
+            cause: new Thread(() => result),
+          });
+        }
+        return result as boolean;
+      })
     );
   }
   /* boundary: a JS Date is one of the values a ported `==` is handed, and
@@ -245,7 +255,15 @@ export function rbHashEqual(a: unknown, b: unknown, eql: boolean): boolean {
      (`eql_i`'s `data->eql ? rb_eql : rb_equal`, `hash.c:3724`). */
   return entriesA.every(([key, value]) => {
     const found = entriesB.find(([otherKey]) => rbEql(key, otherKey));
-    return found !== undefined && equalOrEql(value, found[1], eql);
+    if (found === undefined) return false;
+    const result: unknown = equalOrEql(value, found[1], eql);
+    /** @inventedArm if — PERMANENT */
+    if (result instanceof Promise) {
+      throw new TypeError("== answered a promise for a Hash value: await its equals", {
+        cause: new Thread(() => result),
+      });
+    }
+    return result as boolean;
   });
 }
 

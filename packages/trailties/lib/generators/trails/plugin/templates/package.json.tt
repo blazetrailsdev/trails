@@ -34,7 +34,15 @@
     entries
       .filter(({ name }) => (!this.options.skipGemspec && devDependencies.includes(name)) === development)
       .map((entry) => `    ${entry}`);
+  const bundled = [this.database.trailsPackage, "@blazetrails/vite-trails"].filter((name) =>
+    entries.some((entry) => entry.name === name),
+  );
 -%>
+<% if (!this.options.skipGemspec && bundled.length > 0) { -%>
+  "bundler": {
+    "default": <%= JSON.stringify(bundled) %>
+  },
+<% } -%>
   "dependencies": {
 <%= packages(false).join(",\n") %>
   },

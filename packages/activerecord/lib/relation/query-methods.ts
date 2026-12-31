@@ -902,7 +902,13 @@ function deepEqual(a: unknown, b: unknown): boolean {
   // boundary: every caller here is a Ruby `Array#|` union or a `Hash#eql?`
   const aAny = a as { eql?: (x: unknown) => boolean; equals?: (x: unknown) => boolean };
   if (typeof aAny.eql === "function" && !isAsyncFunction(aAny.eql)) return aAny.eql(b);
-  if (typeof aAny.equals === "function" && !isAsyncFunction(aAny.equals)) return aAny.equals(b);
+  if (
+    typeof aAny.equals === "function" &&
+    !isAsyncFunction(aAny.equals) &&
+    !isAsyncFunction(Object((b as { equals?: unknown }).equals) as object)
+  ) {
+    return aAny.equals(b);
+  }
 
   if (!isPlainObject(a) || !isPlainObject(b)) return false;
 

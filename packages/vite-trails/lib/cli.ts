@@ -6,6 +6,7 @@ import { Pathname } from "@blazetrails/ruby-compat/pathname";
 import { stderr as $stderr } from "@blazetrails/ruby-compat/process-adapter";
 import { prepend } from "@blazetrails/ruby-compat/include";
 import type { Config } from "@blazetrails/vite-assets/config.js";
+import { ViteAssets } from "@blazetrails/vite-assets";
 import { CLI as ViteAssetsCLI } from "@blazetrails/vite-assets/cli.js";
 import { ViteTrails } from "./vite-trails.js";
 
@@ -42,6 +43,29 @@ async function ensureTrailsInit(): Promise<void> {
 }
 
 const Build = defineModule({ call }, {}, { ensureTrailsInit });
+
+/** @noRailsEquivalent PERMANENT */
+const Dev = defineModule(
+  {
+    async call(this: object, options: { mode: string }): Promise<unknown> {
+      ViteAssets.env()["VITE_RUBY_MODE"] = options.mode;
+      await (this as { ensureTrailsInit(): Promise<void> }).ensureTrailsInit();
+      return rbCallSuper(this, Dev.call, options);
+    },
+  },
+  {},
+  {
+    async ensureTrailsInit(): Promise<void> {
+      try {
+        await rbFRequireFile(File.expandPath("config/environment", Dir.pwd()));
+      } catch (error) {
+        $stderr.write(
+          `Unable to initialize Trails application before Vite dev:\n\n\t${(error as Error).message}\n\n`,
+        );
+      }
+    },
+  },
+);
 
 const TRAILS_TEMPLATES = new Pathname(
   decodeURIComponent(new URL("../templates", import.meta.url).pathname),
@@ -204,6 +228,7 @@ const Install = defineModule(
 export const CLI = { Build, Install };
 
 prepend(ViteAssetsCLI.Build, CLI.Build);
+prepend(ViteAssetsCLI.Dev, Dev);
 prepend(ViteAssetsCLI.Install, CLI.Install);
 
 ViteTrails.CLI = CLI;

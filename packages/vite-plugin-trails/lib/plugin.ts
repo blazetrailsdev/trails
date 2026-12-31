@@ -80,8 +80,8 @@ const ENGINE_PATHS = [
   "app/helpers",
   "app/views",
 ];
-const ENGINE_ASSETS = "*/**/*";
 const SCRIPT = /\.[jt]sx?$/;
+const HTML = /\.html$/;
 const TEMPLATE_OWNERS = [
   [`${TRAILTIES}/trails`, "."],
   ["@blazetrails/actionpack", "action-dispatch/middleware"],
@@ -114,21 +114,47 @@ async function applicationRoot(viteRoot: string): Promise<string> {
 }
 
 /** @noRailsEquivalent PERMANENT */
-async function engineAssets(): Promise<[name: string, file: string][]> {
-  const files = new Map<string, string>();
-  const { mainApp, paths } = JSON.parse(env.TRAILS_ENGINE_ASSETS ?? '{"paths":[]}') as {
-    mainApp?: string;
-    paths: string[];
-  };
-  for (const base of paths) {
-    for (const name of await Dir.globAsync(ENGINE_ASSETS, 0, { base })) {
-      const file = getPath().join(base, name);
-      if (!files.has(name) && (await File.isFileAsync(file))) files.set(name, file);
+function isEntrypoint(file: string): boolean {
+  return isCSSRequest(file) || SCRIPT.test(file);
+}
+
+/** @noRailsEquivalent PERMANENT */
+interface LoadPathAsset {
+  logicalPath: string;
+  file: string;
+}
+
+/** @noRailsEquivalent PERMANENT */
+function loadPaths(json = env.TRAILS_ENGINE_ASSETS): string[] {
+  if (json !== undefined) return (JSON.parse(json) as { paths: string[] }).paths;
+  return [getPath().join(env.VITE_RUBY_ROOT ?? Dir.pwd(), "app/assets")];
+}
+
+/** @noRailsEquivalent PERMANENT */
+async function filesIn(base: string): Promise<string[]> {
+  const files: string[] = [];
+  for (const name of (await Dir.globAsync("*", 0, { base })).sort()) {
+    const path = getPath().join(base, name);
+    if (await File.isFileAsync(path)) files.push(name);
+    else for (const file of await filesIn(path)) files.push(`${name}/${file}`);
+  }
+  return files;
+}
+
+/** @noRailsEquivalent PERMANENT */
+async function loadPathAssets(): Promise<LoadPathAsset[]> {
+  const assets = new Map<string, LoadPathAsset>();
+  for (const base of loadPaths()) {
+    for (const directory of (await Dir.globAsync("*", 0, { base })).sort()) {
+      const dir = getPath().join(base, directory);
+      if (!(await File.isDirectoryAsync(dir))) continue;
+      for (const logicalPath of await filesIn(dir)) {
+        if (!assets.has(logicalPath))
+          assets.set(logicalPath, { logicalPath, file: getPath().join(dir, logicalPath) });
+      }
     }
   }
-  return [...files]
-    .filter(([name, file]) => mainApp === undefined || file !== getPath().join(mainApp, name))
-    .map(([name, file]) => [`engines/${name}`, file]);
+  return [...assets.values()];
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -479,6 +505,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
   const isOneBundle = target !== "node";
   const bundledDirs = new Set<string>();
   let vipsDir: string | undefined;
+  let assets: LoadPathAsset[] = [];
   const wasm = new Map<string, Uint8Array>();
   let isNoExternal: ((name: string) => boolean) | undefined;
   let isBuilding = false;
@@ -532,6 +559,13 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         const { ViteAssets } = TopLevel as { ViteAssets?: { DevServerProxy: Middleware } };
         if (ViteAssets !== undefined) middleware.delete(ViteAssets.DevServerProxy);
       });
+      Trails.application!.config.afterInitialize(() => {
+        const { ViteAssets } = TopLevel as {
+          ViteAssets?: { env(): Record<string, string | undefined> };
+        };
+        const json = ViteAssets?.env()["TRAILS_ENGINE_ASSETS"];
+        if (json !== undefined) server.config.server.fs.allow.push(...loadPaths(json));
+      });
     },
 
     async watchViews(server) {
@@ -564,20 +598,35 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       const isClientBuild = hasViteRuby && command === "build" && !config.build?.ssr;
       if (isClientBuild && env.TRAILS_ENGINE_ASSETS === undefined)
         this.warn("The build leaves out the assets of engines: run it with `bin/vite build`");
-      const assets = isClientBuild ? await engineAssets() : [];
-      const fs = hasViteRuby ? { allow: [searchForWorkspaceRoot(config.root ?? ".")] } : {};
+      let entrypoints: [name: string, file: string][] = [];
+      if (isClientBuild) {
+        assets = await loadPathAssets();
+        const { entrypoints: listed = [] } = config.viteRuby as { entrypoints?: string[][] };
+        const { input } = config.build?.rolldownOptions ?? config.build?.rollupOptions ?? {};
+        const inputs = typeof input === "object" && !Array.isArray(input) ? input : {};
+        const built = new Set([...listed.map(([, file]) => file), ...Object.values(inputs)]);
+        for (const [name, file] of Object.entries(inputs)) {
+          if (HTML.test(file) && loadPaths().some((path) => file.startsWith(`${path}/`)))
+            delete inputs[name];
+        }
+        entrypoints = assets
+          .filter(({ file }) => !built.has(file))
+          .map(({ logicalPath, file }) => [`load-path//${logicalPath}`, file]);
+      }
+      const enginePaths = env.TRAILS_ENGINE_ASSETS === undefined ? [] : loadPaths();
+      const fs = hasViteRuby
+        ? { allow: [searchForWorkspaceRoot(config.root ?? "."), ...enginePaths] }
+        : {};
       const base = {
         ...autoload.config(config),
         ...(isVitest && testRoot != null ? { root: testRoot } : {}),
         ...(hasViteRuby && !isVitest ? { server: { fs } } : {}),
-        ...(assets.length > 0
+        ...(entrypoints.length > 0
           ? {
-              viteRuby: { entrypoints: assets },
+              viteRuby: { entrypoints },
               build: {
                 rolldownOptions: {
-                  input: Object.fromEntries(
-                    assets.filter(([, file]) => isCSSRequest(file) || SCRIPT.test(file)),
-                  ),
+                  input: Object.fromEntries(entrypoints.filter(([, file]) => isEntrypoint(file))),
                 },
               },
             }
@@ -760,6 +809,24 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
     },
 
     async generateBundle() {
+      if (this.environment.name === "client" && assets.length > 0) {
+        const { root } = this.environment.config;
+        const manifest: Record<string, { file: string; src: string }> = {};
+        const loadPath: Record<string, string> = {};
+        for (const { logicalPath, file } of assets) {
+          const id = isEntrypoint(file) ? await File.realpathAsync(file) : file;
+          const src = normalizePath(getPath().relative!(root, id));
+          loadPath[logicalPath] = src;
+          if (!HTML.test(file)) continue;
+          const source = await getFs().readFile(file);
+          const ref = this.emitFile({ type: "asset", name: File.basename(file), source });
+          manifest[src] = { file: this.getFileName(ref), src };
+        }
+        for (const [name, json] of Object.entries({ html: manifest, "load-path": loadPath })) {
+          const source = JSON.stringify(json, null, 2);
+          this.emitFile({ type: "asset", fileName: `.vite/manifest-${name}.json`, source });
+        }
+      }
       if (this.environment.name !== "ssr") return;
       for (const [fileName, source] of wasm)
         this.emitFile({ type: "asset", fileName: fileName.slice(2), source });

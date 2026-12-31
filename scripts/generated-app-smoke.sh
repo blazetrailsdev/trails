@@ -91,10 +91,13 @@ check_development() {
   "$@" >"$DEV_LOG" 2>&1 &
   DEV_SERVER=$!
   trap 'cat "$DEV_LOG"; kill "$DEV_SERVER" 2>/dev/null || true' EXIT
-  for _ in $(seq 240); do
+  # ViteAssets keeps its "dev server is not running" answer while it is asked more
+  # than once a second (`dev_server_meta`'s `ensure`, vite_ruby.rb), so poll slower.
+  for _ in $(seq 60); do
     html="$(curl -fs "http://localhost:$DEV_PORT/pages/home" || true)"
-    [[ "$html" == *"/vite-dev/entrypoints/application.js"* ]] && break
-    sleep 0.5
+    # A page rendered while Vite starts can have the entrypoint without the client.
+    [[ "$html" == *"/vite-dev/@vite/client"*"/vite-dev/entrypoints/application.js"* ]] && break
+    sleep 2
   done
   [[ "$html" == *"Pages#home"* ]]
   [[ "$html" == *"/vite-dev/@vite/client"* ]]
@@ -198,6 +201,13 @@ for flag in --mountable --full; do
     bin/trails generate controller Pages home
     bin/trails build
     if [ "$flag" = --full ]; then check_page; else check_page engine_mountable/home/index; fi
+    if [ "$flag" = --mountable ]; then
+      (
+        export TRAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 DATABASE_URL=sqlite3:storage/production.sqlite3
+        bin/trails assets:precompile
+        check_page engine_mountable/home/index
+      )
+    fi
     [ -z "$(git ls-files --others --exclude-standard dist)" ]
     cd ../..
     bin/eslint .

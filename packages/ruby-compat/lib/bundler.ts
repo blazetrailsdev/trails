@@ -36,7 +36,9 @@ const TOOLCHAIN = [
  * `Bundler.require(*Rails.groups)`. The app's `package.json` is its Gemfile and
  * its `dependencies` are the `:default` group. Its one `devDependencies` map
  * is both the `:development` and the `:test` group, less the build and test
- * tools in `TOOLCHAIN`, which no boot loads. Each `@blazetrails/*` gem port in
+ * tools in `TOOLCHAIN`, which no boot loads. A plugin's `package.json` is its
+ * gemspec as well, so the `gem` lines its Gemfile adds after `gemspec` are the
+ * names under `bundler`, by group. Each `@blazetrails/*` gem port in
  * a requested group is imported from the app's `node_modules`, as Bundler
  * requires each gem by its name. A port is found
  * in the nearest `node_modules` at or above the app, as Node resolves a bare
@@ -53,9 +55,12 @@ export const Bundler = {
     if (groups.length === 0) groups = ["default"];
     const gemfile = await Bundler.defaultGemfile();
     const gemRoot = File.dirname(gemfile);
-    const { dependencies, devDependencies } = JSON.parse(await File.readAsync(gemfile)) as {
+    const { dependencies, devDependencies, bundler } = JSON.parse(
+      await File.readAsync(gemfile),
+    ) as {
       dependencies?: object;
       devDependencies?: object;
+      bundler?: Record<string, string[]>;
     };
     const names = new Set(groups.includes("default") ? Object.keys(dependencies ?? {}) : []);
     if (groups.includes("development") || groups.includes("test")) {
@@ -63,6 +68,7 @@ export const Bundler = {
         if (!TOOLCHAIN.includes(name)) names.add(name);
       }
     }
+    for (const group of groups) for (const name of bundler?.[group] ?? []) names.add(name);
     gems: for (const name of names) {
       if (!name.startsWith("@blazetrails/")) continue;
       let root = gemRoot;
