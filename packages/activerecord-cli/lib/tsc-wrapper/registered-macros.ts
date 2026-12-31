@@ -56,8 +56,10 @@ export function registeredMacros(
   if (app === undefined) return modelMacros([]);
   const { dependencies, devDependencies } = readManifest(app) ?? {};
   const modules: Exclude<Registration, null>[] = [];
-  for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
-    const found = nearest(path.dirname(app), path.join("node_modules", name, "package.json"));
+  const packages = Object.keys({ ...dependencies, ...devDependencies }).map((name) =>
+    nearest(path.dirname(app), path.join("node_modules", name, "package.json")),
+  );
+  for (const found of [app, ...packages]) {
     if (found === undefined) continue;
     const manifest = fs.realpathSync(found);
     const registration = loaded.has(manifest) ? loaded.get(manifest) : load(manifest);

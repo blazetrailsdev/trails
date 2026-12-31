@@ -158,6 +158,12 @@ describe("registered packages", () => {
     );
   });
 
+  test("include the package whose own models are checked", () => {
+    const { app } = writeApp();
+    const own = path.join(app, "node_modules/own");
+    expect([...registeredMacros(path.join(own, "dx-tests")).keys()]).toEqual(["hasOwn"]);
+  });
+
   test("are found once they are built", () => {
     const { app } = writeApp();
     const macros = path.join(app, "node_modules/own/macros.js");
