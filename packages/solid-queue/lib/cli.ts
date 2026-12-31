@@ -58,6 +58,7 @@ export class Cli extends Thor {
     return true;
   }
 
+  /** @inventedArm exit — PERMANENT */
   async start(): Promise<void> {
     const options = this.options;
     await Supervisor.start(
