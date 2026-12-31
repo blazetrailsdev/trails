@@ -11,6 +11,7 @@ import {
 } from "../lib/include.js";
 import {
   rbCArray,
+  rbCRegexp,
   rbCBasicObject,
   rbCFalseClass,
   rbCFloat,
@@ -1656,6 +1657,14 @@ describe("Kernel#send to a method on a core class seat", () => {
     expect(basicObjRespondTo([], "seatedSelf")).toBe(true);
     unseat(Hash);
     unseat(rbCArray);
+  });
+
+  it("reaches rbCRegexp's seat for a regular expression, and leaves RegExp.prototype alone", () => {
+    rbModDefineMethod(rbCRegexp, "seatedSelf", () => "Regexp");
+    expect(rbFSend(/a/, "seatedSelf")).toBe("Regexp");
+    expect(basicObjRespondTo(/a/, "seatedSelf")).toBe(true);
+    expect("seatedSelf" in RegExp.prototype).toBe(false);
+    unseat(rbCRegexp);
   });
 
   it("leaves Hash's class body off a plain record, so a plain record or an array does not respond to toJSON", () => {

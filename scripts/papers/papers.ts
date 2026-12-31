@@ -151,6 +151,17 @@ function licenseSection(readme: string): string | null {
   return section?.[2].trim() || null;
 }
 
+/** Each `Author::` / `Copyright::` / `License::` block of a `README.rdoc`, for a gem that ships no license file. */
+function rdocLicense(readme: string): string | null {
+  const blocks = readme.match(/^(?:\w+::[ \t]+.*(?:\n|$))+/gm) ?? [];
+  return (
+    blocks
+      .filter((block) => /^License::/m.test(block))
+      .map((block) => block.trim())
+      .join("\n\n") || null
+  );
+}
+
 async function readUpstream(source: UpstreamSource, root: string): Promise<Upstream> {
   const entries = ((await fs().readdir!(root)) ?? []).sort();
   const files: Upstream["files"] = [];
@@ -160,6 +171,10 @@ async function readUpstream(source: UpstreamSource, root: string): Promise<Upstr
   if (files.length === 0) {
     const text = licenseSection((await readText(join(root, "README.md"))) ?? "");
     if (text !== null) files.push({ name: "README.md", text });
+  }
+  if (files.length === 0) {
+    const text = rdocLicense((await readText(join(root, "README.rdoc"))) ?? "");
+    if (text !== null) files.push({ name: "README.rdoc", text });
   }
   if (files.length === 0) throw new Error(`papers: ${source.name} has no license file in ${root}`);
   const text = files.map((f) => f.text).join("\n");

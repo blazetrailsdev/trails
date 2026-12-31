@@ -1,3 +1,4 @@
+import { ArgumentError } from "./argument-error.js";
 import { Encoding } from "./encoding.js";
 import { EOFError } from "./eof-error.js";
 import { Errno } from "./errno.js";
@@ -118,6 +119,7 @@ export class StringIO<S extends string | Uint8Array = string> {
       this.#ptr.pos = this.#ptr.string.length;
       return (this.#ptr.binary ? rest : strNew(rest)) as S;
     }
+    if (length < 0) throw new ArgumentError(`negative length ${length} given`);
     if (this.isEof()) {
       if (str) str.fill(0);
       return length === 0 ? new Uint8Array(0) : null;

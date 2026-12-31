@@ -147,6 +147,19 @@ describe("licenses", () => {
     expect(notice).not.toContain("Thanks");
   });
 
+  it("reads the License:: blocks of a README.rdoc where there is no license file", async () => {
+    await put(
+      "vendor/rdoc-only/v1/README.rdoc",
+      "= Gem\n\nAuthor::    A\nCopyright:: Copyright (c) 2013 A\nLicense::   Apache License, Version 2.0\n\n= Original\n\nLicense:: Apache License, Version 2.0\n\nTODO:: none\n",
+    );
+    await put("packages/rdoc/package.json", { name: "@x/rdoc", license: "MIT AND Apache-2.0" });
+    const { writes } = await papers(options({ "rdoc-only": ["rdoc"] }));
+    const notice = writes.get(join(root, "packages/rdoc/NOTICE"));
+    expect(notice).toContain("licensed under Apache-2.0");
+    expect(notice).toContain("Copyright (c) 2013 A");
+    expect(notice).not.toContain("TODO");
+  });
+
   it("joins trails' MIT with each upstream license", () => {
     const up = (license: string) => ({ license }) as Parameters<typeof packageLicense>[0][number];
     expect(packageLicense([up("MIT")])).toBe("MIT");

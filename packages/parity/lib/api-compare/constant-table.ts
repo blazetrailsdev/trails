@@ -115,6 +115,7 @@ export const PACKAGE_LAYOUTS: Record<string, PackageLayout> = {
   mail: { root: "Mail", collapse: ["fields", "elements"] },
   marcel: { root: "Marcel", siblings: true },
   "mini-magick": { root: "MiniMagick", siblings: true },
+  cbor: { root: "CBOR" },
   msgpack: { root: "MessagePack" },
   "net-smtp": { root: "Net::SMTP" },
   rack: { root: "Rack" },

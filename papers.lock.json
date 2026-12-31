@@ -298,6 +298,16 @@
         "builder@v3.3.0"
       ]
     },
+    "@blazetrails/cbor": {
+      "license": "MIT AND Apache-2.0",
+      "dependencies": [
+        "@blazetrails/date",
+        "@blazetrails/ruby-compat"
+      ],
+      "upstreams": [
+        "cbor@ccb09ff16ff1b3d294c2b30a28b486db911a7821"
+      ]
+    },
     "@blazetrails/chronic": {
       "license": "MIT",
       "dependencies": [

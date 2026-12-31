@@ -443,6 +443,13 @@ rbModDefineMethod(rbCInteger, "isInteger", () => true);
  */
 export const rbCArray = rbDefineClass("Array");
 /**
+ * `rb_cRegexp` (`vendor/ruby/v3.3.11/re.c:4752`): the seat a reopened
+ * `class Regexp` defines its methods on, since a JS regular expression's
+ * prototype is the global `RegExp.prototype`.
+ * @noRailsEquivalent PERMANENT
+ */
+export const rbCRegexp = rbDefineClass("Regexp");
+/**
  * `rb_cProc` (`vendor/ruby/v3.3.11/proc.c:4290`).
  * @noRailsEquivalent PERMANENT
  */
@@ -464,9 +471,9 @@ function reopenedSeatMethod(
   recv: unknown,
   mid: string,
 ): ((...args: unknown[]) => unknown) | undefined {
-  if (Array.isArray(recv)) {
+  if (Array.isArray(recv) || recv instanceof RegExp) {
     for (
-      let o: object | null = rbCArray.prototype;
+      let o: object | null = (Array.isArray(recv) ? rbCArray : rbCRegexp).prototype;
       o && o !== Object.prototype;
       o = Object.getPrototypeOf(o) as object | null
     ) {

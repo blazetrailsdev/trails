@@ -199,17 +199,17 @@ describe("package sources and marks", () => {
 const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromBucket: [
     INLINED_FROM_PACKAGES,
-    "aasm arel csshttprequest diagram discard ember-cli-trails ember-cli-trails-assets flipper html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
+    "aasm arel cbor csshttprequest diagram discard ember-cli-trails ember-cli-trails-assets flipper html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml rack-contrib state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
   ],
   testGates: [
     GATE_ENFORCED_PACKAGES,
-    "aasm activerecord diagram discard ember-cli-trails ember-cli-trails-assets html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
+    "aasm activerecord cbor diagram discard ember-cli-trails ember-cli-trails-assets html-page inertia kaminari kredis omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab omniauth-google-oauth2 omniauth-openid-connect omniauth-saml redis-client state-machines state-machines-activemodel state-machines-activerecord state-machines-audit-trail state-machines-diagram state-machines-graphviz terrapin",
   ],
   armThrow: [
     ARM_THROW,
     `aasm abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
      actionview activemodel activerecord activerecord-test-support activesupport arel
-     auth-sanitizer bcrypt connection-pool controller-testing crass csshttprequest dalli
+     auth-sanitizer bcrypt cbor connection-pool controller-testing crass csshttprequest dalli
      devise devise-i18n devise-invitable devise-passwordless devise-security
      devise-two-factor diagram did-you-mean discard email-validator ember-cli-trails
      ember-cli-trails-assets flipper globalid hashie html-page i18n inertia kaminari kredis
@@ -225,7 +225,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
   paramNames: [
     PARAM_NAMES,
     `aasm abstractcontroller actioncable actioncontroller actiondispatch actionview activemodel
-     activerecord activesupport arel bcrypt builder chronic connection-pool csshttprequest
+     activerecord activesupport arel bcrypt builder cbor chronic connection-pool csshttprequest
      diagram did-you-mean discard ember-cli-trails ember-cli-trails-assets et-orbi flipper
      fugit globalid html-page inertia kaminari kredis listen marcel mini-magick
      omniauth-auth0 omniauth-entra-id omniauth-facebook omniauth-github omniauth-gitlab
@@ -238,7 +238,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
     GATED_PACKAGES,
     `aasm abstractcontroller actioncable actioncontroller actiondispatch actionpackversion
      actionview activemodel activerecord arel auth-sanitizer autolink bcrypt builder
-     chronic connection-pool controller-testing crass csshttprequest dalli devise
+     cbor chronic connection-pool controller-testing crass csshttprequest dalli devise
      devise-i18n devise-invitable devise-passwordless devise-security devise-two-factor
      diagram did-you-mean discard email-validator ember-cli-trails ember-cli-trails-assets et-orbi flipper
      fugit globalid hashie html-page i18n inertia kaminari kredis letter-opener
@@ -255,7 +255,7 @@ const HELD: Record<string, [Iterable<string>, string]> = {
   inlinedFromTags: [
     MISSING_TAG_PACKAGES,
     `aasm actioncable actioncontroller actiondispatch actionview activejob activerecord
-     activesupport auth-sanitizer connection-pool controller-testing crass csshttprequest
+     activesupport auth-sanitizer cbor connection-pool controller-testing crass csshttprequest
      dalli devise devise-i18n devise-invitable devise-passwordless devise-security
      devise-two-factor diagram discard email-validator ember-cli-trails
      ember-cli-trails-assets flipper hashie html-page i18n inertia kaminari kredis

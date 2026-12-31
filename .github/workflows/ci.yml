@@ -1078,6 +1078,7 @@ jobs:
           packages/listen
           packages/mini-magick
           packages/mini-mime
+          packages/cbor
           packages/msgpack
           packages/net-smtp
           packages/nokogiri
@@ -1534,6 +1535,7 @@ jobs:
           packages/listen
           packages/mini-magick
           packages/mini-mime
+          packages/cbor
           packages/msgpack
           packages/net-smtp
           packages/nokogiri
