@@ -104,7 +104,9 @@ export class Telemetry {
     this.cloudConfiguration = cloudConfiguration;
     this.interval = toF(ENV["FLIPPER_TELEMETRY_INTERVAL"] ?? 60);
     this.shutdownTimeout = toF(ENV["FLIPPER_TELEMETRY_SHUTDOWN_TIMEOUT"] ?? 5);
-    this.submitter = async (drained) => await new Submitter(this.cloudConfiguration).call(drained);
+    const submitter: Telemetry["submitter"] = async (drained) =>
+      await new Submitter(this.cloudConfiguration).call(drained);
+    this.submitter = submitter;
     this.startBang();
     atExit(() => {
       this.info("action=stop");
@@ -117,6 +119,10 @@ export class Telemetry {
         }
       }
       if (drained.size === 0) return;
+      if (this.submitter !== submitter) {
+        this.error("action=stop error=a custom submitter cannot run at exit");
+        return;
+      }
       try {
         new Submitter(this.cloudConfiguration).callSync(drained, this._shutdownTimeout);
       } catch (error) {

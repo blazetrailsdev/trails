@@ -153,7 +153,9 @@ metrics and the batches still queued in the pool, and hands them to `Submitter#c
 and `Client#postSync`, which post them once from a `spawnSync` child. The child is
 killed after `shutdownTimeout` seconds. The request goes through its stdin, so the token
 is in no argument list. An error or a status `Submitter#submit` would raise for is
-logged, with no retry. A post that is in flight or waiting to retry when the process
+instrumented and logged as a last attempt, with no retry. A replaced
+`telemetry.submitter` is async and cannot run in the hook, so then the hook logs an
+error and posts nothing. A post that is in flight or waiting to retry when the process
 calls `exit` is lost: an app that shuts down in its own code should `await
 telemetry.stop()` first. As in Ruby, a stopped telemetry posts nothing.
 

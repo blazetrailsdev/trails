@@ -43,7 +43,8 @@ export type ClientOptions = {
 type RequestOptions = { headers?: Record<string, string>; body?: Body };
 
 const POST_SYNC = `
-const { url, headers, body } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const fs = require("fs");
+const { url, headers, body } = JSON.parse(fs.readFileSync(0, "utf8"));
 fetch(url, {
   method: "POST",
   headers,
@@ -51,7 +52,8 @@ fetch(url, {
   redirect: "manual",
 }).then(async (response) => {
   await response.arrayBuffer();
-  console.log(JSON.stringify([String(response.status), response.statusText]));
+  fs.writeSync(1, "\\n" + JSON.stringify([String(response.status), response.statusText]) + "\\n");
+  require("process").exit();
 });
 `;
 
@@ -157,8 +159,9 @@ export class Client {
       },
     );
     if (error) throw error;
-    if (status !== 0) throw new RuntimeError(stderr);
-    const [code, message] = JSON.parse(stdout) as [string, string];
+    const result = /^\["\d+",".*"\]$/m.exec(stdout);
+    if (status !== 0 || !result) throw new RuntimeError(stderr);
+    const [code, message] = JSON.parse(result[0]) as [string, string];
     return new Net.HTTPResponse("1.1", code, message);
   }
 

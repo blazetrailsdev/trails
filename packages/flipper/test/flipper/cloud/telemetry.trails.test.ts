@@ -76,7 +76,7 @@ async function run(
       endpointKey: () => ["url", "asdf"],
       httpClient: () => new Client({ url: ${JSON.stringify(to)}, headers: { "flipper-cloud-token": "asdf" } }),
       log: (message, { level } = {}) => level === "error" && console.log(message),
-      instrument: () => null,
+      instrument: (name, { exception }) => console.log(name, exception.constructor.name),
     });
     const record = () => telemetry.record("feature_operation.flipper", ${JSON.stringify(PAYLOAD)});
     await record();
@@ -145,10 +145,27 @@ describe("Flipper::Cloud::Telemetry", () => {
     expect(posts.map(({ metrics }) => metrics[0].value)).toEqual([2]);
   }, 60_000);
 
+  it("posts nothing at exit when the submitter was replaced", async () => {
+    const [out, code] = await run("telemetry.submitter = async () => null;");
+    expect(out).toContain("action=stop error=a custom submitter cannot run at exit");
+    expect([code, posts]).toEqual([0, []]);
+  }, 60_000);
+
+  it("reads the status past what a NODE_OPTIONS preload prints", async () => {
+    const preload = "data:text/javascript,console.log(%22preload%22);setInterval(()=>{},1000)";
+    const env = { NODE_OPTIONS: `--import=${preload}` };
+    const [out, code] = await run('console.log("up"); exit(0);', undefined, env);
+    expect([out, code]).toEqual(["preload\nup\n", 0]);
+    expect(posts.map(({ metrics }) => metrics[0].value)).toEqual([2]);
+  }, 60_000);
+
   it("logs a post the server rejects at exit", async () => {
     status = 500;
     const [out, code] = await run("");
-    expect(out).toMatch(/action=stop error=.*Unexpected response code=500 request_id=/);
+    expect(out).toMatch(
+      /action=post_to_cloud attempts_remaining=0 error=.*Unexpected response code=500 request_id=/,
+    );
+    expect(out).toContain("telemetry_retry.flipper Error\n");
     expect(code).toBe(0);
   }, 60_000);
 
@@ -163,7 +180,7 @@ describe("Flipper::Cloud::Telemetry", () => {
   it("waits no longer than the shutdown timeout for a server that does not answer", async () => {
     hang = true;
     const [out, code, elapsed] = await run("telemetry.shutdownTimeout = 1;");
-    expect(out).toMatch(/action=stop error=.*ETIMEDOUT/);
+    expect(out).toMatch(/action=post_to_cloud attempts_remaining=0 error=.*ETIMEDOUT/);
     expect(code).toBe(0);
     expect(elapsed).toBeLessThan(5_000);
   }, 60_000);
