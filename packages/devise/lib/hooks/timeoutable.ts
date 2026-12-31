@@ -7,9 +7,11 @@ import { Manager, type Proxy as WardenProxy } from "@blazetrails/warden";
 import { Devise } from "../namespaces.js";
 import { Proxy } from "./proxy.js";
 
+type Resource = Parameters<Proxy["isRememberMeIsActive"]>[0];
+
 Manager.afterSetUser(
   async (
-    record: { isTimedout(lastAccess: unknown): unknown } | null,
+    record: (Resource & { isTimedout(lastAccess: unknown): unknown }) | null,
     warden: WardenProxy,
     options: Record<string, unknown>,
   ) => {
@@ -36,7 +38,7 @@ Manager.afterSetUser(
       if (
         !rtest(env["devise.skip_timeout"]) &&
         rtest(record.isTimedout(lastRequestAt)) &&
-        !rtest(proxy.isRememberMeIsActive(record as never))
+        !rtest(proxy.isRememberMeIsActive(record))
       ) {
         if (Devise.signOutAllScopes) await proxy.signOut();
         else await proxy.signOut(scope);

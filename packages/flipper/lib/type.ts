@@ -2,9 +2,9 @@ import { rbObjClass } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 
 export class Type<V = unknown> {
-  static wrap<T>(this: new (value: never) => T, valueOrInstance: unknown): T {
+  static wrap<T, V>(this: new (value: V) => T, valueOrInstance: unknown): T {
     if (valueOrInstance instanceof this) return valueOrInstance;
-    return new this(valueOrInstance as never);
+    return new this(valueOrInstance as V);
   }
 
   /** @internal */

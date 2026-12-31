@@ -11,7 +11,7 @@ import { hashClear } from "@blazetrails/ruby-compat/hash";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { format } from "@blazetrails/ruby-compat/kernel-format";
 import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
-import { Logger } from "@blazetrails/ruby-compat/logger";
+import { Logger, type Logdev } from "@blazetrails/ruby-compat/logger";
 import { rbModDefineMethod } from "@blazetrails/ruby-compat/method-cache";
 import { NameError } from "@blazetrails/ruby-compat/name-error";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
@@ -115,7 +115,7 @@ export class Base {
 
     const l = (this.options.logger ||
       env["rack.logger"] ||
-      new Logger(env["rack.errors"] as never)) as Logger;
+      new Logger(env["rack.errors"] as Logdev)) as Logger;
     return l.debug(message);
   }
 
@@ -124,7 +124,7 @@ export class Base {
 
     const l = (this.options.logger ||
       env["rack.logger"] ||
-      new Logger(env["rack.errors"] as never)) as Logger;
+      new Logger(env["rack.errors"] as Logdev)) as Logger;
     return l.warn(message);
   }
 

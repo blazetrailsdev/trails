@@ -87,7 +87,7 @@ export function translate(
   }
 
   if (key == null && firstKey != null) {
-    translation = missingTranslation.call(this, firstKey, options);
+    translation = missingTranslation.call(this, firstKey as string, options);
     key = firstKey;
   }
 
@@ -130,16 +130,17 @@ function scopeKeyByPartial(
 /** @internal */
 function missingTranslation(
   this: TranslationHelperHost,
-  key: unknown,
+  key: string,
   options: Record<string, unknown>,
 ): unknown {
-  const locale =
-    options.locale != null && options.locale !== false ? options.locale : I18n.locale();
+  const locale = (
+    options.locale != null && options.locale !== false ? options.locale : I18n.locale()
+  ) as string;
 
-  const i18nException = new I18n.MissingTranslation(locale as never, key as never, options);
+  const i18nException = new I18n.MissingTranslation(locale, key, options);
   rbProcCall(I18n.exceptionHandler(), i18nException, locale, key, options);
 
-  const keys = I18n.normalizeKeys(locale as never, key, options.scope);
+  const keys = I18n.normalizeKeys(locale, key, options.scope);
 
   let title = `translation missing: ${keys.join(".")}`;
 

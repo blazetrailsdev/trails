@@ -75,9 +75,10 @@ function classSymbols(type: Type): Symbol[] {
 function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
   const { checker } = project;
   const { SourceFile } = ts.SyntaxKind;
-  const link = (name: ts.Identifier): Linked | undefined => {
-    const holder = holderOf(name);
-    const from = holder && namespaceOf(name);
+  const link = (named: Pick<ts.Identifier, "text">, within?: ts.Node): Linked | undefined => {
+    const name = named as ts.Identifier;
+    const holder = within ?? holderOf(name);
+    const from = within ?? (holder && namespaceOf(name));
     if (holder && !from) return undefined;
     const loaded = from && ts.isStringLiteral(from) ? checker.getSymbolAtLocation(from) : undefined;
     const module = loaded
@@ -85,9 +86,10 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
       : holder && checker.getTypeAtLocation(holder);
     const isModule = module?.getSymbol()?.declarations.some(({ kind }) => kind === SourceFile);
     if (holder && !isModule) return undefined;
+    const isShorthand = name.parent?.kind === ts.SyntaxKind.ShorthandPropertyAssignment;
     const symbol = module
       ? checker.getPropertyOfType(module, name.text)
-      : name.parent.kind === ts.SyntaxKind.ShorthandPropertyAssignment
+      : isShorthand && (name.parent as ts.ShorthandPropertyAssignment).name === name
         ? checker.getShorthandAssignmentValueSymbol(name.parent)
         : checker.getSymbolAtLocation(name);
     const isAlias = symbol && (symbol.flags & SymbolFlags.Alias) !== 0;

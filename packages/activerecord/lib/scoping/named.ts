@@ -16,10 +16,13 @@ export type ScopeOn<T extends Base, M extends Base, A extends unknown[] = []> = 
   ? ScopeMethod<T, A>
   : never;
 
+type CallableScope = { call(...args: any[]): any };
+
 export function scope<T extends AbstractModel>(
   this: T,
   name: string,
-  body: ((this: Relation<InstanceType<T>>, ...args: any[]) => any) | { call(...args: any[]): any },
+  body:
+    (((this: Relation<InstanceType<T>>, ...args: any[]) => any) & CallableScope) | CallableScope,
   block?: Record<string, (...args: any[]) => any>,
 ): void {
   const modelClass = this;

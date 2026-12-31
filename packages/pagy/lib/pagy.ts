@@ -35,7 +35,7 @@ import { wrapSeriesNav } from "./toolbox/helpers/support/wrap-series-nav.js";
 export type Params = Record<string, unknown>;
 
 export interface Options {
-  limit?: number | string | null;
+  limit?: number | string | EscapedValue | null;
   limitKey?: string;
   pageKey?: string;
   rootKey?: string | null;

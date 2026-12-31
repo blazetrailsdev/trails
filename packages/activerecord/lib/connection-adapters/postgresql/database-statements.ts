@@ -126,7 +126,7 @@ export async function execInsert(
   return this.lock.synchronize(async () => {
     const result = await this.internalExecQuery(sql, name, binds);
     if (!sequenceName) {
-      const tableRef = extractTableRefFromInsertSql.call(this as never, sql);
+      const tableRef = extractTableRefFromInsertSql.call(this, sql);
       if (tableRef) {
         if (pk == null) pk = (await this.primaryKey(tableRef)) as string | null;
         pk = suppressCompositePrimaryKey(pk as string | string[] | null);

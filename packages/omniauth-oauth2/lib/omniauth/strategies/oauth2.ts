@@ -241,7 +241,7 @@ export class OAuth2 {
 
     const signIn: Params = { redirect_uri: redirectUri };
     if (rtest(this.options.pkce))
-      signIn["pkce_verifier"] = await fetch(this.session() as never, "omniauth.pkce.verifier");
+      signIn["pkce_verifier"] = await fetch(this.session() as Params, "omniauth.pkce.verifier");
     const signIns = await this.storedSignIns();
     // eslint-disable-next-line blazetrails/ruby-compat-native-required -- signIns may be a Hash (Map), which hashDelete dispatches
     hashDelete(signIns, state);

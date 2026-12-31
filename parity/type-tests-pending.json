@@ -1,13 +1,6 @@
 [
-  "actionmailbox",
-  "actiontext",
-  "activerecord-cli",
-  "activestorage",
   "devise-i18n",
   "discard",
-  "ember-cli-trails",
-  "lexxy",
-  "omniauth-rails-csrf-protection",
   "state-machines-activemodel",
   "state-machines-activerecord",
   "state-machines-audit-trail",

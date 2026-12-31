@@ -433,7 +433,7 @@ export function _seatBelowOwn(
   const links: ((...args: never[]) => unknown)[] = [];
   let next = seated(entry.slot);
   while (typeof next === "function" && next !== above && writeThroughCopies.has(next)) {
-    if (links.includes(next as never)) break;
+    if (links.includes(next as (...args: never[]) => unknown)) break;
     links.push(next as (...args: never[]) => unknown);
     next = seated(slotBelow(next as (...args: never[]) => unknown));
   }

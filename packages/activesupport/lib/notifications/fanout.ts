@@ -74,7 +74,17 @@ type EventObjectCallback = ((event: Event) => void) | { call(event: Event): void
 
 type Delegate = EventedListener | TimedCallback | EventObjectCallback;
 
-export type CallableListener = { call(...args: never[]): void };
+type Listener = {
+  call(
+    eventOrName: Event & string,
+    start: Time | number,
+    finish: Time | number,
+    id: string,
+    payload: Event["payload"],
+  ): void;
+};
+
+export type CallableListener = (Listener["call"] & Listener) | Listener;
 
 export class Matcher {
   readonly pattern: RegExp;
@@ -303,7 +313,7 @@ export class Fanout {
 
   subscribe(
     pattern: string | RegExp | null,
-    callable: EventedListener | TimedCallback | EventObjectCallback | CallableListener,
+    callable: EventedListener | CallableListener,
     monotonic = false,
   ): Evented {
     const subscriber = Subscribers.new(pattern, callable, monotonic);
@@ -563,7 +573,7 @@ export class EventObject extends Evented<EventObjectCallback> {
 export class Subscribers {
   static new(
     pattern: string | RegExp | null,
-    listener: EventedListener | TimedCallback | EventObjectCallback | CallableListener,
+    listener: EventedListener | CallableListener,
     monotonic: boolean,
   ): Evented {
     if (

@@ -31,7 +31,7 @@ type RubyClass = { prototype: object; allocate?: () => object };
 function allocate(klass: RubyClass): object {
   return (
     klass.allocate?.() ??
-    rbGetAllocFunc(klass)?.(klass as never) ??
+    rbGetAllocFunc(klass)?.(klass) ??
     (Object.create(klass.prototype) as object)
   );
 }

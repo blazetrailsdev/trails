@@ -379,7 +379,7 @@ export function isBetween(this: Comparable, min: unknown, max: unknown): boolean
  * @nativeForm none
  * @noRailsEquivalent PERMANENT — Ruby core `Comparable` `cmp_clamp` (`vendor/ruby/v3.3.11/compar.c:222`).
  */
-export function clamp(this: Comparable, ...argv: unknown[]): unknown {
+export function clamp(this: Comparable | number | bigint | string, ...argv: unknown[]): unknown {
   if (argv.length < 1 || argv.length > 2) rbErrorArity(argv.length, 1, 2);
   let min = argv[0] ?? null;
   let max = argv[1] ?? null;
@@ -399,12 +399,12 @@ export function clamp(this: Comparable, ...argv: unknown[]): unknown {
   }
 
   if (min !== null) {
-    const c = cmpint.call(this, min);
+    const c = cmpint.call(this as Comparable, min);
     if (c === 0) return this;
     if (c < 0) return min;
   }
   if (max !== null) {
-    const c = cmpint.call(this, max);
+    const c = cmpint.call(this as Comparable, max);
     if (c > 0) return max;
   }
   return this;

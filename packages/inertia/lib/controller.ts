@@ -375,7 +375,7 @@ Concern.included.call(Controller, null, function (this: ControllerClassHost) {
 
   this.etag(function (this: ControllerInstance) {
     return this.inertiaConditionalGetVariant();
-  } as never);
+  });
 
   this.afterAction(async function (this: ControllerInstance) {
     if (!this.isProtectAgainstForgery()) return;

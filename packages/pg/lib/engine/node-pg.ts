@@ -93,12 +93,11 @@ export async function execute(
   return result(await submit(conn, config));
 }
 
-export function emptyResult(error: unknown = null, status: number | null = null): Result {
-  return new Result(
-    { command: "", rowCount: null, oid: 0, fields: [], rows: [] },
-    error as never,
-    status,
-  );
+export function emptyResult(
+  error: ConstructorParameters<typeof Result>[1] = null,
+  status: number | null = null,
+): Result {
+  return new Result({ command: "", rowCount: null, oid: 0, fields: [], rows: [] }, error, status);
 }
 
 export function listen(conn: Connection, client: Client): void {

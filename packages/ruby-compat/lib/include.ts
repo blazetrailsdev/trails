@@ -1824,7 +1824,8 @@ export function rbMakeException(exc: Error, message: string | null = null): Erro
   return mesg as Error;
 }
 
-const allocFuncs = new WeakMap<object, (klass: never) => object>();
+type AllocFunc = { allocator(klass: unknown): object }["allocator"];
+const allocFuncs = new WeakMap<object, AllocFunc>();
 /** @perf 7% — PERMANENT */
 const _immediatePrototypes = new WeakMap<object, boolean>();
 
@@ -1867,7 +1868,7 @@ export function rbDefineAllocFunc<K extends abstract new (...args: never) => obj
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function rbGetAllocFunc(klass: unknown): ((klass: never) => object) | undefined {
+export function rbGetAllocFunc(klass: unknown): AllocFunc | undefined {
   for (; typeof klass === "function"; klass = Object.getPrototypeOf(klass)) {
     const allocator = allocFuncs.get(klass);
     if (allocator) return allocator;
@@ -1905,7 +1906,7 @@ export function rbClassAllocM<K extends abstract new (...args: never) => object>
     (base) => klass.prototype instanceof base || klass === base,
   );
   const obj = allocator
-    ? allocator(klass as never)
+    ? allocator(klass)
     : builtin
       ? Reflect.construct(builtin as unknown as new () => object, [], klass)
       : Object.create(klass.prototype as object);
@@ -1997,7 +1998,7 @@ function rbObjAlloc(obj: object, proto: object | null): object {
   if (isClassConstructor(obj)) return classAlloc(obj, proto);
   const klass = (proto as { constructor?: unknown } | null)?.constructor;
   const allocator = rbGetAllocFunc(klass);
-  if (allocator) return Object.setPrototypeOf(allocator(klass as never), proto);
+  if (allocator) return Object.setPrototypeOf(allocator(klass), proto);
   if (Array.isArray(obj)) return Object.setPrototypeOf([], proto);
   if (obj instanceof Date) return Object.setPrototypeOf(new Date(obj.getTime()), proto);
   if (obj instanceof Map) return Object.setPrototypeOf(new Map(obj), proto);
@@ -2016,14 +2017,14 @@ function rbObjAlloc(obj: object, proto: object | null): object {
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-const _lookupSetter = (Object.prototype as { __lookupSetter__(key: string): unknown })
+const _lookupSetter = (Object.prototype as { __lookupSetter__(key: PropertyKey): unknown })
   .__lookupSetter__;
 
 /**
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-const _lookupGetter = (Object.prototype as { __lookupGetter__(key: string): unknown })
+const _lookupGetter = (Object.prototype as { __lookupGetter__(key: PropertyKey): unknown })
   .__lookupGetter__;
 
 /** @perf 8x — PERMANENT */
@@ -2036,8 +2037,8 @@ function _plainArrayClone(obj: unknown[]): unknown[] | null {
   if (n > 0 && keys[n - 1] !== String(n - 1)) return null;
   if (Object.keys(obj).length !== n) return null;
   for (let i = 0; i < n; i++) {
-    if (_lookupGetter.call(obj, i as never) !== undefined) return null;
-    if (obj[i] === undefined && _lookupSetter.call(obj, i as never) !== undefined) return null;
+    if (_lookupGetter.call(obj, i) !== undefined) return null;
+    if (obj[i] === undefined && _lookupSetter.call(obj, i) !== undefined) return null;
   }
   return obj.slice();
 }

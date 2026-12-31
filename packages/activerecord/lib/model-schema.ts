@@ -47,10 +47,10 @@ function reflectionAdapter(klass: any): any {
 
 /** @internal */
 function ownSchemaMemo<K extends keyof SchemaHost>(
-  host: SchemaHost,
+  host: object,
   key: K,
 ): SchemaHost[K] | undefined {
-  return Object.hasOwn(host, key) ? host[key] : undefined;
+  return Object.hasOwn(host, key) ? (host as SchemaHost)[key] : undefined;
 }
 
 /** @internal */
@@ -680,7 +680,10 @@ export function setOnlyColumns(this: SchemaKlass, columns: string[]): void {
  * @internal
  * @noRailsEquivalent CONVERGEABLE activerecord-converge-schema-load-and-primary-key-convergeable-receipts
  */
-export function cachedTableExists(this: SchemaKlass): boolean | undefined {
+export function cachedTableExists(this: {
+  tableName: string | null;
+  connectionPool(): ReturnType<typeof Base.connectionPool>;
+}): boolean | undefined {
   let pool: ReturnType<typeof Base.connectionPool>;
   try {
     pool = this.connectionPool();
@@ -755,7 +758,7 @@ export const ClassMethods = {
 function initializeLoadSchemaMonitor(this: SchemaKlass): void {}
 
 /** @internal */
-export function isSchemaLoaded(this: SchemaKlass): boolean {
+export function isSchemaLoaded(this: object): boolean {
   return ownSchemaMemo(this, "_schemaLoaded") ?? false;
 }
 

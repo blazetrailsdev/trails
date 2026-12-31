@@ -52,10 +52,10 @@ export const DslHelper = {
     this: object,
     options: T,
     validKeys: readonly string[],
-    block: (dsl: never) => unknown,
+    block: { block(dsl: object): unknown }["block"],
   ): T {
     const proxy = new Proxy(options, validKeys, this);
-    block(proxy as never);
+    block(proxy);
     return proxy.options as T;
   },
 };

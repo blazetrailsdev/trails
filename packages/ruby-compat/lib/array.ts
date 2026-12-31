@@ -1897,7 +1897,7 @@ function aryJoin1(obj: readonly unknown[], ary: readonly unknown[], sep: string)
     .join(sep);
 }
 
-type ArrayMethod = (self: unknown[], ...args: never[]) => unknown;
+type ArrayMethod = { method(self: unknown[], ...args: unknown[]): unknown }["method"];
 type Block = (...args: unknown[]) => unknown;
 
 /**

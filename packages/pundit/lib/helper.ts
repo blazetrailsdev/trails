@@ -6,7 +6,9 @@ interface HelperHost {
 
 export const Helper = {
   policyScope<const T>(scope: T): ResolvedScope<PunditModel<T>> {
-    return (this as unknown as HelperHost).punditPolicyScope(scope) as never;
+    return (this as unknown as HelperHost).punditPolicyScope(scope) as ResolvedScope<
+      PunditModel<T>
+    >;
   },
 };
 

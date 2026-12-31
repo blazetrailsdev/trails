@@ -1,6 +1,7 @@
 import type ts from "typescript-5";
 import * as ast from "./ts-ast.js";
 import {
+  lastName,
   namesIn,
   nodesIn,
   readSkipListWrites,
@@ -293,11 +294,13 @@ export function collectImportedBaseDescendants(
       get: () => (cached.sourceFile ??= parse()),
     });
   });
-  const findLinked = (name: ast.Identifier): Linked | undefined => {
-    const { fileName } = name.getSourceFile();
-    const from = namespaceOf(name);
+  const findLinked = (
+    name: Pick<ast.Identifier, "text">,
+    from: ast.Node | undefined = namespaceOf(name as ast.Identifier),
+  ): Linked | undefined => {
+    const { fileName } = (from ?? (name as ast.Identifier)).getSourceFile();
     const specifier = from && ast.isStringLiteral(from) ? from.text : undefined;
-    const path = from ? ([from.text, name.text] as const) : ([name.text] as const);
+    const path = from ? ([lastName(from)!, name.text] as const) : ([name.text] as const);
     const target = parentOf(fileName, path, specifier) ?? "";
     const hash = target.lastIndexOf("#");
     const source = sources.find((s) => s.fileName === target.slice(0, hash));
@@ -330,22 +333,23 @@ export function collectImportedBaseDescendants(
     const root = isThis ? undefined : nodesIn(receiver).find(ast.isIdentifier);
     const local = root && bindingOf(root);
     if (local && !/^(Class|Module)D/.test(ast.SyntaxKind[local.parent.kind])) {
-      const { type } = ownerOf(local) as Partial<ast.VariableDeclaration>;
+      const { type, initializer: held } = ownerOf(local) as Partial<ast.VariableDeclaration>;
+      const holder = held && ast.isIdentifier(held) ? bindingOf(held) : undefined;
+      const outer = holder && (ownerOf(holder) as Partial<ast.VariableDeclaration>).type;
       const isMember = taken || local.parent.kind === ast.SyntaxKind.BindingElement;
       const isShadow = importsOf(local.getSourceFile()).has(local.text) && !isLoaded(local);
-      const isOpaque = isShadow || type?.getText() === "any";
+      const isOpaque = isShadow || (type ?? outer)?.getText() === "any";
       if (!name || !isMember || isOpaque || isImported(name)) return undefined;
       return names.get(`#${name.text}`);
     }
     const [first, second] = text.split(".");
     return names.get(parentOf(fileName, second ? [first, second] : [first]) ?? "");
   };
-  const declares = (source: ast.Expression, _: string, target: ast.Expression): boolean =>
-    modelKey(target) !== undefined &&
+  const declares: Link["declares"] = (source, _, targets) =>
     namesIn(nodesIn(source)).some((name) => {
       const [specifier = ""] = importsOf(name.getSourceFile()).get(name.text) ?? [];
       return /^(?!@blazetrails\/)(@[\w-][\w.-]*\/)?[\w-]/u.test(specifier) && !bindingOf(name);
-    });
+    }) && targets().some((target) => modelKey(target) !== undefined);
   const link = Object.assign(findLinked, { sources, declares });
   const usesSkipList = sources.some(({ text }) => text.includes(SKIP_LIST));
   const writers = usesSkipList ? sources.filter(({ text }) => WRITES_SKIP_LIST.test(text)) : [];

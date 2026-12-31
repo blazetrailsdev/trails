@@ -230,22 +230,23 @@ export class ClassMethods {
 
   /** @missingRailsCall table_exists? — PERMANENT */
   static inspect(
-    this: (abstract new (...args: never) => unknown) & {
-      isAbstractClass(): boolean;
-      isConnected(): boolean;
-      attributeTypes():
-        | Record<string, { type(): string | null | undefined } | null>
-        | Hash<string, { type(): string | null | undefined } | null>;
-    },
+    this: (abstract new (...args: never) => unknown) &
+      ThisParameterType<typeof cachedTableExists> & {
+        isAbstractClass(): boolean;
+        isConnected(): boolean;
+        attributeTypes():
+          | Record<string, { type(): string | null | undefined } | null>
+          | Hash<string, { type(): string | null | undefined } | null>;
+      },
   ): string {
     const name = rbModToS(this);
     if (this === ActiveRecord.Base || rbModSingletonP(this)) {
       return name;
     } else if (this.isAbstractClass()) {
       return `${name}(abstract)`;
-    } else if (!isSchemaLoaded.call(this as never) && !this.isConnected()) {
+    } else if (!isSchemaLoaded.call(this) && !this.isConnected()) {
       return `${name} (call '${name}.load_schema' to load schema informations)`;
-    } else if (cachedTableExists.call(this as never)) {
+    } else if (cachedTableExists.call(this)) {
       const attributeTypes = this.attributeTypes();
       const attrList = hashKeys(attributeTypes)
         .map((name) => {

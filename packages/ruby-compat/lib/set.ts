@@ -66,12 +66,15 @@ export class Set<T> extends JsSet<T> {
   /** @noRailsEquivalent PERMANENT */
   constructor(enumerable: Iterable<unknown>, block: (o: never) => T);
   /** @noRailsEquivalent PERMANENT */
-  constructor(enumerable: Iterable<unknown> | null = null, block?: (o: never) => T) {
+  constructor(
+    enumerable: Iterable<unknown> | null = null,
+    block?: { block(o: unknown): T }["block"],
+  ) {
     super();
     if (enumerable == null) return;
 
     if (block) {
-      this.doWithEnum(enumerable, (o) => this.add(block(o as never)));
+      this.doWithEnum(enumerable, (o) => this.add(block(o)));
     } else {
       this.merge(enumerable as Iterable<T>);
     }
