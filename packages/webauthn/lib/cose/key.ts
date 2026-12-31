@@ -58,6 +58,7 @@ export function deserialize(data: Uint8Array): EC2 | OKP | RSA {
   }
 }
 
+/** @returnsUnknown PERMANENT */
 export function cborDecode(data: Uint8Array): unknown {
   try {
     return CBOR.decode(data);

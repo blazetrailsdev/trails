@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs";
+import { Socket } from "node:net";
 import { join } from "node:path";
 import { CBOR } from "@blazetrails/cbor";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { IOError } from "@blazetrails/ruby-compat/io-error";
+import { rbObjClassname } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import { concat } from "@blazetrails/tpm-key-attestation/bin-data";
 import { VerifyKeyError } from "@blazetrails/tpm-key-attestation/openssl/signature-algorithm";
 import { verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Packed } from "../lib/attestation-statement/packed.js";
 import { FakeAuthenticator } from "../lib/fake-authenticator.js";
 import { FakeClient } from "../lib/fake-client.js";
@@ -29,17 +31,20 @@ import {
   OriginVerificationError,
   PublicKey,
   RelyingParty,
+  RootCertificateFinderNotSupportedError,
   SignatureVerificationError,
   SignCountVerificationError,
   TopOriginVerificationError,
   TypeVerificationError,
 } from "../lib/index.js";
+import { U2fMigrator } from "../lib/u2f-migrator.js";
 import { createEcKey, createRootCertificate, finderFor, issueCertificate } from "./spec-helper.js";
 import { seeds } from "./support/seeds.js";
 
 const ORIGIN = "https://auth.example.com";
 const { Base64UrlEncoder } = Encoders;
 
+type Extension = InstanceType<typeof OpenSSL.X509.Extension>;
 type CoseKey = ConstructorParameters<typeof PublicKey>[0]["coseKey"];
 
 const relyingPartyFor = (options: ConstructorParameters<typeof RelyingParty>[0] = {}) =>
@@ -378,6 +383,151 @@ describe("attestation roots", () => {
     expect(isValid(ours.statement, theirRp)).toBe(false);
     expect(isValid(theirs.statement, ourRp)).toBe(false);
     expect(isValid(ours.statement, rootless)).toBe(false);
+  });
+});
+
+describe("a packed statement with a certificate", () => {
+  const { X509, ASN1 } = OpenSSL;
+  const setup = ({ unreadableKey = false, extensions = [] as Extension[] } = {}) => {
+    const rootKey = createEcKey();
+    const root = createRootCertificate(rootKey);
+    const key = createEcKey();
+    const factory = new X509.ExtensionFactory();
+    const leaf = issueCertificate(root, rootKey, key, {
+      name: "/C=UY/O=ACME/OU=Authenticator Attestation/CN=CN",
+      extensions: [factory.createExtension("basicConstraints", "CA:FALSE", true), ...extensions],
+    });
+    if (unreadableKey) {
+      const dsa = new ASN1.Sequence([
+        new ASN1.Sequence([new ASN1.ObjectId("1.2.840.10040.4.1")]),
+        new ASN1.BitString(Uint8Array.of(2, 1, 5)),
+      ]);
+      leaf.publicKey = { publicToDer: () => dsa.toDer() } as never;
+      leaf.sign(rootKey, "SHA256");
+    }
+    const credentialKey = createEcKey();
+    const authenticatorData = AuthenticatorData.deserialize(
+      new FakeAuthenticator.AuthenticatorData({
+        rpIdHash: OpenSSL.Digest.SHA256.digest("RP"),
+        credential: { id: SecureRandom.randomBytes(16), publicKey: credentialKey.publicKey! },
+      }).serialize(),
+    );
+    const clientDataHash = OpenSSL.Digest.SHA256.digest("{}");
+    const verify = (signingKey: ReturnType<typeof createEcKey>) =>
+      new Packed(
+        {
+          alg: -7,
+          sig: signingKey.sign("SHA256", concat(authenticatorData.data(), clientDataHash)),
+          x5c: [leaf.toDer()],
+        },
+        relyingPartyFor({ attestationRootCertificatesFinders: finderFor(root) }),
+      ).isValid(authenticatorData, clientDataHash);
+    return { key, credentialKey, verify };
+  };
+
+  it("never falls back to the credential key when the certificate's key cannot be read", () => {
+    const { credentialKey, verify } = setup({ unreadableKey: true });
+    expect(() => verify(credentialKey)).toThrow(X509.CertificateError);
+  });
+
+  it("makes no network request, even when the certificate names a CRL", async () => {
+    const connect = vi.spyOn(Socket.prototype, "connect").mockImplementation(() => {
+      throw new IOError("no network in this test");
+    });
+    try {
+      const uri = new TextEncoder().encode("http://127.0.0.1/root.crl");
+      const wrap = (tag: number, bytes: Uint8Array) =>
+        concat(Uint8Array.of(tag, bytes.length), bytes);
+      const points = [0x86, 0xa0, 0xa0, 0x30, 0x30].reduce<Uint8Array>(
+        (der, tag) => wrap(tag, der),
+        uri,
+      );
+      const { key, verify } = setup({
+        extensions: [new X509.Extension("crlDistributionPoints", points)],
+      });
+
+      expect(verify(key)).toBeTruthy();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(connect).not.toHaveBeenCalled();
+
+      await expect(fetch("http://127.0.0.1/root.crl")).rejects.toThrow();
+      expect(connect).toHaveBeenCalled();
+    } finally {
+      connect.mockRestore();
+    }
+  });
+});
+
+describe("the top origin check", () => {
+  const respond = (fields: Record<string, unknown>, verifyCrossOrigin = true) => {
+    const relyingParty = relyingPartyFor({
+      verifyCrossOrigin,
+      allowedTopOrigins: ["https://top.example.com"],
+    });
+    const challenge = SecureRandom.randomBytes(32);
+    const raw = new FakeClient(ORIGIN, { encoding: false }).create({ challenge });
+    const clientData = JSON.parse(new TextDecoder().decode(raw.response.clientDataJSON as never));
+    return new AuthenticatorAttestationResponse({
+      attestationObject: raw.response.attestationObject as never,
+      clientDataJson: new TextEncoder().encode(JSON.stringify({ ...clientData, ...fields })),
+      relyingParty,
+    }).verify(challenge);
+  };
+
+  it.each(["", 0, true])("runs for crossOrigin %j, which is true in Ruby", (crossOrigin) => {
+    expect(() => respond({ crossOrigin })).toThrow(TopOriginVerificationError);
+    expect(respond({ crossOrigin, topOrigin: "https://top.example.com" })).toBe(true);
+    expect(respond({ crossOrigin }, false)).toBe(true);
+  });
+
+  it.each([false, null])("does not run for topOrigin %j, which is false in Ruby", (topOrigin) => {
+    expect(respond({ crossOrigin: false, topOrigin })).toBe(true);
+  });
+});
+
+describe("RelyingParty#attestation_root_certificates_finders=", () => {
+  it.each([null, 5, "finder", {}, [null]])("refuses %j", (finders) => {
+    expect(() => relyingPartyFor({ attestationRootCertificatesFinders: finders as never })).toThrow(
+      RootCertificateFinderNotSupportedError,
+    );
+  });
+});
+
+describe("options given as a Map", () => {
+  it("keep every pair", () => {
+    const options = relyingPartyFor({ name: "RP" }).optionsForRegistration({
+      user: new Map([
+        ["id", "1"],
+        ["name", "ann"],
+      ]),
+      rp: new Map([[Symbol.for("id"), "example.com"]]),
+      extensions: new Map<unknown, unknown>([
+        ["a_b", new Map([["c_d", 1]])],
+        [Symbol.for("e_f"), 2],
+      ]),
+    });
+
+    expect(options.asJson()).toMatchObject({
+      user: { id: "1", name: "ann", displayName: "ann" },
+      rp: { id: "example.com", name: "RP" },
+      extensions: { aB: { cD: 1 }, eF: 2 },
+    });
+  });
+});
+
+describe("class names", () => {
+  it("are the gem's", () => {
+    expect(
+      [FakeAuthenticator, FakeAuthenticator.AttestationObject, FakeAuthenticator.AuthenticatorData]
+        .concat([FakeClient, U2fMigrator] as never[])
+        .map((klass) => rbObjClassname(Object.create(klass.prototype))),
+    ).toEqual([
+      "WebAuthn::FakeAuthenticator",
+      "WebAuthn::FakeAuthenticator::AttestationObject",
+      "WebAuthn::FakeAuthenticator::AuthenticatorData",
+      "WebAuthn::FakeClient",
+      "WebAuthn::U2fMigrator",
+    ]);
   });
 });
 

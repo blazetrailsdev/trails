@@ -60,8 +60,8 @@ export class NullEncoder {
     return data as string;
   }
 
-  static decode(data: string): Uint8Array {
-    return data as unknown as Uint8Array;
+  static decode(data: string | Uint8Array): Uint8Array {
+    return data as Uint8Array;
   }
 }
 

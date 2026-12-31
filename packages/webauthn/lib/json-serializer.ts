@@ -1,6 +1,6 @@
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
-import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjAsString, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 
 /** @noRailsEquivalent PERMANENT */
 export interface JSONSerializerHost {
@@ -8,7 +8,10 @@ export interface JSONSerializerHost {
   attributes(): string[];
   /** @internal */
   toHash(): Record<string, unknown>;
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   deepCamelizeKeys(object: unknown): unknown;
   /** @internal */
   camelize(term: string): string;
@@ -39,13 +42,18 @@ export const JSONSerializer = {
     return hash;
   },
 
-  /** @internal */
+  /**
+   * @internal
+   * @returnsUnknown PERMANENT
+   */
   deepCamelizeKeys(this: object, object: unknown): unknown {
     const self = this as JSONSerializerHost;
-    if (rbObjIsKindOf(object, Hash)) {
+    if (object instanceof Map || rbObjIsKindOf(object, Hash)) {
       const result: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(object as object)) {
-        result[self.camelize(key)] = self.deepCamelizeKeys(value);
+      for (const [key, value] of object instanceof Map
+        ? (object as Map<unknown, unknown>)
+        : Object.entries(object as object)) {
+        result[self.camelize(rbObjAsString(key))] = self.deepCamelizeKeys(value);
       }
       return result;
     } else if (Array.isArray(object)) {

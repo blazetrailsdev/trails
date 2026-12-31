@@ -16,11 +16,11 @@ export abstract class CurveKey extends Base {
   readonly d: Uint8Array | null;
   readonly x: Uint8Array | null;
 
-  static override keywordArgumentsForInitialize = function (map: KeyMap): object {
+  static override keywordArgumentsForInitialize = function (map: KeyMap): CurveKeyArguments {
     return {
-      crv: map.get(CurveKey.LABEL_CRV) ?? null,
-      x: map.get(CurveKey.LABEL_X) ?? null,
-      d: map.get(CurveKey.LABEL_D) ?? null,
+      crv: (map.get(CurveKey.LABEL_CRV) ?? null) as number | null,
+      x: (map.get(CurveKey.LABEL_X) ?? null) as Uint8Array | null,
+      d: (map.get(CurveKey.LABEL_D) ?? null) as Uint8Array | null,
     };
   };
 

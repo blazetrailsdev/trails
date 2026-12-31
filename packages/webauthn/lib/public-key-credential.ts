@@ -113,6 +113,7 @@ export class PublicKeyCredential<R extends CredentialResponse = CredentialRespon
     return this.authenticatorData()?.signCount ?? null;
   }
 
+  /** @returnsUnknown PERMANENT */
   authenticatorExtensionOutputs(): unknown {
     const authenticatorData = this.authenticatorData();
     return authenticatorData?.isExtensionDataIncluded() ? authenticatorData.extensionData() : null;

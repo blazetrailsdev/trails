@@ -248,7 +248,9 @@ export function _fixed(n: bigint, len: number): Uint8Array {
 
 /**
  * @internal
- * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1212
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1338-1353
+ *
+ * @noRailsEquivalent PERMANENT
  */
 function _isOnCurve(c: Curve, P: { x: bigint; y: bigint }): boolean {
   return c.binary
@@ -258,7 +260,9 @@ function _isOnCurve(c: Curve, P: { x: bigint; y: bigint }): boolean {
 
 /**
  * @internal
- * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194
+ *
+ * @noRailsEquivalent PERMANENT
  */
 function _isEcdsaSigValue(sig: Uint8Array): boolean {
   try {
@@ -275,7 +279,9 @@ function _isEcdsaSigValue(sig: Uint8Array): boolean {
 
 /**
  * @internal
- * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1090
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1090
+ *
+ * @noRailsEquivalent PERMANENT
  */
 function _digestName(digest: string | { algorithm: string } | null): string {
   return digest === null ? "sha256" : typeof digest === "string" ? digest : digest.algorithm;
@@ -397,7 +403,11 @@ export class Point {
    */
   readonly _point: Affine;
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1602` */
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:1602`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   static readonly Error = PointError;
 
   /**
@@ -721,7 +731,7 @@ export class EC extends PKey {
   }
 
   /**
-   * `ossl_ec_key_check_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:515`).
+   * `ossl_ec_key_check_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey_ec.c:537-573`).
    *
    * @noRailsEquivalent PERMANENT
    */

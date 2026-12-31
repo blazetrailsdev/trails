@@ -3,7 +3,7 @@ import { PublicKey as U2fPublicKey } from "./attestation-statement/fido-u2f/publ
 import { COSE } from "./cose.js";
 import { Error } from "./error.js";
 import { WebAuthn } from "./namespaces.js";
-import "./rsapkcs1-algorithm.js";
+import "./cose/rsapkcs1-algorithm.js";
 
 type CoseKey = ReturnType<typeof COSE.Key.deserialize>;
 type SignatureAlgorithm = NonNullable<ReturnType<typeof COSE.Algorithm.find>>;

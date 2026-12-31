@@ -161,7 +161,7 @@ export class RelyingParty {
   set attestationRootCertificatesFinders(
     finders: RootCertificatesFinder | readonly RootCertificatesFinder[],
   ) {
-    if (!(Symbol.iterator in finders)) {
+    if (finders == null || typeof finders !== "object" || !(Symbol.iterator in finders)) {
       finders = [finders];
     }
 

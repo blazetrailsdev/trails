@@ -93,7 +93,8 @@ LiveBuffer.queueSize = null;
 
 type ControllerClass = new () => Metal;
 
-export interface TestRequestOptions {
+/** @noRailsEquivalent PERMANENT */
+export interface RequestOptions {
   params?: Record<string, unknown> | null;
   session?: Record<string, unknown>;
   flash?: Record<string, string>;
@@ -194,7 +195,7 @@ export interface Behavior extends Included<typeof TestProcess> {
 async function get(
   this: Behavior,
   action: string,
-  options: TestRequestOptions = {},
+  options: RequestOptions = {},
 ): Promise<Behavior["response"]> {
   return this.process(action, { method: "GET", ...options });
 }
@@ -202,7 +203,7 @@ async function get(
 async function post(
   this: Behavior,
   action: string,
-  options: TestRequestOptions = {},
+  options: RequestOptions = {},
 ): Promise<Behavior["response"]> {
   return this.process(action, { method: "POST", ...options });
 }
@@ -210,7 +211,7 @@ async function post(
 async function patch(
   this: Behavior,
   action: string,
-  options: TestRequestOptions = {},
+  options: RequestOptions = {},
 ): Promise<Behavior["response"]> {
   return this.process(action, { method: "PATCH", ...options });
 }
@@ -218,7 +219,7 @@ async function patch(
 async function put(
   this: Behavior,
   action: string,
-  options: TestRequestOptions = {},
+  options: RequestOptions = {},
 ): Promise<Behavior["response"]> {
   return this.process(action, { method: "PUT", ...options });
 }
@@ -226,7 +227,7 @@ async function put(
 async function deleteRequest(
   this: Behavior,
   action: string,
-  options: TestRequestOptions = {},
+  options: RequestOptions = {},
 ): Promise<Behavior["response"]> {
   return this.process(action, { method: "DELETE", ...options });
 }
@@ -236,7 +237,7 @@ export { deleteRequest as delete };
 async function head(
   this: Behavior,
   action: string,
-  options: TestRequestOptions = {},
+  options: RequestOptions = {},
 ): Promise<Behavior["response"]> {
   return this.process(action, { method: "HEAD", ...options });
 }
@@ -248,7 +249,7 @@ async function head(
 async function process(
   this: Behavior,
   action: string,
-  options: TestRequestOptions = {},
+  options: RequestOptions = {},
 ): Promise<Behavior["response"]> {
   const { method = "GET", params, session, body, flash = {}, xhr = false, as } = options;
   let { format } = options;

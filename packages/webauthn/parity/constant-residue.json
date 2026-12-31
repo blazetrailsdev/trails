@@ -1,1 +1,1 @@
-{ "excluded": ["rsapkcs1-algorithm.ts::RSAPKCS1Algorithm"] }
+{ "excluded": ["cose/rsapkcs1-algorithm.ts::RSAPKCS1Algorithm"] }

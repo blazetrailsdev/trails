@@ -1,5 +1,6 @@
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { COSE } from "../cose.js";
 import { WebAuthn } from "../namespaces.js";
 import { Options, type OptionsArguments, type PublicKeyDescriptor } from "./options.js";
@@ -21,8 +22,8 @@ export interface CreationOptionsArguments extends OptionsArguments {
   exclude?: string | readonly string[] | null;
   pubKeyCredParams?: PubKeyCredParam[] | null;
   algs?: Alg | readonly Alg[] | null;
-  rp?: RPEntity | { id?: string | null; name?: string | null };
-  user: UserEntity | ConstructorParameters<typeof UserEntity>[0];
+  rp?: RPEntity | { id?: string | null; name?: string | null } | Map<unknown, unknown>;
+  user: UserEntity | Map<unknown, unknown> | ConstructorParameters<typeof UserEntity>[0];
 }
 
 export class CreationOptions extends Options {
@@ -57,16 +58,25 @@ export class CreationOptions extends Options {
     this.exclude = exclude;
     this._pubKeyCredParams = pubKeyCredParams;
     this.algs = algs;
-    if (rbObjIsKindOf(rp, Hash)) {
-      const { ...hash } = rp;
+    if (rp instanceof Map || rbObjIsKindOf(rp, Hash)) {
+      const hash = (
+        rp instanceof Map
+          ? Object.fromEntries(Array.from(rp, ([key, value]) => [rbObjAsString(key), value]))
+          : { ...rp }
+      ) as { id?: string | null; name?: string | null };
       hash.name ??= this.relyingParty.name;
       hash.id ??= this.relyingParty.id;
       this.rp = new RPEntity(hash as { id: string | null; name: string | null });
     } else {
       this.rp = rp as RPEntity;
     }
-    if (rbObjIsKindOf(user, Hash)) {
-      this.user = new UserEntity(user as ConstructorParameters<typeof UserEntity>[0]);
+    if (user instanceof Map || rbObjIsKindOf(user, Hash)) {
+      const hash = (
+        user instanceof Map
+          ? Object.fromEntries(Array.from(user, ([key, value]) => [rbObjAsString(key), value]))
+          : user
+      ) as ConstructorParameters<typeof UserEntity>[0];
+      this.user = new UserEntity(hash);
     } else {
       this.user = user as UserEntity;
     }

@@ -1,4 +1,5 @@
 import { include, type Included } from "@blazetrails/ruby-compat/include";
+import { rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { SecureRandom } from "@blazetrails/ruby-compat/secure-random";
 import type { Encoder } from "../encoder.js";
 import { JSONSerializer } from "../json-serializer.js";
@@ -12,7 +13,7 @@ export interface PublicKeyDescriptor {
 
 export interface OptionsArguments {
   timeout?: number | null;
-  extensions?: Record<string, unknown> | null;
+  extensions?: Record<string, unknown> | Map<unknown, unknown> | null;
   hints?: string[] | null;
   relyingParty?: RelyingParty;
 }
@@ -37,7 +38,12 @@ export class Options {
   }: OptionsArguments = {}) {
     this.relyingParty = relyingParty;
     this.timeout = timeout ?? this.defaultTimeout();
-    this.extensions = { ...this.defaultExtensions(), ...extensions };
+    this.extensions = {
+      ...this.defaultExtensions(),
+      ...(extensions instanceof Map
+        ? Object.fromEntries(Array.from(extensions, ([key, value]) => [rbObjAsString(key), value]))
+        : extensions),
+    };
     this.hints = hints;
   }
 

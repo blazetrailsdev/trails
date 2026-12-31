@@ -92,7 +92,7 @@ export class ECDSA extends Base<SigningKey, VerifyKey> {
     return (
       super.isCompatibleVerifyKey(key) &&
       rbObjRespondTo(key, "group") &&
-      (key as unknown as { group: Group }).group.curveName === this.curve
+      (key as Key & { group: Group }).group.curveName === this.curve
     );
   }
 

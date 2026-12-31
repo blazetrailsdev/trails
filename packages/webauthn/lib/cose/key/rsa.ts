@@ -152,16 +152,16 @@ export class RSA extends Base {
     return pkey;
   }
 
-  static override keywordArgumentsForInitialize = function (map: KeyMap): object {
+  static override keywordArgumentsForInitialize = function (map: KeyMap): RSAArguments {
     return {
-      n: map.get(RSA.LABEL_N) ?? null,
-      e: map.get(RSA.LABEL_E) ?? null,
-      d: map.get(RSA.LABEL_D) ?? null,
-      p: map.get(RSA.LABEL_P) ?? null,
-      q: map.get(RSA.LABEL_Q) ?? null,
-      dp: map.get(RSA.LABEL_DP) ?? null,
-      dq: map.get(RSA.LABEL_DQ) ?? null,
-      qinv: map.get(RSA.LABEL_QINV) ?? null,
+      n: (map.get(RSA.LABEL_N) ?? null) as Uint8Array | null,
+      e: (map.get(RSA.LABEL_E) ?? null) as Uint8Array | null,
+      d: (map.get(RSA.LABEL_D) ?? null) as Uint8Array | null,
+      p: (map.get(RSA.LABEL_P) ?? null) as Uint8Array | null,
+      q: (map.get(RSA.LABEL_Q) ?? null) as Uint8Array | null,
+      dp: (map.get(RSA.LABEL_DP) ?? null) as Uint8Array | null,
+      dq: (map.get(RSA.LABEL_DQ) ?? null) as Uint8Array | null,
+      qinv: (map.get(RSA.LABEL_QINV) ?? null) as Uint8Array | null,
     };
   };
 

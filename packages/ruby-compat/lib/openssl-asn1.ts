@@ -71,7 +71,9 @@ function _tlv(bits: number, tag: number, content: Uint8Array): Uint8Array {
 
 /**
  * @internal
- * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:729
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:729
+ *
+ * @noRailsEquivalent PERMANENT
  */
 function _encodeIdentifier(bits: number, tag: number): Uint8Array {
   if (tag < 0x1f) return Uint8Array.of(bits | tag);
@@ -84,7 +86,9 @@ function _encodeIdentifier(bits: number, tag: number): Uint8Array {
  * The tag number at `offset`, and the offset of the length after it.
  *
  * @internal
- * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:871
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_asn1.c:871
+ *
+ * @noRailsEquivalent PERMANENT
  */
 function _readTag(der: Uint8Array, offset: number): [number, number] {
   const low = der[offset] & 0x1f;

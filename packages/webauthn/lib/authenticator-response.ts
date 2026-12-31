@@ -101,9 +101,7 @@ export abstract class AuthenticatorResponse {
   /** @internal */
   protected verifyItem(item: string, ...args: unknown[]): true {
     const camelizedItem = item.slice(0, 1).toUpperCase() + item.slice(1);
-    const method = (this as unknown as Record<string, (...args: unknown[]) => unknown>)[
-      `isValid${camelizedItem}`
-    ];
+    const method = Reflect.get(this, `isValid${camelizedItem}`) as (...args: unknown[]) => unknown;
     const valid = method.apply(this, args);
     if (valid != null && valid !== false) {
       return true;
@@ -120,11 +118,13 @@ export abstract class AuthenticatorResponse {
 
   /** @internal */
   protected isValidTopOrigin(): boolean {
-    if (!this.clientData().crossOrigin()) return false;
+    const crossOrigin = this.clientData().crossOrigin();
+    if (crossOrigin == null || crossOrigin === false) return false;
 
     const { allowedTopOrigins } = this.relyingParty;
     return (
-      allowedTopOrigins != null && [...allowedTopOrigins].includes(this.clientData().topOrigin()!)
+      allowedTopOrigins != null &&
+      [...allowedTopOrigins].includes(this.clientData().topOrigin() as string)
     );
   }
 
@@ -188,9 +188,12 @@ export abstract class AuthenticatorResponse {
 
   /** @internal */
   protected isNeedsTopOriginVerification(): boolean {
+    const crossOrigin = this.clientData().crossOrigin();
+    const topOrigin = this.clientData().topOrigin();
+
     return (
       this.relyingParty.verifyCrossOrigin &&
-      (!!this.clientData().crossOrigin() || this.clientData().topOrigin() != null)
+      ((crossOrigin != null && crossOrigin !== false) || (topOrigin != null && topOrigin !== false))
     );
   }
 }

@@ -139,6 +139,7 @@ export class AuthenticatorData extends Record {
     }
   }
 
+  /** @returnsUnknown PERMANENT */
   extensionData(): unknown {
     return (this._extensionData ??= CBOR.decode(this.rawExtensionData()));
   }

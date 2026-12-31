@@ -50,7 +50,7 @@ export class U2fMigrator {
       rpIdHash: OpenSSL.Digest.SHA256.digest(this._appId.toString()),
       credential: {
         id: this.credentialId(),
-        publicKey: this.credentialCoseKey() as never,
+        publicKey: this.credentialCoseKey(),
       },
       signCount: this._counter,
       userPresent: true,
@@ -61,13 +61,10 @@ export class U2fMigrator {
 
   credential(): Credential {
     if (this._credential === undefined) {
-      const hash = this.authenticatorData()["credential"] as unknown as {
-        id: Uint8Array;
-        publicKey: EC2;
-      };
+      const hash = this.authenticatorData()["credential"]!;
       this._credential = new Credential({
         id: hash.id,
-        publicKey: hash.publicKey.serialize(),
+        publicKey: (hash.publicKey as EC2).serialize(),
       });
     }
     return this._credential;

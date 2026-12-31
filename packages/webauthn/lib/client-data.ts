@@ -9,8 +9,8 @@ interface Data {
   type?: string | null;
   challenge: string;
   origin?: string | null;
-  crossOrigin?: boolean | null;
-  topOrigin?: string | null;
+  crossOrigin?: unknown;
+  topOrigin?: unknown;
 }
 
 export class ClientData {
@@ -34,11 +34,13 @@ export class ClientData {
     return this.data()["origin"] ?? null;
   }
 
-  crossOrigin(): boolean | null {
+  /** @returnsUnknown PERMANENT */
+  crossOrigin(): unknown {
     return this.data()["crossOrigin"] ?? null;
   }
 
-  topOrigin(): string | null {
+  /** @returnsUnknown PERMANENT */
+  topOrigin(): unknown {
     return this.data()["topOrigin"] ?? null;
   }
 

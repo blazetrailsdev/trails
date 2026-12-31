@@ -10,7 +10,7 @@ type Point = InstanceType<typeof OpenSSL.PKey.EC.Point>;
 
 export interface FakeCredential {
   id: Uint8Array;
-  publicKey: PKey | Point;
+  publicKey: PKey | Point | InstanceType<typeof COSE.Key.EC2>;
 }
 
 export interface FakeAuthenticatorDataArguments {
@@ -194,12 +194,12 @@ export class AuthenticatorData {
 
       key = COSE.Key.EC2.fromPkey(publicKey);
       key.alg = alg.get(key.crv) ?? null;
-    } else {
+    } else if (publicKey instanceof OpenSSL.PKey.PKey) {
       key = COSE.Key.OKP.fromPkey(publicKey);
       key.alg = -8;
     }
 
-    return key.serialize();
+    return key!.serialize();
   }
 
   /** @internal */

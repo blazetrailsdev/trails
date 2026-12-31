@@ -50,7 +50,7 @@ export class Packed extends Base {
   /** @internal */
   private isValidEcPublicKeys(credential: Credential): boolean {
     return (
-      this.certificates()?.map((certificate) => certificate.publicKey!) ?? [
+      this.certificates()?.map((certificate) => certificate.publicKey) ?? [
         credential.publicKeyObject(),
       ]
     )

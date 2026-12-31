@@ -7,6 +7,7 @@ export type KeyMap = Hash<Label, unknown>;
 export interface BaseArguments {
   kid?: Uint8Array | null;
   alg?: number | null;
+  /** @returnsUnknown PERMANENT */
   keyOps?: unknown;
   baseIv?: Uint8Array | null;
 }
@@ -21,27 +22,30 @@ export class Base {
   /** @noRailsEquivalent PERMANENT */
   declare static enforceType: (map: KeyMap) => void;
   /** @noRailsEquivalent PERMANENT */
-  declare static keywordArgumentsForInitialize: (map: KeyMap) => object;
+  declare static keywordArgumentsForInitialize: (map: KeyMap) => BaseArguments;
 
-  static deserialize<T extends Base>(this: KeyClass<T>, cbor: Uint8Array): T {
-    return (this as unknown as typeof Base & KeyClass<T>).fromMap(CBOR.decode(cbor) as KeyMap);
+  static deserialize<T extends Base, A extends BaseArguments>(
+    this: KeyClass<T, A>,
+    cbor: Uint8Array,
+  ): T {
+    return this.fromMap(CBOR.decode(cbor) as KeyMap);
   }
 
-  static fromMap<T extends Base>(this: KeyClass<T>, map: KeyMap): T {
-    const klass = this as unknown as typeof Base;
-    klass.enforceType(map);
+  static fromMap<T extends Base, A extends BaseArguments>(this: KeyClass<T, A>, map: KeyMap): T {
+    this.enforceType(map);
 
-    return new klass({
+    return new this({
       baseIv: (map.get(Base.LABEL_BASE_IV) ?? null) as Uint8Array | null,
       keyOps: map.get(Base.LABEL_KEY_OPS) ?? null,
       alg: (map.get(Base.LABEL_ALG) ?? null) as number | null,
       kid: (map.get(Base.LABEL_KID) ?? null) as Uint8Array | null,
-      ...klass.keywordArgumentsForInitialize(map),
-    }) as T;
+      ...this.keywordArgumentsForInitialize(map),
+    });
   }
 
   kid: Uint8Array | null;
   alg: number | null;
+  /** @returnsUnknown PERMANENT */
   keyOps: unknown;
   baseIv: Uint8Array | null;
 
@@ -70,7 +74,12 @@ export class Base {
   }
 }
 
-export type KeyClass<T extends Base> = new (keywordArguments: never) => T;
+export interface KeyClass<T extends Base, A extends BaseArguments> {
+  new (keywordArguments: A): T;
+  enforceType(map: KeyMap): void;
+  keywordArgumentsForInitialize(map: KeyMap): A;
+  fromMap(map: KeyMap): NoInfer<T>;
+}
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
 defineConstants([[() => Base, null, "COSE::Key::Base"]]);

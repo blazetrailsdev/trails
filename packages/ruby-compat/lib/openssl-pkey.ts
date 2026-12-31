@@ -21,7 +21,9 @@ const RAW_KEY_LENGTHS: Readonly<Record<string, number>> = Object.freeze({
 /**
  * @internal
  * @nativeForm none
- * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:778
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:778
+ *
+ * @noRailsEquivalent PERMANENT
  */
 export function _pem(label: string, der: Uint8Array): string {
   const base64 = btoa(String.fromCharCode(...der));
@@ -32,7 +34,9 @@ export function _pem(label: string, der: Uint8Array): string {
 /**
  * @internal
  * @nativeForm none
- * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:184
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:184
+ *
+ * @noRailsEquivalent PERMANENT
  */
 export function _unpem(text: string): { label: string; der: Uint8Array } | null {
   const m = text.match(/-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/);
@@ -47,7 +51,9 @@ export function _unpem(text: string): { label: string; der: Uint8Array } | null 
  *
  * @internal
  * @nativeForm none
- * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194
+ * vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194
+ *
+ * @noRailsEquivalent PERMANENT
  */
 export function _hostVerify(
   digest: string | null,
@@ -66,7 +72,7 @@ export function _hostVerify(
 }
 
 /**
- * `OpenSSL::PKey::PKey` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1745`): the
+ * `OpenSSL::PKey::PKey` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1750`): the
  * parent of `RSA` and `EC`, and the class of a key of any other type. Those are
  * Ed25519, Ed448, X25519 and X448, whose operations are the host's.
  *
@@ -80,7 +86,7 @@ export class PKey {
   } | null = null;
 
   /**
-   * `ossl_pkey_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:648`).
+   * `ossl_pkey_initialize` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:610-616`).
    *
    * @noRailsEquivalent PERMANENT
    */
@@ -105,7 +111,9 @@ export class PKey {
    * PKCS #8 DER, `null` for any other type.
    *
    * @internal
-   * @noRailsEquivalent PERMANENT — vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:230
+   * vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:230
+   *
+   * @noRailsEquivalent PERMANENT
    */
   static _read(der: Uint8Array): PKey | null {
     try {
@@ -122,12 +130,20 @@ export class PKey {
     }
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:693` */
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:711-719`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   get oid(): string {
     return this._raw!.oid;
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1008` */
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:966-969`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   publicToDer(): Uint8Array {
     const raw = this._raw!;
     if (raw.publicDer === null) {
@@ -140,24 +156,40 @@ export class PKey {
     return raw.publicDer;
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1020` */
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:984-987`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   publicToPem(): string {
     return _pem("PUBLIC KEY", this.publicToDer());
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:940` */
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:873-876`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   privateToDer(): Uint8Array {
     const der = this._raw!.privateDer;
     if (der === null) throw new PKeyError("i2d_PKCS8PrivateKey_bio");
     return der;
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:965` */
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:899-902`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   privateToPem(): string {
     return _pem("PRIVATE KEY", this.privateToDer());
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1090` */
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1090-1168`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   sign(digest: string | { algorithm: string } | null, data: string | Uint8Array): Uint8Array {
     if (digest !== null) throw new PKeyError("EVP_DigestSignInit: invalid digest");
     if (this._raw!.privateDer === null) {
@@ -175,7 +207,11 @@ export class PKey {
     }
   }
 
-  /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194` */
+  /**
+   * `vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:1194-1249`
+   *
+   * @noRailsEquivalent PERMANENT
+   */
   verify(
     digest: string | { algorithm: string } | null,
     signature: string | Uint8Array,
@@ -198,7 +234,7 @@ export class PKey {
 }
 
 /**
- * `ossl_pkey_s_generate_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:611`), for
+ * `ossl_pkey_s_generate_key` (`vendor/ruby/v3.3.11/ext/openssl/ossl_pkey.c:496-499`), for
  * the types that take no parameters.
  *
  * @nativeForm none

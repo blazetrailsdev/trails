@@ -21,7 +21,7 @@ export class EC2 extends CurveKey {
 
   static readonly KTY_EC2 = 2;
 
-  static readonly ZERO_BYTE = 0;
+  static readonly ZERO_BYTE: Uint8Array = Uint8Array.of(0);
 
   static override enforceType = function (map: KeyMap): void {
     if (map.get(Base.LABEL_KTY) !== EC2.KTY_EC2) {
@@ -124,10 +124,10 @@ export class EC2 extends CurveKey {
     return Curve.find(this.crv);
   }
 
-  static override keywordArgumentsForInitialize = function (map: KeyMap): object {
+  static override keywordArgumentsForInitialize = function (map: KeyMap): EC2Arguments {
     return {
       ...CurveKey.keywordArgumentsForInitialize(map),
-      y: map.get(EC2.LABEL_Y) ?? null,
+      y: (map.get(EC2.LABEL_Y) ?? null) as Uint8Array | null,
     };
   };
 
@@ -136,7 +136,7 @@ export class EC2 extends CurveKey {
     const paddingRequired = coordinateLength - coordinate.length;
     if (paddingRequired <= 0) return coordinate;
 
-    return concat(new Uint8Array(paddingRequired).fill(EC2.ZERO_BYTE), coordinate);
+    return concat(...Array<Uint8Array>(paddingRequired).fill(EC2.ZERO_BYTE), coordinate);
   }
 }
 

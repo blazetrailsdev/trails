@@ -65,6 +65,36 @@ describe("OpenSSL::X509::Name", () => {
     expect([...der.slice(11, 13)]).toEqual([0x13, 2]);
     expect(der.at(-3)).toBe(0x0c);
   });
+
+  const named = (tag: number, ...bytes: number[]) => {
+    const wrap = (type: number, ...value: number[]) => [type, value.length, ...value];
+    const entry = wrap(0x30, ...wrap(0x06, 0x55, 0x04, 0x03), ...wrap(tag, ...bytes));
+    return new OpenSSL.X509.Name(Uint8Array.from(wrap(0x30, ...wrap(0x31, ...entry))));
+  };
+
+  it("== compares the characters of each string type, as X509_NAME_cmp does", () => {
+    expect(named(0x14, 0xe8).equals(named(0x14, 0xe9))).toBe(false);
+    expect(named(0x14, 0xc8).equals(named(0x14, 0xe8))).toBe(false);
+    expect(named(0x14, 0xe8).equals(named(0x0c, 0xc3, 0xa8))).toBe(true);
+    expect(named(0x14, 0x41).equals(named(0x0c, 0x61))).toBe(true);
+    expect(named(0x1e, 0, 0x61, 0, 0x62).equals(named(0x0c, 0x61, 0x62))).toBe(true);
+    expect(named(0x1c, 0, 0, 0, 0x61).equals(named(0x13, 0x41))).toBe(true);
+  });
+
+  it("keeps the bytes of a string that is not UTF-8, and refuses a UTF8String that is not", () => {
+    expect(named(0x14, 0xe8).toA()).toEqual([["CN", "\xe8", 0x14]]);
+    expect(named(0x14, 0xe8).toString()).toBe("/CN=\\xE8");
+    expect(named(0x1e, 0, 0x61).toString()).toBe("/CN=\\x00a");
+    expect(() => named(0x0c, 0xff)).toThrow(OpenSSL.X509.NameError);
+  });
+});
+
+describe("OpenSSL::X509::Certificate", () => {
+  it("public_key raises when there is no key it can read", () => {
+    expect(() => new OpenSSL.X509.Certificate().publicKey).toThrow(
+      new OpenSSL.X509.CertificateError("decode error"),
+    );
+  });
 });
 
 describe("OpenSSL::X509::ExtensionFactory", () => {

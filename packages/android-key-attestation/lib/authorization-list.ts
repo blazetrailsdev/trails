@@ -71,6 +71,7 @@ export class AuthorizationList {
     return integers?.map((i) => fetch(AuthorizationList.PURPOSE_ENUM, i) as Purpose) ?? null;
   }
 
+  /** @returnsUnknown PERMANENT */
   allApplications(): unknown {
     return this.findBoolean(AuthorizationList.ALL_APPLICATIONS_TAG);
   }

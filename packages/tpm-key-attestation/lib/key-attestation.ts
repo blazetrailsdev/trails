@@ -90,7 +90,7 @@ export class KeyAttestation {
 
   isValid(): boolean {
     return (
-      this.certifyValidator().isValid(this.aikCertificate().publicKey!) &&
+      this.certifyValidator().isValid(this.aikCertificate().publicKey) &&
       this.aikCertificate().isConformant() &&
       this.isTrustworthy()
     );
@@ -172,4 +172,7 @@ constSet(KeyAttestation, "VERSION", VERSION);
 TPM.KeyAttestation = KeyAttestation;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => KeyAttestation, null, "TPM::KeyAttestation"]]);
+defineConstants([
+  [() => KeyAttestation, null, "TPM::KeyAttestation"],
+  [() => Error, null, "TPM::KeyAttestation::Error"],
+]);

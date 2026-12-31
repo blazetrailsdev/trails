@@ -3,7 +3,7 @@ export {
   TestCase,
   LiveTestResponse,
   TestSession,
-  type TestRequestOptions,
+  type RequestOptions,
 } from "./action-controller/test-case.js";
 
 import { TestRequest } from "./action-controller/test-case.js";

@@ -12,7 +12,7 @@ export type AnyKey = KeyBase | PKey;
 type Data = string | Uint8Array;
 
 export interface SignatureAlgorithmClass {
-  new (parameters: never): {
+  new (parameters: object): {
     get verifyKey(): object;
     set verifyKey(key: PKey);
     verify(signature: Uint8Array, verificationData: Data): true;
@@ -45,7 +45,7 @@ export abstract class SignatureAlgorithm extends Base {
   /** @internal */
   protected isValidSignature(key: AnyKey, signature: Uint8Array, verificationData: Data): boolean {
     const klass = this.signatureAlgorithmClass();
-    const signatureAlgorithm = new klass(this.signatureAlgorithmParameters() as never);
+    const signatureAlgorithm = new klass(this.signatureAlgorithmParameters());
     signatureAlgorithm.verifyKey = this.toPkey(key);
 
     try {
