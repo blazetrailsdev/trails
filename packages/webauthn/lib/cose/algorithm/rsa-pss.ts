@@ -13,11 +13,8 @@ export class RSAPSS extends SignatureAlgorithm {
   readonly hashFunction: string;
   readonly saltLength: number;
 
-  constructor(
-    id: number,
-    name: string,
-    { hashFunction, saltLength }: { hashFunction: string; saltLength: number },
-  ) {
+  constructor(...args: [id: number, name: string, { hashFunction: string; saltLength: number }]) {
+    const [id, name, { hashFunction, saltLength }] = args;
     super(id, name);
 
     this.hashFunction = hashFunction;

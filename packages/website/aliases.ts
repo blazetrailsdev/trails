@@ -152,6 +152,7 @@ export const packageEntries: Array<[string, string]> = [
   ],
   ["@blazetrails/tpm-key-attestation", "../tpm-key-attestation/lib/index.ts"],
   ["@blazetrails/webauthn/fake-client", "../webauthn/lib/fake-client.ts"],
+  ["@blazetrails/webauthn/u2f-migrator", "../webauthn/lib/u2f-migrator.ts"],
   ["@blazetrails/webauthn", "../webauthn/lib/index.ts"],
   ["@blazetrails/msgpack", "../msgpack/lib/index.ts"],
   ["@blazetrails/sqlite3/engine/better-sqlite3", "../sqlite3/lib/engine/better-sqlite3.ts"],

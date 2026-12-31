@@ -23,6 +23,13 @@ export class Read {
   }
 
   /** @noRailsEquivalent PERMANENT */
+  readbits(nbits: 8 | 16 | 32): number {
+    let val = 0;
+    for (let i = 0; i < nbits; i += 8) val = val * 256 + this.readbytes(1)[0];
+    return val;
+  }
+
+  /** @noRailsEquivalent PERMANENT */
   bytesRemaining(): number {
     return this.bytes.length - this.offset;
   }
@@ -63,7 +70,8 @@ export abstract class Record {
   ) {}
 
   /** @noRailsEquivalent PERMANENT */
-  static read<T extends Record>(this: new () => T, io: Uint8Array): T {
+  static read<T extends Record>(this: new () => T, io: Uint8Array | null | undefined): T {
+    if (io == null) throw new IOError("not opened for reading");
     const record = new this();
     record.doRead(new Read(io));
     return record;

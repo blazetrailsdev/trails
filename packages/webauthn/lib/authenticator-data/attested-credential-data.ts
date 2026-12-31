@@ -65,7 +65,7 @@ export class AttestedCredentialData extends Record {
   /** @internal */
   override doRead(io: Read): void {
     this.rawAaguid = io.readbytes(AAGUID_LENGTH);
-    this.idLength = io.readUint(ID_LENGTH_LENGTH);
+    this.idLength = io.readbits(16);
     this.id = io.readbytes(this.idLength);
     this.trailingBytes = io.readAll();
   }

@@ -3,7 +3,7 @@ import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SignatureAlgorithm } from "../namespaces.js";
 import { Base, UnsupportedParameterError } from "./base.js";
 
-class SigningKey extends DelegateClass(OpenSSL.PKey.RSA) {
+export class SigningKey extends DelegateClass(OpenSSL.PKey.RSA) {
   constructor(...args: ConstructorParameters<typeof OpenSSL.PKey.RSA>) {
     super(new OpenSSL.PKey.RSA(...args));
   }
@@ -13,7 +13,7 @@ class SigningKey extends DelegateClass(OpenSSL.PKey.RSA) {
   }
 }
 
-class VerifyKey extends DelegateClass(OpenSSL.PKey.RSA) {
+export class VerifyKey extends DelegateClass(OpenSSL.PKey.RSA) {
   static deserialize(...args: ConstructorParameters<typeof OpenSSL.PKey.RSA>): VerifyKey {
     return new this(...args);
   }
@@ -54,4 +54,8 @@ export class RSA extends Base<SigningKey, VerifyKey> {
 SignatureAlgorithm.RSA = RSA;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => RSA, null, "OpenSSL::SignatureAlgorithm::RSA"]]);
+defineConstants([
+  [() => RSA, null, "OpenSSL::SignatureAlgorithm::RSA"],
+  [() => SigningKey, null, "OpenSSL::SignatureAlgorithm::RSA::SigningKey"],
+  [() => VerifyKey, null, "OpenSSL::SignatureAlgorithm::RSA::VerifyKey"],
+]);

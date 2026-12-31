@@ -1,3 +1,4 @@
+import { JSON } from "@blazetrails/ruby-compat/json";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { Error } from "./error.js";
 import { WebAuthn } from "./namespaces.js";

@@ -19,6 +19,10 @@
     "./fake-client": {
       "types": "./dist/fake-client.d.ts",
       "default": "./dist/fake-client.js"
+    },
+    "./u2f-migrator": {
+      "types": "./dist/u2f-migrator.d.ts",
+      "default": "./dist/u2f-migrator.js"
     }
   },
   "files": [
@@ -36,6 +40,7 @@
     "@blazetrails/tpm-key-attestation": "workspace:*"
   },
   "devDependencies": {
+    "@simplewebauthn/server": "14.2.1",
     "@types/node": "26.6.12"
   },
   "engines": {

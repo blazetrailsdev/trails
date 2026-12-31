@@ -9,7 +9,7 @@ type Group = InstanceType<typeof OpenSSL.PKey.EC.Group>;
 
 const BYTE_LENGTH = 8;
 
-class SigningKey extends DelegateClass(OpenSSL.PKey.EC) {
+export class SigningKey extends DelegateClass(OpenSSL.PKey.EC) {
   constructor(...args: Parameters<typeof OpenSSL.PKey.EC.generate>) {
     super(OpenSSL.PKey.EC.generate(...args));
   }
@@ -19,7 +19,7 @@ class SigningKey extends DelegateClass(OpenSSL.PKey.EC) {
   }
 }
 
-class VerifyKey extends DelegateClass(OpenSSL.PKey.EC.Point) {
+export class VerifyKey extends DelegateClass(OpenSSL.PKey.EC.Point) {
   private _ecKey?: EC;
 
   constructor(...args: ConstructorParameters<typeof OpenSSL.PKey.EC.Point>) {
@@ -144,4 +144,8 @@ export class ECDSA extends Base<SigningKey, VerifyKey> {
 SignatureAlgorithm.ECDSA = ECDSA;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([[() => ECDSA, null, "OpenSSL::SignatureAlgorithm::ECDSA"]]);
+defineConstants([
+  [() => ECDSA, null, "OpenSSL::SignatureAlgorithm::ECDSA"],
+  [() => SigningKey, null, "OpenSSL::SignatureAlgorithm::ECDSA::SigningKey"],
+  [() => VerifyKey, null, "OpenSSL::SignatureAlgorithm::ECDSA::VerifyKey"],
+]);

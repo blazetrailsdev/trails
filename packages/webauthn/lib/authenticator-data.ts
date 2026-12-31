@@ -56,9 +56,9 @@ export class AuthenticatorData extends Record {
   override doRead(io: Read): void {
     this.dataLength = io.bytesRemaining();
     this.rpIdHash = io.readbytes(RP_ID_HASH_LENGTH);
-    const bits = io.readUint(FLAGS_LENGTH);
+    const bits = io.readbits(8);
     this.flags = Object.fromEntries(FLAGS.map((name, i) => [name, (bits >> (7 - i)) & 1])) as Flags;
-    this.signCount = io.readUint(SIGN_COUNT_LENGTH);
+    this.signCount = io.readbits(32);
     this.trailingBytes = io.readAll();
   }
 

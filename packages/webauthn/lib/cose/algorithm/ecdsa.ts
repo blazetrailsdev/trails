@@ -15,11 +15,8 @@ export class ECDSA extends SignatureAlgorithm {
   readonly hashFunction: string;
   readonly curve: Curve;
 
-  constructor(
-    id: number,
-    name: string,
-    { hashFunction, curveName }: { hashFunction: string; curveName: string },
-  ) {
+  constructor(...args: [id: number, name: string, { hashFunction: string; curveName: string }]) {
+    const [id, name, { hashFunction, curveName }] = args;
     super(id, name);
 
     this.hashFunction = hashFunction;

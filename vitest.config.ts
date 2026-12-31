@@ -598,6 +598,10 @@ const alias = {
     __dirname,
     "packages/tpm-key-attestation/lib/index.ts",
   ),
+  "@blazetrails/webauthn/u2f-migrator": path.resolve(
+    import.meta.dirname,
+    "packages/webauthn/lib/u2f-migrator.ts",
+  ),
   "@blazetrails/webauthn/fake-client": path.resolve(
     __dirname,
     "packages/webauthn/lib/fake-client.ts",

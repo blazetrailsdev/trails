@@ -66,7 +66,9 @@ export class RootCertificateFinderNotSupportedError extends Error {}
 
 export class RelyingParty {
   static readonly DEFAULT_ALGORITHMS: readonly string[] = Object.freeze(
-    ["ES256", "PS256", "RS256"].filter((algorithm) => algorithm != null),
+    ["ES256", RelyingParty.ifPssSupported("PS256"), "RS256"].filter(
+      (algorithm) => algorithm != null,
+    ),
   );
 
   static ifPssSupported(algorithm: string): string | null {
