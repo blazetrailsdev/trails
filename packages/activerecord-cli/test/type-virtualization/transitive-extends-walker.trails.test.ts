@@ -1215,8 +1215,12 @@ export class Sub extends Lists {
     const page = 'typeof import("./post/acc.js").Page';
     const returned = (holder: string, name: string): string =>
       `((["${name}", NonNullable<${holder}>] extends [infer __K, infer __L] ? __K extends keyof __L ? __L[__K] : __K extends string ? unknown : __L extends Iterable<infer __R> ? __R : unknown : never) extends (...args: any) => infer __R ? __R : unknown)`;
-    const load = returned(page, "load");
-    const text = returned(page, "named");
+    const AR = 'import("@blazetrails/activerecord")';
+    const MODEL = 'InstanceType<__R["model"]>';
+    const called = (klass: string, name: string): string =>
+      `(${returned(klass, name)} extends infer __R ? __R extends ${AR}.Relation<any, infer __G extends boolean, any> ? (0 extends 1 & ${MODEL} ? true : [keyof ${MODEL}] extends [keyof ${AR}.Base] ? [${AR}.Base] extends [${MODEL}] ? true : false : false) extends true ? ${klass} extends { prototype: infer __P extends ${AR}.Base } ? ${AR}.Relation<__P, __G> : __R : __R : __R : never)`;
+    const load = called(page, "load");
+    const text = called(page, "named");
     const CAST = 'import("./post/acc.js").Page';
     const POST = 'import("@blazetrails/activerecord").Relation<Post>';
     const member = (holder: string, name: string, method = "(...args: any) => infer __R") =>
@@ -1293,6 +1297,57 @@ export class Sub extends Lists {
       app[post] = app[post].replace("static {", "static total() { return 1; }\n  static {");
       const by = /static by: .*?\): \((.*?)\) extends infer __Return/;
       expect(readers(app, "post", by)).toEqual([expected, expected]);
+    });
+
+    const STUBS = `export declare class Base { isNewRecord(): boolean; static where<T extends typeof Base>(this: T, a?: any): Relation<InstanceType<T>> }
+export declare class Relation<T extends M, G extends boolean = false, M extends Base = T> { _take?: T | null; isGrouped: G; get model(): typeof Base & (new () => M); where(a?: any): Relation<T, G, M>; }
+`;
+
+    test("types a scope that returns another model's relation as that relation", () => {
+      const scopes = {
+        authors: "() => User.where({ admin: true })",
+        chained: "() => User.where().where()",
+        maybe: "(all?: boolean) => all ? User.where() : null",
+        own: "() => Post.where()",
+        same: "function () { return this.where(); }",
+        base: "function () { return this as Relation<Base>; }",
+      };
+      const body = Object.entries(scopes).map(([name, fn]) => `this.scope("${name}", ${fn});\n`);
+      const app = models(`\n  static {\n${body.join("")}  }\n`);
+      app["app/models/post.ts"] +=
+        `import { User } from "./user.js";\nimport { Base, Relation } from "@blazetrails/activerecord";\n`;
+      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
+      const pkg = path.join(dir, "node_modules/@blazetrails/activerecord");
+      fs.mkdirSync(pkg, { recursive: true });
+      fs.writeFileSync(path.join(pkg, "index.d.ts"), STUBS);
+      const main = path.join(dir, "main.ts");
+      for (const text of readers(app, "post", /([^]*)/)) {
+        const types = Object.keys(scopes).flatMap((name) => [
+          RegExp(`static (${name}): (\\{.*\\});`).exec(text!)![2],
+          `{ ${RegExp(` (${name}<__Relation .*;)`).exec(text!)![1]} }`,
+        ]);
+        const models = `import { Base, Relation } from "@blazetrails/activerecord";\ndeclare class User extends Base { name: string }\ndeclare class Post extends Base { title: string }\ndeclare class Special extends Post { kind: string }\n`;
+        const reads = Object.keys(scopes).flatMap((name, i) => [
+          `declare const c${i}: typeof Special & { ${name}: ${types[2 * i]} };\nconst s${i} = c${i}.${name}();\n`,
+          `declare const r${i}: Relation<Special> & ${types[2 * i + 1]};\nconst t${i} = r${i}.${name}();\n`,
+        ]);
+        fs.writeFileSync(main, models + reads.join(""));
+        const { ES2022, ESNext } = { ...ts5.ScriptTarget, ...ts5.ModuleKind };
+        const moduleResolution = ts5.ModuleResolutionKind.Bundler;
+        const options = { target: ES2022, module: ESNext, moduleResolution, strict: true };
+        const program = ts5.createProgram([main], { ...options, types: [] });
+        const checker = program.getTypeChecker();
+        const source = program.getSourceFile(main)!;
+        expect(program.getSemanticDiagnostics(source).map((d) => d.messageText)).toEqual([]);
+        const read = source.statements.filter(ts5.isVariableStatement).flatMap((statement) => {
+          const [{ name, initializer }] = statement.declarationList.declarations;
+          return initializer ? checker.typeToString(checker.getTypeAtLocation(name)) : [];
+        });
+        const [user, special] = ["User", "Special"].map((m) => `Relation<${m}, false, ${m}>`);
+        const both = `${user} | ${special}`;
+        expect(read).toEqual([user, user, user, user, both, both, ...Array(6).fill(special)]);
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
     });
 
     test("types a scope by the value each return form gives", () => {
@@ -1393,9 +1448,18 @@ export class Sub extends Lists {
       const main = path.join(dir, "main.ts");
       fs.mkdirSync(path.join(dir, "post"));
       fs.writeFileSync(path.join(dir, "post/acc.ts"), acc);
+      const pkg = path.join(dir, "node_modules/@blazetrails/activerecord");
+      fs.mkdirSync(pkg, { recursive: true });
+      fs.writeFileSync(path.join(pkg, "index.d.ts"), STUBS);
       for (const texts of emitted) {
         fs.writeFileSync(main, texts.map((type, i) => `declare const s${i}: ${type};\n`).join(""));
-        const options = { target: ts5.ScriptTarget.ES2022, strict: true, types: [] };
+        const options = {
+          target: ts5.ScriptTarget.ES2022,
+          moduleResolution: ts5.ModuleResolutionKind.Bundler,
+          module: ts5.ModuleKind.ESNext,
+          strict: true,
+          types: [],
+        };
         const program = ts5.createProgram([main], options);
         const checker = program.getTypeChecker();
         const source = program.getSourceFile(main)!;

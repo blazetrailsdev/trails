@@ -21,6 +21,7 @@ import {
   type IncludedList,
 } from "./included-calls.js";
 import { readMacroCall, type MacroCall } from "./model-macros.js";
+import { AR_BASE, AR_RELATION, isBaseType } from "./resolve-target.js";
 import type { InheritedStateMachines } from "./state-machines.js";
 
 export type AssociationKind = "hasMany" | "hasAndBelongsToMany" | "belongsTo" | "hasOne";
@@ -1636,6 +1637,10 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
   const taken = (pattern: string, type: Text): Text =>
     type && `(${type} extends ${pattern} ? __R : unknown)`;
   const returnOf = (type: Text): Text => taken("(...args: any) => infer __R", type);
+  const relationOf = (klass: Text, returned: Text): Text =>
+    returned && klass?.startsWith("typeof ")
+      ? `(${returned} extends infer __R ? __R extends ${AR_RELATION}<any, infer __G extends boolean, any> ? ${isBaseType('InstanceType<__R["model"]>')} extends true ? ${klass} extends { prototype: infer __P extends ${AR_BASE} } ? ${AR_RELATION}<__P, __G> : __R : __R : __R : never)`
+      : returned;
   const wrap = (generic: string, type: string | undefined): string | undefined =>
     type && `${generic}<${type}>`;
   const typeOfName = (name: ts.Identifier, isThrough: boolean): string | undefined => {
@@ -2015,8 +2020,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
         return `Promise<Awaited<${typeOf(arg, isThrough) ?? "unknown"}>>`;
       const type = holderType(node as ts.Node as ts.PropertyAccessExpression, isThrough, callee);
       const name = accessName(callee);
-      if (!type?.includes(SCOPE_RELATION) || name === undefined) return returnOf(type);
-      const holder = holderType(callee as ts.PropertyAccessExpression, isThrough)!;
+      const holder = name && holderType(callee as ts.PropertyAccessExpression, isThrough);
+      if (!type?.includes(SCOPE_RELATION) || !holder) return relationOf(holder, returnOf(type));
       const signature = isEarlierOverload(name, node.arguments)
         ? "{ (...args: any): infer __R; (...args: any): any }"
         : "(...args: any) => infer __R";

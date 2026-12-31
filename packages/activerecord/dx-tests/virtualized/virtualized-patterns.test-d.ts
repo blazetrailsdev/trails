@@ -13,6 +13,7 @@ class User extends Base {
     this.attribute("name", "string");
     this.attribute("email", "string");
     this.attribute("admin", "boolean", { default: false });
+    this.scope("written", () => Post.where({ published: true }));
   }
 }
 
@@ -58,6 +59,9 @@ class Post extends Base {
       void sinceDays;
       return this.where({});
     });
+    this.scope("authors", () => User.where({ admin: true }));
+    this.scope("maybeAuthors", (all?: boolean) => (all ? null : User.all()));
+    this.scope("drafts", () => Post.where({ published: false }));
   }
 }
 
@@ -472,6 +476,16 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
     expectTypeOf(Post.recent(7)).toEqualTypeOf<Relation<Post>>();
     // @ts-expect-error the scope takes a number of days
     Post.recent("7");
+  });
+
+  it("a scope that returns another model's relation answers that relation", async () => {
+    expectTypeOf(Post.authors()).toEqualTypeOf<Relation<User>>();
+    expectTypeOf(Post.all().authors()).toEqualTypeOf<Relation<User>>();
+    expectTypeOf((await Post.authors())[0]!).toEqualTypeOf<User>();
+    expectTypeOf(User.written()).toEqualTypeOf<Relation<Post>>();
+    expectTypeOf(Post.maybeAuthors()).toEqualTypeOf<Relation<User> | Relation<Post>>();
+    expectTypeOf(Post.drafts()).toEqualTypeOf<Relation<Post>>();
+    expectTypeOf(Post.all().drafts()).toEqualTypeOf<Relation<Post>>();
   });
 
   it("an inherited scope answers the subclass's relation", async () => {

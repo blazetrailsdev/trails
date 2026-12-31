@@ -1,7 +1,13 @@
 import * as ts from "./ts-ast.js";
 import { camelized } from "@blazetrails/ruby-compat/object";
 import { camelize, pluralize, singularize, tableize, underscore } from "@blazetrails/activesupport";
-import { AR_BASE, resolveAssociationTarget, stripQuotes } from "./resolve-target.js";
+import {
+  AR_BASE,
+  AR_RELATION,
+  isBaseType,
+  resolveAssociationTarget,
+  stripQuotes,
+} from "./resolve-target.js";
 import {
   ANY_STATE_MACHINE,
   SUPERCLASS,
@@ -1090,7 +1096,7 @@ function scopeReturn(info: ClassInfo, call: ScopeCall): string | undefined {
     const holder = new RegExp(`${SCOPE_RELATION}(?: extends \\{ "([^"]+)":)?`, "g");
     return text.replace(holder, (found, name: string | undefined) => {
       const isOwn = name && info.existingStaticMembers.has(name) && !CLASS_METHODS.has(name);
-      const type = isOwn ? `(typeof ${info.name})` : `${AR_IMPORT}.Relation<${info.name}>`;
+      const type = isOwn ? `(typeof ${info.name})` : `${AR_RELATION}<${info.name}>`;
       return found.replace(SCOPE_RELATION, type);
     });
   };
@@ -1193,17 +1199,19 @@ function scopeLine(
   types: readonly string[] = [],
   returned?: string,
 ): RenderedLine {
-  const result = (relation: string): string =>
-    returned === undefined
-      ? relation
-      : `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? any : __Return extends null | undefined | void | false | 0 | "" | ${AR_IMPORT}.Relation<any, any, any> ? ${relation} : __Return : never`;
+  const result = (relation: string): string => {
+    if (returned === undefined) return relation;
+    const isOwn = `[__Other, ${info.name}] extends [${info.name}, __Other] ? true : ${isBaseType("__Other")}`;
+    const own = `__Return extends ${AR_RELATION}<any, any, any> ? InstanceType<__Return["model"]> extends infer __Other ? ${isOwn} : never : false`;
+    return `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? any : __Return extends null | undefined | void | false | 0 | "" ? ${relation} : (${own}) extends true ? ${relation} : __Return : never`;
+  };
   const memberName = renderDeclaredMemberName(name);
-  const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_IMPORT}.Relation<__Class["prototype"]>`)}`;
+  const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_RELATION}<__Class["prototype"]>`)}`;
   const model = `InstanceType<__Relation["model"]>`;
   const relation = `<${[`__Relation extends { _take?: ${info.name} | null; model: abstract new (...args: any[]) => ${info.name} }`, ...types].join(", ")}>(${["this: __Relation", ...params].join(", ")})`;
   return {
     ...line(`declare static ${memberName}: { ${klass}; ${klass} };`, name, true),
-    relationScope: `${memberName}${relation}: ${result(`${AR_IMPORT}.Relation<Extract<__Relation["_take"], ${model}>, false, ${model}>`)};`,
+    relationScope: `${memberName}${relation}: ${result(`${AR_RELATION}<Extract<__Relation["_take"], ${model}>, false, ${model}>`)};`,
   };
 }
 
