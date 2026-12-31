@@ -724,6 +724,8 @@ class Size < T::Enum; enums { One = new(1) }; end`,
   prop :delete, T::Array[T.any(String, Size)], default: []
   prop :by_day, T::Hash[Symbol, T::Boolean], default: { a_b: true }
   prop :at, T.nilable(Time)
+  prop :title, String, default: "none"
+  def title = 1
   prop :made, Float, factory: -> { rand }
   sig { returns(String) }
   def label = "a"
@@ -738,6 +740,7 @@ end`,
   delete: (string | Size)[];
   byDay: Record<string, boolean>;
   at: unknown;
+  _title: string;
   made: number;
 `);
     expect(page).toContain("label(): never {");
@@ -761,7 +764,7 @@ try { new Page({ number: 1 }); } catch (e) { console.log(e.message); }`;
     expect(node).toMatchObject({
       status: 0,
       stdout:
-        '{"number":1,"kind":"ink","delete":[],"byDay":{"a_b":true},"at":null,"made":2}\napp/models/page.rb:8\n',
+        '{"number":1,"kind":"ink","delete":[],"byDay":{"a_b":true},"at":null,"_title":"none","made":2}\napp/models/page.rb:10\n',
     });
     expect(open(await report(await appFor()), "api")).toEqual([]);
   });

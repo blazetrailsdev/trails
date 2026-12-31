@@ -1033,9 +1033,9 @@ class RoutesVisitor < Prism::Visitor
     draw concerns devise_for
   ].freeze
   LOADS = %i[require require_relative load].freeze
-  DECLARES = [
-    Prism::ConstantWriteNode, Prism::ConstantPathWriteNode, Prism::ConstantOrWriteNode, Prism::DefNode
-  ].freeze
+  DECLARES = /::(?:Constant\w*Write|Def|Class|Module|Nil)Node\z/
+  ASSIGNS = /::(?:MultiWrite|LocalVariable\w*Write)Node\z/
+  BRANCHES = /::(?:Statements|If|Unless|Else|Begin|Rescue|Ensure)Node\z/
 
   def extracted = { methods: [], tests: [], routes: @routes }
 
@@ -1050,7 +1050,15 @@ class RoutesVisitor < Prism::Visitor
 
   def calls(body) = (body.is_a?(Prism::StatementsNode) ? body.body : [body].compact).reject { |node| declares?(node) }.map { |node| call(node) }
 
-  def declares?(node) = DECLARES.include?(node.class) || (own_call?(node) && LOADS.include?(node.name))
+  def declares?(node)
+    case node.class.name
+    when DECLARES then true
+    when ASSIGNS then draws(node).zero?
+    when /::StatementsNode\z/ then node.body.all? { |statement| declares?(statement) }
+    when BRANCHES then node.compact_child_nodes.all? { |child| !child.class.name.match?(BRANCHES) || declares?(child) }
+    else own_call?(node) && LOADS.include?(node.name)
+    end
+  end
 
   def own_call?(node) = node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
 

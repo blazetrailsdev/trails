@@ -185,7 +185,9 @@ pnpm trails-parity scaffold
 - A `T::Struct` of Sorbet is a class whose constructor takes an object with its fields. A `const` is `readonly`, a
   field that is nilable or has a default is optional, and a default that is not a literal throws when it is needed. A `T::Enum`
   is a `const` object of its values and a type of the same name. A type that is not a scalar, a class of the app, or a
-  `T.nilable`, `T.any`, `T::Array` or `T::Hash` of those is `unknown`. Signatures of methods are not translated.
+  `T.nilable`, `T.any`, `T::Array` or `T::Hash` of those is `unknown`. A field whose reader the class writes itself
+  is kept in `_name`. Signatures of methods are not translated, and the fields of a class that inherits from the app's own
+  `T::InexactStruct` are not written: add those yourself.
 - The tasks of a `.rake` file are not written. Port them yourself.
 - The port's dump of each database (`db/schema.ts`, `db/queue_schema.ts`) is written from
   the Rails one.
@@ -339,7 +341,8 @@ side has, or that goes to another action, counts as not ported. One with another
 listed with `[name: a → b]` and still counts. A `mount` is one item, its path, named as Rails names it: by its class, or an engine by its
 namespace; each `direct`
 and `resolve` is one too. The routes in a block of `devise_scope`, `as`, `authenticate`, `authenticated` or `unauthenticated` count as
-any other. A constant, a `def` and a `require` are no items. A line that cannot be read without running it, such as a loop, a
+any other. A constant, a class, a `def`, a `require` and a local that draws nothing are no
+items, nor is a condition or a `begin` that holds only these. A line that cannot be read without running it, such as a loop, a
 condition, `routes.append` or a gem's macro (`devise_for`), is listed as `unresolved` and counts as not
 ported. A block or a condition is one such item and says what it holds: `if ENV["ADMIN"] [not read, 2 routing calls inside]`. The
 line of the level counts the routing calls that were not read. `levels.routes.exclude` takes routes:

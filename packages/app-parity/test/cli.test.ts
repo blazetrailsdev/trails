@@ -986,8 +986,12 @@ end
       "rails/config/routes.rb": `require "sidekiq/web"
 ID = /\\d+/
 Rails.application.routes.draw do
-  PAGE = "x"
+  PAGE = "x"; A, B = 1, 2; X &&= 3; Routes::Y ||= 2
+  class Constraint; def matches?(r) = r.get("a"); end
   def admin(name) = get(name)
+  is_admin = ->(u) { u.admin? }
+  require "sidekiq/web" if ENV["A"]
+  begin; require "z"; rescue LoadError; Z = nil; end
   devise_scope(:user) do
     get "in", to: "s#new"
     get "out", to: "s#destroy"
@@ -1015,9 +1019,9 @@ Trails.application.routes().draw(function () {
       expect(lines).toEqual([
         "app routes: 5/8 (62.5%), 1/1 files ported, 3 of the rest unresolved, 4 routing calls not read, 0 excluded",
         "  config/routes.rb → config/routes.ts: 5/8",
-        '      - if ENV["ADMIN"] (config/routes.rb:13) [not read, 2 routing calls inside] [unresolved]',
-        '      - tenant(Admin) { get "f", to: "a#f" } (config/routes.rb:17) [Admin is not a literal, 1 routing call inside] [unresolved]',
-        '      - flash "now" (config/routes.rb:18) [trails-parity cannot expand it] [unresolved]',
+        '      - if ENV["ADMIN"] (config/routes.rb:17) [not read, 2 routing calls inside] [unresolved]',
+        '      - tenant(Admin) { get "f", to: "a#f" } (config/routes.rb:21) [Admin is not a literal, 1 routing call inside] [unresolved]',
+        '      - flash "now" (config/routes.rb:22) [trails-parity cannot expand it] [unresolved]',
       ]);
     });
   });

@@ -151,8 +151,15 @@ const DELEGATES_MISSING: Readonly<Record<string, Omit<Type, "side">>> = {
 };
 const PATHNAME_RETURNS = /^([+/]|join|dirname|parent|expand_path|realpath|cleanpath|sub(_ext)?)$/;
 const LOG_CALL = /^(debug|info|warn|error|fatal|unknown|add|log|<<|formatter=?|tagged)$/;
-const RAKE_CALL =
-  /^(task|multitask|file|file_create|directory|namespace|rule|desc|import|sh|ruby|safe_ln|split_all|cd|chdir|chmod(_R)?|chown(_R)?|cp(_r)?|copy|install|ln(_sf?)?|mkdir(_p)?|makedirs|mv|move|pwd|rm(_r?f?)?|rmdir|rmtree|touch)$/;
+const RAKE_CALLS = new Set(
+  (
+    "task multitask file file_create directory namespace rule desc import sh ruby safe_ln split_all verbose nowrite " +
+    "when_writing rake_output_message cd chdir chmod chmod_R chown chown_R cmp compare_file compare_stream copy " +
+    "copy_entry copy_file copy_stream cp cp_lr cp_r getwd identical? install link link_entry ln ln_s ln_sf ln_sr " +
+    "makedirs mkdir mkdir_p mkpath move mv pwd remove remove_dir remove_entry remove_entry_secure remove_file " +
+    "rm rm_f rm_r rm_rf rmdir rmtree safe_unlink symlink touch uptodate?"
+  ).split(" "),
+);
 const RECORD_RETURNS =
   /^(new|build|create(_or_find_by)?|sole|find(_sole)?(_by)?|(find|first)_or_(create|initialize)(_by)?|take|first|second|third|fourth|fifth|forty_two|(third_to_|second_to_)?last)!?$/;
 const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
@@ -325,7 +332,7 @@ export class Resolver {
     if (app?.[table].includes(name)) return { returns: () => this.#valueOf(fqn, table, name) };
     if (side !== "instance" && app?.scopes.includes(name)) return { isScope: true };
     if (fqn === URL_FOR && side === "instance" && this.#routes.has(name)) return {};
-    if (fqn === RAKE && RAKE_CALL.test(name)) return {};
+    if (fqn === RAKE && RAKE_CALLS.has(name)) return {};
     if (fqn === "ActionCable::Channel::Base" && this.#identifiers.has(name)) return {};
     const method = own(side === "mixin" ? rails?.included : rails?.[side], name);
     if (method) return { api: `${fqn}${side === "instance" ? "#" : "."}${name}`, method };

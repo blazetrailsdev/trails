@@ -740,27 +740,25 @@ class ScaffoldedFile {
       const value = Object.hasOwn(field, "default") ? field.default : isNull ? null : undefined;
       const read = this.typeOf(type, owner);
       const written = value === null && !isNull && read !== "unknown" ? `${read} | null` : read;
+      const seat = methods.includes(key) ? `_${key}` : key;
       const bound = RESERVED.test(key) ? `${key}_` : key;
       const initial = value === undefined ? "" : ` = ${this.value(value, "values", line, [])}`;
       return {
-        isOwn: !methods.includes(key),
         isOptional: value !== undefined,
         type: `${key}${value === undefined ? "" : "?"}: ${written}`,
-        declared: `  ${readonly ? "readonly " : ""}${key}${isBuilt ? "" : "!"}: ${written};`,
+        declared: `  ${readonly ? "readonly " : ""}${seat}${isBuilt ? "" : "!"}: ${written};`,
         bound: `${key}${bound === key ? "" : `: ${bound}`}${initial}`,
-        assigned: `    this.${key} = ${bound};`,
+        assigned: `    this.${seat} = ${bound};\n`,
       };
     });
     if (fields.length === 0) return [];
-    const own = fields.filter((f) => f.isOwn);
-    const declared = own.map((f) => f.declared).join("\n");
-    if (!isBuilt) return own.length > 0 ? [declared] : [];
-    const pattern = `{ ${own.map((f) => f.bound).join(", ")} }`;
+    const declared = fields.map((f) => f.declared).join("\n");
+    if (!isBuilt) return [declared];
+    const pattern = `{ ${fields.map((f) => f.bound).join(", ")} }`;
     const type = `{ ${fields.map((f) => f.type).join("; ")} }`;
     const initial = fields.every((f) => f.isOptional) ? " = {}" : "";
-    const assigned = own.map((f) => `${f.assigned}\n`).join("");
-    const built = `  constructor(${pattern}: ${type}${initial}) {\n${assigned}  }`;
-    return [...(own.length > 0 ? [declared] : []), built];
+    const assigned = fields.map((f) => f.assigned).join("");
+    return [declared, `  constructor(${pattern}: ${type}${initial}) {\n${assigned}  }`];
   }
 
   private enumFor(owner: string, values: NonNullable<RubyOwner["values"]>): string {

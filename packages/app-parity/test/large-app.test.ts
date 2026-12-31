@@ -450,7 +450,7 @@ end`,
 
   it("reads the calls of rake tasks", async () => {
     const rake =
-      "namespace(:a) { desc 'x'; task(b: :environment) { Book.nme; mkdir_p 'a'; gone } }";
+      "namespace(:a) { desc 'x'; task(b: :environment) { Book.nme; verbose(false) { mkdir_p 'a' }; identical?; gone } }";
     const { levels } = await readinessOf({
       "rails/app/models/book.rb": "class Book < ApplicationRecord; end",
       "rails/lib/tasks/a.rake": rake,
@@ -465,17 +465,21 @@ end`,
   it("takes the columns of a structure.sql", async () => {
     const files = {
       "rails/db/structure.sql": `CREATE TABLE public.books (id bigint NOT NULL, title text);
-CREATE TABLE public.parts PARTITION OF public.books FOR VALUES IN (1);`,
+CREATE TABLE public.parts PARTITION OF public.books FOR VALUES IN (1);
+CREATE TABLE public.novels (genre text) INHERITS (public.books);
+CREATE TABLE public.odes (b text) INHERITS (other.gone);`,
+      "rails/app/models/novel.rb":
+        "class Novel < ApplicationRecord; def a = [title, genre, odd]; end",
       "rails/config/database.yml": "production:\n  adapter: postgresql",
       "rails/app/models/book.rb":
         "class Book < ApplicationRecord; def a = [title, title?, self.title = 1, title_changed?, nme]; end",
     };
     const alone = await readinessOf(files);
-    expect(namesOf(alone.levels.models!)).toEqual(["Book.nme"]);
+    expect(namesOf(alone.levels.models!).sort()).toEqual(["Book.nme", "Novel.odd"]);
     lines.length = 0;
     await main(alone.app, ["--readiness"]);
     expect(lines.join("\n")).toContain(
-      "  unknown columns: table public.parts is not read (db/structure.sql:2)",
+      "  unknown columns: table public.parts is not read (db/structure.sql:2)\n  unknown columns: table public.odes is not read (db/structure.sql:4)",
     );
     const { levels } = await readinessOf({
       ...files,
@@ -492,6 +496,9 @@ CREATE TABLE public.parts PARTITION OF public.books FOR VALUES IN (1);`,
       "Book.title?",
       "Book.title_changed?",
       "Line.gone",
+      "Novel.genre",
+      "Novel.odd",
+      "Novel.title",
     ]);
   });
 
