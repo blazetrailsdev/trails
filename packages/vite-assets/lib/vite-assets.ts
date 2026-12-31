@@ -66,8 +66,12 @@ export class ViteAssets {
 
   /** @inventedArm readAsync — PERMANENT */
   static async frameworkLibraries(): Promise<[string, { name: string; version: unknown }][]> {
-    const appPackage = File.join(Dir.pwd(), "package.json");
-    if (!(await File.isExistAsync(appPackage))) return [];
+    let root = Dir.pwd();
+    while (!(await File.isExistAsync(File.join(root, "package.json")))) {
+      if (File.dirname(root) === root) return [];
+      root = File.dirname(root);
+    }
+    const appPackage = File.join(root, "package.json");
     const app = JSON.parse(await File.readAsync(appPackage)) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
@@ -75,7 +79,7 @@ export class ViteAssets {
     const result: [string, { name: string; version: unknown }][] = [];
     for (const [name, framework] of Object.entries(this.COMPANION_LIBRARIES)) {
       if (!Object.hasOwn({ ...app.devDependencies, ...app.dependencies }, name)) continue;
-      const libraryPackage = File.join(Dir.pwd(), "node_modules", name, "package.json");
+      const libraryPackage = File.join(root, "node_modules", name, "package.json");
       if (!(await File.isExistAsync(libraryPackage))) continue;
       const library = JSON.parse(await File.readAsync(libraryPackage)) as {
         name: string;

@@ -5,12 +5,14 @@ import { block } from "@blazetrails/ruby-compat/hash";
 import { ViteAssets } from "@blazetrails/vite-assets";
 
 await ViteAssets.installTasks();
-if (
-  await File.isExistAsync(
-    File.join(Dir.pwd(), "node_modules", ViteAssets.FRAMEWORK_PACKAGES["trails"], "package.json"),
-  )
-)
-  (await Task.get("vite:verify-install")).enhance(["environment"]);
+for (let dir = Dir.pwd(); ; dir = File.dirname(dir)) {
+  const spec = File.join(dir, "node_modules", ViteAssets.FRAMEWORK_PACKAGES["trails"]);
+  if (await File.isExistAsync(File.join(spec, "package.json"))) {
+    (await Task.get("vite:verify-install")).enhance(["environment"]);
+    break;
+  }
+  if (File.dirname(dir) === dir) break;
+}
 
 DSL.namespace("vite", () => {
   DSL.desc("Install Vite, its binstub and a sample entrypoint");
