@@ -1,8 +1,8 @@
 
-import { Devise } from "@blazetrails/devise";
+import { ConfirmationsController as DeviseConfirmationsController } from "@blazetrails/devise/app/controllers/devise/confirmations-controller.js";
 
 /** <%= this._scopePrefix %>ConfirmationsController */
-export class ConfirmationsController extends Devise.ConfirmationsController {
+export class ConfirmationsController extends DeviseConfirmationsController {
   // GET /resource/confirmation/new
   // async new() {
   //   await super.new();

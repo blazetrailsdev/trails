@@ -1,8 +1,8 @@
 
-import { Devise } from "@blazetrails/devise";
+import { SessionsController as DeviseSessionsController } from "@blazetrails/devise/app/controllers/devise/sessions-controller.js";
 
 /** <%= this._scopePrefix %>SessionsController */
-export class SessionsController extends Devise.SessionsController {
+export class SessionsController extends DeviseSessionsController {
   // static { this.beforeAction(":configureSignInParams", { only: ["create"] }); }
 
   // GET /resource/sign_in

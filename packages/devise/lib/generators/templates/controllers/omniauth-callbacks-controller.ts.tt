@@ -1,8 +1,8 @@
 
-import { Devise } from "@blazetrails/devise";
+import { OmniauthCallbacksController as DeviseOmniauthCallbacksController } from "@blazetrails/devise/app/controllers/devise/omniauth-callbacks-controller.js";
 
 /** <%= this._scopePrefix %>OmniauthCallbacksController */
-export class OmniauthCallbacksController extends Devise.OmniauthCallbacksController {
+export class OmniauthCallbacksController extends DeviseOmniauthCallbacksController {
   // You should configure your model like this:
   // this.devise("omniauthable", { omniauthProviders: ["twitter"] });
 

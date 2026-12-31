@@ -1,8 +1,8 @@
 
-import { Devise } from "@blazetrails/devise";
+import { RegistrationsController as DeviseRegistrationsController } from "@blazetrails/devise/app/controllers/devise/registrations-controller.js";
 
 /** <%= this._scopePrefix %>RegistrationsController */
-export class RegistrationsController extends Devise.RegistrationsController {
+export class RegistrationsController extends DeviseRegistrationsController {
   // static { this.beforeAction(":configureSignUpParams", { only: ["create"] }); }
   // static { this.beforeAction(":configureAccountUpdateParams", { only: ["update"] }); }
 
