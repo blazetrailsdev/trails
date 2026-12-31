@@ -56,8 +56,6 @@ async function itemsOf(app: App): Promise<ItemResult[]> {
 const KNOWN_ERRORS: Record<string, string> = {
   "app/errors/berth-taken.ts TS2416": "scaffold-overrides-an-inherited-property",
   "app/errors/berth-taken.ts TS2425": "scaffold-overrides-an-inherited-property",
-  "app/policies/vessel-policy.ts TS2300": "scaffold-writes-policy-scopes-as-static-members",
-  "app/policies/vessel-policy.ts TS2339": "scaffold-writes-policy-scopes-as-static-members",
 };
 
 describe.runIf(hasRuby)("a large app", () => {
@@ -180,7 +178,7 @@ export class Shelf { books() {} }`;
   });
 
   it("names each file and method it does not read", async () => {
-    const unread = [".tools/a.rb", "a.rb", "db/seeds.rb", "lib/tasks/a.rake", "config/puma.rb"];
+    const unread = [".tools/a.rb", "a.rb", "db/seeds.rb", "lib/a.rake", "config/puma.rb"];
     unread.push("config/storage.yml", "config/locales/admin/en.yml", "engines/pay/lib/pay.rb");
     const ignored = CONSIDERED.except.map((name) => `${name}/a.rb`);
     const read = ["spec/support/a.rb", "config/database.yml", "Gemfile", "app/assets/a.js"];
@@ -205,6 +203,55 @@ export class Shelf { books() {} }`;
     await rm(`${dir}/rails`, { recursive: true });
     await main(await appOf({ "rails/app/models/a.rb": "class A\n  def a = 1\nend" }), []);
     expect(lines.at(-1)).toMatch(/^app overall/);
+  });
+
+  it("reads the rake tasks of the app and its engines", async () => {
+    const app = await appOf(
+      {
+        "rails/lib/tasks/book_club.rake": `namespace :books do
+  desc "Imports"
+  task :import_all, [:file] => :environment do |t| task(:inner) end
+  task "list": :environment
+  task("books:list") { } if false
+  multitask :gone
+  task NAME => :environment do; end
+  namespace(NAME) { task :a }
+  def shelve(book) = task(:late)
+  Rake::Task.define_task(:direct); Other.task(:not)
+  module Extended; extend Rake::DSL; task :within; end
+end
+task :top`,
+        "rails/engines/pay/lib/tasks/pay.rake": "task :pay",
+        "rails/engines/lend/lib/tasks/lend.rake": "task :lend",
+        "port/lib/tasks/book-club.rake.ts": `DSL.namespace("books", () => {
+  DSL.task({ importAll: "environment" }, block(() => {}));
+  DSL.task("list", [], () => {});
+});
+task(":top");
+export function shelve(book: unknown) { return book; }`,
+      },
+      { other: { paths: ["engines/pay/lib/tasks/**"] } },
+    );
+    await main(app, ["--json"]);
+    const { levels, unread } = JSON.parse(lines.at(-1)!) as Report;
+    expect(levels.other!.items.map((i) => `${i.kind} ${i.name} ${i.status}`)).toEqual([
+      "task pay missing",
+      "task books:import_all matched",
+      "task books:inner missing",
+      "task books:list matched",
+      "task books:books:list missing",
+      "task books:gone missing",
+      "task task NAME => :environment do; end unresolved",
+      "task task :a unresolved",
+      "task books:direct missing",
+      "task books:within missing",
+      "task top matched",
+      "undefined #shelve matched",
+      "class Extended missing",
+    ]);
+    expect(unread).toEqual(["engines/lend/lib/tasks/lend.rake"]);
+    expect(await scaffold(app, [])).toBe(0);
+    expect(lines.at(-1)).toBe("app: 0 file(s) scaffolded");
   });
 
   it("starts with the gap between the app's Rails version and the ported one", async () => {
@@ -405,6 +452,63 @@ end`,
   };
   const namesOf = (level: LevelUses) =>
     [...level.unresolved, ...level.undefined].map((u) => u.name);
+
+  it("reads the calls of rake tasks", async () => {
+    const rake =
+      "namespace(:a) { desc 'x'; task(b: :environment) { Book.nme; verbose(false) { mkdir_p 'a' }; identical?; gone; own(1); far }; def own(x) = x }";
+    const { levels } = await readinessOf({
+      "rails/app/models/book.rb": "class Book < ApplicationRecord; end",
+      "rails/lib/tasks/a.rake": rake,
+      "rails/lib/tasks/b.rake": "namespace(:b) { def far = 1 }",
+      "rails/lib/plain.rb": "def near = 1\nnear\nfar",
+    });
+    expect(levels.other!.undefined.map((u) => u.name)).toEqual([
+      "lib/plain.rb.far",
+      "Book.nme",
+      "lib/tasks/a.rake.gone",
+    ]);
+    expect(levels.other!.unresolved).toEqual([]);
+  });
+
+  it("takes the columns of a structure.sql", async () => {
+    const files = {
+      "rails/db/structure.sql": `CREATE TABLE public.books (id bigint NOT NULL, title text);
+CREATE TABLE public.parts PARTITION OF public.books FOR VALUES IN (1);
+CREATE TABLE public.novels (genre text) INHERITS (public.books);
+CREATE TABLE public.odes (b text) INHERITS (other.gone);`,
+      "rails/app/models/novel.rb":
+        "class Novel < ApplicationRecord; def a = [title, genre, odd]; end",
+      "rails/config/database.yml": "production:\n  adapter: postgresql",
+      "rails/app/models/book.rb":
+        "class Book < ApplicationRecord; def a = [title, title?, self.title = 1, title_changed?, nme]; end",
+    };
+    const alone = await readinessOf(files);
+    expect(namesOf(alone.levels.models!).sort()).toEqual(["Book.nme", "Novel.odd"]);
+    lines.length = 0;
+    await main(alone.app, ["--readiness"]);
+    expect(lines.join("\n")).toContain(
+      "  unknown columns: table public.parts is not read (db/structure.sql:2)\n  unknown columns: table public.odes is not read (db/structure.sql:4)",
+    );
+    const { levels } = await readinessOf({
+      ...files,
+      "rails/db/logs_structure.sql": "CREATE TABLE `lines` (`body` text);",
+      "rails/config/database.yml":
+        "production:\n  primary:\n    adapter: postgresql\n  logs:\n    adapter: mysql2\n    schema_dump: logs_structure.sql",
+      "rails/db/schema.rb":
+        'ActiveRecord::Schema[8.1].define(version: 1) { create_table("books") { |t| t.string "nme" } }',
+      "rails/app/models/line.rb": "class Line < ApplicationRecord; def a = [body, gone]; end",
+    });
+    expect(namesOf(levels.models!).sort()).toEqual([
+      "Book.title",
+      "Book.title=",
+      "Book.title?",
+      "Book.title_changed?",
+      "Line.gone",
+      "Novel.genre",
+      "Novel.odd",
+      "Novel.title",
+    ]);
+  });
 
   it("reads through Sorbet's annotations", async () => {
     const book = `class Book < ApplicationRecord

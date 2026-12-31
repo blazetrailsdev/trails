@@ -102,7 +102,7 @@ class GemConstants {
   }
 
   call(file: string, index: number, { name, core, bare, receiver }: CallFile["calls"][number]) {
-    if (core || (bare && !file.endsWith(".rb"))) return [];
+    if (core || (bare && !/\.(rb|rake)$/.test(file))) return [];
     const { found, label } = this.resolver.resolve(file, index);
     if (found) return [];
     if (receiver === null) return this.#callers.get(name) ?? [];

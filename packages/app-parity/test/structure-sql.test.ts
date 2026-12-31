@@ -12,3 +12,13 @@ it.each(STRUCTURE_SQL_DIALECTS)("reads a dump of %s", async (dialect) => {
     items.map(({ name, line, ...rest }) => `${line} ${name} ${JSON.stringify(rest)}`),
   ).toMatchSnapshot();
 });
+
+it("gives a table the columns of the tables it inherits from", () => {
+  const sql = `CREATE TABLE audit.a (x text); CREATE TABLE public.a (y text);
+CREATE TABLE audit.c (z text) INHERITS (audit.a);
+CREATE TABLE public.d (z text) INHERITS (public.a, audit."a")
+WITH (fillfactor='70');`;
+  const items = schemaItems(parseStructureSql(sql, "postgresql"), UNINFLECTED);
+  const names = items.map((i) => i.name).filter((name) => /\b[cd]\.\w+$|unread/.test(name));
+  expect(names).toEqual(["audit.c.x", "audit.c.z", "d.y", "d.x", "d.z"]);
+});

@@ -128,6 +128,7 @@ class StructureReader {
       if (!this.#constraint(table, element)) this.#column(table, element);
     }
     if (isUnlogged) table.body.push(this.#unread("UNLOGGED", line));
+    this.#inherit(table, c.copy(), text);
     const options = c.rest();
     if (this.dialect === "mysql") {
       const [kept, partitions] = options.split(/\s*\/\*!\d* (?=PARTITION BY)/);
@@ -135,6 +136,16 @@ class StructureReader {
       if (partitions) table.body.push(this.#unread(partitions, line));
     } else if (/^(PARTITION BY|INHERITS)\b/i.test(options)) table.options = { options };
     else if (options !== "") table.body.push(this.#unread(options, line));
+  }
+
+  #inherit(table: Table, c: SqlCursor, text: string): void {
+    if (!c.accept("INHERITS")) return;
+    const tables = c.group().map((parent) => this.#tables.get(parent.name()));
+    if (tables.includes(undefined)) this.#statements.push(this.#unread(text, table.line));
+    const columns = tables.flatMap((parent) => parent?.columns ?? []);
+    const inherited = new Map(columns.map((c) => [c.name, { ...c, options: { ...c.options } }]));
+    for (const column of table.columns) inherited.set(column.name, column);
+    table.columns = [...inherited.values()];
   }
 
   #mysqlOptions(raw: string): Options {

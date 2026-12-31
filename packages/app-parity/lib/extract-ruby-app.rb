@@ -3,8 +3,9 @@
 # Lists, per Ruby file of a Rails application, the methods, scopes and filters
 # it defines, the params it permits and the tests it declares, for a model the
 # macros each class or module body calls, for a config file the settings it
-# assigns, the calls a schema.rb, a migration or a routes file makes, and the
-# databases config/database.yml names. Read by app-compare.ts and scaffold.ts.
+# assigns, the calls a schema.rb, a migration or a routes file makes, the tasks a
+# .rake file defines, and the databases config/database.yml names. Read by
+# app-compare.ts and scaffold.ts.
 #
 # Usage: ruby extract-ruby-app.rb '{"filters":[],"models":[],"levels":[],"sorbet":[]}' < {"<path>":["<level>","<source>"]}
 require "json"
@@ -597,6 +598,53 @@ class AppVisitor < Prism::Visitor
   end
 end
 
+class RakeVisitor < AppVisitor
+  TASKS = %i[task multitask].freeze
+
+  def extracted = { **super, tasks: @tasks }
+
+  def initialize(...)
+    super
+    @tasks = []
+    @spaces = []
+    @in_def = false
+  end
+
+  def visit_def_node(node)
+    saved = @in_def
+    @in_def = true
+    super
+  ensure
+    @in_def = saved
+  end
+
+  def visit_call_node(node)
+    first = node.arguments&.arguments&.first
+    is_defined = node.name == :define_task && node.receiver&.slice&.match?(/\A(?:::)?Rake::(?:Multi)?Task\z/)
+    return super if @in_def || (node.receiver && !is_defined)
+
+    add_task(node, first) if first && (is_defined || TASKS.include?(node.name))
+    return super unless node.name == :namespace && node.block.is_a?(Prism::BlockNode)
+
+    begin
+      @spaces.push(first && literal(first))
+      super
+    ensure
+      @spaces.pop
+    end
+  end
+
+  private
+
+  def add_task(node, first)
+    pair = first.elements.first if first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode)
+    first = pair.key if pair.is_a?(Prism::AssocNode)
+    path = [*@spaces, literal(first)]
+    name = path.join(":") unless path.include?(nil)
+    @tasks << { name:, line: node.location.start_line, source: node.slice.lines.first.strip }
+  end
+end
+
 # Reads a schema.rb as the calls its `define` block makes, arguments as
 # literals, in the shape parseSchemaDefinition gives db/schema.ts.
 class SchemaVisitor < Prism::Visitor
@@ -981,6 +1029,15 @@ class SpecVisitor < Prism::Visitor
 end
 
 class RoutesVisitor < Prism::Visitor
+  DRAWS = %i[
+    get post put patch delete options connect match root resources resource mount direct resolve
+    draw concerns devise_for
+  ].freeze
+  LOADS = %i[require require_relative load].freeze
+  DECLARES = /::(?:Constant\w*Write|Def|Class|Module|Nil)Node\z/
+  ASSIGNS = /::(?:MultiWrite|(?:Local|Instance)Variable\w*Write)Node\z/
+  BRANCHES = /::(?:Statements|If|Unless|Else|Case|CaseMatch|When|In|Begin|Rescue|Ensure)Node\z/
+
   def extracted = { methods: [], tests: [], routes: @routes }
 
   def visit_program_node(node)
@@ -992,12 +1049,29 @@ class RoutesVisitor < Prism::Visitor
 
   def draw?(node) = node.is_a?(Prism::CallNode) && node.name == :draw && node.block.is_a?(Prism::BlockNode)
 
-  def calls(body) = (body.is_a?(Prism::StatementsNode) ? body.body : [body].compact).map { |node| call(node) }
+  def calls(body) = (body.is_a?(Prism::StatementsNode) ? body.body : [body].compact).reject { |node| declares?(node) }.map { |node| call(node) }
+
+  def declares?(node)
+    case node.class.name
+    when DECLARES then true
+    when ASSIGNS then draws(node).zero?
+    when /::(?:And|Or)Node\z/ then draws(node).zero? && declares?(node.right)
+    when /::StatementsNode\z/ then node.body.all? { |statement| declares?(statement) }
+    when BRANCHES then node.compact_child_nodes.all? { |child| !child.class.name.match?(BRANCHES) || declares?(child) }
+    else own_call?(node) && LOADS.include?(node.name)
+    end
+  end
+
+  def own_call?(node) = node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+
+  def draws(node) = (own_call?(node) && node.arguments && DRAWS.include?(node.name) ? 1 : 0) + inside(node)
+  def inside(node) = node.compact_child_nodes.sum { |child| draws(child) }
 
   def call(node)
-    read = { line: node.location.start_line, source: node.slice.lines.first.strip, args: [] }
-    return read unless node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
-    return read if node.block.is_a?(Prism::BlockArgumentNode)
+    is_plain = own_call?(node) && !node.block.is_a?(Prism::BlockNode)
+    counts = { draws: draws(node), **(is_plain ? {} : { inside: inside(node) }) }
+    read = { line: node.location.start_line, source: node.slice.lines.first.strip, args: [], **counts }
+    return read if !own_call?(node) || node.block.is_a?(Prism::BlockArgumentNode)
 
     block = { body: calls(node.block.body) } if node.block
     { **read, call: node.name, args: values(node.arguments&.arguments), **block.to_h }
@@ -1023,23 +1097,111 @@ class RoutesVisitor < Prism::Visitor
   end
 end
 
+# Reads the fields of each T::Struct and the values of each T::Enum of a file,
+# which Sorbet.strip takes out of what the other visitors read.
+class SorbetData < Prism::Visitor
+  SCALARS = {
+    "String" => "string", "Symbol" => "string", "Integer" => "number", "Float" => "number", "Numeric" => "number",
+    "T::Boolean" => "boolean", "TrueClass" => "boolean", "FalseClass" => "boolean", "NilClass" => "null"
+  }.freeze
+
+  def self.read(source) = source.match?(/\bT::\w*(?:Struct|Enum)\b/) ? new.tap { |data| Prism.parse(source).value.accept(data) }.data : {}
+
+  attr_reader :data
+
+  def initialize
+    super
+    @data = {}
+    @owners = []
+    @own = nil
+  end
+
+  def visit_def_node(_node) = nil
+  def visit_module_node(node) = with_owner(node, nil) { super }
+  def visit_class_node(node) = with_owner(node, Sorbet.base_of(node)) { super }
+
+  def visit_call_node(node)
+    return super unless @own && node.receiver.nil?
+
+    first, *rest = node.arguments&.arguments
+    if @own[:fields] && %i[const prop].include?(node.name) && first.is_a?(Prism::SymbolNode)
+      @own[:fields] << field(node, first.unescaped, rest)
+    elsif @own[:values] && node.name == :enums && node.block.is_a?(Prism::BlockNode)
+      values = node.block.body&.body.to_a.grep(Prism::ConstantWriteNode)
+      @own[:values].concat(values.filter_map { |value| value_of(value) })
+    end
+  end
+
+  private
+
+  def with_owner(node, base)
+    @owners.push(node.constant_path.slice)
+    saved = @own
+    @own = base && (@data[@owners.join("::")] ||= base == :enum ? { values: [] } : { fields: [] })
+    yield
+  ensure
+    @own = saved
+    @owners.pop
+  end
+
+  def field(node, name, (type, options))
+    type, options = nil, type if type.is_a?(Prism::KeywordHashNode)
+    given = options.is_a?(Prism::KeywordHashNode) ? options.elements.grep(Prism::AssocNode).to_h { |pair| [pair.key.slice.delete(":"), pair.value] } : {}
+    default = given["default"] ? { default: MacroCall.literal(Sorbet.unwrapped(given["default"])) } : given["factory"] ? { default: MacroCall::NON_LITERAL } : {}
+    { name:, readonly: node.name == :const, type: type_of(type), line: node.location.start_line, **default }
+  end
+
+  def value_of(node)
+    call = Sorbet.unwrapped(node.value)
+    return unless call.is_a?(Prism::CallNode) && call.name == :new && call.receiver.nil?
+
+    given = call.arguments&.arguments&.first
+    { name: node.name, line: node.location.start_line, value: given ? MacroCall.literal(given) : node.name.to_s.downcase }
+  end
+
+  def type_of(node)
+    case node
+    when Prism::ConstantReadNode, Prism::ConstantPathNode
+      name = node.slice.delete_prefix("::")
+      SCALARS[name] || (name.start_with?("T::") ? "unknown" : { const: node.slice })
+    when Prism::ParenthesesNode then node.body&.body.to_a.one? ? type_of(node.body.body.first) : "unknown"
+    when Prism::CallNode then generic(node, (node.arguments&.arguments || []).map { |arg| type_of(arg) })
+    else "unknown"
+    end
+  end
+
+  def generic(node, args)
+    case "#{node.receiver&.slice&.delete_prefix("::")}.#{node.name}"
+    when "T.nilable" then { any: [*args, "null"] }
+    when "T.any" then { any: args }
+    when "T::Array.[]" then { array: args.first }
+    when "T::Hash.[]" then { hash: args }
+    else "unknown"
+    end
+  end
+end
+
 macros = JSON.parse(ARGV.fetch(0)).transform_values { |names| names.map(&:to_sym) }
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, (level, source)|
   next [file, DatabaseReader.new(source).extracted] if level == "databases"
 
+  data = macros["sorbet"].any? ? SorbetData.read(source) : {}
   source = Sorbet.strip(source) if macros["sorbet"].any?
   declared = %w[jobs other].include?(level) ? macros["levels"] : []
   MacroCall.app_macros = macros["models"] + declared
   visitor =
-    case level
+    case file.end_with?(".rake") ? "rake" : level
     when "schema" then SchemaVisitor.new
     when "migration" then MigrationVisitor.new
     when "config" then ConfigVisitor.new
     when "spec" then SpecVisitor.new
     when "routes" then RoutesVisitor.new
+    when "rake" then RakeVisitor.new(level, macros["filters"], declared)
     else AppVisitor.new(level, macros["filters"], declared)
     end
   Prism.parse(source).value.accept(visitor)
-  [file, visitor.extracted]
+  extracted = visitor.extracted
+  data.each { |owner, own| extracted.dig(:owners, owner)&.merge!(own) }
+  [file, extracted]
 end
 puts JSON.generate(files)

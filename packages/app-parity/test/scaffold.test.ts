@@ -629,6 +629,9 @@ end`,
       "rails/lib/ring.rb": ring("Ring"),
       "rails/lib/shop/ring.rb": `module Shop; ${ring("Ring")}; end`,
       "rails/lib/shop/base.rb": "module Shop; class Base; def turn(c: 1) = 1; end; end",
+      "rails/lib/shop_base.rb": "class ShopBase; end",
+      "rails/lib/z.rb":
+        "module Z; class Base < Shop::Base; end; class ShopBase < ::ShopBase; end; end",
     });
     await scaffold(await appFor(), []);
     expect(await read("lib/ring.ts")).toMatch(
@@ -637,6 +640,13 @@ end`,
     expect(await read("lib/shop/ring.ts")).toMatch(
       /import \* as Base_ from "\.\/base\.ts";\n\nexport class Ring extends Base_\.Base \{[^]*class Base extends Ring \{/,
     );
+    const spaces = (await read("lib/z.ts")).match(/import \* as \w+|extends .*(?= \{)/g);
+    expect(spaces).toEqual([
+      "import * as ShopBase__",
+      "import * as ShopBase_",
+      "extends ShopBase_.Base",
+      "extends ShopBase__.ShopBase",
+    ]);
     const cwd = await link();
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
     expect(tsc).toMatchObject({ status: 0, stdout: "" });
@@ -646,6 +656,113 @@ end`,
       encoding: "utf8",
     });
     expect(node).toMatchObject({ status: 0, stderr: "" });
+  });
+
+  it.runIf(isBuilt)("nests a class where one it descends from does", async () => {
+    const scoped = (name: string, base: string, scope: string, more = "") =>
+      `class ${name} < ${base}; class Scope < ${scope}; def resolve = scope.all; end; ${more}; end`;
+    await write({
+      "rails/app/policies/application_policy.rb":
+        "class ApplicationPolicy; class Scope; def resolve = 1; end; class Error < StandardError; end; end",
+      "rails/app/policies/book_policy.rb":
+        scoped("BookPolicy", "ApplicationPolicy", "ApplicationPolicy::Scope", "class Row; end") +
+        "\nclass Book; end",
+      "rails/app/policies/admin/novel_policy.rb": `module Admin; ${scoped("NovelPolicy", "BookPolicy", "Scope", "class Row; def a = 1; end")}; end`,
+      "rails/app/policies/old_policy.rb": "class OldPolicy; class Scope; def resolve = 1; end; end",
+      "rails/app/policies/new_policy.rb": scoped("NewPolicy", "OldPolicy", "OldPolicy::Scope"),
+      "port/app/policies/old-policy.ts":
+        "export class OldPolicy {}\nexport class Scope { resolve(): unknown { return 1; } }\n",
+    });
+    await scaffold(await appFor(), []);
+    const book = await read("app/policies/book-policy.ts");
+    expect(book.match(/^import .*Policy.*$/gm)).toEqual([
+      'import { ApplicationPolicy } from "./application-policy.ts";',
+    ]);
+    expect(book).toContain(
+      "  static Scope = class extends ApplicationPolicy.Scope {\n    resolve(",
+    );
+    expect(await read("app/policies/application-policy.ts")).toMatch(
+      / {2}static Scope = class \{[^]*\nexport class Error extends /,
+    );
+    const novel = await read("app/policies/admin/novel-policy.ts");
+    expect(novel).toContain("static Scope = class extends BookPolicy.Scope {");
+    expect(novel).toContain("static Row: any = class {");
+    expect(await read("app/policies/new-policy.ts")).toMatch(
+      /import \{ OldPolicy, Scope \} from[^]* static Scope = class extends Scope \{/,
+    );
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    const script = `import { constSet } from "@blazetrails/ruby-compat/include";
+import { TopLevel } from "@blazetrails/ruby-compat/object";
+import { PolicyFinder } from "@blazetrails/pundit";
+import { Book, BookPolicy } from "./app/policies/book-policy.ts";
+constSet(TopLevel, "Book", Book); constSet(TopLevel, "BookPolicy", BookPolicy);
+console.log(new PolicyFinder(Book).scope() === BookPolicy.Scope);`;
+    const args = ["--input-type=module", "-e", script];
+    const node = spawnSync("node", args, { cwd, encoding: "utf8" });
+    expect(node).toMatchObject({ status: 0, stdout: "true\n" });
+  });
+
+  it.runIf(isBuilt)("writes Sorbet's structs and enums as TypeScript", async () => {
+    await write({
+      "rails/Gemfile.lock": "GEM\n  specs:\n    sorbet-runtime (0.5)\n",
+      "rails/app/models/kind.rb": `class Kind < T::Enum
+  enums do
+    Paper = new("paper")
+    Ink = new
+  end
+  def nice? = true
+end
+class Size < T::Enum; enums { One = new(1) }; end`,
+      "rails/app/models/page.rb": `class Page < T::Struct
+  extend T::Sig
+  const :number, Integer
+  prop :kind, T.nilable(Kind)
+  prop :delete, T::Array[T.any(String, Size)], default: []
+  prop :by_day, T::Hash[Symbol, T::Boolean], default: { a_b: true }
+  prop :at, T.nilable(Time)
+  prop :title, String, default: "none"
+  def title = 1
+  prop :made, Float, factory: -> { rand }
+  sig { returns(String) }
+  def label = "a"
+end`,
+    });
+    await scaffold(await appFor(), []);
+    const [page, kind] = [await read("app/models/page.ts"), await read("app/models/kind.ts")];
+    expect(page + kind).not.toMatch(/sorbet|\bT\b|\bsig\b/i);
+    expect(page).toContain(`export class Page {
+  readonly number: number;
+  kind: Kind | null;
+  delete: (string | Size)[];
+  byDay: Record<string, boolean>;
+  at: unknown;
+  _title: string;
+  made: number;
+`);
+    expect(page).toContain("label(): never {");
+    expect(kind).toContain(`export const Size = {
+  One: 1,
+} as const;
+
+export type Size = (typeof Size)[keyof typeof Size];`);
+    const cwd = await link();
+    const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
+    expect(tsc).toMatchObject({ status: 0, stdout: "" });
+    const script = `import { Page } from "./app/models/page.ts";
+import { Kind } from "./app/models/kind.ts";
+const page = new Page({ number: 1, kind: Kind.Ink, made: 2 });
+console.log(JSON.stringify(page));
+try { new Page({ number: 1 }); } catch (e) { console.log(e.message); }`;
+    const args = ["--input-type=module", "-e", script];
+    const node = spawnSync("node", args, { cwd, encoding: "utf8" });
+    expect(node).toMatchObject({
+      status: 0,
+      stdout:
+        '{"number":1,"kind":"ink","delete":[],"byDay":{"a_b":true},"at":null,"_title":"none","made":2}\napp/models/page.rb:10\n',
+    });
+    expect(open(await report(await appFor()), "api")).toEqual([]);
   });
 
   it("keeps the files that exist and fills in the rest", async () => {

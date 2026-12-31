@@ -65,6 +65,7 @@ export interface CallFile {
   entities: Record<string, AppEntity>;
   calls: Call[];
   returns: Return[];
+  globals?: string[];
   constants: { name: string; line: number; owner: string }[];
 }
 
@@ -75,6 +76,7 @@ export interface Inflections {
 
 export interface Names extends Inflections {
   columns: Readonly<Record<string, ReadonlySet<string>>>;
+  unread?: readonly string[];
   routes: readonly string[];
   gemOf?: GemOwners;
 }
@@ -95,6 +97,7 @@ export type LevelUses = { calls: number } & { [K in (typeof KINDS)[number]]: Use
 
 export interface Readiness {
   rails: string;
+  unread?: readonly string[];
   levels: { [L in Level]?: LevelUses };
 }
 
@@ -121,6 +124,7 @@ const LOGGER = "ActiveSupport::BroadcastLogger";
 const ENV = "ActiveSupport::EnvironmentInquirer";
 const URL_FOR = "ActionDispatch::Routing::UrlFor";
 const VIEW = "ActionView::Base";
+const RAKE = "Rake::DSL";
 
 const RETURNS: Readonly<Record<string, string>> = {
   params: "ActionController::Parameters",
@@ -148,11 +152,21 @@ const DELEGATES_MISSING: Readonly<Record<string, Omit<Type, "side">>> = {
 };
 const PATHNAME_RETURNS = /^([+/]|join|dirname|parent|expand_path|realpath|cleanpath|sub(_ext)?)$/;
 const LOG_CALL = /^(debug|info|warn|error|fatal|unknown|add|log|<<|formatter=?|tagged)$/;
+const RAKE_CALLS = new Set(
+  (
+    "task multitask file file_create directory namespace rule desc import sh ruby safe_ln split_all verbose nowrite " +
+    "when_writing rake_output_message cd chdir chmod chmod_R chown chown_R cmp compare_file compare_stream copy " +
+    "copy_entry copy_file copy_stream cp cp_lr cp_r getwd identical? install link link_entry ln ln_s ln_sf ln_sr " +
+    "makedirs mkdir mkdir_p mkpath move mv pwd remove remove_dir remove_entry remove_entry_secure remove_file " +
+    "rm rm_f rm_r rm_rf rmdir rmtree safe_unlink symlink touch uptodate?"
+  ).split(" "),
+);
 const RECORD_RETURNS =
   /^(new|build|create(_or_find_by)?|sole|find(_sole)?(_by)?|(find|first)_or_(create|initialize)(_by)?|take|first|second|third|fourth|fifth|forty_two|(third_to_|second_to_)?last)!?$/;
 const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
 
 const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
+  ["*.rake", RAKE],
   ["app/controllers/**", "ApplicationController", "ActionController::Base"],
   ["app/models/**", "ApplicationRecord", "ActiveRecord::Base"],
   ["app/jobs/**", "ApplicationJob", "ActiveJob::Base"],
@@ -204,6 +218,8 @@ const isRelation = (type: Type): boolean => type.name === RELATION || type.name 
 const nativeOf = (type: Type): string =>
   isRelation(type) ? "Array" : type.name === ENV ? "String" : type.name;
 
+const globalScope = (file: string): string => (file.endsWith(".rake") ? ".rake" : file);
+
 export class Resolver {
   readonly #app: Record<string, AppEntity> = {};
   readonly #helpers: string[] = [];
@@ -211,6 +227,7 @@ export class Resolver {
   readonly #includers: Record<string, string[]> = {};
   readonly #identifiers = new Set<string>();
   readonly #routes = new Set<string>();
+  readonly #globals = new Set<string>();
   readonly #returns: Record<string, [file: string, Return]> = {};
   readonly #resolved = new Map<string, Resolved>();
   readonly #constants = new Map<string, string | undefined>();
@@ -229,7 +246,8 @@ export class Resolver {
     },
   ) {
     const { singularize } = names.inflector;
-    for (const [file, { entities, returns }] of Object.entries(calls)) {
+    for (const [file, { entities, returns, globals = [] }] of Object.entries(calls)) {
+      for (const name of globals) this.#globals.add(`${globalScope(file)} ${name}`);
       if (/(^|\/)app\/helpers\//.test(file)) this.#helpers.push(...Object.keys(entities));
       for (const [name, entity] of Object.entries(entities)) {
         if (!own(this.#files, name)) (this.#models[(this.#files[name] = file)] ??= []).push(name);
@@ -319,6 +337,7 @@ export class Resolver {
     if (app?.[table].includes(name)) return { returns: () => this.#valueOf(fqn, table, name) };
     if (side !== "instance" && app?.scopes.includes(name)) return { isScope: true };
     if (fqn === URL_FOR && side === "instance" && this.#routes.has(name)) return {};
+    if (fqn === RAKE && RAKE_CALLS.has(name)) return {};
     if (fqn === "ActionCable::Channel::Base" && this.#identifiers.has(name)) return {};
     const method = own(side === "mixin" ? rails?.included : rails?.[side], name);
     if (method) return { api: `${fqn}${side === "instance" ? "#" : "."}${name}`, method };
@@ -502,6 +521,8 @@ export class Resolver {
         if (found) return [{ name: fqn, side: as }, found];
       }
     }
+    if (this.#globals.has(`${globalScope(file)} ${name}`))
+      return [{ name: owner, side: "instance" }, {}];
     return null;
   }
 
@@ -576,6 +597,7 @@ export function readReadiness(
 ): Readiness {
   const resolver = new Resolver(rails.entities, files, names);
   const readiness: Readiness = { rails: rails.version, levels: {} };
+  if (names?.unread?.length) readiness.unread = names.unread;
   for (const level of LEVELS) {
     const own = Object.entries(files).filter(([file]) => {
       if (levelOf(file, levels) !== level) return false;
@@ -595,6 +617,7 @@ export function readinessLines(
   isAll = false,
 ): string[] {
   const lines = [`${name} readiness, against Rails ${readiness.rails}:`];
+  lines.push(...(readiness.unread ?? []).map((unread) => `  unknown columns: ${unread}`));
   for (const [level, found] of Object.entries(readiness.levels)) {
     if (found === undefined) continue;
     const [unported, skipped, unresolved, unknown, covered, uncovered] = KINDS.map((kind) =>

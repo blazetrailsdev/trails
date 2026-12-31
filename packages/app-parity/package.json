@@ -59,6 +59,7 @@
   "devDependencies": {
     "@blazetrails/activerecord": "workspace:*",
     "@blazetrails/activestorage": "workspace:*",
+    "@blazetrails/pundit": "workspace:*",
     "@types/node": "26.6.12"
   },
   "engines": {

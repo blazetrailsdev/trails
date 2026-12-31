@@ -34,10 +34,12 @@ import {
 import { compareRoutes, type RubyRoute } from "./routes.js";
 import { joinSpecs, matchTests, type RubyTest, type SharedExamples, type TsTest } from "./rspec.js";
 import type { RubyMigration } from "./scaffold-schema.js";
-import { UNINFLECTED, compareSchema, schemaItems, type RubySchema } from "./schema.js";
+import { UNINFLECTED, compareSchema, readStructures, schemaItems } from "./schema.js";
+import { unreadTables, type RubySchema } from "./schema.js";
 import { compareSettings, type RubySetting } from "./settings.js";
 import { File, Open3, globFiles, loadActiveSupport } from "./sibling.js";
 import { exportedNames, seatOf, staticClasses } from "./static-classes.js";
+import { taskItems, tsTasks, type RakeTask } from "./tasks.js";
 import { extractTestsFromSource } from "./test-compare/extract-ts-core.js";
 import { normalize } from "./test-compare/normalize.js";
 import { skippedMethods, unreadFiles, unreadLines } from "./unread.js";
@@ -59,6 +61,28 @@ export interface RubyOwner {
   concern?: boolean;
   namespace?: boolean;
   table?: string;
+  fields?: RubyField[];
+  values?: { name: string; line: number; value: RubyLiteral }[];
+  isExtended?: boolean;
+}
+
+export type RubyLiteral =
+  string | number | boolean | null | RubyLiteral[] | { [key: string]: RubyLiteral };
+
+export type RubyType =
+  | string
+  | null
+  | { const: string }
+  | { any: RubyType[] }
+  | { array: RubyType }
+  | { hash: [RubyType, RubyType] };
+
+export interface RubyField {
+  name: string;
+  readonly: boolean;
+  type: RubyType;
+  line: number;
+  default?: RubyLiteral;
 }
 
 export interface RubyParam {
@@ -102,6 +126,7 @@ export interface RubyFile {
   owners?: Record<string, RubyOwner>;
   settings?: RubySetting[];
   loadDefaults?: string | null;
+  tasks?: RakeTask[];
   migration?: RubyMigration | null;
   environments?: Record<string, DatabaseRow[]> | string;
   databases?: Databases;
@@ -113,6 +138,7 @@ type TsPort = TsFilters & {
   declared: string[];
   exported: string[];
   macros: TsMacro[];
+  tasks: string[];
 };
 export type Kind =
   | "action"
@@ -132,7 +158,8 @@ export type Kind =
   | "partial"
   | "layout"
   | "helper"
-  | "route";
+  | "route"
+  | "task";
 
 export interface ItemResult {
   name: string;
@@ -144,6 +171,7 @@ export interface ItemResult {
   presenceOnly?: string[];
   setting?: string;
   route?: string;
+  unreadCalls?: number;
   gem?: string;
   renamed?: string;
   views?: FileResult[];
@@ -199,6 +227,7 @@ export function tsDeclaredMembers(source: string, fileName: string): TsMember[] 
     ts.isFunctionExpression(e) || ts.isArrowFunction(e);
   const moduleObjects = (e: ts.Expression | undefined): ts.ObjectLiteralExpression[] => {
     if (!e) return [];
+    if (ts.isAsExpression(e)) return moduleObjects(e.expression);
     if (ts.isObjectLiteralExpression(e)) return [e];
     if (ts.isCallExpression(e)) return e.arguments.filter(ts.isObjectLiteralExpression);
     return [];
@@ -401,7 +430,7 @@ export async function compareApp(
     const source = await readIfExists(File.join(app.tsRoot, tsFile));
     const { macros: listed = {} } = level === "jobs" || level === "other" ? app.levels[level] : {};
     const names = { declared: [], exported: [] };
-    let port: TsPort = { members: [], ...names, filters: [], permits: [], macros: [] };
+    let port: TsPort = { members: [], ...names, filters: [], permits: [], macros: [], tasks: [] };
     if (source !== null) {
       port = await cache.fetchTs(tsFile, source, () => {
         const sf = ts.createSourceFile(tsFile, source, ts.ScriptTarget.ESNext, false);
@@ -411,6 +440,7 @@ export async function compareApp(
           exported: [...exportedNames(sf), ...staticClasses(sf).keys()],
           ...tsFilters(source, tsFile, filterMacros(app.levels)),
           macros: tsMacros(source, tsFile, listed),
+          tasks: RAKE.test(rubyFile) ? tsTasks(sf) : [],
         };
       });
     }
@@ -421,6 +451,7 @@ export async function compareApp(
       ...kindOf(level, m, rubyFile),
       status: isPorted(m, port.members, port.declared, rubyOwners) ? "matched" : "missing",
     }));
+    items.unshift(...taskItems(info.tasks ?? [], port.tasks));
     const macros: ItemResult[] = [];
     if (level === "controllers") macros.push(...controllerItems(info, port, app.levels));
     if (level === "jobs") macros.push(...jobItems(rubyFile, info.filters ?? [], port.filters));
@@ -451,8 +482,11 @@ const RUBY_CHECK = [
   'begin; require "prism"; rescue LoadError; abort "the prism gem is needed: gem install prism"; end',
 ].join("; ");
 
-const RUBY_GLOB =
-  "{{app,lib,test,spec}/**/*,db/*schema,config/{application,routes,{environments,initializers,routes}/**/*}}.rb";
+const RAKE_GLOB = "lib/tasks/**/*.rake";
+
+const RAKE = /\.rake$/;
+
+const RUBY_GLOB = `{{{app,lib,test,spec}/**/*,db/*schema,config/{application,routes,{environments,initializers,routes}/**/*}}.rb,${RAKE_GLOB}}`;
 
 const OWN_SORBET = /^(?:(?:class|module)\s+T\b(?!::)|T\s*=[^=~]|\s*def\s+(?:self\.)?sig\b)/m;
 
@@ -509,7 +543,7 @@ export async function extractRuby(
   const files = (await claimedFiles(rubyRoot, levels))
     .filter((f) => !dumps.includes(f) && !migrationsDatabase(f, databases))
     .filter((f) => {
-      if (roleOf(f, levels) !== "schema") return /\.rb$/.test(f);
+      if (roleOf(f, levels) !== "schema") return /\.(rb|rake)$/.test(f);
       return /^(?!.*migrate\/).*schema\.rb$/.test(f) && isSchemaFile(f, levels, databases);
     })
     .sort();
@@ -573,22 +607,24 @@ export async function readInflections(
   return { acronyms, inflector };
 }
 
-const CALLS_GLOB = "{app/**/*.{rb,erb,jbuilder,builder,ruby},{lib,test,spec,config}/**/*.rb}";
+const CALLS_GLOB = `{app/**/*.{rb,erb,jbuilder,builder,ruby},{lib,test,spec,config}/**/*.rb,${RAKE_GLOB}}`;
 
 export async function readCalls(
-  { rubyRoot, levels }: App,
+  app: App,
   cache: ExtractCache,
   rubyFiles: Readonly<Record<string, RubyFile>>,
 ): Promise<[Record<string, CallFile>, Names]> {
+  const { rubyRoot, levels } = app;
   const columns: Record<string, Set<string>> = {};
-  for (const { schema } of Object.values(rubyFiles)) {
+  const structures = await readStructures(app, rubyFiles);
+  for (const { schema } of [...Object.values(rubyFiles), ...structures]) {
     for (const { name } of schema ? schemaItems(schema, UNINFLECTED) : []) {
       const [, table, column] = /^(\w+)\.(\w+)$/.exec(name) ?? [];
       if (table !== undefined) (columns[table] ??= new Set(["id"])).add(column);
     }
   }
   const files = (await claimedFiles(rubyRoot, levels, CALLS_GLOB))
-    .filter((f) => /\.(rb|erb|jbuilder|builder|ruby)$/.test(f))
+    .filter((f) => /\.(rb|rake|erb|jbuilder|builder|ruby)$/.test(f))
     .sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
   const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
@@ -601,7 +637,8 @@ export async function readCalls(
   const isSorbet = await isSorbetApp(rubyRoot, levels);
   const calls = await extractCalls<CallFile>("calls", byFile, cache, isSorbet);
   const gemOf = await readGemOwners(rubyRoot, levels);
-  return [calls, { columns, routes, gemOf, ...inflections }];
+  const unread = structures.flatMap(unreadTables);
+  return [calls, { columns, unread, routes, gemOf, ...inflections }];
 }
 
 export async function runRuby(ruby: string, script: string, args: string[], stdinData = "") {

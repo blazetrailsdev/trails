@@ -54,7 +54,9 @@ export async function extractGem(
   cache?: ExtractCache,
 ): Promise<Record<string, RubyFile>> {
   const files = Object.entries(await extractRuby(app, cache));
-  return Object.fromEntries(files.filter(([file]) => !GENERATOR_TEMPLATE.test(file)));
+  return Object.fromEntries(
+    files.filter(([file]) => !GENERATOR_TEMPLATE.test(file) && !/\.rake$/.test(file)),
+  );
 }
 
 async function loadGem(dir: string): Promise<GemPackage> {
