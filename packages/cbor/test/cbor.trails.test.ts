@@ -208,8 +208,8 @@ describe("CBOR::Unpacker", () => {
     expect(() => unpackerFor("9bffffffffffffffffff").skip()).toThrow(CBOR.MalformedFormatError);
   });
 
-  it("raises on skip where read raises inside an indefinite-length container", () => {
-    for (const container of ["bf01ff", "7f01ff", "7f4101ff", "5f6161ff", "7f9f01ffff"]) {
+  it("raises on skip where read raises", () => {
+    for (const container of ["bf01ff", "7f01ff", "7f4101ff", "5f6161ff", "7f9f01ffff", "ff"]) {
       expect(() => unpackerFor(container).read()).toThrow(CBOR.MalformedFormatError);
       expect(() => unpackerFor(container).skip()).toThrow(CBOR.MalformedFormatError);
     }

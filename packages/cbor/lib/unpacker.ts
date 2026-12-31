@@ -714,6 +714,9 @@ export class Unpacker {
       }
 
       if (this.isStackEmpty()) {
+        if (r === PRIMITIVE_BREAK) {
+          return PRIMITIVE_INVALID_BYTE;
+        }
         return PRIMITIVE_OBJECT_COMPLETE;
       }
 

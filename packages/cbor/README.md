@@ -55,7 +55,9 @@ encodes by defining `toCbor(packer)`.
   counts down from 2^64 and hangs, and a break inside a definite one is counted
   as every element left, so `82 ff` is accepted and a long one spins for its
   whole length. Here an indefinite-length container ends at its break, and a
-  break or a chunk `read` rejects raises `MalformedFormatError`.
+  break or a chunk `read` rejects raises `MalformedFormatError`, as
+  [cabo/cbor-ruby#40](https://github.com/cabo/cbor-ruby/pull/40) proposes for the
+  gem.
 - **A time past the year 275760**, or as far back, raises `RangeError` for tag 1,
   which is the limit of `Temporal`. A Ruby `Time` has none.
 - **Invalid UTF-8 in a text string** decodes with U+FFFD in place of the bad
