@@ -552,11 +552,24 @@ const LITERAL_RE = /^\}(?:\\[\s\S]|\$(?!\{)|[^`\\$])*(?:`|\$\{)/;
 
 function* splitLiterals(nodes: TseNode[]): Generator<TseNode & { literal?: boolean }> {
   const open: boolean[] = [];
+  const headers: boolean[] = [];
   for (const node of nodes) {
     let rest = node;
+    let outer = headers.length;
     for (let i = 0, mask = codeMask(node.value); i < rest.value.length; i++) {
       const ch = rest.value[i];
-      if (node.kind === "text" || !mask[i] || !/[{}]/.test(ch)) continue;
+      if (node.kind === "text" || !mask[i] || !/[{}()]/.test(ch)) continue;
+      if (ch === "(") headers.push(CONTROL_RE.test(rest.value.slice(0, i)));
+      if (ch === ")") {
+        const isHeader = headers.pop() === true && headers.length < outer;
+        outer = Math.min(outer, headers.length);
+        if (!isHeader || !/^\s*\/(?![/*])/.test(withoutComments(rest.value).slice(i + 1))) continue;
+        yield { ...slicedNode(rest, 0, i + 1), kind: "code", continues: true };
+        rest = slicedNode(rest, i + 1);
+        mask = codeMask(rest.value);
+        i = -1;
+      }
+      if (!/[{}]/.test(ch)) continue;
       if (ch === "{") open.push(rest.value[i - 1] === "$" && !mask[i - 1]);
       else if (open.pop() === true) {
         const literal = LITERAL_RE.exec(rest.value.slice(i))?.[0] ?? "}";
@@ -712,7 +725,7 @@ function pieces(nodes: TseNode[]): Piece[] {
       const continues = piece.continues || (!piece.literal && isInside);
       const ends = !continues && endsExpression(whole, groups);
       placed.push({ ...piece, prior: start, continues, ends });
-      const isTagEnd = i === split.length - 1 && !isInside && !/[{}]\s*$/.test(whole);
+      const isTagEnd = i === split.length - 1 && !continues && !/[{}]\s*$/.test(whole);
       prior = condensed(whole + (isTagEnd || ends ? ";" : ""));
     }
   }
