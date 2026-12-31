@@ -65,10 +65,13 @@ The Dalli adapter keeps what it reads from another adapter in memcached. Install
 
 ```ts
 import { Client } from "@blazetrails/dalli";
+import { Flipper } from "@blazetrails/flipper";
 import { Dalli } from "@blazetrails/flipper/adapters/dalli";
 
 const cache = new Client("localhost:11211");
-config.use(Dalli, cache, 300); // seconds; 0, the default, never expires
+Flipper.configure((config) => {
+  config.use(Dalli, cache, 300); // seconds; 0, the default, never expires
+});
 ```
 
 ## Reading flags over HTTP

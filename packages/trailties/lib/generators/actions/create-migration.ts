@@ -107,7 +107,10 @@ export class CreateMigration extends CreateFile {
     status: string,
     color: unknown,
     message: string = this.relativeDestination,
-  ): void {
-    if (rtest(this.config["verbose"])) this.base.shell.sayStatus(status, message, color);
+  ): ReturnType<typeof this.base.shell.sayStatus> {
+    if (rtest(this.config["verbose"])) {
+      return this.base.shell.sayStatus(status, message, color);
+    }
+    return null;
   }
 }

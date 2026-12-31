@@ -4,6 +4,7 @@ import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { rbFSend, rbObjRespondTo, rtest, rbObjAsString } from "@blazetrails/ruby-compat/object";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 import type { ActionsHost } from "../actions.js";
+import type { Basic } from "../shell/basic.js";
 
 export type EmptyDirectoryBase = Pick<
   ActionsHost,
@@ -119,7 +120,7 @@ export class EmptyDirectory {
   }
 
   /** @internal */
-  protected sayStatus(status: string, color: unknown): unknown {
+  protected sayStatus(status: string, color: unknown): ReturnType<Basic["sayStatus"]> {
     if (rtest(this.config["verbose"])) {
       return this.base.shell.sayStatus(status, this.relativeDestination, color);
     }

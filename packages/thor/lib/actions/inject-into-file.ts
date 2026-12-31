@@ -9,6 +9,7 @@ import { bytes, strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { rbStrSend } from "@blazetrails/ruby-compat/string/method-table";
 import type { ActionsHost } from "../actions.js";
 import { Error } from "../error.js";
+import type { Basic } from "../shell/basic.js";
 import { EmptyDirectory, type EmptyDirectoryBase } from "./empty-directory.js";
 
 type Data = unknown | (() => unknown);
@@ -77,7 +78,7 @@ export class InjectIntoFile extends EmptyDirectory {
     this._errorOnNoChange = fetch(this.config, "errorOnNoChange", false);
   }
 
-  override async invokeBang(): Promise<unknown> {
+  override async invokeBang(): Promise<ReturnType<Basic["sayStatus"]>> {
     const content = (
       this.behavior === "after"
         ? rbPlus("\\0", await this.replacement)
@@ -136,7 +137,7 @@ export class InjectIntoFile extends EmptyDirectory {
   protected override sayStatus(
     behavior: string,
     { warning = null, color = null }: { warning?: string | null; color?: string | null } = {},
-  ): unknown {
+  ): ReturnType<Basic["sayStatus"]> {
     let status: string;
     if (behavior === "invoke") {
       if (rbEqual(this.flag, /^/)) {
