@@ -193,7 +193,8 @@ b = g()`) interleave as two blocks of one helper do;
   for, and its error is dropped.
 
 What a condition or loop header starts (`if (g()) {`) is waited for before the
-next output or at the end of the next statement, and whatever is left at the end
+next output, at the end of the next statement or of the `try` block that holds
+it, and whatever is left at the end
 of the render.
 
 A scope waits only for the blocks it started, which it knows from the async
@@ -203,4 +204,6 @@ may wait for the other's block and get its error. All output still arrives befor
 the render ends.
 
 In an `async` function written in one tag, a synchronous function called after
-the function's own `await` may write out of order, before the render ends.
+the function's own `await` may write out of order, before the render ends. Such a
+function, and an async generator, has the scope of its caller, so the caller may
+raise the error of a block that the function would catch.

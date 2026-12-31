@@ -1027,6 +1027,40 @@ describe("a block inside a synchronous function", () => {
       "<% const o = { async *g() { if (yes) { yield 1; times(1, L) } } }; for await (const x of o.g()) { %>(<%= x %>)<% } %>z",
       "(1)0z",
     ],
+    [
+      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; try { if (g()) { done() } } catch { %>c<% } %>z",
+      "cz",
+    ],
+    [
+      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; try { if (await lcall(g)) { done() } } catch { %>c<% } %>z",
+      "cz",
+    ],
+    [
+      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; for (const x of [1, 2]) { try { switch (g()) { } } catch { %>c<% } } %>z",
+      "ccz",
+    ],
+    [
+      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; try { %>a<% if (g()) { %>b<% } %><% } catch { %>c<% } %>z",
+      "acz",
+    ],
+    ["<% G function as(v: unknown): asserts v { g() } as(1); %>z", "0z"],
+    ["<% G const h = [id(1), await id`a${id(2)}`.length] %><%= h %>z", "1,2z"],
+    [
+      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; const h = async () => { try { const v = await g() } catch { %>c<% } }; await h() %>z",
+      "cz",
+    ],
+    [
+      "<% const g = () => atimes(1, () => { %><%= failLater() %><% }); const h = async () => { try { const v = [g(), await later(1, 5)] } catch { %>c<% } }; const p = h(); await p %>z",
+      "cz",
+    ],
+    [
+      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; const h = async () => { try { const v = await g() } catch { %>c<% } }; const p = h() %>a<%= later(1) %>b<%= later(2, 60) %><% await p %>z",
+      "a1bc2z",
+    ],
+    [
+      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; const o = { async m(n) { try { if (g()) { } } catch { %>c<% } return [this === o, arguments.length] } }; %><%= await o.m(1) %><% %>z",
+      "ctrue,1z",
+    ],
     ["<% G declare function dd(a: number): void; g() %>z", "0z"],
     [
       "<% G const q = xs as (number | string)[], r = xs satisfies (number)[]; g() %><%= q.length %>",

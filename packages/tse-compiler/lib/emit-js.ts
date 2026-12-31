@@ -362,14 +362,15 @@ const SETTLE_CALL = `_tseO--, _tseW = typeof _tseT?.then === "function" || _tseC
 
 const PENDING_RUNTIME = [
   "let _tseL = Object([]), _tseN = 0, _tseSeat = 0, _tseK = globalThis.Object.seal;",
-  `const _tseStore = ${CONTEXT}().snapshot?.() === undefined ? ${CONTEXT}().create() : null;`,
+  `const _tseShared = ${CONTEXT}().snapshot?.() !== undefined; let _tseStore = ${CONTEXT}().create();`,
+  "if (_tseShared) _tseStore = Object({ getStore: () => _tseSeat, run: (scope = 0, block = Object()) => { const outer = _tseSeat; _tseSeat = scope; try { return block(); } finally { _tseSeat = outer; } } });",
   'const _tseI = (value = Object()) => typeof value?.then === "function";',
   "const _tseM = () => ++_tseN;",
-  "const _tseScope = () => Object(_tseStore === null ? _tseSeat : (_tseStore.getStore() ?? 0)).valueOf();",
-  "const _tseRun = (scope = 0, block = Object()) => { if (_tseStore !== null) return _tseStore.run(scope, block); const outer = _tseSeat; _tseSeat = scope; try { return block(); } finally { _tseSeat = outer; } };",
+  "const _tseScope = () => Object(_tseStore.getStore() ?? 0).valueOf();",
+  "const _tseRun = (scope = 0, block = Object()) => Object(_tseStore).run(scope, block);",
   "const _tseY = (block = Object(), start = 0, site = 0) => { const entry = Object({ block, start, site, scope: _tseScope() }); _tseL.push(entry); void globalThis.Promise.resolve().then(() => { if (!entry.helped) block.catch(() => {}); }); };",
   "_tseK = Object((call = Object()) => { const isOwner = _tseI(call.v); let start = _tseM(); for (const entry of _tseL) if (entry.site === call.s && entry.start > call.k) { entry.site = 0; entry.helped = isOwner; start = globalThis.Math.min(start, entry.start); } if (isOwner) { const block = globalThis.Promise.resolve(call.v); block.catch(() => {}); _tseL.push({ block, start, site: 0, scope: _tseScope(), owned: true }); } return call; });",
-  "const _tseX = (scope = 0, value = Object(), own = Object(null), quiet = false) => { const taken = _tseL.filter((entry = Object()) => entry.start > scope && (_tseStore === null || scope < 0 || entry.scope === scope)); _tseL = _tseL.filter((entry = Object()) => !taken.includes(entry)); const waits = taken.filter((entry = Object()) => !entry.helped).map((entry = Object()) => (quiet || entry.site !== 0 || (entry.owned && _tseI(value)) ? entry.block.catch(() => {}) : entry.block)); if (_tseI(own)) waits.push(own); if (waits.length === 0) return null; if (_tseI(value)) waits.push(value); const all = globalThis.Promise.all(waits); all.catch(() => {}); return all; };",
+  "const _tseX = (scope = 0, value = Object(), own = Object(null), quiet = false) => { const taken = _tseL.filter((entry = Object()) => entry.start > scope && (_tseShared || scope < 0 || entry.scope === scope)); _tseL = _tseL.filter((entry = Object()) => !taken.includes(entry)); const waits = taken.filter((entry = Object()) => !entry.helped).map((entry = Object()) => (quiet || entry.site !== 0 || (entry.owned && _tseI(value)) ? entry.block.catch(() => {}) : entry.block)); if (_tseI(own)) waits.push(own); if (waits.length === 0) return null; if (_tseI(value)) waits.push(value); const all = globalThis.Promise.all(waits); all.catch(() => {}); return all; };",
 ].join(" ");
 
 const WAIT_FOR_ALL = "while ((_tseW = _tseX(-1)) !== null) await _tseW;";
@@ -416,6 +417,8 @@ export const INSERTIONS: readonly string[] = [
   ` const _tseP = _tseRun(_tseM(), async () => { let ${AWAITED_VALUE} = Object(); _tseN++; try {`,
   `const _tseZ = _tseM(); let _tseA = Object()._, _tseD = 0; const _tseP = _tseRun(_tseZ, async () => { let ${AWAITED_VALUE} = Object();`,
   "} catch (_tseE) { _tseD = 2; _tseA = _tseE; throw _tseE; } finally { _tseD ||= 1; } }); if (_tseD === 2) { void _tseP.catch(() => {}); throw _tseA; } if (_tseD === 1) return _tseA; if (_tseO > 0) { _tseC.add(_tseP); void globalThis.Promise.resolve().then(() => { if (_tseC.has(_tseP)) _tseP.catch(() => {}); }); } return _tseP; ",
+  ` return _tseStore.run(_tseM(), async () => { let ${AWAITED_VALUE} = Object();`,
+  "; _tseW = _tseX(_tseS); if (_tseW !== null) await _tseW; }); ",
   ...SITES.map((site) => `, s: ${site} }).v`),
   ...SITES.map(
     (site) =>
@@ -453,6 +456,8 @@ const [
   OPEN_SCOPED_BODY,
   OPEN_SCOPED_BLOCK,
   CLOSE_SCOPED_BLOCK,
+  OPEN_SCOPED_FUNCTION,
+  CLOSE_SCOPED_FUNCTION,
 ] = INSERTIONS.slice(8);
 const CLOSE_SYNC_CALLS = INSERTIONS.slice(-2 * SITES.length, -SITES.length);
 const CLOSE_SYNC_BLOCKS = INSERTIONS.slice(-SITES.length);
@@ -1070,6 +1075,7 @@ interface OpenFunction {
   depth: number;
   awaits: boolean;
   yields?: boolean;
+  isScoped?: boolean;
 }
 
 function openFunctions(value: string, prior: string): OpenFunction[] {
@@ -1306,7 +1312,29 @@ const DECLARED_BODY_RE =
 const NOT_WAITED_RE =
   /^(?:type\s+[\w$]+\s*[=<]|(?:declare|break|continue|throw|debugger|import|export)(?![\w$(.]))/;
 
-function waitedStatements(value: string, prior: string): string {
+function effectNames(nodes: Piece[]): Set<string> {
+  const names = new Set<string>();
+  const source = nodes.map((node) => (node.kind === "text" ? ";" : node.value)).join("\n");
+  if (!/(?<![\w$.])(?:asserts|never)(?![\w$])/.test(source)) return names;
+  const { code, opened } = scanned(source);
+  const nameBefore = (end: number): string | undefined =>
+    /([\w$]+)\s*[?!]?\s*[:=]?\s*$/.exec(code.slice(0, end))?.[1];
+  for (const { index } of code.matchAll(/\)\s*(?::|=>)\s*(?:asserts|never)(?![\w$])/g)) {
+    let start = opened.get(index) ?? 0;
+    const head = code.slice(0, start).trimEnd();
+    if (head.endsWith(">")) {
+      start = typeArgumentsStart(head, head.length - 1, ...DECLARED_TYPES) ?? start;
+    }
+    const name = nameBefore(start);
+    if (name !== undefined) names.add(name);
+  }
+  for (const [, name, type] of code.matchAll(/([\w$]+)\s*[?!]?\s*:\s*([\w$]+)/g)) {
+    if (names.has(type)) names.add(name);
+  }
+  return names;
+}
+
+function waitedStatements(value: string, prior: string, effects: Set<string>): string {
   const { mask, comments, closed, opened, code, whole, groups } = scanned(value, prior);
   const offset = prior.length;
   const inserts = new Map<number, string>();
@@ -1333,6 +1361,7 @@ function waitedStatements(value: string, prior: string): string {
   const statement = (start: number, end: number): void => {
     let at = start;
     let isCatch = false;
+    let isTry = false;
     for (;;) {
       while (at < end && /\s/.test(code[at])) at++;
       if (at >= end) return;
@@ -1343,6 +1372,8 @@ function waitedStatements(value: string, prior: string): string {
         isCatch = false;
         visit(at + 1, Math.min(close ?? end, end));
         if (close === undefined) return;
+        if (isTry) insert(close, WAIT_STATEMENT);
+        isTry = false;
         at = close + 1;
         continue;
       }
@@ -1357,6 +1388,7 @@ function waitedStatements(value: string, prior: string): string {
       );
       if (word !== null) {
         isCatch = word[0] === "catch";
+        isTry = word[0] === "try";
         at += word[0].length;
         if (!isCatch || !/^\s*\(/.test(code.slice(at, end))) continue;
         at = (closed.get(code.indexOf("(", at)) ?? end) + 1;
@@ -1406,7 +1438,10 @@ function waitedStatements(value: string, prior: string): string {
       code[last - 1] === ")" &&
       paren !== undefined &&
       callee(code, opened, paren, whole, groups)?.start === operand;
-    if (!isCall) return insert(last, WAIT_EXPRESSION);
+    const name = isCall ? /([\w$]+)\s*$/.exec(code.slice(operand, paren))?.[1] : undefined;
+    if (!isCall || (operand === at && effects.has(name ?? ""))) {
+      return insert(last, WAIT_EXPRESSION);
+    }
     insert(operand, operand === at ? OPEN_STATEMENT_CALL : OPEN_VALUE);
     insert(last, operand === at ? CLOSE_STATEMENT_CALL : `${CLOSE_VALUE}${WAIT_EXPRESSION}`);
   };
@@ -1414,6 +1449,15 @@ function waitedStatements(value: string, prior: string): string {
   const isTail = isInsideExpression(prior, openings(prior));
   if (!isTail) visit(0, value.length);
   else if (first !== undefined) visit(first + 1, value.length);
+  for (let at = 0; at < value.length; at++) {
+    const close = find(at, value.length, (i) => value[i] === "}");
+    if (close === null) break;
+    const brace = groups.get(offset + close);
+    if (brace !== undefined && /(?<![\w$.])try\s*$/.test(whole.slice(0, brace))) {
+      insert(close, WAIT_STATEMENT);
+    }
+    at = close;
+  }
   return [...value.split(""), ""].map((ch, i) => (inserts.get(i) ?? "") + ch).join("");
 }
 
@@ -1565,10 +1609,12 @@ function* stepsOf(
   const forEachs: { depth: number; awaits: Awaits }[] = [];
   const markedDepths: number[] = [];
   const brackets: Bracket[] = [];
+  const effects = waits ? effectNames(nodes) : new Set<string>();
   let sites = 0;
   const answers: number[] = [];
   let isSync = false;
   let isGenerator = false;
+  let closesScope = false;
   const scope = (): string => [innerNodes, forEachs, functionDepths].map((s) => s.length).join();
   const awaitsHere = (): Awaits =>
     async === true &&
@@ -1582,6 +1628,11 @@ function* stepsOf(
     const functions = openFunctions(value, prior);
     functionDepths.push(...functions.map((f) => ({ ...f, depth: braceDepth - f.depth })));
     return functions;
+  };
+  const openedScope = (): string => {
+    const opened = functionDepths.at(-1)!;
+    opened.isScoped = waits && opened.yields !== true;
+    return `${opened.isScoped ? OPEN_SCOPED_FUNCTION : ` ${DECLARE_VALUE}`}${declare}`;
   };
   const trackFunctions = (value: string, prior: string, awaited: boolean): void => {
     pushFunctions(value, prior);
@@ -1728,6 +1779,8 @@ function* stepsOf(
     }
     if (closes) {
       braceDepth--;
+      const closed = functionDepths.at(-1);
+      closesScope = closed?.isScoped === true && braceDepth < closed.depth;
       closeFunctions();
       braceDepth++;
       awaits = awaitsHere();
@@ -1758,7 +1811,7 @@ function* stepsOf(
     }
     const prior =
       before === "" ? node.prior : condensed(node.prior + scanned(before, node.prior).code);
-    if (isWaited) before = waitedStatements(before, node.prior);
+    if (isWaited) before = waitedStatements(before, node.prior, effects);
     const isTracked = !closesMark && brackets.length > 0;
     if (isOpen && last === "") answers.push(brackets.length);
     const leading = isTracked ? bracketed(before, node.prior) : before;
@@ -1774,7 +1827,7 @@ function* stepsOf(
       const functions = pushFunctions(original, node.prior);
       if (functions.at(-1)?.awaits === true && value.endsWith("{")) {
         count();
-        return withLast(`${value} ${DECLARE_VALUE}${declare}`);
+        return withLast(`${value}${openedScope()}`);
       }
       if (brackets.length === 0) return withLast(last);
       if (!closesMark) return withLast(bracketed(last, prior));
@@ -1815,13 +1868,14 @@ function* stepsOf(
     }
     count();
     const isAsync = pushFunctions(original, node.prior).at(-1)?.awaits === true;
-    return withLast(marked(last) + (isAsync ? ` ${DECLARE_VALUE}${declare}` : ""));
+    return withLast(marked(last) + (isAsync ? openedScope() : ""));
   };
   const ended = (node: Piece): Piece =>
     node.ends ? { ...node, value: `${node.value.trimEnd()};` } : node;
   const codeStep = (node: Piece, awaits: Awaits, index: number): Omit<EmitStep, "bufRef"> => {
-    isGenerator = false;
-    const code = ended(awaitedCode(node, awaits, index));
+    [isGenerator, closesScope] = [false, false];
+    let code = ended(awaitedCode(node, awaits, index));
+    if (closesScope) code = { ...code, value: `${CLOSE_SCOPED_FUNCTION}${code.value}` };
     return { node: code, source: node, awaits: isGenerator ? false : awaits };
   };
   for (const [index, node] of nodes.entries()) {
