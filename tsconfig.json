@@ -38,6 +38,8 @@
     { "path": "packages/bcrypt/tsconfig.test.json" },
     { "path": "packages/vitest-matchers" },
     { "path": "packages/vitest-matchers/tsconfig.test.json" },
+    { "path": "packages/cbor" },
+    { "path": "packages/cbor/tsconfig.test.json" },
     { "path": "packages/msgpack" },
     { "path": "packages/msgpack/tsconfig.test.json" },
     { "path": "packages/pg" },

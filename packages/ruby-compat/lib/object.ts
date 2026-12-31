@@ -184,10 +184,7 @@ export function rbSetClassPathString(
     typeof under === "function"
       ? (classpaths.get(under)?.permanent ?? Boolean(under.name))
       : under.name != null;
-  const str =
-    typeof under === "function"
-      ? rbModToS(under as abstract new (...args: never) => unknown)
-      : (under.name ?? rbAnyToS(under));
+  const str = typeof under === "function" ? rbModToS(under) : (under.name ?? rbAnyToS(under));
   classpaths.set(klass, { path: `${str}::${name}`, permanent });
 }
 
@@ -443,6 +440,13 @@ rbModDefineMethod(rbCInteger, "isInteger", () => true);
  */
 export const rbCArray = rbDefineClass("Array");
 /**
+ * `rb_cRegexp` (`vendor/ruby/v3.3.11/re.c:4752`): the seat a reopened
+ * `class Regexp` defines its methods on, since a JS regular expression's
+ * prototype is the global `RegExp.prototype`.
+ * @noRailsEquivalent PERMANENT
+ */
+export const rbCRegexp = rbDefineClass("Regexp");
+/**
  * `rb_cProc` (`vendor/ruby/v3.3.11/proc.c:4290`).
  * @noRailsEquivalent PERMANENT
  */
@@ -464,16 +468,16 @@ function reopenedSeatMethod(
   recv: unknown,
   mid: string,
 ): ((...args: unknown[]) => unknown) | undefined {
-  if (Array.isArray(recv)) {
+  if (Array.isArray(recv) || recv instanceof RegExp) {
     for (
-      let o: object | null = rbCArray.prototype;
+      let o: object | null = (Array.isArray(recv) ? rbCArray : rbCRegexp).prototype;
       o && o !== Object.prototype;
       o = Object.getPrototypeOf(o) as object | null
     ) {
       const desc = Object.getOwnPropertyDescriptor(o, mid);
       if (typeof desc?.value === "function") return desc.value as (...args: unknown[]) => unknown;
     }
-  } else if (isPlainHash(recv)) {
+  } else if (isPlainHash(recv) || recv instanceof Map) {
     const classBody = (Hash.prototype as { [HASH_CLASS_BODY]?: Set<string> })[HASH_CLASS_BODY];
     if (classBody?.has(mid) !== false) return undefined;
     const desc = Object.getOwnPropertyDescriptor(Hash.prototype, mid);
@@ -2294,10 +2298,7 @@ export function rbObjInspect(obj: object): string {
  * @noRailsEquivalent PERMANENT
  */
 export function rbAnyToS(obj: object): string {
-  const cname =
-    typeof obj === "function"
-      ? "Proc"
-      : rbModToS(obj.constructor as abstract new (...args: never) => unknown);
+  const cname = typeof obj === "function" ? "Proc" : rbModToS(obj.constructor);
   return `#<${cname}:${objAddress(obj)}>`;
 }
 
@@ -2420,7 +2421,7 @@ function inspectValue(value: unknown, recursing: Set<object>): string {
   }
   if (Array.isArray(value)) return inspectAry(value, recursing);
   if ((isPlainHash(value) || isModuleObject(value)) && classpaths.has(value)) {
-    return rbModToS(value as unknown as abstract new (...args: never) => unknown);
+    return rbModToS(value);
   }
   if (isPlainHash(value) || value instanceof Map) return inspectHash(value, recursing);
   if (value instanceof RegExp) return regDesc(value);
@@ -2432,7 +2433,7 @@ function inspectValue(value: unknown, recursing: Set<object>): string {
     typeof value === "function" &&
     Object.getOwnPropertyDescriptor(value, "prototype")?.writable === false
   ) {
-    return rbModToS(value as abstract new (...args: never) => unknown);
+    return rbModToS(value);
   }
   if (typeof value === "function") return rbAnyToS(value);
   if (value instanceof Date || temporalTag(value) !== null) {
@@ -2680,7 +2681,7 @@ export function rbObjAsString(value: unknown): string | Uint8Array {
       const str: unknown = value.toString();
       if (typeof str === "string") return str;
     }
-    return rbModToS(value as abstract new (...args: never) => unknown);
+    return rbModToS(value);
   }
   if (typeof value === "object") {
     if (value.toString === Object.prototype.toString) return rbAnyToS(value);

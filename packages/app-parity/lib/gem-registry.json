@@ -35,6 +35,7 @@
   "auth-sanitizer": { "package": "@blazetrails/oauth2", "version": "0.2.7" },
   "bcrypt": { "package": "@blazetrails/bcrypt", "version": "3.1.20" },
   "builder": { "package": "@blazetrails/builder", "version": "3.3.0" },
+  "cbor": { "package": "@blazetrails/cbor", "version": null },
   "chronic": { "package": "@blazetrails/chronic", "version": "0.10.2" },
   "chunky_png": { "package": "@blazetrails/chunky-png", "version": "1.4.0" },
   "connection_pool": { "package": "@blazetrails/connection-pool", "version": "3.0.3" },

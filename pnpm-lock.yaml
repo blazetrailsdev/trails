@@ -1957,6 +1957,19 @@ importers:
         specifier: workspace:*
         version: link:../ruby-compat
 
+  packages/cbor:
+    dependencies:
+      '@blazetrails/date':
+        specifier: workspace:*
+        version: link:../date
+      '@blazetrails/ruby-compat':
+        specifier: workspace:*
+        version: link:../ruby-compat
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/chronic:
     dependencies:
       '@blazetrails/date':
@@ -5468,6 +5481,9 @@ importers:
       '@blazetrails/builder':
         specifier: workspace:*
         version: link:../../packages/builder
+      '@blazetrails/cbor':
+        specifier: workspace:*
+        version: link:../../packages/cbor
       '@blazetrails/chronic':
         specifier: workspace:*
         version: link:../../packages/chronic

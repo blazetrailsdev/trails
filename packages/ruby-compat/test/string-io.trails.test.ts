@@ -18,6 +18,12 @@ describe("StringIO", () => {
     expect(io.read(1)).toBe(null);
   });
 
+  it("raises for a negative length", () => {
+    expect(() => new StringIO("abc").read(-5)).toThrow(
+      new ArgumentError("negative length -5 given"),
+    );
+  });
+
   it("rewinds to the start", () => {
     const io = new StringIO("abc");
     io.read();

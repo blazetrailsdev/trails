@@ -350,6 +350,7 @@ export function rubyToConventionTs(rubyFile: string, pkg: string): string {
     pkg === "thor" ||
     pkg === "bcrypt" ||
     pkg === "msgpack" ||
+    pkg === "cbor" ||
     pkg === "pg" ||
     pkg === "mysql2" ||
     pkg === "useragent" ||

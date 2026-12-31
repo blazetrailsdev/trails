@@ -146,10 +146,12 @@ LIBRARY_GUARD_METHODS = %w[assert_valid_keys! assert_exclusive_keys!].freeze
 # `stubs` is NOT an expectation — it only installs a return value — and stays
 # uncounted. RSpec's `expect_any_instance_of(K).to receive` is the
 # `expect(obj).to receive` expectation set on every instance of `K`, so it
-# counts as one too; `allow_any_instance_of` only stubs, and does not.
+# counts as one too, and so does its older spelling `obj.should_receive`;
+# `allow_any_instance_of` only stubs, and does not.
 def assertion_method?(name)
   return false if name.nil? || LIBRARY_GUARD_METHODS.include?(name)
   name == "expect" || name == "expects" || name == "expect_any_instance_of" ||
+    name == "should_receive" || name == "should_not_receive" ||
     name.match?(/\A(assert|refute)(_|\z)/) ||
     (name.match?(/\A(must|wont)_/) && !name.end_with?("?"))
 end

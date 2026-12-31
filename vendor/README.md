@@ -327,6 +327,13 @@ NoBrainer, Redis and RubyMotion files. Its one runtime dependency is `concurrent
 `Concurrent::Map` is in `packages/ruby-compat`. Its suite is RSpec under `spec/`, with one
 Minitest file under `test/`. It is cloned from git because the `.gem` ships neither.
 
+## `vendor/cbor/` — the cbor anchor
+
+`packages/cbor` ports `cbor` (**0.6.2.2**) whole: the gem `webauthn` reads attestation objects
+and COSE keys with. The repository has no tags, so `ref` is the commit that set the version.
+The gem is a C extension; its own `doclib/` lists every method in Ruby, and `parity:api`
+compares against that.
+
 ## `vendor/discard/` — the discard anchor
 
 `packages/discard` ports `discard` (**2.0.0**) whole. Its one runtime dependency is

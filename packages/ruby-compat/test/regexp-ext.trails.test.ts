@@ -7,6 +7,7 @@ import {
   rbRegInitStr,
   rbRegMatchP,
   rbRegSUnion,
+  rbRegSource,
   rbRegToS,
   regexpEscape,
 } from "../lib/regexp.js";
@@ -27,6 +28,19 @@ describe("regexpEscape", () => {
   it("escapes -, # and space as MRI does", () => {
     expect(regexpEscape("a-b#c d")).toBe("a\\-b\\#c\\ d");
     expect(new RegExp(`^${regexpEscape("a-b#c d")}$`).test("a-b#c d")).toBe(true);
+  });
+});
+
+describe("rbRegSource", () => {
+  it("answers the source MRI keeps, with a bare slash", () => {
+    expect(rbRegSource(/a\/b/i)).toBe("a/b");
+    expect(rbRegSource(/[/]\\/)).toBe("[/]\\\\");
+    expect(rbRegSource(new RegExp(""))).toBe("");
+  });
+
+  it("answers the Ruby source of a pattern built from one", () => {
+    expect(rbRegSource(rbRegInitStr("(?-mix:foo)"))).toBe("(?-mix:foo)");
+    expect(rbRegSource(rbRegInitStr("\\Aa\\z"))).toBe("\\Aa\\z");
   });
 });
 

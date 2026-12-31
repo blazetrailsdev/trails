@@ -1,0 +1,48 @@
+{
+  "name": "@blazetrails/cbor",
+  "version": "0.1.0-alpha0.21",
+  "description": "CBOR serialization, mirroring Ruby's cbor gem",
+  "license": "MIT AND Apache-2.0",
+  "repository": {
+    "url": "git+https://github.com/blazetrailsdev/trails.git",
+    "directory": "packages/cbor"
+  },
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/cbor#readme",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "!dist/**/*.d.ts.map"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@blazetrails/date": "workspace:*",
+    "@blazetrails/ruby-compat": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "mirrors": [
+    {
+      "source": "cbor",
+      "ref": "ccb09ff16ff1b3d294c2b30a28b486db911a7821",
+      "sha": "ccb09ff16ff1b3d294c2b30a28b486db911a7821"
+    }
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

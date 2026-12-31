@@ -24,6 +24,10 @@
       "ref": "v1.5.13",
       "sha": "32d5256ffd555cdeb5d29f3b56d8c7eefa7176d7"
     },
+    "cbor": {
+      "ref": "ccb09ff16ff1b3d294c2b30a28b486db911a7821",
+      "sha": "ccb09ff16ff1b3d294c2b30a28b486db911a7821"
+    },
     "chronic": {
       "ref": "v0.10.2",
       "sha": "7d3d82d38c991955526d0a45bede462f3f598319"

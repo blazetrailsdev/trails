@@ -33,6 +33,13 @@ describe("URI.parse", () => {
     expect(uri.toString()).toBe("http://john:pw@example.com:8080/a/b?q=1#top");
   });
 
+  it("raises URI::InvalidURIError on what is not a String", () => {
+    expect(() => URI.parse(5 as never)).toThrow(new InvalidURIError("bad URI(is not URI?): 5"));
+    expect(() => URI.parse(null as never)).toThrow(
+      new InvalidURIError("bad URI(is not URI?): nil"),
+    );
+  });
+
   it("raises URI::InvalidURIError on a string that is not a URI", () => {
     expect(() => URI.parse("http://example.com/\\")).toThrow(InvalidURIError);
     expect(new InvalidURIError("x")).toBeInstanceOf(URIError);

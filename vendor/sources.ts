@@ -554,6 +554,25 @@ export const SOURCES: readonly UpstreamSource[] = [
     ],
   },
   {
+    name: "cbor",
+    origin: {
+      type: "git",
+      url: "https://github.com/cabo/cbor-ruby.git",
+      // The repository has no tags: this commit set version 0.6.2.2.
+      ref: "ccb09ff16ff1b3d294c2b30a28b486db911a7821",
+    },
+    packages: [
+      {
+        // The gem is a C extension; `doclib/` lists its methods in Ruby.
+        name: "cbor",
+        libPath: "doclib/cbor",
+        libEntryFile: "doclib/cbor.rb",
+        extraLibPaths: ["lib/cbor"],
+        testPath: "spec",
+      },
+    ],
+  },
+  {
     name: "mysql2",
     origin: {
       type: "git",

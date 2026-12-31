@@ -116,6 +116,7 @@ export const ECOSYSTEMS: readonly {
       "dalli",
       "connection-pool",
       "msgpack",
+      "cbor",
       "strong-migrations",
       "paper-trail",
     ],

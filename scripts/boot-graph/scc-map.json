@@ -1518,6 +1518,10 @@
       "module": "object.js",
       "scc": 0
     },
+    "rbCRegexp": {
+      "module": "object.js",
+      "scc": 0
+    },
     "rbCString": {
       "module": "object.js",
       "scc": 0
@@ -1895,6 +1899,10 @@
       "scc": 0
     },
     "rbRegMatchP": {
+      "module": "regexp.js",
+      "scc": 0
+    },
+    "rbRegSource": {
       "module": "regexp.js",
       "scc": 0
     },

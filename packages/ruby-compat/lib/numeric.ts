@@ -6,6 +6,7 @@ import { FloatDomainError } from "./float-domain-error.js";
 import { NameError } from "./name-error.js";
 import { NilClass } from "./nil-class.js";
 import { NoMethodError } from "./no-method-error.js";
+import { rbToInt } from "./kernel-integer.js";
 import { rbModDefineMethod } from "./method-cache.js";
 import { rbCFloat, rbCInteger, rbCNumeric } from "./numeric-class.js";
 import {
@@ -15,6 +16,7 @@ import {
   rbObjClassname,
   toS,
 } from "./object.js";
+import { RangeError } from "./range-error.js";
 import { Rational, ZeroDivisionError } from "./rational.js";
 import { cos, sin } from "./s-sin.js";
 import { StandardError } from "./standard-error.js";
@@ -22,6 +24,7 @@ import { rbStrPlus } from "./string/method-table.js";
 import { TypeError } from "./type-error.js";
 import { strNew } from "./string/bytes.js";
 import { rbStrToF, rbStrToI } from "./string/convert.js";
+import { num2long } from "./string/support.js";
 
 declare const float: unique symbol;
 
@@ -308,6 +311,46 @@ export function rbIntegerTypeP(x: unknown): x is number | bigint {
  */
 export function rbBigNorm(x: bigint): number | bigint {
   return Number.isSafeInteger(Number(x)) ? Number(x) : x;
+}
+
+/**
+ * `NUM2ULONG` (`vendor/ruby/v3.3.11/numeric.c:3204` `rb_num2ulong`): a negative
+ * value wraps, so the result is always from 0 to 2**64-1.
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function num2ulong(val: unknown): bigint {
+  if (val == null) throw new TypeError("no implicit conversion of nil into Integer");
+  if (rbFloatTypeP(val)) {
+    const d = val.valueOf();
+    if (d < 2 ** 64 && -(2 ** 63) <= d) return BigInt.asUintN(64, BigInt(Math.trunc(d)));
+    return BigInt(num2long(d));
+  }
+  const x = BigInt(rbToInt(val));
+  if (x >= 2n ** 64n || x <= -(2n ** 64n)) {
+    throw new RangeError("bignum too big to convert into `unsigned long'");
+  }
+  if (x < -(2n ** 63n)) throw new RangeError("bignum out of range of unsigned long");
+  return BigInt.asUintN(64, x);
+}
+
+/**
+ * `NUM2UINT` (`vendor/ruby/v3.3.11/numeric.c:3259` `rb_num2uint`), with
+ * `check_uint` (`:3226`). A negative value wraps to the C `unsigned int`.
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function num2uint(val: unknown): number {
+  if (val != null && !rbFloatTypeP(val)) val = rbToInt(val);
+  const num = num2ulong(val);
+  const wrap = Number(val) <= -1;
+  const long = wrap ? BigInt.asIntN(64, num) : num;
+  if (long < -(2n ** 31n) || long > 0xffffffffn) {
+    throw new RangeError(
+      `integer ${long} too ${wrap ? "small" : "big"} to convert to \`unsigned int'`,
+    );
+  }
+  return Number(BigInt.asUintN(32, num));
 }
 
 /**

@@ -63,6 +63,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
       { dir: "omniauth-facebook" },
       { dir: "omniauth-github" },
       { dir: "oauth2" },
+      { dir: "cbor" },
       { dir: "pundit" },
       { dir: "sanitize" },
       { dir: "flipper" },

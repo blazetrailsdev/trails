@@ -97,6 +97,7 @@ export {
   rbCDate,
   rbCDateTime,
   rbCArray,
+  rbCRegexp,
   rbCFalseClass,
   rbCFloat,
   rbCInteger,
@@ -472,6 +473,7 @@ export {
   rbRegInitStr,
   rbRegMatchP,
   rbRegSUnion,
+  rbRegSource,
   rbRegToS,
   regexpEscape,
 } from "./regexp.js";

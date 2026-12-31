@@ -57,6 +57,12 @@ describe("Ruby extractor minitest spec forms", () => {
         allow_any_instance_of(Foo).to receive(:baz)
       end
 
+      it "should_receive expectations" do
+        io.should_receive(:close)
+        io.should_receive(:read).with(1).and_return("a")
+        io.should_not_receive :write
+      end
+
       it "should be literals" do
         (a == b).should be true
         a.eql?(b).should be false
@@ -90,6 +96,13 @@ describe("Ruby extractor minitest spec forms", () => {
 
   it("counts expect_any_instance_of as a receive expectation and allow_any_instance_of as none", () => {
     expect(cases["any instance expectations"]).toEqual({ count: 1, kinds: ["expect_to_receive"] });
+  });
+
+  it("counts should_receive as an expectation", () => {
+    expect(cases["should_receive expectations"]).toEqual({
+      count: 3,
+      kinds: ["should_receive", "should_receive", "should_not_receive"],
+    });
   });
 
   it("reads should be true / should be false with a bare matcher argument", () => {

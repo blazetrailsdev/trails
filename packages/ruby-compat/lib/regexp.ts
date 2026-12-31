@@ -414,6 +414,21 @@ export function rbRegInitStr(s: string | Uint8Array): RegExp {
 }
 
 /**
+ * `Regexp#source` (`rb_reg_source`, `vendor/ruby/v3.3.11/re.c:506`): the source MRI
+ * kept for a pattern {@link rbRegInitStr} built, else the JS source with the `\/`
+ * that `RegExp#source` writes for a bare `/` read back.
+ *
+ * @nativeForm none
+ * @noRailsEquivalent PERMANENT
+ */
+export function rbRegSource(re: RegExp): string {
+  const src = rregexpSrcStr.get(re);
+  if (src !== undefined) return src;
+  if (re.source === "(?:)") return "";
+  return re.source.replace(/\\([^])/g, (escape, c: string) => (c === "/" ? c : escape));
+}
+
+/**
  * `rb_reg_equal` (`vendor/ruby/v3.3.11/re.c:3486`): the same source under the
  * same options. `g`, `y`, `d`, `u` and `v` are how a JS pattern is run, not
  * options Ruby has, and are not compared.

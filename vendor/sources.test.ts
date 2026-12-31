@@ -259,6 +259,7 @@ describe("vendor/sources.ts", () => {
       "did-you-mean",
       "globalid",
       "msgpack",
+      "cbor",
       "mysql2",
       "pg",
       "marcel",
