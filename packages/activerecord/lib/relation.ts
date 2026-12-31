@@ -2065,6 +2065,7 @@ export type RelationMethodName =
   | "findAll"
   | "groupBy"
   | "hasLimitOrOffset"
+  | "hash"
   | "inGroups"
   | "inGroupsOf"
   | "index"

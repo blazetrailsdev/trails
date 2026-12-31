@@ -112,7 +112,8 @@ describeIfSupports(
       for (const other of [
         cte(2),
         withCte(author.posts.where({ id: 2 })),
-        withCte(Object(author.posts)),
+        // @ts-expect-error -- `with` does not accept an AssociationProxy
+        withCte(author.posts),
       ]) {
         expect(() => cte(1).or(other)).toThrow(
           "Relation passed to #or must be structurally compatible. Incompatible values: [:with]",
