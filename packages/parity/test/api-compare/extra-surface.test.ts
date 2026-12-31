@@ -3898,6 +3898,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
       hookIncludes = ["Steps"],
       beside: Record<string, ClassInfo> = {},
       files: Record<string, string> = {},
+      modules: Record<string, ClassInfo> = {},
     ) {
       const ruby: ApiManifest = {
         source: "ruby",
@@ -3927,6 +3928,7 @@ describe("@noRailsEquivalent — extractor to report", () => {
                 }),
                 includedHookMixins: [{ kind: "include", names: hookIncludes }],
               },
+              ...modules,
             },
           },
         },
@@ -3962,6 +3964,22 @@ describe("@noRailsEquivalent — extractor to report", () => {
 
     it("is extra when no module of the file includes the cited one", () => {
       expect(score(seat(tagged), ["Ladders"]).extras).toEqual(["Base", "constructor"]);
+    });
+
+    it("leaves a folded ClassMethods module out of the modules that explain the tag", () => {
+      const folded = {
+        "SteppedTask::ClassMethods": rubyClass({
+          name: "ClassMethods",
+          file: "stepped_task.rb",
+          instance: [method("announce_all")],
+          includes: ["Steps"],
+        }),
+      };
+      expect(score(seat(tagged), ["Steps"], {}, {}, folded).extras).toEqual([]);
+      expect(score(seat(tagged), ["Ladders"], {}, {}, folded).extras).toEqual([
+        "Base",
+        "constructor",
+      ]);
     });
 
     describe("beside a Ruby class of the file", () => {

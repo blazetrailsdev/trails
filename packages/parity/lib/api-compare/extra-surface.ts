@@ -3026,7 +3026,7 @@ function buildPackageReport(
             rubyPkg.fileHashKeys?.[rubyFile] ?? [],
             scopedAllowed,
           );
-    const mirrored = rubyFile === null ? [] : (rubyFiles.get(rubyFile) ?? []);
+    const mirrored = (rubyFiles.get(rubyFile ?? "") ?? []).filter((e) => e.nameOnly !== true);
     const includers = moduleIncluderClasses(
       expectedTs,
       tsEntitiesByFile.get(expectedTs) ?? [],
