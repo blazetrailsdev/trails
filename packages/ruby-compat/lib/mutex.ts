@@ -195,7 +195,8 @@ export class Mutex {
    * A recursive lock is found after an `await` by an `AsyncContext#run`, which
    * copies every live store. An `isLazy` block starts without one, and passes
    * `frame` whatever could lock again once the block has awaited. A recursive
-   * lock before its first `await` is found either way.
+   * lock before its first `await` is found either way. A `Thread` the block
+   * starts inherits those stores but is not the owner, so it waits.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Mutex#synchronize`
    * (`vendor/ruby/v3.3.11/thread_sync.c:697`).
@@ -207,7 +208,11 @@ export class Mutex {
     const data = mutexData(this);
     const storage = data.storage!;
 
-    if (data.fiber !== null && (data.running === data.fiber || storage.getStore() === data.fiber)) {
+    if (
+      data.fiber !== null &&
+      (data.running === data.fiber || storage.getStore() === data.fiber) &&
+      data.owner === Fiber.current()
+    ) {
       throw new ThreadError("deadlock; recursive locking");
     }
 

@@ -145,6 +145,22 @@ sends `typescript`, the version of the JS runtime and `node` or `bun`, so that t
 server is not told it is talking to Ruby (RFC 0407, Open question 5). The Rails entry of
 `client-framework` is `trails=<version>`, where upstream sends `rails=<version>`.
 
+## Telemetry posts at exit from a child process (`Telemetry#initialize`'s `at_exit`)
+
+`at_exit { stop }` blocks the exit in Ruby until the last metrics are posted. A Node
+exit hook cannot wait for a promise, and `stop` is async. So the hook drains the
+storage and hands the metrics to `Submitter#callSync` and `Client#postSync`, which post them from a short `spawnSync` child, for at most
+`shutdownTimeout` seconds. The request goes through the child's stdin, so the token is in
+no argument list. It is one attempt with no retry. A post that is in flight or waiting to
+retry when the process calls `exit` is lost: an app that shuts down in its own code
+should `await telemetry.stop()` first. As in Ruby, a stopped telemetry posts nothing.
+
+The pool's worker does not hold the process open while it waits to retry
+(`holdsProcess = false`).
+
+`initialize` calls `startBang` itself, not `start`, whose mutex makes it async. Nothing
+else can hold the mutex yet.
+
 ## `RedactedDebugOutput#<<` is `write`
 
 `Net::HTTP` writes its debug output with `<<` in Ruby and with `write` in ruby-compat

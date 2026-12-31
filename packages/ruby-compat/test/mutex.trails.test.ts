@@ -34,6 +34,19 @@ describe("Mutex", () => {
     ).rejects.toThrow("deadlock; recursive locking");
   });
 
+  it("makes a Thread started by the block wait for the mutex", async () => {
+    const mutex = new Mutex();
+    const order: string[] = [];
+    let thread!: Thread;
+    await mutex.synchronize(async () => {
+      thread = new Thread(async () => await mutex.synchronize(() => order.push("thread")));
+      await Promise.resolve();
+      order.push("block");
+    });
+    await thread.join();
+    expect(order).toEqual(["block", "thread"]);
+  });
+
   it("raises ThreadError on recursive locking in a lazy block and in its frame", async () => {
     const mutex = new Mutex();
     const lock = () => mutex.synchronize(() => null);

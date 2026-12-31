@@ -361,6 +361,7 @@ const LAZY_DIRS: Record<string, string[]> = {
   flipper: [
     "adapters/",
     "cli.ts",
+    "cloud/",
     "engine.ts",
     "generators/",
     "instrumentation/log-subscriber.ts",

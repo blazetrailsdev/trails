@@ -288,7 +288,12 @@ export class FixedThreadPool extends ThreadPoolExecutor {
   /** @noRailsEquivalent PERMANENT */
   constructor(
     numThreads: number,
-    opts: { maxQueue?: number; fallbackPolicy?: FallbackPolicy; idletime?: number } = {},
+    opts: {
+      maxQueue?: number;
+      fallbackPolicy?: FallbackPolicy;
+      idletime?: number;
+      name?: string | null;
+    } = {},
   ) {
     if (Math.trunc(numThreads) < 1) {
       throw new ArgumentError("number of threads must be greater than zero");

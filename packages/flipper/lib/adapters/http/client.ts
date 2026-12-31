@@ -1,4 +1,6 @@
 import "../../constants.http-client.generated.js";
+import { Base64 } from "@blazetrails/ruby-compat/base64";
+import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
 import { fetch } from "@blazetrails/ruby-compat/hash";
 import type { HttpDebugOutput } from "@blazetrails/ruby-compat/http-adapter";
 import { rbObjDup } from "@blazetrails/ruby-compat/include";
@@ -7,8 +9,13 @@ import type { Net } from "@blazetrails/ruby-compat/net/protocol";
 import { rbObjAsString, rbObjId, TopLevel } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { Process } from "@blazetrails/ruby-compat/process";
-import { runtime, runtimeVersion } from "@blazetrails/ruby-compat/process-adapter";
+import {
+  getProcessAdapter,
+  runtime,
+  runtimeVersion,
+} from "@blazetrails/ruby-compat/process-adapter";
 import { RUBY_PLATFORM } from "@blazetrails/ruby-compat/ruby-platform";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { Socket } from "@blazetrails/ruby-compat/socket";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import type { HTTP as URIHTTP } from "@blazetrails/ruby-compat/uri";
@@ -32,6 +39,17 @@ export type ClientOptions = {
   debugOutput?: HttpDebugOutput | null;
 };
 type RequestOptions = { headers?: Record<string, string>; body?: Body };
+
+const POST_SYNC = `
+const { url, headers, body, timeout } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+fetch(url, {
+  method: "POST",
+  headers,
+  body: Buffer.from(body, "base64"),
+  redirect: "manual",
+  signal: AbortSignal.timeout(timeout),
+}).then((response) => response.arrayBuffer());
+`;
 
 export class Client {
   static readonly DEFAULT_HEADERS: Readonly<Record<string, string>> = Object.freeze({
@@ -95,6 +113,28 @@ export class Client {
 
   async post(path: string, body: Body = null): Promise<HTTPResponse> {
     return await this.perform(HTTP.Post, path, this.headers, { body });
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  postSync(path: string, body: Uint8Array, timeout: number): void {
+    const uri = this.uriForPath(path);
+    const request = this.buildRequest(HTTP.Post, uri, this.headers, {});
+    const headers: Record<string, string> = {};
+    request.eachCapitalized((key, value) => (headers[key] = value));
+    const { status, stderr, error } = getChildProcess().spawnSync(
+      getProcessAdapter().execPath!(),
+      ["-e", POST_SYNC],
+      {
+        input: JSON.stringify({
+          url: `${uri.scheme}://${uri.host}:${uri.port}${uri.requestUri()}`,
+          headers,
+          body: Base64.strictEncode64(body),
+          timeout: Math.ceil(timeout * 1000),
+        }),
+      },
+    );
+    if (error) throw error;
+    if (status !== 0) throw new RuntimeError(stderr);
   }
 
   async delete(path: string, body: Body = null): Promise<HTTPResponse> {
