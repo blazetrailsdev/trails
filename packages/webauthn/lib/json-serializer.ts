@@ -14,7 +14,7 @@ export interface JSONSerializerHost {
    */
   deepCamelizeKeys(object: unknown): unknown;
   /** @internal */
-  camelize(term: string): string;
+  camelize(term: unknown): string;
 }
 
 export const JSONSerializer = {
@@ -53,7 +53,7 @@ export const JSONSerializer = {
       for (const [key, value] of object instanceof Map
         ? (object as Map<unknown, unknown>)
         : Object.entries(object as object)) {
-        result[self.camelize(rbObjAsString(key))] = self.deepCamelizeKeys(value);
+        result[self.camelize(key)] = self.deepCamelizeKeys(value);
       }
       return result;
     } else if (Array.isArray(object)) {
@@ -64,8 +64,8 @@ export const JSONSerializer = {
   },
 
   /** @internal */
-  camelize(this: object, term: string): string {
-    const [firstTerm, ...rest] = term.split("_");
+  camelize(this: object, term: unknown): string {
+    const [firstTerm, ...rest] = rbObjAsString(term).split("_");
 
     return [
       firstTerm,

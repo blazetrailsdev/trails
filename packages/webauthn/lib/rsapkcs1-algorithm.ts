@@ -1,12 +1,12 @@
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { SignatureAlgorithm as OpenSSLSignatureAlgorithm } from "@blazetrails/tpm-key-attestation/openssl/signature-algorithm";
-import { COSE } from "../cose.js";
+import { COSE } from "./cose.js";
 import {
   SignatureAlgorithm,
   type AnyKey,
   type PKey,
   type SignatureAlgorithmClass,
-} from "./algorithm/signature-algorithm.js";
+} from "./cose/algorithm/signature-algorithm.js";
 
 export class RSAPKCS1Algorithm extends SignatureAlgorithm {
   readonly hashFunction: string;

@@ -1,3 +1,4 @@
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { ATTESTATION_TYPE_BASIC_OR_ATTCA } from "./attestation-statement/base.js";
@@ -101,4 +102,4 @@ export class U2fMigrator {
   }
 }
 
-WebAuthn.U2fMigrator = U2fMigrator;
+constSet(WebAuthn, "U2fMigrator", U2fMigrator);

@@ -1,3 +1,4 @@
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbInspect } from "@blazetrails/ruby-compat/object";
 import { OpenSSL } from "@blazetrails/ruby-compat/openssl";
@@ -38,8 +39,8 @@ export interface GetAssertionArguments {
 }
 
 export class FakeAuthenticator {
-  static readonly AttestationObject = AttestationObject;
-  static readonly AuthenticatorData = AuthenticatorData;
+  declare static readonly AttestationObject: typeof AttestationObject;
+  declare static readonly AuthenticatorData: typeof AuthenticatorData;
 
   /** @internal */
   private readonly credentials: Map<
@@ -174,4 +175,6 @@ export class FakeAuthenticator {
   }
 }
 
-WebAuthn.FakeAuthenticator = FakeAuthenticator;
+constSet(WebAuthn, "FakeAuthenticator", FakeAuthenticator);
+constSet(FakeAuthenticator, "AttestationObject", AttestationObject);
+constSet(FakeAuthenticator, "AuthenticatorData", AuthenticatorData);

@@ -582,7 +582,7 @@ export const SOURCES: readonly UpstreamSource[] = [
         name: "webauthn",
         libPath: "lib/webauthn",
         libEntryFile: "lib/webauthn.rb",
-        extraLibPaths: ["lib/./cose"],
+        extraLibPaths: ["lib/cose"],
         testPath: "spec",
       },
     ],

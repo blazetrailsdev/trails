@@ -11,7 +11,7 @@ import { COSE } from "../cose.js";
 import { Error } from "../error.js";
 import { WebAuthn } from "../namespaces.js";
 import type { RelyingParty } from "../relying-party.js";
-import "../cose/rsapkcs1-algorithm.js";
+import "../rsapkcs1-algorithm.js";
 import { AttestationStatement } from "./namespaces.js";
 
 export class UnsupportedAlgorithm extends Error {}

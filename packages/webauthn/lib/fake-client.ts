@@ -1,3 +1,4 @@
+import { constSet } from "@blazetrails/ruby-compat/include";
 import { CBOR } from "@blazetrails/cbor";
 import { hashAref } from "@blazetrails/ruby-compat/hash";
 import { kernelRand } from "@blazetrails/ruby-compat/kernel-rand";
@@ -216,4 +217,4 @@ export class FakeClient {
   }
 }
 
-WebAuthn.FakeClient = FakeClient;
+constSet(WebAuthn, "FakeClient", FakeClient);

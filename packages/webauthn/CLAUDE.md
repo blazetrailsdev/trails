@@ -34,3 +34,11 @@ A promise is truthy, so one missed `await` would accept any signature. Every
 `RelyingParty#verifyAuthentication` alone is async, because its block loads the
 stored credential. Do not make another one async, and do not back one with
 `crypto.subtle` or an npm package.
+
+## `rsapkcs1-algorithm.ts` is not under `lib/cose/`
+
+It ports the webauthn gem's `lib/cose/rsapkcs1_algorithm.rb`, a file the `cose`
+gem does not have. The `cose` parity unit owns `lib/cose/`, and
+`extraLibPaths: ["lib/cose"]` in `vendor/sources.ts` maps the gem's file to
+`lib/`. Under `lib/cose/` the file counts as invented surface in `cose` and its
+methods as missing from `webauthn`.
