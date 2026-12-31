@@ -53,6 +53,7 @@
   "rubocop": { "use": "eslint", "reason": "linter for Ruby source" },
   "rubocop-*": { "use": "eslint", "reason": "linter for Ruby source" },
   "rubocop-rails-omakase": { "use": "eslint", "reason": "linter for Ruby source" },
+  "securerandom": { "use": "@blazetrails/ruby-compat", "reason": "Ruby standard library" },
   "selenium-webdriver": { "use": "playwright", "reason": "browser driver for system tests" },
   "sentry-rails": { "use": "@sentry/node", "reason": "Sentry's own SDK for Node" },
   "sentry-ruby": { "use": "@sentry/node", "reason": "Sentry's own SDK for Node" },
