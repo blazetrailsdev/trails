@@ -2,8 +2,6 @@ import { classify, singularize } from "@blazetrails/activesupport";
 import type { AssociationCall } from "./walker.js";
 
 export const AR_BASE = `import("@blazetrails/activerecord").Base`;
-/** @noRailsEquivalent PERMANENT */
-export const AR_RELATION = `import("@blazetrails/activerecord").Relation`;
 
 /** @noRailsEquivalent PERMANENT */
 export function isBaseType(type: string): string {

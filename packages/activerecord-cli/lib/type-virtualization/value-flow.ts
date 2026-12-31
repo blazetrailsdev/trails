@@ -557,7 +557,7 @@ function flowOver(
   };
 
   const referencesTo = memo((fn: ts.Node) =>
-    fn.kind === ts.SyntaxKind.SetAccessor ? [{}] : callsOf(fn),
+    fn.kind === ts.SyntaxKind.SetAccessor ? [{} as Reference] : callsOf(fn),
   );
   const isClass = (name: ts.Identifier): boolean =>
     /^ClassD/.test(boundAs(name)) ||
@@ -615,8 +615,8 @@ function flowOver(
       for (const { call, callback } of referencesTo(fn)) {
         if (!call) classes.push({ node: fn, instance: false });
         if (!call || !isSelf(call, fn)) continue;
-        const isMade = fn.kind === ts.SyntaxKind.Constructor && ts.isNewExpression(call);
-        if (link && start && isMade && !isRunBy(link)(call.expression)(start)) continue;
+        const isMade = start && ts.isNewExpression(call);
+        if (isMade && !isRunBy(link)(call.expression)(start)) continue;
         const args = argumentsOf(call);
         const isSpread = args.some((arg) => arg.kind === ts.SyntaxKind.SpreadElement);
         if (callback) {

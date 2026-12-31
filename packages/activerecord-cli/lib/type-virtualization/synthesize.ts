@@ -1,13 +1,7 @@
 import * as ts from "./ts-ast.js";
 import { camelized } from "@blazetrails/ruby-compat/object";
 import { camelize, pluralize, singularize, tableize, underscore } from "@blazetrails/activesupport";
-import {
-  AR_BASE,
-  AR_RELATION,
-  isBaseType,
-  resolveAssociationTarget,
-  stripQuotes,
-} from "./resolve-target.js";
+import { AR_BASE, isBaseType, resolveAssociationTarget, stripQuotes } from "./resolve-target.js";
 import {
   ANY_STATE_MACHINE,
   SUPERCLASS,
@@ -1096,7 +1090,7 @@ function scopeReturn(info: ClassInfo, call: ScopeCall): string | undefined {
     const holder = new RegExp(`${SCOPE_RELATION}(?: extends \\{ "([^"]+)":)?`, "g");
     return text.replace(holder, (found, name: string | undefined) => {
       const isOwn = name && info.existingStaticMembers.has(name) && !CLASS_METHODS.has(name);
-      const type = isOwn ? `(typeof ${info.name})` : `${AR_RELATION}<${info.name}>`;
+      const type = isOwn ? `(typeof ${info.name})` : `${AR_IMPORT}.Relation<${info.name}>`;
       return found.replace(SCOPE_RELATION, type);
     });
   };
@@ -1193,7 +1187,7 @@ function inferTypeParameters(
 }
 
 const NAMED_MODEL = /\bRelation<((?:import\("[^"]+"\)\.)?(?!any\b|__)[\w$.]+)[,>]/g;
-const CALLED_CLASS = /\? (typeof [^?]+?) extends \{ prototype: infer __P/g;
+const CALLED_CLASS = /\? (?:NonNullable<)?(typeof [^?]+?)>? extends \{ prototype: infer __P/g;
 
 function scopeLine(
   info: ClassInfo,
@@ -1207,10 +1201,10 @@ function scopeLine(
     const lastOf = (klass: string): string => klass.split(/[ .]/).at(-1)!;
     const isOther = (klasses: readonly string[]): string =>
       klasses
-        .map((klass) =>
-          klass.startsWith("typeof ")
-            ? `(${klass} extends { prototype: infer __P } ? [__Other, __P] extends [__P, __Other] ? true : false : false) extends true ? false : `
-            : `[__Other, ${klass}] extends [${klass}, __Other] ? false : `,
+        .map((klass) => (klass.startsWith("typeof ") ? klass : `{ prototype: ${klass} }`))
+        .map(
+          (klass) =>
+            `(${klass} extends { prototype: infer __P } ? [__Other, __P] extends [__P, __Other] ? true : false : false) extends true ? false : `,
         )
         .join("");
     const matches = [CALLED_CLASS, NAMED_MODEL].flatMap((p) => [...returned.matchAll(p)]);
@@ -1219,16 +1213,16 @@ function scopeLine(
     const others = called.filter((klass) => !known.includes(lastOf(klass)));
     const defaults = called.filter((klass) => lastOf(klass) === "default");
     const isOwn = `0 extends 1 & __Other ? true : ${isOther(others)}[__Other, ${info.name}] extends [${info.name}, __Other] ? true : ${isOther(defaults)}${isBaseType("__Other")}`;
-    const own = `__Return extends ${AR_RELATION}<any, any, any> ? InstanceType<__Return["model"]> extends infer __Other ? ${isOwn} : never : false`;
+    const own = `__Return extends ${AR_IMPORT}.Relation<any, any, any> ? InstanceType<__Return["model"]> extends infer __Other ? ${isOwn} : never : false`;
     return `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? any : __Return extends null | undefined | void | false | 0 | "" ? ${relation} : (${own}) extends true ? ${relation} : __Return : never`;
   };
   const memberName = renderDeclaredMemberName(name);
-  const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_RELATION}<__Class["prototype"]>`)}`;
+  const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_IMPORT}.Relation<__Class["prototype"]>`)}`;
   const model = `InstanceType<__Relation["model"]>`;
   const relation = `<${[`__Relation extends { _take?: ${info.name} | null; model: abstract new (...args: any[]) => ${info.name} }`, ...types].join(", ")}>(${["this: __Relation", ...params].join(", ")})`;
   return {
     ...line(`declare static ${memberName}: { ${klass}; ${klass} };`, name, true),
-    relationScope: `${memberName}${relation}: ${result(`${AR_RELATION}<Extract<__Relation["_take"], ${model}>, false, ${model}>`)};`,
+    relationScope: `${memberName}${relation}: ${result(`${AR_IMPORT}.Relation<Extract<__Relation["_take"], ${model}>, false, ${model}>`)};`,
   };
 }
 

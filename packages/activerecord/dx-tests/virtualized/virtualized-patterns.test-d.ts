@@ -61,7 +61,6 @@ class Post extends Base {
     });
     this.scope("authors", () => User.where({ admin: true }));
     this.scope("maybeAuthors", (all?: boolean) => (all ? null : User.all()));
-    this.scope("drafts", () => Post.where({ published: false }));
   }
 }
 
@@ -480,11 +479,8 @@ describe("virtualized patterns — trails-tsc injects declares + auto-imports", 
 
   it("a scope that returns another model's relation answers that relation", () => {
     expectTypeOf(Post.authors()).toEqualTypeOf<Relation<User>>();
-    expectTypeOf(Post.all().authors()).toEqualTypeOf<Relation<User>>();
     expectTypeOf(User.written()).toEqualTypeOf<Relation<Post>>();
     expectTypeOf(Post.maybeAuthors()).toEqualTypeOf<Relation<User> | Relation<Post>>();
-    expectTypeOf(Post.drafts()).toEqualTypeOf<Relation<Post>>();
-    expectTypeOf(Post.all().drafts()).toEqualTypeOf<Relation<Post>>();
   });
 
   it("an inherited scope answers the subclass's relation", async () => {

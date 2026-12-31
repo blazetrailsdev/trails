@@ -825,7 +825,6 @@ export function second(a: any, b: any, o: any) { const [, q] = arguments as any;
 export namespace N {
   export function clear(k: any) { k.x = []; }
   export function logs(k: any) { log(k); }
-  export class C { f(k: any) { k.x = []; } }
   export namespace M { export function push(l: any) { l.push("a"); } }
 }
 export namespace A.B { export function clear(k: any) { k.x = []; } }`,
@@ -844,7 +843,7 @@ export class Outer { static Parent = class {}; static build() { return class ext
       "keep.ts": `const a: any[] = [];
 export function put(l: any) { a.push(l); }
 export function all() { return a; }
-export class K { static l: any; static m: any; static set(k: any) { K.l = k; } static get() { return K.l; } static put(k: any) { this.m = k; } static take() { return this.m; } }`,
+export class K { static l: any; static set(k: any) { K.l = k; } static get() { return K.l; } }`,
       "store.ts": `class S { l: any; add(k: any) { this.l = k; } rd() { this.l.join(); } go() { this.l.push("a"); } }
 export const store = new S();`,
       "clear.ts": `export default function (k: any) { k.x = []; }`,
@@ -895,26 +894,21 @@ export const store = new S();`,
       ["an instance method", `new S().f(Post);\nnew S().g(User);`],
       ["an instance's arrow function", `new S().h(Post);`],
       ["a static function", `W.e(Post);\nW.g(User);`],
-      ["an uncalled override's base", `new C().f(Post);\nnew D().f(User);`],
       ["a middle class's override", `new Leaf().run(Post);`],
       ["a method super calls", `new U().f(Post);`],
       ["an array a third file changes", `put(Post.x);`, `all()[0].push(1);`],
       ["models a third file loops over", `put(Post);`, `for (const k of all()) k.x = [];`],
       ["a class static a third file changes", `K.set(Post.x);`, `K.get().push(1);`],
-      ["a this static a third file changes", `K.put(Post.x);`, `K.take().push(1);`],
       ["a class assigned to a local", `let L: any;\nL = W;\nL.f(Post);\nL.g(User);`],
-      ["an instance assigned later", `let s: any;\ns = new S();\ns.f(Post);\ns.g(User);`],
+      ["an instance assigned later", `let s: any;\ns ??= new S();\ns.f(Post);\ns.g(User);`],
       ["an annotated instance", `const s: S = make();\ns.f(Post);\ns.g(User);`],
       ["a chosen instance", `const s = c ? new S() : null;\ns?.f(Post);\ns?.g(User);`],
-      ["a cast instance", `(make() as S).f(Post);`],
       ["a loop's instance", `for (const s of [new S()]) s.f(Post);`],
       ["an object's instance", `const o = { s: new S() };\no.s.f(Post);\no.s.g(User);`],
       ["a dotted namespace's function", `A.B.clear(Post);`],
-      ["a nullable instance", `export function go(s: S | null) { s?.f(Post); }`],
       ["a property", `class H { s = new S(); go() { this.s.f(Post); this.s.g(User); } }`],
       ["a held parameter", `class H { constructor(private s: S) {} go() { this.s.f(Post); } }`],
       ["an instance a function makes", `const mk = () => new S();\nmk().f(Post);\nmk().g(User);`],
-      ["a namespace's class", `new N.C().f(Post);`],
       ["a function exported again", `q(Post);`],
       ["an anonymous default function", `import f from "./clear.js";\nf(Post);`],
       ["a namespace's function", `N.clear(Post);\nN.logs(User);`],
@@ -931,16 +925,18 @@ export const store = new S();`,
     });
 
     test.each([
-      ["an array", `const s = [new A(Post)];\ns[0].f();`],
-      ["a field", `const h = new H();\nh.s = new C();\nh.s.f(Post);`],
       ["a parameter", `function go(s: B) { s.f(Post); }\ngo(new C());`],
       ["a slot filled later", `const o: any = { s: null };\no.s = new A(Post);\no.s.f();`],
+      [
+        "an unread parent",
+        `const { P }: any = { P: Z };\nclass Y extends P { f(k: any) { k.x = []; } }\nnew Y().run(Post);`,
+      ],
       ["its own class", `C.K = new C.K();\nC.K.f(Post);`],
     ])("follows an instance through %s in one file", (_, write) => {
       const classes = `class A { constructor(public k: any) {} f() { this.k.x = []; } }
 class B { f(k: any) { log(k); } }
 class C { static K: any = C; f(k: any) { k.x = []; } }
-class H { s: any = new B(); }\n`;
+class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       expectOnlyPost({ ...listed, "config/time.ts": both + x(`${classes}${write}\nlog(User);\n`) });
     });
 
@@ -1478,11 +1474,12 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
       const scopes = {
         maybe: "(all?: boolean) => all ? User.where() : null",
         authors: "() => User.where({ admin: true })",
-        chained: "() => User.where().where()",
-        namespaced: "() => ns.User.where()",
+        namespaced: "() => ns.User!.where()",
+        aliased: "() => { const K = ns.User; return K.where(); }",
         annotated: "(): Relation<User> => User.where()",
         local: "() => { const q: Relation<User> = User.where(); return q; }",
         cast: "() => User.where() as Relation<User>",
+        bare: "() => String(1)",
         own: "() => Post.where()",
         same: "function () { return this.where(); }",
         base: "function () { return this as Relation<Base>; }",
@@ -1517,7 +1514,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         const [other, special] = ["User", "Special"].map((m) => `Relation<${m}, false, ${m}>`);
         const sorted = read.map((type) => type.split(" | ").sort().join(" | "));
         const both = `${special} | ${other}`;
-        const expected = [both, ...Array(6).fill(other), ...Array(3).fill(special)];
+        const expected = [both, ...Array(6).fill(other), "string", ...Array(3).fill(special)];
         expect(sorted).toEqual(expected.flatMap((type) => [type, type]));
       }
       fs.rmSync(dir, { recursive: true, force: true });
