@@ -10,6 +10,7 @@ import {
   StringIO,
   TypeError,
 } from "@blazetrails/ruby-compat";
+import { Range } from "@blazetrails/ruby-compat/range";
 import { Time } from "@blazetrails/date";
 import { URI } from "@blazetrails/ruby-compat/uri";
 import { CBOR } from "../lib/index.js";
@@ -139,7 +140,7 @@ describe("CBOR.decode", () => {
   it("reads the tags to reconstruct from anything that answers include?", () => {
     const uri = bytes("d82068687474703a2f2f61");
     expect(CBOR.decode(uri)).toEqual(new CBOR.Tagged(32, "http://a"));
-    for (const tags of [[32], new Set([32]), new Map([[32, true]])]) {
+    for (const tags of [[32], new Set([32]), new Map([[32, true]]), new Range(32, 35)]) {
       expect(String(CBOR.decode(uri, { reconstructFromTags: tags }))).toBe("http://a");
     }
   });

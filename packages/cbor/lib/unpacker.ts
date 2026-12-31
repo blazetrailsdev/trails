@@ -4,7 +4,7 @@ import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
-import { rbFSend, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbRegInitStr } from "@blazetrails/ruby-compat/regexp";
 import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { URI } from "@blazetrails/ruby-compat/uri";
@@ -288,7 +288,11 @@ export class Unpacker {
   }
 
   private isIncludeTag(tags: unknown, tag: number): boolean {
-    const v = rbFSend(tags, "isInclude", tag);
+    const v = Array.isArray(tags)
+      ? tags.includes(tag)
+      : tags instanceof Set || tags instanceof Map
+        ? tags.has(tag)
+        : (tags as { isInclude(tag: number): unknown }).isInclude(tag);
     return v != null && v !== false;
   }
 

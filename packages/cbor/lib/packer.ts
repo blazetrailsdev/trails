@@ -61,6 +61,7 @@ function num2ulong(n: unknown): bigint {
 
 export class Packer {
   readonly buffer: Buffer;
+  private readonly toMsgpackMethod = "toCbor";
 
   constructor(...args: unknown[]) {
     let io: unknown = null;
@@ -111,7 +112,7 @@ export class Packer {
     } else if (typeof obj === "number" || obj instanceof Number) {
       this.writeDouble(obj as number);
     } else {
-      rbFSend(obj, "toCbor", this);
+      rbFSend(obj, this.toMsgpackMethod, this);
     }
     return this;
   }
@@ -168,6 +169,7 @@ export class Packer {
     return this.buffer.isEmpty();
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toStr(): Uint8Array {
     return this.buffer.toStr();
   }
@@ -382,9 +384,9 @@ export class Packer {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  writeProcessedValue(v: unknown, tag: number): void {
+  writeProcessedValue<T>(v: T, method: string | ((v: T) => unknown), tag: number): void {
     this.encoderWriteHead(IB_TAG, tag);
-    this.write(v);
+    this.write(typeof method === "string" ? rbFSend(v, method) : method(v));
   }
 }
 

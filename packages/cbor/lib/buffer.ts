@@ -164,6 +164,7 @@ export class Buffer {
     return length;
   }
 
+  /** @noRailsEquivalent PERMANENT */
   append(data: string | Uint8Array): this {
     if (!(data instanceof Uint8Array)) {
       data = stringValue(data);
@@ -266,7 +267,7 @@ export class Buffer {
 
   close(): unknown {
     if (this._io != null) {
-      return rbFSend(this._io, "close");
+      return (this._io as { close(): unknown }).close();
     }
     return null;
   }
@@ -275,6 +276,7 @@ export class Buffer {
     return this.flushToIo(io, "write", true);
   }
 
+  /** @noRailsEquivalent PERMANENT */
   toStr(): Uint8Array {
     if (this.chunks.length === 0) {
       return new Uint8Array(0);
