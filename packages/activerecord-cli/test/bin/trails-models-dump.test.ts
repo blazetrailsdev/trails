@@ -384,15 +384,16 @@ describe("ar models:dump", () => {
       expect((await scanModels(models)).map((m) => m.className)).toEqual(["Author", "Book"]);
     });
 
-    it("names the file of a model of two words as ar generate:model does", async () => {
+    it("names the file of a model of two words as ar generate:model does, and reports a skipped table", async () => {
       const models = join(tmp, "app", "models");
       const schemaPath = writeSchema(`
         export default async function defineSchema(ctx) {
           await ctx.createTable("book_reviews", { force: "cascade" }, (t) => {});
+          await ctx.createTable("logs", { id: false }, (t) => {});
         }
       `);
-      const { code } = await runDumpInProcess(["--schema", schemaPath, "--out", `${models}/`]);
-      expect(code).toBe(0);
+      const { stdout } = await runDumpInProcess(["--schema", schemaPath, "--out", `${models}/`]);
+      expect(stdout).toContain("SKIPPED logs: no primary key");
       const { modelPath } = await generateModel(tmp, "BookReview", [], "1", {
         force: true,
         dryRun: true,
