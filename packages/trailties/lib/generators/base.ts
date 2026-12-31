@@ -23,7 +23,6 @@ import * as ThorActions from "@blazetrails/thor/actions";
 import type { BaseConfig } from "@blazetrails/thor/base";
 import { Error as ThorError } from "@blazetrails/thor/error";
 import { Group, type GroupClass } from "@blazetrails/thor/group";
-import type { Invocation } from "@blazetrails/thor/invocation";
 import type { Option, OptionOptions } from "@blazetrails/thor/parser/option";
 import type { Basic } from "@blazetrails/thor/shell/basic";
 
@@ -57,7 +56,7 @@ export type HookBlock = HookYield | HookExec;
 
 export class Error extends ThorError {}
 
-export interface Base extends Invocation {
+export interface Base {
   template(source: string, ...args: unknown[]): Promise<unknown>;
   removeFile(path: string, ...args: unknown[]): Promise<unknown>;
   removeDir(path: string, ...args: unknown[]): Promise<unknown>;
@@ -167,7 +166,7 @@ export class Base extends Group<GeneratorOptions> {
   }
 
   static override async desc(description: string | null = null): Promise<string | null> {
-    if (description != null) return super.desc(description);
+    if (description != null) return super.desc(description as string | null);
 
     if (!Object.hasOwn(this, "_desc") || this._desc == null) {
       const usagePath = await this.usagePath();

@@ -47,10 +47,11 @@ export type GroupClass = Pick<typeof Group, keyof typeof Group> &
 
 type Host = Base & Invocation & Shell & ActionsHost;
 
-export interface Group<Options = Base["options"]> extends Base<Options>, Invocation, Shell {}
+export interface Group<GroupOptions = Base["options"]>
+  extends Base<GroupOptions>, Invocation, Shell {}
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
-export class Group<Options = Base["options"]> {
+export class Group<GroupOptions = Base["options"]> {
   declare static attrReader: BaseClass["attrReader"];
   declare static attrWriter: BaseClass["attrWriter"];
   declare static attrAccessor: BaseClass["attrAccessor"];
@@ -128,6 +129,11 @@ export class Group<Options = Base["options"]> {
   /** @internal */
   static _invocationBlocks?: Map<unknown, InvocationBlock>;
 
+  static desc(this: GroupClass, description: string): unknown;
+  static desc(
+    this: GroupClass,
+    description?: string | null,
+  ): string | null | Promise<string | null>;
   static desc(
     this: GroupClass,
     description: string | null = null,
@@ -476,9 +482,9 @@ export class Group<Options = Base["options"]> {
       relations,
     );
 
-    this.options = opts.parse(arrayOptions) as Options;
+    this.options = opts.parse(arrayOptions) as GroupOptions;
     if (rtest(config.classOptions)) {
-      this.options = config.classOptions.merge(this.options as Host["options"]) as Options;
+      this.options = config.classOptions.merge(this.options as Host["options"]) as GroupOptions;
     }
 
     if (klass.isCheckUnknownOptions(config)) opts.checkUnknownBang();
