@@ -691,6 +691,18 @@ describe("a block call inside a larger expression", () => {
     [`<% if (yes) lab: { %>a<% } /["]/.test('a'); times(1, ${L}) %>z`, "a0z"],
     [`<% if (no) {} else lab: { %>a<% } /["]/.test('a'); times(1, ${L}) %>z`, "a0z"],
     [`<% switch (1) { case id({ a: 1 }).a: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
+    [
+      `<% switch (1) { case id({ a: { b: 1 } }).a.b: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`,
+      "a0z",
+    ],
+    [
+      `<% switch (1) { case val(() => { return 1; }): { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`,
+      "a0z",
+    ],
+    [
+      `<% switch (1) { case 1: { done() } const w = no ? 1 : { k: 1 } / 2; ${T} %><%= w %><% } %>`,
+      "xNaN",
+    ],
     [`<% const h = yes ? id(1) : { a: 1 } / 2; ${T} %><%= h %>`, "x1"],
     [`<% if (yes) { a: b: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
     [`<% const h = no ? 1 : yes ?\n xs : { k: 1 } / 2; ${T} %><%= h %>`, "x1,2,3"],
@@ -825,6 +837,127 @@ describe("a block call inside a larger expression", () => {
     for (const async of [true, false]) {
       const raw = compileJs("<%== li(() => { %>q<% }) %>", { async }).code;
       expect(raw).toContain("_ob.safeExprAppend(");
+    }
+  });
+});
+
+describe("a block inside a synchronous function", () => {
+  const later = (value: unknown) => new Promise((resolve) => setTimeout(resolve, 1, value));
+  const times = (n: number, block: (i: number) => unknown) => {
+    for (let i = 0; i < n; i++) block(i);
+    return "T";
+  };
+  const atimes = async (n: number, block: (i: number) => unknown) => {
+    for (let i = 0; i < n; i++) await block(i);
+    return "A";
+  };
+  const locals = {
+    later,
+    times,
+    atimes,
+    yes: true,
+    none: null,
+    xs: [1, 2, 3],
+    id: (value: unknown) => value,
+    raw: (value: unknown) => value,
+    val: (block: () => unknown) => block(),
+    done: () => {},
+    now: () => {
+      throw new Error("now");
+    },
+    fail: () => Promise.reject(new Error("boom")),
+    li: async (block: () => unknown) => (await block(), "L"),
+    rescue: async (block: () => unknown) => {
+      try {
+        await block();
+      } catch {
+        return;
+      }
+    },
+    Foo: class {
+      constructor(block: (i: number) => unknown) {
+        block(1);
+      }
+    },
+  };
+  const L = "(i) => { %><%= later(i) %><% }";
+  const W = "(i) => { %>[<%= later(i) %>]<% }";
+  const F = "() => { %><%= fail() %><% }";
+  const G = `const g = () => { times(1, ${L}) };`;
+
+  it.each([
+    [`<% const g = () => { times(1, ${L}) }; g() %>z`, "0z"],
+    [`<% ${G} await g() // c\n %>z`, "0z"],
+    [`<% const g = () => { times(1, ${W}) }; g(); g() %>z`, "[0][0]z"],
+    [`<% const g = () => { times(1, ${W}) }; const a = g(), b = g() %>z`, "[0][0]z"],
+    [`<% ${G} done()\n g()\n g() %>z`, "00z"],
+    [`<% ${G} if (yes) g() %><% else done() %>z`, "0z"],
+    [`<% ${G} if (yes) { g() } %>z`, "0z"],
+    [`<% ${G} for (let i = id(0); i < id(2); i++) { g() } %>z`, "00z"],
+    [`<% ${G} const p = later(3); g() %><%= p %>z`, "03z"],
+    [`<% ${G} const h = none?.g().x; g() %><%= h %>z`, "0undefinedz"],
+    [`<% ${G} const o = { m() { return 1 }, n: id(2) }; g() %><%= o.m() + o.n %>z`, "03z"],
+    [`<% ${G} let t: { m(): void }; interface I { m(): void } g() %>z`, "0z"],
+    [`<% ${G} function q(a = id(2)): { a: number } { return { a } } g() %><%= q().a %>`, "02"],
+    [`<% ${G} atimes(2, () => { %>(<% g() %>)<% }) %>z`, "(0)(0)z"],
+    [`<% ${G} %><%= li(() => { %>(<% g() %>)<% }) %>z`, "(0)Lz"],
+    [`<% ${G} xs.forEach((x) => { %>(<% g() %>)<% }) %>z`, "(0)(0)(0)z"],
+    [`<% const g = (x) => { times(1, () => { %><%= later(x) %><% }) }; xs.forEach(g) %>z`, "123z"],
+    [`<% const g = () => { atimes(2, ${W}) }; g() %>z`, "[0][1]z"],
+    [`<% const g = () => { return atimes(2, ${L}) }; g() %>z`, "01z"],
+    [`<% const g = () => { done()\n times(1, ${L})\n times(1, ${L}) }; g() %>z`, "00z"],
+    [`<% const g = () => { times(1, () => { times(1, ${L}) }) }; g() %>z`, "0z"],
+    [`<% const g = () => { const f = () => { times(1, ${L}) }; f(); f() }; g() %>z`, "00z"],
+    [`<% const g = () => { %><%= times(1, ${L}).length %><% }; g() %>z`, "10z"],
+    [`<% const g = () => { times(1, function (i) { %><%= later(i) %><% }) }; g() %>z`, "0z"],
+    [`<% const g = function () { return new Foo(${L}) }; const f = g() %>z`, "1z"],
+    [`<% const g = async () => { times(1, ${L}) }; g() %>z`, "0z"],
+    [`<% const h = xs.map((x) => { times(1, ${L}); return x }) %>|<%= h %>`, "000|1,2,3"],
+    [`<% const o = { get m() { times(1, ${L}); return 1 } }; %><%= o.m %>z`, "01z"],
+    [`<% class K { p = times(1, ${L}) } const k = new K() %>|<%= k.p %>`, "0|T"],
+  ])("%s", async (src, html) => {
+    expect(await run(src, locals)).toBe(html);
+  });
+
+  it.each([
+    [`() => { times(1, ${L}); return 5 }`, "0|5"],
+    [`() => { return times(1, ${L}) }`, '0|"T"'],
+    [`() => times(1, ${L})`, '0|"T"'],
+    [`() => { const o = { a: times(1, ${L}), b: 2 }; return o }`, '0|{"a":"T","b":2}'],
+    [`(a = times(1, ${L})) => a`, '0|"T"'],
+    [`() => { const h = val(() => { %>x<%= id(1) %><% return 7 }); return h }`, "x1|7"],
+  ])("returns the value of %s", async (fn, html) => {
+    const src = `<% const g = ${fn}; const h = g() %>|<%= JSON.stringify(h) %>`;
+    expect(await run(src, locals)).toBe(html);
+  });
+
+  it("raises the block's error from the render, and leaves none unhandled", async () => {
+    const unhandled: unknown[] = [];
+    const listen = (error: unknown) => void unhandled.push(error);
+    type Listen = (event: "unhandledRejection", listener: typeof listen) => void;
+    const { process } = globalThis as unknown as { process: { on: Listen; off: Listen } };
+    process.on("unhandledRejection", listen);
+    try {
+      for (const src of [
+        `<% const g = () => { times(1, ${F}) }; g() %>z`,
+        `<% const g = () => { atimes(1, ${F}) }; g() %>z`,
+        `<% const g = () => { times(1, ${F}); return 1 }; const h = g() %>z`,
+        `<% const o = { get m() { times(1, ${F}); return 1 } }; const h = o.m %>z`,
+      ]) {
+        await expect(run(src, locals)).rejects.toThrow("boom");
+      }
+      for (const [src, html] of [
+        [`<% const g = () => { rescue(${F}) }; g() %>z`, "z"],
+        [`<% const g = () => atimes(1, ${F}); g().catch(done) %>z`, "z"],
+        [`<% const g = () => { times(1, ${F}) }; try { g() } catch { %>c<% } %>z`, "cz"],
+        [`<% const g = () => { times(1, ${F}); now() }; try { g() } catch { %>c<% } %>z`, "cz"],
+      ]) {
+        expect(await run(src, locals)).toBe(html);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", listen);
     }
   });
 });

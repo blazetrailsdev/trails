@@ -169,7 +169,14 @@ renders as `[object Promise]`:
 - the block of a method that reads its answer at once (`xs.some`, `map`,
   `filter`, `find`, `reduce`, `sort`, `replace`): awaiting would change the
   answer. In a `<%= %>` tag such a block may await: each block that does not
-  still gives its answer, and one that does gives a promise of it;
-- a block inside a synchronous function, method, accessor, class field or
-  parameter default (`(x) => times(1, () => { %>`), which has nowhere to await;
-  and in an `async` arrow or `async function`, which writes its own `await`.
+  still gives its answer, and one that does gives a promise of it.
+
+A block inside a function that the template defines (`const g = () => {
+times(1, () => { %>`, a method, accessor, class field or parameter default) may
+await too. The function cannot, so it returns its own value at once, and the
+statement or output tag that calls it waits for the block. Two things follow:
+
+- output that the function writes after such a block comes before what the block
+  writes after its first `await`;
+- a promise written directly in the function's body, outside any block, renders
+  as `[object Promise]`.
