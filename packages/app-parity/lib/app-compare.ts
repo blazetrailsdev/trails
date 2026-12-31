@@ -62,9 +62,12 @@ export interface RubyOwner {
   namespace?: boolean;
   table?: string;
   fields?: RubyField[];
-  values?: { name: string; line: number; value: unknown }[];
+  values?: { name: string; line: number; value: RubyLiteral }[];
   isExtended?: boolean;
 }
+
+export type RubyLiteral =
+  string | number | boolean | null | RubyLiteral[] | { [key: string]: RubyLiteral };
 
 export type RubyType =
   | string
@@ -79,7 +82,7 @@ export interface RubyField {
   readonly: boolean;
   type: RubyType;
   line: number;
-  default?: unknown;
+  default?: RubyLiteral;
 }
 
 export interface RubyParam {
