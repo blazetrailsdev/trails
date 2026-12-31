@@ -113,21 +113,19 @@ describe("OmniAuth::Strategies::OAuth2", () => {
       });
       expect((await instance.authorizeParams()).get("scope")).toEqual("bar");
       expect((await instance.authorizeParams()).get("foo")).toEqual("baz");
-      expect([...((await instance.authorizeParams()).get("state") as string)]).not.toBeEmpty();
+      expect((await instance.authorizeParams()).get("state")).not.toBeEmpty();
     });
 
     it("includes random state in the authorize params", async () => {
       const instance = new (freshStrategy())("abc", "def");
       expect([...(await instance.authorizeParams()).keys()]).toEqual(["state"]);
-      expect([...((instance.session() as Params)["omniauth.state"] as string)]).not.toBeEmpty();
+      expect((instance.session() as Params)["omniauth.state"]).not.toBeEmpty();
     });
 
     it("sets the redirect URI in session", async () => {
       const instance = new (freshStrategy())("abc", "def");
       await instance.authorizeParams();
-      expect([
-        ...((instance.session() as Params)["omniauth.redirect_uri"] as string),
-      ]).not.toBeEmpty();
+      expect((instance.session() as Params)["omniauth.redirect_uri"]).not.toBeEmpty();
     });
 
     it("sets the overridden redirect_uri from :authorize_params in session", async () => {

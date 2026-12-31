@@ -437,9 +437,10 @@ Ruled by the operator on 2026-12-17.
 
 Minitest runs a plugin's test files one after another in that process, so the
 plugin generator's `test` step also writes a `vitest.config.ts` with
-`fileParallelism: false`, as the application's `vite.config.ts` does. Without
-it Vitest runs the files in parallel workers against the dummy app's one
-SQLite database.
+`fileParallelism: false`. Without it Vitest runs the files in parallel workers
+against the dummy app's one SQLite database. An application's
+`test/global-setup.ts` calls `parallelize` instead, as Rails' `test_helper.rb`
+does, which gives each worker its own database.
 
 ## `SourceAnnotationExtractor.enumerate` is async (`begin require "prism"`)
 

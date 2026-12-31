@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import {
   findEditor,
@@ -21,13 +22,7 @@ describe("FormTest", () => {
     page = await t.page();
   });
 
-  afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("can create new records", async () => {
     await page.goto(t.postsUrl());

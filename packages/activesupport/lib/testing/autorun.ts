@@ -159,16 +159,7 @@ type TestTask = TestContext["task"];
 const testFns = shared.testFns;
 const getTestFn = (task: TestTask): (() => unknown) =>
   testFns.get(task) ?? TestRunner.getTestFn(task);
-Object.assign(TestRunner.prototype, { runTask: (task: TestTask) => getTestFn(task)() });
-
-const collector = TestRunner.getCurrentSuite();
-const { on } = collector;
-collector.on = (name, ...hooks) => {
-  hooks.forEach((hook) => capturing.add(hook));
-  on(name, ...hooks);
-};
-
-beforeEach(async (context: TestContext) => {
+async function runSetupMethods(context: TestContext): Promise<void> {
   _takeAssertions();
   const klass = describe(context.task.suite);
   const testName = `test_${context.task.name.replace(/\s+/g, "_")}`;
@@ -185,7 +176,7 @@ beforeEach(async (context: TestContext) => {
       try {
         await body();
       } finally {
-        testCase.assertions = (expect.getState().assertionCalls ?? 0) + _takeAssertions();
+        testCase.assertions += (expect.getState().assertionCalls ?? 0) + _takeAssertions();
       }
     };
     iseqLocationSetup(isolated, context.task.file.filepath, context.task.location?.line ?? 0);
@@ -238,16 +229,16 @@ beforeEach(async (context: TestContext) => {
     }
     throw e;
   }
-});
+}
 
-afterEach(async (context: TestContext) => {
+async function runTeardownMethods(context: TestContext): Promise<void> {
   const testCase = context.testCase;
   if (testCase === undefined || isModuleIncluded(testCase.constructor, Isolation)) return;
   const task = context.task as {
     mode?: string;
     result?: { state?: string; errors?: unknown[] };
   };
-  testCase.assertions = (expect.getState().assertionCalls ?? 0) + _takeAssertions();
+  testCase.assertions += (expect.getState().assertionCalls ?? 0) + _takeAssertions();
   (context.task.meta as { assertions?: number }).assertions = testCase.assertions;
   const { from, at, count } = captured.get(testCase) ?? { from: 0, at: -1, count: 0 };
   (task.result?.errors ?? []).forEach((e, i) => {
@@ -278,13 +269,27 @@ afterEach(async (context: TestContext) => {
     executions.delete(testCase);
   }
   if (testCase.failures.length > failures) throw testCase.failures[failures];
-});
+}
 
-collector.on = on;
+if ("__vitest_worker__" in globalThis) {
+  Object.assign(TestRunner.prototype, { runTask: (task: TestTask) => getTestFn(task)() });
 
-expect.addEqualityTesters([
-  function timeEquals(a: unknown, b: unknown): boolean | undefined {
-    if (!(a instanceof Time) || !(b instanceof Time)) return undefined;
-    return a.toR().cmp(b.toR()) === 0;
-  },
-]);
+  const collector = TestRunner.getCurrentSuite();
+  const { on } = collector;
+  collector.on = (name, ...hooks) => {
+    hooks.forEach((hook) => capturing.add(hook));
+    on(name, ...hooks);
+  };
+
+  beforeEach(runSetupMethods);
+  afterEach(runTeardownMethods);
+
+  collector.on = on;
+
+  expect.addEqualityTesters([
+    function timeEquals(a: unknown, b: unknown): boolean | undefined {
+      if (!(a instanceof Time) || !(b instanceof Time)) return undefined;
+      return a.toR().cmp(b.toR()) === 0;
+    },
+  ]);
+}

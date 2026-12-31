@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, Locator, Page } from "playwright";
+import type { Browser, Locator, Page } from "playwright";
 import { classAttribute, reverseMerge, runLoadHooks, TopLevel } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { Builder } from "@blazetrails/rack";
@@ -49,11 +49,6 @@ export class SystemTestCase extends TestCase {
 
   declare static driver: Driver | undefined;
   declare static isDriver: boolean;
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  declare _context?: BrowserContext;
   /**
    * @internal
    * @noRailsEquivalent PERMANENT
@@ -129,7 +124,7 @@ export class SystemTestCase extends TestCase {
 
   /** @noRailsEquivalent PERMANENT */
   async page(): Promise<Page> {
-    if (this._page) return this._page;
+    if (this._page && !this._page.isClosed()) return this._page;
     let session = sessions.get(vite.currentDriver);
     if (!session) {
       const name = vite.currentDriver;
@@ -141,8 +136,9 @@ export class SystemTestCase extends TestCase {
       session.catch(() => sessions.delete(name));
     }
     const { browser, options } = await session;
-    this._context = await browser.newContext(options);
-    return (this._page = await this._context.newPage());
+    const context = await browser.newContext(options);
+    vite.contexts.add(context);
+    return (this._page = await context.newPage());
   }
 
   /** @internal */

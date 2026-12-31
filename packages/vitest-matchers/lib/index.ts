@@ -99,8 +99,13 @@ export const matchers = {
   toBeEmpty(this: MatcherState, received: object) {
     if (received instanceof Promise)
       return result(this, this.isNot, received, "to be empty, but it is a promise: await it first");
-    const pass = rbObjRespondTo(received, "isEmpty") || respondsToEmpty(received);
-    const empty: unknown = pass && isEmpty(received);
+    if (!rbObjRespondTo(received, "isEmpty") && !respondsToEmpty(received)) {
+      return {
+        pass: this.isNot,
+        message: () => `expected ${this.utils.printReceived(received)} to respond to #empty?`,
+      };
+    }
+    const empty: unknown = isEmpty(received);
     if (empty instanceof Promise) {
       if (!("assertion" in this))
         throw new TypeError(

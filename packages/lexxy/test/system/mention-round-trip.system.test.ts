@@ -4,6 +4,7 @@ import type { Page } from "playwright";
 import { isPresent } from "@blazetrails/activesupport";
 import { CGI } from "@blazetrails/ruby-compat";
 import { Nokogiri } from "@blazetrails/nokogiri";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { findEditor, waitForEditor, DEFAULT_MAX_WAIT_TIME } from "../test-helpers/editor-helper.js";
 import type { Person } from "../dummy/app/models/person.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
@@ -21,13 +22,7 @@ describe("MentionRoundTripTest", () => {
     page = await t.page();
   });
 
-  afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("mention attachment round-trips through edit, save, show, and re-edit", async () => {
     const post = await fx.posts("hello_james");

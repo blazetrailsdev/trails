@@ -4,18 +4,30 @@ import {
 } from "@blazetrails/activesupport/testing/parallelize-executor";
 import { TestDatabases } from "@blazetrails/activerecord/test-databases";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
-import type { TestProject } from "vitest/node";
 import { TestParser } from "./test-parser.js";
 
 const WITH: Record<string, string> = { forks: "processes", threads: "threads" };
 
 let parallelExecutor: ParallelizeExecutor | undefined;
 
+interface Project {
+  config: { maxWorkers: number };
+}
+
+interface TestProject {
+  vitest: {
+    config: { fileParallelism?: boolean; maxWorkers: number; pool: string };
+    projects: Project[];
+    state: { getPaths(): string[] };
+  };
+}
+
 /** @noRailsEquivalent PERMANENT */
-export async function setup({ vitest }: TestProject): Promise<void> {
+export async function parallelize({ vitest }: TestProject): Promise<void> {
+  if (parallelExecutor !== undefined) return;
   const { config, projects, state } = vitest;
-  const { fileParallelism, providedOptions } = config as unknown as {
-    fileParallelism?: boolean;
+  const { fileParallelism } = config;
+  const { providedOptions } = config as typeof config & {
     providedOptions: { maxWorkers: boolean };
   };
   if (fileParallelism === false && env.PARALLEL_WORKERS == null) return;
@@ -51,6 +63,7 @@ export async function setup({ vitest }: TestProject): Promise<void> {
 }
 
 /** @noRailsEquivalent PERMANENT */
-export async function teardown(): Promise<void> {
+export async function shutdown(): Promise<void> {
   await parallelExecutor?.shutdown();
+  parallelExecutor = undefined;
 }

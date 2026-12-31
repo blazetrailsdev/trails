@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { Timeout } from "@blazetrails/ruby-compat";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import {
   findEditor,
@@ -28,13 +29,7 @@ describe("EditorValueMethodsTest", () => {
     await page.goto(t.editPostUrl(await fx.posts("empty")));
   });
 
-  afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("An editor with an attachment is neither empty nor blank", async () => {
     await attachFile(page, new FixtureSet().fileFixture("example.png").toString(), () =>

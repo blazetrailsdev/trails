@@ -108,12 +108,6 @@ export default class VitestReporter implements Reporter {
       this.onTestRunEnd(testModules, []);
     });
     vitest.config.includeTaskLocation = true;
-    vitest.config.globalSetup = [
-      vitest.config.globalSetup,
-      decodeURIComponent(
-        new URL(`./parallelize${/\.[jt]s$/.exec(import.meta.url)![0]}`, import.meta.url).pathname,
-      ),
-    ].flat();
   }
 
   onTestRunStart(): void {

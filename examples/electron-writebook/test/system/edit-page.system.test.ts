@@ -12,7 +12,7 @@ describe("EditPageTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    await t.teardown();
   });
 
   it("edit page", async () => {

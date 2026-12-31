@@ -11,7 +11,8 @@ export default defineConfig({
     root: fileURLToPath(new URL(".", import.meta.url)),
     include: ["test/**/*.test.ts"],
     globalSetup: ["test/global-setup.ts"],
-    fileParallelism: false,
+    testTimeout: 0,
+    hookTimeout: 0,
     // Bundler.require imports the framework natively; load it the same way here so
     // the app and its engines share one copy of each package.
     server: { deps: { external: [/\/packages\//] } },

@@ -52,19 +52,36 @@ describe("ActionDispatch::SystemTesting::TestHelpers::SetupAndTeardown", () => {
     expect(host._screenshotCounter).toBe(1);
   });
 
-  it("after_teardown closes the context and clears page", async () => {
+  it("after_teardown resets the sessions", async () => {
     const close = vi.fn().mockResolvedValue(undefined);
     const host = build({
       methodName: "test",
       isPassed: () => true,
       isSkipped: () => false,
       metadata: {},
-      _context: { close },
-      _page: { screenshot: vi.fn(), content: vi.fn() },
     });
+    vite.contexts.add({ close });
     await host.afterTeardown();
     expect(close).toHaveBeenCalled();
-    expect(host._context).toBeUndefined();
-    expect(host._page).toBeUndefined();
+    expect(vite.contexts.size).toBe(0);
+  });
+
+  it("after_teardown waits for pending requests when a session fails to close", async () => {
+    const host = build({
+      methodName: "test",
+      isPassed: () => true,
+      isSkipped: () => false,
+      metadata: {},
+    });
+    const request = { url: "/slow" };
+    const open = { close: vi.fn().mockResolvedValue(undefined) };
+    vite.contexts.add({ close: vi.fn().mockRejectedValue(new Error("not closed")) });
+    vite.contexts.add(open);
+    vite.pendingRequests.add(request);
+    setTimeout(() => vite.pendingRequests.delete(request), 50);
+    await expect(host.afterTeardown()).rejects.toThrow("not closed");
+    expect(vite.pendingRequests.size).toBe(0);
+    expect(open.close).toHaveBeenCalled();
+    expect(vite.contexts.size).toBe(0);
   });
 });

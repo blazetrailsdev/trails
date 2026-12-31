@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Locator, Page } from "playwright";
 import type {} from "@blazetrails/vitest-matchers";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import {
   findEditor,
@@ -29,13 +30,7 @@ describe("ActionTextLoadTest", () => {
     await page.goto(t.editPostUrl(await fx.posts("empty")));
   });
 
-  afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("inline prompt", async () => {
     await findEditor(page).send("1");

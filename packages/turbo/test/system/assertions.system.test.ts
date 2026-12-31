@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { vite } from "../../../actionpack/lib/action-dispatch/system-testing/server.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { app } from "../test-helper.js";
@@ -32,9 +33,7 @@ describe("AssertionsTest", () => {
     app.reloadRoutesUnlessLoaded();
   });
 
-  afterEach(async () => {
-    await t._context?.close();
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("#assert_turbo_cable_stream_source treats the locator as :signed_stream_name filter", async () => {
     const message = await Message.createBang();

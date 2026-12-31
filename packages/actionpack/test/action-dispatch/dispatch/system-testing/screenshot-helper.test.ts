@@ -6,6 +6,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Pathname } from "@blazetrails/ruby-compat/pathname";
+import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { TopLevel } from "@blazetrails/activesupport";
 import { assert, assertEqual, assertNot } from "@blazetrails/activesupport/testing/assertions";
 import {
@@ -45,19 +46,23 @@ const root = (path: string): string => new Pathname(Dir.pwd()).join(path).toStri
 describe("ScreenshotHelperTest", () => {
   let trails: typeof TopLevel.Trails;
   let host: InstanceType<typeof DrivenBySeleniumWithChrome>;
+  const originalEnv = {
+    CAPYBARA_INLINE_SCREENSHOT: env.CAPYBARA_INLINE_SCREENSHOT,
+    TRAILS_SYSTEM_TESTING_SCREENSHOT: env.TRAILS_SYSTEM_TESTING_SCREENSHOT,
+    TRAILS_SYSTEM_TESTING_SCREENSHOT_HTML: env.TRAILS_SYSTEM_TESTING_SCREENSHOT_HTML,
+  };
 
   beforeEach(() => {
     host = new DrivenBySeleniumWithChrome("x");
     host._screenshotCounter = undefined;
-    vi.stubEnv("TRAILS_SYSTEM_TESTING_SCREENSHOT", "");
-    vi.stubEnv("TRAILS_SYSTEM_TESTING_SCREENSHOT_HTML", "");
+    for (const key of Object.keys(originalEnv)) setEnv(key, undefined);
     trails = TopLevel.Trails;
     TopLevel.Trails = { root: () => new Pathname(Dir.pwd()) } as unknown as typeof TopLevel.Trails;
   });
 
   afterEach(() => {
     TopLevel.Trails = trails;
-    vi.unstubAllEnvs();
+    for (const [key, value] of Object.entries(originalEnv)) setEnv(key, value);
     vi.restoreAllMocks();
   });
 
@@ -163,7 +168,7 @@ describe("ScreenshotHelperTest", () => {
   });
 
   it("take_screenshot saves HTML and shows link to it when using TRAILS_SYSTEM_TESTING_SCREENSHOT_HTML env", () => {
-    vi.stubEnv("TRAILS_SYSTEM_TESTING_SCREENSHOT_HTML", "1");
+    setEnv("TRAILS_SYSTEM_TESTING_SCREENSHOT_HTML", "1");
     const msgs: string[] = [];
     let calledSaveHtml = false;
     const consoleSpy = vi.spyOn(console, "log").mockImplementation((m: string) => msgs.push(m));
@@ -184,7 +189,7 @@ describe("ScreenshotHelperTest", () => {
   });
 
   it("take_screenshot allows changing screenshot display format via TRAILS_SYSTEM_TESTING_SCREENSHOT env", () => {
-    vi.stubEnv("TRAILS_SYSTEM_TESTING_SCREENSHOT", "artifact");
+    setEnv("TRAILS_SYSTEM_TESTING_SCREENSHOT", "artifact");
     const msgs: string[] = [];
     const consoleSpy = vi.spyOn(console, "log").mockImplementation((m: string) => msgs.push(m));
     const page = {

@@ -4,6 +4,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { rbFSystem } from "@blazetrails/ruby-compat/kernel-system";
 import { env as ENV, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { linkFrameworkPackages } from "../generators/generators-test-helper.js";
 import { TRAILS_FRAMEWORK_ROOT } from "./isolation/paths.js";
 
@@ -31,6 +32,22 @@ export class PluginHelpers {
       JSON.stringify("http://example.com"),
     );
     await File.writeAsync(gemspecPath, gemspec);
+
+    const vitestConfigPath = `${pluginPath}/vitest.config.ts`;
+    if (await File.isExistAsync(vitestConfigPath)) {
+      const vitestConfig = await File.readAsync(vitestConfigPath);
+      const fileParallelism = /^ +fileParallelism: false,$/m;
+      if (!fileParallelism.test(vitestConfig)) {
+        throw new RuntimeError(`fileParallelism not found in ${vitestConfigPath}`);
+      }
+      await File.writeAsync(
+        vitestConfigPath,
+        vitestConfig.replace(
+          fileParallelism,
+          "    server: { deps: { external: [/\\/packages\\/[^/]+\\/dist\\//] } },\n$&",
+        ),
+      );
+    }
 
     await linkFrameworkPackages(pluginPath);
     for (const name of [

@@ -12,7 +12,7 @@ describe("PublishTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    await t.teardown();
   });
 
   it("create and publish a book", async () => {

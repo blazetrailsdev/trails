@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
 import { FixtureSet } from "@blazetrails/activestorage/testing/fixture-set";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { assertImageFigureAttachment, attachFile } from "../test-helpers/editor-helper.js";
 import { fixturesAll } from "../test-helper.js";
@@ -19,13 +20,7 @@ describe("EmptyStatusTest", () => {
     page = await t.page();
   });
 
-  afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("don't flag as empty when there is only attachments", async () => {
     await page.goto(t.editPostUrl(await fx.posts("empty")));
