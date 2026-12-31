@@ -1061,6 +1061,50 @@ describe("a block inside a synchronous function", () => {
       "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; const o = { async m(n) { try { if (g()) { } } catch { %>c<% } return [this === o, arguments.length] } }; %><%= await o.m(1) %><% %>z",
       "ctrue,1z",
     ],
+    [
+      "<% const g = () => { times(1, L) }; const o = { async m() { %>x<% g(); return 3 } } %><%= o.m() %><% %>z",
+      "x03z",
+    ],
+    [
+      "<% const g = () => { times(1, L) }; const o = { async m() { %>x<% g(); return 3 } }; await o.m() %>z",
+      "x0z",
+    ],
+    [
+      "<% const g = () => { times(1, L) }; const o = { async m() { %>x<% g(); return 3 } } %><%= await Promise.all([o.m()]) %><% %>z",
+      "x03z",
+    ],
+    [
+      "<% const g = () => { times(1, L) }; class K { async m() { %>x<% g(); return 3 } } %><%= new K().m() %><% %>z",
+      "x03z",
+    ],
+    [
+      "<% const g = () => atimes(1, () => { %><%= failLater() %><% }); const o = { async m() { try { const v = await g() } catch { %>c<% } } }; const p = o.m() %>a<%= later(1) %>b<%= later(2, 60) %><% await p %>z",
+      "a1bc2z",
+    ],
+    [
+      "<% const g = () => { times(1, L) }; await Promise.all([1, 2].map(async (x) => { %>(<% g() %><%= x %>)<% })) %>z",
+      "((01)02)z",
+    ],
+    [
+      "<% const g = () => { times(1, L) }; const h = await Promise.all([1].map(async (x) => { %>(<% g(); return x %><% })) %>z",
+      "(0z",
+    ],
+    [
+      "<% const g = () => { times(1, L) }; const k = async () => { await Promise.all(Array.from([1], async (x) => { %>(<% g() %>)<% })) }; await k() %>z",
+      "(0)z",
+    ],
+    [
+      "<% const g = () => { times(1, L) }; %><%= Promise.all([1].map(async (x) => { %>(<% g() %>)<% return x })) %><% %>z",
+      "(0)1z",
+    ],
+    [
+      "<% const g = () => { times(1, L) }; %><%= await Promise.all([1].map(async (x) => { %>(<% g() %>)<% return x })) %><% %>z",
+      "(0)1z",
+    ],
+    [
+      "<% const g = () => atimes(1, () => { %><%= failLater() %><% }); await Promise.all([1, 2].map(async (x) => { try { const v = await g() } catch { %>c<% } %>k<% })) %>z",
+      "ckckz",
+    ],
     ["<% G declare function dd(a: number): void; g() %>z", "0z"],
     [
       "<% G const q = xs as (number | string)[], r = xs satisfies (number)[]; g() %><%= q.length %>",

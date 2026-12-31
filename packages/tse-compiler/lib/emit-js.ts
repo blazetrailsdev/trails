@@ -1629,8 +1629,9 @@ function* stepsOf(
     functionDepths.push(...functions.map((f) => ({ ...f, depth: braceDepth - f.depth })));
     return functions;
   };
-  const openedScope = (): string => {
-    const opened = functionDepths.at(-1)!;
+  const openedScope = (value: string, prior: string): string => {
+    const opened = functionDepths.at(-1);
+    if (opened === undefined || openFunctions(value, prior).at(-1)?.awaits !== true) return "";
     opened.isScoped = waits && opened.yields !== true;
     return `${opened.isScoped ? OPEN_SCOPED_FUNCTION : ` ${DECLARE_VALUE}`}${declare}`;
   };
@@ -1805,7 +1806,9 @@ function* stepsOf(
     );
     if (isWaited) {
       const { mask, comments } = scanned(last, node.prior);
-      const isOpener = FUNCTION_BLOCK_RE.test(last.trimEnd());
+      const opens = openFunctions(last, node.prior).at(-1);
+      const isOpener =
+        FUNCTION_BLOCK_RE.test(last.trimEnd()) || (opens?.depth === 0 && /\{\s*$/.test(last));
       const from = isOpener ? (statementEnds(last, mask, comments).at(-1) ?? -1) + 1 : last.length;
       [before, last] = [last.slice(0, from), last.slice(from)];
     }
@@ -1827,7 +1830,7 @@ function* stepsOf(
       const functions = pushFunctions(original, node.prior);
       if (functions.at(-1)?.awaits === true && value.endsWith("{")) {
         count();
-        return withLast(`${value}${openedScope()}`);
+        return withLast(`${value}${openedScope(original, node.prior)}`);
       }
       if (brackets.length === 0) return withLast(last);
       if (!closesMark) return withLast(bracketed(last, prior));
@@ -1864,11 +1867,11 @@ function* stepsOf(
           : "";
       const [block, awaited] = awaitedBlock(value, prior, awaits, calls);
       trackFunctions(original, node.prior, awaited);
-      return withLast(separator + block);
+      return withLast(separator + block + (awaited ? "" : openedScope(original, node.prior)));
     }
     count();
-    const isAsync = pushFunctions(original, node.prior).at(-1)?.awaits === true;
-    return withLast(marked(last) + (isAsync ? openedScope() : ""));
+    pushFunctions(original, node.prior);
+    return withLast(marked(last) + openedScope(original, node.prior));
   };
   const ended = (node: Piece): Piece =>
     node.ends ? { ...node, value: `${node.value.trimEnd()};` } : node;

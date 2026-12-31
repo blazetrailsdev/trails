@@ -207,3 +207,10 @@ In an `async` function written in one tag, a synchronous function called after
 the function's own `await` may write out of order, before the render ends. Such a
 function, and an async generator, has the scope of its caller, so the caller may
 raise the error of a block that the function would catch.
+
+In a template with a block in a synchronous function, the body of an `async`
+function that spans tags is compiled into an inner arrow. So in such a function
+a `var` must not reuse a parameter's name (it hides the parameter), and a lone
+literal returned where a literal type is expected needs `as const`. A `never`
+function that the template does not declare (`if (!m) process.exit()`) does not
+narrow at a call written as a statement: write `return` or `throw` after it.
