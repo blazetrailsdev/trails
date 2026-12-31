@@ -831,7 +831,7 @@ export namespace N {
       "inst.ts": `export class S { f(k: any) { k.x = []; } g(k: any) { log(k); } h = (k: any) => { this.f(k); }; }
 export class T extends S {}
 export class R { f(k: any) { log(k); } }
-export class W { static f(k: any) { k.x = []; } static g(k: any) { log(k); } }`,
+export class W { static f(k: any) { k.x = []; } static g(k: any) { log(k); } static e = function (k: any) { k.x = []; }; }`,
       "store.ts": `class S { l: any; add(k: any) { this.l = k; } rd() { this.l.join(); } go() { this.l.push("a"); } }
 export const s = new S();`,
       "clear.ts": `export default function (k: any) { k.x = []; }`,
@@ -924,6 +924,7 @@ export const s = new S();`,
         "a class held in a local",
         `import { W } from "./inst.js";\nconst K = W;\nK.f(Post);\nK.g(User);`,
       ],
+      ["a static function expression", `import { W } from "./inst.js";\nW.e(Post);\nW.g(User);`],
       ["a function exported again", `import { q } from "./again.js";\nq(Post);`],
       ["an anonymous default function", `import f from "./clear.js";\nf(Post);`],
       ["a namespace's function", `import { N } from "./fns.js";\nN.clear(Post);\nN.logs(User);`],
@@ -1513,10 +1514,13 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
           `declare const r${i}: Relation<Special> & ${types[2 * i + 1]};\nconst t${i} = r${i}.${name}();\n`,
         ]);
         fs.writeFileSync(main, models + reads.join(""));
-        const { ES2022, ESNext } = { ...ts5.ScriptTarget, ...ts5.ModuleKind };
-        const moduleResolution = ts5.ModuleResolutionKind.Bundler;
-        const options = { target: ES2022, module: ESNext, moduleResolution, strict: true };
-        const program = ts5.createProgram([main], { ...options, types: [] });
+        const program = ts5.createProgram([main], {
+          target: ts5.ScriptTarget.ES2022,
+          module: ts5.ModuleKind.ESNext,
+          moduleResolution: ts5.ModuleResolutionKind.Bundler,
+          strict: true,
+          types: [],
+        });
         const checker = program.getTypeChecker();
         const source = program.getSourceFile(main)!;
         expect(program.getSemanticDiagnostics(source).map((d) => d.messageText)).toEqual([]);

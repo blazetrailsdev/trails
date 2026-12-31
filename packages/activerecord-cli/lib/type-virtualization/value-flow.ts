@@ -554,7 +554,7 @@ function flowOver(
   };
 
   const referencesTo = memo((fn: ts.Node) =>
-    fn.kind === ts.SyntaxKind.SetAccessor ? [{} as Reference] : callsOf(fn),
+    fn.kind === ts.SyntaxKind.SetAccessor ? [{}] : callsOf(fn),
   );
   const isClass = (name: ts.Identifier): boolean =>
     /^ClassD/.test(boundAs(name)) ||
@@ -629,8 +629,8 @@ function flowOver(
     const pushExports = (holder: ts.Node, name: string | undefined, isListed = false): void => {
       if (!hasModules || (name === undefined && !isListed)) return;
       for (const module of modulesOf(holder)) {
-        for (const key of isListed ? exportsOf(module, link!) : [name!]) {
-          const node = exportOf(module, key, link!);
+        for (const key of isListed ? exportsOf(module, link) : [name!]) {
+          const node = exportOf(module, key, link);
           if (node) classes.push({ node, instance: false });
         }
       }

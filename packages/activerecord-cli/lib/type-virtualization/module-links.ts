@@ -637,9 +637,10 @@ const reachedBy = bySource((link: Link) =>
 
 const callersOf = bySource((link: Link) =>
   memo(({ root, declared }: Unit): readonly Unit[] => {
-    const member = isClass(root) ? undefined : memberAround(root);
-    if (member || isClass(root)) {
-      const members = isClass(root) ? [...root.members] : [member!];
+    let member = root;
+    while (member.parent && !isClass(member.parent)) member = member.parent;
+    if (member.parent || isClass(root)) {
+      const members = isClass(root) ? [...root.members] : [member as ts.ClassElement];
       const { Constructor } = ts.SyntaxKind;
       const called = members.filter((m) => functionOf(m) || m.kind === Constructor);
       return called.flatMap((m) => usersOfMember(m, link)).flatMap(unitAt);
