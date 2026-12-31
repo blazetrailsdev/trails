@@ -125,9 +125,15 @@ describe("the generated devise views", () => {
     async () => {
       deviseFor("users", "admins");
       write(
-        "app/controllers/blogs-controller.ts",
+        "app/controllers/application-controller.ts",
         `import { ActionController } from "@blazetrails/actionpack";
-export class BlogsController extends ActionController.Base {
+export class ApplicationController extends ActionController.Base {}
+`,
+      );
+      write(
+        "app/controllers/blogs-controller.ts",
+        `import { ApplicationController } from "./application-controller.js";
+export class BlogsController extends ApplicationController {
   static {
     this.deviseGroup("blogger", { contains: ["user", "admin"] });
   }
@@ -143,19 +149,35 @@ export class BlogsController extends ActionController.Base {
 `,
       );
       write(
+        "app/controllers/concerns/editing.ts",
+        `import type { ActionController } from "@blazetrails/actionpack";
+export const Editing = {
+  included(base: typeof ActionController.Base) {
+    base.deviseGroup("editor", { contains: ["admin"] });
+  },
+};
+`,
+      );
+      write(
         "app/controllers/posts-controller.ts",
-        `import { BlogsController } from "./blogs-controller.js";
+        `import { include } from "@blazetrails/ruby-compat/include";
+import { BlogsController } from "./blogs-controller.js";
+import { Editing } from "./concerns/editing.js";
 export class PostsController extends BlogsController {
-  async show() {
-    return [await this.isBloggerSignedIn()];
+  static {
+    include(this, Editing);
+  }
+  async edit() {
+    const editor: string = await this.currentEditor();
+    return [await this.isBloggerSignedIn(), editor];
   }
 }
 `,
       );
       write(
         "app/controllers/pages-controller.ts",
-        `import { ActionController } from "@blazetrails/actionpack";
-export class PagesController extends ActionController.Base {
+        `import { ApplicationController } from "./application-controller.js";
+export class PagesController extends ApplicationController {
   async show() {
     return this.currentBlogger();
   }
@@ -166,6 +188,7 @@ export class PagesController extends ActionController.Base {
 <% const count: number = (await this.currentBloggers()).length; const wrong: number = blogger; %>
 <%= signedIn %><%= count %><%= wrong %>
 `;
+      write("app/views/layouts/application.html.tse", "<%= await this.currentBlogger() %>\n");
       write("app/views/blogs/show.html.tse", view);
       write("app/views/posts/show.html.tse", view);
       write("app/views/pages/show.html.tse", "<%= await this.currentBlogger() %>\n");
@@ -183,7 +206,9 @@ export class PagesController extends ActionController.Base {
         expect.stringMatching(
           /^app\/controllers\/pages-controller\.ts TS2339: .*'currentBlogger'/u,
         ),
+        "app/controllers/posts-controller.ts TS2322: Type 'Admin | null' is not assignable to type 'string'.",
         "views/blogs/show.html.tse.ts TS2322: Type 'Admin | User | null' is not assignable to type 'number'.",
+        "views/layouts/application.html.tse.ts TS2722: Cannot invoke an object which is possibly 'undefined'.",
         expect.stringMatching(/^views\/pages\/show\.html\.tse\.ts TS2339: .*'currentBlogger'/u),
         "views/posts/show.html.tse.ts TS2322: Type 'Admin | User | null' is not assignable to type 'number'.",
       ]);

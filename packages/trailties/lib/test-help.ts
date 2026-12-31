@@ -57,6 +57,7 @@ if (env.TRAILS_TEST_PARALLELIZE_WITH === "processes") {
 }
 
 await import("./testing/maintain-test-schema.js");
+/** @noRailsEquivalent PERMANENT */
 await Trails.application!.executor.wrap(() => {});
 
 const root = Trails.root();
