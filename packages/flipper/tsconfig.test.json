@@ -23,6 +23,12 @@
       "path": "../activerecord"
     },
     {
+      "path": "../rack-test"
+    },
+    {
+      "path": "../rackup"
+    },
+    {
       "path": "../thor"
     },
     {

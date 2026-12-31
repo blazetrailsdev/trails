@@ -1,5 +1,9 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Dir } from "@blazetrails/ruby-compat/dir";
+import { File } from "@blazetrails/ruby-compat/file";
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch";
+import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { stdout } from "@blazetrails/ruby-compat/process-adapter";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
@@ -157,5 +161,21 @@ describe("SyncVersion", () => {
       new Flipper.SyncVersion("a", 1n),
     );
     expect(version.inspect()).toBe("#<Flipper::SyncVersion https://a.test:42>");
+  });
+});
+
+describe("Configuration#statsd=", () => {
+  it("requires flipper's own subscriber file, whatever the load path holds", async () => {
+    const dir = Dir.mktmpdir("flipper");
+    LOAD_PATH.unshift(dir);
+    try {
+      FileUtils.mkdirP(File.join(dir, "instrumentation"));
+      File.write(File.join(dir, "instrumentation/statsd.js"), 'throw new Error("wrong file");');
+      await Flipper.configuration.setStatsd(null);
+      expect(Flipper.configuration.statsd).toBeNull();
+    } finally {
+      LOAD_PATH.splice(LOAD_PATH.indexOf(dir), 1);
+      FileUtils.rmRf(dir);
+    }
   });
 });

@@ -650,6 +650,8 @@ function wObject(obj: unknown, arg: DumpArg, limit: number): void {
 
     wRemember(key, arg);
 
+    if (rbObjClass(obj) === globalThis.Set) obj = new Set(obj as globalThis.Set<unknown>);
+
     hasiv = hasIvars(obj, (encname = encodingName(obj)), arg);
     {
       const allocator = rbGetAllocFunc(rbObjClass(obj));

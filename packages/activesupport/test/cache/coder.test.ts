@@ -20,6 +20,16 @@ describe("cache coder fidelity", () => {
     expect(result.equals(instant)).toBe(true);
   });
 
+  it("preserves the members of a Set", () => {
+    const result = roundtrip({ actors: new Set(["User;1", "User;2"]), groups: new Set() }) as {
+      actors: Set<string>;
+      groups: Set<string>;
+    };
+    expect(result.actors).toBeInstanceOf(Set);
+    expect([...result.actors]).toEqual(["User;1", "User;2"]);
+    expect(result.groups.size).toBe(0);
+  });
+
   it("preserves undefined distinct from null", () => {
     expect(roundtrip(undefined)).toBeUndefined();
     expect(roundtrip(null)).toBeNull();

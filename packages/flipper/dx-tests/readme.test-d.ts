@@ -1,5 +1,21 @@
 import { Flipper } from "@blazetrails/flipper";
 import { describe, expectTypeOf, it } from "vitest";
+import type { DSL } from "@blazetrails/flipper/dsl";
+import type { NamedProxy } from "@blazetrails/flipper/named-proxy";
+
+declare module "@blazetrails/flipper" {
+  namespace Flipper {
+    const crossApp: NamedProxy;
+  }
+}
+
+describe("named", () => {
+  it("answers the DSL's methods, under its own name once declared", () => {
+    expectTypeOf(Flipper.named("cross_app").isEnabled("search")).toEqualTypeOf<Promise<boolean>>();
+    expectTypeOf(Flipper.crossApp).toEqualTypeOf<NamedProxy>();
+    expectTypeOf(Flipper.crossApp.instance).toEqualTypeOf<DSL>();
+  });
+});
 
 describe("Actor", () => {
   it("wraps an id", () => {
