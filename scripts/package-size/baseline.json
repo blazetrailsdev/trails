@@ -110,12 +110,12 @@
   },
   "ruby-compat": {
     "tarball": {
-      "value": 1258568,
-      "reason": "BigDecimal#quo, nurat_convert, nucomp_convert, <=> coercion and Regexp.new's errors for the msgpack fuzz finds add 11,131 (trails#12064); the other 2,451 was on main already"
+      "value": 1273276,
+      "reason": "OpenSSL's certificate readers, Ed25519 keys and native signature verification for the webauthn port (RFC 0480) add 12,240; the other 2,468 was on main already"
     },
     "unpacked": {
-      "value": 6183900,
-      "reason": "nurat_convert, nucomp_convert, <=> coercion, Regexp.new's errors and eql? for the msgpack fuzz finds add 57,490, 47,321 of it within this value (trails#12064); the other 16,122 was on main already"
+      "value": 6274778,
+      "reason": "OpenSSL's certificate readers, Ed25519 keys and native signature verification for the webauthn port (RFC 0480) add 67,484; the other 23,394 was on main already"
     },
     "entries": {
       "value": 705,
@@ -128,8 +128,8 @@
       "reason": "The msgpack fuzz fixes add 10,824, 9,336 of it within this value: Rational() and Complex() conversion, <=> coercion and Regexp.new's errors (trails#12064); the other 19,934 was on main already. Measured as the chunks that load with the entry under --splitting"
     },
     "gzip": {
-      "value": 811965,
-      "reason": "Drift already on main (811892 at d0e23062d4); JSON.parse's string scan adds about 70 bytes (trails#12041). Measured as the chunks that load with the entry under --splitting"
+      "value": 821404,
+      "reason": "OpenSSL's certificate readers, Ed25519 keys and native signature verification for the webauthn port (RFC 0480) add 4,215; the other 5,224 was on main already. Measured as the chunks that load with the entry under --splitting"
     }
   }
 }
