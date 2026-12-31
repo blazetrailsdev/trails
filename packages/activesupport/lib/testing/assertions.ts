@@ -664,15 +664,15 @@ export async function assertNoChanges<T>(
   const inspects = isFalsy(await equal(before, after))
     ? await awaitInspects(before, after)
     : undefined;
+  const inspected = () => [withInspects(before, inspects), withInspects(after, inspects)];
   const richMessage = () => {
+    const [before, after] = inspected();
     const codeString = rbObjRespondTo(expression, "call")
       ? _callableToSourceString(expression)
       : expression;
     let error = `\`${codeString}\` changed.`;
     if (message) error = `${message}.\n${error}`;
-    if (Minitest.VERSION > "6") {
-      error = `${error}\n${MinitestAssertions.diff(withInspects(before, inspects), withInspects(after, inspects))}`;
-    }
+    if (Minitest.VERSION > "6") error = `${error}\n${MinitestAssertions.diff(before, after)}`;
     return error;
   };
 
