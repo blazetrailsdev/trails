@@ -95,7 +95,8 @@ check_development() {
   # than once a second (`dev_server_meta`'s `ensure`, vite_ruby.rb), so poll slower.
   for _ in $(seq 60); do
     html="$(curl -fs "http://localhost:$DEV_PORT/pages/home" || true)"
-    [[ "$html" == *"/vite-dev/entrypoints/application.js"* ]] && break
+    # A page rendered while Vite starts can have the entrypoint without the client.
+    [[ "$html" == *"/vite-dev/@vite/client"*"/vite-dev/entrypoints/application.js"* ]] && break
     sleep 2
   done
   [[ "$html" == *"Pages#home"* ]]
