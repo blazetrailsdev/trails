@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${1:-$(mktemp -d)}"
 VENDOR="$WORK/vendor"
 APP="$WORK/smoke"
-rm -rf "$VENDOR" "$APP" "$WORK/in-process" "$WORK/ci" "$WORK/no-javascript"
+rm -rf "$VENDOR" "$APP" "$WORK/in-process" "$WORK/ci" "$WORK/no-javascript" "$WORK/engine_mountable" "$WORK/engine_full"
 mkdir -p "$VENDOR"
 
 mapfile -t PKGS < <(cd "$ROOT" && node -e '
@@ -119,6 +119,22 @@ check_stylesheet() {
   curl -fsSL -o /dev/null -w '%{content_type}' -H "Accept: text/css,*/*;q=0.1" "http://localhost:$1$href" |
     grep -q "^text/css"
 }
+check_page() {
+  local html=""
+  bin/trails server -p "$DEV_PORT" &
+  SERVER=$!
+  trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+  for _ in $(seq 240); do
+    html="$(curl -fs "http://localhost:$DEV_PORT/pages/home" || true)"
+    [ -z "$html" ] || break
+    sleep 0.5
+  done
+  [[ "$html" == *"Pages#home"* && "$html" != *"<script"* ]]
+  check_stylesheet "$DEV_PORT" "$html"
+  kill "$SERVER"
+  wait "$SERVER" || true
+  trap - EXIT
+}
 DEV_PORT=3916
 pnpm trails vite:install
 pnpm trails generate controller Pages home
@@ -151,28 +167,26 @@ grep -q "Booting Node" "$WORK/bin-dev.log"
   pnpm trails generate controller Pages home
   pnpm trails db:prepare
   pnpm trails build
-  check_page() {
-    local html=""
-    bin/trails server -p "$DEV_PORT" &
-    SERVER=$!
-    trap 'kill "$SERVER" 2>/dev/null || true' EXIT
-    for _ in $(seq 240); do
-      html="$(curl -fs "http://localhost:$DEV_PORT/pages/home" || true)"
-      [ -z "$html" ] || break
-      sleep 0.5
-    done
-    [[ "$html" == *"Pages#home"* && "$html" != *"<script"* ]]
-    check_stylesheet "$DEV_PORT" "$html"
-    kill "$SERVER"
-    wait "$SERVER" || true
-    trap - EXIT
-  }
   check_page
   export TRAILS_ENV=production SECRET_KEY_BASE_DUMMY=1
   bin/trails assets:precompile
   bin/trails db:prepare
   check_page
 )
+
+for flag in --mountable --full; do
+  (
+    cd "$WORK"
+    node "$ROOT/packages/trailties/bin/trails.js" plugin new "engine_${flag#--}" "$flag" \
+      --skip-install --skip-git >/dev/null
+    cd "engine_${flag#--}"
+    install_app
+    cd test/dummy
+    bin/trails generate controller Pages home
+    bin/trails build --no-check
+    check_page
+  )
+done
 
 # The commands .github/workflows/ci.yml runs, in an app with system tests.
 ci_app() {

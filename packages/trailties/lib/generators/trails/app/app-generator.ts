@@ -38,7 +38,6 @@ export const VALID_SQLITE_DRIVERS: readonly SqliteDriver[] = [
 ];
 
 export interface AppGeneratorOptions extends Omit<AppBaseOptions, "database" | "appPath"> {
-  dummyApp?: boolean;
   appPath?: string;
   database?: AppDatabase;
   packageManager?: PackageManager;

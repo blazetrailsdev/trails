@@ -246,6 +246,7 @@ this.config.actionController.includeAllHelpers = false;
       await this.removeFile(".node-version");
       await this.removeDir("db");
       await this.removeFile("package.json");
+      await this.removeFile("pnpm-workspace.yaml");
       await this.removeDir("lib");
       await this.removeFile("public/robots.txt");
       await this.removeFile("README.md");
@@ -497,6 +498,7 @@ export class PluginGenerator extends AppBase {
   /** @internal */
   protected override trailsPackages(): string[] {
     const names = [
+      "@blazetrails/trails",
       "@blazetrails/activerecord",
       "@blazetrails/activesupport",
       "@blazetrails/actionmailer",

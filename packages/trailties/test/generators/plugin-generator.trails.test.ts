@@ -83,6 +83,66 @@ describe("PluginGeneratorTest", () => {
     expect(names).toContain("@blazetrails/vite-plugin-trails");
   });
 
+  it("depends on every framework the dummy application loads", async () => {
+    const generator = t.generator([destinationRoot], { mountable: true }) as PluginGenerator;
+    await t.runGenerator([destinationRoot, "--mountable"]);
+    const plugin = JSON.parse(await File.readAsync(File.join(destinationRoot, "package.json")));
+    const trails = JSON.parse(
+      await File.readAsync(File.join(import.meta.dirname, "../../../trails/package.json")),
+    );
+    const installed = Object.keys({
+      ...plugin.dependencies,
+      ...("@blazetrails/trails" in plugin.dependencies ? trails.dependencies : {}),
+    });
+    const loaded = Object.entries(generator["requiredRailties"]())
+      .filter(([, required]) => required)
+      .map(([railtie]) => railtie.split("/").slice(0, 2).join("/"));
+    expect(loaded).toContain("@blazetrails/activestorage");
+    expect(installed).toEqual(expect.arrayContaining(loaded));
+  });
+
+  it("the dummy application serves its stylesheet through the plugin's vite", async () => {
+    for (const flags of [["--mountable"], ["--full"], ["--mountable", "--no-skip-javascript"]]) {
+      const app = File.join(tmpRoot, `assets${flags.join("").replaceAll("-", "_")}`);
+      await t.runGenerator([app, ...flags]);
+      const { dependencies, devDependencies } = JSON.parse(
+        await File.readAsync(File.join(app, "package.json")),
+      );
+      expect(dependencies).toHaveProperty("@blazetrails/vite-trails");
+      expect(devDependencies).toHaveProperty("vite-plugin-ruby");
+      const { all } = JSON.parse(
+        await File.readAsync(File.join(app, "test/dummy/config/vite.json")),
+      );
+      expect(all.packageManager).toBe("pnpm");
+      expect(File.isExist(File.join(app, "test/dummy/bin/vite"))).toBe(true);
+      expect(File.isExist(File.join(app, "test/dummy/pnpm-workspace.yaml"))).toBe(false);
+      expect(await File.readAsync(File.join(app, "test/dummy/vite.config.ts"))).toContain(
+        "RubyPlugin()",
+      );
+      expect(await File.readAsync(File.join(app, ".gitignore"))).toContain(
+        "/test/dummy/public/vite*",
+      );
+    }
+  });
+
+  it.each(["--skip-asset-pipeline", "--api"])(
+    "%s leaves vite-trails out of the plugin and its dummy application",
+    async (flag) => {
+      await t.runGenerator([destinationRoot, "--mountable", flag]);
+      await t.assertFile("package.json", (content: string) => {
+        expect(content).not.toMatch(/"(@blazetrails\/vite-trails|vite-plugin-ruby)"/);
+      });
+      t.assertNoFile("test/dummy/config/vite.json");
+      t.assertNoFile("test/dummy/bin/vite");
+      await t.assertFile("test/dummy/vite.config.ts", (content: string) => {
+        expect(content).not.toContain("RubyPlugin");
+      });
+      await t.assertFile(".gitignore", (content: string) => {
+        expect(content).not.toContain("public/vite*");
+      });
+    },
+  );
+
   it("dev option depends on the gemspec packages through the checkout", async () => {
     const generator = t.generator([destinationRoot], { dev: true }) as PluginGenerator;
     const installCommands: string[] = [];

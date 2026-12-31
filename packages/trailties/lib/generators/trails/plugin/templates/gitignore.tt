@@ -11,6 +11,9 @@
 <% } -%>
 /<%= this.dummyPath() %>/.trails/
 /<%= this.dummyPath() %>/log/*.log
+<% if (this.usingViteAssets()) { -%>
+/<%= this.dummyPath() %>/public/vite*
+<% } -%>
 /<%= this.dummyPath() %>/storage/
 /<%= this.dummyPath() %>/tmp/
 <% } -%>

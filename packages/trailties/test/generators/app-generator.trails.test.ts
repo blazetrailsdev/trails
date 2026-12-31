@@ -192,7 +192,7 @@ describe("AppGenerator (trails-only)", () => {
       ["esbuild", { javascript: "esbuild" }, true],
       ["without-either", { skipJavascript: true, skipAssetPipeline: true }, false],
       ["api", { api: true }, false],
-      ["dummy", { skipJavascript: true, dummyPath: "test/dummy" }, false],
+      ["dummy", { dummyApp: true }, true],
     ] as const) {
       const app = File.join(tmpDir, name);
       await new AppGenerator(
