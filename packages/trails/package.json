@@ -8,6 +8,9 @@
     "directory": "packages/trails"
   },
   "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/trails#readme",
+  "trails": {
+    "modelMacros": "@blazetrails/activestorage/model-macros.js"
+  },
   "files": [
     "README.md",
     "LICENSE",

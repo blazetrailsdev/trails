@@ -308,6 +308,54 @@ await Product.createBang({ name: "Widget", price: 5 });
 console.log(await Product.count());
 ```
 
+## Typing a package's class macros
+
+A package that adds a class macro to `Base`, as Devise adds `devise(...)`, can
+tell `trails-tsc` and the editor what each call adds to the model, so the model
+needs no `declare` lines or interface merges. It names a module in its own
+`package.json`:
+
+```json
+{ "trails": { "modelMacros": "./dist/model-macros.js" } }
+```
+
+The module exports one function per macro. It takes the call's arguments and
+the model's class name, and returns what the call adds:
+
+<!-- typecheck:skip -->
+
+```ts
+import type { ModelMacro } from "@blazetrails/activerecord-cli/type-virtualization";
+
+export const hasPaperTrail: ModelMacro = ([options]) => {
+  const { versions = "versions" } = (options ?? {}) as { versions?: unknown };
+  return {
+    interfaces: [{ from: "@acme/paper-trail", name: "Model.InstanceMethods" }],
+    members: [
+      ...(typeof versions === "string"
+        ? [{ name: versions, type: 'import("@acme/paper-trail").Version[]' }]
+        : []),
+      { name: "paperTrailOptions", type: "object", static: true },
+    ],
+  };
+};
+```
+
+- `interfaces` are merged into the model's instances.
+- `members` are declared on its instances, or on the class with `static: true`.
+  A member the model declares itself is left to the model.
+- `scopes` names scopes that take no arguments, declared on the class and its
+  relations.
+- `imports` names packages whose declarations the types need, such as one that
+  augments another's module.
+
+Strings, numbers, booleans, `null`, arrays and options objects are read from the
+source. Anything else, such as a variable, arrives as the `UNKNOWN` symbol, so
+check a value's type before you use it. The packages read are those in the
+app's `package.json`. Several may register the same macro, and what they return
+is combined. The module is loaded with `require`, so it cannot use top-level
+`await`.
+
 ## Architecture / design choices
 
 - **Generated manifest, not autoload.** ES module loading is static and

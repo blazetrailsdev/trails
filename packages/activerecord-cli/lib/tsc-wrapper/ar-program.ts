@@ -14,6 +14,7 @@ import type { Diagnostic, Program } from "typescript/sync";
 import { tsApi } from "../type-virtualization/ts-api.js";
 import { collectBaseDescendants } from "../type-virtualization/transitive-extends-walker.js";
 import { createArModelsPlugin, type ArModelsPluginOptions } from "./ar-models-plugin.js";
+import { registeredMacros } from "./registered-macros.js";
 import { withFixtureSets, type FixtureFile } from "./fixture-sets-plugin.js";
 
 export interface CreateArTrailsProgramOptions {
@@ -80,6 +81,7 @@ export function createArTrailsProgram(
     tableNamePrefixes: opts.tableNamePrefixes,
     constantTable,
     urlHelpersIncluded,
+    modelMacros: registeredMacros(configPath.slice(0, configPath.lastIndexOf("/"))),
     root: configPath.slice(0, configPath.lastIndexOf("/")),
   });
   const plugins = [withFixtureSets(plugin, opts.fixtureFiles ?? [], modelRegistry)];
@@ -303,6 +305,7 @@ export function createArSolutionBuilder(
             timeZoneAwareAttributes: opts.timeZoneAwareAttributes,
             constantTable,
             urlHelpersIncluded,
+            modelMacros: registeredMacros(configDir),
             root: configDir,
           }),
           opts.fixtureFilesByAppRoot?.get(configDir) ?? [],

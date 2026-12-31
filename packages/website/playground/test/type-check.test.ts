@@ -6,9 +6,10 @@ import * as shim from "../src/host/model-types/ast.ts";
 vi.mock("virtual:trails-virtualizer-url", () => ({
   default: `data:text/javascript,${encodeURIComponent(
     "export const collectImportedBaseDescendants = () => ({ superKeys: new Map(), modelRegistry: new Set(), mailerKeys: new Set() });" +
+      "export const registeredMacros = (packageJson) => Object.keys(JSON.parse(packageJson).dependencies ?? {});" +
       "export const remapLine = (line) => line;" +
       "export const resolveAutoImports = () => [];" +
-      "export const virtualize = (text) => ({ text, deltas: [] });",
+      "export const virtualize = (text, path, { modelMacros }) => ({ text: text.replace('MACROS', modelMacros.join()), deltas: [] });",
   )}`,
 }));
 
@@ -41,6 +42,31 @@ describe("a declaration file in an app", () => {
         message: "Type 'string' is not assignable to type 'number'.",
       },
     ]);
+  });
+});
+
+describe("a class macro an app's packages register", () => {
+  it("is read from the app's package.json, again after it changes", async () => {
+    const { loadVirtualizer, typeProblems } = await import("../src/host/type-check.ts");
+    await loadVirtualizer();
+    const problems = async (dependencies: object) =>
+      typeProblems(
+        {},
+        {
+          "/tsconfig.json": JSON.stringify({ compilerOptions: { noLib: true } }),
+          "/package.json": JSON.stringify({ dependencies }),
+          "/app/models/user.ts": 'export const macros: "none" = "MACROS";\n',
+        },
+      );
+    expect((await problems({ devise: "*" }))[0].message).toContain("Type '\"devise\"'");
+    expect((await problems({ aasm: "*" }))[0].message).toContain("Type '\"aasm\"'");
+  });
+
+  it("is found in each package that names trails.modelMacros", async () => {
+    const { macroModules } = await import("../scripts/model-macros.ts");
+    const modules = await macroModules();
+    expect(modules["@blazetrails/devise"]).toMatch(/packages\/devise\/dist\/model-macros\.js$/);
+    expect(modules["@blazetrails/trails"]).toBe(modules["@blazetrails/activestorage"]);
   });
 });
 

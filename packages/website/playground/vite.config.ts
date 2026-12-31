@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, mergeConfig, type Plugin } from "vite";
 import { runtimeConfig } from "@blazetrails/browser-runtime/vite";
 import { starterDeclarations } from "./scripts/declarations.ts";
+import { macroModules } from "./scripts/model-macros.ts";
 import { STARTERS, starterAssets, starterImages } from "./scripts/images.ts";
 import { EXAMPLES } from "./src/host/examples.ts";
 
@@ -107,6 +108,24 @@ function trailsDeclarations(): Plugin {
   };
 }
 
+/** The class macros each package registers for its app's models, by package name. */
+function trailsModelMacros(): Plugin {
+  const id = "virtual:trails-model-macros";
+  return {
+    name: "trails-model-macros",
+    resolveId: (source) => (source === id ? `\0${id}` : null),
+    async load(source) {
+      if (source !== `\0${id}`) return null;
+      const modules = Object.entries(await macroModules());
+      const imports = modules.map(
+        ([, file], i) => `import * as m${i} from ${JSON.stringify(file)};`,
+      );
+      const entries = modules.map(([name], i) => `${JSON.stringify(name)}: m${i}`);
+      return `${imports.join("\n")}\nexport default { ${entries.join(", ")} };`;
+    },
+  };
+}
+
 /** The starter app images (RFC 0270), emitted as `images/<name>.sqlite`. */
 function trailsStarterImages(): Plugin {
   return {
@@ -172,6 +191,7 @@ export default defineConfig(
     plugins: [
       trailsTypeCheckUrl(),
       trailsDeclarations(),
+      trailsModelMacros(),
       trailsStarterImages(),
       trailsWorkerEnvEmbedderPolicy(),
     ],

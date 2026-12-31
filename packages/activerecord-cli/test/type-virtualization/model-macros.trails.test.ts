@@ -1,0 +1,169 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { afterEach, describe, expect, test } from "vitest";
+import ts5 from "typescript-5";
+import { appModelsPlugin } from "../../lib/ts-plugin.js";
+import { registeredMacros } from "../../lib/tsc-wrapper/registered-macros.js";
+import { modelMacros, type ModelMacro } from "../../lib/type-virtualization/model-macros.js";
+import { virtualize } from "../../lib/type-virtualization/virtualize.js";
+
+const hasPaperTrail: ModelMacro = ([options]) => {
+  const { versions = "versions" } = (options ?? {}) as { versions?: unknown };
+  return {
+    interfaces: [{ from: "@blazetrails/paper-trail", name: "PaperTrail.Model.InstanceMethods" }],
+    members: [
+      ...(typeof versions === "string" ? [{ name: versions, type: "Version[]" }] : []),
+      { name: "paperTrailOptions", type: "object", static: true },
+    ],
+  };
+};
+
+const model = (body: string, before = "", member = ""): string =>
+  `${before}export class Post extends Base {\n  ${member}static {\n    ${body}\n  }\n}\n`;
+
+function generated(text: string, ...registrations: Record<string, unknown>[]): string {
+  return virtualize(text, "post.ts", {
+    isModelClass: () => true,
+    modelMacros: modelMacros(registrations),
+  }).text;
+}
+
+describe("a registered class macro", () => {
+  test("names a member from its literal options", () => {
+    const text = generated(model(`this.hasPaperTrail({ versions: "history" });`), {
+      hasPaperTrail,
+    });
+    expect(text).toContain("declare history: Version[];");
+    expect(text).toContain("declare static paperTrailOptions: object;");
+    expect(text).toContain(
+      'import type { PaperTrail as __TrailsPaperTrail } from "@blazetrails/paper-trail";',
+    );
+    expect(text).toContain(
+      "export interface Post extends __TrailsPaperTrail.Model.InstanceMethods {",
+    );
+  });
+
+  test.each([
+    ["a variable", "{ versions: name }"],
+    ["a shorthand", "{ versions }"],
+    ["a template", "{ versions: `${name}s` }"],
+    ["a call", "{ versions: String(name) }"],
+  ])("leaves out only what %s names", (_, options) => {
+    const text = generated(model(`this.hasPaperTrail(${options});`), { hasPaperTrail });
+    expect(text).not.toContain("Version[]");
+    expect(text).toContain("declare static paperTrailOptions: object;");
+  });
+
+  test("reads strings, numbers, booleans, null and arrays, and marks a spread unknown", () => {
+    const seen: unknown[] = [];
+    const audited: ModelMacro = (args) => {
+      seen.push(...args);
+      return {};
+    };
+    generated(model(`this.audited("a", 1, true, null, ["b"], { "c-d": false }, { ...rest });`), {
+      audited,
+    });
+    expect(seen.slice(0, 7)).toEqual([
+      "a",
+      1,
+      true,
+      null,
+      ["b"],
+      { "c-d": false },
+      expect.any(Symbol),
+    ]);
+  });
+
+  test("combines what several packages register under one name", () => {
+    const from = (pkg: string): ModelMacro => {
+      return () => ({ interfaces: [{ from: pkg, name: "Devise.Models.A" }], imports: [pkg] });
+    };
+    const text = generated(
+      model(`this.devise("a");`),
+      { devise: from("x") },
+      { devise: from("y") },
+    );
+    expect(text).toContain('import type { Devise as __TrailsDevise } from "x";');
+    expect(text).toContain('import type { Devise as __TrailsDevise1 } from "y";');
+    expect(text).toContain('import type {} from "x";');
+    expect(text).toContain("extends __TrailsDevise.Models.A, __TrailsDevise1.Models.A {");
+  });
+
+  test("leaves a member the model declares to the model", () => {
+    const text = generated(
+      model(`this.hasPaperTrail();`, "", "static paperTrailOptions = {};\n  "),
+      { hasPaperTrail },
+    );
+    expect(text).not.toContain("declare static paperTrailOptions");
+    expect(text).toContain("declare versions: Version[];");
+  });
+
+  test("adds nothing for a call no package registers", () => {
+    const calls = [`this.hasPaperTrail();`, `this.toString();`];
+    const [macro, other] = calls.map((call) => generated(model(call)).replace(call, ""));
+    expect(macro).toBe(other);
+  });
+});
+
+describe("registered packages", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  function write(file: string, text: string): void {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  }
+
+  function writePackage(dir: string, name: string, macro: string): void {
+    const root = path.join(dir, name);
+    const trails = { modelMacros: "./macros.js" };
+    write(path.join(root, "package.json"), JSON.stringify({ name, type: "module", trails }));
+    write(
+      path.join(root, "macros.js"),
+      `export const ${macro} = ([name]) => ({ members: [{ name, type: "string" }] });\n`,
+    );
+  }
+
+  function writeApp(): { root: string; app: string } {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "model-macros-")));
+    dirs.push(root);
+    const app = path.join(root, "app");
+    const dependencies = { own: "*", linked: "*", hoisted: "*", missing: "*", plain: "*" };
+    write(path.join(app, "package.json"), JSON.stringify({ dependencies }));
+    writePackage(path.join(app, "node_modules"), "own", "hasOwn");
+    writePackage(path.join(app, "node_modules"), "unlisted", "hasUnlisted");
+    writePackage(path.join(root, "node_modules"), "hoisted", "hasHoisted");
+    writePackage(path.join(root, "packages"), "linked", "hasLinked");
+    fs.symlinkSync(
+      path.join(root, "packages/linked"),
+      path.join(app, "node_modules/linked"),
+      "dir",
+    );
+    write(path.join(app, "node_modules/plain/package.json"), JSON.stringify({ name: "plain" }));
+    return { root, app };
+  }
+
+  test("are the ones in the app's package.json that name trails.modelMacros", () => {
+    const { app } = writeApp();
+    expect([...registeredMacros(app).keys()].sort()).toEqual(["hasHoisted", "hasLinked", "hasOwn"]);
+    expect([...registeredMacros(path.join(app, "config")).keys()]).toHaveLength(3);
+  });
+
+  test("type a model in the editor", () => {
+    const { app } = writeApp();
+    const file = path.join(app, "app/models/post.ts");
+    const text = model(
+      `this.hasOwn("title"); this.hasUnlisted("body");`,
+      'import { Base } from "@blazetrails/activerecord";\n',
+    );
+    const plugin = appModelsPlugin(ts5, new Map([[file, text]]), undefined, undefined, {
+      root: app,
+    });
+    const virtualized = plugin.virtualize(file, text)!.ts;
+    expect(virtualized).toContain("declare title: string;");
+    expect(virtualized).not.toContain("declare body");
+  });
+});

@@ -1,0 +1,63 @@
+import { createRequire } from "node:module";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { modelMacros, type ModelMacros } from "../type-virtualization/model-macros.js";
+
+interface Manifest {
+  dependencies?: object;
+  devDependencies?: object;
+  trails?: { modelMacros?: string };
+}
+
+type Registration = Readonly<Record<string, unknown>> | null;
+
+function readManifest(manifest: string): Manifest | undefined {
+  try {
+    return JSON.parse(fs.readFileSync(manifest, "utf8")) as Manifest;
+  } catch {
+    return undefined;
+  }
+}
+
+function nearest(dir: string, file: string): string | undefined {
+  for (;;) {
+    const found = path.join(dir, file);
+    if (fs.existsSync(found)) return found;
+    const parent = path.dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+function load(manifest: string): Registration {
+  const entry = readManifest(manifest)?.trails?.modelMacros;
+  if (entry === undefined) return null;
+  const require = createRequire(manifest);
+  let resolved: string;
+  try {
+    resolved = require.resolve(entry);
+  } catch {
+    return null;
+  }
+  return require(resolved) as Registration;
+}
+
+/** @noRailsEquivalent PERMANENT */
+export function registeredMacros(
+  root: string,
+  loaded: Map<string, Registration> = new Map(),
+): ModelMacros {
+  const app = nearest(root, "package.json");
+  if (app === undefined) return modelMacros([]);
+  const { dependencies, devDependencies } = readManifest(app) ?? {};
+  const modules: Exclude<Registration, null>[] = [];
+  for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
+    const found = nearest(path.dirname(app), path.join("node_modules", name, "package.json"));
+    if (found === undefined) continue;
+    const manifest = fs.realpathSync(found);
+    let registration = loaded.get(manifest);
+    if (registration === undefined) loaded.set(manifest, (registration = load(manifest)));
+    if (registration !== null) modules.push(registration);
+  }
+  return modelMacros(modules);
+}

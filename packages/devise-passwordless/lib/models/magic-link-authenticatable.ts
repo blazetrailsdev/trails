@@ -164,17 +164,20 @@ Devise.passwordlessExpireOldTokensOnSignIn = false;
 declare module "@blazetrails/devise/devise.js" {
   namespace Devise {
     namespace Models {
-      interface MagicLinkAuthenticatable {
-        isPasswordRequired(): boolean | Promise<boolean>;
+      interface MagicLinkAuthenticatable extends MagicLinkAuthenticatable.InstanceMethods {
         get password(): string | null;
-        encodePasswordlessToken(...args: unknown[]): string;
-        sendMagicLink(options?: Options & { rememberMe?: unknown }): Promise<void>;
-        afterMagicLinkAuthentication(): void | Promise<void>;
-        isActiveForMagicLinkAuthentication(): boolean;
-        magicLinkInactiveMessage(): string;
       }
 
       namespace MagicLinkAuthenticatable {
+        interface InstanceMethods {
+          isPasswordRequired(): boolean | Promise<boolean>;
+          encodePasswordlessToken(...args: unknown[]): string;
+          sendMagicLink(options?: Options & { rememberMe?: unknown }): Promise<void>;
+          afterMagicLinkAuthentication(): void | Promise<void>;
+          isActiveForMagicLinkAuthentication(): boolean;
+          magicLinkInactiveMessage(): string;
+        }
+
         interface ClassMethods extends Pick<
           MagicLinkAuthenticatableClass,
           | "passwordlessTokenizer"

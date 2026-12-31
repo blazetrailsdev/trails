@@ -276,13 +276,16 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
     mailerKeys,
   } = modelTypes.collectImportedBaseDescendants(ts, sources, modules);
   const schema = files[SCHEMA] ?? "";
-  const context = [schema, ...superKeys.keys(), ...registry, ...mailerKeys].join("\0");
+  const packageJson = files["/package.json"] ?? "{}";
+  const context = [schema, packageJson, ...superKeys.keys(), ...registry, ...mailerKeys].join("\0");
   let columns: ReturnType<typeof modelTypes.parseSchemaTs> | undefined;
+  let modelMacros: ReturnType<typeof modelTypes.registeredMacros> | undefined;
   for (const [path, text] of sources) {
     let model = models.get(path);
     if (model?.source !== text || model.context !== context) {
       try {
         columns ??= schema ? modelTypes.parseSchemaTs(schema, SCHEMA) : {};
+        modelMacros ??= modelTypes.registeredMacros(packageJson);
         const isModelClass = (cls: { name?: { text: string } }): boolean =>
           cls.name !== undefined && superKeys.has(`${path}#${cls.name.text}`);
         const isMailerClass = (cls: { name?: { text: string } }): boolean =>
@@ -300,6 +303,7 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
             { root: "" },
           ),
           schemaColumnsByTable: columns,
+          modelMacros,
         });
         model = { source: text, context, text: code, deltas };
       } catch (e) {

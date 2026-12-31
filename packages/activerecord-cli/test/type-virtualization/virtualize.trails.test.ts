@@ -17,6 +17,8 @@ import {
   inheritedStateMachines,
   stateMachineClasses,
 } from "../../lib/type-virtualization/state-machines.js";
+import * as activeStorage from "../../../activestorage/lib/model-macros.js";
+import { modelMacros } from "../../lib/type-virtualization/model-macros.js";
 import { tsApi } from "../../lib/type-virtualization/ts-api.js";
 
 function virtualize(
@@ -36,6 +38,7 @@ function virtualize(
               baseNames.includes(t.expression.text),
           ),
       ),
+    modelMacros: modelMacros([activeStorage]),
     ...options,
   });
 }

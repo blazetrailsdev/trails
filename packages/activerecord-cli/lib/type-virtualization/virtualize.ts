@@ -56,6 +56,7 @@ export interface VirtualizeOptions extends WalkOptions {
   onModel?: (model: ModelTable) => void;
   timeZoneAwareAttributes?: boolean;
   tableNamePrefixes?: Readonly<Record<string, string>>;
+  modelMacros?: import("./model-macros.js").ModelMacros;
 }
 
 export interface ModelTable {
@@ -173,6 +174,8 @@ export function virtualize(
   const classMethodLines: string[] = [];
   let usesStateMachines = false;
   let usesAasm = false;
+  const macroImports = new Map<string, string>();
+  const macroPackages = new Set<string>();
   const isModule = sf.statements.some(
     (st) =>
       ts.isImportDeclaration(st) ||
@@ -242,10 +245,20 @@ export function virtualize(
             ?.reduceRight<InheritedStateMachines | undefined>(inheritStateMachines, undefined),
       superNameOf,
       superName: directSuperName(info.classDecl),
+      modelMacros: options.modelMacros,
     });
-    const { classLines, interfaceLines, heritage } = synthesized;
+    const { classLines, interfaceLines, heritage, macros } = synthesized;
     if (heritage.some((type) => type.includes(STATE_MACHINE_METHODS))) usesStateMachines = true;
     if (heritage.some((type) => type.includes(AASM_METHODS))) usesAasm = true;
+    for (const name of macros.imports) macroPackages.add(name);
+    const interfaces = macros.interfaces.map(({ from, name }) => {
+      const [root, ...rest] = name.split(".");
+      const imported = `${root}\0${from}`;
+      const alias = macroImports.get(imported) ?? `__Trails${root}${macroImports.size || ""}`;
+      macroImports.set(imported, alias);
+      return [alias, ...rest].join(".");
+    });
+    heritage.push(...new Set(interfaces));
     if (isModule && info.classDecl.parent === sf && !typeParamsText(sf, info.classDecl)) {
       relationScopeLines.push(...synthesized.relationScopeLines);
       classMethodLines.unshift(...synthesized.classMethodLines);
@@ -345,6 +358,13 @@ export function virtualize(
   if (options.prependImports) effectivePrepends.push(...options.prependImports);
   if (usesStateMachines) effectivePrepends.push(STATE_MACHINE_IMPORT_LINE);
   if (usesAasm) effectivePrepends.push(AASM_IMPORT_LINE);
+  for (const [imported, alias] of macroImports) {
+    const [root, from] = imported.split("\0");
+    effectivePrepends.push(`import type { ${root} as ${alias} } from ${JSON.stringify(from)};`);
+  }
+  for (const name of macroPackages) {
+    effectivePrepends.push(`import type {} from ${JSON.stringify(name)};`);
+  }
   if (includes.length > 0) {
     const aliasState = checkIncludedAliasBinding(sf, INCLUDED_ALIAS);
     if (aliasState !== "different") {

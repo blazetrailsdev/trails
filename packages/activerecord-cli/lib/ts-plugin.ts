@@ -3,6 +3,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { remapLine, type LineDelta, type TscPlugin } from "@blazetrails/tsc-core";
 import { createArModelsPlugin } from "./tsc-wrapper/ar-models-plugin.js";
 import { withFixtureSets, type FixtureFile } from "./tsc-wrapper/fixture-sets-plugin.js";
+import { registeredMacros } from "./tsc-wrapper/registered-macros.js";
 import { parseSchemaTs } from "./tsc-wrapper/schema-ts-parser.js";
 import { tsParser, withTypeScript } from "./type-virtualization/ts-ast.js";
 import {
@@ -59,6 +60,7 @@ type AppModelsPlugin = TscPlugin & {
   stateMachines: ReadonlyMap<string, InheritedStateMachines>;
   fixtureCallers: ReadonlySet<string>;
   urlHelpersCallers: ReadonlySet<string>;
+  macros: readonly string[];
 };
 
 interface BuildInputs {
@@ -142,6 +144,7 @@ interface Caches {
   stateMachines?: Map<string, { text: string; classes: StateMachineClasses }>;
   constantTables?: Map<string, { text: string; rows: ConstantTableRows }>;
   urlHelpers?: { text: string; included: UrlHelpersIncluded };
+  modelMacros?: Parameters<typeof registeredMacros>[1];
 }
 
 /** @noRailsEquivalent PERMANENT */
@@ -231,6 +234,8 @@ export function appModelsPlugin(
     inheritedStateMachines(keys, classesOf, skipListWrites, link),
   );
   const mailers = new Set([...mailerKeys].map(classKeyFile));
+  const modelMacros =
+    root === undefined ? undefined : registeredMacros(root, (caches.modelMacros ??= new Map()));
   const arModels = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
     mailerKeys,
@@ -243,6 +248,7 @@ export function appModelsPlugin(
     timeZoneAwareAttributes,
     constantTable,
     urlHelpersIncluded,
+    modelMacros,
     root,
   });
   const plugin = withFixtureSets(
@@ -269,6 +275,7 @@ export function appModelsPlugin(
     stateMachines,
     fixtureCallers,
     urlHelpersCallers,
+    macros: [...(modelMacros?.entries() ?? [])].map(([name, found]) => `${name}*${found.length}`),
     virtualize(filePath, source) {
       if (
         ![models, mailers, fixtureCallers, urlHelpersCallers].some((files) => files.has(filePath))
@@ -304,6 +311,7 @@ export function init(modules: { typescript: typeof ts }): {
       };
 
       const prefixesPath = `${cwd}/${TABLE_NAME_PREFIXES}`;
+      const manifestPath = `${cwd}/package.json`;
       const fixturesDir = `${cwd}/test/fixtures`;
       const fixturePaths = (): string[] =>
         (
@@ -349,7 +357,12 @@ export function init(modules: { typescript: typeof ts }): {
       };
 
       const inputsKey = (): string =>
-        [...host.getScriptFileNames().filter((f) => isInput(f)), schemaPath, prefixesPath]
+        [
+          ...host.getScriptFileNames().filter((f) => isInput(f)),
+          schemaPath,
+          prefixesPath,
+          manifestPath,
+        ]
           .concat(fixturePaths(), configPaths())
           .map((f) => `${f}@${origGetVersion(f)}`)
           .join("\0");
@@ -362,6 +375,7 @@ export function init(modules: { typescript: typeof ts }): {
       };
       const watchers = [
         info.serverHost?.watchFile(prefixesPath, changed, 2000),
+        info.serverHost?.watchFile(manifestPath, changed, 2000),
         info.serverHost?.watchDirectory(fixturesDir, changed, true),
         info.serverHost?.watchFile(applicationPath, changed, 2000),
         info.serverHost?.watchDirectory(initializersDir, changed, false),
@@ -404,7 +418,7 @@ export function init(modules: { typescript: typeof ts }): {
         const versioned = (paths: readonly string[]): string =>
           paths.map((f) => `${f}@${origGetVersion(f)}`).join(",");
         const tables = host.getScriptFileNames().filter((f) => isInput(f) && !isSource(f));
-        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${JSON.stringify([...(plugin?.stateMachines ?? [])])}`;
+        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${JSON.stringify([...(plugin?.stateMachines ?? [])])}:${plugin?.macros.join(",")}`;
         current = { key, plugin, version };
         return current;
       };
