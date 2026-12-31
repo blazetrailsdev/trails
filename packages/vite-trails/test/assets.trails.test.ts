@@ -238,6 +238,36 @@ describe("ViteTrails::Assets", () => {
     vi.restoreAllMocks();
   }, 60_000);
 
+  it("keeps an entrypoint of the application that has the directory and name of an asset", async () => {
+    const own = ["stylesheets", "builds"].map(
+      (dir) => `app/javascript/assets/${dir}/theme-${dir}.css`,
+    );
+    const files = {
+      [root.join(own[0]).toString()]: ".entrypoint { color: red; }\n",
+      [root.join(own[1]).toString()]: ".entrypoint { color: blue; }\n",
+      [engineAssets.join("stylesheets/theme-stylesheets.css").toString()]:
+        ".asset { color: red; }\n",
+      [`${mainApp}/builds/theme-builds.css`]: ".asset { color: blue; }\n",
+    };
+    for (const [file, content] of Object.entries(files)) {
+      await FileUtils.mkdirPAsync(File.dirname(file));
+      await File.writeAsync(file, content);
+    }
+    try {
+      await buildAssets();
+      for (const path of own) {
+        const { stylesheets, scripts } = await ViteAssets.instance()
+          .manifest()
+          .resolveEntries([`/${path}`]);
+        expect(await read(stylesheets[0] ?? scripts[0])).toContain(".entrypoint");
+        const name = File.basename(path);
+        expect(await read(view().pathToStylesheet(name))).toContain(".asset");
+      }
+    } finally {
+      for (const file of Object.keys(files)) await FileUtils.rmRfAsync(file);
+    }
+  }, 60_000);
+
   it("serves stylesheets and images reached through a symlink", async () => {
     const shared = `${root}-engine/shared`;
     const links = [

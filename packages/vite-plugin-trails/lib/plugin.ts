@@ -120,7 +120,6 @@ function isEntrypoint(file: string): boolean {
 
 /** @noRailsEquivalent PERMANENT */
 interface LoadPathAsset {
-  directory: string;
   logicalPath: string;
   file: string;
 }
@@ -151,11 +150,7 @@ async function loadPathAssets(): Promise<LoadPathAsset[]> {
       if (!(await File.isDirectoryAsync(dir))) continue;
       for (const logicalPath of await filesIn(dir)) {
         if (!assets.has(logicalPath))
-          assets.set(logicalPath, {
-            directory,
-            logicalPath,
-            file: getPath().join(dir, logicalPath),
-          });
+          assets.set(logicalPath, { logicalPath, file: getPath().join(dir, logicalPath) });
       }
     }
   }
@@ -616,7 +611,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         }
         entrypoints = assets
           .filter(({ file }) => !built.has(file))
-          .map(({ directory, logicalPath, file }) => [`assets/${directory}/${logicalPath}`, file]);
+          .map(({ file }) => [`load-path/${file}`, file]);
       }
       const enginePaths = env.TRAILS_ENGINE_ASSETS === undefined ? [] : loadPaths();
       const fs = hasViteRuby
