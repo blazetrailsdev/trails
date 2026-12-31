@@ -194,25 +194,12 @@ b = g()`) interleave as two blocks of one helper do;
 
 What a condition or loop header starts (`if (g()) {`) is waited for before the
 next output, at the end of the next statement or of the `try` block that holds
-it, and whatever is left at the end
-of the render. So is what a statement starts when it holds an object or array
-literal that spans tags (`const o = { a: g(), m() { %>`), so a later `try` may
-catch that error.
+it, and whatever is left at the end of the render. A `return` of an object or
+array literal that spans tags (`return { a: g(), m() { %>`) is waited for at the
+end of its function or of the render, so a `try` around it does not catch that
+error.
 
 A scope waits only for the blocks it started, which it knows from the async
-context (`getAsyncContext`). A platform with neither `AsyncLocalStorage` nor
-`AsyncContext` cannot tell two scopes apart while both are suspended: there one
-may wait for the other's block and get its error. All output still arrives before
-the render ends.
-
-In an `async` function written in one tag, a synchronous function called after
-the function's own `await` may write out of order, before the render ends. Such a
-function, and an async generator, has the scope of its caller, so the caller may
-raise the error of a block that the function would catch.
-
-In a template with a block in a synchronous function, the body of an `async`
-function that spans tags is compiled into an inner arrow. So in such a function
-a `var` must not reuse a parameter's name (it hides the parameter), and a lone
-literal returned where a literal type is expected needs `as const`. A `never`
-function that the template does not declare (`if (!m) process.exit()`) does not
-narrow at a call written as a statement: write `return` or `throw` after it.
+context (`getAsyncContext`). A platform without `AsyncLocalStorage` cannot tell
+two scopes apart while both are suspended: there one may wait for the other's
+block and get its error. All output still arrives before the render ends.

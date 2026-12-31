@@ -89,6 +89,25 @@ const FILES: Record<string, string> = {
     "function over(a: number): void; function over(a: unknown): void { void a } over(size);",
     "const xs = (names as (number | string)[]).concat(p satisfies (string)); g(xs.length); g(1).nope %>",
   ].join("\n"),
+  "app/views/tags/bodies.html.tse": [
+    "<% const later = async <T,>(v: T): Promise<T> => v; const times = (n: number, block: (i: number) => unknown): void => { block(n) };",
+    "const g = () => { times(1, (i) => { %><%= later(i) %><% }) }; g(); const list = async <T,>(): Promise<T[]> => [];",
+    "const h: () => Promise<'a' | 'b'> = async () => { %>x<% return 'a' }; const k: () => Promise<'a' | 'b'> = async () => { try { return 'a' } catch { return await later('b') } };",
+    "const stop: { exit(): never; is(v: unknown): asserts v is string } = null as any; const m: string | null = await later<string | null>('m'); if (!m) stop.exit(); m.length;",
+    "async function f(n: string | null, u: unknown) { if (!n) stop.exit(); n.length; stop.is(u); u.length; const xs: number[] = await list(); return xs }",
+    "async function* e(n: number) { for await (const x of [later(n)]) yield x.toFixed(); const q: string = await later('q'); yield q; return n } for await (const s of e(1)) { s.length }",
+    "(await f('n', await h())).push(1); (await k()).length.nope %>",
+  ].join("\n"),
+  "app/views/tags/answers.html.tse": [
+    "<% const later = async <T,>(v: T): Promise<T> => v; const val = <T,>(block: () => T): T => block();",
+    "const num = (block: (i: number) => number): number => block(1); const lit = (block: () => 'a' | 'b'): string => block();",
+    "const h = val(() => { %>a<%= later(1) %><% return 7 }); h.nope; const s = [num(() => { %>a<%= later(1) %><% return 's' })]; lit(() => { %><%= later(1) %><% return 'a' }) %>",
+  ].join("\n"),
+  "app/views/tags/inner-answers.html.tse": [
+    "<% const later = async <T,>(v: T): Promise<T> => v; const val = <T,>(block: () => T): T => block();",
+    "const num = (block: (i: number) => number): number => block(1); const lit = (block: () => 'a' | 'b'): string => block();",
+    "const k = () => { const h = val(() => { %>a<%= later(1) %><% return 7 }); h.nope; num((i) => { %>a<%= later(1) %><% if (i > 1) return i }); num(() => { %><%= later(1) %><% }); lit(() => { %><%= later(1) %><% return 'a' }) }; k() %>",
+  ].join("\n"),
 };
 
 describe("buildViews typing against actionview", () => {
@@ -162,5 +181,23 @@ describe("buildViews typing against actionview", () => {
 
   it("types a tag's code as written where a statement waits for a function's block", () => {
     expect(reported("waits")).toEqual(["waits: Property 'nope' does not exist on type 'number'."]);
+  });
+
+  it("types an async function's body as written where it waits for a function's block", () => {
+    expect(reported("bodies")).toEqual([
+      "bodies: Property 'nope' does not exist on type 'number'.",
+    ]);
+  });
+
+  it("types what a tracked block answers", () => {
+    expect(reported("answers")).toEqual([
+      "answers: Property 'nope' does not exist on type 'number'.",
+      "answers: Argument of type '() => string' is not assignable to parameter of type '(i: number) => number'.",
+    ]);
+    expect(reported("inner-answers")).toEqual([
+      "inner-answers: Property 'nope' does not exist on type 'number'.",
+      "inner-answers: Argument of type '(i: number) => number | undefined' is not assignable to parameter of type '(i: number) => number'.",
+      "inner-answers: Argument of type '() => void' is not assignable to parameter of type '(i: number) => number'.",
+    ]);
   });
 });

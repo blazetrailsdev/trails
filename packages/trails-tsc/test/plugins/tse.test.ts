@@ -176,7 +176,7 @@ describe("virtualizeTse", () => {
 
   it("closes a blockExpr on a })) closer as compileJs does", () => {
     const out = virtualizeTse("<%= f(g((x) => { %>y<% })) %>");
-    expect(out).toMatch(/return _tseP; \}\)\), w: .* _ob\.append\(_tseR\); \}$/m);
+    expect(out).toMatch(/_tseO > 0 && _tseC\); \}\)\), w: .* _ob\.append\(_tseR\); \}$/m);
   });
 
   it.each([
