@@ -237,6 +237,7 @@ class ScaffoldedFile {
     private readonly rubyFile: string,
     private readonly code: Readonly<Record<string, RubyFile>>,
     private readonly homes: Map<string, Home>,
+    private readonly overrides: Map<string, [RubyMethod, RubyMethod[]][]>,
     private readonly appMacros: object = {},
   ) {
     const info = (this.info = code[rubyFile]);
@@ -448,7 +449,7 @@ class ScaffoldedFile {
     return this.use(`type ${name}`, module);
   }
 
-  private overridden(method: RubyMethod, info = this.info): RubyMethod[] {
+  overridden(method: RubyMethod, info = this.info): RubyMethod[] {
     const found: RubyMethod[] = [];
     if (method.owner === "" || (method.name === "initialize" && !method.singleton)) return found;
     const seen: string[] = [];
@@ -467,15 +468,8 @@ class ScaffoldedFile {
   }
 
   private hasOverride(method: RubyMethod, test: (override: RubyMethod) => boolean): boolean {
-    return Object.values(this.code).some((info) =>
-      info.methods.some(
-        (m) =>
-          m.name === method.name &&
-          m.singleton === method.singleton &&
-          test(m) &&
-          this.overridden(m, info).includes(method),
-      ),
-    );
+    const overrides = this.overrides.get(method.name) ?? [];
+    return overrides.some(([m, overridden]) => overridden.includes(method) && test(m));
   }
 
   private isOutgrown(method: RubyMethod): boolean {
@@ -764,10 +758,18 @@ export async function scaffoldFiles(
     if (!isTest && ownersOf(info).length + info.methods.length > 0) planned.push(rubyFile);
   }
   const homes = homesOf(code);
-  for (const rubyFile of planned) {
-    const file = new ScaffoldedFile(rubyFile, code, homes, levels.models.macros);
-    files[rubyFileToTs(rubyFile)] = file.render();
+  const overrides = new Map<string, [RubyMethod, RubyMethod[]][]>();
+  const stubs = planned.map((rubyFile) => {
+    return new ScaffoldedFile(rubyFile, code, homes, overrides, levels.models.macros);
+  });
+  for (const info of stubs.length > 0 ? Object.values(code) : []) {
+    for (const method of info.methods) {
+      const row: [RubyMethod, RubyMethod[]] = [method, stubs[0].overridden(method, info)];
+      if (row[1].length > 0)
+        overrides.set(method.name, [...(overrides.get(method.name) ?? []), row]);
+    }
   }
+  for (const [i, rubyFile] of planned.entries()) files[rubyFileToTs(rubyFile)] = stubs[i].render();
   const { databases } = rubyFiles[DATABASE_YML] ?? {};
   const gems = await readGems(rubyRoot);
   for (const [rubyFile, { schema }] of Object.entries(rubyFiles)) {

@@ -1,5 +1,7 @@
 import { LEVELS, disabledFor, isPathMatch, levelOf, type Level } from "./levels.js";
+import type { GemOwner, GemOwners } from "./deps.js";
 import type { App } from "./load-config.js";
+import { NAMES_SHOWN, SITES_SHOWN, listed } from "./report.js";
 import { UNINFLECTED, type Inflector } from "./schema.js";
 
 export type RailsMethod = [at: string, status: "ported" | "unported" | "skipped"];
@@ -39,6 +41,7 @@ type AppEntity = {
   superclass: string | null;
   table?: string;
   associations: Record<string, Association>;
+  lines: Record<string, number>;
 } & Record<(typeof LISTS)[number], string[]>;
 
 type Receiver = ({ const: string } | { call: number } | { code: string; literal?: true }) & {
@@ -73,6 +76,7 @@ export interface Inflections {
 export interface Names extends Inflections {
   columns: Readonly<Record<string, ReadonlySet<string>>>;
   routes: readonly string[];
+  gemOf?: GemOwners;
 }
 
 export interface Use {
@@ -82,7 +86,10 @@ export interface Use {
   sites: string[];
 }
 
-const KINDS = ["unported", "skipped", "unresolved", "undefined"] as const;
+const KINDS = [
+  ...(["unported", "skipped", "unresolved", "undefined"] as const),
+  ...(["coveredGems", "unportedGems"] as const),
+] as const;
 
 export type LevelUses = { calls: number } & { [K in (typeof KINDS)[number]]: Use[] };
 
@@ -154,7 +161,7 @@ const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
   ["app/{views,helpers}/**", VIEW],
   ["config/{routes.rb,routes/**}", "ActionDispatch::Routing::Mapper", URL_FOR],
   ["config/{environments,initializers}/**", "Rails::Application"],
-  ["test/**", "ActiveSupport::TestCase"],
+  ["{test,spec}/**", "ActiveSupport::TestCase"],
 ];
 
 const ATTRIBUTE_METHOD =
@@ -206,6 +213,9 @@ export class Resolver {
   readonly #routes = new Set<string>();
   readonly #returns: Record<string, [file: string, Return]> = {};
   readonly #resolved = new Map<string, Resolved>();
+  readonly #constants = new Map<string, string | undefined>();
+  readonly #found = new Map<string, Found | null>();
+  readonly #models: Record<string, string[]> = {};
   readonly #columnsOf = new Map<string, ReadonlySet<string> | undefined>();
 
   constructor(
@@ -220,9 +230,9 @@ export class Resolver {
   ) {
     const { singularize } = names.inflector;
     for (const [file, { entities, returns }] of Object.entries(calls)) {
-      if (file.startsWith("app/helpers/")) this.#helpers.push(...Object.keys(entities));
+      if (/(^|\/)app\/helpers\//.test(file)) this.#helpers.push(...Object.keys(entities));
       for (const [name, entity] of Object.entries(entities)) {
-        this.#files[name] ??= file;
+        if (!own(this.#files, name)) (this.#models[(this.#files[name] = file)] ??= []).push(name);
         const empty = Object.fromEntries(LISTS.map((key) => [key, []]));
         const known = (this.#app[name] ??= { ...entity, ...empty, associations: {} });
         known.superclass ??= entity.superclass;
@@ -250,8 +260,17 @@ export class Resolver {
     }
   }
 
+  gemOf({ owner, receiver }: Call): GemOwner | undefined {
+    if (receiver === null || !("const" in receiver)) return undefined;
+    const { const: name } = receiver;
+    const [root] = name.replace(/^::/, "").split("::");
+    const known = [name, root].map((constant) => this.constant(constant, owner));
+    if (known.some((fqn) => fqn !== undefined && own(this.#app, fqn))) return undefined;
+    return this.names.gemOf?.(name, known[1] !== undefined);
+  }
+
   modelsOf(file: string): string[] {
-    return Object.keys(this.#app).filter((name) => this.#files[name] === file);
+    return own(this.#models, file) ?? [];
   }
 
   dependencies(fqn: string): Dependency[] {
@@ -274,6 +293,12 @@ export class Resolver {
   }
 
   constant(name: string, from: string): string | undefined {
+    const key = `${from} ${name}`;
+    if (!this.#constants.has(key)) this.#constants.set(key, this.#constantIn(name, from));
+    return this.#constants.get(key);
+  }
+
+  #constantIn(name: string, from: string): string | undefined {
     const nesting = name.startsWith("::") || from === "" ? [] : from.split("::");
     const path = name.replace(/^::/, "");
     for (let i = nesting.length; i >= 0; i--) {
@@ -424,7 +449,14 @@ export class Resolver {
     return resolved;
   }
 
-  find({ name: fqn, side, model }: Type, name: string): Found | null {
+  find(type: Type, name: string): Found | null {
+    const key = `${type.name} ${type.side} ${type.model ?? ""} ${name}`;
+    let found = this.#found.get(key);
+    if (found === undefined) this.#found.set(key, (found = this.#findIn(type, name)));
+    return found;
+  }
+
+  #findIn({ name: fqn, side, model }: Type, name: string): Found | null {
     const extended = /^(.+)::ClassMethods$/.exec(fqn)?.[1];
     const literal = /^(?:(Integer|Float)|Array|Hash|Range)$/.exec(fqn);
     const parents = literal ? [literal[1] ? "Numeric" : "Enumerable"] : [];
@@ -458,7 +490,7 @@ export class Resolver {
   }
 
   #hosts(file: string): string[] {
-    const hosts = HOSTS.find(([glob]) => isPathMatch(glob, file))?.slice(1) ?? [];
+    const hosts = HOSTS.find(([glob]) => isPathMatch(`**/${glob}`, file))?.slice(1) ?? [];
     return hosts.includes(VIEW) ? [...this.#helpers, ...hosts] : hosts;
   }
 
@@ -501,15 +533,21 @@ export class Resolver {
 }
 
 function readLevel(files: [string, CallFile][], resolver: Resolver): LevelUses {
-  const uses = { calls: 0, unported: [], skipped: [], unresolved: [], undefined: [] } as LevelUses;
+  const uses = { calls: 0 } as LevelUses;
+  for (const kind of KINDS) uses[kind] = [];
+  const rows = new Map<string, Use>();
   const record = (kind: (typeof KINDS)[number], name: string, site: string, at?: string): void => {
-    let use = uses[kind].find((u) => u.name === name);
-    if (use === undefined) uses[kind].push((use = { name, at, count: 0, sites: [] }));
+    let use = rows.get(`${kind} ${name}`);
+    if (use === undefined) {
+      rows.set(`${kind} ${name}`, (use = { name, at, count: 0, sites: [] }));
+      uses[kind].push(use);
+    }
     use.count++;
-    if (!use.sites.includes(site)) use.sites.push(site);
+    use.sites.push(site);
   };
   for (const [file, { calls }] of files) {
-    for (const [i, { name, line, core, on }] of calls.entries()) {
+    for (const [i, call] of calls.entries()) {
+      const { name, line, core, on } = call;
       const { type, found, label } = resolver.resolve(file, i);
       const site = `${file}:${line}`;
       if (found?.method) {
@@ -517,10 +555,15 @@ function readLevel(files: [string, CallFile][], resolver: Resolver): LevelUses {
         uses.calls++;
         if (status !== "ported") record(status, found.api!, site, at);
       } else if (!found && !core && !(type && on.includes(nativeOf(type)))) {
-        record(type === null ? "unresolved" : "undefined", `${label}.${name}`, site);
+        const gem = resolver.gemOf(call);
+        const kind = type === null ? "unresolved" : "undefined";
+        if (gem === undefined) record(kind, `${label}.${name}`, site);
+        else
+          record(gem.isCovered ? "coveredGems" : "unportedGems", `${label}.${name}`, site, gem.gem);
       }
     }
   }
+  for (const use of rows.values()) use.sites = [...new Set(use.sites)];
   for (const kind of KINDS) uses[kind].sort((a, b) => b.count - a.count);
   return uses;
 }
@@ -545,25 +588,39 @@ export function readReadiness(
   return readiness;
 }
 
-export function readinessLines(name: string, readiness: Readiness, isDetailed: boolean): string[] {
+export function readinessLines(
+  name: string,
+  readiness: Readiness,
+  isDetailed: boolean,
+  isAll = false,
+): string[] {
   const lines = [`${name} readiness, against Rails ${readiness.rails}:`];
   for (const [level, found] of Object.entries(readiness.levels)) {
     if (found === undefined) continue;
-    const [unported, skipped, unresolved, unknown] = KINDS.map((kind) =>
+    const [unported, skipped, unresolved, unknown, covered, uncovered] = KINDS.map((kind) =>
       found[kind].reduce((n, use) => n + use.count, 0),
     );
     lines.push(
       `  ${level}: ${found.calls} calls to Rails, ${unported} to ${found.unported.length} unported APIs, ` +
         `${skipped} to names trails does not mirror, ${unresolved} on an unresolved receiver, ` +
-        `${unknown} to an unknown method`,
+        `${unknown} to an unknown method, ${covered} to gems trails covers, ` +
+        `${uncovered} to gems with no port`,
     );
-    for (const { name: api, at, count, sites } of found.unported) {
-      lines.push(`      - ${api} (${at}): ${count}`, ...sites.map((site) => `          ${site}`));
+    const apis = isAll ? found.unported : found.unported.slice(0, NAMES_SHOWN);
+    for (const { name: api, at, count, sites } of apis) {
+      const rest = isAll ? 0 : sites.length - SITES_SHOWN;
+      const shown = rest > 0 ? [...sites.slice(0, SITES_SHOWN), `and ${rest} more`] : sites;
+      lines.push(`      - ${api} (${at}): ${count}`, ...shown.map((site) => `          ${site}`));
     }
+    const left = found.unported.length - apis.length;
+    if (left > 0) lines.push(`      - and ${left} more unported`);
     for (const kind of isDetailed ? KINDS.slice(1) : []) {
-      for (const { name: api, at, count, sites } of found[kind]) {
-        lines.push(`      ? ${kind} ${api}: ${count} (${at ?? sites.join(", ")})`);
+      const shown = isAll ? found[kind] : found[kind].slice(0, NAMES_SHOWN);
+      for (const { name: api, at, count, sites } of shown) {
+        lines.push(`      ? ${kind} ${api}: ${count} (${at ?? listed(sites, isAll)})`);
       }
+      const rest = found[kind].length - shown.length;
+      if (rest > 0) lines.push(`      ? and ${rest} more ${kind}`);
     }
   }
   return lines;

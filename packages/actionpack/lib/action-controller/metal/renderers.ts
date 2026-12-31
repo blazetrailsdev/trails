@@ -51,7 +51,7 @@ export interface RenderersHost {
 export const RENDERERS = new Set<string>();
 
 /** @internal */
-const DeprecatedEscapeJsonResponses = {
+export const DeprecatedEscapeJsonResponses = {
   setEscapeJsonResponses(this: object, value: unknown, superSet: (value: unknown) => void): void {
     if (value != null && value !== false) {
       deprecator().warn(

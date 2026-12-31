@@ -66,6 +66,24 @@ describe("deps", () => {
     expect(drift("1.2.3", null)).toBe(false);
   });
 
+  it("lists the gems to upgrade before the port, apart from the newer ones", async () => {
+    const lock = `GEM\n  specs:\n    bcrypt (0.1.0)\n    nokogiri (99.0)\n    racc (0.2.0)
+    rails (8.1.0)\n\nDEPENDENCIES\n  bcrypt\n  nokogiri\n`;
+    const rows = classifyGems(parseLockfile(lock), await loadGemRegistry());
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const report = buildReport("app", resolveLevels({}), ["deps"], [gemItems(rows)]).levels.gems!;
+    reportGems("app", rows, report, false);
+    const lines = log.mock.calls.map(([line]) => line as string);
+    log.mockRestore();
+    expect(lines.slice(-5)).toEqual([
+      "  upgrade in the Rails app before the port:",
+      expect.stringMatching(/^ {6}bcrypt 0\.1\.0, trails ports 3\.[\d.]+$/),
+      expect.stringMatching(/^ {6}racc 0\.2\.0, trails ports 1\.[\d.]+, transitive$/),
+      "  newer in the Rails app than in trails, so no upgrade helps:",
+      expect.stringMatching(/^ {6}nokogiri 99\.0, trails ports 1\.[\d.]+$/),
+    ]);
+  });
+
   it("scores each gem of a shared package by its own methods", async () => {
     const lock = "DEPENDENCIES\n  rails-dom-testing\n  oauth2\n  snaky_hash\n  auth-sanitizer\n";
     const scores = {
