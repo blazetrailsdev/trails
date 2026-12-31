@@ -1,7 +1,8 @@
+import { setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { describe, it, expect, vi } from "vitest";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseAst } from "vite";
@@ -128,6 +129,43 @@ return load;`) as () => (() => Promise<unknown>)[];
       expect(facade.includes("export { default }")).toBe(isThere);
     } finally {
       await rm(dir, { recursive: true });
+    }
+  });
+
+  it("lets the dev server of a dummy application read the plugin around it", async () => {
+    const plugin = trailsPlugin() as unknown as {
+      config(config: object, env: object): Promise<{ server?: { fs: { allow: string[] } } }>;
+    };
+    const dir = await mkdtemp(join(tmpdir(), "trails-plugin-"));
+    try {
+      await writeFile(join(dir, "pnpm-workspace.yaml"), "packages: []\n");
+      const root = join(dir, "test/dummy/app");
+      await mkdir(root, { recursive: true });
+      const serve = { command: "serve", mode: "development" };
+
+      const { server } = await plugin.config({ root, viteRuby: {} }, serve);
+      expect(server!.fs.allow).toEqual([dir]);
+      expect((await plugin.config({ root }, serve)).server).toBeUndefined();
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
+  it("warns when a client build does not know the engines", async () => {
+    const plugin = trailsPlugin() as unknown as {
+      config(config: object, env: object): Promise<unknown>;
+    };
+    const root = join(import.meta.dirname, "../../trailties/test/fixtures/boot-app");
+    const build = { command: "build", mode: "production" };
+    const warn = vi.fn();
+    try {
+      await plugin.config.call({ warn }, { root, viteRuby: {} }, build);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("bin/vite build"));
+      setEnv("TRAILS_ENGINE_ASSETS", JSON.stringify({ paths: [] }));
+      await plugin.config.call({ warn }, { root, viteRuby: {} }, build);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      setEnv("TRAILS_ENGINE_ASSETS", null);
     }
   });
 

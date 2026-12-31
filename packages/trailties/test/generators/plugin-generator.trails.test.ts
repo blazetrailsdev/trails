@@ -108,8 +108,21 @@ describe("PluginGeneratorTest", () => {
       const { dependencies, devDependencies } = JSON.parse(
         await File.readAsync(File.join(app, "package.json")),
       );
-      expect(dependencies).toHaveProperty("@blazetrails/vite-trails");
+      for (const name of [
+        "@blazetrails/sqlite3",
+        "@blazetrails/trails-tsc",
+        "@blazetrails/vite-plugin-trails",
+        "@blazetrails/vite-trails",
+        "better-sqlite3",
+      ]) {
+        expect(devDependencies).toHaveProperty([name]);
+        expect(dependencies).not.toHaveProperty([name]);
+      }
       expect(devDependencies).toHaveProperty("vite-plugin-ruby");
+      expect(dependencies).toHaveProperty(["@blazetrails/trails"]);
+      const dummyTsconfig = await File.readAsync(File.join(app, "test/dummy/tsconfig.json"));
+      expect(dummyTsconfig).toContain('"noEmit": true');
+      expect(dummyTsconfig).not.toMatch(/rootDir|"test"/);
       const { all } = JSON.parse(
         await File.readAsync(File.join(app, "test/dummy/config/vite.json")),
       );
@@ -123,6 +136,15 @@ describe("PluginGeneratorTest", () => {
         "/test/dummy/public/vite*",
       );
     }
+  });
+
+  it("--skip-gemspec lists every package under dependencies", async () => {
+    await t.runGenerator([destinationRoot, "--mountable", "--skip-gemspec"]);
+    const { dependencies } = JSON.parse(
+      await File.readAsync(File.join(destinationRoot, "package.json")),
+    );
+    for (const name of ["@blazetrails/trails", "@blazetrails/vite-trails", "better-sqlite3"])
+      expect(dependencies).toHaveProperty([name]);
   });
 
   it.each(["--skip-asset-pipeline", "--api"])(

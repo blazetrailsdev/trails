@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Logger, TopLevel } from "@blazetrails/activesupport";
-import { constDefined, Dir, File, FileUtils } from "@blazetrails/ruby-compat";
+import { constDefined, Dir, File, FileUtils, Pathname } from "@blazetrails/ruby-compat";
+import { Engine as TrailsEngine } from "@blazetrails/trailties/engine";
 import { Runtime } from "@blazetrails/rack";
 import { EnvironmentInquirer } from "@blazetrails/activesupport";
 import { ViteAssets } from "@blazetrails/vite-assets";
 import { Assets } from "../lib/assets.js";
+import "../lib/config.js";
 import { Engine } from "../lib/engine.js";
 
 describe("ViteTrails::Engine", () => {
@@ -37,6 +39,65 @@ describe("ViteTrails::Engine", () => {
         expect(load).toHaveBeenCalledTimes(serves ? 0 : 1);
       },
     );
+  });
+
+  it("finds the assets of every engine, in the order railtiesOrder gives them", async () => {
+    const { Application } = await import("@blazetrails/trailties");
+    const root = File.realpath(Dir.mktmpdir());
+    try {
+      for (const dir of ["app", "first/app/assets", "last/app/assets", "bare"])
+        FileUtils.mkdirP(File.join(root, dir));
+      const engine = (name: string) =>
+        Object.create(TrailsEngine.prototype, {
+          paths: {
+            value: () =>
+              new Map([
+                ["app/assets", { paths: () => [new Pathname(`${root}/${name}/app/assets`)] }],
+              ]),
+          },
+        });
+      const [first, last] = [engine("first"), engine("last")];
+      const railties = [first, engine("bare"), last];
+      const appWith = (railtiesOrder: unknown[]) =>
+        Object.defineProperties(engine("app"), {
+          config: { value: { railtiesOrder } },
+          railties: {
+            value: () => ({
+              minus: (order: unknown[]) => railties.filter((railtie) => !order.includes(railtie)),
+            }),
+          },
+          orderedRailties: { value: Application.prototype.orderedRailties },
+        });
+      const app = appWith([":all"]);
+      const viteAssets = ViteAssets.reloadWith({ root, skipCompatibilityCheck: true });
+      await viteAssets.prewarmConfig();
+
+      const initializer = (Engine.instance() as Engine).initializers.find(
+        ({ name }) => name === "vite_trails.engine_assets",
+      )!;
+      await initializer.run(app);
+
+      const mainApp = `${root}/app/assets`;
+      const paths = [mainApp, `${root}/last/app/assets`, `${root}/first/app/assets`];
+      expect(Assets.paths).toEqual(paths);
+      expect(JSON.parse(viteAssets.env()["TRAILS_ENGINE_ASSETS"])).toEqual({ mainApp, paths });
+      await initializer.run(app);
+      const watched = viteAssets.config().watchedPaths();
+      expect(watched.filter((path) => path === "last/app/assets/**/*")).toHaveLength(1);
+      expect(watched).not.toContain("app/assets/**/*");
+      expect(viteAssets.config().watchAdditionalPaths).toEqual([]);
+
+      await initializer.run(appWith([{ instance: () => first }, ":main_app", ":all"]));
+      expect(Assets.paths).toEqual([
+        `${root}/first/app/assets`,
+        mainApp,
+        `${root}/last/app/assets`,
+      ]);
+    } finally {
+      Assets.paths = [];
+      ViteAssets.reloadWith();
+      FileUtils.rmRf(root);
+    }
   });
 
   it("leaves the source directory vite.json names out of the load paths, and no other", async () => {

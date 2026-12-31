@@ -546,6 +546,13 @@ Ruled by the operator on 2026-11-19.
 | `bundle lock --add-platform`, bundler binstub, bootsnap, thruster (`--skip-thruster`, `bin/thrust`; trailties' unused `skipThruster` option is deleted), brakeman (`--skip-brakeman`, binstub, `scan_ruby` CI job), benchmark-ips (`add_ips_to_gemfile`), `Bundler.with_original_env`, jbuilder (`--skip-jbuilder`), dartsass-rails, cssbundling-rails, jsbundling-rails, rdoc (`doc:app`), Gemfile-only gems with no trails npm package | permanent: not ported                                                                                                              |
 | Gemfile text with no `package.json` field: `add_source`'s per-source block, a `gem` / `gem_group` `comment:`, one `gem` per line, the newline before a block or after a Gemfile with no trailing newline (`actions_test.rb:49-76`, `:99-133`, `:175-193`, `:256-296`; ruled by the operator on 2026-11-24)                                                                                                                               | permanent: not ported                                                                                                              |
 
+- **A plugin's Gemfile-only gems are `devDependencies`.** The plugin's
+  `package.json` is its gemspec and its Gemfile. `dependencies` hold what the
+  gemspec's `rails` stands for; the database driver and the asset pipeline, which
+  Rails lists only in the Gemfile, are `devDependencies`. So is
+  `@blazetrails/trails-tsc`, the compiler, which no Rails Gemfile lists. Under
+  `--skip-gemspec` the file is the Gemfile alone and lists them all in
+  `dependencies`.
 - **"Gemfile" is spelled "package".** trails code never says "gemfile". A port
   of `GemfileEntry` and its builders keeps the rest of each Rails name, with
   the token translated: `TS_CLASS_RENAMES` (`parity/conventions.ts`) makes
@@ -579,6 +586,8 @@ and its templates pass the generated RuboCop config as written. The generated
 a generated line fits depends on the resource's name, so no template is right for
 every name. So `config/environments/development.ts` makes the call unless the app
 skips ESLint. A developer who does not want it deletes the line.
+It formats scripts, stylesheets and Vue components. Prettier reads a `.svelte`
+file only with a plugin the app does not install, so those are left alone.
 
 `bin/eslint` takes RuboCop's `--fail-level=E`, which the callback passes as Rails
 does (`vendor/rails/v8.1.4.1/railties/lib/rails/configuration.rb:138`): an offense

@@ -4,8 +4,9 @@ import { MockRequest } from "@blazetrails/rack";
 import { File, FileUtils, Pathname, setEnv } from "@blazetrails/ruby-compat";
 import { include } from "@blazetrails/ruby-compat/include";
 import { ViteAssets } from "@blazetrails/vite-assets";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AssetHelper, Assets } from "../lib/assets.js";
+import "../lib/config.js";
 
 setEnv("VITE_RUBY_SKIP_COMPATIBILITY_CHECK", "true");
 
@@ -15,9 +16,10 @@ const template = new URL("../templates/config/trails-vite.json", import.meta.url
 const FILES = {
   "vite.config.mjs": `import { fileURLToPath } from "node:url";
 import RubyPlugin from "vite-plugin-ruby";
+import { trailsPlugin } from "${new URL("../../vite-plugin-trails/dist/index.js", import.meta.url)}";
 const application = fileURLToPath(new URL("app/assets/stylesheets/application.css", import.meta.url));
 export default {
-  plugins: [RubyPlugin()],
+  plugins: [RubyPlugin(), trailsPlugin()],
   build: { rollupOptions: { input: { application } } },
 };
 `,
@@ -27,10 +29,19 @@ export default {
   "app/assets/images/.keep": "",
 };
 
+const ENGINE_FILES = {
+  "stylesheets/application.css": ".shadowed { color: red; }\n",
+  "stylesheets/bukkits/application.css": ".bukkits { color: red; }\n",
+  "audio/bukkits/ping.txt": "ping\n",
+  "images/bukkits/mark.svg": `<svg xmlns="http://www.w3.org/2000/svg" id="bukkits"/>\n`,
+};
+
 class View extends Base {}
 include(View, AssetHelper);
 
 let root: Pathname;
+let engineAssets: Pathname;
+let mainApp: string;
 
 beforeAll(async () => {
   root = new Pathname(new URL("../tmp/", import.meta.url).pathname).join(crypto.randomUUID());
@@ -39,33 +50,54 @@ beforeAll(async () => {
     await FileUtils.mkdirPAsync(File.dirname(root.join(path).toString()));
     await File.writeAsync(root.join(path).toString(), content);
   }
+  engineAssets = new Pathname(`${root}-engine/app/assets`);
+  for (const [path, content] of Object.entries(ENGINE_FILES)) {
+    await FileUtils.mkdirPAsync(File.dirname(engineAssets.join(path).toString()));
+    await File.writeAsync(engineAssets.join(path).toString(), content);
+  }
+  mainApp = root.join("app/assets").toString();
+  Assets.paths = [mainApp, engineAssets.toString()];
 });
 
 afterAll(async () => {
+  Assets.paths = [];
   await FileUtils.rmRfAsync(root.toString());
+  await FileUtils.rmRfAsync(`${root}-engine`);
 });
 
 const viteAssetsIn = async (mode: string) => {
   const viteAssets = ViteAssets.reloadWith({ root: root.toString(), mode, viteBinPath: vite });
   await viteAssets.prewarmConfig();
+  viteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify({ mainApp, paths: Assets.paths });
   return viteAssets;
 };
 const view = () =>
   Object.create(View.prototype) as {
     pathToStylesheet(source: string): string;
     pathToImage(source: string): string;
+    pathToAudio(source: string): string;
   };
+
+const buildAssets = async () => {
+  await viteAssetsIn("production");
+  const build = spawnSync(vite, ["build", "--config", "vite.config.mjs"], {
+    cwd: root.toString(),
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      RAILS_ENV: "production",
+      NODE_ENV: "production",
+      TRAILS_ENGINE_ASSETS: JSON.stringify({ mainApp, paths: Assets.paths }),
+    },
+  });
+  expect(build.status, build.stderr).toBe(0);
+  await Assets.loadDigestedPaths();
+};
+const read = (path: string) => File.readAsync(root.join(`public${path}`).toString());
 
 describe("ViteTrails::Assets", () => {
   it("renders the digested path of a file in app/assets once the assets are built", async () => {
-    await viteAssetsIn("production");
-    const build = spawnSync(vite, ["build", "--config", "vite.config.mjs"], {
-      cwd: root.toString(),
-      encoding: "utf8",
-      env: { ...process.env, RAILS_ENV: "production", NODE_ENV: "production" },
-    });
-    expect(build.status, build.stderr).toBe(0);
-    await Assets.loadDigestedPaths();
+    await buildAssets();
 
     const stylesheet = view().pathToStylesheet("application");
     const image = view().pathToImage("mark.svg");
@@ -73,6 +105,13 @@ describe("ViteTrails::Assets", () => {
     expect(image).toMatch(/^\/vite\/assets\/mark-[\w-]+\.svg$/);
     expect(await File.readAsync(root.join(`public${stylesheet}`).toString())).toContain("body");
     expect(await File.readAsync(root.join(`public${image}`).toString())).toContain("<svg");
+
+    expect(await read(view().pathToStylesheet("bukkits/application"))).toContain(".bukkits");
+    expect(await read(view().pathToImage("bukkits/mark.svg"))).toContain('id="bukkits"');
+    const audio = view().pathToAudio("bukkits/ping.txt");
+    expect(audio).toMatch(/^\/vite\/assets\/ping-[\w-]+\.txt$/);
+    expect(await read(audio)).toBe("ping\n");
+    expect(await read(stylesheet)).not.toContain(".shadowed");
 
     expect(view().pathToImage("missing.svg")).toBe("/images/missing.svg");
     expect(view().pathToImage("/mark.svg")).toBe("/mark.svg");
@@ -86,6 +125,8 @@ describe("ViteTrails::Assets", () => {
     for (const [path, output] of [
       ["/stylesheets/application.css", /^\/vite-dev\/assets\/application-[\w-]+\.css$/],
       ["/images/mark.svg", /^\/vite-dev\/assets\/mark-[\w-]+\.svg$/],
+      ["/stylesheets/bukkits/application.css", /^\/vite-dev\/assets\/application-[\w-]+\.css$/],
+      ["/images/bukkits/mark.svg", /^\/vite-dev\/assets\/mark-[\w-]+\.svg$/],
     ] as const) {
       const [status, headers] = await request(path);
       expect(status).toBe(302);
@@ -93,7 +134,32 @@ describe("ViteTrails::Assets", () => {
       expect(location).toMatch(output);
       expect(File.isExist(root.join(`public${location}`).toString())).toBe(true);
     }
+    const isRunning = vi.spyOn(ViteAssets.instance(), "isDevServerRunning").mockResolvedValue(true);
+    const [, headers] = await request("/stylesheets/bukkits/application.css");
+    const { location } = headers as Record<string, string>;
+    expect(new URL(location, "http://localhost").pathname).toBe(
+      `/vite-dev/@fs${engineAssets}/stylesheets/bukkits/application.css`,
+    );
+    isRunning.mockRestore();
     for (const path of ["/images/missing.svg", "/images", "/../config/vite.json", "/"])
       expect((await request(path))[0]).toBe(404);
+  }, 60_000);
+
+  it("serves an engine's file over the application's where railtiesOrder puts the engine first", async () => {
+    Assets.paths = [engineAssets.toString(), mainApp];
+    try {
+      await buildAssets();
+      expect(await read(view().pathToStylesheet("application"))).toContain(".shadowed");
+      expect(await read(view().pathToImage("mark.svg"))).toContain("<svg");
+
+      await File.writeAsync(root.join("config/application.js").toString(), "// railtiesOrder\n");
+      await viteAssetsIn("development");
+      const [, headers] = await new Assets(() => [404, {}, []]).call(
+        MockRequest.envFor("/stylesheets/application.css"),
+      );
+      expect(await read((headers as Record<string, string>).location)).toContain(".shadowed");
+    } finally {
+      Assets.paths = [mainApp, engineAssets.toString()];
+    }
   }, 60_000);
 });

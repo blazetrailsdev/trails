@@ -34,7 +34,8 @@
     "<%= this.dummyPath() %>/.trails/template-registry-augmentation.d.ts",
     "<%= this.dummyPath() %>/.trails/routes-augmentation.d.ts",
     "<%= this.dummyPath() %>/.trails/autoload/*/constants.generated.d.ts"
-  ]
+  ],
+  "exclude": ["<%= this.dummyPath() %>/test"]
 <% } else { -%>
     "outDir": "dist"
   },

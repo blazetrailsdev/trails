@@ -11,8 +11,12 @@
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
     "types": ["node"],
+<% if (this.options.dummyApp) { -%>
+    "noEmit": true,
+<% } else { -%>
     "rootDir": ".",
     "outDir": "dist",
+<% } -%>
     "plugins": [
       {
         "name": "@blazetrails/trails-tsc/ts-plugin",
@@ -27,7 +31,9 @@
     "config",
     "db",
     "lib",
+<% if (!this.options.dummyApp) { -%>
     "test",
+<% } -%>
     ".trails/template-registry-augmentation.d.ts",
     ".trails/routes-augmentation.d.ts",
     ".trails/views",

@@ -14,19 +14,34 @@
 <% } -%>
   "files": ["app", "config", "db", "lib", "MIT-LICENSE", "Rakefile.ts", "README.md"],
 <% } -%>
-  "dependencies": {
 <%
-  const dependencies = [];
+  const entries = this.packageEntries();
   if (!this.trailsPrerelease() && !this.options.skipGemspec) {
-    for (const pkg of this.trailsPackages()) {
-      dependencies.push(`${JSON.stringify(pkg)}: ${JSON.stringify([this.trailsVersionSpecifier()].flat().join(" "))}`);
-    }
+    const version = [this.trailsVersionSpecifier()].flat().join(" ");
+    entries.unshift(
+      ...this.trailsPackages().map((name) => ({
+        name,
+        toString: () => `${JSON.stringify(name)}: ${JSON.stringify(version)}`,
+      })),
+    );
   }
-  dependencies.push(...this.packageEntries().map(String));
+  const devDependencies = [
+    "@blazetrails/trails-tsc",
+    this.database.trailsPackage,
+    ...[this.databasePackageEntry() ?? [], this.assetPipelinePackageEntry() ?? []].flat().map(({ name }) => name),
+  ];
+  const packages = (development) =>
+    entries
+      .filter(({ name }) => (!this.options.skipGemspec && devDependencies.includes(name)) === development)
+      .map((entry) => `    ${entry}`);
 -%>
-<%= dependencies.map((entry) => `    ${entry}`).join(",\n") %>
+  "dependencies": {
+<%= packages(false).join(",\n") %>
   },
   "devDependencies": {
+<% for (const entry of packages(true)) { -%>
+<%= entry %>,
+<% } -%>
     "@types/node": "26.6.12",
 <% if (!this.skipEslint()) { -%>
     "@eslint/js": "^10.0.1",
