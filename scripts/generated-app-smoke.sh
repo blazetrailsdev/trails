@@ -174,7 +174,6 @@ grep -q "Booting Node" "$WORK/bin-dev.log"
   check_page
 )
 
-# A plugin's dummy application, with only the packages the plugin itself lists.
 (
   cd "$WORK"
   node "$ROOT/packages/trailties/bin/trails.js" plugin new engine --mountable \

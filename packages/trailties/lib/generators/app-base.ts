@@ -597,7 +597,7 @@ ${requireStatements.join("\n")}`;
    * @noRailsEquivalent PERMANENT
    */
   protected usingViteAssets(): boolean {
-    return !this.skipAssetPipeline() && !this.javascriptPackageEntry();
+    return !this.skipAssetPipeline() && !this.options.api && !this.javascriptPackageEntry();
   }
 
   /** @internal */
