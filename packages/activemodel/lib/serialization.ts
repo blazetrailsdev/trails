@@ -9,7 +9,7 @@ import { NoMethodError, RuntimeError } from "./attribute-assignment.js";
 
 export interface SerializationRecord {
   attributes?: Record<string, unknown>;
-  constructor: { name: string; prototype: object };
+
   readAttributeForSerialization(key: string): unknown;
   attributeNamesForSerialization(): string[];
   serializableAttributes(attributeNames: readonly string[]): Record<string, unknown>;

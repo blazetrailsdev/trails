@@ -1,5 +1,5 @@
 import { Base } from "@blazetrails/activerecord";
-import { Blob } from "@blazetrails/activestorage";
+import { Blob, type Many, type One } from "@blazetrails/activestorage";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -14,7 +14,13 @@ class User extends Base {
 
 describe("attachments", () => {
   it("are declared on the model", () => {
-    expectTypeOf(User.hasOneAttached).returns.toEqualTypeOf<void>();
+    const user = new User();
+    expectTypeOf(user.avatar).toEqualTypeOf<One>();
+    void user.avatar.download();
+    expectTypeOf(user.photos).toEqualTypeOf<Many>();
+    expectTypeOf(user.setAvatar("signed-id")).toEqualTypeOf<Promise<void>>();
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'avatars' for a User
+    void user.avatars;
   });
 });
 

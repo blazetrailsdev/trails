@@ -1,4 +1,4 @@
-import { LengthValidator, type EachValidator } from "@blazetrails/activemodel";
+import { LengthValidator } from "@blazetrails/activemodel";
 import { UniquenessValidator, type Base } from "@blazetrails/activerecord";
 import { classify, constantize, extend, isBlank } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
@@ -126,10 +126,9 @@ export class SecureValidatable {
 
     base.validate(async (record: SecureValidatableRecord) => {
       if (rtest(record.emailValidation)) {
-        await record.validatesWith(
-          constGet(SecureValidatable, "EmailValidator") as typeof EachValidator,
-          { attributes: "email" },
-        );
+        await record.validatesWith(constGet(SecureValidatable, "EmailValidator") as never, {
+          attributes: "email",
+        });
       }
     });
 
@@ -138,7 +137,7 @@ export class SecureValidatable {
         await record.validatesWith(
           (typeof record.passwordComplexityValidator === "function"
             ? record.passwordComplexityValidator
-            : constantize(classify(record.passwordComplexityValidator))) as typeof EachValidator,
+            : constantize(classify(record.passwordComplexityValidator))) as never,
           { attributes: "password", ...record.passwordComplexity },
         );
       },

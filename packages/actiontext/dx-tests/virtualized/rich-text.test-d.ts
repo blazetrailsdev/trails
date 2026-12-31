@@ -1,5 +1,6 @@
 import { Base } from "@blazetrails/activerecord";
 import { Content } from "@blazetrails/actiontext";
+import type { RichText } from "@blazetrails/actiontext/rich-text.js";
 import { describe, expectTypeOf, it } from "vitest";
 
 class Message extends Base {
@@ -13,7 +14,10 @@ class Message extends Base {
 
 describe("hasRichText", () => {
   it("is declared on the model", () => {
-    expectTypeOf(Message.hasRichText).returns.toEqualTypeOf<void>();
+    const message = new Message();
+    expectTypeOf(message.content).toEqualTypeOf<RichText>();
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'contents' for a Message
+    void message.contents;
   });
 });
 

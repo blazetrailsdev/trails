@@ -7,7 +7,6 @@ import type { One } from "../../../attached/one.js";
 import { Servable } from "./blob/servable.js";
 import type { Blob } from "./blob.js";
 import { Filename } from "./filename.js";
-import type { Preview } from "./preview.js";
 import type { Service } from "../../../service.js";
 import type { VariantRecord } from "./variant-record.js";
 import { Variation } from "./variation.js";
@@ -75,7 +74,7 @@ export class VariantWithRecord {
   }
 
   async download(block?: (chunk: Uint8Array) => unknown): Promise<Uint8Array | void | null> {
-    const image = (await this.image) as (One & Pick<Preview, "download">) | null;
+    const image = (await this.image) as (One & Pick<Blob, "download">) | null;
     return (await image?.download(block)) ?? null;
   }
 

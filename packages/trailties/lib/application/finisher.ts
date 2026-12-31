@@ -117,7 +117,7 @@ Finisher.initializer("setup_main_autoloader", async function (this: FinisherHost
 
     autoloader.onLoad((_cpath: unknown, value: unknown) => {
       if (typeof value === "function" && rbObjIsKindOf(value, DescendantsTracker)) {
-        Dependencies._autoloadedTrackedClasses.add(value as new () => object);
+        Dependencies._autoloadedTrackedClasses.add(value as never);
       }
     });
   }
@@ -334,9 +334,8 @@ export async function _registerAutoloaded(_cpath: unknown, value: unknown): Prom
   /** @inventedArm rbFRequire — PERMANENT */
   await rbFRequire(ActionController.loadPath, "action_controller/metal");
   if (!(value.prototype instanceof ActionController.Metal)) {
-    const superclass = rbClassSuperclass(value as new () => object);
-    if (superclass != null)
-      DescendantsTracker.registerSubclass(superclass, value as new () => object);
+    const superclass = rbClassSuperclass(value as never);
+    if (superclass != null) DescendantsTracker.registerSubclass(superclass, value as never);
   }
   await runInherited(value);
 }

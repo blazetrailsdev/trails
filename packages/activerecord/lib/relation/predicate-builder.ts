@@ -1,8 +1,4 @@
-import type {
-  AssociationReflection,
-  BelongsToReflection,
-  ThroughReflection,
-} from "../reflection.js";
+import type { AssociationReflection, ThroughReflection } from "../reflection.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -110,11 +106,11 @@ export class PredicateBuilder {
           .associatedTable(key, block as (name: string) => never)
           .predicateBuilder.expandFromHash(stringifyKeys(value));
       } else if ((associatedReflection = this.table.associatedWith(key)) != null) {
-        let klass: typeof PolymorphicArrayValue | typeof AssociationQueryValue | undefined;
+        let klass: QueryValueClass | undefined;
 
         if (associatedReflection.isPolymorphic()) {
           if (!Array.isArray(value)) value = [value];
-          klass = PolymorphicArrayValue;
+          klass = PolymorphicArrayValue as QueryValueClass;
         } else if (associatedReflection.isThroughReflection()) {
           const associatedTable = this.table.associatedTable(key);
 
@@ -124,7 +120,7 @@ export class PredicateBuilder {
         }
 
         klass ||= AssociationQueryValue;
-        const queries = new klass(associatedReflection as BelongsToReflection, value as unknown[])
+        const queries = new klass(associatedReflection as AssociationReflection, value)
           .queries()
           .map((query) =>
             isSameHash(query, attributes) ? [this.get(key, value)] : this.expandFromHash(query),
@@ -295,6 +291,9 @@ PredicateBuilder.RangeHandler = RangeHandler;
 PredicateBuilder.RelationHandler = RelationHandler;
 
 type Attributes = Record<string, unknown> | Map<unknown, unknown>;
+type QueryValueClass = new (
+  ...args: ConstructorParameters<typeof AssociationQueryValue>
+) => AssociationQueryValue | PolymorphicArrayValue;
 
 function entriesOf(attributes: string[] | Attributes): [string | string[], unknown][] {
   if (Array.isArray(attributes)) return attributes.map((key) => [key, undefined]);
