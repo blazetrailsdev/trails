@@ -456,8 +456,15 @@ const RUBY_GLOB =
 
 const OWN_SORBET = /^(?:(?:class|module)\s+T\b(?!::)|T\s*=[^=~]|\s*def\s+(?:self\.)?sig\b)/m;
 
-async function isSorbetApp(rubyRoot: string): Promise<boolean> {
-  const files = await globFiles(rubyRoot, RUBY_GLOB);
+async function claimedFiles(rubyRoot: string, levels: ResolvedLevels, base = RUBY_GLOB) {
+  const claims = configuredGlobs(levels).filter((c) => base === RUBY_GLOB || c.level !== "schema");
+  const globs = [base, ...claims.map(({ glob }) => globOf(glob))];
+  const found = await Promise.all(globs.map((glob) => globFiles(rubyRoot, glob)));
+  return [...new Set(found.flat())];
+}
+
+async function isSorbetApp(rubyRoot: string, levels: ResolvedLevels): Promise<boolean> {
+  const files = (await claimedFiles(rubyRoot, levels)).filter((f) => f.endsWith(".rb"));
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
   return !sources.some((source) => OWN_SORBET.test(source));
 }
@@ -482,29 +489,24 @@ export async function extractRuby(
   cache: ExtractCache = new ExtractCache(),
   ruby = "ruby",
 ): Promise<Record<string, RubyFile>> {
-  const isSorbet = await isSorbetApp(rubyRoot);
+  const isSorbet = await isSorbetApp(rubyRoot, levels);
   const read = async (side: string, files: string[], levelFor: (file: string) => string) => {
     const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
     const parse = (missed: Record<string, string>): Promise<Record<string, RubyFile>> => {
       const given = Object.entries(missed).map(([f, source]) => [f, [levelFor(f), source]]);
       return parseRuby(levels, Object.fromEntries(given), ruby, isSorbet);
     };
-    return cache.fetch(
-      isSorbet ? side : `${side} own T`,
-      Object.fromEntries(files.map((f, i) => [f, sources[i]])),
-      parse,
-    );
+    const byFile = Object.fromEntries(files.map((f, i) => [f, sources[i]]));
+    return cache.fetch(isSorbet ? side : `${side} own T`, byFile, parse);
   };
   const configured = await globFiles(rubyRoot, DATABASE_YML);
   const config = await read("databases", configured, () => "databases");
   const { environments } = config[DATABASE_YML] ?? {};
   const databases = await mergeDatabases(rubyRoot, environments, levels.schema);
-  const globs = [RUBY_GLOB, ...configuredGlobs(levels).map(({ glob }) => globOf(glob))];
-  const found = await Promise.all(globs.map((glob) => globFiles(rubyRoot, glob)));
   const named = (databases?.configs ?? []).flatMap((database) => database.dumps);
   const present = await Promise.all(named.map((f) => globFiles(rubyRoot, f)));
   const dumps = present.flat().filter((f) => /\.rb$/.test(f));
-  const files = [...new Set(found.flat())]
+  const files = (await claimedFiles(rubyRoot, levels))
     .filter((f) => !dumps.includes(f) && !migrationsDatabase(f, databases))
     .filter((f) => {
       if (roleOf(f, levels) !== "schema") return /\.rb$/.test(f);
@@ -585,10 +587,7 @@ export async function readCalls(
       if (table !== undefined) (columns[table] ??= new Set(["id"])).add(column);
     }
   }
-  const claimed = configuredGlobs(levels).filter(({ level }) => level !== "schema");
-  const globs = [CALLS_GLOB, ...claimed.map(({ glob }) => globOf(glob))];
-  const found = await Promise.all(globs.map((glob) => globFiles(rubyRoot, glob)));
-  const files = [...new Set(found.flat())]
+  const files = (await claimedFiles(rubyRoot, levels, CALLS_GLOB))
     .filter((f) => /\.(rb|erb|jbuilder|builder|ruby)$/.test(f))
     .sort();
   const sources = await Promise.all(files.map((f) => File.readAsync(File.join(rubyRoot, f))));
@@ -599,8 +598,9 @@ export async function readCalls(
   const all = JSON.stringify(Object.fromEntries(drawn));
   const { all: routes } = await extractCalls<string[]>("routes", { all }, cache);
   const inflections = await readInflections({ rubyRoot }, cache);
-  const calls = await extractCalls<CallFile>("calls", byFile, cache, await isSorbetApp(rubyRoot));
-  const gemOf = await readGemOwners({ rubyRoot, levels });
+  const isSorbet = await isSorbetApp(rubyRoot, levels);
+  const calls = await extractCalls<CallFile>("calls", byFile, cache, isSorbet);
+  const gemOf = await readGemOwners(rubyRoot, levels);
   return [calls, { columns, routes, gemOf, ...inflections }];
 }
 

@@ -206,10 +206,7 @@ export interface GemOwner {
 
 export type GemOwners = (constant: string, isExact?: boolean) => GemOwner | undefined;
 
-export async function readGemOwners({
-  rubyRoot,
-  levels,
-}: Pick<App, "rubyRoot" | "levels">): Promise<GemOwners> {
+export async function readGemOwners(rubyRoot: string, levels: App["levels"]): Promise<GemOwners> {
   const registry = await loadGemRegistry();
   const lock = File.join(rubyRoot, "Gemfile.lock");
   const locked = (await File.isFileAsync(lock)) ? await File.readAsync(lock) : "";
@@ -223,7 +220,7 @@ export async function readGemOwners({
   const suffixed = rows.map((row) => [plain(row.gem.replace(/-(rails|ruby)$/, "")), row] as const);
   const owners = [...rows, ...covered].map((owner) => [plain(owner.gem), owner] as const);
   const named = new Map<string, GemOwner>([...suffixed, ...owners]);
-  const unported = rows.filter(({ gem, isCovered }) => !isCovered && gem.includes("-"));
+  const unported = rows.filter((row) => !row.isCovered && row.gem.includes("-")).reverse();
   const prefixed = new Map(unported.map((owner) => [plain(owner.gem.split("-")[0]), owner]));
   const frameworks = new Set(
     Object.keys(registry.ported)

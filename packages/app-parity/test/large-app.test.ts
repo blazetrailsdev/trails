@@ -377,8 +377,8 @@ end`,
       "      - BSerializer attributes title (app/serializers/b_serializer.rb:2)",
       "      + BSerializer attributes isbn",
     ]);
-    const plain = (await itemsOf({ ...app, levels: resolveLevels() })).map((i) => i.name);
-    expect(plain).toEqual(["CHelper", "AJob#perform", "BSerializer"]);
+    const plain = await itemsOf({ ...app, levels: resolveLevels() });
+    expect(plain.map((i) => i.name)).toEqual(["CHelper", "AJob#perform", "BSerializer"]);
   });
 
   const where = ["r.rb:1", "ported"];
@@ -454,14 +454,20 @@ class Color < T::Enum; enums do Red = new("r") end; end`;
     );
 
     const own = "module T; def self.must(x) = x; end\nclass Shelf; sig; def a = T.must(1); end";
-    const kept = await readinessOf({ "rails/app/models/shelf.rb": own });
-    expect(namesOf(kept.levels.models!)).toContain("Shelf.sig");
+    for (const file of ["app/models/shelf.rb", "packs/pay/app/models/shelf.rb"]) {
+      await rm(`${dir}/rails`, { recursive: true });
+      const kept = await readinessOf(
+        { [`rails/${file}`]: own },
+        { models: { paths: ["**/app/models/**"] } },
+      );
+      expect(namesOf(kept.levels.models!)).toContain("Shelf.sig");
+    }
   });
 
   it("counts calls to the gems trails covers apart from those with no port", async () => {
     const { levels } = await readinessOf({
       "rails/Gemfile.lock":
-        "GEM\n  specs:\n    acme-kit (1.0)\n    turbo-rails (2.0)\n    widget (1.0)\n\nDEPENDENCIES\n  acme-kit\n  widget\n",
+        "GEM\n  specs:\n    acme-core (1.0)\n    acme-kit (1.0)\n      acme-core\n    turbo-rails (2.0)\n    widget (1.0)\n\nDEPENDENCIES\n  acme-kit\n  widget\n",
       "rails/app/models/widget.rb": "module Widget; end",
       "rails/app/models/c.rb":
         "class C\n  def a = I18n.t(:a)\n  def b = I18n.with_locale(:a)\n  def c = AcmeKit::Client.go\n  def d = Pay.x; def f = Web::Thing.x; def g = Turbo::X.y\n  def e = Widget.x\nend",
