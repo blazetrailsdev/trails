@@ -281,7 +281,7 @@ export const CollectionHelpers = defineModule(
     },
 
     /** @internal */
-    hiddenFieldName(this: CollectionHelpersHost): string {
+    hiddenFieldName(this: Pick<CollectionHelpersHost, "tagName" | "_options">): string {
       return `${this.tagName(false, this._options["index"])}`;
     },
   },

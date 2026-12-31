@@ -27,7 +27,8 @@ export class Base {
   protected _templateObject: FormTagHelperHost;
   protected _skipDefaultIds: unknown;
   protected _allowMethodNamesOutsideObject: unknown;
-  protected _options: Record<string, unknown>;
+  /** @internal */
+  _options: Record<string, unknown>;
   protected _generateIndexedNames: boolean;
   protected _autoIndex: unknown;
   private _sanitizedMethodName?: string;
@@ -188,7 +189,8 @@ export class Base {
     this.prototype.addDefaultNameAndId = this.prototype.addDefaultNameAndField;
   }
 
-  protected tagName(multiple: unknown = false, index: unknown = null): string {
+  /** @internal */
+  tagName(multiple: unknown = false, index: unknown = null): string {
     return this._templateObject.fieldName(this._objectName, this.sanitizedMethodName(), {
       multiple: multiple,
       index: index,

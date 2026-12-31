@@ -1,5 +1,4 @@
-const PAPER_TRAIL = "@blazetrails/paper-trail";
-const MODEL = `import("${PAPER_TRAIL}").PaperTrailModel`;
+const MODEL = `import("@blazetrails/paper-trail").PaperTrailModel`;
 const UNKNOWN = Symbol.for("@blazetrails/unknown-argument");
 
 interface Options {
@@ -18,8 +17,11 @@ export function hasPaperTrail([options]: readonly unknown[]) {
   ) as Options;
   const isHash = typeof versions === "object" && versions !== null;
   return {
-    interfaces: [{ from: PAPER_TRAIL, name: "PaperTrailInstance" }],
     members: [
+      ...["paperTrail", "paperTrailOptions", "paperTrailEvent"].map((name) => ({
+        name,
+        type: `${MODEL}["${name}"]`,
+      })),
       ...named(version, "version"),
       ...named(isHash ? (versions as Options).name : versions, "versions"),
     ],

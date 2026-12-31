@@ -11,7 +11,6 @@ import {
   extractTableRefFromInsertSql,
   transactionIsolationLevels,
   type ExplainOption,
-  type DatabaseStatementsDefaultsHost,
 } from "../abstract/database-statements.js";
 import { ExplainPrettyPrinter } from "./explain-pretty-printer.js";
 import { b } from "@blazetrails/ruby-compat/string/b";
@@ -95,7 +94,7 @@ export function isWriteQuery(sql: string | null): boolean {
 }
 
 /** @internal */
-interface ExecInsertHost extends DatabaseStatementsDefaultsHost {
+interface ExecInsertHost extends ThisParameterType<typeof DatabaseStatements.execInsert> {
   quote: LastInsertIdResultHost["quote"];
   isUseInsertReturning(): boolean;
   lock: { synchronize<T>(block: () => Promise<T>): Promise<T> };

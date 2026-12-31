@@ -61,6 +61,7 @@ export class DatabaseAuthenticatable {
   /** @noRailsEquivalent PERMANENT */
   static readonly [classModule] = true;
   declare static ClassMethods: typeof ClassMethods;
+  declare ["constructor"]: DatabaseAuthenticatableClass;
 
   /** @internal */
   declare _password?: string | null;
@@ -107,8 +108,9 @@ export class DatabaseAuthenticatable {
   set password(newPassword: string | null) {
     this._password = newPassword;
     if (isPresent(this._password)) {
-      const record = this as unknown as DatabaseAuthenticatableRecord;
-      record.encrypted_password = record.passwordDigest(this._password!);
+      (this as unknown as DatabaseAuthenticatableRecord).encrypted_password = this.passwordDigest(
+        this._password!,
+      );
     }
   }
 
@@ -196,7 +198,7 @@ export class DatabaseAuthenticatable {
    * @internal
    * @missingRailsName class — PERMANENT
    */
-  passwordDigest(this: DatabaseAuthenticatableRecord, password: string): string {
+  passwordDigest(password: string): string {
     return Devise.Encryptor!.digest(this.constructor, password);
   }
 
