@@ -188,12 +188,10 @@ export abstract class AuthenticatorResponse {
 
   /** @internal */
   protected isNeedsTopOriginVerification(): boolean {
-    const crossOrigin = this.clientData().crossOrigin();
-    const topOrigin = this.clientData().topOrigin();
-
     return (
       this.relyingParty.verifyCrossOrigin &&
-      ((crossOrigin != null && crossOrigin !== false) || (topOrigin != null && topOrigin !== false))
+      ((this.clientData().crossOrigin() ?? false) !== false ||
+        (this.clientData().topOrigin() ?? false) !== false)
     );
   }
 }

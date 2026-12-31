@@ -239,7 +239,7 @@ export abstract class Base {
   protected isValidSignature(
     authenticatorData: AuthenticatorData,
     clientDataHash: Uint8Array,
-    publicKey: PKey = this.attestationCertificate()!.publicKey!,
+    publicKey: PKey = this.attestationCertificate()!.publicKey,
   ): boolean {
     try {
       if (!this.coseAlgorithm().isCompatibleKey(publicKey)) {

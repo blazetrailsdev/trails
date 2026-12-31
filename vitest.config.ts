@@ -586,26 +586,13 @@ const alias = {
     __dirname,
     "packages/android-key-attestation/lib/index.ts",
   ),
-  "@blazetrails/tpm-key-attestation/bin-data": path.resolve(
-    __dirname,
-    "packages/tpm-key-attestation/lib/bin-data.ts",
-  ),
-  "@blazetrails/tpm-key-attestation/openssl/signature-algorithm": path.resolve(
-    __dirname,
-    "packages/tpm-key-attestation/lib/openssl/signature-algorithm.ts",
-  ),
+  "@blazetrails/tpm-key-attestation/":
+    path.resolve(__dirname, "packages/tpm-key-attestation/lib") + "/",
   "@blazetrails/tpm-key-attestation": path.resolve(
     __dirname,
     "packages/tpm-key-attestation/lib/index.ts",
   ),
-  "@blazetrails/webauthn/u2f-migrator": path.resolve(
-    import.meta.dirname,
-    "packages/webauthn/lib/u2f-migrator.ts",
-  ),
-  "@blazetrails/webauthn/fake-client": path.resolve(
-    __dirname,
-    "packages/webauthn/lib/fake-client.ts",
-  ),
+  "@blazetrails/webauthn/": path.resolve(__dirname, "packages/webauthn/lib") + "/",
   "@blazetrails/webauthn": path.resolve(__dirname, "packages/webauthn/lib/index.ts"),
   "@blazetrails/msgpack": path.resolve(__dirname, "packages/msgpack/lib/index.ts"),
   "@blazetrails/pg": path.resolve(__dirname, "packages/pg/lib/index.ts"),

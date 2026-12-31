@@ -25,7 +25,7 @@ class Error extends StandardError {}
 export class KeyAttestation {
   /** @noRailsEquivalent PERMANENT */
   declare static VERSION: typeof VERSION;
-  static readonly Error = Error;
+  declare static readonly Error: typeof Error;
 
   static get TRUSTED_CERTIFICATES(): Certificate[] {
     if (trustedCertificates === undefined) {
@@ -169,10 +169,8 @@ export class KeyAttestation {
 }
 
 constSet(KeyAttestation, "VERSION", VERSION);
+constSet(KeyAttestation, "Error", Error);
 TPM.KeyAttestation = KeyAttestation;
 
 import { defineConstants } from "@blazetrails/ruby-compat/classpath";
-defineConstants([
-  [() => KeyAttestation, null, "TPM::KeyAttestation"],
-  [() => Error, null, "TPM::KeyAttestation::Error"],
-]);
+defineConstants([[() => KeyAttestation, null, "TPM::KeyAttestation"]]);

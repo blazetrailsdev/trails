@@ -67,7 +67,7 @@ export class FidoU2f extends Base {
 
   /** @internal */
   private certificatePublicKey(): PKey {
-    return this.attestationCertificate()!.publicKey!;
+    return this.attestationCertificate()!.publicKey;
   }
 
   /** @internal */

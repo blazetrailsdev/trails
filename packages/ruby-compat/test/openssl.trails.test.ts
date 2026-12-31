@@ -82,10 +82,51 @@ describe("OpenSSL::X509::Name", () => {
   });
 
   it("keeps the bytes of a string that is not UTF-8, and refuses a UTF8String that is not", () => {
-    expect(named(0x14, 0xe8).toA()).toEqual([["CN", "\xe8", 0x14]]);
+    expect(named(0x14, 0xe8).toA()).toEqual([["CN", Uint8Array.of(0xe8), 0x14]]);
     expect(named(0x14, 0xe8).toString()).toBe("/CN=\\xE8");
     expect(named(0x1e, 0, 0x61).toString()).toBe("/CN=\\x00a");
     expect(() => named(0x0c, 0xff)).toThrow(OpenSSL.X509.NameError);
+  });
+
+  it.each([
+    ["a BMPString of odd length", 0x1e, [0, 0x61, 0]],
+    ["a BMPString surrogate", 0x1e, [0xd8, 0]],
+    ["a surrogate pair in a BMPString", 0x1e, [0xd8, 0x3d, 0xde, 0]],
+    ["a UniversalString of a bad length", 0x1c, [0, 0, 0x61]],
+    ["a UniversalString surrogate", 0x1c, [0, 0, 0xd8, 0]],
+    ["a UniversalString above U+10FFFF", 0x1c, [0, 0x11, 0, 0]],
+    ["a UTF8String surrogate", 0x0c, [0xed, 0xa0, 0x80]],
+    ["a VisibleString", 0x1a, [0x61]],
+    ["an INTEGER", 0x02, [5]],
+    ["a UTCTime", 0x17, [0x31]],
+    ["an OCTET STRING", 0x04, [0xe8]],
+  ])("refuses %s, as d2i_X509_NAME does", (_, tag, bytes) => {
+    expect(() => named(tag, ...bytes)).toThrow(OpenSSL.X509.NameError);
+    expect(() => new OpenSSL.X509.Name([["CN", Uint8Array.from(bytes), tag]])).toThrow(
+      OpenSSL.X509.NameError,
+    );
+  });
+
+  it.each([
+    [0x14, [0xe8]],
+    [0x13, [0xe8]],
+    [0x16, [0xe8]],
+    [0x0c, [0xc3, 0xa8]],
+    [0x1e, [0, 0xe9]],
+    [0x1e, []],
+    [0x1c, [0, 1, 0xf6, 0]],
+    [0x12, [0x31]],
+  ])("new(to_a) keeps the name for type %i", (tag, bytes) => {
+    const name = named(tag, ...bytes);
+    const copy = new OpenSSL.X509.Name(name.toA());
+    expect(copy.toDer()).toEqual(name.toDer());
+    expect(copy.equals(name)).toBe(true);
+  });
+
+  it("new encodes text as UTF-8 for every string type", () => {
+    expect([...new OpenSSL.X509.Name([["CN", "é", 0x14]]).toDer()].slice(-4)).toEqual([
+      0x14, 2, 0xc3, 0xa9,
+    ]);
   });
 });
 

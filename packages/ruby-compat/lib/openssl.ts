@@ -919,7 +919,7 @@ export function verifyCertificateIdentity(cert: Certificate, hostname: string): 
   if (shouldVerifyCommonName) {
     for (const [oid, value] of cert.subject._entries) {
       if (oid === "CN") {
-        if (verifyHostname(hostname, value)) return true;
+        if (typeof value === "string" && verifyHostname(hostname, value)) return true;
       }
     }
   }
@@ -1648,6 +1648,12 @@ function _txt2oid(name: string): string | undefined {
 
 const ASN1_MASK_CANON = [0x0c, 0x13, 0x14, 0x16, 0x1a, 0x1c, 0x1e];
 
+/** The types `d2i_X509_NAME` reads for an entry (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509name.c:169`). */
+const NAME_ENTRY_TYPES = [
+  0x03, 0x07, 0x08, 0x09, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x12, 0x13, 0x14, 0x16, 0x1c, 0x1d, 0x1e,
+  0x30,
+];
+
 /** `DEFAULT_OBJECT_TYPE` (`vendor/ruby/v3.3.11/ext/openssl/ossl_x509name.c:553`), `V_ASN1_UTF8STRING`. */
 const DEFAULT_OBJECT_TYPE = 0x0c;
 
@@ -2363,23 +2369,35 @@ function _derToNameValues(der: Uint8Array): [string, Uint8Array, number][] {
     });
 }
 
-function _derToNameEntries(der: Uint8Array): [string, string, number][] {
+function _isNameValue(value: Uint8Array, type: number): boolean {
+  if (!NAME_ENTRY_TYPES.includes(type)) return false;
+  try {
+    _asn1StringToText(value, type);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function _derToNameEntries(der: Uint8Array): [string, string | Uint8Array, number][] {
   const seq = ASN1.decode(der);
   if (!(seq instanceof ASN1.Sequence)) throw new NameError("d2i_X509_NAME");
-  return _derToNameValues(der).map(([oid, value, type]) => [
-    oid,
-    type === ASN1.UTF8STRING ? _decodeUtf8(value) : _byteString(value),
-    type,
-  ]);
+  return _derToNameValues(der).map(([oid, value, type]) => {
+    if (!_isNameValue(value, type)) throw new NameError("d2i_X509_NAME");
+    if (type === ASN1.UTF8STRING) return [oid, _decodeUtf8(value), type];
+    return [oid, value.every((byte) => byte < 0x80) ? _byteString(value) : value, type];
+  });
 }
 
 function _asn1StringToText(value: Uint8Array, type: number): string {
   if (type === ASN1.UTF8STRING) return _decodeUtf8(value);
   const width = type === 0x1c ? 4 : type === 0x1e ? 2 : 1;
+  if (value.length % width !== 0) throw new ArgumentError("invalid string length");
   let text = "";
   for (let at = 0; at < value.length; at += width) {
     const char = value.subarray(at, at + width).reduce((n, byte) => n * 256 + byte, 0);
-    text += char > 0x10ffff ? `\\u{${char.toString(16)}}` : String.fromCodePoint(char);
+    if (char >= 0xd800 && char <= 0xdfff) throw new RangeError("invalid codepoint");
+    text += String.fromCodePoint(char);
   }
   return text;
 }
@@ -2474,7 +2492,7 @@ export class Name {
    * @internal
    * @noRailsEquivalent PERMANENT
    */
-  readonly _entries: [string, string, number][];
+  readonly _entries: [string, string | Uint8Array, number][];
   private readonly _der: Uint8Array | null = null;
 
   /**
@@ -2483,14 +2501,18 @@ export class Name {
    */
   constructor(
     arg:
-      ([string, string] | [string, string, number])[] | Uint8Array | { toDer(): Uint8Array } = [],
+      | ([string, string | Uint8Array] | [string, string | Uint8Array, number])[]
+      | Uint8Array
+      | { toDer(): Uint8Array } = [],
   ) {
     if (Array.isArray(arg)) {
-      this._entries = arg.map(([oid, value, type]) => [
-        oid,
-        value,
-        type ?? OBJECT_TYPE_TEMPLATE[oid] ?? DEFAULT_OBJECT_TYPE,
-      ]);
+      this._entries = arg.map(([oid, value, type]) => {
+        type ??= OBJECT_TYPE_TEMPLATE[oid] ?? DEFAULT_OBJECT_TYPE;
+        if (!_isNameValue(typeof value === "string" ? _utf8(value) : value, type)) {
+          throw new NameError("X509_NAME_add_entry_by_txt");
+        }
+        return [oid, value, type];
+      });
       return;
     }
     this._der = arg instanceof Uint8Array ? arg : arg.toDer();
@@ -2540,7 +2562,7 @@ export class Name {
    *
    * @noRailsEquivalent PERMANENT
    */
-  toA(): [string, string, number][] {
+  toA(): [string, string | Uint8Array, number][] {
     return this._entries.map((entry) => [...entry]);
   }
 
@@ -2574,7 +2596,10 @@ export class Name {
       ...this._entries.map(([key, value, type]) => {
         const oid = _txt2oid(key);
         if (oid === undefined) throw new ArgumentError(`invalid field name: ${key}`);
-        return _der(0x31, _der(0x30, _derOid(oid), _der(type, _utf8(value))));
+        return _der(
+          0x31,
+          _der(0x30, _derOid(oid), _der(type, typeof value === "string" ? _utf8(value) : value)),
+        );
       }),
     );
   }

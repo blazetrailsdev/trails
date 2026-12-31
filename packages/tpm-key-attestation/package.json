@@ -16,13 +16,13 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./bin-data": {
-      "types": "./dist/bin-data.d.ts",
-      "default": "./dist/bin-data.js"
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
     },
-    "./openssl/signature-algorithm": {
-      "types": "./dist/openssl/signature-algorithm.d.ts",
-      "default": "./dist/openssl/signature-algorithm.js"
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
     }
   },
   "files": [

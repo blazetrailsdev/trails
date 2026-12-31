@@ -91,7 +91,7 @@ export class AIKCertificate extends SimpleDelegator {
       return (
         sanExtension.critical &&
         this.tpmManufacturer() !== "" &&
-        Object.hasOwn(VENDOR_IDS, this.tpmManufacturer()!) &&
+        Object.hasOwn(VENDOR_IDS, this.tpmManufacturer() as string) &&
         this.tpmModel() !== "" &&
         this.tpmVersion() !== ""
       );
@@ -105,7 +105,7 @@ export class AIKCertificate extends SimpleDelegator {
   }
 
   /** @internal */
-  private tpmManufacturer(): string | null {
+  private tpmManufacturer(): string | Uint8Array | null {
     const sanName = this.sanName();
     if (sanName) {
       return sanName.find(([oid]) => oid === AIKCertificate.OID_TCG_AT_TPM_MANUFACTURER)![1];
@@ -114,7 +114,7 @@ export class AIKCertificate extends SimpleDelegator {
   }
 
   /** @internal */
-  private tpmModel(): string | null {
+  private tpmModel(): string | Uint8Array | null {
     const sanName = this.sanName();
     if (sanName) {
       return sanName.find(([oid]) => oid === AIKCertificate.OID_TCG_AT_TPM_MODEL)![1];
@@ -123,7 +123,7 @@ export class AIKCertificate extends SimpleDelegator {
   }
 
   /** @internal */
-  private tpmVersion(): string | null {
+  private tpmVersion(): string | Uint8Array | null {
     const sanName = this.sanName();
     if (sanName) {
       return sanName.find(([oid]) => oid === AIKCertificate.OID_TCG_AT_TPM_VERSION)![1];
@@ -132,7 +132,7 @@ export class AIKCertificate extends SimpleDelegator {
   }
 
   /** @internal */
-  private sanName(): [string, string, number][] | null {
+  private sanName(): [string, string | Uint8Array, number][] | null {
     const sanExtension = this.sanExtension();
     if (sanExtension) {
       const { ASN1, X509 } = OpenSSL;

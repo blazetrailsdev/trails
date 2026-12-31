@@ -16,13 +16,13 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./fake-client": {
-      "types": "./dist/fake-client.d.ts",
-      "default": "./dist/fake-client.js"
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
     },
-    "./u2f-migrator": {
-      "types": "./dist/u2f-migrator.d.ts",
-      "default": "./dist/u2f-migrator.js"
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
     }
   },
   "files": [
