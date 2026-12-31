@@ -150,7 +150,7 @@ function codeMask(
   const mask = new Array<boolean>(code.length).fill(false);
   const templateDepths: number[] = [];
   const templateBraces: number[] = [];
-  const parens: number[] = [];
+  const open: number[] = [];
   let group: number | undefined;
   let inTemplate = false;
   let depth = 0;
@@ -196,7 +196,7 @@ function codeMask(
       const end = code.indexOf("*/", i + 2);
       const after = end === -1 ? code.length : end + 2;
       while (i < after) comments[i++] = true;
-    } else if (ch === "/" && isRegexStart(code, i, prev, group)) {
+    } else if (ch === "/" && isRegexStart(uncommented(code, comments), i, prev, group)) {
       let inClass = false;
       i++;
       while (i < code.length && (code[i] !== "/" || inClass)) {
@@ -212,8 +212,8 @@ function codeMask(
       mask[i] = true;
       if (ch === "{") depth++;
       else if (ch === "}") depth--;
-      else if (ch === "(") parens.push(i);
-      else if (ch === ")") group = parens.pop();
+      if (/[({]/.test(ch)) open.push(i);
+      else if (/[)}]/.test(ch)) group = open.pop();
       if (!/\s/.test(ch)) prev = ch;
       i++;
     }
@@ -222,9 +222,22 @@ function codeMask(
   return mask;
 }
 
+function uncommented(code: string, comments: boolean[]): string {
+  return code
+    .split("")
+    .map((ch, i) => (comments[i] && ch !== "\n" ? " " : ch))
+    .join("");
+}
+
+function startsStatement(code: string, open: number): boolean {
+  const head = code.slice(0, open);
+  if (code[open] === "(") return CONTROL_RE.test(head);
+  return BLOCK_OPEN_RE.test(head) || DECLARATION_RE.test(head);
+}
+
 function isRegexStart(code: string, i: number, prev: string, group?: number): boolean {
   if (prev === "") return true;
-  if (prev === ")") return CONTROL_RE.test(code.slice(0, group ?? 0));
+  if (/[)}]/.test(prev)) return group !== undefined && startsStatement(code, group);
   if (prev === "+" || prev === "-") {
     const before = code.slice(0, i).trimEnd();
     return before[before.length - 2] !== prev;
@@ -502,10 +515,7 @@ function forEachClose(value: string, index: number, awaits: Awaits): string {
 function withoutComments(value: string): string {
   const comments: boolean[] = [];
   codeMask(value, comments);
-  return value
-    .split("")
-    .map((ch, i) => (comments[i] && ch !== "\n" ? " " : ch))
-    .join("");
+  return uncommented(value, comments);
 }
 
 const STATEMENT_AFTER_BRACE_RE =
@@ -520,6 +530,9 @@ function statementAfterClose(after: string, brace: boolean): number {
 
 const BLOCK_OPEN_RE =
   /(?:^|[;{}]|\)|=>|(?<![\w$.])(?:else|do|try|finally|(?:default|case\b[^;{}]*?)\s*:))\s*$/;
+
+const DECLARATION_RE =
+  /(?:(?<![\w$.])(?:class|enum|interface|namespace)\s[^;{}()]*|\)\s*:\s*[\w$][^;{}()=?,]*|(?:^|[;}])\s*[\w$]+\s*:|[\w$)\]"'`]\s*\n)\s*$/;
 
 function closedBrackets(value: string, mask?: boolean[]): Map<number, number> {
   const closed = new Map<number, number>();
@@ -551,41 +564,47 @@ type Piece = TseNode & {
 const LITERAL_RE = /^\}(?:\\[\s\S]|\$(?!\{)|[^`\\$])*(?:`|\$\{)/;
 
 function* splitLiterals(nodes: TseNode[]): Generator<TseNode & { literal?: boolean }> {
-  const open: boolean[] = [];
-  const headers: boolean[] = [];
+  const open: [bracket: string, opens: "literal" | "statement" | null][] = [];
   for (const node of nodes) {
-    let rest = node;
-    let outer = headers.length;
-    for (let i = 0, mask = codeMask(node.value); i < rest.value.length; i++) {
-      const ch = rest.value[i];
-      if (node.kind === "text" || !mask[i] || !/[{}()]/.test(ch)) continue;
-      if (ch === "(") headers.push(CONTROL_RE.test(rest.value.slice(0, i)));
-      if (ch === ")") {
-        const isHeader = headers.pop() === true && headers.length < outer;
-        outer = Math.min(outer, headers.length);
-        if (!isHeader || !/^\s*\/(?![/*])/.test(withoutComments(rest.value).slice(i + 1))) continue;
-        yield { ...slicedNode(rest, 0, i + 1), kind: "code", continues: true };
-        rest = slicedNode(rest, i + 1);
-        mask = codeMask(rest.value);
-        i = -1;
+    if (node.kind === "text") {
+      yield node;
+      continue;
+    }
+    let rest: TseNode = node;
+    let text = withoutComments(rest.value);
+    let mask = codeMask(rest.value);
+    let outer = open.length;
+    let i = 0;
+    const resume = (at: number): void => {
+      rest = slicedNode(rest, at);
+      text = withoutComments(rest.value);
+      mask = codeMask(rest.value);
+      outer = open.length;
+      i = -1;
+    };
+    for (; i < text.length; i++) {
+      const ch = text[i];
+      if (!mask[i] || !/[{}()]/.test(ch)) continue;
+      if (/[({]/.test(ch)) {
+        const isLiteral = ch === "{" && text[i - 1] === "$" && !mask[i - 1];
+        open.push([ch, isLiteral ? "literal" : startsStatement(text, i) ? "statement" : null]);
+        continue;
       }
-      if (!/[{}]/.test(ch)) continue;
-      if (ch === "{") open.push(rest.value[i - 1] === "$" && !mask[i - 1]);
-      else if (open.pop() === true) {
+      while (ch === "}" && open.at(-1)?.[0] === "(") open.pop();
+      const opens = open.pop()?.[1];
+      const isOuter = open.length < outer;
+      outer = Math.min(outer, open.length);
+      if (opens === "literal") {
         const literal = LITERAL_RE.exec(rest.value.slice(i))?.[0] ?? "}";
+        const end = i + literal.length;
+        const continues = literal.endsWith("{") || rest.value.slice(end).trim() !== "";
         yield { ...slicedNode(rest, 0, i), kind: "code", continues: true };
-        const tail = slicedNode(rest, i + literal.length);
-        const continues = literal.endsWith("{") || tail.value.trim() !== "";
-        yield {
-          ...slicedNode(rest, i, i + literal.length),
-          kind: "code",
-          continues,
-          literal: true,
-        };
-        if (literal.endsWith("{")) open.push(true);
-        rest = tail;
-        mask = codeMask(rest.value);
-        i = -1;
+        yield { ...slicedNode(rest, i, end), kind: "code", continues, literal: true };
+        if (literal.endsWith("{")) open.push(["{", "literal"]);
+        resume(end);
+      } else if (opens === "statement" && isOuter && /^\s*\/(?![/*])/.test(text.slice(i + 1))) {
+        yield { ...slicedNode(rest, 0, i + 1), kind: "code", continues: true };
+        resume(i + 1);
       }
     }
     if (rest === node || rest.value.trim() !== "") yield rest;
