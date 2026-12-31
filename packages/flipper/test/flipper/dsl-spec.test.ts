@@ -1,3 +1,4 @@
+import { Set } from "@blazetrails/ruby-compat/set";
 import { Thread } from "@blazetrails/ruby-compat/thread";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DSL } from "../../lib/dsl.js";

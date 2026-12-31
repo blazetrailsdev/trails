@@ -1,3 +1,4 @@
+import { Set } from "@blazetrails/ruby-compat/set";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OperationLogger } from "../../../lib/adapters/operation-logger.js";

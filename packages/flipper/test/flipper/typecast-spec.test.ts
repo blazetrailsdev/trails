@@ -1,6 +1,7 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
 import { rbInspect, rbObjAsString } from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { b } from "@blazetrails/ruby-compat/string/b";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 import { forceEncoding } from "@blazetrails/ruby-compat/string/force-encoding";

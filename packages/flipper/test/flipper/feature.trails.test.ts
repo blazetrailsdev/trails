@@ -1,4 +1,5 @@
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../../lib/flipper.js";
 import { buildMemoryAdapter } from "../support/spec-helpers.js";

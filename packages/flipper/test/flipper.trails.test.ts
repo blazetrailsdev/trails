@@ -6,6 +6,7 @@ import { kernelCatch, kernelThrow } from "@blazetrails/ruby-compat/kernel-catch"
 import { LOAD_PATH } from "@blazetrails/ruby-compat/load";
 import { NoMethodError } from "@blazetrails/ruby-compat/no-method-error";
 import { stdout } from "@blazetrails/ruby-compat/process-adapter";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { describe, expect, it } from "vitest";
 import { Flipper } from "../lib/flipper.js";

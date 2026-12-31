@@ -14,6 +14,7 @@ import {
   rbObjRespondTo,
 } from "@blazetrails/ruby-compat/object";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { encode } from "@blazetrails/ruby-compat/string/encode";
 import {
@@ -83,7 +84,12 @@ export class Typecast {
     if (value instanceof Set) return value as Set<T>;
     if (value == null || isEmpty(value)) return new Set<T>();
 
-    if (Array.isArray(value) || value instanceof Map || isPlainHash(value)) {
+    if (
+      Array.isArray(value) ||
+      value instanceof globalThis.Set ||
+      value instanceof Map ||
+      isPlainHash(value)
+    ) {
       return new Set((isPlainHash(value) ? Object.entries(value) : value) as Iterable<T>);
     } else if (rbObjRespondTo(value, "toSet")) {
       return (value as { toSet(): Set<T> }).toSet();
@@ -133,7 +139,7 @@ export class Typecast {
       }
       each(gates as Record<string, unknown>, ([gateKey, value]) => {
         let normalizedValue: unknown;
-        if (Array.isArray(value) || value instanceof Set) {
+        if (Array.isArray(value) || value instanceof globalThis.Set) {
           normalizedValue = value instanceof Set ? value : new Set(value);
         } else if (isPlainHash(value) || value instanceof Map) {
           normalizedValue = value;

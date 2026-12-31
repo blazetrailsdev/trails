@@ -1,5 +1,6 @@
 import { rbModAncestors } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Failsafe } from "../../../lib/adapters/failsafe.js";
 import { ReadOnly } from "../../../lib/adapters/read-only.js";

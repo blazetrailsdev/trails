@@ -1,4 +1,5 @@
 import { rbInspect } from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { isSymbol, stringToSym, symbolToS } from "@blazetrails/ruby-compat/symbol";
 import { DuplicateGroup } from "./errors.js";
 import { Registry } from "./registry.js";

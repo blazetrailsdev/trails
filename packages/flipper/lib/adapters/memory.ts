@@ -146,15 +146,12 @@ export class Memory {
           gates[gate.key] = rbObjAsString(thing.value);
           break;
         case "set":
-          if (!(gates[gate.key] instanceof globalThis.Set)) {
+          if (!(gates[gate.key] instanceof Set)) {
             throw new NoMethodError(
               `undefined method '|' for ${nameErrMesgReceiver(gates[gate.key])}`,
             );
           }
-          gates[gate.key] = new globalThis.Set([
-            ...(gates[gate.key] as globalThis.Set<string>),
-            rbObjAsString(thing.value),
-          ]);
+          gates[gate.key] = (gates[gate.key] as Set<string>).union([rbObjAsString(thing.value)]);
           break;
         case "json":
           gates[gate.key] = thing.value;
@@ -187,16 +184,14 @@ export class Memory {
           gates[gate.key] = rbObjAsString(thing.value);
           break;
         case "set":
-          if (!(gates[gate.key] instanceof globalThis.Set)) {
+          if (!(gates[gate.key] instanceof Set)) {
             throw new NoMethodError(
               `undefined method '-' for ${nameErrMesgReceiver(gates[gate.key])}`,
             );
           }
-          gates[gate.key] = new globalThis.Set(
-            [...(gates[gate.key] as globalThis.Set<string>)].filter(
-              (value) => value !== rbObjAsString(thing.value),
-            ),
-          );
+          gates[gate.key] = (gates[gate.key] as Set<string>).difference([
+            rbObjAsString(thing.value),
+          ]);
           break;
         case "json":
           delete gates[gate.key];

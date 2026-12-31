@@ -124,15 +124,15 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
     expect(await adapter.enable(feature, groupGate, flipper.group("early_access"))).toEqual(true);
 
     let result = await adapter.get(feature);
-    expect(result.groups).toEqual(new Set(["admins", "early_access"]));
+    expect(rbEqual(result.groups, new Set(["admins", "early_access"]))).toBe(true);
 
     expect(await adapter.disable(feature, groupGate, flipper.group("early_access"))).toEqual(true);
     result = await adapter.get(feature);
-    expect(result.groups).toEqual(new Set(["admins"]));
+    expect(rbEqual(result.groups, new Set(["admins"]))).toBe(true);
 
     expect(await adapter.disable(feature, groupGate, flipper.group("admins"))).toEqual(true);
     result = await adapter.get(feature);
-    expect(result.groups).toEqual(new Set());
+    expect(rbEqual(result.groups, new Set())).toBe(true);
   });
 
   it("can enable disable and get value for an actor gate", async () => {
@@ -242,7 +242,7 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
   it("converts group value to a string", async () => {
     expect(await adapter.enable(feature, groupGate, flipper.group("admins"))).toEqual(true);
     const result = await adapter.get(feature);
-    expect(result.groups).toEqual(new Set(["admins"]));
+    expect(rbEqual(result.groups, new Set(["admins"]))).toBe(true);
   });
 
   it("converts percentage of time integer value to a string", async () => {
@@ -382,7 +382,7 @@ export function sharedAdapterTests(newAdapter: () => Adapter | Promise<Adapter>)
   it("can double enable a group without error", async () => {
     expect(await adapter.enable(feature, groupGate, flipper.group("admins"))).toEqual(true);
     expect(await adapter.enable(feature, groupGate, flipper.group("admins"))).toEqual(true);
-    expect((await adapter.get(feature)).groups).toEqual(new Set(["admins"]));
+    expect(rbEqual((await adapter.get(feature)).groups, new Set(["admins"]))).toBe(true);
   });
 
   it("can double enable percentage without error", async () => {

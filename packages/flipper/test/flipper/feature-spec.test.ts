@@ -1,4 +1,5 @@
 import { rbInspect, rbObjClassname } from "@blazetrails/ruby-compat/object";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { AdapterFeature } from "../../lib/adapter.js";
 import type { DSL } from "../../lib/dsl.js";

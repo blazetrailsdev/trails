@@ -1,5 +1,6 @@
 import { rbObjClass } from "@blazetrails/ruby-compat/object";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import type { Set } from "@blazetrails/ruby-compat/set";
 import { Typecast } from "./typecast.js";
 
 interface AdapterValues {
