@@ -3,11 +3,14 @@ import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
 import type { FixtureSetAccessor } from "@blazetrails/activerecord/test-fixtures";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import { include, includedModules, rbCallSuper } from "@blazetrails/ruby-compat/include";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { afterAll, describe, expect, it } from "vitest";
 import { Trails } from "../../lib/trails.js";
 
 const previousEnv = env.TRAILS_ENV;
+const previousUrl = env.DATABASE_URL;
+setEnv("DATABASE_URL", `sqlite3:${Dir.mktmpdir("boot-app-")}/test.sqlite3`);
 
 const EngineTestHelper = {
   beforeSetup(this: object): unknown {
@@ -20,6 +23,7 @@ await import("../fixtures/boot-app/test/test-helper.js");
 describe("action_mailer.base with IntegrationTest loaded before boot", () => {
   afterAll(() => {
     setEnv("TRAILS_ENV", previousEnv);
+    setEnv("DATABASE_URL", previousUrl);
     Trails.application = null;
     Trails.appClass = null;
   });
