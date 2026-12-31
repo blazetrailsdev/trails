@@ -219,7 +219,8 @@ The call gates hold a tagged constructor to the calls of each cited body and to
 the ivars it assigns: a dropped `@step = 0` is reported as `@step → _step`. Where
 only a module includes the cited one (`def self.included(base)` runs
 `base.include Steps`), the constructor in that module's file ports its includer
-and is compared as such.
+and is compared as such. Neither it nor its class counts as extra surface, so they
+take no `@noRailsEquivalent`.
 
 `@inlinedFrom` names the Ruby body a segment of a constructor came from:
 

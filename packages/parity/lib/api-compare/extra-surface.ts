@@ -751,6 +751,7 @@ function staleMovedDeclarations(extras: readonly ExtraName[], reason: string): s
 
 import { classifyReason, type Permanence } from "./missing-rails-call-tags.js";
 import { buildPrivatesReport } from "./privates-surface.js";
+import { moduleOfTaggedConstructor } from "./inlined-bodies.js";
 
 export const description = "list public TS names with no Rails counterpart and gate their receipts";
 
@@ -2953,6 +2954,23 @@ function buildPackageReport(
             rubyPkg.fileHashKeys?.[rubyFile] ?? [],
             scopedAllowed,
           );
+    // A constructor that inlines the `initialize` a module's `included` hook mixes
+    // in is compared as that module's includer (compare.ts `includerConstructors`),
+    // so neither it nor the class standing for the includer is extra.
+    const mirrored = rubyFile === null ? [] : (rubyFiles.get(rubyFile) ?? []);
+    for (const c of classes) {
+      const tags = c.instanceMethods.find((m) => m.name === "constructor")?.inlinedFrom ?? [];
+      const includer = moduleOfTaggedConstructor(
+        c.name,
+        tags,
+        mirrored,
+        rubyPkg.modules,
+        (incName, contextFqn) => resolveModuleName(incName, contextFqn, moduleFqnByShort),
+      );
+      if (includer === undefined) continue;
+      allowed.add(c.name);
+      scopedAllowed.set(c.name, new Set(scopedAllowed.get(c.name)).add("constructor"));
+    }
     const tsNameOwners =
       scopedAllowed.size === 0
         ? undefined
