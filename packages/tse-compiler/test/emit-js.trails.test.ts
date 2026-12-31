@@ -1282,6 +1282,39 @@ describe("a block inside a synchronous function", () => {
       "<% G const id = (x) => x; async function* h() { const a = yield yield; const b = [yield yield, 2]; return [a, b, id(yield yield)] } const i = h(); const r = []; for (let n = 0; n < 7; n++) r.push((await i.next(n)).value) %><%= JSON.stringify(r) %>z",
       "[null,1,null,3,null,5,[2,[4,2],6]]z",
     ],
+    [
+      "<% G const h = async () => { async function q(): Promise<(x: number) => { b: 2 }> { return () => ({ b: 2 }) } return (await q())({ a: 1 }) } %><%= JSON.stringify(await h()) %>z",
+      '{"b":2}z',
+    ],
+    [
+      "<% G async function q(): Promise<(x: number) => { b: 2 }> { return () => ({ b: 2 }) } const v = (await q())(1); g() %><%= JSON.stringify(v) %>z",
+      '0{"b":2}z',
+    ],
+    [
+      "<% G function q(): (x: number) => { b: 2 } { return () => ({ b: 2 }) } const v = q()(1); g() %><%= JSON.stringify(v) %>z",
+      '0{"b":2}z',
+    ],
+    [
+      "<% G async function q(): Promise<(x: number) => { b: 2 }> { %>x<% return () => ({ b: 2 }) } const v = (await q())(1); g() %><%= JSON.stringify(v) %>z",
+      'x0{"b":2}z',
+    ],
+    [
+      "<% G const h = async () => { const v = await (async function (): Promise<(x: number) => { b: 2 }> { return () => ({ b: 2 }) })(); return v(1) } %><%= JSON.stringify(await h()) %>z",
+      '{"b":2}z',
+    ],
+    [
+      "<% G const h = async () => { const v = await function (): () => { b: 2 } { return () => ({ b: 2 }) }; g(); return v()() } %><%= JSON.stringify(await h()) %>z",
+      '0{"b":2}z',
+    ],
+    [
+      "<% G class K extends (Object as new () => { b: 2 }) { m(): Array<() => { b: 2 }> { return [] } } const v = new K().m(); g() %><%= v.length %>z",
+      "00z",
+    ],
+    [
+      "<% G const h = async () => { function q(): () => { b: 2 } { return () => ({ b: 2 }) } return q()() } %><%= (await h()).b %>z",
+      "2z",
+    ],
+    ["<% function q(): () => { b: 2 } { return () => ({ b: 2 }) } %><%= q()().b %>z", "2z"],
     ["<% G class K { a = [g(), () => { %>x<% }] } const k = new K(); k.a[1]() %>z", "0xz"],
   ])("%s", async (src, html) => {
     const code = src

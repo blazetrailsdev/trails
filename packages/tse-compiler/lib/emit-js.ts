@@ -838,7 +838,9 @@ function splitBlocks(node: Piece): Piece[] {
           ? classStart(whole, groups, prior.length + i) === null
           : /^(?:async|generator)$/.test(opensFunction(whole, groups, prior.length + i) ?? ""));
       if (close !== undefined) {
+        const isType = /=>\s*$/.test(text.slice(0, i)) && /^[^\S\n]*\{/.test(text.slice(close + 1));
         i = close;
+        if (isType) continue;
         if (isBlock && STATEMENT_AFTER_BRACE_RE.test(text.slice(close + 1))) cut(close + 1);
       } else if (isBlock) cut(i + 1);
     } else if (/[)\]}]/.test(ch)) {
@@ -1149,6 +1151,10 @@ function opensFunction(
   if (!isMember && (isStatement || code.slice(head.length, brace).includes("\n"))) return null;
   const method = /(?<![\w$.])async\s*\*?\s*(?:#?[\w$]+|§+|\[[^\]]*\])$/.exec(name);
   return method === null ? "sync" : asyncKind(method[0]);
+}
+
+function opensDeclared(code: string, opened: Map<number, number>, brace: number): boolean {
+  return !/=>\s*$/.test(code.slice(0, brace)) && opensFunction(code, opened, brace) !== null;
 }
 
 interface OpenFunction {
@@ -1483,7 +1489,7 @@ function waitedStatements(value: string, prior: string, awaitsCalls = true): str
       if (DECLARED_BODY_RE.test(rest)) {
         const isFunction = /^(?:async|function|abstract|class)/.test(rest);
         const isBody = (i: number): boolean =>
-          value[i] === "{" && (!isFunction || opensFunction(whole, groups, offset + i) !== null);
+          value[i] === "{" && (!isFunction || opensDeclared(whole, groups, offset + i));
         const close = closed.get(find(at, end, isBody) ?? -1);
         if (close === undefined) return;
         at = close + 1;
@@ -2018,7 +2024,7 @@ function unaryEnd({ mask, closed, code, whole, groups }: Scanned, from: number):
     const isClass = code.startsWith("class", at);
     for (; at < code.length; at = (closed.get(at) ?? at) + 1) {
       if (!mask[at] || code[at] !== "{") continue;
-      if (isClass || opensFunction(whole, groups, offset + at) !== null) break;
+      if (isClass || opensDeclared(whole, groups, offset + at)) break;
     }
   }
   if (closed.has(at)) at = closed.get(at)! + 1;
