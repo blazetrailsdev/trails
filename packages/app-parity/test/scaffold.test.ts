@@ -629,6 +629,9 @@ end`,
       "rails/lib/ring.rb": ring("Ring"),
       "rails/lib/shop/ring.rb": `module Shop; ${ring("Ring")}; end`,
       "rails/lib/shop/base.rb": "module Shop; class Base; def turn(c: 1) = 1; end; end",
+      "rails/lib/shop_base.rb": "class ShopBase; end",
+      "rails/lib/z.rb":
+        "module Z; class Base < Shop::Base; end; class ShopBase < ::ShopBase; end; end",
     });
     await scaffold(await appFor(), []);
     expect(await read("lib/ring.ts")).toMatch(
@@ -637,6 +640,13 @@ end`,
     expect(await read("lib/shop/ring.ts")).toMatch(
       /import \* as Base_ from "\.\/base\.ts";\n\nexport class Ring extends Base_\.Base \{[^]*class Base extends Ring \{/,
     );
+    const spaces = (await read("lib/z.ts")).match(/import \* as \w+|extends .*(?= \{)/g);
+    expect(spaces).toEqual([
+      "import * as ShopBase__",
+      "import * as ShopBase_",
+      "extends ShopBase_.Base",
+      "extends ShopBase__.ShopBase",
+    ]);
     const cwd = await link();
     const tsc = spawnSync("pnpm", ["exec", "tsc", "-p", cwd], { cwd: ROOT, encoding: "utf8" });
     expect(tsc).toMatchObject({ status: 0, stdout: "" });
