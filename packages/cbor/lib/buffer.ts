@@ -78,6 +78,7 @@ const SHORT_ASCII_MAXIMUM = 64;
 
 /**
  * @internal
+ * @noRailsEquivalent PERMANENT
  * @perf 3.8x — PERMANENT
  */
 export function _isShortAscii(string: string): boolean {
@@ -511,6 +512,7 @@ export class Buffer {
 
   /**
    * @internal
+   * @noRailsEquivalent PERMANENT
    * @perf 3.8x — PERMANENT
    */
   _appendAscii(string: string): void {
@@ -526,6 +528,7 @@ export class Buffer {
 
   /**
    * @internal
+   * @noRailsEquivalent PERMANENT
    * @perf 3x — PERMANENT
    */
   _readTopAsAscii(length: number): string | null {
