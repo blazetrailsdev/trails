@@ -137,8 +137,8 @@ dependencies, not ports.
 - `@blazetrails/vite-trails` also does propshaft's part for a file under
   `app/assets` that no entrypoint names (`lib/assets.ts`): `stylesheetLinkTag`,
   `imageTag` and the other asset helpers resolve it through Vite's manifest or
-  the dev server. The
-  `app/assets` of every engine is served the same way: `vite_trails.engine_assets`
+  the dev server. The `"app/assets"` path of every engine, the application
+  included, is where the files come from: `vite_trails.engine_assets`
   hands the directories to the Vite build, where `trailsPlugin` adds their files
   as inputs and records each logical name's file in `manifest-load-path.json`,
   which production reads. `config.railtiesOrder` decides whose file wins, which
