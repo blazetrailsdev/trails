@@ -641,6 +641,7 @@ function endsLine(code: string, text: string, i: number): boolean {
   const before = code.slice(0, i).trimEnd();
   const after = text.slice(i).trimStart();
   if (after === "" || after.startsWith(";") || before.endsWith(";")) return false;
+  if (/(?<![\w$.])(?:yield|return|break|continue)$/.test(before)) return !/^[)\]},:?]/.test(after);
   const isTyped = before.endsWith(">") && typeArgumentsStart(before, before.length - 1) !== null;
   return (isTyped || !CONTINUES_AFTER_RE.test(before)) && !CONTINUES_BEFORE_RE.test(after);
 }
@@ -1404,6 +1405,11 @@ function waitedStatements(value: string, prior: string, awaitsCalls = true): str
     let from = start;
     for (const at of statementEnds(value.slice(start, end), ...slices)) {
       statement(from, start + at);
+      const next = uncommented(value, comments)
+        .slice(start + at)
+        .trimStart();
+      if (value[start + at] === "\n" && CONTINUES_BEFORE_RE.test(next))
+        insert(start + at, SEPARATOR);
       from = start + at + 1;
     }
     statement(from, end);

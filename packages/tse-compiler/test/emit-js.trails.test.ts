@@ -1202,6 +1202,19 @@ describe("a block inside a synchronous function", () => {
       "<% FS const h = async () => { try { return li(() => { g(); %>x<% }) } catch { %>c<% } }; await h() %>z",
       "cz",
     ],
+    [
+      "<% G async function* h() { yield\n yield 2 } for await (const x of h()) { %>(<%= x %>)<% } %>z",
+      "(undefined)(2)z",
+    ],
+    [
+      "<% G async function* h() { yield\n const a = yield 2\n yield a } const i = h(); const r = [await i.next(), await i.next(), await i.next(3)].map((x) => x.value) %><%= r %>z",
+      ",2,3z",
+    ],
+    [
+      "<% G async function* h() { const a = [yield\n, yield 2]; yield\n (yield a) } const i = h(); const r = [await i.next(), await i.next(3), await i.next(4), await i.next(), await i.next()].map((x) => x.value) %><%= JSON.stringify(r) %>z",
+      "[null,2,null,[3,4],null]z",
+    ],
+    ["<% G const h = async () => { if (yes) return\n (done)() }; g(); await h() %>z", "0z"],
     ["<% G class K { a = [g(), () => { %>x<% }] } const k = new K(); k.a[1]() %>z", "0xz"],
   ])("%s", async (src, html) => {
     const code = src
