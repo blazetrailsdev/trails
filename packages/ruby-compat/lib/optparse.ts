@@ -364,10 +364,10 @@ class List {
     key: Parameters<List[Id]["get"]>[0],
     block: (val: NonNullable<ReturnType<List[Id]["get"]>>) => T,
   ): T | null;
-  search(id: "atype" | "short" | "long", key: unknown, block?: (val: never) => unknown): unknown {
+  search(id: "atype" | "short" | "long", key: unknown, block?: (val: unknown) => unknown): unknown {
     const list = this[id] as Map<unknown, unknown>;
     if (!list.has(key)) return null;
-    const val = list.get(key) as never;
+    const val = list.get(key);
     return block ? block(val) : val;
   }
 

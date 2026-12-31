@@ -853,7 +853,7 @@ export function assertNotEmpty(
 
 /** @noRailsEquivalent PERMANENT */
 export function assertIncludes(
-  collection: { isInclude(obj: never): Promise<unknown> },
+  collection: { isInclude(obj: unknown): Promise<unknown> },
   obj: unknown,
   msg?: string | (() => string) | null,
 ): Promise<void>;
@@ -879,7 +879,7 @@ export function assertIncludes(
 }
 
 export function assertNotIncludes(
-  collection: { isInclude(obj: never): Promise<unknown> },
+  collection: { isInclude(obj: unknown): Promise<unknown> },
   obj: unknown,
   msg?: string | (() => string) | null,
 ): Promise<void>;
@@ -923,13 +923,13 @@ function collectionIncludes(collection: unknown, obj: unknown): boolean | Promis
   if (typeof collection === "string") return collection.includes(obj as string);
   if (Array.isArray(collection)) return collection.some((element) => rbEqual(element, obj));
   const target = collection as {
-    include?: (obj: never) => boolean;
-    isInclude?: (obj: never) => boolean | Promise<boolean>;
-    has?: (obj: never) => boolean;
+    include?(obj: unknown): boolean;
+    isInclude?(obj: unknown): boolean | Promise<boolean>;
+    has?(obj: unknown): boolean;
   };
-  if (typeof target.isInclude === "function") return target.isInclude(obj as never);
-  if (typeof target.include === "function") return target.include(obj as never);
-  if (typeof target.has === "function") return target.has(obj as never);
+  if (typeof target.isInclude === "function") return target.isInclude(obj);
+  if (typeof target.include === "function") return target.include(obj);
+  if (typeof target.has === "function") return target.has(obj);
   return rbFSend(collection, "isInclude", obj) as boolean;
 }
 

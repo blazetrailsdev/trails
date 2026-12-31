@@ -28,7 +28,7 @@ export class InboundEmail extends Record {
     options?: { [k: string]: unknown },
   ) => Promise<InboundEmail | null>;
 
-  declare rawEmail: One & Pick<Blob, "download">;
+  declare rawEmail: Pick<Blob, "download"> & One;
   declare status: string;
   declare updated_at: TimeWithZone;
   declare statusPreviouslyChanged: () => boolean;

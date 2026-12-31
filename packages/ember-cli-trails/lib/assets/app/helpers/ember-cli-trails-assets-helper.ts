@@ -148,3 +148,10 @@ export const EmberCliTrailsAssetsHelper = {
   viteEmberScriptTags,
   viteStartupTags,
 };
+
+declare module "@blazetrails/actionpack" {
+  interface BaseHelpers {
+    includeEmberScriptTags: OmitThisParameter<typeof includeEmberScriptTags>;
+    includeEmberStylesheetTags: OmitThisParameter<typeof includeEmberStylesheetTags>;
+  }
+}

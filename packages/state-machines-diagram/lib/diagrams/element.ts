@@ -5,8 +5,8 @@ import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Check } from "./check.js";
 
 export const ClassMethods = {
-  fromH<T>(this: new (members: never) => T, hash: unknown): T {
-    return new this(Check.symbolize(Check.record(hash, rbModName(this)!)) as never);
+  fromH<T, M>(this: new (members: M) => T, hash: unknown): T {
+    return new this(Check.symbolize(Check.record(hash, rbModName(this)!)) as M);
   },
 };
 

@@ -1,3 +1,4 @@
+import type { AttributeSet } from "@blazetrails/activemodel";
 import { loadSerializedAttributes } from "../type/serialized.js";
 import { rbCallSuper } from "@blazetrails/ruby-compat/include";
 import { rbObjAsString } from "@blazetrails/ruby-compat/object";
@@ -122,7 +123,7 @@ export const Dirty = {
 
 interface DirtyPrivateHost {
   /** @internal */
-  _attributes: { keys(): Iterable<string> };
+  _attributes: AttributeSet;
   /** @internal */
   _mutationsBeforeLastSave: unknown;
   /** @internal */
@@ -187,7 +188,7 @@ export async function _touchRow(
     }
 
     this.changesApplied();
-    await loadSerializedAttributes(this as never);
+    await loadSerializedAttributes(this);
     for (const [attrName, value] of changes) {
       this._writeAttribute(attrName, value);
     }
@@ -208,11 +209,11 @@ export async function _updateRecord(
   attributeNames: string[] | undefined,
   superFn: (attributeNames: string[]) => Promise<unknown>,
 ): Promise<unknown> {
-  await loadSerializedAttributes(this as never, null);
+  await loadSerializedAttributes(this, null);
   attributeNames ??= attributeNamesForPartialUpdates.call(this);
   const affectedRows = await superFn(attributeNames);
   this.changesApplied();
-  await loadSerializedAttributes(this as never);
+  await loadSerializedAttributes(this);
   return affectedRows;
 }
 
@@ -225,11 +226,11 @@ export async function _createRecord(
   attributeNames: string[] | undefined,
   superFn: (attributeNames: string[]) => Promise<unknown>,
 ): Promise<unknown> {
-  await loadSerializedAttributes(this as never, null);
+  await loadSerializedAttributes(this, null);
   attributeNames ??= attributeNamesForPartialInserts.call(this);
   const id = await superFn(attributeNames);
   this.changesApplied();
-  await loadSerializedAttributes(this as never);
+  await loadSerializedAttributes(this);
   return id;
 }
 

@@ -7,6 +7,7 @@ import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { Devise } from "../namespaces.js";
 
 type TwoFactorBackupableRecord = TwoFactorBackupable & {
+  constructor: TwoFactorBackupableClass;
   saveBang(options: { validate: boolean }): Promise<unknown>;
 };
 
@@ -66,7 +67,7 @@ export class TwoFactorBackupable {
     }
 
     for (const backupCode of codes as string[]) {
-      if (!Devise.Encryptor!.compare(this.constructor as never, backupCode, code)) continue;
+      if (!Devise.Encryptor!.compare(this.constructor, backupCode, code)) continue;
 
       aryDelete(codes, backupCode);
       this.otp_backup_codes = codes;

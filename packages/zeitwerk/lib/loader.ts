@@ -46,10 +46,10 @@ import {
 import { RealModName } from "./real-mod-name.js";
 import { Registry } from "./registry.js";
 
+type CallableLogger = { call(message: string): unknown };
+
 export type Logger =
-  | ((message: string) => unknown)
-  | { call(message: string): unknown }
-  | { debug(message: string): unknown };
+  (CallableLogger["call"] & CallableLogger) | CallableLogger | { debug(message: string): unknown };
 
 export interface Loader
   extends

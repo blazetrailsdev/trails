@@ -204,7 +204,7 @@ async function _search(items: Items, block: ElementBlock): Promise<number | null
 }
 
 /** @noRailsEquivalent PERMANENT */
-const ARRAY_CALLS: Record<string, (items: Items, ...args: never[]) => unknown> = {
+const ARRAY_CALLS: Record<string, { call(items: Items, ...args: unknown[]): unknown }["call"]> = {
   size: (items) => items.length,
   length: (items) => items.length,
   first: (items, ...args: [number?]) => {
@@ -243,7 +243,7 @@ const ARRAY_CALLS: Record<string, (items: Items, ...args: never[]) => unknown> =
   dig: (items, i: number, ...rest: unknown[]) => {
     const v = items.at(i) ?? null;
     if (rest.length === 0 || v === null) return v;
-    if (Array.isArray(v)) return ARRAY_CALLS.dig(v, ...(rest as never[]));
+    if (Array.isArray(v)) return ARRAY_CALLS.dig(v, ...rest);
     return (v as { dig(...a: unknown[]): unknown }).dig(...rest);
   },
   isEmpty: (items) => items.length === 0,
@@ -287,13 +287,12 @@ const ARRAY_CALLS: Record<string, (items: Items, ...args: never[]) => unknown> =
   },
   reverse: (items) => [...items].reverse(),
   reverseBang: (items) => items.reverse(),
-  rotate: (items, cnt?: number) => ARRAY_METHOD_TABLE.rotate(items, cnt as never),
+  rotate: (items, cnt?: number) => ARRAY_METHOD_TABLE.rotate(items, cnt),
   rotateBang: (items, cnt?: number) =>
-    _replace(items, ARRAY_METHOD_TABLE.rotate(items, cnt as never) as Items),
+    _replace(items, ARRAY_METHOD_TABLE.rotate(items, cnt) as Items),
   shuffle: (items) => ARRAY_METHOD_TABLE.shuffle(items),
   shuffleBang: (items) => _replace(items, ARRAY_METHOD_TABLE.shuffle(items) as Items),
-  sample: (items, ...args: [number?]) =>
-    ARRAY_METHOD_TABLE.sample(items, ...(args as unknown as never[])),
+  sample: (items, ...args: [number?]) => ARRAY_METHOD_TABLE.sample(items, ...args),
   zip: async (items, ...others: unknown[]) => {
     const block = _isProc(others.at(-1)) ? (others.pop() as ElementBlock) : null;
     const result = items.map((x, i) => [x, ...(others as Items[]).map((o) => o[i] ?? null)]);
@@ -416,11 +415,11 @@ const ARRAY_CALLS: Record<string, (items: Items, ...args: never[]) => unknown> =
       ? _replace(items, sortBy(items, await _replay(items, block)) as Items)
       : _enum(items, "sortByBang", [], () => items.length),
   uniqBang: async (items, block?: ElementBlock) =>
-    _bang(items, (await ARRAY_CALLS.uniq(items, block as never)) as Items),
+    _bang(items, (await ARRAY_CALLS.uniq(items, block)) as Items),
   compactBang: (items) => compactBang(items),
   flattenBang: (items, level?: number) => {
     if (!items.some(Array.isArray)) return null;
-    return _replace(items, ARRAY_CALLS.flatten(items, level as never) as Items);
+    return _replace(items, ARRAY_CALLS.flatten(items, level) as Items);
   },
   sliceBang: (items, ...args: [unknown, number?]) => {
     if (args.length === 1 && !(args[0] instanceof Range)) return deleteAt(items, args[0] as number);
@@ -506,8 +505,7 @@ const ARRAY_CALLS: Record<string, (items: Items, ...args: never[]) => unknown> =
     for (const fn of items) if (!rtest(await test(fn as string))) return false;
     return true;
   },
-  isNone: async (items, ...args: unknown[]) =>
-    !(await ARRAY_CALLS.isAny(items, ...(args as never[]))),
+  isNone: async (items, ...args: unknown[]) => !(await ARRAY_CALLS.isAny(items, ...args)),
   isOne: async (items, ...args: unknown[]) => {
     const test = args.length ? _matcher(args) : (rtest as ElementBlock);
     return (await _filterBy(items, test, true)).length === 1;
@@ -529,10 +527,7 @@ const ARRAY_CALLS: Record<string, (items: Items, ...args: never[]) => unknown> =
   minmaxBy: async (items, block?: ElementBlock) =>
     !block
       ? _enum(items, "minmaxBy", [], () => items.length)
-      : [
-          await ARRAY_CALLS.minBy(items, block as never),
-          await ARRAY_CALLS.maxBy(items, block as never),
-        ],
+      : [await ARRAY_CALLS.minBy(items, block), await ARRAY_CALLS.maxBy(items, block)],
   index: async (items, ...args: unknown[]) => {
     if (args.length === 0) return _enum(items, "index");
     const test = _isProc(args[0]) ? args[0] : (fn: string) => rbEqual(fn, args[0]);
@@ -593,14 +588,12 @@ const ARRAY_CALLS: Record<string, (items: Items, ...args: never[]) => unknown> =
   sliceBefore: (items, ...args: unknown[]) => _split(items, (_a, b) => _matcher(args)(b)),
   sliceAfter: (items, ...args: unknown[]) => _split(items, (a) => _matcher(args)(a)),
   plus: (items, other: Items) => [...items, ...other],
-  minus: (items, other: Items) => ARRAY_METHOD_TABLE.difference(items, other as never),
-  and: (items, other: Items) => ARRAY_METHOD_TABLE.intersection(items, other as never),
-  or: (items, other: Items) => ARRAY_METHOD_TABLE.union(items, other as never),
-  difference: (items, ...others: Items[]) =>
-    ARRAY_METHOD_TABLE.difference(items, ...(others as never[])),
-  union: (items, ...others: Items[]) => ARRAY_METHOD_TABLE.union(items, ...(others as never[])),
-  intersection: (items, ...others: Items[]) =>
-    ARRAY_METHOD_TABLE.intersection(items, ...(others as never[])),
+  minus: (items, other: Items) => ARRAY_METHOD_TABLE.difference(items, other),
+  and: (items, other: Items) => ARRAY_METHOD_TABLE.intersection(items, other),
+  or: (items, other: Items) => ARRAY_METHOD_TABLE.union(items, other),
+  difference: (items, ...others: Items[]) => ARRAY_METHOD_TABLE.difference(items, ...others),
+  union: (items, ...others: Items[]) => ARRAY_METHOD_TABLE.union(items, ...others),
+  intersection: (items, ...others: Items[]) => ARRAY_METHOD_TABLE.intersection(items, ...others),
   isIntersect: (items, other: Items) => isIntersect(items, other),
 };
 
@@ -840,8 +833,7 @@ export class FileList {
   async existingBang(): Promise<this> {
     await this.resolve();
     this.items = uniq(
-      (await ARRAY_CALLS.select(this.items, ((fn: string) =>
-        File.isExistAsync(fn)) as never)) as Items,
+      (await ARRAY_CALLS.select(this.items, (fn: string) => File.isExistAsync(fn))) as Items,
     );
     return this;
   }
@@ -850,7 +842,7 @@ export class FileList {
   partition(): Promise<Enumerator>;
   async partition(block?: ElementBlock): Promise<[this, this] | Enumerator> {
     await this.resolve();
-    const result = (await ARRAY_CALLS.partition(this.items, block as never)) as [Items, Items];
+    const result = (await ARRAY_CALLS.partition(this.items, block)) as [Items, Items];
     if (result instanceof Enumerator) return result;
     return [
       new (this.constructor as new () => this)().import(result[0]),
@@ -871,16 +863,17 @@ export class FileList {
   }
 
   async isExcludedFromList(fn: string): Promise<boolean> {
-    const hit = await ARRAY_CALLS.isAny(this.excludePatterns, ((pat: unknown) => {
+    const hit = await ARRAY_CALLS.isAny(this.excludePatterns, (pat: unknown) => {
       if (pat instanceof RegExp) return fn != null && pat.test(fn);
       if (typeof pat === "string" && FileList.GLOB_PATTERN.test(pat)) {
         return File.fnmatch(pat, fn, File.FNM_PATHNAME | File.FNM_EXTGLOB);
       }
       return fn === pat;
-    }) as never);
+    });
     if (hit) return true;
-    return ARRAY_CALLS.isAny(this.excludeProcs, ((p: ElementBlock) =>
-      rbProcCall(p, fn)) as never) as Promise<boolean>;
+    return ARRAY_CALLS.isAny(this.excludeProcs, (p: ElementBlock) =>
+      rbProcCall(p, fn),
+    ) as Promise<boolean>;
   }
 
   static readonly DEFAULT_IGNORE_PATTERNS: RegExp[] = [

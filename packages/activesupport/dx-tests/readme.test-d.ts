@@ -1,12 +1,14 @@
 import {
   Deprecation,
   Duration,
+  ErrorReporter,
   HashWithIndifferentAccess,
   isBlank,
   Notifications,
   Rescuable,
   SafeBuffer,
   underscore,
+  type DefineCallbacksOptions,
 } from "@blazetrails/activesupport";
 import { describe, expectTypeOf, it } from "vitest";
 
@@ -79,5 +81,54 @@ describe("Deprecation#behavior", () => {
       horizon: string,
       gemName: string,
     ) => [message, horizon, gemName].join();
+  });
+});
+
+describe("a notification listener", () => {
+  it("is typed as an Event, or as a name, times, id and payload", () => {
+    Notifications.subscribe("render", (event) => {
+      expectTypeOf(event.duration).toEqualTypeOf<number>();
+    });
+    Notifications.subscribe("render", (name, start, finish, id, payload) => {
+      expectTypeOf(name).toExtend<string>();
+      expectTypeOf(id).toEqualTypeOf<string>();
+      return [start, finish, payload.extra];
+    });
+    Notifications.monotonicSubscribe({ call: (event) => event.payload.extra });
+    void Notifications.subscribed(
+      (event: { name: string }) => event.name,
+      "render",
+      () => 1,
+    );
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'elapsed' for an Event
+    Notifications.subscribe("render", (event) => event.elapsed);
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'elapsed' for an Event
+    Notifications.monotonicSubscribe({ call: (event) => event.elapsed });
+  });
+});
+
+describe("an object that answers call", () => {
+  it("is typed as an error context middleware", () => {
+    const reporter = new ErrorReporter();
+    reporter.addMiddleware({
+      call: (error, { context }) => ({ ...context, message: error.message }),
+    });
+    reporter.addMiddleware((_error, { context }) => context);
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'msg' for an Exception
+    reporter.addMiddleware({ call: (error) => ({ message: error.msg }) });
+  });
+
+  it("is typed as a callback terminator", () => {
+    const options: DefineCallbacksOptions<{ halted: boolean }> = {
+      terminator: {
+        call(target, fn) {
+          fn();
+          return target.halted;
+        },
+      },
+    };
+    options.terminator = (target) => target.halted;
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'stopped' for the target
+    options.terminator = { call: (target) => target.stopped };
   });
 });

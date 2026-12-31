@@ -82,14 +82,14 @@ const NEGATIVE_ZERO = Symbol("-0.0");
 
 type AnyClass = abstract new (...args: never) => unknown;
 type Encname = boolean | string | null;
-type AllocFunc = (klass: never) => object;
+type AllocFunc = NonNullable<ReturnType<typeof rbGetAllocFunc>>;
 
 /** `marshal_compat_t` (`vendor/ruby/v3.3.11/marshal.c:120`). */
 interface MarshalCompat {
   newclass: AnyClass;
   oldclass: AnyClass;
-  dumper: (obj: never) => object;
-  loader: (obj: never, v: never) => unknown;
+  dumper(obj: object): object;
+  loader(obj: object, v: unknown): unknown;
 }
 
 /** `compat_allocator_tbl` (`vendor/ruby/v3.3.11/marshal.c:127`). */
@@ -658,7 +658,7 @@ function wObject(obj: unknown, arg: DumpArg, limit: number): void {
       const compat = allocator === undefined ? undefined : compatAllocatorTbl.get(allocator);
       if (compat !== undefined) {
         const realObj = obj as object;
-        obj = compat.dumper(realObj as never);
+        obj = compat.dumper(realObj);
         if (!arg.compatTbl) {
           arg.compatTbl = new Map();
         }
@@ -990,7 +990,7 @@ function rFixupCompat(v: unknown, arg: LoadArg): unknown {
     const allocator = rbGetAllocFunc(rbObjClass(realObj));
     const compat = allocator === undefined ? undefined : compatAllocatorTbl.get(allocator);
     if (compat !== undefined) {
-      compat.loader(realObj as never, v as never);
+      compat.loader(realObj, v);
     }
     v = realObj;
   }
@@ -1139,7 +1139,7 @@ function mustBeModule(v: unknown, path: string): object {
  */
 function rbObjAlloc(klass: AnyClass): object {
   const allocator = rbGetAllocFunc(klass);
-  if (allocator) return allocator(klass as never);
+  if (allocator) return allocator(klass);
   return Object.create(klass.prototype as object) as object;
 }
 
@@ -1454,7 +1454,7 @@ function rObjectFor(
         const allocator = rbGetAllocFunc(klass);
         const compat = allocator === undefined ? undefined : compatAllocatorTbl.get(allocator);
         if (compat !== undefined) {
-          v = compat.loader(klass as never, v as never);
+          v = compat.loader(klass, v);
         }
         break;
       }

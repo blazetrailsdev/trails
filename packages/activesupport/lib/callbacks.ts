@@ -36,10 +36,12 @@ export interface CallbackOptions<T extends object = object> {
   raise?: boolean;
 }
 
+type Terminator<T> = {
+  call(target: T, fn: () => unknown): boolean | Promise<boolean>;
+};
+
 export interface DefineCallbacksOptions<T extends object = object> {
-  terminator?:
-    | ((target: T, fn: () => unknown) => boolean | Promise<boolean>)
-    | { call(target: T, fn: () => unknown): boolean | Promise<boolean> };
+  terminator?: (Terminator<T>["call"] & Terminator<T>) | Terminator<T>;
   skipAfterCallbacksIfTerminated?: boolean;
   scope?: string[];
   strict?: "sync";

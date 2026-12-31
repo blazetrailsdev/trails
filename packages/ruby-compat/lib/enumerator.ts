@@ -183,7 +183,7 @@ export class Enumerator<T = unknown, E = unknown> {
   /** @noRailsEquivalent PERMANENT */
   withIndex(
     offset: number | bigint | null = null,
-    block?: (value: T, idx: never) => unknown,
+    block?: { block(value: T, idx: number | bigint): unknown }["block"],
   ): unknown {
     if (!block)
       return new Enumerator<[T, number | bigint], E>(this, "withIndex", [offset], () =>
@@ -205,8 +205,8 @@ export class Enumerator<T = unknown, E = unknown> {
           : Number.isSafeInteger(memo + 1)
             ? memo + 1
             : BigInt(memo) + 1n;
-      if (argv.length <= 1) return block(argv[0] as T, idx as never);
-      return block(argv as T, idx as never);
+      if (argv.length <= 1) return block(argv[0] as T, idx);
+      return block(argv as T, idx);
     });
   }
 
@@ -336,7 +336,9 @@ type _LazyProc = (yielder: _LazyYielder, value: never, memos: Record<string, unk
  */
 export class Lazy<T = unknown> extends Enumerator<T> {
   private _source: object;
-  private _block: _LazyProc;
+  private _block: {
+    block(yielder: _LazyYielder, value: unknown, memos: Record<string, unknown>): unknown;
+  }["block"];
 
   /** @noRailsEquivalent PERMANENT */
   constructor(obj: object, size: (() => unknown) | null = null, block?: _LazyProc) {
@@ -362,7 +364,7 @@ export class Lazy<T = unknown> extends Enumerator<T> {
     };
     try {
       const result = new Enumerator(this._source).each((...values: never[]) =>
-        this._block(yielder, (values.length <= 1 ? values[0] : values) as never, memos),
+        this._block(yielder, values.length <= 1 ? values[0] : values, memos),
       );
       if (_isThenable(result)) return Promise.resolve(result).then(() => this, rescue);
     } catch (error) {
@@ -616,7 +618,7 @@ export class Lazy<T = unknown> extends Enumerator<T> {
   /** @noRailsEquivalent PERMANENT */
   override withIndex(
     offset: number | bigint | null = null,
-    block?: (value: T, idx: never) => unknown,
+    block?: { block(value: T, idx: number | bigint): unknown }["block"],
   ): unknown {
     const memo = Number(offset ?? 0);
     return new Lazy(
@@ -626,7 +628,7 @@ export class Lazy<T = unknown> extends Enumerator<T> {
         const idx = (memos.idx as number | undefined) ?? memo;
         memos.idx = idx + 1;
         if (block) {
-          block(v, idx as never);
+          block(v, idx);
           y.yield(v);
         } else {
           y.yield([v, idx]);

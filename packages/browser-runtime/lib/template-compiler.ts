@@ -16,7 +16,8 @@ import { chomp } from "@blazetrails/activesupport";
 // eslint-disable-next-line blazetrails/no-bare-ruby-compat-import
 import * as RubyCompat from "@blazetrails/ruby-compat";
 
-type Template = Parameters<Parameters<typeof setTemplateCompiler>[0]>[0];
+type TemplateCompiler = Parameters<typeof setTemplateCompiler>[0];
+type Template = Parameters<TemplateCompiler>[0];
 
 const MODULES: Record<string, unknown> = {
   "@blazetrails/actionview": ActionView,
@@ -54,7 +55,7 @@ async function compile(
   template: Template,
   source: string,
   moduleUrl: (js: string) => string,
-): Promise<{ default: never }> {
+): ReturnType<TemplateCompiler> {
   const { ts, mappings } =
     template.handler instanceof TSE
       ? virtualizeTseWithDeltas(tseSource(template.handler, source), tseScope(template))
@@ -93,6 +94,6 @@ async function compile(
         }
         throw error;
       }
-    } as never,
+    },
   };
 }

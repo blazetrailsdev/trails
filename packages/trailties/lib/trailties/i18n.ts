@@ -32,7 +32,7 @@ export interface I18nConfig extends OrderedOptions {
   raiseOnMissingTranslations?: boolean | string | null;
 }
 
-const I18N_WRITERS: Record<string, ((value: never) => void) | undefined> = {
+const I18N_WRITERS: Record<string, { writer(value: unknown): void }["writer"] | undefined> = {
   config: I18n.setConfig,
   locale: I18n.setLocale,
   backend: I18n.setBackend,
@@ -106,7 +106,7 @@ export class Trailtie extends BaseTrailtie {
         default: {
           const writer = I18N_WRITERS[setting];
           if (!writer) throw new NoMethodError(`undefined method '${setting}=' for module I18n`);
-          writer(value as never);
+          writer(value);
         }
       }
     }

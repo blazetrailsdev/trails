@@ -16,6 +16,21 @@ describe("Loader", () => {
   });
 });
 
+describe("Loader#logger", () => {
+  it("types the message a callable is given", () => {
+    const loader = new Loader();
+    loader.logger = { call: (message) => message.length };
+    loader.logger = (message) => message.length;
+    loader.logger = class {
+      static call(message: string) {
+        return message.length;
+      }
+    };
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'msg' for a String
+    loader.logger = { call: (message) => message.msg };
+  });
+});
+
 describe("load callbacks", () => {
   const loader = new Loader();
 

@@ -20,7 +20,7 @@ export function limitTagJs(this: Pagy & NumericHelpers, options: Options = {}): 
     `<input name="limit" type="number" min="1" max="${clientLimit as number}" value="${this._limit}" ` +
     `style="padding: 0; text-align: center; width: ${String(this._limit).length + 1}rem;">${TopLevel.Pagy!.A_TAG}`;
   const urlToken = this.composePageUrl(TopLevel.Pagy!.PAGE_TOKEN, {
-    limit: TopLevel.Pagy!.LIMIT_TOKEN as never,
+    limit: TopLevel.Pagy!.LIMIT_TOKEN,
   });
 
   return `<span${id != null && id !== false ? ` id="${id}"` : ""} class="pagy limit-tag-js" ${this.dataPagyAttribute(

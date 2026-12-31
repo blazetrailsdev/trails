@@ -64,8 +64,8 @@ interface Host extends Helpers {
   request: Request;
   [currentIvar: `_current${string}`]: unknown;
   rootPath?(): string;
-  params: unknown;
-  resourceClass(): unknown;
+  params: ConstructorParameters<typeof ParameterSanitizer>[2];
+  resourceClass(): ConstructorParameters<typeof ParameterSanitizer>[0];
   resourceName(): string;
   redirectTo(options: unknown): number | Promise<number>;
   storedLocationFor(resourceOrScope: unknown): Promise<unknown>;
@@ -221,9 +221,9 @@ export class Helpers {
 
   deviseParameterSanitizer(this: Host): unknown {
     return (this._deviseParameterSanitizer ??= new Devise.ParameterSanitizer!(
-      this.resourceClass() as never,
+      this.resourceClass(),
       this.resourceName(),
-      this.params as never,
+      this.params,
     ));
   }
 

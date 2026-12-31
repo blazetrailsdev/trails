@@ -239,8 +239,8 @@ export class ExplainProxy<T extends M, M extends Base = T> {
     return this.execExplain(() => this._relation.minimum(columnName));
   }
 
-  pluck(...columnNames: (string | ArelNode)[]): Promise<string> {
-    return this.execExplain(() => this._relation.pluck(...(columnNames as never[])));
+  pluck(...columnNames: Parameters<CalculationMethods<false>["pluck"]>): Promise<string> {
+    return this.execExplain(() => this._relation.pluck(...columnNames));
   }
 
   sum(identityOrColumn?: string | ArelNode): Promise<string> {

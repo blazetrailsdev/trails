@@ -15,9 +15,29 @@ class PostsController extends ActionController.Base {
   _setPost(): void {}
 }
 
+class AuditedController extends PostsController {
+  audited = true;
+
+  static {
+    this.beforeAction({
+      before(controller) {
+        expectTypeOf(controller).toEqualTypeOf<AuditedController>();
+      },
+    });
+    this.aroundAction({
+      async around(controller, block) {
+        if (controller.audited) await block();
+      },
+    });
+    this.afterAction({ after: (controller: AuditedController) => controller.audited });
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'auditor' for an AuditedController
+    this.beforeAction({ before: (controller) => controller.auditor });
+  }
+}
+
 describe("AbstractController::Callbacks", () => {
   it("before_action answers void", () => {
-    expectTypeOf(PostsController.beforeAction(":_setPost")).toEqualTypeOf<void>();
+    expectTypeOf(AuditedController.beforeAction(":_setPost")).toEqualTypeOf<void>();
   });
 
   it("only takes a string or an array of strings", () => {
