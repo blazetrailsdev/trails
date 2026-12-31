@@ -23,8 +23,8 @@ describe("parseSchemaForModels", () => {
     const users = tableNamed(source, "users");
     expect(users.primaryKey).toBe("id");
     expect(users.columns).toEqual([
-      { name: "id", type: "bigint" },
-      { name: "name", type: "string" },
+      { name: "id", type: "bigint", null: false },
+      { name: "name", type: "string", null: true },
     ]);
     expect(users.foreignKeys).toEqual([]);
   });
@@ -39,7 +39,7 @@ describe("parseSchemaForModels", () => {
     `;
     const widgets = tableNamed(source, "widgets");
     expect(widgets.primaryKey).toBe("id");
-    expect(widgets.columns).toContainEqual({ name: "id", type: "uuid" });
+    expect(widgets.columns).toContainEqual({ name: "id", type: "uuid", null: false });
   });
 
   it("reads a named primary key and its declared type, as parseSchemaTs does", () => {
@@ -53,8 +53,8 @@ describe("parseSchemaForModels", () => {
     const meta = tableNamed(source, "meta");
     expect(meta.primaryKey).toBe("key");
     expect(meta.columns).toEqual([
-      { name: "key", type: "string" },
-      { name: "value", type: "text" },
+      { name: "key", type: "string", null: false },
+      { name: "value", type: "text", null: true },
     ]);
     expect(parseSchemaTs(source, FILE)["meta"]?.["key"]?.type).toBe("string");
   });
@@ -71,8 +71,8 @@ describe("parseSchemaForModels", () => {
     const memberships = tableNamed(source, "memberships");
     expect(memberships.primaryKey).toEqual(["user_id", "group_id"]);
     expect(memberships.columns).toEqual([
-      { name: "user_id", type: "bigint" },
-      { name: "group_id", type: "bigint" },
+      { name: "user_id", type: "bigint", null: false },
+      { name: "group_id", type: "bigint", null: false },
     ]);
   });
 
@@ -86,7 +86,7 @@ describe("parseSchemaForModels", () => {
     `;
     const logs = tableNamed(source, "logs");
     expect(logs.primaryKey).toBeNull();
-    expect(logs.columns).toEqual([{ name: "message", type: "string" }]);
+    expect(logs.columns).toEqual([{ name: "message", type: "string", null: true }]);
   });
 
   it("parses a foreign key with an explicit column option", () => {
@@ -194,5 +194,34 @@ describe("parseSchemaForModels", () => {
     expect(out).toContain("export class Book extends Base {");
     expect(out).toContain('this.belongsTo("author");');
     expect(out).toContain('this.hasMany("books");');
+  });
+
+  it("reads null: false, t.index, t.uniqueConstraint and addIndex", () => {
+    const source = `
+      export default async function defineSchema(ctx) {
+        await ctx.createTable("profiles", { force: "cascade" }, (t) => {
+          t.bigint("author_id", { null: false });
+          t.bigint("editor_id");
+          t.index(["author_id"], { name: "index_profiles_on_author_id", unique: true });
+          t.index("editor_id", { name: "index_profiles_on_editor_id" });
+          t.uniqueConstraint(["editor_id"], { name: "one_editor" });
+        });
+        await ctx.addIndex("profiles", ["editor_id"], { unique: true, where: "active" });
+        await ctx.addIndex("profiles", ["author_id", "editor_id"], { unique: true });
+      }
+    `;
+    const profiles = tableNamed(source, "profiles");
+    expect(profiles.columns).toEqual([
+      { name: "id", type: "bigint", null: false },
+      { name: "author_id", type: "bigint", null: false },
+      { name: "editor_id", type: "bigint", null: true },
+    ]);
+    expect(profiles.indexes).toEqual([
+      { columns: ["author_id"], unique: true },
+      { columns: ["editor_id"], unique: false },
+      { columns: ["editor_id"], unique: true },
+      { columns: ["editor_id"], unique: true, where: "active" },
+      { columns: ["author_id", "editor_id"], unique: true },
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { generateModels, unqualify } from "../lib/model-codegen.js";
-import type { IntrospectedTable } from "../lib/model-codegen.js";
+import type { IntrospectedIndex, IntrospectedTable } from "../lib/model-codegen.js";
 import { Base, ForeignKeyDefinition } from "@blazetrails/activerecord";
 
 function table(
@@ -8,7 +8,8 @@ function table(
   opts: {
     primaryKey?: string | string[] | null;
     foreignKeys?: ForeignKeyDefinition[];
-    columns?: { name: string; type: string }[];
+    columns?: IntrospectedTable["columns"];
+    indexes?: IntrospectedIndex[];
   } = {},
 ): IntrospectedTable {
   const primaryKey: string | string[] | null =
@@ -18,6 +19,7 @@ function table(
     primaryKey,
     foreignKeys: opts.foreignKeys ?? [],
     columns: opts.columns ?? [],
+    indexes: opts.indexes ?? [],
   };
 }
 
@@ -490,5 +492,80 @@ export class Review extends Base {
 }
 `;
     expect(out).toBe(expected);
+  });
+
+  function profiles(opts: Parameters<typeof table>[1]): string {
+    return generateModels([
+      table("authors"),
+      table("profiles", { foreignKeys: [fk("profiles", "authors", "author_id")], ...opts }),
+    ]);
+  }
+
+  it("gives hasOne for a foreign key with a unique index of its own", () => {
+    const out = profiles({ indexes: [{ columns: ["author_id"], unique: true }] });
+    expect(out).toContain('this.hasOne("profile");');
+    expect(out).toContain('this.belongsTo("author");');
+    expect(out).not.toContain("hasMany");
+  });
+
+  it("gives hasMany for a partial, a composite or a plain index", () => {
+    for (const index of [
+      { columns: ["author_id"], unique: true, where: "active" },
+      { columns: ["author_id", "kind"], unique: true },
+      { columns: ["author_id"], unique: false },
+    ]) {
+      const out = profiles({ indexes: [index] });
+      expect(out).toContain('this.hasMany("profiles");');
+      expect(out).not.toContain("hasOne");
+    }
+  });
+
+  it("gives hasOne for a primary key that is also the foreign key", () => {
+    const out = profiles({ primaryKey: "author_id" });
+    expect(out).toContain('this.hasOne("profile");');
+    expect(profiles({ primaryKey: ["author_id", "kind"] })).toContain('this.hasMany("profiles");');
+  });
+
+  it("names a second hasOne for its role, with the class it reads", () => {
+    const out = profiles({
+      foreignKeys: [fk("profiles", "authors", "author_id"), fk("profiles", "authors", "editor_id")],
+      indexes: [
+        { columns: ["author_id"], unique: true },
+        { columns: ["editor_id"], unique: true },
+      ],
+    });
+    expect(out).toContain('this.hasOne("profile");');
+    expect(out).toContain(
+      'this.hasOne("editorProfile", { className: "Profile", foreignKey: "editor_id" });',
+    );
+  });
+
+  it("names an association for its role where Active Record defines its name", () => {
+    const out = generateModels([
+      table("orders"),
+      table("transactions", {
+        foreignKeys: [fk("transactions", "orders", "order_id")],
+        indexes: [{ columns: ["order_id"], unique: true }],
+      }),
+    ]);
+    expect(out).toContain('this.hasOne("orderTransaction", { className: "Transaction" });');
+  });
+
+  it("names an association for its role where the table has a column of its name", () => {
+    const out = generateModels([
+      table("users", { columns: [{ name: "home_page", type: "json", null: true }] }),
+      table("home_pages", {
+        foreignKeys: [fk("home_pages", "users", "user_id")],
+        indexes: [{ columns: ["user_id"], unique: true }],
+      }),
+    ]);
+    expect(out).toContain('this.hasOne("userHomePage", { className: "HomePage" });');
+  });
+
+  it("gives optional: true for a nullable foreign key only", () => {
+    const nullable = profiles({ columns: [{ name: "author_id", type: "bigint", null: true }] });
+    expect(nullable).toContain('this.belongsTo("author", { optional: true });');
+    const required = profiles({ columns: [{ name: "author_id", type: "bigint", null: false }] });
+    expect(required).toContain('this.belongsTo("author");');
   });
 });

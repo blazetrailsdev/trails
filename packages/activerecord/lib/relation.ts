@@ -1351,9 +1351,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
             this,
             _qm.selectAssociationList
               .call(this, this.joinsValues, null)
-              .concat(
-                _qm.selectAssociationList.call(this, this.leftOuterJoinsValues, null),
-              ) as AssociationSpec[],
+              .concat(_qm.selectAssociationList.call(this, this.leftOuterJoinsValues, null)),
             null,
           ).reflections,
         )
@@ -1391,9 +1389,7 @@ export class Relation<T extends M, G extends boolean = false, M extends Base = T
           this,
           _qm.selectAssociationList
             .call(this, this.joinsValues, null)
-            .concat(
-              _qm.selectAssociationList.call(this, this.leftOuterJoinsValues, null),
-            ) as AssociationSpec[],
+            .concat(_qm.selectAssociationList.call(this, this.leftOuterJoinsValues, null)),
           null,
         ).reflections,
       )

@@ -8,6 +8,7 @@ import {
 } from "@blazetrails/activesupport/testing/assertions";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { rbEqq } from "@blazetrails/ruby-compat/rb-equal";
+import type { Response } from "../../http/response.js";
 import { AssertionResponse } from "../assertion-response.js";
 import { Redirecting, type RedirectingHost } from "../../../action-controller/metal/redirecting.js";
 
@@ -19,7 +20,7 @@ export interface AssertionResponseHost {
 
 export interface AssertionResponseLike {
   responseCode: number;
-  body?: string;
+  body?: Response["body"];
   location?: string;
   isSuccessful: boolean;
   isNotFound: boolean;
@@ -70,11 +71,11 @@ export function assertRedirectedTo(
 }
 
 export function assertInBody(this: AssertionResponseHost, text: string): void {
-  assertMatch(new RegExp(regexpEscape(text)), this.response.body!);
+  assertMatch(new RegExp(regexpEscape(text)), this.response.body as string);
 }
 
 export function assertNotInBody(this: AssertionResponseHost, text: string): void {
-  assertNoMatch(new RegExp(regexpEscape(text)), this.response.body!);
+  assertNoMatch(new RegExp(regexpEscape(text)), this.response.body as string);
 }
 
 /** @internal */
@@ -132,7 +133,7 @@ export function exceptionIfPresent(this: AssertionResponseHost): string {
 
 /** @internal */
 export function responseBodyIfShort(this: AssertionResponseHost): string {
-  const body = this.response.body ?? "";
+  const body = (this.response.body ?? "") as string;
   if (body.length > 500) return "";
   return `\nResponse body: ${body}`;
 }

@@ -8,11 +8,18 @@ import {
   underscore,
 } from "@blazetrails/activesupport";
 
+export interface IntrospectedIndex {
+  columns: string[];
+  unique: boolean;
+  where?: string;
+}
+
 export interface IntrospectedTable {
   name: string;
   primaryKey: string | string[] | null;
   foreignKeys: ForeignKeyDefinition[];
-  columns: { name: string; type: string }[];
+  columns: { name: string; type: string; null: boolean }[];
+  indexes: IntrospectedIndex[];
 }
 
 export interface GenerateModelsOptions {
@@ -22,10 +29,20 @@ export interface GenerateModelsOptions {
   noHeader?: boolean;
 }
 
+type PlanOptions = Omit<GenerateModelsOptions, "sourceHint" | "noHeader">;
+
+export interface GeneratedModel {
+  className: string;
+  source: string;
+}
+
+type AssocKind = "belongsTo" | "hasOne" | "hasMany";
+type AssocOpts = Record<string, string | boolean>;
+
 interface PendingAssoc {
-  kind: "belongsTo" | "hasMany";
+  kind: AssocKind;
   name: string;
-  opts: Record<string, string>;
+  opts: AssocOpts;
 }
 
 interface PlannedClass {
@@ -70,11 +87,22 @@ function unquoteIdentifier(id: string): string {
   return id;
 }
 
-export function generateModels(
+const IMPORTS = `import { Base } from "@blazetrails/activerecord";\n\n`;
+
+function isUniqueColumn(table: IntrospectedTable, column: string): boolean {
+  const [primaryKey, ...restOfKey] = [table.primaryKey].flat();
+  if (restOfKey.length === 0 && primaryKey === column) return true;
+  return table.indexes.some(
+    ({ columns, unique, where }) =>
+      unique && where === undefined && columns.length === 1 && columns[0] === column,
+  );
+}
+
+function planModels(
   tables: IntrospectedTable[],
-  opts: GenerateModelsOptions = {},
-): string {
-  const { stripPrefix, stripSuffix, noHeader, sourceHint } = opts;
+  opts: PlanOptions,
+): { models: GeneratedModel[]; notes: string[] } {
+  const { stripPrefix, stripSuffix } = opts;
 
   const builtinIgnore = new Set([
     `${Base.tableNamePrefix}${Base.schemaMigrationsTableName}${Base.tableNameSuffix}`,
@@ -129,8 +157,9 @@ export function generateModels(
     fromCls: PlannedClass;
     toCls: PlannedClass;
     column: string;
+    unique: boolean;
     belongsToName: string;
-    opts: Record<string, string>;
+    opts: AssocOpts;
   }> = [];
   const withoutAssociation: Array<{ fromTable: string; fk: ForeignKeyDefinition; reason: string }> =
     [];
@@ -190,75 +219,81 @@ export function generateModels(
 
       const expectedForeignKey = `${underscore(belongsToName)}_id`;
       const conventionalClassName = camelize(belongsToName);
-      const belongsToOpts: Record<string, string> = {};
+      const belongsToOpts: AssocOpts = {};
       if (fk.column !== expectedForeignKey) belongsToOpts.foreignKey = fk.column;
       if (toCls.name !== conventionalClassName) belongsToOpts.className = toCls.name;
       const [targetKey, ...restOfKey] = [toCls.primaryKey].flat();
       if (restOfKey.length > 0 || fk.primaryKey !== targetKey) {
         belongsToOpts.primaryKey = String(fk.primaryKey);
       }
+      if (t.columns.find((c) => c.name === fk.column)?.null) belongsToOpts.optional = true;
 
       fromCls.associations.push({ kind: "belongsTo", name: belongsToName, opts: belongsToOpts });
-      belongsTos.push({ fromCls, toCls, column: fk.column, belongsToName, opts: belongsToOpts });
+      belongsTos.push({
+        fromCls,
+        toCls,
+        column: fk.column,
+        unique: isUniqueColumn(t, fk.column),
+        belongsToName,
+        opts: belongsToOpts,
+      });
     }
   }
 
-  for (const { fromCls, toCls, column, belongsToName, opts } of belongsTos) {
-    const hasManyBaseName = pluralize(underscore(fromCls.name));
-    const roleName = `${underscore(belongsToName)}_${hasManyBaseName}`;
+  for (const { fromCls, toCls, column, unique, belongsToName, opts } of belongsTos) {
+    const { columns } = kept.find((t) => t.name === toCls.tableName)!;
+    const isTaken = (name: string): boolean =>
+      Base.isDangerousAttributeMethod(name) ||
+      columns.some((c) => camelize(c.name, false) === name) ||
+      toCls.associations.some((a) => a.name === name);
+    const inverseBaseName = unique ? underscore(fromCls.name) : pluralize(underscore(fromCls.name));
+    const roleName = `${underscore(belongsToName)}_${inverseBaseName}`;
 
-    let hasManyName = camelize(hasManyBaseName, false);
-    if (toCls.associations.some((a) => a.name === hasManyName)) {
-      hasManyName = camelize(roleName, false);
+    let inverseName = camelize(inverseBaseName, false);
+    if (isTaken(inverseName)) {
+      inverseName = camelize(roleName, false);
       let suffix = 2;
-      while (toCls.associations.some((a) => a.name === hasManyName)) {
-        hasManyName = camelize(`${roleName}_${suffix}`, false);
+      while (isTaken(inverseName)) {
+        inverseName = camelize(`${roleName}_${suffix}`, false);
         suffix += 1;
       }
     }
 
-    const hmOpts: Record<string, string> = {};
-    if (column !== `${underscore(toCls.name)}_id`) hmOpts.foreignKey = column;
-    if (fromCls.name !== camelize(singularize(hasManyName))) hmOpts.className = fromCls.name;
-    if (opts.primaryKey !== undefined) hmOpts.primaryKey = opts.primaryKey;
+    const inverseOpts: AssocOpts = {};
+    if (column !== `${underscore(toCls.name)}_id`) inverseOpts.foreignKey = column;
+    const conventionalClassName = camelize(unique ? inverseName : singularize(inverseName));
+    if (fromCls.name !== conventionalClassName) inverseOpts.className = fromCls.name;
+    if (opts.primaryKey !== undefined) inverseOpts.primaryKey = opts.primaryKey;
 
-    toCls.associations.push({ kind: "hasMany", name: hasManyName, opts: hmOpts });
+    toCls.associations.push({
+      kind: unique ? "hasOne" : "hasMany",
+      name: inverseName,
+      opts: inverseOpts,
+    });
   }
 
-  const out: string[] = [];
-
-  if (!noHeader) {
-    const fromClause = sourceHint ? ` from ${sourceHint}` : "";
-    out.push(
-      `// GENERATED by trails-models-dump${fromClause}.`,
-      "// Do not edit by hand — re-run trails-models-dump to regenerate.",
-    );
-    const total = kept.length;
-    const fkCount = [...kept, ...skipped].reduce((n, t) => n + t.foreignKeys.length, 0);
-    const usedFkCount = fkCount - withoutAssociation.length;
-    const assocCount = [...classes.values()].reduce((n, c) => n + c.associations.length, 0);
-    const fkClause = usedFkCount === fkCount ? `${fkCount}` : `${usedFkCount} of ${fkCount}`;
-    out.push(`//`);
-    out.push(
-      `// ${total} model${total === 1 ? "" : "s"}, ${assocCount} association${assocCount === 1 ? "" : "s"} from ${fkClause} foreign key${fkCount === 1 ? "" : "s"}.`,
-    );
-    for (const s of skipped) {
-      out.push(`// SKIPPED ${s.name}: ${s.reason}`);
-    }
-    withoutAssociation.sort((a, b) =>
-      `${a.fromTable}.${a.fk.column}`.localeCompare(`${b.fromTable}.${b.fk.column}`),
-    );
-    for (const { fromTable, fk, reason } of withoutAssociation) {
-      out.push(`// NO ASSOCIATION ${fromTable}.${fk.column} -> ${fk.toTable}: ${reason}`);
-    }
-    out.push("");
+  const notes: string[] = [];
+  const total = kept.length;
+  const fkCount = [...kept, ...skipped].reduce((n, t) => n + t.foreignKeys.length, 0);
+  const usedFkCount = fkCount - withoutAssociation.length;
+  const assocCount = [...classes.values()].reduce((n, c) => n + c.associations.length, 0);
+  const fkClause = usedFkCount === fkCount ? `${fkCount}` : `${usedFkCount} of ${fkCount}`;
+  notes.push(
+    `${total} model${total === 1 ? "" : "s"}, ${assocCount} association${assocCount === 1 ? "" : "s"} from ${fkClause} foreign key${fkCount === 1 ? "" : "s"}.`,
+  );
+  for (const s of skipped) {
+    notes.push(`SKIPPED ${s.name}: ${s.reason}`);
   }
-
-  out.push(`import { Base } from "@blazetrails/activerecord";`, "");
+  withoutAssociation.sort((a, b) =>
+    `${a.fromTable}.${a.fk.column}`.localeCompare(`${b.fromTable}.${b.fk.column}`),
+  );
+  for (const { fromTable, fk, reason } of withoutAssociation) {
+    notes.push(`NO ASSOCIATION ${fromTable}.${fk.column} -> ${fk.toTable}: ${reason}`);
+  }
 
   const emittedClasses = [...classes.values()].sort((a, b) => a.name.localeCompare(b.name));
-  for (let i = 0; i < emittedClasses.length; i++) {
-    const cls = emittedClasses[i];
+  const models = emittedClasses.map((cls) => {
+    const out: string[] = [];
     out.push(`export class ${cls.name} extends Base {`);
     const staticLines: string[] = [];
 
@@ -283,10 +318,13 @@ export function generateModels(
     const belongsTo = cls.associations
       .filter((a) => a.kind === "belongsTo")
       .sort((a, b) => a.name.localeCompare(b.name));
+    const hasOne = cls.associations
+      .filter((a) => a.kind === "hasOne")
+      .sort((a, b) => a.name.localeCompare(b.name));
     const hasMany = cls.associations
       .filter((a) => a.kind === "hasMany")
       .sort((a, b) => a.name.localeCompare(b.name));
-    for (const a of [...belongsTo, ...hasMany]) {
+    for (const a of [...belongsTo, ...hasOne, ...hasMany]) {
       staticLines.push(`    ${formatAssoc(a.kind, a.name, a.opts)}`);
     }
 
@@ -298,17 +336,37 @@ export function generateModels(
       out.push("  }");
     }
     out.push(`}`);
-    if (i < emittedClasses.length - 1) out.push("");
-  }
-
-  return out.join("\n") + "\n";
+    return { className: cls.name, source: out.join("\n") + "\n" };
+  });
+  return { models, notes };
 }
 
-function formatAssoc(
-  kind: "belongsTo" | "hasMany",
-  name: string,
-  opts: Record<string, string>,
+export function generateModels(
+  tables: IntrospectedTable[],
+  { noHeader, sourceHint, ...opts }: GenerateModelsOptions = {},
 ): string {
+  const { models, notes } = planModels(tables, opts);
+  const fromClause = sourceHint ? ` from ${sourceHint}` : "";
+  const header = [
+    `// GENERATED by trails-models-dump${fromClause}.`,
+    "// Do not edit by hand — re-run trails-models-dump to regenerate.",
+    "//",
+    ...notes.map((note) => `// ${note}`),
+    "",
+    "",
+  ];
+  return (noHeader ? "" : header.join("\n")) + IMPORTS + models.map((m) => m.source).join("\n");
+}
+
+export function generateModelFiles(
+  tables: IntrospectedTable[],
+  opts: PlanOptions = {},
+): { models: GeneratedModel[]; notes: string[] } {
+  const { models, notes } = planModels(tables, opts);
+  return { models: models.map((m) => ({ ...m, source: IMPORTS + m.source })), notes };
+}
+
+function formatAssoc(kind: AssocKind, name: string, opts: AssocOpts): string {
   const optKeys = Object.keys(opts).sort();
   if (optKeys.length === 0) return `this.${kind}(${JSON.stringify(name)});`;
   const optStr = optKeys.map((k) => `${k}: ${JSON.stringify(opts[k])}`).join(", ");

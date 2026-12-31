@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { underscore } from "@blazetrails/activesupport";
 import { TopLevel } from "@blazetrails/ruby-compat/object";
-import { generateModels } from "../../../activerecord-cli/lib/model-codegen.js";
+import { generateManifest } from "../../../activerecord-cli/lib/generate-manifest.js";
+import { generateModelFiles, generateModels } from "../../../activerecord-cli/lib/model-codegen.js";
 import type { Base } from "../../lib/base.js";
 import { ForeignKeyDefinition } from "../../lib/connection-adapters/abstract/schema-definitions.js";
 import { fixtures } from "../support/use-fixtures.js";
@@ -14,6 +16,7 @@ function table(name: string, foreignKeys: Record<string, string> = {}) {
     name,
     primaryKey: "id",
     columns: [],
+    indexes: [],
     foreignKeys: Object.entries(foreignKeys).map(
       ([column, toTable]) =>
         new ForeignKeyDefinition(name, toTable, { column, primaryKey: "id", name: `fk_${column}` }),
@@ -51,22 +54,16 @@ describe("models that ar models:dump writes", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it("have associations that load and join", async () => {
-    const source = generateModels([
-      table("author_addresses"),
-      table("authors", {
-        author_address_id: "author_addresses",
-        author_address_extra_id: "author_addresses",
-      }),
-      table("author_favorites", { author_id: "authors", favorite_author_id: "authors" }),
-    ]);
-    await writeFile(join(dir, "models.ts"), source);
-    const models = (await import(pathToFileURL(join(dir, "models.ts")).href)) as Record<
-      string,
-      typeof Base
-    >;
-    Object.assign(constants, models);
+  const tables = [
+    table("author_addresses"),
+    table("authors", {
+      author_address_id: "author_addresses",
+      author_address_extra_id: "author_addresses",
+    }),
+    table("author_favorites", { author_id: "authors", favorite_author_id: "authors" }),
+  ];
 
+  async function joinCounts(models: Record<string, typeof Base>) {
     const counts: Record<string, Record<string, unknown>> = {};
     for (const name of Object.keys(joined)) {
       counts[name] = {};
@@ -74,6 +71,28 @@ describe("models that ar models:dump writes", () => {
         counts[name][association] = await models[name].joins(`:${association}`).count();
       }
     }
-    expect(counts).toEqual(joined);
+    return counts;
+  }
+
+  it("have associations that load and join", async () => {
+    const source = generateModels(tables);
+    await writeFile(join(dir, "models.ts"), source);
+    const models = (await import(pathToFileURL(join(dir, "models.ts")).href)) as Record<
+      string,
+      typeof Base
+    >;
+    Object.assign(constants, models);
+    expect(await joinCounts(models)).toEqual(joined);
+  });
+
+  it("have associations that load and join from one file each, through the manifest", async () => {
+    const modelsDir = join(dir, "app", "models");
+    await mkdir(modelsDir, { recursive: true });
+    for (const { className, source } of generateModelFiles(tables).models) {
+      await writeFile(join(modelsDir, `${underscore(className)}.ts`), source);
+    }
+    const { path } = await generateManifest(modelsDir, dir);
+    const { models } = (await import(pathToFileURL(path).href)) as { models: (typeof Base)[] };
+    expect(await joinCounts(Object.fromEntries(models.map((m) => [m.name, m])))).toEqual(joined);
   });
 });

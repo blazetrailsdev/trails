@@ -119,20 +119,20 @@ export function findInBatches<T extends Base>(
   );
 }
 
-export function inBatches<T extends Base>(
+export function inBatches(
   this: Relation<Base>,
   opts: InBatchesOptions,
-  block: (relation: LoadedRelation<Relation<T>>) => void | Promise<void>,
+  block: (relation: LoadedRelation<Relation<Base>>) => void | Promise<void>,
 ): Promise<null>;
-export function inBatches<T extends Base>(
+export function inBatches(
   this: Relation<Base>,
   opts?: InBatchesOptions,
-): BatchEnumerator<LoadedRelation<Relation<T>>>;
+): BatchEnumerator<LoadedRelation<Relation<Base>>>;
 /**
  * @inventedArm loop — PERMANENT
  * @inventedArm indexes — PERMANENT
  */
-export function inBatches<T extends Base>(
+export function inBatches(
   this: Relation<Base>,
   {
     of = 1000,
@@ -144,8 +144,8 @@ export function inBatches<T extends Base>(
     load = false,
     useRanges,
   }: InBatchesOptions = {},
-  block?: (relation: LoadedRelation<Relation<T>>) => void | Promise<void>,
-): BatchEnumerator<LoadedRelation<Relation<T>>> | Promise<null> {
+  block?: (relation: LoadedRelation<Relation<Base>>) => void | Promise<void>,
+): BatchEnumerator<LoadedRelation<Relation<Base>>> | Promise<null> {
   const self = this;
   const cursor = Array(cursorOption ?? this.primaryKey).map(String);
   ensureValidOptionsForBatchingBang.call(this, cursor, start, finish, order);
@@ -154,7 +154,9 @@ export function inBatches<T extends Base>(
     actOnIgnoredOrder.call(this, errorOnIgnore);
   }
 
-  const run = async (block: (relation: LoadedRelation<Relation<T>>) => unknown): Promise<null> => {
+  const run = async (
+    block: (relation: LoadedRelation<Relation<Base>>) => unknown,
+  ): Promise<null> => {
     await self.model.schemaCache().indexes(self.tableName);
     ensureValidOptionsForBatchingBang.call(self, cursor, start, finish, order);
 
@@ -177,7 +179,7 @@ export function inBatches<T extends Base>(
           order,
           batchLimit,
         },
-        block as never,
+        block,
       );
     } else {
       return batchOnUnloadedRelation.call(
@@ -193,14 +195,14 @@ export function inBatches<T extends Base>(
           remaining,
           batchLimit,
         },
-        block as never,
+        block,
       );
     }
   };
 
-  const generator = async function* (): AsyncGenerator<LoadedRelation<Relation<T>>> {
+  const generator = async function* (): AsyncGenerator<LoadedRelation<Relation<Base>>> {
     type Batch = {
-      relation: LoadedRelation<Relation<T>>;
+      relation: LoadedRelation<Relation<Base>>;
       resume: () => void;
       stop: (reason: unknown) => void;
     };
@@ -246,7 +248,7 @@ export function inBatches<T extends Base>(
   };
 
   if (!block) {
-    const enumerator = new BatchEnumerator<LoadedRelation<Relation<T>>>({
+    const enumerator = new BatchEnumerator<LoadedRelation<Relation<Base>>>({
       of,
       start,
       finish,

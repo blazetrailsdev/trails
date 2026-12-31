@@ -155,11 +155,11 @@ then falls back to `development`.
 
 ### Tooling
 
-| Command                | Description                                                                                                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ar typecheck`         | Type-check models via `trails-tsc`                                                                                                                                                               |
-| `ar models:dump`       | Emit one model class per table in `db/schema.ts`, with `belongsTo` / `hasMany` from foreign keys. `--schema`, `--out`, `--only`, `--ignore`, `--strip-prefix`, `--strip-suffix`, `--inflections` |
-| `ar generate:manifest` | Regenerate `.trails/models/index.ts` (also listed under Scaffolding)                                                                                                                             |
+| Command                | Description                                                                                                                                                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ar typecheck`         | Type-check models via `trails-tsc`                                                                                                                                                                                     |
+| `ar models:dump`       | Emit one model class per table in `db/schema.ts`, with `belongsTo` / `hasOne` / `hasMany` from foreign keys. `--schema`, `--out`, `--force`, `--only`, `--ignore`, `--strip-prefix`, `--strip-suffix`, `--inflections` |
+| `ar generate:manifest` | Regenerate `.trails/models/index.ts` (also listed under Scaffolding)                                                                                                                                                   |
 
 Pass `--help` to any command for its full option set.
 
@@ -196,6 +196,20 @@ export class AuthorAddress extends Base {
 Association names are camelCase; table and column names stay as the database has
 them. The header lists each foreign key of a dumped or skipped table that gives
 no association. A table that `--only` or `--ignore` leaves out is not counted.
+
+A foreign key with a unique index of its own, or that is also the primary key,
+gives `hasOne` in place of `hasMany`. A foreign key that may be null gives
+`optional: true`.
+
+`--out models.ts` writes that one module. `--out app/models/`, a directory (one
+that exists, or a path that ends in `/`), writes one file per model at the path
+`ar generate:model` uses. Those files have no header: they are a start, and belong
+to the app. A file that exists is skipped, unless you pass `--force`. Run
+`ar generate:manifest` afterwards to register the models.
+
+Use `trails-parity scaffold`, from `@blazetrails/app-parity`, when there is a Rails
+app: its models declare more than a schema can. Use `ar models:dump` when there is
+only a database.
 
 Class names follow the app's inflections: the command loads
 `config/initializers/inflections.ts` (or `.js`), and nothing else of the app.

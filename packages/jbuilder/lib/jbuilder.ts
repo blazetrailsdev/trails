@@ -23,6 +23,10 @@ export type ElementBlock<C> = {
   call(element: NonNullable<C> extends Iterable<infer E> ? E : unknown): unknown;
 }["call"];
 
+type NewArguments<T, A extends unknown[]> = A extends unknown[]
+  ? [...A, ((json: T) => unknown)?]
+  : never;
+
 export interface JbuilderOptions {
   keyFormatter?: KeyFormatter | null;
   ignoreNil?: boolean;
@@ -67,10 +71,15 @@ export class Jbuilder {
     this._deepFormatKeys = deepFormatKeys;
   }
 
-  static async new<T extends Jbuilder>(
+  static new<T extends Jbuilder>(
     this: { prototype: T },
-    ...args: [JbuilderOptions?, ((json: T) => unknown)?] | [((json: T) => unknown)?]
-  ): Promise<T> {
+    ...args: NewArguments<T, [JbuilderOptions?] | []>
+  ): Promise<T>;
+  static new<T extends Jbuilder, A extends unknown[] = never>(
+    this: { prototype: T },
+    ...args: NewArguments<T, [A][A extends unknown ? 0 : never]>
+  ): Promise<T>;
+  static async new<T extends Jbuilder>(this: { prototype: T }, ...args: unknown[]): Promise<T> {
     const block =
       typeof args.at(-1) === "function" ? (args.pop() as (json: T) => unknown) : undefined;
     const json = rbClassNewInstance<T>(this, ...args);

@@ -9,18 +9,16 @@ import { expandCacheKey } from "@blazetrails/activesupport/cache";
 import { constSet } from "@blazetrails/ruby-compat/include";
 import { NotImplementedError } from "@blazetrails/ruby-compat/not-implemented-error";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
-import type { ControllerLike } from "@blazetrails/actionview";
+import type { Base } from "@blazetrails/actionview";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
 import { CollectionRenderer, EnumerableCompat } from "./collection-renderer.js";
 import { Jbuilder, type ElementBlock, type JbuilderOptions } from "./jbuilder.js";
 
-type Options = Record<string, unknown> & {
-  locals?: Record<string, unknown>;
+type Options = ConstructorParameters<typeof CollectionRenderer>[1] & {
   handlers?: string[];
-  partial?: unknown;
   as?: string;
-  collection?: unknown;
 };
+type Collection = Parameters<CollectionRenderer["renderCollectionWithPartial"]>[0];
 
 type Block = { call(value?: unknown): unknown }["call"];
 
@@ -29,12 +27,9 @@ interface CacheStore {
   write(key: string, value: unknown, options?: unknown): Promise<unknown> | unknown;
 }
 
-export interface ViewContext {
-  controller: ControllerLike | null;
-  lookupContext: ConstructorParameters<typeof CollectionRenderer>[0] | null;
-  render(...args: unknown[]): unknown;
+export interface ViewContext extends Base {
   combinedFragmentCacheKey?(key: unknown): unknown;
-  cacheFragmentName?(key: unknown, options?: Record<string, unknown>): unknown;
+  cacheFragmentName(key?: unknown, options?: object): unknown;
 }
 
 /** @ts-expect-error TS2417: docs/porting/override-arity.md, "Override signature on the static side". */
@@ -60,7 +55,7 @@ export class JbuilderTemplate extends Jbuilder {
       | [ViewContext, (JbuilderOptions | null)?, ((json: T) => unknown)?]
       | [ViewContext, ((json: T) => unknown)?]
   ): Promise<T> {
-    return await super.new<T>(...(args as never));
+    return await super.new<T, [ViewContext, (JbuilderOptions | null)?] | [ViewContext]>(...args);
   }
 
   async partialBang(...args: unknown[]): Promise<unknown> {
@@ -68,7 +63,7 @@ export class JbuilderTemplate extends Jbuilder {
       return await this._renderActiveModelPartial(args[0]);
     } else {
       const options = { ...extractOptionsBang(args) } as Options;
-      if (isPresent(args)) options.partial = args[0];
+      if (isPresent(args)) options.partial = args[0] as Options["partial"];
       return await this._renderPartialWithOptions(options);
     }
   }
@@ -122,7 +117,7 @@ export class JbuilderTemplate extends Jbuilder {
 
     if (this._isPartialOptions(options)) {
       options = { ...(options as Options) };
-      (options as Options).collection = collection;
+      (options as Options).collection = collection as Options["collection"];
       return await this._renderPartialWithOptions(options as Options);
     } else {
       return await this._array(collection, args, block);
@@ -154,7 +149,7 @@ export class JbuilderTemplate extends Jbuilder {
     const as = options.as;
 
     if (as && "collection" in options) {
-      let collection = options.collection ?? Jbuilder.EMPTY_ARRAY;
+      let collection: object = options.collection ?? Jbuilder.EMPTY_ARRAY;
       delete options.collection;
       const partial = options.partial;
       delete options.partial;
@@ -178,12 +173,12 @@ export class JbuilderTemplate extends Jbuilder {
       if (isPresent(collection)) {
         const results = await new CollectionRenderer(
           this._context.lookupContext!,
-          options as never,
+          options,
           (block) => this._scope(block),
         ).renderCollectionWithPartial(
-          collection as never,
+          collection as Collection,
           partial as string,
-          this._context as never,
+          this._context,
           null,
         );
 
@@ -259,7 +254,7 @@ export class JbuilderTemplate extends Jbuilder {
   /** @internal */
   protected _fragmentNameWithDigest(key: unknown, options: Record<string, unknown>): unknown {
     if (rbObjRespondTo(this._context, "cacheFragmentName")) {
-      return this._context.cacheFragmentName!(key, options);
+      return this._context.cacheFragmentName(key, options);
     } else {
       return key;
     }
@@ -290,7 +285,7 @@ export class JbuilderTemplate extends Jbuilder {
       value = Jbuilder.EMPTY_ARRAY;
     } else if (this._isCollection(object)) {
       value = await this._scope(async () => {
-        options.collection = object;
+        options.collection = object as Options["collection"];
         await this._renderPartialWithOptions(options);
       });
     } else {
@@ -305,7 +300,7 @@ export class JbuilderTemplate extends Jbuilder {
 
   /** @internal */
   protected async _renderActiveModelPartial(object: unknown): Promise<unknown> {
-    return await this._context.render(object, { json: this });
+    return await this._context.render(object as object, { json: this });
   }
 }
 

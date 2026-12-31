@@ -293,7 +293,7 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   override last(limit: number): Promise<T[]>;
   override async last(limit?: number): Promise<T | T[] | null> {
     if (this.isFindFromTarget()) await this.loadTarget();
-    return FinderMethods.last.call(this as never, limit);
+    return FinderMethods.last.call(this, limit);
   }
 
   override take(): Promise<T | null>;
@@ -306,13 +306,13 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
   /** @internal */
   override async findNthWithLimit(index: number, limit: number): Promise<T[]> {
     if (this.isFindFromTarget()) await this.loadTarget();
-    return (await baseFindNthWithLimit.call(this as never, index, limit)) as T[];
+    return (await baseFindNthWithLimit.call(this, index, limit)) as T[];
   }
 
   /** @internal */
   override async findNthFromLast(index: number): Promise<T | null> {
     if (this.isFindFromTarget()) await this.loadTarget();
-    return (await baseFindNthFromLast.call(this as never, index)) as T | null;
+    return (await baseFindNthFromLast.call(this, index)) as T | null;
   }
 
   async replace(otherArray: T[]): Promise<T[] | undefined> {

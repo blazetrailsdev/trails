@@ -124,17 +124,16 @@ type HtmlDocumentKlass =
   | NonNullable<typeof TopLevel.Loofah>["HTML5"]["Document"]
   | NonNullable<typeof TopLevel.Loofah>["HTML4"]["Document"];
 
-interface HtmlFragmentClass {
-  new (doc: never, tags: never): DocumentFragment;
-  _documentKlass?: HtmlDocumentKlass;
-  documentKlass(): HtmlDocumentKlass;
+interface HtmlFragmentClass<D extends Document> {
+  new (doc: D, tags: string | Uint8Array | null): DocumentFragment;
+  documentKlass(): new () => D;
 }
 
 export const HtmlFragmentBehavior = {
   ClassMethods: {
-    parse(
-      this: HtmlFragmentClass,
-      tags: unknown,
+    parse<D extends Document>(
+      this: HtmlFragmentClass<D>,
+      tags: string | Uint8Array | null,
       encoding: string | null = null,
     ): DocumentFragment {
       const doc = new (this.documentKlass())();
@@ -143,10 +142,13 @@ export const HtmlFragmentBehavior = {
         typeof tags === "string" || tags instanceof Uint8Array ? rbObjEncoding(tags).name : "UTF-8";
       doc.encoding = encoding;
 
-      return new this(doc as never, tags as never);
+      return new this(doc, tags);
     },
 
-    documentKlass(this: HtmlFragmentClass): HtmlDocumentKlass {
+    documentKlass(this: {
+      prototype: DocumentFragment;
+      _documentKlass?: HtmlDocumentKlass;
+    }): HtmlDocumentKlass {
       if (Object.hasOwn(this, "_documentKlass")) return this._documentKlass!;
 
       const loofah = TopLevel.Loofah!;

@@ -26,6 +26,19 @@ import {
   ActionDispatch,
 } from "@blazetrails/actionpack/action-dispatch";
 
+type AnyClass = Parameters<typeof DescendantsTracker.registerSubclass>[0];
+
+type AutoloadedValue =
+  | AnyClass
+  | Record<string, unknown>
+  | string
+  | number
+  | bigint
+  | boolean
+  | symbol
+  | null
+  | undefined;
+
 export interface FinisherRoutes {
   prepend(block: DrawCallback): void;
   append(block: DrawCallback): void;
@@ -115,9 +128,9 @@ Finisher.initializer("setup_main_autoloader", async function (this: FinisherHost
     autoloader.enableReloading();
     Dependencies.autoloader = autoloader;
 
-    autoloader.onLoad((_cpath: unknown, value: unknown) => {
+    autoloader.onLoad((_cpath: unknown, value: AutoloadedValue) => {
       if (typeof value === "function" && rbObjIsKindOf(value, DescendantsTracker)) {
-        Dependencies._autoloadedTrackedClasses.add(value as never);
+        Dependencies._autoloadedTrackedClasses.add(value);
       }
     });
   }
@@ -329,13 +342,13 @@ Finisher.initializer(
  * @internal
  * @noRailsEquivalent PERMANENT
  */
-export async function _registerAutoloaded(_cpath: unknown, value: unknown): Promise<void> {
+export async function _registerAutoloaded(_cpath: unknown, value: AutoloadedValue): Promise<void> {
   if (typeof value !== "function") return;
   /** @inventedArm rbFRequire — PERMANENT */
   await rbFRequire(ActionController.loadPath, "action_controller/metal");
   if (!(value.prototype instanceof ActionController.Metal)) {
-    const superclass = rbClassSuperclass(value as never);
-    if (superclass != null) DescendantsTracker.registerSubclass(superclass, value as never);
+    const superclass = rbClassSuperclass(value);
+    if (superclass != null) DescendantsTracker.registerSubclass(superclass, value);
   }
   await runInherited(value);
 }

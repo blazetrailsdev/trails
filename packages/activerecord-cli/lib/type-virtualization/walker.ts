@@ -1,3 +1,4 @@
+import type ts5 from "typescript-5";
 import * as ts from "./ts-ast.js";
 import { flowFrom, isCopied, valueFlow } from "./value-flow.js";
 import { bySource } from "./by-source.js";
@@ -638,21 +639,31 @@ export function isSkipList(node: ts.Node): node is SkipListAccess {
   return accessName(node) === SKIP_LIST;
 }
 
+type Wrapped =
+  ts.ParenthesizedExpression | ts.AsExpression | ts.SatisfiesExpression | ts.NonNullExpression;
+type Wrapped5 =
+  ts5.ParenthesizedExpression | ts5.AsExpression | ts5.SatisfiesExpression | ts5.NonNullExpression;
+
 /** @noRailsEquivalent PERMANENT */
-export function isWrapped(
-  node: ts.Node,
-): node is
-  ts.ParenthesizedExpression | ts.AsExpression | ts.SatisfiesExpression | ts.NonNullExpression {
+export function isWrapped(node: ts.Node): node is Wrapped;
+/** @noRailsEquivalent PERMANENT */
+export function isWrapped(node: ts.Node | ts5.Node): node is Wrapped | Wrapped5;
+/** @noRailsEquivalent PERMANENT */
+export function isWrapped({ kind }: { kind: number }): boolean {
   return (
-    node.kind === ts.SyntaxKind.ParenthesizedExpression ||
-    node.kind === ts.SyntaxKind.AsExpression ||
-    node.kind === ts.SyntaxKind.SatisfiesExpression ||
-    node.kind === ts.SyntaxKind.NonNullExpression
+    kind === ts.SyntaxKind.ParenthesizedExpression ||
+    kind === ts.SyntaxKind.AsExpression ||
+    kind === ts.SyntaxKind.SatisfiesExpression ||
+    kind === ts.SyntaxKind.NonNullExpression
   );
 }
 
 /** @noRailsEquivalent PERMANENT */
-export function unwrapped(node: ts.Expression): ts.Expression {
+export function unwrapped(node: ts.Expression): ts.Expression;
+/** @noRailsEquivalent PERMANENT */
+export function unwrapped(node: ts5.Expression): ts5.Expression;
+/** @noRailsEquivalent PERMANENT */
+export function unwrapped(node: ts.Expression | ts5.Expression): ts.Expression | ts5.Expression {
   while (isWrapped(node)) node = node.expression;
   return node;
 }

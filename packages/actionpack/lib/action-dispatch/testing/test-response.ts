@@ -4,6 +4,10 @@ import { Headers } from "@blazetrails/rack";
 import type { HashWithIndifferentAccess } from "@blazetrails/activesupport";
 import { RequestEncoder, type ResponseParser } from "./request-encoder.js";
 
+export interface TestResponse<ParsedBody = HashWithIndifferentAccess> {
+  get body(): string;
+}
+
 export class TestResponse<ParsedBody = HashWithIndifferentAccess> extends Response {
   private _parsedBody?: ParsedBody;
   private _responseParser?: ResponseParser;

@@ -29,6 +29,7 @@ import {
 import { raiseOnMissingRequiredFinderOrderColumns } from "../active-record.js";
 import { deprecator } from "../deprecator.js";
 import { ActiveRecord } from "../namespaces.js";
+import type { AssociationSpec, SelectArg } from "./query-methods.js";
 import type { JoinDependency } from "../associations/join-dependency.js";
 import { defineModule, stripThenable } from "@blazetrails/activesupport";
 
@@ -106,7 +107,9 @@ interface FinderRelation {
   /** @internal */
   readonly isEagerLoading: boolean;
   /** @internal */
-  applyJoinDependency(options?: { eagerLoading?: boolean }): FinderRelation;
+  applyJoinDependency(options?: {
+    eagerLoading?: boolean;
+  }): FinderRelation | Promise<FinderRelation>;
   /** @internal */
   applyJoinDependency<R>(
     options: { eagerLoading?: boolean },
@@ -116,16 +119,16 @@ interface FinderRelation {
   usingLimitableReflections(reflections: Array<{ isCollection(): boolean }>): boolean;
   readonly hasLimitOrOffset: boolean;
   groupValues: unknown[];
-  eagerLoadValues: unknown[];
-  includesValues: unknown[];
+  eagerLoadValues: AssociationSpec[];
+  includesValues: AssociationSpec[];
   joinsValues: unknown[];
   leftOuterJoinsValues: unknown[];
   except(...skips: string[]): FinderRelation;
   joinsBang(...args: unknown[]): FinderRelation;
   /** @internal */
-  constructJoinDependency(associations: unknown[], joinType: unknown): JoinDependency;
+  constructJoinDependency(associations: AssociationSpec[], joinType: unknown): JoinDependency;
   /** @internal */
-  selectAssociationList(associations: unknown[]): unknown[];
+  selectAssociationList(associations: unknown[]): AssociationSpec[];
   /** @internal */
   _materializeDeferredDistinctPkPredicates(): void | Promise<void>;
   arel(): { ast: unknown };
@@ -133,7 +136,7 @@ interface FinderRelation {
   skipQueryCacheIfNecessary<R>(block: () => R | Promise<R>): R | Promise<R>;
   withConnection<R>(block: (c: DatabaseAdapter) => R | Promise<R>): Promise<R>;
   selectValues: unknown[];
-  select(...fields: unknown[]): FinderRelation;
+  select(...fields: SelectArg[]): FinderRelation;
   /** @internal */
   findSome(ids: unknown[]): Promise<Base[]>;
   /** @internal */

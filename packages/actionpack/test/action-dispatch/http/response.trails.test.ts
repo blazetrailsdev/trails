@@ -25,7 +25,7 @@ describe("ActionDispatch::Response::Buffer#body", () => {
   it("appends a binary String chunk byte for byte", async () => {
     const response = await Response.new();
     await response.setBody(Buffer.from([0x89, 0x50, 0xff, 0xc3, 0x28]));
-    expect(bytes(response.body)).toEqual([0x89, 0x50, 0xff, 0xc3, 0x28]);
+    expect(bytes(response.body as string)).toEqual([0x89, 0x50, 0xff, 0xc3, 0x28]);
   });
 });
 

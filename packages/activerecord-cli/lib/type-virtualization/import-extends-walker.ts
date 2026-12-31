@@ -103,8 +103,8 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
       } else if (specifier !== null) exports.set(clause.name.text, [specifier, STAR]);
     } else if (typescript.isExportAssignment(statement) && statement.isExportEquals !== true) {
       const local = ast.withTypeScript(typescript, () => {
-        const value = unwrapped(statement.expression as never);
-        return ast.isIdentifier(value) ? value.text : "default";
+        const value = unwrapped(statement.expression);
+        return typescript.isIdentifier(value) ? value.text : "default";
       });
       exports.set("default", local);
     } else if (
