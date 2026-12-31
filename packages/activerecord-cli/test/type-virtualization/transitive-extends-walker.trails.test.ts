@@ -493,8 +493,7 @@ export const store: any = { add(l: any) { this.k = l; }, get() { return this.k; 
 class I { k: any; add(l: any) { this.k = l; } get() { return this.k; } } class H { static k: any; static add(l: any) { this.k = l; } static get() { return this.k; } }
 export const one = new I(); export const obj = { W: H }; export const M = H;
 export const E = class { static k: any; static add(l: any) { this.k = l; } static get() { return this.k; } };
-export function curry(l: any) { return () => l; } export function picks(l: any) { return l ? [() => l] : null; } export class Holder { constructor(private l: any) {} get() { return this.l; } }
-export async function defers(l: any) { return l; }
+export function curry(l: any) { return () => l; } export function picks(l: any) { return l ? [() => l] : null; } export class Holder { constructor(private l: any) {} get() { return this.l; } } export async function defers(l: any) { return l; }
 export function counts(l: any, o: any) { o.l = [arguments.length, arguments[1]]; }
 export class Dp { static a(k: any) { this.b(k); } static b(k: any) { log(k); } static c(k: any) { this.d(k); } static d(k: any) { this.e(k); } static e(k: any) { k.x = []; } }
 export class Ds extends Dp { static b(k: any) { this.c(k); } }
@@ -739,7 +738,7 @@ export class Sub extends Lists {
       ["a chosen function's list", named(`picks(Post.x)![0]().push("a");`)],
       ["a new namespaced class's list", `${useC}new c.Holder(Post.x).get().push("a");`],
       ["a list beside a hole", `(([, l]: any) => l.push("a"))([1, Post.x]);`],
-      ["an async function's list", named(`defers(Post.x).then((l: any) => { l.push("a"); });`)],
+      ["an async list", named(`defers(Post.x).catch(log).finally(log).then((l) => l.push("a"));`)],
       ["an overridden middle method's model", named(`Ds.a(Post);\nDp.a(User);`)],
       ["a module held as an any const", `const m: any = await import(FROM);\nm.Post.x = [];`],
       ["a module loaded as any", `import(FROM).then((m: any) => { m.Post.x = []; });`],

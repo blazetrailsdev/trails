@@ -872,10 +872,11 @@ function flowOver(
           holdCallbacks(args);
           if (ITERATES.test(accessName(parent) ?? "")) changed ||= args.some(isHiddenFunction);
           pending.push([called ?? parent, "any"]);
-        } else if (called && accessName(parent) === "then") {
-          for (const { parameters } of argumentsOf(called).flatMap(callbacksOf))
-            if (parameters[0]) hold(parameters[0].name, "list");
-          pending.push([called, "box"]);
+        } else if (called && /^(then|catch|finally)$/.test(accessName(parent) ?? "")) {
+          const isThen = accessName(parent) === "then";
+          for (const { parameters } of isThen ? argumentsOf(called).flatMap(callbacksOf) : [])
+            if (parameters[0]) hold(parameters[0].name, kind);
+          pending.push([called, isThen ? "box" : kind]);
         }
         return;
       }
