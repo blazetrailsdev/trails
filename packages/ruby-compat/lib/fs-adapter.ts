@@ -290,41 +290,41 @@ const NO_PROGRAM = new Set([
 
 let flockProgram: FlockProgram | null | undefined;
 
-function flockAnswer(
-  program: FlockProgram,
-  operation: FlockOperation,
-  { status, signal, stderr, error }: FlockExit,
-): boolean | null {
-  if (
-    flockProgram !== program &&
-    (NO_PROGRAM.has((error as { code?: string } | undefined)?.code ?? "") ||
-      program.isUsage?.(status))
-  ) {
-    return null;
-  }
-  if (error) throw error;
-  flockProgram = program;
-  if (status === 0) return true;
-  const message = String(stderr).trim();
-  if (program.isHeld(status, message)) return operation === "un";
-  throw new Error(`${program.command}: ${message || (signal ?? `exit status ${status}`)}`);
-}
-
-function sleepSync(ms: number): void {
-  try {
-    sleepBuffer ??= new Int32Array(new SharedArrayBuffer(4));
-    Atomics.wait(sleepBuffer, 0, 0, ms);
-  } catch {
-    const until = Date.now() + ms;
-    while (Date.now() < until) continue;
-  }
-}
-
 function withFlock<T extends FlockableFs>(
   nodeFs: T,
   nodeAsyncFs: FlockableAsyncFs,
   childProcess: () => FlockChildProcess | undefined,
 ): Partial<FsAdapter> {
+  const flockAnswer = (
+    program: FlockProgram,
+    operation: FlockOperation,
+    { status, signal, stderr, error }: FlockExit,
+  ): boolean | null => {
+    if (
+      flockProgram !== program &&
+      (NO_PROGRAM.has((error as { code?: string } | undefined)?.code ?? "") ||
+        program.isUsage?.(status))
+    ) {
+      return null;
+    }
+    if (error) throw error;
+    flockProgram = program;
+    if (status === 0) return true;
+    const message = String(stderr).trim();
+    if (program.isHeld(status, message)) return operation === "un";
+    throw new Error(`${program.command}: ${message || (signal ?? `exit status ${status}`)}`);
+  };
+
+  const sleepSync = (ms: number): void => {
+    try {
+      sleepBuffer ??= new Int32Array(new SharedArrayBuffer(4));
+      Atomics.wait(sleepBuffer, 0, 0, ms);
+    } catch {
+      const until = Date.now() + ms;
+      while (Date.now() < until) continue;
+    }
+  };
+
   const flockPrograms = (): FlockProgram[] => {
     if (flockProgram !== undefined) return flockProgram === null ? [] : [flockProgram];
     return nodeProcess()?.platform === "win32" || childProcess() == null ? [] : FLOCK_PROGRAMS;
