@@ -218,11 +218,15 @@ export function levelLine(name: string, level: Level | Surface, report: LevelRep
     const { length } = counted.filter((i) => i.status === status);
     return length > 0 ? [`${length} of the rest ${status}`] : [];
   });
+  const unreadCalls = counted.reduce((n, i) => n + (i.unreadCalls ?? 0), 0);
   const renamed = counted.filter((i) => i.renamed !== undefined).length;
   return [
     `${name} ${level}: ${report.matched}/${report.total} (${formatPct(report.score)})`,
     `${ported}/${files.size} files ported`,
     ...rest,
+    ...(unreadCalls > 0
+      ? [`${unreadCalls} routing call${unreadCalls === 1 ? "" : "s"} not read`]
+      : []),
     ...(renamed > 0 ? [`${renamed} named differently`] : []),
     `${report.excluded} excluded`,
     ...(unsupported === undefined ? [] : [unsupported]),

@@ -519,6 +519,47 @@ async function compareDump(
   return { rubyFile, tsFile: port && tsFile, surface, ...compared };
 }
 
+interface Structure {
+  rubyFile: string;
+  schema?: RubySchema;
+  unsupported?: string;
+}
+
+export async function readStructures(
+  app: SchemaApp,
+  rubyFiles: Readonly<Record<string, RubyFile>>,
+): Promise<Structure[]> {
+  const { databases } = rubyFiles[DATABASE_YML] ?? {};
+  const isDump = (f: string) => /structure\.sql$/.test(f) || dumpDatabase(f, databases);
+  const structures: Structure[] = [];
+  for (const rubyFile of await schemaFiles(app, databases)) {
+    if (!/\.sql$/.test(rubyFile) || !isDump(rubyFile)) continue;
+    if (Object.hasOwn(rubyFiles, rubyFile.replace(/structure\.sql$/, "schema.rb"))) continue;
+    const { adapter } = dumpDatabase(rubyFile, databases) ?? {};
+    const dialect = app.levels.schema.structureSqlDialect ?? dialectOf(adapter);
+    if (dialect === undefined) {
+      const unsupported = `${rubyFile} is not read: set levels.schema.structureSqlDialect`;
+      structures.push({ rubyFile, unsupported });
+      continue;
+    }
+    const sql = await File.readAsync(File.join(app.rubyRoot, rubyFile));
+    structures.push({ rubyFile, schema: parseStructureSql(sql, dialect) });
+  }
+  return structures;
+}
+
+const UNREAD_TABLE =
+  /^CREATE (?:(?!AS\b)\w+ )*?TABLE (?:IF NOT EXISTS )?((?:(?:"[^"]+"|`[^`]+`|[\w$]+)\.?)+)/i;
+
+export function unreadTables({ rubyFile, schema, unsupported }: Structure): string[] {
+  if (unsupported !== undefined) return [unsupported];
+  return schema!.statements.flatMap(({ call, args, line }) => {
+    const [, table] = (call === null && UNREAD_TABLE.exec(String(args[0]))) || [];
+    if (table === undefined) return [];
+    return [`table ${table.replace(/["`]/g, "")} is not read (${rubyFile}:${line})`];
+  });
+}
+
 export async function compareSchema(
   app: SchemaApp,
   rubyFiles: Record<string, RubyFile>,
@@ -543,19 +584,12 @@ export async function compareSchema(
   }
   const { migrations = true } = app.levels.schema;
   const files = await schemaFiles(app, databases);
-  const isDump = (f: string) => /structure\.sql$/.test(f) || dumpDatabase(f, databases);
-  for (const rubyFile of files.filter((f) => /\.sql$/.test(f) && isDump(f))) {
-    if (Object.hasOwn(rubyFiles, rubyFile.replace(/structure\.sql$/, "schema.rb"))) continue;
-    const { adapter } = dumpDatabase(rubyFile, databases) ?? {};
-    const dialect = app.levels.schema.structureSqlDialect ?? dialectOf(adapter);
-    if (dialect !== undefined) {
-      const sql = await File.readAsync(File.join(app.rubyRoot, rubyFile));
-      const schema = parseStructureSql(sql, dialect);
-      results.push(await compareDump(app, rubyFile, schema, cache, databases, inflector));
-      continue;
-    }
-    const unsupported = `${rubyFile} is not read: set levels.schema.structureSqlDialect`;
-    results.push({ rubyFile, tsFile: null, surface, items: [], extra: [], unsupported });
+  for (const { rubyFile, schema, unsupported } of await readStructures(app, rubyFiles)) {
+    results.push(
+      schema
+        ? await compareDump(app, rubyFile, schema, cache, databases, inflector)
+        : { rubyFile, tsFile: null, surface, items: [], extra: [], unsupported },
+    );
   }
   const compared = migrations
     ? await compareMigrations(app, files, databases)

@@ -75,6 +75,7 @@ export interface Inflections {
 
 export interface Names extends Inflections {
   columns: Readonly<Record<string, ReadonlySet<string>>>;
+  unread?: readonly string[];
   routes: readonly string[];
   gemOf?: GemOwners;
 }
@@ -95,6 +96,7 @@ export type LevelUses = { calls: number } & { [K in (typeof KINDS)[number]]: Use
 
 export interface Readiness {
   rails: string;
+  unread?: readonly string[];
   levels: { [L in Level]?: LevelUses };
 }
 
@@ -121,6 +123,7 @@ const LOGGER = "ActiveSupport::BroadcastLogger";
 const ENV = "ActiveSupport::EnvironmentInquirer";
 const URL_FOR = "ActionDispatch::Routing::UrlFor";
 const VIEW = "ActionView::Base";
+const RAKE = "Rake::DSL";
 
 const RETURNS: Readonly<Record<string, string>> = {
   params: "ActionController::Parameters",
@@ -148,11 +151,14 @@ const DELEGATES_MISSING: Readonly<Record<string, Omit<Type, "side">>> = {
 };
 const PATHNAME_RETURNS = /^([+/]|join|dirname|parent|expand_path|realpath|cleanpath|sub(_ext)?)$/;
 const LOG_CALL = /^(debug|info|warn|error|fatal|unknown|add|log|<<|formatter=?|tagged)$/;
+const RAKE_CALL =
+  /^(task|multitask|file|file_create|directory|namespace|rule|desc|import|sh|ruby|safe_ln|split_all|cd|chdir|chmod(_R)?|chown(_R)?|cp(_r)?|copy|install|ln(_sf?)?|mkdir(_p)?|makedirs|mv|move|pwd|rm(_r?f?)?|rmdir|rmtree|touch)$/;
 const RECORD_RETURNS =
   /^(new|build|create(_or_find_by)?|sole|find(_sole)?(_by)?|(find|first)_or_(create|initialize)(_by)?|take|first|second|third|fourth|fifth|forty_two|(third_to_|second_to_)?last)!?$/;
 const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
 
 const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
+  ["*.rake", RAKE],
   ["app/controllers/**", "ApplicationController", "ActionController::Base"],
   ["app/models/**", "ApplicationRecord", "ActiveRecord::Base"],
   ["app/jobs/**", "ApplicationJob", "ActiveJob::Base"],
@@ -319,6 +325,7 @@ export class Resolver {
     if (app?.[table].includes(name)) return { returns: () => this.#valueOf(fqn, table, name) };
     if (side !== "instance" && app?.scopes.includes(name)) return { isScope: true };
     if (fqn === URL_FOR && side === "instance" && this.#routes.has(name)) return {};
+    if (fqn === RAKE && RAKE_CALL.test(name)) return {};
     if (fqn === "ActionCable::Channel::Base" && this.#identifiers.has(name)) return {};
     const method = own(side === "mixin" ? rails?.included : rails?.[side], name);
     if (method) return { api: `${fqn}${side === "instance" ? "#" : "."}${name}`, method };
@@ -576,6 +583,7 @@ export function readReadiness(
 ): Readiness {
   const resolver = new Resolver(rails.entities, files, names);
   const readiness: Readiness = { rails: rails.version, levels: {} };
+  if (names?.unread?.length) readiness.unread = names.unread;
   for (const level of LEVELS) {
     const own = Object.entries(files).filter(([file]) => {
       if (levelOf(file, levels) !== level) return false;
@@ -595,6 +603,7 @@ export function readinessLines(
   isAll = false,
 ): string[] {
   const lines = [`${name} readiness, against Rails ${readiness.rails}:`];
+  lines.push(...(readiness.unread ?? []).map((unread) => `  unknown columns: ${unread}`));
   for (const [level, found] of Object.entries(readiness.levels)) {
     if (found === undefined) continue;
     const [unported, skipped, unresolved, unknown, covered, uncovered] = KINDS.map((kind) =>

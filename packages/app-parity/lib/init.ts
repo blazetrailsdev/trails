@@ -33,7 +33,7 @@ async function detectPaths(rubyRoot: string): Promise<{ paths: Paths; other: str
     const directory = /^(app\/[^/]+|lib)\//.exec(own)?.[1];
     if (claim !== undefined) {
       if (root !== "") add(claim.level, claim.glob);
-    } else if (directory !== undefined && own.endsWith(".rb")) {
+    } else if (directory !== undefined && /\.(rb|rake)$/.test(own)) {
       if (JOBS.test(own)) add("jobs", `${directory}/**`);
       else if (root !== "") add("other", `${directory}/**`);
       if (directory !== "lib" && !JOBS.test(own)) other.add(`${root}${directory}`);

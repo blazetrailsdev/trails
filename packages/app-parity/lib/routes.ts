@@ -20,6 +20,8 @@ export interface RubyRoute {
   call?: string;
   args: RubyValue[];
   body?: RubyRoute[];
+  draws: number;
+  inside?: number;
   line: number;
   source: string;
 }
@@ -48,11 +50,12 @@ interface RouteSet {
 type RouteSetClass = { newWithConfig(config: object): RouteSet };
 type Row = { key: string; endpoint: string; name: string };
 type Site = { file: string; line: number };
-type Unread = Site & { source: string; detail: string };
+type Unread = Site & { source: string; detail: string; unreadCalls: number };
 
 const ROUTES_TS = "config/routes.ts";
 const VERBS = /^(get|post|put|patch|delete|options|connect|match)$/;
 const NESTING = /^(collection|member|new|nested|shallow)$/;
+const GEM_BLOCK = /^(devise_scope|as|(un)?authenticated|authenticate)$/;
 const CAMELIZED = /^(shallow_path|shallow_prefix|path_names)$/;
 const OPAQUE = /^(constraints|defaults|internal)$/;
 const RACK_APP =
@@ -148,13 +151,18 @@ function drawRuby(
     const pathOf = (path: string): string => path.replace(/^:/, "/:");
     const replay = (calls: readonly RubyRoute[], file: string): void => {
       for (const node of calls) {
-        const { line, source } = node;
+        const { line, source, draws, inside } = node;
         try {
-          if (node.call === undefined) throw new Error("it is not a routing call");
+          if (node.call === undefined) {
+            throw new Error(inside === undefined ? "it is not a routing call" : "not read");
+          }
           replayCall(node.call, node, file);
         } catch (error) {
-          const detail = (error as Error).message.split("\n")[0];
-          unread.push({ file, line, source, detail });
+          const reason = (error as Error).message.split("\n")[0];
+          const held = `${inside} routing call${inside === 1 ? "" : "s"} inside`;
+          const detail = inside === undefined ? reason : `${reason}, ${held}`;
+          const unreadCalls = Math.max(draws, node.call === undefined ? 0 : 1);
+          unread.push({ file, line, source, detail, unreadCalls });
         }
         while (sites.length < rows.length) sites.push({ file, line });
       }
@@ -177,6 +185,7 @@ function drawRuby(
         mapper.constraints(args.length > 0 ? read(args[0], rackApp) : options(hash, /.+/), block);
         return;
       }
+      if (GEM_BLOCK.test(call) && block) return block();
       const names = args.map((arg) => read(arg)).flat();
       if (VERBS.test(call)) {
         const paths = args.flat().map((arg, i) => {
@@ -199,7 +208,7 @@ function drawRuby(
         const drawn = `${stemOf(root)}${String(names[0])}.rb`;
         if (!Object.hasOwn(files, drawn)) throw new Error(`${drawn} does not exist`);
         replay(files[drawn], drawn);
-      } else throw new Error("trails-parity cannot expand it");
+      } else throw new Error(block ? "not read" : "trails-parity cannot expand it");
     };
     replay(files[root], root);
   };
@@ -313,8 +322,8 @@ export async function compareRoutes(
     }
     byFile.get(sites[i].file)!.push(result);
   }
-  for (const { file, line, source: name, detail } of unread) {
-    const item = { name, line, kind: "route", route: name, detail } as const;
+  for (const { file, line, source: name, detail, unreadCalls } of unread) {
+    const item = { name, line, kind: "route", route: name, detail, unreadCalls } as const;
     byFile.get(file)!.push({ ...item, status: "unresolved" });
   }
   const claimed = new Set(matched.values());

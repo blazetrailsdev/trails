@@ -980,6 +980,48 @@ end
     });
   });
 
+  it.runIf(hasRuby)("reads a gem's routing blocks, and no constant, def or require", async () => {
+    const lines = captured();
+    const files = {
+      "rails/config/routes.rb": `require "sidekiq/web"
+ID = /\\d+/
+Rails.application.routes.draw do
+  PAGE = "x"
+  def admin(name) = get(name)
+  devise_scope(:user) do
+    get "in", to: "s#new"
+    get "out", to: "s#destroy"
+  end
+  authenticate(:user) { get "a", to: "a#a" }
+  authenticated(:user, ->(u) { u.admin? }) { get "b", to: "a#b" }
+  unauthenticated { get "c", to: "a#c" }
+  if ENV["ADMIN"]
+    get "d", to: "a#d"
+    get "e", to: "a#e"
+  end
+  tenant(Admin) { get "f", to: "a#f" }
+  flash "now"
+end
+`,
+      "port/config/routes.ts": `import { Trails } from "@blazetrails/trailties";
+Trails.application.routes().draw(function () {
+  this.get("in", { to: "s#new" }); this.get("out", { to: "s#destroy" });
+  this.get("a", { to: "a#a" }); this.get("b", { to: "a#b" }); this.get("c", { to: "a#c" });
+});
+`,
+    };
+    await withApp(files, {}, async (app) => {
+      await main(app, ["--level", "routes"]);
+      expect(lines).toEqual([
+        "app routes: 5/8 (62.5%), 1/1 files ported, 3 of the rest unresolved, 4 routing calls not read, 0 excluded",
+        "  config/routes.rb → config/routes.ts: 5/8",
+        '      - if ENV["ADMIN"] (config/routes.rb:13) [not read, 2 routing calls inside] [unresolved]',
+        '      - tenant(Admin) { get "f", to: "a#f" } (config/routes.rb:17) [Admin is not a literal, 1 routing call inside] [unresolved]',
+        '      - flash "now" (config/routes.rb:18) [trails-parity cannot expand it] [unresolved]',
+      ]);
+    });
+  });
+
   it.runIf(hasRuby)("compares the table config/routes.rb draws with the port's", async () => {
     const lines = captured();
     const files = {
@@ -1022,15 +1064,15 @@ Trails.application.routes().draw(function () {
     await withApp(files, { routes: { exclude } }, async (app) => {
       await main(app, ["--level", "routes"]);
       expect(lines).toEqual([
-        "app routes: 12/18 (66.7%), 2/2 files ported, 4 of the rest unresolved, 1 named differently, 1 excluded",
+        "app routes: 12/18 (66.7%), 2/2 files ported, 4 of the rest unresolved, 4 routing calls not read, 1 named differently, 1 excluded",
         "  exclusion GET /never matches no item of this level",
         "  config/routes.rb → config/routes.ts: 11/17, 1 excluded",
         "      - GET (/:locale)/join/:join_code(.:format) joins#new (config/routes.rb:6) [joins#new → joins#create] [name: join → enter]",
         "      - GET /gone(.:format) a#gone (config/routes.rb:14) [excluded: retired]",
-        '      - PAGES.each { |page| get page, to: "pages#show" } (config/routes.rb:11) [it is not a routing call] [unresolved]',
+        '      - PAGES.each { |page| get page, to: "pages#show" } (config/routes.rb:11) [not read, 1 routing call inside] [unresolved]',
         "      - devise_for :users (config/routes.rb:12) [trails-parity cannot expand it] [unresolved]",
         '      - get "help", to: Routes::HELP (config/routes.rb:13) [Routes::HELP is not a literal] [unresolved]',
-        '      - Rails.application.routes.append { get "later", to: "a#later" } (config/routes.rb:16) [it is not a routing call] [unresolved]',
+        '      - Rails.application.routes.append { get "later", to: "a#later" } (config/routes.rb:16) [not read, 1 routing call inside] [unresolved]',
         "      - GET /extra(.:format) a#extra (config/routes.rb:1) [only in config/routes.ts]",
         "  config/routes/pens.rb → config/routes.ts: 1/1",
       ]);

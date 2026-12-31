@@ -13,6 +13,15 @@ class Sorbet < Prism::Visitor
 
   def self.strip(source) = source.match?(/\bT(?:::|\.)|\bsig\b/) ? new(source).stripped : source
 
+  def self.base_of(node) = BASES[node.superclass&.slice.to_s[/\A(?:::)?T::(\w+)\z/, 1]]
+  def self.t?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.slice.delete_prefix("::") == "T" : false
+
+  def self.unwrapped(node)
+    return node unless node.is_a?(Prism::CallNode) && t?(node.receiver) && WRAPPERS.include?(node.name) && node.arguments
+
+    unwrapped(node.arguments.arguments.first)
+  end
+
   def initialize(source)
     super()
     @source = source
@@ -26,7 +35,7 @@ class Sorbet < Prism::Visitor
   end
 
   def visit_class_node(node)
-    base = BASES[node.superclass&.slice.to_s[/\A(?:::)?T::(\w+)\z/, 1]]
+    base = self.class.base_of(node)
     blank(node.inheritance_operator_loc.start_offset, node.superclass.location.end_offset) if base
     within(base) { super }
   end
@@ -49,7 +58,7 @@ class Sorbet < Prism::Visitor
 
   private
 
-  def sorbet?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.slice.delete_prefix("::") == "T" : false
+  def sorbet?(node) = self.class.t?(node)
 
   def sig?(node)
     node.name == :sig && node.block.is_a?(Prism::BlockNode) && (node.receiver.nil? || node.receiver.slice.match?(MIXIN))

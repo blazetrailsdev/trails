@@ -1808,6 +1808,9 @@ importers:
       '@blazetrails/activestorage':
         specifier: workspace:*
         version: link:../activestorage
+      '@blazetrails/pundit':
+        specifier: workspace:*
+        version: link:../pundit
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12

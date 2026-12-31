@@ -1,13 +1,16 @@
+import * as ts from "typescript-5";
 import {
   candidatesFor,
   extractRuby,
   parseRuby,
   rubyTestFileToTs,
+  type RubyField,
   type RubyFile,
   type RubyMacro,
   type RubyMethod,
   type RubyOwner,
   type RubyParam,
+  type RubyType,
 } from "./app-compare.js";
 import { rubyFileToTs, rubyMethodToTs, snakeToCamel } from "./conventions.js";
 import { DATABASE_YML, schemaLevelOf } from "./databases.js";
@@ -21,6 +24,7 @@ import { keyOf, renderMigration, renderSchema } from "./scaffold-schema.js";
 import { APPLICATION, printRails } from "./rails-version.js";
 import { isOptions, missingMigrations, schemaTsFiles } from "./schema.js";
 import { File, getFs, getPath } from "./sibling.js";
+import { exportedNames, seatOf, staticClasses } from "./static-classes.js";
 
 export const CORE_ERRORS = (
   "ArgumentError ClosedQueueError EOFError EncodingError Exception FiberError " +
@@ -136,6 +140,8 @@ const RESERVED =
 
 const shortName = (constant: string): string => constant.split("::").at(-1)!;
 
+const outerName = (constant: string): string => constant.split("::").slice(0, -1).join("::");
+
 const isConstant = (name: string): boolean => /^(::)?[A-Z]\w*(::[A-Z]\w*)*$/.test(name);
 
 const methodName = (name: string): string => rubyMethodToTs(name)?.[0] ?? snakeToCamel(name);
@@ -181,28 +187,38 @@ function braced(members: readonly string[]): string {
 }
 
 function ownersOf({ owners = {}, methods, models = {} }: RubyFile): [string, RubyOwner][] {
-  return Object.entries(owners).filter(([owner, { superclass, abstract }]) => {
+  return Object.entries(owners).filter(([owner, { superclass, abstract, ...own }]) => {
+    if (own.isExtended || own.fields || own.values) return true;
     if (superclass !== null || abstract || (models[owner] ?? []).length > 0) return true;
     if (methods.some((m) => m.owner === owner)) return true;
     return !Object.keys(owners).some((other) => other.startsWith(`${owner}::`));
   });
 }
 
-function exportNames(info: RubyFile): Map<string, string> {
+type Statics = ReadonlySet<string>;
+
+function exportNames(info: RubyFile, statics: Statics): Map<string, string> {
   const names = new Map<string, string>();
-  for (const [owner] of ownersOf(info)) {
+  const owners = ownersOf(info).map(([owner]) => owner);
+  for (const owner of owners.filter((o) => !statics.has(o))) {
     const isTaken = [...names.values()].includes(shortName(owner));
     names.set(owner, isTaken ? owner.replaceAll("::", "") : shortName(owner));
+  }
+  for (const owner of owners.filter((o) => statics.has(o)).sort((a, b) => a.length - b.length)) {
+    names.set(owner, `${names.get(outerName(owner))}.${shortName(owner)}`);
   }
   return names;
 }
 
 type Home = { file: string; name: string };
 
-function homesOf(rubyFiles: Record<string, RubyFile>): Map<string, Home> {
+function homesOf(
+  rubyFiles: Record<string, RubyFile>,
+  namesOf: (info: RubyFile, file: string) => Iterable<[owner: string, name: string]>,
+): Map<string, Home> {
   const homes = new Map<string, Home>();
   for (const [file, info] of Object.entries(rubyFiles)) {
-    for (const [owner, name] of exportNames(info)) {
+    for (const [owner, name] of namesOf(info, file)) {
       const path = `/${owner.replaceAll("::", "/").toLowerCase()}.rb`;
       const isOwn = file.replaceAll("_", "").endsWith(path);
       if (!homes.has(owner) || isOwn) homes.set(owner, { file, name });
@@ -221,9 +237,86 @@ function homeOf(constant: string, from: string, homes: Map<string, Home>, isSupe
     .find(({ file }) => file !== undefined);
 }
 
+class Ancestry {
+  readonly statics = new Set<string>();
+  readonly #homes: Map<string, Home>;
+
+  constructor(private readonly code: Record<string, RubyFile>) {
+    this.#homes = homesOf(code, ({ owners = {} }) => Object.keys(owners).map((o) => [o, o]));
+    for (const { owners = {} } of Object.values(code)) {
+      for (const [name, owner] of Object.entries(owners)) this.#inherit(name, owner);
+    }
+    for (const { owners = {} } of Object.values(code)) {
+      for (const owner of Object.keys(owners)) {
+        const parent = this.#ancestors(owner)[0];
+        if (parent !== undefined) this.#owner(parent)!.isExtended = true;
+        for (const other of this.#shadowed(owner)) {
+          for (const name of [owner, other]) if (this.#isSeated(name)) this.statics.add(name);
+        }
+      }
+    }
+  }
+
+  isLoose(owner: string): boolean {
+    const ancestors = this.#ancestors(owner);
+    if (this.#shadowed(owner).some((other) => !ancestors.includes(other))) return true;
+    const [own, inherited] = [owner, ...ancestors].flatMap((name) => {
+      const { methods } = this.code[this.#homes.get(name)!.file];
+      const found = methods.find((m) => m.owner === name && m.name === "initialize");
+      return found || name === owner ? [arityOf(found?.params)] : [];
+    });
+    return inherited !== undefined && own.required > inherited.accepted;
+  }
+
+  #owner(name: string): RubyOwner | undefined {
+    const home = this.#homes.get(name);
+    return home && this.code[home.file].owners?.[name];
+  }
+
+  #inherit(name: string, owner: RubyOwner): void {
+    const { superclass } = owner;
+    if (superclass === null || !/^[A-Z]/.test(superclass) || !name.includes("::")) return;
+    if (homeOf(superclass, name, this.#homes, true)?.owner.includes("::")) return;
+    const nested = this.#ancestors(outerName(name)).map((outer) => `${outer}::${superclass}`);
+    const inherited = nested.find((n) => this.#owner(n));
+    if (inherited !== undefined) owner.superclass = `::${inherited}`;
+  }
+
+  #ancestors(owner: string): string[] {
+    const found: string[] = [];
+    for (let name = owner; ;) {
+      const superclass = this.#owner(name)?.superclass;
+      if (superclass == null || !isConstant(superclass)) return found;
+      const home = homeOf(superclass, name, this.#homes, true);
+      if (home === undefined || found.includes(home.owner)) return found;
+      found.push((name = home.owner));
+    }
+  }
+
+  #isClass(name: string): boolean {
+    const owner = this.#owner(name);
+    return owner?.class === true && owner.values === undefined;
+  }
+
+  #isSeated(name: string): boolean {
+    const outer = outerName(name);
+    const isTogether = this.#homes.get(outer)?.file === this.#homes.get(name)?.file;
+    return isTogether && this.#isClass(outer);
+  }
+
+  #shadowed(owner: string): string[] {
+    const outer = outerName(owner);
+    if (outer === "" || !this.#isClass(owner)) return [];
+    const nested = this.#ancestors(outer).map((name) => `${name}::${shortName(owner)}`);
+    return nested.filter((name) => name !== owner && this.#isClass(name));
+  }
+}
+
 class ScaffoldedFile {
   readonly #imports = new Map<string, Set<string>>();
   readonly #sources = new Map<string, string>();
+  readonly #spaces = new Map<string, string>();
+  readonly #nested = new Map<string, string[]>();
   readonly #unknown: string[] = [];
   readonly #own: Set<string>;
   readonly #names: Map<string, string>;
@@ -237,12 +330,13 @@ class ScaffoldedFile {
     private readonly rubyFile: string,
     private readonly code: Readonly<Record<string, RubyFile>>,
     private readonly homes: Map<string, Home>,
+    private readonly ancestry: Ancestry,
     private readonly overrides: Map<string, [RubyMethod, RubyMethod[]][]>,
     private readonly appMacros: object = {},
   ) {
     const info = (this.info = code[rubyFile]);
     this.#waiting = new Map(ownersOf(info));
-    this.#names = exportNames(info);
+    this.#names = exportNames(info, ancestry.statics);
     const functions = info.methods.filter((m) => m.singleton || m.owner === "");
     this.#own = new Set([...this.#names.values(), ...functions.map((m) => methodName(m.name))]);
   }
@@ -266,8 +360,19 @@ class ScaffoldedFile {
 
   private emit(name: string): void {
     const owner = this.#waiting.get(name);
-    if (!this.#waiting.delete(name)) return;
-    this.#blocks.push(owner!.class ? this.classFor(name, owner!) : this.moduleFor(name));
+    if (owner === undefined) return;
+    const isStatic = this.ancestry.statics.has(name);
+    const blocks = isStatic ? this.#nested.get(outerName(name)) : this.#blocks;
+    if (blocks === undefined) return this.emit(outerName(name));
+    this.#waiting.delete(name);
+    if (isStatic) {
+      const type = this.ancestry.isLoose(name) ? ": any" : "";
+      const body = this.classBody(name, owner).replace(/\n(?=[^\n])/g, "\n  ");
+      blocks.push(`  static ${shortName(name)}${type} = class${body};`);
+    } else if (owner.values) blocks.push(this.enumFor(name, owner.values));
+    else if (owner.class) {
+      blocks.push(`export class ${this.#names.get(name)}${this.classBody(name, owner)}`);
+    } else blocks.push(this.moduleFor(name));
   }
 
   private use(written: string, module: string): string {
@@ -280,9 +385,14 @@ class ScaffoldedFile {
       names.add(name === written ? root : `type ${root}`);
       return name;
     }
-    const words = module.replace(/^(@blazetrails|[./]+)\/|\.ts$/g, "").split(/\W/);
-    let space = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
-    while (this.#own.has(space)) space += "_";
+    let space = this.#spaces.get(module);
+    if (space === undefined) {
+      const words = module.replace(/^(@blazetrails|[./]+)\/|\.ts$/g, "").split(/\W/);
+      space = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+      while (this.#own.has(space) || this.#sources.has(space)) space += "_";
+      this.#spaces.set(module, space);
+      this.#sources.set(space, `* ${module}`);
+    }
     names.add(`* as ${space}`);
     return `${space}.${name}`;
   }
@@ -293,11 +403,7 @@ class ScaffoldedFile {
       this.emit(home.owner);
       return home.name!;
     }
-    if (home) {
-      const from = `/${File.dirname(rubyFileToTs(this.rubyFile))}`;
-      const path = getPath().relative!(from, `/${rubyFileToTs(home.file!)}`);
-      return this.use(home.name!, path.startsWith(".") ? path : `./${path}`);
-    }
+    if (home) return this.use(home.name!, this.pathTo(home.file!));
     const external = constant.replace(/^::/, "");
     if (Object.hasOwn(EXTERNAL, external)) return this.use(...EXTERNAL[external]);
     const name = this.#sources.has(shortName(constant)) || this.#own.has(shortName(constant));
@@ -310,6 +416,12 @@ class ScaffoldedFile {
       );
     }
     return local;
+  }
+
+  private pathTo(rubyFile: string): string {
+    const from = `/${File.dirname(rubyFileToTs(this.rubyFile))}`;
+    const path = getPath().relative!(from, `/${rubyFileToTs(rubyFile)}`);
+    return path.startsWith(".") ? path : `./${path}`;
   }
 
   private raise(line: number): string {
@@ -597,7 +709,82 @@ class ScaffoldedFile {
     return methods.filter((m) => m.owner === owner && m.singleton === singleton && !m.scope);
   }
 
-  private classFor(name: string, { superclass, abstract, line }: RubyOwner): string {
+  private typeOf(type: RubyType, owner: string): string {
+    if (type === null || typeof type === "string") return type ?? "unknown";
+    if ("array" in type) {
+      const element = this.typeOf(type.array, owner);
+      return element.includes(" | ") ? `(${element})[]` : `${element}[]`;
+    }
+    if ("hash" in type) {
+      const [key, value] = type.hash.map((t) => this.typeOf(t, owner));
+      return `Record<${key === "number" ? key : "string"}, ${value ?? "unknown"}>`;
+    }
+    if ("any" in type) {
+      const types = new Set(type.any.map((t) => this.typeOf(t, owner)));
+      return types.has("unknown") ? "unknown" : [...types].join(" | ");
+    }
+    const home = homeOf(type.const, `${owner}::_`, this.homes);
+    if (!home || !this.code[home.file!].owners?.[home.owner]?.class) return "unknown";
+    const { file, name } = home as Home;
+    const written = file === this.rubyFile ? name : this.use(`type ${name}`, this.pathTo(file));
+    return name.includes(".") ? `InstanceType<typeof ${written}>` : written;
+  }
+
+  private struct(owner: string, given: readonly RubyField[]): string[] {
+    const methods = this.named(this.methodsOf(owner, false)).map(([name]) => name);
+    const isBuilt = !methods.includes("constructor");
+    const fields = [...new Map(given.map((f) => [snakeToCamel(f.name), f]))].map(([key, field]) => {
+      const { type, line, readonly } = field;
+      const isNilable = type !== null && typeof type === "object" && "any" in type;
+      const isNull = isNilable && type.any.includes("null");
+      const value = Object.hasOwn(field, "default") ? field.default : isNull ? null : undefined;
+      const read = this.typeOf(type, owner);
+      const written = value === null && !isNull && read !== "unknown" ? `${read} | null` : read;
+      const bound = RESERVED.test(key) ? `${key}_` : key;
+      const initial = value === undefined ? "" : ` = ${this.value(value, "values", line, [])}`;
+      return {
+        isOwn: !methods.includes(key),
+        isOptional: value !== undefined,
+        type: `${key}${value === undefined ? "" : "?"}: ${written}`,
+        declared: `  ${readonly ? "readonly " : ""}${key}${isBuilt ? "" : "!"}: ${written};`,
+        bound: `${key}${bound === key ? "" : `: ${bound}`}${initial}`,
+        assigned: `    this.${key} = ${bound};`,
+      };
+    });
+    if (fields.length === 0) return [];
+    const own = fields.filter((f) => f.isOwn);
+    const declared = own.map((f) => f.declared).join("\n");
+    if (!isBuilt) return own.length > 0 ? [declared] : [];
+    const pattern = `{ ${own.map((f) => f.bound).join(", ")} }`;
+    const type = `{ ${fields.map((f) => f.type).join("; ")} }`;
+    const initial = fields.every((f) => f.isOptional) ? " = {}" : "";
+    const assigned = own.map((f) => `${f.assigned}\n`).join("");
+    const built = `  constructor(${pattern}: ${type}${initial}) {\n${assigned}  }`;
+    return [...(own.length > 0 ? [declared] : []), built];
+  }
+
+  private enumFor(owner: string, values: NonNullable<RubyOwner["values"]>): string {
+    const name = this.#names.get(owner)!;
+    const written = values.map(({ name: key, value, line }) =>
+      value === NON_LITERAL
+        ? `  get ${key}(): never {\n    ${this.raise(line)}\n  },`
+        : `  ${key}: ${JSON.stringify(value)},`,
+    );
+    const instance = this.methodsOf(owner, false).filter((m) => m.name !== "initialize");
+    const methods = this.members(instance, "", ",");
+    const listed = values.map(({ name: key }) => JSON.stringify(key)).join(" | ") || "never";
+    const keys = methods.length > 0 ? listed : `keyof typeof ${name}`;
+    const entries = [...(written.length > 0 ? [written.join("\n")] : []), ...methods];
+    return [
+      ...this.functions(this.methodsOf(owner, true)),
+      `export const ${name} = ${braced(entries)} as const;`,
+      `export type ${name} = (typeof ${name})[${keys}];`,
+    ].join("\n\n");
+  }
+
+  private classBody(name: string, { superclass, abstract, line, fields }: RubyOwner): string {
+    const nested: string[] = [];
+    this.#nested.set(name, nested);
     let parent = "";
     let superCall = "";
     if (superclass !== null && isConstant(superclass)) {
@@ -623,12 +810,17 @@ class ScaffoldedFile {
       );
     }
     const body = macros.map((m) => `\n    ${m}`).join("");
+    for (const own of this.#names.keys()) {
+      if (this.ancestry.statics.has(own) && outerName(own) === name) this.emit(own);
+    }
     const members = [
+      ...nested,
       ...(macros.length > 0 ? [`  static {${body}\n  }`] : []),
+      ...this.struct(name, fields ?? []),
       ...this.members(this.methodsOf(name, true), "static ", ""),
       ...this.members(this.methodsOf(name, false), "", "", superCall),
     ];
-    return `export class ${this.#names.get(name)}${parent} ${braced(members)}`;
+    return `${parent} ${braced(members)}`;
   }
 
   private moduleFor(name: string): string {
@@ -735,6 +927,27 @@ export async function scaffoldMigrations(
   );
 }
 
+async function portedNames(
+  { tsRoot }: Pick<App, "tsRoot">,
+  rubyFile: string,
+  info: RubyFile,
+): Promise<Map<string, string>> {
+  const names = exportNames(info, new Set());
+  const nested = [...names].filter(([owner]) => owner.includes("::"));
+  if (nested.length === 0) return names;
+  const tsFile = rubyFileToTs(rubyFile);
+  const source = await File.readAsync(File.join(tsRoot, tsFile));
+  const sf = ts.createSourceFile(tsFile, source, ts.ScriptTarget.ESNext, false);
+  const exported = exportedNames(sf);
+  const seats = [...staticClasses(sf).keys()];
+  for (const [owner, name] of nested) {
+    const whole = [name, owner.replaceAll("::", "")].find((n) => exported.includes(n));
+    const seat = seatOf(owner, [...names.keys()], exported, seats)?.replaceAll("::", ".");
+    names.set(owner, whole ?? seat ?? name);
+  }
+  return names;
+}
+
 export async function scaffoldFiles(
   app: App,
   rubyFiles: Readonly<Record<string, RubyFile>>,
@@ -742,25 +955,37 @@ export async function scaffoldFiles(
   const { rubyRoot, tsRoot, levels } = app;
   const isPresent = (file: string) => File.isExistAsync(File.join(tsRoot, file));
   const files: Record<string, string> = {};
-  const planned: string[] = [];
+  let planned: string[] = [];
+  const ported: string[] = [];
   const code: Record<string, RubyFile> = {};
   for (const [rubyFile, info] of Object.entries(rubyFiles)) {
     const role = roleOf(rubyFile, levels);
-    if (role === "schema" || role === "config") continue;
+    if (role === "schema" || role === "config" || /\.rake$/.test(rubyFile)) continue;
     if (info.schema !== undefined || info.databases !== undefined) continue;
     const isTest = role === "tests";
     const targets = isTest ? rubyTestFileToTs(rubyFile, rubyFiles) : [rubyFileToTs(rubyFile)];
     const isPorted = (await Promise.all(targets.map(isPresent))).some(Boolean);
     if (!isPorted && isLeftOut(rubyFile, levels)) continue;
-    if (!isTest) code[rubyFile] = { ...info, models: { ...info.models, ...info.concerns } };
+    if (!isTest) {
+      const models = { ...info.models, ...info.concerns };
+      code[rubyFile] = { ...info, models, owners: structuredClone(info.owners) };
+      (isPorted ? ported : planned).push(rubyFile);
+    }
     if (isPorted) continue;
     if (isTest && info.tests.length > 0) files[targets[0]] = testFile(info);
-    if (!isTest && ownersOf(info).length + info.methods.length > 0) planned.push(rubyFile);
   }
-  const homes = homesOf(code);
+  const ancestry = new Ancestry(code);
+  planned = planned.filter((f) => ownersOf(code[f]).length + code[f].methods.length > 0);
+  const names = new Map<string, Map<string, string>>();
+  for (const file of planned.length > 0 ? ported : []) {
+    names.set(file, await portedNames(app, file, code[file]));
+  }
+  const homes = homesOf(code, (info, file) => {
+    return names.get(file) ?? exportNames(info, ancestry.statics);
+  });
   const overrides = new Map<string, [RubyMethod, RubyMethod[]][]>();
   const stubs = planned.map((rubyFile) => {
-    return new ScaffoldedFile(rubyFile, code, homes, overrides, levels.models.macros);
+    return new ScaffoldedFile(rubyFile, code, homes, ancestry, overrides, levels.models.macros);
   });
   for (const info of stubs.length > 0 ? Object.values(code) : []) {
     for (const method of info.methods) {

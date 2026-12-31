@@ -72,7 +72,7 @@ The report ends with what it left out, neither of which changes the score:
 - The files it did not read, counted by directory. The files it considers are
   `**/*.rb`, `**/*.rake`, `config/*.yml` and `config/locales/**/*.yml` under the Rails root, without what is under
   `.git`, `bin`, `coverage`, `log`, `node_modules`, `public`, `sorbet`, `storage`, `tmp` and `vendor`. One is
-  unread when no level claims it, as `db/seeds.rb`, `lib/tasks/*.rake`, `config/puma.rb`, a locale or an engine that
+  unread when no level claims it, as `db/seeds.rb`, `config/puma.rb`, a locale or an engine that
   no `paths` names: you have to port or configure those yourself. A file that a level claims and finds nothing in, such as
   one in `spec/support/`, is read.
 - The methods it skips, counted by name. Ruby calls them itself, or TypeScript spells them another way, so
@@ -87,16 +87,17 @@ take too, prints everything, and `--json` always has everything.
 
 An app that uses [Sorbet](https://sorbet.org) is read as if its annotations were not there: `sig`, `extend T::Sig`,
 `abstract!`, `type_member` and the like are no calls, `T.must(x)`, `T.let(x, …)`, `T.cast`, `T.unsafe`, `T.bind`, `T.absurd`, `T.reveal_type` and `T.assert_type!` are `x`,
-the `const` and `prop` of a `T::Struct` are readers, and a `T::Enum` is a class with constants. An app
+the `const` and `prop` of a `T::Struct` are readers, and a `T::Enum` is a class with constants. [`scaffold`](#scaffold) writes
+both as TypeScript. An app
 that defines a top-level `T` or a `sig` method of its own, in any file, is read as written throughout.
 
 The `schema` level also counts the dumps and migrations that `config/database.yml` names
 elsewhere (see [Items](#items)).
 
 What is read without any `paths`: `config/database.yml`, the dumps, the names of the migrations, the
-`.rb` files under `app/`, `lib/`, `test/`, `spec/`, `config/environments/` and
+`.rake` files under `lib/tasks/`, the `.rb` files under `app/`, `lib/`, `test/`, `spec/`, `config/environments/` and
 `config/initializers/`, `config/application.rb`, and the files the `views` level names.
-A level's `paths` adds the `.rb` files its globs match anywhere else in the Rails app.
+A level's `paths` adds the `.rb` and `.rake` files its globs match anywhere else in the Rails app.
 The `deps` surface reads `Gemfile.lock` and prints its summary in place of the
 `gems` line. It runs only when you name it or the config's `surfaces` lists it,
 and never while the `gems` level is disabled. Each gem your `Gemfile` names is an item.
@@ -178,6 +179,14 @@ pnpm trails-parity scaffold
 - A concern is written with `extend(Taggable, Concern)`, and includes its own dependencies after it
   is declared. A concern already ported with an `[included](base)` hook has to be written that way
   too before a scaffolded concern can include it: the hook would run on the concern itself.
+- A nested class is written as a static member, `static Scope = class extends ApplicationPolicy.Scope { … }`, when a class
+  that its owner descends from, or one that descends from its owner, nests a class of the same name. Any other nested class is a
+  top-level export of the file. A class that is already ported is used where it is.
+- A `T::Struct` of Sorbet is a class whose constructor takes an object with its fields. A `const` is `readonly`, a
+  field that is nilable or has a default is optional, and a default that is not a literal throws when it is needed. A `T::Enum`
+  is a `const` object of its values and a type of the same name. A type that is not a scalar, a class of the app, or a
+  `T.nilable`, `T.any`, `T::Array` or `T::Hash` of those is `unknown`. Signatures of methods are not translated.
+- The tasks of a `.rake` file are not written. Port them yourself.
 - The port's dump of each database (`db/schema.ts`, `db/queue_schema.ts`) is written from
   the Rails one.
 - Each migration the port has no version of is written at the path the `schema` level pairs
@@ -329,9 +338,11 @@ without running the app; the port's is what loading its `config/routes.ts` draws
 side has, or that goes to another action, counts as not ported. One with another name is
 listed with `[name: a → b]` and still counts. A `mount` is one item, its path, named as Rails names it: by its class, or an engine by its
 namespace; each `direct`
-and `resolve` is one too. A line that cannot be read without running it, such as a loop, a
+and `resolve` is one too. The routes in a block of `devise_scope`, `as`, `authenticate`, `authenticated` or `unauthenticated` count as
+any other. A constant, a `def` and a `require` are no items. A line that cannot be read without running it, such as a loop, a
 condition, `routes.append` or a gem's macro (`devise_for`), is listed as `unresolved` and counts as not
-ported. `levels.routes.exclude` takes routes:
+ported. A block or a condition is one such item and says what it holds: `if ENV["ADMIN"] [not read, 2 routing calls inside]`. The
+line of the level counts the routing calls that were not read. `levels.routes.exclude` takes routes:
 `{ route: "GET /up", reason: "…" }`, or `/up` for every verb.
 
 ## Models
@@ -520,7 +531,9 @@ of calls and where they are. With `--level` or `--missing` it also lists:
   of `Gemfile.lock` named `turbo-rails` or `concurrent-ruby` has the constant `Turbo` or `Concurrent`. A constant that shares
   only its first word with a gem of `Gemfile.lock` counts for that gem when the gem has no port, and stays unresolved otherwise.
 
-The files of the `schema` level are not read for readiness: their calls are the schema itself, which that level compares.
+The files of the `schema` level are not read for readiness: their calls are the schema itself, which that level compares. The
+columns of each dump, `db/schema.rb` or `db/structure.sql`, are attributes of its models. A table of a `structure.sql` that the
+parser cannot read is listed under `unknown columns`, and so is a dump whose dialect is not known.
 
 The `app/` of an engine that a level's `paths` claim is read as the app's own: its models are records, its controllers have
 `params`, and its views have the helpers. Its `config/routes.rb` defines route helpers when the `paths` of `routes` claim it.
@@ -575,6 +588,10 @@ holds other constants is not an item. A model with only macros is one when the c
 
 A nested class such as `BookPolicy::Scope` is matched by a class in a static member, `static Scope = class { … }`, by one that
 `constSet(BookPolicy, "Scope", Klass)` puts there in the same file, or by a top-level class of the file.
+
+A `task` or `multitask` of a `.rake` file under `lib/tasks/` is one item of `api`, named with its namespaces (`books:import`). It is
+matched by the `task` of that name in the `.rake.ts` file it ports to, whose names may be in camelCase. One whose
+name is not a literal is `unresolved`. An engine's tasks are read when the `paths` of a level claim them.
 
 Methods a macro generates (`attr_*`, `delegate`, associations, `enum`) are not
 counted by `api` on either side.
