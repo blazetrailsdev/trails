@@ -1,111 +1,93 @@
 import { camelized } from "@blazetrails/ruby-compat/object";
 
-const AASM = "@blazetrails/aasm";
+type Args = readonly unknown[];
+type Block = () => readonly { readonly name: string; readonly args: Args }[];
+
+interface Options {
+  readonly namespace?: unknown;
+  readonly createScopes?: unknown;
+}
 
 interface Machine {
-  name: string;
-  namespace?: string;
-  createScopes: boolean;
-  states: string[];
-  events: string[];
-  unread: boolean;
-}
-
-type Block = () => readonly { readonly name: string; readonly args: readonly unknown[] }[];
-
-function namesIn(args: readonly unknown[]): string[] {
-  return args.flatMap((arg) =>
-    typeof arg === "string" ? [arg] : Array.isArray(arg) ? namesIn(arg) : [],
-  );
-}
-
-function readMachine(args: readonly unknown[]): Machine {
-  const rest = [...args];
-  const name = typeof rest[0] === "string" ? (rest.shift() as string) : "default";
-  const isHash = typeof rest[0] === "object" && rest[0] !== null && !Array.isArray(rest[0]);
-  const options = (isHash ? rest.shift() : {}) as { namespace?: unknown; createScopes?: unknown };
-  const calls = typeof rest[0] === "function" ? (rest[0] as Block)() : undefined;
-  const namespace = options.namespace === true ? name : options.namespace || undefined;
-  const isRead = namespace === undefined || typeof namespace === "string";
-  return {
-    name,
-    namespace: isRead ? namespace : undefined,
-    createScopes: options.createScopes !== false,
-    states: (calls ?? []).flatMap((call) => (call.name === "state" ? namesIn(call.args) : [])),
-    events: (calls ?? []).flatMap((call) =>
-      call.name === "event" ? namesIn(call.args.slice(0, 1)) : [],
-    ),
-    unread: (rest.length > 0 && calls === undefined) || !isRead,
-  };
-}
-
-function machinesOf(
-  calls: readonly (readonly unknown[])[],
-  inheritedCalls: readonly (readonly unknown[])[],
-): Machine[] {
-  const machines = new Map<string, Machine & { isOwn: boolean }>();
-  const open = (args: readonly unknown[], isOwn: boolean): void => {
-    const call = readMachine(args);
-    const above = machines.get(call.name);
-    machines.set(call.name, {
-      name: call.name,
-      namespace: call.namespace ?? above?.namespace,
-      createScopes: call.createScopes && above?.createScopes !== false,
-      states: isOwn ? [...new Set([...(above?.states ?? []), ...call.states])] : [],
-      events: isOwn ? [...new Set([...(above?.events ?? []), ...call.events])] : [],
-      unread: call.unread || above?.unread === true,
-      isOwn,
-    });
-  };
-  for (const args of inheritedCalls) open(args, false);
-  for (const args of calls) open(args, true);
-  return [...machines.values()].filter((machine) => machine.isOwn && !machine.unread);
-}
-
-function literalUnion(names: readonly string[]): string {
-  return names.map((name) => JSON.stringify(name)).join(" | ") || "never";
+  readonly namespace?: string;
+  readonly createScopes: boolean;
+  readonly unread: boolean;
+  readonly states: readonly string[];
+  readonly events: readonly string[];
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function aasm(
-  args: readonly unknown[],
-  model: {
-    readonly calls: readonly (readonly unknown[])[];
-    readonly inheritedCalls: readonly (readonly unknown[])[];
-  },
+  args: Args,
+  {
+    calls,
+    inheritedCalls,
+  }: { readonly calls: readonly Args[]; readonly inheritedCalls: readonly Args[] },
 ) {
-  if (args !== model.calls[0]) return {};
-  const machines = machinesOf(model.calls, model.inheritedCalls);
-  const qualified = ({ namespace }: Machine, state: string): string =>
-    namespace === undefined ? state : `${namespace}_${state}`;
+  if (args !== calls[0]) return {};
+
+  const inherited = new Map<string, Machine>();
+  const own = new Map<string, Machine>();
+  for (const call of [...inheritedCalls, ...calls]) {
+    const rest = [...call];
+    const name = typeof rest[0] === "string" ? (rest.shift() as string) : "default";
+    const options = (
+      typeof rest[0] === "object" && !Array.isArray(rest[0]) ? (rest.shift() ?? {}) : {}
+    ) as Options;
+    const block = typeof rest[0] === "function" ? (rest[0] as Block)() : [];
+    const namespace = options.namespace === true ? name : options.namespace || undefined;
+    const isNamespaceRead = namespace === undefined || typeof namespace === "string";
+    const above = own.get(name) ?? inherited.get(name);
+    const names = (method: string, given: (args: Args) => Args): string[] =>
+      block
+        .filter((called) => called.name === method)
+        .flatMap((called) => given(called.args).flat(Infinity))
+        .filter((arg) => typeof arg === "string");
+    (inheritedCalls.includes(call) ? inherited : own).set(name, {
+      namespace: (isNamespaceRead ? namespace : undefined) ?? above?.namespace,
+      createScopes: options.createScopes !== false && above?.createScopes !== false,
+      unread:
+        !isNamespaceRead ||
+        (rest.length > 0 && typeof rest[0] !== "function") ||
+        above?.unread === true,
+      states: [...new Set([...(own.get(name)?.states ?? []), ...names("state", (all) => all)])],
+      events: [
+        ...new Set([...(own.get(name)?.events ?? []), ...names("event", (all) => all.slice(0, 1))]),
+      ],
+    });
+  }
+
+  const machines = [...own.values()].filter(({ unread }) => !unread);
+  const states = machines.flatMap(({ namespace, createScopes, states }) =>
+    states.map((state) => ({
+      state,
+      createScopes,
+      methodName: namespace === undefined ? state : `${namespace}_${state}`,
+    })),
+  );
+  const union = (names: readonly string[]): string =>
+    names.map((name) => JSON.stringify(name)).join(" | ") || "never";
   return {
     interfaces: machines
       .filter(({ states, events }) => states.length + events.length > 0)
-      .map(({ namespace, states, events }) => {
-        const shape = [
-          ...(namespace === undefined ? [] : [`namespace: ${JSON.stringify(namespace)}`]),
-          `state: ${literalUnion(states)}`,
-          `event: ${literalUnion(events)}`,
-        ];
-        return { from: AASM, name: "AASMMethods", typeArgument: `{ ${shape.join("; ")} }` };
-      }),
+      .map(({ namespace, states, events }) => ({
+        from: "@blazetrails/aasm",
+        name: "AASMMethods",
+        typeArgument: `{ ${namespace === undefined ? "" : `namespace: ${JSON.stringify(namespace)}; `}state: ${union(states)}; event: ${union(events)} }`,
+      })),
     members: [
-      { name: "aasm", type: `import("${AASM}").AASMClass["aasm"]`, static: true },
-      ...machines.flatMap((machine) =>
-        machine.states.map((state) => ({
-          name: `STATE_${qualified(machine, state).toUpperCase()}`,
-          type: JSON.stringify(state),
-          static: true,
-          readonly: true,
-        })),
-      ),
+      { name: "aasm", type: `import("@blazetrails/aasm").AASMClass["aasm"]`, static: true },
+      ...states.map(({ state, methodName }) => ({
+        name: `STATE_${methodName.toUpperCase()}`,
+        type: JSON.stringify(state),
+        static: true,
+        readonly: true,
+      })),
     ],
-    scopes: machines
+    scopes: states
       .filter(({ createScopes }) => createScopes)
-      .flatMap((machine) =>
-        machine.states.flatMap((state) => [
-          ...new Set([camelized(qualified(machine, state)), camelized(state)]),
-        ]),
+      .flatMap(({ state, methodName }) =>
+        [...new Set([methodName, state])].map((name) => camelized(name)),
       ),
   };
 }
