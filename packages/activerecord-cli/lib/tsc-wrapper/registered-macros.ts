@@ -39,7 +39,12 @@ function load(manifest: string): Registration {
   } catch {
     return null;
   }
-  return require(resolved) as Registration;
+  try {
+    return require(resolved) as Registration;
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(`trails.modelMacros of ${manifest} could not be loaded: ${reason}`, { cause });
+  }
 }
 
 /** @noRailsEquivalent PERMANENT */

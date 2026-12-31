@@ -1,5 +1,5 @@
 import { modelMacros } from "@blazetrails/activerecord-cli/type-virtualization";
-import registrations from "virtual:trails-model-macros";
+import urls from "virtual:trails-model-macros";
 
 export {
   collectImportedBaseDescendants,
@@ -9,11 +9,12 @@ export {
 } from "@blazetrails/activerecord-cli/type-virtualization";
 export { parseSchemaTs } from "@blazetrails/activerecord-cli/schema-ts-parser";
 
-/** The class macros the packages in an app's `package.json` register, as `trails build` finds them. */
-export function registeredMacros(packageJson: string): ReturnType<typeof modelMacros> {
-  const { dependencies, devDependencies } = JSON.parse(packageJson) as Record<string, object>;
-  const names = Object.keys({ ...dependencies, ...devDependencies });
+/** The class macros these packages register, as `trails build` finds them. Loads only their modules. */
+export async function registeredMacros(
+  names: readonly string[],
+): Promise<ReturnType<typeof modelMacros>> {
+  const registered = names.filter((name) => Object.hasOwn(urls, name));
   return modelMacros(
-    names.filter((name) => Object.hasOwn(registrations, name)).map((name) => registrations[name]),
+    await Promise.all(registered.map((name) => import(/* @vite-ignore */ urls[name]))),
   );
 }

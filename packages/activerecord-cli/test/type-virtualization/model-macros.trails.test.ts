@@ -5,11 +5,16 @@ import { afterEach, describe, expect, test } from "vitest";
 import ts5 from "typescript-5";
 import { appModelsPlugin } from "../../lib/ts-plugin.js";
 import { registeredMacros } from "../../lib/tsc-wrapper/registered-macros.js";
-import { modelMacros, type ModelMacro } from "../../lib/type-virtualization/model-macros.js";
+import {
+  modelMacros,
+  UNKNOWN,
+  type ModelMacro,
+} from "../../lib/type-virtualization/model-macros.js";
 import { virtualize } from "../../lib/type-virtualization/virtualize.js";
 
 const hasPaperTrail: ModelMacro = ([options]) => {
-  const { versions = "versions" } = (options ?? {}) as { versions?: unknown };
+  const { versions = "versions" } =
+    options === UNKNOWN ? { versions: UNKNOWN } : ((options ?? {}) as { versions?: unknown });
   return {
     interfaces: [{ from: "@blazetrails/paper-trail", name: "PaperTrail.Model.InstanceMethods" }],
     members: [
@@ -46,6 +51,7 @@ describe("a registered class macro", () => {
 
   test.each([
     ["a variable", "{ versions: name }"],
+    ["options in a variable", "options"],
     ["a shorthand", "{ versions }"],
     ["a template", "{ versions: `${name}s` }"],
     ["a call", "{ versions: String(name) }"],
@@ -64,15 +70,7 @@ describe("a registered class macro", () => {
     generated(model(`this.audited("a", 1, true, null, ["b"], { "c-d": false }, { ...rest });`), {
       audited,
     });
-    expect(seen.slice(0, 7)).toEqual([
-      "a",
-      1,
-      true,
-      null,
-      ["b"],
-      { "c-d": false },
-      expect.any(Symbol),
-    ]);
+    expect(seen.slice(0, 7)).toEqual(["a", 1, true, null, ["b"], { "c-d": false }, UNKNOWN]);
   });
 
   test("combines what several packages register under one name", () => {
@@ -150,6 +148,14 @@ describe("registered packages", () => {
     const { app } = writeApp();
     expect([...registeredMacros(app).keys()].sort()).toEqual(["hasHoisted", "hasLinked", "hasOwn"]);
     expect([...registeredMacros(path.join(app, "config")).keys()]).toHaveLength(3);
+  });
+
+  test("that cannot be loaded are named in the error", () => {
+    const { app } = writeApp();
+    write(path.join(app, "node_modules/own/macros.js"), 'throw new Error("no macros");\n');
+    expect(() => registeredMacros(app)).toThrow(
+      `trails.modelMacros of ${path.join(app, "node_modules/own/package.json")} could not be loaded: no macros`,
+    );
   });
 
   test("type a model in the editor", () => {

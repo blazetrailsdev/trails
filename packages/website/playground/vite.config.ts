@@ -52,6 +52,7 @@ const EDITOR_ONLY = [
   "/src/host/type-check.ts",
   "/src/host/type-check.worker.ts",
   "/activerecord-cli/",
+  "/dist/model-macros.js",
 ];
 
 const STARTER_SOURCES: [string, string][] = [
@@ -108,20 +109,25 @@ function trailsDeclarations(): Plugin {
   };
 }
 
-/** The class macros each package registers for its app's models, by package name. */
+/** The URL of each package's class macro registrations, so the checker loads only those its app uses. */
 function trailsModelMacros(): Plugin {
   const id = "virtual:trails-model-macros";
+  let build = false;
   return {
     name: "trails-model-macros",
+    configResolved(config) {
+      build = config.command === "build";
+    },
     resolveId: (source) => (source === id ? `\0${id}` : null),
     async load(source) {
       if (source !== `\0${id}`) return null;
-      const modules = Object.entries(await macroModules());
-      const imports = modules.map(
-        ([, file], i) => `import * as m${i} from ${JSON.stringify(file)};`,
-      );
-      const entries = modules.map(([name], i) => `${JSON.stringify(name)}: m${i}`);
-      return `${imports.join("\n")}\nexport default { ${entries.join(", ")} };`;
+      const urls = Object.entries(await macroModules()).map(([name, path]) => {
+        const url = build
+          ? `import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: "chunk", id: path, preserveSignature: "strict" })}`
+          : JSON.stringify(`/@fs${path}`);
+        return `${JSON.stringify(name)}: ${url}`;
+      });
+      return `export default { ${urls.join(", ")} };`;
     },
   };
 }

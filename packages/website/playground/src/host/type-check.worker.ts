@@ -19,7 +19,7 @@ self.onmessage = async (
     ]);
     const [{ default: own }] = await Promise.all([
       starters[event.data.starter](),
-      loadVirtualizer(),
+      loadVirtualizer(event.data.files),
     ]);
     loaded = true;
     result = {

@@ -23,6 +23,7 @@ declare module "monaco-editor/languages/definitions/html/html" {
 }
 
 declare module "virtual:trails-model-macros" {
-  const registrations: Record<string, Record<string, unknown>>;
-  export default registrations;
+  /** Each registering package's module, in the main graph's chunks. */
+  const urls: Record<string, string>;
+  export default urls;
 }

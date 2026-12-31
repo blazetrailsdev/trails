@@ -6,7 +6,7 @@ import * as shim from "../src/host/model-types/ast.ts";
 vi.mock("virtual:trails-virtualizer-url", () => ({
   default: `data:text/javascript,${encodeURIComponent(
     "export const collectImportedBaseDescendants = () => ({ superKeys: new Map(), modelRegistry: new Set(), mailerKeys: new Set() });" +
-      "export const registeredMacros = (packageJson) => Object.keys(JSON.parse(packageJson).dependencies ?? {});" +
+      "export const registeredMacros = async (names) => names;" +
       "export const remapLine = (line) => line;" +
       "export const resolveAutoImports = () => [];" +
       "export const virtualize = (text, path, { modelMacros }) => ({ text: text.replace('MACROS', modelMacros.join()), deltas: [] });",
@@ -48,16 +48,15 @@ describe("a declaration file in an app", () => {
 describe("a class macro an app's packages register", () => {
   it("is read from the app's package.json, again after it changes", async () => {
     const { loadVirtualizer, typeProblems } = await import("../src/host/type-check.ts");
-    await loadVirtualizer();
-    const problems = async (dependencies: object) =>
-      typeProblems(
-        {},
-        {
-          "/tsconfig.json": JSON.stringify({ compilerOptions: { noLib: true } }),
-          "/package.json": JSON.stringify({ dependencies }),
-          "/app/models/user.ts": 'export const macros: "none" = "MACROS";\n',
-        },
-      );
+    const problems = async (dependencies: object) => {
+      const files = {
+        "/tsconfig.json": JSON.stringify({ compilerOptions: { noLib: true } }),
+        "/package.json": JSON.stringify({ dependencies }),
+        "/app/models/user.ts": 'export const macros: "none" = "MACROS";\n',
+      };
+      await loadVirtualizer(files);
+      return typeProblems({}, files);
+    };
     expect((await problems({ devise: "*" }))[0].message).toContain("Type '\"devise\"'");
     expect((await problems({ aasm: "*" }))[0].message).toContain("Type '\"aasm\"'");
   });

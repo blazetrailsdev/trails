@@ -412,7 +412,7 @@ export function init(modules: { typescript: typeof ts }): {
             },
           );
         } catch (err) {
-          log(`could not read ${schemaPath}: ${message(err)}`);
+          log(`could not type the app's models: ${message(err)}`);
           plugin = null;
         }
         const versioned = (paths: readonly string[]): string =>

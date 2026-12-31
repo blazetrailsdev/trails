@@ -327,8 +327,11 @@ the model's class name, and returns what the call adds:
 ```ts
 import type { ModelMacro } from "@blazetrails/activerecord-cli/type-virtualization";
 
+const UNKNOWN = Symbol.for("@blazetrails/unknown-argument");
+
 export const hasPaperTrail: ModelMacro = ([options]) => {
-  const { versions = "versions" } = (options ?? {}) as { versions?: unknown };
+  const { versions = "versions" } =
+    options === UNKNOWN ? { versions: UNKNOWN } : ((options ?? {}) as { versions?: unknown });
   return {
     interfaces: [{ from: "@acme/paper-trail", name: "Model.InstanceMethods" }],
     members: [
@@ -350,8 +353,8 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
   augments another's module.
 
 Strings, numbers, booleans, `null`, arrays and options objects are read from the
-source. Anything else, such as a variable, arrives as the `UNKNOWN` symbol, so
-check a value's type before you use it. The packages read are those in the
+source. Anything else, such as a variable, arrives as the symbol
+`Symbol.for("@blazetrails/unknown-argument")`, so leave out what depends on it. The packages read are those in the
 app's `package.json`. Several may register the same macro, and what they return
 is combined. The module is loaded with `require`, so it cannot use top-level
 `await`.

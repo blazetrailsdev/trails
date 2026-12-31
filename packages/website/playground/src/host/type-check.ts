@@ -12,9 +12,20 @@ import { viewPosition, type Mapping } from "@blazetrails/browser-runtime/templat
  */
 let modelTypes: typeof import("./model-types/virtualizer.ts");
 
+let macros: {
+  packages: string;
+  registered: Awaited<ReturnType<typeof modelTypes.registeredMacros>>;
+};
+
 /** Loads what `typeProblems` needs, apart from it so a failed load can be told from a failed check. */
-export async function loadVirtualizer(): Promise<void> {
+export async function loadVirtualizer(files: Record<string, string> = {}): Promise<void> {
   modelTypes ??= await import(/* @vite-ignore */ virtualizerUrl);
+  const manifest = ts.parseConfigFileTextToJson("/package.json", files["/package.json"] ?? "{}");
+  const { dependencies, devDependencies } = manifest.config ?? {};
+  const names = Object.keys({ ...dependencies, ...devDependencies });
+  const packages = names.join("\0");
+  if (macros?.packages === packages) return;
+  macros = { packages, registered: await modelTypes.registeredMacros(names) };
 }
 
 export type TypeProblem = {
@@ -276,16 +287,15 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
     mailerKeys,
   } = modelTypes.collectImportedBaseDescendants(ts, sources, modules);
   const schema = files[SCHEMA] ?? "";
-  const packageJson = files["/package.json"] ?? "{}";
-  const context = [schema, packageJson, ...superKeys.keys(), ...registry, ...mailerKeys].join("\0");
+  const context = [schema, macros.packages, ...superKeys.keys(), ...registry, ...mailerKeys].join(
+    "\0",
+  );
   let columns: ReturnType<typeof modelTypes.parseSchemaTs> | undefined;
-  let modelMacros: ReturnType<typeof modelTypes.registeredMacros> | undefined;
   for (const [path, text] of sources) {
     let model = models.get(path);
     if (model?.source !== text || model.context !== context) {
       try {
         columns ??= schema ? modelTypes.parseSchemaTs(schema, SCHEMA) : {};
-        modelMacros ??= modelTypes.registeredMacros(packageJson);
         const isModelClass = (cls: { name?: { text: string } }): boolean =>
           cls.name !== undefined && superKeys.has(`${path}#${cls.name.text}`);
         const isMailerClass = (cls: { name?: { text: string } }): boolean =>
@@ -303,7 +313,7 @@ function virtualizeModels(files: Record<string, string>, out: Record<string, str
             { root: "" },
           ),
           schemaColumnsByTable: columns,
-          modelMacros,
+          modelMacros: macros.registered,
         });
         model = { source: text, context, text: code, deltas };
       } catch (e) {

@@ -2,7 +2,7 @@ import * as ts from "./ts-ast.js";
 import { unwrapped } from "./walker.js";
 
 /** @noRailsEquivalent PERMANENT */
-export const UNKNOWN: unique symbol = Symbol("unknown");
+export const UNKNOWN: unique symbol = Symbol.for("@blazetrails/unknown-argument");
 
 export type MacroArgument =
   | string
