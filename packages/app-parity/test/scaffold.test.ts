@@ -762,6 +762,51 @@ export class CreateBooks extends Migration.get(7.1)<PostgreSQLAdapter> {
     expect(await read("db/migrate/20240104000000_drop_shelves.ts")).toContain("class DropShelves ");
   });
 
+  it("writes an infinite or NaN default", async () => {
+    const columns = `t.float "f", default: ::Float::INFINITY
+    t.float "g", default: -::Float::INFINITY
+    t.float "n", default: ::Float::NAN
+    t.float "l", default: [::Float::INFINITY, 1.5], array: true
+    t.date "d", default: -::Float::INFINITY
+    t.datetime "t", default: ::Float::INFINITY`;
+    await write({
+      "rails/Gemfile.lock": RAILS["rails/Gemfile.lock"],
+      "rails/db/schema.rb": `ActiveRecord::Schema[8.0].define(version: 2026_01_02_030405) do
+  create_table "a", force: :cascade do |t|
+    ${columns}
+  end
+end
+`,
+      "rails/db/migrate/20260102030405_create_a.rb": `class CreateA < ActiveRecord::Migration[8.0]
+  def change
+    create_table "a" do |t|
+    ${columns}
+    end
+    change_column_default :a, :f, from: -Float::INFINITY, to: Float::NAN
+  end
+end
+`,
+    });
+    const app = await appFor();
+    await scaffold(app, []);
+    const written = [
+      't.float("f", { default: Infinity });',
+      't.float("g", { default: -Infinity });',
+      't.float("n", { default: NaN });',
+      't.float("l", { default: [Infinity, 1.5], array: true });',
+      't.date("d", { default: -Infinity });',
+      't.datetime("t", { default: Infinity });',
+    ];
+    const migration = await read("db/migrate/20260102030405_create_a.ts");
+    for (const source of [await read("db/schema.ts"), migration]) {
+      expect(source.match(/\bt\..*/g)).toEqual(written);
+    }
+    expect(migration).toContain(
+      'await this.changeColumnDefault("a", "f", { from: -Infinity, to: NaN });',
+    );
+    expect((await report(app)).levels.schema).toMatchObject({ score: 100 });
+  });
+
   it("writes an older schema as the current version reads it", async () => {
     const schemaRb = `ActiveRecord::Schema.define(version: 2019_01_02_030405) do
   create_table "posts", force: :cascade do |t|
