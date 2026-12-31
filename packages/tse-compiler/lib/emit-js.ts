@@ -1310,7 +1310,7 @@ const DECLARED_BODY_RE =
   /^(?:(?:async\s+)?function|(?:abstract\s+)?class|interface|(?:const\s+)?enum|namespace)(?![\w$])/;
 
 const NOT_WAITED_RE =
-  /^(?:type\s+[\w$]+\s*[=<]|(?:declare|break|continue|throw|debugger|import|export)(?![\w$(.]))/;
+  /^(?:type\s+[\w$]+\s*[=<]|(?:declare|throw|debugger|import|export)(?![\w$(.]))/;
 
 function effectNames(nodes: Piece[]): Set<string> {
   const names = new Set<string>();
@@ -1425,10 +1425,11 @@ function waitedStatements(value: string, prior: string, effects: Set<string>): s
     if (NOT_WAITED_RE.test(rest) || /^[)\],.;?]/.test(rest)) return;
     if (find(at, last, (i) => /[([{]/.test(value[i]) && !closed.has(i)) !== null) return;
     if (find(at, last, (i) => /[)\]}]/.test(value[i])) !== null) return;
-    if (/^(?:const|let|var|using)(?![\w$])/.test(rest)) return insert(last, WAIT_STATEMENT);
-    if (/^return(?![\w$])/.test(rest)) {
+    if (/^(?:const|let|(?:await\s+)?using)(?![\w$])/.test(rest))
+      return insert(last, WAIT_STATEMENT);
+    if (/^(?:return|break|continue|var)(?![\w$])/.test(rest)) {
       insert(at, OPEN_RETURN);
-      return insert(last, CLOSE_RETURN);
+      return insert(value[end] === ";" ? end + 1 : last, CLOSE_RETURN);
     }
     const paren = opened.get(last - 1);
     const operand = at + (/^await\s+/.exec(rest)?.[0].length ?? 0);
