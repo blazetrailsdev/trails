@@ -4,6 +4,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { rbFArray } from "@blazetrails/ruby-compat/array";
 import { excBacktrace, excSetBacktrace } from "@blazetrails/ruby-compat/backtrace-location";
 import { getChildProcess } from "@blazetrails/ruby-compat/child-process-adapter";
+import { isModuleObject } from "@blazetrails/ruby-compat/classpath";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { Exception } from "@blazetrails/ruby-compat/exception";
 import { hashAref, keys } from "@blazetrails/ruby-compat/hash";
@@ -13,6 +14,7 @@ import {
   basicObjRespondTo,
   rbDeclareIvar,
   isAbsentHalf,
+  isPlainHash,
   rbAnyToS,
   rbInspect,
   rbModName,
@@ -27,7 +29,7 @@ import {
 } from "@blazetrails/ruby-compat/object";
 import { env, stderr, SystemExit } from "@blazetrails/ruby-compat/process-adapter";
 import { RbConfig } from "@blazetrails/ruby-compat/rb-config";
-import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
+import { hashEntries, rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { regexpEscape } from "@blazetrails/ruby-compat/regexp";
 import { isEmpty } from "@blazetrails/ruby-compat/ruby-empty";
 import { RuntimeError } from "@blazetrails/ruby-compat/runtime-error";
@@ -35,6 +37,8 @@ import { SignalException } from "@blazetrails/ruby-compat/signal-exception";
 import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 import { rbStrRespondTo } from "@blazetrails/ruby-compat/string/method-table";
 import { Tempfile } from "@blazetrails/ruby-compat/tempfile";
+import { Thread } from "@blazetrails/ruby-compat/thread";
+import { TypeError } from "@blazetrails/ruby-compat/type-error";
 import { verbose } from "@blazetrails/ruby-compat/verbose";
 import { _testCaseIdentity, taggedLogger } from "./tagged-logging.js";
 import * as MinitestAssertions from "./assertions.js";
@@ -434,6 +438,11 @@ export const UNTRACKED: unique symbol = Symbol("UNTRACKED");
 
 type Expression<T> = () => T | Promise<T>;
 
+type AsyncEquals =
+  | { equals(other: unknown): Promise<unknown> }
+  | { records(): Promise<unknown>; equals(other: unknown): unknown };
+type NotAny<T> = 0 extends 1 & T ? never : T;
+
 export function assertNot(object: unknown, message?: string | (() => string) | null): true {
   message ||= () => `Expected ${muPp(object)} to be nil or false`;
   return assert(!(object != null && object !== false), message);
@@ -580,8 +589,10 @@ export async function assertChanges<T>(
   const retval = await _assertNothingRaisedOrWarn("assert_changes", block);
 
   if (from !== UNTRACKED) {
-    const matched = caseEqual(from, before);
-    const [expected, got] = matched ? [] : [await muPpAsync(from), await muPpAsync(before)];
+    const matched = await caseEqual(from, before);
+    const [expected, got] = isFalsy(matched)
+      ? [await muPpAsync(from), await muPpAsync(before)]
+      : [];
     const richMessage = () => {
       let error = `Expected change from ${expected}, got ${got}`;
       if (message) error = `${message}.\n${error}`;
@@ -592,20 +603,24 @@ export async function assertChanges<T>(
 
   const after = await rbProcCall(exp);
 
+  const already =
+    isFalsy(await equal(before, after)) || isFalsy(await equal(before, to))
+      ? null
+      : await muPpAsync(to);
   const richMessage = () => {
     const codeString = rbObjRespondTo(expression, "call")
       ? _callableToSourceString(expression)
       : expression;
     let error = `\`${codeString}\` didn't change`;
-    if (Object.is(before, to)) error = `${error}. It was already ${muPp(to)}.`;
+    if (already != null) error = `${error}. It was already ${already}.`;
     if (message) error = `${message}.\n${error}`;
     return error;
   };
-  refuteEqual(before, after, richMessage);
+  await refuteEqual(before, after, richMessage);
 
   if (to !== UNTRACKED) {
-    const matched = caseEqual(to, after);
-    const [expected, got] = matched ? [] : [await muPpAsync(to), await muPpAsync(after)];
+    const matched = await caseEqual(to, after);
+    const [expected, got] = isFalsy(matched) ? [await muPpAsync(to), await muPpAsync(after)] : [];
     const richMessage = () => {
       let error = `Expected change to ${expected}, got ${got}\n`;
       if (message) error = `${message}.\n${error}`;
@@ -631,8 +646,10 @@ export async function assertNoChanges<T>(
   const retval = await _assertNothingRaisedOrWarn("assert_no_changes", block);
 
   if (from !== UNTRACKED) {
-    const matched = caseEqual(from, before);
-    const [expected, got] = matched ? [] : [await muPpAsync(from), await muPpAsync(before)];
+    const matched = await caseEqual(from, before);
+    const [expected, got] = isFalsy(matched)
+      ? [await muPpAsync(from), await muPpAsync(before)]
+      : [];
     const richMessage = () => {
       let error = `Expected initial value of ${expected}, got ${got}`;
       if (message) error = `${message}.\n${error}`;
@@ -643,7 +660,12 @@ export async function assertNoChanges<T>(
 
   const after = await rbProcCall(exp);
 
+  const inspects = isFalsy(await equal(before, after))
+    ? await awaitInspects(before, after)
+    : undefined;
+  const inspected = [withInspects(before, inspects), withInspects(after, inspects)];
   const richMessage = () => {
+    const [before, after] = inspected;
     const codeString = rbObjRespondTo(expression, "call")
       ? _callableToSourceString(expression)
       : expression;
@@ -656,7 +678,7 @@ export async function assertNoChanges<T>(
   if (before == null) {
     assertNil(after, richMessage);
   } else {
-    assertEqual(before, after, richMessage);
+    await assertEqual(before, after, richMessage);
   }
 
   return retval;
@@ -961,7 +983,17 @@ function respondsToInclude(collection: unknown): boolean {
 
 function collectionIncludes(collection: unknown, obj: unknown): boolean | Promise<boolean> {
   if (typeof collection === "string") return collection.includes(obj as string);
-  if (Array.isArray(collection)) return collection.some((element) => rbEqual(element, obj));
+  if (Array.isArray(collection)) {
+    return collection.some((element) => {
+      const result: unknown = rbEqual(element, obj);
+      if (result instanceof Promise) {
+        throw new TypeError("== answered a promise for an Array element: await its equals", {
+          cause: new Thread(() => result),
+        });
+      }
+      return !isFalsy(result);
+    });
+  }
   const target = collection as {
     include?(obj: unknown): boolean;
     isInclude?(obj: unknown): boolean | Promise<boolean>;
@@ -1091,12 +1123,71 @@ function isInspectAsync(obj: unknown): obj is { inspect(): Promise<string> } {
   return (obj as { _isRecordsSynchronous?: boolean } | null)?._isRecordsSynchronous === false;
 }
 
-function muPp(obj: unknown): string {
-  return isInspectAsync(obj) ? rbAnyToS(obj) : rbInspect(obj);
+function asyncInspects(
+  obj: unknown,
+  found = new Set<{ inspect(): Promise<string> }>(),
+  seen = new Set<unknown>(),
+): Set<{ inspect(): Promise<string> }> {
+  if (isInspectAsync(obj)) {
+    found.add(obj);
+  } else if (!seen.has(obj)) {
+    seen.add(obj);
+    if (Array.isArray(obj) || obj instanceof Set) {
+      for (const element of obj) asyncInspects(element, found, seen);
+    } else if (obj instanceof Map || (isPlainHash(obj) && !isModuleObject(obj))) {
+      for (const pair of hashEntries(obj)!) {
+        for (const element of pair) asyncInspects(element, found, seen);
+      }
+    }
+  }
+  return found;
+}
+
+async function awaitInspects(...objs: unknown[]): Promise<Map<unknown, string>> {
+  const inspects = new Map<unknown, string>();
+  for (const obj of asyncInspects(objs)) inspects.set(obj, await obj.inspect());
+  return inspects;
+}
+
+function withInspects(
+  obj: unknown,
+  inspects = new Map<unknown, string>(),
+  copies = new Map<unknown, unknown>(),
+): unknown {
+  if (isInspectAsync(obj)) {
+    const str = inspects.get(obj) ?? rbAnyToS(obj);
+    return Object.create(Object.getPrototypeOf(obj) as object, {
+      inspect: { value: () => str },
+      _isRecordsSynchronous: { value: true },
+    });
+  }
+  if (copies.has(obj)) return copies.get(obj);
+  if (asyncInspects(obj).size === 0) return obj;
+  const copyOf = (element: unknown) => withInspects(element, inspects, copies);
+  if (Array.isArray(obj)) {
+    const ary: unknown[] = [];
+    copies.set(obj, ary);
+    for (const element of obj) ary.push(copyOf(element));
+    return ary;
+  }
+  if (obj instanceof Set) {
+    const set = Object.setPrototypeOf(new Set(), Object.getPrototypeOf(obj)) as Set<unknown>;
+    copies.set(obj, set);
+    for (const element of obj) Set.prototype.add.call(set, copyOf(element));
+    return set;
+  }
+  const hash = new Map<unknown, unknown>();
+  copies.set(obj, hash);
+  for (const [key, value] of hashEntries(obj)!) hash.set(copyOf(key), copyOf(value));
+  return hash;
+}
+
+function muPp(obj: unknown, inspects?: Map<unknown, string>): string {
+  return rbInspect(withInspects(obj, inspects));
 }
 
 async function muPpAsync(obj: unknown): Promise<string> {
-  return isInspectAsync(obj) ? await obj.inspect() : muPp(obj);
+  return muPp(obj, await awaitInspects(obj));
 }
 
 function muPpForDiff(obj: unknown): string {
@@ -1134,13 +1225,46 @@ function refute(test: unknown, msg: string | (() => string) | null = null): true
 
 const E = "";
 
+function isRecords(obj: unknown): obj is AsyncEquals {
+  return (
+    typeof (obj as { _isRecordsSynchronous?: boolean } | null)?._isRecordsSynchronous === "boolean"
+  );
+}
+
+function equal(exp: unknown, act: unknown): unknown {
+  if (Array.isArray(exp) && isRecords(act)) return equal(act, exp);
+  const result: unknown = rbEqual(exp, act);
+  return isRecords(exp) || isRecords(act) ? Promise.resolve(result) : result;
+}
+
+export function assertEqual<T extends AsyncEquals>(
+  exp: NotAny<T>,
+  act: unknown,
+  msg?: string | (() => string) | null,
+): Promise<true>;
+export function assertEqual<T extends AsyncEquals>(
+  exp: unknown,
+  act: NotAny<T>,
+  msg?: string | (() => string) | null,
+): Promise<true>;
+export function assertEqual(exp: unknown, act: unknown, msg?: string | (() => string) | null): true;
 export function assertEqual(
   exp: unknown,
   act: unknown,
   msg: string | (() => string) | null = null,
-): true {
+): true | Promise<true> {
+  const equals = equal(exp, act);
+  if (equals instanceof Promise) {
+    return equals.then(async (result) => {
+      const inspects = isFalsy(result) ? await awaitInspects(exp, act) : undefined;
+      return assert(
+        result,
+        message(msg, E, () => diff(withInspects(exp, inspects), withInspects(act, inspects))),
+      );
+    });
+  }
   msg = message(msg, E, () => diff(exp, act));
-  const result = assert(rbEqual(exp, act), msg);
+  const result = assert(equals, msg);
 
   if (exp == null) {
     if (Minitest.VERSION >= "6") {
@@ -1153,16 +1277,47 @@ export function assertEqual(
   return result;
 }
 
-function refuteEqual(exp: unknown, act: unknown, msg: string | (() => string) | null = null): true {
+function refuteEqual(
+  exp: unknown,
+  act: unknown,
+  msg: string | (() => string) | null = null,
+): true | Promise<true> {
+  const equals = equal(exp, act);
+  if (equals instanceof Promise) {
+    return equals.then(async (result) => {
+      const [expected, actual] = isFalsy(result)
+        ? []
+        : [await muPpAsync(exp), await muPpAsync(act)];
+      return refute(
+        result,
+        message(msg, null, () => `Expected ${actual} to not be equal to ${expected}`),
+      );
+    });
+  }
   msg = message(msg, null, () => `Expected ${muPp(act)} to not be equal to ${muPp(exp)}`);
-  return refute(rbEqual(exp, act), msg);
+  return refute(equals, msg);
 }
 
+export function assertNotEqual<T extends AsyncEquals>(
+  exp: NotAny<T>,
+  act: unknown,
+  msg?: string | (() => string) | null,
+): Promise<true>;
+export function assertNotEqual<T extends AsyncEquals>(
+  exp: unknown,
+  act: NotAny<T>,
+  msg?: string | (() => string) | null,
+): Promise<true>;
+export function assertNotEqual(
+  exp: unknown,
+  act: unknown,
+  msg?: string | (() => string) | null,
+): true;
 export function assertNotEqual(
   exp: unknown,
   act: unknown,
   msg: string | (() => string) | null = null,
-): true {
+): true | Promise<true> {
   return refuteEqual(exp, act, msg);
 }
 
@@ -1305,10 +1460,10 @@ function refuteOperator(
 
 export const assertNotOperator = refuteOperator;
 
-function caseEqual(expected: unknown, actual: unknown): boolean {
+function caseEqual(expected: unknown, actual: unknown): unknown {
   if (expected instanceof RegExp) return typeof actual === "string" && expected.test(actual);
   if (typeof expected === "function") return actual instanceof (expected as new () => unknown);
-  return rbEqual(expected, actual);
+  return equal(expected, actual);
 }
 
 export const Assertions = {

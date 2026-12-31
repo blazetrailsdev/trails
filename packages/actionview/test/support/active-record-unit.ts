@@ -5,6 +5,7 @@ import {
   TestFixtures,
 } from "@blazetrails/activerecord/test-fixtures";
 import { Notifications, cattrAccessor, isBlank } from "@blazetrails/activesupport";
+import { Parallelization } from "@blazetrails/activesupport/testing/parallelization";
 import { TestCase } from "@blazetrails/actionpack/testing";
 import {
   Dir,
@@ -87,7 +88,6 @@ export class ActiveRecordTestConnector {
 
 type ControllerClass = Parameters<typeof TestCase.tests>[0];
 
-/** @missingRailsCall after_fork_hook — PERMANENT */
 export class ActiveRecordTestCase extends TestCase {
   declare static fixturePaths: string[];
   declare static useTransactionalTests: boolean;
@@ -171,3 +171,7 @@ export class ActiveRecordTestCase extends TestCase {
 }
 
 await ActiveRecordTestConnector.setup();
+
+Parallelization.afterForkHook(async () => {
+  await ActiveRecordTestConnector.reconnect();
+});
