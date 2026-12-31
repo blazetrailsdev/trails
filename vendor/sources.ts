@@ -888,7 +888,7 @@ export const SOURCES: readonly UpstreamSource[] = [
     },
     packages: [
       {
-        name: "libxml-ruby",
+        name: "libxml",
         libPath: "lib/libxml",
         testPath: "test",
       },

@@ -152,7 +152,7 @@ export const ECOSYSTEMS: readonly {
     body: "Parse it, build it, sanitize it, and compile it from typed templates.",
     packages: [
       "nokogiri",
-      "libxml-ruby",
+      "libxml",
       "html-sanitizer",
       "sanitize",
       "crass",

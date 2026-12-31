@@ -1266,7 +1266,7 @@ export const PACKAGE_CORE_CLASSES: readonly [string, string, string][] = [
  */
 export const GEM_EXT_CLASSES: readonly [string, string, string, string][] = [
   [
-    "libxml-ruby",
+    "libxml",
     "parser/context.ts::Context",
     "LibXML::XML::Parser::Context",
     "libxml-ruby/6.0.0/ext/libxml/ruby_xml_parser_context.c:965",

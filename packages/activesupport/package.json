@@ -332,7 +332,7 @@
   ],
   "peerDependencies": {
     "@blazetrails/dalli": "workspace:*",
-    "@blazetrails/libxml-ruby": "workspace:*",
+    "@blazetrails/libxml": "workspace:*",
     "@blazetrails/listen": "workspace:*",
     "@blazetrails/msgpack": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",
@@ -345,7 +345,7 @@
     "@blazetrails/dalli": {
       "optional": true
     },
-    "@blazetrails/libxml-ruby": {
+    "@blazetrails/libxml": {
       "optional": true
     },
     "@blazetrails/listen": {
@@ -372,7 +372,7 @@
   },
   "devDependencies": {
     "@blazetrails/dalli": "workspace:*",
-    "@blazetrails/libxml-ruby": "workspace:*",
+    "@blazetrails/libxml": "workspace:*",
     "@blazetrails/listen": "workspace:*",
     "@blazetrails/msgpack": "workspace:*",
     "@blazetrails/nokogiri": "workspace:*",

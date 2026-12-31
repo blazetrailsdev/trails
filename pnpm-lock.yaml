@@ -1743,9 +1743,9 @@ importers:
       '@blazetrails/dalli':
         specifier: workspace:*
         version: link:../dalli
-      '@blazetrails/libxml-ruby':
+      '@blazetrails/libxml':
         specifier: workspace:*
-        version: link:../libxml-ruby
+        version: link:../libxml
       '@blazetrails/listen':
         specifier: workspace:*
         version: link:../listen
@@ -3079,7 +3079,7 @@ importers:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.47.1)(tsx@4.23.16)(yaml@2.9.1)
 
-  packages/libxml-ruby:
+  packages/libxml:
     dependencies:
       '@blazetrails/nokogiri':
         specifier: workspace:*
@@ -5583,9 +5583,9 @@ importers:
       '@blazetrails/lexxy':
         specifier: workspace:*
         version: link:../../packages/lexxy
-      '@blazetrails/libxml-ruby':
+      '@blazetrails/libxml':
         specifier: workspace:*
-        version: link:../../packages/libxml-ruby
+        version: link:../../packages/libxml
       '@blazetrails/libxml2-wasm':
         specifier: workspace:*
         version: link:../../packages/libxml2-wasm

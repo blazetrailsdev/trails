@@ -1,8 +1,8 @@
 import { include, type Included } from "@blazetrails/ruby-compat/include";
 import { rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
-import type { IO } from "@blazetrails/libxml-ruby";
-import { LibXML } from "@blazetrails/libxml-ruby";
+import type { IO } from "@blazetrails/libxml";
+import { LibXML } from "@blazetrails/libxml";
 import { isBlank } from "../core-ext/object/blank.js";
 
 type XmlHash = Record<string, unknown>;

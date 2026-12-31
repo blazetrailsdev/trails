@@ -278,7 +278,7 @@ await runWithGem("@blazetrails/nokogiri", (Nokogiri) => {
   });
 });
 
-await runWithGem("@blazetrails/libxml-ruby", ({ LibXML }) => {
+await runWithGem("@blazetrails/libxml", ({ LibXML }) => {
   engineTests({
     engine: "LibXML",
     backendModule: XmlMini_LibXML,

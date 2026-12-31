@@ -1,13 +1,13 @@
 {
-  "name": "@blazetrails/libxml-ruby",
+  "name": "@blazetrails/libxml",
   "version": "0.1.0-alpha0.21",
   "description": "LibXML::XML parser, SAX parser and node surface for Trails, mirroring libxml-ruby",
   "license": "MIT",
   "repository": {
     "url": "git+https://github.com/blazetrailsdev/trails.git",
-    "directory": "packages/libxml-ruby"
+    "directory": "packages/libxml"
   },
-  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/libxml-ruby#readme",
+  "homepage": "https://github.com/blazetrailsdev/trails/tree/main/packages/libxml#readme",
   "type": "module",
   "main": "dist/libxml-ruby.js",
   "types": "dist/libxml-ruby.d.ts",

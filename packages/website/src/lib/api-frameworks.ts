@@ -131,7 +131,7 @@ export const API_FRAMEWORKS: readonly ApiFramework[] = [
   {
     text: "Nokogiri",
     meta: "libxml2-wasm",
-    packages: [{ dir: "nokogiri" }, { dir: "libxml-ruby" }],
+    packages: [{ dir: "nokogiri" }, { dir: "libxml" }],
   },
   {
     text: "Databases",
