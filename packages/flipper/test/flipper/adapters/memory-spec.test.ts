@@ -102,7 +102,7 @@ describe("Flipper::Adapters::Memory", () => {
     it("returns one frozen set until a write changes the flags", async () => {
       await flipper.add("search");
       const features = await adapter.features();
-      expect(Object.isFrozen(features)).toBe(true);
+      expect(Object.isFrozen(features)).toBeTruthy();
       expect(await adapter.features()).toBe(features);
       expect(await adapter.get(flipper.get("search"))).toBeInstanceOf(Object);
       expect(await adapter.features()).toBe(features);
