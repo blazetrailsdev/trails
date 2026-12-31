@@ -6,7 +6,7 @@ import { ClassMethods, Connectable } from "./membership/connectable.ts";
 import { Room } from "./room.ts";
 import type { User } from "./user.ts";
 
-export type MembershipRelation = Relation<Membership> & MembershipScopes;
+export type MembershipRelation = MembershipScopes & Relation<Membership>;
 
 export interface MembershipScopes {
   withOrderedRoom(): MembershipRelation;

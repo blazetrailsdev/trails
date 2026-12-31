@@ -5,7 +5,7 @@ import type { Review } from "../dummy/app/models/review.js";
 import type { RichText } from "../../lib/rich-text.js";
 
 describe("ActionText::FixtureSetTest", () => {
-  const { messages, reviews } = fixturesAll() as never as {
+  const { messages, reviews } = fixturesAll() as {
     messages: (name: string) => Promise<Message>;
     reviews: (name: string) => Promise<Review & { content: RichText }>;
   };

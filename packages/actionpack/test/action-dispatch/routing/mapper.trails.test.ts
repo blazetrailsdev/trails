@@ -327,7 +327,7 @@ describe("Mapper#trails_app?", () => {
       expect(mapper.isTrailsApp(App as unknown as MountableApp)).toBe(true);
       expect(mapper.isTrailsApp(Trailtie as unknown as MountableApp)).toBe(false);
       expect(mapper.isTrailsApp(new App() as unknown as MountableApp)).toBe(false);
-      expect(mapper.isTrailsApp(() => [200, {}, []] as never)).toBe(false);
+      expect(mapper.isTrailsApp(() => [200, {}, []])).toBe(false);
     } finally {
       TopLevel.Trails = trails;
     }

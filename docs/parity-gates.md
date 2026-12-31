@@ -539,6 +539,22 @@ know the type, as for a decoded payload, write `@returnsUnknown PERMANENT` in th
 JSDoc. `@returnsUnknown CONVERGEABLE <story-id>` names the story that will type it. A
 receipt of another shape fails, as does one on a member that is not `unknown`.
 
+The same command counts, per declaration file, the exported functions and public members that
+take a callback with a parameter typed `never`: directly, as in
+`(block: (user: never) => unknown)`, or as an option of an object parameter, as in
+`{ with: (value: never) => unknown }` or `{ with(value: never): unknown }`. It fails when a file has more than at the merge base.
+TypeScript gives an unannotated callback there a `never` parameter, on which no method can be
+called. Aliases are followed within the file and through relative imports, with their type arguments;
+an alias from another package or behind `export *` is not, nor is an option of an option. `@internal`, private
+and protected members, type-parameter constraints, constructor types, conditional types and
+`this: never` do not count.
+
+When it fails, give the callback's parameter the type the vendored Ruby yields. There is no
+receipt: a value Ruby itself does not know is `unknown`. To let an app annotate a narrower
+type than the declared one, write the callback as a method,
+`{ call(user: unknown, auth: Proxy): unknown }["call"]`, whose parameters TypeScript compares
+both ways.
+
 ## A measurement that predates the tree
 
 `parity:api:extra` and `parity:api:extra:gate` refuse a `ts-api.json` extracted from other
@@ -572,12 +588,23 @@ declaration that only bumps it.
 ## Example apps typecheck (Build & Type Check's `Examples type check` step)
 
 The "Examples type check" step of the `Build & Type Check` CI job runs
-`pnpm typecheck` in every `examples/*` app whose `package.json` has a
-`typecheck` script, on any change under `packages/`, `examples/` or
-`scripts/guides-typecheck/` (`examples_affected`). An app is only an API consumer, so a type-only
-break in a package's published surface (an export, a declaration, a writer
-type) reds here before an app finds it. The apps it leaves out, each with its
-reason, are listed in the step's `SKIP` variable.
+`pnpm examples:typecheck`: `pnpm typecheck` in every `examples/*` app whose
+`package.json` has a `typecheck` script, then the guides and the playground. On a PR it
+runs when:
+
+- the diff touches the examples, the guides, the playground, the checker or
+  `browser-runtime`, a private package that publishes its source (`examples_affected`); or
+- the published types of a package changed. `pnpm parity:types:unknown:ci` compares the
+  emitted declarations and the `package.json` entry points with the base's
+  (`changedTypes`, `packages/parity/lib/unknown-count.ts`). Only comments are left out: an
+  app calls and overrides `@internal` members, and a `private` one can break it too.
+
+A change to what `trails-tsc`, `tsc-core` or `tse-compiler` emits for an app's own files
+changes no declaration, so only the nightly sees it.
+
+The nightly runs it after any change under `packages/`. An app is only an API consumer, so a
+type-only break in a package's published surface (an export, a declaration, a writer
+type) reds here before an app finds it.
 
 ## Bump ledger (`parity:api:pins:ledger`)
 
@@ -611,7 +638,8 @@ The receipt audit and the naming-shape gate run with it, and so do the count gat
 also when only a file outside the packages changed. `parity:api:sends` (literal-name `rbFSend` calls),
 `parity:types:casts` and `parity:marks` compare the whole tree with the merge base, and
 `parity:import-cycles` holds it to `parity/import-cycles-mark.json`. `parity:lint:counts`, which CI's lint
-job runs, holds each changed file's ESLint counts to the merge base. The other Preflight checks are
+job runs, holds each changed file's ESLint counts to the merge base; `no-double-cast` there counts
+`as unknown as` and a cast to `never`, `never[]` or `Record<K, never>` in a package's `lib/`. The other Preflight checks are
 not run: `pnpm guards` covers the hand-kept lists, and the pre-push hook the typecheck. The pre-push hook
 stops a push whose tree fails `pnpm typecheck`; it does not need a `parity:changed` pass.
 CI's comparison job, which a draft PR runs too, decides. A rerun skips a unit whose

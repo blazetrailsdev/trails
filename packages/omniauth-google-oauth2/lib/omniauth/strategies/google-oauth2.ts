@@ -378,7 +378,7 @@ export class GoogleOauth2 extends OAuth2 {
     } catch (e) {
       if (e instanceof Exception && !(e instanceof StandardError)) throw e;
       warn(
-        `[omniauth google-oauth2] discarding unverified id_token: ${rbModToS((e as Error).constructor as never)}: ${this.sanitizeForLog((e as Error).message)}`,
+        `[omniauth google-oauth2] discarding unverified id_token: ${rbModToS((e as Error).constructor)}: ${this.sanitizeForLog((e as Error).message)}`,
       );
       return null;
     }

@@ -116,4 +116,4 @@ export class Worker extends Poller {
   }
 }
 
-constSet(SolidQueue as never, "Worker", Worker);
+constSet(SolidQueue, "Worker", Worker);

@@ -21,20 +21,20 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript-5";
+import * as ts from "typescript/ast";
 import { describe, it, expect } from "vitest";
+import { parseSource } from "../../packages/parity/lib/parse-source.js";
 
 const PACKAGES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../packages");
 
 /** Each static `import` / `export … from` specifier, and whether it is type-only. */
 function staticImports(source: string): { specifier: string; typeOnly: boolean }[] {
   const out: { specifier: string; typeOnly: boolean }[] = [];
-  for (const statement of ts.createSourceFile("module.ts", source, ts.ScriptTarget.Latest, false)
-    .statements) {
+  for (const statement of parseSource("module.ts", source).statements) {
     if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
       out.push({
         specifier: statement.moduleSpecifier.text,
-        typeOnly: statement.importClause?.isTypeOnly ?? false,
+        typeOnly: statement.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword,
       });
     } else if (
       ts.isExportDeclaration(statement) &&
@@ -63,9 +63,9 @@ function hasTopLevelAwait(source: string): boolean {
     if (ts.isFunctionLike(node) || ts.isClassStaticBlockDeclaration(node)) return false;
     if (ts.isAwaitExpression(node)) return true;
     if (ts.isForOfStatement(node) && node.awaitModifier) return true;
-    return ts.forEachChild(node, visit) ?? false;
+    return node.forEachChild(visit) ?? false;
   };
-  return visit(ts.createSourceFile("module.ts", source, ts.ScriptTarget.Latest, false));
+  return visit(parseSource("module.ts", source));
 }
 
 type Parsed = { imports: ReturnType<typeof staticImports>; topLevelAwait: boolean };

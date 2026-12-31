@@ -46,8 +46,14 @@ export function encode(
 }
 
 type Segments = [unknown, Record<string, unknown>];
+type JwksLoaderOptions = {
+  [keyField: string]: unknown;
+  kid?: string | null;
+  invalidate?: boolean;
+  kidNotFound?: boolean;
+};
 type AsyncJwks = Record<string, unknown> & {
-  jwks: Promise<unknown> | ((options: never) => Promise<unknown>);
+  jwks: Promise<unknown> | { call(options: JwksLoaderOptions): Promise<unknown> }["call"];
 };
 
 export function decode(

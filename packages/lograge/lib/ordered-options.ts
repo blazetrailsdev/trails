@@ -1,8 +1,11 @@
+import type { ActionController } from "@blazetrails/actionpack";
 import {
   OrderedOptions as BaseOrderedOptions,
   type NotificationEvent as Event,
 } from "@blazetrails/activesupport";
 import type { BeforeFormat, CustomOptions, Formatter, Log } from "./namespaces.js";
+
+type CustomPayload<T> = { call(controller: T): unknown }["call"];
 
 /** @noRailsEquivalent PERMANENT */
 interface Options {
@@ -17,14 +20,14 @@ interface Options {
   ignoreCustom?: ((event: Event) => unknown) | null;
   customOptions?: CustomOptions;
   beforeFormat?: BeforeFormat;
-  customPayloadMethod?: (controller: never) => unknown;
+  customPayloadMethod?: CustomPayload<unknown>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface OrderedOptions extends Options {}
 
 export class OrderedOptions extends BaseOrderedOptions {
-  customPayload(block: (controller: never) => unknown): void {
+  customPayload<T = ActionController.Base>(block: CustomPayload<T>): void {
     this.customPayloadMethod = block;
   }
 }

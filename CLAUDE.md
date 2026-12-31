@@ -284,8 +284,10 @@ as convergence classes.
   show, never to narrate a line.
 - Prefer small, focused modules. No empty stubs, placeholder interfaces or files.
 - The compiler is TypeScript 7.1. A bare `typescript` import is only a version
-  string: package code uses `typescript/*`; `scripts/` and `trails-tsc` use the
-  `typescript-5` alias; a lint rule that reads the checker uses `typescript-6`.
+  string: package code uses `typescript/*`, and a tool that parses uses
+  `packages/parity/lib/parse-source.ts`. `trails-tsc` and the tools not yet ported
+  use the `typescript-5` alias; a lint rule that reads the checker uses
+  `typescript-6`.
 
 **Test**
 
@@ -436,6 +438,7 @@ file. Read the one a task or a citation names.
 - [importmap-rails and propshaft are out of scope; JavaScript is served by Vite (`vite_rails`)](docs/porting/out-of-scope.md#importmap-rails-and-propshaft-are-out-of-scope-javascript-is-served-by-vite-vite_rails)
 - [dalli's wire layer is memjs](docs/porting/out-of-scope.md#dallis-wire-layer-is-memjs)
 - [tzinfo's zoneinfo reader is not ported (`ZoneinfoDataSource`)](docs/porting/out-of-scope.md#tzinfos-zoneinfo-reader-is-not-ported-zoneinfodatasource)
+- [Trails installs published versions only (`--edge`, `--main`, `--master`)](docs/porting/out-of-scope.md#trails-installs-published-versions-only---edge---main---master)
 - [A boot-time file load is an awaited step (`nokogiri/extension`, mail's `unicode_tables`)](docs/porting/runtime-facts.md#a-boot-time-file-load-is-an-awaited-step-nokogiriextension-mails-unicode_tables)
 - [racc's grammar compiler is not ported (`bin/racc`, `Racc::Grammar`)](packages/ruby-compat/CLAUDE.md#raccs-grammar-compiler-is-not-ported-binracc-raccgrammar)
 - [A generated Ruby module is its directory (`wrap_in_modules`, `module_namespacing`)](packages/trailties/CLAUDE.md#a-generated-ruby-module-is-its-directory-wrap_in_modules-module_namespacing)

@@ -60,7 +60,7 @@ describe("PaperTrail::Trailtie", () => {
   });
 
   it("includes the model module in Base once", () => {
-    const included = rbModAncestors(Base).filter((mod) => mod === (PaperTrail.Model as never));
+    const included = rbModAncestors(Base).filter((mod) => mod === PaperTrail.Model);
     expect(included).toHaveLength(1);
   });
 

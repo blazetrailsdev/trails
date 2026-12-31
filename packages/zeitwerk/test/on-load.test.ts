@@ -24,7 +24,7 @@ describe("TestOnLoad", () => {
 
   it("on_load checks its argument type", () => {
     expect(() => loader.onLoad(1 as never, () => {})).toThrow(TypeError);
-    expect(() => loader.onLoad(Object as never, () => {})).toThrow(TypeError);
+    expect(() => loader.onLoad(Object, () => {})).toThrow(TypeError);
   });
 
   it("on_load is called in the expected order, no namespace", async () => {

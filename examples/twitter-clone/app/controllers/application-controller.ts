@@ -6,10 +6,6 @@ import type { User } from "../models/user.ts";
 export class NotYourAccount extends Error {}
 
 export class ApplicationController extends ActionController.Base {
-  declare authenticateUserBang: () => Promise<void>;
-  declare currentUser: () => Promise<User | null>;
-  declare isUserSignedIn: () => Promise<boolean>;
-
   static {
     this.beforeAction(":configurePermittedParameters", { if: ":isDeviseController" });
 

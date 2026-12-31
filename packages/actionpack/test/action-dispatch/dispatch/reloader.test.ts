@@ -157,7 +157,7 @@ describe("ReloaderTest", () => {
   }
 
   function middleware(innerApp: RackApp, r: typeof ActiveSupportReloader = reloader()): Lint {
-    return new Lint(new Reloader(new Lint(innerApp) as never, r) as never);
+    return new Lint(new Reloader(new Lint(innerApp), r));
   }
 
   let _reloader: typeof ActiveSupportReloader | undefined;

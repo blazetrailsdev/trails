@@ -12,11 +12,13 @@ import {
 } from "./walker.js";
 import { skipListFlags } from "./included-calls.js";
 import {
+  assignmentsTo,
   bindingOf,
   boundTo,
   importsOf,
   isImported,
   isLoaded,
+  isLoadedValue,
   namespaceOf,
   ownerOf,
   type Link,
@@ -117,6 +119,7 @@ function readModule(typescript: typeof ts, fileName: string, text: string): Modu
         ? statement.declarationList.declarations.map((declaration) => declaration.name)
         : [name];
       const isDefault = has(statement as ts.ClassDeclaration, typescript.SyntaxKind.DefaultKeyword);
+      if (isDefault && typescript.isClassDeclaration(statement)) exports.set("default", "default");
       for (const local of declared)
         if (local && typescript.isIdentifier(local))
           exports.set(isDefault ? "default" : local.text, local.text);
@@ -309,10 +312,21 @@ export function collectImportedBaseDescendants(
     const name = (taken ?? bound) as ast.Identifier | undefined;
     const linked = name && isImported(name) ? link(name) : undefined;
     if (linked) return names.get(`${linked.sourceFile.fileName}#${linked.name}`);
+    if (ast.isPropertyAccessExpression(receiver) && !ast.isIdentifier(receiver.expression)) {
+      const { text } = receiver.name;
+      return isLoadedValue(receiver.expression, text) ? names.get(`#${text}`) : undefined;
+    }
     const text = isThis ? staticClass(receiver)?.name?.text : receiver.getText();
     if (!text || !/^(?!super\b)[\w$]+(\.[\w$]+)?$/u.test(text)) return undefined;
     const source = bound && boundTo(bound);
     if (source && !seen.has(bound)) return modelKey(source, seen.add(bound));
+    if (bound && !source && !seen.has(bound)) {
+      for (const { taken, value } of assignmentsTo(bound)) {
+        const isKnown = taken !== undefined && isLoadedValue(value, taken);
+        const key = isKnown ? names.get(`#${taken}`) : modelKey(value, seen.add(bound));
+        if (key !== undefined) return key;
+      }
+    }
     const root = isThis ? undefined : nodesIn(receiver).find(ast.isIdentifier);
     const local = root && bindingOf(root);
     if (local && !/^(Class|Module)D/.test(ast.SyntaxKind[local.parent.kind])) {

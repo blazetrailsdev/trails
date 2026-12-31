@@ -11,9 +11,7 @@ export class UsersController extends ApplicationController {
 
   async index(): Promise<void> {
     this.setPageAndExtractPortionFrom(
-      ((await this.findAutocompletableUsers()) as { withAttachedAvatar(): UserRelation } & Scope)
-        .withAttachedAvatar()
-        .ordered(),
+      (await this.findAutocompletableUsers()).withAttachedAvatar().ordered(),
       { perPage: 20 },
     );
 

@@ -86,15 +86,16 @@ export class TestRequest extends ActionDispatchTestRequest {
   /** @internal */
   private _cookieJar: unknown;
 
-  override get session(): never {
-    return this._session as never;
+  override get session(): ActionDispatchTestRequest["session"] {
+    return this._session as ActionDispatchTestRequest["session"];
   }
 
   override set session(session: unknown) {
     this._session = session;
   }
 
-  override cookieJar = (): never => this._cookieJar as never;
+  override cookieJar = (): ReturnType<ActionDispatchTestRequest["cookieJar"]> =>
+    this._cookieJar as ReturnType<ActionDispatchTestRequest["cookieJar"]>;
 
   override setCookieJar = (cookieJar: unknown): void => {
     this._cookieJar = cookieJar;

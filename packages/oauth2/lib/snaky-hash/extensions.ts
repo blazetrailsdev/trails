@@ -1,6 +1,6 @@
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 
-type Block = (value: never) => unknown;
+type Block = { call(value: unknown): unknown }["call"];
 
 export class Extensions {
   /** @internal */
@@ -30,7 +30,7 @@ export class Extensions {
 
   run(value: unknown): unknown {
     for (const block of this._extensions.values()) {
-      value = block(value as never);
+      value = block(value);
     }
     return value;
   }

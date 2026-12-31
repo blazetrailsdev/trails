@@ -37,6 +37,9 @@
 <% if (!this.options.api) { -%>
 
 /public/assets
+<% if (this.usingViteAssets()) { -%>
+/public/vite*
+<% } -%>
 <% } -%>
 
 *.tsbuildinfo

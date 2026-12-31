@@ -233,7 +233,7 @@ export class RecurringTask extends Record {
       const activeJob = new jobClass(...(await this.argumentsWithKwargs())).set(
         this.enqueueOptions(),
       );
-      await activeJob.runCallbacks("enqueue", () => Job.enqueue(activeJob as never));
+      await activeJob.runCallbacks("enqueue", () => Job.enqueue(activeJob));
       return activeJob;
     });
   }

@@ -184,10 +184,10 @@ describe("a Symbol in a tag attribute", () => {
 
   it("is part of a field name and id by its name", () => {
     const [post, title, sub] = [Symbol.for("post"), Symbol.for("title"), Symbol.for("sub")];
-    expect(fieldName.call(view as never, post, title, sub)).toBe("post[title][sub]");
-    expect(fieldName.call(view as never, post, title, { index: sub })).toBe("post[sub][title]");
-    expect(fieldName.call(view as never, null, title)).toBe("title");
-    expect(fieldId.call(view as never, post, title, sub, { index: 1 })).toBe("post_1_title_sub");
+    expect(fieldName.call(view, post, title, sub)).toBe("post[title][sub]");
+    expect(fieldName.call(view, post, title, { index: sub })).toBe("post[sub][title]");
+    expect(fieldName.call(view, null, title)).toBe("title");
+    expect(fieldId.call(view, post, title, sub, { index: 1 })).toBe("post_1_title_sub");
     expect(selectTag.call(view as never, post as never, null, { multiple: true }).toString()).toBe(
       '<select name="post[]" id="post" multiple="multiple"></select>',
     );

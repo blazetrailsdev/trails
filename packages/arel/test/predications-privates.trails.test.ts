@@ -50,10 +50,10 @@ describe("Predications.isInfinity / isUnboundable / isOpenEnded", () => {
     quotedNode: (v: unknown): Nodes.Node => v as Nodes.Node,
     quotedArray: (vs: unknown[]): Nodes.Node[] => vs as Nodes.Node[],
     isInfinity(this: unknown, v: unknown): 1 | -1 | null | false {
-      return Predications.isInfinity.call(this as never, v);
+      return Predications.isInfinity.call(this, v);
     },
     isUnboundable(this: unknown, v: unknown): 1 | -1 | false {
-      return Predications.isUnboundable.call(this as never, v);
+      return Predications.isUnboundable.call(this, v);
     },
   };
   const isInfinity = (v: unknown) => Predications.isInfinity.call(host, v);

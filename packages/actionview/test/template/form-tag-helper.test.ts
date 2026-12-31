@@ -147,7 +147,7 @@ describe("FormTagHelperTest", () => {
       if (options !== null && typeof options === "object") {
         return "http://www.example.com";
       } else {
-        return urlFor.call(this, options as never);
+        return urlFor.call(this, options);
       }
     } as typeof view.urlFor;
   }

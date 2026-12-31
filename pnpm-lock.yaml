@@ -2602,6 +2602,12 @@ importers:
       '@blazetrails/rack-protection':
         specifier: workspace:*
         version: link:../rack-protection
+      '@blazetrails/rack-test':
+        specifier: workspace:*
+        version: link:../rack-test
+      '@blazetrails/rackup':
+        specifier: workspace:*
+        version: link:../rackup
       '@blazetrails/redis':
         specifier: workspace:*
         version: link:../redis

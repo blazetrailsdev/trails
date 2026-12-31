@@ -1692,10 +1692,10 @@ describe("Module#const_set", () => {
     class Topic {}
     const mod = {};
     expect(rbModName(mod)).toBeNull();
-    expect(rbModToS(mod as never)).toMatch(/^#<Module:0x/);
+    expect(rbModToS(mod)).toMatch(/^#<Module:0x/);
     constSet(Topic, "Generated", mod);
     expect(rbModName(mod)).toBe("Topic::Generated");
-    expect(rbModToS(mod as never)).toBe("Topic::Generated");
+    expect(rbModToS(mod)).toBe("Topic::Generated");
     expect(rbInspect(mod)).toBe("Topic::Generated");
   });
 

@@ -8,8 +8,8 @@ import { rbObjRespondTo, rbProcCall, rtest } from "@blazetrails/ruby-compat/obje
 import { strNew } from "@blazetrails/ruby-compat/string/bytes";
 import { StringKeyed } from "./snaky-hash/string-keyed.js";
 
-type Parser = (body: never, response: never) => unknown;
-type HashKlass = { get(hash: never): unknown } | (new () => Hash<string, unknown>);
+type Parser = { call(body: string, response: HttpResponse): unknown }["call"];
+type HashKlass = { get(hash: unknown): unknown } | (new () => Hash<string, unknown>);
 
 /** @noRailsEquivalent PERMANENT */
 export interface ResponseOptions {
@@ -109,9 +109,7 @@ export class Response {
     if (rtest(this.options.snaky) && rbObjIsKindOf(this._parsed, Hash)) {
       const hashKlass = this.options.snakyHashKlass ?? Response.DEFAULT_OPTIONS.snakyHashKlass;
       this._parsed =
-        "get" in hashKlass
-          ? hashKlass.get(this._parsed as never)
-          : new hashKlass().update(this._parsed);
+        "get" in hashKlass ? hashKlass.get(this._parsed) : new hashKlass().update(this._parsed);
     }
 
     return this._parsed;

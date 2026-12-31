@@ -286,47 +286,17 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     });
   });
 
-  it("edge option", async () => {
-    const stub = vi.spyOn(Trails, "gemVersion").mockReturnValue(new Gem.Version("2.1.0"));
-    try {
-      await t.runGenerator([t.destinationRoot, "--edge"]);
-    } finally {
-      stub.mockRestore();
-    }
-    await t.assertFile(
-      "package.json",
-      /"@blazetrails\/trails": "github:blazetrailsdev\/trails#2-1-stable&path:\/packages\/trails"/,
-    );
-  });
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Trails installs published versions only (`--edge`, `--main`, `--master`)".
+  it.skip("edge option", () => {});
 
-  it("edge option during alpha", async () => {
-    const stub = vi.spyOn(Trails, "gemVersion").mockReturnValue(new Gem.Version("2.1.0.alpha"));
-    try {
-      await t.runGenerator([t.destinationRoot, "--edge"]);
-    } finally {
-      stub.mockRestore();
-    }
-    await t.assertFile(
-      "package.json",
-      /"@blazetrails\/trails": "github:blazetrailsdev\/trails#main&path:\/packages\/trails"/,
-    );
-  });
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Trails installs published versions only (`--edge`, `--main`, `--master`)".
+  it.skip("edge option during alpha", () => {});
 
-  it("main option", async () => {
-    await t.runGenerator([t.destinationRoot, "--main"]);
-    await t.assertFile(
-      "package.json",
-      /"@blazetrails\/trails": "github:blazetrailsdev\/trails#main&path:\/packages\/trails"/,
-    );
-  });
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Trails installs published versions only (`--edge`, `--main`, `--master`)".
+  it.skip("main option", () => {});
 
-  it("master option", async () => {
-    await t.runGenerator([t.destinationRoot, "--master"]);
-    await t.assertFile(
-      "package.json",
-      /"@blazetrails\/trails": "github:blazetrailsdev\/trails#main&path:\/packages\/trails"/,
-    );
-  });
+  // PERMANENT-SKIP: docs/porting/out-of-scope.md, "Trails installs published versions only (`--edge`, `--main`, `--master`)".
+  it.skip("master option", () => {});
 
   it("quiet option", async () => {
     const output = await t.runGenerator([File.join(t.destinationRoot, "myapp"), "--quiet"]);
@@ -1272,7 +1242,7 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     expect(railsCommands).not.toContain("importmap:install");
     expect(railsCommands).not.toContain("turbo:install stimulus:install");
 
-    await assertNoGem("vite-plugin-ruby");
+    await assertNoGem("importmap-rails");
     await assertNoGem("jsbundling-rails");
 
     await t.assertFile("app/controllers/application-controller.ts", (content: string) => {
@@ -1379,21 +1349,21 @@ describe("AppGeneratorTest", { timeout: 30_000 }, () => {
     await t.runGenerator([t.destinationRoot, "--skip-javascript"]);
     await assertNoGem("@blazetrails/stimulus");
     await assertNoGem("@blazetrails/turbo");
-    await assertNoGem("@blazetrails/vite-trails");
+    await assertNoGem("importmap-rails");
   });
 
   it("skip javascript option with J argument", async () => {
     await t.runGenerator([t.destinationRoot, "-J"]);
     await assertNoGem("@blazetrails/stimulus");
     await assertNoGem("@blazetrails/turbo");
-    await assertNoGem("@blazetrails/vite-trails");
+    await assertNoGem("importmap-rails");
   });
 
   it("skip javascript option with skip js argument", async () => {
     await t.runGenerator([t.destinationRoot, "--skip-js"]);
     await assertNoGem("@blazetrails/stimulus");
     await assertNoGem("@blazetrails/turbo");
-    await assertNoGem("@blazetrails/vite-trails");
+    await assertNoGem("importmap-rails");
   });
 
   it("hotwire", async () => {

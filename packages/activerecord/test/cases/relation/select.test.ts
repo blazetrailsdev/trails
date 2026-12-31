@@ -49,7 +49,7 @@ describe("SelectTest", () => {
     const post = (await Post.select({
       "UPPER(title)": ":title",
       posts: { title: ":post_title" },
-    }).first()) as never as { title: string; readAttribute(n: string): unknown };
+    }).first()) as { title: string; readAttribute(n: string): unknown };
 
     expect(post.title).toBe("WELCOME TO THE WEBLOG");
     expect(post.readAttribute("post_title")).toBe("Welcome to the weblog");
@@ -59,7 +59,7 @@ describe("SelectTest", () => {
     const post = (await Post.select({
       "UPPER(title)": ":from",
       title: ":group",
-    }).first()) as never as { readAttribute(n: string): unknown };
+    }).first()) as { readAttribute(n: string): unknown };
 
     expect(post.readAttribute("from")).toBe("WELCOME TO THE WEBLOG");
     expect(post.readAttribute("group")).toBe("Welcome to the weblog");
@@ -69,7 +69,7 @@ describe("SelectTest", () => {
     const post = (await Post.select({
       "UPPER(title)": ":title",
       title: ":post_title",
-    }).first()) as never as { title: string; readAttribute(n: string): unknown };
+    }).first()) as { title: string; readAttribute(n: string): unknown };
 
     expect(post.title).toBe("WELCOME TO THE WEBLOG");
     expect(post.readAttribute("post_title")).toBe("Welcome to the weblog");
@@ -105,8 +105,8 @@ describe("SelectTest", () => {
         posts: { title: ":post_title" },
         comments: { body: ":comment_body" },
         commentsWithExtend: { body: ":comment_body_2" },
-      } as never)
-      .take()) as never as { title: string; readAttribute(n: string): unknown };
+      })
+      .take()) as { title: string; readAttribute(n: string): unknown };
 
     expect(post.readAttribute("post_title")).toBe(post.title);
     expect(post.readAttribute("comment_body")).not.toBeNull();
@@ -123,7 +123,7 @@ describe("SelectTest", () => {
   it("select with hash argument without aliases", async () => {
     const post = (await Post.select({
       posts: [":title", "title as post_title"],
-    }).first()) as never as { title: string; readAttribute(n: string): unknown };
+    }).first()) as { title: string; readAttribute(n: string): unknown };
 
     expect(post.title).toBe("Welcome to the weblog");
     expect(post.readAttribute("post_title")).toBe("Welcome to the weblog");
@@ -134,8 +134,8 @@ describe("SelectTest", () => {
       .select("title", {
         posts: { title: ":post_title" },
         comments: { body: ":comment_body" },
-      } as never)
-      .take()) as never as { title: string; readAttribute(n: string): unknown };
+      })
+      .take()) as { title: string; readAttribute(n: string): unknown };
 
     expect(post.readAttribute("post_title")).toBe(post.title);
     expect(post.readAttribute("comment_body")).not.toBeNull();
@@ -196,26 +196,26 @@ describe("SelectTest", () => {
 
   it("type casted extra select with eager loading", async () => {
     const posts = Post.select("posts.id * 1.1 AS foo").eagerLoad(":comments");
-    const post = (await posts.first()) as never as { readAttribute(n: string): unknown };
+    const post = (await posts.first()) as { readAttribute(n: string): unknown };
     const foo = post.readAttribute("foo");
     expect(Number(foo)).toBe(1.1);
   });
 
   it("aliased select using as with joins and includes", async () => {
     const posts = Post.select("posts.id AS field_alias").joins(":comments").includes(":comments");
-    const post = (await posts.first()) as never as { attributes: Record<string, unknown> };
+    const post = (await posts.first()) as { attributes: Record<string, unknown> };
     expect(Object.keys(post.attributes)).toEqual(["id", "field_alias"]);
   });
 
   it("aliased select not using as with joins and includes", async () => {
     const posts = Post.select("posts.id field_alias").joins(":comments").includes(":comments");
-    const post = (await posts.first()) as never as { attributes: Record<string, unknown> };
+    const post = (await posts.first()) as { attributes: Record<string, unknown> };
     expect(Object.keys(post.attributes)).toEqual(["id", "field_alias"]);
   });
 
   it("star select with joins and includes", async () => {
     const posts = Post.select("posts.*").joins(":comments").includes(":comments");
-    const post = (await posts.first()) as never as { attributes: Record<string, unknown> };
+    const post = (await posts.first()) as { attributes: Record<string, unknown> };
     expect(Object.keys(post.attributes)).toEqual([
       "id",
       "author_id",
@@ -234,20 +234,18 @@ describe("SelectTest", () => {
   });
 
   it("enumerate columns in select statements", () => {
-    const original = (Post as never as { enumerateColumnsInSelectStatements: boolean })
+    const original = (Post as { enumerateColumnsInSelectStatements: boolean })
       .enumerateColumnsInSelectStatements;
     try {
-      (
-        Post as never as { enumerateColumnsInSelectStatements: boolean }
-      ).enumerateColumnsInSelectStatements = true;
+      (Post as { enumerateColumnsInSelectStatements: boolean }).enumerateColumnsInSelectStatements =
+        true;
       const sql = Post.all().toSql();
       for (const columnName of Post.columnNames()) {
         expect(sql).toContain(columnName);
       }
     } finally {
-      (
-        Post as never as { enumerateColumnsInSelectStatements: boolean }
-      ).enumerateColumnsInSelectStatements = original;
+      (Post as { enumerateColumnsInSelectStatements: boolean }).enumerateColumnsInSelectStatements =
+        original;
     }
   });
 
@@ -258,7 +256,7 @@ describe("SelectTest", () => {
 
   it("select with block without any arguments", async () => {
     const error = await assertRaises([ArgumentError], {}, () =>
-      (Post.all().select as never as (...a: unknown[]) => unknown)("invalid_argument", () => {}),
+      (Post.all().select as (...a: unknown[]) => unknown)("invalid_argument", () => {}),
     );
 
     expect(error.message).toBe("`select' with block doesn't take arguments.");

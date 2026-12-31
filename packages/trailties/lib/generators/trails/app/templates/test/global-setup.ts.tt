@@ -1,6 +1,6 @@
 import { Base } from "@blazetrails/activerecord";
 import { buildViews } from "@blazetrails/trails-tsc";
-<% if (this.javascriptPackageEntry()) { -%>
+<% if (this.javascriptPackageEntry() || this.usingViteAssets()) { -%>
 import { TopLevel } from "@blazetrails/ruby-compat/object";
 import type {} from "@blazetrails/vite-trails";
 <% } -%>
@@ -10,7 +10,7 @@ export async function setup(): Promise<void> {
   if (env.TRAILS_ENV == null) setEnv("TRAILS_ENV", "test");
   await import("../config/environment.ts");
   await buildViews();
-<% if (this.javascriptPackageEntry()) { -%>
+<% if (this.javascriptPackageEntry() || this.usingViteAssets()) { -%>
   const vite = TopLevel.ViteAssets?.instance();
   if (vite?.config().autoBuild && !(await vite.isDevServerRunning())) {
     const built = await vite.builder().build();

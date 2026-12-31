@@ -5,7 +5,7 @@ import { TimezoneDefiner } from "../../lib/format1/timezone-definer.js";
 
 describe("Format1::TimezoneDefiner (trails)", () => {
   it("undefines subsequent_rules, which Format2 defines", () => {
-    const definer = new TimezoneDefiner({ dedupe: (string: string) => string } as never);
+    const definer = new TimezoneDefiner({ dedupe: (string: string) => string });
     expect(rbObjRespondTo(definer, "subsequentRules")).toBe(false);
     expect(() => rbFSend(definer, "subsequentRules")).toThrow(NoMethodError);
     expect(rbObjRespondTo(definer, "transition")).toBe(true);

@@ -103,7 +103,7 @@ describe("MySQL::SchemaStatements", () => {
 
   it("createTableDefinition returns MySQL TableDefinition", async () => {
     const conn = await Base.leaseConnection();
-    const td = SchemaStatements.prototype.createTableDefinition.call(conn as never, "users");
+    const td = SchemaStatements.prototype.createTableDefinition.call(conn, "users");
     expect(td.name).toBe("users");
     expect(td).toBeInstanceOf(MysqlTableDefinition);
   });

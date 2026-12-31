@@ -15,8 +15,8 @@
   },
   "activemodel": {
     "tarball": {
-      "value": 118610,
-      "reason": "ActiveModel::Error writes its Symbols as data in YAML and Marshal, and reads older payloads (RFC 0466)"
+      "value": 119910,
+      "reason": "1,154 of growth was on main already, inside the tolerance (119764 at d8e7d7c43e); the normalizes callback types add 146 (trails#12084)"
     },
     "unpacked": {
       "value": 606122,

@@ -1,4 +1,5 @@
 import { Hash } from "@blazetrails/ruby-compat/hash";
+import { Set } from "@blazetrails/ruby-compat/set";
 import { HashWithIndifferentAccess } from "../hash-with-indifferent-access.js";
 
 const PREFIX = "~#";
@@ -12,6 +13,7 @@ const BYTES = "~#B";
 const SYMBOL = "~#s";
 const HASH = "~#h";
 const INDIFFERENT_HASH = "~#w";
+const SET = "~#S";
 
 function looksTagged(head: unknown): head is string {
   return typeof head === "string" && head.startsWith(PREFIX);
@@ -45,6 +47,8 @@ function encode(value: unknown): unknown {
     const encoded = value.map(encode);
     return looksTagged(encoded[0]) ? [ARRAY_ESCAPE, ...encoded] : encoded;
   }
+
+  if (value instanceof globalThis.Set) return [SET, Array.from(value, encode)];
 
   if (value instanceof Hash) {
     const pairs = Array.from(value, ([k, v]) => [encode(k), encode(v)]);
@@ -85,6 +89,8 @@ function decode(node: unknown): unknown {
           return Uint8Array.from(node[1] as number[]);
         case SYMBOL:
           return Symbol.for(node[1] as string);
+        case SET:
+          return new Set((node[1] as unknown[]).map(decode));
         case HASH:
         case INDIFFERENT_HASH: {
           const hash = head === HASH ? new Hash() : new HashWithIndifferentAccess();

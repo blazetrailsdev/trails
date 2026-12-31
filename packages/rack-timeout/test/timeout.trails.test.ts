@@ -27,7 +27,7 @@ describe("Rack::Timeout (trails)", () => {
 
   it("raises RequestTimeoutError with the message and env of the exception it rescued", async () => {
     const env: RackEnv = { HTTP_X_REQUEST_ID: "abc" };
-    const app = new Timeout(() => rbFSleep() as never, { serviceTimeout: 0.05 });
+    const app = new Timeout(() => rbFSleep(), { serviceTimeout: 0.05 });
     const error = (await app.call(env).catch((e: unknown) => e)) as InstanceType<
       typeof Timeout.RequestTimeoutError
     >;
@@ -40,7 +40,7 @@ describe("Rack::Timeout (trails)", () => {
 
   it("names the wait in the message and spends it from the service timeout", async () => {
     const env: RackEnv = { HTTP_X_REQUEST_START: xRequestStart(9.5) };
-    const app = new Timeout(() => rbFSleep() as never, { serviceTimeout: 5, waitTimeout: 10 });
+    const app = new Timeout(() => rbFSleep(), { serviceTimeout: 5, waitTimeout: 10 });
     await expect(app.call(env)).rejects.toThrow(
       /^Request waited 9[5-9]\d\dms, then ran for longer than \d+ms $/,
     );
@@ -65,7 +65,7 @@ describe("Rack::Timeout (trails)", () => {
   });
 
   it("logs each state change", async () => {
-    const app = new Timeout(() => rbFSleep() as never, { serviceTimeout: 0.05 });
+    const app = new Timeout(() => rbFSleep(), { serviceTimeout: 0.05 });
     await expect(app.call({ HTTP_X_REQUEST_ID: "abc" })).rejects.toThrow();
     const lines = log.string().trimEnd().split("\n");
     expect(lines[0]).toBe("source=rack-timeout id=abc timeout=50ms state=ready at=info");
@@ -87,7 +87,7 @@ describe("Rack::Timeout (trails)", () => {
   });
 
   it("times out only the request that ran over", async () => {
-    const slow = new Timeout(() => rbFSleep() as never, { serviceTimeout: 0.03 });
+    const slow = new Timeout(() => rbFSleep(), { serviceTimeout: 0.03 });
     const other = new Timeout(() => rbFSleep(0.1).then(ok), { serviceTimeout: 5 });
     const [a, b] = await Promise.allSettled([
       new Thread(() => slow.call({})).value(),
@@ -98,7 +98,7 @@ describe("Rack::Timeout (trails)", () => {
 
   it("termOnTimeout counts timeouts and then sends SIGTERM", async () => {
     const kill = vi.spyOn(Process, "kill").mockReturnValue(1);
-    const app = new Timeout(() => rbFSleep() as never, {
+    const app = new Timeout(() => rbFSleep(), {
       serviceTimeout: 0.02,
       termOnTimeout: 2,
     });

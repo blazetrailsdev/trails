@@ -314,6 +314,8 @@ a genuine gap:
   - `validate_eval_string` (only in: `eval_helpers.rb`)
 - PERMANENT: trailties CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)": `github` writes a Gemfile `github` source block, and `append_file_with_newline` appends a Gemfile line for `gem` / `gem_group` / `github` (generators/actions.rb:125-140, :511-515); `gem` writes the `package.json` entry instead, so neither has a mapped artifact.
   - `github`, `append_file_with_newline` (only in: `generators/actions.rb`, `generators/base.rb`)
+- PERMANENT: docs/porting/out-of-scope.md, "Trails installs published versions only (`--edge`, `--main`, `--master`)": no generated app points at a branch of the repository.
+  - `edge_branch`, `github` (only in: `generators/app_base.rb`)
 - PERMANENT: Ruby-engine facts with no Node analogue. `jruby?` (generators/app_base.rb:747-749) is `defined?(JRUBY_VERSION)`, and `version_manager_ruby_version` (:751-761) fills only `ruby-version.tt` from rbenv, rvm and `RUBY_ENGINE`; a trails app runs on Node and writes no `.ruby-version`.
   - `jruby?`, `version_manager_ruby_version` (only in: `generators/app_base.rb`)
 - PERMANENT: trailties CLAUDE.md, "A Gemfile is a package.json (`GemfileEntry`, `bundle install`, gemspec)": Puma (`web_server_gemfile_entry`), propshaft (`asset_pipeline_gemfile_entry`), jbuilder (`jbuilder_gemfile_entry`) and `bundle lock --add-platform` (`add_bundler_platforms`) are rows that section marks not ported.

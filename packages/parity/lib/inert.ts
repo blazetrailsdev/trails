@@ -2,7 +2,9 @@ import { execFileSync } from "child_process";
 import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import * as path from "path";
-import * as ts from "typescript-5";
+import * as ts from "typescript/ast";
+import { createFileSystemLayer } from "typescript/fs";
+import { tsApi } from "./parse-source.js";
 import { lineLeadingTag } from "../eslint/jsdoc-tag-line.mjs";
 import { DIRECTIVE_RE, KEPT_TAG_NAMES } from "../eslint/no-freeform-comments.mjs";
 import { isReleaseVersion } from "./release-version.js";
@@ -76,15 +78,30 @@ function listPositions(node: ts.Node, out: Set<number>): Set<number> {
     ts.isModuleBlock(node) ||
     ts.isCaseOrDefaultClause(node)
       ? node.statements
-      : ts.isClassLike(node)
+      : ts.isClassLikeDeclaration(node)
         ? node.members
         : undefined;
   if (list !== undefined) {
     for (const item of list) out.add(item.pos);
     out.add(list.end);
   }
-  ts.forEachChild(node, (child) => void listPositions(child, out));
+  node.forEachChild((child) => void listPositions(child, out));
   return out;
+}
+
+function parsedSource(file: string, text: string): ts.SourceFile | null {
+  const snapshot = tsApi().createSnapshot({
+    fileSystem: createFileSystemLayer([[file, text]]),
+    createPrograms: [
+      { rootFiles: [file], compilerOptions: { noLib: true, noResolve: true, types: [] } },
+    ],
+  });
+  try {
+    const [program] = snapshot.operation.createdPrograms;
+    return program.getSyntacticDiagnostics(file).length > 0 ? null : program.getSourceFile(file)!;
+  } finally {
+    snapshot.dispose();
+  }
 }
 
 /**
@@ -101,9 +118,8 @@ function listPositions(node: ts.Node, out: Set<number>): Set<number> {
  * the physical lines above a test.
  */
 export function fingerprint(file: string, text: string): string | null {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const { parseDiagnostics } = source as unknown as { parseDiagnostics: readonly unknown[] };
-  if (parseDiagnostics.length > 0) return null;
+  const source = parsedSource(path.resolve(file), text);
+  if (source === null) return null;
   const rewritten = REWRITTEN_NAME_RE.test(file) || text.includes(REWRITTEN_TEXT);
   const free = rewritten ? new Set<number>() : listPositions(source, new Set());
   const out: string[] = [];

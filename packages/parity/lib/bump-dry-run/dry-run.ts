@@ -115,8 +115,14 @@ async function missingOf(rel: string): Promise<Map<string, Set<string>>> {
 }
 
 const { fetchCandidate } = await import("../vendor-fetch.js");
-const { SOURCES, targetLibPaths, testPathsManifest, VENDOR_DIR, vendoredRoot } =
-  await import("../vendored.js");
+const {
+  SOURCES,
+  targetLibPaths,
+  testExtraPathsManifest,
+  testPathsManifest,
+  VENDOR_DIR,
+  vendoredRoot,
+} = await import("../vendored.js");
 const { extractTargetApi } = await import("../api-compare/drift.js");
 const { compareArms } = await import("../api-compare/report-arms.js");
 const { buildReport, loadConcernHooks } = await import("../api-compare/extra-surface.js");
@@ -360,7 +366,11 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
   await must(
     "ruby",
     ["extract-ruby-tests.rb"],
-    { ...env, TEST_PATHS_JSON: JSON.stringify(testPaths) },
+    {
+      ...env,
+      TEST_PATHS_JSON: JSON.stringify(testPaths),
+      TEST_EXTRA_PATHS_JSON: JSON.stringify(testExtraPathsManifest()),
+    },
     path.join(ROOT, "packages/parity/lib/test-compare"),
   );
   const activeSteps = await runSteps(childEnv, "active", outDir);
@@ -396,15 +406,23 @@ export async function main(argv: string[], env: Env = process.env): Promise<numb
       JSON.stringify(mergeManifest(activeApi, candidateApi, packages)),
     );
     const candidateTestPaths: Record<string, string> = {};
+    const candidateTestExtraPaths: Record<string, string[]> = {};
     for (const pkg of source.packages) {
-      if (pkg.testPath && pkg.compareTests !== false)
-        candidateTestPaths[pkg.name] = path.join(candidateRoot, pkg.testPath);
+      if (!pkg.testPath || pkg.compareTests === false) continue;
+      candidateTestPaths[pkg.name] = path.join(candidateRoot, pkg.testPath);
+      candidateTestExtraPaths[pkg.name] = (pkg.extraTestPaths ?? []).map((extra) =>
+        path.join(candidateRoot, extra),
+      );
     }
     await fs.rm(path.join(TEST_OUT, "rails-tests.json"));
     await must(
       "ruby",
       ["extract-ruby-tests.rb"],
-      { ...env, TEST_PATHS_JSON: JSON.stringify(candidateTestPaths) },
+      {
+        ...env,
+        TEST_PATHS_JSON: JSON.stringify(candidateTestPaths),
+        TEST_EXTRA_PATHS_JSON: JSON.stringify(candidateTestExtraPaths),
+      },
       path.join(ROOT, "packages/parity/lib/test-compare"),
     );
     const candidateTests = await readJson<RubyTestManifest>(

@@ -2360,7 +2360,7 @@ describe("RailtiesTest::EngineTest", () => {
 
     class StackEngine extends Engine {}
     Engine.register(StackEngine, fixtureRoot);
-    StackEngine.endpoint((async () => [200, {}, ["Hello World"]]) as never);
+    StackEngine.endpoint(async () => [200, {}, ["Hello World"]]);
     (StackEngine.config.middleware as MiddlewareStackProxy).use(Upcaser);
 
     const response = await StackEngine.instance().call(MockRequest.envFor("/bukkits"));

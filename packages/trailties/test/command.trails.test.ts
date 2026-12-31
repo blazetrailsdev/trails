@@ -55,7 +55,7 @@ describe("Trails::Command.find_by_namespace", () => {
   it("hands an unknown name to the rake command, with --describe for help", async () => {
     const { RakeCommand } = await import("../lib/commands/rake.js");
     const location = vi.spyOn(Rake.application!, "findRakefileLocation");
-    location.mockResolvedValue(["Rakefile.ts", "/app"] as never);
+    location.mockResolvedValue(["Rakefile.ts", "/app"]);
     const perform = vi.spyOn(RakeCommand, "perform").mockResolvedValue();
     onTestFinished(() => (location.mockRestore(), perform.mockRestore()));
 
@@ -73,7 +73,7 @@ describe("Trails::Command.find_by_namespace", () => {
   it("prints rake tasks with a comment defined outside the application", async () => {
     const { RakeCommand } = await import("../lib/commands/rake.js");
     const location = vi.spyOn(Rake.application!, "findRakefileLocation");
-    location.mockResolvedValue(["Rakefile.ts", "/app"] as never);
+    location.mockResolvedValue(["Rakefile.ts", "/app"]);
     onTestFinished(() => location.mockRestore());
     setAppPath("/app/config/application.ts");
     const host = RakeCommand as unknown as { _rakeTasks: unknown };

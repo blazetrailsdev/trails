@@ -76,7 +76,7 @@ describe("Mysql2Adapter base _rawConnection field", () => {
     let resolve!: (conn: never) => void;
     const spy = vi
       .spyOn(Mysql2Adapter, "newClient")
-      .mockReturnValue(new Promise((r) => (resolve = r)) as never);
+      .mockReturnValue(new Promise((r) => (resolve = r)));
     const adapter = new Mysql2Adapter({ host: "localhost" });
 
     const reconnect = adapter.reconnect();

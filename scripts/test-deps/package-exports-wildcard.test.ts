@@ -7,8 +7,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript-5";
+import { ModuleKind, ModuleResolutionKind } from "typescript/sync";
 import { describe, expect, it } from "vitest";
+import { tsApi } from "../../packages/parity/lib/parse-source.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PACKAGES = path.join(ROOT, "packages");
@@ -36,16 +37,14 @@ function firstModule(dist: string, dir = ""): string | undefined {
   return undefined;
 }
 
+const resolver = tsApi().createModuleResolver({
+  module: ModuleKind.NodeNext,
+  moduleResolution: ModuleResolutionKind.NodeNext,
+});
+
 function resolveTypes(specifier: string): string | undefined {
-  return ts.resolveModuleName(
-    specifier,
-    path.join(ROOT, "index.mts"),
-    {
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    },
-    ts.sys,
-  ).resolvedModule?.resolvedFileName;
+  return resolver.resolveModuleName(specifier, ROOT, ModuleKind.ESNext).resolvedModule
+    ?.resolvedFileName;
 }
 
 describe("package exports `./*` wildcard", () => {

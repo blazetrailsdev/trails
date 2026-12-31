@@ -108,12 +108,12 @@ export class Headers extends Hash<string, string> {
   }
 
   /** @noRailsEquivalent PERMANENT */
-  override delete(key: string): never {
+  override delete(key: string): string | null {
     const lower = key.toLowerCase();
     const name = this._names.get(lower);
-    if (name === undefined) return null as never;
+    if (name === undefined) return null;
     this._names.delete(lower);
-    return super.delete(name) as never;
+    return super.delete(name);
   }
 
   /** @noRailsEquivalent PERMANENT */

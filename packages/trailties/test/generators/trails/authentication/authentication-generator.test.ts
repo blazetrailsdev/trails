@@ -209,9 +209,9 @@ describe("AuthenticationGenerator", () => {
     const ac = read(APP_CTRL_PATH);
     expect(ac).toContain('import { include, type Extended } from "@blazetrails/activesupport";');
     expect(ac).toContain(
-      'import { Authentication, type ClassMethods as AuthenticationMethods } from "./concerns/authentication.ts";',
+      'import {\n  Authentication,\n  type ClassMethods as AuthenticationMethods,\n} from "./concerns/authentication.ts";',
     );
-    expect(ac).toContain("Extended<typeof AuthenticationMethods>");
+    expect(ac).toMatch(/Extended<\s*typeof AuthenticationMethods\s*>/);
     expect(parseTs(ac).diagnostics).toEqual([]);
   });
 
@@ -234,7 +234,7 @@ describe("AuthenticationGenerator", () => {
     await makeGen().run();
     const ac = read(APP_CTRL_PATH);
     expect(ac).toContain(
-      'import { Authentication, type ClassMethods as AuthenticationMethods } from "./concerns/authentication.ts";',
+      'import {\n  Authentication,\n  type ClassMethods as AuthenticationMethods,\n} from "./concerns/authentication.ts";',
     );
     expect(ac.match(/include\(this, Authentication\)/g)).toHaveLength(1);
     expect(parseTs(ac).diagnostics).toEqual([]);

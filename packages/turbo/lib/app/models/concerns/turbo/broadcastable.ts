@@ -469,7 +469,7 @@ extend(Broadcastable, Concern);
     included(base: null, block: (this: { prototype: object }) => void): void;
   }
 ).included(null, function (this: { prototype: object }) {
-  threadMattrAccessor.call(this as never, "suppressedTurboBroadcasts", { instanceAccessor: false });
+  threadMattrAccessor.call(this, "suppressedTurboBroadcasts", { instanceAccessor: false });
   delegate.call(this.prototype, "isSuppressedTurboBroadcasts", { to: "self.class" });
 });
 Turbo.Broadcastable = Broadcastable;

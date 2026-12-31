@@ -51,4 +51,36 @@ describe("Inertia::Generators::InstallGenerator", () => {
       /prewarmConfig\(\);\nconst digest = await ViteAssets\.digest\(\);/,
     );
   });
+
+  it("keeps the pages out of the server's type-aware ESLint rules under --typescript", async () => {
+    FileUtils.cpR(Dir.glob(`${FIXTURES}/dummy/*`), destinationRoot);
+    FileUtils.cpR(Dir.glob(`${FIXTURES}/with-vite/*`), destinationRoot);
+    const config = File.join(destinationRoot, "eslint.config.mjs");
+    FileUtils.cp(
+      File.expandPath(
+        "../../../trailties/lib/generators/trails/app/templates/eslint.config.mjs.tt",
+        import.meta.dirname,
+      ),
+      config,
+    );
+    File.write(File.join(destinationRoot, "tsconfig.json"), '{\n  "include": ["app"]\n}\n');
+    const install = () =>
+      capture("stdout", () =>
+        InstallGenerator.start(["--framework=vue", "--typescript", "--no-interactive", "--force"], {
+          destinationRoot,
+        }),
+      );
+    expect(File.read(config)).not.toContain('ignores: ["app/');
+    await install();
+    await install();
+    expect(File.read(config).match(/ignores: \["app.*/g)).toEqual([
+      'ignores: ["app/frontend/**"],',
+    ]);
+    expect(File.read(config)).toContain(
+      '    files: ["**/*.ts"],\n    ignores: ["app/frontend/**"],\n    plugins',
+    );
+    expect(File.read(File.join(destinationRoot, "tsconfig.json"))).toContain(
+      '"exclude": ["app/frontend"]',
+    );
+  });
 });

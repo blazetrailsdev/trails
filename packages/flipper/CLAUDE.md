@@ -11,7 +11,14 @@ the client libraries it needs. Here they are one package: it requires
 `ruby-compat`, `date` and `rack`, and every other `@blazetrails` package is an
 optional peer. A file that imports an optional peer is reached by its own
 subpath (`@blazetrails/flipper/adapters/active-record`), never from
-`lib/flipper.ts`. `test/optional-peers.trails.test.ts` checks this.
+`lib/flipper.ts`. `test/optional-peers.trails.test.ts` checks this. The one exception is
+`registerRailtie(() => import("./engine.js"))`, Ruby's `require "flipper/engine" if
+defined?(Rails)`: only a booting trails app runs it.
+
+`Configuration#statsd=` requires the subscriber file, which needs activesupport. So it is
+`await config.setStatsd(client)`, and it requires the file by its path in this package,
+not through an `import()` a bundler would follow. In a bundle, import
+`@blazetrails/flipper/instrumentation/statsd` and set `StatsdSubscriber.client`.
 
 ## An expression needs the root entry (`TopLevel.Flipper`)
 
@@ -48,7 +55,19 @@ sets a copy of its caller's set there, the rule in
 [docs/porting/promises.md](../../docs/porting/promises.md#a-thread-local-block-stack-forks-per-async-block-isolatedexecutionstatefork).
 
 `Strict.adding` and `Strict.withSyncMode` do the same: a check in another chain
-stays strict while one feature is added.
+stays strict while one feature is added. `ActorLimit.withSyncMode` does it too.
+
+## `Sync` is built with an awaited `new`
+
+`Sync#initialize` syncs once before it returns. So it is `await Sync.new(local, remote)`,
+the rule in
+[docs/porting/promises.md](../../docs/porting/promises.md#every-promise-has-an-owner-async-initialize-is-an-awaited-static-new-rfc-0234).
+A `config.adapter` block is synchronous: build the adapter first and return it from
+the block.
+
+`IntervalSynchronizer` starts `@last_sync_at` at 0 in Ruby, where the monotonic clock
+counts from boot, so the first call always syncs. In JS it counts from the start of the
+process, so the port starts one interval before 0.
 
 ## A read in flight does not refill the memo (`Memoizable`)
 
@@ -75,6 +94,35 @@ reader (`Flipper::Actor`) or a method (`Identifier`); `Types::Actor` takes both.
 
 `Adapters::Memoizable` forwards every missed name to its adapter through
 `methodMissingPrototype`, which keeps `then` silent.
+
+`Flipper` itself answers the camelCase spelling of each configured name
+(`cross_app` is `Flipper.crossApp`), and the name keeps its Ruby spelling everywhere
+else: `Flipper.named("cross_app")`, `envKey`, the environment variables. A name whose
+camelCase spelling `Flipper` already answers is rejected, JS built-ins (`name`, `then`)
+included. An unconfigured name reads as `undefined`, where Ruby raises. If two names
+have one spelling (`app_2` and `app2`), `Flipper.app2` is the first one configured;
+`Flipper.named` tells them apart. `NamedProxy` forwards to the thread's DSL through
+`methodMissingPrototype`.
+
+A named instance configured with `cloud` raises `LoadError` when it is built, until
+`flipper/cloud` is ported.
+
+With `FLIPPER_CLOUD_TOKEN` set, the engine raises the same `LoadError` at boot. It
+raises where Ruby requires `flipper/cloud`, so an app never runs on its local adapter
+while it is meant to sync. The engine's `paths["config/routes.rb"]` mounts
+`flipper/cloud/routes`, so it comes with that file.
+
+## `TestHelp` has no RSpec branch
+
+trails has no RSpec. `test_help.rb`'s ActiveSupport branch is ported: it hooks
+`ActiveSupport::TestCase`.
+
+## The `flipper` command prints through thor's shell (`CLI#ui`)
+
+Upstream prints with Bundler's `UI::Shell`, a wrapper around thor's shell that trails
+does not have. `cli.ts` keeps the four calls it makes (`info`, `error`, `trace`,
+`addColor`) in a private `UI` class. `trace` prints only when `DEBUG` is set, as
+Bundler's does. The `cloud` command comes with `flipper-cloud-migrate`.
 
 ## The `value` column is read from an awaited schema cache (`value_not_text?`)
 

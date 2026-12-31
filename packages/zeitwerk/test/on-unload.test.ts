@@ -29,7 +29,7 @@ describe("TestOnUnload", () => {
 
   it("on_unload checks its argument type", () => {
     expect(() => loader.onUnload(1 as never, () => {})).toThrow(TypeError);
-    expect(() => loader.onUnload(Object as never, () => {})).toThrow(TypeError);
+    expect(() => loader.onUnload(Object, () => {})).toThrow(TypeError);
   });
 
   it("on_unload blocks for cpaths get the expected arguments passed", async () => {

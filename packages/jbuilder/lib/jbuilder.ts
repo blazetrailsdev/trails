@@ -18,7 +18,10 @@ import "./constants.generated.js";
 import "./constants.excluded.generated.js";
 
 type Attributes = Record<string, unknown> | unknown[] | Blank | null;
-type Block = (...args: never[]) => unknown;
+type Block = { call(value?: unknown): unknown }["call"];
+export type ElementBlock<C> = {
+  call(element: NonNullable<C> extends Iterable<infer E> ? E : unknown): unknown;
+}["call"];
 
 export interface JbuilderOptions {
   keyFormatter?: KeyFormatter | null;
@@ -82,6 +85,9 @@ export class Jbuilder {
     return (await this.new(...(args as []))).targetBang();
   }
 
+  setBang(key: unknown, block: (json: this) => unknown): Promise<unknown>;
+  setBang<C>(key: unknown, collection: C, block: ElementBlock<C>): Promise<unknown>;
+  setBang(key: unknown, ...args: unknown[]): Promise<unknown>;
   async setBang(key: unknown, ...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     const value = args.length > 0 ? args.shift() : BLANK;
@@ -119,6 +125,8 @@ export class Jbuilder {
     return attributes;
   }
 
+  arrayBang<C>(collection: C, block: ElementBlock<C>): Promise<unknown>;
+  arrayBang(...args: unknown[]): Promise<unknown>;
   async arrayBang(...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     const collection = args.length > 0 ? args.shift() : EMPTY_ARRAY;
@@ -129,6 +137,8 @@ export class Jbuilder {
     this._extract(object, attributes);
   }
 
+  call<C>(object: C, block: ElementBlock<C>): Promise<unknown>;
+  call(object: unknown, ...args: unknown[]): Promise<unknown>;
   async call(object: unknown, ...args: unknown[]): Promise<unknown> {
     const block = typeof args.at(-1) === "function" ? (args.pop() as Block) : undefined;
     if (block) {
@@ -247,7 +257,7 @@ export class Jbuilder {
         ? (this._attributes as Record<string, unknown>)[this._key(key)]
         : BLANK;
     if (currentValue == null) throw NullError.build(key);
-    const newValue = await this._scope(() => block(this as never));
+    const newValue = await this._scope(() => block(this));
     return this._mergeValues(currentValue, newValue);
   }
 
@@ -306,7 +316,7 @@ export class Jbuilder {
   /** @internal */
   protected async _mapCollection(collection: unknown, block: Block): Promise<unknown[]> {
     const scopes = (collection as { map(fn: (element: unknown) => unknown): unknown[] }).map(
-      (element: unknown) => () => this._scope(() => block(element as never)),
+      (element: unknown) => () => this._scope(() => block(element)),
     ) as (() => Promise<Attributes>)[];
     const results: unknown[] = [];
     for (const scope of scopes) results.push(await scope());

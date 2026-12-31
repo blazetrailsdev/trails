@@ -54,7 +54,7 @@ extend(Logging, Concern);
 
 Concern.included.call(Logging, null, function (this: LoggingClass) {
   cattrAccessor.call(this, "logger", {
-    default: TaggedLogging.new(new Logger(STDOUT as never)),
+    default: TaggedLogging.new(new Logger(STDOUT)),
   });
 
   classAttribute.call(this, "logArguments", { instanceAccessor: false, default: true });

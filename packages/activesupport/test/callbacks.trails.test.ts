@@ -290,7 +290,7 @@ describe("normalizeCallbackParams (trails)", () => {
     Target.setCallback("save", "before", () => log.push("ran"), {
       class: MyValidator,
       if: () => true,
-    } as never);
+    });
     target.runCallbacks("save");
 
     expect(log).toEqual(["ran"]);

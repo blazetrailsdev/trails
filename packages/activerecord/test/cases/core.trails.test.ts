@@ -562,7 +562,7 @@ describe("populate_with_current_scope_attributes (scoping.rb:44-52)", () => {
   const { authors } = fixtures(["authors", "posts"]);
 
   it("ActiveRecord::Scoping keeps its name as a Module", () => {
-    expect(rbModToS(ActiveRecord.Scoping as never)).toBe("ActiveRecord::Scoping");
+    expect(rbModToS(ActiveRecord.Scoping)).toBe("ActiveRecord::Scoping");
   });
 
   it("an association named by create_with is assigned to a new record", async () => {

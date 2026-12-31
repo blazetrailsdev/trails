@@ -31,7 +31,7 @@ describe("OmniAuth::Builder", () => {
   function withConfigReset(option: Hook | "beforeCallbackPhase", fn: () => void) {
     const oldConfig = OmniAuth.config()[option]();
     fn();
-    const writer = `set${option[0].toUpperCase()}${option.slice(1)}` as "setOnFailure";
+    const writer = `set${option[0].toUpperCase()}${option.slice(1)}` as "setBeforeRequestPhase";
     OmniAuth.config()[writer](oldConfig);
   }
 

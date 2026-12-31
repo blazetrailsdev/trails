@@ -24,7 +24,7 @@ export class Post extends ApplicationRecord {
     this.attribute("author", "string");
     this.attribute("like_count", "integer", { default: 0 });
 
-    this.normalizes("body", { with: (body: string) => body.trim() });
+    this.normalizes("body", { with: (body) => body.trim() });
 
     this.validates("body", {
       presence: { message: "body is required" },

@@ -565,7 +565,7 @@ export const ClassMethods = {
   /** @missingRailsCall table_exists? — PERMANENT */
   isAttributeMethod(this: { columnNames(): string[] } & object, attribute: string): boolean {
     return (
-      Model.isAttributeMethod.call(this as never, attribute) ||
+      Model.isAttributeMethod.call(this, attribute) ||
       (cachedTableExists.call(this as never) !== false &&
         this.columnNames().includes(String(attribute).replace(/=$/, "")))
     );

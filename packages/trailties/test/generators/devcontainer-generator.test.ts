@@ -364,11 +364,11 @@ describe("DevcontainerGeneratorTest", () => {
         /^ {6}this\.servedBy\(\{ host: "trails-app", port: process\.env\.CAPYBARA_SERVER_PORT \}\)/m,
       );
       expect(systemTestCase).toMatch(
-        /^ {6}this\.drivenBy\("selenium", \{ using: "headless_chrome", screenSize: \[1400, 1400\], options: \{$/m,
+        /^ {6}this\.drivenBy\("selenium", \{\n {8}using: "headless_chrome",\n {8}screenSize: \[1400, 1400\],\n {8}options: \{$/m,
       );
-      expect(systemTestCase).toMatch(/^ {8}browser: "remote",$/m);
+      expect(systemTestCase).toMatch(/^ {10}browser: "remote",$/m);
       expect(systemTestCase).toMatch(
-        /^ {8}url: `http:\/\/\$\{process\.env\.SELENIUM_HOST\}:4444`$/m,
+        /^ {10}url: `http:\/\/\$\{process\.env\.SELENIUM_HOST\}:4444`,$/m,
       );
     });
   });

@@ -22,8 +22,8 @@ Depending on your application's configuration some manual setup may be required:
   3. Ensure you have flash messages in app/views/layouts/application.html.tse.
      For example:
 
-       <p class="notice"><%= notice %></p>
-       <p class="alert"><%= alert %></p>
+       <p class="notice"><%= await notice %></p>
+       <p class="alert"><%= await alert %></p>
 
      * Not required for API-only Applications *
 

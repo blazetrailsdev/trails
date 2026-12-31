@@ -29,7 +29,7 @@ include(UnexpectedTypeError, TypeError);
 
 export class UnknownExtTypeError extends UnpackError {}
 
-export type UnpackerProc = (data: never) => unknown;
+export type UnpackerProc<T = Uint8Array | Unpacker> = { call(data: T): unknown }["call"];
 
 export type UnpackerExtRegistry = Map<number, [unknown, UnpackerProc | null, number]>;
 
@@ -164,7 +164,7 @@ export class Unpacker {
     type: number,
     klass: unknown = null,
     methodName: string | null = null,
-    block?: UnpackerProc,
+    block?: UnpackerProc<Uint8Array>,
   ): null {
     if (klass != null && methodName != null) {
       const method = rbObjMethod(klass, methodName);
@@ -433,7 +433,7 @@ export class Unpacker {
       let obj: unknown;
       const arg = str ?? new Uint8Array(0);
       try {
-        obj = proc(arg as never);
+        obj = proc(arg);
       } catch (error) {
         this.uk.lastObject = error;
         return PRIMITIVE_RECURSIVE_RAISED;
@@ -530,7 +530,7 @@ export class Unpacker {
 
         this.stackPush(STACK_TYPE_RECURSIVE, 1, null);
         try {
-          obj = proc(this as never);
+          obj = proc(this);
         } catch (error) {
           this.stackPop();
           this.uk.lastObject = error;

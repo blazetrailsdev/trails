@@ -6,7 +6,7 @@ import { Connection } from "@blazetrails/pg";
 {
   const spy = vi.spyOn(pg, "Client").mockImplementation(function () {
     return { connect: async () => {}, end: async () => {} };
-  } as never);
+  });
   try {
     await Connection.new({}, () => null);
   } finally {
@@ -65,7 +65,7 @@ export function fakePgConnection(client: object, { replaySubmittables = true } =
   }
   const spy = vi.spyOn(pg, "Client").mockImplementation(function () {
     return client;
-  } as never);
+  });
   try {
     return rbClassNewInstance(Connection, {});
   } finally {

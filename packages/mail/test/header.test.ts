@@ -67,7 +67,7 @@ describe("Mail::Header", () => {
     it("should instantiate with a string passed in", () => {
       const header = new Header("To: Mikel\r\nFrom: bob\r\n");
       const copy = rbObjDup(header);
-      expect(toA(copy as never)).toEqual(toA(header as never));
+      expect(toA(copy)).toEqual(toA(header));
       expect(copy.get("to")).toEqual(header.get("to"));
     });
   });

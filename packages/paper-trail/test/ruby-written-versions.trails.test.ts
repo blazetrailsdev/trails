@@ -89,7 +89,7 @@ describe.runIf(!isPostgres() && !isMysql())("versions written by Ruby's paper_tr
       expect(version.event).toBe(row.event);
       expect(version.whodunnit).toBe(row.whodunnit);
       expect(version.item_subtype ?? null).toBe(row.item_subtype);
-      expect(plainEntries((await version.changeset())!.entries() as never)).toEqual(row.changeset);
+      expect(plainEntries((await version.changeset())!.entries())).toEqual(row.changeset);
       const reified = await version.reify();
       expect(
         reified && {

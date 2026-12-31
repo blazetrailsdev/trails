@@ -647,7 +647,8 @@ class SchemaVisitor < Prism::Visitor
     when Prism::LambdaNode
       body = node.body&.body || []
       body.one? ? { "$lambda" => literal(body.first) } : { "$code" => node.slice }
-    else { "$code" => node.slice }
+    else
+      { "$code" => node.slice.sub(/\A(-?)(?:::)?Float::(INFINITY|NAN)\z/) { "#{$1}#{$2 == "NAN" ? "NaN" : "Infinity"}" } }
     end
   end
 end

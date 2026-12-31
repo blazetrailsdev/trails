@@ -22,7 +22,7 @@ export class Supervised {
   static readonly [classModule] = true;
 
   static [included](base: object): void {
-    rbModAttrReader(base as never, "supervisor");
+    rbModAttrReader(base, "supervisor");
   }
 
   supervisedBy(this: SupervisedHost, process: { pid: number }): void {

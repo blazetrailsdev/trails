@@ -23,3 +23,24 @@ describe("Manager", () => {
     expectTypeOf(Base.prototype.isValid).returns.toEqualTypeOf<boolean>();
   });
 });
+
+describe("hooks", () => {
+  it("type the user, the proxy and the options", () => {
+    Manager.afterSetUser((user, auth, opts) => {
+      expectTypeOf(user).toEqualTypeOf<unknown>();
+      expectTypeOf(auth).toEqualTypeOf<Proxy>();
+      expectTypeOf(opts.scope).toEqualTypeOf<string>();
+      // @ts-expect-error Ruby raises NoMethodError: undefined method 'logOut' for a Proxy
+      auth.logOut();
+    });
+    Manager.beforeLogout({ scope: "user" }, (_user, auth) => auth.logout("admin"));
+    Manager.beforeFailure((env) => expectTypeOf(env).toEqualTypeOf<Record<string, unknown>>());
+    Manager.onRequest((auth) => expectTypeOf(auth).toEqualTypeOf<Proxy>());
+  });
+
+  it("take a user annotated with the app's class", () => {
+    Manager.afterAuthentication((user: { id: number }, auth) => auth.setUser(user));
+    Manager.serializeIntoSession((user: { id: number }) => user.id);
+    Manager.serializeFromSession((key) => expectTypeOf(key).toEqualTypeOf<unknown>());
+  });
+});

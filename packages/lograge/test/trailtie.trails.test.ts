@@ -38,7 +38,7 @@ describe("Lograge::Trailtie", () => {
     expect(Lograge.formatter).toBeInstanceOf(Lograge.Formatters.KeyValue);
     expect(Trails.application!.deprecators.get("lograge")).toBe(Lograge.deprecator());
 
-    const response = await new RackLogger((async () => [200, {}, ["ok"]]) as never).call({
+    const response = await new RackLogger(async () => [200, {}, ["ok"]]).call({
       REQUEST_METHOD: "GET",
       PATH_INFO: "/",
     });

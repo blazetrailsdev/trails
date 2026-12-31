@@ -179,7 +179,7 @@ describe("GeneratorsTest", () => {
 
   it("invoke with nested namespaces", async () => {
     const start = vi.fn();
-    const modelGenerator = { start, arguments: () => [] } as never;
+    const modelGenerator = { start, arguments: () => [] };
     await assertCalledWith(
       Generators,
       "findByNamespace",

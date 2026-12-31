@@ -8,7 +8,7 @@ describe("DDL through execute (trails)", () => {
   fixtures([], { useTransactionalTests: false });
 
   it("DDL raises if preventing writes", async () => {
-    const conn = (await Base.leaseConnection()) as never as {
+    const conn = (await Base.leaseConnection()) as {
       addColumn(t: string, c: string, ty: string): Promise<void>;
     };
     const error = await Base.whilePreventingWrites(async () => {

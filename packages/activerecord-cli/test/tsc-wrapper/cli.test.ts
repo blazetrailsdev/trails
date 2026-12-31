@@ -79,6 +79,7 @@ describe("trails-tsc CLI — Phase 1b.1", () => {
     async () => {
       const { execFileSync } = await import("node:child_process");
       const cwd = path.resolve(CURRENT_DIR, "../../../../examples/twitter-clone");
+      execFileSync("node", ["bin/trails", "build"], { cwd, stdio: "pipe" });
       const result = execFileSync("node", [CLI_BIN_PATH, "--schema", "db/schema.ts", "--noEmit"], {
         cwd,
         encoding: "utf8",

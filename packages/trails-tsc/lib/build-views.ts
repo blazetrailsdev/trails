@@ -163,6 +163,7 @@ async function compileViews(
   const mailers = await allMailers(path.join(appDir, "mailers"));
   const declarations = await packageDeclarations(cwd);
   const packaged = declarations.length > 0 ? packagedScope(viewsDir) : undefined;
+  const mappings = await deviseMappings();
   const views: ViewShim[] = [];
   const handled: HandlerShim[] = [];
   for (const rel of files) {
@@ -196,6 +197,7 @@ async function compileViews(
             controllers,
             mailers,
             packaged,
+            mappings,
           )),
         });
         await writeShim(views[views.length - 1], viewsDir);
@@ -234,6 +236,7 @@ async function compileViews(
         controllers,
         mailers,
         packaged,
+        mappings,
       )),
     });
     await writeShim(views[views.length - 1], viewsDir);
@@ -313,6 +316,7 @@ async function compileViews(
     emitRoutesAugmentation(
       outDir,
       await engineClasses(cwd, cachingHost(outViews, opts.sourceFiles)),
+      mappings,
     ),
   );
   return { count: files.length, files, skipped, typeErrors };
@@ -1558,6 +1562,7 @@ async function templateScope(
   controllers: readonly Controller[],
   mailers: Mailers,
   packaged: string | undefined,
+  mappings: readonly DeviseMapping[],
 ): Promise<
   Pick<ViewShim, "view" | "assigns" | "locals" | "model" | "base" | "controller" | "layout">
 > {
@@ -1577,6 +1582,7 @@ async function templateScope(
         isMailerView(rel, layout, mailers) ? urlHelperNames(helperNames) : helperNames,
       ),
       ...mountedMembers(),
+      ...(isMailerView(rel, layout, mailers) ? [] : deviseHelperMembers(mappings, shimDir)),
     ].join(" ")} }`,
     'Record<"alert" | "notice", unknown>',
   );
@@ -1695,6 +1701,10 @@ interface Engine {
   routes(): RouteSet;
 }
 
+interface Application extends Engine {
+  autoloaders: { main: { allExpectedCpaths(): Promise<Record<string, string>> } };
+}
+
 interface MountableEngine {
   module: string | undefined;
   name: string;
@@ -1720,8 +1730,8 @@ function isEngine(railtie: unknown): railtie is Engine {
   return railtie instanceof TopLevel.Trails!.Engine;
 }
 
-function application(): Engine | undefined {
-  return (TopLevel.Trails?.application ?? undefined) as Engine | undefined;
+function application(): Application | undefined {
+  return (TopLevel.Trails?.application ?? undefined) as Application | undefined;
 }
 
 function engines(): MountableEngine[] {
@@ -2046,11 +2056,63 @@ function mountedMembers(): string[] {
     });
 }
 
-function emitRoutesAugmentation(outDir: string, classes: readonly EngineClass[]): string {
+interface DeviseMapping {
+  name: string;
+  className: string;
+  file: string | undefined;
+}
+
+async function deviseMappings(): Promise<DeviseMapping[]> {
+  const { Devise } = TopLevel as {
+    Devise?: { mappings?: Record<string, Pick<DeviseMapping, "name" | "className">> };
+  };
+  const app = application();
+  const mappings = Devise?.mappings;
+  if (mappings === undefined || app === undefined) return [];
+  const files = new Map(
+    Object.entries(await app.autoloaders.main.allExpectedCpaths())
+      .filter(([file]) => /\.[jt]s$/u.test(file))
+      .reverse()
+      .map(([file, cpath]) => [cpath, file]),
+  );
+  return Object.values(mappings).map(({ name, className }) => ({
+    name,
+    className,
+    file: files.get(className.replace(/^::/u, "")),
+  }));
+}
+
+function deviseHelperMembers(mappings: readonly DeviseMapping[], fromDir: string): string[] {
+  return mappings.flatMap(({ name: scope, className, file }) => {
+    const name = camelize(scope);
+    const model =
+      file === undefined
+        ? "unknown"
+        : `import(${importPath(fromDir, file)}).${className.split("::").at(-1)} | null`;
+    return [
+      `is${name}SignedIn(): Promise<boolean>;`,
+      `current${name}(): Promise<${model}>;`,
+      `${camelize(scope, "lower")}Session(): Promise<Record<string, unknown> | null>;`,
+    ];
+  });
+}
+
+function emitRoutesAugmentation(
+  outDir: string,
+  classes: readonly EngineClass[],
+  mappings: readonly DeviseMapping[],
+): string {
   const mounted = mountedMembers();
   const members = [...helperMembers(applicationHelperNames()), ...mounted];
   const mailerMembers = [...helperMembers(urlHelperNames(applicationHelperNames())), ...mounted];
   const body = (indent: string) => members.map((m) => `${indent}${m}`);
+  const deviseMembers = [
+    ...mappings.map(
+      ({ name }) =>
+        `authenticate${camelize(name)}Bang(opts?: Record<string, unknown>): Promise<unknown>;`,
+    ),
+    ...deviseHelperMembers(mappings, outDir),
+  ].map((m) => `      ${m}`);
   const included = new Map<string, readonly string[]>();
   for (const { file, name, exported, helperNames } of classes) {
     if (exported !== false) continue;
@@ -2067,9 +2129,11 @@ function emitRoutesAugmentation(outDir: string, classes: readonly EngineClass[])
     "  namespace ActionController {",
     "    interface Base {",
     ...body("      "),
+    ...deviseMembers,
     "    }",
     "    interface API {",
     ...body("      "),
+    ...deviseMembers,
     "    }",
     "  }",
     "}",

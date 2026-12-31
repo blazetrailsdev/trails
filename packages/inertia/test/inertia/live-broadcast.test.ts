@@ -162,9 +162,7 @@ describe("Live prop broadcasts", () => {
       await expect(
         InertiaRails.broadcast("feed", { props: { stats: { count: () => 1 } } }),
       ).rejects.toThrow(refusal(/not prop types or closures/));
-      await expect(InertiaRails.broadcast("feed", { props: [1] as never })).rejects.toThrow(
-        refusal(/hash/),
-      );
+      await expect(InertiaRails.broadcast("feed", { props: [1] })).rejects.toThrow(refusal(/hash/));
     });
 
     it("skips the sender with `to_others: true`", async () => {

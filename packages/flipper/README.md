@@ -70,6 +70,125 @@ const flipper = Flipper.new(
 `flipper-cloud-token` headers are redacted before they reach it; any other header is
 written as it is sent.
 
+## In a trails app
+
+`Flipper::Engine` loads with the app: it sets `Flipper` up, adds the `Memoizer`
+middleware, and gives Active Record models `flipperId()`. Change its settings in
+`config/initializers/flipper.ts`:
+
+```ts
+import { Trails } from "@blazetrails/trailties";
+import type {} from "@blazetrails/flipper/engine";
+
+const { flipper } = Trails.application!.config;
+flipper.preload = ["search"];
+flipper.strict = "raise";
+```
+
+The settings are `envKey`, `memoize`, `preload`, `instrumenter`, `log`, `cloudPath`,
+`strict`, `actorLimit` and `testHelp`. The environment variables keep their Ruby names
+(`FLIPPER_MEMOIZE`, `FLIPPER_STRICT`). In the test environment every feature is reset
+before each `ActiveSupport::TestCase` test; in another test framework, call
+`TestHelp.flipperConfigure()` once and `await TestHelp.flipperReset()` before each test,
+from `@blazetrails/flipper/test-help`.
+
+## The command line
+
+`flipper` loads `./config/environment` (or the file `-r` or `FLIPPER_REQUIRE` names) and
+changes the app's features. It needs `@blazetrails/thor`.
+
+```bash
+pnpm exec flipper enable search
+pnpm exec flipper enable search -a "User;1" -p 25
+pnpm exec flipper show search
+pnpm exec flipper help
+```
+
+## Memoizing a request
+
+`Memoizer` reads each flag at most once in a request. Put `SetupEnv` before it to use
+an instance other than the default one:
+
+```ts
+import { Flipper } from "@blazetrails/flipper";
+import { Builder } from "@blazetrails/rack";
+
+const app = new Builder(null, {}, (builder) => {
+  builder.use(Flipper.Middleware.Memoizer, { preload: true });
+  builder.run(async () => [200, {}, [String(await Flipper.isEnabled("search"))]]);
+});
+```
+
+`preload` takes `true`, a list of feature names, or a function of the request that
+answers either.
+
+## Named instances
+
+A second, isolated Flipper has its own adapter and groups:
+
+```ts
+import { Flipper } from "@blazetrails/flipper";
+import type { NamedProxy } from "@blazetrails/flipper/named-proxy";
+
+declare module "@blazetrails/flipper" {
+  namespace Flipper {
+    const crossApp: NamedProxy;
+  }
+}
+
+Flipper.configure((config) => {
+  config.named("cross_app", (crossApp) => {
+    crossApp.adapter(() => new Flipper.Adapters.Memory());
+  });
+});
+
+await Flipper.crossApp.enable("search");
+await Flipper.named("cross_app").isEnabled("search");
+```
+
+The name is snake case, as in Ruby, and `Flipper` answers its camelCase spelling. The
+`declare module` block is only for the type checker; `Flipper.named` needs none.
+
+## Caching reads
+
+`ActiveSupportCacheStore` keeps the wrapped adapter's reads in any
+`ActiveSupport` cache store. Install `@blazetrails/activesupport` with it:
+
+```ts
+import { MemoryStore } from "@blazetrails/activesupport";
+import { Flipper } from "@blazetrails/flipper";
+import { ActiveRecord } from "@blazetrails/flipper/adapters/active-record";
+import { ActiveSupportCacheStore } from "@blazetrails/flipper/adapters/active-support-cache-store";
+
+const cache = new MemoryStore();
+Flipper.configure((config) => {
+  config.adapter(() => new ActiveSupportCacheStore(new ActiveRecord(), cache, 300));
+});
+```
+
+A Ruby app and a trails app cannot read each other's cached values, so give each its
+own `prefix`.
+
+## Logs and metrics
+
+Pass `Notifications` as the instrumenter, and import a subscriber. Both need
+`@blazetrails/activesupport`:
+
+```ts
+import { Notifications } from "@blazetrails/activesupport";
+import { Flipper } from "@blazetrails/flipper";
+import "@blazetrails/flipper/instrumentation/log-subscriber";
+
+const memory = new Flipper.Adapters.Memory();
+const adapter = new Flipper.Adapters.Instrumented(memory, { instrumenter: Notifications });
+Flipper.configure((config) => {
+  config.default(() => Flipper.new(adapter, { instrumenter: Notifications }));
+});
+```
+
+For statsd, give the configuration your client, any object with `timing` and
+`increment`: `await Flipper.configuration.setStatsd(client)`.
+
 ## Testing an adapter
 
 An adapter you write can run the same tests as the built-in ones. They need
@@ -91,11 +210,6 @@ describe("MyAdapter", () => {
 });
 ```
 
-Two examples fail for an adapter that does not define its own `import`: "can import
-and export", and "imports a source with an older sync version from the same scope"
-in `anAdapterThatStoresItsSyncVersion`. The default `import` needs `Synchronizer`,
-which is not ported yet. `Memory` defines its own.
-
 The function you pass runs before each test and must return an adapter with no
 features in it. Call `anAdapterThatStoresItsSyncVersion` only if your adapter keeps
 a sync version. `sharedAdapterTests`, in `test/shared-adapter-test.js`, is the port
@@ -109,12 +223,13 @@ metadata, the error classes, the `Memory` and `Noop` instrumenters, `Typecast`,
 the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
-`Memoizable`, `Wrapper`, `Strict` and `Http` adapters, the JSON export, `Feature`, `DSL`,
-`Configuration`, `AdapterBuilder` and the `Flipper` module are here. You can
+`Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
+`Failsafe`, `DualWrite`, `OperationLogger`, `Sync`, `Http` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, the engine, `TestHelp`, the `flipper` command, `Feature`, `DSL`,
+`Configuration`, named instances, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:active-record` and `flipper:update`
-generators set up. Named instances, the other storage adapters, the UI and the API
-are not here yet.
+generators set up. The other storage adapters, Cloud, the UI and the API are not
+here yet.
 
 One package holds what upstream splits into 12 gems. It requires only
 `@blazetrails/ruby-compat`, `date` and `rack`. A part that needs another package,

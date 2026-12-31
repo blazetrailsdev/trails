@@ -149,7 +149,7 @@ export function nameErrMesgReceiver(obj: unknown): string {
     (typeof obj === "object" && obj !== null && isModuleObject(obj)) ||
     (typeof obj === "function" && Object.hasOwn(obj, classModule))
   ) {
-    return `module ${rbModToS(obj as never)}`;
+    return `module ${rbModToS(obj)}`;
   }
   if (rbObjClass(obj) === rbCClass) return `class ${rbModToS(obj as new () => unknown)}`;
   return `an instance of ${rbObjClassname(obj)}`;
@@ -519,7 +519,7 @@ export function rbClassAttachedObject(klass: abstract new (...args: never) => un
  * @nativeForm none
  * @noRailsEquivalent PERMANENT
  */
-export function rbModToS(klass: abstract new (...args: never) => unknown): string {
+export function rbModToS(klass: object): string {
   if (typeof klass !== "function") {
     return rbClassPath(klass) ?? `#<Module:${objAddress(klass)}>`;
   }

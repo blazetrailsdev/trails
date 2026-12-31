@@ -41,9 +41,11 @@ describe("MessagePack::Factory", () => {
 
   it("register_type raises TypeError for a packer or unpacker that is not callable", () => {
     const factory = new Factory();
+    // @ts-expect-error Ruby raises TypeError: not a callable object
     expect(() => factory.registerType(0x00, MyType, { packer: 1 })).toThrow(
       new TypeError("expected :packer argument to be a callable object, got: 1"),
     );
+    // @ts-expect-error Ruby raises TypeError: not a callable object
     expect(() => factory.registerType(0x00, MyType, { unpacker: 1 })).toThrow(
       new TypeError("expected :unpacker argument to be a callable object, got: 1"),
     );
@@ -51,10 +53,13 @@ describe("MessagePack::Factory", () => {
 
   it("register_type takes the gem's respond_to?(:call) arms only for a boolean", () => {
     const factory = new Factory();
+    // @ts-expect-error Ruby raises NameError: undefined method 'false' for class 'FalseClass'
     expect(() => factory.registerType(0x00, MyType, { packer: false })).toThrow(NameError);
+    // @ts-expect-error Ruby raises TypeError: not a callable object
     expect(() => factory.registerType(0x00, MyType, { packer: () => "", unpacker: true })).toThrow(
       NameError,
     );
+    // @ts-expect-error Ruby raises NameError: undefined method 'false' for class 'FalseClass'
     expect(() => factory.registerType(0x00, MyType, { unpacker: false })).toThrow(NameError);
     expect(factory.registeredTypes()).toEqual([]);
   });

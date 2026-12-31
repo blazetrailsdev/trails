@@ -64,7 +64,7 @@ export const ClassMethods = {
   /** @internal */
   isDeviseValidationEnabled(this: SecureValidatableClass): boolean {
     return rbModAncestors(this)
-      .map((mod) => rbModToS(mod as never))
+      .map((mod) => rbModToS(mod))
       .includes("Devise::Models::Validatable");
   },
 };
@@ -151,7 +151,7 @@ export class SecureValidatable {
 
   static assertSecureValidationsApiBang(base: object): void {
     if (!rbObjRespondTo(base, "validates")) {
-      throw new RuntimeError(`Could not use SecureValidatable on ${rbModToS(base as never)}`);
+      throw new RuntimeError(`Could not use SecureValidatable on ${rbModToS(base)}`);
     }
   }
 

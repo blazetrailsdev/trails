@@ -42,7 +42,7 @@ describe("OmniAuth::Strategies::OpenIDConnect", () => {
     },
   });
 
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
   let appCalls: number;
   let signingKey: ReturnType<typeof rsaKey>;
 
@@ -68,7 +68,7 @@ describe("OmniAuth::Strategies::OpenIDConnect", () => {
   });
 
   afterEach(() => {
-    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    OmniAuth.config().setRequestValidationPhase(validationPhase);
     vi.restoreAllMocks();
   });
 

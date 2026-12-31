@@ -36,7 +36,7 @@ class Child extends Example {}
 describe("OmniAuth::Strategies::OAuth2", () => {
   let tokenType: string;
   let challenge: string;
-  let validationPhase: unknown;
+  let validationPhase: ReturnType<ReturnType<typeof OmniAuth.config>["requestValidationPhase"]>;
 
   const provider = useProvider({
     token: ({ form }) => {
@@ -61,7 +61,7 @@ describe("OmniAuth::Strategies::OAuth2", () => {
   });
 
   afterEach(() => {
-    OmniAuth.config().setRequestValidationPhase(validationPhase as never);
+    OmniAuth.config().setRequestValidationPhase(validationPhase);
   });
 
   const mount = () =>

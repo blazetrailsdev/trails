@@ -35,7 +35,7 @@ type AssertDomArgument =
   | Range<number>
   | unknown[];
 
-type AssertDomBlock = ((selected: never) => unknown) & Omit<Block<unknown>, never>;
+type AssertDomBlock = { call(selected: NodeSet): unknown }["call"] & Omit<Block<unknown>, never>;
 
 export function cssSelect(this: SelectorAssertionsHost, ...args: unknown[]): NodeSet {
   if (args.length === 0) throw new ArgumentError("you at least need a selector argument");

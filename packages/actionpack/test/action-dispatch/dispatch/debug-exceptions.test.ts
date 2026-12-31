@@ -140,7 +140,7 @@ class Boomer {
 
     switch (req.path) {
       case "/pass":
-        return [404, { [X_CASCADE]: "pass" }, this as never];
+        return [404, { [X_CASCADE]: "pass" }, this];
       case "/not_found": {
         const controller = new SimpleController();
         throw new ActionNotFound(null, controller, "ello");
@@ -208,9 +208,7 @@ class Boomer {
 }
 
 function buildApp(app: Boomer, ...args: unknown[]): Lint {
-  return new Lint(
-    new DebugExceptions(new Lint(app) as never, ...(args as [never, never, never])) as never,
-  );
+  return new Lint(new DebugExceptions(new Lint(app), ...(args as [never, never, never])));
 }
 
 const Interceptor: Interceptor = (request, exception) => request.setHeader("int", exception);
@@ -441,7 +439,7 @@ describe("DebugExceptionsTest", () => {
 
   it("rescue with suggestions", async () => {
     t.app = DevelopmentApp;
-    const tc = t as never as { assertSelect(...a: unknown[]): void };
+    const tc = t as { assertSelect(...a: unknown[]): void };
 
     await t.get("/not_found", { headers: { "action_dispatch.show_exceptions": "all" } });
     t.assertResponse(404);
@@ -913,7 +911,7 @@ describe("DebugExceptionsTest", () => {
 
   it("display backtrace on template missing errors", async () => {
     t.app = DevelopmentApp;
-    const tc = t as never as { assertSelect(...a: unknown[]): void };
+    const tc = t as { assertSelect(...a: unknown[]): void };
 
     await t.get("/missing_template");
 
@@ -930,7 +928,7 @@ describe("DebugExceptionsTest", () => {
 
   it("display backtrace when error type is SyntaxError wrapped by ActionView::Template::Error", async () => {
     t.app = DevelopmentApp;
-    const tc = t as never as { assertSelect(...a: unknown[]): void };
+    const tc = t as { assertSelect(...a: unknown[]): void };
 
     await t.get("/syntax_error_into_view", {
       headers: { "action_dispatch.backtrace_cleaner": new BacktraceCleaner() },
@@ -951,7 +949,7 @@ describe("DebugExceptionsTest", () => {
     const trails = TopLevel.Trails;
     TopLevel.Trails = { root: () => new Pathname(".") } as never;
     try {
-      const tc = t as never as { assertSelect(...a: unknown[]): void };
+      const tc = t as { assertSelect(...a: unknown[]): void };
       const cleaner = new BacktraceCleaner();
       cleaner.addSilencer((line) => /methodThatRaises/.test(line));
       cleaner.addSilencer((line) => !/dispatch\/debug-exceptions.test.ts/.test(line));
@@ -1021,7 +1019,7 @@ describe("DebugExceptionsTest", () => {
     const trails = TopLevel.Trails;
     TopLevel.Trails = { root: () => new Pathname(".") } as never;
     try {
-      const tc = t as never as { assertSelect(...a: unknown[]): void };
+      const tc = t as { assertSelect(...a: unknown[]): void };
       const cleaner = new BacktraceCleaner();
       cleaner.addSilencer((line) => !/dispatch\/debug-exceptions.test.ts/.test(line));
 
@@ -1102,7 +1100,7 @@ describe("DebugExceptionsTest", () => {
 
   it("shows a buttons for every action in an actionable error", async () => {
     t.app = DevelopmentApp;
-    const tc = t as never as { assertSelect(...a: unknown[]): void };
+    const tc = t as { assertSelect(...a: unknown[]): void };
     const cleaner = new BacktraceCleaner();
     cleaner.addSilencer((line) => !/dispatch\/debug-exceptions.test.ts/.test(line));
 
@@ -1138,7 +1136,7 @@ describe("DebugExceptionsTest", () => {
 
   it("debug exceptions app shows diagnostics for template errors that contain UTF-8 characters", async () => {
     t.app = DevelopmentApp;
-    const tc = t as never as { assertSelect(...a: unknown[]): void };
+    const tc = t as { assertSelect(...a: unknown[]): void };
 
     const io = new StringIO();
     const logger = new Logger(io);
