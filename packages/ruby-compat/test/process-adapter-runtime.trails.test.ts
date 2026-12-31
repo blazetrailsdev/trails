@@ -5,6 +5,7 @@ import {
   getProcessAdapter,
   processAdapterConfig,
   runtime,
+  runtimeVersion,
 } from "../lib/process-adapter.js";
 
 const realProcess = globalThis.process;
@@ -28,6 +29,7 @@ describe("runtime", () => {
   it("answers node without process.versions.bun", () => {
     stubVersions({ node: "26.0.0" });
     expect(runtime()).toBe("node");
+    expect(runtimeVersion()).toBe("26.0.0");
     expect(processAdapterConfig.adapter).toBe(null);
     expect(getProcessAdapter().registerGenerationalLoader).toBeTypeOf("function");
     expect(processAdapterConfig.adapter).toBe("node");
@@ -36,6 +38,7 @@ describe("runtime", () => {
   it("selects the Bun adapter when process.versions.bun is set", () => {
     stubVersions({ node: "24.3.0", bun: "1.3.6" });
     expect(runtime()).toBe("bun");
+    expect(runtimeVersion()).toBe("1.3.6");
     const adapter = getProcessAdapter();
     expect(processAdapterConfig.adapter).toBe("bun");
     expect(adapter.registerGenerationalLoader).toBeTypeOf("function");

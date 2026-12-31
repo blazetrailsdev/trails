@@ -76,7 +76,7 @@ export class HTTPRequest {
     | null = null;
   private _bodyData: FormParams | null = null;
   private _formOption: { boundary?: string; charset?: string } = {};
-  private _header: Record<string, string> = {};
+  private _header: Record<string, string[]> = Object.create(null);
   private readonly _requestHasBody: boolean;
   private readonly _responseHasBody: boolean;
 
@@ -129,7 +129,7 @@ export class HTTPRequest {
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#initialize_http_header` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:185-205`). */
   initializeHttpHeader(initheader: Record<string, string | null> | null): void {
-    this._header = {};
+    this._header = Object.create(null);
     if (initheader == null) return;
     for (const [key, field] of Object.entries(initheader)) {
       if (this.isKey(key) && verbose() != null && verbose() !== false) {
@@ -154,7 +154,7 @@ export class HTTPRequest {
           `header ${key} has field value ${JSON.stringify(value)}, this cannot include CR/LF`,
         );
       }
-      this._header[key.toLowerCase()] = value;
+      this._header[key.toLowerCase()] = [value];
     }
   }
 
@@ -177,9 +177,10 @@ export class HTTPRequest {
       delete this._header["content-length"];
       return;
     }
-    this._header["content-length"] = (
+    const value = (
       typeof len === "number" ? BigInt(Math.trunc(len)) : BigInt(rbStrToI(len))
     ).toString();
+    this._header["content-length"] = [value];
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:701-711`). */
@@ -211,11 +212,12 @@ export class HTTPRequest {
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#set_content_type` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:772-774`). */
   setContentType(type: string, params: Record<string, string> = {}): void {
-    this._header["content-type"] =
+    const value =
       type +
       Object.entries(params)
         .map(([k, v]) => `; ${k}=${v}`)
         .join("");
+    this._header["content-type"] = [value];
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#content_type=` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:776`). */
@@ -258,7 +260,7 @@ export class HTTPRequest {
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#basic_auth` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:945-947`). */
   basicAuth(account: string, password: string): void {
-    this._header["authorization"] = this.basicEncode(account, password);
+    this._header["authorization"] = [this.basicEncode(account, password)];
   }
 
   /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#basic_encode` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:960-962`). */
@@ -268,17 +270,63 @@ export class HTTPRequest {
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#[]` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:224-227`). */
   get(key: string): string | null {
-    return this._header[key.toLowerCase()] ?? null;
+    return this._header[key.toLowerCase()]?.join(", ") ?? null;
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#[]=` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:240-246`). */
-  set(key: string, val: string): void {
-    this._header[key.toLowerCase()] = val;
+  set(key: string, val: HeaderFieldValue | null): void {
+    if (val == null) {
+      delete this._header[key.toLowerCase()];
+      return;
+    }
+    this.setField(key, val);
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  addField(key: string, val: HeaderFieldValue): void {
+    const stringifiedDowncasedKey = key.toLowerCase();
+    if (Object.hasOwn(this._header, stringifiedDowncasedKey)) {
+      this.appendFieldValue(this._header[stringifiedDowncasedKey], val);
+    } else {
+      this.setField(key, val);
+    }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  setField(key: string, val: HeaderFieldValue): void {
+    if (typeof val === "object") {
+      const ary: string[] = [];
+      this.appendFieldValue(ary, val);
+      this._header[key.toLowerCase()] = ary;
+    } else {
+      if (/[\r\n]/.test(val)) {
+        throw new ArgumentError("header field value cannot include CR/LF");
+      }
+      this._header[key.toLowerCase()] = [val];
+    }
+  }
+
+  /**
+   * @internal
+   * @noRailsEquivalent PERMANENT
+   */
+  appendFieldValue(ary: string[], val: HeaderFieldValue): void {
+    if (typeof val === "object") {
+      for (const x of val) this.appendFieldValue(ary, x);
+    } else {
+      if (/[\r\n]/.test(val)) {
+        throw new ArgumentError("header field value cannot include CR/LF");
+      }
+      ary.push(val);
+    }
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#to_hash` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:477-479`). */
   toHash(): Record<string, string[]> {
-    return Object.fromEntries(Object.entries(this._header).map(([k, v]) => [k, [v]]));
+    return Object.fromEntries(Object.entries(this._header).map(([k, v]) => [k, [...v]]));
   }
 
   /** @noRailsEquivalent PERMANENT — `vendor/ruby/v3.3.11/lib/net/http/generic_request.rb:120-122`. */
@@ -342,10 +390,8 @@ export class HTTPRequest {
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#connection_close?` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:966-971`). */
   isConnectionClose(): boolean {
     const token = /(?:^|,)\s*close\s*(?:$|,)/i;
-    if (this._header["connection"] != null && token.test(this._header["connection"])) return true;
-    if (this._header["proxy-connection"] != null && token.test(this._header["proxy-connection"])) {
-      return true;
-    }
+    if (this._header["connection"]?.some((v) => token.test(v))) return true;
+    if (this._header["proxy-connection"]?.some((v) => token.test(v))) return true;
     return false;
   }
 
@@ -382,14 +428,14 @@ export class HTTPRequest {
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#delete` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:453-455`). */
   delete(key: string): string[] | null {
-    const v = this._header[key.toLowerCase()];
+    const v = this._header[key.toLowerCase()] ?? null;
     delete this._header[key.toLowerCase()];
-    return v != null ? [v] : null;
+    return v;
   }
 
   /** @noRailsEquivalent PERMANENT — `HTTPHeader#each_capitalized` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:484-489`). */
   eachCapitalized(block: (key: string, value: string) => void): void {
-    for (const [k, v] of Object.entries(this._header)) block(this.capitalize(k), v);
+    for (const [k, v] of Object.entries(this._header)) block(this.capitalize(k), v.join(", "));
   }
 
   /** @internal @noRailsEquivalent PERMANENT — `HTTPHeader#capitalize` (`vendor/ruby/v3.3.11/lib/net/http/header.rb:493-495`). */
@@ -579,7 +625,7 @@ export class HTTPRequest {
     if (
       ver >= "1.1" &&
       this._header["expect"] != null &&
-      [this._header["expect"]].includes("100-continue")
+      this._header["expect"].includes("100-continue")
     ) {
       if (await sock.io.waitReadable(sock.continueTimeout)) {
         const res = await Net.HTTPResponse.readNew(sock);
@@ -608,6 +654,8 @@ export class HTTPRequest {
 /** @noRailsEquivalent PERMANENT — the `params` `set_form` takes (`vendor/ruby/v3.3.11/lib/net/http/header.rb:928`). */
 export type FormParams =
   Record<string, unknown> | [string, unknown, { filename?: string; contentType?: string }?][];
+
+type HeaderFieldValue = string | readonly HeaderFieldValue[];
 
 type FormOut = { write(str: string | Uint8Array): unknown };
 

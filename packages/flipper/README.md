@@ -47,6 +47,29 @@ trails db:migrate
 `--table-prefix=cross_app_` to either generator. Both generators also need
 `@blazetrails/trailties` and `@blazetrails/thor`.
 
+## Reading flags over HTTP
+
+The Http adapter reads and writes the flags of an app that serves Flipper's JSON API:
+
+```ts
+import { Flipper } from "@blazetrails/flipper";
+import { Http } from "@blazetrails/flipper/adapters/http";
+
+const flipper = Flipper.new(
+  new Http({
+    url: "https://flags.example.com/flipper/api",
+    headers: { "x-token": "..." },
+    basicAuthUsername: "admin",
+    basicAuthPassword: "...",
+    readTimeout: 5,
+  }),
+);
+```
+
+`debugOutput` takes any object with a `write` method. The `authorization` and
+`flipper-cloud-token` headers are redacted before they reach it; any other header is
+written as it is sent.
+
 ## In a trails app
 
 `Flipper::Engine` loads with the app: it sets `Flipper` up, adds the `Memoizer`
@@ -201,7 +224,7 @@ the JSON and gzip serializers, `Registry`, `SyncVersion`, `SemVer`, `Actor`,
 `Identifier`, `Groups`, the value types, the expression functions, `Expression`,
 the gates, `GateValues`, `FeatureCheckContext`, `Adapter`, the `Memory`,
 `Memoizable`, `Wrapper`, `Strict`, `ActorLimit`, `ReadOnly`, `Instrumented`, `Failover`,
-`Failsafe`, `DualWrite`, `OperationLogger`, `Sync` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, the engine, `TestHelp`, the `flipper` command, `Feature`, `DSL`,
+`Failsafe`, `DualWrite`, `OperationLogger`, `Sync`, `Http` and `ActiveSupportCacheStore` adapters, the JSON export, the log and statsd subscribers, the `Memoizer` and `SetupEnv` middleware, the engine, `TestHelp`, the `flipper` command, `Feature`, `DSL`,
 `Configuration`, named instances, `AdapterBuilder` and the `Flipper` module are here. You can
 create, enable and check flags, and store them in memory or, with the `ActiveRecord`
 adapter, in a database that the `flipper:active-record` and `flipper:update`
