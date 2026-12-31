@@ -1236,6 +1236,8 @@ export function extractFromProgram(
           conventions,
         );
         if (classInfo) {
+          const reason = noRailsEquivalentReason(seatDocNode(node));
+          if (reason !== undefined) classInfo.noRailsEquivalent = reason;
           info.classes[`${relPath}:${seated.seat}`] = classInfo;
           fileHasClassOrModule = true;
         }
@@ -6178,6 +6180,16 @@ export function seatedClassExpression(
   if (!ts.isPropertyAccessExpression(expr.left)) return undefined;
   if (!ts.isClassExpression(expr.right) || !expr.right.name) return undefined;
   return { seat: expr.left.getText(), cls: expr.right };
+}
+
+/**
+ * The node TypeScript binds the doc block of an `Ns.Name = class Name` statement
+ * to: the statement, or, where it opens with a parenthesis
+ * (`(Ns as { Name: unknown }).Name = …`), that parenthesized expression.
+ */
+export function seatDocNode(node: ts.ExpressionStatement): ts.Node {
+  const first = node.getFirstToken();
+  return first?.kind === ts.SyntaxKind.OpenParenToken ? first.parent : node;
 }
 
 /**

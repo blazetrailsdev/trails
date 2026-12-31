@@ -3880,6 +3880,177 @@ describe("@noRailsEquivalent — extractor to report", () => {
     expect(report.packages[0].extraFiles).toEqual([]);
   });
 
+  describe("the class of a module's includer", () => {
+    const TAG =
+      "@inlinedFrom Steps#initialize rails/v8.1.4.1/activemodel/lib/active_model/steps.rb:2-5";
+    const seat = (body: string, doc = "") => `
+      export const SteppedTask = { announceStep(): void {} } as unknown as { Base: unknown };
+      ${doc}
+      (SteppedTask as { Base: unknown }).Base = class Base { ${body} };
+    `;
+    const tagged = `
+      /** ${TAG} */
+      constructor() { (this as any)._step = 0; }
+    `;
+
+    function score(
+      source: string,
+      hookIncludes = ["Steps"],
+      beside: Record<string, ClassInfo> = {},
+      files: Record<string, string> = {},
+      modules: Record<string, ClassInfo> = {},
+    ) {
+      const ruby: ApiManifest = {
+        source: "ruby",
+        generatedAt: "",
+        packages: {
+          activemodel: {
+            classes: {
+              Elsewhere: rubyClass({
+                name: "Elsewhere",
+                file: "elsewhere.rb",
+                instance: [method("initialize")],
+              }),
+              "Elsewhere::Base": rubyClass({ name: "Base", file: "elsewhere.rb" }),
+              ...beside,
+            },
+            modules: {
+              Steps: rubyClass({
+                name: "Steps",
+                file: "steps.rb",
+                instance: [method("initialize")],
+              }),
+              SteppedTask: {
+                ...rubyClass({
+                  name: "SteppedTask",
+                  file: "stepped_task.rb",
+                  instance: [method("announce_step")],
+                }),
+                includedHookMixins: [{ kind: "include", names: hookIncludes }],
+              },
+              ...modules,
+            },
+          },
+        },
+      };
+      const report = buildReport(
+        ruby,
+        {
+          source: "typescript",
+          generatedAt: "",
+          packages: { activemodel: extract({ "stepped-task.ts": source, ...files }) },
+        },
+        { filterPkg: null, excludeGlobs: [], novelOnly: false, topN: 50 },
+      );
+      return {
+        extras: report.packages[0].extraFiles.flatMap((f) => f.extras.map((e) => e.name)),
+        allowed: report.packages[0].totalAllowlisted,
+        redundant: report.tagged.redundant.map((e) => e.name),
+      };
+    }
+
+    it("is not extra, and neither is its constructor", () => {
+      expect(score(seat(tagged))).toEqual({ extras: [], allowed: 0, redundant: [] });
+    });
+
+    it("still scores a member the class invents", () => {
+      expect(score(seat(`${tagged} rewind(): void {}`)).extras).toEqual(["rewind"]);
+    });
+
+    it("still scores the constructor of another class in the file", () => {
+      const other = "export class Ladder { constructor() {} }";
+      expect(score(`${seat(tagged)} ${other}`).extras).toEqual(["Ladder", "constructor"]);
+    });
+
+    it("is extra when no module of the file includes the cited one", () => {
+      expect(score(seat(tagged), ["Ladders"]).extras).toEqual(["Base", "constructor"]);
+    });
+
+    it.each(["stepped_task.rb", "elsewhere.rb"])(
+      "leaves a folded ClassMethods module homed in %s out of the modules that explain the tag",
+      (file) => {
+        const folded = {
+          "SteppedTask::ClassMethods": rubyClass({
+            name: "ClassMethods",
+            file,
+            instance: [{ ...method("announce_all"), file: "stepped_task.rb" }],
+            includes: ["Steps"],
+          }),
+        };
+        expect(score(seat(tagged), ["Steps"], {}, {}, folded).extras).toEqual([]);
+        expect(score(seat(tagged), ["Ladders"], {}, {}, folded).extras).toEqual([
+          "Base",
+          "constructor",
+        ]);
+      },
+    );
+
+    describe("beside a Ruby class of the file", () => {
+      const runner = (includes: string[], file = "stepped_task.rb") => ({
+        Runner: rubyClass({
+          name: "Runner",
+          file,
+          includes,
+          instance: [{ ...method("rewind"), file: "stepped_task.rb" }],
+        }),
+      });
+      const port = `export class Runner { ${tagged} rewind(): void {} }`;
+
+      it("is extra when that class includes the cited module itself", () => {
+        expect(score(seat(tagged), ["Steps"], runner(["Steps"])).extras).toContain("Base");
+      });
+
+      it("is extra when that class is reopened in the file and homed in another", () => {
+        const reopened = runner(["Steps"], "elsewhere.rb");
+        expect(score(seat(tagged), ["Steps"], reopened).extras).toContain("Base");
+      });
+
+      it("is not extra when that class has a TS class of its own", () => {
+        expect(score(`${seat(tagged)} ${port}`, ["Steps"], runner(["Steps"])).extras).toEqual([]);
+      });
+
+      it("is not extra when the file re-exports the TS class of that class", () => {
+        const source = `${seat(tagged)} export { Runner } from "./runner.js";`;
+        const files = {
+          "runner.ts": "export class Runner { constructor() { this.rewind(); } rewind(): void {} }",
+        };
+        expect(score(source, ["Steps"], runner(["Steps"]), files).extras).not.toContain("Base");
+      });
+
+      it("is extra when the TS class implements that class beside another constructor", () => {
+        const source = `
+          ${seat(tagged).replace("class Base", "class Base implements Runner")}
+          export class Ladder { constructor() { announce(); } }
+        `;
+        expect(score(source, ["Steps"], runner(["Steps"])).extras).toContain("Base");
+        expect(score(source, ["Steps"], runner([])).extras).not.toContain("Base");
+      });
+
+      it("is not extra when that class does not include the cited module", () => {
+        expect(score(seat(tagged), ["Steps"], runner([])).extras).toEqual([]);
+      });
+    });
+
+    it("is extra without the tag", () => {
+      expect(score(seat("constructor() {}")).extras).toEqual(["Base", "constructor"]);
+    });
+
+    it("reads a receipt on the statement that seats the class", () => {
+      const receipt = "/** @noRailsEquivalent PERMANENT */";
+      expect(score(seat("", receipt))).toEqual({ extras: [], allowed: 1, redundant: [] });
+      expect(score(seat(tagged, receipt)).redundant).toEqual(["Base"]);
+    });
+
+    it("reads a receipt on a statement that opens with the namespace", () => {
+      const source = `
+        export const SteppedTask = { announceStep(): void {} } as any;
+        /** @noRailsEquivalent PERMANENT */
+        SteppedTask.Base = class Base {};
+      `;
+      expect(score(source)).toEqual({ extras: [], allowed: 1, redundant: [] });
+    });
+  });
+
   it("carries a tag written on a class DECLARATION through to the Allowed totals", () => {
     // The live NullPool/NullConfig shape: Rails nests the class, TS exports it
     // as a sibling and re-attaches it as a static, so the extra name is the

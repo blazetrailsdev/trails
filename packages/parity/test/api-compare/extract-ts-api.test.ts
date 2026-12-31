@@ -25,6 +25,7 @@ import {
   harvestObjectLiteralMethods,
   isRubyStringSubclass,
   packageFingerprint,
+  seatDocNode,
   seatedClassExpression,
   staticClassExpressions,
   tsLiteralValue,
@@ -9341,6 +9342,27 @@ describe("seatedClassExpression", () => {
     for (const stmt of statements("Ns.A = class { };\nNs.B = 1;\nfoo();")) {
       expect(seatedClassExpression(stmt)).toBeUndefined();
     }
+  });
+});
+
+describe("seatDocNode", () => {
+  it.each([
+    "Ns.Name",
+    "(Ns as { Name: unknown }).Name",
+    "(Ns as any).Inner.Name",
+    "(Ns as any)!.Name",
+    '(Ns as any)["Inner"].Name',
+    "((Ns as unknown) as any).Name",
+  ])("finds the node that carries the doc block of `%s = class Name { ... }`", (seat) => {
+    const source = `/** @noRailsEquivalent PERMANENT */\n${seat} = class Name {};`;
+    const [stmt] = ts.createSourceFile(
+      "virtual.ts",
+      source,
+      ts.ScriptTarget.Latest,
+      true,
+    ).statements;
+    const node = seatDocNode(stmt as ts.ExpressionStatement);
+    expect(ts.getJSDocTags(node).map((tag) => tag.tagName.text)).toEqual(["noRailsEquivalent"]);
   });
 });
 

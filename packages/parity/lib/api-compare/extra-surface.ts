@@ -88,7 +88,13 @@
 import * as fs from "fs";
 import * as fsp from "fs/promises";
 import * as path from "path";
-import type { ApiManifest, ClassInfo, MethodInfo, PackageInfo } from "@blazetrails/parity/types";
+import type {
+  ApiManifest,
+  ClassInfo,
+  InlinedFrom,
+  MethodInfo,
+  PackageInfo,
+} from "@blazetrails/parity/types";
 import { OUTPUT_DIR, TS_ONLY_PACKAGES, unitsWith } from "./config.js";
 import {
   SKIP,
@@ -107,7 +113,10 @@ import {
   TS_PARENT_ALIASES,
   buildEntitiesByName,
   resolveEntityByDeclaringFile,
+  collectRubyEntities,
   resolveModuleName,
+  resolveTsOwner,
+  rubyClassClaims,
 } from "./compare.js";
 import { operatorSpelling } from "./operator-order-spelling.js";
 import { stdlibFilesByTsFile, stdlibPrivates } from "./stdlib-privates.js";
@@ -751,6 +760,8 @@ function staleMovedDeclarations(extras: readonly ExtraName[], reason: string): s
 
 import { classifyReason, type Permanence } from "./missing-rails-call-tags.js";
 import { buildPrivatesReport } from "./privates-surface.js";
+import { buildIncludeGraph, includeGraphHosts, type IncludeGraph } from "./include-graph.js";
+import { moduleOfTaggedConstructor, shortName } from "./inlined-bodies.js";
 
 export const description = "list public TS names with no Rails counterpart and gate their receipts";
 
@@ -2490,6 +2501,65 @@ export function inlinedModuleMembers(
 }
 
 /**
+ * The classes `tsFile` declares that stand for the includer of one of its
+ * modules. Their constructor inlines the `initialize` that the module's
+ * `included` hook mixes in, and compare.ts pairs it with that module
+ * (`includerConstructors`), so neither the class nor its constructor is extra.
+ * As there, a Ruby class of the file comes first when it resolves to that TS
+ * class (`resolveTsOwner`) and claims its constructor. It may resolve to any of
+ * `entities`, the file's re-exports included.
+ */
+export function moduleIncluderClasses(
+  tsFile: string,
+  entities: readonly ClassInfo[],
+  includeGraph: IncludeGraph,
+  mirrored: readonly RubyEntity[],
+  rubyPkg: PackageInfo,
+  moduleFqnByShort: Map<string, string[]>,
+): string[] {
+  const constructors = new Map<string, MethodInfo[]>();
+  for (const { name, instanceMethods } of entities) {
+    const ctor = instanceMethods.find((m) => m.name === "constructor");
+    if (ctor !== undefined) pushTo(constructors, name, ctor);
+  }
+  const declaredTags = (ctor: MethodInfo): InlinedFrom[] | undefined =>
+    ctor.file === undefined || ctor.file === tsFile ? ctor.inlinedFrom : undefined;
+  const callSetOf = (owner: string): string[][] | undefined => {
+    const sets = constructors
+      .get(owner)!
+      .flatMap((ctor) => ((ctor.calls ?? declaredTags(ctor)) ? [ctor.calls ?? []] : []));
+    return sets.length === 0 ? undefined : sets;
+  };
+  const owners = new Set(constructors.keys());
+  const bodied = new Set(
+    [...owners].filter((owner) => constructors.get(owner)!.some((ctor) => !ctor.bodyless)),
+  );
+  const ownerOf = (fqn: string): string | undefined => {
+    const hosts = includeGraphHosts(tsFile, shortName(fqn), includeGraph);
+    return (
+      resolveTsOwner(owners, fqn, { hosts, callSetOf }) ??
+      resolveTsOwner(bodied, fqn, { hosts, callSetOf })
+    );
+  };
+  const resolve = (incName: string, contextFqn: string): string =>
+    resolveModuleName(incName, contextFqn, moduleFqnByShort);
+
+  return entities.flatMap(({ name: owner, reExportedFrom, instanceMethods }) => {
+    const ctor = instanceMethods.find((m) => m.name === "constructor");
+    const tags = ctor === undefined ? undefined : declaredTags(ctor);
+    if (reExportedFrom !== undefined || tags === undefined) return [];
+    if (!moduleOfTaggedConstructor(owner, tags, mirrored, rubyPkg.modules, resolve)) return [];
+    const claimed = mirrored.some(
+      ({ fqn }) =>
+        Object.hasOwn(rubyPkg.classes, fqn) &&
+        ownerOf(fqn) === owner &&
+        rubyClassClaims(fqn, owner, tags, rubyPkg, moduleFqnByShort),
+    );
+    return claimed ? [] : [owner];
+  });
+}
+
+/**
  * The Ruby side of a package, bucketed by `.rb`: each file's entities (a
  * reopening file's method-file-filtered), the module short-name index the
  * mixin walk resolves through, and the TS files those `.rb`s cover. Shared
@@ -2668,6 +2738,11 @@ function buildPackageReport(
     if (!m.file || m.reExportedFrom) continue;
     pushTo(tsModulesByFile, m.file, m);
   }
+  const tsEntities = [...Object.values(tsPkg.classes), ...Object.values(tsPkg.modules)];
+  const tsEntitiesByFile = new Map<string, ClassInfo[]>();
+  for (const e of tsEntities) if (e.file) pushTo(tsEntitiesByFile, e.file, e);
+  const includeGraph = buildIncludeGraph(tsEntities);
+  const compared = new Set(collectRubyEntities(rubyPkg).map((e) => e.fqn));
   const tsFileFunctions = tsPkg.fileFunctions ?? {};
   const tsFileConstants = tsPkg.fileConstants ?? {};
   const tsInternalConstants = tsPkg.fileInternalConstants ?? {};
@@ -2953,6 +3028,19 @@ function buildPackageReport(
             rubyPkg.fileHashKeys?.[rubyFile] ?? [],
             scopedAllowed,
           );
+    const mirrored = (rubyFiles.get(rubyFile ?? "") ?? []).filter((e) => compared.has(e.fqn));
+    const includers = moduleIncluderClasses(
+      expectedTs,
+      tsEntitiesByFile.get(expectedTs) ?? [],
+      includeGraph,
+      mirrored,
+      rubyPkg,
+      moduleFqnByShort,
+    );
+    for (const name of includers) {
+      allowed.add(name);
+      scopedAllowed.set(name, new Set(scopedAllowed.get(name)).add("constructor"));
+    }
     const tsNameOwners =
       scopedAllowed.size === 0
         ? undefined
