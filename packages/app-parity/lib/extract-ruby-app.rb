@@ -6,11 +6,12 @@
 # assigns, the calls a schema.rb, a migration or a routes file makes, and the
 # databases config/database.yml names. Read by app-compare.ts and scaffold.ts.
 #
-# Usage: ruby extract-ruby-app.rb '{"filters":[],"models":[]}' < {"<path>":["<level>","<source>"]}
+# Usage: ruby extract-ruby-app.rb '{"filters":[],"models":[],"levels":[],"sorbet":[]}' < {"<path>":["<level>","<source>"]}
 require "json"
 require "pathname"
 require "prism"
 require "psych"
+require_relative "sorbet"
 
 class MacroCall
   NON_LITERAL = "<non-literal>"
@@ -201,11 +202,13 @@ class AppVisitor < Prism::Visitor
     fold_class_methods
     concerns = @models.select { |owner, _| @owned[owner][:concern] || @hooked.include?(owner) }
     macros = @model_file ? { models: @models } : { models: {}, concerns: }
+    macros[:macros] = @models.transform_values { |rows| rows.select { |row| @declared.include?(row[:macro]) } } if @declared.any?
     { methods: @methods, tests: @tests, filters: @filters, permits: @permits, **macros, owners: @owned }
   end
 
-  def initialize(level, macros)
+  def initialize(level, macros, declared)
     super()
+    @declared = declared
     @level = level
     @test_file = level == "tests"
     @model_file = level == "models"
@@ -220,6 +223,7 @@ class AppVisitor < Prism::Visitor
     @borrowed = false
     @test_defs = {}
     @singleton = 0
+    @on_instance = false
     @in_class = false
     @visibility = :public
     @methods = []
@@ -249,7 +253,7 @@ class AppVisitor < Prism::Visitor
   def visit_lambda_node(node) = without_macros { with_paths(@paths.except(*node.locals)) { super } }
 
   def visit_def_node(node)
-    singleton = !node.receiver.nil? || @singleton.positive?
+    singleton = !node.receiver.nil? || @singleton.positive? || @on_instance
     if @test_file && !singleton && node.name.to_s.start_with?("test_")
       key = [@owners.join("::"), @described, node.name]
       @tests.delete(@test_defs[key])
@@ -267,7 +271,7 @@ class AppVisitor < Prism::Visitor
   def visit_call_node(node)
     args = node.arguments&.arguments || []
     receiver = node.receiver&.slice || "self"
-    return with_hook(@singleton, @option_mergers.merge("self" => {}, **receivers_of(node.block, {})), borrowed: @borrowed || !@declaring) { super } if %i[class_eval class_exec module_eval module_exec instance_eval instance_exec].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
+    return with_hook(@singleton, @option_mergers.merge("self" => {}, **receivers_of(node.block, {})), borrowed: @borrowed || !@declaring, on_instance: node.name.start_with?("instance")) { super } if %i[class_eval class_exec module_eval module_exec instance_eval instance_exec].include?(node.name) && receiver != "self" && @option_mergers.key?(receiver)
 
     mark_owner(node, args) if @owners.any? && @singleton.zero? && owner?(receiver)
     @filters.concat(filters_of(node, args)) if @macros.include?(node.name) && @option_mergers.key?(receiver)
@@ -393,12 +397,12 @@ class AppVisitor < Prism::Visitor
     @methods << { owner: @owners.join("::"), name: name.unescaped, singleton: true, scope: true, line: node.location.start_line }
   end
 
-  def with_hook(singleton, option_mergers, declaring = @declaring, in_hook = true, borrowed: @borrowed)
-    saved = [@singleton, @option_mergers, @declaring, @in_hook, @borrowed]
-    @singleton, @option_mergers, @declaring, @in_hook, @borrowed = singleton, option_mergers, declaring, in_hook, borrowed
+  def with_hook(singleton, option_mergers, declaring = @declaring, in_hook = true, borrowed: @borrowed, on_instance: @on_instance)
+    saved = [@singleton, @option_mergers, @declaring, @in_hook, @borrowed, @on_instance]
+    @singleton, @option_mergers, @declaring, @in_hook, @borrowed, @on_instance = singleton, option_mergers, declaring, in_hook, borrowed, on_instance
     yield
   ensure
-    @singleton, @option_mergers, @declaring, @in_hook, @borrowed = saved
+    @singleton, @option_mergers, @declaring, @in_hook, @borrowed, @on_instance = saved
   end
 
   def receivers_of(block, options)
@@ -431,15 +435,16 @@ class AppVisitor < Prism::Visitor
     @owners.push(node.constant_path.slice)
     @owned[@owners.join("::")] ||= { class: in_class, superclass:, abstract: false, line: node.location.start_line, namespace: true }
     @owned[@owners.join("::")][:namespace] &&= superclass.nil? && namespace?(node.body, in_class)
-    saved = [@singleton, @in_class, @declaring]
+    saved = [@singleton, @in_class, @declaring, @on_instance]
     @singleton = 0
+    @on_instance = false
     @in_class = in_class
-    @declaring = @model_file || (!in_class && !@test_file)
+    @declaring = @model_file || @declared.any? || (!in_class && !@test_file)
     @models[@owners.join("::")] ||= [] if @declaring
     described = [{ name: @owners.last.split("::").last, interpolated: false }] if in_class
     with_visibility(:public) { with_described(described) { yield } }
   ensure
-    @singleton, @in_class, @declaring = saved
+    @singleton, @in_class, @declaring, @on_instance = saved
     @owners.pop
   end
 
@@ -1019,10 +1024,12 @@ class RoutesVisitor < Prism::Visitor
 end
 
 macros = JSON.parse(ARGV.fetch(0)).transform_values { |names| names.map(&:to_sym) }
-MacroCall.app_macros = macros["models"]
 files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, (level, source)|
   next [file, DatabaseReader.new(source).extracted] if level == "databases"
 
+  source = Sorbet.strip(source) if macros["sorbet"].any?
+  declared = %w[jobs other].include?(level) ? macros["levels"] : []
+  MacroCall.app_macros = macros["models"] + declared
   visitor =
     case level
     when "schema" then SchemaVisitor.new
@@ -1030,7 +1037,7 @@ files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, (level, s
     when "config" then ConfigVisitor.new
     when "spec" then SpecVisitor.new
     when "routes" then RoutesVisitor.new
-    else AppVisitor.new(level, macros["filters"])
+    else AppVisitor.new(level, macros["filters"], declared)
     end
   Prism.parse(source).value.accept(visitor)
   [file, visitor.extracted]

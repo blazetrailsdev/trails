@@ -4,11 +4,19 @@ import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { compareApp, extractRuby, main, type ItemResult } from "../lib/app-compare.js";
+import {
+  compareApp,
+  extractRuby,
+  main,
+  openCache,
+  readCalls,
+  type ItemResult,
+} from "../lib/app-compare.js";
 import { classifyGems, loadGemRegistry } from "../lib/deps.js";
 import { resolveLevels, type LevelsConfig } from "../lib/levels.js";
 import type { App } from "../lib/load-config.js";
 import { looseLinks, plan } from "../lib/plan.js";
+import type { LevelUses } from "../lib/readiness.js";
 import type { Report } from "../lib/report.js";
 import { scaffold } from "../lib/scaffold.js";
 import { CONSIDERED } from "../lib/unread.js";
@@ -183,7 +191,7 @@ export class Shelf { books() {} }`;
     });
     await main(app, ["--missing"]);
     expect(lines.slice(lines.findIndex((l) => l.startsWith("app unread")))).toEqual([
-      "app unread files: 8 (.tools 1, . 1, config/locales/admin 1, config 2, db 1, engines/pay/lib 1, lib/tasks 1)",
+      "app unread files: 8 (.tools 1, . 1, config/locales/admin 1, config 2, db 1 and 2 more)",
       ...[...unread].sort().map((file) => `      - ${file}`),
       "app methods skipped by name: 2 (to_h 1, == 1)",
       "      - A#to_h (app/models/a.rb:2)",
@@ -315,6 +323,183 @@ end`,
     expect(first[at + 1]).toMatch(/^ {10}M\d+ belongs_to :next \(app\/models\/m\d+\.rb:2\)$/);
     expect(first).toHaveLength(at + 2);
     expect(await steps()).toEqual(first);
+    expect(first.at(-3)).toMatch(
+      /^ {3}2\.( app\/models\/m\d+\.rb,?){5} and 7 more: port together$/,
+    );
+
+    const link = '\n  belongs_to :next, class_name: "M4"\nend';
+    for (let i = 0; i < 12; i++) {
+      const again = `; belongs_to :again, class_name: "M${(i + 1) % 12}"\nend`;
+      files[`rails/app/models/m${i}.rb`] =
+        i === 3
+          ? "class M3 < ApplicationRecord; end"
+          : files[`rails/app/models/m${i}.rb`].replace("\nend", again);
+    }
+    await appOf({ ...files, "rails/config/initializers/m3.rb": `class M3${link}` });
+    expect(await steps()).toContain("          M3 belongs_to :next (config/initializers/m3.rb:2)");
+  });
+
+  it("reads a def in instance_eval as a singleton method", async () => {
+    const app = await appOf({
+      "rails/app/models/concerns/a.rb": `module A
+  def self.included(base)
+    base.instance_eval { def one = 1; belongs_to :author }
+    base.instance_exec(1) { |n| def two = 1 }
+    base.class_eval { def three = 1 }
+  end
+end`,
+    });
+    const { methods, models } = (await extractRuby(app))["app/models/concerns/a.rb"];
+    const own = methods.filter((m) => m.singleton).map((m) => m.name);
+    expect(own).toEqual(["included", "one", "two"]);
+    expect(methods.at(-1)).toMatchObject({ name: "three", singleton: false });
+    expect(models!.A.map((row) => `${row.macro} ${row.name}`)).toEqual(["belongs_to author"]);
+  });
+
+  it("compares the macros of jobs and other, and names one no class calls", async () => {
+    const macros = { sidekiq_options: ["retry"], gone: [] };
+    const files = {
+      "rails/app/jobs/a_job.rb":
+        "class AJob\n  sidekiq_options queue: :low, retry: 3\n  def perform = sidekiq_options(1)\nend",
+      "port/app/jobs/a-job.ts":
+        'export class AJob { static { this.sidekiqOptions({ queue: "low", retry: 3 }); } perform() {} }',
+      "rails/app/serializers/b_serializer.rb": "class BSerializer\n  attributes :id, :title\nend",
+      "port/app/serializers/b-serializer.ts":
+        'export class BSerializer { static { this.attributes("id"); this.attributes("isbn"); } }',
+    };
+    const app = await appOf(files, { jobs: { macros }, other: { macros: { attributes: [] } } });
+    await main(app, ["--missing"]);
+    expect(lines).toContain("app jobs: 2/2 (100.0%), 1/1 files ported, 0 excluded");
+    expect(lines.filter((l) => /^ {6}|macro/.test(l))).toEqual([
+      "  macro gone is called in no class body of this level",
+      "      - BSerializer attributes title (app/serializers/b_serializer.rb:2)",
+      "      + BSerializer attributes isbn",
+    ]);
+    const plain = (await itemsOf({ ...app, levels: resolveLevels() })).map((i) => i.name);
+    expect(plain).toEqual(["AJob#perform", "BSerializer"]);
+  });
+
+  const where = ["r.rb:1", "ported"];
+  const none = { includes: [], extends: [], included: {} };
+  const of = (own: object) => ({ ...none, class: own, instance: own });
+  const entities = {
+    "ActiveRecord::Base": of({ where, load: ["r.rb:2", "unported"] }),
+    "ActionController::Base": of({ params: where }),
+    "ActionView::Base": of({ link_to: where }),
+    "ActiveSupport::TestCase": of({ travel_to: where }),
+  };
+  const manifest = JSON.stringify({ version: "v1", entities });
+  const readinessOf = async (files: Record<string, string>, config?: LevelsConfig) => {
+    const record = "class ApplicationRecord < ActiveRecord::Base; end";
+    const own = { "rails.json": manifest, "rails/app/models/application_record.rb": record };
+    const app = { ...(await appOf({ ...own, ...files }, config)), manifest: `${dir}/rails.json` };
+    lines.length = 0;
+    await main(app, ["--readiness", "--json"]);
+    return { app, levels: (JSON.parse(lines[0]) as Report).readiness!.levels };
+  };
+  const namesOf = (level: LevelUses) =>
+    [...level.unresolved, ...level.undefined].map((u) => u.name);
+
+  it("reads through Sorbet's annotations", async () => {
+    const book = `class Book < ApplicationRecord
+  extend T::Sig
+  include T::Helpers
+  abstract!
+  Elem = type_member
+  sig { params(name: String).returns(T::Boolean) }
+  def rename(name) = T.must(owner).update(name: T.let(name, String))
+  sig do
+    void
+  end
+  def a = Book.where(a: 1).nme
+end`;
+    const point = `class Point < T::Struct
+  const :x, Integer, default: 1
+  prop :y, T.nilable(Integer)
+  def sum = x.plus(y)
+end
+class Color < T::Enum; enums do Red = new("r") end; end`;
+    const files = {
+      "rails/app/models/book.rb": book,
+      "rails/app/models/point.rb": point,
+      "rails/app/controllers/books_controller.rb":
+        "class BooksController < ActionController::Base\n  extend T::Sig\n  sig { void }\n  def show = params\nend",
+    };
+    const { app, levels } = await readinessOf(files);
+    const found = [...levels.models!.unresolved, ...levels.models!.undefined];
+    expect(found.map((use) => `${use.name} ${use.sites}`).sort()).toEqual([
+      "Book.owner app/models/book.rb:7",
+      "Book.where.nme app/models/book.rb:11",
+      "owner.update app/models/book.rb:7",
+      "x.plus app/models/point.rb:4",
+    ]);
+    expect(levels.controllers).toMatchObject({ calls: 1, undefined: [] });
+    expect((await itemsOf(app)).map((i) => i.name).join(" ")).toBe(
+      "BooksController#show ApplicationRecord Book#rename Book#a Point#sum Color",
+    );
+
+    const own = "module T; def self.must(x) = x; end\nclass Shelf; sig; def a = T.must(1); end";
+    const kept = await readinessOf({ "rails/app/models/shelf.rb": own });
+    expect(namesOf(kept.levels.models!)).toContain("Shelf.sig");
+  });
+
+  it("counts calls to the gems trails covers apart from those with no port", async () => {
+    const { levels } = await readinessOf({
+      "rails/Gemfile.lock":
+        "GEM\n  specs:\n    acme-kit (1.0)\n    widget (1.0)\n\nDEPENDENCIES\n  acme-kit\n  widget\n",
+      "rails/app/models/widget.rb": "module Widget; end",
+      "rails/app/models/c.rb":
+        "class C\n  def a = I18n.t(:a)\n  def b = I18n.with_locale(:a)\n  def c = AcmeKit::Client.go\n  def d = Pay.x\n  def e = Widget.x\nend",
+    });
+    const { coveredGems, unportedGems } = levels.models!;
+    const listed = [coveredGems, unportedGems].map((uses) => uses.map((u) => `${u.name} ${u.at}`));
+    expect(listed).toEqual([
+      ["I18n.t i18n", "I18n.with_locale i18n"],
+      ["AcmeKit::Client.go acme-kit"],
+    ]);
+    expect(namesOf(levels.models!)).toEqual(["Pay.x", "Widget.x"]);
+  });
+
+  it("reads the files a level's paths claim, an engine's as the app's", async () => {
+    const files = {
+      "rails/packs/pay/app/models/pay/bill.rb":
+        "class Pay::Bill < ApplicationRecord\n  def a = Pay::Bill.where(a: 1).nme\nend",
+      "rails/packs/pay/app/controllers/pay/bills_controller.rb":
+        "module Pay; class BillsController < ActionController::Base; def a = params; end; end",
+      "rails/packs/pay/app/views/pay/bills/show.html.erb": "<%= link_to 1, 2 %>",
+      "rails/spec/models/a_spec.rb": "travel_to 1",
+    };
+    const paths = (level: string) => ({ paths: [`**/app/${level}/**`] });
+    const config = Object.fromEntries(["models", "controllers", "views"].map((l) => [l, paths(l)]));
+    const { app, levels } = await readinessOf(files, config);
+    const calls = Object.entries(levels).map(([level, uses]) => `${level} ${uses.calls}`);
+    expect(calls).toEqual(["models 1", "controllers 1", "views 1", "tests 1"]);
+    expect(namesOf(levels.models!)).toEqual(["Pay::Bill.where.nme"]);
+    const cache = await openCache(app);
+    await readCalls(app, cache, await extractRuby(app, cache));
+    expect(cache.parsed).toEqual([]);
+  });
+
+  it("shows the first of a long list, and all of it with --all", async () => {
+    const calls = Array.from({ length: 60 }, (_, i) => `  def m${i} = Book.load(gone${i}.x)`);
+    const book = `class Book < ApplicationRecord\n${calls.join("\n")}\nend`;
+    const { app } = await readinessOf({ "rails/app/models/book.rb": book });
+    const show = async (...args: string[]) => {
+      lines.length = 0;
+      await main({ ...app, surfaces: ["tests"] }, ["--readiness", "--missing", ...args]);
+      return lines
+        .join("\n")
+        .split("\n")
+        .filter((l) => /^ {6}([ ?]|- Active)/.test(l));
+    };
+    const short = await show();
+    expect(short.slice(0, 7)).toEqual([
+      "      - ActiveRecord::Base.load (r.rb:2): 60",
+      ...[2, 3, 4, 5, 6].map((line) => `          app/models/book.rb:${line}`),
+      "          and 55 more",
+    ]);
+    expect(short).toContain("      ? and 10 more unresolved");
+    expect((await show("--all")).filter((l) => l.includes("? unresolved"))).toHaveLength(60);
   });
 });
 

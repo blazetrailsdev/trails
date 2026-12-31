@@ -2,7 +2,7 @@ import { candidatesFor, type RubyFile } from "./app-compare.js";
 import { DATABASE_YML, schemaLevelOf } from "./databases.js";
 import { roleOf, type ResolvedLevels } from "./levels.js";
 import type { App } from "./load-config.js";
-import type { Report } from "./report.js";
+import { listed, type Report } from "./report.js";
 import { Dir, File, globFiles } from "./sibling.js";
 
 export interface SkippedMethod {
@@ -47,25 +47,28 @@ export function skippedMethods(
   });
 }
 
-function counted(names: readonly string[]): string {
+function counted(names: readonly string[]): string[] {
   const counts = new Map<string, number>();
   for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return [...counts].map(([name, count]) => `${name} ${count}`).join(", ");
+  return [...counts].map(([name, count]) => `${name} ${count}`);
 }
 
 export function unreadLines(
   name: string,
   { unread = [], skippedMethods: skipped = [] }: Pick<Report, "unread" | "skippedMethods">,
   isDetailed: boolean,
+  isAll = false,
 ): string[] {
   const list = (lines: string[]): string[] => (isDetailed ? lines.map((l) => `      - ${l}`) : []);
   const directories = counted(unread.map((file) => File.dirname(file)));
   const names = counted(skipped.map((m) => /[#.](.+)$/.exec(m.name)![1]));
   return [
-    ...(unread.length > 0 ? [`${name} unread files: ${unread.length} (${directories})`] : []),
+    ...(unread.length > 0
+      ? [`${name} unread files: ${unread.length} (${listed(directories, isAll)})`]
+      : []),
     ...list(unread),
     ...(skipped.length > 0
-      ? [`${name} methods skipped by name: ${skipped.length} (${names})`]
+      ? [`${name} methods skipped by name: ${skipped.length} (${listed(names, isAll)})`]
       : []),
     ...list(skipped.map((m) => `${m.name} (${m.rubyFile}:${m.line})`)),
   ];

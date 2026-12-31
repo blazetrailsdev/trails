@@ -1981,7 +1981,9 @@ export function extractFromProgram(
         for (const isStatic of seats) {
           const members = isStatic ? entity.classMethods : entity.instanceMethods;
           const generated: { name: string; writer: boolean }[] = [];
-          if (isStatic ? attr.reader : attr.instanceReader) generated.push({ name, writer: false });
+          if (isStatic ? attr.reader : attr.instanceReader) {
+            generated.push({ name: name.replace(/=$/, ""), writer: name.endsWith("=") });
+          }
           if (isStatic ? attr.writer : attr.instanceWriter) generated.push({ name, writer: true });
           if (predicate !== undefined && (isStatic ? attr.reader : attr.instanceReader)) {
             generated.push({ name: predicate, writer: false });
@@ -4986,7 +4988,7 @@ function sameFileConstStrings(name: string, sourceFile: ts.SourceFile): string[]
   return undefined;
 }
 
-/** The base parameter's name when `node` sits in a module literal's `[included](base)` method. */
+/** The base parameter's name when `node` sits in the `[included](base)` of a module literal or a module class. */
 function includedHookBase(node: ts.Node): string | undefined {
   for (let cur: ts.Node | undefined = node.parent; cur; cur = cur.parent) {
     if (
@@ -4994,7 +4996,7 @@ function includedHookBase(node: ts.Node): string | undefined {
       ts.isComputedPropertyName(cur.name) &&
       ts.isIdentifier(cur.name.expression) &&
       cur.name.expression.text === "included" &&
-      ts.isObjectLiteralExpression(cur.parent)
+      (ts.isObjectLiteralExpression(cur.parent) || ts.isClassDeclaration(cur.parent))
     ) {
       const base = cur.parameters[0]?.name;
       return base && ts.isIdentifier(base) ? base.text : undefined;
@@ -5007,7 +5009,8 @@ function includedHookBase(node: ts.Node): string | undefined {
  * `delegate.call(Klass.prototype, "m", …, { to: "target" })`, or
  * `delegate.call(PlainModule, …)` for a plain-object module, at a file's top level —
  * Ruby's `delegate :m, to: :target` in a class module's body
- * (`core_ext/module/delegation.rb:171`), which defines instance readers only.
+ * (`core_ext/module/delegation.rb:171`), which defines instance methods. In an
+ * `[included](base)` hook, `delegate.call(base, …)` is `singleton_class.delegate`, on the class.
  */
 function readPrototypeDelegateCall(
   node: ts.CallExpression,
@@ -5015,13 +5018,14 @@ function readPrototypeDelegateCall(
 ): ClassAttributeCall | null {
   const [recv, ...rest] = node.arguments;
   const enclosing = enclosingEntity(node);
-  const hookBase = enclosing?.seatsModule ? includedHookBase(node) : undefined;
+  const hookBase = includedHookBase(node);
+  const isOnBase = recv !== undefined && ts.isIdentifier(recv) && recv.text === hookBase;
   const receiver =
     recv === undefined
       ? undefined
       : hookBase !== undefined
-        ? prototypeReceiver(recv) === hookBase
-          ? enclosing!.name
+        ? isOnBase || prototypeReceiver(recv) === hookBase
+          ? enclosing?.name
           : undefined
         : ts.isIdentifier(recv)
           ? sameFileObjectModule(recv.text, sourceFile)
@@ -5053,9 +5057,9 @@ function readPrototypeDelegateCall(
   return {
     receiver,
     names,
-    reader: false,
+    reader: isOnBase,
     writer: false,
-    instanceReader: true,
+    instanceReader: !isOnBase,
     instanceWriter: false,
     instancePredicate: false,
     line: sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1,

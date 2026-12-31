@@ -221,6 +221,33 @@ function homeOf(constant: string, from: string, homes: Map<string, Home>, isSupe
     .find(({ file }) => file !== undefined);
 }
 
+function methodsIn({ methods }: RubyFile, owner: string, singleton: boolean): RubyMethod[] {
+  return methods.filter((m) => m.owner === owner && m.singleton === singleton && !m.scope);
+}
+
+function overriddenBy(
+  method: RubyMethod,
+  info: RubyFile,
+  code: Readonly<Record<string, RubyFile>>,
+  homes: Map<string, Home>,
+): RubyMethod[] {
+  const found: RubyMethod[] = [];
+  if (method.owner === "" || (method.name === "initialize" && !method.singleton)) return found;
+  const seen: string[] = [];
+  let { owner } = method;
+  while (!seen.includes(owner)) {
+    seen.push(owner);
+    const superclass = info.owners?.[owner]?.superclass;
+    if (superclass == null || !isConstant(superclass)) break;
+    const home = homeOf(superclass, owner, homes, true);
+    if (home === undefined) break;
+    [owner, info] = [home.owner, code[home.file!]];
+    const siblings = methodsIn(info, owner, method.singleton);
+    found.push(...siblings.filter((m) => m.name === method.name).slice(-1));
+  }
+  return found;
+}
+
 class ScaffoldedFile {
   readonly #imports = new Map<string, Set<string>>();
   readonly #sources = new Map<string, string>();
@@ -237,6 +264,7 @@ class ScaffoldedFile {
     private readonly rubyFile: string,
     private readonly code: Readonly<Record<string, RubyFile>>,
     private readonly homes: Map<string, Home>,
+    private readonly overrides: Map<string, [RubyMethod, RubyMethod[]][]>,
     private readonly appMacros: object = {},
   ) {
     const info = (this.info = code[rubyFile]);
@@ -448,34 +476,13 @@ class ScaffoldedFile {
     return this.use(`type ${name}`, module);
   }
 
-  private overridden(method: RubyMethod, info = this.info): RubyMethod[] {
-    const found: RubyMethod[] = [];
-    if (method.owner === "" || (method.name === "initialize" && !method.singleton)) return found;
-    const seen: string[] = [];
-    let { owner } = method;
-    while (!seen.includes(owner)) {
-      seen.push(owner);
-      const superclass = info.owners?.[owner]?.superclass;
-      if (superclass == null || !isConstant(superclass)) break;
-      const home = homeOf(superclass, owner, this.homes, true);
-      if (home === undefined) break;
-      [owner, info] = [home.owner, this.code[home.file!]];
-      const siblings = this.methodsOf(owner, method.singleton, info);
-      found.push(...siblings.filter((m) => m.name === method.name).slice(-1));
-    }
-    return found;
+  private overridden(method: RubyMethod): RubyMethod[] {
+    return overriddenBy(method, this.info, this.code, this.homes);
   }
 
   private hasOverride(method: RubyMethod, test: (override: RubyMethod) => boolean): boolean {
-    return Object.values(this.code).some((info) =>
-      info.methods.some(
-        (m) =>
-          m.name === method.name &&
-          m.singleton === method.singleton &&
-          test(m) &&
-          this.overridden(m, info).includes(method),
-      ),
-    );
+    const overrides = this.overrides.get(method.name) ?? [];
+    return overrides.some(([m, overridden]) => overridden.includes(method) && test(m));
   }
 
   private isOutgrown(method: RubyMethod): boolean {
@@ -599,8 +606,8 @@ class ScaffoldedFile {
     });
   }
 
-  private methodsOf(owner: string, singleton: boolean, { methods } = this.info): RubyMethod[] {
-    return methods.filter((m) => m.owner === owner && m.singleton === singleton && !m.scope);
+  private methodsOf(owner: string, singleton: boolean): RubyMethod[] {
+    return methodsIn(this.info, owner, singleton);
   }
 
   private classFor(name: string, { superclass, abstract, line }: RubyOwner): string {
@@ -764,8 +771,16 @@ export async function scaffoldFiles(
     if (!isTest && ownersOf(info).length + info.methods.length > 0) planned.push(rubyFile);
   }
   const homes = homesOf(code);
+  const overrides = new Map<string, [RubyMethod, RubyMethod[]][]>();
+  for (const info of Object.values(code)) {
+    for (const method of info.methods) {
+      const overridden = overriddenBy(method, info, code, homes);
+      if (overridden.length === 0) continue;
+      overrides.set(method.name, [...(overrides.get(method.name) ?? []), [method, overridden]]);
+    }
+  }
   for (const rubyFile of planned) {
-    const file = new ScaffoldedFile(rubyFile, code, homes, levels.models.macros);
+    const file = new ScaffoldedFile(rubyFile, code, homes, overrides, levels.models.macros);
     files[rubyFileToTs(rubyFile)] = file.render();
   }
   const { databases } = rubyFiles[DATABASE_YML] ?? {};

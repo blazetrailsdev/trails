@@ -2,6 +2,7 @@
 
 require "json"
 require "prism"
+require_relative "sorbet"
 
 %w[base64 bigdecimal date digest erb fileutils ipaddr logger net/http openssl pathname securerandom set tempfile time uri yaml].each do |lib|
   require lib
@@ -322,8 +323,11 @@ class CallVisitor < Prism::Visitor
     args = node.arguments&.arguments || []
     names = args.grep(Prism::SymbolNode).map(&:unescaped)
     options = args.last.is_a?(Prism::KeywordHashNode) ? hash_of(args.last) : {}
+    line = node.location.start_line
     case node.name
-    when :include, :prepend then entity[:includes].concat(args.map(&:slice))
+    when :include, :prepend
+      entity[:includes].concat(args.map(&:slice))
+      args.each { |arg| entity[:lines]["include #{arg.slice}"] ||= line }
     when :extend then entity[:extends].concat(args.map(&:slice))
     when :scope then entity[:scopes].concat(names)
     when :table_name= then entity[:table] = text_of(args.first)
@@ -344,6 +348,7 @@ class CallVisitor < Prism::Visitor
     named = options.slice(*%w[class_name through source source_type]).transform_values { |value| text_of(value) }
     dynamic = node.name == :delegated_type || (options.key?("polymorphic") && !named.key?("source_type"))
     entity[:associations][name] = { macro: node.name, dynamic:, **named } if name
+    entity[:lines]["#{node.name} #{name}"] ||= node.location.start_line if name
   end
 
   def declare_attached(macro, name, options)
@@ -457,7 +462,7 @@ class CallVisitor < Prism::Visitor
   def with_owner(node, superclass)
     name = node.constant_path.slice
     @owners.push(name.start_with?("::") ? name.delete_prefix("::") : [@owners.last, name].compact.join("::"))
-    @entities[@owners.last] ||= { module: node.is_a?(Prism::ModuleNode), superclass:, includes: [], extends: [], instance: [], class: [], scopes: [], attributes: [], enums: [], identifiers: [], associations: {} }
+    @entities[@owners.last] ||= { module: node.is_a?(Prism::ModuleNode), superclass:, includes: [], extends: [], instance: [], class: [], scopes: [], attributes: [], enums: [], identifiers: [], associations: {}, lines: {} }
     with_side(:class) { with_writes(node) { yield } }
   ensure
     @owners.pop
@@ -484,7 +489,8 @@ files = JSON.parse($stdin.read.force_encoding("UTF-8")).to_h do |file, source|
   next [file, RouteVisitor.new(JSON.parse(source)).names] if ARGV.first == "routes"
   next [file, InflectionVisitor.read(source).then { |read| { acronyms: read.acronyms, rules: read.rules } }] if ARGV.first == "inflections"
   visitor = CallVisitor.new
-  root = Prism.parse(file.end_with?(".erb") ? ruby_of(source) : source).value
+  source = ruby_of(source) if file.end_with?(".erb")
+  root = Prism.parse(ARGV.last == "sorbet" ? Sorbet.strip(source) : source).value
   root.accept(visitor)
   [file, visitor.extracted]
 end

@@ -1,13 +1,20 @@
-import { extractRuby, openCache, readCalls, requireManifest, runRuby } from "./app-compare.js";
-import { compareGems, gemItems, parseLockfile, type GemResult, type LockedGem } from "./deps.js";
+import { readCalls, requireManifest, runRuby } from "./app-compare.js";
+import {
+  compareGems,
+  gemItems,
+  parseLockfile,
+  plain,
+  type GemResult,
+  type LockedGem,
+} from "./deps.js";
 import { cacheFile } from "./extract-cache.js";
 import { isSurfaceDisabled, levelOf, type Level } from "./levels.js";
 import type { App } from "./load-config.js";
 import { ParityError } from "./parity-error.js";
-import { portOrder } from "./plan.js";
-import { printRails } from "./rails-version.js";
+import { checkPlan, portOrder, readApp } from "./plan.js";
+import { APPLICATION, printRails } from "./rails-version.js";
 import { Resolver, type CallFile, type RailsManifest } from "./readiness.js";
-import { buildReport } from "./report.js";
+import { buildReport, listed } from "./report.js";
 import { isLeftOut } from "./scaffold.js";
 import { File } from "./sibling.js";
 
@@ -28,8 +35,6 @@ interface UnportedGem extends GemResult {
   source: Pick<GemSource, "files" | "defs" | "native"> | null;
 }
 
-const plain = (name: string): string => name.replace(/[-_:]/g, "").toLowerCase();
-
 const isNamedFor = (constant: string, gem: string): boolean =>
   plain(constant.split("::")[0]) === plain(gem);
 
@@ -47,7 +52,8 @@ class GemConstants {
     private readonly resolver: Resolver,
   ) {
     for (const [file, { entities }] of Object.entries(files)) {
-      const [, autoloaded] = /^(?:app\/[^/]+\/(?:concerns\/)?|lib\/)(.+)\.rb$/.exec(file) ?? [];
+      const [, autoloaded] =
+        /(?:^|\/)(?:app\/[^/]+\/(?:concerns\/)?|lib\/)(.+)\.rb$/.exec(file) ?? [];
       for (const fqn of Object.keys(entities)) {
         const defined = fqn.toLowerCase().replaceAll("::", "/");
         if (autoloaded?.replaceAll("_", "") === defined) this.#autoloaded.add(fqn);
@@ -141,9 +147,9 @@ async function readSites(
   { entities }: RailsManifest,
   sources: Sources,
   names: readonly string[],
+  { cache, rubyFiles }: Awaited<ReturnType<typeof readApp>>,
 ): Promise<Map<string, UnportedGem["sites"]>> {
-  const cache = await openCache(app);
-  const [files, known] = await readCalls(app, cache, await extractRuby(app, cache));
+  const [files, known] = await readCalls(app, cache, rubyFiles);
   await cache.save();
   const resolver = new Resolver(entities, files, known);
   const constants = new GemConstants(sources, names, entities, files, resolver);
@@ -165,7 +171,11 @@ async function readSites(
   return sites;
 }
 
-export async function readGemOrder(app: App, isFetched = false) {
+export async function readGemOrder(
+  app: App,
+  isFetched = false,
+  ruby?: Awaited<ReturnType<typeof readApp>>,
+) {
   if (isSurfaceDisabled("deps", app.levels)) throw new ParityError("the gems level is disabled");
   const rails = await requireManifest(app);
   const results = await compareGems(app.rubyRoot, app, rails);
@@ -181,7 +191,7 @@ export async function readGemOrder(app: App, isFetched = false) {
   const read = results.filter((g) => g.status !== "framework").map((g) => g.gem);
   const sources = await readSources(app, gems, read, isFetched ? names : []);
 
-  const sites = await readSites(app, rails, sources, names);
+  const sites = await readSites(app, rails, sources, names, ruby ?? (await readApp(app)));
   const rows = new Map(
     unported.map((result): [string, UnportedGem] => {
       const { gem } = result;
@@ -192,9 +202,7 @@ export async function readGemOrder(app: App, isFetched = false) {
         {
           ...result,
           sites: own,
-          count: Object.values(own)
-            .flat()
-            .filter((site) => /^(app|config|lib)\//.test(site)).length,
+          count: Object.entries(own).flatMap(([level, at]) => (level === "tests" ? [] : at)).length,
           needs: requiresOf(gem).filter((name) => names.includes(name)),
           source:
             rubyFiles === undefined ? null : { files: rubyFiles, defs: defs!, native: native! },
@@ -224,38 +232,37 @@ function describeGem({ gem, version, status, direct, score, count, source }: Unp
   return `${gem}${version === null ? "" : ` ${version}`} (${status}): ${notes.join(", ")}`;
 }
 
-function detailLines({ needs, sites }: UnportedGem): string[] {
-  const lines = needs.length > 0 ? [`needs ${needs.join(", ")}`] : [];
+function detailLines({ needs, sites }: UnportedGem, isAll: boolean): string[] {
+  const lines = needs.length > 0 ? [`needs ${listed(needs, isAll)}`] : [];
   for (const [level, own] of Object.entries(sites)) {
-    lines.push(`${level} ${own.length}${level === "tests" ? "" : `: ${own.join(", ")}`}`);
+    lines.push(`${level} ${own.length}${level === "tests" ? "" : `: ${listed(own, isAll)}`}`);
   }
   return lines.map((line) => `          ${line}`);
 }
 
 export async function planGems(app: App, args: readonly string[]): Promise<number> {
-  const unknown = args.find((arg) => arg !== "--fetch");
-  if (unknown !== undefined) throw new ParityError(`unknown argument ${unknown}`);
-  if (!(await File.isDirectoryAsync(app.rubyRoot))) {
-    throw new ParityError(`the Rails app ${app.rubyRoot} is not a directory`);
-  }
-  await printRails(app);
-  const { steps, unused } = await readGemOrder(app, args.includes("--fetch"));
+  await checkPlan(app, args, ["--all", "--fetch"]);
+  const isAll = args.includes("--all");
+  const ruby = await readApp(app);
+  await printRails(app, ruby.rubyFiles[APPLICATION]);
+  const { steps, unused } = await readGemOrder(app, args.includes("--fetch"), ruby);
   const size = `${steps.flat().length} gems in ${steps.length} steps`;
   console.log(`${app.name} gem order: ${size}, ${unused.length} possibly unused`);
   for (const [i, group] of steps.entries()) {
     const number = `${i + 1}.`.padStart(5);
+    const names = group.map((g) => g.gem);
     if (group.length > 1) {
-      console.log(`${number} ${group.map((g) => g.gem).join(", ")}: port together`);
+      console.log(`${number} ${listed(names, isAll)}: port together`);
     }
     for (const row of group) {
       console.log(`${group.length > 1 ? "        " : `${number} `}${describeGem(row)}`);
-      for (const line of detailLines(row)) console.log(line);
+      for (const line of detailLines(row, isAll)) console.log(line);
     }
   }
   if (unused.length > 0) console.log("  possibly unused:");
   for (const row of unused) {
     console.log(`      ${describeGem(row)}`);
-    for (const line of detailLines(row)) console.log(line);
+    for (const line of detailLines(row, isAll)) console.log(line);
   }
   if ([...steps.flat(), ...unused].some((row) => row.source === null)) {
     const hint = args.includes("--fetch")

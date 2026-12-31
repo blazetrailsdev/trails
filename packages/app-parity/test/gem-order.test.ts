@@ -134,7 +134,7 @@ describe.runIf(hasRuby)("plan gems", () => {
         "          tests 1",
         "  source not found: install the bundle, or pass --fetch to download the gems",
       ]);
-      await expect(planGems(app, ["--all"])).rejects.toThrow("unknown argument --all");
+      await expect(planGems(app, ["--al"])).rejects.toThrow("unknown argument --al");
       const unset = { ...app, manifest: undefined };
       await expect(planGems(unset, [])).rejects.toThrow("no Rails manifest");
     });

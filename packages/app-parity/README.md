@@ -46,6 +46,7 @@ pnpm trails-parity --surface api --missing   # one surface, listing what is miss
 pnpm trails-parity --readiness     # also, the Rails APIs the app calls that trails lacks
 pnpm trails-parity plan            # the order to port the models in
 pnpm trails-parity plan gems       # which unported gem to port next
+pnpm trails-parity plan --all      # every call site, not the first five
 pnpm trails-parity gem init rotp   # start a port of a gem in packages/rotp
 pnpm trails-parity gem packages/rotp   # how much of the gem that package ports
 pnpm trails parity --json          # the same tool, as a trails command
@@ -78,6 +79,16 @@ The report ends with what it left out, neither of which changes the score:
   no name in the port can be matched to them: `to_h`, `==`, `inspect`, `self.included`.
 
 `--missing` lists both, and `--json` has them as `unread` and `skippedMethods`.
+
+Long lists are cut short, so that the output of a large app stays readable. A list of call sites,
+directories or names on one line shows its first five and `and N more`. `--readiness --missing` shows the 50 most
+frequent names of each kind in each level, and the lines of one test file stop at 50. `--all`, which `plan` and `plan gems`
+take too, prints everything, and `--json` always has everything.
+
+An app that uses [Sorbet](https://sorbet.org) is read as if its annotations were not there: `sig`, `extend T::Sig`,
+`abstract!`, `type_member` and the like are no calls, `T.must(x)`, `T.let(x, …)`, `T.cast`, `T.unsafe` and `T.bind` are `x`,
+the `const` and `prop` of a `T::Struct` are readers, and a `T::Enum` is a class with constants. An app
+that defines a `T` or a `sig` of its own is read as written.
 
 The `schema` level also counts the dumps and migrations that `config/database.yml` names
 elsewhere (see [Items](#items)).
@@ -193,7 +204,7 @@ which a `belongs_to` target still comes first where it can. A polymorphic associ
 names no model, so it orders nothing.
 
 In a large app the central models all reach each other, so one step can hold many. A step of more than ten models lists the
-links to leave out first: `through:` associations, concerns or `belongs_to`, each with its `file:line`. Without them the step
+links to leave out first: `through:` associations, concerns or `belongs_to`, each with the `file:line` that declares it, also when a file that reopens the model does. Without them the step
 splits into parts of ten models or fewer, and its models are in the order that gives. The list is short, but not always the shortest.
 
 Under each model are the files `scaffold` would write for it, and each unported Rails API
@@ -204,12 +215,12 @@ it calls, as `--readiness` finds them. `plan` writes no file and no method body:
 
 `plan gems` prints the order to port the app's `no port` and `partial` gems in. A gem comes
 after the unported gems that `Gemfile.lock` says it needs; otherwise the one with the most
-call sites in `app/`, `config/` and `lib/` comes first. A gem
+call sites outside the tests comes first. A gem
 the `Gemfile` does not name is ranked too, as `transitive`, where the app or a ranked gem uses it.
 Gems that need each other are one
 step, marked `port together`. Under each gem are the unported gems it needs and its call
-sites by level. Those under `test/` are only counted, and do not change the order. A gem that
-nothing in `app/`, `config/` or `lib/` refers to, and that no ranked gem needs, is listed as
+sites by level. Those in tests are only counted, and do not change the order. A gem that
+nothing outside the tests refers to, and that no ranked gem needs, is listed as
 `possibly unused`: a gem that is only named in `config/*.yml` or a `Gemfile` is one of these.
 
 A call site is a line that names a constant the gem defines, calls on `self` a method one of
@@ -365,6 +376,21 @@ counted.
 The surface runs unless the config has a `surfaces` list without `models`. A
 `scope` is an item of both `api` and `models`.
 
+`levels.jobs.macros` and `levels.other.macros` do the same for the class bodies of those levels, such as a Sidekiq
+job's options and the attributes of a serializer:
+
+<!-- typecheck:skip -->
+
+```ts
+levels: {
+  jobs: { macros: { sidekiq_options: ["queue", "retry"] } },
+  other: { macros: { attributes: [], has_many: ["serializer"] } },
+},
+```
+
+Only a call in a class or module body, or in a block that runs there, is an item, never one in a method. A listed macro that
+no class body of the level calls is reported.
+
 ## Views
 
 Each file the level's `paths` name, other than a `.rb` one, is one template,
@@ -476,7 +502,7 @@ levels: {
 
 ## Readiness
 
-`--readiness` reads the calls in the app's Ruby (`app/`, `lib/`, `config/`, `test/`,
+`--readiness` reads the calls in the app's Ruby (`app/`, `lib/`, `config/`, `test/`, `spec/`, what the `paths` of a level add,
 and `.erb`, `.jbuilder` and `.builder` templates) and resolves them against a manifest
 of Rails' methods. It changes no share and no exit code. For each level it prints how
 many calls reach Rails, and each unported API with its Rails `file:line`, the number
@@ -484,10 +510,16 @@ of calls and where they are. With `--level` or `--missing` it also lists:
 
 - `skipped`: the method has no counterpart under its Rails name, because TypeScript
   spells it another way (`included do`, `test "saves" do`).
-- `unresolved`: the receiver is not known, such as a method or block parameter, or a
-  constant of a gem.
+- `unresolved`: the receiver is not known, such as a method or block parameter.
 - `undefined`: the receiver is known, but the app, Rails and Ruby define no such method
   on it. It is usually a local of a partial or a method a gem adds.
+
+- `coveredGems` and `unportedGems`: the receiver is a constant of a gem, such as `I18n.t` or `Stripe::Charge.create`. The
+  first are the gems trails covers, the second those with no port. The count says who the calls go to and nothing about whether a
+  port has the method: [`gem <dir>`](#scoring-a-gem-port) says that. A constant the app defines is the app's.
+
+The `app/` of an engine that a level's `paths` claim is read as the app's own: its models are records, its controllers have
+`params`, and its views have the helpers.
 
 A receiver is known when it is `self`, a constant, a literal, or a chain from one that
 returns a relation, a record, a request object, or what `Rails.logger`, `Rails.env`,
@@ -581,6 +613,10 @@ An unversioned `ActiveRecord::Schema.define` is read as the Rails version in
 `@blazetrails/activerecord-cli` in the port, and a schema with foreign keys,
 `create_join_table` or `t.references` needs `@blazetrails/activesupport`. The tables and columns
 these name follow the rules of `config/initializers/inflections.rb`.
+
+`deps` ends with the gems to upgrade in the Rails app before the port, each ported gem whose locked version is older by a
+major or minor version than the one trails ports. The gems that are newer in the app are listed apart, since no upgrade
+helps them. `--json` has the same as each gem's `direction`, `older` or `newer`.
 
 `deps` puts each gem in one of these groups:
 

@@ -66,7 +66,7 @@ export class ExtractCache {
   static async open(app: Pick<App, "tsRoot" | "levels">, ruby = ""): Promise<ExtractCache> {
     const { levels } = app;
     const paths = LEVELS.map((level) => levels[level].paths);
-    const { macros } = levels.models;
+    const macros = [levels.models, levels.jobs, levels.other].map((level) => level.macros);
     const { framework } = levels.tests;
     const version = await extractorVersion(ruby, filterMacros(levels), macros, paths, framework);
     const file = await cacheFile(app.tsRoot);

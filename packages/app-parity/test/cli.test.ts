@@ -594,6 +594,8 @@ staging:
       expect.stringMatching(/^ {2}not-needed: nio4r .*, transitive$/),
       expect.stringMatching(/^ {2}ported: racc .*, transitive$/),
       "  no port: widget-core 0.1.0, transitive",
+      "  upgrade in the Rails app before the port:",
+      expect.stringMatching(/^ {6}nokogiri 1\.18\.2, trails ports 1\.\d+/),
     ]);
     await main(await app(), ["deps", "--json"]);
     const report = JSON.parse(lines.splice(0)[0]) as Report;
@@ -1134,7 +1136,7 @@ end`,
       await expect(main(app, ["--readiness"])).rejects.toThrow("no Rails manifest");
       await main({ ...app, manifest: `${dir}/rails.json` }, ["--readiness", "--missing"]);
       expect(lines.at(-1)!.split("\n").slice(1)).toEqual([
-        "  models: 6 calls to Rails, 2 to 2 unported APIs, 1 to names trails does not mirror, 2 on an unresolved receiver, 5 to an unknown method",
+        "  models: 6 calls to Rails, 2 to 2 unported APIs, 1 to names trails does not mirror, 2 on an unresolved receiver, 5 to an unknown method, 0 to gems trails covers, 0 to gems with no port",
         "      - ActiveRecord::Relation#load_async (r.rb:9): 1",
         "          app/models/post.rb:4",
         "      - ActiveRecord::Callbacks::ClassMethods#after_save (c.rb:3): 1",
@@ -1147,7 +1149,7 @@ end`,
         "      ? undefined Post.unscoped.find_or_initialize_by.each_tag: 1 (app/models/post.rb:5)",
         "      ? undefined Post.hide: 1 (app/models/post.rb:5)",
         "      ? undefined Post.hide=: 1 (app/models/post.rb:5)",
-        "  views: 3 calls to Rails, 2 to 2 unported APIs, 0 to names trails does not mirror, 0 on an unresolved receiver, 0 to an unknown method",
+        "  views: 3 calls to Rails, 2 to 2 unported APIs, 0 to names trails does not mirror, 0 on an unresolved receiver, 0 to an unknown method, 0 to gems trails covers, 0 to gems with no port",
         "      - ActiveRecord::Relation#load_async (r.rb:9): 1",
         "          app/views/posts/show.html.erb:2",
         "      - ActionView::Base#link_to (u.rb:5): 1",
@@ -2185,7 +2187,7 @@ describe.runIf(hasRuby)("plan", () => {
         "        write app/models/book.ts",
         "        write test/models/book.test.ts",
       ]);
-      await expect(plan(app, ["--all"])).rejects.toThrow("unknown argument --all");
+      await expect(plan(app, ["--al"])).rejects.toThrow("unknown argument --al");
       await expect(plan({ ...app, manifest: undefined }, [])).rejects.toThrow("no Rails manifest");
     });
   });

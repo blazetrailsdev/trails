@@ -48,6 +48,7 @@ export interface LevelReport extends Totals {
   unsupported?: string;
   unused: AnyExclusion[];
   unmatched: string[];
+  uncalled: string[];
   sublevels?: { [S in Sublevel | Level]?: Totals & { disabled?: string } };
   files: FileReport[];
   items: ReportItem[];
@@ -168,6 +169,7 @@ export function buildReport(
         (e) => !own.some((r) => r.items.some((item) => isExcludedBy(e, r.rubyFile, item))),
       ),
       unmatched: [],
+      uncalled: [],
       files: levelFiles.map(({ surface, rubyFile, tsFile, extra, items: fileItems }) => ({
         surface,
         rubyFile,
@@ -186,6 +188,15 @@ export function buildReport(
     }
   }
   return report;
+}
+
+export const SITES_SHOWN = 5;
+export const NAMES_SHOWN = 50;
+
+export function listed(sites: readonly string[], isAll: boolean): string {
+  const rest = isAll ? 0 : sites.length - SITES_SHOWN;
+  if (rest <= 0) return sites.join(", ");
+  return `${sites.slice(0, SITES_SHOWN).join(", ")} and ${rest} more`;
 }
 
 export function formatPct(share: number | null): string {
@@ -230,6 +241,7 @@ export function sublevelLines({ sublevels, disabled }: LevelReport): string[] {
 export function unusedLines(report: LevelReport): string[] {
   return [
     ...report.unmatched.map((glob) => `  path ${glob} matches no file of the Rails app`),
+    ...report.uncalled.map((macro) => `  macro ${macro} is called in no class body of this level`),
     ...report.unused.map(({ path, item, setting, route, gem }) => {
       const named = item === undefined ? (path ?? setting ?? route ?? gem) : `${path} ${item}`;
       return `  exclusion ${named} matches no item of this level`;
@@ -260,21 +272,26 @@ function kindCounts(items: readonly ReportItem[]): string {
   return counts.length > 1 ? ` (${counts.join(", ")})` : "";
 }
 
-export function drilldown(report: LevelReport, isIncompleteOnly: boolean): string[] {
+export function drilldown(report: LevelReport, isIncompleteOnly: boolean, isAll = false): string[] {
   const headingOf = (rubyFile: string): Kind | undefined => {
     const kind = report.items.find((i) => i.rubyFile === rubyFile)?.kind;
     return HEADED.includes(kind) ? kind : undefined;
   };
   return [undefined, ...HEADED].flatMap((kind) => {
     const files = report.files.filter((f) => headingOf(f.rubyFile) === kind);
-    const lines = fileLines(report, files, isIncompleteOnly);
+    const lines = fileLines(report, files, isIncompleteOnly, isAll);
     if (kind === undefined || lines.length === 0) return lines;
     const { matched, total } = totalsOf(report.items.filter((i) => i.kind === kind));
     return [`  ${kind}s: ${matched}/${total}`, ...lines];
   });
 }
 
-function fileLines(report: LevelReport, files: FileReport[], isIncompleteOnly: boolean): string[] {
+function fileLines(
+  report: LevelReport,
+  files: FileReport[],
+  isIncompleteOnly: boolean,
+  isAll: boolean,
+): string[] {
   return files.flatMap((file) => {
     const { surface, rubyFile, tsFile, matched, total, excluded, extra } = file;
     if (total + excluded + extra.length === 0) return [];
@@ -294,9 +311,10 @@ function fileLines(report: LevelReport, files: FileReport[], isIncompleteOnly: b
     const counts = kindCounts(items);
     const unit = surface === "models" && counts === "" ? " macros" : "";
     const note = excluded > 0 ? `, ${excluded} excluded` : "";
+    const shown = isAll || surface !== "tests" ? open.length : NAMES_SHOWN;
     return [
       `  ${rubyFile} → ${tsFile ?? "(no TS file)"}: ${matched}/${total}${unit}${counts}${note}`,
-      ...open.map((i) => {
+      ...open.slice(0, shown).map((i) => {
         const notes = [
           ...(i.interpolated ? [" [interpolated]"] : []),
           ...(i.detail === undefined ? [] : [` [${i.detail}]`]),
@@ -308,6 +326,7 @@ function fileLines(report: LevelReport, files: FileReport[], isIncompleteOnly: b
         ];
         return `      ${isOpen(i) ? "-" : "~"} ${i.name} (${rubyFile}:${i.line})${notes.join("")}`;
       }),
+      ...(open.length > shown ? [`      and ${open.length - shown} more`] : []),
       ...views,
       ...(extra.length > 0
         ? [

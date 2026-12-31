@@ -58,6 +58,7 @@ export interface GemResult {
   package: string | null;
   portedVersion: string | null;
   drift: boolean;
+  direction?: "older" | "newer";
   unpublished?: string;
   reason?: string;
   score?: GemScore;
@@ -112,6 +113,11 @@ function isDrifted(locked: string | null, ported: string | null): boolean {
   return minor(locked) !== minor(ported);
 }
 
+export function compareMinor(a: string, b: string): number {
+  const [[major, minor = 0], [other, otherMinor = 0]] = [a, b].map((v) => v.split(".").map(Number));
+  return major - other || minor - otherMinor;
+}
+
 function notNeededFor(gem: string, notNeeded: GemRegistry["notNeeded"]): ReplacedGem | undefined {
   if (Object.hasOwn(notNeeded, gem)) return notNeeded[gem];
   const prefix = Object.keys(notNeeded)
@@ -160,6 +166,9 @@ export function classifyGems(
         package: port.package,
         portedVersion: port.version,
         drift: isDrifted(version, port.version),
+        ...(isDrifted(version, port.version) && {
+          direction: compareMinor(version!, port.version!) > 0 ? "newer" : "older",
+        }),
         ...(port.unpublished !== undefined && { unpublished: port.unpublished }),
       };
     }
@@ -186,6 +195,50 @@ export async function loadGemRegistry(): Promise<GemRegistry> {
   return {
     ported: (await readJson("gem-registry.json")) as GemRegistry["ported"],
     notNeeded: (await readJson("gem-not-needed.json")) as GemRegistry["notNeeded"],
+  };
+}
+
+export interface GemOwner {
+  gem: string;
+  isCovered: boolean;
+}
+
+export type GemOwners = (constant: string, isExact?: boolean) => GemOwner | undefined;
+
+export const plain = (name: string): string => name.replace(/[-_:]/g, "").toLowerCase();
+
+export async function readGemOwners({
+  rubyRoot,
+  levels,
+}: Pick<App, "rubyRoot" | "levels">): Promise<GemOwners> {
+  const registry = await loadGemRegistry();
+  const lock = File.join(rubyRoot, "Gemfile.lock");
+  const locked = (await File.isFileAsync(lock)) ? await File.readAsync(lock) : "";
+  const { localPackages = {}, exclude } = levels.gems;
+  const own = [...Object.keys(localPackages), ...exclude.flatMap(({ gem }) => gem ?? [])];
+  const rows = classifyGems(parseLockfile(locked), registry).map(({ gem, status }) => {
+    return { gem, isCovered: status !== "no port" || own.includes(gem) };
+  });
+  const known = [...Object.keys(registry.ported), ...Object.keys(registry.notNeeded)];
+  const covered = known.map((gem) => ({ gem, isCovered: true }));
+  const named = new Map<string, GemOwner>();
+  const prefixed = new Map<string, GemOwner>();
+  for (const owner of [...covered, ...rows.sort((a, b) => +b.isCovered - +a.isCovered)]) {
+    const [namespace, ...rest] = owner.gem.split("-");
+    if (!named.has(plain(owner.gem))) named.set(plain(owner.gem), owner);
+    if (rest.length > 0 && !prefixed.has(plain(namespace))) prefixed.set(plain(namespace), owner);
+  }
+  const frameworks = new Set(
+    Object.keys(registry.ported)
+      .filter((gem) => registry.ported[gem].framework)
+      .map(plain),
+  );
+  return (constant, isExact = false) => {
+    const path = constant.replace(/^::/, "").split("::");
+    if (frameworks.has(plain(path[0]))) return undefined;
+    const prefixes = path.map((_, i) => plain(path.slice(0, path.length - i).join("")));
+    const found = prefixes.map((prefix) => named.get(prefix)).find((owner) => owner !== undefined);
+    return found ?? (isExact ? undefined : prefixed.get(plain(path[0])));
   };
 }
 
@@ -236,6 +289,11 @@ export async function compareGems(
   }
   return classifyGems(lockfile, registry, gems);
 }
+
+const UPGRADES = {
+  older: "upgrade in the Rails app before the port",
+  newer: "newer in the Rails app than in trails, so no upgrade helps",
+} as const;
 
 export function gemItems(gems: readonly GemResult[]): FileResult {
   const statusOf = (status: GemStatus) =>
@@ -288,6 +346,15 @@ export function reportGems(
     console.log(`  ${g.status}: ${label}${notes.map((note) => `, ${note}`).join("")}`);
     for (const { file, reason } of isDetailed ? (g.score?.excluded ?? []) : []) {
       console.log(`      excluded by design: ${file} (${reason})`);
+    }
+  }
+  for (const [direction, title] of Object.entries(UPGRADES)) {
+    const rows = gems.filter((g) => g.direction === direction && !isExcluded(g));
+    const listed = rows.filter((g) => g.direct || g.status !== "framework");
+    if (listed.length > 0) console.log(`  ${title}:`);
+    for (const { gem, version, portedVersion, direct } of listed) {
+      const note = direct ? "" : ", transitive";
+      console.log(`      ${gem} ${version}, trails ports ${portedVersion}${note}`);
     }
   }
 }

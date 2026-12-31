@@ -16,21 +16,23 @@ export const NAME_JOINS = ["nested", "leaf"] as const;
 
 export type NameJoin = (typeof NAME_JOINS)[number];
 
+export type LevelMacros = Readonly<Record<string, readonly string[]>>;
+
 export interface LevelRegistry {
   schema: {
     databases?: Readonly<Record<string, string>>;
     migrations?: boolean;
     structureSqlDialect?: StructureSqlDialect;
   };
-  models: { macros?: Readonly<Record<string, readonly string[]>> };
+  models: { macros?: LevelMacros };
   controllers: { filters?: readonly string[] };
   routes: NoKeys;
   views: { extensions?: Readonly<Record<string, string>> };
-  jobs: { readonly [S in Sublevel]?: { disabled?: Disabled } };
+  jobs: { macros?: LevelMacros } & { readonly [S in Sublevel]?: { disabled?: Disabled } };
   gems: { localPackages?: Readonly<Record<string, string>> };
   config: NoKeys;
   tests: { framework?: TestFramework; nameJoin?: NameJoin };
-  other: NoKeys;
+  other: { macros?: LevelMacros };
 }
 
 export type Level = keyof LevelRegistry;
@@ -51,14 +53,17 @@ export const LEVEL_TABLE: LevelTable = {
   controllers: { paths: ["app/controllers/**"], keys: ["filters"] },
   routes: { paths: ["config/routes.rb", "config/routes/**"], keys: [] },
   views: { paths: ["app/views/**", "app/helpers/**"], keys: ["extensions"] },
-  jobs: { paths: ["app/jobs/**", "app/mailers/**", "app/channels/**"], keys: SUBLEVELS },
+  jobs: {
+    paths: ["app/jobs/**", "app/mailers/**", "app/channels/**"],
+    keys: ["macros", ...SUBLEVELS],
+  },
   gems: { paths: ["Gemfile.lock"], keys: ["localPackages"] },
   config: {
     paths: ["config/application.rb", "config/environments/**", "config/initializers/**"],
     keys: [],
   },
   tests: { paths: ["test/**", "spec/**"], keys: ["framework", "nameJoin"] },
-  other: { paths: [], keys: [] },
+  other: { paths: [], keys: ["macros"] },
 };
 
 export const LEVELS = Object.keys(LEVEL_TABLE) as readonly Level[];

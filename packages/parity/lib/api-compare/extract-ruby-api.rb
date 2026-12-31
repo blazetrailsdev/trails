@@ -1424,7 +1424,7 @@ class ApiExtractor
     when "define_model_callbacks"
       process_define_model_callbacks(args)
     when "delegate"
-      process_delegate(args)
+      process_delegate(args, force_class: on_singleton)
     when "delegate_missing_to"
       process_delegate_missing_to
     when "def_delegators"
@@ -2650,7 +2650,7 @@ class ApiExtractor
   # and `prefix: :name` rename to `<to>_method` / `<name>_method`
   # (devise-security's `models/password_archivable.rb:20`). `private:` is NOT
   # modeled: it appears only in doc comments across the vendored lib.
-  def process_delegate(args)
+  def process_delegate(args, force_class: false)
     list = positional_arg_list(args)
     names = []
     has_to = false
@@ -2700,7 +2700,7 @@ class ApiExtractor
     target = @classes[fqn] || @modules[fqn]
     return unless target
 
-    bucket = @in_sclass ? :classMethods : :instanceMethods
+    bucket = (@in_sclass || force_class) ? :classMethods : :instanceMethods
     names.each do |name|
       target[bucket] << {
         name: prefix ? "#{prefix}_#{name}" : name,
