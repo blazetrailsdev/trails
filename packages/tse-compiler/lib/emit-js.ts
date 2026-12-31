@@ -1049,6 +1049,8 @@ const ANSWER_READER_RE =
 const ENDS_AT_LINE_RE =
   /(?<![\w$.])(?:(?:let|var)\s(?:[^\n;]*,)?(?:[^\n;=()]*|\s*[\w$]+\s*!?:(?:=>|\(\)|[^\n;=()])*)|const\s[^\n;=()]*:[^\n;=()]*|(?:as|satisfies)\s+(?:\(\))?[^\n;()]*|type\s[^\n;]*|(?:break|continue)[^\n;]*)$/;
 
+const NEW_RE = /(?<![\w$]|(?<!\.\.)\.)new\s*$/;
+
 interface Callee {
   start: number;
   optional: boolean;
@@ -1064,6 +1066,15 @@ function callee(
   const offset = whole.length - text.length;
   let head = text.slice(0, paren).trimEnd();
   let optional = false;
+  if (head.endsWith("}")) {
+    const start = functionStart(text, opened, opened.get(head.length - 1) ?? 0);
+    const isValue = start !== null && isValueNext(whole.slice(0, offset + start), groups);
+    if (!isValue) return null;
+    return { start: NEW_RE.exec(text.slice(0, start))?.index ?? start, optional };
+  }
+  if (text.slice(head.length, paren).includes("\n") && ENDS_AT_LINE_RE.test(condensed(head))) {
+    return null;
+  }
   const drop = (end: number): void => {
     head = head.slice(0, end).trimEnd();
   };
@@ -1116,8 +1127,7 @@ function callee(
     optional ||= dot[1] === "?";
     drop(dot.index);
   }
-  const constructor = /(?<![\w$]|(?<!\.\.)\.)new\s*$/.exec(head);
-  return { start: constructor?.index ?? head.length, optional };
+  return { start: NEW_RE.exec(head)?.index ?? head.length, optional };
 }
 
 interface BlockCalls {
