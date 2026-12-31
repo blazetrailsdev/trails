@@ -383,9 +383,11 @@ end`,
   it("imports each constant trails exports", async () => {
     await cp(path.join(FIXTURES, "large/rails"), `${dir}/rails`, { recursive: true });
     const own =
-      "class Own < T::InexactStruct; const :a, Integer; def initialize(a) = super(a:); end; class Under < Own; const :b, Integer; end";
+      "class Own < T::InexactStruct; const :a, Integer; def initialize(a) = super(a:); end; class Under < Own; const :b, Integer; end; module Lines; end; class Report; include Lines; end";
     await scaffold(await appOf({ "rails/app/models/own.rb": own }), []);
-    expect(await readFile(`${dir}/port/app/models/own.ts`, "utf8")).toContain(
+    const models = await readFile(`${dir}/port/app/models/own.ts`, "utf8");
+    expect(models).not.toContain("lograge");
+    expect(models).toContain(
       "  // TODO app/models/own.rb:1: a superclass has its own initialize: pass its fields to super\n",
     );
     const source = await readFile(`${dir}/port/lib/harbour/ports.ts`, "utf8");

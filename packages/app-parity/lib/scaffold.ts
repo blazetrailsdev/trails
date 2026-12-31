@@ -457,8 +457,8 @@ class ScaffoldedFile {
     ];
   }
 
-  private isExternal = ({ macro, name }: RubyMacro): boolean =>
-    macro === "include" && this.portOf(name) !== undefined;
+  private includedPort = (name: string, owner: string): Port | undefined =>
+    homeOf(name, owner, this.homes) ? undefined : this.portOf(name);
 
   private portOf(constant: string): Port | undefined {
     const external = constant.replace(/^::/, "");
@@ -602,11 +602,9 @@ class ScaffoldedFile {
       this.#imports.set(AUGMENTED[macro], new Set());
     }
     if (macro === "include") {
-      const [, module = ""] = this.portOf(row.name) ?? [];
+      const [, module = ""] = this.includedPort(row.name, owner) ?? [];
       const root = module.split("/").slice(0, 2).join("/");
-      if (this.ports.roots.has(root) && !this.#imports.has(root)) {
-        this.#imports.set(root, new Set());
-      }
+      if (this.ports.roots.has(root)) this.#imports.set(root, this.#imports.get(root) ?? new Set());
       const isDeferred = module !== "" && host !== "this";
       const mixin = this.use(isDeferred ? "Concern" : "include", "@blazetrails/activesupport");
       if (!isDeferred) return `${mixin}(${host}, ${name});`;
@@ -947,7 +945,8 @@ class ScaffoldedFile {
     const shorthand = statics === "ClassMethods" ? statics : `ClassMethods: ${statics}`;
     if (isExtended) members.unshift(`  ${shorthand},`);
     const mixins = this.macros(rows.filter(isDependency), name, module, true);
-    if (this.info.owners?.[name]?.concern || included.length > 0 || rows.some(this.isExternal)) {
+    const isPorted = rows.some((r) => r.macro === "include" && this.includedPort(r.name, name));
+    if (this.info.owners?.[name]?.concern || included.length > 0 || isPorted) {
       const extend = this.use("extend", "@blazetrails/activesupport");
       const concern = `${extend}(${module}, ${this.use("Concern", "@blazetrails/activesupport")})`;
       const body = this.macros(included, name, "this", true).map((m) => `\n  ${m}`);

@@ -144,10 +144,9 @@ function untyped(exports: readonly (readonly [main: string, name: string])[]): S
       : getSourceFile.call(host, name, ...rest);
   const program = ts.createProgram([file], { ...options, target, types: ["node"] }, host);
   const source = program.getSourceFile(file)!;
-  const errors = program.getSemanticDiagnostics(source).map(({ start }) => {
-    return exports[source.getLineAndCharacterOfPosition(start!).line].join("#");
-  });
-  return new Set(errors);
+  const errors = program.getSemanticDiagnostics(source);
+  const lineOf = (at: number) => source.getLineAndCharacterOfPosition(at).line;
+  return new Set(errors.map(({ start }) => exports[lineOf(start!)].join("#")));
 }
 
 type Gem = { package: string; framework?: boolean; unpublished?: string };
