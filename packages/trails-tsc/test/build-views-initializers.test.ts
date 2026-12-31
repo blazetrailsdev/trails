@@ -227,8 +227,12 @@ describe("buildViews initializers", () => {
     };
     seats.Devise = {
       mappings: {
-        two_factor_user: { name: "two_factor_user", className: "::Blog::TwoFactorUser" },
-        gem_user: { name: "gem_user", className: "GemUser" },
+        two_factor_user: {
+          name: "two_factor_user",
+          scopedPath: "two_factor_users",
+          className: "::Blog::TwoFactorUser",
+        },
+        gem_user: { name: "gem_user", scopedPath: "gem_users", className: "GemUser" },
       },
     };
 

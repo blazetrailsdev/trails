@@ -1,0 +1,3 @@
+<%= this.formWith({ model: comment, url: "/comments" }, (form) => { %>
+  <%= form.textArea("body") %>
+<% }) %>

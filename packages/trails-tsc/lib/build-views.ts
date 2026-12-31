@@ -253,8 +253,9 @@ async function compileViews(
     }
   }
   let typeErrors: string[] = [];
+  let groups: DeviseGroup[] = [];
   const shimPaths = [...views, ...handled].map((v) => v.outBase + ".ts");
-  if (shimPaths.length > 0) {
+  if (shimPaths.length > 0 || (mappings.length > 0 && controllers.length > 0)) {
     const host = cachingHost(outViews, opts.sourceFiles);
     const helperFiles = helpers.map((file) => path.join(appDir, "helpers", file));
     const roots = [
@@ -273,7 +274,7 @@ async function compileViews(
     });
     for (
       let pass = 0;
-      pass <= views.length && bindCheckedTypes(views, controllers, helperFiles, program);
+      pass <= views.length && bindCheckedTypes(views, controllers, helperFiles, program, mappings);
       pass++
     ) {
       for (const view of views) await writeShim(view, viewsDir);
@@ -285,6 +286,7 @@ async function compileViews(
         oldProgram: program,
       });
     }
+    groups = deviseGroups(program, controllers, mappings);
     if (opts.check) typeErrors = viewTypeErrors(program, [...views, ...handled], cwd, viewsDir);
     emitViews(program, host, outViews);
     for (const view of [...views, ...handled]) await chainSourceMap(view, viewsDir);
@@ -317,6 +319,7 @@ async function compileViews(
       outDir,
       await engineClasses(cwd, cachingHost(outViews, opts.sourceFiles)),
       mappings,
+      groups,
     ),
   );
   return { count: files.length, files, skipped, typeErrors };
@@ -761,6 +764,7 @@ function bindCheckedTypes(
   controllers: readonly Controller[],
   helperFiles: readonly string[],
   program: ts.Program,
+  mappings: readonly DeviseMapping[],
 ): boolean {
   const checker = program.getTypeChecker();
   const typeText = (type: ts.Type): string => checker.typeToString(type, undefined, FULL_TYPE);
@@ -1018,7 +1022,7 @@ function bindCheckedTypes(
   ])) {
     const klass = controllerClass(program, controller);
     if (!klass) continue;
-    members.set(controller, controllerMembers(checker, klass, typeText));
+    members.set(controller, controllerMembers(checker, klass, typeText, mappings));
     layouts.set(controller, layoutsOf(checker, controllers, existing, klass));
   }
   for (const view of views) {
@@ -1053,7 +1057,10 @@ function bindCheckedTypes(
     const fields = [...merged].map(([name, types]) => {
       const everywhere = rendering.every((c) => members.get(c)?.has(name));
       const key = JSON.stringify(name);
-      return `${key}: ${[...types, ...(everywhere ? [] : [`Helper<${key}>`])].join(" | ")}`;
+      const union = [...types, ...(everywhere ? [] : [`Helper<${key}>`])];
+      const member = (type: string) =>
+        union.length > 1 && type.includes("=>") ? `(${type})` : type;
+      return `${key}: ${union.map(member).join(" | ")}`;
     });
     view.assigns = fields.length > 0 ? `{ ${fields.join("; ")} }` : "{}";
   }
@@ -1087,6 +1094,7 @@ function controllerMembers(
   checker: ts.TypeChecker,
   klass: ts.ClassDeclaration,
   typeText: (type: ts.Type) => string,
+  mappings: readonly DeviseMapping[],
 ): Map<string, string> {
   const instance = checker.getDeclaredTypeOfSymbol(checker.getSymbolAtLocation(klass.name!)!);
   const members = new Map<string, string>();
@@ -1097,7 +1105,27 @@ function controllerMembers(
     if (type.getCallSignatures().length > 0) continue;
     members.set(prop.name, typeText(type));
   }
-  for (const { name, args } of classMacros(checker, klass)) {
+  const macros = classMacros(checker, klass);
+  const groups = macros.filter(({ name }) => name === "deviseGroup");
+  for (const { args, klass: declaring } of groups.sort((a, b) => b.depth - a.depth)) {
+    const nearer = new Set<ts.Node>();
+    for (let k: typeof klass | undefined = klass; k && k !== declaring;) {
+      nearer.add(k);
+      k = superclassOf(checker, k);
+    }
+    for (const [helper, [params, result]] of deviseGroupMembers(args, mappings)) {
+      if (helper.startsWith("authenticate")) continue;
+      const override = instance.getProperty(helper);
+      members.set(
+        helper,
+        override?.declarations?.some((d) => nearer.has(d.parent))
+          ? typeText(checker.getTypeOfSymbolAtLocation(override, klass))
+          : `(${params}) => ${result}`,
+      );
+    }
+  }
+  for (const { name, args } of macros) {
+    if (name === "deviseGroup") continue;
     for (const arg of args.flatMap(stringLiterals)) {
       const member = name === "helperMethod" && instance.getProperty(arg);
       if (member) members.set(arg, typeText(checker.getTypeOfSymbolAtLocation(member, klass)));
@@ -1204,18 +1232,20 @@ function layoutsOf(
   return every ? "every" : layouts;
 }
 
-const CLASS_MACROS = ["helperMethod", "layout", "addFlashTypes"];
+const CLASS_MACROS = ["helperMethod", "layout", "addFlashTypes", "deviseGroup"];
 
 interface ClassMacro {
   name: string;
   args: readonly ts.Expression[];
   depth: number;
+  klass: ts.ClassDeclaration;
 }
 
 function classMacros(checker: ts.TypeChecker, klass: ts.ClassDeclaration): ClassMacro[] {
   const macros: ClassMacro[] = [];
   const scanned = new Set<ts.Node>();
   let depth = 0;
+  let declaring = klass;
   const macro = (node: ts.Node, isSelf: (receiver?: ts.Expression) => boolean): void => {
     if (ts.isFunctionLike(node)) return;
     if (ts.isCallExpression(node)) {
@@ -1228,7 +1258,7 @@ function classMacros(checker: ts.TypeChecker, klass: ts.ClassDeclaration): Class
       const args = viaCall ? node.arguments.slice(1) : node.arguments;
       const macroName = viaCall ? receiver.text : name;
       if (CLASS_MACROS.includes(macroName) && isSelf(self)) {
-        macros.push({ name: macroName, args, depth });
+        macros.push({ name: macroName, args, depth, klass: declaring });
       } else if (name === "include" && isSelf(node.arguments[0])) {
         for (const arg of node.arguments.slice(1)) {
           const included = sourceDeclaration(checker, arg);
@@ -1274,6 +1304,7 @@ function classMacros(checker: ts.TypeChecker, klass: ts.ClassDeclaration): Class
   const scanClass = (declaration: ts.ClassDeclaration): void => {
     if (scanned.has(declaration)) return;
     scanned.add(declaration);
+    declaring = declaration;
     const inClass = resolvesTo(declaration, true);
     for (const member of declaration.members) {
       if (ts.isClassStaticBlockDeclaration(member)) {
@@ -1613,14 +1644,23 @@ async function templateScope(
     view.push(delegatesOf(instance));
   }
   if (controller === undefined && (layout === undefined || packaged !== undefined)) {
-    const assigns = [
-      path.posix.join(prefix, path.posix.basename(rel).replace(/\..*$/u, "")),
-      ...(layout === undefined ? [prefix] : []),
-    ].reduceRight(
-      (rest, key) =>
-        `(import("@blazetrails/actionview").ViewAssigns extends { ${JSON.stringify(key)}: infer A } ? A : ${rest})`,
-      "unknown",
-    );
+    const prefixes = [
+      prefix,
+      ...mappings
+        .map(({ scopedPath }) => `${dasherize(scopedPath)}/`)
+        .filter((scoped) => prefix.startsWith(scoped))
+        .map((scoped) => `devise/${prefix.slice(scoped.length)}`),
+    ];
+    const assigns = prefixes
+      .flatMap((prefix) => [
+        path.posix.join(prefix, path.posix.basename(rel).replace(/\..*$/u, "")),
+        ...(layout === undefined ? [prefix] : []),
+      ])
+      .reduceRight(
+        (rest, key) =>
+          `(import("@blazetrails/actionview").ViewAssigns extends { ${JSON.stringify(key)}: infer A } ? A : ${rest})`,
+        "unknown",
+      );
     view.push(assigns);
     if (delegatesFrom === undefined && packaged !== undefined) {
       view.push(
@@ -2058,13 +2098,14 @@ function mountedMembers(): string[] {
 
 interface DeviseMapping {
   name: string;
+  scopedPath: string;
   className: string;
   file: string | undefined;
 }
 
 async function deviseMappings(): Promise<DeviseMapping[]> {
   const { Devise } = TopLevel as {
-    Devise?: { mappings?: Record<string, Pick<DeviseMapping, "name" | "className">> };
+    Devise?: { mappings?: Record<string, Omit<DeviseMapping, "file">> };
   };
   const app = application();
   const mappings = Devise?.mappings;
@@ -2075,8 +2116,9 @@ async function deviseMappings(): Promise<DeviseMapping[]> {
       .reverse()
       .map(([file, cpath]) => [cpath, file]),
   );
-  return Object.values(mappings).map(({ name, className }) => ({
+  return Object.values(mappings).map(({ name, scopedPath, className }) => ({
     name,
+    scopedPath,
     className,
     file: files.get(className.replace(/^::/u, "")),
   }));
@@ -2097,10 +2139,79 @@ function deviseHelperMembers(mappings: readonly DeviseMapping[], fromDir: string
   });
 }
 
+interface DeviseGroup {
+  file: string;
+  name: string;
+  members: string[];
+}
+
+function deviseGroups(
+  program: ts.Program,
+  controllers: readonly Controller[],
+  mappings: readonly DeviseMapping[],
+): DeviseGroup[] {
+  const checker = program.getTypeChecker();
+  const classes = new Set<ts.ClassDeclaration>();
+  for (const controller of controllers) {
+    let klass = controllerClass(program, controller);
+    while (klass && !classes.has(klass)) {
+      classes.add(klass);
+      klass = superclassOf(checker, klass);
+    }
+  }
+  return [...classes].flatMap((klass) => {
+    if (klass.name === undefined) return [];
+    const own = klass.members.map((m) => m.name && ts.isIdentifier(m.name) && m.name.text);
+    const members = new Map(
+      classMacros(checker, klass)
+        .filter(({ name, depth }) => name === "deviseGroup" && depth === 0)
+        .flatMap(({ args }) => deviseGroupMembers(args, mappings))
+        .map(([helper, [params, result]]) => [
+          helper,
+          own.includes(helper)
+            ? `${helper}: (${params}) => ${result};`
+            : `${helper}(${params}): ${result};`,
+        ]),
+    );
+    if (members.size === 0) return [];
+    const file = klass.getSourceFile().fileName;
+    return [{ file, name: klass.name.text, members: [...members.values()] }];
+  });
+}
+
+function deviseGroupMembers(
+  [groupName, opts]: readonly ts.Expression[],
+  mappings: readonly DeviseMapping[],
+): Array<[string, [params: string, result: string]]> {
+  if (groupName === undefined || !ts.isStringLiteral(groupName)) return [];
+  const group = camelize(groupName.text);
+  const groups = camelize(pluralize(groupName.text));
+  const list = opts && ts.isObjectLiteralExpression(opts) ? option(opts, "contains") : undefined;
+  const contains = list && ts.isArrayLiteralExpression(list) ? [...list.elements] : [undefined];
+  const models = contains.map((scope) => {
+    const mapping =
+      scope && ts.isStringLiteral(scope)
+        ? mappings.find(({ name }) => name === scope.text)
+        : undefined;
+    return mapping?.file === undefined
+      ? "unknown"
+      : `import("${mapping.file.replace(/\.[jt]s$/u, "")}").${mapping.className.split("::").at(-1)}`;
+  });
+  const model = [...new Set(models)].join(" | ") || "never";
+  const favorite = "favorite?: string | null";
+  return [
+    [`authenticate${group}Bang`, [`${favorite}, opts?: Record<string, unknown>`, "Promise<void>"]],
+    [`is${group}SignedIn`, ["", "Promise<boolean>"]],
+    [`current${group}`, [favorite, `Promise<${model} | null>`]],
+    [`current${groups}`, ["", `Promise<Array<${model}>>`]],
+  ];
+}
+
 function emitRoutesAugmentation(
   outDir: string,
   classes: readonly EngineClass[],
   mappings: readonly DeviseMapping[],
+  groups: readonly DeviseGroup[],
 ): string {
   const mounted = mountedMembers();
   const members = [...helperMembers(applicationHelperNames()), ...mounted];
@@ -2168,6 +2279,14 @@ function emitRoutesAugmentation(
         "}",
         "",
       ]),
+    ...groups.flatMap(({ file, name, members }) => [
+      `declare module ${importPath(outDir, file)} {`,
+      `  interface ${name} {`,
+      ...members.map((m) => `    ${relocateImports(m, outDir)}`),
+      "  }",
+      "}",
+      "",
+    ]),
     "export interface UrlHelpersIncluded {",
     ...[...included].map(([key, names]) => `  ${key}: { ${helperMembers(names).join(" ")} };`),
     "}",

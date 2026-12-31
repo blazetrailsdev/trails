@@ -5,8 +5,6 @@ await import("../config/environment.ts");
 await import("@blazetrails/trailties/test-help");
 
 const { Base } = await import("@blazetrails/activerecord");
-const pool = Base.connectionPool();
-await pool.schemaReflection.loadAllBang(pool);
 
 const { FixtureSet } = await import("@blazetrails/activerecord/fixtures.js");
 const { fileURLToPath } = await import("node:url");

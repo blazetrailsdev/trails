@@ -4,12 +4,6 @@ if (env.TRAILS_ENV == null) setEnv("TRAILS_ENV", "test");
 await import("../config/environment.ts");
 await import("@blazetrails/trailties/test-help");
 
-const { Base } = await import("@blazetrails/activerecord");
-// Boot warms the schema cache in every env but test (active_record.initialize_database),
-// so the tests warm it here before any model is built with `new`.
-const pool = Base.connectionPool();
-await pool.schemaReflection.loadAllBang(pool);
-
 const { User } = await import("../app/models/user.ts");
 const { Session } = await import("../app/models/session.ts");
 const { Room } = await import("../app/models/room.ts");

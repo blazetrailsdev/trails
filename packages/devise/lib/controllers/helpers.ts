@@ -4,6 +4,7 @@ import {
   camelize,
   extend,
   extractOptionsBang,
+  type Extended,
   onLoad,
   pluralize,
   Tryable,
@@ -47,6 +48,13 @@ declare module "@blazetrails/actionpack" {
       signedInRootPath(resourceOrScope: unknown): string;
       expireDataAfterSignInBang(): Promise<void>;
       bypassSignIn(resource: unknown, options?: { scope?: string | null }): Promise<unknown>;
+    }
+
+    namespace Base {
+      const deviseGroup: Extended<typeof ClassMethods>["deviseGroup"];
+    }
+    namespace API {
+      const deviseGroup: Extended<typeof ClassMethods>["deviseGroup"];
     }
   }
 }

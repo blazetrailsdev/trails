@@ -5,8 +5,6 @@ await import("../config/environment.ts");
 await import("@blazetrails/trailties/test-help");
 
 const { Base } = await import("@blazetrails/activerecord");
-const pool = Base.connectionPool();
-await pool.schemaReflection.loadAllBang(pool);
 
 const { Access } = await import("../app/models/access.ts");
 const { Account } = await import("../app/models/account.ts");

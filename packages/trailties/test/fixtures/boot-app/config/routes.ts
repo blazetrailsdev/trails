@@ -10,6 +10,7 @@ Trails.application!.routes().draw(function () {
   this.get("/posts/link", { to: "posts#link" });
   this.get("/posts/url", { to: "posts#url" });
   this.get("/posts/canonical", { to: "posts#canonical" });
+  this.get("/comments/new", { to: "comments#new" });
   this.get("/boom", { to: "posts#boom" });
   this.get("up", { to: "trails/health#show", as: "trails_health_check" });
   this.get("/legacy", { to: "legacy#index", as: "legacy" });

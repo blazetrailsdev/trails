@@ -10,11 +10,6 @@ TestCase.fixtures(":all");
 
 // Add more helper methods to be used by all tests here...
 
-const { Base } = await import("@blazetrails/activerecord");
-for (const pool of Base.connectionHandler.connectionPoolList("all")) {
-  await pool.schemaReflection.loadAllBang(pool);
-}
-
 const { Follow } = await import("../app/models/follow.ts");
 const { Like } = await import("../app/models/like.ts");
 const { Tweet } = await import("../app/models/tweet.ts");
