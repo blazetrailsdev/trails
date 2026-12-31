@@ -34,7 +34,7 @@ describe("Configurator.load", () => {
       ),
     ],
   ])("skips an entry that is %s, and building it raises", async (amazon, error) => {
-    const configurations = { amazon, local: { service: "Disk", root: "path" } } as never;
+    const configurations = { amazon, local: { service: "Disk", root: "path" } };
     await Configurator.load(configurations);
     expect(Configurator.build("local", configurations)).toBeInstanceOf(DiskService);
     expect(() => Configurator.build("amazon", configurations)).toThrow(error);

@@ -25,7 +25,7 @@ export class Service {
 
   static configure(
     serviceName: string,
-    configurations: Record<string, Record<string, unknown>>,
+    configurations: Record<string, Record<string, unknown> | null | undefined>,
   ): Service {
     return Service.Configurator.build(serviceName, configurations);
   }
