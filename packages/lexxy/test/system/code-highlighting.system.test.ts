@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { findEditor, DEFAULT_MAX_WAIT_TIME } from "../test-helpers/editor-helper.js";
 import { applyHighlightOption } from "../test-helpers/toolbar-helper.js";
@@ -18,13 +19,7 @@ describe("CodeHighlightingTest", () => {
     await page.goto(t.editPostUrl(await fx.posts("empty")));
   });
 
-  afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("ruby code is highlighted in editor and after saving", async () => {
     await findEditor(page).send("def hello_world");

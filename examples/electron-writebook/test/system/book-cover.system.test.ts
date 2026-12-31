@@ -17,7 +17,7 @@ describe("BookCoverTest", () => {
   });
 
   afterEach(async () => {
-    await t._context?.close();
+    await t.teardown();
   });
 
   it("upload a cover, and keep it when the book is edited without choosing another", async () => {

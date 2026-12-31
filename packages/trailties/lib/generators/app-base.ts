@@ -34,7 +34,7 @@ export type AppBaseOptions = GeneratorOptions & {
   database?: DatabaseName;
   template?: string;
   api?: boolean;
-  dummyPath?: string;
+  dummyApp?: boolean;
   update?: boolean;
   devcontainer?: boolean;
   dev?: boolean;
@@ -600,8 +600,8 @@ ${requireStatements.join("\n")}`;
   protected usingViteAssets(): boolean {
     return (
       !this.skipAssetPipeline() &&
-      !this.javascriptPackageEntry() &&
-      this.options.dummyPath === undefined
+      !this.options.api &&
+      (!!this.options.dummyApp || !this.javascriptPackageEntry())
     );
   }
 

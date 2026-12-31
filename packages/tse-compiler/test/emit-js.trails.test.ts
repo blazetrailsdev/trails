@@ -10,9 +10,11 @@ const code = (src: string) => compileJs(src, { async: true }).code;
 
 async function run(src: string, locals: Record<string, unknown>): Promise<string> {
   const scope: Record<string, unknown> = { [BLOCK_MARK]: block, ...locals };
-  const { outputText } = ts.transpileModule(code(src), {
+  const { outputText, diagnostics } = ts.transpileModule(code(src), {
     compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
+    reportDiagnostics: true,
   });
+  expect(diagnostics?.map(({ messageText }) => messageText)).toEqual([]);
   const body = outputText.replace(/^export default /m, "return ");
   const names = Object.keys(scope);
   const render = new Function(...names, body)(...names.map((n) => scope[n])) as (
@@ -520,6 +522,13 @@ describe("a block call inside a larger expression", () => {
     [`<% const h = ${T}.length\n ${T} %><%= h %>`, "xx1"],
     [`<% const h = ${T} ? 1 : 2\n ${T} %><%= h %>`, "xx1"],
     [`<% const h = ${T}.length\n while (no)\n ${T} %><%= h %>`, "x1"],
+    ["<% let z = 0; if (yes) { %>a<% } else\n z = 2 %><%= z %>", "a0"],
+    [`<% let z = 0; ${T}; if (no)\n ++z %><%= z %>`, "x0"],
+    [`<% let z = 0; ${T}; do\n z++\n while (z < 3) %><%= z %>`, "x3"],
+    [`<% let z = 0; ${T}; z = await\n ${T} %><%= z %>`, "xxT"],
+    [`<% const h = raw(\`<\${${T}} a\n b, \${${T}} (c>\`) %><%= h %>`, "xx<T a\n b, T (c>"],
+    [`<% const h = val(() => { %>k<% return \`\${${T}}\` }) %><%= h %>`, "kxT"],
+    [`<% const g = (a) => raw(\`\${${T}} \${${T}}\`); %><%= g(1) %>`, "xxT T"],
     [`<% atimes(1, ${X}).catch(done)\n atimes(1, ${X}) %>`, "xx"],
     [`<% class K\n extends Foo { p = ${T} } %><%= new K().p %>`, "xT"],
     [`<% class K<A> extends\n Foo\n implements\n C { p = ${T} } %><%= new K().p %>`, "xT"],
@@ -564,10 +573,106 @@ describe("a block call inside a larger expression", () => {
     ],
     [`<% const o = { async m(): Promise<any> { return atimes(2, ${L}) } }; %><% o.m() %>`, "01"],
     ["<%= li(() => { /* c */ %>q<% }) %>", "qL"],
+    ["<%= li(() => { // c\n %>q<% }) %>", "qL"],
     ["<%== li(() => { /* c */ %>q<% }) %>", "qL"],
     ["<%= xs.some((x) => { %>.<% return x > 9 }) %>", "...false"],
     ["<%== xs.map((x) => { %>.<% return x + 1 }) %>", "...2,3,4"],
     ["<%= raw(xs.filter((x) => { %>.<% return x > 1 })) %>", "...2,3"],
+    [`<% const h = function () { return times }()(1, ${L}) %><%= h %>`, "0T"],
+    [`<% const h = new class { times = times }().times(1, ${L}) %><%= h %>`, "0T"],
+    [`<% let q: number\n [times][0](1, ${L}) %>`, "0"],
+    [`<% let q: number\n (yes ? times : done)(1, ${L}) %>`, "0"],
+    [`<% let q: string\n \`a\`.concat(times(1, ${L})) %>`, "0"],
+    [`<% let q: string\n \`a\`.replace("a", ${X}) %>`, "x"],
+    ["<% const o = { k: 1 } %><%= o.k %>", "1"],
+    [`<% const o = { h: ${T}, k: 1 } %><%= o.h %>`, "xT"],
+    ["<% const g = () => { return 1 } %><%= g() %>", "1"],
+    [`<% const K = class { p = ${T} } %><%= new K().p %>`, "xT"],
+    ["<% let q: { a: number } %>a", "a"],
+    ["<% let o; if (yes) o = { k: 1 } %><% else done() %><%= o.k %>", "1"],
+    ["<% if (no) { %>a<% } %><% else { %>b<% } %>", "b"],
+    ["<% try { %>a<% throwsNow() } %><% catch { %>b<% } %><% finally { %>c<% } %>", "abc"],
+    ["<% let i = 0; do { %>a<% i++ } %><% while (i < 2) %>", "aa"],
+    ...["", "!"].flatMap((not): [string, string][] => {
+      const Y = "() => { %>y<% }";
+      const html = not === "" ? "xy" : "x";
+      return [`times(1, ${Y})`, `view.times(1, ${Y})`, `raw(times(1, ${Y}))`, `f({ b: ${Y} })`].map(
+        (body) => [`<% if (${not}(${T}.length))\n ${body} %>`, html],
+      );
+    }),
+    [`<% let i = 0; while (${T}.length > i++)\n times(1, ${L}) %>`, "x0x"],
+    [`<% while (!${T}.length)\n ${T} %>`, "x"],
+    [`<% for (const q of ${T})\n times(1, ${L}) %>`, "x0"],
+    [`<% for (const q of ${T}.slice(1))\n ${T} %>`, "x"],
+    [`<% const o = { a: ${T}, m()\n { return ${T} } }; %><%= o.m() %>`, "xxT"],
+    [`<% const o = { b: { a: ${T}, m()\n { return ${T} } } }; %><%= o.b.m() %>`, "xxT"],
+    [
+      `<% const o = yes ? { if() { return ${T} } } : { if() { return ${T} } }; %><%= o.if() %>`,
+      "xT",
+    ],
+    [`<% let q: (typeof xs)[0]\n [times][0](1, ${X}) %>`, "x"],
+    [`<% const h = xs.length < 2 | id(3) >\n ${T}.length %><%= h %>`, "x1"],
+    ["<% if (xs.length < 2 | id(3) >\n 5) { %>b<% } %>c", "c"],
+    [`<% const o = { k: function () { return times }()(1, ${L}) }; %><%= o.k %>`, "0T"],
+    [`<%= { k: function () { return times }()(1, ${L}) }.k %>`, "0T"],
+    [`<% const o = { a: ${T}, k: new Foo().times(1, ${L}) }; %><%= o.k %>`, "x0T"],
+    [`<% const h = no ? (1) : function () { return times }()(1, ${L}); %><%= h %>`, "0T"],
+    ...["if (H)", "for (const q of H)"].flatMap((header) =>
+      ["\n", " "].flatMap((space) =>
+        ["[times][0]", "(yes ? times : done)"].map((body): [string, string] => [
+          `<% ${header.replace("H", T)}${space}${body}(1, ${L}) %>`,
+          "x0",
+        ]),
+      ),
+    ),
+    [`<% if (!${T})\n [times][0](1, ${L}) %>`, "x"],
+    [`<%= times(":(".length && 1, ${X}) %>`, "xT"],
+    [`<%= view.times(1 /* one) */, ${X}) %>`, "xT"],
+    [`<%= times(/\\)/.test(")") ? 1 : 0, ${X}) %>`, "xT"],
+    [`<%= times(":(".length && 1, () => { %>x<% } %>`, "xT"],
+    [`<% const h = id<string | number>(${T}) %><%= h %>`, "xT"],
+    [
+      `<% class K extends class extends class { r = 1 } { q = 1 } { p = ${T} } %><%= new K().p %>`,
+      "xT",
+    ],
+    ["<%= f({ a: () => { %>x<% } }) %>", "x1"],
+    ["<%= af({ a: () => { %><%= later(1) %><% }, b: () => { %>y<% } }) %>", "1yF"],
+    ["<%= two(() => { %><%= later(1) %><% }, () => { %><%= later(2) %><% }) %>z", "122z"],
+    ["<%= li(() => { %>q<%= two(() => { %>x<% }, () => { %>y<% }) %>r<% }) %>", "qxy2rL"],
+    [`<%= times(1, ${L}).length + ${T} %>`, "0x1T"],
+    [`<%= 1 + times(1, ${L}) %>`, "01T"],
+    [`<%= \`a\${times(1, ${L})} b\` %>`, "0aT b"],
+    [`<%= times(1, ${X}); done() %>z`, "xTz"],
+    ["<% times(1, () => { %>a<% if (yes)\n /[)}]/.test('a') %>b<% }) %>", "ab"],
+    ["<% times(1, () => { %>a<% if (id(yes)) /[)}]/.test('a') %>b<% }) %>", "ab"],
+    [`<% if (${T}.length) /[({]/.test('a'); times(1, ${L}) %>z`, "x0z"],
+    [`<% if (${T}.length)\n /* ) */ /[)}]/.test('a')\n times(1, ${L}) %>z`, "x0z"],
+    [`<% val(() => { %>k<% if (${T}.length) /[)}]/.test('a'); ${T} }) %>z`, "kxxz"],
+    [`<% if (${T}.length) /["'\`]/.test('a'); ${T} %>z`, "xxz"],
+    [`<% for (const q of ${T}) /[({]/.test('a'); ${T} %>z`, "xxz"],
+    [`<% if (yes) { if (${T}.length) /[}]/.test('a') } ${T} %>z`, "xxz"],
+    [`<% const h = (${T}.length) / 2 + [id(4) / 2].length %><%= h %>`, "x1.5"],
+    [`<% if (yes) { done() }\n /[({]/.test('a'); times(1, ${L}) %>z`, "0z"],
+    [
+      `<% if (yes) { %>a<% } /[({]/.exec('(')?.forEach(() => { %>m<% }); times(1, ${L}) %>z`,
+      "am0z",
+    ],
+    [`<% try { done() } catch { done() } /[({]/.test('a'); times(1, ${L}) %>z`, "0z"],
+    [`<% try { throwsNow() } catch { %>b<% } /["]/.test('a'); times(1, ${L}) %>z`, "b0z"],
+    [`<% function g() { done() }\n /[)}]/.test('a'); ${T} %>z`, "xz"],
+    [`<% class K { a = ${T} } /["]/.test('a'); ${T} %>z`, "xz"],
+    [`<% val(() => { %>k<% if (yes) { done() } /[)}]/.test('a'); ${T} }) %>z`, "kxz"],
+    [`<% if /* c */ (yes) /[({]/.test('a'); times(1, ${L}) %>z`, "0z"],
+    [`<% if /* c */ (${T}.length) /[({]/.test('a'); times(1, ${L}) %>z`, "x0z"],
+    [`<% const h = { k: 1 } / 2 + [id(4) / 2].length; ${T} %><%= h %>`, "xNaN"],
+    [`<% const h = { k: ${T} } / 2 + [id(4) / 2].length; ${T} %><%= h %>`, "xxNaN"],
+    ["<%= li(() => { %>q<% } %><% if (yes) { %>a<% } /[({]/.test('a') %>z", "qLaz"],
+    ["<% const h = id(6) / 2 + [id(4) / 2].length %><%= h %>", "4"],
+    [`<%= \`a\${times(1, ${L})} b\` + li(${L}) %>`, "0undefinedaT bL"],
+    [`<%= yes ? times(1, ${L}) : new class { times = times }().times(1, ${L}) %>`, "0T"],
+    [`<%= yes ? times(1, ${L}) : [\`a\${1}\`, ${T}] %>`, "0T"],
+    [`<% const h = yes ? times(1, ${L}) : new class { a = 1 }() %><%= h %>`, "0T"],
+    [`<%= ((a) => (yes ? ${T} : ${T}))(1) %>`, "xT"],
     ["<% yes && done(yes ? times(1, () => { %>x<% }) : (y) => y) %>", "x"],
     ["<% const h = 1 < 2 && 3 > (times(1, () => { %>x<% }), 2) %><%= h %>", "xtrue"],
   ])("%s", async (src, html) => {
@@ -596,6 +701,9 @@ describe("a block call inside a larger expression", () => {
     ["return xs\n .length\n", "3"],
     ["if (no) return 1\n return 2", "2"],
     ['const t = { ["f"]() { return 1 } }; t.f()', "undefined"],
+    [`const o = { a: times(1, () => {}), b: ${T}, if() { return 1 } }; o.if()`, "xundefined"],
+    ["return xs.length < 2 | id(3) >\n 2", "1"],
+    [`return { a: 1, m()\n { return ${T} } }.m()`, 'x"T"'],
   ])("answers a block that ends in %s", async (body, answer) => {
     const src = `<% const h = val(() => { %>x<% ${body} }) %><%= JSON.stringify(h) %>`;
     expect(await run(src, locals)).toBe(`x${answer}`);
@@ -649,6 +757,29 @@ describe("a block call inside a larger expression", () => {
     expect(some).toContain("xs.some(_tseBlock((x) => {");
     expect(some).toContain("append( later(x) );");
     expect(some).not.toContain("_tseP");
+  });
+
+  it("keeps an unfinished statement whole in a synchronous render", () => {
+    const { code } = compileJs("<% if (yes) { %>a<% } else\n z = 2 %>", { async: false });
+    expect(code).toMatch(/\} else\n z = 2/);
+  });
+
+  it.each([
+    ["<% const o = { k: 1 } %><%= o.k %>", /\{ k: 1 \}; _ob/],
+    [`<% const o = { h: ${T}, k: 1 } %><%= o.h %>`, /k: 1\s+\}; _ob/],
+    ["<%= f({ a: () => { %>x<% } }) %>", /safeAppend\("x"\);\s+\}\s+\}\)\);/],
+    [
+      "<% const h = [two(() => { %>c<% }, () => { %>a<% if (yes)\n /[)}]/.test('a') %>b<% })] %>",
+      /if \(yes\)\n \/\[\)\}\]\/\.test\('a'\)/,
+    ],
+    ["<%= two(() => { %>x<% }, () => { %>y<% }) %>", /safeAppend\("y"\);\s+\}\)\)\);/],
+    [`<%= times(":(".length && 1, ${X}) %>`, /safeAppend\("x"\);\s+\}\)\s+\)\);/],
+    [`<%= view.times(1 /* one) */, ${X}) %>`, /safeAppend\("x"\);\s+\}\)\s+\)\);/],
+  ])("parses in a synchronous compile: %s", (src, expected) => {
+    const { code } = compileJs(src, { async: false });
+    const { diagnostics } = ts.transpileModule(code, { reportDiagnostics: true });
+    expect(diagnostics).toEqual([]);
+    expect(code).toMatch(expected);
   });
 
   it("appends a raw block tag's value unescaped", async () => {

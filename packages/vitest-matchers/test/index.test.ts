@@ -1,5 +1,5 @@
 import { stderr } from "@blazetrails/ruby-compat";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import type {} from "../lib/index.js";
 
 class Money {
@@ -30,11 +30,66 @@ describe("RubyMatchers", () => {
     expect(new Map()).toBeEmpty();
     expect({}).toBeEmpty();
     expect({ a: 1 }).not.toBeEmpty();
-    expect(null).not.toBeEmpty();
-    expect(0).not.toBeEmpty();
-    expect(new (class {})()).not.toBeEmpty();
-    expect(new Date()).not.toBeEmpty();
     expect(Object.create(null)).toBeEmpty();
+  });
+
+  it("fails either way on a receiver without empty?", () => {
+    for (const x of [null, undefined, 0, new (class {})(), new Date()]) {
+      expect(() => expect(x).toBeEmpty()).toThrow("to respond to #empty?");
+      expect(() => expect(x).not.toBeEmpty()).toThrow("to respond to #empty?");
+    }
+  });
+
+  it("awaits an async empty?", async () => {
+    class Relation {
+      constructor(readonly empty: boolean) {}
+      async isEmpty(): Promise<boolean> {
+        return this.empty;
+      }
+    }
+    await expect(new Relation(true)).toBeEmpty();
+    await expect(new Relation(false)).not.toBeEmpty();
+    await expect(expect(new Relation(false)).toBeEmpty()).rejects.toThrow("to be empty");
+    await expect(expect(new Relation(true)).not.toBeEmpty()).rejects.toThrow("not to be empty");
+  });
+
+  it("keeps the test open until an unawaited empty? answers", () => {
+    let answered = false;
+    onTestFinished(() => expect(answered).toBe(true));
+    class Relation {
+      async isEmpty(): Promise<boolean> {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        answered = true;
+        return answered;
+      }
+    }
+    const assertion = expect(new Relation()).toBeEmpty();
+    expect(assertion).toBeInstanceOf(Promise);
+  });
+
+  it("awaits an async empty? inside a test hook", () => {
+    class Relation {
+      isEmpty = async () => true;
+    }
+    onTestFinished(async () => {
+      await expect(new Relation()).toBeEmpty();
+      await expect(expect(new Relation()).not.toBeEmpty()).rejects.toThrow("not to be empty");
+    });
+  });
+
+  it("refuses an async empty? as an asymmetric matcher", () => {
+    class Relation {
+      isEmpty = async () => true;
+    }
+    const message = "can't be an asymmetric matcher";
+    expect(() => expect([new Relation()]).toEqual([expect.toBeEmpty()])).toThrow(message);
+    expect(() => expect([new Relation()]).toEqual([expect.not.toBeEmpty()])).toThrow(message);
+    expect([[], [1]]).toEqual([expect.toBeEmpty(), expect.not.toBeEmpty()]);
+  });
+
+  it("fails on an unawaited promise, negated or not", () => {
+    expect(() => expect(Promise.resolve([])).toBeEmpty()).toThrow("await it first");
+    expect(() => expect(Promise.resolve([1])).not.toBeEmpty()).toThrow("await it first");
   });
 
   it("checks the exact class", () => {

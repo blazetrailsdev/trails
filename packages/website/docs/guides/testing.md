@@ -313,16 +313,31 @@ See [Action Cable Overview](./action-cable-overview.md).
 
 ## Running Tests in Parallel
 
-A generated app runs its test files one at a time: its Vitest config sets
-`fileParallelism: false`. To run them in parallel, turn it on in
-`vite.config.ts` and choose the number of workers and the kind of worker:
+A generated app runs its test files in parallel, with a worker for each
+processor. Its `test/global-setup.ts` turns this on, where a Rails app's
+`test_helper.rb` calls `parallelize(workers: :number_of_processors)`:
+
+```ts
+import { parallelize, shutdown } from "@blazetrails/trailties/test-unit/parallelize";
+import type { TestProject } from "vitest/node";
+
+export async function setup(project: TestProject): Promise<void> {
+  // ...boot the app and load its schema...
+  await parallelize(project);
+}
+
+export async function teardown(): Promise<void> {
+  await shutdown();
+}
+```
+
+Choose the number of workers and the kind of worker in `vite.config.ts`:
 
 ```ts
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    fileParallelism: true,
     maxWorkers: 2,
     pool: "forks",
   },
@@ -332,18 +347,18 @@ export default defineConfig({
 Vitest hands out test files, where Rails hands out single tests, so the tests
 of one file always run one after another.
 
-Run them with `bin/trails test`. It runs in parallel only when the test files
-contain more than `config.activeSupport.testParallelizationThreshold` tests,
-which is 50. It counts the `it` and `test` calls written in the files before
-running them, so tests generated in a loop count once. Setting
-`PARALLEL_WORKERS` sets the number of workers and skips the threshold, even
-when `fileParallelism` is `false`:
+Tests run in parallel only when the test files contain more than
+`config.activeSupport.testParallelizationThreshold` tests, which is 50. Below
+that, one worker runs every file. The count is of the `it` and `test` calls
+written in the files, taken before running them, so tests generated in a loop
+count once. Setting `PARALLEL_WORKERS` sets the number of workers and skips the
+threshold:
 
 ```bash
 PARALLEL_WORKERS=15 bin/trails test
 ```
 
-With `pool: "forks"`, `bin/trails test` gives each worker its own database,
+With `pool: "forks"`, the default, each worker gets its own database,
 named after the test database with the worker's number added. Set
 `config.activeSupport.parallelizeTestDatabases = false` to manage the
 databases yourself, for example to give each worker its own copy of one database
@@ -364,9 +379,10 @@ With `pool: "threads"`, the workers share one database, as
 Rails' threaded mode does, but no memory: each worker thread loads the app
 again. No other pool is supported.
 
-Running `vitest` directly, as the generated `test` script does, skips all of
-this: every worker shares one test database. Keep `fileParallelism: false`, or
-pass `--no-file-parallelism`, when you run it that way.
+Running `vitest` directly, as the generated `test` script does, works the same
+way. To run the files one at a time whatever their number, set
+`fileParallelism: false` or pass `--no-file-parallelism`; `PARALLEL_WORKERS`
+overrides both.
 
 ## Continuous Integration
 

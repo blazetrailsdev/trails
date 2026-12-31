@@ -38,6 +38,14 @@ describe("autorun captures the body's exception (minitest/test.rb:190-198)", () 
     expect(testCase.isError()).toBe(false);
   });
 
+  it("counts through testCase", ({ testCase }) => {
+    testCase.assertions += 1;
+  });
+
+  it("keeps the count a helper added to testCase", () => {
+    expect(ran.get("counts through testCase")!.assertions).toBe(1);
+  });
+
   it.fails("raises any other exception", () => {
     throw raised;
   });

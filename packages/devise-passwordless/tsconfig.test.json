@@ -8,6 +8,7 @@
   "exclude": ["test/generators/templates"],
   "references": [
     { "path": "./tsconfig.json" },
+    { "path": "../actionpack/tsconfig.test.json" },
     { "path": "../actionmailer" },
     { "path": "../nokogiri" },
     { "path": "../vitest-matchers" },

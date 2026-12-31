@@ -12,6 +12,9 @@
       "path": "./tsconfig.json"
     },
     {
+      "path": "../actionpack/tsconfig.test.json"
+    },
+    {
       "path": "../activerecord/tsconfig.test.json"
     },
     {

@@ -4,6 +4,7 @@ import { ActionMailer } from "@blazetrails/actionmailer";
 import { SystemTestCase } from "@blazetrails/actionpack/system-testing";
 import { Nokogiri } from "@blazetrails/nokogiri";
 import { File } from "@blazetrails/ruby-compat/file";
+import { teardownSystemTest } from "../../actionpack/test/support/teardown-system-test.js";
 import { vite } from "../../actionpack/lib/action-dispatch/system-testing/server.js";
 import "../../activerecord/test/support/test-setup-worker-db.js";
 import "../../activerecord/test/support/test-setup-dy.js";
@@ -85,9 +86,7 @@ export function systemSession(): Session {
     session.page = await t.page();
   });
 
-  afterEach(async () => {
-    await t._context?.close();
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   return session;
 }

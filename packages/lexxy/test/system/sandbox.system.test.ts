@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { vite } from "../../../actionpack/lib/action-dispatch/system-testing/server.js";
 import { ApplicationSystemTestCase } from "../application-system-test-case.js";
 import { waitForEditor } from "../test-helpers/editor-helper.js";
@@ -28,13 +29,7 @@ describe("SandboxTest", () => {
     page = await t.page();
   });
 
-  afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   for (const template of SandboxController.ALLOWED_TEMPLATES) {
     it(`sandbox/${template} loads without console errors`, async () => {

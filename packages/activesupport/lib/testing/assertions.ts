@@ -139,7 +139,7 @@ export class Test {
   assert(test: unknown, msg: string | (() => string) | null = null): true {
     this.assertions += 1;
     if (test == null || test === false) {
-      msg ||= `Expected ${inspect(test)} to be truthy.`;
+      msg ||= `Expected ${rbInspect(test)} to be truthy.`;
       if (typeof msg === "function") msg = msg();
       throw new Assertion(msg);
     }
@@ -435,7 +435,7 @@ export const UNTRACKED: unique symbol = Symbol("UNTRACKED");
 type Expression<T> = () => T | Promise<T>;
 
 export function assertNot(object: unknown, message?: string | (() => string) | null): true {
-  message ||= () => `Expected ${inspect(object)} to be nil or false`;
+  message ||= () => `Expected ${rbInspect(object)} to be nil or false`;
   return assert(!(object != null && object !== false), message);
 }
 
@@ -581,7 +581,7 @@ export async function assertChanges<T>(
 
   if (from !== UNTRACKED) {
     const richMessage = () => {
-      let error = `Expected change from ${inspect(from)}, got ${inspect(before)}`;
+      let error = `Expected change from ${rbInspect(from)}, got ${rbInspect(before)}`;
       if (message) error = `${message}.\n${error}`;
       return error;
     };
@@ -595,7 +595,7 @@ export async function assertChanges<T>(
       ? _callableToSourceString(expression)
       : expression;
     let error = `\`${codeString}\` didn't change`;
-    if (Object.is(before, to)) error = `${error}. It was already ${inspect(to)}.`;
+    if (Object.is(before, to)) error = `${error}. It was already ${rbInspect(to)}.`;
     if (message) error = `${message}.\n${error}`;
     return error;
   };
@@ -603,7 +603,7 @@ export async function assertChanges<T>(
 
   if (to !== UNTRACKED) {
     const richMessage = () => {
-      let error = `Expected change to ${inspect(to)}, got ${inspect(after)}\n`;
+      let error = `Expected change to ${rbInspect(to)}, got ${rbInspect(after)}\n`;
       if (message) error = `${message}.\n${error}`;
       return error;
     };
@@ -628,7 +628,7 @@ export async function assertNoChanges<T>(
 
   if (from !== UNTRACKED) {
     const richMessage = () => {
-      let error = `Expected initial value of ${inspect(from)}, got ${inspect(before)}`;
+      let error = `Expected initial value of ${rbInspect(from)}, got ${rbInspect(before)}`;
       if (message) error = `${message}.\n${error}`;
       return error;
     };
@@ -723,7 +723,7 @@ export function _addAssertions(n: number): void {
 export function assert(value: unknown, message: string | (() => string) | null = null): true {
   _assertions += 1;
   if (value == null || value === false) {
-    message ||= `Expected ${inspect(value)} to be truthy.`;
+    message ||= `Expected ${rbInspect(value)} to be truthy.`;
     if (typeof message === "function") message = message();
     throw new Assertion(message);
   }
@@ -740,26 +740,22 @@ export function flunk(msg: string | (() => string) | null = null): true {
 export function assertPredicate<T>(
   actual: T,
   predicate: (value: T) => unknown,
-  message?: string,
+  msg: string | (() => string) | null = null,
 ): void {
+  msg = message(msg, null, () => `Expected ${rbInspect(actual)} to satisfy the predicate`);
   const result = predicate(actual);
-  assert(
-    result != null && result !== false,
-    message ?? `Expected ${inspect(actual)} to satisfy the predicate`,
-  );
+  assert(result != null && result !== false, msg);
 }
 
 /** @noRailsEquivalent PERMANENT */
 export function assertNotPredicate<T>(
   actual: T,
   predicate: (value: T) => unknown,
-  message?: string,
+  msg: string | (() => string) | null = null,
 ): void {
+  msg = message(msg, null, () => `Expected ${rbInspect(actual)} to not satisfy the predicate`);
   const result = predicate(actual);
-  assert(
-    result == null || result === false,
-    message ?? `Expected ${inspect(actual)} to not satisfy the predicate`,
-  );
+  assert(result == null || result === false, msg);
 }
 
 export function assertRespondTo(
@@ -771,7 +767,7 @@ export function assertRespondTo(
   msg = message(
     msg,
     null,
-    () => `Expected ${inspect(obj)} (${rbObjClassname(obj)}) to respond to #${meth}`,
+    () => `Expected ${rbInspect(obj)} (${rbObjClassname(obj)}) to respond to #${meth}`,
   );
   assert(respondsTo(Object(obj), meth, includeAll), msg);
 }
@@ -782,7 +778,7 @@ export function assertNotRespondTo(
   msg: string | (() => string) | null = null,
   { includeAll = false }: { includeAll?: boolean } = {},
 ): void {
-  msg = message(msg, null, () => `Expected ${inspect(obj)} to not respond to ${meth}`);
+  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to not respond to ${meth}`);
   refute(respondsTo(Object(obj), meth, includeAll), msg);
 }
 
@@ -832,7 +828,7 @@ export function assertEmpty(
   obj: unknown,
   msg: string | (() => string) | null = null,
 ): void | Promise<void> {
-  msg = message(msg, null, () => `Expected ${inspect(obj)} to be empty`);
+  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to be empty`);
   assertRespondTo(obj, "isEmpty");
   const empty = isEmptyCollection(obj);
   if (empty instanceof Promise) return empty.then((result) => void assert(result, msg));
@@ -848,7 +844,7 @@ export function assertNotEmpty(
   obj: unknown,
   msg: string | (() => string) | null = null,
 ): void | Promise<void> {
-  msg = message(msg, null, () => `Expected ${inspect(obj)} to not be empty`);
+  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to not be empty`);
   assertRespondTo(obj, "isEmpty");
   const empty = isEmptyCollection(obj);
   if (empty instanceof Promise) return empty.then((result) => void refute(result, msg));
@@ -943,15 +939,33 @@ function isEmptyCollection(actual: unknown): unknown {
   return isEmpty(actual as object);
 }
 
-export function assertSame(exp: unknown, act: unknown, msg?: string): void {
-  assert(Object.is(exp, act), msg ?? `Expected ${inspect(act)} to be the same as ${inspect(exp)}`);
+export function assertSame(
+  exp: unknown,
+  act: unknown,
+  msg: string | (() => string) | null = null,
+): void {
+  msg = message(msg, null, () => `Expected ${rbInspect(act)} to be the same as ${rbInspect(exp)}`);
+
+  if (exp == null)
+    refuteNil(
+      exp,
+      message(null, null, () => "Use assert_nil if expecting nil"),
+    );
+
+  assert(Object.is(exp, act), msg);
 }
 
-export function assertNotSame(exp: unknown, act: unknown, msg?: string): void {
-  assert(
-    !Object.is(exp, act),
-    msg ?? `Expected ${inspect(act)} to not be the same as ${inspect(exp)}`,
+export function assertNotSame(
+  exp: unknown,
+  act: unknown,
+  msg: string | (() => string) | null = null,
+): void {
+  msg = message(
+    msg,
+    null,
+    () => `Expected ${rbInspect(act)} to not be the same as ${rbInspect(exp)}`,
   );
+  assert(!Object.is(exp, act), msg);
 }
 
 export function assertOperator(
@@ -961,10 +975,10 @@ export function assertOperator(
   msg: string | (() => string) | null = null,
 ): true {
   if (o2 === undefined) {
-    msg = message(msg, null, () => `Expected ${inspect(o1)} to be ${op}`);
+    msg = message(msg, null, () => `Expected ${rbInspect(o1)} to be ${op}`);
     return assert(rbFSend(o1, op), msg);
   }
-  msg = message(msg, null, () => `Expected ${inspect(o1)} to be ${op} ${inspect(o2)}`);
+  msg = message(msg, null, () => `Expected ${rbInspect(o1)} to be ${op} ${rbInspect(o2)}`);
   return assert(rbFSend(o1, op, o2), msg);
 }
 
@@ -973,7 +987,7 @@ export function diff(exp: unknown, act: unknown): string {
 
   const [expect, butwas] = thingsToDiff(exp, act);
 
-  if (expect == null) return `Expected: ${inspect(exp)}\n  Actual: ${inspect(act)}`;
+  if (expect == null) return `Expected: ${rbInspect(exp)}\n  Actual: ${rbInspect(act)}`;
 
   Tempfile.create("expect", undefined, (a) => {
     a.puts(expect);
@@ -1034,7 +1048,7 @@ function assertionsDiff(): string | null {
 }
 
 function muPpForDiff(obj: unknown): string {
-  const str = inspect(obj);
+  const str = rbInspect(obj);
 
   const single = /(?<!\\|^)\\n/m.test(str);
   const double = /(?<=\\|^)\\n/m.test(str);
@@ -1062,7 +1076,7 @@ export function message(
 }
 
 function refute(test: unknown, msg: string | (() => string) | null = null): true {
-  msg ||= message(null, null, () => `Expected ${inspect(test)} to not be truthy`);
+  msg ||= message(null, null, () => `Expected ${rbInspect(test)} to not be truthy`);
   return assert(test == null || test === false, msg);
 }
 
@@ -1088,7 +1102,7 @@ export function assertEqual(
 }
 
 function refuteEqual(exp: unknown, act: unknown, msg: string | (() => string) | null = null): true {
-  msg = message(msg, null, () => `Expected ${inspect(act)} to not be equal to ${inspect(exp)}`);
+  msg = message(msg, null, () => `Expected ${rbInspect(act)} to not be equal to ${rbInspect(exp)}`);
   return refute(rbEqual(exp, act), msg);
 }
 
@@ -1102,12 +1116,12 @@ export function assertNotEqual(
 
 /** @noRailsEquivalent PERMANENT */
 export function assertNil(obj: unknown, msg: string | (() => string) | null = null): true {
-  msg = message(msg, null, () => `Expected ${inspect(obj)} to be nil`);
+  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to be nil`);
   return assert(obj == null || (obj as { isNil?: () => boolean }).isNil?.(), msg);
 }
 
 function refuteNil(obj: unknown, msg: string | (() => string) | null = null): true {
-  msg = message(msg, null, () => `Expected ${inspect(obj)} to not be nil`);
+  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to not be nil`);
   return refute(obj == null || (obj as { isNil?: () => boolean }).isNil?.(), msg);
 }
 
@@ -1124,7 +1138,7 @@ export function assertInstanceOf(
     msg,
     null,
     () =>
-      `Expected ${inspect(obj)} to be an instance of ${rbModToS(cls)}, not ${rbObjClassname(obj)}`,
+      `Expected ${rbInspect(obj)} to be an instance of ${rbModToS(cls)}, not ${rbObjClassname(obj)}`,
   );
 
   return assert(rbObjClass(obj) === cls, msg);
@@ -1138,7 +1152,7 @@ export function assertKindOf(
   msg = message(
     msg,
     null,
-    () => `Expected ${inspect(obj)} to be a kind of ${rbModToS(cls)}, not ${rbObjClassname(obj)}`,
+    () => `Expected ${rbInspect(obj)} to be a kind of ${rbModToS(cls)}, not ${rbObjClassname(obj)}`,
   );
 
   return assert(Object(obj) instanceof cls, msg);
@@ -1149,7 +1163,7 @@ export function assertNotKindOf(
   obj: unknown,
   msg: string | (() => string) | null = null,
 ): true {
-  msg = message(msg, null, () => `Expected ${inspect(obj)} to not be a kind of ${rbModToS(cls)}`);
+  msg = message(msg, null, () => `Expected ${rbInspect(obj)} to not be a kind of ${rbModToS(cls)}`);
 
   return assertNot(Object(obj) instanceof cls, msg);
 }
@@ -1159,10 +1173,10 @@ export function assertMatch(
   obj: string,
   msg: string | (() => string) | null = null,
 ): RegExpExecArray | null {
-  msg = message(msg, null, () => `Expected ${inspect(matcher)} to match ${inspect(obj)}`);
+  msg = message(msg, null, () => `Expected ${rbInspect(matcher)} to match ${rbInspect(obj)}`);
   assert(
     typeof matcher === "string" || matcher instanceof RegExp,
-    `Expected ${inspect(matcher)} (${rbObjClassname(matcher)}) to respond to #=~`,
+    () => `Expected ${rbInspect(matcher)} (${rbObjClassname(matcher)}) to respond to #=~`,
   );
   if (typeof matcher === "string") matcher = new RegExp(regexpEscape(matcher));
   const lastMatch = matcher.exec(obj);
@@ -1176,7 +1190,7 @@ function refuteMatch(
   obj: string,
   msg: string | (() => string) | null = null,
 ): true {
-  msg = message(msg, null, () => `Expected ${inspect(matcher)} to not match ${inspect(obj)}`);
+  msg = message(msg, null, () => `Expected ${rbInspect(matcher)} to not match ${rbInspect(obj)}`);
   if (typeof matcher === "string") matcher = new RegExp(regexpEscape(matcher));
   return refute(matcher.exec(obj), msg);
 }
@@ -1221,7 +1235,7 @@ function refuteInstanceOf(
   msg = message(
     msg,
     null,
-    () => `Expected ${inspect(obj)} to not be an instance of ${rbModToS(cls)}`,
+    () => `Expected ${rbInspect(obj)} to not be an instance of ${rbModToS(cls)}`,
   );
   return refute(rbObjClass(obj) === cls, msg);
 }
@@ -1235,10 +1249,10 @@ function refuteOperator(
   msg: string | (() => string) | null = null,
 ): true {
   if (o2 === undefined) {
-    msg = message(msg, null, () => `Expected ${inspect(o1)} to not be ${op}`);
+    msg = message(msg, null, () => `Expected ${rbInspect(o1)} to not be ${op}`);
     return refute(rbFSend(o1, op), msg);
   }
-  msg = message(msg, null, () => `Expected ${inspect(o1)} to not be ${op} ${inspect(o2)}`);
+  msg = message(msg, null, () => `Expected ${rbInspect(o1)} to not be ${op} ${rbInspect(o2)}`);
   return refute(rbFSend(o1, op, o2), msg);
 }
 
@@ -1248,17 +1262,6 @@ function caseEqual(expected: unknown, actual: unknown): boolean {
   if (expected instanceof RegExp) return typeof actual === "string" && expected.test(actual);
   if (typeof expected === "function") return actual instanceof (expected as new () => unknown);
   return rbEqual(expected, actual);
-}
-
-function inspect(value: unknown): string {
-  if (typeof value === "string") return JSON.stringify(value);
-  if (value instanceof RegExp) return String(value);
-  if (value === null || value === undefined) return "nil";
-  try {
-    return String(value);
-  } catch {
-    return JSON.stringify(value) ?? Object.prototype.toString.call(value);
-  }
 }
 
 export const Assertions = {

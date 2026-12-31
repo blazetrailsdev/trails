@@ -49,6 +49,10 @@
       "types": "./dist/trailties/*.d.ts",
       "default": "./dist/trailties/*.js"
     },
+    "./test-unit/parallelize": {
+      "types": "./dist/test-unit/parallelize.d.ts",
+      "default": "./dist/test-unit/parallelize.js"
+    },
     "./test-unit/trailtie": {
       "types": "./dist/test-unit/trailtie.d.ts",
       "default": "./dist/test-unit/trailtie.js"

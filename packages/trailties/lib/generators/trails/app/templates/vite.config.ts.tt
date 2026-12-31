@@ -23,7 +23,6 @@ export default defineConfig({
 <% if (this.options.dev) { -%>
     server: { deps: { external: [/\/packages\/[^/]+\/dist\//] } },
 <% } -%>
-    fileParallelism: false,
     testTimeout: 0,
     hookTimeout: 0,
 <% if (this.dependsOnSystemTest()) { -%>

@@ -29,6 +29,50 @@ const VIEW = `<%= this.pane %>
 <%= await viteJavascriptTag("application") %>
 `;
 
+const DATABASE = `const env = (name) => ({
+  primary: { adapter: "sqlite3", database: \`storage/\${name}.sqlite3\` },
+  animals: {
+    adapter: "sqlite3",
+    database: \`storage/\${name}_animals.sqlite3\`,
+    migrationsPaths: "db/animals_migrate",
+  },
+});
+export default { development: env("development"), test: env("test") };
+`;
+
+const schema = (table: string) => `import { Schema } from "@blazetrails/activerecord";
+
+await Schema.define({ version: 1 }, async (ctx) => {
+  await ctx.createTable("${table}", (t) => {
+    t.string("name");
+  });
+});
+`;
+
+const DATABASES = `import "../test-helper.ts";
+import { expect, it } from "vitest";
+import { Base } from "@blazetrails/activerecord";
+import { env } from "@blazetrails/ruby-compat/process-adapter";
+
+class AnimalsRecord extends Base {
+  static {
+    this.abstractClass = true;
+  }
+}
+await AnimalsRecord.connectsTo({ database: { writing: ":animals" } });
+
+it("has its own databases", async () => {
+  const worker = Number(env.VITEST_POOL_ID) - 1;
+  for (const [klass, name, table] of [
+    [Base, "test", "posts"],
+    [AnimalsRecord, "test_animals", "dogs"],
+  ] as const) {
+    expect(klass.connectionDbConfig().database).toBe(\`storage/\${name}.sqlite3_\${worker}\`);
+    expect(await klass.withConnection((conn) => conn.tableExists(table))).toBe(true);
+  }
+});
+`;
+
 const testFile = (imports: string, body: string) => `import "../test-helper.ts";
 import { expect, it, vi } from "vitest";
 import { IntegrationTest } from "@blazetrails/actionpack/testing";
@@ -119,11 +163,9 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
         },
       },`,
     );
-    replace(
-      "test/test-helper.ts",
-      /^if \(env\.TRAILS_ENV == null\).*$/m,
-      '$&\nsetEnv("DATABASE_URL", `sqlite3:storage/test-${env.VITEST_POOL_ID}.sqlite3`);',
-    );
+    write("config/database.ts", DATABASE);
+    write("db/schema.ts", schema("posts"));
+    write("db/animals_schema.ts", schema("dogs"));
     write("config/vite.json", JSON.stringify(VITE_JSON));
     write("app/javascript/entrypoints/application.js", 'console.log("pane");\n');
     write("app/controllers/panes-controller.ts", CONTROLLER);
@@ -132,6 +174,7 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
     for (const name of ["one", "two"]) write(`test/integration/${name}.test.ts`, RENDER);
     write("test/integration/mock.test.ts", MOCK);
     write("test/integration/spy.test.ts", SPY);
+    for (const name of ["one", "two", "three"]) write(`test/models/${name}.test.ts`, DATABASES);
     write("spec/integration/spy.test.ts", SPY.replace("../test-helper", "../../test/test-helper"));
   }, 120_000);
 
@@ -139,17 +182,32 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
 
   it("builds the Vite assets once and shows the booted app a stubbed module", async () => {
     const [output, passed] = await app.run(
+      "env",
+      "PARALLEL_WORKERS=4",
       "node_modules/.bin/vitest",
       "run",
       "--project=unit",
       "--project=setup-files",
-      "--fileParallelism",
-      "--maxWorkers=4",
       "--no-color",
     );
     expect(passed, output).toBe(true);
-    expect(output).toMatch(/Tests +5 passed \(5\)/);
+    expect(output).toMatch(/Tests +8 passed \(8\)/);
     const log = File.read(File.join(app.root, "log/test.log"));
     expect(log.match(/Building with Vite/g)).toHaveLength(1);
+  });
+
+  it("runs trails test with PARALLEL_WORKERS on a fresh checkout", async () => {
+    FileUtils.rmRf(File.join(app.root, "storage"));
+    FileUtils.mkdirP(File.join(app.root, "storage"));
+    const [output, passed] = await app.run(
+      "env",
+      "PARALLEL_WORKERS=2",
+      "bin/trails",
+      "test",
+      "test/models",
+    );
+    expect(passed, output).toBe(true);
+    expect(output).toMatch(/Running 3 tests in parallel using 2 processes/);
+    expect(output).toMatch(/3 runs, \d+ assertions, 0 failures, 0 errors, 0 skips/);
   });
 });

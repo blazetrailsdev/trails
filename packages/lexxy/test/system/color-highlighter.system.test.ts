@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import { findEditor, DEFAULT_MAX_WAIT_TIME } from "../test-helpers/editor-helper.js";
 import { assertEqualHtml } from "../test-helpers/html-helper.js";
 import { applyHighlightOption } from "../test-helpers/toolbar-helper.js";
@@ -19,13 +20,7 @@ describe("ColorHighlighterTest", () => {
     await page.goto(t.editPostUrl(await fx.posts("hello_world")));
   });
 
-  afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("use bold and italic together", async () => {
     await findEditor(page).select("everyone");

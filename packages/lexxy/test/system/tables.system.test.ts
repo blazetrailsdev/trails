@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Page } from "playwright";
+import { teardownSystemTest } from "../../../actionpack/test/support/teardown-system-test.js";
 import {
   findEditor,
   assertTableStructure,
@@ -23,13 +24,7 @@ describe("TableTest", () => {
     await waitForEditor(page);
   });
 
-  afterEach(async () => {
-    try {
-      await t.runCallbacks("teardown");
-    } finally {
-      await t._context?.close();
-    }
-  });
+  afterEach((context) => teardownSystemTest(t, context));
 
   it("tables render with action text", async () => {
     await findEditor(page).toggleCommand("insertTable");

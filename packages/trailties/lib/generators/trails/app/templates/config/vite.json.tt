@@ -5,7 +5,8 @@
       "~/{assets,fonts,icons,images}/**/*",
       "app/assets/{fonts,icons,images,stylesheets}/**/*"
     ],
-    "watchAdditionalPaths": ["app/assets/**/*"]
+    "watchAdditionalPaths": ["app/assets/**/*"]<% if (this.options.dummyApp) { %>,
+    "packageManager": "pnpm"<% } %>
   },
   "development": {
     "autoBuild": true,

@@ -530,14 +530,14 @@ Trails.application.config.eagerLoad = true;
 
         const config = `${await t.appPath()}/vite.config.ts`;
         const source = await File.readAsync(config);
-        if (!source.includes("fileParallelism: false,")) {
-          throw new RuntimeError(`${config} does not set \`fileParallelism\``);
+        if (!source.includes("testTimeout: 0,")) {
+          throw new RuntimeError(`${config} does not set \`testTimeout\``);
         }
         await File.writeAsync(
           config,
           source.replace(
-            "fileParallelism: false,",
-            'fileParallelism: true,\n    maxWorkers: 2,\n    pool: "forks",',
+            "testTimeout: 0,",
+            'testTimeout: 0,\n    maxWorkers: 2,\n    pool: "forks",',
           ),
         );
         await t.addToEnvConfig(
