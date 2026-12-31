@@ -409,17 +409,26 @@ To keep using the current cache store, you can turn off cache versioning entirel
     };
     const loadSchemaCache = async (pool: ConnectionPool): Promise<void> => {
       warmPools.delete(pool);
-      try {
-        if (!(await pool.dbConfig.adapterClass().databaseExists(pool.dbConfig.configurationHash))) {
-          return;
-        }
-        await pool.schemaReflection.loadAllBang(pool);
-        warmPools.add(pool);
-      } catch (error) {
-        if (!(error instanceof ActiveRecordError || error instanceof ArgumentError)) throw error;
+      const warn = (error: Error) =>
         console.warn(
           `Failed to load the schema cache because of ${error.constructor.name}: ${error.message}`,
         );
+      try {
+        const { configurationHash } = pool.dbConfig;
+        const isExisting = await pool.dbConfig
+          .adapterClass()
+          .databaseExists(configurationHash)
+          .catch((error: unknown) => {
+            if (!(error instanceof ArgumentError)) throw error;
+            warn(error);
+            return false;
+          });
+        if (!isExisting) return;
+        await pool.schemaReflection.loadAllBang(pool);
+        warmPools.add(pool);
+      } catch (error) {
+        if (!(error instanceof ActiveRecordError)) throw error;
+        warn(error);
       }
     };
     const warmSchemaCache = async (

@@ -2,6 +2,7 @@ import { File } from "@blazetrails/ruby-compat/file";
 import { Dir } from "@blazetrails/ruby-compat/dir";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Base, ConnectionNotEstablished, SchemaReflection } from "@blazetrails/activerecord";
+import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails, _resetTrailsEnv } from "../lib/trails.js";
 
@@ -38,6 +39,19 @@ describe("a booted app against an unhealthy database", () => {
 
     expect(warn).toHaveBeenCalledWith(
       "Failed to load the schema cache because of ConnectionNotEstablished: down",
+    );
+
+    const warm = async () => Trails.application!.reloader.prepareBang();
+    vi.mocked(SchemaReflection.prototype.loadAllBang).mockRejectedValue(new ArgumentError("bug"));
+    await expect(warm()).rejects.toThrow("bug");
+
+    warn.mockClear();
+    vi.spyOn(Base.connectionPool().dbConfig.adapterClass(), "databaseExists").mockRejectedValue(
+      new ArgumentError("No database file specified. Missing argument: database"),
+    );
+    await warm();
+    expect(warn).toHaveBeenCalledWith(
+      "Failed to load the schema cache because of ArgumentError: No database file specified. Missing argument: database",
     );
   });
 });

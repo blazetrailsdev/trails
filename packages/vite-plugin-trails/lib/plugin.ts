@@ -119,33 +119,23 @@ interface LoadPathAsset {
   directory: string;
   logicalPath: string;
   file: string;
-  isEngine: boolean;
 }
 
 /** @noRailsEquivalent PERMANENT */
-function engineAssets(json: string | undefined): { mainApp?: string; paths: string[] } {
-  if (json !== undefined) return JSON.parse(json) as { mainApp?: string; paths: string[] };
-  const mainApp = getPath().join(env.VITE_RUBY_ROOT ?? Dir.pwd(), "app/assets");
-  return { mainApp, paths: [mainApp] };
+function loadPaths(json = env.TRAILS_ENGINE_ASSETS): string[] {
+  if (json !== undefined) return (JSON.parse(json) as { paths: string[] }).paths;
+  return [getPath().join(env.VITE_RUBY_ROOT ?? Dir.pwd(), "app/assets")];
 }
 
 /** @noRailsEquivalent PERMANENT */
-async function loadPathAssets(entrypoints: string[]): Promise<LoadPathAsset[]> {
+async function loadPathAssets(): Promise<LoadPathAsset[]> {
   const assets = new Map<string, LoadPathAsset>();
-  const { mainApp, paths } = engineAssets(env.TRAILS_ENGINE_ASSETS);
-  for (const base of paths) {
-    const isEngine = base !== mainApp;
-    const names = isEngine
-      ? await Dir.globAsync(ENGINE_ASSETS, 0, { base })
-      : entrypoints
-          .filter((file) => file.startsWith(`${base}/`))
-          .map((file) => file.slice(base.length + 1));
-    const files = names
-      .filter((name) => name.includes("/"))
+  for (const base of loadPaths()) {
+    const files = (await Dir.globAsync(ENGINE_ASSETS, 0, { base }))
       .map((name) => {
         const at = name.indexOf("/");
         const file = getPath().join(base, name);
-        return { directory: name.slice(0, at), logicalPath: name.slice(at + 1), file, isEngine };
+        return { directory: name.slice(0, at), logicalPath: name.slice(at + 1), file };
       })
       .sort((a, b) => (a.directory < b.directory ? -1 : a.directory > b.directory ? 1 : 0));
     for (const asset of files) {
@@ -563,7 +553,7 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
           ViteAssets?: { env(): Record<string, string | undefined> };
         };
         const json = ViteAssets?.env()["TRAILS_ENGINE_ASSETS"];
-        if (json !== undefined) server.config.server.fs.allow.push(...engineAssets(json).paths);
+        if (json !== undefined) server.config.server.fs.allow.push(...loadPaths(json));
       });
     },
 
@@ -597,19 +587,22 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
       const isClientBuild = hasViteRuby && command === "build" && !config.build?.ssr;
       if (isClientBuild && env.TRAILS_ENGINE_ASSETS === undefined)
         this.warn("The build leaves out the assets of engines: run it with `bin/vite build`");
+      let entrypoints: [name: string, file: string][] = [];
       if (isClientBuild) {
-        const { entrypoints = [] } = config.viteRuby as { entrypoints?: [string, string][] };
+        assets = await loadPathAssets();
+        const { entrypoints: listed = [] } = config.viteRuby as { entrypoints?: string[][] };
         const { input } = config.build?.rolldownOptions ?? config.build?.rollupOptions ?? {};
-        assets = await loadPathAssets([
-          ...entrypoints.map(([, file]) => file),
-          ...(typeof input === "string" ? [input] : Object.values(input ?? {})),
-        ]);
+        const inputs = typeof input === "object" && !Array.isArray(input) ? input : {};
+        const built = new Set([...listed.map(([, file]) => file), ...Object.values(inputs)]);
+        for (const [name, file] of Object.entries(inputs)) {
+          if (HTML.test(file) && loadPaths().some((path) => file.startsWith(`${path}/`)))
+            delete inputs[name];
+        }
+        entrypoints = assets
+          .filter(({ file }) => !built.has(file))
+          .map(({ directory, logicalPath, file }) => [`assets/${directory}/${logicalPath}`, file]);
       }
-      const engineEntrypoints = assets
-        .filter(({ isEngine }) => isEngine)
-        .map(({ directory, logicalPath, file }) => [`engines/${directory}/${logicalPath}`, file]);
-      const enginePaths =
-        env.TRAILS_ENGINE_ASSETS === undefined ? [] : engineAssets(env.TRAILS_ENGINE_ASSETS).paths;
+      const enginePaths = env.TRAILS_ENGINE_ASSETS === undefined ? [] : loadPaths();
       const fs = hasViteRuby
         ? { allow: [searchForWorkspaceRoot(config.root ?? "."), ...enginePaths] }
         : {};
@@ -617,13 +610,13 @@ export function trailsPlugin(options: TrailsPluginOptions = {}): Plugin<TrailsPl
         ...autoload.config(config),
         ...(isVitest && testRoot != null ? { root: testRoot } : {}),
         ...(hasViteRuby && !isVitest ? { server: { fs } } : {}),
-        ...(engineEntrypoints.length > 0
+        ...(entrypoints.length > 0
           ? {
-              viteRuby: { entrypoints: engineEntrypoints },
+              viteRuby: { entrypoints },
               build: {
                 rolldownOptions: {
                   input: Object.fromEntries(
-                    engineEntrypoints.filter(([, file]) => isCSSRequest(file) || SCRIPT.test(file)),
+                    entrypoints.filter(([, file]) => isCSSRequest(file) || SCRIPT.test(file)),
                   ),
                 },
               },

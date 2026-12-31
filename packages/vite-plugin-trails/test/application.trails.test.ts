@@ -382,6 +382,29 @@ export class`,
     120_000,
   );
 
+  it("bin/vite dev --mode takes the config of that mode, not of TRAILS_ENV", async () => {
+    const vitePort = await freePort();
+    const files = viteApp("");
+    const config = JSON.parse(files["config/vite.json"]) as Record<string, object>;
+    await app("", {
+      ...files,
+      "package.json": JSON.stringify({ dependencies: { "@blazetrails/vite-trails": "*" } }),
+      "config/vite.json": JSON.stringify({
+        ...config,
+        test: { publicOutputDir: "vite-test", port: vitePort },
+      }),
+    });
+    const vite = run([join(pkg, "../vite-assets/dist/exe/vite.js"), "dev", "--mode", "test"], {
+      TRAILS_ENV: "development",
+      VITE_RUBY_HOST: "127.0.0.1",
+      VITE_RUBY_VITE_BIN_PATH: join(pkg, "node_modules/.bin/vite"),
+      VITE_RUBY_SKIP_COMPATIBILITY_CHECK: "true",
+    });
+    await until(() => /ready in/.test(vite.output), 60_000);
+    const client = await fetch(`http://127.0.0.1:${vitePort}/vite-test/@vite/client`);
+    expect(client.status, vite.output).toBe(200);
+  }, 120_000);
+
   it("serves client assets on a port the system chose", async () => {
     await app("{ server: true }", viteApp("{ server: true }"));
     const { origin } = await serve();

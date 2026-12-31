@@ -68,7 +68,7 @@ afterAll(async () => {
 const viteAssetsIn = async (mode: string) => {
   const viteAssets = ViteAssets.reloadWith({ root: root.toString(), mode, viteBinPath: vite });
   await viteAssets.prewarmConfig();
-  viteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify({ mainApp, paths: Assets.paths });
+  viteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify({ paths: Assets.paths });
   return viteAssets;
 };
 const view = () =>
@@ -87,7 +87,7 @@ const buildAssets = async () => {
       ...process.env,
       RAILS_ENV: "production",
       NODE_ENV: "production",
-      TRAILS_ENGINE_ASSETS: JSON.stringify({ mainApp, paths: Assets.paths }),
+      TRAILS_ENGINE_ASSETS: JSON.stringify({ paths: Assets.paths }),
     },
   });
   expect(build.status, build.stderr).toBe(0);
@@ -217,6 +217,39 @@ describe("ViteTrails::Assets", () => {
     },
     60_000,
   );
+
+  it("serves the application's file in a directory vite.json does not list, with and without the dev server", async () => {
+    const [own, other] = [`${mainApp}/audio/both.txt`, engineAssets.join("audio/both.txt")];
+    await FileUtils.mkdirPAsync(File.dirname(own));
+    await File.writeAsync(own, "application\n");
+    await File.writeAsync(other.toString(), "engine\n");
+    const call = async () => {
+      const [, headers] = await new Assets(() => [404, {}, []]).call(
+        MockRequest.envFor("/audios/both.txt"),
+      );
+      return (headers as Record<string, string>).location;
+    };
+    await buildAssets();
+    expect(await read(view().pathToAudio("both.txt"))).toBe("application\n");
+    await viteAssetsIn("development");
+    expect(await read(await call())).toBe("application\n");
+    vi.spyOn(ViteAssets.instance(), "isDevServerRunning").mockResolvedValue(true);
+    expect(new URL(await call(), "http://localhost").pathname).toBe(`/vite-dev/@fs${own}`);
+    vi.restoreAllMocks();
+  }, 60_000);
+
+  it("digests an .html file of the application, which vite-plugin-ruby cannot build", async () => {
+    const page = "<p>own</p>\n";
+    await File.writeAsync(`${mainApp}/images/own.html`, page);
+    try {
+      await buildAssets();
+      const path = view().pathToImage("own.html");
+      expect(path).toMatch(/^\/vite\/assets\/own-[\w-]+\.html$/);
+      expect(await read(path)).toBe(page);
+    } finally {
+      await FileUtils.rmRfAsync(`${mainApp}/images/own.html`);
+    }
+  }, 60_000);
 
   it("digests an .html file of an engine as any other asset", async () => {
     const page = "<p>bukkits</p>\n";

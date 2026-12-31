@@ -64,6 +64,15 @@ export class ViteAssets {
   /** @internal */
   private static _instance: ViteAssets | undefined;
 
+  /** @noRailsEquivalent PERMANENT */
+  static async loadedSpec(name: string): Promise<{ name: string; version: unknown } | null> {
+    for (let dir = Dir.pwd(); ; dir = File.dirname(dir)) {
+      const spec = File.join(dir, "node_modules", name, "package.json");
+      if (await File.isExistAsync(spec)) return JSON.parse(await File.readAsync(spec));
+      if (File.dirname(dir) === dir) return null;
+    }
+  }
+
   /** @inventedArm readAsync — PERMANENT */
   static async frameworkLibraries(): Promise<[string, { name: string; version: unknown }][]> {
     let root = Dir.pwd();
@@ -79,12 +88,8 @@ export class ViteAssets {
     const result: [string, { name: string; version: unknown }][] = [];
     for (const [name, framework] of Object.entries(this.COMPANION_LIBRARIES)) {
       if (!Object.hasOwn({ ...app.devDependencies, ...app.dependencies }, name)) continue;
-      const libraryPackage = File.join(root, "node_modules", name, "package.json");
-      if (!(await File.isExistAsync(libraryPackage))) continue;
-      const library = JSON.parse(await File.readAsync(libraryPackage)) as {
-        name: string;
-        version: unknown;
-      };
+      const library = await this.loadedSpec(name);
+      if (library === null) continue;
       result.push([framework, library]);
     }
     return result;

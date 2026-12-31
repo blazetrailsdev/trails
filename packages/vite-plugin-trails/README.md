@@ -21,9 +21,10 @@ graph, which is what vitest needs to boot the application. Two options do more:
 - `target` makes `vite build` build the application, for `"node"`,
   `"cloudflare-worker"` or `"serverless-lambda"`.
 
-The client build includes the `app/assets` of every engine when `bin/vite build` or
-`trails assets:precompile` runs it, because they boot the application, which knows
-its engines. A bare `vite build` leaves them out and warns.
+The client build includes the application's own `app/assets`. It includes those of
+every engine when `bin/vite build` or `trails assets:precompile` runs it, because
+they boot the application, which knows its engines. A bare `vite build` leaves the
+engines' out and warns.
 
 The dev server serves files in the workspace the application belongs to, and the
 `app/assets` of every engine, linked from outside it or not. `bin/vite dev` and

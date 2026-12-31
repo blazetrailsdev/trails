@@ -35,23 +35,17 @@ export class Assets {
       );
       const { root } = ViteAssets.config();
       const logicalPath = source.slice((directory ?? "").length + 1);
-      const manifest = ViteAssets.instance().manifest();
-      let missing: string | undefined;
       for (const base of Assets.paths) {
         for (const dir of (await Dir.globAsync("*", 0, { base })).sort()) {
           const file = new Pathname(File.join(base, dir, logicalPath));
           if (!(await File.isFileAsync(file.toString()))) continue;
-          const name = `/${file.relativePathFrom(root)}`;
-          const entry = await manifest["lookup"](name);
-          if (entry === null) {
-            missing ??= name;
-            continue;
-          }
-          const location = (!SCRIPT.test(source) && entry.css?.[0]) || entry.file;
+          const { scripts, stylesheets } = await ViteAssets.instance()
+            .manifest()
+            .resolveEntries([`/${file.relativePathFrom(root)}`]);
+          const location = (!SCRIPT.test(source) && stylesheets[0]) || scripts[0];
           return [302, { location, "cache-control": "no-store" }, []];
         }
       }
-      if (missing !== undefined) await manifest["missingEntryError"](missing);
     }
     return rbProcCall(this.app, env) as Promise<RackResponse>;
   }

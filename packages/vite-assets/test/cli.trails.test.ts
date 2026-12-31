@@ -31,6 +31,14 @@ describe("ViteAssets::CLI.require_framework_libraries", () => {
     expect(libraries.map(([framework]) => framework)).toEqual(["trails"]);
   });
 
+  it("finds a library hoisted above the package.json", async () => {
+    const member = rootDir.join("packages/bukkits");
+    await FileUtils.mkdirPAsync(member.toString());
+    await FileUtils.mvAsync(rootDir.join("package.json").toString(), `${member}/package.json`);
+    const libraries = await Dir.chdir(member.toString(), () => ViteAssets.frameworkLibraries());
+    expect(libraries.map(([framework]) => framework)).toEqual(["trails"]);
+  });
+
   it("loads the vite-trails CLI overrides for an app depending on @blazetrails/vite-trails", async () => {
     await Dir.chdir(rootDir.toString(), async () => {
       expect(await ViteAssets.frameworkLibraries()).toEqual([
