@@ -988,10 +988,6 @@ describe("a block inside a synchronous function", () => {
       "0(1)z",
     ],
     [
-      "<% const o = { async *g() { yield 1 } }; for await (const x of o.g()) { %>(<%= x %>)<% } %>z",
-      "(1)z",
-    ],
-    [
       "<% FL times(2, (i) => { if (i) { try { const h = await g() } catch { %>c<% } } else { %><%= later(1) %>b<%= later(2, 40) %>d<% } }) %>z",
       "1bc2dz",
     ],

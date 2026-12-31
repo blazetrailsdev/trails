@@ -76,6 +76,8 @@ function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] 
   return lines;
 }
 
+const LONGEST_FIRST = [...INSERTIONS].sort((a, b) => b.length - a.length);
+
 function insertionRuns(source: string, emitted: string): [srcCol: number, genCol: number][] {
   const verbatim = source.trim() === "" ? -1 : emitted.indexOf(source.trim());
   if (verbatim > 0) {
@@ -89,7 +91,7 @@ function insertionRuns(source: string, emitted: string): [srcCol: number, genCol
   let i = 0;
   let inRun = false;
   for (let j = 0; j < emitted.length;) {
-    const inserted = INSERTIONS.find(
+    const inserted = LONGEST_FIRST.find(
       (word) => emitted.startsWith(word, j) && !source.startsWith(word, i),
     );
     if (inserted !== undefined) {

@@ -1425,8 +1425,7 @@ function waitedStatements(value: string, prior: string, effects: Set<string>): s
     if (NOT_WAITED_RE.test(rest) || /^[)\],.;?]/.test(rest)) return;
     if (find(at, last, (i) => /[([{]/.test(value[i]) && !closed.has(i)) !== null) return;
     if (find(at, last, (i) => /[)\]}]/.test(value[i])) !== null) return;
-    if (/^(?:const|let|var|using)(?![\w$])/.test(rest))
-      return insert(last, WAIT_STATEMENT.trimEnd());
+    if (/^(?:const|let|var|using)(?![\w$])/.test(rest)) return insert(last, WAIT_STATEMENT);
     if (/^return(?![\w$])/.test(rest)) {
       insert(at, OPEN_RETURN);
       return insert(last, CLOSE_RETURN);
