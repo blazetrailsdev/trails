@@ -21,3 +21,9 @@ declare module "monaco-editor/languages/definitions/html/html" {
   export const conf: languages.LanguageConfiguration;
   export const language: languages.IMonarchLanguage;
 }
+
+declare module "virtual:trails-model-macros" {
+  /** Each registering package's module, in the main graph's chunks. */
+  const urls: Record<string, string>;
+  export default urls;
+}

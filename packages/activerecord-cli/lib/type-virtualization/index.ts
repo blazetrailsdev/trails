@@ -11,6 +11,8 @@ export type {
   ScopeCall,
   EnumCall,
 } from "./walker.js";
+export { modelMacros, UNKNOWN } from "./model-macros.js";
+export type { MacroArgument, MacroMembers, ModelMacro, ModelMacros } from "./model-macros.js";
 export { synthesizeDeclares } from "./synthesize.js";
 export { resolveAutoImports } from "./auto-import.js";
 export { collectImportedBaseDescendants } from "./import-extends-walker.js";

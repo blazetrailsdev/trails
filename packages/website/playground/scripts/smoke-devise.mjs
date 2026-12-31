@@ -18,7 +18,6 @@ export async function smokeDevise({
   engine,
   dist,
   running,
-  typeChecked,
   consoleMessages,
   requestedUrls,
   source,
@@ -39,10 +38,36 @@ export async function smokeDevise({
   console.log(`the Devise gallery boots, in ${Date.now() - openedAt}ms`);
   await page.locator("#editor-path", { hasText: "/classic-account-controller.ts" }).waitFor();
   await opened();
-  await typeChecked();
-  if (await page.locator("#problems", { hasText: "CommonJS module" }).count())
-    throw new Error("the type checker does not read the gallery's package.json");
+  const problems = page.locator("#problems");
+  const checkedSinceBoot = async () => {
+    await page.waitForFunction(
+      () => {
+        const { src } = document.querySelector("#runtime-holder iframe");
+        const { dataset, ariaBusy } = document.querySelector("#problems");
+        return (
+          ariaBusy === "false" &&
+          dataset.checkedSession === new URL(src).searchParams.get("session")
+        );
+      },
+      null,
+      { timeout: 90_000 },
+    );
+    return await problems.getAttribute("data-files");
+  };
+  const troubled = await checkedSinceBoot();
+  if (troubled !== "") throw new Error(`the unedited gallery has type problems in: ${troubled}`);
+  console.log("the editor shows no problems in the unedited gallery");
   await shot("devise");
+  await page.locator("#autorun").uncheck();
+  const classic = await source();
+  await edit(classic.replace("this.currentUser()", "this.currentUsr()"));
+  await problems
+    .locator("button.warning", { hasText: "Property 'currentUsr' does not exist" })
+    .waitFor({ timeout: 90_000 });
+  await edit(classic);
+  await problems.waitFor({ state: "hidden", timeout: 90_000 });
+  await page.locator("#autorun").check();
+  console.log("a misspelled Devise helper is a problem in the editor");
 
   const visit = async (path) => {
     await page.locator("#url").evaluate((address, value) => {

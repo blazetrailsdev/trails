@@ -13,7 +13,7 @@
       <code>lockable</code> locks the account after <%= User.maximumAttempts %> wrong passwords.
     </li>
     <li>
-      <code>timeoutable</code> signs you out after <%= User.timeoutIn.inspect() %>
+      <code>timeoutable</code> signs you out after <%= inWords(User.timeoutIn) %>
       without a click.
     </li>
     <li><code>trackable</code> counts sign-ins, and records when and from where.</li>

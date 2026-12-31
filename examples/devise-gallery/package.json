@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "trails build",
-    "typecheck": "trails build && tsc --noEmit -p providers/tsconfig.json",
+    "typecheck": "trails build && trails-tsc --noEmit -p providers/tsconfig.json --schema db/schema.ts",
     "test": "vitest run",
     "trails": "trails",
     "dev": "trails server"

@@ -7,6 +7,10 @@ import { DECLARED_ONLY } from "./declared-only.ts";
 const PACKAGES_DIR = fileURLToPath(new URL("../../../../packages/", import.meta.url));
 const TS_LIB_DIR = fileURLToPath(new URL("../../node_modules/typescript-5/lib/", import.meta.url));
 
+const TEMPORAL_LIB = fileURLToPath(
+  new URL("../../../../node_modules/typescript-6/lib/lib.esnext.temporal.d.ts", import.meta.url),
+);
+
 /** The adapter type `db/schema.ts` names, as SQLite's `SchemaDumper` writes it after a migration. */
 const SCHEMA_ADAPTER = "@blazetrails/activerecord/connection-adapters/sqlite3-adapter.js";
 
@@ -211,5 +215,9 @@ async function declarationFiles(
     if (/^lib\..*\.d\.ts$/.test(path))
       files[`/lib/${path}`] = slimOnce(path, await readFile(`${TS_LIB_DIR}${path}`, "utf8"));
   }
+  files["/lib/lib.esnext.temporal.d.ts"] = slimOnce(
+    TEMPORAL_LIB,
+    await readFile(TEMPORAL_LIB, "utf8"),
+  );
   return files;
 }

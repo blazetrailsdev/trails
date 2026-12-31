@@ -18,7 +18,9 @@ Around that loop the page has:
   `trails console` does
 - **Type checking as `bin/trails build` does it**: a model declares no attributes, associations or
   scopes; the checker writes them in from `db/schema.ts`, which the runtime dumps after every
-  migration, as `db:migrate` does. Phones, which show no editor, load no checker
+  migration, as `db:migrate` does. The booted app gives it the route helpers, and those Devise
+  defines for each `deviseFor`, such as `currentUser`. A name it does not know in a view is not
+  marked unless it is read from `this`. Phones, which show no editor, load no checker
 - **A database tab**: each table and its rows, read from the same SQLite database
 - **Routes**: the preview's Routes button opens `/trails/info/routes`
 - **One app per tab**: each tab runs its own runtime, and a preview keeps working after the

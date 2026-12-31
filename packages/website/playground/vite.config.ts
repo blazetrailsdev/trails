@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, mergeConfig, type Plugin } from "vite";
 import { runtimeConfig } from "@blazetrails/browser-runtime/vite";
 import { starterDeclarations } from "./scripts/declarations.ts";
+import { macroModules } from "./scripts/model-macros.ts";
 import { STARTERS, starterAssets, starterImages } from "./scripts/images.ts";
 import { EXAMPLES } from "./src/host/examples.ts";
 
@@ -51,6 +52,7 @@ const EDITOR_ONLY = [
   "/src/host/type-check.ts",
   "/src/host/type-check.worker.ts",
   "/activerecord-cli/",
+  "/dist/model-macros.js",
 ];
 
 const STARTER_SOURCES: [string, string][] = [
@@ -103,6 +105,29 @@ function trailsDeclarations(): Plugin {
         code: starter ? files : `${files}\nexport const starters = {${loads.join(", ")}};`,
         map: { mappings: "" },
       };
+    },
+  };
+}
+
+/** The URL of each package's class macro registrations, so the checker loads only those its app uses. */
+function trailsModelMacros(): Plugin {
+  const id = "virtual:trails-model-macros";
+  let build = false;
+  return {
+    name: "trails-model-macros",
+    configResolved(config) {
+      build = config.command === "build";
+    },
+    resolveId: (source) => (source === id ? `\0${id}` : null),
+    async load(source) {
+      if (source !== `\0${id}`) return null;
+      const urls = Object.entries(await macroModules()).map(([name, path]) => {
+        const url = build
+          ? `import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: "chunk", id: path, preserveSignature: "strict" })}`
+          : JSON.stringify(`/@fs${path}`);
+        return `${JSON.stringify(name)}: ${url}`;
+      });
+      return `export default { ${urls.join(", ")} };`;
     },
   };
 }
@@ -172,6 +197,7 @@ export default defineConfig(
     plugins: [
       trailsTypeCheckUrl(),
       trailsDeclarations(),
+      trailsModelMacros(),
       trailsStarterImages(),
       trailsWorkerEnvEmbedderPolicy(),
     ],

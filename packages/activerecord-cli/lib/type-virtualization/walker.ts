@@ -12,6 +12,7 @@ import {
   type Link,
 } from "./module-links.js";
 import { isIncludedList, readIncludedCalls, type IncludedList } from "./included-calls.js";
+import { readMacroCall, type MacroCall } from "./model-macros.js";
 import type { InheritedStateMachines } from "./state-machines.js";
 
 export type AssociationKind = "hasMany" | "hasAndBelongsToMany" | "belongsTo" | "hasOne";
@@ -27,11 +28,6 @@ export interface AssociationCall {
   kind: AssociationKind;
   name: string;
   options: RecordLiteral;
-}
-
-export interface AttachedCall {
-  kind: "hasOneAttached" | "hasManyAttached";
-  name: string;
 }
 
 export interface RichTextCall {
@@ -138,7 +134,6 @@ export interface AasmCall {
 export type RuntimeCall =
   | AttributeCall
   | AssociationCall
-  | AttachedCall
   | RichTextCall
   | SecurePasswordCall
   | SecureTokenCall
@@ -150,7 +145,8 @@ export type RuntimeCall =
   | AliasAttributeCall
   | SerializeCall
   | StateMachineCall
-  | AasmCall;
+  | AasmCall
+  | MacroCall;
 
 /** @internal */
 export interface IncludeCall {
@@ -1398,9 +1394,6 @@ export function readCall(
     case "belongsTo":
     case "hasOne":
       return readAssociationCall(method, call);
-    case "hasOneAttached":
-    case "hasManyAttached":
-      return readAttachedCall(method, call);
     case "hasRichText":
       return readRichTextCall(call);
     case "hasSecurePassword":
@@ -1428,7 +1421,7 @@ export function readCall(
     case "aasm":
       return readAasmCall(call);
     default:
-      return null;
+      return readMacroCall(method, call);
   }
 }
 
@@ -1462,15 +1455,6 @@ function readAssociationCall(
     name: nameArg.text,
     options: readRecordLiteral(optsArg),
   };
-}
-
-function readAttachedCall(
-  kind: AttachedCall["kind"],
-  call: ts.CallExpression,
-): AttachedCall | null {
-  const [nameArg] = call.arguments;
-  if (!nameArg || !ts.isStringLiteralLikeNode(nameArg)) return null;
-  return { kind, name: nameArg.text };
 }
 
 function readRichTextCall(call: ts.CallExpression): RichTextCall | null {

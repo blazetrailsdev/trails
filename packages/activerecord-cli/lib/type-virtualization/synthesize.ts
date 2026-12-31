@@ -8,7 +8,6 @@ import {
   type ClassInfo,
   type RuntimeCall,
   type AssociationCall,
-  type AttachedCall,
   type RichTextCall,
   type SecurePasswordCall,
   type SecureTokenCall,
@@ -27,12 +26,12 @@ import {
   type InheritedStateMachines,
   type SkippingAncestor,
 } from "./state-machines.js";
+import { membersOf, type MacroMembers, type ModelMacros } from "./model-macros.js";
 import { tsTypeFor, writerTsTypeFor } from "./type-registry.js";
 
 const INDENT = "  ";
 
 const AR_IMPORT = `import("@blazetrails/activerecord")`;
-const AS_IMPORT = `import("@blazetrails/activestorage")`;
 export const STATE_MACHINE_METHODS = "__TrailsStateMachineMethods";
 const SM_IMPORT = `import("@blazetrails/state-machines")`;
 export const AASM_METHODS = "__TrailsAASMMethods";
@@ -61,6 +60,7 @@ export interface SynthesizeOptions {
   isKnownTarget?: (name: string, host: ClassInfo) => boolean;
   mergeAttributeInterface?: boolean;
   timeZoneAwareAttributes?: boolean;
+  modelMacros?: ModelMacros;
 }
 
 export interface SynthesizedDeclares {
@@ -69,6 +69,7 @@ export interface SynthesizedDeclares {
   heritage: string[];
   relationScopeLines: string[];
   classMethodLines: string[];
+  macros: Pick<Required<MacroMembers>, "interfaces" | "imports">;
 }
 
 export function synthesizeDeclares(
@@ -157,6 +158,7 @@ export function synthesizeDeclares(
       isKnownTarget,
       (name) => createTimeZoneConversionAttribute(name, info, opts),
       opts.schemaColumnsByTable,
+      opts.modelMacros,
     )) {
       generateRelationMethod(line);
       const emitted = line.isStatic ? declaredStaticNames : synthesizedInstanceNames;
@@ -241,7 +243,20 @@ export function synthesizeDeclares(
   if (classMethodLines.length + relationScopeLines.length > 0) {
     out.push(`${INDENT}declare protected _isA${info.name}: void;`);
   }
-  return { classLines: out, interfaceLines, heritage, relationScopeLines, classMethodLines };
+  const macros = info.calls
+    .filter((call) => call.kind === "macro")
+    .map((call) => membersOf(call, info.name, opts.modelMacros));
+  return {
+    classLines: out,
+    interfaceLines,
+    heritage,
+    relationScopeLines,
+    classMethodLines,
+    macros: {
+      interfaces: macros.flatMap(({ interfaces }) => interfaces),
+      imports: macros.flatMap(({ imports }) => imports),
+    },
+  };
 }
 
 function constructorType(info: ClassInfo, superName = AR_BASE): string {
@@ -671,6 +686,7 @@ function renderCall(
   isKnownTarget: ((name: string) => boolean) | undefined,
   timeZoneAware: (name: string) => boolean | undefined,
   schema?: SynthesizeOptions["schemaColumnsByTable"],
+  modelMacros?: ModelMacros,
 ): RenderedLine[] {
   switch (call.kind) {
     case "attribute":
@@ -681,9 +697,6 @@ function renderCall(
     case "belongsTo":
     case "hasOne":
       return renderSingularAssoc(info, call, aliases, targets, isKnownTarget, schema);
-    case "hasOneAttached":
-    case "hasManyAttached":
-      return renderAttached(info, call);
     case "hasRichText":
       return renderRichText(info, call);
     case "hasSecurePassword":
@@ -708,6 +721,8 @@ function renderCall(
     case "aasm":
       if (info.calls.find((c) => c.kind === "aasm") !== call) return [];
       return [line(`declare static aasm: ${AASM_IMPORT}.AASMClass["aasm"];`, "aasm", true)];
+    case "macro":
+      return renderMacro(info, membersOf(call, info.name, modelMacros));
   }
 }
 
@@ -1085,46 +1100,20 @@ function renderNestedAttributes(call: NestedAttributesCall): RenderedLine[] {
   );
 }
 
-function renderAttached(info: ClassInfo, call: AttachedCall): RenderedLine[] {
-  const memberName = renderDeclaredMemberName(call.name);
-  const one = call.kind === "hasOneAttached";
-  const suffix = camelize(call.name);
-  const assoc = (record: string): string =>
-    one
-      ? notLoaded(
-          `${AS_IMPORT}.${record} | null`,
-          record === "Blob" ? `.includes('${call.name}Blob')` : `.withAttached${suffix}()`,
-          info.name,
-          `${call.name}${record}`,
-        )
-      : `${AR_IMPORT}.AssociationProxy<${AS_IMPORT}.${record}>`;
-  const plural = one ? "" : "s";
-  const lines: RenderedLine[] = [];
-  if (info.calls.find((c) => c.kind === call.kind) === call) {
-    lines.push(
+function renderMacro(
+  info: ClassInfo,
+  { members, scopes }: Pick<Required<MacroMembers>, "members" | "scopes">,
+): RenderedLine[] {
+  return [
+    ...members.map(({ name, type, static: isStatic = false }) =>
       line(
-        `declare static ${call.kind}: typeof ${AS_IMPORT}.Model.ClassMethods.${call.kind};`,
-        call.kind,
-        true,
+        `declare ${isStatic ? "static " : ""}${renderDeclaredMemberName(name)}: ${type};`,
+        name,
+        isStatic,
       ),
-    );
-  }
-  lines.push(
-    line(`declare ${memberName}: ${AS_IMPORT}.${one ? "One" : "Many"};`, call.name, false),
-    line(`declare set${suffix}: (attachable: unknown) => Promise<void>;`, `set${suffix}`, false),
-    line(
-      `declare ${call.name}Attachment${plural}: ${assoc("Attachment")};`,
-      `${call.name}Attachment${plural}`,
-      false,
     ),
-    line(
-      `declare ${call.name}Blob${plural}: ${assoc("Blob")};`,
-      `${call.name}Blob${plural}`,
-      false,
-    ),
-    scopeLine(info, `withAttached${suffix}`, []),
-  );
-  return lines;
+    ...scopes.map((name) => scopeLine(info, name, [])),
+  ];
 }
 
 function renderScope(info: ClassInfo, call: ScopeCall): RenderedLine[] {

@@ -41,6 +41,8 @@ declare module "@blazetrails/actionpack" {
       isFlashingFormat(): boolean;
       signIn(resourceOrScope: unknown, ...args: unknown[]): Promise<unknown>;
       signOut(resourceOrScope?: unknown): Promise<boolean>;
+      signInAndRedirect(resourceOrScope: unknown, ...args: unknown[]): Promise<number>;
+      signOutAndRedirect(resourceOrScope: unknown): Promise<number>;
       isSignedIn(scope?: string | null): Promise<boolean>;
       signedInRootPath(resourceOrScope: unknown): string;
       expireDataAfterSignInBang(): Promise<void>;
@@ -65,7 +67,7 @@ interface Host extends Helpers {
   params: ConstructorParameters<typeof ParameterSanitizer>[2];
   resourceClass(): ConstructorParameters<typeof ParameterSanitizer>[0];
   resourceName(): string;
-  redirectTo(options: unknown): Promise<unknown>;
+  redirectTo(options: unknown): number | Promise<number>;
   storedLocationFor(resourceOrScope: unknown): Promise<unknown>;
   signIn(resourceOrScope: unknown, ...args: unknown[]): Promise<unknown>;
   signOut(resourceOrScope?: unknown): Promise<boolean>;
@@ -266,7 +268,7 @@ export class Helpers {
     this: Host,
     resourceOrScope: unknown,
     ...args: unknown[]
-  ): Promise<unknown> {
+  ): Promise<number> {
     const options = extractOptionsBang(args);
     const scope = Devise.Mapping!.findScopeBang(resourceOrScope);
     const resource = args.at(-1) ?? resourceOrScope;
@@ -274,7 +276,7 @@ export class Helpers {
     return await this.redirectTo(await this.afterSignInPathFor(resource));
   }
 
-  async signOutAndRedirect(this: Host, resourceOrScope: unknown): Promise<unknown> {
+  async signOutAndRedirect(this: Host, resourceOrScope: unknown): Promise<number> {
     const scope = Devise.Mapping!.findScopeBang(resourceOrScope);
     const redirectPath = this.afterSignOutPathFor(scope);
     await (Devise.signOutAllScopes ? this.signOut() : this.signOut(scope));

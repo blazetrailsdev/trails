@@ -22,6 +22,7 @@ import {
 } from "../type-virtualization/url-helpers-included.js";
 import * as ts from "../type-virtualization/ts-ast.js";
 import { walk } from "../type-virtualization/walker.js";
+import type { ModelMacros } from "../type-virtualization/model-macros.js";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 
 const STATIC_BLOCK_PATTERN = /\bstatic\s*\{/;
@@ -44,6 +45,7 @@ export interface ArModelsPluginOptions {
   tableNamePrefixes?: Readonly<Record<string, string>>;
   constantTable?: ConstantTableRows;
   urlHelpersIncluded?: UrlHelpersIncluded;
+  modelMacros?: ModelMacros;
   root?: string;
 }
 
@@ -90,6 +92,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
     tableNamePrefixes,
     constantTable,
     urlHelpersIncluded,
+    modelMacros,
     root,
   } = opts;
   const files = new Set(modelFiles);
@@ -155,6 +158,7 @@ export function createArModelsPlugin(opts: ArModelsPluginOptions): TscPlugin {
         timeZoneAwareAttributes,
         tableNamePrefixes,
         associationTargets,
+        modelMacros,
       });
       if (result.text === source && mailerFiles.has(filePath)) return null;
       return { ts: result.text, deltas: result.deltas };

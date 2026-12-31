@@ -9,6 +9,10 @@ export class IdleSessionsController extends ApplicationController {
 
   /** Renders, since a redirect would itself be the next request, and time out. */
   async create(): Promise<void> {
+    if (User.timeoutIn == null) {
+      await this.redirectTo(this.userRootPath(), { notice: "Sessions here never time out." });
+      return;
+    }
     const session = (await this.userSession())!;
     session.last_request_at = User.timeoutIn.ago().toI();
   }

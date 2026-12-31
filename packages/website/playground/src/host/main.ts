@@ -9,6 +9,7 @@ import { openMail } from "./mail.ts";
 import { loadDatabase, saveDatabase } from "./storage.ts";
 import { templateFiles as exampleFiles } from "./templates.ts";
 import typeCheckUrl from "virtual:trails-type-check-url";
+import type { BootedTypes } from "./type-check.ts";
 import type { CheckResult } from "./type-check.worker.ts";
 import { shareApp } from "./share.ts";
 import { type Changes, WriteQueue } from "./write-queue.ts";
@@ -176,10 +177,10 @@ let typeWarnings: Problem[] = [];
 let checker: Worker | null = null;
 let typeChecking = false;
 let runtimeStarter = "blog";
-let helperNames: string[] = [];
+let bootedTypes: BootedTypes = { helperNames: [], deviseMappings: [] };
 let bootedSession = 0;
 let checkTimer: ReturnType<typeof setTimeout> | undefined;
-let checkInput: { files: Record<string, string>; helperNames: string[] } | null = null;
+let checkInput: { files: Record<string, string>; booted: BootedTypes } | null = null;
 
 const allProblems = (): Problem[] => [...typeWarnings, ...problems];
 
@@ -187,7 +188,7 @@ const CHECK_ATTEMPTS = 3;
 const BOOT_ATTEMPTS = 3;
 
 function checkInputChanged(): boolean {
-  if (!checkInput || checkInput.helperNames.join() !== helperNames.join()) return true;
+  if (checkInput?.booted !== bootedTypes) return true;
   const before = checkInput.files;
   const paths = Object.keys(files);
   return (
@@ -210,7 +211,7 @@ function checkTypes(attempt = 1): void {
     () => {
       if (!wide.matches) return checkTypes();
       checker = startChecker(attempt);
-      checkInput = { files: { ...files }, helperNames };
+      checkInput = { files: { ...files }, booted: bootedTypes };
       checker.postMessage({ checker: typeCheckUrl, starter: runtimeStarter, ...checkInput });
     },
     300 * 4 ** (attempt - 1),
@@ -260,6 +261,7 @@ const overlay = $("overlay");
 
 function renderProblems(): void {
   const list = $("problems");
+  list.dataset.files = [...new Set(allProblems().map((p) => p.path))].join(" ");
   const mine = allProblems().filter((p) => p.path === current);
   list.hidden = mine.length === 0;
   list.replaceChildren(
@@ -1182,7 +1184,7 @@ addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== location.origin || event.source !== runtime?.contentWindow) return;
   const data = event.data as {
     type: string;
-    helperNames?: string[];
+    types?: BootedTypes;
     data?: string | Uint8Array | null;
     subject?: string;
     shared?: boolean;
@@ -1358,9 +1360,9 @@ addEventListener("message", (event: MessageEvent) => {
       bootedSession = session;
       bootAttempt = 1;
       {
-        const names = data.helperNames ?? [];
-        const changed = names.join() !== helperNames.join();
-        helperNames = names;
+        const types = data.types!;
+        const changed = JSON.stringify(types) !== JSON.stringify(bootedTypes);
+        if (changed) bootedTypes = types;
         if (changed || !typeChecking) checkTypes();
       }
       navigate(openRoute ?? previewLocation() ?? (urlInput.value || "/"));

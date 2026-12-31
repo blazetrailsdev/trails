@@ -28,9 +28,9 @@ class Member extends Base {
 }
 
 interface CombinedUser
-  extends Devise.Models.DatabaseAuthenticatable, Devise.Models.MagicLinkAuthenticatable {
-  password: string | null;
-}
+  extends
+    Devise.Models.DatabaseAuthenticatable,
+    Devise.Models.MagicLinkAuthenticatable.InstanceMethods {}
 class CombinedUser extends Base {}
 
 abstract class KeyedTokenizer {

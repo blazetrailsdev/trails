@@ -1,4 +1,4 @@
-import type { TypeProblem } from "./type-check.ts";
+import type { BootedTypes, TypeProblem } from "./type-check.ts";
 
 export type CheckResult = { problems: TypeProblem[] } | { error: string; loaded: boolean };
 
@@ -7,7 +7,7 @@ self.onmessage = async (
     checker: string;
     starter: string;
     files: Record<string, string>;
-    helperNames: string[];
+    booted: BootedTypes;
   }>,
 ) => {
   let result: CheckResult;
@@ -19,11 +19,11 @@ self.onmessage = async (
     ]);
     const [{ default: own }] = await Promise.all([
       starters[event.data.starter](),
-      loadVirtualizer(),
+      loadVirtualizer(event.data.files),
     ]);
     loaded = true;
     result = {
-      problems: await typeProblems({ ...shared, ...own }, event.data.files, event.data.helperNames),
+      problems: await typeProblems({ ...shared, ...own }, event.data.files, event.data.booted),
     };
   } catch (e) {
     result = { error: e instanceof Error ? e.message : String(e), loaded };

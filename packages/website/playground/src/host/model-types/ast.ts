@@ -28,11 +28,15 @@ export const {
   isIdentifier,
   isImportDeclaration,
   isImportEqualsDeclaration,
+  isImportTypeNode,
   isInterfaceDeclaration,
+  isLiteralTypeNode,
+  isMethodDeclaration,
   isModuleBlock,
   isModuleDeclaration,
   isNamedImports,
   isNamespaceImport,
+  isNewExpression,
   isNoSubstitutionTemplateLiteral,
   isNumericLiteral,
   isObjectLiteralExpression,
@@ -43,9 +47,12 @@ export const {
   isSourceFile,
   isStringLiteral,
   isTypeAliasDeclaration,
+  isTypeLiteralNode,
+  isTypeReferenceNode,
   isVariableStatement,
 } = ts;
 
+export const isPropertySignatureDeclaration = ts.isPropertySignature;
 export const isStringLiteralLikeNode = ts.isStringLiteralLike;
 
 export function createScanner(skipTrivia: boolean): ts.Scanner {

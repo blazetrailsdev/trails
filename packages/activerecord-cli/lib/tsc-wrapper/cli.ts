@@ -33,6 +33,7 @@ import {
 import { tseLines } from "@blazetrails/tsc-core";
 import type { SchemaColumnValue } from "../type-virtualization/synthesize.js";
 import { readTimeZoneAwareAttributes } from "../type-virtualization/time-zone-aware-attributes.js";
+import { registeredMacros } from "./registered-macros.js";
 import { associationTargetsOf } from "./ar-models-plugin.js";
 import { promiseConditionDiagnostics } from "./promise-conditions.js";
 import { parseSchemaTs } from "./schema-ts-parser.js";
@@ -370,6 +371,7 @@ function handlePrintVirtualized(args: string[]): void {
     inheritedStateMachines,
     schemaColumnsByTable,
     schemaScopes,
+    modelMacros: registeredMacros(path.dirname(configPath ?? fileName)),
     onModel: reporter.onModel,
   });
   reporter.flush();

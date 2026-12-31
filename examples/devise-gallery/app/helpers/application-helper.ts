@@ -1,3 +1,4 @@
+import { Duration, seconds } from "@blazetrails/activesupport";
 import { Devise } from "@blazetrails/devise";
 
 const REPOSITORY = "https://github.com/blazetrailsdev/trails/blob/main";
@@ -17,6 +18,12 @@ interface DeviseHelpers {
 }
 
 export const ApplicationHelper = {
+  /** A Devise setting: a length of time, a number of seconds, or nothing. */
+  inWords(setting: Duration | number | boolean | null): string {
+    const length = typeof setting === "number" ? seconds(setting) : setting;
+    return length instanceof Duration ? length.inspect() : "never";
+  },
+
   /** Links a file of this app, given from its root, to its source. */
   linkToSource(this: { linkTo(name: string, url: string): unknown }, path: string): unknown {
     return this.linkTo(path, `${SOURCE}/${path}`);
