@@ -195,7 +195,9 @@ b = g()`) interleave as two blocks of one helper do;
 What a condition or loop header starts (`if (g()) {`) is waited for before the
 next output, at the end of the next statement or of the `try` block that holds
 it, and whatever is left at the end
-of the render.
+of the render. So is what a statement starts when it holds an object or array
+literal that spans tags (`const o = { a: g(), m() { %>`), so a later `try` may
+catch that error.
 
 A scope waits only for the blocks it started, which it knows from the async
 context (`getAsyncContext`). A platform with neither `AsyncLocalStorage` nor

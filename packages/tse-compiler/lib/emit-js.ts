@@ -1631,7 +1631,8 @@ function* stepsOf(
   };
   const openedScope = (value: string, prior: string): string => {
     const opened = functionDepths.at(-1);
-    if (opened === undefined || openFunctions(value, prior).at(-1)?.awaits !== true) return "";
+    if (!async || opened === undefined || openFunctions(value, prior).at(-1)?.awaits !== true)
+      return "";
     opened.isScoped = waits && opened.yields !== true;
     return `${opened.isScoped ? OPEN_SCOPED_FUNCTION : ` ${DECLARE_VALUE}`}${declare}`;
   };
@@ -1829,8 +1830,8 @@ function* stepsOf(
     if (!FUNCTION_BLOCK_RE.test(value)) {
       const functions = pushFunctions(original, node.prior);
       if (functions.at(-1)?.awaits === true && value.endsWith("{")) {
-        count();
-        return withLast(`${value}${openedScope(original, node.prior)}`);
+        const opener = isTracked ? bracketed(value, prior) : (count(), value);
+        return withLast(opener + openedScope(original, node.prior));
       }
       if (brackets.length === 0) return withLast(last);
       if (!closesMark) return withLast(bracketed(last, prior));

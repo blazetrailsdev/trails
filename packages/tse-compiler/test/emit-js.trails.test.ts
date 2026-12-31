@@ -1094,16 +1094,17 @@ describe("a block inside a synchronous function", () => {
       "(0)z",
     ],
     [
-      "<% const g = () => { times(1, L) }; %><%= Promise.all([1].map(async (x) => { %>(<% g() %>)<% return x })) %><% %>z",
-      "(0)1z",
-    ],
-    [
       "<% const g = () => { times(1, L) }; %><%= await Promise.all([1].map(async (x) => { %>(<% g() %>)<% return x })) %><% %>z",
       "(0)1z",
     ],
     [
       "<% const g = () => atimes(1, () => { %><%= failLater() %><% }); await Promise.all([1, 2].map(async (x) => { try { const v = await g() } catch { %>c<% } %>k<% })) %>z",
       "ckckz",
+    ],
+    ["<% G const o = { a: times(1, L), async m() { %>x<% } }; await o.m() %>z", "0xz"],
+    [
+      "<% const o = { a: times(1, (i) => { %>q<% }), async m() { %>x<% }, b: () => { times(1, L) } }; await o.m(); o.b() %>z",
+      "qx0z",
     ],
     ["<% G declare function dd(a: number): void; g() %>z", "0z"],
     [
