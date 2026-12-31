@@ -173,10 +173,22 @@ renders as `[object Promise]`:
 
 A block inside a function that the template defines (`const g = () => {
 times(1, () => { %>`, a method, accessor, class field or parameter default) may
-await too. The function cannot, so it returns its own value at once, and the
-statement or output tag that calls it waits for the block. Two things follow:
+await too. An `async` function awaits it in place. A synchronous one cannot: it
+returns its own value at once, and the statement or output tag that ran it waits
+for the block. So for a synchronous function:
 
 - output that the function writes after such a block comes before what the block
-  writes after its first `await`;
+  writes after its first `await`, and two calls in one statement (`const a = g(),
+b = g()`) interleave as two blocks of one helper do;
 - a promise written directly in the function's body, outside any block, renders
-  as `[object Promise]`.
+  as `[object Promise]`;
+- the block's error is raised at the end of that statement. A `try` around the
+  statement catches it; a `try` inside the function cannot;
+- a helper that returns a promise keeps its block's error in that promise. When
+  the function returns the promise, only a statement that is the handled call
+  itself (`g().catch(done)`) counts as handling it. After `const p = g()`, or in
+  `await Promise.allSettled([g()])`, the error is raised.
+
+What a condition or loop header starts (`if (g()) {`) is waited for before the
+next output or at the end of the next statement, and whatever is left at the end
+of the render.

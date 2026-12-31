@@ -55,7 +55,7 @@ type EmittedLine = [code: string, node: TseAst["nodes"][number], source?: TseAst
 
 function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] {
   const lines: EmittedLine[] = [];
-  for (const { node, source, bufRef, awaits, prefix, suffix, result, raw } of emitSteps(
+  for (const { node, source, bufRef, awaits, prefix, suffix, result, raw, before } of emitSteps(
     nodes,
     "context.outputBuffer",
     true,
@@ -68,7 +68,8 @@ function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] 
       const close = node.value.trim().replace(/;\s*$/, "");
       lines.push([`  ${close}${suffix}${appended}`, node, source]);
     } else {
-      lines.push([emitNode(node, bufRef, awaits, escapeIgnore), node, source]);
+      const code = emitNode(node, bufRef, awaits, escapeIgnore);
+      lines.push([before === undefined ? code : `  ${before}${code.trimStart()}`, node, source]);
     }
   }
   return lines;
