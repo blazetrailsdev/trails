@@ -48,7 +48,7 @@ function baseclass(): Klass {
 
 function groupclass(): Klass {
   class Root extends Group {
-    static baseclass(): typeof Group {
+    static baseclass(): unknown {
       return Root;
     }
     static createCommand(meth: string): boolean {

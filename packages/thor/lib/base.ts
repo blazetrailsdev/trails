@@ -94,8 +94,8 @@ export interface BaseConfig {
 
 type OptionGroups = Map<string | null, Option[]>;
 
-export interface Base {
-  options: ThorOptions<Record<string, unknown>>;
+export interface Base<Options = ThorOptions<Record<string, unknown>>> {
+  options: Options;
   parentOptions: unknown;
   args: unknown[];
   /** @internal */

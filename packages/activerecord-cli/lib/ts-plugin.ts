@@ -15,6 +15,7 @@ import { classKeyFile } from "./type-virtualization/transitive-extends-walker.js
 import {
   collectImportedBaseDescendants,
   type ModuleCache,
+  type Paths,
 } from "./type-virtualization/import-extends-walker.js";
 import {
   readUrlHelpersIncluded,
@@ -68,6 +69,7 @@ interface BuildInputs {
   tableNamePrefixes?: Readonly<Record<string, string>>;
   timeZoneAwareAttributes?: boolean;
   root?: string;
+  paths?: Paths;
 }
 
 const TABLE_NAME_PREFIXES = ".trails/table-name-prefixes.generated.json";
@@ -153,7 +155,7 @@ export function appModelsPlugin(
   files: ReadonlyMap<string, string>,
   schema?: { path: string; text: string },
   caches: Caches = { extends: new Map() },
-  { fixtureFiles = [], tableNamePrefixes, timeZoneAwareAttributes, root }: BuildInputs = {},
+  { fixtureFiles = [], tableNamePrefixes, timeZoneAwareAttributes, root, paths }: BuildInputs = {},
 ): AppModelsPlugin {
   const {
     superKeys,
@@ -163,7 +165,7 @@ export function appModelsPlugin(
     mailerKeys,
     skipListWrites,
     link,
-  } = collectImportedBaseDescendants(typescript, files, caches.extends);
+  } = collectImportedBaseDescendants(typescript, files, caches.extends, paths);
   if (
     schema !== undefined &&
     (caches.schema?.path !== schema.path || caches.schema.text !== schema.text)
@@ -312,6 +314,16 @@ export function init(modules: { typescript: typeof ts }): {
 
       const prefixesPath = `${cwd}/${TABLE_NAME_PREFIXES}`;
       const manifestPath = `${cwd}/package.json`;
+      const aliases = (): Paths => {
+        const { baseUrl, pathsBasePath, paths = {} } = host.getCompilationSettings?.() ?? {};
+        const base = baseUrl ?? (pathsBasePath as string | undefined) ?? cwd;
+        return Object.fromEntries(
+          Object.entries(paths).map(([k, to]) => [
+            k,
+            to.map((path) => File.expandPath(path, base)),
+          ]),
+        );
+      };
       const fixturesDir = `${cwd}/test/fixtures`;
       const fixturePaths = (): string[] =>
         (
@@ -409,6 +421,7 @@ export function init(modules: { typescript: typeof ts }): {
               tableNamePrefixes: tableNamePrefixes(),
               timeZoneAwareAttributes: timeZone,
               root: cwd,
+              paths: aliases(),
             },
           );
         } catch (err) {

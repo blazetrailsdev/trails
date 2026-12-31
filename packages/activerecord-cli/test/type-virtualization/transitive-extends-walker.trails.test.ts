@@ -290,7 +290,7 @@ describe("collectBaseDescendants", () => {
         [`${pkg}/dist/base.d.ts`]: `export declare class Base { static ${list}: string[]; }\n`,
         [`${pkg}/dist/index.d.ts`]: 'export { Base } from "./base.js";\n',
         "tsconfig.json":
-          '{ "compilerOptions": { "module": "nodenext", "noEmit": true }, "include": ["app", "config"] }',
+          '{ "compilerOptions": { "module": "nodenext", "noEmit": true, "paths": { "@app/*": ["./config/*"] } }, "include": ["app", "config"] }',
       };
       for (const [file, text] of Object.entries(written)) {
         fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
@@ -316,7 +316,7 @@ describe("collectBaseDescendants", () => {
           text: `export default async function (ctx) {\n${table("posts")}${table("users")}}\n`,
         },
         undefined,
-        { timeZoneAwareAttributes: true, root: dir },
+        { timeZoneAwareAttributes: true, root: dir, paths: { "@app/*": [`${dir}/config/*`] } },
       );
       const name = path.join(dir, `app/models/${model}.ts`);
       fs.rmSync(dir, { recursive: true, force: true });
@@ -559,6 +559,7 @@ export class Sub extends Lists {
       ["typed attributes", `import type { A } from "./f.js";\n(a: A) => Object.assign(Post, a);`],
       ["a rest parameter", `function f(...ls: any[]) { ls[0].push("a"); }\nf(Post.x);`],
       ["a field", `function f(l: any) { store.l = l; store.l.push("a"); }\nf(Post.x);`],
+      ["aliased attributes", `import { attrs } from "@app/f.js";\nObject.assign(Post, attrs);`],
       ["cast attributes", `import { attrs } from "./f.js";\nObject.assign<any, any>(Post, attrs);`],
       ["an assigning function", `import { clear } from "./f.js";\nclear(Post);\nlog(User);`],
       ["an assigning this", `import { empty } from "./f.js";\nempty.call(Post);\nlog(User);`],
@@ -872,6 +873,7 @@ export class Sub extends Lists {
         "a package's attributes on a passed object",
         `import { attrs } from "engine";\nfunction f(o: any) { Object.assign(o, attrs); log(Post); }\nf({});`,
       ],
+      ["aliased attributes", `import { attrs } from "@app/f.js";\nObject.assign(Post, attrs);`],
       ["a member of a parameter", `function f(c: any) { c.Post.x = []; }`],
       [
         "a package's attributes on a parameter",
@@ -1120,6 +1122,46 @@ export class Sub extends Lists {
       expect(readers(app, "user", SENT_AT)).toEqual(either);
     });
 
+    test.each([
+      ["its class", "", TIME, TWZ],
+      ["another file", "include(Post, Acc);", TIME, TWZ],
+      ["a condition", "if (c) include(Post, Acc);", `${TWZ} | ${TIME}`, TWZ],
+      ["another concern", "include(Post, Outer);", TIME, TWZ],
+      ["two models", "include(Post, Acc);\ninclude(User, Acc);", TIME, TIME],
+      ["a loop over the models", "for (const m of [Post, User]) include(m, Acc);"],
+      ["a loop over the concerns", "for (const m of [Acc]) include(Post, m);"],
+      ["another concern's loop", "for (const m of [Post, User]) include(m, Outer);"],
+      ["a spread", "include(Post, ...[Acc]);"],
+      ["a renamed include", "mix(Post, Acc);"],
+      ["import * as", 'import * as accs from "../app/models/post/acc.js";\nlog(accs);'],
+      ["export * as", 'export * as accs from "../app/models/post/acc.js";'],
+      [
+        "import()",
+        'include(Post, (await import("../app/models/post/acc.js")).Acc);',
+        TIME,
+        `${TWZ} | ${TIME}`,
+      ],
+      ["its own hook", "Acc[included](Post);"],
+      ["a chosen model", "const M = c ? Post : User;\ninclude(M, Acc);"],
+    ])(
+      "types a model that includes no concern beside one included through %s",
+      (how, write, ...types) => {
+        const app = {
+          ...concern(`base.x = ["sent_at"];`, BASE, how === "its class" ? INCLUDE : ""),
+          "app/models/post/outer.ts": `import { Acc } from "./acc.js";\nexport const Outer = defineModule({ [included](base) { include(base, Acc); } });\n`,
+          "app/models/draft.ts": `import { Post } from "./post.js";\nexport class Draft extends Post { static tableName = "posts"; }\n`,
+          "config/time.ts": `${both}import { Acc } from "../app/models/post/acc.js";\nimport { Outer } from "../app/models/post/outer.js";\nimport { include as mix } from "@blazetrails/activesupport";\n${write}\n`,
+          "config/zone.ts": x(
+            `${BASE}\nimport { User } from "../app/models/user.js";\nexport const Acb = defineModule({ [included](base: typeof Base) { base.x = ["b_at"]; } });\n${how === "two models" ? "" : "include(User, Acb);"}\n`,
+          ),
+        };
+        const [own, other] = types.length > 0 ? types : either;
+        expect(readers(app, "post", SENT_AT)).toEqual([own, own]);
+        expect(readers(app, "draft", SENT_AT)).toEqual([own, own]);
+        expect(readers(app, "user", SENT_AT)).toEqual([other, other]);
+      },
+    );
+
     test("types the macros of a concern included from another file", () => {
       const app = {
         ...concern(`base.hasMany("users");\nbase.x = ["sent_at"];`),
@@ -1174,6 +1216,7 @@ export class Sub extends Lists {
 
     const page = 'typeof import("./post/acc.js").Page';
     const load = `ReturnType<NonNullable<${page}>["load"]>`;
+    const text = `ReturnType<NonNullable<${page}>["named"]>`;
     const CAST = 'import("./post/acc.js").Page';
     const POST = 'import("@blazetrails/activerecord").Relation<Post>';
     const member = (holder: string, name: string, method = "(...args: any) => infer __R") =>
@@ -1212,7 +1255,7 @@ export class Sub extends Lists {
       ["another scope", "return this.paged();", member(POST, "paged")],
       ["a class method", "return this.total();", member("(typeof Post)", "total")],
       ["a record", "return this.first();", member(POST, "first", earlier)],
-      ["a local function", "return h();\nfunction h(): Page {}", `ReturnType<(() => ${CAST})>`],
+      ["a local function", "return h();\nfunction h(): Page {}", CAST],
       ["from every case", `switch (a) { case 1: default: return Page.load(this); }`, load],
       ["from a loop", "while (true) { return Page.load(this); }", load],
       ["a left loop", "while (true) { if (a) break; return Page.load(); }", `${load} | null`],
@@ -1227,23 +1270,149 @@ export class Sub extends Lists {
       ["a negative", "return -1;", "number"],
       ["an increment", "return a++;", numeric("unknown")],
       ["a sum", "return Page.load() + Page.load() + Page.load();", sum(sum(load, load), load)],
-      ["a sum with a string call", "return a + Page.load();", sum("unknown", load)],
+      ["a sum with a string call", "return a + Page.named();", sum("unknown", text)],
       ["a sum with any", "return a + 1;", sum("unknown", "number")],
       ["a joined string", 'return Page.load() + "";', "string"],
       ["a difference", "return Page.load() - Page.load();", numeric(load)],
       ["an array", "return [Page.load(this), a];", `(${load} | unknown)[]`],
       ["a relation", "return this.where(a);", undefined],
-      ["an unresolved name", "return hidden.load();", undefined],
-      ["a hook's local", "return local.load();", undefined],
+      ["an unresolved name", "return hidden.load();", "any"],
+      ["a hook's local", "return local.load();", "any"],
     ])("types a scope that returns %s", (_, body, expected) => {
       const app = concern(
         `const local = hidden.f();\nbase.scope("paged", () => Page.load());\nbase.scope("by", function (a: any, b?: Page) { ${body} });`,
-        `export class Page { static load(r?: any) { return new Page(); } }\nexport interface C { m(): Page }\nconst hidden = {};`,
+        `export class Page { static load(r?: any) { return new Page(); } static named() { return ""; } }\nexport interface C { m(): Page }\nconst hidden: any = {};`,
       );
       const post = "app/models/post.ts";
       app[post] = app[post].replace("static {", "static total() { return 1; }\n  static {");
       const by = /static by: .*?\): \((.*?)\) extends infer __Return/;
       expect(readers(app, "post", by)).toEqual([expected, expected]);
+    });
+
+    test("types a scope by the value each return form gives", () => {
+      const forms: [body: string, type: string][] = [
+        ["return a + 1;", "string | number | bigint"],
+        ["return a + Page.named();", "string"],
+        ["return Page.any() + 1;", "string | number | bigint"],
+        ["return Page.any() + Page.named();", "string"],
+        ["return Page.count() + Page.count();", "number"],
+        ["return Page.big() + Page.big();", "bigint"],
+        ["return Page.count() - 1;", "number"],
+        ["return Page.big() * Page.big();", "bigint"],
+        ["return Page.any() - Page.any();", "number | bigint"],
+        ["return Page.maybe() && 1;", 'number | "" | null'],
+        ["return b && Page.named();", "string | undefined"],
+        ["return Page.maybe() || 1;", "string | number"],
+        ["return b ?? 1;", "number | Page"],
+        [
+          'return { a: 1, "b-c": true, ...Page.opts(), Page: b, m() { return 1; } };',
+          'Omit<Omit<{ a: number; "b-c": boolean; }, "title" | "n"> & { title: string; n: number; }, "Page" | "m"> & { Page: Page | undefined; m: (...args: any) => number; }',
+        ],
+        ["return /a/;", "RegExp"],
+        ["return 1n;", "bigint"],
+        ["return class extends Page {};", "new (...args: any) => Page"],
+        ["return () => Page.load();", "(...args: any) => Page"],
+        ["return function () { return this; };", "(...args: any) => unknown"],
+        ["return String.raw`a`;", "string"],
+        ["return b?.title;", "string | undefined"],
+        ["return b?.pages[0].title;", "string | undefined"],
+        ["return b?.pages?.at(0);", "Page | undefined"],
+        ["return Page.all()[0];", "Page"],
+        ["return Page.all()[a];", "Page"],
+        ['return Page.load()["title"];', "string"],
+        ["let n = 1;\nn += 2;\nreturn n;", "number"],
+        ["let n;\nreturn (n = Page.load());", "Page"],
+        ["return (b ??= Page.load());", "Page"],
+        ["let p = 1;\np = Page.load();\nreturn p;", "Page"],
+        ["let p = 1;\nif (a) p = Page.load();\nreturn p;", "number | Page"],
+        ["let p;\nif (a) p = Page.load();\nreturn p;", "Page | null"],
+        ["let p = 1;\nwhile (a) { if (b) return p; p = Page.load(); }\nreturn 1;", "number | Page"],
+        ["let n = 1;\nn++;\nreturn n;", "number"],
+        ["const { title } = Page.load();\nreturn title;", "string"],
+        ["const { pages: [p] } = Page.load();\nreturn p;", "Page"],
+        [
+          "const { title, ...rest } = Page.opts();\nreturn rest;",
+          'Omit<{ title: string; n: number; }, "title">',
+        ],
+        ["const [, p, ...rest] = [1, Page.load()];\nreturn p;", "Page"],
+        ["const [p, ...rest] = Page.all();\nreturn rest;", "Page[]"],
+        ["const { n = 1 } = Page.opts();\nreturn n;", "number"],
+        ["let p;\n({ title: p } = Page.load());\nreturn p;", "string"],
+        ["let p;\n[p = 1] = Page.all();\nreturn p;", "number | Page"],
+        ["for (const p of Page.all()) return p;", "Page | null"],
+        ["for (const k in a) return k;", "string | null"],
+        ["return n;", "number"],
+        ["return p;", "Page"],
+        ["return h();\nfunction h() { return a ? 1 : Page.load(); }", "number | Page"],
+        ["const h = async () => Page.load();\nreturn h();", "Promise<Page>"],
+        ["return h(3);\nfunction h(i) { return i ? h(i - 1) : Page.load(); }", "Page"],
+        ["return h(b);\nfunction h(x) { return x instanceof Page; }", "boolean"],
+        [
+          "return h(1, Page.load());\nfunction h<T, U>(x: T, y: U): Map<T, U> {}",
+          "Map<number, Page>",
+        ],
+        ["return h(Page.load());\nfunction h<T>(x: T) { return [x]; }", "Page[]"],
+        ["return h<Page>(a);\nfunction h<T>(x: any): T[] {}", "Page[]"],
+        ["return h(1, Page.load());\nfunction h<T>(...xs: T[]): Set<T> {}", "Set<number | Page>"],
+        ["return wrap(Page.load());", "Set<Page>"],
+        ["return Promise.resolve(Page.load());", "Promise<Page>"],
+      ];
+      const scopes = forms.map(
+        ([body], i) =>
+          `base.scope("s${i}", function (a: any, b?: Page, n = 1, p = new Page()) { ${body} });`,
+      );
+      const acc = `export class Page {
+  title = "";
+  pages: Page[] = [];
+  static load() { return new Page(); }
+  static all(): Page[] { return []; }
+  static named(): string { return ""; }
+  static any(): any {}
+  static count(): number { return 1; }
+  static big(): bigint { return 1n; }
+  static maybe(): string | 0 | null { return null; }
+  static opts() { return { title: "", n: 1 }; }
+}\n`;
+      const app: Record<string, string> = concern(
+        scopes.join("\n"),
+        `${acc}import { wrap } from "./wrap.js";`,
+      );
+      app["app/models/post/wrap.ts"] =
+        "export function wrap<T>(x: T): Set<T> { return new Set([x]); }\n";
+      const emitted = readers(app, "post", /([^]*)/).map((text) =>
+        forms.map(
+          (_, i) =>
+            RegExp(`static s${i}: .*?\\): \\((.*?)\\) extends infer __Return`).exec(text!)?.[1],
+        ),
+      );
+      const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "walker-")));
+      const main = path.join(dir, "main.ts");
+      fs.mkdirSync(path.join(dir, "post"));
+      fs.writeFileSync(path.join(dir, "post/acc.ts"), acc);
+      for (const texts of emitted) {
+        const types = texts.map((type, i) => `declare const s${i}: ${type};\n`);
+        fs.writeFileSync(main, types.join(""));
+        const program = ts5.createProgram([main], {
+          target: ts5.ScriptTarget.ES2022,
+          strict: true,
+          types: [],
+        });
+        const checker = program.getTypeChecker();
+        const source = program.getSourceFile(main)!;
+        expect(program.getSemanticDiagnostics(source).map((d) => d.messageText)).toEqual([]);
+        const read = source.statements.map((statement) => {
+          const [{ name }] = (statement as ts5.VariableStatement).declarationList.declarations;
+          return checker.typeToString(
+            checker.getTypeAtLocation(name),
+            undefined,
+            ts5.TypeFormatFlags.NoTruncation,
+          );
+        });
+        expect(Object.fromEntries(forms.map(([body], i) => [body, read[i]]))).toEqual(
+          Object.fromEntries(forms),
+        );
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
     });
 
     test("a change to an inherited list reaches the parent and an assignment does not", () => {

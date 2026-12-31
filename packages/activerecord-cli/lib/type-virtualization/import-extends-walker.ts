@@ -147,8 +147,30 @@ function locate(
     .find((candidate) => isSource(candidate) && files.has(candidate));
 }
 
+/** @noRailsEquivalent PERMANENT */
+export type Paths = Readonly<Record<string, readonly string[]>>;
+
+function aliased(
+  files: ReadonlyMap<string, string>,
+  paths: Paths,
+  specifier: string,
+): string | undefined {
+  const matched = Object.keys(paths).flatMap((pattern) => {
+    const [prefix, suffix = ""] = pattern.split("*");
+    const taken = specifier.slice(prefix.length, specifier.length - suffix.length);
+    const isWild = pattern.includes("*") && specifier === prefix + taken + suffix;
+    const rank = isWild ? prefix.length : Infinity;
+    return isWild || pattern === specifier ? [{ to: paths[pattern], taken, rank }] : [];
+  });
+  const [{ to, taken } = { to: [], taken: "" }] = matched.sort((a, b) => b.rank - a.rank);
+  return to
+    .map((path) => locate(files, "/", path.replace("*", () => taken).slice(1)))
+    .find((path) => path !== undefined);
+}
+
 function parentsOf(
   files: ReadonlyMap<string, string>,
+  paths: Paths,
   modules: ReadonlyMap<string, Module>,
 ): (path: string, parent: Parent, specifier?: string) => string | undefined {
   const exported = (path: string, name: string, seen: Set<string>): string | undefined => {
@@ -180,7 +202,9 @@ function parentsOf(
         : undefined;
     }
     if (specifier.startsWith("@blazetrails/")) return undefined;
-    const target = specifier.startsWith(".") ? locate(files, path, specifier) : undefined;
+    const target = specifier.startsWith(".")
+      ? locate(files, path, specifier)
+      : aliased(files, paths, specifier);
     if (target === undefined) return unresolved === undefined ? undefined : `#${unresolved}`;
     return name === STAR ? `${target}#${STAR}` : exported(target, name, seen);
   };
@@ -222,6 +246,7 @@ export function collectImportedBaseDescendants(
   typescript: typeof ts,
   files: ReadonlyMap<string, string>,
   cache: ModuleCache = new Map(),
+  paths: Paths = {},
 ): ImportWalkerResult {
   for (const p of cache.keys()) if (!files.has(p)) cache.delete(p);
   const modules = new Map<string, Module>();
@@ -235,7 +260,7 @@ export function collectImportedBaseDescendants(
     }
     modules.set(p, cached.module);
   }
-  const parentOf = parentsOf(files, modules);
+  const parentOf = parentsOf(files, paths, modules);
   const pending = new Set<readonly [key: string, parent: string, path: string, top: boolean]>();
   for (const [p, mod] of modules) {
     for (const [name, parent, top] of mod.classes) {
@@ -348,7 +373,11 @@ export function collectImportedBaseDescendants(
   const declares: Link["declares"] = (source, _, targets) =>
     namesIn(nodesIn(source)).some((name) => {
       const [specifier = ""] = importsOf(name.getSourceFile()).get(name.text) ?? [];
-      return /^(?!@blazetrails\/)(@[\w-][\w.-]*\/)?[\w-]/u.test(specifier) && !bindingOf(name);
+      return (
+        /^(?!@blazetrails\/)(@[\w-][\w.-]*\/)?[\w-]/u.test(specifier) &&
+        !bindingOf(name) &&
+        !aliased(files, paths, specifier)
+      );
     }) && targets().some((target) => modelKey(target) !== undefined);
   const link = Object.assign(findLinked, { sources, declares });
   const usesSkipList = sources.some(({ text }) => text.includes(SKIP_LIST));

@@ -20,14 +20,11 @@ import { rubyCommand } from "@blazetrails/thor/util";
 import { Generators, type GeneratorClass } from "../generators.js";
 import * as Actions from "./actions.js";
 import * as ThorActions from "@blazetrails/thor/actions";
-import type { Base as ThorBase, BaseConfig } from "@blazetrails/thor/base";
+import type { BaseConfig } from "@blazetrails/thor/base";
 import { Error as ThorError } from "@blazetrails/thor/error";
 import { Group, type GroupClass } from "@blazetrails/thor/group";
 import type { Invocation } from "@blazetrails/thor/invocation";
-import type { Command } from "@blazetrails/thor/command";
-import type { Argument, ArgumentOptions } from "@blazetrails/thor/parser/argument";
 import type { Option, OptionOptions } from "@blazetrails/thor/parser/option";
-import type { Shell as ShellHost } from "@blazetrails/thor/shell";
 import type { Basic } from "@blazetrails/thor/shell/basic";
 
 export interface GeneratorOptions {
@@ -58,33 +55,6 @@ type HookExec = (this: never, klass: GeneratorClass) => unknown;
 
 export type HookBlock = HookYield | HookExec;
 
-type GroupStatics = {
-  argument(name: string, options?: ArgumentOptions & { optional?: unknown }): void;
-  arguments(): Argument[];
-  removeArgument(...names: unknown[]): void;
-  removeClassOption(...names: string[]): void;
-  commands(): Record<string, Command>;
-  allCommands(): Record<string, Command>;
-  removeCommand(...names: unknown[]): void;
-  noCommands<T>(block: () => T): T;
-  classOption(name: string, options?: OptionOptions): Option;
-  classOptions(): Record<string, Option>;
-  invokeFromOption(...names: unknown[]): void;
-  removeInvocation(...names: string[]): void;
-  addRuntimeOptionsBang(): void;
-  strictArgsPositionBang(): void;
-  methodAdded(meth: string): void;
-  publicCommand(...names: string[]): void;
-  publicTask(...names: string[]): void;
-  namespace(name?: string | null): string;
-  start(givenArgs?: string[], config?: GeneratorConfig): Promise<unknown>;
-  sourcePaths: typeof ThorActions.ClassMethods.sourcePaths;
-  sourcePathsForSearch: typeof ThorActions.ClassMethods.sourcePathsForSearch;
-  prepareForInvocation(name: unknown, value: unknown): unknown;
-  getOptionsFromInvocations: OmitThisParameter<GroupClass["getOptionsFromInvocations"]>;
-  fromSuperclass(method: string, defaultValue?: unknown): unknown;
-};
-
 export class Error extends ThorError {}
 
 export interface Base extends Invocation {
@@ -96,12 +66,9 @@ export interface Base extends Invocation {
   concat: OmitThisParameter<typeof ThorActions.Actions.concat>;
 }
 
-export abstract class Base extends (Group as unknown as (abstract new (
-  args?: unknown[],
-  localOptions?: unknown,
-  config?: GeneratorConfig,
-) => Invocation & ShellHost & Pick<ThorBase, "parentOptions" | "args" | "_args">) &
-  GroupStatics) {
+export class Base extends Group<GeneratorOptions> {
+  declare static addRuntimeOptionsBang: typeof ThorActions.ClassMethods.addRuntimeOptionsBang;
+  declare static sourcePathsForSearch: typeof ThorActions.ClassMethods.sourcePathsForSearch;
   /** @internal */
   declare static _sourcePaths?: string[];
   /** @internal */
@@ -199,21 +166,20 @@ export abstract class Base extends (Group as unknown as (abstract new (
     return this._sourceRoot;
   }
 
-  static async desc(description: string | null = null): Promise<string | null> {
-    const klass = this as unknown as GroupClass;
-    if (description != null) return (Group as unknown as GroupClass).desc.call(klass, description);
+  static override async desc(description: string | null = null): Promise<string | null> {
+    if (description != null) return super.desc(description);
 
-    if (!Object.hasOwn(this, "_desc") || klass._desc == null) {
+    if (!Object.hasOwn(this, "_desc") || this._desc == null) {
       const usagePath = await this.usagePath();
       if (usagePath != null) {
         const erb = new TSE(await File.readAsync(usagePath));
         erb.filename = usagePath;
-        klass._desc = await erb.result(rbFBinding(this));
+        this._desc = await erb.result(rbFBinding(this));
       } else {
-        klass._desc = `Description:\n    Create ${humanize(this.baseName()!).toLowerCase()} files for ${this.generatorName()} generator.`;
+        this._desc = `Description:\n    Create ${humanize(this.baseName()!).toLowerCase()} files for ${this.generatorName()} generator.`;
       }
     }
-    return klass._desc;
+    return this._desc;
   }
 
   static [inherited](base: GeneratorClass): void {
@@ -244,7 +210,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
     if (await File.isExistAsync(path)) return path;
   }
 
-  static override sourcePaths(): string[] {
+  static sourcePaths(): string[] {
     if (!Object.hasOwn(this, "_sourcePaths")) {
       const sourcePaths: string[] = (this._sourcePaths = []);
       const name = rbModName(this);
@@ -341,7 +307,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
       const klass = this;
 
       Object.defineProperty(this, `${name}Generator`, {
-        value: function (this: GroupStatics) {
+        value: function (this: typeof Base) {
           const value = this.classOptions()[name].default;
           return Generators.findByNamespace(klass.generatorName()!, value as string);
         },
@@ -356,7 +322,7 @@ export abstract class Base extends (Group as unknown as (abstract new (
   }
 
   static removeHookFor(...names: string[]): void {
-    (this as unknown as GroupStatics).removeInvocation(...names);
+    this.removeInvocation(...names);
 
     for (const name of names) {
       if (!rbObjRespondTo(this, `${name}Generator`)) {
