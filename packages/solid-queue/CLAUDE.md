@@ -59,3 +59,21 @@ operator ruling on 2026-11-17 its two uses are inlined into `FiberPool`:
 
 `ensure_fiber_workers_have_required_dependency` (`configuration.rb:136-143`)
 is not ported: its `require "async"` has no npm analogue.
+
+## `Cli#start` exits once its supervisor returns (`cli.rb`)
+
+`SolidQueue::Cli#start`
+(`vendor/solid_queue/v1.7.2/lib/solid_queue/cli.rb`, `def start`) returns after
+`Supervisor.start`, `bin/jobs` reaches its last line, and Ruby ends the process
+whatever sockets are open. Node ends a process only when no handle is open, so a
+database connection made at boot keeps it running after the supervisor has shut
+down. `Cli#start` therefore calls `exit()` after `Supervisor.start`.
+
+The cost is that code an application puts after `await Cli.start(...)`, or in a
+`finally` around it, does not run, where in Ruby it does; `atExit` blocks still
+run. `packages/trailties/lib/bin.ts` avoids that cost by calling `exit()` on the
+last line of the script. `bin/jobs` belongs to the application, so an `exit()` in
+its template would not reach an application that already has the file, and its
+deploys would keep waiting out the stop timeout. For the same reason the call
+stays if the template gains its own `exit()` for `check` and `help`. `Cli#start`
+carries `@inventedArm exit — PERMANENT` against this section.

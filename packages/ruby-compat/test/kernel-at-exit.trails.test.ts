@@ -6,7 +6,7 @@ const lib = (file: string) => JSON.stringify(new URL(`../lib/${file}`, import.me
 
 async function killed(signal: NodeJS.Signals, body: string): Promise<[string, unknown]> {
   const script = `
-    import { atExit, exit, trap } from ${lib("process-adapter.ts")};
+    import { atExit, exit, exitBang, trap } from ${lib("process-adapter.ts")};
     import { ObjectSpace } from ${lib("object-space.ts")};
     const obj = (globalThis.obj = {});
     ${body}
@@ -42,6 +42,12 @@ describe("Kernel#at_exit", () => {
     const body = `atExit(() => console.log("end")); trap("TERM", () => exit());`;
 
     expect(await killed("SIGTERM", body)).toEqual(["end\n", 0]);
+  });
+
+  it("does not run when a trap exits with exit!", async () => {
+    const body = `atExit(() => console.log("end")); trap("TERM", () => exitBang(4));`;
+
+    expect(await killed("SIGTERM", body)).toEqual(["", 4]);
   });
 
   it("leaves the signal to a once listener registered earlier", async () => {

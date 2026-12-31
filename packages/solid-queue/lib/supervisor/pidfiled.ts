@@ -22,8 +22,8 @@ export class Pidfiled {
   }
 
   /** @internal */
-  async deletePidfile(this: PidfiledHost): Promise<void> {
-    await this._pidfile?.delete();
+  deletePidfile(this: PidfiledHost): void {
+    this._pidfile?.delete();
   }
 }
 extend(Pidfiled, Concern);

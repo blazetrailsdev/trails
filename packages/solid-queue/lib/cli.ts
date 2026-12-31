@@ -1,5 +1,5 @@
 import { constSet } from "@blazetrails/ruby-compat/include";
-import { SystemExit } from "@blazetrails/ruby-compat/process-adapter";
+import { SystemExit, exit } from "@blazetrails/ruby-compat/process-adapter";
 import { SolidQueue } from "./solid-queue.js";
 import { camelize } from "@blazetrails/activesupport";
 import { Thor } from "@blazetrails/thor";
@@ -58,11 +58,13 @@ export class Cli extends Thor {
     return true;
   }
 
+  /** @inventedArm exit — PERMANENT */
   async start(): Promise<void> {
     const options = this.options;
     await Supervisor.start(
       Object.fromEntries(options.toA().map(([key, value]) => [camelize(key, false), value])),
     );
+    exit();
   }
 
   async check(): Promise<void> {

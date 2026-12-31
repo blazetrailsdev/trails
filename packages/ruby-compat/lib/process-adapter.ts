@@ -501,6 +501,7 @@ export function exit(code?: number | boolean): never {
  * (`vendor/ruby/v3.3.11/process.c:4438`), whose status defaults to false.
  */
 export function exitBang(status: number | boolean = false): never {
+  endProcs.length = 0;
   return requireAdapter().exit(typeof status === "boolean" ? (status ? 0 : 1) : status);
 }
 

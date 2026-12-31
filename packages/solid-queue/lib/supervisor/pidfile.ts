@@ -2,7 +2,7 @@ import { Errno } from "@blazetrails/ruby-compat/errno";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { Process } from "@blazetrails/ruby-compat/process";
-import { abort } from "@blazetrails/ruby-compat/process-adapter";
+import { abort, atExit } from "@blazetrails/ruby-compat/process-adapter";
 import { rbStrToI } from "@blazetrails/ruby-compat/string/convert";
 import { strip } from "@blazetrails/ruby-compat/string/method-table";
 
@@ -23,8 +23,8 @@ export class Pidfile {
     this.setAtExitHook();
   }
 
-  async delete(): Promise<void> {
-    await this.deleteFile();
+  delete(): void {
+    this.deleteFile();
   }
 
   /** @internal */
@@ -41,7 +41,7 @@ export class Pidfile {
       }
     } catch (error) {
       if (error instanceof Errno.ESRCH) {
-        await this.delete();
+        this.delete();
       } else if (error instanceof Errno.EPERM) {
         this.alreadyRunningBang();
       } else {
@@ -65,15 +65,16 @@ export class Pidfile {
     }
   }
 
-  /**
-   * @internal
-   * @missingRailsCall at_exit — CONVERGEABLE ruby-compat-kernel-at-exit
-   */
-  private setAtExitHook(): void {}
+  /** @internal */
+  private setAtExitHook(): void {
+    atExit(() => {
+      if (Process.pid === this.pid) this.delete();
+    });
+  }
 
   /** @internal */
-  private async deleteFile(): Promise<void> {
-    if (await File.isExistAsync(this.path)) await File.deleteAsync(this.path);
+  private deleteFile(): void {
+    if (File.isExist(this.path)) File.delete(this.path);
   }
 
   /** @internal */
