@@ -17,7 +17,6 @@ import {
   type EnumCall,
   type AliasAttributeCall,
   type StateMachineCall,
-  type AasmCall,
   SCOPE_RELATION,
 } from "./walker.js";
 import {
@@ -25,7 +24,7 @@ import {
   type InheritedStateMachines,
   type SkippingAncestor,
 } from "./state-machines.js";
-import { membersOf, type MacroMembers, type ModelMacros } from "./model-macros.js";
+import { membersOf, type MacroCall, type MacroMembers, type ModelMacros } from "./model-macros.js";
 import { tsTypeFor, writerTsTypeFor } from "./type-registry.js";
 
 const INDENT = "  ";
@@ -33,8 +32,6 @@ const INDENT = "  ";
 const AR_IMPORT = `import("@blazetrails/activerecord")`;
 export const STATE_MACHINE_METHODS = "__TrailsStateMachineMethods";
 const SM_IMPORT = `import("@blazetrails/state-machines")`;
-export const AASM_METHODS = "__TrailsAASMMethods";
-const AASM_IMPORT = `import("@blazetrails/aasm")`;
 
 export type SchemaColumnValue =
   | string
@@ -67,7 +64,10 @@ export interface SynthesizedDeclares {
   heritage: string[];
   relationScopeLines: string[];
   classMethodLines: string[];
-  macros: Pick<Required<MacroMembers>, "interfaces" | "imports">;
+  macros: {
+    interfaces: { from: string; name: string; heritage: (type: string) => string }[];
+    imports: readonly string[];
+  };
 }
 
 export function synthesizeDeclares(
@@ -134,7 +134,29 @@ export function synthesizeDeclares(
   const conflictingSingulars = collectConflictingSingulars(info, opts);
   const conflictingCollections = collectConflictingCollections(info, opts);
   const synthesizedInstanceNames = new Set<string>();
-  for (const call of info.calls) {
+  const inheritedMacros = opts.inheritedStateMachines?.macros;
+  const rendered = info.calls.map((call) => ({
+    call,
+    lines: renderCall(
+      info,
+      call,
+      aliases,
+      targets,
+      opts.attributesNullable ?? false,
+      isKnownTarget,
+      (name) => createTimeZoneConversionAttribute(name, info, opts),
+      opts.schemaColumnsByTable,
+      opts.modelMacros,
+      inheritedMacros,
+    ),
+  }));
+  const writtenStaticNames = new Set([
+    ...inheritedStaticNames,
+    ...rendered.flatMap(({ call, lines }) =>
+      call.kind === "macro" ? [] : lines.filter((l) => l.isStatic).map((l) => l.declaredName),
+    ),
+  ]);
+  for (const { call, lines } of rendered) {
     if (
       (call.kind === "belongsTo" || call.kind === "hasOne") &&
       conflictingSingulars.has(call.name)
@@ -147,17 +169,10 @@ export function synthesizeDeclares(
     ) {
       continue;
     }
-    for (const line of renderCall(
-      info,
-      call,
-      aliases,
-      targets,
-      opts.attributesNullable ?? false,
-      isKnownTarget,
-      (name) => createTimeZoneConversionAttribute(name, info, opts),
-      opts.schemaColumnsByTable,
-      opts.modelMacros,
-    )) {
+    for (const line of lines) {
+      if (call.kind === "macro" && line.isStatic && writtenStaticNames.has(line.declaredName)) {
+        continue;
+      }
       generateRelationMethod(line);
       const emitted = line.isStatic ? declaredStaticNames : synthesizedInstanceNames;
       if (emitted.has(line.declaredName)) continue;
@@ -172,11 +187,6 @@ export function synthesizeDeclares(
       if (!inheritedStaticNames.has(line.declaredName)) generateRelationMethod(line);
       if (!declaredStaticNames.has(line.declaredName)) emit(line);
     }
-  }
-  const aasmMachines = aasmMachinesOf(info, opts.inheritedStateMachines?.aasm);
-  for (const line of aasmMachines.flatMap((machine) => renderAasmClassMethods(info, machine))) {
-    if (!inheritedStaticNames.has(line.declaredName)) generateRelationMethod(line);
-    if (!declaredStaticNames.has(line.declaredName)) emit(line);
   }
   for (const line of renderSchemaColumnDeclares(info, synthesizedInstanceNames, opts)) {
     emit(line);
@@ -226,12 +236,6 @@ export function synthesizeDeclares(
   for (const machine of generated) {
     interfaceLines.push(...stateMachineParameterLines(machine, declaredNames, opts.superName));
   }
-  if (!info.hasAasmMethods) {
-    for (const machine of aasmMachines) {
-      if (machine.states.length + machine.events.length === 0) continue;
-      heritage.push(omitting(aasmMethodsType(machine), declaredNames, opts.superName));
-    }
-  }
   const classMethodLines = [...info.classMethods].flatMap(([name, declarations]) => {
     const overloads = declarations.filter((m) => m.body === undefined);
     return (overloads.length > 0 ? overloads : declarations).flatMap((m) =>
@@ -243,7 +247,7 @@ export function synthesizeDeclares(
   }
   const macros = info.calls
     .filter((call) => call.kind === "macro")
-    .map((call) => membersOf(call, info.name, opts.modelMacros));
+    .map((call) => membersOf(call, info, inheritedMacros, opts.modelMacros));
   return {
     classLines: out,
     interfaceLines,
@@ -251,7 +255,15 @@ export function synthesizeDeclares(
     relationScopeLines,
     classMethodLines,
     macros: {
-      interfaces: macros.flatMap(({ interfaces }) => interfaces),
+      interfaces: macros.flatMap(({ interfaces }) =>
+        interfaces.flatMap(({ from, name, typeArgument }) => {
+          if (typeArgument === undefined) return [{ from, name, heritage: (type) => type }];
+          if (info.extendsType(name.slice(name.lastIndexOf(".") + 1))) return [];
+          const heritage = (type: string): string =>
+            omitting(`${type}<${typeArgument}>`, declaredNames, opts.superName);
+          return [{ from, name, heritage }];
+        }),
+      ),
       imports: macros.flatMap(({ imports }) => imports),
     },
   };
@@ -333,41 +345,6 @@ function omitting(
     ...[...declaredNames].map((name) => JSON.stringify(name)),
   ];
   return omitted.length > 0 ? `Omit<${methods}, ${omitted.join(" | ")}>` : methods;
-}
-
-function aasmMachinesOf(info: ClassInfo, inherited: readonly AasmCall[] = []): AasmCall[] {
-  const machines = new Map<string, AasmCall>();
-  const settings = new Map<string, Pick<AasmCall, "namespace" | "createScopes" | "unread">>();
-  const configure = (call: AasmCall): void => {
-    const above = settings.get(call.name);
-    settings.set(call.name, {
-      namespace: call.namespace ?? above?.namespace,
-      createScopes: call.createScopes && above?.createScopes !== false,
-      unread: call.unread || above?.unread === true,
-    });
-  };
-  for (const call of inherited) configure(call);
-  for (const call of info.calls) {
-    if (call.kind !== "aasm") continue;
-    configure(call);
-    const own = machines.get(call.name);
-    machines.set(call.name, {
-      ...call,
-      ...settings.get(call.name)!,
-      states: [...new Set([...(own?.states ?? []), ...call.states])],
-      events: [...new Set([...(own?.events ?? []), ...call.events])],
-    });
-  }
-  return [...machines.values()].filter((machine) => !machine.unread);
-}
-
-function aasmMethodsType(machine: AasmCall): string {
-  const shape = [
-    ...(machine.namespace === undefined ? [] : [`namespace: ${JSON.stringify(machine.namespace)}`]),
-    `state: ${literalUnion(machine.states)}`,
-    `event: ${literalUnion(machine.events)}`,
-  ].join("; ");
-  return `${AASM_METHODS}<{ ${shape} }>`;
 }
 
 function stateMachineParameterLines(
@@ -685,6 +662,7 @@ function renderCall(
   timeZoneAware: (name: string) => boolean | undefined,
   schema?: SynthesizeOptions["schemaColumnsByTable"],
   modelMacros?: ModelMacros,
+  inheritedMacros?: readonly MacroCall[],
 ): RenderedLine[] {
   switch (call.kind) {
     case "attribute":
@@ -714,11 +692,8 @@ function renderCall(
       return [];
     case "stateMachine":
       return renderStateMachine(info, call);
-    case "aasm":
-      if (info.calls.find((c) => c.kind === "aasm") !== call) return [];
-      return [line(`declare static aasm: ${AASM_IMPORT}.AASMClass["aasm"];`, "aasm", true)];
     case "macro":
-      return renderMacro(info, membersOf(call, info.name, modelMacros));
+      return renderMacro(info, membersOf(call, info, inheritedMacros, modelMacros));
   }
 }
 
@@ -834,25 +809,6 @@ export const CLASS_METHODS: ReadonlySet<string> = new Set(
     .trim()
     .split(/\s+/),
 );
-
-function renderAasmClassMethods(info: ClassInfo, machine: AasmCall): RenderedLine[] {
-  return machine.states.flatMap((state) => {
-    const { namespace } = machine;
-    const names = namespace === undefined ? [state] : [`${namespace}_${state}`, state];
-    const constant = `STATE_${names[0].toUpperCase()}`;
-    const scopes = names
-      .map((name) => camelized(name))
-      .filter((name) => machine.createScopes && !CLASS_METHODS.has(name));
-    return [
-      line(
-        `declare static readonly ${renderDeclaredMemberName(constant)}: ${JSON.stringify(state)};`,
-        constant,
-        true,
-      ),
-      ...scopes.map((name) => scopeLine(info, name, [])),
-    ];
-  });
-}
 
 function renderStateMachine(info: ClassInfo, call: StateMachineCall): RenderedLine[] {
   if (info.calls.find((c) => c.kind === "stateMachine" && c.onThis) !== call) return [];
@@ -1084,14 +1040,14 @@ function renderMacro(
   { members, scopes }: Pick<Required<MacroMembers>, "members" | "scopes">,
 ): RenderedLine[] {
   return [
-    ...members.map(({ name, type, static: isStatic = false }) =>
+    ...members.map(({ name, type, static: isStatic = false, readonly = false }) =>
       line(
-        `declare ${isStatic ? "static " : ""}${renderDeclaredMemberName(name)}: ${type};`,
+        `declare ${isStatic ? "static " : ""}${readonly ? "readonly " : ""}${renderDeclaredMemberName(name)}: ${type};`,
         name,
         isStatic,
       ),
     ),
-    ...scopes.map((name) => scopeLine(info, name, [])),
+    ...scopes.filter((name) => !CLASS_METHODS.has(name)).map((name) => scopeLine(info, name, [])),
   ];
 }
 

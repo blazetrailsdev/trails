@@ -17,6 +17,7 @@ import {
   inheritedStateMachines,
   stateMachineClasses,
 } from "../../lib/type-virtualization/state-machines.js";
+import * as aasm from "../../../aasm/lib/model-macros.js";
 import * as actionText from "../../../actiontext/lib/model-macros.js";
 import * as activeStorage from "../../../activestorage/lib/model-macros.js";
 import { modelMacros } from "../../lib/type-virtualization/model-macros.js";
@@ -39,7 +40,7 @@ function virtualize(
               baseNames.includes(t.expression.text),
           ),
       ),
-    modelMacros: modelMacros([actionText, activeStorage]),
+    modelMacros: modelMacros([aasm, actionText, activeStorage]),
     ...options,
   });
 }
@@ -2213,11 +2214,11 @@ describe("virtualize — aasm", () => {
     ).toEqual([
       "aasm",
       "STATE_CAR_FOR_SALE",
+      "STATE_CAR_NEW",
+      "STATE_ON",
       "carForSale",
       "forSale",
-      "STATE_CAR_NEW",
       "carNew",
-      "STATE_ON",
     ]);
   });
 
@@ -2225,6 +2226,15 @@ describe("virtualize — aasm", () => {
     expect(
       statics(textOf(`this.aasm((a) => { a.state("find_by", "insert_all", "off"); });`)),
     ).toEqual(["aasm", "STATE_FIND_BY", "STATE_INSERT_ALL", "STATE_OFF", "off"]);
+  });
+
+  test("leaves a scope the model writes to the model", () => {
+    const text = textOf(
+      `this.aasm((a) => { a.state("on"); }); this.scope("on", (rel, id: number) => rel);`,
+    );
+    expect(statics(text)).toEqual(["aasm", "STATE_ON", "on"]);
+    expect(text.match(/ on<.*id: number/g)).toHaveLength(1);
+    expect(text).toMatch(/declare static on: .*id: number/);
   });
 
   test("knows every class method, for which aasm creates no scope", () => {

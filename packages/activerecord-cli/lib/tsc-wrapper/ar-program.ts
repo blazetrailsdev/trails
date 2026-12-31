@@ -56,6 +56,7 @@ export function createArTrailsProgram(
   if (configDiagnostics.length > 0) {
     return { program: undefined!, host: undefined!, configDiagnostics };
   }
+  const modelMacros = registeredMacros(configPath.slice(0, configPath.lastIndexOf("/")));
   const {
     modelRegistry,
     defaultModels,
@@ -65,7 +66,7 @@ export function createArTrailsProgram(
     constantTable,
     urlHelpersIncluded,
     inheritedStateMachines,
-  } = collectBaseDescendants(configPath);
+  } = collectBaseDescendants(configPath, modelMacros);
   const plugin = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
     mailerKeys,
@@ -81,7 +82,7 @@ export function createArTrailsProgram(
     tableNamePrefixes: opts.tableNamePrefixes,
     constantTable,
     urlHelpersIncluded,
-    modelMacros: registeredMacros(configPath.slice(0, configPath.lastIndexOf("/"))),
+    modelMacros,
     root: configPath.slice(0, configPath.lastIndexOf("/")),
   });
   const plugins = [withFixtureSets(plugin, opts.fixtureFiles ?? [], modelRegistry)];
@@ -278,6 +279,8 @@ export function createArSolutionBuilder(
     onDiagnostic: opts.onDiagnostic as ((d: TscDiagnostic) => void) | undefined,
     onStatus: opts.onStatus as ((d: TscDiagnostic) => void) | undefined,
     pluginFactory: (configFilePath) => {
+      const configDir = configFilePath.slice(0, configFilePath.lastIndexOf("/"));
+      const modelMacros = registeredMacros(configDir);
       const {
         modelRegistry,
         defaultModels,
@@ -287,8 +290,7 @@ export function createArSolutionBuilder(
         constantTable,
         urlHelpersIncluded,
         inheritedStateMachines,
-      } = collectBaseDescendants(configFilePath);
-      const configDir = configFilePath.slice(0, configFilePath.lastIndexOf("/"));
+      } = collectBaseDescendants(configFilePath, modelMacros);
       return [
         withFixtureSets(
           createArModelsPlugin({
@@ -305,7 +307,7 @@ export function createArSolutionBuilder(
             timeZoneAwareAttributes: opts.timeZoneAwareAttributes,
             constantTable,
             urlHelpersIncluded,
-            modelMacros: registeredMacros(configDir),
+            modelMacros,
             root: configDir,
           }),
           opts.fixtureFilesByAppRoot?.get(configDir) ?? [],

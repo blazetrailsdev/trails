@@ -14,7 +14,7 @@ import {
 import { holderOf, isImported, namespaceOf, type Link, type Linked } from "./module-links.js";
 import { includesOf, skipListFlags } from "./included-calls.js";
 import {
-  INHERITED_DECLARATION,
+  declaresInherited,
   inheritedStateMachines,
   stateMachineClasses,
   type InheritedStateMachines,
@@ -24,6 +24,7 @@ import {
   ROUTES_AUGMENTATION,
   type UrlHelpersIncluded,
 } from "./url-helpers-included.js";
+import type { ModelMacros } from "./model-macros.js";
 import { readConstantTable, type ConstantTableRows } from "./constant-table.js";
 
 export interface WalkerResult {
@@ -115,7 +116,7 @@ function linkIn(project: Project, sources: readonly ts.SourceFile[]): Link {
   return Object.assign(link, { sources: sources.map(read), declares });
 }
 
-export function collectBaseDescendants(configPath: string): WalkerResult {
+export function collectBaseDescendants(configPath: string, macros?: ModelMacros): WalkerResult {
   const snapshot = tsApi().createSnapshot({ openProjects: [configPath] });
   try {
     const project = snapshot.getConfiguredProject(configPath)!;
@@ -205,7 +206,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
     const usesStateMachines = [...superKeys.keys()].some(
       (key) =>
         modules.has(key) ||
-        INHERITED_DECLARATION.test(program.getSourceFile(classKeyFile(key))?.text ?? ""),
+        declaresInherited(program.getSourceFile(classKeyFile(key))?.text ?? "", macros),
     );
     return {
       modelRegistry,
@@ -223,6 +224,7 @@ export function collectBaseDescendants(configPath: string): WalkerResult {
         },
         skipListWrites,
         link,
+        macros,
       ),
     };
   } finally {

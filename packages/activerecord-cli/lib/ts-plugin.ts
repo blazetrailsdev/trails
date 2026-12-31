@@ -24,7 +24,7 @@ import {
 } from "./type-virtualization/url-helpers-included.js";
 import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
 import {
-  INHERITED_DECLARATION,
+  declaresInherited,
   inheritedStateMachines,
   stateMachineClasses,
   type InheritedStateMachines,
@@ -212,10 +212,12 @@ export function appModelsPlugin(
   const included = new Set(
     [...modules.keys()].filter((key) => superKeys.has(key)).map(classKeyFile),
   );
+  const modelMacros =
+    root === undefined ? undefined : registeredMacros(root, (caches.modelMacros ??= new Map()));
   const usesStateMachines =
     included.size > 0 ||
     skipListWrites.size > 0 ||
-    [...models].some((p) => INHERITED_DECLARATION.test(files.get(p)!));
+    [...models].some((p) => declaresInherited(files.get(p)!, modelMacros));
   const classesOf = (p: string): StateMachineClasses | undefined => {
     const text = files.get(p);
     if (text === undefined) return undefined;
@@ -233,11 +235,9 @@ export function appModelsPlugin(
   };
   const keys = usesStateMachines ? superKeys : new Map();
   const stateMachines = withTypeScript(typescript, () =>
-    inheritedStateMachines(keys, classesOf, skipListWrites, link),
+    inheritedStateMachines(keys, classesOf, skipListWrites, link, modelMacros),
   );
   const mailers = new Set([...mailerKeys].map(classKeyFile));
-  const modelMacros =
-    root === undefined ? undefined : registeredMacros(root, (caches.modelMacros ??= new Map()));
   const arModels = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
     mailerKeys,

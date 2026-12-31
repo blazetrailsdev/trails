@@ -7,12 +7,7 @@ import {
   type WalkOptions,
   type ClassInfo,
 } from "./walker.js";
-import {
-  defaultTableName,
-  AASM_METHODS,
-  STATE_MACHINE_METHODS,
-  synthesizeDeclares,
-} from "./synthesize.js";
+import { defaultTableName, STATE_MACHINE_METHODS, synthesizeDeclares } from "./synthesize.js";
 import { inheritStateMachines, type InheritedStateMachines } from "./state-machines.js";
 import { classKey, classKeyFile, classKeyName } from "./transitive-extends-walker.js";
 
@@ -20,8 +15,6 @@ const INCLUDED_ALIAS = "__TrailsIncluded";
 const INCLUDED_IMPORT_LINE = `import type { Included as ${INCLUDED_ALIAS} } from "@blazetrails/activesupport";`;
 
 const STATE_MACHINE_IMPORT_LINE = `import type { StateMachineMethods as ${STATE_MACHINE_METHODS} } from "@blazetrails/state-machines";`;
-
-const AASM_IMPORT_LINE = `import type { AASMMethods as ${AASM_METHODS} } from "@blazetrails/aasm";`;
 
 export type SchemaScopes = ReadonlyMap<
   string,
@@ -173,7 +166,6 @@ export function virtualize(
   const relationScopeLines: string[] = [];
   const classMethodLines: string[] = [];
   let usesStateMachines = false;
-  let usesAasm = false;
   const macroImports = new Map<string, string>();
   const macroPackages = new Set<string>();
   const isModule = sf.statements.some(
@@ -249,14 +241,13 @@ export function virtualize(
     });
     const { classLines, interfaceLines, heritage, macros } = synthesized;
     if (heritage.some((type) => type.includes(STATE_MACHINE_METHODS))) usesStateMachines = true;
-    if (heritage.some((type) => type.includes(AASM_METHODS))) usesAasm = true;
     for (const name of macros.imports) macroPackages.add(name);
-    const interfaces = macros.interfaces.map(({ from, name }) => {
+    const interfaces = macros.interfaces.map(({ from, name, heritage }) => {
       const [root, ...rest] = name.split(".");
       const imported = `${root}\0${from}`;
       const alias = macroImports.get(imported) ?? `__Trails${root}${macroImports.size || ""}`;
       macroImports.set(imported, alias);
-      return [alias, ...rest].join(".");
+      return heritage([alias, ...rest].join("."));
     });
     heritage.push(...new Set(interfaces));
     if (isModule && info.classDecl.parent === sf && !typeParamsText(sf, info.classDecl)) {
@@ -357,7 +348,6 @@ export function virtualize(
   const effectivePrepends: string[] = [];
   if (options.prependImports) effectivePrepends.push(...options.prependImports);
   if (usesStateMachines) effectivePrepends.push(STATE_MACHINE_IMPORT_LINE);
-  if (usesAasm) effectivePrepends.push(AASM_IMPORT_LINE);
   for (const [imported, alias] of macroImports) {
     const [root, from] = imported.split("\0");
     effectivePrepends.push(`import type { ${root} as ${alias} } from ${JSON.stringify(from)};`);

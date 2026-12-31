@@ -8,6 +8,8 @@ import { registeredMacros } from "../../lib/tsc-wrapper/registered-macros.js";
 import {
   modelMacros,
   UNKNOWN,
+  type MacroBlock,
+  type MacroModel,
   type ModelMacro,
 } from "../../lib/type-virtualization/model-macros.js";
 import { virtualize } from "../../lib/type-virtualization/virtualize.js";
@@ -71,6 +73,63 @@ describe("a registered class macro", () => {
       audited,
     });
     expect(seen.slice(0, 7)).toEqual(["a", -1, true, null, ["b"], { "c-d": false }, UNKNOWN]);
+  });
+
+  test("reads the calls of a block on its receiver, and those of a block in them", () => {
+    const seen: unknown[] = [];
+    const read = (arg: unknown): unknown =>
+      typeof arg === "function"
+        ? (arg as MacroBlock)().map(({ name, args }) => [name, ...args.map(read)])
+        : arg;
+    const machine: ModelMacro = (args) => {
+      seen.push(args.map(read));
+      return {};
+    };
+    generated(
+      model(
+        `this.machine("a", { b: () => 1, c: undefined }, (m) => {
+          m.state("on", NAME);
+          other.state("off");
+          m.event("flip", (e) => { e.transitions({ from: "on" }); });
+        });
+        this.machine(define);`,
+      ),
+      { machine },
+    );
+    expect(seen[0]).toEqual([
+      "a",
+      { b: UNKNOWN },
+      [
+        ["state", "on", UNKNOWN],
+        ["event", "flip", [["transitions", { from: "on" }]]],
+      ],
+    ]);
+    expect(seen).toContainEqual([UNKNOWN]);
+  });
+
+  test("is given its calls on the class and on the classes above it", () => {
+    const seen = new Map<string, MacroModel>();
+    const machine: ModelMacro = (_args, given) => {
+      seen.set(given.className, given);
+      return {};
+    };
+    const post = model(`this.machine("a"); this.other("x"); this.machine("b");`);
+    const draft = `class Draft extends Post { static { this.machine("c"); } }\n`;
+    generated(post + draft, { machine });
+    expect(seen.get("Post")).toMatchObject({ calls: [["a"], ["b"]], inheritedCalls: [] });
+    expect(seen.get("Draft")).toMatchObject({ calls: [["c"]], inheritedCalls: [["a"], ["b"]] });
+  });
+
+  test("leaves what an interface computes from its type argument to the model", () => {
+    const machine: ModelMacro = () => ({
+      interfaces: [{ from: "x", name: "Methods", typeArgument: `{ state: "on" }` }],
+    });
+    const text = generated(model(`this.machine();`, "", "isOn = true;\n  "), { machine });
+    expect(text).toMatch(/extends Omit<__TrailsMethods<\{ state: "on" \}>, .*"isOn"/);
+    const written = `import type { Methods as M } from "x";\nexport interface Post extends M<{ state: "on" }> {}\n`;
+    expect(generated(model(`this.machine();`, written), { machine })).not.toContain(
+      "__TrailsMethods",
+    );
   });
 
   test("combines what several packages register under one name", () => {

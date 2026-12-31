@@ -327,6 +327,7 @@ function handlePrintVirtualized(args: string[]): void {
   const schemaScopes = loadSchemaScopes(args);
   const reporter = missingTableReporter(schemaColumnsByTable, schemaScopes);
   const configPath = findConfigFile(path.dirname(resolved), fs.existsSync);
+  const modelMacros = registeredMacros(path.dirname(configPath ?? resolved));
   const {
     modelFiles,
     superKeys,
@@ -343,7 +344,7 @@ function handlePrintVirtualized(args: string[]): void {
           superKeys: new Map<string, string>(),
           mailerKeys: new Set<string>(),
         }
-      : collectBaseDescendants(configPath);
+      : collectBaseDescendants(configPath, modelMacros);
   const real = fs.realpathSync(resolved);
   const fileName =
     [...modelFiles, ...[...mailerKeys].map(classKeyFile)].find(
@@ -371,7 +372,7 @@ function handlePrintVirtualized(args: string[]): void {
     inheritedStateMachines,
     schemaColumnsByTable,
     schemaScopes,
-    modelMacros: registeredMacros(path.dirname(configPath ?? fileName)),
+    modelMacros,
     onModel: reporter.onModel,
   });
   reporter.flush();
