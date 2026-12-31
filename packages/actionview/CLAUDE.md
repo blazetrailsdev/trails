@@ -195,3 +195,12 @@ b = g()`) interleave as two blocks of one helper do;
 What a condition or loop header starts (`if (g()) {`) is waited for before the
 next output or at the end of the next statement, and whatever is left at the end
 of the render.
+
+A scope waits only for the blocks it started, which it knows from the async
+context (`getAsyncContext`). A platform with neither `AsyncLocalStorage` nor
+`AsyncContext` cannot tell two scopes apart while both are suspended: there one
+may wait for the other's block and get its error. All output still arrives before
+the render ends.
+
+In an `async` function written in one tag, a synchronous function called after
+the function's own `await` may write out of order, before the render ends.

@@ -1,7 +1,7 @@
-import { block, rbBlockGivenP } from "@blazetrails/ruby-compat";
+import { block, getAsyncContext, rbBlockGivenP } from "@blazetrails/ruby-compat";
 import ts from "typescript-5";
 import { describe, expect, it } from "vitest";
-import { BLOCK_MARK, compileJs } from "../lib/emit-js.js";
+import { BLOCK_MARK, compileJs, CONTEXT } from "../lib/emit-js.js";
 import { TseSyntaxError } from "../lib/lexer.js";
 import { LocalsSignatureError, parseLocalsSignature } from "../lib/parse-locals.js";
 import { parse } from "../lib/parser.js";
@@ -9,7 +9,11 @@ import { parse } from "../lib/parser.js";
 const code = (src: string) => compileJs(src, { async: true }).code;
 
 async function run(src: string, locals: Record<string, unknown>): Promise<string> {
-  const scope: Record<string, unknown> = { [BLOCK_MARK]: block, ...locals };
+  const scope: Record<string, unknown> = {
+    [BLOCK_MARK]: block,
+    [CONTEXT]: getAsyncContext,
+    ...locals,
+  };
   const { outputText, diagnostics } = ts.transpileModule(code(src), {
     compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext },
     reportDiagnostics: true,
@@ -867,6 +871,11 @@ describe("a block inside a synchronous function", () => {
     now: () => {
       throw new Error("now");
     },
+    failLater: () => later(0, 12).then(() => Promise.reject(new Error("boom"))),
+    lcall: async (block: () => unknown) => {
+      await later(0);
+      return block();
+    },
     tt: (block: (i: number) => unknown) => {
       block(0);
       throw new Error("now");
@@ -958,8 +967,8 @@ describe("a block inside a synchronous function", () => {
     ["<% H %><%= await g(3) %>z", "[3]Lz"],
     ["<% H const h = await g(3) %><%= h %>z", "[3]Lz"],
     ["<% H if (await g(3)) { %>y<% } %>z", "[3]yz"],
-    ["<% H const q = await Promise.all([g(1), g(2)]) %><%= q %>z", "[[12]]L,Lz"],
-    ["<% H const o = { a: g(1), b: await g(2) } %><%= o.b %>z", "[[12]]Lz"],
+    ["<% H const q = await Promise.all([g(1), g(2)]) %><%= q %>z", "[[1]2]L,Lz"],
+    ["<% H const o = { a: g(1), b: await g(2) } %><%= o.b %>z", "[[1]2]Lz"],
     ["<% J const h = [g(), await later(1, 8)] %>z", "0bz"],
     ["<% J id(g(), await later(1, 8)) %>z", "0bz"],
     ["<% J if (g() || await later(1, 8)) { } %>z", "0bz"],
@@ -982,6 +991,42 @@ describe("a block inside a synchronous function", () => {
       "<% const o = { async *g() { yield 1 } }; for await (const x of o.g()) { %>(<%= x %>)<% } %>z",
       "(1)z",
     ],
+    [
+      "<% FL times(2, (i) => { if (i) { try { const h = await g() } catch { %>c<% } } else { %><%= later(1) %>b<%= later(2, 40) %>d<% } }) %>z",
+      "1bc2dz",
+    ],
+    [
+      "<% FL times(2, (i) => { if (i) { try { if (await g()) { %>n<% } } catch { %>c<% } } else { %><%= later(1) %>b<%= later(2, 40) %>d<% } }) %>z",
+      "1bc2dz",
+    ],
+    ["<% G const h = [id(1), await li(() => { %>i<% })] %>z", "iz"],
+    ["<% G xs.x = await (async () => { %>i<% return 1 })() %>z", "iz"],
+    ["<% G if (id(1) && await (async () => { %>i<% return 1 })()) { } %>z", "iz"],
+    ["<% G const h = [id(1), await new Promise((r) => { %>i<% r(3) })] %>z", "iz"],
+    [
+      "<% G const h = [id(1), await function () { return 4 }(), await new class { a = 5 }().a] %><%= h %>z",
+      "1,4,5z",
+    ],
+    [
+      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; try { await lcall(g) } catch { %>c<% } %>z",
+      "cz",
+    ],
+    [
+      "<% const g = () => { times(1, () => { %><%= failLater() %><% }) }; try { return await lcall(g) } catch { %>c<% } %>z",
+      "cz",
+    ],
+    [
+      "<% const g = async () => { const h = times(1, (i) => { %><%= i %><% }); times(1, (i) => { %>x<% }); %>a<% }; const p = g() %>b",
+      "0xab",
+    ],
+    [
+      "<% async function* g() { yield 1; times(1, L) } for await (const x of g()) { %>(<%= x %>)<% } %>z",
+      "(1)0z",
+    ],
+    [
+      "<% const o = { async *g() { if (yes) { yield 1; times(1, L) } } }; for await (const x of o.g()) { %>(<%= x %>)<% } %>z",
+      "(1)0z",
+    ],
     ["<% G declare function dd(a: number): void; g() %>z", "0z"],
     [
       "<% G const q = xs as (number | string)[], r = xs satisfies (number)[]; g() %><%= q.length %>",
@@ -998,6 +1043,7 @@ describe("a block inside a synchronous function", () => {
     const code = src
       .replace(/\bH(?= )/, "const g = (x) => li(() => { %>[<%= later(x) %>]<% });")
       .replace(/\bJ(?= )/, "const g = () => { times(1, (i) => { %><%= later(i) %>b<% }) };")
+      .replace(/\bFL(?= )/, "const g = () => atimes(1, () => { %><%= failLater() %><% });")
       .replace(/\bG(?= )/, G)
       .replace(/([( ])L\)/g, (_, before) => `${before}${L})`)
       .replace(/, W\)/g, `, ${W})`);

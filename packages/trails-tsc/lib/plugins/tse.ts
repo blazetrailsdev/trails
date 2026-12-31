@@ -7,6 +7,7 @@ import {
   INSERTIONS,
   emitSteps,
   BLOCK_MARK,
+  CONTEXT,
   parse,
   parseLocalsSignature,
   LocalsSignatureError,
@@ -238,7 +239,7 @@ function emitNode(
   }
 }
 
-function buildPreamble(withTopLevel: boolean, withBlock: boolean): string {
+function buildPreamble(withTopLevel: boolean, withBlock: boolean, withContext: boolean): string {
   return [
     "/* virtualized from .tse — phase 2b trails-tsc plugin */",
     `import type { TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName } from "@blazetrails/actionview";`,
@@ -247,6 +248,9 @@ function buildPreamble(withTopLevel: boolean, withBlock: boolean): string {
           'import { block as __blockMark } from "@blazetrails/ruby-compat";',
           `const ${BLOCK_MARK} = __blockMark as <F extends (...args: any[]) => unknown>(fn: F) => F;`,
         ]
+      : []),
+    ...(withContext
+      ? [`import { getAsyncContext as ${CONTEXT} } from "@blazetrails/ruby-compat";`]
       : []),
     ...(withTopLevel
       ? [
@@ -340,6 +344,7 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
     buildPreamble(
       scope !== undefined,
       body.some((code) => code.includes(`${BLOCK_MARK}(`)),
+      body.some((code) => code.includes(`${CONTEXT}()`)),
     ),
   ];
   if (scope !== undefined) {
@@ -360,7 +365,7 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   );
   for (const line of destructureLines(locals)) header.push(line);
   if (scope !== undefined) {
-    const declared = new Set([...locals.map((l) => l.name), BLOCK_MARK]);
+    const declared = new Set([...locals.map((l) => l.name), BLOCK_MARK, CONTEXT]);
     const scopes =
       ast.localsSignature === null ? "[localAssigns, this, TopLevel]" : "[this, TopLevel]";
     header.push(...scopeLines(body, declared, scopes, (key) => `Scope<${key}>`, header));
