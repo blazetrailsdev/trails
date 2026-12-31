@@ -1,11 +1,11 @@
 import type * as ts from "./ts-ast.js";
+import type { MacroCall, ModelMacros } from "./model-macros.js";
 import type { Link } from "./module-links.js";
 import {
   ANY_STATE_MACHINE,
   dynamicSkippedAttributes,
   readChangedConstants,
   walk,
-  type AasmCall,
   type AssociationCall,
   type ClassInfo,
   type RuntimeCall,
@@ -17,7 +17,8 @@ import {
 export interface InheritedStateMachines {
   machines: readonly StateMachineCall[];
   staticMembers: readonly string[];
-  aasm?: readonly AasmCall[];
+  macros?: readonly MacroCall[];
+  writtenStatics?: readonly string[];
   reflections?: readonly Reflection[];
   ancestors?: readonly SkippingAncestor[];
   skipTimeZoneConversionForAttributes?: SkippedAttributes;
@@ -81,10 +82,12 @@ export function inheritStateMachines(
       },
       ...(inherited?.ancestors ?? []),
     ],
-    aasm: [
-      ...(inherited?.aasm ?? []),
-      ...info.calls.filter((call): call is AasmCall => call.kind === "aasm"),
+    writtenStatics: [
+      ...(inherited?.writtenStatics ?? []),
+      ...info.existingStaticMembers,
+      ...info.calls.flatMap((call) => (call.kind === "scope" ? [call.name] : [])),
     ],
+    macros: [...(inherited?.macros ?? []), ...info.calls.filter((call) => call.kind === "macro")],
   };
 }
 
@@ -94,8 +97,12 @@ export function isAssociationCall(call: ClassInfo["calls"][number]): call is Ass
 }
 
 /** @noRailsEquivalent PERMANENT */
-export const INHERITED_DECLARATION =
-  /stateMachine|aasm|through|\binclude\(|skipTimeZoneConversionForAttributes/;
+export function declaresInherited(text: string, macros: ModelMacros | undefined): boolean {
+  return (
+    /stateMachine|through|\binclude\(|skipTimeZoneConversionForAttributes/.test(text) ||
+    [...(macros?.keys() ?? [])].some((name) => text.includes(`.${name}(`))
+  );
+}
 
 export type StateMachineClasses = ReadonlyMap<string, InheritedStateMachines>;
 
@@ -113,7 +120,9 @@ export function stateMachineClasses(sf: ts.SourceFile, link?: Link): StateMachin
     };
     classes.set(
       info.name,
-      /\.d\.[cm]?ts$/.test(sf.fileName) ? { ...declared, staticMembers: [] } : declared,
+      /\.d\.[cm]?ts$/.test(sf.fileName)
+        ? { ...declared, staticMembers: [], writtenStatics: [] }
+        : declared,
     );
   }
   return classes;
@@ -124,6 +133,7 @@ export function inheritedStateMachines(
   classesOf: (fileName: string) => StateMachineClasses | undefined,
   skipListWrites: ReadonlyMap<string, boolean> = new Map(),
   link?: Link,
+  macros?: ModelMacros,
 ): Map<string, InheritedStateMachines> {
   const files = new Map<string, StateMachineClasses | undefined>();
   const chains = new Map<string, InheritedStateMachines>();
@@ -165,6 +175,8 @@ export function inheritedStateMachines(
     const own = declaredBy(key);
     return flagged.has(key) ? { machines: [], staticMembers: [], ...own, ...rewritten(key) } : own;
   };
+  const registered = (own: InheritedStateMachines | undefined): MacroCall[] =>
+    (own?.macros ?? []).filter(({ name }) => macros?.has(name));
   const chainOf = (key: string): InheritedStateMachines => {
     const cached = chains.get(key);
     if (cached) return cached;
@@ -182,7 +194,8 @@ export function inheritedStateMachines(
     const chain = {
       machines: [...above.machines, ...own.machines],
       staticMembers: [...above.staticMembers, ...own.staticMembers],
-      aasm: [...(above.aasm ?? []), ...(own.aasm ?? [])],
+      macros: [...(above.macros ?? []), ...registered(own)],
+      writtenStatics: [...(above.writtenStatics ?? []), ...(own.writtenStatics ?? [])],
       reflections: [...(own.reflections ?? []), ...(above.reflections ?? [])],
       ancestors: [...(own.ancestors ?? []), ...(above.ancestors ?? [])],
     };
@@ -205,10 +218,16 @@ export function inheritedStateMachines(
         skipTimeZoneConversionForAttributes: flagged.has(key) ? dynamicSkippedAttributes() : list,
       }),
     };
-    if (chain.machines.length + (chain.aasm?.length ?? 0) > 0)
-      inherited.set(key, { ...chain, reflections, ...own });
-    else if (reflections.length > 0 || includedCalls.length > 0 || skips)
-      inherited.set(key, { machines: [], staticMembers: [], reflections, ancestors, ...own });
+    const hasMacros = (chain.macros ?? []).length + registered(declaredBy(key)).length > 0;
+    const { writtenStatics } = chain;
+    const above = {
+      reflections,
+      ancestors,
+      ...(hasMacros && { macros: chain.macros, writtenStatics }),
+    };
+    if (chain.machines.length > 0) inherited.set(key, { ...chain, reflections, ...own });
+    else if (reflections.length > 0 || includedCalls.length > 0 || skips || hasMacros)
+      inherited.set(key, { machines: [], staticMembers: [], ...above, ...own });
   }
   return inherited;
 }

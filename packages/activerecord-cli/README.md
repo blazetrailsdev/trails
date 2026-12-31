@@ -320,7 +320,7 @@ needs no `declare` lines or interface merges. It names a module in its own
 ```
 
 The module exports one function per macro. It takes the call's arguments and
-the model's class name, and returns what the call adds:
+the model, and returns what the call adds:
 
 <!-- typecheck:skip -->
 
@@ -344,17 +344,38 @@ export const hasPaperTrail: ModelMacro = ([options]) => {
 };
 ```
 
-- `interfaces` are merged into the model's instances.
-- `members` are declared on its instances, or on the class with `static: true`.
+- `interfaces` are merged into the model's instances. Give `typeArgument` for an
+  interface that computes its members from one, such as
+  `AASMMethods<{ state: "on"; event: "flip" }>`. Members the model or its
+  superclass has are then left out, and the interface is not added to a model that
+  extends the one from that package by hand.
+- `members` are declared on its instances, or on the class with `static: true`. `readonly: true` makes one read-only.
   A member the model declares itself is left to the model.
 - `scopes` names scopes that take no arguments, declared on the class and its
-  relations.
+  relations. One named like a class method of `Base` is left out.
+- `unlessDefined: true` also leaves out a scope or static member when the model or a
+  superclass writes a `scope` or static member of that name, for a macro that checks
+  `respondTo` first, as `aasm` does.
 - `imports` names packages whose declarations the types need, such as one that
   augments another's module.
 
-Strings, numbers, booleans, `null`, arrays and options objects are read from the
-source. Anything else, such as a variable, arrives as the symbol
-`Symbol.for("@blazetrails/unknown-argument")`, so leave out what depends on it. The packages read are those in the
+A macro can also return a list of these, which are declared in order.
+
+Strings, numbers, booleans, `null`, `undefined`, arrays and options objects are read
+from the source. Anything else, such as a variable, arrives as the symbol
+`Symbol.for("@blazetrails/unknown-argument")`, so leave out what depends on it.
+
+A block, which is a function written as an argument of the call, arrives as a
+function that returns the calls made on the block's first parameter, each a `name`
+and its `args`, read the same way. For `this.aasm((aasm) => { aasm.state("on"); })`,
+`args[0]()` is `[{ name: "state", args: ["on"] }]`.
+
+The second argument has the model's `className`, the arguments of each of the
+macro's `calls` on the class, and the `inheritedCalls` of its superclasses, topmost
+first. A macro whose calls build on each other, as when `aasm` reopens a machine,
+can return everything for the first (`args === calls[0]`) and nothing for the rest.
+
+The packages read are those in the
 app's `package.json`, and the package itself, so that its own type tests see its
 macros. Several may register the same macro, and what they return
 is combined. The module is loaded with `require`, so it cannot use top-level

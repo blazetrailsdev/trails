@@ -3,11 +3,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import ts5 from "typescript-5";
-import { appModelsPlugin } from "../../lib/ts-plugin.js";
+import { appModelsPlugin, init } from "../../lib/ts-plugin.js";
 import { registeredMacros } from "../../lib/tsc-wrapper/registered-macros.js";
 import {
   modelMacros,
   UNKNOWN,
+  type MacroBlock,
+  type MacroModel,
   type ModelMacro,
 } from "../../lib/type-virtualization/model-macros.js";
 import { virtualize } from "../../lib/type-virtualization/virtualize.js";
@@ -71,6 +73,63 @@ describe("a registered class macro", () => {
       audited,
     });
     expect(seen.slice(0, 7)).toEqual(["a", -1, true, null, ["b"], { "c-d": false }, UNKNOWN]);
+  });
+
+  test("reads the calls of a block on its receiver, and those of a block in them", () => {
+    const seen: unknown[] = [];
+    const read = (arg: unknown): unknown =>
+      typeof arg === "function"
+        ? (arg as MacroBlock)().map(({ name, args }) => [name, ...args.map(read)])
+        : arg;
+    const machine: ModelMacro = (args) => {
+      seen.push(args.map(read));
+      return {};
+    };
+    generated(
+      model(
+        `this.machine("a", { b: () => 1, c: undefined }, (m) => {
+          m.state("on", NAME);
+          other.state("off");
+          m.event("flip", (e) => { e.transitions({ from: "on" }); });
+        });
+        this.machine(define, undefined);`,
+      ),
+      { machine },
+    );
+    expect(seen[0]).toEqual([
+      "a",
+      { b: UNKNOWN, c: undefined },
+      [
+        ["state", "on", UNKNOWN],
+        ["event", "flip", [["transitions", { from: "on" }]]],
+      ],
+    ]);
+    expect(seen).toContainEqual([UNKNOWN, undefined]);
+  });
+
+  test("is given its calls on the class and on the classes above it", () => {
+    const seen = new Map<string, MacroModel>();
+    const machine: ModelMacro = (_args, given) => {
+      seen.set(given.className, given);
+      return {};
+    };
+    const post = model(`this.machine("a"); this.other("x"); this.machine("b");`);
+    const draft = `class Draft extends Post { static { this.machine("c"); } }\n`;
+    generated(post + draft, { machine });
+    expect(seen.get("Post")).toMatchObject({ calls: [["a"], ["b"]], inheritedCalls: [] });
+    expect(seen.get("Draft")).toMatchObject({ calls: [["c"]], inheritedCalls: [["a"], ["b"]] });
+  });
+
+  test("leaves what an interface computes from its type argument to the model", () => {
+    const machine: ModelMacro = () => ({
+      interfaces: [{ from: "x", name: "Methods", typeArgument: `{ state: "on" }` }],
+    });
+    const text = generated(model(`this.machine();`, "", "isOn = true;\n  "), { machine });
+    expect(text).toMatch(/extends Omit<__TrailsMethods<\{ state: "on" \}>, .*"isOn"/);
+    const written = `import type { Methods as M } from "x";\nexport interface Post extends M<{ state: "on" }> {}\n`;
+    expect(generated(model(`this.machine();`, written), { machine })).not.toContain(
+      "__TrailsMethods",
+    );
   });
 
   test("combines what several packages register under one name", () => {
@@ -173,6 +232,61 @@ describe("registered packages", () => {
     expect(registeredMacros(app, loaded).has("hasOwn")).toBe(false);
     fs.writeFileSync(macros, source);
     expect(registeredMacros(app, loaded).has("hasOwn")).toBe(true);
+  });
+
+  test("type a subclass again when the superclass's arguments change", () => {
+    const { app } = writeApp();
+    write(
+      path.join(app, "node_modules/own/macros.js"),
+      `export const machine = (_args, { inheritedCalls }) => ({
+        members: inheritedCalls.map(([block]) => ({
+          name: typeof block === "function" ? block()[0].args[0] : "unread",
+          type: "string",
+        })),
+      });\n`,
+    );
+    const job = path.join(app, "app/models/job.ts");
+    const nightJob = path.join(app, "app/models/night-job.ts");
+    const files: Record<string, string> = {
+      [job]: model(
+        `this.machine((m) => { m.state("on"); });`,
+        'import { Base } from "@blazetrails/activerecord";\n',
+      ).replace("Post", "Job"),
+      [nightJob]: model(`this.machine();`, 'import { Job } from "./job.js";\n')
+        .replace("Post", "NightJob")
+        .replace("Base", "Job"),
+    };
+    const versions: Record<string, number> = {};
+    let edits = 0;
+    const host = {
+      getScriptFileNames: () => Object.keys(files),
+      getScriptVersion: (f: string) => String(versions[f] ?? 0),
+      getProjectVersion: () => String(edits),
+      getScriptSnapshot: (f: string) =>
+        files[f] === undefined ? undefined : ts5.ScriptSnapshot.fromString(files[f]),
+      readFile: (f: string) => files[f],
+    } as unknown as ts5.LanguageServiceHost;
+    init({ typescript: ts5 }).create({
+      languageService: {} as ts5.LanguageService,
+      languageServiceHost: host,
+      project: { getCurrentDirectory: () => app },
+      config: {},
+    });
+    const seen = new Set<string>();
+    for (const [block, name] of [
+      [`(m) => { m.state("on"); }`, "on"],
+      [`(m) => { m.state("off"); }`, "off"],
+      ["define", "unread"],
+      ["{}", "unread"],
+      ["{ namespace: undefined }", "unread"],
+    ]) {
+      files[job] = files[job].replace(/this\.machine\(.*\);/, () => `this.machine(${block});`);
+      versions[job] = ++edits;
+      seen.add(host.getScriptVersion(nightJob));
+      const snapshot = host.getScriptSnapshot(nightJob)!;
+      expect(snapshot.getText(0, snapshot.getLength())).toContain(`declare ${name}: string;`);
+    }
+    expect(seen.size).toBe(5);
   });
 
   test("type a model in the editor", () => {

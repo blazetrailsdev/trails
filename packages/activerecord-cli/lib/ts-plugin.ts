@@ -22,9 +22,10 @@ import {
   ROUTES_AUGMENTATION,
   type UrlHelpersIncluded,
 } from "./type-virtualization/url-helpers-included.js";
+import type { MacroBlock } from "./type-virtualization/model-macros.js";
 import type { SchemaColumnValue } from "./type-virtualization/synthesize.js";
 import {
-  INHERITED_DECLARATION,
+  declaresInherited,
   inheritedStateMachines,
   stateMachineClasses,
   type InheritedStateMachines,
@@ -149,6 +150,14 @@ interface Caches {
   modelMacros?: Parameters<typeof registeredMacros>[1];
 }
 
+function stateMachinesKey(stateMachines: AppModelsPlugin["stateMachines"] = new Map()): string {
+  return JSON.stringify([...stateMachines], (_key, value: unknown) => {
+    if (typeof value === "function") return { block: (value as MacroBlock)() };
+    if (value === undefined) return { undefined: true };
+    return typeof value === "symbol" ? { symbol: value.description } : value;
+  });
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function appModelsPlugin(
   typescript: typeof ts,
@@ -212,10 +221,12 @@ export function appModelsPlugin(
   const included = new Set(
     [...modules.keys()].filter((key) => superKeys.has(key)).map(classKeyFile),
   );
+  const modelMacros =
+    root === undefined ? undefined : registeredMacros(root, (caches.modelMacros ??= new Map()));
   const usesStateMachines =
     included.size > 0 ||
     skipListWrites.size > 0 ||
-    [...models].some((p) => INHERITED_DECLARATION.test(files.get(p)!));
+    [...models].some((p) => declaresInherited(files.get(p)!, modelMacros));
   const classesOf = (p: string): StateMachineClasses | undefined => {
     const text = files.get(p);
     if (text === undefined) return undefined;
@@ -233,11 +244,9 @@ export function appModelsPlugin(
   };
   const keys = usesStateMachines ? superKeys : new Map();
   const stateMachines = withTypeScript(typescript, () =>
-    inheritedStateMachines(keys, classesOf, skipListWrites, link),
+    inheritedStateMachines(keys, classesOf, skipListWrites, link, modelMacros),
   );
   const mailers = new Set([...mailerKeys].map(classKeyFile));
-  const modelMacros =
-    root === undefined ? undefined : registeredMacros(root, (caches.modelMacros ??= new Map()));
   const arModels = createArModelsPlugin({
     modelKeys: new Set(superKeys.keys()),
     mailerKeys,
@@ -427,7 +436,7 @@ export function init(modules: { typescript: typeof ts }): {
         const versioned = (paths: readonly string[]): string =>
           paths.map((f) => `${f}@${origGetVersion(f)}`).join(",");
         const tables = host.getScriptFileNames().filter((f) => isInput(f) && !isSource(f));
-        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${JSON.stringify([...(plugin?.stateMachines ?? [])])}:${plugin?.macros.join(",")}`;
+        const version = `${versioned([schemaPath, prefixesPath, ...tables, ...fixtures])}:${[...(plugin?.models ?? []), ...(plugin?.mailers ?? [])].join(",")}:${timeZone}:${stateMachinesKey(plugin?.stateMachines)}:${plugin?.macros.join(",")}`;
         current = { key, plugin, version };
         return current;
       };

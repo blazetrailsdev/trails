@@ -133,8 +133,9 @@ this.aasm({ requiresLock: true }, (aasm) => { … });
 
 ## Types
 
-A model checked with `trails-tsc` needs nothing: it reads the names from the block. Elsewhere,
-and for names that are not string literals, `AASMMethods` spells them out:
+A model checked with `trails-tsc` needs nothing when the app's `package.json` lists
+`@blazetrails/aasm`: the names are read from the block. Elsewhere, and for names that are not
+string literals, `AASMMethods` spells them out:
 
 ```ts
 import { AASM, type AASMClass, type AASMMethods } from "@blazetrails/aasm";

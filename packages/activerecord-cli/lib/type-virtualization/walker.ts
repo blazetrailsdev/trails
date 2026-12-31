@@ -124,16 +124,6 @@ export type WrittenStateMachine = Pick<
   "attribute" | "namespace" | "action" | "unread"
 > & { name: string };
 
-export interface AasmCall {
-  kind: "aasm";
-  name: string;
-  namespace?: string;
-  createScopes: boolean;
-  states: string[];
-  events: string[];
-  unread: boolean;
-}
-
 export type RuntimeCall =
   | AttributeCall
   | AssociationCall
@@ -147,7 +137,6 @@ export type RuntimeCall =
   | AliasAttributeCall
   | SerializeCall
   | StateMachineCall
-  | AasmCall
   | MacroCall;
 
 /** @internal */
@@ -199,7 +188,7 @@ export interface ClassInfo {
   classMethods: Map<string, ts.MethodDeclaration[]>;
   existingMemberTypes: Map<string, string>;
   existingStateMachines: Map<string, WrittenStateMachine>;
-  hasAasmMethods: boolean;
+  extendsType: (typeName: string, from: string) => boolean;
   skip: boolean;
   noSchema: boolean;
   abstract: boolean;
@@ -271,7 +260,6 @@ function isRelationScopes({ name, parent }: ts.InterfaceDeclaration): boolean {
 
 function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly ClassInfo[]): void {
   const stateMachineMethods = referencesTo(sourceFile, "StateMachineMethods");
-  const aasmMethods = referencesTo(sourceFile, "AASMMethods");
   const visit = (node: ts.Node): void => {
     if (ts.isInterfaceDeclaration(node)) {
       const scopes = isRelationScopes(node) ? node.members : [];
@@ -289,7 +277,10 @@ function recordMergedInterfaceMembers(sourceFile: ts.SourceFile, out: readonly C
             const line = readShape(node.typeArguments?.[0]);
             info.existingStateMachines.set(line.name, line);
           }
-          info.hasAasmMethods ||= aasmMethods(clause).length > 0;
+          const { extendsType } = info;
+          info.extendsType = (typeName, from) =>
+            extendsType(typeName, from) ||
+            referencesTo(sourceFile, typeName, from)(clause).length > 0;
         }
         for (const m of node.members) {
           const name = (m as Partial<ts.NamedMemberBase>).name;
@@ -314,18 +305,26 @@ type TypeReference = ts.ExpressionWithTypeArguments | ts.TypeReferenceNode;
 function referencesTo(
   sourceFile: ts.SourceFile,
   typeName: string,
+  from?: string,
 ): (node: ts.Node) => TypeReference[] {
+  const isFrom = (specifier: ts.Node): boolean =>
+    from === undefined || `${lastName(specifier)}/`.startsWith(`${from}/`);
+  const foreign = new Set<string>();
   const locals = new Set([typeName]);
   const declared = new Map<string, ts.Node>();
   for (const stmt of sourceFile.statements) {
     if (ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) {
       declared.set(stmt.name.text, stmt);
+      if (from !== undefined) foreign.add(stmt.name.text);
     }
     if (!ts.isImportDeclaration(stmt)) continue;
     const named = stmt.importClause?.namedBindings;
-    if (!named || !ts.isNamedImports(named)) continue;
+    if (!named) continue;
+    if (ts.isNamespaceImport(named) && !isFrom(stmt.moduleSpecifier)) foreign.add(named.name.text);
+    if (!ts.isNamedImports(named)) continue;
     for (const el of named.elements) {
-      if (el.propertyName?.text === typeName) locals.add(el.name.text);
+      if (!isFrom(stmt.moduleSpecifier)) foreign.add(el.name.text);
+      else if (el.propertyName?.text === typeName) locals.add(el.name.text);
     }
   }
 
@@ -341,8 +340,10 @@ function referencesTo(
           ? node.typeName
           : undefined;
       if (reference) {
-        const name = reference.getText().replace(/^.*\./s, "");
-        if (locals.has(name)) references.push(node as TypeReference);
+        const text = reference.getText();
+        const name = text.replace(/^.*\./s, "");
+        const isForeign = foreign.has(text.replace(/\..*$/s, ""));
+        if (locals.has(name) && !isForeign) references.push(node as TypeReference);
         const target = declared.get(name);
         if (target) visit(target);
       }
@@ -408,7 +409,7 @@ function buildClassInfo(
     classMethods: new Map(),
     existingMemberTypes: new Map(),
     existingStateMachines: new Map(),
-    hasAasmMethods: false,
+    extendsType: () => false,
     skip: hasSkipMarker(cls, sourceFile),
     noSchema: hasMarker(cls, sourceFile, /@trails-typegen\s+no-schema\b/),
     abstract: false,
@@ -445,10 +446,16 @@ function buildClassInfo(
 }
 
 function readSkippedMember(member: ts.ClassElement, info: ClassInfo): void {
-  if (!ts.isClassStaticBlockDeclaration(member)) return;
+  if (!ts.isClassStaticBlockDeclaration(member)) {
+    const { modifiers } = member as Partial<ts.NamedMemberBase>;
+    const name = lastName(member);
+    if (name !== undefined && modifiers?.some((mod) => mod.kind === ts.SyntaxKind.StaticKeyword))
+      info.existingStaticMembers.add(name);
+    return;
+  }
   for (const s of member.body.statements) {
     const call = readCall(s);
-    if (call?.kind === "stateMachine" || call?.kind === "aasm") info.calls.push(call);
+    if (call && /^(stateMachine|macro|scope)$/.test(call.kind)) info.calls.push(call);
   }
 }
 
@@ -1422,8 +1429,6 @@ export function readCall(
       return readSerializeCall(call);
     case "stateMachine":
       return readStateMachineCall(call, true);
-    case "aasm":
-      return readAasmCall(call);
     default:
       return readMacroCall(method, call);
   }
@@ -2260,35 +2265,6 @@ function readStateMachineCall(call: ts.CallExpression, onThis: boolean): StateMa
   };
 }
 
-function readAasmCall(call: ts.CallExpression): AasmCall {
-  const args = [...call.arguments];
-  const nameArg = args[0] && ts.isStringLiteralLikeNode(args[0]) ? args[0] : undefined;
-  if (nameArg) args.shift();
-  const options = args[0] && ts.isObjectLiteralExpression(args[0]) ? args.shift() : undefined;
-  const block = args[0] && isFunctionLiteral(args[0]) ? args[0] : undefined;
-
-  const name = nameArg?.text ?? "default";
-  const isNamed = propertyValue(options, "namespace")?.kind === ts.SyntaxKind.TrueKeyword;
-  const namespace = isNamed ? name : readNameOption(options, "namespace");
-  const states = new Set<string>();
-  const events = new Set<string>();
-  if (block) {
-    eachMethodCall(block, (method, given) => {
-      if (method === "state") for (const arg of given) addNames(states, arg);
-      if (method === "event") addNames(events, given[0]);
-    });
-  }
-  return {
-    kind: "aasm",
-    name,
-    namespace: namespace || undefined,
-    createScopes: propertyValue(options, "createScopes")?.kind !== ts.SyntaxKind.FalseKeyword,
-    states: [...states],
-    events: [...events],
-    unread: (args.length > 0 && !block) || namespace === false,
-  };
-}
-
 interface MachineNames {
   states: Set<string>;
   events: Set<string>;
@@ -2368,13 +2344,16 @@ function readMachineBlock(block: FunctionLiteral, names: MachineNames): void {
   });
 }
 
-type FunctionLiteral = ts.ArrowFunction | ts.FunctionExpression;
+/** @noRailsEquivalent PERMANENT */
+export type FunctionLiteral = ts.ArrowFunction | ts.FunctionExpression;
 
-function isFunctionLiteral(node: ts.Node): node is FunctionLiteral {
+/** @noRailsEquivalent PERMANENT */
+export function isFunctionLiteral(node: ts.Node): node is FunctionLiteral {
   return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
 }
 
-function eachMethodCall(
+/** @noRailsEquivalent PERMANENT */
+export function eachMethodCall(
   block: FunctionLiteral,
   read: (method: string, args: readonly ts.Expression[]) => void,
 ): void {
@@ -2431,7 +2410,8 @@ function addRequirements(
   }
 }
 
-function isUndefined(node: ts.Expression): boolean {
+/** @noRailsEquivalent PERMANENT */
+export function isUndefined(node: ts.Expression): boolean {
   return ts.isIdentifier(node) && node.text === "undefined";
 }
 

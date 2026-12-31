@@ -17,6 +17,7 @@ import {
   inheritedStateMachines,
   stateMachineClasses,
 } from "../../lib/type-virtualization/state-machines.js";
+import * as aasm from "../../../aasm/lib/model-macros.js";
 import * as actionText from "../../../actiontext/lib/model-macros.js";
 import * as activeStorage from "../../../activestorage/lib/model-macros.js";
 import { modelMacros } from "../../lib/type-virtualization/model-macros.js";
@@ -39,7 +40,7 @@ function virtualize(
               baseNames.includes(t.expression.text),
           ),
       ),
-    modelMacros: modelMacros([actionText, activeStorage]),
+    modelMacros: modelMacros([aasm, actionText, activeStorage]),
     ...options,
   });
 }
@@ -2180,6 +2181,16 @@ describe("virtualize — aasm", () => {
       [`namespace: "x"; state: "on" | "off"; event: never`],
     ],
     [
+      "a namespace given when the machine is reopened",
+      `this.aasm((a) => { a.state("on"); }); this.aasm({ namespace: "x" }, (a) => { a.state("off"); });`,
+      [`state: "on"; event: never`, `namespace: "x"; state: "off"; event: never`],
+    ],
+    [
+      "a namespace taken back when the machine is reopened",
+      `this.aasm({ namespace: "x" }); this.aasm({ namespace: false }, (a) => { a.state("on"); });`,
+      [`state: "on"; event: never`],
+    ],
+    [
       "a namespace that is not a literal",
       `this.aasm({ namespace }, (a) => { a.state("on"); });`,
       [],
@@ -2225,6 +2236,84 @@ describe("virtualize — aasm", () => {
     expect(
       statics(textOf(`this.aasm((a) => { a.state("find_by", "insert_all", "off"); });`)),
     ).toEqual(["aasm", "STATE_FIND_BY", "STATE_INSERT_ALL", "STATE_OFF", "off"]);
+  });
+
+  test("leaves another macro's scope over the superclass's", () => {
+    const text = virtualize(
+      model(`this.scope("withRichTextBody", (rel, id: number) => rel);`, "", "Post") +
+        model(`this.hasRichText("body");`, "", "Draft", "Post"),
+      "post.ts",
+      { baseNames: ["Base", "Post"] },
+    ).text;
+    expect(statics(text.slice(text.indexOf("class Draft")))).toEqual([
+      "withRichTextBody",
+      "withRichTextBodyAndEmbeds",
+    ]);
+  });
+
+  test("creates scopes again once a reopened machine asks for them", () => {
+    const text = textOf(
+      `this.aasm({ createScopes: false }, (a) => { a.state("on"); });` +
+        `this.aasm({ createScopes: true }, (a) => { a.state("off"); });`,
+    );
+    expect(statics(text)).toEqual(["aasm", "STATE_ON", "STATE_OFF", "off"]);
+  });
+
+  test("leaves the methods in when the model extends another package's AASMMethods", () => {
+    const text = textOf(
+      `this.aasm((a) => { a.state("on"); });`,
+      `import type { AASMMethods } from "elsewhere";\nexport interface Job extends AASMMethods {}\n`,
+    );
+    expect(shapes(text)).toEqual([`state: "on"; event: never`]);
+  });
+
+  test.each([
+    ["a method", "static on() {}\n  static {}", ""],
+    ["a scope", `static { this.scope("on", (rel) => rel); }`, ""],
+    ["a method, though skipped,", "static on(id: number) {}", "/** @trails-typegen skip */\n"],
+    [
+      "a scope, though skipped,",
+      `static { this.scope("on", (rel) => rel); }`,
+      "/** @trails-typegen skip */\n",
+    ],
+  ])("creates no scope over %s of the superclass", (_name, body, marker) => {
+    const parent = `${marker}export class Job extends Base {\n  ${body}\n}\n`;
+    const child = model(`this.aasm((a) => { a.state("on", "off"); });`, "", "NightJob", "Job");
+    const own = ["aasm", "STATE_ON", "STATE_OFF", "off"];
+    const together = virtualize(parent + child, "job.ts", { baseNames: ["Base", "Job"] }).text;
+    expect(statics(together.slice(together.indexOf("class NightJob")))).toEqual(own);
+
+    using retained = tsApi().createSourceFile("job.ts", parent);
+    using retainedChild = tsApi().createSourceFile("night.ts", child);
+    const classes = new Map([
+      ["job.ts", stateMachineClasses(retained.sourceFile)],
+      ["night.ts", stateMachineClasses(retainedChild.sourceFile)],
+    ]);
+    const superKeys = new Map([
+      ["night.ts#NightJob", "job.ts#Job"],
+      ["job.ts#Job", "base.ts#Base"],
+    ]);
+    const macros = modelMacros([aasm]);
+    const apart = virtualize(child, "night.ts", {
+      baseNames: ["Job"],
+      inheritedStateMachines: inheritedStateMachines(
+        superKeys,
+        (file) => classes.get(file),
+        undefined,
+        undefined,
+        macros,
+      ),
+    }).text;
+    expect(statics(apart)).toEqual(own);
+  });
+
+  test("leaves a scope the model writes to the model", () => {
+    const text = textOf(
+      `this.aasm((a) => { a.state("on"); }); this.scope("on", (rel, id: number) => rel);`,
+    );
+    expect(statics(text)).toEqual(["aasm", "STATE_ON", "on"]);
+    expect(text.match(/ on<.*id: number/g)).toHaveLength(1);
+    expect(text).toMatch(/declare static on: .*id: number/);
   });
 
   test("knows every class method, for which aasm creates no scope", () => {
