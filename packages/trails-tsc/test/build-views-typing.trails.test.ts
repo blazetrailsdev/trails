@@ -72,6 +72,23 @@ const FILES: Record<string, string> = {
     '<%= t("title") %><%= dateSelect("tag", "made_on") %>',
     "<%= missingHelper() %>",
   ].join("\n"),
+  "app/views/tags/waits.html.tse": [
+    "<% const later = async (n: number) => n; const pick = <T,>(v: T): T => v;",
+    "const isStr = (u: unknown): u is string => typeof u === 'string'; const list = <T,>(): T[] => [];",
+    "const times = (n: number, block: (i: number) => unknown): string => { block(n); return 'T' };",
+    "const g = (n: number) => { times(n, (i) => { %><%= later(i) %><% }); return n }; g(1).toFixed();",
+    "const u: unknown = pick<unknown>('a'); if (isStr(u)) { u.length }",
+    "const size: number = isStr(u) ? u.length : 0; if (Array.isArray(u)) { u.length }",
+    "async function kind(n: number | null): Promise<'a' | 'b'> { if (n === null) return 'b'; %>k<% n.toFixed(); return 'a' }",
+    "const both = async () => { %>k<% return 1 }; (await kind(1)).length; (await both()).toFixed();",
+    "const p: 'a' | 'b' = pick('a'); const names: string[] = list();",
+    "function fail(): never { throw 1 } const m = pick<string | null>('m'); if (!m) fail(); m.length;",
+    "function as<T>(v: T | null): asserts v is T {} const w = pick<string | null>('w'); as(w); w.length;",
+    "type Check = (v: unknown) => asserts v is string; const check: Check = () => {}; const o: { is: Check } = { is: check };",
+    "const y: unknown = pick<unknown>(1); check(y); y.length; const q: unknown = pick<unknown>(1); o.is(q); q.length;",
+    "function over(a: number): void; function over(a: unknown): void { void a } over(size);",
+    "const xs = (names as (number | string)[]).concat(p satisfies (string)); g(xs.length); g(1).nope %>",
+  ].join("\n"),
 };
 
 describe("buildViews typing against actionview", () => {
@@ -141,5 +158,9 @@ describe("buildViews typing against actionview", () => {
 
   it("types the asset, select and form builder helpers of a resolved view", () => {
     expect(reported("form")).toEqual(["form: This expression is not callable."]);
+  });
+
+  it("types a tag's code as written where a statement waits for a function's block", () => {
+    expect(reported("waits")).toEqual(["waits: Property 'nope' does not exist on type 'number'."]);
   });
 });

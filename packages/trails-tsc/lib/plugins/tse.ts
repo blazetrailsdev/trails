@@ -7,6 +7,7 @@ import {
   INSERTIONS,
   emitSteps,
   BLOCK_MARK,
+  CONTEXT,
   parse,
   parseLocalsSignature,
   LocalsSignatureError,
@@ -55,7 +56,7 @@ type EmittedLine = [code: string, node: TseAst["nodes"][number], source?: TseAst
 
 function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] {
   const lines: EmittedLine[] = [];
-  for (const { node, source, bufRef, awaits, prefix, suffix, result, raw } of emitSteps(
+  for (const { node, source, bufRef, awaits, prefix, suffix, result, raw, before } of emitSteps(
     nodes,
     "context.outputBuffer",
     true,
@@ -68,11 +69,14 @@ function emitNodes(nodes: TseAst["nodes"], escapeIgnore = false): EmittedLine[] 
       const close = node.value.trim().replace(/;\s*$/, "");
       lines.push([`  ${close}${suffix}${appended}`, node, source]);
     } else {
-      lines.push([emitNode(node, bufRef, awaits, escapeIgnore), node, source]);
+      const code = emitNode(node, bufRef, awaits, escapeIgnore);
+      lines.push([before === undefined ? code : `  ${before}${code.trimStart()}`, node, source]);
     }
   }
   return lines;
 }
+
+const LONGEST_FIRST = [...INSERTIONS].sort((a, b) => b.length - a.length);
 
 function insertionRuns(source: string, emitted: string): [srcCol: number, genCol: number][] {
   const verbatim = source.trim() === "" ? -1 : emitted.indexOf(source.trim());
@@ -87,7 +91,7 @@ function insertionRuns(source: string, emitted: string): [srcCol: number, genCol
   let i = 0;
   let inRun = false;
   for (let j = 0; j < emitted.length;) {
-    const inserted = INSERTIONS.find(
+    const inserted = LONGEST_FIRST.find(
       (word) => emitted.startsWith(word, j) && !source.startsWith(word, i),
     );
     if (inserted !== undefined) {
@@ -237,7 +241,7 @@ function emitNode(
   }
 }
 
-function buildPreamble(withTopLevel: boolean, withBlock: boolean): string {
+function buildPreamble(withTopLevel: boolean, withBlock: boolean, withContext: boolean): string {
   return [
     "/* virtualized from .tse — phase 2b trails-tsc plugin */",
     `import type { TemplateRegistry, TemplateLocals, RenderOptions, DeriveLocalName } from "@blazetrails/actionview";`,
@@ -246,6 +250,9 @@ function buildPreamble(withTopLevel: boolean, withBlock: boolean): string {
           'import { block as __blockMark } from "@blazetrails/ruby-compat";',
           `const ${BLOCK_MARK} = __blockMark as <F extends (...args: any[]) => unknown>(fn: F) => F;`,
         ]
+      : []),
+    ...(withContext
+      ? [`import { getAsyncContext as ${CONTEXT} } from "@blazetrails/ruby-compat";`]
       : []),
     ...(withTopLevel
       ? [
@@ -339,6 +346,7 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
     buildPreamble(
       scope !== undefined,
       body.some((code) => code.includes(`${BLOCK_MARK}(`)),
+      body.some((code) => code.includes(`${CONTEXT}()`)),
     ),
   ];
   if (scope !== undefined) {
@@ -359,7 +367,7 @@ export function virtualizeTseWithDeltas(source: string, scope?: TseScope): Virtu
   );
   for (const line of destructureLines(locals)) header.push(line);
   if (scope !== undefined) {
-    const declared = new Set([...locals.map((l) => l.name), BLOCK_MARK]);
+    const declared = new Set([...locals.map((l) => l.name), BLOCK_MARK, CONTEXT]);
     const scopes =
       ast.localsSignature === null ? "[localAssigns, this, TopLevel]" : "[this, TopLevel]";
     header.push(...scopeLines(body, declared, scopes, (key) => `Scope<${key}>`, header));

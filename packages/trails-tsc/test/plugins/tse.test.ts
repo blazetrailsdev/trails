@@ -443,21 +443,25 @@ describe("virtualizeTse", () => {
     it("maps a rewritten statement's columns past the inserted await and async", () => {
       const src =
         '<% foo(bad) %>\n<% contentFor("s", (i) => { %>x<% }) %>\n<% assetPath(bad2) // c %>\n<% turboX(bad3) %>';
-      const { ts, mappings } = virtualizeTseWithDeltas(src, scope);
-      const lines = ts.split("\n");
-      const at = (line: string, needle: string) => {
+      const waits =
+        "<% const g = () => { times(1, () => { %><%= foo(1) %><% }) }; const h = g(); h.nope %>\n<% const k = g(); const l = 1; try { if (g()) { } } catch { k.nope2 } %>";
+      const at = (line: string, needle: string, source = src) => {
+        const { ts, mappings } = virtualizeTseWithDeltas(source, scope);
+        const lines = ts.split("\n");
         const genLine = lines.findIndex((l) => l.includes(line));
         const genCol = lines[genLine].indexOf(needle);
         const m = mappings
           .filter((x) => x.genLine === genLine && x.genCol! <= genCol)
           .sort((x, y) => y.genCol! - x.genCol!)[0];
-        return src.split("\n")[m.srcLine].slice(m.srcCol! + genCol - m.genCol!);
+        return source.split("\n")[m.srcLine].slice(m.srcCol! + genCol - m.genCol!);
       };
       expect(at("await foo(bad)", "bad")).toMatch(/^bad\)/);
       expect(at("await assetPath(bad2)", "assetPath")).toMatch(/^assetPath\(bad2\)/);
       expect(at("await turboX(bad3)", "turboX")).toMatch(/^turboX\(bad3\)/);
       expect(at("await contentFor(", "(i) =>")).toMatch(/^\(i\) =>/);
       expect(at("await contentFor(", '"s"')).toMatch(/^"s"/);
+      expect(at("h.nope", "nope", waits)).toMatch(/^nope %>/);
+      expect(at("k.nope2", "nope2", waits)).toMatch(/^nope2 }/);
     });
 
     it("maps a yielded section to its column inside the tag", () => {

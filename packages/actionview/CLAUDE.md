@@ -169,7 +169,50 @@ renders as `[object Promise]`:
 - the block of a method that reads its answer at once (`xs.some`, `map`,
   `filter`, `find`, `reduce`, `sort`, `replace`): awaiting would change the
   answer. In a `<%= %>` tag such a block may await: each block that does not
-  still gives its answer, and one that does gives a promise of it;
-- a block inside a synchronous function, method, accessor, class field or
-  parameter default (`(x) => times(1, () => { %>`), which has nowhere to await;
-  and in an `async` arrow or `async function`, which writes its own `await`.
+  still gives its answer, and one that does gives a promise of it.
+
+A block inside a function that the template defines (`const g = () => {
+times(1, () => { %>`, a method, accessor, class field or parameter default) may
+await too. An `async` function awaits it in place. A synchronous one cannot: it
+returns its own value at once, and the statement or output tag that ran it waits
+for the block. So for a synchronous function:
+
+- output that the function writes after such a block comes before what the block
+  writes after its first `await`, and two calls in one statement (`const a = g(),
+b = g()`) interleave as two blocks of one helper do;
+- a promise written directly in the function's body, outside any block, renders
+  as `[object Promise]`;
+- the block's error is raised at the end of that statement. A `try` around the
+  statement catches it; a `try` inside the function cannot;
+- a helper that returns a promise keeps its block's error in that promise. When
+  the function returns the promise, only a statement that is one call can handle
+  it: `g().catch(done)`, `await Promise.allSettled([g()])`. A statement that
+  keeps the value (`const p = g()`, `const q = await Promise.allSettled([g()])`)
+  raises the error;
+- when a helper throws after it has yielded, the block's output is still waited
+  for, and its error is dropped.
+
+What a condition or loop header starts (`if (g()) {`) is waited for before the
+next output, at the end of the next statement or of the `try` block that holds
+it, and whatever is left at the end
+of the render. So is what a statement starts when it holds an object or array
+literal that spans tags (`const o = { a: g(), m() { %>`), so a later `try` may
+catch that error.
+
+A scope waits only for the blocks it started, which it knows from the async
+context (`getAsyncContext`). A platform with neither `AsyncLocalStorage` nor
+`AsyncContext` cannot tell two scopes apart while both are suspended: there one
+may wait for the other's block and get its error. All output still arrives before
+the render ends.
+
+In an `async` function written in one tag, a synchronous function called after
+the function's own `await` may write out of order, before the render ends. Such a
+function, and an async generator, has the scope of its caller, so the caller may
+raise the error of a block that the function would catch.
+
+In a template with a block in a synchronous function, the body of an `async`
+function that spans tags is compiled into an inner arrow. So in such a function
+a `var` must not reuse a parameter's name (it hides the parameter), and a lone
+literal returned where a literal type is expected needs `as const`. A `never`
+function that the template does not declare (`if (!m) process.exit()`) does not
+narrow at a call written as a statement: write `return` or `throw` after it.

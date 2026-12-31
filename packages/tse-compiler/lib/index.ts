@@ -6,6 +6,7 @@ export {
   ARROW_BLOCK_RE,
   BLOCK_CLOSE_RE,
   BLOCK_MARK,
+  CONTEXT,
   unmarkBlocks,
   awaitFlowReads,
   awaitedValue,
