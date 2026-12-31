@@ -36,6 +36,7 @@ export class PluginHelpers {
     for (const name of [
       "node_modules/vitest",
       "node_modules/vite",
+      "packages/vite-trails/node_modules/vite-plugin-ruby",
       "packages/trailties/node_modules/@types/node",
     ]) {
       const target = `${pluginPath}/${name.slice(name.indexOf("node_modules/"))}`;
