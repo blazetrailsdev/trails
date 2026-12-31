@@ -21,10 +21,13 @@ import {
   constSet,
 } from "@blazetrails/ruby-compat/include";
 import { rbModName, TopLevel } from "@blazetrails/ruby-compat/object";
+import { Dir } from "@blazetrails/ruby-compat/dir";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { Trails } from "../lib/trails.js";
 
 const previousEnv = env.TRAILS_ENV;
+const previousUrl = env.DATABASE_URL;
+setEnv("DATABASE_URL", `sqlite3:${Dir.mktmpdir("boot-app-")}/test.sqlite3`);
 await import("./fixtures/boot-app/config/application.js");
 
 class EngineTestHelper {
@@ -68,6 +71,7 @@ describe("test_help wires a booted app into the test case classes", () => {
   const root = new URL("./fixtures/boot-app", import.meta.url).pathname;
   afterAll(() => {
     setEnv("TRAILS_ENV", previousEnv);
+    setEnv("DATABASE_URL", previousUrl);
     Trails.application = null;
     Trails.appClass = null;
   });

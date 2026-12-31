@@ -1,6 +1,6 @@
 {
   "name": "@blazetrails/aasm",
-  "version": "0.1.0-alpha0.21",
+  "version": "0.1.0-alpha0.22",
   "description": "State machines for TypeScript classes and Active Record models, mirroring the aasm gem",
   "license": "MIT",
   "repository": {
