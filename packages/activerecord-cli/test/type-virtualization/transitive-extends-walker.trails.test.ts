@@ -1686,6 +1686,45 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ],
         ["const self = this;\nclass L { rel = self; o = 1; }\nreturn new L().o;", "number"],
         ["const self = this;\nclass L { rel = self; }\nreturn new L().o;", "unknown"],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass M extends L { page() { return new Bigger(); } }\nreturn new M().page();",
+          "Bigger",
+        ],
+        [
+          "class L extends Sec { page() { return new Big(); } }\nclass M extends L { a = 1; }\nreturn new M().page();",
+          "Big",
+        ],
+        ["class L extends Ov { over() { return new Big(); } }\nreturn new L().over();", "Big"],
+        ["class L extends Ov { over() { return new Big(); } }\nreturn new L().two(1);", "string"],
+        [
+          "class L extends Page { a = 1; }\nreturn new L().pages.reduce((n, p) => n + 1, 0);",
+          "unknown",
+        ],
+        [
+          "class L extends Sec { run() { return 2; } }\nclass M { k = new L(); }\nreturn h(new M().k);\nfunction h<T extends Sec>(v: T): Set<T> {}",
+          "Set<{ run: (...args: any) => number; } & Sec>",
+        ],
+        ["class L extends Sec { run() { return super.run(); } }\nreturn new L().run();", "number"],
+        [
+          "class L extends Page { static named() { return super.count(); } }\nreturn L.named();",
+          "number",
+        ],
+        [
+          "class L { static v() { return L.w(); } static w() { return 1; } }\nreturn L.v();",
+          "number",
+        ],
+        ["class L { static w = 1; n() { return L.w; } }\nreturn new L().n();", "number"],
+        ["class L { static v() { return L.v(); } }\nreturn L.v();", "never"],
+        ["class L { e() { return a as any; } }\nreturn new L().e();", "any"],
+        ["class L { a = (a as any).b; }\nreturn new L().a;", "any"],
+        ["class L { e = (): any => 1; }\nreturn new L().e();", "any"],
+        ["class L { e = (): Hidden => ({}); }\nreturn new L().e();", "unknown"],
+        ["class L { o = { e(): any { return 1; } }; }\nreturn new L().o.e();", "any"],
+        ["return (): any => 1;", "(...args: any) => any"],
+        ["class L extends Map { a = 1; }\nreturn new L().get('');", "any"],
+        ["class L extends Array { a = 1; }\nreturn new L()[0];", "any"],
+        ["class L extends Set { a = 1; }\nreturn new L();", "{ a: number; } & Set<any>"],
+        ["class L extends Box { a() { return this.v; } }\nreturn new L().a();", "any"],
         ["class L { a: any = 1; }\nreturn new L().a;", "any"],
         ["class L { static a?: any; }\nreturn L.a;", "any"],
         ["class L { constructor(public q: any) {} }\nreturn new L().q;", "any"],
@@ -1806,6 +1845,8 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
   static opts() { return { title: "", n: 1 }; }
 }
 export class Big extends Page { big = 1; }
+export class Bigger extends Big { bigger = 1; }
+export class Ov { over(x: 1): Page; over(x: 2): Page; over(x: any): any {} two(x: string): Page; two(x: number): string; two(x: any): any {} }
 export class Box<T> { v!: T; }
 export class Sec { private s = 1; run(): number { return this.s; } page(): Page { return new Page(); } }\n`;
       const app: Record<string, string> = concern(
