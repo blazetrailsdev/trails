@@ -165,7 +165,10 @@ export class TableRow {
   private resolveEnums(): void {
     for (const [name, values] of Object.entries(this.reflectionClass.definedEnums)) {
       if (Object.hasOwn(this._row, name)) {
-        this._row[name] = values.fetch(this._row[name] as string, this._row[name] as never);
+        this._row[name] = values.fetch(
+          this._row[name] as string,
+          this._row[name] as string | number,
+        );
       }
     }
   }

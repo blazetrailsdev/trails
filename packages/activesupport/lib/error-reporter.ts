@@ -270,9 +270,11 @@ interface ErrorContextMiddlewareOptions {
   source: string;
 }
 
-type ErrorContextMiddleware =
-  | ((error: Error, options: ErrorContextMiddlewareOptions) => ErrorContext)
-  | { call(error: Error, options: ErrorContextMiddlewareOptions): ErrorContext };
+type ContextMiddleware = {
+  call(error: Error, options: ErrorContextMiddlewareOptions): ErrorContext;
+};
+
+type ErrorContextMiddleware = (ContextMiddleware["call"] & ContextMiddleware) | ContextMiddleware;
 
 /** @internal */
 export class ErrorContextMiddlewareStack {

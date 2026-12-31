@@ -103,9 +103,9 @@ export interface RedirectOptions {
 
 type MapperCallback = (this: Mapper) => void;
 type ConcernBlock = (this: Mapper, options: Record<string, unknown>) => void;
-type ConcernCallback = (mapper: Mapper, options: Record<string, unknown>) => void;
-type ConcernCallable =
-  ConcernCallback | { call(mapper: Mapper, options: Record<string, unknown>): void };
+type ConcernCall = { call(mapper: Mapper, options: Record<string, unknown>): void };
+type ConcernCallback = ConcernCall["call"] & ConcernCall;
+type ConcernCallable = ConcernCallback | ConcernCall;
 type MapMethodArg = string | RouteOptions | Record<string, unknown>;
 type MapMethodArgs = MapMethodArg[] | [...MapMethodArg[], Block<unknown>];
 

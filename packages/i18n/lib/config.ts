@@ -6,10 +6,12 @@ import { TopLevel, toS, toSym } from "@blazetrails/ruby-compat/object";
 import { DEFAULT_INTERPOLATION_PATTERNS } from "./interpolate/ruby.js";
 import type { Base } from "./backend/base.js";
 
+type CallableHandler = {
+  call(exception: Error, locale: Locale, key: TranslationKey, options: unknown): unknown;
+};
+
 export type ExceptionHandlerLike =
-  | string
-  | ((exception: Error, locale: Locale, key: TranslationKey, options: unknown) => unknown)
-  | { call(exception: Error, locale: Locale, key: TranslationKey, options: unknown): unknown };
+  string | (CallableHandler["call"] & CallableHandler) | CallableHandler;
 
 export type MissingInterpolationArgumentHandler = (
   missingKey: string,

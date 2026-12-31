@@ -321,11 +321,7 @@ export function aliasAttributeMethodDefinition(
 ): void {
   oldName = String(oldName);
 
-  if (
-    !this.isAbstractClass() &&
-    !this.hasAttribute(oldName) &&
-    isSchemaLoaded.call(this as never)
-  ) {
+  if (!this.isAbstractClass() && !this.hasAttribute(oldName) && isSchemaLoaded.call(this)) {
     throw new ArgumentError(
       `${this.name} model aliases \`${oldName}\`, but \`${oldName}\` is not an attribute. ` +
         `Use \`alias_method :${newName}, :${oldName}\` or define the method manually.`,
@@ -521,7 +517,7 @@ export function attributesForCreate(this: ClassReadingHost, attributeNames: stri
 
 /** @internal */
 export function formatForInspect(
-  this: InstanceMethodHost,
+  this: InstanceMethodHost & ThisParameterType<typeof _coreInspectionFilter>,
   name: string,
   value: unknown,
 ): string | InspectionMask {
@@ -537,7 +533,7 @@ export function formatForInspect(
       inspectedValue = inspect(value);
     }
 
-    return _coreInspectionFilter.call(this as never).filterParam(name, inspectedValue) as
+    return _coreInspectionFilter.call(this).filterParam(name, inspectedValue) as
       string | InspectionMask;
   }
 }
@@ -548,7 +544,9 @@ export function pkAttribute(this: ClassReadingHost, name: string): boolean {
   return name === pk;
 }
 
-interface AttributeNamesHost {
+type CachedTableHost = ThisParameterType<typeof cachedTableExists>;
+
+interface AttributeNamesHost extends CachedTableHost {
   attributeTypes(): Record<string, unknown> | Hash<string, unknown>;
   isAbstractClass(): boolean;
 }
@@ -563,10 +561,13 @@ function classHasAttribute(
 
 export const ClassMethods = {
   /** @missingRailsCall table_exists? — PERMANENT */
-  isAttributeMethod(this: { columnNames(): string[] } & object, attribute: string): boolean {
+  isAttributeMethod(
+    this: { columnNames(): string[] } & CachedTableHost,
+    attribute: string,
+  ): boolean {
     return (
       Model.isAttributeMethod.call(this, attribute) ||
-      (cachedTableExists.call(this as never) !== false &&
+      (cachedTableExists.call(this) !== false &&
         this.columnNames().includes(String(attribute).replace(/=$/, "")))
     );
   },
@@ -576,13 +577,13 @@ export const ClassMethods = {
    */
   attributeNames(this: AttributeNamesHost): string[] {
     return (rbObjIvarGet(this, "@attribute_names") ??
-      (!this.isAbstractClass() && cachedTableExists.call(this as never) === undefined
+      (!this.isAbstractClass() && cachedTableExists.call(this) === undefined
         ? hashKeys(this.attributeTypes())
         : rbObjIvarSet(
             this,
             "@attribute_names",
             Object.freeze(
-              !this.isAbstractClass() && cachedTableExists.call(this as never)
+              !this.isAbstractClass() && cachedTableExists.call(this)
                 ? hashKeys(this.attributeTypes())
                 : [],
             ),

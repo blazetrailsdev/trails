@@ -188,8 +188,8 @@ type NodePeerCertificate = { raw?: Uint8Array; issuerCertificate?: NodePeerCerti
 
 type NodeSocket = {
   once(event: string, listener: (error?: Error) => void): unknown;
-  on(event: string, listener: (arg?: never) => void): unknown;
-  removeListener(event: string, listener: (arg?: never) => void): unknown;
+  on(event: string, listener: { listener(arg?: unknown): void }["listener"]): unknown;
+  removeListener(event: string, listener: { listener(arg?: unknown): void }["listener"]): unknown;
   write(chunk: Uint8Array): boolean;
   destroy(): unknown;
   readonly destroyed: boolean;
@@ -269,9 +269,9 @@ class _NodeClientSocket implements HttpClientSocket {
   }
 
   private bind(on: "on" | "removeListener"): void {
-    this.io[on]("data", this.onData as never);
+    this.io[on]("data", this.onData);
     this.io[on]("end", this.onEnd);
-    this.io[on]("error", this.onError as never);
+    this.io[on]("error", this.onError);
     this.io[on]("drain", this.onDrain);
   }
 

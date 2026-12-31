@@ -22,10 +22,10 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 
 let _deprecator: Deprecation | undefined;
 
-function isOrExtends(klass: LocatorModel, base: { prototype: object }): boolean {
+function isOrExtends(klass: LocatorModel, base: abstract new (...args: never) => object): boolean {
   if ((klass as unknown) === base) return true;
   const proto = (klass as unknown as { prototype?: unknown }).prototype;
-  return typeof proto === "object" && proto !== null && proto instanceof (base as never);
+  return typeof proto === "object" && proto !== null && proto instanceof base;
 }
 
 export interface GlobalIDModel {

@@ -20,7 +20,7 @@ import { StandardError } from "@blazetrails/ruby-compat/standard-error";
 
 type Media = string | string[] | RegExp;
 type Header = string | null | undefined;
-type Matcher = (option: never, header: Header) => boolean;
+type Matcher = { matcher(option: Media, header: Header): boolean }["matcher"];
 type Parser = (body: string | Uint8Array) => unknown;
 type Input = { read(): string | Uint8Array | null; rewind?(): unknown };
 
@@ -75,7 +75,7 @@ export class JSONBodyParser {
     try {
       if (
         this._verbs.includes(env[REQUEST_METHOD] as string) &&
-        this._matcher(this._media as never, env["CONTENT_TYPE"] as Header)
+        this._matcher(this._media, env["CONTENT_TYPE"] as Header)
       ) {
         await this.updateFormHashWithJsonBody(env);
       }

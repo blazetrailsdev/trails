@@ -67,7 +67,9 @@ export class CollectionRenderer extends ActionViewCollectionRenderer {
     templates: RenderedTemplate[],
     _spacer: RenderedTemplate,
   ): ReturnType<ActionViewCollectionRenderer["buildRenderedCollection"]> {
-    return this.json().mergeBang(templates.map((t) => t.body)) as never;
+    return this.json().mergeBang(templates.map((t) => t.body)) as ReturnType<
+      ActionViewCollectionRenderer["buildRenderedCollection"]
+    >;
   }
 
   /** @internal */

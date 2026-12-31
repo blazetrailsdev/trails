@@ -1,4 +1,8 @@
-import type { AssociationReflection, ThroughReflection } from "../reflection.js";
+import type {
+  AssociationReflection,
+  BelongsToReflection,
+  ThroughReflection,
+} from "../reflection.js";
 import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import { eachWithObject } from "@blazetrails/ruby-compat/enumerable";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
@@ -120,7 +124,7 @@ export class PredicateBuilder {
         }
 
         klass ||= AssociationQueryValue;
-        const queries = new klass(associatedReflection as never, value as never)
+        const queries = new klass(associatedReflection as BelongsToReflection, value as unknown[])
           .queries()
           .map((query) =>
             isSameHash(query, attributes) ? [this.get(key, value)] : this.expandFromHash(query),

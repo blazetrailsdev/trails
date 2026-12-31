@@ -138,6 +138,7 @@ export interface Behavior {
 /** @internal */
 export interface BehaviorClass {
   name: string;
+  prototype: object;
   contentClass: typeof RenderedViewContent;
   /** @internal */
   _helperClass?: HelperModule | null;
@@ -297,8 +298,8 @@ Concern.included.call(Behavior, null, function (this: BehaviorClass) {
     },
   });
 
-  rbDeclareIvar(this as never, "@view", "__view");
-  rbDeclareIvar(this as never, "@_routes", "__routes");
+  rbDeclareIvar(this, "@view", "__view");
+  rbDeclareIvar(this, "@_routes", "__routes");
   this.setup(":setupWithController");
 
   this.registerParser("html", (rendered) => Testing.htmlDocumentFragment().parse(rendered));

@@ -209,7 +209,7 @@ Renderers.add("xml", function (xml, options) {
   return typeof toXml === "function"
     ? (toXml as (options: Record<string, unknown>) => unknown).call(xml, options)
     : Array.isArray(xml)
-      ? ARRAY_METHOD_TABLE.toXml(xml, options as never)
+      ? ARRAY_METHOD_TABLE.toXml(xml, options)
       : hashToXml(xml as Record<string, unknown>, options);
 });
 

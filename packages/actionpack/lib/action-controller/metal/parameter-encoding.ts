@@ -12,7 +12,10 @@ export interface ParameterEncodingHost {
 }
 
 const parameterEncodings = Symbol("_parameterEncodings");
-type Stored = ParameterEncodingHost & { [parameterEncodings]?: Hash<string, EncodingTemplate> };
+type Stored = ParameterEncodingHost & {
+  [parameterEncodings]?: Hash<string, EncodingTemplate>;
+  setupParamEncode(): void;
+};
 
 function inherited(this: ParameterEncodingHost, klass: { setupParamEncode(): void }): void {
   klass.setupParamEncode();
@@ -23,7 +26,7 @@ export const ClassMethods = {
   get _parameterEncodings(): Hash<string, EncodingTemplate> {
     const host = this as Stored;
     if (!Object.hasOwn(host, parameterEncodings) && !rbModSingletonP(host)) {
-      inherited.call(Object.getPrototypeOf(host), host as never);
+      inherited.call(Object.getPrototypeOf(host), host);
     }
     return host[parameterEncodings]!;
   },

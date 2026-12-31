@@ -39,14 +39,14 @@ export interface CallbackOptions {
 }
 
 /** @internal */
-type CallbackObject = {
-  before?(controller: never): unknown;
-  after?(controller: never): unknown;
-  around?(controller: never, block: () => Promise<void>): unknown;
+type CallbackObject<C = Base> = {
+  before?(controller: C): unknown;
+  after?(controller: C): unknown;
+  around?(controller: C, block: () => Promise<void>): unknown;
 };
 
 /** @internal */
-type CallbackFilter<C = Base> = ActionCallback<C> | AroundCallback<C> | string | CallbackObject;
+type CallbackFilter<C = Base> = ActionCallback<C> | AroundCallback<C> | string | CallbackObject<C>;
 
 /** @internal */
 type AnyCallbackFilter = CallbackFilter<never>;
@@ -163,7 +163,9 @@ function _inspectFilter(filter: AnyCallbackFilter): string {
   return fn.name && fn.name.length > 0 ? `:${fn.name}` : "#<Proc:anonymous>";
 }
 
-type ActionCallbackArgs<T> = Array<T | string | CallbackObject | CallbackOptions>;
+type ActionCallbackArgs<T extends (controller: never, next: never) => unknown> = Array<
+  T | string | CallbackObject<Parameters<T>[0]> | CallbackOptions
+>;
 
 /** @internal */
 type ControllerOf<H> = H extends abstract new (...args: never) => infer C ? C : Base;

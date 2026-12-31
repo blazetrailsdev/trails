@@ -178,10 +178,10 @@ export class JbuilderTemplate extends Jbuilder {
       if (isPresent(collection)) {
         const results = await new CollectionRenderer(
           this._context.lookupContext!,
-          options as never,
+          options as ConstructorParameters<typeof CollectionRenderer>[1],
           (block) => this._scope(block),
         ).renderCollectionWithPartial(
-          collection as never,
+          collection as Parameters<CollectionRenderer["renderCollectionWithPartial"]>[0],
           partial as string,
           this._context as never,
           null,

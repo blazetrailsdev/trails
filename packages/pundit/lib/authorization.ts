@@ -141,7 +141,7 @@ export const Authorization = defineModule(
         policyScopeClass != null
           ? newPolicy(policyScopeClass, self.punditUser(), scope).resolve()
           : self.punditPolicyScope(scope)
-      ) as never;
+      ) as ResolvedScope<PunditModel<T>>;
     },
 
     /** @internal */

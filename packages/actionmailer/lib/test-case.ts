@@ -100,13 +100,13 @@ export const Behavior = {
   ClassMethods,
 
   async readFixture(this: Behavior, action: string): Promise<string[]> {
-    const klass = this.constructor as unknown as typeof ClassMethods;
+    const klass = this.constructor as unknown as BehaviorClass & typeof ClassMethods;
     return await IO.readlinesAsync(
       File.join(
         TopLevel.Trails!.root()!,
         "test",
         "fixtures",
-        underscore(rbModName(klass.mailerClass.call(klass as never))!),
+        underscore(rbModName(klass.mailerClass.call(klass))!),
         action,
       ),
     );

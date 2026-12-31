@@ -2,8 +2,7 @@ import { Rack, type RackApp, type RackEnv, type RackResponse } from "@blazetrail
 import { rbBlockGivenP } from "@blazetrails/ruby-compat/hash";
 import { rbProcCall } from "@blazetrails/ruby-compat/object";
 
-type Middleware = new (...args: never[]) => { call(arg: never): unknown };
-type Block = (...args: never[]) => unknown;
+type Middleware<A extends unknown[], Arg> = new (...args: A) => { call(arg: Arg): unknown };
 
 export class Callbacks {
   /** @internal */
@@ -19,22 +18,24 @@ export class Callbacks {
     if (block !== undefined) block.call(this, this);
   }
 
-  before(middleware: Middleware, ...args: unknown[] | [...unknown[], Block]): object[] {
+  before<A extends unknown[]>(middleware: Middleware<A, RackEnv>, ...args: A): object[];
+  before(middleware: Middleware<unknown[], RackEnv>, ...args: unknown[]): object[] {
     const block = rbBlockGivenP(args[args.length - 1]) ? args.pop() : undefined;
     if (block !== undefined) {
-      this._before.push(new middleware(...(args as never[]), block as never));
+      this._before.push(new middleware(...args, block));
     } else {
-      this._before.push(new middleware(...(args as never[])));
+      this._before.push(new middleware(...args));
     }
     return this._before;
   }
 
-  after(middleware: Middleware, ...args: unknown[] | [...unknown[], Block]): object[] {
+  after<A extends unknown[]>(middleware: Middleware<A, RackResponse>, ...args: A): object[];
+  after(middleware: Middleware<unknown[], RackResponse>, ...args: unknown[]): object[] {
     const block = rbBlockGivenP(args[args.length - 1]) ? args.pop() : undefined;
     if (block !== undefined) {
-      this._after.push(new middleware(...(args as never[]), block as never));
+      this._after.push(new middleware(...args, block));
     } else {
-      this._after.push(new middleware(...(args as never[])));
+      this._after.push(new middleware(...args));
     }
     return this._after;
   }

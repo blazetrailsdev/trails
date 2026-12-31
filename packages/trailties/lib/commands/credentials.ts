@@ -147,7 +147,10 @@ export class CredentialsCommand extends Base {
     if (yaml != null) {
       try {
         let value = YAML.load(yaml);
-        value = stringSplit(path, ".").reduce((doc, key) => fetch(doc as never, key), value);
+        value = stringSplit(path, ".").reduce(
+          (doc, key) => fetch(doc as Record<string, unknown>, key),
+          value,
+        );
         this.say(toS(value));
       } catch (e) {
         if (!(e instanceof KeyError || e instanceof NoMethodError)) throw e;

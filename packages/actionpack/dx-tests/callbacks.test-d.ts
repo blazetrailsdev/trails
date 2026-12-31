@@ -1,4 +1,10 @@
-import { ActionController, RouteSet, type Request } from "@blazetrails/actionpack";
+import {
+  ActionController,
+  HostAuthorization,
+  RouteSet,
+  SSL,
+  type Request,
+} from "@blazetrails/actionpack";
 import { describe, expectTypeOf, it } from "vitest";
 
 class PostsController extends ActionController.Base {
@@ -98,5 +104,31 @@ describe("a route constraint", () => {
         constraints: (request) => request.isSecure(),
       });
     });
+  });
+});
+
+describe("an object that answers call", () => {
+  it("is typed as a route concern", () => {
+    new RouteSet().draw(function () {
+      this.concern("commentable", { call: (mapper) => mapper.resources("comments") });
+      this.concern("taggable", (mapper) => mapper.resources("tags"));
+      this.concern(
+        "likeable",
+        class {
+          static call(mapper: { resources(name: string): void }) {
+            mapper.resources("likes");
+          }
+        },
+      );
+      // @ts-expect-error Ruby raises NoMethodError: undefined method 'resource_list' for a Mapper
+      this.concern("rateable", { call: (mapper) => mapper.resourceList("ratings") });
+    });
+  });
+
+  it("is typed as a middleware's app", () => {
+    new SSL({ call: async (env) => [200, { host: String(env.HTTP_HOST) }, []] });
+    new HostAuthorization({ call: async (env) => [200, { host: String(env.HTTP_HOST) }, []] }, []);
+    // @ts-expect-error Ruby raises NoMethodError: undefined method 'host' for a Hash
+    new SSL({ call: async (env) => [200, { host: env.HTTP_HOST.host }, []] });
   });
 });

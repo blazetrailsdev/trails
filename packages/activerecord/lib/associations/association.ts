@@ -429,7 +429,10 @@ export abstract class Association<Target extends Base | Base[] = Base | Base[]> 
         return this.targetScope().mergeBang(as.scope(this));
       })
       .then((sc: StatementCache) => {
-        const binds = AssociationScope.getBindValues(this.owner, this.reflection.chain as never);
+        const binds = AssociationScope.getBindValues(
+          this.owner,
+          this.reflection.chain as AssociationReflection[],
+        );
         return this.klass.withConnection((c) =>
           sc.execute(binds, c, { async }, (record) => {
             this.setInverseInstance(record);

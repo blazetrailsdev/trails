@@ -27,11 +27,11 @@ export class AuthCode extends Base {
       params,
     );
     /* eslint-enable blazetrails/ruby-compat-native-required */
-    const paramsDup = { ...params };
+    const paramsDup: Record<string | symbol, unknown> = { ...params };
     for (const key of Reflect.ownKeys(params)) {
       if (typeof key === "symbol") {
-        const value = paramsDup[key as never];
-        delete paramsDup[key as never];
+        const value = paramsDup[key];
+        delete paramsDup[key];
         paramsDup[key.description!] = value;
       }
     }
