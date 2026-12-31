@@ -1301,6 +1301,10 @@ class Z { f(k: any) {} run(k: any) { this.f(k); } }\n`;
       ["a require in an object", "f({ load: require });"],
       ["a shorthand require", "f({ require });"],
       ["a bound require", "const r = require.bind(null);\nmix(User, r(v).Acc);"],
+      ["an ambient const", "declare const require: any;\nconst r = require;\nmix(User, r(v).Acc);"],
+      ["an ambient function", "declare function require(id: string): any;\nf(require);"],
+      ["a module's require", 'include(Post, Acc);\nimport { require as r } from "x";', TIME, TWZ],
+      ["a taken resolve", "include(Post, Acc);\nconst { resolve } = require;", TIME, TWZ],
       ["a held module.require", "const r = module.require;\nmix(User, r(v).Acc);"],
       ["a require taken from module", "const { require: r } = module;\nmix(User, r(v).Acc);"],
       ["a held created require", "const require = createRequire(u);\nf(require);"],
@@ -1636,12 +1640,34 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         ],
         [
           "class L<T, U extends object> { v: T; w: WeakSet<U>; }\nreturn new L();",
-          "{ v: unknown; w: WeakSet<object>; }",
+          "{ v: any; w: WeakSet<any>; }",
         ],
         ["class L { [a]() {} b = 1; }\nreturn new L().b;", "number"],
         ["class L { a = 1; }\ninterface L { b: 1 }\nreturn new L();", "any"],
         ["class L { own: Local; }\nreturn new L();", "{ own: unknown; }"],
         ["class L { all() { return 1; } }\nreturn new L().all();", "number"],
+        ["class L { a = 1; }\nreturn new L() as Hidden;", "any"],
+        ["class L { a = 1; }\nreturn new L() as unknown as Hidden;", "any"],
+        ["class L { a = 1; }\nconst z = new L() as Hidden;\nreturn z;", "any"],
+        ["return (a ? {} : {}) as Hidden;", "any"],
+        ["class L extends Page.any() { a = 1; }\nreturn new L();", "any"],
+        ["class L extends Page.any() { static a = 1; }\nreturn L;", "any"],
+        ["const A = class { q = 1; }, B = class { r = 2; };\nreturn new A();", "{ q: number; }"],
+        ["class L {}\ninterface L { b: 1 }\nreturn new L();", "any"],
+        ["class L extends Page {}\ninterface L { b: 1 }\nreturn new L();", "any"],
+        ["return new Spaced();", "any"],
+        [
+          "const self = this;\nclass L { rel = self; o?: Page; }\nreturn new L().o;",
+          "Page | undefined",
+        ],
+        ["const self = this;\nclass L { rel = self; o = 1; }\nreturn new L().o;", "number"],
+        ["const self = this;\nclass L { rel = self; }\nreturn new L().o;", "unknown"],
+        ["class L<T = Page> { v!: T; }\nreturn new L();", "{ v: Page; }"],
+        ["class L<T> { v!: T; }\nreturn new L<Page>().v;", "Page"],
+        ["class L<T, U = T[]> { v!: U; }\nreturn new L<Page>().v;", "Page[]"],
+        ["class L<T> { v!: T; }\nreturn new L<Hidden>().v;", "any"],
+        ["class L<T = Page> { constructor(public v: T) {} }\nreturn new L(1).v;", "any"],
+        ["const L = class<T> { v!: T; };\nreturn new L<Page>().v;", "Page"],
         ["return Page.any() + 1;", "string | number | bigint"],
         ["return Page.any() + Page.named();", "string"],
         ["return Page.count() + Page.count();", "number"],
@@ -1724,7 +1750,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
 }\n`;
       const app: Record<string, string> = concern(
         `interface Local {}\nclass Outer { o() { return 1; } }\n${scopes.join("\n")}`,
-        `interface Hidden {}\n${acc}import { wrap } from "./wrap.js";`,
+        `interface Hidden {}\nclass Spaced { a = 1; }\nnamespace Spaced { export const z = 1; }\n${acc}import { wrap } from "./wrap.js";`,
       );
       app["app/models/post/wrap.ts"] =
         "export function wrap<T>(x: T): Set<T> { return new Set([x]); }\n";
@@ -1738,9 +1764,14 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
       const main = path.join(dir, "main.ts");
       fs.mkdirSync(path.join(dir, "post"));
       fs.writeFileSync(path.join(dir, "post/acc.ts"), acc);
+      const globals = path.join(dir, "globals.d.ts");
+      fs.writeFileSync(
+        globals,
+        'declare const __Base: typeof import("@blazetrails/activerecord").Base;\ndeclare class Post extends __Base {}\n',
+      );
       for (const texts of emitted) {
         fs.writeFileSync(main, texts.map((type, i) => `declare const s${i}: ${type};\n`).join(""));
-        const program = ts5.createProgram([main], OPTIONS);
+        const program = ts5.createProgram([main, globals], OPTIONS);
         const checker = program.getTypeChecker();
         const source = program.getSourceFile(main)!;
         expect(program.getSemanticDiagnostics(source).map((d) => d.messageText)).toEqual([]);

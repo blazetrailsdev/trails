@@ -299,8 +299,7 @@ function isHeldRequire(node: ts.Identifier | ts.StringLiteral): boolean {
   if (node.text !== "require") return false;
   const { parent } = node;
   const isModule = /^(module|globalThis)$/.test(holderOf(node)?.getText() ?? "");
-  if (ts.SyntaxKind[parent.kind] === "ImportSpecifier")
-    return (parent as ts.ImportSpecifier).propertyName === node;
+  if (ts.SyntaxKind[parent.kind] === "ImportSpecifier") return false;
   if (!isModule) {
     if (!ts.isIdentifier(node) || isMemberName(node) || isBinding(node)) return false;
     const { propertyName } = parent as Partial<ts.ExportSpecifier>;
@@ -309,7 +308,9 @@ function isHeldRequire(node: ts.Identifier | ts.StringLiteral): boolean {
   if (isModule && parent.kind === ts.SyntaxKind.BindingElement)
     return !!(parent as ts.BindingElement).propertyName;
   const binding = isModule ? undefined : bindingOf(node as ts.Identifier);
-  if (binding) {
+  let declared: ts.Node | undefined = binding;
+  while (declared && !(declared.parent as Partial<ts.Block>).statements) declared = declared.parent;
+  if (binding && !/^(export\s+)?declare\b/.test(declared!.getText())) {
     const { initializer } = ownerOf(binding) as Partial<ts.VariableDeclaration>;
     const values = [initializer, ...assignmentsTo(binding).map(({ value }) => value)];
     if (!values.some((value) => /\bcreateRequire\(|^module$/.test(value?.getText() ?? "")))
@@ -321,6 +322,8 @@ function isHeldRequire(node: ts.Identifier | ts.StringLiteral): boolean {
     return isWrapped(use) || !/^(require|[\w$]+\.require)$/.test(use.getText());
   if (isAccess(use.parent) && expression === use)
     return /^(bind|call|apply)$/.test(accessName(use.parent) ?? "");
+  const { initializer, name } = use.parent as Partial<ts.VariableDeclaration>;
+  if (initializer === use && ts.SyntaxKind[name!.kind] === "ObjectBindingPattern") return false;
   return !isWritten(use) && !/^Type(Of|Query)/.test(ts.SyntaxKind[use.parent.kind]);
 }
 
