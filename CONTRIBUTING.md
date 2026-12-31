@@ -64,6 +64,9 @@ A built-in can also wrongly _pass_: `toBeFalsy` passes on `0`, which Ruby
 treats as truthy, so a test going green is not the only signal. Check the type
 of the value under test before choosing the built-in.
 
+A relation's or association's `empty?` is async, so its assertion is awaited:
+`await expect(user.posts).toBeEmpty()`.
+
 A Rails test that asserts on a Minitest failure message or `diff` output loses
 that assertion permanently. Record it with a row in
 `packages/<pkg>/parity/assertion-receipts.ts`.
