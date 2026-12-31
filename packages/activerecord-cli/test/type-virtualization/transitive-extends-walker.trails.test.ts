@@ -1499,6 +1499,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         bare: "() => String(1)",
         own: "() => Post.where()",
         same: "function () { return this.where(); }",
+        arrow: "() => this.where()",
         base: "function () { return this as Relation<Base>; }",
       };
       const body = Object.entries(scopes).map(([name, fn]) => `this.scope("${name}", ${fn});\n`);
@@ -1531,7 +1532,7 @@ export declare class Relation<T extends M, G extends boolean = false, M extends 
         const [other, special] = ["User", "Special"].map((m) => `Relation<${m}, false, ${m}>`);
         const sorted = read.map((type) => type.split(" | ").sort().join(" | "));
         const both = `${special} | ${other}`;
-        const expected = [both, ...Array(6).fill(other), "string", ...Array(3).fill(special)];
+        const expected = [both, ...Array(6).fill(other), "string", ...Array(4).fill(special)];
         expect(sorted).toEqual(expected.flatMap((type) => [type, type]));
       }
       fs.rmSync(dir, { recursive: true, force: true });

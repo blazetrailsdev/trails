@@ -1953,7 +1953,8 @@ function readScopeReturns(fn: FunctionLiteral, typeText: TypeText): ScopeReturn[
     const isClass = ({ kind }: ts.Node): boolean =>
       kind === kinds.ClassDeclaration || kind === kinds.ClassExpression;
     while (member.parent && !isClass(member.parent)) {
-      if (isFunction(member) && !ts.isArrowFunction(member)) return undefined;
+      const isArrow = member !== fn && ts.isArrowFunction(member);
+      if (isFunction(member) && !isArrow) return undefined;
       member = member.parent;
     }
     const cls = member.parent as ts.ClassDeclaration | undefined;
