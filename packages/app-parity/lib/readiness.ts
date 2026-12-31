@@ -165,7 +165,7 @@ const RECORD_RETURNS =
   /^(new|build|create(_or_find_by)?|sole|find(_sole)?(_by)?|(find|first)_or_(create|initialize)(_by)?|take|first|second|third|fourth|fifth|forty_two|(third_to_|second_to_)?last)!?$/;
 const RELATION_RETURNS = /^(all|unscoped|load|load_async|reload)$/;
 
-const TEST_DIR = /^(?:(?!(?:app|lib)\/)[^/]+\/)*?(?:test|spec)\//;
+const TEST_DIR = /^(?:.*\bengines\/[^/]+\/)?(?:(?!(?:app|lib)\/)[^/]+\/)*?(?:test|spec)\//;
 
 const HOSTS: readonly (readonly [glob: string, ...hosts: string[]])[] = [
   ["*.rake", RAKE],

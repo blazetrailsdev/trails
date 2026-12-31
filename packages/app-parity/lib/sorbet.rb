@@ -88,7 +88,8 @@ class Sorbet < Prism::Visitor
     at = node.location
     name = node.receiver.name.to_s
     blank(at.start_offset, at.end_offset)
-    return @blanked[at.start_offset...at.end_offset] = name.rjust(at.length) if at.start_line == at.end_line
+    seated = prefixed?(at) ? name.ljust(at.length) : name.rjust(at.length)
+    return @blanked[at.start_offset...at.end_offset] = seated if at.start_line == at.end_line
 
     @blanked[at.start_offset, name.length + 1] = "(#{name}"
     @blanked[at.end_offset - 1] = ")"
@@ -101,11 +102,13 @@ class Sorbet < Prism::Visitor
     if node.opening_loc
       @blanked[at.start_offset] = "("
       is_bare = args.first.class.name.match?(ATOM) && !node.slice.include?("\n") && !@blanked.index(SPACED, at.end_offset)
-      is_bare &&= !@blanked[0, at.start_offset].end_with?("*", "&", "-")
+      is_bare &&= !prefixed?(at)
       @blanked[at.start_offset...at.end_offset] = args.first.slice.b.rjust(at.length) if is_bare
     end
     visit(args.first)
   end
+
+  def prefixed?(at) = @blanked[0, at.start_offset].end_with?("*", "&", "-")
 
   def blank_arguments(args, before_commas)
     args.each { |arg| blank(arg.location.start_offset, arg.location.end_offset) }

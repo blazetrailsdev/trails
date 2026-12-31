@@ -1,7 +1,12 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript-5";
+import { ActionController } from "../packages/actionpack/dist/index.js";
+import { Base } from "../packages/activerecord/dist/index.js";
+import { constSet } from "../packages/ruby-compat/dist/include.js";
+import { TopLevel } from "../packages/ruby-compat/dist/object.js";
 import {
   CORE_CLASSES,
   splitKey,
@@ -26,33 +31,28 @@ const RUBY_WORDS: readonly (readonly [RegExp, string])[] = [
   [/(?<![A-Za-z])Tse(?![a-z])/g, "Erb"],
 ];
 
+/** Modules that load only in a generator run or under Vitest. */
+const UNLOADED = /^inertia\/(generators\/|rspec$)/;
+
 const CONST_SET = /^constSet\(\s*([\w.]+),\s*"(\w+)",\s*(\w+),?\s*\);/gm;
 
-type Conditions = string | null | { [condition: string]: Conditions };
-type Exports = Record<string, Conditions>;
-type Table = Record<string, Record<string, string>>;
+type Resolve = (subpath: string) => string | undefined;
 
-const opens = (value: Conditions | undefined): string | undefined =>
-  typeof value === "string" ? value : value ? opens(value.default) : undefined;
-
-function subpathOf(file: string, exports: Exports): string | undefined {
-  const built = `./dist/${file}.js`;
-  const open = Object.keys(exports).filter((key) => !key.endsWith(".js"));
-  const own = open.find((key) => !key.includes("*") && opens(exports[key]) === built);
-  if (own !== undefined) return own.slice(1);
-  const deep = `./${file}`;
-  const [wild] = open
-    .filter((key) => key.includes("*") && deep.startsWith(key.slice(0, -1)))
-    .sort((a, b) => b.length - a.length);
-  if (wild === undefined || deep in exports) return undefined;
-  const isOpen = opens(exports[wild])?.replace("*", deep.slice(wild.length - 1)) === built;
-  return isOpen ? deep.slice(1) : undefined;
+/** The file an `exports` subpath of the package opens, as Node resolves it. */
+function resolverOf(name: string, dir: string): Resolve {
+  const { resolve } = createRequire(path.join(dir, "package.json"));
+  return (subpath) => {
+    try {
+      return resolve(`${name}${subpath}`);
+    } catch {
+      return undefined;
+    }
+  };
 }
 
 const read = (space: unknown, name: string): unknown =>
   name.split(".").reduce<unknown>((owner, key) => {
-    const isOwn = owner != null && Object.hasOwn(owner, key);
-    return isOwn ? (owner as Record<string, unknown>)[key] : undefined;
+    return owner != null && Object.hasOwn(owner, key) ? Reflect.get(owner, key) : undefined;
   }, space);
 
 const isModule = (value: unknown): boolean =>
@@ -90,7 +90,8 @@ const seatsOf = (root: object, rows: Rows): Map<string, unknown> =>
 
 async function constantsOf(
   dir: string,
-  exports: Exports,
+  subpaths: readonly string[],
+  resolve: Resolve,
   root: object,
   rows: Rows,
   seats: ReadonlyMap<string, unknown>,
@@ -100,18 +101,22 @@ async function constantsOf(
     const port = read(space, name);
     const dotted = constant.replaceAll("::", ".");
     const flat = port && [name, ...Object.keys(root)].find((key) => read(root, key) === port);
-    const subpath = port ? subpathOf(file, exports) : undefined;
+    const built = path.join(dir, `dist/${file}.js`);
+    const subpath = port && [...subpaths, `/${file}`].find((own) => resolve(own) === built);
     const seat = seats.get(constant);
     const isSeated = isModule(seat) && (port === undefined || seat === port);
     if (/(^|::)(ClassMethods\b|[A-Z\d_]+_[A-Z\d_]+$|VERSION$)/.test(constant)) return;
     const ruby = RUBY_WORDS.reduce((all, [word, own]) => all.replace(word, own), constant);
     if (flat && isModule(port)) found[ruby] = `#${flat}`;
-    else if (subpath !== undefined && isModule(port)) found[ruby] = `${subpath}#${name}`;
+    else if (typeof subpath === "string" && isModule(port)) found[ruby] = `${subpath}#${name}`;
     else if (isSeated) found[ruby] = `#${dotted}`;
   };
   for (const [constant, [source, name]] of rows) {
     const file = source.replace(/\.ts$/, "");
-    const space = await load(path.join(dir, `dist/${file}.js`)).catch(() => ({}));
+    const space = await load(path.join(dir, `dist/${file}.js`)).catch((error: unknown) => {
+      if (!UNLOADED.test(`${path.basename(dir)}/${file}`)) throw error;
+      return {};
+    });
     add(constant, space, file, name);
     const isSpace = path.basename(file).replaceAll("-", "") === name.toLowerCase();
     if (!isSpace || read(space, name) !== undefined) continue;
@@ -145,40 +150,31 @@ function untyped(exports: readonly (readonly [main: string, name: string])[]): S
   return new Set(errors);
 }
 
+type Gem = { package: string; framework?: boolean; unpublished?: string };
+type Manifest = { main?: string; exports?: object };
+const jsonOf = async <T>(file: string) => JSON.parse(await readFile(file, "utf8")) as T;
+
 async function portedConstants(): Promise<string> {
-  const registry = JSON.parse(
-    await readFile(path.join(LIB, "gem-registry.json"), "utf8"),
-  ) as Record<string, { package: string; framework?: boolean; unpublished?: string }>;
+  const registry = await jsonOf<Record<string, Gem>>(path.join(LIB, "gem-registry.json"));
   const published = Object.values(registry).filter((gem) => gem.unpublished === undefined);
   const names = [...new Set(published.map((gem) => gem.package))].sort();
   const dirOf = (name: string) => path.join(ROOT, "packages", path.basename(name));
-  const compat = path.join(dirOf("ruby-compat"), "dist");
-  const { constSet } = (await load(`${compat}/include.js`)) as {
-    constSet(space: object, name: string, value: unknown): void;
-  };
-  const { TopLevel } = (await load(`${compat}/object.js`)) as { TopLevel: object };
-  for (const [name, gem, port] of [
-    ["ApplicationController", "actionpack", "ActionController.Base"],
-    ["ApplicationRecord", "activerecord", "Base"],
-  ]) {
-    constSet(TopLevel, name, read(await load(path.join(dirOf(gem), "dist/index.js")), port));
-  }
-  const table: Table = {};
+  constSet(TopLevel, "ApplicationController", ActionController.Base);
+  constSet(TopLevel, "ApplicationRecord", Base);
+  const table: Record<string, Record<string, string>> = {};
   const mains = new Map<string, string>();
   const packages: [name: string, ...rest: Parameters<typeof constantsOf>][] = [];
   for (const name of names) {
     const dir = dirOf(name);
-    const manifest = JSON.parse(await readFile(path.join(dir, "package.json"), "utf8")) as {
-      main?: string;
-      exports?: Exports;
-    };
-    const { exports = { ".": manifest.main ?? null } } = manifest;
-    const own = opens(exports["."]);
-    const main = own && path.join(dir, own);
+    const manifest = await jsonOf<Manifest>(path.join(dir, "package.json"));
+    const exports = Object.keys(manifest.exports ?? {});
+    const subpaths = exports.filter((key) => !/\.js$|\*/.test(key)).map((key) => key.slice(1));
+    const resolve = resolverOf(name, dir);
+    const main = resolve("") ?? (manifest.main && path.join(dir, manifest.main));
     if (main) mains.set(name, main);
-    const root = main === undefined ? {} : await load(main);
+    const root = main ? await load(main) : {};
     const rows = await rowsOf(path.join(dir, "lib"));
-    packages.push([name, dir, exports, root, rows, seatsOf(root, rows)]);
+    packages.push([name, dir, subpaths, resolve, root, rows, seatsOf(root, rows)]);
   }
   for (const [name, ...rest] of packages) table[name] = await constantsOf(...rest);
   const dotted = Object.entries(table).flatMap(([name, ports]) => {
@@ -187,33 +183,23 @@ async function portedConstants(): Promise<string> {
   });
   const wrong = untyped(dotted);
   const taken = new Set<string>();
-  const isFramework = (name: string) => published.some((g) => g.package === name && g.framework);
-  const rowOf = (name: string): string[] => {
-    const ports = Object.entries(table[name]).filter(([constant, port]) => {
-      const isTaken = taken.has(constant) || wrong.has(`${mains.get(name)}${port}`);
-      return !isTaken && taken.add(constant);
+  const written = (isFramework: boolean) =>
+    names.flatMap((name) => {
+      if (published.some((g) => g.package === name && g.framework) !== isFramework) return [];
+      const ports = Object.entries(table[name]).filter(([constant, port]) => {
+        const isTaken = taken.has(constant) || wrong.has(`${mains.get(name)}${port}`);
+        return !isTaken && taken.add(constant);
+      });
+      const own = Object.fromEntries(ports.sort(([a], [b]) => (a < b ? -1 : 1)));
+      return ports.length === 0 ? [] : [`${JSON.stringify(name)}: ${JSON.stringify(own)}`];
     });
-    const own = ports.sort(([a], [b]) => (a < b ? -1 : 1));
-    const row = `${JSON.stringify(name)}: ${JSON.stringify(Object.fromEntries(own))}`;
-    return own.length === 0 ? [] : [row];
-  };
-  const rows = [...names.filter(isFramework).flatMap(rowOf)];
-  rows.push(
-    names
-      .filter((name) => !isFramework(name))
-      .flatMap(rowOf)
-      .join(","),
-  );
-  return `{\n${rows.join(",\n")}\n}\n`;
+  return `{\n${[...written(true), written(false).join(",")].join(",\n")}\n}\n`;
 }
 
 const text = await portedConstants();
+const isStale = (await readFile(TABLE, "utf8").catch(() => "")) !== text;
 const isCheck = process.argv.includes("--check");
 if (!isCheck) await writeFile(TABLE, text);
-const isStale = isCheck && (await readFile(TABLE, "utf8")) !== text;
-if (isStale) {
-  console.error(
-    `${path.relative(ROOT, TABLE)} is out of date; run pnpm build, then pnpm tsx scripts/ported-constants.ts, and commit the file`,
-  );
-}
-process.exit(isStale ? 1 : 0);
+else if (isStale)
+  console.error(`${TABLE} is out of date; run this after pnpm build, and commit it`);
+process.exit(isCheck && isStale ? 1 : 0);

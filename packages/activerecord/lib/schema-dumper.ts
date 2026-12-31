@@ -49,7 +49,8 @@ export abstract class SchemaDumper {
   protected connection: DatabaseAdapter;
   protected _options!: Record<string, unknown>;
   private _tableName?: string;
-  private _isRange = false;
+  /** @noRailsEquivalent PERMANENT */
+  protected _isRange = false;
   private _version!: number | null | undefined;
   private _ignoreTables!: (string | RegExp)[];
 
@@ -137,7 +138,6 @@ export abstract class SchemaDumper {
     await this.types(body);
     await this.tables(body);
     await this.virtualTables(body);
-    this._isRange = body.string().includes("new Range(");
     await this.header(stream);
     stream.print(body.string());
     this.trailer(stream);

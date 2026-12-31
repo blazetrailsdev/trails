@@ -256,9 +256,7 @@ export function shelve(book: unknown) { return book; }`,
     const written = (JSON.parse(lines.at(-1)!) as Report).levels.other!.items;
     const tasks = written.filter((i) => i.kind === "task");
     expect(tasks.filter((i) => i.status === "matched")).toHaveLength(9);
-    expect(tasks.filter((i) => i.status !== "matched").map((i) => i.status)).toEqual([
-      ...["unresolved", "unresolved"],
-    ]);
+    expect(tasks.filter((i) => i.status === "unresolved")).toHaveLength(tasks.length - 9);
   });
 
   it("writes each rake task with its description, arguments and prerequisites", async () => {
@@ -300,6 +298,8 @@ DSL.task("top");
         "rails/config/routes.rb": `Rails.application.routes.draw do
   with_options(to: "a#w") { |o| o.get "w1"; o.get "w2"; r.get "no" }
   LIST.each { |page| get page; page.get "p"; Other.get "a" }
+  LIST.each { |a, (b, *c), d = 1, e: 2| b.get "b"; c.get "c"; d.get "d"; e.get "e"; f.get "no" }
+  LIST.each(&->(m) { m.get "a" })
   if ADMIN then def draw_all(r) = r.get("a") end
 end`,
         "rails/lib/tasks/a.rake":
@@ -307,10 +307,7 @@ end`,
       }),
     );
     const { routes } = read["config/routes.rb"];
-    expect(routes!.map((r) => [r.draws, r.inside])).toEqual([
-      [2, 2],
-      [2, 2],
-    ]);
+    expect(routes!.map((r) => `${r.draws} ${r.inside}`).join()).toBe("2 2,2 2,4 4,1 1");
     expect(read["lib/tasks/a.rake"].tasks!.map((t) => t.name)).toEqual(["a:b", "a:c"]);
   });
 
@@ -323,22 +320,14 @@ end`,
       "port/app/jobs/b-job.ts":
         "export class BJob { static { this.discardOn(Gone, { wait: 2 }); } }",
     };
-    const statuses = async (jobs: LevelsConfig["jobs"]) => {
-      const items = await itemsOf(await appOf(files, { jobs }));
-      return items.map((i) => `${i.name} ${i.status}`);
-    };
-    expect(await statuses({})).toEqual([
-      "AJob#perform matched",
-      "queue_as :low matched",
-      "discard_on Gone, wait: [1] missing",
-    ]);
-    const macros = { queue_as: [], discard_on: ["wait"] };
-    expect(await statuses({ macros })).toEqual([
-      "AJob#perform matched",
-      "AJob queue_as low matched",
-      "BJob discard_on Gone matched",
-      "BJob discard_on Gone wait mismatched",
-    ]);
+    const statuses = async (jobs: LevelsConfig["jobs"]) =>
+      (await itemsOf(await appOf(files, { jobs }))).map((i) => `${i.name} ${i.status}`).join();
+    expect(await statuses({})).toBe(
+      "AJob#perform matched,queue_as :low matched,discard_on Gone, wait: [1] missing",
+    );
+    expect(await statuses({ macros: { queue_as: [], discard_on: ["wait"] } })).toBe(
+      "AJob#perform matched,AJob queue_as low matched,BJob discard_on Gone matched,BJob discard_on Gone wait mismatched",
+    );
   });
 
   it("reads Sorbet's generic constructors and the fields of an inherited struct", async () => {
@@ -354,6 +343,8 @@ end`,
     String, T::Array[Integer]
   ].new.zork
   def d = [T::Set[Integer].new, *T::Array[Integer].new].zork
+  def e(*) = puts(*T::Array[Integer].new.zork, &T::Set[Integer].new)
+  def f = puts *T::Hash[String, Integer].new.zork
 end
 class Plain < Other
   const :width, Integer
@@ -361,21 +352,24 @@ end`,
     });
     const found = [...levels.models!.unresolved, ...levels.models!.undefined];
     expect(found.map((use) => `${use.name} ${use.sites}`).sort()).toEqual([
-      "Array.new.zork app/models/long_line.rb:4",
+      "Array.new.zork app/models/long_line.rb:4,app/models/long_line.rb:9",
       "Array.zork app/models/long_line.rb:8",
-      "Hash.new.zork app/models/long_line.rb:7",
-      "Plain.const app/models/long_line.rb:11",
+      "Hash.new.zork app/models/long_line.rb:7,app/models/long_line.rb:10",
+      "Plain.const app/models/long_line.rb:13",
       "width.zork app/models/long_line.rb:3",
     ]);
     expect(JSON.stringify(levels)).not.toContain("T::");
     const items = (await itemsOf(app)).map((i) => i.name).join(" ");
-    expect(items).toBe("ApplicationRecord Line LongLine#a LongLine#b LongLine#c LongLine#d Plain");
+    expect(items).toBe(
+      "ApplicationRecord Line LongLine#a LongLine#b LongLine#c LongLine#d LongLine#e LongLine#f Plain",
+    );
   });
 
   it("gives test helpers to test files only", async () => {
-    const files = ["lib/spec/tool", "app/services/test/tool2", "test/a", "spec/models/b"];
-    files.push("vendor/engines/pay/spec/c");
-    const rails = files.map((file) => [`rails/${file}.rb`, "travel_to 1"]);
+    const engines = ["vendor/engines/pay/spec/c", "lib/engines/pay/test/d"];
+    const rails = ["lib/spec/tool", "app/services/test/tool2", "test/a", "spec/models/b"]
+      .concat(engines)
+      .map((file) => [`rails/${file}.rb`, "travel_to 1"]);
     const paths = { other: { paths: ["vendor/**"] } };
     const { levels } = await readinessOf(Object.fromEntries(rails), paths);
     const uses = Object.values(levels).flatMap((l) => [...l.unresolved, ...l.undefined]);
@@ -383,12 +377,17 @@ end`,
       "app/services/test/tool2.rb:1",
       "lib/spec/tool.rb:1",
     ]);
-    expect(Object.values(levels).reduce((n, l) => n + l.calls, 0)).toBe(3);
+    expect(Object.values(levels).reduce((n, l) => n + l.calls, 0)).toBe(4);
   });
 
   it("imports each constant trails exports", async () => {
     await cp(path.join(FIXTURES, "large/rails"), `${dir}/rails`, { recursive: true });
-    await scaffold(await appOf({}), []);
+    const own =
+      "class Own < T::InexactStruct; const :a, Integer; def initialize(a) = super(a:); end; class Under < Own; const :b, Integer; end";
+    await scaffold(await appOf({ "rails/app/models/own.rb": own }), []);
+    expect(await readFile(`${dir}/port/app/models/own.ts`, "utf8")).toContain(
+      "  // TODO app/models/own.rb:1: a superclass has its own initialize: pass its fields to super\n",
+    );
     const source = await readFile(`${dir}/port/lib/harbour/ports.ts`, "utf8");
     expect(source.match(/TODO.*/g)).toEqual([
       "TODO lib/harbour/ports.rb:7: Loofah::Unknown is not exported by its port",

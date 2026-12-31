@@ -1087,13 +1087,19 @@ class RoutesVisitor < Prism::Visitor
 
   def with_params(node)
     saved = @params ||= []
-    given = node.parameters if node.is_a?(Prism::BlockNode)
+    given = node.parameters if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
     @params = [] if node.is_a?(Prism::DefNode)
-    @params += (given.parameters&.requireds || []).grep(Prism::RequiredParameterNode).map(&:name) if given.is_a?(Prism::BlockParametersNode)
+    @params += names(given.parameters) if given.is_a?(Prism::BlockParametersNode)
     @params += [:_1] if given.is_a?(Prism::NumberedParametersNode)
     yield
   ensure
     @params = saved
+  end
+
+  def names(node)
+    return [] if node.nil?
+
+    [*(node.name if node.class.name.end_with?("ParameterNode"))].compact + node.compact_child_nodes.flat_map { |child| names(child) }
   end
 
   def call(node)

@@ -3,6 +3,7 @@ import type { AbstractAdapter as DatabaseAdapter } from "../abstract-adapter.js"
 import type { Column } from "../column.js";
 import { compact, isPresent } from "@blazetrails/activesupport";
 import { rbInspect, rtest } from "@blazetrails/ruby-compat/object";
+import { Range } from "@blazetrails/ruby-compat/range";
 
 export class SchemaDumper extends BaseSchemaDumper {
   static readonly DEFAULT_DATETIME_PRECISION = 6;
@@ -113,6 +114,7 @@ export class SchemaDumper extends BaseSchemaDumper {
     if (default_ == null) {
       return this.schemaExpression(column);
     } else {
+      this._isRange ||= [default_].flat(Infinity).some((value) => value instanceof Range);
       return type.typeCastForSchema(default_);
     }
   }

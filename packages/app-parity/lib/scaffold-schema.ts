@@ -20,7 +20,8 @@ const ADAPTERS: readonly (readonly [gem: string, name: string, path: string])[] 
 ];
 
 export function keyOf(name: string): string {
-  return /^[A-Za-z_$][\w$]*$/.test(name) && name !== "__proto__" ? name : JSON.stringify(name);
+  if (name === "__proto__") return '["__proto__"]';
+  return /^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
 }
 
 function isWritable(value: unknown): boolean {

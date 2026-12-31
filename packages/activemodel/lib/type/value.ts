@@ -1,5 +1,6 @@
 import { type Included, include } from "@blazetrails/ruby-compat/include";
-import { rbDeclareIvar } from "@blazetrails/ruby-compat/object";
+import { rbDeclareIvar, rbInspect as inspect } from "@blazetrails/ruby-compat/object";
+import { isPlainObject } from "@blazetrails/activesupport";
 import { rbEqual } from "@blazetrails/ruby-compat/rb-equal";
 import { rbHash } from "@blazetrails/ruby-compat/rb-hash";
 import { NoMethodError } from "../attribute-assignment.js";
@@ -66,8 +67,23 @@ export class ValueType<T = unknown> {
 
   typeCastForSchema(value: unknown): unknown {
     if (typeof value === "bigint") return `${value}n`;
-    if (value instanceof Uint8Array) return `new Uint8Array([${value.join(", ")}])`;
-    return JSON.stringify(value);
+    if (value == null || typeof value === "string") return JSON.stringify(value ?? null);
+    if (value instanceof Uint8Array) {
+      const isText = value.every((byte) => byte >= 0x20 && byte < 0x7f);
+      if (isText) return JSON.stringify(String.fromCharCode(...value));
+      return `new Uint8Array([${value.join(", ")}])`;
+    }
+    if (Array.isArray(value)) {
+      return `[${value.map((item) => this.typeCastForSchema(item)).join(", ")}]`;
+    }
+    if (isPlainObject(value)) {
+      const pairs = Object.entries(value).map(([key, item]) => {
+        const name = key === "__proto__" ? '["__proto__"]' : JSON.stringify(key);
+        return `${name}: ${this.typeCastForSchema(item)}`;
+      });
+      return `{${pairs.join(", ")}}`;
+    }
+    return inspect(value);
   }
 
   isBinary(): boolean {

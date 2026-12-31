@@ -357,7 +357,8 @@ describe("SchemaDumper types its dump against the connected adapter", () => {
         ints int4range DEFAULT '[1,10)', open_ints int4range DEFAULT '[1,)', open_nums numrange DEFAULT '[1.5,)', open_dates daterange DEFAULT '(,2024-01-01)', nums numrange DEFAULT '(,)',
         dates daterange DEFAULT '[2024-01-01,infinity)', times tsrange DEFAULT '[2024-01-01 00:00:00,2025-01-01 00:00:00)',
         nullable_ints integer[] DEFAULT '{1,NULL}', escaped text DEFAULT E'a\\u001b#{b}', spans interval[] DEFAULT '{1 day,NULL}',
-        payload jsonb DEFAULT '{"a": [1, {"b": null}]}',
+        payload jsonb DEFAULT '{"a": [9007199254740993, {"b": null}], "__proto__": {"c": 1}}',
+        whole float DEFAULT 1.0, ascii bytea DEFAULT 'a\\\\x41"', noted text DEFAULT 'new Range(',
         big bigint DEFAULT 9007199254740993, bytes bytea DEFAULT '\\x1b00ff41'
       )`);
       const defaults = () =>
@@ -367,6 +368,7 @@ describe("SchemaDumper types its dump against the connected adapter", () => {
       const before = await defaults();
       const output = await dumpTableSchema("infinity_defaults");
       expect(output).toContain('import { Range, Schema } from "@blazetrails/activerecord";');
+      expect(output).toContain('t.float("whole", { default: 1.0 });');
       expect(output).toContain('t.int4range("ints", { default: new Range(1, 10, true) });');
 
       await connection.dropTable("infinity_defaults");
