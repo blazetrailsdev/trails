@@ -11,27 +11,9 @@
 import { existsSync, readdirSync } from "fs";
 import { pathToFileURL } from "url";
 import { ROOT_DIR } from "../root.js";
+import type { AssertionReceipt } from "../types.js";
 
-/** One Rails assertion the port cannot make. */
-export interface AssertionReceipt {
-  /** Raw Rails assertion name the receipt consumes (`assert_kind_of`). */
-  kind: string;
-  /**
-   * The Rails expected-value token the consumed assertion carries (`null` for a
-   * non-literal argument such as a constant). Picks WHICH occurrence of `kind`
-   * the receipt consumes, so the lockstep values stay aligned.
-   */
-  value: string | null;
-  /**
-   * `null` drops the assertion: there is nothing the port can assert. A kind
-   * name re-scores it as that Rails assertion, for a Ruby check whose only JS
-   * spelling is a different assertion (`kind_of?(Integer)` is
-   * `Number.isInteger`, an equality).
-   */
-  as: string | null;
-  /** Why this is a language shortcoming, with the Rails `file:line`. */
-  reason: string;
-}
+export type { AssertionReceipt };
 
 const ROOT_URL = pathToFileURL(`${ROOT_DIR}/`);
 

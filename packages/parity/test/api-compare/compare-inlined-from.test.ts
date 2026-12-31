@@ -367,11 +367,13 @@ describe("compare.ts --calls over a module's includer that no Rails class is", (
     assignedIvars = ["_step"],
     hookIncludes = ["Steps"],
     ownInitialize = false,
+    nestedError = false,
   }: {
     calls?: string[] | null;
     assignedIvars?: string[];
     hookIncludes?: string[];
     ownInitialize?: boolean;
+    nestedError?: boolean;
   } = {}) {
     const write = (name: string, packages: unknown) =>
       fs.writeFileSync(path.join(output.dir, name), JSON.stringify({ packages }));
@@ -382,7 +384,14 @@ describe("compare.ts --calls over a module's includer that no Rails class is", (
     });
     write("rails-api.json", {
       [PKG]: {
-        classes: {},
+        classes: nestedError
+          ? {
+              "SteppedTask::Error": {
+                ...entity("SteppedTask::Error", "stepped_task.rb", []),
+                superclass: "StandardError",
+              },
+            }
+          : {},
         modules: {
           Steps: entity("Steps", "steps.rb", [
             method("initialize", ["reset_step", "super"], {
@@ -478,6 +487,18 @@ describe("compare.ts --calls over a module's includer that no Rails class is", (
     expect(stepped({ ownInitialize: true }).missing).toEqual([
       "announce_step → announceStep|_announceStep",
     ]);
+  });
+
+  it("pairs the constructor with the module and not with a class nested in it", () => {
+    const { pairs, steps: row, missing } = stepped({ nestedError: true, assignedIvars: [] });
+    expect(row).toMatchObject({ matched: 2, missing: 0 });
+    expect(pairs.pairs ?? pairs).toEqual([
+      expect.objectContaining({ owner: "Base", rubyModule: "SteppedTask" }),
+    ]);
+    expect(missing).toEqual(["@step → _step"]);
+    expect(() => stepped({ nestedError: true, hookIncludes: ["Ladders"] })).toThrow(
+      /^@inlinedFrom was never compared/,
+    );
   });
 
   it("throws on a tag whose module the including module does not include", () => {

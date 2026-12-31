@@ -10963,12 +10963,20 @@ function constructsInstance(expr: ts.Expression, klass: ts.ClassLikeDeclaration)
       (ts.isIdentifier(callee) && callee.text === klass.name?.text)
     );
   }
-  return (
-    ts.isCallExpression(expr) &&
-    ts.isPropertyAccessExpression(expr.expression) &&
-    expr.expression.name.text === "new" &&
-    expr.expression.expression.kind === ts.SyntaxKind.SuperKeyword
-  );
+  if (!ts.isCallExpression(expr)) return false;
+  const isSuperNew = (callee: ts.Expression): boolean =>
+    ts.isPropertyAccessExpression(callee) &&
+    callee.name.text === "new" &&
+    callee.expression.kind === ts.SyntaxKind.SuperKeyword;
+  const callee = expr.expression;
+  if (isSuperNew(callee)) return true;
+  const builds =
+    (ts.isIdentifier(callee) && callee.text === "rbClassNewInstance") ||
+    (ts.isPropertyAccessExpression(callee) &&
+      callee.name.text === "call" &&
+      isSuperNew(callee.expression));
+  const [receiver] = expr.arguments;
+  return builds && receiver !== undefined && unwrapArg(receiver).kind === ts.SyntaxKind.ThisKeyword;
 }
 
 function collectAssignedFields(

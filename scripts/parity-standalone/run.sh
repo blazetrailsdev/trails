@@ -39,7 +39,7 @@ cp -R "$PORT"/{lib,test,parity} "$APP"
 rm "$APP/parity/constant-residue.json"
 sed -i 's#// eslint-disable-next-line vitest/.*##' "$APP"/test/*.ts
 cp "$ROOT/.prettierrc.json" "$APP"
-sed -i 's#"\(\.\./\)*parity/lib/#"@blazetrails/parity/lib/#' "$APP/parity/assertion-receipts.ts"
+sed -i 's#"\(\.\./\)*parity/lib/test-compare/assertion-receipts\.js"#"@blazetrails/parity/types"#' "$APP/parity/assertion-receipts.ts"
 mkdir -p "$APP/parity/eslint"
 cp "$HERE/fixture/no-bare-ruby-compat-import.json" "$APP/parity/eslint"
 cp -RL "$ROOT/vendor/$GEM" "$APP/vendor/$GEM"

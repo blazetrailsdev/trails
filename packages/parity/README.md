@@ -65,7 +65,7 @@ constant tables, and `constant-residue.json` if it has a row. After that they on
 the port cannot make because JavaScript has no value to assert on. `parity test`
 reads it if it is there. It exports one record, named for the package in camelCase,
 from `<package>:<test file> › <describe> › <test>` to a list of
-`AssertionReceipt` (`@blazetrails/parity/lib/test-compare/assertion-receipts.js`):
+`AssertionReceipt` (`@blazetrails/parity/types`):
 the `kind` and `value` of the Ruby assertion, the kind it counts `as` (`null` drops
 it), and the `reason`. `packages/connection-pool/parity/assertion-receipts.ts` is an
 example.

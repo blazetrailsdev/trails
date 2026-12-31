@@ -219,6 +219,24 @@ export function inheritedModules(
   return held;
 }
 
+/**
+ * Whether the Ruby class `fqn` is the one a tagged constructor ports: its
+ * namesake, or a class whose ancestors hold every module the tags cite. A class
+ * that merely shares the file (`SteppedTask::Error`) is neither.
+ */
+export function claimsTaggedConstructor(
+  fqn: string,
+  owner: string,
+  tags: readonly InlinedFrom[],
+  held: () => ReadonlySet<string>,
+): boolean {
+  if (shortName(fqn) === shortName(owner)) return true;
+  const cited = tags.filter((tag) => tag.hook === "initialize" && tag.guarded !== true);
+  if (cited.length === 0) return true;
+  const modules = held();
+  return cited.every((tag) => modules.has(tag.module));
+}
+
 /** The ancestors that define `hook` in the class's own Ruby file. */
 export function sameFileInitializeModules(
   klass: ClassInfo,

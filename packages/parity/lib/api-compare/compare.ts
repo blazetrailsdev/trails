@@ -204,6 +204,7 @@ import {
   moduleAncestors,
   sameFileInitializeModules,
   includerOf,
+  claimsTaggedConstructor,
   moduleOfTaggedConstructor,
   unassignedIvars,
   inlinedHookBody,
@@ -6207,6 +6208,38 @@ function compareUnder(
 
       const guardedOnly = new Map<string, { owner: string; tags: InlinedFrom[] }>();
       const includerConstructors = new Map<string, string>();
+      const ancestryOf = (klass: ClassInfo, fqn: string) => {
+        const resolve = (incName: string, contextFqn: string) =>
+          resolveModuleName(incName, contextFqn, moduleFqnByShort);
+        const classFqnByShort = new Map<string, string[]>();
+        for (const name of Object.keys(rubyPkg.classes)) {
+          const short = name.split("::").pop()!;
+          classFqnByShort.set(short, [...(classFqnByShort.get(short) ?? []), name]);
+        }
+        const inherited = inheritedModules(
+          klass,
+          fqn,
+          rubyPkg.classes,
+          rubyPkg.modules,
+          resolve,
+          (name, ctx) => resolveModuleName(name, ctx, classFqnByShort),
+        );
+        return {
+          inherited,
+          ancestors: moduleAncestors(klass, fqn, rubyPkg.modules, resolve, inherited),
+        };
+      };
+      const taggedOwnerOf = (fqn: string, tsFile: string): string | undefined => {
+        const owner = resolveOwner("initialize", "constructor", tsFile, fqn, "instance").tsClass;
+        const tags = owner && tsInlinedFromByFileOwner.get(tsFile)?.get(owner);
+        const klass = rubyPkg.classes[fqn] as unknown as ClassInfo | undefined;
+        if (!owner || !tags || klass === undefined) return owner;
+        const claims = claimsTaggedConstructor(fqn, owner, tags, () => {
+          const { ancestors, inherited } = ancestryOf(klass, fqn);
+          return new Set([...ancestors.prepended, ...ancestors.included, ...inherited]);
+        });
+        return claims ? owner : undefined;
+      };
       const inlinedSegmentsFor = (
         rubyName: string,
         tsName: string,
@@ -6258,33 +6291,10 @@ function compareUnder(
           (rubyPkg.modules[fqn] as unknown as ClassInfo | undefined)?.instanceMethods.find(
             (m) => m.name === "initialize",
           );
-        const resolve = (incName: string, contextFqn: string) =>
-          resolveModuleName(incName, contextFqn, moduleFqnByShort);
-        const classFqnByShort = new Map<string, string[]>();
-        for (const fqn of Object.keys(rubyPkg.classes)) {
-          const short = fqn.split("::").pop()!;
-          classFqnByShort.set(short, [...(classFqnByShort.get(short) ?? []), fqn]);
-        }
-        const ancestors = moduleAncestors(
-          klass,
-          rubyModule,
-          rubyPkg.modules,
-          resolve,
-          inheritedModules(
-            klass,
-            rubyModule,
-            rubyPkg.classes,
-            rubyPkg.modules,
-            resolve,
-            (name, ctx) => resolveModuleName(name, ctx, classFqnByShort),
-          ),
-        );
+        const { ancestors } = ancestryOf(klass, rubyModule);
         const sameFile = sameFileInitializeModules(klass, ancestors, rubyPkg.modules);
         const byOwner = tsInlinedFromByFileOwner.get(tsFile);
-        const resolved =
-          byOwner === undefined
-            ? undefined
-            : resolveOwner(rubyName, tsName, tsFile, rubyModule, level).tsClass;
+        const resolved = byOwner === undefined ? undefined : taggedOwnerOf(rubyModule, tsFile);
         const tsClass =
           resolved !== undefined && portsSiblingClass(resolved, rubyModule, rubyPkg.classes)
             ? undefined
@@ -7052,9 +7062,7 @@ function compareUnder(
         if (tags.every((tag) => tag.guarded === true)) continue;
         const claimed = items.some(
           ({ fqn }) =>
-            Object.hasOwn(rubyPkg.classes, fqn) &&
-            resolveOwner("initialize", "constructor", expectedTs, fqn, "instance").tsClass ===
-              owner,
+            Object.hasOwn(rubyPkg.classes, fqn) && taggedOwnerOf(fqn, expectedTs) === owner,
         );
         const fqn = moduleOfTaggedConstructor(
           owner,
@@ -7475,8 +7483,7 @@ function compareUnder(
             tsInlinedFromByFileOwner.get(expectedTs),
             inlinedTagsCompared,
             expectedTs,
-            (rubyModule) =>
-              resolveOwner("initialize", "constructor", expectedTs, rubyModule, "instance").tsClass,
+            (rubyModule) => taggedOwnerOf(rubyModule, expectedTs),
           )
         ) {
           continue;

@@ -9495,6 +9495,20 @@ describe("extractClass — the fields a tagged constructor assigns", () => {
     ).toEqual(["_step"]);
   });
 
+  it.each([
+    ["rbClassNewInstance(this, 1)", ["_step"]],
+    ["await super.new.call(this, 1)", ["_step"]],
+    ["rbClassNewInstance(Other, 1)", []],
+  ])("reads the object a static new builds with %s", (built, fields) => {
+    expect(
+      assigned(`
+        protected constructor() { super(); }
+        /** @inlinedFrom ${TAG} */
+        static async new() { const obj = ${built}; obj._step = 0; return obj; }
+      `),
+    ).toEqual(fields);
+  });
+
   it("leaves out what a static new writes to another object", () => {
     expect(
       assigned(`
