@@ -1,5 +1,7 @@
+import { setTimeout as sleep } from "timers/promises";
 import { describe, it, expect, beforeEach } from "vitest";
 import {
+  Benchmark,
   Concern,
   extend,
   include,
@@ -239,14 +241,16 @@ describe("ControllerRuntimeTest", () => {
       expect(controller.dbRuntime).toBeGreaterThan(1_000);
     });
 
-    it("is never negative", () => {
+    it("is never negative", async () => {
       const controller = new FakeController();
       controller.logger = { isInfo: () => true };
+      const start = now();
 
-      const result = controller.cleanupViewRuntime(() => {
-        spin(2);
-        query(now() - 1_000, now());
-        return 0.5;
+      const result = await controller.cleanupViewRuntime(() => {
+        spin(1);
+        return Benchmark.realtime(":float_millisecond", async () => {
+          await Promise.all([1, 3, 5].map((ms) => sleep(ms).then(() => query(start, now()))));
+        });
       });
 
       expect(result).toBe(0.0);

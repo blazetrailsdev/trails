@@ -128,7 +128,7 @@ interface FinderRelation {
   /** @internal */
   constructJoinDependency(associations: AssociationSpec[], joinType: unknown): JoinDependency;
   /** @internal */
-  selectAssociationList(associations: unknown[]): unknown[];
+  selectAssociationList(associations: unknown[]): AssociationSpec[];
   /** @internal */
   _materializeDeferredDistinctPkPredicates(): void | Promise<void>;
   arel(): { ast: unknown };
@@ -523,7 +523,7 @@ export function applyJoinDependency<R>(
         this.constructJoinDependency(
           this.selectAssociationList(this.joinsValues).concat(
             this.selectAssociationList(this.leftOuterJoinsValues),
-          ) as AssociationSpec[],
+          ),
           null,
         ).reflections,
       )

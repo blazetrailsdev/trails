@@ -241,14 +241,16 @@ function planModels(
   }
 
   for (const { fromCls, toCls, column, unique, belongsToName, opts } of belongsTos) {
+    const isTaken = (name: string): boolean =>
+      Base.isDangerousAttributeMethod(name) || toCls.associations.some((a) => a.name === name);
     const inverseBaseName = unique ? underscore(fromCls.name) : pluralize(underscore(fromCls.name));
     const roleName = `${underscore(belongsToName)}_${inverseBaseName}`;
 
     let inverseName = camelize(inverseBaseName, false);
-    if (toCls.associations.some((a) => a.name === inverseName)) {
+    if (isTaken(inverseName)) {
       inverseName = camelize(roleName, false);
       let suffix = 2;
-      while (toCls.associations.some((a) => a.name === inverseName)) {
+      while (isTaken(inverseName)) {
         inverseName = camelize(`${roleName}_${suffix}`, false);
         suffix += 1;
       }

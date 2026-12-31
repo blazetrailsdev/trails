@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { generateModelFiles, generateModels, unqualify } from "../lib/model-codegen.js";
+import { generateModels, unqualify } from "../lib/model-codegen.js";
 import type { IntrospectedIndex, IntrospectedTable } from "../lib/model-codegen.js";
 import { Base, ForeignKeyDefinition } from "@blazetrails/activerecord";
 
@@ -552,31 +552,21 @@ export class Review extends Base {
     );
   });
 
+  it("names an association for its role where Active Record defines its name", () => {
+    const out = generateModels([
+      table("orders"),
+      table("transactions", {
+        foreignKeys: [fk("transactions", "orders", "order_id")],
+        indexes: [{ columns: ["order_id"], unique: true }],
+      }),
+    ]);
+    expect(out).toContain('this.hasOne("orderTransaction", { className: "Transaction" });');
+  });
+
   it("gives optional: true for a nullable foreign key only", () => {
     const nullable = profiles({ columns: [{ name: "author_id", type: "bigint", null: true }] });
     expect(nullable).toContain('this.belongsTo("author", { optional: true });');
     const required = profiles({ columns: [{ name: "author_id", type: "bigint", null: false }] });
     expect(required).toContain('this.belongsTo("author");');
-  });
-
-  it("renders each model as a file of its own, with its import and no header", () => {
-    const { models, notes } = generateModelFiles([
-      table("authors"),
-      table("books", { foreignKeys: [fk("books", "authors", "author_id")] }),
-      table("logs", { primaryKey: null }),
-    ]);
-    expect(models.map((m) => m.className)).toEqual(["Author", "Book"]);
-    expect(models[1].source).toBe(`import { Base } from "@blazetrails/activerecord";
-
-export class Book extends Base {
-  static {
-    this.belongsTo("author");
-  }
-}
-`);
-    expect(notes).toEqual([
-      "2 models, 2 associations from 1 foreign key.",
-      "SKIPPED logs: no primary key (likely a view)",
-    ]);
   });
 });

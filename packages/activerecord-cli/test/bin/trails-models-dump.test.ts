@@ -1,14 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
 import { spawnSync } from "node:child_process";
-import {
-  mkdtempSync,
-  mkdirSync,
-  readdirSync,
-  rmSync,
-  readFileSync,
-  writeFileSync,
-  existsSync,
-} from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -381,7 +374,7 @@ describe("ar models:dump", () => {
       const models = join(tmp, "app", "models");
       const { code, stdout, stderr } = await dumpTo(`${models}/`);
       expect(code, `stderr: ${stderr}`).toBe(0);
-      expect(readdirSync(models).sort()).toEqual(["author.ts", "book.ts"]);
+      expect((await readdir(models)).sort()).toEqual(["author.ts", "book.ts"]);
       expect(readFileSync(join(models, "book.ts"), "utf8")).toBe(
         'import { Base } from "@blazetrails/activerecord";\n\n' +
           'export class Book extends Base {\n  static {\n    this.belongsTo("author");\n  }\n}\n',

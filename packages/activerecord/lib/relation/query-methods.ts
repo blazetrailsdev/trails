@@ -2353,11 +2353,11 @@ export function selectAssociationList(
   associations: unknown[],
   stashedJoins: unknown[] | null = null,
   block?: (join: unknown) => void,
-): unknown[] {
-  const result: unknown[] = [];
+): AssociationSpec[] {
+  const result: AssociationSpec[] = [];
   for (const association of associations) {
     if (Array.isArray(association) || isPlainObject(association) || isRubySymbol(association)) {
-      result.push(association);
+      result.push(association as AssociationSpec);
     } else if (association instanceof ActiveRecord.Associations.JoinDependency) {
       stashedJoins?.push(association);
     } else {
