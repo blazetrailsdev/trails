@@ -248,7 +248,7 @@ function buildPreamble(withTopLevel: boolean, withBlock: boolean, withContext: b
     ...(withBlock
       ? [
           'import { block as __blockMark } from "@blazetrails/ruby-compat";',
-          `const ${BLOCK_MARK} = __blockMark as (<F extends (...args: any[]) => unknown>(fn: F) => F) & { track: { <T>(self: any, block: () => Promise<{ v: T }>, calls: any, site?: number): T; <T>(self: any, block: () => Promise<{ v: T } | undefined>, calls: any, site?: number): T | undefined; (self: any, block: () => Promise<void>, calls: any, site?: number): void } };`,
+          `const ${BLOCK_MARK} = __blockMark as (<F extends (...args: any[]) => unknown>(fn: F) => F) & { track: { <T = never>(self: any, block: () => Promise<{ v: T }>, calls: any, site?: number): T; <T>(self: any, block: () => Promise<{ v: T } | undefined>, calls: any, site?: number): T | undefined; (self: any, block: () => Promise<void>, calls: any, site?: number): void; <R>(self: any, block: () => Promise<R>, calls: any, site?: number): R extends { v: infer T } ? T : undefined } };`,
         ]
       : []),
     ...(withContext

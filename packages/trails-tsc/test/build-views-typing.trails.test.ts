@@ -104,7 +104,10 @@ const FILES: Record<string, string> = {
   "app/views/tags/answers.html.tse": [
     "<% const later = async <T,>(v: T): Promise<T> => v; const val = <T,>(block: () => T): T => block();",
     "const num = (block: (i: number) => number): number => block(1); const lit = (block: () => 'a' | 'b'): string => block();",
-    "const h = val(() => { %>a<%= later(1) %><% return 7 }); h.nope; const s = [num(() => { %>a<%= later(1) %><% return 's' })]; lit(() => { %><%= later(1) %><% return 'a' }) %>",
+    "const h = val(() => { %>a<%= later(1) %><% return 7 }); h.nope; const s = [num(() => { %>a<%= later(1) %><% return 's' })]; lit(() => { %><%= later(1) %><% return 'a' });",
+    "const m = await later<string | null>('m'); const either = (block: () => string | number): void => { block() }; const one = (block: () => { a: number } | { b: number }): void => { block() };",
+    "either(() => { %><%= later(1) %><% if (m) return 7; return 's' }); one(() => { %><%= later(1) %><% if (m) return { a: 1 }; return { b: 2 } }); val(() => { %><%= later(1) %><% if (m) return [1]; return ['a'] });",
+    "val(() => { %><%= later(1) %><% if (m) return m; return 1 }).nope; const never: 1 = val(() => { %><%= later(1) %><% throw 1 }) %>",
   ].join("\n"),
   "app/views/tags/inner-answers.html.tse": [
     "<% const later = async <T,>(v: T): Promise<T> => v; const val = <T,>(block: () => T): T => block();",
@@ -196,6 +199,7 @@ describe("buildViews typing against actionview", () => {
     expect(reported("answers")).toEqual([
       "answers: Property 'nope' does not exist on type 'number'.",
       "answers: Argument of type '() => string' is not assignable to parameter of type '(i: number) => number'.",
+      "answers: Property 'nope' does not exist on type 'string | number'.",
     ]);
     expect(reported("inner-answers")).toEqual([
       "inner-answers: Property 'nope' does not exist on type 'number'.",

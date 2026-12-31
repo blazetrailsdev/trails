@@ -1215,6 +1215,73 @@ describe("a block inside a synchronous function", () => {
       "[null,2,null,[3,4],null]z",
     ],
     ["<% G const h = async () => { if (yes) return\n (done)() }; g(); await h() %>z", "0z"],
+    [
+      "<% G class K { async m(): Promise<{ k: number }> { return { k: 1 } } } %><%= (await new K().m()).k %>z",
+      "1z",
+    ],
+    [
+      "<% G async function h(): Promise<{ k: number }> { return { k: 1 } } %><%= (await h()).k %>z",
+      "1z",
+    ],
+    [
+      "<% G async function* h(): AsyncGenerator<{ k: number }, void, number> { yield { k: 1 } } for await (const x of h()) { %><%= x.k %><% } %>z",
+      "1z",
+    ],
+    [
+      "<% G async function h(): Promise<{ k: number }> { %>x<% g(); return { k: 1 } } %><%= (await h()).k %>z",
+      "x01z",
+    ],
+    [
+      "<% G class K { async m(): Promise<() => { k: number }> { g(); return () => ({ k: 1 }) } } %><%= (await new K().m())().k %>z",
+      "01z",
+    ],
+    ["<% G for (let o = { m() { %>x<% } }, i = 0; i < 2; i++) o.m()\n g() %>z", "xx0z"],
+    ["<% G for (let o = [() => { %>x<% }], i = 0; i < 2; i++) o[0]()\n g() %>z", "xx0z"],
+    ["<% G for (let f = () => { %>x<% }, i = 0; i < 2; i++) f()\n g() %>z", "xx0z"],
+    ["<% G for (var o = { m() { %>x<% } }, i = 0; i < 2; i++) o.m()\n g() %>z", "xx0z"],
+    ["<% G let o, i; for (o = { m() { %>x<% } }, i = 0; i < 2; i++) o.m()\n g() %>z", "xx0z"],
+    [
+      "<% G async function* h() { return yield } const i = h(); const r = [await i.next(), await i.next(3)].map((x) => x.value) %><%= r %>z",
+      ",3z",
+    ],
+    [
+      "<% G async function* h() { return yield; } const i = h(); const r = [await i.next(), await i.next(3)].map((x) => x.value) %><%= r %>z",
+      ",3z",
+    ],
+    [
+      "<% G async function* h() { return yield 1, yield } const i = h(); const r = [await i.next(), await i.next(3), await i.next(4)].map((x) => x.value) %><%= r %>z",
+      "1,,4z",
+    ],
+    [
+      "<% G async function* h() { const a = await (yield); yield yield; return [a, yield, `${yield}`] } const i = h(); const r = []; for (let n = 0; n < 6; n++) r.push((await i.next(n)).value) %><%= JSON.stringify(r) %>z",
+      '[null,null,2,null,null,[1,4,"5"]]z',
+    ],
+    ["<% G const { a = { m() { %>i<% return 4 } } } = {} as any; a.m(); g() %>z", "i0z"],
+    [
+      "<% G const { a = { m() { %>i<% return 4 } }, b } = { b: 2 } as any; g() %><%= a.m() + b %>z",
+      "0i6z",
+    ],
+    [
+      "<% G let [a = { m() { %>i<% return 4 } }, b] = [undefined, 2] as any; g() %><%= a.m() + b %>z",
+      "0i6z",
+    ],
+    ["<% const { a = { m() { %>i<% return 4 } }, b } = { b: 2 } as any %><%= a.m() + b %>z", "i6z"],
+    [
+      "<% FS async function* h() { yield 1; yield 2 } const i = h(); await (async () => { await i.next() })(); const p = i.throw(new Error('q')).catch(() => 5); try { g() } catch { %>c<% } await p %>z",
+      "cz",
+    ],
+    [
+      "<% FS async function* h() { %>x<% yield 1; yield 2 } const i = h(); await (async () => { await i.next() })(); const p = i.throw(new Error('q')).catch(() => 5); try { g() } catch { %>c<% } await p %>z",
+      "xcz",
+    ],
+    [
+      "<% FS async function* h() { yield 1; yield 2 } const i = h(); await (async () => { await i.next() })(); const p = i.return(5); try { g() } catch { %>c<% } await p %>z",
+      "cz",
+    ],
+    [
+      "<% G const id = (x) => x; async function* h() { const a = yield yield; const b = [yield yield, 2]; return [a, b, id(yield yield)] } const i = h(); const r = []; for (let n = 0; n < 7; n++) r.push((await i.next(n)).value) %><%= JSON.stringify(r) %>z",
+      "[null,1,null,3,null,5,[2,[4,2],6]]z",
+    ],
     ["<% G class K { a = [g(), () => { %>x<% }] } const k = new K(); k.a[1]() %>z", "0xz"],
   ])("%s", async (src, html) => {
     const code = src

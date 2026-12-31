@@ -456,7 +456,7 @@ export const INSERTIONS: readonly string[] = [
   ` const _tseP = _tseStore.run(_tseM(), async () => { let ${AWAITED_VALUE} = Object(); _tseN++; try {`,
   `const _tseJ = Object({ start: _tseM() }); return _tseTrack(_tseJ, async () => { let ${AWAITED_VALUE} = Object();`,
   ` let ${AWAITED_VALUE} = Object(); const _tseC = new globalThis.Set(); let _tseO = 0, _tseT = Object(), _tseW = Object(); const _tseS = _tseBegin(), _tseH = _tseOpen(_tseS); try { `,
-  ` } finally { ${WAIT_PENDING} _tseLeave(_tseH)(0); } `,
+  ` } finally { ${OPEN_ENTER}0); ${WAIT_PENDING} _tseLeave(_tseH)(0); } `,
   `/*_tse*/), _tseW = _tseX(_tseS, _tseT), ${AWAIT_PENDING}`,
   ` ${OPEN_ENTER}0); `,
   `, _tseG = Object((_tseW = _tseX(_tseS), ${AWAIT_PENDING}))`,
@@ -1052,7 +1052,7 @@ function isOperandNext(code: string, opened: Map<number, number>): boolean {
   }
   return (
     /(?:[^>{]|§\{)$/.test(head) &&
-    (CONTINUES_AFTER_RE.test(head) || /(?<![\w$.])return$/.test(head))
+    (CONTINUES_AFTER_RE.test(head) || /(?<![\w$.])(?:return|const|let|var)$/.test(head))
   );
 }
 
@@ -1076,17 +1076,25 @@ function classStart(code: string, opened: Map<number, number>, brace: number): n
   return null;
 }
 
+function isWholeType(type: string): boolean {
+  const names = type.replace(/=>/g, "");
+  if (names.split("<").length > names.split(">").length) return false;
+  return !/(?:^|[<|&,:]|=>|(?<![\w$.])(?:is|keyof|typeof|readonly|extends|infer|unique))\s*$/.test(
+    type,
+  );
+}
+
 function functionHead(code: string, opened: Map<number, number>, brace: number): string | null {
   const head = code.slice(0, brace).trimEnd();
   let close = head.length - 1;
   if (head[close] !== ")") {
-    for (; close >= 0 && !/[;=?]/.test(head[close]); close--) {
+    for (; close >= 0 && !/^(?:[;?]|=(?!>))/.test(head.slice(close, close + 2)); close--) {
       const group = opened.get(close);
       if (group !== undefined) close = group;
       else if (/[([{]/.test(head[close])) return null;
       if (head[close] === ":" && /\)\s*$/.test(head.slice(0, close))) break;
     }
-    if (head[close] !== ":" || head.slice(close + 1).trim() === "") return null;
+    if (head[close] !== ":" || !isWholeType(head.slice(close + 1))) return null;
     close = head.slice(0, close).trimEnd().length - 1;
   }
   let name = head.slice(0, opened.get(close) ?? 0).trimEnd();
@@ -1414,7 +1422,10 @@ function waitedStatements(value: string, prior: string, awaitsCalls = true): str
     }
     statement(from, end);
   };
+  const isInHeader = (at: number): boolean =>
+    whole[enclosing(whole.slice(0, offset + at), groups)] === "(";
   const statement = (start: number, end: number): void => {
+    if (isInHeader(start)) return;
     let at = start;
     let isCatch = false;
     let isFinally = false;
@@ -1506,6 +1517,7 @@ function waitedStatements(value: string, prior: string, awaitsCalls = true): str
   const resumed = (start: number, end: number): void => {
     const until = whole.slice(0, offset + end).trimEnd();
     const outer = enclosing(until, groups);
+    if (whole[outer] === "(") return;
     if (isInsideExpression(until, groups) || classStart(whole, groups, outer) !== null) return;
     let first: number | undefined;
     let isLiteral = false;
@@ -1808,6 +1820,14 @@ function suspensions(): (step: EmitStep) => EmitStep {
       const operand = { depth, kind, close, order: order++ };
       if (!finish(operand, from)) pending.push(operand);
     };
+    const leave = (at: number, isEmpty: boolean, close: string): void => {
+      if (!isEmpty) {
+        open(at, OPEN_LEAVE);
+        return start(at, "assignment", close);
+      }
+      const operand = { depth: levels.length, close: `${EMPTY_LEAVE}${close}`, order: order++ };
+      closes.set(at, [...(closes.get(at) ?? []), { ...operand, kind: "assignment" }]);
+    };
     const resume = (from: number): void => {
       while (pending.at(-1)?.depth === levels.length && finish(pending.at(-1)!, from)) {
         pending.pop();
@@ -1886,14 +1906,12 @@ function suspensions(): (step: EmitStep) => EmitStep {
       const operand = after + (/^\s*\*/.exec(code.slice(after))?.[0].length ?? 0);
       if (isStatement) {
         const close = scope.loops ? TICK_EXPRESSION : ENTER_EXPRESSION;
-        open(operand, isEmpty ? `${EMPTY_LEAVE}${CLOSE_LEAVE}${close}` : OPEN_LEAVE);
-        if (!isEmpty) start(operand, "assignment", `${CLOSE_LEAVE}${close}`);
+        leave(operand, isEmpty, `${CLOSE_LEAVE}${close}`);
         continue;
       }
       open(i, scope.loops ? OPEN_YIELD_TICK : OPEN_YIELD);
       const close = scope.loops ? CLOSE_YIELD_TICK : CLOSE_SUSPENDED;
-      open(operand, isEmpty ? `${EMPTY_LEAVE}${close}` : OPEN_LEAVE);
-      if (!isEmpty) start(operand, "assignment", close);
+      leave(operand, isEmpty, close);
     }
     const inserted = (from: number, to: number, isLast: boolean): string => {
       let out = "";
@@ -2209,9 +2227,9 @@ function* stepsOf(
     const closesForEach = closes && braceDepth === forEach?.depth;
     const closesMark = closes && braceDepth === markedDepths[markedDepths.length - 1];
     if (!resumes) isSync = closesMark;
+    const brace = closesMark ? withoutComments(node.value).indexOf("}") + 1 : 0;
     if (closesMark) {
       markedDepths.pop();
-      const brace = withoutComments(node.value).indexOf("}") + 1;
       node = { ...node, value: `${node.value.slice(0, brace)})${node.value.slice(brace)}` };
     }
     if (closes) {
@@ -2256,7 +2274,11 @@ function* stepsOf(
     }
     const prior =
       before === "" ? node.prior : condensed(node.prior + scanned(before, node.prior).code);
-    if (isWaited) before = waitedStatements(before, node.prior);
+    if (isWaited && brace > 0 && before.length > brace) {
+      const waited = waitedStatements(before.slice(0, brace) + before.slice(brace + 1), node.prior);
+      const at = withoutComments(waited).indexOf("}") + 1;
+      before = `${waited.slice(0, at)})${waited.slice(at)}`;
+    } else if (isWaited) before = waitedStatements(before, node.prior);
     const isTracked = !closesMark && brackets.length > 0;
     if (isOpen && last === "") answers.push(brackets.length);
     const leading = isTracked ? bracketed(before, node.prior) : before;
