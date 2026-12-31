@@ -2,7 +2,6 @@
 
 require "prism"
 
-# Blanks Sorbet's annotations in a Ruby source, so that the code left keeps its lines.
 class Sorbet < Prism::Visitor
   MIXIN = /\A(?:::)?T::(?:Sig|Helpers|Generic)\b/
   HELPERS = %i[abstract! interface! final! sealed! requires_ancestor mixes_in_class_methods].freeze
