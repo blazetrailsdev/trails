@@ -1,8 +1,8 @@
 
-import { Devise } from "@blazetrails/devise";
+import { UnlocksController as DeviseUnlocksController } from "@blazetrails/devise/app/controllers/devise/unlocks-controller.js";
 
 /** <%= this._scopePrefix %>UnlocksController */
-export class UnlocksController extends Devise.UnlocksController {
+export class UnlocksController extends DeviseUnlocksController {
   // GET /resource/unlock/new
   // async new() {
   //   await super.new();

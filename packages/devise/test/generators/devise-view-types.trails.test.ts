@@ -9,6 +9,7 @@ import { TopLevel } from "@blazetrails/ruby-compat/object";
 import { Trails } from "@blazetrails/trailties";
 import { TestCase } from "@blazetrails/trailties/generators/test-case";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ControllersGenerator } from "../../lib/generators/devise/controllers-generator.js";
 import { ViewsGenerator } from "../../lib/generators/devise/views-generator.js";
 import { Devise } from "../../lib/index.js";
 
@@ -17,11 +18,15 @@ const VIEW = "app/views/devise/registrations/edit.html.tse";
 
 class ViewsGeneratorTest extends TestCase {}
 ViewsGeneratorTest.tests(ViewsGenerator);
+class ControllersGeneratorTest extends TestCase {}
+ControllersGeneratorTest.tests(ControllersGenerator);
 
 beforeAll(async () => {
-  await loadIseqEval(
-    File.expandPath("../../lib/generators/devise/views-generator.ts", import.meta.dirname),
-  );
+  for (const generator of ["views", "controllers"]) {
+    await loadIseqEval(
+      File.expandPath(`../../lib/generators/devise/${generator}-generator.ts`, import.meta.dirname),
+    );
+  }
 });
 
 describe("the generated devise views", () => {
@@ -34,6 +39,11 @@ describe("the generated devise views", () => {
   const generate = async (args: string[] = []) => {
     ViewsGeneratorTest.destination(app);
     await new ViewsGeneratorTest("generates").runGenerator(args);
+  };
+  const generateControllers = async (scope: string) => {
+    const klass = ControllersGeneratorTest;
+    klass.destination(app);
+    await new klass("generates").runGenerator([scope]);
   };
   const typeErrors = async () => {
     await buildViews({ cwd: app, types: true });
@@ -118,6 +128,103 @@ describe("the generated devise views", () => {
     expect(File.isExist(File.join(app, "app/views/devise"))).toBe(false);
     expect(await typeErrors()).toBe("");
   });
+
+  it(
+    "type-check with the controllers generated for a mapping's scope",
+    { timeout: 240_000 },
+    async () => {
+      deviseFor("users");
+      await generate(["users"]);
+      await generateControllers("users");
+      const sessions = File.join(app, "app/controllers/users/sessions-controller.ts");
+      File.write(
+        sessions,
+        File.read(sessions).replace(
+          "DeviseSessionsController {",
+          `DeviseSessionsController {
+  protected override deviseMapping() { return super.deviseMapping(); }
+  protected override resource() { return super.resource(); }`,
+        ),
+      );
+      write(
+        "app/views/users/omniauth-callbacks/failure.html.tse",
+        "<%= this.resource().email %><%= this.resourceName() %><%= this.deviseMapping().name %>\n",
+      );
+      expect(File.isExist(File.join(app, "app/controllers/users/sessions-controller.ts"))).toBe(
+        true,
+      );
+      expect(await typeErrors()).toBe("");
+
+      write(
+        "app/views/users/sessions/new.html.tse",
+        "<% const wrong: number = this.resource().email; %><%= wrong %><%= this.noSuchHelper %>\n",
+      );
+      write(
+        "app/views/users/passwords/new.html.tse",
+        "<% const wrong: number = this.resource(); %><%= wrong %>\n",
+      );
+      const passwords = File.join(app, "app/controllers/users/passwords-controller.ts");
+      File.write(
+        passwords,
+        `import { User } from "../../models/user.js";\n${File.read(passwords).replace(
+          "DevisePasswordsController {",
+          "DevisePasswordsController {\n  protected override resource(): User { return new User(); }",
+        )}`,
+      );
+      const errors = await typeErrors();
+      expect(errors).toContain("Type 'string' is not assignable to type 'number'");
+      expect(errors).toContain("noSuchHelper");
+      expect(errors).toContain("Type 'User' is not assignable to type 'number'");
+    },
+  );
+
+  it(
+    "infer a controller method that returns a generated helper",
+    { timeout: 240_000 },
+    async () => {
+      deviseFor("users", "admins");
+      write(
+        "app/controllers/blogs-controller.ts",
+        `import { ActionController } from "@blazetrails/actionpack";
+export class BlogsController extends ActionController.Base {
+  static {
+    this.deviseGroup("blogger", { contains: ["user", "admin"] });
+    this.helperMethod("viewer");
+  }
+  viewer() {
+    return this.currentUser();
+  }
+}
+`,
+      );
+      write(
+        "app/controllers/drafts-controller.ts",
+        `import { BlogsController } from "./blogs-controller.js";
+export class DraftsController extends BlogsController {
+  override async currentBlogger() {
+    return super.currentBlogger("admin");
+  }
+}
+`,
+      );
+      write(
+        "app/views/blogs/show.html.tse",
+        "<% const wrong: number = await this.viewer(); %><%= wrong %>\n",
+      );
+      write(
+        "app/views/drafts/show.html.tse",
+        "<% const wrong: number = await this.currentBlogger(); %><%= wrong %>\n",
+      );
+      const errors = (await typeErrors()).replace("User | Admin", "Admin | User");
+      expect(errors).toMatch(
+        /views\/blogs\/show\.html\.tse\.ts.*Type 'User \| null' is not assignable to type 'number'/u,
+      );
+      expect(errors).toMatch(
+        /views\/drafts\/show\.html\.tse\.ts.*Type 'Admin \| User \| null' is not assignable to type 'number'/u,
+      );
+      expect(errors).not.toContain("app/controllers/");
+    },
+  );
 
   it(
     "type a devise_group's helpers on its controller and views",

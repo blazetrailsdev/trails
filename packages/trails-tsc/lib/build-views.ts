@@ -253,9 +253,11 @@ async function compileViews(
     }
   }
   let typeErrors: string[] = [];
-  let groups: DeviseGroup[] = [];
+  const classes = await engineClasses(cwd, cachingHost(outViews, opts.sourceFiles));
+  let routesAugmentation = emitRoutesAugmentation(outDir, classes, mappings, []);
   const shimPaths = [...views, ...handled].map((v) => v.outBase + ".ts");
   if (shimPaths.length > 0 || (mappings.length > 0 && controllers.length > 0)) {
+    const augmentationFile = path.join(outDir, "routes-augmentation.d.ts");
     const host = cachingHost(outViews, opts.sourceFiles);
     const helperFiles = helpers.map((file) => path.join(appDir, "helpers", file));
     const roots = [
@@ -267,10 +269,29 @@ async function compileViews(
     ];
     const plugins = await modelsPlugins(cwd);
     let program = createVirtualizedProgram({
+      rootNames: controllers.map((c) => c.file),
+      options: EMIT_OPTIONS,
+      plugins,
+      host,
+    });
+    const groups = deviseGroups(program, controllers, mappings);
+    routesAugmentation = emitRoutesAugmentation(outDir, classes, mappings, groups);
+    const augmentation = ts.createSourceFile(
+      augmentationFile,
+      routesAugmentation,
+      ts.ScriptTarget.ESNext,
+      true,
+    );
+    const getSourceFile = host.getSourceFile;
+    host.getSourceFile = (fileName, ...rest) =>
+      path.resolve(fileName) === augmentationFile ? augmentation : getSourceFile(fileName, ...rest);
+    roots.push(augmentationFile);
+    program = createVirtualizedProgram({
       rootNames: roots,
       options: EMIT_OPTIONS,
       plugins,
       host,
+      oldProgram: program,
     });
     for (
       let pass = 0;
@@ -286,7 +307,6 @@ async function compileViews(
         oldProgram: program,
       });
     }
-    groups = deviseGroups(program, controllers, mappings);
     if (opts.check) typeErrors = viewTypeErrors(program, [...views, ...handled], cwd, viewsDir);
     emitViews(program, host, outViews);
     for (const view of [...views, ...handled]) await chainSourceMap(view, viewsDir);
@@ -313,15 +333,7 @@ async function compileViews(
     path.join(outDir, "template-registry-augmentation.d.ts"),
     emitRegistryAugmentation(registryEntries),
   );
-  await fs.writeFile(
-    path.join(outDir, "routes-augmentation.d.ts"),
-    emitRoutesAugmentation(
-      outDir,
-      await engineClasses(cwd, cachingHost(outViews, opts.sourceFiles)),
-      mappings,
-      groups,
-    ),
-  );
+  await fs.writeFile(path.join(outDir, "routes-augmentation.d.ts"), routesAugmentation);
   return { count: files.length, files, skipped, typeErrors };
 }
 
@@ -1016,13 +1028,20 @@ function bindCheckedTypes(
   const members = new Map<Controller, Map<string, string>>();
   const layouts = new Map<Controller, Set<string> | "every">();
   const existing = new Set(views.flatMap((v) => (v.layout === undefined ? [] : [v.layout])));
+  const viewAssigns = controllers[0] && viewAssignsType(program, controllers[0].file);
   for (const controller of new Set([
     ...controllers,
     ...views.flatMap((v) => (v.controller ? [v.controller] : [])),
   ])) {
     const klass = controllerClass(program, controller);
     if (!klass) continue;
-    members.set(controller, controllerMembers(checker, klass, typeText, mappings));
+    members.set(
+      controller,
+      new Map([
+        ...packagedAssigns(checker, viewAssigns, klass, typeText),
+        ...controllerMembers(checker, klass, typeText, mappings),
+      ]),
+    );
     layouts.set(controller, layoutsOf(checker, controllers, existing, klass));
   }
   for (const view of views) {
@@ -1088,6 +1107,61 @@ function controllerClass(
     ?.statements.find(
       (s): s is ts.ClassDeclaration => ts.isClassDeclaration(s) && s.name?.text === name,
     );
+}
+
+function viewAssignsType(program: ts.Program, from: string): ts.Type | undefined {
+  const checker = program.getTypeChecker();
+  const { resolvedModule } = ts.resolveModuleName(
+    "@blazetrails/actionview",
+    from,
+    EMIT_OPTIONS,
+    ts.sys,
+  );
+  const actionview = resolvedModule && program.getSourceFile(resolvedModule.resolvedFileName);
+  const module = actionview && checker.getSymbolAtLocation(actionview);
+  const exported =
+    module && checker.getExportsOfModule(module).find(({ name }) => name === "ViewAssigns");
+  const aliased =
+    exported && exported.flags & ts.SymbolFlags.Alias
+      ? checker.getAliasedSymbol(exported)
+      : exported;
+  const declaration = aliased?.declarations?.[0];
+  return declaration && checker.getTypeAtLocation(declaration);
+}
+
+function packagedAssigns(
+  checker: ts.TypeChecker,
+  viewAssigns: ts.Type | undefined,
+  klass: ts.ClassDeclaration,
+  typeText: (type: ts.Type) => string,
+): Map<string, string> {
+  const members = new Map<string, string>();
+  const instance = checker.getDeclaredTypeOfSymbol(checker.getSymbolAtLocation(klass.name!)!);
+  for (let type: ts.Type | undefined = instance; type?.isClassOrInterface();) {
+    const file = type.symbol.valueDeclaration?.getSourceFile().fileName;
+    const prefix = file && /^.*\/app\/controllers\/(.+)-controller\.d\.ts$/u.exec(file)?.[1];
+    const assigns = prefix && viewAssigns?.getProperty(prefix);
+    if (assigns) {
+      const entry = `import("@blazetrails/actionview").ViewAssigns[${JSON.stringify(prefix)}]`;
+      for (const { name } of checker.getTypeOfSymbolAtLocation(assigns, klass).getProperties()) {
+        const own = instance.getProperty(name);
+        const inherited = type.getProperty(name);
+        const ownType = own && checker.getTypeOfSymbolAtLocation(own, klass);
+        const overridden =
+          ownType !== undefined &&
+          own!.declarations?.some((d) => !d.getSourceFile().isDeclarationFile) === true &&
+          (inherited === undefined ||
+            !checker.isTypeAssignableTo(
+              checker.getTypeOfSymbolAtLocation(inherited, klass),
+              ownType,
+            ));
+        members.set(name, overridden ? typeText(ownType) : `${entry}[${JSON.stringify(name)}]`);
+      }
+      return members;
+    }
+    type = checker.getBaseTypes(type)[0];
+  }
+  return members;
 }
 
 function controllerMembers(

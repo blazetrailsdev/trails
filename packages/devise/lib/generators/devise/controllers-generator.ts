@@ -63,7 +63,7 @@ await ControllersGenerator.desc(
 
         This will create a controller class at app/controllers/users/sessions-controller.ts like this:
 
-          export class SessionsController extends Devise.SessionsController {
+          export class SessionsController extends DeviseSessionsController {
             content...
           }
 `),

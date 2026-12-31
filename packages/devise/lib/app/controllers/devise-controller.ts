@@ -305,6 +305,7 @@ export interface DeviseAssigns {
 
 declare module "@blazetrails/actionview" {
   interface ViewAssigns {
+    devise: DeviseAssigns;
     "devise/confirmations": DeviseAssigns;
     "devise/passwords": DeviseAssigns;
     "devise/registrations": DeviseAssigns;
