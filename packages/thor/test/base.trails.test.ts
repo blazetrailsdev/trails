@@ -23,7 +23,7 @@ import {
   UndefinedCommandError,
   UnknownArgumentError,
 } from "../lib/error.js";
-import { Group } from "../lib/group.js";
+import { Group, type GroupClass } from "../lib/group.js";
 import { Option } from "../lib/parser/option.js";
 
 type Instance = Base & Record<string, unknown>;
@@ -48,7 +48,7 @@ function baseclass(): Klass {
 
 function groupclass(): Klass {
   class Root extends Group {
-    static baseclass(): typeof Group {
+    static baseclass(): GroupClass {
       return Root;
     }
     static createCommand(meth: string): boolean {

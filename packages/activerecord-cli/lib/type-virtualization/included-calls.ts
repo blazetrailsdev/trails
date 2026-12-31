@@ -5,9 +5,11 @@ import { bySource } from "./by-source.js";
 import {
   bindingOf,
   declarationsOf,
+  holderOf,
   importsOf,
   isImported,
   scopeOf,
+  usersOf,
   type Link,
   type Linked,
 } from "./module-links.js";
@@ -19,6 +21,7 @@ import {
   nodesIn,
   readCall,
   unwrapped,
+  wrapping,
   type RuntimeCall,
 } from "./walker.js";
 
@@ -191,10 +194,16 @@ function isImportQualifier(name: ts.Node): boolean {
   return ts.isImportTypeNode(node.parent) && node.parent.qualifier === node;
 }
 
-function qualifiedType(type: ts.Node, fileName: string): string {
+/** @noRailsEquivalent PERMANENT */
+export function qualifiedType(
+  type: ts.Node,
+  fileName: string,
+  rename?: (name: ts.Identifier) => string | undefined,
+): string {
   const sourceFile = type.getSourceFile();
   let text = type.getText();
-  if (sourceFile.fileName === fileName) return text;
+  const isSame = sourceFile.fileName === fileName;
+  if (isSame && !rename) return text;
   const imports = importsOf(sourceFile);
   const nodes = nodesIn(type);
   const names = namesIn(nodes);
@@ -208,13 +217,15 @@ function qualifiedType(type: ts.Node, fileName: string): string {
       ? computeRelativeImport(fileName, File.expandPath(from, File.dirname(sourceFile.fileName)))
       : from;
   const edits: [node: ts.Node, text: string][] = [];
-  for (const node of nodes.filter(ts.isImportTypeNode)) {
+  for (const node of isSame ? [] : nodes.filter(ts.isImportTypeNode)) {
     const literal = ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined;
     if (!literal || !ts.isStringLiteralLikeNode(literal)) return "unknown";
     edits.push([literal, JSON.stringify(rebased(literal.text))]);
   }
   for (const name of names) {
-    if (isBinding(name) || isImportQualifier(name)) continue;
+    const renamed = rename?.(name);
+    if (renamed) edits.push([name, renamed]);
+    if (renamed || isSame || isBinding(name) || isImportQualifier(name)) continue;
     if (own.some(({ text }) => text === name.text)) continue;
     const isDeclared = declarationsOf({ sourceFile, name: name.text }).length > 0;
     if (!isDeclared && !imports.has(name.text)) continue;
@@ -254,6 +265,128 @@ export function isIncludedList(value: ts.Node | undefined, key: string, link: Li
   return !!value && listsOf(key, link).some((list) => list.value && at(list.value) === at(value));
 }
 
+const includersIn = bySource((link: Link) => {
+  const includers = new Map<ts.Node, string>();
+  const add = (module: ts.Expression, includer: string): void => {
+    const node = unwrapped(module);
+    includers.set(ts.isPropertyAccessExpression(node) ? node.name : node, includer);
+  };
+  for (const [key, includes] of includesOf(link))
+    for (const { module } of includes) add(module, key);
+  const addAll = (body: ts.Node | undefined, receiver: string, key: string): void => {
+    for (const nested of expressionsOf(body).map(readInclude))
+      if (nested?.base.getText() === receiver)
+        for (const module of nested.modules) add(module, key);
+  };
+  for (const { sourceFile, fileName, text } of link.sources) {
+    if (!/\binclude\(/.test(text)) continue;
+    for (const { key, receiver, body } of hooksIn(sourceFile)) addAll(body, receiver, key);
+    for (const cls of nodesIn(sourceFile).filter(ts.isClassDeclaration))
+      for (const { body } of cls.members.filter(ts.isClassStaticBlockDeclaration))
+        addAll(body, "this", `${fileName}#${lastName(cls) ?? ""}`);
+  }
+  return includers;
+});
+
+const loadedModules = bySource((link: Link) =>
+  link.sources
+    .filter(({ text }) => /\b(import|require)\s*\(|\bcreateRequire\b|\*\s*as\b|["']#/.test(text))
+    .flatMap(({ sourceFile }) => nodesIn(sourceFile))
+    .flatMap((node): { module?: ts.Expression; clause?: string }[] => {
+      if (ts.SyntaxKind[node.kind] === "ExternalModuleReference")
+        return [{ module: (node as ts.ExternalModuleReference).expression }];
+      if ((ts.isIdentifier(node) || ts.isStringLiteral(node)) && node.text === "createRequire") {
+        const { parent } = ts.isPropertyAccessExpression(node.parent) ? node.parent : node;
+        return /^([\w$.]*\bcreateRequire\(|createRequire$)/.test(parent.getText()) ? [] : [{}];
+      }
+      if (ts.isCallExpression(node)) {
+        const callee = node.expression.getText();
+        const isOwn = /^(require\b|[\w$.]*\bcreateRequire\()/.test(node.parent.getText());
+        if (/\bcreateRequire$/.test(callee)) return isOwn ? [] : [{}];
+        const isLoad = /^(import|require)$|\bcreateRequire\(|\.require$/.test(callee);
+        return isLoad ? [{ module: node.arguments[0] }] : [];
+      }
+      if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return [];
+      const [clause, module] = [node.getText(), node.moduleSpecifier];
+      const isMapped = /^["']#/.test(module?.getText() ?? "");
+      if ((isMapped ? /\*/ : /\*\s*as\b/).test(clause)) return [{ module }];
+      return isMapped
+        ? [{ module, clause: clause.replace(/^import\s+(?=[\w$])/, "default ") }]
+        : [];
+    }),
+);
+
+const renamedExports = bySource((link: Link) =>
+  link.sources
+    .flatMap(({ sourceFile }) => sourceFile.statements.filter(ts.isExportDeclaration))
+    .flatMap(({ exportClause }) => (exportClause as Partial<ts.NamedExports>)?.elements ?? [])
+    .flatMap(({ propertyName, name }) => (propertyName ? [[propertyName.text, name.text]] : [])),
+);
+
+function isResolved(
+  key: string,
+  superKeys: ReadonlyMap<string, string>,
+  link: Link,
+  seen = new Set<string>(),
+): boolean {
+  if (superKeys.has(key) || seen.has(key)) return true;
+  seen.add(key);
+  const hash = key.lastIndexOf("#");
+  const { sourceFile } = link.sources.find((source) => source.fileName === key.slice(0, hash))!;
+  if (!hooksIn(sourceFile).some((hook) => hook.key === key)) return false;
+  const declared = sourceFile.statements
+    .filter(ts.isVariableStatement)
+    .flatMap(({ declarationList: { declarations } }) => declarations.map((d) => d.name.getText()))
+    .filter((name) => keyOf({ sourceFile, name }) === key);
+  const names = new Set([key.slice(hash + 1), ...declared]);
+  const isOwn = (name: string): boolean => names.has(name);
+  const isUse = (name: ts.Identifier): boolean => {
+    const binding = isOwn(name.text) && !isBinding(name) ? bindingOf(name) : undefined;
+    return !!binding && ts.isSourceFile(scopeOf(binding));
+  };
+  const uses = [...names].flatMap((name) => usersOf({ sourceFile, name }, link));
+  uses.push(...namesIn(nodesIn(sourceFile)).filter(isUse));
+  const isKnown = (use: ts.Identifier): boolean => {
+    const includer = includersIn(link).get(use);
+    if (includer !== undefined) return isResolved(includer, superKeys, link, seen);
+    const node = wrapping(holderOf(use) ? use.parent : use);
+    const { parent } = node;
+    if (/^(TypeQuery|ExportSpecifier|ExportAssignment)$/.test(ts.SyntaxKind[parent.kind]))
+      return true;
+    if (readInclude(parent)?.base === unwrapped(node as ts.Expression)) return true;
+    const isConcern = ts.isCallExpression(parent) && extendedModule(parent) === use;
+    const owner = isConcern ? wrapping(parent).parent : parent;
+    if (ts.isPropertyAccessExpression(owner))
+      return owner.name.text === "included" && ts.isExpressionStatement(owner.parent.parent);
+    return isConcern && isOwn(lastName(owner) ?? "");
+  };
+  if (!uses.every(isKnown)) return false;
+  const exported = new Set([...names, "default"]);
+  for (const name of exported)
+    for (const [from, to] of renamedExports(link)) if (from === name) exported.add(to);
+  const nameIn = (texts: Iterable<string>): RegExp =>
+    new RegExp(`(?<![\\w$])(${[...texts].join("|").replaceAll("$", "\\$")})(?![\\w$])`);
+  const isLoaded = ({ module, clause }: { module?: ts.Expression; clause?: string }): boolean =>
+    !module ||
+    !ts.isStringLiteral(module) ||
+    [...exported].some((text) => {
+      const target = link({ text }, module);
+      if (clause !== undefined) return !target && nameIn([text]).test(clause);
+      const isImport = /^(import|export)\b/.test(module.parent.getText());
+      return target ? keyOf(target) === key : (isImport ? /^#/ : /^[^a-z]/).test(module.text);
+    });
+  const inHeritage = new RegExp(`\\bextends\\b[^{;]*${nameIn(exported).source}`);
+  return (
+    !loadedModules(link).some(isLoaded) && !link.sources.some(({ text }) => inHeritage.test(text))
+  );
+}
+
+function hookOf(value: ts.Node): string | undefined {
+  const isRead = ({ receiver, body }: Hook): boolean =>
+    expressionsOf(body).some((node) => readList(node, receiver)?.pos === value.pos);
+  return hooksIn(value.getSourceFile()).find(isRead)?.key;
+}
+
 /** @noRailsEquivalent PERMANENT */
 export function skipListFlags(
   writes: readonly { key: string; mutated: boolean; value?: ts.Node }[],
@@ -262,6 +395,8 @@ export function skipListFlags(
 ): Map<string, boolean> {
   const flags = new Map<string, boolean>();
   for (const { key, mutated, value } of writes) {
+    const concern = value && !mutated ? hookOf(value) : undefined;
+    if (concern !== undefined && isResolved(concern, superKeys, link)) continue;
     if (!isIncludedList(value, key, link)) flags.set(key, mutated || flags.get(key) === true);
     for (const model of superKeys.keys()) {
       let above = superKeys.get(model);
@@ -304,7 +439,9 @@ export function readIncludedCalls(
           for (const module of nested.modules) include(module, at, isReached);
         const value = readList(expression, receiver);
         if (value) lists.push({ at, receiver, value: isReached ? value : undefined });
-        const call = readCall(expression, receiver, (type) => qualifiedType(type, fileName));
+        const call = readCall(expression, receiver, (type, rename) =>
+          qualifiedType(type, fileName, rename),
+        );
         if (call) calls.push(call);
       }
     }

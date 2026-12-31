@@ -1144,9 +1144,10 @@ function scopeReturn(info: ClassInfo, call: ScopeCall): string | undefined {
       return call.isAsync || !/^(undefined|null|false)$/.test(text ?? "null") ? text : undefined;
     const isPlain =
       /(^__Relation|__R : unknown\))$/.test(text) &&
-      !text.includes("; (") &&
+      !/; \(|Iterable<infer/.test(text) &&
       membersOf(text).every((name) => QUERY_METHODS.test(name));
-    if (!isRead || (isPlain && !call.isAsync)) return undefined;
+    if (isPlain && !call.isAsync) return undefined;
+    if (!isRead) return reached.has(call.name) && /__R : unknown\)$/.test(text) ? undefined : "any";
     const holder = new RegExp(`${SCOPE_RELATION}(?: extends \\{ "([^"]+)":)?`, "g");
     return text.replace(holder, (found, name: string | undefined) => {
       const isOwn = name && info.existingStaticMembers.has(name) && !CLASS_METHODS.has(name);
@@ -1155,6 +1156,8 @@ function scopeReturn(info: ClassInfo, call: ScopeCall): string | undefined {
     });
   };
   const types = (call.returns ?? []).map((returned) => {
+    if (!returned.type && !returned.through)
+      return call.isAsync || returned.isFalsy ? undefined : "any";
     const [type, through] = [render(returned.type), render(returned.through)];
     if (!type || !through) return type ?? through;
     return `(${type} extends infer __T ? [unknown] extends [__T] ? ${through} : __T : never)`;
@@ -1254,7 +1257,7 @@ function scopeLine(
   const result = (relation: string): string =>
     returned === undefined
       ? relation
-      : `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? ${relation} : __Return extends null | undefined | void | false | 0 | "" | ${AR_IMPORT}.Relation<any, any, any> ? ${relation} : __Return : never`;
+      : `(${returned}) extends infer __Return ? [unknown] extends [__Return] ? any : __Return extends null | undefined | void | false | 0 | "" | ${AR_IMPORT}.Relation<any, any, any> ? ${relation} : __Return : never`;
   const memberName = renderDeclaredMemberName(name);
   const klass = `<${[`__Class extends { prototype: ${AR_BASE} }`, ...types].join(", ")}>(${["this: __Class", ...params].join(", ")}): ${result(`${AR_IMPORT}.Relation<__Class["prototype"]>`)}`;
   const model = `InstanceType<__Relation["model"]>`;

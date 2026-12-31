@@ -39,18 +39,19 @@ type OptionGroups = Map<string | null, Option[]>;
 
 type Instance = Base & Invocation & Shell & Group;
 
-export type GroupClass = typeof Group &
+export type GroupClass = Pick<typeof Group, keyof typeof Group> &
   Omit<BaseClass, keyof typeof Group> & {
+    new (args?: unknown[], localOptions?: unknown, config?: BaseConfig): Group<unknown>;
     prepareForInvocation(key: unknown, name: unknown): unknown;
   };
 
 type Host = Base & Invocation & Shell & ActionsHost;
 
-/* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
-export interface Group extends Base, Invocation, Shell {}
+export interface Group<GroupOptions = Base["options"]>
+  extends Base<GroupOptions>, Invocation, Shell {}
 
 /* eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging */
-export class Group {
+export class Group<GroupOptions = Base["options"]> {
   declare static attrReader: BaseClass["attrReader"];
   declare static attrWriter: BaseClass["attrWriter"];
   declare static attrAccessor: BaseClass["attrAccessor"];
@@ -128,7 +129,15 @@ export class Group {
   /** @internal */
   static _invocationBlocks?: Map<unknown, InvocationBlock>;
 
-  static desc(this: GroupClass, description: string | null = null): string | null {
+  static desc(this: GroupClass, description: string): void;
+  static desc(
+    this: GroupClass,
+    description?: string | null,
+  ): string | null | Promise<string | null>;
+  static desc(
+    this: GroupClass,
+    description: string | null = null,
+  ): string | null | Promise<string | null> {
     if (rtest(description)) {
       return (this._desc = description);
     } else {
@@ -379,7 +388,7 @@ export class Group {
   declare static selfTask: typeof Group.selfCommand;
 
   /** @internal */
-  static baseclass(this: GroupClass): typeof Group {
+  static baseclass(this: GroupClass): GroupClass {
     return Group;
   }
 
@@ -473,9 +482,9 @@ export class Group {
       relations,
     );
 
-    this.options = opts.parse(arrayOptions);
+    this.options = opts.parse(arrayOptions) as GroupOptions;
     if (rtest(config.classOptions)) {
-      this.options = config.classOptions.merge(this.options) as Host["options"];
+      this.options = config.classOptions.merge(this.options as Host["options"]) as GroupOptions;
     }
 
     if (klass.isCheckUnknownOptions(config)) opts.checkUnknownBang();
@@ -488,7 +497,7 @@ export class Group {
     this._args = thorArgs.remaining();
 
     this.shell = config.shell as Basic;
-    if (rbObjRespondTo(this.shell, "base")) this.shell.base ||= this;
+    if (rbObjRespondTo(this.shell, "base")) this.shell.base ||= this as Base;
 
     if (isModuleIncluded(new.target, Actions))
       (this as unknown as Host).destinationRoot = config.destinationRoot as string;

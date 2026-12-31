@@ -1,5 +1,5 @@
 import { promiseConditionDiagnostics } from "../../lib/tsc-wrapper/promise-conditions.js";
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, onTestFinished } from "vitest";
 import * as ts from "typescript/ast";
 import type { Diagnostic } from "typescript/sync";
 import * as path from "node:path";
@@ -78,16 +78,21 @@ describe("trails-tsc CLI — Phase 1b.1", () => {
     "CLI binary checks examples/twitter-clone against its schema",
     async () => {
       const { execFileSync } = await import("node:child_process");
-      const cwd = path.resolve(CURRENT_DIR, "../../../../examples/twitter-clone");
+      const app = path.resolve(CURRENT_DIR, "../../../../examples/twitter-clone");
+      const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "twitter-clone-")));
+      onTestFinished(() => fs.rmSync(cwd, { recursive: true, force: true }));
+      const isSource = (file: string) =>
+        !/^(node_modules|\.trails)$/.test(path.relative(app, file));
+      fs.cpSync(app, cwd, { recursive: true, filter: isSource });
+      fs.symlinkSync(path.join(app, "node_modules"), path.join(cwd, "node_modules"));
       execFileSync("node", ["bin/trails", "build"], { cwd, stdio: "pipe" });
-      const result = execFileSync("node", [CLI_BIN_PATH, "--schema", "db/schema.ts", "--noEmit"], {
-        cwd,
-        encoding: "utf8",
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-      expect(result).toBe("");
+      const args = [CLI_BIN_PATH, "--schema", "db/schema.ts", "--noEmit"];
+      const check = () => execFileSync("node", args, { cwd, encoding: "utf8", stdio: "pipe" });
+      expect(check()).toBe("");
+      fs.writeFileSync(path.join(cwd, "app/broken.ts"), "export const broken: number = '';\n");
+      expect(check).toThrow("TS2322");
     },
-    120_000,
+    240_000,
   );
 
   itIfCliBin("CLI binary exits 0 on clean fixture", async () => {
