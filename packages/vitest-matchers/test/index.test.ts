@@ -64,6 +64,26 @@ describe("RubyMatchers", () => {
     expect(assertion).toBeInstanceOf(Promise);
   });
 
+  it("awaits an async empty? inside a test hook", () => {
+    class Relation {
+      isEmpty = async () => true;
+    }
+    onTestFinished(async () => {
+      await expect(new Relation()).toBeEmpty();
+      await expect(expect(new Relation()).not.toBeEmpty()).rejects.toThrow("not to be empty");
+    });
+  });
+
+  it("refuses an async empty? as an asymmetric matcher", () => {
+    class Relation {
+      isEmpty = async () => true;
+    }
+    const message = "can't be an asymmetric matcher";
+    expect(() => expect([new Relation()]).toEqual([expect.toBeEmpty()])).toThrow(message);
+    expect(() => expect([new Relation()]).toEqual([expect.not.toBeEmpty()])).toThrow(message);
+    expect([[], [1]]).toEqual([expect.toBeEmpty(), expect.not.toBeEmpty()]);
+  });
+
   it("fails on an unawaited promise, negated or not", () => {
     expect(() => expect(Promise.resolve([])).toBeEmpty()).toThrow("await it first");
     expect(() => expect(Promise.resolve([1])).not.toBeEmpty()).toThrow("await it first");

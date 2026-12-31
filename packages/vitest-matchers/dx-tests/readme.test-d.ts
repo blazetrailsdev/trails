@@ -8,7 +8,10 @@ describe("matchers", () => {
     expectTypeOf(assertion.toBeNil()).toEqualTypeOf<void>();
     expectTypeOf(expect(() => 1).toYieldControl()).toEqualTypeOf<Promise<void>>();
     expectTypeOf(assertion.toBeEmpty()).toEqualTypeOf<void>();
-    const relation = { isEmpty: async () => true };
+    class Relation {
+      isEmpty = async () => true;
+    }
+    const relation = new Relation();
     expectTypeOf(expect(relation).toBeEmpty()).toEqualTypeOf<Promise<void>>();
     expectTypeOf(expect(relation).not.toBeEmpty()).toEqualTypeOf<Promise<void>>();
     // @ts-expect-error Ruby raises TypeError: no implicit conversion of Integer into Array

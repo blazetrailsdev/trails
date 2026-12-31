@@ -102,9 +102,11 @@ export const matchers = {
     const pass = rbObjRespondTo(received, "isEmpty") || respondsToEmpty(received);
     const empty: unknown = pass && isEmpty(received);
     if (empty instanceof Promise) {
-      this.task?.context.onTestFinished(async () => {
-        await Promise.allSettled([empty]);
-      });
+      if (!("assertion" in this))
+        throw new TypeError(
+          "toBeEmpty can't be an asymmetric matcher for an async isEmpty: await expect(x).toBeEmpty()",
+        );
+      holdTestOpen(this, empty);
       return empty.then((pass: boolean) => result(this, pass, received, "to be empty"));
     }
     return result(this, empty as boolean, received, "to be empty");
@@ -272,6 +274,16 @@ export const matchers = {
     );
   },
 };
+
+function holdTestOpen(state: MatcherState, promise: Promise<unknown>): void {
+  try {
+    state.task?.context.onTestFinished(async () => {
+      await Promise.allSettled([promise]);
+    });
+  } catch {
+    return;
+  }
+}
 
 function argMatches(expected: unknown, actual: unknown): boolean {
   if (expected instanceof RegExp) return typeof actual === "string" && expected.test(actual);
