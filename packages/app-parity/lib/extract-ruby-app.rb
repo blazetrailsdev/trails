@@ -1090,7 +1090,7 @@ class RoutesVisitor < Prism::Visitor
     given = node.parameters if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
     @params = [] if node.is_a?(Prism::DefNode)
     @params += names(given.parameters) if given.is_a?(Prism::BlockParametersNode)
-    @params += [:_1] if given.is_a?(Prism::NumberedParametersNode)
+    @params += (1..given.maximum).map { |i| :"_#{i}" } if given.is_a?(Prism::NumberedParametersNode)
     yield
   ensure
     @params = saved
