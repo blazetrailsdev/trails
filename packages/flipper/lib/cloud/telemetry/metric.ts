@@ -30,7 +30,7 @@ export class Metric {
 
   eql(other: unknown): boolean {
     return (
-      this.constructor === (other as object).constructor &&
+      this.constructor === (other as object | null)?.constructor &&
       this.key === (other as Metric).key &&
       this.time === (other as Metric).time &&
       this.result === (other as Metric).result

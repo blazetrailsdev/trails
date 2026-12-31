@@ -105,6 +105,7 @@ export class Telemetry {
     this.submitter = async (drained) => await new Submitter(this.cloudConfiguration).call(drained);
     this.startBang();
     atExit(() => {
+      this.info("action=stop");
       if (this._pool.isShuttingdown() || this._pool.isShutdown()) return;
       const drained = this._metricStorage.drain();
       if (drained.size === 0) return;
