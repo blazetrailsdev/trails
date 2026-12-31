@@ -6,6 +6,7 @@ import { fixtures } from "../../../support/use-fixtures.js";
 import { Preloader } from "../../../../lib/associations/preloader.js";
 import { Batch } from "../../../../lib/associations/preloader/batch.js";
 import { Author } from "../../../models/author.js";
+import type { Relation } from "../../../../lib/relation.js";
 import { Post } from "../../../models/post.js";
 import { LoaderQuery } from "../../../../lib/associations/preloader/association.js";
 
@@ -71,7 +72,7 @@ describe("Preloader::Association::LoaderQuery", () => {
     it("preloads each scope that holds its own relation in a CTE with its own query", async () => {
       const author = await Author.find(1);
       const shared = Post.where({ id: 1 });
-      const preload = async (ctes: [unknown, unknown]) => {
+      const preload = async (ctes: [Relation<Post, boolean>, Relation<Post, boolean>]) => {
         const records = [await Author.find(1), await Author.find(1)];
         const preloaders = ctes.map(
           (cte, i) =>

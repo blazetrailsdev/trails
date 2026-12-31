@@ -3,6 +3,7 @@ import { ArgumentError } from "@blazetrails/ruby-compat/argument-error";
 import "../../../lib/index.js";
 import { fixtures } from "../../support/use-fixtures.js";
 import { Author } from "../../models/author.js";
+import type { Relation } from "../../../lib/relation.js";
 import { Post } from "../../models/post.js";
 import { Comment } from "../../models/comment.js";
 import { describeIfSupports } from "../../support/supports.js";
@@ -104,7 +105,7 @@ describeIfSupports(
 
     it("combines equal relations, and raises for one whose records would have to be loaded", async () => {
       const author = await Author.find(1);
-      const withCte = (cte: unknown) => Post.with({ cte });
+      const withCte = (cte: Relation<Post, boolean>) => Post.with({ cte });
       const cte = (id: number) => withCte(Post.where({ id }));
 
       expect(cte(1).or(cte(1)).toSql()).toContain("WITH");

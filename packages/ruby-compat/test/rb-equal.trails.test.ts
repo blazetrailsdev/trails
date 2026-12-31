@@ -4,6 +4,7 @@ import { Range } from "../lib/range.js";
 import { defineModule, extend, include, rbObjIsKindOf } from "../lib/include.js";
 import { Hash } from "../lib/hash.js";
 import { stringSuperclass } from "../lib/string/method-table.js";
+import { TypeError } from "../lib/type-error.js";
 
 describe("rbEqual over a Hash after a plain-object module", () => {
   it("compares two plain-object Hashes by value once a module has been compared", () => {
