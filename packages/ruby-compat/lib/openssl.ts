@@ -374,6 +374,7 @@ export class StoreContext {
       (c) =>
         !this.chain!.includes(c) &&
         c !== x &&
+        c.extensions.every(_isWellFormed) &&
         _nameEq(c.subject, x.issuer) &&
         c._publicKey instanceof (ecdsa ? EC : RSA),
     );
@@ -391,10 +392,11 @@ export class StoreContext {
     const depth = (this._depth ?? 100) + 1;
     let numUntrusted = 1;
     for (let x = chain[0]; ;) {
-      const ss = _nameEq(x.subject, x.issuer);
+      const wellFormed = x.extensions.every(_isWellFormed);
+      const ss = wellFormed && _nameEq(x.subject, x.issuer);
       if (ss && this._isTrusted(x)) return true;
       const issuer =
-        ss || chain.length > depth
+        !wellFormed || ss || chain.length > depth
           ? undefined
           : (this._findIssuer(x, this._store._trusted, now) ??
             this._findIssuer(x, this._untrusted ?? [], now));
@@ -442,8 +444,11 @@ export class StoreContext {
       }
       if (i === 0) continue;
       const bc = byOid("basicConstraints");
-      const fields = bc === undefined ? [] : _derSeq(_derRead(bc._value, 0).value);
-      if (!_checkCa(x, fields) && !this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_INVALID_CA)) {
+      const constraints = bc === undefined ? null : _basicConstraints(bc._value);
+      if (
+        !_checkCa(x, constraints) &&
+        !this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_INVALID_CA)
+      ) {
         return false;
       }
       if (
@@ -452,10 +457,10 @@ export class StoreContext {
       ) {
         return false;
       }
-      const pathlen = fields.find((f) => f.tag === 0x02);
+      const pathlen = constraints?.pathlen ?? null;
       if (
-        pathlen !== undefined &&
-        plen > Number(_toInt(pathlen.value)) &&
+        pathlen !== null &&
+        plen > pathlen &&
         !this._verifyCbCert(i, X509_VERIFY_RESULTS.V_ERR_PATH_LENGTH_EXCEEDED)
       ) {
         return false;
@@ -988,14 +993,15 @@ function _derRead(der: Uint8Array, at: number): { tag: number; value: Uint8Array
     for (let i = 0; i < n; i++) length = length * 256 + der[start + i];
     start += n;
   }
-  return { tag: der[at], value: der.subarray(start, start + length), end: start + length };
+  const end = start + length;
+  if (der[at + 1] === 0x80 || !(end <= der.length)) throw new ArgumentError("too long");
+  return { tag: der[at], value: der.subarray(start, end), end };
 }
 
 function _derSeq(contents: Uint8Array): { tag: number; value: Uint8Array; raw: Uint8Array }[] {
   const children: { tag: number; value: Uint8Array; raw: Uint8Array }[] = [];
   for (let at = 0; at < contents.length;) {
     const child = _derRead(contents, at);
-    if (child.end > contents.length) throw new ArgumentError("too long");
     children.push({ ...child, raw: contents.subarray(at, child.end) });
     at = child.end;
   }
@@ -2476,20 +2482,93 @@ function _derOrPem(arg: Uint8Array | string, label: string): Uint8Array {
   }
 }
 
+function _derOf(der: Uint8Array, tag: number): Uint8Array | null {
+  try {
+    const element = _derRead(der, 0);
+    return element.tag === tag ? element.value : null;
+  } catch (e) {
+    if (!(e instanceof ArgumentError)) throw e;
+    return null;
+  }
+}
+
+function _derSeqOf(der: Uint8Array): { tag: number; value: Uint8Array }[] | null {
+  const contents = _derOf(der, 0x30);
+  try {
+    return contents === null ? null : _derSeq(contents);
+  } catch (e) {
+    if (!(e instanceof ArgumentError)) throw e;
+    return null;
+  }
+}
+
+function _basicConstraints(der: Uint8Array): { ca: boolean; pathlen: bigint | null } | null {
+  const fields = _derSeqOf(der);
+  if (fields === null) return null;
+  const ca = fields[0]?.tag === 0x01 ? fields.shift()!.value : null;
+  const pathlen = fields[0]?.tag === 0x02 ? fields.shift()!.value : null;
+  if (fields.length > 0 || (ca !== null && ca.length !== 1)) return null;
+  if (pathlen !== null) {
+    if (pathlen.length === 0) return null;
+    const sign = pathlen[0] & 0x80 ? 0xff : 0;
+    if (pathlen.length > 1 && pathlen[0] === sign && (pathlen[1] & 0x80) === (sign & 0x80)) {
+      return null;
+    }
+  }
+  return {
+    ca: ca !== null && ca[0] !== 0,
+    pathlen: pathlen === null ? null : BigInt.asIntN(8 * pathlen.length, _toInt(pathlen)),
+  };
+}
+
+function _keyUsage(der: Uint8Array): Uint8Array | null {
+  const value = _derOf(der, 0x03);
+  if (value === null || !(value[0] <= 7)) return null;
+  const bits = _nameValueData(value, 0x03);
+  return bits.some((byte) => byte !== 0) ? bits : null;
+}
+
+function _extendedKeyUsage(der: Uint8Array): string[] | null {
+  const usages = _derSeqOf(der);
+  if (usages === null || usages.some((usage) => usage.tag !== 0x06)) return null;
+  try {
+    return usages.map((usage) => _derToOid(usage.value));
+  } catch (e) {
+    if (!(e instanceof ArgumentError)) throw e;
+    return null;
+  }
+}
+
+function _isWellFormed(ext: Extension): boolean {
+  switch (ext.oid) {
+    case "basicConstraints": {
+      const constraints = _basicConstraints(ext._value);
+      return constraints !== null && !(constraints.pathlen !== null && constraints.pathlen < 0n);
+    }
+    case "keyUsage":
+      return _keyUsage(ext._value) !== null;
+    case "extendedKeyUsage":
+      return _extendedKeyUsage(ext._value) !== null;
+    case "subjectKeyIdentifier":
+      return _derOf(ext._value, 0x04) !== null;
+    case "subjectAltName":
+      return _derSeqOf(ext._value) !== null;
+    default:
+      return true;
+  }
+}
+
 function _hasKeyUsage(x: Certificate, usage: string): boolean | null {
   const ku = x.extensions.find((e) => e.oid === "keyUsage");
   if (ku === undefined) return null;
-  const bits = _derRead(ku._value, 0).value;
   const at = KEY_USAGE_BITS.indexOf(usage);
-  return ((bits[1 + (at >> 3)] ?? 0) & (0x80 >> (at & 7))) !== 0;
+  return (((_keyUsage(ku._value) ?? [])[at >> 3] ?? 0) & (0x80 >> (at & 7))) !== 0;
 }
 
-function _checkCa(x: Certificate, fields: { tag: number; value: Uint8Array }[]): boolean {
+function _checkCa(x: Certificate, constraints: { ca: boolean } | null): boolean {
   const certSign = _hasKeyUsage(x, "keyCertSign");
   if (certSign === false) return false;
-  if (x.extensions.some((e) => e.oid === "basicConstraints")) {
-    return fields[0]?.tag === 0x01 && fields[0].value[0] !== 0;
-  }
+  if (x.extensions.some((e) => e.oid === "basicConstraints")) return constraints?.ca === true;
   return (x.version === 0 && _nameEq(x.subject, x.issuer)) || certSign === true;
 }
 
@@ -2704,38 +2783,35 @@ export class Extension {
           : String.fromCharCode(byte),
       ).join("");
     if (!Object.hasOwn(OIDS, this.oid)) return print();
-    const { tag, value } = _derRead(this._value, 0);
     switch (this.oid) {
       case "basicConstraints": {
-        const fields = _derSeq(value);
-        const ca = fields[0]?.tag === 0x01 && fields[0].value[0] !== 0;
-        const pathlen = fields.find((field) => field.tag === 0x02);
-        return `CA:${ca ? "TRUE" : "FALSE"}${
-          pathlen === undefined ? "" : `, pathlen:${_toInt(pathlen.value)}`
-        }`;
+        const constraints = _basicConstraints(this._value);
+        if (constraints === null) return print();
+        const { ca, pathlen } = constraints;
+        return `CA:${ca ? "TRUE" : "FALSE"}${pathlen === null ? "" : `, pathlen:${pathlen}`}`;
       }
-      case "keyUsage":
+      case "keyUsage": {
+        const bits = _keyUsage(this._value);
+        if (bits === null) return print();
         return KEY_USAGE_LONG_NAMES.filter(
-          (_, at) => ((value[1 + (at >> 3)] ?? 0) & (0x80 >> (at & 7))) !== 0,
+          (_, at) => ((bits[at >> 3] ?? 0) & (0x80 >> (at & 7))) !== 0,
         ).join(", ");
-      case "extendedKeyUsage":
-        try {
-          const usages = _derSeq(value);
-          if (tag !== 0x30 || usages.some((usage) => usage.tag !== 0x06)) return print();
-          return usages
-            .map((usage) => _derToOid(usage.value))
-            .map((name) => EXTENDED_KEY_USAGE_LONG_NAMES[name] ?? name)
-            .join(", ");
-        } catch (e) {
-          if (!(e instanceof ArgumentError)) throw e;
-          return print();
-        }
-      case "subjectKeyIdentifier":
-        return Array.from(value, (byte) => byte.toString(16).padStart(2, "0").toUpperCase()).join(
-          ":",
-        );
-      case "subjectAltName":
-        return _derSeq(value).map(_generalNameToString).join(", ");
+      }
+      case "extendedKeyUsage": {
+        const usages = _extendedKeyUsage(this._value);
+        if (usages === null || usages.length === 0) return print();
+        return usages.map((name) => EXTENDED_KEY_USAGE_LONG_NAMES[name] ?? name).join(", ");
+      }
+      case "subjectKeyIdentifier": {
+        const id = _derOf(this._value, 0x04);
+        if (id === null) return print();
+        return Array.from(id, (byte) => byte.toString(16).padStart(2, "0").toUpperCase()).join(":");
+      }
+      case "subjectAltName": {
+        const names = _derSeqOf(this._value);
+        if (names === null) return print();
+        return names.length === 0 ? "<EMPTY>\n" : names.map(_generalNameToString).join(", ");
+      }
       default:
         throw new NotImplementedError(`unsupported extension: ${this.oid}`);
     }
@@ -2769,7 +2845,7 @@ function _generalNameToString({ tag, value }: { tag: number; value: Uint8Array }
         const groups = Array.from({ length: 8 }, (_, i) => value[2 * i] * 256 + value[2 * i + 1]);
         return `IP Address:${groups.map((g) => g.toString(16).toUpperCase()).join(":")}`;
       }
-      return "IP Address:<invalid>";
+      return `IP Address:<invalid length=${value.length}>`;
     default:
       throw new NotImplementedError(`unsupported general name: ${tag & 0x1f}`);
   }

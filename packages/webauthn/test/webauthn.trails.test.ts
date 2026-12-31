@@ -388,14 +388,18 @@ describe("attestation roots", () => {
 
 describe("a packed statement with a certificate", () => {
   const { X509, ASN1 } = OpenSSL;
-  const setup = ({ unreadableKey = false, extensions = [] as Extension[] } = {}) => {
+  const factory = new X509.ExtensionFactory();
+  const setup = ({
+    unreadableKey = false,
+    basicConstraints = factory.createExtension("basicConstraints", "CA:FALSE", true),
+    extensions = [] as Extension[],
+  } = {}) => {
     const rootKey = createEcKey();
     const root = createRootCertificate(rootKey);
     const key = createEcKey();
-    const factory = new X509.ExtensionFactory();
     const leaf = issueCertificate(root, rootKey, key, {
       name: "/C=UY/O=ACME/OU=Authenticator Attestation/CN=CN",
-      extensions: [factory.createExtension("basicConstraints", "CA:FALSE", true), ...extensions],
+      extensions: [basicConstraints, ...extensions],
     });
     if (unreadableKey) {
       const dsa = new ASN1.Sequence([
@@ -428,6 +432,16 @@ describe("a packed statement with a certificate", () => {
   it("never falls back to the credential key when the certificate's key cannot be read", () => {
     const { credentialKey, verify } = setup({ unreadableKey: true });
     expect(() => verify(credentialKey)).toThrow(X509.CertificateError);
+  });
+
+  it.each([
+    [[0x30, 0], true] as const,
+    ...[[4, 0], [0x31, 0], [], [0x30, 4, 1, 2, 0, 0xff]].map((bytes) => [bytes, false] as const),
+  ])("with basicConstraints %j is valid: %s", (bytes, valid) => {
+    const { key, verify } = setup({
+      basicConstraints: new X509.Extension("basicConstraints", Uint8Array.from(bytes), true),
+    });
+    expect(Boolean(verify(key))).toBe(valid);
   });
 
   it("makes no network request, even when the certificate names a CRL", async () => {

@@ -218,6 +218,79 @@ describe("OpenSSL::X509::Extension", () => {
   });
 });
 
+describe("OpenSSL::X509::Store with a malformed extension", () => {
+  const { X509, PKey } = OpenSSL;
+  const [rootKey, midKey, leafKey] = [1, 2, 3].map(() => PKey.EC.generate("prime256v1"));
+  type Ext = [string, number[]];
+  const CA: Ext = ["basicConstraints", [0x30, 3, 1, 1, 0xff]];
+  const issue = (
+    subject: string,
+    issuer: string,
+    key: typeof rootKey,
+    signer: typeof rootKey,
+    ...extensions: Ext[]
+  ) => {
+    const cert = new X509.Certificate();
+    cert.version = 2;
+    cert.serial = 1;
+    cert.subject = X509.Name.parse(subject);
+    cert.issuer = X509.Name.parse(issuer);
+    cert.notBefore = new Date(0);
+    cert.notAfter = new Date(4e12);
+    cert.publicKey = key;
+    for (const [oid, bytes] of extensions) {
+      cert.addExtension(new X509.Extension(oid, Uint8Array.from(bytes)));
+    }
+    cert.sign(signer, "SHA256");
+    return new X509.Certificate(cert.toDer());
+  };
+  const verify = (
+    root: InstanceType<typeof X509.Certificate>,
+    ...[leaf, mid]: InstanceType<typeof X509.Certificate>[]
+  ) => {
+    const store = new X509.Store();
+    store.addCert(root);
+    return [store.verify(leaf, mid === undefined ? [] : [mid]), store.error];
+  };
+  const root = issue("/CN=r", "/CN=r", rootKey, rootKey, CA);
+
+  it("verifies the same chains when they are well formed", () => {
+    const mid = issue("/CN=i", "/CN=r", midKey, rootKey, CA, ["keyUsage", [3, 2, 1, 6]]);
+    expect(verify(root, issue("/CN=l", "/CN=i", leafKey, midKey), mid)).toEqual([true, 0]);
+    const leaf = issue("/CN=l", "/CN=r", leafKey, rootKey, ["basicConstraints", [0x30, 0]]);
+    expect(verify(root, leaf)).toEqual([true, 0]);
+    expect(leaf.extensions[0].value).toBe("CA:FALSE");
+  });
+
+  it.each<[string, number[], string]>([
+    ["basicConstraints", [4, 0], ".."],
+    ["basicConstraints", [0x31, 0], "1."],
+    ["basicConstraints", [], ""],
+    ["basicConstraints", [0x30, 4, 1, 2, 0, 0xff], "0....."],
+    ["basicConstraints", [0x31, 3, 1, 1, 0xff], "1...."],
+    ["basicConstraints", [4, 3, 1, 1, 0xff], "....."],
+    ["basicConstraints", [0x30, 6, 1, 1, 0xff, 4, 1, 0], "0......."],
+    ["basicConstraints", [0x30, 2, 1, 0], "0..."],
+    ["basicConstraints", [0x30, 6, 1, 1, 0xff, 2, 1, 0xff], "CA:TRUE, pathlen:-1"],
+    ["keyUsage", [4, 2, 1, 6], "...."],
+    ["keyUsage", [3, 2, 0, 0], "...."],
+    ["extendedKeyUsage", [0x30, 8, 6, 5, 0x67, 0x81, 5, 8, 3], "0...g...."],
+    ["subjectKeyIdentifier", [3, 1, 1], "..."],
+    ["subjectAltName", [0x31, 3, 0x82, 1, 0x61], "1...a"],
+  ])("refuses %s %j on a leaf, an intermediate and a root", (oid, bytes, printed) => {
+    const bad: Ext = [oid, bytes];
+    const asCa = oid === "basicConstraints" ? [bad] : [CA, bad];
+    const leaf = issue("/CN=l", "/CN=r", leafKey, rootKey, bad);
+    expect(leaf.extensions[0].value).toBe(printed);
+    expect(verify(root, leaf)).toEqual([false, 20]);
+    const mid = issue("/CN=i", "/CN=r", midKey, rootKey, ...asCa);
+    expect(verify(root, issue("/CN=l", "/CN=i", leafKey, midKey), mid)).toEqual([false, 20]);
+    const badRoot = issue("/CN=s", "/CN=s", midKey, midKey, ...asCa);
+    expect(verify(badRoot, issue("/CN=l", "/CN=s", leafKey, midKey))).toEqual([false, 20]);
+    expect(verify(badRoot, badRoot)).toEqual([false, 20]);
+  });
+});
+
 describe("OpenSSL::X509::Certificate", () => {
   it("refuses an extension with a padded OID", () => {
     const key = OpenSSL.PKey.EC.generate("prime256v1");
