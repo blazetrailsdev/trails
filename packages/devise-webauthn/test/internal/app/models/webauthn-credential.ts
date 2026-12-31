@@ -11,6 +11,8 @@ export class WebauthnCredential extends ApplicationRecord {
   declare authentication_factor: string | null;
   declare discoverable: boolean;
   declare uv_initialized: boolean;
+  declare hasDiscoverable: boolean;
+  declare hasUv_initialized: boolean;
   declare account: Account | Promise<Account | null> | null;
   declare isFirstFactor: () => boolean;
   declare isSecondFactor: () => boolean;
