@@ -89,7 +89,9 @@ export const Registry = {
         return this.loadersByPackageFile[packageFile];
       }
 
-      const { name } = JSON.parse(await getFs().readFile(packageFile, "utf8")) as { name: string };
+      const { name = File.basename(File.dirname(File.expandPath(packageFile))) } = JSON.parse(
+        await getFs().readFile(packageFile, "utf8"),
+      ) as { name?: string };
       const loader = new this.Loader!();
       loader.tag = name.slice(name.lastIndexOf("/") + 1);
       if (namespace !== Object) loader.tag = `${loader.realModName(namespace)}-${loader.tag}`;

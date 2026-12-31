@@ -21,6 +21,21 @@ describe("Zeitwerk::Registry.loaderForPackage", () => {
     });
   });
 
+  it("tags the Loader of a package.json without a name from its directory", async () => {
+    const files: [string, string][] = [
+      ["package.json", '{ "private": true }'],
+      ["lib/foo.ts", "export class Foo {}"],
+    ];
+    await withFiles(files, async () => {
+      const loader = await Registry.loaderForPackage("package.json", {
+        namespace: Object,
+      });
+
+      expect(loader.tag).toEqual(File.basename(File.expandPath(".")));
+      expect(loader.dirs()).toEqual([File.expandPath("lib")]);
+    });
+  });
+
   it("answers concurrent first calls with one Loader", async () => {
     const files: [string, string][] = [
       ["my_package/package.json", '{ "name": "my_package" }'],
