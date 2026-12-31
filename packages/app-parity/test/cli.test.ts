@@ -991,7 +991,7 @@ Rails.application.routes.draw do
   def admin(name) = get(name)
   is_admin = ->(u) { u.admin? }
   require "sidekiq/web" if ENV["A"]
-  begin; require "z"; rescue LoadError; Z = nil; end
+  begin; require "z"; rescue LoadError; Z = nil; end; case ENV["X"]; when "a" then require "z"; else W = 1; end
   devise_scope(:user) do
     get "in", to: "s#new"
     get "out", to: "s#destroy"

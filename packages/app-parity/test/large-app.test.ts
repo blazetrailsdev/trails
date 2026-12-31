@@ -216,7 +216,9 @@ export class Shelf { books() {} }`;
   multitask :gone
   task NAME => :environment do; end
   namespace(NAME) { task :a }
-  def shelve(book) = book
+  def shelve(book) = task(:late)
+  Rake::Task.define_task(:direct); Other.task(:not)
+  module Extended; extend Rake::DSL; task :within; end
 end
 task :top`,
         "rails/engines/pay/lib/tasks/pay.rake": "task :pay",
@@ -241,8 +243,11 @@ export function shelve(book: unknown) { return book; }`,
       "task books:gone missing",
       "task task NAME => :environment do; end unresolved",
       "task task :a unresolved",
+      "task books:direct missing",
+      "task books:within missing",
       "task top matched",
       "undefined #shelve matched",
+      "class Extended missing",
     ]);
     expect(unread).toEqual(["engines/lend/lib/tasks/lend.rake"]);
     expect(await scaffold(app, [])).toBe(0);

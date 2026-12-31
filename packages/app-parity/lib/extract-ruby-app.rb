@@ -620,9 +620,10 @@ class RakeVisitor < AppVisitor
 
   def visit_call_node(node)
     first = node.arguments&.arguments&.first
-    return super if node.receiver || @in_def || @owners.any?
+    is_defined = node.name == :define_task && node.receiver&.slice&.match?(/\A(?:::)?Rake::(?:Multi)?Task\z/)
+    return super if @in_def || (node.receiver && !is_defined)
 
-    add_task(node, first) if TASKS.include?(node.name) && first
+    add_task(node, first) if first && (is_defined || TASKS.include?(node.name))
     return super unless node.name == :namespace && node.block.is_a?(Prism::BlockNode)
 
     begin
@@ -1035,7 +1036,7 @@ class RoutesVisitor < Prism::Visitor
   LOADS = %i[require require_relative load].freeze
   DECLARES = /::(?:Constant\w*Write|Def|Class|Module|Nil)Node\z/
   ASSIGNS = /::(?:MultiWrite|LocalVariable\w*Write)Node\z/
-  BRANCHES = /::(?:Statements|If|Unless|Else|Begin|Rescue|Ensure)Node\z/
+  BRANCHES = /::(?:Statements|If|Unless|Else|Case|CaseMatch|When|In|Begin|Rescue|Ensure)Node\z/
 
   def extracted = { methods: [], tests: [], routes: @routes }
 

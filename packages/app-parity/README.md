@@ -592,7 +592,7 @@ holds other constants is not an item. A model with only macros is one when the c
 A nested class such as `BookPolicy::Scope` is matched by a class in a static member, `static Scope = class { … }`, by one that
 `constSet(BookPolicy, "Scope", Klass)` puts there in the same file, or by a top-level class of the file.
 
-A `task` or `multitask` of a `.rake` file under `lib/tasks/` is one item of `api`, named with its namespaces (`books:import`). It is
+A `task`, `multitask` or `Rake::Task.define_task` of a `.rake` file under `lib/tasks/` is one item of `api`, named with its namespaces (`books:import`). It is
 matched by the `task` of that name in the `.rake.ts` file it ports to, whose names may be in camelCase. One whose
 name is not a literal is `unresolved`. An engine's tasks are read when the `paths` of a level claim them.
 
