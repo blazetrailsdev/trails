@@ -26,7 +26,7 @@ export function keyOf(name: string): string {
 function isWritable(value: unknown): boolean {
   if (Array.isArray(value)) return value.every(isWritable);
   if (!isOptions(value)) return true;
-  if (Object.hasOwn(value, "$code")) return /^-?\d+$/.test(String(value.$code));
+  if (Object.hasOwn(value, "$code")) return /^(-?(\d+|Infinity)|NaN)$/.test(String(value.$code));
   return Object.values(value).every(isWritable);
 }
 
@@ -37,7 +37,7 @@ function render(value: unknown): string {
   if (value === undefined) return "undefined";
   if (Array.isArray(value)) return `[${value.map(render).join(", ")}]`;
   if (!isOptions(value)) return JSON.stringify(value);
-  if (Object.hasOwn(value, "$code")) return `${value.$code}n`;
+  if (Object.hasOwn(value, "$code")) return String(value.$code).replace(/\d$/, "$&n");
   if (Object.hasOwn(value, "$lambda")) return `() => ${render(value.$lambda)}`;
   const entries = Object.entries(value).map(([key, v]) => `${keyOf(key)}: ${render(v)}`);
   return entries.length === 0 ? "{}" : `{ ${entries.join(", ")} }`;

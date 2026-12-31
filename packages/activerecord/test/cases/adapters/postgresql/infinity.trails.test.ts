@@ -49,4 +49,23 @@ describeIfPg("PostgresqlInfinityTest (trails)", () => {
     await record.reload();
     expect(record.float).toBe(Number.POSITIVE_INFINITY);
   });
+
+  it("a number Infinity as the default of a datetime or date column", async () => {
+    await adapter.changeColumnDefault("postgresql_infinities", "datetime", Infinity);
+    await adapter.changeColumnDefault("postgresql_infinities", "date", -Infinity);
+    await adapter.addColumn("postgresql_infinities", "ends_at", "datetime", { default: -Infinity });
+    await adapter.addColumn("postgresql_infinities", "ends_on", "date", { default: Infinity });
+    const [row] = Array.from(
+      await adapter.execute(
+        `INSERT INTO postgresql_infinities DEFAULT VALUES
+         RETURNING datetime::text, date::text, ends_at::text, ends_on::text`,
+      ),
+    );
+    expect(row).toEqual({
+      datetime: "infinity",
+      date: "-infinity",
+      ends_at: "-infinity",
+      ends_on: "infinity",
+    });
+  });
 });
