@@ -1,0 +1,60 @@
+import { File } from "@blazetrails/ruby-compat/file";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  generatedApp,
+  type GeneratedApp,
+} from "../../../../../trailties/test/support/generated-app.js";
+
+describe("flipper:setup in a generated app", { timeout: 300_000 }, () => {
+  let app: GeneratedApp;
+
+  const succeed = async (...command: string[]): Promise<string> => {
+    const [output, passed] = await app.run(...command);
+    expect(passed, output).toBe(true);
+    return output;
+  };
+  const trails = (...args: string[]) => succeed("node", "bin/trails", ...args);
+
+  beforeAll(async () => {
+    app = await generatedApp("flipper");
+    const manifest = File.join(app.root, "package.json");
+    const json = JSON.parse(File.read(manifest)) as { dependencies: Record<string, string> };
+    json.dependencies["@blazetrails/flipper"] = "*";
+    File.write(manifest, JSON.stringify(json));
+  }, 180_000);
+
+  afterAll(() => app.remove());
+
+  it("stores flags in the database once it is migrated", async () => {
+    expect(await trails("generate", "flipper:setup")).toMatch(
+      /bin\/trails db:migrate\n {2}pnpm exec flipper cloud migrate/,
+    );
+    const initializer = File.join(app.root, "config/initializers/flipper.ts");
+    const source = File.read(initializer);
+    expect(source).toContain('import "@blazetrails/flipper/adapters/active-record";\n');
+    File.write(
+      initializer,
+      source.replaceAll(/\/\/ (?=this\.config\.flipper\.(?!instrumenter))/g, ""),
+    );
+    File.write(
+      File.join(app.root, "tsconfig.flipper.json"),
+      JSON.stringify({
+        extends: "./tsconfig.json",
+        compilerOptions: { noEmit: true },
+        include: [],
+        files: ["config/initializers/flipper.ts"],
+      }),
+    );
+    await succeed("node", "node_modules/typescript/bin/tsc", "-p", "tsconfig.flipper.json");
+    await trails("db:migrate");
+
+    const script = 'import { Flipper } from "@blazetrails/flipper";\n';
+    File.write(File.join(app.root, "enable.ts"), `${script}await Flipper.enable("search");\n`);
+    File.write(
+      File.join(app.root, "check.ts"),
+      `${script}console.log("flags:", await Flipper.isEnabled("search"), await Flipper.isEnabled("other"));\n`,
+    );
+    await trails("runner", "enable.ts");
+    expect(await trails("runner", "check.ts")).toMatch(/flags: true false/);
+  });
+});

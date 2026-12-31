@@ -204,6 +204,13 @@ describe("compareCallArgs colon-kept Symbol spelling", () => {
     expect(at("active-storage:install").verdict).toBe("mismatch");
   });
 
+  it("credits a kebab-case generator name at an invoke String", () => {
+    const ruby = site("invoke", ["str:flipper:active_record"]);
+    const at = (name: string) => compareCallArgs(ruby, site("invoke", [`str:${name}`]));
+    expect(at("flipper:active-record").verdict).toBe("match");
+    expect(at("flipper:update").verdict).toBe("mismatch");
+  });
+
   it("compares the separator of an Array join exactly", () => {
     expect(compareCallArgs(site("join", ["str:a_b"]), site("join", ["str:a-b"])).verdict).toBe(
       "mismatch",

@@ -2244,6 +2244,9 @@ jobs:
       - run: pnpm vitest run packages/flipper/test/flipper/adapters/active-support-cache-store.trails.test.ts
         env:
           REDIS_URL: redis://localhost:6379/3
+      - run: pnpm vitest run --no-file-parallelism packages/flipper/test/flipper/adapters/dalli-spec.test.ts packages/flipper/test/test/adapters/dalli.test.ts
+        env:
+          MEMCACHED_URL: localhost:11211
 
   redis-client-tests:
     name: Redis Client Tests

@@ -30,10 +30,7 @@ export class DeviseTwoFactorGenerator extends NamedBase {
     await this.injectDeviseDirectivesIntoModel();
   }
 
-  /**
-   * @internal
-   * @missingRailsArgs invoke — PERMANENT
-   */
+  /** @internal */
   private async createDeviseTwoFactorMigration(): Promise<void> {
     const migrationArguments = [
       `add_devise_two_factor_to_${this.pluralName()}`,

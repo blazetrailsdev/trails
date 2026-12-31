@@ -1,0 +1,58 @@
+import { Trails } from "@blazetrails/trailties";
+import { Flipper } from "@blazetrails/flipper";
+import type {} from "@blazetrails/flipper/engine";
+<% if ("ActiveRecord" in Flipper.Adapters) { -%>
+import "@blazetrails/flipper/adapters/active-record";
+<% } -%>
+
+Trails.application!.configure(function () {
+  // Memoization ensures that only one adapter call is made per feature per request.
+  // For more info, see https://www.flippercloud.io/docs/optimization#memoization
+  // this.config.flipper.memoize = true;
+
+  // Flipper preloads all features before each request, which is recommended if:
+  //   * you have a limited number of features (< 100?)
+  //   * most of your requests depend on most of your features
+  //   * you have limited gate data combined across all features (< 1k enabled gates, like individual actors, across all features)
+  //
+  // For more info, see https://www.flippercloud.io/docs/optimization#preloading
+  // this.config.flipper.preload = true;
+
+  // Warn or raise an error if an unknown feature is checked
+  // Can be set to `"warn"`, `"raise"`, or `false`
+  // this.config.flipper.strict = Trails.env.isDevelopment() && "warn";
+
+  // Show Flipper checks in logs
+  // this.config.flipper.log = true;
+
+  // Reconfigure Flipper to use the Memory adapter and disable Cloud in tests
+  // this.config.flipper.testHelp = true;
+
+  // Flipper Cloud is built into this package. Set FLIPPER_CLOUD_TOKEN (or
+  // `flipper: cloud_token:` in credentials) and Flipper syncs with Cloud.
+  // New to Cloud? `pnpm exec flipper cloud migrate` uploads your features and
+  // gives you a link to sign up. Already have a Cloud project? Run
+  // `pnpm exec flipper cloud push` and paste your token to import them there.
+  // For more info, see https://www.flippercloud.io/docs/guides/migration
+  //
+  // The path that Flipper Cloud will use to sync features
+  // this.config.flipper.cloudPath = "_flipper";
+
+  // The instrumenter that Flipper will use. Defaults to Notifications
+  // from "@blazetrails/activesupport".
+  // this.config.flipper.instrumenter = Notifications;
+});
+
+Flipper.configure((config) => {
+  // Configure other adapters that you want to use here:
+  // See http://flippercloud.io/docs/adapters
+  // config.use(ActiveSupportCacheStore, Trails.cache, minutes(5));
+});
+
+// Register a group that can be used for enabling features.
+//
+//   await Flipper.enableGroup("my_feature", "admins");
+//
+// See https://www.flippercloud.io/docs/features#enablement-group
+//
+// Flipper.register("admins", (actor) => actor.isAdmin?.());

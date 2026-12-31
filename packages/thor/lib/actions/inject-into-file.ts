@@ -56,7 +56,7 @@ export class InjectIntoFile extends EmptyDirectory {
   /** @internal */
   private _errorOnNoChange: unknown;
   /** @internal */
-  private _content?: string;
+  protected _content?: string;
 
   constructor(
     base: EmptyDirectoryBase,

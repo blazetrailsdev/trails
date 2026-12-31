@@ -217,6 +217,10 @@ export const CROSS_PACKAGE_TEST_FILES: Record<string, { package: string; tsFile:
     package: "actiontext",
     tsFile: "system/rich-text-editor.system.test.ts",
   },
+  "flipper:../test_rails/system/test_help_test.rb": {
+    package: "flipper",
+    tsFile: "test-trails/system/test-help.system.test.ts",
+  },
   "turbo-rails:capybara_selectors_test.rb": {
     package: "turbo-rails",
     tsFile: "capybara-selectors.system.test.ts",
