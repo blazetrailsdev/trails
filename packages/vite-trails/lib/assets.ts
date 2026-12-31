@@ -34,34 +34,26 @@ export class Assets {
         source.startsWith(`${directory}/`),
       );
       const { root } = ViteAssets.config();
-      const names = (await Assets.filesFor(source.slice((directory ?? "").length + 1))).map(
-        (file) => `/${new Pathname(file).relativePathFrom(root)}`,
-      );
+      const logicalPath = source.slice((directory ?? "").length + 1);
       const manifest = ViteAssets.instance().manifest();
-      for (const name of names) {
-        const entry = await manifest["lookup"](name);
-        if (entry === null) continue;
-        const location = (!SCRIPT.test(source) && entry.css?.[0]) || entry.file;
-        return [302, { location, "cache-control": "no-store" }, []];
+      let missing: string | undefined;
+      for (const base of Assets.paths) {
+        for (const dir of (await Dir.globAsync("*", 0, { base })).sort()) {
+          const file = new Pathname(File.join(base, dir, logicalPath));
+          if (!(await File.isFileAsync(file.toString()))) continue;
+          const name = `/${file.relativePathFrom(root)}`;
+          const entry = await manifest["lookup"](name);
+          if (entry === null) {
+            missing ??= name;
+            continue;
+          }
+          const location = (!SCRIPT.test(source) && entry.css?.[0]) || entry.file;
+          return [302, { location, "cache-control": "no-store" }, []];
+        }
       }
-      if (names.length > 0) await manifest["missingEntryError"](names[0]);
+      if (missing !== undefined) await manifest["missingEntryError"](missing);
     }
     return rbProcCall(this.app, env) as Promise<RackResponse>;
-  }
-
-  /**
-   * @internal
-   * @noRailsEquivalent PERMANENT
-   */
-  private static async filesFor(logicalPath: string): Promise<string[]> {
-    const files: string[] = [];
-    for (const base of Assets.paths) {
-      for (const directory of (await Dir.globAsync("*", 0, { base })).sort()) {
-        const file = File.join(base, directory, logicalPath);
-        if (await File.isFileAsync(file)) files.push(file);
-      }
-    }
-    return files;
   }
 
   static async loadDigestedPaths(): Promise<void> {
