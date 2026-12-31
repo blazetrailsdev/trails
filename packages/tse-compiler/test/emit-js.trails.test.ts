@@ -668,6 +668,34 @@ describe("a block call inside a larger expression", () => {
     [`<% const h = { k: ${T} } / 2 + [id(4) / 2].length; ${T} %><%= h %>`, "xxNaN"],
     ["<%= li(() => { %>q<% } %><% if (yes) { %>a<% } /[({]/.test('a') %>z", "qLaz"],
     ["<% const h = id(6) / 2 + [id(4) / 2].length %><%= h %>", "4"],
+    ["<% const h = `${{ k: 1 } / 2}` %><%= h %>", "NaN"],
+    [`<% const h = \`\${${T}}b\${{ k: 1 } / 2}\` %><%= h %>`, "xTbNaN"],
+    [`<%= \`\${${T}}b\${{ k: 1 } / 2}\` %>`, "xTbNaN"],
+    [`<%= \`\${${T}}b\${{ k: 1 } / ${T}}\` %>`, "xxTbNaN"],
+    [`<% const h = \`\${${T}}b\${{ k: ${T} } / 2}\` %><%= h %>`, "xxTbNaN"],
+    [`<%= { k: 1 } / ${T} %>`, "xNaN"],
+    [`<%= { a: { k: 1 } / 2, b: ${T} }.b %>`, "xT"],
+    [`<% const o = { a: { k: 1 } / 2, b: ${T} } %><%= o.a %><%= o.b %>`, "xNaNT"],
+    [`<% const o = { a: { b: { k: ${T} } / 2 } }; ${T} %><%= o.a.b %>`, "xxNaN"],
+    [`<% if (yes) { lab: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
+    [`<% if (yes) { lab: { done() } /["]/.test('a'); times(1, ${L}) } %>z`, "0z"],
+    [`<% { lab: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
+    [`<% val(() => { lab: { %>a<% } /["]/.test('a'); ${T} }) %>z`, "axz"],
+    [`<%= \`\${${T}}\${{ a: { k: 1 } / 2, b: ${T} }.b}\` %>`, "xxTT"],
+    [`<% const h = \`\${{ a: { k: 1 } / 2, b: times(1, ${L}) }.b}\` %><%= h %>`, "0T"],
+    [`<%= \`\${${T}}\` / 2 + ${T} %>`, "xxNaNT"],
+    [`<% const h = \`\${${T}}\` / 2 + ${T} %><%= h %>`, "xxNaNT"],
+    [`<%= { b: ${T}, default: { k: 1 } / 2, c: ${T} }.c %>`, "xxT"],
+    [`<% const o = { b: 1, default: { k: 1 } / 2, c: ${T} } %><%= o.c %>`, "xT"],
+    [`<% if (yes) { done()\n lab: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
+    [`<% if (yes) lab: { %>a<% } /["]/.test('a'); times(1, ${L}) %>z`, "a0z"],
+    [`<% if (no) {} else lab: { %>a<% } /["]/.test('a'); times(1, ${L}) %>z`, "a0z"],
+    [`<% switch (1) { case id({ a: 1 }).a: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
+    [`<% const h = yes ? id(1) : { a: 1 } / 2; ${T} %><%= h %>`, "x1"],
+    [`<% if (yes) { a: b: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
+    [`<% const h = no ? 1 : yes ?\n xs : { k: 1 } / 2; ${T} %><%= h %>`, "x1,2,3"],
+    [`<% switch (1) { default: { %>a<% } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
+    [`<% if (yes) { %>a<% done()\n lab: { done() } /["]/.test('a'); times(1, ${L}) } %>z`, "a0z"],
     [`<%= \`a\${times(1, ${L})} b\` + li(${L}) %>`, "0undefinedaT bL"],
     [`<%= yes ? times(1, ${L}) : new class { times = times }().times(1, ${L}) %>`, "0T"],
     [`<%= yes ? times(1, ${L}) : [\`a\${1}\`, ${T}] %>`, "0T"],
@@ -767,6 +795,8 @@ describe("a block call inside a larger expression", () => {
   it.each([
     ["<% const o = { k: 1 } %><%= o.k %>", /\{ k: 1 \}; _ob/],
     [`<% const o = { h: ${T}, k: 1 } %><%= o.h %>`, /k: 1\s+\}; _ob/],
+    ["<% const h = `${{ k: 1 } / 2}` %><%= h %>", /`\$\{\{ k: 1 \} \/ 2\}`/],
+    [`<% const h = \`\${${T}}b\${{ k: 1 } / 2}\` %><%= h %>`, /\}b\$\{ \{ k: 1 \} \/ 2 \}`/],
     ["<%= f({ a: () => { %>x<% } }) %>", /safeAppend\("x"\);\s+\}\s+\}\)\);/],
     [
       "<% const h = [two(() => { %>c<% }, () => { %>a<% if (yes)\n /[)}]/.test('a') %>b<% })] %>",
@@ -780,6 +810,14 @@ describe("a block call inside a larger expression", () => {
     const { diagnostics } = ts.transpileModule(code, { reportDiagnostics: true });
     expect(diagnostics).toEqual([]);
     expect(code).toMatch(expected);
+  });
+
+  it.each([
+    `<% const h = \`\${${T}}b\${{ a: { k: 1 } / contentFor("s") }.a}\` %>`,
+    `<% const h = \`\${${T}}b\${{ k: 1 } / contentFor("s")}\` %>`,
+    '<%= { a: { k: 1 } / contentFor("s") }.a %>',
+  ])("awaits a flow read after a divided object: %s", (src) => {
+    expect(code(src)).toContain('/ (await contentFor("s"))');
   });
 
   it("appends a raw block tag's value unescaped", async () => {
