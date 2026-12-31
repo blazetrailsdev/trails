@@ -65,6 +65,7 @@ export interface CallFile {
   entities: Record<string, AppEntity>;
   calls: Call[];
   returns: Return[];
+  globals?: string[];
   constants: { name: string; line: number; owner: string }[];
 }
 
@@ -217,6 +218,8 @@ const isRelation = (type: Type): boolean => type.name === RELATION || type.name 
 const nativeOf = (type: Type): string =>
   isRelation(type) ? "Array" : type.name === ENV ? "String" : type.name;
 
+const globalScope = (file: string): string => (file.endsWith(".rake") ? ".rake" : file);
+
 export class Resolver {
   readonly #app: Record<string, AppEntity> = {};
   readonly #helpers: string[] = [];
@@ -224,6 +227,7 @@ export class Resolver {
   readonly #includers: Record<string, string[]> = {};
   readonly #identifiers = new Set<string>();
   readonly #routes = new Set<string>();
+  readonly #globals = new Set<string>();
   readonly #returns: Record<string, [file: string, Return]> = {};
   readonly #resolved = new Map<string, Resolved>();
   readonly #constants = new Map<string, string | undefined>();
@@ -242,7 +246,8 @@ export class Resolver {
     },
   ) {
     const { singularize } = names.inflector;
-    for (const [file, { entities, returns }] of Object.entries(calls)) {
+    for (const [file, { entities, returns, globals = [] }] of Object.entries(calls)) {
+      for (const name of globals) this.#globals.add(`${globalScope(file)} ${name}`);
       if (/(^|\/)app\/helpers\//.test(file)) this.#helpers.push(...Object.keys(entities));
       for (const [name, entity] of Object.entries(entities)) {
         if (!own(this.#files, name)) (this.#models[(this.#files[name] = file)] ??= []).push(name);
@@ -516,6 +521,8 @@ export class Resolver {
         if (found) return [{ name: fqn, side: as }, found];
       }
     }
+    if (this.#globals.has(`${globalScope(file)} ${name}`))
+      return [{ name: owner, side: "instance" }, {}];
     return null;
   }
 

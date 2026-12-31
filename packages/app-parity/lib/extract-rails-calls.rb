@@ -213,7 +213,7 @@ class CallVisitor < Prism::Visitor
       found[:receiver][:call] = @indexes[node] if node
     end
     readers = @readers.reject { |found| @entities[found[:owner]][:instance].include?(found[:name].to_sym) }
-    { entities: @entities, calls: @calls, returns: @returns + readers, constants: @constants }
+    { entities: @entities, calls: @calls, returns: @returns + readers, globals: @globals, constants: @constants }
   end
 
   def initialize
@@ -226,6 +226,7 @@ class CallVisitor < Prism::Visitor
     @entities = {}
     @calls = []
     @returns = []
+    @globals = []
     @readers = []
     @its = {}.compare_by_identity
     @constants = []
@@ -256,6 +257,7 @@ class CallVisitor < Prism::Visitor
   def visit_def_node(node)
     side = node.receiver || @side == :singleton || @side == :methods ? :class : :instance
     entity&.fetch(side)&.push(node.name)
+    @globals << node.name if @owners.empty?
     with_side(side) do
       with_writes(node) do
         super

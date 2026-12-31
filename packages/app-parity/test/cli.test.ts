@@ -989,7 +989,7 @@ Rails.application.routes.draw do
   PAGE = "x"; A, B = 1, 2; X &&= 3; Routes::Y ||= 2
   class Constraint; def matches?(r) = r.get("a"); end
   def admin(name) = get(name)
-  is_admin = ->(u) { u.admin? }
+  is_admin = ->(u) { u.admin? }; @x = 1; ENV["A"] && require("y")
   require "sidekiq/web" if ENV["A"]
   begin; require "z"; rescue LoadError; Z = nil; end; case ENV["X"]; when "a" then require "z"; else W = 1; end
   devise_scope(:user) do

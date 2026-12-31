@@ -455,12 +455,15 @@ end`,
 
   it("reads the calls of rake tasks", async () => {
     const rake =
-      "namespace(:a) { desc 'x'; task(b: :environment) { Book.nme; verbose(false) { mkdir_p 'a' }; identical?; gone } }";
+      "namespace(:a) { desc 'x'; task(b: :environment) { Book.nme; verbose(false) { mkdir_p 'a' }; identical?; gone; own(1); far }; def own(x) = x }";
     const { levels } = await readinessOf({
       "rails/app/models/book.rb": "class Book < ApplicationRecord; end",
       "rails/lib/tasks/a.rake": rake,
+      "rails/lib/tasks/b.rake": "namespace(:b) { def far = 1 }",
+      "rails/lib/plain.rb": "def near = 1\nnear\nfar",
     });
     expect(levels.other!.undefined.map((u) => u.name)).toEqual([
+      "lib/plain.rb.far",
       "Book.nme",
       "lib/tasks/a.rake.gone",
     ]);

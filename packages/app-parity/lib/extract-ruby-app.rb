@@ -1035,7 +1035,7 @@ class RoutesVisitor < Prism::Visitor
   ].freeze
   LOADS = %i[require require_relative load].freeze
   DECLARES = /::(?:Constant\w*Write|Def|Class|Module|Nil)Node\z/
-  ASSIGNS = /::(?:MultiWrite|LocalVariable\w*Write)Node\z/
+  ASSIGNS = /::(?:MultiWrite|(?:Local|Instance)Variable\w*Write)Node\z/
   BRANCHES = /::(?:Statements|If|Unless|Else|Case|CaseMatch|When|In|Begin|Rescue|Ensure)Node\z/
 
   def extracted = { methods: [], tests: [], routes: @routes }
@@ -1055,6 +1055,7 @@ class RoutesVisitor < Prism::Visitor
     case node.class.name
     when DECLARES then true
     when ASSIGNS then draws(node).zero?
+    when /::(?:And|Or)Node\z/ then draws(node).zero? && declares?(node.right)
     when /::StatementsNode\z/ then node.body.all? { |statement| declares?(statement) }
     when BRANCHES then node.compact_child_nodes.all? { |child| !child.class.name.match?(BRANCHES) || declares?(child) }
     else own_call?(node) && LOADS.include?(node.name)

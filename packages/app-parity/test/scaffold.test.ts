@@ -699,10 +699,8 @@ import { PolicyFinder } from "@blazetrails/pundit";
 import { Book, BookPolicy } from "./app/policies/book-policy.ts";
 constSet(TopLevel, "Book", Book); constSet(TopLevel, "BookPolicy", BookPolicy);
 console.log(new PolicyFinder(Book).scope() === BookPolicy.Scope);`;
-    const node = spawnSync("node", ["--input-type=module", "-e", script], {
-      cwd,
-      encoding: "utf8",
-    });
+    const args = ["--input-type=module", "-e", script];
+    const node = spawnSync("node", args, { cwd, encoding: "utf8" });
     expect(node).toMatchObject({ status: 0, stdout: "true\n" });
   });
 
@@ -757,10 +755,8 @@ import { Kind } from "./app/models/kind.ts";
 const page = new Page({ number: 1, kind: Kind.Ink, made: 2 });
 console.log(JSON.stringify(page));
 try { new Page({ number: 1 }); } catch (e) { console.log(e.message); }`;
-    const node = spawnSync("node", ["--input-type=module", "-e", script], {
-      cwd,
-      encoding: "utf8",
-    });
+    const args = ["--input-type=module", "-e", script];
+    const node = spawnSync("node", args, { cwd, encoding: "utf8" });
     expect(node).toMatchObject({
       status: 0,
       stdout:
