@@ -304,7 +304,8 @@ describe("ViteTrails::Assets", () => {
 
     it("serves a file of the directory the application moves them to", async () => {
       await write("frontend/stylesheets/own.css", ".own { color: red; }\n");
-      await withPaths(["frontend"], async () => {
+      await withPaths(["frontend/"], async () => {
+        expect(Assets.paths).toContain(root.join("frontend").toString());
         await buildAssets();
         const stylesheet = view().pathToStylesheet("own");
         expect(stylesheet).toMatch(/^\/vite\/assets\/own-[\w-]+\.css$/);
@@ -352,6 +353,20 @@ describe("ViteTrails::Assets", () => {
       expect(await serve()).toContain(".after");
     } finally {
       await FileUtils.rmRfAsync(`${mainApp}/outer`);
+    }
+  }, 60_000);
+
+  it("stops at a symlink back to a directory above it", async () => {
+    const links = [`${mainApp}/images/back`, `${mainApp}/images/again`];
+    for (const link of links) await FileUtils.lnSAsync(`${mainApp}/images`, link);
+    try {
+      await buildAssets();
+      expect(await read(view().pathToImage("mark.svg"))).toContain("<svg");
+      expect(view().pathToImage("back/mark.svg")).toBe("/images/back/mark.svg");
+      const builder = (await viteAssetsIn("development")).builder();
+      expect(await builder.watchedFilesDigest()).toMatch(/^[0-9a-f]{40}$/);
+    } finally {
+      for (const link of links) await FileUtils.rmRfAsync(link);
     }
   }, 60_000);
 

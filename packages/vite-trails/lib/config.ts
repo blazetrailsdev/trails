@@ -26,12 +26,15 @@ export const Config = {
 const watchedFiles = new WeakMap<ViteAssetsConfig, readonly string[]>();
 
 /** @noRailsEquivalent PERMANENT */
-async function filesIn(base: string): Promise<string[]> {
+async function filesIn(base: string, ancestors: string[] = []): Promise<string[]> {
+  if (!(await File.isDirectoryAsync(base))) return [];
+  const real = await File.realpathAsync(base);
+  if (ancestors.includes(real)) return [];
   const files: string[] = [];
   for (const name of await Dir.globAsync("*", 0, { base })) {
     const path = File.join(base, name);
     if (await File.isFileAsync(path)) files.push(path);
-    else files.push(...(await filesIn(path)));
+    else files.push(...(await filesIn(path, [...ancestors, real])));
   }
   return files;
 }

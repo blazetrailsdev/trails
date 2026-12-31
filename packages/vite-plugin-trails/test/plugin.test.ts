@@ -160,7 +160,9 @@ return load;`) as () => (() => Promise<unknown>)[];
     const warn = vi.fn();
     try {
       await plugin.config.call({ warn }, { root, viteRuby: {} }, build);
-      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("bin/vite build"));
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringMatching(/directory the application configures.*bin\/vite build/),
+      );
       setEnv("TRAILS_ENGINE_ASSETS", JSON.stringify({ paths: [] }));
       await plugin.config.call({ warn }, { root, viteRuby: {} }, build);
       expect(warn).toHaveBeenCalledTimes(1);
