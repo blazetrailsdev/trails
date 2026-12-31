@@ -150,6 +150,8 @@ function codeMask(
   const mask = new Array<boolean>(code.length).fill(false);
   const templateDepths: number[] = [];
   const templateBraces: number[] = [];
+  const parens: number[] = [];
+  let group: number | undefined;
   let inTemplate = false;
   let depth = 0;
   let prev = "";
@@ -194,7 +196,7 @@ function codeMask(
       const end = code.indexOf("*/", i + 2);
       const after = end === -1 ? code.length : end + 2;
       while (i < after) comments[i++] = true;
-    } else if (ch === "/" && isRegexStart(code, i, prev)) {
+    } else if (ch === "/" && isRegexStart(code, i, prev, group)) {
       let inClass = false;
       i++;
       while (i < code.length && (code[i] !== "/" || inClass)) {
@@ -210,6 +212,8 @@ function codeMask(
       mask[i] = true;
       if (ch === "{") depth++;
       else if (ch === "}") depth--;
+      else if (ch === "(") parens.push(i);
+      else if (ch === ")") group = parens.pop();
       if (!/\s/.test(ch)) prev = ch;
       i++;
     }
@@ -218,8 +222,9 @@ function codeMask(
   return mask;
 }
 
-function isRegexStart(code: string, i: number, prev: string): boolean {
+function isRegexStart(code: string, i: number, prev: string, group?: number): boolean {
   if (prev === "") return true;
+  if (prev === ")") return CONTROL_RE.test(code.slice(0, group ?? 0));
   if (prev === "+" || prev === "-") {
     const before = code.slice(0, i).trimEnd();
     return before[before.length - 2] !== prev;
