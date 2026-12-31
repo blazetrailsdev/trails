@@ -16,7 +16,10 @@ declared length.
 `msgpack_unpacker_read` (`unpacker.c:614-690`): an indefinite-length container
 ends at its break, and a break or a string chunk that `read` rejects is
 `MalformedFormatError`. https://github.com/cabo/cbor-ruby/pull/40 proposes the
-same for the gem: when it is released, bump and port it. The input can come from a browser, and
-three bytes would hang the process. Ruled by the operator on 2026-12-30
-(trails#12099). This is not a language shortcoming, and it is no precedent for
+same for the gem: when it is released, bump and port it, but keep one case. It
+completes a skipped indefinite-length string with nil, so the string around it
+rejects `7f 7f 61 61 ff ff`. `read` accepts that, and so does `skip` here.
+
+The input can come from a browser, and three bytes would hang the process.
+Ruled by the operator on 2026-12-30 (trails#12099). This is not a language shortcoming, and it is no precedent for
 another deviation.
