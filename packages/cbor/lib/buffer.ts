@@ -230,69 +230,69 @@ export class Buffer {
     return this;
   }
 
-  skip(sn: number): number {
-    const n = fix2ulong(sn);
-    if (n === 0) {
+  skip(n: number): number {
+    const length = fix2ulong(n);
+    if (length === 0) {
       return 0;
     }
 
-    return this.readUntilEof(null, n);
+    return this.readUntilEof(null, length);
   }
 
-  skipAll(sn: number): this {
-    const n = fix2ulong(sn);
-    if (n === 0) {
+  skipAll(n: number): this {
+    const length = fix2ulong(n);
+    if (length === 0) {
       return this;
     }
 
-    if (!this.ensureReadable(n)) {
+    if (!this.ensureReadable(length)) {
       throw new EOFError("end of buffer reached");
     }
 
-    this.skipNonblock(n);
+    this.skipNonblock(length);
 
     return this;
   }
 
-  readAll(sn?: number, buffer: string | Uint8Array | null = null): Uint8Array {
+  readAll(n?: number, buffer: string | Uint8Array | null = null): Uint8Array {
     if (buffer != null) {
       CHECK_STRING_TYPE(buffer);
     }
 
-    if (sn === undefined) {
+    if (n === undefined) {
       return this.bufferReadAll(buffer);
     }
-    const n = fix2ulong(sn);
+    const length = fix2ulong(n);
 
-    if (n === 0) {
+    if (length === 0) {
       return new Uint8Array(0);
     }
 
-    if (!this.ensureReadable(n)) {
+    if (!this.ensureReadable(length)) {
       throw new EOFError("end of buffer reached");
     }
 
     const string: Uint8Array[] = [];
-    this.readToStringNonblock(string, n);
+    this.readToStringNonblock(string, length);
 
     return concat(string);
   }
 
-  read(sn?: number, buffer: string | Uint8Array | null = null): Uint8Array | null {
+  read(n?: number, buffer: string | Uint8Array | null = null): Uint8Array | null {
     if (buffer != null) {
       CHECK_STRING_TYPE(buffer);
     }
 
-    if (sn === undefined) {
+    if (n === undefined) {
       return this.bufferReadAll(buffer);
     }
-    const n = fix2ulong(sn);
+    const length = fix2ulong(n);
 
-    if (n === 0) {
+    if (length === 0) {
       return new Uint8Array(0);
     }
 
-    if (this._io == null && buffer == null && this.size() <= n) {
+    if (this._io == null && buffer == null && this.size() <= length) {
       const str = this.toString();
       this.clear();
 
@@ -304,7 +304,7 @@ export class Buffer {
     }
 
     const string: Uint8Array[] = [];
-    this.readUntilEof(string, n);
+    this.readUntilEof(string, length);
 
     if (string.length === 0) {
       return null;
