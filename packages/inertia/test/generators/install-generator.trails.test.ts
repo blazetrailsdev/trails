@@ -4,6 +4,7 @@ import { Dir } from "@blazetrails/ruby-compat/dir";
 import { File } from "@blazetrails/ruby-compat/file";
 import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
 import { env, getProcessAdapter, setEnv } from "@blazetrails/ruby-compat/process-adapter";
+import { Generators } from "@blazetrails/trailties/generators";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InstallGenerator } from "../../lib/generators/inertia/install/install-generator.js";
 
@@ -49,6 +50,30 @@ describe("Inertia::Generators::InstallGenerator", () => {
     );
     expect(File.read(File.join(destinationRoot, "config/initializers/inertia-rails.js"))).toMatch(
       /prewarmConfig\(\);\nconst digest = await ViteAssets\.digest\(\);/,
+    );
+  });
+
+  it("registers what it writes with the after-generate callbacks", async () => {
+    FileUtils.cpR(Dir.glob(`${FIXTURES}/dummy/*`), destinationRoot);
+    FileUtils.cpR(Dir.glob(`${FIXTURES}/with-vite/*`), destinationRoot);
+    const addGeneratedFile = vi.spyOn(Generators, "addGeneratedFile");
+    await capture("stdout", () =>
+      InstallGenerator.start(
+        ["--framework=vue", "--typescript", "--tailwind", "--no-interactive", "--force"],
+        { destinationRoot },
+      ),
+    );
+    const files = addGeneratedFile.mock.calls.map(([file]) =>
+      File.expandPath(file, destinationRoot).slice(destinationRoot.length + 1),
+    );
+    expect(files).toEqual(
+      expect.arrayContaining([
+        "vite.config.ts",
+        "app/frontend/entrypoints/application.css",
+        "app/frontend/entrypoints/inertia.ts",
+        "app/frontend/pages/inertia_example/index.vue",
+        "app/frontend/types/index.ts",
+      ]),
     );
   });
 

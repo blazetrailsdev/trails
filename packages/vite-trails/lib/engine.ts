@@ -61,7 +61,7 @@ export class Engine extends TrailsEngine {
         .reverse()
         .filter((railtie) => railtie instanceof TrailsEngine && railtie !== app);
       Assets.enginePaths = (engines as TrailsEngine[])
-        .map((engine) => File.join(engine.root()!, "app/assets"))
+        .flatMap((engine) => engine.paths().get("app/assets")!.paths().map(String))
         .filter((path) => File.isDirectory(path));
       ViteAssets.env()["TRAILS_ENGINE_ASSETS"] = JSON.stringify(Assets.enginePaths);
       for (const path of Assets.enginePaths)

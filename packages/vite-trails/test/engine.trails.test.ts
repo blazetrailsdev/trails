@@ -47,7 +47,12 @@ describe("ViteTrails::Engine", () => {
         FileUtils.mkdirP(File.join(root, dir));
       const engine = (name: string) =>
         Object.create(TrailsEngine.prototype, {
-          root: { value: () => new Pathname(File.join(root, name)) },
+          paths: {
+            value: () =>
+              new Map([
+                ["app/assets", { paths: () => [new Pathname(`${root}/${name}/app/assets`)] }],
+              ]),
+          },
         });
       const app = engine("app");
       app.orderedRailties = () => [[engine("first"), engine("bare"), engine("last"), app]];
