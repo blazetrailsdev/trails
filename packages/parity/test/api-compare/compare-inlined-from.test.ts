@@ -362,18 +362,34 @@ describe("compare.ts --calls over a module's includer that no Rails class is", (
     fs.rmSync(output.dir, { recursive: true, force: true });
   });
 
+  const span = (firstLine: number, endLine: number): Partial<MethodInfo> => ({
+    vendorFile: `${RAILS}/${STEPS_FILE}`,
+    line: firstLine,
+    endLine,
+  });
+  const BESIDE = {
+    Late: entity("Late", "steps.rb", [
+      method("initialize", ["announce_step", "super"], span(8, 10)),
+    ]),
+    "Steps::ClassMethods": entity("Steps::ClassMethods", "steps.rb", [
+      method("new", ["announce_step", "super"], span(12, 14)),
+    ]),
+  };
+
   function stepped({
     calls = ["resetStep", "super"],
     assignedIvars = ["_step"],
     hookIncludes = ["Steps"],
     ownInitialize = false,
     nestedError = false,
+    beside = [],
   }: {
     calls?: string[] | null;
     assignedIvars?: string[];
     hookIncludes?: string[];
     ownInitialize?: boolean;
     nestedError?: boolean;
+    beside?: InlinedFrom[];
   } = {}) {
     const write = (name: string, packages: unknown) =>
       fs.writeFileSync(path.join(output.dir, name), JSON.stringify({ packages }));
@@ -402,6 +418,7 @@ describe("compare.ts --calls over a module's includer that no Rails class is", (
             }),
             method("reset_step", [], { params: PARAMS }),
           ]),
+          ...(beside.length > 0 ? BESIDE : {}),
           SteppedTask: {
             ...entity("SteppedTask", "stepped_task.rb", [
               ...(ownInitialize ? [own] : []),
@@ -422,7 +439,7 @@ describe("compare.ts --calls over a module's includer that no Rails class is", (
             "stepped-task.ts",
             at("stepped-task.ts", [
               method("constructor", calls ?? [], {
-                inlinedFrom: [steps],
+                inlinedFrom: [...beside, steps],
                 assignedIvars,
                 ...(calls === null ? { calls: undefined, callArgs: undefined } : {}),
               }),
@@ -487,6 +504,20 @@ describe("compare.ts --calls over a module's includer that no Rails class is", (
     expect(stepped({ ownInitialize: true }).missing).toEqual([
       "announce_step → announceStep|_announceStep",
     ]);
+  });
+
+  it.each([
+    ["a guarded tag", { module: "Late", firstLine: 8, lastLine: 10, guarded: true as const }],
+    ["a new tag", { module: "Steps::ClassMethods", hook: "new", firstLine: 12, lastLine: 14 }],
+  ])("pairs the constructor past %s beside the initialize tag", (_kind, extra) => {
+    const { pairs, missing } = stepped({
+      beside: [tag({ file: STEPS_FILE, ...extra })],
+      assignedIvars: [],
+    });
+    expect(pairs.pairs ?? pairs).toEqual([
+      expect.objectContaining({ owner: "Base", rubyModule: "SteppedTask" }),
+    ]);
+    expect(missing).toEqual(["announce_step → announceStep|_announceStep", "@step → _step"]);
   });
 
   it("pairs the constructor with the module and not with a class nested in it", () => {

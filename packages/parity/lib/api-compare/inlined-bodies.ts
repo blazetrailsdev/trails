@@ -161,10 +161,16 @@ export function includerOf(mod: ClassInfo, fqn: string): ClassInfo {
   };
 }
 
+function modulesOfInitializeTags(tags: readonly InlinedFrom[]): string[] {
+  return tags
+    .filter((tag) => tag.hook === "initialize" && tag.guarded !== true)
+    .map((tag) => tag.module);
+}
+
 /**
- * The module of a Ruby file that explains a constructor's tags: every cited
- * module is among the ancestors {@link includerOf} gives its includer.
- * Undefined when none does, or when several do and none is named `owner`.
+ * The module of a Ruby file that explains a constructor's tags: every module
+ * an unguarded `initialize` tag cites is among the ancestors {@link includerOf}
+ * gives its includer. Undefined when none does, or when several do and none is named `owner`.
  */
 export function moduleOfTaggedConstructor(
   owner: string,
@@ -173,12 +179,14 @@ export function moduleOfTaggedConstructor(
   modules: Record<string, unknown>,
   resolve: (incName: string, contextFqn: string) => string,
 ): string | undefined {
+  const cited = modulesOfInitializeTags(tags);
+  if (cited.length === 0) return undefined;
   const explains = mirrored
     .filter(({ fqn, info }) => {
       if (!Object.hasOwn(modules, fqn)) return false;
       const ancestors = moduleAncestors(includerOf(info, fqn), fqn, modules, resolve);
       const held = [...ancestors.prepended, ...ancestors.included];
-      return tags.every((tag) => held.includes(tag.module));
+      return cited.every((module) => held.includes(module));
     })
     .map(({ fqn }) => fqn);
   if (explains.length < 2) return explains[0];
@@ -231,10 +239,10 @@ export function claimsTaggedConstructor(
   held: () => ReadonlySet<string>,
 ): boolean {
   if (shortName(fqn) === shortName(owner)) return true;
-  const cited = tags.filter((tag) => tag.hook === "initialize" && tag.guarded !== true);
+  const cited = modulesOfInitializeTags(tags);
   if (cited.length === 0) return true;
   const modules = held();
-  return cited.every((tag) => modules.has(tag.module));
+  return cited.every((module) => modules.has(module));
 }
 
 /** The ancestors that define `hook` in the class's own Ruby file. */
