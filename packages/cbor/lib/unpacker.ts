@@ -4,7 +4,7 @@ import { EOFError } from "@blazetrails/ruby-compat/eof-error";
 import { Hash } from "@blazetrails/ruby-compat/hash";
 import { rbObjIsKindOf } from "@blazetrails/ruby-compat/include";
 import { rbDbl2num } from "@blazetrails/ruby-compat/numeric";
-import { rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
+import { rbFSend, rbObjClassname, rbObjRespondTo } from "@blazetrails/ruby-compat/object";
 import { rbRegInitStr } from "@blazetrails/ruby-compat/regexp";
 import { stringValue } from "@blazetrails/ruby-compat/string/support";
 import { URI } from "@blazetrails/ruby-compat/uri";
@@ -20,6 +20,7 @@ export interface UnpackerOptions {
     | readonly number[]
     | ReadonlySet<number>
     | ReadonlyMap<number, unknown>
+    | Readonly<Record<number, unknown>>
     | { isInclude(tag: number): unknown }
     | null;
 }
@@ -97,19 +98,13 @@ function rbIntegerUnpack(bytes: Uint8Array): bigint {
   return BigInt(`0x${hex.join("")}`);
 }
 
-function rbHashAset(hash: object, key: unknown, value: unknown): object {
-  if (hash instanceof Hash) {
-    hash.set(key, value);
-    return hash;
+function hashFromPairs(pairs: [unknown, unknown][]): object {
+  if (pairs.every(([key]) => typeof key === "string" && key !== "__proto__")) {
+    return Object.fromEntries(pairs as [string, unknown][]);
   }
-  if (typeof key === "string" && key !== "__proto__") {
-    (hash as Record<string, unknown>)[key] = value;
-    return hash;
-  }
-  const converted = new Hash<unknown, unknown>();
-  for (const [k, v] of Object.entries(hash)) converted.set(k, v);
-  converted.set(key, value);
-  return converted;
+  const hash = new Hash<unknown, unknown>();
+  for (const [key, value] of pairs) hash.set(key, value);
+  return hash;
 }
 
 export class Unpacker {
@@ -175,9 +170,12 @@ export class Unpacker {
   setReconstructFromTags(options: unknown): void {
     if (!rbObjIsKindOf(options, Hash)) return;
     const tags = (options as UnpackerOptions).reconstructFromTags;
-    if (tags != null && rbObjRespondTo(tags, "isInclude")) {
-      this.reconstructRegexp = this.isIncludeTag(tags, TAG_RE);
-      this.reconstructUri = this.isIncludeTag(tags, TAG_URI);
+    const includeP = "isInclude";
+    if (tags != null && rbObjRespondTo(tags, includeP)) {
+      const regexp = rbFSend(tags, includeP, TAG_RE);
+      this.reconstructRegexp = regexp != null && regexp !== false;
+      const uri = rbFSend(tags, includeP, TAG_URI);
+      this.reconstructUri = uri != null && uri !== false;
     }
   }
 
@@ -283,18 +281,6 @@ export class Unpacker {
     this.readingRaw = null;
     this.readingRawRemaining = 0;
     return null;
-  }
-
-  private isIncludeTag(
-    tags: NonNullable<UnpackerOptions["reconstructFromTags"]>,
-    tag: number,
-  ): boolean {
-    const v = Array.isArray(tags)
-      ? tags.includes(tag)
-      : tags instanceof Set || tags instanceof Map
-        ? tags.has(tag)
-        : (tags as { isInclude(tag: number): unknown }).isInclude(tag);
-    return v != null && v !== false;
   }
 
   private *enumFor(): Generator<unknown, void> {
@@ -518,7 +504,7 @@ export class Unpacker {
         return this.stackPush(
           STACK_TYPE_MAP_KEY,
           Number(BigInt.asUintN(64, BigInt(this.val) * 2n)),
-          {},
+          [],
         );
       case MT_TAG * 8 + 6:
       case MT_TAG * 8 + 5:
@@ -581,7 +567,7 @@ export class Unpacker {
         if (ai === AI_INDEF) return this.stackPush(STACK_TYPE_ARRAY_INDEF, 0, []);
         break;
       case MT_MAP * 8 + 7:
-        if (ai === AI_INDEF) return this.stackPush(STACK_TYPE_MAP_KEY_INDEF, 0, {});
+        if (ai === AI_INDEF) return this.stackPush(STACK_TYPE_MAP_KEY_INDEF, 0, []);
         break;
       case MT_PRIM * 8 + 7:
         if (ai === AI_INDEF) return PRIMITIVE_BREAK;
@@ -663,7 +649,7 @@ export class Unpacker {
                 top.type = STACK_TYPE_MAP_VALUE;
                 break;
               case STACK_TYPE_MAP_VALUE:
-                top.object = rbHashAset(top.object as object, top.key, this.lastObject);
+                (top.object as [unknown, unknown][]).push([top.key, this.lastObject]);
                 top.type = STACK_TYPE_MAP_KEY;
                 break;
               case STACK_TYPE_TAG:
@@ -679,7 +665,7 @@ export class Unpacker {
                 top.type = STACK_TYPE_MAP_VALUE_INDEF;
                 continue read;
               case STACK_TYPE_MAP_VALUE_INDEF:
-                top.object = rbHashAset(top.object as object, top.key, this.lastObject);
+                (top.object as [unknown, unknown][]).push([top.key, this.lastObject]);
                 top.type = STACK_TYPE_MAP_KEY_INDEF;
                 continue read;
               case STACK_TYPE_STRING_INDEF:
@@ -703,7 +689,11 @@ export class Unpacker {
 
             if (count !== 0) continue read;
           }
-          this.objectComplete(top.object);
+          this.objectComplete(
+            top.type === STACK_TYPE_MAP_KEY || top.type === STACK_TYPE_MAP_KEY_INDEF
+              ? hashFromPairs(top.object as [unknown, unknown][])
+              : top.object,
+          );
         }
         if (this.stackPop() <= targetStackDepth) {
           return PRIMITIVE_OBJECT_COMPLETE;
@@ -714,7 +704,7 @@ export class Unpacker {
   }
 
   private unpackerSkip(targetStackDepth: number): number {
-    while (true) {
+    skip: while (true) {
       let r = this.readPrimitive();
       if (r < 0) {
         return r;
@@ -729,16 +719,41 @@ export class Unpacker {
 
       while (true) {
         const top = this.stack.at(-1)!;
-        if (top.type <= STACK_TYPE_MAP_VALUE_INDEF) {
-          if (r === PRIMITIVE_BREAK) {
-            return PRIMITIVE_INVALID_BYTE;
+        if (top.type <= STACK_TYPE_MAP_VALUE_INDEF && r === PRIMITIVE_BREAK) {
+          return PRIMITIVE_INVALID_BYTE;
+        }
+        let object: unknown = null;
+        switch (top.type) {
+          case STACK_TYPE_ARRAY_INDEF:
+            if (r === PRIMITIVE_BREAK) break;
+            continue skip;
+          case STACK_TYPE_MAP_KEY_INDEF:
+            if (r === PRIMITIVE_BREAK) break;
+            top.type = STACK_TYPE_MAP_VALUE_INDEF;
+            continue skip;
+          case STACK_TYPE_MAP_VALUE_INDEF:
+            top.type = STACK_TYPE_MAP_KEY_INDEF;
+            continue skip;
+          case STACK_TYPE_STRING_INDEF:
+            if (r === PRIMITIVE_BREAK) {
+              object = top.count === 1 ? "" : new Uint8Array(0);
+              break;
+            }
+            if (typeof this.lastObject !== "string" && !(this.lastObject instanceof Uint8Array)) {
+              return PRIMITIVE_INVALID_BYTE;
+            }
+            if ((typeof this.lastObject === "string") !== (top.count === 1)) {
+              return PRIMITIVE_INVALID_BYTE;
+            }
+            continue skip;
+          default: {
+            const count = --top.count;
+
+            if (count !== 0) continue skip;
           }
-          if (--top.count !== 0) break;
-        } else if (r !== PRIMITIVE_BREAK) {
-          break;
         }
 
-        this.objectComplete(null);
+        this.objectComplete(object);
         if (this.stackPop() <= targetStackDepth) {
           return PRIMITIVE_OBJECT_COMPLETE;
         }

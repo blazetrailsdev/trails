@@ -12,7 +12,7 @@ import {
 } from "@blazetrails/ruby-compat";
 import { Range } from "@blazetrails/ruby-compat/range";
 import { Time } from "@blazetrails/date";
-import { URI } from "@blazetrails/ruby-compat/uri";
+import { InvalidURIError, URI } from "@blazetrails/ruby-compat/uri";
 import { CBOR } from "../lib/index.js";
 
 const bytes = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
@@ -140,7 +140,13 @@ describe("CBOR.decode", () => {
   it("reads the tags to reconstruct from anything that answers include?", () => {
     const uri = bytes("d82068687474703a2f2f61");
     expect(CBOR.decode(uri)).toEqual(new CBOR.Tagged(32, "http://a"));
-    for (const tags of [[32], new Set([32]), new Map([[32, true]]), new Range(32, 35)]) {
+    for (const tags of [
+      [32],
+      new Set([32]),
+      new Map([[32, true]]),
+      { 32: true },
+      new Range(32, 35),
+    ]) {
       expect(String(CBOR.decode(uri, { reconstructFromTags: tags }))).toBe("http://a");
     }
   });
@@ -155,6 +161,21 @@ describe("CBOR.decode", () => {
       [bytes("62"), 12],
     ]);
     expect(CBOR.decode(bytes("a17f6161ff01"), { symbolizeKeys: true })).toEqual({ a: 1 });
+  });
+
+  it("keeps the encoded order of a map that has a key other than a string", () => {
+    const decoded = CBOR.decode(bytes("a36162016131020304")) as Hash<unknown, unknown>;
+    expect([...decoded]).toEqual([
+      ["b", 1],
+      ["1", 2],
+      [3, 4],
+    ]);
+  });
+
+  it("raises InvalidURIError for a URI that is not text", () => {
+    expect(() => CBOR.decode(bytes("d82005"), { reconstructFromTags: [32] })).toThrow(
+      InvalidURIError,
+    );
   });
 
   it("does not share memory with its input", () => {
@@ -173,6 +194,8 @@ describe("CBOR::Unpacker", () => {
       "829f01ffbf01617aff",
       "7f6161ff",
       "c19f9fffff",
+      "7f7f6161ffff",
+      "bfbf0102ff03ff",
     ]) {
       const unpacker = unpackerFor(container + "02");
       expect(unpacker.skip()).toBe(null);
@@ -183,6 +206,13 @@ describe("CBOR::Unpacker", () => {
   it("raises for a break skipped inside a definite container", () => {
     expect(() => unpackerFor("82ff0000").skip()).toThrow(CBOR.MalformedFormatError);
     expect(() => unpackerFor("9bffffffffffffffffff").skip()).toThrow(CBOR.MalformedFormatError);
+  });
+
+  it("raises on skip where read raises inside an indefinite-length container", () => {
+    for (const container of ["bf01ff", "7f01ff", "7f4101ff", "5f6161ff", "7f9f01ffff"]) {
+      expect(() => unpackerFor(container).read()).toThrow(CBOR.MalformedFormatError);
+      expect(() => unpackerFor(container).skip()).toThrow(CBOR.MalformedFormatError);
+    }
   });
 
   it("does not consume the nil skip_nil answers for", () => {
@@ -223,6 +253,24 @@ describe("CBOR", () => {
     expect(() => new CBOR.Packer(new StringIO(), 5)).toThrow(
       new ArgumentError("expected Hash but found StringIO."),
     );
+  });
+});
+
+describe("CBOR::Buffer#to_a", () => {
+  it("answers copies", () => {
+    const buffer = new CBOR.Buffer();
+    buffer.write("abc");
+    buffer.toA()[0].fill(0);
+    expect(hex(buffer.toString())).toBe("616263");
+  });
+});
+
+describe("to_cbor", () => {
+  it("encodes a Map as it does a Hash", () => {
+    expect(hex(rbFSend(new Map([[1, 2]]), "toCbor") as Uint8Array)).toBe("a10102");
+    const packer = new CBOR.Packer();
+    expect(rbFSend(new Map([[1, 2]]), "toCbor", packer)).toBe(packer);
+    expect(hex(packer.toString())).toBe("a10102");
   });
 });
 

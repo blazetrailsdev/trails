@@ -50,17 +50,20 @@ encodes by defining `toCbor(packer)`.
 
 ## Where the port differs from the gem
 
-- **`Unpacker#skip` ends at a break.** In the gem, skipping an
-  indefinite-length array or map (`9f 01 ff`), or a break inside a definite one,
-  counts down from 2^64 and hangs. Here an indefinite-length container ends at
-  its break, and a break inside a definite one raises `MalformedFormatError`, as
-  `Unpacker#read` does for both.
+- **`Unpacker#skip` reads a break as `Unpacker#read` does.** The gem never clears
+  a break it skips. Skipping an indefinite-length array or map (`9f 01 ff`)
+  counts down from 2^64 and hangs, and a break inside a definite one is counted
+  as every element left, so `82 ff` is accepted and a long one spins for its
+  whole length. Here an indefinite-length container ends at its break, and a
+  break or a chunk `read` rejects raises `MalformedFormatError`.
+- **A time past the year 275760**, or as far back, raises `RangeError` for tag 1,
+  which is the limit of `Temporal`. A Ruby `Time` has none.
 - **Invalid UTF-8 in a text string** decodes with U+FFFD in place of the bad
   bytes, because a JS string holds no invalid bytes. The gem keeps the bytes.
   With `symbolizeKeys`, such a key is the symbol of its bytes read as Latin-1.
 - **A signaling NaN of four or eight bytes** (`fa7f81ffff`) comes back quiet,
   as V8 may set the quiet bit of any NaN. The gem keeps the payload.
 - **Integer-like string keys** (`"1"`) of a plain object come first, in number
-  order, which is how a JS object orders its keys. Use a `Map` or a `Hash` where
-  the encoded order matters.
+  order, which is how a JS object orders its keys. To encode them in another
+  order, pass a `Map` or a `Hash`.
 - **A whole `number` is an Integer**, `-0` included, so `1.0` encodes as `01`.

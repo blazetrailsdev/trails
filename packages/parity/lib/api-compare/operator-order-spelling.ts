@@ -51,6 +51,7 @@ export const OPERATOR_SPELLING_BY_FQN: Record<string, Record<string, string[]>> 
     ">>": ["bitwiseShiftRight"],
     "~@": ["bitwiseNot"],
   },
+  "CBOR::Buffer": { "<<": ["append"] },
   "Chronic::Repeater": { "<=>": ["compareTo"] },
   "Kredis::Types::Hash": { "[]": ["get"], "[]=": ["set"] },
   "Kredis::Types::List": { "<<": ["push"] },

@@ -2,6 +2,7 @@ import { ArgumentError } from "../argument-error.js";
 import { rbInspect, TopLevel } from "../object.js";
 import { rbStrDump } from "../string/convert.js";
 import { stringValue } from "../string/support.js";
+import { TypeError } from "../type-error.js";
 import type { Generic } from "./generic.js";
 
 /**
@@ -133,7 +134,12 @@ export class RFC3986Parser {
   /** `split` (`vendor/ruby/v3.3.11/lib/uri/rfc3986_parser.rb:77`), whose `uri.to_str` (`:79`) is `stringValue`. */
   split(uri: string | Uint8Array): SplitComponents {
     const str = uri;
-    uri = stringValue(uri);
+    try {
+      uri = stringValue(uri);
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      throw new TopLevel.URI!.InvalidURIError(`bad URI(is not URI?): ${rbInspect(str)}`);
+    }
     // eslint-disable-next-line no-control-regex
     if (!/^[\x00-\x7f]*$/.test(uri)) {
       throw new TopLevel.URI!.InvalidURIError(`URI must be ascii only ${rbStrDump(str)}`);

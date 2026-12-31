@@ -171,13 +171,8 @@ export class Packer {
     return this.buffer.isEmpty();
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  toStr(): Uint8Array {
-    return this.buffer.toStr();
-  }
-
   toString(): Uint8Array {
-    return this.toStr();
+    return this.buffer.toString();
   }
 
   toA(): Uint8Array[] {

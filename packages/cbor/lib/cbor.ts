@@ -32,7 +32,7 @@ function messagePackPack(argv: unknown[]): Uint8Array | null {
     pk.flush();
     retval = null;
   } else {
-    retval = pk.toStr();
+    retval = pk.toString();
   }
 
   pk.clear();

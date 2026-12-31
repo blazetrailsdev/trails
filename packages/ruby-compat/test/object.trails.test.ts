@@ -1659,6 +1659,15 @@ describe("Kernel#send to a method on a core class seat", () => {
     unseat(rbCArray);
   });
 
+  it("sends a Map a method Hash is reopened with", () => {
+    rbModDefineMethod(Hash, "seatedSize", function (this: Map<unknown, unknown>) {
+      return this.size;
+    });
+    expect(rbFSend(new Map([[1, 2]]), "seatedSize")).toBe(1);
+    expect(Object.hasOwn(Map.prototype, "seatedSize")).toBe(false);
+    delete (Hash.prototype as { seatedSize?: unknown }).seatedSize;
+  });
+
   it("reaches rbCRegexp's seat for a regular expression, and leaves RegExp.prototype alone", () => {
     rbModDefineMethod(rbCRegexp, "seatedSelf", () => "Regexp");
     expect(rbFSend(/a/, "seatedSelf")).toBe("Regexp");

@@ -175,7 +175,6 @@ export class Buffer {
     return length;
   }
 
-  /** @noRailsEquivalent PERMANENT */
   append(data: string | Uint8Array): this {
     if (!(data instanceof Uint8Array)) {
       data = stringValue(data);
@@ -245,7 +244,7 @@ export class Buffer {
     }
 
     if (this._io == null && buffer == null && this.size() <= n) {
-      const str = this.toStr();
+      const str = this.toString();
       this.clear();
 
       if (str.length === 0) {
@@ -289,8 +288,7 @@ export class Buffer {
     return this.flushToIo(io, "write", true);
   }
 
-  /** @noRailsEquivalent PERMANENT */
-  toStr(): Uint8Array {
+  toString(): Uint8Array {
     if (this.chunks.length === 0) {
       return new Uint8Array(0);
     }
@@ -300,15 +298,11 @@ export class Buffer {
     return concat(this.chunks);
   }
 
-  toString(): Uint8Array {
-    return this.toStr();
-  }
-
   toA(): Uint8Array[] {
     if (this.chunks.length === 0) {
-      return [this.toStr()];
+      return [this.toString()];
     }
-    return [...this.chunks];
+    return this.chunks.map((chunk) => new Uint8Array(chunk));
   }
 
   /**
@@ -587,7 +581,7 @@ export class Buffer {
 
   private bufferReadAll(out: unknown): Uint8Array {
     if (out == null && this._io == null) {
-      const str = this.toStr();
+      const str = this.toString();
       this.clear();
       return str;
     }
