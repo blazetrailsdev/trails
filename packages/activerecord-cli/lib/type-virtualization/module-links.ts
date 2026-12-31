@@ -517,9 +517,9 @@ const reachedBy = bySource((link: Link) =>
     for (const name of unit.names) {
       const owner = classNamed(holderOf(name) ? name.parent : name, link);
       for (const method of owner ? calledStatics(owner, name, link) : []) statics.add(method);
-      const isNew = ts.isNewExpression(name.parent);
-      const isHeld = !isAccess(wrapping(holderOf(name) ? name.parent : name).parent);
-      for (const { members } of owner && isHeld ? ancestorsOf(owner, link) : [])
+      const { parent } = wrapping(holderOf(name) ? name.parent : name);
+      const isNew = ts.isNewExpression(parent);
+      for (const { members } of owner && !isAccess(parent) ? ancestorsOf(owner, link) : [])
         for (const member of members) if (isStatic(member) !== isNew) statics.add(member);
       const target = isImported(name) ? link(name) : undefined;
       const roots = target ? declarationsOf(target) : [];

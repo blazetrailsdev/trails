@@ -212,6 +212,15 @@ export function flowFrom(node: ts.Node, link: Link | undefined): ReturnType<type
     : valueFlow(sourceFile);
 }
 
+function isCarried(node: ts.Node): boolean {
+  const { parent } = node;
+  const { condition } = parent as Partial<ts.ConditionalExpression>;
+  const { argumentExpression } = parent as Partial<ts.ElementAccessExpression>;
+  if (condition === node || argumentExpression === node) return false;
+  if (ts.isBinaryExpression(parent)) return !ASSIGNMENT.test(parent.operatorToken.getText());
+  return /^(Await|ArrayL|Cond|ElementA)/.test(ts.SyntaxKind[parent.kind]);
+}
+
 function flowOver(
   sourceFile: ts.SourceFile,
   others: ReadonlySet<ts.Node> = new Set(),
@@ -482,7 +491,8 @@ function flowOver(
     const declared = isFunction(fn) || isClassNode(fn) ? (fn.name ?? defaultName(fn)) : undefined;
     const isConstructor = fn.kind === ts.SyntaxKind.Constructor;
     const own = isConstructor ? callsOf(fn.parent, seen) : named(declared);
-    const node = wrapping(fn);
+    let node = wrapping(fn);
+    while (isCarried(node)) node = wrapping(node.parent);
     const { parent } = node;
     if (isCalled(parent)) {
       const at = argumentsOf(parent).indexOf(node);
@@ -687,7 +697,8 @@ function flowOver(
       if (node.kind === ThisKeyword) classes.push({ node, instance: false });
       if (ts.isIdentifier(node)) {
         if (/^(Import|NamespaceI|Class|$)/.test(boundAs(node)))
-          classes.push({ node, instance: isInstanceType(node) });
+          for (const at of [node, resolved(node) ?? node])
+            classes.push({ node: at, instance: isInstanceType(node) });
         if (!isClass(node)) follow(keyOf(node)!, deep);
         return;
       }
@@ -778,8 +789,9 @@ function flowOver(
       if (isAccess(node)) return hold(node.expression, "box");
       if (kind === "list") return;
       node.forEachChild((child) => {
-        if (/^(BindingE|VariableD|ShorthandP)/.test(ts.SyntaxKind[child.kind]))
-          hold((child as ts.BindingElement).name!, "any");
+        const { name } = child as Partial<ts.BindingElement>;
+        if (name && /^(BindingE|VariableD|ShorthandP)/.test(ts.SyntaxKind[child.kind]))
+          hold(name, "any");
         else if (ts.isPropertyAssignment(child)) hold(child.initializer, "any");
         else if (ts.isArrayLiteralExpression(node)) hold(child, "any");
       });
@@ -842,9 +854,6 @@ function flowOver(
       if (fn.kind === ts.SyntaxKind.GetAccessor) holdKey(keyOf(fn.name), kind);
       for (const { call, callback } of callsOf(fn))
         if (call) pending.push([call, callback ? "any" : kind]);
-      const { modifiers } = fn as Partial<ts.FunctionDeclaration>;
-      const isAsync = modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword);
-      if (isAsync && kind !== "box") returned(fn, "box");
     };
     const flow = (node: ts.Node, kind: Kind): void => {
       const { parent } = node;
@@ -863,6 +872,10 @@ function flowOver(
           holdCallbacks(args);
           if (ITERATES.test(accessName(parent) ?? "")) changed ||= args.some(isHiddenFunction);
           pending.push([called ?? parent, "any"]);
+        } else if (called && accessName(parent) === "then") {
+          for (const { parameters } of argumentsOf(called).flatMap(callbacksOf))
+            if (parameters[0]) hold(parameters[0].name, "list");
+          pending.push([called, "box"]);
         }
         return;
       }

@@ -493,7 +493,7 @@ export const store: any = { add(l: any) { this.k = l; }, get() { return this.k; 
 class I { k: any; add(l: any) { this.k = l; } get() { return this.k; } } class H { static k: any; static add(l: any) { this.k = l; } static get() { return this.k; } }
 export const one = new I(); export const obj = { W: H }; export const M = H;
 export const E = class { static k: any; static add(l: any) { this.k = l; } static get() { return this.k; } };
-export function curry(l: any) { return () => l; }
+export function curry(l: any) { return () => l; } export function picks(l: any) { return l ? [() => l] : null; } export class Holder { constructor(private l: any) {} get() { return this.l; } }
 export async function defers(l: any) { return l; }
 export function counts(l: any, o: any) { o.l = [arguments.length, arguments[1]]; }
 export class Dp { static a(k: any) { this.b(k); } static b(k: any) { log(k); } static c(k: any) { this.d(k); } static d(k: any) { this.e(k); } static e(k: any) { k.x = []; } }
@@ -529,9 +529,7 @@ export default class {
       ...containers.matchAll(/export (?:class|async function|function|const) (\w+)/g),
     ];
     const named = (text: string) => {
-      const used = exported
-        .map(([, name]) => name)
-        .filter((name) => RegExp(`\\b${name}\\b`).test(text));
+      const used = exported.flatMap(([, n]) => (RegExp(`\\b${n}\\b`).test(text) ? n : []));
       return `import { ${used} } from "./c.js";\nconst b: any = { errors: [] };\n${text}`;
     };
     const sub = `import { Lists } from "./f.js";
@@ -738,6 +736,9 @@ export class Sub extends Lists {
         [`a list ${s} keeps in a module`, `${useC}c.${s}.add(Post.x);\nc.${s}.get().push("a");`],
       ]),
       ["a returned function's list", named(`curry(Post.x)().push("a");`)],
+      ["a chosen function's list", named(`picks(Post.x)![0]().push("a");`)],
+      ["a new namespaced class's list", `${useC}new c.Holder(Post.x).get().push("a");`],
+      ["a list beside a hole", `(([, l]: any) => l.push("a"))([1, Post.x]);`],
       ["an async function's list", named(`defers(Post.x).then((l: any) => { l.push("a"); });`)],
       ["an overridden middle method's model", named(`Ds.a(Post);\nDp.a(User);`)],
       ["a module held as an any const", `const m: any = await import(FROM);\nm.Post.x = [];`],
@@ -932,6 +933,8 @@ export class Sub extends Lists {
       ["a const read from itself", `import { selfs } from "./s.js";\nselfs(Post.x);`],
       ["a passed read's result", `${useStored}sums(Post.x, b);\nb[key].push("a");`],
       ["a list a method reads", named(`store.read(Post.x);\nstore.get().push("a");`)],
+      ["a copied async list", named(`(await defers(Post.x)).map(String).push("a");`)],
+      ["a hole beside a read", named(`const [, l] = await defers(Post.x);\nlog(l);`)],
       ["a deferred read", named(`defers(Post.x).then((l: any) => l.join());`)],
       ["a function that counts its arguments", named(`counts(Post.x, b);\nb.l[key].push("a");`)],
       ["a value a static computes", named(`W.reads(Post.x, b);\nb[key].push("a");`)],
