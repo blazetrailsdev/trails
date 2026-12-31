@@ -2,7 +2,8 @@ import {
   ParallelizeExecutor,
   type ParallelExecutor,
 } from "@blazetrails/activesupport/testing/parallelize-executor";
-import { TestDatabases } from "@blazetrails/activerecord/test-databases";
+import { Parallelization } from "@blazetrails/activesupport/testing/parallelization";
+import "@blazetrails/activerecord/test-databases";
 import { env, setEnv } from "@blazetrails/ruby-compat/process-adapter";
 import { TestParser } from "./test-parser.js";
 
@@ -41,7 +42,7 @@ export async function parallelize({ vitest }: TestProject): Promise<void> {
     size,
     async start() {
       await import("../testing/maintain-test-schema.js");
-      if (parallelizeWith === "processes") await TestDatabases.beforeFork(size);
+      if (parallelizeWith === "processes") await new Parallelization(size).beforeFork();
       for (const project of projects) project.config.maxWorkers = size;
       setEnv("TRAILS_TEST_PARALLELIZE_WITH", parallelizeWith);
     },

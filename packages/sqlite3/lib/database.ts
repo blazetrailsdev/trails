@@ -581,11 +581,23 @@ export class Database<E extends EngineDatabase = EngineDatabase> {
   }
 
   changes(): number | Promise<number> {
-    return this._engine.changes();
+    let r: number | Promise<number>;
+    try {
+      r = this._busyRetry(() => this._engine.changes()) as typeof r;
+    } catch (e) {
+      rbSqlite3Raise(e, this._engine);
+    }
+    return r instanceof Promise ? r.catch((e: unknown) => rbSqlite3Raise(e, this._engine)) : r;
   }
 
   totalChanges(): number | Promise<number> {
-    return this._engine.totalChanges();
+    let r: number | Promise<number>;
+    try {
+      r = this._busyRetry(() => this._engine.totalChanges()) as typeof r;
+    } catch (e) {
+      rbSqlite3Raise(e, this._engine);
+    }
+    return r instanceof Promise ? r.catch((e: unknown) => rbSqlite3Raise(e, this._engine)) : r;
   }
 
   setAuthorizer(authorizer: Authorizer | null): this {

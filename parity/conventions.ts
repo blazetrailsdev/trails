@@ -856,30 +856,23 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "ActiveSupport::Testing::Parallelization (testing/parallelization.rb) " +
       "forks OS processes, hands each one a DRb queue and re-runs the setup " +
       "hooks in the child. vitest owns process/worker parallelism in trails — " +
-      "the pool, the work distribution and the per-worker setup are all its " +
-      "config, not something the port reimplements — so there is no trails " +
-      "object for `size` / `shutdown` / the fork hooks to hang off. Scoped to " +
-      "parallelization.rb so `size`, `shutdown` and `initialize` stay expected " +
-      "everywhere else.",
-    names: [
-      "after_fork_hooks",
-      "run_cleanup_hooks",
-      "initialize",
-      "size",
-      "shutdown",
-      "after_fork_hook",
-      "run_cleanup_hook",
-    ],
+      "the pool and the work distribution are its config, not something the " +
+      "port reimplements — so there is no worker pool for `shutdown` to wait " +
+      "on. The hook lists are ported. Scoped to parallelization.rb so " +
+      "`shutdown` stays expected everywhere else.",
+    names: ["shutdown"],
     rubyFiles: ["testing/parallelization.rb"],
   },
   {
     reason:
       "The minitest runner plumbing on ActiveSupport::TestCase " +
-      "(test_case.rb): `parallelize` / `parallelize_setup` / `parallelize_teardown` configure " +
-      "the fork-based parallel runner (see the parallelization.rb group), " +
-      "and `method_name` is the `alias_method :method_name, :name` onto " +
-      "Minitest::Test#name. vitest is the runner in trails: it owns worker " +
-      "parallelism, so none of these has a port to point at. `test_order` / " +
+      "(test_case.rb). `parallelize` is ported as a function, not a TestCase class " +
+      "method: vitest starts its workers from the main process, so an app calls " +
+      "`parallelize` of packages/trailties/lib/test-unit/parallelize.ts from its " +
+      "test/global-setup.ts. `parallelize_before_fork`, `parallelize_setup` and " +
+      "`parallelize_teardown` are ported on TestCase and are NOT skipped. " +
+      "`method_name` is the `alias_method :method_name, :name` onto " +
+      "Minitest::Test#name. `test_order` / " +
       "`test_order=` are NOT skipped: they read and write the " +
       "`ActiveSupport.test_order` global (test_case.rb:34-46, " +
       "active_support.rb:100), a value seat that is portable whoever runs " +
@@ -890,7 +883,7 @@ export const SCOPED_SKIP_GROUPS: ScopedSkipGroup[] = [
       "assert_difference, assert_changes, assert_deprecated, stub_const, the " +
       "TimeHelpers travel/freeze family) are NOT skipped: they are portable and " +
       "still counted against testing/assertions.rb and its siblings.",
-    names: ["method_name", "parallelize", "parallelize_setup", "parallelize_teardown"],
+    names: ["method_name", "parallelize"],
     rubyFiles: ["test_case.rb"],
   },
   {

@@ -2,6 +2,7 @@ import { include, onLoad, type Extended } from "@blazetrails/activesupport";
 import { TestCase } from "@blazetrails/activesupport/test-case";
 import "@blazetrails/activesupport/testing/autorun";
 import { registerSpecType } from "@blazetrails/activesupport/testing/autorun";
+import { Parallelization } from "@blazetrails/activesupport/testing/parallelization";
 import { TestDatabases } from "@blazetrails/activerecord/test-databases";
 import { TestFixtures, type ClassMethods } from "@blazetrails/activerecord/test-fixtures";
 import { QueryAssertions } from "@blazetrails/activerecord/testing/query-assertions";
@@ -13,6 +14,7 @@ import { ActionMailer } from "@blazetrails/actionmailer/namespaces";
 import { ActiveJob } from "@blazetrails/activejob";
 import type { TestCase as ActionControllerTestCase } from "@blazetrails/actionpack/testing";
 import { Trails } from "./trails.js";
+import { beforeAll } from "vitest";
 
 declare module "@blazetrails/activesupport/test-case" {
   namespace TestCase {
@@ -52,8 +54,22 @@ if (env.ENGINE_ROOT != null) setEngineRoot(env.ENGINE_ROOT);
 
 /** @inventedArm if — PERMANENT */
 if (env.TRAILS_TEST_PARALLELIZE_WITH === "processes") {
-  TestCase.parallelWorkerId = Number(env.VITEST_POOL_ID) - 1;
-  await TestDatabases.afterFork(TestCase.parallelWorkerId);
+  const number = (TestCase.parallelWorkerId = Number(env.VITEST_POOL_ID) - 1);
+  let called = 0;
+  const afterFork = async (): Promise<void> => {
+    while (called < Parallelization.afterForkHooks.length) {
+      await Parallelization.afterForkHooks[called++](number);
+    }
+  };
+  await afterFork();
+  beforeAll(afterFork, 0);
+  (
+    globalThis as typeof globalThis & {
+      __vitest_worker__: { onCleanup(listener: () => Promise<void>): void };
+    }
+  ).__vitest_worker__.onCleanup(async () => {
+    for (const cb of Parallelization.runCleanupHooks) await cb(number);
+  });
 }
 
 await import("./testing/maintain-test-schema.js");

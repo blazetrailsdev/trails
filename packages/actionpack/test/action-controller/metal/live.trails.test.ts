@@ -24,9 +24,9 @@ describe("ActionController::Live::Response", () => {
       .spyOn(LiveBuffer.prototype, "isConnected", "get")
       .mockImplementation(() => ++checks < LiveBuffer.queueSize!);
     try {
-      await expect(
+      expect(() =>
         response.setBody(Array.from({ length: LiveBuffer.queueSize! + 2 }, (_, i) => `part${i}`)),
-      ).rejects.toThrow(ClientDisconnected);
+      ).toThrow(ClientDisconnected);
       expect(checks).toBe(LiveBuffer.queueSize);
     } finally {
       isConnected.mockRestore();

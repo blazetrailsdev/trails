@@ -388,8 +388,10 @@ export class CollectionProxy<T extends Base = Base> extends Relation<T, boolean>
     return this._association.isFindFromTarget();
   }
 
-  override async inspect(): Promise<string> {
-    if (this.isFindFromTarget()) await this.loadTarget();
+  override inspect(): string | Promise<string> {
+    if (this.isFindFromTarget() && !this._isRecordsSynchronous) {
+      return this.loadTarget().then(() => super.inspect());
+    }
     return super.inspect();
   }
 

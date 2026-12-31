@@ -111,7 +111,7 @@ export class Queue<T = unknown> {
    * @noRailsEquivalent PERMANENT — Ruby core `Thread::Queue#push`
    * (`vendor/ruby/v3.3.11/thread_sync.c:1068`).
    */
-  push(this: SizedQueue<T>, obj: T): Promise<this>;
+  push(this: SizedQueue<T>, obj: T): this | Promise<this>;
   push(obj: T): this;
   push(obj: T): this | Promise<this> {
     return queueDoPush(this, queuePtr<T>(this), obj) as this;
@@ -243,14 +243,15 @@ export class SizedQueue<T = unknown> extends Queue<T> {
    * a woken promise resumes only on a later microtask, so here the object waits
    * on the push queue with its pusher and the wakeup enqueues it; a push also
    * waits while any pusher is asleep (`num_waiting_push`), keeping arrival
-   * order.
+   * order. A push that finds room never sleeps, so it answers the queue itself
+   * and not a promise.
    *
    * @noRailsEquivalent PERMANENT — Ruby core `Thread::SizedQueue#push`
    * (`vendor/ruby/v3.3.11/thread_sync.c:1338`).
    */
-  override push(this: SizedQueue<T>, object: T): Promise<this>;
+  override push(this: SizedQueue<T>, object: T): this | Promise<this>;
   override push(object: T): never;
-  override push(object: T): Promise<this> {
+  override push(object: T): this | Promise<this> {
     const sq = queuePtr<T>(this);
 
     if (sq.que.length >= sq.max || sq.pushq.length > 0) {
@@ -268,8 +269,7 @@ export class SizedQueue<T = unknown> extends Queue<T> {
       return Promise.resolve(adapter.blocking ? adapter.blocking(pushed) : pushed);
     }
 
-    queueDoPush(this, sq, object);
-    return Promise.resolve(this);
+    return queueDoPush(this, sq, object) as this;
   }
 
   /**

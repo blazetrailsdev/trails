@@ -61,6 +61,10 @@ class AnimalsRecord extends Base {
 }
 await AnimalsRecord.connectsTo({ database: { writing: ":animals" } });
 
+it("has run the app's parallelizeSetup, with its number", () => {
+  expect((globalThis as { setups?: string[] }).setups).toEqual([env.VITEST_POOL_ID]);
+});
+
 it("has its own databases", async () => {
   const worker = Number(env.VITEST_POOL_ID) - 1;
   for (const [klass, name, table] of [
@@ -70,6 +74,19 @@ it("has its own databases", async () => {
     expect(klass.connectionDbConfig().database).toBe(\`storage/\${name}.sqlite3_\${worker}\`);
     expect(await klass.withConnection((conn) => conn.tableExists(table))).toBe(true);
   }
+});
+`;
+
+const PARALLELIZE = `
+const { TestCase: ParallelTestCase } = await import("@blazetrails/activesupport/test-case");
+const { File: RbFile } = await import("@blazetrails/ruby-compat/file");
+const setups: string[] = ((globalThis as { setups?: string[] }).setups = []);
+ParallelTestCase.parallelizeSetup(async (worker) => {
+  await Promise.resolve();
+  setups.push(String(worker + 1));
+});
+ParallelTestCase.parallelizeTeardown((worker) => {
+  RbFile.write("tmp/teardown-" + worker, "");
 });
 `;
 
@@ -163,6 +180,10 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
         },
       },`,
     );
+    write(
+      "test/test-helper.ts",
+      `${File.read(File.join(app.root, "test/test-helper.ts"))}${PARALLELIZE}`,
+    );
     write("config/database.ts", DATABASE);
     write("db/schema.ts", schema("posts"));
     write("db/animals_schema.ts", schema("dogs"));
@@ -191,7 +212,7 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
       "--no-color",
     );
     expect(passed, output).toBe(true);
-    expect(output).toMatch(/Tests +8 passed \(8\)/);
+    expect(output).toMatch(/Tests +11 passed \(11\)/);
     const log = File.read(File.join(app.root, "log/test.log"));
     expect(log.match(/Building with Vite/g)).toHaveLength(1);
   });
@@ -199,6 +220,8 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
   it("runs trails test with PARALLEL_WORKERS on a fresh checkout", async () => {
     FileUtils.rmRf(File.join(app.root, "storage"));
     FileUtils.mkdirP(File.join(app.root, "storage"));
+    FileUtils.rmRf(File.join(app.root, "tmp"));
+    FileUtils.mkdirP(File.join(app.root, "tmp"));
     const [output, passed] = await app.run(
       "env",
       "PARALLEL_WORKERS=2",
@@ -207,7 +230,10 @@ describe("a generated app's parallel test suite", { timeout: 300_000 }, () => {
       "test/models",
     );
     expect(passed, output).toBe(true);
-    expect(output).toMatch(/Running 3 tests in parallel using 2 processes/);
-    expect(output).toMatch(/3 runs, \d+ assertions, 0 failures, 0 errors, 0 skips/);
+    expect(output).toMatch(/Running 6 tests in parallel using 2 processes/);
+    for (const worker of [0, 1]) {
+      expect(File.isExist(File.join(app.root, `tmp/teardown-${worker}`))).toBe(true);
+    }
+    expect(output).toMatch(/6 runs, \d+ assertions, 0 failures, 0 errors, 0 skips/);
   });
 });

@@ -37,6 +37,7 @@ import { ConstantStubbing } from "./testing/constant-stubbing.js";
 import { Deprecation } from "./testing/deprecation.js";
 import { TimeHelpers } from "./testing/time-helpers.js";
 import { FileFixtures } from "./testing/file-fixtures.js";
+import { Parallelization } from "./testing/parallelization.js";
 import "./executor/test-helper.js";
 import "./current-attributes/test-helper.js";
 import "./execution-context/test-helper.js";
@@ -107,6 +108,18 @@ export class TestCase extends Minitest.Test {
 
   static get runOrder(): string {
     return this.testOrder;
+  }
+
+  static parallelizeBeforeFork(block: (workerCount: number) => unknown): void {
+    Parallelization.beforeForkHook(block);
+  }
+
+  static parallelizeSetup(block: (worker: number) => unknown): void {
+    Parallelization.afterForkHook(block);
+  }
+
+  static parallelizeTeardown(block: (worker: number) => unknown): void {
+    Parallelization.runCleanupHook(block);
   }
 
   static test(name: string, block?: (this: TestCase) => unknown): void {

@@ -1,5 +1,7 @@
 import { StringIO } from "@blazetrails/ruby-compat/string-io";
+import { include } from "@blazetrails/ruby-compat/include";
 import { Base } from "../../../lib/action-controller/base.js";
+import { Live } from "../../../lib/action-controller/metal/live.js";
 import { Request } from "../../../lib/action-dispatch/http/request.js";
 import { Response } from "../../../lib/action-dispatch/http/response.js";
 import { describe, expect, it, vi } from "vitest";
@@ -106,7 +108,31 @@ class UnawaitedRedirectController extends Base {
   }
 }
 
+class UnawaitedLiveRedirectController extends UnawaitedRedirectController {}
+include(UnawaitedLiveRedirectController, Live);
+
 describe("an action that does not await redirect_to", () => {
+  it("is performed in a Live controller, whose buffer write does not wait (live.rb:310-314)", async () => {
+    const controller = new UnawaitedLiveRedirectController();
+    const request = new Request({
+      REQUEST_METHOD: "GET",
+      PATH_INFO: "/",
+      HTTP_HOST: "test.host",
+      "rack.url_scheme": "http",
+      "rack.input": new StringIO(""),
+    });
+    await controller.dispatch(
+      "index",
+      request,
+      await UnawaitedLiveRedirectController.makeResponseBang(request),
+    );
+    expect(controller.performedOnReturn).toBe(true);
+    expect(controller.defaultRender).not.toHaveBeenCalled();
+    expect(controller.response.status).toBe(302);
+    expect(controller.response.location).toBe("http://test.host/rfcs?status=draft");
+    expect(controller.redirected).toBe(302);
+  });
+
   it("is performed when redirect_to returns, with no implicit render (redirecting.rb:150-164)", async () => {
     for (const [action, status, location] of [
       ["index", 302, "http://test.host/rfcs?status=draft"],

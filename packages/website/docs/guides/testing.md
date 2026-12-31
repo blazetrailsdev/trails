@@ -359,20 +359,51 @@ PARALLEL_WORKERS=15 bin/trails test
 ```
 
 With `pool: "forks"`, the default, each worker gets its own database,
-named after the test database with the worker's number added. Set
-`config.activeSupport.parallelizeTestDatabases = false` to manage the
+named after the test database with the worker's number added.
+
+To set up more in each worker, such as a directory of its own, call
+`parallelizeSetup` and `parallelizeTeardown` in `test/test-helper.ts`, after the
+import of `test-help`. Each block gets the worker's number, counted from 0, and
+is awaited:
+
+```ts
+import { FileUtils } from "@blazetrails/ruby-compat/file-utils";
+import { TestCase } from "@blazetrails/activesupport/test-case";
+
+TestCase.parallelizeSetup(async (worker) => {
+  await FileUtils.mkdirPAsync(`tmp/uploads-${worker}`);
+});
+
+TestCase.parallelizeTeardown(async (worker) => {
+  await FileUtils.rmRfAsync(`tmp/uploads-${worker}`);
+});
+```
+
+The setup blocks run before the first test, and the teardown blocks before the
+worker's process ends. By default Vitest starts a new process for each test
+file, so the blocks run again, with the same number, for the next file that
+worker takes: write a setup block that can run twice. With `isolate: false` a
+worker keeps its process, and they run once. They do not run when the tests are
+not parallel, or with `pool: "threads"`.
+
+`TestCase.parallelizeBeforeFork` registers a block that runs once, before the
+workers start. Call it in `test/global-setup.ts`, before `parallelize`.
+
+Set `config.activeSupport.parallelizeTestDatabases = false` to manage the
 databases yourself, for example to give each worker its own copy of one database
-while the others stay shared. Do it in a Vitest setup file, after the one that
-boots the app:
+while the others stay shared:
 
 ```ts
 import { Base } from "@blazetrails/activerecord";
 import { DatabaseTasks } from "@blazetrails/activerecord/tasks/database-tasks";
+import { TestCase } from "@blazetrails/activesupport/test-case";
 
-const dbConfig = Base.configurations().configsFor({ envName: "test", name: "primary" })!;
-dbConfig._database = `${dbConfig.database}_${process.env.VITEST_POOL_ID}`;
-await DatabaseTasks.reconstructFromSchema(dbConfig);
-await Base.establishConnection();
+TestCase.parallelizeSetup(async (worker) => {
+  const dbConfig = Base.configurations().configsFor({ envName: "test", name: "primary" })!;
+  dbConfig._database = `${dbConfig.database}_${worker}`;
+  await DatabaseTasks.reconstructFromSchema(dbConfig);
+  await Base.establishConnection();
+});
 ```
 
 With `pool: "threads"`, the workers share one database, as
