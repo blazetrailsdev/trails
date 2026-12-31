@@ -266,6 +266,16 @@ describe("Memoizable", () => {
     expect(await memoizable.get(search)).toBe(memoizable.cache["feature/search"]);
   });
 
+  it("does not memoize a read of a feature that was enabled while it was in flight", async () => {
+    const { memoizable, open } = gated();
+    const read = memoizable.get(search);
+    await memoizable.enable(search, new Boolean(), thing(true));
+    open();
+    expect((await read).boolean ?? null).toBeNull();
+    expect(memoizable.cache).toEqual({});
+    expect((await memoizable.get(search)).boolean).toBe("true");
+  });
+
   it("forwards a missing method to its adapter, and is not a thenable", async () => {
     const memory = new Memory();
     const memoizable = new Memoizable(memory);

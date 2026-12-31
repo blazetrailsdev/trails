@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { SimpleDelegator } from "../lib/delegate.js";
 import { methodMissingPrototype } from "../lib/method-missing-proxy.js";
+import { rbObjClass } from "../lib/object.js";
 
 describe("methodMissingPrototype (trails)", () => {
   it("passes a getter-returned class through unbound and binds methods", () => {
@@ -44,5 +46,17 @@ describe("methodMissingPrototype (trails)", () => {
     expect(box.toUpperCase()).toBeInstanceOf(Box);
     expect((box.toUpperCase() as Box).inner).toBe("ABC");
     expect(box.indexOf("b")).toBe(1);
+  });
+
+  it("reads the class without building the delegate", () => {
+    let built = 0;
+    class Lazy extends SimpleDelegator {
+      override __getobj__(): unknown {
+        built += 1;
+        return "delegate";
+      }
+    }
+    expect(rbObjClass(new Lazy(null))).toBe(Lazy);
+    expect(built).toBe(0);
   });
 });

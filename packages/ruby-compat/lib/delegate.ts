@@ -7,6 +7,7 @@ import {
   rbObjIvarGet,
   rbObjIvarSet,
   rbFSend,
+  rbInspect,
   rbObjRespondTo,
 } from "./object.js";
 import { NoMethodError } from "./no-method-error.js";
@@ -132,6 +133,10 @@ export function DelegateClass<T extends MixinBase>(
 
     toString(): string {
       return String(this.__getobj__());
+    }
+
+    inspect(): string {
+      return rbInspect(this.__getobj__());
     }
 
     get then(): undefined {
@@ -320,6 +325,11 @@ export class Delegator {
    */
   toString(): string {
     return String(this.__getobj__());
+  }
+
+  /** @noRailsEquivalent PERMANENT */
+  inspect(): string {
+    return rbInspect(this.__getobj__());
   }
 
   /**
